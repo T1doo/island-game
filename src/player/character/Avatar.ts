@@ -83,7 +83,7 @@ export class Avatar {
     if (slot === 'Skin') m = std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.92, normalScale: new THREE.Vector2(0.85, 0.85) });
     else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), roughness: 0.22 });
     else if (slot === 'Hair1' || slot === 'Hair2') { const n = slot === 'Hair1' ? 1 : 2; m = std({ map: tex(`hair${n}.webp`, true), normalMap: tex(`hair${n}_n.webp`, false), roughness: 0.58, side: THREE.DoubleSide }); }
-    else if (slot.startsWith('Cloth')) m = std({ normalMap: tex('cloth_n.webp', false, 2), roughness: 0.9, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.9, 0.9) });
+    else if (slot.startsWith('Cloth')) m = std({ normalMap: tex('cloth_n.webp', false, 5), roughness: 0.9, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.5, 0.5) });
     else if (slot.startsWith('Trim')) m = std({ normalMap: tex('rib_n.webp', false, 2), roughness: 0.85, side: THREE.DoubleSide });
     else if (slot === 'Straw') { const c = tex('straw.webp', true, 1).clone(); c.repeat.set(3, 1.6); c.needsUpdate = true; const n = tex('straw_n.webp', false, 1).clone(); n.repeat.set(3, 1.6); n.needsUpdate = true; m = std({ map: c, normalMap: n, roughness: 0.82, side: THREE.DoubleSide }); }
     else if (slot === 'HatBand') m = std({ roughness: 0.75, normalMap: tex('rib_n.webp', false, 2) });

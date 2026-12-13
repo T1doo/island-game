@@ -343,6 +343,14 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
         cen = sum((V(v[pl]) for v in f.verts), V()) / len(f.verts)
         f.material_index = 1 if in_trim(cen) else 0
     p0 = {v: V(v[pl]) for v in bm.verts}
+    # garments worn underneath (waistbands under a shirt hem) push this one outwards; spread the push so it stays smooth
+    push = {}
+    for v in bm.verts:
+        n = V(v[nl]).normalized()
+        hits = [h[3] for h in (o.ray_cast(p0[v] - n * 0.002, n, 0.06) for o in outside) if h[0] is not None]
+        push[v] = max(hits) + 0.005 if hits else 0.0
+    for _ in range(4 if outside else 0):
+        push = {v: max(d, sum(push[e.other_vert(v)] for e in v.link_edges) / max(1, len(v.link_edges))) for v, d in push.items()}
     for v in bm.verts:
         n = V(v[nl]).normalized()
         off = base
@@ -353,11 +361,7 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
             off += extra(p0[v])
         co = v.co + n * off
         d = (co - p0[v]).dot(n)
-        need = min_off + off * 0.5
-        for other in outside:      # clear the garments worn underneath (waistbands under a shirt hem)
-            hit = other.ray_cast(p0[v] - n * 0.002, n, 0.06)
-            if hit[0] is not None:
-                need = max(need, hit[3] - 0.002 + 0.007)
+        need = max(min_off + off * 0.5, push[v])
         if d < need:
             co += n * (need - d)
         v.co = co
@@ -841,8 +845,10 @@ def build(kind):
     crotch = hip.z - 0.085
     torso_c = V((0, hip.y - 0.02, 0))
     Z, X = V((0, 0, 1)), V((1, 0, 0))
-    torso_uv = lambda zmin=-9: (lambda c: abs(c.x) < sh.x + 0.03 and c.z > zmin, torso_c, Z, V((0, -1, 0)), 1.0)
-    sleeve_uv = [(lambda c: c.x >= sh.x + 0.03, V((0, sh.y, sh.z)), X, V((0, 0, 1)), 0.5), (lambda c: c.x <= -sh.x - 0.03, V((0, sh.y, sh.z)), -X, V((0, 0, 1)), 0.5)]
+    # sleeves are unwrapped around the arm, everything else around the trunk; wide hips must not count as sleeves
+    on_arm = lambda c: abs(c.x) >= sh.x + 0.03 and c.z > sh.z - 0.2 - (abs(c.x) - sh.x - 0.03) * 1.2
+    torso_uv = lambda: (lambda c: not on_arm(c), torso_c, Z, V((0, -1, 0)), 1.0)
+    sleeve_uv = [(lambda c: on_arm(c) and c.x > 0, V((0, sh.y, sh.z)), X, V((0, 0, 1)), 0.5), (lambda c: on_arm(c) and c.x < 0, V((0, sh.y, sh.z)), -X, V((0, 0, 1)), 0.5)]
     leg_uv = [(lambda c: c.z < crotch and c.x >= 0, V((hip.x, hip.y, 0)), Z, V((0, -1, 0)), 0.5), (lambda c: c.z < crotch and c.x < 0, V((-hip.x, hip.y, 0)), Z, V((0, -1, 0)), 0.5)]
     everything = (lambda c: True, torso_c, Z, V((0, -1, 0)), 1.0)
 
@@ -907,7 +913,7 @@ def build(kind):
         crop_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(navel + 0.085, flare=0.004, trim=0.014)] + armholes(0.082, inset=-0.012)
         add('Top_Crop', crop_cuts, [everything], 'top', base=0.006, smooth=6, outside=under, hang=dict(centre=centre, z_top=navel + 0.06, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
         legs = [Plane(V((s_ * 0.012, 0, crotch - 0.012)), (s_ * 0.60, 0, -0.80), trim=0.01) for s_ in (1, -1)]
-        add('Suit_Swim', collar(0.045, drop=0.045, fwd=0.035, trim=0.01) + legs + armholes(0.085, inset=-0.012, trim=0.01), [everything], 'suit', base=0.0035, smooth=3, rim=0.9, min_off=0.002, outside=under, hang=dict(centre=centre, z_top=armpit - 0.14, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
+        add('Suit_Swim', collar(0.045, drop=0.045, fwd=0.035, trim=0.01) + legs + armholes(0.085, inset=-0.012, trim=0.01), [everything], 'suit', base=0.0035, smooth=3, rim=0.9, min_off=0.002, hang=dict(centre=centre, z_top=armpit - 0.14, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
     else:
         long_cuts = collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(el.x + (wr.x - el.x) * 0.9, 0.006, trim=0.02)
         add('Top_Long', long_cuts, [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=over, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))

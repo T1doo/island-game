@@ -214,7 +214,7 @@ export class Game {
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
     this.player.character.root.visible = this.rig.distance > 0.95 || this.portrait || !!this.debugCam;
     if (this.portrait) {      // in front of the character, which stands left of the docked menu
-      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.camera.aspect > 1 ? 0.75 : 0;
+      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }

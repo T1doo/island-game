@@ -40,7 +40,7 @@ npm run build    # 生产构建，输出到 dist/
 src/
   core/      资源加载、输入
   game/      主循环，把所有系统接在一起
-  player/    角色模型与动画、角色控制器、第三人称镜头
+  player/    角色控制器、第三人称镜头；player/character/ 是角色模型、换装、动画和换装面板
   render/    共享 uniform、植物和岩石材质、后期处理
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、小地图、区域提示
@@ -48,10 +48,11 @@ tools/
   terrain/   离线烘焙海岛：高度图、地表混合图、区域图、植被分布、小地图
   blender/   用无界面 Blender（bpy）脚本生成全部模型，导出 props.glb
   textures/  用 numpy 程序化生成全部贴图
+  characters/ 角色流水线：裁剪服装、生成角色贴图、打包动作、预览页
   shots/     无界面浏览器截图工具，用来检查画面
 public/
   data/      烘焙出的地形数据
-  models/    props.glb
+  models/    props.glb；characters/ 下是角色模型、贴图、动作包和岛民头像
   textures/  贴图
 docs/DESIGN.md   设计方案
 ```
@@ -65,6 +66,18 @@ npm run bake                                  # 地形与植被分布 → public
 python tools/blender/build_all.py             # 模型 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/textures/make_textures.py        # 贴图 → public/textures/（需要 numpy pillow）
 ```
+
+角色用的是 CC0 素材（见 CREDITS.md），原始文件不进仓库，重新生成时先下载：
+
+```bash
+python tools/characters/fetch_sources.py      # 下载素材到 tools/characters/.cache
+python tools/characters/build_characters.py   # 身体、头发、服装、配饰 → public/models/characters/*.glb
+python tools/characters/make_textures.py      # 皮肤、头发、布料印花等贴图 → public/models/characters/tex/
+python tools/characters/make_anims.py         # 动作包 → public/models/characters/anims.bin
+node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
+```
+
+不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
 
 截图检查（需要先 `npm run dev`，并装有 Chrome）：
 

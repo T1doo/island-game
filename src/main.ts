@@ -1,6 +1,9 @@
 import './style.css';
 import { loadAssets } from './core/Assets';
 import { Game } from './game/Game';
+import { preloadCharacters } from './player/Character';
+import { LookPanel } from './player/character/LookPanel';
+import { hasSavedLook, saveLook } from './player/character/looks';
 
 const params = new URLSearchParams(location.search);
 const $ = (id: string) => document.getElementById(id)!;
@@ -8,14 +11,19 @@ const bar = $('load-bar'), label = $('load-label'), startBtn = $('start-btn') as
 
 async function boot() {
   try {
+    const characters = preloadCharacters();
     const assets = await loadAssets((f, what) => {
       bar.style.width = `${Math.round(f * 90)}%`;
       label.textContent = `正在加载${what}…`;
     });
     label.textContent = '正在布置海岛…';
+    await characters;
     await new Promise((r) => setTimeout(r, 30));
     const game = new Game($('game') as HTMLCanvasElement, assets, params);
     (window as unknown as { __game: Game }).__game = game;
+    const looks = new LookPanel(game.player.character);
+    game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
+    await game.player.character.ready;
     game.step(0.016);             // compile shaders & draw a first frame behind the splash
     bar.style.width = '100%';
     label.textContent = '准备好了';
@@ -25,6 +33,10 @@ async function boot() {
       splash.classList.add('hidden');
       setTimeout(() => splash.remove(), 900);
       if (!params.has('manual')) game.start();
+      if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
+        saveLook(game.player.character.look);
+        game.menu.open('character');
+      }
     };
     startBtn.addEventListener('click', begin);
     if (params.has('auto')) begin();

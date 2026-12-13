@@ -26,8 +26,8 @@ export const SKIN_TONES: { label: string; color: [number, number, number] }[] = 
   { label: '自然', color: [222, 172, 138] },
   { label: '小麦', color: [198, 142, 104] },
   { label: '蜜糖', color: [167, 112, 78] },
-  { label: '古铜', color: [128, 82, 56] },
-  { label: '深棕', color: [92, 58, 42] },
+  { label: '古铜', color: [146, 98, 70] },
+  { label: '深棕', color: [118, 78, 58] },
 ];
 
 export const EYE_COLORS: Option[] = [

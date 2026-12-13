@@ -11,6 +11,17 @@ export type AttachPoint = 'handR' | 'handL' | 'head' | 'back' | 'hips';
 const ATTACH: Record<AttachPoint, string> = { handR: 'hand_r', handL: 'hand_l', head: 'Head', back: 'spine_03', hips: 'pelvis' };
 
 /** Load what the saved character needs; await this on the loading screen so the player never pops in. */
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(), LEFT = new THREE.Vector3(), FWD = new THREE.Vector3();
+const Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), FOOT = new THREE.Quaternion(), TILT = new THREE.Quaternion();
+
+/** Turn a bone by a rotation given in world space. */
+function rotateWorld(bone: THREE.Object3D, r: THREE.Quaternion): void {
+  bone.parent!.getWorldQuaternion(PQ);
+  bone.getWorldQuaternion(BQ);
+  bone.quaternion.copy(PQ.invert()).multiply(r).multiply(BQ);
+}
+
 export function preloadCharacters(): Promise<void> { return preload([loadLook().body]); }
 
 /**
@@ -38,6 +49,8 @@ export class Character {
   private attached: { obj: THREE.Object3D; where: AttachPoint }[] = [];
   private last: { anim: string; speed: number } = { anim: 'idle', speed: 0 };
   private generation = 0;
+  private plant = 0;
+  private slope = new THREE.Vector2();
 
   constructor(look?: Partial<Look>) {
     this.root.rotation.order = 'YXZ';
@@ -79,6 +92,60 @@ export class Character {
     if (!this.animator || !this.avatar) return;
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
+    this.plantFeet(dt, anim === 'idle' || anim === 'walk' || anim === 'run');
+  }
+
+  /**
+   * Keep both feet on sloping ground: the hips sink until the downhill foot reaches the ground,
+   * and the uphill leg bends (two-bone IK) so its foot rests on the slope instead of inside it.
+   */
+  private plantFeet(dt: number, on: boolean): void {
+    const k = 1 - Math.exp(-dt * 8);
+    this.plant += ((on ? 1 : 0) - this.plant) * k;
+    this.slope.x += (this.slopeFwd - this.slope.x) * k;
+    this.slope.y += (this.slopeSide - this.slope.y) * k;
+    if (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.02 && Math.abs(this.slope.y) < 0.02)) return;
+    const bones = this.avatar!.bones;
+    this.root.updateWorldMatrix(true, false);
+    const e = this.root.matrixWorld.elements;
+    LEFT.set(e[0], e[1], e[2]).normalize(); UP.set(e[4], e[5], e[6]).normalize(); FWD.set(e[8], e[9], e[10]).normalize();
+    this.pivot.updateWorldMatrix(false, true);
+    // how far the ground is above or below the root under each foot
+    const rise = [0, 0];
+    ['l', 'r'].forEach((side, i) => {
+      bones.get('foot_' + side)!.getWorldPosition(C);
+      this.root.worldToLocal(C);
+      rise[i] = THREE.MathUtils.clamp(this.slope.x * C.z + this.slope.y * C.x, -0.4, 0.4) * this.plant;
+    });
+    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.32);
+    this.pivot.position.y += drop;
+    this.pivot.updateWorldMatrix(false, true);
+    TILT.setFromAxisAngle(LEFT, -Math.atan(this.slope.x) * 0.8 * this.plant).premultiply(Q.setFromAxisAngle(FWD, Math.atan(this.slope.y) * 0.8 * this.plant));
+    ['l', 'r'].forEach((side, i) => {
+      const thigh = bones.get('thigh_' + side)!, calf = bones.get('calf_' + side)!, foot = bones.get('foot_' + side)!;
+      const lift = rise[i] - drop;
+      foot.getWorldQuaternion(FOOT);
+      if (lift > 0.004) {
+        thigh.getWorldPosition(A); calf.getWorldPosition(B); foot.getWorldPosition(C);
+        T.copy(C).addScaledVector(UP, lift);
+        const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
+        const d = THREE.MathUtils.clamp(A.distanceTo(T), l1 * 0.35, (l1 + l2) * 0.999);
+        V1.subVectors(A, B).normalize(); V2.subVectors(C, B).normalize();
+        const now = Math.acos(THREE.MathUtils.clamp(V1.dot(V2), -1, 1));
+        const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+        N.crossVectors(V1.negate(), V2);
+        if (N.lengthSq() < 1e-5) N.copy(LEFT); else N.normalize();
+        rotateWorld(calf, Q.setFromAxisAngle(N, now - want));      // bend the knee until the leg is the right length
+        calf.updateWorldMatrix(false, true);
+        foot.getWorldPosition(C);
+        V1.subVectors(C, A).normalize(); V2.subVectors(T, A).normalize();
+        rotateWorld(thigh, Q.setFromUnitVectors(V1, V2));          // then swing the leg so the foot lands on the target
+        thigh.updateWorldMatrix(false, true);
+      }
+      // the sole lies along the slope
+      foot.parent!.getWorldQuaternion(PQ);
+      foot.quaternion.copy(PQ.invert()).multiply(TILT).multiply(FOOT);
+    });
   }
 
   /** Play a clip once on top of the current state (e.g. 'take', 'throw', 'eat', 'harvest'). Returns its length in seconds, 0 if unknown. */

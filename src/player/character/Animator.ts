@@ -12,16 +12,16 @@ interface StateDef {
   clip: string;
   fade?: number;                       // seconds to blend in
   rate?: (speed: number) => number;    // playback speed from the speed argument
-  phase?: number;                      // metres of travel per cycle: the clip is scrubbed by distance instead of time
+  phase?: number;                      // the clip is scrubbed by the speed argument instead of time: one cycle per `phase` units of it
   lift?: number;                       // raise the model (metres, before scaling) while this plays
 }
 
 const STATES: Record<string, StateDef> = {
   idle: { clip: 'idle', fade: 0.25 },
   jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
-  swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.7 },
-  tread: { clip: 'tread', fade: 0.4, lift: 0.95 },
-  climb: { clip: 'climb', fade: 0.25, phase: 0.75 }, wall: { clip: 'wall', fade: 0.25, phase: 0.8 },
+  swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
+  tread: { clip: 'tread', fade: 0.4, lift: 1.05 },
+  climb: { clip: 'climb', fade: 0.25, phase: 1.25 }, wall: { clip: 'wall', fade: 0.25, phase: 2.0 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
   chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
