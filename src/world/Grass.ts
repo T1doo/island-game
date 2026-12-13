@@ -78,6 +78,7 @@ export class Grass {
           keep *= step(0.7, ground);
           float fade = 1.0 - smoothstep(uRange * 0.33, uRange * 0.48, dist);
           float hgt = (0.2 + 0.24 * offset.w) * (0.65 + 0.75 * patchN) * (1.0 - ax.b * 0.3) * keep * fade;
+          hgt *= smoothstep(0.7, 2.4, distance(vec3(wxz.x, ground + 0.2, wxz.y), uCamPos));
           float t = blade.w;
           float yaw = blade.z + offset.z * 6.283;
           vec2 dir = vec2(cos(yaw), sin(yaw));
@@ -111,7 +112,7 @@ export class Grass {
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrassCol;')
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     };
-    mat.customProgramCacheKey = () => 'grass-v2';
+    mat.customProgramCacheKey = () => 'grass-v3';
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;

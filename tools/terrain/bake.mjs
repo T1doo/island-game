@@ -228,7 +228,7 @@ alongPath(river, 48, (i, j, d, p) => {
   const half = p.w / 2;
   const x = wx(i), z = wz(j);
   let allowed;
-  if (d < half) allowed = p.y - 0.45 * (1 - (d / half) ** 2) + 0.12 * noise.simplex(x / 2.5, z / 2.5);
+  if (d < half) allowed = p.y - 0.85 * (1 - (d / half) ** 2) + 0.12 * noise.simplex(x / 2.5, z / 2.5);
   else allowed = p.y + (d - half) * 0.5 + 0.9 * (d - half) * 0.04 * noise.simplex(x / 13, z / 13) + 80 * smoothstep(32, 48, d);
   if (p.y < 0.3 && d >= half) return; // at the mouth let the beach be
   if ((x - POOL.x) * lipDir.x + (z - POOL.z) * lipDir.z > -2 && Math.hypot(x - POOL.x, z - POOL.z) < 110) return; // the pool wall is shaped separately
@@ -266,7 +266,7 @@ let upper = resample(upperCtl, 1.5);
 }
 alongPath(upper, 14, (i, j, d, p) => {
   const half = p.w / 2;
-  const allowed = d < half ? p.y - 0.3 * (1 - (d / half) ** 2) : p.y + (d - half) * 0.8;
+  const allowed = d < half ? p.y - 0.55 * (1 - (d / half) ** 2) : p.y + (d - half) * 0.8;
   H[idx(i, j)] = smin(H[idx(i, j)], allowed, 0.5);
 });
 const FALL = { x: upper[upper.length - 1].x, z: upper[upper.length - 1].z, top: upper[upper.length - 1].y, bottom: POOL.level, dirX: -lipDir.x, dirZ: -lipDir.z, width: 4.6 };
@@ -340,6 +340,18 @@ for (const def of pathDefs) {
   });
   paths.push({ id: def.id, pts: s.filter((_, k) => k % 5 === 0).map((p) => [+p.x.toFixed(1), +hAt(p.x, p.z).toFixed(2), +p.z.toFixed(1)]) });
 }
+// trails must not dam the streams: cut the channels again where a trail crosses (these become fords)
+alongPath(river, 8, (i, j, d, p) => {
+  const half = p.w / 2;
+  if (p.y < 0.3) return;
+  const allowed = d < half ? p.y - 0.85 * (1 - (d / half) ** 2) : p.y + (d - half) * 0.5;
+  H[idx(i, j)] = smin(H[idx(i, j)], allowed, 0.6);
+});
+alongPath(upper, 6, (i, j, d, p) => {
+  const half = p.w / 2;
+  const allowed = d < half ? p.y - 0.55 * (1 - (d / half) ** 2) : p.y + (d - half) * 0.8;
+  H[idx(i, j)] = smin(H[idx(i, j)], allowed, 0.5);
+});
 console.timeEnd('paths');
 
 // landmarks that depend on final terrain

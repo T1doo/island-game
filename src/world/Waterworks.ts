@@ -22,10 +22,10 @@ const FRESH_FRAG = /* glsl */ `
     vec3 n2 = texture2D(tNormal, fuv * 2.1 + vec2(0.3, -uTime * 0.27 * uFlow)).xyz * 2.0 - 1.0;
     vec3 N = normalize(vec3(n1.x + n2.x, 3.2, n1.y + n2.y));
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.45;
-    float a1 = 1.0 - exp(-depth * 1.1);
+    vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.27;
+    float a1 = 1.0 - exp(-depth * 1.9);
     float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
-    vec3 body = mix(vec3(0.36, 0.84, 0.72), vec3(0.03, 0.36, 0.4), a1) * lightCol;
+    vec3 body = mix(vec3(0.3, 0.8, 0.7), vec3(0.02, 0.34, 0.42), a1) * lightCol;
     vec3 R = reflect(-V, N); R.y = abs(R.y);
     // fresh water sits under trees and cliffs: it mirrors foliage more than sky
     vec3 env = mix(vec3(0.05, 0.16, 0.07), vec3(0.16, 0.3, 0.14), R.y) * (uSunColor * 0.25 + uAmbient * 0.5);
@@ -33,11 +33,11 @@ const FRESH_FRAG = /* glsl */ `
     vec3 H = normalize(V + uSunDir);
     refl += uSunColor * pow(max(dot(N, H), 0.0), 300.0) * 5.0 * smoothstep(0.0, 0.1, uSunDir.y);
     vec3 col = mix(body, refl, fres * 0.8);
-    float alpha = clamp(0.3 + a1 * 0.62 + fres * 0.5, 0.0, 0.95) * smoothstep(0.0, 0.1, depth);
+    float alpha = clamp(0.5 + a1 * 0.42 + fres * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.1, depth);
     // foam: streaks on the current, more where the bed is shallow or near the falls
     float fp = texture2D(tFoam, fuv * 1.3 + vec2(0.0, -uTime * 0.22 * uFlow)).r;
     float fp2 = texture2D(tFoam, fuv * 3.1 + vec2(0.1, -uTime * 0.31 * uFlow)).r;
-    float foam = smoothstep(0.62, 0.9, fp * 0.6 + fp2 * 0.5 + vFoamy * 0.55 + smoothstep(0.22, 0.0, depth) * 0.3);
+    float foam = smoothstep(0.78, 1.0, fp * 0.5 + fp2 * 0.4 + vFoamy * 0.5 + smoothstep(0.18, 0.0, depth) * 0.25);
     foam *= smoothstep(0.0, 0.05, depth);
     col = mix(col, lightCol * 1.25, foam * 0.85);
     alpha = max(alpha, foam * 0.9);
@@ -70,7 +70,7 @@ export class Waterworks {
     const tex = assets.tex;
     const freshMat = (flow: number) => new THREE.ShaderMaterial({
       uniforms: { ...allUniforms(), tNormal: { value: tex.water_n }, tFoam: { value: tex.foam }, uFlow: { value: flow } },
-      vertexShader: FRESH_VERT, fragmentShader: FRESH_FRAG, transparent: true, depthWrite: false, fog: false,
+      vertexShader: FRESH_VERT, fragmentShader: FRESH_FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     });
     const lm = world.meta.landmarks;
 
@@ -92,7 +92,7 @@ export class Waterworks {
           const s = k / ACROSS * 2 - 1;
           pos.push(p[0] - tz * half * s, p[1] + lift, p[2] + tx * half * s);
           uv.push(k / ACROSS, along);
-          foamy.push(Math.min(1, f + slope * 5));
+          foamy.push(Math.min(1, f * 0.8 + Math.max(0, slope - 0.05) * 3));
         }
         if (i < pts.length - 1) for (let k = 0; k < ACROSS; k++) {
           const a0 = i * (ACROSS + 1) + k, b0 = a0 + 1, c0 = a0 + ACROSS + 1, d0 = c0 + 1;
@@ -109,8 +109,8 @@ export class Waterworks {
       this.group.add(m);
     };
     const river = world.meta.river.filter((p) => p[1] > -0.2);
-    ribbon(river, -0.02, 0.9, 1, [1, 0]);
-    ribbon(world.meta.upper, 0.0, 0.5, 1.5, [0, 1]);
+    ribbon(river, 0.05, 0.7, 1, [1, 0]);
+    ribbon(world.meta.upper, 0.08, 0.7, 1.5, [0, 1]);
 
     // pool: a disc with a few rings so it can carry per-vertex foam
     let poolGeo: THREE.BufferGeometry;
