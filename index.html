@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>海岛</title>
+    <meta name="description" content="一座可以自由探索的 3D 海岛" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hud"></div>
+    <div id="splash">
+      <div class="splash-inner">
+        <div class="splash-kicker">一座可以慢慢逛的小岛</div>
+        <h1>海岛</h1>
+        <p class="splash-sub">沙滩、椰林、雨林、瀑布和山顶，都等你去走走。</p>
+        <div class="load-track"><div id="load-bar"></div></div>
+        <div id="load-label">正在加载…</div>
+        <button id="start-btn" disabled>开始探索</button>
+        <div class="splash-keys">WASD 移动 · Shift 奔跑 · 空格 跳跃 · 鼠标 转动视角</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

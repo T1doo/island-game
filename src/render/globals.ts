@@ -1,0 +1,78 @@
+import * as THREE from 'three';
+
+/** Uniforms shared by every custom shader. Objects are shared by reference. */
+export const G = {
+  uTime: { value: 0 },
+  uCamPos: { value: new THREE.Vector3() },
+  uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() },   // direction TO the main light (sun or moon)
+  uSunColor: { value: new THREE.Color(1, 1, 1) },                       // light colour * intensity
+  uSunDisc: { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() },   // true sun direction (for the sky)
+  uMoonDir: { value: new THREE.Vector3(-0.4, 0.6, -0.4).normalize() },
+  uAmbient: { value: new THREE.Color(0.5, 0.6, 0.7) },
+  uSkyZenith: { value: new THREE.Color(0.1, 0.35, 0.8) },
+  uSkyHorizon: { value: new THREE.Color(0.6, 0.8, 0.95) },
+  uSkyGlow: { value: new THREE.Color(1, 0.8, 0.5) },
+  uCloudColor: { value: new THREE.Color(1, 1, 1) },
+  uCloudShade: { value: new THREE.Color(0.6, 0.65, 0.75) },
+  uStars: { value: 0 },
+  uDay: { value: 1 },
+  uFogColor: { value: new THREE.Color(0.7, 0.85, 0.95) },
+  uFogDensity: { value: 0.0004 },
+  uWind: { value: new THREE.Vector3(0.8, 0, 0.6) },   // xz = direction, y = strength
+  uHeightTex: { value: null as THREE.Texture | null },
+  uSplatTex: { value: null as THREE.Texture | null },
+  uAuxTex: { value: null as THREE.Texture | null },
+  uNoiseTex: { value: null as THREE.Texture | null },
+  uWorldSize: { value: 1600 },
+  uHeightN: { value: 1025 },
+  uUnderwater: { value: 0 },
+};
+
+/** GLSL declarations + helpers matching G. */
+export const GLSL_COMMON = /* glsl */ `
+uniform float uTime;
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSunDisc;
+uniform vec3 uMoonDir;
+uniform vec3 uAmbient;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform vec3 uSkyGlow;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uDay;
+uniform vec3 uWind;
+uniform sampler2D uHeightTex;
+uniform sampler2D uSplatTex;
+uniform sampler2D uAuxTex;
+uniform sampler2D uNoiseTex;
+uniform float uWorldSize;
+uniform float uHeightN;
+
+vec2 mapUv(vec2 xz) { return xz / uWorldSize + 0.5; }
+float terrainHeight(vec2 xz) {
+  vec2 uv = (xz / uWorldSize + 0.5) * ((uHeightN - 1.0) / uHeightN) + 0.5 / uHeightN;
+  return texture2D(uHeightTex, clamp(uv, 0.0, 1.0)).r;
+}
+vec3 skyGradient(vec3 d) {
+  float h = max(d.y, 0.0);
+  vec3 c = mix(uSkyHorizon, uSkyZenith, 1.0 - pow(1.0 - h, 3.2));
+  float sd = max(dot(d, uSunDisc), 0.0);
+  float low = 1.0 - smoothstep(0.0, 0.45, uSunDisc.y);
+  c += uSkyGlow * (pow(sd, 5.0) * (0.18 + 0.5 * low) + pow(sd, 48.0) * 0.5) * (1.0 - 0.6 * h);
+  return c;
+}
+vec3 applyFog(vec3 col, float dist) {
+  float f = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+  return mix(col, uFogColor, f);
+}
+`;
+
+export const pickUniforms = (...names: (keyof typeof G)[]) => {
+  const o: Record<string, THREE.IUniform> = {};
+  for (const n of names) o[n] = G[n];
+  return o;
+};
+export const allUniforms = () => ({ ...G }) as Record<string, THREE.IUniform>;

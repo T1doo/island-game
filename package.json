@@ -1,0 +1,23 @@
+{
+  "name": "island-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "bake": "node tools/terrain/bake.mjs",
+    "models": "python tools/blender/build_all.py"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^26.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

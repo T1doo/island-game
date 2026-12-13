@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import { G, pickUniforms } from './globals';
+
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor');
+
+const WIND_PARS = /* glsl */ `
+attribute vec2 uv1;
+uniform float uTime;
+uniform vec3 uWind;
+uniform vec3 uCamPos;
+uniform float uFadeFar;
+uniform float uWindAmp;
+varying float vFade;
+`;
+
+// World-space sway applied in instance-local space (instances only rotate about Y and scale uniformly).
+const WIND_VERTEX = /* glsl */ `
+{
+  #ifdef USE_INSTANCING
+    mat4 im = instanceMatrix;
+  #else
+    mat4 im = mat4(1.0);
+  #endif
+  vec3 origin = (modelMatrix * im * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 wpos = (modelMatrix * im * vec4(transformed, 1.0)).xyz;
+  float w = uv1.x * uWindAmp;
+  float ph = uv1.y * 6.2831 + origin.x * 0.31 + origin.z * 0.23;
+  float gust = 0.5 + 0.5 * sin(uTime * 0.6 + origin.x * 0.035 + origin.z * 0.027) ;
+  gust *= 0.6 + 0.4 * sin(uTime * 0.23 + origin.z * 0.011);
+  float sway = sin(uTime * 1.4 + ph) * 0.55 + sin(uTime * 2.7 + ph * 1.7) * 0.25 + gust * 0.9;
+  vec3 disp = vec3(uWind.x, 0.0, uWind.z) * sway * w * uWind.y;
+  disp.y += sin(uTime * 4.3 + ph * 2.3 + wpos.y * 1.7) * 0.05 * w * uWind.y;
+  disp.xz += vec2(sin(uTime * 5.1 + wpos.y * 2.1 + ph), cos(uTime * 4.4 + wpos.x * 1.9 + ph)) * 0.022 * w * uWind.y;
+  mat3 rm = mat3(im);
+  transformed += (disp * rm) / dot(rm[0], rm[0]);
+  vFade = 1.0;
+  if (uFadeFar > 0.0) {
+    float d = distance(origin, uCamPos);
+    vFade = 1.0 - smoothstep(uFadeFar * 0.72, uFadeFar, d);
+    transformed *= vFade;
+  }
+}
+`;
+
+export interface FoliageOpts {
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark';
+  map?: THREE.Texture;
+  fadeFar?: number;
+  windAmp?: number;
+  rockTex?: THREE.Texture;
+  rockNormal?: THREE.Texture;
+}
+
+const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
+
+/** Standard material with wind sway, distance fade and foliage translucency. */
+export function makePropMaterial(o: FoliageOpts): THREE.Material {
+  if (o.kind === 'dark') return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+  const foliage = o.kind === 'leaf' || o.kind === 'frond';
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, metalness: 0,
+    roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
+    side: foliage ? THREE.DoubleSide : THREE.FrontSide,
+    map: o.kind === 'leaf' ? o.map ?? null : null,
+    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
+  });
+  const uniforms: Record<string, THREE.IUniform> = {
+    ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
+    tRock: { value: o.rockTex ?? null }, tRockN: { value: o.rockNormal ?? null },
+  };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`)
+      .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
+        #ifdef USE_INSTANCING
+          vWPos2 = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          vWNrm2 = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+        #else
+          vWPos2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vWNrm2 = normalize(mat3(modelMatrix) * objectNormal);
+        #endif`);
+    let fs = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos;
+        uniform sampler2D tRock; uniform sampler2D tRockN;
+        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade;
+        vec3 gRockN;`);
+    if (foliage) {
+      fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP)
+        // light glowing through leaves when looking towards the sun
+        .replace('#include <opaque_fragment>', /* glsl */ `
+          {
+            vec3 vdir = normalize(vWPos2 - uCamPos);
+            float back = pow(max(dot(vdir, uSunDir), 0.0), 3.0);
+            outgoingLight += diffuseColor.rgb * uSunColor * back * 0.32 * vec3(1.05, 1.0, 0.55);
+          }
+          #include <opaque_fragment>`);
+    }
+    if (o.kind === 'rock') {
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec3 n = normalize(vWNrm2);
+          vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
+          vec3 p = vWPos2 * 0.22;
+          vec3 rc = texture2D(tRock, p.zy).rgb * w.x + texture2D(tRock, p.xz).rgb * w.y + texture2D(tRock, p.xy).rgb * w.z;
+          diffuseColor.rgb *= rc * 1.9;
+          vec3 rn = (texture2D(tRockN, p.zy).xyz * w.x + texture2D(tRockN, p.xz).xyz * w.y + texture2D(tRockN, p.xy).xyz * w.z) * 2.0 - 1.0;
+          gRockN = rn;
+        }`)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
+            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
+    }
+    shader.fragmentShader = fs;
+  };
+  mat.customProgramCacheKey = () => `prop-${o.kind}`;
+  return mat;
+}
+
+/** Depth material matching the wind animation (and alpha test) so shadows follow the leaves. */
+export function makeDepthMaterial(o: FoliageOpts): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: o.kind === 'leaf' ? o.map ?? null : null,
+    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
+    side: o.kind === 'leaf' || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  const uniforms: Record<string, THREE.IUniform> = { ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 } };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`);
+  };
+  mat.customProgramCacheKey = () => `depth-${o.kind}`;
+  return mat;
+}
+void G;

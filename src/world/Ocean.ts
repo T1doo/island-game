@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import type { GameAssets } from '../core/Assets';
+import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { WAVES_GLSL } from './waves';
+
+/** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
+export class Ocean {
+  readonly mesh: THREE.Mesh;
+  private readonly snap = 4;
+
+  constructor(assets: GameAssets) {
+    // polar grid: dense near the viewer, sparse towards the horizon
+    const rings = 150, segs = 192;
+    const pos: number[] = [], idx: number[] = [];
+    for (let r = 0; r <= rings; r++) {
+      const t = r / rings;
+      const rad = 1.5 + 7000 * Math.pow(t, 3.4) + 260 * t;
+      for (let s = 0; s < segs; s++) {
+        const a = (s / segs) * Math.PI * 2;
+        pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+      }
+    }
+    pos.push(0, 0, 0);
+    const center = (rings + 1) * segs;
+    for (let s = 0; s < segs; s++) idx.push(center, (s + 1) % segs, s);
+    for (let r = 0; r < rings; r++) for (let s = 0; s < segs; s++) {
+      const a = r * segs + s, b = r * segs + ((s + 1) % segs), c = a + segs, d = b + segs;
+      idx.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        ...allUniforms(),
+        tNormal: { value: assets.tex.water_n }, tFoam: { value: assets.tex.foam },
+        uShallow: { value: new THREE.Color(0x35e0c8) }, uMid: { value: new THREE.Color(0x0e9fc0) }, uDeep: { value: new THREE.Color(0x05386e) },
+      },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      vertexShader: /* glsl */ `
+        ${GLSL_COMMON}
+        ${WAVES_GLSL}
+        varying vec3 vWPos;
+        varying vec3 vNrm;
+        varying float vAtten;
+        varying float vCrest;
+        void main() {
+          vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+          float ground = terrainHeight(wp.xz);
+          vec4 ax = texture2D(uAuxTex, clamp(mapUv(wp.xz), 0.0, 1.0));
+          float depth = -ground;
+          float far = smoothstep(900.0, 3000.0, distance(wp.xz, uCamPos.xz));
+          vAtten = clamp(depth / 7.0, 0.05, 1.0) * ax.g * (1.0 - far * 0.7);
+          vec3 n;
+          vec3 d = gerstner(wp.xz, uTime, vAtten, n);
+          wp += d;
+          vCrest = d.y;
+          vNrm = n;
+          vWPos = wp;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        ${GLSL_COMMON}
+        uniform sampler2D tNormal;
+        uniform sampler2D tFoam;
+        uniform vec3 uShallow;
+        uniform vec3 uMid;
+        uniform vec3 uDeep;
+        uniform float uUnderwater;
+        varying vec3 vWPos;
+        varying vec3 vNrm;
+        varying float vAtten;
+        varying float vCrest;
+
+        void main() {
+          vec3 toCam = uCamPos - vWPos;
+          float dist = length(toCam);
+          vec3 V = toCam / dist;
+          vec2 muv = mapUv(vWPos.xz);
+          float inMap = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
+          float ground = terrainHeight(vWPos.xz);
+          float depth = max(vWPos.y - ground, 0.0);
+          vec4 ax = texture2D(uAuxTex, clamp(muv, 0.0, 1.0));
+          float coast = mix(-40.0, (ax.r - 0.5) * 128.0, inMap);     // metres, negative offshore
+
+          // detail normals: two scrolling layers, fading with distance
+          vec2 uv = vWPos.xz;
+          vec3 n1 = texture2D(tNormal, uv * 0.045 + uTime * vec2(0.012, 0.007)).xyz * 2.0 - 1.0;
+          vec3 n2 = texture2D(tNormal, uv * 0.13 - uTime * vec2(0.016, -0.011)).xyz * 2.0 - 1.0;
+          vec3 n3 = texture2D(tNormal, uv * 0.011 + uTime * vec2(-0.004, 0.006)).xyz * 2.0 - 1.0;
+          float detail = (0.25 + 0.75 * smoothstep(0.0, 0.5, vAtten + 0.15)) / (1.0 + dist * 0.004);
+          vec3 N = normalize(vNrm + vec3(n1.x + n2.x * 0.6, 0.0, n1.y + n2.y * 0.6) * 0.28 * detail + vec3(n3.x, 0.0, n3.y) * 0.1);
+          bool under = !gl_FrontFacing;
+          if (under) N = -N;
+
+          // water body colour by depth (looking down through the water)
+          float viewDepth = depth / max(0.18, abs(V.y));
+          float a1 = 1.0 - exp(-viewDepth * 0.22);
+          float a2 = 1.0 - exp(-viewDepth * 0.045);
+          vec3 body = mix(uShallow, uMid, a1);
+          body = mix(body, uDeep, a2);
+          vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.32 + uAmbient * 0.42;
+          body *= lightCol;
+          // light scattering through wave crests
+          float sss = pow(max(dot(V, -uSunDir) * 0.5 + 0.5, 0.0), 3.0) * smoothstep(0.1, 0.9, vCrest + 0.25) * vAtten;
+          body += uShallow * uSunColor * sss * 0.16;
+
+          // reflection
+          float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+          vec3 R = reflect(-V, N);
+          R.y = abs(R.y);
+          vec3 refl = skyGradient(R);
+          vec3 H = normalize(V + uSunDir);
+          float spec = pow(max(dot(N, H), 0.0), 420.0) * 9.0 + pow(max(dot(N, H), 0.0), 60.0) * 0.35;
+          refl += uSunColor * spec * smoothstep(-0.02, 0.08, uSunDir.y);
+
+          vec3 col = mix(body, refl, fres);
+          float alpha = clamp(0.42 + a1 * 0.7 + fres * 0.6, 0.0, 0.985);
+          alpha *= smoothstep(0.0, 0.14, depth);                   // soft shoreline edge
+
+          // ---- foam
+          vec3 fm1 = texture2D(tFoam, uv * 0.075 + uTime * vec2(0.01, 0.006)).rgb;
+          vec3 fm2 = texture2D(tFoam, uv * 0.19 - uTime * vec2(0.013, 0.004)).rgb;
+          float fpat = fm1.r * 0.6 + fm2.r * 0.55;
+          float off = -coast;                                       // metres from the shore
+          float foam = 0.0;
+          // surf lines rolling in to the beach
+          float band = sin(off * 0.42 - uTime * 0.9 + fm1.g * 3.0);
+          float lines = smoothstep(0.55, 0.98, band) * smoothstep(26.0, 3.0, off) * smoothstep(0.0, 1.5, off);
+          foam += lines * (0.35 + 0.65 * ax.g) * smoothstep(0.35, 0.75, fpat + 0.25);
+          // lapping edge
+          float lap = smoothstep(0.55, 0.0, depth) * (0.55 + 0.45 * sin(uTime * 1.3 + off * 2.0 + fm1.b * 6.0));
+          foam += lap * smoothstep(0.25, 0.6, fpat + 0.3);
+          // whitecaps on steep crests in open water
+          foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;
+          foam *= inMap;
+          foam = clamp(foam, 0.0, 1.0);
+          vec3 foamCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.55) * vec3(1.0);
+          col = mix(col, foamCol, foam * 0.92);
+          alpha = max(alpha, foam * smoothstep(0.0, 0.05, depth) * 0.95);
+
+          if (under) {
+            // seen from below: bright window overhead, dark total reflection at grazing angles
+            float up = max(dot(N, V), 0.0);
+            vec3 below = mix(uDeep * lightCol * 0.6, skyGradient(vec3(0.0, 1.0, 0.0)) * 0.9 + uSunColor * 0.08, smoothstep(0.55, 0.95, up));
+            col = below; alpha = 0.96;
+          } else {
+            col = applyFog(col, dist);
+          }
+          gl_FragColor = vec4(col, alpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 10;
+  }
+
+  update(camPos: THREE.Vector3): void {
+    this.mesh.position.set(Math.round(camPos.x / this.snap) * this.snap, 0, Math.round(camPos.z / this.snap) * this.snap);
+  }
+}

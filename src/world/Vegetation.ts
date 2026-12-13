@@ -1,0 +1,149 @@
+import * as THREE from 'three';
+import type { GameAssets, PropPart } from '../core/Assets';
+import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import type { World } from './World';
+
+interface TypeDef {
+  asset: string;
+  lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
+  cullAt: number;        // distance where the cell is hidden (0 = never)
+  collider: number;      // trunk radius at scale 1 (0 = walk-through)
+  sink: number;          // metres pushed into the ground
+  shadow: boolean;
+  tint: number;          // per-instance colour variation
+  windAmp: number;
+  yScale?: [number, number];
+}
+
+const TYPES: Record<string, TypeDef> = {
+  palm: { asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  palmB: { asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  treeA: { asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeB: { asset: 'treeB', lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeC: { asset: 'treeC', lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
+  banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
+  bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
+  flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
+  fern: { asset: 'fern', lod1At: 0, cullAt: 110, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
+  rockA: { asset: 'rockA', lod1At: 0, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
+  rockB: { asset: 'rockB', lod1At: 0, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
+  rockC: { asset: 'rockC', lod1At: 0, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
+  driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
+};
+
+const CELL = 100;
+
+interface CellPart { lod0: THREE.InstancedMesh; lod1?: THREE.InstancedMesh }
+interface Cell { cx: number; cz: number; y: number; parts: { def: TypeDef; meshes: CellPart[] }[] }
+
+export class Vegetation {
+  readonly group = new THREE.Group();
+  private cells: Cell[] = [];
+  private materials = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
+  drawDistanceScale = 1;
+
+  constructor(private world: World, private assets: GameAssets) {
+    const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
+    for (const [type, info] of Object.entries(assets.meta.veg)) {
+      if (!TYPES[type]) continue;
+      const start = info.offset / 4;
+      for (let k = 0; k < info.count; k++) {
+        const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1];
+        const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+        if (!buckets.has(key)) buckets.set(key, new Map());
+        const m = buckets.get(key)!;
+        if (!m.has(type)) m.set(type, []);
+        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], assets.veg[start + k * 4 + 3]);
+      }
+    }
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    const normal = new THREE.Vector3();
+    let seed = 12345;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+    for (const [key, types] of buckets) {
+      const [cx, cz] = key.split(',').map(Number);
+      const cell: Cell = { cx: (cx + 0.5) * CELL, cz: (cz + 0.5) * CELL, y: world.heightAt((cx + 0.5) * CELL, (cz + 0.5) * CELL), parts: [] };
+      for (const [type, list] of types) {
+        const def = TYPES[type];
+        const parts = assets.props.get(def.asset);
+        if (!parts) continue;
+        const count = list.length / 4;
+        const matrices = new Float32Array(count * 16);
+        const colors = new Float32Array(count * 3);
+        for (let k = 0; k < count; k++) {
+          const x = list[k * 4], z = list[k * 4 + 1], rot = list[k * 4 + 2], sc = list[k * 4 + 3];
+          let y = world.heightAt(x, z);
+          const isRock = type.startsWith('rock');
+          if (isRock && y < 0.3) y = Math.max(y, -1.2 * sc);
+          dummy.position.set(x, y - def.sink * sc, z);
+          dummy.rotation.set(0, rot, 0);
+          const ys = isRock ? 0.75 + rand() * 0.6 : 0.92 + rand() * 0.2;
+          dummy.scale.set(sc, sc * ys, sc);
+          if (type === 'driftwood' || type === 'rockA') {       // lie along the slope
+            world.normalAt(x, z, normal);
+            dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.8, rot, -Math.atan2(normal.x, normal.y) * 0.8, 'YXZ');
+          }
+          dummy.updateMatrix();
+          dummy.matrix.toArray(matrices, k * 16);
+          const v = 1 - def.tint + rand() * def.tint * 2;
+          color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
+          color.toArray(colors, k * 3);
+          if (def.collider > 0 && y > -0.5) world.addCollider(x, z, def.collider * sc);
+        }
+        const meshes: CellPart[] = [];
+        for (const part of parts) {
+          const mk = (geo: THREE.BufferGeometry, shadow: boolean) => {
+            const { mat, depth } = this.materialFor(type, def, part);
+            const im = new THREE.InstancedMesh(geo, mat, count);
+            im.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
+            im.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+            im.castShadow = shadow; im.receiveShadow = true;
+            im.customDepthMaterial = depth;
+            im.matrixAutoUpdate = false;
+            im.frustumCulled = true;
+            im.computeBoundingSphere();
+            im.visible = false;
+            this.group.add(im);
+            return im;
+          };
+          const cp: CellPart = { lod0: mk(part.lods[0], def.shadow) };
+          if (def.lod1At > 0 && part.lods[1]) cp.lod1 = mk(part.lods[1], false);
+          meshes.push(cp);
+        }
+        cell.parts.push({ def, meshes });
+      }
+      this.cells.push(cell);
+    }
+  }
+
+  private materialFor(type: string, def: TypeDef, part: PropPart) {
+    const key = `${type}:${part.kind}`;
+    let m = this.materials.get(key);
+    if (!m) {
+      const opts: FoliageOpts = {
+        kind: part.kind as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
+        rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n,
+      };
+      m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
+      this.materials.set(key, m);
+    }
+    return m;
+  }
+
+  update(camPos: THREE.Vector3): void {
+    const s = this.drawDistanceScale;
+    for (const c of this.cells) {
+      const d = Math.max(0, Math.hypot(camPos.x - c.cx, camPos.z - c.cz, camPos.y - c.y) - CELL * 0.71);
+      for (const p of c.parts) {
+        const hidden = p.def.cullAt > 0 && d > p.def.cullAt * s;
+        const far = p.def.lod1At > 0 && d > p.def.lod1At * s;
+        for (const m of p.meshes) {
+          m.lod0.visible = !hidden && !(far && m.lod1);
+          if (m.lod1) m.lod1.visible = !hidden && far;
+        }
+      }
+    }
+  }
+}
