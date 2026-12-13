@@ -752,5 +752,8 @@ def summit_marker():
 
 summit_marker()
 
+from buildings import build_buildings  # noqa: E402
+build_buildings(emit)
+
 export_glb(os.path.join(OUT, 'props.glb'), OBJECTS)
 print('exported', len(OBJECTS), 'objects →', os.path.join(OUT, 'props.glb'), os.path.getsize(os.path.join(OUT, 'props.glb')) // 1024, 'KB')

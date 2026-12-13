@@ -1,5 +1,5 @@
 // Packs single tiling PBR materials (Poly Haven, CC0) used by props and trees:
-//   <name>_c.webp  albedo with half-strength ambient occlusion      <name>_n.webp  normal (OpenGL) + roughness in blue
+//   <name>_c.webp  albedo with half-strength ambient occlusion      <name>_n.webp  normal (OpenGL)
 // Run: node tools/assets/pack_textures.mjs   → public/textures/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,7 @@ for (const { name, id, size } of MATERIALS) {
   for (let i = 0; i < n; i++) {
     const ao = 0.5 + 0.5 * (arm[i * 3] / 255);
     for (let k = 0; k < 3; k++) c[i * 3 + k] = Math.round(diff[i * 3 + k] * ao);
-    nr[i * 3] = nor[i * 3]; nr[i * 3 + 1] = nor[i * 3 + 1]; nr[i * 3 + 2] = arm[i * 3 + 1];
+    nr[i * 3] = nor[i * 3]; nr[i * 3 + 1] = nor[i * 3 + 1]; nr[i * 3 + 2] = nor[i * 3 + 2];
   }
   await sharp(c, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 82, effort: 6 }).toFile(path.join(OUT, `${name}_c.webp`));
   await sharp(nr, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 86, effort: 6, smartSubsample: false }).toFile(path.join(OUT, `${name}_n.webp`));

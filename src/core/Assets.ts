@@ -32,7 +32,7 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks', 'flora'];
+const SCAN_PACKS = ['rocks', 'flora', 'props2'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -101,7 +101,7 @@ async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): 
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 22 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
+  const total = 28 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -118,6 +118,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     ['rock', true], ['rock_n', false],
     ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
+    ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
   ];
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

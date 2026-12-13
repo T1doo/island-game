@@ -49,4 +49,13 @@ export const GROUPS = {
     { src: 'dry_branches_medium_01', pick: '_a$', as: 'branchA', kind: 'tex-solid', fit: 1.6, lods: [500, 120], tex: 512, sink: 0.05 },
     { src: 'lambis_shell', as: 'conch', kind: 'tex-solid', fit: 0.3, lods: [500, 120], tex: 512, sink: 0.1 },
   ],
+  props2: [
+    { src: 'wooden_barrels_01', pick: 'barrel01$', as: 'barrel', kind: 'tex-solid', lods: [900, 240], tex: 512 },
+    { src: 'wooden_crate_02', as: 'crate', kind: 'tex-solid', lods: [700, 200], tex: 512 },
+    { src: 'treasure_chest', as: 'chest', kind: 'tex-solid', lods: [3000, 700], tex: 1024 },
+    { src: 'wooden_bucket_01', as: 'bucket', kind: 'tex-solid', lods: [700, 200], tex: 512 },
+    { src: 'wooden_lantern_01', mat: '^wooden_lantern_01$', as: 'lantern', kind: 'tex-solid', lods: [1000, 250], tex: 512 },
+    { src: 'stone_fire_pit', as: 'firepit', kind: 'tex-rock', lods: [1600, 400], tex: 1024 },
+    { src: 'cannon_01', as: 'cannon', kind: 'tex-solid', lods: [3600, 900], tex: 1024 },
+  ],
 };

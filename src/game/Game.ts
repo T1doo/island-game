@@ -9,6 +9,7 @@ import { Hud } from '../ui/Hud';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
+import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { Terrain } from '../world/Terrain';
 import { Vegetation } from '../world/Vegetation';
@@ -69,6 +70,7 @@ export class Game {
     this.grass = new Grass();
     this.water = new Waterworks(this.world, assets);
     this.props = new Props(this.world, assets);
+    this.scene.add(new Scenery(this.world, assets).group);   // buildings and scanned set pieces
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
 
     this.player = new Player(this.world);

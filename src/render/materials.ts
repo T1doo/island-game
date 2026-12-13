@@ -43,7 +43,7 @@ const WIND_VERTEX = /* glsl */ `
 `;
 
 export interface FoliageOpts {
-  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid';
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks';
   /** textured source material (scanned assets) */
   src?: THREE.MeshStandardMaterial;
   /** colour multiplier used to sit scans into the island palette */
@@ -92,12 +92,12 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;`)
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         #ifdef USE_INSTANCING
-          vObjPos = mat3(instanceMatrix) * position;
+          vObjPos = mat3(instanceMatrix) * position; vObjNrm = mat3(instanceMatrix) * normal;
         #else
-          vObjPos = position;
+          vObjPos = position; vObjNrm = normal;
         #endif
         ${WIND_VERTEX}`)
       .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
@@ -114,7 +114,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient;
         uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D uNoiseTex;
         uniform sampler2D tBark; uniform sampler2D tBarkN; uniform float uBarkScale;
-        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos;
+        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
         vec3 gRockN;`);
     fs = fs.replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
       {
@@ -134,6 +134,22 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
             outgoingLight += diffuseColor.rgb * uAmbient * 0.1 * vec3(0.85, 1.0, 0.6);
           }
           #include <opaque_fragment>`);
+    }
+    if (o.kind.startsWith('tri-') && o.barkTex) {
+      // buildings: tiling photographed material projected from three sides in object space
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec3 n = normalize(vObjNrm);
+          vec3 w = pow(abs(n), vec3(5.0)); w /= (w.x + w.y + w.z);
+          vec3 p = vObjPos * uBarkScale;
+          vec3 c = texture2D(tBark, p.zy).rgb * w.x + texture2D(tBark, p.xz).rgb * w.y + texture2D(tBark, p.xy).rgb * w.z;
+          vec2 tx = texture2D(tBarkN, p.zy).xy * 2.0 - 1.0, ty = texture2D(tBarkN, p.xz).xy * 2.0 - 1.0, tz = texture2D(tBarkN, p.xy).xy * 2.0 - 1.0;
+          gRockN = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
+          diffuseColor.rgb *= c * 1.5;
+        }`)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);
+            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
     if (o.kind === 'bark' && o.barkTex) {
       // photographed bark wrapped from two sides in object space (so it does not swim when the trunk sways)
