@@ -10,6 +10,7 @@ export class CameraRig {
   private curDist = 6.5;
   private target = new THREE.Vector3();
   private initialised = false;
+  private lift = 0;
 
   constructor(readonly camera: THREE.PerspectiveCamera, private world: World) {}
 
@@ -22,21 +23,33 @@ export class CameraRig {
       this.dist = THREE.MathUtils.clamp(this.dist * (1 + input.wheel * 0.12), 2.2, 16);
     }
     const tx = focus.x, ty = focus.y + eyeHeight, tz = focus.z;
-    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = this.dist; this.initialised = true; }
+    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = this.dist; this.lift = 0; this.initialised = true; }
     const k = 1 - Math.exp(-dt * 12);
     this.target.x += (tx - this.target.x) * k; this.target.z += (tz - this.target.z) * k;
     this.target.y += (ty - this.target.y) * (1 - Math.exp(-dt * 8));
 
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const dx = Math.sin(this.yaw) * cp, dy = sp, dz = Math.cos(this.yaw) * cp;
-    // pull in when the boom would poke through the ground
-    let allowed = this.dist;
+    // When the hill behind the player would block the boom, swing the camera up over it before
+    // resorting to pulling in: find the lowest pitch at which the whole boom is clear.
     const STEPS = 12;
-    for (let i = 1; i <= STEPS; i++) {
-      const d = (this.dist * i) / STEPS;
-      const x = this.target.x + dx * d, y = this.target.y + dy * d, z = this.target.z + dz * d;
-      if (y < this.world.heightAt(x, z) + 0.35) { allowed = Math.max(0.9, d - this.dist / STEPS); break; }
+    const blockedAt = (pitch: number): number => {
+      const cpp = Math.cos(pitch), spp = Math.sin(pitch);
+      for (let i = 1; i <= STEPS; i++) {
+        const d = (this.dist * i) / STEPS;
+        const x = this.target.x + Math.sin(this.yaw) * cpp * d, y = this.target.y + spp * d, z = this.target.z + Math.cos(this.yaw) * cpp * d;
+        if (y < this.world.heightAt(x, z) + 0.45) return d;
+      }
+      return -1;
+    };
+    let wantPitch = this.pitch, hit = blockedAt(this.pitch);
+    if (hit >= 0) {
+      for (let p = this.pitch + 0.08; p <= 1.3; p += 0.08) { if (blockedAt(p) < 0) { wantPitch = p; hit = -1; break; } }
+      if (hit >= 0) { wantPitch = 1.3; hit = blockedAt(1.3); }
     }
+    this.lift += (wantPitch - this.pitch - this.lift) * (1 - Math.exp(-dt * (wantPitch - this.pitch > this.lift ? 14 : 3)));
+    const pitch = this.pitch + this.lift;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const dx = Math.sin(this.yaw) * cp, dy = sp, dz = Math.cos(this.yaw) * cp;
+    const allowed = hit >= 0 ? Math.max(0.9, hit - this.dist / STEPS) : this.dist;
     this.curDist += (allowed - this.curDist) * (1 - Math.exp(-dt * (allowed < this.curDist ? 18 : 3.5)));
     const c = this.camera.position;
     c.set(this.target.x + dx * this.curDist, this.target.y + dy * this.curDist, this.target.z + dz * this.curDist);

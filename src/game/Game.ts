@@ -25,6 +25,7 @@ export class Game {
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
   readonly grass: Grass;
+  private detail = 1;
   readonly water: Waterworks;
   readonly props: Props;
   readonly player: Player;
@@ -164,9 +165,20 @@ export class Game {
     if (this.perfAcc < 2.5) return;
     const fps = this.perfFrames / this.perfAcc;
     this.perfAcc = 0; this.perfFrames = 0;
-    let pr = this.pixelRatio;
-    if (fps < 38 && pr > 0.7) pr = Math.max(0.7, pr - 0.15);
-    else if (fps > 57 && pr < this.maxPixelRatio) pr = Math.min(this.maxPixelRatio, pr + 0.1);
+    // slow machines: first drop resolution, then thin the grass and pull in the plants; recover in reverse
+    let pr = this.pixelRatio, detail = this.detail;
+    if (fps < 38) {
+      if (pr > 0.7) pr = Math.max(0.7, pr - 0.15);
+      else if (detail > 0.4) detail = Math.max(0.4, detail - 0.2);
+    } else if (fps > 57) {
+      if (detail < 1) detail = Math.min(1, detail + 0.2);
+      else if (pr < this.maxPixelRatio) pr = Math.min(this.maxPixelRatio, pr + 0.1);
+    }
+    if (detail !== this.detail) {
+      this.detail = detail;
+      this.grass.setDensity(detail);
+      this.vegetation.drawDistanceScale = 0.55 + 0.45 * detail;
+    }
     if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
   }
 }

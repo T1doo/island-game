@@ -40,6 +40,10 @@ export class Props {
       for (const s of [-1.5, 0, 1.5]) world.addCollider(px + sx * s, pz + sz * s + 0, 1.0);
     }
 
+    // cairn and pennant on the very top of the peak
+    this.place('summitMarker', lm.summit.x + 0.6, lm.summit.z + 0.4, 0.8, 1.15);
+    world.addCollider(lm.summit.x + 0.6, lm.summit.z + 0.4, 0.45);
+
     // camp
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4);
     world.addCollider(lm.camp.x, lm.camp.z, 0.95);

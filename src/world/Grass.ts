@@ -7,6 +7,7 @@ import { GLSL_COMMON, allUniforms } from '../render/globals';
  */
 export class Grass {
   readonly mesh: THREE.Mesh;
+  private total: number;
 
   constructor(range = 72, count = 84000) {
     // one tuft = 5 curved blades, 3 segments each
@@ -48,6 +49,7 @@ export class Grass {
     }
     geo.setAttribute('offset', new THREE.InstancedBufferAttribute(off, 4));
     geo.instanceCount = count;
+    this.total = count;
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
 
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -118,5 +120,10 @@ export class Grass {
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = false;
     this.mesh.matrixAutoUpdate = false;
+  }
+
+  /** Draw only a fraction of the tufts (they are shuffled, so the lawn thins evenly). */
+  setDensity(f: number): void {
+    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.max(1, Math.floor(this.total * f));
   }
 }
