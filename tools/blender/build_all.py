@@ -514,27 +514,31 @@ def cave_portal():
         s = rng.uniform(0.5, 0.9)
         r = rock(rng, (s, s * 0.8, s), subdiv=2, planes=6, amp=0.22, base_col=(0.5, 0.48, 0.45))
         rk.merge(r, t=v3(rng.choice([-1, 1]) * rng.uniform(2.6, 4.2), 0.15, rng.uniform(0.6, 2.2)))
-    # dark tunnel
-    segs, depth = 10, 9.0
-    prev = None
-    for d in range(4):
-        z = 0.4 - depth * d / 3
-        shadev = [0.16, 0.05, 0.015, 0.0][d]
-        row = []
-        for j in range(segs + 1):
-            a = math.pi * j / segs
-            x = -math.cos(a) * (Wd + 0.35) * (1 - 0.1 * d); y = math.sin(a) * (Ht + 0.2) * (1 - 0.08 * d) if 0 < j < segs else -0.2
-            c = (0.2 * shadev + 0.02 * shadev, 0.18 * shadev, 0.16 * shadev)
-            row.append(dark.add(v3(x, y, z), v3(0, 0, 1), c, (0, 0), (0, 0)))
-        if prev:
-            for j in range(segs):
-                dark.quad(prev[j], prev[j + 1], row[j + 1], row[j])
-        prev = row
-    ctr = dark.add(v3(0, 1.5, 0.4 - depth), v3(0, 0, 1), (0, 0, 0), (0, 0), (0, 0))
+    for k in range(9):   # a second, larger course of rock that keys the arch into the cliff behind it
+        t = k / 8
+        aa = math.pi * t
+        s = rng.uniform(1.6, 2.3)
+        r = rock(rng, (s, s * rng.uniform(0.8, 1.0), s), subdiv=2, planes=7, amp=0.24, base_col=(0.5, 0.48, 0.45), sink=0.9)
+        rk.merge(r, M=rot_y(rng.uniform(0, 6)), t=v3(-math.cos(aa) * (Wd + 1.9), 0.6 + math.sin(aa) * (Ht + 0.9), -1.2 - 0.9 * math.sin(aa)))
+    # the dark mouth: a shallow leaning recess that reads as a deep opening (phase 4 builds the real interior)
+    segs = 14
+    lean = lambda y: 0.15 - 0.2 * y      # follows the cliff, which leans back as it rises
+    rim = []
+    for j in range(segs + 1):
+        a = math.pi * j / segs
+        x = -math.cos(a) * (Wd + 0.9); y = math.sin(a) * (Ht + 0.6) if 0 < j < segs else -0.4
+        rim.append(dark.add(v3(x, y, lean(y)), v3(0, 0, 1), (0.05, 0.045, 0.04), (0, 0), (0, 0)))
+    inner = []
+    for j in range(segs + 1):
+        a = math.pi * j / segs
+        x = -math.cos(a) * (Wd - 0.5); y = 0.3 + math.sin(a) * (Ht - 1.3)
+        inner.append(dark.add(v3(x, y, lean(y)), v3(0, 0, 1), (0.004, 0.004, 0.006), (0, 0), (0, 0)))
     for j in range(segs):
-        dark.tri(prev[j], prev[j + 1], ctr)
-    fl = [dark.add(v3(x, -0.05, z), UP, (0.05 * s_, 0.045 * s_, 0.04 * s_), (0, 0), (0, 0)) for (x, z, s_) in ((-Wd - 0.4, 0.6, 1), (Wd + 0.4, 0.6, 1), (Wd, -depth, 0), (-Wd, -depth, 0))]
-    dark.quad(*fl)
+        dark.quad(rim[j], rim[j + 1], inner[j + 1], inner[j])
+    ctr = dark.add(v3(0, 1.6, lean(1.6)), v3(0, 0, 1), (0, 0, 0), (0, 0), (0, 0))
+    for j in range(segs):
+        dark.tri(inner[j], inner[j + 1], ctr)
+    dark.tri(inner[0], ctr, inner[segs])
     # barrier: phase 4 opens the cave
     for (y, tilt) in ((1.0, 0.1), (1.9, -0.14)):
         plank(solid, rng, (0, y, 0.95), (2.6, 0.11, 0.035), base=WOOD, tilt=tilt)

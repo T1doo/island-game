@@ -11,11 +11,11 @@ interface Key {
 
 // Palette keyed by sun height. Values are sRGB hex.
 const KEYS: Key[] = [
-  { s: -0.45, zenith: 0x030817, horizon: 0x0b1730, glow: 0x101830, sun: 0x9db8ff, sunI: 0.0, ambSky: 0x1c2c55, ambGround: 0x0b1220, ambI: 0.55, cloud: 0x1b2440, cloudShade: 0x0a0f1e, fog: 0x0a1428, fogD: 0.00055, stars: 1 },
-  { s: -0.16, zenith: 0x060d24, horizon: 0x16254a, glow: 0x30284a, sun: 0x9db8ff, sunI: 0.0, ambSky: 0x24355f, ambGround: 0x0d1424, ambI: 0.6, cloud: 0x232d4d, cloudShade: 0x0d1326, fog: 0x101c38, fogD: 0.00055, stars: 1 },
-  { s: -0.06, zenith: 0x152352, horizon: 0xc06a55, glow: 0xff7a3d, sun: 0xff8a4a, sunI: 0.0, ambSky: 0x4a4f84, ambGround: 0x2a2233, ambI: 0.75, cloud: 0xd88a78, cloudShade: 0x3b3558, fog: 0x7a5a66, fogD: 0.0005, stars: 0.5 },
-  { s: 0.02, zenith: 0x27458c, horizon: 0xf79b5e, glow: 0xff8d3f, sun: 0xff9550, sunI: 1.1, ambSky: 0x7c7fb0, ambGround: 0x4a3a3a, ambI: 1.15, cloud: 0xffb08a, cloudShade: 0x6a5480, fog: 0xd99a7a, fogD: 0.00048, stars: 0.1 },
-  { s: 0.12, zenith: 0x2f68c0, horizon: 0xf6c890, glow: 0xffb05c, sun: 0xffc07a, sunI: 2.3, ambSky: 0x9fb6dd, ambGround: 0x6a5a48, ambI: 1.7, cloud: 0xffe0bd, cloudShade: 0x8f86a8, fog: 0xe6c8a4, fogD: 0.00044, stars: 0 },
+  { s: -0.45, zenith: 0x1a3484, horizon: 0x3862aa, glow: 0x16224a, sun: 0xa9c4ff, sunI: 0.0, ambSky: 0x4668b8, ambGround: 0x1c2a48, ambI: 1.7, cloud: 0x3e5488, cloudShade: 0x1a2748, fog: 0x12254a, fogD: 0.0005, stars: 1 },
+  { s: -0.16, zenith: 0x1d3a8a, horizon: 0x3c68b2, glow: 0x2a2c58, sun: 0xa9c4ff, sunI: 0.0, ambSky: 0x4a6cbc, ambGround: 0x1e2c4a, ambI: 1.75, cloud: 0x40568c, cloudShade: 0x1c2a4c, fog: 0x152a50, fogD: 0.0005, stars: 1 },
+  { s: -0.06, zenith: 0x24336e, horizon: 0xdf8f72, glow: 0xff9a5a, sun: 0xff9a5a, sunI: 0.0, ambSky: 0x7272b0, ambGround: 0x3a3040, ambI: 1.35, cloud: 0xf0a08a, cloudShade: 0x4a4470, fog: 0x8a6a7a, fogD: 0.00048, stars: 0.4 },
+  { s: 0.02, zenith: 0x2f55a0, horizon: 0xffb478, glow: 0xffa050, sun: 0xffa060, sunI: 1.4, ambSky: 0x9090c4, ambGround: 0x5a4a48, ambI: 1.55, cloud: 0xffc09a, cloudShade: 0x7a6490, fog: 0xe0aa8c, fogD: 0.00046, stars: 0.05 },
+  { s: 0.12, zenith: 0x2f68c0, horizon: 0xf6c890, glow: 0xffb05c, sun: 0xffc07a, sunI: 2.3, ambSky: 0x9fb6dd, ambGround: 0x6a5a48, ambI: 1.8, cloud: 0xffe0bd, cloudShade: 0x8f86a8, fog: 0xe6c8a4, fogD: 0.00044, stars: 0 },
   { s: 0.32, zenith: 0x2274d8, horizon: 0xb9dcf2, glow: 0xfff0cf, sun: 0xfff0d8, sunI: 2.95, ambSky: 0xb5d4f5, ambGround: 0x8f9468, ambI: 2.05, cloud: 0xffffff, cloudShade: 0xa9b7cf, fog: 0xc2e0f2, fogD: 0.0004, stars: 0 },
   { s: 1.0, zenith: 0x1668d6, horizon: 0xa8d8f6, glow: 0xffffff, sun: 0xfffaf0, sunI: 3.0, ambSky: 0xb8d9ff, ambGround: 0x9aa070, ambI: 2.2, cloud: 0xffffff, cloudShade: 0xb0bfd6, fog: 0xb9e0f5, fogD: 0.00038, stars: 0 },
 ];
@@ -173,13 +173,13 @@ export class Sky {
 
     const sunI = THREE.MathUtils.lerp(k0.sunI, k1.sunI, t);
     const moonUp = G.uMoonDir.value.y > 0.02;
-    const moonI = (1 - THREE.MathUtils.smoothstep(s, -0.12, -0.02)) * (moonUp ? 0.5 : 0);
+    const moonI = (1 - THREE.MathUtils.smoothstep(s, -0.12, -0.02)) * (moonUp ? 1.1 : 0);
     if (sunI > 0.02 || s > -0.02) {
       lerpHex(this.sun.color, k0.sun, k1.sun, t);
       this.sun.intensity = sunI;
       G.uSunDir.value.copy(this.sunDir);
     } else {
-      this.sun.color.setHex(0x9fbcff);
+      this.sun.color.setHex(0xa9c4ff);
       this.sun.intensity = moonI;
       G.uSunDir.value.copy(G.uMoonDir.value);
     }

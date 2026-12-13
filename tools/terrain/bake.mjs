@@ -362,8 +362,8 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   if (f < -9 || f > 16 || sd > 15) continue;
   const base = hAt(CAVE.x + CAVE.dirX * 6.5, CAVE.z + CAVE.dirZ * 6.5);
   const k = idx(i, j);
-  if (f <= 0) { const t = smoothstep(9, 4.5, sd) * smoothstep(-9, -4, f); H[k] = lerp(H[k], base, t * 0.9); }
-  else { const t = smoothstep(11, 5, sd) * smoothstep(16, 9, f); H[k] = lerp(H[k], Math.max(H[k], base + Math.min(9, f * 6)), t); }
+  if (f <= 0.6) { const t = smoothstep(9, 5.5, sd) * smoothstep(-9, -5, f); H[k] = lerp(H[k], base, t); }
+  else { const t = smoothstep(11, 5, sd) * smoothstep(16, 9, f); H[k] = lerp(H[k], Math.max(H[k], base + Math.min(9, (f - 0.6) * 6)), t); }
 }
 CAVE.y = hAt(CAVE.x, CAVE.z);
 

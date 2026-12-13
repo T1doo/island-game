@@ -61,7 +61,7 @@ vec3 skyGradient(vec3 d) {
   vec3 c = mix(uSkyHorizon, uSkyZenith, 1.0 - pow(1.0 - h, 3.2));
   float sd = max(dot(d, uSunDisc), 0.0);
   float low = 1.0 - smoothstep(0.0, 0.45, uSunDisc.y);
-  c += uSkyGlow * (pow(sd, 5.0) * (0.18 + 0.5 * low) + pow(sd, 48.0) * 0.5) * (1.0 - 0.6 * h);
+  c += uSkyGlow * (pow(sd, 5.0) * (0.16 + 0.3 * low) + pow(sd, 48.0) * 0.4) * (1.0 - 0.6 * h) * smoothstep(-0.3, 0.02, uSunDisc.y);
   return c;
 }
 vec3 applyFog(vec3 col, float dist) {

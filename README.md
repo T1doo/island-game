@@ -1,0 +1,81 @@
+# 海岛 · Island
+
+一个在浏览器里玩的 3D 休闲海岛游戏。操控戴草帽的小人在一座大海岛上自由探索：沙滩、椰林、雨林、瀑布、山峰和山洞。
+
+**在线试玩**：https://t1doo.github.io/island-game/ （需要仓库开启 GitHub Pages，来源选 `gh-pages` 分支）
+
+## 现在能做什么（第一期）
+
+- 在整座海岛上行走、奔跑、跳跃，海里和瀑布潭里可以游泳、下潜
+- 12 个区域：月牙湾、海滩营地、翡翠泻湖、椰林、林间空地、热带雨林、瀑布潭、望海峰、回声洞、风之崖、长浪滩、老栈桥
+- 昼夜循环（20 分钟一天），按 `T` 加快时间
+- 小地图和大地图、区域提示
+
+## 操作
+
+| 按键 | 作用 |
+| --- | --- |
+| W A S D | 移动 |
+| Shift | 奔跑（水里是快游） |
+| 空格 | 跳跃 |
+| 鼠标 | 转动视角（点击画面锁定鼠标，Esc 释放） |
+| 滚轮 | 镜头远近 |
+| C | 游泳时下潜 |
+| M | 大地图 |
+| T | 加快时间 |
+| H | 显示或隐藏操作说明 |
+| F3 | 帧率 |
+
+## 本地运行
+
+```bash
+npm install
+npm run dev      # 开发服务器 http://localhost:5173
+npm run build    # 生产构建，输出到 dist/
+```
+
+## 项目结构
+
+```
+src/
+  core/      资源加载、输入
+  game/      主循环，把所有系统接在一起
+  player/    角色模型与动画、角色控制器、第三人称镜头
+  render/    共享 uniform、植物和岩石材质、后期处理
+  world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
+  ui/        HUD、小地图、区域提示
+tools/
+  terrain/   离线烘焙海岛：高度图、地表混合图、区域图、植被分布、小地图
+  blender/   用无界面 Blender（bpy）脚本生成全部模型，导出 props.glb
+  textures/  用 numpy 程序化生成全部贴图
+  shots/     无界面浏览器截图工具，用来检查画面
+public/
+  data/      烘焙出的地形数据
+  models/    props.glb
+  textures/  贴图
+docs/DESIGN.md   设计方案
+```
+
+## 重新生成素材
+
+海岛的地形、模型和贴图全部由脚本生成，改了脚本后重新运行即可：
+
+```bash
+npm run bake                                  # 地形与植被分布 → public/data/
+python tools/blender/build_all.py             # 模型 → public/models/props.glb（需要 pip install bpy numpy）
+python tools/textures/make_textures.py        # 贴图 → public/textures/（需要 numpy pillow）
+```
+
+截图检查（需要先 `npm run dev`，并装有 Chrome）：
+
+```bash
+node tools/shots/shoot.mjs bay "pos=-20,205&yaw=0.9&pitch=0.15&dist=6&nohud=1&freeze=1"
+```
+
+## 后续计划
+
+第二期：爬树、摘椰子和果子、背包。第三期：捕鱼、钓鱼、篝火。第四期：盖简易房子、探索山洞内部。第五期：冲浪、日光浴和更多打磨。详见 [docs/DESIGN.md](docs/DESIGN.md)。
+
+## 素材与许可
+
+所有模型、贴图、地形都是本仓库脚本程序化生成的原创内容，没有使用第三方美术素材。详见 [CREDITS.md](CREDITS.md)。

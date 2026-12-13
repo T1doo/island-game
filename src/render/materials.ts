@@ -133,7 +133,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
           vec3 p = vWPos2 * 0.22;
           vec3 rc = texture2D(tRock, p.zy).rgb * w.x + texture2D(tRock, p.xz).rgb * w.y + texture2D(tRock, p.xy).rgb * w.z;
-          diffuseColor.rgb *= rc * 1.9;
+          diffuseColor.rgb *= rc * 2.5;
           vec3 rn = (texture2D(tRockN, p.zy).xyz * w.x + texture2D(tRockN, p.xz).xyz * w.y + texture2D(tRockN, p.xy).xyz * w.z) * 2.0 - 1.0;
           gRockN = rn;
         }`)

@@ -26,10 +26,19 @@ export class Props {
 
     // cave portal faces away from the mountain
     const yaw = Math.atan2(lm.cave.dirX, lm.cave.dirZ);
-    this.spawn('cave', lm.cave.x, lm.cave.y - 0.25, lm.cave.z, yaw);
-    const sx = Math.cos(yaw), sz = -Math.sin(yaw);
-    for (const s of [-1, 1]) world.addCollider(lm.cave.x + sx * 3.1 * s, lm.cave.z + sz * 3.1 * s, 1.5);
-    world.addCollider(lm.cave.x - lm.cave.dirX * 1.2, lm.cave.z - lm.cave.dirZ * 1.2, 2.4);
+    {
+      // stand the portal against the rock face: walk into the hill until the ground has risen 2.4 m
+      const c = lm.cave;
+      const floor = world.heightAt(c.x + c.dirX * 3, c.z + c.dirZ * 3);
+      let f = -3;
+      for (; f < 8; f += 0.1) if (world.heightAt(c.x - c.dirX * f, c.z - c.dirZ * f) > floor + 2.4) break;
+      const back = f - 0.75;
+      const px = c.x - c.dirX * back, pz = c.z - c.dirZ * back;
+      this.spawn('cave', px, floor - 0.1, pz, yaw);
+      const sx = Math.cos(yaw), sz = -Math.sin(yaw);
+      for (const s of [-1, 1]) world.addCollider(px + sx * 3.1 * s, pz + sz * 3.1 * s, 1.5);
+      for (const s of [-1.5, 0, 1.5]) world.addCollider(px + sx * s, pz + sz * s + 0, 1.0);
+    }
 
     // camp
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4);
