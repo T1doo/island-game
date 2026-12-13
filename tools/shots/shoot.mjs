@@ -8,6 +8,7 @@ const url = `${process.env.GAME_URL || 'http://localhost:5173/'}?auto=1&manual=1
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: 'new',
+  protocolTimeout: 600000,
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', `--window-size=${width},${height}`, '--hide-scrollbars'],
 });
 const page = await browser.newPage();

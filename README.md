@@ -46,24 +46,36 @@ src/
   ui/        HUD、小地图、区域提示
 tools/
   terrain/   离线烘焙海岛：高度图、地表混合图、区域图、植被分布、小地图
-  blender/   用无界面 Blender（bpy）脚本生成全部模型，导出 props.glb
-  textures/  用 numpy 程序化生成全部贴图
+  blender/   用无界面 Blender（bpy）脚本生成树木、建筑和道具的造型，导出 props.glb
+  textures/  生成水面、泡沫等程序化贴图，以及用实拍叶片拼树叶图集
+  assets/    下载 CC0 素材（Poly Haven、ambientCG），减面、压缩后打包成游戏用的模型和贴图
   shots/     无界面浏览器截图工具，用来检查画面
 public/
   data/      烘焙出的地形数据
-  models/    props.glb
-  textures/  贴图
+  models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）
+  textures/  贴图，terrain/ 下是 9 层地表材质
 docs/DESIGN.md   设计方案
 ```
 
 ## 重新生成素材
 
-海岛的地形、模型和贴图全部由脚本生成，改了脚本后重新运行即可：
+地形分布和造型由脚本生成，表面材质和岩石、植物、小道具来自 CC0 素材。改了脚本或配置后重新运行即可，生成结果都已提交在 `public/` 下，平时不需要重跑：
 
 ```bash
 npm run bake                                  # 地形与植被分布 → public/data/
-python tools/blender/build_all.py             # 模型 → public/models/props.glb（需要 pip install bpy numpy）
-python tools/textures/make_textures.py        # 贴图 → public/textures/（需要 numpy pillow）
+python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
+python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
+```
+
+第三方素材的处理工具在 `tools/assets/`，原始文件下载到 `.cache/assets`（不提交，可用环境变量 `ASSET_CACHE` 改位置）：
+
+```bash
+npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
+node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
+node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
+node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
+for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done
+python tools/textures/make_leaf_atlas.py      # 树叶图集 → public/textures/leaves2.webp（需要 numpy pillow scipy）
 ```
 
 截图检查（需要先 `npm run dev`，并装有 Chrome）：
@@ -78,4 +90,4 @@ node tools/shots/shoot.mjs bay "pos=-20,205&yaw=0.9&pitch=0.15&dist=6&nohud=1&fr
 
 ## 素材与许可
 
-所有模型、贴图、地形都是本仓库脚本程序化生成的原创内容，没有使用第三方美术素材。详见 [CREDITS.md](CREDITS.md)。
+地形、树木造型、建筑和角色是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，以及岩石、林下植物和小道具来自 Poly Haven 与 ambientCG 的 CC0（公共领域）素材。逐项清单见 [CREDITS.md](CREDITS.md)。

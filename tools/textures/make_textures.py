@@ -265,4 +265,6 @@ def make_leaves():
 
 
 print('generating textures…')
-make_sand(); make_grass(); make_dirt(); make_rock(); make_water(); make_leaves()
+# The ground layers and the leaf atlas now come from photographed CC0 sources (tools/assets/pack_terrain.mjs,
+# make_leaf_atlas.py), so make_sand / make_grass / make_dirt / make_leaves are kept for reference but not run.
+make_rock(); make_water()
