@@ -17,7 +17,7 @@ await page.evaluate(() => {
   const orig = g.audio.engine.play.bind(g.audio.engine);
   g.audio.engine.play = (n, o) => { window.__plays.push(n); orig(n, o); };
   g.sky.timeScale = 0;
-  g.post.render = () => {};      // sound only: skip drawing so the steps are quick
+  g.renderEnabled = false;       // sound only: skip drawing so the steps are quick
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function scene(label, setup, frames = 90, move = null) {
@@ -51,6 +51,9 @@ await scene('surf beach', tp(540, 70));
 await scene('pier walk', tp(252, 301), 90, { x: 0, z: 1 });
 await scene('lagoon', tp(-428, 257));
 await scene('jump', tp(-20, 200) + 'g.player.vel.y = 7.4; g.player.state = "air";', 60);
+await scene('rock climb', tp(-74, -239) + 'g.player.grab && g.player.grab();', 90, { x: 0.96, z: 0.28 });
+await scene('tree climb', tp(-20, 200) + 'const t = g.trees.nearest(-20, 200, 60, (k) => k.startsWith("palm")); if (t) g.player.startClimb(t); g.input.axis = (n, p) => p.includes("KeyW") ? 1 : 0;', 90);
+await page.evaluate(() => { delete window.__game.input.axis; window.__game.player.teleport(-20, 200); });
 await scene('swim out', tp(-20, 330), 120, { x: 0, z: 1, sprint: true });
 await scene('dive', tp(-20, 330) + 'g.input.down = (c) => c === "KeyC";', 150);
 await page.evaluate(() => { delete window.__game.input.down; });

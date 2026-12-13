@@ -11,7 +11,7 @@ export interface AudioFrame {
   /** player feet position */
   pos: THREE.Vector3;
   vel: THREE.Vector3;
-  /** 'ground' | 'air' | 'swim' (other states are treated as silent movement) */
+  /** 'ground' | 'air' | 'swim' | 'wall' (rock climbing) | 'tree' (trunk climbing) | 'pose' (sitting, lying) */
   state: string;
   /** horizontal speed, m/s */
   speed: number;
@@ -382,6 +382,19 @@ export class Soundscape {
         this.footstep(surface(), 0.8, 1.12);
         engine.play('whoosh', { volume: 0.4, rate: rand(0.95, 1.1) });
       }
+    } else if (state === 'wall' || state === 'tree') {
+      // ---- climbing: a hand or foot finds its hold each half cycle of the climb animation
+      if (prev !== state) { this.footstep(state === 'tree' ? 'wood' : 'rock', 0.7, 1.1); if (state === 'tree') engine.play('rustle', { volume: 0.22, variant: 1, rate: rand(0.9, 1.1) }); }
+      if (f.stridePhase !== undefined && isFinite(f.stridePhase)) {
+        const index = Math.floor(f.stridePhase / Math.PI);
+        if (index !== this.lastStepIndex) {
+          this.lastStepIndex = index;
+          if (f.time - this.lastStepAt > 0.2) { this.lastStepAt = f.time; this.footstep(state === 'tree' ? 'wood' : 'rock', 0.55, state === 'tree' ? 1.25 : 1.12); }
+        }
+      }
+    } else if (state === 'pose') {
+      // ---- settling down to sit or lie
+      if (prev === 'ground') this.footstep(surface(), 0.6, 0.72);
     } else if (state === 'swim') {
       if (prev !== 'swim') {
         // ---- into the water: the faster the fall, the bigger the splash

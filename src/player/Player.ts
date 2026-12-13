@@ -6,8 +6,31 @@ import { Character, type Anim } from './Character';
 const GRAVITY = 22;
 const JUMP_V = 7.4;
 const WALK = 4.6, SPRINT = 8.0, SWIM = 2.7, SWIM_FAST = 4.3;
+const CLIMB = 2.1;            // metres per second along a rock face
+const RADIUS = 0.3;
+/** Terrain steeper than this (see World.steepAt) cannot be walked, only climbed. About 44 degrees. */
+export const STEEP_ENTER = 0.72, STEEP_EXIT = 0.78;
+const TREE_CLIMB = 1.6;
 
-export type MoveState = 'ground' | 'air' | 'swim';
+export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose';
+
+/** Something with a trunk that can be climbed. */
+export interface Climbable {
+  /** Ground height at the foot of the trunk. */
+  baseY: number;
+  /** Highest point the player's feet can reach above baseY. */
+  top: number;
+  /** Writes the trunk centre at `h` metres above the base into `out` and returns the trunk radius there. */
+  trunkAt(h: number, out: THREE.Vector3): number;
+}
+
+export interface PoseOptions {
+  x?: number; z?: number; y?: number; yaw?: number;
+  /** Seconds until the pose ends by itself (0 = until the player moves). */
+  duration?: number;
+  /** How much the body follows the slope of the ground: 1 for lying down, 0 on furniture. */
+  align?: number;
+}
 
 export class Player {
   readonly character = new Character();
@@ -18,10 +41,35 @@ export class Player {
   anim: Anim = 'idle';
   dive = 0;                // metres below the surface while swimming
   speed = 0;
+  /** Grab steep rock and climb it as soon as the player walks onto it (settings). When off, E grabs. */
+  autoClimb = true;
+  /** True while the player slides down a face that is too steep to stand on. */
+  sliding = false;
+  /** True when a climbable rock face is right in front of the player. */
+  steepAhead = false;
+  private grabbed = false;
+  private flatTime = 0;
+  /** While true (menus open) keyboard input is ignored. */
+  frozen = false;
+  tree: Climbable | null = null;
+  treeH = 0;
+  private treeAng = 0;
+  private poseAnim: Anim = 'sit';
+  private poseTime = 0;
+  private poseDuration = 0;
+  private poseAlign = 0;
+  private gestureAnim: Anim = 'idle';
+  private gestureTime = 0;
+  private tiltX = 0; private tiltZ = 0;
+  private noGrab = 0;
+  private lean = 0;
   private airTime = 0;
   private floatOffset = 1.15;
   private normal = new THREE.Vector3();
+  private slopeF = 0; private slopeS = 0;
+  private offset = 0;
   private move = new THREE.Vector3();
+  private tmp = new THREE.Vector3();
   /** set by Game for scripted screenshots / tests */
   autoMove: { x: number; z: number; sprint?: boolean } | null = null;
 
@@ -31,102 +79,222 @@ export class Player {
     this.pos.set(x, y ?? Math.max(this.world.heightAt(x, z), 0), z);
     this.vel.set(0, 0, 0);
     this.state = 'ground';
+    this.tree = null;
   }
+
+  /** Hold a pose (sitting, lying, waving…) until the player moves or, when a duration is given, it runs out. */
+  startPose(anim: Anim, o: PoseOptions = {}): void {
+    if (this.state === 'swim' || this.state === 'air') return;
+    if (o.x !== undefined && o.z !== undefined) { this.pos.x = o.x; this.pos.z = o.z; }
+    this.pos.y = o.y ?? this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    if (o.yaw !== undefined) this.yaw = o.yaw;
+    this.vel.set(0, 0, 0);
+    this.state = 'pose'; this.tree = null;
+    this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0;
+    this.poseAlign = o.align ?? 0;
+  }
+
+  /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
+  gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
+  get busy(): boolean { return this.gestureTime > 0; }
+
+  startClimb(tree: Climbable): void {
+    this.tree = tree;
+    tree.trunkAt(0.75, this.tmp);
+    this.treeAng = Math.atan2(this.pos.z - this.tmp.z, this.pos.x - this.tmp.x);
+    this.treeH = THREE.MathUtils.clamp(this.pos.y - tree.baseY, 0.15, tree.top);
+    this.vel.set(0, 0, 0);
+    this.state = 'tree';
+  }
+
+  /** Take hold of the rock face ahead (used when automatic climbing is switched off). */
+  grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
+
+  /** True when the player's feet are as high as the tree allows. */
+  get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.tree.top - 0.12; }
 
   update(dt: number, input: Input, camYaw: number, time: number): void {
     const w = this.world, p = this.pos;
     // ---- desired direction (camera relative)
-    let ix = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-    let iz = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
-    let sprint = input.down('ShiftLeft') || input.down('ShiftRight');
+    let ix = 0, iz = 0, sprint = false, jump = false;
+    if (!this.frozen) {
+      ix = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
+      iz = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      sprint = input.down('ShiftLeft') || input.down('ShiftRight');
+      jump = input.hit('Space');
+    }
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
     this.move.set(fx * iz + -fz * ix, 0, fz * iz + fx * ix);
-    if (this.autoMove) { this.move.set(this.autoMove.x, 0, this.autoMove.z); sprint = !!this.autoMove.sprint; }
+    if (this.autoMove) { this.move.set(this.autoMove.x, 0, this.autoMove.z); sprint = !!this.autoMove.sprint; iz = iz || 1; }
+    this.noGrab = Math.max(0, this.noGrab - dt);
+    let wantLean = 0, animSpeed = 0, wantOffset = 0, slopeF = 0, slopeS = 0, tiltX = 0, tiltZ = 0;
+    this.gestureTime = Math.max(0, this.gestureTime - dt);
+    if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; this.move.set(0, 0, 0); }
     const moving = this.move.lengthSq() > 0.001;
     if (moving) this.move.normalize();
+    const wasSliding = this.sliding;
+    this.sliding = false;
 
-    const water = w.waterAt(p.x, p.z, time);
-    let ground = w.groundAt(p.x, p.z, p.y);
-    const depth = water - ground;
+    if (this.state === 'pose') {
+      this.poseTime += dt;
+      const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
+      if (done || ((moving || jump) && this.poseTime > 0.35)) {
+        this.state = 'ground';
+        p.y = w.groundAt(p.x, p.z, p.y + 0.5);
+      }
+      this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
+      this.speed = 0;
+      if (this.state === 'pose' && this.poseAlign > 0) {     // lie along the slope instead of sinking into it
+        w.normalAt(p.x, p.z, this.normal);
+        const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), n = this.normal;
+        tiltX = Math.atan2(n.x * sy + n.z * cy, n.y) * this.poseAlign;
+        tiltZ = -Math.atan2(n.x * cy - n.z * sy, n.y) * this.poseAlign;
+      }
+    } else if (this.state === 'tree' && this.tree) {
+      const t = this.tree;
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * TREE_CLIMB * dt, 0.1, t.top);
+      this.treeAng += ix * 1.4 * dt;
+      const r = t.trunkAt(this.treeH + 0.75, this.tmp);
+      const cx = this.tmp.x, cz = this.tmp.z;
+      p.set(cx + Math.cos(this.treeAng) * (r + 0.2), t.baseY + this.treeH, cz + Math.sin(this.treeAng) * (r + 0.2));
+      this.yaw = Math.atan2(cx - p.x, cz - p.z);
+      this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
+      animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz : 0;
+      this.speed = 0;
+      if (jump) {            // push off backwards
+        this.vel.set(Math.cos(this.treeAng) * 3.2, 4.2, Math.sin(this.treeAng) * 3.2);
+        this.state = 'air'; this.airTime = 0; this.tree = null; this.noGrab = 0.5;
+      } else if (iz < 0 && this.treeH <= 0.11) { this.state = 'ground'; this.tree = null; }
+    } else {
+      const water = w.waterAt(p.x, p.z, time);
+      let ground = w.groundAt(p.x, p.z, p.y);
+      const depth = water - ground;
 
-    // ---- state transitions
-    if (this.state !== 'swim' && depth > 1.25 && p.y < water - 0.95) { this.state = 'swim'; this.vel.y *= 0.3; this.dive = Math.max(0, water - 1.15 - p.y); }
-    else if (this.state === 'swim' && depth < 1.0) { this.state = 'ground'; this.dive = 0; }
+      // ---- state transitions
+      if (this.state !== 'swim' && depth > 1.25 && p.y < water - 0.95) { this.state = 'swim'; this.vel.y *= 0.3; this.dive = Math.max(0, water - 1.15 - p.y); }
+      else if (this.state === 'swim' && depth < 1.0) { this.state = 'ground'; this.dive = 0; }
 
-    // ---- horizontal velocity
-    let maxSpeed: number;
-    if (this.state === 'swim') maxSpeed = sprint ? SWIM_FAST : SWIM;
-    else {
-      maxSpeed = sprint ? SPRINT : WALK;
-      const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
-      maxSpeed *= 1 - 0.5 * wade;
+      w.normalAt(p.x, p.z, this.normal);
+      const grounded = this.state === 'ground' || this.state === 'wall';
+      const onTerrain = grounded && ground - w.heightAt(p.x, p.z) < 0.05;
+      const steep = onTerrain && w.steepAt(p.x, p.z) < (this.state === 'wall' || wasSliding ? STEEP_EXIT : STEEP_ENTER);
+      if (grounded) this.state = steep && (this.autoClimb || this.grabbed) && this.noGrab <= 0 ? 'wall' : 'ground';
+      if (steep) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
+      const slide = steep && this.state === 'ground';
+
+      // ---- horizontal velocity
+      let maxSpeed: number;
+      if (this.state === 'swim') maxSpeed = sprint ? SWIM_FAST : SWIM;
+      else if (this.state === 'wall') {
+        // constant speed along the rock: going straight up covers little ground on the map
+        const nl = Math.hypot(this.normal.x, this.normal.z) || 1;
+        const across = Math.abs(this.move.x * this.normal.x + this.move.z * this.normal.z) / nl;
+        maxSpeed = CLIMB * THREE.MathUtils.lerp(1, Math.max(0.12, this.normal.y), across) * (sprint ? 1.35 : 1);
+      } else {
+        maxSpeed = sprint ? SPRINT : WALK;
+        const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
+        maxSpeed *= 1 - 0.5 * wade;
+        if (onTerrain && moving) {     // slow down when heading uphill
+          const uphill = -(this.move.x * this.normal.x + this.move.z * this.normal.z);
+          if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
+        }
+      }
+      const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
+      if (slide) {           // too steep to stand on and not holding on: no footing, slide to the bottom
+        const nl = Math.hypot(this.normal.x, this.normal.z) || 1, dx = this.normal.x / nl, dz = this.normal.z / nl;
+        this.vel.x += (dx * 7 - this.vel.x) * (1 - Math.exp(-dt * 5)) + this.move.x * 1.5 * dt;
+        this.vel.z += (dz * 7 - this.vel.z) * (1 - Math.exp(-dt * 5)) + this.move.z * 1.5 * dt;
+        const up = -(this.vel.x * dx + this.vel.z * dz);
+        if (up > 0) { this.vel.x += dx * up; this.vel.z += dz * up; }
+        this.sliding = true;
+      } else {
+        const tx = this.move.x * (moving ? maxSpeed : 0), tz = this.move.z * (moving ? maxSpeed : 0);
+        const k = 1 - Math.exp(-dt * accel / Math.max(maxSpeed, 1) * 1.6);
+        this.vel.x += (tx - this.vel.x) * k;
+        this.vel.z += (tz - this.vel.z) * k;
+      }
+
+      // ---- integrate horizontally, collide, stay in the world
+      const prevX = p.x, prevZ = p.z;
+      p.x += this.vel.x * dt; p.z += this.vel.z * dt;
+      w.resolveColliders(p, RADIUS);
+      w.resolveSolids(p, RADIUS, p.y, prevX, prevZ);
+      const r = Math.hypot(p.x, p.z);
+      if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
+
+      // ---- vertical
+      ground = w.groundAt(p.x, p.z, p.y);
+      const water2 = w.waterAt(p.x, p.z, time);
+      if (this.state === 'swim') {
+        const diving = !this.frozen && (input.down('KeyC') || input.down('ControlLeft'));
+        const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
+        this.dive = THREE.MathUtils.clamp(this.dive + (diving ? 2.6 : -2.2) * dt, 0, Math.min(6, maxDive));
+        const targetOffset = moving ? 0.78 : 1.15;
+        this.floatOffset += (targetOffset - this.floatOffset) * (1 - Math.exp(-dt * 4));
+        const targetY = water2 - this.floatOffset - this.dive;
+        p.y += (targetY - p.y) * (1 - Math.exp(-dt * 7));
+        this.vel.y = 0;
+        if (p.y < ground) p.y = ground;
+        this.airTime = 0;
+      } else if (this.state === 'wall') {
+        if (jump) {          // let go and kick away from the rock
+          this.vel.x = this.normal.x * 4.5; this.vel.z = this.normal.z * 4.5; this.vel.y = 4.5;
+          this.state = 'air'; this.airTime = 0; this.noGrab = 0.6;
+        } else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
+      } else if (this.state === 'ground') {
+        if (jump && !slide) { this.vel.y = JUMP_V; this.state = 'air'; this.airTime = 0; }
+        else if (p.y - ground > 0.5) { this.state = 'air'; this.airTime = 0; }
+        else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
+      }
+      if (this.state === 'air') {
+        this.vel.y -= GRAVITY * dt;
+        p.y += this.vel.y * dt;
+        this.airTime += dt;
+        if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
+      }
+
+      // ---- facing + animation
+      this.speed = Math.hypot(this.vel.x, this.vel.z);
+      const turn = (want: number, rate: number) => {
+        const d = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+        this.yaw += d * (1 - Math.exp(-dt * rate));
+      };
+      if (this.state === 'wall') {
+        turn(Math.atan2(-this.normal.x, -this.normal.z), 8);            // face the rock
+        wantLean = (Math.PI / 2 - Math.acos(THREE.MathUtils.clamp(this.normal.y, 0, 1))) * 0.8;
+        wantOffset = 0.2;
+        this.anim = 'wall';
+        animSpeed = moving ? (sprint ? 2.2 : 1.6) : 0;
+      } else {
+        if (moving && this.speed > 0.2) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
+        if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
+        else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
+        else if (this.sliding) this.anim = 'fall';
+        else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
+        else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
+        animSpeed = this.speed;
+        if (this.state === 'ground' && !this.sliding) {
+          // how the ground rises under the feet, in the character's own frame, so the legs can follow it
+          const fx2 = Math.sin(this.yaw), fz2 = Math.cos(this.yaw), e = 0.22;
+          slopeF = (w.groundAt(p.x + fx2 * e, p.z + fz2 * e, p.y) - w.groundAt(p.x - fx2 * e, p.z - fz2 * e, p.y)) / (2 * e);
+          slopeS = (w.groundAt(p.x + fz2 * e, p.z - fx2 * e, p.y) - w.groundAt(p.x - fz2 * e, p.z + fx2 * e, p.y)) / (2 * e);
+        }
+      }
+      const ax = p.x + Math.sin(this.yaw) * 1.5, az = p.z + Math.cos(this.yaw) * 1.5;
+      this.steepAhead = this.state === 'ground' && w.heightAt(ax, az) > p.y + 0.5 && w.steepAt(ax, az) < STEEP_ENTER;
     }
-    w.normalAt(p.x, p.z, this.normal);
-    const onTerrain = this.state === 'ground' && ground - w.heightAt(p.x, p.z) < 0.05;
-    const steep = onTerrain && this.normal.y < 0.62;
-    if (onTerrain && moving) {
-      // slow down when heading uphill
-      const uphill = -(this.move.x * this.normal.x + this.move.z * this.normal.z);
-      if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
-    }
-    const accel = this.state === 'ground' ? 30 : this.state === 'swim' ? 7 : 9;
-    const tx = this.move.x * (moving ? maxSpeed : 0), tz = this.move.z * (moving ? maxSpeed : 0);
-    const k = 1 - Math.exp(-dt * accel / Math.max(maxSpeed, 1) * 1.6);
-    this.vel.x += (tx - this.vel.x) * k;
-    this.vel.z += (tz - this.vel.z) * k;
-    if (steep) {      // too steep to stand on: slide downhill
-      this.vel.x += this.normal.x * 16 * dt; this.vel.z += this.normal.z * 16 * dt;
-      const up = -(this.vel.x * this.normal.x + this.vel.z * this.normal.z);
-      if (up > 0) { this.vel.x += this.normal.x * up; this.vel.z += this.normal.z * up; }
-    }
 
-    // ---- integrate horizontally, collide, stay in the world
-    p.x += this.vel.x * dt; p.z += this.vel.z * dt;
-    w.resolveColliders(p, 0.32);
-    const r = Math.hypot(p.x, p.z);
-    if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
-
-    // ---- vertical
-    ground = w.groundAt(p.x, p.z, p.y);
-    const water2 = w.waterAt(p.x, p.z, time);
-    if (this.state === 'swim') {
-      const diving = input.down('KeyC') || input.down('ControlLeft');
-      const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
-      this.dive = THREE.MathUtils.clamp(this.dive + (diving ? 2.6 : -2.2) * dt, 0, Math.min(6, maxDive));
-      const targetOffset = moving ? 0.78 : 1.15;
-      this.floatOffset += (targetOffset - this.floatOffset) * (1 - Math.exp(-dt * 4));
-      const targetY = water2 - this.floatOffset - this.dive;
-      p.y += (targetY - p.y) * (1 - Math.exp(-dt * 7));
-      this.vel.y = 0;
-      if (p.y < ground) p.y = ground;
-      this.airTime = 0;
-    } else if (this.state === 'ground') {
-      if (input.hit('Space') && !steep) { this.vel.y = JUMP_V; this.state = 'air'; this.airTime = 0; }
-      else if (p.y - ground > 0.5) { this.state = 'air'; this.airTime = 0; }
-      else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
-    }
-    if (this.state === 'air') {
-      this.vel.y -= GRAVITY * dt;
-      p.y += this.vel.y * dt;
-      this.airTime += dt;
-      if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
-    }
-
-    // ---- facing + animation
-    this.speed = Math.hypot(this.vel.x, this.vel.z);
-    if (moving && this.speed > 0.2) {
-      const want = Math.atan2(this.vel.x, this.vel.z);
-      let d = want - this.yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * (1 - Math.exp(-dt * (this.state === 'swim' ? 5 : 12)));
-    }
-    if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
-    else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
-    else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
-
+    const kb = 1 - Math.exp(-dt * 8);
+    this.lean += (wantLean - this.lean) * kb;
+    this.offset += (wantOffset - this.offset) * kb;
+    this.slopeF += (THREE.MathUtils.clamp(slopeF, -1.3, 1.3) - this.slopeF) * (1 - Math.exp(-dt * 14));
+    this.slopeS += (THREE.MathUtils.clamp(slopeS, -1.3, 1.3) - this.slopeS) * (1 - Math.exp(-dt * 14));
     const c = this.character;
-    c.root.position.copy(p);
-    c.root.rotation.y = this.yaw;
-    c.update(dt, this.anim, this.speed, this.vel.y, time);
+    c.slopeFwd = this.slopeF; c.slopeSide = this.slopeS;
+    // hanging on a rock face: lie along it, a hand's width off the surface
+    c.root.position.set(p.x + this.normal.x * this.offset, p.y + this.normal.y * this.offset * 0.5, p.z + this.normal.z * this.offset);
+    this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
+    c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
+    c.update(dt, this.anim, animSpeed, this.vel.y, time);
   }
 }

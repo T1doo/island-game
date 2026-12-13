@@ -131,6 +131,8 @@ export class Terrain {
           // sharpen blends with fine noise so edges look natural instead of blurry
           float edgeN = (macro2.g - 0.5) * 0.55;
           wRock = smoothstep(0.32, 0.68, wRock + edgeN);
+          // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
+          wRock = max(wRock, smoothstep(0.79, 0.71, normalize(vWNormal).y + edgeN * 0.06));
           wSand = smoothstep(0.3, 0.7, wSand + edgeN * 0.6) * (1.0 - wRock);
           wDirt = smoothstep(0.25, 0.75, wDirt + edgeN) * (1.0 - wRock) * (1.0 - wSand);
           float wGrass = max(0.0, 1.0 - wSand - wDirt - wRock);
@@ -158,7 +160,7 @@ export class Terrain {
           float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, vWPos.y * 0.005)).r + macro2.g * 0.25 - 0.1);
           hang *= (1.0 - smoothstep(70.0, 125.0, vWPos.y)) * step(0.5, vWPos.y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
           cRock = mix(cRock, cGrass * 0.8, moss * 0.7);
-          cRock = mix(cRock, vec3(0.13, 0.22, 0.06) * (0.7 + 0.6 * macro.g), hang * 0.8);
+          cRock = mix(cRock, vec3(0.13, 0.22, 0.06) * (0.7 + 0.6 * macro.g), hang * 0.5);
 
           vec3 albedo = cSand * wSand + cGrass * wGrass + cDirt * wDirt + cRock * wRock;
 
@@ -198,7 +200,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v1';
+    mat.customProgramCacheKey = () => 'terrain-v2';
     return mat;
   }
 
