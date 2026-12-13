@@ -93,12 +93,12 @@ export class Grass {
           // steep ground is bare rock in the terrain shader: keep the lawn off it
           float gx = terrainHeight(base + vec2(1.2, 0.0)) - terrainHeight(base - vec2(1.2, 0.0));
           float gz = terrainHeight(base + vec2(0.0, 1.2)) - terrainHeight(base - vec2(0.0, 1.2));
-          float flatness = 1.0 - smoothstep(1.5, 2.1, length(vec2(gx, gz)));
+          float flatness = 1.0 - smoothstep(1.7, 2.25, length(vec2(gx, gz)));
           // density: thinner under the canopy and where the ground is not grass
           float keep = step(offset.z, smoothstep(0.3, 0.75, grassW) * (1.0 - ax.b * 0.6) * (0.5 + 0.95 * patchN) * flatness);
           keep *= step(0.7, ground);
           float fade = 1.0 - smoothstep(uRange * 0.36, uRange * 0.49, dist);
-          float hgt = (0.16 + 0.2 * offset.w) * (0.6 + 0.8 * patchN) * (0.75 + 0.6 * clump) * (1.0 - ax.b * 0.3) * position.z * uHeight * keep * fade;
+          float hgt = (0.12 + 0.14 * offset.w) * (0.6 + 0.7 * patchN) * (0.8 + 0.4 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
           hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos));
           // blades get broader with distance so the lawn keeps its cover with fewer of them
           float wid = uWidth * (0.6 + dist * 0.06) * (0.75 + 0.5 * rnd) * step(0.001, hgt);

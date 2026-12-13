@@ -186,8 +186,8 @@ export class Terrain {
           // ---- layer weights from the baked splat map
           float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
-          // anything too steep to walk reads as bare rock, whatever the baked map says
-          wRock = max(wRock, smoothstep(0.80, 0.70, wn.y + edgeN * 0.12) * step(-1.0, y));
+          // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
+          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06));
           float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
           float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
@@ -240,7 +240,7 @@ export class Terrain {
             // hanging moss and fern streaks down shaded lowland cliffs
             float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, y * 0.005)).r + macro2.g * 0.25 - 0.1);
             hang *= (1.0 - smoothstep(70.0, 125.0, y)) * step(0.5, y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
-            C[6] = mix(C[6], vec3(0.11, 0.19, 0.05) * (0.7 + 0.6 * macro.g), hang * 0.7);
+            C[6] = mix(C[6], vec3(0.11, 0.19, 0.05) * (0.7 + 0.6 * macro.g), hang * 0.45);
           }
 
           // ---- height blend: the layer that sticks up highest wins near transitions
@@ -283,7 +283,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v2';
+    mat.customProgramCacheKey = () => 'terrain-v3';
     return mat;
   }
 

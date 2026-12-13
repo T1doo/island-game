@@ -3,10 +3,11 @@ import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { World } from './World';
 
-interface TypeDef {
-  asset: string | string[];   // several assets = variants picked per instance
-  tint2?: number;
-  bark?: 'jungle' | 'palm';     // photographed bark for the trunk             // material colour multiplier (scanned assets)
+export interface TypeDef {
+  asset: string;              // model name (the first variant when there are several)
+  variants?: string[];        // models picked at random per instance; each also gets its own TYPES entry for collision
+  tint2?: number;             // material colour multiplier (scanned assets)
+  bark?: 'jungle' | 'palm';   // photographed bark for the trunk
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
@@ -17,7 +18,7 @@ interface TypeDef {
   yScale?: [number, number];
 }
 
-const TYPES: Record<string, TypeDef> = {
+export const TYPES: Record<string, TypeDef> = {
   palm: { bark: 'palm', asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   palmB: { bark: 'palm', asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   treeA: { bark: 'jungle', asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
@@ -26,22 +27,24 @@ const TYPES: Record<string, TypeDef> = {
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
   bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
-  fern: { asset: ['fernA', 'fernB', 'fernC', 'fernD'], lod1At: 28, cullAt: 95, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
-  rockA: { asset: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
-  rockB: { asset: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
-  rockC: { asset: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
-  tropic: { asset: ['calatheaA', 'calatheaB', 'calatheaC', 'anthuriumA', 'anthuriumB', 'anthuriumC'], lod1At: 26, cullAt: 85, collider: 0, sink: 0.02, shadow: false, tint: 0.12, windAmp: 0.35 },
-  shrub: { asset: ['shrubA', 'shrubB', 'shrubC'], lod1At: 45, cullAt: 200, collider: 0, sink: 0.05, shadow: true, tint: 0.14, windAmp: 0.4 },
-  sapling: { asset: ['saplingA', 'saplingB'], lod1At: 55, cullAt: 240, collider: 0.1, sink: 0.05, shadow: true, tint: 0.12, windAmp: 0.5 },
-  flower: { asset: ['flowerA', 'flowerB', 'flowerC', 'flowerD', 'flowerE'], lod1At: 14, cullAt: 48, collider: 0, sink: 0.0, shadow: false, tint: 0.08, windAmp: 0.5 },
-  weed: { asset: ['weedA', 'weedB'], lod1At: 14, cullAt: 50, collider: 0, sink: 0.0, shadow: false, tint: 0.12, windAmp: 0.4 },
+  fern: { asset: 'fernA', variants: ['fernA', 'fernB', 'fernC', 'fernD'], lod1At: 28, cullAt: 95, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
+  rockA: { asset: 'rockS1', variants: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
+  rockB: { asset: 'rockM1', variants: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
+  rockC: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
+  tropic: { asset: 'calatheaA', variants: ['calatheaA', 'calatheaB', 'calatheaC', 'anthuriumA', 'anthuriumB', 'anthuriumC'], lod1At: 26, cullAt: 85, collider: 0, sink: 0.02, shadow: false, tint: 0.12, windAmp: 0.35 },
+  shrub: { asset: 'shrubA', variants: ['shrubA', 'shrubB', 'shrubC'], lod1At: 45, cullAt: 200, collider: 0, sink: 0.05, shadow: true, tint: 0.14, windAmp: 0.4 },
+  sapling: { asset: 'saplingA', variants: ['saplingA', 'saplingB'], lod1At: 55, cullAt: 240, collider: 0.1, sink: 0.05, shadow: true, tint: 0.12, windAmp: 0.5 },
+  flower: { tint2: 0xffffff, asset: 'flowerA', variants: ['flowerA', 'flowerB', 'flowerC', 'flowerD', 'flowerE'], lod1At: 14, cullAt: 48, collider: 0, sink: 0.0, shadow: false, tint: 0.08, windAmp: 0.5 },
+  weed: { asset: 'weedA', variants: ['weedA', 'weedB'], lod1At: 14, cullAt: 50, collider: 0, sink: 0.0, shadow: false, tint: 0.12, windAmp: 0.4 },
   stump: { asset: 'stumpA', lod1At: 40, cullAt: 170, collider: 0.6, sink: 0.05, shadow: true, tint: 0.1, windAmp: 0 },
   log: { asset: 'logA', lod1At: 50, cullAt: 200, collider: 0, sink: 0.12, shadow: true, tint: 0.1, windAmp: 0 },
   branch: { asset: 'branchA', lod1At: 20, cullAt: 60, collider: 0, sink: 0.02, shadow: false, tint: 0.1, windAmp: 0 },
   conch: { asset: 'conch', lod1At: 12, cullAt: 45, collider: 0, sink: 0.0, shadow: false, tint: 0.06, windAmp: 0 },
-  cliff: { asset: ['cliffA', 'cliffB', 'cliffC', 'cliffD'], lod1At: 170, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
+  cliff: { asset: 'cliffA', variants: ['cliffA', 'cliffB', 'cliffC', 'cliffD'], lod1At: 170, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
 };
+// every variant is also a type of its own, so collision shapes and interactions can look it up by name
+for (const def of Object.values(TYPES)) for (const v of def.variants ?? []) if (!TYPES[v]) TYPES[v] = { ...def, asset: v, variants: undefined };
 
 const CELL = 100;
 
@@ -53,6 +56,8 @@ export class Vegetation {
   private cells: Cell[] = [];
   private materials = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   drawDistanceScale = 1;
+  /** Every placed instance per type as [x, baseY, z, rot, scale, yScale, ...]; used for collision and interactions. */
+  readonly instances: Record<string, number[]> = {};
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
@@ -79,7 +84,7 @@ export class Vegetation {
       const cell: Cell = { cx: (cx + 0.5) * CELL, cz: (cz + 0.5) * CELL, y: world.heightAt((cx + 0.5) * CELL, (cz + 0.5) * CELL), parts: [] };
       for (const [type, all] of types) {
         const def = TYPES[type];
-        const names = Array.isArray(def.asset) ? def.asset : [def.asset];
+        const names = def.variants ?? [def.asset];
         // split the instances between the available variants
         const lists: number[][] = names.map(() => []);
         for (let k = 0; k < all.length; k += 4) {
@@ -118,7 +123,8 @@ export class Vegetation {
             const v = 1 - def.tint + rand() * def.tint * 2;
             color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
             color.toArray(colors, k * 3);
-            if (def.collider > 0 && y > -0.5) world.addCollider(x, z, def.collider * sc);
+            // [x, baseY, z, rot, scale, yScale] under the model's own name: collision and interactions read these
+            (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
           }
           const meshes: CellPart[] = [];
           for (const part of parts) {
@@ -152,7 +158,8 @@ export class Vegetation {
     let m = this.materials.get(key);
     if (!m) {
       const opts: FoliageOpts = {
-        kind: part.kind as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
+        // scanned parts keep the plain kind (rock, leaf, solid) for collision; their textured material is `tex-<kind>`
+        kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
         barkScale: def.bark === 'palm' ? 0.75 : 0.42,

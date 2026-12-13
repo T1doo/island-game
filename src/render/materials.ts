@@ -145,7 +145,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 c = texture2D(tBark, p.zy).rgb * w.x + texture2D(tBark, p.xz).rgb * w.y + texture2D(tBark, p.xy).rgb * w.z;
           vec2 tx = texture2D(tBarkN, p.zy).xy * 2.0 - 1.0, ty = texture2D(tBarkN, p.xz).xy * 2.0 - 1.0, tz = texture2D(tBarkN, p.xy).xy * 2.0 - 1.0;
           gRockN = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
-          diffuseColor.rgb *= c * 1.5;
+          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? '2.3' : '1.6'};
         }`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);

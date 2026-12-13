@@ -96,7 +96,7 @@ export class Scenery {
   private materialFor(kind: string, key: string, src?: THREE.MeshStandardMaterial) {
     let m = this.mats.get(key);
     if (!m) {
-      const o: FoliageOpts = { kind: kind as FoliageOpts['kind'], src, windAmp: 0 };
+      const o: FoliageOpts = { kind: (src ? `tex-${kind}` : kind) as FoliageOpts['kind'], src, windAmp: 0 };
       if (kind.startsWith('tri-')) {
         const name = kind.slice(4);
         o.barkTex = this.assets.tex[`${name}_c`]; o.barkNormal = this.assets.tex[`${name}_n`]; o.barkScale = TRI_SCALE[kind] ?? 0.7;

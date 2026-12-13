@@ -28,7 +28,7 @@ export interface WorldMeta {
   veg: Record<string, { offset: number; count: number }>;
 }
 
-/** One material slice of a model. Scanned assets (kind `tex-*`) carry their own textured material in `src`. */
+/** One material slice of a model. Scanned assets carry their own textured material in `src`. */
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
@@ -157,7 +157,8 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
       const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
       if (!match) return;
       const [, asset, key, lod] = match;
-      const kind = scan ? key.split('-').slice(0, 2).join('-') : key;
+      // scans are named tex-<family>-<material>: the part keeps the plain family (rock, leaf, solid) as its kind
+      const kind = scan ? key.split('-')[1] : key;
       if (!props.has(asset)) props.set(asset, []);
       const parts = props.get(asset)!;
       let part = parts.find((p) => p.key === key);
@@ -171,7 +172,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.applyMatrix4(m.matrixWorld);
         part.src = m.material as THREE.MeshStandardMaterial;
-        if (kind === 'tex-leaf') {
+        if (kind === 'leaf') {
           // wind weights for the shared sway shader: stiff at the root, loose at the tips
           geo.computeBoundingBox();
           const top = Math.max(0.2, geo.boundingBox!.max.y), p = geo.getAttribute('position');

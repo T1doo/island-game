@@ -120,6 +120,34 @@ export class Character {
     }
   }
 
+  /**
+   * Rise of the ground per metre towards the character's front (+Z) and its +X side, set by the controller each frame.
+   * Standing and walking poses bend the uphill leg and lower the hips so neither foot sinks into a slope or floats.
+   */
+  slopeFwd = 0;
+  slopeSide = 0;
+  private plant = 0;
+
+  private plantFeet(on: number, dt: number): void {
+    this.plant += (on - this.plant) * (1 - Math.exp(-dt * 10));
+    if (this.plant < 0.01 || (Math.abs(this.slopeFwd) < 0.02 && Math.abs(this.slopeSide) < 0.02)) return;
+    const UPPER = 0.29, LOWER = 0.32, pitch = this.hips.rotation.x;
+    const d: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      const hip = this.legs[i].hip, a = -hip.rotation.x - pitch, b = this.legs[i].knee.rotation.x;
+      const fz = UPPER * Math.sin(a) + LOWER * Math.sin(a - b);       // where the foot is, front to back
+      d.push((this.slopeFwd * fz + this.slopeSide * hip.position.x) * this.plant);
+    }
+    const drop = Math.min(0.3, Math.max(0, -Math.min(d[0], d[1])));  // the lower foot must still reach the ground
+    this.hips.position.y -= drop;
+    for (let i = 0; i < 2; i++) {
+      const lift = Math.min(0.38, Math.max(0, d[i] + drop));
+      const e = Math.acos(1 - lift / (UPPER + LOWER));                // fold the leg to shorten it by `lift`
+      this.legs[i].hip.rotation.x -= e;
+      this.legs[i].knee.rotation.x += e * 2;
+    }
+  }
+
   // ------------------------------------------------------------------ animation
   /**
    * @param speed horizontal speed in m/s (drives the gait); for 'climb' and 'wall' the signed climbing speed
@@ -270,6 +298,7 @@ export class Character {
       this.legs[i].knee.rotation.x = l[1];
     };
     leg(0, P.legL, -1); leg(1, P.legR, 1);
+    this.plantFeet(anim === 'idle' || anim === 'walk' || anim === 'run' ? 1 : 0, dt);
 
     // eyes: closed for sleepy poses, squeezed for happy ones, otherwise blink now and then
     this.blink -= dt;
