@@ -173,40 +173,57 @@ def sphere(mb, c, r, col, seg=8, wind=(0.0, 0.0), squash=(1, 1, 1), col_top=None
 
 
 # ------------------------------------------------------------------ fluffy broadleaf trees
-def canopy(leaf, core, rng, center, radii, card, count, col_lo, col_hi, cell_choices, tree_h, phase, core_scale=0.74, top_bias=0.25):
+def canopy(leaf, core, rng, center, radii, card, count, col_lo, col_hi, cell_choices, tree_h, phase, core_scale=0.74, top_bias=0.25, lod=0):
+    """A crown lobe built from twig cards (cells of the leaves2 atlas, see tools/textures/make_leaf_atlas.py).
+
+    Each card is anchored at its bottom centre just inside the lobe and leans outwards like a shingle,
+    so the crown reads as overlapping sprays of leaves from every side instead of a ball of flat quads."""
     cx, cy, cz = center
     rx, ry, rz = radii
     if core is not None:
-        sphere(core, center, 1.0, shade(col_lo, 0.62), 10, wind=(0.35, phase), squash=(rx * core_scale, ry * core_scale, rz * core_scale), col_top=shade(col_lo, 0.8))
+        sphere(core, center, 1.0, shade(col_lo, 0.32), 8, wind=(0.3, phase), squash=(rx * core_scale, ry * core_scale, rz * core_scale), col_top=shade(col_lo, 0.5))
     for k in range(count):
-        # fibonacci sphere with jitter; skip the underside
         y = 1 - 2 * (k + 0.5) / count
-        if y < -0.7 and rng.random() < 0.5:
+        if y < -0.75 and rng.random() < 0.6:
             continue
         r = math.sqrt(max(0, 1 - y * y))
         ph = k * 2.39996 + rng.uniform(-0.3, 0.3)
         d = norm(v3(r * math.cos(ph), y, r * math.sin(ph)))
-        bump = 1.0 + 0.16 * fnoise(d * 1.7 + v3(cx, cy, cz) * 0.3, 1.0, 2)
+        bump = 0.8 + 0.22 * fnoise(d * 1.7 + v3(cx, cy, cz) * 0.3, 1.0, 2)
         p = v3(cx + d[0] * rx * bump, cy + d[1] * ry * bump, cz + d[2] * rz * bump)
-        # card basis: mostly facing outward, random roll & tilt
-        tilt_axis = norm(np.cross(d, v3(rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))))
-        face = norm(rot_axis(tilt_axis, rng.uniform(-0.6, 0.6)) @ d)
-        t1 = norm(np.cross(face, UP if abs(face[1]) < 0.95 else v3(1, 0, 0)))
-        roll = rng.uniform(0, math.tau)
-        t1 = rot_axis(face, roll) @ t1
-        t2 = np.cross(face, t1)
-        s = card * rng.uniform(0.8, 1.25)
-        hrel = (p[1] - (cy - ry)) / (2 * ry)
-        col = mix(col_lo, col_hi, max(0, min(1, hrel * 0.85 + 0.1 + rng.uniform(-0.18, 0.18))))
-        col = shade(col, 0.62 + 0.42 * max(0.0, min(1.0, hrel + 0.2)))
-        n = norm(d * 0.8 + UP * top_bias)
+        # stem direction: along the lobe surface (up on top, drooping at the lower fringe), leaning outwards
+        tang = UP - d * float(np.dot(UP, d))
+        tang = norm(tang) if np.linalg.norm(tang) > 0.05 else v3(1, 0, 0)
+        if d[1] < -0.1 and rng.random() < 0.7:
+            tang = -tang
+        tang = rot_axis(d, rng.uniform(-1.2, 1.2)) @ tang
+        stem = norm(tang * 0.85 + d * rng.uniform(0.35, 0.7) + UP * 0.1)
+        face = d - stem * float(np.dot(d, stem))
+        face = norm(face)
+        side = np.cross(stem, face)
+        s = card * rng.uniform(0.85, 1.3)
+        hrel = max(0.0, min(1.0, (p[1] - (cy - ry)) / (2 * ry)))
+        lum = 0.82 + 0.5 * hrel + rng.uniform(-0.08, 0.08)
+        tintc = mix(col_lo, col_hi, max(0.0, min(1.0, hrel + rng.uniform(-0.25, 0.25))))
+        col = shade(tintc, lum)
+        n = norm(d * 0.75 + face * 0.25 + UP * top_bias)
         cell = rng.choice(cell_choices)
-        u0, v0 = (cell % 2) * 0.5, (cell // 2) * 0.5
-        w = (0.45 + 0.4 * hrel, phase + rng.uniform(-0.15, 0.15))
-        ids = []
-        for (a, b, uu, vv) in ((-1, -1, 0.02, 0.02), (1, -1, 0.48, 0.02), (1, 1, 0.48, 0.48), (-1, 1, 0.02, 0.48)):
-            ids.append(leaf.add(p + t1 * a * s * 0.5 + t2 * b * s * 0.5 + d * 0.12 * s, n, col, (u0 + uu, v0 + vv), w))
-        leaf.quad(*ids)
+        u0, v0 = (cell % 2) * 0.5 + 0.008, 1.0 - (cell // 2 + 1) * 0.5 + 0.008
+        flip = rng.random() < 0.5
+        root = p - stem * s * 0.08
+        rows = 3 if lod == 0 else 2
+        prev = None
+        for i in range(rows):
+            t = i / (rows - 1)
+            bow = face * s * 0.14 * math.sin(t * math.pi) - d * s * 0.1 * t * t      # cup the card a little
+            c = root + stem * s * t + bow
+            w = (0.4 + 0.45 * hrel + 0.25 * t, phase + rng.uniform(-0.15, 0.15))
+            ua, ub = (0.484, 0.0) if flip else (0.0, 0.484)
+            cur = (leaf.add(c - side * s * 0.5, n, shade(col, 0.82 + 0.25 * t), (u0 + ua, v0 + 0.484 * t), w),
+                   leaf.add(c + side * s * 0.5, n, shade(col, 0.82 + 0.25 * t), (u0 + ub, v0 + 0.484 * t), w))
+            if prev:
+                leaf.quad(prev[0], prev[1], cur[1], cur[0])
+            prev = cur
 
 
 def branch_tube(mb, rng, p0, p1, r0, r1, sides, col, w0, w1, bend=0.12, segs=4):
@@ -225,7 +242,7 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
     """blobs: list of (x, y, z, rx, ry, rz) relative; y as fraction of height."""
     for lod in (0, 1):
         rng = random.Random(seed)
-        bark, leaf = MB(), MB()
+        bark, leaf, core = MB(), MB(), MB()
         sides = 10 if lod == 0 else 5
         rings = 12 if lod == 0 else 4
         ld = rng.uniform(0, math.tau)
@@ -266,10 +283,10 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
             ia = min(rings, int(t_att * rings))
             if lod == 0:
                 branch_tube(bark, rng, pts[ia], c - UP * ry * 0.35, radii[ia] * 0.55, trunk_r * 0.12, 6, BARK, winds[ia][0], 0.3)
-            n = int(density * (rx * rx + ry * ry + rz * rz) / (card * card) * (1.0 if lod == 0 else 0.3))
-            canopy(leaf, bark, rng, c, (rx, ry, rz), card * (1.0 if lod == 0 else 1.65), n, col_lo, col_hi, cells, height, phase,
-                   core_scale=0.72 if lod == 0 else 0.8)
-        if vines and lod == 0:
+            n = int(density * (rx * rx + ry * ry + rz * rz) / (card * card) * (1.0 if lod == 0 else 0.22))
+            canopy(leaf, core, rng, c, (rx, ry, rz), card * (1.0 if lod == 0 else 1.7), n, col_lo, col_hi, cells, height, phase,
+                   core_scale=0.6 if lod == 0 else 0.72, lod=lod)
+        if False and vines and lod == 0:
             for k in range(vines):
                 b = rng.choice(blobs)
                 a = rng.uniform(0, math.tau)
@@ -290,6 +307,7 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
                     prev = cur
         emit(name, 'bark', lod, bark)
         emit(name, 'leaf', lod, leaf)
+        emit(name, 'solid', lod, core)
 
 
 # ------------------------------------------------------------------ small plants
@@ -353,13 +371,13 @@ def bush(name, seed, flowers=False):
     rng = random.Random(seed)
     leaf, core, solid = MB(), MB(), MB()
     blobs = [(0, 0.55, 0, 0.75, 0.6, 0.75), (0.5, 0.4, 0.2, 0.5, 0.42, 0.5), (-0.4, 0.42, -0.35, 0.52, 0.42, 0.5), (0.05, 0.38, -0.55, 0.42, 0.36, 0.42)]
-    lo, hi = (LEAF_DEEP, LEAF_MID) if not flowers else (hexc('#3b7a35'), hexc('#7cba4a'))
+    lo, hi = (hexc('#9db894'), hexc('#ffffe8')) if not flowers else (hexc('#b4c8a4'), hexc('#ffffff'))
     for (x, y, z, rx, ry, rz) in blobs:
-        canopy(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.62, int(14 * (rx * rx + ry * ry + rz * rz) / 0.38), lo, hi, [2, 3] if not flowers else [1, 3], 1.2, rng.random(), core_scale=0.7, top_bias=0.45)
+        canopy(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.95, int(26 * (rx * rx + ry * ry + rz * rz) / 0.38), lo, hi, [2, 0] if not flowers else [3, 3, 1], 1.2, rng.random(), core_scale=0.7, top_bias=0.45)
     if flowers:
         palette = [hexc('#f25c8a'), hexc('#ffffff'), hexc('#ffd23f'), hexc('#ff7a3d'), hexc('#e94f6f')]
         col = rng.choice(palette)
-        for k in range(16):
+        for k in range(0):
             b = rng.choice(blobs)
             d = norm(v3(rng.gauss(0, 1), abs(rng.gauss(0.6, 0.6)), rng.gauss(0, 1)))
             p = v3(b[0] + d[0] * b[3] * 1.05, b[1] + d[1] * b[4] * 1.05, b[2] + d[2] * b[5] * 1.05)
@@ -676,14 +694,14 @@ palm('palm', 1, 9.5, 0.16, 19, 4.3)
 palm('palmB', 2, 6.8, 0.3, 16, 3.7)
 tree('treeA', 31, 10.5, 0.42,
      [(0.0, 0.93, 0.0, 3.3, 2.5, 3.3), (2.4, 0.78, 0.6, 2.4, 1.9, 2.4), (-2.2, 0.8, -1.0, 2.5, 1.9, 2.5), (0.4, 0.74, -2.5, 2.1, 1.7, 2.1), (-0.6, 0.76, 2.4, 2.2, 1.7, 2.2)],
-     card=1.75, density=9.5, col_lo=hexc('#2c6a2c'), col_hi=hexc('#7dc142'), cells=[0, 1])
+     card=2.3, density=26.0, col_lo=hexc('#9fb89a'), col_hi=hexc('#fffbe0'), cells=[0, 0, 2])
 tree('treeB', 32, 13.5, 0.36,
      [(0.0, 0.95, 0.0, 2.3, 2.2, 2.3), (1.3, 0.8, 0.5, 2.0, 1.6, 2.0), (-1.3, 0.72, -0.6, 2.1, 1.5, 2.1), (0.3, 0.62, -1.4, 1.7, 1.3, 1.7), (-0.2, 0.56, 1.5, 1.6, 1.2, 1.6)],
-     card=1.5, density=9.5, col_lo=hexc('#3a7a30'), col_hi=hexc('#a3d24e'), cells=[2, 1], lean=0.07)
+     card=2.0, density=26.0, col_lo=hexc('#a8c090'), col_hi=hexc('#ffffe6'), cells=[1, 1, 2], lean=0.07)
 tree('treeC', 33, 19.0, 0.85,
      [(0.0, 0.95, 0.0, 5.0, 2.9, 5.0), (4.6, 0.84, 1.2, 3.6, 2.2, 3.6), (-4.4, 0.85, -1.4, 3.7, 2.3, 3.7), (1.0, 0.83, -4.8, 3.4, 2.1, 3.4), (-1.2, 0.82, 4.7, 3.5, 2.2, 3.5),
       (3.6, 0.74, -3.6, 2.6, 1.7, 2.6), (-3.8, 0.75, 3.4, 2.7, 1.7, 2.7), (3.9, 0.76, 3.9, 2.5, 1.6, 2.5), (-3.5, 0.74, -3.9, 2.5, 1.6, 2.5)],
-     card=2.1, density=9.0, col_lo=hexc('#24592a'), col_hi=hexc('#6cb23c'), cells=[0, 1, 2], buttress=1.0, vines=14, lean=0.02)
+     card=2.9, density=24.0, col_lo=hexc('#8fae8e'), col_hi=hexc('#f6ffe0'), cells=[0, 2, 2], buttress=1.0, vines=14, lean=0.02)
 banana('banana', 41)
 fern('fern', 51)
 bush('bush', 61)

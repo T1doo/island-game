@@ -13,7 +13,7 @@ export class Grass {
   private rings: { geo: THREE.InstancedBufferGeometry; total: number }[] = [];
 
   constructor() {
-    this.addRing({ range: 30, count: 46000, blades: 8, width: 0.011, height: 1.0, spread: 0.2, seed: 99 });
+    this.addRing({ range: 30, count: 46000, blades: 8, width: 0.017, height: 1.0, spread: 0.2, seed: 99 });
     this.addRing({ range: 96, count: 62000, blades: 6, width: 0.03, height: 1.12, spread: 0.42, seed: 7 });
   }
 
@@ -101,7 +101,7 @@ export class Grass {
           float hgt = (0.16 + 0.2 * offset.w) * (0.6 + 0.8 * patchN) * (0.75 + 0.6 * clump) * (1.0 - ax.b * 0.3) * position.z * uHeight * keep * fade;
           hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos));
           // blades get broader with distance so the lawn keeps its cover with fewer of them
-          float wid = uWidth * (1.0 + dist * 0.045) * (0.75 + 0.5 * rnd) * step(0.001, hgt);
+          float wid = uWidth * (0.6 + dist * 0.06) * (0.75 + 0.5 * rnd) * step(0.001, hgt);
           // wind: rolling gusts plus a fast flutter
           float gust = sin(uTime * 0.6 + base.x * 0.035 + base.y * 0.027) * 0.5 + 0.5;
           float swing = sin(uTime * 2.1 + base.x * 0.6 + base.y * 0.45 + rnd * 6.0) * 0.5 + gust;

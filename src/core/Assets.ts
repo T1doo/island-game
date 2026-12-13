@@ -32,7 +32,7 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks'];
+const SCAN_PACKS = ['rocks', 'flora'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -101,12 +101,12 @@ async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): 
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 18 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
+  const total = 22 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
   const texLoader = new THREE.TextureLoader();
-  const loadTex = (name: string, srgb: boolean, repeat = true) => track(texLoader.loadAsync(`${BASE}textures/${name}.png`).then((t) => {
+  const loadTex = (name: string, srgb: boolean, repeat = true) => track(texLoader.loadAsync(`${BASE}textures/${name.includes('.') ? name : name + '.png'}`).then((t) => {
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
@@ -116,7 +116,8 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const texNames: [string, boolean][] = [
     ['rock', true], ['rock_n', false],
-    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves', true],
+    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true],
+    ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
   ];
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -142,7 +143,8 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   for (let i = 0; i < h16.length; i++) height[i] = meta.hMin + (h16[i] / 65535) * range;
 
   const tex: Record<string, THREE.Texture> = {};
-  texNames.forEach(([n], i) => { tex[n] = texList[i]; });
+  texNames.forEach(([n], i) => { tex[n.replace('.webp', '')] = texList[i]; });
+  tex.leaves = tex.leaves2;      // photographed twig atlas (tools/textures/make_leaf_atlas.py)
 
   // model parts: "<asset>__<kind>__lod<N>"; scans use "<asset>__tex-<family>-<material>__lod<N>"
   const props = new Map<string, PropPart[]>();
@@ -168,6 +170,17 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.applyMatrix4(m.matrixWorld);
         part.src = m.material as THREE.MeshStandardMaterial;
+        if (kind === 'tex-leaf') {
+          // wind weights for the shared sway shader: stiff at the root, loose at the tips
+          geo.computeBoundingBox();
+          const top = Math.max(0.2, geo.boundingBox!.max.y), p = geo.getAttribute('position');
+          const wind = new Float32Array(p.count * 2);
+          for (let i = 0; i < p.count; i++) {
+            wind[i * 2] = Math.pow(Math.min(1, Math.max(0, p.getY(i) / top)), 1.4) * Math.min(1, top * 0.6) * 0.8;
+            wind[i * 2 + 1] = Math.sin(p.getX(i) * 3.1 + p.getZ(i) * 2.3) * 0.5 + 0.5;
+          }
+          geo.setAttribute('uv1', new THREE.BufferAttribute(wind, 2));
+        }
         for (const t of [part.src.map, part.src.normalMap, part.src.roughnessMap]) if (t) t.anisotropy = 4;
       }
       geo.computeBoundingSphere(); geo.computeBoundingBox();

@@ -145,7 +145,7 @@ for (const e of entries) {
     const share = g.idx.length / 3 / totalSrc;
     const sm = g.material;
     const alpha = sm.getAlphaMode() !== 'OPAQUE';
-    const matKey = `${e.kind || (alpha ? 'tex-leaf' : 'tex-solid')}-${e.matKey || e.src}${groups.size > 1 ? '-' + mname.replace(/^.*_/, '') : ''}`;
+    const matKey = `${e.kind || (alpha || /lea(f|ves)/.test(mname) ? 'tex-leaf' : 'tex-solid')}-${e.matKey || e.src}${groups.size > 1 ? '-' + mname.replace(/^.*_/, '') : ''}`;
     if (!materials.has(matKey)) {
       const ts = e.tex || 1024;
       const m = out.createMaterial(matKey).setRoughnessFactor(1).setMetallicFactor(0)
@@ -156,7 +156,8 @@ for (const e of entries) {
         m.setMetallicRoughnessTexture(arm);
         if (sm.getOcclusionTexture()) m.setOcclusionTexture(arm);
       } else m.setRoughnessFactor(e.rough ?? 0.8);
-      if (alpha) m.setAlphaMode('MASK').setAlphaCutoff(0.45).setDoubleSided(true);
+      if (alpha) m.setAlphaMode('MASK').setAlphaCutoff(0.45);
+      if (matKey.startsWith('tex-leaf')) m.setDoubleSided(true);
       materials.set(matKey, m);
     }
     e.lods.forEach((target, lod) => {

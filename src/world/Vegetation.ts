@@ -5,7 +5,8 @@ import type { World } from './World';
 
 interface TypeDef {
   asset: string | string[];   // several assets = variants picked per instance
-  tint2?: number;             // material colour multiplier (scanned assets)
+  tint2?: number;
+  bark?: 'jungle' | 'palm';     // photographed bark for the trunk             // material colour multiplier (scanned assets)
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
@@ -17,18 +18,28 @@ interface TypeDef {
 }
 
 const TYPES: Record<string, TypeDef> = {
-  palm: { asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
-  palmB: { asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
-  treeA: { asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeB: { asset: 'treeB', lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeC: { asset: 'treeC', lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
+  palm: { bark: 'palm', asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  palmB: { bark: 'palm', asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  treeA: { bark: 'jungle', asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeB: { bark: 'jungle', asset: 'treeB', lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeC: { bark: 'jungle', asset: 'treeC', lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
   bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
-  fern: { asset: 'fern', lod1At: 0, cullAt: 90, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
+  fern: { asset: ['fernA', 'fernB', 'fernC', 'fernD'], lod1At: 28, cullAt: 95, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
   rockA: { asset: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
   rockB: { asset: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
   rockC: { asset: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
+  tropic: { asset: ['calatheaA', 'calatheaB', 'calatheaC', 'anthuriumA', 'anthuriumB', 'anthuriumC'], lod1At: 26, cullAt: 85, collider: 0, sink: 0.02, shadow: false, tint: 0.12, windAmp: 0.35 },
+  shrub: { asset: ['shrubA', 'shrubB', 'shrubC'], lod1At: 45, cullAt: 200, collider: 0, sink: 0.05, shadow: true, tint: 0.14, windAmp: 0.4 },
+  sapling: { asset: ['saplingA', 'saplingB'], lod1At: 55, cullAt: 240, collider: 0.1, sink: 0.05, shadow: true, tint: 0.12, windAmp: 0.5 },
+  flower: { asset: ['flowerA', 'flowerB', 'flowerC', 'flowerD', 'flowerE'], lod1At: 14, cullAt: 48, collider: 0, sink: 0.0, shadow: false, tint: 0.08, windAmp: 0.5 },
+  weed: { asset: ['weedA', 'weedB'], lod1At: 14, cullAt: 50, collider: 0, sink: 0.0, shadow: false, tint: 0.12, windAmp: 0.4 },
+  stump: { asset: 'stumpA', lod1At: 40, cullAt: 170, collider: 0.6, sink: 0.05, shadow: true, tint: 0.1, windAmp: 0 },
+  log: { asset: 'logA', lod1At: 50, cullAt: 200, collider: 0, sink: 0.12, shadow: true, tint: 0.1, windAmp: 0 },
+  branch: { asset: 'branchA', lod1At: 20, cullAt: 60, collider: 0, sink: 0.02, shadow: false, tint: 0.1, windAmp: 0 },
+  conch: { asset: 'conch', lod1At: 12, cullAt: 45, collider: 0, sink: 0.0, shadow: false, tint: 0.06, windAmp: 0 },
+  cliff: { asset: ['cliffA', 'cliffB', 'cliffC', 'cliffD'], lod1At: 170, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
 };
 
@@ -91,7 +102,13 @@ export class Vegetation {
             dummy.rotation.set(0, rot, 0);
             const ys = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2;
             dummy.scale.set(sc, sc * ys, sc);
-            if (type === 'driftwood' || isRock) {       // lie along the slope
+            if (type === 'cliff') {
+              // rock outcrop: lean with the slope and sink in so only the downhill face shows
+              world.normalAt(x, z, normal);
+              dummy.position.set(x - normal.x * 1.6 * sc, y - (1.2 + 1.6 * (1 - normal.y)) * sc, z - normal.z * 1.6 * sc);
+              dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.55, rot, -Math.atan2(normal.x, normal.y) * 0.55, 'YXZ');
+              dummy.scale.set(sc, sc * (0.8 + rand() * 0.5), sc);
+            } else if (type === 'driftwood' || type === 'log' || type === 'branch' || type === 'conch' || isRock) {       // lie along the slope
               world.normalAt(x, z, normal);
               const f = type === 'rockC' ? 0.35 : 0.8;
               dummy.rotation.set(Math.atan2(normal.z, normal.y) * f, rot, -Math.atan2(normal.x, normal.y) * f, 'YXZ');
@@ -137,6 +154,8 @@ export class Vegetation {
       const opts: FoliageOpts = {
         kind: part.kind as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
+        barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
+        barkScale: def.bark === 'palm' ? 0.75 : 0.42,
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
       this.materials.set(key, m);
