@@ -24,9 +24,13 @@ export class Hud {
       <div class="hud-top-left">
         <div class="chip"><span id="hud-icon" class="sun"></span><span id="hud-clock">09:00</span></div>
         <div class="chip zone" id="hud-zone">月牙湾</div>
+        <div class="chip bag" id="hud-bag"></div>
       </div>
+      <button class="gear" id="hud-gear" type="button" aria-label="设置" title="设置 (Tab)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6 1.7.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.7 2.6.5v3.4l-2.6.5-.7 1.7 1.5 2.2-2.4 2.4-2.2-1.5-1.7.7-.5 2.6h-3.4l-.5-2.6-1.7-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.7L2 13.7v-3.4l2.6-.5.7-1.7-1.5-2.2 2.4-2.4 2.2 1.5 1.7-.7zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg></button>
       <div class="minimap" id="hud-mini-wrap"><canvas id="hud-mini" width="360" height="360"></canvas><span class="north">北</span></div>
       <div class="toast" id="hud-toast"><div class="toast-name"></div><div class="toast-sub"></div></div>
+      <div class="notice" id="hud-notice"></div>
+      <div class="prompt" id="hud-prompt"><span class="key" id="hud-prompt-key">E</span><span id="hud-prompt-text"></span></div>
       <div class="hint" id="hud-hint"></div>
       <div class="help" id="hud-help">
         <div class="help-title">操作 <span class="key small">H</span></div>
@@ -34,8 +38,10 @@ export class Hud {
           <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 移动</div>
           <div><span class="key wide">Shift</span> 奔跑　<span class="key wide">空格</span> 跳跃</div>
           <div><span class="key wide">鼠标</span> 转动视角　<span class="key wide">滚轮</span> 远近</div>
+          <div><span class="key">E</span> 互动：爬树、摘果子、坐下</div>
+          <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">V</span> 挥手　<span class="key">B</span> 跳舞</div>
           <div><span class="key">C</span> 游泳时下潜　<span class="key">M</span> 大地图</div>
-          <div><span class="key">T</span> 加快时间　<span class="key wide">Esc</span> 释放鼠标</div>
+          <div><span class="key wide">Tab</span> 设置　<span class="key">T</span> 加快时间</div>
         </div>
       </div>
       <div class="fps" id="hud-fps"></div>`;
@@ -48,7 +54,26 @@ export class Hud {
     this.iconEl = document.getElementById('hud-icon')!;
     this.mini = document.getElementById('hud-mini') as HTMLCanvasElement;
     this.miniCtx = this.mini.getContext('2d')!;
+    this.promptEl = document.getElementById('hud-prompt')!;
+    this.noticeEl = document.getElementById('hud-notice')!;
+    this.bagEl = document.getElementById('hud-bag')!;
+    document.getElementById('hud-gear')!.addEventListener('click', () => this.onGear());
   }
+
+  /** Called when the settings button is clicked. */
+  onGear: () => void = () => {};
+  private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
+  private noticeTimer = 0; private promptText = ''; private bagText = '';
+
+  /** Brief message above the prompt, e.g. after picking something up. */
+  notify(text: string): void {
+    this.noticeEl.textContent = text;
+    this.noticeEl.classList.remove('show');
+    void this.noticeEl.offsetWidth;           // restart the pop animation
+    this.noticeEl.classList.add('show');
+    this.noticeTimer = 2.2;
+  }
+  setHelp(open: boolean): void { this.help.classList.toggle('collapsed', !open); }
 
   toggleHelp(): void { this.help.classList.toggle('collapsed'); }
   toggleMap(): void {
@@ -58,7 +83,7 @@ export class Hud {
   }
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
-  update(dt: number, s: { clock: string; hour: number; zone: string; x: number; z: number; yaw: number; camYaw: number; swimming: boolean; diving: boolean; fast: boolean }): void {
+  update(dt: number, s: { clock: string; hour: number; zone: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
     this.clockEl.textContent = s.clock + (s.fast ? ' ⏩' : '');
     const night = s.hour < 5.6 || s.hour > 18.6;
     this.iconEl.className = night ? 'moon' : 'sun';
@@ -73,8 +98,17 @@ export class Hud {
       }
     }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toast.classList.remove('show'); }
-    const hint = s.swimming ? (s.diving ? '松开 C 上浮' : '按住 C 下潜，Shift 加速游') : '';
-    if (this.hint.textContent !== hint) { this.hint.textContent = hint; this.hint.classList.toggle('show', !!hint); }
+    const hint = s.hint;
+    if (this.hint.textContent !== hint) { if (hint) this.hint.textContent = hint; this.hint.classList.toggle('show', !!hint); }
+    const pt = s.prompt ? s.prompt.text : '';
+    if (pt !== this.promptText) {
+      this.promptText = pt;
+      if (s.prompt) { document.getElementById('hud-prompt-key')!.textContent = s.prompt.key; document.getElementById('hud-prompt-text')!.textContent = pt; }
+      this.promptEl.classList.toggle('show', !!pt);
+    }
+    const bag = (s.bag.coconut ? `椰子 × ${s.bag.coconut}` : '') + (s.bag.coconut && s.bag.banana ? '　' : '') + (s.bag.banana ? `香蕉 × ${s.bag.banana}` : '');
+    if (bag !== this.bagText) { this.bagText = bag; this.bagEl.textContent = bag; this.bagEl.classList.toggle('show', !!bag); }
+    if (this.noticeTimer > 0) { this.noticeTimer -= dt; if (this.noticeTimer <= 0) this.noticeEl.classList.remove('show'); }
 
     this.mapTimer -= dt;
     if (this.mapTimer <= 0) { this.mapTimer = 0.08; this.drawMap(s.x, s.z, s.yaw); }

@@ -1,19 +1,24 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
+import { Settings, type SettingsData } from '../core/Settings';
 import { CameraRig } from '../player/CameraRig';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
 import { Hud } from '../ui/Hud';
+import { Menu } from '../ui/Menu';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Sky } from '../world/Sky';
 import { Terrain } from '../world/Terrain';
-import { Vegetation } from '../world/Vegetation';
+import { registerVegetationSolids } from '../world/Solids';
+import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
+import { Interact } from './Interact';
+import { Trees } from './Trees';
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -33,7 +38,17 @@ export class Game {
   readonly input: Input;
   readonly hud: Hud;
   readonly post: Post;
+  readonly settings = new Settings();
+  readonly menu: Menu;
+  readonly trees: Trees;
+  readonly interact: Interact;
+  private portrait = false;
+  private adaptive = true;
+  private baseTimeScale = 1;
+  private frozenTime = false;
   running = false;
+  /** Tests switch drawing off to advance the simulation quickly. */
+  renderEnabled = true;
   /** free camera override for screenshots: [x, y, z, targetX, targetY, targetZ] */
   debugCam: number[] | null = null;
   time = 0;
@@ -66,6 +81,7 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.ocean = new Ocean(assets);
     this.vegetation = new Vegetation(this.world, assets);
+    registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.grass = new Grass();
     this.water = new Waterworks(this.world, assets);
     this.props = new Props(this.world, assets);
@@ -80,6 +96,26 @@ export class Game {
     this.input = new Input(canvas);
     this.hud = new Hud(assets);
     this.post = new Post(this.renderer, this.scene, this.camera);
+    this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
+    this.interact = new Interact(this.player, this.world, this.trees, this.props);
+    this.interact.onNotice = (text) => this.hud.notify(text);
+
+    this.menu = new Menu(this.settings, {
+      resume: () => { this.menu.close(); canvas.requestPointerLock?.()?.catch?.(() => {}); },
+      respawn: () => { this.player.teleport(sp.x, sp.z); this.rig.snap(); },
+      setHour: (h) => { this.sky.time = h; },
+    });
+    this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); };
+    this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
+    this.hud.onGear = () => this.menu.open();
+    // Esc releases the mouse; treat that as "pause" and show the menu
+    document.addEventListener('pointerlockchange', () => {
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen) this.menu.open();
+    });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
+    this.frozenTime = params.has('freeze');
+    this.settings.onChange((d) => this.applySettings(d));
+    this.applySettings(this.settings.data);
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -87,13 +123,49 @@ export class Game {
     if (params.has('yaw')) this.rig.yaw = Number(params.get('yaw'));
     if (params.has('pitch')) this.rig.pitch = Number(params.get('pitch'));
     if (params.has('dist')) this.rig.dist = Number(params.get('dist'));
-    if (params.has('freeze')) this.sky.timeScale = 0;
+    if (this.frozenTime) this.sky.timeScale = 0;
     if (params.has('nohud')) this.hud.setVisible(false);
     if (params.has('face')) this.player.yaw = Number(params.get('face'));
     if (params.has('cam')) this.debugCam = params.get('cam')!.split(',').map(Number);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  private applySettings(d: SettingsData): void {
+    this.rig.sensitivity = d.sensitivity;
+    this.rig.invertY = d.invertY;
+    this.player.autoClimb = d.autoClimb;
+    this.hud.showFps = d.showFps;
+    this.hud.setHelp(d.showHelp);
+    if (this.camera.fov !== d.fov) { this.camera.fov = d.fov; this.camera.updateProjectionMatrix(); }
+    this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
+    this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
+    if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
+    // fixed quality levels pin resolution and plant density; "auto" lets the frame rate decide
+    const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2);
+    this.adaptive = d.quality === 'auto';
+    const [pr, detail] = d.quality === 'low' ? [Math.min(dpr, 0.8), 0.4] : d.quality === 'medium' ? [Math.min(dpr, 1), 0.7] : d.quality === 'high' ? [dpr, 1] : [Math.min(this.pixelRatio, this.maxPixelRatio), this.detail];
+    this.setDetail(detail);
+    if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
+  }
+
+  private setDetail(detail: number): void {
+    if (detail === this.detail) return;
+    this.detail = detail;
+    this.grass.setDensity(detail);
+    this.vegetation.drawDistanceScale = 0.55 + 0.45 * detail;
+  }
+
+  /**
+   * Show the character from the front, beside a docked menu, for pages that preview it (looks, outfits).
+   * Ends by itself when the menu closes.
+   */
+  setPortraitMode(on: boolean): void {
+    if (on === this.portrait) return;
+    this.portrait = on;
+    this.menu.el.classList.toggle('docked', on);
+    if (!on) this.rig.snap();
   }
 
   resize(): void {
@@ -124,15 +196,28 @@ export class Game {
     this.time += dt;
     this.frame++;
     const input = this.input;
-    if (input.hit('KeyH')) this.hud.toggleHelp();
-    if (input.hit('KeyM')) this.hud.toggleMap();
-    if (input.hit('F3')) this.hud.showFps = !this.hud.showFps;
-    if (input.hit('KeyT')) this.sky.timeScale = this.sky.timeScale === 1 ? 60 : 1;
+    const paused = this.menu.isOpen;
+    if (input.hit('Tab')) { if (paused) this.menu.close(); else this.menu.open(); }
+    if (!paused) {
+      if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
+      if (input.hit('KeyM')) this.hud.toggleMap();
+      if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
+      if (input.hit('KeyT')) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
+    }
 
+    this.interact.update(paused ? null : input, this.time, this.sky.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
-    const diving = this.player.state === 'swim' && this.player.dive > 0.5;
-    const eye = this.player.state === 'swim' ? 1.05 : 1.3;
-    this.rig.update(dt, input, this.player.pos, eye, diving, this.time);
+    const p = this.player.pos, st = this.player.state;
+    const diving = st === 'swim' && this.player.dive > 0.5;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' ? 0.75 : 1.3;
+    this.rig.update(dt, paused ? null : input, p, eye, diving, this.time);
+    // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
+    this.player.character.root.visible = this.rig.distance > 0.95 || this.portrait || !!this.debugCam;
+    if (this.portrait) {      // in front of the character, which stands left of the docked menu
+      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.camera.aspect > 1 ? 0.75 : 0;
+      this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
+      this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
+    }
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
 
@@ -148,15 +233,15 @@ export class Game {
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
 
-    const p = this.player.pos;
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
-      yaw: this.player.yaw, camYaw: this.rig.yaw, swimming: this.player.state === 'swim', diving, fast: this.sky.timeScale > 1,
+      yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
+      hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
     input.endFrame();
-    this.post.render(dt);
+    if (this.renderEnabled) this.post.render(dt);
 
-    if (adaptive) this.adapt(dt);
+    if (adaptive && this.adaptive) this.adapt(dt);
   }
 
   /** Keep the frame rate up by trading resolution. */
@@ -174,11 +259,7 @@ export class Game {
       if (detail < 1) detail = Math.min(1, detail + 0.2);
       else if (pr < this.maxPixelRatio) pr = Math.min(this.maxPixelRatio, pr + 0.1);
     }
-    if (detail !== this.detail) {
-      this.detail = detail;
-      this.grass.setDensity(detail);
-      this.vegetation.drawDistanceScale = 0.55 + 0.45 * detail;
-    }
+    this.setDetail(detail);
     if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
   }
 }

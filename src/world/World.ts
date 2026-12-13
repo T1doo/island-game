@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import type { GameAssets, WorldMeta } from '../core/Assets';
+import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
+
+interface SolidInst { shape: SolidShape; x: number; y: number; z: number; cos: number; sin: number; inv: number; sy: number }
+
+/** How high the player steps up without jumping. */
+export const STEP = 0.5;
 
 export interface Platform { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
 
@@ -21,6 +27,8 @@ export class World {
   private readonly zones: Uint8Array;
   private readonly grid = new Map<number, number[]>(); // spatial hash → [x, z, r, x, z, r, ...]
   private static readonly HASH = 8;
+  private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
+  private readonly solidGrid = new Map<number, SolidInst[]>();
 
   constructor(assets: GameAssets) {
     this.meta = assets.meta;
@@ -51,8 +59,10 @@ export class World {
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;
     fz = fz < 0 ? 0 : fz > n - 1.001 ? n - 1.001 : fz;
     const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j;
+    // same two triangles per cell as the terrain mesh, so feet and plants sit exactly on what is drawn
     const h = this.height, k = j * n + i;
-    return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + n] * (1 - u) + h[k + n + 1] * u) * v;
+    return u + v <= 1 ? h[k] + (h[k + 1] - h[k]) * u + (h[k + n] - h[k]) * v
+      : h[k + n + 1] + (h[k + n] - h[k + n + 1]) * (1 - u) + (h[k + 1] - h[k + n + 1]) * (1 - v);
   }
 
   normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
@@ -78,13 +88,25 @@ export class World {
     return this.zones[j * s + i];
   }
 
-  /** Walkable ground: terrain or a platform top when the feet are near/above it. */
+  /** Walkable ground: terrain, or the top of a platform, rock or log when the feet are near/above it. */
   groundAt(x: number, z: number, feetY: number): number {
     let g = this.heightAt(x, z);
     for (const p of this.platforms) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
     }
+    const list = this.solidGrid.get(this.key(x, z));
+    if (list) for (const s of list) {
+      const top = this.topOf(s, x, z);
+      if (top > g && feetY > top - STEP) g = top;
+    }
     return g;
+  }
+
+  /** Slope of the bare terrain: 1 = flat, 0 = vertical. Matches the rock that the terrain shader paints on steep faces. */
+  steepAt(x: number, z: number): number {
+    const e = 1.0;
+    const dx = this.heightAt(x + e, z) - this.heightAt(x - e, z), dz = this.heightAt(x, z + e) - this.heightAt(x, z - e);
+    return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }
 
   /** Water surface height at a point, or -Infinity when there is no water body there. */
@@ -109,6 +131,73 @@ export class World {
     let list = this.grid.get(key);
     if (!list) { list = []; this.grid.set(key, list); }
     list.push(x, z, r);
+  }
+
+  private key(x: number, z: number): number {
+    return (Math.floor(x / World.HASH) + 512) * 2048 + (Math.floor(z / World.HASH) + 512);
+  }
+
+  /** Register a model instance as solid. `sc` scales the footprint, `sy` the height. */
+  addSolid(shape: SolidShape, x: number, y: number, z: number, rot: number, sc: number, sy = sc): void {
+    const inst: SolidInst = { shape, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), inv: 1 / sc, sy };
+    const H = World.HASH, r = shape.radius * sc;
+    for (let a = Math.floor((x - r) / H); a <= Math.floor((x + r) / H); a++) for (let b = Math.floor((z - r) / H); b <= Math.floor((z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512);
+      let list = this.solidGrid.get(key);
+      if (!list) { list = []; this.solidGrid.set(key, list); }
+      list.push(inst);
+    }
+  }
+
+  private topOf(s: SolidInst, x: number, z: number): number {
+    const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
+    const t = shapeTop(s.shape, dx * s.cos - dz * s.sin, dx * s.sin + dz * s.cos);
+    return t === -Infinity ? t : s.y + t * s.sy;
+  }
+
+  /** Highest solid top at a point (-Infinity when there is none). */
+  solidTopAt(x: number, z: number, cameraOnly = false): number {
+    let top = -Infinity;
+    const list = this.solidGrid.get(this.key(x, z));
+    if (list) for (const s of list) {
+      if (cameraOnly && !s.shape.camera) continue;
+      const t = this.topOf(s, x, z);
+      if (t > top) top = t;
+    }
+    return top;
+  }
+
+  /** Terrain or rock surface, whichever is higher. Used to keep the camera out of both. */
+  surfaceAt(x: number, z: number): number {
+    return Math.max(this.heightAt(x, z), this.solidTopAt(x, z, true));
+  }
+
+  private wallAt(x: number, z: number, feetY: number): boolean {
+    const top = this.solidTopAt(x, z);
+    return top > feetY + STEP && top > this.heightAt(x, z) + 0.25;
+  }
+
+  /**
+   * Keep a body of the given radius out of anything that stands more than a step above its feet.
+   * Slides along the obstacle; falls back to the previous position when squeezed between two.
+   */
+  resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number): void {
+    if (!this.solidGrid.size) return;
+    const R = World.RING;
+    for (let iter = 0; iter < 8; iter++) {
+      let px = 0, pz = 0, hit = false;
+      for (let k = 0; k < R.length; k += 2) {
+        if (this.wallAt(pos.x + R[k] * radius, pos.z + R[k + 1] * radius, feetY)) { px -= R[k]; pz -= R[k + 1]; hit = true; }
+      }
+      if (!hit) return;
+      const len = Math.hypot(px, pz);
+      if (len < 0.2) break;
+      pos.x += (px / len) * 0.05; pos.z += (pz / len) * 0.05;
+    }
+    // still inside something: only step back if that actually frees us (never trap a player who started inside)
+    let free = true;
+    for (let k = 0; k < R.length && free; k += 2) free = !this.wallAt(prevX + R[k] * radius, prevZ + R[k + 1] * radius, feetY);
+    if (free) { pos.x = prevX; pos.z = prevZ; }
   }
 
   /** Push a circle out of static colliders (tree trunks, boulders). Mutates pos. */

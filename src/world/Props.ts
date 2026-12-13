@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { buildShape, type SolidShape } from './Solids';
 import type { World } from './World';
 import { seaHeight } from './waves';
 
@@ -10,9 +11,15 @@ export class Props {
   private boat: THREE.Group | null = null;
   private boatHome = new THREE.Vector3();
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
+  private shapes = new Map<string, SolidShape | null>();
+  /** Beach loungers the player can lie on. */
+  readonly seats: { x: number; y: number; z: number; yaw: number }[] = [];
+  /** Where the campfire burns. */
+  readonly campfire: { x: number; y: number; z: number };
 
   constructor(private world: World, private assets: GameAssets) {
     const lm = world.meta.landmarks;
+    this.campfire = { x: lm.camp.x, y: world.heightAt(lm.camp.x, lm.camp.z), z: lm.camp.z };
 
     // pier (model runs along +Z from the shore, deck at y = 1.55)
     const pier = this.spawn('pier', lm.pier.x, 0, lm.pier.z, 0);
@@ -41,27 +48,25 @@ export class Props {
     }
 
     // cairn and pennant on the very top of the peak
-    this.place('summitMarker', lm.summit.x + 0.6, lm.summit.z + 0.4, 0.8, 1.15);
-    world.addCollider(lm.summit.x + 0.6, lm.summit.z + 0.4, 0.45);
+    this.place('summitMarker', lm.summit.x + 0.6, lm.summit.z + 0.4, 0.8, 1.15, 'tall');
 
     // camp
-    this.place('campfire', lm.camp.x, lm.camp.z, 0.4);
-    world.addCollider(lm.camp.x, lm.camp.z, 0.95);
+    this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
+    world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
     // beach furniture near the spawn, facing the sea (+Z)
     const sp = lm.spawn;
     const sets: [number, number, number][] = [[-9, 1.5, 0.12], [-12.5, 2.2, -0.1], [10, 0.5, -0.2], [13.5, 1.4, 0.15]];
     for (const [dx, dz, r] of sets) {
-      this.place('chair', sp.x + dx, sp.z + dz, r);
-      world.addCollider(sp.x + dx, sp.z + dz, 0.55);
+      this.chair(sp.x + dx, sp.z + dz, r);
     }
-    this.place('umbrella', sp.x - 10.8, sp.z + 1.2, 0.3);
-    this.place('umbrella', sp.x + 11.8, sp.z + 0.4, 1.1);
+    this.place('umbrella', sp.x - 10.8, sp.z + 1.2, 0.3, 1, 'post');
+    this.place('umbrella', sp.x + 11.8, sp.z + 0.4, 1.1, 1, 'post');
     this.place('surfboards', lm.surf.x - 6, lm.surf.z + 8, -1.3);
     world.addCollider(lm.surf.x - 6, lm.surf.z + 8, 0.9);
     this.place('surfboards', lm.surf.x - 9, lm.surf.z - 14, -1.9);
-    this.place('chair', lm.surf.x - 4, lm.surf.z - 3, -Math.PI / 2 + 0.2);
-    this.place('umbrella', lm.surf.x - 5.2, lm.surf.z - 4.2, 0);
+    this.chair(lm.surf.x - 4, lm.surf.z - 3, -Math.PI / 2 + 0.2);
+    this.place('umbrella', lm.surf.x - 5.2, lm.surf.z - 4.2, 0, 1, 'post');
     for (const [x, z, r] of [[sp.x - 5, sp.z - 13, 0.5], [-30, -14, 2.0], [lm.pier.x - 3, lm.pier.z - 12, -0.8], [lm.clearing.x + 10, lm.clearing.z + 14, 1.2]] as [number, number, number][]) {
       this.place('signpost', x, z, r);
       world.addCollider(x, z, 0.16);
@@ -98,8 +103,28 @@ export class Props {
     return g;
   }
 
-  private place(asset: string, x: number, z: number, yaw: number, scale = 1): THREE.Group | null {
-    return this.spawn(asset, x, this.world.heightAt(x, z), z, yaw, scale);
+  /**
+   * Put a model on the ground. `solid` makes it collide with its real outline:
+   * 'tall' blocks everywhere it stands, 'low' can be stepped on where it is low enough, 'post' is a thin pole.
+   */
+  private place(asset: string, x: number, z: number, yaw: number, scale = 1, solid?: 'tall' | 'low' | 'post'): THREE.Group | null {
+    const y = this.world.heightAt(x, z);
+    if (solid === 'post') this.world.addCollider(x, z, 0.12);
+    else if (solid) {
+      const key = `${asset}:${solid}`;
+      if (!this.shapes.has(key)) {
+        const parts = this.assets.props.get(asset);
+        this.shapes.set(key, parts ? buildShape(parts, { kinds: ['solid', 'rock', 'bark'], tall: solid === 'tall', below: solid === 'tall' ? 1.6 : undefined }) : null);
+      }
+      const shape = this.shapes.get(key);
+      if (shape) this.world.addSolid(shape, x, y, z, yaw, scale);
+    }
+    return this.spawn(asset, x, y, z, yaw, scale);
+  }
+
+  private chair(x: number, z: number, yaw: number): void {
+    this.place('chair', x, z, yaw, 1, 'tall');
+    this.seats.push({ x, y: this.world.heightAt(x, z), z, yaw });
   }
 
   private scatterBeach(asset: string, count: number, seed0: number): void {
