@@ -1,0 +1,104 @@
+{
+ "male": {
+  "height": 1.8100768327713013,
+  "head": {
+   "top": 1.8100768327713013,
+   "cx": 0.0,
+   "cy": 0.00534965842962265,
+   "half_w": 0.07396196573972702,
+   "half_d": 0.09535779803991318,
+   "eye_z": 1.6985721588134766,
+   "eye_y": -0.08063788712024689,
+   "eye_x": 0.03377603366971016,
+   "ear_x": 0.09063515067100525
+  },
+  "garments": {
+   "Top_Tee": {
+    "slot": "top",
+    "hideBit": 4
+   },
+   "Top_Tank": {
+    "slot": "top",
+    "hideBit": 3
+   },
+   "Top_Long": {
+    "slot": "top",
+    "hideBit": 2
+   },
+   "Bottom_Shorts": {
+    "slot": "bottom",
+    "hideBit": 1
+   },
+   "Bottom_Pants": {
+    "slot": "bottom",
+    "hideBit": 0
+   },
+   "Shoes_Sandals": {
+    "slot": "shoes",
+    "lift": 0.014
+   }
+  },
+  "hair": [
+   "Hair_SimpleParted",
+   "Hair_Buzzed",
+   "Hair_Long",
+   "Hair_Buns",
+   "Hair_Beard"
+  ],
+  "pelvis": 0.9490999579429626
+ },
+ "female": {
+  "height": 1.7666435241699219,
+  "head": {
+   "top": 1.7666435241699219,
+   "cx": 0.0,
+   "cy": 0.00975995883345604,
+   "half_w": 0.07421009242534637,
+   "half_d": 0.09604498744010925,
+   "eye_z": 1.6560451984405518,
+   "eye_y": -0.07533323019742966,
+   "eye_x": 0.03454614803195,
+   "ear_x": 0.08887842297554016
+  },
+  "garments": {
+   "Top_Tee": {
+    "slot": "top",
+    "hideBit": 5
+   },
+   "Top_Tank": {
+    "slot": "top",
+    "hideBit": 4
+   },
+   "Top_Crop": {
+    "slot": "top",
+    "hideBit": 3
+   },
+   "Suit_Swim": {
+    "slot": "suit",
+    "hideBit": 2
+   },
+   "Bottom_Shorts": {
+    "slot": "bottom",
+    "hideBit": 1
+   },
+   "Bottom_Pants": {
+    "slot": "bottom",
+    "hideBit": 0
+   },
+   "Bottom_Skirt": {
+    "slot": "bottom"
+   },
+   "Shoes_Sandals": {
+    "slot": "shoes",
+    "lift": 0.014
+   }
+  },
+  "hair": [
+   "Hair_SimpleParted",
+   "Hair_Buzzed",
+   "Hair_Long",
+   "Hair_Buns"
+  ],
+  "pelvis": 0.9317998886108398
+ }
+}
