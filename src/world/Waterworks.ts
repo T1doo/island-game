@@ -24,12 +24,15 @@ const FRESH_FRAG = /* glsl */ `
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
     vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.45;
     float a1 = 1.0 - exp(-depth * 1.1);
-    vec3 body = mix(vec3(0.42, 0.86, 0.78), vec3(0.05, 0.42, 0.5), a1) * lightCol;
+    float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
+    vec3 body = mix(vec3(0.36, 0.84, 0.72), vec3(0.03, 0.36, 0.4), a1) * lightCol;
     vec3 R = reflect(-V, N); R.y = abs(R.y);
-    vec3 refl = skyGradient(R);
+    // fresh water sits under trees and cliffs: it mirrors foliage more than sky
+    vec3 env = mix(vec3(0.05, 0.16, 0.07), vec3(0.16, 0.3, 0.14), R.y) * (uSunColor * 0.25 + uAmbient * 0.5);
+    vec3 refl = mix(skyGradient(R), env, 0.5 + 0.35 * shade);
     vec3 H = normalize(V + uSunDir);
     refl += uSunColor * pow(max(dot(N, H), 0.0), 300.0) * 5.0 * smoothstep(0.0, 0.1, uSunDir.y);
-    vec3 col = mix(body, refl, fres * 0.85);
+    vec3 col = mix(body, refl, fres * 0.8);
     float alpha = clamp(0.3 + a1 * 0.62 + fres * 0.5, 0.0, 0.95) * smoothstep(0.0, 0.1, depth);
     // foam: streaks on the current, more where the bed is shallow or near the falls
     float fp = texture2D(tFoam, fuv * 1.3 + vec2(0.0, -uTime * 0.22 * uFlow)).r;
@@ -204,11 +207,12 @@ export class Waterworks {
             float streak = a * 0.55 + b * 0.35 + c * 0.35;
             float edge = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
             float body = smoothstep(0.32, 0.7, streak + 0.12);
-            float alpha = edge * (0.5 + 0.5 * body);
-            alpha *= mix(1.0, 0.82, smoothstep(0.75, 1.0, vUv.y));
-            vec3 lightCol = uSunColor * 0.34 + uAmbient * 0.62;
-            vec3 col = mix(vec3(0.55, 0.85, 0.88), vec3(1.0), body) * lightCol;
-            col = mix(col, lightCol * 1.1, smoothstep(0.8, 1.0, vUv.y));
+            float fine = texture2D(tFoam, vec2(vUv.x * 5.0 + a * 0.2, fall * 0.11 - sp * 0.85)).r;
+            float alpha = edge * (0.3 + 0.62 * body + 0.2 * fine);
+            alpha *= mix(1.0, 0.85, smoothstep(0.75, 1.0, vUv.y));
+            vec3 lightCol = uSunColor * 0.16 + uAmbient * 0.3;
+            vec3 col = mix(vec3(0.38, 0.72, 0.8), vec3(0.93, 0.98, 1.0), clamp(body * 0.75 + fine * 0.35, 0.0, 1.0)) * lightCol;
+            col = mix(col, lightCol, smoothstep(0.85, 1.0, vUv.y) * 0.7);
             col = applyFog(col, distance(vWPos, uCamPos));
             gl_FragColor = vec4(col, alpha * 0.93);
             #include <tonemapping_fragment>
@@ -220,7 +224,7 @@ export class Waterworks {
       this.group.add(m);
 
       // mist
-      const COUNT = 90;
+      const COUNT = 160;
       this.mistData = new Float32Array(COUNT * 4);
       const mp = new Float32Array(COUNT * 3), ms = new Float32Array(COUNT * 2);
       for (let i = 0; i < COUNT; i++) { this.mistData[i * 4] = Math.random(); this.mistData[i * 4 + 1] = Math.random() * Math.PI * 2; this.mistData[i * 4 + 2] = 0.4 + Math.random(); this.mistData[i * 4 + 3] = Math.random(); }
@@ -239,8 +243,8 @@ export class Waterworks {
           void main() {
             float d = length(gl_PointCoord - 0.5) * 2.0;
             float a = smoothstep(1.0, 0.0, d); a *= a;
-            vec3 col = uSunColor * 0.3 + uAmbient * 0.7;
-            gl_FragColor = vec4(col, a * vA * 0.42);
+            vec3 col = uSunColor * 0.14 + uAmbient * 0.3;
+            gl_FragColor = vec4(col, a * vA * 0.16);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,

@@ -24,7 +24,7 @@ const TYPES: Record<string, TypeDef> = {
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
   bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
-  fern: { asset: 'fern', lod1At: 0, cullAt: 110, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
+  fern: { asset: 'fern', lod1At: 0, cullAt: 90, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
   rockA: { asset: 'rockA', lod1At: 0, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
   rockB: { asset: 'rockB', lod1At: 0, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
   rockC: { asset: 'rockC', lod1At: 0, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },

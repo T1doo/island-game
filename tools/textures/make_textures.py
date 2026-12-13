@@ -132,25 +132,28 @@ def make_dirt():
 
 
 def make_rock():
+    """Layered cliff rock: warped strata with ledges, soft joints and grain. No hard crack lines."""
     big = fft_noise(N, 1.9, 31, lo=1, hi=8)
-    mid = fft_noise(N, 1.2, 32, lo=4, hi=40)
-    fine = fft_noise(N, 0.5, 33, lo=30)
-    ridged = 1 - np.abs(fft_noise(N, 1.5, 34, lo=2, hi=30) * 2 - 1)
+    mid = fft_noise(N, 1.3, 32, lo=4, hi=40)
+    fine = fft_noise(N, 0.6, 33, lo=30)
     ys, xs = np.meshgrid(np.arange(N) / N, np.arange(N) / N, indexing='ij')
-    strata = 0.5 + 0.5 * np.sin(2 * math.pi * (5 * ys + 0.5 * xs) + big * 10 + mid * 3)
-    f1, f2 = worley(N, 4, 35)
-    cracks = np.clip(1 - (f2 - f1) * 14, 0, 1) ** 2 * 0.55
-    crk = np.clip((ridged - 0.9) * 10, 0, 1)
-    cracks = np.maximum(cracks * np.clip(mid * 2 - 0.4, 0, 1), crk * 0.5)
-    h = 0.4 * big + 0.3 * ridged + 0.2 * strata + 0.2 * mid + 0.1 * fine - 0.4 * cracks
-    t = np.clip(0.5 + (big - 0.5) * 0.8 + (mid - 0.5) * 0.55 + (fine - 0.5) * 0.3 + (strata - 0.5) * 0.22 - cracks * 0.45, 0, 1)
-    col = colorize(t, [(0.0, hexc('#3f3b38')), (0.3, hexc('#6f6a63')), (0.6, hexc('#928b80')), (0.85, hexc('#b3aa9b')), (1.0, hexc('#cfc6b4'))])
-    warm = np.clip((fft_noise(N, 1.6, 37, lo=1, hi=9) - 0.5) * 2.5, 0, 1)[..., None]
-    col = col * (1 - warm * 0.22) + np.array(hexc('#a98a64')) * warm * 0.22
+    BANDS = 7
+    v = ys * BANDS + (big - 0.5) * 1.5 + (mid - 0.5) * 0.35
+    band = np.floor(v).astype(int) % BANDS
+    s = v - np.floor(v)
+    tone = np.random.default_rng(36).random(BANDS)[band]
+    thick = 0.55 + 0.4 * np.random.default_rng(39).random(BANDS)[band]
+    ledge = np.clip(s / thick, 0, 1) ** 0.6 * np.clip((1 - s) * 9, 0, 1)      # rounded shelf, dark undercut
+    joints = np.clip((fft_noise(N, 1.0, 34, lo=3, hi=40, aniso=(1.0, 0.18)) - 0.66) * 5, 0, 1)
+    h = 0.3 * big + 0.42 * ledge + 0.18 * mid + 0.1 * fine - 0.3 * joints
+    t = np.clip(0.47 + (big - 0.5) * 0.4 + (mid - 0.5) * 0.45 + (fine - 0.5) * 0.28 + (ledge - 0.6) * 0.34 + (tone - 0.5) * 0.22 - joints * 0.25, 0, 1)
+    col = colorize(t, [(0.0, hexc('#4a4642')), (0.3, hexc('#77716a')), (0.6, hexc('#9a9287')), (0.85, hexc('#b9b0a1')), (1.0, hexc('#d6cdbb'))])
+    warm = np.clip((fft_noise(N, 1.6, 37, lo=1, hi=9) - 0.45) * 2.5, 0, 1)[..., None]
+    col = col * (1 - warm * 0.3) + np.array(hexc('#b0906a')) * warm * 0.3
     lichen = np.clip((fft_noise(N, 1.0, 38, lo=5, hi=40) - 0.7) * 7, 0, 1)[..., None]
-    col = col * (1 - lichen * 0.4) + np.array(hexc('#8f9a5a')) * lichen * 0.4
+    col = col * (1 - lichen * 0.3) + np.array(hexc('#8f9a5a')) * lichen * 0.3
     save_rgb('rock.png', col)
-    save_rgb('rock_n.png', normal_from_height(h, 4.5))
+    save_rgb('rock_n.png', normal_from_height(h, 5.5))
 
 
 # ------------------------------------------------------------------ water / sky helpers
@@ -201,22 +204,24 @@ def make_leaves():
     r = random.Random(3)
     cell = W // 2
 
-    def leaf(cx, cy, length, width, angle, base, pointy=1.6):
-        v = r.uniform(0.74, 1.0)
+    def leaf(cx, cy, length, width, angle, base, pointy, depth):
+        v = (0.5 + 0.5 * depth) * r.uniform(0.9, 1.06)
         g = (int(base[0] * v), int(base[1] * v), int(base[2] * v), 255)
-        d.polygon(leaf_poly(cx, cy, length, width, angle, pointy), fill=g)
-        # midrib + lighter half for a little form
-        ex, ey = cx + math.cos(angle) * length, cy + math.sin(angle) * length
-        hl = leaf_poly(cx, cy, length, width, angle, pointy)
-        half = hl[:len(hl) // 2 + 1]
-        d.polygon(half + [(cx, cy)], fill=(min(255, int(g[0] * 1.1)), min(255, int(g[1] * 1.08)), min(255, int(g[2] * 1.1)), 255))
-        d.line([(cx, cy), (ex, ey)], fill=(int(g[0] * 0.78), int(g[1] * 0.8), int(g[2] * 0.75), 255), width=max(2, int(width * 0.09)))
+        poly = leaf_poly(cx, cy, length, width, angle, pointy)
+        # dark rim separates overlapping leaves, lighter half gives each a fold
+        d.polygon(poly, fill=(int(g[0] * 0.7), int(g[1] * 0.74), int(g[2] * 0.68), 255))
+        inner = leaf_poly(cx + math.cos(angle) * length * 0.05, cy + math.sin(angle) * length * 0.05, length * 0.9, width * 0.8, angle, pointy)
+        d.polygon(inner, fill=g)
+        ex, ey = cx + math.cos(angle) * length * 0.95, cy + math.sin(angle) * length * 0.95
+        half = inner[:len(inner) // 2 + 1]
+        d.polygon(half + [(cx, cy)], fill=(min(255, int(g[0] * 1.12)), min(255, int(g[1] * 1.09)), min(255, int(g[2] * 1.1)), 255))
+        d.line([(cx, cy), (ex, ey)], fill=(int(g[0] * 0.8), int(g[1] * 0.84), int(g[2] * 0.76), 255), width=max(2, int(width * 0.08)))
 
     specs = [  # (leaves, length range, width ratio, pointy)
-        (60, (0.2, 0.3), 0.2, 1.5),      # broad
-        (80, (0.15, 0.23), 0.27, 1.1),   # round
-        (90, (0.22, 0.33), 0.1, 2.2),    # narrow / long
-        (150, (0.09, 0.15), 0.22, 1.3),  # small & dense
+        (150, (0.13, 0.2), 0.42, 1.5),    # broad
+        (190, (0.1, 0.16), 0.6, 1.05),    # round
+        (200, (0.15, 0.24), 0.2, 2.0),    # narrow / long
+        (330, (0.07, 0.11), 0.48, 1.3),   # small & dense
     ]
     for ci, (count, lr, wr, pointy) in enumerate(specs):
         ox, oy = (ci % 2) * cell, (ci // 2) * cell
@@ -224,33 +229,36 @@ def make_leaves():
         order = []
         for k in range(count):
             a = r.uniform(0, math.tau)
-            rad = cell * 0.27 * r.random() ** 0.75
+            L = cell * r.uniform(*lr)
+            # a filled clump: leaves start anywhere in a lumpy disc and point roughly outwards
+            lump = 0.37 * (1 + 0.16 * math.sin(a * 3 + ci * 1.7) + 0.1 * math.sin(a * 7 + ci))
+            rad = max(0.0, cell * lump * r.random() ** 0.6 - L * 0.55)
             sx, sy = c[0] + math.cos(a) * rad, c[1] + math.sin(a) * rad
-            ang = a + r.uniform(-0.75, 0.75)
-            L = min(cell * r.uniform(*lr), cell * 0.46 - rad)
-            # keep inside the cell
+            ang = a + r.uniform(-1.1, 1.1)
             ex, ey = sx + math.cos(ang) * L, sy + math.sin(ang) * L
-            m = cell * 0.04
+            m = cell * 0.035
             if not (ox + m < ex < ox + cell - m and oy + m < ey < oy + cell - m):
                 continue
-            order.append((rad, sx, sy, L, ang))
-        order.sort(reverse=True)
-        for rad, sx, sy, L, ang in order:
-            leaf(sx, sy, L, L * wr, ang, (222, 236, 214), pointy)
-    img = img.resize((N, N), Image.LANCZOS)
+            order.append((r.random() * 0.7 + 0.3 * (1 - rad / (cell * 0.4)), sx, sy, L, ang))
+        order.sort()
+        for i, (_, sx, sy, L, ang) in enumerate(order):
+            base = (222, 236, 208) if r.random() > 0.18 else (236, 238, 182)
+            leaf(sx, sy, L, L * wr, ang, base, pointy, i / max(1, len(order) - 1))
+    img = img.resize((N * 2, N * 2), Image.LANCZOS)
     arr = np.asarray(img).astype(np.float32) / 255
     a = arr[..., 3]
-    # dilate colour into transparent texels so mipmaps don't darken the edges
-    rgb = arr[..., :3] * a[..., None]
-    wsum = a.copy()
-    for _ in range(24):
+    # dilate colour into transparent texels so mipmaps don't fringe at the edges
+    known = a > 0.5
+    rgb = np.where(known[..., None], arr[..., :3], 0.0)
+    for _ in range(40):
+        acc = np.zeros_like(rgb); cnt = np.zeros(a.shape, np.float32)
         for sh in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            rgb_s = np.roll(rgb, sh, (0, 1)); w_s = np.roll(wsum, sh, (0, 1))
-            grow = (wsum < 1e-4) & (w_s > 1e-4)
-            rgb[grow] = rgb_s[grow] / w_s[grow][..., None]
-            wsum[grow] = 1.0
-        rgb = np.where((a > 0)[..., None], arr[..., :3] * 1.0, rgb)
-    rgb = np.where((a > 0.0)[..., None], arr[..., :3], np.where((wsum > 0)[..., None], rgb, np.array([0.8, 0.9, 0.78])))
+            k_s = np.roll(known, sh, (0, 1))
+            acc += np.roll(rgb, sh, (0, 1)) * k_s[..., None]; cnt += k_s
+        grow = (~known) & (cnt > 0)
+        rgb[grow] = acc[grow] / cnt[grow][..., None]
+        known = known | grow
+    rgb = np.where(known[..., None], rgb, np.array([0.62, 0.72, 0.58], np.float32))
     out = np.concatenate([rgb, a[..., None]], -1)
     Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'leaves.png'), optimize=True)
     print('  wrote leaves.png')

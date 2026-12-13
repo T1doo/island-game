@@ -154,7 +154,11 @@ export class Terrain {
           cRock *= 0.78 + 0.45 * macro.g;
           // moss creeping onto flat rock in the lowlands
           float moss = smoothstep(0.78, 0.95, wn.y) * smoothstep(0.45, 0.7, macro2.r) * (1.0 - smoothstep(60.0, 110.0, vWPos.y)) * step(0.5, vWPos.y);
+          // hanging moss and fern streaks on shaded lowland cliffs
+          float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, vWPos.y * 0.005)).r + macro2.g * 0.25 - 0.1);
+          hang *= (1.0 - smoothstep(70.0, 125.0, vWPos.y)) * step(0.5, vWPos.y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
           cRock = mix(cRock, cGrass * 0.8, moss * 0.7);
+          cRock = mix(cRock, vec3(0.13, 0.22, 0.06) * (0.7 + 0.6 * macro.g), hang * 0.8);
 
           vec3 albedo = cSand * wSand + cGrass * wGrass + cDirt * wDirt + cRock * wRock;
 

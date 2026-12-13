@@ -467,8 +467,8 @@ const rockDensity = (f, x, z) => {
 };
 function headland(x, z) { return Math.max(smoothstep(60, 20, Math.hypot(x - (BAY.x - BAY.rx - 5), z - 318)), smoothstep(60, 20, Math.hypot(x - (BAY.x + BAY.rx + 5), z - 318))); }
 scatter('rockC', 9000, (f, x, z) => rockDensity(f, x, z) * 0.5 * smoothstep(0.3, 0.15, f.sl), sc(0.7, 1.4), 'big', { sea: true });
-scatter('rockB', 30000, (f, x, z) => rockDensity(f, x, z) * 0.8, sc(0.6, 1.5), 'mid', { sea: true });
-scatter('rockA', 60000, (f, x, z) => rockDensity(f, x, z) + 0.01, sc(0.5, 1.6), 'small', { sea: true });
+scatter('rockB', 30000, (f, x, z) => rockDensity(f, x, z) * 0.8 * smoothstep(0.62, 0.42, f.sl), sc(0.6, 1.5), 'mid', { sea: true });
+scatter('rockA', 60000, (f, x, z) => (rockDensity(f, x, z) + 0.01) * smoothstep(0.7, 0.5, f.sl), sc(0.5, 1.6), 'small', { sea: true });
 scatter('driftwood', 9000, (f) => smoothstep(0.3, 0.6, f.c / f.bw) * smoothstep(1.0, 0.7, f.c / f.bw) * 0.5 * smoothstep(12, 30, f.bw), sc(0.8, 1.3), 'mid');
 // hand-placed: palm on the islet, lone tree in the clearing, palms flanking spawn
 put('palm', LAGOON.x + 12, LAGOON.z - 8, 1.15, 'big');

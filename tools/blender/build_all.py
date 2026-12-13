@@ -30,8 +30,8 @@ def emit(name, kind, lod, mb, **kw):
 
 # ------------------------------------------------------------------ palettes
 BARK_PALM = hexc('#8d7458')
-BARK = hexc('#6b5240')
-BARK_DARK = hexc('#4c3a2e')
+BARK = hexc('#86684f')
+BARK_DARK = hexc('#67503e')
 LEAF_DEEP = hexc('#2f6b2c')
 LEAF_MID = hexc('#4f9a33')
 LEAF_LIGHT = hexc('#8fc843')
@@ -42,7 +42,7 @@ WOOD_PALE = hexc('#c2ad8d')
 
 
 # ------------------------------------------------------------------ palm fronds
-def frond(mb, rng, origin, yaw, elev, length, pairs, droop, leaf_len, col_a, col_b, width=0.17, phase=0.0, fold=0.55, wbase=0.25, rib_sides=4):
+def frond(mb, rng, origin, yaw, elev, length, pairs, droop, leaf_len, col_a, col_b, width=0.17, phase=0.0, fold=0.55, wbase=0.25, rib_sides=4, tri_leaf=False):
     """A feather palm leaf: arched rib with paired drooping leaflets."""
     out = v3(math.cos(yaw), 0, math.sin(yaw))
     side = v3(-math.sin(yaw), 0, math.cos(yaw))
@@ -58,7 +58,17 @@ def frond(mb, rng, origin, yaw, elev, length, pairs, droop, leaf_len, col_a, col
     # rib
     rib_cols = [mix(hexc('#b9c46a'), col_a, i / seg) for i in range(seg + 1)]
     winds = [(wbase + 0.75 * (i / seg) ** 1.3, phase) for i in range(seg + 1)]
-    tube(mb, pts, [0.045 * (1 - 0.8 * i / seg) + 0.008 for i in range(seg + 1)], rib_sides, rib_cols, winds, cap=False, start_normal=UP)
+    if rib_sides > 0:
+        tube(mb, pts, [0.045 * (1 - 0.8 * i / seg) + 0.008 for i in range(seg + 1)], rib_sides, rib_cols, winds, cap=False, start_normal=UP)
+    else:  # flat ribbon rib for small plants
+        prev = None
+        for i in range(seg + 1):
+            hw = side * (0.022 * (1 - 0.7 * i / seg) + 0.005)
+            nn = norm(np.cross(side, tangs[i]))
+            cur = (mb.add(pts[i] - hw, nn, rib_cols[i], (-1, 0), winds[i]), mb.add(pts[i] + hw, nn, rib_cols[i], (-1, 0), winds[i]))
+            if prev:
+                mb.quad(prev[0], prev[1], cur[1], cur[0])
+            prev = cur
     for i in range(1, seg):
         t = i / seg
         prof = math.sin(math.pi * (0.06 + 0.9 * t)) ** 0.55
@@ -81,11 +91,17 @@ def frond(mb, rng, origin, yaw, elev, length, pairs, droop, leaf_len, col_a, col
             cb = mix(col_a, col_b, rng.uniform(0.45, 1.0))
             w0 = (wbase + 0.75 * t ** 1.3, phase)
             w1 = (wbase + 0.75 * t ** 1.3 + 0.2, phase + 0.13 * sgn)
-            a_ = mb.add(base - wv * 0.5, n, shade(ca, 0.8), (0.1, 0.1), w0)
-            b_ = mb.add(base + wv * 0.5, n, shade(ca, 0.8), (0.2, 0.1), w0)
-            c_ = mb.add(mid + wv * 0.42, n, ca, (0.2, 0.2), w1)
-            d_ = mb.add(mid - wv * 0.42, n, ca, (0.1, 0.2), w1)
-            e_ = mb.add(tip, n, cb, (0.15, 0.3), (w1[0] + 0.15, w1[1]))
+            if tri_leaf:
+                a_ = mb.add(base - wv * 0.5, n, shade(ca, 0.85), (-1, 0), w0)
+                b_ = mb.add(base + wv * 0.5, n, shade(ca, 0.85), (-1, 0), w0)
+                e_ = mb.add(tip, n, cb, (-1, 0), (w1[0] + 0.15, w1[1]))
+                mb.tri(a_, b_, e_)
+                continue
+            a_ = mb.add(base - wv * 0.5, n, shade(ca, 0.8), (-1, 0), w0)
+            b_ = mb.add(base + wv * 0.5, n, shade(ca, 0.8), (-1, 0), w0)
+            c_ = mb.add(mid + wv * 0.42, n, ca, (-1, 0), w1)
+            d_ = mb.add(mid - wv * 0.42, n, ca, (-1, 0), w1)
+            e_ = mb.add(tip, n, cb, (-1, 0), (w1[0] + 0.15, w1[1]))
             mb.quad(a_, b_, c_, d_)
             mb.tri(d_, c_, e_)
 
@@ -161,11 +177,11 @@ def canopy(leaf, core, rng, center, radii, card, count, col_lo, col_hi, cell_cho
     cx, cy, cz = center
     rx, ry, rz = radii
     if core is not None:
-        sphere(core, center, 1.0, shade(col_lo, 0.5), 7, wind=(0.35, phase), squash=(rx * core_scale, ry * core_scale, rz * core_scale), col_top=shade(col_lo, 0.8))
+        sphere(core, center, 1.0, shade(col_lo, 0.62), 10, wind=(0.35, phase), squash=(rx * core_scale, ry * core_scale, rz * core_scale), col_top=shade(col_lo, 0.8))
     for k in range(count):
         # fibonacci sphere with jitter; skip the underside
         y = 1 - 2 * (k + 0.5) / count
-        if y < -0.55 and rng.random() < 0.7:
+        if y < -0.7 and rng.random() < 0.5:
             continue
         r = math.sqrt(max(0, 1 - y * y))
         ph = k * 2.39996 + rng.uniform(-0.3, 0.3)
@@ -326,10 +342,10 @@ def fern(name, seed):
     fr = MB()
     for k in range(8):
         yaw = k * 2.39996 + rng.uniform(-0.3, 0.3)
-        L = rng.uniform(0.9, 1.5)
-        ca = mix(LEAF_DEEP, LEAF_MID, rng.uniform(0.2, 0.9)); cb = mix(LEAF_MID, LEAF_LIGHT, rng.uniform(0.2, 0.9))
-        frond(fr, rng, v3(0, 0.05, 0), yaw, math.radians(rng.uniform(35, 70)), L, 6, math.radians(rng.uniform(60, 100)), L * 0.3, ca, cb,
-              width=0.17, phase=rng.random(), fold=0.25, wbase=0.1, rib_sides=3)
+        L = rng.uniform(0.65, 1.1)
+        ca = mix(LEAF_DEEP, LEAF_MID, rng.uniform(0.3, 0.9)); cb = mix(LEAF_MID, LEAF_LIGHT, rng.uniform(0.3, 1.0))
+        frond(fr, rng, v3(0, 0.03, 0), yaw, math.radians(rng.uniform(38, 72)), L, 11, math.radians(rng.uniform(70, 110)), L * 0.2, ca, cb,
+              width=0.075, phase=rng.random(), fold=0.2, wbase=0.1, rib_sides=0, tri_leaf=True)
     emit(name, 'frond', 0, fr)
 
 

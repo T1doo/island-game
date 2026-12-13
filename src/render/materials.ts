@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, pickUniforms } from './globals';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -71,9 +71,10 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;`)
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`)
       .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
+        vLeafUv = uv;
         #ifdef USE_INSTANCING
           vWPos2 = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
           vWNrm2 = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
@@ -83,10 +84,16 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         #endif`);
     let fs = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos;
-        uniform sampler2D tRock; uniform sampler2D tRockN;
-        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade;
+        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient;
+        uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D uNoiseTex;
+        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv;
         vec3 gRockN;`);
+    fs = fs.replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
+      {
+        float dCam = distance(vWPos2, uCamPos);
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
+      }`);
     if (foliage) {
       fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP)
         // light glowing through leaves when looking towards the sun
@@ -95,8 +102,29 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
             vec3 vdir = normalize(vWPos2 - uCamPos);
             float back = pow(max(dot(vdir, uSunDir), 0.0), 3.0);
             outgoingLight += diffuseColor.rgb * uSunColor * back * 0.32 * vec3(1.05, 1.0, 0.55);
+            outgoingLight += diffuseColor.rgb * uAmbient * 0.1 * vec3(0.85, 1.0, 0.6);
           }
           #include <opaque_fragment>`);
+    }
+    if (o.kind === 'bark') {
+      // furrowed bark: stretched noise wrapped around the trunk
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec2 q = vec2((vWPos2.x + vWPos2.z) * 1.1, vWPos2.y * 0.16);
+          float g1 = texture2D(uNoiseTex, q).r, g2 = texture2D(uNoiseTex, q * vec2(2.7, 2.1) + 0.31).g;
+          float furrow = smoothstep(0.25, 0.75, g1 * 0.65 + g2 * 0.35);
+          diffuseColor.rgb *= mix(0.62, 1.18, furrow);
+        }`);
+    }
+    if (o.kind === 'frond') {
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        if (vLeafUv.x >= 0.0) {
+          float ax = abs(vLeafUv.x - 0.5) * 2.0;
+          float veins = 0.5 + 0.5 * sin(vLeafUv.y * 150.0 - ax * 16.0);
+          float rib = smoothstep(0.09, 0.02, ax);
+          diffuseColor.rgb *= mix(0.86, 1.08, smoothstep(0.15, 0.85, veins)) * mix(1.0, 0.86, ax * ax);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.74, 0.3), rib * 0.55);
+        }`);
     }
     if (o.kind === 'rock') {
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>

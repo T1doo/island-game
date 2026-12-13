@@ -8,18 +8,18 @@ import { GLSL_COMMON, allUniforms } from '../render/globals';
 export class Grass {
   readonly mesh: THREE.Mesh;
 
-  constructor(range = 84, count = 62000) {
+  constructor(range = 72, count = 84000) {
     // one tuft = 5 curved blades, 3 segments each
-    const BLADES = 5, SEG = 3;
+    const BLADES = 5, SEG = 2;
     const pos: number[] = [], bladeInfo: number[] = [], idx: number[] = [];
     let v = 0;
     for (let b = 0; b < BLADES; b++) {
       const ang = (b / BLADES) * Math.PI * 2 + (b % 2) * 0.4;
-      const r = b === 0 ? 0 : 0.16 + 0.05 * (b % 3);
+      const r = b === 0 ? 0 : 0.1 + 0.04 * (b % 3);
       const h = 1 - 0.12 * (b % 3);
       for (let s = 0; s <= SEG; s++) {
         const t = s / SEG;
-        const w = 0.05 * (1 - t * t * 0.9);
+        const w = 0.026 * (1 - t * t * 0.92);
         // local blade coords: x = across, y = up (0..1), z = lean. stored raw; the shader orients them
         pos.push(-w, t * h, 0, w, t * h, 0);
         bladeInfo.push(Math.cos(ang) * r, Math.sin(ang) * r, ang, t, Math.cos(ang) * r, Math.sin(ang) * r, ang, t);
@@ -41,6 +41,10 @@ export class Grass {
       off[i * 4 + 1] = ((gz + rand()) / side) * range;
       off[i * 4 + 2] = rand();
       off[i * 4 + 3] = rand();
+    }
+    for (let i = count - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      for (let k = 0; k < 4; k++) { const tmp = off[i * 4 + k]; off[i * 4 + k] = off[j * 4 + k]; off[j * 4 + k] = tmp; }
     }
     geo.setAttribute('offset', new THREE.InstancedBufferAttribute(off, 4));
     geo.instanceCount = count;
@@ -73,7 +77,7 @@ export class Grass {
           float keep = step(offset.z, smoothstep(0.35, 0.8, grassW) * (1.0 - ax.b * 0.55) * (0.55 + 0.9 * patchN));
           keep *= step(0.7, ground);
           float fade = 1.0 - smoothstep(uRange * 0.33, uRange * 0.48, dist);
-          float hgt = (0.34 + 0.4 * offset.w) * (0.7 + 0.8 * patchN) * (1.0 - ax.b * 0.3) * keep * fade;
+          float hgt = (0.2 + 0.24 * offset.w) * (0.65 + 0.75 * patchN) * (1.0 - ax.b * 0.3) * keep * fade;
           float t = blade.w;
           float yaw = blade.z + offset.z * 6.283;
           vec2 dir = vec2(cos(yaw), sin(yaw));
@@ -107,7 +111,7 @@ export class Grass {
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrassCol;')
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     };
-    mat.customProgramCacheKey = () => 'grass-v1';
+    mat.customProgramCacheKey = () => 'grass-v2';
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
