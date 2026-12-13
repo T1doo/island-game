@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AudioSystem } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { CameraRig } from '../player/CameraRig';
@@ -33,6 +34,7 @@ export class Game {
   readonly input: Input;
   readonly hud: Hud;
   readonly post: Post;
+  readonly audio: AudioSystem;
   running = false;
   /** free camera override for screenshots: [x, y, z, targetX, targetY, targetZ] */
   debugCam: number[] | null = null;
@@ -80,6 +82,7 @@ export class Game {
     this.input = new Input(canvas);
     this.hud = new Hud(assets);
     this.post = new Post(this.renderer, this.scene, this.camera);
+    this.audio = new AudioSystem(this.world, assets);
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -152,6 +155,11 @@ export class Game {
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, swimming: this.player.state === 'swim', diving, fast: this.sky.timeScale > 1,
+    });
+    this.audio.update(dt, {
+      pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
+      stridePhase: (this.player.character as unknown as { phase?: number }).phase,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value,
     });
     input.endFrame();
     this.post.render(dt);
