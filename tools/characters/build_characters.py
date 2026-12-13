@@ -378,6 +378,16 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
                     moved[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
         for v, co in moved.items():
             v.co = co
+    # straight cuts stay straight: flatten each hem, and the trim line next to it, back onto a plane
+    for c in cuts:
+        if not isinstance(c, Plane):
+            continue
+        for level in ((0.0, c.trim) if c.trim > 0 else (0.0,)):
+            loop = [v for v in bm.verts if abs(c.dist(p0[v]) - level) < 2e-4]
+            if len(loop) > 2:
+                mean = sum(v.co.dot(c.no) for v in loop) / len(loop)
+                for v in loop:
+                    v.co += c.no * (mean - v.co.dot(c.no))
     for v in bm.verts:
         n = V(v[nl]).normalized()
         v[nl] = n * max(0.004, (v.co - p0[v]).dot(n))      # how far out we went, for the hem lip
@@ -583,30 +593,37 @@ def make_sunglasses(arm, hm):
 
 
 def make_flower(arm, hm):
-    """A hibiscus tucked above the left ear."""
+    """A hibiscus tucked above the left ear: five broad, overlapping, slightly cupped petals and a long stamen."""
     bm = bmesh.new()
     bm.loops.layers.uv.new('UVMap')
-    petals, rings = 5, 6
+    petals, rings, cols = 5, 7, 7
     for p in range(petals):
         a0 = 2 * math.pi * p / petals
         grid = []
         for i in range(rings + 1):
             t = i / rings
             row = []
-            width = math.sin(t * math.pi) ** 0.8 * 0.62 + 0.05
-            for j in range(5):
-                u = j / 4 - 0.5
-                r = 0.006 + t * 0.036
+            width = 0.1 + 1.25 * math.sin(min(1.0, t * 1.15) * math.pi) ** 0.6 * (1 - 0.25 * t)
+            for j in range(cols):
+                u = j / (cols - 1) - 0.5
+                r = 0.005 + t * 0.046 * (1 - 0.1 * (2 * u) ** 2)
                 ang = a0 + u * width
-                z = 0.004 + 0.014 * math.sin(t * math.pi * 0.6) - 0.012 * t * t + 0.004 * abs(u) * 2 * t
+                # cupped at the base, curling back at the tip, each petal tilted so they overlap like a pinwheel
+                z = 0.016 * math.sin(t * math.pi * 0.55) - 0.016 * t ** 3 + 0.006 * u * t + 0.003 * math.cos(u * math.pi * 3) * t
                 row.append(bm.verts.new((math.cos(ang) * r, math.sin(ang) * r, z)))
             grid.append(row)
         for i in range(rings):
-            for j in range(4):
+            for j in range(cols - 1):
                 bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]))
-    st = tube([(0, 0, 0.002), (0.003, 0.002, 0.02), (0.006, 0.004, 0.034)], 0.0022, seg=6)
+    st = tube([(0, 0, 0.004), (0.002, 0.001, 0.022), (0.005, 0.003, 0.04)], 0.0026, seg=6)
     join_bm(bm, st, 1)
-    m = (Matrix.Translation((hm['ear_x'] - 0.012, hm['cy'] - 0.025, hm['eye_z'] + 0.058)) @ Matrix.Rotation(math.radians(78), 4, 'Y') @ Matrix.Rotation(math.radians(-18), 4, 'X'))
+    tip = bmesh.new()
+    tip.loops.layers.uv.new('UVMap')
+    bmesh.ops.create_icosphere(tip, subdivisions=1, radius=0.0055)
+    place(tip, Matrix.Translation((0.0055, 0.0033, 0.042)))
+    join_bm(bm, tip, 1)
+    m = (Matrix.Translation((hm['ear_x'] + 0.003, hm['cy'] - 0.045, hm['eye_z'] + 0.066)) @ Matrix.Rotation(math.radians(-38), 4, 'Z')
+         @ Matrix.Rotation(math.radians(62), 4, 'Y') @ Matrix.Rotation(math.radians(20), 4, 'Z'))
     place(bm, m)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
@@ -789,7 +806,8 @@ def build(kind):
     for h in HAIRS:
         if h == 'Hair_Beard' and female:
             continue
-        hobjs = import_gltf(os.path.join(SRC, 'ubc', 'hair', h + '.gltf'))
+        src_name = 'Hair_BuzzedFemale' if h == 'Hair_Buzzed' and female else h      # the buzz cut has its own hairline per head
+        hobjs = import_gltf(os.path.join(SRC, 'ubc', 'hair', src_name + '.gltf'))
         harm = next(o for o in hobjs if o.type == 'ARMATURE')
         hmesh = next(o for o in hobjs if o.type == 'MESH' and o.parent == harm)
         src_m = harm.matrix_world @ harm.data.bones['Head'].matrix_local
