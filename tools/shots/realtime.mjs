@@ -29,6 +29,6 @@ await page.keyboard.press('KeyX');
 await new Promise((r) => setTimeout(r, 900));
 const pose = await page.evaluate(() => ({ open: window.__game.menu.isOpen, state: window.__game.player.state, anim: window.__game.player.anim, hint: window.__game.interact.hint }));
 Object.assign(after, { menu, set, pose });
-await page.screenshot({ path: '/home/claude/island-game/shots/rt.png' });
+await page.screenshot({ path: 'shots/rt.png' });
 console.log(JSON.stringify({ before, after, errors }));
 await browser.close();
