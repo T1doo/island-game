@@ -4,7 +4,8 @@ import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render
 import type { World } from './World';
 
 interface TypeDef {
-  asset: string;
+  asset: string | string[];   // several assets = variants picked per instance
+  tint2?: number;             // material colour multiplier (scanned assets)
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
@@ -25,9 +26,9 @@ const TYPES: Record<string, TypeDef> = {
   bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
   fern: { asset: 'fern', lod1At: 0, cullAt: 90, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
-  rockA: { asset: 'rockA', lod1At: 0, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
-  rockB: { asset: 'rockB', lod1At: 0, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
-  rockC: { asset: 'rockC', lod1At: 0, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
+  rockA: { asset: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
+  rockB: { asset: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
+  rockC: { asset: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
 };
 
@@ -65,66 +66,77 @@ export class Vegetation {
     for (const [key, types] of buckets) {
       const [cx, cz] = key.split(',').map(Number);
       const cell: Cell = { cx: (cx + 0.5) * CELL, cz: (cz + 0.5) * CELL, y: world.heightAt((cx + 0.5) * CELL, (cz + 0.5) * CELL), parts: [] };
-      for (const [type, list] of types) {
+      for (const [type, all] of types) {
         const def = TYPES[type];
-        const parts = assets.props.get(def.asset);
-        if (!parts) continue;
-        const count = list.length / 4;
-        const matrices = new Float32Array(count * 16);
-        const colors = new Float32Array(count * 3);
-        for (let k = 0; k < count; k++) {
-          const x = list[k * 4], z = list[k * 4 + 1], rot = list[k * 4 + 2], sc = list[k * 4 + 3];
-          let y = world.heightAt(x, z);
+        const names = Array.isArray(def.asset) ? def.asset : [def.asset];
+        // split the instances between the available variants
+        const lists: number[][] = names.map(() => []);
+        for (let k = 0; k < all.length; k += 4) {
+          const v = names.length === 1 ? 0 : Math.floor(rand() * names.length) % names.length;
+          lists[v].push(all[k], all[k + 1], all[k + 2], all[k + 3]);
+        }
+        names.forEach((name, vi) => {
+          const list = lists[vi];
+          const parts = assets.props.get(name);
+          if (!parts || !list.length) return;
+          const count = list.length / 4;
+          const matrices = new Float32Array(count * 16);
+          const colors = new Float32Array(count * 3);
           const isRock = type.startsWith('rock');
-          if (isRock && y < 0.3) y = Math.max(y, -1.2 * sc);
-          dummy.position.set(x, y - def.sink * sc, z);
-          dummy.rotation.set(0, rot, 0);
-          const ys = isRock ? 0.75 + rand() * 0.6 : 0.92 + rand() * 0.2;
-          dummy.scale.set(sc, sc * ys, sc);
-          if (type === 'driftwood' || type === 'rockA') {       // lie along the slope
-            world.normalAt(x, z, normal);
-            dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.8, rot, -Math.atan2(normal.x, normal.y) * 0.8, 'YXZ');
+          for (let k = 0; k < count; k++) {
+            const x = list[k * 4], z = list[k * 4 + 1], rot = list[k * 4 + 2], sc = list[k * 4 + 3];
+            let y = world.heightAt(x, z);
+            if (isRock && y < 0.3) y = Math.max(y, -1.2 * sc);
+            dummy.position.set(x, y - def.sink * sc, z);
+            dummy.rotation.set(0, rot, 0);
+            const ys = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2;
+            dummy.scale.set(sc, sc * ys, sc);
+            if (type === 'driftwood' || isRock) {       // lie along the slope
+              world.normalAt(x, z, normal);
+              const f = type === 'rockC' ? 0.35 : 0.8;
+              dummy.rotation.set(Math.atan2(normal.z, normal.y) * f, rot, -Math.atan2(normal.x, normal.y) * f, 'YXZ');
+            }
+            dummy.updateMatrix();
+            dummy.matrix.toArray(matrices, k * 16);
+            const v = 1 - def.tint + rand() * def.tint * 2;
+            color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
+            color.toArray(colors, k * 3);
+            if (def.collider > 0 && y > -0.5) world.addCollider(x, z, def.collider * sc);
           }
-          dummy.updateMatrix();
-          dummy.matrix.toArray(matrices, k * 16);
-          const v = 1 - def.tint + rand() * def.tint * 2;
-          color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
-          color.toArray(colors, k * 3);
-          if (def.collider > 0 && y > -0.5) world.addCollider(x, z, def.collider * sc);
-        }
-        const meshes: CellPart[] = [];
-        for (const part of parts) {
-          const mk = (geo: THREE.BufferGeometry, shadow: boolean) => {
-            const { mat, depth } = this.materialFor(type, def, part);
-            const im = new THREE.InstancedMesh(geo, mat, count);
-            im.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
-            im.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-            im.castShadow = shadow; im.receiveShadow = true;
-            im.customDepthMaterial = depth;
-            im.matrixAutoUpdate = false;
-            im.frustumCulled = true;
-            im.computeBoundingSphere();
-            im.visible = false;
-            this.group.add(im);
-            return im;
-          };
-          const cp: CellPart = { lod0: mk(part.lods[0], def.shadow) };
-          if (def.lod1At > 0 && part.lods[1]) cp.lod1 = mk(part.lods[1], false);
-          meshes.push(cp);
-        }
-        cell.parts.push({ def, meshes });
+          const meshes: CellPart[] = [];
+          for (const part of parts) {
+            const mk = (geo: THREE.BufferGeometry, shadow: boolean) => {
+              const { mat, depth } = this.materialFor(type, def, part);
+              const im = new THREE.InstancedMesh(geo, mat, count);
+              im.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
+              im.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+              im.castShadow = shadow; im.receiveShadow = true;
+              im.customDepthMaterial = depth;
+              im.matrixAutoUpdate = false;
+              im.frustumCulled = true;
+              im.computeBoundingSphere();
+              im.visible = false;
+              this.group.add(im);
+              return im;
+            };
+            const cp: CellPart = { lod0: mk(part.lods[0], def.shadow) };
+            if (def.lod1At > 0 && part.lods[1]) cp.lod1 = mk(part.lods[1], false);
+            meshes.push(cp);
+          }
+          cell.parts.push({ def, meshes });
+        });
       }
       this.cells.push(cell);
     }
   }
 
   private materialFor(type: string, def: TypeDef, part: PropPart) {
-    const key = `${type}:${part.kind}`;
+    const key = `${type}:${part.key}`;
     let m = this.materials.get(key);
     if (!m) {
       const opts: FoliageOpts = {
         kind: part.kind as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
-        rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n,
+        rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
       this.materials.set(key, m);

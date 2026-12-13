@@ -43,7 +43,11 @@ const WIND_VERTEX = /* glsl */ `
 `;
 
 export interface FoliageOpts {
-  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark';
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid';
+  /** textured source material (scanned assets) */
+  src?: THREE.MeshStandardMaterial;
+  /** colour multiplier used to sit scans into the island palette */
+  tint?: THREE.ColorRepresentation;
   map?: THREE.Texture;
   fadeFar?: number;
   windAmp?: number;
@@ -56,14 +60,25 @@ const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceD
 /** Standard material with wind sway, distance fade and foliage translucency. */
 export function makePropMaterial(o: FoliageOpts): THREE.Material {
   if (o.kind === 'dark') return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
-  const foliage = o.kind === 'leaf' || o.kind === 'frond';
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true, metalness: 0,
-    roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
-    side: foliage ? THREE.DoubleSide : THREE.FrontSide,
-    map: o.kind === 'leaf' ? o.map ?? null : null,
-    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
-  });
+  const textured = o.kind.startsWith('tex-');
+  const foliage = o.kind === 'leaf' || o.kind === 'frond' || o.kind === 'tex-leaf';
+  const mat = textured
+    ? new THREE.MeshStandardMaterial({
+      metalness: 0, roughness: o.src?.roughnessMap ? 1 : o.kind === 'tex-leaf' ? 0.62 : 0.85,
+      color: new THREE.Color(o.tint ?? 0xffffff),
+      map: o.src?.map ?? null, normalMap: o.src?.normalMap ?? null, roughnessMap: o.src?.roughnessMap ?? null,
+      aoMap: o.src?.aoMap ?? null, aoMapIntensity: 0.8,
+      side: foliage ? THREE.DoubleSide : THREE.FrontSide,
+      alphaTest: o.kind === 'tex-leaf' ? 0.4 : 0,
+    })
+    : new THREE.MeshStandardMaterial({
+      vertexColors: true, metalness: 0,
+      roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
+      side: foliage ? THREE.DoubleSide : THREE.FrontSide,
+      map: o.kind === 'leaf' ? o.map ?? null : null,
+      alphaTest: o.kind === 'leaf' ? 0.42 : 0,
+    });
+  if (textured && o.src?.normalScale) mat.normalScale.copy(o.src.normalScale);
   const uniforms: Record<string, THREE.IUniform> = {
     ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
     tRock: { value: o.rockTex ?? null }, tRockN: { value: o.rockNormal ?? null },
@@ -95,7 +110,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
       }`);
     if (foliage) {
-      fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP)
+      if (!textured) fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP);
+      fs = fs
         // light glowing through leaves when looking towards the sun
         .replace('#include <opaque_fragment>', /* glsl */ `
           {
@@ -149,11 +165,12 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
 
 /** Depth material matching the wind animation (and alpha test) so shadows follow the leaves. */
 export function makeDepthMaterial(o: FoliageOpts): THREE.MeshDepthMaterial {
+  const cut = o.kind === 'leaf' || o.kind === 'tex-leaf';
   const mat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
-    map: o.kind === 'leaf' ? o.map ?? null : null,
-    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
-    side: o.kind === 'leaf' || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
+    map: o.kind === 'leaf' ? o.map ?? null : o.kind === 'tex-leaf' ? o.src?.map ?? null : null,
+    alphaTest: cut ? 0.42 : 0,
+    side: cut || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
   });
   const uniforms: Record<string, THREE.IUniform> = { ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 } };
   mat.onBeforeCompile = (shader) => {

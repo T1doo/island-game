@@ -97,8 +97,7 @@ export class Terrain {
     const t = assets.tex;
     const uniforms: Record<string, THREE.IUniform> = {
       ...allUniforms(),
-      tSand: { value: t.sand }, tGrass: { value: t.grass }, tDirt: { value: t.dirt }, tRock: { value: t.rock },
-      tSandN: { value: t.sand_n }, tGrassN: { value: t.grass_n }, tDirtN: { value: t.dirt_n }, tRockN: { value: t.rock_n },
+      tLayC: { value: assets.terrain.color }, tLayN: { value: assets.terrain.normal },
       tCaustics: { value: t.caustics },
     };
     mat.onBeforeCompile = (shader) => {
@@ -109,69 +108,164 @@ export class Terrain {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           ${GLSL_COMMON}
-          uniform sampler2D tSand, tGrass, tDirt, tRock, tSandN, tGrassN, tDirtN, tRockN, tCaustics;
+          uniform highp sampler2DArray tLayC;
+          uniform highp sampler2DArray tLayN;
+          uniform sampler2D tCaustics;
           varying vec3 vWPos;
           varying vec3 vWNormal;
           vec3 gTerrainN;
           float gWet;
-          vec4 triRock(sampler2D tex, vec3 p, vec3 n, float sc) {
-            vec3 w = pow(abs(n), vec3(5.0)); w /= (w.x + w.y + w.z);
-            return texture2D(tex, p.zy * sc) * w.x + texture2D(tex, p.xz * sc) * w.y + texture2D(tex, p.xy * sc) * w.z;
+          float gRough;
+
+          // layer order matches tools/assets/pack_terrain.mjs
+          const float L_SAND = 0.0, L_RIPPLE = 1.0, L_GRASS = 2.0, L_LITTER = 3.0, L_DIRT = 4.0, L_CLIFF = 5.0, L_SUMMIT = 6.0, L_MOSS = 7.0, L_PEBBLE = 8.0;
+
+          float gNearW;
+          // one layer, flat (xz) mapping; near tile blends into a larger far tile to hide repetition.  c.a / n.z = height
+          void layerFlat(float layer, vec2 xz, float tile, out vec3 c, out vec3 n) {
+            vec2 uv = xz / tile;
+            vec2 dx = dFdx(uv), dy = dFdy(uv);
+            c = vec3(0.0); n = vec3(0.0);
+            if (gNearW > 0.004) {
+              c += textureGrad(tLayC, vec3(uv, layer), dx, dy).rgb * gNearW;
+              n += textureGrad(tLayN, vec3(uv, layer), dx, dy).rgb * gNearW;
+            }
+            if (gNearW < 0.996) {
+              const float K = 0.23;
+              vec2 uf = uv * K + 0.37;
+              c += textureGrad(tLayC, vec3(uf, layer), dx * K, dy * K).rgb * (1.0 - gNearW);
+              n += textureGrad(tLayN, vec3(uf, layer), dx * K, dy * K).rgb * (1.0 - gNearW);
+            }
+            n.xy = n.xy * 2.0 - 1.0;
+          }
+          // triplanar rock; returns world-space normal offset in wn
+          void layerTri(float layer, vec3 p, vec3 nrm, float tile, out vec3 c, out vec3 wn, out float h) {
+            vec3 w = pow(abs(nrm), vec3(6.0)); w /= (w.x + w.y + w.z);
+            c = vec3(0.0); wn = vec3(0.0); h = 0.0;
+            for (int pass = 0; pass < 2; pass++) {
+              float k = pass == 0 ? 1.0 : 0.19;
+              float pw = pass == 0 ? gNearW : 1.0 - gNearW;
+              if (pw < 0.004) continue;
+              vec3 q = p / tile * k + float(pass) * 0.41;
+              if (w.x > 0.01) {
+                vec2 uv = q.zy; vec2 dx = dFdx(uv), dy = dFdy(uv);
+                vec3 t = textureGrad(tLayN, vec3(uv, layer), dx, dy).rgb;
+                c += textureGrad(tLayC, vec3(uv, layer), dx, dy).rgb * w.x * pw;
+                vec2 tn = t.xy * 2.0 - 1.0;
+                wn += vec3(0.0, tn.y, tn.x) * w.x * pw; h += t.z * w.x * pw;
+              }
+              if (w.y > 0.01) {
+                vec2 uv = q.xz; vec2 dx = dFdx(uv), dy = dFdy(uv);
+                vec3 t = textureGrad(tLayN, vec3(uv, layer), dx, dy).rgb;
+                c += textureGrad(tLayC, vec3(uv, layer), dx, dy).rgb * w.y * pw;
+                vec2 tn = t.xy * 2.0 - 1.0;
+                wn += vec3(tn.x, 0.0, tn.y) * w.y * pw; h += t.z * w.y * pw;
+              }
+              if (w.z > 0.01) {
+                vec2 uv = q.xy; vec2 dx = dFdx(uv), dy = dFdy(uv);
+                vec3 t = textureGrad(tLayN, vec3(uv, layer), dx, dy).rgb;
+                c += textureGrad(tLayC, vec3(uv, layer), dx, dy).rgb * w.z * pw;
+                vec2 tn = t.xy * 2.0 - 1.0;
+                wn += vec3(tn.x, tn.y, 0.0) * w.z * pw; h += t.z * w.z * pw;
+              }
+            }
           }`)
         .replace('#include <map_fragment>', /* glsl */ `
           vec2 muv = mapUv(vWPos.xz);
           vec4 sp = texture2D(uSplatTex, muv);
           vec4 ax = texture2D(uAuxTex, muv);
           float camDist = distance(vWPos, uCamPos);
-          float nearW = 1.0 - smoothstep(35.0, 120.0, camDist);
+          gNearW = 1.0 - smoothstep(28.0, 95.0, camDist);
           vec3 macro = texture2D(uNoiseTex, vWPos.xz * 0.0031).rgb;
           vec3 macro2 = texture2D(uNoiseTex, vWPos.xz * 0.021 + 0.37).rgb;
-
-          float wSand = sp.r, wDirt = sp.g, wRock = sp.b;
-          // sharpen blends with fine noise so edges look natural instead of blurry
-          float edgeN = (macro2.g - 0.5) * 0.55;
-          wRock = smoothstep(0.32, 0.68, wRock + edgeN);
-          wSand = smoothstep(0.3, 0.7, wSand + edgeN * 0.6) * (1.0 - wRock);
-          wDirt = smoothstep(0.25, 0.75, wDirt + edgeN) * (1.0 - wRock) * (1.0 - wSand);
-          float wGrass = max(0.0, 1.0 - wSand - wDirt - wRock);
-
-          vec2 uvS = vWPos.xz * 0.31, uvG = vWPos.xz * 0.27, uvD = vWPos.xz * 0.29;
-          vec3 cSand = mix(texture2D(tSand, uvS * 0.11).rgb, texture2D(tSand, uvS).rgb, 0.35 + 0.65 * nearW);
-          vec3 cGrass = mix(texture2D(tGrass, uvG * 0.09).rgb, texture2D(tGrass, uvG).rgb, 0.3 + 0.7 * nearW);
-          vec3 cDirt = mix(texture2D(tDirt, uvD * 0.13).rgb, texture2D(tDirt, uvD).rgb, 0.4 + 0.6 * nearW);
+          vec3 fine = texture2D(uNoiseTex, vWPos.xz * 0.13 + 0.11).rgb;
           vec3 wn = normalize(vWNormal);
-          vec3 cRock = mix(triRock(tRock, vWPos, wn, 0.021).rgb, triRock(tRock, vWPos, wn, 0.14).rgb, 0.35 + 0.4 * nearW);
-
-          // grass: lush & dark under the jungle canopy, sunny yellow-green on open meadows
           float shadeF = ax.b;
-          cGrass *= mix(vec3(0.74, 0.72, 0.56), vec3(0.4, 0.55, 0.42), shadeF);
-          cGrass *= 0.82 + 0.4 * macro.r;
-          cGrass = mix(cGrass, cGrass * vec3(1.15, 1.08, 0.7), smoothstep(0.55, 0.8, macro.b) * (1.0 - shadeF) * 0.6);
-          cDirt *= mix(vec3(1.0), vec3(0.62, 0.6, 0.58), shadeF * 0.8);
-          cSand *= 0.93 + 0.14 * macro.g;
-          // rock: warm cliffs low down, cooler grey near the summit, darker strata
-          cRock *= mix(vec3(1.06, 0.98, 0.88), vec3(0.9, 0.93, 1.0), smoothstep(40.0, 150.0, vWPos.y));
-          cRock *= 0.78 + 0.45 * macro.g;
-          // moss creeping onto flat rock in the lowlands
-          float moss = smoothstep(0.78, 0.95, wn.y) * smoothstep(0.45, 0.7, macro2.r) * (1.0 - smoothstep(60.0, 110.0, vWPos.y)) * step(0.5, vWPos.y);
-          // hanging moss and fern streaks on shaded lowland cliffs
-          float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, vWPos.y * 0.005)).r + macro2.g * 0.25 - 0.1);
-          hang *= (1.0 - smoothstep(70.0, 125.0, vWPos.y)) * step(0.5, vWPos.y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
-          cRock = mix(cRock, cGrass * 0.8, moss * 0.7);
-          cRock = mix(cRock, vec3(0.13, 0.22, 0.06) * (0.7 + 0.6 * macro.g), hang * 0.8);
+          float y = vWPos.y;
 
-          vec3 albedo = cSand * wSand + cGrass * wGrass + cDirt * wDirt + cRock * wRock;
+          // ---- layer weights from the baked splat map
+          float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
+          float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
+          // anything too steep to walk reads as bare rock, whatever the baked map says
+          wRock = max(wRock, smoothstep(0.80, 0.70, wn.y + edgeN * 0.12) * step(-1.0, y));
+          float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
+          float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
+          float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
+          float wGreen = max(0.0, 1.0 - wSandAll - wDirt - wRock);
+          // leaf litter under the canopy, grass in the open
+          float litterF = smoothstep(0.22, 0.6, shadeF + sp.g * 0.9 + (macro2.b - 0.5) * 0.45 + (fine.g - 0.5) * 0.2);
+          float wLitter = wGreen * litterF;
+          float wGrass = wGreen - wLitter;
+          // tidal zone and sea bed use rippled sand
+          float rippleF = 1.0 - smoothstep(0.1, 0.75, y + (macro2.r - 0.5) * 0.3);
+          float wRipple = wSandAll * rippleF;
+          float wSand = wSandAll - wRipple;
+          // gravel: rock weight on flat low ground (river beds, shallow reefs), pebble bands on open shores
+          float flatRock = smoothstep(0.86, 0.96, wn.y) * (1.0 - smoothstep(100.0, 135.0, y));
+          float wPebble = wRock * flatRock;
+          wRock -= wPebble;
+
+          float W[7]; vec3 C[7]; vec3 Nn[7];
+          W[0] = wSand; W[1] = wRipple; W[2] = wGrass; W[3] = wLitter; W[4] = wDirt; W[5] = wPebble; W[6] = wRock;
+          for (int i = 0; i < 7; i++) { C[i] = vec3(0.0); Nn[i] = vec3(0.0); }
+          vec3 rockWN = vec3(0.0);
+          const float TH = 0.004;
+          if (W[0] > TH) { layerFlat(L_SAND, vWPos.xz, 2.6, C[0], Nn[0]); C[0] *= vec3(1.98, 1.86, 1.66) * (0.94 + 0.12 * macro.g); }
+          if (W[1] > TH) { layerFlat(L_RIPPLE, vWPos.xz, 3.4, C[1], Nn[1]); C[1] *= vec3(1.04, 0.98, 0.9) * (0.94 + 0.12 * macro.g); }
+          if (W[2] > TH) {
+            layerFlat(L_GRASS, vWPos.xz, 2.3, C[2], Nn[2]);
+            // lush and dark near the jungle, sunny yellow-green on open meadows
+            C[2] *= mix(vec3(1.0, 1.06, 0.8), vec3(0.62, 0.86, 0.62), shadeF) * (0.8 + 0.42 * macro.r);
+            C[2] = mix(C[2], C[2] * vec3(1.22, 1.1, 0.7), smoothstep(0.55, 0.8, macro.b) * (1.0 - shadeF) * 0.6);
+          }
+          if (W[3] > TH) { layerFlat(L_LITTER, vWPos.xz, 1.9, C[3], Nn[3]); C[3] *= vec3(0.86, 0.9, 0.78) * (0.78 + 0.4 * macro.r); }
+          if (W[4] > TH) { layerFlat(L_DIRT, vWPos.xz, 3.1, C[4], Nn[4]); C[4] *= mix(vec3(1.18, 1.05, 0.92), vec3(0.8, 0.78, 0.74), shadeF * 0.8); }
+          if (W[5] > TH) { layerFlat(L_PEBBLE, vWPos.xz, 2.9, C[5], Nn[5]); C[5] *= vec3(1.05, 1.02, 0.98); }
+          if (W[6] > TH) {
+            float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
+            float h;
+            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos, wn, mix(4.2, 3.4, summitF), C[6], rockWN, h);
+            Nn[6].z = h;
+            // warm brown cliffs low down, pale grey towards the summit
+            C[6] *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g);
+            // crevices darker, ledges lighter
+            C[6] *= 0.72 + 0.5 * h;
+            // moss on flatter rock and in the shade of the lowlands
+            float mossW = smoothstep(0.55, 0.9, wn.y + (macro2.r - 0.5) * 0.5 + shadeF * 0.25) * (1.0 - smoothstep(70.0, 120.0, y)) * step(0.6, y);
+            mossW *= smoothstep(0.25, 0.6, h + macro2.g * 0.5);
+            if (mossW > 0.01) {
+              vec3 mc, mn; layerFlat(L_MOSS, vWPos.xz, 3.0, mc, mn);
+              C[6] = mix(C[6], mc * vec3(0.8, 0.95, 0.7), mossW * 0.85);
+            }
+            // hanging moss and fern streaks down shaded lowland cliffs
+            float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, y * 0.005)).r + macro2.g * 0.25 - 0.1);
+            hang *= (1.0 - smoothstep(70.0, 125.0, y)) * step(0.5, y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
+            C[6] = mix(C[6], vec3(0.11, 0.19, 0.05) * (0.7 + 0.6 * macro.g), hang * 0.7);
+          }
+
+          // ---- height blend: the layer that sticks up highest wins near transitions
+          float ma = 0.0; float S[7];
+          for (int i = 0; i < 7; i++) { S[i] = W[i] > TH ? W[i] + Nn[i].z * 0.55 : -1.0; ma = max(ma, S[i]); }
+          ma -= 0.16;
+          vec3 albedo = vec3(0.0); vec2 nb = vec2(0.0); float tot = 0.0; float rockB = 0.0;
+          float ROUGH[7]; ROUGH[0] = 0.9; ROUGH[1] = 0.8; ROUGH[2] = 0.86; ROUGH[3] = 0.92; ROUGH[4] = 0.94; ROUGH[5] = 0.78; ROUGH[6] = 0.86;
+          float NSTR[7]; NSTR[0] = 0.9; NSTR[1] = 1.1; NSTR[2] = 0.75; NSTR[3] = 1.0; NSTR[4] = 1.0; NSTR[5] = 1.25; NSTR[6] = 0.0;
+          gRough = 0.0;
+          for (int i = 0; i < 7; i++) {
+            float b = max(S[i] - ma, 0.0);
+            albedo += C[i] * b; nb += Nn[i].xy * NSTR[i] * b; gRough += ROUGH[i] * b; tot += b;
+            if (i == 6) rockB = b;
+          }
+          albedo /= tot; nb /= tot; gRough /= tot; rockB /= tot;
 
           // wet sand along the waterline + darker seabed
           float waterline = 0.12 + 0.07 * sin(uTime * 0.55 + vWPos.x * 0.021 + vWPos.z * 0.017);
-          gWet = (1.0 - smoothstep(waterline, waterline + 0.55, vWPos.y)) * step(-900.0, vWPos.y);
-          gWet *= 1.0 - smoothstep(1.2, 3.0, abs(vWPos.y - 0.2)) * 0.0;
-          float seaMask = 1.0 - smoothstep(1.4, 1.6, vWPos.y);
-          gWet *= seaMask;
-          albedo *= mix(1.0, 0.62, gWet * (wSand + wDirt * 0.5));
+          gWet = (1.0 - smoothstep(waterline, waterline + 0.55, y)) * (1.0 - smoothstep(1.4, 1.6, y));
+          float sandy = wSandAll + wDirt * 0.5 + wPebble * 0.6;
+          albedo *= mix(1.0, 0.6, gWet * sandy);
           // underwater caustics
-          if (vWPos.y < waterline + 0.05) {
-            float depth = waterline - vWPos.y;
+          if (y < waterline + 0.05) {
+            float depth = waterline - y;
             vec2 cuv = vWPos.xz * 0.11;
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
@@ -179,26 +273,17 @@ export class Terrain {
             albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.16) * uDay;
           }
           diffuseColor.rgb = albedo;
-          gTerrainN = vec3(0.0);
-          {
-            vec3 nS = mix(texture2D(tSandN, uvS * 0.11).xyz, texture2D(tSandN, uvS).xyz, 0.4 + 0.6 * nearW) * 2.0 - 1.0;
-            vec3 nG = texture2D(tGrassN, uvG).xyz * 2.0 - 1.0;
-            vec3 nD = texture2D(tDirtN, uvD).xyz * 2.0 - 1.0;
-            vec3 nR = mix(triRock(tRockN, vWPos, wn, 0.021).xyz, triRock(tRockN, vWPos, wn, 0.14).xyz, 0.5) * 2.0 - 1.0;
-            vec3 nb = nS * wSand * 0.55 + nG * wGrass * 0.5 * nearW + nD * wDirt * 0.8 + nR * wRock * 1.5;
-            gTerrainN = vec3(nb.x, 0.0, nb.y);
-          }
-          float gRough = wSand * 0.92 + wGrass * 0.95 + wDirt * 0.95 + wRock * 0.82;
-          gRough = mix(gRough, 0.28, gWet * wSand * 0.85);
+          gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
+          gRough = mix(gRough, 0.22, gWet * sandy * 0.85);
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           {
-            vec3 wN = normalize(normalize(vWNormal) + gTerrainN * 0.9);
+            vec3 wN = normalize(normalize(vWNormal) + gTerrainN);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v1';
+    mat.customProgramCacheKey = () => 'terrain-v2';
     return mat;
   }
 
