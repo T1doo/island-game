@@ -1,0 +1,222 @@
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { image, tex, type BodyAsset, type BodyMeta } from './assets';
+import { SKIN_TONES, type BodyKind, type Look } from './looks';
+
+const SCALE: Record<BodyKind, number> = { male: 0.94, female: 0.935 };
+/** average colour of the source skin textures (sRGB 0-255), the tone every recolour is measured from */
+const SKIN_BASE: Record<BodyKind, [number, number, number]> = { male: [167, 116, 80.6], female: [170.5, 119, 82.2] };
+
+const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ metalness: 0, ...p });
+const hex = (c: string) => new THREE.Color(c);
+const shade = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
+
+/** One dressed, rigged character model. Looks can be swapped at any time without rebuilding the skeleton. */
+export class Avatar {
+  readonly object: THREE.Object3D;
+  readonly meta: BodyMeta;
+  readonly scale: number;
+  readonly height: number;
+  readonly bones = new Map<string, THREE.Bone>();
+  /** how far the soles lift the feet off the ground, metres */
+  footLift = 0;
+  private parts = new Map<string, THREE.Object3D>();
+  private body!: THREE.SkinnedMesh;
+  private bodyIndex!: THREE.BufferAttribute;
+  private hide!: Uint32Array;
+  private mats = new Map<string, THREE.MeshStandardMaterial>();
+  private skinCanvas = document.createElement('canvas');
+  private skinTex: THREE.CanvasTexture;
+  private skinSrc: { base: Uint8ClampedArray; mask: Uint8ClampedArray } | null = null;
+  private clothTex = new Map<string, { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }>();
+  private applied = 0;
+
+  constructor(asset: BodyAsset, readonly kind: BodyKind) {
+    this.meta = asset.meta;
+    this.scale = SCALE[kind];
+    this.height = asset.meta.height * this.scale;
+    this.object = cloneSkinned(asset.scene);
+    this.object.scale.setScalar(this.scale);
+    this.skinCanvas.width = this.skinCanvas.height = 1024;
+    this.skinTex = new THREE.CanvasTexture(this.skinCanvas);
+    this.skinTex.flipY = false; this.skinTex.colorSpace = THREE.SRGBColorSpace; this.skinTex.anisotropy = 4;
+
+    let shared: THREE.Skeleton | null = null;
+    this.object.traverse((o) => {
+      if ((o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone);
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      if (!shared) shared = m.skeleton; else m.bind(shared, m.bindMatrix);      // one skeleton for every piece of clothing
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+      const part = m.parent && !(m.parent as THREE.Bone).isBone && m.parent.parent && m.parent.type === 'Group' && m.parent !== this.object && m.parent.name !== 'Rig' ? m.parent : m;
+      this.parts.set(part.name, part);
+      m.userData.slot = (m.material as THREE.Material).name;
+      m.userData.part = part.name;
+    });
+    this.body = this.parts.get('Body') as THREE.SkinnedMesh;
+    // the body gets its own index buffer so skin under clothes can be dropped per character
+    const src = this.body.geometry;
+    const geo = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(src.attributes)) geo.setAttribute(name, attr);
+    this.bodyIndex = src.index!;
+    geo.setIndex(this.bodyIndex);
+    geo.boundingSphere = src.boundingSphere; geo.boundingBox = src.boundingBox;
+    this.body.geometry = geo;
+    const h = src.getAttribute('_hide');
+    this.hide = new Uint32Array(h.count);
+    for (let i = 0; i < h.count; i++) this.hide[i] = h.getX(i);
+    for (const m of this.meshes()) m.material = this.material(m.userData.slot, m.userData.part);
+  }
+
+  private *meshes(): Generator<THREE.SkinnedMesh> {
+    for (const part of this.parts.values()) {
+      if ((part as THREE.SkinnedMesh).isSkinnedMesh) yield part as THREE.SkinnedMesh;
+      else for (const c of part.children) if ((c as THREE.SkinnedMesh).isSkinnedMesh) yield c as THREE.SkinnedMesh;
+    }
+  }
+
+  private material(slot: string, part: string): THREE.MeshStandardMaterial {
+    const key = slot.startsWith('Cloth') || slot.startsWith('Trim') ? slot : slot;
+    let m = this.mats.get(key);
+    if (m) return m;
+    const k = this.kind;
+    if (slot === 'Skin') m = std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.92, normalScale: new THREE.Vector2(0.85, 0.85) });
+    else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), roughness: 0.22 });
+    else if (slot === 'Hair1' || slot === 'Hair2') { const n = slot === 'Hair1' ? 1 : 2; m = std({ map: tex(`hair${n}.webp`, true), normalMap: tex(`hair${n}_n.webp`, false), roughness: 0.58, side: THREE.DoubleSide }); }
+    else if (slot.startsWith('Cloth')) m = std({ normalMap: tex('cloth_n.webp', false, 2), roughness: 0.9, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.9, 0.9) });
+    else if (slot.startsWith('Trim')) m = std({ normalMap: tex('rib_n.webp', false, 2), roughness: 0.85, side: THREE.DoubleSide });
+    else if (slot === 'Straw') { const c = tex('straw.webp', true, 1).clone(); c.repeat.set(3, 1.6); c.needsUpdate = true; const n = tex('straw_n.webp', false, 1).clone(); n.repeat.set(3, 1.6); n.needsUpdate = true; m = std({ map: c, normalMap: n, roughness: 0.82, side: THREE.DoubleSide }); }
+    else if (slot === 'HatBand') m = std({ roughness: 0.75, normalMap: tex('rib_n.webp', false, 2) });
+    else if (slot === 'Frame') m = std({ color: 0x1c1a1a, roughness: 0.35 });
+    else if (slot === 'Lens') m = std({ color: 0x0c1418, roughness: 0.08, metalness: 0.6 });
+    else if (slot === 'Petal') m = std({ roughness: 0.6, side: THREE.DoubleSide });
+    else if (slot === 'Stamen') m = std({ color: 0xf5c63a, roughness: 0.6 });
+    else if (slot === 'Sole') m = std({ color: 0x5a4030, roughness: 0.95 });
+    else if (slot === 'Strap') m = std({ roughness: 0.8, normalMap: tex('rib_n.webp', false, 2) });
+    else m = std({ color: 0x888888 });
+    m.name = slot + ':' + part;
+    this.mats.set(key, m);
+    return m;
+  }
+
+  private show(name: string, on: boolean): void { const p = this.parts.get(name); if (p) p.visible = on; }
+
+  /** Dress the model. Resolves once textures that need painting (skin tone, prints) are ready. */
+  async applyLook(look: Look): Promise<void> {
+    const ticket = ++this.applied;
+    const g = this.meta.garments;
+    const hat = look.hat !== 'none' && this.parts.has(look.hat) ? look.hat : null;
+    const worn = new Set<string>();
+    for (const id of [look.top, look.bottom, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
+    if (look.glasses) worn.add('Acc_Sunglasses');
+    if (look.flower) worn.add('Acc_Flower');
+    if (look.hair !== 'none') worn.add(hat && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
+    if (look.beard) worn.add('Hair_Beard');
+    for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));
+
+    // skin under clothes is not drawn at all, so nothing can poke through when the body bends
+    let bits = 0;
+    for (const id of worn) { const b = g[id]?.hideBit; if (b !== undefined) bits |= 1 << b; }
+    const src = this.bodyIndex, kept: number[] = [];
+    for (let i = 0; i < src.count; i += 3) {
+      const a = src.getX(i), b = src.getX(i + 1), c = src.getX(i + 2);
+      if (!((this.hide[a] & bits) && (this.hide[b] & bits) && (this.hide[c] & bits))) kept.push(a, b, c);
+    }
+    this.body.geometry.setIndex(kept);
+    this.footLift = (g[look.shoes]?.lift ?? 0) * this.scale;
+
+    // colours
+    const hair = hex(look.hairColor).multiplyScalar(1.5);
+    for (const s of ['Hair1', 'Hair2']) this.mats.get(s)?.color.copy(hair);
+    const eyes = this.mats.get('Eyes'); if (eyes) eyes.map = tex(`eye_${look.eyes}.webp`, true);
+    this.mats.get('HatBand')?.color.copy(hex(look.hatColor));
+    this.mats.get('Cloth_Hat_Bucket')?.color.copy(hex(look.hatColor));
+    this.mats.get('Trim_Hat_Bucket')?.color.copy(shade(look.hatColor, 0.72));
+    this.mats.get('Petal')?.color.copy(hex(look.flowerColor));
+    this.mats.get('Strap')?.color.copy(hex(look.shoesColor));
+    const jobs: Promise<void>[] = [this.paintSkin(look)];
+    for (const [id, color, accent, pattern] of [[look.top, look.topColor, look.topAccent, look.topPattern], [look.bottom, look.bottomColor, look.bottomAccent, look.bottomPattern]]) {
+      if (!worn.has(id)) continue;
+      this.mats.get('Trim_' + id)?.color.copy(hex(pattern === 'none' ? accent : color).multiplyScalar(pattern === 'none' ? 1 : 0.82));
+      jobs.push(this.paintCloth(id, color, accent, pattern));
+    }
+    await Promise.all(jobs);
+    if (ticket !== this.applied) return;
+  }
+
+  /** Recolour the skin texture to the chosen tone and paint the swimwear in its colour. */
+  private async paintSkin(look: Look): Promise<void> {
+    if (!this.skinSrc) {
+      const [base, mask] = await Promise.all([image(`skin_${this.kind}.webp`), image(`skin_${this.kind}_r.webp`)]);
+      const n = 1024, c = document.createElement('canvas');
+      c.width = c.height = n;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(base, 0, 0, n, n);
+      const b = ctx.getImageData(0, 0, n, n).data;
+      ctx.drawImage(mask, 0, 0, n, n);
+      const md = ctx.getImageData(0, 0, n, n).data, m = new Uint8ClampedArray(n * n);
+      for (let i = 0; i < m.length; i++) m[i] = md[i * 4];
+      this.skinSrc = { base: b, mask: m };
+    }
+    const { base, mask } = this.skinSrc;
+    const tone = SKIN_TONES[look.skin].color, ref = SKIN_BASE[this.kind];
+    const swim = hex(look.swimColor).convertLinearToSRGB();
+    const sw = [swim.r * 255, swim.g * 255, swim.b * 255];
+    // lighter tones compress the shading a little so highlights do not clip
+    const lum = (tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15) / (ref[0] * 0.3 + ref[1] * 0.55 + ref[2] * 0.15);
+    const gamma = lum > 1 ? 0.88 : 1.0;
+    const lut = [0, 1, 2].map((ch) => { const t = new Float32Array(256); for (let v = 0; v < 256; v++) t[v] = tone[ch] * Math.pow(v / ref[ch], gamma); return t; });
+    const ctx = this.skinCanvas.getContext('2d')!;
+    const out = ctx.createImageData(1024, 1024), o = out.data;
+    for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
+      const m = mask[i] / 255;
+      let r = lut[0][base[p]], g = lut[1][base[p + 1]], b = lut[2][base[p + 2]];
+      if (m > 0) {
+        const s = 0.55 + 0.45 * Math.min(1.6, (base[p] + base[p + 1] + base[p + 2]) / 180);      // keep the painted folds
+        r += (sw[0] * s - r) * m; g += (sw[1] * s - g) * m; b += (sw[2] * s - b) * m;
+      }
+      o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    this.skinTex.needsUpdate = true;
+  }
+
+  /** Base colour plus an optional print, painted to a small canvas. */
+  private async paintCloth(id: string, color: string, accent: string, pattern: string): Promise<void> {
+    const mat = this.mats.get('Cloth_' + id);
+    if (!mat) return;
+    if (pattern === 'none') {
+      mat.map = null; mat.color.copy(hex(color)); mat.needsUpdate = true;
+      return;
+    }
+    const mask = await image(`pat_${pattern}.png`);
+    let entry = this.clothTex.get(id);
+    if (!entry) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const t = new THREE.CanvasTexture(canvas);
+      t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4); t.anisotropy = 4;
+      entry = { canvas, tex: t };
+      this.clothTex.set(id, entry);
+    }
+    const ctx = entry.canvas.getContext('2d')!;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = color; ctx.fillRect(0, 0, 512, 512);
+    const tmp = document.createElement('canvas');
+    tmp.width = tmp.height = 512;
+    const tc = tmp.getContext('2d')!;
+    tc.drawImage(mask, 0, 0, 512, 512);
+    tc.globalCompositeOperation = 'source-in';
+    tc.fillStyle = accent; tc.fillRect(0, 0, 512, 512);
+    ctx.drawImage(tmp, 0, 0);
+    entry.tex.needsUpdate = true;
+    mat.map = entry.tex; mat.color.set(0xffffff); mat.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.skinTex.dispose();
+    for (const e of this.clothTex.values()) e.tex.dispose();
+    for (const m of this.mats.values()) m.dispose();
+    this.body.geometry.dispose();
+  }
+}
