@@ -13,6 +13,14 @@
    "ear_x": 0.09063515067100525
   },
   "garments": {
+   "Bottom_Shorts": {
+    "slot": "bottom",
+    "hideBit": 1
+   },
+   "Bottom_Pants": {
+    "slot": "bottom",
+    "hideBit": 0
+   },
    "Top_Tee": {
     "slot": "top",
     "hideBit": 4
@@ -24,14 +32,6 @@
    "Top_Long": {
     "slot": "top",
     "hideBit": 2
-   },
-   "Bottom_Shorts": {
-    "slot": "bottom",
-    "hideBit": 1
-   },
-   "Bottom_Pants": {
-    "slot": "bottom",
-    "hideBit": 0
    },
    "Shoes_Sandals": {
     "slot": "shoes",
@@ -61,22 +61,6 @@
    "ear_x": 0.08887842297554016
   },
   "garments": {
-   "Top_Tee": {
-    "slot": "top",
-    "hideBit": 5
-   },
-   "Top_Tank": {
-    "slot": "top",
-    "hideBit": 4
-   },
-   "Top_Crop": {
-    "slot": "top",
-    "hideBit": 3
-   },
-   "Suit_Swim": {
-    "slot": "suit",
-    "hideBit": 2
-   },
    "Bottom_Shorts": {
     "slot": "bottom",
     "hideBit": 1
@@ -86,7 +70,24 @@
     "hideBit": 0
    },
    "Bottom_Skirt": {
-    "slot": "bottom"
+    "slot": "bottom",
+    "hideBit": 2
+   },
+   "Top_Tee": {
+    "slot": "top",
+    "hideBit": 6
+   },
+   "Top_Tank": {
+    "slot": "top",
+    "hideBit": 5
+   },
+   "Top_Crop": {
+    "slot": "top",
+    "hideBit": 4
+   },
+   "Suit_Swim": {
+    "slot": "suit",
+    "hideBit": 3
    },
    "Shoes_Sandals": {
     "slot": "shoes",

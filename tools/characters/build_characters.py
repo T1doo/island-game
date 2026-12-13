@@ -294,7 +294,7 @@ def cylinder_uv(bm, uv, parts):
             break
 
 
-def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6, min_off=0.003, extra=None, hang=None):
+def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6, min_off=0.003, extra=None, hang=None, outside=()):
     ob = body.copy()
     ob.data = body.data.copy()
     ob.name = name
@@ -353,8 +353,13 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
             off += extra(p0[v])
         co = v.co + n * off
         d = (co - p0[v]).dot(n)
-        if d < min_off + off * 0.5:
-            co += n * (min_off + off * 0.5 - d)
+        need = min_off + off * 0.5
+        for other in outside:      # clear the garments worn underneath (waistbands under a shirt hem)
+            hit = other.ray_cast(p0[v] - n * 0.002, n, 0.06)
+            if hit[0] is not None:
+                need = max(need, hit[3] - 0.002 + 0.007)
+        if d < need:
+            co += n * (need - d)
         v.co = co
     if hang:
         drape(bm.verts, **hang)
@@ -683,16 +688,39 @@ def make_sandals(body, arm, bvh):
     return ob, thick
 
 
-def make_skirt(body, arm, bvh, name, z_top, z_hem, flare=0.09, base=0.012):
-    """A flared skirt hung from the hips: rings around the body, widening downwards."""
-    seg, rows = 36, 9
+def trunk_bvh(body):
+    """The body without arms and hands, for fitting things around the hips."""
+    keep = {g.index for g in body.vertex_groups if g.name in ('pelvis', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'spine_01', 'spine_02')}
+    dom = [bool(v.groups) and max(v.groups, key=lambda g: g.weight).group in keep for v in body.data.vertices]
+    polys = [p.vertices[:] for p in body.data.polygons if all(dom[i] for i in p.vertices)]
+    return BVHTree.FromPolygons([v.co for v in body.data.vertices], polys)
+
+
+def make_skirt(body, arm, name, z_top, z_hem, flare=0.075, base=0.006):
+    """A flared skirt: a snug waistband, then rings around the hips that widen downwards."""
+    seg, rows = 40, 12
+    bvh = trunk_bvh(body)
     cy = world_bone(arm, 'pelvis')[0].y
+    # body radius per ring and direction, never tucking back in under the hips
+    radius = []
+    prev = [0.0] * seg
+    for i in range(rows + 1):
+        z = z_top + (z_hem - z_top) * i / rows
+        row = []
+        for s in range(seg):
+            a = 2 * math.pi * s / seg
+            d = V((math.sin(a), -math.cos(a), 0))
+            o = V((0, cy, z))
+            hit = bvh.ray_cast(o + d * 0.6, -d, 0.6)
+            r = (hit[0] - o).length if hit[0] is not None else 0.0
+            row.append(max(r, prev[s]))
+        for _ in range(3):      # bridge hollows (between the legs, the small of the back)
+            row = [max(row[s], (row[s - 1] + row[(s + 1) % seg]) / 2) for s in range(seg)]
+        prev = row
+        radius.append(row)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
-    prev_r = [0.0] * seg
-    rings = []
-    hip_l, hip_r = world_bone(arm, 'thigh_l')[0], world_bone(arm, 'thigh_r')[0]
-    wts = []
+    rings, wts = [], []
     for i in range(rows + 1):
         t = i / rows
         z = z_top + (z_hem - z_top) * t
@@ -700,27 +728,21 @@ def make_skirt(body, arm, bvh, name, z_top, z_hem, flare=0.09, base=0.012):
         for s in range(seg):
             a = 2 * math.pi * s / seg
             d = V((math.sin(a), -math.cos(a), 0))
-            o = V((0, cy, z))
-            hit = bvh.ray_cast(o + d * 0.6, -d)
-            r = (hit[0] - o).length if hit[0] is not None else 0.1
-            r = max(r, prev_r[s])           # never tuck back in under the hips
-            prev_r[s] = r
-            rr = r + base + flare * t ** 1.3 * (1 + 0.12 * math.sin(a * 9 + 1.0) * t)
-            v = bm.verts.new(o + d * rr)
+            folds = 1 + 0.16 * math.sin(a * 10 + 0.6) * t
+            v = bm.verts.new(V((0, cy, z)) + d * (radius[i][s] + base + 0.006 * smoothstep(t * 6) + flare * t ** 1.25 * folds))
             ring.append(v)
-            # weights: waist follows the pelvis, hem mostly follows the nearer thigh
-            k = smoothstep((t - 0.05) / 0.75) * 0.72
-            lr = smoothstep(0.5 + d.x * 1.6)
+            # the waistband rides on the pelvis; further down each side swings with its thigh
+            k = smoothstep((t - 0.08) / 0.6) * 0.92
+            lr = smoothstep(0.5 + d.x * 2.4)
             wts.append((v, {'pelvis': 1 - k, 'thigh_l': k * lr, 'thigh_r': k * (1 - lr)}))
         rings.append(ring)
-    circ = 1.0
     for i in range(rows):
         for s in range(seg):
             f = bm.faces.new((rings[i][s], rings[i + 1][s], rings[i + 1][(s + 1) % seg], rings[i][(s + 1) % seg]))
             f.material_index = 1 if i == 0 else 0
             zs = [z_top + (z_hem - z_top) * (i / rows), z_top + (z_hem - z_top) * ((i + 1) / rows)]
             for l, (u, zz) in zip(f.loops, [(s / seg, zs[0]), (s / seg, zs[1]), ((s + 1) / seg, zs[1]), ((s + 1) / seg, zs[0])]):
-                l[uv].uv = (u * circ, zz)
+                l[uv].uv = (u, zz)
     bm.verts.index_update()
     order = [(v.index, w) for v, w in wts]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -858,31 +880,37 @@ def build(kind):
             masks[name] = hide_mask(body, cuts)
         return ob
 
-    bicep = sh.x + (el.x - sh.x) * (0.6 if not female else 0.45)
-    tee_hem = hip.z - 0.035
-    add('Top_Tee', collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(bicep, 0.012),
-        [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=over, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75 if not female else 0.7, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
-    tank_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(tee_hem + 0.01, flare=0.008, reach=0.3)] + armholes(0.098 if not female else 0.082, inset=0.0 if not female else -0.012)
-    add('Top_Tank', tank_cuts, [everything], 'top', base=0.008, smooth=8, extra=over, hang=dict(centre=centre, z_top=armpit - 0.03, alpha=0.55 if not female else 0.5, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
-    if female:
-        crop_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(navel + 0.085, flare=0.004, trim=0.014)] + armholes(0.082, inset=-0.012)
-        add('Top_Crop', crop_cuts, [everything], 'top', base=0.006, smooth=6, hang=dict(centre=centre, z_top=navel + 0.06, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
-        legs = [Plane(V((s_ * 0.012, 0, crotch - 0.012)), (s_ * 0.60, 0, -0.80), trim=0.01) for s_ in (1, -1)]
-        add('Suit_Swim', collar(0.045, drop=0.045, fwd=0.035, trim=0.01) + legs + armholes(0.085, inset=-0.012, trim=0.01), [everything], 'suit', base=0.0035, smooth=3, rim=0.9, min_off=0.002, hang=dict(centre=centre, z_top=armpit - 0.14, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
-    else:
-        long_cuts = collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(el.x + (wr.x - el.x) * 0.9, 0.006, trim=0.02)
-        add('Top_Long', long_cuts, [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=over, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
-
     short_hem = knee.z + (0.1 if not female else 0.24)
     loose = lambda p: 0.012 * smoothstep((crotch + 0.03 - p.z) / 0.12)
     pelvis_uv = (lambda c: c.z >= crotch, torso_c, Z, V((0, -1, 0)), 1.0)
-    add('Bottom_Shorts', [top(waist - 0.045), hem(short_hem, flare=0.012, trim=0.012, reach=0.16)], [pelvis_uv] + leg_uv, 'bottom', base=0.004, smooth=7, extra=loose)
-    add('Bottom_Pants', [top(waist - 0.045), hem(ankle.z + 0.2, flare=0.016, trim=0.03, reach=0.3)], [pelvis_uv] + leg_uv, 'bottom', base=0.004, smooth=8, extra=loose)
+    add('Bottom_Shorts', [top(waist - 0.045), hem(short_hem, flare=0.012, trim=0.012, reach=0.16)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=7, min_off=0.0045, extra=loose)
+    add('Bottom_Pants', [top(waist - 0.045), hem(ankle.z + 0.2, flare=0.016, trim=0.03, reach=0.3)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=8, min_off=0.0045, extra=loose)
 
     bvh = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices for p in body.data.polygons])
     if female:
-        garments.append(make_skirt(body, arm, bvh, 'Bottom_Skirt', waist - 0.035, knee.z + 0.2))
+        skirt_top = waist + 0.025
+        garments.append(make_skirt(body, arm, 'Bottom_Skirt', skirt_top, knee.z + 0.2))
         meta['Bottom_Skirt'] = {'slot': 'bottom'}
+        masks['Bottom_Skirt'] = np.array([skirt_top - 0.02 > v.co.z > crotch + 0.03 and abs(v.co.x) < hip.x + 0.13 for v in body.data.vertices])
+    def mesh_bvh(ob):
+        return BVHTree.FromPolygons([v.co for v in ob.data.vertices], [p.vertices for p in ob.data.polygons])
+    under = [mesh_bvh(o) for o in garments]      # tops are fitted over every bottom
+
+
+    bicep = sh.x + (el.x - sh.x) * (0.6 if not female else 0.45)
+    tee_hem = hip.z - 0.035
+    add('Top_Tee', collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(bicep, 0.012),
+        [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=over, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75 if not female else 0.7, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
+    tank_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(tee_hem + 0.01, flare=0.008, reach=0.3)] + armholes(0.098 if not female else 0.082, inset=0.0 if not female else -0.012)
+    add('Top_Tank', tank_cuts, [everything], 'top', base=0.008, smooth=8, extra=over, outside=under, hang=dict(centre=centre, z_top=armpit - 0.03, alpha=0.55 if not female else 0.5, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
+    if female:
+        crop_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(navel + 0.085, flare=0.004, trim=0.014)] + armholes(0.082, inset=-0.012)
+        add('Top_Crop', crop_cuts, [everything], 'top', base=0.006, smooth=6, outside=under, hang=dict(centre=centre, z_top=navel + 0.06, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
+        legs = [Plane(V((s_ * 0.012, 0, crotch - 0.012)), (s_ * 0.60, 0, -0.80), trim=0.01) for s_ in (1, -1)]
+        add('Suit_Swim', collar(0.045, drop=0.045, fwd=0.035, trim=0.01) + legs + armholes(0.085, inset=-0.012, trim=0.01), [everything], 'suit', base=0.0035, smooth=3, rim=0.9, min_off=0.002, outside=under, hang=dict(centre=centre, z_top=armpit - 0.14, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
+    else:
+        long_cuts = collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(el.x + (wr.x - el.x) * 0.9, 0.006, trim=0.02)
+        add('Top_Long', long_cuts, [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=over, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
 
     sandals, lift = make_sandals(body, arm, bvh)
     meta['Shoes_Sandals'] = {'slot': 'shoes', 'lift': lift}
