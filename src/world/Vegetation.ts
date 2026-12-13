@@ -3,7 +3,7 @@ import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { World } from './World';
 
-interface TypeDef {
+export interface TypeDef {
   asset: string;
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
@@ -15,7 +15,7 @@ interface TypeDef {
   yScale?: [number, number];
 }
 
-const TYPES: Record<string, TypeDef> = {
+export const TYPES: Record<string, TypeDef> = {
   palm: { asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   palmB: { asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   treeA: { asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
@@ -41,6 +41,8 @@ export class Vegetation {
   private cells: Cell[] = [];
   private materials = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   drawDistanceScale = 1;
+  /** Every placed instance per type as [x, baseY, z, rot, scale, yScale, ...]; used for collision and interactions. */
+  readonly instances: Record<string, number[]> = {};
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
@@ -90,7 +92,7 @@ export class Vegetation {
           const v = 1 - def.tint + rand() * def.tint * 2;
           color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
           color.toArray(colors, k * 3);
-          if (def.collider > 0 && y > -0.5) world.addCollider(x, z, def.collider * sc);
+          (this.instances[type] ??= []).push(x, y - def.sink * sc, z, rot, sc, ys);
         }
         const meshes: CellPart[] = [];
         for (const part of parts) {

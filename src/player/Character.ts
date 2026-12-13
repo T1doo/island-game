@@ -28,6 +28,9 @@ export class Character {
   height = 1.7;
   look: Look;
   ready: Promise<void>;
+  /** how the ground rises per metre towards the character's front (+Z) and left side (+X); set by the player controller */
+  slopeFwd = 0;
+  slopeSide = 0;
   private avatar: Avatar | null = null;
   private animator: Animator | null = null;
   private pivot = new THREE.Group();

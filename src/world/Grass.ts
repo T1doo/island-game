@@ -78,6 +78,9 @@ export class Grass {
           // density: thinner under the canopy and where the ground is not grass
           float keep = step(offset.z, smoothstep(0.35, 0.8, grassW) * (1.0 - ax.b * 0.55) * (0.55 + 0.9 * patchN));
           keep *= step(0.7, ground);
+          // no grass on faces that are too steep to walk on: those are bare rock (see Terrain.ts)
+          vec2 rise = vec2(terrainHeight(wxz + vec2(1.2, 0.0)), terrainHeight(wxz + vec2(0.0, 1.2))) - ground;
+          keep *= step(dot(rise, rise), 1.25);
           float fade = 1.0 - smoothstep(uRange * 0.33, uRange * 0.48, dist);
           float hgt = (0.2 + 0.24 * offset.w) * (0.65 + 0.75 * patchN) * (1.0 - ax.b * 0.3) * keep * fade;
           hgt *= smoothstep(0.7, 2.4, distance(vec3(wxz.x, ground + 0.2, wxz.y), uCamPos));
