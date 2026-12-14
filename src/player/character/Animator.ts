@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import { frameQuats, makeClip, type AnimLibrary } from './clips';
+import { buildPoseClips, PoseRig } from './poses';
+
+/** Animation names the game can ask for. Anything else plays as 'idle'. */
+export type Anim =
+  | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
+  | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
+  | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
+
+interface StateDef {
+  clip: string;
+  fade?: number;                       // seconds to blend in
+  rate?: (speed: number) => number;    // playback speed from the speed argument
+  phase?: number;                      // the clip is scrubbed by the speed argument instead of time: one cycle per `phase` units of it
+  lift?: number;                       // raise the model (metres, before scaling) while this plays
+}
+
+const STATES: Record<string, StateDef> = {
+  idle: { clip: 'idle', fade: 0.25 },
+  jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
+  swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
+  tread: { clip: 'tread', fade: 0.4, lift: 1.05 },
+  climb: { clip: 'climb', fade: 0.25, phase: 1.25 }, wall: { clip: 'wall', fade: 0.25, phase: 2.0 },
+  sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
+  wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
+  chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
+  throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
+  push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
+  interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
+};
+
+/** walking gaits: clip, the speed it was animated for (m/s at full size) */
+const GAITS: [string, number][] = [['walk', 1.45], ['jog', 3.5], ['sprint', 6.6]];
+
+/** Chooses, blends and plays clips on one model. */
+export class Animator {
+  private mixer: THREE.AnimationMixer;
+  private clips = new Map<string, THREE.AnimationClip>();
+  private actions = new Map<string, THREE.AnimationAction>();
+  private weight = new Map<string, number>();
+  private gaitPhase = 0;
+  private climbPhase = 0;
+  private once: { name: string; left: number; fade: number } | null = null;
+  private prev = 'idle';
+  private airTime = 0;
+  /** current vertical offset of the model for the playing state (metres, before scaling) */
+  lift = 0;
+
+  constructor(private model: THREE.Object3D, lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object3D, private scale: number) {
+    this.mixer = new THREE.AnimationMixer(model);
+    const k = pelvisHeight / lib.pelvisRest[2];
+    for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
+    const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => /^(index|middle|ring|pinky|thumb)_/.test(b));
+    for (const c of buildPoseClips(new PoseRig(pristine, fist))) this.clips.set(c.name, c);
+  }
+
+  has(name: string): boolean { return this.clips.has(name); }
+  duration(name: string): number { return this.clips.get(name)?.duration ?? 0; }
+
+  private action(name: string): THREE.AnimationAction | null {
+    let a = this.actions.get(name);
+    if (!a) {
+      const c = this.clips.get(name);
+      if (!c) return null;
+      a = this.mixer.clipAction(c);
+      this.actions.set(name, a);
+      this.weight.set(name, 0);
+    }
+    return a;
+  }
+
+  /** Play a clip once over whatever is going on (a pick-up, a throw...). Returns its length in seconds. */
+  playOnce(name: string, speed = 1, fade = 0.15): number {
+    const clip = STATES[name]?.clip ?? name;
+    const a = this.action(clip);
+    if (!a) return 0;
+    a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed;
+    this.once = { name: clip, left: a.getClip().duration / speed, fade };
+    return this.once.left;
+  }
+
+  cancelOnce(): void { this.once = null; }
+
+  update(dt: number, anim: string, speed: number, vy: number): void {
+    const want = new Map<string, number>();
+    let fade = 0.25, lift = 0;
+    const moving = anim === 'walk' || anim === 'run';
+    if (this.once) {
+      this.once.left -= dt;
+      if (this.once.left <= this.once.fade || (moving && this.once.name === 'jumpLand')) this.once = null;
+    }
+    if (anim === 'jump' || anim === 'fall') this.airTime += dt;
+    else {
+      // a real fall ends in a landing crouch; hops just blend out
+      if ((this.prev === 'fall' || this.prev === 'jump') && anim === 'idle' && this.airTime > 0.45) { this.playOnce('jumpLand', 1.5, 0.25); const a = this.actions.get('jumpLand'); if (a) a.time = 0.12; }
+      this.airTime = 0;
+    }
+
+    if (this.once) { want.set(this.once.name, 1); fade = this.once.fade; }
+    else if (moving) {
+      // blend the two gaits around the current speed, and scrub them by distance so the feet do not slide
+      const s = speed / this.scale;
+      let i = 0;
+      while (i < GAITS.length - 2 && s > GAITS[i + 1][1]) i++;
+      const [a, sa] = GAITS[i], [b, sb] = GAITS[i + 1];
+      const u = THREE.MathUtils.clamp((s - sa) / (sb - sa), 0, 1);
+      want.set(a, 1 - u); want.set(b, u);
+      const da = this.clips.get(a)!.duration, db = this.clips.get(b)!.duration;
+      const stride = sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
+      const minRate = 0.55 / (da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
+      this.gaitPhase = (this.gaitPhase + dt * Math.max(s / stride, minRate)) % 1;
+      fade = 0.18;
+    } else {
+      const st = STATES[anim] ?? STATES.idle;
+      want.set(st.clip, 1);
+      fade = st.fade ?? 0.25;
+      lift = st.lift ?? 0;
+      const a = this.action(st.clip);
+      if (a) {
+        if (st.phase) { this.climbPhase = (((this.climbPhase + (dt * speed) / st.phase) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
+        else a.timeScale = st.rate ? st.rate(speed) : 1;
+      }
+    }
+    if (anim === 'jump' || anim === 'fall') {
+      // lean the airborne pose a little with the vertical speed by scrubbing nothing: the loop is subtle enough
+      void vy;
+    }
+    this.prev = anim;
+    this.lift += (lift - this.lift) * (1 - Math.exp(-dt * 5));
+
+    const k = 1 - Math.exp(-dt / Math.max(0.03, fade) * 3);
+    for (const name of new Set([...want.keys(), ...this.actions.keys()])) {
+      const a = this.action(name);
+      if (!a) continue;
+      const target = want.get(name) ?? 0;
+      let w = this.weight.get(name) ?? 0;
+      if (target > 0 && w === 0) {
+        if (!(this.once && this.once.name === name)) { a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; }
+        a.play();
+      }
+      w += (target - w) * k;
+      if (target === 0 && w < 0.004) { w = 0; a.stop(); }
+      this.weight.set(name, w);
+      a.setEffectiveWeight(w);
+      const gait = GAITS.find((g) => g[0] === name);
+      if (gait && w > 0) { a.timeScale = 0; a.time = this.gaitPhase * a.getClip().duration; }
+    }
+    this.mixer.update(dt);
+  }
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Development page for looking at characters outside the game. Open it through the dev server:
+       /tools/characters/preview.html?cells=kai|idle|1|0.5;xia|run|0.4|1.2|4.6&cols=2
+     Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), trunk=<radius>.
+     `bare` drops the sky and the ground and leaves the background transparent (used for the preset pictures). -->
+<html><body style="margin:0;background:transparent"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Character } from '/src/player/Character.ts';
+import { PRESETS, DEFAULT_LOOK } from '/src/player/character/looks.ts';
+const q = new URLSearchParams(location.search);
+// cells=preset|anim|t|yaw|speed|json ; separated by ';'
+const cells = (q.get('cells') || 'kai|idle|1|0.5').split(';').map((s) => s.split('|'));
+const cols = +(q.get('cols') || cells.length), rows = Math.ceil(cells.length / cols);
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+const bare = q.has('bare');
+renderer.setClearColor(0x000000, 0);
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+const dist = +(q.get('dist') || 3.2), cy = +(q.get('cy') || 0.85), fov = +(q.get('fov') || 30), elev = +(q.get('elev') || 0.12);
+const errs = [];
+window.addEventListener('error', (e) => errs.push(e.message));
+const scenes = [];
+for (const [preset, anim = 'idle', t = '1', yaw = '0.5', speed = '0', json = ''] of cells) {
+  const scene = new THREE.Scene(); if (!bare) scene.background = new THREE.Color(0x9fc4dc);
+  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.position.set(2.5, 5, 3.5); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 0.5, far: 12 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; if (!bare) scene.add(ground);
+  const base = PRESETS.find((p) => p.id === preset)?.look ?? DEFAULT_LOOK;
+  const ch = new Character({ ...base, ...(json ? JSON.parse(json) : {}) });
+  ch.root.rotation.y = +yaw; ch.slopeFwd = +(q.get('sf') || 0); ch.slopeSide = +(q.get('ss') || 0);
+  if (ch.slopeFwd || ch.slopeSide) { ground.rotation.order = 'YXZ'; ground.rotation.set(-Math.PI / 2 - Math.atan(ch.slopeFwd), +yaw, 0); if (ch.slopeSide) ground.visible = false; }
+  scene.add(ch.root);
+  if (q.has('trunk')) {      // a tree trunk where the game puts it while climbing: its surface 0.2 m in front of the feet
+    const r = +q.get('trunk'), trunk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 6, 20), new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 1 }));
+    trunk.position.set(Math.sin(+yaw) * (r + 0.2), 1, Math.cos(+yaw) * (r + 0.2)); trunk.castShadow = true; scene.add(trunk);
+  }
+  const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
+  cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
+  scenes.push({ scene, cam, ch, anim, t: +t, speed: +speed });
+}
+await Promise.all(scenes.map((s) => s.ch.ready));
+const once = q.get('once');
+for (const s of scenes) {
+  if (once) s.ch.playOnce(once);
+  const n = Math.max(1, Math.round(s.t * 60));
+  for (let i = 0; i < n; i++) s.ch.update(1 / 60, s.anim, s.speed, 0, i / 60);
+}
+await new Promise((r) => setTimeout(r, 300));
+scenes.forEach((s, i) => {
+  const w = W / cols, h = H / rows, x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+  renderer.render(s.scene, s.cam);
+});
+window.__info = { errs, heights: scenes.map((s) => s.ch.height) }; window.__done = true;
+</script></body></html>

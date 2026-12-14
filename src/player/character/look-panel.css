@@ -1,0 +1,36 @@
+/* The character page of the menu (LookPanel.ts). Colours and type follow the menu's own tokens. */
+.look { padding-bottom: 6px; }
+.look-heading { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: #6c868f; }
+.look-heading .look-dice { letter-spacing: 0; padding: 6px 14px; font-size: 13px; }
+
+.look-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.look-card { position: relative; padding: 0 0 9px; font: inherit; color: var(--ink); text-align: center; background: #fff; border: 2px solid rgba(23, 50, 61, 0.1); border-radius: 16px; overflow: hidden; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+.look-card img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 12%; background: linear-gradient(#bfe6f2, #f4e6c3 78%); }
+.look-card:hover { transform: translateY(-2px); border-color: rgba(28, 143, 176, 0.5); }
+.look-card.on { border-color: var(--sea); box-shadow: 0 6px 16px rgba(28, 143, 176, 0.25); }
+.look-card.on::after { content: '✓'; position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; line-height: 22px; font-size: 13px; font-weight: 800; color: #fff; background: var(--sea); border-radius: 50%; }
+.look-card-name { margin-top: 7px; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; }
+.look-card-blurb { margin-top: 1px; padding: 0 6px; font-size: 11.5px; color: #6c868f; }
+
+.look-groups { display: flex; width: 100%; }
+.look-groups button { flex: 1; }
+.look-form { padding-top: 4px; }
+.look-field { padding: 11px 0; border-bottom: 1px solid rgba(23, 50, 61, 0.08); }
+.look-field:last-child { border-bottom: 0; }
+.look-field.inline { display: flex; align-items: center; justify-content: space-between; }
+.look-field.inline .look-label { margin-bottom: 0; }
+.look-label { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.look-note { margin-left: 10px; font-size: 12px; font-weight: 400; color: #6c868f; }
+
+.look-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.look-chip { padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--ink); background: #fff; border: 1px solid rgba(23, 50, 61, 0.2); border-radius: 999px; cursor: pointer; }
+.look-chip:hover { border-color: var(--sea); color: var(--sea); }
+.look-chip.on { color: #fff; background: var(--sea); border-color: var(--sea); }
+
+.look-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-swatch { width: 28px; height: 28px; padding: 0; background: var(--c); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(23, 50, 61, 0.22); cursor: pointer; transition: transform 0.12s ease; }
+.look-swatch:hover { transform: scale(1.12); }
+.look-swatch.on { box-shadow: 0 0 0 2.5px var(--sea); transform: scale(1.08); }
+
+@media (max-width: 720px) { .look-cards { gap: 7px; } .look-card-blurb { display: none; } }
+@media (prefers-reduced-motion: reduce) { .look-card, .look-swatch { transition: none; } }

@@ -4,5 +4,6 @@ dist
 .DS_Store
 __pycache__
 /shots
+/tools/characters/.cache
 /tools/shots/tmp
 /tools/audio/.cache
