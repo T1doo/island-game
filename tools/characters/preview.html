@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Development page for looking at characters outside the game. Open it through the dev server:
        /tools/characters/preview.html?cells=kai|idle|1|0.5;xia|run|0.4|1.2|4.6&cols=2
-     Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), trunk=<radius>.
+     Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), noise, trunk=<radius>.
      `bare` drops the sky and the ground and leaves the background transparent (used for the preset pictures). -->
 <html><body style="margin:0;background:transparent"><canvas id="c"></canvas>
 <script type="module">
@@ -49,7 +49,22 @@ const once = q.get('once');
 for (const s of scenes) {
   if (once) s.ch.playOnce(once);
   const n = Math.max(1, Math.round(s.t * 60));
-  for (let i = 0; i < n; i++) s.ch.update(1 / 60, s.anim, s.speed, 0, i / 60);
+  // `noise` shakes the reported ground slope every frame, the way rocky ground does; `jitter` then reports
+  // the largest distance (m) a knee or foot moved in one frame, which should stay near the plain animation's
+  const noise = +(q.get('noise') || 0), sf = s.ch.slopeFwd, ss = s.ch.slopeSide, last = new Map(), p = new THREE.Vector3();
+  s.jitter = 0;
+  for (let i = 0; i < n; i++) {
+    if (noise) { s.ch.slopeFwd = sf + noise * (Math.random() - 0.5); s.ch.slopeSide = ss + noise * (Math.random() - 0.5); }
+    s.ch.update(1 / 60, s.anim, s.speed, 0, i / 60);
+    s.ch.root.updateMatrixWorld(true);
+    s.ch.root.traverse((o) => {
+      if (!/^(calf|foot|ball)_[lr]$/.test(o.name)) return;
+      o.getWorldPosition(p);
+      const was = last.get(o.name);
+      if (was && i > n / 2) s.jitter = Math.max(s.jitter, was.distanceTo(p));
+      last.set(o.name, p.clone());
+    });
+  }
 }
 await new Promise((r) => setTimeout(r, 300));
 scenes.forEach((s, i) => {
@@ -57,5 +72,5 @@ scenes.forEach((s, i) => {
   renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
   renderer.render(s.scene, s.cam);
 });
-window.__info = { errs, heights: scenes.map((s) => s.ch.height) }; window.__done = true;
+window.__info = { errs, jitter: scenes.map((s) => +s.jitter.toFixed(4)) }; window.__done = true;
 </script></body></html>

@@ -44,6 +44,8 @@ export class Animator {
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
   private airTime = 0;
+  private fallFor = 0;
+  private held = 'idle';
   /** current vertical offset of the model for the playing state (metres, before scaling) */
   lift = 0;
 
@@ -83,6 +85,12 @@ export class Animator {
   cancelOnce(): void { this.once = null; }
 
   update(dt: number, anim: string, speed: number, vy: number): void {
+    // a blip of 'fall' (stepping off a ledge, skidding on an edge) is not worth a change of pose
+    if (anim === 'fall') {
+      this.fallFor += dt;
+      if (this.fallFor < 0.15 && this.held !== 'fall' && this.held !== 'jump') anim = this.held;
+    } else this.fallFor = 0;
+    this.held = anim;
     const want = new Map<string, number>();
     let fade = 0.25, lift = 0;
     const moving = anim === 'walk' || anim === 'run';
