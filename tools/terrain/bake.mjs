@@ -568,6 +568,33 @@ function settleIn() {
   console.log('outcrops removed', C.length / 4, 'rocks on bad footing removed', JSON.stringify(dropped));
 }
 
+// ---------------------------------------------------------------- building pads
+// (after the scatter, like everything below.) The stilt hut at the camp and the lookout pavilion stand on level
+// ground: a pad at the mean height of the site, eased into the hillside around it, and cleared of plants.
+// Positions match src/world/Scenery.ts.
+{
+  const pads = [
+    { x: CAMP.x - 9, z: CAMP.z - 8 + 1.2, r: 6, blend: 6 },
+    { x: -372, z: -196 + 1.0, r: 5.5, blend: 7 },
+  ];
+  for (const pad of pads) {
+    let sum = 0, n = 0;
+    const R = pad.r + pad.blend, i0 = Math.floor(gi(pad.x - R)), i1 = Math.ceil(gi(pad.x + R)), j0 = Math.floor(gi(pad.z - R)), j1 = Math.ceil(gi(pad.z + R));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(wx(i) - pad.x, wz(j) - pad.z) < pad.r * 0.7) { sum += H[idx(i, j)]; n++; }
+    const level = sum / n;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(wx(i) - pad.x, wz(j) - pad.z);
+      if (d < R) H[idx(i, j)] = lerp(H[idx(i, j)], level, smoothstep(R, pad.r, d));
+    }
+    for (const [type, v] of Object.entries(VEG)) {
+      const clear = pad.r + (/^(tree|palm|banana|bush|flowerBush|shrub|sapling|rock[BC]|stump|log)/.test(type) ? 1.5 : -0.5), it = v.items, kept = [];
+      for (let k = 0; k < it.length; k += 4) if (Math.hypot(it[k] - pad.x, it[k + 1] - pad.z) >= clear) kept.push(it[k], it[k + 1], it[k + 2], it[k + 3]);
+      v.items = kept;
+    }
+    console.log('  pad at', pad.x.toFixed(0), pad.z.toFixed(0), 'level', level.toFixed(2));
+  }
+}
+
 // ---------------------------------------------------------------- pool outlet and river banks
 // (after the scatter, like the cascade below.) The river used to start inside the pool, half a metre under its
 // surface, and drain away through a notch, so the pool's water hung in the air above it. Now the pool ends at a
