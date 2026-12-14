@@ -325,6 +325,31 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /**
+   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
+   * the first time something appears: a tool, an effect, a building on the far side of the island.
+   * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
+   * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
+   */
+  prewarm(): void {
+    const undo: (() => void)[] = [];
+    const lit = new Set<THREE.Object3D>();
+    this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
+    let dark = 0;
+    this.scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) {
+        if (!lit.has(o)) dark++;
+        if (o.visible && !lit.has(o)) { o.visible = false; undo.push(() => { o.visible = true; }); }
+        return;
+      }
+      if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
+      if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+    });
+    if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
+    try { this.post.render(0); } finally { for (const fn of undo) fn(); }
+  }
+
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
     this.time += dt;
