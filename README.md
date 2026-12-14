@@ -96,6 +96,7 @@ docs/DESIGN.md   设计方案
 ```bash
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
+python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
@@ -107,6 +108,7 @@ npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/
 node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
+node tools/assets/build_models.mjs dressing   # 场景布置用的扫描模型 → public/models/dressing.glb
 for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done
 python tools/textures/make_leaf_atlas.py      # 树叶图集 → public/textures/leaves2.webp（需要 numpy pillow scipy）
 ```
@@ -120,6 +122,8 @@ python tools/characters/make_textures.py      # 皮肤、头发、布料印花�
 python tools/characters/make_anims.py         # 动作包 → public/models/characters/anims.bin
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
+
+不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
 
