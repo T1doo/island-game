@@ -132,8 +132,8 @@ export class Gear {
     const p = this.player, inv = this.inventory;
     const free = !!input && !p.frozen;
     if (free && input) {
-      if (input.hit('Digit1')) this.pick('ropegun');
-      if (input.hit('Digit2')) this.pick('piton');
+      if (input.hit('Digit3') || input.hit('Numpad3')) this.pick('ropegun');
+      if (input.hit('Digit4') || input.hit('Numpad4')) this.pick('piton');
       if (input.hit('KeyG')) this.toggleGlider();
       if (input.hit('KeyJ')) this.toggleJetpack();
       if (input.hit('KeyR') && this.hanging && p.state === 'pose') this.takePiton(this.hanging);

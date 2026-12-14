@@ -25,15 +25,15 @@ const S = 'stroke-linecap="round" stroke-linejoin="round"';
 
 export const ITEMS: Record<ItemId, ItemDef> = {
   ropegun: {
-    id: 'ropegun', name: '绳索枪', kind: 'tool', key: '1',
+    id: 'ropegun', name: '绳索枪', kind: 'tool', key: '3',
     blurb: '把带钩的绳子射到远处的岩壁、石头或树上，再把自己拉过去。',
-    how: '按 1 拿在手里，准星变绿时按 F 或鼠标左键发射。飞行途中按空格可以松手。',
+    how: '按 3 拿在手里，准星变绿时按 F 或鼠标左键发射。飞行途中按空格可以松手。',
     icon: `<path d="M7 31l15-15 6 6-9 9-4-1-3 4z" fill="#5b6b78"/><path d="M22 16l5-5 8 8-5 5z" fill="#8fa0ad"/><path d="M12 30l-3 9h7l2-6" fill="#8a5a3a"/><path d="M33 13l6-6M39 7v6M39 7h-6" fill="none" stroke="#f2c84b" stroke-width="3.2" ${S}/><path d="M36 10c4 4 5 9 2 14" fill="none" stroke="#e8d9bd" stroke-width="2" stroke-dasharray="1 3.4" ${S}/>`,
   },
   piton: {
-    id: 'piton', name: '岩钉', kind: 'tool', key: '2',
+    id: 'piton', name: '岩钉', kind: 'tool', key: '4',
     blurb: '钉进岩壁的铁钉。挂在上面可以松开双手歇一歇，绳索枪也能从很远的地方勾住它。',
-    how: '攀爬时按 2 选中，再按 F 或鼠标左键钉入岩壁。靠近岩钉按 E 挂上去休息。',
+    how: '攀爬时按 4 选中，再按 F 或鼠标左键钉入岩壁。靠近岩钉按 E 挂上去休息。',
     icon: `<path d="M9 14l24 7-2 6-24-7z" fill="#aeb9c2"/><path d="M7 20l2-6 5 1.5-2 6z" fill="#76828c"/><circle cx="36" cy="27" r="6.5" fill="none" stroke="#f08a4b" stroke-width="3.4"/><path d="M36 33.5v8" stroke="#e8d9bd" stroke-width="3" ${S}/>`,
   },
   glider: {
