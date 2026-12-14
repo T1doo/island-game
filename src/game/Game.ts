@@ -9,6 +9,7 @@ import { G } from '../render/globals';
 import { Post } from '../render/Post';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
+import { TouchControls } from '../ui/Touch';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
@@ -49,6 +50,8 @@ export class Game {
   private baseTimeScale = 1;
   private frozenTime = false;
   readonly audio: AudioSystem;
+  /** On-screen controls for phones. Other systems add their own buttons with `touch.addButton`. */
+  readonly touch: TouchControls;
   running = false;
   /** Tests switch drawing off to advance the simulation quickly. */
   renderEnabled = true;
@@ -99,16 +102,27 @@ export class Game {
     this.rig = new CameraRig(this.camera, this.world);
     this.input = new Input(canvas);
     this.hud = new Hud(assets);
-    this.post = new Post(this.renderer, this.scene, this.camera);
+    this.touch = new TouchControls(this.input, canvas, params);
+    this.hud.hintFilter = this.touch.rewrite;
+    const mobile = this.touch.mobile;
+    if (mobile) {
+      // phones: start soft and let the frame rate earn the sharpness back; a smaller shadow map saves memory
+      this.pixelRatio = Math.min(this.maxPixelRatio, 1);
+      this.sky.sun.shadow.mapSize.set(2048, 2048);
+      this.setDetail(0.6);
+    }
+    this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
 
     this.menu = new Menu(this.settings, {
-      resume: () => { this.menu.close(); canvas.requestPointerLock?.()?.catch?.(() => {}); },
+      resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
       respawn: () => { this.player.teleport(sp.x, sp.z); this.rig.snap(); },
       setHour: (h) => { this.sky.time = h; },
+      fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
+    this.menu.touch = mobile;
     this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); };
     this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
     this.hud.onGear = () => this.menu.open();
@@ -157,7 +171,7 @@ export class Game {
     // fixed quality levels pin resolution and plant density; "auto" lets the frame rate decide
     const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2);
     this.adaptive = d.quality === 'auto';
-    const [pr, detail] = d.quality === 'low' ? [Math.min(dpr, 0.8), 0.4] : d.quality === 'medium' ? [Math.min(dpr, 1), 0.7] : d.quality === 'high' ? [dpr, 1] : [Math.min(this.pixelRatio, this.maxPixelRatio), this.detail];
+    const [pr, detail] = d.quality === 'low' ? [Math.min(dpr, 0.8), 0.4] : d.quality === 'medium' ? [Math.min(dpr, this.touch.mobile ? 1.25 : 1), 0.7] : d.quality === 'high' ? [dpr, 1] : [Math.min(this.pixelRatio, this.maxPixelRatio), this.detail];
     this.setDetail(detail);
     if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
   }
@@ -218,6 +232,11 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
+    if (this.touch.active) {
+      const t = this.touch.ctx;
+      t.state = this.player.state; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      this.touch.update();
+    }
     this.player.update(dt, input, this.rig.yaw, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
@@ -256,7 +275,7 @@ export class Game {
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value,
     });
     input.endFrame();
-    if (this.renderEnabled) this.post.render(dt);
+    if (this.renderEnabled && !this.touch.upright) this.post.render(dt);      // nothing to see behind the "turn your phone" card
 
     if (adaptive && this.adaptive) this.adapt(dt);
   }
@@ -270,7 +289,7 @@ export class Game {
     // slow machines: first drop resolution, then thin the grass and pull in the plants; recover in reverse
     let pr = this.pixelRatio, detail = this.detail;
     if (fps < 38) {
-      if (pr > 0.7) pr = Math.max(0.7, pr - 0.15);
+      if (pr > 0.7) pr = Math.max(0.7, pr - (fps < 22 ? 0.3 : 0.15));     // far too slow: take a bigger step
       else if (detail > 0.4) detail = Math.max(0.4, detail - 0.2);
     } else if (fps > 57) {
       if (detail < 1) detail = Math.min(1, detail + 0.2);

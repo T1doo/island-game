@@ -4,8 +4,10 @@ import { Game } from './game/Game';
 import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
+import { detectTouch } from './ui/Touch';
 
 const params = new URLSearchParams(location.search);
+detectTouch(params);       // before loading starts, so the loading screen already fits a phone
 const $ = (id: string) => document.getElementById(id)!;
 const bar = $('load-bar'), label = $('load-label'), startBtn = $('start-btn') as HTMLButtonElement, splash = $('splash');
 
@@ -31,6 +33,7 @@ async function boot() {
     startBtn.classList.add('ready');
     const begin = () => {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
+      if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen
       splash.classList.add('hidden');
       setTimeout(() => splash.remove(), 900);
       if (!params.has('manual')) game.start();
