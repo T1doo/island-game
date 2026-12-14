@@ -7,7 +7,8 @@ const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.
 
 /**
  * Buildings and scanned set pieces: thatched hut at the camp, lookout pavilion on the cliffs, beach bar
- * on the surf beach, shed by the pier, plus barrels, crates, lanterns, a cannon and a buried chest.
+ * on the surf beach, shed by the pier, plus barrels, crates, lanterns and a cannon.
+ * (Treasure chests are not scenery: see src/game/items/Chests.ts.)
  * Buildings are axis aligned (their textures are projected in object space) and face +Z, the sea side.
  */
 export class Scenery {
@@ -77,13 +78,6 @@ export class Scenery {
       this.spawn('lantern', ex - 2.6, p.deck, ez - 1.6, 0.9);
     }
 
-    // --- something to find: a chest half buried on the lagoon islet
-    {
-      const x = lm.islet.x + 2.5, z = lm.islet.z + 1.5;
-      const g = this.spawn('chest', x, world.heightAt(x, z) - 0.14, z, 0.7);
-      if (g) g.rotation.z = 0.12;
-      world.addCollider(x, z, 0.5);
-    }
   }
 
   /** Highest ground under a rectangular footprint, so floors never dip below the terrain. */

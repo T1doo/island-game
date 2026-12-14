@@ -3,7 +3,7 @@
 //   as    asset name in the game       kind  material family: tex-rock | tex-leaf | tex-solid
 //   fit   scale so the larger horizontal extent equals this many metres (scale: plain factor)
 //   lods  triangle budget per LOD      sink  fraction of the height buried below the pivot
-//   tex   texture size (default 1024)
+//   tex   texture size (default 1024)   pivot [x, y, z] in the source model that becomes the origin (default: centre of the footprint)
 export const GROUPS = {
   rocks: [
     { src: 'rock_moss_set_01', pick: 'rock01$', as: 'rockS1', kind: 'tex-rock', fit: 1.0, lods: [260, 70], sink: 0.28 },
@@ -57,5 +57,10 @@ export const GROUPS = {
     { src: 'wooden_lantern_01', mat: '^wooden_lantern_01$', as: 'lantern', kind: 'tex-solid', lods: [1000, 250], tex: 512 },
     { src: 'stone_fire_pit', as: 'firepit', kind: 'tex-rock', lods: [1600, 400], tex: 1024 },
     { src: 'cannon_01', as: 'cannon', kind: 'tex-solid', lods: [3600, 900], tex: 1024 },
+  ],
+  // things the player uses: the treasure chest is split so the lid can swing open on its hinge
+  items: [
+    { src: 'treasure_chest', pick: 'bottom$|handle', as: 'tchest', kind: 'tex-solid', lods: [2600, 600], tex: 1024, pivot: [0, -0.0017, 0] },
+    { src: 'treasure_chest', pick: 'lid$|lock$', as: 'tchestLid', kind: 'tex-solid', lods: [2400, 500], tex: 1024, pivot: [0, 0.4205, -0.2571] },
   ],
 };

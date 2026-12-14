@@ -32,7 +32,7 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks', 'flora', 'props2'];
+const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 
 export interface GameAssets {
   meta: WorldMeta;

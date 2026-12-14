@@ -23,6 +23,7 @@ async function boot() {
     (window as unknown as { __game: Game }).__game = game;
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
+    game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
     await game.player.character.ready;
     game.step(0.016);             // compile shaders & draw a first frame behind the splash
     bar.style.width = '100%';

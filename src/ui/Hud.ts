@@ -38,8 +38,9 @@ export class Hud {
           <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 移动</div>
           <div><span class="key wide">Shift</span> 奔跑　<span class="key wide">空格</span> 跳跃</div>
           <div><span class="key wide">鼠标</span> 转动视角　<span class="key wide">滚轮</span> 远近</div>
-          <div><span class="key">E</span> 互动：爬树、摘果子、坐下</div>
+          <div><span class="key">E</span> 互动：开宝箱、爬树、摘果子、坐下</div>
           <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">V</span> 挥手　<span class="key">B</span> 跳舞</div>
+          <div><span class="key">1</span><span class="key">2</span> 拿道具　<span class="key">F</span> 使用　<span class="key">G</span> 滑翔伞　<span class="key">J</span> 喷气背包</div>
           <div><span class="key">C</span> 游泳时下潜　<span class="key">M</span> 大地图</div>
           <div><span class="key wide">Tab</span> 设置　<span class="key">T</span> 加快时间</div>
         </div>
@@ -60,6 +61,8 @@ export class Hud {
     document.getElementById('hud-gear')!.addEventListener('click', () => this.onGear());
   }
 
+  /** Extra marks for the big map (treasure chests): `done` ones are drawn as a tick, the others as a red cross. */
+  mapMarks: () => { x: number; z: number; done: boolean }[] = () => [];
   /** Called when the settings button is clicked. */
   onGear: () => void = () => {};
   private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
@@ -132,6 +135,17 @@ export class Hud {
     g.fillStyle = '#165f9f'; g.fillRect(0, 0, W, W);
     g.imageSmoothingQuality = 'high';
     g.drawImage(im, sx, sz, sw, sw, 0, 0, W, W);
+    if (this.bigMap) for (const m of this.mapMarks()) {
+      const mx = ((m.x - cx) / span + 0.5) * W, mz = ((m.z - cz) / span + 0.5) * W;
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const [color, width] of [['#ffffff', 6], [m.done ? '#2f9a66' : '#e0392b', 3]] as [string, number][]) {
+        g.strokeStyle = color; g.lineWidth = width;
+        g.beginPath();
+        if (m.done) { g.moveTo(mx - 5, mz); g.lineTo(mx - 1.5, mz + 4); g.lineTo(mx + 5.5, mz - 4.5); }
+        else { g.moveTo(mx - 4.5, mz - 4.5); g.lineTo(mx + 4.5, mz + 4.5); g.moveTo(mx + 4.5, mz - 4.5); g.lineTo(mx - 4.5, mz + 4.5); }
+        g.stroke();
+      }
+    }
     // player arrow
     const px = ((x - cx) / span + 0.5) * W, pz = ((z - cz) / span + 0.5) * W;
     g.save();

@@ -1,0 +1,237 @@
+import * as THREE from 'three';
+import type { GameAssets, Landmarks } from '../../core/Assets';
+import { makeDepthMaterial, makePropMaterial } from '../../render/materials';
+import type { World } from '../../world/World';
+import type { ItemId } from './defs';
+import type { Inventory } from './Inventory';
+import { glowTexture, makeCoinPile } from './models';
+
+export type Loot = [ItemId, number];
+
+interface Spot { x: number; z: number; y?: number; yaw: number }
+interface ChestDef {
+  id: string;
+  /** Where it is, for the bag page. */
+  place: string;
+  loot: Loot[];
+  at(world: World, lm: Landmarks): Spot;
+}
+
+/** The flattest point within `r` metres, so a chest never hangs over an edge. */
+function settle(world: World, x: number, z: number, r: number): [number, number] {
+  const flat = (px: number, pz: number) => Math.min(world.steepAt(px, pz), world.steepAt(px + 0.8, pz), world.steepAt(px - 0.8, pz), world.steepAt(px, pz + 0.8), world.steepAt(px, pz - 0.8));
+  let best: [number, number] = [x, z], score = -1;
+  for (let dx = -r; dx <= r; dx += 0.5) for (let dz = -r; dz <= r; dz += 0.5) {
+    if (dx * dx + dz * dz > r * r) continue;
+    const s = flat(x + dx, z + dz) - 0.004 * Math.hypot(dx, dz);
+    if (s > score) { score = s; best = [x + dx, z + dz]; }
+  }
+  return best;
+}
+
+/** Yaw that turns the front of a chest (+Z) towards a point. */
+const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
+/** Yaw that turns the front of a chest downhill, the way one would walk up to it. */
+function downhill(world: World, x: number, z: number): number {
+  const n = world.normalAt(x, z, new THREE.Vector3());
+  return Math.hypot(n.x, n.z) > 0.02 ? Math.atan2(n.x, n.z) : 0;
+}
+
+/**
+ * The twelve chests. Easy ones sit by the landmarks; the best things take climbing, the rope gun or the glider.
+ * Every chest also holds a few coins.
+ */
+const CHESTS: ChestDef[] = [
+  { id: 'start', place: '月牙湾的路牌旁', loot: [['ropegun', 1], ['map', 1], ['coin', 5]],
+    at: (_w, lm) => ({ x: lm.spawn.x + 4, z: lm.spawn.z - 9, yaw: 0.25 }) },
+  { id: 'camp', place: '营地的小屋里', loot: [['piton', 8], ['coin', 10]],
+    at: (w, lm) => {
+      const x = lm.camp.x - 9, z = lm.camp.z - 8;
+      let y = -1e9;
+      for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) y = Math.max(y, w.heightAt(x + sx * 2.2, z + sz * 1.8));
+      return { x: x - 1.15, z: z - 0.95, y: y + 0.6, yaw: 0.35 };
+    } },
+  { id: 'islet', place: '泻湖中间的小沙洲', loot: [['necklace', 1], ['coin', 15]],
+    at: (_w, lm) => ({ x: lm.islet.x + 2.5, z: lm.islet.z + 1.5, yaw: 0.7 }) },
+  { id: 'pier', place: '老栈桥的尽头', loot: [['hatPirate', 1], ['coin', 15]],
+    at: (_w, lm) => ({ x: lm.pier.x + 0.2, z: lm.pier.z + lm.pier.len + 4.9, y: lm.pier.deck, yaw: Math.PI }) },
+  { id: 'clearing', place: '林间空地的边上', loot: [['lei', 1], ['coin', 10]],
+    at: (w, lm) => { const [x, z] = settle(w, lm.clearing.x + 18, lm.clearing.z - 20, 3); return { x, z, yaw: facing(x, z, lm.clearing.x, lm.clearing.z) }; } },
+  { id: 'pool', place: '瀑布潭的岸边', loot: [['piton', 8], ['coin', 15]],
+    at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
+  { id: 'fall', place: '瀑布顶上的溪边', loot: [['gloves', 1], ['coin', 20]],
+    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x - f.dirX * 12 + f.dirZ * 2.4, f.z - f.dirZ * 12 - f.dirX * 2.4, 2); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
+  { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
+    at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
+  { id: 'cliffs', place: '风之崖的老炮旁', loot: [['parrot', 1], ['coin', 15]],
+    at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
+  { id: 'surf', place: '长浪滩的小吧台后', loot: [['piton', 6], ['coin', 30]],
+    at: (_w, lm) => ({ x: lm.surf.x - 16.8, z: lm.surf.z - 11.6, yaw: Math.PI + 0.3 }) },
+  { id: 'summit', place: '望海峰的峰顶', loot: [['glider', 1], ['coin', 30]],
+    at: (w, lm) => { const [x, z] = settle(w, lm.summit.x + 5.5, lm.summit.z + 3.4, 2); return { x, z, yaw: facing(x, z, lm.summit.x - 20, lm.summit.z + 60) }; } },
+  { id: 'ledge', place: '半山腰的悬崖平台', loot: [['crown', 1], ['coin', 50]],
+    at: (w) => { const [x, z] = settle(w, 10, -206, 6); return { x, z, yaw: downhill(w, x, z) }; } },
+];
+
+export interface Chest {
+  readonly def: ChestDef;
+  readonly x: number; readonly y: number; readonly z: number; readonly yaw: number;
+  opened: boolean;
+  /** 0 closed … 1 fully open */
+  open: number;
+  /** seconds since E was pressed, -1 when idle */
+  t: number;
+  given: boolean;
+  root: THREE.Group; lid: THREE.Group; pile: THREE.Group; light: THREE.PointLight;
+  twinkles: THREE.Sprite[]; shaft: THREE.Mesh;
+}
+
+const LID_OPEN = -1.85;
+const easeOutBack = (x: number) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+
+/** Treasure chests: where they are, how they look, and the little show when one is opened. */
+export class Chests {
+  readonly group = new THREE.Group();
+  readonly list: Chest[] = [];
+  /** Called when the lid is up and the loot is handed over. */
+  onLoot: (chest: Chest) => void = () => {};
+  private burst: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number }[] = [];
+  private glowMat: THREE.SpriteMaterial;
+
+  constructor(private world: World, assets: GameAssets, private inventory: Inventory) {
+    const body = assets.props.get('tchest'), lidParts = assets.props.get('tchestLid');
+    this.glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd76a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+    const shaftGeo = new THREE.CylinderGeometry(0.22, 0.55, 30, 14, 1, true);
+    shaftGeo.translate(0, 15, 0);
+    const mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
+    const build = (parts: typeof body, parent: THREE.Object3D) => {
+      for (const p of parts ?? []) {
+        let m = mats.get(p.key);
+        if (!m) { const o = { kind: 'tex-solid' as const, src: p.src, windAmp: 0 }; m = { mat: makePropMaterial(o), depth: makeDepthMaterial(o) }; mats.set(p.key, m); }
+        const mesh = new THREE.Mesh(p.lods[0], m.mat);
+        mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = m.depth;
+        parent.add(mesh);
+      }
+    };
+    for (const def of CHESTS) {
+      const s = def.at(world, world.meta.landmarks);
+      const y = s.y ?? world.heightAt(s.x, s.z) - 0.03;
+      const root = new THREE.Group();
+      root.position.set(s.x, y, s.z); root.rotation.y = s.yaw; root.scale.setScalar(0.92);
+      build(body, root);
+      const lid = new THREE.Group();
+      lid.position.set(0, 0.4222, -0.2571);
+      build(lidParts, lid);
+      root.add(lid);
+      const pile = makeCoinPile();
+      pile.position.set(0, 0.3, 0); pile.visible = false;
+      root.add(pile);
+      const light = new THREE.PointLight(0xffc860, 0, 6, 2);
+      light.position.set(0, 0.7, 0);
+      root.add(light);
+      const twinkles: THREE.Sprite[] = [];
+      for (let k = 0; k < 5; k++) { const sp = new THREE.Sprite(this.glowMat.clone()); sp.visible = false; root.add(sp); twinkles.push(sp); }
+      const shaft = new THREE.Mesh(shaftGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        uniforms: { uAlpha: { value: 0 } },
+        vertexShader: /* glsl */ `varying float vY; varying vec3 vN; varying vec3 vV;
+          void main() { vY = position.y / 30.0; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: /* glsl */ `uniform float uAlpha; varying float vY; varying vec3 vN; varying vec3 vV;
+          void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float a = uAlpha * edge * (1.0 - vY) * (1.0 - vY) * smoothstep(0.0, 0.03, vY); gl_FragColor = vec4(vec3(1.0, 0.8, 0.36) * a, a); }`,
+      }));
+      shaft.visible = false; shaft.frustumCulled = false;
+      root.add(shaft);
+      this.group.add(root);
+      world.addCollider(s.x, s.z, 0.52);
+      const opened = inventory.isOpened(def.id);
+      const chest: Chest = { def, x: s.x, y, z: s.z, yaw: s.yaw, opened, open: opened ? 1 : 0, t: -1, given: opened, root, lid, pile, light, twinkles, shaft };
+      this.pose(chest);
+      this.list.push(chest);
+    }
+  }
+
+  get total(): number { return this.list.length; }
+
+  /** The closed chest within reach of a point, or null. */
+  nearest(pos: THREE.Vector3, reach = 1.9): Chest | null {
+    let best: Chest | null = null, bd = reach;
+    for (const c of this.list) {
+      if (c.opened || c.t >= 0 || Math.abs(pos.y - c.y) > 2.2) continue;
+      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  open(chest: Chest): void {
+    if (chest.opened || chest.t >= 0) return;
+    chest.t = 0; chest.given = false;
+  }
+
+  /** Close every chest again (after the bag was emptied from the menu). */
+  reset(): void {
+    for (const c of this.list) { c.opened = this.inventory.isOpened(c.def.id); c.open = c.opened ? 1 : 0; c.t = -1; c.given = c.opened; this.pose(c); }
+  }
+
+  private pose(c: Chest): void {
+    c.lid.rotation.x = LID_OPEN * c.open;
+    c.pile.visible = c.open > 0.05;
+  }
+
+  update(dt: number, time: number, cam: THREE.Vector3, showShafts: boolean): void {
+    for (const c of this.list) {
+      const d = Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z);
+      if (c.t >= 0) {
+        c.t += dt;
+        // the latch clicks, then the lid swings up and gold light spills out
+        const u = THREE.MathUtils.clamp((c.t - 0.3) / 0.75, 0, 1);
+        c.open = u <= 0 ? 0 : Math.min(1.06, easeOutBack(u));
+        c.light.intensity = 9 * Math.sin(Math.min(1, c.t / 2.6) * Math.PI) * (u > 0 ? 1 : 0);
+        this.pose(c);
+        if (!c.given && c.t > 0.7) {
+          c.given = true; c.opened = true;
+          this.inventory.markOpened(c.def.id);
+          this.spray(c);
+          this.onLoot(c);
+        }
+        if (c.t > 2.6) { c.t = -1; c.open = 1; c.light.intensity = 0; this.pose(c); }
+      }
+      // closed chests glint so they catch the eye from a little way off
+      const glint = !c.opened && c.t < 0 && d < 70;
+      c.twinkles.forEach((sp, k) => {
+        sp.visible = glint;
+        if (!glint) return;
+        const ph = time * (0.55 + k * 0.13) + k * 1.9 + Math.abs(c.x), cyc = ph % 1, seed = Math.floor(ph) * 12.9898 + k * 78.233;
+        const r1 = Math.abs(Math.sin(seed) * 43758.5453) % 1, r2 = Math.abs(Math.sin(seed * 1.7) * 24634.6345) % 1;
+        sp.position.set((r1 - 0.5) * 1.0, 0.25 + r2 * 0.75 + cyc * 0.25, (((r1 * 7.3) % 1) - 0.5) * 0.7);
+        const s = Math.sin(cyc * Math.PI);
+        sp.scale.setScalar((0.1 + 0.16 * r2) * s * (1 + d * 0.035));
+        (sp.material as THREE.SpriteMaterial).opacity = s;
+      });
+      const shaft = showShafts && !c.opened && c.t < 0 && d < 260;
+      c.shaft.visible = shaft;
+      if (shaft) (c.shaft.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 0.5 * THREE.MathUtils.smoothstep(d, 6, 30) * (1 - THREE.MathUtils.smoothstep(d, 180, 260)) * (0.85 + 0.15 * Math.sin(time * 1.7 + c.x));
+    }
+    for (let i = this.burst.length - 1; i >= 0; i--) {
+      const b = this.burst[i];
+      b.life -= dt;
+      if (b.life <= 0) { b.sprite.removeFromParent(); b.sprite.material.dispose(); this.burst.splice(i, 1); continue; }
+      b.vel.y -= 3.2 * dt;
+      b.sprite.position.addScaledVector(b.vel, dt);
+      const k = Math.min(1, b.life / 0.6);
+      b.sprite.material.opacity = k;
+      b.sprite.scale.setScalar(0.07 + 0.16 * k);
+    }
+  }
+
+  /** Sparks that fly out of the chest as it opens. */
+  private spray(c: Chest): void {
+    for (let k = 0; k < 26; k++) {
+      const sprite = new THREE.Sprite(this.glowMat.clone());
+      sprite.position.set(c.x + (Math.random() - 0.5) * 0.6, c.y + 0.45, c.z + (Math.random() - 0.5) * 0.3);
+      const a = Math.random() * 6.283, out = 0.4 + Math.random() * 1.3;
+      this.group.add(sprite);
+      this.burst.push({ sprite, vel: new THREE.Vector3(Math.cos(a) * out, 2.2 + Math.random() * 2.4, Math.sin(a) * out), life: 0.8 + Math.random() * 0.9 });
+    }
+  }
+}

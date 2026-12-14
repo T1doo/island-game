@@ -17,6 +17,11 @@ export class Interact {
   /** One line of guidance for the current activity, shown at the bottom of the screen. */
   hint = '';
   readonly bag = { coconut: 0, banana: 0 };
+  /**
+   * Other systems (chests, tools) add what they offer here. Each is called every frame and may `offer` an E action
+   * (the first offer wins, ahead of the built-in ones) or replace the hint line.
+   */
+  readonly providers: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[] = [];
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
 
@@ -27,6 +32,8 @@ export class Interact {
     let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null;
     const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
     this.trees.update(time);
+    let override = '';
+    for (const provide of this.providers) provide(offer, (text) => { override = text; });
 
     if (p.state === 'tree' && p.tree) {
       const t = p.tree as Tree;
@@ -75,7 +82,7 @@ export class Interact {
         else if (input.hit('KeyB')) p.startPose('dance');
       }
     }
-    this.prompt = prompt; this.hint = hint;
+    this.prompt = prompt; this.hint = override || hint;
   }
 
   private pick(t: Tree, what: 'coconut' | 'banana', time: number): void {

@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import type { AttachPoint, Character } from '../../player/Character';
+import { ITEMS, type ItemId } from './defs';
+import { makeGlider, makeJetpack, makeRopeGun, makeWearable, type Jetpack } from './models';
+
+type Rest = (bone: string) => THREE.Vector3 | null;
+
+/**
+ * A place on the character's body where things are worn. Children of `slot` are laid out in the character's
+ * own axes (+X left, +Y up, +Z forward, metres) around the bone's position in the rest pose, whatever way the
+ * bone itself happens to point, and follow the bone from then on. Survives body and outfit changes.
+ */
+class Mount {
+  readonly slot = new THREE.Group();
+  private bone: THREE.Object3D | null = null;
+
+  constructor(private character: Character, where: AttachPoint, private arrange?: (rest: Rest, slot: THREE.Group) => void) {
+    this.slot.matrixAutoUpdate = false;
+    character.attach(this.slot, where);
+  }
+
+  /** Re-fit after the character model was (re)built. Cheap when nothing changed. */
+  update(): void {
+    if (this.slot.parent === this.bone) return;
+    this.bone = this.slot.parent;
+    if (!this.bone) return;
+    let skeleton: THREE.Skeleton | null = null;
+    this.character.root.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!skeleton && m.isSkinnedMesh) skeleton = m.skeleton; });
+    const sk = skeleton as THREE.Skeleton | null;
+    const index = sk ? sk.bones.indexOf(this.bone as THREE.Bone) : -1;
+    if (!sk || index < 0) return;
+    const rest: Rest = (name) => {
+      const i = sk.bones.findIndex((b) => b.name === name);
+      return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert());
+    };
+    const origin = rest(this.bone.name)!;
+    this.slot.matrix.copy(sk.boneInverses[index]).multiply(new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z));
+    this.slot.matrixWorldNeedsUpdate = true;
+    this.arrange?.(rest, this.slot);
+  }
+}
+
+/** Offsets of each decoration from its bone, in the character's axes. */
+const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number]; rot?: [number, number, number]; scale?: number }> = {
+  hatPirate: { where: 'head', pos: [0, 0.112, 0.012], rot: [-0.1, 0, 0], scale: 0.96 },
+  crown: { where: 'head', pos: [0, 0.135, 0.008], rot: [-0.12, 0, 0] },
+  lei: { where: 'back', pos: [0, 0.165, 0.0] },
+  necklace: { where: 'back', pos: [0, 0.15, 0.0] },
+  parrot: { where: 'back', pos: [-0.165, 0.2, -0.005], rot: [0, 0.35, 0] },
+};
+
+/** Everything from the chests that shows on the character: tool in hand, jetpack, glider, decorations. */
+export class GearRig {
+  private mounts = new Map<AttachPoint, Mount>();
+  private hand: Mount;
+  private gun = makeRopeGun();
+  private jet: Jetpack = makeJetpack();
+  readonly glider = makeGlider();
+  private worn = new Map<ItemId, THREE.Group>();
+  private gliderOpen = 0; private gliderWant = false;
+  private jetOn = false; private jetPower = 0;
+  private parrotHead: THREE.Object3D | null = null;
+
+  constructor(private character: Character) {
+    // the gun lies along the forearm, thumb side up, grip in the palm
+    this.hand = new Mount(character, 'handR', (rest) => {
+      const wrist = rest('hand_r'), elbow = rest('lowerarm_r');
+      const d = wrist && elbow ? wrist.clone().sub(elbow).normalize() : new THREE.Vector3(-1, 0, 0);
+      const thumb = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize();
+      const side = new THREE.Vector3().crossVectors(thumb, d);                 // out of the palm
+      const g = this.gun.group;
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, thumb, d));
+      g.position.copy(d).multiplyScalar(0.09).addScaledVector(side, 0.012).addScaledVector(thumb, 0.045);
+    });
+    this.gun.group.visible = false;
+    this.hand.slot.add(this.gun.group);
+    this.jet.group.position.set(0, -0.03, -0.185);
+    this.jet.group.visible = false;
+    this.mount('back').slot.add(this.jet.group);
+    this.glider.visible = false;
+    this.glider.position.y = 1.22;
+    character.root.add(this.glider);
+  }
+
+  private mount(where: AttachPoint): Mount {
+    let m = this.mounts.get(where);
+    if (!m) { m = new Mount(this.character, where); this.mounts.set(where, m); }
+    return m;
+  }
+
+  /** Show the tool that is held (only the rope gun has a model). */
+  setHand(id: ItemId | null): void { this.gun.group.visible = id === 'ropegun'; }
+  /** Hide the loaded hook while it is flying on the rope. */
+  setHookLoaded(on: boolean): void { this.gun.hook.visible = on; }
+  /** Where the rope leaves the gun, in world space. */
+  muzzle(out: THREE.Vector3): THREE.Vector3 {
+    if (!this.gun.group.visible || !this.gun.group.parent?.parent) { this.character.root.getWorldPosition(out); out.y += 1.25; return out; }
+    return this.gun.muzzle.getWorldPosition(out);
+  }
+
+  setJetpack(on: boolean, power = 0): void { this.jetOn = on; this.jetPower = power; }
+  setGlider(open: boolean): void { this.gliderWant = open; }
+
+  /** Put on exactly these decorations. */
+  setWorn(ids: readonly ItemId[]): void {
+    for (const [id, obj] of this.worn) if (!ids.includes(id)) { obj.removeFromParent(); this.worn.delete(id); }
+    for (const id of ids) {
+      if (this.worn.has(id) || ITEMS[id].kind !== 'wear') continue;
+      const at = WEAR_AT[id], obj = makeWearable(id);
+      if (!at || !obj) continue;
+      obj.position.set(...at.pos);
+      if (at.rot) obj.rotation.set(...at.rot);
+      if (at.scale) obj.scale.setScalar(at.scale);
+      this.mount(at.where).slot.add(obj);
+      this.worn.set(id, obj);
+      if (id === 'parrot') this.parrotHead = obj.getObjectByName('head') ?? null;
+    }
+    if (!this.worn.has('parrot')) this.parrotHead = null;
+  }
+
+  update(dt: number, time: number): void {
+    this.hand.update();
+    for (const m of this.mounts.values()) m.update();
+    // the wing pops open from a bundle and folds away again
+    this.gliderOpen += ((this.gliderWant ? 1 : 0) - this.gliderOpen) * (1 - Math.exp(-dt * (this.gliderWant ? 7 : 12)));
+    this.glider.visible = this.gliderOpen > 0.02;
+    if (this.glider.visible) {
+      const k = this.gliderOpen;
+      this.glider.scale.set(0.15 + 0.85 * k, 0.3 + 0.7 * k, 0.4 + 0.6 * k);
+      this.glider.rotation.set(Math.sin(time * 1.3) * 0.025 - 0.06, 0, Math.sin(time * 0.9) * 0.03);
+    }
+    const jet = this.jet;
+    jet.group.visible = this.jetOn;
+    if (this.jetOn) {
+      const mat = jet.flames[0].material as THREE.ShaderMaterial;
+      mat.uniforms.uPower.value += (this.jetPower - mat.uniforms.uPower.value) * (1 - Math.exp(-dt * 8));
+      mat.uniforms.uTime.value = time;
+      for (const f of jet.flames) f.visible = true;
+      jet.light.intensity = (0.5 + 1.5 * mat.uniforms.uPower.value) * (0.85 + 0.15 * Math.sin(time * 37));
+    }
+    if (this.parrotHead) {      // the parrot looks about and bobs now and then
+      const t = time * 0.7;
+      this.parrotHead.rotation.set(Math.max(0, Math.sin(t * 2.3) - 0.8) * 1.2, Math.sin(t) * 0.5 + Math.sin(t * 2.7) * 0.2, 0);
+    }
+  }
+}
