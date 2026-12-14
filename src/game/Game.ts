@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AudioSystem } from '../audio';
+import { AudioSystem, type ShotName } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
@@ -139,6 +139,8 @@ export class Game {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
+      this.interact.onSay = notice;
+      this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
     }
 
     // optional URL overrides (used for screenshots and debugging)
