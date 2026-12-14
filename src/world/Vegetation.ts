@@ -49,6 +49,8 @@ export const TYPES: Record<string, TypeDef> = {
 for (const def of Object.values(TYPES)) for (const v of def.variants ?? []) if (!TYPES[v]) TYPES[v] = { ...def, asset: v, variants: undefined };
 
 const CELL = 100;
+/** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
+const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5 };
 
 interface CellPart { lod0: THREE.InstancedMesh; lod1?: THREE.InstancedMesh }
 interface Cell { cx: number; cz: number; y: number; parts: { def: TypeDef; meshes: CellPart[] }[] }
@@ -68,6 +70,7 @@ export class Vegetation {
       const start = info.offset / 4;
       for (let k = 0; k < info.count; k++) {
         const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1];
+        if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
         const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
         if (!buckets.has(key)) buckets.set(key, new Map());
         const m = buckets.get(key)!;

@@ -101,18 +101,23 @@ export class Gear {
     this.player.gesture('cheer', 1.3);
   }
 
-  /** What the player can do with E right now. Called by the interaction system. */
-  offers(offer: Offer, hint: (text: string) => void): void {
-    const p = this.player, pos = p.pos;
-    if (p.state === 'ground' && !p.busy && !p.sliding) {
-      const chest = this.chests.nearest(pos);
-      if (chest) offer('打开宝箱', () => {
+  /** The E prompt at a closed chest (an `Interact` provider). */
+  chestOffer(): { text: string; act: () => void } | null {
+    const p = this.player, pos = p.pos, chest = this.chests.nearest(pos);
+    return chest && {
+      text: '打开宝箱',
+      act: () => {
         p.yaw = Math.atan2(chest.x - pos.x, chest.z - pos.z);
         p.gesture('interact', 0.9);
         this.chests.open(chest);
         this.onSound('open');
-      });
-    }
+      },
+    };
+  }
+
+  /** Prompts and hints of the tools themselves (an `Interact` overlay). */
+  offers(offer: Offer, hint: (text: string) => void): void {
+    const p = this.player;
     if (p.state === 'wall') {
       const near = this.nearPiton(1.9);
       if (near) offer('挂在岩钉上休息', () => this.hang(near));

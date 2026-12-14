@@ -25,6 +25,12 @@ export interface Climbable {
   top: number;
   /** Writes the trunk centre at `h` metres above the base into `out` and returns the trunk radius there. */
   trunkAt(h: number, out: THREE.Vector3): number;
+  /** A ladder: the climber stays on this side (angle in the XZ plane, 0 = +X) instead of moving round the trunk. */
+  fixed?: number;
+  /** Where the climber steps off at the top (a landing). Without it the top is a dead end, as on a tree. */
+  exit?: { x: number; y: number; z: number };
+  /** Climbing speed in metres per second (default: tree speed). */
+  speed?: number;
 }
 
 export interface PoseOptions {
@@ -116,7 +122,7 @@ export class Player {
   startClimb(tree: Climbable): void {
     this.tree = tree;
     tree.trunkAt(0.75, this.tmp);
-    this.treeAng = Math.atan2(this.pos.z - this.tmp.z, this.pos.x - this.tmp.x);
+    this.treeAng = tree.fixed ?? Math.atan2(this.pos.z - this.tmp.z, this.pos.x - this.tmp.x);
     this.treeH = THREE.MathUtils.clamp(this.pos.y - tree.baseY, 0.15, tree.top);
     this.vel.set(0, 0, 0);
     this.state = 'tree';
@@ -252,9 +258,9 @@ export class Player {
       }
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * TREE_CLIMB * this.climbBoost * dt, 0.1, t.top);
-      let r = t.trunkAt(this.treeH + 0.75, this.tmp);
-      if (ix === 0) this.treeDir = 0;
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * dt, 0.1, t.top);
+      let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
+      if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
         // D always moves towards the right of the screen: decided when the key goes down, so turning the camera
         // mid-move does not flip it. Seen from behind (the usual view) that is the climber's own right.
@@ -273,6 +279,11 @@ export class Player {
         this.vel.set(Math.cos(this.treeAng) * 3.2, 4.2, Math.sin(this.treeAng) * 3.2);
         this.state = 'air'; this.airTime = 0; this.tree = null; this.noGrab = 0.5;
       } else if (iz < 0 && this.treeH <= 0.11) { this.state = 'ground'; this.tree = null; }
+      else if (iz > 0 && t.exit && this.treeH >= t.top - 0.01) {       // step off the ladder onto the landing
+        p.set(t.exit.x, t.exit.y, t.exit.z);
+        this.yaw = Math.atan2(-Math.cos(this.treeAng), -Math.sin(this.treeAng));
+        this.state = 'ground'; this.tree = null;
+      }
     } else {
       const water = w.waterAt(p.x, p.z, time);
       let ground = w.groundAt(p.x, p.z, p.y);
@@ -284,7 +295,7 @@ export class Player {
 
       w.normalAt(p.x, p.z, this.normal);
       const grounded = this.state === 'ground' || this.state === 'wall';
-      const onTerrain = grounded && ground - w.heightAt(p.x, p.z) < 0.05;
+      const onTerrain = grounded && ground - w.heightAt(p.x, p.z) < 0.05 && w.deckAt(p.x, p.z, ground + 0.3) < ground - 0.3;     // rock poking through boards is still the boards
       const steep = onTerrain && w.steepAt(p.x, p.z) < (this.state === 'wall' || wasSliding ? STEEP_EXIT : STEEP_ENTER);
       if (grounded) this.state = steep && (this.autoClimb || this.grabbed) && this.noGrab <= 0 ? 'wall' : 'ground';
       if (steep) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
@@ -306,6 +317,8 @@ export class Player {
           const uphill = -(this.move.x * this.normal.x + this.move.z * this.normal.z);
           if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
         }
+        // stairs and steep boards: the steeper, the slower, so nobody shoots up them
+        else if (!onTerrain && moving) maxSpeed /= 1 + Math.max(0, Math.abs(this.slopeF) - 0.3) * 0.9;
       }
       maxSpeed *= push;
       const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
@@ -411,7 +424,7 @@ export class Player {
         }
       }
       const ax = p.x + Math.sin(this.yaw) * 1.5, az = p.z + Math.cos(this.yaw) * 1.5;
-      this.steepAhead = this.state === 'ground' && w.heightAt(ax, az) > p.y + 0.5 && w.steepAt(ax, az) < STEEP_ENTER;
+      this.steepAhead = this.state === 'ground' && onTerrain && w.heightAt(ax, az) > p.y + 0.5 && w.steepAt(ax, az) < STEEP_ENTER;
     }
 
     const kb = 1 - Math.exp(-dt * 8);

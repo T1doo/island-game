@@ -29,6 +29,19 @@ export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; 
 /** Body height used against the underside of blocks (door lintels, beams). */
 const HEAD = 1.7;
 
+/**
+ * A sloping walkway (stairs, plank road, one span of a bridge): a strip from a to b, `half` wide to each side,
+ * rising evenly from ya to yb. `lift` and `side` move it while the game runs (a rope bridge that sways).
+ */
+export interface Deck {
+  ax: number; az: number; ya: number; bx: number; bz: number; yb: number; half: number;
+  lift?: (t: number) => number; side?: (t: number) => number;
+  /** how far it reaches past a and past b, so that a bend between two decks leaves no gap */
+  lapA: number; lapB: number;
+  ux: number; uz: number; len: number; minX: number; maxX: number; minZ: number; maxZ: number;
+}
+const DECK_LAP = 0.4;
+
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
 export class World {
   readonly meta: WorldMeta;
@@ -41,6 +54,8 @@ export class World {
   readonly splatTex: THREE.DataTexture;
   readonly auxTex: THREE.DataTexture;
   readonly platforms: Platform[] = [];
+  readonly decks: Deck[] = [];
+  private readonly clearGrid = new Map<number, number[]>();   // circles kept free of plants and rocks
   private readonly aux: Uint8ClampedArray;
   private readonly mapSize: number;
   private readonly zones: Uint8Array;
@@ -137,6 +152,8 @@ export class World {
     for (const p of this.platforms) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
     }
+    const deck = this.deckAt(x, z, feetY);
+    if (deck > g) g = deck;
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
       const top = this.topOf(s, x, z);
@@ -147,6 +164,49 @@ export class World {
       if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
     }
     return g;
+  }
+
+  /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
+  deckAt(x: number, z: number, feetY: number): number {
+    let top = -Infinity;
+    for (const d of this.decks) {
+      if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
+      const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz;
+      if (along < -d.lapA || along > d.len + d.lapB) continue;
+      const t = along < 0 ? 0 : along > d.len ? 1 : along / d.len;
+      const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
+      if (across > d.half || across < -d.half) continue;
+      const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
+      if (feetY > y - 0.75 && y > top) top = y;
+    }
+    return top;
+  }
+
+  addDeck(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, half: number, lift?: (t: number) => number, side?: (t: number) => number, lapA = DECK_LAP, lapB = DECK_LAP): Deck {
+    const len = Math.hypot(bx - ax, bz - az) || 1e-3, pad = half + Math.max(lapA, lapB) + 0.5;
+    const d: Deck = {
+      ax, az, ya, bx, bz, yb, half, lift, side, lapA, lapB, ux: (bx - ax) / len, uz: (bz - az) / len, len,
+      minX: Math.min(ax, bx) - pad, maxX: Math.max(ax, bx) + pad, minZ: Math.min(az, bz) - pad, maxZ: Math.max(az, bz) + pad,
+    };
+    this.decks.push(d);
+    return d;
+  }
+
+  /** Keep a circle free of plants and rocks. Call before the vegetation is placed. */
+  keepClear(x: number, z: number, r: number): void {
+    const H = World.HASH;
+    for (let a = Math.floor((x - r) / H); a <= Math.floor((x + r) / H); a++) for (let b = Math.floor((z - r) / H); b <= Math.floor((z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512);
+      let list = this.clearGrid.get(key);
+      if (!list) { list = []; this.clearGrid.set(key, list); }
+      list.push(x, z, r);
+    }
+  }
+
+  isClear(x: number, z: number, margin = 0): boolean {
+    const list = this.clearGrid.get(this.key(x, z));
+    if (list) for (let k = 0; k < list.length; k += 3) if (Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
+    return false;
   }
 
   /** Slope of the bare terrain: 1 = flat, 0 = vertical. Matches the rock that the terrain shader paints on steep faces. */
