@@ -76,10 +76,10 @@ const CHESTS: ChestDef[] = [
     at: (_w, lm) => ({ x: lm.spawn.x + 4, z: lm.spawn.z - 9, yaw: 0.25 }) },
   { id: 'camp', place: '营地的小屋里', loot: [['piton', 8], ['coin', 10]],
     at: (w, lm) => {
-      const x = lm.camp.x - 9, z = lm.camp.z - 8;
-      let y = -1e9;
-      for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) y = Math.max(y, w.heightAt(x + sx * 2.2, z + sz * 1.8));
-      return { x: x - 1.15, z: z - 0.95, y: y + 0.6, yaw: 0.35 };
+      // inside the stilt hut (see Scenery.ts), on its floor, in the free corner to the right of the door
+      const hx = lm.camp.x - 9, hz = lm.camp.z - 8, x = hx + 1.75, z = hz - 0.5;
+      const floor = w.platforms.find((p) => x > p.minX && x < p.maxX && z > p.minZ && z < p.maxZ);
+      return { x, z, y: floor ? floor.y : w.heightAt(x, z), yaw: facing(x, z, hx, hz + 0.6) };
     } },
   { id: 'islet', place: '泻湖中间的小沙洲', loot: [['necklace', 1], ['coin', 15]],
     at: (_w, lm) => ({ x: lm.islet.x + 2.5, z: lm.islet.z + 1.5, yaw: 0.7 }) },
