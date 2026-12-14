@@ -37,6 +37,8 @@ export class Interact {
   onSound: (name: string, volume: number, rate: number) => void = () => {};
   /** Extra things to do, asked in order while the player stands free on the ground (ladders, benches, signs…). */
   readonly providers: OfferProvider[] = [];
+  /** Lets another system word the hint while the player rests (warming up by the fire…). */
+  poseHint: ((player: Player) => string | null) | null = null;
   private meal: { item: THREE.Object3D; cues: { at: number; fn: () => void }[]; end: number } | null = null;
   private items: Record<string, THREE.Object3D> = {};
 
@@ -63,6 +65,8 @@ export class Interact {
     } else if (p.state === 'pose') {
       const sunny = hour > 6.5 && hour < 17.5 && BEACH.has(this.world.meta.zoneNames[this.world.zoneAt(pos.x, pos.z)]);
       hint = p.anim === 'lie' || p.anim === 'lounge' ? (sunny ? '晒太阳中 · 按移动键起身' : '躺一会儿 · 按移动键起身') : p.anim === 'sit' ? '歇歇脚 · 按移动键起身' : '';
+      const special = this.poseHint?.(p);
+      if (special) hint = special;
     } else if (p.state === 'swim') {
       hint = p.dive > 0.5 ? '松开 C 上浮' : '按住 C 下潜，Shift 加速游';
     } else if (p.state === 'ground') {
@@ -87,11 +91,6 @@ export class Interact {
         for (const s of this.props.seats) {
           if (Math.hypot(s.x - pos.x, s.z - pos.z) < 1.7) offer('躺到躺椅上', () => p.startPose('lounge', { x: s.x - Math.sin(s.yaw) * 0.02, z: s.z - Math.cos(s.yaw) * 0.02, y: s.y + 0.02, yaw: s.yaw }));
         }
-        const f = this.props.campfire, fd = Math.hypot(f.x - pos.x, f.z - pos.z);
-        if (fd < 3.6) offer('在火堆旁坐下', () => {
-          const d = 1.45, ux = (pos.x - f.x) / (fd || 1), uz = (pos.z - f.z) / (fd || 1);
-          p.startPose('sit', { x: f.x + ux * d, z: f.z + uz * d, yaw: Math.atan2(-ux, -uz), align: 0.6 });
-        });
       }
     }
 
