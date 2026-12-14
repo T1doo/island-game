@@ -163,6 +163,12 @@ export class Player {
   setGliding(on: boolean): void { this.gliding = on && this.state === 'air'; }
 
   /** Take hold of the rock face ahead (used when automatic climbing is switched off). */
+  /** On a rock face and steering away from it, down the slope. */
+  private headingDown(moving: boolean): boolean {
+    const nl = Math.hypot(this.normal.x, this.normal.z);
+    return moving && nl > 0.05 && (this.move.x * this.normal.x + this.move.z * this.normal.z) / nl > 0.35;
+  }
+
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
   /** True when the player's feet are as high as the tree allows. */
@@ -190,7 +196,8 @@ export class Player {
     this.lungeWait = Math.max(0, this.lungeWait - dt);
     if (this.state !== 'wall' && this.state !== 'tree') this.lunge = 0;
     // the jump key on a rock face or a trunk: push off with the legs and catch hold again higher up, still facing it
-    else if (jump && this.lungeWait <= 0) { this.lunge = LUNGE; this.lungeWait = LUNGE + 0.16; }
+    // (heading away from the rock, down the slope, it is an ordinary jump forwards instead: see the wall state below)
+    else if (jump && this.lungeWait <= 0 && !(this.state === 'wall' && this.headingDown(moving))) { this.lunge = LUNGE; this.lungeWait = LUNGE + 0.16; }
     const lunging = this.lunge > 0, burst = lunging ? 1 + 3.4 * (this.lunge / LUNGE) : 1;
     this.lunge = Math.max(0, this.lunge - dt);
     // a joystick pushed part of the way walks slower; keys always count as a full push
@@ -411,7 +418,11 @@ export class Player {
         if (p.y < ground) p.y = ground;
         this.airTime = 0;
       } else if (this.state === 'wall') {
-        if (letGo) {         // let go: come away from the rock just enough to fall, still facing it
+        if (jump && !lunging && this.headingDown(moving)) {      // on the way down: a plain jump, facing where it goes
+          this.vel.x = this.move.x * 4.6; this.vel.z = this.move.z * 4.6; this.vel.y = JUMP_V * 0.8;
+          this.yaw = Math.atan2(this.move.x, this.move.z);
+          this.state = 'air'; this.airTime = 0; this.noGrab = 0.7; this.hanging = false; this.rockHold = 0;
+        } else if (letGo) {  // let go: come away from the rock just enough to fall, still facing it
           const nl = Math.hypot(this.normal.x, this.normal.z) || 1;
           this.vel.x = this.normal.x / nl * 1.6; this.vel.z = this.normal.z / nl * 1.6; this.vel.y = 0;
           this.state = 'air'; this.airTime = 0; this.noGrab = 0.6; this.hanging = false; this.rockHold = 0;
@@ -470,7 +481,7 @@ export class Player {
         }
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
-        this.anim = 'wall';
+        this.anim = lunging && this.character.duration('lunge') > 0 ? 'lunge' : 'wall';      // the push up the face has its own movement
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);

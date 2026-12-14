@@ -27,6 +27,7 @@ import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
+import { Snacks } from './Snacks';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -60,6 +61,7 @@ export class Game {
   readonly menu: Menu;
   readonly trees: Trees;
   readonly interact: Interact;
+  readonly snacks: Snacks;
   readonly campfire: Campfire;
   readonly inventory: Inventory;
   readonly chests: Chests;
@@ -146,6 +148,8 @@ export class Game {
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
+    this.snacks = new Snacks(this.player, this.world, this.scene);
+    this.interact.snacks = this.snacks;
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
@@ -248,7 +252,9 @@ export class Game {
       const notice = this.interact.onNotice;
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
+      this.snacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.snacks.onSound = this.interact.onSound;
     }
 
     // optional URL overrides (used for screenshots and debugging)
@@ -374,6 +380,7 @@ export class Game {
       this.touch.update();
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.snacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
