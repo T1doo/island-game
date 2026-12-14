@@ -32,7 +32,9 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks', 'flora', 'props2'];
+const SCAN_PACKS = ['rocks', 'flora', 'props2', 'dressing'];
+/** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
+const MODEL_PACKS = ['props', 'scenery'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -99,9 +101,54 @@ async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): 
   return t;
 }
 
+/**
+ * Sorts the meshes of a model pack into parts per asset.
+ * Model parts are named "<asset>__<kind>__lod<N>"; scans use "<asset>__tex-<family>-<material>__lod<N>".
+ */
+export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boolean): void {
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
+    if (!match) return;
+    const [, asset, key, lod] = match;
+    // scans are named tex-<family>-<material>: the part keeps the plain family (rock, leaf, solid) as its kind
+    const kind = scan ? key.split('-')[1] : key;
+    if (!props.has(asset)) props.set(asset, []);
+    const parts = props.get(asset)!;
+    let part = parts.find((p) => p.key === key);
+    if (!part) { part = { kind, key, lods: [] }; parts.push(part); }
+    const geo = m.geometry;
+    if (scan) {
+      // meshopt-quantised positions live in integer space with the scale on the node: bake it into floats
+      const src = geo.getAttribute('position');
+      const pos = new Float32Array(src.count * 3);
+      for (let i = 0; i < src.count; i++) { pos[i * 3] = src.getX(i); pos[i * 3 + 1] = src.getY(i); pos[i * 3 + 2] = src.getZ(i); }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.applyMatrix4(m.matrixWorld);
+      part.src = m.material as THREE.MeshStandardMaterial;
+      if (kind === 'leaf') {
+        // wind weights for the shared sway shader: stiff at the root, loose at the tips
+        geo.computeBoundingBox();
+        const top = Math.max(0.2, geo.boundingBox!.max.y), p = geo.getAttribute('position');
+        const wind = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++) {
+          wind[i * 2] = Math.pow(Math.min(1, Math.max(0, p.getY(i) / top)), 1.4) * Math.min(1, top * 0.6) * 0.8;
+          wind[i * 2 + 1] = Math.sin(p.getX(i) * 3.1 + p.getZ(i) * 2.3) * 0.5 + 0.5;
+        }
+        geo.setAttribute('uv1', new THREE.BufferAttribute(wind, 2));
+      }
+      for (const t of [part.src.map, part.src.normalMap, part.src.roughnessMap]) if (t) t.anisotropy = 4;
+    }
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    part.lods[Number(lod)] = geo;
+  });
+}
+
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 28 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
+  const total = 27 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -124,19 +171,19 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
-  const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, gltf, mapImage, ...texList] = await Promise.all([
+  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
     track(fetchBuf('data/height.bin'), '地形'),
     track(loadImage('data/splat.png'), '地表'),
     track(loadImage('data/aux.png'), '海岸'),
     track(fetchBuf('data/zones.bin'), '区域'),
     track(fetchBuf('data/veg.bin'), '植被'),
-    track(new GLTFLoader().loadAsync(`${BASE}models/props.glb`), '模型'),
     track(loadImage('data/map.png'), '地图'),
     ...texNames.map(([n, s]) => loadTex(n, s)),
   ]);
 
-  const scans = await scansP;
+  const scans = await scansP, gltfs = await gltfsP;
   const meta = JSON.parse(new TextDecoder().decode(metaBuf)) as WorldMeta;
   const h16 = new Uint16Array(heightBuf);
   const height = new Float32Array(h16.length);
@@ -147,50 +194,9 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   texNames.forEach(([n], i) => { tex[n.replace('.webp', '')] = texList[i]; });
   tex.leaves = tex.leaves2;      // photographed twig atlas (tools/textures/make_leaf_atlas.py)
 
-  // model parts: "<asset>__<kind>__lod<N>"; scans use "<asset>__tex-<family>-<material>__lod<N>"
   const props = new Map<string, PropPart[]>();
-  const register = (g: GLTF, scan: boolean) => {
-    g.scene.updateMatrixWorld(true);
-    g.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
-      if (!match) return;
-      const [, asset, key, lod] = match;
-      // scans are named tex-<family>-<material>: the part keeps the plain family (rock, leaf, solid) as its kind
-      const kind = scan ? key.split('-')[1] : key;
-      if (!props.has(asset)) props.set(asset, []);
-      const parts = props.get(asset)!;
-      let part = parts.find((p) => p.key === key);
-      if (!part) { part = { kind, key, lods: [] }; parts.push(part); }
-      const geo = m.geometry;
-      if (scan) {
-        // meshopt-quantised positions live in integer space with the scale on the node: bake it into floats
-        const src = geo.getAttribute('position');
-        const pos = new Float32Array(src.count * 3);
-        for (let i = 0; i < src.count; i++) { pos[i * 3] = src.getX(i); pos[i * 3 + 1] = src.getY(i); pos[i * 3 + 2] = src.getZ(i); }
-        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        geo.applyMatrix4(m.matrixWorld);
-        part.src = m.material as THREE.MeshStandardMaterial;
-        if (kind === 'leaf') {
-          // wind weights for the shared sway shader: stiff at the root, loose at the tips
-          geo.computeBoundingBox();
-          const top = Math.max(0.2, geo.boundingBox!.max.y), p = geo.getAttribute('position');
-          const wind = new Float32Array(p.count * 2);
-          for (let i = 0; i < p.count; i++) {
-            wind[i * 2] = Math.pow(Math.min(1, Math.max(0, p.getY(i) / top)), 1.4) * Math.min(1, top * 0.6) * 0.8;
-            wind[i * 2 + 1] = Math.sin(p.getX(i) * 3.1 + p.getZ(i) * 2.3) * 0.5 + 0.5;
-          }
-          geo.setAttribute('uv1', new THREE.BufferAttribute(wind, 2));
-        }
-        for (const t of [part.src.map, part.src.normalMap, part.src.roughnessMap]) if (t) t.anisotropy = 4;
-      }
-      geo.computeBoundingSphere(); geo.computeBoundingBox();
-      part.lods[Number(lod)] = geo;
-    });
-  };
-  register(gltf, false);
-  for (const g of scans) register(g, true);
+  for (const g of gltfs) registerParts(props, g, false);
+  for (const g of scans) registerParts(props, g, true);
 
   const [terrainColor, terrainNormal] = await terrainP;
   tick('完成');
