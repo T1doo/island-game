@@ -247,9 +247,8 @@ export class TouchControls {
     c.addEventListener('pointermove', (e) => this.move(e));
     c.addEventListener('pointerup', (e) => this.up(e));
     c.addEventListener('pointercancel', (e) => this.up(e));
-    // the HUD's own prompt and map answer to a finger too
+    // the HUD's own prompt answers to a finger too (the minimap opens the map by itself, see Hud.ts)
     document.getElementById('hud-prompt')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap('KeyE'); this.buzz(); });
-    document.getElementById('hud-mini-wrap')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap('KeyM'); });
     document.addEventListener('gesturestart', (e) => e.preventDefault());        // Safari page zoom
     window.addEventListener('blur', () => this.releaseAll());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
