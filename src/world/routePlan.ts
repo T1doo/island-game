@@ -1,0 +1,175 @@
+/**
+ * Plans the marked trail from the beach to the summit: where the path can simply be walked, where it needs
+ * boards (plank road on stilts, stairs), where a ladder, and where the rope bridge hangs.
+ * Pure arithmetic on the height field, no three.js, so `tools/route/check.mjs` can run it under node.
+ */
+export interface Ground {
+  heightAt(x: number, z: number): number;
+  /** 1 = flat, 0 = vertical; below 0.72 the ground can only be climbed */
+  steepAt(x: number, z: number): number;
+}
+
+export interface Station {
+  x: number; z: number;
+  /** walking surface: the ground, or the boards above it */
+  y: number;
+  ground: number;
+  /** unit direction of travel and metres walked from the start */
+  dx: number; dz: number; dist: number;
+  /** 0 on the ground, 1 on boards, 2 hanging on a ladder between two landings, 3 on the rope bridge */
+  kind: 0 | 1 | 2 | 3;
+}
+
+export interface LadderPlan { foot: number; head: number }      // station indices, foot is the lower end
+export interface RoutePlan {
+  stations: Station[];
+  /** runs of boards as [first, last] station index */
+  runs: [number, number][];
+  ladders: LadderPlan[];
+  /** station indices of the two bridge heads */
+  bridge: [number, number];
+  length: number;
+}
+
+export const STEP_LEN = 1.0;          // metres between stations
+export const HALF_WIDTH = 0.8;        // of the boards
+export const BRIDGE_SAG = 1.3;
+
+/** The last part of the way is not on the baked trail: along a ledge to the east rim of the gorge, across, and up the ridge. */
+const APPROACH: [number, number][] = [[112, -155], [106.5, -151.6], [103, -150.4], [99, -150], [95, -150], [91, -150], [87, -150.4]];
+export const BRIDGE_EAST: [number, number] = [83.4, -151.2];
+export const BRIDGE_WEST: [number, number] = [49.2, -148.8];
+const RIDGE: [number, number][] = [[47.4, -150.6], [47.6, -154], [49.4, -156.6], [50.6, -159.2], [51.3, -162.5], [51.8, -166], [52, -170], [52, -176], [52, -182], [52, -188], [51.6, -192], [50.4, -195.4]];
+/** How many points of the baked summit trail are used before the approach takes over. */
+const SUMMIT_PTS = 77;
+/** Where the baked trail climbs straight over a knoll, walk round it instead: [first point replaced, last point replaced, detour]. */
+const DETOURS: [number, number, [number, number][]][] = [[52, 54, [[88, -314], [96, -315.5], [103, -315], [107.5, -311], [108, -304.5]]]];
+
+function catmull(p: [number, number][], spacing: number): [number, number][] {
+  const out: [number, number][] = [];
+  let carry = 0;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+    const len = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const at = (t: number, k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+    let s = carry;
+    for (; s < len; s += spacing) out.push([at(s / len, 0), at(s / len, 1)]);
+    carry = s - len;
+  }
+  out.push(p[p.length - 1]);
+  return out;
+}
+
+function section(g: Ground, line: [number, number][], out: Station[], dist0: number): number {
+  let dist = dist0;
+  const first = out.length;
+  line.forEach((p, i) => {
+    const q = line[Math.min(line.length - 1, i + 1)], o = line[Math.max(0, i - 1)];
+    const l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
+    if (i > 0) dist += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]);
+    const y = g.heightAt(p[0], p[1]);
+    out.push({ x: p[0], z: p[1], y, ground: y, dx: (q[0] - o[0]) / l, dz: (q[1] - o[1]) / l, dist, kind: 0 });
+  });
+  // which stations need boards: too steep to walk at the centre or half a metre to either side
+  const n = out.length;
+  const need: boolean[] = [];
+  for (let i = first; i < n; i++) {
+    const s = out[i], nx = -s.dz, nz = s.dx;
+    let ok = g.steepAt(s.x, s.z) >= 0.77;
+    for (const o of [-0.55, 0.55]) ok &&= g.steepAt(s.x + nx * o, s.z + nz * o) >= 0.75;
+    need.push(!ok);
+  }
+  // close short gaps and let every run start and end on ground that can be walked
+  for (let i = 0; i < need.length; i++) {
+    if (need[i]) continue;
+    let a = i; while (a < need.length && !need[a]) a++;
+    if (i > 0 && a < need.length && a - i < 5) for (let k = i; k < a; k++) need[k] = true;
+    i = a;
+  }
+  const grown = need.slice();
+  for (let i = 0; i < need.length; i++) if (need[i]) for (let k = -2; k <= 2; k++) if (i + k >= 0 && i + k < need.length) grown[i + k] = true;
+  for (let i = 0; i < grown.length; i++) {
+    if (!grown[i]) continue;
+    const s = out[first + i], nx = -s.dz, nz = s.dx;
+    const edge = (i === 0 || !grown[i - 1]) || (i === grown.length - 1 || !grown[i + 1]);
+    let top = s.ground;
+    if (!edge) for (const o of [-HALF_WIDTH, -HALF_WIDTH / 2, HALF_WIDTH / 2, HALF_WIDTH]) top = Math.max(top, g.heightAt(s.x + nx * o, s.z + nz * o));
+    s.y = top + (edge ? 0.04 : 0.14);
+    s.kind = 1;
+  }
+  // boards never dip between two higher neighbours by more than a step: fill the hollows so stairs run evenly
+  for (let pass = 0; pass < 3; pass++) for (let i = first + 1; i < n - 1; i++) {
+    const s = out[i];
+    if (s.kind === 1 && out[i - 1].kind === 1 && out[i + 1].kind === 1) s.y = Math.max(s.y, (out[i - 1].y + out[i + 1].y) / 2 - 0.12);
+  }
+  return dist;
+}
+
+export function planRoute(g: Ground, main: number[][], summit: number[][]): RoutePlan {
+  const pts: [number, number][] = [];
+  for (const p of main) pts.push([p[0], p[2]]);
+  for (let i = 1; i < SUMMIT_PTS; i++) {
+    const d = DETOURS.find((q) => i >= q[0] && i <= q[1]);
+    if (!d) pts.push([summit[i][0], summit[i][2]]);
+    else if (i === d[0]) pts.push(...d[2]);
+  }
+  for (const p of APPROACH) pts.push(p);
+  pts.push(BRIDGE_EAST);
+  const stations: Station[] = [];
+  let dist = section(g, catmull(pts, STEP_LEN), stations, 0);
+
+  // rope bridge: straight between the two heads, sagging in the middle
+  const e = stations.length - 1;
+  const span = Math.hypot(BRIDGE_WEST[0] - BRIDGE_EAST[0], BRIDGE_WEST[1] - BRIDGE_EAST[1]);
+  const ye = Math.max(stations[e].y, g.heightAt(BRIDGE_EAST[0], BRIDGE_EAST[1]) + 0.3);
+  const yw = g.heightAt(BRIDGE_WEST[0], BRIDGE_WEST[1]) + 0.3;
+  stations[e].y = ye; stations[e].kind = 1;
+  const nb = Math.round(span / STEP_LEN);
+  const bx = (BRIDGE_WEST[0] - BRIDGE_EAST[0]) / span, bz = (BRIDGE_WEST[1] - BRIDGE_EAST[1]) / span;
+  for (let i = 1; i <= nb; i++) {
+    const t = i / nb, x = BRIDGE_EAST[0] + (BRIDGE_WEST[0] - BRIDGE_EAST[0]) * t, z = BRIDGE_EAST[1] + (BRIDGE_WEST[1] - BRIDGE_EAST[1]) * t;
+    stations.push({ x, z, y: ye + (yw - ye) * t - BRIDGE_SAG * 4 * t * (1 - t), ground: g.heightAt(x, z), dx: bx, dz: bz, dist: dist + span * t, kind: i < nb ? 3 : 1 });
+  }
+  dist += span;
+  const w = stations.length - 1;
+
+  const ridge = catmull([BRIDGE_WEST, ...RIDGE], STEP_LEN).slice(1);
+  dist += Math.hypot(ridge[0][0] - BRIDGE_WEST[0], ridge[0][1] - BRIDGE_WEST[1]);
+  dist = section(g, ridge, stations, dist);
+  // the whole ridge is on boards, starting level with the bridge head
+  for (let i = w + 1; i < stations.length - 2; i++) if (stations[i].kind === 0) { stations[i].kind = 1; stations[i].y = stations[i].ground + 0.14; }
+  stations[w + 1].y = Math.max(stations[w + 1].y, yw - 0.1);
+
+  // ladders: where the boards would have to rise or fall faster than stairs can
+  const ladders: LadderPlan[] = [];
+  const MAX = 1.8;
+  for (let i = 0; i < stations.length - 1; i++) {
+    const a = stations[i], b = stations[i + 1];
+    if (a.kind !== 1 || b.kind !== 1) continue;
+    const run = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    if (Math.abs(b.y - a.y) / run <= MAX) continue;
+    const up = b.y > a.y;
+    let k = i + 1;
+    while (k < stations.length - 1 && stations[k + 1].kind === 1) {
+      const c = stations[k], d = stations[k + 1], r2 = Math.hypot(d.x - c.x, d.z - c.z) || 1;
+      const steepOn = (d.y - c.y) / r2 * (up ? 1 : -1) > MAX * 0.8;
+      if (!steepOn) break;
+      k++;
+    }
+    if (Math.abs(stations[k].y - a.y) >= 3) {
+      ladders.push(up ? { foot: i, head: k } : { foot: k, head: i });
+      for (let q = i + 1; q < k; q++) stations[q].kind = 2;
+    }
+    i = k - 1;
+  }
+
+  const runs: [number, number][] = [];
+  for (let i = 0; i < stations.length; i++) {
+    if (stations[i].kind !== 1 && stations[i].kind !== 3) continue;
+    let k = i;
+    while (k + 1 < stations.length && (stations[k + 1].kind === 1 || stations[k + 1].kind === 3)) k++;
+    if (k > i) runs.push([i, k]);
+    i = k;
+  }
+  return { stations, runs, ladders, bridge: [e, w], length: dist };
+}
