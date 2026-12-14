@@ -6,6 +6,7 @@ import { loadLook, normalizeLook, type Look } from './character/looks';
 
 export type { Anim } from './character/Animator';
 export type { Look } from './character/looks';
+export { CUES } from './character/poses';
 
 export type AttachPoint = 'handR' | 'handL' | 'head' | 'back' | 'hips';
 const ATTACH: Record<AttachPoint, string> = { handR: 'hand_r', handL: 'hand_l', head: 'Head', back: 'spine_03', hips: 'pelvis' };
