@@ -16,7 +16,7 @@ export type { AudioFrame, AudioSettings, Bus, Emitter, EmitterOpts, PlayOpts, Su
  *
  *   audio.play('pop')                                   // UI / pickup one-shot (see SHOTS in sounds.gen.ts)
  *   audio.playAt('rustle', x, y, z)                     // one-shot somewhere in the world
- *   audio.playFootstep('wood')                          // a step on a surface
+ *   audio.playFootstep('wood')                          // a step on a surface (see Surface in Ground.ts)
  *   const fire = audio.addEmitter('fire', x, y, z, { ref: 2.5, max: 30 }); fire.active = lit;
  *   audio.setVolume('music', 0.4); audio.getVolume('sfx'); audio.toggleMute(); audio.onChange(cb)
  */
@@ -26,8 +26,9 @@ export class AudioSystem {
   readonly scape: Soundscape;
   readonly panel: AudioPanel | null;
 
-  constructor(world: World, assets: GameAssets, opts: { ui?: boolean } = {}) {
-    this.scape = new Soundscape(this.engine, world, assets);
+  /** `plants` is the vegetation's instance table; with it, bushes, ferns and fallen branches make their own sounds. */
+  constructor(world: World, assets: GameAssets, opts: { ui?: boolean; plants?: Record<string, number[]> } = {}) {
+    this.scape = new Soundscape(this.engine, world, assets, opts.plants);
     this.panel = opts.ui === false ? null : new AudioPanel(this);
   }
 

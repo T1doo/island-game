@@ -45,6 +45,9 @@ export class Character {
   slopeSide = 0;
   private avatar: Avatar | null = null;
   private animator: Animator | null = null;
+  /** Cycle positions of the gait and of the climb, 0..1 (NaN until the model is loaded); used to time footstep and handhold sounds. */
+  get gaitPhase(): number { return this.animator ? this.animator.gait : NaN; }
+  get climbPhase(): number { return this.animator ? this.animator.climbCycle : NaN; }
   private pivot = new THREE.Group();
   private pending: { obj: THREE.Object3D; where: AttachPoint }[] = [];
   private attached: { obj: THREE.Object3D; where: AttachPoint }[] = [];
