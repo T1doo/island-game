@@ -24,6 +24,8 @@ import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
+import { Campfire } from './Campfire';
+import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
@@ -58,6 +60,7 @@ export class Game {
   readonly menu: Menu;
   readonly trees: Trees;
   readonly interact: Interact;
+  readonly campfire: Campfire;
   readonly inventory: Inventory;
   readonly chests: Chests;
   readonly gear: Gear;
@@ -107,6 +110,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
+    const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
@@ -139,8 +143,14 @@ export class Game {
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
+    this.trees.picks = picks;
+    this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
+    this.campfire = new Campfire(this.props.campfire, 0.4);
+    this.scene.add(this.campfire.group);
+    this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
+    this.interact.poseHint = (pl) => (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
@@ -207,10 +217,21 @@ export class Game {
       if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
+    // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
+    window.addEventListener('keydown', (e) => { if (e.code === 'F11' && this.touch.canFullscreen) { e.preventDefault(); this.touch.toggleFullscreen(); } });
     this.frozenTime = params.has('freeze');
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
     this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
+    {
+      const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
+      crackle.active = false;
+      this.campfire.onChange = (lit) => {
+        crackle.active = lit;
+        if (lit) { this.audio.play('whoosh', { volume: 0.55, rate: 1.25 }); this.audio.play('click', { volume: 0.5, rate: 1.6 }); this.hud.notify('火生起来了'); }
+        else { this.audio.play('whoosh', { volume: 0.45, rate: 0.6 }); this.hud.notify('火熄了'); }
+      };
+    }
     this.gear.onSound = (name) => {
       const a = this.audio;
       if (name === 'fire') { a.play('whoosh', { volume: 0.5, rate: 1.7 }); a.play('click', { volume: 0.7 }); }
@@ -357,6 +378,7 @@ export class Game {
     this.vegetation.update(cam);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
+    { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);

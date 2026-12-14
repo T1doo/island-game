@@ -163,6 +163,13 @@ export class Menu {
       g.append(b);
     }
     hours.append(g);
+    const fs = this.actions.fullscreen;
+    if (fs && !this.touch) {
+      const b = el('button', 'menu-button', fs.isOn() ? '退出全屏' : '进入全屏');
+      b.type = 'button';
+      b.addEventListener('click', () => { fs.toggle(); setTimeout(() => { b.textContent = fs.isOn() ? '退出全屏' : '进入全屏'; }, 400); });
+      row(c, '全屏（F11）', '游戏里按键不会再触发浏览器的快捷键。全屏以后连 Ctrl+W、Ctrl+T 这类也归游戏，最不容易误触；长按 Esc 退出全屏。').append(b);
+    }
     const back = el('button', 'menu-button', '回到出生点');
     back.type = 'button';
     back.addEventListener('click', () => this.actions.respawn());

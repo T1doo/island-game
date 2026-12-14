@@ -2,7 +2,7 @@
 <!-- Development page for looking at characters outside the game. Open it through the dev server:
        /tools/characters/preview.html?cells=kai|idle|1|0.5;xia|run|0.4|1.2|4.6&cols=2
      Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), noise, trunk=<radius>, wall (a rock face where the game puts it),
-     turn=<rad/s> (keep turning while the animation runs), dance=<n> (pick the n-th dance). An animation can be a sequence: idle:0.5>sit plays idle for half a second, then sit.
+     turn=<rad/s> (keep turning while the animation runs), dance=<n> (pick the n-th dance). item=banana|coconut|shell puts a stand-in for the fruit in the hand that holds it. An animation can be a sequence: idle:0.5>sit plays idle for half a second, then sit.
      `bare` drops the sky and the ground and leaves the background transparent (used for the preset pictures). -->
 <html><body style="margin:0;background:transparent"><canvas id="c"></canvas>
 <script type="module">
@@ -44,6 +44,13 @@ for (const [preset, anim = 'idle', t = '1', yaw = '0.5', speed = '0', json = '']
   if (q.has('wall')) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x77786f, roughness: 1 }));
     wall.position.set(Math.sin(+yaw) * 0.4, 1, Math.cos(+yaw) * 0.4); wall.rotation.y = +yaw; wall.receiveShadow = true; scene.add(wall);
+  }
+  if (q.has('item')) {      // roughly where the game puts held fruit: in the palm, a little way along the fingers
+    const kind = q.get('item'), hand = kind === 'coconut' ? 'handR' : 'handL', side = hand === 'handR' ? -1 : 1;
+    const geo = kind === 'banana' ? new THREE.CylinderGeometry(0.017, 0.017, 0.19, 10).rotateX(Math.PI / 2) : new THREE.SphereGeometry(0.085, 16, 10, 0, Math.PI * 2, 0, kind === 'shell' ? Math.PI / 2 : Math.PI);
+    const item = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: kind === 'banana' ? 0xf2d23c : 0x7a5a3a, roughness: 0.8, side: THREE.DoubleSide }));
+    ch.attach(item, hand);
+    ch.ready.then(() => { const s = new THREE.Vector3(); item.parent.getWorldScale(s); const k = 1 / s.x; item.scale.setScalar(k); item.position.set(side * (kind === 'banana' ? 0.035 : 0.075) * k, 0.085 * k, 0.005 * k); if (kind === 'shell') item.rotation.z = Math.PI / 2 * side; });
   }
   const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
   cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);

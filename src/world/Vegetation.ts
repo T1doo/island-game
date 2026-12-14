@@ -64,6 +64,11 @@ export class Vegetation {
   readonly instances: Record<string, number[]> = {};
   /** [tiltX, tiltZ] per instance, in the same order as `instances`: how far the model leans with the slope (collision needs it). */
   readonly tilts: Record<string, number[]> = {};
+  /**
+   * For plants whose fruit can be picked (their geometry carries `aPiece`, see game/Fruit.ts): where each instance's
+   * share of fruit lives, in the same order as `instances`. Change it with setFruit.
+   */
+  private fruitSlots: Record<string, { attrs: THREE.InstancedBufferAttribute[]; at: number }[]> = {};
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
@@ -103,6 +108,7 @@ export class Vegetation {
           const parts = assets.props.get(name);
           if (!parts || !list.length) return;
           const count = list.length / 4;
+          const first = (this.instances[names.length > 1 ? name : type]?.length ?? 0) / 6;      // index of this batch's first instance
           const matrices = new Float32Array(count * 16);
           const colors = new Float32Array(count * 3);
           const isRock = type.startsWith('rock');
@@ -147,6 +153,17 @@ export class Vegetation {
           for (const part of parts) {
             const mk = (geo: THREE.BufferGeometry, shadow: boolean) => {
               const { mat, depth } = this.materialFor(type, def, part);
+              if (geo.getAttribute('aPiece')) {
+                // pickable fruit: this cell's own view of the shared geometry, with one share of fruit per plant
+                const own = new THREE.BufferGeometry();
+                for (const [key, attr] of Object.entries(geo.attributes)) own.setAttribute(key, attr);
+                own.setIndex(geo.index);
+                const share = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
+                own.setAttribute('aFruit', share);
+                const slots = (this.fruitSlots[names.length > 1 ? name : type] ??= []);
+                for (let k = 0; k < count; k++) (slots[first + k] ??= { attrs: [], at: k }).attrs.push(share);
+                geo = own;
+              }
               const im = new THREE.InstancedMesh(geo, mat, count);
               im.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
               im.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
@@ -170,6 +187,12 @@ export class Vegetation {
     }
   }
 
+  /** Show `share` (0..1) of the fruit on one plant: instance `index` of `name`, in the order of `instances`. */
+  setFruit(name: string, index: number, share: number): void {
+    const slot = this.fruitSlots[name]?.[index];
+    if (slot) for (const a of slot.attrs) { a.setX(slot.at, share); a.needsUpdate = true; }
+  }
+
   private materialFor(type: string, def: TypeDef, part: PropPart) {
     const key = `${type}:${part.key}`;
     let m = this.materials.get(key);
@@ -183,6 +206,17 @@ export class Vegetation {
         barkScale: def.bark === 'palm' ? 0.75 : 0.42,
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
+      if (part.lods[0].getAttribute('aPiece')) for (const mat of [m.mat, m.depth]) {
+        // picked fruit: fold away the pieces above this plant's share
+        const compile = mat.onBeforeCompile, cacheKey = mat.customProgramCacheKey;
+        mat.onBeforeCompile = (shader, renderer) => {
+          compile.call(mat, shader, renderer);
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute float aPiece;\nattribute float aFruit;')
+            .replace('#include <project_vertex>', 'if (aPiece > aFruit) transformed = vec3(0.0);\n#include <project_vertex>');
+        };
+        mat.customProgramCacheKey = () => `${cacheKey.call(mat)}-fruit`;
+      }
       this.materials.set(key, m);
     }
     return m;
