@@ -14,6 +14,8 @@ export interface PlaceOptions {
   solid?: 'low' | 'tall' | 'post';
   /** metres pushed into the ground */
   sink?: number;
+  /** which parts collide (default: everything but cloth, nets and lamps) */
+  kinds?: string[];
   /** hidden beyond this distance (default 280 m) */
   far?: number;
 }
@@ -54,9 +56,9 @@ export class Dressing {
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
     if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
     else if (o.solid) {
-      const key = `${asset}:${o.solid}`;
+      const key = `${asset}:${o.solid}:${o.kinds ?? ''}`;
       if (!this.shapes.has(key)) {
-        const kinds = [...new Set(parts.filter((p) => !SOFT.test(p.key)).map((p) => p.kind))];
+        const kinds = o.kinds ?? [...new Set(parts.filter((p) => !SOFT.test(p.key)).map((p) => p.kind))];
         this.shapes.set(key, buildShape(parts, { kinds, tall: o.solid === 'tall', below: o.solid === 'tall' ? 1.6 : undefined }));
       }
       const shape = this.shapes.get(key);

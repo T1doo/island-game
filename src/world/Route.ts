@@ -12,7 +12,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** Collects boxes, beams and round poles into one geometry. `span` (bridge only) says how far along the span a vertex is. */
-class Batch {
+export class Batch {
   private pos: number[] = []; private nrm: number[] = []; private col: number[] = []; private span: number[] = []; private idx: number[] = [];
   private static readonly FACES: [number, number, number][][] = [
     [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]],
@@ -164,17 +164,26 @@ export class Route {
       const f = S[l.foot], h = S[l.head], up = l.head > l.foot;
       const foot = V(f.x, f.y, f.z), head = V(h.x, h.y, h.z);
       const flat = Math.hypot(foot.x - head.x, foot.z - head.z);
-      const ang = flat > 0.3 ? Math.atan2(foot.z - head.z, foot.x - head.x) : Math.atan2(-h.dz, -h.dx) + (up ? 0 : Math.PI);
-      const rise = head.y - foot.y;
       const next = S[up ? Math.min(S.length - 1, l.head + 1) : Math.max(0, l.head - 1)];
       const ex = V(next.x - h.x, 0, next.z - h.z).normalize().multiplyScalar(0.6);
-      this.ladders.push({
-        type: 'ladder', x: foot.x, z: foot.z, girth: 0.05, fruit: 0, regrowAt: 0, foot, head,
-        baseY: foot.y, top: rise - 0.25, fixed: ang, speed: 2.3,
-        exit: { x: head.x + ex.x, y: head.y + 0.05, z: head.z + ex.z },
-        trunkAt: (hh, out) => { out.copy(foot).lerp(head, THREE.MathUtils.clamp(hh / rise, 0, 1)); return 0.02; },
-      });
+      this.addLadder(foot, head, V(head.x + ex.x, head.y + 0.05, head.z + ex.z), flat > 0.3 ? undefined : Math.atan2(-h.dz, -h.dx) + (up ? 0 : Math.PI));
     }
+  }
+
+  /**
+   * Register a ladder from `foot` up to `head`; the climber steps off at `exit`. `side` is the direction (angle in
+   * the xz plane) the climber hangs on when the ladder is vertical; a leaning ladder is climbed from its open side.
+   */
+  addLadder(foot: THREE.Vector3, head: THREE.Vector3, exit: THREE.Vector3, side?: number): Ladder {
+    const rise = head.y - foot.y;
+    const l: Ladder = {
+      type: 'ladder', x: foot.x, z: foot.z, girth: 0.05, fruit: 0, regrowAt: 0, foot, head,
+      baseY: foot.y, top: rise - 0.25, fixed: side ?? Math.atan2(foot.z - head.z, foot.x - head.x), speed: 2.3,
+      exit: { x: exit.x, y: exit.y, z: exit.z },
+      trunkAt: (hh, out) => { out.copy(foot).lerp(head, THREE.MathUtils.clamp(hh / rise, 0, 1)); return 0.02; },
+    };
+    this.ladders.push(l);
+    return l;
   }
 
   private sideAt(t: number): number { return this.swing.x * Math.sin(Math.PI * t) + this.swing.y * Math.sin(2 * Math.PI * t); }
@@ -258,7 +267,7 @@ export class Route {
     }
 
     // ---- ladders: two rails and a rung every thirty centimetres, standing a metre proud of the landing
-    for (const l of this.ladders) {
+    for (const l of this.ladders.slice(0, this.plan.ladders.length)) {
       const b = new Batch();
       const d = l.head.clone().sub(l.foot), len = d.length();
       d.divideScalar(len);
