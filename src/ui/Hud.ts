@@ -37,9 +37,10 @@ export class Hud {
           <div><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> 移动</div>
           <div><span class="key wide">Shift</span> 奔跑　<span class="key wide">空格</span> 跳跃</div>
           <div><span class="key wide">鼠标</span> 转动视角　<span class="key wide">滚轮</span> 远近</div>
-          <div><span class="key">E</span> 互动：爬树、摘果子、坐下</div>
+          <div><span class="key">E</span> 互动：开宝箱、爬树、摘果子、坐下</div>
           <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">V</span> 挥手　<span class="key">B</span> 跳舞</div>
           <div><span class="key">1</span> 喝椰子　<span class="key">2</span> 吃香蕉</div>
+          <div><span class="key">3</span><span class="key">4</span> 拿道具　<span class="key">F</span> 使用　<span class="key">G</span> 滑翔伞　<span class="key">J</span> 喷气背包</div>
           <div><span class="key">C</span> 游泳时下潜　<span class="key">M</span> 大地图</div>
           <div><span class="key wide">Tab</span> 设置　<span class="key">T</span> 加快时间</div>
         </div>

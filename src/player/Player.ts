@@ -7,6 +7,8 @@ const GRAVITY = 22;
 const JUMP_V = 7.4;
 const WALK = 4.6, SPRINT = 8.0, SWIM = 2.7, SWIM_FAST = 4.3;
 const CLIMB = 2.1;            // metres per second along a rock face
+const SCALE = 3.0;            // metres per second straight up the side of a boulder
+const REACH = 0.6;            // a climber steps onto rock that stands no higher than this above the feet
 const RADIUS = 0.3;
 /** Where a climber touches the rock: [sideways metres, fraction of body height] for feet, knees, hips, chest, hands, head. */
 const BODY = [-0.42, 0.12, 0.42, 0.12, -0.5, 0.35, 0.5, 0.35, 0, 0.55, 0, 0.78, -0.4, 1.0, 0.4, 1.0, 0, 1.05];
@@ -14,7 +16,8 @@ const BODY = [-0.42, 0.12, 0.42, 0.12, -0.5, 0.35, 0.5, 0.35, 0, 0.55, 0, 0.78, 
 export const STEEP_ENTER = 0.72, STEEP_EXIT = 0.78;
 const TREE_CLIMB = 1.6;
 
-export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose';
+export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | 'zip' | 'fly';
+const ZIP_SPEED = 24, FLY = 14, FLY_FAST = 32;
 
 /** Something with a trunk that can be climbed. */
 export interface Climbable {
@@ -56,6 +59,12 @@ export class Player {
   /** True when a climbable rock face is right in front of the player. */
   steepAhead = false;
   private grabbed = false;
+  /** Seconds the player has been walking into a rock that is too high to step on. */
+  private pushTime = 0;
+  /** Stay in the climbing state this long after last holding a boulder (its side is not terrain, so nothing else says "steep"). */
+  private rockHold = 0;
+  private held = false;         // this frame the climber is going up the side of a rock instead of forwards
+  private hanging = false;      // holding on part of the way up such a side
   private flatTime = 0;
   /** While true (menus open) keyboard input is ignored. */
   frozen = false;
@@ -81,6 +90,15 @@ export class Player {
   private out = new THREE.Vector3(0, 1, 0);
   private move = new THREE.Vector3();
   private tmp = new THREE.Vector3();
+  /** True while the paraglider is open (only in the air). */
+  gliding = false;
+  /** Multiplies climbing speed on rock and trunks (climbing gloves). */
+  climbBoost = 1;
+  /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
+  onZipEnd: (arrived: boolean) => void = () => {};
+  private zipTo = new THREE.Vector3();
+  private zipSpeed = 0;
+  private zipTime = 0;
   /** set by Game for scripted screenshots / tests */
   autoMove: { x: number; z: number; sprint?: boolean } | null = null;
 
@@ -118,6 +136,29 @@ export class Player {
     this.state = 'tree';
   }
 
+  /** Be pulled in a straight line to a point (the rope gun's anchor). Ends by arriving or by letting go with the jump key. */
+  startZip(to: THREE.Vector3): void {
+    if (this.state === 'swim') return;
+    this.zipTo.copy(to);
+    this.zipSpeed = 5; this.zipTime = 0;
+    this.state = 'zip'; this.tree = null; this.gliding = false;
+  }
+
+  /** Take off with the jetpack: free flight until `stopFlying` or a landing. */
+  startFlying(): void {
+    if (this.state === 'fly') return;
+    if (this.state === 'ground' || this.state === 'pose' || this.state === 'swim') this.vel.set(0, 6, 0);
+    this.state = 'fly'; this.tree = null; this.gliding = false; this.dive = 0;
+  }
+
+  stopFlying(): void {
+    if (this.state !== 'fly') return;
+    this.state = 'air'; this.airTime = 0.2;
+  }
+
+  /** Open or close the paraglider. Opens only in mid-air. */
+  setGliding(on: boolean): void { this.gliding = on && this.state === 'air'; }
+
   /** Take hold of the rock face ahead (used when automatic climbing is switched off). */
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
@@ -148,7 +189,63 @@ export class Player {
     const wasSliding = this.sliding;
     this.sliding = false;
 
-    if (this.state === 'pose') {
+    if (this.state !== 'air') this.gliding = false;
+    if (this.state === 'zip') {
+      // reeled in along the rope: straight at the anchor, a little above the ground on the way
+      const to = this.zipTo, d = this.tmp.subVectors(to, p).length();
+      this.zipSpeed = Math.min(ZIP_SPEED, this.zipSpeed + 55 * dt);
+      this.zipTime += dt;
+      const step = this.zipSpeed * dt;
+      if (d > 1e-4) this.tmp.multiplyScalar(1 / d);
+      this.vel.copy(this.tmp).multiplyScalar(this.zipSpeed);
+      if (Math.hypot(this.tmp.x, this.tmp.z) > 0.05) this.yaw = Math.atan2(this.tmp.x, this.tmp.z);
+      this.anim = 'zip'; this.speed = Math.hypot(this.vel.x, this.vel.z);
+      if (jump) {            // let go: keep some of the speed, like being flung
+        this.vel.multiplyScalar(0.55); this.vel.y += 3;
+        this.state = 'air'; this.airTime = 0.2; this.noGrab = 0.25;
+        this.onZipEnd(false);
+      } else if (d <= step + 0.05 || this.zipTime > 6) {
+        if (this.zipTime <= 6) p.copy(to);
+        this.vel.set(0, 0, 0);
+        const ground = w.groundAt(p.x, p.z, p.y + 0.6);
+        if (p.y < ground + 0.6) { p.y = ground; this.state = 'ground'; } else { this.state = 'air'; this.airTime = 0; }
+        this.grabbed = true; this.noGrab = 0; this.flatTime = 0;          // arriving on a rock face: hold on to it
+        this.onZipEnd(true);
+      } else {
+        p.addScaledVector(this.tmp, step);
+        const ground = w.groundAt(p.x, p.z, p.y + 0.6);
+        if (p.y < ground) p.y = ground;
+      }
+    } else if (this.state === 'fly') {
+      // jetpack: camera-relative flight, space up, C down
+      const rise = this.frozen ? 0 : (input.down('Space') ? 1 : 0) - (input.down('KeyC') || input.down('ControlLeft') ? 1 : 0);
+      const top = sprint ? FLY_FAST : FLY, k = 1 - Math.exp(-dt * (moving ? 2.6 : 3.4));
+      this.vel.x += (this.move.x * (moving ? top : 0) - this.vel.x) * k;
+      this.vel.z += (this.move.z * (moving ? top : 0) - this.vel.z) * k;
+      this.vel.y += (rise * (sprint ? 15 : 9) - this.vel.y) * (1 - Math.exp(-dt * 4));
+      const prevX = p.x, prevZ = p.z;
+      p.addScaledVector(this.vel, dt);
+      if (p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
+      const r = Math.hypot(p.x, p.z);
+      if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
+      if (p.y > 460) { p.y = 460; this.vel.y = Math.min(0, this.vel.y); }
+      const ground = w.groundAt(p.x, p.z, p.y + 0.6), water = w.waterAt(p.x, p.z, time);
+      this.speed = Math.hypot(this.vel.x, this.vel.z);
+      if (p.y <= ground + 0.03) {
+        p.y = ground; this.vel.y = Math.max(0, this.vel.y);
+        if (rise < 0 && ground > water - 0.5) { this.state = 'ground'; this.vel.set(0, 0, 0); }          // set down
+      } else if (p.y < water + 0.35 && ground < water) {
+        if (rise < 0) { this.state = 'air'; this.airTime = 0.2; }                                           // drop into the water
+        else { p.y = water + 0.35; this.vel.y = Math.max(0, this.vel.y); }
+      }
+      if (this.speed > 1.5) {
+        const want = Math.atan2(this.vel.x, this.vel.z), dy = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+        this.yaw += dy * (1 - Math.exp(-dt * 6));
+        tiltZ = THREE.MathUtils.clamp(-dy * 1.2, -0.5, 0.5);
+      }
+      wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
+      this.anim = 'fly'; animSpeed = this.speed;
+    } else if (this.state === 'pose') {
       this.poseTime += dt;
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
@@ -169,7 +266,7 @@ export class Player {
       }
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * dt, 0.1, t.top);
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * dt, 0.1, t.top);
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
@@ -197,29 +294,40 @@ export class Player {
       }
     } else {
       const water = w.waterAt(p.x, p.z, time);
-      let ground = w.groundAt(p.x, p.z, p.y);
+      const wall0 = this.state === 'wall';
+      // a climber holds on to rocks as well as the terrain: both are one surface while on the wall
+      let ground = wall0 ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
       const depth = water - ground;
 
       // ---- state transitions
       if (this.state !== 'swim' && depth > 1.25 && p.y < water - 0.95) { this.state = 'swim'; this.vel.y *= 0.3; this.dive = Math.max(0, water - 1.15 - p.y); }
       else if (this.state === 'swim' && depth < 1.0) { this.state = 'ground'; this.dive = 0; }
 
-      w.normalAt(p.x, p.z, this.normal);
+      if (wall0) w.climbNormalAt(p.x, p.z, this.normal); else w.terrainNormalAt(p.x, p.z, this.normal);
       const grounded = this.state === 'ground' || this.state === 'wall';
-      const onTerrain = grounded && ground - w.heightAt(p.x, p.z) < 0.05 && w.deckAt(p.x, p.z, ground + 0.3) < ground - 0.3;     // rock poking through boards is still the boards
-      const steep = onTerrain && w.steepAt(p.x, p.z) < (this.state === 'wall' || wasSliding ? STEEP_EXIT : STEEP_ENTER);
-      if (grounded) this.state = steep && (this.autoClimb || this.grabbed) && this.noGrab <= 0 ? 'wall' : 'ground';
-      if (steep) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
+      const onTerrain = grounded && ground - w.terrainAt(p.x, p.z) < 0.05 && w.deckAt(p.x, p.z, ground + 0.3) < ground - 0.3;     // rock poking through boards is still the boards
+      const steep = onTerrain && w.terrainSteepAt(p.x, p.z) < (wall0 || wasSliding ? STEEP_EXIT : STEEP_ENTER);
+      // rock: keep climbing while holding the side of a boulder or standing on rock that is steep itself;
+      // start climbing after walking into a rock for a moment
+      this.rockHold = Math.max(0, this.rockHold - dt);
+      let onRock = wall0 && !steep && (this.rockHold > 0 || (!onTerrain && w.climbSteepAt(p.x, p.z, 0.5) < STEEP_EXIT));
+      // do not stand up where standing would be blocked by the very rock being climbed
+      if (wall0 && !steep && !onRock && w.blocked(p.x, p.z, RADIUS, p.y)) { onRock = true; this.rockHold = 0.3; }
+      const canGrab = (this.autoClimb || this.grabbed) && this.noGrab <= 0;
+      if (this.state === 'ground' && this.pushTime > 0.22 && canGrab) { onRock = true; this.rockHold = 0.6; this.pushTime = 0; }
+      if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
+      if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
       const slide = steep && this.state === 'ground';
 
       // ---- horizontal velocity
       let maxSpeed: number;
       if (this.state === 'swim') maxSpeed = sprint ? SWIM_FAST : SWIM;
       else if (this.state === 'wall') {
-        // constant speed along the rock: going straight up covers little ground on the map
-        const nl = Math.hypot(this.normal.x, this.normal.z) || 1;
-        const across = Math.abs(this.move.x * this.normal.x + this.move.z * this.normal.z) / nl;
-        maxSpeed = CLIMB * THREE.MathUtils.lerp(1, Math.max(0.12, this.normal.y), across) * (sprint ? 1.35 : 1);
+        // constant speed along the rock: going straight up covers little ground on the map.
+        // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
+        const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
+        const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
+        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
@@ -240,6 +348,13 @@ export class Player {
         const up = -(this.vel.x * dx + this.vel.z * dz);
         if (up > 0) { this.vel.x += dx * up; this.vel.z += dz * up; }
         this.sliding = true;
+      } else if (this.gliding && this.state === 'air') {
+        // paraglider: always moving forward; A D turn, W dives for speed, S flares to slow down
+        this.yaw -= ix * 1.25 * dt;
+        const fwd = iz > 0.3 ? 16 : iz < -0.3 ? 6.5 : 11, k = 1 - Math.exp(-dt * 2.2);
+        this.vel.x += (Math.sin(this.yaw) * fwd - this.vel.x) * k;
+        this.vel.z += (Math.cos(this.yaw) * fwd - this.vel.z) * k;
+        tiltZ = ix * 0.4;
       } else {
         const tx = this.move.x * (moving ? maxSpeed : 0), tz = this.move.z * (moving ? maxSpeed : 0);
         const k = 1 - Math.exp(-dt * accel / Math.max(maxSpeed, 1) * 1.6);
@@ -250,13 +365,23 @@ export class Player {
       // ---- integrate horizontally, collide, stay in the world
       const prevX = p.x, prevZ = p.z;
       p.x += this.vel.x * dt; p.z += this.vel.z * dt;
-      w.resolveColliders(p, RADIUS);
-      w.resolveSolids(p, RADIUS, p.y, prevX, prevZ);
+      const climbing = this.state === 'wall';
+      let rockTop = -Infinity;
+      // trunks have no top as far as collision goes: ignore them high in the air
+      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); rockTop = w.resolveSolids(p, RADIUS, p.y, prevX, prevZ, climbing); }
+      this.held = false;
+      if (climbing) {
+        // rock ahead that stands too high to step on: stay put and go up its side until the top is within reach
+        if (w.climbAt(p.x, p.z) - p.y > REACH) { p.x = prevX; p.z = prevZ; this.held = true; }
+        this.pushTime = 0;
+      } else if (this.state === 'ground' && moving && rockTop > -Infinity
+        && (p.x - prevX) * this.move.x + (p.z - prevZ) * this.move.z < 0.5 * maxSpeed * dt) this.pushTime += dt;
+      else this.pushTime = Math.max(0, this.pushTime - dt);
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
 
       // ---- vertical
-      ground = w.groundAt(p.x, p.z, p.y);
+      ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
       const water2 = w.waterAt(p.x, p.z, time);
       if (this.state === 'swim') {
         const diving = !this.frozen && (input.down('KeyC') || input.down('ControlLeft'));
@@ -272,15 +397,27 @@ export class Player {
       } else if (this.state === 'wall') {
         if (jump) {          // let go and kick away from the rock
           this.vel.x = this.normal.x * 4.5; this.vel.z = this.normal.z * 4.5; this.vel.y = 4.5;
-          this.state = 'air'; this.airTime = 0; this.noGrab = 0.6;
-        } else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
+          this.state = 'air'; this.airTime = 0; this.noGrab = 0.6; this.hanging = false; this.rockHold = 0;
+        } else {
+          const above = p.y - ground, fx4 = Math.sin(this.yaw), fz4 = Math.cos(this.yaw);
+          if (this.held) { p.y += SCALE * (sprint ? 1.35 : 1) * dt; this.hanging = true; }
+          else if (this.hanging && above > 0.05 && !(moving && this.move.x * fx4 + this.move.z * fz4 < -0.3)
+            && w.climbAt(p.x + fx4 * 0.45, p.z + fz4 * 0.45) > p.y + 0.3) { /* hold on where we are */ }
+          else {
+            this.hanging = false;
+            p.y += THREE.MathUtils.clamp((ground - p.y) * (1 - Math.exp(-dt * 28)), -6 * dt, 5 * dt);
+          }
+          if (this.hanging) this.rockHold = 0.6;
+          this.vel.y = 0;
+        }
       } else if (this.state === 'ground') {
         if (jump && !slide) { this.vel.y = JUMP_V; this.state = 'air'; this.airTime = 0; }
         else if (p.y - ground > 0.5) { this.state = 'air'; this.airTime = 0; }
         else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
       }
       if (this.state === 'air') {
-        this.vel.y -= GRAVITY * dt;
+        if (this.gliding) this.vel.y += ((iz > 0.3 ? -5.2 : iz < -0.3 ? -1.15 : -1.9) - this.vel.y) * (1 - Math.exp(-dt * 3));
+        else this.vel.y -= GRAVITY * dt;
         p.y += this.vel.y * dt;
         this.airTime += dt;
         if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
@@ -293,26 +430,35 @@ export class Player {
         this.yaw += d * (1 - Math.exp(-dt * rate));
       };
       if (this.state === 'wall') {
-        turn(Math.atan2(-this.normal.x, -this.normal.z), 8);            // face the rock
-        // Lie along the rock as it really is under the body, not just at the feet: lean along the line from
-        // the feet to where the head will be, then back off until nothing under hands, knees or feet pokes through.
+        if (Math.hypot(this.normal.x, this.normal.z) > 0.12) turn(Math.atan2(-this.normal.x, -this.normal.z), 8);            // face the rock
+        // Lie along the rock as it really is under the body, not just at the feet: lean forward as far as the
+        // rock in front allows, then back off until nothing under hands, knees or feet pokes through.
         const fx3 = Math.sin(this.yaw), fz3 = Math.cos(this.yaw), H = this.character.height;
-        const lean0 = Math.PI / 2 - Math.acos(THREE.MathUtils.clamp(this.normal.y, 0, 1));
-        const reach = Math.sin(lean0) * H;
-        wantLean = THREE.MathUtils.clamp(Math.atan2(reach, w.heightAt(p.x + fx3 * reach, p.z + fz3 * reach) - p.y), 0, 1.25);
+        const fits = (a: number) => {
+          const sa = Math.sin(a), ca = Math.cos(a);
+          for (const t of [0.5 * H, 0.95 * H]) if (w.climbAt(p.x + fx3 * sa * t, p.z + fz3 * sa * t) > p.y + ca * t + 0.04) return false;
+          return true;
+        };
+        let lo = 0, hi = 1.25;
+        if (!fits(hi)) {
+          for (let a = 1.125; a > 0; a -= 0.125) if (fits(a)) { lo = a; break; } else hi = a;
+          for (let q = 0; q < 3; q++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+          wantLean = lo;
+        } else wantLean = hi;
         const sl = Math.sin(wantLean), cl = Math.cos(wantLean);
         let poke = 0;
         for (let k = 0; k < BODY.length; k += 2) {
           const s = BODY[k], t = BODY[k + 1] * H, qx = p.x + fz3 * s + fx3 * sl * t, qz = p.z - fx3 * s + fz3 * sl * t;
-          poke = Math.max(poke, (w.heightAt(qx, qz) - (p.y + cl * t)) * sl);
+          poke = Math.max(poke, (w.climbAt(qx, qz) - (p.y + cl * t)) * sl);
         }
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
         this.anim = 'wall';
-        animSpeed = moving ? (sprint ? 2.2 : 1.6) : 0;
+        animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (sprint ? 2.2 : 1.6) : 0;
       } else {
-        if (moving && this.speed > 0.2) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
+        if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
+        else if (this.state === 'air' && this.gliding) this.anim = 'glide';
         else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
@@ -326,7 +472,7 @@ export class Player {
         }
       }
       const ax = p.x + Math.sin(this.yaw) * 1.5, az = p.z + Math.cos(this.yaw) * 1.5;
-      this.steepAhead = this.state === 'ground' && onTerrain && w.heightAt(ax, az) > p.y + 0.5 && w.steepAt(ax, az) < STEEP_ENTER;
+      this.steepAhead = this.state === 'ground' && (this.pushTime > 0.05 || (onTerrain && w.terrainAt(ax, az) > p.y + 0.5 && w.terrainSteepAt(ax, az) < STEEP_ENTER));
     }
 
     const kb = 1 - Math.exp(-dt * 8);

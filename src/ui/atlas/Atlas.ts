@@ -5,7 +5,14 @@ import { AtlasPainter, PAPER, REGION, ROSE } from './paint';
 import { KINDS, REGIONS, collectSites, collectTrails, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
 
 /** A treasure chest as the atlas needs it. Unopened chests are drawn as "?". */
-export interface AtlasChest { id: string; name: string; x: number; z: number; opened: boolean }
+export interface AtlasChest {
+  id: string;
+  /** Where it is, as a phrase: "老栈桥的尽头". */
+  place: string;
+  x: number; z: number; opened: boolean;
+  /** Not on the map yet (the player has no treasure map), but still counted. */
+  hidden?: boolean;
+}
 export interface AtlasPlayer { x: number; z: number; yaw: number; camYaw: number }
 export interface AtlasOptions {
   /** Phone or tablet: smaller painting, touch hints. */
@@ -62,6 +69,7 @@ export class Atlas {
   private ladders: { x: number; z: number; ang: number }[] = [];
   private chests: AtlasSite[] = [];
   private chestKey = '';
+  private chestCount = [0, 0];
   private seen = new Set<string>();
   private goal: { id: string; name: string; x: number; z: number } | null = null;
   private cw = 0; private ch = 0; private dpr = 1;
@@ -245,10 +253,11 @@ export class Atlas {
 
   private refreshChests(): void {
     const list = this.chestSource?.() ?? [];
-    const key = list.map((c) => `${c.id}${c.opened ? 1 : 0}`).join(',');
+    const key = list.map((c) => `${c.id}${c.opened ? 1 : 0}${c.hidden ? 'h' : ''}`).join(',');
     if (key === this.chestKey) return;
     this.chestKey = key;
-    this.chests = list.map((c) => ({ id: `chest-${c.id}`, name: c.opened ? `${c.name}的宝箱` : '没打开的宝箱', kind: c.opened ? 'chestOpen' : 'chest', x: c.x, z: c.z, rank: 3, blurb: c.opened ? '已经打开过了' : `藏在${c.name}附近，去找找看` }));
+    this.chests = list.filter((c) => !c.hidden).map((c) => ({ id: `chest-${c.id}`, name: c.opened ? '打开过的宝箱' : '没打开的宝箱', kind: c.opened ? 'chestOpen' : 'chest', x: c.x, z: c.z, rank: 3, blurb: c.opened ? `在${c.place}，里面的东西已经拿走了` : `藏在${c.place}，去找找看` }));
+    this.chestCount = [list.filter((c) => c.opened).length, list.length];
     if (this.selected?.kind.startsWith('chest')) this.selected = this.chests.find((c) => c.id === this.selected!.id) ?? null;
     if (this.goal?.id.startsWith('chest-') && !this.chests.some((c) => c.id === this.goal!.id && c.kind === 'chest')) this.setGoal(null);
     this.dirty = true;
@@ -664,8 +673,7 @@ export class Atlas {
 
   private progressText(): string {
     const total = this.sites.length, seen = this.sites.filter((s) => this.seen.has(s.id)).length;
-    const chests = this.chestSource?.() ?? [];
-    return `已到访 ${seen} / ${total} 处` + (chests.length ? ` · 宝箱 ${chests.filter((c) => c.opened).length} / ${chests.length}` : '');
+    return `已到访 ${seen} / ${total} 处` + (this.chestCount[1] ? ` · 宝箱 ${this.chestCount[0]} / ${this.chestCount[1]}` : '');
   }
 
   // ------------------------------------------------------------------ drawing: what moves

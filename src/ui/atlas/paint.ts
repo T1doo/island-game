@@ -20,6 +20,8 @@ export class AtlasPainter {
   private g: CanvasRenderingContext2D;
   private W: number; private H: number;
   private stage = 0;                  // 0 wash, 1 ink, 2 trees, 3 rose
+  /** How long the ink pass held the main thread (for the tests). */
+  inkMs = 0;
   private rowsDone = 0;
   private lines: ChartLines | null = null;
   /** Set when there is no worker: the wash is then done here, in slices. */
@@ -74,7 +76,7 @@ export class AtlasPainter {
         this.progress = 0.85 * (this.rowsDone / this.H);
         if (!this.lines) { if (w) continue; return false; }          // still waiting for the worker
         this.stage = 1;
-      } else if (this.stage === 1) { this.ink(this.lines!); this.lines = null; this.stage = 2; this.progress = 0.88; }
+      } else if (this.stage === 1) { const t = performance.now(); this.ink(this.lines!); this.inkMs = performance.now() - t; this.lines = null; this.stage = 2; this.progress = 0.88; }
       else if (this.stage === 2) {
         if (this.plant(500)) this.stage = 3;
         this.progress = 0.88 + 0.11 * (this.treeAt / Math.max(1, this.trees.length));

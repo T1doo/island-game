@@ -7,6 +7,8 @@ interface SolidInst { shape: SolidShape; x: number; y: number; z: number; cos: n
 
 /** How high the player steps up without jumping. */
 export const STEP = 0.5;
+/** Tops at or above this are pillars (trunks, posts): never stood on, never climbed over. */
+const PILLAR = 1e3;
 
 export interface Platform { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
 
@@ -146,9 +148,19 @@ export class World {
     return this.zones[j * s + i];
   }
 
-  /** Walkable ground: terrain, or the top of a platform, rock or log when the feet are near/above it. */
+  /** Like normalAt, on the bare heightfield. */
+  terrainNormalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    const e = 0.8;
+    out.set(this.terrainAt(x - e, z) - this.terrainAt(x + e, z), 2 * e, this.terrainAt(x, z - e) - this.terrainAt(x, z + e));
+    return out.normalize();
+  }
+
+  /**
+   * Walkable ground for a body on its feet: terrain, or the top of a platform, rock or log when the feet are
+   * near/above it. A rock that stands more than a step above the feet is not ground yet: it has to be climbed.
+   */
   groundAt(x: number, z: number, feetY: number): number {
-    let g = this.heightAt(x, z);
+    let g = this.terrainAt(x, z);
     for (const p of this.platforms) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
     }
@@ -216,18 +228,25 @@ export class World {
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }
 
+  /** Slope of the bare heightfield, without rocks: 1 = flat, 0 = vertical. */
+  terrainSteepAt(x: number, z: number): number {
+    const e = 1.0;
+    const dx = this.terrainAt(x + e, z) - this.terrainAt(x - e, z), dz = this.terrainAt(x, z + e) - this.terrainAt(x, z - e);
+    return (2 * e) / Math.hypot(dx, 2 * e, dz);
+  }
+
   /** Water surface height at a point, or -Infinity when there is no water body there. */
   waterAt(x: number, z: number, time: number): number {
     for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
-    const ground = this.heightAt(x, z);
+    const ground = this.terrainAt(x, z);      // the sea runs around and under rocks
     if (ground > 1.5) return -Infinity;
     return seaHeight(x, z, time, this.waveAtten(x, z, ground));
   }
 
-  waveAtten(x: number, z: number, ground = this.heightAt(x, z)): number {
+  waveAtten(x: number, z: number, ground = this.terrainAt(x, z)): number {
     const depth = -ground;
     const d = Math.min(1, Math.max(0.05, depth / 7));
     return d * this.exposureAt(x, z);
@@ -293,46 +312,93 @@ export class World {
     return Math.max(this.heightAt(x, z), this.solidTopAt(x, z, true));
   }
 
-  private wallAt(x: number, z: number, feetY: number): boolean {
+  /** What a climber holds on to: terrain or the top of a rock, log or root, whichever is higher. Trunks and posts do not count. */
+  climbAt(x: number, z: number): number {
+    let g = this.terrainAt(x, z);
+    const list = this.solidGrid.get(this.key(x, z));
+    if (list) for (const s of list) {
+      const t = this.topOf(s, x, z);
+      if (t > g && t < PILLAR) g = t;
+    }
+    return g;
+  }
+
+  /** Like normalAt, on the climbing surface. */
+  climbNormalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    const e = 0.8;
+    out.set(this.climbAt(x - e, z) - this.climbAt(x + e, z), 2 * e, this.climbAt(x, z - e) - this.climbAt(x, z + e));
+    return out.normalize();
+  }
+
+  /** Like steepAt, on the climbing surface, measured over `e` metres each way. */
+  climbSteepAt(x: number, z: number, e: number): number {
+    const dx = this.climbAt(x + e, z) - this.climbAt(x - e, z), dz = this.climbAt(x, z + e) - this.climbAt(x, z - e);
+    return (2 * e) / Math.hypot(dx, 2 * e, dz);
+  }
+
+  /** True when a standing body of this radius would be stopped here by something higher than a step. */
+  blocked(x: number, z: number, radius: number, feetY: number): boolean {
+    const R = World.RING;
+    for (let k = 0; k < R.length; k += 2) if (this.wallAt(x + R[k] * radius, z + R[k + 1] * radius, feetY)) return true;
+    return false;
+  }
+
+  private rockHit = -Infinity;
+
+  private wallAt(x: number, z: number, feetY: number, climbing = false): boolean {
     const blocks = this.blockGrid.get(this.key(x, z));
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > feetY + STEP && b.y0 < feetY + HEAD && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
     }
-    const top = this.solidTopAt(x, z);
-    return top > feetY + STEP && top > this.heightAt(x, z) + 0.25;
+    const list = this.solidGrid.get(this.key(x, z));
+    if (!list) return false;
+    // a step up from the feet, or from the terrain there when that is higher (on a slope the ground itself rises that much)
+    const floor = Math.max(feetY, this.terrainAt(x, z)) + STEP;
+    let hit = false;
+    for (const s of list) {
+      const t = this.topOf(s, x, z);
+      if (t > floor && (!climbing || t >= PILLAR)) { hit = true; if (s.shape.rock && t > this.rockHit) this.rockHit = t; }
+    }
+    return hit;
   }
 
   /**
    * Keep a body of the given radius out of anything that stands more than a step above its feet.
    * Slides along the obstacle; falls back to the previous position when squeezed between two.
+   * A climber (`climbing`) is only stopped by trunks, posts and buildings: rocks, logs and roots are part of what is climbed.
+   * Returns the top of the highest rock that stopped it, or -Infinity.
    */
-  resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number): void {
-    if (!this.solidGrid.size && !this.blockGrid.size) return;
+  resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
+    this.rockHit = -Infinity;
+    if (!this.solidGrid.size && !this.blockGrid.size) return -Infinity;
     const R = World.RING;
-    for (let iter = 0; iter < 8; iter++) {
+    for (let iter = 0; iter < 14; iter++) {
       let px = 0, pz = 0, hit = false;
       for (let k = 0; k < R.length; k += 2) {
-        if (this.wallAt(pos.x + R[k] * radius, pos.z + R[k + 1] * radius, feetY)) { px -= R[k]; pz -= R[k + 1]; hit = true; }
+        if (this.wallAt(pos.x + R[k] * radius, pos.z + R[k + 1] * radius, feetY, climbing)) { px -= R[k]; pz -= R[k + 1]; hit = true; }
       }
-      if (!hit) return;
+      if (!hit) return this.rockHit;
       const len = Math.hypot(px, pz);
       if (len < 0.2) break;
-      pos.x += (px / len) * 0.05; pos.z += (pz / len) * 0.05;
+      pos.x += (px / len) * 0.025; pos.z += (pz / len) * 0.025;
     }
+    const rock = this.rockHit;
     // still inside something: only step back if that actually frees us (never trap a player who started inside)
     let free = true;
-    for (let k = 0; k < R.length && free; k += 2) free = !this.wallAt(prevX + R[k] * radius, prevZ + R[k + 1] * radius, feetY);
-    if (free) { pos.x = prevX; pos.z = prevZ; return; }
+    for (let k = 0; k < R.length && free; k += 2) free = !this.wallAt(prevX + R[k] * radius, prevZ + R[k + 1] * radius, feetY, climbing);
+    if (free) { pos.x = prevX; pos.z = prevZ; return rock; }
     // already inside something (let go of a trunk, respawned in a rock): ease straight out of it
     const list = this.solidGrid.get(this.key(pos.x, pos.z));
     if (list) for (const s of list) {
-      if (this.topOf(s, pos.x, pos.z) <= feetY + STEP) continue;
+      const t = this.topOf(s, pos.x, pos.z);
+      if (t <= feetY + STEP || (climbing && t < PILLAR)) continue;
       let dx = pos.x - s.x, dz = pos.z - s.z;
       const l = Math.hypot(dx, dz);
       if (l < 1e-3) { dx = 1; dz = 0; } else { dx /= l; dz /= l; }
       pos.x += dx * 0.12; pos.z += dz * 0.12;
-      return;
+      break;
     }
+    return rock;
   }
 
   /** Push a circle out of static colliders (tree trunks, boulders). Mutates pos. */

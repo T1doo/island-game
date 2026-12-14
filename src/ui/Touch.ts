@@ -57,6 +57,10 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
+  [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
+  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'],
+  [/按 Tab，/g, '点右上角的齿轮，'],
   [/W S 上下/g, '摇杆上下'], [/A D 绕/g, '左右推绕'], [/W A S D 移动/g, '摇杆移动'], [/W A S D/g, '摇杆'],
   [/空格 ?/g, '点「跳」'], [/按移动键/g, '推摇杆'], [/松开 C /g, '松开「潜」'], [/按住 C /g, '按住「潜」'],
   [/Shift ?/g, '点「跑」'], [/按 [0-9] /g, '点「动作」'], [/按 E /g, '点互动键'], [/鼠标/g, '滑动屏幕'], [/滚轮/g, '双指捏合'],
@@ -141,8 +145,8 @@ export class TouchControls {
     const st = () => this.ctx.state;
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
-      label: () => (st() === 'swim' ? '潜' : st() === 'wall' ? '松手' : st() === 'tree' ? '跳下' : st() === 'pose' ? '起身' : '跳'),
-      code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' ? 'hold' : 'tap'),
+      label: () => (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'wall' || st() === 'zip' ? '松手' : st() === 'tree' ? '跳下' : st() === 'pose' ? '起身' : '跳'),
+      code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' ? 'hold' : 'tap'),
     }, 'primary');
     this.add({ id: 'sprint', icon: ICON.run, label: () => (st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle' }, 'a');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
