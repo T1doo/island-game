@@ -218,7 +218,7 @@ export class Player {
       }
     } else if (this.state === 'fly') {
       // jetpack: camera-relative flight, space up, C down
-      const rise = this.frozen ? 0 : (input.down('Space') ? 1 : 0) - (input.down('KeyC') || input.down('ControlLeft') ? 1 : 0);
+      const rise = this.frozen ? 0 : (input.down('Space') ? 1 : 0) - (input.down('KeyC') ? 1 : 0);
       const top = sprint ? FLY_FAST : FLY, k = 1 - Math.exp(-dt * (moving ? 2.6 : 3.4));
       this.vel.x += (this.move.x * (moving ? top : 0) - this.vel.x) * k;
       this.vel.z += (this.move.z * (moving ? top : 0) - this.vel.z) * k;
@@ -384,7 +384,7 @@ export class Player {
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
       const water2 = w.waterAt(p.x, p.z, time);
       if (this.state === 'swim') {
-        const diving = !this.frozen && (input.down('KeyC') || input.down('ControlLeft'));
+        const diving = !this.frozen && input.down('KeyC');
         const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
         this.dive = THREE.MathUtils.clamp(this.dive + (diving ? 2.6 : -2.2) * dt, 0, Math.min(6, maxDive));
         const targetOffset = moving ? 0.78 : 1.15;
