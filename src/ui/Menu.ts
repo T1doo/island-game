@@ -8,6 +8,8 @@ export interface MenuActions {
   resume(): void;
   respawn(): void;
   setHour(h: number): void;
+  /** Present on devices that can go full screen from a button. */
+  fullscreen?: { isOn(): boolean; toggle(): void };
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -51,6 +53,8 @@ export function segmented<T extends string | number>(parent: HTMLElement, option
 export class Menu {
   readonly el: HTMLElement;
   isOpen = false;
+  /** True when the game is played with on-screen controls: pages describe those instead of keys. */
+  touch = false;
   onOpen: () => void = () => {};
   onClose: () => void = () => {};
   private tabsEl: HTMLElement;
@@ -148,7 +152,7 @@ export class Menu {
 
   private buildPlay(c: HTMLElement): void {
     const d = this.settings.data;
-    this.toggle(row(c, '自动攀爬', '走到岩壁上就自动抓住往上爬。关掉以后要按 E 才会抓住，否则会滑下来。'), 'autoClimb');
+    this.toggle(row(c, '自动攀爬', `走到岩壁上就自动抓住往上爬。关掉以后要${this.touch ? '点互动键' : '按 E '}才会抓住，否则会滑下来。`), 'autoClimb');
     segmented<number>(row(c, '一天有多长', '游戏里从日出到下一个日出要多少分钟。'), [[10, '10 分钟'], [20, '20 分钟'], [40, '40 分钟'], [0, '时间静止']], d.dayMinutes, (v) => this.settings.set('dayMinutes', v));
     const hours = row(c, '现在想看', '直接跳到一天里的某个时刻。');
     const g = el('div', 'seg plain');
@@ -169,22 +173,50 @@ export class Menu {
     const d = this.settings.data;
     segmented<Quality>(row(c, '画质', '“自动”会根据帧率自己调整清晰度和草木数量。'), [['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精细']], d.quality, (v) => this.settings.set('quality', v));
     this.slider(row(c, '视野', '越大看到的范围越广。'), 'fov', 45, 80, 1, (v) => `${v}°`);
-    this.toggle(row(c, '显示操作提示'), 'showHelp');
+    if (!this.touch) this.toggle(row(c, '显示操作提示'), 'showHelp');
     this.toggle(row(c, '显示帧率'), 'showFps');
+    if (this.touch) {
+      const fs = this.actions.fullscreen;
+      if (fs) {
+        const b = el('button', 'menu-button', fs.isOn() ? '退出全屏' : '进入全屏');
+        b.type = 'button';
+        b.addEventListener('click', () => { fs.toggle(); setTimeout(() => { b.textContent = fs.isOn() ? '退出全屏' : '进入全屏'; }, 400); });
+        row(c, '全屏', '占满整个屏幕，并自动转成横屏。').append(b);
+      } else {
+        row(c, '想要全屏？', '用 Safari 打开，点“分享”再选“添加到主屏幕”，以后从桌面图标进来就是全屏。');
+      }
+    }
   }
 
   private buildKeys(c: HTMLElement): void {
+    if (this.touch) { this.buildTouchGuide(c); return; }
     this.slider(row(c, '鼠标灵敏度'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`);
     this.toggle(row(c, '反转上下视角', '打开后，鼠标往前推是低头。'), 'invertY');
     const keys = el('div', 'menu-keys');
     const list: [string[], string][] = [
       [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 松手'], [['E'], '互动：爬树、摘果子、坐下'],
-      [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['B'], '跳舞，再按换一种'], [['C'], '游泳时下潜'], [['M'], '大地图'], [['T'], '加快时间'], [['Tab'], '打开这个手册'],
+      [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['B'], '跳舞，再按换一种'], [['1'], '敲开椰子喝椰汁'], [['2'], '吃香蕉'], [['C'], '游泳时下潜'], [['M'], '大地图'], [['T'], '加快时间'], [['Tab'], '打开这个手册'],
     ];
     for (const [ks, text] of list) {
       const item = el('div', 'menu-key');
       for (const k of ks) item.append(el('span', k.length > 1 ? 'key wide' : 'key', k));
       item.append(el('span', '', text));
+      keys.append(item);
+    }
+    c.append(keys);
+  }
+
+  private buildTouchGuide(c: HTMLElement): void {
+    this.slider(row(c, '视角灵敏度', '手指滑动屏幕时镜头转得多快。'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`);
+    this.toggle(row(c, '反转上下视角', '打开后，手指往上滑是低头。'), 'invertY');
+    const keys = el('div', 'menu-keys');
+    const list: [string, string][] = [
+      ['摇杆', '左手拇指：推一点慢走，推到底正常走'], ['滑动', '右边屏幕滑动：转动视角'], ['捏合', '两根手指捏合：镜头远近'], ['跳', '跳跃；攀爬时松手，水里按住下潜'],
+      ['跑', '点一下开始奔跑，再点一下停'], ['互动', '出现时点它：爬树、摘果子、坐下'], ['动作', '坐下、躺下、挥手、跳舞，喝椰子、吃香蕉'], ['地图', '点右上角小地图放大或缩小'],
+    ];
+    for (const [k, text] of list) {
+      const item = el('div', 'menu-key');
+      item.append(el('span', 'key wide', k), el('span', '', text));
       keys.append(item);
     }
     c.append(keys);

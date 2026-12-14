@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { Player } from '../player/Player';
 import type { Props } from '../world/Props';
@@ -19,8 +20,12 @@ export class Interact {
   readonly bag = { coconut: 0, banana: 0 };
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
-  /** A dance started or changed; gets its name. */
-  onDance: (name: string) => void = () => {};
+  /** Called with a short message that is not a pick-up (finished a snack…). */
+  onSay: (text: string) => void = () => {};
+  /** Called to play a sound effect: name of a one-shot, volume, playback rate. */
+  onSound: (name: string, volume: number, rate: number) => void = () => {};
+  private meal: { item: THREE.Object3D; cues: { at: number; fn: () => void }[]; end: number } | null = null;
+  private items: Record<string, THREE.Object3D> = {};
 
   constructor(private player: Player, private world: World, private trees: Trees, private props: Props) {}
 
@@ -29,6 +34,7 @@ export class Interact {
     let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null;
     const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
     this.trees.update(time);
+    this.serve(time);
 
     if (p.state === 'tree' && p.tree) {
       const t = p.tree as Tree;
@@ -74,11 +80,16 @@ export class Interact {
         if (input.hit('KeyZ')) p.startPose('sit', { align: 0.6 });
         else if (input.hit('KeyX')) p.startPose('lie', { align: 1 });
         else if (input.hit('KeyV')) p.startPose('wave', { duration: 2.4 });
-        else if (input.hit('KeyB')) { p.startPose('dance'); this.onDance(p.character.danceName); }
-      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.onDance(p.character.nextDance());     // B again: the next dance
+        else if (input.hit('KeyB')) { p.startPose('dance'); this.sayDance(p.character.danceName); }
+        else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut', time);
+        else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana', time);
+      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
     }
+    if (this.meal) hint = '';
     this.prompt = prompt; this.hint = hint;
   }
+
+  private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
 
   private pick(t: Tree, what: 'coconut' | 'banana', time: number): void {
     if (t.fruit <= 0) return;
@@ -86,6 +97,89 @@ export class Interact {
     if (!t.regrowAt) t.regrowAt = time + 90;
     this.bag[what]++;
     this.player.gesture(what === 'coconut' ? 'pick' : 'wave', what === 'coconut' ? 1.0 : 0.7);
-    this.onNotice(what === 'coconut' ? '椰子 +1' : '香蕉 +1');
+    this.onNotice(what === 'coconut' ? '椰子 +1 · 按 1 敲开喝' : '香蕉 +1 · 按 2 吃掉');
+  }
+
+  // ---------------------------------------------------------------- snacks
+  private item(name: 'coconut' | 'coconutOpen' | 'banana'): THREE.Object3D {
+    if (this.items[name]) return this.items[name];
+    const g = new THREE.Group();
+    const mat = (color: number, rough = 0.8) => new THREE.MeshStandardMaterial({ color, roughness: rough });
+    if (name === 'banana') {
+      const peel = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.019, 8, 14, 1.7), mat(0xf4cf3a, 0.6));
+      peel.rotation.z = -0.85;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), mat(0x4a3a1e));
+      tip.position.set(Math.cos(0.85) * 0.085, Math.sin(0.85) * 0.085, 0);
+      g.add(peel, tip);
+    } else if (name === 'coconut') {
+      const nut = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), mat(0x6b4a2f, 0.95));
+      nut.scale.set(1, 1.12, 1);
+      g.add(nut);
+    } else {                                   // half shell with white flesh
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x6b4a2f, 0.95));
+      const flesh = new THREE.Mesh(new THREE.SphereGeometry(0.076, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xfaf6ea, roughness: 0.5, side: THREE.BackSide }));
+      const rim = new THREE.Mesh(new THREE.RingGeometry(0.074, 0.085, 16), mat(0xfaf6ea, 0.5));
+      rim.rotation.x = -Math.PI / 2;
+      g.add(shell, flesh, rim);
+    }
+    g.traverse((o) => { o.castShadow = true; });
+    return (this.items[name] = g);
+  }
+
+  private hold(name: 'coconut' | 'coconutOpen' | 'banana', hand: 'handR' | 'handL'): THREE.Object3D {
+    const c = this.player.character, obj = this.item(name);
+    if (this.meal?.item && this.meal.item !== obj) c.detach(this.meal.item);
+    c.attach(obj, hand);
+    // bones carry the scale of the rig: keep the item at its real size, sitting in the palm
+    // (hand bones: fingers along +Y, palm facing -X on the right hand and +X on the left)
+    const s = new THREE.Vector3(1, 1, 1);
+    obj.parent?.getWorldScale(s);
+    const k = 1 / (s.x || 1), side = hand === 'handR' ? -1 : 1;
+    obj.scale.setScalar(k);
+    obj.position.set(side * (name === 'banana' ? 0.035 : 0.075) * k, 0.085 * k, 0.005 * k);
+    obj.rotation.set(0, 0, name === 'coconutOpen' ? -side * Math.PI / 2 : 0);      // the open half faces the mouth
+    return obj;
+  }
+
+  /** Eat a banana, or knock a coconut open and drink it. Just for the fun of it: there are no hunger stats. */
+  private eat(what: 'coconut' | 'banana', time: number): void {
+    const p = this.player, c = p.character;
+    if (this.meal || this.bag[what] <= 0) { if (!this.meal) this.onSay(what === 'coconut' ? '还没有椰子：爬到椰子树顶去摘' : '还没有香蕉：去香蕉树下摘'); return; }
+    this.bag[what]--;
+    const bite = c.duration('eat') || 1.3, eatLen = bite < 1.6 ? bite * 2 : bite;      // short clips play twice
+    const cues: { at: number; fn: () => void }[] = [];
+    let end: number;
+    if (what === 'banana') {
+      const item = this.hold('banana', 'handL');
+      p.gesture('eat', eatLen);
+      for (const u of [0.3, 0.5, 0.7]) cues.push({ at: time + eatLen * u, fn: () => this.onSound('step_grass', 0.5, 1.5) });
+      end = time + eatLen;
+      cues.push({ at: end - 0.05, fn: () => this.onSay(pickOne(['香蕉真甜', '软软糯糯，好吃', '吃了一根香蕉'])) });
+      this.meal = { item, cues, end };
+    } else {
+      const knock = THREE.MathUtils.clamp(c.duration('chop') || 1.1, 0.9, 1.5);
+      const item = this.hold('coconut', 'handR');
+      p.gesture('chop', knock + eatLen);
+      for (const u of [0.4, 0.8]) cues.push({ at: time + knock * u, fn: () => { this.onSound('step_wood', 0.9, 0.75); this.onSound('step_rock', 0.5, 1.2); } });
+      cues.push({ at: time + knock, fn: () => { if (this.meal) this.meal.item = this.hold('coconutOpen', 'handL'); p.gesture('eat', eatLen); this.onSound('pop', 0.5, 0.7); } });
+      for (const u of [0.35, 0.55, 0.75]) cues.push({ at: time + knock + eatLen * u, fn: () => this.onSound('bubbles', 0.35, 1.9) });
+      end = time + knock + eatLen;
+      cues.push({ at: end - 0.05, fn: () => this.onSay(pickOne(['椰子汁清甜解渴', '咕咚咕咚，真凉快', '喝完一个椰子'])) });
+      this.meal = { item, cues, end };
+    }
+  }
+
+  private serve(time: number): void {
+    const m = this.meal;
+    if (!m) return;
+    const p = this.player;
+    const interrupted = p.state !== 'ground' || p.sliding;
+    while (!interrupted && m.cues.length && m.cues[0].at <= time) m.cues.shift()!.fn();
+    if (interrupted || time >= m.end) {
+      p.character.detach(this.meal!.item);
+      this.meal = null;
+    }
   }
 }
+
+const pickOne = (a: string[]) => a[Math.floor(Math.random() * a.length)];

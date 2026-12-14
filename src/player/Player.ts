@@ -8,6 +8,8 @@ const JUMP_V = 7.4;
 const WALK = 4.6, SPRINT = 8.0, SWIM = 2.7, SWIM_FAST = 4.3;
 const CLIMB = 2.1;            // metres per second along a rock face
 const RADIUS = 0.3;
+/** Where a climber touches the rock: [sideways metres, fraction of body height] for feet, knees, hips, chest, hands, head. */
+const BODY = [-0.42, 0.12, 0.42, 0.12, -0.5, 0.35, 0.5, 0.35, 0, 0.55, 0, 0.78, -0.4, 1.0, 0.4, 1.0, 0, 1.05];
 /** Terrain steeper than this (see World.steepAt) cannot be walked, only climbed. About 44 degrees. */
 export const STEEP_ENTER = 0.72, STEEP_EXIT = 0.78;
 const TREE_CLIMB = 1.6;
@@ -70,6 +72,7 @@ export class Player {
   private normal = new THREE.Vector3();
   private slopeF = 0; private slopeS = 0;
   private offset = 0;
+  private out = new THREE.Vector3(0, 1, 0);
   private move = new THREE.Vector3();
   private tmp = new THREE.Vector3();
   /** set by Game for scripted screenshots / tests */
@@ -120,8 +123,8 @@ export class Player {
     // ---- desired direction (camera relative)
     let ix = 0, iz = 0, sprint = false, jump = false;
     if (!this.frozen) {
-      ix = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-      iz = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      ix = THREE.MathUtils.clamp(input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + input.stickX, -1, 1);
+      iz = THREE.MathUtils.clamp(input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY, -1, 1);
       sprint = input.down('ShiftLeft') || input.down('ShiftRight');
       jump = input.hit('Space');
     }
@@ -133,6 +136,8 @@ export class Player {
     this.gestureTime = Math.max(0, this.gestureTime - dt);
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; this.move.set(0, 0, 0); }
     const moving = this.move.lengthSq() > 0.001;
+    // a joystick pushed part of the way walks slower; keys always count as a full push
+    const push = this.autoMove ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
     if (moving) this.move.normalize();
     const wasSliding = this.sliding;
     this.sliding = false;
@@ -213,6 +218,7 @@ export class Player {
           if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
         }
       }
+      maxSpeed *= push;
       const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
       if (slide) {           // too steep to stand on and not holding on: no footing, slide to the bottom
         const nl = Math.hypot(this.normal.x, this.normal.z) || 1, dx = this.normal.x / nl, dz = this.normal.z / nl;
@@ -275,8 +281,20 @@ export class Player {
       };
       if (this.state === 'wall') {
         turn(Math.atan2(-this.normal.x, -this.normal.z), 8);            // face the rock
-        wantLean = (Math.PI / 2 - Math.acos(THREE.MathUtils.clamp(this.normal.y, 0, 1))) * 0.8;
-        wantOffset = 0.2;
+        // Lie along the rock as it really is under the body, not just at the feet: lean along the line from
+        // the feet to where the head will be, then back off until nothing under hands, knees or feet pokes through.
+        const fx3 = Math.sin(this.yaw), fz3 = Math.cos(this.yaw), H = this.character.height;
+        const lean0 = Math.PI / 2 - Math.acos(THREE.MathUtils.clamp(this.normal.y, 0, 1));
+        const reach = Math.sin(lean0) * H;
+        wantLean = THREE.MathUtils.clamp(Math.atan2(reach, w.heightAt(p.x + fx3 * reach, p.z + fz3 * reach) - p.y), 0, 1.25);
+        const sl = Math.sin(wantLean), cl = Math.cos(wantLean);
+        let poke = 0;
+        for (let k = 0; k < BODY.length; k += 2) {
+          const s = BODY[k], t = BODY[k + 1] * H, qx = p.x + fz3 * s + fx3 * sl * t, qz = p.z - fx3 * s + fz3 * sl * t;
+          poke = Math.max(poke, (w.heightAt(qx, qz) - (p.y + cl * t)) * sl);
+        }
+        wantOffset = 0.2 + Math.min(0.6, poke);
+        this.out.set(-fx3 * cl, sl, -fz3 * cl);
         this.anim = 'wall';
         animSpeed = moving ? (sprint ? 2.2 : 1.6) : 0;
       } else {
@@ -300,13 +318,13 @@ export class Player {
 
     const kb = 1 - Math.exp(-dt * 8);
     this.lean += (wantLean - this.lean) * kb;
-    this.offset += (wantOffset - this.offset) * kb;
+    this.offset += (wantOffset - this.offset) * (wantOffset > this.offset ? 1 - Math.exp(-dt * 22) : kb);
     this.slopeF += (THREE.MathUtils.clamp(slopeF, -1.3, 1.3) - this.slopeF) * (1 - Math.exp(-dt * 14));
     this.slopeS += (THREE.MathUtils.clamp(slopeS, -1.3, 1.3) - this.slopeS) * (1 - Math.exp(-dt * 14));
     const c = this.character;
     c.slopeFwd = this.slopeF; c.slopeSide = this.slopeS;
     // hanging on a rock face: lie along it, a hand's width off the surface
-    c.root.position.set(p.x + this.normal.x * this.offset, p.y + this.normal.y * this.offset * 0.5, p.z + this.normal.z * this.offset);
+    c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
     c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);

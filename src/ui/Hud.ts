@@ -40,6 +40,7 @@ export class Hud {
           <div><span class="key wide">鼠标</span> 转动视角　<span class="key wide">滚轮</span> 远近</div>
           <div><span class="key">E</span> 互动：爬树、摘果子、坐下</div>
           <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">V</span> 挥手　<span class="key">B</span> 跳舞</div>
+          <div><span class="key">1</span> 喝椰子　<span class="key">2</span> 吃香蕉</div>
           <div><span class="key">C</span> 游泳时下潜　<span class="key">M</span> 大地图</div>
           <div><span class="key wide">Tab</span> 设置　<span class="key">T</span> 加快时间</div>
         </div>
@@ -60,6 +61,8 @@ export class Hud {
     document.getElementById('hud-gear')!.addEventListener('click', () => this.onGear());
   }
 
+  /** Rewrites hint text before it is shown (phones name on-screen buttons instead of keys). */
+  hintFilter: (text: string) => string = (t) => t;
   /** Called when the settings button is clicked. */
   onGear: () => void = () => {};
   private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
@@ -67,7 +70,7 @@ export class Hud {
 
   /** Brief message above the prompt, e.g. after picking something up. */
   notify(text: string): void {
-    this.noticeEl.textContent = text;
+    this.noticeEl.textContent = this.hintFilter(text);
     this.noticeEl.classList.remove('show');
     void this.noticeEl.offsetWidth;           // restart the pop animation
     this.noticeEl.classList.add('show');
@@ -98,7 +101,7 @@ export class Hud {
       }
     }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toast.classList.remove('show'); }
-    const hint = s.hint;
+    const hint = this.hintFilter(s.hint);
     if (this.hint.textContent !== hint) { if (hint) this.hint.textContent = hint; this.hint.classList.toggle('show', !!hint); }
     const pt = s.prompt ? s.prompt.text : '';
     if (pt !== this.promptText) {
@@ -106,8 +109,8 @@ export class Hud {
       if (s.prompt) { document.getElementById('hud-prompt-key')!.textContent = s.prompt.key; document.getElementById('hud-prompt-text')!.textContent = pt; }
       this.promptEl.classList.toggle('show', !!pt);
     }
-    const bag = (s.bag.coconut ? `椰子 × ${s.bag.coconut}` : '') + (s.bag.coconut && s.bag.banana ? '　' : '') + (s.bag.banana ? `香蕉 × ${s.bag.banana}` : '');
-    if (bag !== this.bagText) { this.bagText = bag; this.bagEl.textContent = bag; this.bagEl.classList.toggle('show', !!bag); }
+    const bag = (s.bag.coconut ? `<span class="key small">1</span>椰子 × ${s.bag.coconut}` : '') + (s.bag.coconut && s.bag.banana ? '　' : '') + (s.bag.banana ? `<span class="key small">2</span>香蕉 × ${s.bag.banana}` : '');
+    if (bag !== this.bagText) { this.bagText = bag; this.bagEl.innerHTML = bag; this.bagEl.classList.toggle('show', !!bag); }
     if (this.noticeTimer > 0) { this.noticeTimer -= dt; if (this.noticeTimer <= 0) this.noticeEl.classList.remove('show'); }
 
     this.mapTimer -= dt;
