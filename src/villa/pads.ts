@@ -1,5 +1,6 @@
 import type { GameAssets } from '../core/Assets';
-import { VILLAS, toLocal } from './sites';
+import type { World } from '../world/World';
+import { VILLAS, toLocal, toWorld } from './sites';
 
 /**
  * Levels the ground under every villa before the terrain is built: the pad becomes flat, pool basins are dug out,
@@ -31,6 +32,18 @@ export function applyVillaPads(assets: GameAssets): void {
       for (const r of s.bare) {
         if (lx > r[0] - 0.4 && lx < r[2] + 0.4 && lz > r[1] - 0.4 && lz < r[3] + 0.4) { const o = (b * m + a) * 4; sp[o] = 0; sp[o + 1] = 255; sp[o + 2] = 0; break; }
       }
+    }
+  }
+}
+
+/** Keeps the baked trees, bushes and rocks off the pads. Call before the vegetation is placed. */
+export function clearVillaPads(world: World): void {
+  const step = 4, r = 3.6;
+  for (const s of VILLAS) {
+    const f = s.flat;
+    for (let lx = f[0] + 1; lx <= f[2] - 1 + 0.01; lx += step) for (let lz = f[1] + 1; lz <= f[3] - 1 + 0.01; lz += step) {
+      const [x, z] = toWorld(s, Math.min(lx, f[2] - 1), Math.min(lz, f[3] - 1));
+      world.keepClear(x, z, r);
     }
   }
 }

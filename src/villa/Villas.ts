@@ -13,7 +13,10 @@ interface PlayerLike {
   gesture?(anim: string, seconds: number): void;
   state?: string; frozen?: boolean; busy?: boolean;
 }
-interface InteractLike { prompt: { key: string; text: string } | null; providers?: ((player: never, time: number) => VillaOffer | null)[] }
+interface InteractLike {
+  providers: ((player: never, time: number) => VillaOffer | null | undefined | false)[];
+  overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[];
+}
 
 /** All villas: loading, lamps by time of day, doors, seats, camera clipping, and the sky reflected in their glass. */
 export class Villas {
@@ -25,9 +28,6 @@ export class Villas {
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private envHour = -99;
   private tmp = new THREE.Vector3();
-  private interactHost: InteractLike | null = null;
-  private player: PlayerLike | null = null;
-  private hooked = false;
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
 
@@ -47,24 +47,15 @@ export class Villas {
     } catch (e) { console.warn('villas', e); }
   }
 
-  /**
-   * Offer doors, seats and switches through the game's interaction prompt. Uses its provider list when it has one;
-   * otherwise `interact()` below shows the prompt and handles the key itself.
-   */
-  attach(interact: InteractLike, player: PlayerLike): void {
-    this.interactHost = interact; this.player = player;
-    if (interact.providers) { interact.providers.push(this.provider); this.hooked = true; }
-  }
-
-  /** Call right after the game's own interaction update. */
-  interact(input: { hit(code: string): boolean } | null): void {
-    const host = this.interactHost, p = this.player;
-    if (this.hooked || !host || !p) return;
-    if (host.prompt || (p.state !== 'ground' && p.state !== 'pose') || p.frozen || p.busy) return;
-    const offer = this.provider(p);
-    if (!offer) return;
-    host.prompt = { key: 'E', text: offer.text };
-    if (input?.hit('KeyE')) offer.act();
+  /** Offer doors, seats, switches and televisions through the game's interaction prompt. */
+  attach(interact: InteractLike, p: PlayerLike): void {
+    interact.providers.push(() => this.provider(p));
+    // the remote also works from the sofa
+    interact.overlays.push((offer) => {
+      if (p.state !== 'pose') return;
+      const o = this.provider(p);
+      if (o) offer(o.text, o.act);
+    });
   }
 
   update(dt: number, player: THREE.Vector3, hour: number, time = 0): void {

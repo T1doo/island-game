@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * PoseRig turns poses into bone rotations for a particular skeleton, and key-framed poses into AnimationClips.
  */
 export type V3 = [number, number, number];
-export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number; /** keep the index finger straight while the others close */ point?: boolean }
+export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number; /** keep the index finger straight while the others close */ point?: boolean; /** arms: which way the palm faces */ palm?: V3 }
 /** Where a foot stands, as an offset (metres) from where it is at rest; `out` turns the toes outwards, `heel` lifts the heel (radians). */
 export interface Foot { x?: number; y?: number; z?: number; out?: number; heel?: number; knee?: V3 }
 export type Hips = NonNullable<BodyPose['hips']>;
@@ -28,7 +28,7 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 
 export const mirrorPose = (p: BodyPose): BodyPose => {
   const mv = (v: V3): V3 => [-v[0], v[1], v[2]];
-  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip, point: l.point };
+  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip, point: l.point, palm: l.palm && mv(l.palm) };
   const ma = (v?: V3): V3 | undefined => v && [v[0], -v[1], -v[2]];
   return {
     hips: p.hips && { ...p.hips, x: -(p.hips.x ?? 0), yaw: -(p.hips.yaw ?? 0), roll: -(p.hips.roll ?? 0) },
@@ -92,7 +92,15 @@ export class PoseRig {
         fu.premultiply(new THREE.Quaternion().setFromAxisAngle(dU, ang * k));
       }
       const fl = new THREE.Quaternion().setFromUnitVectors(this.dir(lo, end).applyQuaternion(fu), dL).multiply(fu);
-      const fe = l.end ? new THREE.Quaternion().setFromUnitVectors(this.dir(end, tip).applyQuaternion(fl), vec(l.end)).multiply(fl) : fl;
+      const fe = l.end ? new THREE.Quaternion().setFromUnitVectors(this.dir(end, tip).applyQuaternion(fl), vec(l.end)).multiply(fl) : fl.clone();
+      if (l.palm) {
+        // turn the hand about its own length until the palm faces the given way (in the bone, the palm looks along +X on the left hand, -X on the right)
+        const axis = this.dir(end, tip).applyQuaternion(fe);
+        const cur = new THREE.Vector3(side === 'r' ? -1 : 1, 0, 0).applyQuaternion(this.bones.get(end)!.worldQ).applyQuaternion(fe);
+        const want = vec(l.palm);
+        cur.addScaledVector(axis, -cur.dot(axis)).normalize(); want.addScaledVector(axis, -want.dot(axis)).normalize();
+        fe.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, Math.atan2(new THREE.Vector3().crossVectors(cur, want).dot(axis), cur.dot(want))));
+      }
       F.set(up, fu); F.set(lo, fl); F.set(end, fe);
       if (l.grip !== undefined) {
         for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, l.point && name.startsWith('index') ? 0 : l.grip)); }
@@ -149,6 +157,9 @@ export class PoseRig {
     };
     return { hips, legL: leg('l', l), legR: leg('r', r) };
   }
+
+  /** Where a joint is in the rest pose (character space). */
+  at(name: string): V3 { return this.bones.get(name)!.worldP.toArray() as V3; }
 
   /**
    * Solve arms and legs so that wrists and ankles land on given points (character space, metres above the feet origin).
@@ -365,6 +376,57 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   };
   loop('cheer', 0.5, cheerA, cheerB);
 
+  // ---- pulled along by the rope gun: one arm stretched to the rope, the body trailing behind
+  const zipA: BodyPose = {
+    hips: { dy: -0.02, pitch: 0.14 }, spine: [-0.12, -0.14, 0], head: [-0.38, 0.05, 0],
+    armR: { upper: [-0.16, 0.86, 0.48], lower: [-0.04, 0.9, 0.44], grip: 1 },
+    armL: { upper: [0.45, -0.78, -0.3], lower: [0.32, -0.85, 0.12], grip: 0.4 },
+    legL: { upper: [0.1, -0.95, -0.22], lower: [0.03, -0.74, -0.67], end: [0, -0.85, 0.45] },
+    legR: { upper: [-0.08, -0.92, 0.3], lower: [-0.03, -0.8, -0.6], end: [0, -0.85, 0.45] },
+  };
+  const zipB: BodyPose = { ...zipA, legL: { upper: [0.1, -0.93, 0.2], lower: [0.03, -0.8, -0.6], end: [0, -0.85, 0.45] }, legR: { upper: [-0.08, -0.96, -0.16], lower: [-0.03, -0.76, -0.65], end: [0, -0.85, 0.45] } };
+  loop('zip', 0.9, zipA, zipB);
+
+  // ---- aiming the rope gun
+  const aimA: BodyPose = {
+    hips: { yaw: 0.18 }, spine: [-0.04, 0.2, 0], head: [-0.12, -0.3, 0],
+    armR: { upper: [-0.3, 0.32, 0.9], lower: [-0.04, 0.4, 0.92], grip: 1 },
+    armL: { upper: [0.3, -0.9, 0.1], lower: [0.0, -0.6, 0.8], grip: 0.5 },
+    legL: { upper: [0.12, -1, 0.1], lower: [0.04, -1, -0.1], end: [0.3, -0.02, 1] }, legR: { upper: [-0.12, -1, -0.08], lower: [-0.04, -1, -0.12], end: [-0.3, -0.02, 1] },
+  };
+  loop('aim', 2.4, aimA, { ...aimA, spine: [-0.05, 0.21, 0] });
+
+  // ---- under the paraglider: sitting in the harness, hands up on the brake lines
+  const glideA: BodyPose = {
+    hips: { dy: -0.04, pitch: -0.32 }, spine: [0.22, 0, 0], head: [0.06, 0, 0],
+    armL: { upper: [0.55, 0.5, 0.32], lower: [-0.2, 0.95, 0.1], grip: 1 }, armR: { upper: [-0.55, 0.5, 0.32], lower: [0.2, 0.95, 0.1], grip: 1 },
+    legL: { upper: [0.14, -0.42, 0.9], lower: [0.03, -0.93, 0.36], end: [0.05, -0.2, 1] },
+    legR: { upper: [-0.12, -0.5, 0.86], lower: [-0.03, -0.96, 0.26], end: [-0.05, -0.2, 1] },
+  };
+  const glideB: BodyPose = { ...glideA, spine: [0.24, 0.04, 0], head: [0.1, -0.08, 0], legL: { upper: [0.14, -0.5, 0.86], lower: [0.03, -0.96, 0.26], end: [0.05, -0.2, 1] }, legR: { upper: [-0.12, -0.42, 0.9], lower: [-0.03, -0.93, 0.36], end: [-0.05, -0.2, 1] } };
+  loop('glide', 3.2, glideA, glideB);
+
+  // ---- flying with the jetpack: hands on the controls at the hips, legs trailing
+  const flyA: BodyPose = {
+    hips: { pitch: 0.02 }, spine: [-0.1, 0, 0], head: [-0.34, 0, 0],
+    armL: { upper: [0.4, -0.86, -0.12], lower: [0.3, -0.72, 0.6], grip: 0.9 }, armR: { upper: [-0.4, -0.86, -0.12], lower: [-0.3, -0.72, 0.6], grip: 0.9 },
+    legL: { upper: [0.07, -0.99, 0.1], lower: [0.03, -0.9, -0.42], end: [0, -0.92, 0.38] },
+    legR: { upper: [-0.07, -0.97, 0.24], lower: [-0.03, -0.84, -0.54], end: [0, -0.92, 0.38] },
+  };
+  const flyB: BodyPose = { ...flyA, spine: [-0.08, 0.03, 0], legL: { upper: [0.07, -0.97, 0.22], lower: [0.03, -0.85, -0.52], end: [0, -0.92, 0.38] }, legR: { upper: [-0.07, -0.99, 0.12], lower: [-0.03, -0.9, -0.44], end: [0, -0.92, 0.38] } };
+  loop('fly', 1.8, flyA, flyB);
+
+  // ---- resting on a piton: leaning back in the rope, feet braced on the rock, one hand on the rope
+  const hangA: BodyPose = {
+    hips: { dy: -0.3, pitch: -0.42 }, spine: [0.2, 0.06, 0], head: [0.16, 0.2, 0],
+    armR: { upper: [-0.3, 0.5, 0.8], lower: [0.22, 0.86, 0.45], grip: 1 },
+    armL: { upper: [0.34, -0.72, 0.6], lower: [-0.1, -0.5, 0.86], grip: 0.3 },
+    legL: { upper: [0.2, 0.12, 0.97], lower: [0.03, -0.72, 0.69], end: [0.05, 0.6, 0.8] },
+    legR: { upper: [-0.22, -0.2, 0.95], lower: [-0.03, -0.5, 0.86], end: [-0.05, 0.6, 0.8] },
+  };
+  const hangB: BodyPose = { ...hangA, spine: [0.22, -0.1, 0], head: [0.1, -0.5, 0] };
+  out.push(rig.clip('hang', [hangA, hangB, hangA, hangA].map((pose, i) => ({ t: i * 2.6, pose }))));
+
   // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
   const crouch: BodyPose = {
     ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],
@@ -491,6 +553,70 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   out.push(rig.clip('dance_whirl', ([[0, swing(1)], [0.5, swing(-1)], [1.0, swing(1)], [1.5, swing(-1)], [1.9, windUp], [2.1, tuck],
     [2.24, turned(tuck, Q4)], [2.38, turned(tuck, 2 * Q4)], [2.52, turned(tuck, 3 * Q4)], [2.66, tuck], [2.85, star], [3.3, starB], [3.7, star], [4.0, swing(1)]] as [number, BodyPose][])
     .map(([t, pose]) => ({ t, pose })), { flow: true }));
+
+  // ---- eating and drinking, standing still. The fruit rides in a hand (see CUES below for which, and for the moments that matter).
+  {
+    const head = rig.at('Head'), mouth: V3 = [0, head[1] + 0.045, head[2] + 0.115], chest = H + 0.36;
+    const stand2 = rig.stance({ roll: 0.01 }, {}, {});
+    const rest = (s: number): Limb => ({ upper: [0.2 * s, -1, 0.02], lower: [0.1 * s, -1, 0.22], grip: 0.25 });
+    type Arm = { at: V3; bend: V3; end: V3; palm: V3; grip: number };
+    const make = (b: { legs?: ReturnType<PoseRig['stance']>; spine?: V3; head?: V3; L?: Arm; R?: Arm }): BodyPose => {
+      const pose: BodyPose = { ...(b.legs ?? stand2), spine: b.spine ?? [0, 0, 0], head: b.head ?? [0, 0, 0], armL: rest(1), armR: rest(-1) };
+      const to: Parameters<PoseRig['reach']>[1] = {};
+      if (b.L) { pose.armL = { upper: [0, -1, 0], lower: [0, -1, 0], end: b.L.end, palm: b.L.palm, grip: b.L.grip }; to.armL = { at: b.L.at, bend: b.L.bend }; }
+      if (b.R) { pose.armR = { upper: [0, -1, 0], lower: [0, -1, 0], end: b.R.end, palm: b.R.palm, grip: b.R.grip }; to.armR = { at: b.R.at, bend: b.R.bend }; }
+      return rig.reach(pose, to);
+    };
+    const keys = (name: string, steps: [number, BodyPose][], loop = true) => out.push(rig.clip(name, steps.map(([t, pose]) => ({ t, pose })), { flow: true, loop }));
+
+    // the left fist holds the banana upright in front of the chest: knuckles to the right, palm towards the body
+    const holdL = (y: number, z: number, x = 0.1): Arm => ({ at: [x, y, z], bend: [0.7, -0.7, -0.1], end: [-0.92, 0.3, 0.2], palm: [0, 0.1, -1], grip: 0.8 });
+    const atChest = holdL(chest, 0.3), atMouth = holdL(mouth[1] - 0.15, mouth[2] + 0.075, 0.095);
+
+    // peel: the right hand pinches the tip and pulls a strip down, three times, each on another side
+    const pinch = (dx: number, dz: number, down: number): Arm => ({
+      at: [-0.08 + dx - 0.06 * down, chest + 0.275 - 0.16 * down, 0.32 + dz + 0.05 * down * Math.sign(dz || 1)], bend: [-0.75, -0.6, -0.2],
+      end: [0.6, -0.78 - 0.1 * down, 0], palm: [0.3, -0.2, -0.9], grip: 0.55 + 0.25 * down,
+    });
+    const peel = (dx: number, dz: number, down: number, look: number): BodyPose => make({ spine: [0.06, 0, 0], head: [0.36, look, 0], L: atChest, R: pinch(dx, dz, down) });
+    keys('peel', [[0, peel(0, 0.03, 0, 0)], [0.2, peel(0, 0.05, 1, 0.03)], [0.34, peel(-0.02, 0, 0, 0)], [0.54, peel(-0.05, 0, 1, -0.05)],
+      [0.68, peel(0.01, -0.03, 0, 0)], [0.88, peel(0.02, -0.05, 1, 0.05)], [1.0, peel(0, 0.03, 0, 0)]]);
+
+    // bite: banana to the mouth, the head comes down to meet it, a bite, back to the chest, chew twice
+    const eat = (hand: Arm, nod: number, lean = 0): BodyPose => make({ spine: [0.03 + lean, 0, 0], head: [nod, 0, 0], L: hand });
+    const pulled = holdL(mouth[1] - 0.2, mouth[2] + 0.12, 0.1);
+    keys('bite', [[0, eat(atChest, 0.1)], [0.2, eat(holdL((chest + mouth[1] - 0.15) / 2, 0.33), 0.12)], [0.42, eat(atMouth, 0.2, 0.03)], [0.56, eat(atMouth, 0.3, 0.04)],
+      [0.68, eat(pulled, 0.06)], [0.92, eat(atChest, 0.04)], [1.04, eat(atChest, 0.15)], [1.16, eat(atChest, 0.05)], [1.28, eat(atChest, 0.15)], [1.4, eat(atChest, 0.1)]]);
+
+    // crack: the coconut in the right hand comes down hard on the raised left knee
+    const kneeUp2 = rig.stance({ dy: -0.07, x: -0.05, roll: -0.05, pitch: 0.1 }, { y: 0.2, z: 0.2, heel: 0.5 }, {});
+    const hit: V3 = [0.13, H - 0.3, 0.36];        // top of the left thigh, just above the knee
+    const strike = (lift: number, lean: number): BodyPose => make({
+      legs: kneeUp2, spine: [0.5 - 0.3 * lift + lean, 0.22 - 0.2 * lift, 0], head: [0.2 - 0.1 * lift, 0.1, 0],
+      R: { at: [hit[0] - 0.07 - 0.32 * lift, hit[1] + 0.19 + 0.62 * lift, hit[2] - 0.06 - 0.1 * lift], bend: [-0.8, 0.1 + 0.3 * lift, -0.6], end: [0.55, -0.45 + 0.9 * lift, 0.7], palm: [0.3, -0.95, 0.1], grip: 0.5 },
+      L: { at: [0.33, H - 0.16, 0.2], bend: [0.8, 0, -0.6], end: [0, -0.5, 0.85], palm: [-0.9, -0.3, 0], grip: 0.2 },
+    });
+    keys('crack', [[0, strike(0.75, 0)], [0.3, strike(1, -0.03)], [0.42, strike(0.55, 0)], [0.5, strike(0, 0.03)], [0.58, strike(0.12, 0)], [0.8, strike(0.55, 0)], [1.0, strike(0.75, 0)]]);
+
+    // drink: both hands lift the half shell to the lips, the head goes back while it empties, then down and a long breath out
+    const cup = (y: number, z: number, tip: number): { L: Arm; R: Arm } => ({
+      L: { at: [0.1, y, z], bend: [0.5, -0.85, -0.15], end: [-0.55, 0.45 + 0.4 * tip, 0.5 - 0.5 * tip], palm: [-0.8, 0.2 + 0.3 * tip, -0.5], grip: 0.35 },
+      R: { at: [-0.1, y, z], bend: [-0.5, -0.85, -0.15], end: [0.55, 0.45 + 0.4 * tip, 0.5 - 0.5 * tip], palm: [0.8, 0.2 + 0.3 * tip, -0.5], grip: 0.35 },
+    });
+    const sip = (y: number, z: number, tip: number, back: number, dy = 0): BodyPose =>
+      make({ legs: rig.stance({ dy, roll: 0.01 }, {}, {}), spine: [0.04 - 0.4 * back, 0, 0], head: [0.1 - 1.35 * back, 0, 0], ...cup(y, z, tip) });
+    const lipY = mouth[1] - 0.1, lipZ = mouth[2] + 0.085;
+    keys('drink', [[0, sip(chest, 0.3, 0, 0)], [0.4, sip((chest + lipY) / 2 + 0.03, 0.31, 0, -0.02)], [0.66, sip(lipY, lipZ, 0.15, 0)], [1.0, sip(lipY + 0.035, lipZ - 0.015, 0.6, 0.2)],
+      [1.25, sip(lipY + 0.05, lipZ - 0.03, 0.85, 0.3)], [1.5, sip(lipY + 0.06, lipZ - 0.035, 1, 0.35)], [1.76, sip(lipY + 0.06, lipZ - 0.035, 1, 0.36)],
+      [1.95, sip(chest + 0.06, 0.3, 0, 0.05)], [2.08, sip(chest, 0.3, 0, -0.06, -0.012)], [2.2, sip(chest, 0.3, 0, 0)]], false);
+
+    // toss: gather across the body, flick out to the right, let the arm fall
+    const fling = (at: V3, end: V3, grip: number, turn: number, bend: V3 = [-0.6, -0.7, -0.3]): BodyPose =>
+      make({ spine: [0.03, turn, 0], head: [0.05, turn * 1.6, 0], R: { at, bend, end, palm: [0.2, -0.3, -0.9], grip } });
+    keys('toss', [[0, fling([-0.06, chest, 0.28], [0.7, 0.2, 0.6], 0.7, 0)], [0.16, fling([0.1, chest + 0.06, 0.24], [0.9, 0.2, 0.3], 0.7, 0.2)],
+      [0.315, fling([-0.42, chest + 0.02, 0.3], [-0.75, 0.1, 0.65], 0.2, -0.22, [-0.3, -0.9, -0.3])], [0.45, fling([-0.62, chest - 0.2, 0.08], [-0.9, -0.35, 0.2], 0, -0.3, [-0.2, -0.9, -0.4])],
+      [0.7, make({ head: [0, -0.15, 0] })]], false);
+  }
   return out;
 }
 
@@ -499,3 +625,16 @@ export const DANCES: { clip: string; name: string }[] = [
   { clip: 'dance', name: '律动' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_ripple', name: '电流舞' },
   { clip: 'dance_shuffle', name: '曳步舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
 ];
+
+/**
+ * The moments that matter in the eating clips (seconds from the start of the clip), and the hand that holds the item:
+ * peel and bite hold the banana in the left hand, crack holds the coconut in the right, drink holds the half shell in
+ * the left with the right hand supporting it, toss throws from the right.
+ */
+export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; at: Record<string, number> }> = {
+  peel: { hand: 'handL', length: 1.0, at: { pull1: 0.2, pull2: 0.54, pull3: 0.88 } },
+  bite: { hand: 'handL', length: 1.4, at: { bite: 0.56, chew1: 1.04, chew2: 1.28 } },
+  crack: { hand: 'handR', length: 1.0, at: { impact: 0.5 } },
+  drink: { hand: 'handL', length: 2.2, at: { lips: 0.66, tipped: 1.5, lowered: 1.95, breath: 2.08 } },
+  toss: { hand: 'handR', length: 0.7, at: { release: 0.315 } },
+};

@@ -3,6 +3,9 @@
  * On-screen controls (src/ui/Touch.ts) feed the same state through `setKey`, `tap`, `stick`, `addLook` and
  * `addZoom`, so game code only ever asks about key codes.
  */
+/** Keys the browser keeps even while the game has the mouse. */
+const KEEP = new Set(['F5', 'F12']);
+
 export class Input {
   private keys = new Set<string>();
   private pressed = new Set<string>();
@@ -16,13 +19,28 @@ export class Input {
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
+      // While the mouse is captured every key belongs to the game: a held Ctrl, Alt or ⌘ must not turn J, D, S… into
+      // browser shortcuts (downloads, bookmark, save page). Reload and the developer tools stay available.
+      if (this.locked && !KEEP.has(e.code) && !(e.code === 'KeyR' && (e.ctrlKey || e.metaKey))) e.preventDefault();
+      // with the keyboard locked (full screen) the browser no longer frees the mouse on Esc by itself
+      if (e.code === 'Escape' && this.locked) document.exitPointerLock?.();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => {
+      if (this.locked && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();      // Alt alone opens the browser menu on some systems
+      this.keys.delete(e.code);
+    });
+    // In full screen, ask the browser to hand over its own shortcuts too (Ctrl+W, Ctrl+T… cannot be stopped any other way).
+    document.addEventListener('fullscreenchange', () => {
+      const kb = (navigator as Navigator & { keyboard?: { lock?: () => Promise<void>; unlock?: () => void } }).keyboard;
+      if (document.fullscreenElement) kb?.lock?.().catch(() => {}); else kb?.unlock?.();
+    });
     window.addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && this.locked) this.pressed.add('Mouse0');       // a click while looking around uses the tool in hand
       if (e.button === 0 && !this.locked) { this.dragging = true; el.requestPointerLock?.()?.catch?.(() => {}); }
     });
     window.addEventListener('mouseup', () => { this.dragging = false; });

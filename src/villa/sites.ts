@@ -40,13 +40,3 @@ export function toLocal(s: VillaSite, wx: number, wz: number): [number, number] 
 
 /** World height of a villa's ground floor. */
 export const floorY = (s: VillaSite): number => s.pad + s.floor;
-
-/** True where the baked plants must not grow: on a villa's pad. */
-export function villaCleared(x: number, z: number, margin = 1.5): boolean {
-  for (const s of VILLAS) {
-    if (Math.abs(x - s.x) > 60 || Math.abs(z - s.z) > 60) continue;
-    const [lx, lz] = toLocal(s, x, z), f = s.flat;
-    if (lx > f[0] - margin && lx < f[2] + margin && lz > f[1] - margin && lz < f[3] + margin) return true;
-  }
-  return false;
-}

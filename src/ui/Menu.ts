@@ -163,6 +163,13 @@ export class Menu {
       g.append(b);
     }
     hours.append(g);
+    const fs = this.actions.fullscreen;
+    if (fs && !this.touch) {
+      const b = el('button', 'menu-button', fs.isOn() ? '退出全屏' : '进入全屏');
+      b.type = 'button';
+      b.addEventListener('click', () => { fs.toggle(); setTimeout(() => { b.textContent = fs.isOn() ? '退出全屏' : '进入全屏'; }, 400); });
+      row(c, '全屏（F11）', '游戏里按键不会再触发浏览器的快捷键。全屏以后连 Ctrl+W、Ctrl+T 这类也归游戏，最不容易误触；长按 Esc 退出全屏。').append(b);
+    }
     const back = el('button', 'menu-button', '回到出生点');
     back.type = 'button';
     back.addEventListener('click', () => this.actions.respawn());
@@ -194,8 +201,8 @@ export class Menu {
     this.toggle(row(c, '反转上下视角', '打开后，鼠标往前推是低头。'), 'invertY');
     const keys = el('div', 'menu-keys');
     const list: [string[], string][] = [
-      [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 松手'], [['E'], '互动：爬树、摘果子、坐下'],
-      [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['B'], '跳舞，再按换一种'], [['1'], '敲开椰子喝椰汁'], [['2'], '吃香蕉'], [['C'], '游泳时下潜'], [['M'], '大地图'], [['T'], '加快时间'], [['Tab'], '打开这个手册'],
+      [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 松手'], [['E'], '互动：开宝箱、爬树、摘果子'],
+      [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['B'], '跳舞，再按换一种'], [['1'], '敲开椰子喝椰汁'], [['2'], '吃香蕉'], [['3', '4'], '拿出绳索枪 / 岩钉'], [['F'], '使用手里的道具（或鼠标左键）'], [['G'], '空中打开滑翔伞'], [['J'], '喷气背包起飞 / 降落'], [['C'], '游泳时下潜'], [['M'], '大地图'], [['T'], '加快时间'], [['Tab'], '打开这个手册'],
     ];
     for (const [ks, text] of list) {
       const item = el('div', 'menu-key');

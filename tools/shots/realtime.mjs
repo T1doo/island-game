@@ -19,10 +19,11 @@ const after = await page.evaluate(() => { const g = window.__game; const p = g.p
 await page.keyboard.press('Tab');
 await new Promise((r) => setTimeout(r, 500));
 const menu = await page.evaluate(() => ({ open: window.__game.menu.isOpen, frozen: window.__game.player.frozen, tabs: [...document.querySelectorAll('.menu-tab')].map((t) => t.textContent) }));
-await page.click('.menu-tab:nth-child(3)').catch((e) => errors.push('tab ' + e.message));
-await page.click('.menu .switch').catch((e) => errors.push('switch ' + e.message));
+await page.evaluate(() => [...document.querySelectorAll('.menu-tab')].find((t) => t.textContent.includes('玩法'))?.click());
+await new Promise((r) => setTimeout(r, 300));
+await page.evaluate(() => [...document.querySelectorAll('.menu .switch')].find((b) => b.offsetParent)?.click());
 const set = await page.evaluate(() => ({ invertY: window.__game.settings.data.invertY, rig: window.__game.rig.invertY, stored: localStorage.getItem('island.settings.v1') }));
-await page.click('.menu .switch');
+await page.evaluate(() => [...document.querySelectorAll('.menu .switch')].find((b) => b.offsetParent)?.click());
 await page.keyboard.press('Tab');
 await new Promise((r) => setTimeout(r, 400));
 await page.keyboard.press('KeyX');
