@@ -53,5 +53,12 @@
 .bag-place::before { content: ''; width: 16px; height: 16px; border-radius: 5px; border: 2px solid rgba(23, 50, 61, 0.25); flex: none; }
 .bag-place.done { color: var(--ink); }
 .bag-place.done::before { border-color: #3aa873; background: #3aa873 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+/* phones: the on-screen buttons stand in for the hotbar */
+html.touch .hotbar { display: none; }
+html.touch .found { top: 20%; padding: 10px 18px 10px 12px; gap: 12px; }
+html.touch .found-icon { width: 60px; height: 60px; border-radius: 16px; }
+html.touch .found-icon svg { width: 44px; height: 44px; }
+html.touch .found-name { font-size: 19px; }
+html.touch .found-blurb, html.touch .found-how { font-size: 12.5px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .found, .hotbar, .slot { transition: none; } .slot.pop { animation: none; } }
 @media (max-width: 720px) { .hotbar { right: 70px; bottom: 26px; gap: 6px; } .slot { width: 48px; height: 48px; } .slot svg { width: 32px; height: 32px; } .bag-places { grid-template-columns: 1fr; } }

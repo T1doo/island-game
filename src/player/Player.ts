@@ -314,7 +314,7 @@ export class Player {
       } else if (this.gliding && this.state === 'air') {
         // paraglider: always moving forward; A D turn, W dives for speed, S flares to slow down
         this.yaw -= ix * 1.25 * dt;
-        const fwd = iz > 0 ? 16 : iz < 0 ? 6.5 : 11, k = 1 - Math.exp(-dt * 2.2);
+        const fwd = iz > 0.3 ? 16 : iz < -0.3 ? 6.5 : 11, k = 1 - Math.exp(-dt * 2.2);
         this.vel.x += (Math.sin(this.yaw) * fwd - this.vel.x) * k;
         this.vel.z += (Math.cos(this.yaw) * fwd - this.vel.z) * k;
         tiltZ = ix * 0.4;
@@ -358,7 +358,7 @@ export class Player {
         else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
       }
       if (this.state === 'air') {
-        if (this.gliding) this.vel.y += ((iz > 0 ? -5.2 : iz < 0 ? -1.15 : -1.9) - this.vel.y) * (1 - Math.exp(-dt * 3));
+        if (this.gliding) this.vel.y += ((iz > 0.3 ? -5.2 : iz < -0.3 ? -1.15 : -1.9) - this.vel.y) * (1 - Math.exp(-dt * 3));
         else this.vel.y -= GRAVITY * dt;
         p.y += this.vel.y * dt;
         this.airTime += dt;

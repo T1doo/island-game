@@ -11,6 +11,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 };
 
 export interface BagActions {
+  /** True when the game is played with on-screen controls. */
+  touch: () => boolean;
   chests: () => { place: string; opened: boolean }[];
   reset(): void;
 }
@@ -80,11 +82,11 @@ export class ItemsUi {
       this.cardTime -= dt;
       if (this.cardTime <= 0.3) this.card.classList.remove('show');
     } else if (this.queue.length) {
-      const { id, n } = this.queue.shift()!, def = ITEMS[id];
+      const { id, n } = this.queue.shift()!, def = ITEMS[id], how = (this.actions.touch() && def.howTouch) || def.how;
       this.card.innerHTML = `<div class="found-icon">${icon(id)}</div><div><div class="found-kicker">${def.kind === 'wear' ? '新饰品' : '发现了'}</div>
-        <div class="found-name">${def.name}${n > 1 ? `<span>× ${n}</span>` : ''}</div><div class="found-blurb">${def.blurb}</div>${def.how ? `<div class="found-how">${def.how}</div>` : def.kind === 'wear' ? '<div class="found-how">已经戴上了。按 Tab 打开手册，在“背包”里可以换下来。</div>' : ''}</div>`;
+        <div class="found-name">${def.name}${n > 1 ? `<span>× ${n}</span>` : ''}</div><div class="found-blurb">${def.blurb}</div>${how ? `<div class="found-how">${how}</div>` : def.kind === 'wear' ? `<div class="found-how">已经戴上了。${this.actions.touch() ? '点右上角的齿轮' : '按 Tab 打开手册'}，在“背包”里可以换下来。</div>` : ''}</div>`;
       this.card.classList.add('show');
-      this.cardTime = def.kind === 'coin' ? 2.2 : def.how ? 6.5 : 4.5;
+      this.cardTime = def.kind === 'coin' ? 2.2 : how ? 6.5 : 4.5;
     }
   }
 
@@ -107,8 +109,8 @@ export class ItemsUi {
       const text = el('div', 'bag-text');
       const name = el('div', 'bag-name', known ? def.name : '？？？');
       if (known && id === 'piton') name.append(el('em', '', `× ${inv.count(id)}`));
-      if (known && def.key) name.append(el('span', 'key', def.key));
-      text.append(name, el('div', 'bag-desc', known ? (def.how ?? def.blurb) : '还没找到。岛上的某个宝箱里有它。'));
+      if (known && def.key && !this.actions.touch()) name.append(el('span', 'key', def.key));
+      text.append(name, el('div', 'bag-desc', known ? ((this.actions.touch() && def.howTouch) || def.how || def.blurb) : '还没找到。岛上的某个宝箱里有它。'));
       const ic = el('div', 'bag-icon');
       ic.innerHTML = icon(id);
       r.append(ic, text);
@@ -120,7 +122,7 @@ export class ItemsUi {
     const jet = el('button', 'switch' + (inv.freeFlight ? ' on' : ''));
     jet.type = 'button'; jet.setAttribute('role', 'switch'); jet.setAttribute('aria-checked', String(inv.freeFlight)); jet.setAttribute('aria-label', '飞行模式');
     jet.addEventListener('click', () => inv.setFreeFlight(!inv.freeFlight));
-    row(root, '飞行模式', '不用找宝箱，直接背上喷气背包。回到游戏后按 J 起飞。').append(jet);
+    row(root, '飞行模式', `不用找宝箱，直接背上喷气背包。回到游戏后${this.actions.touch() ? '点「飞行」' : '按 J '}起飞。`).append(jet);
     for (const id of ['ropegun', 'piton', 'glider', 'jetpack', 'gloves', 'map'] as ItemId[]) root.append(item(id));
 
     root.append(el('div', 'bag-heading', '饰品'));

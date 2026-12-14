@@ -13,6 +13,8 @@ export interface ItemDef {
   blurb: string;
   /** How to use it, shown under the blurb. */
   how?: string;
+  /** The same for on-screen controls on a phone. */
+  howTouch?: string;
   kind: 'tool' | 'gear' | 'passive' | 'wear' | 'coin';
   wear?: WearSlot;
   /** Key shown on the hotbar slot. */
@@ -28,24 +30,28 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'ropegun', name: '绳索枪', kind: 'tool', key: '3',
     blurb: '把带钩的绳子射到远处的岩壁、石头或树上，再把自己拉过去。',
     how: '按 3 拿在手里，准星变绿时按 F 或鼠标左键发射。飞行途中按空格可以松手。',
+    howTouch: '点「绳枪」拿在手里，把屏幕中间的准星对准目标，变绿时点「使用」发射。途中点「松手」可以放开。',
     icon: `<path d="M7 31l15-15 6 6-9 9-4-1-3 4z" fill="#5b6b78"/><path d="M22 16l5-5 8 8-5 5z" fill="#8fa0ad"/><path d="M12 30l-3 9h7l2-6" fill="#8a5a3a"/><path d="M33 13l6-6M39 7v6M39 7h-6" fill="none" stroke="#f2c84b" stroke-width="3.2" ${S}/><path d="M36 10c4 4 5 9 2 14" fill="none" stroke="#e8d9bd" stroke-width="2" stroke-dasharray="1 3.4" ${S}/>`,
   },
   piton: {
     id: 'piton', name: '岩钉', kind: 'tool', key: '4',
     blurb: '钉进岩壁的铁钉。挂在上面可以松开双手歇一歇，绳索枪也能从很远的地方勾住它。',
     how: '攀爬时按 4 选中，再按 F 或鼠标左键钉入岩壁。靠近岩钉按 E 挂上去休息。',
+    howTouch: '攀爬时点「岩钉」选中，再点「使用」钉入岩壁。靠近岩钉点互动键挂上去休息。',
     icon: `<path d="M9 14l24 7-2 6-24-7z" fill="#aeb9c2"/><path d="M7 20l2-6 5 1.5-2 6z" fill="#76828c"/><circle cx="36" cy="27" r="6.5" fill="none" stroke="#f08a4b" stroke-width="3.4"/><path d="M36 33.5v8" stroke="#e8d9bd" stroke-width="3" ${S}/>`,
   },
   glider: {
     id: 'glider', name: '滑翔伞', kind: 'gear', key: 'G',
     blurb: '从高处跳下后打开，可以乘着风滑出很远，慢慢飘回地面。',
     how: '在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向。',
+    howTouch: '跳到空中后点「滑翔」打开。摇杆前推俯冲加速，后拉减速，左右转向。',
     icon: `<path d="M4 22C8 8 40 8 44 22c-4-3-8-3-10 0-3-3-7-3-10 0-3-3-7-3-10 0-2-3-6-3-10 0z" fill="#f0705a"/><path d="M14 22c2-8 6-12 10-13M34 22c-2-8-6-12-10-13" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/><path d="M6 22l17 16M42 22L25 38M24 22v14" fill="none" stroke="#5b6b78" stroke-width="1.4"/><circle cx="24" cy="40" r="3.4" fill="#17323d"/>`,
   },
   jetpack: {
     id: 'jetpack', name: '喷气背包', kind: 'gear', key: 'J',
     blurb: '背上它就能飞。整座海岛，想去哪儿就去哪儿。',
     how: '按 J 起飞或降落。W A S D 飞行，空格上升，C 下降，Shift 加速。',
+    howTouch: '点「飞行」起飞，再点一次收起。摇杆控制方向，按住「上升」「下降」改变高度。',
     icon: `<rect x="10" y="8" width="11" height="24" rx="5.5" fill="#e2574c"/><rect x="27" y="8" width="11" height="24" rx="5.5" fill="#e2574c"/><rect x="19" y="13" width="10" height="13" rx="2" fill="#5b6b78"/><path d="M12 12h7M29 12h7" stroke="#fff" stroke-opacity=".5" stroke-width="2" ${S}/><path d="M12 33h7l-3.5 10zM29 33h7l-3.5 10z" fill="#f2c84b"/><path d="M14 33h3l-1.5 5zM31 33h3l-1.5 5z" fill="#fff"/>`,
   },
   gloves: {
@@ -58,6 +64,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'map', name: '藏宝图', kind: 'passive',
     blurb: '一张发黄的旧地图，上面画着岛上每一个宝箱的位置。',
     how: '按 M 打开大地图，红色的叉就是还没打开的宝箱。',
+    howTouch: '点右上角的小地图放大，红色的叉就是还没打开的宝箱。',
     icon: `<path d="M6 10l11 4 14-4 11 4v26l-11-4-14 4-11-4z" fill="#e8d9bd"/><path d="M17 14v26M31 10v26" stroke="#b79b6c" stroke-width="1.6"/><path d="M11 20c5 2 6 8 11 8s4-7 9-7" fill="none" stroke="#8a5a3a" stroke-width="1.8" stroke-dasharray="2.5 3" ${S}/><path d="M33 23l6 6M39 23l-6 6" stroke="#e2574c" stroke-width="3" ${S}/>`,
   },
   coin: {

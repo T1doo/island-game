@@ -199,7 +199,8 @@ export class Gear {
   }
   private wasGliding = false;
 
-  get flying(): boolean { return this.player.state === 'fly'; }
+  /** True while the player hangs on a piton. */
+  get resting(): boolean { return !!this.hanging && this.player.state === 'pose'; }
 
   private pick(id: ItemId): void {
     if (!this.inventory.known(id)) { this.onNotice(`还没有找到${ITEMS[id].name}，去岛上的宝箱里找找`); return; }

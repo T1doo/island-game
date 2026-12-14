@@ -135,7 +135,19 @@ export class Game {
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
       reset: () => { this.inventory.reset(); this.gear.reset(); },
+      touch: () => this.touch.active,
     });
+    {
+      // the same tools on a phone: each button presses the key the keyboard uses
+      const inv = this.inventory, pl = this.player, t = this.touch;
+      t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
+      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' });
+      t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
+      t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
+      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' });
+      t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
+      t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
+    }
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
     this.hud.mapMarks = () => (this.inventory.has('map') ? this.chests.list.map((c) => ({ x: c.x, z: c.z, done: c.opened })) : this.chests.list.filter((c) => c.opened).map((c) => ({ x: c.x, z: c.z, done: true })));
