@@ -1,10 +1,10 @@
 /** Everything that can come out of a treasure chest. */
 export type ItemId =
   | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'gloves' | 'map' | 'coin'
-  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot';
+  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'flower';
 
 /** Where a decoration is worn. One decoration per place. */
-export type WearSlot = 'head' | 'neck' | 'shoulder';
+export type WearSlot = 'head' | 'face' | 'ear' | 'neck' | 'shoulder';
 
 export interface ItemDef {
   id: ItemId;
@@ -97,10 +97,20 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     blurb: '一只爱站在肩膀上的红色鹦鹉。它好像知道宝藏在哪儿，就是不肯说。',
     icon: `<path d="M17 40c-3-10-2-22 6-28 8-5 17 1 15 10-1 6-6 9-8 14l-4 6z" fill="#e2574c"/><path d="M22 26c4 2 8 7 7 14l-6 3c-3-5-4-11-1-17z" fill="#4f86d9"/><path d="M23 30c3 2 5 5 5 9" fill="none" stroke="#f2c84b" stroke-width="2.4" ${S}/><path d="M33 13c5 0 8 3 7 8-2-2-5-3-8-2z" fill="#f6f1e7"/><path d="M38 17c2 1 3 4 1 7-1-2-3-3-5-3z" fill="#22242b"/><circle cx="31" cy="15" r="1.8" fill="#22242b"/>`,
   },
+  shades: {
+    id: 'shades', name: '飞行员墨镜', kind: 'wear', wear: 'face',
+    blurb: '金色细框的墨镜。海上的太阳再晃眼，也挡不住你耍帅。',
+    icon: `<path d="M5 19c4-3 13-3 17 0M26 19c4-3 13-3 17 0" fill="none" stroke="#f2c84b" stroke-width="2" ${S}/><path d="M5 20c0 10 4 14 9 14s8-5 8-14c-4-2-13-2-17 0zM26 20c0 9 3 14 8 14s9-4 9-14c-4-2-13-2-17 0z" fill="#22303b" stroke="#f2c84b" stroke-width="2" ${S}/><path d="M22 21c1-2 3-2 4 0" fill="none" stroke="#f2c84b" stroke-width="2" ${S}/><path d="M9 23c1-1 3-2 5-2M30 23c1-1 3-2 5-2" stroke="#6f8ea3" stroke-width="2" ${S}/>`,
+  },
+  flower: {
+    id: 'flower', name: '扶桑花', kind: 'wear', wear: 'ear',
+    blurb: '一朵火红的扶桑花，别在耳边，整个人都有了海岛的味道。',
+    icon: `<path d="M8 40c6-2 10-6 13-11" fill="none" stroke="#4caf7a" stroke-width="3" ${S}/><path d="M9 34c-4-1-6 2-5 6 4 1 6-2 5-6z" fill="#4caf7a"/><g fill="#e8485f"><ellipse cx="28" cy="10" rx="7" ry="8"/><ellipse cx="39" cy="18" rx="7" ry="8" transform="rotate(72 39 18)"/><ellipse cx="35" cy="31" rx="7" ry="8" transform="rotate(144 35 31)"/><ellipse cx="21" cy="31" rx="7" ry="8" transform="rotate(216 21 31)"/><ellipse cx="17" cy="18" rx="7" ry="8" transform="rotate(288 17 18)"/></g><circle cx="28" cy="21" r="4.5" fill="#b3243c"/><path d="M28 21l8-8" stroke="#f2c84b" stroke-width="2.4" ${S}/><circle cx="37" cy="12" r="2.6" fill="#f2c84b"/>`,
+  },
 };
 
 /** Order of the hotbar slots. */
 export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack'];
-export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'lei', 'necklace', 'parrot'];
+export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'shades', 'flower', 'lei', 'necklace', 'parrot'];
 
 export const icon = (id: ItemId, size = 48): string => `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${ITEMS[id].icon}</svg>`;

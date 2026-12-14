@@ -14,6 +14,7 @@ const M = {
   white: std(0xf6f1e7, 0.6), gold: std(0xf2bf3c, 0.3, 0.45, { emissive: 0x4a2c00, emissiveIntensity: 0.55 }),
   ruby: std(0xd3283a, 0.15, 0.1, { emissive: 0x5a0010, emissiveIntensity: 0.5 }), teal: std(0x2fb0a6, 0.15, 0.1, { emissive: 0x003a36, emissiveIntensity: 0.5 }),
   felt: std(0x23252c, 0.95), pink: std(0xec7fa0, 0.7), cream: std(0xfbf3df, 0.7), yellow: std(0xf2c84b, 0.6), shell: std(0xf4c3ae, 0.45),
+  lens: std(0x1f3444, 0.12, 0.1, { emissive: 0x0a1822, emissiveIntensity: 0.6 }), hibiscus: std(0xe8485f, 0.62),
   leaf: std(0x4caf7a, 0.7), blue: std(0x3f7fd6, 0.6), beak: std(0xf3ead2, 0.4), strap: std(0x4a4038, 0.9),
 };
 
@@ -415,8 +416,61 @@ function makeParrot(): THREE.Group {
   return g;
 }
 
+/** Aviator sunglasses. Origin between the eyes on the bridge of the nose; lenses face +Z. */
+function makeShades(): THREE.Group {
+  const g = new THREE.Group();
+  const lens = new THREE.SphereGeometry(0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const rim = new THREE.TorusGeometry(0.5, 0.045, 6, 28);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group();
+    eye.position.set(s * 0.0335, -0.004, 0);
+    eye.rotation.set(0.06, s * 0.2, 0);
+    const glass = mesh(lens, M.lens);
+    glass.rotation.x = Math.PI / 2; glass.scale.set(0.052, 0.012, 0.043);
+    const frame = mesh(rim, M.gold);
+    frame.scale.set(0.052, 0.043, 0.05);
+    eye.add(glass, frame);
+    g.add(eye);
+    // temple arm back to the ear
+    const arm = mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 0.1, 5), M.gold, s * 0.068, 0.004, -0.052);
+    arm.rotation.set(Math.PI / 2 - 0.04, 0, s * 0.1);
+    g.add(arm);
+  }
+  const bridge = mesh(new THREE.TorusGeometry(0.01, 0.0018, 5, 10, Math.PI), M.gold, 0, 0.002, 0.002);
+  g.add(bridge);
+  return g;
+}
+
+/** A hibiscus tucked behind the ear. The bloom faces +X (outwards) and a little forwards. */
+function makeEarFlower(): THREE.Group {
+  const g = new THREE.Group();
+  const bloom = new THREE.Group();
+  const petal = new THREE.SphereGeometry(0.5, 10, 6);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2, p = mesh(petal, M.hibiscus, Math.cos(a) * 0.021, Math.sin(a) * 0.021, 0.004);
+    p.rotation.set(0, 0, a); p.rotateY(-0.5);
+    p.scale.set(0.036, 0.028, 0.007);
+    bloom.add(p);
+  }
+  bloom.add(mesh(new THREE.SphereGeometry(0.008, 8, 6), M.ruby, 0, 0, 0.004));
+  const stamen = mesh(new THREE.CylinderGeometry(0.0022, 0.003, 0.03, 5), M.yellow, 0, 0, 0.018);
+  stamen.rotation.x = Math.PI / 2;
+  bloom.add(stamen, mesh(new THREE.SphereGeometry(0.005, 6, 5), M.yellow, 0, 0, 0.034));
+  bloom.rotation.y = Math.PI / 2 - 0.45;
+  g.add(bloom);
+  for (const [a, len] of [[2.5, 0.05], [-2.2, 0.042]] as const) {
+    const leaf = mesh(petal, M.leaf, 0, 0, 0);
+    leaf.scale.set(len, 0.02, 0.004);
+    leaf.position.set(-0.006, Math.sin(a) * len * 0.5, -0.012 + Math.cos(a) * len * 0.5);
+    leaf.rotation.set(0, Math.PI / 2 - 0.3, 0); leaf.rotateZ(a);
+    g.add(leaf);
+  }
+  return g;
+}
+
 export function makeWearable(id: ItemId): THREE.Group | null {
-  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? makeParrot() : null;
+  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? makeParrot()
+    : id === 'shades' ? makeShades() : id === 'flower' ? makeEarFlower() : null;
 }
 
 // ------------------------------------------------------------------------------------------ chest extras

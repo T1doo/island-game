@@ -128,7 +128,7 @@ export class Game {
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
-    this.chests = new Chests(this.world, assets, this.inventory);
+    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push((offer, hint) => this.gear.offers(offer, hint));
@@ -151,7 +151,7 @@ export class Game {
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
     this.hud.mapMarks = () => (this.inventory.has('map') ? this.chests.list.map((c) => ({ x: c.x, z: c.z, done: c.opened })) : this.chests.list.filter((c) => c.opened).map((c) => ({ x: c.x, z: c.z, done: true })));
-    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },

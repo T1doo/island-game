@@ -47,6 +47,8 @@ const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number
   lei: { where: 'back', pos: [0, 0.165, 0.0] },
   necklace: { where: 'back', pos: [0, 0.15, 0.0] },
   parrot: { where: 'back', pos: [-0.165, 0.2, -0.005], rot: [0, 0.35, 0] },
+  shades: { where: 'head', pos: [0, 0.092, 0.094] },
+  flower: { where: 'head', pos: [0.084, 0.095, 0.012] },
 };
 
 /** Everything from the chests that shows on the character: tool in hand, jetpack, glider, decorations. */

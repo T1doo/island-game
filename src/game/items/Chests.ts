@@ -17,13 +17,43 @@ interface ChestDef {
   at(world: World, lm: Landmarks): Spot;
 }
 
-/** The flattest point within `r` metres, so a chest never hangs over an edge. */
+/** Room a chest needs from the middle of a plant or rock, per vegetation type, at scale 1 (types that are not listed can be stood on). */
+const CLEAR: Record<string, number> = {
+  palm: 1.1, palmB: 1.1, treeA: 1.4, treeB: 1.4, treeC: 2.4, banana: 1.5, bush: 1.7, flowerBush: 1.6, shrub: 1.3, sapling: 0.9,
+  rockS: 0.9, rockM: 2.0, rockL: 4.2, cliff: 4.6, stump: 1.3, log: 1.6, driftwood: 1.4,
+};
+/** Plants, rocks and streams near the chest spots, so that `settle` can keep clear of them. */
+class Obstacles {
+  private list: number[] = [];                                    // x, z, radius
+  constructor(private world: World, veg: Record<string, number[]>) {
+    for (const [type, rows] of Object.entries(veg)) {
+      const r = CLEAR[type] ?? CLEAR[type.replace(/\d+$/, '')] ?? CLEAR[type.replace(/[A-Z]$/, '')];
+      if (!r) continue;
+      for (let k = 0; k < rows.length; k += 6) this.list.push(rows[k], rows[k + 2], r * rows[k + 4]);
+    }
+    for (const line of [world.meta.river, world.meta.upper]) for (const [x, , z, width] of line ?? []) this.list.push(x, z, width * 0.5 + 1.6);
+  }
+  /** How far inside something the point is, in metres (0 when it is free). */
+  at(x: number, z: number): number {
+    let worst = 0;
+    const l = this.list;
+    for (let k = 0; k < l.length; k += 3) {
+      const dx = l[k] - x, dz = l[k + 1] - z, r = l[k + 2];
+      if (Math.abs(dx) < r && Math.abs(dz) < r) worst = Math.max(worst, r - Math.hypot(dx, dz));
+    }
+    if (this.world.solidTopAt(x, z) > this.world.heightAt(x, z) + 0.3) worst = Math.max(worst, 1);
+    return worst;
+  }
+}
+let obstacles: Obstacles | null = null;
+
+/** The flattest free point within `r` metres, so a chest never hangs over an edge or sits inside a bush or a boulder. */
 function settle(world: World, x: number, z: number, r: number): [number, number] {
   const flat = (px: number, pz: number) => Math.min(world.steepAt(px, pz), world.steepAt(px + 0.8, pz), world.steepAt(px - 0.8, pz), world.steepAt(px, pz + 0.8), world.steepAt(px, pz - 0.8));
-  let best: [number, number] = [x, z], score = -1;
+  let best: [number, number] = [x, z], score = -1e9;
   for (let dx = -r; dx <= r; dx += 0.5) for (let dz = -r; dz <= r; dz += 0.5) {
     if (dx * dx + dz * dz > r * r) continue;
-    const s = flat(x + dx, z + dz) - 0.004 * Math.hypot(dx, dz);
+    const s = flat(x + dx, z + dz) - 0.004 * Math.hypot(dx, dz) - (obstacles?.at(x + dx, z + dz) ?? 0);
     if (s > score) { score = s; best = [x + dx, z + dz]; }
   }
   return best;
@@ -38,7 +68,7 @@ function downhill(world: World, x: number, z: number): number {
 }
 
 /**
- * The twelve chests. Easy ones sit by the landmarks; the best things take climbing, the rope gun or the glider.
+ * The chests. Easy ones sit by the landmarks; the best things take climbing, the rope gun or the glider.
  * Every chest also holds a few coins.
  */
 const CHESTS: ChestDef[] = [
@@ -60,7 +90,7 @@ const CHESTS: ChestDef[] = [
   { id: 'pool', place: '瀑布潭的岸边', loot: [['piton', 8], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
   { id: 'fall', place: '瀑布顶上的溪边', loot: [['gloves', 1], ['coin', 20]],
-    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x - f.dirX * 12 + f.dirZ * 2.4, f.z - f.dirZ * 12 - f.dirX * 2.4, 2); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
+    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x - f.dirX * 12 + f.dirZ * 6.5, f.z - f.dirZ * 12 - f.dirX * 6.5, 2); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
   { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['parrot', 1], ['coin', 15]],
@@ -71,6 +101,19 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const [x, z] = settle(w, lm.summit.x + 5.5, lm.summit.z + 3.4, 2); return { x, z, yaw: facing(x, z, lm.summit.x - 20, lm.summit.z + 60) }; } },
   { id: 'ledge', place: '半山腰的悬崖平台', loot: [['crown', 1], ['coin', 50]],
     at: (w) => { const [x, z] = settle(w, 10, -206, 6); return { x, z, yaw: downhill(w, x, z) }; } },
+  // spots from the island plan (src/world/plan.ts): each one sits a few steps to the side of the landmark, clear of what is built there
+  { id: 'hex', place: '登山路上的半山亭旁', loot: [['piton', 6], ['coin', 20]],
+    at: (w) => { const [x, z] = settle(w, -94, -125, 4); return { x, z, yaw: facing(x, z, -92, -118) }; } },
+  { id: 'heads', place: '北坡石人坡的石像脚下', loot: [['shades', 1], ['coin', 20]],
+    at: (w) => { const [x, z] = settle(w, -14, -309, 3.5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'tower', place: '东北山肩的瞭望台下', loot: [['piton', 6], ['coin', 25]],
+    at: (w) => { const [x, z] = settle(w, 144, -215.5, 3); return { x, z, yaw: facing(x, z, 146, -220) + Math.PI }; } },
+  { id: 'bridge', place: '山沟对面，云索桥的那一头', loot: [['coin', 40]],
+    at: (w) => { const [x, z] = settle(w, 46, -153, 4.5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'river', place: '东边小河的木桥头', loot: [['flower', 1], ['coin', 10]],
+    at: (w) => { const [x, z] = settle(w, 100, 19.5, 2.5); return { x, z, yaw: facing(x, z, 100, 13) + Math.PI }; } },
+  { id: 'cove', place: '岛北边没人去的小海湾', loot: [['coin', 35]],
+    at: (w) => { const [x, z] = settle(w, -300, -352, 5); return { x, z, yaw: downhill(w, x, z) }; } },
 ];
 
 export interface Chest {
@@ -98,7 +141,8 @@ export class Chests {
   private burst: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number }[] = [];
   private glowMat: THREE.SpriteMaterial;
 
-  constructor(private world: World, assets: GameAssets, private inventory: Inventory) {
+  constructor(private world: World, assets: GameAssets, private inventory: Inventory, veg: Record<string, number[]> = {}) {
+    obstacles = new Obstacles(world, veg);
     const body = assets.props.get('tchest'), lidParts = assets.props.get('tchestLid');
     this.glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd76a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
     const shaftGeo = new THREE.CylinderGeometry(0.22, 0.55, 30, 14, 1, true);
@@ -148,6 +192,7 @@ export class Chests {
       this.pose(chest);
       this.list.push(chest);
     }
+    obstacles = null;
   }
 
   get total(): number { return this.list.length; }
