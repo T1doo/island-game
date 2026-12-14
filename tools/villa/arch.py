@@ -1,0 +1,371 @@
+"""Architecture helpers: walls with openings, slabs, glazing, doors, stairs, balustrades, pools.
+
+A `Villa` holds the geometry groups that become one GLB plus the collision/gameplay data that becomes its JSON:
+  shell  - lightmapped walls, floors, ceilings, roof
+  trim   - frames, mullions, treads, rails (lit from the probe volume)
+  glass  - glazing
+  doors  - one object per moving leaf, origin on the hinge
+"""
+import math
+
+import numpy as np
+
+from core import Col, Geo
+
+FRAME = 'bronze'
+MIN_COL = 0.3          # thinnest collider the player cannot tunnel through
+
+
+class Villa:
+    def __init__(self, name):
+        self.name = name
+        self.shell = Geo('shell', True)
+        self.trim = Geo('trim')
+        self.glass = Geo('glass')
+        self.doors = []                # (Geo, meta)
+        self.col = Col()
+        self.lod = Geo('lod')          # far-away stand-in: big boxes only
+
+    # ------------------------------------------------------------ walls
+    def wall(self, x0, z0, x1, z1, y0, y1, t=0.2, mats=('plaster', 'plaster'), openings=(), cap=None, lm=(1.0, 1.0),
+             open_top=False, collide=True, tile=None, lod=False):
+        """Axis-aligned wall centred on its line. `mats` = (face on the -z or -x side, face on the +z or +x side).
+        Openings: dict(at=<start along the wall>, w, sill=0, head=2.4, kind='open'|'glass'|'slider'|'door', ...)."""
+        along_x = abs(z1 - z0) < 1e-6
+        s0, s1 = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+        c = z0 if along_x else x0
+        cap = cap or mats[1]
+        ht = t / 2
+
+        def solid(a, b, ya, yb):
+            if b - a < 1e-4 or yb - ya < 1e-4:
+                return
+            skip = ('D' if abs(ya - y0) < 1e-6 else '') + ('U' if abs(yb - y1) < 1e-6 and not open_top else '')
+            if along_x:
+                self.shell.box(a, ya, c - ht, b, yb, c + ht, cap, skip, mats={'N': mats[0], 'S': mats[1]}, lms={'N': lm[0], 'S': lm[1]}, lm=0.35, tile=tile)
+            else:
+                self.shell.box(c - ht, ya, a, c + ht, yb, b, cap, skip, mats={'W': mats[0], 'E': mats[1]}, lms={'W': lm[0], 'E': lm[1]}, lm=0.35, tile=tile)
+            if collide:
+                h = max(ht, MIN_COL / 2)
+                if along_x:
+                    self.col.box(a, ya, c - h, b, yb, c + h)
+                else:
+                    self.col.box(c - h, ya, a, c + h, yb, b)
+
+        cur = s0
+        for op in sorted(openings, key=lambda o: o['at']):
+            a, b = op['at'], op['at'] + op['w']
+            sill, head = y0 + op.get('sill', 0.0), min(y1, y0 + op.get('head', 2.4))
+            solid(cur, a, y0, y1)
+            solid(a, b, y0, sill)
+            solid(a, b, head, y1)
+            self._fill(op, along_x, c, a, b, sill, head, t)
+            cur = b
+        solid(cur, s1, y0, y1)
+        if lod:
+            if along_x:
+                self.lod.box(s0, y0, c - ht, s1, y1, c + ht, mats[0] if lod == '-' else mats[1])
+            else:
+                self.lod.box(c - ht, y0, s0, c + ht, y1, s1, mats[0] if lod == '-' else mats[1])
+
+    # box helpers that work for either wall direction: (a..b along the wall, d0..d1 across it)
+    @staticmethod
+    def _bx(geo, along_x, a, b, y0, y1, d0, d1, mat, **kw):
+        if along_x:
+            geo.box(a, y0, d0, b, y1, d1, mat, **kw)
+        else:
+            geo.box(d0, y0, a, d1, y1, b, mat, **kw)
+
+    def _cbox(self, along_x, a, b, y0, y1, d0, d1, cam=True):
+        if along_x:
+            return self.col.box(a, y0, d0, b, y1, d1, cam)
+        return self.col.box(d0, y0, a, d1, y1, b, cam)
+
+    def _pane(self, geo, along_x, a, b, y0, y1, d):
+        """Single sheet of glass (drawn double sided by the game)."""
+        if along_x:
+            geo.poly([(a, y0, d), (b, y0, d), (b, y1, d), (a, y1, d)], 'glass')
+        else:
+            geo.poly([(d, y0, a), (d, y0, b), (d, y1, b), (d, y1, a)], 'glass')
+
+    def _frame(self, geo, along_x, a, b, y0, y1, c, fw=0.055, fd=0.09, mat=FRAME, bottom=True):
+        """Rectangular frame around an opening, centred on the wall line."""
+        d0, d1 = c - fd / 2, c + fd / 2
+        self._bx(geo, along_x, a, a + fw, y0, y1, d0, d1, mat)
+        self._bx(geo, along_x, b - fw, b, y0, y1, d0, d1, mat)
+        self._bx(geo, along_x, a + fw, b - fw, y1 - fw, y1, d0, d1, mat)
+        if bottom:
+            self._bx(geo, along_x, a + fw, b - fw, y0, y0 + fw, d0, d1, mat)
+
+    def _fill(self, op, along_x, c, a, b, y0, y1, t):
+        kind = op.get('kind', 'open')
+        if kind == 'open':
+            return
+        if kind == 'glass':
+            self._frame(self.trim, along_x, a, b, y0, y1, c)
+            n = op.get('panes') or max(1, round((b - a) / op.get('pane', 1.6)))
+            for k in range(1, n):
+                m = a + (b - a) * k / n
+                self._bx(self.trim, along_x, m - 0.025, m + 0.025, y0 + 0.055, y1 - 0.055, c - 0.045, c + 0.045, FRAME)
+            for tr in op.get('transoms', ()):
+                self._bx(self.trim, along_x, a + 0.055, b - 0.055, y0 + tr - 0.025, y0 + tr + 0.025, c - 0.045, c + 0.045, FRAME)
+            self._pane(self.glass, along_x, a + 0.03, b - 0.03, y0 + 0.03, y1 - 0.03, c)
+            self._cbox(along_x, a, b, y0, y1, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
+        elif kind == 'slider':
+            # n panels; the ones listed in `slide` are doors that glide over their neighbour: {index: direction}
+            n = op.get('panels', 2)
+            slide = op.get('slide', {0: 1})
+            pw = (b - a) / n
+            self._frame(self.trim, along_x, a, b, y0, y1, c, fd=0.14, bottom=False)
+            self._bx(self.trim, along_x, a, b, y0, y0 + 0.012, c - 0.07, c + 0.07, 'steel')       # floor track
+            for k in range(n):
+                pa, pb = a + pw * k, a + pw * (k + 1)
+                moving = k in slide
+                d = c + (0.035 if moving else -0.035)
+                if moving:
+                    g = Geo(f'door_{len(self.doors)}')
+                    self._frame(g, along_x, pa, pb, y0 + 0.012, y1 - 0.055, d, fw=0.05, fd=0.05)
+                    self._pane(g, along_x, pa + 0.03, pb - 0.03, y0 + 0.04, y1 - 0.08, d)
+                    hx = pb - 0.1 if slide[k] < 0 else pa + 0.1      # pull handle on the leading edge
+                    for side in (-1, 1):
+                        self._bx(g, along_x, hx - 0.012, hx + 0.012, y0 + 0.9, y0 + 1.25, d + side * 0.03 - 0.012, d + side * 0.03 + 0.012, 'steel')
+                    g.origin = (pa, y0, d) if along_x else (d, y0, pa)
+                    travel = slide[k] * (pw - 0.06)
+                    ci = self._cbox(along_x, pa, pb, y0, y1, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
+                    mid = (pa + pb) / 2
+                    self.doors.append((g, dict(type='slide', slide=[travel, 0.0] if along_x else [0.0, travel], box=ci,
+                                               at=[mid, c] if along_x else [c, mid], y=y0, w=pw, label=op.get('label', '玻璃门'))))
+                else:
+                    self._frame(self.trim, along_x, pa, pb, y0 + 0.012, y1 - 0.055, d, fw=0.05, fd=0.05)
+                    self._pane(self.glass, along_x, pa + 0.03, pb - 0.03, y0 + 0.04, y1 - 0.08, d)
+                    self._cbox(along_x, pa, pb, y0, y1, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
+        elif kind == 'door':
+            self._door(op, along_x, c, a, b, y0, y1, t)
+
+    def _door(self, op, along_x, c, a, b, y0, y1, t):
+        mat = op.get('mat', 'teak')
+        fw = 0.05
+        # lining through the wall thickness
+        self._bx(self.trim, along_x, a, a + fw, y0, y1, c - t / 2 - 0.012, c + t / 2 + 0.012, mat)
+        self._bx(self.trim, along_x, b - fw, b, y0, y1, c - t / 2 - 0.012, c + t / 2 + 0.012, mat)
+        self._bx(self.trim, along_x, a + fw, b - fw, y1 - fw, y1, c - t / 2 - 0.012, c + t / 2 + 0.012, mat)
+        la, lb = a + fw + 0.004, b - fw - 0.004
+        top = y1 - fw - 0.004
+        hinge_at_a = op.get('hinge', 'a') == 'a'
+        swing = op.get('swing', 1)                     # +1 opens towards the + side of the wall
+        th = 0.045
+        d0 = c - th / 2
+        g = Geo(f'door_{len(self.doors)}')
+        style = op.get('style', 'panel')
+        if style == 'glass':
+            self._frame(g, along_x, la, lb, y0 + 0.008, top, c, fw=0.09, fd=th, mat=mat)
+            self._pane(g, along_x, la + 0.07, lb - 0.07, y0 + 0.09, top - 0.07, c)
+        else:
+            self._bx(g, along_x, la, lb, y0 + 0.008, top, d0, d0 + th, mat, rot=True)
+            if style == 'slats':                         # shallow vertical grooves
+                n = max(3, round((lb - la) / 0.14))
+                for k in range(1, n):
+                    m = la + (lb - la) * k / n
+                    for side in (-1, 1):
+                        self._bx(g, along_x, m - 0.006, m + 0.006, y0 + 0.05, top - 0.05, c + side * (th / 2) - 0.002, c + side * (th / 2) + 0.002, 'bronze')
+        # lever handles on both faces
+        hx = lb - 0.07 if hinge_at_a else la + 0.07
+        hd = -1 if hinge_at_a else 1
+        for side in (-1, 1):
+            f0 = c + side * (th / 2)
+            self._bx(g, along_x, hx - 0.012, hx + 0.012, y0 + 1.0, y0 + 1.024, min(f0, f0 + side * 0.05), max(f0, f0 + side * 0.05), 'brass')
+            self._bx(g, along_x, min(hx, hx + hd * 0.11), max(hx, hx + hd * 0.11), y0 + 1.0, y0 + 1.022, f0 + side * 0.05 - 0.009, f0 + side * 0.05 + 0.009, 'brass')
+        hp = la if hinge_at_a else lb
+        g.origin = (hp, y0, c) if along_x else (c, y0, hp)
+        # leaf direction from the hinge, and the side it opens to
+        d = np.array([1.0, 0.0]) if along_x else np.array([0.0, 1.0])
+        if not hinge_at_a:
+            d = -d
+        nrm = (np.array([0.0, 1.0]) if along_x else np.array([1.0, 0.0])) * swing
+        ang = 1.0 if (abs(nrm[0] - d[1]) < 1e-6 and abs(nrm[1] + d[0]) < 1e-6) else -1.0
+        ci = self._cbox(along_x, a, b, y0, y1, c - MIN_COL / 2, c + MIN_COL / 2)
+        mid = (a + b) / 2
+        self.doors.append((g, dict(type='swing', open=round(ang * op.get('angle', 1.5), 3), box=ci, at=[mid, c] if along_x else [c, mid], y=y0,
+                                   w=b - a, label=op.get('label', '门'))))
+
+    # ------------------------------------------------------------ slabs
+    @staticmethod
+    def _cells(x0, z0, x1, z1, holes):
+        """Rectangle minus rectangular holes, as a few boxes."""
+        xs = sorted({x0, x1, *[min(max(h[0], x0), x1) for h in holes], *[min(max(h[2], x0), x1) for h in holes]})
+        zs = sorted({z0, z1, *[min(max(h[1], z0), z1) for h in holes], *[min(max(h[3], z0), z1) for h in holes]})
+        rows = []
+        for j in range(len(zs) - 1):
+            zc = (zs[j] + zs[j + 1]) / 2
+            runs, start = [], None
+            for i in range(len(xs) - 1):
+                xc = (xs[i] + xs[i + 1]) / 2
+                solid = not any(h[0] < xc < h[2] and h[1] < zc < h[3] for h in holes)
+                if solid and start is None:
+                    start = xs[i]
+                if not solid and start is not None:
+                    runs.append((start, xs[i]))
+                    start = None
+            if start is not None:
+                runs.append((start, xs[-1]))
+            rows.append((zs[j], zs[j + 1], runs))
+        out = []
+        open_runs = {}
+        for za, zb, runs in rows:          # merge identical runs of neighbouring rows
+            nxt = {}
+            for r in runs:
+                if r in open_runs:
+                    nxt[r] = open_runs.pop(r)
+                else:
+                    nxt[r] = za
+            for r, zstart in open_runs.items():
+                out.append((r[0], zstart, r[1], za))
+            open_runs = nxt
+        for r, zstart in open_runs.items():
+            out.append((r[0], zstart, r[1], z1))
+        return out
+
+    def slab(self, x0, z0, x1, z1, top, thick, top_mat, bottom_mat='ceiling', edge='plaster', holes=(), lm_top=1.0, lm_bottom=0.7,
+             collide=True, skip='', tile=None, rot=None, lod=False):
+        """Horizontal slab (floor, ceiling, roof, terrace) with optional rectangular holes."""
+        for (a, c, b, d) in self._cells(x0, z0, x1, z1, holes):
+            self.shell.box(a, top - thick, c, b, top, d, edge, skip, mats={'U': top_mat, 'D': bottom_mat}, lms={'U': lm_top, 'D': lm_bottom}, lm=0.3, tile=tile, rot=rot)
+            if collide:
+                self.col.box(a, top - thick, c, b, top, d)
+            if lod:
+                self.lod.box(a, top - thick, c, b, top, d, top_mat if lod == 'top' else edge)
+
+    def finish(self, x0, z0, x1, z1, top, mat, t=0.012, tile=None, rot=None, lm=1.0):
+        """Thin floor finish laid on a slab (a different floor material in one room)."""
+        self.shell.box(x0, top - t, z0, x1, top, z1, mat, 'D', lm=0.2, lms={'U': lm}, tile=tile, rot=rot)
+
+    def ceiling(self, x0, z0, x1, z1, y, mat='slat', t=0.03, tile=None, rot=None):
+        """Dropped ceiling panel just under a slab (timber slats over a room)."""
+        self.shell.box(x0, y - t, z0, x1, y, z1, mat, 'U', lm=0.25, lms={'D': 0.7}, tile=tile, rot=rot)
+
+    def block(self, x0, y0, z0, x1, y1, z1, mat, skip='', lm=1.0, mats=None, collide=True, cam=True, tile=None, rot=None, lod=False):
+        self.shell.box(x0, y0, z0, x1, y1, z1, mat, skip, lm=lm, mats=mats, tile=tile, rot=rot)
+        if collide:
+            self.col.box(x0, y0, z0, x1, y1, z1, cam)
+        if lod:
+            self.lod.box(x0, y0, z0, x1, y1, z1, mat)
+
+    # ------------------------------------------------------------ balustrades and rails
+    def balustrade(self, x0, z0, x1, z1, y, h=1.05, rail='teak', glass=True):
+        """Glass balustrade with a slim top rail along an axis-aligned line."""
+        along_x = abs(z1 - z0) < 1e-6
+        a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+        c = z0 if along_x else x0
+        if glass:
+            self._pane(self.glass, along_x, a, b, y + 0.04, y + h - 0.02, c)
+            n = max(1, round((b - a) / 1.4))
+            for k in range(n + 1):                       # stainless shoes holding the glass
+                m = a + (b - a) * k / n
+                m = min(max(m, a + 0.04), b - 0.04)
+                self._bx(self.trim, along_x, m - 0.03, m + 0.03, y, y + 0.11, c - 0.03, c + 0.03, 'steel')
+        else:
+            n = max(1, round((b - a) / 0.12))
+            for k in range(n + 1):
+                m = a + (b - a) * k / n
+                self._bx(self.trim, along_x, m - 0.01, m + 0.01, y, y + h - 0.03, c - 0.01, c + 0.01, FRAME)
+        self._bx(self.trim, along_x, a - 0.02, b + 0.02, y + h - 0.03, y + h + 0.015, c - 0.035, c + 0.035, rail, rot=not along_x)
+        self._cbox(along_x, a, b, y, y + h, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
+
+    def column(self, x, z, y0, y1, w=0.3, mat='plaster', lod=False):
+        self.block(x - w / 2, y0, z - w / 2, x + w / 2, y1, z + w / 2, mat, skip='UD', lm=0.6, lod=lod)
+
+    # ------------------------------------------------------------ stairs
+    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal'):
+        """Straight floating flight. It climbs from run0 (bottom) to run1 (top) along `axis`; lat0..lat1 is its width.
+        `open_sides` lists the sides ('-' / '+' of the lateral axis) that get a glass balustrade; the others meet a wall."""
+        sgn = 1 if run1 > run0 else -1
+        L = abs(run1 - run0)
+        r = (y1 - y0) / n
+        g = L / (n - 1)
+        th = 0.07
+
+        def P(lat, y, run):
+            return (lat, y, run) if axis == 'z' else (run, y, lat)
+
+        def bx(geo, la, lb, ya, yb, ra, rb, mat, **kw):
+            if axis == 'z':
+                geo.box(la, ya, ra, lb, yb, rb, mat, **kw)
+            else:
+                geo.box(ra, ya, la, rb, yb, lb, mat, **kw)
+
+        for k in range(1, n):
+            ra = run0 + sgn * ((k - 1) * g - 0.03)
+            rb = run0 + sgn * (k * g)
+            yt = y0 + k * r
+            bx(self.trim, lat0 + 0.02, lat1 - 0.02, yt - th, yt, ra, rb, tread, rot=(axis == 'z'))
+        # two slim steel stringers under the treads
+        for lc in (lat0 + (lat1 - lat0) * 0.25, lat0 + (lat1 - lat0) * 0.75):
+            la, lb = lc - 0.04, lc + 0.04
+            pts = [(-g * 0.2, y0), (L - g * 0.4, y1 - r - th), (L, y1 - r - th), (L, y1 - r - th - 0.22), (g * 0.5, y0)]
+            # side faces
+            for lat, flip in ((la, False), (lb, True)):
+                vs = [P(lat, y, run0 + sgn * q) for q, y in pts]
+                self.trim.poly(vs if not flip else vs[::-1], spine)
+            for i in range(len(pts)):
+                (q0, ya), (q1, yb) = pts[i], pts[(i + 1) % len(pts)]
+                self.trim.poly([P(la, ya, run0 + sgn * q0), P(lb, ya, run0 + sgn * q0), P(lb, yb, run0 + sgn * q1), P(la, yb, run0 + sgn * q1)], spine)
+        # walking surface and side guards
+        ra, rb = run0 - sgn * g * 0.6, run1
+        if axis == 'z':
+            self.col.ramp(lat0, min(ra, rb), lat1, max(ra, rb), y0 if ra < rb else y1, y1 if ra < rb else y0, 1)
+        else:
+            self.col.ramp(min(ra, rb), lat0, max(ra, rb), lat1, y0 if ra < rb else y1, y1 if ra < rb else y0, 0)
+        for side in open_sides:
+            lat = lat0 + 0.03 if side == '-' else lat1 - 0.03
+            s = r / g
+            q0, q1 = -0.05, L
+            ya, yb = y0 + r + q0 * s, y0 + r + q1 * s
+            self.glass.poly([P(lat, ya + 0.02, run0 + sgn * q0), P(lat, yb + 0.02, run0 + sgn * q1), P(lat, yb + rail_h, run0 + sgn * q1), P(lat, ya + rail_h, run0 + sgn * q0)], 'glass')
+            hw = 0.03
+            self.trim.poly([P(lat - hw, ya + rail_h + 0.03, run0 + sgn * q0), P(lat + hw, ya + rail_h + 0.03, run0 + sgn * q0),
+                            P(lat + hw, yb + rail_h + 0.03, run0 + sgn * q1), P(lat - hw, yb + rail_h + 0.03, run0 + sgn * q1)], 'teak', normal=(0, 1, 0))
+            for dl in (-hw, hw):
+                self.trim.poly([P(lat + dl, ya + rail_h - 0.015, run0 + sgn * q0), P(lat + dl, yb + rail_h - 0.015, run0 + sgn * q1),
+                                P(lat + dl, yb + rail_h + 0.03, run0 + sgn * q1), P(lat + dl, ya + rail_h + 0.03, run0 + sgn * q0)], 'teak',
+                               normal=((dl, 0, 0) if axis == 'z' else (0, 0, dl)))
+            gl, gh = (lat - 0.1, lat + 0.1)
+            if axis == 'z':
+                self.col.box(gl, y0, min(run0, run1), gh, y1 + rail_h, max(run0, run1), cam=False)
+            else:
+                self.col.box(min(run0, run1), y0, gl, max(run0, run1), y1 + rail_h, gh, cam=False)
+
+    # ------------------------------------------------------------ pool
+    def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None):
+        """Tiled basin sunk below `top`. `steps` names the end with entry steps. Water itself is drawn by the game."""
+        f = top - depth
+        S = self.shell
+        S.box(x0, f - 0.3, z0, x1, f, z1, 'pool_tile', 'DNSEW')
+        self.col.box(x0, f - 0.5, z0, x1, f, z1)
+        for (a, c, b, d, face) in ((x0 - wall, z0 - wall, x0, z1 + wall, 'E'), (x1, z0 - wall, x1 + wall, z1 + wall, 'W'),
+                                   (x0, z0 - wall, x1, z0, 'S'), (x0, z1, x1, z1 + wall, 'N')):
+            S.box(a, f, c, b, top - 0.001, d, 'pool_tile', ''.join(k for k in 'UDNSEW' if k != face))
+            self.col.box(a, f, c, b, top, d)
+        if steps:
+            for k in range(1, 5):
+                h = depth * k / 5
+                w = 0.42 * (5 - k)
+                if steps == 'W':
+                    box = (x0, f, z0, x0 + w, top - h, z0 + 2.6)
+                elif steps == 'E':
+                    box = (x1 - w, f, z0, x1, top - h, z0 + 2.6)
+                else:
+                    box = (x0, f, z0, x1, top - h, z0 + w)
+                S.box(*box[:3], *box[3:], 'pool_tile', 'D', lm=0.8)
+                self.col.box(*box[:3], *box[3:])
+        self.col.pools.append(dict(rect=[x0, z0, x1, z1], level=round(top + level, 3), floor=round(f, 3), spill=spill))
+
+    # ------------------------------------------------------------ gameplay data
+    def lamp(self, x, y, z, power=60, color=(1.0, 0.82, 0.62), radius=0.12, spot=None):
+        self.col.lamps.append(dict(p=[round(x, 3), round(y, 3), round(z, 3)], power=power, color=list(color), radius=radius, spot=spot))
+
+    def put(self, name, x, y, z, yaw=0.0, s=1.0, **kw):
+        """Place a furniture-kit item. yaw in degrees, 0 = the item's front faces +z."""
+        self.col.items.append(dict(n=name, p=[round(x, 3), round(y, 3), round(z, 3)], r=round(math.radians(yaw), 4), s=s, **kw))
+
+    def seat(self, kind, x, y, z, yaw=0.0, label=None):
+        self.col.seats.append(dict(k=kind, p=[round(x, 3), round(y, 3), round(z, 3)], r=round(math.radians(yaw), 4), label=label))

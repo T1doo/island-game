@@ -20,6 +20,8 @@ import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
+import { applyVillaPads } from '../villa/pads';
+import { Villas } from '../villa/Villas';
 import { Interact } from './Interact';
 import { Trees } from './Trees';
 
@@ -45,6 +47,7 @@ export class Game {
   readonly menu: Menu;
   readonly trees: Trees;
   readonly interact: Interact;
+  readonly villas: Villas;
   private portrait = false;
   private adaptive = true;
   private baseTimeScale = 1;
@@ -75,6 +78,7 @@ export class Game {
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
+    applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     this.world = new World(assets);
     G.uHeightTex.value = this.world.heightTex;
     G.uSplatTex.value = this.world.splatTex;
@@ -115,6 +119,10 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
+    this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
+    this.scene.add(this.villas.group);
+    this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
+    this.villas.attach(this.interact, this.player);
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -141,6 +149,7 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.villas.onSound = (name) => this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
     }
 
     // optional URL overrides (used for screenshots and debugging)
@@ -232,6 +241,7 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
+    this.villas.interact(paused ? null : input);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.player.state; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -264,9 +274,10 @@ export class Game {
     this.vegetation.update(cam);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
+    this.villas.update(dt, p, this.sky.time, this.time);
 
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });

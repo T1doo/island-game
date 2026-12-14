@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { villaCleared } from '../villa/sites';
 import type { World } from './World';
 
 export interface TypeDef {
@@ -129,13 +130,15 @@ export class Vegetation {
               if (isRock) dummy.position.y -= (1 - normal.y) * (type === 'rockC' ? 1.2 : type === 'rockB' ? 0.5 : 0.3) * sc;
               dummy.rotation.set(Math.atan2(normal.z, normal.y) * f, rot, -Math.atan2(normal.x, normal.y) * f, 'YXZ');
             }
+            const cleared = villaCleared(x, z);      // a villa stands here: keep the slot (and the random sequence), draw nothing
+            if (cleared) dummy.scale.setScalar(0);
             dummy.updateMatrix();
             dummy.matrix.toArray(matrices, k * 16);
             const v = 1 - def.tint + rand() * def.tint * 2;
             color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
             color.toArray(colors, k * 3);
             // [x, baseY, z, rot, scale, yScale] under the model's own name: collision and interactions read these
-            (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
+            if (!cleared) (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
           }
           const meshes: CellPart[] = [];
           for (const part of parts) {
