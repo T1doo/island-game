@@ -114,6 +114,15 @@
 
 以后引入新的外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
 
+## 字体
+
+大地图上的字，用 `tools/map/build_fonts.py` 裁成子集后放在 `public/fonts/`。
+
+| 字体 | 用途 | 作者 | 许可 |
+| --- | --- | --- | --- |
+| [霞鹜文楷 TC（LXGW WenKai TC）Bold](https://github.com/lxgw/LxgwWenKaiTC) | 地名、图例、介绍 | LXGW | SIL Open Font License 1.1 |
+| [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题 | 马善政 | SIL Open Font License 1.1 |
+
 ## 音频素材
 
 全部音效、环境音和音乐都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)，由 `tools/audio/build_audio.py` 剪辑处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。CC0 不要求署名，这里列出是为了感谢各位作者。
