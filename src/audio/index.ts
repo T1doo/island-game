@@ -1,0 +1,59 @@
+import type * as THREE from 'three';
+import type { GameAssets } from '../core/Assets';
+import type { World } from '../world/World';
+import { AudioEngine, MusicPlayer, type AudioSettings, type Bus, type PlayOpts } from './AudioEngine';
+import { AudioPanel } from './AudioPanel';
+import { Soundscape, type AudioFrame, type Emitter, type EmitterOpts, type Surface } from './Soundscape';
+import type { LoopName, ShotName } from './sounds.gen';
+
+export type { AudioFrame, AudioSettings, Bus, Emitter, EmitterOpts, PlayOpts, Surface, LoopName, ShotName };
+
+/**
+ * Everything that makes noise. One instance lives on the Game as `game.audio`.
+ *
+ * Game code calls unlock() from the start button and update() once a frame; the ambience, footsteps,
+ * splashes and music follow from the frame data on their own. Other systems can use the hooks:
+ *
+ *   audio.play('pop')                                   // UI / pickup one-shot (see SHOTS in sounds.gen.ts)
+ *   audio.playAt('rustle', x, y, z)                     // one-shot somewhere in the world
+ *   audio.playFootstep('wood')                          // a step on a surface
+ *   const fire = audio.addEmitter('fire', x, y, z, { ref: 2.5, max: 30 }); fire.active = lit;
+ *   audio.setVolume('music', 0.4); audio.getVolume('sfx'); audio.toggleMute(); audio.onChange(cb)
+ */
+export class AudioSystem {
+  readonly engine = new AudioEngine();
+  readonly music = new MusicPlayer(this.engine);
+  readonly scape: Soundscape;
+  readonly panel: AudioPanel | null;
+
+  constructor(world: World, assets: GameAssets, opts: { ui?: boolean } = {}) {
+    this.scape = new Soundscape(this.engine, world, assets);
+    this.panel = opts.ui === false ? null : new AudioPanel(this);
+  }
+
+  /** Call from a user gesture (the start button). Browsers stay silent until then. */
+  unlock(): void { this.engine.unlock(); }
+
+  update(dt: number, frame: AudioFrame): void {
+    if (!this.engine.ctx) return;
+    this.scape.update(dt, frame);
+    this.music.update(dt, frame.hour < 5.4 || frame.hour > 19);
+  }
+
+  // ---- hooks for the rest of the game
+  play(name: ShotName, opts?: PlayOpts): void { this.engine.play(name, opts); }
+  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60): void { this.scape.playAt(name, x, y, z, volume, ref, max); }
+  playFootstep(surface: Surface, volume = 1): void { this.scape.footstep(surface, volume); }
+  surfaceAt(pos: THREE.Vector3, time: number): Surface { return this.scape.surfaceAt(pos.x, pos.z, pos.y, time); }
+  addEmitter(loop: LoopName, x: number, y: number, z: number, opts?: EmitterOpts): Emitter { return this.scape.addEmitter(loop, x, y, z, opts); }
+  removeEmitter(e: Emitter): void { this.scape.removeEmitter(e); }
+
+  // ---- volume (0..1 slider positions), saved in the browser
+  get settings(): Readonly<AudioSettings> { return this.engine.settings; }
+  getVolume(bus: Bus): number { return this.engine.getVolume(bus); }
+  setVolume(bus: Bus, v: number): void { this.engine.setVolume(bus, v); }
+  setMuted(m: boolean): void { this.engine.setMuted(m); }
+  toggleMute(): boolean { return this.engine.toggleMute(); }
+  onChange(cb: (s: AudioSettings) => void): () => void { return this.engine.onChange(cb); }
+  skipTrack(): void { this.music.skip(); }
+}

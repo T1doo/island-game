@@ -26,6 +26,10 @@
 
 以后如果再引入外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
 
+## 音频素材
+
+全部音效、环境音和音乐都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)，由 `tools/audio/build_audio.py` 剪辑处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。CC0 不要求署名，这里列出是为了感谢各位作者。
+
 ## 开源软件
 
 | 软件 | 用途 | 许可 |
@@ -37,3 +41,4 @@
 | [pngjs](https://github.com/pngjs/pngjs) | 烘焙时写 PNG | MIT |
 | [Puppeteer](https://pptr.dev/) | 截图检查工具 | Apache-2.0 |
 | NumPy、Pillow | 生成贴图 | BSD、HPND |
+| [FFmpeg](https://ffmpeg.org/)、py7zr | 离线处理音频 | LGPL/GPL、LGPL（仅作为离线工具使用，不随游戏分发） |

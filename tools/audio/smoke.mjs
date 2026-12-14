@@ -1,0 +1,62 @@
+// Audio smoke test: visits places around the island and prints the mix, the one-shots fired and the output level.
+//   npm run dev   then   node tools/audio/smoke.mjs
+import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+const exe = fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/opt/pw-browsers/chromium';
+const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--window-size=640,360'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+page.on('requestfailed', (r) => errors.push('REQFAIL ' + r.url()));
+await page.goto((process.env.GAME_URL || 'http://localhost:5173/') + '?auto=1&manual=1&dpr=0.3', { waitUntil: 'load', timeout: 120000 });
+await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
+await page.evaluate(() => {
+  const g = window.__game; window.__plays = [];
+  const orig = g.audio.engine.play.bind(g.audio.engine);
+  g.audio.engine.play = (n, o) => { window.__plays.push(n); orig(n, o); };
+  g.sky.timeScale = 0;
+  g.renderEnabled = false;       // sound only: skip drawing so the steps are quick
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function scene(label, setup, frames = 90, move = null) {
+  await page.evaluate((setup, move) => { const g = window.__game; new Function('g', setup)(g); g.player.autoMove = move; window.__plays.length = 0; g.audio.engine.settings.muted = false; }, setup, move);
+  // simulate, let samples load in real time, simulate more
+  for (let r = 0; r < 3; r++) { await page.evaluate((n) => { const g = window.__game; for (let i = 0; i < n; i++) g.step(1 / 30); }, frames / 3 | 0); await sleep(700); }
+  const out = await page.evaluate(() => {
+    const g = window.__game, d = g.audio.scape.debug, o = {};
+    for (const [k, v] of Object.entries(d)) if (v > 0.004) o[k] = +v.toFixed(2);
+    const c = {}; for (const n of window.__plays) c[n] = (c[n] || 0) + 1;
+    const lv = []; for (let i = 0; i < 6; i++) lv.push(g.audio.engine.outputLevel());
+    return { mix: o, plays: c, out: +(20 * Math.log10(Math.max(...lv) + 1e-6)).toFixed(1), ctx: g.audio.engine.ctx && g.audio.engine.ctx.state, state: g.player.state, y: +g.player.pos.y.toFixed(1), zone: g.world.meta.zoneNames[g.world.zoneAt(g.player.pos.x, g.player.pos.z)], music: g.audio.music.nowPlaying };
+  });
+  console.log(label.padEnd(16), JSON.stringify(out));
+}
+const tp = (x, z, t = 10) => `g.player.teleport(${x}, ${z}); g.sky.time = ${t};`;
+await scene('beach day', tp(-20, 205));
+await scene('beach walk', tp(-20, 200), 90, { x: 1, z: 0 });
+await scene('beach run', tp(-20, 200), 90, { x: 1, z: 0, sprint: true });
+await scene('into sea', tp(-20, 212), 150, { x: 0, z: 1, sprint: true });
+await scene('clearing day', tp(-80, 95));
+await scene('clearing walk', tp(-80, 95), 90, { x: 1, z: 0 });
+await scene('clearing night', tp(-80, 95, 23));
+await scene('jungle dawn', tp(-30, 20, 6.7));
+await scene('pool', tp(15, -30));
+await scene('pool night', tp(15, -30, 22));
+await scene('river', tp(41, -19));
+await scene('summit', tp(48.4, -196.9));
+await scene('cave', tp(-74, -239));
+await scene('surf beach', tp(540, 70));
+await scene('pier walk', tp(252, 301), 90, { x: 0, z: 1 });
+await scene('lagoon', tp(-428, 257));
+await scene('jump', tp(-20, 200) + 'g.player.vel.y = 7.4; g.player.state = "air";', 60);
+await scene('rock climb', tp(-74, -239) + 'g.player.grab && g.player.grab();', 90, { x: 0.96, z: 0.28 });
+await scene('tree climb', tp(-20, 200) + 'const t = g.trees.nearest(-20, 200, 60, (k) => k.startsWith("palm")); if (t) g.player.startClimb(t); g.input.axis = (n, p) => p.includes("KeyW") ? 1 : 0;', 90);
+await page.evaluate(() => { delete window.__game.input.axis; window.__game.player.teleport(-20, 200); });
+await scene('swim out', tp(-20, 330), 120, { x: 0, z: 1, sprint: true });
+await scene('dive', tp(-20, 330) + 'g.input.down = (c) => c === "KeyC";', 150);
+await page.evaluate(() => { delete window.__game.input.down; });
+await scene('summit night', tp(48.4, -196.9, 1));
+if (errors.length) console.log('console:\n' + [...new Set(errors)].slice(0, 15).join('\n'));
+await browser.close();

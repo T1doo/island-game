@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "bake": "node tools/terrain/bake.mjs",
-    "models": "python tools/blender/build_all.py"
+    "models": "python tools/blender/build_all.py",
+    "audio": "python tools/audio/build_audio.py"
   },
   "dependencies": {
     "three": "^0.187.0"

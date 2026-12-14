@@ -1,0 +1,436 @@
+import type * as THREE from 'three';
+import type { GameAssets } from '../core/Assets';
+import type { World } from '../world/World';
+import { AudioEngine, LoopVoice } from './AudioEngine';
+import type { LoopName, ShotName } from './sounds.gen';
+
+export type Surface = 'sand' | 'grass' | 'dirt' | 'rock' | 'wood' | 'water';
+
+/** What the soundscape needs to know about the game each frame. */
+export interface AudioFrame {
+  /** player feet position */
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  /** 'ground' | 'air' | 'swim' | 'wall' (rock climbing) | 'tree' (trunk climbing) | 'pose' (sitting, lying) */
+  state: string;
+  /** horizontal speed, m/s */
+  speed: number;
+  /** metres below the surface while swimming */
+  dive: number;
+  /** walk-cycle phase of the character, if it exposes one (keeps steps in sync with the feet) */
+  stridePhase?: number;
+  camera: THREE.Camera;
+  /** hours 0..24 */
+  hour: number;
+  /** game time in seconds (same clock as the waves) */
+  time: number;
+  /** 1 when the camera is under water */
+  underwater: number;
+}
+
+export interface EmitterOpts {
+  /** distance at which the sound is at full volume */
+  ref?: number;
+  /** distance at which it has faded out completely */
+  max?: number;
+  /** 0..1 */
+  volume?: number;
+  /** how fast it falls off past ref (1 = natural, lower = carries further) */
+  rolloff?: number;
+  /** dull the sound with distance */
+  muffle?: boolean;
+}
+
+/** A looping sound fixed to a place in the world (waterfall, campfire, …). */
+export class Emitter {
+  active = true;
+  readonly voice: LoopVoice;
+  ref: number; max: number; volume: number; rolloff: number; muffle: boolean;
+  constructor(engine: AudioEngine, loop: LoopName, public x: number, public y: number, public z: number, o: EmitterOpts, trim: number) {
+    this.ref = o.ref ?? 3; this.max = o.max ?? 40; this.volume = o.volume ?? 1; this.rolloff = o.rolloff ?? 1; this.muffle = o.muffle ?? false;
+    this.voice = new LoopVoice(engine, loop, trim, 0.35, 'ambience', this.muffle);
+  }
+  setPosition(x: number, y: number, z: number): void { this.x = x; this.y = y; this.z = z; }
+}
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const sstep = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** static mix level of each layer, tuned against each other */
+const TRIM: Record<LoopName, number> = {
+  shore: 0.62, lap: 0.5, surf: 0.66, wind_trees: 0.42, wind_high: 0.6, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
+  waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55,
+};
+
+const STEP: Record<Surface, ShotName> = { sand: 'step_sand', grass: 'step_grass', dirt: 'step_dirt', rock: 'step_rock', wood: 'step_wood', water: 'step_water' };
+const STEP_GAIN: Record<Surface, number> = { sand: 0.5, grass: 0.62, dirt: 0.6, rock: 0.42, wood: 0.62, water: 0.55 };
+
+const SHORE_N = 256;
+
+/**
+ * Turns the state of the world into a mix: where the sea is and how rough, how much jungle is around,
+ * the time of day, the waterfall and river, and the player's own footsteps and splashes.
+ */
+export class Soundscape {
+  private readonly bed: Record<'shore' | 'lap' | 'surf' | 'wind_trees' | 'wind_high' | 'jungle' | 'birds' | 'crickets' | 'frogs' | 'underwater', LoopVoice>;
+  private readonly swim: LoopVoice;
+  private readonly emitters: Emitter[] = [];
+  private readonly river: Emitter;
+  private readonly riverPts: number[][];
+  // nearest shoreline cell for every cell of a coarse grid
+  private readonly shoreIdx = new Int32Array(SHORE_N * SHORE_N).fill(-1);
+  private readonly aux: Uint8ClampedArray; private readonly splat: Uint8ClampedArray; private readonly mapSize: number;
+  // smoothed environment readings
+  private canopy = 0; private green = 0.5; private shorePan = 0;
+  private envTimer = 0;
+  // foley state
+  private prevState = 'ground'; private prevVy = 0; private prevDive = 0; private airTime = 0;
+  private stepPhase = 0; private lastStepIndex = 0; private lastStepAt = -1;
+  private gullTimer = rand(6, 16); private owlTimer = rand(20, 50);
+  private started = false;
+  /** latest mix, for tests and debugging */
+  readonly debug: Record<string, number> = {};
+
+  constructor(private engine: AudioEngine, private world: World, assets: GameAssets) {
+    const v = (name: keyof Soundscape['bed'], tau: number) => new LoopVoice(engine, name, TRIM[name], tau);
+    this.bed = {
+      shore: v('shore', 1.2), lap: v('lap', 0.8), surf: v('surf', 1.4), wind_trees: v('wind_trees', 1.5), wind_high: v('wind_high', 1.5),
+      jungle: v('jungle', 2.0), birds: v('birds', 2.0), crickets: v('crickets', 2.5), frogs: v('frogs', 2.5), underwater: v('underwater', 0.15),
+    };
+    this.swim = new LoopVoice(engine, 'swim', TRIM.swim, 0.25, 'sfx');
+    this.aux = assets.aux; this.splat = assets.splat; this.mapSize = assets.mapSize;
+    this.buildShoreField();
+
+    const lm = world.meta.landmarks;
+    this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
+    this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
+    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? [])];
+    this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
+    this.river.active = this.riverPts.length > 0;
+  }
+
+  /** Add a looping sound at a place. Keep the handle to move it, switch it on/off or change its volume. */
+  addEmitter(loop: LoopName, x: number, y: number, z: number, o: EmitterOpts = {}): Emitter {
+    const e = new Emitter(this.engine, loop, x, y, z, o, TRIM[loop]);
+    this.emitters.push(e);
+    return e;
+  }
+  removeEmitter(e: Emitter): void {
+    e.active = false; e.voice.gain = 0;
+    setTimeout(() => { const i = this.emitters.indexOf(e); if (i >= 0) this.emitters.splice(i, 1); }, 4000);
+  }
+
+  // ------------------------------------------------------------------ world queries
+  private buildShoreField(): void {
+    const N = SHORE_N, w = this.world, cell = w.size / N, half = w.half;
+    const land = new Uint8Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) land[j * N + i] = w.heightAt(-half + (i + 0.5) * cell, -half + (j + 0.5) * cell) > 0.2 ? 1 : 0;
+    const idx = this.shoreIdx;
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i;
+      if (land[k] && !(land[k - 1] && land[k + 1] && land[k - N] && land[k + N])) idx[k] = k;
+    }
+    // two sweeps carrying the nearest shoreline cell
+    const d2 = (k: number, s: number) => { const dx = (k % N) - (s % N), dy = ((k / N) | 0) - ((s / N) | 0); return dx * dx + dy * dy; };
+    const relax = (k: number, n: number) => {
+      const s = idx[n];
+      if (s >= 0 && (idx[k] < 0 || d2(k, s) < d2(k, idx[k]))) idx[k] = s;
+    };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      if (i > 0) relax(k, k - 1);
+      if (j > 0) { relax(k, k - N); if (i > 0) relax(k, k - N - 1); if (i < N - 1) relax(k, k - N + 1); }
+    }
+    for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) {
+      const k = j * N + i;
+      if (i < N - 1) relax(k, k + 1);
+      if (j < N - 1) { relax(k, k + N); if (i < N - 1) relax(k, k + N + 1); if (i > 0) relax(k, k + N - 1); }
+    }
+  }
+
+  /** Nearest point of the coastline: [x, z, distance]. */
+  private readonly shoreOut: [number, number, number] = [0, 0, 1e4];
+  shoreAt(x: number, z: number): [number, number, number] {
+    const N = SHORE_N, w = this.world, cell = w.size / N;
+    const i = clamp(((x + w.half) / cell) | 0, 0, N - 1), j = clamp(((z + w.half) / cell) | 0, 0, N - 1);
+    const s = this.shoreIdx[j * N + i], o = this.shoreOut;
+    if (s < 0) { o[0] = x; o[1] = z; o[2] = 1e4; return o; }
+    o[0] = -w.half + ((s % N) + 0.5) * cell; o[1] = -w.half + (((s / N) | 0) + 0.5) * cell;
+    o[2] = Math.max(0, Math.hypot(x - o[0], z - o[1]) - cell * 0.5);
+    return o;
+  }
+
+  private mapAt(data: Uint8ClampedArray, x: number, z: number, ch: number): number {
+    const s = this.mapSize, w = this.world;
+    const i = clamp(((x + w.half) / w.size * s) | 0, 0, s - 1), j = clamp(((z + w.half) / w.size * s) | 0, 0, s - 1);
+    return data[(j * s + i) * 4 + ch] / 255;
+  }
+
+  /** What the feet are on at a point. feetY tells decks and shallow water apart from the terrain below. */
+  surfaceAt(x: number, z: number, feetY: number, time: number): Surface {
+    const w = this.world, h = w.heightAt(x, z);
+    if (w.groundAt(x, z, feetY) > h + 0.05) return 'wood';
+    if (w.waterAt(x, z, time) - feetY > 0.1) return 'water';
+    const sand = this.mapAt(this.splat, x, z, 0), dirt = this.mapAt(this.splat, x, z, 1), rock = this.mapAt(this.splat, x, z, 2);
+    const grass = Math.max(0, 1 - sand - dirt - rock);
+    const m = Math.max(sand, dirt, rock, grass);
+    return m === rock ? 'rock' : m === sand ? 'sand' : m === dirt ? 'dirt' : 'grass';
+  }
+
+  /** Sample the surroundings a few times a second: canopy overhead and how green the ground is. */
+  private sampleEnvironment(x: number, z: number): void {
+    let canopy = 0, green = 0, n = 0;
+    for (let a = 0; a < 9; a++) {
+      const r = a === 0 ? 0 : a < 5 ? 14 : 30, th = a * 1.571 + (a < 5 ? 0 : 0.785);
+      const px = x + Math.cos(th) * r, pz = z + Math.sin(th) * r;
+      canopy += this.mapAt(this.aux, px, pz, 2);
+      green += this.world.heightAt(px, pz) > 0.3 ? Math.max(0, 1 - this.mapAt(this.splat, px, pz, 0) - this.mapAt(this.splat, px, pz, 2)) : 0;
+      n++;
+    }
+    this.canopyTarget = canopy / n; this.greenTarget = green / n;
+    // the forest further off: a clearing still sits inside the jungle's sound
+    let region = 0;
+    for (let a = 0; a < 12; a++) {
+      const r = a < 6 ? 55 : 100, th = a * 1.047 + (a < 6 ? 0 : 0.52);
+      region += this.mapAt(this.aux, x + Math.cos(th) * r, z + Math.sin(th) * r, 2);
+    }
+    this.regionTarget = region / 12;
+  }
+  private canopyTarget = 0; private greenTarget = 0.5; private regionTarget = 0; private region = 0;
+
+  private nearestRiver(x: number, y: number, z: number, out: Emitter): void {
+    const pts = this.riverPts;
+    let best = Infinity, bx = 0, by = 0, bz = 0;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1];
+      const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+      const len2 = abx * abx + aby * aby + abz * abz;
+      if (len2 > 400) continue;            // the join between the two streams is not a river
+      const t = clamp(((x - a[0]) * abx + (y - a[1]) * aby + (z - a[2]) * abz) / (len2 || 1), 0, 1);
+      const px = a[0] + abx * t, py = a[1] + aby * t, pz = a[2] + abz * t;
+      const d = (px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2;
+      if (d < best) { best = d; bx = px; by = py; bz = pz; }
+    }
+    if (best < Infinity) out.setPosition(bx, by, bz);
+  }
+
+  // ------------------------------------------------------------------ per frame
+  update(dt: number, f: AudioFrame): void {
+    const engine = this.engine;
+    if (!engine.ctx) return;
+    if (!this.started) {
+      this.started = true;
+      engine.preload(['step_sand', 'step_grass', 'step_dirt', 'step_rock', 'step_wood', 'step_water', 'splash_small', 'splash_mid', 'splash_big', 'whoosh', 'bubbles', 'gull', 'owl']);
+      this.prevState = f.state;
+    }
+    const w = this.world, p = f.pos, lm = w.meta.landmarks;
+    const cam = f.camera.position;
+    // camera right vector on the ground plane, for panning
+    const e = f.camera.matrixWorld.elements;
+    let rx = e[0], rz = e[2];
+    const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+    this.listener.px = p.x; this.listener.py = p.y; this.listener.pz = p.z;
+    this.listener.cx = cam.x; this.listener.cz = cam.z; this.listener.rx = rx; this.listener.rz = rz;
+
+    this.envTimer -= dt;
+    if (this.envTimer <= 0) { this.envTimer = 0.2; this.sampleEnvironment(p.x, p.z); }
+    const ke = 1 - Math.exp(-dt / 1.2);
+    this.canopy += (this.canopyTarget - this.canopy) * ke;
+    this.green += (this.greenTarget - this.green) * ke;
+    const canopy = clamp(this.canopy * 1.25, 0, 1);
+    this.region += (this.regionTarget - this.region) * ke;
+    // how much forest can be heard: what is overhead, or a quieter version of what surrounds the spot
+    const forest = Math.max(canopy, clamp(this.region * 1.25, 0, 1) * 0.7);
+
+    // ---- time of day
+    const h = f.hour;
+    const day = sstep(5.0, 6.4, h) * (1 - sstep(18.3, 19.7, h));
+    const night = 1 - sstep(4.6, 5.8, h) * (1 - sstep(18.6, 20.2, h));
+    const dawn = Math.exp(-(((h - 6.7) / 1.1) ** 2));
+
+    // ---- the sea
+    const ground = w.heightAt(p.x, p.z);
+    const inSea = ground < 0.2;
+    const [sx, sz, sd] = this.shoreAt(p.x, p.z);
+    const up = Math.max(0, p.y - 3);
+    const d3 = Math.hypot(sd, up * 1.1);
+    const expo = w.exposureAt(sx, sz);
+    const rough = sstep(0.3, 0.72, expo);
+    const occl = 1 - 0.45 * canopy;
+    let near = 1 / (1 + (d3 / 42) ** 1.7), far = 1 / (1 + (d3 / 85) ** 1.6);
+    const fadeOut = 1 - sstep(380, 560, d3);
+    near *= fadeOut * occl; far *= fadeOut * occl;
+    if (inSea) { near = Math.max(near, 0.45); far = Math.max(far, 0.5); }
+    const edge = inSea ? 0.6 : (1 - sstep(0, 26, d3)) ** 1.4;
+    this.bed.shore.gain = near * (1 - 0.6 * rough);
+    this.bed.surf.gain = far * rough;
+    this.bed.lap.gain = edge * (1 - 0.55 * rough);
+    // the sea is heard from where it is; standing in it, it is all around
+    const dx = sx - cam.x, dz = sz - cam.z, dl = Math.hypot(dx, dz) || 1;
+    const side = (dx * rx + dz * rz) / dl;
+    const panAmt = inSea ? 0 : sstep(4, 40, sd) * 0.7;
+    this.shorePan += (side * panAmt - this.shorePan) * (1 - Math.exp(-dt / 0.5));
+    this.bed.shore.pan = this.shorePan; this.bed.surf.pan = this.shorePan * 0.8; this.bed.lap.pan = this.shorePan;
+
+    // ---- wind
+    const gust = clamp(0.85 + 0.2 * Math.sin(f.time * 0.131) + 0.1 * Math.sin(f.time * 0.37 + 1.3), 0.55, 1.15);
+    const gust2 = clamp(0.92 + 0.14 * Math.sin(f.time * 0.09 + 2.1) + 0.1 * Math.sin(f.time * 0.29), 0.7, 1.15);
+    const zone = w.meta.zoneNames[w.zoneAt(p.x, p.z)] ?? '';
+    const high = sstep(28, 165, p.y);
+    this.bed.wind_trees.gain = (0.1 + 0.62 * Math.max(canopy, forest * 0.6)) * gust * (inSea ? 0.4 : 1) * (1 - 0.6 * high);
+    this.bed.wind_high.gain = clamp(high * 0.95 + (zone === '风之崖' ? 0.3 : 0) + (inSea && sd > 60 ? 0.14 : 0) + 0.05 * rough * near, 0, 1) * gust2;
+
+    // ---- life
+    const alt = 1 - sstep(105, 185, p.y);
+    const land = inSea ? 0.25 : 1;
+    this.bed.jungle.gain = forest ** 0.85 * day * (1 + 0.3 * dawn) * alt * land;
+    this.bed.birds.gain = (0.2 + 0.5 * Math.min(1, forest * 1.6)) * day * (1 + 0.45 * dawn) * alt * land * (1 - 0.45 * edge);
+    this.bed.crickets.gain = night * (0.28 + 0.6 * this.green) * land * (1 - 0.5 * sstep(120, 195, p.y)) * (1 - 0.35 * edge);
+    const poolD = Math.hypot(p.x - lm.pool.x, p.z - lm.pool.z) - lm.pool.r;
+    const riverD = Math.hypot(p.x - this.river.x, p.y - this.river.y, p.z - this.river.z);
+    const fresh = Math.max(1 - sstep(5, 75, poolD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
+    this.bed.frogs.gain = night * fresh * land;
+
+    // ---- under water
+    engine.setUnderwater(f.underwater);
+    this.bed.underwater.gain = f.underwater;
+
+    for (const v of Object.values(this.bed)) v.update(dt);
+
+    // ---- placed sounds
+    if (this.river.active) this.nearestRiver(p.x, p.y, p.z, this.river);
+    for (const em of this.emitters) {
+      const v = em.voice;
+      if (!em.active) { v.gain = 0; v.update(dt); continue; }
+      const d = Math.hypot(em.x - p.x, em.y - p.y, em.z - p.z);
+      v.gain = d >= em.max ? 0 : em.volume * (em.ref / (em.ref + em.rolloff * Math.max(0, d - em.ref))) * (1 - sstep(em.max * 0.65, em.max, d));
+      const ex = em.x - cam.x, ez = em.z - cam.z, el = Math.hypot(ex, ez) || 1;
+      v.pan = ((ex * rx + ez * rz) / el) * sstep(em.ref * 0.5, em.ref * 3, d) * 0.8;
+      if (em.muffle) v.cutoff = 18000 * (1100 / 18000) ** sstep(em.ref * 1.5, em.max * 0.6, d);
+      v.update(dt);
+    }
+
+    this.foley(dt, f, rough);
+    this.wildlife(dt, day, night, sd, forest, inSea, alt);
+
+    const dbg = this.debug;
+    for (const [k, v] of Object.entries(this.bed)) dbg[k] = v.level;
+    for (const em of this.emitters) dbg[em.voice.name] = em.voice.level;
+    dbg.swim = this.swim.level; dbg.shoreDist = sd; dbg.canopy = canopy; dbg.forest = forest; dbg.rough = rough; dbg.day = day; dbg.night = night;
+  }
+
+  private readonly listener = { px: 0, py: 0, pz: 0, cx: 0, cz: 0, rx: 1, rz: 0 };
+  /** Play a one-shot at a place in the world: quieter, duller and panned by where it is. */
+  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60): void {
+    const l = this.listener;
+    const d = Math.hypot(x - l.px, y - l.py, z - l.pz);
+    if (d >= max) return;
+    const gain = volume * (ref / (ref + Math.max(0, d - ref))) * (1 - sstep(max * 0.65, max, d));
+    const ex = x - l.cx, ez = z - l.cz, el = Math.hypot(ex, ez) || 1;
+    this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rand(0.96, 1.04) });
+  }
+
+  // ------------------------------------------------------------------ the player's own sounds
+  /** Footstep on a named surface. volume 0..1 scales the default level. */
+  footstep(surface: Surface, volume = 1, rate = 1): void {
+    this.engine.play(STEP[surface], { volume: STEP_GAIN[surface] * volume * rand(0.82, 1), rate: rate * rand(0.94, 1.07), pan: rand(-0.07, 0.07) });
+  }
+
+  private foley(dt: number, f: AudioFrame, rough: number): void {
+    const engine = this.engine, p = f.pos, state = f.state;
+    const prev = this.prevState;
+    const surface = () => this.surfaceAt(p.x, p.z, p.y, f.time);
+
+    if (state === 'ground') {
+      // ---- footsteps: one per half walk cycle, when a foot comes down
+      if (f.speed > 0.6) {
+        const run = clamp((f.speed - 2.6) / 3.2, 0, 1);
+        let phase: number;
+        if (f.stridePhase !== undefined && isFinite(f.stridePhase)) phase = f.stridePhase;
+        else { this.stepPhase += (f.speed * dt * Math.PI) / (0.72 + 0.53 * run); phase = this.stepPhase; }
+        const index = Math.floor(phase / Math.PI - 0.5);
+        if (index !== this.lastStepIndex) {
+          this.lastStepIndex = index;
+          if (f.time - this.lastStepAt > 0.14) {       // never machine-gun, whatever the phase does
+            this.lastStepAt = f.time;
+            const s = surface();
+            // legs deep in the water swish rather than splash
+            const deep = s === 'water' ? 1 - 0.45 * sstep(0.45, 1.1, this.world.waterAt(p.x, p.z, f.time) - p.y) : 1;
+            this.footstep(s, (0.62 + 0.38 * run) * deep, (1 + 0.05 * run) * (0.85 + 0.15 * deep));
+            // wet sand at the water's edge
+            if (s === 'sand' && this.world.waterAt(p.x, p.z, f.time) - p.y > -0.12) engine.play('step_water', { volume: 0.16, rate: 1.25 });
+          }
+        }
+      }
+      if (prev === 'air') {
+        // ---- landing
+        const impact = clamp(-this.prevVy / 14, 0, 1);
+        if (this.airTime > 0.18) {
+          const s = surface();
+          this.footstep(s, 0.9 + 0.5 * impact, 0.86 - 0.1 * impact);
+          engine.play(STEP[s], { volume: STEP_GAIN[s] * (0.6 + 0.4 * impact), rate: 0.8, delay: 0.045 });
+          if (s === 'water') engine.play('splash_small', { volume: 0.3 + 0.4 * impact, rate: rand(1.05, 1.2) });
+          this.lastStepAt = f.time;
+        }
+      } else if (prev === 'swim') {
+        engine.play('splash_small', { volume: 0.3, rate: rand(0.95, 1.1) });
+      }
+    } else if (state === 'air') {
+      if (prev === 'ground' && f.vel.y > 3) {
+        // ---- jump: push off and a rustle of clothes
+        this.footstep(surface(), 0.8, 1.12);
+        engine.play('whoosh', { volume: 0.4, rate: rand(0.95, 1.1) });
+      }
+    } else if (state === 'wall' || state === 'tree') {
+      // ---- climbing: a hand or foot finds its hold each half cycle of the climb animation
+      if (prev !== state) { this.footstep(state === 'tree' ? 'wood' : 'rock', 0.7, 1.1); if (state === 'tree') engine.play('rustle', { volume: 0.22, variant: 1, rate: rand(0.9, 1.1) }); }
+      if (f.stridePhase !== undefined && isFinite(f.stridePhase)) {
+        const index = Math.floor(f.stridePhase / Math.PI);
+        if (index !== this.lastStepIndex) {
+          this.lastStepIndex = index;
+          if (f.time - this.lastStepAt > 0.2) { this.lastStepAt = f.time; this.footstep(state === 'tree' ? 'wood' : 'rock', 0.55, state === 'tree' ? 1.25 : 1.12); }
+        }
+      }
+    } else if (state === 'pose') {
+      // ---- settling down to sit or lie
+      if (prev === 'ground') this.footstep(surface(), 0.6, 0.72);
+    } else if (state === 'swim') {
+      if (prev !== 'swim') {
+        // ---- into the water: the faster the fall, the bigger the splash
+        const fall = clamp(-this.prevVy / 12, 0, 1);
+        if (prev === 'air' && fall > 0.72) engine.play('splash_big', { volume: 0.55 + 0.45 * fall, rate: rand(0.94, 1.05) });
+        else if (prev === 'air') engine.play('splash_mid', { volume: 0.45 + 0.4 * fall, rate: rand(0.95, 1.08) });
+        else engine.play('splash_small', { volume: 0.4, rate: rand(0.9, 1.05) });
+      }
+      // ---- dive and surface
+      if (f.dive > 0.55 && this.prevDive <= 0.55) engine.play('bubbles', { volume: 0.5, rate: rand(0.9, 1.1) });
+      if (f.dive < 0.25 && this.prevDive >= 0.25) engine.play('splash_small', { volume: 0.3, rate: rand(1.05, 1.2) });
+    }
+    // strokes and kicks while swimming, calmer when treading water, quiet when submerged
+    this.swim.gain = state === 'swim' ? (0.14 + 0.86 * clamp(f.speed / 4.3, 0, 1)) * (f.dive > 0.5 ? 0.35 : 1) + 0.05 * rough : 0;
+    this.swim.update(dt);
+
+    this.airTime = state === 'air' ? this.airTime + dt : 0;
+    this.prevState = state; this.prevVy = f.vel.y; this.prevDive = f.dive;
+  }
+
+  /** Occasional calls: gulls along the coast by day, an owl in the trees at night. */
+  private wildlife(dt: number, day: number, night: number, shoreDist: number, canopy: number, inSea: boolean, alt: number): void {
+    this.gullTimer -= dt;
+    if (this.gullTimer <= 0) {
+      this.gullTimer = rand(14, 42);
+      const coast = (1 - sstep(40, 190, shoreDist)) * (1 - 0.5 * canopy);
+      if (day > 0.6 && coast > 0.1 && alt > 0.5) {
+        const far = Math.random();
+        this.engine.play('gull', { volume: (0.1 + 0.2 * (1 - far)) * coast, rate: rand(0.92, 1.08), pan: rand(-0.8, 0.8), lowpass: 9000 - 5500 * far, bus: 'ambience' });
+      } else this.gullTimer = rand(4, 10);
+    }
+    this.owlTimer -= dt;
+    if (this.owlTimer <= 0) {
+      this.owlTimer = rand(45, 120);
+      if (night > 0.8 && canopy > 0.3 && !inSea) this.engine.play('owl', { volume: rand(0.1, 0.2) * canopy, rate: rand(0.94, 1.04), pan: rand(-0.8, 0.8), lowpass: 3500, bus: 'ambience' });
+      else this.owlTimer = rand(6, 14);
+    }
+  }
+}
