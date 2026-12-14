@@ -18,6 +18,7 @@ import { Sky } from '../world/Sky';
 import { Terrain } from '../world/Terrain';
 import { Dressing } from '../world/Dressing';
 import { Route } from '../world/Route';
+import { Sites } from '../world/Sites';
 import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
@@ -39,6 +40,7 @@ export class Game {
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
   readonly route: Route;
+  readonly sites: Sites;
   readonly dressing: Dressing;
   readonly grass: Grass;
   private detail = 1;
@@ -101,6 +103,7 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
+    this.sites = new Sites(this.world, this.route);
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.grass = new Grass();
@@ -109,6 +112,7 @@ export class Game {
     this.scene.add(new Scenery(this.world, assets).group);   // buildings and scanned set pieces
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
+    this.sites.build(assets, this.dressing);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
@@ -134,6 +138,7 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
+    this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
