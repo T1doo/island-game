@@ -57,7 +57,7 @@ export class Interact {
       const t = p.tree as Tree;
       hint = t.type === 'ladder' ? 'W 往上爬 · S 往下爬 · 空格 松手' : 'W S 上下 · A D 绕着树干转 · 空格 跳下';
       if (p.atTreeTop && t.type.startsWith('palm')) {
-        if (t.fruit > 0) offer('摘椰子', () => this.pick(t, 'coconut', time));
+        if (t.fruit > 0) offer(`摘椰子 · 树上还有 ${t.fruit} 个`, () => this.pick(t, 'coconut', time));
         else hint = '这棵树的椰子摘完了，过一会儿还会再长';
       }
     } else if (p.state === 'wall') {
@@ -87,7 +87,8 @@ export class Interact {
         const tree = this.trees.nearest(pos.x, pos.z, 0.75, (t) => t !== 'banana');
         if (tree && tree.top > 1.5) offer(tree.type.startsWith('palm') ? '爬椰子树' : '爬树', () => p.startClimb(tree));
         const banana = this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');
-        if (banana && banana.fruit > 0) offer('摘香蕉', () => this.pick(banana, 'banana', time));
+        if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time));
+        else if (banana && !hint) hint = '这株的香蕉摘完了，过一会儿还会再长';
         for (const s of this.props.seats) {
           if (Math.hypot(s.x - pos.x, s.z - pos.z) < 1.7) offer('躺到躺椅上', () => p.startPose('lounge', { x: s.x - Math.sin(s.yaw) * 0.02, z: s.z - Math.cos(s.yaw) * 0.02, y: s.y + 0.02, yaw: s.yaw }));
         }
@@ -112,12 +113,11 @@ export class Interact {
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
 
   private pick(t: Tree, what: 'coconut' | 'banana', time: number): void {
-    if (t.fruit <= 0) return;
-    t.fruit--;
-    if (!t.regrowAt) t.regrowAt = time + 90;
-    this.bag[what]++;
-    this.player.gesture(what === 'coconut' ? 'pick' : 'wave', what === 'coconut' ? 1.0 : 0.7);
-    this.onNotice(what === 'coconut' ? '椰子 +1 · 按 1 敲开喝' : '香蕉 +1 · 按 2 吃掉');
+    if (!this.trees.pick(t, time)) return;
+    const n = what === 'banana' ? 3 : 1;      // a hand of bananas is three to eat
+    this.bag[what] += n;
+    this.player.gesture(what === 'coconut' ? 'pick' : 'wave', what === 'coconut' ? 0.8 : 0.7);
+    this.onNotice(what === 'coconut' ? '椰子 +1 · 按 1 敲开喝' : `香蕉 +${n} · 按 2 吃掉`);
   }
 
   // ---------------------------------------------------------------- snacks

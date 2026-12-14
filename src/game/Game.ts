@@ -24,6 +24,7 @@ import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
+import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
@@ -106,6 +107,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
+    const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
@@ -138,6 +140,8 @@ export class Game {
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
+    this.trees.picks = picks;
+    this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);

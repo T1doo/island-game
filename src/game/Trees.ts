@@ -5,6 +5,8 @@ import type { TypeDef } from '../world/Vegetation';
 import type { World } from '../world/World';
 
 const SLICE = 0.25;
+/** Seconds for one picked fruit to grow back. */
+const REGROW = 75;
 
 /** Centre line and radius of a trunk, measured from the bark geometry in model space. */
 interface Profile { cx: number[]; cz: number[]; r: number[]; top: number }
@@ -16,6 +18,10 @@ export interface Tree extends Climbable {
   readonly girth: number;
   /** Coconuts or bananas left to pick. */
   fruit: number;
+  /** How many it carries when nothing has been picked. */
+  fruitMax: number;
+  /** Which instance of its kind this is, in the order of the vegetation's instance list. */
+  index: number;
   regrowAt: number;
 }
 
@@ -76,6 +82,10 @@ export class Trees {
   private grid = new Map<number, number[]>();            // cell → indices into `rows`
   private rows: { type: string; i: number }[] = [];
   private made = new Map<number, Tree>();
+  /** How many times each kind of plant can be picked when full (see Fruit.ts); set by the game. */
+  picks: Record<string, number> = {};
+  /** Called when a plant's fruit count changes: plant kind, its index among the instances of that kind, share left 0..1. */
+  onFruit: (type: string, index: number, share: number) => void = () => {};
   private static readonly CELL = 12;
 
   constructor(private world: World, assets: GameAssets, types: Record<string, TypeDef>, private instances: Record<string, number[]>) {
@@ -121,7 +131,8 @@ export class Trees {
       // feet stop where the head reaches the crown
       top: Math.max(0.5, prof.top * sy - (baseY - y) - (palm ? 2.0 : 1.7)),
       trunkAt: at,
-      fruit: palm ? 3 : banana ? 2 : 0, regrowAt: 0,
+      fruit: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), regrowAt: 0,
+      fruitMax: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), index: i / 6,
     };
     this.made.set(row, t);
     return t;
@@ -147,12 +158,22 @@ export class Trees {
     return best;
   }
 
+  /** Take one fruit (a nut, a hand of bananas) off a plant. */
+  pick(t: Tree, time: number): boolean {
+    if (t.fruit <= 0) return false;
+    t.fruit--;
+    if (!t.regrowAt) t.regrowAt = time + REGROW;
+    this.onFruit(t.type, t.index, t.fruit / t.fruitMax);
+    return true;
+  }
+
   /** Fruit grows back a while after it was picked. */
   update(time: number): void {
     for (const t of this.made.values()) {
       if (t.regrowAt > 0 && time > t.regrowAt) {
         t.fruit++;
-        t.regrowAt = t.fruit < (t.type.startsWith('palm') ? 3 : 2) ? time + 90 : 0;
+        t.regrowAt = t.fruit < t.fruitMax ? time + REGROW : 0;
+        this.onFruit(t.type, t.index, t.fruit / t.fruitMax);
       }
     }
   }
