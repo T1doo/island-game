@@ -38,8 +38,8 @@ export const BRIDGE_SAG = 1.3;
 /** The last part of the way is not on the baked trail: along a ledge to the east rim of the gorge, across, and up the ridge. */
 const APPROACH: [number, number][] = [[112, -155], [106.5, -151.6], [103, -150.4], [99, -150], [95, -150], [91, -150], [87, -150.4]];
 export const BRIDGE_EAST: [number, number] = [83.4, -151.2];
-export const BRIDGE_WEST: [number, number] = [49.2, -148.8];
-const RIDGE: [number, number][] = [[47.4, -150.6], [47.6, -154], [49.4, -156.6], [50.6, -159.2], [51.3, -162.5], [51.8, -166], [52, -170], [52, -176], [52, -182], [52, -188], [51.6, -192], [50.4, -195.4]];
+export const BRIDGE_WEST: [number, number] = [48.7, -152.0];
+const RIDGE: [number, number][] = [[47.2, -153.2], [47.8, -156], [49.4, -158.2], [50.5, -160.2], [51.2, -162.6], [51.8, -166], [52, -170], [52, -176], [52, -182], [52, -188], [51.6, -192], [50.4, -195.4]];
 /** How many points of the baked summit trail are used before the approach takes over. */
 const SUMMIT_PTS = 77;
 /** Where the baked trail climbs straight over a knoll, walk round it instead: [first point replaced, last point replaced, detour]. */
@@ -105,6 +105,29 @@ function section(g: Ground, line: [number, number][], out: Station[], dist0: num
   return dist;
 }
 
+/** Highest ground under a bridge head, so the landing sits on the rim and not in it. */
+function rim(g: Ground, x: number, z: number): number {
+  let top = -Infinity;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) top = Math.max(top, g.heightAt(x + a * 0.7, z + b * 0.7));
+  return top;
+}
+
+/** Lift boards wherever the ground between two stations would poke through them. */
+function clearGround(g: Ground, S: Station[], fixed: Set<number>): void {
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < S.length - 1; i++) {
+    const a = S[i], b = S[i + 1];
+    if (a.kind !== 1 || b.kind !== 1) continue;
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
+    let need = 0;
+    for (const t of [0.25, 0.5, 0.75]) for (const o of [-0.65, 0, 0.65]) {
+      need = Math.max(need, g.heightAt(a.x + (b.x - a.x) * t + nx * o, a.z + (b.z - a.z) * t + nz * o) + 0.08 - (a.y + (b.y - a.y) * t));
+    }
+    if (need <= 0) continue;
+    if (!fixed.has(i)) a.y += need;
+    if (!fixed.has(i + 1)) b.y += need;
+  }
+}
+
 export function planRoute(g: Ground, main: number[][], summit: number[][]): RoutePlan {
   const pts: [number, number][] = [];
   for (const p of main) pts.push([p[0], p[2]]);
@@ -121,8 +144,8 @@ export function planRoute(g: Ground, main: number[][], summit: number[][]): Rout
   // rope bridge: straight between the two heads, sagging in the middle
   const e = stations.length - 1;
   const span = Math.hypot(BRIDGE_WEST[0] - BRIDGE_EAST[0], BRIDGE_WEST[1] - BRIDGE_EAST[1]);
-  const ye = Math.max(stations[e].y, g.heightAt(BRIDGE_EAST[0], BRIDGE_EAST[1]) + 0.3);
-  const yw = g.heightAt(BRIDGE_WEST[0], BRIDGE_WEST[1]) + 0.3;
+  const ye = Math.max(stations[e].y, rim(g, BRIDGE_EAST[0], BRIDGE_EAST[1]) + 0.12);
+  const yw = rim(g, BRIDGE_WEST[0], BRIDGE_WEST[1]) + 0.12;
   stations[e].y = ye; stations[e].kind = 1;
   const nb = Math.round(span / STEP_LEN);
   const bx = (BRIDGE_WEST[0] - BRIDGE_EAST[0]) / span, bz = (BRIDGE_WEST[1] - BRIDGE_EAST[1]) / span;
@@ -139,6 +162,7 @@ export function planRoute(g: Ground, main: number[][], summit: number[][]): Rout
   // the whole ridge is on boards, starting level with the bridge head
   for (let i = w + 1; i < stations.length - 2; i++) if (stations[i].kind === 0) { stations[i].kind = 1; stations[i].y = stations[i].ground + 0.14; }
   stations[w + 1].y = Math.max(stations[w + 1].y, yw - 0.1);
+  clearGround(g, stations, new Set([e, w]));
 
   // ladders: where the boards would have to rise or fall faster than stairs can
   const ladders: LadderPlan[] = [];
