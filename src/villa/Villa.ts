@@ -20,7 +20,7 @@ export interface VillaData {
   name: string;
   boxes: number[][]; ramps: number[][]; cyls: number[][];
   pools: PoolData[]; lamps: { p: number[] }[]; seats: SeatData[]; items: ItemData[]; doors: DoorData[];
-  probe?: ProbeData; lightmaps?: boolean;
+  probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];
   tvs?: TvData[];
   switches?: { p: number[] }[];
 }
@@ -42,8 +42,8 @@ export function loadKit(): Promise<Kit> {
     g.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      // glTF splits a multi-material mesh into children named <item>, <item>_1, ... under a node named <item>
-      const name = (m.parent && m.parent !== g.scene && !(m.parent as THREE.Mesh).isMesh && m.parent.name ? m.parent.name : m.name).replace(/_\d+$/, '');
+      // the loader turns a multi-material mesh into a group named <item> (item names may end in _<digit>: never trim them)
+      const name = m.parent && m.parent !== g.scene && !(m.parent as THREE.Mesh).isMesh && m.parent.name ? m.parent.name : m.name;
       // plain float positions and normals in the item's own frame, byte colours (ambient occlusion), nothing else
       const src = m.geometry, n = src.getAttribute('position').count;
       const geo = new THREE.BufferGeometry();
@@ -395,10 +395,16 @@ export class Villa {
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && dist < 130;
+    // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
     const night = hour < 6.2 || hour > 17.9;
-    const want = this.lampsWanted ?? night;
+    let want = night ? 1 : 0;
+    if (this.lampsWanted != null) want = this.lampsWanted ? 1 : 0;
+    else if (!night && near && this.data?.indoor) {
+      const l = this.local(player, this.tmp);
+      if (l.y > -0.5 && l.y < 8 && this.data.indoor.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3])) want = 0.6;
+    }
     const u = this.light.uniforms.uLampOn;
-    u.value += ((want ? 1 : 0) - u.value) * (1 - Math.exp(-dt * 5));
+    u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
     if (!near) return;
     this.updateTv(player);
     for (const d of this.doors) {

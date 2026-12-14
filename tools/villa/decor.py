@@ -386,7 +386,7 @@ def floor_lamp_tripod(k):
 def table_lamp(k, base='ceramic'):
     k.lathe([(0.06, 0), (0.07, 0.01), (0.03, 0.04), (0.08, 0.12), (0.09, 0.2), (0.04, 0.28), (0.015, 0.3), (0.015, 0.36), (0, 0.36)], base, seg=20)
     k.lathe([(0.17, 0.32), (0.13, 0.54), (0.12, 0.54), (0.16, 0.325)], 'glow', seg=24, close=False)
-    k.lamp(0, 0.46, 0, power=22)
+    k.lamp(0, 0.46, 0, power=32)
 
 
 variant('table_lamp_brass', 'table_lamp', base='brass')
@@ -399,7 +399,7 @@ def desk_lamp(k):
     k.tube([(0, 0.015, 0), (0, 0.38, 0), (0.18, 0.46, 0)], 0.008, 'brass', seg=8)
     k.lathe([(0.02, 0), (0.07, -0.09), (0.065, -0.09), (0.015, 0)], 'brass', x=0.2, y=0.47, seg=16, close=False)
     k.ball(0.2, 0.41, 0, 0.025, 'glow', seg=8)
-    k.lamp(0.2, 0.36, 0, power=12)
+    k.lamp(0.2, 0.36, 0, power=18)
 
 
 @item('pendant_cluster')
@@ -440,7 +440,7 @@ def pendant_dome(k, drop=1.0, shade='brass'):
     k.tube([(0, -0.02, 0), (0, -drop, 0)], 0.003, 'black_metal', seg=4, cap=False)
     k.lathe([(0.02, -drop), (0.1, -drop - 0.04), (0.16, -drop - 0.14), (0.155, -drop - 0.14), (0.095, -drop - 0.045), (0.015, -drop - 0.005)], shade, seg=22, close=False)
     k.ball(0, -drop - 0.1, 0, 0.045, 'glow', seg=10)
-    k.lamp(0, -drop - 0.22, 0, power=38, radius=0.15)
+    k.lamp(0, -drop - 0.22, 0, power=85, radius=0.15)
 
 
 variant('pendant_rattan', 'pendant_dome', drop=0.8, shade='rattan')

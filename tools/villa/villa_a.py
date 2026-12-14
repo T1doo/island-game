@@ -17,6 +17,8 @@ def build():
     shell(v)
     import villa_a_rooms
     villa_a_rooms.furnish(v)
+    # the rooms, as rectangles (x0, z0, x1, z1): while the player is in one by day, the lamps come on low
+    v.col.extra['indoor'] = [[-14, -9, 14, 7], [-14, 7, -2, 9]]
     return v
 
 

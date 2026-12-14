@@ -114,7 +114,7 @@ def main():
         for o in [objs['glass']] + [o for o, (g, meta) in zip(door_objs, v.doors) if meta.get('type') == 'slide']:
             if o:
                 o.hide_render = True
-        sky, lamp = bake.lightmaps(objs['shell'], c.lamps, size, samples, OUT, name)
+        sky, lamp = bake.lightmaps(objs['shell'], c.lamps, size, samples, OUT, name, v.shell.lm_rects if size == LM_SIZE else None)
         extra['lightmaps'] = True
         extra['probe'] = bake.probes(v, sky, lamp, c.lamps, OUT, name, mod.PROBE_BOUNDS)
     else:

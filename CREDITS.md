@@ -103,6 +103,20 @@
 | [LeafSet004](https://ambientcg.com/view?id=LeafSet004) | Lennart Demes（ambientCG） | 树叶图集：深色小叶 | CC0 |
 | [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | Lennart Demes（ambientCG） | 树叶图集：开花枝 | CC0 |
 
+### 别墅
+
+墙面、地板、石材、木材、布料、皮革等材质来自 [ambientCG](https://ambientcg.com/)（作者 Lennart Demes，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)），由 `tools/villa/pack_materials.py` 缩小、调色后打包：[Bricks083](https://ambientcg.com/a/Bricks083)、[Carpet008](https://ambientcg.com/a/Carpet008)、[Carpet014](https://ambientcg.com/a/Carpet014)、[Concrete034](https://ambientcg.com/a/Concrete034)、[Fabric030](https://ambientcg.com/a/Fabric030)、[Fabric045](https://ambientcg.com/a/Fabric045)、[Fabric062](https://ambientcg.com/a/Fabric062)、[Fabric075](https://ambientcg.com/a/Fabric075)、[Leather025](https://ambientcg.com/a/Leather025)、[Leather027](https://ambientcg.com/a/Leather027)、[Leather038](https://ambientcg.com/a/Leather038)、[Marble012](https://ambientcg.com/a/Marble012)、[Marble016](https://ambientcg.com/a/Marble016)、[Marble020](https://ambientcg.com/a/Marble020)、[Planks032](https://ambientcg.com/a/Planks032)、[Planks035A](https://ambientcg.com/a/Planks035A)、[Plaster001](https://ambientcg.com/a/Plaster001)、[RoofingTiles013A](https://ambientcg.com/a/RoofingTiles013A)、[Terrazzo002](https://ambientcg.com/a/Terrazzo002)、[Tiles132A](https://ambientcg.com/a/Tiles132A)、[Tiles133A](https://ambientcg.com/a/Tiles133A)、[Tiles139](https://ambientcg.com/a/Tiles139)、[Travertine009](https://ambientcg.com/a/Travertine009)、[Wicker010A](https://ambientcg.com/a/Wicker010A)、[Wood026](https://ambientcg.com/a/Wood026)、[Wood049](https://ambientcg.com/a/Wood049)、[Wood067](https://ambientcg.com/a/Wood067)、[WoodFloor052](https://ambientcg.com/a/WoodFloor052)。
+
+别墅的建筑和全部家具模型由 `tools/villa/` 下的脚本生成；墙上的挂画和书脊由 `tools/villa/make_art.py` 绘制，没有使用外部图片。
+
+电视里播放的是 Blender 开放电影的片段（缩小并截取了几十秒）。这三部影片采用署名许可，不是 CC0，按许可要求在这里和游戏里（电视打开时屏幕下方的提示）署名：
+
+| 频道 | 影片 | 版权与许可 |
+| --- | --- | --- |
+| 1 | [Big Buck Bunny](https://peach.blender.org/) 预告片 | © Blender Foundation，peach.blender.org，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 2 | [Caminandes 2: Gran Dillama](https://www.caminandes.com/) | © Blender Foundation，caminandes.com，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 3 | [Sintel](https://durian.blender.org/) 预告片 | © Blender Foundation，durian.blender.org，[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
 ### 角色素材（[Quaternius](https://quaternius.com)，CC0）
 
 | 内容 | 素材包 | 作者 | 许可 |

@@ -54,8 +54,7 @@ def _bake(shell, img, samples):
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
     sc.cycles.samples = samples
-    sc.cycles.use_adaptive_sampling = True
-    sc.cycles.adaptive_threshold = 0.02
+    sc.cycles.use_adaptive_sampling = False      # it gives up early exactly where the light is scarce
     sc.cycles.max_bounces = 5
     sc.cycles.diffuse_bounces = 4
     sc.cycles.transparent_max_bounces = 12
@@ -86,7 +85,80 @@ def _bake(shell, img, samples):
     return px.reshape(img.size[1], img.size[0], 4)[..., :3].copy()
 
 
-def lightmaps(shell, lamps, size, samples, out_dir, vid):
+def denoise(a, rects, edge=0.22):
+    """Takes the path-tracing grain out of a baked map without blurring across faces or shadow edges.
+    `a`: float (h, w, 3), row 0 = v 0; `rects`: (x, y, w, h) of every face in texels (core.pack_lightmap).
+    A joint bilateral filter that never leaves a face's rectangle, wider where there is little light (rooms
+    lit through one small window are the noisiest); then every texel outside the faces takes the value of
+    the nearest texel inside one, so bilinear lookups at the edges stay clean."""
+    from scipy import ndimage
+    h, w = a.shape[:2]
+    ids = np.full((h, w), -1, np.int32)
+    for i, (x, y, bw, bh) in enumerate(rects):
+        ids[y:y + bh, x:x + bw] = i
+    inside = ids >= 0
+    a = a.astype(np.float32)
+
+    def shifted(dy, dx):
+        return (slice(max(0, dy), h + min(0, dy)), slice(max(0, dx), w + min(0, dx))), (slice(max(0, -dy), h + min(0, -dy)), slice(max(0, -dx), w + min(0, -dx)))
+
+    def spread(src, valid, guide, r, sg):
+        acc = np.zeros_like(src)
+        wsum = np.zeros((h, w), np.float32)
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                s, d = shifted(dy, dx)
+                wt = ((ids[s] == ids[d]) & valid[s]).astype(np.float32) * math.exp(-(dx * dx + dy * dy) / (2 * sg * sg))
+                if guide is not None:
+                    df = (guide[s] - guide[d]) / edge
+                    wt *= np.exp(-0.5 * df * df)
+                acc[d] += src[s] * wt[..., None]
+                wsum[d] += wt
+        return acc / np.maximum(wsum, 1e-6)[..., None], wsum
+
+    def grow(mask, n):
+        for _ in range(n):
+            out = mask.copy()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    s, d = shifted(dy, dx)
+                    out[d] |= mask[s] & (ids[s] == ids[d])
+            mask = out
+        return mask
+
+    # texels the bake never reached (a wall running on above a ceiling, a slab edge buried in another slab): whole
+    # patches of zeros, as opposed to single unlucky samples. They and the half-dark texels at their rim stay out of
+    # the averages and are filled in from the lit side afterwards.
+    patch, _ = spread(a, inside, None, 2, 1e6)
+    valid = inside & ~grow(inside & (patch.max(axis=2) < 1e-4), 3)
+    soft, _ = spread(a, valid, None, 3, 1.8)
+    lum = soft.mean(axis=2)
+    guide = np.log(lum + 0.02).astype(np.float32)       # compares brightness as a ratio: keeps shadow edges
+    fine, _ = spread(a, valid, guide, 4, 2.2)
+    wide, _ = spread(a, valid, guide, 9, 4.5)
+    dim = 1 - np.clip((lum - 0.012) / (0.07 - 0.012), 0, 1)
+    out = fine + (wide - fine) * (dim * dim * (3 - 2 * dim))[..., None]
+    ok = valid.copy()
+    out[~ok] = 0
+    steps = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+    for _ in range(12):                          # grow the lit side into the unreached texels of the same face
+        acc = np.zeros_like(out)
+        cnt = np.zeros((h, w), np.float32)
+        for dy, dx in steps:
+            s, d = shifted(dy, dx)
+            wt = ((ids[s] == ids[d]) & ok[s]).astype(np.float32)
+            acc[d] += out[s] * wt[..., None]
+            cnt[d] += wt
+        more = inside & ~ok & (cnt > 0)
+        if not more.any():
+            break
+        out[more] = acc[more] / cnt[more][..., None]
+        ok |= more
+    idx = ndimage.distance_transform_edt(~inside, return_distances=False, return_indices=True)
+    return out[idx[0], idx[1]]
+
+
+def lightmaps(shell, lamps, size, samples, out_dir, vid, rects=None):
     """Bakes both maps. Returns them as float arrays (row 0 = v 0) for the probe pass."""
     t0 = time.time()
     img = bpy.data.images.new('villa_bake', size, size, float_buffer=True, alpha=False)
@@ -102,7 +174,7 @@ def lightmaps(shell, lamps, size, samples, out_dir, vid):
         o.hide_render = True
         lights.append(o)
     _world(1.0)
-    sky = _bake(shell, img, samples)
+    sky = _bake(shell, img, samples * 2)        # daylight through small windows is the noisy one, and the cheap one
     print(f'  sky map {time.time() - t0:.0f}s, mean {sky.mean():.3f}')
     t1 = time.time()
     _world(0.0)
@@ -112,14 +184,18 @@ def lightmaps(shell, lamps, size, samples, out_dir, vid):
     for o in lights:
         o.hide_render = True
     print(f'  lamp map {time.time() - t1:.0f}s, mean {lamp.mean():.3f}, p99 {np.percentile(lamp, 99):.2f}')
+    if rects:
+        t2 = time.time()
+        sky, lamp = denoise(sky, rects), denoise(lamp, rects)
+        print(f'  denoised in {time.time() - t2:.0f}s')
     save(np.sqrt(np.clip(sky, 0, 1)), os.path.join(out_dir, f'{vid}_sky.webp'))
     save(np.sqrt(np.clip(lamp / LAMP_RANGE, 0, 1)), os.path.join(out_dir, f'{vid}_lamp.webp'))
     return sky, lamp
 
 
 def save(a, path):
-    # Blender's row 0 is v = 0; written first, it is what the game reads at v = 0 with flipY off
-    Image.fromarray((a * 255 + 0.5).astype(np.uint8)).save(path, quality=92, method=6)
+    # Blender's row 0 is v = 0, and the glTF exporter turns v into 1 - v: the file's first row has to be Blender's last
+    Image.fromarray((a[::-1] * 255 + 0.5).astype(np.uint8)).save(path, quality=92, method=6)
 
 
 # ---------------------------------------------------------------- probes

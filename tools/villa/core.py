@@ -222,6 +222,7 @@ def pack_lightmap(geo, size, pad=1):
             f[4] = uv
         else:
             f.append(uv)
+    geo.lm_rects = [(placed[i][0] + pad, placed[i][1] + pad, placed[i][2] - 2 * pad, placed[i][3] - 2 * pad) for i in range(len(geo.faces))]
     return d
 
 

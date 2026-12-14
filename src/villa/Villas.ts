@@ -5,6 +5,9 @@ import { MaterialLibrary } from './materials';
 import { VILLAS, type VillaSite } from './sites';
 import { TV_CHANNELS, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
+/** Shown while a set is on: the films are CC BY, which asks for the credit where they are shown. */
+const TV_CREDITS = ['Big Buck Bunny © Blender Foundation · CC BY 3.0', 'Caminandes: Gran Dillama © Blender Foundation · CC BY 3.0', 'Sintel © Blender Foundation · CC BY 3.0'];
+
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
 export interface VillaOffer { text: string; act: () => void; hint?: string }
 interface PlayerLike {
@@ -51,10 +54,12 @@ export class Villas {
   attach(interact: InteractLike, p: PlayerLike): void {
     interact.providers.push(() => this.provider(p));
     // the remote also works from the sofa
-    interact.overlays.push((offer) => {
+    interact.overlays.push((offer, hint) => {
       if (p.state !== 'pose') return;
       const o = this.provider(p);
-      if (o) offer(o.text, o.act);
+      if (!o) return;
+      offer(o.text, o.act);
+      if (o.hint) hint(o.hint);
     });
   }
 
@@ -141,7 +146,7 @@ export class Villas {
         if (Math.abs(l.y - s.p[1] + 1.2) > 1.2) continue;
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);
         if (dist < 1.1) {
-          const on = v.light.uniforms.uLampOn.value > 0.5;
+          const on = v.light.uniforms.uLampOn.value > 0.3;
           consider(dist - 0.3, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
@@ -158,7 +163,7 @@ export class Villas {
   private tvOffer(v: Villa, sc: Screen): VillaOffer {
     const last = v.tvChannel >= TV_CHANNELS.length;
     const text = !sc.on ? '打开电视' : last ? '关掉电视' : `换台（${v.tvChannel}/${TV_CHANNELS.length}）`;
-    return { text, act: () => { v.pressTv(sc); this.onSound('tv'); } };
+    return { text, act: () => { v.pressTv(sc); this.onSound('tv'); }, hint: sc.on ? `正在播放：${TV_CREDITS[v.tvChannel - 1]}` : undefined };
   }
 
   private doorOffer(v: Villa, d: Door): VillaOffer {

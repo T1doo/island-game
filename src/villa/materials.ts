@@ -41,7 +41,7 @@ export class VillaLight {
     /** 0 = lamps off, 1 = on */
     uLampOn: { value: 0 },
     /** x: gamma applied to the sky visibility (below 1 opens up the interiors), y: gain */
-    uSkyCurve: { value: new THREE.Vector2(0.62, 1.0) },
+    uSkyCurve: { value: new THREE.Vector2(0.36, 1.6) },
   };
 }
 
@@ -70,13 +70,23 @@ const LIGHT = /* glsl */ `
     vec3 vLampL = pr.rgb;
   #endif
   // both are stored as square roots; the baked values are radiance of a white wall, hence the pi
-  vSkyL = pow( vSkyL, vec3( 2.0 * uSkyCurve.x ) ) * uSkyCurve.y;
+  vec3 vOpen = vSkyL * vSkyL;
+  vSkyL = min( pow( vOpen + 0.012, vec3( uSkyCurve.x ) ) * uSkyCurve.y, vec3( 1.0 ) );
   vLampL = vLampL * vLampL * ${(LAMP_RANGE * Math.PI).toFixed(3)} * uLampOn;
-  irradiance = irradiance * vSkyL + vLampL;
+  // daylight indoors: the colour of the sky overhead whichever way the surface faces (the baked visibility already
+  // knows where the light comes from), warmed where it only arrives after bouncing off floors and walls
+  vec3 vDay = getAmbientLightIrradiance( ambientLightColor );
+  #if NUM_HEMI_LIGHTS > 0
+    vec3 vUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
+    for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) vDay += getHemisphereLightIrradiance( hemisphereLights[ i ], vUp );
+  #endif
+  float vDeep = 1.0 - smoothstep( 0.0, 0.5, vOpen.g );
+  vDay = mix( vDay, dot( vDay, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 1.1, 1.0, 0.86 ), vDeep * 0.85 );
+  irradiance = vDay * vSkyL + vLampL;
   iblIrradiance = vec3( 0.0 );
   #if defined( RE_IndirectSpecular )
     // mirror-like surfaces indoors reflect the room, not the open sky
-    radiance = radiance * ( 0.1 + 0.9 * vSkyL.g ) + vLampL * 0.12;
+    radiance = radiance * ( 0.05 + 0.95 * min( vOpen.g * 1.2, 1.0 ) ) + ( vLampL + vDay * vSkyL * vDeep ) * 0.1;
   #endif
 }
 `;

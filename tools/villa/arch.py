@@ -229,7 +229,7 @@ class Villa:
              collide=True, skip='', tile=None, rot=None, lod=False):
         """Horizontal slab (floor, ceiling, roof, terrace) with optional rectangular holes."""
         for (a, c, b, d) in self._cells(x0, z0, x1, z1, holes):
-            self.shell.box(a, top - thick, c, b, top, d, edge, skip, mats={'U': top_mat, 'D': bottom_mat}, lms={'U': lm_top, 'D': lm_bottom}, lm=0.3, tile=tile, rot=rot)
+            self.shell.box(a, top - thick, c, b, top, d, edge, skip, mats={'U': top_mat, 'D': bottom_mat}, lms={'U': lm_top, 'D': lm_bottom}, lm=0.6, tile=tile, rot=rot)
             if collide:
                 self.col.box(a, top - thick, c, b, top, d)
             if lod:

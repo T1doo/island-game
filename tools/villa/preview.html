@@ -13,7 +13,7 @@ const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 const hemi = new THREE.HemisphereLight(0xb8d9ff, 0x9aa070, 2.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfffaf0, 3.0); sun.castShadow = true;

@@ -25,7 +25,7 @@ MATS = {
     # ---- stone and timber for furniture
     'marble': dict(acg='Marble012', tile=1.8, tint=(1.12, 1.12, 1.12), rough=0.55),
     'marble_black': dict(acg='Marble016', tile=1.6, tint=(1.0, 1.0, 1.0), rough=0.5, size=512),
-    'marble_beige': dict(acg='Marble020', tile=2.0, tint=(1.08, 1.05, 1.0), rough=0.6, size=512),
+    'marble_beige': dict(acg='Marble020', tile=1.6, tint=(1.3, 1.29, 1.27), sat=0.55, rough=0.5, size=512),
     'travertine': dict(acg='Travertine009', tile=1.6, tint=(1.05, 1.03, 1.0), rough=0.8),
     'teak': dict(acg='Wood026', tile=1.3, tint=(1.0, 0.92, 0.82), rough=0.9, rot=True),
     'walnut': dict(acg='Wood067', tile=1.3, tint=(1.15, 1.1, 1.05), rough=0.9, rot=True),
@@ -76,3 +76,7 @@ MATS = {
     'art8': dict(color=(1, 1, 1), rough=0.85, art=8),
     'books': dict(color=(1, 1, 1), rough=0.8, art=5),
 }
+
+
+if __name__ == '__main__':        # the ambientCG ids to download
+    print(' '.join(sorted({m['acg'] for m in MATS.values() if 'acg' in m})))
