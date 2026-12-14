@@ -60,6 +60,7 @@ export class Player {
   private poseAnim: Anim = 'sit';
   private poseTime = 0;
   private poseDuration = 0;
+  private poseExit = 0;
   private poseAlign = 0;
   private gestureAnim: Anim = 'idle';
   private gestureTime = 0;
@@ -94,7 +95,7 @@ export class Player {
     if (o.yaw !== undefined) this.yaw = o.yaw;
     this.vel.set(0, 0, 0);
     this.state = 'pose'; this.tree = null;
-    this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0;
+    this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
   }
 
@@ -122,8 +123,8 @@ export class Player {
     // ---- desired direction (camera relative)
     let ix = 0, iz = 0, sprint = false, jump = false;
     if (!this.frozen) {
-      ix = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-      iz = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      ix = THREE.MathUtils.clamp(input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + input.stickX, -1, 1);
+      iz = THREE.MathUtils.clamp(input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY, -1, 1);
       sprint = input.down('ShiftLeft') || input.down('ShiftRight');
       jump = input.hit('Space');
     }
@@ -135,6 +136,8 @@ export class Player {
     this.gestureTime = Math.max(0, this.gestureTime - dt);
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; this.move.set(0, 0, 0); }
     const moving = this.move.lengthSq() > 0.001;
+    // a joystick pushed part of the way walks slower; keys always count as a full push
+    const push = this.autoMove ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
     if (moving) this.move.normalize();
     const wasSliding = this.sliding;
     this.sliding = false;
@@ -142,9 +145,13 @@ export class Player {
     if (this.state === 'pose') {
       this.poseTime += dt;
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
-      if (done || ((moving || jump) && this.poseTime > 0.35)) {
-        this.state = 'ground';
-        p.y = w.groundAt(p.x, p.z, p.y + 0.5);
+      if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
+        this.poseExit -= dt;
+        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+      } else if (done || ((moving || jump) && this.poseTime > 0.35)) {
+        this.poseExit = this.character.exitTime(this.poseAnim);
+        this.poseAnim = 'idle';
+        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
       this.speed = 0;
@@ -211,6 +218,7 @@ export class Player {
           if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
         }
       }
+      maxSpeed *= push;
       const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
       if (slide) {           // too steep to stand on and not holding on: no footing, slide to the bottom
         const nl = Math.hypot(this.normal.x, this.normal.z) || 1, dx = this.normal.x / nl, dz = this.normal.z / nl;
