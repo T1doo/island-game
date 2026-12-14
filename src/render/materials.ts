@@ -61,6 +61,8 @@ export interface FoliageOpts {
   terrainLayers?: THREE.Texture;
   /** how far up a bedded rock the ground creeps, in metres */
   skirt?: number;
+  /** roofs and walls: dither a hole open wherever they hide the player from the camera (default for the tri- kinds) */
+  cutaway?: boolean;
 }
 
 const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
@@ -94,6 +96,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
   const bedded = o.kind === 'tex-rock' && !!o.terrainLayers;
+  const cutaway = o.cutaway ?? o.kind.startsWith('tri-');
+  if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
   if (bedded) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: { value: o.terrainLayers }, uSkirt: { value: o.skirt ?? 0.3 } });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -122,6 +126,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         uniform sampler2D tBark; uniform sampler2D tBarkN; uniform float uBarkScale;
         varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
         vec3 gRockN;
+        ${cutaway ? 'uniform vec3 uFocus;' : ''}
         ${bedded ? 'uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
     if (bedded) {
       // A scanned boulder on the island is the same stone as the mountain it lies on: it keeps the scan's shape,
@@ -178,6 +183,15 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         float dCam = distance(vWPos2, uCamPos);
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
+        ${cutaway ? /* glsl */ `
+        // a cone from the eye to the player: whatever stands in it is dithered away, so the view indoors is never blocked
+        vec3 toF = uFocus - uCamPos; float lf = max(length(toF), 0.001); vec3 fdir = toF / lf;
+        vec3 rel = vWPos2 - uCamPos; float along = dot(rel, fdir);
+        // (only above the player's waist: the floor and the stairs they stand on stay whole)
+        if (along > 0.0 && along < lf - 0.3 && vWPos2.y > uFocus.y - 0.45) {
+          float rad = max(0.12, 1.7 * along / lf);
+          if (ign < 1.0 - smoothstep(rad * 0.62, rad, length(rel - fdir * along))) discard;
+        }` : ''}
       }`);
     if (foliage) {
       if (!textured) fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP);
@@ -274,7 +288,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     }
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex ? '-tex' : ''}${bedded ? '-bedded' : ''}`;
+  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex ? '-tex' : ''}${bedded ? '-bedded' : ''}${cutaway ? '-cut' : ''}`;
   return mat;
 }
 
