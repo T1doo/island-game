@@ -159,7 +159,7 @@ export class Interact {
     if (what === 'banana') {
       const item = this.hold('banana', 'handL');
       p.gesture('eat', eatLen);
-      for (const u of [0.3, 0.5, 0.7]) cues.push({ at: time + eatLen * u, fn: () => this.onSound('step_grass', 0.5, 1.5) });
+      for (const u of [0.3, 0.5, 0.7]) cues.push({ at: time + eatLen * u, fn: () => this.onSound('munch', 0.7, 0.95 + Math.random() * 0.12) });
       end = time + eatLen;
       cues.push({ at: end - 0.05, fn: () => this.onSay(pickOne(['香蕉真甜', '软软糯糯，好吃', '吃了一根香蕉'])) });
       this.meal = { item, cues, end };
@@ -167,9 +167,9 @@ export class Interact {
       const knock = THREE.MathUtils.clamp(c.duration('chop') || 1.1, 0.9, 1.5);
       const item = this.hold('coconut', 'handR');
       p.gesture('chop', knock + eatLen);
-      for (const u of [0.4, 0.8]) cues.push({ at: time + knock * u, fn: () => { this.onSound('step_wood', 0.9, 0.75); this.onSound('step_rock', 0.5, 1.2); } });
-      cues.push({ at: time + knock, fn: () => { if (this.meal) this.meal.item = this.hold('coconutOpen', 'handL'); p.gesture('eat', eatLen); this.onSound('pop', 0.5, 0.7); } });
-      for (const u of [0.35, 0.55, 0.75]) cues.push({ at: time + knock + eatLen * u, fn: () => this.onSound('bubbles', 0.35, 1.9) });
+      for (const u of [0.4, 0.8]) cues.push({ at: time + knock * u, fn: () => { this.onSound('knock', 0.8, 0.95 + Math.random() * 0.1); this.onSound('crack', 0.3, 1.15); } });
+      cues.push({ at: time + knock, fn: () => { if (this.meal) this.meal.item = this.hold('coconutOpen', 'handL'); p.gesture('eat', eatLen); this.onSound('crack', 0.8, 0.85); this.onSound('knock', 0.4, 1.3); } });
+      for (const u of [0.35, 0.55, 0.75]) cues.push({ at: time + knock + eatLen * u, fn: () => this.onSound('gulp', 0.5, 0.95 + Math.random() * 0.12) });
       end = time + knock + eatLen;
       cues.push({ at: end - 0.05, fn: () => this.onSay(pickOne(['椰子汁清甜解渴', '咕咚咕咚，真凉快', '喝完一个椰子'])) });
       this.meal = { item, cues, end };

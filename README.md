@@ -10,7 +10,7 @@
 - 12 个区域：月牙湾、海滩营地、翡翠泻湖、椰林、林间空地、热带雨林、瀑布潭、望海峰、回声洞、风之崖、长浪滩、老栈桥
 - 昼夜循环（20 分钟一天），按 `T` 加快时间
 - 小地图和大地图、区域提示
-- 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；沙地、草地、岩石、木栈桥、浅水各有脚步声；游泳、下潜、落水有水声；还有轻柔的背景音乐。右下角的喇叭可以分别调节总音量、音乐、环境和音效
+- 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；脚下是什么就是什么声音：干沙、湿沙、草地、落叶、土路、泥地、碎石、鹅卵石、岩石、木板、浅水；穿过灌木、蕨丛和花草会有枝叶摩擦声，踩到枯枝会响；上坡蹬地、陡坡滑落、攀岩抓握、爬树蹭树皮各有声音；游泳、下潜、落水有水声；还有轻柔的背景音乐。右下角的喇叭可以分别调节总音量、音乐、环境和音效
 
 ## 宝箱和道具
 
@@ -89,7 +89,7 @@ src/
   render/    共享 uniform、植物和岩石材质、后期处理
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、小地图、区域提示、设置菜单；Touch.ts 是手机触屏操作和手机界面
-  audio/     声音：混音与加载（AudioEngine）、环境与脚步（Soundscape）、音量面板（AudioPanel）
+  audio/     声音：混音与加载（AudioEngine）、环境与脚步（Soundscape）、脚下材质与植物（Ground）、音量面板（AudioPanel）
 tools/
   terrain/   离线烘焙海岛：高度图、地表混合图、区域图、植被分布、小地图
   blender/   用无界面 Blender（bpy）脚本生成树木、建筑和道具的造型，导出 props.glb
@@ -113,6 +113,7 @@ docs/DESIGN.md   设计方案
 ```bash
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
+python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
@@ -125,6 +126,7 @@ node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/tex
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
+node tools/assets/build_models.mjs dressing   # 场景布置用的扫描模型 → public/models/dressing.glb
 for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done
 python tools/textures/make_leaf_atlas.py      # 树叶图集 → public/textures/leaves2.webp（需要 numpy pillow scipy）
 ```
@@ -140,6 +142,7 @@ node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run
 ```
 
 道具和饰品的模型是代码生成的（`src/game/items/models.ts`），不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。
+不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
 

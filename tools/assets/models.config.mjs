@@ -16,10 +16,8 @@ export const GROUPS = {
     { src: 'rock_moss_set_01', pick: 'rock05$', as: 'rockL1', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
     { src: 'rock_moss_set_02', pick: 'rock12$', as: 'rockL2', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
     { src: 'boulder_01', as: 'rockL3', kind: 'tex-rock', fit: 6.0, lods: [3000, 600], sink: 0.12 },
-    { src: 'rock_face_01', as: 'cliffA', kind: 'tex-rock', fit: 9.0, lods: [3200, 700], sink: 0.0 },
-    { src: 'rock_face_02', as: 'cliffB', kind: 'tex-rock', fit: 8.0, lods: [3200, 700], sink: 0.0 },
-    { src: 'namaqualand_cliff_01', as: 'cliffC', kind: 'tex-rock', fit: 12.0, lods: [4200, 900], sink: 0.0 },
-    { src: 'mountainside', as: 'cliffD', kind: 'tex-rock', fit: 11.0, lods: [4200, 900], sink: 0.0 },
+    // Only closed meshes belong here. Cliff-face scans (rock_face_01, mountainside, …) are open shells: seen from the
+    // side or behind they are a crumpled sheet with ragged slivers, so they were dropped in favour of bedded boulders.
   ],
   flora: [
     { src: 'fern_02', pick: 'fern_02_a$', as: 'fernA', fit: 1.5, lods: [800, 160], tex: 1024, texN: 512, arm: false, rough: 0.6 },
@@ -62,5 +60,32 @@ export const GROUPS = {
   items: [
     { src: 'treasure_chest', pick: 'bottom$|handle', as: 'tchest', kind: 'tex-solid', lods: [2600, 600], tex: 1024, pivot: [0, -0.0017, 0] },
     { src: 'treasure_chest', pick: 'lid$|lock$', as: 'tchestLid', kind: 'tex-solid', lods: [2400, 500], tex: 1024, pivot: [0, 0.4205, -0.2571] },
+  ],
+  // set dressing for the beaches and the mountain routes (placed by src/world/Dressing.ts)
+  dressing: [
+    { src: 'rock_07', as: 'cragA', kind: 'tex-rock', fit: 5.0, lods: [2400, 500], sink: 0.1 },
+    { src: 'rock_09', as: 'cragB', kind: 'tex-rock', fit: 5.0, lods: [2400, 500], sink: 0.1 },
+    { src: 'stone_01', as: 'cragC', kind: 'tex-rock', fit: 4.0, lods: [2200, 450], sink: 0.1 },
+    { src: 'namaqualand_boulder_02', as: 'cragD', kind: 'tex-rock', fit: 6.0, lods: [3200, 650], sink: 0.08 },
+    { src: 'namaqualand_boulder_05', as: 'slabA', kind: 'tex-rock', fit: 5.0, lods: [2200, 450], sink: 0.1 },
+    { src: 'namaqualand_cliff_02', as: 'cragE', kind: 'tex-rock', fit: 10.0, lods: [4600, 950], sink: 0.02 },
+    { src: 'dutch_ship_medium', as: 'ship', fit: 27, lods: [26000, 6000], tex: 1024, texArm: 512 },
+    { src: 'ocean_buoy', as: 'seaBuoy', kind: 'tex-solid', lods: [1500, 350], tex: 512 },
+    { src: 'lateral_sea_marker', as: 'seaMarker', kind: 'tex-solid', lods: [1500, 350], tex: 512 },
+    { src: 'lifebuoy', as: 'lifebuoy', kind: 'tex-solid', lods: [700, 200], tex: 512 },
+    { src: 'wooden_picnic_table', as: 'picnicTable', kind: 'tex-solid', lods: [1600, 400], tex: 512 },
+    { src: 'wicker_basket_01', as: 'basket', kind: 'tex-solid', lods: [1400, 300], tex: 512 },
+    { src: 'bananas', pick: 'bunch$', as: 'bananaBunch', kind: 'tex-solid', lods: [900, 220], tex: 512 },
+    { src: 'shrub_03', pick: '_a$', as: 'heathA', fit: 1.6, lods: [1200, 260], texN: 512, arm: false, rough: 0.6 },
+    { src: 'shrub_03', pick: '_c$', as: 'heathB', fit: 1.9, lods: [1400, 300], texN: 512, arm: false, rough: 0.6 },
+    { src: 'shrub_04', as: 'heathC', fit: 2.0, lods: [2200, 450], texN: 512, arm: false, rough: 0.6 },
+    { src: 'wild_rooibos_bush', pick: '_b$', as: 'scrubA', fit: 1.5, lods: [1600, 320], tex: 512, texN: 256, arm: false, rough: 0.65 },
+    { src: 'wild_rooibos_bush', pick: '_d$', as: 'scrubB', fit: 1.9, lods: [1800, 360], tex: 512, texN: 256, arm: false, rough: 0.65 },
+    { src: 'shrub_sorrel_01', kind: 'tex-leaf', pick: '_a$', as: 'sorrelA', fit: 0.7, lods: [400, 120], tex: 512, texN: 256, arm: false, rough: 0.6 },
+    { src: 'shrub_sorrel_01', kind: 'tex-leaf', pick: '_e$', as: 'sorrelB', fit: 0.8, lods: [400, 120], tex: 512, texN: 256, arm: false, rough: 0.6 },
+    { src: 'shrub_sorrel_01', kind: 'tex-leaf', pick: '_h$', as: 'sorrelC', fit: 0.8, lods: [400, 120], tex: 512, texN: 256, arm: false, rough: 0.6 },
+    { src: 'periwinkle_plant', kind: 'tex-leaf', pick: '_02_LOD0$', as: 'periwinkleA', fit: 0.8, lods: [900, 200], tex: 512, texN: 256, arm: false, rough: 0.6 },
+    { src: 'periwinkle_plant', kind: 'tex-leaf', pick: '_05_LOD0$', as: 'periwinkleB', fit: 0.9, lods: [900, 200], tex: 512, texN: 256, arm: false, rough: 0.6 },
+    { src: 'quiver_tree_01', as: 'quiverTree', fit: 3.4, lods: [7000, 1400], tex: 1024, texN: 512, arm: false, rough: 0.7 },
   ],
 };

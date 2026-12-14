@@ -257,10 +257,12 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
             pts.append(p); radii.append(trunk_r * (1 - 0.55 * t) * flare)
             cols.append(shade(mix(BARK_DARK, BARK, 0.3 + 0.7 * t), 0.8 + 0.25 * t))
             winds.append((0.12 * t * t, 0.0)); squash.append((1.0, 1.0))
-        if buttress > 0 and lod == 0:
-            # star-shaped base: modulate radius by angle via per-vertex colour fn hack → use callable cols for shading only
-            pass
+        # the foot carries on deep into the ground as a plug, so on a slope or a gully edge the downhill side
+        # of the flare is still trunk and never an open, flat-cut underside
+        pts.insert(0, pts[0] + v3(0, -5.0, 0)); radii.insert(0, radii[0] * 0.9)
+        cols.insert(0, cols[0]); winds.insert(0, (0.0, 0.0)); squash.insert(0, (1.0, 1.0))
         tube(bark, pts, radii, sides, cols, winds, cap=True)
+        pts.pop(0); radii.pop(0); cols.pop(0); winds.pop(0); squash.pop(0)
         if buttress > 0:
             # buttress roots: flattened fins around the base
             fins = 5 if lod == 0 else 3
@@ -273,7 +275,21 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
                     t = i / 4
                     fp.append(d * (trunk_r * 0.5 + L * t) + UP * (trunk_r * 4.2 * (1 - t) ** 1.8 - 0.5))
                     fr_.append(trunk_r * (0.75 - 0.5 * t)); fc.append(shade(BARK_DARK, 0.85 + 0.2 * (1 - t))); fw.append((0, 0)); fs.append((1.0, 0.42))
+                # the root dives into the earth at its end instead of stopping as a sawn-off stump in the air
+                for (out, down) in ((1.06, -1.6), (1.0, -5.0)):
+                    fp.append(d * (trunk_r * 0.5 + L * out) + UP * down)
+                    fr_.append(trunk_r * 0.3); fc.append(shade(BARK_DARK, 0.85)); fw.append((0, 0)); fs.append((1.0, 0.6))
                 tube(bark, fp, fr_, 6, fc, fw, cap=True, start_normal=UP, squash=fs)
+                # and a web of wood under the fin joins it to the ground all along its length
+                for side in (1, -1):
+                    nrm_w = v3(-d[2], 0, d[0]) * side
+                    ids = []
+                    for i in range(5):
+                        top = fp[i] - UP * fr_[i] * 0.6
+                        ids.append((bark.add(top + nrm_w * fr_[i] * 0.3, nrm_w, fc[i]), bark.add(v3(top[0], -5.0, top[2]) + nrm_w * fr_[i] * 0.3, nrm_w, shade(BARK_DARK, 0.8))))
+                    for i in range(4):
+                        if side > 0: bark.quad(ids[i][0], ids[i][1], ids[i + 1][1], ids[i + 1][0])
+                        else: bark.quad(ids[i][0], ids[i + 1][0], ids[i + 1][1], ids[i][1])
         top = pts[-1]
         for bi, (bx, by, bz, rx, ry, rz) in enumerate(blobs):
             c = v3(bx, by * height, bz)
@@ -698,8 +714,8 @@ def beach_set():
 
 # ------------------------------------------------------------------ build
 print('building models…')
-palm('palm', 1, 9.5, 0.16, 19, 4.3)
-palm('palmB', 2, 6.8, 0.3, 16, 3.7)
+# palm('palm', 1, 9.5, 0.16, 19, 4.3)    # remodelled in scenery_plants.py (plants.glb)
+# palm('palmB', 2, 6.8, 0.3, 16, 3.7)    # remodelled in scenery_plants.py (plants.glb)
 tree('treeA', 31, 10.5, 0.42,
      [(0.0, 0.93, 0.0, 3.3, 2.5, 3.3), (2.4, 0.78, 0.6, 2.4, 1.9, 2.4), (-2.2, 0.8, -1.0, 2.5, 1.9, 2.5), (0.4, 0.74, -2.5, 2.1, 1.7, 2.1), (-0.6, 0.76, 2.4, 2.2, 1.7, 2.2)],
      card=2.3, density=26.0, col_lo=hexc('#9fb89a'), col_hi=hexc('#fffbe0'), cells=[0, 0, 2])
@@ -710,7 +726,7 @@ tree('treeC', 33, 19.0, 0.85,
      [(0.0, 0.95, 0.0, 5.0, 2.9, 5.0), (4.6, 0.84, 1.2, 3.6, 2.2, 3.6), (-4.4, 0.85, -1.4, 3.7, 2.3, 3.7), (1.0, 0.83, -4.8, 3.4, 2.1, 3.4), (-1.2, 0.82, 4.7, 3.5, 2.2, 3.5),
       (3.6, 0.74, -3.6, 2.6, 1.7, 2.6), (-3.8, 0.75, 3.4, 2.7, 1.7, 2.7), (3.9, 0.76, 3.9, 2.5, 1.6, 2.5), (-3.5, 0.74, -3.9, 2.5, 1.6, 2.5)],
      card=2.9, density=24.0, col_lo=hexc('#8fae8e'), col_hi=hexc('#f6ffe0'), cells=[0, 2, 2], buttress=1.0, vines=14, lean=0.02)
-banana('banana', 41)
+# banana('banana', 41)    # remodelled in scenery_plants.py (plants.glb)
 fern('fern', 51)
 bush('bush', 61)
 bush('flowerBush', 62, flowers=True)
@@ -719,7 +735,7 @@ driftwood()
 pier()
 boat()
 cave_portal()
-campfire()
+# campfire()    # remodelled in scenery_plants.py (plants.glb)
 beach_set()
 
 def summit_marker():

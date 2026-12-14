@@ -7,6 +7,7 @@ const FRESH_FRAG = /* glsl */ `
   ${GLSL_COMMON}
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
+  uniform sampler2D tNoise;
   uniform float uFlow;
   varying vec3 vWPos;
   varying vec2 vUv;      // x: across (0..1), y: metres along
@@ -20,27 +21,43 @@ const FRESH_FRAG = /* glsl */ `
     vec2 fuv = vec2(vUv.x * 2.2, vUv.y * 0.22);
     vec3 n1 = texture2D(tNormal, fuv * 0.9 + vec2(0.0, -uTime * 0.16 * uFlow)).xyz * 2.0 - 1.0;
     vec3 n2 = texture2D(tNormal, fuv * 2.1 + vec2(0.3, -uTime * 0.27 * uFlow)).xyz * 2.0 - 1.0;
-    vec3 N = normalize(vec3(n1.x + n2.x, 3.2, n1.y + n2.y));
+    vec3 N = normalize(vec3(n1.x + n2.x, 2.3, n1.y + n2.y));
     float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.27;
-    float a1 = 1.0 - exp(-depth * 1.9);
     float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
-    vec3 body = mix(vec3(0.3, 0.8, 0.7), vec3(0.02, 0.34, 0.42), a1) * lightCol;
+    vec3 lightCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.27) * (1.0 - 0.45 * shade);
+    float a1 = 1.0 - exp(-depth * 1.1);
+    // clear over the shallows so the bed shows, deepening to a green-blue
+    vec3 body = mix(vec3(0.15, 0.4, 0.32), vec3(0.012, 0.15, 0.16), a1) * lightCol;
     vec3 R = reflect(-V, N); R.y = abs(R.y);
     // fresh water sits under trees and cliffs: it mirrors foliage more than sky
     vec3 env = mix(vec3(0.05, 0.16, 0.07), vec3(0.16, 0.3, 0.14), R.y) * (uSunColor * 0.25 + uAmbient * 0.5);
-    vec3 refl = mix(skyGradient(R), env, 0.5 + 0.35 * shade);
+    vec3 refl = mix(skyGradient(R), env, 0.66 + 0.3 * shade);
     vec3 H = normalize(V + uSunDir);
     refl += uSunColor * pow(max(dot(N, H), 0.0), 300.0) * 5.0 * smoothstep(0.0, 0.1, uSunDir.y);
     vec3 col = mix(body, refl, fres * 0.8);
-    float alpha = clamp(0.5 + a1 * 0.42 + fres * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.1, depth);
-    // foam: streaks on the current, more where the bed is shallow or near the falls
+    float alpha = clamp(0.34 + a1 * 0.58 + fres * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.12, depth);
+    // quiet water: a few flecks drifting on the current and a soft line of foam along the bank
     float fp = texture2D(tFoam, fuv * 1.3 + vec2(0.0, -uTime * 0.22 * uFlow)).r;
     float fp2 = texture2D(tFoam, fuv * 3.1 + vec2(0.1, -uTime * 0.31 * uFlow)).r;
-    float foam = smoothstep(0.78, 1.0, fp * 0.5 + fp2 * 0.4 + vFoamy * 0.5 + smoothstep(0.18, 0.0, depth) * 0.25);
-    foam *= smoothstep(0.0, 0.05, depth);
-    col = mix(col, lightCol * 1.25, foam * 0.85);
-    alpha = max(alpha, foam * 0.9);
+    float bank = smoothstep(0.2, 0.03, depth);
+    float foam = smoothstep(0.93, 1.1, fp * 0.5 + fp2 * 0.4 + min(vFoamy, 0.3) * 0.6 + bank * 0.3);
+    // white water: where the bed drops, streaks race downstream and the surface turns opaque
+    float tt = uTime * uFlow;
+    float s1 = texture2D(tNoise, vec2(vUv.x * 1.7 + 0.13, vUv.y * 0.1 - tt * 0.5)).g;
+    float s2 = texture2D(tNoise, vec2(vUv.x * 3.9, vUv.y * 0.22 - tt * 0.85)).b;
+    float s3 = texture2D(tFoam, vec2(vUv.x * 2.3, vUv.y * 0.3 - tt * 1.05)).r;
+    float streak = s1 * 0.55 + s2 * 0.35 + s3 * 0.25;
+    float rough = smoothstep(0.03, 0.25, vFoamy);
+    float white = smoothstep(0.72, 1.2, streak + vFoamy * 0.62) * rough;
+    foam = max(foam * 0.8, white) * smoothstep(0.0, 0.06, depth);
+    // lit like the big fall, so a whole chute of it does not glow
+    vec3 spray = (uSunColor * 0.16 + uAmbient * 0.3) * mix(vec3(0.5, 0.78, 0.84), vec3(0.95, 0.99, 1.0), smoothstep(0.45, 0.8, streak + vFoamy * 0.25));
+    col = mix(col, mix(lightCol * 1.25, spray, rough), foam * 0.9);
+    alpha = max(alpha, foam * 0.92);
+    // a chute frays at the sides instead of ending on a ruled line
+    float sl = texture2D(tNoise, vec2(0.37, vUv.y * 0.21 - tt * 0.3)).r, sr = texture2D(tNoise, vec2(0.81, vUv.y * 0.19 - tt * 0.27)).r;
+    float sides = smoothstep(0.0, 0.08 + 0.3 * sl, vUv.x) * smoothstep(1.0, 0.92 - 0.3 * sr, vUv.x);
+    alpha *= mix(1.0, sides * (0.55 + 0.45 * smoothstep(0.4, 0.7, streak)), smoothstep(0.55, 0.95, vFoamy));
     col = applyFog(col, dist);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
@@ -69,30 +86,36 @@ export class Waterworks {
   constructor(world: World, assets: GameAssets) {
     const tex = assets.tex;
     const freshMat = (flow: number) => new THREE.ShaderMaterial({
-      uniforms: { ...allUniforms(), tNormal: { value: tex.water_n }, tFoam: { value: tex.foam }, uFlow: { value: flow } },
+      uniforms: { ...allUniforms(), tNormal: { value: tex.water_n }, tFoam: { value: tex.foam }, tNoise: { value: tex.noise }, uFlow: { value: flow } },
       vertexShader: FRESH_VERT, fragmentShader: FRESH_FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     });
     const lm = world.meta.landmarks;
 
     const ribbon = (pts: number[][], lift: number, extra: number, flow: number, foamEnds: [number, number]) => {
       const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [];
-      let along = 0;
-      const ACROSS = 4;
+      let along = 0, carried = 0;
+      const ACROSS = 6;
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
         let tx = b[0] - a[0], tz = b[2] - a[2];
         const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-        if (i > 0) along += Math.hypot(p[0] - pts[i - 1][0], p[2] - pts[i - 1][2]);
+        const step = i > 0 ? Math.hypot(p[0] - pts[i - 1][0], p[2] - pts[i - 1][2]) : 0;
+        along += step;
         const half = p[3] / 2 + extra;
         const t = i / (pts.length - 1);
         const f = Math.max(foamEnds[0] * Math.max(0, 1 - t * 14), foamEnds[1] * Math.max(0, 1 - (1 - t) * 14));
-        // steeper stretches foam more
-        const slope = i > 0 ? Math.max(0, (pts[i - 1][1] - p[1]) / Math.max(0.1, Math.hypot(p[0] - pts[i - 1][0], p[2] - pts[i - 1][2]))) : 0;
+        // steep stretches turn white, and the churn carries a few metres into the pool below
+        const slope = Math.max(0, (a[1] - b[1]) / l);
+        carried = Math.max(Math.min(1, Math.max(0, slope - 0.05) * 3), carried - step * 0.3);
+        // on a chute the water is a skin sliding over the rock, so it is draped on the ground itself
+        const chute = Math.min(1, Math.max(0, (slope - 0.15) / 0.25));
+        const hw = half - 0.35 * chute;
         for (let k = 0; k <= ACROSS; k++) {
-          const s = k / ACROSS * 2 - 1;
-          pos.push(p[0] - tz * half * s, p[1] + lift, p[2] + tx * half * s);
+          const s = k / ACROSS * 2 - 1, x = p[0] - tz * hw * s, z = p[2] + tx * hw * s;
+          const y = p[1] + lift;
+          pos.push(x, chute > 0 ? y + (world.terrainAt(x, z) + 0.4 - y) * chute : y, z);
           uv.push(k / ACROSS, along);
-          foamy.push(Math.min(1, f * 0.8 + Math.max(0, slope - 0.05) * 3));
+          foamy.push(Math.min(1, f * 0.8 + carried));
         }
         if (i < pts.length - 1) for (let k = 0; k < ACROSS; k++) {
           const a0 = i * (ACROSS + 1) + k, b0 = a0 + 1, c0 = a0 + ACROSS + 1, d0 = c0 + 1;
@@ -109,17 +132,27 @@ export class Waterworks {
       this.group.add(m);
     };
     const river = world.meta.river.filter((p) => p[1] > -0.2);
-    ribbon(river, 0.05, 0.7, 1, [1, 0]);
-    ribbon(world.meta.upper, 0.08, 0.7, 1.5, [0, 1]);
+    ribbon(river, 0.05, 1.2, 1, [0.5, 0]);       // wide enough to run under the banks; churned where it leaves the pool
+    ribbon(world.meta.upper, 0.08, 0.7, 1.5, [0.45, 0.6]);   // wells up at the spring, quickens at the lip
 
     // pool: a disc with a few rings so it can carry per-vertex foam
     let poolGeo: THREE.BufferGeometry;
     {
       const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [];
-      const RINGS = 8, SEGS = 40, R = lm.pool.r + 6;
+      const RINGS = 8, SEGS = 72, R = lm.pool.r + 6;
       const fx = lm.fall.x + lm.fall.dirX * 2.5, fz = lm.fall.z + lm.fall.dirZ * 2.5;
+      // the surface is cut to the shore: it reaches just under the bank where the ground rises out of the water,
+      // and stops at the rim where the outlet opens, so no edge of it ever hangs in the air
+      const reach: number[] = [];
+      for (let s = 0; s < SEGS; s++) {
+        const a = (s / SEGS) * Math.PI * 2;
+        let rr = lm.pool.r + 1.0;
+        for (let d = 4; d <= R; d += 0.5) if (world.terrainAt(lm.pool.x + Math.cos(a) * d, lm.pool.z + Math.sin(a) * d) > lm.pool.level + 0.05) { rr = Math.min(R, d + 0.9); break; }
+        reach.push(rr);
+      }
+      const sm = reach.map((_, k) => Math.min(reach[k], (reach[(k + SEGS - 1) % SEGS] + reach[k] + reach[(k + 1) % SEGS]) / 3 + 0.4));
       for (let r = 0; r <= RINGS; r++) for (let s = 0; s < SEGS; s++) {
-        const a = (s / SEGS) * Math.PI * 2, rad = (r / RINGS) * R;
+        const a = (s / SEGS) * Math.PI * 2, rad = (r / RINGS) * sm[s];
         const x = lm.pool.x + Math.cos(a) * rad, z = lm.pool.z + Math.sin(a) * rad;
         pos.push(x, lm.pool.level, z);
         uv.push(x * 0.16, z * 1.6);
@@ -170,8 +203,8 @@ export class Waterworks {
         for (let i = 0; i < pp.count; i++) fo.setX(i, Math.max(0, 1 - Math.hypot(pp.getX(i) - this.impact.x, pp.getZ(i) - this.impact.z) / 9));
       }
       rows.forEach(([o, y], i) => {
-        const t = Math.max(0, i - 1) / SEG;
-        const w = hw * (1 + 0.2 * t);
+        const t = i === 0 ? -0.06 : Math.max(0, i - 1) / SEG;     // the run-up to the lip is the stream still
+        const w = hw * (1 + 0.2 * Math.max(0, t));
         for (let k = 0; k <= ACROSS; k++) {
           const s = (k / ACROSS) * 2 - 1;
           const bulge = (1 - s * s) * 0.45 * Math.min(1, i / 3);
@@ -205,13 +238,20 @@ export class Waterworks {
             float b = texture2D(tNoise, vec2(vUv.x * 4.0 + 0.3, fall * 0.07 - sp * 0.6)).b;
             float c = texture2D(tFoam, vec2(vUv.x * 2.0, fall * 0.06 - sp * 0.5)).r;
             float streak = a * 0.55 + b * 0.35 + c * 0.35;
-            float edge = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
+            // ragged sides, and veils that keep their place across the lip
+            float ragL = texture2D(tNoise, vec2(0.37, fall * 0.045 - sp * 0.22)).r, ragR = texture2D(tNoise, vec2(0.81, fall * 0.05 - sp * 0.25)).r;
+            float edge = smoothstep(0.0, 0.06 + 0.24 * ragL, vUv.x) * smoothstep(1.0, 0.94 - 0.24 * ragR, vUv.x);
+            float veil = mix(0.62, 1.0, smoothstep(0.34, 0.58, texture2D(tNoise, vec2(vUv.x * 1.25 + 0.2, 0.31)).g));
             float body = smoothstep(0.32, 0.7, streak + 0.12);
             float fine = texture2D(tFoam, vec2(vUv.x * 5.0 + a * 0.2, fall * 0.11 - sp * 0.85)).r;
-            float alpha = edge * (0.3 + 0.62 * body + 0.2 * fine);
-            alpha *= mix(1.0, 0.85, smoothstep(0.75, 1.0, vUv.y));
+            // over the lip the water is still glassy and green; it tears into white a few metres down
+            float torn = smoothstep(0.0, 0.11, vUv.y + (streak - 0.55) * 0.1);
+            float alpha = edge * mix(0.6, veil * (0.3 + 0.62 * body + 0.2 * fine), torn);
+            alpha *= smoothstep(-0.02, 0.03, vUv.y) * mix(1.0, 0.85, smoothstep(0.75, 1.0, vUv.y));
             vec3 lightCol = uSunColor * 0.16 + uAmbient * 0.3;
-            vec3 col = mix(vec3(0.38, 0.72, 0.8), vec3(0.93, 0.98, 1.0), clamp(body * 0.75 + fine * 0.35, 0.0, 1.0)) * lightCol;
+            vec3 white = mix(vec3(0.38, 0.72, 0.8), vec3(0.93, 0.98, 1.0), clamp(body * 0.75 + fine * 0.35, 0.0, 1.0));
+            vec3 glass = mix(vec3(0.16, 0.5, 0.5), vec3(0.75, 0.93, 0.95), smoothstep(0.5, 0.8, streak));
+            vec3 col = mix(glass, white, torn) * lightCol;
             col = mix(col, lightCol, smoothstep(0.85, 1.0, vUv.y) * 0.7);
             col = applyFog(col, distance(vWPos, uCamPos));
             gl_FragColor = vec4(col, alpha * 0.93);
@@ -224,7 +264,7 @@ export class Waterworks {
       this.group.add(m);
 
       // mist
-      const COUNT = 160;
+      const COUNT = 260;
       this.mistData = new Float32Array(COUNT * 4);
       const mp = new Float32Array(COUNT * 3), ms = new Float32Array(COUNT * 2);
       for (let i = 0; i < COUNT; i++) { this.mistData[i * 4] = Math.random(); this.mistData[i * 4 + 1] = Math.random() * Math.PI * 2; this.mistData[i * 4 + 2] = 0.4 + Math.random(); this.mistData[i * 4 + 3] = Math.random(); }
@@ -244,7 +284,7 @@ export class Waterworks {
             float d = length(gl_PointCoord - 0.5) * 2.0;
             float a = smoothstep(1.0, 0.0, d); a *= a;
             vec3 col = uSunColor * 0.14 + uAmbient * 0.3;
-            gl_FragColor = vec4(col, a * vA * 0.16);
+            gl_FragColor = vec4(col, a * vA * 0.1);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
@@ -267,9 +307,10 @@ export class Waterworks {
     for (let i = 0; i < d.length / 4; i++) {
       d[i * 4] += dt * 0.22 * d[i * 4 + 2];
       if (d[i * 4] > 1) { d[i * 4] -= 1; d[i * 4 + 1] = Math.random() * Math.PI * 2; d[i * 4 + 3] = Math.random(); }
-      const life = d[i * 4], a = d[i * 4 + 1], r = 1.0 + life * 6.5 * (0.4 + d[i * 4 + 3]);
-      pos.setXYZ(i, base.x + Math.cos(a) * r * 0.9 + dir.x * life * 2.5, base.y + 0.3 + life * (2.0 + d[i * 4 + 3] * 5.0), base.z + Math.sin(a) * r * 0.9 + dir.z * life * 2.5);
-      seed.setXY(i, Math.sin(life * Math.PI), 2.2 + life * 5.5);
+      // spray is thrown out low across the water and only then drifts up and thins
+      const life = d[i * 4], a = d[i * 4 + 1], q = d[i * 4 + 3], r = 0.6 + Math.sqrt(life) * 8.5 * (0.35 + q);
+      pos.setXYZ(i, base.x + Math.cos(a) * r + dir.x * life * 3, base.y + 0.15 + life * life * (1.2 + q * 5.5) + Math.sqrt(life) * 0.5, base.z + Math.sin(a) * r + dir.z * life * 3);
+      seed.setXY(i, Math.sin(life * Math.PI) * (0.55 + 0.45 * q), 1.6 + life * 4.5);
     }
     pos.needsUpdate = true; seed.needsUpdate = true;
   }

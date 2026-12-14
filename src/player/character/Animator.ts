@@ -49,6 +49,10 @@ export class Animator {
   private weight = new Map<string, number>();
   private gaitPhase = 0;
   private climbPhase = 0;
+  /** Where the walk/run cycle is, 0..1: the left foot comes down at 0, the right at 0.5. The footstep sounds follow it. */
+  get gait(): number { return this.gaitPhase; }
+  /** Where the climbing cycle is, 0..1: one reach of the hands at 0 and one at 0.5. */
+  get climbCycle(): number { return this.climbPhase; }
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
   private airTime = 0;

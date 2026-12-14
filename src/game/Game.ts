@@ -171,7 +171,7 @@ export class Game {
     this.frozenTime = params.has('freeze');
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
-    this.audio = new AudioSystem(this.world, assets);
+    this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
     this.gear.onSound = (name) => {
       const a = this.audio;
       if (name === 'fire') { a.play('whoosh', { volume: 0.5, rate: 1.7 }); a.play('click', { volume: 0.7 }); }
@@ -305,6 +305,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
+    G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
     G.uUnderwater.value = cam.y < this.world.waterAt(cam.x, cam.z, this.time) - 0.02 ? 1 : 0;
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 
@@ -324,8 +325,8 @@ export class Game {
     });
     this.audio.update(dt, {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
-      stridePhase: (this.player.character as unknown as { phase?: number }).phase,
-      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value,
+      stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
     });
     input.endFrame();
     if (this.renderEnabled && !this.touch.upright) this.post.render(dt);      // nothing to see behind the "turn your phone" card
