@@ -1,0 +1,143 @@
+import * as THREE from 'three';
+import type { GameAssets, PropPart } from '../core/Assets';
+import { dressMaterial, glowLevel, type DressMaterial } from './dressMaterials';
+import { buildShape, type SolidShape } from './Solids';
+import type { World } from './World';
+
+export interface PlaceOptions {
+  /** height of the model's origin; the ground when left out */
+  y?: number;
+  scale?: number;
+  /** colour of the painted and cloth parts */
+  tint?: THREE.ColorRepresentation;
+  /** how it collides: 'low' can be stepped on where it is low enough, 'tall' blocks everywhere it stands, 'post' is a thin pole */
+  solid?: 'low' | 'tall' | 'post';
+  /** metres pushed into the ground */
+  sink?: number;
+  /** hidden beyond this distance (default 280 m) */
+  far?: number;
+}
+
+interface Queued { asset: string; m: THREE.Matrix4; tint: THREE.Color; far: number }
+interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: number; far: number }
+
+const CELL = 72;
+const WHITE = new THREE.Color(1, 1, 1);
+/** parts that never collide: cloth, nets, lamps, and anything marked -deco */
+const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
+const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
+
+/**
+ * Places the set pieces of scenery.glb and dressing.glb (huts, bridges' towers, lanterns, signs…).
+ * Pieces are queued with `place`, then `build` batches equal models that stand near each other into instanced
+ * meshes; `update` hides batches that are far away and lights the lamps at night.
+ */
+export class Dressing {
+  readonly group = new THREE.Group();
+  private queue: Queued[] = [];
+  private batches: Batch[] = [];
+  private mats = new Map<string, DressMaterial>();
+  private shapes = new Map<string, SolidShape | null>();
+  private dummy = new THREE.Object3D();
+
+  constructor(private world: World, private assets: GameAssets) {}
+
+  has(asset: string): boolean { return this.assets.props.has(asset); }
+
+  place(asset: string, x: number, z: number, yaw = 0, o: PlaceOptions = {}): void {
+    const parts = this.assets.props.get(asset);
+    if (!parts) { console.warn('dressing: no model', asset); return; }
+    const scale = o.scale ?? 1;
+    const y = (o.y ?? this.world.terrainAt(x, z)) - (o.sink ?? 0);
+    const d = this.dummy;
+    d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(scale); d.updateMatrix();
+    this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
+    if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
+    else if (o.solid) {
+      const key = `${asset}:${o.solid}`;
+      if (!this.shapes.has(key)) {
+        const kinds = [...new Set(parts.filter((p) => !SOFT.test(p.key)).map((p) => p.kind))];
+        this.shapes.set(key, buildShape(parts, { kinds, tall: o.solid === 'tall', below: o.solid === 'tall' ? 1.6 : undefined }));
+      }
+      const shape = this.shapes.get(key);
+      if (shape) this.world.addSolid(shape, x, y, z, yaw, scale);
+    }
+  }
+
+  /** A painted sign: text on a board-coloured or clear ground. `w` × `h` metres, facing +Z before `yaw`. */
+  label(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { color?: string; bg?: string; tilt?: number; sub?: string } = {}): void {
+    const cv = document.createElement('canvas');
+    const px = 96;
+    cv.width = Math.round(w * px * 2); cv.height = Math.round(h * px * 2);
+    const g = cv.getContext('2d')!;
+    if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, cv.width, cv.height); }
+    g.fillStyle = o.color ?? '#3a2a1c';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = cv.height * (o.sub ? 0.5 : 0.66);
+    g.font = `700 ${size}px ${FONT}`;
+    const fit = cv.width * 0.9 / g.measureText(text).width;
+    if (fit < 1) { size *= fit; g.font = `700 ${size}px ${FONT}`; }
+    g.fillText(text, cv.width / 2, cv.height * (o.sub ? 0.38 : 0.52));
+    if (o.sub) { g.font = `600 ${cv.height * 0.2}px ${FONT}`; g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0 }));
+    mesh.position.set(x, y, z); mesh.rotation.set(o.tilt ?? 0, yaw, 0, 'YXZ');
+    const holder = new THREE.Group(); holder.add(mesh);
+    this.group.add(holder);
+    this.batches.push({ meshes: [holder], center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
+  }
+
+  /** Add something built elsewhere (a run of stairs) so that it is hidden with distance like the rest. */
+  adopt(obj: THREE.Object3D, center: THREE.Vector3, radius: number, far: number): void {
+    this.group.add(obj);
+    this.batches.push({ meshes: [obj], center, radius, far });
+  }
+
+  private material(asset: string, part: PropPart): DressMaterial {
+    const key = part.src ? `${asset}:${part.key}` : part.key;
+    let m = this.mats.get(key);
+    if (!m) { m = dressMaterial(part, this.assets.tex); this.mats.set(key, m); }
+    return m;
+  }
+
+  build(): void {
+    const groups = new Map<string, Queued[]>();
+    const pos = new THREE.Vector3();
+    for (const q of this.queue) {
+      pos.setFromMatrixPosition(q.m);
+      const key = `${q.asset}|${Math.floor(pos.x / CELL)},${Math.floor(pos.z / CELL)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(q);
+    }
+    this.queue = [];
+    for (const [key, list] of groups) {
+      const asset = key.split('|')[0], parts = this.assets.props.get(asset)!;
+      const meshes: THREE.Object3D[] = [];
+      const box = new THREE.Box3();
+      for (const part of parts) {
+        const dm = this.material(asset, part);
+        const im = new THREE.InstancedMesh(part.lods[0], dm.mat, list.length);
+        list.forEach((q, i) => { im.setMatrixAt(i, q.m); im.setColorAt(i, dm.tinted ? q.tint : WHITE); });
+        im.castShadow = dm.shadow; im.receiveShadow = true;
+        if (dm.depth) im.customDepthMaterial = dm.depth;
+        im.computeBoundingSphere(); im.computeBoundingBox();
+        box.union(im.boundingBox!);
+        this.group.add(im);
+        meshes.push(im);
+      }
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      this.batches.push({ meshes, center: sphere.center, radius: sphere.radius, far: Math.max(...list.map((q) => q.far)) });
+    }
+  }
+
+  update(cam: THREE.Vector3, hour: number, drawScale = 1): void {
+    for (const b of this.batches) {
+      const visible = b.center.distanceTo(cam) - b.radius < b.far * drawScale;
+      for (const m of b.meshes) m.visible = visible;
+    }
+    // lamps and flames: dim by day, bright from dusk to dawn
+    const night = THREE.MathUtils.clamp(Math.max((hour - 17.6) / 1.2, (6.4 - hour) / 1.0), 0, 1);
+    glowLevel.value = 1 + 1.6 * night;
+  }
+}
