@@ -6,7 +6,10 @@ import * as THREE from 'three';
  * PoseRig turns poses into bone rotations for a particular skeleton, and key-framed poses into AnimationClips.
  */
 export type V3 = [number, number, number];
-export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number }
+export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number; /** keep the index finger straight while the others close */ point?: boolean }
+/** Where a foot stands, as an offset (metres) from where it is at rest; `out` turns the toes outwards, `heel` lifts the heel (radians). */
+export interface Foot { x?: number; y?: number; z?: number; out?: number; heel?: number; knee?: V3 }
+export type Hips = NonNullable<BodyPose['hips']>;
 export interface BodyPose {
   /** pelvis: y is the absolute height above the feet origin (default: standing height + dy); angles in radians */
   hips?: { x?: number; y?: number; dy?: number; z?: number; pitch?: number; yaw?: number; roll?: number };
@@ -25,7 +28,7 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 
 export const mirrorPose = (p: BodyPose): BodyPose => {
   const mv = (v: V3): V3 => [-v[0], v[1], v[2]];
-  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip };
+  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip, point: l.point };
   const ma = (v?: V3): V3 | undefined => v && [v[0], -v[1], -v[2]];
   return {
     hips: p.hips && { ...p.hips, x: -(p.hips.x ?? 0), yaw: -(p.hips.yaw ?? 0), roll: -(p.hips.roll ?? 0) },
@@ -92,7 +95,7 @@ export class PoseRig {
       const fe = l.end ? new THREE.Quaternion().setFromUnitVectors(this.dir(end, tip).applyQuaternion(fl), vec(l.end)).multiply(fl) : fl;
       F.set(up, fu); F.set(lo, fl); F.set(end, fe);
       if (l.grip !== undefined) {
-        for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, l.grip)); }
+        for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, l.point && name.startsWith('index') ? 0 : l.grip)); }
       }
     };
     limb(chest, ['upperarm_l', 'lowerarm_l', 'hand_l'], 'middle_01_l', pose.armL ?? RELAXED_ARM(1), Z, 'l');
@@ -120,20 +123,102 @@ export class PoseRig {
     return { quats, pelvis };
   }
 
-  /** Bake key-framed poses into a clip. For a loop, repeat the first pose as the last key. */
-  clip(name: string, keys: Key[], fps = 30): THREE.AnimationClip {
+  /**
+   * Legs for a pose whose feet stay where they are told while the hips move about (dancing, crouching, sitting down).
+   * Returns the hips together with both legs, ready to spread into a pose.
+   */
+  stance(hips: Hips = {}, l: Foot = {}, r: Foot = {}): { hips: Hips; legL: Limb; legR: Limb } {
+    const fH = euler([hips.pitch ?? 0, hips.yaw ?? 0, hips.roll ?? 0]);
+    const rest = (n: string) => this.bones.get(n)!.worldP;
+    const pelvis = new THREE.Vector3(hips.x ?? 0, hips.y ?? this.pelvisHeight + (hips.dy ?? 0), hips.z ?? 0);
+    const leg = (side: 'l' | 'r', f: Foot): Limb => {
+      const s = side === 'l' ? 1 : -1;
+      const hip = rest('thigh_' + side).clone().sub(rest('pelvis')).applyQuaternion(fH).add(pelvis);
+      const heel = f.heel ?? 0;
+      const ankle = rest('foot_' + side).clone().add(new THREE.Vector3(f.x ?? 0, (f.y ?? 0) + Math.sin(Math.max(0, heel)) * 0.11, f.z ?? 0));
+      const l1 = rest('thigh_' + side).distanceTo(rest('calf_' + side)), l2 = rest('calf_' + side).distanceTo(rest('foot_' + side));
+      const to = ankle.sub(hip), d = THREE.MathUtils.clamp(to.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.998);
+      to.normalize();
+      const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      const fwd = f.knee ? vec(f.knee) : new THREE.Vector3(0.22 * s, 0, 1).applyQuaternion(euler([0, hips.yaw ?? 0, 0])).normalize();
+      fwd.addScaledVector(to, -fwd.dot(to)).normalize();
+      const knee = to.clone().multiplyScalar(a).addScaledVector(fwd, h);
+      const lower = to.clone().multiplyScalar(d).sub(knee);
+      const toe = this.dir('foot_' + side, 'ball_' + side).applyQuaternion(euler([heel, (f.out ?? 0.12) * s + (hips.yaw ?? 0) * 0.5, 0]));
+      return { upper: knee.toArray() as V3, lower: lower.toArray() as V3, end: toe.toArray() as V3 };
+    };
+    return { hips, legL: leg('l', l), legR: leg('r', r) };
+  }
+
+  /**
+   * Solve arms and legs so that wrists and ankles land on given points (character space, metres above the feet origin).
+   * `bend` says which way the elbow or knee points. The limb's hand / foot direction and grip are kept from `pose`.
+   */
+  reach(pose: BodyPose, to: Partial<Record<'armL' | 'armR' | 'legL' | 'legR', { at: V3; bend: V3 }>>): BodyPose {
+    const h = pose.hips ?? {};
+    const rest = (n: string) => this.bones.get(n)!.worldP;
+    const step = (from: string, name: string, f: THREE.Quaternion, at: THREE.Vector3) => at.clone().add(rest(name).clone().sub(rest(from)).applyQuaternion(f));
+    const fH = euler([h.pitch ?? 0, h.yaw ?? 0, h.roll ?? 0]);
+    const pelvis = new THREE.Vector3(h.x ?? 0, h.y ?? this.pelvisHeight + (h.dy ?? 0), h.z ?? 0);
+    let f = fH, at = pelvis, from = 'pelvis';
+    for (const b of ['spine_01', 'spine_02', 'spine_03']) { at = step(from, b, f, at); f = f.clone().multiply(euler(pose.spine, 1 / 3)); from = b; }
+    const out: BodyPose = { ...pose };
+    for (const key of ['armL', 'armR', 'legL', 'legR'] as const) {
+      const t = to[key];
+      if (!t) continue;
+      const side = key.endsWith('L') ? 'l' : 'r', arm = key.startsWith('arm');
+      const names = arm ? ['upperarm_' + side, 'lowerarm_' + side, 'hand_' + side] : ['thigh_' + side, 'calf_' + side, 'foot_' + side];
+      const origin = arm ? step('clavicle_' + side, names[0], f, step('spine_03', 'clavicle_' + side, f, at)) : step('pelvis', names[0], fH, pelvis);
+      const l1 = rest(names[0]).distanceTo(rest(names[1])), l2 = rest(names[1]).distanceTo(rest(names[2]));
+      const dir = new THREE.Vector3(...t.at).sub(origin), d = THREE.MathUtils.clamp(dir.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.995);
+      dir.normalize();
+      const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), k = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+      const bend = vec(t.bend); bend.addScaledVector(dir, -bend.dot(dir)).normalize();
+      const mid = dir.clone().multiplyScalar(a).addScaledVector(bend, k);
+      out[key] = { ...(pose[key] ?? {}), upper: mid.toArray() as V3, lower: dir.clone().multiplyScalar(d).sub(mid).toArray() as V3 };
+    }
+    return out;
+  }
+
+  /**
+   * Bake key-framed poses into a clip. For a loop, repeat the first pose as the last key.
+   * By default every key is a pose the body settles into. `flow` moves through the keys without stopping (waves, spins,
+   * getting up); `hold` (0..1) reaches each key early and holds it for that share of the interval (poses struck on the beat).
+   */
+  clip(name: string, keys: Key[], o: { flow?: boolean; hold?: number; loop?: boolean } = {}): THREE.AnimationClip {
+    const fps = 30;
     const solved = keys.map((k) => this.solve(k.pose));
     const dur = keys[keys.length - 1].t;
     const frames = Math.max(1, Math.round(dur * fps)) + 1;
     const times = new Float32Array(frames);
     const tracks: THREE.KeyframeTrack[] = [];
+    const move = 1 - (o.hold ?? 0);
     const seg = (t: number): [number, number] => {
       let i = 0;
       while (i < keys.length - 2 && t > keys[i + 1].t) i++;
       const span = keys[i + 1] ? keys[i + 1].t - keys[i].t : 1;
-      return [i, keys[i + 1] ? smooth((t - keys[i].t) / span) : 0];
+      const u = keys[i + 1] ? (t - keys[i].t) / span : 0;
+      return [i, o.flow ? THREE.MathUtils.clamp(u, 0, 1) : smooth(u / move)];
     };
     for (let fi = 0; fi < frames; fi++) times[fi] = keys.length > 1 ? (fi / (frames - 1)) * dur : 0;
+    // `flow` rounds the corners at the keys by averaging each frame with its neighbours a few times
+    const loop = o.loop ?? true;
+    const soften = (vals: Float32Array, n: number) => {
+      if (!o.flow || frames < 5) return;
+      const src = new Float32Array(vals.length);
+      for (let pass = 0; pass < 2; pass++) {
+        src.set(vals);
+        for (let fi = 0; fi < frames; fi++) {
+          if (!loop && (fi === 0 || fi === frames - 1)) continue;
+          const a = fi === 0 ? frames - 2 : fi - 1, b = fi === frames - 1 ? 1 : fi + 1;
+          let dotA = 0, dotB = 0, len = 0;
+          for (let c = 0; c < n; c++) { dotA += src[a * n + c] * src[fi * n + c]; dotB += src[b * n + c] * src[fi * n + c]; }
+          const sa = n === 4 && dotA < 0 ? -1 : 1, sb = n === 4 && dotB < 0 ? -1 : 1;
+          for (let c = 0; c < n; c++) { const v = src[fi * n + c] * 0.5 + (src[a * n + c] * sa + src[b * n + c] * sb) * 0.25; vals[fi * n + c] = v; len += v * v; }
+          if (n === 4) { len = Math.sqrt(len) || 1; for (let c = 0; c < 4; c++) vals[fi * 4 + c] /= len; }
+        }
+      }
+    };
     const q = new THREE.Quaternion();
     for (const bone of this.order) {
       const vals = new Float32Array(frames * 4);
@@ -143,6 +228,7 @@ export class PoseRig {
         if (solved[i + 1]) q.slerp(solved[i + 1].quats.get(bone)!, u);
         q.toArray(vals, fi * 4);
       }
+      soften(vals, 4);
       tracks.push(new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, times, vals));
     }
     const pv = new Float32Array(frames * 3), p = new THREE.Vector3();
@@ -152,6 +238,7 @@ export class PoseRig {
       if (solved[i + 1]) p.lerp(solved[i + 1].pelvis, u);
       p.toArray(pv, fi * 3);
     }
+    soften(pv, 3);
     tracks.push(new THREE.VectorKeyframeTrack('pelvis.position', times, pv));
     return new THREE.AnimationClip(name, Math.max(dur, 1e-3), tracks);
   }
@@ -174,25 +261,46 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const idleD: BodyPose = { ...idleB, spine: [-0.012, 0.0, -0.02], head: [0.03, 0.06, 0.0] };
   out.push(rig.clip('idle', [idleA, idleB, idleA, idleB, idleC, idleD, idleA, idleB, idleA].map((pose, i) => ({ t: i * 1.9, pose }))));
 
-  // ---- climbing a trunk: hug it, opposite hand and foot reach up together
-  const climbA: BodyPose = {
-    hips: { dy: -0.2, z: -0.07, pitch: 0.16, roll: 0.05 }, spine: [0.1, 0.1, 0], head: [-0.5, 0, 0],
-    armR: { upper: [-0.22, 0.72, 0.66], lower: [0.42, 0.62, 0.66], grip: 0.5 },
-    armL: { upper: [0.3, 0.05, 0.95], lower: [-0.5, 0.55, 0.67], grip: 0.5 },
-    legL: { upper: [0.62, 0.2, 0.76], lower: [-0.42, -0.84, 0.34], end: [-0.3, -0.5, 0.8] },
-    legR: { upper: [-0.6, -0.42, 0.68], lower: [0.36, -0.93, 0.0], end: [0.3, -0.55, 0.78] },
+  // ---- climbing: every hand and foot stays on its hold while the body rises past it, then reaches for the next one.
+  // One limb moves at a time (right hand, left foot, left hand, right foot), so wherever the climber stops is a real climbing pose.
+  // The surface is `wall` metres in front of the feet origin (the game holds the character 0.2 m off rock and trunks).
+  interface Hold { x: number; z: number; low: number; high: number; bend: V3 }
+  const climbing = (name: string, c: { hand: Hold; foot: Hold; hips: Hips; sway: number; spine: V3; handDir: V3; grip: number; footDir: V3; toeIn: number }) => {
+    const n = 24, order = { armR: 0, legL: 0.25, armL: 0.5, legR: 0.75 } as const, moving = 0.3;
+    const keys: Key[] = [];
+    for (let i = 0; i <= n; i++) {
+      const ph = (i % n) / n;
+      const at = (limb: keyof typeof order, hold: Hold, s: number): { at: V3; bend: V3; lift: number } => {
+        const local = (ph - order[limb] + 1) % 1;
+        const u = local < moving ? smooth(local / moving) : 1 - (local - moving) / (1 - moving);
+        const off = local < moving ? Math.sin(Math.PI * local / moving) : 0;       // comes off the surface while it reaches
+        return { at: [hold.x * s, hold.low + (hold.high - hold.low) * u, hold.z - off * 0.07], bend: [hold.bend[0] * s, hold.bend[1], hold.bend[2]], lift: off };
+      };
+      const hR = at('armR', c.hand, -1), hL = at('armL', c.hand, 1), fR = at('legR', c.foot, -1), fL = at('legL', c.foot, 1);
+      // the hips lean over the foot that carries the weight and the shoulders turn towards the hand that is reaching
+      const w = Math.sin(2 * Math.PI * (ph - 0.12)), r = Math.sin(2 * Math.PI * (ph + 0.08));
+      const hand = (s: number, t: { lift: number }): Limb => ({ upper: [0, 1, 0], lower: [0, 1, 0], end: [c.handDir[0] * s, c.handDir[1], c.handDir[2]], grip: c.grip * (1 - 0.6 * t.lift) });
+      const foot = (s: number): Limb => ({ upper: [0, -1, 0], lower: [0, -1, 0], end: [c.footDir[0] * s, c.footDir[1], c.footDir[2]] });
+      const pose: BodyPose = {
+        hips: { ...c.hips, x: c.sway * w, roll: (c.hips.roll ?? 0) + 0.07 * w, yaw: 0.06 * r, dy: (c.hips.dy ?? 0) + 0.025 * Math.cos(4 * Math.PI * ph) },
+        spine: [c.spine[0], c.spine[1] - 0.12 * r, c.spine[2] - 0.08 * w], head: [-0.42, -0.14 * r, 0],
+        armL: hand(1, hL), armR: hand(-1, hR), legL: foot(1), legR: foot(-1),
+      };
+      keys.push({ t: i / n, pose: rig.reach(pose, { armL: hL, armR: hR, legL: fL, legR: fR }) });
+    }
+    out.push(rig.clip(name, keys, { flow: true }));
   };
-  loop('climb', 1.0, climbA, mirrorPose(climbA));
-
-  // ---- climbing a rock face: flatter and wider, body close to the wall
-  const wallA: BodyPose = {
-    hips: { dy: -0.14, z: 0.02, pitch: 0.1, roll: 0.07 }, spine: [0.04, 0.12, 0], head: [-0.42, 0, 0],
-    armR: { upper: [-0.5, 0.78, 0.36], lower: [-0.12, 0.92, 0.36], grip: 0.6 },
-    armL: { upper: [0.86, 0.25, 0.44], lower: [0.1, 0.9, 0.42], grip: 0.6 },
-    legL: { upper: [0.72, 0.28, 0.63], lower: [-0.1, -0.98, 0.16], end: [0.4, -0.5, 0.76] },
-    legR: { upper: [-0.4, -0.88, 0.25], lower: [0.05, -0.99, -0.12], end: [-0.4, -0.5, 0.76] },
-  };
-  loop('wall', 1.1, wallA, mirrorPose(wallA));
+  const H = rig.pelvisHeight;
+  climbing('wall', {
+    hand: { x: 0.31, z: 0.17, low: H + 0.5, high: H + 0.93, bend: [0.75, -0.6, -0.3] },
+    foot: { x: 0.17, z: 0.07, low: 0.0, high: 0.4, bend: [0.72, 0.1, 0.68] },
+    hips: { dy: -0.02, z: -0.15, pitch: 0.06 }, sway: 0.05, spine: [0.1, 0, 0], handDir: [-0.1, 1, 0.25], grip: 0.5, footDir: [0.45, 0.1, 0.9], toeIn: 0,
+  });
+  climbing('climb', {
+    hand: { x: 0.13, z: 0.3, low: H + 0.36, high: H + 0.78, bend: [0.85, -0.45, 0.1] },
+    foot: { x: 0.16, z: 0.14, low: 0.02, high: 0.4, bend: [0.8, 0.1, 0.55] },
+    hips: { dy: -0.04, z: -0.16, pitch: 0.12 }, sway: 0.03, spine: [0.16, 0, 0], handDir: [-0.75, 0.45, 0.5], grip: 0.5, footDir: [-0.35, -0.2, 0.9], toeIn: 0,
+  });
 
   // ---- at the top of the tree: legs gripping, both hands working overhead
   const pickA: BodyPose = {
@@ -256,5 +364,138 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     legL: { upper: [0.06, -1, 0.04], lower: [0.0, -1, -0.04], end: [0, -0.75, 0.66] }, legR: { upper: [-0.06, -1, 0.04], lower: [0.0, -1, -0.04], end: [0, -0.75, 0.66] },
   };
   loop('cheer', 0.5, cheerA, cheerB);
+
+  // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
+  const crouch: BodyPose = {
+    ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],
+    armL: { upper: [0.25, -0.7, 0.65], lower: [0.05, -0.5, 0.85], grip: 0.2 }, armR: { upper: [-0.25, -0.7, 0.65], lower: [-0.05, -0.5, 0.85], grip: 0.2 },
+  };
+  const squat: BodyPose = {
+    ...rig.stance({ y: 0.2, z: -0.16, pitch: 0.1 }, { z: 0.12 }, { z: 0.12 }), spine: [0.35, 0, 0], head: [-0.1, 0, 0],
+    armL: { upper: [0.4, -0.8, -0.3], lower: [0.1, -0.95, -0.2], end: [0.4, -0.5, -0.75], grip: 0 }, armR: { upper: [-0.4, -0.8, -0.3], lower: [-0.1, -0.95, -0.2], end: [-0.4, -0.5, -0.75], grip: 0 },
+  };
+  const stand: BodyPose = { ...idleA };
+  const sitUpright: BodyPose = { ...sitA, hips: { y: 0.105, pitch: -0.12 }, spine: [0.42, 0, 0], armL: { upper: [0.3, -0.75, 0.55], lower: [0.1, -0.3, 0.95], grip: 0.2 }, armR: { upper: [-0.3, -0.75, 0.55], lower: [-0.1, -0.3, 0.95], grip: 0.2 } };
+  const propped: BodyPose = {
+    ...lieA, hips: { y: 0.1, pitch: -0.95 }, spine: [0.25, 0, 0], head: [0.3, 0, 0],
+    armL: { upper: [0.45, -0.6, -0.65], lower: [0.1, -0.25, 0.95], grip: 0.1 }, armR: { upper: [-0.45, -0.6, -0.65], lower: [-0.1, -0.25, 0.95], grip: 0.1 },
+  };
+  const once = (name: string, steps: [number, BodyPose][]) => out.push(rig.clip(name, steps.map(([t, pose]) => ({ t, pose })), { flow: true, loop: false }));
+  once('sitDown', [[0, stand], [0.3, crouch], [0.58, squat], [0.9, sitA]]);
+  once('sitUp', [[0, sitA], [0.22, squat], [0.46, crouch], [0.72, stand]]);
+  once('lieDown', [[0, stand], [0.3, crouch], [0.58, squat], [0.85, sitUpright], [1.15, propped], [1.5, lieA]]);
+  once('lieUp', [[0, lieA], [0.3, propped], [0.55, sitUpright], [0.75, squat], [0.95, crouch], [1.2, stand]]);
+
+  // ---- dances. Feet stay planted through `stance` while the hips move; the beat is half a second.
+  const mix = (a: BodyPose, b: Partial<BodyPose>): BodyPose => ({ ...a, ...b });
+  const dance = (name: string, step: number, poses: BodyPose[], o: { flow?: boolean; hold?: number } = {}) =>
+    out.push(rig.clip('dance_' + name, [...poses, poses[0]].map((pose, i) => ({ t: i * step, pose })), o));
+  /** weight on one leg (s = 1: the left), that hip pushed out and up, the other heel off the ground */
+  const sway = (s: number, depth = 0.06, amount = 1): BodyPose => ({
+    ...rig.stance({ x: 0.085 * s * amount, dy: -depth, roll: 0.13 * s * amount, yaw: 0.05 * s }, s < 0 ? { heel: 0.4 * amount, x: -0.03 } : { x: 0.03 }, s > 0 ? { heel: 0.4 * amount, x: 0.03 } : { x: -0.03 }),
+    spine: [0, 0, -0.13 * s * amount],
+  });
+
+  // hula: rolling hips, both arms flowing out to one side like waves, then the other
+  const hula = (s: number, hip: number, up: boolean): BodyPose => {
+    const lead: Limb = { upper: [0.9 * s, -0.22, 0.3], lower: up ? [0.95 * s, 0.3, 0.2] : [0.95 * s, -0.22, 0.2], end: up ? [0.9 * s, -0.4, 0.1] : [0.85 * s, 0.5, 0.1], grip: 0.05 };
+    const follow: Limb = { upper: [-0.2 * s, -0.6, 0.78], lower: up ? [0.92 * s, -0.1, 0.35] : [0.9 * s, 0.32, 0.3], end: up ? [0.85 * s, 0.5, 0.1] : [0.9 * s, -0.4, 0.1], grip: 0.05 };
+    return { ...sway(hip, 0.08), spine: [0.02, 0.12 * s, -0.1 * hip], head: [0.05, 0.3 * s, 0.06 * hip], ...(s > 0 ? { armL: lead, armR: follow } : { armR: lead, armL: follow }) };
+  };
+  dance('hula', 0.5, [hula(1, 1, false), hula(1, -1, true), hula(1, 1, false), hula(1, -1, true), hula(-1, -1, false), hula(-1, 1, true), hula(-1, -1, false), hula(-1, 1, true)], { flow: true });
+
+  // disco: one arm punches the sky, then points across to the floor, hips popping the other way
+  const onHip = (s: number): Limb => ({ upper: [0.7 * s, -0.65, -0.3], lower: [-0.7 * s, -0.55, 0.45], grip: 0.7 });
+  const disco = (s: number, up: boolean): BodyPose => {
+    const point: Limb = up ? { upper: [0.6 * s, 0.76, 0.15], lower: [0.6 * s, 0.76, 0.15], end: [0.6 * s, 0.76, 0.15], grip: 0.95, point: true }
+      : { upper: [-0.15 * s, -0.75, 0.62], lower: [-0.75 * s, -0.58, 0.32], end: [-0.75 * s, -0.58, 0.32], grip: 0.95, point: true };
+    return {
+      ...sway(up ? -s : s, up ? 0.03 : 0.13), spine: up ? [-0.08, 0.18 * s, 0.08 * s] : [0.2, -0.3 * s, -0.06 * s], head: up ? [-0.28, 0.35 * s, 0] : [0.22, -0.35 * s, 0],
+      ...(s > 0 ? { armL: point, armR: onHip(-1) } : { armR: point, armL: onHip(1) }),
+    };
+  };
+  dance('disco', 0.5, [disco(-1, true), disco(-1, false), disco(-1, true), disco(-1, false), disco(1, true), disco(1, false), disco(1, true), disco(1, false)], { hold: 0.45 });
+
+  // electric wave: a ripple runs from the fingertips of one hand through the shoulders and out of the other, and back
+  const flat = (s: number, sag = 0): Limb => ({ upper: [s, -0.06 - sag, 0.05], lower: [s, -0.04 - sag, 0.05], end: [s, 0, 0.05], grip: 0 });
+  const wrist = (s: number, dir: number): Limb => ({ upper: [s, -0.2, 0.05], lower: [0.72 * s, 0.7, 0.05], end: [0.8 * s, -0.6 * dir, 0.05], grip: 0 });
+  const elbow = (s: number): Limb => ({ upper: [0.74 * s, 0.67, 0.05], lower: [0.74 * s, -0.67, 0.05], end: [s, 0.1, 0.05], grip: 0 });
+  const ripple = (i: number): BodyPose => {
+    const base = sway(i < 3 ? -1 : 1, 0.05 + (i === 3 ? 0.06 : 0), i === 3 ? 0 : 0.7);
+    const armR = [{ ...flat(-1), end: [-0.6, -0.8, 0.05] as V3 }, wrist(-1, 1), elbow(-1), flat(-1, 0.4), flat(-1, 0.12), flat(-1), flat(-1)][i];
+    const armL = [flat(1), flat(1), flat(1, 0.12), flat(1, 0.4), elbow(1), wrist(1, -1), { ...flat(1), end: [0.6, 0.8, 0.05] as V3 }][i];
+    const roll = [0, -0.06, -0.22, 0, 0.22, 0.06, 0][i];
+    return { ...base, spine: [0, 0, roll + (base.spine?.[2] ?? 0)], head: [0, [-0.6, -0.55, -0.35, 0, 0.35, 0.55, 0.6][i], -roll * 0.5], armR, armL };
+  };
+  const robot = (s: number, fwd: boolean): BodyPose => {
+    const up: Limb = fwd ? { upper: [0.3 * s, -0.9, 0.1], lower: [0.05 * s, 0, 1], end: [0, 0, 1], grip: 0 } : { upper: [s, 0, 0.05], lower: [0.04 * s, 1, 0.05], end: [0, 1, 0.05], grip: 0 };
+    const down: Limb = fwd ? { upper: [-s, 0, 0.05], lower: [-0.04 * s, 1, 0.05], end: [0, 1, 0.05], grip: 0 } : { upper: [-s, 0, 0.05], lower: [0.04 * s, -1, 0.05], end: [0, -1, 0.05], grip: 0 };
+    return { ...sway(s, fwd ? 0.12 : 0.04), spine: [fwd ? 0.12 : 0, 0.15 * s, -0.12 * s], head: [0, 0.65 * s, 0], ...(s > 0 ? { armL: up, armR: down } : { armR: up, armL: down }) };
+  };
+  {
+    const there = [0, 1, 2, 3, 4, 5, 6].map(ripple), keys: Key[] = [];
+    let t = 0;
+    for (const pose of [...there, ...there.map(mirrorPose)]) { keys.push({ t, pose }); t += 0.2; }
+    for (const pose of [robot(-1, false), robot(1, false), robot(-1, true), robot(1, true)]) { t += 0.02; keys.push({ t, pose }); t += 0.3; keys.push({ t, pose }); t += 0.18; }
+    keys.push({ t: t + 0.1, pose: there[0] });
+    out.push(rig.clip('dance_ripple', keys, { flow: true }));
+  }
+
+  // shuffle: running on the spot, knees high, the standing foot sliding back
+  const pump = (s: number, fwd: boolean): Limb => fwd ? { upper: [0.22 * s, -0.62, 0.62], lower: [-0.12 * s, 0.55, 0.82], grip: 0.85 } : { upper: [0.28 * s, -0.72, -0.6], lower: [0.2 * s, -0.55, 0.62], grip: 0.85 };
+  const kneeUp: BodyPose = {
+    ...rig.stance({ dy: -0.04, pitch: 0.1, yaw: 0.22 }, { z: -0.08, heel: 0.35 }, { y: 0.5, z: 0.3, heel: 0.7 }),
+    spine: [0.1, -0.4, 0], head: [-0.06, 0.1, 0], armL: pump(1, true), armR: pump(-1, false),
+  };
+  const slide: BodyPose = {
+    ...rig.stance({ dy: -0.13, pitch: 0.12, yaw: 0.05 }, { z: -0.3, heel: 0.5 }, { z: 0.24 }),
+    spine: [0.1, -0.08, 0], head: [-0.08, 0.04, 0], armL: pump(1, true), armR: pump(-1, false),
+  };
+  dance('shuffle', 0.24, [kneeUp, slide, mirrorPose(kneeUp), mirrorPose(slide)], { flow: true });
+
+  // seaweed: arms overhead, swaying from side to side with the forearms trailing behind
+  const weed = (s: number, lag: number): BodyPose => ({
+    ...sway(-s, 0.05), spine: [-0.04, 0, -0.22 * s], head: [-0.1, 0, -0.1 * s],
+    armL: { upper: [0.3 * s + 0.28, 0.9, 0.08], lower: [0.5 * lag + 0.1, 0.85, 0.02], end: [0.75 * lag, 0.65, 0], grip: 0 },
+    armR: { upper: [0.3 * s - 0.28, 0.9, 0.08], lower: [0.5 * lag - 0.1, 0.85, 0.02], end: [0.75 * lag, 0.65, 0], grip: 0 },
+  });
+  const weedMid = (s: number): BodyPose => mix(weed(0, -s), { ...sway(s, 0.1, 0.3), spine: [0, 0, 0] });
+  dance('seaweed', 0.3, [weed(1, 1), weedMid(1), weed(-1, -1), weedMid(-1)], { flow: true });
+
+  // whirlwind: two side steps, wind up, spin all the way round on the toes and land in a star
+  const turned = (p: BodyPose, a: number): BodyPose => {
+    const c = Math.cos(a), sn = Math.sin(a), rv = (v: V3): V3 => [v[0] * c + v[2] * sn, v[1], -v[0] * sn + v[2] * c];
+    const rl = (l?: Limb): Limb | undefined => l && { ...l, upper: rv(l.upper), lower: rv(l.lower), end: l.end && rv(l.end) };
+    return { ...p, hips: { ...p.hips, yaw: (p.hips?.yaw ?? 0) + a }, armL: rl(p.armL), armR: rl(p.armR), legL: rl(p.legL), legR: rl(p.legR) };
+  };
+  const swing = (s: number): BodyPose => ({
+    ...sway(s, 0.08), spine: [0.05, 0.25 * s, -0.08 * s], head: [0, 0.2 * s, 0],
+    armL: s > 0 ? { upper: [0.75, -0.55, 0.3], lower: [0.6, 0.5, 0.6], grip: 0.6 } : { upper: [0.1, -0.7, 0.7], lower: [-0.7, 0.3, 0.6], grip: 0.6 },
+    armR: s > 0 ? { upper: [-0.1, -0.7, 0.7], lower: [0.7, 0.3, 0.6], grip: 0.6 } : { upper: [-0.75, -0.55, 0.3], lower: [-0.6, 0.5, 0.6], grip: 0.6 },
+  });
+  const windUp: BodyPose = {
+    ...rig.stance({ dy: -0.2, yaw: -0.45, pitch: 0.12 }, { x: 0.04 }, { x: -0.04 }), spine: [0.12, -0.5, 0], head: [0, 0.3, 0],
+    armL: { upper: [-0.3, -0.5, 0.8], lower: [-0.9, 0.1, 0.4], grip: 0.6 }, armR: { upper: [-0.6, -0.6, -0.5], lower: [-0.5, -0.3, 0.8], grip: 0.6 },
+  };
+  const tuck: BodyPose = {
+    ...rig.stance({ dy: 0.03 }, { x: -0.06, heel: 0.6, out: 0.02 }, { x: 0.06, heel: 0.6, out: 0.02 }), spine: [-0.04, 0, 0], head: [-0.1, 0, 0],
+    armL: { upper: [0.45, -0.8, 0.3], lower: [-0.7, 0.35, 0.6], grip: 0.6 }, armR: { upper: [-0.45, -0.8, 0.3], lower: [0.7, 0.35, 0.6], grip: 0.6 },
+  };
+  const star: BodyPose = {
+    ...rig.stance({ dy: -0.1, x: 0.04, roll: 0.06 }, { x: 0.2, out: 0.3 }, { x: -0.2, out: 0.3 }), spine: [-0.08, 0.1, 0.1], head: [-0.3, -0.35, 0],
+    armR: { upper: [-0.62, 0.76, 0.1], lower: [-0.62, 0.76, 0.1], end: [-0.62, 0.76, 0.1], grip: 0.95, point: true },
+    armL: { upper: [0.78, -0.6, 0.1], lower: [0.78, -0.6, 0.1], end: [0.78, -0.6, 0.1], grip: 0 },
+  };
+  const starB: BodyPose = { ...star, ...rig.stance({ dy: -0.13, x: 0.05, roll: 0.07 }, { x: 0.2, out: 0.3 }, { x: -0.2, out: 0.3 }) };
+  const Q4 = Math.PI / 2;
+  out.push(rig.clip('dance_whirl', ([[0, swing(1)], [0.5, swing(-1)], [1.0, swing(1)], [1.5, swing(-1)], [1.9, windUp], [2.1, tuck],
+    [2.24, turned(tuck, Q4)], [2.38, turned(tuck, 2 * Q4)], [2.52, turned(tuck, 3 * Q4)], [2.66, tuck], [2.85, star], [3.3, starB], [3.7, star], [4.0, swing(1)]] as [number, BodyPose][])
+    .map(([t, pose]) => ({ t, pose })), { flow: true }));
   return out;
 }
+
+/** Dances in the order the game cycles through them: clip name and the name shown to the player. */
+export const DANCES: { clip: string; name: string }[] = [
+  { clip: 'dance', name: '律动' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_ripple', name: '电流舞' },
+  { clip: 'dance_shuffle', name: '曳步舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
+];

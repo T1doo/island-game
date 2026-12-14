@@ -54,6 +54,16 @@ export class Character {
   private moved: { bone: THREE.Object3D; q: THREE.Quaternion }[] = [];
   private spare: THREE.Quaternion[] = [];
   private slope = new THREE.Vector2();
+  private lastYaw = 0;
+  private pace = 0;
+  private bank = 0;
+  private lean = 0;
+  private twist = 0;
+  private along = 0;
+  private dip = 0;
+  private dipVel = 0;
+  private airFor = 0;
+  private fallSpeed = 0;
 
   constructor(look?: Partial<Look>) {
     this.root.rotation.order = 'YXZ';
@@ -99,7 +109,50 @@ export class Character {
     this.moved.length = 0;
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
-    this.plantFeet(dt, anim === 'idle' || anim === 'walk' || anim === 'run');
+    const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
+    this.carry(dt, anim, speed, vy, upright);
+    this.plantFeet(dt, upright);
+  }
+
+  /**
+   * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
+   * head and shoulders leading the turn, and the knees giving on a landing.
+   */
+  private carry(dt: number, anim: string, speed: number, vy: number, upright: boolean): void {
+    const moving = anim === 'walk' || anim === 'run';
+    const yaw = this.root.rotation.y;
+    const turned = Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw));
+    this.lastYaw = yaw;
+    const rate = dt > 1e-4 ? THREE.MathUtils.clamp(turned / dt, -7, 7) : 0;
+    const pace = moving ? speed : 0;
+    this.pace += (pace - this.pace) * (1 - Math.exp(-dt * 3.5));
+    const k = 1 - Math.exp(-dt * 7);
+    this.bank += ((moving ? THREE.MathUtils.clamp(-rate * speed * 0.018, -0.17, 0.17) : 0) - this.bank) * k;
+    this.lean += ((upright ? THREE.MathUtils.clamp((pace - this.pace) * 0.05, -0.09, 0.13) : 0) - this.lean) * k;
+    this.twist += ((upright ? THREE.MathUtils.clamp(rate * 0.06, -0.38, 0.38) : 0) - this.twist) * k;
+    // on rock the game leans the body four fifths of the way to the slope; the rest brings it parallel, hands and feet on the surface
+    this.along += ((anim === 'wall' ? this.root.rotation.x * 0.25 : 0) - this.along) * k;
+    this.pivot.rotation.set(this.lean + this.along, 0, this.bank);
+
+    if (Math.abs(this.twist) > 0.01 && this.avatar) {
+      UP.set(0, 1, 0);
+      for (const [name, share] of [['spine_02', 0.4], ['Head', 0.6]] as const) {
+        const bone = this.avatar.bones.get(name);
+        if (!bone) continue;
+        this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
+        rotateWorld(bone, Q.setFromAxisAngle(UP, this.twist * share));
+      }
+    }
+
+    if (anim === 'jump' || anim === 'fall') { this.airFor += dt; this.fallSpeed = Math.max(0, -vy); }
+    else {
+      if (this.airFor > 0.2 && upright) this.dipVel += THREE.MathUtils.clamp(this.fallSpeed * 0.55, 1.2, 5);
+      this.airFor = 0; this.fallSpeed = 0;
+    }
+    const w = 13;       // a critically damped spring: down fast, back up without a bounce
+    this.dipVel += (-w * w * this.dip - 2 * w * this.dipVel) * Math.min(dt, 0.033);
+    this.dip = THREE.MathUtils.clamp(this.dip + this.dipVel * Math.min(dt, 0.033), 0, 0.2);
+    if (!upright) { this.dip = 0; this.dipVel = 0; }
   }
 
   /**
@@ -115,7 +168,8 @@ export class Character {
     const k = 1 - Math.exp(-dt * 5);      // slow: the ground under a walking character is noisy
     this.slope.x += (THREE.MathUtils.clamp(this.slopeFwd, -0.7, 0.7) - this.slope.x) * k;
     this.slope.y += (THREE.MathUtils.clamp(this.slopeSide, -0.7, 0.7) - this.slope.y) * k;
-    if (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.03 && Math.abs(this.slope.y) < 0.03)) return;
+    const dip = on ? this.dip : 0;
+    if (dip < 0.003 && (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.03 && Math.abs(this.slope.y) < 0.03))) return;
     const avatar = this.avatar!, bones = avatar.bones;
     this.root.updateWorldMatrix(true, false);
     const e = this.root.matrixWorld.elements;
@@ -128,7 +182,7 @@ export class Character {
       this.root.worldToLocal(C);
       rise[i] = THREE.MathUtils.clamp(this.slope.x * C.z + this.slope.y * C.x, -0.22, 0.22) * this.plant;
     });
-    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.2);
+    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.2) - dip;
     this.pivot.position.y += drop;
     this.pivot.updateWorldMatrix(false, true);
     const tiltF = THREE.MathUtils.clamp(Math.atan(this.slope.x) * 0.8, -0.45, 0.45) * this.plant;
@@ -171,6 +225,14 @@ export class Character {
 
   /** Play a clip once on top of the current state (e.g. 'take', 'throw', 'eat', 'harvest'). Returns its length in seconds, 0 if unknown. */
   playOnce(name: string, speed = 1): number { return this.animator?.playOnce(name, speed) ?? 0; }
+
+  /** Switch to the next dance; returns its name. The 'dance' animation plays whichever is current. */
+  nextDance(): string { return this.animator?.nextDance() ?? ''; }
+  /** Name of the dance that 'dance' plays now. */
+  get danceName(): string { return this.animator?.danceName ?? ''; }
+
+  /** Seconds the character needs to stand up from a pose ('sit', 'lie') before it can walk off; 0 for the others. */
+  exitTime(anim: Anim | string): number { return this.animator?.exitTime(anim) ?? 0; }
 
   /** Length in seconds of a clip, 0 if unknown or not loaded yet. */
   duration(name: string): number { return this.animator?.duration(name) ?? 0; }
