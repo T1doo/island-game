@@ -10,6 +10,38 @@ export const STEP = 0.5;
 
 export interface Platform { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
 
+/**
+ * A solid axis-aligned box: floors, stair treads, walls, furniture. Its top is ground once the feet are within
+ * a step of it; its sides stop a body whenever the top is more than a step up and the underside is below the head.
+ * Stairs are a run of blocks rising less than STEP each; make walls at least 0.3 m thick so nothing tunnels through.
+ */
+export interface Block {
+  minX: number; maxX: number; minZ: number; maxZ: number; y0: number; y1: number;
+  /** set at any time to take the block out of play (an open door) */
+  off?: boolean;
+  /** the camera boom should stay out of this block too (read by whoever clips the camera; see World.blocks) */
+  cam?: boolean;
+}
+
+/** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
+export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
+
+/** Body height used against the underside of blocks (door lintels, beams). */
+const HEAD = 1.7;
+
+/**
+ * A sloping walkway (stairs, plank road, one span of a bridge): a strip from a to b, `half` wide to each side,
+ * rising evenly from ya to yb. `lift` and `side` move it while the game runs (a rope bridge that sways).
+ */
+export interface Deck {
+  ax: number; az: number; ya: number; bx: number; bz: number; yb: number; half: number;
+  lift?: (t: number) => number; side?: (t: number) => number;
+  /** how far it reaches past a and past b, so that a bend between two decks leaves no gap */
+  lapA: number; lapB: number;
+  ux: number; uz: number; len: number; minX: number; maxX: number; minZ: number; maxZ: number;
+}
+const DECK_LAP = 0.4;
+
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
 export class World {
   readonly meta: WorldMeta;
@@ -22,6 +54,8 @@ export class World {
   readonly splatTex: THREE.DataTexture;
   readonly auxTex: THREE.DataTexture;
   readonly platforms: Platform[] = [];
+  readonly decks: Deck[] = [];
+  private readonly clearGrid = new Map<number, number[]>();   // circles kept free of plants and rocks
   private readonly aux: Uint8ClampedArray;
   private readonly mapSize: number;
   private readonly zones: Uint8Array;
@@ -29,6 +63,10 @@ export class World {
   private static readonly HASH = 8;
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
+  private readonly blockGrid = new Map<number, Block[]>();
+  /** every block registered with addBlock, in order */
+  readonly blocks: Block[] = [];
+  readonly pools: Pool[] = [];
 
   constructor(assets: GameAssets) {
     this.meta = assets.meta;
@@ -53,7 +91,27 @@ export class World {
     this.auxTex = mk(assets.aux);
   }
 
+  /**
+   * Set once the rocks are placed. From then on boulders count as ground: the player walks over the low ones and
+   * climbs the steep sides of the big ones exactly as on a cliff, instead of being stopped by an invisible wall.
+   */
+  rocksAreGround = false;
+
+  /** The ground the game plays on: the terrain, plus the tops of big rocks once they are in place. */
   heightAt(x: number, z: number): number {
+    let g = this.terrainAt(x, z);
+    if (!this.rocksAreGround) return g;
+    const list = this.solidGrid.get(this.key(x, z));
+    if (list) for (const s of list) {
+      if (!s.shape.ground) continue;
+      const top = this.topOf(s, x, z);
+      if (top > g) g = top;
+    }
+    return g;
+  }
+
+  /** The bare heightfield, without rocks. */
+  terrainAt(x: number, z: number): number {
     const n = this.n;
     let fx = (x + this.half) / this.cell, fz = (z + this.half) / this.cell;
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;
@@ -94,12 +152,61 @@ export class World {
     for (const p of this.platforms) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
     }
+    const deck = this.deckAt(x, z, feetY);
+    if (deck > g) g = deck;
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
       const top = this.topOf(s, x, z);
       if (top > g && feetY > top - STEP) g = top;
     }
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) {
+      if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
+    }
     return g;
+  }
+
+  /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
+  deckAt(x: number, z: number, feetY: number): number {
+    let top = -Infinity;
+    for (const d of this.decks) {
+      if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
+      const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz;
+      if (along < -d.lapA || along > d.len + d.lapB) continue;
+      const t = along < 0 ? 0 : along > d.len ? 1 : along / d.len;
+      const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
+      if (across > d.half || across < -d.half) continue;
+      const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
+      if (feetY > y - 0.75 && y > top) top = y;
+    }
+    return top;
+  }
+
+  addDeck(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, half: number, lift?: (t: number) => number, side?: (t: number) => number, lapA = DECK_LAP, lapB = DECK_LAP): Deck {
+    const len = Math.hypot(bx - ax, bz - az) || 1e-3, pad = half + Math.max(lapA, lapB) + 0.5;
+    const d: Deck = {
+      ax, az, ya, bx, bz, yb, half, lift, side, lapA, lapB, ux: (bx - ax) / len, uz: (bz - az) / len, len,
+      minX: Math.min(ax, bx) - pad, maxX: Math.max(ax, bx) + pad, minZ: Math.min(az, bz) - pad, maxZ: Math.max(az, bz) + pad,
+    };
+    this.decks.push(d);
+    return d;
+  }
+
+  /** Keep a circle free of plants and rocks. Call before the vegetation is placed. */
+  keepClear(x: number, z: number, r: number): void {
+    const H = World.HASH;
+    for (let a = Math.floor((x - r) / H); a <= Math.floor((x + r) / H); a++) for (let b = Math.floor((z - r) / H); b <= Math.floor((z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512);
+      let list = this.clearGrid.get(key);
+      if (!list) { list = []; this.clearGrid.set(key, list); }
+      list.push(x, z, r);
+    }
+  }
+
+  isClear(x: number, z: number, margin = 0): boolean {
+    const list = this.clearGrid.get(this.key(x, z));
+    if (list) for (let k = 0; k < list.length; k += 3) if (Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
+    return false;
   }
 
   /** Slope of the bare terrain: 1 = flat, 0 = vertical. Matches the rock that the terrain shader paints on steep faces. */
@@ -111,6 +218,7 @@ export class World {
 
   /** Water surface height at a point, or -Infinity when there is no water body there. */
   waterAt(x: number, z: number, time: number): number {
+    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
@@ -149,6 +257,19 @@ export class World {
     }
   }
 
+  /** Register a solid box (see Block). Returns it, so the caller can switch it `off` later. */
+  addBlock(b: Block): Block {
+    const H = World.HASH;
+    this.blocks.push(b);
+    for (let a = Math.floor(b.minX / H); a <= Math.floor(b.maxX / H); a++) for (let c = Math.floor(b.minZ / H); c <= Math.floor(b.maxZ / H); c++) {
+      const key = (a + 512) * 2048 + (c + 512);
+      let list = this.blockGrid.get(key);
+      if (!list) { list = []; this.blockGrid.set(key, list); }
+      list.push(b);
+    }
+    return b;
+  }
+
   private topOf(s: SolidInst, x: number, z: number): number {
     const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
     const t = shapeTop(s.shape, dx * s.cos - dz * s.sin, dx * s.sin + dz * s.cos);
@@ -173,6 +294,10 @@ export class World {
   }
 
   private wallAt(x: number, z: number, feetY: number): boolean {
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) {
+      if (!b.off && b.y1 > feetY + STEP && b.y0 < feetY + HEAD && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
+    }
     const top = this.solidTopAt(x, z);
     return top > feetY + STEP && top > this.heightAt(x, z) + 0.25;
   }
@@ -182,7 +307,7 @@ export class World {
    * Slides along the obstacle; falls back to the previous position when squeezed between two.
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number): void {
-    if (!this.solidGrid.size) return;
+    if (!this.solidGrid.size && !this.blockGrid.size) return;
     const R = World.RING;
     for (let iter = 0; iter < 8; iter++) {
       let px = 0, pz = 0, hit = false;

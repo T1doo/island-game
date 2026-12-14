@@ -6,6 +6,9 @@ import type { World } from '../world/World';
 import type { Tree, Trees } from './Trees';
 
 export interface Prompt { key: string; text: string }
+/** Something the world offers the player right here: the E prompt, what it does, and optionally a line of guidance. */
+export interface Offer { text: string; act: () => void; hint?: string }
+export type OfferProvider = (player: Player, time: number) => Offer | null;
 
 const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸']);
 
@@ -24,6 +27,8 @@ export class Interact {
   onSay: (text: string) => void = () => {};
   /** Called to play a sound effect: name of a one-shot, volume, playback rate. */
   onSound: (name: string, volume: number, rate: number) => void = () => {};
+  /** Extra things to do, asked in order while the player stands free on the ground (ladders, benches, signs…). */
+  readonly providers: OfferProvider[] = [];
   private meal: { item: THREE.Object3D; cues: { at: number; fn: () => void }[]; end: number } | null = null;
   private items: Record<string, THREE.Object3D> = {};
 
@@ -38,7 +43,7 @@ export class Interact {
 
     if (p.state === 'tree' && p.tree) {
       const t = p.tree as Tree;
-      hint = 'W S 上下 · A D 绕着树干转 · 空格 跳下';
+      hint = t.type === 'ladder' ? 'W 往上爬 · S 往下爬 · 空格 松手' : 'W S 上下 · A D 绕着树干转 · 空格 跳下';
       if (p.atTreeTop && t.type.startsWith('palm')) {
         if (t.fruit > 0) offer('摘椰子', () => this.pick(t, 'coconut', time));
         else hint = '这棵树的椰子摘完了，过一会儿还会再长';
@@ -59,6 +64,12 @@ export class Interact {
         else offer('攀爬岩壁', () => p.grab());
       }
       if (!p.busy && !p.sliding) {
+        for (const provide of this.providers) {
+          const o = provide(p, time);
+          if (!o) continue;
+          offer(o.text, o.act);
+          if (o.hint && !hint) hint = o.hint;
+        }
         const tree = this.trees.nearest(pos.x, pos.z, 0.75, (t) => t !== 'banana');
         if (tree && tree.top > 1.5) offer(tree.type.startsWith('palm') ? '爬椰子树' : '爬树', () => p.startClimb(tree));
         const banana = this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');

@@ -17,6 +17,8 @@ import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { Terrain } from '../world/Terrain';
+import { Dressing } from '../world/Dressing';
+import { Route } from '../world/Route';
 import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
@@ -33,6 +35,8 @@ export class Game {
   readonly terrain: Terrain;
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
+  readonly route: Route;
+  readonly dressing: Dressing;
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
@@ -89,12 +93,17 @@ export class Game {
     this.sky = new Sky(this.scene, assets.tex.noise);
     this.terrain = new Terrain(this.world, assets);
     this.ocean = new Ocean(assets);
+    this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.grass = new Grass();
     this.water = new Waterworks(this.world, assets);
     this.props = new Props(this.world, assets);
     this.scene.add(new Scenery(this.world, assets).group);   // buildings and scanned set pieces
+    this.dressing = new Dressing(this.world, assets);
+    this.route.build(assets, this.dressing);
+    this.dressing.build();
+    this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
 
     this.player = new Player(this.world);
@@ -118,6 +127,10 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
+    this.interact.providers.push((pl) => {
+      const near = this.route.ladderNear(pl);
+      return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
+    });
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -255,6 +268,7 @@ export class Game {
       this.touch.update();
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const eye = st === 'swim' ? 1.05 : st === 'pose' ? 0.75 : 1.3;
@@ -271,6 +285,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
+    G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
     G.uUnderwater.value = cam.y < this.world.waterAt(cam.x, cam.z, this.time) - 0.02 ? 1 : 0;
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 
@@ -280,6 +295,7 @@ export class Game {
     this.vegetation.update(cam);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
+    this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
 
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
