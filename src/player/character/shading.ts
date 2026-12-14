@@ -1,0 +1,41 @@
+import * as THREE from 'three';
+
+export interface SoftLight {
+  /** how far light wraps round past the shadow line (0 = plain Lambert) */
+  wrap: number;
+  /** colour of the light in that wrapped band: warm for skin (light that has passed through it), near white for cloth */
+  scatter: THREE.ColorRepresentation;
+  /** strength of the glow along the silhouette, in units of ambient light */
+  rim: number;
+  rimPower: number;
+}
+
+const DIRECT = /float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);\s*vec3 irradiance = dotNL \* directLight\.color;/;
+const OUT = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
+
+/**
+ * Gives a standard material softer, more organic lighting: the sun wraps a little way round the form with a tinted
+ * band at the shadow line (cheap subsurface scattering for skin, softness for cloth), and edges facing away
+ * from the camera pick up some sky light. Falls back to the plain material if three.js changes its shader source.
+ */
+export function softLight<T extends THREE.MeshStandardMaterial>(material: T, o: SoftLight): T {
+  const chunk = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!DIRECT.test(chunk)) return material;
+  const lights = chunk.replace(DIRECT, `
+	float rawNL = dot( geometryNormal, directLight.direction );
+	float dotNL = saturate( rawNL );
+	float wrapNL = saturate( ( rawNL + uSoftWrap ) / ( 1.0 + uSoftWrap ) );
+	vec3 irradiance = ( dotNL + uSoftScatter * ( wrapNL - dotNL ) ) * directLight.color;`);
+  const uniforms = { uSoftWrap: { value: o.wrap }, uSoftScatter: { value: new THREE.Color(o.scatter) }, uSoftRim: { value: new THREE.Vector2(o.rim, o.rimPower) } };
+  material.onBeforeCompile = (shader) => {
+    if (!shader.fragmentShader.includes(OUT)) return;
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', 'uniform float uSoftWrap;\nuniform vec3 uSoftScatter;\nuniform vec2 uSoftRim;\n' + lights)
+      .replace(OUT, OUT + `
+	float softRim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), uSoftRim.y );
+	outgoingLight += reflectedLight.indirectDiffuse * softRim * uSoftRim.x;`);
+  };
+  material.customProgramCacheKey = () => 'soft-light';
+  return material;
+}
