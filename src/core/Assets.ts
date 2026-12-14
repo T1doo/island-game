@@ -32,9 +32,10 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks', 'flora', 'props2', 'dressing'];
+const SCAN_PACKS = ['rocks', 'flora', 'props2'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
-const MODEL_PACKS = ['props', 'scenery'];
+// later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
+const MODEL_PACKS = ['props', 'plants'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -105,14 +106,17 @@ async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): 
  * Sorts the meshes of a model pack into parts per asset.
  * Model parts are named "<asset>__<kind>__lod<N>"; scans use "<asset>__tex-<family>-<material>__lod<N>".
  */
-export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boolean): void {
+export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boolean, replace = false): void {
   g.scene.updateMatrixWorld(true);
+  // a pack loaded with `replace` takes over the assets it shares with earlier packs (remodelled palms, banana, camp)
+  const fresh = new Set<string>();
   g.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
     if (!match) return;
     const [, asset, key, lod] = match;
+    if (replace && !fresh.has(asset)) { fresh.add(asset); props.delete(asset); }
     // scans are named tex-<family>-<material>: the part keeps the plain family (rock, leaf, solid) as its kind
     const kind = scan ? key.split('-')[1] : key;
     if (!props.has(asset)) props.set(asset, []);
@@ -195,7 +199,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   tex.leaves = tex.leaves2;      // photographed twig atlas (tools/textures/make_leaf_atlas.py)
 
   const props = new Map<string, PropPart[]>();
-  for (const g of gltfs) registerParts(props, g, false);
+  gltfs.forEach((g, i) => registerParts(props, g, false, i > 0));
   for (const g of scans) registerParts(props, g, true);
 
   const [terrainColor, terrainNormal] = await terrainP;

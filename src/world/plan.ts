@@ -1,0 +1,97 @@
+/**
+ * Island master plan: where the regions, trails, landmarks, villa plots and chest spots are.
+ * The single source for the M map and for everything that places things on the island.
+ * Coordinates are (x, z) in metres, +x east, +z south; take the height from `world.heightAt(x, z)`.
+ * The trails themselves are baked in public/data/world.json (`meta.paths`, ids as in TRAILS).
+ */
+export interface PlanPoint { id: string; name: string; x: number; z: number }
+
+export type PoiKind = 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'cave' | 'summit' | 'bridge' | 'boat';
+
+export interface Poi extends PlanPoint {
+  kind: PoiKind;
+  /** false while the place is only planned and nothing stands there yet */
+  built: boolean;
+  /** one line for the map */
+  blurb?: string;
+}
+
+/** Region names, each with the point its label sits on. */
+export const ZONES: PlanPoint[] = [
+  { id: 'bay', name: '月牙湾', x: 0, z: 218 },
+  { id: 'camp', name: '海滩营地', x: -62, z: 175 },
+  { id: 'clearing', name: '林间空地', x: -80, z: 95 },
+  { id: 'palmsW', name: '椰林', x: -190, z: 150 },
+  { id: 'palmsE', name: '椰林', x: 400, z: 170 },
+  { id: 'jungleE', name: '热带雨林', x: 190, z: 70 },
+  { id: 'jungleW', name: '热带雨林', x: -210, z: -60 },
+  { id: 'pool', name: '瀑布潭', x: 15, z: -55, blurb: '瀑布下的水潭，可以游泳' },
+  { id: 'peak', name: '望海峰', x: 60, z: -250 },
+  { id: 'cave', name: '回声洞', x: -78, z: -240, blurb: '山腰西北面的岩洞' },
+  { id: 'cliffs', name: '风之崖', x: -330, z: -230, blurb: '西北海崖上的观景亭' },
+  { id: 'lagoon', name: '翡翠泻湖', x: -440, z: 290 },
+  { id: 'surf', name: '长浪滩', x: 540, z: 20 },
+  { id: 'pier', name: '老栈桥', x: 252, z: 322 },
+];
+
+/** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
+export const TRAILS: Record<string, string> = {
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路',
+};
+
+/** Landmarks and places worth a visit. */
+export const POIS: Poi[] = [
+  { id: 'spawn', name: '出发点', kind: 'spawn', x: -20, z: 205, built: true },
+  { id: 'camp', name: '营地', kind: 'camp', x: -62, z: 175, built: true },
+  { id: 'market', name: '月牙湾集市', kind: 'village', x: 10, z: 195, built: false, blurb: '海滩上的小摊、更衣小屋和吊床' },
+  { id: 'lifeguard', name: '救生塔', kind: 'building', x: -60, z: 212, built: false },
+  { id: 'swimPlatform', name: '海上浮台', kind: 'water', x: -20, z: 262, built: false },
+  { id: 'ship', name: '老帆船', kind: 'boat', x: 70, z: 335, built: false, blurb: '停在海湾里的老帆船，可以游过去' },
+  { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true },
+  { id: 'surfShack', name: '冲浪小屋', kind: 'building', x: 522, z: 62, built: true },
+  { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: false },
+  { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: false, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
+  { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
+  { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true },
+  { id: 'fork', name: '三岔口', kind: 'landmark', x: -30, z: -14, built: true, blurb: '去瀑布、东岸和登山口的岔路' },
+  { id: 'pool', name: '瀑布潭', kind: 'water', x: 15, z: -55, built: true },
+  { id: 'riverBridge', name: '溪谷木桥', kind: 'bridge', x: 100, z: 13, built: false },
+  { id: 'trailhead', name: '登山口', kind: 'landmark', x: -55, z: -53, built: false, blurb: '登顶步道从这里开始，沿路标走就能到山顶' },
+  { id: 'pavilion', name: '望海亭', kind: 'viewpoint', x: -92, z: -118, built: false, blurb: '半山腰的六角亭，歇脚看海' },
+  { id: 'cave', name: '回声洞', kind: 'cave', x: -78, z: -240, built: true },
+  { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: false, blurb: '北坡上一排望向大海的石像' },
+  { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 146, z: -220, built: false, blurb: '东北山肩上的木瞭望塔' },
+  { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 67, z: -151, built: false, blurb: '横跨溪谷的吊桥，走上去会晃' },
+  { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
+  { id: 'cliffs', name: '风之崖观景亭', kind: 'viewpoint', x: -372, z: -196, built: true },
+  { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -395, z: -215, built: false },
+];
+
+/** Plots for villas: about 25 m across and level within 3 m. V6 stands in a metre of water, on stilts. */
+export const VILLA_SITES: PlanPoint[] = [
+  { id: 'V1', name: '湾景别墅', x: -170, z: 190 },
+  { id: 'V2', name: '椰林别墅', x: 420, z: 230 },
+  { id: 'V3', name: '雨林别墅', x: 250, z: 30 },
+  { id: 'V4', name: '西林别墅', x: -200, z: -30 },
+  { id: 'V5', name: '崖顶别墅', x: -410, z: -180 },
+  { id: 'V6', name: '泻湖水上屋', x: -405, z: 205 },
+];
+
+/** Good hiding places for treasure chests. */
+export const CHEST_SPOTS: PlanPoint[] = [
+  { id: 'islet', name: '藏宝小岛', x: -428, z: 257 },
+  { id: 'lighthouse', name: '灯塔脚下', x: -392, z: 349 },
+  { id: 'cave', name: '回声洞口', x: -74, z: -239 },
+  { id: 'stoneHeads', name: '石人坡', x: -18, z: -309 },
+  { id: 'watchtower', name: '瞭望塔', x: 146, z: -220 },
+  { id: 'ropeBridge', name: '云索桥西端', x: 48, z: -158 },
+  { id: 'summit', name: '望海峰顶', x: 50, z: -199 },
+  { id: 'cliffs', name: '风之崖', x: -376, z: -199 },
+  { id: 'pierEnd', name: '栈桥尽头', x: 252, z: 347 },
+  { id: 'surfShack', name: '冲浪小屋后', x: 526, z: 58 },
+  { id: 'riverBridge', name: '木桥下', x: 100, z: 16 },
+  { id: 'pavilion', name: '望海亭', x: -92, z: -118 },
+  { id: 'clearing', name: '林间空地', x: -100, z: 110 },
+  { id: 'northCove', name: '北岸小湾', x: -300, z: -350 },
+  { id: 'ship', name: '老帆船甲板', x: 70, z: 335 },
+];

@@ -56,6 +56,12 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     const o: FoliageOpts = { kind: 'frond', windAmp: 0.7 };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: kind === 'cloth' };
   }
+  if (kind === 'bark' || kind === 'frond') {      // plants and logs, as the vegetation draws them
+    const palm = key === 'bark-palm';
+    const o: FoliageOpts = kind === 'frond' ? { kind, windAmp: 0.6 } : key === 'bark-plain' ? { kind, windAmp: 0.6 }
+      : { kind, windAmp: 0, barkTex: tex[palm ? 'bark_palm_c' : 'bark_jungle_c'], barkNormal: tex[palm ? 'bark_palm_n' : 'bark_jungle_n'], barkScale: palm ? 0.75 : 1.1 };
+    return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
+  }
   if (kind === 'rock') {
     const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
