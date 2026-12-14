@@ -41,6 +41,16 @@ FS = {
     'splash_big': 9508, 'splash_mid': 436792, 'splash_small': 398032,
     'whoosh': 496188, 'bubbles': 539823, 'rustle_bush': 106114, 'rustle_tree': 540278,
     'pop': 824189, 'click': 528561, 'chime': 878249,
+    # finer foley: more ground types, brushing through plants, climbing and sliding
+    'st_gravel': 530589, 'st_pebble': 543806, 'st_mud': 548384, 'st_leaves': 119765,
+    'grass_1': 396014, 'grass_2': 396013, 'grass_3': 396012, 'grass_4': 396016, 'tall_grass': 559082,
+    'bush_a': 178615, 'bush_b': 106113, 'bush_c': 538152, 'bush_d': 635053,
+    'twig_a': 364699, 'twig_b': 251464, 'twig_c': 452570, 'twig_d': 114300,
+    'scrape_a': 364709, 'scrape_b': 743262, 'scrape_c': 667283, 'pebble_a': 398698, 'pebble_b': 336023,
+    'slide_a': 504383, 'slide_b': 630008, 'slide_c': 536760, 'bark_a': 846406, 'bark_b': 491179,
+    # snacks: knocking a coconut open, drinking it, eating a banana
+    'knock_a': 364704, 'knock_b': 566360, 'crack_a': 121193, 'crack_b': 443888, 'crack_c': 378288,
+    'gulp_a': 531755, 'gulp_b': 445970, 'gulp_c': 397611, 'munch_a': 521253, 'munch_b': 723600,
 }
 FANTOZZI = 'https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z'
 FANTOZZI_PAGE = 'https://opengameart.org/content/fantozzis-footsteps-grasssand-stone'
@@ -71,6 +81,22 @@ SHOTS = {
     'step_wood':  dict(src='st_wood', cuts=[(0.08, 0.24), (0.51, 0.22), (0.91, 0.24), (1.38, 0.24), (1.80, 0.26), (2.24, 0.24)], hp=70, peak=-5, fade=0.08),
     'step_water': dict(src='st_water', cuts=[(0.10, 0.46), (0.70, 0.44), (1.23, 0.44), (2.21, 0.52), (2.82, 0.48), (7.28, 0.42)], hp=120, peak=-5, fade=0.12),
     'step_dirt':  dict(src='st_dirt', cuts=[(13.09, 0.34), (13.93, 0.36), (14.86, 0.34), (15.77, 0.34), (16.69, 0.36), (8.65, 0.42)], hp=110, peak=-5, fade=0.08),
+    'step_gravel': dict(src='st_gravel', cuts=[(1.0, 0.32), (2.12, 0.34), (3.3, 0.3), (4.22, 0.42), (6.33, 0.4), (7.34, 0.38)], hp=110, peak=-5, fade=0.1),
+    'step_pebble': dict(src='st_pebble', cuts=[(0.88, 0.36), (1.87, 0.3), (2.71, 0.3), (3.62, 0.34), (5.81, 0.34), (6.62, 0.38)], hp=110, peak=-5, fade=0.1),
+    'step_mud':    dict(src='st_mud', cuts=[(4.22, 0.34), (7.7, 0.36), (8.61, 0.44), (9.48, 0.3), (10.86, 0.36), (13.07, 0.36)], hp=90, peak=-5, fade=0.1),
+    'step_leaves': dict(src='st_leaves', cuts=[(2.11, 0.68), (2.85, 0.6), (3.53, 0.5), (6.3, 0.62), (7.02, 0.54), (10.46, 0.48)], hp=160, peak=-5, fade=0.16),
+    'brush_grass': dict(cuts=[('grass_1', 0.0, 0.7), ('grass_2', 0.0, 0.6), ('grass_3', 0.0, 0.5), ('grass_4', 0.0, 0.4)], hp=250, peak=-6, fade=0.12, fade_in=0.01),
+    'brush_fern':  dict(src='tall_grass', cuts=[(0.04, 1.05), (1.8, 1.08), (5.44, 0.9), (7.0, 0.96), (8.57, 0.92), (10.16, 0.76)], hp=250, peak=-6, fade=0.25, fade_in=0.03),
+    'brush_bush':  dict(cuts=[('bush_a', 0.0, 1.1), ('bush_b', 0.0, 1.3), ('bush_c', 0.0, 0.9), ('bush_d', 2.3, 0.85), ('bush_d', 3.15, 0.8), ('bush_d', 4.15, 0.95)], hp=200, peak=-5, fade=0.25, fade_in=0.03),
+    'twig':        dict(cuts=[('twig_a', 0.0, 0.2), ('twig_b', 0.0, 0.4), ('twig_c', 0.0, 0.5), ('twig_d', 0.3, 0.4)], hp=200, peak=-5, fade=0.08),
+    'climb_rock':  dict(cuts=[('scrape_a', 0.0, 0.3), ('scrape_b', 0.0, 0.4), ('scrape_c', 0.0, 0.8)], hp=200, peak=-6, fade=0.12, fade_in=0.01),
+    'climb_bark':  dict(cuts=[('bark_a', 0.0, 0.85), ('bark_a', 0.85, 0.9), ('bark_b', 2.0, 0.8), ('bark_b', 7.3, 0.8)], hp=200, peak=-6, fade=0.2, fade_in=0.04),
+    'pebbles':     dict(cuts=[('pebble_a', 0.0, 1.0), ('pebble_b', 0.5, 1.5), ('pebble_b', 2.0, 1.6)], hp=150, peak=-5, fade=0.4, fade_in=0.03),
+    'slide':       dict(cuts=[('slide_a', 0.0, 1.2), ('slide_b', 0.0, 1.2), ('slide_c', 0.0, 1.8)], hp=120, peak=-5, fade=0.3, fade_in=0.02),
+    'knock':       dict(cuts=[('knock_a', 0.0, 0.26), ('knock_b', 0.42, 0.4)], hp=70, peak=-4, fade=0.08),
+    'crack':       dict(cuts=[('crack_a', 0.33, 0.24), ('crack_a', 0.62, 0.22), ('crack_b', 2.15, 0.32), ('crack_c', 1.3, 0.3)], hp=200, peak=-4, fade=0.08),
+    'gulp':        dict(cuts=[('gulp_a', 0.0, 0.56), ('gulp_b', 0.0, 0.57), ('gulp_c', 0.0, 0.4), ('gulp_c', 1.47, 0.5)], hp=90, peak=-6, fade=0.08, fade_in=0.01),
+    'munch':       dict(cuts=[('munch_a', 0.03, 0.32), ('munch_a', 0.43, 0.3), ('munch_b', 0.15, 0.5), ('munch_b', 0.65, 0.55)], hp=120, peak=-6, fade=0.1, fade_in=0.01),
     'gull':       dict(cuts=[('gull_a', 0.5, 4.4), ('gull_a', 4.6, 4.6), ('gull_a', 8.8, 4.0), ('gull_b', 0.0, 7.2), ('gull_c', 0.0, 5.5)], hp=500, peak=-4, fade=0.5, fade_in=0.25),
     'owl':        dict(cuts=[('owl', 0.0, 4.35)], hp=200, peak=-4, fade=0.3, fade_in=0.05),
     'splash_big':   dict(cuts=[('splash_big', 0.0, 2.0)], hp=50, peak=-2, fade=0.4),
@@ -239,7 +265,7 @@ def build_shots():
     for name, i, a in files:
         by.setdefault(name, []).append((i, a))
     for name, items in by.items():
-        if name.startswith('step_'):
+        if name.startswith(('step_', 'brush_', 'climb_', 'twig', 'slide', 'knock', 'crack', 'gulp', 'munch')):
             rms = [np.sqrt((a ** 2).mean()) for _, a in items]
             target = float(np.median(rms))
             items = [(i, np.clip(a * min(1.6, target / r), -0.98, 0.98)) for (i, a), r in zip(items, rms)]

@@ -120,7 +120,7 @@ export class Game {
     this.frozenTime = params.has('freeze');
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
-    this.audio = new AudioSystem(this.world, assets);
+    this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
     {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
@@ -250,8 +250,8 @@ export class Game {
     });
     this.audio.update(dt, {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
-      stridePhase: (this.player.character as unknown as { phase?: number }).phase,
-      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value,
+      stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
     });
     input.endFrame();
     if (this.renderEnabled) this.post.render(dt);

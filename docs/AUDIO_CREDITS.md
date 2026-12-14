@@ -25,6 +25,43 @@
 | sfx/step_wood | Hiking Boot Footsteps on Wooden Planks | Fission9 | [Freesound #521589](https://freesound.org/people/Fission9/sounds/521589/) | CC0 |
 | sfx/step_water | Splashing Footsteps Shallow Water | ChristopherJngs | [Freesound #861369](https://freesound.org/people/ChristopherJngs/sounds/861369/) | CC0 |
 | sfx/step_dirt | Footsteps Dirt 02 | aglinder | [Freesound #264474](https://freesound.org/people/aglinder/sounds/264474/) | CC0 |
+| sfx/step_gravel | Footsteps_Boots_Gritty_Ground_(Gravel).wav | Nox_Sound | [Freesound #530589](https://freesound.org/people/Nox_Sound/sounds/530589/) | CC0 |
+| sfx/step_pebble | Footsteps_Mountain_Boots_Gritty_Ground_Stones_Pebbles_Mono.wav | Nox_Sound | [Freesound #543806](https://freesound.org/people/Nox_Sound/sounds/543806/) | CC0 |
+| sfx/step_mud | Footsteps_Mountain_Boots_Mud_Mono.wav | Nox_Sound | [Freesound #548384](https://freesound.org/people/Nox_Sound/sounds/548384/) | CC0 |
+| sfx/step_leaves | Footsteps Leaves.wav | spenceomatic | [Freesound #119765](https://freesound.org/people/spenceomatic/sounds/119765/) | CC0 |
+| sfx/brush_grass | Rustling Grass 1.wav | morganpurkis | [Freesound #396014](https://freesound.org/people/morganpurkis/sounds/396014/) | CC0 |
+| sfx/brush_grass | Rustling Grass 2.wav | morganpurkis | [Freesound #396013](https://freesound.org/people/morganpurkis/sounds/396013/) | CC0 |
+| sfx/brush_grass | Rustling Grass 3 | morganpurkis | [Freesound #396012](https://freesound.org/people/morganpurkis/sounds/396012/) | CC0 |
+| sfx/brush_grass | Rustling Grass 4.wav | morganpurkis | [Freesound #396016](https://freesound.org/people/morganpurkis/sounds/396016/) | CC0 |
+| sfx/brush_fern | Foley_Movement_High_Grass_Mono.wav | Nox_Sound | [Freesound #559082](https://freesound.org/people/Nox_Sound/sounds/559082/) | CC0 |
+| sfx/brush_bush | The Rustle of a Bush | Montacue | [Freesound #178615](https://freesound.org/people/Montacue/sounds/178615/) | CC0 |
+| sfx/brush_bush | bushhit.wav | j1987 | [Freesound #106113](https://freesound.org/people/j1987/sounds/106113/) | CC0 |
+| sfx/brush_bush | Game Rustle Leaves | Fupicat | [Freesound #538152](https://freesound.org/people/Fupicat/sounds/538152/) | CC0 |
+| sfx/brush_bush | Rustling Foliage in Forest | sillygrizzlies | [Freesound #635053](https://freesound.org/people/sillygrizzlies/sounds/635053/) | CC0 |
+| sfx/twig | Twig Snap | alegemaate | [Freesound #364699](https://freesound.org/people/alegemaate/sounds/364699/) | CC0 |
+| sfx/twig | twig snap classic.wav | martian | [Freesound #251464](https://freesound.org/people/martian/sounds/251464/) | CC0 |
+| sfx/twig | branch breaking forest twig snap crunch.wav | kyles | [Freesound #452570](https://freesound.org/people/kyles/sounds/452570/) | CC0 |
+| sfx/twig | Twig snapping.wav | fcsimba | [Freesound #114300](https://freesound.org/people/fcsimba/sounds/114300/) | CC0 |
+| sfx/climb_rock | Rock on Rock Scrape | alegemaate | [Freesound #364709](https://freesound.org/people/alegemaate/sounds/364709/) | CC0 |
+| sfx/climb_rock | Stone Sliding | qubodup | [Freesound #743262](https://freesound.org/people/qubodup/sounds/743262/) | CC0 |
+| sfx/climb_rock | Stone Scrape 2 | alegemaate | [Freesound #667283](https://freesound.org/people/alegemaate/sounds/667283/) | CC0 |
+| sfx/climb_bark | Tree Bark – Close Rustling Sound | NikoletB | [Freesound #846406](https://freesound.org/people/NikoletB/sounds/846406/) | CC0 |
+| sfx/climb_bark | ClimbingDownFromTree.wav | sidequesting | [Freesound #491179](https://freesound.org/people/sidequesting/sounds/491179/) | CC0 |
+| sfx/pebbles | Slow Pebble Tumble.wav | bbrocer | [Freesound #398698](https://freesound.org/people/bbrocer/sounds/398698/) | CC0 |
+| sfx/pebbles | Rocks.wav | adamgryu | [Freesound #336023](https://freesound.org/people/adamgryu/sounds/336023/) | CC0 |
+| sfx/slide | Boots Gravel Feet Slide  1_5 | Joao_Janz | [Freesound #504383](https://freesound.org/people/Joao_Janz/sounds/504383/) | CC0 |
+| sfx/slide | SLIDING ON GRAVEL.wav | trexlasso | [Freesound #630008](https://freesound.org/people/trexlasso/sounds/630008/) | CC0 |
+| sfx/slide | Gravel.ogg | egomassive | [Freesound #536760](https://freesound.org/people/egomassive/sounds/536760/) | CC0 |
+| sfx/knock | Hit Wood Hollow | alegemaate | [Freesound #364704](https://freesound.org/people/alegemaate/sounds/364704/) | CC0 |
+| sfx/knock | coconutFalling2.wav | Edise | [Freesound #566360](https://freesound.org/people/Edise/sounds/566360/) | CC0 |
+| sfx/crack | crack nut.wav | gusgus26 | [Freesound #121193](https://freesound.org/people/gusgus26/sounds/121193/) | CC0 |
+| sfx/crack | nut cracking 2.wav | toddcircle | [Freesound #443888](https://freesound.org/people/toddcircle/sounds/443888/) | CC0 |
+| sfx/crack | destruction of nutshell.wav | 13GPanska_Langerova_Lucie | [Freesound #378288](https://freesound.org/people/13GPanska_Langerova_Lucie/sounds/378288/) | CC0 |
+| sfx/gulp | Gulp - Hard Swallow | magnuswaker | [Freesound #531755](https://freesound.org/people/magnuswaker/sounds/531755/) | CC0 |
+| sfx/gulp | Drink / Drinking liquid | Breviceps | [Freesound #445970](https://freesound.org/people/Breviceps/sounds/445970/) | CC0 |
+| sfx/gulp | Gulping | swordofkings128 | [Freesound #397611](https://freesound.org/people/swordofkings128/sounds/397611/) | CC0 |
+| sfx/munch | EatingSFX.wav | maugusto_sfx | [Freesound #521253](https://freesound.org/people/maugusto_sfx/sounds/521253/) | CC0 |
+| sfx/munch | Soft Chicken Chomp 3 | R1nkata | [Freesound #723600](https://freesound.org/people/R1nkata/sounds/723600/) | CC0 |
 | sfx/gull | Seagulls_short.wav | Lydmakeren | [Freesound #510917](https://freesound.org/people/Lydmakeren/sounds/510917/) | CC0 |
 | sfx/gull | sea gulls.wav | Snapper4298 | [Freesound #166703](https://freesound.org/people/Snapper4298/sounds/166703/) | CC0 |
 | sfx/gull | seagull 2.wav | Snapper4298 | [Freesound #166707](https://freesound.org/people/Snapper4298/sounds/166707/) | CC0 |
