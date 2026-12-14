@@ -175,6 +175,7 @@ export class Game {
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
+      t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
     }
     this.gear.onNotice = (text) => this.hud.notify(text);

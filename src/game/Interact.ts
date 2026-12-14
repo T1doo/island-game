@@ -55,13 +55,13 @@ export class Interact {
 
     if (p.state === 'tree' && p.tree) {
       const t = p.tree as Tree;
-      hint = t.type === 'ladder' ? 'W 往上爬 · S 往下爬 · 空格 松手' : 'W S 上下 · A D 绕着树干转 · 空格 跳下';
+      hint = t.type === 'ladder' ? 'W 往上爬 · S 往下爬 · 空格 上蹬 · C 松手' : 'W S 上下 · A D 绕着树干转 · 空格 上蹬 · C 松手';
       if (p.atTreeTop && t.type.startsWith('palm')) {
         if (t.fruit > 0) offer(`摘椰子 · 树上还有 ${t.fruit} 个`, () => this.pick(t, 'coconut', time));
         else hint = '这棵树的椰子摘完了，过一会儿还会再长';
       }
     } else if (p.state === 'wall') {
-      hint = '攀爬中 · W A S D 移动 · 空格 松手';
+      hint = '攀爬中 · W A S D 移动 · 空格 向上蹬 · C 松手';
     } else if (p.state === 'pose') {
       const sunny = hour > 6.5 && hour < 17.5 && BEACH.has(this.world.meta.zoneNames[this.world.zoneAt(pos.x, pos.z)]);
       hint = p.anim === 'lie' || p.anim === 'lounge' ? (sunny ? '晒太阳中 · 按移动键起身' : '躺一会儿 · 按移动键起身') : p.anim === 'sit' ? '歇歇脚 · 按移动键起身' : '';

@@ -59,7 +59,7 @@ const DEAD = 0.14;
 const REWRITE: [RegExp, string][] = [
   [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
-  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'],
+  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W S 上下/g, '摇杆上下'], [/A D 绕/g, '左右推绕'], [/W A S D 移动/g, '摇杆移动'], [/W A S D/g, '摇杆'],
   [/空格 ?/g, '点「跳」'], [/按移动键/g, '推摇杆'], [/松开 C /g, '松开「潜」'], [/按住 C /g, '按住「潜」'],
@@ -145,7 +145,7 @@ export class TouchControls {
     const st = () => this.ctx.state;
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
-      label: () => (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'wall' || st() === 'zip' ? '松手' : st() === 'tree' ? '跳下' : st() === 'pose' ? '起身' : '跳'),
+      label: () => (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'),
       code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' ? 'hold' : 'tap'),
     }, 'primary');
     this.add({ id: 'sprint', icon: ICON.run, label: () => (st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle' }, 'a');

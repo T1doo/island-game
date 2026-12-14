@@ -121,7 +121,7 @@ export class Gear {
     if (p.state === 'wall') {
       const near = this.nearPiton(1.9);
       if (near) offer('挂在岩钉上休息', () => this.hang(near));
-      else if (this.inventory.hand === 'piton' && this.inventory.count('piton') > 0) hint('攀爬中 · 按 F 或鼠标左键钉入岩钉 · 空格 松手');
+      else if (this.inventory.hand === 'piton' && this.inventory.count('piton') > 0) hint('攀爬中 · 按 F 或鼠标左键钉入岩钉 · 空格 向上蹬 · C 松手');
     }
     if (p.state === 'zip') hint('空格 松开绳子');
     else if (p.state === 'fly') hint('W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包');
