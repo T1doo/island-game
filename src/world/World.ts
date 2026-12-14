@@ -197,7 +197,17 @@ export class World {
     // still inside something: only step back if that actually frees us (never trap a player who started inside)
     let free = true;
     for (let k = 0; k < R.length && free; k += 2) free = !this.wallAt(prevX + R[k] * radius, prevZ + R[k + 1] * radius, feetY);
-    if (free) { pos.x = prevX; pos.z = prevZ; }
+    if (free) { pos.x = prevX; pos.z = prevZ; return; }
+    // already inside something (let go of a trunk, respawned in a rock): ease straight out of it
+    const list = this.solidGrid.get(this.key(pos.x, pos.z));
+    if (list) for (const s of list) {
+      if (this.topOf(s, pos.x, pos.z) <= feetY + STEP) continue;
+      let dx = pos.x - s.x, dz = pos.z - s.z;
+      const l = Math.hypot(dx, dz);
+      if (l < 1e-3) { dx = 1; dz = 0; } else { dx /= l; dz /= l; }
+      pos.x += dx * 0.12; pos.z += dz * 0.12;
+      return;
+    }
   }
 
   /** Push a circle out of static colliders (tree trunks, boulders). Mutates pos. */
