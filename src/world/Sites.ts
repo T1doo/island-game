@@ -261,7 +261,7 @@ export class Sites {
       for (let k = 0; k < 6; k++) w.addCollider(s.x + Math.cos(k * Math.PI / 3 + yaw) * 2.6, s.z - Math.sin(k * Math.PI / 3 + yaw) * 2.6, 0.2);
       this.signs.push({ text: '半山亭', x: s.x + Math.sin(yaw) * 2.45, y: top + 3.28, z: s.z + Math.cos(yaw) * 2.45, yaw, w: 1.2, h: 0.44, o: { color: '#e9c46a' } });
       this.rests.push({ x: s.x, y: top + 0.6, z: s.z, yaw: yaw, pose: 'sit', text: '在亭子里歇歇脚', r: 1.6 });
-      for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.4 * k + Math.sin(yaw) * 5.6, s.z - Math.sin(yaw) * 3.4 * k + Math.cos(yaw) * 5.6, yaw, { solid: 'tall' }, 0.8);
+      for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
     // lookout tower on the north-east shoulder: climb the ladder to the deck
