@@ -46,10 +46,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d3f5c; fon
 .sun, .moon { width: 15px; height: 15px; border-radius: 50%; display: inline-block; }
 .sun { background: #ffb52e; box-shadow: 0 0 0 3px rgba(255, 181, 46, 0.3); }
 .moon { background: #c9d6f2; box-shadow: inset -5px -2px 0 #7f93c4; }
-.minimap { position: absolute; right: 18px; top: 16px; width: 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 4px solid rgba(255, 252, 244, 0.92); box-shadow: 0 6px 20px rgba(10, 40, 60, 0.3); transition: width 0.25s ease, height 0.25s ease, border-radius 0.25s ease; }
+.minimap { position: absolute; right: 18px; top: 16px; width: 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 4px solid rgba(255, 252, 244, 0.92); box-shadow: 0 6px 20px rgba(10, 40, 60, 0.3); }
 .minimap canvas { width: 100%; height: 100%; display: block; }
-.minimap.big { width: min(62vh, 560px); height: min(62vh, 560px); border-radius: 22px; }
-.minimap .north { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.minimap { pointer-events: auto; cursor: pointer; }
+.minimap .map-tag { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 1px 7px 1px 8px; border-radius: 999px; background: rgba(255, 252, 244, 0.9); font-size: 11px; font-weight: 700; color: var(--ink); white-space: nowrap; box-shadow: 0 1px 4px rgba(10, 40, 60, 0.3); }
+.minimap .map-tag b { font-size: 10px; padding: 0 4px; border-radius: 4px; border: 1px solid rgba(23, 50, 61, 0.3); background: #fff; line-height: 13px; }
+.minimap .north { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: #b5472f; text-shadow: 0 0 2px #fffaf0, 0 0 2px #fffaf0, 0 0 4px #fffaf0; }
 .toast { position: absolute; top: 15%; left: 50%; transform: translate(-50%, -8px); text-align: center; opacity: 0; transition: opacity 0.7s ease, transform 0.7s ease; color: #fff; text-shadow: 0 2px 14px rgba(0, 40, 60, 0.55); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast-name { font-size: 44px; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; }

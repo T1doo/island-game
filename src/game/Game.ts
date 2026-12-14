@@ -7,6 +7,7 @@ import { CameraRig } from '../player/CameraRig';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
+import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
 import { TouchControls } from '../ui/Touch';
@@ -40,6 +41,8 @@ export class Game {
   readonly rig: CameraRig;
   readonly input: Input;
   readonly hud: Hud;
+  /** The big map (M). It also paints the minimap. */
+  readonly atlas: Atlas;
   readonly post: Post;
   readonly settings = new Settings();
   readonly menu: Menu;
@@ -126,9 +129,21 @@ export class Game {
     this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); };
     this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
     this.hud.onGear = () => this.menu.open();
+    this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
+    this.hud.drawMini = (g, size, x, z, yaw) => this.atlas.drawMini(g, size, x, z, yaw);
+    this.hud.onMap = () => { if (!this.menu.isOpen) this.atlas.open(); };
+    {
+      let hadMouse = false;
+      this.atlas.onOpen = () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); };
+      this.atlas.onClose = () => {
+        if (this.menu.isOpen) return;
+        this.player.frozen = false;
+        if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {});
+      };
+    }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     this.frozenTime = params.has('freeze');
@@ -222,11 +237,13 @@ export class Game {
     this.time += dt;
     this.frame++;
     const input = this.input;
-    const paused = this.menu.isOpen;
-    if (input.hit('Tab')) { if (paused) this.menu.close(); else this.menu.open(); }
+    const inMenu = this.menu.isOpen;
+    if (input.hit('Tab')) { this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    // the open map takes the keyboard and the pointer, like a menu
+    const paused = this.menu.isOpen || this.atlas.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
-      if (input.hit('KeyM')) this.hud.toggleMap();
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
       if (input.hit('KeyT')) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
@@ -269,15 +286,17 @@ export class Game {
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
+    this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.audio.update(dt, {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
     });
     input.endFrame();
-    if (this.renderEnabled && !this.touch.upright) this.post.render(dt);      // nothing to see behind the "turn your phone" card
+    // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
+    if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) this.post.render(dt);
 
-    if (adaptive && this.adaptive) this.adapt(dt);
+    if (adaptive && this.adaptive && !this.atlas.isOpen) this.adapt(dt);
   }
 
   /** Keep the frame rate up by trading resolution. */

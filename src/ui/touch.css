@@ -62,8 +62,9 @@ html.touch .help, html.touch .chip.bag .key { display: none; }
 html.touch .hud-top-left { left: var(--tc-l); top: var(--hud-top); gap: 7px; }
 html.touch .chip { padding: 5px 12px; font-size: 13.5px; gap: 6px; }
 html.touch .sun, html.touch .moon { width: 13px; height: 13px; }
-html.touch .minimap { right: var(--tc-r); top: var(--hud-top); width: var(--hud-map); height: var(--hud-map); border-width: 3px; pointer-events: auto; transition: width 0.25s ease, height 0.25s ease, border-radius 0.25s ease, right 0.25s ease, top 0.25s ease; }
-html.touch .minimap.big { --big: min(84vh, 84vw, 560px); width: var(--big); height: var(--big); right: calc(50% - var(--big) / 2); top: calc(50% - var(--big) / 2); }
+html.touch .minimap { right: var(--tc-r); top: var(--hud-top); width: var(--hud-map); height: var(--hud-map); border-width: 3px; pointer-events: auto; }
+html.touch .minimap .map-tag { bottom: 4px; padding: 0 7px; font-size: 10.5px; }
+html.touch .minimap .map-tag b { display: none; }
 html.touch .gear { right: calc(var(--tc-r) + var(--hud-map) + 10px); top: var(--hud-top); width: var(--hud-btn); height: var(--hud-btn); }
 html.touch .gear svg { width: 20px; height: 20px; }
 html.touch #audio-ui { top: var(--hud-top); bottom: auto; right: calc(var(--tc-r) + var(--hud-map) + 10px + var(--hud-btn) + 8px); }
