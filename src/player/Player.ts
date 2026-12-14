@@ -14,7 +14,8 @@ const BODY = [-0.42, 0.12, 0.42, 0.12, -0.5, 0.35, 0.5, 0.35, 0, 0.55, 0, 0.78, 
 export const STEEP_ENTER = 0.72, STEEP_EXIT = 0.78;
 const TREE_CLIMB = 1.6;
 
-export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose';
+export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | 'zip' | 'fly';
+const ZIP_SPEED = 24, FLY = 14, FLY_FAST = 32;
 
 /** Something with a trunk that can be climbed. */
 export interface Climbable {
@@ -81,6 +82,15 @@ export class Player {
   private out = new THREE.Vector3(0, 1, 0);
   private move = new THREE.Vector3();
   private tmp = new THREE.Vector3();
+  /** True while the paraglider is open (only in the air). */
+  gliding = false;
+  /** Multiplies climbing speed on rock and trunks (climbing gloves). */
+  climbBoost = 1;
+  /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
+  onZipEnd: (arrived: boolean) => void = () => {};
+  private zipTo = new THREE.Vector3();
+  private zipSpeed = 0;
+  private zipTime = 0;
   /** set by Game for scripted screenshots / tests */
   autoMove: { x: number; z: number; sprint?: boolean } | null = null;
 
@@ -118,6 +128,29 @@ export class Player {
     this.state = 'tree';
   }
 
+  /** Be pulled in a straight line to a point (the rope gun's anchor). Ends by arriving or by letting go with the jump key. */
+  startZip(to: THREE.Vector3): void {
+    if (this.state === 'swim') return;
+    this.zipTo.copy(to);
+    this.zipSpeed = 5; this.zipTime = 0;
+    this.state = 'zip'; this.tree = null; this.gliding = false;
+  }
+
+  /** Take off with the jetpack: free flight until `stopFlying` or a landing. */
+  startFlying(): void {
+    if (this.state === 'fly') return;
+    if (this.state === 'ground' || this.state === 'pose' || this.state === 'swim') this.vel.set(0, 6, 0);
+    this.state = 'fly'; this.tree = null; this.gliding = false; this.dive = 0;
+  }
+
+  stopFlying(): void {
+    if (this.state !== 'fly') return;
+    this.state = 'air'; this.airTime = 0.2;
+  }
+
+  /** Open or close the paraglider. Opens only in mid-air. */
+  setGliding(on: boolean): void { this.gliding = on && this.state === 'air'; }
+
   /** Take hold of the rock face ahead (used when automatic climbing is switched off). */
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
@@ -148,7 +181,63 @@ export class Player {
     const wasSliding = this.sliding;
     this.sliding = false;
 
-    if (this.state === 'pose') {
+    if (this.state !== 'air') this.gliding = false;
+    if (this.state === 'zip') {
+      // reeled in along the rope: straight at the anchor, a little above the ground on the way
+      const to = this.zipTo, d = this.tmp.subVectors(to, p).length();
+      this.zipSpeed = Math.min(ZIP_SPEED, this.zipSpeed + 55 * dt);
+      this.zipTime += dt;
+      const step = this.zipSpeed * dt;
+      if (d > 1e-4) this.tmp.multiplyScalar(1 / d);
+      this.vel.copy(this.tmp).multiplyScalar(this.zipSpeed);
+      if (Math.hypot(this.tmp.x, this.tmp.z) > 0.05) this.yaw = Math.atan2(this.tmp.x, this.tmp.z);
+      this.anim = 'zip'; this.speed = Math.hypot(this.vel.x, this.vel.z);
+      if (jump) {            // let go: keep some of the speed, like being flung
+        this.vel.multiplyScalar(0.55); this.vel.y += 3;
+        this.state = 'air'; this.airTime = 0.2; this.noGrab = 0.25;
+        this.onZipEnd(false);
+      } else if (d <= step + 0.05 || this.zipTime > 6) {
+        if (this.zipTime <= 6) p.copy(to);
+        this.vel.set(0, 0, 0);
+        const ground = w.groundAt(p.x, p.z, p.y + 0.6);
+        if (p.y < ground + 0.6) { p.y = ground; this.state = 'ground'; } else { this.state = 'air'; this.airTime = 0; }
+        this.grabbed = true; this.noGrab = 0; this.flatTime = 0;          // arriving on a rock face: hold on to it
+        this.onZipEnd(true);
+      } else {
+        p.addScaledVector(this.tmp, step);
+        const ground = w.groundAt(p.x, p.z, p.y + 0.6);
+        if (p.y < ground) p.y = ground;
+      }
+    } else if (this.state === 'fly') {
+      // jetpack: camera-relative flight, space up, C down
+      const rise = this.frozen ? 0 : (input.down('Space') ? 1 : 0) - (input.down('KeyC') || input.down('ControlLeft') ? 1 : 0);
+      const top = sprint ? FLY_FAST : FLY, k = 1 - Math.exp(-dt * (moving ? 2.6 : 3.4));
+      this.vel.x += (this.move.x * (moving ? top : 0) - this.vel.x) * k;
+      this.vel.z += (this.move.z * (moving ? top : 0) - this.vel.z) * k;
+      this.vel.y += (rise * (sprint ? 15 : 9) - this.vel.y) * (1 - Math.exp(-dt * 4));
+      const prevX = p.x, prevZ = p.z;
+      p.addScaledVector(this.vel, dt);
+      if (p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
+      const r = Math.hypot(p.x, p.z);
+      if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
+      if (p.y > 460) { p.y = 460; this.vel.y = Math.min(0, this.vel.y); }
+      const ground = w.groundAt(p.x, p.z, p.y + 0.6), water = w.waterAt(p.x, p.z, time);
+      this.speed = Math.hypot(this.vel.x, this.vel.z);
+      if (p.y <= ground + 0.03) {
+        p.y = ground; this.vel.y = Math.max(0, this.vel.y);
+        if (rise < 0 && ground > water - 0.5) { this.state = 'ground'; this.vel.set(0, 0, 0); }          // set down
+      } else if (p.y < water + 0.35 && ground < water) {
+        if (rise < 0) { this.state = 'air'; this.airTime = 0.2; }                                           // drop into the water
+        else { p.y = water + 0.35; this.vel.y = Math.max(0, this.vel.y); }
+      }
+      if (this.speed > 1.5) {
+        const want = Math.atan2(this.vel.x, this.vel.z), dy = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+        this.yaw += dy * (1 - Math.exp(-dt * 6));
+        tiltZ = THREE.MathUtils.clamp(-dy * 1.2, -0.5, 0.5);
+      }
+      wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
+      this.anim = 'fly'; animSpeed = this.speed;
+    } else if (this.state === 'pose') {
       this.poseTime += dt;
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
@@ -169,7 +258,7 @@ export class Player {
       }
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * dt, 0.1, t.top);
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * dt, 0.1, t.top);
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
@@ -219,7 +308,7 @@ export class Player {
         // constant speed along the rock: going straight up covers little ground on the map
         const nl = Math.hypot(this.normal.x, this.normal.z) || 1;
         const across = Math.abs(this.move.x * this.normal.x + this.move.z * this.normal.z) / nl;
-        maxSpeed = CLIMB * THREE.MathUtils.lerp(1, Math.max(0.12, this.normal.y), across) * (sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * THREE.MathUtils.lerp(1, Math.max(0.12, this.normal.y), across) * (sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
@@ -240,6 +329,13 @@ export class Player {
         const up = -(this.vel.x * dx + this.vel.z * dz);
         if (up > 0) { this.vel.x += dx * up; this.vel.z += dz * up; }
         this.sliding = true;
+      } else if (this.gliding && this.state === 'air') {
+        // paraglider: always moving forward; A D turn, W dives for speed, S flares to slow down
+        this.yaw -= ix * 1.25 * dt;
+        const fwd = iz > 0.3 ? 16 : iz < -0.3 ? 6.5 : 11, k = 1 - Math.exp(-dt * 2.2);
+        this.vel.x += (Math.sin(this.yaw) * fwd - this.vel.x) * k;
+        this.vel.z += (Math.cos(this.yaw) * fwd - this.vel.z) * k;
+        tiltZ = ix * 0.4;
       } else {
         const tx = this.move.x * (moving ? maxSpeed : 0), tz = this.move.z * (moving ? maxSpeed : 0);
         const k = 1 - Math.exp(-dt * accel / Math.max(maxSpeed, 1) * 1.6);
@@ -250,8 +346,8 @@ export class Player {
       // ---- integrate horizontally, collide, stay in the world
       const prevX = p.x, prevZ = p.z;
       p.x += this.vel.x * dt; p.z += this.vel.z * dt;
-      w.resolveColliders(p, RADIUS);
-      w.resolveSolids(p, RADIUS, p.y, prevX, prevZ);
+      // trunks have no top as far as collision goes: ignore them high in the air
+      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
 
@@ -280,7 +376,8 @@ export class Player {
         else { p.y += (ground - p.y) * (1 - Math.exp(-dt * 28)); this.vel.y = 0; }
       }
       if (this.state === 'air') {
-        this.vel.y -= GRAVITY * dt;
+        if (this.gliding) this.vel.y += ((iz > 0.3 ? -5.2 : iz < -0.3 ? -1.15 : -1.9) - this.vel.y) * (1 - Math.exp(-dt * 3));
+        else this.vel.y -= GRAVITY * dt;
         p.y += this.vel.y * dt;
         this.airTime += dt;
         if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
@@ -311,8 +408,9 @@ export class Player {
         this.anim = 'wall';
         animSpeed = moving ? (sprint ? 2.2 : 1.6) : 0;
       } else {
-        if (moving && this.speed > 0.2) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
+        if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
+        else if (this.state === 'air' && this.gliding) this.anim = 'glide';
         else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;

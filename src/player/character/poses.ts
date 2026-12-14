@@ -365,6 +365,57 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   };
   loop('cheer', 0.5, cheerA, cheerB);
 
+  // ---- pulled along by the rope gun: one arm stretched to the rope, the body trailing behind
+  const zipA: BodyPose = {
+    hips: { dy: -0.02, pitch: 0.14 }, spine: [-0.12, -0.14, 0], head: [-0.38, 0.05, 0],
+    armR: { upper: [-0.16, 0.86, 0.48], lower: [-0.04, 0.9, 0.44], grip: 1 },
+    armL: { upper: [0.45, -0.78, -0.3], lower: [0.32, -0.85, 0.12], grip: 0.4 },
+    legL: { upper: [0.1, -0.95, -0.22], lower: [0.03, -0.74, -0.67], end: [0, -0.85, 0.45] },
+    legR: { upper: [-0.08, -0.92, 0.3], lower: [-0.03, -0.8, -0.6], end: [0, -0.85, 0.45] },
+  };
+  const zipB: BodyPose = { ...zipA, legL: { upper: [0.1, -0.93, 0.2], lower: [0.03, -0.8, -0.6], end: [0, -0.85, 0.45] }, legR: { upper: [-0.08, -0.96, -0.16], lower: [-0.03, -0.76, -0.65], end: [0, -0.85, 0.45] } };
+  loop('zip', 0.9, zipA, zipB);
+
+  // ---- aiming the rope gun
+  const aimA: BodyPose = {
+    hips: { yaw: 0.18 }, spine: [-0.04, 0.2, 0], head: [-0.12, -0.3, 0],
+    armR: { upper: [-0.3, 0.32, 0.9], lower: [-0.04, 0.4, 0.92], grip: 1 },
+    armL: { upper: [0.3, -0.9, 0.1], lower: [0.0, -0.6, 0.8], grip: 0.5 },
+    legL: { upper: [0.12, -1, 0.1], lower: [0.04, -1, -0.1], end: [0.3, -0.02, 1] }, legR: { upper: [-0.12, -1, -0.08], lower: [-0.04, -1, -0.12], end: [-0.3, -0.02, 1] },
+  };
+  loop('aim', 2.4, aimA, { ...aimA, spine: [-0.05, 0.21, 0] });
+
+  // ---- under the paraglider: sitting in the harness, hands up on the brake lines
+  const glideA: BodyPose = {
+    hips: { dy: -0.04, pitch: -0.32 }, spine: [0.22, 0, 0], head: [0.06, 0, 0],
+    armL: { upper: [0.55, 0.5, 0.32], lower: [-0.2, 0.95, 0.1], grip: 1 }, armR: { upper: [-0.55, 0.5, 0.32], lower: [0.2, 0.95, 0.1], grip: 1 },
+    legL: { upper: [0.14, -0.42, 0.9], lower: [0.03, -0.93, 0.36], end: [0.05, -0.2, 1] },
+    legR: { upper: [-0.12, -0.5, 0.86], lower: [-0.03, -0.96, 0.26], end: [-0.05, -0.2, 1] },
+  };
+  const glideB: BodyPose = { ...glideA, spine: [0.24, 0.04, 0], head: [0.1, -0.08, 0], legL: { upper: [0.14, -0.5, 0.86], lower: [0.03, -0.96, 0.26], end: [0.05, -0.2, 1] }, legR: { upper: [-0.12, -0.42, 0.9], lower: [-0.03, -0.93, 0.36], end: [-0.05, -0.2, 1] } };
+  loop('glide', 3.2, glideA, glideB);
+
+  // ---- flying with the jetpack: hands on the controls at the hips, legs trailing
+  const flyA: BodyPose = {
+    hips: { pitch: 0.02 }, spine: [-0.1, 0, 0], head: [-0.34, 0, 0],
+    armL: { upper: [0.4, -0.86, -0.12], lower: [0.3, -0.72, 0.6], grip: 0.9 }, armR: { upper: [-0.4, -0.86, -0.12], lower: [-0.3, -0.72, 0.6], grip: 0.9 },
+    legL: { upper: [0.07, -0.99, 0.1], lower: [0.03, -0.9, -0.42], end: [0, -0.92, 0.38] },
+    legR: { upper: [-0.07, -0.97, 0.24], lower: [-0.03, -0.84, -0.54], end: [0, -0.92, 0.38] },
+  };
+  const flyB: BodyPose = { ...flyA, spine: [-0.08, 0.03, 0], legL: { upper: [0.07, -0.97, 0.22], lower: [0.03, -0.85, -0.52], end: [0, -0.92, 0.38] }, legR: { upper: [-0.07, -0.99, 0.12], lower: [-0.03, -0.9, -0.44], end: [0, -0.92, 0.38] } };
+  loop('fly', 1.8, flyA, flyB);
+
+  // ---- resting on a piton: leaning back in the rope, feet braced on the rock, one hand on the rope
+  const hangA: BodyPose = {
+    hips: { dy: -0.3, pitch: -0.42 }, spine: [0.2, 0.06, 0], head: [0.16, 0.2, 0],
+    armR: { upper: [-0.3, 0.5, 0.8], lower: [0.22, 0.86, 0.45], grip: 1 },
+    armL: { upper: [0.34, -0.72, 0.6], lower: [-0.1, -0.5, 0.86], grip: 0.3 },
+    legL: { upper: [0.2, 0.12, 0.97], lower: [0.03, -0.72, 0.69], end: [0.05, 0.6, 0.8] },
+    legR: { upper: [-0.22, -0.2, 0.95], lower: [-0.03, -0.5, 0.86], end: [-0.05, 0.6, 0.8] },
+  };
+  const hangB: BodyPose = { ...hangA, spine: [0.22, -0.1, 0], head: [0.1, -0.5, 0] };
+  out.push(rig.clip('hang', [hangA, hangB, hangA, hangA].map((pose, i) => ({ t: i * 2.6, pose }))));
+
   // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
   const crouch: BodyPose = {
     ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],

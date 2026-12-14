@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- Development page for looking at chest items on a character, outside the game. Open it through the dev server:
+       /tools/items/preview.html?cells=kai|idle|hatPirate,parrot|gun;xia|fly|crown,lei|jet&cols=2
+     Each cell is preset|animation|decorations|extras (gun, jet, glider) |yaw. Other parameters: cols, dist, cy, fov, elev, t.
+     item=<name> shows a model on its own instead: hook, piton, coins, glider, jetpack or any decoration. -->
+<html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Character } from '/src/player/Character.ts';
+import { PRESETS, DEFAULT_LOOK } from '/src/player/character/looks.ts';
+import { GearRig } from '/src/game/items/Rig.ts';
+import * as models from '/src/game/items/models.ts';
+const q = new URLSearchParams(location.search);
+const cells = (q.get('cells') || 'kai|idle|hatPirate|gun').split(';').map((s) => s.split('|'));
+const cols = +(q.get('cols') || cells.length), rows = Math.ceil(cells.length / cols);
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+const dist = +(q.get('dist') || 3.2), cy = +(q.get('cy') || 0.95), fov = +(q.get('fov') || 30), elev = +(q.get('elev') || 0.12), T = +(q.get('t') || 1);
+const scenes = [];
+const stage = () => {
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
+  scene.add(new THREE.HemisphereLight(0xb8d9ff, 0x9aa070, 2.2));
+  const sun = new THREE.DirectionalLight(0xfffaf0, 3.0); sun.position.set(2.5, 5, 3.5); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 5, bottom: -1, near: 0.5, far: 14 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(8, 48), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  return scene;
+};
+const item = q.get('item');
+if (item) {
+  const scene = stage();
+  const obj = item === 'hook' ? models.makeHook() : item === 'piton' ? models.makePiton() : item === 'coins' ? models.makeCoinPile() : item === 'glider' ? models.makeGlider()
+    : item === 'jetpack' ? models.makeJetpack().group : item === 'gun' ? models.makeRopeGun().group : models.makeWearable(item);
+  obj.position.y = +(q.get('y') || 0.3); obj.rotation.y = +(q.get('yaw') || 0.6);
+  scene.add(obj);
+  const cam = new THREE.PerspectiveCamera(fov, W / H, 0.01, 50);
+  cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
+  renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.render(scene, cam);
+} else {
+  for (const [preset, anim = 'idle', wear = '', extras = '', yaw = '0.5'] of cells) {
+    const scene = stage();
+    const ch = new Character(PRESETS.find((p) => p.id === preset)?.look ?? DEFAULT_LOOK);
+    ch.root.rotation.y = +yaw; scene.add(ch.root);
+    const rig = new GearRig(ch);
+    rig.setWorn(wear ? wear.split(',') : []);
+    rig.setHand(extras.includes('gun') ? 'ropegun' : null);
+    rig.setJetpack(extras.includes('jet'), 0.8);
+    rig.setGlider(extras.includes('glider'));
+    const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
+    cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
+    scenes.push({ scene, cam, ch, rig, anim });
+  }
+  await Promise.all(scenes.map((s) => s.ch.ready));
+  scenes.forEach((s, i) => {
+    const n = Math.max(1, Math.round(T * 60));
+    for (let k = 0; k < n; k++) { s.ch.update(1 / 60, s.anim, 0, 0, k / 60); s.rig.update(1 / 60, k / 60); }
+    const cw = W / cols, chh = H / rows, cx = (i % cols) * cw, cyy = H - (Math.floor(i / cols) + 1) * chh;
+    renderer.setViewport(cx, cyy, cw, chh); renderer.setScissor(cx, cyy, cw, chh);
+    renderer.render(s.scene, s.cam);
+  });
+}
+window.__done = true;
+</script></body></html>

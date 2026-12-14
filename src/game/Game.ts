@@ -24,6 +24,10 @@ import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Interact } from './Interact';
+import { Chests } from './items/Chests';
+import { Gear } from './items/Gear';
+import { Inventory } from './items/Inventory';
+import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 
 export class Game {
@@ -51,7 +55,13 @@ export class Game {
   readonly menu: Menu;
   readonly trees: Trees;
   readonly interact: Interact;
+  readonly inventory: Inventory;
+  readonly chests: Chests;
+  readonly gear: Gear;
+  readonly itemsUi: ItemsUi;
   private portrait = false;
+  private aimShift = 0;
+  private focus = new THREE.Vector3();
   private adaptive = true;
   private baseTimeScale = 1;
   private frozenTime = false;
@@ -134,6 +144,34 @@ export class Game {
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
     });
 
+    // treasure chests and what is in them
+    this.inventory = new Inventory(!params.has('fresh'));
+    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
+    this.scene.add(this.chests.group, this.gear.group);
+    this.interact.providers.push(() => this.gear.chestOffer());
+    this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
+    this.itemsUi = new ItemsUi(this.inventory, {
+      chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
+      reset: () => { this.inventory.reset(); this.gear.reset(); },
+      touch: () => this.touch.active,
+    });
+    {
+      // the same tools on a phone: each button presses the key the keyboard uses
+      const inv = this.inventory, pl = this.player, t = this.touch;
+      t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
+      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' });
+      t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
+      t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
+      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' });
+      t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
+      t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
+    }
+    this.gear.onNotice = (text) => this.hud.notify(text);
+    this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
+    this.hud.mapMarks = () => (this.inventory.has('map') ? this.chests.list.map((c) => ({ x: c.x, z: c.z, done: c.opened })) : this.chests.list.filter((c) => c.opened).map((c) => ({ x: c.x, z: c.z, done: true })));
+    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
       respawn: () => { this.player.teleport(sp.x, sp.z); this.rig.snap(); },
@@ -153,6 +191,16 @@ export class Game {
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
     this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
+    this.gear.onSound = (name) => {
+      const a = this.audio;
+      if (name === 'fire') { a.play('whoosh', { volume: 0.5, rate: 1.7 }); a.play('click', { volume: 0.7 }); }
+      else if (name === 'hit') a.play('click', { volume: 0.9, rate: 0.7 });
+      else if (name === 'piton') { a.play('click', { volume: 1, rate: 1.3 }); setTimeout(() => a.play('click', { volume: 0.9, rate: 1.45 }), 170); }
+      else if (name === 'glider') a.play('whoosh', { volume: 0.6, rate: 0.8 });
+      else if (name === 'jet') a.play('whoosh', { volume: 0.8, rate: 0.55 });
+      else if (name === 'open') a.play('click', { volume: 0.8, rate: 0.8 });
+      else if (name === 'loot') { a.play('chime', { volume: 0.8 }); a.play('pop', { volume: 0.5 }); }
+    };
     {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
@@ -250,6 +298,7 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
+    this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.player.state; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -260,7 +309,10 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const eye = st === 'swim' ? 1.05 : st === 'pose' ? 0.75 : 1.3;
-    this.rig.update(dt, paused ? null : input, p, eye, diving, this.time);
+    // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
+    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
+    this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
     this.player.character.root.visible = this.rig.distance > 0.95 || this.portrait || !!this.debugCam;
     if (this.portrait) {      // in front of the character, which stands left of the docked menu
@@ -283,6 +335,8 @@ export class Game {
     this.vegetation.update(cam);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
+    this.chests.update(dt, this.time, cam, this.inventory.has('map'));
+    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
 
     this.hud.update(dt, {
