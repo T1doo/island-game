@@ -59,7 +59,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** static mix level of each layer, tuned against each other */
 const TRIM: Record<LoopName, number> = {
-  shore: 0.62, lap: 0.5, surf: 0.66, wind_trees: 0.42, wind_high: 0.6, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
+  shore: 0.4, lap: 0.28, surf: 0.34, wind_trees: 0.34, wind_high: 0.2, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
   waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55,
 };
 
@@ -95,7 +95,7 @@ export class Soundscape {
   constructor(private engine: AudioEngine, private world: World, assets: GameAssets) {
     const v = (name: keyof Soundscape['bed'], tau: number) => new LoopVoice(engine, name, TRIM[name], tau);
     this.bed = {
-      shore: v('shore', 1.2), lap: v('lap', 0.8), surf: v('surf', 1.4), wind_trees: v('wind_trees', 1.5), wind_high: v('wind_high', 1.5),
+      shore: v('shore', 1.2), lap: v('lap', 0.8), surf: v('surf', 1.4), wind_trees: v('wind_trees', 1.5), wind_high: new LoopVoice(engine, 'wind_high', TRIM.wind_high, 1.5, 'ambience', true),
       jungle: v('jungle', 2.0), birds: v('birds', 2.0), crickets: v('crickets', 2.5), frogs: v('frogs', 2.5), underwater: v('underwater', 0.15),
     };
     this.swim = new LoopVoice(engine, 'swim', TRIM.swim, 0.25, 'sfx');
@@ -253,13 +253,15 @@ export class Soundscape {
     const ground = w.heightAt(p.x, p.z);
     const inSea = ground < 0.2;
     const [sx, sz, sd] = this.shoreAt(p.x, p.z);
+    // height counts double: from up a hillside the surf is far below and soon out of earshot
     const up = Math.max(0, p.y - 3);
-    const d3 = Math.hypot(sd, up * 1.1);
+    const d3 = Math.hypot(sd, up * 2);
     const expo = w.exposureAt(sx, sz);
     const rough = sstep(0.3, 0.72, expo);
     const occl = 1 - 0.45 * canopy;
-    let near = 1 / (1 + (d3 / 42) ** 1.7), far = 1 / (1 + (d3 / 85) ** 1.6);
-    const fadeOut = 1 - sstep(380, 560, d3);
+    let near = 1 / (1 + (d3 / 28) ** 1.8), far = 1 / (1 + (d3 / 55) ** 1.7);
+    // gone entirely well inland and on the mountain
+    const fadeOut = (1 - sstep(220, 420, d3)) * (1 - sstep(25, 130, p.y));
     near *= fadeOut * occl; far *= fadeOut * occl;
     if (inSea) { near = Math.max(near, 0.45); far = Math.max(far, 0.5); }
     const edge = inSea ? 0.6 : (1 - sstep(0, 26, d3)) ** 1.4;
@@ -280,6 +282,8 @@ export class Soundscape {
     const high = sstep(28, 165, p.y);
     this.bed.wind_trees.gain = (0.1 + 0.62 * Math.max(canopy, forest * 0.6)) * gust * (inSea ? 0.4 : 1) * (1 - 0.6 * high);
     this.bed.wind_high.gain = clamp(high * 0.95 + (zone === '风之崖' ? 0.3 : 0) + (inSea && sd > 60 ? 0.14 : 0) + 0.05 * rough * near, 0, 1) * gust2;
+    // kept dull so it reads as moving air, not as surf; gusts open it up a little
+    this.bed.wind_high.cutoff = 650 + 900 * clamp((gust2 - 0.7) / 0.45, 0, 1);
 
     // ---- life
     const alt = 1 - sstep(105, 185, p.y);

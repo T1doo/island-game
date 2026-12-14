@@ -618,17 +618,25 @@ def beach_set():
             box(mb, (sx, 0.1, z), (0.03, 0.1, 0.03), shade(WOOD, 0.85))
     for i in range(9):     # seat slats
         box(mb, (0, 0.245, -0.05 + i * 0.14), (0.36, 0.012, 0.055), mix(WOOD, WOOD_PALE, rng.random() * 0.6))
-    Mb = rot_x(-0.95)
-    for i in range(6):     # reclined back
-        c = v3(0, 0.26, -0.15) + Mb @ v3(0, 0, -0.08 - i * 0.14)
+    # raised backrest: 0.62 rad above the seat, the angle of the torso in the 'lounge' pose (src/player/character/poses.ts)
+    Mb = rot_x(0.62)
+    hinge = v3(0, 0.275, -0.07)
+    for i in range(6):
+        c = hinge + Mb @ v3(0, 0, -0.07 - i * 0.14)
         box(mb, c, (0.36, 0.012, 0.055), mix(WOOD, WOOD_PALE, rng.random() * 0.6), M=Mb)
+    box(mb, hinge + Mb @ v3(0, -0.005, -0.86), (0.36, 0.022, 0.025), WOOD, M=Mb)          # top rail
     for sx in (-0.33, 0.33):
-        box(mb, v3(sx, 0.26, -0.15) + Mb @ v3(0, -0.02, -0.45), (0.03, 0.03, 0.47), WOOD, M=Mb)
-        box(mb, (sx, 0.3, -0.72), (0.025, 0.3, 0.025), shade(WOOD, 0.85), M=rot_x(0.25))
-    # towel
+        box(mb, hinge + Mb @ v3(sx, -0.03, -0.43), (0.03, 0.03, 0.46), WOOD, M=Mb)       # back side rails
+        box(mb, (sx, 0.42, -0.62), (0.024, 0.2, 0.024), shade(WOOD, 0.85), M=rot_x(-0.12))  # props holding the back up
+    box(mb, (0, 0.27, -0.63), (0.33, 0.02, 0.02), shade(WOOD, 0.85))
+    # towel over the seat and up the back, with a small pillow
     for i in range(8):
         col = hexc('#ffffff') if i % 2 else hexc('#3fb8c4')
         box(cloth, (0, 0.262, 0.0 + i * 0.125), (0.3, 0.006, 0.0625), col)
+    for i in range(6):
+        col = hexc('#3fb8c4') if i % 2 else hexc('#ffffff')
+        box(cloth, hinge + Mb @ v3(0, 0.02, -0.075 - i * 0.125), (0.3, 0.006, 0.0625), col, M=Mb)
+    box(cloth, hinge + Mb @ v3(0, 0.055, -0.7), (0.2, 0.032, 0.085), hexc('#f4ead2'), M=Mb)
     emit('chair', 'solid', 0, mb); emit('chair', 'frond', 0, cloth)
     # umbrella
     um, canopy_ = MB(), MB()
