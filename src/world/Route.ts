@@ -7,7 +7,7 @@ import { BRIDGE_SAG, HALF_WIDTH, planRoute, type RoutePlan, type Station } from 
 import type { World } from './World';
 
 type RGB = [number, number, number];
-const WARM: RGB = [1, 0.94, 0.84], PALE: RGB = [1, 1, 1], DARK: RGB = [0.55, 0.52, 0.5], ROPE: RGB = [0.62, 0.5, 0.27], RED: RGB = [0.7, 0.07, 0.05];
+const WARM: RGB = [1, 0.94, 0.84], PALE: RGB = [1, 1, 1], DARK: RGB = [0.55, 0.52, 0.5], ROPE: RGB = [0.36, 0.26, 0.13], RED: RGB = [0.7, 0.07, 0.05];
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -217,6 +217,11 @@ export class Route {
             const c = A.clone().lerp(B, acc / run);
             c.y -= 0.03;
             planks.box(c, sd.clone().multiplyScalar(HALF_WIDTH - 0.03), V(0, 0.028, 0), dir.clone().multiplyScalar(Math.min(spacing, 0.36) / 2 - 0.012), (i + Math.round(acc * 10)) % 3 ? WARM : PALE);
+            const rise = spacing * slope;
+            if (rise > 0.1) {                         // stairs: a riser closes the gap under the nose of each tread
+              const up = q.y > p.y ? 1 : -1;
+              planks.box(c.clone().addScaledVector(dir, -up * (spacing / 2 - 0.03)).add(V(0, -rise / 2 - 0.02, 0)), sd.clone().multiplyScalar(HALF_WIDTH - 0.06), V(0, rise / 2 - 0.01, 0), dir.clone().multiplyScalar(0.014), DARK);
+            }
           }
           acc -= run;
           for (const sg of [-1, 1]) planks.beam(at(p, sg * (HALF_WIDTH - 0.16), -0.16), at(q, sg * (HALF_WIDTH - 0.16), -0.16), 0.08, 0.2, DARK);   // stringers
@@ -231,8 +236,9 @@ export class Route {
           if ((i - a) % 2 && i !== b && !(rail && lone)) { if (!rail) railPost[k] = null; continue; }
           const px = p.x - p.dz * L * sg, pz = p.z + p.dx * L * sg, gy = world.terrainAt(px, pz);
           const top = V(px, p.y + (rail ? 1.02 : -0.04), pz);
-          if (p.y - gy > 0.3 || rail) planks.pole(V(px, Math.min(gy - 0.35, p.y - 0.4), pz), top, 0.065, 0.055, 6, DARK);
-          if (p.y - gy > 0.3) legs.push(V(px, gy, pz));
+          const hang = p.y - gy > 8;                  // out over the gorge: no leg can reach, the boards rest on the rim
+          if (p.y - gy > 0.3 || rail) planks.pole(V(px, hang ? p.y - 0.45 : Math.min(gy - 0.35, p.y - 0.4), pz), top, 0.065, 0.055, 6, DARK);
+          if (p.y - gy > 0.3 && !hang) legs.push(V(px, gy, pz));
           const prev = railPost[k];
           if (rail && prev && prev.distanceTo(top) < 3.2) {
             planks.beam(prev.clone().add(V(0, -0.04, 0)), top.clone().add(V(0, -0.04, 0)), 0.06, 0.07, WARM);
@@ -398,7 +404,7 @@ export class Route {
     const walk = on ? Math.min(1, player.speed / 4.6) : 0, mid = Math.sin(Math.PI * THREE.MathUtils.clamp(t, 0, 1));
     const gust = Math.sin(time * 0.53) * 0.5 + Math.sin(time * 0.31 + 1.7) * 0.5;
     const force = [
-      0.22 * gust + walk * mid * 2.4 * Math.sin(time * 5.6),
+      0.22 * gust + 0.26 * Math.sin(time * 2.75) * (0.6 + 0.4 * Math.sin(time * 0.21)) + walk * mid * 2.4 * Math.sin(time * 5.6),
       0.1 * Math.sin(time * 0.9) + walk * Math.sin(2 * Math.PI * THREE.MathUtils.clamp(t, 0, 1)) * 1.6 * Math.sin(time * 7.4),
       walk * mid * 1.5 * Math.sin(time * 11.2),
     ];
