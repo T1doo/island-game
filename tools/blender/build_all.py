@@ -257,10 +257,12 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
             pts.append(p); radii.append(trunk_r * (1 - 0.55 * t) * flare)
             cols.append(shade(mix(BARK_DARK, BARK, 0.3 + 0.7 * t), 0.8 + 0.25 * t))
             winds.append((0.12 * t * t, 0.0)); squash.append((1.0, 1.0))
-        if buttress > 0 and lod == 0:
-            # star-shaped base: modulate radius by angle via per-vertex colour fn hack → use callable cols for shading only
-            pass
+        # the foot carries on deep into the ground as a plug, so on a slope or a gully edge the downhill side
+        # of the flare is still trunk and never an open, flat-cut underside
+        pts.insert(0, pts[0] + v3(0, -5.0, 0)); radii.insert(0, radii[0] * 0.9)
+        cols.insert(0, cols[0]); winds.insert(0, (0.0, 0.0)); squash.insert(0, (1.0, 1.0))
         tube(bark, pts, radii, sides, cols, winds, cap=True)
+        pts.pop(0); radii.pop(0); cols.pop(0); winds.pop(0); squash.pop(0)
         if buttress > 0:
             # buttress roots: flattened fins around the base
             fins = 5 if lod == 0 else 3
@@ -273,7 +275,21 @@ def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cell
                     t = i / 4
                     fp.append(d * (trunk_r * 0.5 + L * t) + UP * (trunk_r * 4.2 * (1 - t) ** 1.8 - 0.5))
                     fr_.append(trunk_r * (0.75 - 0.5 * t)); fc.append(shade(BARK_DARK, 0.85 + 0.2 * (1 - t))); fw.append((0, 0)); fs.append((1.0, 0.42))
+                # the root dives into the earth at its end instead of stopping as a sawn-off stump in the air
+                for (out, down) in ((1.06, -1.6), (1.0, -5.0)):
+                    fp.append(d * (trunk_r * 0.5 + L * out) + UP * down)
+                    fr_.append(trunk_r * 0.3); fc.append(shade(BARK_DARK, 0.85)); fw.append((0, 0)); fs.append((1.0, 0.6))
                 tube(bark, fp, fr_, 6, fc, fw, cap=True, start_normal=UP, squash=fs)
+                # and a web of wood under the fin joins it to the ground all along its length
+                for side in (1, -1):
+                    nrm_w = v3(-d[2], 0, d[0]) * side
+                    ids = []
+                    for i in range(5):
+                        top = fp[i] - UP * fr_[i] * 0.6
+                        ids.append((bark.add(top + nrm_w * fr_[i] * 0.3, nrm_w, fc[i]), bark.add(v3(top[0], -5.0, top[2]) + nrm_w * fr_[i] * 0.3, nrm_w, shade(BARK_DARK, 0.8))))
+                    for i in range(4):
+                        if side > 0: bark.quad(ids[i][0], ids[i][1], ids[i + 1][1], ids[i + 1][0])
+                        else: bark.quad(ids[i][0], ids[i + 1][0], ids[i + 1][1], ids[i][1])
         top = pts[-1]
         for bi, (bx, by, bz, rx, ry, rz) in enumerate(blobs):
             c = v3(bx, by * height, bz)
