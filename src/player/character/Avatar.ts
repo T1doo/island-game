@@ -18,6 +18,8 @@ export class Avatar {
   readonly scale: number;
   readonly height: number;
   readonly bones = new Map<string, THREE.Bone>();
+  /** hinge axis of each knee (left, right) in the calf bone's own frame; turning about it by a positive angle bends the knee */
+  readonly kneeAxis: THREE.Vector3[] = [];
   /** how far the soles lift the feet off the ground, metres */
   footLift = 0;
   private parts = new Map<string, THREE.Object3D>();
@@ -53,6 +55,12 @@ export class Avatar {
       m.userData.slot = (m.material as THREE.Material).name;
       m.userData.part = part.name;
     });
+    // the model stands in its bind pose here, facing +Z, so each knee's hinge is the model's left-right axis
+    this.object.updateMatrixWorld(true);
+    for (const side of ['l', 'r']) {
+      const q = this.bones.get('calf_' + side)!.getWorldQuaternion(new THREE.Quaternion()).invert();
+      this.kneeAxis.push(new THREE.Vector3(1, 0, 0).applyQuaternion(q).normalize());
+    }
     this.body = this.parts.get('Body') as THREE.SkinnedMesh;
     // the body gets its own index buffer so skin under clothes can be dropped per character
     const src = this.body.geometry;

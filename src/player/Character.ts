@@ -13,6 +13,7 @@ const ATTACH: Record<AttachPoint, string> = { handR: 'hand_r', handL: 'hand_l', 
 /** Load what the saved character needs; await this on the loading screen so the player never pops in. */
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(), LEFT = new THREE.Vector3(), FWD = new THREE.Vector3();
+const SIDES = ['l', 'r'] as const, IDENTITY = new THREE.Quaternion();
 const Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), FOOT = new THREE.Quaternion(), TILT = new THREE.Quaternion();
 
 /** Turn a bone by a rotation given in world space. */
@@ -50,6 +51,8 @@ export class Character {
   private last: { anim: string; speed: number } = { anim: 'idle', speed: 0 };
   private generation = 0;
   private plant = 0;
+  private moved: { bone: THREE.Object3D; q: THREE.Quaternion }[] = [];
+  private spare: THREE.Quaternion[] = [];
   private slope = new THREE.Vector2();
 
   constructor(look?: Partial<Look>) {
@@ -90,57 +93,75 @@ export class Character {
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
     if (!this.animator || !this.avatar) return;
+    // take back last frame's leg corrections first: the mixer only rewrites a bone when its animated value changes,
+    // so anything left on a bone that holds still would pile up frame after frame
+    for (const m of this.moved) m.bone.quaternion.copy(m.q);
+    this.moved.length = 0;
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     this.plantFeet(dt, anim === 'idle' || anim === 'walk' || anim === 'run');
   }
 
   /**
-   * Keep both feet on sloping ground: the hips sink until the downhill foot reaches the ground,
-   * and the uphill leg bends (two-bone IK) so its foot rests on the slope instead of inside it.
+   * Keep both feet on gently sloping ground: the hips sink until the downhill foot reaches the ground,
+   * and the uphill knee bends (two-bone IK) so that foot rests on the slope instead of inside it.
+   * Deliberately modest: small lifts only, the knee turns about its own hinge, and on ground too steep
+   * to stand on (cliff edges, rock steps) it lets go and plays the plain animation.
    */
   private plantFeet(dt: number, on: boolean): void {
-    const k = 1 - Math.exp(-dt * 8);
-    this.plant += ((on ? 1 : 0) - this.plant) * k;
-    this.slope.x += (this.slopeFwd - this.slope.x) * k;
-    this.slope.y += (this.slopeSide - this.slope.y) * k;
-    if (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.02 && Math.abs(this.slope.y) < 0.02)) return;
-    const bones = this.avatar!.bones;
+    const steep = Math.max(Math.abs(this.slopeFwd), Math.abs(this.slopeSide));
+    const want = on ? 1 - THREE.MathUtils.smoothstep(steep, 0.7, 1.0) : 0;
+    this.plant += (want - this.plant) * (1 - Math.exp(-dt * 4));
+    const k = 1 - Math.exp(-dt * 5);      // slow: the ground under a walking character is noisy
+    this.slope.x += (THREE.MathUtils.clamp(this.slopeFwd, -0.7, 0.7) - this.slope.x) * k;
+    this.slope.y += (THREE.MathUtils.clamp(this.slopeSide, -0.7, 0.7) - this.slope.y) * k;
+    if (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.03 && Math.abs(this.slope.y) < 0.03)) return;
+    const avatar = this.avatar!, bones = avatar.bones;
     this.root.updateWorldMatrix(true, false);
     const e = this.root.matrixWorld.elements;
     LEFT.set(e[0], e[1], e[2]).normalize(); UP.set(e[4], e[5], e[6]).normalize(); FWD.set(e[8], e[9], e[10]).normalize();
     this.pivot.updateWorldMatrix(false, true);
     // how far the ground is above or below the root under each foot
     const rise = [0, 0];
-    ['l', 'r'].forEach((side, i) => {
+    SIDES.forEach((side, i) => {
       bones.get('foot_' + side)!.getWorldPosition(C);
       this.root.worldToLocal(C);
-      rise[i] = THREE.MathUtils.clamp(this.slope.x * C.z + this.slope.y * C.x, -0.4, 0.4) * this.plant;
+      rise[i] = THREE.MathUtils.clamp(this.slope.x * C.z + this.slope.y * C.x, -0.22, 0.22) * this.plant;
     });
-    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.32);
+    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.2);
     this.pivot.position.y += drop;
     this.pivot.updateWorldMatrix(false, true);
-    TILT.setFromAxisAngle(LEFT, -Math.atan(this.slope.x) * 0.8 * this.plant).premultiply(Q.setFromAxisAngle(FWD, Math.atan(this.slope.y) * 0.8 * this.plant));
-    ['l', 'r'].forEach((side, i) => {
+    const tiltF = THREE.MathUtils.clamp(Math.atan(this.slope.x) * 0.8, -0.45, 0.45) * this.plant;
+    const tiltS = THREE.MathUtils.clamp(Math.atan(this.slope.y) * 0.8, -0.3, 0.3) * this.plant;
+    TILT.setFromAxisAngle(LEFT, -tiltF).premultiply(Q.setFromAxisAngle(FWD, tiltS));
+    SIDES.forEach((side, i) => {
       const thigh = bones.get('thigh_' + side)!, calf = bones.get('calf_' + side)!, foot = bones.get('foot_' + side)!;
-      const lift = rise[i] - drop;
+      const lift = Math.min(rise[i] - drop, 0.3);
+      for (const bone of [thigh, calf, foot]) this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
       foot.getWorldQuaternion(FOOT);
       if (lift > 0.004) {
         thigh.getWorldPosition(A); calf.getWorldPosition(B); foot.getWorldPosition(C);
         T.copy(C).addScaledVector(UP, lift);
-        const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
-        const d = THREE.MathUtils.clamp(A.distanceTo(T), l1 * 0.35, (l1 + l2) * 0.999);
+        const l1 = A.distanceTo(B), l2 = B.distanceTo(C), reach = l1 + l2;
+        const d = THREE.MathUtils.clamp(A.distanceTo(T), reach * 0.55, reach * 0.999);
         V1.subVectors(A, B).normalize(); V2.subVectors(C, B).normalize();
         const now = Math.acos(THREE.MathUtils.clamp(V1.dot(V2), -1, 1));
-        const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
-        N.crossVectors(V1.negate(), V2);
-        if (N.lengthSq() < 1e-5) N.copy(LEFT); else N.normalize();
-        rotateWorld(calf, Q.setFromAxisAngle(N, now - want));      // bend the knee until the leg is the right length
-        calf.updateWorldMatrix(false, true);
-        foot.getWorldPosition(C);
-        V1.subVectors(C, A).normalize(); V2.subVectors(T, A).normalize();
-        rotateWorld(thigh, Q.setFromUnitVectors(V1, V2));          // then swing the leg so the foot lands on the target
-        thigh.updateWorldMatrix(false, true);
+        const need = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+        if (need < now) {
+          // bend the knee about its own hinge until the leg is short enough
+          calf.getWorldQuaternion(BQ);
+          N.copy(avatar.kneeAxis[i]).applyQuaternion(BQ).normalize();
+          rotateWorld(calf, Q.setFromAxisAngle(N, now - need));
+          calf.updateWorldMatrix(false, true);
+          foot.getWorldPosition(C);
+          // then swing the thigh a little so the foot comes back over its target
+          V1.subVectors(C, A).normalize(); V2.subVectors(T, A).normalize();
+          Q.setFromUnitVectors(V1, V2);
+          const swing = 2 * Math.acos(Math.min(1, Math.abs(Q.w)));
+          if (swing > 0.5) Q.slerp(IDENTITY, 1 - 0.5 / swing);
+          rotateWorld(thigh, Q);
+          thigh.updateWorldMatrix(false, true);
+        }
       }
       // the sole lies along the slope
       foot.parent!.getWorldQuaternion(PQ);
