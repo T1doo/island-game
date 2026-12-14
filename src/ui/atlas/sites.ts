@@ -1,0 +1,98 @@
+import type { WorldMeta } from '../../core/Assets';
+import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
+
+export type SiteKind =
+  | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'summit'
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen';
+
+/** A place drawn on the atlas with an icon. */
+export interface AtlasSite {
+  id: string;
+  name: string;
+  kind: SiteKind;
+  x: number; z: number;
+  blurb?: string;
+  /** 0 = always shown large … 3 = only a dot until the map is zoomed in. */
+  rank: number;
+}
+
+interface KindDef {
+  /** Name in the legend. */
+  label: string;
+  color: string;
+  /** SVG path data for a 24×24 box. */
+  d: string;
+  /** Draw the path as a 2 px line instead of filling it. */
+  line?: boolean;
+  rank: number;
+}
+
+export const KINDS: Record<SiteKind, KindDef> = {
+  spawn: { label: '出发点', color: '#d9573f', rank: 0, d: 'M6 3h2v18H6z M9 4.5h9.5l-2.8 3.5 2.8 3.5H9z' },
+  summit: { label: '山顶', color: '#7b5a3c', rank: 0, d: 'M1.5 20 9 6.5l3.6 6.2 2.4-3.6L22.5 20z M9 9.6l-1.9 3.5 1.9-1.1 1.9 1.1z' },
+  village: { label: '村落 · 集市', color: '#a2552d', rank: 1, d: 'M2 12.2 7.5 7l5.5 5.2V20H2z M5.8 20v-4h3.4v4z M14.5 12.4l3.5-3.6 4 4V20h-7.5z' },
+  camp: { label: '营地', color: '#b3622a', rank: 1, d: 'M12 3.5 2.5 20h19z M12 11.5 9 20h6z' },
+  viewpoint: { label: '观景点', color: '#7a4f9a', rank: 1, d: 'M12 2.5l.9 2.3c2.2 2.1 5 3.5 8.6 4.2v1.6h-3V19H20v2H4v-2h1.5v-8.4h-3V9c3.600-.7 6.400-2.100 8.600-4.200z M7.800 10.600V19h8.400v-8.400z' },
+  waterfall: { label: '瀑布', color: '#2f7fa6', rank: 1, line: true, d: 'M7.5 3v8 M12 3v11 M16.500 3v8 M3.500 18.500c1.900-1.900 3.800-1.900 5.700 0s3.800 1.900 5.700 0 3.700-1.900 5.600 0' },
+  cave: { label: '洞穴', color: '#5b5148', rank: 1, d: 'M2.500 20.500v-7a9.500 9.500 0 0 1 19 0v7h-5.300v-6.200a4.200 4.200 0 0 0-8.400 0v6.200z' },
+  lighthouse: { label: '灯塔', color: '#c2452f', rank: 1, d: 'M9.800 3h4.400v3.200H9.800z M10 7.500h4l1.700 11.500H8.300z M6 20h12v1.800H6z M3 3.800l4 1.200-4 1.200z M21 3.800l-4 1.200 4 1.200z' },
+  landmark: { label: '地标', color: '#b8801c', rank: 2, d: 'M12 2.600l2.700 6.100 6.600.700-4.900 4.400 1.400 6.500L12 17l-5.800 3.300 1.400-6.500-4.900-4.400 6.600-.700z' },
+  building: { label: '小屋', color: '#8a5a2b', rank: 2, d: 'M2.500 11.800 12 3.800l9.500 8H19V20H5v-8.200z M10 20v-5h4v5z' },
+  villa: { label: '别墅', color: '#c9781e', rank: 2, d: 'M2 11 12 3.500 22 11h-2.200v9.500H4.200V11z M7 13h4v3.500H7z M13.500 13h3.500v7.500h-3.500z' },
+  water: { label: '戏水点', color: '#2f7fa6', rank: 2, line: true, d: 'M3 8c2-2 4-2 6 0s4 2 6 0 4-2 6 0 M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0 M3 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0' },
+  bridge: { label: '桥', color: '#8a5a2b', rank: 2, line: true, d: 'M2 7.500c5.500 5 14.500 5 20 0 M2 13c5.500 4 14.500 4 20 0 M7 10.200v5 M12 11.200v5.500 M17 10.200v5' },
+  boat: { label: '船', color: '#2f6f8f', rank: 2, d: 'M11 2.800V15H4.500z M12.800 5.500c3 2.400 4.600 5.600 5 9.500h-5z M2.800 16.800h18.400l-2.600 4.400H5.400z' },
+  dock: { label: '码头', color: '#2f6f8f', rank: 2, line: true, d: 'M12 7.500V20 M12 20c-4.200 0-7-2.600-7-6 M12 20c4.200 0 7-2.600 7-6 M8.500 11h7 M12 3.200a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200' },
+  chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
+  chestOpen: { label: '已开的宝箱', color: '#8c8068', rank: 3, d: 'M4 10.500a4.500 4.500 0 0 1 4.500-4.500h7a4.500 4.500 0 0 1 4.500 4.500v.800H4z M4 12.800h6.300v2.200h3.400v-2.200H20V19H4z' },
+};
+
+/** One line for places the plan leaves without a description. */
+const BLURB: Record<string, string> = {
+  spawn: '旅程开始的地方，月牙湾的白沙滩',
+  camp: '火塘边可以歇歇脚',
+  pier: '伸进海里的木栈桥和小渔屋',
+  surfShack: '长浪滩后面的茅草小酒吧',
+  islet: '泻湖中间的小沙洲，沙子里好像埋着什么',
+  clearing: '雨林深处的一片草地，几条小路在这里交会',
+};
+/** Places whose icon says more than the plan's general kind. */
+const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonDock: 'dock' };
+
+export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
+const TRAIL_COLOR: Record<string, string> = {
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335',
+};
+
+/** Everything standing on the island that the map should mark, read from the master plan. */
+export function collectSites(meta: WorldMeta): AtlasSite[] {
+  const out: AtlasSite[] = [];
+  for (const p of POIS) {
+    if (!p.built) continue;                      // planned but not standing yet: nothing to visit
+    const kind = KIND_BY_ID[p.id] ?? (p.kind as SiteKind);
+    out.push({ id: p.id, name: p.name, kind, x: p.x, z: p.z, blurb: p.blurb ?? BLURB[p.id], rank: KINDS[kind]?.rank ?? 2 });
+  }
+  const fall = meta.landmarks.fall;
+  out.push({ id: 'fall', name: '瀑布', kind: 'waterfall', x: fall.x, z: fall.z - 6, rank: 1, blurb: `溪水从 ${Math.round(fall.top - fall.bottom)} 米高的山崖落进水潭` });
+  for (const v of VILLA_SITES as (PlanPoint & { built?: boolean; blurb?: string })[]) {
+    if (v.built) out.push({ id: `villa-${v.id}`, name: v.name, kind: 'villa', x: v.x, z: v.z, blurb: v.blurb ?? '可以进去逛逛的度假别墅', rank: 2 });
+  }
+  return out;
+}
+
+export function collectTrails(meta: WorldMeta): AtlasTrail[] {
+  return meta.paths.map((p) => {
+    let length = 0;
+    for (let k = 1; k < p.pts.length; k++) length += Math.hypot(p.pts[k][0] - p.pts[k - 1][0], p.pts[k][1] - p.pts[k - 1][1], p.pts[k][2] - p.pts[k - 1][2]);
+    return { id: p.id, name: TRAILS[p.id] ?? '小路', color: TRAIL_COLOR[p.id] ?? '#8a3b24', pts: p.pts, length };
+  });
+}
+
+/** Region names with their label points. Bays and lagoons are lettered in blue, out on the water, like on a chart. */
+const ON_WATER: Record<string, [number, number]> = { bay: [36, 274], lagoon: [-452, 300] };
+/** Which names win when two would overlap: the big features first. */
+const FIRST = ['peak', 'bay', 'lagoon', 'cliffs', 'surf', 'pier', 'jungleE', 'jungleW', 'palmsW', 'palmsE'];
+const order = (id: string) => { const k = FIRST.indexOf(id); return k < 0 ? FIRST.length : k; };
+export const REGIONS = ZONES
+  .map((z) => ({ ...z, x: ON_WATER[z.id]?.[0] ?? z.x, z: ON_WATER[z.id]?.[1] ?? z.z, water: z.id in ON_WATER }))
+  .sort((a, b) => order(a.id) - order(b.id));

@@ -8,6 +8,7 @@ const JUMP_V = 7.4;
 const WALK = 4.6, SPRINT = 8.0, SWIM = 2.7, SWIM_FAST = 4.3;
 const CLIMB = 2.1;            // metres per second along a rock face
 const SCALE = 3.0;            // metres per second straight up the side of a boulder
+const LUNGE = 0.38;           // seconds a push up the rock (the jump key while climbing) lasts; it covers about 1.6 m
 const REACH = 0.6;            // a climber steps onto rock that stands no higher than this above the feet
 const RADIUS = 0.3;
 /** Where a climber touches the rock: [sideways metres, fraction of body height] for feet, knees, hips, chest, hands, head. */
@@ -63,6 +64,8 @@ export class Player {
   private pushTime = 0;
   /** Stay in the climbing state this long after last holding a boulder (its side is not terrain, so nothing else says "steep"). */
   private rockHold = 0;
+  private lunge = 0;            // time left of a push up the rock or trunk
+  private lungeWait = 0;
   private held = false;         // this frame the climber is going up the side of a rock instead of forwards
   private hanging = false;      // holding on part of the way up such a side
   private flatTime = 0;
@@ -160,6 +163,12 @@ export class Player {
   setGliding(on: boolean): void { this.gliding = on && this.state === 'air'; }
 
   /** Take hold of the rock face ahead (used when automatic climbing is switched off). */
+  /** On a rock face and steering away from it, down the slope. */
+  private headingDown(moving: boolean): boolean {
+    const nl = Math.hypot(this.normal.x, this.normal.z);
+    return moving && nl > 0.05 && (this.move.x * this.normal.x + this.move.z * this.normal.z) / nl > 0.35;
+  }
+
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
   /** True when the player's feet are as high as the tree allows. */
@@ -168,12 +177,13 @@ export class Player {
   update(dt: number, input: Input, camYaw: number, time: number): void {
     const w = this.world, p = this.pos;
     // ---- desired direction (camera relative)
-    let ix = 0, iz = 0, sprint = false, jump = false;
+    let ix = 0, iz = 0, sprint = false, jump = false, letGo = false;
     if (!this.frozen) {
       ix = THREE.MathUtils.clamp(input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + input.stickX, -1, 1);
       iz = THREE.MathUtils.clamp(input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY, -1, 1);
       sprint = input.down('ShiftLeft') || input.down('ShiftRight');
       jump = input.hit('Space');
+      letGo = input.hit('KeyC');
     }
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
     this.move.set(fx * iz + -fz * ix, 0, fz * iz + fx * ix);
@@ -181,8 +191,15 @@ export class Player {
     this.noGrab = Math.max(0, this.noGrab - dt);
     let wantLean = 0, animSpeed = 0, wantOffset = 0, slopeF = 0, slopeS = 0, tiltX = 0, tiltZ = 0;
     this.gestureTime = Math.max(0, this.gestureTime - dt);
-    if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; this.move.set(0, 0, 0); }
-    const moving = this.move.lengthSq() > 0.001;
+    if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; letGo = false; this.move.set(0, 0, 0); }
+    let moving = this.move.lengthSq() > 0.001;
+    this.lungeWait = Math.max(0, this.lungeWait - dt);
+    if (this.state !== 'wall' && this.state !== 'tree') this.lunge = 0;
+    // the jump key on a rock face or a trunk: push off with the legs and catch hold again higher up, still facing it
+    // (heading away from the rock, down the slope, it is an ordinary jump forwards instead: see the wall state below)
+    else if (jump && this.lungeWait <= 0 && !(this.state === 'wall' && this.headingDown(moving))) { this.lunge = LUNGE; this.lungeWait = LUNGE + 0.16; }
+    const lunging = this.lunge > 0, burst = lunging ? 1 + 3.4 * (this.lunge / LUNGE) : 1;
+    this.lunge = Math.max(0, this.lunge - dt);
     // a joystick pushed part of the way walks slower; keys always count as a full push
     const push = this.autoMove ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
     if (moving) this.move.normalize();
@@ -266,7 +283,8 @@ export class Player {
       }
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * dt, 0.1, t.top);
+      if (lunging) iz = 1;
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, t.top);
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
@@ -280,11 +298,11 @@ export class Player {
       p.set(cx + Math.cos(this.treeAng) * (r + 0.2), t.baseY + this.treeH, cz + Math.sin(this.treeAng) * (r + 0.2));
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
-      animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz : 0;
+      animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
       this.speed = 0;
-      if (jump) {            // push off backwards, starting clear of the bark
+      if (letGo) {           // let go: drop straight down, still facing the trunk, starting clear of the bark
         p.x = cx + Math.cos(this.treeAng) * (r + RADIUS + 0.15); p.z = cz + Math.sin(this.treeAng) * (r + RADIUS + 0.15);
-        this.vel.set(Math.cos(this.treeAng) * 3.2, 4.2, Math.sin(this.treeAng) * 3.2);
+        this.vel.set(Math.cos(this.treeAng) * 0.6, 0, Math.sin(this.treeAng) * 0.6);
         this.state = 'air'; this.airTime = 0; this.tree = null; this.noGrab = 0.5;
       } else if (iz < 0 && this.treeH <= 0.11) { this.state = 'ground'; this.tree = null; }
       else if (iz > 0 && t.exit && this.treeH >= t.top - 0.01) {       // step off the ladder onto the landing
@@ -318,6 +336,11 @@ export class Player {
       if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
       if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
       const slide = steep && this.state === 'ground';
+      if (lunging && this.state === 'wall') {      // straight up the face, whatever the keys say
+        const nl = Math.hypot(this.normal.x, this.normal.z);
+        if (nl > 0.05) this.move.set(-this.normal.x / nl, 0, -this.normal.z / nl); else this.move.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        moving = true;
+      }
 
       // ---- horizontal velocity
       let maxSpeed: number;
@@ -327,7 +350,7 @@ export class Player {
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
         const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
-        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
@@ -339,7 +362,7 @@ export class Player {
         // stairs and steep boards: the steeper, the slower, so nobody shoots up them
         else if (!onTerrain && moving) maxSpeed /= 1 + Math.max(0, Math.abs(this.slopeF) - 0.3) * 0.9;
       }
-      maxSpeed *= push;
+      maxSpeed *= lunging ? 1 : push;
       const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
       if (slide) {           // too steep to stand on and not holding on: no footing, slide to the bottom
         const nl = Math.hypot(this.normal.x, this.normal.z) || 1, dx = this.normal.x / nl, dz = this.normal.z / nl;
@@ -395,17 +418,22 @@ export class Player {
         if (p.y < ground) p.y = ground;
         this.airTime = 0;
       } else if (this.state === 'wall') {
-        if (jump) {          // let go and kick away from the rock
-          this.vel.x = this.normal.x * 4.5; this.vel.z = this.normal.z * 4.5; this.vel.y = 4.5;
+        if (jump && !lunging && this.headingDown(moving)) {      // on the way down: a plain jump, facing where it goes
+          this.vel.x = this.move.x * 4.6; this.vel.z = this.move.z * 4.6; this.vel.y = JUMP_V * 0.8;
+          this.yaw = Math.atan2(this.move.x, this.move.z);
+          this.state = 'air'; this.airTime = 0; this.noGrab = 0.7; this.hanging = false; this.rockHold = 0;
+        } else if (letGo) {  // let go: come away from the rock just enough to fall, still facing it
+          const nl = Math.hypot(this.normal.x, this.normal.z) || 1;
+          this.vel.x = this.normal.x / nl * 1.6; this.vel.z = this.normal.z / nl * 1.6; this.vel.y = 0;
           this.state = 'air'; this.airTime = 0; this.noGrab = 0.6; this.hanging = false; this.rockHold = 0;
         } else {
           const above = p.y - ground, fx4 = Math.sin(this.yaw), fz4 = Math.cos(this.yaw);
-          if (this.held) { p.y += SCALE * (sprint ? 1.35 : 1) * dt; this.hanging = true; }
+          if (this.held) { p.y += SCALE * (lunging ? burst : sprint ? 1.35 : 1) * dt; this.hanging = true; }
           else if (this.hanging && above > 0.05 && !(moving && this.move.x * fx4 + this.move.z * fz4 < -0.3)
             && w.climbAt(p.x + fx4 * 0.45, p.z + fz4 * 0.45) > p.y + 0.3) { /* hold on where we are */ }
           else {
             this.hanging = false;
-            p.y += THREE.MathUtils.clamp((ground - p.y) * (1 - Math.exp(-dt * 28)), -6 * dt, 5 * dt);
+            p.y += THREE.MathUtils.clamp((ground - p.y) * (1 - Math.exp(-dt * 28)), -6 * dt, 5 * burst * dt);
           }
           if (this.hanging) this.rockHold = 0.6;
           this.vel.y = 0;
@@ -454,7 +482,7 @@ export class Player {
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
         this.anim = 'wall';
-        animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (sprint ? 2.2 : 1.6) : 0;
+        animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
