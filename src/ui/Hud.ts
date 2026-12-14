@@ -70,7 +70,7 @@ export class Hud {
 
   /** Brief message above the prompt, e.g. after picking something up. */
   notify(text: string): void {
-    this.noticeEl.textContent = text;
+    this.noticeEl.textContent = this.hintFilter(text);
     this.noticeEl.classList.remove('show');
     void this.noticeEl.offsetWidth;           // restart the pop animation
     this.noticeEl.classList.add('show');

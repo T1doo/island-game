@@ -59,7 +59,7 @@ const DEAD = 0.14;
 const REWRITE: [RegExp, string][] = [
   [/W S 上下/g, '摇杆上下'], [/A D 绕/g, '左右推绕'], [/W A S D 移动/g, '摇杆移动'], [/W A S D/g, '摇杆'],
   [/空格 ?/g, '点「跳」'], [/按移动键/g, '推摇杆'], [/松开 C /g, '松开「潜」'], [/按住 C /g, '按住「潜」'],
-  [/Shift ?/g, '点「跑」'], [/按 E /g, '点互动键'], [/鼠标/g, '滑动屏幕'], [/滚轮/g, '双指捏合'],
+  [/Shift ?/g, '点「跑」'], [/按 [0-9] /g, '点「动作」'], [/按 E /g, '点互动键'], [/鼠标/g, '滑动屏幕'], [/滚轮/g, '双指捏合'],
 ];
 
 /**
@@ -147,7 +147,7 @@ export class TouchControls {
     this.add({ id: 'sprint', icon: ICON.run, label: () => (st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle' }, 'a');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
     this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');
-    for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB']]) this.addAction(label, code);
+    for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB'], ['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
     if (this.mobile) this.enable();
