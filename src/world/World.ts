@@ -10,6 +10,25 @@ export const STEP = 0.5;
 
 export interface Platform { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
 
+/**
+ * A solid axis-aligned box: floors, stair treads, walls, furniture. Its top is ground once the feet are within
+ * a step of it; its sides stop a body whenever the top is more than a step up and the underside is below the head.
+ * Stairs are a run of blocks rising less than STEP each; make walls at least 0.3 m thick so nothing tunnels through.
+ */
+export interface Block {
+  minX: number; maxX: number; minZ: number; maxZ: number; y0: number; y1: number;
+  /** set at any time to take the block out of play (an open door) */
+  off?: boolean;
+  /** the camera boom should stay out of this block too (read by whoever clips the camera; see World.blocks) */
+  cam?: boolean;
+}
+
+/** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
+export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
+
+/** Body height used against the underside of blocks (door lintels, beams). */
+const HEAD = 1.7;
+
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
 export class World {
   readonly meta: WorldMeta;
@@ -29,6 +48,10 @@ export class World {
   private static readonly HASH = 8;
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
+  private readonly blockGrid = new Map<number, Block[]>();
+  /** every block registered with addBlock, in order */
+  readonly blocks: Block[] = [];
+  readonly pools: Pool[] = [];
 
   constructor(assets: GameAssets) {
     this.meta = assets.meta;
@@ -119,6 +142,10 @@ export class World {
       const top = this.topOf(s, x, z);
       if (top > g && feetY > top - STEP) g = top;
     }
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) {
+      if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
+    }
     return g;
   }
 
@@ -131,6 +158,7 @@ export class World {
 
   /** Water surface height at a point, or -Infinity when there is no water body there. */
   waterAt(x: number, z: number, time: number): number {
+    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
@@ -169,6 +197,19 @@ export class World {
     }
   }
 
+  /** Register a solid box (see Block). Returns it, so the caller can switch it `off` later. */
+  addBlock(b: Block): Block {
+    const H = World.HASH;
+    this.blocks.push(b);
+    for (let a = Math.floor(b.minX / H); a <= Math.floor(b.maxX / H); a++) for (let c = Math.floor(b.minZ / H); c <= Math.floor(b.maxZ / H); c++) {
+      const key = (a + 512) * 2048 + (c + 512);
+      let list = this.blockGrid.get(key);
+      if (!list) { list = []; this.blockGrid.set(key, list); }
+      list.push(b);
+    }
+    return b;
+  }
+
   private topOf(s: SolidInst, x: number, z: number): number {
     const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
     const t = shapeTop(s.shape, dx * s.cos - dz * s.sin, dx * s.sin + dz * s.cos);
@@ -193,6 +234,10 @@ export class World {
   }
 
   private wallAt(x: number, z: number, feetY: number): boolean {
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) {
+      if (!b.off && b.y1 > feetY + STEP && b.y0 < feetY + HEAD && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
+    }
     const top = this.solidTopAt(x, z);
     return top > feetY + STEP && top > this.heightAt(x, z) + 0.25;
   }
@@ -202,7 +247,7 @@ export class World {
    * Slides along the obstacle; falls back to the previous position when squeezed between two.
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number): void {
-    if (!this.solidGrid.size) return;
+    if (!this.solidGrid.size && !this.blockGrid.size) return;
     const R = World.RING;
     for (let iter = 0; iter < 8; iter++) {
       let px = 0, pz = 0, hit = false;
