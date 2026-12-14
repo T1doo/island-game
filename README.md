@@ -10,6 +10,7 @@
 - 12 个区域：月牙湾、海滩营地、翡翠泻湖、椰林、林间空地、热带雨林、瀑布潭、望海峰、回声洞、风之崖、长浪滩、老栈桥
 - 昼夜循环（20 分钟一天），按 `T` 加快时间
 - 小地图和大地图、区域提示
+- 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；沙地、草地、岩石、木栈桥、浅水各有脚步声；游泳、下潜、落水有水声；还有轻柔的背景音乐。右下角的喇叭可以分别调节总音量、音乐、环境和音效
 
 ## 操作
 
@@ -25,6 +26,7 @@
 | T | 加快时间 |
 | H | 显示或隐藏操作说明 |
 | F3 | 帧率 |
+| N | 静音 |
 
 ## 本地运行
 
@@ -44,15 +46,18 @@ src/
   render/    共享 uniform、植物和岩石材质、后期处理
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、小地图、区域提示
+  audio/     声音：混音与加载（AudioEngine）、环境与脚步（Soundscape）、音量面板（AudioPanel）
 tools/
   terrain/   离线烘焙海岛：高度图、地表混合图、区域图、植被分布、小地图
   blender/   用无界面 Blender（bpy）脚本生成全部模型，导出 props.glb
   textures/  用 numpy 程序化生成全部贴图
   shots/     无界面浏览器截图工具，用来检查画面
+  audio/     下载并处理 CC0 音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音
 public/
   data/      烘焙出的地形数据
   models/    props.glb
   textures/  贴图
+  audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
 ```
 
@@ -64,6 +69,7 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 模型 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/textures/make_textures.py        # 贴图 → public/textures/（需要 numpy pillow）
+python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
 
 截图检查（需要先 `npm run dev`，并装有 Chrome）：

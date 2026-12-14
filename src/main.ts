@@ -22,6 +22,7 @@ async function boot() {
     startBtn.disabled = false;
     startBtn.classList.add('ready');
     const begin = () => {
+      if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       splash.classList.add('hidden');
       setTimeout(() => splash.remove(), 900);
       if (!params.has('manual')) game.start();

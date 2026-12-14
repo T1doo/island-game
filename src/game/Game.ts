@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AudioSystem } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
@@ -46,6 +47,7 @@ export class Game {
   private adaptive = true;
   private baseTimeScale = 1;
   private frozenTime = false;
+  readonly audio: AudioSystem;
   running = false;
   /** Tests switch drawing off to advance the simulation quickly. */
   renderEnabled = true;
@@ -116,6 +118,12 @@ export class Game {
     this.frozenTime = params.has('freeze');
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
+    this.audio = new AudioSystem(this.world, assets);
+    {
+      // picking something up makes a little pop and shakes the leaves
+      const notice = this.interact.onNotice;
+      this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
+    }
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -237,6 +245,11 @@ export class Game {
       clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
+    });
+    this.audio.update(dt, {
+      pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
+      stridePhase: (this.player.character as unknown as { phase?: number }).phase,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value,
     });
     input.endFrame();
     if (this.renderEnabled) this.post.render(dt);
