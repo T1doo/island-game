@@ -103,6 +103,7 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.interact = new Interact(this.player, this.world, this.trees, this.props);
     this.interact.onNotice = (text) => this.hud.notify(text);
+    this.interact.onDance = (name) => this.hud.notify(`${name} · 再按 B 换一种舞`);
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); canvas.requestPointerLock?.()?.catch?.(() => {}); },

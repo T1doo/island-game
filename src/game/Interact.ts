@@ -19,6 +19,8 @@ export class Interact {
   readonly bag = { coconut: 0, banana: 0 };
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
+  /** A dance started or changed; gets its name. */
+  onDance: (name: string) => void = () => {};
 
   constructor(private player: Player, private world: World, private trees: Trees, private props: Props) {}
 
@@ -72,8 +74,8 @@ export class Interact {
         if (input.hit('KeyZ')) p.startPose('sit', { align: 0.6 });
         else if (input.hit('KeyX')) p.startPose('lie', { align: 1 });
         else if (input.hit('KeyV')) p.startPose('wave', { duration: 2.4 });
-        else if (input.hit('KeyB')) p.startPose('dance');
-      }
+        else if (input.hit('KeyB')) { p.startPose('dance'); this.onDance(p.character.danceName); }
+      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.onDance(p.character.nextDance());     // B again: the next dance
     }
     this.prompt = prompt; this.hint = hint;
   }
