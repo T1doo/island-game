@@ -1,0 +1,403 @@
+import './touch.css';
+import type { Input } from '../core/Input';
+
+export type TouchMode = 'tap' | 'hold' | 'toggle';
+type Dyn<T> = T | (() => T);
+const val = <T>(v: Dyn<T>): T => (typeof v === 'function' ? (v as () => T)() : v);
+
+/**
+ * An on-screen button. It presses a key code through `Input`, so anything the keyboard can do works on a
+ * phone by adding one of these: `game.touch.addButton({ id: 'glide', label: '滑翔', code: 'KeyG', show: () => hasGlider })`.
+ */
+export interface TouchButtonSpec {
+  id: string;
+  /** One or two characters shown under the icon (or alone when there is no icon). */
+  label: Dyn<string>;
+  /** Inline SVG shapes for a 24×24 view box, drawn with `currentColor`. */
+  icon?: Dyn<string>;
+  /** The keyboard code this button stands for, e.g. 'KeyF'. */
+  code: Dyn<string>;
+  /** tap: one press per touch (default). hold: down while the finger is down. toggle: each touch flips it. */
+  mode?: Dyn<TouchMode>;
+  /** Return false to hide the button. Checked every frame. */
+  show?: () => boolean;
+  /** Return true to paint the button in the accent colour (something is available right now). */
+  accent?: () => boolean;
+}
+
+/** What the built-in buttons need to know about the game. `Game` refreshes it every frame. */
+export interface TouchContext {
+  state: 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | string;
+  /** Text of the current interaction prompt, or '' when there is nothing to interact with. */
+  prompt: string;
+  /** True while a menu covers the game. */
+  paused: boolean;
+}
+
+interface Btn { spec: TouchButtonSpec; el: HTMLButtonElement; labelEl: HTMLElement; iconEl: HTMLElement; icon: string; slot: 'primary' | 'a' | 'b' | 'c' | 'extra'; pointer: number; heldCode: string; on: boolean; label: string; shown: boolean; pos: number }
+
+const ICON = {
+  jump: '<path d="M12 4l6.5 7h-4v8h-5v-8h-4z" fill="currentColor"/>',
+  dive: '<path d="M12 20l-6.5-7h4V5h5v8h4z" fill="currentColor"/>',
+  run: '<path d="M5 6l6 6-6 6M12.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  hand: '<path d="M8.5 11V5.6a1.4 1.4 0 0 1 2.8 0V10h.6V4.4a1.4 1.4 0 0 1 2.8 0V10h.6V5.6a1.4 1.4 0 0 1 2.8 0V14c0 4-2.4 7-6.2 7-2.7 0-4.2-1.2-5.5-3.2l-2.6-4.1a1.4 1.4 0 0 1 2.3-1.6L8.5 14z" fill="currentColor"/>',
+  smile: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18.3" r="0.9" fill="currentColor"/>',
+};
+const svg = (body: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+
+// Geometry of the button cluster, in units of one button width, measured from the bottom-right corner.
+const PRIMARY = 1.35, CENTRE = 0.95, INNER = 1.5, OUTER = 2.65;
+const INNER_ANGLE = { a: 2, b: 45, c: 88 };
+const OUTER_ANGLES = [0, 24.5, 49, 73.5, 98];
+/** Touch pixels turn the camera faster than mouse counts: a thumb covers far less distance than a mouse. */
+const LOOK_X = 2.3, LOOK_Y = 1.7;
+const DEAD = 0.14;
+
+/** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
+const REWRITE: [RegExp, string][] = [
+  [/W S 上下/g, '摇杆上下'], [/A D 绕/g, '左右推绕'], [/W A S D 移动/g, '摇杆移动'], [/W A S D/g, '摇杆'],
+  [/空格 ?/g, '点「跳」'], [/按移动键/g, '推摇杆'], [/松开 C /g, '松开「潜」'], [/按住 C /g, '按住「潜」'],
+  [/Shift ?/g, '点「跑」'], [/按 E /g, '点互动键'], [/鼠标/g, '滑动屏幕'], [/滚轮/g, '双指捏合'],
+];
+
+/**
+ * Marks the page as a phone or tablet before anything is drawn, so the loading screen already has the phone
+ * layout and the "turn your phone" overlay. Call once at start-up.
+ */
+export function detectTouch(params: URLSearchParams): boolean {
+  const mobile = params.has('touch') || (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+  if (mobile) {
+    document.documentElement.classList.add('mobile', 'touch');
+    const keys = document.querySelector('.splash-keys');
+    if (keys) keys.textContent = '左手摇杆移动 · 右手滑动转视角 · 双指捏合拉远近';
+  }
+  return mobile;
+}
+
+/**
+ * On-screen controls for phones and tablets: a joystick under the left thumb, swipe to look and pinch to zoom
+ * on the rest of the screen, and a cluster of buttons under the right thumb. Also owns the "turn your phone"
+ * overlay and full screen. Nothing here is visible until `enable()` runs, so desktop play is untouched.
+ */
+export class TouchControls {
+  /** True once the on-screen controls are showing. */
+  active = false;
+  /** True on phones and tablets (the main pointer is a finger). Used to pick lighter graphics. */
+  readonly mobile: boolean;
+  readonly ctx: TouchContext = { state: 'ground', prompt: '', paused: false };
+  private root: HTMLElement;
+  private pad: HTMLElement;
+  private stickEl: HTMLElement; private knobEl: HTMLElement;
+  private emoteEl: HTMLElement;
+  private rotateEl: HTMLElement;
+  private buttons: Btn[] = [];
+  private stick = { id: -1, cx: 0, cy: 0 };
+  private looks = new Map<number, { x: number; y: number }>();
+  private pinch = 0;
+  private wasPaused = false;
+  private emoteOpen = false;
+  private unit = 56;
+
+  constructor(private input: Input, private canvas: HTMLCanvasElement, params: URLSearchParams) {
+    this.mobile = detectTouch(params);
+    const root = this.root = document.createElement('div');
+    root.id = 'touch';
+    root.innerHTML = `
+      <div class="tc-stick"><div class="tc-knob"></div></div>
+      <div class="tc-pad"></div>
+      <div class="tc-emotes" role="menu"></div>`;
+    this.stickEl = root.querySelector('.tc-stick')!;
+    this.knobEl = root.querySelector('.tc-knob')!;
+    this.pad = root.querySelector('.tc-pad')!;
+    this.emoteEl = root.querySelector('.tc-emotes')!;
+    document.body.insertBefore(root, document.getElementById('hud'));
+
+    if (this.canFullscreen) {
+      const fs = document.createElement('button');
+      fs.type = 'button'; fs.className = 'tc-fs'; fs.innerHTML = svg(ICON.full);
+      fs.setAttribute('aria-label', '全屏');
+      fs.addEventListener('click', () => this.toggleFullscreen());
+      root.append(fs);
+      root.classList.add('has-fs');
+      document.documentElement.classList.add('can-fullscreen');
+    }
+
+    this.rotateEl = document.createElement('div');
+    this.rotateEl.id = 'rotate';
+    this.rotateEl.innerHTML = `
+      <div class="rotate-inner">
+        <div class="rotate-phone">${svg(ICON.phone)}</div>
+        <div class="rotate-title">请把手机横过来</div>
+        <div class="rotate-sub">海岛要横着屏幕玩。如果转过来没有反应，请先关掉手机的“竖屏锁定”。</div>
+        <button type="button" class="rotate-go">点这里横屏全屏</button>
+      </div>`;
+    document.body.append(this.rotateEl);
+    const go = this.rotateEl.querySelector<HTMLButtonElement>('.rotate-go')!;
+    if (!this.canLockLandscape) go.remove();
+    else go.addEventListener('click', () => { void this.enterFullscreen(); });
+
+    const st = () => this.ctx.state;
+    this.add({
+      id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
+      label: () => (st() === 'swim' ? '潜' : st() === 'wall' ? '松手' : st() === 'tree' ? '跳下' : st() === 'pose' ? '起身' : '跳'),
+      code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' ? 'hold' : 'tap'),
+    }, 'primary');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle' }, 'a');
+    this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
+    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');
+    for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB']]) this.addAction(label, code);
+
+    // the first finger on the screen switches the controls on, also on laptops with a touch screen
+    if (this.mobile) this.enable();
+    else window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
+  }
+
+  /** Add a button to the outer ring of the cluster. See `TouchButtonSpec`. */
+  addButton(spec: TouchButtonSpec): void { this.add(spec, 'extra'); }
+
+  /** Add an entry to the 动作 (emote) list: choosing it presses `code` once. */
+  addAction(label: string, code: string): void {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tc-emote'; b.textContent = label;
+    b.setAttribute('role', 'menuitem');
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap(code); this.setEmotes(false); this.buzz(); });
+    this.emoteEl.append(b);
+  }
+
+  private add(spec: TouchButtonSpec, slot: Btn['slot']): void {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `tc-btn tc-${slot}`;
+    el.dataset.id = spec.id;
+    el.innerHTML = '<span class="tc-icon"></span><span class="tc-label"></span>';
+    if (!spec.icon) el.classList.add('text');
+    const b: Btn = { spec, el, labelEl: el.querySelector('.tc-label')!, iconEl: el.querySelector('.tc-icon')!, icon: '', slot, pointer: -1, heldCode: '', on: false, label: '', shown: true, pos: -1 };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (b.pointer >= 0) return;
+      b.pointer = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+      this.press(b);
+    });
+    const up = (e: PointerEvent) => { if (e.pointerId === b.pointer) { b.pointer = -1; this.release(b); } };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.buttons.push(b);
+    this.pad.append(el);
+    this.place(b, slot === 'extra' ? this.buttons.filter((o) => o.slot === 'extra').length - 1 : 0);
+  }
+
+  private press(b: Btn): void {
+    this.buzz();
+    if (b.spec.id === 'emote') { this.setEmotes(!this.emoteOpen); return; }
+    this.setEmotes(false);
+    const code = val(b.spec.code), mode = val(b.spec.mode ?? 'tap');
+    b.el.classList.add('down');
+    if (mode === 'tap') this.input.tap(code);
+    else if (mode === 'hold') { b.heldCode = code; this.input.setKey(code, true); }
+    else {
+      b.on = !b.on; b.heldCode = b.on ? code : '';
+      this.input.setKey(code, b.on);
+      b.el.classList.toggle('on', b.on);
+    }
+  }
+
+  private release(b: Btn): void {
+    b.el.classList.remove('down');
+    if (b.heldCode && !b.on) { this.input.setKey(b.heldCode, false); b.heldCode = ''; }
+  }
+
+  /** Put a button on its arc around the primary button. */
+  private place(b: Btn, index: number): void {
+    if (b.pos === index) return;
+    b.pos = index;
+    if (b.slot === 'primary') return;
+    const deg = b.slot === 'extra' ? OUTER_ANGLES[index % OUTER_ANGLES.length] : INNER_ANGLE[b.slot];
+    const r = b.slot === 'extra' ? OUTER + Math.floor(index / OUTER_ANGLES.length) * 1.15 : INNER;
+    const a = (deg * Math.PI) / 180;
+    b.el.style.right = `calc(var(--tc-u) * ${(CENTRE + r * Math.cos(a) - 0.5).toFixed(3)})`;
+    b.el.style.bottom = `calc(var(--tc-u) * ${(CENTRE + r * Math.sin(a) - 0.5).toFixed(3)})`;
+  }
+
+  private setEmotes(open: boolean): void {
+    if (open === this.emoteOpen) return;
+    this.emoteOpen = open;
+    this.emoteEl.classList.toggle('open', open);
+    this.buttons.find((b) => b.spec.id === 'emote')?.el.classList.toggle('on', open);
+  }
+
+  private buzz(): void { try { navigator.vibrate?.(8); } catch { /* not allowed here: no feedback */ } }
+
+  /** Show the controls and start listening for fingers on the game view. */
+  enable(): void {
+    if (this.active) return;
+    this.active = true;
+    document.documentElement.classList.add('touch');
+    const c = this.canvas;
+    // stops the browser turning touches into mouse clicks, which would try to capture the mouse
+    c.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    c.addEventListener('pointerdown', (e) => this.down(e));
+    c.addEventListener('pointermove', (e) => this.move(e));
+    c.addEventListener('pointerup', (e) => this.up(e));
+    c.addEventListener('pointercancel', (e) => this.up(e));
+    // the HUD's own prompt and map answer to a finger too
+    document.getElementById('hud-prompt')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap('KeyE'); this.buzz(); });
+    document.getElementById('hud-mini-wrap')?.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap('KeyM'); });
+    document.addEventListener('gesturestart', (e) => e.preventDefault());        // Safari page zoom
+    window.addEventListener('blur', () => this.releaseAll());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
+    const measure = () => { this.unit = this.knobEl.offsetWidth || this.unit; };
+    window.addEventListener('resize', measure);
+    measure();
+  }
+
+  // ---------------------------------------------------------------- joystick, look, zoom
+  private down(e: PointerEvent): void {
+    if (e.pointerType === 'mouse') return;
+    this.setEmotes(false);
+    try { this.canvas.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
+    if (this.stick.id < 0 && e.clientX < window.innerWidth * 0.4) {
+      const r = this.unit * 1.2;
+      this.stick.id = e.pointerId;
+      this.stick.cx = Math.max(r, e.clientX);
+      this.stick.cy = Math.min(window.innerHeight - r, Math.max(r, e.clientY));
+      this.stickEl.classList.add('on');
+      this.drawStick(e.clientX, e.clientY);
+    } else {
+      this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.pinch = 0;
+    }
+  }
+
+  private move(e: PointerEvent): void {
+    if (e.pointerId === this.stick.id) {
+      const s = this.stick, travel = this.unit * 0.9;
+      let dx = e.clientX - s.cx, dy = e.clientY - s.cy;
+      const d = Math.hypot(dx, dy);
+      if (d > travel) {            // the base trails the thumb, so there is never a need to lift and re-centre
+        s.cx += (dx / d) * (d - travel); s.cy += (dy / d) * (d - travel);
+        dx = e.clientX - s.cx; dy = e.clientY - s.cy;
+      }
+      const m = Math.min(1, Math.hypot(dx, dy) / travel);
+      const out = m <= DEAD ? 0 : (m - DEAD) / (1 - DEAD) / (m * travel);
+      this.input.stickX = dx * out;
+      this.input.stickY = -dy * out;
+      this.drawStick(e.clientX, e.clientY);
+      return;
+    }
+    const p = this.looks.get(e.pointerId);
+    if (!p) return;
+    if (this.looks.size >= 2) {      // two fingers: pinch to move the camera in and out
+      p.x = e.clientX; p.y = e.clientY;
+      const [a, b] = [...this.looks.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (this.pinch > 0 && d > 0) this.input.addZoom((this.pinch / d - 1) / 0.12);
+      this.pinch = d;
+    } else {
+      this.input.addLook((e.clientX - p.x) * LOOK_X, (e.clientY - p.y) * LOOK_Y);
+      p.x = e.clientX; p.y = e.clientY;
+    }
+  }
+
+  private up(e: PointerEvent): void {
+    if (e.pointerId === this.stick.id) {
+      this.stick.id = -1;
+      this.input.stickX = 0; this.input.stickY = 0;
+      this.stickEl.classList.remove('on');
+      this.restStick();
+    } else if (this.looks.delete(e.pointerId)) this.pinch = 0;
+  }
+
+  private drawStick(x: number, y: number): void {
+    const s = this.stick, st = this.stickEl.style;
+    st.left = `${s.cx}px`; st.top = `${s.cy}px`; st.bottom = 'auto';
+    this.knobEl.style.transform = `translate(${x - s.cx}px, ${y - s.cy}px)`;
+  }
+
+  /** Back to where the style sheet keeps it, under the resting thumb. */
+  private restStick(): void {
+    if (this.stick.id >= 0) return;
+    const st = this.stickEl.style;
+    st.left = ''; st.top = ''; st.bottom = '';
+    this.knobEl.style.transform = '';
+  }
+
+  /** Let go of everything (the game was paused or lost focus with fingers still down). */
+  private releaseAll(): void {
+    this.stick.id = -1; this.input.stickX = 0; this.input.stickY = 0;
+    this.stickEl.classList.remove('on');
+    this.looks.clear(); this.pinch = 0;
+    for (const b of this.buttons) { b.pointer = -1; if (b.heldCode && !b.on) { this.input.setKey(b.heldCode, false); b.heldCode = ''; } b.el.classList.remove('down'); }
+    this.setEmotes(false);
+    this.restStick();
+  }
+
+  /** Call once per frame after filling in `ctx`. */
+  update(): void {
+    if (!this.active) return;
+    const paused = this.ctx.paused;
+    if (paused !== this.wasPaused) {
+      this.wasPaused = paused;
+      this.root.classList.toggle('paused', paused);
+      document.documentElement.classList.toggle('menu-open', paused);
+      if (paused) this.releaseAll();
+    }
+    let extra = 0;
+    for (const b of this.buttons) {
+      const shown = b.spec.show ? b.spec.show() : true;
+      if (shown !== b.shown) {
+        b.shown = shown;
+        b.el.classList.toggle('gone', !shown);
+        if (!shown) {             // a hidden button must not keep its key down
+          b.pointer = -1; b.el.classList.remove('down', 'on');
+          if (b.heldCode) { this.input.setKey(b.heldCode, false); b.heldCode = ''; }
+          b.on = false;
+          if (b.spec.id === 'emote') this.setEmotes(false);
+        }
+      }
+      if (!shown) continue;
+      if (b.slot === 'extra') this.place(b, extra++);
+      const label = val(b.spec.label);
+      if (label !== b.label) { b.label = label; b.labelEl.textContent = label; b.el.setAttribute('aria-label', label); }
+      const icon = b.spec.icon ? val(b.spec.icon) : '';
+      if (icon !== b.icon) { b.icon = icon; b.iconEl.innerHTML = icon ? svg(icon) : ''; }
+      b.el.classList.toggle('accent', !!b.spec.accent?.());
+      // a held key follows the button's meaning: leaving the water lets go of "dive"
+      if (b.heldCode && !b.on && b.pointer >= 0 && val(b.spec.code) !== b.heldCode) { this.input.setKey(b.heldCode, false); b.heldCode = ''; }
+    }
+  }
+
+  /** Rewrites a keyboard hint ("空格 松手") for the on-screen controls. Text without key names passes through. */
+  rewrite = (text: string): string => {
+    if (!this.active || !text) return text;
+    for (const [from, to] of REWRITE) text = text.replace(from, to);
+    return text;
+  };
+
+  // ---------------------------------------------------------------- full screen and orientation
+  /** True when the phone is upright and the game is hidden behind the "turn your phone" overlay. */
+  get upright(): boolean { return this.active && this.mobile && window.innerHeight > window.innerWidth; }
+
+  get canFullscreen(): boolean { return !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; }
+  private get canLockLandscape(): boolean {
+    return this.canFullscreen && typeof (screen.orientation as unknown as { lock?: unknown } | undefined)?.lock === 'function';
+  }
+  get isFullscreen(): boolean { return !!document.fullscreenElement; }
+
+  /** Fill the screen and, where the browser allows it, turn to landscape even if the phone's rotation is locked. */
+  async enterFullscreen(): Promise<void> {
+    if (!this.canFullscreen) return;
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape');
+    } catch { /* refused (iPhone, desktop, embedded page): the game still plays in the browser window */ }
+  }
+
+  toggleFullscreen(): void {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void this.enterFullscreen();
+  }
+}

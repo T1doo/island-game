@@ -118,8 +118,8 @@ export class Player {
     // ---- desired direction (camera relative)
     let ix = 0, iz = 0, sprint = false, jump = false;
     if (!this.frozen) {
-      ix = input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']);
-      iz = input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      ix = THREE.MathUtils.clamp(input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + input.stickX, -1, 1);
+      iz = THREE.MathUtils.clamp(input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY, -1, 1);
       sprint = input.down('ShiftLeft') || input.down('ShiftRight');
       jump = input.hit('Space');
     }
@@ -131,6 +131,8 @@ export class Player {
     this.gestureTime = Math.max(0, this.gestureTime - dt);
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; this.move.set(0, 0, 0); }
     const moving = this.move.lengthSq() > 0.001;
+    // a joystick pushed part of the way walks slower; keys always count as a full push
+    const push = this.autoMove ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
     if (moving) this.move.normalize();
     const wasSliding = this.sliding;
     this.sliding = false;
@@ -199,6 +201,7 @@ export class Player {
           if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
         }
       }
+      maxSpeed *= push;
       const accel = this.state === 'ground' || this.state === 'wall' ? 30 : this.state === 'swim' ? 7 : 9;
       if (slide) {           // too steep to stand on and not holding on: no footing, slide to the bottom
         const nl = Math.hypot(this.normal.x, this.normal.z) || 1, dx = this.normal.x / nl, dz = this.normal.z / nl;
