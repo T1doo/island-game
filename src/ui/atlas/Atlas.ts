@@ -59,6 +59,7 @@ export class Atlas {
   private painter: AtlasPainter;
   private sites: AtlasSite[]; private trails: AtlasTrail[];
   private trailPaths = new Map<string, Path2D>();
+  private ladders: { x: number; z: number; ang: number }[] = [];
   private chests: AtlasSite[] = [];
   private chestKey = '';
   private seen = new Set<string>();
@@ -159,6 +160,34 @@ export class Atlas {
     setTimeout(tick, 400);
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     if (fonts?.load) void Promise.all([fonts.load('20px "AtlasKai"', '海岛'), fonts.load('20px "AtlasBrush"', '海岛')]).then(() => { this.dirty = true; }, () => {});
+  }
+
+  /**
+   * The summit trail as it is really walked (boards, ladders, rope bridge): replaces the baked line of the
+   * `summit` trail and marks the ladders. `stations` are a metre apart; `kind` 2 is a ladder.
+   */
+  setRoute(plan: { stations: { x: number; z: number; dist: number }[]; ladders: { foot: number; head: number }[] }): void {
+    const S = plan.stations, summit = this.trails.find((t) => t.id === 'summit'), main = this.trails.find((t) => t.id === 'main');
+    if (!summit || S.length < 2) return;
+    // the route starts on the beach: the summit trail is the part after the main trail ends
+    let from = 0;
+    if (main) {
+      const end = main.pts[main.pts.length - 1];
+      let best = Infinity;
+      S.forEach((st, i) => { const d = Math.hypot(st.x - end[0], st.z - end[2]); if (d < best) { best = d; from = i; } });
+    }
+    const pts: number[][] = [];
+    for (let i = from; i < S.length; i += 3) pts.push([S[i].x, 0, S[i].z]);
+    const last = S[S.length - 1];
+    pts.push([last.x, 0, last.z]);
+    summit.pts = pts;
+    summit.length = last.dist - S[from].dist;
+    this.trailPaths.set('summit', this.smoothPath(pts));
+    this.ladders = plan.ladders.map((l) => {
+      const a = S[Math.min(l.foot, l.head)], b = S[Math.max(l.foot, l.head)];
+      return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, ang: Math.atan2(b.z - a.z, b.x - a.x) };
+    });
+    this.dirty = true; this.legendBuilt = '';
   }
 
   // ------------------------------------------------------------------ open / close
@@ -459,6 +488,20 @@ export class Atlas {
     this.drawTrails(g, s);
     g.restore();
 
+    // ladders on the summit trail
+    if (s >= 0.85 && (!this.focusTrail || this.focusTrail === 'summit')) for (const l of this.ladders) {
+      const k = Math.min(1.35, 0.6 + s * 0.3);
+      g.save();
+      g.translate(this.sx(l.x), this.sy(l.z)); g.rotate(l.ang + Math.PI / 2); g.scale(k, k);
+      g.fillStyle = '#fbf4e0'; g.strokeStyle = INK; g.lineWidth = 1.2; g.lineJoin = 'round';
+      g.beginPath(); g.rect(-5.5, -10, 11, 20); g.fill(); g.stroke();
+      g.strokeStyle = '#8a5a2b'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(-2.8, -8); g.lineTo(-2.8, 8); g.moveTo(2.8, -8); g.lineTo(2.8, 8);
+      for (const y of [-5, 0, 5]) { g.moveTo(-2.8, y); g.lineTo(2.8, y); }
+      g.stroke();
+      g.restore();
+    }
+
     // "北" over the compass rose
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const rs = Math.max(13, Math.min(30, ROSE.r * s * 0.3));
@@ -492,10 +535,12 @@ export class Atlas {
       const x = this.sx(zn.x); let y = this.sy(zn.z);
       if (x < -80 || y < -40 || x > cw + 80 || y > ch + 40) continue;
       const w = this.spacedWidth(g, zn.name, zs * 0.22);
-      for (let tries = 0; tries < 4; tries++) {
-        const under = placed.find((p) => !p.dot && Math.abs(p.x - x) < w / 2 + p.r && Math.abs(p.y - y) < zs * 0.6 + p.r);
-        if (!under) break;
-        y = under.y - under.r - zs * 0.62 - 3;
+      const under = (yy: number) => placed.find((p) => !p.dot && Math.abs(p.x - x) < w / 2 + p.r && Math.abs(p.y - yy) < zs * 0.6 + p.r);
+      const first = under(y);
+      if (first) {
+        // step above the icon, or below it; if neither is clear the icon speaks for the place
+        const up = first.y - first.r - zs * 0.62 - 3, down = first.y + first.r + zs * 0.62 + 3;
+        if (!under(up)) y = up; else if (!under(down)) y = down; else continue;
       }
       const box: Box = [x - w / 2 - 3, y - zs * 0.55, x + w / 2 + 3, y + zs * 0.55];
       if (boxes.slice(placed.length).some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;   // another region name is already there
@@ -721,6 +766,7 @@ export class Atlas {
     this.legendEl.innerHTML = `
       <div class="al-h">路线<small>点一下看全程</small></div>
       <div class="al-trails">${this.trails.map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
+      ${this.ladders.length ? '<div class="al-note"><svg viewBox="0 0 14 22" aria-hidden="true"><rect x="1" y="1" width="12" height="20" fill="#fbf4e0" stroke="#43291a" stroke-width="1.2"/><path d="M4.500 3v16M9.500 3v16M4.500 6.500h5M4.500 11h5M4.500 15.500h5" stroke="#8a5a2b" stroke-width="1.400" fill="none"/></svg><span>登顶步道上的梯子</span></div>' : ''}
       <div class="al-h">地点<small>实心 = 去过了</small></div>
       <div class="al-kinds">${kinds.map((k) => `<div>${svgBadge(k)}<span>${KINDS[k].label}</span></div>`).join('')}</div>
       <div class="al-h">地形</div>

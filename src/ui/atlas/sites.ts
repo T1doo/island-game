@@ -90,4 +90,9 @@ export function collectTrails(meta: WorldMeta): AtlasTrail[] {
 
 /** Region names with their label points. Bays and lagoons are lettered in blue, out on the water, like on a chart. */
 const ON_WATER: Record<string, [number, number]> = { bay: [36, 274], lagoon: [-452, 300] };
-export const REGIONS = ZONES.map((z) => ({ ...z, x: ON_WATER[z.id]?.[0] ?? z.x, z: ON_WATER[z.id]?.[1] ?? z.z, water: z.id in ON_WATER }));
+/** Which names win when two would overlap: the big features first. */
+const FIRST = ['peak', 'bay', 'lagoon', 'cliffs', 'surf', 'pier', 'jungleE', 'jungleW', 'palmsW', 'palmsE'];
+const order = (id: string) => { const k = FIRST.indexOf(id); return k < 0 ? FIRST.length : k; };
+export const REGIONS = ZONES
+  .map((z) => ({ ...z, x: ON_WATER[z.id]?.[0] ?? z.x, z: ON_WATER[z.id]?.[1] ?? z.z, water: z.id in ON_WATER }))
+  .sort((a, b) => order(a.id) - order(b.id));

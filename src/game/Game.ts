@@ -143,6 +143,7 @@ export class Game {
     this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
     this.hud.onGear = () => this.menu.open();
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
+    this.atlas.setRoute(this.route.plan);
     this.hud.drawMini = (g, size, x, z, yaw) => this.atlas.drawMini(g, size, x, z, yaw);
     this.hud.onMap = () => { if (!this.menu.isOpen) this.atlas.open(); };
     {
