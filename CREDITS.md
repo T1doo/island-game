@@ -2,20 +2,86 @@
 
 ## 美术素材
 
-海岛场景全部由本项目的脚本程序化生成；角色使用了下面登记的 CC0 素材。
+游戏里的画面由两部分组成：本仓库脚本生成的原创内容，以及下面逐项登记的第三方免费素材。
+第三方素材全部是 **CC0（公共领域）** 许可，可以自由使用、修改和再分发，不要求署名；这里仍然列出作者表示感谢。
 
-### 自制内容
+### 本仓库原创（程序化生成）
 
 | 内容 | 来源 |
 | --- | --- |
 | 海岛地形、地表混合图、区域图、植被分布、小地图 | `tools/terrain/bake.mjs` 程序化生成 |
-| 全部 3D 模型（椰树、阔叶树、香蕉树、蕨类、灌木、岩石、栈桥、小船、山洞口、篝火、躺椅、遮阳伞、冲浪板、路牌等） | `tools/blender/build_all.py` 用 Blender Python 脚本生成 |
-| 全部贴图（沙、草、土、岩石、水面法线、泡沫、噪声、焦散、树叶图集） | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
+| 椰树、阔叶树、香蕉树、灌木丛的造型，茅草屋、观景亭、沙滩吧台、码头小屋，栈桥、小船、山洞口、篝火、躺椅、遮阳伞、冲浪板、路牌等 | `tools/blender/build_all.py`、`tools/blender/buildings.py` 用 Blender Python 脚本生成（表面材质用下面的实拍贴图） |
+| 水面法线、泡沫、噪声、焦散等贴图 | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
 | 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
 | 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
 
-### 第三方素材
+### Poly Haven 模型（[polyhaven.com](https://polyhaven.com/)，CC0）
+
+由 `tools/assets/build_models.mjs` 下载、减面、压缩后打包为 `public/models/rocks.glb`、`flora.glb`、`props2.glb`。
+
+| 素材 | 作者 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 小、中、大号岩石 | CC0 |
+| [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | 中、大号岩石 | CC0 |
+| [Boulder 01](https://polyhaven.com/a/boulder_01) | Rico Cilliers | 巨石 | CC0 |
+| [Rock Face 01](https://polyhaven.com/a/rock_face_01) | Dario Barresi | 崖壁岩块 | CC0 |
+| [Rock Face 02](https://polyhaven.com/a/rock_face_02) | Dario Barresi, Rico Cilliers | 崖壁岩块 | CC0 |
+| [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) | Jenelle van Heerden, Rico Cilliers | 崖壁岩块 | CC0 |
+| [Mountainside](https://polyhaven.com/a/mountainside) | Dario Barresi, Rico Cilliers | 崖壁岩块 | CC0 |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | 蕨类 | CC0 |
+| [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
+| [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
+| [Shrub 02](https://polyhaven.com/a/shrub_02) | Rico Cilliers | 灌木 | CC0 |
+| [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01) | Rob Tuytel, Rico Cilliers | 小树 | CC0 |
+| [Flower Gazania](https://polyhaven.com/a/flower_gazania) | James Ray Cock, Jenelle van Heerden | 野花 | CC0 |
+| [Dandelion 01](https://polyhaven.com/a/dandelion_01) | Rob Tuytel, Rico Cilliers | 野花 | CC0 |
+| [Weed Plant 02](https://polyhaven.com/a/weed_plant_02) | Rob Tuytel, Rico Cilliers | 杂草 | CC0 |
+| [Tree Stump 01](https://polyhaven.com/a/tree_stump_01) | Rob Tuytel | 树桩 | CC0 |
+| [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02) | Jenelle van Heerden, Rico Cilliers | 倒木 | CC0 |
+| [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01) | Rico Cilliers | 枯枝 | CC0 |
+| [Lambis Shell](https://polyhaven.com/a/lambis_shell) | Kuutti Siitonen | 海螺 | CC0 |
+| [Wooden Barrels 01](https://polyhaven.com/a/wooden_barrels_01) | James Ray Cock | 木桶 | CC0 |
+| [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) | James Ray Cock, Jurita Burger | 木箱 | CC0 |
+| [Treasure Chest](https://polyhaven.com/a/treasure_chest) | Rico Cilliers | 宝箱 | CC0 |
+| [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock | 水桶 | CC0 |
+| [Wooden Lantern 01](https://polyhaven.com/a/wooden_lantern_01) | James Ray Cock | 灯笼 | CC0 |
+| [Stone Fire Pit](https://polyhaven.com/a/stone_fire_pit) | Sebastian Platen | 石头火塘 | CC0 |
+| [Cannon 01](https://polyhaven.com/a/cannon_01) | Yann Kervran, James Ray Cock | 火炮 | CC0 |
+
+### Poly Haven 贴图（CC0）
+
+由 `tools/assets/pack_terrain.mjs`、`tools/assets/pack_textures.mjs` 处理到 `public/textures/`。
+
+| 素材 | 作者 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01) | Rob Tuytel | 地表：林下落叶 | CC0 |
+| [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) | Rob Tuytel, Rico Cilliers | 地表：土路 | CC0 |
+| [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers | 地表：岩壁 | CC0 |
+| [Rock 08](https://polyhaven.com/a/rock_08) | Rob Tuytel | 地表：山顶岩石 | CC0 |
+| [Mossy Rock](https://polyhaven.com/a/mossy_rock) | Rob Tuytel | 地表：苔藓岩 | CC0 |
+| [River Small Rocks](https://polyhaven.com/a/river_small_rocks) | Rob Tuytel, Rico Cilliers | 地表：卵石 | CC0 |
+| [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel | 阔叶树树皮 | CC0 |
+| [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) | Dimitrios Savva, Rico Cilliers | 椰树树皮 | CC0 |
+| [Thatch Roof Angled](https://polyhaven.com/a/thatch_roof_angled) | Rob Tuytel, Dimitrios Savva | 茅草屋顶 | CC0 |
+| [Bamboo Wall](https://polyhaven.com/a/bamboo_wall) | Amal Kumar | 竹墙 | CC0 |
+| [Weathered Planks](https://polyhaven.com/a/weathered_planks) | Dario Barresi, Dimitrios Savva | 木板 | CC0 |
+
+### ambientCG 贴图（[ambientcg.com](https://ambientcg.com/)，CC0）
+
+地表贴图由 `tools/assets/pack_terrain.mjs` 处理；树叶由 `tools/textures/make_leaf_atlas.py` 把单片实拍叶子拼成枝叶图集 `public/textures/leaves2.webp`。
+
+| 素材 | 作者 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| [Ground054](https://ambientcg.com/view?id=Ground054) | Lennart Demes（ambientCG） | 地表：干沙 | CC0 |
+| [Ground033](https://ambientcg.com/view?id=Ground033) | Lennart Demes（ambientCG） | 地表：湿沙波纹 | CC0 |
+| [Grass004](https://ambientcg.com/view?id=Grass004) | Lennart Demes（ambientCG） | 地表：草地 | CC0 |
+| [LeafSet022](https://ambientcg.com/view?id=LeafSet022) | Lennart Demes（ambientCG） | 树叶图集：亮面雨林叶 | CC0 |
+| [LeafSet018](https://ambientcg.com/view?id=LeafSet018) | Lennart Demes（ambientCG） | 树叶图集：阔叶 | CC0 |
+| [LeafSet004](https://ambientcg.com/view?id=LeafSet004) | Lennart Demes（ambientCG） | 树叶图集：深色小叶 | CC0 |
+| [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | Lennart Demes（ambientCG） | 树叶图集：开花枝 | CC0 |
+
+### 角色素材（[Quaternius](https://quaternius.com)，CC0）
 
 | 内容 | 素材包 | 作者 | 许可 |
 | --- | --- | --- | --- |
@@ -24,7 +90,7 @@
 
 原始素材不放进仓库，用 `python tools/characters/fetch_sources.py` 下载到 `tools/characters/.cache`。
 
-以后如果再引入外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
+以后引入新的外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
 
 ## 音频素材
 
@@ -38,7 +104,9 @@
 | [Vite](https://vite.dev/) | 开发与构建 | MIT |
 | [TypeScript](https://www.typescriptlang.org/) | 语言 | Apache-2.0 |
 | [Blender](https://www.blender.org/)（bpy） | 离线生成模型 | GPL（仅作为离线工具使用，不随游戏分发） |
+| [glTF Transform](https://gltf-transform.dev/)、[meshoptimizer](https://meshoptimizer.org/) | 离线减面、压缩模型 | MIT |
+| [sharp](https://sharp.pixelplumbing.com/) | 离线处理贴图 | Apache-2.0 |
 | [pngjs](https://github.com/pngjs/pngjs) | 烘焙时写 PNG | MIT |
 | [Puppeteer](https://pptr.dev/) | 截图检查工具 | Apache-2.0 |
-| NumPy、Pillow | 生成贴图 | BSD、HPND |
+| NumPy、Pillow、SciPy | 生成贴图 | BSD、HPND |
 | [FFmpeg](https://ffmpeg.org/)、py7zr | 离线处理音频 | LGPL/GPL、LGPL（仅作为离线工具使用，不随游戏分发） |

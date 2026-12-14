@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -27,7 +28,11 @@ export interface WorldMeta {
   veg: Record<string, { offset: number; count: number }>;
 }
 
-export interface PropPart { kind: string; lods: THREE.BufferGeometry[] }
+/** One material slice of a model. Scanned assets carry their own textured material in `src`. */
+export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
+
+/** Third-party scans processed by tools/assets/build_models.mjs. */
+const SCAN_PACKS = ['rocks', 'flora', 'props2'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -36,6 +41,7 @@ export interface GameAssets {
   zones: Uint8Array;
   veg: Float32Array;
   tex: Record<string, THREE.Texture>;
+  terrain: { color: THREE.DataArrayTexture; normal: THREE.DataArrayTexture };
   props: Map<string, PropPart[]>;
   mapImage: HTMLImageElement;
 }
@@ -63,14 +69,44 @@ function imageData(im: HTMLImageElement): Uint8ClampedArray {
   return g.getImageData(0, 0, im.width, im.height).data;
 }
 
+/** Terrain layers, in texture-array order (must match tools/assets/pack_terrain.mjs). */
+const TERRAIN_LAYERS = ['sand', 'ripple', 'grass', 'litter', 'dirt', 'cliff', 'summit', 'moss', 'pebbles'];
+const TERRAIN_TEX = 1024;
+
+/** Loads `<name><suffix>.webp` for every layer into one 2D array texture. */
+async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): Promise<THREE.DataArrayTexture> {
+  const S = TERRAIN_TEX, n = TERRAIN_LAYERS.length;
+  const data = new Uint8Array(S * S * 4 * n);
+  await Promise.all(TERRAIN_LAYERS.map(async (name, i) => {
+    const r = await fetch(`${BASE}textures/terrain/${name}${suffix}.webp`);
+    if (!r.ok) throw new Error(`加载失败: ${name}${suffix}`);
+    const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = document.createElement('canvas');
+    c.width = S; c.height = S;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(bmp, 0, 0, S, S);
+    data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4);
+    bmp.close();
+    tick();
+  }));
+  const t = new THREE.DataArrayTexture(data, S, S, n);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 26;
+  const total = 28 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
   const texLoader = new THREE.TextureLoader();
-  const loadTex = (name: string, srgb: boolean, repeat = true) => track(texLoader.loadAsync(`${BASE}textures/${name}.png`).then((t) => {
+  const loadTex = (name: string, srgb: boolean, repeat = true) => track(texLoader.loadAsync(`${BASE}textures/${name.includes('.') ? name : name + '.png'}`).then((t) => {
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
@@ -79,11 +115,15 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   }), '贴图');
 
   const texNames: [string, boolean][] = [
-    ['sand', true], ['grass', true], ['dirt', true], ['rock', true],
-    ['sand_n', false], ['grass_n', false], ['dirt_n', false], ['rock_n', false],
-    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves', true],
+    ['rock', true], ['rock_n', false],
+    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true],
+    ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
+    ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
   ];
 
+  const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, gltf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
     track(fetchBuf('data/height.bin'), '地形'),
@@ -96,6 +136,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     ...texNames.map(([n, s]) => loadTex(n, s)),
   ]);
 
+  const scans = await scansP;
   const meta = JSON.parse(new TextDecoder().decode(metaBuf)) as WorldMeta;
   const h16 = new Uint16Array(heightBuf);
   const height = new Float32Array(h16.length);
@@ -103,28 +144,58 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   for (let i = 0; i < h16.length; i++) height[i] = meta.hMin + (h16[i] / 65535) * range;
 
   const tex: Record<string, THREE.Texture> = {};
-  texNames.forEach(([n], i) => { tex[n] = texList[i]; });
+  texNames.forEach(([n], i) => { tex[n.replace('.webp', '')] = texList[i]; });
+  tex.leaves = tex.leaves2;      // photographed twig atlas (tools/textures/make_leaf_atlas.py)
 
-  // model parts: "<asset>__<kind>__lod<N>"
+  // model parts: "<asset>__<kind>__lod<N>"; scans use "<asset>__tex-<family>-<material>__lod<N>"
   const props = new Map<string, PropPart[]>();
-  gltf.scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
-    if (!match) return;
-    const [, asset, kind, lod] = match;
-    if (!props.has(asset)) props.set(asset, []);
-    const parts = props.get(asset)!;
-    let part = parts.find((p) => p.kind === kind);
-    if (!part) { part = { kind, lods: [] }; parts.push(part); }
-    const g = m.geometry;
-    g.computeBoundingSphere(); g.computeBoundingBox();
-    part.lods[Number(lod)] = g;
-  });
+  const register = (g: GLTF, scan: boolean) => {
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const match = /^(.+?)__(.+?)__lod(\d)/.exec(m.name);
+      if (!match) return;
+      const [, asset, key, lod] = match;
+      // scans are named tex-<family>-<material>: the part keeps the plain family (rock, leaf, solid) as its kind
+      const kind = scan ? key.split('-')[1] : key;
+      if (!props.has(asset)) props.set(asset, []);
+      const parts = props.get(asset)!;
+      let part = parts.find((p) => p.key === key);
+      if (!part) { part = { kind, key, lods: [] }; parts.push(part); }
+      const geo = m.geometry;
+      if (scan) {
+        // meshopt-quantised positions live in integer space with the scale on the node: bake it into floats
+        const src = geo.getAttribute('position');
+        const pos = new Float32Array(src.count * 3);
+        for (let i = 0; i < src.count; i++) { pos[i * 3] = src.getX(i); pos[i * 3 + 1] = src.getY(i); pos[i * 3 + 2] = src.getZ(i); }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.applyMatrix4(m.matrixWorld);
+        part.src = m.material as THREE.MeshStandardMaterial;
+        if (kind === 'leaf') {
+          // wind weights for the shared sway shader: stiff at the root, loose at the tips
+          geo.computeBoundingBox();
+          const top = Math.max(0.2, geo.boundingBox!.max.y), p = geo.getAttribute('position');
+          const wind = new Float32Array(p.count * 2);
+          for (let i = 0; i < p.count; i++) {
+            wind[i * 2] = Math.pow(Math.min(1, Math.max(0, p.getY(i) / top)), 1.4) * Math.min(1, top * 0.6) * 0.8;
+            wind[i * 2 + 1] = Math.sin(p.getX(i) * 3.1 + p.getZ(i) * 2.3) * 0.5 + 0.5;
+          }
+          geo.setAttribute('uv1', new THREE.BufferAttribute(wind, 2));
+        }
+        for (const t of [part.src.map, part.src.normalMap, part.src.roughnessMap]) if (t) t.anisotropy = 4;
+      }
+      geo.computeBoundingSphere(); geo.computeBoundingBox();
+      part.lods[Number(lod)] = geo;
+    });
+  };
+  register(gltf, false);
+  for (const g of scans) register(g, true);
 
+  const [terrainColor, terrainNormal] = await terrainP;
   tick('完成');
   return {
-    meta, height, splat: imageData(splatIm), aux: imageData(auxIm), mapSize: splatIm.width,
+    meta, terrain: { color: terrainColor, normal: terrainNormal }, height, splat: imageData(splatIm), aux: imageData(auxIm), mapSize: splatIm.width,
     zones: new Uint8Array(zonesBuf), veg: new Float32Array(vegBuf), tex, props, mapImage,
   };
 }

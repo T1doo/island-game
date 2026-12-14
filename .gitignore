@@ -6,4 +6,5 @@ __pycache__
 /shots
 /tools/characters/.cache
 /tools/shots/tmp
+/.cache
 /tools/audio/.cache

@@ -414,7 +414,7 @@ function fields(x, z) {
   let palm = smoothstep(-bw * 0.45, 2, ci) * smoothstep(64, 22, ci) * flat * (1 - pw) * (1 - northW(x, z)) * (1 - campClear) * (0.55 + 0.6 * noise.fbm(x / 60, z / 60, 2));
   if (h < 0.9) palm = 0;
   const meadow = Math.max(pw * smoothstep(10, 40, ci), clear) * flat;
-  return { c, h, sl, bw, ci, jungle: clamp(jungle, 0, 1), palm: clamp(palm, 0, 1), meadow, clear, pw, k };
+  return { x, z, c, h, sl, bw, ci, jungle: clamp(jungle, 0, 1), palm: clamp(palm, 0, 1), meadow, clear, pw, k };
 }
 
 // ---------------------------------------------------------------- vegetation placement
@@ -425,6 +425,10 @@ const VEG = {
   banana: { minD: 3.4, items: [] }, bush: { minD: 2.2, items: [] }, fern: { minD: 1.5, items: [] },
   rockA: { minD: 2.5, items: [] }, rockB: { minD: 3.5, items: [] }, rockC: { minD: 6, items: [] },
   flowerBush: { minD: 2.6, items: [] }, driftwood: { minD: 9, items: [] },
+  // scanned set dressing (tools/assets/models.config.mjs)
+  tropic: { minD: 1.3, items: [] }, shrub: { minD: 2.6, items: [] }, sapling: { minD: 4.5, items: [] }, flower: { minD: 0.55, items: [] },
+  weed: { minD: 0.8, items: [] }, stump: { minD: 7, items: [] }, log: { minD: 10, items: [] }, branch: { minD: 2.5, items: [] },
+  conch: { minD: 6, items: [] }, cliff: { minD: 6.5, items: [] },
 };
 const hashCell = 4;
 const occ = new Map();
@@ -486,6 +490,17 @@ scatter('driftwood', 9000, (f) => smoothstep(0.3, 0.6, f.c / f.bw) * smoothstep(
 put('palm', LAGOON.x + 12, LAGOON.z - 8, 1.15, 'big');
 put('palmB', LAGOON.x + 16, LAGOON.z - 5, 0.9, 'big');
 put('treeC', CLEARING.x + 14, CLEARING.z - 12, 1.7, 'big');
+// scanned set dressing: understorey plants, flowers, dead wood, shells, and rock outcrops on the steep faces
+scatter('cliff', 90000, (f) => smoothstep(0.3, 0.46, f.sl) * (f.h > 2.5 ? 1 : 0) * (Math.hypot(f.x - POOL.x, f.z - POOL.z) > POOL.r + 26 ? 1 : 0), sc(0.75, 1.7), 'cliff');
+scatter('sapling', 30000, (f) => (f.jungle * 0.3 + f.meadow * 0.03 * (1 - f.clear)) * smoothstep(0.22, 0.12, f.sl), sc(0.9, 1.6), 'mid');
+scatter('shrub', 60000, (f) => (f.jungle * 0.45 + f.palm * 0.2 + f.meadow * 0.04 * (1 - f.clear)) * smoothstep(0.28, 0.16, f.sl), sc(0.8, 1.4), 'mid');
+scatter('stump', 7000, (f) => f.jungle * 0.2 * smoothstep(0.16, 0.08, f.sl), sc(0.8, 1.3), 'mid');
+scatter('log', 6000, (f) => f.jungle * 0.16 * smoothstep(0.12, 0.05, f.sl), sc(0.8, 1.25), 'mid');
+scatter('tropic', 200000, (f) => (f.jungle * 0.85 + smoothstep(12, 2, riverDist[f.k]) * 0.6 + f.palm * 0.12) * smoothstep(0.3, 0.15, f.sl), sc(0.8, 1.6), 'small');
+scatter('flower', 260000, (f, x, z) => (f.meadow * 0.9 + f.palm * 0.1 + f.jungle * 0.03) * smoothstep(0.42, 0.62, noise.fbm(x / 9 + 5, z / 9, 2) * 0.5 + 0.5) * smoothstep(0.25, 0.12, f.sl), sc(0.8, 1.7), 'tiny');
+scatter('weed', 120000, (f) => (f.meadow * 0.45 + f.palm * 0.3 + f.jungle * 0.12) * smoothstep(0.25, 0.12, f.sl), sc(0.8, 1.5), 'tiny');
+scatter('branch', 40000, (f) => (f.jungle * 0.3 + f.palm * 0.14) * smoothstep(0.2, 0.1, f.sl), sc(0.7, 1.4), 'tiny');
+scatter('conch', 9000, (f) => smoothstep(0.15, 0.4, f.c / f.bw) * smoothstep(0.9, 0.6, f.c / f.bw) * 0.5 * smoothstep(10, 24, f.bw), sc(0.8, 1.5), 'tiny');
 console.timeEnd('veg');
 
 // forest shade map (canopy footprint splat)

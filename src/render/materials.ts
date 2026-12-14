@@ -43,11 +43,19 @@ const WIND_VERTEX = /* glsl */ `
 `;
 
 export interface FoliageOpts {
-  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark';
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks';
+  /** textured source material (scanned assets) */
+  src?: THREE.MeshStandardMaterial;
+  /** colour multiplier used to sit scans into the island palette */
+  tint?: THREE.ColorRepresentation;
   map?: THREE.Texture;
   fadeFar?: number;
   windAmp?: number;
   rockTex?: THREE.Texture;
+  /** tiling bark albedo / normal (+roughness in blue) for kind 'bark', mapped from two sides */
+  barkTex?: THREE.Texture;
+  barkNormal?: THREE.Texture;
+  barkScale?: number;
   rockNormal?: THREE.Texture;
 }
 
@@ -56,23 +64,42 @@ const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceD
 /** Standard material with wind sway, distance fade and foliage translucency. */
 export function makePropMaterial(o: FoliageOpts): THREE.Material {
   if (o.kind === 'dark') return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
-  const foliage = o.kind === 'leaf' || o.kind === 'frond';
-  const mat = new THREE.MeshStandardMaterial({
-    vertexColors: true, metalness: 0,
-    roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
-    side: foliage ? THREE.DoubleSide : THREE.FrontSide,
-    map: o.kind === 'leaf' ? o.map ?? null : null,
-    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
-  });
+  const textured = o.kind.startsWith('tex-');
+  const foliage = o.kind === 'leaf' || o.kind === 'frond' || o.kind === 'tex-leaf';
+  const mat = textured
+    ? new THREE.MeshStandardMaterial({
+      metalness: 0, roughness: o.src?.roughnessMap ? 1 : o.kind === 'tex-leaf' ? 0.62 : 0.85,
+      // scans are photographed in flat light and come out dark next to the painted palette: lift the foliage
+      color: o.tint !== undefined ? new THREE.Color(o.tint) : o.kind === 'tex-leaf' ? new THREE.Color(2.1, 2.2, 1.65) : new THREE.Color(1.25, 1.22, 1.18),
+      map: o.src?.map ?? null, normalMap: o.src?.normalMap ?? null, roughnessMap: o.src?.roughnessMap ?? null,
+      aoMap: o.src?.aoMap ?? null, aoMapIntensity: 0.8,
+      side: foliage ? THREE.DoubleSide : THREE.FrontSide,
+      alphaTest: o.kind === 'tex-leaf' ? 0.4 : 0,
+    })
+    : new THREE.MeshStandardMaterial({
+      vertexColors: true, metalness: 0,
+      roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
+      side: foliage ? THREE.DoubleSide : THREE.FrontSide,
+      map: o.kind === 'leaf' ? o.map ?? null : null,
+      alphaTest: o.kind === 'leaf' ? 0.42 : 0,
+    });
+  if (textured && o.src?.normalScale) mat.normalScale.copy(o.src.normalScale);
   const uniforms: Record<string, THREE.IUniform> = {
     ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
     tRock: { value: o.rockTex ?? null }, tRockN: { value: o.rockNormal ?? null },
+    tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`)
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;`)
+      .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vObjPos = mat3(instanceMatrix) * position; vObjNrm = mat3(instanceMatrix) * normal;
+        #else
+          vObjPos = position; vObjNrm = normal;
+        #endif
+        ${WIND_VERTEX}`)
       .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
         vLeafUv = uv;
         #ifdef USE_INSTANCING
@@ -86,7 +113,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient;
         uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D uNoiseTex;
-        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv;
+        uniform sampler2D tBark; uniform sampler2D tBarkN; uniform float uBarkScale;
+        varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
         vec3 gRockN;`);
     fs = fs.replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
       {
@@ -95,7 +123,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
       }`);
     if (foliage) {
-      fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP)
+      if (!textured) fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP);
+      fs = fs
         // light glowing through leaves when looking towards the sun
         .replace('#include <opaque_fragment>', /* glsl */ `
           {
@@ -106,7 +135,41 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           }
           #include <opaque_fragment>`);
     }
-    if (o.kind === 'bark') {
+    if (o.kind.startsWith('tri-') && o.barkTex) {
+      // buildings: tiling photographed material projected from three sides in object space
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec3 n = normalize(vObjNrm);
+          vec3 w = pow(abs(n), vec3(5.0)); w /= (w.x + w.y + w.z);
+          vec3 p = vObjPos * uBarkScale;
+          vec3 c = texture2D(tBark, p.zy).rgb * w.x + texture2D(tBark, p.xz).rgb * w.y + texture2D(tBark, p.xy).rgb * w.z;
+          vec2 tx = texture2D(tBarkN, p.zy).xy * 2.0 - 1.0, ty = texture2D(tBarkN, p.xz).xy * 2.0 - 1.0, tz = texture2D(tBarkN, p.xy).xy * 2.0 - 1.0;
+          gRockN = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
+          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? 'vec3(3.1, 2.55, 1.7)' : o.kind === 'tri-planks' ? 'vec3(2.2, 1.9, 1.6)' : 'vec3(1.7, 1.6, 1.45)'};
+        }`)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);
+            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
+    }
+    if (o.kind === 'bark' && o.barkTex) {
+      // photographed bark wrapped from two sides in object space (so it does not swim when the trunk sways)
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec3 n = normalize(vWNrm2);
+          vec2 w = pow(abs(n.xz) + 0.001, vec2(3.0)); w /= (w.x + w.y);
+          vec2 uvA = vObjPos.zy * uBarkScale, uvB = vObjPos.xy * uBarkScale;
+          vec3 bc = texture2D(tBark, uvA).rgb * w.x + texture2D(tBark, uvB).rgb * w.y;
+          vec3 na = texture2D(tBarkN, uvA).xyz, nb = texture2D(tBarkN, uvB).xyz;
+          vec2 ta = na.xy * 2.0 - 1.0, tb = nb.xy * 2.0 - 1.0;
+          gRockN = vec3(0.0, ta.y, ta.x * sign(n.x)) * w.x + vec3(tb.x * -sign(n.z), tb.y, 0.0) * w.y;
+          float shadeV = dot(diffuseColor.rgb, vec3(0.45, 0.4, 0.15));     // vertex colours carry the baked shading
+          diffuseColor.rgb = bc * clamp(shadeV * 2.9, 0.55, 1.5) * 2.0;
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.86;')
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 1.1);
+            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
+    } else if (o.kind === 'bark') {
       // furrowed bark: stretched noise wrapped around the trunk
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
@@ -143,17 +206,18 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     }
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `prop-${o.kind}`;
+  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex ? '-tex' : ''}`;
   return mat;
 }
 
 /** Depth material matching the wind animation (and alpha test) so shadows follow the leaves. */
 export function makeDepthMaterial(o: FoliageOpts): THREE.MeshDepthMaterial {
+  const cut = o.kind === 'leaf' || o.kind === 'tex-leaf';
   const mat = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
-    map: o.kind === 'leaf' ? o.map ?? null : null,
-    alphaTest: o.kind === 'leaf' ? 0.42 : 0,
-    side: o.kind === 'leaf' || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
+    map: o.kind === 'leaf' ? o.map ?? null : o.kind === 'tex-leaf' ? o.src?.map ?? null : null,
+    alphaTest: cut ? 0.42 : 0,
+    side: cut || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
   });
   const uniforms: Record<string, THREE.IUniform> = { ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 } };
   mat.onBeforeCompile = (shader) => {
