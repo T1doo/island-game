@@ -89,6 +89,10 @@ await scene('uphill walk', tp(-156, -245), 90, { x: -1, z: -0.1 });
 await scene('downhill walk', tp(-156, -245), 90, { x: 1, z: 0.1 });
 await scene('slide', tp(-53, -316) + 'g.player.autoClimb = false;', 90);
 await page.evaluate(() => { window.__game.player.autoClimb = true; });
+// ---- snacks (the bag is filled by hand; key 1 drinks a coconut, key 2 eats a banana)
+const snack = (code) => tp(-20, 200) + `g.interact.bag.coconut = 1; g.interact.bag.banana = 1; g.step(1 / 30); const hit = g.input.hit; g.input.hit = (c) => c === '${code}'; g.step(1 / 30); g.input.hit = hit;`;
+await scene('drink coconut', snack('Digit1'), 150);
+await scene('eat banana', snack('Digit2'), 120);
 await scene('swim out', tp(-20, 330), 120, { x: 0, z: 1, sprint: true });
 await scene('dive', tp(-20, 330) + 'g.input.down = (c) => c === "KeyC";', 150);
 await page.evaluate(() => { delete window.__game.input.down; });
