@@ -130,7 +130,8 @@ for (const e of entries) {
   for (const g of groups.values()) for (let i = 0; i < g.pos.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], g.pos[i + k]); max[k] = Math.max(max[k], g.pos[i + k]); }
   const size = max.map((v, k) => v - min[k]);
   const s = e.fit ? e.fit / Math.max(size[0], size[2], e.fitY ? size[1] : 0) : (e.scale || 1);
-  const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2, y0 = min[1] + (e.sink || 0) * size[1];
+  // `pivot` pins the origin to a point of the source model (a lid turns about its hinge); otherwise the footprint is centred
+  const [cx, y0, cz] = e.pivot ?? [(min[0] + max[0]) / 2, min[1] + (e.sink || 0) * size[1], (min[2] + max[2]) / 2];
   const rot = e.rotY || 0, cr = Math.cos(rot), sr = Math.sin(rot);
   let partIdx = 0; const report = [];
   const totalSrc = [...groups.values()].reduce((a, g) => a + g.idx.length / 3, 0);

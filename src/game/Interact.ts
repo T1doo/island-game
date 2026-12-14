@@ -21,6 +21,11 @@ export class Interact {
   /** One line of guidance for the current activity, shown at the bottom of the screen. */
   hint = '';
   readonly bag = { coconut: 0, banana: 0 };
+  /**
+   * For tools that work in any state (hanging on a piton, flying, gliding): each is called every frame and may `offer` an E action
+   * ahead of the built-in ones, or replace the hint line. Things that only matter on foot belong in `providers`.
+   */
+  readonly overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[] = [];
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
   /** Called with a short message that is not a pick-up (finished a snack…). */
@@ -40,6 +45,8 @@ export class Interact {
     const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
     this.trees.update(time);
     this.serve(time);
+    let override = '';
+    for (const overlay of this.overlays) overlay(offer, (text) => { override = text; });
 
     if (p.state === 'tree' && p.tree) {
       const t = p.tree as Tree;
@@ -97,7 +104,7 @@ export class Interact {
       } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
     }
     if (this.meal) hint = '';
-    this.prompt = prompt; this.hint = hint;
+    this.prompt = prompt; this.hint = override || hint;
   }
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }

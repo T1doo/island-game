@@ -23,6 +23,7 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && this.locked) this.pressed.add('Mouse0');       // a click while looking around uses the tool in hand
       if (e.button === 0 && !this.locked) { this.dragging = true; el.requestPointerLock?.()?.catch?.(() => {}); }
     });
     window.addEventListener('mouseup', () => { this.dragging = false; });

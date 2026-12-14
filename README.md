@@ -12,6 +12,18 @@
 - 小地图和大地图、区域提示
 - 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；脚下是什么就是什么声音：干沙、湿沙、草地、落叶、土路、泥地、碎石、鹅卵石、岩石、木板、浅水；穿过灌木、蕨丛和花草会有枝叶摩擦声，踩到枯枝会响；上坡蹬地、陡坡滑落、攀岩抓握、爬树蹭树皮各有声音；游泳、下潜、落水有水声；还有轻柔的背景音乐。右下角的喇叭可以分别调节总音量、音乐、环境和音效
 
+## 宝箱和道具
+
+岛上藏着 18 个宝箱，走到跟前按 `E` 打开。第一个就在出生点旁边的路牌下，里面有绳索枪和一张藏宝图（按 `M` 看大地图，红叉是还没开的宝箱）。越好的东西藏得越高、越难到。
+
+- **绳索枪**（`3`）：准星对着岩壁、石头、树干或自己钉下的岩钉，变绿时按 `F` 或鼠标左键，把自己拉过去；途中按空格松手
+- **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
+- **滑翔伞**（`G`）：在空中打开，`W` 俯冲、`S` 拉起、`A` `D` 转向
+- **喷气背包**（`J`）：起飞和降落，`W A S D` 飞行，空格上升，`C` 下降，`Shift` 加速。不想找宝箱也可以在手册的“背包”里打开“飞行模式”直接背上
+- **登山手套、饰品、金币**：手套让攀爬更快；船长帽、王冠、花环、贝壳项链和鹦鹉可以在“背包”里穿戴
+
+进度存在浏览器里，“背包”页最下面可以重新开始。手机上这些道具都有对应的屏幕按钮。
+
 ## 操作
 
 | 按键 | 作用 |
@@ -21,7 +33,12 @@
 | 空格 | 跳跃 |
 | 鼠标 | 转动视角（点击画面锁定鼠标，Esc 释放） |
 | 滚轮 | 镜头远近 |
-| C | 游泳时下潜 |
+| E | 互动：开宝箱、爬树、摘果子、坐下 |
+| 3 / 4 | 拿出或收起绳索枪 / 岩钉 |
+| F 或鼠标左键 | 使用手里的道具 |
+| G | 空中打开或收起滑翔伞 |
+| J | 喷气背包起飞 / 降落 |
+| C | 游泳时下潜；飞行时下降 |
 | M | 大地图 |
 | T | 加快时间 |
 | H | 显示或隐藏操作说明 |
@@ -67,7 +84,7 @@ npm run build    # 生产构建，输出到 dist/
 ```
 src/
   core/      资源加载、输入
-  game/      主循环，把所有系统接在一起
+  game/      主循环，把所有系统接在一起；game/items/ 是宝箱、背包和道具（绳索枪、岩钉、滑翔伞、喷气背包、饰品）
   player/    角色控制器、第三人称镜头；player/character/ 是角色模型、换装、动画和换装面板
   render/    共享 uniform、植物和岩石材质、后期处理
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
@@ -108,6 +125,7 @@ npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/
 node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
+node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
 node tools/assets/build_models.mjs dressing   # 场景布置用的扫描模型 → public/models/dressing.glb
 for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done
 python tools/textures/make_leaf_atlas.py      # 树叶图集 → public/textures/leaves2.webp（需要 numpy pillow scipy）
@@ -123,6 +141,7 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
+道具和饰品的模型是代码生成的（`src/game/items/models.ts`），不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。
 不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 登顶步道（出生点 → 望海峰顶）由 `src/world/routePlan.ts` 按地形算出来：太陡的地方铺栈道和台阶，更陡的短崖架梯子，溪谷上是一座会晃的吊桥；`src/world/Route.ts` 把它建成模型和可以走的面（`World.addDeck`），并让沿路不长树（`World.keepClear`）。改了地形或路线后运行 `node --experimental-strip-types tools/route/check.mjs` 看结果。场景摆件用 `src/world/Dressing.ts` 的 `place()` 放置。
