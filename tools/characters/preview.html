@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Development page for looking at characters outside the game. Open it through the dev server:
        /tools/characters/preview.html?cells=kai|idle|1|0.5;xia|run|0.4|1.2|4.6&cols=2
-     Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), noise, trunk=<radius>.
+     Each cell is preset|animation|seconds|yaw|speed|{look overrides as JSON}. Other parameters: cols, dist, cy, fov, elev, once, bare, sf / ss (ground slope ahead / to the side), noise, trunk=<radius>, wall (a rock face where the game puts it),
+     turn=<rad/s> (keep turning while the animation runs), dance=<n> (pick the n-th dance). An animation can be a sequence: idle:0.5>sit plays idle for half a second, then sit.
      `bare` drops the sky and the ground and leaves the background transparent (used for the preset pictures). -->
 <html><body style="margin:0;background:transparent"><canvas id="c"></canvas>
 <script type="module">
@@ -40,6 +41,10 @@ for (const [preset, anim = 'idle', t = '1', yaw = '0.5', speed = '0', json = '']
     const r = +q.get('trunk'), trunk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 6, 20), new THREE.MeshStandardMaterial({ color: 0x6b5138, roughness: 1 }));
     trunk.position.set(Math.sin(+yaw) * (r + 0.2), 1, Math.cos(+yaw) * (r + 0.2)); trunk.castShadow = true; scene.add(trunk);
   }
+  if (q.has('wall')) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(5, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x77786f, roughness: 1 }));
+    wall.position.set(Math.sin(+yaw) * 0.4, 1, Math.cos(+yaw) * 0.4); wall.rotation.y = +yaw; wall.receiveShadow = true; scene.add(wall);
+  }
   const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
   cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
   scenes.push({ scene, cam, ch, anim, t: +t, speed: +speed });
@@ -48,14 +53,18 @@ await Promise.all(scenes.map((s) => s.ch.ready));
 const once = q.get('once');
 for (const s of scenes) {
   if (once) s.ch.playOnce(once);
+  for (let i = +(q.get('dance') || 0); i > 0; i--) s.ch.nextDance();
   const n = Math.max(1, Math.round(s.t * 60));
+  const steps = s.anim.split('>').map((a) => a.split(':')), turn = +(q.get('turn') || 0);
+  const animAt = (t) => { for (const [name, len] of steps) { if (len === undefined || t < +len) return name; t -= +len; } return steps[steps.length - 1][0]; };
   // `noise` shakes the reported ground slope every frame, the way rocky ground does; `jitter` then reports
   // the largest distance (m) a knee or foot moved in one frame, which should stay near the plain animation's
   const noise = +(q.get('noise') || 0), sf = s.ch.slopeFwd, ss = s.ch.slopeSide, last = new Map(), p = new THREE.Vector3();
   s.jitter = 0;
   for (let i = 0; i < n; i++) {
     if (noise) { s.ch.slopeFwd = sf + noise * (Math.random() - 0.5); s.ch.slopeSide = ss + noise * (Math.random() - 0.5); }
-    s.ch.update(1 / 60, s.anim, s.speed, 0, i / 60);
+    s.ch.root.rotation.y += turn / 60;
+    s.ch.update(1 / 60, animAt(i / 60), s.speed, +(q.get('vy') || 0), i / 60);
     s.ch.root.updateMatrixWorld(true);
     s.ch.root.traverse((o) => {
       if (!/^(calf|foot|ball)_[lr]$/.test(o.name)) return;

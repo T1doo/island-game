@@ -237,14 +237,25 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         }`);
     }
     if (o.kind === 'frond') {
+      // leaf uv: u < 0 plain; v 0..1 a broad leaf (midrib at u = 0.5, fine side veins); v 2..3 a palm leaflet folded along u = 0.5
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         if (vLeafUv.x >= 0.0) {
           float ax = abs(vLeafUv.x - 0.5) * 2.0;
-          float veins = 0.5 + 0.5 * sin(vLeafUv.y * 150.0 - ax * 16.0);
-          float rib = smoothstep(0.09, 0.02, ax);
-          diffuseColor.rgb *= mix(0.86, 1.08, smoothstep(0.15, 0.85, veins)) * mix(1.0, 0.86, ax * ax);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.74, 0.3), rib * 0.55);
-        }`);
+          if (vLeafUv.y < 1.5) {
+            float ph = vLeafUv.y * 430.0 - ax * 26.0;
+            float veins = mix(0.5 + 0.5 * sin(ph), 0.5, smoothstep(0.9, 2.6, fwidth(ph)));      // fade out before they shimmer
+            float streak = texture2D(uNoiseTex, vec2(vLeafUv.y * 2.3 - ax * 0.14, ax * 0.12)).r;
+            diffuseColor.rgb *= mix(0.9, 1.07, veins) * mix(0.84, 1.1, streak) * mix(1.05, 0.9, ax * ax);
+            float rib = smoothstep(0.085, 0.03, ax);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.78, 0.34), rib * 0.75);
+          } else {
+            float lit = step(0.5, vLeafUv.x);
+            diffuseColor.rgb *= mix(0.8, 1.12, lit);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.8, 0.4), smoothstep(0.2, 0.03, ax) * 0.45);
+          }
+        }`)
+        .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
+        if (vLeafUv.x >= 0.0) roughnessFactor = 0.46;`);
     }
     if (o.kind === 'rock') {
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>

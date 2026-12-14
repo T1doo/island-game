@@ -20,8 +20,8 @@ export interface TypeDef {
 }
 
 export const TYPES: Record<string, TypeDef> = {
-  palm: { bark: 'palm', asset: 'palm', lod1At: 130, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
-  palmB: { bark: 'palm', asset: 'palmB', lod1At: 130, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  palm: { bark: 'palm', asset: 'palm', lod1At: 105, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
+  palmB: { bark: 'palm', asset: 'palmB', lod1At: 105, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   treeA: { bark: 'jungle', asset: 'treeA', foot: 0.8, lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
   treeB: { bark: 'jungle', asset: 'treeB', foot: 0.75, lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
   treeC: { bark: 'jungle', asset: 'treeC', foot: 2.0, lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },

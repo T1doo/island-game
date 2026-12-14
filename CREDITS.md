@@ -45,6 +45,32 @@
 | [Stone Fire Pit](https://polyhaven.com/a/stone_fire_pit) | Sebastian Platen | 石头火塘 | CC0 |
 | [Cannon 01](https://polyhaven.com/a/cannon_01) | Yann Kervran, James Ray Cock | 火炮 | CC0 |
 
+### Poly Haven 模型：场景布置（CC0）
+
+由 `node tools/assets/build_models.mjs dressing` 打包为 `public/models/dressing.glb`。
+
+| 素材 | 作者 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| [Rock 07](https://polyhaven.com/a/rock_07) | Jenelle van Heerden | 山上的岩石景观 | CC0 |
+| [Rock 09](https://polyhaven.com/a/rock_09) | Jenelle van Heerden | 山上的岩石景观 | CC0 |
+| [Stone 01](https://polyhaven.com/a/stone_01) | Dario Barresi, Rico Cilliers | 山上的岩石景观 | CC0 |
+| [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) | Greg Zaal, Rico Cilliers | 巨石 | CC0 |
+| [Namaqualand Boulder 05](https://polyhaven.com/a/namaqualand_boulder_05) | Jenelle van Heerden, Dario Barresi | 石板 | CC0 |
+| [Namaqualand Cliff 02](https://polyhaven.com/a/namaqualand_cliff_02) | Dario Barresi, Rico Cilliers | 崖壁岩块 | CC0 |
+| [Dutch Ship Medium](https://polyhaven.com/a/dutch_ship_medium) | James Ray Cock, Rico Cilliers, Nicolò Zubbini | 海湾里的老帆船 | CC0 |
+| [Ocean Buoy](https://polyhaven.com/a/ocean_buoy) | Mateusz Sadek | 浮标 | CC0 |
+| [Lateral Sea Marker](https://polyhaven.com/a/lateral_sea_marker) | James Ray Cock, Kuutti Siitonen | 航标 | CC0 |
+| [Lifebuoy](https://polyhaven.com/a/lifebuoy) | Hank Kaamura | 救生圈 | CC0 |
+| [Wooden Picnic Table](https://polyhaven.com/a/wooden_picnic_table) | Ulan Cabanilla | 野餐桌 | CC0 |
+| [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) | Kuutti Siitonen | 藤篮 | CC0 |
+| [Bananas](https://polyhaven.com/a/bananas) | Alexander Shulha | 水果摊上的香蕉 | CC0 |
+| [Shrub 03](https://polyhaven.com/a/shrub_03) | Rico Cilliers | 山地灌木 | CC0 |
+| [Shrub 04](https://polyhaven.com/a/shrub_04) | Rico Cilliers | 山地灌木 | CC0 |
+| [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush) | James Ray Cock, Jenelle van Heerden | 山地灌木 | CC0 |
+| [Shrub Sorrel 01](https://polyhaven.com/a/shrub_sorrel_01) | Rico Cilliers | 山地小草本 | CC0 |
+| [Periwinkle Plant](https://polyhaven.com/a/periwinkle_plant) | Amal Kumar | 山地开花小草 | CC0 |
+| [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) | James Ray Cock, Dario Barresi, Rico Cilliers | 山脊上的箭袋树 | CC0 |
+
 ### Poly Haven 贴图（CC0）
 
 由 `tools/assets/pack_terrain.mjs`、`tools/assets/pack_textures.mjs` 处理到 `public/textures/`。

@@ -525,7 +525,8 @@ function settleIn() {
     const src = VEG[type].items, out = [];
     for (let i = 0; i < src.length; i += 4) {
       const byPool = Math.hypot(src[i] - POOL.x, src[i + 1] - POOL.z) < POOL.r + 12;      // the hand-set stones of the outlet
-      if (!byPool && hAt(src[i], src[i + 1]) > 1 && footing(src[i], src[i + 1], r * src[i + 3]) > maxDrop * src[i + 3]) continue;
+      // (two rings: a rock on a knife-edge ridge or a saddle has level ground under its middle and nothing beyond)
+      if (!byPool && hAt(src[i], src[i + 1]) > 1 && (footing(src[i], src[i + 1], r * src[i + 3]) > maxDrop * src[i + 3] || footing(src[i], src[i + 1], r * src[i + 3] * 1.8) > maxDrop * src[i + 3] * 1.7)) continue;
       out.push(src[i], src[i + 1], src[i + 2], src[i + 3]);
     }
     dropped[type] = (src.length - out.length) / 4;

@@ -714,8 +714,8 @@ def beach_set():
 
 # ------------------------------------------------------------------ build
 print('building models…')
-palm('palm', 1, 9.5, 0.16, 19, 4.3)
-palm('palmB', 2, 6.8, 0.3, 16, 3.7)
+# palm('palm', 1, 9.5, 0.16, 19, 4.3)    # remodelled in scenery_plants.py (plants.glb)
+# palm('palmB', 2, 6.8, 0.3, 16, 3.7)    # remodelled in scenery_plants.py (plants.glb)
 tree('treeA', 31, 10.5, 0.42,
      [(0.0, 0.93, 0.0, 3.3, 2.5, 3.3), (2.4, 0.78, 0.6, 2.4, 1.9, 2.4), (-2.2, 0.8, -1.0, 2.5, 1.9, 2.5), (0.4, 0.74, -2.5, 2.1, 1.7, 2.1), (-0.6, 0.76, 2.4, 2.2, 1.7, 2.2)],
      card=2.3, density=26.0, col_lo=hexc('#9fb89a'), col_hi=hexc('#fffbe0'), cells=[0, 0, 2])
@@ -726,7 +726,7 @@ tree('treeC', 33, 19.0, 0.85,
      [(0.0, 0.95, 0.0, 5.0, 2.9, 5.0), (4.6, 0.84, 1.2, 3.6, 2.2, 3.6), (-4.4, 0.85, -1.4, 3.7, 2.3, 3.7), (1.0, 0.83, -4.8, 3.4, 2.1, 3.4), (-1.2, 0.82, 4.7, 3.5, 2.2, 3.5),
       (3.6, 0.74, -3.6, 2.6, 1.7, 2.6), (-3.8, 0.75, 3.4, 2.7, 1.7, 2.7), (3.9, 0.76, 3.9, 2.5, 1.6, 2.5), (-3.5, 0.74, -3.9, 2.5, 1.6, 2.5)],
      card=2.9, density=24.0, col_lo=hexc('#8fae8e'), col_hi=hexc('#f6ffe0'), cells=[0, 2, 2], buttress=1.0, vines=14, lean=0.02)
-banana('banana', 41)
+# banana('banana', 41)    # remodelled in scenery_plants.py (plants.glb)
 fern('fern', 51)
 bush('bush', 61)
 bush('flowerBush', 62, flowers=True)
@@ -735,7 +735,7 @@ driftwood()
 pier()
 boat()
 cave_portal()
-campfire()
+# campfire()    # remodelled in scenery_plants.py (plants.glb)
 beach_set()
 
 def summit_marker():

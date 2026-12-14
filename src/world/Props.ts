@@ -80,7 +80,13 @@ export class Props {
   private materialFor(kind: string) {
     let m = this.mats.get(kind);
     if (!m) {
-      const o: FoliageOpts = { kind: kind as FoliageOpts['kind'], map: this.assets.tex.leaves, windAmp: kind === 'frond' ? 0.25 : 0, rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n };
+      const tex = this.assets.tex;
+      // a suffix after a dash keeps parts apart (solid-deco is left out of the collision shape); logs get the photographed bark
+      const base = kind.split('-')[0] as FoliageOpts['kind'];
+      const o: FoliageOpts = {
+        kind: base, map: tex.leaves, windAmp: base === 'frond' ? 0.25 : 0, rockTex: tex.rock, rockNormal: tex.rock_n,
+        barkTex: base === 'bark' ? tex.bark_jungle_c : undefined, barkNormal: base === 'bark' ? tex.bark_jungle_n : undefined, barkScale: 1.1,
+      };
       m = { mat: makePropMaterial(o), depth: makeDepthMaterial(o) };
       this.mats.set(kind, m);
     }

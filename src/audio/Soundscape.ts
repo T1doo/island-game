@@ -2,9 +2,10 @@ import type * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
 import { AudioEngine, LoopVoice } from './AudioEngine';
-import type { LoopName, ShotName } from './sounds.gen';
+import { Ground, P_BUSH, P_FERN, P_GRASS, P_TWIG, type GroundProbe, type Surface } from './Ground';
+import { SHOTS, type LoopName, type ShotName } from './sounds.gen';
 
-export type Surface = 'sand' | 'grass' | 'dirt' | 'rock' | 'wood' | 'water';
+export type { Surface };
 
 /** What the soundscape needs to know about the game each frame. */
 export interface AudioFrame {
@@ -17,7 +18,7 @@ export interface AudioFrame {
   speed: number;
   /** metres below the surface while swimming */
   dive: number;
-  /** walk-cycle phase of the character, if it exposes one (keeps steps in sync with the feet) */
+  /** where the character's walk cycle is (or its climb cycle while climbing), 0..1: a foot or hand lands at 0 and at 0.5 */
   stridePhase?: number;
   camera: THREE.Camera;
   /** hours 0..24 */
@@ -26,6 +27,8 @@ export interface AudioFrame {
   time: number;
   /** 1 when the camera is under water */
   underwater: number;
+  /** losing footing on a slope too steep to stand on */
+  sliding?: boolean;
 }
 
 export interface EmitterOpts {
@@ -63,8 +66,15 @@ const TRIM: Record<LoopName, number> = {
   waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55,
 };
 
-const STEP: Record<Surface, ShotName> = { sand: 'step_sand', grass: 'step_grass', dirt: 'step_dirt', rock: 'step_rock', wood: 'step_wood', water: 'step_water' };
-const STEP_GAIN: Record<Surface, number> = { sand: 0.5, grass: 0.62, dirt: 0.6, rock: 0.42, wood: 0.62, water: 0.55 };
+const STEP: Record<Surface, ShotName> = {
+  sand: 'step_sand', grass: 'step_grass', leaves: 'step_leaves', dirt: 'step_dirt', mud: 'step_mud', gravel: 'step_gravel', pebble: 'step_pebble',
+  rock: 'step_rock', wood: 'step_wood', water: 'step_water',
+};
+const STEP_GAIN: Record<Surface, number> = { sand: 0.5, grass: 0.62, leaves: 0.5, dirt: 0.6, mud: 0.62, gravel: 0.52, pebble: 0.46, rock: 0.42, wood: 0.62, water: 0.55 };
+// pushing through plants: sample, level, shortest gap between two of the same kind (s), size the level is tuned for (m)
+const BRUSH: Record<number, [ShotName, number, number, number]> = {
+  [P_GRASS]: ['brush_grass', 0.3, 0.25, 0.3], [P_FERN]: ['brush_fern', 0.38, 0.45, 0.5], [P_BUSH]: ['brush_bush', 0.46, 0.6, 1.2],
+};
 
 const SHORE_N = 256;
 
@@ -81,18 +91,26 @@ export class Soundscape {
   // nearest shoreline cell for every cell of a coarse grid
   private readonly shoreIdx = new Int32Array(SHORE_N * SHORE_N).fill(-1);
   private readonly aux: Uint8ClampedArray; private readonly splat: Uint8ClampedArray; private readonly mapSize: number;
+  readonly ground: Ground;
+  private readonly at: GroundProbe = { surface: 'grass', depth: 0, wet: 0, lawn: 0 };
   // smoothed environment readings
   private canopy = 0; private green = 0.5; private shorePan = 0;
   private envTimer = 0;
   // foley state
   private prevState = 'ground'; private prevVy = 0; private prevDive = 0; private airTime = 0;
   private stepPhase = 0; private lastStepIndex = 0; private lastStepAt = -1;
+  // plants the body is in → metres walked inside each
+  private readonly inPlants = new Map<number, number>(); private readonly touchList: number[] = [];
+  private readonly brushAt = [-1, -1, -1]; private twigAt = -1; private slideTimer = 0; private scree = 0;
+  /** surface of the latest footstep, for tests and debugging */
+  lastSurface: Surface | '' = '';
   private gullTimer = rand(6, 16); private owlTimer = rand(20, 50);
   private started = false;
   /** latest mix, for tests and debugging */
   readonly debug: Record<string, number> = {};
 
-  constructor(private engine: AudioEngine, private world: World, assets: GameAssets) {
+  constructor(private engine: AudioEngine, private world: World, assets: GameAssets, plants?: Record<string, number[]>) {
+    this.ground = new Ground(world, assets, plants);
     const v = (name: keyof Soundscape['bed'], tau: number) => new LoopVoice(engine, name, TRIM[name], tau);
     this.bed = {
       shore: v('shore', 1.2), lap: v('lap', 0.8), surf: v('surf', 1.4), wind_trees: v('wind_trees', 1.5), wind_high: new LoopVoice(engine, 'wind_high', TRIM.wind_high, 1.5, 'ambience', true),
@@ -167,15 +185,9 @@ export class Soundscape {
     return data[(j * s + i) * 4 + ch] / 255;
   }
 
-  /** What the feet are on at a point. feetY tells decks and shallow water apart from the terrain below. */
+  /** What the feet are on at a point. feetY tells decks, rocks and shallow water apart from the terrain below. */
   surfaceAt(x: number, z: number, feetY: number, time: number): Surface {
-    const w = this.world, h = w.heightAt(x, z);
-    if (w.groundAt(x, z, feetY) > h + 0.05) return 'wood';
-    if (w.waterAt(x, z, time) - feetY > 0.1) return 'water';
-    const sand = this.mapAt(this.splat, x, z, 0), dirt = this.mapAt(this.splat, x, z, 1), rock = this.mapAt(this.splat, x, z, 2);
-    const grass = Math.max(0, 1 - sand - dirt - rock);
-    const m = Math.max(sand, dirt, rock, grass);
-    return m === rock ? 'rock' : m === sand ? 'sand' : m === dirt ? 'dirt' : 'grass';
+    return this.ground.probe(x, z, feetY, time, this.at).surface;
   }
 
   /** Sample the surroundings a few times a second: canopy overhead and how green the ground is. */
@@ -221,7 +233,8 @@ export class Soundscape {
     if (!engine.ctx) return;
     if (!this.started) {
       this.started = true;
-      engine.preload(['step_sand', 'step_grass', 'step_dirt', 'step_rock', 'step_wood', 'step_water', 'splash_small', 'splash_mid', 'splash_big', 'whoosh', 'bubbles', 'gull', 'owl']);
+      // everything short is fetched up front (about 1 MB), so the first step on a new surface is not silent
+      engine.preload((Object.keys(SHOTS) as ShotName[]).filter((n) => n !== 'chime'));
       this.prevState = f.state;
     }
     const w = this.world, p = f.pos, lm = w.meta.landmarks;
@@ -338,7 +351,62 @@ export class Soundscape {
   // ------------------------------------------------------------------ the player's own sounds
   /** Footstep on a named surface. volume 0..1 scales the default level. */
   footstep(surface: Surface, volume = 1, rate = 1): void {
+    this.lastSurface = surface;
     this.engine.play(STEP[surface], { volume: STEP_GAIN[surface] * volume * rand(0.82, 1), rate: rate * rand(0.94, 1.07), pan: rand(-0.07, 0.07) });
+  }
+
+  /** One foot coming down while walking or running: the surface, and whatever else the spot adds to it. */
+  private stride(f: AudioFrame, run: number): void {
+    const engine = this.engine, p = f.pos, w = this.world;
+    const g = this.ground.probe(p.x, p.z, p.y, f.time, this.at), s = g.surface;
+    // how steeply the path climbs or drops under the feet
+    const vl = Math.hypot(f.vel.x, f.vel.z) || 1, ux = f.vel.x / vl, uz = f.vel.z / vl;
+    const rise = s === 'wood' || s === 'water' ? 0 : (w.heightAt(p.x + ux * 0.6, p.z + uz * 0.6) - w.heightAt(p.x - ux * 0.6, p.z - uz * 0.6)) / 1.2;
+    const up = sstep(0.25, 0.7, rise), down = sstep(0.25, 0.7, -rise);
+    // legs deep in the water swish rather than splash
+    const deep = s === 'water' ? 1 - 0.45 * sstep(0.45, 1.1, g.depth) : 1;
+    // uphill steps dig in: heavier and lower
+    this.footstep(s, (0.62 + 0.38 * run) * deep * (1 + 0.18 * up), (1 + 0.05 * run) * (0.85 + 0.15 * deep) * (1 - 0.07 * up));
+
+    if (s === 'sand' && g.wet > 0.05) {
+      // wet sand at the water's edge: packed and a little squelchy, with a splash when the wave is in
+      engine.play('step_mud', { volume: 0.2 * g.wet * (0.7 + 0.3 * run), rate: rand(0.8, 0.92) });
+      if (w.waterAt(p.x, p.z, f.time) - p.y > -0.12) engine.play('step_water', { volume: 0.16, rate: 1.25 });
+    }
+    if (s === 'pebble' && g.depth > 0.02) engine.play('step_water', { volume: 0.14, rate: rand(1.15, 1.3) });
+    // blades of the lawn against the legs
+    if ((s === 'grass' || s === 'leaves') && Math.random() < (g.lawn - 0.25) * 1.5) engine.play('brush_grass', { volume: (0.07 + 0.16 * g.lawn) * (0.7 + 0.3 * run), rate: rand(1.05, 1.3), pan: rand(-0.1, 0.1) });
+    // a dry twig under the leaf litter now and then, and always when treading on a fallen branch
+    let twig = s === 'leaves' && Math.random() < 0.07;
+    for (const id of this.inPlants.keys()) if (this.ground.kindOf(id) === P_TWIG) twig = true;
+    if (twig && f.time - this.twigAt > 1.1) { this.twigAt = f.time; engine.play('twig', { volume: rand(0.3, 0.5), rate: rand(0.9, 1.15), pan: rand(-0.15, 0.15) }); }
+    // loose ground on a slope: grit rolls away going up, the feet skid going down
+    const looseGround = s === 'gravel' || s === 'pebble' ? 1 : s === 'dirt' || s === 'rock' ? 0.7 : s === 'sand' ? 0.4 : 0;
+    if (looseGround > 0) {
+      if (Math.random() < up * looseGround * 0.55) engine.play('pebbles', { volume: rand(0.1, 0.18) * looseGround, rate: rand(1.15, 1.45), delay: 0.06, pan: rand(-0.2, 0.2) });
+      else if (Math.random() < down * looseGround * 0.6) engine.play('slide', { volume: rand(0.1, 0.16) * looseGround, rate: rand(1.3, 1.6), pan: rand(-0.1, 0.1) });
+    }
+  }
+
+  /** Leaves and stems brushing past as the body moves through bushes, ferns and flowers. */
+  private brush(dt: number, f: AudioFrame): void {
+    const g = this.ground, p = f.pos, inside = this.inPlants;
+    const soft = f.state === 'ground' || f.state === 'air';
+    const list = soft ? g.touching(p.x, p.y, p.z, 0.22, this.touchList) : (this.touchList.length = 0, this.touchList);
+    const motion = Math.max(f.speed, soft && f.state === 'air' ? Math.abs(f.vel.y) * 0.6 : 0);
+    for (const id of inside.keys()) if (!list.includes(id)) inside.delete(id);
+    for (const id of list) {
+      const kind = g.kindOf(id), r = g.radiusOf(id);
+      const walked = inside.get(id);
+      if (walked !== undefined && walked + motion * dt < Math.max(0.8, r * 1.3)) { inside.set(id, walked + motion * dt); continue; }
+      // just walked into it, or still wading through a big one
+      inside.set(id, 0);
+      const b = BRUSH[kind];
+      if (!b || motion < 0.5 || f.time - this.brushAt[kind] < b[2]) continue;
+      this.brushAt[kind] = f.time;
+      const size = clamp(r / b[3], 0.6, 1.25);
+      this.engine.play(b[0], { volume: b[1] * size * clamp(0.5 + motion / 7, 0.5, 1.15) * rand(0.8, 1), rate: rand(0.92, 1.1) * (1.14 - 0.14 * size), pan: rand(-0.25, 0.25) });
+    }
   }
 
   private foley(dt: number, f: AudioFrame, rough: number): void {
@@ -346,24 +414,29 @@ export class Soundscape {
     const prev = this.prevState;
     const surface = () => this.surfaceAt(p.x, p.z, p.y, f.time);
 
+    this.brush(dt, f);
+
+    // ---- sliding down a face too steep to stand on: scraping, and the stones that come along
+    if (f.sliding && state === 'ground') {
+      this.slideTimer -= dt; this.scree -= dt;
+      if (this.slideTimer <= 0) { this.slideTimer = rand(0.65, 0.95); engine.play('slide', { volume: rand(0.4, 0.52), rate: rand(0.9, 1.08), pan: rand(-0.1, 0.1) }); }
+      if (this.scree <= 0) { this.scree = rand(0.8, 1.5); engine.play('pebbles', { volume: rand(0.22, 0.34), rate: rand(0.9, 1.15), pan: rand(-0.3, 0.3) }); }
+    } else { this.slideTimer = 0; this.scree = Math.min(this.scree, 0.25); }
+
     if (state === 'ground') {
       // ---- footsteps: one per half walk cycle, when a foot comes down
-      if (f.speed > 0.6) {
+      if (f.speed > 0.6 && !f.sliding) {
         const run = clamp((f.speed - 2.6) / 3.2, 0, 1);
         let phase: number;
         if (f.stridePhase !== undefined && isFinite(f.stridePhase)) phase = f.stridePhase;
-        else { this.stepPhase += (f.speed * dt * Math.PI) / (0.72 + 0.53 * run); phase = this.stepPhase; }
-        const index = Math.floor(phase / Math.PI - 0.5);
+        else { this.stepPhase = (this.stepPhase + (f.speed * dt) / (1.44 + 1.06 * run)) % 1; phase = this.stepPhase; }
+        // the sound starts a touch before the foot is flat
+        const index = Math.floor(phase * 2 + 0.06) & 1;
         if (index !== this.lastStepIndex) {
           this.lastStepIndex = index;
           if (f.time - this.lastStepAt > 0.14) {       // never machine-gun, whatever the phase does
             this.lastStepAt = f.time;
-            const s = surface();
-            // legs deep in the water swish rather than splash
-            const deep = s === 'water' ? 1 - 0.45 * sstep(0.45, 1.1, this.world.waterAt(p.x, p.z, f.time) - p.y) : 1;
-            this.footstep(s, (0.62 + 0.38 * run) * deep, (1 + 0.05 * run) * (0.85 + 0.15 * deep));
-            // wet sand at the water's edge
-            if (s === 'sand' && this.world.waterAt(p.x, p.z, f.time) - p.y > -0.12) engine.play('step_water', { volume: 0.16, rate: 1.25 });
+            this.stride(f, run);
           }
         }
       }
@@ -375,10 +448,13 @@ export class Soundscape {
           this.footstep(s, 0.9 + 0.5 * impact, 0.86 - 0.1 * impact);
           engine.play(STEP[s], { volume: STEP_GAIN[s] * (0.6 + 0.4 * impact), rate: 0.8, delay: 0.045 });
           if (s === 'water') engine.play('splash_small', { volume: 0.3 + 0.4 * impact, rate: rand(1.05, 1.2) });
+          if ((s === 'gravel' || s === 'pebble') && impact > 0.3) engine.play('pebbles', { volume: 0.2 * impact, rate: rand(1.1, 1.3), delay: 0.05 });
           this.lastStepAt = f.time;
         }
       } else if (prev === 'swim') {
         engine.play('splash_small', { volume: 0.3, rate: rand(0.95, 1.1) });
+      } else if (prev === 'wall') {
+        this.footstep(surface(), 0.7, 0.95);
       }
     } else if (state === 'air') {
       if (prev === 'ground' && f.vel.y > 3) {
@@ -387,18 +463,34 @@ export class Soundscape {
         engine.play('whoosh', { volume: 0.4, rate: rand(0.95, 1.1) });
       }
     } else if (state === 'wall' || state === 'tree') {
-      // ---- climbing: a hand or foot finds its hold each half cycle of the climb animation
-      if (prev !== state) { this.footstep(state === 'tree' ? 'wood' : 'rock', 0.7, 1.1); if (state === 'tree') engine.play('rustle', { volume: 0.22, variant: 1, rate: rand(0.9, 1.1) }); }
+      // ---- climbing: a hand finds its hold and a foot follows, each half cycle of the climb animation
+      const tree = state === 'tree';
+      const hold = (volume: number) => {
+        engine.play(tree ? 'climb_bark' : 'climb_rock', { volume: (tree ? 0.42 : 0.6) * volume * rand(0.8, 1), rate: rand(0.92, 1.12), pan: rand(-0.2, 0.2) });
+        this.footstep(tree ? 'wood' : 'rock', 0.34 * volume, tree ? 1.25 : 1.15);
+      };
+      if (prev !== state) { hold(1.1); if (tree) engine.play('rustle', { volume: 0.22, variant: 1, rate: rand(0.9, 1.1) }); }
       if (f.stridePhase !== undefined && isFinite(f.stridePhase)) {
-        const index = Math.floor(f.stridePhase / Math.PI);
+        const index = 2 + (Math.floor(f.stridePhase * 2) & 1);
         if (index !== this.lastStepIndex) {
+          const first = this.lastStepIndex < 2;      // just got on: the grab has already been heard
           this.lastStepIndex = index;
-          if (f.time - this.lastStepAt > 0.2) { this.lastStepAt = f.time; this.footstep(state === 'tree' ? 'wood' : 'rock', 0.55, state === 'tree' ? 1.25 : 1.12); }
+          if (!first && f.time - this.lastStepAt > 0.2) {
+            this.lastStepAt = f.time;
+            hold(0.9);
+            // grit knocked loose from the face, leaves shaken on the trunk
+            if (!tree && Math.random() < 0.2) engine.play('pebbles', { volume: rand(0.1, 0.18), rate: rand(1.1, 1.4), delay: 0.12, pan: rand(-0.3, 0.3) });
+            if (tree && Math.random() < 0.16) engine.play('rustle', { volume: 0.14, variant: 1, rate: rand(1, 1.2), delay: 0.1 });
+          }
         }
       }
     } else if (state === 'pose') {
       // ---- settling down to sit or lie
-      if (prev === 'ground') this.footstep(surface(), 0.6, 0.72);
+      if (prev === 'ground') {
+        const g = this.ground.probe(p.x, p.z, p.y, f.time, this.at);
+        this.footstep(g.surface, 0.6, 0.72);
+        if (g.lawn > 0.3) engine.play('brush_grass', { volume: 0.22, rate: 0.9, delay: 0.08 });
+      }
     } else if (state === 'swim') {
       if (prev !== 'swim') {
         // ---- into the water: the faster the fall, the bigger the splash

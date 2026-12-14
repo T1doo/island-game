@@ -19,19 +19,28 @@ await page.evaluate(() => {
   g.sky.timeScale = 0;
   if (new URLSearchParams(location.search).has('nomusic')) g.audio.engine.settings.music = 0;   // measure the world on its own
   g.renderEnabled = false;       // sound only: skip drawing so the steps are quick
+  // nearest spot to (x, z) with `len` metres of the wanted ground ahead (towards +x), so a walk stays on it
+  window.__go = (surface, len, x0 = 0, z0 = 0, t = 10) => {
+    const gr = g.audio.scape.ground, w = g.world;
+    const ok = (x, z) => { for (let k = 0; k <= len; k += 1) { const h = w.heightAt(x + k, z); if (gr.probe(x + k, z, h, 0).surface !== surface || w.steepAt(x + k, z) < 0.78) return false; } return true; };
+    let best = null, bd = 1e9;
+    for (let z = -780; z <= 780; z += 2) for (let x = -780; x <= 780; x += 2) { const d = (x - x0) ** 2 + (z - z0) ** 2; if (d < bd && ok(x, z)) { bd = d; best = [x, z]; } }
+    if (!best) throw new Error('no ' + surface + ' anywhere');
+    g.player.teleport(best[0], best[1]); g.sky.time = t;
+  };
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 async function scene(label, setup, frames = 90, move = null) {
   if (only && !only.test(label)) return;
-  await page.evaluate((setup, move) => { const g = window.__game; new Function('g', setup)(g); g.player.autoMove = move; window.__plays.length = 0; g.audio.engine.settings.muted = false; }, setup, move);
+  await page.evaluate((setup, move) => { const g = window.__game; new Function('g', setup)(g); g.player.autoMove = move; window.__plays.length = 0; g.audio.scape.lastSurface = ''; g.audio.engine.settings.muted = false; }, setup, move);
   // simulate, let samples load in real time, simulate more
   for (let r = 0; r < 3; r++) { await page.evaluate((n) => { const g = window.__game; for (let i = 0; i < n; i++) g.step(1 / 30); }, frames / 3 | 0); await sleep(700); }
   const out = await page.evaluate(() => {
     const g = window.__game, d = g.audio.scape.debug, o = {};
     for (const [k, v] of Object.entries(d)) if (v > 0.004) o[k] = +v.toFixed(2);
     const c = {}; for (const n of window.__plays) c[n] = (c[n] || 0) + 1;
-    return { mix: o, plays: c, ctx: g.audio.engine.ctx && g.audio.engine.ctx.state, state: g.player.state, y: +g.player.pos.y.toFixed(1), zone: g.world.meta.zoneNames[g.world.zoneAt(g.player.pos.x, g.player.pos.z)], music: g.audio.music.nowPlaying };
+    return { mix: o, plays: c, surface: g.audio.scape.lastSurface, ctx: g.audio.engine.ctx && g.audio.engine.ctx.state, state: g.player.state, y: +g.player.pos.y.toFixed(1), zone: g.world.meta.zoneNames[g.world.zoneAt(g.player.pos.x, g.player.pos.z)], music: g.audio.music.nowPlaying };
   });
   // loudness of what is actually coming out, averaged over two seconds
   let sum = 0;
@@ -63,6 +72,27 @@ await scene('jump', tp(-20, 200) + 'g.player.vel.y = 7.4; g.player.state = "air"
 await scene('rock climb', tp(-74, -239) + 'g.player.grab && g.player.grab();', 90, { x: 0.96, z: 0.28 });
 await scene('tree climb', tp(-20, 200) + 'const t = g.trees.nearest(-20, 200, 60, (k) => k.startsWith("palm")); if (t) g.player.startClimb(t); g.input.axis = (n, p) => p.includes("KeyW") ? 1 : 0;', 90);
 await page.evaluate(() => { delete window.__game.input.axis; window.__game.player.teleport(-20, 200); });
+// ---- finer foley: one scene per kind of ground, then plants, slopes and sliding
+await scene('wet sand walk', 'let z = 205; while (g.world.heightAt(-20, z) > 0.45) z += 0.25; g.player.teleport(-20, z); g.sky.time = 10;', 90, { x: 1, z: 0 });
+for (const [s, len] of [['grass', 10], ['leaves', 10], ['dirt', 6], ['mud', 2], ['gravel', 3], ['rock', 6]]) await scene(s + ' walk', `__go('${s}', ${len});`, len > 5 ? 75 : 45, { x: 1, z: 0 });
+await scene('stream wade', tp(183, 89), 120, { x: 0, z: 1 });
+// straight through the middle of a plant of each kind
+const through = (key, n) => `const a = g.vegetation.instances.${key}, k = ${n} * 6; g.player.teleport(a[k] - 2.5, a[k + 2]); g.sky.time = 10;`;
+await scene('bush walk', through('bush', 2092), 90, { x: 1, z: 0 });
+await scene('bush run', through('bush', 1000), 60, { x: 1, z: 0, sprint: true });
+await scene('fern walk', through('fernA', 800), 90, { x: 1, z: 0 });
+await scene('shrub walk', through('shrubA', 100), 90, { x: 1, z: 0 });
+await scene('flower walk', through('flowerA', 100), 90, { x: 1, z: 0 });
+await scene('branch walk', through('branch', 300), 90, { x: 1, z: 0 });
+await scene('jungle run', tp(-200, -96), 150, { x: 1, z: 0, sprint: true });
+await scene('uphill walk', tp(-156, -245), 90, { x: -1, z: -0.1 });
+await scene('downhill walk', tp(-156, -245), 90, { x: 1, z: 0.1 });
+await scene('slide', tp(-53, -316) + 'g.player.autoClimb = false;', 90);
+await page.evaluate(() => { window.__game.player.autoClimb = true; });
+// ---- snacks (the bag is filled by hand; key 1 drinks a coconut, key 2 eats a banana)
+const snack = (code) => tp(-20, 200) + `g.interact.bag.coconut = 1; g.interact.bag.banana = 1; g.step(1 / 30); const hit = g.input.hit; g.input.hit = (c) => c === '${code}'; g.step(1 / 30); g.input.hit = hit;`;
+await scene('drink coconut', snack('Digit1'), 150);
+await scene('eat banana', snack('Digit2'), 120);
 await scene('swim out', tp(-20, 330), 120, { x: 0, z: 1, sprint: true });
 await scene('dive', tp(-20, 330) + 'g.input.down = (c) => c === "KeyC";', 150);
 await page.evaluate(() => { delete window.__game.input.down; });
