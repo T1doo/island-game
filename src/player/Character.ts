@@ -1,309 +1,170 @@
 import * as THREE from 'three';
+import { Animator, type Anim } from './character/Animator';
+import { Avatar } from './character/Avatar';
+import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
+import { loadLook, normalizeLook, type Look } from './character/looks';
 
-export type Anim =
-  | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
-  | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick';
+export type { Anim } from './character/Animator';
+export type { Look } from './character/looks';
 
-type Face = 'open' | 'closed' | 'happy';
+export type AttachPoint = 'handR' | 'handL' | 'head' | 'back' | 'hips';
+const ATTACH: Record<AttachPoint, string> = { handR: 'hand_r', handL: 'hand_l', head: 'Head', back: 'spine_03', hips: 'pelvis' };
 
-interface Pose {
-  hipsY: number; hipsPitch: number; hipsRoll: number;
-  spine: number; spineTwist: number; head: number; headYaw: number;
-  armL: [number, number, number]; armR: [number, number, number]; // shoulder pitch (+ back, - forward/up), roll out, elbow bend
-  legL: [number, number, number]; legR: [number, number, number]; // hip pitch (+ forward), knee bend, roll out
+/** Load what the saved character needs; await this on the loading screen so the player never pops in. */
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(), LEFT = new THREE.Vector3(), FWD = new THREE.Vector3();
+const Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), FOOT = new THREE.Quaternion(), TILT = new THREE.Quaternion();
+
+/** Turn a bone by a rotation given in world space. */
+function rotateWorld(bone: THREE.Object3D, r: THREE.Quaternion): void {
+  bone.parent!.getWorldQuaternion(PQ);
+  bone.getWorldQuaternion(BQ);
+  bone.quaternion.copy(PQ.invert()).multiply(r).multiply(BQ);
 }
-const zeroPose = (): Pose => ({
-  hipsY: 0, hipsPitch: 0, hipsRoll: 0, spine: 0, spineTwist: 0, head: 0, headYaw: 0,
-  armL: [0, 0.12, 0.15], armR: [0, 0.12, 0.15], legL: [0, 0, 0], legR: [0, 0, 0],
-});
 
-const SKIN = 0xf2c29b, SHIRT = 0x3fb5b0, SHORTS = 0xf0705a, HAIR = 0x4a2f22, STRAW = 0xe7c873, BAND = 0xd9503f, SANDAL = 0x8a5a3a;
+export function preloadCharacters(): Promise<void> { return preload([loadLook().body]); }
 
-/** A small cartoon islander built from primitives and animated procedurally (no external assets). */
+/**
+ * The playable character: a rigged, clothed model with blended animations.
+ *
+ * Contract with the player controller:
+ *  - `root` sits at the feet and faces +Z; the controller owns its position and rotation (order 'YXZ').
+ *  - `update(dt, anim, speed, vy, time)` every frame; `anim` is one of the names in `Anim` (unknown names play 'idle').
+ *    `speed` is ground speed in m/s for walk/run/swim, and the signed climbing speed for climb/wall.
+ * The model streams in after construction (`ready`); until then `root` is simply empty.
+ */
 export class Character {
   readonly root = new THREE.Group();
-  private hips = new THREE.Group();
-  private spine = new THREE.Group();
-  private head = new THREE.Group();
-  private arms: { shoulder: THREE.Group; elbow: THREE.Group }[] = [];
-  private legs: { hip: THREE.Group; knee: THREE.Group }[] = [];
-  private pose = zeroPose();
-  private target = zeroPose();
-  private phase = 0;
-  private idleT = 0;
-  private blink = 0;
-  private eyes: THREE.Mesh[] = [];
-  readonly height = 1.52;
-
-  constructor() {
-    this.root.rotation.order = 'YXZ';
-    const mat = (c: number, rough = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 });
-    const skin = mat(SKIN, 0.6), shirt = mat(SHIRT, 0.85), shorts = mat(SHORTS, 0.85), hair = mat(HAIR, 0.7), straw = mat(STRAW, 0.9);
-    const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
-    };
-    const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 6, 14);
-
-    this.root.add(this.hips);
-    this.hips.position.y = 0.62;
-    // pelvis / shorts
-    add(this.hips, new THREE.SphereGeometry(0.2, 18, 12), shorts, 0, 0, 0).scale.set(1.05, 0.8, 0.9);
-    // torso
-    this.hips.add(this.spine);
-    this.spine.position.y = 0.06;
-    const torso = add(this.spine, capsule(0.19, 0.2), shirt, 0, 0.21, 0);
-    torso.scale.set(1.0, 1.0, 0.82);
-    add(this.spine, new THREE.CylinderGeometry(0.2, 0.215, 0.07, 18), shirt, 0, 0.03, 0).scale.set(1, 1, 0.84);  // shirt hem
-    add(this.spine, new THREE.CylinderGeometry(0.065, 0.075, 0.08, 12), skin, 0, 0.44, 0);                       // neck
-    // head
-    this.spine.add(this.head);
-    this.head.position.y = 0.5;
-    add(this.head, new THREE.SphereGeometry(0.215, 24, 18), skin, 0, 0.16, 0).scale.set(1, 0.96, 0.95);
-    const hairCap = add(this.head, new THREE.SphereGeometry(0.225, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.175, -0.012);
-    hairCap.rotation.x = -0.28;
-    add(this.head, new THREE.SphereGeometry(0.1, 12, 10), hair, 0, 0.1, -0.2).scale.set(1.5, 1.2, 0.7);     // hair bun at the back
-    for (const s of [-1, 1]) {
-      const eye = add(this.head, new THREE.SphereGeometry(0.026, 10, 8), mat(0x2a1c18, 0.3), 0.075 * s, 0.17, 0.192);
-      eye.scale.set(1, 1.35, 0.6); eye.castShadow = false;
-      this.eyes.push(eye);
-      const glint = add(this.head, new THREE.SphereGeometry(0.008, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.082 * s, 0.182, 0.208);
-      glint.castShadow = false;
-      const cheek = add(this.head, new THREE.CircleGeometry(0.034, 12), new THREE.MeshStandardMaterial({ color: 0xf59a8a, roughness: 1, transparent: true, opacity: 0.55 }), 0.125 * s, 0.105, 0.172);
-      cheek.rotation.y = 0.55 * s; cheek.castShadow = false;
-      add(this.head, new THREE.SphereGeometry(0.035, 8, 8), skin, 0.21 * s, 0.15, 0.0).scale.set(0.5, 1, 0.8);      // ears
-    }
-    const mouth = add(this.head, new THREE.TorusGeometry(0.03, 0.007, 6, 12, Math.PI), mat(0x8a3a32, 0.5), 0, 0.105, 0.2);
-    mouth.rotation.set(0.15, 0, Math.PI); mouth.castShadow = false;
-    // straw hat
-    const hat = new THREE.Group();
-    hat.position.set(0, 0.3, -0.01); hat.rotation.x = -0.16;
-    this.head.add(hat);
-    const brim = add(hat, new THREE.CylinderGeometry(0.4, 0.42, 0.018, 28), straw, 0, 0, 0);
-    brim.scale.set(1, 1, 1);
-    add(hat, new THREE.SphereGeometry(0.2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), straw, 0, 0.0, 0).scale.set(1, 0.72, 1);
-    add(hat, new THREE.CylinderGeometry(0.202, 0.204, 0.045, 20), mat(BAND, 0.8), 0, 0.03, 0);
-
-    // arms
-    for (const s of [-1, 1]) {
-      const shoulder = new THREE.Group();
-      shoulder.position.set(0.225 * s, 0.37, 0);
-      this.spine.add(shoulder);
-      add(shoulder, new THREE.SphereGeometry(0.078, 12, 10), shirt, 0, 0, 0);                      // sleeve cap
-      add(shoulder, capsule(0.062, 0.12), shirt, 0, -0.08, 0);                                     // short sleeve
-      add(shoulder, capsule(0.052, 0.14), skin, 0, -0.15, 0);                                      // upper arm
-      const elbow = new THREE.Group();
-      elbow.position.y = -0.25;
-      shoulder.add(elbow);
-      add(elbow, capsule(0.047, 0.15), skin, 0, -0.1, 0);
-      add(elbow, new THREE.SphereGeometry(0.058, 10, 8), skin, 0, -0.23, 0).scale.set(0.9, 1.05, 0.8);  // hand
-      this.arms.push({ shoulder, elbow });
-    }
-    // legs
-    for (const s of [-1, 1]) {
-      const hip = new THREE.Group();
-      hip.position.set(0.1 * s, -0.04, 0);
-      this.hips.add(hip);
-      add(hip, capsule(0.085, 0.12), shorts, 0, -0.1, 0);                                         // shorts leg
-      add(hip, capsule(0.068, 0.12), skin, 0, -0.2, 0);
-      const knee = new THREE.Group();
-      knee.position.y = -0.29;
-      hip.add(knee);
-      add(knee, capsule(0.06, 0.17), skin, 0, -0.13, 0);
-      const foot = add(knee, new THREE.SphereGeometry(0.07, 12, 8), skin, 0, -0.285, 0.035);
-      foot.scale.set(0.85, 0.5, 1.5);
-      add(knee, new THREE.BoxGeometry(0.115, 0.022, 0.21), mat(SANDAL, 0.9), 0, -0.322, 0.035);     // sandal sole
-      add(knee, new THREE.BoxGeometry(0.12, 0.02, 0.03), mat(BAND, 0.8), 0, -0.29, 0.07);          // strap
-      this.legs.push({ hip, knee });
-    }
-  }
-
-  /**
-   * Rise of the ground per metre towards the character's front (+Z) and its +X side, set by the controller each frame.
-   * Standing and walking poses bend the uphill leg and lower the hips so neither foot sinks into a slope or floats.
-   */
+  /** standing height in metres */
+  height = 1.7;
+  look: Look;
+  ready: Promise<void>;
+  /** how the ground rises per metre towards the character's front (+Z) and left side (+X); set by the player controller */
   slopeFwd = 0;
   slopeSide = 0;
+  private avatar: Avatar | null = null;
+  private animator: Animator | null = null;
+  private pivot = new THREE.Group();
+  private pending: { obj: THREE.Object3D; where: AttachPoint }[] = [];
+  private attached: { obj: THREE.Object3D; where: AttachPoint }[] = [];
+  private last: { anim: string; speed: number } = { anim: 'idle', speed: 0 };
+  private generation = 0;
   private plant = 0;
+  private slope = new THREE.Vector2();
 
-  private plantFeet(on: number, dt: number): void {
-    this.plant += (on - this.plant) * (1 - Math.exp(-dt * 10));
-    if (this.plant < 0.01 || (Math.abs(this.slopeFwd) < 0.02 && Math.abs(this.slopeSide) < 0.02)) return;
-    const UPPER = 0.29, LOWER = 0.32, pitch = this.hips.rotation.x;
-    const d: number[] = [];
-    for (let i = 0; i < 2; i++) {
-      const hip = this.legs[i].hip, a = -hip.rotation.x - pitch, b = this.legs[i].knee.rotation.x;
-      const fz = UPPER * Math.sin(a) + LOWER * Math.sin(a - b);       // where the foot is, front to back
-      d.push((this.slopeFwd * fz + this.slopeSide * hip.position.x) * this.plant);
-    }
-    const drop = Math.min(0.3, Math.max(0, -Math.min(d[0], d[1])));  // the lower foot must still reach the ground
-    this.hips.position.y -= drop;
-    for (let i = 0; i < 2; i++) {
-      const lift = Math.min(0.38, Math.max(0, d[i] + drop));
-      const e = Math.acos(1 - lift / (UPPER + LOWER));                // fold the leg to shorten it by `lift`
-      this.legs[i].hip.rotation.x -= e;
-      this.legs[i].knee.rotation.x += e * 2;
-    }
+  constructor(look?: Partial<Look>) {
+    this.root.rotation.order = 'YXZ';
+    this.root.add(this.pivot);
+    this.look = look ? normalizeLook(look) : loadLook();
+    this.ready = this.build(this.look);
   }
 
-  // ------------------------------------------------------------------ animation
+  /** Change body, hair or clothes. Same body: instant. Other body: the new model is swapped in when loaded. */
+  setLook(look: Partial<Look>): Promise<void> {
+    const next = normalizeLook({ ...this.look, ...look });
+    const sameBody = this.avatar && next.body === this.avatar.kind;
+    this.look = next;
+    this.ready = sameBody ? this.avatar!.applyLook(next) : this.build(next);
+    return this.ready;
+  }
+
+  private async build(look: Look): Promise<void> {
+    const gen = ++this.generation;
+    const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
+    if (gen !== this.generation) return;
+    const avatar = new Avatar(asset, look.body);
+    await avatar.applyLook(this.look.body === look.body ? this.look : look);
+    if (gen !== this.generation) { avatar.dispose(); return; }
+    const animator = new Animator(avatar.object, lib, asset.meta.pelvis, asset.scene, avatar.scale);
+    animator.update(0, this.last.anim, this.last.speed, 0);
+    for (let i = 0; i < 20; i++) animator.update(0.05, this.last.anim, this.last.speed, 0);     // settle into the current pose before showing
+    if (this.avatar) { this.pivot.remove(this.avatar.object); this.avatar.dispose(); }
+    this.avatar = avatar; this.animator = animator;
+    this.height = avatar.height;
+    this.pivot.add(avatar.object);
+    const again = [...this.attached, ...this.pending];
+    this.attached = []; this.pending = [];
+    for (const a of again) this.attach(a.obj, a.where);
+  }
+
+  update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
+    this.last.anim = anim; this.last.speed = speed;
+    if (!this.animator || !this.avatar) return;
+    this.animator.update(dt, anim, speed, vy);
+    this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
+    this.plantFeet(dt, anim === 'idle' || anim === 'walk' || anim === 'run');
+  }
+
   /**
-   * @param speed horizontal speed in m/s (drives the gait); for 'climb' and 'wall' the signed climbing speed
-   * @param vy vertical speed (for jump/fall poses)
+   * Keep both feet on sloping ground: the hips sink until the downhill foot reaches the ground,
+   * and the uphill leg bends (two-bone IK) so its foot rests on the slope instead of inside it.
    */
-  update(dt: number, anim: Anim, speed: number, vy: number, time: number): void {
-    const t = this.target;
-    Object.assign(t, zeroPose());
-    this.idleT += dt;
-    const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
-    const breathe = Math.sin(this.idleT * 1.6);
-    let face: Face = 'open';
-    let blend = 14;
-    switch (anim) {
-      case 'idle':
-        t.spine = 0.02 + breathe * 0.015; t.hipsY = breathe * 0.004;
-        t.armL = [0.03 + breathe * 0.02, 0.1 + breathe * 0.012, 0.18]; t.armR = [0.03 - breathe * 0.02, 0.1 + breathe * 0.012, 0.18];
-        t.headYaw = Math.sin(this.idleT * 0.37) * 0.35 * Math.max(0, Math.sin(this.idleT * 0.11)); t.head = Math.sin(this.idleT * 0.5) * 0.04;
-        t.hipsRoll = Math.sin(this.idleT * 0.45) * 0.02;
-        break;
-      case 'walk': case 'run': {
-        const run = clamp((speed - 2.6) / 3.2, 0, 1);
-        const stride = lerp(0.72, 1.25, run);
-        this.phase += (speed * dt * Math.PI) / stride;
-        const s = Math.sin(this.phase), c = Math.cos(this.phase);
-        const amp = lerp(0.5, 0.95, run), kneeAmp = lerp(0.75, 1.55, run);
-        t.legL = [s * amp, Math.max(0, -c) * kneeAmp * (0.55 + 0.45 * Math.max(0, s)) + 0.08, 0];
-        t.legR = [-s * amp, Math.max(0, c) * kneeAmp * (0.55 + 0.45 * Math.max(0, -s)) + 0.08, 0];
-        const armAmp = lerp(0.42, 0.95, run), elbow = lerp(0.3, 1.45, run);
-        t.armL = [s * armAmp, 0.1, elbow + Math.max(0, s) * 0.3];
-        t.armR = [-s * armAmp, 0.1, elbow + Math.max(0, -s) * 0.3];
-        t.hipsY = Math.abs(c) * lerp(0.025, 0.07, run) - 0.02;
-        t.hipsPitch = lerp(0.04, 0.2, run);
-        t.spine = lerp(0.02, 0.08, run); t.spineTwist = s * lerp(0.08, 0.18, run);
-        t.hipsRoll = s * 0.035; t.head = -lerp(0.02, 0.14, run);
-        break;
+  private plantFeet(dt: number, on: boolean): void {
+    const k = 1 - Math.exp(-dt * 8);
+    this.plant += ((on ? 1 : 0) - this.plant) * k;
+    this.slope.x += (this.slopeFwd - this.slope.x) * k;
+    this.slope.y += (this.slopeSide - this.slope.y) * k;
+    if (this.plant < 0.01 || (Math.abs(this.slope.x) < 0.02 && Math.abs(this.slope.y) < 0.02)) return;
+    const bones = this.avatar!.bones;
+    this.root.updateWorldMatrix(true, false);
+    const e = this.root.matrixWorld.elements;
+    LEFT.set(e[0], e[1], e[2]).normalize(); UP.set(e[4], e[5], e[6]).normalize(); FWD.set(e[8], e[9], e[10]).normalize();
+    this.pivot.updateWorldMatrix(false, true);
+    // how far the ground is above or below the root under each foot
+    const rise = [0, 0];
+    ['l', 'r'].forEach((side, i) => {
+      bones.get('foot_' + side)!.getWorldPosition(C);
+      this.root.worldToLocal(C);
+      rise[i] = THREE.MathUtils.clamp(this.slope.x * C.z + this.slope.y * C.x, -0.4, 0.4) * this.plant;
+    });
+    const drop = Math.max(Math.min(rise[0], rise[1], 0), -0.32);
+    this.pivot.position.y += drop;
+    this.pivot.updateWorldMatrix(false, true);
+    TILT.setFromAxisAngle(LEFT, -Math.atan(this.slope.x) * 0.8 * this.plant).premultiply(Q.setFromAxisAngle(FWD, Math.atan(this.slope.y) * 0.8 * this.plant));
+    ['l', 'r'].forEach((side, i) => {
+      const thigh = bones.get('thigh_' + side)!, calf = bones.get('calf_' + side)!, foot = bones.get('foot_' + side)!;
+      const lift = rise[i] - drop;
+      foot.getWorldQuaternion(FOOT);
+      if (lift > 0.004) {
+        thigh.getWorldPosition(A); calf.getWorldPosition(B); foot.getWorldPosition(C);
+        T.copy(C).addScaledVector(UP, lift);
+        const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
+        const d = THREE.MathUtils.clamp(A.distanceTo(T), l1 * 0.35, (l1 + l2) * 0.999);
+        V1.subVectors(A, B).normalize(); V2.subVectors(C, B).normalize();
+        const now = Math.acos(THREE.MathUtils.clamp(V1.dot(V2), -1, 1));
+        const want = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+        N.crossVectors(V1.negate(), V2);
+        if (N.lengthSq() < 1e-5) N.copy(LEFT); else N.normalize();
+        rotateWorld(calf, Q.setFromAxisAngle(N, now - want));      // bend the knee until the leg is the right length
+        calf.updateWorldMatrix(false, true);
+        foot.getWorldPosition(C);
+        V1.subVectors(C, A).normalize(); V2.subVectors(T, A).normalize();
+        rotateWorld(thigh, Q.setFromUnitVectors(V1, V2));          // then swing the leg so the foot lands on the target
+        thigh.updateWorldMatrix(false, true);
       }
-      case 'jump': case 'fall': {
-        const up = clamp(vy / 6, -1, 1);
-        t.legL = [0.55 + up * 0.25, 0.9 - up * 0.3, 0]; t.legR = [-0.1 + up * 0.2, 0.55 - up * 0.2, 0];
-        t.armL = [-0.6 - up * 0.9, 0.5, 0.5]; t.armR = [-0.4 - up * 0.9, 0.55, 0.5];
-        t.spine = -0.06 + up * 0.06; t.hipsPitch = 0.05; t.head = -0.1 * up;
-        break;
-      }
-      case 'swim': {
-        this.phase += dt * (2.6 + speed * 0.9);
-        const p = this.phase, s = Math.sin(p), c = Math.cos(p);
-        t.hipsPitch = 1.28; t.hipsY = -0.02 + Math.sin(p * 2) * 0.015;
-        t.spine = -0.12; t.head = -0.95;
-        t.armL = [-1.7 + s * 1.5, 0.25 + Math.max(0, c) * 0.25, 0.35 + Math.max(0, -c) * 0.9];
-        t.armR = [-1.7 - s * 1.5, 0.25 + Math.max(0, -c) * 0.25, 0.35 + Math.max(0, c) * 0.9];
-        const k = Math.sin(p * 2.6);
-        t.legL = [0.1 + k * 0.32, 0.2 + Math.max(0, k) * 0.35, 0]; t.legR = [0.1 - k * 0.32, 0.2 + Math.max(0, -k) * 0.35, 0];
-        t.hipsRoll = s * 0.16; t.spineTwist = -s * 0.12;
-        blend = 9;
-        break;
-      }
-      case 'tread': {
-        const p = time * 3.2, s = Math.sin(p), c = Math.cos(p);
-        t.hipsPitch = 0.12; t.hipsY = Math.sin(time * 2.1) * 0.02;
-        t.armL = [-0.5 + c * 0.2, 1.05 + s * 0.3, 0.6 + s * 0.25]; t.armR = [-0.5 - c * 0.2, 1.05 - s * 0.3, 0.6 - s * 0.25];
-        t.legL = [0.35 + s * 0.4, 0.7 - s * 0.35, 0.1]; t.legR = [0.35 - s * 0.4, 0.7 + s * 0.35, 0.1];
-        t.head = -0.12;
-        blend = 9;
-        break;
-      }
-      case 'climb': case 'wall': {
-        // hand over hand: opposite hand and foot reach up together
-        this.phase += dt * speed * 4.2;
-        const s = Math.sin(this.phase), c = Math.cos(this.phase);
-        const wide = anim === 'wall' ? 0.5 : 0.22;
-        t.hipsPitch = anim === 'wall' ? 0.05 : 0.12; t.spine = 0.1; t.head = -0.45; t.hipsRoll = s * 0.06; t.spineTwist = s * 0.1;
-        t.armL = [-2.0 - s * 0.55, wide, 1.0 + s * 0.45]; t.armR = [-2.0 + s * 0.55, wide, 1.0 - s * 0.45];
-        t.legL = [0.95 - s * 0.45, 1.5 - s * 0.5, 0.45 + wide * 0.5]; t.legR = [0.95 + s * 0.45, 1.5 + s * 0.5, 0.45 + wide * 0.5];
-        t.hipsY = Math.abs(c) * 0.02;
-        break;
-      }
-      case 'sit':
-        t.hipsY = -0.5; t.hipsPitch = -0.22; t.spine = 0.2 + breathe * 0.01; t.head = 0.05 + Math.sin(this.idleT * 0.5) * 0.05;
-        t.headYaw = Math.sin(this.idleT * 0.3) * 0.3;
-        t.legL = [1.42, 0.5, 0.12]; t.legR = [1.2, 0.12, 0.16];
-        t.armL = [0.75, 0.3, 0.05]; t.armR = [0.75, 0.3, 0.05];
-        break;
-      case 'lie':
-        t.hipsY = -0.52; t.hipsPitch = -1.5; t.spine = 0.02 + breathe * 0.012; t.head = 0.12;
-        t.legL = [0.85 + Math.sin(this.idleT * 0.6) * 0.05, 1.5, 0.1]; t.legR = [0.02, 0.05, 0.12];
-        t.armL = [-2.95, 0.75, 2.25]; t.armR = [-2.95, 0.75, 2.25];
-        face = 'closed';
-        break;
-      case 'lounge':
-        t.hipsY = -0.2; t.hipsPitch = -0.95; t.spine = 0.05 + breathe * 0.012; t.head = 0.35;
-        t.legL = [0.7, 0.35, 0.08]; t.legR = [0.95, 1.0, 0.08];
-        t.armL = [-2.9, 0.75, 2.25]; t.armR = [0.25, 0.3, 0.35];
-        face = 'closed';
-        break;
-      case 'wave': {
-        const w = Math.sin(time * 9);
-        t.spine = -0.03; t.hipsRoll = 0.03; t.head = -0.05; t.headYaw = 0.1;
-        t.armR = [-0.2, 2.35 + w * 0.3, 0.55 + w * 0.2]; t.armL = [0.05, 0.14, 0.2];
-        face = 'happy';
-        break;
-      }
-      case 'dance': {
-        const p = time * 6.4, s = Math.sin(p), c = Math.cos(p), h = Math.sin(p * 0.5);
-        t.hipsY = -0.03 + Math.abs(s) * 0.05; t.hipsRoll = h * 0.16; t.spineTwist = h * 0.35; t.spine = 0.04; t.head = -0.06; t.headYaw = -h * 0.25;
-        t.armL = [-1.2 + h * 1.1, 0.7 + c * 0.25, 1.1 + s * 0.4]; t.armR = [-1.2 - h * 1.1, 0.7 - c * 0.25, 1.1 - s * 0.4];
-        t.legL = [0.15 + Math.max(0, h) * 0.55, Math.max(0, h) * 1.0 + 0.12, 0.12]; t.legR = [0.15 + Math.max(0, -h) * 0.55, Math.max(0, -h) * 1.0 + 0.12, 0.12];
-        face = 'happy';
-        break;
-      }
-      case 'cheer': {
-        const b = Math.abs(Math.sin(time * 7));
-        t.hipsY = b * 0.07 - 0.02; t.spine = -0.08; t.head = -0.2;
-        t.armL = [-2.75, 0.45 + b * 0.15, 0.25]; t.armR = [-2.75, 0.45 + b * 0.15, 0.25];
-        t.legL = [0.05, 0.25 - b * 0.2, 0.08]; t.legR = [0.05, 0.25 - b * 0.2, 0.08];
-        face = 'happy';
-        break;
-      }
-      case 'pick':
-        t.spine = -0.1; t.head = -0.5;
-        t.armL = [-2.85, 0.2, 0.25 + Math.sin(time * 14) * 0.15]; t.armR = [-2.7, 0.2, 0.35 - Math.sin(time * 14) * 0.15];
-        t.legL = [0.9, 1.5, 0.5]; t.legR = [0.9, 1.5, 0.5];
-        break;
-    }
+      // the sole lies along the slope
+      foot.parent!.getWorldQuaternion(PQ);
+      foot.quaternion.copy(PQ.invert()).multiply(TILT).multiply(FOOT);
+    });
+  }
 
-    // critically damped blend towards the target pose
-    const k = 1 - Math.exp(-dt * blend);
-    const P = this.pose;
-    const Lr = (a: number, b: number) => a + (b - a) * k;
-    P.hipsY = Lr(P.hipsY, t.hipsY); P.hipsPitch = Lr(P.hipsPitch, t.hipsPitch); P.hipsRoll = Lr(P.hipsRoll, t.hipsRoll);
-    P.spine = Lr(P.spine, t.spine); P.spineTwist = Lr(P.spineTwist, t.spineTwist); P.head = Lr(P.head, t.head); P.headYaw = Lr(P.headYaw, t.headYaw);
-    for (let i = 0; i < 3; i++) {
-      P.armL[i] = Lr(P.armL[i], t.armL[i]); P.armR[i] = Lr(P.armR[i], t.armR[i]);
-      P.legL[i] = Lr(P.legL[i], t.legL[i]); P.legR[i] = Lr(P.legR[i], t.legR[i]);
-    }
+  /** Play a clip once on top of the current state (e.g. 'take', 'throw', 'eat', 'harvest'). Returns its length in seconds, 0 if unknown. */
+  playOnce(name: string, speed = 1): number { return this.animator?.playOnce(name, speed) ?? 0; }
 
-    this.hips.position.y = 0.62 + P.hipsY;
-    this.hips.rotation.set(P.hipsPitch, 0, P.hipsRoll);
-    this.spine.rotation.set(P.spine, P.spineTwist, -P.hipsRoll * 0.6);
-    this.head.rotation.set(P.head, P.headYaw - P.spineTwist * 0.7, 0);
-    const arm = (i: number, a: [number, number, number], side: number) => {
-      this.arms[i].shoulder.rotation.set(a[0], 0, a[1] * side);
-      this.arms[i].elbow.rotation.set(-a[2], 0, 0);
-    };
-    arm(0, P.armL, -1); arm(1, P.armR, 1);
-    const leg = (i: number, l: [number, number, number], side: number) => {
-      this.legs[i].hip.rotation.set(-l[0], 0, l[2] * side);
-      this.legs[i].knee.rotation.x = l[1];
-    };
-    leg(0, P.legL, -1); leg(1, P.legR, 1);
-    this.plantFeet(anim === 'idle' || anim === 'walk' || anim === 'run' ? 1 : 0, dt);
+  /** Length in seconds of a clip, 0 if unknown or not loaded yet. */
+  duration(name: string): number { return this.animator?.duration(name) ?? 0; }
 
-    // eyes: closed for sleepy poses, squeezed for happy ones, otherwise blink now and then
-    this.blink -= dt;
-    if (this.blink < 0) this.blink = 2 + Math.random() * 3.5;
-    const lid = face === 'closed' ? 0.15 : face === 'happy' ? 0.45 : this.blink < 0.1 ? 0.15 : 1.35;
-    for (const e of this.eyes) e.scale.y = lid;
+  /** Parent an object to a bone (hand-held items, backpacks...). Survives outfit and body changes. */
+  attach(obj: THREE.Object3D, where: AttachPoint): void {
+    const bone = this.avatar?.bones.get(ATTACH[where]);
+    if (!bone) { this.pending.push({ obj, where }); return; }
+    bone.add(obj);
+    this.attached.push({ obj, where });
+  }
+
+  detach(obj: THREE.Object3D): void {
+    obj.removeFromParent();
+    this.attached = this.attached.filter((a) => a.obj !== obj);
+    this.pending = this.pending.filter((a) => a.obj !== obj);
   }
 }

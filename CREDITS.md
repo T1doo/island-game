@@ -12,7 +12,9 @@
 | 海岛地形、地表混合图、区域图、植被分布、小地图 | `tools/terrain/bake.mjs` 程序化生成 |
 | 椰树、阔叶树、香蕉树、灌木丛的造型，茅草屋、观景亭、沙滩吧台、码头小屋，栈桥、小船、山洞口、篝火、躺椅、遮阳伞、冲浪板、路牌等 | `tools/blender/build_all.py`、`tools/blender/buildings.py` 用 Blender Python 脚本生成（表面材质用下面的实拍贴图） |
 | 水面法线、泡沫、噪声、焦散等贴图 | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
-| 角色模型与动画 | `src/player/` 用代码搭建和驱动 |
+| 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
+| 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
+| 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
 
 ### Poly Haven 模型（[polyhaven.com](https://polyhaven.com/)，CC0）
 
@@ -78,6 +80,15 @@
 | [LeafSet018](https://ambientcg.com/view?id=LeafSet018) | Lennart Demes（ambientCG） | 树叶图集：阔叶 | CC0 |
 | [LeafSet004](https://ambientcg.com/view?id=LeafSet004) | Lennart Demes（ambientCG） | 树叶图集：深色小叶 | CC0 |
 | [LeafSet023](https://ambientcg.com/view?id=LeafSet023) | Lennart Demes（ambientCG） | 树叶图集：开花枝 | CC0 |
+
+### 角色素材（[Quaternius](https://quaternius.com)，CC0）
+
+| 内容 | 素材包 | 作者 | 许可 |
+| --- | --- | --- | --- |
+| 角色身体、脸、眼睛、头发、胡子（模型与贴图，经过重新拟合、压缩和调色） | [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html)（Standard 版） | [Quaternius](https://quaternius.com) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| 行走、奔跑、跳跃、游泳、跳舞等动作（重新打包为 `anims.bin`） | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 与 [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html)（Standard 版） | [Quaternius](https://quaternius.com) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+原始素材不放进仓库，用 `python tools/characters/fetch_sources.py` 下载到 `tools/characters/.cache`。
 
 以后引入新的外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
 

@@ -42,7 +42,7 @@ npm run build    # 生产构建，输出到 dist/
 src/
   core/      资源加载、输入
   game/      主循环，把所有系统接在一起
-  player/    角色模型与动画、角色控制器、第三人称镜头
+  player/    角色控制器、第三人称镜头；player/character/ 是角色模型、换装、动画和换装面板
   render/    共享 uniform、植物和岩石材质、后期处理
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、小地图、区域提示
@@ -52,11 +52,12 @@ tools/
   blender/   用无界面 Blender（bpy）脚本生成树木、建筑和道具的造型，导出 props.glb
   textures/  生成水面、泡沫等程序化贴图，以及用实拍叶片拼树叶图集
   assets/    下载 CC0 素材（Poly Haven、ambientCG），减面、压缩后打包成游戏用的模型和贴图
+  characters/ 角色流水线：裁剪服装、生成角色贴图、打包动作、预览页
   shots/     无界面浏览器截图工具，用来检查画面
   audio/     下载并处理 CC0 音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音
 public/
   data/      烘焙出的地形数据
-  models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）
+  models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
   textures/  贴图，terrain/ 下是 9 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
@@ -84,6 +85,18 @@ for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch
 python tools/textures/make_leaf_atlas.py      # 树叶图集 → public/textures/leaves2.webp（需要 numpy pillow scipy）
 ```
 
+角色用的是 CC0 素材（见 CREDITS.md），原始文件不进仓库，重新生成时先下载：
+
+```bash
+python tools/characters/fetch_sources.py      # 下载素材到 tools/characters/.cache
+python tools/characters/build_characters.py   # 身体、头发、服装、配饰 → public/models/characters/*.glb
+python tools/characters/make_textures.py      # 皮肤、头发、布料印花等贴图 → public/models/characters/tex/
+python tools/characters/make_anims.py         # 动作包 → public/models/characters/anims.bin
+node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
+```
+
+不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
+
 截图检查（需要先 `npm run dev`，并装有 Chrome）：
 
 ```bash
@@ -96,4 +109,4 @@ node tools/shots/shoot.mjs bay "pos=-20,205&yaw=0.9&pitch=0.15&dist=6&nohud=1&fr
 
 ## 素材与许可
 
-地形、树木造型、建筑和角色是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，以及岩石、林下植物和小道具来自 Poly Haven 与 ambientCG 的 CC0（公共领域）素材。逐项清单见 [CREDITS.md](CREDITS.md)。
+地形、树木造型、建筑和服装是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，岩石、林下植物和小道具来自 Poly Haven 与 ambientCG，角色身体和动作来自 Quaternius，音频来自 Freesound 与 OpenGameArt，全部是 CC0（公共领域）素材。逐项清单见 [CREDITS.md](CREDITS.md)。
