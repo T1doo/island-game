@@ -481,7 +481,7 @@ export class Player {
         }
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
-        this.anim = 'wall';
+        this.anim = lunging && this.character.duration('lunge') > 0 ? 'lunge' : 'wall';      // the push up the face has its own movement
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);

@@ -7,7 +7,7 @@ export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
-  | 'peel' | 'bite' | 'crack' | 'drink' | 'toss'
+  | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
   | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
 
 interface StateDef {
@@ -23,7 +23,7 @@ const STATES: Record<string, StateDef> = {
   jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
   swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
   tread: { clip: 'tread', fade: 0.4, lift: 1.05 },
-  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 },
+  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
   chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
@@ -37,6 +37,8 @@ const STATES: Record<string, StateDef> = {
 const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
+/** states that are one movement, not a loop: they start from their first frame every time they are asked for */
+const RESTART = new Set(['lunge']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
@@ -149,6 +151,7 @@ export class Animator {
 
     // sitting and lying down go through a proper movement, and so does getting up again
     if (anim !== this.prev) {
+      if (RESTART.has(anim)) { const a = this.action(anim); if (a) { a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
       if (ENTER[anim] && UPRIGHT.has(this.prev)) this.playOnce(ENTER[anim], 1, 0.12);
       else if (EXIT[this.prev] && UPRIGHT.has(anim)) this.playOnce(EXIT[this.prev], 1, 0.2);
       else if (this.once && (ENTER[this.prev] === this.once.name || EXIT[this.prev] === this.once.name)) this.once = null;
@@ -194,7 +197,7 @@ export class Animator {
       const target = want.get(name) ?? 0;
       let w = this.weight.get(name) ?? 0;
       if (target > 0 && w === 0) {
-        if (!(this.once && this.once.name === name)) { a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; }
+        if (!(this.once && this.once.name === name) && !RESTART.has(name)) { a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; }
         a.play();
       }
       w += (target - w) * k;
