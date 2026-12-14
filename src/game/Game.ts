@@ -254,6 +254,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
+    G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
     G.uUnderwater.value = cam.y < this.world.waterAt(cam.x, cam.z, this.time) - 0.02 ? 1 : 0;
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 

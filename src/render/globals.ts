@@ -26,6 +26,8 @@ export const G = {
   uWorldSize: { value: 1600 },
   uHeightN: { value: 1025 },
   uUnderwater: { value: 0 },
+  /** the player's chest: buildings open a see-through hole between the camera and this point */
+  uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
 };
 
 /** GLSL declarations + helpers matching G. */
