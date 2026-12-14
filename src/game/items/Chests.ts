@@ -89,8 +89,8 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const [x, z] = settle(w, lm.clearing.x + 18, lm.clearing.z - 20, 3); return { x, z, yaw: facing(x, z, lm.clearing.x, lm.clearing.z) }; } },
   { id: 'pool', place: '瀑布潭的岸边', loot: [['piton', 8], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
-  { id: 'fall', place: '瀑布顶上的溪边', loot: [['gloves', 1], ['coin', 20]],
-    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x - f.dirX * 12 + f.dirZ * 6.5, f.z - f.dirZ * 12 - f.dirX * 6.5, 2); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
+  { id: 'fall', place: '瀑布旁高处的山肩上', loot: [['gloves', 1], ['coin', 20]],
+    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x + f.dirX * 3.9 + f.dirZ * 17.9, f.z + f.dirZ * 3.9 - f.dirX * 17.9, 3); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
   { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['parrot', 1], ['coin', 15]],
@@ -159,9 +159,16 @@ export class Chests {
     };
     for (const def of CHESTS) {
       const s = def.at(world, world.meta.landmarks);
-      const y = s.y ?? world.heightAt(s.x, s.z) - 0.03;
+      // on a slope the chest leans with the ground (up to 14 degrees) and is dug in a little for the rest, so no corner hangs in the air
       const root = new THREE.Group();
-      root.position.set(s.x, y, s.z); root.rotation.y = s.yaw; root.scale.setScalar(0.92);
+      let y = s.y ?? 0;
+      root.rotation.y = s.yaw;
+      if (s.y === undefined) {
+        const n = world.normalAt(s.x, s.z, new THREE.Vector3()), slope = Math.acos(THREE.MathUtils.clamp(n.y, -1, 1)), lean = Math.min(slope, 0.245);
+        if (slope > 0.01) root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(n.z, 0, -n.x).normalize(), lean));
+        y = world.heightAt(s.x, s.z) - 0.03 - 0.22 * Math.tan(slope - lean);
+      }
+      root.position.set(s.x, y, s.z); root.scale.setScalar(0.92);
       build(body, root);
       const lid = new THREE.Group();
       lid.position.set(0, 0.4222, -0.2571);
@@ -184,6 +191,7 @@ export class Chests {
           void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float a = uAlpha * edge * (1.0 - vY) * (1.0 - vY) * smoothstep(0.0, 0.03, vY); gl_FragColor = vec4(vec3(1.0, 0.8, 0.36) * a, a); }`,
       }));
       shaft.visible = false; shaft.frustumCulled = false;
+      shaft.quaternion.copy(root.quaternion).invert();                 // the light shaft stays upright
       root.add(shaft);
       this.group.add(root);
       world.addCollider(s.x, s.z, 0.52);
