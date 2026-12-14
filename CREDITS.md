@@ -22,13 +22,9 @@
 
 | 素材 | 作者 | 用途 | 许可 |
 | --- | --- | --- | --- |
-| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 小、中、大号岩石 | CC0 |
+| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 小、中、大号岩石，山坡上的半埋巨石 | CC0 |
 | [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | 中、大号岩石 | CC0 |
 | [Boulder 01](https://polyhaven.com/a/boulder_01) | Rico Cilliers | 巨石 | CC0 |
-| [Rock Face 01](https://polyhaven.com/a/rock_face_01) | Dario Barresi | 崖壁岩块 | CC0 |
-| [Rock Face 02](https://polyhaven.com/a/rock_face_02) | Dario Barresi, Rico Cilliers | 崖壁岩块 | CC0 |
-| [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) | Jenelle van Heerden, Rico Cilliers | 崖壁岩块 | CC0 |
-| [Mountainside](https://polyhaven.com/a/mountainside) | Dario Barresi, Rico Cilliers | 崖壁岩块 | CC0 |
 | [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | 蕨类 | CC0 |
 | [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
 | [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |

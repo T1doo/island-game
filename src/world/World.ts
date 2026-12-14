@@ -53,7 +53,27 @@ export class World {
     this.auxTex = mk(assets.aux);
   }
 
+  /**
+   * Set once the rocks are placed. From then on boulders count as ground: the player walks over the low ones and
+   * climbs the steep sides of the big ones exactly as on a cliff, instead of being stopped by an invisible wall.
+   */
+  rocksAreGround = false;
+
+  /** The ground the game plays on: the terrain, plus the tops of big rocks once they are in place. */
   heightAt(x: number, z: number): number {
+    let g = this.terrainAt(x, z);
+    if (!this.rocksAreGround) return g;
+    const list = this.solidGrid.get(this.key(x, z));
+    if (list) for (const s of list) {
+      if (!s.shape.ground) continue;
+      const top = this.topOf(s, x, z);
+      if (top > g) g = top;
+    }
+    return g;
+  }
+
+  /** The bare heightfield, without rocks. */
+  terrainAt(x: number, z: number): number {
     const n = this.n;
     let fx = (x + this.half) / this.cell, fz = (z + this.half) / this.cell;
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;

@@ -14,6 +14,7 @@ export interface SolidShape {
   h: Float32Array;      // top height per node in model space, -Infinity where there is nothing
   radius: number;       // footprint radius around the model origin
   camera: boolean;      // the camera should stay above this shape too
+  ground?: boolean;     // big rocks: part of the ground the player walks and climbs on (see World.heightAt)
 }
 
 export interface ShapeOptions {
@@ -110,6 +111,8 @@ export function registerVegetationSolids(world: World, assets: GameAssets, types
     else if (kinds.size === 1 && kinds.has('solid')) shape = buildShape(parts, { kinds: ['solid'] });       // driftwood and other low clutter
     if (!shape) continue;
     if (shape.radius < 1) shape.camera = false;
+    else if (kinds.has('rock')) shape.ground = true;
     for (let k = 0; k < list.length; k += 6) world.addSolid(shape, list[k], list[k + 1], list[k + 2], list[k + 3], list[k + 4], list[k + 4] * list[k + 5]);
   }
+  world.rocksAreGround = true;
 }

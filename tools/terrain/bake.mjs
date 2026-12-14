@@ -503,6 +503,250 @@ scatter('branch', 40000, (f) => (f.jungle * 0.3 + f.palm * 0.14) * smoothstep(0.
 scatter('conch', 9000, (f) => smoothstep(0.15, 0.4, f.c / f.bw) * smoothstep(0.9, 0.6, f.c / f.bw) * 0.5 * smoothstep(10, 24, f.bw), sc(0.8, 1.5), 'tiny');
 console.timeEnd('veg');
 
+// ---------------------------------------------------------------- rocks and trees settle in
+// (run after the scatter and after the last terrain carve, with its own random stream, so nothing else on the
+// island moves.) Rocks and big trees are kept to ground that can carry them, and every big rock gets growth
+// around its foot: ferns and broad leaves against the uphill side, now and then a bush, so the stone looks grown
+// in, not dropped.
+/** How much the ground rises and falls around a footprint of radius r. */
+function footing(x, z, r) {
+  let lo = 1e9, hi = -1e9;
+  for (let a = 0; a < 8; a++) { const h = hAt(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  return hi - lo;
+}
+function settleIn() {
+  const r3 = mulberry32(7331);
+  // Boulders bedded in the steep faces never sat right: whatever the stone, a lump on a wall reads as stuck on.
+  // The faces stay clean, and rocks are kept to ground that can carry them.
+  const C = VEG.cliff.items;
+  VEG.cliff.items = [];
+  const dropped = {};
+  for (const [type, r, maxDrop] of [['rockC', 2.6, 1.5], ['rockB', 1.1, 0.95], ['rockA', 0.45, 0.42]]) {
+    const src = VEG[type].items, out = [];
+    for (let i = 0; i < src.length; i += 4) {
+      const byPool = Math.hypot(src[i] - POOL.x, src[i + 1] - POOL.z) < POOL.r + 12;      // the hand-set stones of the outlet
+      // (two rings: a rock on a knife-edge ridge or a saddle has level ground under its middle and nothing beyond)
+      if (!byPool && hAt(src[i], src[i + 1]) > 1 && (footing(src[i], src[i + 1], r * src[i + 3]) > maxDrop * src[i + 3] || footing(src[i], src[i + 1], r * src[i + 3] * 1.8) > maxDrop * src[i + 3] * 1.7)) continue;
+      out.push(src[i], src[i + 1], src[i + 2], src[i + 3]);
+    }
+    dropped[type] = (src.length - out.length) / 4;
+    VEG[type].items = out;
+  }
+  // a tree whose root flare would hang over a gully edge or a gorge wall does not grow there
+  for (const [type, r, maxDrop] of [['treeC', 2.0, 2.6], ['treeA', 0.9, 1.5], ['treeB', 0.85, 1.5], ['palm', 0.5, 1.0], ['palmB', 0.5, 1.0]]) {
+    const src = VEG[type].items, out = [];
+    for (let i = 0; i < src.length; i += 4) {
+      if (footing(src[i], src[i + 1], r * src[i + 3]) > maxDrop * src[i + 3]) continue;
+      out.push(src[i], src[i + 1], src[i + 2], src[i + 3]);
+    }
+    dropped[type] = (src.length - out.length) / 4;
+    VEG[type].items = out;
+  }
+  const dress = (items, reach, nMin, nMax, bushP) => {
+    for (let i = 0; i < items.length; i += 4) {
+      const x = items[i], z = items[i + 1], scl = items[i + 3], f = fields(x, z);
+      const n = nMin + Math.floor(r3() * (nMax - nMin + 1)), bush = r3() < bushP, a0 = r3() * 6.28;
+      if (f.h < 2.2 || f.h > 135 || f.ci < 3) continue;       // beaches, sea rocks and the bare summit stay bare
+      // uphill direction: plants gather where soil collects behind the rock
+      const e = CELL * 1.5, gx = hAt(x + e, z) - hAt(x - e, z), gz = hAt(x, z + e) - hAt(x, z - e), gl = Math.hypot(gx, gz);
+      for (let k = 0; k < n; k++) {
+        let a = a0 + (k / n) * 6.28 + (r3() - 0.5) * 0.9;
+        if (gl > e * 0.5 && r3() < 0.7) a = Math.atan2(gz, gx) + (r3() - 0.5) * 2.6;
+        const d = reach * scl * (0.82 + r3() * 0.35), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        const g = fields(px, pz), type = r3() < 0.6 ? 'fern' : 'tropic', s = 0.8 + r3() * 0.7;
+        if (pathMask[g.k] > 0.02 || riverDist[g.k] < 1.2 || g.sl > 0.75) continue;
+        VEG[type].items.push(px, pz, r3() * 6.28, s);
+      }
+      if (bush) {
+        const a = gl > e * 0.5 ? Math.atan2(gz, gx) + (r3() - 0.5) * 1.6 : r3() * 6.28, d = reach * scl * 1.05, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, g = fields(px, pz);
+        if (pathMask[g.k] <= 0.02 && riverDist[g.k] > 2 && g.sl < 0.6) VEG.bush.items.push(px, pz, r3() * 6.28, 0.7 + r3() * 0.5);
+      }
+    }
+  };
+  dress(VEG.rockC.items, 3.0, 3, 6, 0.6);
+  dress(VEG.rockB.items, 1.25, 1, 3, 0.12);
+  console.log('outcrops removed', C.length / 4, 'rocks on bad footing removed', JSON.stringify(dropped));
+}
+
+// ---------------------------------------------------------------- pool outlet and river banks
+// (after the scatter, like the cascade below.) The river used to start inside the pool, half a metre under its
+// surface, and drain away through a notch, so the pool's water hung in the air above it. Now the pool ends at a
+// rock sill on its rim and the water tumbles down a short chute to the old river bed. Along the rest of the river
+// the bank is made up wherever the hillside dips below the water, so the surface never lies on top of the grass.
+{
+  const dPool = (p) => Math.hypot(p.x - POOL.x, p.z - POOL.z);
+  const SILL_IN = POOL.r - 3, SILL_OUT = POOL.r + 1.5, FOOT = POOL.r + 9;
+  // finer samples through the outlet
+  const fine = [];
+  for (let k = 0; k < river.length; k++) {
+    const a = river[k], b = river[k + 1];
+    fine.push(a);
+    if (b && dPool(a) < FOOT + 4) fine.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, s: (a.s + b.s) / 2, y: (a.y + b.y) / 2, w: (a.w + b.w) / 2 });
+  }
+  river = fine.filter((p) => dPool(p) >= SILL_IN);
+  const foot = river.find((p) => dPool(p) >= FOOT), sillY = POOL.level - 0.07;
+  for (const p of river) {
+    const d = dPool(p);
+    if (d > FOOT) break;
+    p.outlet = true;
+    if (d <= SILL_OUT) { p.y = sillY; p.w = lerp(6.5, 3.4, smoothstep(SILL_IN, SILL_OUT, d)); p.depth = 0.32; }
+    else { const t = (d - SILL_OUT) / (FOOT - SILL_OUT); p.y = lerp(sillY, foot.y, t ** 1.15); p.w = lerp(3.4, foot.w, t); p.depth = 0.3; }
+  }
+  alongPath(river, 9, (i, j, d, p) => {
+    if (p.y < 0.5) return;
+    const k = idx(i, j), half = p.w / 2, dd = d - half, x = wx(i), z = wz(j);
+    const fromPool = Math.hypot(x - POOL.x, z - POOL.z);
+    if (p.outlet) {
+      if (fromPool < POOL.r - 1.5) return;                                    // the basin itself keeps its depth
+      if (dd < 0) H[k] = Math.max(H[k], p.y - p.depth * (1 - (d / half) ** 2));  // fill the old notch up to the sill and the chute
+      else if (dd < 5) H[k] = Math.max(H[k], p.y + 0.12 + Math.min(dd, 1.3) * 0.5 - Math.max(0, dd - 3) * 0.3);
+    } else if (dd > 0 && dd < 2.6 && fromPool > POOL.r + 4) H[k] = Math.max(H[k], p.y + 0.14 + Math.min(dd, 1) * 0.4);
+  });
+  // boulders the water squeezes between at the sill, and a few in the chute
+  const r3o = mulberry32(5521);
+  const sill = river.findIndex((p) => dPool(p) >= SILL_OUT - 0.5), dirAt = (k) => { const a = river[Math.max(0, k - 1)], b = river[k + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return [(b.x - a.x) / l, (b.z - a.z) / l]; };
+  const [tx, tz] = dirAt(sill), ps = river[sill];
+  for (const [al, ac, sc, type] of [[0, 3.1, 1.25, 'rockB'], [0.4, -3.0, 1.1, 'rockB'], [2.5, 2.2, 1.4, 'rockA'], [4.0, -1.8, 1.2, 'rockA'], [5.5, 0.6, 1.0, 'rockA'], [1.2, 0.3, 0.9, 'rockA']])
+    VEG[type].items.push(ps.x + tx * al - tz * ac, ps.z + tz * al + tx * ac, r3o() * 6.28, sc);
+}
+
+// ---------------------------------------------------------------- cascade above the waterfall
+// Shaped after the scatter, and only ever lowering the ground, so the planting on the rest of the island is
+// not reshuffled. The stream that feeds the fall becomes a spring pool under a pile of boulders, quiet pools
+// joined by short white chutes, and a brim pool that spills over the lip. `y` is the bank line: the water
+// surface sits just above it, as for the river.
+const BRIM = 10, CHUTE = 3, POOL_RUN = 9, HEAD = 2.5, PERIOD = CHUTE + POOL_RUN;
+let CASC_STEPS = 0;
+const cascade = (() => {
+  const pts = resample(upperCtl, 0.75);
+  const L = pts[pts.length - 1].s, Lold = upper[upper.length - 1].s;
+  const bedAt = (u) => {   // the old smooth bed, u metres upstream of the lip
+    const so = clamp((L - u) / L, 0, 1) * Lold;
+    let k = 0; while (k < upper.length - 2 && upper[k + 1].s < so) k++;
+    const a = upper[k], b = upper[k + 1];
+    return lerp(a.y, b.y, clamp((so - a.s) / Math.max(1e-6, b.s - a.s), 0, 1));
+  };
+  const period = PERIOD, steps = CASC_STEPS = Math.floor((L - BRIM - HEAD) / period), U0 = BRIM + period * steps;
+  const level = (i) => (i < 0 ? FALL.top : bedAt(BRIM + CHUTE + period * i));   // pool i, counted upstream from the brim
+  const out = [];
+  for (const p of pts) {
+    const u = L - p.s;
+    if (u > U0 + HEAD + 0.01) continue;                              // above the spring the old bed stays as a dry gully
+    let y, w, depth;
+    if (u > U0) {
+      // the spring itself: a rill that comes out from under the boulders and runs down the back wall into the first pool
+      const t = (u - U0) / HEAD;
+      y = lerp(level(steps - 1) + 0.012 * POOL_RUN, bedAt(U0 + HEAD), t ** 0.8); w = 1.3; depth = 0.2;
+    } else if (u < BRIM) {
+      const t = u / BRIM;
+      y = FALL.top + 0.012 * u; depth = 0.85 * Math.sin(Math.PI * clamp(t * 0.9 + 0.1, 0, 1)) + 0.3;
+      w = Math.min(lerp(3.2, 7.4, smoothstep(0.02, 0.4, t)), lerp(7.4, 2.3, smoothstep(0.62, 1, t)));
+    } else {
+      const i = Math.floor((u - BRIM) / period), v = u - BRIM - i * period;
+      if (v < CHUTE) { const t = v / CHUTE; y = lerp(level(i - 1) + 0.012 * (i ? POOL_RUN : BRIM), level(i), t ** 1.25); w = 2.3; depth = 0.28; }
+      else {
+        const t = (v - CHUTE) / POOL_RUN, last = i === steps - 1;
+        y = level(i) + 0.012 * (v - CHUTE); depth = 0.25 + 0.75 * Math.sin(Math.PI * t) ** 0.7;
+        const wide = last ? 6.4 : 4.6 + 1.1 * noise.simplex(i * 3.7, 2.2);
+        w = last && t > 0.5 ? wide * Math.sqrt(Math.max(0.04, 1 - ((t - 0.5) / 0.5) ** 2)) : lerp(2.3, wide, Math.sin(Math.PI * clamp(t, 0, 1)) ** 0.6);
+      }
+    }
+    out.push({ x: p.x, z: p.z, s: p.s, u, y, w, depth });
+  }
+  return out;
+})();
+const cascDist = new Float32Array(N * N).fill(99);
+{
+  const upstream = (x, z) => (x - FALL.x) * lipDir.x + (z - FALL.z) * lipDir.z;
+  alongPath(cascade, 16, (i, j, d, p) => {
+    const half = p.w / 2, k = idx(i, j), dd = d - half;
+    cascDist[k] = dd;
+    // rock ledges beside the water, easing into the old valley sides
+    const allowed = dd < 0 ? p.y - p.depth * (1 - (d / half) ** 2) : p.y + Math.min(dd, 1.6) * 1.5 + Math.max(0, dd - 1.6) * 0.75;
+    H[k] = smin(H[k], allowed, 0.45);
+    // a low rim wherever the hillside falls away, so no pool hangs in the air
+    if (dd > 0 && dd < 3.2 && upstream(wx(i), wz(j)) > 1.2) H[k] = Math.max(H[k], p.y + 0.12 + Math.min(dd, 1.2) * 0.5);
+  });
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const hl = H[idx(Math.max(0, i - 1), j)], hr = H[idx(Math.min(N - 1, i + 1), j)];
+    const hd = H[idx(i, Math.max(0, j - 1))], hu = H[idx(i, Math.min(N - 1, j + 1))];
+    const nx = (hl - hr) / (2 * CELL), nz = (hd - hu) / (2 * CELL);
+    slope[idx(i, j)] = 1 - 1 / Math.sqrt(nx * nx + 1 + nz * nz);
+    riverDist[idx(i, j)] = Math.min(riverDist[idx(i, j)], cascDist[idx(i, j)]);
+  }
+  // plants that now stand in the water or on the ledges go; small ones may stay close
+  const keepOut = { treeA: 3, treeB: 3, treeC: 3.5, palm: 3, palmB: 3, banana: 2, bush: 1.6, flowerBush: 1.6, shrub: 1.6, sapling: 2, rockC: 2, cliff: 3, stump: 1.5, log: 2.5 };
+  for (const [type, v] of Object.entries(VEG)) {
+    const clear = keepOut[type] ?? 0.5, it = v.items, kept = [];
+    for (let k = 0; k < it.length; k += 4) {
+      const c = cascDist[idx(Math.round(clamp(gi(it[k]), 0, N - 1)), Math.round(clamp(gi(it[k + 1]), 0, N - 1)))];
+      if (c >= clear) kept.push(it[k], it[k + 1], it[k + 2], it[k + 3]);
+    }
+    v.items = kept;
+  }
+  settleIn();
+  // boulders: flanking the lip, at the head of every chute, and piled over the spring
+  const r2 = mulberry32(9917);
+  let unsteady = 0;
+  const rock = (type, x, z, scale, edge = 0.02) => {
+    const rot = r2() * Math.PI * 2;
+    // the summit trail passes the head of the gully: nothing is dropped on it
+    const reach = (type === 'rockC' ? 3 : type === 'rockB' ? 1.5 : 0.5) * (edge > 0.02 ? 0.6 : 1);
+    for (const [dx, dz] of [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]]) if (pathMask[idx(Math.round(clamp(gi(x + dx), 0, N - 1)), Math.round(clamp(gi(z + dz), 0, N - 1)))] > edge) { console.log('  skipped', type, 'on the trail at', x.toFixed(1), z.toFixed(1)); return; }
+    // nor on a wall of the gorge, where it would only cling and overhang
+    const drop = footing(x, z, (type === 'rockC' ? 2.6 : type === 'rockB' ? 1.1 : 0.45) * scale);
+    if (drop > (type === 'rockC' ? 2.2 : type === 'rockB' ? 1.7 : 0.95) * scale) { unsteady++; return; }
+    VEG[type].items.push(x, z, rot, scale);
+  };
+  const frame = (k) => {
+    const a = cascade[Math.max(0, k - 1)], b = cascade[Math.min(cascade.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { tx: (b.x - a.x) / l, tz: (b.z - a.z) / l };
+  };
+  const at = (k, along, across) => { const p = cascade[k], f = frame(k); return [p.x + f.tx * along - f.tz * across, p.z + f.tz * along + f.tx * across]; };
+  const kAt = (u) => { let best = 0; for (let k = 0; k < cascade.length; k++) if (Math.abs(cascade[k].u - u) < Math.abs(cascade[best].u - u)) best = k; return best; };
+  const lip = kAt(0.8);
+  // the brink has to read from the pool far below: big boulders on the rim, rock buttresses on the face, green hanging over
+  // (kept back from the edge: a boulder set on the very lip hangs out over the drop)
+  rock('rockB', ...at(lip, -2.6, 4.2), 1.25); rock('rockB', ...at(lip, -3.0, -4.4), 1.15);
+  r2(); r2();
+  VEG.bush.items.push(...at(lip, -2.2, 5.8), r2() * 6.28, 1.2); VEG.bush.items.push(...at(lip, -2.6, -6.2), r2() * 6.28, 1.1);
+  for (const sgn of [-1, 1]) for (let n = 0; n < 3; n++) VEG.fern.items.push(...at(lip, -0.5 - r2() * 2, sgn * (4.6 + r2() * 2.4)), r2() * 6.28, 1.1 + r2() * 0.6);
+  rock('rockA', ...at(lip, -1.2, 3.6), 1.3); rock('rockA', ...at(lip, -1.4, -3.7), 1.2); rock('rockA', ...at(kAt(2.2), 0, 0.9), 1.1);
+  const period = PERIOD, steps = CASC_STEPS;
+  // bank rocks look for the flattest footing nearby that is not in the water
+  const settle = ([x, z]) => {
+    let best = [x, z], bs = 9;
+    for (const dx of [-1.5, 0, 1.5]) for (const dz of [-1.5, 0, 1.5]) {
+      const k = idx(Math.round(clamp(gi(x + dx), 0, N - 1)), Math.round(clamp(gi(z + dz), 0, N - 1)));
+      const sc = slope[k] + (dx || dz ? 0.02 : 0);
+      if (cascDist[k] > 0.2 && sc < bs) { bs = sc; best = [x + dx, z + dz]; }
+    }
+    return best;
+  };
+  for (let i = 0; i < steps; i++) {
+    const top = kAt(BRIM + period * i + CHUTE + 0.4), foot = kAt(BRIM + period * i - 0.6);
+    rock('rockB', ...settle(at(top, 0.3, 2.3 + r2() * 0.5)), 0.85 + r2() * 0.45);
+    rock('rockB', ...settle(at(top, -0.2, -2.4 - r2() * 0.5)), 0.8 + r2() * 0.45);
+    rock('rockA', ...at(top, 0.9, (r2() - 0.5) * 1.2), 0.9 + r2() * 0.5);
+    for (let n = 0; n < 3; n++) rock('rockA', ...at(foot, -r2() * 2.5, (r2() < 0.5 ? -1 : 1) * (cascade[foot].w / 2 - 0.4 + r2() * 1.1)), 0.7 + r2() * 0.8);
+    const mid = kAt(BRIM + period * i + CHUTE + POOL_RUN * 0.5), side = r2() < 0.5 ? -1 : 1, hw = cascade[mid].w / 2;
+    rock('rockB', ...settle(at(mid, (r2() - 0.5) * 3, side * (hw + 1.2))), 0.7 + r2() * 0.5);
+    for (let n = 0; n < 3; n++) VEG.fern.items.push(...at(mid, (r2() - 0.5) * 6, (r2() < 0.5 ? -1 : 1) * (hw + 0.9 + r2() * 1.6)), r2() * 6.28, 0.9 + r2() * 0.6);
+    for (let n = 0; n < 2; n++) VEG.tropic.items.push(...at(mid, (r2() - 0.5) * 7, (r2() < 0.5 ? -1 : 1) * (hw + 1.2 + r2() * 2)), r2() * 6.28, 1 + r2() * 0.7);
+  }
+  // the spring: the rill comes out from under a boulder pile just below the summit trail
+  // capstones the water comes out from under; small enough to sit on the trail's lower verge without blocking it
+  { const [hx, hz] = at(0, 0, 0); console.log('  trail mask at the spring head', pathMask[idx(Math.round(gi(hx)), Math.round(gi(hz)))].toFixed(2), 'and 2 m below', pathMask[idx(Math.round(gi(cascade[3].x)), Math.round(gi(cascade[3].z)))].toFixed(2)); }
+  rock('rockA', ...at(0, 0.25, 0.0), 1.9, 0.75); rock('rockA', ...at(0, 0.7, 1.0), 1.5, 0.75); rock('rockA', ...at(0, 0.6, -1.0), 1.4, 0.75);
+  rock('rockB', ...at(0, 1.6, 2.3), 0.95, 0.3); rock('rockB', ...at(0, 1.4, -2.2), 0.9, 0.3);
+  rock('rockC', ...at(0, 0.4, 4.8), 0.58); rock('rockC', ...at(0, 0.6, -4.8), 0.5);
+  for (let n = 0; n < 8; n++) rock('rockA', ...at(0, -1 + r2() * 4, (r2() - 0.5) * 7), 0.8 + r2() * 0.9);
+  for (let n = 0; n < 6; n++) VEG.fern.items.push(...at(0, -0.5 + r2() * 4, (r2() < 0.5 ? -1 : 1) * (1.5 + r2() * 3)), r2() * 6.28, 1 + r2() * 0.6);
+  let worst = 0;
+  for (let k = 0; k < cascade.length; k++) for (const sgn of [-1, 1]) { const p = cascade[k], [x, z] = at(k, 0, sgn * (p.w / 2 + 1.0)); if (upstream(x, z) > 1.5) worst = Math.max(worst, p.y + 0.08 - hAt(x, z)); }
+  console.log('cascade', cascade.length, 'pts,', steps, 'steps, top', cascade[0].y.toFixed(1), 'lip', cascade[cascade.length - 1].y.toFixed(1), 'water above bank by', worst.toFixed(2), 'unsteady rocks left out', unsteady);
+}
+
 // forest shade map (canopy footprint splat)
 const shade = new Float32Array(N * N);
 const stamp = (x, z, r, amt) => {
@@ -609,10 +853,10 @@ const world = {
   landmarks: {
     spawn: yAt(SPAWN), camp: yAt(CAMP), clearing: yAt(CLEARING), pool: POOL, summit: SUMMIT, cave: CAVE,
     pier: { ...PIER, y: PIER.deck }, surf: yAt(SURF), lagoon: LAGOON, islet: yAt({ x: LAGOON.x + 12, z: LAGOON.z - 8 }),
-    cliffs: yAt({ x: -372, z: -196 }), fall: FALL,
+    cliffs: yAt({ x: -372, z: -196 }), fall: FALL, spring: (() => { const p = cascade.find((q) => q.u <= BRIM + PERIOD * CASC_STEPS - POOL_RUN * 0.45); return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2) }; })(),
   },
   river: river.filter((_, k) => k % 2 === 0 || k === river.length - 1).map(r3),
-  upper: upper.map(r3),
+  upper: cascade.map(r3),
   paths, veg: vegMeta,
 };
 fs.writeFileSync(path.join(OUT, 'world.json'), JSON.stringify(world));

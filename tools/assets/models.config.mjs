@@ -16,10 +16,8 @@ export const GROUPS = {
     { src: 'rock_moss_set_01', pick: 'rock05$', as: 'rockL1', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
     { src: 'rock_moss_set_02', pick: 'rock12$', as: 'rockL2', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
     { src: 'boulder_01', as: 'rockL3', kind: 'tex-rock', fit: 6.0, lods: [3000, 600], sink: 0.12 },
-    { src: 'rock_face_01', as: 'cliffA', kind: 'tex-rock', fit: 9.0, lods: [3200, 700], sink: 0.0 },
-    { src: 'rock_face_02', as: 'cliffB', kind: 'tex-rock', fit: 8.0, lods: [3200, 700], sink: 0.0 },
-    { src: 'namaqualand_cliff_01', as: 'cliffC', kind: 'tex-rock', fit: 12.0, lods: [4200, 900], sink: 0.0 },
-    { src: 'mountainside', as: 'cliffD', kind: 'tex-rock', fit: 11.0, lods: [4200, 900], sink: 0.0 },
+    // Only closed meshes belong here. Cliff-face scans (rock_face_01, mountainside, …) are open shells: seen from the
+    // side or behind they are a crumpled sheet with ragged slivers, so they were dropped in favour of bedded boulders.
   ],
   flora: [
     { src: 'fern_02', pick: 'fern_02_a$', as: 'fernA', fit: 1.5, lods: [800, 160], tex: 1024, texN: 512, arm: false, rough: 0.6 },

@@ -8,6 +8,7 @@ export interface TypeDef {
   variants?: string[];        // models picked at random per instance; each also gets its own TYPES entry for collision
   tint2?: number;             // material colour multiplier (scanned assets)
   bark?: 'jungle' | 'palm';   // photographed bark for the trunk
+  foot?: number;              // radius of the root flare in metres at scale 1 (see the footing rule in the placement loop)
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
@@ -21,16 +22,16 @@ export interface TypeDef {
 export const TYPES: Record<string, TypeDef> = {
   palm: { bark: 'palm', asset: 'palm', lod1At: 105, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   palmB: { bark: 'palm', asset: 'palmB', lod1At: 105, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
-  treeA: { bark: 'jungle', asset: 'treeA', lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeB: { bark: 'jungle', asset: 'treeB', lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeC: { bark: 'jungle', asset: 'treeC', lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
+  treeA: { bark: 'jungle', asset: 'treeA', foot: 0.8, lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeB: { bark: 'jungle', asset: 'treeB', foot: 0.75, lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeC: { bark: 'jungle', asset: 'treeC', foot: 2.0, lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
   bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
   fern: { asset: 'fernA', variants: ['fernA', 'fernB', 'fernC', 'fernD'], lod1At: 28, cullAt: 95, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
   rockA: { asset: 'rockS1', variants: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
   rockB: { asset: 'rockM1', variants: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
-  rockC: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0.7, shadow: true, tint: 0.1, windAmp: 0 },
+  rockC: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 1.0, shadow: true, tint: 0.1, windAmp: 0 },
   tropic: { asset: 'calatheaA', variants: ['calatheaA', 'calatheaB', 'calatheaC', 'anthuriumA', 'anthuriumB', 'anthuriumC'], lod1At: 26, cullAt: 85, collider: 0, sink: 0.02, shadow: false, tint: 0.12, windAmp: 0.35 },
   shrub: { asset: 'shrubA', variants: ['shrubA', 'shrubB', 'shrubC'], lod1At: 45, cullAt: 200, collider: 0, sink: 0.05, shadow: true, tint: 0.14, windAmp: 0.4 },
   sapling: { asset: 'saplingA', variants: ['saplingA', 'saplingB'], lod1At: 55, cullAt: 240, collider: 0.1, sink: 0.05, shadow: true, tint: 0.12, windAmp: 0.5 },
@@ -40,7 +41,8 @@ export const TYPES: Record<string, TypeDef> = {
   log: { asset: 'logA', lod1At: 50, cullAt: 200, collider: 0, sink: 0.12, shadow: true, tint: 0.1, windAmp: 0 },
   branch: { asset: 'branchA', lod1At: 20, cullAt: 60, collider: 0, sink: 0.02, shadow: false, tint: 0.1, windAmp: 0 },
   conch: { asset: 'conch', lod1At: 12, cullAt: 45, collider: 0, sink: 0.0, shadow: false, tint: 0.06, windAmp: 0 },
-  cliff: { asset: 'cliffA', variants: ['cliffA', 'cliffB', 'cliffC', 'cliffD'], lod1At: 170, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
+  // boulder outcrops on the steep faces: the same closed boulders as rockC, bedded to the waist in the slope
+  cliff: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
 };
 // every variant is also a type of its own, so collision shapes and interactions can look it up by name
@@ -103,19 +105,28 @@ export class Vegetation {
             const x = list[k * 4], z = list[k * 4 + 1], rot = list[k * 4 + 2], sc = list[k * 4 + 3];
             let y = world.heightAt(x, z);
             if (isRock && y < 0.3) y = Math.max(y, -1.2 * sc);
+            if (def.foot) {
+              // a wide root flare on a slope: stand the tree at the low side of its footprint, so the flare never overhangs
+              let low = y;
+              for (let a = 0; a < 8; a++) low = Math.min(low, world.heightAt(x + Math.cos(a * 0.785) * def.foot * sc, z + Math.sin(a * 0.785) * def.foot * sc));
+              y += (low - y) * 0.85;
+            }
             dummy.position.set(x, y - def.sink * sc, z);
             dummy.rotation.set(0, rot, 0);
             const ys = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2;
             dummy.scale.set(sc, sc * ys, sc);
             if (type === 'cliff') {
-              // rock outcrop: lean with the slope and sink in so only the downhill face shows
+              // boulder outcrop: leans with the slope and is bedded deep, so no side of it ever hangs in the air
               world.normalAt(x, z, normal);
-              dummy.position.set(x - normal.x * 1.6 * sc, y - (1.2 + 1.6 * (1 - normal.y)) * sc, z - normal.z * 1.6 * sc);
-              dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.55, rot, -Math.atan2(normal.x, normal.y) * 0.55, 'YXZ');
-              dummy.scale.set(sc, sc * (0.8 + rand() * 0.5), sc);
+              const bs = sc * 0.85;
+              dummy.position.set(x - normal.x * 0.8 * bs, y - (0.75 + 1.3 * (1 - normal.y)) * bs, z - normal.z * 0.8 * bs);
+              dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.45, rot, -Math.atan2(normal.x, normal.y) * 0.45, 'YXZ');
+              dummy.scale.set(bs, bs * (0.85 + rand() * 0.4), bs);
             } else if (type === 'driftwood' || type === 'log' || type === 'branch' || type === 'conch' || isRock) {       // lie along the slope
               world.normalAt(x, z, normal);
               const f = type === 'rockC' ? 0.35 : 0.8;
+              // on a steep bank a rock is bedded deeper, so its downhill side does not hang in the air
+              if (isRock) dummy.position.y -= (1 - normal.y) * (type === 'rockC' ? 1.2 : type === 'rockB' ? 0.5 : 0.3) * sc;
               dummy.rotation.set(Math.atan2(normal.z, normal.y) * f, rot, -Math.atan2(normal.x, normal.y) * f, 'YXZ');
             }
             dummy.updateMatrix();
@@ -161,6 +172,7 @@ export class Vegetation {
         // scanned parts keep the plain kind (rock, leaf, solid) for collision; their textured material is `tex-<kind>`
         kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
+        terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
         barkScale: def.bark === 'palm' ? 0.75 : 0.42,
       };
