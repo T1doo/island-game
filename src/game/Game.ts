@@ -197,6 +197,8 @@ export class Game {
       if (!document.pointerLockElement && this.running && !this.menu.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
+    // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
+    window.addEventListener('keydown', (e) => { if (e.code === 'F11' && this.touch.canFullscreen) { e.preventDefault(); this.touch.toggleFullscreen(); } });
     this.frozenTime = params.has('freeze');
     this.settings.onChange((d) => this.applySettings(d));
     this.applySettings(this.settings.data);
