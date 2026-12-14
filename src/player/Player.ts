@@ -61,6 +61,7 @@ export class Player {
   private poseAnim: Anim = 'sit';
   private poseTime = 0;
   private poseDuration = 0;
+  private poseExit = 0;
   private poseAlign = 0;
   private gestureAnim: Anim = 'idle';
   private gestureTime = 0;
@@ -104,7 +105,7 @@ export class Player {
     if (o.yaw !== undefined) this.yaw = o.yaw;
     this.vel.set(0, 0, 0);
     this.state = 'pose'; this.tree = null;
-    this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0;
+    this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
   }
 
@@ -233,9 +234,13 @@ export class Player {
     } else if (this.state === 'pose') {
       this.poseTime += dt;
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
-      if (done || ((moving || jump) && this.poseTime > 0.35)) {
-        this.state = 'ground';
-        p.y = w.groundAt(p.x, p.z, p.y + 0.5);
+      if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
+        this.poseExit -= dt;
+        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+      } else if (done || ((moving || jump) && this.poseTime > 0.35)) {
+        this.poseExit = this.character.exitTime(this.poseAnim);
+        this.poseAnim = 'idle';
+        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
       this.speed = 0;
