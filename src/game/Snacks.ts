@@ -4,7 +4,7 @@ import type { Player } from '../player/Player';
 import { CUES } from '../player/Character';
 import type { World } from '../world/World';
 
-type Food = 'coconut' | 'banana';
+type Food = 'coconut' | 'banana' | 'juice';       // juice: a half shell handed over ready to drink (the beach bar)
 type Hand = 'handR' | 'handL';
 
 const V = () => new THREE.Vector3();
@@ -106,6 +106,15 @@ export class Snacks {
       steps.push({ at: t + CUES.toss.at.release, fn: () => { this.fling(b.group); this.onSound('whoosh', 0.25, 1.4); } });
       steps.push({ at: t + 0.2, fn: () => this.onSay(pickOne(['香蕉真甜', '软软糯糯，好吃', '吃完一根香蕉'])) });
       t = play(t, 'toss');
+    } else if (what === 'juice') {
+      const cup = this.cupItem(); cup.water.scale.setScalar(1); cup.water.visible = true;
+      const d = CUES.drink.at;
+      steps.push({ at: 0, fn: () => this.cradle(0) });
+      this.pour = [d.lips, d.tipped + 0.2];
+      for (const u of [0.12, 0.42, 0.72, 1.0]) sound(d.lips + u * (d.tipped + 0.15 - d.lips), 'gulp', 0.55);
+      steps.push({ at: d.breath - 0.1, fn: () => this.onSay(pickOne(['冰镇椰子汁，透心凉', '再来一杯也不嫌多', '吧台的椰子汁真不错'])) });
+      t = play(0, 'drink');
+      steps.push({ at: t - 0.03, fn: () => { this.sip = null; this.scene.remove(cup.group); } });
     } else {
       const nut = this.nutItem();
       this.hold(nut, 'handR', 'nut');
