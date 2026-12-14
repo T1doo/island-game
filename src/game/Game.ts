@@ -105,7 +105,7 @@ export class Game {
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
     this.vegetation = new Vegetation(this.world, assets);
-    registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances);
+    registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
     this.water = new Waterworks(this.world, assets);
     this.props = new Props(this.world, assets);

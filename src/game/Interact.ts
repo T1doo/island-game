@@ -10,6 +10,9 @@ export interface Prompt { key: string; text: string }
 export interface Offer { text: string; act: () => void; hint?: string }
 export type OfferProvider = (player: Player, time: number) => Offer | null;
 
+/** Kept as a second name for OfferProvider. */
+export type Provider = OfferProvider;
+
 const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸']);
 
 /**

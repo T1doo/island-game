@@ -62,6 +62,8 @@ export class Vegetation {
   drawDistanceScale = 1;
   /** Every placed instance per type as [x, baseY, z, rot, scale, yScale, ...]; used for collision and interactions. */
   readonly instances: Record<string, number[]> = {};
+  /** [tiltX, tiltZ] per instance, in the same order as `instances`: how far the model leans with the slope (collision needs it). */
+  readonly tilts: Record<string, number[]> = {};
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
@@ -139,6 +141,7 @@ export class Vegetation {
             color.toArray(colors, k * 3);
             // [x, baseY, z, rot, scale, yScale] under the model's own name: collision and interactions read these
             (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
+            (this.tilts[names.length > 1 ? name : type] ??= []).push(dummy.rotation.x, dummy.rotation.z);
           }
           const meshes: CellPart[] = [];
           for (const part of parts) {
