@@ -61,6 +61,8 @@ export class Hud {
     document.getElementById('hud-gear')!.addEventListener('click', () => this.onGear());
   }
 
+  /** Rewrites hint text before it is shown (phones name on-screen buttons instead of keys). */
+  hintFilter: (text: string) => string = (t) => t;
   /** Called when the settings button is clicked. */
   onGear: () => void = () => {};
   private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
@@ -68,7 +70,7 @@ export class Hud {
 
   /** Brief message above the prompt, e.g. after picking something up. */
   notify(text: string): void {
-    this.noticeEl.textContent = text;
+    this.noticeEl.textContent = this.hintFilter(text);
     this.noticeEl.classList.remove('show');
     void this.noticeEl.offsetWidth;           // restart the pop animation
     this.noticeEl.classList.add('show');
@@ -99,7 +101,7 @@ export class Hud {
       }
     }
     if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) this.toast.classList.remove('show'); }
-    const hint = s.hint;
+    const hint = this.hintFilter(s.hint);
     if (this.hint.textContent !== hint) { if (hint) this.hint.textContent = hint; this.hint.classList.toggle('show', !!hint); }
     const pt = s.prompt ? s.prompt.text : '';
     if (pt !== this.promptText) {

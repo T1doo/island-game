@@ -80,14 +80,16 @@ export class Interact {
         if (input.hit('KeyZ')) p.startPose('sit', { align: 0.6 });
         else if (input.hit('KeyX')) p.startPose('lie', { align: 1 });
         else if (input.hit('KeyV')) p.startPose('wave', { duration: 2.4 });
-        else if (input.hit('KeyB')) p.startPose('dance');
+        else if (input.hit('KeyB')) { p.startPose('dance'); this.sayDance(p.character.danceName); }
         else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut', time);
         else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana', time);
-      }
+      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
     }
     if (this.meal) hint = '';
     this.prompt = prompt; this.hint = hint;
   }
+
+  private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
 
   private pick(t: Tree, what: 'coconut' | 'banana', time: number): void {
     if (t.fruit <= 0) return;
