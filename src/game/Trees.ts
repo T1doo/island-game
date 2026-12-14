@@ -23,43 +23,50 @@ function traceTrunk(parts: PropPart[]): Profile | null {
   const bark = parts.find((p) => p.kind === 'bark');
   if (!bark) return null;
   const pos = bark.lods[0].attributes.position as THREE.BufferAttribute;
-  const slices: number[][] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y < 0) continue;
-    (slices[Math.floor(y / SLICE)] ??= []).push(pos.getX(i), pos.getZ(i));
+  const verts: [number, number, number][] = [];
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > -0.05) verts.push([pos.getY(i), pos.getX(i), pos.getZ(i)]);
+  verts.sort((a, b) => a[0] - b[0]);
+  // Trunks are built from rings of vertices. Walk up ring by ring, following the centre line, so that
+  // leaning trunks, wide root flares and widely spaced rings are all measured properly.
+  const rings: { y: number; cx: number; cz: number; r: number }[] = [];
+  let cx = 0, cz = 0, reach = Infinity;
+  for (let a = 0; a < verts.length;) {
+    let b = a + 1;
+    while (b < verts.length && verts[b][0] - verts[b - 1][0] < 0.08 && verts[b][0] - verts[a][0] < 0.5) b++;
+    let sx = 0, sz = 0, sy = 0, n = 0;
+    for (let k = a; k < b; k++) if (Math.hypot(verts[k][1] - cx, verts[k][2] - cz) < reach) { sx += verts[k][1]; sz += verts[k][2]; sy += verts[k][0]; n++; }
+    const last = rings[rings.length - 1];
+    // many more vertices around than on the trunk itself: the branches of the crown start here
+    if (rings.length > 2 && b - a > n * 3 + 6) break;
+    if (n >= 4) {
+      const nx = sx / n, nz = sz / n;
+      let mean = 0, max = 0;
+      for (let k = a; k < b; k++) if (Math.hypot(verts[k][1] - cx, verts[k][2] - cz) < reach) { const d = Math.hypot(verts[k][1] - nx, verts[k][2] - nz); mean += d; max = Math.max(max, d); }
+      mean /= n;
+      const r = mean + (max - mean) * 0.35;          // lean towards the outline so buttress roots are cleared
+      // a sudden swelling means the trunk has split into its crown: stop there
+      if (rings.length > 2 && r > last.r * 1.9 + 0.1) break;
+      // a few stray vertices to one side (a knot, an aerial root) are not a ring around the trunk
+      if (last && (Math.hypot(nx - last.cx, nz - last.cz) > Math.max(0.35, r * 0.6) || r < last.r * 0.45)) { a = b; continue; }
+      rings.push({ y: sy / n, cx: nx, cz: nz, r });
+      cx = nx; cz = nz; reach = r * 1.7 + 0.25;
+    } else if (last && verts[a][0] - last.y > 3) break;
+    a = b;
   }
-  const prof: Profile = { cx: [], cz: [], r: [], top: 0 };
-  let cx = 0, cz = 0, reach = 1.5;
-  for (let s = 0; s < slices.length; s++) {
-    const v = slices[s];
-    // rings of trunk vertices can be further apart than a slice: skip the gaps, stop when the trunk really ends
-    if (!v) { if (s - prof.r.length > 5) break; continue; }
-    let sx = 0, sz = 0, n = 0;
-    for (let k = 0; k < v.length; k += 2) if (Math.hypot(v[k] - cx, v[k + 1] - cz) < reach) { sx += v[k]; sz += v[k + 1]; n++; }
-    if (n < 3) { if (s - prof.r.length > 5) break; continue; }
-    const nx = sx / n, nz = sz / n;
-    let sr = 0;
-    for (let k = 0; k < v.length; k += 2) if (Math.hypot(v[k] - cx, v[k + 1] - cz) < reach) sr += Math.hypot(v[k] - nx, v[k + 1] - nz);
-    const r = sr / n;
-    // a sudden swelling means the trunk has split into its crown: stop there
-    if (prof.r.length > 4 && r > prof.r[prof.r.length - 1] * 1.9 + 0.08) break;
-    const from = prof.r.length;
-    for (let g = from; g < s; g++) {        // fill a gap by blending from the last ring to this one
-      const u = from ? (g - from + 1) / (s - from + 1) : 1, l = from - 1;
-      prof.cx.push(from ? prof.cx[l] + (nx - prof.cx[l]) * u : nx); prof.cz.push(from ? prof.cz[l] + (nz - prof.cz[l]) * u : nz); prof.r.push(from ? prof.r[l] + (r - prof.r[l]) * u : r);
-    }
-    prof.cx.push(nx); prof.cz.push(nz); prof.r.push(r);
-    cx = nx; cz = nz; reach = r * 1.7 + 0.2;
+  while (rings.length && rings[rings.length - 1].r < 0.06) rings.pop();
+  if (rings.length < 3) return null;
+  // stay below the canopy: a climber inside the leaves cannot be seen
+  let crown = Infinity;
+  for (const p of parts) if (p.kind === 'leaf') { const a = p.lods[0].attributes.position as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) crown = Math.min(crown, a.getY(i)); }
+  const top = Math.min(rings[rings.length - 1].y, crown + 0.6);
+  if (top < 2) return null;
+  const prof: Profile = { cx: [], cz: [], r: [], top };
+  let k = 0;
+  for (let y = 0; y <= top + 1e-6; y += SLICE) {       // resample to even slices
+    while (k < rings.length - 2 && rings[k + 1].y < y) k++;
+    const p = rings[k], q = rings[k + 1], u = THREE.MathUtils.clamp((y - p.y) / Math.max(1e-6, q.y - p.y), 0, 1);
+    prof.cx.push(p.cx + (q.cx - p.cx) * u); prof.cz.push(p.cz + (q.cz - p.cz) * u); prof.r.push(p.r + (q.r - p.r) * u);
   }
-  while (prof.r.length && prof.r[prof.r.length - 1] < 0.06) { prof.r.pop(); prof.cx.pop(); prof.cz.pop(); }
-  if (prof.r.length < 8) return null;
-  // a slice often catches only part of a ring of vertices: smooth the centre line and keep the widest nearby radius
-  const n = prof.r.length, avg = (a: number[], i: number) => { let t = 0, c = 0; for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) { t += a[k]; c++; } return t / c; };
-  const cx2 = prof.cx.map((_, i) => avg(prof.cx, i)), cz2 = prof.cz.map((_, i) => avg(prof.cz, i));
-  const r2 = prof.r.map((_, i) => Math.max(...prof.r.slice(Math.max(0, i - 2), i + 3)));
-  prof.cx = cx2; prof.cz = cz2; prof.r = r2;
-  prof.top = n * SLICE;
   return prof;
 }
 
@@ -102,7 +109,7 @@ export class Trees {
     const baseY = this.world.heightAt(x, z);
     const palm = type.startsWith('palm'), banana = type === 'banana';
     const at = (h: number, out: THREE.Vector3): number => {
-      const f = THREE.MathUtils.clamp((h + baseY - y) / sy / SLICE - 0.5, 0, prof.r.length - 1.001);
+      const f = THREE.MathUtils.clamp((h + baseY - y) / sy / SLICE, 0, prof.r.length - 1.001);
       const a = f | 0, u = f - a;
       const mx = prof.cx[a] + (prof.cx[a + 1] - prof.cx[a]) * u, mz = prof.cz[a] + (prof.cz[a + 1] - prof.cz[a]) * u;
       out.set(x + (mx * cos + mz * sin) * sc, baseY + h, z + (-mx * sin + mz * cos) * sc);

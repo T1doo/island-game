@@ -54,6 +54,7 @@ export class Player {
   tree: Climbable | null = null;
   treeH = 0;
   private treeAng = 0;
+  private treeDir = 0;
   private poseAnim: Anim = 'sit';
   private poseTime = 0;
   private poseDuration = 0;
@@ -153,15 +154,23 @@ export class Player {
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
       this.treeH = THREE.MathUtils.clamp(this.treeH + iz * TREE_CLIMB * dt, 0.1, t.top);
-      this.treeAng += ix * 1.4 * dt;
-      const r = t.trunkAt(this.treeH + 0.75, this.tmp);
+      let r = t.trunkAt(this.treeH + 0.75, this.tmp);
+      if (ix === 0) this.treeDir = 0;
+      else {
+        // D always moves towards the right of the screen: decided when the key goes down, so turning the camera
+        // mid-move does not flip it. Seen from behind (the usual view) that is the climber's own right.
+        if (this.treeDir === 0) this.treeDir = -Math.sin(this.treeAng + camYaw) > 0.25 ? 1 : -1;
+        this.treeAng += ix * this.treeDir * Math.min(1.6, 0.85 / (r + 0.2)) * dt;
+        r = t.trunkAt(this.treeH + 0.75, this.tmp);
+      }
       const cx = this.tmp.x, cz = this.tmp.z;
       p.set(cx + Math.cos(this.treeAng) * (r + 0.2), t.baseY + this.treeH, cz + Math.sin(this.treeAng) * (r + 0.2));
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
       animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz : 0;
       this.speed = 0;
-      if (jump) {            // push off backwards
+      if (jump) {            // push off backwards, starting clear of the bark
+        p.x = cx + Math.cos(this.treeAng) * (r + RADIUS + 0.15); p.z = cz + Math.sin(this.treeAng) * (r + RADIUS + 0.15);
         this.vel.set(Math.cos(this.treeAng) * 3.2, 4.2, Math.sin(this.treeAng) * 3.2);
         this.state = 'air'; this.airTime = 0; this.tree = null; this.noGrab = 0.5;
       } else if (iz < 0 && this.treeH <= 0.11) { this.state = 'ground'; this.tree = null; }

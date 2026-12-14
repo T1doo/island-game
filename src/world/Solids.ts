@@ -20,12 +20,14 @@ export interface ShapeOptions {
   kinds: string[];      // which parts of the model are solid
   below?: number;       // only use triangles that start below this height (keeps canopies out of trunk shapes)
   tall?: boolean;       // treat as a pillar that can never be stepped on (trunks, posts)
+  tallAbove?: number;   // only the parts higher than this are a pillar; lower parts (root flares) keep their real height
   camera?: boolean;
 }
 
 export function buildShape(parts: PropPart[], o: ShapeOptions): SolidShape | null {
   const tris: number[] = [];
   const below = o.below ?? Infinity;
+  const pillars = !!o.tall || o.tallAbove !== undefined;
   for (const p of parts) {
     if (!o.kinds.includes(p.kind)) continue;
     const g = p.lods[0], pos = g.attributes.position as THREE.BufferAttribute, idx = g.index;
@@ -33,6 +35,7 @@ export function buildShape(parts: PropPart[], o: ShapeOptions): SolidShape | nul
     for (let i = 0; i < count; i += 3) {
       const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
       if (Math.min(pos.getY(a), pos.getY(b), pos.getY(c)) > below) continue;
+      if (pillars && Math.max(pos.getY(a), pos.getY(b), pos.getY(c)) < 0.05) continue;      // buried root skirts do not block
       for (const v of [a, b, c]) tris.push(pos.getX(v), pos.getY(v), pos.getZ(v));
     }
   }
@@ -53,6 +56,11 @@ export function buildShape(parts: PropPart[], o: ShapeOptions): SolidShape | nul
     const bx = (tris[t + 3] - minX) / cell, by = tris[t + 4], bz = (tris[t + 5] - minZ) / cell;
     const cx = (tris[t + 6] - minX) / cell, cy = tris[t + 7], cz = (tris[t + 8] - minZ) / cell;
     put(Math.round(ax), Math.round(az), ay); put(Math.round(bx), Math.round(bz), by); put(Math.round(cx), Math.round(cz), cy);
+    // edges too, so steep walls (trunks) come out as an unbroken outline
+    for (const [x0, y0, z0, x1, y1, z1] of [[ax, ay, az, bx, by, bz], [bx, by, bz, cx, cy, cz], [cx, cy, cz, ax, ay, az]]) {
+      const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) * 2);
+      for (let q = 1; q < steps; q++) { const u = q / steps; put(Math.round(x0 + (x1 - x0) * u), Math.round(z0 + (z1 - z0) * u), y0 + (y1 - y0) * u); }
+    }
     const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(det) < 1e-9) continue;
     const i0 = Math.ceil(Math.min(ax, bx, cx)), i1 = Math.floor(Math.max(ax, bx, cx));
@@ -63,8 +71,17 @@ export function buildShape(parts: PropPart[], o: ShapeOptions): SolidShape | nul
       put(i, j, u * ay + v * by + w * cy);
     }
   }
-  if (o.tall) for (let k = 0; k < h.length; k++) if (h[k] > -Infinity) h[k] = 1e4;
-  return { n, minX, minZ, cell, h, radius, camera: !!o.camera && !o.tall };
+  const pillar = o.tall ? -Infinity : o.tallAbove ?? Infinity;
+  for (let k = 0; k < h.length; k++) if (h[k] > -Infinity && h[k] >= pillar) h[k] = 1e4;
+  if (pillars) {
+    // a trunk is a hollow tube: fill whatever the pillar outline encloses, so nothing can end up inside it
+    const open = new Uint8Array(n * n), stack: number[] = [];
+    const visit = (i: number, j: number) => { const k = j * n + i; if (i < 0 || j < 0 || i >= n || j >= n || open[k] || h[k] === 1e4) return; open[k] = 1; stack.push(k); };
+    for (let i = 0; i < n; i++) { visit(i, 0); visit(i, n - 1); visit(0, i); visit(n - 1, i); }
+    while (stack.length) { const k = stack.pop()!, i = k % n, j = (k - i) / n; visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
+    for (let k = 0; k < h.length; k++) if (!open[k]) h[k] = 1e4;
+  }
+  return { n, minX, minZ, cell, h, radius, camera: !!o.camera && !o.tall && o.tallAbove === undefined };
 }
 
 /** Top height of a shape at a point in its own space, -Infinity outside the footprint. */
@@ -88,7 +105,8 @@ export function registerVegetationSolids(world: World, assets: GameAssets, types
     const kinds = new Set(parts.map((p) => p.kind));
     let shape: SolidShape | null = null;
     if (kinds.has('rock')) shape = buildShape(parts, { kinds: ['rock'], camera: true });
-    else if (def.collider > 0) shape = buildShape(parts, { kinds: [kinds.has('bark') ? 'bark' : 'solid'], below: 1.8, tall: true });
+    else if (def.collider > 0 && kinds.has('bark')) shape = buildShape(parts, { kinds: ['bark'], below: 1.8, tallAbove: 1.1 });   // the trunk blocks, root flares can be walked on
+    else if (def.collider > 0) shape = buildShape(parts, { kinds: ['solid'], below: 1.8, tall: true });
     else if (kinds.size === 1 && kinds.has('solid')) shape = buildShape(parts, { kinds: ['solid'] });       // driftwood and other low clutter
     if (!shape) continue;
     if (shape.radius < 1) shape.camera = false;
