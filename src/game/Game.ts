@@ -10,6 +10,7 @@ import { Post } from '../render/Post';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
+import { SoundPage } from '../ui/SoundPage';
 import { TouchControls } from '../ui/Touch';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
@@ -84,6 +85,8 @@ export class Game {
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   private portrait = false;
+  /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
+  private viewShift = 0;
   private aimShift = 0;
   private focus = new THREE.Vector3();
   private adaptive = true;
@@ -269,6 +272,10 @@ export class Game {
     this.applySettings(this.settings.data);
     this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
     {
+      const page = new SoundPage(this.audio, () => this.touch.active);
+      this.menu.addTab('sound', '声音', (c) => page.build(c), { before: 'keys' });
+    }
+    {
       const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
       crackle.active = false;
       this.campfire.onChange = (lit) => {
@@ -366,10 +373,29 @@ export class Game {
     if (!on) this.rig.snap();
   }
 
+  /**
+   * The handbook covers the right side of the screen. The picture slides left by half of that,
+   * so the character stands in the middle of what is still visible, whatever the size of the screen.
+   */
+  private slideView(dt: number): void {
+    const want = this.menu.isOpen ? Math.round(this.menu.cover / 2) : 0;
+    if (want === this.viewShift) return;
+    const next = this.viewShift + (want - this.viewShift) * (1 - Math.exp(-dt * 9));
+    this.viewShift = Math.abs(want - next) < 0.5 ? want : next;
+    this.applyViewShift();
+  }
+
+  private applyViewShift(): void {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (this.viewShift > 0) this.camera.setViewOffset(w, h, this.viewShift, 0, w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
+  }
+
   resize(): void {
     const w = window.innerWidth, h = window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyViewShift();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, this.pixelRatio);
@@ -476,12 +502,13 @@ export class Game {
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
     this.player.character.root.visible = (this.rig.distance > 0.95 && !this.places.scoping) || this.portrait || !!this.debugCam;
-    if (this.portrait) {      // in front of the character, which stands left of the docked menu
-      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
+    if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
+      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
 
