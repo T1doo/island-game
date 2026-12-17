@@ -137,6 +137,11 @@ export class Player {
     this.startPose('chair', { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back, y: top - 0.285 * h, yaw });
   }
 
+  /** While holding a pose, change the animation it is held in (seated: hands in the lap, at the table, eating). */
+  poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0 && this.poseAnim !== 'idle') this.poseAnim = anim; }
+  /** The animation of the pose being held, or null when the character is not holding one. */
+  get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
+
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
   get busy(): boolean { return this.gestureTime > 0; }

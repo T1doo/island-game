@@ -8,7 +8,7 @@ export type Anim =
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
   | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
-  | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
+  | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
 
 interface StateDef {
   clip: string;
@@ -26,7 +26,7 @@ const STATES: Record<string, StateDef> = {
   climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
-  chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
+  chair: { clip: 'chairIdle', fade: 0.4 }, chairTable: { clip: 'chairTable', fade: 0.35 }, chairEat: { clip: 'chairEat', fade: 0.18 }, chairSip: { clip: 'chairSip', fade: 0.18 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
   throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
   push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
   zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, aim: { clip: 'aim', fade: 0.1 },
@@ -38,7 +38,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge']);
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */

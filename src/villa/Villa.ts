@@ -23,6 +23,8 @@ export interface VillaData {
   probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];
   tvs?: TvData[];
   switches?: { p: number[] }[];
+  /** tables one can eat at: [x0, z0, x1, z1, height of the top, menu, 1 if the top is round] (see src/game/dining) */
+  tables?: (number | string)[][];
 }
 
 export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; open: boolean; t: number; home: THREE.Vector3 }

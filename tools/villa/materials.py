@@ -75,6 +75,21 @@ MATS = {
     'art7': dict(color=(1, 1, 1), rough=0.85, art=7),
     'art8': dict(color=(1, 1, 1), rough=0.85, art=8),
     'books': dict(color=(1, 1, 1), rough=0.8, art=5),
+    # ---- public buildings (restaurant, café, hotel): food colours, signs and menus painted by make_signs.py
+    'food_cream': dict(color=(0.96, 0.9, 0.76), rough=0.7),
+    'food_choc': dict(color=(0.2, 0.1, 0.06), rough=0.6),
+    'food_berry': dict(color=(0.78, 0.1, 0.2), rough=0.5),
+    'food_bread': dict(color=(0.74, 0.47, 0.2), rough=0.8),
+    'food_green': dict(color=(0.32, 0.56, 0.16), rough=0.7),
+    'food_orange': dict(color=(0.95, 0.5, 0.1), rough=0.6),
+    'sign_rest': dict(color=(1, 1, 1), rough=0.7, art=21),
+    'sign_cafe': dict(color=(1, 1, 1), rough=0.7, art=22),
+    'sign_hotel': dict(color=(1, 1, 1), rough=0.7, art=23),
+    'sign_shop': dict(color=(1, 1, 1), rough=0.7, art=24),
+    'sign_bar': dict(color=(1, 1, 1), rough=0.7, art=25),
+    'menu_rest': dict(color=(1, 1, 1), rough=0.85, art=26),
+    'menu_cafe': dict(color=(1, 1, 1), rough=0.85, art=27),
+    'menu_bar': dict(color=(1, 1, 1), rough=0.85, art=28),
 }
 
 

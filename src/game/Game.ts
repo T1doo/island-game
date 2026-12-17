@@ -29,6 +29,7 @@ import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Villas } from '../villa/Villas';
 import { Interact } from './Interact';
+import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
@@ -75,6 +76,7 @@ export class Game {
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
+  readonly dining: Dining;
   private portrait = false;
   private aimShift = 0;
   private focus = new THREE.Vector3();
@@ -215,6 +217,10 @@ export class Game {
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
     this.villas.attach(this.interact, this.player);
+    // ordering and eating at the tables of the restaurant, the café and the bars
+    this.dining = new Dining(this.player, this.villas, this.scene);
+    this.dining.attach(this.interact);
+    this.dining.blocked = () => this.menu.isOpen || this.atlas.isOpen;
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -284,6 +290,8 @@ export class Game {
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.villas.onSound = (name) => this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
+      this.dining.onSay = notice;
+      this.dining.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
@@ -434,6 +442,7 @@ export class Game {
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.snacks.update(dt);
+    this.dining.update(dt, paused ? null : input);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);

@@ -23,6 +23,7 @@ LM_SIZE = 2048
 def expand_items(v):
     """Kit items bring their own collision boxes, seats, lamps, screens and switches: put them in villa space."""
     import decor  # noqa: F401
+    import dining  # noqa: F401
     import furniture  # noqa: F401
     import kit
     built = {}
