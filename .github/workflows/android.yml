@@ -50,7 +50,7 @@ jobs:
         run: npm run android
       - name: Build and test the app
         working-directory: android
-        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - name: Name the installer
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk haidao.apk
