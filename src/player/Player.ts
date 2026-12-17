@@ -145,6 +145,17 @@ export class Player {
     this.vel.set(vx, vy, vz);
   }
 
+  /**
+   * Sit down on a seat: (x, z) is the middle of the seat, `top` the height of its surface and `yaw` the way the sitter
+   * faces. In the chair pose the feet are at the body's origin and the hips a third of a metre behind and half a metre
+   * above it, so the origin goes in front of the seat and below its top: thighs on the seat, feet on the floor in
+   * front, or dangling when the seat is a tall one.
+   */
+  sitOn(x: number, z: number, top: number, yaw: number): void {
+    const h = this.character.height, back = 0.2 * h;
+    this.startPose('chair', { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back, y: top - 0.285 * h, yaw });
+  }
+
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
   get busy(): boolean { return this.gestureTime > 0; }
