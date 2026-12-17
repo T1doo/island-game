@@ -107,7 +107,7 @@ export class Ocean {
           body += uShallow * uSunColor * sss * 0.16;
 
           // reflection
-          float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+          float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);      // clamp: looking straight down, N.V can come out a hair over 1
           vec3 R = reflect(-V, N);
           R.y = abs(R.y);
           vec3 refl = skyGradient(R);

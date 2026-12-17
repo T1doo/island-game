@@ -12,7 +12,8 @@ import { G } from './globals';
  * the screen, and the colour grade turns it black: a large black rectangle that flashes for a frame.
  * Everything that reads the scene image passes it through this first.
  */
-const SANE = /* glsl */ `vec3 sane(vec3 c) { return any(isnan(c)) ? vec3(0.0) : clamp(c, 0.0, 24.0); }`;
+// (written as comparisons: a value that is not a number fails every comparison, and some phone drivers have no working isnan)
+const SANE = /* glsl */ `vec3 sane(vec3 c) { return (c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0) ? min(c, vec3(24.0)) : vec3(0.0); }`;
 
 const GradeShader = {
   uniforms: {

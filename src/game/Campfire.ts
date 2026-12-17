@@ -132,7 +132,7 @@ export class Campfire {
           float x = (p.x - 0.5) * 2.0 + sway;
           float n = fbm(vec2(x * 2.6 + vSeed * 5.0, p.y * 3.2 - t * 1.25));
           float n2 = fbm(vec2(x * 5.5, p.y * 6.5 - t * 2.3));
-          float width = mix(0.8, 0.05, pow(p.y, 0.75));
+          float width = mix(0.8, 0.05, pow(clamp(p.y, 0.0, 1.0), 0.75));
           float body = 1.0 - abs(x) / width;
           // tongues: noise eats the flame away towards the top
           float f = body - p.y * (0.35 + 1.25 * n) + (n2 - 0.5) * 0.35;
