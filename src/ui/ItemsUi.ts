@@ -1,7 +1,7 @@
 import './items.css';
-import { HOTBAR, ITEMS, WEARABLES, icon, type ItemId } from '../game/items/defs';
+import { HOTBAR, ITEMS, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
 import type { Inventory } from '../game/items/Inventory';
-import { row } from './Menu';
+import { button, group, row, toggle } from './Menu';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -27,6 +27,8 @@ export class ItemsUi {
   private cardTime = 0;
   private known = new Set<ItemId>();
   private bagHost: HTMLElement | null = null;
+  /** The item whose card is shown at the bottom of the bag page. */
+  private picked: ItemId | null = null;
 
   constructor(private inventory: Inventory, private actions: BagActions) {
     const hud = document.getElementById('hud')!;
@@ -95,58 +97,96 @@ export class ItemsUi {
 
   private renderBag(): void {
     const host = this.bagHost;
-    if (!host || !host.isConnected) return;
-    const inv = this.inventory, keep = host.scrollTop;
+    if (!host || !host.isConnected || host.dataset.page !== 'bag') return;
+    const inv = this.inventory, keep = host.scrollTop, touch = this.actions.touch();
     const root = el('div', 'bag');
     const chests = this.actions.chests(), opened = chests.filter((c) => c.opened).length;
+
+    // ---- how the treasure hunt is going
     const top = el('div', 'bag-top');
-    top.innerHTML = `<div class="bag-stat"><b>${opened} / ${chests.length}</b><span>已打开的宝箱</span></div><div class="bag-stat"><b>${inv.count('coin')}</b><span>金币</span></div>`;
+    top.innerHTML = `<div class="bag-stat chests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5V8a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v2.5z" fill="#c98a3c"/><path d="M3.5 10.5h17V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="#a86a2c"/><path d="M3.5 10.5h17" stroke="#f2c84b" stroke-width="1.6"/><rect x="10.2" y="8.8" width="3.6" height="4.6" rx="1" fill="#f2c84b"/></svg>
+      <span>宝箱</span><b>${opened}</b><i>/ ${chests.length}</i><div class="bag-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${chests.length}" aria-valuenow="${opened}" aria-label="已打开的宝箱"><div style="width:${chests.length ? (opened / chests.length) * 100 : 0}%"></div></div></div>
+      <div class="bag-stat coins">${icon('coin', 24)}<span>金币</span><b>${inv.count('coin')}</b></div>`;
     root.append(top);
 
-    const item = (id: ItemId, control?: HTMLElement) => {
-      const def = ITEMS[id], known = inv.known(id);
-      const r = el('div', 'bag-item' + (known ? '' : ' locked'));
-      const text = el('div', 'bag-text');
-      const name = el('div', 'bag-name', known ? def.name : '？？？');
-      if (known && id === 'piton') name.append(el('em', '', `× ${inv.count(id)}`));
-      if (known && def.key && !this.actions.touch()) name.append(el('span', 'key', def.key));
-      text.append(name, el('div', 'bag-desc', known ? ((this.actions.touch() && def.howTouch) || def.how || def.blurb) : '还没找到。岛上的某个宝箱里有它。'));
-      const ic = el('div', 'bag-icon');
+    const tools: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'gloves', 'map'];
+    if (!this.picked) this.picked = [...tools, ...WEARABLES].find((id) => inv.known(id)) ?? tools[0];
+    const tile = (id: ItemId) => {
+      const def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id), on = this.picked === id;
+      const b = el('button', 'bag-tile' + (known ? '' : ' locked') + (worn ? ' worn' : '') + (on ? ' on' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', known ? def.name + (worn ? '，戴着' : '') : '还没找到的东西');
+      const ic = el('span', 'bag-icon');
       ic.innerHTML = icon(id);
-      r.append(ic, text);
-      if (control && known) r.append(control);
-      return r;
+      b.append(ic, el('span', 'bag-tile-name', known ? def.name : '？？？'));
+      if (known && id === 'piton') b.append(el('span', 'bag-count', `×${inv.count(id)}`));
+      if (known && def.key && !touch) b.append(el('span', 'key small', def.key));
+      b.addEventListener('click', () => {
+        // a second tap on a decoration puts it on or takes it off
+        if (on && known && def.kind === 'wear') inv.wear(id, !worn);
+        else { this.picked = id; this.renderBag(); }
+      });
+      return b;
+    };
+    const grid = (parent: HTMLElement, ids: ItemId[]) => {
+      const g = el('div', 'bag-grid');
+      for (const id of ids) g.append(tile(id));
+      for (let i = ids.length; i % COLS; i++) g.append(el('div', 'bag-tile blank'));     // the rest of the shelf
+      parent.append(g);
     };
 
-    root.append(el('div', 'bag-heading', '道具'));
-    const jet = el('button', 'switch' + (inv.freeFlight ? ' on' : ''));
-    jet.type = 'button'; jet.setAttribute('role', 'switch'); jet.setAttribute('aria-checked', String(inv.freeFlight)); jet.setAttribute('aria-label', '飞行模式');
-    jet.addEventListener('click', () => inv.setFreeFlight(!inv.freeFlight));
-    row(root, '飞行模式', `不用找宝箱，直接背上喷气背包。回到游戏后${this.actions.touch() ? '点「飞行」' : '按 J '}起飞。`).append(jet);
-    for (const id of ['ropegun', 'piton', 'glider', 'jetpack', 'gloves', 'map'] as ItemId[]) root.append(item(id));
+    const toolBox = group(root, '道具', `找到 ${tools.filter((id) => inv.known(id)).length} / ${tools.length}`);
+    grid(toolBox, tools);
+    toggle(row(toolBox, '飞行模式', '不用找宝箱，直接背上喷气背包。'), inv.freeFlight, (v) => inv.setFreeFlight(v), '飞行模式');
 
-    root.append(el('div', 'bag-heading', '饰品'));
-    for (const id of WEARABLES) {
-      const on = inv.isWorn(id);
-      const b = el('button', 'switch' + (on ? ' on' : ''));
-      b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-label', `戴上${ITEMS[id].name}`);
-      b.addEventListener('click', () => inv.wear(id, !on));
-      root.append(item(id, b));
+    const wearBox = group(root, '饰品', `找到 ${WEARABLES.filter((id) => inv.known(id)).length} / ${WEARABLES.length}`);
+    grid(wearBox, WEARABLES);
+
+    // ---- the picked item, pinned to the bottom of the page while the shelves scroll
+    {
+      const id = this.picked, def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id);
+      const card = el('div', 'bag-detail' + (known ? '' : ' locked'));
+      const ic = el('div', 'bag-detail-icon');
+      ic.innerHTML = icon(id);
+      const text = el('div', 'bag-detail-text');
+      const name = el('div', 'bag-name', known ? def.name : '还没找到');
+      if (known && id === 'piton') name.append(el('em', '', `× ${inv.count(id)}`));
+      if (known && def.key && !touch) name.append(el('span', 'key', def.key));
+      if (known && def.wear) name.append(el('span', 'bag-slot', SLOT[def.wear]));
+      text.append(name);
+      if (known) {
+        text.append(el('div', 'bag-desc', def.blurb));
+        const how = (touch && def.howTouch) || def.how;
+        if (how) { text.append(el('div', 'bag-how', how)); card.classList.add('has-how'); }
+      } else {
+        text.append(el('div', 'bag-desc', `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
+      }
+      card.append(ic, text);
+      if (known && def.kind === 'wear') {
+        const b = button(card, worn ? '取下' : '戴上', () => inv.wear(id, !worn));
+        b.classList.toggle('worn', worn);
+      }
+      root.append(card);
     }
 
-    root.append(el('div', 'bag-heading', '宝箱'));
+    // ---- where the chests are
+    const log = group(root, '寻宝记录', inv.has('map') ? '' : '找到藏宝图，就能看到所有地点');
     const places = el('div', 'bag-places');
     for (const c of chests) places.append(el('div', 'bag-place' + (c.opened ? ' done' : ''), c.opened || inv.has('map') ? c.place : '？？？'));
-    root.append(places);
-    const reset = el('button', 'menu-button', '重新开始寻宝');
-    reset.type = 'button';
+    log.append(places);
     let armed = false;
-    reset.addEventListener('click', () => {
-      if (!armed) { armed = true; reset.textContent = '再点一次确认'; return; }
+    const reset = button(row(log, '从头再来', '清空背包，所有宝箱重新合上，岩壁上的岩钉也会消失。'), '重新开始寻宝', (b) => {
+      if (!armed) { armed = true; b.textContent = '再点一次确认'; b.classList.add('armed'); return; }
+      this.picked = null;
       this.actions.reset();
     });
-    row(root, '从头再来', '清空背包，所有宝箱重新合上，岩壁上的岩钉也会消失。').append(reset);
+    reset.classList.add('warn');
     host.replaceChildren(root);
     host.scrollTop = keep;
   }
 }
+
+/** Tiles on one shelf of the bag (items.css lays the grid out to match). */
+const COLS = 6;
+const SLOT: Record<WearSlot, string> = { head: '戴在头上', face: '戴在脸上', ear: '别在耳边', neck: '挂在脖子上', shoulder: '站在肩上' };
