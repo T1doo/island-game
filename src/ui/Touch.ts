@@ -1,5 +1,6 @@
 import './touch.css';
 import type { Input } from '../core/Input';
+import { isApp } from '../app/AppShell';
 
 export type TouchMode = 'tap' | 'hold' | 'toggle';
 type Dyn<T> = T | (() => T);
@@ -384,7 +385,7 @@ export class TouchControls {
   /** True when the phone is upright and the game is hidden behind the "turn your phone" overlay. */
   get upright(): boolean { return this.active && this.mobile && window.innerHeight > window.innerWidth; }
 
-  get canFullscreen(): boolean { return !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; }
+  get canFullscreen(): boolean { return !isApp && !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; }   // the app is always full screen
   private get canLockLandscape(): boolean {
     return this.canFullscreen && typeof (screen.orientation as unknown as { lock?: unknown } | undefined)?.lock === 'function';
   }

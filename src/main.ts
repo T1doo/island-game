@@ -5,6 +5,7 @@ import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
+import { onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
@@ -13,6 +14,7 @@ const bar = $('load-bar'), label = $('load-label'), startBtn = $('start-btn') as
 
 async function boot() {
   try {
+    await updateBeforeLoading(label, bar);   // Android app only: fetch a newer build first if there is one
     const characters = preloadCharacters();
     const assets = await loadAssets((f, what) => {
       bar.style.width = `${Math.round(f * 90)}%`;
@@ -26,6 +28,11 @@ async function boot() {
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
     game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
+    onBack(() => {                // the phone's Back button closes the map or the menu
+      if (game.atlas.isOpen) { game.atlas.close(); return true; }
+      if (game.menu.isOpen) { game.menu.close(); return true; }
+      return false;
+    });
     await game.player.character.ready;
     game.step(0.016);             // compile shaders & draw a first frame behind the splash
     bar.style.width = '100%';
@@ -38,6 +45,7 @@ async function boot() {
       splash.classList.add('hidden');
       setTimeout(() => splash.remove(), 900);
       if (!params.has('manual')) game.start();
+      watchForLateUpdate();
       if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
         saveLook(game.player.character.look);
         game.menu.open('character');
