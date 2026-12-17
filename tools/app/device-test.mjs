@@ -27,7 +27,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 let failed = 0;
 const check = (name, ok, detail = '') => { log(ok ? 'PASS' : 'FAIL', name, detail); if (!ok) failed++; };
-const shot = (name) => { try { writeFileSync(join(shots, `device-${name}.png`), adb('exec-out', 'screencap', '-p')); } catch (e) { log('no screenshot', e.message); } };
+// Two pictures each time: the whole screen as the device shows it (black on emulator images that do not draw,
+// such as the slim "atd" ones) and the page as the WebView rendered it.
+const shot = async (name) => {
+  try { writeFileSync(join(shots, `device-${name}.png`), adb('exec-out', 'screencap', '-p')); } catch (e) { log('no screenshot', e.message); }
+  try { writeFileSync(join(shots, `device-${name}-page.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }, 20000)).data, 'base64')); } catch (e) { log('no page picture', e.message); }
+};
 
 // ---------------------------------------------------------------- the builds the "site" will serve
 const dist = join(root, 'dist');
@@ -83,18 +88,19 @@ async function connect() {
   }
   throw new Error('the app did not show its page');
 }
-function js(expression, timeout = 120000) {
+function send(method, params, timeout) {
   return new Promise((res, rej) => {
     const id = ++nextId;
-    const timer = setTimeout(() => { pending.delete(id); rej(new Error('timed out: ' + expression.slice(0, 80))); }, timeout);
+    const timer = setTimeout(() => { pending.delete(id); rej(new Error('timed out: ' + method + ' ' + JSON.stringify(params).slice(0, 80))); }, timeout);
     pending.set(id, (d) => {
       clearTimeout(timer);
       if (d.error || d.result?.exceptionDetails) rej(new Error(JSON.stringify(d.error ?? d.result.exceptionDetails).slice(0, 400)));
-      else res(d.result.result.value);
+      else res(d.result);
     });
-    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+    ws.send(JSON.stringify({ id, method, params }));
   });
 }
+const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
 async function until(expression, seconds, what) {
   for (let i = 0; i < seconds; i++) {
@@ -123,10 +129,10 @@ try {
   check('runs as the app', await js(`document.documentElement.classList.contains('app')`));
   const first = await native('info');
   check('shows the build packed in the installer', first.build === own.build && first.downloaded === false, JSON.stringify(first));
-  shot('1-loading');
+  await shot('1-loading');
   const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
   check('the game loads', state === 'ready', state);
-  shot('2-loaded');
+  await shot('2-loaded');
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
@@ -144,7 +150,7 @@ try {
   check('nothing more to fetch', (await native('sync', { url: HOST })).status === 'current');
   const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the updated game to load');
   check('the updated game loads from the downloaded files', loaded === 'ready', loaded);
-  shot('3-updated');
+  await shot('3-updated');
 
   // 3. still there after the app is closed and opened again
   await restart();
@@ -157,7 +163,7 @@ try {
   check('broken build downloaded', (await native('sync', { url: HOST })).status === 'ready');
   await Promise.race([native('apply').catch(() => null), sleep(8000)]);
   await until(`document.querySelector('meta[name=device-test]')?.content === 'broken'`, 60, 'the broken build');
-  shot('4-broken');
+  await shot('4-broken');
   let runs = 0;
   for (; runs < 5 && await marker() === 'broken'; runs++) await restart();
   check('went back after the broken build failed to start twice', await marker() === '' && runs === 2, `restarts: ${runs}`);
@@ -166,11 +172,11 @@ try {
   check('back on the installer copy', back.build === own.build && back.downloaded === false, JSON.stringify(back));
   check('the broken build is not fetched again', (await native('sync', { url: HOST })).status === 'current');
   check('save survives going back', await js(`localStorage.getItem('device-test-save')`) === 'kept');
-  shot('5-recovered');
+  await shot('5-recovered');
 } catch (err) {
   failed++;
   log('FAIL', err.message, '| requests seen by the test site:', requests.length);
-  shot('error');
+  await shot('error');
 } finally {
   try { writeFileSync(join(shots, 'device-logcat.txt'), sh('logcat -d -s Capacitor:* LiveUpdate:* chromium:* AndroidRuntime:* Capacitor/Console:*')); } catch { /* no device */ }
   ws?.close();
