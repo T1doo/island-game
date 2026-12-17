@@ -98,7 +98,7 @@ public final class LiveUpdate {
 
         if (trial != 0 && trial == chosen) {
             int runs = prefs.getInt(TRIAL_RUNS, 0) + 1;
-            if (runs > TRIAL_LIMIT) {
+            if (runs >= TRIAL_LIMIT) {
                 Log.w(TAG, "build " + trial + " never started; going back");
                 prefs.edit().putLong(BAD, trial).remove(TRIAL).remove(TRIAL_RUNS).apply();
                 capPrefs.edit().putString(CAP_PATH, "").apply();

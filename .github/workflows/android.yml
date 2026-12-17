@@ -84,3 +84,50 @@ jobs:
           else
             gh release create android haidao.apk --title "$title" --notes-file notes.md --latest
           fi
+
+  # Runs the app on an Android emulator and plays the live site for it: a newer build is offered, downloaded and
+  # switched to, saves are kept, and a build that cannot start is dropped again (tools/app/device-test.mjs).
+  device:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+      - run: npm ci
+      - name: Build the web game and copy it into the app
+        run: npm run android
+      - name: Build the debug installer
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: node tools/app/device-test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-test
+          path: shots/device-*
+          retention-days: 14

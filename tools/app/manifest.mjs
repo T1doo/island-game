@@ -1,14 +1,15 @@
 // Writes dist/app-manifest.json: the list of every built file with its SHA-256 and size.
 // The Android app reads the copy inside its own package to know what it has, and the copy on the
 // live site to learn what changed, then downloads only the files that differ. Runs after `vite build`.
+// Usage: node tools/app/manifest.mjs [folder] [build number]   (defaults: dist, the time of the last commit)
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const dist = join(root, 'dist');
+const dist = process.argv[2] ? resolve(process.argv[2]) : join(root, 'dist');
 const NAME = 'app-manifest.json';
 
 const git = (args) => {
@@ -17,7 +18,7 @@ const git = (args) => {
 
 // Builds are ordered by the time of the commit they were made from, so the site and an installer built from
 // the same commit carry the same number and nothing is downloaded twice.
-const build = Number(process.env.APP_BUILD || git('log -1 --format=%ct') || Math.floor(Date.now() / 1000));
+const build = Number(process.argv[3] || process.env.APP_BUILD || git('log -1 --format=%ct') || Math.floor(Date.now() / 1000));
 const commit = process.env.APP_COMMIT || git('rev-parse --short HEAD') || 'dev';
 // The lowest installer ("shell") that can run this build. Raise android/shell-version when the web code
 // starts to need something only a new installer has.

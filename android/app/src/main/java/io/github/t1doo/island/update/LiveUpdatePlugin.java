@@ -80,7 +80,9 @@ public class LiveUpdatePlugin extends Plugin {
     @PluginMethod
     public void sync(PluginCall call) {
         String base = call.getString("url", "");
-        if (!base.startsWith("https://") || !base.endsWith("/")) {
+        // Debug builds may also use plain http, so tools/app/device-test.mjs can serve a build from the test machine.
+        boolean secure = base.startsWith("https://") || (BuildConfig.DEBUG && base.startsWith("http://"));
+        if (!secure || !base.endsWith("/")) {
             call.reject("url must be an https address ending in /");
             return;
         }
