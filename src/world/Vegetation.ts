@@ -52,6 +52,8 @@ for (const def of Object.values(TYPES)) for (const v of def.variants ?? []) if (
 const CELL = 100;
 /** Plants are sorted into squares of ground this wide; a square is drawn in full, simplified or left out as a whole. */
 const SQUARE = 16;
+/** Small plants keep casting shadows out to this distance even after they have switched to their far model. */
+const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
 const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5 };
 
@@ -69,7 +71,7 @@ interface Batch {
   def: TypeDef; matrices: Float32Array; colors: Float32Array; fruit: Float32Array | null; starts: number[];
   view: DrawSet[]; shadow: DrawSet[]; dirty: boolean; fade: THREE.IUniform<number>;
 }
-interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array }   // groups: [batch, group, batch, group, …]
+interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
 
 export class Vegetation {
   readonly group = new THREE.Group();
@@ -84,6 +86,7 @@ export class Vegetation {
   uploads = 0;
   private batches: Batch[] = [];
   private squares: Square[] = [];
+  private sortedAt = new THREE.Vector3(1e9, 0, 0);
   private fades = new Map<string, THREE.IUniform<number>>();
   private thin = new Map<THREE.BufferGeometry, THREE.BufferGeometry | null>();
   private materials = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
@@ -259,6 +262,7 @@ export class Vegetation {
           im.matrixAutoUpdate = false;
           im.frustumCulled = false;            // `update` has already chosen what to draw
           im.visible = false;
+          im.renderOrder = shadow ? 0 : lod - 2;       // in the view: before everything else, near models first
           (shadow ? this.casters : this.group).add(im);
           ds.meshes.push(im);
         });
@@ -270,7 +274,7 @@ export class Vegetation {
     }
     for (const sq of squares.values()) {
       const b = sq.box;
-      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups) });
+      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0 });
     }
     // tall things first into the shadow map: what stands under a canopy is then rejected by the depth test
     // before its leaves are looked up
@@ -342,6 +346,13 @@ export class Vegetation {
     const e = _m.lookAt(sun.position, f, sc.up).elements;
     const shadows = sun.castShadow;
     const batches = this.batches;
+    // Near squares go into the buffers first, so the plants in front are drawn first and hide what is behind them
+    // before it is shaded. Sorted again only after the camera has moved a little: a new order means new buffers.
+    if (cam.distanceToSquared(this.sortedAt) > 100) {
+      this.sortedAt.copy(cam);
+      for (const q of this.squares) q.d = q.box.distanceToPoint(cam);
+      this.squares.sort((p, q) => p.d - q.d);
+    }
     for (const q of this.squares) {
       const c = q.sphere.center, r = q.sphere.radius;
       const dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
@@ -363,7 +374,8 @@ export class Vegetation {
         const b = batches[g[i]], def = b.def;
         if (def.cullAt > 0 && d > def.cullAt * s) continue;
         if (seen) { const set = b.view[b.view.length > 1 && d > def.lod1At * s ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
-        if (lit && b.shadow.length) { const set = b.shadow[b.shadow.length > 1 && d > this.shadowLodAt ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
+        // (a plant shown as its far model casts no shadow, unless it is small and close by anyway)
+        if (lit && b.shadow.length && !(def.lod1At > 0 && d > Math.max(def.lod1At, SHADOW_NEAR) * s)) { const set = b.shadow[b.shadow.length > 1 && d > this.shadowLodAt ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
       }
     }
     for (const b of batches) {

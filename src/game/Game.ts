@@ -7,6 +7,7 @@ import { CameraRig } from '../player/CameraRig';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
+import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
@@ -434,6 +435,11 @@ export class Game {
         this.post.render(0);
       }
     } finally { for (const fn of undo) fn(); }
+  }
+
+  /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
+  warm(obj: THREE.Object3D): Promise<void> {
+    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */

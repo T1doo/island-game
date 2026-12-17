@@ -178,7 +178,7 @@ export class Menu {
 
   private buildLook(c: HTMLElement): void {
     const d = this.settings.data;
-    segmented<Quality>(row(c, '画质', '“自动”会根据帧率自己调整清晰度和草木数量。'), [['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精细']], d.quality, (v) => this.settings.set('quality', v));
+    segmented<Quality>(row(c, '画质', '“自动”会根据帧率自己调整阴影、草木和清晰度。'), [['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精细']], d.quality, (v) => this.settings.set('quality', v));
     this.slider(row(c, '视野', '越大看到的范围越广。'), 'fov', 45, 80, 1, (v) => `${v}°`);
     if (!this.touch) this.toggle(row(c, '显示操作提示'), 'showHelp');
     this.toggle(row(c, '显示帧率'), 'showFps');

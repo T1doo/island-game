@@ -34,6 +34,11 @@ export default async ({ run }) => {
         m.customDepthMaterial = made.get(d);
       }
     }, () => {}],
+    'plants near first': [(g) => {
+      const v = g.vegetation, cam = g.camera.position;
+      v.squares.sort((a, b) => a.box.distanceToPoint(cam) - b.box.distanceToPoint(cam));
+      for (const b of v.batches) { b.dirty = true; b.view.forEach((set, i) => { for (const m of set.meshes) m.renderOrder = i - 2; }); }
+    }, () => {}],
     'no point lights': [(g) => { g.scene.traverse((o) => { if (o.isPointLight) o.visible = false; }); }, (g) => { g.scene.traverse((o) => { if (o.isPointLight) o.visible = true; }); }],
   };
   const only = process.env.ONLY?.split(',');
