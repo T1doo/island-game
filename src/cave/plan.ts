@@ -1,0 +1,193 @@
+/**
+ * 回声洞: the layout of the cave inside 望海峰, as data. Four levels, seven ways in.
+ *
+ *   level 4  (y 132–160)  天光厅 under the summit, reached by the 盘云梯 spiral; a shaft opens to the sky
+ *   level 3  (y  98–132)  溪谷洞口 → 三岔洞 → the high gallery that crosses 一线天 on a rock bridge → the balcony of 回声大厅
+ *   level 2  (y  66–83)   大洞口 → 回声大厅 → 一线天 → the long east passage through 晶洞 to 东坡洞口
+ *   level 1  (y  38–63)   镜湖, the 暗河 under the great hall, the passages to 水帘洞口 and 亭下洞口
+ *   sea      (y   2–17)   潮音洞 on the north shore, at the foot of the 千回梯 spiral
+ *
+ * Two spirals (盘龙道, 千回梯) and a well join the levels, so most places can be reached two ways round.
+ * Coordinates are world metres (x east, z south, y up); a point's y is the floor there.
+ * No three.js: tools/cave/*.mjs run this under node.
+ */
+import type { Room, Solid, Tube } from './field';
+
+export interface Pt { x: number; y: number; z: number; r: number; h: number }
+export interface CavePath { id: string; name: string; level: number; pts: Pt[] }
+/** A way in from the surface. (x, z) is about where it opens; the bake finds the exact hole. */
+export interface Mouth { id: string; name: string; blurb: string; x: number; z: number; y: number; shaft?: boolean }
+/** A named part of the cave: shown as the place name while the player is within `r` of it, and on the map. */
+export interface CavePlace { id: string; name: string; x: number; y: number; z: number; r: number; blurb?: string }
+/**
+ * A ladder between two floors. `top` stands on the upper floor; walking from it along `dir` (x, z) comes to the edge.
+ * The game finds the edge and the floor below it by itself. With `shaft` the top is the open surface.
+ */
+export interface LadderDef { id: string; top: [number, number, number]; dir: [number, number]; shaft?: boolean }
+export interface CaveWater { id: string; x: number; z: number; level: number; rx: number; rz: number; yaw: number }
+/** Something that gives light and is placed by hand (torches along the passages are placed by the bake). */
+export interface Glow { kind: 'crystal' | 'worms' | 'sky' | 'torch'; x: number; y: number; z: number; r: number; hue?: number }
+
+export interface CavePlan {
+  tubes: Tube[]; rooms: Room[]; solids: Solid[];
+  paths: CavePath[]; mouths: Mouth[]; places: CavePlace[]; ladders: LadderDef[]; waters: CaveWater[]; glows: Glow[];
+  /** stretches of path left without torches, as [path id, from metre, to metre] */
+  dark: [string, number, number][];
+}
+
+const R0 = 2.5, H0 = 4.3;
+const P = (x: number, z: number, y: number, r = R0, h = H0): Pt => ({ x, y, z, r, h });
+
+/** Points round a spiral ramp: angles in degrees (0 = east, 90 = south), y falls or rises evenly over the sweep. */
+function helix(cx: number, cz: number, rad: number, from: number, sweep: number, y0: number, y1: number, r = R0, h = H0): Pt[] {
+  const out: Pt[] = [], n = Math.ceil(Math.abs(sweep) / 20);
+  for (let i = 0; i <= n; i++) {
+    const a = ((from + (sweep * i) / n) * Math.PI) / 180;
+    out.push(P(cx + Math.cos(a) * rad, cz + Math.sin(a) * rad, y0 + ((y1 - y0) * i) / n, r, h));
+  }
+  return out;
+}
+
+/** A smooth line through the control points (Catmull-Rom), one point about every `step` metres. */
+function smooth(ctrl: Pt[], step = 3.2): Pt[] {
+  const out: Pt[] = [];
+  const at = (i: number) => ctrl[Math.max(0, Math.min(ctrl.length - 1, i))];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    const n = Math.max(1, Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y, p2.z - p1.z) / step));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const cr = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+      out.push({ x: cr(p0.x, p1.x, p2.x, p3.x), z: cr(p0.z, p1.z, p2.z, p3.z), y: p1.y + (p2.y - p1.y) * t, r: p1.r + (p2.r - p1.r) * t, h: p1.h + (p2.h - p1.h) * t });
+    }
+  }
+  out.push(ctrl[ctrl.length - 1]);
+  return out;
+}
+
+export function buildCavePlan(): CavePlan {
+  const tubes: Tube[] = [], rooms: Room[] = [], solids: Solid[] = [], paths: CavePath[] = [];
+  const path = (id: string, name: string, level: number, ctrl: Pt[], raw = false) => {
+    const pts = raw ? ctrl : smooth(ctrl);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      tubes.push({ ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, ra: a.r, rb: b.r, ha: a.h, hb: b.h });
+    }
+    paths.push({ id, name, level, pts });
+  };
+  const room = (x: number, z: number, y: number, rx: number, rz: number, h: number, yaw = 0) => { rooms.push({ x, y, z, rx, rz, h, yaw }); };
+  const cone = (x: number, z: number, y: number, r: number, h: number) => { solids.push({ kind: 'cone', x, y, z, r, h }); };
+
+  // ---------------------------------------------------------------- level 2: the great hall and the rift
+  const HALL = P(-34, -232, 72.8);
+  path('main', '大洞口', 2, [P(-81, -241, 75, 3.4, 5.6), P(-77, -240, 75.1, 3.5, 5.8), P(-66, -236.5, 75, 3.4, 5.6), P(-55, -232, 74.2, 3.2, 5.2), P(-45, -231.5, 73.3, 3, 5), HALL]);
+  room(-34, -232, 72.8, 15, 12, 15, 0.2);
+  room(-26, -223, 72.8, 9, 8, 10);
+  room(-44, -240, 73, 8, 7, 9);
+  path('eastGallery', '东廊', 2, [HALL, P(-21, -244, 73.6), P(-7, -253, 75.6), P(8, -259, 78), P(19, -262, 80), P(30, -261, 81.4, 3, 6)]);
+  // 一线天: a slot 8 m wide and up to 36 m high
+  path('rift', '一线天', 2, [P(31, -270, 80.2, 3.6, 24), P(30.5, -260, 81, 4.3, 29), P(30, -248, 81.8, 4.4, 32), P(29.6, -238, 82.6, 4.2, 35), P(29.5, -230, 83, 3.6, 30)]);
+  path('eastPassage', '东长廊', 2, [P(33, -262, 81.4, 3, 6), P(46, -268, 80), P(60, -276, 79), P(76, -272, 78), P(92, -262, 77.5), P(108, -266, 77), P(122, -272, 76.5),
+    P(138, -266, 76), P(154, -256, 74), P(170, -252, 71), P(186, -256, 68), P(202, -259, 66.5), P(216, -261, 66, 2.4, 4), P(226, -261, 66, 2.2, 3.6), P(239, -261, 66, 2.1, 3.4)]);
+  room(122, -272, 76.5, 8, 7, 8, 0.4);                         // 晶洞
+  path('nook', '晶洞深处', 2, [P(122, -272, 76.5), P(119, -284, 75.5, 2.1, 3.4), P(114, -294, 75, 2.2, 3.6)]);
+  room(114, -294, 75, 5, 5, 5.5);
+
+  // ---------------------------------------------------------------- level 1: the lake and what runs into it
+  const LAKE = P(-4, -200, 38.6);
+  path('dragon', '盘龙道', 1, [HALL, P(-42, -225, 72.4), ...helix(-38, -206, 10, 225, -495, 72, 40), P(-24, -195, 39.6), LAKE]);
+  room(-4, -200, 38.6, 17, 13, 12, -0.3);
+  room(8, -193, 38.6, 9, 8, 8);
+  path('fall', '水帘道', 1, [P(20.2, -67.5, 42.4, 2.1, 3.4), P(21.4, -74.5, 42.4, 2.2, 3.6), P(23.5, -84, 42.8, 2.4, 4), P(22, -96, 43.2), P(15, -108, 43.4), P(17, -122, 43),
+    P(10, -136, 42.2), P(2, -150, 41.4), P(0, -166, 40.5), P(-2, -182, 39.6), LAKE]);
+  path('river', '暗河', 1, [LAKE, P(-14, -214, 39.3), P(-20, -232, 39.8), P(-14, -250, 40.2), P(-20, -268, 40.6), P(-20, -282, 41), P(-22, -293.5, 41.1)]);
+  path('pavilion', '听松道', 1, [P(-126, -127, 55.6, 2, 3.2), P(-116, -126, 56, 2.1, 3.4), P(-104, -130, 57.5, 2.4, 4), P(-92, -140, 59.5), P(-80, -152, 61.5), P(-70, -166, 63),
+    P(-62, -182, 65.5), P(-56, -196, 67.5), P(-48, -206, 69.1)]);
+  room(-70, -166, 63, 7, 6, 6.5, 0.5);                         // 滴水厅
+
+  // ---------------------------------------------------------------- down to the sea
+  path('thousand', '千回梯', 0, [P(31, -270, 80.2, 3.2, 8), P(22, -281, 77), P(8, -290, 72), P(-6, -294, 66.5), ...helix(-22, -304, 10.5, 60, 840, 62, 17),
+    P(-33, -316, 13.5), P(-28, -330, 9), P(-20, -343, 5), P(-15, -354, 2.6), P(-16, -365, 2.1, 2.4, 4), P(-17, -380, 1.5, 2.3, 3.8)]);
+  room(-15, -354, 2.6, 9, 8, 8, 0.3);                          // 潮音洞
+
+  // ---------------------------------------------------------------- level 3 and 4: under the summit
+  const FORK = P(80, -210, 132);
+  path('gully', '溪谷道', 3, [P(64, -153, 118.4, 2.2, 3.6), P(64.5, -162.5, 119.2, 2.3, 3.8), P(66, -174, 121), P(72, -186, 124), P(78, -198, 128), FORK]);
+  room(80, -210, 132, 5.5, 5.5, 6);                            // 三岔洞
+  path('cloud', '盘云梯', 4, [FORK, P(70, -211, 133.5), P(61, -207, 135), ...helix(50, -204, 9, 0, 630, 135.5, 158.5), P(60, -214, 159.3), P(68, -219, 160)]);
+  room(68, -219, 160, 9, 8, 11, 0.2);                          // 天光厅
+  tubes.push({ ax: 68, ay: 167, az: -219, bx: 68, by: 192, bz: -219, ra: 2.3, rb: 2.5, ha: 0, hb: 0, round: true });
+  path('high', '高廊', 3, [FORK, P(88, -224, 126), P(84, -240, 119.5), P(70, -252, 112), P(54, -254, 105.5), P(42, -249, 100), P(36, -248, 98), P(24, -248, 98),
+    P(12, -246, 95.5), P(0, -241, 90), P(-10, -237, 85), P(-21, -234, 80.5)]);
+  solids.push({ kind: 'slab', x: 30, y: 98, z: -248, r: 6.8, h: 1.2, w: 1.7, yaw: 0 });           // the rock bridge over the rift
+  path('landing', '一线天栈台', 3, [P(22, -247, 98, 2.1, 3.6), P(26.2, -243, 98, 2.2, 3.8)], true);
+
+  // ---------------------------------------------------------------- the well between the east gallery and the dark river
+  path('wellHead', '深井口', 2, [P(-9.5, -248.8, 74.9, 2.1, 3.8), P(-13.8, -251.2, 75.2, 2.2, 3.8)], true);
+  tubes.push({ ax: -15.2, ay: 78, az: -251.8, bx: -15.2, by: 43.2, bz: -251.8, ra: 1.7, rb: 1.8, ha: 0, hb: 0, round: true });
+
+  // ---------------------------------------------------------------- stalagmites, columns and boulders that shape the halls
+  cone(-29, -229, 72.6, 1.5, 5.5); cone(-29, -229, 88.2, 1.6, -7);                  // a column in the great hall
+  cone(-41, -226, 72.6, 1.1, 3.2); cone(-25, -237, 72.6, 0.9, 2.4); cone(-38, -239, 72.8, 1.3, 4);
+  cone(-22, -221, 72.6, 1, 2.6); cone(-33, -222, 87.5, 1.2, -5); cone(-40, -234, 87.6, 1, -4);
+  cone(6, -204, 38.4, 1.2, 3.4); cone(-12, -193, 38.4, 1, 2.8); cone(-9, -207, 50.2, 1.3, -5.5); cone(1, -196, 50.4, 1.1, -4.5);
+  cone(-17, -351, 2.4, 0.9, 2.4); cone(-11, -358, 10.4, 1, -3.6);
+  cone(64, -223, 159.8, 1, 2.8); cone(73, -215, 159.8, 0.8, 2.2);
+  cone(125, -275, 76.3, 0.9, 2.6); cone(118, -269, 84.3, 0.9, -3);
+  cone(-74.5, -162, 62.8, 0.8, 2.2); cone(-66, -169.5, 69.3, 0.8, -2.6);
+  solids.push({ kind: 'ball', x: 30.8, y: 81.2, z: -236, r: 1.9, h: 1.5 }, { kind: 'ball', x: 28.6, y: 80.6, z: -265, r: 1.5, h: 1.2 });
+
+  const mouths: Mouth[] = [
+    { id: 'main', name: '回声洞·大洞口', blurb: '山腰西北面的大洞口，登顶步道经过这里', x: -77, z: -240, y: 75.3 },
+    { id: 'fall', name: '水帘洞口', blurb: '藏在瀑布背后，要从水潭游过去', x: 21.4, z: -74, y: 42.4 },
+    { id: 'tide', name: '潮音洞口', blurb: '北岸礁石滩上的海蚀洞', x: -16.6, z: -373, y: 2 },
+    { id: 'pine', name: '听松洞口', blurb: '半山亭西边陡坡上的小洞', x: -117, z: -126, y: 56 },
+    { id: 'gully', name: '溪谷洞口', blurb: '云索桥下溪谷的尽头', x: 64.5, z: -161.5, y: 119.2 },
+    { id: 'east', name: '东坡洞口', blurb: '东坡岩壁上的小洞，望得见长浪滩', x: 228, z: -261, y: 66 },
+    { id: 'sky', name: '峰顶天井', blurb: '峰顶东北侧的竖井，有长梯直通洞里', x: 68, z: -219, y: 184, shaft: true },
+  ];
+  const places: CavePlace[] = [
+    { id: 'hall', name: '回声大厅', x: -34, y: 73, z: -232, r: 19, blurb: '洞里最大的石厅，喊一声会有回音' },
+    { id: 'rift', name: '一线天', x: 30, y: 82, z: -250, r: 22, blurb: '三十多米高的石缝，头顶有一道石桥' },
+    { id: 'bridge', name: '飞石桥', x: 30, y: 98, z: -248, r: 9, blurb: '横跨一线天的天然石桥' },
+    { id: 'lake', name: '镜湖', x: -2, y: 39, z: -198, r: 22, blurb: '地下湖，水面映着发光的石头' },
+    { id: 'tide', name: '潮音洞', x: -15, y: 3, z: -354, r: 13, blurb: '听得见海浪声的海蚀洞' },
+    { id: 'drip', name: '滴水厅', x: -70, y: 63, z: -166, r: 10 },
+    { id: 'fork', name: '三岔洞', x: 80, y: 132, z: -210, r: 8 },
+    { id: 'skyHall', name: '天光厅', x: 68, y: 160, z: -219, r: 12, blurb: '阳光从头顶的天井照下来' },
+    { id: 'crystal', name: '晶洞', x: 121, y: 76.5, z: -274, r: 11, blurb: '长满发光水晶的小洞' },
+    { id: 'crystalNook', name: '晶洞深处', x: 114, y: 75, z: -294, r: 8 },
+    { id: 'dragon', name: '盘龙道', x: -38, y: 56, z: -206, r: 15 },
+    { id: 'thousand', name: '千回梯', x: -22, y: 40, z: -304, r: 16 },
+    { id: 'cloud', name: '盘云梯', x: 50, y: 147, z: -204, r: 14 },
+    { id: 'well', name: '深井', x: -15.2, y: 60, z: -251.8, r: 5 },
+  ];
+  const ladders: LadderDef[] = [
+    { id: 'balcony', top: [-16.5, 82.2, -235.2], dir: [-0.96, 0.27] },
+    { id: 'rift', top: [23.4, 98, -245.7], dir: [0.72, 0.69] },
+    { id: 'well', top: [-12.6, 75.2, -250.5], dir: [-0.89, -0.45] },
+    { id: 'sky', top: [68, 184, -219], dir: [1, 0], shaft: true },
+  ];
+  const waters: CaveWater[] = [
+    { id: 'lake', x: -2, z: -198.5, level: 39.02, rx: 26, rz: 19, yaw: -0.3 },
+    { id: 'tide', x: -15, z: -354, level: 2.98, rx: 12, rz: 11, yaw: 0.3 },
+  ];
+  const glows: Glow[] = [
+    // crystals: 晶洞 and its nook, a few by the lake and along the dark river
+    { kind: 'crystal', x: 127, y: 77, z: -275, r: 1.1, hue: 0.52 }, { kind: 'crystal', x: 117.5, y: 77, z: -268, r: 0.9, hue: 0.78 }, { kind: 'crystal', x: 124, y: 77, z: -266.5, r: 0.8, hue: 0.5 },
+    { kind: 'crystal', x: 119, y: 77, z: -277.5, r: 1, hue: 0.6 }, { kind: 'crystal', x: 112, y: 75.4, z: -297.5, r: 1.3, hue: 0.8 }, { kind: 'crystal', x: 117, y: 75.4, z: -295.5, r: 0.9, hue: 0.52 },
+    { kind: 'crystal', x: 110.5, y: 75.4, z: -292, r: 0.8, hue: 0.62 },
+    { kind: 'crystal', x: -17, y: 39, z: -203, r: 1, hue: 0.5 }, { kind: 'crystal', x: 12, y: 39, z: -189, r: 1.2, hue: 0.54 }, { kind: 'crystal', x: 4, y: 39, z: -210, r: 0.9, hue: 0.46 },
+    { kind: 'crystal', x: -8, y: 39, z: -189.5, r: 0.7, hue: 0.58 },
+    { kind: 'crystal', x: -21.5, y: 40.2, z: -233, r: 0.7, hue: 0.5 }, { kind: 'crystal', x: -12.5, y: 40.6, z: -252, r: 0.6, hue: 0.56 }, { kind: 'crystal', x: -21.5, y: 41, z: -270, r: 0.7, hue: 0.48 },
+    { kind: 'crystal', x: 16, y: 43.6, z: -112, r: 0.6, hue: 0.5 }, { kind: 'crystal', x: 4, y: 41.8, z: -147, r: 0.6, hue: 0.55 },
+    // glow-worms on the ceilings
+    { kind: 'worms', x: -2, y: 49, z: -199, r: 13 }, { kind: 'worms', x: -15, y: 9.5, z: -354, r: 7 }, { kind: 'worms', x: -17, y: 43.6, z: -241, r: 5 },
+    { kind: 'worms', x: -70, y: 68.6, z: -166, r: 5 }, { kind: 'worms', x: 30, y: 108, z: -256, r: 6 },
+    // daylight down the shaft
+    { kind: 'sky', x: 68, y: 176, z: -219, r: 2.3 },
+  ];
+  // the lake level is lit by crystals and glow-worms alone
+  const dark: [string, number, number][] = [['river', 0, 1e4], ['fall', 55, 1e4], ['nook', 0, 1e4]];
+  return { tubes, rooms, solids, paths, mouths, places, ladders, waters, glows, dark };
+}

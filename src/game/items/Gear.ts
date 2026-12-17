@@ -145,7 +145,7 @@ export class Gear {
     }
 
     // ---- rope gun
-    const canAim = inv.hand === 'ropegun' && this.phase === 'idle' && (p.state === 'ground' || p.state === 'air' || p.state === 'wall' || p.state === 'tree' || p.state === 'fly') && !p.busy;
+    const canAim = inv.hand === 'ropegun' && this.phase === 'idle' && !this.world.under?.active && (p.state === 'ground' || p.state === 'air' || p.state === 'wall' || p.state === 'tree' || p.state === 'fly') && !p.busy;
     this.target = canAim ? this.aim(camera) : null;
     this.crosshair.show = canAim && free;
     this.crosshair.ok = !!this.target?.ok;
@@ -380,6 +380,7 @@ export class Gear {
     if (!this.inventory.has('jetpack')) { this.onNotice('还没有找到喷气背包。也可以按 Tab，在“背包”里打开飞行模式'); return; }
     if (p.state === 'fly') { p.stopFlying(); return; }
     if (p.state === 'zip' || this.phase === 'fly') return;
+    if (this.world.under?.active) { this.onNotice('洞里太窄，飞不起来'); return; }
     this.hanging = null; this.pitonRope.hide();
     p.startFlying();
   }
