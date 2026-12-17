@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const APK = process.argv[2] || join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
 const APP = 'io.github.t1doo.island';
 const PORT = 8099;
-const HOST = 'http://10.0.2.2:' + PORT + '/';       // how an emulator reaches this machine
+const HOST = 'http://127.0.0.1:' + PORT + '/';      // on the device; `adb reverse` below carries it to this machine
 const shots = join(root, 'shots');
 mkdirSync(shots, { recursive: true });
 
@@ -57,7 +57,7 @@ const server = createServer((req, res) => {
   if (!file.startsWith(serving) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end(); return; }
   res.writeHead(200, { 'Content-Length': statSync(file).size });
   createReadStream(file).pipe(res);
-}).listen(PORT, '0.0.0.0');
+}).listen(PORT, '127.0.0.1');
 
 // ---------------------------------------------------------------- talking to the page inside the app
 let ws, nextId = 0;
@@ -112,6 +112,7 @@ try {
   log('installing', APK);
   try { adb('uninstall', APP); } catch { /* not installed */ }
   adb('install', '-r', APK);
+  adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   log('WebView on the device:', sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
   sh('logcat -c');
   start();
@@ -168,7 +169,7 @@ try {
   shot('5-recovered');
 } catch (err) {
   failed++;
-  log('FAIL', err.message);
+  log('FAIL', err.message, '| requests seen by the test site:', requests.length);
   shot('error');
 } finally {
   try { writeFileSync(join(shots, 'device-logcat.txt'), sh('logcat -d -s Capacitor:* LiveUpdate:* chromium:* AndroidRuntime:* Capacitor/Console:*')); } catch { /* no device */ }
