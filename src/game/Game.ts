@@ -93,8 +93,12 @@ export class Game {
   frame = 0;
   private last = 0;
   private pixelRatio = 1;
-  private perfAcc = 0; private perfFrames = 0;
   private maxPixelRatio: number;
+  /** What "auto" quality has settled on: an index into `ladder` (0 = best). */
+  private level = 0;
+  private ladder: QualityStep[] = [];
+  private shadowEvery = 1;
+  private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -161,7 +165,6 @@ export class Game {
       // phones: start soft and let the frame rate earn the sharpness back; a smaller shadow map saves memory
       this.pixelRatio = Math.min(this.maxPixelRatio, 1);
       this.sky.sun.shadow.mapSize.set(2048, 2048);
-      this.setDetail(0.6);
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
@@ -322,19 +325,32 @@ export class Game {
     this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
     this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
     if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
-    // fixed quality levels pin resolution and plant density; "auto" lets the frame rate decide
-    const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2);
+    // fixed quality levels pin resolution, plant density and shadow detail; "auto" lets the frame rate decide
+    const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2), mobile = this.touch.mobile;
     this.adaptive = d.quality === 'auto';
-    const [pr, detail] = d.quality === 'low' ? [Math.min(dpr, 0.8), 0.4] : d.quality === 'medium' ? [Math.min(dpr, this.touch.mobile ? 1.25 : 1), 0.7] : d.quality === 'high' ? [dpr, 1] : [Math.min(this.pixelRatio, this.maxPixelRatio), this.detail];
-    this.setDetail(detail);
-    if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
+    if (!this.ladder.length) {
+      this.ladder = qualityLadder(this.maxPixelRatio, mobile);
+      // start where the last visit ended up, so a slow device is not slow again for the first minute of every visit
+      const saved = Number(localStorage.getItem(LEVEL_KEY) ?? NaN);
+      this.level = Number.isFinite(saved) && !this.params.has('fresh') ? THREE.MathUtils.clamp(Math.round(saved), 0, this.ladder.length - 1) : mobile ? Math.max(0, this.ladder.findIndex((q) => q.pixelRatio <= 1 && q.detail <= 0.7)) : 0;
+    }
+    this.applyQuality(
+      d.quality === 'low' ? { pixelRatio: Math.min(dpr, 0.8), detail: 0.4, shadowMap: mobile ? 1024 : 1536, shadowEvery: 2 }
+        : d.quality === 'medium' ? { pixelRatio: Math.min(dpr, mobile ? 1.25 : 1), detail: 0.7, shadowMap: 2048, shadowEvery: 1 }
+          : d.quality === 'high' ? { pixelRatio: dpr, detail: 1, shadowMap: mobile ? 2048 : 4096, shadowEvery: 1 }
+            : this.ladder[this.level]);
   }
 
-  private setDetail(detail: number): void {
-    if (detail === this.detail) return;
-    this.detail = detail;
-    this.grass.setDensity(detail);
-    this.vegetation.drawDistanceScale = 0.55 + 0.45 * detail;
+  private applyQuality(q: QualityStep): void {
+    if (q.detail !== this.detail) {
+      this.detail = q.detail;
+      this.grass.setDensity(q.detail);
+      this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
+    }
+    const sh = this.sky.sun.shadow;
+    if (sh.mapSize.x !== q.shadowMap) { sh.mapSize.set(q.shadowMap, q.shadowMap); sh.map?.dispose(); sh.map = null; }
+    this.shadowEvery = q.shadowEvery;
+    if (q.pixelRatio !== this.pixelRatio) { this.pixelRatio = q.pixelRatio; this.resize(); }
   }
 
   /**
@@ -499,27 +515,71 @@ export class Game {
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
+    // on the lower quality levels the shadow map is redrawn every other frame
+    const sm = this.renderer.shadowMap;
+    sm.autoUpdate = this.shadowEvery <= 1;
+    if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) this.post.render(dt);
 
-    if (adaptive && this.adaptive && !this.atlas.isOpen) this.adapt(dt);
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }
 
-  /** Keep the frame rate up by trading resolution. */
-  private adapt(dt: number): void {
-    this.perfAcc += dt; this.perfFrames++;
-    if (this.perfAcc < 2.5) return;
-    const fps = this.perfFrames / this.perfAcc;
-    this.perfAcc = 0; this.perfFrames = 0;
-    // slow machines: first drop resolution, then thin the grass and pull in the plants; recover in reverse
-    let pr = this.pixelRatio, detail = this.detail;
-    if (fps < 38) {
-      if (pr > 0.7) pr = Math.max(0.7, pr - (fps < 22 ? 0.3 : 0.15));     // far too slow: take a bigger step
-      else if (detail > 0.4) detail = Math.max(0.4, detail - 0.2);
-    } else if (fps > 57) {
-      if (detail < 1) detail = Math.min(1, detail + 0.2);
-      else if (pr < this.maxPixelRatio) pr = Math.min(this.maxPixelRatio, pr + 0.1);
+  /**
+   * "Auto" quality: walk down the ladder while the frame rate is poor and back up while there is room.
+   * A step up that turns out to be too much is not tried again for a while, and for longer each time,
+   * so the picture does not keep flipping between two levels.
+   */
+  private adapt(): void {
+    const p = this.perf, now = performance.now();
+    if (!p.since) { p.since = now; p.frames = 0; return; }
+    p.frames++;
+    const span = (now - p.since) / 1000;
+    if (span < 2) return;
+    const fps = p.frames / span;
+    p.since = now; p.frames = 0;
+    if (span > 4) return;                       // the page was in the background, or something else held it up
+    const last = this.ladder.length - 1;
+    let level = this.level;
+    if (fps < 50) {
+      p.good = 0;
+      if (level < last) {
+        if (p.ceiling === level) p.wait = Math.min(480, p.wait * 2);      // the same step failed again
+        p.ceiling = level; p.until = now + p.wait * 1000;
+        level = Math.min(last, level + (fps < 30 ? 2 : 1));
+      }
+    } else if (fps > 57 && level > 0 && ++p.good >= 2 && (level - 1 > p.ceiling || now > p.until)) {
+      p.good = 0;
+      level--;
     }
-    this.setDetail(detail);
-    if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
+    if (level === this.level) return;
+    this.level = level;
+    this.applyQuality(this.ladder[level]);
+    if (!this.params.has('fresh')) try { localStorage.setItem(LEVEL_KEY, String(level)); } catch { /* private browsing */ }
   }
+}
+
+/** One level of picture quality. */
+interface QualityStep { pixelRatio: number; detail: number; shadowMap: number; shadowEvery: number }
+const LEVEL_KEY = 'island.quality.level.v1';
+
+/**
+ * The levels "auto" quality moves between, best first. The order follows what a frame costs: the shadow map first
+ * (it is most of a frame and a little softness in the shadows is the least noticed), then how far plants and grass are drawn
+ * in full, and only then the sharpness of the picture.
+ */
+function qualityLadder(maxPixelRatio: number, mobile: boolean): QualityStep[] {
+  const sharp = maxPixelRatio, plain = Math.min(maxPixelRatio, 1);
+  const steps: QualityStep[] = [
+    { pixelRatio: sharp, detail: 1, shadowMap: 4096, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 1, shadowMap: 3072, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 0.85, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 0.7, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.7, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.55, shadowMap: 1536, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.55, shadowMap: 1536, shadowEvery: 2 },
+    { pixelRatio: Math.min(plain, 0.85), detail: 0.4, shadowMap: 1024, shadowEvery: 2 },
+    { pixelRatio: Math.min(plain, 0.7), detail: 0.4, shadowMap: 1024, shadowEvery: 2 },
+  ];
+  // phones keep to the smaller shadow maps (memory), and a screen that is not sharper than 1 has no "plain" step to take
+  return steps.filter((q, i) => (!mobile || q.shadowMap <= 2048) && (i === 0 || q.pixelRatio !== steps[i - 1].pixelRatio || q.detail !== steps[i - 1].detail || q.shadowMap !== steps[i - 1].shadowMap || q.shadowEvery !== steps[i - 1].shadowEvery));
 }

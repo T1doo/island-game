@@ -14,13 +14,26 @@ export default async ({ run }) => {
   });
   const variants = {
     all: [() => {}, () => {}],
-    'no shadow pass': [(g) => { g.renderer.shadowMap.autoUpdate = false; }, (g) => { g.renderer.shadowMap.autoUpdate = true; }],
+    'no shadow pass': [(g) => { g.shadowEvery = 1e9; }, (g) => { g.shadowEvery = 1; }],
     'no bloom': [(g) => { g.post.bloom.enabled = false; }, (g) => { g.post.bloom.enabled = true; }],
     'no grass': [(g) => { g.scene.remove(g.grass.mesh); }, (g) => { g.scene.add(g.grass.mesh); }],
     'no plants': [(g) => { g.scene.remove(g.vegetation.group); }, (g) => { g.scene.add(g.vegetation.group); }],
     'no terrain': [(g) => { g.scene.remove(g.terrain.group); }, (g) => { g.scene.add(g.terrain.group); }],
     'no ocean, sky': [(g) => { g.scene.remove(g.ocean.mesh); g.sky.dome.visible = false; }, (g) => { g.scene.add(g.ocean.mesh); g.sky.dome.visible = true; }],
     'half resolution': [(g) => { g.pixelRatio = 0.5; g.resize(); }, (g) => { g.pixelRatio = 1; g.resize(); }],
+    'shadow map 2048': [(g) => { const sh = g.sky.sun.shadow; sh.mapSize.set(2048, 2048); sh.map?.dispose(); sh.map = null; }, (g) => { const sh = g.sky.sun.shadow; sh.mapSize.set(4096, 4096); sh.map?.dispose(); sh.map = null; }],
+    'far shadows simple': [(g) => { g.vegetation.shadowLodAt = 0; }, (g) => { g.vegetation.shadowLodAt = 45; }],
+    'no plant shadows': [(g) => { g.vegetation.casters.clear(); }, () => {}],
+    'tall casters first': [(g) => { const top = (m) => m.geometry.boundingBox?.max.y ?? 0; g.vegetation.casters.children.sort((a, b) => top(b) - top(a)); }, () => {}],
+    'far leaf shadows opaque': [(g) => {
+      const made = new Map();
+      for (const b of g.vegetation.batches) for (const m of b.shadow[1]?.meshes ?? []) {
+        const d = m.customDepthMaterial;
+        if (!d.alphaTest) continue;
+        if (!made.has(d)) { const c = d.clone(); c.alphaTest = 0; c.map = null; c.onBeforeCompile = d.onBeforeCompile; c.customProgramCacheKey = () => 'depth-far-opaque'; made.set(d, c); }
+        m.customDepthMaterial = made.get(d);
+      }
+    }, () => {}],
     'no point lights': [(g) => { g.scene.traverse((o) => { if (o.isPointLight) o.visible = false; }); }, (g) => { g.scene.traverse((o) => { if (o.isPointLight) o.visible = true; }); }],
   };
   const only = process.env.ONLY?.split(',');

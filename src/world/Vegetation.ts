@@ -254,7 +254,7 @@ export class Vegetation {
           const im = new THREE.InstancedMesh(geo, mat, 0);
           im.instanceMatrix = ds.matrix;
           im.instanceColor = ds.color;
-          im.castShadow = shadow; im.receiveShadow = !shadow;
+          im.castShadow = shadow; im.receiveShadow = true;       // (casters too: the same shader as the view's, nothing extra to compile)
           im.customDepthMaterial = depth;
           im.matrixAutoUpdate = false;
           im.frustumCulled = false;            // `update` has already chosen what to draw
@@ -272,6 +272,10 @@ export class Vegetation {
       const b = sq.box;
       this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups) });
     }
+    // tall things first into the shadow map: what stands under a canopy is then rejected by the depth test
+    // before its leaves are looked up
+    const top = (o: THREE.Object3D) => (o as THREE.Mesh).geometry.boundingBox?.max.y ?? 0;
+    this.casters.children.sort((p, q) => top(q) - top(p));
     this.casters.visible = false;
     this.group.add(this.casters);
   }
@@ -341,7 +345,16 @@ export class Vegetation {
     for (const q of this.squares) {
       const c = q.sphere.center, r = q.sphere.radius;
       const dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
-      const lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+      let lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+      if (lit) {
+        // … and only if its shadow can fall where the camera looks: the square swept away from the sun must touch the view
+        const t = Math.min(110, (q.box.max.y - q.box.min.y + 12) / Math.max(e[9], 0.2));       // how far along the light its shadow can reach
+        const sx = c.x - e[8] * t, sy = c.y - e[9] * t, sz = c.z - e[10] * t;
+        for (const pl of _frustum.planes) {
+          const n = pl.normal;
+          if (n.x * c.x + n.y * c.y + n.z * c.z + pl.constant < -r && n.x * sx + n.y * sy + n.z * sz + pl.constant < -r) { lit = false; break; }
+        }
+      }
       const seen = _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
       if (!seen && !lit) continue;
       const d = q.box.distanceToPoint(cam);
