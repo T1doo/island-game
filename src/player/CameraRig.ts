@@ -19,6 +19,9 @@ export class CameraRig {
   /** Mouse look multiplier and vertical inversion, set from the settings menu. */
   sensitivity = 1;
   invertY = false;
+  /** Extra obstacles for the boom (walls and ceilings of buildings): returns the free length along a ray, at most `max`. */
+  clip: ((origin: THREE.Vector3, dir: THREE.Vector3, max: number) => number) | null = null;
+  private dir = new THREE.Vector3();
   /** How far the camera currently is from the player (shrinks when it is pressed against the ground). */
   get distance(): number { return this.curDist; }
 
@@ -56,7 +59,11 @@ export class CameraRig {
     const pitch = this.pitch + this.lift;
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const dx = Math.sin(this.yaw) * cp, dy = sp, dz = Math.cos(this.yaw) * cp;
-    const allowed = hit >= 0 ? Math.max(0.3, hit - this.dist / STEPS) : this.dist;
+    let allowed = hit >= 0 ? Math.max(0.3, hit - this.dist / STEPS) : this.dist;
+    if (this.clip) {      // indoors: stop a little short of whatever the boom would pass through
+      const free = this.clip(this.target, this.dir.set(dx, dy, dz), allowed + 0.35);
+      if (free < allowed + 0.35) allowed = Math.max(0.25, free - 0.35);
+    }
     this.curDist += (allowed - this.curDist) * (1 - Math.exp(-dt * (allowed < this.curDist ? 18 : 3.5)));
     const c = this.camera.position;
     c.set(this.target.x + dx * this.curDist, this.target.y + dy * this.curDist, this.target.z + dz * this.curDist);

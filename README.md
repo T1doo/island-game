@@ -24,7 +24,16 @@
 
 进度存在浏览器里，“背包”页最下面可以重新开始。手机上这些道具都有对应的屏幕按钮。
 
-## 操作
+## 别墅
+
+月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
+
+- 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
+- 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
+- 电视：在房间里（坐在沙发上也行）按 `E` 打开，再按换台，三个频道播完一轮后关掉。
+- 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
+- 泳池可以游泳。
+
 
 | 按键 | 作用 |
 | --- | --- |
@@ -156,6 +165,18 @@ python tools/characters/build_characters.py   # 身体、头发、服装、配�
 python tools/characters/make_textures.py      # 皮肤、头发、布料印花等贴图 → public/models/characters/tex/
 python tools/characters/make_anims.py         # 动作包 → public/models/characters/anims.bin
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
+```
+
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。
+
+```bash
+for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
+python tools/villa/pack_materials.py          # 材质 → public/villa/mat/
+python tools/villa/make_art.py                # 挂画和书脊 → public/villa/mat/art*.webp
+python tools/villa/build_villa.py a --bake    # 建筑、碰撞和摆放数据、光照贴图、光照探针 → public/villa/a.*（烘焙约 15 分钟；不带 --bake 只更新模型和数据）
+python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
+for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
+node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
 ```
 
 道具和饰品的模型是代码生成的（`src/game/items/models.ts`），不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。

@@ -26,6 +26,8 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
+import { applyVillaPads, clearVillaPads } from '../villa/pads';
+import { Villas } from '../villa/Villas';
 import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
@@ -80,6 +82,7 @@ export class Game {
   readonly chests: Chests;
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
+  readonly villas: Villas;
   private portrait = false;
   private aimShift = 0;
   private focus = new THREE.Vector3();
@@ -112,7 +115,9 @@ export class Game {
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
+    applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     this.world = new World(assets);
+    clearVillaPads(this.world);  // and no baked plants or rocks on them
     G.uHeightTex.value = this.world.heightTex;
     G.uSplatTex.value = this.world.splatTex;
     G.uAuxTex.value = this.world.auxTex;
@@ -219,6 +224,10 @@ export class Game {
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+    this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
+    this.scene.add(this.villas.group);
+    this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
+    this.villas.attach(this.interact, this.player);
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -300,6 +309,7 @@ export class Game {
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.villas.onSound = (name) => this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
@@ -492,9 +502,10 @@ export class Game {
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
+    this.villas.update(dt, p, this.sky.time, this.time);
 
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, zone: this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
