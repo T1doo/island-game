@@ -7,7 +7,7 @@ const CHUNK = 64;                         // cells per chunk side
 const STRIDES = [1, 2, 4, 8];
 const LOD_DIST = [150, 330, 660];
 
-interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; current: number; center: THREE.Vector3; radius: number }
+interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
 
 export class Terrain {
   readonly group = new THREE.Group();
@@ -24,7 +24,11 @@ export class Terrain {
         const h = world.height[(cz * CHUNK + j) * n + cx * CHUNK + i];
         if (h > maxH) maxH = h; if (h < minH) minH = h;
       }
-      if (maxH < -14) continue; // deep sea floor is never visible
+      // Sea floor deeper than this cannot be seen through the water from above: it is only drawn for a diver nearby.
+      // Out past the edge of where anyone can swim it is never seen at all.
+      const deep = maxH < -14;
+      const x0 = -world.half + cx * CHUNK * world.cell, z0 = -world.half + cz * CHUNK * world.cell, s = CHUNK * world.cell;
+      if (deep && Math.hypot(Math.max(Math.abs(x0 + s / 2) - s / 2, 0), Math.max(Math.abs(z0 + s / 2) - s / 2, 0)) > 860) continue;
       const lods: THREE.Mesh[] = [];
       for (let l = 0; l < STRIDES.length; l++) {
         const mesh = new THREE.Mesh(this.buildGeometry(cx, cz, STRIDES[l], indexCache), this.material);
@@ -35,8 +39,7 @@ export class Terrain {
         this.group.add(mesh);
         lods.push(mesh);
       }
-      const x0 = -world.half + cx * CHUNK * world.cell, z0 = -world.half + cz * CHUNK * world.cell, s = CHUNK * world.cell;
-      this.chunks.push({ cx, cz, lods, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75 });
+      this.chunks.push({ cx, cz, lods, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep });
     }
   }
 
@@ -247,7 +250,7 @@ export class Terrain {
           float ma = 0.0; float S[7];
           for (int i = 0; i < 7; i++) { S[i] = W[i] > TH ? W[i] + Nn[i].z * 0.55 : -1.0; ma = max(ma, S[i]); }
           ma -= 0.16;
-          vec3 albedo = vec3(0.0); vec2 nb = vec2(0.0); float tot = 0.0; float rockB = 0.0;
+          vec3 albedo = vec3(0.0); vec2 nb = vec2(0.0); float tot = 0.0; float rockB = 0.0; float pebB = 0.0;
           float ROUGH[7]; ROUGH[0] = 0.9; ROUGH[1] = 0.8; ROUGH[2] = 0.86; ROUGH[3] = 0.92; ROUGH[4] = 0.94; ROUGH[5] = 0.78; ROUGH[6] = 0.86;
           float NSTR[7]; NSTR[0] = 0.9; NSTR[1] = 1.1; NSTR[2] = 0.75; NSTR[3] = 1.0; NSTR[4] = 1.0; NSTR[5] = 1.25; NSTR[6] = 0.0;
           gRough = 0.0;
@@ -255,26 +258,39 @@ export class Terrain {
             float b = max(S[i] - ma, 0.0);
             albedo += C[i] * b; nb += Nn[i].xy * NSTR[i] * b; gRough += ROUGH[i] * b; tot += b;
             if (i == 6) rockB = b;
+            if (i == 5) pebB = b;
           }
-          albedo /= tot; nb /= tot; gRough /= tot; rockB /= tot;
+          albedo /= tot; nb /= tot; gRough /= tot; rockB /= tot; pebB /= tot;
 
           // wet sand along the waterline + darker seabed
           float waterline = 0.12 + 0.07 * sin(uTime * 0.55 + vWPos.x * 0.021 + vWPos.z * 0.017);
           gWet = (1.0 - smoothstep(waterline, waterline + 0.55, y)) * (1.0 - smoothstep(1.4, 1.6, y));
           float sandy = wSandAll + wDirt * 0.5 + wPebble * 0.6;
           albedo *= mix(1.0, 0.6, gWet * sandy);
-          // underwater caustics
+          // the sea bed proper: reef rock is overgrown with pink and mauve crusts and olive turf, sand pales
+          float sub = smoothstep(-0.6, -2.6, y);
+          if (sub > 0.0) {
+            float rk = clamp(rockB + pebB, 0.0, 1.0) * sub;
+            float patchA = smoothstep(0.38, 0.62, macro2.b + (fine.g - 0.5) * 0.5);
+            float patchB = smoothstep(0.42, 0.6, macro2.r + (fine.b - 0.5) * 0.4);
+            vec3 crust = mix(mix(vec3(1.02, 0.9, 0.74), vec3(1.3, 0.78, 0.92), patchA), vec3(0.8, 0.98, 0.56), patchB * smoothstep(0.5, 0.9, wn.y));
+            float lum = dot(albedo, vec3(0.3, 0.5, 0.2));
+            albedo = mix(albedo, mix(albedo, vec3(lum), 0.45) * crust * 1.12, rk * 0.85);
+            albedo = mix(albedo, albedo * vec3(0.95, 0.99, 1.03), sub * (1.0 - rk));
+            albedo *= seaLight(y);
+          }
+          // underwater caustics: sharp and bright in the shallows, wide and faint in the deep
           if (y < waterline + 0.05) {
             float depth = waterline - y;
-            vec2 cuv = vWPos.xz * 0.11;
+            vec2 cuv = vWPos.xz * 0.11 / (1.0 + depth * 0.035);
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
             float ca = min(c1, c2) * 2.6 + c1 * c2;
-            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.16) * uDay;
+            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * (0.35 + 0.65 * smoothstep(0.2, 0.75, wn.y));
           }
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
-          gRough = mix(gRough, 0.22, gWet * sandy * 0.85);
+          gRough = mix(gRough, 0.22, gWet * sandy * 0.85 * (1.0 - sub));
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -283,13 +299,18 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v3';
+    mat.customProgramCacheKey = () => 'terrain-v4';
     return mat;
   }
 
   update(camPos: THREE.Vector3): void {
+    const diving = G.uUnderwater.value > 0.5;
     for (const c of this.chunks) {
       const d = Math.max(0, Math.hypot(camPos.x - c.center.x, camPos.z - c.center.z, (camPos.y - c.center.y) * 0.5) - c.radius * 0.6);
+      if (c.deep && !(diving && d < 170)) {       // under 14 m of water or more: hidden from above, and beyond sight for a diver far away
+        if (c.current >= 0) { c.lods[c.current].visible = false; c.current = -1; }
+        continue;
+      }
       let l = 0;
       while (l < LOD_DIST.length && d > LOD_DIST[l]) l++;
       if (l !== c.current) {

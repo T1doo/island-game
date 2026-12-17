@@ -72,6 +72,10 @@ export class CameraRig {
     if (!diving) {
       const wl = this.world.waterAt(c.x, c.z, time);
       if (c.y < wl + 0.28) c.y = wl + 0.28;
+    } else {
+      // under water with the swimmer: the lens is either under the surface or over it, never cut in half by it
+      const wl = this.world.waterAt(c.x, c.z, time);
+      if (c.y > wl - 0.32 && c.y < wl + 0.28) c.y = this.target.y < wl ? Math.max(g, wl - 0.32) : wl + 0.28;
     }
     // look along the boom rather than at the player, so a shortened boom still looks where the mouse points
     this.camera.lookAt(c.x - dx, c.y - dy, c.z - dz);
