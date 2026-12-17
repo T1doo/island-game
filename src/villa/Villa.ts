@@ -103,6 +103,7 @@ export class Villa {
   /** Television screens. Each can be on or off; all that are on show the same channel. */
   readonly screens: Screen[] = [];
   private video: HTMLVideoElement | null = null;
+  private wasNight: boolean | null = null;
   private tvOn: THREE.MeshBasicMaterial | null = null;
   private channel = 0;
 
@@ -356,7 +357,18 @@ export class Villa {
       if (!v.src.endsWith(TV_CHANNELS[this.channel])) v.src = src;
       v.muted = false;
       // browsers may refuse sound that no key press or tap started: then play it silently
-      v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      v.play().catch(() => {
+        v.muted = true;
+        v.play().catch(() => {});
+        // phones: the next tap or key press brings the sound back
+        const unmute = (): void => {
+          window.removeEventListener('pointerup', unmute); window.removeEventListener('keyup', unmute);
+          if (!this.screens.some((x) => x.on)) return;
+          v.muted = false;
+          if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+        };
+        window.addEventListener('pointerup', unmute); window.addEventListener('keyup', unmute);
+      });
     } else v.pause();
     return result;
   }
@@ -397,6 +409,7 @@ export class Villa {
     this.interior.visible = this.ready && dist < 130;
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
     const night = hour < 6.2 || hour > 17.9;
+    if (night !== this.wasNight) { this.wasNight = night; this.lampsWanted = null; }      // dusk and dawn undo what was set at a switch
     let want = night ? 1 : 0;
     if (this.lampsWanted != null) want = this.lampsWanted ? 1 : 0;
     else if (!night && near && this.data?.indoor) {

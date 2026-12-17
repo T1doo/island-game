@@ -140,7 +140,8 @@ export class Villas {
         const dy = l.y - s.p[1];
         if (dy < -1.0 || dy > 0.8) continue;
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);
-        if (dist < 1.25) consider(dist - 0.2, this.seatOffer(player, v, s, rot, fy));
+        // a bed is reached from its edge, more than a metre from the pillow
+        if (dist < (s.k === 'lie' ? 1.9 : s.k === 'lounge' ? 1.5 : 1.25)) consider(dist - 0.2, this.seatOffer(player, v, s, rot, fy));
       }
       for (const s of seated ? [] : v.data.switches ?? []) {
         if (Math.abs(l.y - s.p[1] + 1.2) > 1.2) continue;
@@ -174,7 +175,8 @@ export class Villas {
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {
     const c = Math.cos(rot), n = Math.sin(rot);
-    const x = v.site.x + s.p[0] * c + s.p[2] * n, z = v.site.z - s.p[0] * n + s.p[2] * c, y = fy + s.p[1], yaw = s.r + rot;
+    const x = v.site.x + s.p[0] * c + s.p[2] * n, z = v.site.z - s.p[0] * n + s.p[2] * c, y = fy + s.p[1];
+    const yaw = s.r + rot + (s.k === 'lie' ? Math.PI : 0);          // lying down, the head goes where a sitter's back would be
     const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : 'chair';
     const text = s.label ?? (s.k === 'lie' ? '躺到床上' : s.k === 'lounge' ? '躺到躺椅上' : '坐下');
     return { text, act: () => player.startPose(anim, { x, z, y, yaw }) };
