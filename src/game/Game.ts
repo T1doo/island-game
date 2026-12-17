@@ -101,6 +101,15 @@ export class Game {
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
+    {
+      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
+      const sm = this.renderer.shadowMap, draw = sm.render;
+      sm.render = (lights, scene, camera) => {
+        this.vegetation.casters.visible = true;
+        draw.call(sm, lights, scene, camera);
+        this.vegetation.casters.visible = false;
+      };
+    }
     this.world = new World(assets);
     G.uHeightTex.value = this.world.heightTex;
     G.uSplatTex.value = this.world.splatTex;
@@ -392,7 +401,8 @@ export class Game {
     this.sky.update(dt, this.player.pos);
     this.terrain.update(cam);
     this.ocean.update(cam);
-    this.vegetation.update(cam);
+    this.vegetation.update(this.camera, this.sky.sun);
+    this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
