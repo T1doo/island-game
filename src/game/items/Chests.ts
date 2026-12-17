@@ -125,7 +125,7 @@ export interface Chest {
   /** seconds since E was pressed, -1 when idle */
   t: number;
   given: boolean;
-  root: THREE.Group; lid: THREE.Group; pile: THREE.Group; light: THREE.PointLight;
+  root: THREE.Group; lid: THREE.Group; pile: THREE.Group;
   twinkles: THREE.Sprite[]; shaft: THREE.Mesh;
 }
 
@@ -136,6 +136,8 @@ const easeOutBack = (x: number) => { const c = 1.6; return 1 + (c + 1) * Math.po
 export class Chests {
   readonly group = new THREE.Group();
   readonly list: Chest[] = [];
+  /** Gold light that spills out of the chest being opened. One for all chests: every light in the scene costs every lit surface. */
+  private light = new THREE.PointLight(0xffc860, 0, 6, 2);
   /** Called when the lid is up and the loot is handed over. */
   onLoot: (chest: Chest) => void = () => {};
   private burst: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number }[] = [];
@@ -177,9 +179,6 @@ export class Chests {
       const pile = makeCoinPile();
       pile.position.set(0, 0.3, 0); pile.visible = false;
       root.add(pile);
-      const light = new THREE.PointLight(0xffc860, 0, 6, 2);
-      light.position.set(0, 0.7, 0);
-      root.add(light);
       const twinkles: THREE.Sprite[] = [];
       for (let k = 0; k < 5; k++) { const sp = new THREE.Sprite(this.glowMat.clone()); sp.visible = false; root.add(sp); twinkles.push(sp); }
       const shaft = new THREE.Mesh(shaftGeo, new THREE.ShaderMaterial({
@@ -196,11 +195,12 @@ export class Chests {
       this.group.add(root);
       world.addCollider(s.x, s.z, 0.52);
       const opened = inventory.isOpened(def.id);
-      const chest: Chest = { def, x: s.x, y, z: s.z, yaw: s.yaw, opened, open: opened ? 1 : 0, t: -1, given: opened, root, lid, pile, light, twinkles, shaft };
+      const chest: Chest = { def, x: s.x, y, z: s.z, yaw: s.yaw, opened, open: opened ? 1 : 0, t: -1, given: opened, root, lid, pile, twinkles, shaft };
       this.pose(chest);
       this.list.push(chest);
     }
     obstacles = null;
+    this.group.add(this.light);
   }
 
   get total(): number { return this.list.length; }
@@ -224,6 +224,7 @@ export class Chests {
   /** Close every chest again (after the bag was emptied from the menu). */
   reset(): void {
     for (const c of this.list) { c.opened = this.inventory.isOpened(c.def.id); c.open = c.opened ? 1 : 0; c.t = -1; c.given = c.opened; this.pose(c); }
+    this.light.intensity = 0;
   }
 
   private pose(c: Chest): void {
@@ -239,7 +240,8 @@ export class Chests {
         // the latch clicks, then the lid swings up and gold light spills out
         const u = THREE.MathUtils.clamp((c.t - 0.3) / 0.75, 0, 1);
         c.open = u <= 0 ? 0 : Math.min(1.06, easeOutBack(u));
-        c.light.intensity = 9 * Math.sin(Math.min(1, c.t / 2.6) * Math.PI) * (u > 0 ? 1 : 0);
+        this.light.position.set(c.x, c.y + 0.65, c.z);
+        this.light.intensity = 9 * Math.sin(Math.min(1, c.t / 2.6) * Math.PI) * (u > 0 ? 1 : 0);
         this.pose(c);
         if (!c.given && c.t > 0.7) {
           c.given = true; c.opened = true;
@@ -247,7 +249,7 @@ export class Chests {
           this.spray(c);
           this.onLoot(c);
         }
-        if (c.t > 2.6) { c.t = -1; c.open = 1; c.light.intensity = 0; this.pose(c); }
+        if (c.t > 2.6) { c.t = -1; c.open = 1; this.light.intensity = 0; this.pose(c); }
       }
       // closed chests glint so they catch the eye from a little way off
       const glint = !c.opened && c.t < 0 && d < 70;

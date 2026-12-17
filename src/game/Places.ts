@@ -10,7 +10,8 @@ interface Scope { x: number; y: number; z: number; yaw: number; pitch: number; t
 
 /**
  * Furniture of tools/blender/buildings.py, in each building's own space (origin on its ground line, never turned):
- * [x, z, seat height, the way the sitter faces (0 = +Z), pose, prompt]. Beds: yaw is where the head points.
+ * [x, z, height of the seat's top, the way the sitter faces (0 = +Z), pose, prompt]: the middle of the seat, not
+ * where the feet go (see Player.sitOn). Beds: yaw is where the head points.
  */
 const FURNITURE: Record<string, [number, number, number, number, Anim, string][]> = {
   hut: [
@@ -75,7 +76,7 @@ export class Places {
   hint(player: Player): string | null {
     if (this.using) return `${this.using.name}的望远镜 · 转动鼠标眺望 · 按移动键离开`;
     const s = this.resting;
-    if (!s || player.state !== 'pose' || Math.hypot(player.pos.x - s.x, player.pos.z - s.z) > 0.3) { this.resting = null; return null; }
+    if (!s || player.state !== 'pose' || Math.hypot(player.pos.x - s.x, player.pos.z - s.z) > 0.6) { this.resting = null; return null; }
     return s.pose === 'lie' ? '躺在床上歇一会儿 · 按移动键起身' : '坐一会儿 · 按移动键起身';
   }
 
@@ -86,7 +87,7 @@ export class Places {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < s.r && d < near && Math.abs(s.y - p.y) < 1.3) { seat = s; near = d; }
     }
-    if (seat) { const s = seat; return { text: s.text, act: () => { player.startPose(s.pose, { x: s.x, z: s.z, y: s.y, yaw: s.yaw }); this.resting = s; } }; }
+    if (seat) { const s = seat; return { text: s.text, act: () => { if (s.pose === 'chair') player.sitOn(s.x, s.z, s.y, s.yaw); else player.startPose(s.pose, { x: s.x, z: s.z, y: s.y, yaw: s.yaw }); this.resting = s; } }; }
     for (const b of this.bars) {
       // standing at the counter, between or behind the stools
       if (Math.abs(p.x - b.x) < 2.3 && p.z - b.z > 1.0 && p.z - b.z < 3.0 && Math.abs(p.y - b.y) < 1.2)

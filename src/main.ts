@@ -24,7 +24,6 @@ async function boot() {
     await characters;
     await new Promise((r) => setTimeout(r, 30));
     const game = new Game($('game') as HTMLCanvasElement, assets, params);
-    (window as unknown as { __game: Game }).__game = game;
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
     game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
@@ -34,7 +33,16 @@ async function boot() {
       return false;
     });
     await game.player.character.ready;
-    game.step(0.016);             // compile shaders & draw a first frame behind the splash
+    if (!params.has('nowarm')) {
+      // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play
+      label.textContent = '正在预热画面…';
+      bar.style.width = '95%';
+      await new Promise((r) => setTimeout(r, 40));
+      game.step(0.016);           // one ordinary frame first: fog, lights and attachments settle into their playing state
+      game.prewarm();
+    }
+    game.step(0.016);             // the real first frame
+    (window as unknown as { __game: Game }).__game = game;      // for the console and the test scripts, once it is ready
     bar.style.width = '100%';
     label.textContent = '准备好了';
     startBtn.disabled = false;
