@@ -10,6 +10,7 @@ import { Post } from '../render/Post';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
+import { SoundPage } from '../ui/SoundPage';
 import { TouchControls } from '../ui/Touch';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
@@ -34,6 +35,9 @@ import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Play } from './play/Play';
+import { Landmarks } from '../world/Landmarks';
+import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -69,6 +73,11 @@ export class Game {
   readonly interact: Interact;
   readonly snacks: Snacks;
   readonly places: Places;
+  /** benches, lamps and the spots of everything that can be played with */
+  readonly landmarks: Landmarks;
+  readonly lampGlow: LampGlow;
+  /** swings, boats, fishing, the bell, fireworks, the balloon… */
+  readonly play: Play;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -80,6 +89,8 @@ export class Game {
   /** life under the sea, and diving */
   readonly sea: Sea;
   private portrait = false;
+  /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
+  private viewShift = 0;
   private aimShift = 0;
   private focus = new THREE.Vector3();
   private adaptive = true;
@@ -127,6 +138,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -138,6 +150,9 @@ export class Game {
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
+    this.landmarks.build(this.dressing);
+    this.lampGlow = new LampGlow(this.world, this.landmarks.lamps, this.landmarks.surfaceAt);
+    this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
@@ -186,6 +201,7 @@ export class Game {
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
+    this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
@@ -265,6 +281,10 @@ export class Game {
     this.applySettings(this.settings.data);
     this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
     {
+      const page = new SoundPage(this.audio, () => this.touch.active);
+      this.menu.addTab('sound', '声音', (c) => page.build(c), { before: 'keys' });
+    }
+    {
       const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
       crackle.active = false;
       this.campfire.onChange = (lit) => {
@@ -283,6 +303,20 @@ export class Game {
       else if (name === 'open') a.play('click', { volume: 0.8, rate: 0.8 });
       else if (name === 'loot') { a.play('chime', { volume: 0.8 }); a.play('pop', { volume: 0.5 }); }
     };
+    {
+      // everything that can be played with (see src/game/play)
+      this.play = new Play({
+        world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, camYaw: () => this.rig.yaw,
+        viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
+      }, this.landmarks.spots);
+      this.scene.add(this.play.group);
+      this.play.huts.onMirror = () => this.menu.open('character');
+      this.play.sundries.onDrink = () => this.snacks.eat('juice');
+      this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
+      this.interact.providers.push((pl, time) => this.play.offer(pl, time));
+      this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+    }
     {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
@@ -351,10 +385,29 @@ export class Game {
     if (!on) this.rig.snap();
   }
 
+  /**
+   * The handbook covers the right side of the screen. The picture slides left by half of that,
+   * so the character stands in the middle of what is still visible, whatever the size of the screen.
+   */
+  private slideView(dt: number): void {
+    const want = this.menu.isOpen ? Math.round(this.menu.cover / 2) : 0;
+    if (want === this.viewShift) return;
+    const next = this.viewShift + (want - this.viewShift) * (1 - Math.exp(-dt * 9));
+    this.viewShift = Math.abs(want - next) < 0.5 ? want : next;
+    this.applyViewShift();
+  }
+
+  private applyViewShift(): void {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (this.viewShift > 0) this.camera.setViewOffset(w, h, this.viewShift, 0, w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
+  }
+
   resize(): void {
     const w = window.innerWidth, h = window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyViewShift();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, this.pixelRatio);
@@ -442,18 +495,20 @@ export class Game {
     this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.play.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' ? 0.75 : 1.3;
+    const ride = this.play.ride;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -461,12 +516,13 @@ export class Game {
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
     this.player.character.root.visible = (this.rig.distance > 0.95 && !this.places.scoping) || this.portrait || !!this.debugCam;
-    if (this.portrait) {      // in front of the character, which stands left of the docked menu
-      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
+    if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
+      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
 
@@ -489,6 +545,7 @@ export class Game {
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
+    this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time);
     this.sea.dive.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
