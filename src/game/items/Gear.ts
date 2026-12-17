@@ -49,7 +49,7 @@ export class Gear {
   constructor(private player: Player, private world: World, private trees: Trees, private chests: Chests, readonly inventory: Inventory) {
     this.rig = new GearRig(player.character);
     this.hook.visible = false;
-    this.group.add(this.rope.mesh, this.pitonRope.mesh, this.hook);
+    this.group.add(this.rope.mesh, this.pitonRope.mesh, this.hook, this.rig.jetLight);
     player.onZipEnd = (arrived) => this.zipEnded(arrived);
     chests.onLoot = (c) => this.loot(c);
     inventory.onChange(() => this.sync());

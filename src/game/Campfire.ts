@@ -52,7 +52,7 @@ export class Campfire {
     }
     for (const s of this.seats) {
       if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25) {
-        return { text: '坐到木头上', act: () => player.startPose('chair', { x: s.x, z: s.z, y: s.y, yaw: Math.atan2(f.x - s.x, f.z - s.z) }) };
+        return { text: '坐到木头上', act: () => player.sitOn(s.x, s.z, s.y, Math.atan2(f.x - s.x, f.z - s.z)) };
       }
     }
     if (d < 3.8) {
@@ -132,7 +132,7 @@ export class Campfire {
           float x = (p.x - 0.5) * 2.0 + sway;
           float n = fbm(vec2(x * 2.6 + vSeed * 5.0, p.y * 3.2 - t * 1.25));
           float n2 = fbm(vec2(x * 5.5, p.y * 6.5 - t * 2.3));
-          float width = mix(0.8, 0.05, pow(p.y, 0.75));
+          float width = mix(0.8, 0.05, pow(clamp(p.y, 0.0, 1.0), 0.75));
           float body = 1.0 - abs(x) / width;
           // tongues: noise eats the flame away towards the top
           float f = body - p.y * (0.35 + 1.25 * n) + (n2 - 0.5) * 0.35;
