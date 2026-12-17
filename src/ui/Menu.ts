@@ -1,4 +1,5 @@
 import type { Quality, Settings, SettingsData } from '../core/Settings';
+import './menu.css';
 
 type Build = (container: HTMLElement) => void;
 type BoolKey = { [K in keyof SettingsData]: SettingsData[K] extends boolean ? K : never }[keyof SettingsData];
@@ -18,6 +19,26 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
   if (text) e.textContent = text;
   return e;
 };
+
+// ---------------------------------------------------------------- building blocks for pages
+// Every page of the handbook is made from these, so pages added elsewhere look like the built-in ones.
+
+/**
+ * A titled block of settings. Returns the container that rows go into.
+ *   const g = group(page, '时间');  toggle(row(g, '自动攀爬', '说明'), on, onPick);
+ */
+export function group(parent: HTMLElement, title = '', note = ''): HTMLElement {
+  const g = el('section', 'menu-group');
+  if (title) {
+    const h = el('div', 'menu-group-title', title);
+    if (note) h.append(el('span', '', note));
+    g.append(h);
+  }
+  const rows = el('div', 'menu-group-rows');
+  g.append(rows);
+  parent.append(g);
+  return rows;
+}
 
 /** A labelled settings row. Returns the element the control goes into. */
 export function row(parent: HTMLElement, label: string, note = ''): HTMLElement {
@@ -49,7 +70,91 @@ export function segmented<T extends string | number>(parent: HTMLElement, option
   parent.append(g);
 }
 
-/** The pause / settings panel. Other systems add their own pages with `addTab`. */
+/** An on/off switch. `onPick` gets the new state; the switch flips by itself. */
+export function toggle(parent: HTMLElement, on: boolean, onPick: (on: boolean) => void, label = ''): HTMLButtonElement {
+  const b = el('button', 'switch' + (on ? ' on' : ''));
+  b.type = 'button';
+  b.setAttribute('role', 'switch');
+  b.setAttribute('aria-checked', String(on));
+  if (label) b.setAttribute('aria-label', label);
+  b.addEventListener('click', () => {
+    const next = !b.classList.contains('on');
+    b.classList.toggle('on', next); b.setAttribute('aria-checked', String(next));
+    onPick(next);
+  });
+  parent.append(b);
+  return b;
+}
+
+/** A slider with its value written beside it. Returns a function that moves it from outside. */
+export function range(parent: HTMLElement, o: { min: number; max: number; step: number; value: number; show: (v: number) => string; onInput: (v: number) => void; onChange?: (v: number) => void; label?: string }): (v: number) => void {
+  const input = el('input');
+  input.type = 'range'; input.min = String(o.min); input.max = String(o.max); input.step = String(o.step);
+  if (o.label) input.setAttribute('aria-label', o.label);
+  const out = el('span', 'menu-value');
+  const paint = (v: number) => { out.textContent = o.show(v); input.style.setProperty('--fill', `${((v - o.min) / (o.max - o.min)) * 100}%`); };
+  const set = (v: number) => { if (Number(input.value) !== v) input.value = String(v); paint(v); };
+  input.value = String(o.value); paint(o.value);
+  input.addEventListener('input', () => { const v = Number(input.value); paint(v); o.onInput(v); });
+  if (o.onChange) input.addEventListener('change', () => o.onChange!(Number(input.value)));
+  parent.append(input, out);
+  return set;
+}
+
+/** A plain button for one-off actions. */
+export function button(parent: HTMLElement, text: string, onClick: (b: HTMLButtonElement) => void): HTMLButtonElement {
+  const b = el('button', 'menu-button', text);
+  b.type = 'button';
+  b.addEventListener('click', () => onClick(b));
+  parent.append(b);
+  return b;
+}
+
+/**
+ * A list of keys and what they do, two to a line: the action on the left, its keys on the right.
+ * With `guide` each entry takes a whole line, the control first and a longer explanation after it.
+ */
+export function keyList(parent: HTMLElement, list: [string[], string][], guide = false): void {
+  const keys = el('div', guide ? 'menu-keys guide' : 'menu-keys');
+  for (const [ks, text] of list) {
+    const item = el('div', 'menu-key');
+    const caps = el('span', 'menu-key-caps');
+    for (const k of ks) caps.append(el('span', k.length > 1 ? 'key wide' : 'key', k));
+    item.append(el('span', 'menu-key-text', text), caps);
+    keys.append(item);
+  }
+  parent.append(keys);
+}
+
+const svg = (d: string) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+/** Pictures for the index tabs, by page id. A page added with its own `icon` uses that instead. */
+const TAB_ICONS: Record<string, string> = {
+  character: svg('<circle cx="12" cy="8" r="3.7"/><path d="M4.8 20.2c.6-4.2 3.5-6.4 7.2-6.4s6.6 2.2 7.2 6.4"/>'),
+  bag: svg('<path d="M6.5 10.5a5.5 5.5 0 0 1 11 0V18a2.5 2.5 0 0 1-2.5 2.5H9A2.5 2.5 0 0 1 6.5 18z"/><path d="M9.5 5.6V5a2.5 2.5 0 0 1 5 0v.6"/><path d="M9.3 13h5.4v3.2H9.3z"/>'),
+  play: svg('<circle cx="12" cy="12" r="8.6"/><path d="M15.7 8.3l-2.1 5.3-5.3 2.1 2.1-5.3z"/>'),
+  look: svg('<circle cx="12" cy="8.5" r="3.3"/><path d="M12 2.3v1.2M5.6 8.5H4.4M19.6 8.5h-1.2M7.3 3.8l.9.9M16.7 3.8l-.9.9"/><path d="M3 16.2c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0M3 20.2c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0"/>'),
+  sound: svg('<path d="M4 9.5h3.2l4.8-4v13l-4.8-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.8 7.8 0 0 1 0 11"/>'),
+  keys: svg('<rect x="2.5" y="6" width="19" height="12" rx="2.6"/><path d="M6.2 10h.01M9.9 10h.01M13.6 10h.01M17.3 10h.01M7.5 14.2h9" stroke-width="2.1"/>'),
+  touch: svg('<rect x="2.5" y="6" width="19" height="12" rx="3.2"/><circle cx="8" cy="12" r="2.2"/><path d="M14.8 12h3.4M16.5 10.3v3.4"/>'),
+  other: svg('<path d="M5 19c0-8.2 5.2-13.3 14-14-.8 9-6 14-14 14z"/><path d="M5 19l8.2-8.2"/>'),
+};
+
+export interface TabHooks {
+  onShow?: () => void;
+  onHide?: () => void;
+  /** Put the page before the page with this id (within the same part of the index). */
+  before?: string;
+  /** Inner markup of a 24 x 24 line icon (stroke = currentColor), or a whole <svg>. */
+  icon?: string;
+  /** Which part of the index the page belongs to: 'me' (the traveller: looks, bag…) or 'settings' (default). */
+  group?: 'me' | 'settings';
+}
+interface Tab extends TabHooks { id: string; group: 'me' | 'settings'; button: HTMLButtonElement; build: Build }
+
+/**
+ * The pause panel: a handbook that slides in from the right, with an index of pages down its left edge.
+ * Other systems add their own pages with `addTab` and build them from `group`, `row`, `toggle`, `segmented`, `range`…
+ */
 export class Menu {
   readonly el: HTMLElement;
   isOpen = false;
@@ -57,28 +162,35 @@ export class Menu {
   touch = false;
   onOpen: () => void = () => {};
   onClose: () => void = () => {};
+  private panel: HTMLElement;
   private tabsEl: HTMLElement;
   private bodyEl: HTMLElement;
-  private tabs: { id: string; button: HTMLButtonElement; build: Build; onShow?: () => void; onHide?: () => void }[] = [];
+  private tabs: Tab[] = [];
   private current = '';
 
   constructor(private settings: Settings, private actions: MenuActions) {
     this.el = el('div', 'menu');
     this.el.setAttribute('role', 'dialog');
-    this.el.setAttribute('aria-label', '设置');
-    const panel = el('div', 'menu-panel');
-    const head = el('div', 'menu-head');
-    head.append(el('div', 'menu-title', '海岛手册'));
+    this.el.setAttribute('aria-label', '海岛手册');
+    const panel = this.panel = el('div', 'menu-panel');
+    const rail = el('nav', 'menu-rail');
+    rail.append(el('div', 'menu-title', '海岛手册'));
     this.tabsEl = el('div', 'menu-tabs');
     this.tabsEl.setAttribute('role', 'tablist');
-    head.append(this.tabsEl);
-    this.bodyEl = el('div', 'menu-body');
-    const foot = el('div', 'menu-foot');
+    this.tabsEl.setAttribute('aria-orientation', 'vertical');
+    const shore = el('div', 'menu-shore');
+    shore.innerHTML = `<svg viewBox="0 0 160 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C28 12 56 44 92 26s52-8 68 2v92H0z" fill="#fff" fill-opacity=".16"/><path d="M0 44C28 26 56 58 92 40s52-8 68 2v78H0z" fill="#f6e7c1"/><path d="M0 44C28 26 56 58 92 40s52-8 68 2" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="3.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
     const resume = el('button', 'menu-primary', '继续游戏');
     resume.type = 'button';
     resume.addEventListener('click', () => this.actions.resume());
-    foot.append(el('div', 'menu-foot-note', '按 Tab 或 Esc 也可以回到游戏'), resume);
-    panel.append(head, this.bodyEl, foot);
+    const foot = el('div', 'menu-foot');
+    foot.append(resume, el('div', 'menu-foot-note', 'Tab 或 Esc 也能回去'));
+    rail.append(this.tabsEl, shore, foot);
+    this.bodyEl = el('div', 'menu-body');
+    this.bodyEl.setAttribute('role', 'tabpanel');
+    const page = el('div', 'menu-page');
+    page.append(this.bodyEl);
+    panel.append(rail, page);
     this.el.append(panel);
     this.el.addEventListener('mousedown', (e) => { if (e.target === this.el) this.actions.resume(); });
     document.body.append(this.el);
@@ -88,19 +200,36 @@ export class Menu {
     this.addTab('keys', '操作', (c) => this.buildKeys(c));
   }
 
+  /** How many pixels of the right side of the screen the open handbook covers (0 when closed). */
+  get cover(): number {
+    if (!this.isOpen) return 0;
+    return Math.max(0, window.innerWidth - this.panel.getBoundingClientRect().left);
+  }
+
   /**
    * Add a page. `build` fills the page each time it is shown, so it always reflects the current state.
    * `onShow` / `onHide` run when the page becomes visible or is left (also when the menu closes).
    */
-  addTab(id: string, title: string, build: Build, hooks: { onShow?: () => void; onHide?: () => void; before?: string } = {}): void {
-    const button = el('button', 'menu-tab', title);
+  addTab(id: string, title: string, build: Build, hooks: TabHooks = {}): void {
+    const group = hooks.group ?? 'settings';
+    const button = el('button', `menu-tab in-${group}`);
     button.type = 'button';
+    button.dataset.id = id;
     button.setAttribute('role', 'tab');
+    const picture = hooks.icon ? (hooks.icon.trimStart().startsWith('<svg') ? hooks.icon : svg(hooks.icon)) : (id === 'keys' && this.touchLike() ? TAB_ICONS.touch : TAB_ICONS[id] ?? TAB_ICONS.other);
+    const ic = el('span', 'menu-tab-icon');
+    ic.innerHTML = picture;
+    button.append(ic, el('span', 'menu-tab-text', title));
     button.addEventListener('click', () => this.select(id));
-    const at = hooks.before ? this.tabs.findIndex((t) => t.id === hooks.before) : -1;
-    if (at >= 0) { this.tabsEl.insertBefore(button, this.tabs[at].button); this.tabs.splice(at, 0, { id, button, build, ...hooks }); }
-    else { this.tabsEl.append(button); this.tabs.push({ id, button, build, ...hooks }); }
+    const tab: Tab = { ...hooks, id, group, button, build };
+    // 'me' pages come first, then the settings; `before` works inside each part
+    let at = hooks.before ? this.tabs.findIndex((t) => t.id === hooks.before && t.group === group) : -1;
+    if (at < 0) { at = group === 'me' ? this.tabs.findIndex((t) => t.group === 'settings') : -1; }
+    if (at >= 0) { this.tabsEl.insertBefore(button, this.tabs[at].button); this.tabs.splice(at, 0, tab); }
+    else { this.tabsEl.append(button); this.tabs.push(tab); }
   }
+
+  private touchLike(): boolean { return this.touch || document.documentElement.classList.contains('touch'); }
 
   select(id: string): void {
     const next = this.tabs.find((t) => t.id === id) ?? this.tabs[0];
@@ -108,8 +237,13 @@ export class Menu {
     if (prev && prev !== next && this.isOpen) prev.onHide?.();
     this.current = next.id;
     for (const t of this.tabs) { t.button.classList.toggle('on', t === next); t.button.setAttribute('aria-selected', String(t === next)); }
+    next.button.scrollIntoView?.({ block: 'nearest' });      // a long index on a small phone scrolls
     this.bodyEl.replaceChildren();
+    this.bodyEl.dataset.page = next.id;
+    this.bodyEl.setAttribute('aria-label', next.button.textContent ?? '');
+    this.bodyEl.scrollTop = 0;
     next.build(this.bodyEl);
+    if (prev !== next) { this.bodyEl.classList.remove('turn'); void this.bodyEl.offsetWidth; this.bodyEl.classList.add('turn'); }
     if (this.isOpen && prev !== next) next.onShow?.();
   }
 
@@ -117,6 +251,7 @@ export class Menu {
     if (this.isOpen) { if (tab) this.select(tab); return; }
     this.isOpen = true;
     this.el.classList.add('open');
+    document.documentElement.classList.add('handbook');
     this.select(tab ?? (this.current || this.tabs[0].id));
     this.tabs.find((t) => t.id === this.current)?.onShow?.();
     this.onOpen();
@@ -127,105 +262,92 @@ export class Menu {
     this.tabs.find((t) => t.id === this.current)?.onHide?.();
     this.isOpen = false;
     this.el.classList.remove('open');
+    document.documentElement.classList.remove('handbook');
     this.onClose();
   }
 
   // ---------------------------------------------------------------- built-in pages
-  private toggle(parent: HTMLElement, key: BoolKey): void {
-    const b = el('button', 'switch');
-    b.type = 'button';
-    b.setAttribute('role', 'switch');
-    const sync = () => { b.classList.toggle('on', this.settings.data[key]); b.setAttribute('aria-checked', String(this.settings.data[key])); };
-    b.addEventListener('click', () => { this.settings.set(key, !this.settings.data[key]); sync(); });
-    sync();
-    parent.append(b);
+  private toggle(parent: HTMLElement, key: BoolKey, label = ''): void {
+    toggle(parent, this.settings.data[key], (on) => this.settings.set(key, on), label);
   }
 
-  private slider(parent: HTMLElement, key: NumKey, min: number, max: number, step: number, show: (v: number) => string): void {
-    const input = el('input');
-    input.type = 'range'; input.min = String(min); input.max = String(max); input.step = String(step);
-    input.value = String(this.settings.data[key]);
-    const out = el('span', 'menu-value', show(this.settings.data[key]));
-    input.addEventListener('input', () => { const v = Number(input.value); out.textContent = show(v); this.settings.set(key, v); });
-    parent.append(input, out);
+  private slider(parent: HTMLElement, key: NumKey, min: number, max: number, step: number, show: (v: number) => string, label = ''): void {
+    range(parent, { min, max, step, value: this.settings.data[key], show, label, onInput: (v) => this.settings.set(key, v) });
+  }
+
+  private fullscreenRow(parent: HTMLElement): void {
+    const fs = this.actions.fullscreen;
+    if (fs) {
+      const name = () => (fs.isOn() ? '退出全屏' : '进入全屏');
+      const note = this.touch ? '占满整个屏幕，并自动转成横屏。' : '按 F11 也可以。全屏后浏览器的快捷键（Ctrl+W、Ctrl+T 这类）都归游戏，不会误关网页；长按 Esc 退出。';
+      button(row(parent, '全屏', note), name(), (b) => { fs.toggle(); setTimeout(() => { b.textContent = name(); }, 400); });
+    } else if (this.touch) {
+      row(parent, '想要全屏？', '用 Safari 打开，点“分享”再选“添加到主屏幕”，以后从桌面图标进来就是全屏。');
+    }
   }
 
   private buildPlay(c: HTMLElement): void {
     const d = this.settings.data;
-    this.toggle(row(c, '自动攀爬', `走到岩壁上就自动抓住往上爬。关掉以后要${this.touch ? '点互动键' : '按 E '}才会抓住，否则会滑下来。`), 'autoClimb');
-    segmented<number>(row(c, '一天有多长', '游戏里从日出到下一个日出要多少分钟。'), [[10, '10 分钟'], [20, '20 分钟'], [40, '40 分钟'], [0, '时间静止']], d.dayMinutes, (v) => this.settings.set('dayMinutes', v));
-    const hours = row(c, '现在想看', '直接跳到一天里的某个时刻。');
-    const g = el('div', 'seg plain');
-    for (const [h, text] of [[6, '清晨'], [12, '正午'], [17.6, '黄昏'], [22, '星空']] as [number, string][]) {
-      const b = el('button', '', text);
+    const climb = group(c, '攀爬');
+    this.toggle(row(climb, '自动攀爬', `走到岩壁上就自动抓住往上爬。关掉以后要${this.touch ? '点互动键' : '按 E '}才会抓住，否则会滑下来。`), 'autoClimb', '自动攀爬');
+
+    const time = group(c, '时间');
+    segmented<number>(row(time, '一天有多长', '从日出到下一个日出，要过多少分钟。'), [[10, '10 分钟'], [20, '20 分钟'], [40, '40 分钟'], [0, '静止']], d.dayMinutes, (v) => this.settings.set('dayMinutes', v));
+    const hours = row(time, '现在想看', '直接跳到一天里的某个时刻。');
+    hours.parentElement!.classList.add('stack');
+    const g = el('div', 'sky-picks');
+    for (const [h, text, cls] of [[6, '清晨', 'dawn'], [12, '正午', 'noon'], [17.6, '黄昏', 'dusk'], [22, '星空', 'night']] as [number, string, string][]) {
+      const b = el('button', `sky-pick ${cls}`, text);
       b.type = 'button';
       b.addEventListener('click', () => this.actions.setHour(h));
       g.append(b);
     }
     hours.append(g);
-    const fs = this.actions.fullscreen;
-    if (fs && !this.touch) {
-      const b = el('button', 'menu-button', fs.isOn() ? '退出全屏' : '进入全屏');
-      b.type = 'button';
-      b.addEventListener('click', () => { fs.toggle(); setTimeout(() => { b.textContent = fs.isOn() ? '退出全屏' : '进入全屏'; }, 400); });
-      row(c, '全屏（F11）', '游戏里按键不会再触发浏览器的快捷键。全屏以后连 Ctrl+W、Ctrl+T 这类也归游戏，最不容易误触；长按 Esc 退出全屏。').append(b);
-    }
-    const back = el('button', 'menu-button', '回到出生点');
-    back.type = 'button';
-    back.addEventListener('click', () => this.actions.respawn());
-    row(c, '卡住了？', '把小人送回月牙湾的沙滩。').append(back);
+
+    const help = group(c, '遇到麻烦');
+    button(row(help, '卡住了？', '把小人送回月牙湾的沙滩。'), '回到出生点', () => this.actions.respawn());
   }
 
   private buildLook(c: HTMLElement): void {
     const d = this.settings.data;
-    segmented<Quality>(row(c, '画质', '“自动”会根据帧率自己调整阴影、草木和清晰度。'), [['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精细']], d.quality, (v) => this.settings.set('quality', v));
-    this.slider(row(c, '视野', '越大看到的范围越广。'), 'fov', 45, 80, 1, (v) => `${v}°`);
-    if (!this.touch) this.toggle(row(c, '显示操作提示'), 'showHelp');
-    this.toggle(row(c, '显示帧率'), 'showFps');
-    if (this.touch) {
-      const fs = this.actions.fullscreen;
-      if (fs) {
-        const b = el('button', 'menu-button', fs.isOn() ? '退出全屏' : '进入全屏');
-        b.type = 'button';
-        b.addEventListener('click', () => { fs.toggle(); setTimeout(() => { b.textContent = fs.isOn() ? '退出全屏' : '进入全屏'; }, 400); });
-        row(c, '全屏', '占满整个屏幕，并自动转成横屏。').append(b);
-      } else {
-        row(c, '想要全屏？', '用 Safari 打开，点“分享”再选“添加到主屏幕”，以后从桌面图标进来就是全屏。');
-      }
-    }
+    const picture = group(c, '画面');
+    segmented<Quality>(row(picture, '画质', '“自动”会根据帧率自己调整阴影、草木和清晰度。'), [['auto', '自动'], ['low', '流畅'], ['medium', '均衡'], ['high', '精细']], d.quality, (v) => this.settings.set('quality', v));
+    this.slider(row(picture, '视野', '越大看到的范围越广。'), 'fov', 45, 80, 1, (v) => `${v}°`, '视野');
+    this.fullscreenRow(picture);
+
+    const hud = group(c, '屏幕上的信息');
+    if (!this.touch) this.toggle(row(hud, '操作提示', '左下角的按键说明，游戏里按 H 也能开关。'), 'showHelp', '操作提示');
+    this.toggle(row(hud, '帧率', '在角落显示每秒画多少帧。'), 'showFps', '帧率');
   }
 
   private buildKeys(c: HTMLElement): void {
-    if (this.touch) { this.buildTouchGuide(c); return; }
-    this.slider(row(c, '鼠标灵敏度'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`);
-    this.toggle(row(c, '反转上下视角', '打开后，鼠标往前推是低头。'), 'invertY');
-    const keys = el('div', 'menu-keys');
-    const list: [string[], string][] = [
-      [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 攀爬时向上蹬一段'], [['E'], '互动：开宝箱、爬树、摘果子'],
-      [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['B'], '跳舞，再按换一种'], [['1'], '敲开椰子喝椰汁'], [['2'], '吃香蕉'], [['3', '4'], '拿出绳索枪 / 岩钉'], [['F'], '使用手里的道具（或鼠标左键）'], [['G'], '空中打开滑翔伞'], [['J'], '喷气背包起飞 / 降落'], [['C'], '攀爬时松手 / 游泳时下潜'], [['M'], '大地图'], [['T'], '加快时间'], [['Tab'], '打开这个手册'],
-    ];
-    for (const [ks, text] of list) {
-      const item = el('div', 'menu-key');
-      for (const k of ks) item.append(el('span', k.length > 1 ? 'key wide' : 'key', k));
-      item.append(el('span', '', text));
-      keys.append(item);
+    const view = group(c, '视角');
+    if (this.touch) {
+      this.slider(row(view, '灵敏度', '手指滑动屏幕时镜头转得多快。'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`, '视角灵敏度');
+      this.toggle(row(view, '反转上下', '打开后，手指往上滑是低头。'), 'invertY', '反转上下视角');
+      keyList(group(c, '手势'), [
+        [['摇杆'], '左手拇指：推一点慢走，推到底正常走'], [['滑动'], '右边屏幕滑动：转动视角'], [['捏合'], '两根手指捏合：镜头远近'],
+      ], true);
+      keyList(group(c, '按钮'), [
+        [['跳'], '跳跃；攀爬时变成「上蹬」，旁边的「松手」可以放开；水里按住下潜'], [['跑'], '点一下开始奔跑，再点一下停'], [['互动'], '出现时点它：爬树、摘果子、坐下'],
+        [['动作'], '坐下、躺下、挥手、跳舞，喝椰子、吃香蕉'], [['地图'], '点右上角小地图放大或缩小'],
+      ], true);
+      return;
     }
-    c.append(keys);
-  }
-
-  private buildTouchGuide(c: HTMLElement): void {
-    this.slider(row(c, '视角灵敏度', '手指滑动屏幕时镜头转得多快。'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`);
-    this.toggle(row(c, '反转上下视角', '打开后，手指往上滑是低头。'), 'invertY');
-    const keys = el('div', 'menu-keys');
-    const list: [string, string][] = [
-      ['摇杆', '左手拇指：推一点慢走，推到底正常走'], ['滑动', '右边屏幕滑动：转动视角'], ['捏合', '两根手指捏合：镜头远近'], ['跳', '跳跃；攀爬时变成「上蹬」，旁边的「松手」可以放开；水里按住下潜'],
-      ['跑', '点一下开始奔跑，再点一下停'], ['互动', '出现时点它：爬树、摘果子、坐下'], ['动作', '坐下、躺下、挥手、跳舞，喝椰子、吃香蕉'], ['地图', '点右上角小地图放大或缩小'],
-    ];
-    for (const [k, text] of list) {
-      const item = el('div', 'menu-key');
-      item.append(el('span', 'key wide', k), el('span', '', text));
-      keys.append(item);
-    }
-    c.append(keys);
+    this.slider(row(view, '鼠标灵敏度'), 'sensitivity', 0.3, 2.5, 0.05, (v) => `${v.toFixed(2)}×`, '鼠标灵敏度');
+    this.toggle(row(view, '反转上下', '打开后，鼠标往前推是低头。'), 'invertY', '反转上下视角');
+    // one block per kind of thing you do; add new keys to the block they belong to, and keep the wording short
+    keyList(group(c, '走动'), [
+      [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 攀爬时上蹬'], [['C'], '攀爬松手 / 下潜'],
+    ]);
+    keyList(group(c, '互动和动作', '出现提示时按 E：开宝箱、爬树、摘果子、坐下'), [
+      [['E'], '互动'], [['B'], '跳舞，再按换一种'], [['Z'], '坐下'], [['X'], '躺下'], [['V'], '挥手'], [['1'], '喝椰汁'], [['2'], '吃香蕉'],
+    ]);
+    keyList(group(c, '道具'), [
+      [['3'], '绳索枪'], [['4'], '岩钉'], [['F', '左键'], '使用手里的道具'], [['G'], '空中开滑翔伞'], [['J'], '喷气背包起降'],
+    ]);
+    keyList(group(c, '其他'), [
+      [['M'], '大地图'], [['T'], '加快时间'], [['N'], '静音'], [['H'], '操作提示'], [['Tab'], '打开这本手册'], [['F11'], '全屏'],
+    ]);
   }
 }

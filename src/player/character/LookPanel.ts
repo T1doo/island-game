@@ -66,6 +66,7 @@ export class LookPanel {
       img.src = `${BASE}${p.id}.webp`;
       img.alt = '';
       img.loading = 'lazy';
+      b.title = p.blurb;
       b.append(img, el('div', 'look-card-name', p.name), el('div', 'look-card-blurb', p.blurb));
       b.addEventListener('click', () => this.apply(p.look));
       cards.append(b);
@@ -135,8 +136,8 @@ export class LookPanel {
   private field(parent: HTMLElement, label: string, note = ''): HTMLElement {
     const f = el('div', 'look-field');
     const l = el('div', 'look-label', label);
-    if (note) l.append(el('span', 'look-note', note));
     const c = el('div', 'look-control');
+    if (note) c.append(el('div', 'look-note', note));
     f.append(l, c);
     parent.append(f);
     return c;
