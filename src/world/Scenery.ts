@@ -17,6 +17,9 @@ export class Scenery {
   readonly group = new THREE.Group();
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
 
+  /** Every building stood by `building`: its name in buildings.gen.ts and where its origin is (for sitting on its furniture). */
+  readonly placed: { name: string; x: number; y: number; z: number }[] = [];
+
   constructor(private world: World, private assets: GameAssets) {
     const lm = world.meta.landmarks;
 
@@ -75,6 +78,7 @@ export class Scenery {
    */
   private building(name: string, x: number, z: number, hx: number, hz: number): number {
     const y = this.flatY(x, z, hx, hz);
+    this.placed.push({ name, x, y, z });
     this.spawn(name, x, y, z);
     const def = BUILDINGS[name];
     if (def) {

@@ -307,6 +307,22 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     foot: { x: 0.17, z: 0.07, low: 0.0, high: 0.4, bend: [0.72, 0.1, 0.68] },
     hips: { dy: -0.02, z: -0.15, pitch: 0.06 }, sway: 0.05, spine: [0.1, 0, 0], handDir: [-0.1, 1, 0.25], grip: 0.5, footDir: [0.45, 0.1, 0.9], toeIn: 0,
   });
+  // ---- a push up the rock: gather on bent legs, drive off both feet with one arm thrown high, catch the rock again
+  {
+    const hand = (s: number, y: number, off = 0, grip = 0.5): { at: V3; bend: V3; lift: number; grip: number } => ({ at: [0.31 * s, H + y, 0.17 - off], bend: [0.75 * s, -0.6, -0.3], lift: off, grip });
+    const foot = (s: number, y: number, off = 0): { at: V3; bend: V3 } => ({ at: [0.17 * s, y, 0.07 - off], bend: [0.72 * s, 0.1, 0.68] });
+    const push = (dy: number, pitch: number, lean: V3, look: number, hL: ReturnType<typeof hand>, hR: ReturnType<typeof hand>, fL: ReturnType<typeof foot>, fR: ReturnType<typeof foot>, toes = 0): BodyPose => rig.reach({
+      hips: { dy, z: -0.15, pitch }, spine: lean, head: [look, 0, 0],
+      armL: { upper: [0, 1, 0], lower: [0, 1, 0], end: [-0.1, 1, 0.25], grip: hL.grip }, armR: { upper: [0, 1, 0], lower: [0, 1, 0], end: [0.1, 1, 0.25], grip: hR.grip },
+      legL: { upper: [0, -1, 0], lower: [0, -1, 0], end: [0.45, 0.1 - toes, 0.9] }, legR: { upper: [0, -1, 0], lower: [0, -1, 0], end: [-0.45, 0.1 - toes, 0.9] },
+    }, { armL: hL, armR: hR, legL: fL, legR: fR });
+    const gather = push(-0.24, 0.16, [0.2, 0, 0], -0.5, hand(1, 0.52), hand(-1, 0.6), foot(1, 0.2), foot(-1, 0.12));
+    const drive = push(-0.04, 0.04, [0.04, -0.1, 0], -0.55, hand(1, 0.42), hand(-1, 0.8, 0.08, 0.15), foot(1, 0.02), foot(-1, 0.0), 0.3);
+    const stretch = push(0.05, -0.02, [-0.06, -0.14, -0.05], -0.6, hand(1, 0.62, 0.07, 0.15), hand(-1, 0.97, 0.03, 0.3), foot(1, 0.08, 0.05), foot(-1, -0.04, 0.02), 0.7);
+    const caught = push(-0.03, 0.06, [0.08, -0.05, 0], -0.45, hand(1, 0.78), hand(-1, 0.93), foot(1, 0.36), foot(-1, 0.06));
+    out.push(rig.clip('lunge', [{ t: 0, pose: gather }, { t: 0.09, pose: gather }, { t: 0.18, pose: drive }, { t: 0.27, pose: stretch }, { t: 0.38, pose: caught }], { flow: true, loop: false }));
+  }
+
   climbing('climb', {
     hand: { x: 0.13, z: 0.3, low: H + 0.36, high: H + 0.78, bend: [0.85, -0.45, 0.1] },
     foot: { x: 0.16, z: 0.14, low: 0.02, high: 0.4, bend: [0.8, 0.1, 0.55] },

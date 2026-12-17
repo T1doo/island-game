@@ -63,7 +63,6 @@ export class Character {
   private bank = 0;
   private lean = 0;
   private twist = 0;
-  private along = 0;
   private dip = 0;
   private dipVel = 0;
   private airFor = 0;
@@ -134,9 +133,7 @@ export class Character {
     this.bank += ((moving ? THREE.MathUtils.clamp(-rate * speed * 0.018, -0.17, 0.17) : 0) - this.bank) * k;
     this.lean += ((upright ? THREE.MathUtils.clamp((pace - this.pace) * 0.05, -0.09, 0.13) : 0) - this.lean) * k;
     this.twist += ((upright ? THREE.MathUtils.clamp(rate * 0.06, -0.38, 0.38) : 0) - this.twist) * k;
-    // on rock the game leans the body four fifths of the way to the slope; the rest brings it parallel, hands and feet on the surface
-    this.along += ((anim === 'wall' ? this.root.rotation.x * 0.25 : 0) - this.along) * k;
-    this.pivot.rotation.set(this.lean + this.along, 0, this.bank);
+    this.pivot.rotation.set(this.lean, 0, this.bank);
 
     if (Math.abs(this.twist) > 0.01 && this.avatar) {
       UP.set(0, 1, 0);
