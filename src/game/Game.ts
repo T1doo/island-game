@@ -485,7 +485,7 @@ export class Game {
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.villas.update(dt, p, this.sky.time, this.time);
-    this.sea.update(dt, this.time, cam);
+    this.sea.update(dt, this.time, cam, this.player);
 
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,

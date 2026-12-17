@@ -56,11 +56,11 @@ const MOVE: Record<Motion, string> = {
     float ph = uTime * (5.0 + 9.0 * aInst.y) + aInst.x - transformed.z * aInst.z;
     transformed.x += sin(ph) * aSway.x * aSway.x * aInst.w;`,
   legs: /* glsl */ `
-    float ph = uTime * (3.0 + 13.0 * aInst.y) + aInst.x + aSway.y * 6.283;
-    float go = aSway.x * (0.25 + 0.75 * aInst.y);
-    transformed.y += max(sin(ph), -0.2) * 0.22 * go * aInst.w;
-    transformed.x += cos(ph) * 0.2 * go * aInst.w * aInst.z;
-    transformed.z += cos(ph) * 0.2 * go * aInst.w * (1.0 - aInst.z);`,
+    float ph = uTime * 10.0 + aInst.x + aSway.y * 6.283;
+    float go = aSway.x * aInst.y;
+    transformed.y += max(sin(ph), -0.2) * 0.2 * go;
+    transformed.x += cos(ph) * 0.2 * go * aInst.z + sin(uTime * 1.3 + aInst.x + aSway.y * 9.0) * 0.035 * aSway.x;
+    transformed.z += cos(ph) * 0.2 * go * (1.0 - aInst.z);`,
   flipper: /* glsl */ `
     float ph = uTime * (1.2 + 2.2 * aInst.y) + aInst.x + aSway.y;
     float beat = sin(ph) * aSway.x;
@@ -141,8 +141,8 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           float groove = abs(fract(n * 9.0) - 0.5) * 2.0;
           diffuseColor.rgb *= 0.5 + 0.62 * smoothstep(0.12, 0.6, groove);
         }` : o.pattern === 'pores' ? `{
-          float n = texture2D(uNoiseTex, vSeaObj.xz * 2.3 + vSeaObj.y * 1.7).r;
-          diffuseColor.rgb *= 0.74 + 0.36 * smoothstep(0.3, 0.62, n);
+          float n = texture2D(uNoiseTex, vSeaObj.xz * 5.1 + vSeaObj.y * 3.7).r * 0.6 + texture2D(uNoiseTex, vSeaObj.zx * 13.0 + vSeaObj.y * 9.0).g * 0.4;
+          diffuseColor.rgb *= 0.8 + 0.3 * smoothstep(0.35, 0.6, n);
         }` : ''}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         {

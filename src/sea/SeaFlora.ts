@@ -28,12 +28,14 @@ interface KindDef {
 
 const four = (f: (seed: number) => THREE.BufferGeometry, n = 3) => Array.from({ length: n }, (_, k) => () => f(k + 1));
 const KINDS = {
-  seagrass: { geos: four(M.seagrass, 2), mat: { motion: 'plant', twoSided: true, translucent: 0.6 }, cap: 5200, far: 44, scale: [0.8, 1.5], tints: [0xffffff, 0xe8ffd0, 0xd8f0b0, 0xfff6c0], lean: 0.3, sink: 0.02 },
+  seagrass: { geos: four(M.seagrass, 2), mat: { motion: 'plant', twoSided: true, translucent: 0.6 }, cap: 7000, far: 40, scale: [0.9, 1.9], tints: [0xffffff, 0xe8ffd0, 0xd8f0b0, 0xfff6c0], lean: 0.3, sink: 0.02 },
   kelp: { geos: four(M.kelp, 2), mat: { motion: 'kelp', twoSided: true, translucent: 1 }, cap: 420, far: 80, scale: [0.55, 1.25], tints: [0xffffff, 0xf0ffd0, 0xffe8b0], lean: 0, sink: 0.05 },
-  branch: { geos: four(M.branchCoral), mat: {}, cap: 620, far: 56, scale: [0.9, 2.1], tints: [0xd9b98a, 0xb7a5e8, 0x7fb2e8, 0xf2a0b8, 0xa9d88c, 0xf0d070, 0xe8e0c8], lean: 0.5, sink: 0.02, shadow: true, gain: 1.15 },
+  branch: { geos: four(M.branchCoral), mat: {}, cap: 620, far: 56, scale: [1.0, 2.2], tints: [0xd9b98a, 0xb7a5e8, 0x7fb2e8, 0xf2a0b8, 0xa9d88c, 0xf0d070, 0xe8e0c8], lean: 0.5, sink: 0.02, shadow: true, gain: 1.15 },
+  mound: { geos: four(M.coralMound), mat: { pattern: 'pores' }, cap: 1500, far: 46, scale: [0.7, 2.0], tints: [0xe870a0, 0x9a6ae0, 0xe0b040, 0x70c080, 0xf08848, 0x58a8d8, 0xd8c8a8], lean: 0.9, sink: 0.03, gain: 1.15 },
+  finger: { geos: four(M.fingerCoral), mat: {}, cap: 700, far: 46, scale: [0.9, 2.0], tints: [0xf0c860, 0xe89ab8, 0xa8d0f0, 0xc8e890, 0xf0a070, 0xe8e0d0], lean: 0.7, sink: 0.02, gain: 1.2 },
   brain: { geos: four(M.brainCoral, 2), mat: { pattern: 'brain' }, cap: 360, far: 60, scale: [0.6, 1.9], tints: [0xd2b45a, 0xa9c070, 0xc99a6a, 0x9fb890, 0xd8a8a0], lean: 0.6, sink: 0.06, shadow: true, gain: 1.1 },
-  table: { geos: four(M.tableCoral, 2), mat: { pattern: 'pores' }, cap: 300, far: 60, scale: [0.8, 2.0], tints: [0xc8b088, 0x9cc49a, 0xb9a0d8, 0xd8c070, 0x8fb8c8], lean: 0.25, sink: 0.02, shadow: true, gain: 1.1 },
-  tube: { geos: four(M.tubeSponge), mat: { pattern: 'pores' }, cap: 320, far: 48, scale: [0.9, 1.9], tints: [0xf2c530, 0xa060d8, 0xf07828, 0xe04848, 0x58b8e8], lean: 0.5, sink: 0.02, gain: 1.15 },
+  table: { geos: four(M.tableCoral, 2), mat: { pattern: 'pores' }, cap: 300, far: 60, scale: [0.5, 1.25], tints: [0xc8b088, 0x9cc49a, 0xb9a0d8, 0xd8c070, 0x8fb8c8], lean: 0.25, sink: 0.02, shadow: true, gain: 1.1 },
+  tube: { geos: four(M.tubeSponge), mat: { pattern: 'pores' }, cap: 320, far: 48, scale: [0.8, 1.5], tints: [0xf2c530, 0xa060d8, 0xf07828, 0xe04848, 0x58b8e8], lean: 0.5, sink: 0.02, gain: 1.15 },
   barrel: { geos: four(M.barrelSponge, 2), mat: { pattern: 'pores' }, cap: 120, far: 64, scale: [0.8, 1.6], tints: [0xa8604a, 0x8a5a78, 0xb07840], lean: 0.4, sink: 0.05, shadow: true },
   fan: { geos: four(M.seaFan), mat: { motion: 'plant', twoSided: true, translucent: 0.5 }, cap: 420, far: 60, scale: [0.9, 2.2], tints: [0xa050d0, 0xf06038, 0xe83a58, 0xf2b030, 0xf0e6d0], lean: 0.75, sink: 0.02, gain: 1.2 },
   whips: { geos: four(M.seaWhips), mat: { motion: 'tentacle' }, cap: 380, far: 50, scale: [0.9, 1.9], tints: [0xe84838, 0xf28a30, 0xf2e8d8, 0xd858a8, 0xf0d040], lean: 0.6, sink: 0.02, gain: 1.2 },
@@ -115,6 +117,9 @@ export class SeaFlora {
     return out;
   }
 
+  /** The anemones of one cell (worked out now if nobody has been near yet). */
+  anemonesIn(cx: number, cz: number): Placed[] { return this.cell(cx, cz, true)!.anemones; }
+
   private takenKey = (p: Placed) => `${p.kind}:${p.id}`;
   isTaken(p: Placed): boolean { return this.taken.has(this.takenKey(p)); }
   /** Pick a shell up, or take a clam's pearl: it is gone until `until` (game time in seconds). */
@@ -149,7 +154,7 @@ export class SeaFlora {
     };
 
     // ---- reef and open bottom: one candidate every 1.7 m
-    const STEP = 1.7, N = Math.floor(CELL / STEP);
+    const STEP = 1.45, N = Math.floor(CELL / STEP);
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
       const x = x0 + (a + r()) * STEP, z = z0 + (b + r()) * STEP, u = r(), pick = r();
       const d = -w.terrainAt(x, z);
@@ -159,23 +164,26 @@ export class SeaFlora {
         // corals crowd together in gardens and leave bare rock between them
         const garden = smoothstep(-0.25, 0.3, noise2(x / 7.5, z / 7.5, 301)) * smoothstep(0.4, 0.75, rock);
         const light = d < 34 ? 1 : 0.55;          // little grows in the dark
-        if (u > (0.2 + 0.62 * garden) * light) continue;
+        if (u > (0.3 + 0.62 * garden) * light) continue;
         const kp = kelpPatch(x, z);
         if (flat < 0.62) {                         // on the walls: fans, whips and sponges hang on
           if (pick < 0.42) put('fan', x, z, { lean: 0.85 }); else if (pick < 0.72) put('whips', x, z); else if (pick < 0.9) put('tube', x, z); else if (d < 26) put('branch', x, z);
         } else if (d < 14) {
           if (d > 8 && kp > 0 && pick < 0.3 * kp) put('kelp', x, z, { scale: Math.min((d - 1.2) / 10, 0.55 + 0.7 * r()) });
-          else if (pick < 0.36) put('branch', x, z);
-          else if (pick < 0.52) put('brain', x, z);
-          else if (pick < 0.66 && d > 3.2) put('table', x, z);
-          else if (pick < 0.75) put('tube', x, z);
-          else if (pick < 0.83 && d > 5) put('fan', x, z);
+          else if (pick < 0.3) put('mound', x, z);
+          else if (pick < 0.44) put('finger', x, z);
+          else if (pick < 0.58) put('branch', x, z);
+          else if (pick < 0.66) put('brain', x, z);
+          else if (pick < 0.73 && d > 3.2) put('table', x, z);
+          else if (pick < 0.79) put('tube', x, z);
+          else if (pick < 0.85 && d > 5) put('fan', x, z);
           else if (pick < 0.9) put('whips', x, z);
           else if (pick < 0.925) data.anemones.push(put('anemone', x, z));
           else if (pick < 0.97) put('urchin', x, z);
           else put('starfish', x, z);
         } else if (d < 34) {
           if (kp > 0 && pick < 0.45 * kp) put('kelp', x, z, { scale: Math.min((d - 1.5) / 10, 0.7 + 0.6 * r()) });
+          else if (pick < 0.22) put('mound', x, z);
           else if (pick < 0.5) put('fan', x, z);
           else if (pick < 0.68) put('whips', x, z);
           else if (pick < 0.8) put('tube', x, z);
@@ -196,11 +204,11 @@ export class SeaFlora {
       }
     }
     // ---- sea grass meadows on shallow sand
-    const G = 0.8, GN = Math.floor(CELL / G);
+    const G = 0.7, GN = Math.floor(CELL / G);
     for (let a = 0; a < GN; a++) for (let b = 0; b < GN; b++) {
       const x = x0 + (a + r()) * G, z = z0 + (b + r()) * G, u = r();
-      const meadow = smoothstep(0.02, 0.3, fbm(x / 38 + 9, z / 38 - 4, 2, 401)) * smoothstep(-0.35, 0.1, noise2(x / 5, z / 5, 402));
-      if (u > meadow * 0.8) continue;
+      const meadow = smoothstep(-0.12, 0.2, fbm(x / 38 + 9, z / 38 - 4, 2, 401)) * smoothstep(-0.45, 0.05, noise2(x / 5, z / 5, 402));
+      if (u > meadow) continue;
       const d = -w.terrainAt(x, z);
       if (d < 1.4 || d > 9.5 || seaRockAt(x, z) > 0.3 || w.terrainSteepAt(x, z) < 0.85) continue;
       put('seagrass', x, z);

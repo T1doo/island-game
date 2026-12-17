@@ -67,14 +67,14 @@ export function branchCoral(seed: number): THREE.BufferGeometry {
     const last = depth === 0;
     b.tube([p, mid, end], (t) => rad * (1 - (last ? 0.72 : 0.3) * t), 5, (t) => grey((last ? 0.8 + 0.5 * t : 0.62 + 0.2 * t) * (0.55 + 0.45 * Math.min(1, mid[1] / 0.35))), undefined, 0, last);
     if (last) return;
-    const kids = depth === 3 ? 4 : r() < 0.45 ? 3 : 2, a0 = r() * 6.28;
+    const kids = depth === 3 ? 5 : r() < 0.5 ? 3 : 2, a0 = r() * 6.28;
     for (let k = 0; k < kids; k++) {
       const a = a0 + (k / kids) * 6.28 + (r() - 0.5) * 0.7, spread = 0.55 + r() * 0.45;
       const d: V3 = [bend[0] / bl + Math.cos(a) * spread, bend[1] / bl + 0.25, bend[2] / bl + Math.sin(a) * spread], dl = Math.hypot(...d);
-      grow(end, [d[0] / dl, d[1] / dl, d[2] / dl], len * (0.72 + r() * 0.2), rad * 0.72, depth - 1);
+      grow(end, [d[0] / dl, d[1] / dl, d[2] / dl], len * (0.78 + r() * 0.2), rad * 0.74, depth - 1);
     }
   };
-  grow([0, -0.03, 0], [0, 1, 0], 0.2, 0.062, 3);
+  grow([0, -0.03, 0], [0, 1, 0], 0.17, 0.075, 3);
   return b.build();
 }
 
@@ -274,5 +274,26 @@ export function spiralShell(): THREE.BufferGeometry {
   for (let k = 0; k <= n; k++) { const t = k / n, a = t * turns * 6.283, R = 0.06 * (1 - t) ; path.push([Math.cos(a) * R, 0.035 + t * 0.11, Math.sin(a) * R]); }
   b.tube(path, (t) => 0.036 * (1 - t) + 0.004, 6, (t, a) => grey(0.8 + 0.3 * Math.sin(t * 40) * 0.5 + 0.2 * Math.sin(a * 6.283)));
   b.transform(0, { tiltX: 1.1, y: 0.02 });
+  return b.build();
+}
+
+/** A low crust of coral: a few lumps grown together. It fills the rock between the bigger pieces. */
+export function coralMound(seed: number): THREE.BufferGeometry {
+  const b = new Builder(), r = cellRandom(seed, 14, 114), n = 3 + Math.floor(r() * 3);
+  for (let k = 0; k < n; k++) {
+    const a = r() * 6.28, d = k ? 0.12 + r() * 0.2 : 0, R = 0.16 + r() * 0.16, p = r() * 6;
+    b.blob([Math.cos(a) * d, R * 0.25, Math.sin(a) * d], [R, R * (0.55 + r() * 0.4), R], 8, (dd) => grey(0.55 + 0.55 * Math.max(0, dd[1])), (dd) => 1 + 0.12 * Math.sin(dd[0] * 6 + p) * Math.sin(dd[2] * 7 + p), 0, 0, -0.35);
+  }
+  return b.build();
+}
+
+/** Finger coral: a clump of stubby upright fingers. */
+export function fingerCoral(seed: number): THREE.BufferGeometry {
+  const b = new Builder(), r = cellRandom(seed, 15, 115), n = 9 + Math.floor(r() * 6);
+  for (let k = 0; k < n; k++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * 0.22, h = 0.16 + r() * 0.22, lean = 0.3 + r() * 0.5;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    b.tube([[x, -0.03, z], [x + Math.cos(a) * h * lean * 0.3, h * 0.6, z + Math.sin(a) * h * lean * 0.3], [x + Math.cos(a) * h * lean * 0.6, h, z + Math.sin(a) * h * lean * 0.6]], (t) => 0.035 + 0.012 * Math.sin(Math.PI * t) - 0.012 * t, 5, (t) => grey(0.5 + 0.7 * t));
+  }
   return b.build();
 }

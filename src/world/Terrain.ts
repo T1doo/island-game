@@ -271,22 +271,26 @@ export class Terrain {
           float sub = smoothstep(-0.6, -2.6, y);
           if (sub > 0.0) {
             float rk = clamp(rockB + pebB, 0.0, 1.0) * sub;
-            float patchA = smoothstep(0.38, 0.62, macro2.b + (fine.g - 0.5) * 0.5);
-            float patchB = smoothstep(0.42, 0.6, macro2.r + (fine.b - 0.5) * 0.4);
+            // (noise looked up at a slant, so that it does not run down steep faces in streaks)
+            vec2 ob = vWPos.xz + vWPos.y * vec2(0.71, 0.53);
+            vec3 on1 = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb, on2 = texture2D(uNoiseTex, ob * 0.13 + 0.11).rgb;
+            float patchA = smoothstep(0.38, 0.62, on1.b + (on2.g - 0.5) * 0.5);
+            float patchB = smoothstep(0.42, 0.6, on1.r + (on2.b - 0.5) * 0.4);
             vec3 crust = mix(mix(vec3(1.02, 0.9, 0.74), vec3(1.3, 0.78, 0.92), patchA), vec3(0.8, 0.98, 0.56), patchB * smoothstep(0.5, 0.9, wn.y));
             float lum = dot(albedo, vec3(0.3, 0.5, 0.2));
-            albedo = mix(albedo, mix(albedo, vec3(lum), 0.45) * crust * 1.12, rk * 0.85);
+            albedo = mix(albedo, mix(albedo, vec3(lum), 0.45) * crust * 1.3, rk * 0.85);
             albedo = mix(albedo, albedo * vec3(0.95, 0.99, 1.03), sub * (1.0 - rk));
             albedo *= seaLight(y);
           }
           // underwater caustics: sharp and bright in the shallows, wide and faint in the deep
           if (y < waterline + 0.05) {
             float depth = waterline - y;
-            vec2 cuv = vWPos.xz * 0.11 / (1.0 + depth * 0.035);
+            // the net of light lies along the sun's rays, so it does not smear down slopes
+            vec2 cuv = (vWPos.xz - uSunDir.xz * (y / max(uSunDir.y, 0.35))) * 0.11 / (1.0 + depth * 0.035);
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
             float ca = min(c1, c2) * 2.6 + c1 * c2;
-            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * (0.35 + 0.65 * smoothstep(0.2, 0.75, wn.y));
+            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0);
           }
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
@@ -299,7 +303,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v4';
+    mat.customProgramCacheKey = () => 'terrain-v5';
     return mat;
   }
 

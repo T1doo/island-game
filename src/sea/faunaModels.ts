@@ -39,9 +39,8 @@ export function fish(d: FishDef): THREE.BufferGeometry {
   const weight = (t: number) => Math.max(0, t - 0.22) / 0.78;
   const path: V3[] = [];
   for (let k = 0; k <= R; k++) path.push([0, 0, zAt(k / R)]);
-  // the tube's sections start at the side (+X) and go over the back: a = 0.25 is the back, 0.75 the belly
-  b.tube(path, (t) => [hx(t), hy(t)], S, (t, a) => d.paint(t, Math.sin(a * 2 * Math.PI)), weight, 0, true);
-  // (the builder's side vector may come out along Y instead of X for a path along Z; force the layout by rebuilding the frame)
+  // the tube's sections start at the side (+X) and go under the belly first: a = 0.25 is the belly, 0.75 the back
+  b.tube(path, (t) => [hx(t), hy(t)], S, (t, a) => d.paint(t, -Math.sin(a * 2 * Math.PI)), weight, 0, true);
   const tailZ = zAt(1), th = hy(1);
   // ---- tail fin
   { const T = d.tail, l = T.len * L, sp = T.spread * L, up = T.upper ?? 1;
@@ -227,7 +226,7 @@ export function manta(): THREE.BufferGeometry {
       }
     }
     for (let i = 0; i < N * 2; i++) for (let j = 0; j < C; j++) {
-      if (side > 0) b.quad(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]); else b.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]);
+      if (side > 0) b.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]); else b.quad(grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]);
     }
   }
   // the two horns that funnel food to the mouth, and the whip of a tail
@@ -288,7 +287,7 @@ export function shrimp(o: { body: RGB; stripe?: RGB; stout: number; feelers: num
   const spine: V3[] = [[0, 0.2, 0.42], [0, 0.24, 0.3], [0, 0.26, 0.12], [0, 0.25, -0.05], [0, 0.22, -0.2], [0, 0.16, -0.33], [0, 0.09, -0.43], [0, 0.03, -0.5]];
   b.tube(spine, (t) => [(0.075 + 0.045 * Math.sin(Math.PI * Math.pow(t, 0.6))) * k * (1 - 0.5 * t * t), (0.085 + 0.05 * Math.sin(Math.PI * Math.pow(t, 0.6))) * k * (1 - 0.45 * t * t)], 8,
     (t, a) => {
-      const top = Math.sin(a * 6.283), seg = t > 0.42 ? 0.82 + 0.18 * Math.abs(Math.sin((t - 0.42) * 27)) : 1;
+      const top = -Math.sin(a * 6.283), seg = t > 0.42 ? 0.82 + 0.18 * Math.abs(Math.sin((t - 0.42) * 27)) : 1;
       let c: RGB = dark(o.body, seg * (0.85 + 0.2 * top));
       if (o.stripe && Math.abs(Math.cos(a * 6.283)) < 0.32 && top > 0) c = o.stripe;
       if (o.spots && Math.sin(t * 40) * Math.sin(a * 25) > 0.6) c = mixRgb(c, [1.2, 1.1, 0.8], 0.7);

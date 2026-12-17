@@ -59,13 +59,13 @@ export class Builder {
     }
     for (let k = 0; k < n - 1; k++) for (let s = 0; s < sides; s++) {
       const a = rings[k] + s, b = rings[k] + ((s + 1) % sides), c = rings[k + 1] + ((s + 1) % sides), d = rings[k + 1] + s;
-      this.quad(a, d, c, b);
+      this.quad(a, b, c, d);
     }
     if (caps) {
       const a = this.vert(path[0], color(0, 0), sway(0), phase), b = this.vert(path[n - 1], color(1, 0), sway(1), phase);
       for (let s = 0; s < sides; s++) {
-        this.tri(a, rings[0] + s, rings[0] + ((s + 1) % sides));
-        this.tri(b, rings[n - 1] + ((s + 1) % sides), rings[n - 1] + s);
+        this.tri(a, rings[0] + ((s + 1) % sides), rings[0] + s);
+        this.tri(b, rings[n - 1] + s, rings[n - 1] + ((s + 1) % sides));
       }
     }
   }
