@@ -80,7 +80,7 @@ const LIGHT = /* glsl */ `
     vec3 vUp = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );
     for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) vDay += getHemisphereLightIrradiance( hemisphereLights[ i ], vUp );
   #endif
-  float vDeep = 1.0 - smoothstep( 0.0, 0.5, vOpen.g );
+  float vDeep = 1.0 - smoothstep( 0.0, 0.9, vOpen.g );
   vDay = mix( vDay, dot( vDay, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 1.1, 1.0, 0.86 ), vDeep * 0.85 );
   irradiance = vDay * vSkyL + vLampL;
   iblIrradiance = vec3( 0.0 );
