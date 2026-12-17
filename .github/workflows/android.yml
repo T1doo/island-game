@@ -110,6 +110,10 @@ jobs:
       - name: Build the debug installer
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Make room for the emulator's system image
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h / | tail -1
       - name: Let the emulator use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -119,7 +123,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          target: aosp_atd
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
