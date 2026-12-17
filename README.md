@@ -96,6 +96,23 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 
 `mode` 可以是 `tap`（点一下）、`hold`（按住）、`toggle`（开关）。屏幕下方提示里的按键名会自动换成手机上的说法（规则在 `src/ui/Touch.ts` 的 `REWRITE`）。检查手机版：`node tools/shots/touch.mjs`（模拟手机触屏，跑一遍所有操作并截图）。
 
+## 安卓安装包
+
+安卓手机可以直接装成一个应用：下载 [haidao.apk](https://github.com/T1doo/island-game/releases/download/android/haidao.apk)，点开安装（第一次会问是否允许安装“未知来源”的应用，选允许）。需要 Android 8 或更新的系统。
+
+- 游戏文件都装在手机里，没有网络也能玩；始终横屏、全屏、不熄屏。
+- **自己更新**：每次打开时，应用会问一下在线版现在是哪一版。有新的就只下载变了的文件（通常几 MB），校验后直接进入新版本，不用重新安装。网络慢可以点“先玩，稍后再更新”，下载好以后屏幕上方会出现一个“重启生效”的按钮，不点的话下次打开时生效。
+- **存档在手机上**：背包、宝箱进度、角色和设置都保存在应用自己的数据里，更新和重新安装（覆盖安装）都不会丢；卸载应用才会清掉。应用里的存档和浏览器里的存档是分开的。
+- 返回键先关掉打开的地图或手册；什么都没开时连按两次回到桌面。
+
+怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续两次没能启动就自动退回安装包自带的那一版，不会再试那一版。
+
+- 本地构建：装好 JDK 21 和 Android SDK 后，`npm run android && cd android && ./gradlew assembleRelease`（Capacitor 的命令行需要 Node 24）。
+- `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
+- 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
+- 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
+- 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
+
 ## 流畅度
 
 画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
