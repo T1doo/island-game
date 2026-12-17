@@ -29,6 +29,7 @@ import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
+import { BeachBall, StoneStacks } from './Toys';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -64,6 +65,8 @@ export class Game {
   readonly interact: Interact;
   readonly snacks: Snacks;
   readonly places: Places;
+  readonly ball: BeachBall;
+  readonly stacks: StoneStacks;
   readonly campfire: Campfire;
   readonly inventory: Inventory;
   readonly chests: Chests;
@@ -170,6 +173,14 @@ export class Game {
     this.scene.add(this.places.group);
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
+    // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
+    this.ball = new BeachBall(this.world, 57.5, 207.2);
+    this.scene.add(this.ball.mesh);
+    this.interact.providers.push((pl) => this.ball.offer(pl));
+    { const lm = this.world.meta.landmarks;
+      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+    this.scene.add(this.stacks.group);
+    this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => {
@@ -269,8 +280,11 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.snacks.onSay = notice;
+      this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSound = this.interact.onSound;
+      this.stacks.onSound = this.interact.onSound;
+      this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
 
     // optional URL overrides (used for screenshots and debugging)
@@ -347,6 +361,53 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /**
+   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
+   * the first time something appears: a tool, an effect, a building on the far side of the island.
+   * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
+   * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
+   */
+  prewarm(): void {
+    const undo: (() => void)[] = [];
+    // things that only enter the scene when they are used
+    const guests = new THREE.Group();
+    for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
+    guests.position.copy(this.player.pos);
+    this.scene.add(guests);
+    undo.push(() => { guests.clear(); this.scene.remove(guests); });
+    const lit = new Set<THREE.Object3D>();
+    this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
+    let dark = 0;
+    this.scene.traverse((o) => {
+      if ((o as THREE.Light).isLight) {
+        if (!lit.has(o)) dark++;
+        if (o.visible && !lit.has(o)) { o.visible = false; undo.push(() => { o.visible = true; }); }
+        return;
+      }
+      if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); }
+      if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
+    });
+    if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
+    try {
+      this.post.render(0);
+      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
+      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
+      // shadow caster is drawn once more with each side.
+      const casters = new Set<THREE.Material>();
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
+      });
+      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
+      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
+      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
+        for (const m of casters) m.shadowSide = side;
+        this.post.render(0);
+      }
+    } finally { for (const fn of undo) fn(); }
+  }
+
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
     this.time += dt;
@@ -372,6 +433,8 @@ export class Game {
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.snacks.update(dt);
+    this.ball.update(dt, this.time, this.player);
+    this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;

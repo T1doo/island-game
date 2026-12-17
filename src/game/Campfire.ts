@@ -52,7 +52,7 @@ export class Campfire {
     }
     for (const s of this.seats) {
       if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25) {
-        return { text: '坐到木头上', act: () => player.startPose('chair', { x: s.x, z: s.z, y: s.y, yaw: Math.atan2(f.x - s.x, f.z - s.z) }) };
+        return { text: '坐到木头上', act: () => player.sitOn(s.x, s.z, s.y, Math.atan2(f.x - s.x, f.z - s.z)) };
       }
     }
     if (d < 3.8) {

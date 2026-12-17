@@ -79,10 +79,18 @@ export class GearRig {
     this.jet.group.position.set(0, -0.03, -0.185);
     this.jet.group.visible = false;
     this.mount('back').slot.add(this.jet.group);
+    // The glow of the flames is not part of the pack: `jetLight` goes straight into the scene and stays there, dark,
+    // when the pack is off or the character is hidden. A light that appears or disappears makes three.js rebuild
+    // every lit shader in the game, which froze the first take-off for a moment.
+    this.jet.light.removeFromParent();
     this.glider.visible = false;
     this.glider.position.y = 1.22;
     character.root.add(this.glider);
+    this.buildWearables();
   }
+
+  /** The glow under the jetpack. Add it to the scene once; it is never hidden. */
+  get jetLight(): THREE.PointLight { return this.jet.light; }
 
   private mount(where: AttachPoint): Mount {
     let m = this.mounts.get(where);
@@ -105,19 +113,22 @@ export class GearRig {
 
   /** Put on exactly these decorations. */
   setWorn(ids: readonly ItemId[]): void {
-    for (const [id, obj] of this.worn) if (!ids.includes(id)) { obj.removeFromParent(); this.worn.delete(id); }
-    for (const id of ids) {
-      if (this.worn.has(id) || ITEMS[id].kind !== 'wear') continue;
-      const at = WEAR_AT[id], obj = makeWearable(id);
+    for (const [id, obj] of this.worn) obj.visible = ids.includes(id);
+    this.parrotHead = ids.includes('parrot') ? this.worn.get('parrot')?.getObjectByName('head') ?? null : null;
+  }
+
+  /** Every decoration is built and attached up front (hidden), so putting one on never has to build or compile anything. */
+  private buildWearables(): void {
+    for (const id of Object.keys(WEAR_AT) as ItemId[]) {
+      const at = WEAR_AT[id], obj = ITEMS[id]?.kind === 'wear' ? makeWearable(id) : null;
       if (!at || !obj) continue;
       obj.position.set(...at.pos);
       if (at.rot) obj.rotation.set(...at.rot);
       if (at.scale) obj.scale.setScalar(at.scale);
+      obj.visible = false;
       this.mount(at.where).slot.add(obj);
       this.worn.set(id, obj);
-      if (id === 'parrot') this.parrotHead = obj.getObjectByName('head') ?? null;
     }
-    if (!this.worn.has('parrot')) this.parrotHead = null;
   }
 
   update(dt: number, time: number): void {
@@ -138,8 +149,10 @@ export class GearRig {
       mat.uniforms.uPower.value += (this.jetPower - mat.uniforms.uPower.value) * (1 - Math.exp(-dt * 8));
       mat.uniforms.uTime.value = time;
       for (const f of jet.flames) f.visible = true;
+      // below the flame tips, well clear of the legs: a light a few centimetres from a surface gives glints too bright for the frame buffer
+      jet.group.getWorldPosition(jet.light.position).y -= 0.85;
       jet.light.intensity = (0.5 + 1.5 * mat.uniforms.uPower.value) * (0.85 + 0.15 * Math.sin(time * 37));
-    }
+    } else jet.light.intensity = 0;
     if (this.parrotHead) {      // the parrot looks about and bobs now and then
       const t = time * 0.7;
       this.parrotHead.rotation.set(Math.max(0, Math.sin(t * 2.3) - 0.8) * 1.2, Math.sin(t) * 0.5 + Math.sin(t * 2.7) * 0.2, 0);

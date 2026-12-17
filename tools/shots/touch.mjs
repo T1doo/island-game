@@ -127,8 +127,8 @@ for (const tab of ['play', 'look', 'keys', 'character']) {
 }
 await page.evaluate(() => window.__game.menu.close()); await step(3);
 await tapEl('#hud-mini-wrap'); await step(3); await new Promise((r) => setTimeout(r, 400)); await frame(); await shot('map');
-check('minimap tap opens the big map', await page.evaluate(() => document.getElementById('hud-mini-wrap').classList.contains('big')));
-await tapEl('#hud-mini-wrap'); await step(3);
+check('minimap tap opens the atlas', await page.evaluate(() => window.__game.atlas.isOpen));
+await page.evaluate(() => window.__game.atlas.close()); await step(3);
 
 // upright phone: the rotate card covers everything
 await page.setViewport({ width: H, height: W, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
