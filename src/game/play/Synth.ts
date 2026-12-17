@@ -1,0 +1,144 @@
+import type { AudioSystem } from '../../audio';
+
+/**
+ * Sounds that are made on the spot instead of played from a file: the bell, drums, fireworks, the balloon's burner.
+ * Each is a handful of oscillators and noise bursts on the effects bus, placed in the world like the other one-shots
+ * (quieter and duller with distance, panned by direction).
+ */
+export class Synth {
+  private noiseBuf: AudioBuffer | null = null;
+  /** where the listener is and which way is right: set once a frame */
+  private ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
+
+  constructor(private audio: AudioSystem) {}
+
+  listen(x: number, y: number, z: number, camYaw: number): void {
+    // the camera looks along (-sin yaw, -cos yaw); its right is (cos yaw, -sin yaw)
+    this.ear.x = x; this.ear.y = y; this.ear.z = z; this.ear.rx = Math.cos(camYaw); this.ear.rz = -Math.sin(camYaw);
+  }
+
+  /** The output for a sound at a place, or null when it cannot be heard. `ref`: full volume within this distance; `max`: silent beyond. */
+  private at(x: number, y: number, z: number, volume: number, ref: number, max: number): { ctx: AudioContext; out: AudioNode; t: number; d: number } | null {
+    const ctx = this.audio.engine.ctx, bus = this.audio.engine.output('sfx');
+    if (!ctx || !bus) return null;
+    const e = this.ear, d = Math.hypot(x - e.x, y - e.y, z - e.z);
+    if (d >= max) return null;
+    const fade = Math.min(1, Math.max(0, (max - d) / (max * 0.35)));
+    const g = ctx.createGain();
+    g.gain.value = volume * (ref / (ref + Math.max(0, d - ref))) * fade;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 18000 * (1800 / 18000) ** Math.min(1, Math.max(0, (d - ref * 2) / (max - ref * 2))); lp.Q.value = 0.4;
+    g.connect(lp);
+    let tail: AudioNode = lp;
+    const pan = this.audio.engine.makePanner((((x - e.x) * e.rx + (z - e.z) * e.rz) / (Math.hypot(x - e.x, z - e.z) || 1)) * Math.min(1, d / (ref * 3)) * 0.8);
+    if (pan) { lp.connect(pan); tail = pan; }
+    tail.connect(bus);
+    setTimeout(() => { g.disconnect(); lp.disconnect(); pan?.disconnect(); }, 9000);
+    return { ctx, out: g, t: ctx.currentTime + 0.01, d };
+  }
+
+  private noise(ctx: AudioContext): AudioBuffer {
+    if (!this.noiseBuf) {
+      const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = b;
+    }
+    return this.noiseBuf;
+  }
+
+  private tone(ctx: AudioContext, out: AudioNode, t: number, freq: number, level: number, decay: number, type: OscillatorType = 'sine', glideTo = 0, attack = 0.004): void {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (glideTo > 0) o.frequency.exponentialRampToValueAtTime(glideTo, t + decay * 0.6);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + decay + 0.05);
+    o.onended = () => { o.disconnect(); g.disconnect(); };
+  }
+
+  private burst(ctx: AudioContext, out: AudioNode, t: number, level: number, decay: number, kind: BiquadFilterType, freq: number, q = 0.7, sweepTo = 0): void {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.noise(ctx); s.loop = true;
+    f.type = kind; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+    if (sweepTo > 0) f.frequency.exponentialRampToValueAtTime(sweepTo, t + decay);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t, Math.random()); s.stop(t + decay + 0.05);
+    s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
+  }
+
+  /** A big bronze bell: a deep hum under a cluster of partials that are not quite in tune, ringing for seconds. */
+  bell(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.5 * volume, 14, 520);
+    if (!a) return;
+    const f = 110 * pitch;
+    for (const [mul, level, decay] of [[0.5, 0.5, 7.5], [1, 0.9, 6.5], [1.19, 0.5, 5.0], [1.5, 0.35, 4.2], [2.0, 0.5, 3.6], [2.51, 0.22, 2.4], [3.0, 0.16, 1.8], [4.2, 0.1, 1.1]]) {
+      this.tone(a.ctx, a.out, a.t, f * mul, level * 0.34, decay, 'sine');
+      this.tone(a.ctx, a.out, a.t, f * mul * 1.006, level * 0.2, decay * 0.9, 'sine');       // the slow beating of a real bell
+    }
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.09, 'bandpass', 700, 0.8);                        // the knock of the log
+  }
+
+  /** A small bell or wind chime. */
+  ding(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.3 * volume, 5, 90);
+    if (!a) return;
+    const f = 880 * pitch;
+    for (const [mul, level, decay] of [[1, 0.6, 1.8], [2.76, 0.3, 1.0], [5.4, 0.16, 0.5]]) this.tone(a.ctx, a.out, a.t, f * mul, level * 0.4, decay);
+  }
+
+  /** One stroke on a hand drum. `tone`: 0 low open note, 1 high one, 2 a slap on the rim. */
+  drum(x: number, y: number, z: number, tone: number, volume = 1, delay = 0): void {
+    const a = this.at(x, y, z, 0.75 * volume, 6, 140);
+    if (!a) return;
+    const t = a.t + delay;
+    if (tone >= 2) { this.burst(a.ctx, a.out, t, 0.55, 0.07, 'bandpass', 2400, 1.2); this.tone(a.ctx, a.out, t, 520, 0.25, 0.08, 'triangle', 380); return; }
+    const f = tone < 1 ? 92 : 168;
+    this.tone(a.ctx, a.out, t, f * 1.7, 0.9, tone < 1 ? 0.42 : 0.26, 'sine', f);
+    this.tone(a.ctx, a.out, t, f * 2.6, 0.22, 0.12, 'triangle', f * 1.9);
+    this.burst(a.ctx, a.out, t, 0.3, 0.035, 'bandpass', 1500, 0.9);
+  }
+
+  /** A rocket leaving the ground: a rising whistle. */
+  whistle(x: number, y: number, z: number, seconds: number): void {
+    const a = this.at(x, y, z, 0.16, 10, 260);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.5, seconds, 'bandpass', 900, 9, 3200);
+    this.burst(a.ctx, a.out, a.t, 0.35, 0.25, 'highpass', 3000, 0.5);
+  }
+
+  /** A shell bursting high up: the thump arrives late when it is far away, then the crackle. */
+  boom(x: number, y: number, z: number, size = 1, crackle = false): void {
+    const a = this.at(x, y, z, 0.9 * size, 60, 1400);
+    if (!a) return;
+    const t = a.t + Math.min(1.2, a.d / 340);
+    this.tone(a.ctx, a.out, t, 120, 0.9, 0.5, 'sine', 38);
+    this.burst(a.ctx, a.out, t, 0.9, 0.7, 'lowpass', 1400, 0.5, 160);
+    this.burst(a.ctx, a.out, t, 0.4, 0.12, 'highpass', 2000, 0.5);
+    if (crackle) for (let i = 0; i < 26; i++) this.burst(a.ctx, a.out, t + 0.35 + Math.random() * 1.3, 0.12 + Math.random() * 0.14, 0.03, 'highpass', 3500 + Math.random() * 3000, 0.7);
+  }
+
+  /** The balloon's burner: a second of roaring gas. */
+  roar(x: number, y: number, z: number, seconds = 1.1): void {
+    const a = this.at(x, y, z, 0.3, 8, 160);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.6, seconds, 'bandpass', 420, 0.6, 300);
+    this.burst(a.ctx, a.out, a.t, 0.3, seconds * 0.8, 'highpass', 2600, 0.4);
+  }
+
+  /** Wood on wood, a creak: a door, a swing, an oar in its rowlock. */
+  creak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.2 * volume, 3, 40);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 240 * pitch, 0.25, 0.22, 'sawtooth', 330 * pitch, 0.05);
+    this.burst(a.ctx, a.out, a.t, 0.14, 0.2, 'bandpass', 900 * pitch, 6, 1300 * pitch);
+  }
+
+  /** Two stones meeting. */
+  clack(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.5 * volume, 3, 50);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.7, 0.045, 'bandpass', 1900 * pitch, 2.5);
+    this.tone(a.ctx, a.out, a.t, 310 * pitch, 0.3, 0.06, 'triangle', 200 * pitch);
+  }
+}
