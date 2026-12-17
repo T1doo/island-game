@@ -234,7 +234,7 @@ export class Soundscape {
     if (!this.started) {
       this.started = true;
       // everything short is fetched up front (about 1 MB), so the first step on a new surface is not silent
-      engine.preload((Object.keys(SHOTS) as ShotName[]).filter((n) => n !== 'chime'));
+      engine.preload(Object.keys(SHOTS) as ShotName[]);
       this.prevState = f.state;
     }
     const w = this.world, p = f.pos, lm = w.meta.landmarks;
