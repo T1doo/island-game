@@ -46,6 +46,13 @@ export class Post {
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.7, 0.92);
+    // One pixel that is not a number (a shader fed pow() or a division something it cannot take) would be smeared by
+    // the bloom's blur into a black block across the screen for that frame. Whatever the cause, it stops here.
+    const pick = this.bloom.materialHighPassFilter;
+    pick.fragmentShader = pick.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', `vec4 texel = texture2D( tDiffuse, vUv );
+      if ( ! ( texel.r >= 0.0 && texel.g >= 0.0 && texel.b >= 0.0 ) ) texel = vec4( 0.0 );
+      texel.rgb = clamp( texel.rgb, 0.0, 24.0 );`);
+    pick.needsUpdate = true;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new ShaderPass(GradeShader));
     this.composer.addPass(new OutputPass());

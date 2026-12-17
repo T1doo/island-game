@@ -59,9 +59,11 @@ float terrainHeight(vec2 xz) {
   return texture2D(uHeightTex, clamp(uv, 0.0, 1.0)).r;
 }
 vec3 skyGradient(vec3 d) {
-  float h = max(d.y, 0.0);
+  // clamped at both ends: a direction a hair longer than 1 (straight up, as in a reflection seen from right above)
+  // would hand pow() a negative number, and the pixel that comes out of that is not a colour at all
+  float h = clamp(d.y, 0.0, 1.0);
   vec3 c = mix(uSkyHorizon, uSkyZenith, 1.0 - pow(1.0 - h, 3.2));
-  float sd = max(dot(d, uSunDisc), 0.0);
+  float sd = clamp(dot(d, uSunDisc), 0.0, 1.0);
   float low = 1.0 - smoothstep(0.0, 0.45, uSunDisc.y);
   c += uSkyGlow * (pow(sd, 5.0) * (0.16 + 0.3 * low) + pow(sd, 48.0) * 0.4) * (1.0 - 0.6 * h) * smoothstep(-0.3, 0.02, uSunDisc.y);
   return c;
