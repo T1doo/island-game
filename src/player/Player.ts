@@ -42,6 +42,8 @@ export interface PoseOptions {
   duration?: number;
   /** How much the body follows the slope of the ground: 1 for lying down, 0 on furniture. */
   align?: number;
+  /** Carried by something (a boat, a swing, a balloon): the keys do not end the pose; whoever started it calls `endPose`. */
+  lock?: boolean;
 }
 
 export class Player {
@@ -80,6 +82,8 @@ export class Player {
   private poseDuration = 0;
   private poseExit = 0;
   private poseAlign = 0;
+  /** True while the pose is held for a ride (see PoseOptions.lock): the rider's position is set from outside every frame. */
+  poseLock = false;
   private gestureAnim: Anim = 'idle';
   private gestureTime = 0;
   private tiltX = 0; private tiltZ = 0;
@@ -124,6 +128,21 @@ export class Player {
     this.state = 'pose'; this.tree = null;
     this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
+    this.poseLock = !!o.lock;
+  }
+
+  /** Leave a pose at once, standing at (x, z) when given (stepping out of a boat, off a swing). */
+  endPose(x?: number, z?: number, y?: number): void {
+    if (this.state !== 'pose') return;
+    if (x !== undefined && z !== undefined) { this.pos.x = x; this.pos.z = z; }
+    this.pos.y = y ?? this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    this.poseLock = false; this.state = 'ground'; this.vel.set(0, 0, 0);
+  }
+
+  /** Leave a locked pose into the air with a velocity (jumping off a swing, out of the balloon's basket). */
+  launch(vx: number, vy: number, vz: number): void {
+    this.poseLock = false; this.state = 'air'; this.airTime = 0.2; this.noGrab = 0.4; this.tree = null;
+    this.vel.set(vx, vy, vz);
   }
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
@@ -207,6 +226,7 @@ export class Player {
     this.sliding = false;
 
     if (this.state !== 'air') this.gliding = false;
+    if (this.state !== 'pose') this.poseLock = false;
     if (this.state === 'zip') {
       // reeled in along the rope: straight at the anchor, a little above the ground on the way
       const to = this.zipTo, d = this.tmp.subVectors(to, p).length();
@@ -268,7 +288,7 @@ export class Player {
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
         this.poseExit -= dt;
         if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
-      } else if (done || ((moving || jump) && this.poseTime > 0.35)) {
+      } else if (done || (!this.poseLock && (moving || jump) && this.poseTime > 0.35)) {
         this.poseExit = this.character.exitTime(this.poseAnim);
         this.poseAnim = 'idle';
         if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }

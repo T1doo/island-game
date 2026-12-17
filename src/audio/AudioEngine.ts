@@ -186,6 +186,11 @@ export class AudioEngine {
     return p;
   }
 
+  /** Where synthesised sounds (src/game/play/Synth.ts) connect: the bus's input, or null while the sound is off. */
+  output(bus: 'music' | 'ambience' | 'sfx' = 'sfx'): AudioNode | null {
+    return this.ctx && this.ctx.state === 'running' && this.buses && !this.settings.muted ? this.buses[bus] : null;
+  }
+
   /** Play a one-shot. Picks a random variation that differs from the previous one. */
   play(name: ShotName, o: PlayOpts = {}): void {
     const ctx = this.ctx;
