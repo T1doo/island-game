@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
+import type { World } from './World';
 
 interface RingOpts { range: number; count: number; blades: number; width: number; height: number; spread: number; seed: number }
 
@@ -7,10 +8,14 @@ interface RingOpts { range: number; count: number; blades: number; width: number
  * Endless grass: pools of tufts that wrap around the camera. Each tuft looks up the terrain height and
  * ground type on the GPU, so it only grows where the splat map says grass. A dense ring of fine blades
  * sits close to the camera; a sparser ring of broader blades carries the lawn into the distance.
+ *
+ * Each pool is cut into a grid of tiles, and `update` draws only the tiles the camera can see: most of the lawn
+ * around the camera is behind it or off to the sides.
  */
 export class Grass {
   readonly mesh = new THREE.Group();
-  private rings: { geo: THREE.InstancedBufferGeometry; total: number }[] = [];
+  private rings: Ring[] = [];
+  private density = 1;
 
   constructor() {
     this.addRing({ range: 30, count: 46000, blades: 8, width: 0.017, height: 1.0, spread: 0.2, seed: 99 });
@@ -36,10 +41,8 @@ export class Grass {
       for (let k = 1; k < 5; k++) bladeInfo[(v + k) * 4 + 3] = first;
       idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2, v + 2, v + 3, v + 4);
     }
-    const geo = new THREE.InstancedBufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('blade', new THREE.Float32BufferAttribute(bladeInfo, 4));
-    geo.setIndex(idx);
+    const position = new THREE.Float32BufferAttribute(pos, 3), blade = new THREE.Float32BufferAttribute(bladeInfo, 4);
+    const index = new THREE.Uint16BufferAttribute(idx, 1);
     const off = new Float32Array(o.count * 4);
     const side = Math.ceil(Math.sqrt(o.count));
     for (let i = 0; i < o.count; i++) {
@@ -53,9 +56,13 @@ export class Grass {
       const j = Math.floor(rand() * (i + 1));
       for (let k = 0; k < 4; k++) { const tmp = off[i * 4 + k]; off[i * 4 + k] = off[j * 4 + k]; off[j * 4 + k] = tmp; }
     }
-    geo.setAttribute('offset', new THREE.InstancedBufferAttribute(off, 4));
-    geo.instanceCount = o.count;
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+    // the tufts of each tile, still in shuffled order, so that drawing fewer of them thins the lawn evenly
+    const size = o.range / TILES;
+    const lists: number[][] = Array.from({ length: TILES * TILES }, () => []);
+    for (let i = 0; i < o.count; i++) {
+      const tx = Math.min(TILES - 1, Math.floor(off[i * 4] / size)), tz = Math.min(TILES - 1, Math.floor(off[i * 4 + 1] / size));
+      lists[tz * TILES + tx].push(off[i * 4], off[i * 4 + 1], off[i * 4 + 2], off[i * 4 + 3]);
+    }
 
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     const uniforms = { ...allUniforms(), uRange: { value: o.range }, uWidth: { value: o.width }, uHeight: { value: o.height } };
@@ -144,17 +151,68 @@ export class Grass {
           #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => 'grass-v4';
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = true;
-    mesh.castShadow = false;
-    mesh.matrixAutoUpdate = false;
-    this.mesh.add(mesh);
-    this.rings.push({ geo, total: o.count });
+    const ring: Ring = { range: o.range, size, tiles: [] };
+    lists.forEach((list, t) => {
+      if (!list.length) return;
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setAttribute('position', position);
+      geo.setAttribute('blade', blade);
+      geo.setIndex(index);
+      geo.setAttribute('offset', new THREE.InstancedBufferAttribute(new Float32Array(list), 4));
+      geo.instanceCount = list.length / 4;
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;          // `update` decides
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.matrixAutoUpdate = false;
+      this.mesh.add(mesh);
+      ring.tiles.push({ mesh, geo, total: list.length / 4, x: (t % TILES + 0.5) * size, z: (Math.floor(t / TILES) + 0.5) * size });
+    });
+    this.rings.push(ring);
   }
 
   /** Draw only a fraction of the tufts (they are shuffled, so the lawn thins evenly). */
   setDensity(f: number): void {
-    for (const r of this.rings) r.geo.instanceCount = Math.max(1, Math.floor(r.total * f));
+    this.density = f;
+    for (const r of this.rings) for (const t of r.tiles) t.geo.instanceCount = Math.max(1, Math.round(t.total * f));
+  }
+
+  /** Show the tiles that are in view. The camera must be where the shaders' uCamPos says it is. */
+  update(camera: THREE.Camera, world: World): void {
+    camera.updateMatrixWorld();
+    _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cx = camera.matrixWorld.elements[12], cz = camera.matrixWorld.elements[14];
+    for (const r of this.rings) {
+      const R = r.range, half = R / 2, h = r.size / 2, edge = half - h - 0.01, padY = r.size * 0.25 + 0.6;
+      for (const t of r.tiles) {
+        // where the shader puts this tile: wrapped into the square around the camera
+        const rx = ((t.x - cx) % R + R) % R - half, rz = ((t.z - cz) % R + R) % R - half;
+        let visible = false;
+        // a tile on the seam of the wrap shows on both sides of the square
+        for (let ix = 0; ix < (Math.abs(rx) > edge ? 2 : 1) && !visible; ix++) {
+          const x = ix ? rx - Math.sign(rx) * R : rx;
+          for (let iz = 0; iz < (Math.abs(rz) > edge ? 2 : 1) && !visible; iz++) {
+            const z = iz ? rz - Math.sign(rz) * R : rz;
+            // past the radius where the blades have faded to nothing
+            if (Math.hypot(Math.max(0, Math.abs(x) - h), Math.max(0, Math.abs(z) - h)) > R * 0.49 + 0.5) continue;
+            const wx = cx + x, wz = cz + z;
+            let lo = Infinity, hi = -Infinity;
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const y = world.terrainAt(wx + a * h, wz + b * h); if (y < lo) lo = y; if (y > hi) hi = y; }
+            if (hi + padY < 0.7) continue;                       // nothing grows at the water's edge or under it
+            _box.min.set(wx - h - 0.6, lo - padY, wz - h - 0.6);
+            _box.max.set(wx + h + 0.6, hi + padY + 0.5, wz + h + 0.6);
+            visible = _frustum.intersectsBox(_box);
+          }
+        }
+        t.mesh.visible = visible;
+      }
+    }
   }
 }
+
+interface Tile { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; total: number; x: number; z: number }
+interface Ring { range: number; size: number; tiles: Tile[] }
+/** Tiles along each side of a pool. */
+const TILES = 8;
+const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _box = new THREE.Box3();

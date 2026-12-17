@@ -25,8 +25,8 @@ async function boot() {
     await new Promise((r) => setTimeout(r, 30));
     const game = new Game($('game') as HTMLCanvasElement, assets, params);
     const looks = new LookPanel(game.player.character);
-    game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
-    game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), before: 'play' });
+    game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
+    game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
     onBack(() => {                // the phone's Back button closes the map or the menu
       if (game.atlas.isOpen) { game.atlas.close(); return true; }
       if (game.menu.isOpen) { game.menu.close(); return true; }

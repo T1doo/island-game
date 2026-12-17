@@ -85,7 +85,7 @@
 | 动作 | 坐下、躺下、挥手、跳舞、喝椰子、吃香蕉 |
 | 右上角小地图 | 点一下打开大地图，双指缩放，点图标看介绍 |
 
-手机上画质默认从较低的清晰度起步，帧率够就自动变清晰，也可以在设置的“画面”里手动选。
+手机上画质默认从较低的一档起步，帧率够就自动升档，也可以在设置的“画面”里手动选（见下面“流畅度”）。
 
 **给新玩法加手机按钮**：触屏按钮只是替键盘按键，所以先按键盘做好功能，再加一行：
 
@@ -112,6 +112,27 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 - 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
 - 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
 - 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
+
+## 流畅度
+
+画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
+
+几条要守的规矩：
+
+- 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
+- 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
+- 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
+- 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
+
+测量工具（开着 `npm run dev`，没有显卡也能用）：
+
+```bash
+node tools/shots/session.mjs tools/perf/census.session.mjs "fresh&nosound"     # 六个视角每帧的绘制调用和三角形数
+node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15"   # 三角形花在哪些模型上
+node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
+node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
+node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
+```
 
 ## 本地运行
 

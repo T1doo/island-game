@@ -7,9 +7,11 @@ import { CameraRig } from '../player/CameraRig';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
+import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
+import { SoundPage } from '../ui/SoundPage';
 import { TouchControls } from '../ui/Touch';
 import { Grass } from '../world/Grass';
 import { Ocean } from '../world/Ocean';
@@ -32,6 +34,9 @@ import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Play } from './play/Play';
+import { Landmarks } from '../world/Landmarks';
+import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -67,6 +72,11 @@ export class Game {
   readonly interact: Interact;
   readonly snacks: Snacks;
   readonly places: Places;
+  /** benches, lamps and the spots of everything that can be played with */
+  readonly landmarks: Landmarks;
+  readonly lampGlow: LampGlow;
+  /** swings, boats, fishing, the bell, fireworks, the balloon… */
+  readonly play: Play;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -76,6 +86,8 @@ export class Game {
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   private portrait = false;
+  /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
+  private viewShift = 0;
   private aimShift = 0;
   private focus = new THREE.Vector3();
   private adaptive = true;
@@ -93,8 +105,12 @@ export class Game {
   frame = 0;
   private last = 0;
   private pixelRatio = 1;
-  private perfAcc = 0; private perfFrames = 0;
   private maxPixelRatio: number;
+  /** What "auto" quality has settled on: an index into `ladder` (0 = best). */
+  private level = 0;
+  private ladder: QualityStep[] = [];
+  private shadowEvery = 1;
+  private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -107,6 +123,15 @@ export class Game {
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
+    {
+      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
+      const sm = this.renderer.shadowMap, draw = sm.render;
+      sm.render = (lights, scene, camera) => {
+        this.vegetation.casters.visible = true;
+        draw.call(sm, lights, scene, camera);
+        this.vegetation.casters.visible = false;
+      };
+    }
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     this.world = new World(assets);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -122,6 +147,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -133,6 +159,9 @@ export class Game {
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
+    this.landmarks.build(this.dressing);
+    this.lampGlow = new LampGlow(this.world, this.landmarks.lamps, this.landmarks.surfaceAt);
+    this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
@@ -152,7 +181,6 @@ export class Game {
       // phones: start soft and let the frame rate earn the sharpness back; a smaller shadow map saves memory
       this.pixelRatio = Math.min(this.maxPixelRatio, 1);
       this.sky.sun.shadow.mapSize.set(2048, 2048);
-      this.setDetail(0.6);
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
@@ -179,6 +207,7 @@ export class Game {
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
+    this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
@@ -256,6 +285,10 @@ export class Game {
     this.applySettings(this.settings.data);
     this.audio = new AudioSystem(this.world, assets, { plants: this.vegetation.instances });
     {
+      const page = new SoundPage(this.audio, () => this.touch.active);
+      this.menu.addTab('sound', '声音', (c) => page.build(c), { before: 'keys' });
+    }
+    {
       const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
       crackle.active = false;
       this.campfire.onChange = (lit) => {
@@ -274,6 +307,20 @@ export class Game {
       else if (name === 'open') a.play('click', { volume: 0.8, rate: 0.8 });
       else if (name === 'loot') { a.play('chime', { volume: 0.8 }); a.play('pop', { volume: 0.5 }); }
     };
+    {
+      // everything that can be played with (see src/game/play)
+      this.play = new Play({
+        world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, camYaw: () => this.rig.yaw,
+        viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
+      }, this.landmarks.spots);
+      this.scene.add(this.play.group);
+      this.play.huts.onMirror = () => this.menu.open('character');
+      this.play.sundries.onDrink = () => this.snacks.eat('juice');
+      this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
+      this.interact.providers.push((pl, time) => this.play.offer(pl, time));
+      this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+    }
     {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
@@ -313,19 +360,32 @@ export class Game {
     this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
     this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
     if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
-    // fixed quality levels pin resolution and plant density; "auto" lets the frame rate decide
-    const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2);
+    // fixed quality levels pin resolution, plant density and shadow detail; "auto" lets the frame rate decide
+    const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2), mobile = this.touch.mobile;
     this.adaptive = d.quality === 'auto';
-    const [pr, detail] = d.quality === 'low' ? [Math.min(dpr, 0.8), 0.4] : d.quality === 'medium' ? [Math.min(dpr, this.touch.mobile ? 1.25 : 1), 0.7] : d.quality === 'high' ? [dpr, 1] : [Math.min(this.pixelRatio, this.maxPixelRatio), this.detail];
-    this.setDetail(detail);
-    if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
+    if (!this.ladder.length) {
+      this.ladder = qualityLadder(this.maxPixelRatio, mobile);
+      // start where the last visit ended up, so a slow device is not slow again for the first minute of every visit
+      const saved = Number(localStorage.getItem(LEVEL_KEY) ?? NaN);
+      this.level = Number.isFinite(saved) && !this.params.has('fresh') ? THREE.MathUtils.clamp(Math.round(saved), 0, this.ladder.length - 1) : mobile ? Math.max(0, this.ladder.findIndex((q) => q.pixelRatio <= 1 && q.detail <= 0.7)) : 0;
+    }
+    this.applyQuality(
+      d.quality === 'low' ? { pixelRatio: Math.min(dpr, 0.8), detail: 0.4, shadowMap: mobile ? 1024 : 1536, shadowEvery: 2 }
+        : d.quality === 'medium' ? { pixelRatio: Math.min(dpr, mobile ? 1.25 : 1), detail: 0.7, shadowMap: 2048, shadowEvery: 1 }
+          : d.quality === 'high' ? { pixelRatio: dpr, detail: 1, shadowMap: mobile ? 2048 : 4096, shadowEvery: 1 }
+            : this.ladder[this.level]);
   }
 
-  private setDetail(detail: number): void {
-    if (detail === this.detail) return;
-    this.detail = detail;
-    this.grass.setDensity(detail);
-    this.vegetation.drawDistanceScale = 0.55 + 0.45 * detail;
+  private applyQuality(q: QualityStep): void {
+    if (q.detail !== this.detail) {
+      this.detail = q.detail;
+      this.grass.setDensity(q.detail);
+      this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
+    }
+    const sh = this.sky.sun.shadow;
+    if (sh.mapSize.x !== q.shadowMap) { sh.mapSize.set(q.shadowMap, q.shadowMap); sh.map?.dispose(); sh.map = null; }
+    this.shadowEvery = q.shadowEvery;
+    if (q.pixelRatio !== this.pixelRatio) { this.pixelRatio = q.pixelRatio; this.resize(); }
   }
 
   /**
@@ -339,10 +399,29 @@ export class Game {
     if (!on) this.rig.snap();
   }
 
+  /**
+   * The handbook covers the right side of the screen. The picture slides left by half of that,
+   * so the character stands in the middle of what is still visible, whatever the size of the screen.
+   */
+  private slideView(dt: number): void {
+    const want = this.menu.isOpen ? Math.round(this.menu.cover / 2) : 0;
+    if (want === this.viewShift) return;
+    const next = this.viewShift + (want - this.viewShift) * (1 - Math.exp(-dt * 9));
+    this.viewShift = Math.abs(want - next) < 0.5 ? want : next;
+    this.applyViewShift();
+  }
+
+  private applyViewShift(): void {
+    const w = window.innerWidth, h = window.innerHeight;
+    if (this.viewShift > 0) this.camera.setViewOffset(w, h, this.viewShift, 0, w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
+  }
+
   resize(): void {
     const w = window.innerWidth, h = window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyViewShift();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, this.pixelRatio);
@@ -390,6 +469,8 @@ export class Game {
       if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
     });
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
+    this.vegetation.warm();
+    for (const t of this.grass.mesh.children) t.visible = true;
     try {
       this.post.render(0);
       // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
@@ -407,6 +488,11 @@ export class Game {
         this.post.render(0);
       }
     } finally { for (const fn of undo) fn(); }
+  }
+
+  /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
+  warm(obj: THREE.Object3D): Promise<void> {
+    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */
@@ -429,17 +515,19 @@ export class Game {
     this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.play.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' ? 0.75 : 1.3;
+    const ride = this.play.ride;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -447,12 +535,13 @@ export class Game {
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
     this.player.character.root.visible = (this.rig.distance > 0.95 && !this.places.scoping) || this.portrait || !!this.debugCam;
-    if (this.portrait) {      // in front of the character, which stands left of the docked menu
-      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
+    if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
+      const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
 
@@ -465,13 +554,15 @@ export class Game {
     this.sky.update(dt, this.player.pos);
     this.terrain.update(cam);
     this.ocean.update(cam);
-    this.vegetation.update(cam);
+    this.vegetation.update(this.camera, this.sky.sun);
+    this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height);
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
+    this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time);
 
     this.hud.update(dt, {
@@ -487,27 +578,71 @@ export class Game {
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
+    // on the lower quality levels the shadow map is redrawn every other frame
+    const sm = this.renderer.shadowMap;
+    sm.autoUpdate = this.shadowEvery <= 1;
+    if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) this.post.render(dt);
 
-    if (adaptive && this.adaptive && !this.atlas.isOpen) this.adapt(dt);
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }
 
-  /** Keep the frame rate up by trading resolution. */
-  private adapt(dt: number): void {
-    this.perfAcc += dt; this.perfFrames++;
-    if (this.perfAcc < 2.5) return;
-    const fps = this.perfFrames / this.perfAcc;
-    this.perfAcc = 0; this.perfFrames = 0;
-    // slow machines: first drop resolution, then thin the grass and pull in the plants; recover in reverse
-    let pr = this.pixelRatio, detail = this.detail;
-    if (fps < 38) {
-      if (pr > 0.7) pr = Math.max(0.7, pr - (fps < 22 ? 0.3 : 0.15));     // far too slow: take a bigger step
-      else if (detail > 0.4) detail = Math.max(0.4, detail - 0.2);
-    } else if (fps > 57) {
-      if (detail < 1) detail = Math.min(1, detail + 0.2);
-      else if (pr < this.maxPixelRatio) pr = Math.min(this.maxPixelRatio, pr + 0.1);
+  /**
+   * "Auto" quality: walk down the ladder while the frame rate is poor and back up while there is room.
+   * A step up that turns out to be too much is not tried again for a while, and for longer each time,
+   * so the picture does not keep flipping between two levels.
+   */
+  private adapt(): void {
+    const p = this.perf, now = performance.now();
+    if (!p.since) { p.since = now; p.frames = 0; return; }
+    p.frames++;
+    const span = (now - p.since) / 1000;
+    if (span < 2) return;
+    const fps = p.frames / span;
+    p.since = now; p.frames = 0;
+    if (span > 4) return;                       // the page was in the background, or something else held it up
+    const last = this.ladder.length - 1;
+    let level = this.level;
+    if (fps < 50) {
+      p.good = 0;
+      if (level < last) {
+        if (p.ceiling === level) p.wait = Math.min(480, p.wait * 2);      // the same step failed again
+        p.ceiling = level; p.until = now + p.wait * 1000;
+        level = Math.min(last, level + (fps < 30 ? 2 : 1));
+      }
+    } else if (fps > 57 && level > 0 && ++p.good >= 2 && (level - 1 > p.ceiling || now > p.until)) {
+      p.good = 0;
+      level--;
     }
-    this.setDetail(detail);
-    if (pr !== this.pixelRatio) { this.pixelRatio = pr; this.resize(); }
+    if (level === this.level) return;
+    this.level = level;
+    this.applyQuality(this.ladder[level]);
+    if (!this.params.has('fresh')) try { localStorage.setItem(LEVEL_KEY, String(level)); } catch { /* private browsing */ }
   }
+}
+
+/** One level of picture quality. */
+interface QualityStep { pixelRatio: number; detail: number; shadowMap: number; shadowEvery: number }
+const LEVEL_KEY = 'island.quality.level.v1';
+
+/**
+ * The levels "auto" quality moves between, best first. The order follows what a frame costs: the shadow map first
+ * (it is most of a frame and a little softness in the shadows is the least noticed), then how far plants and grass are drawn
+ * in full, and only then the sharpness of the picture.
+ */
+function qualityLadder(maxPixelRatio: number, mobile: boolean): QualityStep[] {
+  const sharp = maxPixelRatio, plain = Math.min(maxPixelRatio, 1);
+  const steps: QualityStep[] = [
+    { pixelRatio: sharp, detail: 1, shadowMap: 4096, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 1, shadowMap: 3072, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 0.85, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: sharp, detail: 0.7, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.7, shadowMap: 2048, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.55, shadowMap: 1536, shadowEvery: 1 },
+    { pixelRatio: plain, detail: 0.55, shadowMap: 1536, shadowEvery: 2 },
+    { pixelRatio: Math.min(plain, 0.85), detail: 0.4, shadowMap: 1024, shadowEvery: 2 },
+    { pixelRatio: Math.min(plain, 0.7), detail: 0.4, shadowMap: 1024, shadowEvery: 2 },
+  ];
+  // phones keep to the smaller shadow maps (memory), and a screen that is not sharper than 1 has no "plain" step to take
+  return steps.filter((q, i) => (!mobile || q.shadowMap <= 2048) && (i === 0 || q.pixelRatio !== steps[i - 1].pixelRatio || q.detail !== steps[i - 1].detail || q.shadowMap !== steps[i - 1].shadowMap || q.shadowEvery !== steps[i - 1].shadowEvery));
 }

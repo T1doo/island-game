@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { thinCards } from './thinCards';
 import type { World } from './World';
 
 export interface TypeDef {
@@ -26,8 +27,8 @@ export const TYPES: Record<string, TypeDef> = {
   treeB: { bark: 'jungle', asset: 'treeB', foot: 0.75, lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
   treeC: { bark: 'jungle', asset: 'treeC', foot: 2.0, lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
-  bush: { asset: 'bush', lod1At: 0, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
-  flowerBush: { asset: 'flowerBush', lod1At: 0, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
+  bush: { asset: 'bush', lod1At: 70, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
+  flowerBush: { asset: 'flowerBush', lod1At: 70, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
   fern: { asset: 'fernA', variants: ['fernA', 'fernB', 'fernC', 'fernD'], lod1At: 28, cullAt: 95, collider: 0, sink: 0.04, shadow: false, tint: 0.2, windAmp: 0.4 },
   rockA: { asset: 'rockS1', variants: ['rockS1', 'rockS2', 'rockS3'], lod1At: 45, cullAt: 170, collider: 0, sink: 0.08, shadow: true, tint: 0.12, windAmp: 0 },
   rockB: { asset: 'rockM1', variants: ['rockM1', 'rockM2', 'rockM3', 'rockM4'], lod1At: 80, cullAt: 420, collider: 1.05, sink: 0.3, shadow: true, tint: 0.12, windAmp: 0 },
@@ -49,15 +50,45 @@ export const TYPES: Record<string, TypeDef> = {
 for (const def of Object.values(TYPES)) for (const v of def.variants ?? []) if (!TYPES[v]) TYPES[v] = { ...def, asset: v, variants: undefined };
 
 const CELL = 100;
+/** Plants are sorted into squares of ground this wide; a square is drawn in full, simplified or left out as a whole. */
+const SQUARE = 16;
+/** Small plants keep casting shadows out to this distance even after they have switched to their far model. */
+const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
 const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5 };
 
-interface CellPart { lod0: THREE.InstancedMesh; lod1?: THREE.InstancedMesh }
-interface Cell { cx: number; cz: number; y: number; parts: { def: TypeDef; meshes: CellPart[] }[] }
+/** The plants of one model that the bake put in one 100 m cell, as the placement loop made them. */
+interface Raw { type: string; name: string; key: string; def: TypeDef; parts: PropPart[]; matrices: Float32Array; colors: Float32Array; first: number; count: number }
+/** One level of detail of one model, either for the view or for the shadow map: its meshes share one set of instance buffers. */
+interface DrawSet {
+  meshes: THREE.InstancedMesh[];
+  matrix: THREE.InstancedBufferAttribute; color: THREE.InstancedBufferAttribute | null; fruit: THREE.InstancedBufferAttribute | null;
+  list: Int32Array; n: number;          // the squares chosen this frame …
+  held: Int32Array; heldN: number;      // … and the ones the buffers hold
+}
+/** Every plant of one model, ordered by square: group g is the plants [starts[g], starts[g + 1]). */
+interface Batch {
+  def: TypeDef; matrices: Float32Array; colors: Float32Array; fruit: Float32Array | null; starts: number[];
+  view: DrawSet[]; shadow: DrawSet[]; dirty: boolean; fade: THREE.IUniform<number>;
+}
+interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
 
 export class Vegetation {
   readonly group = new THREE.Group();
-  private cells: Cell[] = [];
+  /**
+   * What casts the plants' shadows. It is a separate set from what is in view (a tree behind the camera still shades
+   * the ground in front), so it is only switched on while the shadow map is drawn: see Game.
+   */
+  readonly casters = new THREE.Group();
+  /** Beyond this distance from the camera a plant's shadow is cast by its simpler model. */
+  shadowLodAt = 45;
+  /** Instances copied into the draw buffers so far (performance counter). */
+  uploads = 0;
+  private batches: Batch[] = [];
+  private squares: Square[] = [];
+  private sortedAt = new THREE.Vector3(1e9, 0, 0);
+  private fades = new Map<string, THREE.IUniform<number>>();
+  private thin = new Map<THREE.BufferGeometry, THREE.BufferGeometry | null>();
   private materials = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   drawDistanceScale = 1;
   /** Every placed instance per type as [x, baseY, z, rot, scale, yScale, ...]; used for collision and interactions. */
@@ -68,7 +99,7 @@ export class Vegetation {
    * For plants whose fruit can be picked (their geometry carries `aPiece`, see game/Fruit.ts): where each instance's
    * share of fruit lives, in the same order as `instances`. Change it with setFruit.
    */
-  private fruitSlots: Record<string, { attrs: THREE.InstancedBufferAttribute[]; at: number }[]> = {};
+  private fruitSlots: Record<string, { batch: Batch; at: number }[]> = {};
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
@@ -91,9 +122,8 @@ export class Vegetation {
     let seed = 12345;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-    for (const [key, types] of buckets) {
-      const [cx, cz] = key.split(',').map(Number);
-      const cell: Cell = { cx: (cx + 0.5) * CELL, cz: (cz + 0.5) * CELL, y: world.heightAt((cx + 0.5) * CELL, (cz + 0.5) * CELL), parts: [] };
+    const raws: Raw[] = [];
+    for (const types of buckets.values()) {
       for (const [type, all] of types) {
         const def = TYPES[type];
         const names = def.variants ?? [def.asset];
@@ -149,48 +179,127 @@ export class Vegetation {
             (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
             (this.tilts[names.length > 1 ? name : type] ??= []).push(dummy.rotation.x, dummy.rotation.z);
           }
-          const meshes: CellPart[] = [];
-          for (const part of parts) {
-            const mk = (geo: THREE.BufferGeometry, shadow: boolean) => {
-              const { mat, depth } = this.materialFor(type, def, part);
-              if (geo.getAttribute('aPiece')) {
-                // pickable fruit: this cell's own view of the shared geometry, with one share of fruit per plant
-                const own = new THREE.BufferGeometry();
-                for (const [key, attr] of Object.entries(geo.attributes)) own.setAttribute(key, attr);
-                own.setIndex(geo.index);
-                const share = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
-                own.setAttribute('aFruit', share);
-                const slots = (this.fruitSlots[names.length > 1 ? name : type] ??= []);
-                for (let k = 0; k < count; k++) (slots[first + k] ??= { attrs: [], at: k }).attrs.push(share);
-                geo = own;
-              }
-              const im = new THREE.InstancedMesh(geo, mat, count);
-              im.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
-              im.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-              im.castShadow = shadow; im.receiveShadow = true;
-              im.customDepthMaterial = depth;
-              im.matrixAutoUpdate = false;
-              im.frustumCulled = true;
-              im.computeBoundingSphere();
-              im.visible = false;
-              this.group.add(im);
-              return im;
-            };
-            const cp: CellPart = { lod0: mk(part.lods[0], def.shadow) };
-            if (def.lod1At > 0 && part.lods[1]) cp.lod1 = mk(part.lods[1], false);
-            meshes.push(cp);
-          }
-          cell.parts.push({ def, meshes });
+          raws.push({ type, name, key: names.length > 1 ? name : type, def, parts, matrices, colors, first, count });
         });
       }
-      this.cells.push(cell);
     }
+    this.build(raws);
+  }
+
+  /**
+   * Sorts every plant into squares of ground and gives each model one set of instanced meshes for the whole island.
+   * `update` then fills those meshes each frame with the squares that are in view (or in reach of the shadow map), so
+   * the number of draw calls depends on how many different models are on screen, not on how much ground is.
+   */
+  private build(raws: Raw[]): void {
+    const byModel = new Map<string, Raw[]>();
+    for (const r of raws) { const k = `${r.type}/${r.name}`; if (!byModel.has(k)) byModel.set(k, []); byModel.get(k)!.push(r); }
+    const squares = new Map<number, { box: THREE.Box3; groups: number[] }>();
+    const m4 = new THREE.Matrix4(), sphere = new THREE.Sphere(), box = new THREE.Box3();
+    for (const list of byModel.values()) {
+      const { def, parts, key } = list[0];
+      const total = list.reduce((n, r) => n + r.count, 0);
+      // the model's own bounds, to know how far each plant reaches out of its square
+      const local = new THREE.Box3();
+      for (const part of parts) local.union(part.lods[0].boundingBox!);
+      const localSphere = local.getBoundingSphere(new THREE.Sphere());
+      localSphere.radius += 0.6;                                     // sway in the wind
+      // order the plants by square
+      const order: { r: Raw; k: number; sq: number }[] = [];
+      for (const r of list) for (let k = 0; k < r.count; k++) {
+        const sx = Math.floor(r.matrices[k * 16 + 12] / SQUARE) + 512, sz = Math.floor(r.matrices[k * 16 + 14] / SQUARE) + 512;
+        order.push({ r, k, sq: sx * 1024 + sz });
+      }
+      order.sort((p, q) => p.sq - q.sq);
+      const fruity = parts.some((part) => part.lods[0].getAttribute('aPiece'));
+      const batch: Batch = {
+        def, matrices: new Float32Array(total * 16), colors: new Float32Array(total * 3), fruit: fruity ? new Float32Array(total).fill(1) : null,
+        starts: [], view: [], shadow: [], dirty: true, fade: this.fadeFor(list[0].type, def),
+      };
+      const index = this.batches.push(batch) - 1;
+      const slots = fruity ? (this.fruitSlots[key] ??= []) : null;
+      let last = -1;
+      order.forEach((o, at) => {
+        batch.matrices.set(o.r.matrices.subarray(o.k * 16, o.k * 16 + 16), at * 16);
+        batch.colors.set(o.r.colors.subarray(o.k * 3, o.k * 3 + 3), at * 3);
+        if (slots) slots[o.r.first + o.k] = { batch, at };
+        if (o.sq !== last) {
+          last = o.sq;
+          if (!squares.has(o.sq)) squares.set(o.sq, { box: new THREE.Box3(), groups: [] });
+          squares.get(o.sq)!.groups.push(index, batch.starts.length);
+          batch.starts.push(at);
+        }
+        m4.fromArray(batch.matrices, at * 16);
+        sphere.copy(localSphere).applyMatrix4(m4);
+        squares.get(o.sq)!.box.union(sphere.getBoundingBox(box));
+      });
+      batch.starts.push(total);
+      const groups = batch.starts.length - 1;
+      // the far model of each part: the modelled one, or for leaf cards that have none, a thinned copy made here
+      const far = parts.map((part) => part.lods[1] ?? (def.lod1At > 0 && part.kind === 'leaf' ? this.thinned(part.lods[0]) : null));
+      const lod1 = far.some((geo) => geo);
+      const set = (lod: number, shadow: boolean): DrawSet => {
+        const ds: DrawSet = {
+          meshes: [], matrix: dynamic(new Float32Array(total * 16), 16), color: shadow ? null : dynamic(new Float32Array(total * 3), 3),
+          fruit: fruity ? dynamic(new Float32Array(total), 1) : null, list: new Int32Array(groups), n: 0, held: new Int32Array(groups), heldN: -1,
+        };
+        parts.forEach((part, pi) => {
+          const { mat, depth } = this.materialFor(list[0].type, def, part);
+          let geo = (lod ? far[pi] : null) ?? part.lods[0];
+          if (geo.getAttribute('aPiece')) {
+            // pickable fruit: a view of the shared geometry that also carries each plant's share of fruit
+            const own = new THREE.BufferGeometry();
+            for (const [name, attr] of Object.entries(geo.attributes)) own.setAttribute(name, attr);
+            own.setIndex(geo.index);
+            own.setAttribute('aFruit', ds.fruit!);
+            geo = own;
+          }
+          const im = new THREE.InstancedMesh(geo, mat, 0);
+          im.instanceMatrix = ds.matrix;
+          im.instanceColor = ds.color;
+          im.castShadow = shadow; im.receiveShadow = true;       // (casters too: the same shader as the view's, nothing extra to compile)
+          im.customDepthMaterial = depth;
+          im.matrixAutoUpdate = false;
+          im.frustumCulled = false;            // `update` has already chosen what to draw
+          im.visible = false;
+          im.renderOrder = shadow ? 0 : lod - 2;       // in the view: before everything else, near models first
+          (shadow ? this.casters : this.group).add(im);
+          ds.meshes.push(im);
+        });
+        return ds;
+      };
+      batch.view.push(set(0, false));
+      if (def.lod1At > 0 && lod1) batch.view.push(set(1, false));
+      if (def.shadow) { batch.shadow.push(set(0, true)); if (lod1) batch.shadow.push(set(1, true)); }
+    }
+    for (const sq of squares.values()) {
+      const b = sq.box;
+      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0 });
+    }
+    // tall things first into the shadow map: what stands under a canopy is then rejected by the depth test
+    // before its leaves are looked up
+    const top = (o: THREE.Object3D) => (o as THREE.Mesh).geometry.boundingBox?.max.y ?? 0;
+    this.casters.children.sort((p, q) => top(q) - top(p));
+    this.casters.visible = false;
+    this.group.add(this.casters);
+  }
+
+  private thinned(geo: THREE.BufferGeometry): THREE.BufferGeometry | null {
+    if (!this.thin.has(geo)) this.thin.set(geo, thinCards(geo));
+    return this.thin.get(geo)!;
+  }
+
+  /** The distance at which a type has shrunk away to nothing; follows the draw distance setting. */
+  private fadeFor(type: string, def: TypeDef): THREE.IUniform<number> {
+    let u = this.fades.get(type);
+    if (!u) { u = { value: def.cullAt }; this.fades.set(type, u); }
+    return u;
   }
 
   /** Show `share` (0..1) of the fruit on one plant: instance `index` of `name`, in the order of `instances`. */
   setFruit(name: string, index: number, share: number): void {
     const slot = this.fruitSlots[name]?.[index];
-    if (slot) for (const a of slot.attrs) { a.setX(slot.at, share); a.needsUpdate = true; }
+    if (slot && slot.batch.fruit) { slot.batch.fruit[slot.at] = share; slot.batch.dirty = true; }
   }
 
   private materialFor(type: string, def: TypeDef, part: PropPart) {
@@ -199,7 +308,7 @@ export class Vegetation {
     if (!m) {
       const opts: FoliageOpts = {
         // scanned parts keep the plain kind (rock, leaf, solid) for collision; their textured material is `tex-<kind>`
-        kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, windAmp: def.windAmp,
+        kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, fade: this.fadeFor(type, def), windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
@@ -222,18 +331,105 @@ export class Vegetation {
     return m;
   }
 
-  update(camPos: THREE.Vector3): void {
+  /**
+   * Chooses what is drawn this frame. `sun` is the light that casts the shadows: plants out of view still cast theirs
+   * into it, and only those within its reach are drawn into the shadow map.
+   */
+  update(camera: THREE.Camera, sun: THREE.DirectionalLight): void {
     const s = this.drawDistanceScale;
-    for (const c of this.cells) {
-      const d = Math.max(0, Math.hypot(camPos.x - c.cx, camPos.z - c.cz, camPos.y - c.y) - CELL * 0.71);
-      for (const p of c.parts) {
-        const hidden = p.def.cullAt > 0 && d > p.def.cullAt * s;
-        const far = p.def.lod1At > 0 && d > p.def.lod1At * s;
-        for (const m of p.meshes) {
-          m.lod0.visible = !hidden && !(far && m.lod1);
-          if (m.lod1) m.lod1.visible = !hidden && far;
+    for (const b of this.batches) b.fade.value = b.def.cullAt * s;
+    camera.updateMatrixWorld();
+    _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cam = _cam.setFromMatrixPosition(camera.matrixWorld);
+    // the shadow map is a square of ground around the light's target, seen along the light
+    const sc = sun.shadow.camera, reach = sc.right, f = sun.target.position;
+    const e = _m.lookAt(sun.position, f, sc.up).elements;
+    const shadows = sun.castShadow;
+    const batches = this.batches;
+    // Near squares go into the buffers first, so the plants in front are drawn first and hide what is behind them
+    // before it is shaded. Sorted again only after the camera has moved a little: a new order means new buffers.
+    if (cam.distanceToSquared(this.sortedAt) > 100) {
+      this.sortedAt.copy(cam);
+      for (const q of this.squares) q.d = q.box.distanceToPoint(cam);
+      this.squares.sort((p, q) => p.d - q.d);
+    }
+    for (const q of this.squares) {
+      const c = q.sphere.center, r = q.sphere.radius;
+      const dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
+      let lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+      if (lit) {
+        // … and only if its shadow can fall where the camera looks: the square swept away from the sun must touch the view
+        const t = Math.min(110, (q.box.max.y - q.box.min.y + 12) / Math.max(e[9], 0.2));       // how far along the light its shadow can reach
+        const sx = c.x - e[8] * t, sy = c.y - e[9] * t, sz = c.z - e[10] * t;
+        for (const pl of _frustum.planes) {
+          const n = pl.normal;
+          if (n.x * c.x + n.y * c.y + n.z * c.z + pl.constant < -r && n.x * sx + n.y * sy + n.z * sz + pl.constant < -r) { lit = false; break; }
         }
       }
+      const seen = _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
+      if (!seen && !lit) continue;
+      const d = q.box.distanceToPoint(cam);
+      const g = q.groups;
+      for (let i = 0; i < g.length; i += 2) {
+        const b = batches[g[i]], def = b.def;
+        if (def.cullAt > 0 && d > def.cullAt * s) continue;
+        if (seen) { const set = b.view[b.view.length > 1 && d > def.lod1At * s ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
+        // (a plant shown as its far model casts no shadow, unless it is small and close by anyway)
+        if (lit && b.shadow.length && !(def.lod1At > 0 && d > Math.max(def.lod1At, SHADOW_NEAR) * s)) { const set = b.shadow[b.shadow.length > 1 && d > this.shadowLodAt ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
+      }
+    }
+    for (const b of batches) {
+      for (const set of b.view) this.fill(b, set);
+      for (const set of b.shadow) this.fill(b, set);
+      b.dirty = false;
     }
   }
+
+  /**
+   * For the one frame that compiles and uploads everything (Game.prewarm): give every mesh something to draw,
+   * a single plant, whatever the camera looks at. The next `update` puts things right.
+   */
+  warm(): void {
+    for (const b of this.batches) for (const set of [...b.view, ...b.shadow]) {
+      (set.matrix.array as Float32Array).set(b.matrices.subarray(0, 16));
+      if (set.color) (set.color.array as Float32Array).set(b.colors.subarray(0, 3));
+      if (set.fruit) (set.fruit.array as Float32Array)[0] = 1;
+      for (const attr of [set.matrix, set.color, set.fruit]) if (attr) { attr.clearUpdateRanges(); attr.needsUpdate = true; }
+      for (const m of set.meshes) m.count = 1;
+      set.heldN = -1;
+    }
+  }
+
+  /** Copies the chosen squares of one model into a set's buffers, unless they already hold exactly those. */
+  private fill(b: Batch, set: DrawSet): void {
+    const n = set.n, list = set.list;
+    set.n = 0;
+    let same = !b.dirty && n === set.heldN;
+    if (same) { const held = set.held; for (let i = 0; i < n; i++) if (list[i] !== held[i]) { same = false; break; } }
+    if (same) return;
+    const mats = set.matrix.array as Float32Array, cols = set.color?.array as Float32Array | undefined, fruit = set.fruit?.array as Float32Array | undefined;
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const from = b.starts[list[i]], to = b.starts[list[i] + 1];
+      mats.set(b.matrices.subarray(from * 16, to * 16), at * 16);
+      if (cols) cols.set(b.colors.subarray(from * 3, to * 3), at * 3);
+      if (fruit) fruit.set(b.fruit!.subarray(from, to), at);
+      at += to - from;
+    }
+    set.list = set.held; set.held = list; set.heldN = n;
+    if (at > 0) for (const attr of [set.matrix, set.color, set.fruit]) if (attr) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, at * attr.itemSize);
+      attr.needsUpdate = true;
+    }
+    for (const m of set.meshes) { m.count = at; m.visible = at > 0; }
+    this.uploads += at;
+  }
 }
+
+const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _cam = new THREE.Vector3();
+const dynamic = (array: Float32Array, size: number) => {
+  const a = new THREE.InstancedBufferAttribute(array, size);
+  a.setUsage(THREE.DynamicDrawUsage);
+  return a;
+};

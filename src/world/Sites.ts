@@ -46,6 +46,9 @@ export class Sites {
   }
   private pick<T>(list: T[]): T { return list[Math.floor(this.rnd() * list.length) % list.length]; }
 
+  /** Where the stone lanterns stand (they get a pool of light at night, see Landmarks and LampGlow). */
+  get lanterns(): { x: number; z: number }[] { return this.items.filter((i) => i.asset === 'stoneLantern' && i.o.y === undefined).map((i) => ({ x: i.x, z: i.z })); }
+
   private put(asset: string, x: number, z: number, yaw = 0, o: PlaceOptions = {}, clear = 1.2): void {
     this.items.push({ asset, x, z, yaw, o });
     if (clear > 0) this.world.keepClear(x, z, clear);
@@ -129,8 +132,7 @@ export class Sites {
       this.put('tikiParasol', x, z, this.rnd() * 6, { solid: 'post', far: 300 }, 2.6);
       for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.5; this.world.addCollider(x + Math.cos(a) * 0.95, z + Math.sin(a) * 0.95, 0.22); }
     }
-    // changing huts in a row west of the trail arch
-    [-36, -39.6, -43.2, -46.8, -50.4].forEach((x, i) => this.put('cabana', x, 186.6 + (i % 2) * 0.25, 0.04 * (i - 2), { solid: 'tall', tint: STRIPES[(i + 1) % STRIPES.length], far: 300 }, 2.2));
+    // the changing huts west of the trail arch are set out in Landmarks.ts: their doors open
     this.put('boardRack', -56.5, 188, 0.5, { solid: 'tall' }, 2);
     this.put('clothesline', -66, 182.5, 1.2, { solid: 'post', tint: 0xe8e2d0 }, 2);
     // volleyball court
