@@ -28,6 +28,7 @@ import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
 import { Snacks } from './Snacks';
+import { Places } from './Places';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -62,6 +63,7 @@ export class Game {
   readonly trees: Trees;
   readonly interact: Interact;
   readonly snacks: Snacks;
+  readonly places: Places;
   readonly campfire: Campfire;
   readonly inventory: Inventory;
   readonly chests: Chests;
@@ -118,7 +120,8 @@ export class Game {
     this.grass = new Grass();
     this.water = new Waterworks(this.world, assets);
     this.props = new Props(this.world, assets);
-    this.scene.add(new Scenery(this.world, assets).group);   // buildings and scanned set pieces
+    const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
+    this.scene.add(scenery.group);
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
@@ -154,7 +157,11 @@ export class Game {
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.interact.poseHint = (pl) => (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
+    this.places = new Places(this.world, scenery.placed);
+    this.scene.add(this.places.group);
+    this.places.onDrink = () => this.snacks.eat('juice');
+    this.interact.providers.push((pl) => this.places.offer(pl));
+    this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
@@ -410,14 +417,16 @@ export class Game {
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
+    this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
-    this.player.character.root.visible = this.rig.distance > 0.95 || this.portrait || !!this.debugCam;
+    this.player.character.root.visible = (this.rig.distance > 0.95 && !this.places.scoping) || this.portrait || !!this.debugCam;
     if (this.portrait) {      // in front of the character, which stands left of the docked menu
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
+    if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
 
