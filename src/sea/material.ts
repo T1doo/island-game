@@ -31,8 +31,8 @@ export interface SeaMaterialOptions {
   translucent?: number;
   /** a mother-of-pearl sheen that changes with the viewing angle (fish scales, shells): 0..1 */
   sheen?: number;
-  /** a pattern drawn over the colour: the winding grooves of brain coral, or the pores of sponges and plate corals */
-  pattern?: 'brain' | 'pores';
+  /** a pattern drawn over the colour: the winding grooves of brain coral, the pores of sponges and plate corals, or the plates of a turtle's shell and skin */
+  pattern?: 'brain' | 'pores' | 'scutes';
 }
 
 const MOVE: Record<Motion, string> = {
@@ -143,6 +143,17 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         }` : o.pattern === 'pores' ? `{
           float n = texture2D(uNoiseTex, vSeaObj.xz * 5.1 + vSeaObj.y * 3.7).r * 0.6 + texture2D(uNoiseTex, vSeaObj.zx * 13.0 + vSeaObj.y * 9.0).g * 0.4;
           diffuseColor.rgb *= 0.8 + 0.3 * smoothstep(0.35, 0.6, n);
+        }` : o.pattern === 'scutes' ? `{
+          // plates with dark seams between them: the nearest and second nearest of scattered points
+          vec2 sp = vSeaObj.xz * 7.5 + vSeaObj.y * 2.0, ip = floor(sp), fp = fract(sp);
+          float d1 = 9.0, d2 = 9.0;
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 q = fract(sin(vec2(dot(ip + g, vec2(127.1, 311.7)), dot(ip + g, vec2(269.5, 183.3)))) * 43758.5453) * 0.7 + 0.15;
+            float d = length(g + q - fp);
+            if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+          }
+          diffuseColor.rgb *= mix(0.4, 1.0, smoothstep(0.03, 0.17, d2 - d1)) * (0.86 + 0.3 * (1.0 - d1));
         }` : ''}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         {

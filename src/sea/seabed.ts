@@ -155,15 +155,22 @@ export function applySeabed(assets: GameAssets): void {
       rockMap[k] = Math.round(r.rock * 255);
     }
   }
-  // rock shows through the sand where the reef is: the splat map's blue channel is rock, red is sand
+  // rock shows through the sand where the reef is: the splat map's blue channel is rock, red is sand.
+  // The edge is softened over a few cells first, or the shader's threshold draws it in metre-and-a-half steps.
+  let soft = Float32Array.from(rockMap), tmp = new Float32Array(n * n);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let j = 0; j < n; j++) for (let i = 0, k = j * n; i < n; i++, k++) tmp[k] = (soft[i > 0 ? k - 1 : k] + 2 * soft[k] + soft[i < n - 1 ? k + 1 : k]) * 0.25;
+    for (let j = 0; j < n; j++) for (let i = 0, k = j * n; i < n; i++, k++) soft[k] = (tmp[j > 0 ? k - n : k] + 2 * tmp[k] + tmp[j < n - 1 ? k + n : k]) * 0.25;
+  }
   const m = assets.mapSize, sp = assets.splat, px = size / m;
   for (let b = 0; b < m; b++) {
-    const j = Math.min(n - 1, Math.round(((b + 0.5) * px) / cell));
+    const fj = Math.min(n - 1.001, ((b + 0.5) * px) / cell), j = Math.floor(fj), tj = fj - j;
     for (let a = 0; a < m; a++) {
-      const r = rockMap[j * n + Math.min(n - 1, Math.round(((a + 0.5) * px) / cell))];
-      if (!r) continue;
+      const fi = Math.min(n - 1.001, ((a + 0.5) * px) / cell), i = Math.floor(fi), ti = fi - i, k = j * n + i;
+      const r = (soft[k] * (1 - ti) + soft[k + 1] * ti) * (1 - tj) + (soft[k + n] * (1 - ti) + soft[k + n + 1] * ti) * tj;
+      if (r < 1) continue;
       const o = (b * m + a) * 4;
-      sp[o + 2] = Math.max(sp[o + 2], r);
+      sp[o + 2] = Math.max(sp[o + 2], Math.round(r));
     }
   }
 }

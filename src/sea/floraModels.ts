@@ -29,7 +29,7 @@ export function seagrass(seed: number): THREE.BufferGeometry {
 /** A kelp plant: three stalks from one holdfast, each hung with long blades. Built 10 m tall; instances are scaled. */
 export function kelp(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = cellRandom(seed, 2, 102);
-  const stalkLo = rgb(0x4a3d1c), stalkHi = rgb(0x8a7a2c), bladeLo = rgb(0x6a6a1e), bladeHi = rgb(0xc9b040);
+  const stalkLo = rgb(0x4a3d1c), stalkHi = rgb(0x8a7a2c), bladeLo = rgb(0x5a6420), bladeHi = rgb(0xa89a3a);
   for (let s = 0; s < 3; s++) {
     const H = s === 0 ? 10 : 6 + r() * 3.4, a0 = r() * 6.28, lean = 0.3 + r() * 0.5, ph = r() * 3;
     const at = (t: number): V3 => [Math.cos(a0) * (0.12 + lean * t * t) + 0.16 * Math.sin(t * 7 + ph), H * t, Math.sin(a0) * (0.12 + lean * t * t) + 0.16 * Math.cos(t * 6 + ph)];
@@ -282,7 +282,7 @@ export function coralMound(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = cellRandom(seed, 14, 114), n = 3 + Math.floor(r() * 3);
   for (let k = 0; k < n; k++) {
     const a = r() * 6.28, d = k ? 0.12 + r() * 0.2 : 0, R = 0.16 + r() * 0.16, p = r() * 6;
-    b.blob([Math.cos(a) * d, R * 0.25, Math.sin(a) * d], [R, R * (0.55 + r() * 0.4), R], 8, (dd) => grey(0.55 + 0.55 * Math.max(0, dd[1])), (dd) => 1 + 0.12 * Math.sin(dd[0] * 6 + p) * Math.sin(dd[2] * 7 + p), 0, 0, -0.35);
+    b.blob([Math.cos(a) * d, R * 0.25, Math.sin(a) * d], [R, R * (0.55 + r() * 0.4), R], 12, (dd) => grey(0.55 + 0.55 * Math.max(0, dd[1])), (dd) => 1 + 0.12 * Math.sin(dd[0] * 6 + p) * Math.sin(dd[2] * 7 + p), 0, 0, -0.35);
   }
   return b.build();
 }

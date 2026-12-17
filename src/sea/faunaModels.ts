@@ -178,7 +178,7 @@ export const FISH: Record<string, FishDef> = {
     tail: { len: 0.16, spread: 0.3, fork: 0.05 }, dorsal: [0.22, 0.9, 0.07, 0.3], anal: [0.6, 0.88, 0.07], pec: 0.16, eye: 0.03,
   },
   shark: {
-    len: 1.7, tall: 0.19, wide: 0.15, fore: 0.45, round: 0.85, rings: 18, sides: 10,
+    len: 1.7, tall: 0.18, wide: 0.15, fore: 0.66, round: 1.2, rings: 18, sides: 10,
     paint: (t, v) => (v > -0.25 ? mixRgb(rgb(0x6a7680), rgb(0x8a959c), 0.5 - 0.5 * v) : [1.1, 1.12, 1.12]),
     fin: (p, k) => (p === 'dorsal' || p === 'tail' ? mixRgb(rgb(0x6a7680), [0.06, 0.07, 0.08], sm(0.65, 1, k)) : rgb(0x6a7680)),
     tail: { len: 0.24, spread: 0.3, fork: 0.55, upper: 1.5 }, dorsal: [0.3, 0.47, 0.13, 0.62], anal: [0.74, 0.82, 0.04], pec: 0.2, eye: 0.012,
@@ -188,7 +188,7 @@ export const FISH: Record<string, FishDef> = {
 /** A sea turtle, about a metre long: domed shell, head, and four flippers that the shader beats. */
 export function turtle(): THREE.BufferGeometry {
   const b = new Builder();
-  const shellA = rgb(0x5a6a2e), shellB = rgb(0x8a7a3a), skin = rgb(0x6f7f4a), pale = rgb(0xd8d0a0);
+  const shellA = rgb(0x6a4a22), shellB = rgb(0xb89040), skin = rgb(0x7e8656), pale = rgb(0xe0d8aa);
   const scute = (d: V3) => { const k = 0.5 + 0.5 * Math.sin(d[0] * 7.5) * Math.sin(d[2] * 6.5 + 1.2); return mixRgb(shellA, shellB, sm(0.3, 0.62, k)); };
   b.blob([0, 0.06, 0], [0.34, 0.15, 0.46], 14, (d) => (d[1] < -0.15 ? pale : dark(scute(d), 0.75 + 0.35 * Math.max(0, d[1]))), (d) => 1 - 0.1 * Math.max(0, -d[2]) - 0.25 * Math.max(0, -d[1]));
   // head and neck

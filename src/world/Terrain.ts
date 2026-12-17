@@ -185,12 +185,21 @@ export class Terrain {
           vec3 wn = normalize(vWNormal);
           float shadeF = ax.b;
           float y = vWPos.y;
+          // under the sea the floor has sheer faces only a cell or two wide, where the smoothed normal still points up:
+          // there the rock is mapped by the true face of each triangle, or its texture runs down the wall in streaks
+          vec3 triN = wn;
+          float subE = smoothstep(-0.6, -2.6, y);
+          if (subE > 0.0) {
+            vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+            if (fn.y < 0.0) fn = -fn;
+            triN = normalize(mix(wn, fn, subE));
+          }
 
           // ---- layer weights from the baked splat map
           float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
-          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06));
+          wRock = max(wRock, smoothstep(0.79, 0.71, min(wn.y, triN.y) + edgeN * 0.06));
           float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
           float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
@@ -204,7 +213,7 @@ export class Terrain {
           float wRipple = wSandAll * rippleF;
           float wSand = wSandAll - wRipple;
           // gravel: rock weight on flat low ground (river beds, shallow reefs), pebble bands on open shores
-          float flatRock = smoothstep(0.86, 0.96, wn.y) * (1.0 - smoothstep(100.0, 135.0, y));
+          float flatRock = smoothstep(0.86, 0.96, min(wn.y, triN.y)) * (1.0 - smoothstep(100.0, 135.0, y));
           float wPebble = wRock * flatRock;
           wRock -= wPebble;
 
@@ -227,7 +236,7 @@ export class Terrain {
           if (W[6] > TH) {
             float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
             float h;
-            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos, wn, mix(4.2, 3.4, summitF), C[6], rockWN, h);
+            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
             Nn[6].z = h;
             // warm brown cliffs low down, pale grey towards the summit
             C[6] *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g);
@@ -290,7 +299,7 @@ export class Terrain {
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
             float ca = min(c1, c2) * 2.6 + c1 * c2;
-            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0);
+            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0) * smoothstep(0.3, 0.72, triN.y);
           }
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
@@ -303,7 +312,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v5';
+    mat.customProgramCacheKey = () => 'terrain-v6';
     return mat;
   }
 

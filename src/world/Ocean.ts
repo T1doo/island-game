@@ -150,9 +150,10 @@ export class Ocean {
             T = through > 0.5 ? normalize(T) : vec3(0.0, 1.0, 0.0);
             T.y = abs(T.y);
             float window = smoothstep(0.62, 0.75, up) * through;
-            vec3 sky = skyGradient(T) * 0.9;
+            // (the sky through the window is far brighter than anything below: pale, almost white towards the sun)
+            vec3 sky = mix(skyGradient(T), vec3(0.66, 0.92, 1.0) * (0.2 + 0.95 * uDay), 0.6) * 1.25;
             float sd = clamp(dot(T, uSunDisc), 0.0, 1.0);
-            sky += uSunColor * (pow(sd, 260.0) * 9.0 + pow(sd, 24.0) * 0.35) * smoothstep(-0.02, 0.08, uSunDisc.y);
+            sky += uSunColor * (pow(sd, 260.0) * 9.0 + pow(sd, 24.0) * 0.4 + pow(sd, 5.0) * 0.3) * smoothstep(-0.02, 0.08, uSunDisc.y);
             vec3 mirror = uFogColor * (0.5 + 0.35 * up) + foamCol * foam * 0.25;
             col = mix(mirror, sky, window);
             col = applyFog(col, dist * 0.8);

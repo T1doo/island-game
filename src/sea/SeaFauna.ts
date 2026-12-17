@@ -66,8 +66,8 @@ export class SeaFauna {
 
   constructor(private world: World, assets: GameAssets, private flora: SeaFlora) {
     this.splat = assets.splat; this.mapSize = assets.mapSize;
-    const swim = (id: string, geo: THREE.BufferGeometry, cap: number, len: number, motion: Motion, o: Partial<Swimmer> & { sheen?: number; opacity?: number; glow?: number; pace?: [number, number] }) => {
-      const mat = seaMaterial({ motion, twoSided: true, sheen: o.sheen ?? 0.35, opacity: o.opacity, glow: o.glow, caustics: 0.8 });
+    const swim = (id: string, geo: THREE.BufferGeometry, cap: number, len: number, motion: Motion, o: Partial<Swimmer> & { sheen?: number; opacity?: number; glow?: number; pace?: [number, number]; pattern?: 'scutes' }) => {
+      const mat = seaMaterial({ motion, twoSided: true, sheen: o.sheen ?? 0.35, opacity: o.opacity, glow: o.glow, caustics: 0.8, pattern: o.pattern });
       const mesh = new THREE.InstancedMesh(geo, mat, cap);
       const a = new Float32Array(cap * 4), pace = o.pace ?? [0.25, 0.5];
       for (let i = 0; i < cap; i++) a.set([hash2(i, 1, 7) * 6.283, pace[0] + (pace[1] - pace[0]) * hash2(i, 2, 7), 6.283 / (len * 1.25), len * 0.1], i * 4);
@@ -89,8 +89,8 @@ export class SeaFauna {
     F('sardine', 520, { group: [60, 120], spread: [3.4, 1.5], roam: 20, speed: 1.5, lively: 0.7, shy: 2.6, sheen: 0.9, pace: [0.5, 0.8] });
     F('jack', 60, { group: [5, 9], spread: [2.6, 0.9], roam: 28, speed: 2.1, lively: 0.5, shy: 2.5, sheen: 0.8, pace: [0.3, 0.5] });
     F('grouper', 12, { group: [1, 1], spread: [0.5, 0.2], roam: 6, speed: 0.25, lively: 0.4, shy: 2, pace: [0.05, 0.12], sheen: 0.1 });
-    F('shark', 8, { group: [1, 1], spread: [0.5, 0.2], roam: 34, speed: 1.25, lively: 0.3, shy: 3.5, pace: [0.08, 0.14], sheen: 0.2 });
-    swim('turtle', turtle(), 10, 1.0, 'flipper', { group: [1, 1], spread: [0.4, 0.3], roam: 16, speed: 0.75, lively: 0.3, shy: 0, size: [0.85, 1.25], sheen: 0.1, pace: [0.2, 0.35] });
+    F('shark', 4, { group: [1, 1], spread: [0.5, 0.2], roam: 34, speed: 1.25, lively: 0.3, shy: 3.5, pace: [0.08, 0.14], sheen: 0.2 });
+    swim('turtle', turtle(), 10, 1.0, 'flipper', { pattern: 'scutes', group: [1, 1], spread: [0.4, 0.3], roam: 16, speed: 0.75, lively: 0.3, shy: 0, size: [0.85, 1.25], sheen: 0.1, pace: [0.2, 0.35] });
     swim('manta', manta(), 6, 3.0, 'wing', { group: [1, 2], spread: [5, 1.5], roam: 40, speed: 1.4, lively: 0.25, shy: 0, size: [0.85, 1.15], sheen: 0.1, pace: [0.3, 0.45] });
     swim('jelly', jellyfish(), 90, 0.5, 'jelly', { group: [5, 12], spread: [5, 3], roam: 6, speed: 0.12, lively: 0.25, shy: 0.6, size: [0.6, 1.5], opacity: 0.6, glow: 0.3, sheen: 0.3 });
     swim('jellyGlow', jellyfish(), 60, 0.5, 'jelly', { group: [6, 12], spread: [7, 5], roam: 5, speed: 0.1, lively: 0.2, shy: 0.6, size: [0.7, 1.7], opacity: 0.7, glow: 1.6, sheen: 0.3 });
@@ -154,8 +154,8 @@ export class SeaFauna {
         else if (u < 0.34) add('jack', x, Math.max(mid, -20), z);
         else if (u < 0.42) add('jelly', x, Math.max(mid, -12), z);
         else if (u < 0.5 && rock > 0.3) add('grouper', x, -d + 1.4, z);
-        else if (u < 0.57) add('shark', x, Math.max(-d + 4, -26), z);
-        else if (u < 0.63 && d > 24) add('manta', x, Math.max(-d + 9, -24), z);
+        else if (u < 0.525) add('shark', x, Math.max(-d + 4, -26), z);
+        else if (u > 0.585 && u < 0.63 && d > 24) add('manta', x, Math.max(-d + 9, -24), z);
         else if (u < 0.7) add('angel', x, -d + 2, z);
       } else if (rock < 0.25) {
         if (u < 0.1) add('turtle', x, Math.max(-d + 1.5, -5), z);
