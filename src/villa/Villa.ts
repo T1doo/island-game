@@ -1,0 +1,460 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { G } from '../render/globals';
+import type { Block, World } from '../world/World';
+import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
+import { floorY, toWorld, type VillaSite } from './sites';
+
+const BASE = import.meta.env.BASE_URL;
+void LAMP_RANGE;
+
+interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string }
+interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
+export interface SeatData { k: string; p: number[]; r: number; label?: string }
+interface PoolData { rect: number[]; level: number; floor: number }
+export interface TvData { p: number[]; r: number; w: number; h: number }
+interface ProbeData { min: number[]; size: number[]; cell: number[] }
+export interface VillaData {
+  name: string;
+  boxes: number[][]; ramps: number[][]; cyls: number[][];
+  pools: PoolData[]; lamps: { p: number[] }[]; seats: SeatData[]; items: ItemData[]; doors: DoorData[];
+  probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];
+  tvs?: TvData[];
+  switches?: { p: number[] }[];
+}
+
+export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; open: boolean; t: number; home: THREE.Vector3 }
+
+/** One part of a furniture-kit model. */
+export interface KitPart { geometry: THREE.BufferGeometry; material: string }
+export type Kit = Map<string, KitPart[]>;
+
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+let kitPromise: Promise<Kit> | null = null;
+/** The shared furniture kit: every model once, placed many times by each villa. */
+export function loadKit(): Promise<Kit> {
+  kitPromise ??= gltfLoader.loadAsync(`${BASE}villa/kit.glb`).then((g) => {
+    const kit: Kit = new Map();
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      // the loader turns a multi-material mesh into a group named <item> (item names may end in _<digit>: never trim them)
+      const name = m.parent && m.parent !== g.scene && !(m.parent as THREE.Mesh).isMesh && m.parent.name ? m.parent.name : m.name;
+      // plain float positions and normals in the item's own frame, byte colours (ambient occlusion), nothing else
+      const src = m.geometry, n = src.getAttribute('position').count;
+      const geo = new THREE.BufferGeometry();
+      const copy = (key: string, size: number, fill: number) => {
+        const a = src.getAttribute(key), out = new Float32Array(n * size);
+        if (!a) return new THREE.BufferAttribute(out.fill(fill), size);
+        for (let i = 0; i < n; i++) { out[i * size] = a.getX(i); out[i * size + 1] = a.getY(i); if (size > 2) out[i * size + 2] = a.getZ(i); }
+        return new THREE.BufferAttribute(out, size);
+      };
+      geo.setAttribute('position', copy('position', 3, 0));
+      geo.setAttribute('normal', copy('normal', 3, 0));
+      geo.setAttribute('uv', copy('uv', 2, 0));
+      const ca = src.getAttribute('color'), col = new Uint8Array(n * 3).fill(255);
+      if (ca) for (let i = 0; i < n; i++) { col[i * 3] = ca.getX(i) * 255; col[i * 3 + 1] = ca.getY(i) * 255; col[i * 3 + 2] = ca.getZ(i) * 255; }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+      geo.setIndex(src.index ? src.index.clone() : null);
+      geo.applyMatrix4(m.matrixWorld);
+      if (!kit.has(name)) kit.set(name, []);
+      kit.get(name)!.push({ geometry: geo, material: (m.material as THREE.Material).name });
+    });
+    return kit;
+  });
+  return kitPromise;
+}
+
+export interface Screen { mesh: THREE.Mesh; on: boolean; at: THREE.Vector3 }
+
+/** What the televisions show, in order; after the last one the set switches off. */
+export const TV_CHANNELS = ['tv/ch1.mp4', 'tv/ch2.mp4', 'tv/ch3.mp4'];
+
+export interface VillaTextures { waterNormal: THREE.Texture | null; caustics: THREE.Texture | null }
+
+/**
+ * One villa in the world: a cheap stand-in from afar, the full building with furniture, doors and pool nearby,
+ * and its collision blocks (registered as soon as its data has loaded).
+ */
+export class Villa {
+  readonly group = new THREE.Group();
+  readonly light = new VillaLight();
+  data: VillaData | null = null;
+  doors: Door[] = [];
+  /** lamps: null follows the time of day, true/false is what the player chose at a switch */
+  lampsWanted: boolean | null = null;
+  ready = false;
+  private lod: THREE.Object3D | null = null;
+  private full: THREE.Group | null = null;
+  private interior = new THREE.Group();
+  private loading = false;
+  private mats = new Map<string, THREE.Material>();
+  private water: THREE.ShaderMaterial[] = [];
+  private camBoxes: number[][] = [];
+  private doorBoxOf = new Map<number[], Door>();
+  private inv = new THREE.Matrix4();
+  private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
+  private time = 0;
+  /** Television screens. Each can be on or off; all that are on show the same channel. */
+  readonly screens: Screen[] = [];
+  private video: HTMLVideoElement | null = null;
+  private wasNight: boolean | null = null;
+  private tvOn: THREE.MeshBasicMaterial | null = null;
+  private channel = 0;
+
+  constructor(readonly site: VillaSite, private lib: MaterialLibrary, private world: World | null, private tex: VillaTextures) {
+    this.group.position.set(site.x, floorY(site), site.z);
+    this.group.rotation.y = site.rot * Math.PI / 2;
+    this.group.updateMatrixWorld(true);
+    this.inv.copy(this.group.matrixWorld).invert();
+    this.light.uniforms.uVillaInv.value.copy(this.inv);
+    this.interior.visible = false;
+    this.group.add(this.interior);
+  }
+
+  /** Stand-in model and collision data: small, loaded when the game starts. */
+  async loadBase(): Promise<void> {
+    const id = this.site.id;
+    const [json, lod] = await Promise.all([
+      fetch(`${BASE}villa/${id}.json`).then((r) => r.json() as Promise<VillaData>),
+      gltfLoader.loadAsync(`${BASE}villa/${id}_lod.glb`),
+    ]);
+    this.data = json;
+    lod.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.material = this.lib.flat((m.material as THREE.Material).name); m.castShadow = true; m.receiveShadow = true; }
+    });
+    this.lod = lod.scene;
+    this.group.add(lod.scene);
+    this.registerCollision();
+  }
+
+  /** World-space box of a local one. */
+  private worldBox(b: number[]): Block {
+    const [ax, az] = toWorld(this.site, b[0], b[2]), [bx, bz] = toWorld(this.site, b[3], b[5]), y = this.group.position.y;
+    return { minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz), y0: y + b[1], y1: y + b[4] };
+  }
+
+  private registerCollision(): void {
+    const d = this.data!, w = this.world;
+    const doorBox = new Map<number, DoorData>();
+    for (const door of d.doors) doorBox.set(door.box, door);
+    d.boxes.forEach((b, i) => {
+      const block = this.worldBox(b);
+      if (b[6] & 1) block.cam = true;
+      w?.addBlock(block);
+      const dd = doorBox.get(i);
+      if (dd) {
+        const door: Door = { data: dd, node: null, block, open: false, t: 0, home: new THREE.Vector3() };
+        this.doors.push(door);
+        this.doorBoxOf.set(b, door);
+      }
+      if (b[6] & 1) this.camBoxes.push(b);
+    });
+    // stairs: a run of low steps, each one walkable
+    for (const r of d.ramps) {
+      const [x0, z0, x1, z1, ya, yb, axis] = r;
+      const n = Math.max(1, Math.ceil(Math.abs(yb - ya) / 0.15));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n, t1 = (k + 1) / n, top = ya + (yb - ya) * (ya < yb ? t1 : t0);
+        // solid down to the floor where there is no headroom underneath, a thin tread higher up
+        const base = Math.min(ya, yb), bot = top - base < 2.1 ? base : top - 0.3;
+        const box = axis === 0 ? [x0 + (x1 - x0) * t0, bot, z0, x0 + (x1 - x0) * t1, top, z1] : [x0, bot, z0 + (z1 - z0) * t0, x1, top, z0 + (z1 - z0) * t1];
+        w?.addBlock(this.worldBox(box));
+      }
+    }
+    for (const p of d.pools) {
+      const b = this.worldBox([p.rect[0], 0, p.rect[1], p.rect[2], 0, p.rect[3]]);
+      w?.pools.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, level: this.group.position.y + p.level });
+    }
+  }
+
+  private material(name: string, mode: 'lm' | 'probe' | 'kit'): THREE.Material {
+    const key = `${mode}:${name}`;
+    let m = this.mats.get(key);
+    if (!m) { m = this.lib.make(name, mode, this.light); this.mats.set(key, m); }
+    return m;
+  }
+
+  /** The real building. Called once the player comes near. */
+  async loadFull(): Promise<void> {
+    if (this.loading || !this.data) return;
+    this.loading = true;
+    const id = this.site.id, d = this.data;
+    const [gltf, kit] = await Promise.all([
+      gltfLoader.loadAsync(`${BASE}villa/${id}.glb`),
+      d.items.length ? loadKit() : Promise.resolve(new Map() as Kit),
+      this.loadLight(),
+    ]);
+    const root = gltf.scene;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const name = (m.material as THREE.Material).name;
+      const lm = !!m.geometry.getAttribute('uv1');
+      m.material = this.material(name, lm ? 'lm' : 'probe');
+      const clear = name.startsWith('glass') || name === 'sheer';
+      m.castShadow = !clear; m.receiveShadow = !clear;
+      if (clear) m.renderOrder = 2;
+    });
+    for (const door of this.doors) {
+      door.node = root.getObjectByName(door.data.node) ?? null;
+      if (door.node) door.home.copy(door.node.position);
+    }
+    // furniture: every placed piece is copied into one mesh per material (a few dozen draw calls for the whole house)
+    const groups = new Map<string, THREE.BufferGeometry[]>();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const missing = new Set<string>();
+    for (const it of d.items) {
+      const parts = kit.get(it.n);
+      if (!parts) { missing.add(it.n); continue; }
+      m4.compose(pos.set(it.p[0], it.p[1], it.p[2]), q.setFromAxisAngle(up, it.r), sc.setScalar(it.s));
+      for (const part of parts) {
+        const g = part.geometry.clone().applyMatrix4(m4);
+        if (part.material === 'screen') { this.addScreen(g); continue; }
+        const key = `${it.o ? 'o' : 'i'}:${part.material}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(g);
+      }
+    }
+    if (missing.size) console.warn('villa kit: missing', [...missing].join(', '));
+    for (const [key, list] of groups) {
+      const name = key.slice(2), outdoor = key[0] === 'o';
+      const merged = list.length > 1 ? mergeGeometries(list, false) : list[0];
+      if (!merged) continue;
+      if (list.length > 1) for (const g of list) g.dispose();
+      const clear = name.startsWith('glass') || name === 'sheer';
+      const mesh = new THREE.Mesh(merged, this.material(name, 'kit'));
+      // indoors the baked light already holds the furniture's shadows; on the terrace the sun draws them
+      mesh.castShadow = outdoor && !clear; mesh.receiveShadow = !clear;
+      if (clear) mesh.renderOrder = 2;
+      this.interior.add(mesh);
+    }
+    for (const p of d.pools) this.addWater(p);
+    await this.lib.settled();
+    this.full = root;
+    this.full.visible = false;
+    this.group.add(root);
+    this.ready = true;
+  }
+
+  private async loadLight(): Promise<void> {
+    const d = this.data!, id = this.site.id, u = this.light.uniforms;
+    const jobs: Promise<void>[] = [];
+    if (d.lightmaps) {
+      const load = (file: string) => new THREE.TextureLoader().loadAsync(`${BASE}villa/${file}`).then((t) => {
+        t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter;
+        return t;
+      });
+      jobs.push(load(`${id}_sky.webp`).then((t) => { u.tVillaSky.value = t; }), load(`${id}_lamp.webp`).then((t) => { u.tVillaLamp.value = t; }));
+    }
+    if (d.probe) {
+      const p = d.probe, [nx, ny, nz] = p.size;
+      jobs.push(fetch(`${BASE}villa/${id}_probe.bin`).then((r) => r.arrayBuffer()).then((buf) => {
+        const all = new Uint8Array(buf), len = nx * ny * nz * 4;
+        const mk = (off: number) => {
+          const t = new THREE.Data3DTexture(all.slice(off, off + len), nx, ny, nz);
+          t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter;
+          t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+          return t;
+        };
+        u.tProbeUp.value = mk(0); u.tProbeDown.value = mk(len);
+        // texel centres: first probe sits at min, the last at min + (n - 1) * cell
+        u.uProbeInv.value.set(1 / (nx * p.cell[0]), 1 / (ny * p.cell[1]), 1 / (nz * p.cell[2]));
+        u.uProbeMin.value.set(p.min[0] - p.cell[0] / 2, p.min[1] - p.cell[1] / 2, p.min[2] - p.cell[2] / 2);
+      }));
+    }
+    await Promise.all(jobs);
+  }
+
+  private addWater(p: PoolData): void {
+    const [x0, z0, x1, z1] = p.rect;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: {
+        uTime: G.uTime, uCamPos: G.uCamPos, uSunDir: G.uSunDir, uSunColor: G.uSunColor, uSkyZenith: G.uSkyZenith, uSkyHorizon: G.uSkyHorizon, uAmbient: G.uAmbient,
+        uFogColor: G.uFogColor, uFogDensity: G.uFogDensity,
+        tN: { value: this.tex.waterNormal }, tCaustics: { value: this.tex.caustics }, uDepth: { value: p.level - p.floor }, uLampOn: this.light.uniforms.uLampOn,
+      },
+      vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime; uniform vec3 uCamPos; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon; uniform vec3 uAmbient;
+        uniform vec3 uFogColor; uniform float uFogDensity;
+        uniform sampler2D tN; uniform sampler2D tCaustics; uniform float uDepth; uniform float uLampOn;
+        varying vec3 vW;
+        void main() {
+          vec2 p = vW.xz;
+          vec2 n1 = texture2D(tN, p * 0.13 + uTime * vec2(0.012, 0.008)).xy * 2.0 - 1.0;
+          vec2 n2 = texture2D(tN, p * 0.31 - uTime * vec2(0.010, 0.016)).xy * 2.0 - 1.0;
+          vec3 n = normalize(vec3((n1.x + n2.x) * 0.16, 1.0, (n1.y + n2.y) * 0.16));
+          vec3 v = normalize(uCamPos - vW);
+          bool under = v.y < 0.0;
+          if (under) n = -n;
+          float fr = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+          vec3 r = reflect(-v, n);
+          vec3 sky = mix(uSkyHorizon, uSkyZenith, clamp(r.y * 1.4, 0.0, 1.0));
+          float sun = max(uSunDir.y, 0.0);
+          // sunlight dancing on the bottom, seen through the surface
+          vec2 q = p + v.xz / max(abs(v.y), 0.3) * uDepth * 0.55 + n.xz * 0.6;
+          float c = texture2D(tCaustics, q * 0.42 + uTime * 0.021).r * texture2D(tCaustics, q * 0.33 - uTime * 0.017 + 0.37).r;
+          vec3 body = vec3(0.10, 0.52, 0.60) * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
+          body *= 0.75 + 3.2 * c * sun;
+          body += vec3(0.05, 0.42, 0.52) * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
+          vec3 col = mix(body, sky, under ? 0.15 : fr);
+          col += uSunColor * pow(max(dot(r, uSunDir), 0.0), 500.0) * 2.0;
+          float a = under ? 0.5 : mix(0.62, 0.98, fr);
+          float fog = 1.0 - exp(-pow(distance(vW, uCamPos) * uFogDensity, 2.0));
+          col = mix(col, uFogColor, fog);
+          gl_FragColor = vec4(col, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set((x0 + x1) / 2, p.level, (z0 + z1) / 2);
+    mesh.renderOrder = 1;
+    this.water.push(mat);
+    this.interior.add(mesh);
+  }
+
+  /** Player position in this villa's own coordinates. */
+  local(world: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(world).applyMatrix4(this.inv);
+  }
+
+  private addScreen(g: THREE.BufferGeometry): void {
+    const mesh = new THREE.Mesh(g, this.material('screen', 'kit'));
+    g.computeBoundingBox();
+    this.screens.push({ mesh, on: false, at: g.boundingBox!.getCenter(new THREE.Vector3()) });
+    this.interior.add(mesh);
+  }
+
+  /** Press the remote: off -> first channel -> next ... -> off. Returns what the set does now. */
+  pressTv(screen: Screen): 'on' | 'next' | 'off' {
+    if (!this.video) {
+      const v = document.createElement('video');
+      v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+      const tex = new THREE.VideoTexture(v);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
+      this.video = v;
+      this.tvOn = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.25, 1.25, 1.25) });
+    }
+    let result: 'on' | 'next' | 'off' = 'on';
+    if (!screen.on) { screen.on = true; }
+    else if (this.channel + 1 < TV_CHANNELS.length) { this.channel++; result = 'next'; }
+    else { screen.on = false; this.channel = 0; result = 'off'; }
+    screen.mesh.material = screen.on ? this.tvOn! : this.material('screen', 'kit');
+    const v = this.video;
+    if (this.screens.some((x) => x.on)) {
+      const src = `${BASE}villa/${TV_CHANNELS[this.channel]}`;
+      if (!v.src.endsWith(TV_CHANNELS[this.channel])) v.src = src;
+      v.muted = false;
+      // browsers may refuse sound that no key press or tap started: then play it silently
+      v.play().catch(() => {
+        v.muted = true;
+        v.play().catch(() => {});
+        // phones: the next tap or key press brings the sound back
+        const unmute = (): void => {
+          window.removeEventListener('pointerup', unmute); window.removeEventListener('keyup', unmute);
+          if (!this.screens.some((x) => x.on)) return;
+          v.muted = false;
+          if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+        };
+        window.addEventListener('pointerup', unmute); window.addEventListener('keyup', unmute);
+      });
+    } else v.pause();
+    return result;
+  }
+
+  /** Which channel the sets are on (1-based), for the prompt. */
+  get tvChannel(): number { return this.channel + 1; }
+
+  private updateTv(player: THREE.Vector3): void {
+    const v = this.video;
+    if (!v) return;
+    let best = Infinity;
+    const l = this.local(player, this.tmp);
+    for (const sc of this.screens) if (sc.on) best = Math.min(best, sc.at.distanceTo(l));
+    if (best === Infinity) return;
+    if (best > 45) {          // walked away: sets switch themselves off
+      for (const sc of this.screens) { sc.on = false; sc.mesh.material = this.material('screen', 'kit'); }
+      v.pause();
+      return;
+    }
+    v.volume = THREE.MathUtils.clamp(1 - best / 16, 0, 1) ** 2 * 0.55 * this.volume;
+  }
+  /** Master volume for the televisions, 0..1. */
+  volume = 1;
+
+  toggleDoor(door: Door): void {
+    door.open = !door.open;
+    if (door.block) door.block.off = door.open;
+  }
+
+  /** Lamp level 0..1 for the hour of day (or the player's choice at a switch). */
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0): void {
+    this.time = time;
+    const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z);
+    if (!this.ready && dist < 420) void this.loadFull();
+    const near = this.ready && dist < 300;
+    if (this.full) this.full.visible = near;
+    if (this.lod) this.lod.visible = !near;
+    this.interior.visible = this.ready && dist < 130;
+    // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
+    const night = hour < 6.2 || hour > 17.9;
+    if (night !== this.wasNight) { this.wasNight = night; this.lampsWanted = null; }      // dusk and dawn undo what was set at a switch
+    let want = night ? 1 : 0;
+    if (this.lampsWanted != null) want = this.lampsWanted ? 1 : 0;
+    else if (!night && near && this.data?.indoor) {
+      const l = this.local(player, this.tmp);
+      if (l.y > -0.5 && l.y < 8 && this.data.indoor.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3])) want = 0.6;
+    }
+    const u = this.light.uniforms.uLampOn;
+    u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
+    if (!near) return;
+    this.updateTv(player);
+    for (const d of this.doors) {
+      const target = d.open ? 1 : 0;
+      if (d.t === target || !d.node) continue;
+      d.t = THREE.MathUtils.clamp(d.t + Math.sign(target - d.t) * dt * 1.6, 0, 1);
+      const e = d.t * d.t * (3 - 2 * d.t);
+      if (d.data.type === 'swing') d.node.rotation.y = (d.data.open ?? 1.5) * e;
+      else d.node.position.set(d.home.x + (d.data.slide?.[0] ?? 0) * e, d.home.y, d.home.z + (d.data.slide?.[1] ?? 0) * e);
+    }
+  }
+
+  /**
+   * How far along a ray (world space) the camera may go before it would enter a wall, floor or roof.
+   * Returns `max` when nothing is in the way.
+   */
+  clipRay(origin: THREE.Vector3, dir: THREE.Vector3, max: number): number {
+    if (!this.data) return max;
+    const o = this.local(origin, this.tmp), d = this.tmp2.copy(dir).transformDirection(this.inv);
+    let best = max;
+    for (const b of this.camBoxes) {
+      let t0 = 0, t1 = best;
+      for (let a = 0; a < 3; a++) {
+        const oa = a === 0 ? o.x : a === 1 ? o.y : o.z, da = a === 0 ? d.x : a === 1 ? d.y : d.z;
+        const lo = b[a], hi = b[a + 3];
+        if (Math.abs(da) < 1e-6) { if (oa < lo || oa > hi) { t0 = 1; t1 = 0; break; } continue; }
+        let ta = (lo - oa) / da, tb = (hi - oa) / da;
+        if (ta > tb) { const q = ta; ta = tb; tb = q; }
+        if (ta > t0) t0 = ta;
+        if (tb < t1) t1 = tb;
+        if (t0 > t1) break;
+      }
+      if (t0 <= t1 && t0 < best) {
+        const door = this.doorBoxOf.get(b);
+        if (!door || !door.open) best = t0;
+      }
+    }
+    return best;
+  }
+}
