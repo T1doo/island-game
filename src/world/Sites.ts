@@ -8,7 +8,8 @@ import { Batch, type Route } from './Route';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
-interface Rest { x: number; y: number; z: number; yaw: number; pose: 'sit' | 'lie'; text: string; r: number }
+/** Somewhere to rest. For 'chair', (x, z) is the middle of the seat and y the height of its top. */
+interface Rest { x: number; y: number; z: number; yaw: number; pose: 'sit' | 'lie' | 'chair'; text: string; r: number }
 interface Sign { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; bg?: string; tilt?: number; sub?: string } }
 interface Terrace { x: number; z: number; half: number; top: number; low: number }
 interface Stair { x: number; z: number; hx: number; hz: number; top: number; low: number }
@@ -135,9 +136,9 @@ export class Sites {
     // volleyball court
     this.put('volleyNet', 60, 205, 0, { solid: 'post', far: 300 }, 5.5);
     for (const sx of [-1, 1]) this.world.addCollider(60 + sx * 4.6, 205, 0.12);
-    this.put('beachBall', 57.5, 207.2, 1, {}, 0);
+    // the beach ball here is a live one now (src/game/Toys.ts, at 57.5, 207.2): it can be kicked about
     this.put('logBench', 60, 198.2, 0, { solid: 'low' }, 1.5);
-    this.rests.push({ x: 60, y: w.terrainAt(60, 198.2) + 0.42, z: 198.2, yaw: 0, pose: 'sit', text: '坐在长凳上', r: 1.5 });
+    this.rests.push({ x: 60, y: w.terrainAt(60, 198.2) + 0.495, z: 198.2, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     // lifeguard tower west of the spawn: the deck can be climbed
     {
       const x = -60, z = 211.5, y = w.terrainAt(x, z);
@@ -202,7 +203,7 @@ export class Sites {
     this.put('canoe', px + 19, pz - 4, 1.2, { solid: 'low', tint: 0xe8a33a, far: 320 }, 3);
     this.put('woodpile', px - 13, pz - 20, 0.2, { solid: 'low' }, 1.5);
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
-    this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.42, z: pz - 24, yaw: 0, pose: 'sit', text: '坐在长凳上', r: 1.5 });
+    this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     this.put('tikiTorch', px - 2.2, pz - 9, 0, { solid: 'post', far: 200 }, 0.6);
     this.put('tikiTorch', px + 2.2, pz - 9, 1, { solid: 'post', far: 200 }, 0.6);
     this.put('sailboat', px + 26, pz + 38, 4.1, { y: 0.02, tint: 0xe8a33a, far: 900 }, 0);
@@ -260,7 +261,10 @@ export class Sites {
       this.put('hexPavilion', s.x, s.z, yaw, { y: top, solid: 'low', kinds: ['rock'], far: 480 }, 0);
       for (let k = 0; k < 6; k++) w.addCollider(s.x + Math.cos(k * Math.PI / 3 + yaw) * 2.6, s.z - Math.sin(k * Math.PI / 3 + yaw) * 2.6, 0.2);
       this.signs.push({ text: '半山亭', x: s.x + Math.sin(yaw) * 2.45, y: top + 3.28, z: s.z + Math.cos(yaw) * 2.45, yaw, w: 1.2, h: 0.44, o: { color: '#e9c46a' } });
-      this.rests.push({ x: s.x, y: top + 0.6, z: s.z, yaw: yaw, pose: 'sit', text: '在亭子里歇歇脚', r: 1.6 });
+      for (const [nx, nz] of [[0.866, 0.5], [0.866, -0.5], [-0.866, 0.5], [-0.866, -0.5]]) {      // the benches along the four closed sides
+        const c = Math.cos(yaw), sn = Math.sin(yaw), wx = nx * c + nz * sn, wz = -nx * sn + nz * c;
+        this.rests.push({ x: s.x + wx * 2.03, y: top + 1.075, z: s.z + wz * 2.03, yaw: Math.atan2(-wx, -wz), pose: 'chair', text: '在亭子里歇歇脚', r: 1.25 });
+      }
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
@@ -294,7 +298,8 @@ export class Sites {
       const t = this.level(-12, -306, 14, 1.8);
       if (t.range < 1.0) {
         this.put('stoneTable', t.x, t.z, 0, { solid: 'low' }, 2);
-        this.rests.push({ x: t.x + 0.98, y: w.terrainAt(t.x + 0.98, t.z) + 0.45, z: t.z, yaw: -Math.PI / 2, pose: 'sit', text: '在石凳上坐下', r: 1.7 });
+        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]])      // the four drum stools round the table
+          this.rests.push({ x: t.x + sx * 0.693, y: w.terrainAt(t.x, t.z) + 0.44, z: t.z + sz * 0.693, yaw: Math.atan2(-sx, -sz), pose: 'chair', text: '在石凳上坐下', r: 1.0 });
       }
     }
     // stone circle and a rock arch on the windy cliffs
@@ -371,9 +376,15 @@ export class Sites {
   /** Benches, stools and hammocks: the E prompt to sit or lie down. */
   offer(player: Player): Offer | null {
     const p = player.pos;
+    let best: Rest | null = null, near = 1e9;
     for (const r of this.rests) {
-      if (Math.hypot(r.x - p.x, r.z - p.z) > r.r || Math.abs(r.y - p.y) > 1.6) continue;
-      return { text: r.text, act: () => player.startPose(r.pose, { x: r.x, z: r.z, y: r.y, yaw: r.yaw }) };
+      const d = Math.hypot(r.x - p.x, r.z - p.z);
+      if (d < r.r && d < near && Math.abs(r.y - p.y) < 1.6) { best = r; near = d; }
+    }
+    if (best) {
+      const r = best;
+      // a seat is given by the middle and the height of its top: Player.sitOn puts the feet in front of it
+      return { text: r.text, act: () => (r.pose === 'chair' ? player.sitOn(r.x, r.z, r.y, r.yaw) : player.startPose(r.pose, { x: r.x, z: r.z, y: r.y, yaw: r.yaw })) };
     }
     return null;
   }

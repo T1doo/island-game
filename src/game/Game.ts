@@ -29,6 +29,7 @@ import { tagFruit } from './Fruit';
 import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
+import { BeachBall, StoneStacks } from './Toys';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
@@ -64,6 +65,8 @@ export class Game {
   readonly interact: Interact;
   readonly snacks: Snacks;
   readonly places: Places;
+  readonly ball: BeachBall;
+  readonly stacks: StoneStacks;
   readonly campfire: Campfire;
   readonly inventory: Inventory;
   readonly chests: Chests;
@@ -161,6 +164,14 @@ export class Game {
     this.scene.add(this.places.group);
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
+    // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
+    this.ball = new BeachBall(this.world, 57.5, 207.2);
+    this.scene.add(this.ball.mesh);
+    this.interact.providers.push((pl) => this.ball.offer(pl));
+    { const lm = this.world.meta.landmarks;
+      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+    this.scene.add(this.stacks.group);
+    this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => {
@@ -260,8 +271,11 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.snacks.onSay = notice;
+      this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSound = this.interact.onSound;
+      this.stacks.onSound = this.interact.onSound;
+      this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
 
     // optional URL overrides (used for screenshots and debugging)
@@ -363,6 +377,8 @@ export class Game {
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.snacks.update(dt);
+    this.ball.update(dt, this.time, this.player);
+    this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
