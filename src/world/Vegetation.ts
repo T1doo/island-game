@@ -360,6 +360,21 @@ export class Vegetation {
     }
   }
 
+  /**
+   * For the one frame that compiles and uploads everything (Game.prewarm): give every mesh something to draw,
+   * a single plant, whatever the camera looks at. The next `update` puts things right.
+   */
+  warm(): void {
+    for (const b of this.batches) for (const set of [...b.view, ...b.shadow]) {
+      (set.matrix.array as Float32Array).set(b.matrices.subarray(0, 16));
+      if (set.color) (set.color.array as Float32Array).set(b.colors.subarray(0, 3));
+      if (set.fruit) (set.fruit.array as Float32Array)[0] = 1;
+      for (const attr of [set.matrix, set.color, set.fruit]) if (attr) { attr.clearUpdateRanges(); attr.needsUpdate = true; }
+      for (const m of set.meshes) m.count = 1;
+      set.heldN = -1;
+    }
+  }
+
   /** Copies the chosen squares of one model into a set's buffers, unless they already hold exactly those. */
   private fill(b: Batch, set: DrawSet): void {
     const n = set.n, list = set.list;

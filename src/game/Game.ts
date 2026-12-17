@@ -389,6 +389,8 @@ export class Game {
       if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
     });
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
+    this.vegetation.warm();
+    for (const t of this.grass.mesh.children) t.visible = true;
     try {
       this.post.render(0);
       // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
