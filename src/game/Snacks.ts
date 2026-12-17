@@ -261,6 +261,9 @@ export class Snacks {
     this.loose = this.loose.filter((l) => l.life > 0);
   }
 
+  /** Everything that is held while eating, built now, so that `Game.prewarm` can draw it once behind the loading screen. */
+  warm(): THREE.Object3D[] { return [this.bananaItem().group, this.nutItem(), this.cupItem().group, this.lidItem()]; }
+
   private bananaItem(): Banana {
     if (this.banana) return this.banana;
     const group = new THREE.Group();

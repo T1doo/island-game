@@ -340,6 +340,12 @@ export class Game {
    */
   prewarm(): void {
     const undo: (() => void)[] = [];
+    // things that only enter the scene when they are used
+    const guests = new THREE.Group();
+    for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
+    guests.position.copy(this.player.pos);
+    this.scene.add(guests);
+    undo.push(() => { guests.clear(); this.scene.remove(guests); });
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -353,7 +359,23 @@ export class Game {
       if (o.frustumCulled) { o.frustumCulled = false; undo.push(() => { o.frustumCulled = true; }); }
     });
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
-    try { this.post.render(0); } finally { for (const fn of undo) fn(); }
+    try {
+      this.post.render(0);
+      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
+      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
+      // shadow caster is drawn once more with each side.
+      const casters = new Set<THREE.Material>();
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
+      });
+      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
+      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
+      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
+        for (const m of casters) m.shadowSide = side;
+        this.post.render(0);
+      }
+    } finally { for (const fn of undo) fn(); }
   }
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */
