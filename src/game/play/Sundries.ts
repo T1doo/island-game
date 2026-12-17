@@ -1,11 +1,11 @@
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
-import type { PlayCtx, Toy } from './kit';
+import type { PlayCtx, PointSpot, Toy } from './kit';
 
 export interface StallSpot { x: number; z: number; yaw: number; kind: 'fruit' | 'drinks' | 'fish' | 'grill' }
-export interface PointSpot { x: number; z: number }
 
 const WISHES = ['愿望已经沉到井底：今天会有好天气', '硬币闪了一下：也许下一竿就是大鱼', '井水轻轻响了一声：山顶的风景在等你', '愿望收到了：去敲一下半山亭的钟吧', '扑通一声：今晚的烟花会很好看', '井里传来回声：有些宝箱藏在水边'];
+const GRILL = ['刚烤好的鱼，外焦里嫩', '撒了海盐的烤鱼，真香', '烤鱼还烫嘴，慢点吃'];
 const NEWS = [
   '告示：林间空地新到一只热气球，登上吊篮就能看遍全岛',
   '告示：老栈桥、泻湖和海上浮台边都立了鱼竿，随手就能钓',
@@ -13,7 +13,7 @@ const NEWS = [
   '告示：半山亭旁新挂了一口铜钟，路过请撞一下',
   '告示：更衣小屋的门可以打开，里面有镜子能换装',
   '告示：天黑以后，沙滩上的烟花箱欢迎自取',
-  '告示：路边的石台可以叠石头，看谁叠得高',
+  '告示：路边的石堆可以接着往上叠，看谁叠得高',
 ];
 
 /**
@@ -24,6 +24,7 @@ export class Sundries implements Toy {
   private restock = new Map<StallSpot, number>();
   private wishes = 0;
   private news = 0;
+  private grills = 0;
   /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
   onDrink: () => boolean = () => false;
   /** set by the game: fruit handed over */
@@ -45,7 +46,7 @@ export class Sundries implements Toy {
       if (s.kind === 'fish') return { text: '看看今天的渔获', act: () => { face(); player.gesture('talk', 1.2); this.ctx.notify(this.catchLine() || '摊主说：栈桥尽头的鱼最大，浮漂一沉就提竿'); } };
       const wait = (this.restock.get(s) ?? 0) - time;
       if (wait > 0) return { text: s.kind === 'grill' ? '烤鱼还没熟' : '水果刚被拿完', act: () => this.ctx.notify(s.kind === 'grill' ? '再等一会儿，鱼还在烤' : '摊主正在补货，过一会儿再来') };
-      if (s.kind === 'grill') return { text: '拿一串烤鱼', act: () => { face(); player.gesture('take', 0.9); this.restock.set(s, time + 25); this.onFruit('banana', 2); this.ctx.notify('烤鱼 +2 · 按 2 吃掉'); } };
+      if (s.kind === 'grill') return { text: '尝一串烤鱼', act: () => { face(); player.gesture('eat', 2.4); this.restock.set(s, time + 25); this.ctx.audio.play('pop', { volume: 0.5 }); this.ctx.notify(GRILL[this.grills++ % GRILL.length]); } };
       const coconut = Math.floor(time / 7) % 2 === 0;
       return {
         text: coconut ? '拿一个椰子' : '拿一串香蕉', act: () => {

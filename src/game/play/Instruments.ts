@@ -62,7 +62,7 @@ export class Instruments implements Toy {
     }
     for (const d of this.drums) {
       const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), sx = d.x - fx * 0.75, sz = d.z - fz * 0.75;      // the player stands behind the drums
-      if (Math.hypot(sx - p.x, sz - p.z) > 1.3 || Math.abs(p.y - d.y) > 1.3) continue;
+      if (Math.hypot(d.x - p.x, d.z - p.z) > 1.9 || Math.abs(p.y - d.y) > 1.3) continue;
       if (this.playing?.set === d) continue;
       return {
         text: '打手鼓', act: () => {

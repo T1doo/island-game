@@ -107,6 +107,7 @@ export class Boats implements Toy {
     for (const b of this.boats) {
       const ridden = b === this.on;
       let row = 0, steer = 0, hard = false;
+      if (ridden && input?.hit('Space')) { this.leave(); continue; }       // the jump key gets out as well (the big button on a phone)
       if (ridden && input) {
         row = Math.max(-1, Math.min(1, input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY));
         steer = Math.max(-1, Math.min(1, input.axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + input.stickX));
@@ -148,7 +149,9 @@ export class Boats implements Toy {
       if (ridden) {
         // the rower sits on the middle thwart and moves with the hull
         const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
-        seat(pl, b.x + fx * SEAT_Z, b.y + SEAT_Y + b.pitch * SEAT_Z, b.z + fz * SEAT_Z, b.yaw, b.pitch, b.roll);
+        // chair pose: feet at the origin, hips behind and above it (see Player.sitOn)
+        const h = pl.character.height, lz = SEAT_Z + 0.2 * h;
+        seat(pl, b.x + fx * lz, b.y + SEAT_Y - 0.285 * h - b.pitch * lz, b.z + fz * lz, b.yaw, b.pitch, b.roll);
       } else {
         // left far from its mooring with nobody near: it drifts home
         const far = Math.hypot(b.x - b.home.x, b.z - b.home.z) > 12 && Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z) > 220;

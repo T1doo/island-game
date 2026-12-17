@@ -93,7 +93,11 @@ export class Swings implements Toy {
   private place(s: Swing): void {
     s.arm.rotation.set(-s.angle, s.yaw, 0, 'YXZ');
     if (s !== this.on) return;
-    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), out = Math.sin(s.angle) * s.len, drop = Math.cos(s.angle) * s.len;
-    seat(this.ctx.player, s.x + fx * out, s.pivotY - drop + 0.03, s.z + fz * out, s.yaw, -s.angle);
+    // the chair pose has its feet at the origin, the hips a little behind and above: put the thighs on the board,
+    // and turn the whole body about the bar with the ropes
+    const pl = this.ctx.player, h = pl.character.height, ly = -s.len + 0.02 - 0.285 * h, lz = 0.2 * h;
+    const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), sn = Math.sin(s.angle), cs = Math.cos(s.angle);
+    const out = -ly * sn + lz * cs, up = ly * cs + lz * sn;
+    seat(pl, s.x + fx * out, s.pivotY + up, s.z + fz * out, s.yaw, -s.angle);
   }
 }

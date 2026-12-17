@@ -25,6 +25,8 @@ export interface PlayCtx {
   hour: () => number;
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
+  /** height of the picture in pixels (for points that are sized by hand) */
+  viewHeight: () => number;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
 }
@@ -72,6 +74,17 @@ export class Models {
     }
     return g;
   }
+
+  /** Recolour a model that was spawned with `all`. */
+  tint(g: THREE.Group, tint: THREE.ColorRepresentation): void {
+    const color = new THREE.Color(tint);
+    for (const c of g.children) {
+      const im = c as THREE.InstancedMesh;
+      if (!im.isInstancedMesh) continue;
+      im.setColorAt(0, color);
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+  }
 }
 
 /** Small persistent store for records and counts (localStorage, one JSON object). */
@@ -111,5 +124,7 @@ export function seat(player: Player, x: number, y: number, z: number, yaw: numbe
   root.position.set(x, y, z);
   root.quaternion.setFromEuler(E.set(pitch, yaw, roll, 'YXZ'));
 }
+
+export interface PointSpot { x: number; z: number }
 
 export const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

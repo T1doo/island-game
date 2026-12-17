@@ -76,6 +76,11 @@ export class Fishing implements Toy {
     this.rod.visible = this.bobber.visible = this.line.visible = false;
     ctx.group.add(this.rod, this.bobber, this.line);
     ctx.player.character.attach(this.hand, 'handR');
+    for (const model of ['fishA', 'fishB', 'fishC']) {
+      const f = ctx.models.spawn(model, 0xffffff, true);
+      f.visible = false;
+      this.fish.set(model, f); ctx.group.add(f);
+    }
     for (const s of spots) {
       const stand = ctx.models.spawn('rodStand'), y = s.y ?? ctx.world.terrainAt(s.x, s.z);
       // the stand is set a step to the angler's left, its rod leaning out over the water
@@ -109,7 +114,7 @@ export class Fishing implements Toy {
 
   private start(s: FishingSpot): void {
     const pl = this.ctx.player;
-    pl.startPose('idle', { x: s.x, z: s.z, y: s.y, yaw: s.yaw });
+    pl.startPose('aim', { x: s.x, z: s.z, y: s.y, yaw: s.yaw });      // the aiming stance holds the rod up in the right hand
     this.spot = s;
     this.rod.visible = true;
     this.cast();
@@ -270,8 +275,9 @@ export class Fishing implements Toy {
     let roll = Math.random() * table.reduce((a, k) => a + k.weight, 0), kind = table[0];
     for (const k of table) { roll -= k.weight; if (roll <= 0) { kind = k; break; } }
     const cm = Math.round(kind.min + (kind.max - kind.min) * Math.random() ** 1.6);
-    let mesh = this.fish.get(kind.id);
-    if (!mesh) { mesh = ctx.models.spawn(kind.model, kind.tint, true); this.fish.set(kind.id, mesh); ctx.group.add(mesh); }
+    // one body per shape, built at the start; the species is its colour
+    const mesh = this.fish.get(kind.model)!;
+    ctx.models.tint(mesh, kind.tint);
     mesh.scale.setScalar(kind.scale * (0.8 + 0.4 * (cm - kind.min) / (kind.max - kind.min)));
     const total = st.add('fish.total'), first = st.get(`fish.n.${kind.id}`) === 0, best = st.get(`fish.best.${kind.id}`);
     st.add(`fish.n.${kind.id}`);
