@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#8fd6ee" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="海岛" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+    <title>海岛</title>
+    <meta name="description" content="一座可以自由探索的 3D 海岛" />
+    <script type="module" crossorigin src="./assets/index-BwxbwGr2.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DRrfpNPx.css">
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="hud"></div>
+    <div id="splash">
+      <div class="splash-inner">
+        <div class="splash-kicker">一座可以慢慢逛的小岛</div>
+        <h1>海岛</h1>
+        <p class="splash-sub">沙滩、椰林、雨林、瀑布和山顶，都等你去走走。</p>
+        <div class="load-track"><div id="load-bar"></div></div>
+        <div id="load-label">正在加载…</div>
+        <button id="start-btn" disabled>开始探索</button>
+        <div class="splash-keys">WASD 移动 · Shift 奔跑 · 空格 跳跃 · E 互动 · Tab 设置</div>
+      </div>
+    </div>
+  </body>
+</html>
