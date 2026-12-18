@@ -236,6 +236,9 @@ class K:
         self.cols.append([min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), cam])
 
     def seat(self, kind, x, y, z, yaw=0.0, label=None):
+        """Where someone can sit or lie. 'chair': the middle of the seat's FRONT EDGE at the height of its top (the game
+        puts the knees just past that edge, so the legs never go through a deep cushion). 'lounge': where the hips rest,
+        at the height of the surface. 'lie': the middle of the body on a bed. `yaw` is the way the sitter faces."""
         p = self._pt(x, y, z)
         m = self.stack[-1]
         f = m.to_3x3() @ Vector((math.sin(math.radians(yaw)), 0, math.cos(math.radians(yaw))))
