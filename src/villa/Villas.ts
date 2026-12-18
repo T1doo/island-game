@@ -15,6 +15,8 @@ interface PlayerLike {
   startPose(anim: string, o?: { x?: number; z?: number; y?: number; yaw?: number; duration?: number; align?: number }): void;
   gesture?(anim: string, seconds: number): void;
   state?: string; frozen?: boolean; busy?: boolean;
+  vel?: THREE.Vector3; dive?: number;
+  character?: { height: number };
 }
 interface InteractLike {
   providers: ((player: never, time: number) => VillaOffer | null | undefined | false)[];
@@ -22,6 +24,9 @@ interface InteractLike {
 }
 
 /** All villas: loading, lamps by time of day, doors, seats, camera clipping, and the sky reflected in their glass. */
+/** In the lounge pose the hips are 0.42 m above the origin and the underside of the body about 0.13 below them. */
+const LOUNGE_DROP = 0.29;
+
 export class Villas {
   readonly group = new THREE.Group();
   readonly villas: Villa[] = [];
@@ -30,12 +35,39 @@ export class Villas {
   private envScene: THREE.Scene | null = null;
   private envTarget: THREE.WebGLRenderTarget | null = null;
   private envHour = -99;
+  private envSky = [0, 0, 0, 0, 0, 0];
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
+  private tint = new THREE.Color();
+  /**
+   * The villas' lamps are baked into their walls and furniture, which leaves the player, pets and anything carried in
+   * the dark at night. This one light stands in for the lamps around the player: it hangs between the player and the
+   * camera and is as bright and as warm as the baked lamp light where the player is. It never leaves the scene (a
+   * light that comes and goes makes every shader recompile); away from lit rooms its intensity is 0.
+   */
+  readonly fill = new THREE.PointLight(0xffd9a8, 0, 6.5, 1.6);
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
 
+  private started: Promise<void>;
+
   constructor(private world: World | null, private tex: VillaTextures, private renderer: THREE.WebGLRenderer | null, private sites: VillaSite[] = VILLAS) {
-    void this.init();
+    this.group.add(this.fill);
+    this.started = this.init();
+  }
+
+  /**
+   * Loads the villa nearest to `pos` completely, so that the game's warm-up pass behind the loading screen compiles the
+   * villa shaders (all villas share them). The others still load when the player comes near. Gives up after `ms`.
+   */
+  async warm(pos: THREE.Vector3, ms = 25000): Promise<void> {
+    const load = (async () => {
+      await this.started;
+      let best: Villa | null = null, bd = Infinity;
+      for (const v of this.villas) { const d = Math.hypot(pos.x - v.site.x, pos.z - v.site.z); if (d < bd) { bd = d; best = v; } }
+      if (best) await best.loadFull();
+    })().catch((e) => console.warn('villa warm-up', e));
+    await Promise.race([load, new Promise((r) => setTimeout(r, ms))]);
   }
 
   private async init(): Promise<void> {
@@ -45,7 +77,7 @@ export class Villas {
         const v = new Villa(s, this.lib, this.world, this.tex);
         this.villas.push(v);
         this.group.add(v.group);
-        void v.loadBase().catch((e) => console.warn('villa', s.id, e));
+        v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
     } catch (e) { console.warn('villas', e); }
   }
@@ -55,6 +87,11 @@ export class Villas {
     interact.providers.push(() => this.provider(p));
     // the remote also works from the sofa
     interact.overlays.push((offer, hint) => {
+      if (p.state === 'swim') {          // in a pool: the way out, from anywhere along the edge
+        const out = this.poolExit(p);
+        if (out) offer(out.text, out.act);
+        return;
+      }
       if (p.state !== 'pose') return;
       const o = this.provider(p);
       if (!o) return;
@@ -63,13 +100,37 @@ export class Villas {
     });
   }
 
-  update(dt: number, player: THREE.Vector3, hour: number, time = 0): void {
-    let near = false;
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3): void {
+    let near = false, lamp = 0;
     for (const v of this.villas) {
       v.update(dt, player, hour, time);
-      if (v.ready && Math.hypot(player.x - v.site.x, player.z - v.site.z) < 300) near = true;
+      const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
+      if (v.ready && d < 300) near = true;
+      if (v.ready && d < 60 && lamp === 0) {
+        const l = v.local(player, this.tmp);
+        l.y += 1.1;
+        lamp = v.lampAt(l, this.tint) * v.light.uniforms.uLampOn.value;
+      }
     }
-    if (near && this.renderer && this.lib && Math.abs(hour - this.envHour) > 0.2) { this.envHour = hour; this.refreshEnv(); }
+    // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
+    const night = hour < 6.2 || hour > 17.9, f = this.fill;
+    const want = Math.min(lamp, 2.2) * (night ? 5.5 : 1.6);
+    f.intensity += (want - f.intensity) * (1 - Math.exp(-dt * 6));
+    if (f.intensity < 0.01) f.intensity = 0;
+    if (lamp > 0) f.color.lerp(this.tint, 1 - Math.exp(-dt * 6));
+    const side = this.tmp2.set(camera ? camera.x - player.x : 0, 0, camera ? camera.z - player.z : 0);
+    const sl = side.length();
+    if (sl > 0.01) side.multiplyScalar(Math.min(1.2, sl * 0.6) / sl);
+    f.position.set(player.x + side.x, player.y + 1.95, player.z + side.z);
+    // the reflected sky is drawn again only when its colours have moved noticeably (it costs a frame's worth of work)
+    if (near && this.renderer && this.lib) {
+      const z = G.uSkyZenith.value as THREE.Color, hz = G.uSkyHorizon.value as THREE.Color, s = this.envSky;
+      const moved = Math.abs(z.r - s[0]) + Math.abs(z.g - s[1]) + Math.abs(z.b - s[2]) + Math.abs(hz.r - s[3]) + Math.abs(hz.g - s[4]) + Math.abs(hz.b - s[5]);
+      if (this.envHour < -90 || moved > 0.12 || Math.abs(hour - this.envHour) > 2.5) {
+        this.envHour = hour; s[0] = z.r; s[1] = z.g; s[2] = z.b; s[3] = hz.r; s[4] = hz.g; s[5] = hz.b;
+        this.refreshEnv();
+      }
+    }
   }
 
   /** A small blurred picture of the current sky, for reflections. */
@@ -130,6 +191,7 @@ export class Villas {
       let best: VillaOffer | null = null, bestD = 1e9;
       const consider = (d: number, o: VillaOffer) => { if (d < bestD) { bestD = d; best = o; } };
       const seated = player.state === 'pose';
+      const inside = v.indoors(l), eye = this.tmp2.set(l.x, l.y + 1.45, l.z);
       for (const d of seated ? [] : v.doors) {
         const dy = l.y - d.data.y;
         if (dy < -0.6 || dy > 1.6) continue;
@@ -151,15 +213,38 @@ export class Villas {
           consider(dist - 0.3, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
-      for (const sc of v.screens) {          // the remote works from anywhere in the room, sitting or standing
-        if (Math.abs(l.y + 1.3 - sc.at.y) > 1.6) continue;
-        const dist = Math.hypot(l.x - sc.at.x, l.z - sc.at.z);
-        if (dist < 7.5) consider(dist + 3, this.tvOffer(v, sc));
+      for (const sc of inside ? v.screens : []) {          // the remote works in the set's own room, sitting or standing
+        const dy = sc.at.y - l.y;          // a set hangs 1.2 to 1.9 m above the floor of its room
+        if (dy < 0.7 || dy > 2.3) continue;
+        const dx = l.x - sc.at.x, dz = l.z - sc.at.z, dist = Math.hypot(dx, dz);
+        // in front of the picture, and no wall or floor in between
+        if (dist < 6.5 && dx * sc.n.x + dz * sc.n.z > dist * 0.2 && v.sees(eye, sc.at)) consider(dist + 3, this.tvOffer(v, sc));
       }
       if (best) return best;
     }
     return null;
   };
+
+  /** Out of the pool: offered to a swimmer within arm's reach of an edge that has a deck beside it. */
+  private poolExit(player: PlayerLike): VillaOffer | null {
+    for (const v of this.villas) {
+      if (!v.ready || Math.abs(player.pos.x - v.site.x) > 45 || Math.abs(player.pos.z - v.site.z) > 45) continue;
+      const l = v.local(player.pos, this.tmp), e = this.tmp2;
+      if (!v.poolExit(l, 1.25, e)) continue;
+      const rot = v.site.rot * Math.PI / 2, c = Math.cos(rot), n = Math.sin(rot);
+      const x = v.site.x + e.x * c + e.z * n, z = v.site.z - e.x * n + e.z * c, y = v.group.position.y + e.y;
+      return {
+        text: '上岸', act: () => {
+          player.yaw = Math.atan2(x - player.pos.x, z - player.pos.z);
+          player.pos.set(x, y, z);
+          player.vel?.set(0, 0, 0);
+          player.state = 'ground'; player.dive = 0;
+          this.onSound('splash');
+        },
+      };
+    }
+    return null;
+  }
 
   private tvOffer(v: Villa, sc: Screen): VillaOffer {
     const last = v.tvChannel >= TV_CHANNELS.length;
@@ -175,7 +260,17 @@ export class Villas {
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {
     const c = Math.cos(rot), n = Math.sin(rot);
-    const x = v.site.x + s.p[0] * c + s.p[2] * n, z = v.site.z - s.p[0] * n + s.p[2] * c, y = fy + s.p[1];
+    // the poses are made for a body 1.7 m tall and grow with it
+    const h = player.character?.height ?? 1.7, k = h / 1.7;
+    let lx = s.p[0], ly = s.p[1], lz = s.p[2];
+    if (s.k === 'chair') {
+      // `p` is the front edge of the seat. The pose's origin is at the feet, with the knees above it and the hips a
+      // third of a metre behind: feet just in front of the edge, so the shins hang down outside the cushion however
+      // deep the seat is; thighs on the seat, but the feet never below the floor
+      lx += Math.sin(s.r) * 0.075 * k; lz += Math.cos(s.r) * 0.075 * k;
+      ly = Math.max(s.p[1] - 0.285 * h, (s.f ?? -1e9) - 0.025);
+    } else if (s.k === 'lounge') ly = s.p[1] - LOUNGE_DROP * k;          // `p` is where the hips rest on the surface
+    const x = v.site.x + lx * c + lz * n, z = v.site.z - lx * n + lz * c, y = fy + ly;
     const yaw = s.r + rot + (s.k === 'lie' ? Math.PI : 0);          // lying down, the head goes where a sitter's back would be
     const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : 'chair';
     const text = s.label ?? (s.k === 'lie' ? '躺到床上' : s.k === 'lounge' ? '躺到躺椅上' : '坐下');

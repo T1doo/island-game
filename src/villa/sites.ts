@@ -22,6 +22,13 @@ export const VILLAS: VillaSite[] = [
     bare: [[-14, -9, 14, 7], [-17, 7, 17, 23.5], [-7.6, -12.5, -1.2, -9]],
     pits: [[-13.7, 11.8, 3.7, 22.2, 1.6]],
   },
+  {
+    // three storeys on the edge of the north-west cliffs; the pool terrace looks west over the sea
+    id: 'b', name: '崖顶别墅', x: -414, z: -180, rot: 3, pad: 52, floor: 0.42,
+    flat: [-16, -13.5, 16, 17.3], blend: 9,
+    bare: [[-11, -9, 11, 4], [-14, 4, 14, 16.5], [-10.4, -11.6, -4.6, -9]],
+    pits: [[-9.3, 10.9, 6.3, 16.5, 1.6]],
+  },
 ];
 
 const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
