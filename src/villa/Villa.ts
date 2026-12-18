@@ -187,6 +187,8 @@ export class Villa {
     return this.fullJob;
   }
   private fullJob: Promise<void> | null = null;
+  /** Prepares a freshly built model for drawing without a stall (Game.warm); set by the manager. */
+  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
   /** Set by whoever starts `loadBase`, so that `loadFull` can wait for it. */
   baseJob: Promise<void> | null = null;
 
@@ -266,6 +268,8 @@ export class Villa {
     this.full = root;
     this.full.visible = false;
     this.group.add(root);
+    // compiled and uploaded in the background while still hidden: shown cold, the house would stop the game for a second
+    if (this.warmer) await this.warmer(this.group).catch(() => {});
     this.ready = true;
   }
 

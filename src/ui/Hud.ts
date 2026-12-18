@@ -72,6 +72,7 @@ export class Hud {
   drawMini: ((g: CanvasRenderingContext2D, size: number, x: number, z: number, yaw: number) => void) | null = null;
   private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
   private noticeTimer = 0; private promptText = ''; private bagText = '';
+  private clockText = ''; private night: boolean | null = null;
 
   /** Brief message above the prompt, e.g. after picking something up. */
   notify(text: string): void {
@@ -87,9 +88,11 @@ export class Hud {
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
   update(dt: number, s: { clock: string; hour: number; zone: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
-    this.clockEl.textContent = s.clock + (s.fast ? ' ⏩' : '');
+    // (the page is only touched when something changes: writing the same text again still costs a layout)
+    const clock = s.clock + (s.fast ? ' ⏩' : '');
+    if (clock !== this.clockText) { this.clockText = clock; this.clockEl.textContent = clock; }
     const night = s.hour < 5.6 || s.hour > 18.6;
-    this.iconEl.className = night ? 'moon' : 'sun';
+    if (night !== this.night) { this.night = night; this.iconEl.className = night ? 'moon' : 'sun'; }
     if (s.zone !== this.lastZone) {
       this.lastZone = s.zone;
       this.zoneEl.textContent = s.zone;

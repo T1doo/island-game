@@ -50,6 +50,8 @@ export interface FoliageOpts {
   tint?: THREE.ColorRepresentation;
   map?: THREE.Texture;
   fadeFar?: number;
+  /** the same distance as a uniform shared with whoever changes it (the draw distance setting) */
+  fade?: THREE.IUniform<number>;
   windAmp?: number;
   rockTex?: THREE.Texture;
   /** tiling bark albedo / normal (+roughness in blue) for kind 'bark', mapped from two sides */
@@ -91,7 +93,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     });
   if (textured && o.src?.normalScale) mat.normalScale.copy(o.src.normalScale);
   const uniforms: Record<string, THREE.IUniform> = {
-    ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
+    ...WIND_UNIFORMS(), uFadeFar: o.fade ?? { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
     tRock: { value: o.rockTex ?? null }, tRockN: { value: o.rockNormal ?? null },
     tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
@@ -301,7 +303,7 @@ export function makeDepthMaterial(o: FoliageOpts): THREE.MeshDepthMaterial {
     alphaTest: cut ? 0.42 : 0,
     side: cut || o.kind === 'frond' ? THREE.DoubleSide : THREE.FrontSide,
   });
-  const uniforms: Record<string, THREE.IUniform> = { ...WIND_UNIFORMS(), uFadeFar: { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 } };
+  const uniforms: Record<string, THREE.IUniform> = { ...WIND_UNIFORMS(), uFadeFar: o.fade ?? { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 } };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader

@@ -24,7 +24,8 @@ export const glowLevel = { value: 1 };
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
  *   glow               unlit lamp or flame
  *   rock, tri-*        tiling rock or photographed planks / bamboo / thatch
- * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart.
+ * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
+ * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
  */
 export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>): DressMaterial {
   const key = part.key;
@@ -66,7 +67,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
-  const o: FoliageOpts = { kind: 'solid', windAmp: 0 };
+  const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut') };
   const mat = makePropMaterial(o) as THREE.MeshStandardMaterial;
   if (kind === 'paint') mat.roughness = 0.78;
   return { mat, depth: makeDepthMaterial(o), shadow: true, tinted: kind === 'paint' };

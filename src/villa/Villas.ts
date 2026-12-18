@@ -46,6 +46,8 @@ export class Villas {
    * light that comes and goes makes every shader recompile); away from lit rooms its intensity is 0.
    */
   readonly fill = new THREE.PointLight(0xffd9a8, 0, 6.5, 1.6);
+  /** Game.warm: gets a model loaded during play ready to be shown without a stall. */
+  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
 
@@ -77,6 +79,7 @@ export class Villas {
         const v = new Villa(s, this.lib, this.world, this.tex);
         this.villas.push(v);
         this.group.add(v.group);
+        v.warmer = (o) => this.warmer ? this.warmer(o) : Promise.resolve();
         v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
     } catch (e) { console.warn('villas', e); }
