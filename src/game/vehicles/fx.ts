@@ -55,7 +55,7 @@ export class Puffs {
     });
     this.points = new THREE.Points(this.geo, mat);
     this.points.frustumCulled = false;
-    this.points.renderOrder = 6;
+    this.points.renderOrder = 12;
     this.points.name = 'vehicle-puffs';
   }
 
@@ -154,7 +154,7 @@ export class Wake {
     });
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 4;
+    this.mesh.renderOrder = 11;      // after the sea (10), which would paint over it
     this.mesh.name = 'boat-wake';
     this.geo.setDrawRange(0, 0);
   }
@@ -217,7 +217,7 @@ export function rotorDisc(radius: number, hub: number): THREE.Mesh {
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 5;
+  mesh.renderOrder = 13;
   mesh.name = 'rotor-disc';
   return mesh;
 }
