@@ -246,6 +246,7 @@ export class Sites {
       this.route.openRail(x + TOWER_GANGWAY.x, z + TOWER_GANGWAY.z, 1.6);
       this.rests.push({ x: x + 2.35, y: y + TOWER_DECK + 0.45, z: z - 2.0, yaw: -Math.PI / 2, pose: 'chair', text: '坐下歇歇脚', r: 1.1 });
     }
+    this.route.openRail(93.9, -149.2, 1.45);          // the porch of 栖云小筑 (src/villa/publicSites.ts)
     // the wood store of the tent at the edge of the clearing
     this.put('woodpile', -89.9, 123.3, 0.5, { solid: 'low' }, 1.2);
     this.put('logBench', -88.8, 116.2, 2.05, { solid: 'low' }, 1.5);

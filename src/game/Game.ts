@@ -50,7 +50,7 @@ import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { settleLagoonHouse } from '../villa/lagoon';
-import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
+import { applyVillaPads, clearVillaPads, pavedGround } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
@@ -354,7 +354,7 @@ export class Game {
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedRounds()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
@@ -669,6 +669,7 @@ export class Game {
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
+      this.play.pool.onEntry = (how) => this.npcs.judge(how);
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
