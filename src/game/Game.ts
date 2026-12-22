@@ -48,6 +48,8 @@ import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
+import { Crowns } from './build/Crowns';
+import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
 import { NorthFace } from '../world/NorthFace';
@@ -193,6 +195,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
+    if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
@@ -316,7 +319,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => (this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.cave.under.clipCamera(o, d, this.sail.clip(o, d, this.world.clipBoom(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))))));
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.world.clipBoom(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max)))));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
     // ordering and eating at the tables of the restaurant, the café and the bars
@@ -437,6 +440,8 @@ export class Game {
         onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
+        crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
+        kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
       this.scene.add(this.build.group);
       this.interact.providers.unshift((pl) => this.build.offer(pl));

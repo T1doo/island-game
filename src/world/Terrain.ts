@@ -135,6 +135,7 @@ export class Terrain {
           uniform highp sampler2DArray tLayN;
           uniform sampler2D tCaustics;
           #ifdef CAVE_HOLE
+          float gMouth = 0.0;
           uniform highp sampler3D uHoleVol;
           uniform vec3 uHoleOrigin;
           uniform vec3 uHoleSize;
@@ -203,7 +204,13 @@ export class Terrain {
           {
             // a cave mouth: nothing is drawn where the ground lies inside the passage (a tenth of a metre in)
             vec3 hq = (vWPos - uHoleOrigin) / uHoleSize;
-            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) discard;
+            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) {
+              // Far off, the passage behind the mouth is not drawn: there the opening is filled with its darkness instead
+              // of being left open to the sky behind the island. It changes over grain by grain.
+              float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+              if (distance(cameraPosition, vWPos) < mix(72.0, 98.0, grain)) discard;
+              gMouth = 1.0;
+            }
           }
           #endif
           vec2 muv = mapUv(vWPos.xz);
@@ -338,6 +345,7 @@ export class Terrain {
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
           gRough = mix(gRough, 0.22, gWet * sandy * 0.85 * (1.0 - sub));
+          ${hole ? 'if (gMouth > 0.5) { diffuseColor.rgb = vec3(0.014, 0.010, 0.007); gRough = 1.0; }' : ''}
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
         .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -346,7 +354,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v9-hole' : 'terrain-v9');
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v10-hole' : 'terrain-v10');
     return mat;
   }
 
