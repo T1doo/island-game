@@ -328,13 +328,29 @@ varying vec2 vUv;
 attribute vec4 aStuff;
 varying vec4 vStuff;
 #endif
-attribute vec3 aLit;
+#ifdef MANY
+attribute vec4 iAt;           // where, and which way it looks
+attribute vec4 iAmb;          // the light there: all of it, the strongest single one, where that comes from; and the sky
+attribute vec3 iKey;
+attribute vec3 iDir;
+#else
+attribute vec4 aLit;
+#endif
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vLight;
+varying float vSky;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz; vN = normal; vLight = aLit;
+  #ifdef MANY
+    float c = cos(iAt.w), s = sin(iAt.w);
+    mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+    vec4 w = vec4(turn * position + iAt.xyz, 1.0);
+    vW = w.xyz; vN = turn * normal; vSky = iAmb.a;
+    vLight = (iAmb.rgb - iKey) * 0.45 + iKey * (0.3 + 0.7 * max(dot(vN, iDir), 0.0));
+  #else
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz; vN = normal; vLight = aLit.rgb; vSky = aLit.a;
+  #endif
   #ifdef LETTERS
     vUv = uv;
   #else
@@ -354,6 +370,7 @@ varying vec4 vStuff;
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vLight;
+varying float vSky;
 void main() {
   vec3 n = normalize(vN);
   #ifdef LETTERS
@@ -367,11 +384,11 @@ void main() {
     vec3 alb = vStuff.rgb * mix(1.0, 0.45 + 0.75 * a + 0.45 * b, vStuff.a);
   #endif
   vec3 light = mix(vec3(dot(vLight, vec3(0.3, 0.5, 0.2))), vLight, uTune.y) * uTune.x + 0.012;
-  light += lampLight(vW, n, 1.0);
+  light += uDayLight * vSky * (0.75 + 0.25 * n.y) + lampLight(vW, n, 1.0);
   vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
   float spec = pow(max(dot(n, normalize(V + Ld)), 0.0), 24.0) * clamp(1.0 - distance(uLampPos, vW) / 8.0, 0.0, 1.0);
   vec3 col = alb * light + uLampColor * spec * 0.03;
-  gl_FragColor = vec4(caveFog(col, vW, 0.0), 1.0);
+  gl_FragColor = vec4(caveFog(col, vW, vSky), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -474,8 +491,8 @@ export class Cave {
 
     this.buildMurals();
     this.buildForms(uniforms);
-    this.buildTorches();
-    this.buildSigns();
+    this.buildTorches(assets);
+    this.buildSigns(assets);
     this.buildCrystals();
     this.sleepers = new Sleepers(this.plan, this.field, this.lampUniforms, data.torches, (x, y, z) => { this.lightAt(x, y, z); return this.amb; }, GLSL_COMMON + LIT, this.lampUniforms);
     this.group.add(this.sleepers.group);
@@ -517,20 +534,40 @@ export class Cave {
 
   /** Props built in place, with the cave's light at each corner worked out once. */
   private addProp(g: THREE.BufferGeometry, text?: THREE.Texture): void {
-    const pos = g.attributes.position, nor = g.attributes.normal, lit = new Float32Array(pos.count * 3), c = this.tmpC;
+    const pos = g.attributes.position, nor = g.attributes.normal, lit = new Float32Array(pos.count * 4), c = this.tmpC;
     for (let i = 0; i < pos.count; i++) {
       const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
       this.lightAt(pos.getX(i) + nx * 0.05, pos.getY(i) + ny * 0.05, pos.getZ(i) + nz * 0.05);
       const ndl = 0.3 + 0.7 * Math.max(0, nx * this.keyDir.x + ny * this.keyDir.y + nz * this.keyDir.z);
       c.copy(this.amb).sub(this.key).multiplyScalar(0.45);
-      lit[i * 3] = c.r + this.key.r * ndl; lit[i * 3 + 1] = c.g + this.key.g * ndl; lit[i * 3 + 2] = c.b + this.key.b * ndl;
+      lit.set([c.r + this.key.r * ndl, c.g + this.key.g * ndl, c.b + this.key.b * ndl, this.skyAt(pos.getX(i), pos.getY(i), pos.getZ(i))], i * 4);
     }
-    g.setAttribute('aLit', new THREE.BufferAttribute(lit, 3));
+    g.setAttribute('aLit', new THREE.BufferAttribute(lit, 4));
     const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { ...allUniforms(), ...this.lampUniforms, ...(text ? { tText: { value: text } } : {}) }, vertexShader: PROP_VERT, fragmentShader: PROP_FRAG,
       defines: text ? { LETTERS: '' } : {}, polygonOffset: !!text, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     }));
     this.group.add(mesh);
+  }
+
+  private readonly skies = new Map<string, number>();
+  /** How much of the sky reaches a point near a mouth: what the bake found on the rock around it. */
+  private skyAt(x: number, y: number, z: number): number {
+    if (!this.mouths.some((m) => Math.abs(m.x - x) < 26 && Math.abs(m.y - y) < 26 && Math.abs(m.z - z) < 26)) return 0;
+    const S = 0.6, cx = Math.round(x / S), cy = Math.round(y / S), cz = Math.round(z / S), key = `${cx},${cy},${cz}`, known = this.skies.get(key);
+    if (known !== undefined) return known;
+    let sum = 0, all = 0;
+    for (const c of this.data.chunks) {
+      const u = this.data.unit, px = (cx * S - c.origin[0]) / u, py = (cy * S - c.origin[1]) / u, pz = (cz * S - c.origin[2]) / u, r = 1.5 / u, far = 16 / u + r;
+      if (px < -r || py < -r || pz < -r || px > far || py > far || pz > far) continue;
+      for (let i = 0; i < c.pos.length; i += 4) {
+        const d = (c.pos[i] - px) ** 2 + (c.pos[i + 1] - py) ** 2 + (c.pos[i + 2] - pz) ** 2;
+        if (d < r * r) { const w = 1 - d / (r * r); sum += (Math.max(0, c.nrm[i + 3]) / 127) * w; all += w; }
+      }
+    }
+    const sky = all ? sum / all : 0;
+    this.skies.set(key, sky);
+    return sky;
   }
 
   /** How the walls run behind the flows of stone, as pictures for their shader: eight flows to a row. */
@@ -576,10 +613,22 @@ export class Cave {
     }
   }
 
-  private buildTorches(): void {
+  private holders: { at: Float32Array; data: THREE.InstancedInterleavedBuffer; g: THREE.InstancedBufferGeometry; from: THREE.Vector3 } | null = null;
+  /** Only the torch holders near by are drawn; further off one sees the flame alone. */
+  private nearHolders(cam: THREE.Vector3): void {
+    const h = this.holders;
+    if (!h || h.from.distanceToSquared(cam) < 16) return;
+    h.from.copy(cam);
+    let n = 0;
+    for (let i = 0; i < h.at.length; i += 14) if ((h.at[i] - cam.x) ** 2 + (h.at[i + 1] - cam.y) ** 2 + (h.at[i + 2] - cam.z) ** 2 < 48 * 48) (h.data.array as Float32Array).set(h.at.subarray(i, i + 14), n++ * 14);
+    h.g.instanceCount = n;
+    h.data.needsUpdate = true;
+  }
+
+  private buildTorches(assets: GameAssets): void {
     const T = this.data.torches, n = T.length / 5;
     if (!n) return;
-    const model = props.torch(), holders: THREE.BufferGeometry[] = [];
+    const at = new Float32Array(n * 14);
     // flame and glow: two upright cards per torch
     const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, 0.5, 0);
     const fg = new THREE.InstancedBufferGeometry();
@@ -588,7 +637,9 @@ export class Cave {
     const base = new Float32Array(n * 2 * 3), info = new Float32Array(n * 2 * 4);
     for (let i = 0; i < n; i++) {
       const o = i * 5, nx = T[o + 3], nz = T[o + 4];
-      holders.push(model.clone().rotateY(Math.atan2(nx, nz)).translate(T[o] - nx * 0.05, T[o + 1], T[o + 2] - nz * 0.05));
+      // lit from the air in front of it
+      this.lightAt(T[o] + nx * 0.25, T[o + 1] + 0.2, T[o + 2] + nz * 0.25);
+      at.set([T[o] - nx * 0.05, T[o + 1], T[o + 2] - nz * 0.05, Math.atan2(nx, nz), ...this.amb.toArray(), this.skyAt(T[o], T[o + 1], T[o + 2]), ...this.key.toArray(), ...this.keyDir.toArray()], i * 14);
       const fx = T[o] + nx * 0.4, fy = T[o + 1] + 0.56, fz = T[o + 2] + nz * 0.4, seed = (i * 0.618) % 1;
       base.set([fx, fy, fz, fx, fy + 0.12, fz], i * 6);
       info.set([seed, 0.36, 0.66, 0, seed, 1.7, 1.7, 1], i * 8);
@@ -645,7 +696,14 @@ export class Cave {
     flames.frustumCulled = false;
     flames.renderOrder = 4;
     this.group.add(flames, fx.embers(tips));
-    this.addProp(mergeGeometries(holders)!);
+    const src = props.model(assets, 'caveTorch', true), g = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(new Float32Array(at.length), 14).setUsage(THREE.DynamicDrawUsage);
+    g.index = src.index; for (const k of ['position', 'normal', 'aStuff']) g.setAttribute(k, src.getAttribute(k));
+    [['iAt', 4, 0], ['iAmb', 4, 4], ['iKey', 3, 8], ['iDir', 3, 11]].forEach(([k, size, from]) => g.setAttribute(k as string, new THREE.InterleavedBufferAttribute(data, size as number, from as number)));
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...allUniforms(), ...this.lampUniforms }, vertexShader: PROP_VERT, fragmentShader: PROP_FRAG, defines: { MANY: '' } }));
+    mesh.frustumCulled = false;
+    g.instanceCount = 0;
+    this.group.add(mesh);
+    this.holders = { at, data, g, from: new THREE.Vector3(1e6, 0, 0) };
   }
 
   /** Crystals large and small: dark and deep at the root, gathering light towards the tip, with veils and flaws inside. */
@@ -987,8 +1045,9 @@ export class Cave {
 
   /** Signposts where the passages meet, set against the wall that is farthest from any way on. */
   readonly signsAt: { x: number; y: number; z: number; jx: number; jz: number }[] = [];
-  private buildSigns(): void {
+  private buildSigns(assets: GameAssets): void {
     const texts = [...new Set(this.plan.signs.flatMap((s) => s.boards.map((b) => b.text)))], posts: THREE.BufferGeometry[] = [], letters: THREE.BufferGeometry[] = [];
+    const post = props.model(assets, 'cavePost'), arm = props.model(assets, 'caveArm');
     const cv = document.createElement('canvas'), H = 64;
     cv.width = 300; cv.height = texts.length * H;
     const g = cv.getContext('2d')!;
@@ -1019,7 +1078,7 @@ export class Cave {
         if (score > best.score) best = { score, x: s.x + c * d, z: s.z + t * d };
       }
       const y = this.field.floorBelow(best.x, s.y + 1.2, best.z, 4);
-      posts.push(props.signpost(best.x, y, best.z, dirs, texts.length, letters));
+      posts.push(props.signpost(post, arm, best.x, y, best.z, dirs, texts.length, letters));
       this.field.addSolid({ kind: 'rod', x: best.x, y, z: best.z, r: 0.1, h: 0, to: [best.x, y + 1.9, best.z] });
       this.signsAt.push({ x: best.x, y, z: best.z, jx: s.x, jz: s.z });
     }
@@ -1076,6 +1135,7 @@ export class Cave {
     if (show) {
       for (const c of this.chunks) c.mesh.visible = c.centre.distanceTo(cam) < DRAW + c.radius;
       this.forms.update(camera);
+      this.nearHolders(cam);
     }
 
     // the firefly: at the shoulder, wandering a little

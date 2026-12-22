@@ -12,3 +12,6 @@ export const SEATS = {
   dinghy: { dog: [0, 0.35, 0.42, 0], cat: [0.12, 0.59, 1.5, 0] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },
 } satisfies Record<string, Record<'dog' | 'cat', [number, number, number, number]>>;
+
+/** On the bonnet of the car: x, y, z, turn, and how far it slopes down to the front. */
+export const BONNET = [0.08, 1.135, 1.12, 1.15, 0.075] as const;

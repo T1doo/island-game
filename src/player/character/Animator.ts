@@ -192,6 +192,11 @@ export class Animator {
 
   get danceName(): string { return DANCES[this.danceIndex].name; }
   get danceClip(): string { return DANCES[this.danceIndex].clip; }
+  /** Beats into the current round of the dance, and how many there are to the round; null when nobody dances. */
+  get danceBeat(): { at: number; round: number } | null {
+    const d = DANCES[this.danceIndex], a = this.actions.get(d.clip);
+    return a && a.isRunning() && a.getEffectiveWeight() > 0.3 ? { at: (a.time - d.beat[1]) / d.beat[0], round: a.getClip().duration / d.beat[0] } : null;
+  }
   /** Hands or back on the ground, head down now and then. */
   get danceOnFloor(): boolean { return !!DANCES[this.danceIndex].floor; }
 

@@ -20,10 +20,9 @@ export interface BuildCtx {
   world: World; player: Player; audio: AudioSystem; models: Models; camera: THREE.PerspectiveCamera;
   notify: (text: string) => void;
   camYaw: () => number;
-  setHour: (h: number) => void;
   hour: () => number;
   /** the mirror and the kitchen use what the rest of the island uses */
-  onMirror: () => void; onDrink: () => void;
+  onMirror: () => void; onDrink: () => void; onBed: () => void;
   /** the merchant's furniture: what has been traded for */
   owned: (k: TradeKind) => boolean;
   synth: Synth;
@@ -74,7 +73,6 @@ export class Build {
   private ghost: Ghost;
   private ground: Ground;
   private ui: BuildUi;
-  private night = document.createElement('div');
   private tab = 0;
   private picks = TABS.map(() => 0);
   private looks: Record<string, number> = {};
@@ -87,8 +85,6 @@ export class Build {
   private aim: Aim | null = null;
   private itemAt = { key: '', x: 0, z: 0, y: 0, why: null as string | null, tick: 0 };
   private pullAt: { target: Piece | Item | null; version: number; aim: Aim | null } = { target: null, version: -1, aim: null };
-  private bed: Item | null = null;
-  private sleeping = 0;
   private dir = new THREE.Vector3();
   private page = 0;
   private curios: Curios;
@@ -107,8 +103,6 @@ export class Build {
     this.ui.onTab = (n) => { this.tab = n; this.turn = 0; this.pulling = false; this.click(); };
     this.ui.onPick = (n) => { this.picks[this.tab] = n; this.turn = 0; this.pulling = false; this.click(); };
     this.ui.onLook = (n) => { this.setLook(n); this.click(); };
-    this.night.className = 'bd-night';
-    document.body.append(this.night);
     {
       const y = ctx.world.terrainAt(BENCH.x, BENCH.z), g = ctx.models.spawn('bBench'), hull = this.view.hullOf('bBench');
       g.position.set(BENCH.x, y, BENCH.z); g.rotation.y = BENCH.yaw;
@@ -191,13 +185,6 @@ export class Build {
     const { camera, player } = this.ctx;
     this.work(dt);
     if (this.saved.news && time > 4) { this.ctx.notify(this.saved.news); this.saved.news = ''; }
-    if (this.sleeping > 0) {
-      const was = this.sleeping;
-      this.sleeping -= dt;
-      if (was > 1.2 && this.sleeping <= 1.2) { this.ctx.setHour(6.6); this.night.classList.remove('on'); }
-      if (this.sleeping <= 0) this.ctx.notify('天亮了，睡得真好');
-    }
-    if (this.bed && player.posing !== 'lie') this.bed = null;
     this.view.update(dt, time, camera.position, this.ctx.hour(), this.ctx.player);
     this.curios.update(dt, this.plan.items);
     if (this.active || this.plan.pieces.length) this.view.warmHull();
@@ -584,7 +571,7 @@ export class Build {
     switch (t.k) {
       case 'chair': return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
       case 'armchair': return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
-      case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.bed = t; } };
+      case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.ctx.onBed(); } };
       case 'lamp': return { text: t.on === false ? '开灯' : '关灯', at: { x: t.x, y: t.y + 1.15, z: t.z }, act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
       case 'dresser': return { text: '照镜子换装', act: () => this.ctx.onMirror() };
       case 'kitchen': return { text: '倒一杯果汁', act: () => this.ctx.onDrink() };
@@ -592,12 +579,5 @@ export class Build {
       case 'plant': return { text: '浇浇水', at: { x: t.x, y: t.y + 0.55, z: t.z }, act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
       default: return this.curios.use(t, player);
     }
-  }
-
-  /** Lying in one's own bed: sleep until morning. */
-  overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
-    if (!this.bed || this.sleeping > 0) return;
-    offer('睡到天亮', () => { this.sleeping = 2.6; this.night.classList.add('on'); });
-    hint('躺在自己的床上 · 按移动键起身');
   }
 }
