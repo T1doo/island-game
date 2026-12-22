@@ -54,6 +54,7 @@ export class Talk {
     this.panel = new TalkPanel(host.touch, LIMITS.playerChars);
     if (host.persist) { try { this.memory = { ...this.memory, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { /* starts afresh */ } }
     this.panel.onPage = (mark, line) => { const n = this.npc; if (!n) return 0; if (mark) n.gesticulate(mark); return host.npcs.speak(n, line); };
+    this.panel.ready = (line) => !this.npc || host.npcs.voices.atHand(this.npc.def.id, line);
     this.panel.onSay = (text) => this.ask(text);
     this.panel.onLeave = () => this.end();
     host.npcs.onTalk = (n) => this.start(n);

@@ -309,7 +309,7 @@ export class Islanders {
   private smallTalk(dt: number): void {
     const { player } = this.host;
     this.hush -= dt;
-    for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
+    for (const [n, s] of this.says) { if (!this.voices.waits(n.def.id)) s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
     if (this.chat) this.goOn(dt);
     else if (!this.quiet && this.hush <= 0) {
       this.hush = 0.5;
@@ -370,6 +370,7 @@ export class Islanders {
   private goOn(dt: number): void {
     const c = this.chat!;
     if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
+    if (c.at >= 0 && this.voices.waits(c.what.who[c.what.lines[c.at].by])) return;
     c.left -= dt;
     if (c.left > 0) return;
     const to = c.what.lines[c.at + 1];
