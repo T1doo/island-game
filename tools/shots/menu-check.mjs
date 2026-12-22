@@ -21,6 +21,8 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  $
 const ev = (fn, ...a) => page.evaluate(fn, ...a);
 const open = (id) => ev((id) => window.__game.menu.open(id), id);
 const click = (sel, n = 0) => ev((sel, n) => { const e = document.querySelectorAll(sel)[n]; if (!e) throw new Error('no ' + sel + ' #' + n); e.click(); }, sel, n);
+// (tiles of the bag are found by their name: shelves get longer)
+const tile = (name) => ev((name) => { const e = [...document.querySelectorAll('.bag-tile')].find((t) => t.querySelector('.bag-tile-name')?.textContent === name); if (!e) throw new Error('no tile ' + name); e.click(); }, name);
 const slide = (n, v) => ev((n, v) => { const e = document.querySelectorAll('.menu-body input[type=range]')[n]; e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, n, v);
 const S = () => ev(() => ({ ...window.__game.settings.data }));
 const rowOf = (label) => `[data-row="${label}"]`;
@@ -45,6 +47,11 @@ await inRow('一天有多长', '.seg button', 3); check('time stands still', (aw
 await inRow('一天有多长', '.seg button', 1);
 await inRow('现在想看', '.sky-pick', 3); check('jump to the night sky', Math.abs(await ev(() => window.__game.sky.time) - 22) < 0.2);
 await inRow('现在想看', '.sky-pick', 1); check('jump to noon', Math.abs(await ev(() => window.__game.sky.time) - 12) < 0.2);
+const sky = () => ev(() => [window.__game.weather.kind, window.__game.weather.mode, [...document.querySelectorAll('.menu-body .menu-row')].find((r) => r.textContent.includes('想看点别的')).querySelector('.menu-note').textContent]);
+await inRow('岛上的天气', '.seg button', 1); await step(); check('always fine', (await sky())[1] === 'clear' && (await S()).weather === 'clear');
+await inRow('想看点别的', '.menu-button'); check('another weather, at once', (await sky())[0] === 'shower' && (await sky())[2].includes('阵雨'), (await sky()).join(' '));
+await inRow('岛上的天气', '.seg button', 0); await step(); check('weather by itself again', (await sky())[1] === 'auto');
+await ev(() => { const w = window.__game.weather; w.ask('clear', 1); w.settle(); });
 await ev(() => { const g = window.__game; g.player.teleport(g.player.pos.x + 30, g.player.pos.z - 40); });
 const far = await ev(() => [window.__game.player.pos.x, window.__game.player.pos.z]);
 await inRow('卡住了？', '.menu-button'); const home = await ev(() => [window.__game.player.pos.x, window.__game.player.pos.z]);
@@ -83,15 +90,15 @@ const inv = () => ev(() => { const i = window.__game.inventory; return { worn: [
 check('bag shows tools and decorations', await ev(() => document.querySelectorAll('.bag-tile:not(.blank):not(.locked)').length) >= 13);
 const pals = () => ev(() => ['parrot', 'dog', 'cat'].map((id) => (id === 'parrot' ? window.__game.inventory.isWorn('parrot') : window.__game.fauna.along(id))).join());
 for (const [n, want] of [[2, 'true,true,false'], [0, 'false,true,false'], [2, 'false,true,true'], [0, 'true,true,true']]) { await click('.menu-body .pal .switch', n); check('companion switch ' + n, (await pals()) === want, await pals()); }
-await click('.bag-tile:not(.blank)', 2);
+await tile('滑翔伞');
 check('picking a tile shows its card', await ev(() => document.querySelector('.bag-detail .bag-name').textContent.includes('滑翔伞')));
-await click('.bag-tile:not(.blank)', 7);
+await tile('船长帽');
 const before = (await inv()).worn.length;
 await click('.bag-detail .menu-button'); let w = await inv();
 check('wear from the card', w.worn.includes('hatPirate'), w.worn.join(','));
-await click('.bag-tile:not(.blank)', 7); w = await inv();
+await tile('船长帽'); w = await inv();
 check('second tap takes it off', !w.worn.includes('hatPirate') && w.worn.length === before, w.worn.join(','));
-await click('.bag-tile:not(.blank)', 11); await click('.bag-tile:not(.blank)', 11); w = await inv();
+await tile('飞行员墨镜'); await tile('飞行员墨镜'); w = await inv();
 check('second tap puts one on', w.worn.includes('shades'), w.worn.join(','));
 check('the jetpack is there from the start, with no switch for it', (await inv()).jet === true && await ev(() => { window.__rows(); return !document.querySelector('.menu-body [data-row="飞行模式"]'); }));
 await ev(() => window.__rows()); await click('.menu-body [data-row="从头再来"] .menu-button');

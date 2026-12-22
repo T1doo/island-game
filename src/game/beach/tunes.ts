@@ -5,7 +5,7 @@ import type { Note } from '../play/Synth';
  * Melodies are eighth notes, one character each: digits and letters are steps of the scale from the tonic up, `.` rests,
  * `-` holds the note before it.
  */
-interface Tune { name: string; bpm: number; root: number; scale: number[]; chords: number[][]; lead: string[]; style: 'reggae' | 'hula' | 'night' }
+export interface Tune { name: string; bpm: number; root: number; scale: number[]; chords: number[][]; lead: string[]; style: 'reggae' | 'hula' | 'night' }
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
 export const TUNES: Tune[] = [

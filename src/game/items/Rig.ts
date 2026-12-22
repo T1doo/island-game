@@ -55,6 +55,10 @@ const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number
   shades: { where: 'head', pos: [0, 0.092, 0.094] },
   eyepatch: { where: 'head', pos: [0, 0.092, 0] },
   flower: { where: 'head', pos: [0.084, 0.095, 0.012] },
+  hatDouli: { where: 'head', pos: [0, 0.165, 0.004], rot: [-0.12, 0, 0], scale: 1.09 },
+  scarfIndigo: { where: 'back', pos: [0, 0.165, 0.0] },
+  glassesRound: { where: 'head', pos: [0, 0.092, 0.107] },
+  pinCamellia: { where: 'head', pos: [0.084, 0.095, 0.012] },
 };
 
 const HAND = new THREE.Vector3(), THUMB = new THREE.Vector3(), FINGERS = new THREE.Vector3(), UP = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4();

@@ -140,6 +140,25 @@ export class Synth {
     this.hush(x, y, z, 25, 3.5);
   }
 
+  /** A great breath, far out on the water: a rush of air that opens and falls, with a hollow note in it. */
+  blow(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.5, 150, 1300);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.34, 0.5, 'bandpass', 950, 0.6, 1900);
+    this.burst(a.ctx, a.out, a.t + 0.08, 0.5, 1.9, 'bandpass', 1500, 0.5, 340);
+    this.burst(a.ctx, a.out, a.t + 0.05, 0.3, 1.2, 'lowpass', 420, 0.8, 160);
+    this.tone(a.ctx, a.out, a.t + 0.06, 132, 0.05, 1.1, 'sine', 92, 0.12);
+    this.burst(a.ctx, a.out, a.t + 2.3, 0.07, 1.1, 'bandpass', 520, 0.9, 900);        // and in again
+  }
+  /** Something heavy and flat comes down on the sea, far away. */
+  slap(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.5, 150, 1300);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.55, 0.32, 'lowpass', 700, 0.7, 140);
+    this.burst(a.ctx, a.out, a.t + 0.05, 0.2, 1.5, 'bandpass', 1300, 0.5, 600);
+    this.tone(a.ctx, a.out, a.t, 74, 0.3, 0.4, 'sine', 40);
+  }
+
   /** A bowstring let go. */
   twang(x: number, y: number, z: number, volume = 1): void {
     const a = this.at(x, y, z, 0.42 * volume, 4, 45);
@@ -241,6 +260,16 @@ export class Synth {
     this.audio.playAt('burner', x, y, z, 0.55, 8, 160, Math.min(1.3, Math.max(0.8, 1.25 / seconds)));
   }
 
+
+  /** A third of a second of fish skin over embers: a thin hiss with fat popping in it. `heat` 0 to 1, more for a drop in the fire. */
+  sizzle(x: number, y: number, z: number, heat: number): void {
+    const s = this.at(x, y, z, 0.5, 2, 16);
+    if (!s) return;
+    const { ctx, out, t } = s;
+    this.burst(ctx, out, t, 0.05 + 0.09 * heat, 0.5, 'bandpass', 5200 + Math.random() * 1500, 0.6, 4200);
+    this.burst(ctx, out, t + 0.05, 0.02 + 0.03 * heat, 0.42, 'highpass', 8200, 0.5);
+    for (let i = 0; i < 1 + heat * 4; i++) this.burst(ctx, out, t + Math.random() * 0.34, (0.06 + 0.2 * Math.random()) * heat, 0.012 + Math.random() * 0.02, 'bandpass', 1500 + Math.random() * 3800, 2.5);
+  }
 
   /** Water slapping a paddle and running off it (recorded strokes). */
   swash(x: number, y: number, z: number, volume = 1): void {

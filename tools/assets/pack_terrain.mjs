@@ -1,7 +1,7 @@
 // Packs terrain PBR layers (Poly Haven, CC0) into two WebP files per layer:
 //   <slot>_c.webp  rgb = albedo (sRGB) with half-strength ambient occlusion folded in
 //   <slot>_n.webp  rg = normal xy (OpenGL), b = height
-// Run: node tools/assets/pack_terrain.mjs   → public/textures/terrain/
+// Run: node tools/assets/pack_terrain.mjs [layer …]   → public/textures/terrain/
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -18,9 +18,10 @@ export const TERRAIN_LAYERS = [
   { slot: 'litter', src: 'ph', id: 'brown_mud_leaves_01' },
   { slot: 'dirt', src: 'ph', id: 'forest_ground_04' },
   { slot: 'cliff', src: 'ph', id: 'rock_face_03' },
-  { slot: 'summit', src: 'ph', id: 'rock_08' },
+  { slot: 'summit', src: 'ph', id: 'marble_cliff_05' },
   { slot: 'moss', src: 'ph', id: 'mossy_rock' },
   { slot: 'pebbles', src: 'ph', id: 'river_small_rocks' },
+  { slot: 'crag', src: 'ph', id: 'marble_cliff_03' },      // the build of whole cliffs: laid over the rock at 40 m and more
 ];
 const SIZE = 1024;
 const OUT = path.resolve('public/textures/terrain');
@@ -34,7 +35,9 @@ const raw = async (file, channels) => {
 if (import.meta.url === `file://${process.argv[1]}`) {
   fs.mkdirSync(OUT, { recursive: true });
   const meta = {};
+  const only = process.argv.slice(2);          // names of the layers to make; none = all
   for (const { slot, src, id } of TERRAIN_LAYERS) {
+    if (only.length && !only.includes(slot)) continue;
     let diff, nor, arm, disp;
     if (src === 'ph') {
       const f = await phTexture(id, '1k', ['diff', 'nor_gl', 'arm', 'disp']);

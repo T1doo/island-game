@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { lampLit } from './lamps';
+import { ROCK_TONE } from './rockTone';
 import { G, pickUniforms } from './globals';
+import { wetProp } from './wet';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -67,6 +69,8 @@ export interface FoliageOpts {
   rockNormal?: THREE.Texture;
   /** `rock`: pale limestone, the picture turned on its side so that its layers run down the walls as flutes and stains */
   lime?: boolean;
+  /** `rock`: the living rock of the mountain, for crags that are models (the islands off the bay): the terrain's layers of photographs */
+  crag?: { color: THREE.IUniform; normal: THREE.IUniform };
   /** terrain layer array: scanned rocks standing on the island take the mountain's own rock colour (see the tex-rock block) */
   terrainLayers?: THREE.Texture;
   /** how far up a bedded rock the ground creeps, in metres */
@@ -114,6 +118,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
   if (o.kind === 'tri-stone') Object.assign(uniforms, pickUniforms('uAuxTex', 'uWorldSize'));
   if (bedded) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: { value: o.terrainLayers }, uSkirt: { value: o.skirt ?? 0.3 } });
+  if (o.crag) Object.assign(uniforms, { tLayC: o.crag.color, tLayN: o.crag.normal });
   const cutLeaves = o.kind === 'leaf' || o.kind === 'tex-leaf';
   if (cutLeaves) mat.alphaToCoverage = true;       // with multisampling the edge of a leaf is a line, not a staircase
   mat.onBeforeCompile = (shader) => {
@@ -142,7 +147,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         vec3 gRockN;
         ${cutaway ? 'uniform vec3 uFocus;' : ''}
         ${o.kind === 'tri-stone' ? 'uniform sampler2D uAuxTex; uniform float uWorldSize;' : ''}
-        ${bedded ? 'uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
+        ${bedded ? ROCK_TONE + ' uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
     if (bedded) {
       // A scanned boulder on the island is the same stone as the mountain it lies on: it keeps the scan's shape,
       // cracks and light-and-dark, but takes the terrain's rock colour, grows moss on its top where the terrain
@@ -155,11 +160,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 macro = texture2D(uNoiseTex, vWPos2.xz * 0.0031).rgb;
           vec3 macro2 = texture2D(uNoiseTex, vWPos2.xz * 0.021 + 0.37).rgb;
           vec3 fine = texture2D(uNoiseTex, vWPos2.xz * 0.19 + vWPos2.y * 0.07).rgb;
-          float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
-          float layer = mix(5.0, 6.0, summitF);
-          vec3 q = vWPos2 / mix(4.2, 3.4, summitF);
+          vec2 ob = vWPos2.xz + y * vec2(0.71, 0.53);
+          vec3 big = texture2D(uNoiseTex, ob * 0.0043 + 0.19).rgb, mid = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb;
+          float summitF = smoothstep(92.0, 150.0, y + (big.g - 0.5) * 60.0 + (mid.r - 0.5) * 30.0);
+          float layer = summitF > 0.5 ? 6.0 : 5.0;
+          vec3 q = vWPos2 / (summitF > 0.5 ? 7.5 : 4.2);
           vec3 tc = texture(tLayC, vec3(q.zy, layer)).rgb * w.x + texture(tLayC, vec3(q.xz, layer)).rgb * w.y + texture(tLayC, vec3(q.xy, layer)).rgb * w.z;
-          tc *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g) * 0.97;
+          tc = rockTone(tc, summitF, mid.b) * (0.78 + 0.42 * big.g) * 0.97;
           // the scan's own relief: its albedo against a blurred copy of itself
           float lum = dot(sampledDiffuseColor.rgb, vec3(0.3, 0.5, 0.2));
           float low = dot(textureLod(map, vMapUv, 5.0).rgb, vec3(0.3, 0.5, 0.2));
@@ -381,7 +388,53 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.4);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
-    if (o.kind === 'rock') {
+    if (o.kind === 'rock' && o.crag) {
+      // The same stone as the mountain (world/Terrain.ts, the rock layer): grain, whole blocks and ledges, one scale of
+      // colours from umber at the foot to pale grey on top, only that here the whole height is a few dozen metres.
+      fs = fs.replace('#include <common>', `#include <common>\n${ROCK_TONE}\nuniform highp sampler2DArray tLayC; uniform highp sampler2DArray tLayN; float gCragRough;
+        void side(vec2 uv, float layer, float w, inout vec3 c, inout vec2 n, inout float h) {
+          vec3 t = texture(tLayN, vec3(uv, layer)).rgb; c += texture(tLayC, vec3(uv, layer)).rgb * w; n = (t.xy * 2.0 - 1.0) * w; h += t.z * w;
+        }
+        void sides(vec3 q, vec3 w, float layer, out vec3 c, out vec3 wn, out float h) {
+          vec2 a, b, d; c = vec3(0.0); h = 0.0;
+          side(q.zy, layer, w.x, c, a, h); side(q.xz, layer, w.y, c, b, h); side(q.xy, layer, w.z, c, d, h);
+          wn = vec3(b.x + d.x, a.y + d.y, a.x + b.y);
+        }`).replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        {
+          vec3 n = normalize(vWNrm2), p = vWPos2;
+          vec3 w = pow(abs(n), vec3(5.0)); w /= (w.x + w.y + w.z);
+          float y = p.y;
+          vec2 ob = p.xz + y * vec2(0.71, 0.53);
+          vec3 big = texture2D(uNoiseTex, ob * 0.0083 + 0.19).rgb, mid = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb, fine = texture2D(uNoiseTex, ob * 0.13 + 0.11).rgb;
+          float peak = smoothstep(4.0, 30.0, y + (big.g - 0.5) * 26.0 + (mid.r - 0.5) * 16.0);
+          vec3 c, wn, cb, nb; float h, hb;
+          float near = 1.0 - smoothstep(60.0, 160.0, distance(p, uCamPos));
+          sides(p / (peak > 0.5 ? 7.5 : 4.2) * (near > 0.5 ? 1.0 : 0.3), w, peak > 0.5 ? 6.0 : 5.0, c, wn, h);
+          sides(p / 27.0 + 0.3, w, 9.0, cb, nb, hb);
+          gRockN = wn * 0.75 + nb * 0.8;
+          c = rockTone(c, peak, mid.b) * (0.78 + 0.42 * big.g);
+          float strat = texture2D(uNoiseTex, vec2((p.x + p.z * 0.6) * 0.0047 + big.r * 0.1, y * 0.043 + mid.g * 0.12)).g;
+          c *= mix(vec3(0.76, 0.72, 0.68), vec3(1.16, 1.13, 1.08), smoothstep(0.3, 0.68, strat));
+          c *= (0.72 + 0.5 * h) * mix(1.0, clamp(dot(cb, vec3(0.3, 0.55, 0.15)) / CRAG_LUM, 0.3, 1.5) * (0.55 + 0.75 * hb), 0.85);
+          // grass wherever soil can lie, moss creeping down from it
+          float soil = n.y + (mid.r - 0.5) * 0.3 + (fine.g - 0.5) * 0.35 + (h - 0.6) * 0.25;
+          float high = smoothstep(2.2, 5.0, y + (fine.r - 0.5) * 3.0);
+          float grass = smoothstep(0.56, 0.7, soil) * high, moss = smoothstep(0.3, 0.62, soil) * high * 0.75;
+          c = mix(c, texture(tLayC, vec3(p.xz / 3.0, 7.0)).rgb * vec3(0.8, 0.95, 0.7), moss);
+          c = mix(c, texture(tLayC, vec3(p.xz / 2.3, 2.0)).rgb * vec3(0.8, 0.95, 0.72) * (0.8 + 0.42 * big.r), grass);
+          gRockN *= 1.0 - 0.7 * grass;
+          // the tide: dark and wet at the foot, a pale line of salt over it
+          float wash = y + (fine.b - 0.5) * 1.2;
+          float wet = 1.0 - smoothstep(0.5, 1.5, wash);
+          c *= mix(vec3(1.0), vec3(0.42, 0.44, 0.4), wet);
+          c *= 1.0 + 0.22 * smoothstep(1.3, 1.9, wash) * (1.0 - smoothstep(2.0, 3.2, wash));
+          gCragRough = mix(0.86, 0.35, wet);
+          diffuseColor.rgb *= c * 1.22;
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gCragRough;')
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + gRockN); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
+    } else if (o.kind === 'rock') {
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
           vec3 n = normalize(vWNrm2);
@@ -399,12 +452,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
+    fs = wetProp(fs, o.kind, foliage, foliage || bedded || o.kind === 'bark');
     shader.fragmentShader = fs;
     // the light painted leaves send back is that of full daylight: under a lamp a bush would outshine the lawn around it
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop3-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop4-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded2' : ''}${o.lime ? '-lime' : ''}${o.crag ? '-crag' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 

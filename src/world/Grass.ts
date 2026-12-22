@@ -140,6 +140,7 @@ export class Grass {
           tip = mix(tip, vec3(0.34, 0.38, 0.09), sunny * 0.55);
           tip = mix(tip, vec3(0.4, 0.37, 0.16), step(0.93, rnd) * 0.6);            // a few dry blades
           tip *= 0.78 + 0.44 * fract(rnd * 7.31);
+          tip = mix(tip, tip * vec3(0.78, 0.86, 0.8), uRain.y); root *= 1.0 - 0.3 * uRain.y;      // rain makes a lawn deeper green
           vGrassCol = mix(root, tip, t * (0.55 + 0.45 * t)) * (0.78 + 0.42 * macro);
           vTip = t;
         `)

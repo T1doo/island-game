@@ -10,7 +10,18 @@
 - 12 个区域：月牙湾、海滩营地、翡翠泻湖、椰林、林间空地、热带雨林、瀑布潭、望海峰、回声洞、风之崖、长浪滩、老栈桥
 - 昼夜循环（20 分钟一天），按 `T` 加快时间
 - 小地图和大地图、区域提示
+- 天气和天象：晴、多云、午后阵雨、雷雨、山间晨雾，雨后出彩虹；夜里有月亮圆缺、流星雨和会发光的海浪（见下面「天气和天象」）
 - 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；脚下是什么就是什么声音：干沙、湿沙、草地、落叶、土路、泥地、碎石、鹅卵石、岩石、木板、浅水；穿过灌木、蕨丛和花草会有枝叶摩擦声，踩到枯枝会响；上坡蹬地、陡坡滑落、攀岩抓握、爬树蹭树皮各有声音；游泳、下潜、落水有水声；开宝箱、敲岩钉、张开滑翔伞、开关门和电灯、盖房子敲钉、甩竿收线、上菜、打鼓、放烟花、开炮、划桨、木头吱呀作响都是实录的声音，喷气背包有持续的火焰声，滑翔和高速飞行时耳边有风声；越野车、快艇和直升机用实录的引擎声，随油门变调，直升机的桨声跟着旋翼转速走；还有欢快的海岛背景音乐：白天是尤克里里、钢鼓和马林巴，傍晚以后换成慢悠悠的曲子；有人说话时音乐会自动轻一点。右下角的喇叭可以分别调节总音量、音乐、环境和音效
+
+## 天气和天象
+
+- 大约七成时间是晴天。一场雨现实里下两三分钟，傍晚多数放晴，晚霞不受影响。
+- 五种天气：晴、多云、午后阵雨、雷雨、山间晨雾（低处浓，爬上山能看到云雾在脚下）。雨停时太阳还低，对面的天上会出彩虹。
+- 夜里：月亮八天圆缺一轮，没有月亮的晚上海浪会发蓝光，有些晚上下流星雨，前一天就有居民说起。
+- 下雨时：沙地、木板和屋顶变深，低处有小水洼，雨声随着你在沙滩、树林还是屋檐下而不同，长浪滩的浪更大；居民跑到棚下躲雨，鸟和蝴蝶收起来，动物到树下。屋里、洞里和车里不漏雨。
+- 设置页「玩法 → 天气」：岛上的天气选「自动」或「总是晴天」，「换个天气」马上换一种。测试时网址加 `?weather=storm`（clear、cloudy、shower、storm、mist）。
+- 代码：`src/world/Weather.ts` 按日子排好每天的天气，是唯一的来源，别处只读 `game.weather`（`rain`、`wet`、`kind`、`tonight`…）。`world/sky/Rain.ts` 是雨丝和水花，`world/sky/Lights.ts` 是彩虹、闪电、流星和海里的光；`render/roofs.ts` 从正上方画一张小小的高度图，凡是盖在头上的东西都挡雨，不用登记屋顶；`render/wet.ts` 让材质变湿；居民躲雨的地方在 `game/npc/shelter.ts`，说的话在 `game/npc/weatherLines.ts`。
+- 检查：`tools/perf/weather.session.mjs`（换天气时没有临时编译，每帧多画多少）。
 
 ## 宝箱和道具
 
@@ -21,9 +32,17 @@
 - **滑翔伞**（`G`）：在空中打开，`W` 俯冲、`S` 拉起、`A` `D` 转向
 - **喷气背包**（`J`）：起飞和降落，`W A S D` 飞行，空格上升，`C` 下降，`Shift` 加速。一开局就背在身上，不用找
 - **登山手套、脚蹼**：找到就自动生效，一个让攀爬更快，一个让游泳和潜水更快
-- **饰品、收藏品、金币**：船长帽、探险帽、王冠、羽毛头冠、墨镜、护目镜、海盗眼罩、花环和两条项链可以在“背包”里穿戴；怀表、航海日志、瓶中船等 9 件岛上收藏品摆在背包的架子上。宝箱里后来添的东西，会补发给已经打开过它的人
+- **饰品、收藏品、老钱币**：船长帽、探险帽、王冠、羽毛头冠、墨镜、护目镜、海盗眼罩、花环和两条项链可以在“背包”里穿戴；怀表、航海日志、瓶中船等 9 件岛上收藏品摆在背包的架子上。宝箱里后来添的东西，会补发给已经打开过它的人
 
 进度存在浏览器里，“背包”页最下面可以重新开始。手机上这些道具都有对应的屏幕按钮。
+
+## 鱼篓、烤鱼和货郎船
+
+- **鱼篓**：钓上来的鱼可以放生，也可以留下；“背包”里看得到每条鱼的种类和大小
+- **烤鱼**：带着鱼走到篝火边，串上去慢慢烤，记得翻面；烤焦了也能吃。阿贵可以帮忙烤，陈伯、大鹏、福叔各有爱吃的鱼，猫什么鱼都爱
+- **货郎船**：每隔几天，一条红帆船会停到月牙湾，船主罗伯在沙滩上摆摊；等不及就去敲摊子旁边的铜钟。他只收宝箱里的老钱币，可以换四件穿戴和八件家具，家具直接进“盖房子”（`K`）的“摆件”一栏。天黑以后他才走，过两天再来，没有时间限制
+
+代码在 `src/game/trade/`（货物和价格在 `goods.ts`），货郎船用 `python tools/boats/build_junk.py` 生成 `public/models/junk.glb`，家具在 `tools/blender/trade_items.py`（和 `build.glb` 一起生成），上面的画由 `tools/textures/make_trade_art.py` 画出来。改了家具要重画图标：`node tools/shots/session.mjs tools/shots/build-icons.mjs "fresh&nosound&nowarm&nohud"`。
 
 ## 载具
 
@@ -97,10 +116,11 @@
 
 - 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
-- 电视：在房间里（坐在沙发上也行）按 `E` 打开节目单，用方向键、鼠标或手指选台。
+- 电视：站到电视跟前（1.5 米内、面朝屏幕）按 `E` 打开节目单，用方向键、鼠标或手指选台。坐着时、站在沙发前时 `E` 都不管电视。
   - **海岛台**是游戏自带的三部短片，不用网络，放着就能在屋里走动。
-  - **直播台**是真的电视台：排在最前面的是 B 站上的官方直播间：央视（CCTV-13 新闻频道全天都有，其他有节目时才开播）、各地卫视和国家地理的慢直播；后面的中文台、国际台和风景台放的是各台在 YouTube 上的官方直播。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
-  - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。
+  - **直播台**是真的电视台：排在最前面的是 B 站上的官方直播间：央视（CCTV-13 新闻频道全天都有，其他有节目时才开播）、各地卫视和国家地理的慢直播；后面的中文台、国际台和风景台放的是各台在 YouTube 上的官方直播。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上。B 站的台点“边走边看”就留在电视上继续放，走远了声音变小，听不见以后自动停；YouTube 的台点“离开”就停（它不许播放器前面有任何东西）。收不到时会说明原因，换成海岛台。
+  - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。`room.session.mjs` 测边走边看，`reach.session.mjs` 查每台电视的 `E` 范围，`sets.session.mjs` 查每台电视的画面位置。
+  - 边走边看的做法：播放器放在画布下面，按电视的位置变形；电视屏幕在画布上是一个透明的洞（`Post.hole`、`Tv.place`），所以人和家具能挡住画面。画布因此带透明通道，截图时正在直播的屏幕是空的。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
 
@@ -315,7 +335,7 @@ tools/
 public/
   data/      烘焙出的地形数据
   models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
-  textures/  贴图，terrain/ 下是 9 层地表材质
+  textures/  贴图，terrain/ 下是 10 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
 ```
@@ -328,13 +348,11 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_isles.py           # 月牙湾外的石岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification，之后跑 squeeze.mjs）；岩石和主岛山体同一套贴图，颜色在 src/render/rockTone.ts
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
-<<<<<<< HEAD
-python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts）
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
-=======
-python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts，全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
->>>>>>> origin/main
+python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
@@ -343,7 +361,7 @@ python tools/audio/build_audio.py             # 声音 → public/audio/（需�
 
 ```bash
 npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
-node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
+node tools/assets/pack_terrain.mjs            # 10 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb

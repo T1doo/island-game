@@ -4,8 +4,8 @@ import type { Solid } from './field.ts';
 export const FORM = {
   stalactite: [0, 1, 2, 3], stalactiteSmall: [4, 5], stalagmite: [6, 7, 8], column: [9, 10], straws: [11], curtain: [12, 13], flow: [14, 15], pool: [16, 17], rock: [18, 19, 20], rubble: [21], roots: [22, 23],
 };
-/** Plainer models that stand in for stalagmites, columns and curtains further off (never in the list itself), and how many models there are. */
-export const FAR_STALAGMITE = 24, FAR_COLUMN = 25, FAR_CURTAIN = 26, FORM_COUNT = 27;
+/** Plainer models that stand in for stalagmites, columns, curtains, rocks (three) and rubble further off (never in the list itself), and how many models there are. */
+export const FAR_STALAGMITE = 24, FAR_COLUMN = 25, FAR_CURTAIN = 26, FAR_ROCK = 27, FAR_RUBBLE = 30, FORM_COUNT = 31;
 /**
  * Numbers per entry: 0 model, 1–3 x y z, 4 hangs (1) or stands (0), 5 yaw, 6–8 width, height, depth, 9–11 light r g b, 12 daylight,
  * 13–16 how much of that light comes from +x, -x, +z, -z (1 = the average), 17 light at the tip against the foot.
@@ -26,5 +26,10 @@ export function formSolids(F: ArrayLike<number>, o: number): Solid[] {
   return [];
 }
 
-/** Flowstone hugs its wall: for each flow, in the order of the list, how far the rock is behind (+: into the wall) its flat back, at 3 places across (-0.8, 0, 0.8 of its width) and 4 up (0, ⅓, ⅔, 1 of its height), row by row. */
-export const HUG = 12;
+/**
+ * Flowstone lies on its wall like a skin. For each flow, in the order of the list, a grid of COLS × ROWS points, row by row from below:
+ * how far the rock is behind (+: into the wall) its flat back, and the light on the rock there. Across it reaches SPAN times its width
+ * to either side, upwards from LOW to HIGH times its height. FLOORS more rows say how high the floor is above its foot,
+ * at (row + 1) × STEP metres out from the wall.
+ */
+export const SKIN = { COLS: 21, ROWS: 24, FLOORS: 3, SPAN: 1.35, LOW: -0.2, HIGH: 1.05, STEP: 0.45 };
