@@ -8,6 +8,7 @@ import random
 import numpy as np
 from kit import MB, UP, box, cylinder, fnoise, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, out
+from scenery_stone import build_stone
 from skit import (DARK, IRON, PAINT_WHITE, RED, ROPE, WARM, WHITE, WOOD, WOOD_DARK, WOOD_PALE, YELLOW, cone, lashing, lathe, no_veins, post, rope, sheet,
                   shingle_roof, sphere, torus)
 
@@ -159,88 +160,9 @@ def stone_lantern(emit):
     emit('stoneLantern', 'rock', 0, rk, **HARD); emit('stoneLantern', 'glow', 0, glow)
 
 
-def weather(mb, amp, seed=0.0, scale=1.6):
-    """Roughen a carved stone by pushing its vertices along a noise field."""
-    for i, p in enumerate(mb.v):
-        q = np.array(p)
-        d = v3(fnoise(q + seed, scale, 3), fnoise(q + seed + 7.1, scale, 3) * 0.5, fnoise(q + seed + 13.7, scale, 3))
-        q = q + d * amp
-        mb.v[i] = (float(q[0]), float(q[1]), float(q[2]))
-
-
-def stone_head(emit, name, seed, h=3.4):
-    """Brooding long-faced statue, sunk to the shoulders."""
-    rng = random.Random(seed)
-    rk = MB()
-    S = (0.62, 0.6, 0.56)
-    k = h / 3.4
-    prof = [(-0.9, 0.62, 0.5), (0.0, 0.66, 0.52), (0.5, 0.5, 0.44), (0.9, 0.58, 0.56), (1.5, 0.64, 0.66), (2.2, 0.62, 0.68), (2.75, 0.6, 0.66), (3.15, 0.56, 0.6), (3.4, 0.42, 0.46)]
-    pts = [v3(0, y * k, -0.04 * y * k) for (y, _, _) in prof]
-    tube(rk, pts, [k] * len(prof), 12, [shade(S, 0.82 + 0.06 * i) for i in range(len(prof))], [(0, 0)] * len(prof), squash=[(b, a) for (_, a, b) in prof], start_normal=v3(0, 0, 1))
-    zf = 0.62 * k
-    box(rk, v3(0, 2.55 * k, zf + 0.02), (0.6 * k, 0.16 * k, 0.16 * k), shade(S, 0.95), M=rot_x(0.12))                       # brow
-    for sx in (-1, 1):
-        box(rk, v3(sx * 0.27 * k, 2.3 * k, zf - 0.02), (0.17 * k, 0.1 * k, 0.06 * k), shade(S, 0.35))                       # eye sockets
-        box(rk, v3(sx * 0.66 * k, 1.85 * k, 0.0), (0.07 * k, 0.5 * k, 0.2 * k), shade(S, 0.9), M=rot_z(sx * 0.05))          # long ears
-    nose = [v3(0, 2.45 * k, zf + 0.06 * k), v3(0, 1.75 * k, zf + 0.3 * k), v3(0, 1.55 * k, zf + 0.2 * k)]
-    tube(rk, nose, [0.09 * k, 0.17 * k, 0.12 * k], 6, [S, shade(S, 1.05), shade(S, 0.9)], [(0, 0)] * 3)
-    box(rk, v3(0, 1.3 * k, zf + 0.02), (0.3 * k, 0.05 * k, 0.1 * k), shade(S, 1.0))                                         # lips
-    box(rk, v3(0, 1.18 * k, zf + 0.0), (0.27 * k, 0.045 * k, 0.09 * k), shade(S, 0.92))
-    box(rk, v3(0, 0.85 * k, zf - 0.04), (0.34 * k, 0.2 * k, 0.12 * k), shade(S, 0.98), M=rot_x(-0.2))                       # chin
-    weather(rk, 0.045 * k, seed * 3.1)
-    Mt = rot_z(rng.uniform(-0.07, 0.07)) @ rot_x(rng.uniform(-0.1, 0.02))
-    tilted = MB(); tilted.merge(rk, M=Mt)
-    emit(name, 'rock', 0, tilted, custom_normals=False, sharp_angle=34)
-
-
-def stone_arch(emit):
-    """Natural rock arch about 9 m wide; the opening is roughly 5 m wide and 3.6 m high, along Z."""
-    rng = random.Random(44)
-    rk = MB()
-    S = (0.6, 0.57, 0.52)
-    n = 17
-    pts, radii = [], []
-    for i in range(n):
-        a = math.pi * i / (n - 1)
-        r = 1.25 + 0.5 * abs(math.cos(a)) ** 1.5 + 0.18 * math.sin(i * 1.9)
-        pts.append(v3(math.cos(a) * 3.9 + 0.25 * math.sin(i * 1.3), math.sin(a) * 5.0 - 0.9 + (0.5 if 4 < i < 12 else 0), 0.35 * math.sin(i * 0.9)))
-        radii.append(r * (0.82 if 5 < i < 11 else 1.0))
-    tube(rk, pts, radii, 11, [shade(S, 0.8 + 0.25 * math.sin(math.pi * i / (n - 1))) for i in range(n)], [(0, 0)] * n, squash=[(1.0, 1.25)] * n, start_normal=v3(0, 0, 1))
-    off = v3(3.3, 8.1, 1.7)
-    cuts = [(norm(v3(rng.gauss(0, 1), rng.gauss(0, 0.6), rng.gauss(0, 1))), rng.uniform(-4, 4)) for _ in range(14)]
-    for i, p in enumerate(rk.v):
-        q = np.array(p)
-        d = norm(v3(q[0], max(0.0, q[1] - 1.5), q[2] * 2))
-        q = q + d * (0.42 * fnoise(q + off, 0.35, 4) + 0.14 * fnoise(q + off, 1.3, 3))
-        q[1] += 0.25 * fnoise(q * 0.5 + off, 0.6, 2)
-        # strata: step the surface in and out by height
-        q[0] += 0.1 * math.sin(q[1] * 4.2) * (1 if q[0] > 0 else -1)
-        q[2] += 0.08 * math.sin(q[1] * 4.2 + 1.0) * (1 if q[2] > 0 else -1)
-        rk.v[i] = (float(q[0]), float(q[1]), float(q[2]))
-        h = max(0.0, min(1.0, q[1] / 6.0))
-        t = 0.78 + 0.3 * h + 0.1 * fnoise(q + off, 0.7, 3) - 0.07 * (math.sin(q[1] * 4.2) > 0.6)
-        rk.c[i] = tuple(min(1.0, max(0.0, c * t / 0.9)) for c in S)
-    for (x, z, s) in ((5.4, 1.2, 1.1), (-5.2, -1.0, 1.3), (-4.6, 1.8, 0.8), (4.3, -1.9, 0.7)):
-        rk.merge(rock(rng, (s * 1.2, s * 0.8, s), subdiv=2, planes=6, amp=0.25, base_col=S), M=rot_y(rng.uniform(0, 6)), t=v3(x, 0.2 * s, z))
-    emit('stoneArch', 'rock', 0, rk, custom_normals=False, sharp_angle=36)
-
-
-def monoliths(emit):
+def cairns(emit):
+    """Stacks of flat stones."""
     rng = random.Random(61)
-    S = (0.6, 0.58, 0.54)
-    specs = {'monolithA': ((0.55, 1.95, 0.42), 0.05, 0.0), 'monolithB': ((0.7, 1.45, 0.45), -0.14, 0.08), 'monolithC': ((0.62, 0.95, 0.5), 0.06, -0.05), 'monolithD': ((0.48, 2.4, 0.4), -0.04, 0.03)}
-    for name, (size, lz, lx) in specs.items():
-        mb = MB()
-        r = rock(rng, size, subdiv=3, planes=9, amp=0.2, base_col=S, sink=0.9)
-        mb.merge(r, M=rot_z(lz) @ rot_x(lx), t=v3(0, size[1] * 0.72, 0))
-        emit(name, 'rock', 0, mb, custom_normals=False, sharp_angle=36)
-    # dolmen: a capstone on three uprights
-    mb = MB()
-    for (x, z, s, yaw) in ((-1.0, -0.5, (0.45, 0.8, 0.35), 0.3), (1.0, -0.4, (0.4, 0.78, 0.4), -0.5), (0.0, 0.85, (0.5, 0.76, 0.32), 1.5)):
-        mb.merge(rock(rng, s, subdiv=2, planes=7, amp=0.2, base_col=S, sink=0.9), M=rot_y(yaw), t=v3(x, s[1] * 0.75, z))
-    mb.merge(rock(rng, (1.75, 0.3, 1.35), subdiv=3, planes=8, amp=0.16, base_col=shade(S, 1.05)), M=rot_z(0.04), t=v3(0, 1.5, 0.1))
-    emit('dolmen', 'rock', 0, mb, custom_normals=False, sharp_angle=36)
-    # cairns: stacks of flat stones
     for name, n, r0 in (('cairnA', 7, 0.42), ('cairnB', 5, 0.3)):
         mb = MB()
         y = -0.05
@@ -286,59 +208,6 @@ def torii(emit):
         box(solid, v3(t * 2.25, y, 0), (2.25 / n + 0.01, 0.09, 0.11), V, M=M)
         box(solid, v3(t * 2.33, y + 0.13, 0), (2.33 / n + 0.01, 0.05, 0.15), hexc('#1f1a18'), M=M)
     emit('torii', 'solid', 0, solid, **HARD); emit('torii', 'rock', 0, rk, **HARD)
-
-
-# ------------------------------------------------------------------ camp
-def tent(emit):
-    """Ridge tent, door to +Z. The canvas takes the tint."""
-    cloth, solid, planks = MB(), MB(), MB()
-    L, W, Ht = 2.6, 1.15, 1.5
-    for sgn in (-1, 1):
-        sheet(cloth, lambda u, v, sgn=sgn: v3(sgn * W * v + sgn * 0.03 * math.sin(math.pi * u) * math.sin(math.pi * v), Ht * (1 - v) - 0.06 * math.sin(math.pi * u) * math.sin(math.pi * v), -L / 2 + L * u),
-              6, 4, lambda u, v: PAINT_WHITE if v < 0.82 else shade(PAINT_WHITE, 0.72), wind=lambda u, v: (0.05 * math.sin(math.pi * u) * math.sin(math.pi * v), 0.2), flat=True, flip=sgn < 0)
-        # door flaps tied back, closed back wall
-        sheet(cloth, lambda u, v, sgn=sgn: v3(sgn * (W * v * (0.45 + 0.55 * u)), Ht * (1 - v), L / 2 + 0.02 + 0.1 * u * (1 - v)), 2, 4, shade(PAINT_WHITE, 0.9))
-    sheet(cloth, lambda u, v: v3((2 * u - 1) * W * v, Ht * (1 - v), -L / 2), 4, 4, shade(PAINT_WHITE, 0.85), flip=True)
-    for z in (-L / 2, L / 2):
-        post(planks, 0, z, -0.2, Ht + 0.12, 0.03, WARM, 5)
-    cylinder(planks, v3(0, Ht + 0.02, -L / 2 - 0.1), v3(0, Ht + 0.02, L / 2 + 0.1), 0.025, 0.025, 5, WARM)
-    for sx in (-1, 1):
-        for z in (-L / 2, 0, L / 2):
-            rope(solid, v3(sx * W, 0.02, z), v3(sx * (W + 0.55), -0.02, z + 0.1 * (1 if z > 0 else -1 if z < 0 else 0)), 0.0, 0.008, 1, 3)
-            cylinder(solid, v3(sx * (W + 0.55), -0.1, z), v3(sx * (W + 0.6), 0.14, z), 0.015, 0.012, 4, WOOD_PALE)
-    for z in (-L / 2 - 1.0, L / 2 + 1.0):
-        rope(solid, v3(0, Ht + 0.1, z - math.copysign(1.0, z)), v3(0, 0.0, z), 0.0, 0.008, 1, 3)
-    # bedroll and a pack by the door
-    cylinder(solid, v3(-0.55, 0.12, -0.9), v3(-0.55, 0.12, 0.7), 0.12, 0.12, 8, hexc('#c2553f'))
-    box(solid, v3(0.35, 0.03, -0.1), (0.32, 0.03, 0.9), hexc('#58708a'))
-    box(solid, v3(0.75, 0.24, L / 2 + 0.45), (0.2, 0.26, 0.15), hexc('#6b7a3f'), M=rot_y(0.4))
-    box(solid, v3(0.75, 0.53, L / 2 + 0.45), (0.2, 0.05, 0.16), hexc('#55632f'), M=rot_y(0.4))
-    out(emit, 'tent', cloth=cloth, solid=solid, tri_planks=planks)
-
-
-def spyglass(emit):
-    """Brass viewing scope on a post, for lookouts. Points to +Z."""
-    solid, planks = MB(), MB()
-    post(planks, 0, 0, -0.4, 1.15, 0.07, DARK, 7)
-    lathe(solid, [(0.09, 1.15), (0.05, 1.2), (0.04, 1.32)], 8, IRON)
-    M = rot_x(0.1)
-    c = v3(0, 1.38, 0)
-    cylinder(solid, c + M @ v3(0, 0, -0.36), c + M @ v3(0, 0, 0.1), 0.045, 0.06, 10, GOLD)
-    cylinder(solid, c + M @ v3(0, 0, 0.1), c + M @ v3(0, 0, 0.42), 0.065, 0.08, 10, shade(GOLD, 0.88))
-    torus(solid, c + M @ v3(0, 0, 0.42), 0.08, 0.012, shade(GOLD, 1.1), 10, 4, M=M @ rot_x(math.pi / 2))
-    torus(solid, c + M @ v3(0, 0, 0.1), 0.066, 0.01, shade(GOLD, 1.1), 10, 4, M=M @ rot_x(math.pi / 2))
-    cylinder(solid, c + M @ v3(0, 0, -0.36), c + M @ v3(0, 0, -0.42), 0.035, 0.03, 8, IRON)
-    out(emit, 'spyglass', solid=solid, tri_planks=planks)
-
-
-def trail_post(emit):
-    """Waymark: a short post with a painted band (takes the tint) and a rope ring."""
-    planks, paint, solid = MB(), MB(), MB()
-    post(planks, 0, 0, -0.4, 1.05, 0.075, WARM, 7, 0.07)
-    lathe(paint, [(0.078, 0.82), (0.078, 0.98)], 7, PAINT_WHITE)
-    lathe(planks, [(0.07, 1.05), (0.03, 1.12)], 7, WARM, cap=True)
-    lashing(solid, v3(0, 0.74, 0), 0.08, ROPE, 0.07)
-    out(emit, 'trailPost', tri_planks=planks, paint=paint, solid=solid)
 
 
 # ------------------------------------------------------------------ bamboo
@@ -409,14 +278,9 @@ def bamboo(emit, name, seed, culms=7, height=7.0):
 def build_mountain(emit):
     hex_pavilion(emit)
     stone_lantern(emit)
-    stone_head(emit, 'stoneHeadA', 5, 3.4)
-    stone_head(emit, 'stoneHeadB', 9, 2.6)
-    stone_arch(emit)
-    monoliths(emit)
+    build_stone(emit)
+    cairns(emit)
     stone_table(emit)
     torii(emit)
-    tent(emit)
-    spyglass(emit)
-    trail_post(emit)
     bamboo(emit, 'bambooA', 71, 7, 7.5)
     bamboo(emit, 'bambooB', 72, 5, 5.5)

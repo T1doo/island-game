@@ -23,6 +23,8 @@ export interface PlayCtx {
   notify: (text: string) => void;
   /** hour of the day, 0..24 */
   hour: () => number;
+  /** let this many hours pass at once (sleeping, sitting in the stone ring) */
+  hurry: (hours: number) => void;
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
   /** height of the picture in pixels (for points that are sized by hand) */

@@ -36,6 +36,9 @@ from scenery_mountain import build_mountain  # noqa: E402
 from scenery_plants import build_plants  # noqa: E402
 
 build_mountain(emit)
+from scenery_camp import build_camp  # noqa: E402
+
+build_camp(emit)
 from scenery_tower import build_tower  # noqa: E402
 
 build_tower(emit)

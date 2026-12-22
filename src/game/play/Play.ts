@@ -17,6 +17,8 @@ import { Fishing } from './Fishing';
 import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Instruments } from './Instruments';
+import { Naps } from './Naps';
+import { Stones } from './Stones';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -27,7 +29,7 @@ import { Synth } from './Synth';
 
 export interface PlayHost {
   world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
-  notify: (text: string) => void; hour: () => number; camYaw: () => number; viewHeight: () => number;
+  notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; viewHeight: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
 }
@@ -43,6 +45,7 @@ export class Play {
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
+  readonly stones: Stones; readonly naps: Naps;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
   readonly store: Store;
@@ -59,7 +62,7 @@ export class Play {
     const ctx: PlayCtx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
-      camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
+      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
@@ -77,8 +80,10 @@ export class Play {
     this.gulls = new Gulls(ctx, spots.gulls);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
+    this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
+    this.naps = new Naps(ctx, spots.tents);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket, this.chimes];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket, this.chimes, this.stones, this.naps];
     if (this.lighthouse) this.toys.push(this.lighthouse);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
