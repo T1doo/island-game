@@ -481,15 +481,16 @@ export class Islanders {
   count(left: number): void {
     const night = this.tonight;
     if (left > 10) { for (const [id, line] of Object.entries(night ? { [night.lead]: CALL } : SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
-    this.endChat(); this.hush = left ? 3 : 14;
+    this.endChat(); this.hush = left ? 3 : 14; this.watching = 2;       // no names in front of the numbers in the sky
     const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
     if (left) {
       const text = COUNT.lines[10 - left], who = this.byId(night?.lead ?? COUNT.who);
       if (who && near.includes(who)) this.call(who, text, 0.85);
-      for (const n of near) if (n !== who) this.say(n, text, 0.8);
+      // the last three numbers several call out together, the others one or two: the sky stays free
+      near.filter((n) => n !== who).forEach((n, i) => { if (left <= 3 ? i < 3 : i === left % 3) this.say(n, text, 0.8); });
     } else {
       const text = night ? HOORAY : HAPPY;
-      near.forEach((n, i) => { if (i < 3) this.call(n, text, 3); else this.say(n, text, 3); });
+      near.forEach((n, i) => { if (i < 3) this.call(n, text, 1.6); });
       this.cheer();
     }
   }

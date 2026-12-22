@@ -39,7 +39,7 @@ const SIGNS: ((g: CanvasRenderingContext2D) => void)[] = [
   (g) => { shape(g, 'M12 100 C38 48 108 42 146 92 L188 56 C180 86 180 114 188 144 L146 108 C108 158 38 152 12 100 Z'); cut(g, () => { disc(g, 46, 90, 8); g.lineWidth = 7; g.beginPath(); g.arc(44, 100, 42, -0.8, 0.8); g.stroke(); }); },
   // a sea turtle from above
   (g) => { disc(g, 100, 108, 54, 62); disc(g, 100, 28, 19, 23); disc(g, 38, 66, 40, 15, 0.7); disc(g, 162, 66, 40, 15, -0.7); disc(g, 52, 170, 24, 11, -0.8); disc(g, 148, 170, 24, 11, 0.8);
-    cut(g, () => { g.lineWidth = 7; g.stroke(new Path2D('M100 74 L130 92 L130 126 L100 144 L70 126 L70 92 Z M100 74 L100 48 M130 92 L152 80 M130 126 L150 138 M100 144 L100 168 M70 126 L50 138 M70 92 L48 80')); }); },
+    cut(g, () => { g.lineWidth = 4.5; g.stroke(new Path2D('M100 74 L130 92 L130 126 L100 144 L70 126 L70 92 Z M100 74 L100 48 M130 92 L152 80 M130 126 L150 138 M100 144 L100 168 M70 126 L50 138 M70 92 L48 80')); }); },
   // a palm on its island
   (g) => { g.lineWidth = 15; g.stroke(new Path2D('M96 176 C92 132 100 100 114 74')); g.lineWidth = 13; g.stroke(new Path2D('M114 70 C92 40 58 42 34 72 M114 70 C84 62 58 80 50 114 M114 70 C112 38 132 18 162 18 M114 70 C142 46 174 56 188 86 M114 70 C144 72 160 92 160 120')); shape(g, 'M22 188 C54 160 146 160 178 188 Z'); },
   // a boat under sail
