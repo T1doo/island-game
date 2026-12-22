@@ -57,6 +57,8 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { HotSprings } from '../world/springs/HotSprings';
+import { applySprings } from '../world/springs/ground';
 import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
@@ -200,6 +202,7 @@ export class Game {
   readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
+  readonly springs: HotSprings;
   readonly lampGlow: LampGlow;
   readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
@@ -306,6 +309,7 @@ export class Game {
     applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
+    applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyWays(assets);           // the beds of the paths through the western rainforest
     this.world = new World(assets);
     clearYards(this.world);
@@ -329,6 +333,7 @@ export class Game {
     this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
+    this.springs = new HotSprings(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
@@ -366,6 +371,8 @@ export class Game {
     this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
+    this.springs.build(this.dressing);
+    this.scene.add(this.springs.group);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -385,7 +392,7 @@ export class Game {
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
     this.scene.add(this.mushrooms.group);
-    this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
+    this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -1433,6 +1440,7 @@ export class Game {
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
+    this.springs.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
