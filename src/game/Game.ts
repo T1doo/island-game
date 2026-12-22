@@ -52,10 +52,15 @@ import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
+import { applyStreams } from '../world/Streams';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
+import { BayGarden } from '../world/BayGarden';
+import { Dolphins } from '../sea/Dolphins';
+import { Arrival } from './Arrival';
+import { Swash } from '../world/Swash';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
@@ -135,6 +140,9 @@ export class Game {
   readonly hud: Hud;
   /** The big map (M). It also paints the minimap. */
   readonly atlas: Atlas;
+  /** the flight in from the sea at the start of a visit */
+  private readonly arrival = new Arrival();
+  private dolphins: Dolphins;
   private signs: BaySigns;
   readonly post: Post;
   readonly settings = new Settings();
@@ -240,6 +248,7 @@ export class Game {
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
+    applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
@@ -264,6 +273,7 @@ export class Game {
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
+    const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -293,8 +303,13 @@ export class Game {
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     bay.build(this.dressing);
+    garden.build(this.dressing);
     this.signs.build(this.dressing);
     this.scene.add(this.signs.group);
+    this.dolphins = new Dolphins(assets);
+    this.dolphins.onSplash = (x, z, power) => this.audio.playAt('splash_small', x, 0, z, 0.5 * power, 12, 90, 0.75);
+    this.scene.add(this.dolphins.group);
+    this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
@@ -826,6 +841,9 @@ export class Game {
     this.post.setSize(w, h, this.pixelRatio);
   }
 
+  /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
+  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
+
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -1036,7 +1054,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -1068,6 +1086,7 @@ export class Game {
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1091,6 +1110,7 @@ export class Game {
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height, cam);
