@@ -37,6 +37,7 @@ export class Beaches {
     this.crescentBay();
     this.surfBeach();
     this.quietShores();
+    this.outerIsles();
   }
 
   // ------------------------------------------------------------------ building blocks
@@ -256,42 +257,38 @@ export class Beaches {
   // ------------------------------------------------------------------ the surf beach: the sea is to the east
   private surfBeach(): void {
     const E = Math.PI / 2, lm = this.world.meta.landmarks.surf, w = this.world;
-    {
-      const x = lm.x - 38.5, z = lm.z + 11, yaw = E - 0.1, y = this.level(x, z, 2.6);
-      this.put('surfShack', x, z, yaw, { y, solid: 'mesh', far: 380 }, 4.6);
-      const [px, pz] = this.at(x, z, yaw, 0, 3.075);
-      this.labels.push({ text: '冲浪小屋', x: px, y: y + 2.72, z: pz, yaw, w: 2.1, h: 0.44, o: { color: '#ffe9b8' } });
-      for (const [lx, lz, up] of [[0, 2.32, 2.4], [-0.2, 0.2, 2.6]]) { const [ax, az] = this.at(x, z, yaw, lx, lz); this.lamps.push({ x: ax, y: y + up, z: az, r: 5, color: LAMP, halo: 0.8 }); }
-      const [sx, sz] = this.at(x, z, yaw, 1.2, 0.55);
-      this.spots.rests.push({ x: sx, y: y + 0.32 + 0.54, z: sz, yaw, pose: 'chair', text: '坐在柜台后', r: 0.9 });
-    }
-    this.put('boardRack', lm.x - 33, lm.z + 18.6, 1.3, { solid: 'mesh', far: 260 }, 2.2);
-    this.put('boardRack', lm.x - 34, lm.z + 2.4, 1.7, { solid: 'mesh', far: 260 }, 2.2);
-    this.put('surfboards', 529.5, 93.5, E, { solid: 'post', far: 260 }, 1.4);
-    this.put('surfboards', 534.5, 55.5, E - 0.3, { solid: 'post', far: 260 }, 1.4);
-    this.put('tikiTotemA', lm.x - 30, lm.z + 9, 1.5, { solid: 'post', far: 280 }, 1);
-    this.shower(515.5, 93.8, E);
-    this.pair(533, 101.5, E + 0.05, SKY, true);
-    this.pair(533.5, 109.5, E + 0.1, CORAL);
-    this.pair(533.5, 46, E, SUN, true);
-    this.pair(533.5, 37, E - 0.05, LEAF);
-    this.daybed(525.5, 114.5, E + 0.1, SKY);
-    this.daybed(526, 28.5, E - 0.1, CORAL);
-    this.tiki(517, 105.5, 0.3); this.tiki(520, 46.5, 2);
-    this.radio(520.6, 71.6, 1.4);
-    this.beanBag(521.8, 73.2, 1.2, SUN); this.beanBag(522.2, 70.2, 1.9, PINK); this.beanBag(519.4, 73.6, 0.6, LEAF);
-    this.log(536.2, 52, E); this.log(534.6, 118.5, E + 0.25);
+    // 冲浪小屋 and 浪花吧 (src/villa/publicSites.ts, world x 504..522, z 36..64) stand south of the boardwalk that runs along
+    // z 69.5..72 from the end of the trail to the rack at the water; the sand before them stays open
+    this.put('boardRack', 526.5, 75.6, 1.3, { solid: 'mesh', far: 260 }, 2.2);
+    this.put('surfboards', 531.4, 75.2, E, { solid: 'post', far: 260 }, 1.4);
+    this.put('tikiTotemA', 511.4, 73.7, 1.5, { solid: 'post', far: 280 }, 1);
+    this.shower(516.4, 74.2, E);
+    this.tiki(513.2, 68.4, 1.4); this.tiki(520.2, 74.4, 0.3);
+    // a sitting circle under strings of lamps, looking out to sea
+    this.radio(515.4, 82.4, 1.4);
+    const ring: [number, number][] = [[-1.05, SUN], [-0.35, SKY], [0.35, CORAL], [1.05, LEAF]];
+    for (const [a, tint] of ring) this.beanBag(520.4 - Math.cos(a) * 2.5, 82.4 + Math.sin(a) * 2.9, E - a * 0.55, tint);
+    this.torch(522.6, 78.6); this.torch(522.6, 86.2);
+    // two rows of parasols, evenly spaced: north of the boardwalk, and south of the house
+    this.pair(533, 92, E, SKY, true);
+    this.pair(533, 98.5, E, SUN);
+    this.pair(533, 105, E, CORAL, true);
+    this.pair(533, 33.5, E, LEAF);
+    this.pair(533, 27, E, SUN, true);
+    this.daybed(526, 111.8, E, SKY);
+    this.daybed(526, 20, E, CORAL);
+    this.log(536.2, 56.5, E); this.log(534.6, 118.5, E + 0.25);
     this.hammock(lm.x - 41, lm.z + 26, 0.9, SUN);
     this.kiteRack(531, 122.5, E);
-    this.slackline(528, 13, 528, 22.5);
+    this.slackline(519, 13, 519, 22.5);
     this.castle(541.5, 41.5);
     this.put('sandcastle', 542, 103.5, E, { scale: 0.7, pitch: this.lean(542, 103.5, E), far: 140 }, 1);
     for (const [x, z] of [[537, 97.5], [530.5, 21], [539, 113.5], [524.5, 85.8]]) this.dig(x, z);
     this.towel(538.6, 34, E, CORAL); this.towel(537.6, 106, E, SUN, 'towelB'); this.towel(538.4, 49, E, SKY, 'towelB');
     this.put('swimRing', 540.5, 100, 0, { pitch: 0.04, far: 120 }, 0);
     this.put('airBed', 540.4, 45.8, E, { pitch: this.lean(540.4, 45.8, E), tint: CORAL, far: 130 }, 1);
-    this.torch(528.6, 98.6); this.torch(529, 49.5); this.torch(526.5, 105.5); this.torch(529.2, 40.8);
-    w.keepClear(533, 105, 6); w.keepClear(533, 41, 6);
+    this.torch(524.4, 40.3); this.torch(524.4, 48.7); this.torch(528, 95.2); this.torch(528, 101.8);
+    w.keepClear(533, 98, 9); w.keepClear(533, 30, 7);
     this.spots.floats.push({ kind: 'flamingo', x: 566, y: 0, z: 26, yaw: -1.2, tint: 0xffffff });
   }
 
@@ -318,6 +315,16 @@ export class Beaches {
     this.put('canoe', 238, 292.4, 1.9, { solid: 'low', tint: 0x3f9a6b, far: 320 }, 3);
     this.put('canoe', 266, 297.6, 1.3, { solid: 'low', tint: SUN, far: 320 }, 3);
     this.put('anchor', 268, 290, 0.7, { solid: 'low', far: 200 }, 1.4);
+  }
+
+  // ------------------------------------------------------------------ the rocky islands off the bay (see isles/)
+  private outerIsles(): void {
+    const N = Math.PI;      // facing the bay
+    this.hammock(56.5, 541.6, 0.25, CORAL);
+    this.log(28.6, 535.4, N + 0.25);
+    this.dig(62.5, 537.4); this.dig(20.6, 538.6);
+    this.log(-94.6, 521.6, N - 0.3); this.dig(-109, 520.4);
+    this.tiki(212.4, 527.4, 0.4); this.dig(219.5, 526.6);
   }
 
   // ------------------------------------------------------------------

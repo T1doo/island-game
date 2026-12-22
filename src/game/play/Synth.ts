@@ -205,7 +205,7 @@ export class Synth {
 
   /** The fog horn (recorded): two long low blasts and a longer third, heard over half the island. */
   horn(x: number, y: number, z: number): void {
-    [350, 2450, 4550].forEach((at, i) => setTimeout(() => this.audio.playAt('foghorn', x, y, z, 0.6, 22, 900, 0.9, i === 2 ? 1 : 0), at));
+    setTimeout(() => this.audio.playAt('foghorn', x, y, z, 0.6, 22, 900, 0.95, 1), 350);
   }
 
   /** A statue humming: a low voice with its mouth closed, swelling and dying away over four seconds, or as long as `len` says. */

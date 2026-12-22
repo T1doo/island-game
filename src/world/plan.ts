@@ -43,6 +43,7 @@ export const TRAILS: Record<string, string> = {
 export const POIS: Poi[] = [
   { id: 'spawn', name: '出发点', kind: 'spawn', x: -20, z: 205, built: true },
   { id: 'camp', name: '营地', kind: 'camp', x: -62, z: 175, built: true },
+  { id: 'lodge', name: '篝火木屋', kind: 'building', x: -66, z: 158, built: true, blurb: '营地后面的三角大木屋：壁炉、长桌、阁楼看星星，旁边是带柴火炉的户外厨房' },
   { id: 'market', name: '月牙湾集市', kind: 'village', x: 10, z: 195, built: true, blurb: '小摊、彩灯木栈道、能开门的更衣小屋、秋千和烟花' },
   { id: 'lifeguard', name: '救生塔', kind: 'building', x: -60, z: 209, built: true, blurb: '走楼梯上去，能进屋坐坐、吹哨子、换旗子，再顺着滑杆滑下来' },
   { id: 'beachsports', name: '沙滩运动角', kind: 'landmark', x: 64, z: 207, built: true, blurb: '排球、蹦床、走扁带、套圈、风筝架和独木舟' },
@@ -54,7 +55,7 @@ export const POIS: Poi[] = [
   { id: 'ship', name: '远航号码头', kind: 'boat', x: 37.5, z: 310, built: true, blurb: '三桅大帆船停在栈桥尽头：上船敲钟环岛，也能亲自掌舵、爬桅杆、开炮；栈桥边有小帆船' },
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
-  { id: 'surfShack', name: '冲浪小屋', kind: 'building', x: 522, z: 62, built: true },
+  { id: 'surf', name: '冲浪小屋', kind: 'building', x: 510, z: 48, built: true, blurb: '长浪滩上的三层茅草顶木屋：楼下卖板、修板，楼上看浪，旁边就是浪花吧' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
@@ -93,6 +94,9 @@ export const POIS: Poi[] = [
   { id: 'seaTemple', name: '海神殿', kind: 'water', x: -76, z: 386, built: true, blurb: '沉在海底的石殿，水深十来米：点亮四块石碑，石莲花就会打开。潜下去看看' },
   { id: 'seaArch', name: '海底石拱门', kind: 'water', x: -40, z: 437, built: true, blurb: '海底断崖下爬满珊瑚的巨大石拱，常有蝠鲼游过，可以抓着它一起游' },
   { id: 'blueHole', name: '蓝洞', kind: 'water', x: -196, z: 392, built: true, blurb: '海湾里一口深四十多米的蓝洞，洞底藏着宝箱，气泡泉能换气' },
+  { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到五十多米高的山顶看整个海湾，还能从海蚀拱门顶上走过去' },
+  { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
+  { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 
@@ -103,7 +107,7 @@ export const VILLA_SITES: (PlanPoint & { built?: boolean; blurb?: string })[] = 
   { id: 'V3', name: '雨林别墅', x: 250, z: 30 },
   { id: 'V4', name: '西林别墅', x: -200, z: -30 },
   { id: 'V5', name: '崖顶别墅', x: -414, z: -180, built: true, blurb: '三层的崖顶别墅：影音室、空中酒廊、悬崖边的无边泳池，可以进去逛' },
-  { id: 'V6', name: '泻湖水上屋', x: -405, z: 205 },
+  { id: 'V6', name: '泻湖水上屋', x: -405, z: 205, built: true, blurb: '立在泻湖里的五层茅草屋：海底玻璃房看鱼睡觉，天台有热水池和一路滑进海里的水滑梯，可以进去逛' },
   { id: 'V7', name: '悬崖小屋', x: 47, z: -331, built: true, blurb: '登顶步道边的四层木屋，悬在九十米高的崖壁外：桑拿房、玻璃地板、崖边热水池，可以进去逛' },
   { id: 'V8', name: '半山别墅', x: -54, z: -90, built: true, blurb: '山腰上的四层白墙红瓦大宅：连拱回廊、影音室、酒窖、健身水疗、泳池花园，可以进去逛' },
 ];
@@ -119,7 +123,7 @@ export const CHEST_SPOTS: PlanPoint[] = [
   { id: 'summit', name: '望海峰顶', x: 50, z: -199 },
   { id: 'cliffs', name: '风之崖', x: -418, z: -226 },
   { id: 'pierEnd', name: '栈桥尽头', x: 252, z: 347 },
-  { id: 'surfShack', name: '冲浪小屋后', x: 526, z: 58 },
+  { id: 'surfHouse', name: '浪花吧后', x: 504, z: 57.5 },
   { id: 'riverBridge', name: '木桥下', x: 100, z: 16 },
   { id: 'pavilion', name: '望海亭', x: -92, z: -118 },
   { id: 'clearing', name: '林间空地', x: -100, z: 110 },

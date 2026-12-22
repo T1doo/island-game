@@ -72,7 +72,8 @@
 - 手账只读各系统自己的存档，从不改写；它自己只记每张邮票第一次出现的日子（`island.journal.v1`）。照片在 IndexedDB（`src/game/photo/Album.ts`），不占 localStorage。安卓应用里由外壳的 `Photos` 插件存进相册（`src/game/photo/save.ts`）。
 - 给手账加一章：`game.journal.add({ id, title, icon, say, stamps, marks })`，现有的七章都在 `src/ui/journal/sections.ts`。
 - 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
-- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"`（旧存档、拍照、重开游戏）。
+- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze&nowarm"`（旧存档、拍照、重开游戏）；真正按开始按钮进打包好的游戏：`node tools/journal/start.mjs`（加 `phone` 是手机）。
+- 重做了一个地方以后，只重拍它的邮票：`node tools/journal/shoot.mjs views <地点 id>`，再运行 `pack.py`，其他图会原样留着。
 
 ## 大船和小帆船
 
@@ -120,7 +121,9 @@
 
 岛西北的风之崖顶上是三层的「崖顶别墅」（沿去风之崖的小路走到观海亭，再往西 40 米）：一层是大客厅、餐厅、厨房、影音室和客房，二层三间卧室加家庭起居室，三层是空中酒廊（吧台、钢琴）和主卧套间；每层都有面海的阳台，屋前的无边泳池直接架在悬崖边上。
 
-四座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
+西边泻湖里立着「泻湖水上屋」（沿湾景别墅前的沙滩一直往西，上木栈道）：高脚柱撑起的茅草大屋，从海底到天台一共五层。最底下是玻璃拱顶的海底厅，躺在床上看鱼和珊瑚；往上是酒窖、挑高客厅（地上有一块看得见海水的玻璃）、餐厅和厨房，二层是书廊和主卧套间，天台是茅草顶下的酒吧、秋千床、热水池，还有一条水滑梯直接滑进泻湖。旁边的客房楼上是水疗室，甲板上有泳池、吊在水面上的网床和下海的台阶。
+
+五座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
 
 登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
@@ -143,6 +146,10 @@
 - 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
 
 餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
+
+长浪滩上还有三层茅草顶的「冲浪小屋」，旁边连着圆顶的「浪花吧」：楼下卖板、修板，外面的木平台上能冲脚、晾板，二楼是客厅和看浪的阳台，顶层是阁楼。吧台前坐下按 `E` 点椰子和鸡尾酒，用的是酒吧那份菜单。
+
+海滩营地后面是「篝火木屋」：一座三角大木屋，石砌壁炉从客厅一直通到屋顶，二层是卧室和挑空走廊，三层阁楼的床正对着天窗。东侧是带柴火炉的户外厨房和长桌，门前的石板圈里是营火和半圈木长椅。
 
 冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
@@ -283,7 +290,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 
 ## 流畅度
 
-画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
+画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。快慢按两秒里中间那一帧算（`src/render/pace.ts`），所以载入时偶尔停一下不会降画质；开场十几秒里只有一直很慢才降，也不往回升。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
 
 几条要守的规矩：
 
@@ -298,10 +305,10 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
 - 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
 - 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
-- 手机上超过 512 的贴图载入时自动减半（`src/core/phoneTextures.ts`），不用另做一套。
+- 手机上超过 512 的贴图载入时自动减半，房子里墙面、地板、布料的凹凸贴图减到 256（`src/core/phoneTextures.ts`），不用另做一套。
 - 手机切到后台时系统可能收走显存。画面自己会恢复；自己写进显存的东西（算出来的贴图、包过一层的 `shadowMap`）要用 `whenRestored(...)`（`src/render/lost.ts`）登记怎么重做。
 
-每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。下载不超过 90 MB（音乐除外），手机上贴图共 350 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
+每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。开始前的下载不超过 90 MB（音乐除外；按 GitHub Pages 压缩后算，加 `DIST=dist` 会一起算出来），手机上贴图共 400 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
 
 测量工具（开着 `npm run dev`，没有显卡也能用）：
 
@@ -311,7 +318,7 @@ node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
 SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
-PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
+PHONE=1 DIST=dist GAME_URL=http://localhost:4174/ node tools/perf/load.mjs      # 载入要多久、下载多少、贴图和模型占多少内存
 GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```
@@ -362,13 +369,14 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
-python tools/blender/build_isles.py           # 月牙湾外的石岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification，之后跑 squeeze.mjs）；岩石和主岛山体同一套贴图，颜色在 src/render/rockTone.ts
+node tools/terrain/isles.mjs                  # 月牙湾外的三座岩石小岛 → public/data/isles.png：0.4 米一格的地形、小路、植物位置和海蚀拱门（加 --look 会在 shots/ 里画出俯视图）；游戏里由 src/world/isles/ 读取，和主岛共用地面材质
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
+python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
 
@@ -408,6 +416,7 @@ node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
+VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud&freeze&pos=-404,190"   # 哪些座位、开关、门口走不到（需要 npm run dev）
 ```
 
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：

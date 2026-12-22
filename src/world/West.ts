@@ -57,7 +57,7 @@ export const WEST_PATHS: { id: string; pts: [number, number][] }[] = [
   // round the lake, and up behind the water slide back to its top
   { id: 'lakeside', pts: smoothLine([[-215.3, -73], [-210, -70.2], [-203, -68], [-195, -67], [-186, -67.6], [-177.5, -70.2], [-170.5, -75], [-166, -81.5], [-164.6, -90], [-166.3, -98], [-171, -104.5], [-176, -110], [-180, -117], [-185.5, -123.5], [-193, -127.5], [-201, -129.3], [-209, -128.6], [-218.9, -127]]) },
   // from the end of the trail to the windy cliffs up to the lookout at their edge
-  { id: 'cliffTop', pts: smoothLine([[-369.7, -192.9], [-371.5, -201], [-377, -211], [-388, -220.5], [-401, -226], [-412, -226.8], [-421.6, -225]]) },
+  { id: 'cliffTop', pts: smoothLine([[-369.7, -192.9], [-371.5, -201], [-377, -211], [-388, -219], [-398, -221.9], [-405.5, -226], [-413, -226.6], [-421.6, -225]]) },
 ];
 
 /** Where each flowering tree grows in the depth of the forest: [x, z, radius, kind]. */

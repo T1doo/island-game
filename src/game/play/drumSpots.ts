@@ -25,6 +25,7 @@ const INDOORS: { site: string; at: [number, number]; up?: number; q: number }[] 
   { site: 'b', at: [-11.6, 10.5], q: 1 },             // pool terrace over the sea
   { site: 'c', at: [4.5, 7.4], q: 3 },                // dining corner
   { site: 'd', at: [-9.5, 17.15], up: -3.6, q: 1 },      // garden with the pool
+  { site: 'e', at: [-1.2, 3.75], up: 7.2, q: 0 },      // sky deck of the lagoon house, looking out to sea
   { site: 'rest', at: [-14.7, 3.6], up: 8, q: 1 },    // roof terrace of the restaurant
   { site: 'cafe', at: [-2.7, 0.2], up: 7.7, q: 2 },   // top floor of the café
   { site: 'hotel', at: [-7.5, 6.9], up: 14.9, q: 3 }, // roof of the hotel

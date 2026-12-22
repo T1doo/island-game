@@ -131,7 +131,7 @@ export class HermitCrab {
     };
     const top = mesh(shell(), 1, true);
     top.position.set(0, HEIGHT + 0.004, -0.004);
-    this.crown.position.set(-0.012, HEIGHT + 0.05, -0.03); this.crown.rotation.set(-0.16, 0, 0.1);
+    this.crown.position.set(-0.012, HEIGHT + 0.044, -0.03); this.crown.rotation.set(-0.16, 0, 0.1);
     this.front.add(mesh(body()));
     this.eyes = mesh(stalk(), 2); this.front.add(this.eyes);
     for (const s of [1, -1]) { const g = new THREE.Group(); g.add(mesh(claw(s))); this.claws.push(g); this.group.add(g); }

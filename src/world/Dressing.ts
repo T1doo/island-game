@@ -13,7 +13,7 @@ export interface PlaceOptions {
   scale?: number;
   /** tipped forward by this angle after turning (things fixed to a rock face) */
   pitch?: number;
-  /** leaning to its side (after `pitch`) */
+  /** turned about the axis it looks along, after that (something hung crooked) */
   roll?: number;
   /** colour of the painted and cloth parts */
   tint?: THREE.ColorRepresentation;
@@ -39,7 +39,7 @@ interface Loose { obj: THREE.Object3D; center: THREE.Vector3; radius: number; fa
 const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
 const AS_DRAWN = new Set([
-  'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
+  'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'shrine', 'torii', 'welcomeArch',
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
   'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);

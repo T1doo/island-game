@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_COMMON, G } from '../render/globals';
-import { ISLES } from '../world/Bay';
+import { ISLE_COLUMNS as STONES } from '../world/isles/Isles';
 import type { World } from '../world/World';
 import { hash2 } from './noise';
 import { SKIN_GAIN } from './skins';
@@ -52,7 +52,7 @@ export interface WhaleHost {
 }
 
 /** The stone islands off the bay as columns: x, z, radius. */
-const STONES = ISLES.flatMap((i) => i.rocks.map(([x, z, r]) => [i.x + Math.cos(i.yaw) * x + Math.sin(i.yaw) * z, i.z - Math.sin(i.yaw) * x + Math.cos(i.yaw) * z, r])), STONE_TOP = 44;
+const STONE_TOP = 44;
 const P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3();
 interface Step { x: number; z: number; yaw: number }
 
