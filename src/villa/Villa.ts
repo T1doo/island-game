@@ -218,6 +218,9 @@ export class Villa {
   add(...objects: THREE.Object3D[]): void { this.interior.add(...objects); }
 
   /** One of the villa materials, lit by this building's lamps: 'probe' for plain meshes, 'kit' for ones with vertex colours. */
+  /** What a material is made of, for joining small parts into one mesh (game/parlour). */
+  spec(name: string): { color: number[]; rough: number; metal?: number; tex?: string; alpha?: number } | undefined { return this.lib.specs[name]; }
+
   material(name: string, mode: 'lm' | 'probe' | 'kit'): THREE.Material {
     const key = `${mode}:${name}`;
     let m = this.mats.get(key);

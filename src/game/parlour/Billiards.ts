@@ -44,7 +44,7 @@ export class Billiards extends ParlourGame {
   private face = 0;
   private grip = 1.2;
   private slide = 0;                    // how far the cue is drawn back (negative: gone through)
-  private meshes: THREE.Mesh[] = []; private shades: THREE.InstancedMesh;
+  private meshes: THREE.Object3D[] = []; private set: THREE.BatchedMesh; private shades: THREE.InstancedMesh;
   private lines: THREE.Mesh[] = []; private ring: THREE.Mesh;
   private quiet = 0;
   private wasPitch = 0.3;
@@ -56,20 +56,23 @@ export class Billiards extends ParlourGame {
 
   private constructor(c: ParlourCtx, villa: Villa, item: { p: number[]; r: number }, private mine: THREE.Group, private his: THREE.Group, chalk: THREE.Group) {
     super(c, villa, item);
-    const mat = ballMaterial(villa);
-    for (let n = 0; n < 16; n++) {
-      const m = new THREE.Mesh(ballGeometry(n), mat);
-      m.receiveShadow = true;
+    // all sixteen in one draw; `meshes` are only where they are and how they are turned
+    const geos = Array.from({ length: 16 }, (_, n) => ballGeometry(n)), v = geos[0].getAttribute('position').count, idx = geos[0].index!.count;
+    this.set = new THREE.BatchedMesh(16, v * 16, idx * 16, ballMaterial(villa));
+    this.set.receiveShadow = true; this.set.sortObjects = false; this.set.perObjectFrustumCulled = false; this.set.frustumCulled = false;
+    geos.forEach((g, n) => {
+      this.set.addInstance(this.set.addGeometry(g)); g.dispose();
+      const m = new THREE.Object3D();
       m.quaternion.setFromAxisAngle(V.set(Math.sin(n * 7.1), Math.sin(n * 3.3), Math.cos(n * 5.7)).normalize(), n * 2.1);
       this.meshes.push(m);
-    }
+    });
     this.shades = blob(16);
     chalk.position.set(0.31, TOP, 0.665); chalk.rotation.y = 0.5;
     const line = (o: number) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false });
     for (const o of [0.5, 0.85, 0.35]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), line(o)); this.lines.push(m); }
     this.ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.86, R, 40).rotateX(-Math.PI / 2), line(0.85));
     for (const m of [...this.lines, this.ring]) { m.visible = false; m.renderOrder = 3; }
-    this.group.add(...this.meshes, this.shades, mine, his, chalk, ...this.lines, this.ring);
+    this.group.add(this.set, this.shades, mine, his, chalk, ...this.lines, this.ring);
     this.table.onHit = (kind, force, x, z) => {
       if (force < 0.03) return;
       this.world(x, BED, z, V2);
@@ -395,6 +398,8 @@ export class Billiards extends ParlourGame {
         M.makeScale(0, 0, 0);
       }
       this.shades.setMatrixAt(i, M); any = true;
+      if (this.set.getVisibleAt(i) !== m.visible) this.set.setVisibleAt(i, m.visible);
+      m.updateMatrix(); this.set.setMatrixAt(i, m.matrix);
     });
     if (any) this.shades.instanceMatrix.needsUpdate = true;
   }

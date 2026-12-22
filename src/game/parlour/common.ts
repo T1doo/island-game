@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { loadKit, type Villa } from '../../villa/Villa';
@@ -26,6 +27,14 @@ export interface Shot { at: THREE.Vector3; to: THREE.Vector3; fov: number; near:
 
 export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Matrix4();
+
+/** A copy whose corner colours (occlusion so far) also carry the paint, for a material of colour `base`. */
+function tinted(src: THREE.BufferGeometry, color: number[], base: number[]): THREE.BufferGeometry {
+  const g = src.clone(), c = g.getAttribute('color'), n = g.getAttribute('position').count, out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = (c ? c.getComponent(i, k) : 1) * color[k] / base[k];
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return g;
+}
 
 /** One table or board that can be played at. Its `group` has the axes of the furniture item it belongs to (origin on the floor under a table). */
 export abstract class ParlourGame {
@@ -58,7 +67,14 @@ export abstract class ParlourGame {
   /** A loose piece from games_kit.glb, lit like the furniture around it. */
   protected static async piece(villa: Villa, name: string): Promise<THREE.Group> {
     const kit = await loadKit('games_kit'), g = new THREE.Group();
-    for (const part of kit.get(name) ?? []) { const m = new THREE.Mesh(part.geometry, villa.material(part.material, 'kit')); m.receiveShadow = true; g.add(m); }
+    // painted parts become one mesh, bright metal another, their colours in the corners: a rod with its men is three meshes, not seven
+    const plain: THREE.BufferGeometry[] = [], metal: THREE.BufferGeometry[] = [];
+    for (const part of kit.get(name) ?? []) {
+      const s = villa.spec(part.material);
+      if (s && !s.tex && (s.alpha ?? 1) === 1 && !('art' in s)) { const shiny = (s.metal ?? 0) > 0.5; (shiny ? metal : plain).push(tinted(part.geometry, s.color, villa.spec(shiny ? 'chrome' : 'white')!.color)); continue; }
+      const m = new THREE.Mesh(part.geometry, villa.material(part.material, 'kit')); m.receiveShadow = true; g.add(m);
+    }
+    for (const [list, mat] of [[plain, 'white'], [metal, 'chrome']] as const) if (list.length) { const m = new THREE.Mesh(mergeGeometries(list, false), villa.material(mat, 'kit')); m.receiveShadow = true; g.add(m); }
     if (!g.children.length) console.warn('games kit: no', name);
     return g;
   }
