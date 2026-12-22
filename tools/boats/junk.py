@@ -2,6 +2,7 @@
 the stall its owner sets up on the sand, and the bell post that calls it. Bow at +Z, waterline at y = 0.
 """
 import math
+import os
 import random
 
 import numpy as np
@@ -390,6 +391,14 @@ def rig(P):
 
 
 # ------------------------------------------------------------------ the stall on the sand: origin in the middle, the seller stands behind it (-Z)
+def chart(seg, rings):
+    """The colours of a globe of that many points: the map that the big one has (tools/textures/make_trade_art.py), Asia in front."""
+    from PIL import Image
+    w, h = 1024, 448
+    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'textures', 'art.webp')).convert('RGB').crop((0, 0, w, h)).resize((128, 56), Image.BOX)
+    return lambda i, j: hexc('#%02x%02x%02x' % im.getpixel((int(((0.25 - j / seg + 0.8) % 1) * 127.9), min(55, int(i / rings * 56)))))
+
+
 def stall(P):
     P.asset = 'junk_stall'
     P_[0] = P
@@ -409,11 +418,7 @@ def stall(P):
     # on it: a vase, a globe, a small ship, a gramophone's horn, tea bowls, a tray of old coins and the scales
     vase(P, v3(-0.62, T + 0.01, -0.2), 0.36, 'blue')
     g = v3(-0.3, T + 0.2, -0.2)
-    ball(P, 'china', g, 0.105, hexc('#4f8fa8'), 18, 12)
-    for k in range(9):
-        a, b = k * 2.4, 0.8 * math.sin(k * 1.9)
-        n = v3(math.cos(a) * math.cos(b), math.sin(b), math.sin(a) * math.cos(b))
-        ball(P, 'china', g + n * 0.09, 0.026 + 0.012 * (k % 3), hexc('#c9a45c'), 8, 5, squash=(1, 0.9, 1))
+    ball(P, 'china', g, 0.105, chart(60, 34), 60, 34)
     ring(P, 'brass', g, 0.122, 0.007, BRASS, 26, 5, M=rot_z(0.4) @ rot_x(math.pi / 2)); lathe(P, 'wood', [(0.0, 0.0), (0.075, 0.0), (0.07, 0.02), (0.02, 0.035), (0.016, 0.08), (0.0, 0.08)], 14, DARKW, at=v3(-0.3, T + 0.01, -0.2))
     box(P, 'wood', v3(0.1, T + 0.05, -0.24), (0.1, 0.045, 0.1), TEAK)
     lathe(P, 'brass', [(0.012, 0.0), (0.018, 0.08), (0.04, 0.17), (0.09, 0.24), (0.15, 0.27), (0.152, 0.275), (0.088, 0.235), (0.036, 0.165), (0.0, 0.1)], 16, BRASS, at=v3(0.1, T + 0.1, -0.24), R=rot_x(0.95), crease=70)
@@ -462,7 +467,7 @@ def stall(P):
     for s in (-1, 1):
         beam(P, 'wood', v3(-0.4, 0.86 + s * 0.21, 0), v3(0.4, 0.86 + s * 0.21, 0), 0.03, 0.018, DARKW)
     P.asset = 'junk_bell_body'       # swings about its origin
-    lathe(P, 'brass', [(0.0, -0.05), (0.055, -0.055), (0.1, -0.09), (0.125, -0.16), (0.135, -0.3), (0.155, -0.39), (0.185, -0.43), (0.185, -0.445), (0.165, -0.445), (0.13, -0.38), (0.11, -0.3), (0.095, -0.16), (0.0, -0.1)], 22, hexc('#8a6a35'), crease=50)
+    lathe(P, 'brass', [(0.0, -0.1), (0.07, -0.115), (0.095, -0.16), (0.11, -0.3), (0.13, -0.38), (0.165, -0.445), (0.185, -0.445), (0.185, -0.43), (0.155, -0.39), (0.135, -0.3), (0.125, -0.16), (0.1, -0.09), (0.055, -0.055), (0.0, -0.05)], 28, hexc('#a8783a'), crease=50)
     for y, r in ((-0.2, 0.131), (-0.33, 0.143)):
         ring(P, 'brass', v3(0, y, 0), r, 0.008, BRASS, 24, 5)
     ring(P, 'brass', v3(0, -0.02, 0), 0.036, 0.012, BRASS, 12, 6, M=rot_x(math.pi / 2))

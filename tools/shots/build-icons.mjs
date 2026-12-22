@@ -16,11 +16,13 @@ export default async ({ run }) => {
     const sun = new THREE.DirectionalLight(0xfff2d8, 3.2); sun.position.set(3, 6, 5); scene.add(sun);
     const rt = new THREE.WebGLRenderTarget(S * 3, S * 3), px = new Uint8Array(S * S * 9 * 4), holder = new THREE.Group();
     scene.add(holder);
+    const art = await new THREE.TextureLoader().loadAsync('/textures/art.webp'); art.flipY = false;      // the painted parts of the merchant's things
+    art.colorSpace = THREE.SRGBColorSpace;
     const add = (q) => {
       for (const part of models.parts(q.name)) {
         const kind = part.key, wood = kind.startsWith('tri-wood'), thatch = kind.startsWith('tri-thatch'), tint = new THREE.Color(kind.startsWith('paint') ? q.tint : wood ? 0xc4925e : thatch ? 0xd6b876 : 0xffffff);
-        const m = new THREE.Mesh(part.lods[0], new THREE.MeshLambertMaterial({ vertexColors: true, color: tint, side: THREE.DoubleSide }));
-        m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; holder.add(m);
+        const m = new THREE.Mesh(part.lods[0], new THREE.MeshLambertMaterial({ vertexColors: true, color: tint, map: kind === 'art' ? art : null, side: THREE.DoubleSide }));
+        m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.frustumCulled = false; holder.add(m);
       }
     };
     const was = [r.toneMapping, r.outputColorSpace, r.getClearAlpha()];

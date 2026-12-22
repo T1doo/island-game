@@ -32,9 +32,9 @@ export interface TraderHost extends JunkCtx {
 }
 
 /** The stall on the sand, the man behind it, and the bell that calls the boat. Yaw 180 degrees: all of it faces the beach. */
-export const STALL = { x: 20, z: 225.2, yaw: Math.PI };
+export const STALL = { x: 20, z: 221.4, yaw: Math.PI };
 export const SELLER = new THREE.Vector3(STALL.x, 0, STALL.z + 0.86);
-const BELL = { x: 24.6, z: 224.4, yaw: Math.PI };
+const BELL = { x: 24.6, z: 220.8, yaw: Math.PI };
 /** Seconds: first visit of a day's play, how long she stays at least, and until she comes again (about two days on the island). */
 const FIRST = 240, STAY = 200, AGAIN = 2400;
 const KEY = 'island.trade.v1';
@@ -93,7 +93,7 @@ export class Trader {
   }
 
   /** What the board under the bell says. */
-  private board(): THREE.Mesh {
+  private board(): THREE.Object3D {
     const c = document.createElement('canvas'); c.width = 380; c.height = 200;
     const g = c.getContext('2d')!, serif = '"STKaiti","KaiTi","Kaiti SC","Noto Serif CJK SC","Songti SC",serif';
     g.fillStyle = '#b98d58'; g.fillRect(0, 0, 380, 200);
@@ -102,8 +102,11 @@ export class Trader {
     g.fillStyle = '#8f2a20'; g.font = `700 70px ${serif}`; g.fillText('敲钟船来', 190, 74);
     g.fillStyle = '#3d2716'; g.font = `600 33px ${serif}`; g.fillText('只收老钱币 · 罗伯', 190, 146);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.385), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
-    m.position.set(0, 0.86, 0.0245); m.receiveShadow = true;
+    const both = new THREE.BufferGeometry(), a = new THREE.PlaneGeometry(0.74, 0.385).translate(0, 0.86, 0.0245), b = new THREE.PlaneGeometry(0.74, 0.385).translate(0, 0.86, 0.0245).rotateY(Math.PI);
+    for (const k of ['position', 'normal', 'uv']) both.setAttribute(k, new THREE.Float32BufferAttribute([...a.attributes[k].array, ...b.attributes[k].array], a.attributes[k].itemSize));
+    both.setIndex([...a.index!.array, ...[...b.index!.array].map((i) => i + 4)]);
+    const m = new THREE.Mesh(both, new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
+    m.receiveShadow = true;
     return m;
   }
 

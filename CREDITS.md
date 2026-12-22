@@ -156,6 +156,10 @@
 | 大公鸡 | [2017 Year of the Rooster](https://sketchfab.com/3d-models/2017-year-of-the-rooster-b811f79494b048cbb91b17a7387b0dce) | Sarath K | CC BY 4.0 |
 | 母鸡 | [chicken](https://sketchfab.com/3d-models/chicken-fef7c1969ee2420ea0e1481c3b4e6ec0) | polyplant3d | CC BY 4.0 |
 
+## 地图数据
+
+地球仪上的海岸线来自 [Natural Earth](https://www.naturalearthdata.com/)（1:110m 陆地），公共领域。
+
 ## 字体
 
 大地图上的字，用 `tools/map/build_fonts.py` 裁成子集后放在 `public/fonts/`。餐厅的招牌和菜单板（`tools/villa/make_signs.py` 画成贴图）用的也是这两种字体。
