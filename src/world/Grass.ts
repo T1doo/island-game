@@ -80,7 +80,7 @@ export class Grass {
           ${GLSL_COMMON}
           attribute vec4 blade;
           attribute vec4 offset;
-          uniform float uRange, uWidth, uHeight;
+          uniform float uRange, uWidth, uHeight, uClose;
           uniform sampler2D uBare;
           varying vec3 vGrassCol;
           varying vec3 vGrassN;
@@ -114,7 +114,7 @@ export class Grass {
           keep *= step(0.7, ground) * step(texture2D(uBare, base / float(${BARE_N * BARE_M})).r, 0.5);
           float fade = 1.0 - smoothstep(uRange * 0.36, uRange * 0.49, dist);
           float hgt = (0.12 + 0.14 * offset.w) * (0.6 + 0.7 * patchN) * (0.8 + 0.4 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
-          hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos));
+          hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos) * uClose);
           // blades get broader with distance so the lawn keeps its cover with fewer of them
           float wid = uWidth * (0.6 + dist * 0.06) * (0.75 + 0.5 * rnd) * step(0.001, hgt);
           // wind: rolling gusts plus a fast flutter

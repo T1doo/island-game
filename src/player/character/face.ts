@@ -40,6 +40,16 @@ export function mouthOf(model: THREE.Object3D): V3 {
   return [0, mouth.y - head.y, mouth.z - head.z];
 }
 
+/** The middle between the eyes, measured the same way as `mouthOf`. */
+export function eyesOf(model: THREE.Object3D): V3 {
+  model.updateMatrixWorld(true);
+  const eyes = (model.getObjectByName('Eyes') as THREE.Mesh | undefined)?.geometry, head = model.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3());
+  if (!eyes) return [0, 0.08, 0.09];
+  eyes.computeBoundingBox();
+  const b = eyes.boundingBox!;
+  return [0, (b.min.y + b.max.y) / 2 - head.y, b.max.z - head.z];
+}
+
 /** Work out the shapes and store them on the geometries of a freshly loaded model. Every copy of the model shares them. */
 export function addFaceShapes(model: THREE.Object3D): void {
   const body = model.getObjectByName('Body') as THREE.SkinnedMesh, geo = body.geometry;

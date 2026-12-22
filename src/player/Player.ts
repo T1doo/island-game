@@ -58,6 +58,13 @@ export class Player {
   dive = 0;                // metres below the surface while swimming
   /** The camera's pitch (positive = looking down), set by the game: under water the swimmer goes where the camera looks. */
   lookPitch = 0;
+  /**
+   * First person: the way the eyes look (0 = +Z). On foot, in the air, swimming and flying the body faces it whatever way it
+   * moves; the legs step sideways and backwards. Null in third person, where the body turns to where it is going.
+   */
+  look: number | null = null;
+  private feet = 0;             // first person: the way the feet point
+  private stepping = false;     // …and whether they are being moved round to follow the look
   /** Set by the game when the air has run out: the swimmer heads for the surface whatever the keys say. */
   surfacing = false;
   /** Held on to a sea animal: where the feet are, which way the body points, and how fast it goes. Set every frame by sea/Rides. */
@@ -399,12 +406,17 @@ export class Player {
         if (rise < 0) { this.state = 'air'; this.airTime = 0.2; }                                           // drop into the water
         else { p.y = water + 0.35; this.vel.y = Math.max(0, this.vel.y); }
       }
-      if (this.speed > 1.5) {
+      if (this.look !== null) {
+        const a = Math.atan2(this.vel.x, this.vel.z) - this.look, part = this.speed / FLY_FAST;
+        this.yaw = this.look;
+        tiltZ = THREE.MathUtils.clamp(-Math.sin(a) * part, -0.4, 0.4);
+        wantLean = THREE.MathUtils.clamp(Math.cos(a) * part, -0.25, 1) * 1.05;
+      } else if (this.speed > 1.5) {
         const want = Math.atan2(this.vel.x, this.vel.z), dy = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
         this.yaw += dy * (1 - Math.exp(-dt * 6));
         tiltZ = THREE.MathUtils.clamp(-dy * 1.2, -0.5, 0.5);
       }
-      wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
+      if (this.look === null) wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
       this.anim = 'fly'; animSpeed = this.speed;
     } else if (this.state === 'pose') {
       this.poseTime += dt;
@@ -663,10 +675,12 @@ export class Player {
         if (this.gestureTime > 0) this.anim = this.gestureAnim;       // both hands busy: driving a piton
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
-        if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
+        if (this.look !== null && !this.gliding) this.yaw = this.look;
+        else if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') {
           const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
           this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? (!sprint ? 'swim' : under ? 'flutter' : 'crawl') : 'tread';
+          if (this.look !== null && this.anim === 'swim' && Math.cos(Math.atan2(this.vel.x, this.vel.z) - this.look) < -0.3) this.anim = 'tread';      // backing away
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }
@@ -698,10 +712,40 @@ export class Player {
     this.slopeS += (THREE.MathUtils.clamp(slopeS, -1.3, 1.3) - this.slopeS) * (1 - Math.exp(-dt * 14));
     const c = this.character;
     c.slopeFwd = this.slopeF; c.slopeSide = this.slopeS;
+    this.step(dt);
     // hanging on a rock face: lie along it, a hand's width off the surface
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
     c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);
+  }
+
+  /**
+   * First person: the legs under a body that always faces the look. They turn up to 55 degrees towards the way it moves,
+   * walk in reverse when that is behind, and on the spot stay where they stand until the look has turned well past them.
+   */
+  private step(dt: number): void {
+    const c = this.character, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (this.look === null || (this.state !== 'ground' && this.state !== 'air') || this.gliding) {
+      this.feet = this.yaw; c.backwards = false;
+      c.heading += -c.heading * (1 - Math.exp(-dt * 12));
+      if (Math.abs(c.heading) < 0.002) c.heading = 0;
+      return;
+    }
+    let want = 0;
+    if (this.speed > 0.35 && !this.busy) {
+      let a = wrap(Math.atan2(this.vel.x, this.vel.z) - this.yaw);
+      // (a little past the side before the gait turns round, so a sidestep does not flicker between the two)
+      if (Math.abs(a) > (c.backwards ? 1.5 : 1.9)) { c.backwards = true; a = wrap(a + Math.PI); } else c.backwards = false;
+      want = THREE.MathUtils.clamp(a, -0.95, 0.95);
+      this.stepping = true;
+      c.heading += (want - c.heading) * (1 - Math.exp(-dt * 10));
+    } else {
+      c.backwards = false;
+      const off = wrap(this.feet - this.yaw);
+      if (Math.abs(off) > 0.75) this.stepping = true; else if (Math.abs(off) < 0.06) this.stepping = false;
+      c.heading = THREE.MathUtils.clamp(this.stepping ? off * Math.exp(-dt * 9) : off, -1.1, 1.1);
+    }
+    this.feet = this.yaw + c.heading;
   }
 }
