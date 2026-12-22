@@ -1,5 +1,6 @@
 import './style.css';
 import { loadAssets } from './core/Assets';
+import { halveTextures } from './core/phoneTextures';
 import { Game } from './game/Game';
 import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
@@ -10,6 +11,7 @@ import { onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell'
 
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
+halveTextures();
 const $ = (id: string) => document.getElementById(id)!;
 const splash = new Splash(params);
 
