@@ -79,146 +79,12 @@ def portaledge(emit):
     out(emit, 'portaledge', solid=solid, canvas=canvas)
 
 
-def helmet(mb, c, col, yaw=0.0, tilt=0.0):
-    M = rot_y(yaw) @ rot_x(tilt)
-    soft(mb, c, (0.12, 0.13, 0.15), lambda p, n: col if p[1] > -0.02 else shade(col, 0.55), e=(0.9, 0.95), seg=(16, 8), M=M, bulge=lambda p: 1.0 if p[1] > -0.12 else 0.72)
-    for s in (-1, 0, 1):
-        soft(mb, np.array(c) + M @ v3(s * 0.05, 0.122 - 0.012 * abs(s), 0.01), (0.013, 0.012, 0.075), shade(col, 0.45), e=(0.8, 0.8), seg=(8, 4), M=M)
-    soft(mb, np.array(c) + M @ v3(0, -0.015, 0.14), (0.085, 0.012, 0.035), shade(col, 0.8), e=(0.8, 0.8), seg=(10, 4), M=M)
-
-
-def harness(mb, c, col):
-    """Harness hanging from a hook at c."""
-    c = np.array(c, dtype=float)
-    belt = [c + v3(math.sin(a) * 0.16, -0.12 + 0.05 * math.cos(a * 2), math.cos(a) * 0.07 + 0.05) for a in [math.tau * i / 16 for i in range(17)]]
-    tube(mb, belt, [0.03] * 17, 6, [col] * 17, [(0, 0)] * 17, cap=False, squash=[(0.4, 1.2)] * 17)
-    for s in (-1, 1):
-        leg = [c + v3(s * 0.1 + math.sin(a) * 0.085, -0.42 + 0.05 * math.cos(a), math.cos(a) * 0.06 + 0.05) for a in [math.tau * i / 12 for i in range(13)]]
-        tube(mb, leg, [0.026] * 13, 6, [shade(col, 0.85)] * 13, [(0, 0)] * 13, cap=False, squash=[(0.4, 1.2)] * 13)
-        pipe(mb, [c + v3(s * 0.05, -0.17, 0.11), c + v3(s * 0.09, -0.38, 0.11)], 0.008, BLACK, 5)
-    pipe(mb, [c, c + v3(0, -0.07, 0.03)], 0.008, BLACK, 5)
-    for k in range(3):
-        carabiner(mb, c + v3(-0.13 + k * 0.03, -0.24, 0.12), 0.045, [ALU, SUN, CORAL][k])
-
-
 def shoes(mb, c, col, yaw=0.0):
     for s in (-1, 1):
         M = rot_y(yaw + s * 0.08)
         q = np.array(c) + M @ v3(s * 0.055, 0.045, 0)
         soft(mb, q, (0.042, 0.045, 0.125), lambda p, n: BLACK if p[1] < -0.02 else col, e=(0.8, 0.7), seg=(12, 8), M=M, bulge=lambda p: 1.0 if p[2] < 0.1 else 0.9)
         torus(mb, q + M @ v3(0, 0.035, -0.06), 0.034, 0.01, shade(col, 0.6), 10, 5, M=M)
-
-
-def chalkbag(mb, c, col):
-    lathe(mb, [(0.0, -0.17), (0.055, -0.165), (0.07, -0.1), (0.066, 0), (0.074, 0.008), (0.06, 0.012), (0.05, -0.03)], 12, col, at=tuple(c), cols=[col, col, col, col, PAINT_WHITE, PAINT_WHITE, PAINT_WHITE])
-
-
-def climb_shelter(emit):
-    """The gear shelter, 4.9 x 3 m and open to +Z: crooked posts, a thatched lean-to roof, a bench, the hanging gear."""
-    solid, planks, thatch, canvas = MB(), MB(), MB(), MB()
-    X, Z = 2.3, 1.35
-    hz = {1: 2.75, -1: 2.2}                                     # height of the eaves: front, back
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            pts = [v3(sx * X, -0.5, sz * Z), v3(sx * (X + 0.02), 1.1, sz * (Z - 0.03)), v3(sx * X, hz[sz] + 0.05, sz * Z)]
-            tube(planks, pts, [0.095, 0.085, 0.08], 9, [DARK, WARM, WARM], [(0, 0)] * 3)
-            lashing(solid, v3(sx * X, hz[sz] - 0.08, sz * Z), 0.092)
-        cylinder(planks, v3(sx * X, hz[-1] - 0.02, -Z - 0.45), v3(sx * X, hz[1] + 0.12, Z + 0.55), 0.065, 0.06, 8, WARM)
-        cylinder(planks, v3(sx * X, 1.55, Z), v3(sx * X, hz[1] - 0.12, Z - 0.85), 0.035, 0.035, 6, DARK)
-    for sz in (-1, 1):
-        cylinder(planks, v3(-X - 0.35, hz[sz] - 0.06, sz * Z), v3(X + 0.35, hz[sz] - 0.06, sz * Z), 0.07, 0.065, 9, WARM)
-    slope = lambda z: hz[-1] + (hz[1] - hz[-1]) * (z + Z) / (2 * Z) + 0.14
-    for k in range(7):
-        z = -Z - 0.4 + k * (2 * Z + 0.9) / 6
-        cylinder(planks, v3(-X - 0.42, slope(z), z), v3(X + 0.42, slope(z), z), 0.032, 0.03, 6, DARK)
-    # thatch in five shaggy courses
-    rng = random.Random(4)
-    for k in range(5):
-        z0, z1 = Z + 0.68 - k * 0.76, Z + 0.68 - (k + 1.45) * 0.76
-        z1 = max(z1, -Z - 0.62)
-        yy = lambda z, k=k: slope(z) + 0.07 + 0.035 * (1 if k % 2 else 0)
-
-        def top(u, v, z0=z0, z1=z1, yy=yy):
-            z = z0 + (z1 - z0) * v
-            return v3(-X - 0.55 + (2 * X + 1.1) * u, yy(z) + 0.09 * math.sin(min(1, v * 1.4) * math.pi) + 0.012 * math.sin(u * 63 + k), z + 0.05 * math.sin(u * 47 + k * 2) * (1 - v))
-        sheet(thatch, top, 28, 5, lambda u, v: shade(WHITE, 0.82 + 0.18 * v))
-        for i in range(74):                                     # the ragged lower edge
-            x = -X - 0.54 + (2 * X + 1.08) * (i + rng.random() * 0.6) / 74
-            q = top((x + X + 0.55) / (2 * X + 1.1), 0.02)
-            l = 0.16 + rng.random() * 0.12
-            tuft = ((q + v3(-0.045, 0.015, 0), 0.9), (q + v3(0.045, 0.015, 0), 0.9), (q + v3((rng.random() - 0.5) * 0.05, -l * 0.75, l * 0.45), 0.6))
-            for s in (1, -1):
-                a, b, c = (thatch.add(p, v3(0, 0.6, 0.8 * s), shade(WHITE, t)) for p, t in tuft)
-                thatch.tri(a, c, b) if s > 0 else thatch.tri(a, b, c)
-    # underside, so that one does not see the sky through it
-    sheet(thatch, lambda u, v: v3(-X - 0.5 + (2 * X + 1.0) * u, slope(-Z - 0.55 + (2 * Z + 1.15) * v) + 0.045, -Z - 0.55 + (2 * Z + 1.15) * v), 8, 4, shade(WHITE, 0.5), flip=False)
-    # back wall of upright boards to hang things on
-    for i in range(20):
-        x = -X + 0.13 + i * (2 * X - 0.26) / 19
-        h = 1.98 - 0.03 * (i * 7 % 3)
-        box(planks, v3(x, 0.12 + h / 2, -Z + 0.02), (0.112, h / 2, 0.016), WARM if i % 3 else shade(WARM, 0.86))
-    for yb in (0.45, 1.05, 1.75):
-        box(planks, v3(0, yb, -Z + 0.055), (X, 0.05, 0.022), DARK)
-    # the peg rail
-    for i in range(9):
-        x = -2.0 + i * 0.5
-        cylinder(planks, v3(x, 1.76, -Z + 0.07), v3(x, 1.8, -Z + 0.19), 0.016, 0.013, 6, WHITE)
-    for x, col in ((-2.0, CORAL), (-1.5, SKY), (-1.0, SUN), (-0.5, PAINT_WHITE)):
-        helmet(solid, v3(x, 1.7, -Z + 0.2), col, yaw=0.2 * x, tilt=0.35)
-    for x, col in ((0.0, NAVY), (0.5, CORAL), (1.0, hexc('#5b8f4a'))):
-        harness(solid, v3(x, 1.8, -Z + 0.17), col)
-    coil(solid, v3(1.5, 1.5, -Z + 0.18), 0.2, 0.014, 7, ORANGE, M=rot_x(math.pi / 2) @ rot_y(0.3), stripe=NAVY, thick=0.028)
-    coil(solid, v3(2.0, 1.5, -Z + 0.18), 0.2, 0.014, 7, SKY, M=rot_x(math.pi / 2), stripe=SUN, thick=0.028)
-    # bench: local x -0.6 ... 1.6
-    for z in (-0.72, -0.55, -0.38):
-        box(planks, v3(0.5, 0.435, z), (1.15, 0.022, 0.078), WHITE)
-    for x in (-0.5, 0.5, 1.5):
-        for z in (-0.72, -0.38):
-            box(planks, v3(x, 0.15, z), (0.045, 0.27, 0.04), DARK)
-        box(planks, v3(x, 0.385, -0.55), (0.04, 0.03, 0.24), DARK)
-    shoes(solid, v3(-0.35, 0.455, -0.56), SUN, 0.15)
-    chalkbag(solid, v3(1.5, 0.63, -0.58), CORAL)
-    lathe(solid, [(0.05, 0.457), (0.052, 0.47), (0.052, 0.6), (0.045, 0.62), (0.02, 0.63), (0.02, 0.655)], 10, SKY, at=(1.3, 0, -0.68), cap=True, cols=[SKY] * 4 + [BLACK] * 2)
-    shoes(solid, v3(0.0, 0.01, -0.5), CORAL, 0.3)
-    shoes(solid, v3(0.9, 0.01, -0.52), SKY, -0.2)
-    # shelves at the other end with shoes, quickdraws and the first-aid box
-    for y in (0.35, 0.8, 1.25):
-        box(planks, v3(-1.6, y, -1.12), (0.55, 0.018, 0.19), WHITE)
-    for x in (-2.12, -1.08):
-        box(planks, v3(x, 0.68, -1.12), (0.022, 0.68, 0.19), WARM)
-    for k, (x, y, col) in enumerate(((-1.95, 0.37, SKY), (-1.65, 0.37, CORAL), (-1.35, 0.37, LIME), (-1.95, 0.82, SUN), (-1.62, 0.82, NAVY))):
-        shoes(solid, v3(x, y, -1.12), col, (k % 3 - 1) * 0.12)
-    box(solid, v3(-1.25, 0.9, -1.12), (0.12, 0.08, 0.09), PAINT_WHITE)
-    box(solid, v3(-1.25, 0.9, -1.026), (0.016, 0.05, 0.004), CORAL); box(solid, v3(-1.25, 0.9, -1.026), (0.05, 0.016, 0.004), CORAL)
-    for k in range(6):
-        x = -2.0 + k * 0.16
-        carabiner(solid, v3(x, 1.19, -0.92), 0.036, [ALU, CORAL, SUN][k % 3])
-        box(solid, v3(x, 1.1, -0.92), (0.009, 0.05, 0.003), [SKY, CORAL, LIME][k % 3])
-        carabiner(solid, v3(x, 1.01, -0.92), 0.036, ALU)
-    for k in range(3):
-        coil(solid, v3(-1.95 + k * 0.36, 1.33, -1.12), 0.12, 0.013, 5, [LIME, CORAL, NAVY][k], stripe=PAINT_WHITE, thick=0.03)
-    box(planks, v3(0, 0.015, 0), (X + 0.1, 0.02, Z + 0.05), shade(WARM, 0.9))
-    for k in range(12):
-        box(planks, v3(-X + 0.12 + k * (2 * X - 0.24) / 11, 0.04, 0.0), (0.19, 0.016, Z), shade(WARM, 0.9 + 0.1 * (k % 2)))
-    out(emit, 'climbShelter', solid=solid, tri_planks=planks, tri_thatch=thatch)
-
-
-def rope_coils(emit):
-    solid, planks = MB(), MB()
-    for sx in (-1, 1):
-        cylinder(planks, v3(sx * 0.62, -0.3, 0), v3(sx * 0.6, 1.25, 0), 0.05, 0.042, 8, WARM)
-        for s in (-1, 1):
-            cylinder(planks, v3(sx * 0.61, 0.7, 0), v3(sx * 0.62, 0.0, s * 0.32), 0.03, 0.03, 6, DARK)
-    cylinder(planks, v3(-0.74, 1.16, 0), v3(0.74, 1.16, 0), 0.04, 0.038, 8, WHITE)
-    for sx in (-1, 1):
-        lashing(solid, v3(sx * 0.6, 1.16, 0), 0.055)
-    for k, (col, st) in enumerate(((ORANGE, NAVY), (SKY, SUN), (hexc('#d8d2c2'), CORAL), (LIME, NAVY))):
-        x = -0.42 + k * 0.28
-        coil(solid, v3(x, 0.86, 0), 0.27, 0.014, 8, col, M=rot_z(math.pi / 2) @ rot_x(0.2 * (k % 2)), stripe=st, thick=0.03)
-        for j in range(5):
-            torus(solid, v3(x, 1.06 - j * 0.02, 0), 0.05, 0.013, shade(col, 0.9), 8, 4)
-    coil(solid, v3(0.1, 0.06, 0.36), 0.24, 0.02, 6, ROPE, thick=0.045)
-    out(emit, 'ropeCoils', solid=solid, tri_planks=planks)
 
 
 def climb_board(emit):
@@ -469,5 +335,5 @@ def cliff_basket(emit):
 
 
 def build_cliff(emit):
-    for f in (portaledge, climb_shelter, rope_coils, climb_board, winch_drum, hold_set, rope_line, crash_pad, storm_lantern, bucket, summit_bell, cliff_basket):
+    for f in (portaledge, climb_board, winch_drum, hold_set, rope_line, crash_pad, storm_lantern, bucket, summit_bell, cliff_basket):
         f(emit)

@@ -32,6 +32,8 @@ export interface ClimbLine {
 export interface NorthSpots {
   lines: ClimbLine[];
   zip: ZipSpot;
+  /** the tub of chalk in the climbers' shelter, and the way one looks at it */
+  chalk: { x: number; y: number; z: number; yaw: number };
   /** `belly`: how far the middle of the cables hangs out from the straight line between the stations; the cords end where a hand pulls the bell */
   lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; lowCord: THREE.Vector3; highCord: THREE.Vector3; belly: number };
 }
@@ -89,7 +91,8 @@ export class NorthFace {
     this.cliffCamp();
     this.netLedge();
     const zip = this.zipLine(), lift = this.lift();
-    this.spots = { lines: this.lines(), zip, lift };
+    const s = this.shelter();
+    this.spots = { lines: this.lines(), zip, lift, chalk: { x: s.x - 1.72, y: s.floor + 0.74, z: s.z - 0.62, yaw: -Math.PI / 2 } };
     for (const l of this.landings) this.floor(l);
     this.beachCamp();
     this.rim();
@@ -412,13 +415,20 @@ export class NorthFace {
   }
 
   // ------------------------------------------------------------------ the beach under the wall, and the rim above it
+  /** Where the climbers' shelter 攀岩小栈 stands (measures from tools/blender/wood_climb.py). */
+  private shelter(): { x: number; z: number; floor: number } {
+    const x = -31.5, z = this.brow(x, 2.0, 1.5) - 2.4;
+    return { x, z, floor: this.world.terrainAt(x, z) + 0.42 };
+  }
+
   private beachCamp(): void {
     const w = this.world, z = (x: number, d: number) => this.brow(x, 2.0, 1.5) - d;
     // the gear shelter, open to the sea
-    const hx = -31.5, hz = z(hx, 2.4);
+    const { x: hx, z: hz, floor: hy } = this.shelter();
     this.put('climbShelter', hx, hz, Math.PI, { solid: 'mesh', far: 460 }, 4.2);
-    this.seats.push({ x: hx - 1.0, y: w.terrainAt(hx, hz) + 0.46, z: hz + 0.55, yaw: Math.PI, text: '在装备棚里坐下' }, { x: hx + 0.1, y: w.terrainAt(hx, hz) + 0.46, z: hz + 0.55, yaw: Math.PI, text: '在装备棚里坐下' });
-    this.lantern(V(hx, w.terrainAt(hx, hz) + 2.35, hz - 0.9), 6);
+        for (const x of [-1.0, 0.1]) this.seats.push({ x: hx + x, y: hy + 0.46, z: hz + 0.72, yaw: Math.PI, text: '在攀岩小栈里坐下' });
+    this.lamps.push({ x: hx, y: hy + 1.96, z: hz - 0.35, r: 6, color: LAMP, halo: 0.75, floor: hy });
+    this.route.trail.side.carving.add({ text: '攀岩小栈', x: hx, y: hy + 2.1, z: hz - 1.986, yaw: Math.PI });
     this.put('crateStack', hx + 3.9, hz + 0.7, 0.3, { solid: 'tall' }, 1.2);
     this.put('ropeCoils', hx - 3.6, hz + 0.3, 0.7, { solid: 'low' }, 1);
     this.put('tikiTorch', -3.2, z(-3.2, 2.6), 0, { solid: 'post', far: 220 }, 0.6);

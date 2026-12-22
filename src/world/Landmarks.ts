@@ -587,6 +587,8 @@ export class Landmarks {
     this.lamps.push({ x: t.x, y: deck + 2, z: t.z - 1.2, r: 1.6, color: WARM, floor: deck });
     for (const y of [5, 7.45]) this.lamps.push({ x: t.x, y: t.y + y, z: t.z, r: 0.01, color: WARM, halo: 0.8 });
     this.lamps.push({ x: t.x, y: deck + 4.77, z: t.z, r: 0.01, color: WARM, halo: 1.8 });                 // the beacon on the roof
+    this.route.trail.side.carving.add({ text: '瞭望塔', x: t.x - 4.466, y: t.y + 2.13, z: t.z - 1.95, yaw: -Math.PI / 2 });      // over the gate
+    this.lamps.push({ x: t.x - 4.34, y: t.y + 1.92, z: t.z - 0.97, r: 1.6, color: WARM, floor: t.y });
     this.spots.deckBells.push({ x: t.x - 1.9, y: deck + 2.34, z: t.z, floor: deck });
     // 260 m of cable from under the roof, over the forest, down to the flat behind the east shore
     const a = 70 * Math.PI / 180, len = 262, ax = t.x + TOWER_TIE.x, ay = t.y + TOWER_TIE.y, az = t.z + TOWER_TIE.z;

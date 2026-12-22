@@ -22,6 +22,8 @@ CACHE = os.path.join(tempfile.gettempdir(), 'atlas-fonts')
 FONTS = {
     'xing': ('ZhiMangXing-Regular.ttf', 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zhimangxing/ZhiMangXing-Regular.ttf'),
     'kai': ('MaShanZheng-Regular.ttf', 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mashanzheng/MaShanZheng-Regular.ttf'),
+    # for characters the other two do not have (they draw an empty box for them)
+    'wen': ('LXGWWenKaiTC-Bold.ttf', 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf'),
 }
 SIZE, SS = 1024, 3                                                       # everything is drawn three times as large first
 rng = np.random.default_rng(20261222)
@@ -39,6 +41,8 @@ ISLES = {
     **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
     # and the two landings of the river raft
     '听竹渡': ('听竹渡', 0.94, 0.25, 300, dict(font='kai')), '潮音渡': ('潮音渡', 0.94, 0.25, 300, dict(font='kai')),
+    '瞭望塔': ('瞭望塔', 0.94, 0.25, 300, dict(font='wen')),      # the watchtower's gate
+    '攀岩小栈': ('攀岩小栈', 1.04, 0.25, 300, dict(font='kai')),      # the climbers' shelter under the north cliff
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
     '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
     **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
@@ -78,10 +82,11 @@ def font(kind, size):
 def glyph(ch, kind, size):
     """One character as a mask, cut out to its ink, and its size against the em."""
     f = font(kind, int(size))
-    im = Image.new('L', (int(size * 1.8),) * 2)
+    im, none = (Image.new('L', (int(size * 1.8),) * 2) for _ in range(2))
     ImageDraw.Draw(im).text((size * 0.4, size * 0.3), ch, font=f, fill=255)
+    ImageDraw.Draw(none).text((size * 0.4, size * 0.3), '\ue123', font=f, fill=255)      # what it draws for a character it lacks
     box = im.getbbox()
-    if not box:
+    if not box or im.tobytes() == none.tobytes():
         raise SystemExit(f'{ch} is not in the {kind} font')
     return im.crop(box)
 
