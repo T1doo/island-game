@@ -169,8 +169,7 @@ export class Beaches {
     this.pair(-42, 206.8, 0.16, CORAL);
     this.daybed(-50.5, 204.6, 0.12, SKY);
     this.daybed(20.6, 208.6, -0.12, CORAL);
-    // the frame of driftwood that the bay is seen through from the starting point
-    this.put('driftArch', -20, 212.6, 0, { solid: 'mesh', far: 260 }, 2);
+    // (the flower gate, the leaning palms and the flowers round the starting point are in Bay.ts)
     this.log(-27.2, 211.2, 0.35);
     // bean bags round the radio
     this.radio(26.8, 205.8, 0.3);
@@ -302,7 +301,7 @@ export class Beaches {
     this.pair(-310.5, 241, -0.4, SKY, true);
     this.hammock(-308.5, 225.4, 0.5, CORAL);
     this.log(-322.8, 238.8, -0.6);
-    this.torch(-314, 234.4); this.torch(-321.2, 235);
+    this.torch(-314, 234.4); this.torch(-320.5, 236.7);
     this.towel(-305.6, 243, -0.3, SUN, 'towelB');
     this.dig(-312.5, 236.2);
     this.put('canoe', -337.6, 231.4, 2.2, { solid: 'low', tint: 0x2f8fa3, far: 320 }, 3);

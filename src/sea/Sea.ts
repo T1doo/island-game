@@ -1,3 +1,4 @@
+import type { OfferNow } from '../game/Interact';
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { G } from '../render/globals';
@@ -65,7 +66,7 @@ export class Sea {
   setViewport(heightPx: number, fovDeg: number): void { this.vents.setScale(this.dive.setViewport(heightPx, fovDeg)); }
 
   /** What E does under water, ahead of everything else. */
-  offers(offer: (text: string, fn: () => void) => void, hint: (text: string) => void, time: number): void {
+  offers(offer: OfferNow, hint: (text: string) => void, time: number): void {
     this.rides.offer(offer, hint);
     if (this.player.towed) return;
     if (this.player.state === 'swim') this.ruins.offer(this.player.pos, time, offer);
