@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAKE_POOL } from './Lake';
 import type { GameAssets, WorldMeta } from '../core/Assets';
-import { hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
+import { hullAhead, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
@@ -72,6 +72,9 @@ export interface Under {
   steepAt(x: number, z: number): number;
   /** How far a point is inside the air of a passage (negative: in the rock, or nowhere near one), wherever the player is. */
   airAt(x: number, y: number, z: number): number;
+  /** See World.ahead and World.roomFor. */
+  ahead(x: number, z: number, dx: number, dz: number, max: number, y0: number, y1: number): number;
+  roomFor(x: number, z: number, r: number, y0: number, y1: number): boolean;
   /** Floor of the passage under a point in its air. */
   floorUnder(x: number, y: number, z: number): number;
   levelAt(x: number, z: number, floor: number): number;
@@ -559,6 +562,91 @@ export class World {
     return Math.min(r, worst);
   }
   private slice = { x: 0, z: 0, depth: 0 };
+
+  /** Calls `fn` for the look-up cells that a level stretch from (x, z) to (ex, ez), `pad` wide, runs over. */
+  private cells(x: number, z: number, ex: number, ez: number, pad: number, fn: (key: number) => void): void {
+    const H = World.HASH, a1 = Math.floor((Math.max(x, ex) + pad) / H), c1 = Math.floor((Math.max(z, ez) + pad) / H);
+    for (let a = Math.floor((Math.min(x, ex) - pad) / H); a <= a1; a++) for (let c = Math.floor((Math.min(z, ez) - pad) / H); c <= c1; c++) fn((a + 512) * 2048 + (c + 512));
+  }
+
+  /** What `ahead` met last: a wall that turns with its building knows its own directions (cos, sin); a door is not for climbing. */
+  readonly met = { cos: 1, sin: 0, squared: false, door: false };
+  private readonly near = new Set<object>();
+  /**
+   * The upright surface in front of a climber: how far along the level unit vector (dx, dz) something solid fills some
+   * height between y0 and y1, `max` when nothing does. Walls, floors seen from the edge, posts, doors, the ground and the
+   * rocks on it; inside the mountain, the rock of the cave. `half`: how far to each side it looks.
+   */
+  ahead(x: number, z: number, dx: number, dz: number, max: number, y0: number, y1: number, half = 0): number {
+    const met = this.met, n = half > 0.15 ? 5 : half > 0 ? 3 : 1;
+    met.squared = met.door = false; met.cos = 1; met.sin = 0;
+    let best = max;
+    if (this.under?.active) {
+      for (let k = 0; k < Math.min(n, 3); k++) { const s = n === 1 ? 0 : (k - 1) * half; best = Math.min(best, this.under.ahead(x - dz * s, z + dx * s, dx, dz, best, y0, y1)); }
+      return best;
+    }
+    for (let k = 0; k < n; k++) {
+      const s = n === 1 ? 0 : (k / (n - 1) * 2 - 1) * half, ox = x - dz * s, oz = z + dx * s;
+      const slab = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+        let t0 = 0, t1 = best;
+        if (Math.abs(dx) < 1e-9) { if (ox < minX || ox > maxX) return; } else { const a = (minX - ox) / dx, b = (maxX - ox) / dx; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+        if (Math.abs(dz) < 1e-9) { if (oz < minZ || oz > maxZ) return; } else { const a = (minZ - oz) / dz, b = (maxZ - oz) / dz; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+        if (t0 <= t1 && t0 < best) { best = t0; met.squared = true; met.door = false; met.cos = 1; met.sin = 0; }
+      };
+      for (const p of this.platforms) if (p.y - SLAB < y1 && p.y > y0) slab(p.minX, p.maxX, p.minZ, p.maxZ);
+      this.near.clear();
+      this.cells(ox, oz, ox + dx * max, oz + dz * max, 0, (key) => {
+        const blocks = this.blockGrid.get(key), hulls = this.hullGrid.get(key);
+        if (blocks) for (const b of blocks) if (!b.off && b.y0 < y1 && b.y1 > y0) slab(b.minX, b.maxX, b.minZ, b.maxZ);
+        if (hulls) for (const h of hulls) if (!this.near.has(h)) {
+          this.near.add(h);
+          const t = hullAhead(h, ox, oz, dx, dz, best, y0, y1);
+          if (t < best) { best = t; met.squared = true; met.door = false; met.cos = h.cos; met.sin = h.sin; }
+        }
+      });
+      for (const l of this.leaves) {
+        if (l.y0 >= y1 || l.y1 <= y0 || Math.abs(ox - l.ax) > max + 3 || Math.abs(oz - l.az) > max + 3) continue;
+        const ex = l.bx - l.ax, ez = l.bz - l.az, den = dx * ez - dz * ex;
+        if (Math.abs(den) < 1e-6) continue;
+        const t = ((l.ax - ox) * ez - (l.az - oz) * ex) / den - l.half, u = ((l.ax - ox) * dz - (l.az - oz) * dx) / den;
+        if (u >= 0 && u <= 1 && t > -2 * l.half && t < best) { best = Math.max(0, t); met.squared = false; met.door = true; }
+      }
+      if (this.terrainAt(ox + dx * best, oz + dz * best) > y0 || this.solidGrid.has(this.key(ox, oz)) || this.solidGrid.has(this.key(ox + dx * best, oz + dz * best)))
+        for (let t = 0; t < best; t += 0.08) if (this.climbAt(ox + dx * t, oz + dz * t) > y0) { best = t; met.squared = met.door = false; break; }
+    }
+    return best;
+  }
+
+  /** Is there room for an upright body of radius r between the heights y0 and y1, clear of everything solid (the ground too)? */
+  roomFor(x: number, z: number, r: number, y0: number, y1: number): boolean {
+    if (this.under?.active) return this.under.roomFor(x, z, r, y0, y1);
+    if (this.climbAt(x, z) > y0 + 0.02) return false;
+    if (this.insideBuilt(x, z, r, y0, y1) > 0.005) return false;
+    // (blocks are only listed for the cells they lie in, and the edge of the body may be over the next one)
+    let free = true;
+    const here = this.key(x, z);
+    this.cells(x, z, x, z, r, (key) => {
+      if (key === here || !free) return;
+      const blocks = this.blockGrid.get(key);
+      if (blocks) for (const b of blocks) if (!b.off && b.y0 < y1 && b.y1 > y0 && Math.hypot(Math.max(0, b.minX - x, x - b.maxX), Math.max(0, b.minZ - z, z - b.maxZ)) < r) { free = false; return; }
+    });
+    if (!free) return false;
+    for (const l of this.leaves) {
+      if (l.y0 >= y1 || l.y1 <= y0 || Math.abs(x - l.ax) > 3 || Math.abs(z - l.az) > 3) continue;
+      this.leafSpot.x = x; this.leafSpot.z = z;
+      if (l.push(this.leafSpot, r)) return false;
+    }
+    return true;
+  }
+
+  /** Is this spot under the open sky, or can the open sky be reached from it going straight out along (nx, nz), at most `max` away? */
+  outdoors(x: number, z: number, nx: number, nz: number, y: number, max: number): boolean {
+    for (let s = 0; s <= max; s += 0.3) {
+      if (s > 0 && this.ahead(x + nx * (s - 0.3), z + nz * (s - 0.3), nx, nz, 0.3, y + 0.9, y + 1.4) < 0.3) return false;
+      if (this.ceilingAt(x + nx * s, z + nz * s, 0.15, y) === Infinity) return true;
+    }
+    return false;
+  }
 
   /** The lowest thing over the head of a body whose feet are at `feetY`: the underside of a floor, beam, roof or slab. Infinity in the open. */
   ceilingAt(x: number, z: number, radius: number, feetY: number): number {

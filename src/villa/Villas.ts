@@ -138,7 +138,7 @@ export class Villas {
     let near = false, lamp = 0;
     for (const v of this.villas) {
       v.hold = this.hold;
-      v.update(dt, player, hour, time, loose);
+      v.update(dt, player, hour, time, loose, camera);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
       if (v.ready && d < 300) near = true;
       if (v.ready && d < 60 && lamp === 0) {

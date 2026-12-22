@@ -19,6 +19,7 @@ export const PLACES = [
   { name: 'lagoon house', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-425, 8, 245, -402, 4, 210] },
   { name: 'lagoon house living room', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-407.6, 3.6, 216.4, -399, 2.8, 206] },
   { name: 'lagoon house under the sea', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-408.9, -3.6, 216.2, -408.9, -4.2, 230] },
+  { name: 'wind lookout', at: [-408, -226], yaw: -1.57, pitch: 0.05 },
   { name: 'cliff villa', at: [-396, -180], yaw: 1.57, pitch: 0.1 },
   { name: 'north cliff', at: [-300, -350], yaw: 3.0, pitch: 0.0 },
   { name: 'cave', at: [-10, -204, 38.7], yaw: -2.2, pitch: 0.12 },

@@ -50,7 +50,6 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
  */
 const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
   hut: { floor: 0.6, lamps: [[-1.7, 2.75, 2.42, 1.9], [1.7, 2.75, 2.42, 1.9], [0, 2.75, -2.1, 1.7]], chime: [-1.15, 2.75, 2.42] },
-  pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
   beachBar: { floor: 0.12, lamps: [[-1.3, 2.55, 0.75, 1.7], [0, 2.55, 0.75, 1.7], [1.3, 2.55, 0.75, 1.7]] },
 };
 
@@ -348,6 +347,8 @@ export class Landmarks {
     this.picnic(-349, 52, 0.5);
     this.festoon(-349, 55.4, 0.5);
     this.sign(-313.5, 48.8, '花海草甸', '东 竹林 · 南 林中湖 · 北 许愿大榕树');
+    // where the glowing trail to the giant mushrooms leaves the path
+    this.sign(-309, -17.6, '萤菇谷', '跟着蘑菇走 · 天黑后更好看');
     // the pink glade on the way to the bamboo
     this.picnic(-216, 62.5, -0.4);
     this.festoon(-216.5, 66.5, -0.4);
@@ -499,12 +500,10 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the lagoon landing
   private lagoon(): void {
-    this.spots.fishing.push({ x: -339.5, z: 244.3, yaw: 0, water: 'lagoon', y: 0.22 });
-    this.spots.boats.push({ x: -348.5, z: 251.5, yaw: 2.3, tint: 0x3f9a6b });
     this.bench(-322.5, 231.5, -1.25);
     this.picnic(-316.5, 226, 0.4);
     this.lamp(-327.5, 235.2, -1.6);
-    this.put('crateStack', -333.2, 236.4, 1, { solid: 'tall' }, 1.1);
+    this.put('crateStack', -337.2, 233.4, 1, { solid: 'tall' }, 1.1);
     this.put('basketSet', -329.4, 233.6, 2.2, { solid: 'low' }, 0.9);
   }
 

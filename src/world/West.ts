@@ -15,6 +15,8 @@ export interface Glade { x: number; z: number; r: number; /** flowering trees ro
 
 /** The four big openings, then small ones beside the paths and a few to be found off them. */
 export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { ...LAKE_CENTRE, r: 25 }, BANYAN = { x: -284, z: 80, r: 22 }, RANGE = { x: -210, z: -200, r: 30 };
+/** 萤菇谷: the dark hollow of the giant mushrooms (see Mushrooms.ts), and where the trail to it leaves the path. */
+export const GROVE = { x: -300, z: 5, r: 9, from: [-312.5, -20] } as const;
 export const GLADES: Glade[] = [
   { ...MEADOW, trees: ['flameTree', 'goldTree', 'violetTree', 'pinkTree'], blooms: ['bloomLavender', 'bloomPoppy', 'bloomDaisy', 'bloomCosmos', 'bloomSun'], bloom: 0.8 },
   { ...LAKE, trees: ['pinkTree', 'plumeria', 'treeFern'], blooms: ['bloomDaisy', 'bloomCosmos'], bloom: 0.42 },
@@ -54,6 +56,8 @@ export const WEST_PATHS: { id: string; pts: [number, number][] }[] = [
   { id: 'lake', pts: [[-248, -20], [-243.8, -21.7], [-239.6, -23.4], [-235.8, -25.8], [-233.1, -29.4], [-232.3, -33.9], [-232.7, -38.4], [-233.5, -42.8], [-234.2, -47.3], [-234.7, -51.8], [-233.4, -55.9], [-229.1, -57.1], [-224.8, -58.5], [-221.5, -61.5], [-218.9, -65.2], [-216.5, -69.1], [-214.5, -73.2], [-214.9, -77.5], [-218.1, -80.5], [-219.9, -83.3], [-218.1, -87.5], [-216.1, -91.6], [-214.1, -95.6], [-212.6, -99.9], [-212.1, -104.4], [-212.2, -108.9], [-213.1, -113.3], [-214.8, -117.5], [-216.8, -121.6], [-218.5, -125.8], [-219.3, -130.2], [-218.8, -134.7], [-218.2, -139.2], [-217.7, -143.7], [-216.7, -148.1], [-215.2, -152.4], [-214.3, -156.8], [-214, -161.3], [-213.7, -165.8], [-213.1, -170.3], [-212.8, -174.8], [-213.3, -179.3], [-214, -183.8], [-214.4, -188.3], [-216.8, -192.1], [-220, -195.3], [-223.6, -198], [-227.5, -200.2], [-231.9, -201.2], [-236.2, -200], [-239.6, -197], [-242.5, -193.5], [-245.4, -190.1], [-248.3, -186.6], [-251.8, -183.7], [-256, -182], [-260.1, -180.2], [-263.6, -177.3], [-266.8, -174.1], [-269.6, -170.5], [-272.5, -167], [-276.4, -164.8], [-280.7, -163.6], [-284.7, -161.4], [-288.1, -158.6], [-292.6, -158.7], [-297, -157.5], [-301.2, -155.9], [-305.3, -154], [-308.5, -151], [-309.3, -146.5], [-310.4, -142.2], [-313.6, -139], [-317.1, -136.2], [-321, -133.9], [-324, -131]] },
   // round the lake, and up behind the water slide back to its top
   { id: 'lakeside', pts: smoothLine([[-215.3, -73], [-210, -70.2], [-203, -68], [-195, -67], [-186, -67.6], [-177.5, -70.2], [-170.5, -75], [-166, -81.5], [-164.6, -90], [-166.3, -98], [-171, -104.5], [-176, -110], [-180, -117], [-185.5, -123.5], [-193, -127.5], [-201, -129.3], [-209, -128.6], [-218.9, -127]]) },
+  // from the end of the trail to the windy cliffs up to the lookout at their edge
+  { id: 'cliffTop', pts: smoothLine([[-369.7, -192.9], [-371.5, -201], [-377, -211], [-388, -220.5], [-401, -226], [-412, -226.8], [-421.6, -225]]) },
 ];
 
 /** Where each flowering tree grows in the depth of the forest: [x, z, radius, kind]. */
@@ -76,14 +80,14 @@ function region(x: number, z: number): number {
 }
 
 /** A small repeatable random source. */
-function mulberry(seed: number): () => number {
+export function mulberry(seed: number): () => number {
   let a = seed;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-const hash = (x: number, z: number, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+export const hash = (x: number, z: number, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 /** Smooth noise, 0..1, with patches about `size` metres across. */
-function noise(x: number, z: number, size: number, k = 0): number {
+export function noise(x: number, z: number, size: number, k = 0): number {
   const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b);
   return (hash(i, j, k) * (1 - s) + hash(i + 1, j, k) * s) * (1 - t) + (hash(i, j + 1, k) * (1 - s) + hash(i + 1, j + 1, k) * s) * t;
 }
@@ -199,7 +203,7 @@ export const WEST_BENCHES = [
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
 /** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4), half its length along x (0)]. */
-const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4], [-341.5, 50, 1.8], [-205.5, -105.5, 1.8]];
+const PADS: (readonly number[])[] = [[GROVE.x, GROVE.z, 6.6, 4], [GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4], [-341.5, 50, 1.8], [-205.5, -105.5, 1.8]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {
@@ -277,6 +281,9 @@ function replant(assets: GameAssets): void {
   /** In the maze, or with a stem so near that the plant would lean over its walls. */
   const inMaze = (x: number, z: number, gap: number) => mazeEdge(x, z) < 0.7 + gap || mazeWay(x, z) < 1.6 + gap * 0.7;
   /** Under the giant banyan: nothing with a trunk reaches into its crown, nothing but low ferns stands by its roots. */
+  /** In the mushroom hollow: open ground in the middle, dark trees close round it. The trail to it is kept free too. */
+  const trail = lineDist([GROVE.from, [GROVE.x, GROVE.z]], 0, 1);
+  const hollow = (x: number, z: number, gap: number) => Math.hypot(x - GROVE.x, z - GROVE.z) < GROVE.r + gap * 0.7 || trail(x, z)[0] < 1.6 + gap * 0.5;
   const lane = (x: number, z: number, gap: number) => rangeEdge(x, z) < 0.4 + gap;
   const giant = (x: number, z: number, gap: number) => Math.hypot(x - GIANT.x, z - GIANT.z) < (gap > 1.2 ? 13.5 + gap : 9);
   /** In the lake or the brook, or (for what has a trunk) in the way of the water slide. */
@@ -301,7 +308,7 @@ function replant(assets: GameAssets): void {
     const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
     for (let k = 0; k < info.count; k++) {
       const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
-      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8) || lane(x, z, space ?? 0) || (Math.abs(x - POOL.x) < 30 && poolRoom(x, z) < (space ?? 0))) continue;
+      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8) || lane(x, z, space ?? 0) || hollow(x, z, space ?? 0) || (Math.abs(x - POOL.x) < 30 && poolRoom(x, z) < (space ?? 0))) continue;
       if (q > 0 && room) {
         if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
         const dice = hash(x, z, 5);
@@ -318,7 +325,7 @@ function replant(assets: GameAssets): void {
   const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
   const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
   const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
-    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || inMaze(x, z, gap) || lane(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || inMaze(x, z, gap) || lane(x, z, gap) || hollow(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
     plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
     claim(x, z, gap);
     return true;
@@ -337,6 +344,11 @@ function replant(assets: GameAssets): void {
   for (const [gx, gz, r, type] of GROVES) for (let k = 0; k < r * 1.5; k++) {
     const a = rnd() * Math.PI * 2, d = r * Math.sqrt(rnd()) * (0.5 + 0.5 * rnd()), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
     if (edge(x, z) > 2) grow(type, x, z, 0.85, 1.25, 3.2);
+  }
+  // ---- round the mushroom hollow: a close ring of tree ferns and dark crowns
+  for (let k = 0; k < 90; k++) {
+    const a = rnd() * Math.PI * 2, d = GROVE.r + 1.2 + rnd() * 6, x = GROVE.x + Math.cos(a) * d, z = GROVE.z + Math.sin(a) * d;
+    if (k % 3 === 0) { if (off(x, z) > 3 && !hollow(x, z, 2.6) && !taken(x, z, 2)) { plant('treeC', x, z, 0.8 + rnd() * 0.25); claim(x, z, 3.2); } } else grow('treeFern', x, z, 0.9, 1.35, 2.4);
   }
   // ---- bamboo
   for (const [gx, gz, r] of BAMBOO) for (let k = 0; k < r * r * 0.42; k++) {

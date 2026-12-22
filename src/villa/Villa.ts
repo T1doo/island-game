@@ -140,6 +140,8 @@ export class Villa {
   readonly screens: Screen[] = [];
   private video: HTMLVideoElement | null = null;
   private wasNight: boolean | null = null;
+  /** furniture indoors, one mesh per material (`indoors` in the site says from where on it is left out) */
+  private readonly indoorThings: THREE.Mesh[] = [];
   /** the doors as they are drawn from afar */
   private farDoors: THREE.Mesh | null = null;
   private tvOn: THREE.MeshBasicMaterial | null = null;
@@ -293,7 +295,14 @@ export class Villa {
     // from afar all its doors are one plain mesh (a house has twenty and more, three draw calls each)
     const plain = new THREE.Group();
     for (const d of this.doors) if (d.node) plain.add(d.node.clone());
-    plain.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.lib.flat((m.material as THREE.Material).name); });
+    const panes: THREE.Object3D[] = [];           // left out: painted flat they would be dark boards in a lit front at night
+    plain.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const name = (m.material as THREE.Material).name;
+      if (name.startsWith('glass') || name.startsWith('sheer')) panes.push(m); else m.material = this.lib.flat(name);
+    });
+    for (const p of panes) p.removeFromParent();
     this.farDoors = joinPlain(plain);
     if (this.farDoors) { this.farDoors.castShadow = this.farDoors.visible = false; root.add(this.farDoors); }
     // the shadow of the whole house is one mesh, and one for each door
@@ -327,8 +336,10 @@ export class Villa {
       // indoors the baked light already holds the furniture's shadows; on the terrace the sun draws them
       mesh.castShadow = outdoor && !clear; mesh.receiveShadow = !clear;
       if (clear) mesh.renderOrder = 2;
+      if (!outdoor) this.indoorThings.push(mesh);
       this.interior.add(mesh);
     }
+    joinShadows(this.interior, true);
     for (const p of d.pools) this.addWater(p);
     if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
@@ -614,16 +625,17 @@ export class Villa {
   }
 
   /** Lamp level 0..1 for the hour of day (or the player's choice at a switch). */
-  update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true): void {
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true, eye: THREE.Vector3 = player): void {
     this.time = time;
-    const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z);
+    const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z), off = Math.hypot(eye.x - s.x, eye.z - s.z);
     if (!this.ready && dist < 420 && !this.hold) void this.loadFull();
     const near = this.ready && dist < 300;
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
-    this.interior.visible = this.ready && dist < 130;
+    this.interior.visible = this.ready && off < 130;
+    if (this.interior.visible) { const seen = off < (s.indoors ?? 130); for (const m of this.indoorThings) m.visible = seen; }
     if (this.farDoors) {
-      const far = dist > 120;
+      const far = off > 85;
       if (far !== this.farDoors.visible) { this.farDoors.visible = far; for (const d of this.doors) if (d.node) d.node.visible = !far; }
     }
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
