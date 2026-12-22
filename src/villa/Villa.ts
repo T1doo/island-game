@@ -23,6 +23,8 @@ export interface VillaData {
   probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];
   tvs?: TvData[];
   switches?: { p: number[] }[];
+  /** file name of this building's own furniture, loaded next to the shared kit */
+  kit?: string;
 }
 
 export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; open: boolean; t: number; home: THREE.Vector3 }
@@ -33,10 +35,12 @@ export type Kit = Map<string, KitPart[]>;
 
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-let kitPromise: Promise<Kit> | null = null;
-/** The shared furniture kit: every model once, placed many times by each villa. */
-export function loadKit(): Promise<Kit> {
-  kitPromise ??= gltfLoader.loadAsync(`${BASE}villa/kit.glb`).then((g) => {
+const kitJobs = new Map<string, Promise<Kit>>();
+/** A furniture kit (the shared one, or a building's own): every model once, placed many times by each villa. */
+export function loadKit(file = 'kit'): Promise<Kit> {
+  const known = kitJobs.get(file);
+  if (known) return known;
+  const job = gltfLoader.loadAsync(`${BASE}villa/${file}.glb`).then((g) => {
     const kit: Kit = new Map();
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => {
@@ -66,7 +70,8 @@ export function loadKit(): Promise<Kit> {
     });
     return kit;
   });
-  return kitPromise;
+  kitJobs.set(file, job);
+  return job;
 }
 
 export interface Screen { mesh: THREE.Mesh; on: boolean; at: THREE.Vector3; /** the way the picture faces (local) */ n: THREE.Vector3 }
@@ -195,9 +200,10 @@ export class Villa {
   private async buildFull(): Promise<void> {
     if (!this.data) return;
     const id = this.site.id, d = this.data;
-    const [gltf, kit] = await Promise.all([
+    const [gltf, kit, own] = await Promise.all([
       gltfLoader.loadAsync(`${BASE}villa/${id}.glb`),
       d.items.length ? loadKit() : Promise.resolve(new Map() as Kit),
+      d.kit ? loadKit(d.kit) : null,
       this.loadLight(),
     ]);
     const root = gltf.scene;
@@ -207,7 +213,7 @@ export class Villa {
       const name = (m.material as THREE.Material).name;
       const lm = !!m.geometry.getAttribute('uv1');
       m.material = this.material(name, lm ? 'lm' : 'probe');
-      const clear = name.startsWith('glass') || name === 'sheer';
+      const clear = name.startsWith('glass') || name.startsWith('sheer');
       m.castShadow = !clear; m.receiveShadow = !clear;
       if (clear) m.renderOrder = 2;
     });
@@ -232,7 +238,7 @@ export class Villa {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const missing = new Set<string>();
     for (const it of d.items) {
-      const parts = kit.get(it.n);
+      const parts = own?.get(it.n) ?? kit.get(it.n);
       if (!parts) { missing.add(it.n); continue; }
       m4.compose(pos.set(it.p[0], it.p[1], it.p[2]), q.setFromAxisAngle(up, it.r), sc.setScalar(it.s));
       for (const part of parts) {
@@ -249,7 +255,7 @@ export class Villa {
       const merged = list.length > 1 ? mergeGeometries(list, false) : list[0];
       if (!merged) continue;
       if (list.length > 1) for (const g of list) g.dispose();
-      const clear = name.startsWith('glass') || name === 'sheer';
+      const clear = name.startsWith('glass') || name.startsWith('sheer');
       const mesh = new THREE.Mesh(merged, this.material(name, 'kit'));
       // indoors the baked light already holds the furniture's shadows; on the terrace the sun draws them
       mesh.castShadow = outdoor && !clear; mesh.receiveShadow = !clear;
