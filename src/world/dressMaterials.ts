@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { mistOnly } from '../render/mist';
 import { sharedLayers } from '../sea/stone';
 
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05, 'tri-plaster': 0.45, 'tri-stone': 0.5 };
@@ -58,7 +59,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
         .replace('#include <common>', '#include <common>\nuniform float uGlow;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uGlow;');
     };
-    return { mat, depth: null, shadow: false, tinted: false };
+    return { mat: mistOnly(mat, 'glow', 0.12), depth: null, shadow: false, tinted: false };
   }
   if (kind === 'art') {
     const o: FoliageOpts = { kind: 'tex-solid', windAmp: 0, cutaway: true, tint: 0xffffff, src: new THREE.MeshStandardMaterial({ map: tex.art }) };

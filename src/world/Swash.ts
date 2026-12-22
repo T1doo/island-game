@@ -100,7 +100,7 @@ export class Swash {
 
           vec3 foamCol = uSunColor * max(uSunDir.y, 0.0) * 0.33 + uAmbient * 0.58;
           col = mix(col, foamCol, foam); alpha = max(alpha, foam * 0.94);
-          col = applyFog(col, dist);
+          col = applyMist(applyFog(col, dist), vP);
 
           // the blue light of the sea at night, brightest where the water is stirred
           float night = 1.0 - smoothstep(0.0, 0.05, uDay);

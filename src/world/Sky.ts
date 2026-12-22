@@ -151,7 +151,7 @@ export class Sky {
           }
           // soften the horizon into the fog colour
           col = mix(col, uFogColor, max(smoothstep(0.06, -0.02, d.y) * 0.9, step(0.02, uFogDensity)));      // (under water there is only water)
-          if (uMist.x > 0.0) col = misty(col, uCamPos, d * 5000.0);
+          if (uMist.x > 0.0) col = mistySky(col, uCamPos, d);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

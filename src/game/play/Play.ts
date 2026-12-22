@@ -45,6 +45,7 @@ import { Stones } from './Stones';
 import { Peak } from './Peak';
 import { Lookout } from './Lookout';
 import { FarLamp } from './FarLamp';
+import { TeaRoom } from './TeaRoom';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -160,6 +161,7 @@ export class Play {
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
+    if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     if (this.lighthouse) {
       const far = new FarLamp(ctx, spots.lighthouse!);
       this.lighthouse.onHorn = () => far.heard();

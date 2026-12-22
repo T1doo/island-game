@@ -57,6 +57,8 @@ uniform vec3 uProbeMin; uniform vec3 uProbeInv;
 uniform float uLampOn; uniform vec2 uSkyCurve;
 #ifdef VILLA_LM
   varying vec2 vLmUv;
+#elif defined( VILLA_FAR )
+  varying vec4 vFarLight;
 #else
   varying vec3 vVillaPos;
 #endif
@@ -70,6 +72,9 @@ const LIGHT = /* glsl */ `
   #ifdef VILLA_LM
     vec3 vSkyL = texture2D( tVillaSky, vLmUv ).rgb;
     vec3 vLampL = texture2D( tVillaLamp, vLmUv ).rgb;
+  #elif defined( VILLA_FAR )
+    vec3 vSkyL = vec3( vFarLight.a );
+    vec3 vLampL = vFarLight.rgb;
   #else
     vec3 pc = ( vVillaPos - uProbeMin ) * uProbeInv;
     vec3 wn = inverseTransformDirection( normal, viewMatrix );
@@ -105,11 +110,20 @@ const LIGHT = /* glsl */ `
       radiance *= seaT * mix( 1.0, 0.3, smoothstep( 0.0, 0.8, seaD ) );
     #endif
   #endif
+  #ifdef VILLA_FAR
+    // a window of the far model shows the room behind it: little sun falls into that picture, and the sky mirrors in it
+    reflectedLight.directDiffuse *= 1.0 - 0.7 * vColor.a;
+    reflectedLight.directSpecular *= vColor.a;      // a sheen of the sun on everything would turn the dark frames and eaves grey
+  #endif
   irradiance = vDay * vSkyL + vLampL;
   iblIrradiance = vec3( 0.0 );
   #if defined( RE_IndirectSpecular )
     // mirror-like surfaces indoors reflect the room, not the open sky
-    radiance = radiance * ( 0.05 + 0.95 * min( vOpen.g * 1.2, 1.0 ) ) + ( vLampL + vDay * vSkyL * vDeep ) * 0.1;
+    #ifdef VILLA_FAR
+      radiance *= vColor.a;
+    #else
+      radiance = radiance * ( 0.05 + 0.95 * min( vOpen.g * 1.2, 1.0 ) ) + ( vLampL + vDay * vSkyL * vDeep ) * 0.1;
+    #endif
   #endif
 }
 `;
@@ -127,6 +141,10 @@ const MIXED: Record<string, MatSpec> = {
   'mix-gloss': { color: [1, 1, 1], rough: 0, metal: 1 }, 'mix-gloss2': { color: [1, 1, 1], rough: 0, metal: 1, double: true },
 };
 const glossy = (s: MatSpec): boolean => (s.metal ?? 0) > 0.3 || s.rough < 0.45;
+
+/** The house itself seen from afar (tools/villa/far.py): colour, light and glass are all in the vertices of one mesh. */
+export const FAR_HOUSE = 'far-house';
+const PAINTED: MatSpec = { color: [1, 1, 1], rough: 0.85, double: true };
 
 /** Villa materials by name, built on MeshStandardMaterial with the baked light patched in. */
 export class MaterialLibrary {
@@ -169,9 +187,9 @@ export class MaterialLibrary {
     for (const m of this.glossy) { m.envMap = env; }
   }
 
-  /** `mode` 'lm': lit by the villa's lightmaps (needs a second UV set); 'probe': lit by its probe grid; 'kit': the same for furniture. */
-  make(name: string, mode: 'lm' | 'probe' | 'kit', light: VillaLight): THREE.Material {
-    const spec = name === FAR ? PLAIN : MIXED[name] ?? this.specs[name] ?? this.specs.white ?? { color: [1, 1, 1], rough: 0.8 };
+  /** `mode` 'lm': lit by the villa's lightmaps (needs a second UV set); 'probe': lit by its probe grid; 'kit': the same for furniture; 'far': the light is in the vertices. */
+  make(name: string, mode: 'lm' | 'probe' | 'kit' | 'far', light: VillaLight): THREE.Material {
+    const far = mode === 'far', spec = far ? PAINTED : name === FAR ? PLAIN : MIXED[name] ?? this.specs[name] ?? this.specs.white ?? { color: [1, 1, 1], rough: 0.8 };
     const alpha = spec.alpha ?? 1, glass = name.startsWith('glass'), mixed = name in MIXED;
     const m = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.color[0], spec.color[1], spec.color[2]),
@@ -180,22 +198,22 @@ export class MaterialLibrary {
       side: spec.double || alpha < 1 ? THREE.DoubleSide : THREE.FrontSide,
     });
     m.name = name;
-    if (mode === 'kit' || name === FAR || mixed) m.vertexColors = true;      // furniture carries its own ambient occlusion
+    if (mode === 'kit' || name === FAR || mixed || far) m.vertexColors = true;      // furniture carries its own ambient occlusion
     if (spec.tex) {
       m.map = this.texture(`mat/${spec.tex}_c.webp`, true);
       m.normalMap = this.texture(`mat/${spec.tex}_n.webp`, false);
     }
     if (spec.art) m.map = this.texture(`mat/art${spec.art}.webp`, true);
     if (spec.emit) { m.emissive = new THREE.Color(spec.emit[0], spec.emit[1], spec.emit[2]); m.emissiveIntensity = 2.3; }
-    if (glossy(spec) || glass) { m.envMap = this.env; m.envMapIntensity = glass ? 1.3 : 1; this.glossy.push(m); }
+    if (glossy(spec) || glass || far) { m.envMap = this.env; m.envMapIntensity = glass ? 1.3 : 1; this.glossy.push(m); }
     const lm = mode === 'lm';
-    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(light.inSea ? { VILLA_SEA: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}), ...(mixed ? { VILLA_MIXED: '' } : {}) };
+    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(far ? { VILLA_FAR: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(light.inSea ? { VILLA_SEA: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}), ...(mixed ? { VILLA_MIXED: '' } : {}) };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, light.uniforms, { uRain: G.uRain });
       if (light.inSea) Object.assign(sh.uniforms, { uTime: G.uTime, uSunDir: G.uSunDir, tCaustics: sharedCaustics });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>\n${mixed ? 'attribute vec2 aFinish;\nvarying vec2 vFinish;\n' : ''}${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\n${mixed ? 'vFinish = aFinish;\n' : ''}${lm ? 'vLmUv = uv1;' : /* glsl */ `{
+        .replace('#include <common>', `#include <common>\n${mixed ? 'attribute vec2 aFinish;\nvarying vec2 vFinish;\n' : ''}${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : far ? 'attribute vec4 _light;\nvarying vec4 vFarLight;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n${mixed ? 'vFinish = aFinish;\n' : ''}${lm ? 'vLmUv = uv1;' : far ? 'vFarLight = _light;' : /* glsl */ `{
           vec4 vwp = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
             vwp = instanceMatrix * vwp;
@@ -207,7 +225,11 @@ export class MaterialLibrary {
         }`}`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>\n${FRAG_PARS}\nuniform vec4 uRain;${mixed ? '\nvarying vec2 vFinish;' : ''}`)
+        .replace('#include <color_fragment>', far ? 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;' : '#include <color_fragment>')      // stored as square roots
         .replace('#include <roughnessmap_fragment>', /* glsl */ `float roughnessFactor = roughness;
+          #ifdef VILLA_FAR
+            roughnessFactor = mix( roughness, 0.06, vColor.a );
+          #endif
           #ifdef VILLA_MIXED
             roughnessFactor = vFinish.x;
           #endif
