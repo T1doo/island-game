@@ -12,6 +12,8 @@ export const pass = {
   eye: new THREE.Vector3(),
   /** things whose radius over distance is under this are about three pixels wide on a 1080-line picture (0 = draw everything) */
   speck: 0,
+  /** how much nearer things look than to the naked eye (1; more through a telescope): plainer models have to wait that much longer */
+  zoom: 1,
   /** true while the renderer walks the scene */
   drawing: false,
 };
@@ -31,7 +33,8 @@ export function restWhenHidden(o: THREE.Object3D): void {
 /** Tell where the camera is, right before a frame is drawn. A telescope sees smaller things. */
 export function watchFrom(camera: THREE.PerspectiveCamera): void {
   pass.eye.setFromMatrixPosition(camera.matrixWorld);
-  pass.speck = 0.0015 * Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.52);
+  pass.zoom = Math.max(1, 0.52 / Math.tan(camera.fov * Math.PI / 360));
+  pass.speck = 0.0015 / pass.zoom;
 }
 
 /** Lights are seen however small they are: a lamp across the bay at night is a point that glows. */

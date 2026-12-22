@@ -19,6 +19,7 @@ import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
 import { Roofs } from '../render/roofs';
+import { joinMoving } from '../render/MovingBatch';
 import { drawInSteps, settled } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
@@ -948,6 +949,9 @@ export class Game {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+
+    // (the balloon's basket is drawn by itself for its shadow on the clouds, see castGlory)
+    joinMoving(this.scene, this.play.group, [this.play.balloon?.basket]); joinMoving(this.scene, this.chests.group); joinMoving(this.scene, this.stacks.group);
 
     // an error in one of these must not stop the others
     guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
