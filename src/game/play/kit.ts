@@ -75,6 +75,27 @@ export class Models {
     return g;
   }
 
+  /** `count` copies of a model drawn together: set each part's `setMatrixAt` (see `place`) and they move as one batch. */
+  spawnMany(name: string, count: number, tint: THREE.ColorRepresentation = 0xffffff): THREE.InstancedMesh[] {
+    const out: THREE.InstancedMesh[] = [];
+    const parts = this.assets.props.get(name);
+    if (!parts) { console.warn('play: no model', name); return out; }
+    const color = new THREE.Color(tint), white = new THREE.Color(1, 1, 1), one = new THREE.Matrix4();
+    for (const part of parts) {
+      const key = part.src ? `${name}:${part.key}` : part.key;
+      let dm = this.mats.get(key);
+      if (!dm) { dm = dressMaterial(part, this.assets.tex); this.mats.set(key, dm); }
+      const im = new THREE.InstancedMesh(part.lods[0], dm.mat, count);
+      for (let i = 0; i < count; i++) { im.setMatrixAt(i, one); im.setColorAt(i, dm.tinted ? color : white); }
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.castShadow = dm.shadow; im.receiveShadow = true;
+      if (dm.depth) im.customDepthMaterial = dm.depth;
+      im.frustumCulled = false;
+      out.push(im);
+    }
+    return out;
+  }
+
   /** Recolour a model that was spawned with `all`. */
   tint(g: THREE.Group, tint: THREE.ColorRepresentation): void {
     const color = new THREE.Color(tint);

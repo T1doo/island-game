@@ -1,11 +1,15 @@
 import type { BalloonSpot } from '../game/play/Balloon';
 import type { BoatSpot } from '../game/play/Boats';
+import type { GullSpot } from '../game/play/Gulls';
+import type { MillSpot } from '../game/play/Sights';
+import type { WalkSpot, ZipSpot } from '../game/play/Zipline';
 import type { FishingSpot } from '../game/play/Fishing';
 import type { HutSpot } from '../game/play/Huts';
 import type { BellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
 import type { StallSpot } from '../game/play/Sundries';
 import type { SwingSpot } from '../game/play/Swings';
+import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
@@ -24,6 +28,7 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: PointSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
+  mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
 }
 
 /**
@@ -33,7 +38,7 @@ export interface PlaySpots {
  * terrain in the constructor, before the plants, and placed in `build`.
  */
 export class Landmarks {
-  readonly spots: PlaySpots = { swings: [], bells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [] };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -52,6 +57,7 @@ export class Landmarks {
     this.surf();
     this.lagoon();
     this.heights();
+    this.sights();
     this.trailLamps(lanterns);
   }
 
@@ -342,6 +348,89 @@ export class Landmarks {
         this.lamp(best.x - ox * 2.5 - oz * 3.4, best.z - oz * 2.5 + ox * 3.4, out + 1.2);
       }
     }
+  }
+
+  // ------------------------------------------------------------------ sights worth the walk: windmill, tree house, wreck, gulls
+  private sights(): void {
+    const w = this.world, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    // ---- the windmill on the knoll west of the clearing, sails towards the paths
+    {
+      const b = this.flat(-152, 85, 5, 3.4), x = b.x, z = b.z, yaw = 2.05, s = Math.sin(yaw), c = Math.cos(yaw);
+      const at = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
+      const y = w.terrainAt(...at(0, 3.6)) - 0.05;
+      this.put('windmill', x, z, yaw, { y, far: 900 }, 7.5);
+      w.addCollider(x, z, 2.85);
+      { const [px, pz] = at(0, -5.4); w.addCollider(px, pz, 0.22); w.keepClear(px, pz, 2.2); }
+      for (const lx of [-4.2, 0, 4.2]) { const [px, pz] = at(lx, 3.2); w.keepClear(px, pz, 4.6); }       // room for the sails to turn
+      { const [px, pz] = at(1.25, 2.88); this.lamps.push({ x: px, y: y + 2.72, z: pz, r: 5.5, color: WARM }); }
+      this.spots.mills.push({ x, y, z, yaw });
+      // a place to sit and look at it, and the miller's things
+      { const [px, pz] = at(5.2, 7.2); this.picnic(px, pz, yaw + 0.5); }
+      { const [px, pz] = at(-5.6, 6.4); this.bench(px, pz, yaw + Math.PI - 0.5); }
+      { const [px, pz] = at(-3.9, 1.6); this.put('sackPile', px, pz, yaw + 0.8, { solid: 'low' }, 1.1); }
+      { const [px, pz] = at(4.0, 0.4); this.put('crateStack', px, pz, yaw - 0.4, { solid: 'tall' }, 1.1); }
+      { const [px, pz] = at(-1.9, 3.5); this.put('flowerPlanter', px, pz, yaw, { solid: 'low' }, 0.7); }
+      { const [px, pz] = at(2.6, 9.5); this.lamp(px, pz, yaw + Math.PI); }
+      { const [px, pz] = at(1.5, 17.5); this.lamp(px, pz, yaw + 1.2); }
+    }
+    // ---- the tree house in the rain forest by the east path: up the ladder, over the rope walk, down the zip line
+    {
+      const hx = 335, hz = 36, lx = hx + 13, lz = hz;                       // the house and its look-out (both unturned)
+      const y = w.terrainAt(hx, hz + 2.95) + 0.02, T = y + 6;
+      this.put('treeHouse', hx, hz, 0, { y, far: 520 }, 4.6);
+      this.put('treeDeck', lx, lz, 0, { y, far: 520 }, 3.4);
+      w.platforms.push({ minX: hx - 2.4, maxX: hx + 2.4, minZ: hz - 2.4, maxZ: hz + 2.4, y: T });
+      w.platforms.push({ minX: lx - 1.6, maxX: lx + 1.6, minZ: lz - 1.6, maxZ: lz + 1.6, y: T });
+      this.walks.push([hx - 2.4, hx + 2.4, hz - 2.4, hz + 2.4, T]);
+      this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
+      const wall = (x0: number, x1: number, z0: number, z1: number, h: number) => w.addBlock({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0: T - 0.2, y1: T + h });
+      // the house: railings with gaps for the ladder (south) and the walk (east), the hut's walls on the north half
+      wall(hx - 2.4, hx - 0.55, hz + 2.1, hz + 2.4, 1.05); wall(hx + 0.55, hx + 2.4, hz + 2.1, hz + 2.4, 1.05);
+      wall(hx + 2.1, hx + 2.4, hz + 0.6, hz + 2.4, 1.05); wall(hx + 2.1, hx + 2.4, hz - 2.4, hz - 0.6, 1.05);
+      wall(hx - 2.4, hx - 2.1, hz - 0.2, hz + 2.4, 1.05); wall(hx - 2.4, hx - 2.1, hz - 2.4, hz - 0.2, 2);
+      wall(hx + 2.1, hx + 2.4, hz - 2.4, hz - 1.4, 2); wall(hx - 2.4, hx + 2.4, hz - 2.4, hz - 2.1, 2);
+      // the look-out: open towards the walk (west) and where the zip line leaves (east)
+      wall(lx - 1.6, lx + 1.6, lz - 1.6, lz - 1.3, 1.05); wall(lx - 1.6, lx + 1.6, lz + 1.3, lz + 1.6, 1.05);
+      for (const sz of [-1, 1]) {
+        wall(lx - 1.6, lx - 1.3, lz + (sz > 0 ? 0.6 : -1.6), lz + (sz > 0 ? 1.6 : -0.6), 1.05);
+        wall(lx + 1.3, lx + 1.6, lz + (sz > 0 ? 0.55 : -1.6), lz + (sz > 0 ? 1.6 : -0.55), 1.05);
+      }
+      for (const [px, pz] of [[hx - 2.1, hz - 2.1], [hx + 2.1, hz - 2.1], [hx - 2.1, hz + 2.1], [hx + 2.1, hz + 2.1], [hx, hz - 2.2], [hx, hz + 2.2], [lx - 1.4, lz - 1.4], [lx + 1.4, lz - 1.4], [lx - 1.4, lz + 1.4], [lx + 1.4, lz + 1.4]])
+        w.addCollider(px, pz, 0.16);
+      // the rope walk between them
+      const sag = 0.38;
+      w.addDeck(hx + 2.4, hz, T, lx - 1.6, lz, T, 0.5, (t) => -sag * 4 * t * (1 - t));
+      this.spots.walks.push({ ax: hx + 2.4, ay: T, az: hz, bx: lx - 1.6, by: T, bz: lz, sag });
+      for (let k = 0; k <= 4; k++) w.keepClear(hx + 2.4 + k * 2.25, hz, 2.4);
+      // the bench in the hut, and its lantern
+      for (const e of [-0.6, 0.6]) this.seats.push({ x: hx + e, y: T + 0.45, z: hz - 1.9, yaw: 0, text: '在树屋里坐下' });
+      this.lamps.push({ x: hx, y: T + 2.48, z: hz - 0.9, r: 1.4, color: WARM, halo: 0.7 });
+      // the zip line: from the mast on the look-out east over the path to a post in the next glade
+      const ax = lx + 1.45, len = 64, ex = ax + len, ez = lz, eg = w.terrainAt(ex, ez);
+      this.put('zipPost', ex, ez, -Math.PI / 2, { y: eg, solid: 'post', far: 520 }, 2.6);
+      this.spots.zips.push({ ax, ay: y + 8.4, az: lz, bx: ex, by: eg + 2.6, bz: ez, board: { x: lx + 0.95, y: T, z: lz } });
+      for (let k = 1; k < 16; k++) w.keepClear(ax + len * k / 16, lz, 3.2);
+      this.lamp(hx + 1.9, hz + 4.6, -2.4);
+      this.lamp(ex - 2.2, ez + 2.6, 2.4);
+      this.put('crateStack', hx - 3.6, hz + 3.4, 0.7, { solid: 'tall' }, 1.1);
+      this.bench(ex - 4.5, ez - 2.8, 0.5);
+    }
+    // ---- the wreck on the north cove: bow up on the sand, stern in the surf
+    {
+      const x = -292, z = -379, yaw = 0.5, s = Math.sin(yaw), c = Math.cos(yaw);
+      this.put('shipwreck', x, z, yaw, { y: -0.5, far: 700 }, 0);
+      for (let k = -4; k <= 4; k++) w.addCollider(x + s * k * 1.7 - c * 0.5, z + c * k * 1.7 + s * 0.5, 1.15);
+      w.keepClear(x + s * 5, z + c * 5, 5);
+      this.spots.wrecks.push({ x: x + s * 2.5 + c * 2.4, z: z + c * 2.5 - s * 2.4 });
+      this.put('crateStack', -283.5, -368.5, 0.9, { solid: 'tall' }, 1.1);
+      this.put('barrelTable', -300.5, -367.5, 0.3, { solid: 'tall' }, 1.0);
+      this.put('basketSet', -281.2, -366.9, 2.1, { solid: 'low' }, 0.9);
+      this.spots.fishing.push({ x: -304.5, z: -377.6, yaw: Math.PI, water: 'sea' });
+      this.bench(-296.5, -363.5, Math.PI + 0.2);
+    }
+    // ---- gulls over the beaches, the pier and the wreck
+    this.spots.gulls.push({ x: -5, y: 17, z: 268, r: 40, n: 7 }, { x: 252, y: 15, z: 326, r: 30, n: 6 }, { x: -292, y: 13, z: -388, r: 26, n: 6 },
+      { x: -425, y: 16, z: 275, r: 36, n: 5 }, { x: 548, y: 16, z: 84, r: 38, n: 5 });
   }
 
   // ------------------------------------------------------------------ lamp posts along the summit trail and the paths
