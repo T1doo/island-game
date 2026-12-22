@@ -8,8 +8,8 @@ import * as THREE from 'three';
  */
 export interface LampSource { x: number; y: number; z: number; /** how far its light reaches, straight through the air */ reach: number; color: [number, number, number] }
 
-/** Squares of 8 m over the 1600 m of the island and its water; the lamps of a square, strongest first. */
-const CELL = 8, CELLS = 200, HALF = CELL * CELLS / 2, PER = 4, ROW = 256;
+/** Squares of 8 m over the 1600 m of the island and its water; the lamps of a square, strongest first (four to a texel, the rest one table further down). */
+const CELL = 8, CELLS = 200, HALF = CELL * CELLS / 2, PER = 8, ROW = 256;
 
 const table = (w: number, h: number, data = new Float32Array(w * h * 4)): THREE.DataTexture => {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
@@ -28,7 +28,7 @@ export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level;
 
 /** Hand over all the lamps there are. Once, before the first picture. */
 export function setLamps(lamps: LampSource[]): void {
-  const cells = new Float32Array(CELLS * CELLS * 4), power = new Float32Array(CELLS * CELLS * 4), data = new Float32Array(ROW * 2 * Math.max(1, Math.ceil(lamps.length / ROW)) * 4);
+  const cells = new Float32Array(CELLS * CELLS * PER), power = new Float32Array(CELLS * CELLS * PER), data = new Float32Array(ROW * 2 * Math.max(1, Math.ceil(lamps.length / ROW)) * 4);
   lamps.forEach((l, n) => {
     const row = Math.floor(n / ROW) * 2, a = (row * ROW + n % ROW) * 4, b = a + ROW * 4;
     data.set([l.x, l.y, l.z, l.reach], a); data.set([...l.color, 0], b);
@@ -38,11 +38,13 @@ export function setLamps(lamps: LampSource[]): void {
       const x0 = i * CELL - HALF, z0 = j * CELL - HALF, dx = Math.max(x0 - l.x, 0, l.x - x0 - CELL), dz = Math.max(z0 - l.z, 0, l.z - z0 - CELL), d = Math.hypot(dx, dz);
       if (d >= l.reach) continue;
       let p = (1 - d / l.reach) * Math.max(...l.color), id = n + 1;
-      const k = (j * CELLS + i) * 4;
-      for (let s = 0; s < PER; s++) if (p > power[k + s]) { const q = power[k + s], o = cells[k + s]; power[k + s] = p; cells[k + s] = id; p = q; id = o; }
+      for (let s = 0; s < PER; s++) {
+        const k = ((Math.floor(s / 4) * CELLS + j) * CELLS + i) * 4 + s % 4;
+        if (p > power[k]) { const q = power[k], o = cells[k]; power[k] = p; cells[k] = id; p = q; id = o; }
+      }
     }
   });
-  LAMPS.uLampCells.value = table(CELLS, CELLS, cells);
+  LAMPS.uLampCells.value = table(CELLS, CELLS * PER / 4, cells);
   LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
 }
 
@@ -53,10 +55,11 @@ uniform highp sampler2D uLampData;
 vec3 lampLight(vec3 p, vec3 n) {
   vec3 sum = vec3(0.0);
   ivec2 c = ivec2(floor((p.xz + ${HALF.toFixed(1)}) / ${CELL.toFixed(1)}));
-  if (c.x < 0 || c.y < 0 || c.x >= textureSize(uLampCells, 0).x || c.y >= textureSize(uLampCells, 0).y) return sum;
+  if (c.x < 0 || c.y < 0 || c.x >= textureSize(uLampCells, 0).x || c.y >= textureSize(uLampCells, 0).x) return sum;
   vec4 ids = texelFetch(uLampCells, c, 0);
   for (int k = 0; k < ${PER}; k++) {
-    int id = int(ids[k] + 0.5) - 1;
+    if (k == 4) ids = texelFetch(uLampCells, c + ivec2(0, ${CELLS}), 0);
+    int id = int(ids[k & 3] + 0.5) - 1;
     if (id < 0) break;
     ivec2 at = ivec2(id % ${ROW}, (id / ${ROW}) * 2);
     vec4 l = texelFetch(uLampData, at, 0);
