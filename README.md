@@ -34,11 +34,45 @@
 
 手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
+## 大船和小帆船
+
+出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
+
+- **远航号**：从舷梯走上去，甲板、船尾楼、船长室和下面的炮舱都能逛，椅子能坐，吊床和船长的床能躺，船钟能敲，侧支索能爬到桅盘上看海。走到舵轮前按 `E` 掌舵：`W` 升帆，`S` 收帆，`A D` 转舵，空格自动靠岸。松开舵轮船会自己绕岛航行，可以在甲板上随便走
+- **开炮**：走到炮后面按 `E`，移动鼠标瞄准，空格开炮，海上有五个靶子
+- **小帆船**：走到船边按 `E` 上船。`W` 拉帆，`S` 减速倒退，`A D` 转舵，`Shift` 压舷加速。穿过橙色浮标的起点门就开始绕标计时，最好成绩会记下来
+
+手机上摇杆控制帆和舵，按钮换成「靠岸」「开炮」「压舷」「下船」。代码在 `src/game/sail/`，模型用 `python tools/boats/build.py` 生成 `public/models/sail.glb`，再用 `tools/villa/pack.mjs` 压缩（生成完会打印命令）。
+
+## 海风足球馆
+
+出生点沿沙滩往西走约 100 米，是一座拱顶的室内足球馆（大门朝东，朝海的一面是玻璃门和木平台）。里面有草皮球场、八排看台、更衣室、前台大厅，看台两边的楼梯通到二楼的两个休息廊。
+
+- **带球**：走近足球就会带着走；**射门**：按住 `F` 或鼠标左键蓄力，松开出脚，力气越大球越高，太满会飞过横梁；轻点一下是传球。手机上是「射门」按钮，按住时滑动手指可以微调方向
+- **点球大战**：站到东边罚球点按 `E`，和海鸥队各罚五脚，平了就突然死亡；连胜越多，守门员越厉害
+- **限时打靶**：站到西边罚球点按 `E`，60 秒内打球门里的靶子，边角的分数高，连中有加倍
+- 墙上的大屏幕实时显示比分、时间和纪录（保存在浏览器里）
+
+代码在 `src/game/football/`，球馆的尺寸写在 `pitch.ts`，要和 `tools/villa/villa_foot.py` 开头的常数一起改。
+
+## 动物
+
+岛上有 14 种动物，白天各忙各的，夜里大多睡觉。走近了按 `E` 互动，手机上点「互动」。第一次遇见会有提示，记在浏览器里。
+
+- **小柴**住在出生点旁的沙滩。摸摸它，再按一次就会跟着走；猫也可以。走远了它会自己追上来，再摸一次就让它回家
+- **金刚鹦鹉**（红色和蓝黄色）停在屋顶、大石头和椰子树上，成群飞过。喂一根香蕉，再按一次就会停到肩上；带着它起飞（喷气背包、滑翔伞、滑索）时它在旁边飞，下水时在头顶盘旋，挥手（`V`，手机在「动作」里）送它回去。宝箱里的鹦鹉饰品是同一只
+- **山羊**在风之崖和山上，**小猪一家**在林间空地和雨林，**鸡**在风车下和渔村，**火烈鸟**在西边的浅滩，另外还有**兔子、陆龟、楔齿蜥**
+- 包里有香蕉或椰子时，山羊、猪、鸡会围过来讨吃的。跑得太快会吓跑胆小的
+
+代码在 `src/fauna/`：`table.ts` 是种类、习性和住处，`motion.ts`、`birds.ts` 用代码算每一步的动作，`Kind.ts` 把同一种动物合成一次绘制，`Parrots.ts` 管鹦鹉。加一种动物要在 `tools/fauna/animals.py`、`species.ts` 和 `table.ts` 里各加一项。
+
 ## 别墅
 
 月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
 
 岛西北的风之崖顶上是三层的「崖顶别墅」（沿去风之崖的小路走到观海亭，再往西 40 米）：一层是大客厅、餐厅、厨房、影音室和客房，二层三间卧室加家庭起居室，三层是空中酒廊（吧台、钢琴）和主卧套间；每层都有面海的阳台，屋前的无边泳池直接架在悬崖边上。
+
+登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
 - 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
@@ -183,6 +217,7 @@ src/
   game/      主循环，把所有系统接在一起；game/items/ 是宝箱、背包和道具（绳索枪、岩钉、滑翔伞、喷气背包、饰品）
   player/    角色控制器、第三人称镜头；player/character/ 是角色模型、换装、动画和换装面板
   render/    共享 uniform、植物和岩石材质、后期处理
+  fauna/     岛上的动物：模型合批、动作、习性、鹦鹉
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、区域提示、设置菜单；Touch.ts 是手机触屏操作和手机界面；ui/atlas/ 是大地图和小地图（Atlas 界面、paint 画底图、wash 后台线程里的水彩和描线、sites 读岛屿规划）
   audio/     声音：混音与加载（AudioEngine）、环境与脚步（Soundscape）、脚下材质与植物（Ground）、音量面板（AudioPanel）
@@ -192,6 +227,7 @@ tools/
   textures/  生成水面、泡沫等程序化贴图，以及用实拍叶片拼树叶图集
   assets/    下载 CC0 素材（Poly Haven、ambientCG），减面、压缩后打包成游戏用的模型和贴图
   characters/ 角色流水线：裁剪服装、生成角色贴图、打包动作、预览页
+  fauna/     动物流水线：金刚鹦鹉建模、第三方模型减面和绑骨骼、压缩、预览页
   shots/     无界面浏览器截图工具，用来检查画面
   map/       生成大地图用的两套字体子集（build_fonts.py）
   audio/     下载并处理 CC0 音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音
@@ -253,6 +289,16 @@ for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/vill
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
 ```
 
+动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
+
+```bash
+python tools/fauna/macaw.py                   # 金刚鹦鹉 → tools/fauna/.cache/
+python tools/fauna/animals.py                 # 其他动物（可以加名字只做几种）→ tools/fauna/.cache/
+node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
+```
+
+开着 `npm run dev` 打开 `/tools/fauna/preview.html` 可以单独看每种动物的动作，参数说明在文件开头。
+
 道具和饰品的模型是代码生成的（`src/game/items/models.ts`），不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。
 不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
@@ -272,4 +318,4 @@ node tools/shots/shoot.mjs bay "pos=-20,205&yaw=0.9&pitch=0.15&dist=6&nohud=1&fr
 
 ## 素材与许可
 
-地形、树木造型、建筑和服装是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，岩石、林下植物和小道具来自 Poly Haven 与 ambientCG，角色身体和动作来自 Quaternius，音频来自 Freesound 与 OpenGameArt，全部是 CC0（公共领域）素材。逐项清单见 [CREDITS.md](CREDITS.md)。
+地形、树木造型、建筑和服装是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，岩石、林下植物和小道具来自 Poly Haven 与 ambientCG，角色身体和动作来自 Quaternius，音频来自 Freesound 与 OpenGameArt，都是 CC0（公共领域）素材；动物模型来自 Sketchfab（金刚鹦鹉除外），是需要署名的 CC BY 4.0 素材。逐项清单见 [CREDITS.md](CREDITS.md)。

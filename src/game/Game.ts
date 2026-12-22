@@ -4,6 +4,7 @@ import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
 import { CameraRig } from '../player/CameraRig';
+import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
@@ -34,13 +35,18 @@ import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
+import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Football } from './football/Football';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
+import { jettyLamps, Sail } from './sail/Sail';
+import { SHIP_WATER } from './sail/ship.gen';
+import { Build, PLOT } from './build/Build';
 import { Landmarks } from '../world/Landmarks';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -88,8 +94,14 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the ball, the goalkeeper and the games in the football hall on the beach */
+  readonly football: Football;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
+  /** the three-master, the small sailing boats, their jetty and the race */
+  readonly sail: Sail;
+  /** the player's own houses */
+  readonly build: Build;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -105,6 +117,8 @@ export class Game {
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
   readonly sea: Sea;
+  /** animals on land and in the air */
+  readonly fauna: Fauna;
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -169,8 +183,9 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
-    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
+    this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -184,11 +199,12 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    this.landmarks.furnish(scenery.placed);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.route.fitLadders();
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps], this.landmarks.surfaceAt);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...jettyLamps()], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -227,6 +243,7 @@ export class Game {
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
+    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
@@ -273,11 +290,11 @@ export class Game {
     {
       // the same tools on a phone: each button presses the key the keyboard uses
       const inv = this.inventory, pl = this.player, t = this.touch;
-      t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
-      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' && pl.state !== 'ride' });
+      t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !this.build.active && !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
+      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => !this.build.active && inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' && pl.state !== 'ride' });
       t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
-      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' });
+      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -287,7 +304,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => (this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.cave.under.clipCamera(o, d, this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max))));
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.cave.under.clipCamera(o, d, this.sail.clip(o, d, this.world.clipBoom(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))))));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
     // ordering and eating at the tables of the restaurant, the café and the bars
@@ -392,6 +409,44 @@ export class Game {
       this.scene.add(this.surf.group);
       this.interact.providers.push((pl) => this.surf.offer(pl));
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active) this.surf.overlay(offer, hint); });
+      this.sail = new Sail({
+        world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, props: assets.props, store: this.play.store,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, openMap: () => this.atlas.open(),
+      });
+      this.scene.add(this.sail.group);
+      this.ocean.shipShape(SHIP_WATER);
+      this.interact.providers.unshift((pl) => this.sail.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
+      this.play.offShip = (p, r) => this.sail.offShip(p, r);
+      this.build = new Build({
+        world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
+        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'),
+        clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); },
+        hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
+      });
+      this.scene.add(this.build.group);
+      this.interact.providers.unshift((pl) => this.build.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.build.overlay(offer, hint));
+      const b = this.build, t = this.touch;
+      t.addAction('盖房子', 'KeyK');
+      t.addButton({ id: 'place', label: () => (b.isPulling ? '拆掉' : '放置'), code: 'KeyF', show: () => b.active, accent: () => b.ready }, 'b');
+      t.addButton({ id: 'turn', label: '旋转', code: 'KeyR', show: () => b.active && b.canTurn });
+      t.addButton({ id: 'paint', label: '换色', code: 'KeyT', show: () => b.active && b.canPaint });
+      t.addButton({ id: 'pull', label: () => (b.isPulling ? '返回' : '拆除'), code: 'KeyX', show: () => b.active });
+      t.addButton({ id: 'undo', label: '撤销', code: 'KeyZ', show: () => b.active && b.canUndo });
+      t.addButton({ id: 'built', label: '完成', code: 'KeyK', show: () => b.active });
+    }
+    {
+      const pl = this.player, inv = this.inventory;
+      this.football = new Football({
+        world: this.world, player: pl, audio: this.audio, camera: this.camera, villas: this.villas, store: this.play.store,
+        hour: () => this.sky.time, clock: () => this.sky.clock, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+        putAway: () => { if (inv.hand) inv.setHand(null); }, touch: () => this.touch.active,
+      });
+      this.interact.providers.unshift(() => this.football.offer());
+      this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
+      this.touch.addButton({ id: 'shoot', label: () => (this.football.charging ? '松开' : '射门'), code: 'KeyF', mode: 'hold', drag: true, show: () => this.football.playing && !inv.hand && !this.build.active, accent: () => this.football.inReach });
     }
     {
       // picking something up makes a little pop and shakes the leaves
@@ -420,6 +475,17 @@ export class Game {
     this.vehicles.addTouch(this.touch);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
+
+    // animals on land and in the air; their prompts come last
+    this.fauna = new Fauna({
+      world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
+      notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+      sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+    });
+    this.scene.add(this.fauna.group);
+    this.interact.providers.push((pl) => this.fauna.offer(pl));
+    void this.fauna.load();
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -467,6 +533,7 @@ export class Game {
       this.detail = q.detail;
       this.grass.setDensity(q.detail);
       this.sea?.setDetail(q.detail);
+      if (this.fauna) this.fauna.detail = q.detail;
       this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
     }
     const sh = this.sky.sun.shadow;
@@ -543,7 +610,8 @@ export class Game {
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
-    undo.push(this.sea.warm());
+    undo.push(this.sea.warm(), this.build.warm());
+    undo.push(this.fauna.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -596,17 +664,23 @@ export class Game {
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
-      if (input.hit('KeyT')) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
+      if (input.hit('KeyT') && !this.build.active) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
 
     this.cave.track(this.player.pos, this.player.state === 'ride');      // first: from here on the world answers for the cave when the player is in it
-    this.interact.update(paused ? null : input, this.time, this.sky.time);
-    this.gear.update(dt, paused || this.player.state === 'ride' ? null : input, this.camera);
+    this.build.control(paused ? null : input);
+    // the builder has the keys to itself, except for walking and jumping
+    const hands = paused || this.build.active ? null : input;
+    this.interact.update(hands, this.time, this.sky.time);
+    if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
+    this.gear.update(dt, this.player.state === 'ride' ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.play.ride || this.surf.riding; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
+    this.rig.boom = 1;
+    this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
@@ -615,8 +689,11 @@ export class Game {
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
     this.gear.follow(dt, this.time);
-    this.play.update(dt, this.time, paused ? null : input);
-    this.surf.update(dt, this.time, paused ? null : input);
+    this.play.update(dt, this.time, hands);
+    this.football.update(dt, this.time, this.player.frozen ? null : hands);
+    this.surf.update(dt, this.time, hands);
+    this.sail.after(dt, this.time, hands, this.camera, this.renderer.domElement.height);
+    this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
     this.dining.update(dt, paused ? null : input);
     this.ball.update(dt, this.time, this.player);
@@ -625,10 +702,10 @@ export class Game {
     this.north.update(this.player);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const ride = this.play.ride || this.surf.riding;
-    const eye = driving ? driving.eye : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' ? 0.75 : 1.3;
+    const ride = this.play.ride || this.surf.riding || this.sail.ride;
+    const eye = driving ? driving.eye : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'helm' && ride !== 'gun' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
-    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
@@ -642,12 +719,13 @@ export class Game {
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
+    this.build.update(dt, this.time);
     const cam = this.camera.position;
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
     G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
-    { const wl = this.world.waterAt(cam.x, cam.z, this.time);
+    { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
       G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }
@@ -669,6 +747,7 @@ export class Game {
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
+    this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
     this.hud.update(dt, {

@@ -1,0 +1,30 @@
+/* score strip, big announcements and the power bar of the football hall */
+.foot-strip { position: absolute; left: 50%; top: 16px; transform: translate(-50%, -14px); display: flex; align-items: center; gap: 16px; padding: 9px 20px; border-radius: 18px; background: rgba(11, 34, 46, 0.82); color: #f4fbff; box-shadow: 0 8px 26px rgba(10, 40, 60, 0.3); opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.foot-strip.show { opacity: 1; transform: translate(-50%, 0); }
+.foot-side { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 700; }
+.foot-marks { display: flex; gap: 5px; }
+.foot-marks i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); box-sizing: border-box; }
+.foot-marks i.in { background: #59f0a8; border-color: #59f0a8; }
+.foot-marks i.out { background: #ff6a55; border-color: #ff6a55; }
+.foot-score { font-size: 26px; font-weight: 800; line-height: 1; }
+.foot-score small { font-size: 13px; font-weight: 600; opacity: 0.75; margin-left: 3px; }
+.foot-score.hurry { color: #ff8a76; }
+.foot-big { position: absolute; left: 50%; top: 27%; transform: translate(-50%, 0) scale(0.7); text-align: center; color: #fff; opacity: 0; text-shadow: 0 3px 18px rgba(0, 40, 60, 0.6); white-space: nowrap; }
+.foot-big b { display: block; font-size: 62px; font-weight: 800; letter-spacing: 0.12em; padding-left: 0.12em; line-height: 1.1; }
+.foot-big span { font-size: 17px; font-weight: 600; }
+.foot-big.show { animation: foot-big 1.9s cubic-bezier(0.2, 1.3, 0.4, 1) forwards; }
+@keyframes foot-big { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); } 14% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 22% { transform: translate(-50%, 0) scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -16px) scale(1); } }
+.foot-power { position: absolute; left: 50%; bottom: 24%; width: 236px; height: 16px; margin-left: -118px; border-radius: 999px; background: rgba(11, 34, 46, 0.72); box-shadow: 0 0 0 3px rgba(255, 252, 244, 0.85), 0 6px 18px rgba(10, 40, 60, 0.35); overflow: hidden; opacity: 0; transition: opacity 0.12s ease; }
+.foot-power.show { opacity: 1; }
+.foot-power::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #5fd0e6 0%, #59f0a8 34%, #59f0a8 76%, #ffc04a 82%, #ff6a55 88%, #ff6a55 100%); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+.foot-power::after { content: ''; position: absolute; left: 83%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.85); }
+html.touch .foot-strip { top: var(--hud-top); padding: 6px 14px; gap: 11px; border-radius: 14px; }
+html.touch .foot-side { font-size: 12.5px; gap: 6px; }
+html.touch .foot-marks i { width: 10px; height: 10px; }
+html.touch .foot-score { font-size: 20px; }
+html.touch .foot-big { top: 20%; }
+html.touch .foot-big b { font-size: clamp(34px, 11vh, 54px); }
+html.touch .foot-big span { font-size: 14px; }
+html.touch .foot-power { width: 190px; margin-left: -95px; bottom: 27%; height: 13px; }
+html.menu-open .foot-strip, html.menu-open .foot-power { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .foot-strip { transition: none; } .foot-big.show { animation-timing-function: linear; } }

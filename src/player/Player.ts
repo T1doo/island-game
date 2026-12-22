@@ -390,7 +390,7 @@ export class Player {
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
       if (p.y > 460) { p.y = 460; this.vel.y = Math.min(0, this.vel.y); }
-      const ground = w.groundAt(p.x, p.z, p.y + 0.6), water = w.waterAt(p.x, p.z, time);
+      const ground = w.groundAt(p.x, p.z, p.y + 0.6), water = w.waterAt(p.x, p.z, time, p.y);
       this.speed = Math.hypot(this.vel.x, this.vel.z);
       if (p.y <= ground + 0.03) {
         p.y = ground; this.vel.y = Math.max(0, this.vel.y);
@@ -442,6 +442,7 @@ export class Player {
       const t = this.tree;
       wantLean = this.ladderLean(t);
       if (lunging) iz = 1;
+      if (t.fixed !== undefined) this.treeAng = t.fixed;      // (a ship's ladder turns with the ship)
       this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, t.top);
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
@@ -468,7 +469,7 @@ export class Player {
         this.over = { t: 0, dir: 1, x: t.exit.x, y: this.world.groundAt(t.exit.x, t.exit.z, t.exit.y + 0.4), z: t.exit.z };
       }
     } else {
-      const water = w.waterAt(p.x, p.z, time);
+      const water = w.waterAt(p.x, p.z, time, p.y);
       const wall0 = this.state === 'wall';
       // a climber holds on to rocks as well as the terrain: both are one surface while on the wall
       let ground = wall0 ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
@@ -562,7 +563,7 @@ export class Player {
 
       // ---- vertical
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
-      const water2 = w.waterAt(p.x, p.z, time);
+      const water2 = w.waterAt(p.x, p.z, time, this.state === 'swim' ? undefined : p.y);
       if (this.state === 'swim') {
         // Diving. At the surface the dive key takes the swimmer under; once under, they stay at their depth:
         // the dive key goes down, the jump key up, and swimming forwards follows the camera up or down.
