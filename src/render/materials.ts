@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lampLit } from './lamps';
 import { ROCK_TONE } from './rockTone';
 import { G, pickUniforms } from './globals';
+import { mistOnly } from './mist';
 import { wetProp } from './wet';
 
 const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
@@ -94,7 +95,7 @@ const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceD
 
 /** Standard material with wind sway, distance fade and foliage translucency. */
 export function makePropMaterial(o: FoliageOpts): THREE.Material {
-  if (o.kind === 'dark') return new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide });
+  if (o.kind === 'dark') return mistOnly(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), 'dark');
   const textured = o.kind.startsWith('tex-');
   const foliage = o.kind === 'leaf' || o.kind === 'frond' || o.kind === 'tex-leaf';
   const mat = textured

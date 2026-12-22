@@ -74,6 +74,22 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** A whelk held to the ear: one long breath of the sea, hollow and close. */
+  shellSea(x: number, y: number, z: number, n = 0): void {
+    const s = this.at(x, y, z, 0.6, 1.5, 8);
+    if (!s) return;
+    const { ctx, out, t } = s, g = ctx.createGain(), src = ctx.createBufferSource();
+    src.buffer = this.noise(ctx); src.loop = true;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    for (const [hz, q, k] of [[420 + 40 * (n % 2), 2.2, 1], [870, 5, 0.6], [1500, 3, 0.22]]) {      // the hollows of the shell hum along
+      const f = ctx.createBiquadFilter(), v = ctx.createGain();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(hz * 0.8, t); f.frequency.linearRampToValueAtTime(hz * 1.12, t + 1.1); f.frequency.linearRampToValueAtTime(hz * 0.85, t + 2.6); f.Q.value = q; v.gain.value = k;
+      src.connect(f); f.connect(v); v.connect(g);
+    }
+    g.connect(out); src.start(t, Math.random()); src.stop(t + 2.7);
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+  }
+
   /** The shutter of the player's camera: the mirror goes up, the curtain runs, the mirror falls back. */
   shutter(): void {
     const e = this.ear, s = this.at(e.x, e.y, e.z, 0.5, 2, 6);
@@ -87,18 +103,21 @@ export class Synth {
   /** nylon strings at four pitches, plucked once (Karplus and Strong's string), and how high each really sounds */
   private nylon: { buffer: AudioBuffer; hz: number }[] | null = null;
   /** Make the strings before they are needed; a few milliseconds. */
-  private strings(ctx: AudioContext): { buffer: AudioBuffer; hz: number }[] {
-    if (this.nylon) return this.nylon;
+  private strings(ctx: AudioContext): { buffer: AudioBuffer; hz: number }[] { return this.nylon ??= this.plucked(ctx, [262, 392, 587, 880], 1.7, 1.9, 3); }
+  /** strings of silk on the old seven-stringed zither: deep, dull and long */
+  private silk: { buffer: AudioBuffer; hz: number }[] | null = null;
+  /** `ring`: seconds until a string has died away, `soft`: how round the finger leaves its corner. */
+  private plucked(ctx: AudioContext, wants: number[], seconds: number, ring: number, soft: number): { buffer: AudioBuffer; hz: number }[] {
     const sr = ctx.sampleRate;
-    return this.nylon = [262, 392, 587, 880].map((want) => {
-      const n = Math.round(sr / want - 0.5), hz = sr / (n + 0.5), len = Math.floor(sr * 1.7), buffer = ctx.createBuffer(1, len, sr), d = buffer.getChannelData(0), fall = 10 ** (-3 / (hz * 1.9));
+    return wants.map((want) => {
+      const n = Math.round(sr / want - 0.5), hz = sr / (n + 0.5), len = Math.floor(sr * seconds), buffer = ctx.createBuffer(1, len, sr), d = buffer.getChannelData(0), fall = 10 ** (-3 / (hz * ring));
       // the pluck: the string drawn aside a fifth of the way along, its corner rounded by the finger, with a trace of roughness
       let mean = 0;
       for (let i = 0; i < n; i++) {
         const u = i / n, drawn = u < 0.2 ? u / 0.2 : (1 - u) / 0.8, edge = u < 0.2 ? 1 : -0.25;
         d[i] = drawn - 0.5 + edge * 0.35 + 0.12 * (Math.sin((i + 1) * 91.7 * want) * 43758.5453 % 1);
       }
-      for (let pass = 0; pass < 3; pass++) for (let i = 0, was = d[n - 1]; i < n; i++) { const is = d[i]; d[i] = (is + was) / 2; was = is; }
+      for (let pass = 0; pass < soft; pass++) for (let i = 0, was = d[n - 1]; i < n; i++) { const is = d[i]; d[i] = (is + was) / 2; was = is; }
       for (let i = 0; i < n; i++) mean += d[i] / n;
       for (let i = 0; i < n; i++) d[i] -= mean;
       for (let i = n; i < len; i++) d[i] = fall * 0.5 * (d[i - n] + (i > n ? d[i - n - 1] : 0));
@@ -131,6 +150,20 @@ export class Synth {
   pluck(x: number, y: number, z: number, freq: number, volume = 1, delay = 0): void {
     const a = this.at(x, y, z, volume, 4, 38);
     if (a) { this.string(a.ctx, a.out, a.t + delay, freq, 1.7); this.burst(a.ctx, a.out, a.t + delay, 0.01, 0.02, 'highpass', 2600); }
+  }
+
+  /** A note of the seven-stringed zither. A long one (`hold` seconds) trembles under the finger of the left hand; `slide`: how many semitones below it the finger starts. */
+  zither(x: number, y: number, z: number, freq: number, volume = 1, delay = 0, hold = 0, slide = 0): void {
+    const a = this.at(x, y, z, volume, 5, 45);
+    if (!a) return;
+    const all = this.silk ??= this.plucked(a.ctx, [82, 123, 185, 277, 415], 5, 7.5, 9), near = all.reduce((p, q) => (Math.abs(Math.log(q.hz / freq)) < Math.abs(Math.log(p.hz / freq)) ? q : p));
+    const src = a.ctx.createBufferSource(), g = a.ctx.createGain(), rate = src.playbackRate, base = freq / near.hz, t = a.t + delay;
+    src.buffer = near.buffer; g.gain.value = 2.1;
+    if (slide) { rate.setValueAtTime(base * 2 ** (-slide / 12), t); rate.setValueAtTime(base * 2 ** (-slide / 12), t + 0.09); rate.exponentialRampToValueAtTime(base, t + 0.24); } else rate.setValueAtTime(base, t);
+    if (hold > 1) for (let k = 0; k * 0.09 < Math.min(hold, 2.4) - 0.45; k++) rate.linearRampToValueAtTime(base * (1 + (k % 2 ? 0.0045 : -0.0045) * Math.min(1, k / 4)), t + 0.45 + k * 0.09);
+    src.connect(g); g.connect(a.out); src.start(t);
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+    this.burst(a.ctx, a.out, t, 0.02, 0.03, 'bandpass', 900);
   }
 
   /** The great bell in the bell house, struck with its log (a Japanese temple bell, recorded): a clear stroke, then a long ring over half the island. */

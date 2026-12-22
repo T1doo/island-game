@@ -5,7 +5,7 @@ import { CUES } from '../player/Character';
 import { NUT_R, PALM } from '../player/character/acts';
 import type { World } from '../world/World';
 import * as held from './held';
-import { CookedFish } from './held/cooked';
+import { BITES, CookedFish } from './held/cooked';
 import { COOKED_LOOK, type Fish } from './Pantry';
 import { FIRE_MAX } from './play/fishes';
 
@@ -13,6 +13,7 @@ import { FIRE_MAX } from './play/fishes';
 type Food = 'coconut' | 'banana' | 'juice' | 'skewer';
 type Hand = 'handR' | 'handL';
 
+const SHARE = new THREE.Vector3();
 const V = () => new THREE.Vector3();
 const A = V(), B = V(), T = V(), FL = V(), FR = V(), M = new THREE.Matrix4();
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
@@ -54,6 +55,21 @@ export class Snacks {
 
   get busy(): boolean { return !!this.meal; }
 
+  private kind: Food | 'fish' | null = null;
+  private left = 0;                                  // bites of the banana, or pieces on the stick, that are still there
+  /** something a gull would like is being eaten */
+  get tempting(): boolean { return !!this.meal && (this.kind === 'banana' || this.kind === 'fish' || this.kind === 'skewer'); }
+  /** The food in the hand while there is some of it left, for somebody else to take a bite. */
+  share(): { at: THREE.Vector3; color: number; bite: () => void } | null {
+    const m = this.meal;
+    if (!m || this.left < 1) return null;
+    if (this.kind === 'banana' && this.banana?.parent) return { at: this.banana.tip(SHARE), color: 0xf7ecc0, bite: () => { this.left--; this.banana!.setBites(3 - this.left); } };
+    if (this.kind === 'skewer' && this.skewer?.group.parent) { const o = this.skewer.bits[this.left - 1]; return { at: o.getWorldPosition(SHARE), color: 0xd9a066, bite: () => { this.left--; o.visible = false; } }; }
+    const r = this.roast;
+    if (this.kind === 'fish' && r?.group.parent) return { at: r.fish.localToWorld(SHARE.set(-r.fish.length * 0.3, -r.fish.length * 0.08, 0)), color: 0xe8c79a, bite: () => { r.fish.bite(BITES - 1, r.fish.length * 0.3, -0.12, Math.max(0.03, r.fish.length * 0.13)); } };
+    return null;
+  }
+
   /** Start a snack. Returns false when one is already under way. */
   eat(what: Food): boolean {
     if (this.meal) return false;
@@ -75,10 +91,11 @@ export class Snacks {
       const peel = CUES.peel.at;
       for (const at of [peel.pull1, peel.pull2, peel.pull3]) { this.peels.push(at); sound(at + 0.05, 'rustle', 0.3, 1.6); }
       t = play(0, 'peel');
+      on(t, () => { this.left = 3; });
       // three bites: each takes a piece off the top, then two chews
       ['bite', 'bite2', 'bite3'].forEach((name, i) => {
         const at = CUES.bite.at;
-        munch(t + at.bite + 0.04, () => { b.setBites(i + 1); });
+        munch(t + at.bite + 0.04, () => { this.left = Math.min(this.left, 2 - i); b.setBites(3 - this.left); });
         sound(t + at.chew1, 'munch', 0.4, 1.1); sound(t + at.chew2, 'munch', 0.32, 1.18);
         t = play(t, name);
       });
@@ -89,9 +106,9 @@ export class Snacks {
     } else if (what === 'skewer') {
       const k = this.skewerItem(), at = CUES.nibble.at;
       k.bits.forEach((o) => { o.visible = true; });
-      this.take(k.group, 'handR');
+      this.take(k.group, 'handR'); on(0.3, () => { this.left = 2; });
       [at.bite1, at.bite2].forEach((bite, i) => {
-        munch(bite + 0.05, () => { k.bits[k.bits.length - 1 - i].visible = false; });
+        munch(bite + 0.05, () => { this.left = Math.min(this.left, 1 - i); k.bits.forEach((o, j) => { o.visible = j < this.left; }); });
         sound(bite + 0.5, 'munch', 0.4, 1.1); sound(bite + 0.8, 'munch', 0.32, 1.18);
       });
       t = play(0, 'nibble');
@@ -133,7 +150,7 @@ export class Snacks {
       t = play(t, 'toss');
     }
     steps.sort((a, b) => a.at - b.at);
-    this.meal = { t: 0, steps, end: t };
+    this.meal = { t: 0, steps, end: t }; this.kind = what; this.left = 0;
     return true;
   }
 
@@ -159,7 +176,7 @@ export class Snacks {
       on(Math.max(0, t0 - 0.03), () => this.player.gesture('nibble', len + 0.2));
       [N.bite1, N.bite2].forEach((bite, i) => {
         const last = round === rounds - 1 && i === 1, k = n++;
-        on(t0 + bite + 0.05, () => { if (last) r.fish.picked(); else r.fish.bite(k, mouth - (i ? 0.16 : 0.2) - round * 0.05, deep, Math.max(0.026, r.fish.length * 0.12)); this.onSound('munch', 0.8, burnt ? 1.25 : 0.95 + Math.random() * 0.1); });
+        on(t0 + bite + 0.05, () => { if (last) { r.fish.picked(); this.left = 0; } else r.fish.bite(k, mouth - (i ? 0.16 : 0.2) - round * 0.05, deep, Math.max(0.026, r.fish.length * 0.12)); this.onSound('munch', 0.8, burnt ? 1.25 : 0.95 + Math.random() * 0.1); });
         if (burnt) sound(t0 + bite + 0.12, 'crack', 0.22, 1.7);
         sound(t0 + bite + 0.5, 'munch', 0.4, 1.1); sound(t0 + bite + 0.8, 'munch', 0.32, 1.18);
       });
@@ -172,7 +189,7 @@ export class Snacks {
     on(Math.max(0, t - 0.03), () => this.player.gesture('toss', CUES.toss.length + 0.2));
     t += CUES.toss.length;
     steps.sort((x, y) => x.at - y.at);
-    this.meal = { t: 0, steps, end: t };
+    this.meal = { t: 0, steps, end: t }; this.kind = 'fish'; this.left = 1;
     return true;
   }
 

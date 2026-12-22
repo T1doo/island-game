@@ -135,6 +135,8 @@ export class Dive {
     return s;
   }
 
+  /** A shell that somebody has brought the player. */
+  gift(): void { this.save.shells++; this.persist(); this.onNotice(`扇贝壳 +1 · 一共 ${this.save.shells} 个贝壳`); }
   persist(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* private browsing */ } }
 
   private bubble(x: number, y: number, z: number, size: number): void {

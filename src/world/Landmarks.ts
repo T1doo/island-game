@@ -34,6 +34,7 @@ import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
 import { Summit } from './Summit';
+import type { TeaSpot } from './isles/TeaHouse';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -54,7 +55,7 @@ export interface PlaySpots {
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; racks: RackSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
-  lookout: LookoutSpot | null; peak: PeakSpot | null; cups: CupSpot | null;
+  lookout: LookoutSpot | null; peak: PeakSpot | null; cups: CupSpot | null; tea: TeaSpot | null;
 }
 
 /**
@@ -65,7 +66,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { racks: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null };
+  readonly spots: PlaySpots = { racks: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null, tea: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -631,11 +632,8 @@ export class Landmarks {
       this.put('shipwreck', x, z, yaw, { y: -0.5, solid: 'mesh', far: 700 }, 0);
       w.keepClear(x + s * 5, z + c * 5, 5);
       this.spots.wrecks.push({ x: x + s * 2.5 + c * 2.4, z: z + c * 2.5 - s * 2.4 });
-      this.put('crateStack', -283.5, -368.5, 0.9, { solid: 'tall' }, 1.1);
-      this.put('barrelTable', -300.5, -367.5, 0.3, { solid: 'tall' }, 1.0);
-      this.put('basketSet', -281.2, -366.9, 2.1, { solid: 'low' }, 0.9);
+      // (the castaway's camp in front of it is laid out in Beaches.ts)
       this.spots.fishing.push({ x: -304.5, z: -377.6, yaw: Math.PI, water: 'sea' });
-      this.bench(-296.5, -363.5, Math.PI + 0.2);
     }
     // ---- the covered bridge where the east path crosses the river, and the water mill upstream of it
     {

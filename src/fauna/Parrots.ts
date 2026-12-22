@@ -5,6 +5,7 @@ import type { FaunaHost } from './Fauna';
 import type { Hearts } from './Hearts';
 import type { Kind } from './Kind';
 import { MacawMover } from './birds';
+import type { Rhythm } from './rhythm';
 import { ROOSTS } from './table';
 
 interface Perch { x: number; y: number; z: number; ground: boolean; taken: Bird | null }
@@ -148,7 +149,7 @@ export class Parrots {
       b.plan = night && Math.random() < 0.95 ? 'sleep' : u < 0.45 ? 'look' : u < 0.7 ? 'preen' : u < 0.8 ? 'happy' : b.perch?.ground ? 'eat' : 'look';
       b.until = t + (b.plan === 'sleep' ? rnd(20, 50) : b.plan === 'happy' ? rnd(2, 4) : rnd(4, 11));
     }
-    w.fly = w.glide = w.spread = 0; w.preen = b.plan === 'preen' ? 1 : 0; w.eat = b.plan === 'eat' ? 0.9 : 0; w.sleep = b.plan === 'sleep' ? 1 : 0; w.happy = b.plan === 'happy' ? 1 : 0; w.alert = 0;
+    w.fly = w.glide = w.spread = w.groove = 0; w.preen = b.plan === 'preen' ? 1 : 0; w.eat = b.plan === 'eat' ? 0.9 : 0; w.sleep = b.plan === 'sleep' ? 1 : 0; w.happy = b.plan === 'happy' ? 1 : 0; w.alert = 0;
     m.climb = m.bank = 0;
   }
 
@@ -193,8 +194,10 @@ export class Parrots {
     const fall = p.state === 'air' && p.vel.y < -4, run = p.speed > 5.5 && p.state === 'ground';
     if (p.speed > 0.6 || p.state === 'air' || p.state === 'wall' || p.state === 'tree') { w.preen = w.sleep = w.happy = 0; w.alert = 0.6; }
     if (p.anim === 'dance' || p.anim === 'cheer') { w.happy = 1; w.preen = w.sleep = 0; }
+    // to a dance it bobs on the beat, with its wings out for one bar in eight
+    if (this.rhythm?.on) { m.beats = this.rhythm.beats; w.groove = 1; w.happy = 0; m.look = null; } else w.groove = 0;
     b.hop = Math.max(0, b.hop - dt * 2.2);
-    w.spread = fall ? 1 : p.state === 'air' ? 0.7 : b.hop > 0.3 ? 0.8 : 0;
+    w.spread = fall ? 1 : p.state === 'air' ? 0.7 : b.hop > 0.3 ? 0.8 : w.groove && this.rhythm!.beats % 32 > 28 ? 0.75 : 0;
     m.v = 0; void run;
     b.pos.copy(W); b.pos.y -= 0.006;
     b.yaw += wrap(p.yaw + (other ? -0.3 : 0.3) - b.yaw) * (1 - Math.exp(-dt * 14));
@@ -204,6 +207,8 @@ export class Parrots {
   }
 
   // ------------------------------------------------------------------------------------------ every frame
+  /** the beat of the player's dance */
+  rhythm: Rhythm | null = null;
   /** no flights in the rain */
   rain = false;
   update(dt: number, time: number, camera: THREE.PerspectiveCamera, view: THREE.Frustum, hour: number, reach: number, zoom: number): void {

@@ -7,7 +7,7 @@ import { mulberry } from './kit';
 export interface GullSpot { x: number; y: number; z: number; r: number; n: number }
 interface Gull { cx: number; cz: number; y: number; r: number; turn: number; phase: number; k: number }
 
-const SIZE = 1.5;
+const SIZE = 1.5, SEEN = 230;         // metres off at which a gull is no more than a speck
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), R = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(SIZE, SIZE, SIZE);
 
 /**
@@ -27,13 +27,15 @@ export class Gulls implements Toy {
       this.gulls.push({ cx: f.x + (rnd() - 0.5) * f.r * 0.5, cz: f.z + (rnd() - 0.5) * f.r * 0.5, y: f.y + (rnd() - 0.5) * 8, r: f.r * (0.45 + rnd() * 0.6), turn: (rnd() < 0.5 ? -1 : 1) * (5.5 + rnd() * 2.5), phase: rnd() * 6.283, k: rnd() * 100 });
     }
     const n = Math.max(1, this.gulls.length);
-    this.body = ctx.models.spawnMany('gullBody', n); this.left = ctx.models.spawnMany('gullWingL', n); this.right = ctx.models.spawnMany('gullWingR', n);
+    this.body = ctx.models.spawnMany('gullBody', n, 0xffffff, true); this.left = ctx.models.spawnMany('gullWingL', n, 0xffffff, true); this.right = ctx.models.spawnMany('gullWingR', n, 0xffffff, true);
     for (const m of [...this.body, ...this.left, ...this.right]) { m.castShadow = false; ctx.group.add(m); }
   }
 
   update(_dt: number, time: number, _input: Input | null): void {
-    for (let i = 0; i < this.gulls.length; i++) {
-      const g = this.gulls[i];
+    const cam = this.ctx.camera.position;
+    let i = 0;
+    for (const g of this.gulls) {
+      if (Math.hypot(g.cx - cam.x, g.cz - cam.z) > SEEN) continue;
       // `turn` is metres a second along the circle, signed by the way round
       const r = g.r * (1 + 0.22 * Math.sin(time * 0.05 + g.k)), a = g.phase + time * g.turn / g.r;
       const dir = Math.sign(g.turn), climb = Math.cos(time * 0.17 + g.k);
@@ -48,7 +50,9 @@ export class Gulls implements Toy {
       for (const m of this.left) m.setMatrixAt(i, W);
       W.multiplyMatrices(M, R.makeRotationZ(wing).setPosition(0.045, 0.02, 0));
       for (const m of this.right) m.setMatrixAt(i, W);
+      i++;
     }
+    for (const m of [...this.body, ...this.left, ...this.right]) { m.count = i; m.visible = i > 0; }
     for (const m of this.body) m.instanceMatrix.needsUpdate = true;
     for (const m of this.left) m.instanceMatrix.needsUpdate = true;
     for (const m of this.right) m.instanceMatrix.needsUpdate = true;

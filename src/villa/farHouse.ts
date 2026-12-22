@@ -142,3 +142,28 @@ export function weld(list: { geometry: THREE.BufferGeometry; matrix: THREE.Matri
   geo.computeBoundingSphere();
   return geo;
 }
+
+/** The parts of a far model (tools/villa/far.py), packed each with its own scale, as one geometry in the order given. */
+export function joinFar(parts: THREE.Mesh[]): THREE.BufferGeometry {
+  const nv = parts.reduce((s, m) => s + m.geometry.getAttribute('position').count, 0), ni = parts.reduce((s, m) => s + m.geometry.index!.count, 0);
+  const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), light = new Uint8Array(nv * 4), index = new Uint16Array(ni);
+  let k = 0, ii = 0;
+  for (const m of parts) {
+    const g = m.geometry, p = g.getAttribute('position'), a = g.getAttribute('normal'), c = g.getAttribute('color'), l = g.getAttribute('_light'), idx = g.index!, from = k;
+    m.updateWorldMatrix(true, false); nm.getNormalMatrix(m.matrixWorld);
+    for (let i = 0; i < p.count; i++, k++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).toArray(pos, k * 3);
+      n.fromBufferAttribute(a, i).applyMatrix3(nm).normalize();
+      nor.set([n.x * 127, n.y * 127, n.z * 127, 0], k * 4);
+      col.set([c.getX(i) * 255 + 0.5, c.getY(i) * 255 + 0.5, c.getZ(i) * 255 + 0.5, c.getW(i) * 255], k * 4);
+      light.set([l.getX(i) * 255 + 0.5, l.getY(i) * 255 + 0.5, l.getZ(i) * 255 + 0.5, l.getW(i) * 255 + 0.5], k * 4);
+    }
+    for (let i = 0; i < idx.count; i++) index[ii++] = from + idx.getX(i);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); geo.setAttribute('_light', new THREE.BufferAttribute(light, 4, true));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.computeBoundingSphere();
+  return geo;
+}

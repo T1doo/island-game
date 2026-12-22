@@ -4,12 +4,11 @@ import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render
 import { buildShape, type SolidShape } from './Solids';
 import type { World } from './World';
 
-/** One-off set pieces: camp, summit cairn, beach decorations. */
+/** One-off set pieces of the camp. */
 export class Props {
   readonly group = new THREE.Group();
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   private shapes = new Map<string, SolidShape | null>();
-  /** Beach loungers the player can lie on. */
   /** Where the campfire burns. */
   readonly campfire: { x: number; y: number; z: number };
 
@@ -23,11 +22,7 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in Signposts.ts and BaySigns.ts)
-
-    // starfish and shells along the sandy beaches
-    this.scatterBeach('starfish', 110, 1);
-    this.scatterBeach('shell', 160, 2);
+    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, what the sea leaves in Strand.ts, the signposts in Signposts.ts and BaySigns.ts)
   }
 
   private materialFor(kind: string) {
@@ -79,36 +74,5 @@ export class Props {
       if (shape) this.world.addSolid(shape, x, y, z, yaw, scale);
     }
     return this.spawn(asset, x, y, z, yaw, scale);
-  }
-
-  private scatterBeach(asset: string, count: number, seed0: number): void {
-    const parts = this.assets.props.get(asset);
-    if (!parts) return;
-    let seed = seed0 * 7919;
-    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    const dummy = new THREE.Object3D(), n = new THREE.Vector3();
-    const mats: THREE.Matrix4[] = [];
-    let guard = 0;
-    while (mats.length < count && guard++ < 60000) {
-      const x = (rand() * 2 - 1) * 620, z = (rand() * 2 - 1) * 480;
-      const h = this.world.heightAt(x, z);
-      if (h < 0.25 || h > 1.3) continue;
-      const zone = this.world.zoneAt(x, z);
-      if (zone !== 1 && zone !== 11 && zone !== 3 && zone !== 13) continue;
-      this.world.normalAt(x, z, n);
-      dummy.position.set(x, h + 0.005, z);
-      dummy.rotation.set(Math.atan2(n.z, n.y), rand() * 6.28, -Math.atan2(n.x, n.y), 'YXZ');
-      dummy.scale.setScalar(0.7 + rand() * 0.9);
-      dummy.updateMatrix();
-      mats.push(dummy.matrix.clone());
-    }
-    for (const p of parts) {
-      const { mat } = this.materialFor(p.kind);
-      const im = new THREE.InstancedMesh(p.lods[0], mat, mats.length);
-      mats.forEach((m, i) => im.setMatrixAt(i, m));
-      im.receiveShadow = true; im.castShadow = false;
-      im.frustumCulled = false;
-      this.group.add(im);
-    }
   }
 }
