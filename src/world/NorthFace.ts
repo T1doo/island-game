@@ -11,11 +11,11 @@ import type { World } from './World';
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
 interface Seat { x: number; y: number; z: number; yaw: number; text: string; lie?: boolean; r?: number }
 /** A handrail or a kerb: a walker is kept on the side that (nx, nz) points to. */
-interface Rail { ax: number; az: number; ya: number; bx: number; bz: number; yb: number; nx: number; nz: number; gap?: number }
+interface Rail { ax: number; az: number; ya: number; bx: number; bz: number; yb: number; nx: number; nz: number }
 /** A plank road hung on the cliff: the middle of the boards every metre and a half. */
 interface Walk { pts: THREE.Vector3[]; half: number }
 /** A landing: a level deck (axis-aligned), its sea edge at z0 and its rock edge at z1. */
-interface Landing { x0: number; x1: number; z0: number; z1: number; y: number; gaps: [number, number][]; west?: boolean; east?: boolean }
+interface Landing { x0: number; x1: number; z0: number; z1: number; y: number; west?: boolean; east?: boolean }
 
 /** One line of holds up the cliff. `path` follows the rock from the foot to the top. */
 export interface ClimbLine {
@@ -64,26 +64,28 @@ export class NorthFace {
   constructor(private world: World, private route: Route) {
     this.scaffold();
     const top = this.storeys[LIFTS];
-    // first road: from the head of the scaffold round the buttress to the camp in the western gully
+    // landings first: a road's ends are drawn to the landings it joins, and a ladder steps off onto the one above it
+    this.landing(-39.4, -33.4, 30.4, { west: true, east: true });
+    this.landing(-37.1, -32.6, 40.2, { east: true });
+    this.landing(0.6, 6.6, 47, { west: true });
+    this.landing(0.2, 4.8, 56.6, { west: true });
+    this.landing(-13.6, -8.8, 59.6, { east: true });
+    // from the head of the scaffold round the buttress to the camp in the western gully, and on to the tent
     this.walk(SX - 0.1, top.y, -33.2, 30.4);
-    this.landing(-39.4, -33.4, 30.4, [], { west: true, east: true });
     this.walk(-39.6, 30.4, -49, 31.2);
     this.climb(-37.9, 30.4, 40.2);
-    // second road: back east, higher up
-    this.landing(-37.1, -32.6, 40.2, [], { east: true });
+    // back east, higher up; then the third road and the last rungs to the rim
     this.walk(-32.4, 40.2, 0.4, 47);
-    this.landing(0.6, 6.6, 47, [], { west: true });
     this.climb(5.5, 47, 56.6);
-    // third road, and the last rungs to the rim
-    this.landing(0.2, 4.8, 56.6, [], { west: true });
     this.walk(0.0, 56.6, -8.6, 59.6);
-    this.landing(-13.6, -8.8, 59.6, [], { east: true });
     const rim = this.rimAt(-12.4);
     this.climb(-12.4, 59.6, rim.y, rim);
+    this.closeCorners();
     this.cliffCamp();
     this.netLedge();
     const zip = this.zipLine(), lift = this.lift();
     this.spots = { lines: this.lines(), zip, lift };
+    for (const l of this.landings) this.floor(l);
     this.beachCamp();
     this.rim();
   }
@@ -137,7 +139,7 @@ export class NorthFace {
       if (k) {
         w.platforms.push({ minX: x0 - 0.15, maxX: x1 + 0.15, minZ: s.z0, maxZ: s.z1 + 0.6, y: s.y });
         const below = S[k - 1];
-        this.rail(x0 - 0.1, s.z0 + 0.06, s.y, x1 + 0.1, s.z0 + 0.06, s.y, 0, 1, below.ladder);
+        this.rail(x0 - 0.1, s.z0 + 0.06, s.y, x1 + 0.1, s.z0 + 0.06, s.y, 0, 1);
         this.rail(x1 + 0.1, s.z0, s.y, x1 + 0.1, s.z1, s.y, -1, 0);
         if (k < LIFTS) this.rail(x0 - 0.1, s.z0, s.y, x0 - 0.1, s.z1, s.y, 1, 0);
         this.rail(x0, s.z1 - 0.05, s.y, x1, s.z1 - 0.05, s.y, 0, -1);
@@ -151,8 +153,8 @@ export class NorthFace {
     for (const k of [1, 3, 5, 7, 8]) this.lantern(V(k % 2 ? x1 - 0.1 : x0 + 0.2, S[k].y + 2.05, S[k].z0 + 0.1), 3.6);
   }
 
-  private rail(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, nx: number, nz: number, gap?: number): void {
-    this.rails.push({ ax, az, ya, bx, bz, yb, nx, nz, gap });
+  private rail(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, nx: number, nz: number): void {
+    this.rails.push({ ax, az, ya, bx, bz, yb, nx, nz });
   }
 
   /** A plank road along the rock from (xa, ya) to (xb, yb). */
@@ -160,6 +162,12 @@ export class NorthFace {
     const n = Math.max(2, Math.round(Math.abs(xb - xa) / 1.5)), w = this.world;
     const need: number[] = [];
     for (let i = 0; i <= n; i++) { const t = i / n; need.push(this.brow(xa + (xb - xa) * t, ya + (yb - ya) * t + 0.05, 1.05) - 0.1 - HALF); }
+    // the ends come in on the landing they join, clear of its rock edge and of its rail
+    const join = (i: number, x: number, y: number) => {
+      const l = this.landings.find((q) => Math.abs(q.y - y) < 0.3 && Math.min(Math.abs(q.x0 - x), Math.abs(q.x1 - x)) < 0.6);
+      if (l) { need[i] = Math.min(need[i], l.z1 - HALF - 0.1); l.z0 = Math.min(l.z0, need[i] - HALF - 0.35); }
+    };
+    join(0, xa, ya); join(n, xb, yb);
     // smooth the line without ever cutting into the rock
     let z = need.slice();
     for (let pass = 0; pass < 14; pass++) z = z.map((v, i) => Math.min(need[i], (z[Math.max(0, i - 1)] + 2 * v + z[Math.min(n, i + 1)]) / 4));
@@ -176,19 +184,40 @@ export class NorthFace {
     }
   }
 
-  private landing(x0: number, x1: number, y: number, gaps: [number, number][], open: { west?: boolean; east?: boolean }): Landing {
+  private landing(x0: number, x1: number, y: number, open: { west?: boolean; east?: boolean }): Landing {
     let z1 = Infinity;
     for (let x = x0 - 0.2; x <= x1 + 0.2; x += 0.3) z1 = Math.min(z1, this.face(x, y + 0.05));
     z1 -= 0.1;
-    const l: Landing = { x0, x1, z0: z1 - 2.3, z1, y, gaps, ...open }, w = this.world;
-    w.platforms.push({ minX: x0 - 0.25, maxX: x1 + 0.25, minZ: l.z0, maxZ: z1 + 0.9, y });
-    this.rail(x0, l.z0 + 0.05, y, x1, l.z0 + 0.05, y, 0, 1);
-    if (!open.west) this.rail(x0, l.z0, y, x0, z1, y, 1, 0);
-    if (!open.east) this.rail(x1, l.z0, y, x1, z1, y, -1, 0);
+    const l: Landing = { x0, x1, z0: z1 - 2.3, z1, y, ...open }, w = this.world;
     this.landings.push(l);
     w.keepClear((x0 + x1) / 2, z1 - 0.6, (x1 - x0) / 2 + 1.4);
     return l;
   }
+
+  /** The ground and the rails of a landing, once the roads have settled how wide it is. */
+  private floor(l: Landing): void {
+    this.world.platforms.push({ minX: l.x0 - 0.25, maxX: l.x1 + 0.25, minZ: l.z0, maxZ: l.z1 + 1.8, y: l.y });
+    const net = this.net && Math.abs(this.net.y - l.y) < 0.01;
+    if (!net) this.rail(l.x0, l.z0 + 0.05, l.y, l.x1, l.z0 + 0.05, l.y, 0, 1);     // the sea side of the net ledge is open: the lying net begins there
+    if (!l.west) this.rail(l.x0, l.z0, l.y, l.x0, l.z1, l.y, 1, 0);
+    if (!l.east) this.rail(l.x1, l.z0, l.y, l.x1, l.z1, l.y, -1, 0);
+  }
+
+  /** Where a road narrower than the landing arrives, the rest of that side gets a rail of its own. */
+  private closeCorners(): void {
+    const side = (x: number, y: number, z0: number, z1: number, nx: number): void => {
+      let end: THREE.Vector3 | null = null;
+      for (const w of this.walks) for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) if (Math.abs(p.x - x) < 0.6 && Math.abs(p.y - y) < 0.4) end = p;
+      if (!end) return;
+      const a = end.z - HALF - 0.04, b = end.z + HALF + 0.04;
+      if (a - z0 > 0.15) { this.rail(x, z0, y, x, a, y, nx, 0); this.corners.push({ x, y, a: z0, b: a }); }
+      if (z1 - b > 0.15) { this.rail(x, b, y, x, z1, y, nx, 0); this.corners.push({ x, y, a: b, b: z1 }); }
+    };
+    for (const l of this.landings) { if (l.west) side(l.x0, l.y, l.z0, l.z1, 1); if (l.east) side(l.x1, l.y, l.z0, l.z1, -1); }
+    const top = this.storeys[LIFTS];
+    side(SX - 0.1, top.y, top.z0, top.z1, 1);
+  }
+  private corners: { x: number; y: number; a: number; b: number }[] = [];
 
   /** Iron rungs let into the rock from y0 to y1; the climber steps off onto whatever deck is at the top, or at `rim`. */
   private climb(x: number, y0: number, y1: number, rim?: THREE.Vector3): void {
@@ -218,18 +247,18 @@ export class NorthFace {
       if (i !== 2) {
         this.tents.push(t);
         this.put('portaledge', t.x, t.z, Math.PI, { y: t.y, far: 420 }, 0);
-        w.platforms.push({ minX: t.x - 1.3, maxX: t.x + 1.3, minZ: t.z - 0.8, maxZ: t.z + 0.9, y: t.y + 0.04 });
+        w.platforms.push({ minX: t.x - 1.3, maxX: t.x + 1.95, minZ: t.z - 0.8, maxZ: t.z + 0.9, y: t.y + 0.04 });
         this.seats.push({ x: t.x, y: t.y + 0.12, z: t.z, yaw: Math.PI / 2, text: '钻进悬崖帐篷躺下', lie: true, r: 2.1 });
         for (const [ax, az, bx, bz, nx, nz] of [[-1.3, -0.72, 1.3, -0.72, 0, 1], [-1.2, -0.8, -1.2, 0.9, 1, 0], [-1.3, 0.8, 1.3, 0.8, 0, -1]] as number[][]) this.rail(t.x + ax, t.z + az, t.y, t.x + bx, t.z + bz, t.y, nx, nz);
       }
     }
-    for (const [n, dx] of [[0, 1.6], [2, 3.4], [3, 1.3]] as [number, number][]) {
+    for (const [n, dx] of [[0, 4.1], [2, 2.7], [3, 1.3]] as [number, number][]) {
       const l = this.landings[n];
       this.bench(l.x0 + dx, l.y, l.z1 - 0.45, Math.PI);
     }
     const a = this.landings[0], b = this.landings[2];
     this.put('crateStack', a.x1 - 0.7, a.z1 - 0.55, 0.4, { y: a.y, far: 160 }, 0);
-    this.put('barrelTable', b.x0 + 1.2, b.z1 - 0.7, 0.3, { y: b.y, far: 160 }, 0);
+    this.put('barrelTable', b.x0 + 1.0, b.z1 - 0.7, 0.3, { y: b.y, far: 160 }, 0);
     this.lantern(V(a.x1 - 0.2, a.y + 2.0, a.z0 + 0.12)); this.lantern(V(b.x1 - 0.2, b.y + 2.0, b.z0 + 0.12));
     this.lantern(V(this.landings[1].x0 + 0.2, this.landings[1].y + 2, this.landings[1].z0 + 0.12));
     this.lantern(V(this.landings[4].x0 + 0.2, this.landings[4].y + 2, this.landings[4].z0 + 0.12));
@@ -244,8 +273,7 @@ export class NorthFace {
   /** A climbing net from the beach to a ledge, and a second net stretched out from the ledge to lie in over the drop. */
   private netLedge(): void {
     const x0 = 50.5, x1 = 56.5, y = 14.2;
-    const l = this.landing(x0, x1, y, [], {});
-    this.rails.splice(this.rails.length - 3, 1);              // the sea side is open: the lying net begins there
+    const l = this.landing(x0, x1, y, {});
     this.net = { x0: x0 + 0.6, x1: x1 - 0.6, y, z: l.z0 };
     this.world.platforms.push({ minX: x0 + 0.6, maxX: x1 - 0.6, minZ: l.z0 - 2.8, maxZ: l.z0 + 0.1, y: y - 0.25 });
     const N = this.net;
@@ -313,7 +341,7 @@ export class NorthFace {
       const p0 = path[0], fz = p0.z - 0.9, foot = V(p0.x, this.world.terrainAt(p0.x, fz), fz);
       let stand: THREE.Vector3, bell: THREE.Vector3;
       if (rim) { stand = V(x, rim.y, rim.z + 0.6); bell = V(x + 1.1, rim.y, rim.z + 0.4); }
-      else { const l = this.landing(x - 1.9, x + 1.9, y1, [], {}); stand = V(x, y1, l.z1 - 0.9); bell = V(x + 1.4, y1, l.z1 - 0.5); this.lantern(V(x - 1.75, y1 + 2, l.z0 + 0.12)); }
+      else { const l = this.landing(x - 1.9, x + 1.9, y1, {}); stand = V(x, y1, l.z1 - 0.9); bell = V(x + 1.4, y1, l.z1 - 0.5); this.lantern(V(x - 1.75, y1 + 2, l.z0 + 0.12)); }
       this.world.keepClear(foot.x, foot.z, 1.8);
       for (let i = 0; i < path.length; i += 4) this.world.keepClear(path[i].x, path[i].z, 1.8);
       return { id, name, grade, color, hue, x, path, foot, bell, stand, height: y1 - foot.y };
@@ -385,6 +413,12 @@ export class NorthFace {
     this.drawScaffold(kit, dressing);
     this.walks.forEach((q, i) => this.drawWalk(q, i, kit, dressing));
     this.landings.forEach((l, i) => this.drawLanding(l, i, kit, dressing));
+    const t = new Timber(29);
+    for (const c of this.corners) {
+      for (const z of [c.a + 0.04, c.b - 0.04]) t.pole(V(c.x, c.y - 0.25, z), V(c.x, c.y + 1.12, z), 0.04);
+      for (const h of [1.02, 0.56]) t.pole(V(c.x, c.y + h, c.a - 0.05), V(c.x, c.y + h, c.b + 0.05), h > 0.8 ? 0.034 : 0.026);
+    }
+    t.finish(kit, dressing, 460);
     this.drawRungs(kit, dressing);
     this.drawNet(kit, dressing);
     this.drawStations(kit, dressing);
@@ -463,7 +497,9 @@ export class NorthFace {
         for (; acc < len; acc += 0.225) {
           const c = p.clone().addScaledVector(dir, acc); c.y -= 0.024;
           const j = (t.rnd() - 0.5) * 0.14;
-          t.board(c.clone().addScaledVector(across, H + 0.04 + j), c.clone().addScaledVector(across, -H - 0.02), 0.205, 0.046, V().crossVectors(across, dir).multiplyScalar(across.x * dir.z - across.z * dir.x > 0 ? 1 : -1).setY(1).normalize());
+          const inner = c.clone().addScaledVector(across, -H - 0.02), gap = this.face(inner.x, c.y) - inner.z;
+          if (gap > 0.02) inner.addScaledVector(across, -Math.min(0.95, gap - 0.01));          // cut to the rock
+          t.board(c.clone().addScaledVector(across, H + 0.04 + j), inner, 0.205, 0.046, V().crossVectors(across, dir).multiplyScalar(across.x * dir.z - across.z * dir.x > 0 ? 1 : -1).setY(1).normalize());
         }
         acc -= len;
         for (const o of [H - 0.16, -H + 0.2]) t.log(p.clone().addScaledVector(out, o).add(V(0, -0.13, 0)), n.clone().addScaledVector(side(i + 1), o).add(V(0, -0.13, 0)), 0.06);
@@ -493,16 +529,19 @@ export class NorthFace {
   }
 
   private drawLanding(l: Landing, index: number, kit: TimberKit, dressing: Dressing): void {
-    const t = new Timber(31 + index), n = Math.max(2, Math.round((l.x1 - l.x0) / 1.6)), depth = l.z1 - l.z0, rows = Math.round(depth / 0.23);
+    const t = new Timber(31 + index), n = Math.max(2, Math.round((l.x1 - l.x0) / 1.6)), depth = l.z1 - l.z0, wide = l.x1 - l.x0 + 0.24, rows = Math.round(wide / 0.23);
+    // every board is cut to the rock behind it, so no gap opens where the wall steps back
     for (let i = 0; i < rows; i++) {
-      const z = l.z0 + (i + 0.5) * depth / rows;
-      t.board(V(l.x0 - 0.1 - t.rnd() * 0.1, l.y - 0.024, z), V(l.x1 + 0.1 + t.rnd() * 0.1, l.y - 0.024, z), depth / rows - 0.013, 0.046);
+      const x = l.x0 - 0.12 + (i + 0.5) * wide / rows, w = wide / rows - 0.013;
+      const back = Math.min(this.face(x - w / 2, l.y), this.face(x, l.y), this.face(x + w / 2, l.y), l.z1 + 1.7);
+      t.board(V(x, l.y - 0.024, l.z0 - 0.06 - t.rnd() * 0.08), V(x, l.y - 0.024, back - 0.02), w, 0.046);
     }
+    for (const z of [l.z0 + 0.3, l.z0 + depth / 2, l.z1 - 0.15]) t.log(V(l.x0 - 0.2, l.y - 0.11, z), V(l.x1 + 0.2, l.y - 0.11, z), 0.055);
     const netSide = this.net && Math.abs(this.net.y - l.y) < 0.01;
     let last: THREE.Vector3 | null = null;
     for (let i = 0; i <= n; i++) {
       const x = l.x0 + 0.08 + (l.x1 - l.x0 - 0.16) * i / n;
-      t.log(V(x, l.y - 0.15, l.z0 - 0.18), V(x, l.y - 0.15, this.face(x, l.y - 0.15) + 0.4), 0.085);
+      t.log(V(x, l.y - 0.24, l.z0 - 0.18), V(x, l.y - 0.24, this.face(x, l.y - 0.24) + 0.4), 0.085);
       const foot = V(x, l.y - 3.2, this.face(x, l.y - 3.2) + 0.15);
       t.pole(V(x, l.y - 0.2, l.z0 + 0.12), foot, 0.065, true);
       t.iron(foot.clone().add(V(0, 0, -0.18)), foot, 0.1);
@@ -656,11 +695,10 @@ export class NorthFace {
     const p = player.pos;
     if (player.state !== 'ground' || p.z > -300 || p.y < 1.5) return;
     for (const r of this.rails) {
-      const dx = r.bx - r.ax, dz = r.bz - r.az, len2 = dx * dx + dz * dz, t = ((p.x - r.ax) * dx + (p.z - r.az) * dz) / len2;
-      if (t < -0.02 || t > 1.02) continue;
+      const dx = r.bx - r.ax, dz = r.bz - r.az, len = Math.hypot(dx, dz), t = ((p.x - r.ax) * dx + (p.z - r.az) * dz) / (len * len);
+      if (t < -0.2 / len || t > 1 + 0.2 / len) continue;         // a little over the ends, so that no corner has a hole
       const y = r.ya + (r.yb - r.ya) * t;
       if (Math.abs(p.y - y) > 0.7) continue;
-      if (r.gap !== undefined && Math.abs(p.x - r.gap) < 0.38) continue;
       const d = (p.x - (r.ax + dx * t)) * r.nx + (p.z - (r.az + dz * t)) * r.nz;
       if (d < 0.26 && d > -0.45) { p.x += r.nx * (0.26 - d); p.z += r.nz * (0.26 - d); }
     }
