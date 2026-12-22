@@ -62,6 +62,10 @@ const REWRITE: [RegExp, string][] = [
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
+  [/W S 油门 · A D 转向 · 空格 手刹 · Shift 加速 · Q 喇叭 · L 车灯/g, '摇杆开车 · 按住「手刹」漂移 · 点「加速」跑得更快'],
+  [/空格 上升 · C 下降 · W S 前后 · A D 转向 · Shift 加速 · L 灯/g, '按住「上升」「下降」 · 摇杆前后飞、左右转 · 点「加速」'],
+  [/W S 油门 · A D 转向 · Shift 加速 · Q 汽笛 · L 灯/g, '摇杆开船 · 点「加速」跑得更快'],
+  [/转起来以后按住空格起飞/g, '转起来以后按住「上升」起飞'], [/按住空格起飞 · E 下飞机/g, '按住「上升」起飞 · 点互动键下飞机'],
   [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
@@ -151,10 +155,10 @@ export class TouchControls {
     const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
-      label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
-      code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || ride() === 'balloon' ? 'hold' : 'tap'),
+      label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
+      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' }, 'a');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
     this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');

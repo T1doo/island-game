@@ -42,6 +42,7 @@ import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
+import { Vehicles } from './vehicles/Vehicles';
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -85,6 +86,8 @@ export class Game {
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
+  /** Off-road cars, helicopters and speedboats. */
+  readonly vehicles: Vehicles;
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -148,6 +151,7 @@ export class Game {
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
+    Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -229,10 +233,10 @@ export class Game {
       // the same tools on a phone: each button presses the key the keyboard uses
       const inv = this.inventory, pl = this.player, t = this.touch;
       t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
-      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' });
+      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' && pl.state !== 'ride' });
       t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
-      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' });
+      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -334,6 +338,14 @@ export class Game {
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
+
+    // things to drive: cars, helicopters, speedboats
+    this.vehicles = new Vehicles(this.world, this.player, this.audio.engine);
+    this.scene.add(this.vehicles.group);
+    this.vehicles.attach(this.interact);
+    this.vehicles.addTouch(this.touch);
+    this.vehicles.onNotice = (text) => this.hud.notify(text);
+    this.atlas.vehicleSource = () => this.vehicles.sites();
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -512,13 +524,14 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
-    this.gear.update(dt, paused ? null : input, this.time, this.camera);
+    this.gear.update(dt, paused || this.player.state === 'ride' ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
     this.player.update(dt, input, this.rig.yaw, this.time);
+    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
     this.play.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
@@ -527,7 +540,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
+    const eye = driving ? driving.eye : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
