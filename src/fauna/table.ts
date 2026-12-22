@@ -12,7 +12,7 @@ export interface KindInfo {
   shy: number; calm: number;
   /** comes for bananas and coconuts */
   greedy?: boolean;
-  /** can be made to follow */
+  /** likes company: the first dog and the first cat are the player's own (Pals.ts) */
   loyal?: boolean;
   /** can be stroked: what the prompt says */
   pet?: string;

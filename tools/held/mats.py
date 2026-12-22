@@ -148,6 +148,12 @@ def plain(s, col='#ffffff', rough=0.5, bump=0.0, scale=300, metal=0.0):
 
 
 @_m
+def vinyl(s, col='#ffd21f', rough=0.2):
+    """Clean, blown-up plastic: a little deeper in the folds, lighter along the welds."""
+    k = s.mixc(lin(hexc(col)), lin(mix(hexc(col), hexc('#c0560a'), 0.45)), s.m('MULTIPLY', s.cavity(0.02), 0.7)); k = s.mixc(k, lin(mix(hexc(col), (1, 1, 1), 0.35)), s.m('MULTIPLY', s.edge(0.002), 0.5)); return s.done(k, s.m('ADD', rough, s.m('MULTIPLY', s.noise(30), 0.06)), 0.0, s.m('MULTIPLY', s.noise(45, detail=2), 0.0006), round_=0)
+
+
+@_m
 def painted(s, color, height=None, rough=0.5, depth=0.001, rough_img=None, metal=0.0, wrap='EXTEND', scale=(1, 1, 1)):
     """A picture laid on by the `src` coordinates."""
     n = s.node('ShaderNodeTexImage', extension=wrap); n.image = bpy.data.images[color]; uv = s.map(scale, 'src'); s.plug(n.inputs[0], uv); h = None

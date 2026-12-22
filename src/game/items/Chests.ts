@@ -105,7 +105,7 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x + f.dirX * 3.9 + f.dirZ * 17.9, f.z + f.dirZ * 3.9 - f.dirX * 17.9, 3); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
   { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
-  { id: 'cliffs', place: '风之崖的老炮旁', loot: [['parrot', 1], ['coin', 15]],
+  { id: 'cliffs', place: '风之崖的老炮旁', loot: [['eyepatch', 1], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
   { id: 'surf', place: '长浪滩的小吧台后', loot: [['piton', 6], ['coin', 30]],
     at: (_w, lm) => ({ x: lm.surf.x - 16.8, z: lm.surf.z - 11.6, yaw: Math.PI + 0.3 }) },

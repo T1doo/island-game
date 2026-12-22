@@ -24,12 +24,12 @@ const clamp = THREE.MathUtils.clamp, wrap = (a: number) => Math.atan2(Math.sin(a
 
 /**
  * The macaws: small flocks that sit in the crowns and on the ground below, and now and then go for a round over the
- * trees together; and the one that rides on the player's shoulder, takes to the air when its perch dives or flies,
+ * trees together; and the player's own, which rides on their shoulder, takes to the air when its perch dives or flies,
  * and comes back.
  */
 export class Parrots {
   private roosts: Roost[] = []; private birds: Bird[] = [];
-  /** the player's own, from the treasure chest */
+  /** the player's own, there from the start */
   private pet: Bird;
   /** a wild one that has been talked into riding along */
   private guest: Bird | null = null;
@@ -146,16 +146,17 @@ export class Parrots {
   // ------------------------------------------------------------------------------------------ on the shoulder
   private ride(b: Bird, dt: number, night: boolean): boolean {
     const p = this.host.player, m = b.mover!, w = m.want, seat = this.host.shoulder;
-    seat.getWorldPosition(W);
+    const other = b === this.guest && this.host.wearing();          // the player's own has the right shoulder, a guest takes the left one
+    seat.localToWorld(W.set(other ? 0.37 : 0, 0, 0));
     const along = p.state === 'fly' || p.state === 'zip' || p.gliding, over = p.state === 'swim', away = along || over;
     if (away && b.state !== 'along') { if (b.state === 'shoulder') { b.pos.copy(W); b.yaw = p.yaw; b.v = 1; b.vy = 1.5; } b.state = 'along'; }
     if (b.state === 'along') {
       if (!away) { b.state = 'come'; }
       else {
         // beside the flier, or in rounds over the swimmer's head
-        const s = this.time * 0.9 + b.seed * 6;
+        const s = this.time * 0.9 + (other ? 3.1 : 0) + this.pet.seed * 6, lr = other ? -1 : 1;
         if (over) V.set(p.pos.x + Math.cos(s) * 2.6, Math.max(p.pos.y + 1.4, 0.2) + 1.7 + Math.sin(s * 1.7) * 0.25, p.pos.z + Math.sin(s) * 2.6);
-        else V.set(p.pos.x - Math.cos(p.yaw) * 1.7 + Math.sin(p.yaw) * 0.5, p.pos.y + 1.5 + Math.sin(s * 1.3) * 0.25, p.pos.z + Math.sin(p.yaw) * 1.7 + Math.cos(p.yaw) * 0.5);
+        else V.set(p.pos.x - Math.cos(p.yaw) * 1.9 * lr + Math.sin(p.yaw) * 0.9, p.pos.y + 1.75 + Math.sin(s * 1.3) * 0.25, p.pos.z + Math.sin(p.yaw) * 1.9 * lr + Math.cos(p.yaw) * 0.9);
         const ox = b.pos.x, oy = b.pos.y, oz = b.pos.z;
         b.pos.lerp(V, 1 - Math.exp(-dt * 3.4));
         const vx = (b.pos.x - ox) / Math.max(dt, 1e-3), vz = (b.pos.z - oz) / Math.max(dt, 1e-3), v = Math.hypot(vx, vz);
@@ -185,7 +186,7 @@ export class Parrots {
     w.spread = fall ? 1 : p.state === 'air' ? 0.7 : b.hop > 0.3 ? 0.8 : 0;
     m.v = 0; void run;
     b.pos.copy(W); b.pos.y -= 0.006;
-    b.yaw += wrap(p.yaw + 0.3 - b.yaw) * (1 - Math.exp(-dt * 14));
+    b.yaw += wrap(p.yaw + (other ? -0.3 : 0.3) - b.yaw) * (1 - Math.exp(-dt * 14));
     for (let o: THREE.Object3D | null = seat.parent; o; o = o.parent) if (!o.visible) return false;      // the camera is inside the character
     return true;
   }
@@ -196,9 +197,10 @@ export class Parrots {
     const cam = camera.position, p = this.host.player, night = hour < 5.6 || hour > 19.8, far = Math.max(1, zoom) * reach;
     const pet = this.pet, worn = this.host.wearing();
     if (worn && (pet.state === 'gone' || pet.state === 'fly') && pet.kind.skel) {
-      if (this.guest) this.release();
-      if (pet.state === 'gone') { pet.pos.set(p.pos.x - Math.sin(p.yaw + 0.8) * 9, p.pos.y + 5, p.pos.z - Math.cos(p.yaw + 0.8) * 9); pet.yaw = p.yaw + 0.8; pet.v = 6; }
-      pet.state = p.state === 'swim' ? 'along' : 'come'; pet.way.length = 0;
+      if (this.time < 20 && pet.state === 'gone' && p.state !== 'swim') { pet.state = 'shoulder'; pet.yaw = p.yaw; pet.hop = 0; }          // there from the first moment
+      else if (pet.state === 'gone') { pet.pos.set(p.pos.x - Math.sin(p.yaw + 0.8) * 9, p.pos.y + 5, p.pos.z - Math.cos(p.yaw + 0.8) * 9); pet.yaw = p.yaw + 0.8; pet.v = 6; }
+      if (pet.state !== 'shoulder') pet.state = p.state === 'swim' ? 'along' : 'come';
+      pet.way.length = 0;
     } else if (!worn && pet.state !== 'gone' && pet.state !== 'fly') { pet.state = 'fly'; pet.wait = 0; pet.v = 1; pet.vy = 2.5; pet.way = [new THREE.Vector3(pet.pos.x + Math.sin(p.yaw + 2) * 70, pet.pos.y + 26, pet.pos.z + Math.cos(p.yaw + 2) * 70)]; }
 
     for (const r of this.roosts) {
@@ -260,7 +262,6 @@ export class Parrots {
     const b = best, { bag, notify } = this.host, t = this.time;
     const face = (s: number) => { pl.yaw = Math.atan2(b.pos.x - pl.pos.x, b.pos.z - pl.pos.z); pl.gesture(b.pos.y - pl.pos.y > 0.7 ? 'interact' : 'kneel', s); };
     if (b.trust > 0 && !this.guest) {
-      if (this.host.wearing()) return null;
       return { text: '请鹦鹉站到肩上', act: () => { face(0.9); this.guest = b; b.scale = 0.86; if (b.perch) { b.perch.taken = null; b.perch = null; } b.state = 'come'; b.v = 0.6; b.vy = 1.5; this.call(b); notify('鹦鹉跳上了你的肩膀 · 挥挥手（V）它就飞走'); } };
     }
     if (bag.banana > 0 && t - b.fed > 10) return { text: '喂鹦鹉香蕉', act: () => {
