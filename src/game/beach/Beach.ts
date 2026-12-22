@@ -5,6 +5,7 @@ import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from '../play/kit';
 import { Coolers, Radios, Showers } from './Comforts';
 import { Floats } from './Floats';
+import { Hats } from './Hat';
 import type { BeachToy, Near } from './kit';
 import { Kites } from './Kites';
 import { Parasols, Rests } from './Rests';
@@ -21,6 +22,7 @@ import { Trampoline } from './Trampoline';
 export class Beach implements Toy {
   readonly coolers: Coolers;
   readonly kites: Kites;
+  readonly hats: Hats;
   private toys: BeachToy[];
   private clods: Clods;
 
@@ -28,9 +30,11 @@ export class Beach implements Toy {
     this.clods = new Clods(ctx);
     this.coolers = new Coolers(ctx, spots.coolers);
     this.kites = new Kites(ctx, spots.kites);
+    const digs = new Digs(ctx, spots.digs, this.clods);
+    this.hats = new Hats(ctx, digs, this.clods);
     this.toys = [
       new Trampoline(ctx, spots.trampolines), new Slacklines(ctx, spots.slacklines), new RingToss(ctx, spots.rings), new Tower(ctx, spots.tower), new Floats(ctx, spots.floats),
-      new Castles(ctx, spots.castles, this.clods), new Digs(ctx, spots.digs, this.clods), this.kites, this.coolers, new Showers(ctx, spots.showers), new Radios(ctx, spots.radios),
+      new Castles(ctx, spots.castles, this.clods), digs, this.hats, this.kites, this.coolers, new Showers(ctx, spots.showers), new Radios(ctx, spots.radios),
       new Parasols(ctx, spots.parasols), new Rests(spots.rests),
     ];
   }

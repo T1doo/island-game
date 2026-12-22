@@ -26,7 +26,7 @@ for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimi
   const a = prim.getAttribute(name)?.getArray();
   if (a) for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * step) / step;
 }
-farPlants(doc);
+if (path.basename(file) !== 'bay.glb') farPlants(doc);        // set out by hand (Dressing), which draws one model at every distance
 await doc.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|COLOR_0)$/, quantizeNormal: 10, quantizeColor: 12 }));
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await io.write(file, doc);

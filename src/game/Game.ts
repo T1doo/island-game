@@ -16,6 +16,7 @@ import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { drawInSteps } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -45,6 +46,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
+import { applyBay, Bay } from '../world/Bay';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -197,7 +199,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -210,6 +212,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -234,6 +237,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
+    const bay = new Bay(this.world, this.beaches, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -242,7 +246,7 @@ export class Game {
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
-    this.water = new Waterworks(this.world, assets);
+    this.water = new Waterworks(this.world, assets, this.cave.field);
     this.props = new Props(this.world, assets);
     const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
     this.scene.add(scenery.group);
@@ -259,6 +263,7 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
+    bay.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
@@ -502,11 +507,14 @@ export class Game {
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
-        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
+        hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
+      this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
@@ -782,13 +790,13 @@ export class Game {
   }
 
   /**
-   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * Draw everything there is once, in small steps (render/prewarm.ts), so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
    * the first time something appears: a tool, an effect, a building on the far side of the island.
    * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
-  prewarm(): void {
+  async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -814,23 +822,8 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     for (const t of this.grass.mesh.children) t.visible = true;
-    try {
-      this.post.render(0);
-      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
-      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
-      // shadow caster is drawn once more with each side.
-      const casters = new Set<THREE.Material>();
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material;
-        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
-      });
-      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
-      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
-      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
-        for (const m of casters) m.shadowSide = side;
-        this.post.render(0);
-      }
-    } finally { for (const fn of undo) fn(); }
+    try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
+    finally { for (const fn of undo) fn(); }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
@@ -852,6 +845,35 @@ export class Game {
   warm(obj: THREE.Object3D): Promise<void> {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
+
+  /**
+   * The player alone, as they are at this moment, seen from a little way off: `turn` beside the way they face, `metres` high.
+   * Drawn by the scene's own lights and programs (a layer of its own leaves everything else out), so nothing is compiled for it.
+   */
+  readonly likeness = async (turn: number, w: number, h: number, metres: number): Promise<Uint8Array> => {
+    const r = this.renderer, p = this.player, body = p.character, L = 29, far = 9, yaw = p.yaw + turn, on: THREE.Object3D[] = [];
+    this.shot ??= new THREE.WebGLRenderTarget(w, h);
+    const target = this.shot, cam = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(metres / 2 / far)), w / h, 1, 20);
+    cam.position.set(p.pos.x + Math.sin(yaw) * far, p.pos.y + metres * 0.46 + 0.7, p.pos.z + Math.cos(yaw) * far);
+    cam.lookAt(p.pos.x, p.pos.y + metres * 0.46, p.pos.z);
+    cam.updateMatrixWorld(); cam.layers.set(L);
+    this.scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(L); on.push(o); } });
+    body.root.traverse((o) => { if (o.layers.isEnabled(0)) { o.layers.enable(L); on.push(o); } });
+    const headless = body.headless, shown = body.root.visible, shadows = r.shadowMap.autoUpdate, clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), back = this.scene.background;
+    body.headless = false; body.root.visible = true; r.shadowMap.autoUpdate = false; this.scene.background = null;
+    try {
+      r.setRenderTarget(target); r.setClearColor(0, 0); r.clear();
+      r.render(this.scene, cam);
+    } finally {
+      r.setRenderTarget(null); r.setClearColor(clear, alpha);
+      body.headless = headless; body.root.visible = shown; r.shadowMap.autoUpdate = shadows; this.scene.background = back;
+      for (const o of on) o.layers.disable(L);
+    }
+    const px = new Uint8Array(w * h * 4);
+    await r.readRenderTargetPixelsAsync(target, 0, 0, w, h, px);
+    return px;
+  };
+  private shot: THREE.WebGLRenderTarget | null = null;
 
   /** What the player's body notices: water, fire, height, a view (see Moods). */
   private feel(dt: number, free: boolean): void {

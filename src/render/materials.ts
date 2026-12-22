@@ -65,6 +65,8 @@ export interface FoliageOpts {
   barkNormal?: THREE.Texture;
   barkScale?: number;
   rockNormal?: THREE.Texture;
+  /** `rock`: pale limestone, the picture turned on its side so that its layers run down the walls as flutes and stains */
+  lime?: boolean;
   /** terrain layer array: scanned rocks standing on the island take the mountain's own rock colour (see the tex-rock block) */
   terrainLayers?: THREE.Texture;
   /** how far up a bedded rock the ground creeps, in metres */
@@ -333,10 +335,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         {
           vec3 n = normalize(vWNrm2);
           vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
-          vec3 p = vWPos2 * 0.22;
-          vec3 rc = texture2D(tRock, p.zy).rgb * w.x + texture2D(tRock, p.xz).rgb * w.y + texture2D(tRock, p.xy).rgb * w.z;
-          diffuseColor.rgb *= rc * 2.5;
-          vec3 rn = (texture2D(tRockN, p.zy).xyz * w.x + texture2D(tRockN, p.xz).xyz * w.y + texture2D(tRockN, p.xy).xyz * w.z) * 2.0 - 1.0;
+          vec3 p = ${o.lime ? 'vWPos2.yyy * vec3(0.0, 0.05, 0.0) + vWPos2 * vec3(0.11, 0.0, 0.11)' : 'vWPos2 * 0.22'};
+          vec3 rc = texture2D(tRock, ${o.lime ? 'p.yz' : 'p.zy'}).rgb * w.x + texture2D(tRock, p.xz).rgb * w.y + texture2D(tRock, ${o.lime ? 'p.yx' : 'p.xy'}).rgb * w.z;
+          ${o.lime ? /* glsl */ `
+          vec3 fineC = texture2D(tRock, vWPos2.yz * vec2(0.17, 0.43)).rgb * w.x + texture2D(tRock, vWPos2.xz * 0.4).rgb * w.y + texture2D(tRock, vWPos2.yx * vec2(0.17, 0.43)).rgb * w.z;
+          float stain = dot(rc, vec3(0.34)) * 0.62 + dot(fineC, vec3(0.34)) * 0.38;
+          diffuseColor.rgb *= mix(vec3(1.0), rc / max(dot(rc, vec3(0.34)), 0.02), 0.25) * mix(0.42, 1.5, smoothstep(0.08, 0.42, stain));` : 'diffuseColor.rgb *= rc * 2.5;'}
+          vec3 rn = (texture2D(tRockN, ${o.lime ? 'p.yz' : 'p.zy'}).xyz * w.x + texture2D(tRockN, p.xz).xyz * w.y + texture2D(tRockN, ${o.lime ? 'p.yx' : 'p.xy'}).xyz * w.z) * 2.0 - 1.0;
           gRockN = rn;
         }`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -348,7 +353,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
+  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
   return mat;
 }
 
