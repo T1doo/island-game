@@ -5,7 +5,7 @@
 //
 // Usage: npm run android && (cd android && ./gradlew assembleDebug) && node tools/app/device-test.mjs
 // Needs Node 24 (built-in WebSocket) and adb on the PATH or in $ANDROID_HOME/platform-tools.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -103,6 +103,28 @@ function send(method, params, timeout) {
 }
 const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
+// While the game loads: its status line, the app's memory, and this machine's memory (an emulator keeps the pictures
+// and shapes meant for the graphics chip in its own process here, so it can run out while the "phone" has plenty).
+const run = (bin, args) => new Promise((res) => execFile(bin, args, { timeout: 15000, maxBuffer: 16 << 20 }, (err, out) => res(err ? '' : out.toString().trim())));
+function watchLoading() {
+  let busy = false, last = '';
+  const look = async () => {
+    if (busy) return;
+    busy = true;
+    const label = await js(`document.getElementById('load-label')?.textContent`, 4000).catch(() => 'page busy');
+    const [mem, emulator, app] = await Promise.all([
+      run('free', ['-m']), run('ps', ['-C', 'qemu-system-x86_64-headless,qemu-system-x86_64,qemu-system-x86', '-o', 'rss=']),
+      run(adbBin, ['shell', `dumpsys meminfo ${APP} | grep "TOTAL PSS"; for p in $(pgrep -f webview.*sandboxed); do grep VmRSS /proc/$p/status; done; grep MemAvailable /proc/meminfo`]),
+    ]);
+    const line = `${label} | this machine free: ${mem.split('\n')[1]?.split(/\s+/)[6] ?? '?'} MB, emulator: ${emulator ? Math.round(emulator.split('\n').reduce((a, v) => a + +v, 0) / 1024) + ' MB' : 'not running'} | app: ${app.replace(/\s+/g, ' ') || 'no answer'}`;
+    if (line !== last) log('  loading:', line);
+    last = line;
+    busy = false;
+  };
+  const timer = setInterval(look, 10000);
+  look();
+  return () => clearInterval(timer);
+}
 async function until(expression, seconds, what) {
   // by the clock: while the page is busy every question takes its full five seconds
   for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -139,7 +161,8 @@ try {
   check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
+  const watched = watchLoading();
+  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load').finally(watched);
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
