@@ -41,7 +41,7 @@ export class Hud {
           <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">V</span> 挥手　<span class="key">B</span> 跳舞</div>
           <div><span class="key">1</span> 喝椰子　<span class="key">2</span> 吃香蕉</div>
           <div><span class="key">3</span><span class="key">4</span> 拿道具　<span class="key">F</span> 使用　<span class="key">G</span> 滑翔伞　<span class="key">J</span> 喷气背包</div>
-          <div><span class="key">C</span> 下潜 / 攀爬松手　<span class="key">M</span> 大地图</div>
+          <div><span class="key">K</span> 盖房子　<span class="key">M</span> 大地图　<span class="key">C</span> 下潜 / 攀爬松手</div>
           <div><span class="key wide">Tab</span> 设置　<span class="key">T</span> 加快时间</div>
         </div>
       </div>

@@ -190,7 +190,7 @@ export function addFaceShapes(model: THREE.Object3D): void {
   };
   store(geo, (i) => (local[i] < 0 ? [] : [[local[i], 1]]));
   const front: number[] = []; before.forEach((v, k) => { if (v.z > 0.02) front.push(k); });
-  for (const name of ['Brows', 'Hair_Beard']) {
+  for (const name of ['Brows', 'Hair_Beard', 'Hair_Moustache']) {
     const g = (model.getObjectByName(name) as THREE.Mesh | undefined)?.geometry;
     if (!g) continue;
     const q = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3(), near: [number, number][][] = [];
@@ -298,7 +298,7 @@ export class Face {
   private chewT = 0; private talkT = 0;
 
   constructor(model: THREE.Object3D) {
-    for (const name of ['Body', 'Brows', 'Hair_Beard']) { const m = model.getObjectByName(name) as THREE.Mesh | undefined; if (m?.geometry?.morphAttributes.position) { m.updateMorphTargets(); this.meshes.push(m); } }
+    for (const name of ['Body', 'Brows', 'Hair_Beard', 'Hair_Moustache']) { const m = model.getObjectByName(name) as THREE.Mesh | undefined; if (m?.geometry?.morphAttributes.position) { m.updateMorphTargets(); this.meshes.push(m); } }
     // teeth and tongue hang on the head bone; the model stands in its rest pose here, so they can be placed in its own space
     const mouth = new THREE.Vector3(...((model.getObjectByName('Body')!.userData.mouth as V3 | undefined) ?? [0, 0, 0])), bone = model.getObjectByName('Head')!, t = teeth(), hinge = hingeOf(mouth);
     model.updateMatrixWorld(true);

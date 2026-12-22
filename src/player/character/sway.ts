@@ -6,7 +6,7 @@ import { Skirt } from './skirt';
  * forwards and outwards (metres). Hair follows through three morph targets; a skirt has to mind the legs, see skirt.ts.
  */
 const SOFT: Record<string, { bone: string; hair: boolean }> = {
-  Bottom_Skirt: { bone: 'pelvis', hair: false }, Hair_Long: { bone: 'Head', hair: true }, Hair_Long_Hat: { bone: 'Head', hair: true },
+  Bottom_Skirt: { bone: 'pelvis', hair: false }, Dress_Skirt: { bone: 'pelvis', hair: false }, Hair_Pony: { bone: 'Head', hair: true }, Hair_Pony_Hat: { bone: 'Head', hair: true }, Hair_Long: { bone: 'Head', hair: true }, Hair_Long_Hat: { bone: 'Head', hair: true },
 };
 
 const meshesOf = (model: THREE.Object3D, name: string): THREE.Mesh[] => { const out: THREE.Mesh[] = []; model.getObjectByName(name)?.traverse((o) => { if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh); }); return out; };
@@ -20,9 +20,10 @@ export function addSwayShapes(model: THREE.Object3D): void {
     // hair is free from the ears down
     const y0 = box.min.y + (box.max.y - box.min.y) * 0.55, len = y0 - box.min.y, mid = box.getCenter(new THREE.Vector3());
     for (const m of parts) {
-      const p = m.geometry.getAttribute('position'), side = new Float32Array(p.count * 3), fwd = new Float32Array(p.count * 3), wide = new Float32Array(p.count * 3);
+      const p = m.geometry.getAttribute('position'), loose = m.geometry.getAttribute('_free') as THREE.BufferAttribute | undefined, side = new Float32Array(p.count * 3), fwd = new Float32Array(p.count * 3), wide = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) {
-        const w = THREE.MathUtils.clamp((y0 - p.getY(i)) / len, 0, 1) ** 1.5, dx = p.getX(i) - mid.x, dz = p.getZ(i) - mid.z, r = Math.hypot(dx, dz) || 1;
+        // (a pony tail says itself how far down it a point is, and swings wider)
+        const w = loose ? 1.7 * loose.getX(i) ** 1.4 : THREE.MathUtils.clamp((y0 - p.getY(i)) / len, 0, 1) ** 1.5, dx = p.getX(i) - mid.x, dz = p.getZ(i) - mid.z, r = Math.hypot(dx, dz) || 1;
         side[i * 3] = w; fwd[i * 3 + 2] = w;
         wide[i * 3] = (dx / r) * w; wide[i * 3 + 2] = (dz / r) * w; wide[i * 3 + 1] = 0.55 * w;
       }
@@ -34,11 +35,10 @@ export function addSwayShapes(model: THREE.Object3D): void {
 
 const G = new THREE.Vector3(), Q = new THREE.Quaternion(), L = new THREE.Vector3();
 
-interface Strand { part: THREE.Object3D; meshes: THREE.Mesh[]; bone: THREE.Object3D; rest: THREE.Quaternion; hair: boolean; x: THREE.Vector3; v: THREE.Vector3 }
+interface Strand { part: THREE.Object3D; meshes: THREE.Mesh[]; bone: THREE.Object3D; rest: THREE.Quaternion; hair: boolean; skirt?: Skirt; x: THREE.Vector3; v: THREE.Vector3 }
 
 export class Sway {
   private strands: Strand[] = [];
-  private skirt: Skirt | null = null;
   private pos = new THREE.Vector3(NaN, 0, 0); private vel = new THREE.Vector3(); private acc = new THREE.Vector3();
 
   /** `model` stands in its rest pose. */
@@ -47,8 +47,9 @@ export class Sway {
     for (const [name, s] of Object.entries(SOFT)) {
       const part = model.getObjectByName(name), meshes = meshesOf(model, name), bone = model.getObjectByName(s.bone);
       if (!part || !bone || !meshes.length) continue;
-      if (s.hair) for (const m of meshes) m.updateMorphTargets(); else this.skirt = new Skirt(meshes as THREE.SkinnedMesh[], model.getObjectByName('Body') as THREE.SkinnedMesh);
-      this.strands.push({ part, meshes, bone, hair: s.hair, rest: bone.getWorldQuaternion(new THREE.Quaternion()).invert(), x: new THREE.Vector3(), v: new THREE.Vector3() });
+      let skirt: Skirt | undefined;
+      if (s.hair) for (const m of meshes) m.updateMorphTargets(); else skirt = new Skirt(meshes as THREE.SkinnedMesh[], model.getObjectByName('Body') as THREE.SkinnedMesh);
+      this.strands.push({ part, meshes, bone, skirt, hair: s.hair, rest: bone.getWorldQuaternion(new THREE.Quaternion()).invert(), x: new THREE.Vector3(), v: new THREE.Vector3() });
     }
   }
 
@@ -80,10 +81,10 @@ export class Sway {
         s.x.addScaledVector(s.v, h);
       }
       if (s.hair) s.x.y = Math.min(s.x.y, 0.018);
-      if (!s.hair) { for (const b of ['thigh_l', 'thigh_r']) s.bone.getObjectByName(b)?.updateWorldMatrix(false, false); this.skirt?.update(s.x.x, s.x.y, s.x.z); continue; }
+      if (!s.hair) { for (const b of ['thigh_l', 'thigh_r']) s.bone.getObjectByName(b)?.updateWorldMatrix(false, false); s.skirt?.update(s.x.x, s.x.y, s.x.z); continue; }
       for (const m of s.meshes) { const i = m.morphTargetInfluences!; i[0] = s.x.x; i[1] = s.x.y; i[2] = s.x.z; }
     }
   }
 
-  dispose(): void { this.skirt?.dispose(); }
+  dispose(): void { for (const s of this.strands) s.skirt?.dispose(); }
 }
