@@ -569,9 +569,10 @@ def beam_frame(v, x0, z0, x1, z1, y, h=0.26, w=0.16, over=0.25, mat=WOOD):
         v.beam((x, y - 0.01, z0 - over), (x, y - 0.01, z1 + over), w, h, mat)
 
 
-def stair(v, z0, z1, x0, x1, y0, y1, n, sides='+', tread=BOARD, mat=WOOD, h=0.92, axis='x', closed=False):
+def stair(v, z0, z1, x0, x1, y0, y1, n, sides='+', tread=BOARD, mat=WOOD, h=0.92, axis='x', closed=False, low=0.0):
     """Wooden flight between two cheeks, climbing from x0 to x1 and as wide as z0..z1 (`axis='z'` swaps the two). `sides`:
-    where a carved rail goes. Unlike `Villa.stair` nothing keeps people from the space below, so flights may be stacked."""
+    where a carved rail goes. Unlike `Villa.stair` nothing keeps people from the space below, so flights may be stacked.
+    `low`: metres at the foot without rail and cheek on the railed sides, where the steps are taken from the side."""
     sgn, L, r = (1 if x1 > x0 else -1), abs(x1 - x0), (y1 - y0) / n
     g, T = L / (n - 1), v.trim
     X = axis == 'x'
@@ -590,13 +591,11 @@ def stair(v, z0, z1, x0, x1, y0, y1, n, sides='+', tread=BOARD, mat=WOOD, h=0.92
     if closed:
         bx((n - 1) * g, (n - 1) * g + 0.018, y1 - r, y1 - 0.02, z0 + 0.05, z1 - 0.05, mat)
     s = r / g
-    for lat in (z0 + 0.03, z1 - 0.03):                                       # the cheeks
-        low, top = [], []
-        for q in (-0.1, L):
-            top.append((q, y0 + r + q * s + 0.05))
-            low.append((q, max(y0, y0 + r + q * s - 0.33)))
+    for side, lat in (('-', z0 + 0.03), ('+', z1 - 0.03)):                   # the cheeks
+        f = low if low and side in sides else -0.1
+        top = [(q, y0 + r + q * s + 0.05) for q in (f, L)]
         kink = (0.33 - r) / s
-        poly = [top[0], top[1], (L, y1 - 0.33)] + ([(kink, y0)] if kink > -0.1 else []) + [(-0.1, max(y0, y0 + r - 0.1 * s - 0.33))]
+        poly = [top[0], top[1], (L, y1 - 0.33)] + ([(kink, y0)] if kink > f else []) + [(f, max(y0, y0 + r + f * s - 0.33))]
         poly = [(q, min(y, y1 - 0.002)) for q, y in poly]
         for d in (-0.03, 0.03):
             T.poly([P(q, y, lat + d) for q, y in poly], mat, normal=(0, 0, d) if X else (d, 0, 0))
@@ -615,7 +614,7 @@ def stair(v, z0, z1, x0, x1, y0, y1, n, sides='+', tread=BOARD, mat=WOOD, h=0.92
     for side in sides:
         lat = z0 + 0.03 if side == '-' else z1 - 0.03
         up = (0, 1, 0)
-        q0, q1 = 0.0, L - 0.05
+        q0, q1 = low, L - 0.05
         line = lambda q, u: P(q, y0 + r + q * s + u, lat)                     # noqa: E731
         for u, w, t in ((h, 0.07, 0.06), (h - 0.16, 0.035, 0.03), (0.16, 0.04, 0.04)):
             v.beam(line(q0, u), line(q1, u), w, t, mat, up=up)
@@ -624,13 +623,13 @@ def stair(v, z0, z1, x0, x1, y0, y1, n, sides='+', tread=BOARD, mat=WOOD, h=0.92
             q = q0 + (q1 - q0) * k / m
             p = P(q, 0, lat)
             T.box(p[0] - 0.012, y0 + r + q * s + 0.17, p[2] - 0.012, p[0] + 0.012, y0 + r + q * s + h - 0.17, p[2] + 0.012, mat)
-        for q, yy, top in ((q0 - 0.05, y0, y0 + r + h + 0.1), (q1 + 0.05, y1, y1 + h + 0.12)):
+        for q, yy, top in ((q0 - 0.05, y0, y0 + r + q0 * s + h + 0.1), (q1 + 0.05, y1, y1 + h + 0.12)):
             p = P(q, 0, lat)
             T.box(p[0] - 0.05, yy, p[2] - 0.05, p[0] + 0.05, top, p[2] + 0.05, mat)
             T.box(p[0] - 0.035, top, p[2] - 0.035, p[0] + 0.035, top + 0.08, p[2] + 0.035, mat)
         k = 6                                                                # guards that climb with the flight
         for i in range(k):
-            qa, qb = L * i / k, L * (i + 1) / k
+            qa, qb = low + (L - low) * i / k, low + (L - low) * (i + 1) / k
             p, q = P(qa, 0, lat - 0.1), P(qb, 0, lat + 0.1)
             v.col.box(min(p[0], q[0]), y0 + qa * s - 0.2, min(p[2], q[2]), max(p[0], q[0]), y0 + qb * s + r + h, max(p[2], q[2]), False)
 

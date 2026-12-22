@@ -42,7 +42,9 @@ import { LAGOON_SLIDE } from '../../villa/lagoon';
 import { Instruments } from './Instruments';
 import { HotSpring } from './HotSpring';
 import { PoolPlay } from './PoolPlay';
+import { Guqin } from './Guqin';
 import { Piano } from './Piano';
+import { Study } from './Study';
 import { NightShow } from './NightShow';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
@@ -109,13 +111,16 @@ export class Play {
   readonly peak: Peak | null;
   /** the grand pianos indoors; they are asked for through their own prompt, see Piano.attach */
   readonly piano: Piano;
+  /** the study on the mountain: its guqin, its writing desk and its books */
+  readonly guqin: Guqin;
+  readonly study: Study;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
-  get reading(): boolean { return !!this.lookout?.open || this.beach.reading; }
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
@@ -171,9 +176,11 @@ export class Play {
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, spots.photos, host) : null;
     this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
+    this.guqin = new Guqin(ctx);
+    this.study = new Study(ctx, host);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.guqin, this.study, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
@@ -192,7 +199,7 @@ export class Play {
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy || this.guqin.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

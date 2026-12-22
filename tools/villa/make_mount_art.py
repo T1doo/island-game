@@ -14,7 +14,7 @@ REGIONS = {
     'land': (40, 40, 420, 1000), 'poem': (480, 40, 300, 1000), 'couplet_r': (800, 40, 150, 1000), 'couplet_l': (970, 40, 150, 1000),
     'scr_plum': (1140, 40, 280, 760), 'scr_bamboo': (1440, 40, 280, 760), 'scr_lotus': (1740, 40, 280, 760),
     'sign_perch': (1140, 820, 520, 170), 'sheet_ink': (1680, 820, 340, 220),
-    'sign_tea': (40, 1060, 560, 180), 'sign_spring': (620, 1060, 560, 180), 'sign_star': (1200, 1060, 480, 180), 'fan': (1700, 1060, 320, 180),
+    'sign_study': (40, 1060, 560, 180), 'sign_spring': (620, 1060, 560, 180), 'sign_star': (1200, 1060, 480, 180), 'fan': (1700, 1060, 320, 180),
     'menu_tea': (40, 1260, 300, 420), 'chart': (360, 1260, 640, 640), 'land_wide': (1020, 1260, 1000, 380), 'noren': (1020, 1660, 480, 380), 'tea_poem': (1520, 1660, 500, 240),
 }
 
@@ -302,7 +302,7 @@ if __name__ == '__main__':
     for n, f in (('scr_plum', plum), ('scr_bamboo', bamboo), ('scr_lotus', lotus)):
         put(n, np.clip(f(*dims(n), 12), 0, 255))
     put('sign_perch', board(*dims('sign_perch'), '栖云小筑', size=112))
-    put('sign_tea', board(*dims('sign_tea'), '听松茶舍', size=122))
+    put('sign_study', board(*dims('sign_study'), '听松书屋', size=122))
     put('sign_spring', board(*dims('sign_spring'), '云汤山居', size=122))
     put('sign_star', board(*dims('sign_star'), '观星台', size=122))
     w, h = dims('sheet_ink')
