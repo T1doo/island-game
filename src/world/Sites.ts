@@ -7,7 +7,7 @@ import type { Dressing, PlaceOptions } from './Dressing';
 import type { LampSpot } from './LampGlow';
 import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
-import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './Terraces';
+import { HALFWAY, STONE_GAME, TerraceMason, type Plinth, type Stair, type Terrace } from './Terraces';
 import { TENTS } from './tents';
 import { toWorld, VILLAS } from '../villa/sites';
 import type { World } from './World';
@@ -47,7 +47,7 @@ export class Sites {
   readonly tables: { x: number; y: number; z: number; yaw: number; who: string }[] = [];
   readonly tents: { x: number; y: number; z: number; yaw: number }[] = [];
   private terraces: Terrace[] = [];
-  private stairs: Stair[][] = [];
+  private stairs: Stair[][] = []; private plinths: Plinth[] = [];
   private seed = 20261214;
   /** the middle of the watchtower's foot platform */
   tower = { x: 0, y: 0, z: 0 };
@@ -110,12 +110,29 @@ export class Sites {
    * `shift` metres to the side of the middle.
    */
   private terrace(x: number, z: number, half: number, top: number, low: number, entry?: [number, number], shift = 0, look: { inner: number; rail?: boolean; quay?: boolean } = { inner: 0 }): void {
-    const w = this.world, flight: Stair[] = [];
+    const w = this.world;
     this.terraces.push({ x, z, half, top, low, entry, shift, ...look });
     for (let a = -half + 0.3; a < half; a += 0.6) for (let b = -half + 0.3; b < half; b += 0.6) this.floors.push({ minX: x + a - 0.35, maxX: x + a + 0.35, minZ: z + b - 0.35, maxZ: z + b + 0.35 });
     w.addBlock({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, y0: low - 1.5, y1: top });
     w.keepClear(x, z, half * 1.5 + 1);
-    if (!entry) return;
+    if (entry) this.steps(x, z, half, top, low, entry, shift);
+  }
+
+  /** A round stone plinth with steps on one side, for a landing pad. */
+  plinth(x: number, z: number, r: number, top: number, low: number, entry: [number, number]): void {
+    const w = this.world;
+    this.plinths.push({ x, z, r, top, low });
+    for (const [a, b] of [[0.98, 0.2], [0.83, 0.55], [0.55, 0.83], [0.2, 0.98]]) {
+      const box = { minX: x - r * a, maxX: x + r * a, minZ: z - r * b, maxZ: z + r * b };
+      w.addBlock({ ...box, y0: low - 1.5, y1: top });
+      this.floors.push(box);
+    }
+    this.steps(x, z, r - 0.14, top, low, entry, 0);          // the lowest stones of the wall curve away behind the flight
+  }
+
+  /** Steps down from the edge of a terrace (`half` from its middle) to the ground. */
+  private steps(x: number, z: number, half: number, top: number, low: number, entry: [number, number], shift: number): void {
+    const w = this.world, flight: Stair[] = [];
     const [ex, ez] = entry, RISE = 0.3, RUN = 0.42, WIDE = 1.3;
     for (let i = 1; i <= 30; i++) {
       const d = half + RUN * (i - 0.5), cx = x + ex * d + Math.abs(ez) * shift, cz = z + ez * d + Math.abs(ex) * shift, y = top - RISE * i;
@@ -379,7 +396,7 @@ export class Sites {
   build(assets: GameAssets, dressing: Dressing): void {
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
     for (const s of this.signs) dressing.label(s.text, s.x, s.y, s.z, s.yaw, s.w, s.h, s.o);
-    new TerraceMason(this.world).build(this.terraces, this.stairs, assets, dressing);
+    new TerraceMason(this.world).build(this.terraces, this.plinths, this.stairs, assets, dressing);
   }
 
   /** The tents with their verandas (see tents.ts), standing on ground that has been made level for them. */

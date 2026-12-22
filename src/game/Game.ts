@@ -120,6 +120,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { Heliport } from '../world/Heliport';
 import { applyRailway } from '../world/rail/ground';
 import { Railway } from '../world/rail/Railway';
 import { Signposts } from '../world/Signposts';
@@ -364,6 +365,7 @@ export class Game {
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -407,6 +409,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    heliport.build(this.dressing);
     this.railway.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
