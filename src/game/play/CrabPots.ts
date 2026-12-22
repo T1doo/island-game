@@ -188,7 +188,7 @@ export class CrabPots implements Toy {
     if (w && this.work && (w.kind === 'sort' || w.kind === 'free')) this.carry(w, t, before, time);
     let n = 0;
     const put = (cm: number, x: number, y: number, z: number, yaw: number, tilt = 0, roll = 0) => {
-      this.m.compose(this.world(x, y, z), this.q.setFromEuler(this.e.set(tilt, yaw, roll)), this.s.setScalar(cm ? cm / 16 : 0));
+      this.m.compose(this.world(x, y, z), this.q.setFromEuler(this.e.set(tilt, yaw, roll)), this.s.setScalar(cm / 16));
       for (const im of this.crabs) im.setMatrixAt(n, this.m);
       n++;
     };
@@ -211,9 +211,10 @@ export class CrabPots implements Toy {
           if (flying.kind === 'free' && v > 0) { const { x, y, z } = this.to; this.to.set(x + (1.9 + 0.2 * j - x) * v, y + (sea - 0.1 - y) * v + 0.9 * 4 * v * (1 - v), z); yaw += v * 5; tilt += v * 2.4; }
         }
       }
-      put(u >= 1 && flying?.kind === 'free' ? 0 : cm, this.to.x, this.to.y, this.to.z, yaw, tilt);
+      if (cm && !(u >= 1 && flying?.kind === 'free')) put(cm, this.to.x, this.to.y, this.to.z, yaw, tilt);
     }
-    for (const im of this.crabs) im.instanceMatrix.needsUpdate = true;
+    const close = n > 0 && Math.hypot(cam.x - a.x, cam.z - a.z) < 45;
+    for (const im of this.crabs) { im.visible = close; im.count = n; im.instanceMatrix.needsUpdate = true; }
 
     if (w && this.work && w.t > (w.kind === 'down' ? DOWN.end : w.kind === 'up' ? UP.end : READY + w.n * step + (w.kind === 'free' ? FLIGHT : 0.35))) this.finish(w);
   }

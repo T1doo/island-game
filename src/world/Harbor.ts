@@ -99,7 +99,7 @@ export class Harbor {
     dressing.place('lagoonDock', LAGOON.x, LAGOON.z, 0, { y: 0, solid: 'mesh', far: 600 });
     const h = this.house, { x, z } = this.at;
     dressing.place('pier', x, z, 0, { y: 0, solid: 'mesh', far: 900 });
-    dressing.place('potDavit', x + POTS.x, z + POTS.z, 0, { y: PIER.deck, solid: 'mesh', far: 260 });
+    dressing.place('potDavit', x + POTS.x, z + POTS.z, 0, { y: PIER.deck, solid: 'mesh', far: 150 });
     dressing.place('netLoft', YARD.x, YARD.z, 0, { y: this.yardY, solid: 'mesh', far: 420 });
     for (const [rx, rz] of RACKS) dressing.place('fishRack', rx, rz, 0, { solid: 'mesh', far: 260 });
     dressing.place('fishHouse', h.x, h.z, 0, { y: h.y, solid: 'mesh', far: 500 });
