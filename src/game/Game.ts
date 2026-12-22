@@ -41,6 +41,7 @@ import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Football } from './football/Football';
 import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
@@ -94,6 +95,8 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the ball, the goalkeeper and the games in the football hall on the beach */
+  readonly football: Football;
   /** the people of the island */
   readonly npcs: Islanders;
   readonly talk: Talk;
@@ -448,6 +451,17 @@ export class Game {
       t.addButton({ id: 'built', label: '完成', code: 'KeyK', show: () => b.active });
     }
     {
+      const pl = this.player, inv = this.inventory;
+      this.football = new Football({
+        world: this.world, player: pl, audio: this.audio, camera: this.camera, villas: this.villas, store: this.play.store,
+        hour: () => this.sky.time, clock: () => this.sky.clock, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+        putAway: () => { if (inv.hand) inv.setHand(null); }, touch: () => this.touch.active,
+      });
+      this.interact.providers.unshift(() => this.football.offer());
+      this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
+      this.touch.addButton({ id: 'shoot', label: () => (this.football.charging ? '松开' : '射门'), code: 'KeyF', mode: 'hold', drag: true, show: () => this.football.playing && !inv.hand && !this.build.active, accent: () => this.football.inReach });
+    }
+    {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
@@ -687,6 +701,7 @@ export class Game {
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
     this.snacks.update(dt);
     this.dining.update(dt, paused ? null : input);
