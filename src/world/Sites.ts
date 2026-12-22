@@ -161,7 +161,7 @@ export class Sites {
     // hammocks between their own posts under the palms
     for (const [x, z, yaw] of [[-78, 190, 0.3], [44, 188.5, -0.2], [-86, 205, 1.2]]) {
       this.put('hammock', x, z, yaw, { solid: 'post', tint: this.pick(STRIPES), far: 200 }, 2.4);
-      this.rests.push({ x, y: w.terrainAt(x, z) + 0.62, z, yaw: yaw + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+      this.rests.push({ x, y: w.terrainAt(x, z) + 0.68, z, yaw: yaw + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     }
     // towels, toys and sandcastles scattered along the dry sand
     const small: [string, number][] = [['towel', 9], ['sandcastle', 4], ['swimRing', 4], ['beachBall', 3], ['cooler', 3]];
@@ -222,7 +222,7 @@ export class Sites {
     this.put('tikiParasol', sx - 27, sz + 24, 0.3, { solid: 'post', far: 300 }, 2.6);
     this.put('tikiParasol', sx - 24, sz - 22, 2, { solid: 'post', far: 300 }, 2.6);
     this.put('hammock', sx - 41, sz + 24, 0.9, { solid: 'post', tint: 0xe8a33a, far: 200 }, 2.4);
-    this.rests.push({ x: sx - 41, y: w.terrainAt(sx - 41, sz + 24) + 0.62, z: sz + 24, yaw: 0.9 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+    this.rests.push({ x: sx - 41, y: w.terrainAt(sx - 41, sz + 24) + 0.68, z: sz + 24, yaw: 0.9 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     for (let k = 0, tries = 0; k < 7 && tries < 50; tries++) {
       const x = sx - 6 - this.rnd() * 22, z = sz - 40 + this.rnd() * 80;
       if (w.terrainAt(x, z) < 0.9 || w.steepAt(x, z) < 0.93 || Math.hypot(x - sx + 17, z - sz + 9) < 7) continue;

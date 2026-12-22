@@ -528,7 +528,7 @@ def anchor(emit):
 
 # ------------------------------------------------------------------ comforts
 def hammock(emit):
-    """Hammock between two posts along X. Lying height: y = 0.6 at the middle."""
+    """Hammock between two posts along X. Lying height: y = 0.68: the middle hangs almost flat, so that a straight body rests on it."""
     planks, cloth, solid = MB(), MB(), MB()
     for sx in (-1, 1):
         cylinder(planks, v3(sx * 1.85, -0.6, 0), v3(sx * 1.6, 1.65, 0), 0.075, 0.06, 7, DARK)
@@ -537,13 +537,13 @@ def hammock(emit):
     def P(u, v):
         s = 2 * v - 1
         w = 0.46 * math.sin(math.pi * u) ** 0.55 + 0.02
-        return v3(-1.2 + 2.4 * u, 1.3 - 0.72 * 4 * u * (1 - u) + 0.2 * s * s * math.sin(math.pi * u), w * s)
-    sheet(cloth, P, 12, 7, lambda u, v: PAINT_WHITE if int(v * 7) % 2 == 0 else shade(PAINT_WHITE, 0.6), wind=lambda u, v: (0.04 * math.sin(math.pi * u), 0.0), flat=True)
+        return v3(-1.2 + 2.4 * u, 0.6 + 0.7 * abs(2 * u - 1) ** 4.5 + 0.2 * s * s * math.sin(math.pi * u), w * s)
+    sheet(cloth, P, 18, 7, lambda u, v: PAINT_WHITE if int(v * 7) % 2 == 0 else shade(PAINT_WHITE, 0.6), wind=lambda u, v: (0.04 * math.sin(math.pi * u), 0.0), flat=True)
     for sx in (-1, 1):
         u = 0.0 if sx < 0 else 1.0
         for k in range(5):
             rope(solid, v3(sx * 1.6, 1.5, 0), P(u + 0.001 * -sx, k / 4), 0.0, 0.008, 1, 3)
-    sphere(solid, v3(-0.75, 0.93, 0), 0.17, hexc('#f4ead2'), 7, squash=(1.2, 0.55, 1.3))
+    sphere(solid, v3(-0.78, 0.69, 0), 0.17, hexc('#f4ead2'), 9, squash=(1.1, 0.34, 1.5))
     out(emit, 'hammock', tri_planks=planks, cloth=cloth, solid=solid)
 
 
