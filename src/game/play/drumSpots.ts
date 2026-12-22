@@ -10,7 +10,7 @@ export const DRUMS_OUTDOORS: DrumSpot[] = [
   { x: -341.5, z: 50, yaw: 0 },             // flower meadow (levelled by an entry of PADS in West.ts)
   { x: -293.5, z: 76, yaw: 0.05 },          // under the wishing banyan
   { x: -205.5, z: -105.5, yaw: 0.84 },      // above the forest lake (levelled as well)
-  { x: 54, z: -203, yaw: 2.6, y: 200.3 },   // deck of the summit
+  { x: 54.6, z: -196.5, yaw: 0, y: 200.3 },  // terrace of the summit, looking over the bay
   { x: -375.5, z: -191.5, yaw: 2.48 },      // lookout over the north-west cliffs
   { x: -395, z: 368, yaw: 0.6 },            // beach below the lighthouse
   { x: -326, z: 223, yaw: 2.21 },           // lagoon

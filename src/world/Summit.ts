@@ -70,7 +70,7 @@ export class Summit {
       [2.4, -9.6, 'cliffPine', Math.PI, 1.1], [-7.9, -5.4, 'cliffPine', -2.2, 1.25],
     ];
     for (const [lx, lz, kind, yaw, s] of wild) { const p = at(lx, lz); this.put(kind, lx, lz, yaw, { y: this.low(p.x, p.z, 0.3) + 0.05, scale: s, far: 500 }); }
-    for (const [lx, lz, s, red] of [[2.2, 7.4, 1.1, 1], [3.3, 7.8, 0.9, 0], [4.6, 7.5, 1.2, 1], [5.7, 8.1, 1.0, 0], [7.2, 7.7, 1.1, 1], [-3.5, 7.3, 0.9, 0], [1.3, 7.9, 0.8, 0], [9.2, 7.6, 1, 1], [8.1, 9.0, 0.9, 0], [4.4, 9.3, 0.8, 1]] as const) {
+    for (const [lx, lz, s, red] of [[2.2, 7.4, 1.1, 1], [3.3, 7.8, 0.9, 0], [4.6, 7.5, 1.2, 1], [5.7, 8.1, 1.0, 0], [7.2, 7.7, 1.1, 1], [1.3, 7.9, 0.8, 0], [9.2, 7.6, 1, 1], [8.1, 9.0, 0.9, 0], [4.4, 9.3, 0.8, 1]] as const) {
       const p = at(lx, lz); this.put(red ? 'azaleaRed' : 'azaleaPink', lx, lz, lx * 5, { y: this.low(p.x, p.z, 0.25), scale: s, far: 160 });
     }
 

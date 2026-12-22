@@ -422,6 +422,8 @@ python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots
 
 登顶步道（出生点 → 望海峰顶）由 `src/world/routePlan.ts` 按地形算出来：太陡的地方铺栈道和台阶，更陡的短崖架梯子，溪谷上是一座会晃的吊桥；`src/world/Route.ts` 把它建成模型和可以走的面（`World.addDeck`），并让沿路不长树（`World.keepClear`）。改了地形或路线后运行 `node --experimental-strip-types tools/route/check.mjs` 看结果。场景摆件用 `src/world/Dressing.ts` 的 `place()` 放置；沙滩集市、渔村、冲浪店、灯塔和山上的亭子、瞭望塔、石像、竹林等都写在 `src/world/Sites.ts` 里，位置按地形在运行时找平，不需要重新烘焙地形。
 
+峰顶望海峰：石台、铺石、栏杆、匾额对联和灯在 `src/world/Summit.ts`，可以做的事在 `src/game/play/Peak.ts`（挂同心锁、坐着等日出日落）和 `Lookout.ts`（留言簿、合影）；望海阁里有石桌五子棋，楼上有望远镜。
+
 不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
 
 截图检查（需要先 `npm run dev`，并装有 Chrome）：
