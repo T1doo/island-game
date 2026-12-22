@@ -2,7 +2,7 @@
   "appId": "io.github.t1doo.island",
   "appName": "海岛",
   "webDir": "dist",
-  "backgroundColor": "#8fd6ee",
+  "backgroundColor": "#a63a52",
   "plugins": {
     "SystemBars": {
       "hidden": true,

@@ -1,4 +1,5 @@
 import type { Input } from '../core/Input';
+import type { Emotes } from './Emotes';
 import type { Player } from '../player/Player';
 import type { Hold } from '../player/Touch';
 import type { Snacks } from './Snacks';
@@ -112,13 +113,13 @@ export class Interact {
     if (input && !p.frozen && !p.busy) {
       if (act && input.hit('KeyE')) this.carryOut(act, chosen);
       else if (p.state === 'ground' && !p.sliding) {
-        if (input.hit('KeyZ')) p.startPose('sit', { align: 0.6 });
-        else if (input.hit('KeyX')) p.startPose('lie', { align: 1 });
-        else if (input.hit('KeyV')) p.startPose('wave', { duration: 2.4 });
-        else if (input.hit('KeyB')) { p.startPose('dance'); this.sayDance(p.character.danceName); }
+        if (input.hit('KeyZ')) this.emotes?.key('KeyZ');
+        else if (input.hit('KeyX')) this.emotes?.key('KeyX');
+        else if (input.hit('KeyB')) this.emotes?.do('dance');
         else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut');
         else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana');
       } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
+      else if (p.state === 'pose' && this.emotes?.ready) { if (input.hit('KeyZ')) this.emotes.key('KeyZ'); else if (input.hit('KeyX')) this.emotes.key('KeyX'); }     // again: another way of sitting or lying
     }
     if (this.snacks?.busy) hint = '';
     this.prompt = prompt; this.hint = override || hint;
@@ -131,6 +132,13 @@ export class Interact {
     if (!o || o.at === null || p.touch.busy || (was !== 'ground' && was !== 'swim')) return;
     const clip = p.state === 'pose' ? p.posing ?? '' : p.busy ? p.gestured : '';
     if (p.state !== 'pose' ? clip === '' || REACHING.has(clip) || o.at : p.state === 'pose' && REACHING.has(clip)) p.touch.press(o.at ?? null, { knob: o.knob, seconds: clip ? 0.8 : 0.7 });
+  }
+
+  /** Sitting, lying, dancing and the rest (the action wheel does the same ones). */
+  emotes: Emotes | null = null;
+  dance(): void {
+    const p = this.player;
+    if (p.posing === 'dance') this.sayDance(p.character.nextDance()); else { p.startPose('dance'); this.sayDance(p.character.danceName); }
   }
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }

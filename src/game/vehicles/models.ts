@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildDecals } from './decals';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { joinShadows } from '../../render/joinShadows';
 import { dressVehicle, farMesh, type VehicleMaterials } from './materials';
 import { SPECS } from './specs.gen';
 
@@ -76,6 +77,7 @@ export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE
   const signs = buildDecals(kind, variant);
   for (const { on, mesh } of signs.meshes) (on ? root.getObjectByName(on)! : near).add(mesh);
   m.mats.lamps.push(...signs.lamps);
+  joinShadows(root);
   m.far = farMesh(take(`${kind}_far`), m.mats);
   m.far.visible = false;
   root.add(m.far);

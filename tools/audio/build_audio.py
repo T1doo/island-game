@@ -65,6 +65,8 @@ FS = {
     'fw_a': 117616, 'fw_b': 335983, 'fw_c': 445237, 'fw_e': 140717, 'burner_a': 435643, 'tom_bass': 659911, 'bongo_lo': 99752, 'bongo_hi': 99751,
     'swish_a': 321489, 'swish_b': 611289, 'slosh_a': 393494, 'oar_a': 480840, 'wb_a': 218460, 'wb_b': 53403, 'wb_c': 218461, 'wb_d': 547414,
     'ice_a': 380287, 'ice_b': 837694, 'ice_c': 751285, 'pour_a': 206016, 'match_a': 524306, 'harpoon': 468854, 'toyc': 186950, 'bag_a': 531499, 'equip': 518850,
+    # engines: an idling jeep and a steady motor, an outboard at rest and at speed, a Bell helicopter in the hover
+    'car_idle': 840649, 'car_run': 325810, 'boat_idle': 454201, 'boat_run': 394287, 'heli': 454051, 'horn': 436589, 'ignition': 386800,
 }
 FANTOZZI = 'https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z'
 FANTOZZI_PAGE = 'https://opengameart.org/content/fantozzis-footsteps-grasssand-stone'
@@ -87,6 +89,12 @@ LOOPS = {
     'cave':       ('cave', 1, 28, 2.0, 1, 150, -32, -5),
     'swim':       ('swim', 22.5, 15, 2.0, 2, 90, -24, -3),
     'jet':        ('burner_a', 1.0, 5.2, 0.8, 1, 70, -22, -4),
+    # played faster and slower with the throttle (src/game/vehicles/sound.ts), so each is a steady stretch
+    'car_idle':   ('car_idle', 0.2, 3.8, 0.4, 1, 35, -20, -3),
+    'car_run':    ('car_run', 0.1, 3.0, 0.3, 1, 35, -20, -3),
+    'boat_idle':  ('boat_idle', 20.0, 7.0, 0.8, 1, 35, -20, -3),
+    'boat_run':   ('boat_run', 0.2, 4.6, 0.5, 1, 35, -20, -3),
+    'heli':       ('heli', 12.0, 8.0, 0.6, 1, 30, -20, -3),
 }
 
 # One-shots: name → list of (source, start s, length s) ; None start/length = whole file.
@@ -164,6 +172,8 @@ SHOTS = {
     'pour':       dict(cuts=[('pour_a', 0.05, 1.0)], hp=200, peak=-8, fade=0.3, fade_in=0.02),
     'match':      dict(cuts=[('match_a', 0.05, 1.35)], hp=200, peak=-6, fade=0.4),
     'shot':       dict(cuts=[('harpoon', 0.09, 0.3), ('toyc', 0.02, 0.4)], hp=80, peak=-4, fade=0.15),
+    'horn':       dict(cuts=[('horn', 0.0, 0.85)], hp=150, peak=-6, fade=0.12),
+    'ignition':   dict(cuts=[('ignition', 0.0, 1.7)], hp=60, peak=-6, fade=0.8),
     'bag':        dict(cuts=[('bag_a', 0.0, 0.6), ('equip', 0.0, 0.65)], hp=120, peak=-8, fade=0.15, fade_in=0.01),
 }
 
