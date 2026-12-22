@@ -119,6 +119,7 @@ export const ART: Record<string, [sheet: string, cell: number]> = {
   'who-xiaye': ['people', 34],
   'who-yeshu': ['people', 35],
   'who-yuer': ['people', 36],
+  'who-yunpopo': ['people', 37],
   'animal-cat': ['animals', 0],
   'animal-chick': ['animals', 1],
   'animal-dog': ['animals', 2],

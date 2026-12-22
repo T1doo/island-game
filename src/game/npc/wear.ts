@@ -4,6 +4,7 @@ import { loadBody, type BodyMeta } from '../../player/character/assets';
 import type { BodyKind } from '../../player/character/looks';
 import { UKE } from '../../player/character/npcPoses';
 import type { Models } from '../play/kit';
+import { WORN, filledBasket } from '../tea/shapes';
 import { ACTS, type Act, type ActId } from './people';
 
 /**
@@ -14,6 +15,8 @@ import { ACTS, type Act, type ActId } from './people';
 /** Where a thing goes. `head`, `neck` and `chest` are places on a body standing in its rest pose. */
 type Place =
   | { on: 'head' | 'neck' | 'chest'; at?: [number, number, number]; /** leaned back, radians */ tilt?: number; /** both hands hold it there: where the right palm lies on the model (the left one mirrored), the way its fingers run and its thumb points */ hands?: { at: V3; fingers: V3; thumb: V3 } }
+  /** hung at the left hip, from the waist */
+  | { on: 'hip' }
   /** in a closed fist: the model's +Y comes out on the thumb's side, its +Z points the way the knuckles do */
   | { on: 'fistR' | 'fistL'; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean }
   /** lying on the open left palm */
@@ -30,7 +33,7 @@ type Place =
   | { on: 'pour' };
 
 type V3 = [number, number, number];
-interface Thing { model: string; place: Place; /** too small to see from a distance */ small?: boolean }
+interface Thing { model: string; /** made here instead of taken from npc.glb */ make?: () => THREE.Object3D; place: Place; /** too small to see from a distance */ small?: boolean }
 
 export const THINGS = {
   hatBamboo: { model: 'hatBamboo', place: { on: 'head', at: [0, 0.004, -0.012], tilt: 0.2 } },
@@ -84,6 +87,8 @@ export const THINGS = {
   cameraStrapUp: { model: 'cameraStrap', place: { on: 'neck' }, small: true },
   /** the camera when nobody looks through it: on its strap, on the chest */
   cameraHung: { model: 'camera', place: { on: 'neck', at: [0, -0.255, 0.165] }, small: true },
+  /** the picker's basket, the same as the player's (tea/Picking.ts) */
+  teaBasket: { model: 'teaBasket', make: filledBasket, place: { on: 'hip' } },
 } satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
@@ -135,7 +140,8 @@ export class Wardrobe {
   constructor(private who: Character, models: Models, items: { id: ThingId; tint?: number }[]) {
     for (const { id, tint } of items) {
       if (this.things.has(id)) continue;
-      const t: Thing = THINGS[id], obj = models.spawn(t.model, tint ?? 0xffffff);
+      const t: Thing = THINGS[id], obj = t.make ? new THREE.Group().add(t.make()) : models.spawn(t.model, tint ?? 0xffffff);
+      if (t.make) obj.traverse((o) => { o.castShadow = o.receiveShadow = true; });
       if (id === 'cameraStrapUp') raise(obj);
       obj.matrixAutoUpdate = false;
       this.things.set(id, { id, obj, place: t.place, shown: true });
@@ -162,6 +168,10 @@ export class Wardrobe {
         Y.fromArray(UKE.neck).normalize(); Z.set(-0.12, 0.05, 1).addScaledVector(Y, -Y.dot(Z.set(-0.12, 0.05, 1))).normalize(); X.crossVectors(Y, Z);
         M.makeBasis(X, Y, Z).setPosition(...UKE.at);
         put(w, 'spine_03', M.premultiply(fit.toBone.get('spine_03')!));
+      } else if (p.on === 'hip') {
+        A.setFromMatrixPosition(M2.copy(fit.toBone.get('pelvis')!).invert());
+        M.makeTranslation(A.x - WORN.x, A.y - 0.12, A.z - WORN.z);
+        put(w, 'pelvis', M.premultiply(fit.toBone.get('pelvis')!));
       } else if (p.on === 'fistR' || p.on === 'fistL') {
         const h = fit.hands[p.on === 'fistR' ? 'r' : 'l'];
         X.crossVectors(h.thumb, h.fingers);

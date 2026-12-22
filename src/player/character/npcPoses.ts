@@ -146,6 +146,15 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   const arrange = (xl: number, ul: number, xr: number, ur: number, yaw: number): Body => ({ hips: { z: -0.06, pitch: 0.1, x: yaw * 0.12 }, spine: [0.2, yaw, 0], head: [0.22, yaw * 0.6, 0], L: pick(1, xl, ul), R: pick(-1, xr, ur) });
   clip('n_arrange', [[0, arrange(0.24, 0.02, -0.2, 0.02, 0)], [0.6, arrange(0.3, 0.14, -0.2, 0.0, 0.12)], [1.2, arrange(0.4, 0.02, -0.14, 0.12, 0.2)], [1.9, arrange(0.26, 0.1, -0.3, 0.14, 0)], [2.6, arrange(0.2, 0.0, -0.42, 0.02, -0.2)], [3.3, arrange(0.16, 0.12, -0.32, 0.12, -0.1)], [4, arrange(0.24, 0.02, -0.2, 0.02, 0)]]);
   clip('n_barArrange', [[0, arrange(0.24, 0.105, -0.2, 0.105, 0)], [0.6, arrange(0.3, 0.225, -0.2, 0.085, 0.12)], [1.2, arrange(0.4, 0.105, -0.14, 0.205, 0.2)], [1.9, arrange(0.26, 0.185, -0.3, 0.225, 0)], [2.6, arrange(0.2, 0.085, -0.42, 0.105, -0.2)], [3.3, arrange(0.16, 0.205, -0.32, 0.205, -0.1)], [4, arrange(0.24, 0.105, -0.2, 0.105, 0)]]);
+  // picking tea: one hand after the other takes a shoot from the top of the row; every few, both go to the basket at the hip
+  const leaf = (s: number, x: number, z: number, up: number, close: number): Hand => ({ at: [x, 0.83 + up, z], bend: [0.8 * s, -0.35, -0.45], end: [-0.12 * s, -0.5, 0.86], palm: [-0.15 * s, -0.9, -0.3], grip: 0.3 + 0.35 * close });
+  const picking = (l: [number, number, number, number], r: [number, number, number, number], yaw: number): Body => ({ hips: { z: -0.09, pitch: 0.2, yaw: yaw * 0.3 }, l: { z: -0.03 }, r: { z: -0.08 }, spine: [0.34, yaw, 0], head: [0.3, yaw * 0.7, 0], L: leaf(1, ...l), R: leaf(-1, ...r) });
+  const drop = (k: number): Body => ({ hips: { z: -0.05, pitch: 0.08 }, l: { z: -0.03 }, r: { z: -0.08 }, spine: [0.2, 0.12, 0], head: [0.36, 0.16, 0],
+    L: { at: [0.2, H + 0.13 + 0.04 * k, 0.27], bend: [0.9, -0.3, -0.4], end: [-0.45, -0.8, 0.3], palm: [-0.5, -0.4, -0.7], grip: 0.5 - 0.35 * k }, R: { at: [0.05, H + 0.15 + 0.04 * k, 0.29], bend: [-0.8, -0.4, -0.3], end: [0.75, -0.55, 0.2], palm: [0.2, -0.6, -0.7], grip: 0.5 - 0.35 * k } });
+  clip('n_pick', [
+    [0, picking([0.2, 0.5, 0.08, 0], [-0.2, 0.46, 0.1, 0], 0)], [0.45, picking([0.24, 0.56, 0, 1], [-0.16, 0.44, 0.1, 0], 0.08)], [0.75, picking([0.24, 0.5, 0.12, 1], [-0.14, 0.56, 0, 1], 0)], [1.1, picking([0.12, 0.6, 0, 1], [-0.16, 0.5, 0.12, 1], 0.05)],
+    [1.45, picking([0.14, 0.5, 0.12, 1], [-0.27, 0.58, 0, 1], -0.1)], [1.8, picking([0.3, 0.6, 0, 1], [-0.24, 0.48, 0.12, 1], 0.08)], [2.15, picking([0.26, 0.48, 0.12, 1], [-0.08, 0.6, 0, 1], 0)], [2.7, drop(0)], [3.05, drop(1)], [3.4, drop(0.3)], [4, picking([0.2, 0.5, 0.08, 0], [-0.2, 0.46, 0.1, 0], 0)],
+  ]);
   // at the grill: turning skewers with the tongs, the other hand fanning the coals
   const grill = (rx: number, ry: number, roll: number, ly: number): Body => ({
     hips: { z: -0.05, pitch: 0.06 }, l: { x: 0.03 }, r: { x: -0.03 }, spine: [0.14, -0.06, 0], head: [0.24, -0.04, 0],
