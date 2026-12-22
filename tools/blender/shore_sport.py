@@ -570,24 +570,26 @@ def digging(emit):
 
 
 # ------------------------------------------------------------------ kites, radio, picnic, driftwood
+def delta(cloth, canvas, solid, c=(0, 0, 0), M=np.eye(3), s=1.0):
+    c = np.array(c, dtype=float)
+    for sx in (-1, 1):
+        def W(u, v, sx=sx):
+            x = sx * 0.95 * u
+            y0, y1 = 0.62 - 0.72 * u, -0.42 + 0.3 * u + 0.05 * math.sin(math.pi * u * 2)
+            return c + M @ (v3(x, y0 + (y1 - y0) * v, -0.12 * u - 0.05 * math.sin(math.pi * u) * math.sin(math.pi * v)) * s)
+        sheet(cloth, W, 12, 8, lambda u, v: PAINT_WHITE if (u < 0.3 or u > 0.55) else shade(PAINT_WHITE, 0.55), wind=lambda u, v: (0.02 + 0.1 * u * v, 0.2))
+        K = lambda u, v, sx=sx: c + M @ (v3(sx * (0.42 * u * (1 - v)), 0.62 - 1.05 * (u * 0 + v) - 0.31 * u * (1 - v), 0.006 - 0.05 * u * (1 - v)) * s)
+        sheet(canvas, K, 5, 6, lambda u, v: SUN, wind=lambda u, v: (0.02, 0.2))
+        tube(solid, [c + M @ (v3(0, 0.63, 0.005) * s), c + M @ (v3(sx * 0.95, -0.1, -0.12) * s)], [0.007 * s] * 2, 6, [BLACK] * 2, [(0, 0)] * 2)
+        cylinder(solid, c + M @ (v3(0, 0.12, 0.0) * s), c + M @ (v3(sx * 0.58, 0.18, -0.085) * s), 0.006 * s, 0.006 * s, 6, BLACK)
+    cylinder(solid, c + M @ (v3(0, 0.63, 0.004) * s), c + M @ (v3(0, -0.45, 0.004) * s), 0.007 * s, 0.007 * s, 6, BLACK)
+    sheet(canvas, lambda u, v: c + M @ (v3(0, 0.38 - 0.62 * u * 1.0 + 0.16 * v * (1 - abs(2 * u - 1)) * 0, 0.0 + 0.2 * v * (1 - abs(2 * u - 1) ** 1.3)) * s), 8, 3, lambda u, v: CORAL)      # keel
+    for x in (-0.085, 0.085):
+        disc(solid, c + M @ (v3(x, 0.24, 0.02) * s), 0.034 * s, CREAM, 14, n=M @ v3(0, 0, 1)); disc(solid, c + M @ (v3(x, 0.232, 0.025) * s), 0.017 * s, BLACK, 10, n=M @ v3(0, 0, 1))
+
+
 def kites(emit):
     """A delta kite (origin at the bridle, nose to +Y, belly to +Z), one bow of its tail, the reel, and a rack with kites waiting on it."""
-    def delta(cloth, canvas, solid, c=(0, 0, 0), M=np.eye(3), s=1.0):
-        c = np.array(c, dtype=float)
-        for sx in (-1, 1):
-            def W(u, v, sx=sx):
-                x = sx * 0.95 * u
-                y0, y1 = 0.62 - 0.72 * u, -0.42 + 0.3 * u + 0.05 * math.sin(math.pi * u * 2)
-                return c + M @ (v3(x, y0 + (y1 - y0) * v, -0.12 * u - 0.05 * math.sin(math.pi * u) * math.sin(math.pi * v)) * s)
-            sheet(cloth, W, 12, 8, lambda u, v: PAINT_WHITE if (u < 0.3 or u > 0.55) else shade(PAINT_WHITE, 0.55), wind=lambda u, v: (0.02 + 0.1 * u * v, 0.2))
-            K = lambda u, v, sx=sx: c + M @ (v3(sx * (0.42 * u * (1 - v)), 0.62 - 1.05 * (u * 0 + v) - 0.31 * u * (1 - v), 0.006 - 0.05 * u * (1 - v)) * s)
-            sheet(canvas, K, 5, 6, lambda u, v: SUN, wind=lambda u, v: (0.02, 0.2))
-            tube(solid, [c + M @ (v3(0, 0.63, 0.005) * s), c + M @ (v3(sx * 0.95, -0.1, -0.12) * s)], [0.007 * s] * 2, 6, [BLACK] * 2, [(0, 0)] * 2)
-            cylinder(solid, c + M @ (v3(0, 0.12, 0.0) * s), c + M @ (v3(sx * 0.58, 0.18, -0.085) * s), 0.006 * s, 0.006 * s, 6, BLACK)
-        cylinder(solid, c + M @ (v3(0, 0.63, 0.004) * s), c + M @ (v3(0, -0.45, 0.004) * s), 0.007 * s, 0.007 * s, 6, BLACK)
-        sheet(canvas, lambda u, v: c + M @ (v3(0, 0.38 - 0.62 * u * 1.0 + 0.16 * v * (1 - abs(2 * u - 1)) * 0, 0.0 + 0.2 * v * (1 - abs(2 * u - 1) ** 1.3)) * s), 8, 3, lambda u, v: CORAL)      # keel
-        for x in (-0.085, 0.085):
-            disc(solid, c + M @ (v3(x, 0.24, 0.02) * s), 0.034 * s, CREAM, 14, n=M @ v3(0, 0, 1)); disc(solid, c + M @ (v3(x, 0.232, 0.025) * s), 0.017 * s, BLACK, 10, n=M @ v3(0, 0, 1))
     cloth, canvas, solid = MB(), MB(), MB()
     delta(cloth, canvas, solid)
     out(emit, 'kite', cloth=cloth, canvas=canvas, solid=solid)

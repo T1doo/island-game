@@ -2,6 +2,7 @@ import type { GameAssets } from '../../core/Assets';
 import type { Station } from '../routePlan';
 import type { FineGround } from './ground';
 import type { IsleArch } from './data';
+import { fromTop, levelTop, offTop, onTop, TOP, TOP_DOOR } from './top';
 
 /** A footpath of the islands as it is laid in stone (Trail.annex). */
 export interface IsleWay {
@@ -16,8 +17,10 @@ export interface IsleWay {
 }
 
 type P2 = [number, number];
-/** Half the width with kerbs; of the landing where the ways part, and of the terrace on the summit. */
-const HALF = 0.95, LANDING = 1.8, TERRACE = 2.0;
+/** Half the width with kerbs; of the landing where the ways part. */
+const HALF = 0.95, LANDING = 1.8;
+/** The boat landing: its line from the foot of the path out to deep water, half the width of its head, how high it lies. */
+const PIER: P2[] = [[37.4, 538.6], [37.9, 534], [37.2, 507.2]], HEAD = 2.3, QUAY = 1.12;
 /** How deep the ground may be cut, how far it lies under the paving, and the steepest flight of steps. */
 const CUT = 0.45, UNDER = 0.1, STEEPEST = 0.82;
 
@@ -67,7 +70,7 @@ function roofOf(arch: IsleArch): (x: number, z: number) => number {
 /**
  * Plans the stone paths of the islands on their ground and digs the beds for them, as routePlan.ts and trailGround.ts do
  * for the trail up the mountain. On the big island the way from the beach runs on over the arch in one piece; the way
- * to the summit leaves it at the landing on the saddle and ends in a terrace.
+ * to the summit leaves it at the landing on the saddle and ends at the kerb of the terrace (top.ts).
  */
 export function planWays(assets: GameAssets, fine: FineGround): IsleWay[] {
   const ways: IsleWay[] = [];
@@ -75,7 +78,7 @@ export function planWays(assets: GameAssets, fine: FineGround): IsleWay[] {
     const roof = isle.arch ? roofOf(isle.arch) : null, line = (id: string): P2[] => isle.paths.find((p) => p.id === id)!.pts.map(([x, , z]) => [x, z]);
     const land = (x: number, z: number): number => { const s = fine.squareAt(x, z); return s ? fine.heightIn(s, x, z) : -20; };
     const ground = roof ? (x: number, z: number) => Math.max(land(x, z), roof(x, z)) : land;
-    const add = (id: string, S: Station[], wide: { name: string; at: number; half: number; reach: number }[], start: number | null): IsleWay => {
+    const add = (id: string, S: Station[], wide: { name: string; at: number; half: number; reach: number }[], start: number | null, end: number | null = null): IsleWay => {
       const n = S.length, high: number[] = [], t: number[] = [], stone: boolean[] = [];
       for (const w of wide) S.forEach((s, k) => { const u = Math.min(1, Math.max(0, 1 - (Math.abs(k - w.at) - w.reach) / 2.5)); s.half = Math.max(s.half, HALF + (w.half - HALF) * u * u * (3 - 2 * u)); });
       for (const s of S) {
@@ -95,6 +98,7 @@ export function planWays(assets: GameAssets, fine: FineGround): IsleWay[] {
         for (let i = 1; i < n; i++) t[i] = Math.max(t[i], t[i - 1] - STEEPEST);
         for (let i = n - 2; i >= 0; i--) t[i] = Math.max(t[i], t[i + 1] - STEEPEST);
         if (start !== null) { t[0] = start; for (let i = 1; i < n; i++) t[i] = Math.min(Math.max(t[i], start - i * STEEPEST), start + i * STEEPEST); } else t[0] = S[0].ground + 0.1;
+        if (end !== null) { t[n - 1] = end; for (let i = n - 2; i >= 0; i--) t[i] = Math.min(Math.max(t[i], end - (n - 1 - i) * STEEPEST), end + (n - 1 - i) * STEEPEST); }
       };
       even(2); bound(); even(1.2); bound(); even(0.7); bound();
       S.forEach((s, i) => { s.y = t[i]; });
@@ -109,12 +113,22 @@ export function planWays(assets: GameAssets, fine: FineGround): IsleWay[] {
       const climb = line('climb'), over = line('arch').slice(1), top = line('top'), fork = top[0];
       while (over[over.length - 1][0] < -27.4) over.pop();                       // the chest on the far side stands on bare rock
       const S = stationsOf(round([...climb.slice(0, -1), [26.2, 577.2], ...over])), main = add('main', S, [{ name: 'landing', at: nearest(S, fork), half: LANDING, reach: 1 }], null);
-      // the way up starts at the kerb of the landing and goes on a little beyond the highest point
-      const [a, b] = [top[top.length - 4], top[top.length - 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), curve = round([...top, [b[0] + (b[0] - a[0]) / l * 2.2, b[1] + (b[1] - a[1]) / l * 2.2]]);
+      // the way up starts at the kerb of the landing and goes in at the opening of the terrace, straight for the last steps
+      const { x, z } = TOP_DOOR, door = onTop(x - 0.1, z), out = onTop(x - 2.4, z);
+      while (Math.hypot(top[top.length - 1][0] - door.x, top[top.length - 1][1] - door.z) < 3.4 || offTop(...fromTop(...top[top.length - 1])) < 0.5) top.pop();
+      const curve = round([...top, [out.x, out.z], [door.x, door.z]]);
       let from = 0;
       for (const s of stationsOf(curve)) if (s.dist < 8 && S.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < q.half)) from = s.dist;
-      const T = stationsOf(curve, from + 0.3);
-      add('top', T, [{ name: 'terrace', at: T.length - 3, half: TERRACE, reach: 2 }], main.stations[main.places.landing].y);
+      levelTop(fine);
+      // the landing begins at the lowest slab of the path and comes down over the beach to its own height
+      const foot = main.stations[0], P = stationsOf(round([[foot.x - foot.dx * 0.25, foot.z - foot.dz * 0.25], ...PIER])), last = P.length - 1;
+      P.forEach((s, k) => {
+        const u = Math.min(1, k / 8), v = Math.min(1, Math.max(0, (k - last + 6.5) / 2));
+        s.y = foot.y + (QUAY - foot.y) * u * u * (3 - 2 * u); s.ground = Math.max(land(s.x, s.z), -6); s.half = HALF + (HEAD - HALF) * v * v * (3 - 2 * v);
+      });
+      dig(fine, P);
+      ways.push({ isle: isle.id, id: 'pier', stations: P, ground, bridge: null, places: { head: last - 2 } });
+      add('top', stationsOf(curve, from + 0.3), [], main.stations[main.places.landing].y, TOP.y);
     } else for (const p of isle.paths) add(p.id, stationsOf(round(line(p.id))), [], null);
   }
   return ways;
