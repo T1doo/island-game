@@ -107,8 +107,8 @@ export class Isles {
       }
       if (import.meta.env.DEV) console.info('[isles] no place for the signpost', id);
     };
-    post('gateBeach', S, 3, [{ text: '望台', sub: far(S[fork].dist + length(T)), towards: towards(S, 11) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist), towards: towards(S, 11) }, { text: '月牙湾', sub: '隔海相望', towards: [home.x, home.z], tint: SEA }]);
-    this.signs.push({ id: 'gateFork', ...at(S, fork, edge, -0.95), arms: [{ text: '望台', sub: far(length(T)), towards: towards(T, 7) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist - S[fork].dist), towards: towards(S, fork + 7) }, { text: '沙滩', sub: far(S[fork].dist), towards: towards(S, fork - 6), tint: SEA }] });
+    post('gateBeach', S, 3, [{ text: '听潮轩', sub: far(S[fork].dist + length(T)), towards: towards(S, 11) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist), towards: towards(S, 11) }, { text: '月牙湾', sub: '隔海相望', towards: [home.x, home.z], tint: SEA }]);
+    this.signs.push({ id: 'gateFork', ...at(S, fork, edge, -0.95), arms: [{ text: '听潮轩', sub: far(length(T)), towards: towards(T, 7) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist - S[fork].dist), towards: towards(S, fork + 7) }, { text: '沙滩码头', sub: far(S[fork].dist), towards: towards(S, fork - 6), tint: SEA }] });
   }
 }
 

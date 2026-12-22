@@ -324,7 +324,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
-    this.landmarks.spots.boats.push(...this.isles.boats); this.landmarks.spots.fishing.push(...this.isles.fishing);
+    this.landmarks.spots.boats.push(...this.isles.boats); this.landmarks.spots.fishing.push(...this.isles.fishing); this.landmarks.spots.tea = this.isles.house.spot;
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);

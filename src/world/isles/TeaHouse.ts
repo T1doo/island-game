@@ -14,10 +14,13 @@ import { onTop, TOP, TOP_DOOR, TOP_EDGE } from './top';
 const ROSE = { x: -0.7, z: 2.55, r: 1.75 }, BED = { x: -3.45, z: -2.75, r: 0.95 };
 /** The house: its middle on the terrace and the height of its floor (PLINTH in tools/blender/scenery_teahouse.py). */
 export const HOUSE = { x: 1.75, z: -1.5, floor: 0.34 };
+export interface TeaSpot { x: number; y: number; z: number; yaw: number; sphere: { x: number; y: number; z: number } }
 const DETAIL = 120, WARM: [number, number, number] = [0.92, 0.6, 0.32];
 
 /** The summit of 石门岛: a walled terrace in place of the bare needle, with the tea house 听潮轩 on it. */
 export class TeaHouse {
+  /** For whoever plays here (src/game/play/TeaRoom.ts): the middle of the floor, the way the house looks, the middle of the armillary sphere. */
+  readonly spot: TeaSpot = { ...onTop(HOUSE.x, HOUSE.z), y: TOP.y + HOUSE.floor, yaw: TOP.yaw, sphere: { ...onTop(ROSE.x, ROSE.z), y: TOP.y + 1.5 } };
   private terrace: Terrace;
   private carving = new Carving();
   private items: { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }[] = [];
@@ -34,13 +37,13 @@ export class TeaHouse {
     write('匾 听潮轩', -3.026, 2.5, 0);
     write('一壶新水煎云影', -2.982, 1.32, 1.56); write('半壁圆窗纳海潮', -2.982, 1.32, -1.56);
     write('听潮', 2.64, 1.72, 0.3);
-    this.put('armillary', ROSE.x, ROSE.z, 0.3, { solid: 'mesh', far: 260 });
+    this.put('armillary', ROSE.x, ROSE.z, Math.PI / 2 - TOP.yaw, { solid: 'mesh', far: 260 });
     // a pine by the gate with azaleas at its foot
-    this.put('greetPine', BED.x, BED.z, 0.5, { y: TOP.y + 0.3, solid: 'post', scale: 0.82, far: 600 });
+    this.put('greetPine', BED.x, BED.z, 1.75, { y: TOP.y + 0.3, solid: 'post', scale: 0.54, far: 600 });
     for (const [x, z, s, kind] of [[-3.05, -2.3, 0.55, 'azaleaPink'], [-3.95, -2.45, 0.5, 'azaleaRed'], [-3.2, -3.3, 0.5, 'azaleaRed']] as const) this.put(kind, x, z, x * 7, { y: TOP.y + 0.24, scale: s, far: 120 });
     // light: the lantern in the middle of the room, the two before the gate
-    const lamp = (x: number, y: number, z: number, r: number, halo: number, on = HOUSE.floor) => { side.lamps.push({ ...onTop(HOUSE.x + x, HOUSE.z + z), y: TOP.y + HOUSE.floor + y, r, color: WARM, halo, floor: TOP.y + on }); };
-    lamp(0, 2.3, 0, 5.2, 0.5); lamp(-3.24, 2.1, 1.56, 4.2, 0.45, 0); lamp(-3.24, 2.1, -1.56, 4.2, 0.45, 0);
+    const lamp = (x: number, y: number, z: number, r: number, halo: number, on = HOUSE.floor, dim = 0.7) => { side.lamps.push({ ...onTop(HOUSE.x + x, HOUSE.z + z), y: TOP.y + HOUSE.floor + y, r, color: WARM.map((c) => c * dim) as [number, number, number], halo, floor: TOP.y + on }); };
+    lamp(0, 2.3, 0, 5.2, 0.35, HOUSE.floor, 0.42); lamp(-3.24, 2.5, 1.56, 4.2, 0.22, 0, 0.26); lamp(-3.24, 2.5, -1.56, 4.2, 0.22, 0, 0.26);
     { const p = onTop(4.75, 0.9); side.bench(p.x, TOP.y, p.z, TOP.yaw + Math.PI / 2); }       // westwards, for the sunset
   }
 

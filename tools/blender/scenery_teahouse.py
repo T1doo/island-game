@@ -20,7 +20,7 @@ LIME, LIME_D = (0.98, 0.97, 0.94), (0.72, 0.71, 0.67)
 TILE, TILE_L, TILE_D = hexc('#3d4347'), hexc('#5b6366'), hexc('#25292c')
 BRICK, BRICK_L = hexc('#6f7879'), hexc('#8d9695')
 WOOD, WOOD_D, WOOD_L = (0.52, 0.36, 0.26), (0.34, 0.24, 0.19), (0.74, 0.55, 0.4)
-PAPER, BRONZE, BRONZE_L, BRONZE_D = hexc('#f6e7c4'), hexc('#8a6a35'), hexc('#c59b52'), hexc('#4f4a34')
+PAPER, BRONZE, BRONZE_L, BRONZE_D = hexc('#f6e7c4'), hexc('#5f4a2c'), hexc('#8d6d3c'), hexc('#35352a')
 CELADON, CELADON_D, CLAY = hexc('#a9c9b4'), hexc('#7fa893'), hexc('#6d3f2c')
 Z0 = (0.0, 0.0)
 FINE = True
@@ -69,6 +69,9 @@ def wall(mb, axis, at, thick, a0, a1, top, holes=(), cuts=()):
                 c = [(p, l0 + (h0 - l0) * u), (q, l1 + (h1 - l1) * u), (q, l1 + (h1 - l1) * v), (p, l0 + (h0 - l0) * v)]
                 ids = [mb.add(P(a, y, d), n, tone(a, y), (-1, 0)) for a, y in c]
                 mb.quad(*(ids if (s > 0) == (axis == 'x') else ids[::-1]))
+            # inside the wall, where nobody sees it: what throws the shadow. The faces themselves lie too close to the corners of the room, the sun would leak in there
+            ids = [mb.add(P(a, y, s * -0.02), n, LIME, (-1, 0)) for a, y in ((p, l0), (q, l1), (q, h1), (p, h0))]
+            mb.quad(*(ids if (s > 0) == (axis == 'x') else ids[::-1]))
     for p, q in zip(brk, brk[1:]):
         m = (p + q) / 2
         hit = next(((f, f(m)) for f, _ in holes if f(m)), None)
@@ -243,7 +246,7 @@ def house(emit, lod):
     gable(plaster, stone, tile, HX, False)
     ring_frame(stone, 'z', -HX, *GATE, 0.36, floor=PLINTH)
     inner = lambda x: roof_y(HZ) - 0.1
-    wall(plaster, 'x', HZ, 0.24, -HX + 0.13, HX - 0.13, inner, [round_hole(*MOON), square_hole(-2.05, -1.05, PLINTH + 1.05, PLINTH + 1.95)])
+    wall(plaster, 'x', HZ, 0.24, -HX, HX, inner, [round_hole(*MOON), square_hole(-2.05, -1.05, PLINTH + 1.05, PLINTH + 1.95)])
     ring_frame(stone, 'x', HZ, *MOON, 0.34)
     lattice(wood, 'x', HZ, -2.05, -1.05, PLINTH + 1.05, PLINTH + 1.95, cell=0.15)
     for s in (-1, 1):
@@ -251,7 +254,7 @@ def house(emit, lod):
         box(stone, v3(-1.55 + s * 0.535, PLINTH + 1.5, HZ), (0.035, 0.45, 0.16), BRICK_L, ch=0.008)
     # ---- the side to the sea: posts, a low wall, lattice windows, the middle bay open
     bays = [-HX + 0.13, -0.95, 0.95, HX - 0.13]
-    wall(plaster, 'x', -HZ, 0.2, bays[0], bays[3], lambda x: PLINTH + 0.52)
+    wall(plaster, 'x', -HZ, 0.2, -HX, HX, lambda x: PLINTH + 0.52)
     box(wood, v3(0, PLINTH + 0.545, -HZ), ((bays[3] - bays[0]) / 2, 0.028, 0.17), WOOD_L, ch=0.01)
     for x in bays[1:3]:
         lathe(stone, [(0.13, PLINTH - 0.01), (0.145, PLINTH + 0.05), (0.12, PLINTH + 0.1)], 14, GRANITE, at=(x, 0, -HZ + 0.02))
@@ -314,7 +317,7 @@ def house(emit, lod):
     # ---- lanterns: one in the middle of the room, two before the gate
     lantern(wood, glow, v3(0, PLINTH + 3.0, 0), 0.2, 0.4)
     for s in (-1, 1):
-        yy = PLINTH + 2.66
+        yy = PLINTH + 3.06
         beam(wood, v3(-HX - 0.1, yy, s * 1.56), v3(-HX - 0.5, yy + 0.03, s * 1.56), 0.018, 0.022, WOOD_D)
         lantern(wood, glow, v3(-HX - 0.44, yy + 0.02, s * 1.56), 0.125, 0.27)
     for name, kind, mb in (('teaHouse', 'tri-stone', stone), ('teaHouse', 'tri-plaster', plaster), ('teaHouse', 'tri-wood', wood), ('teaHouse', 'solid-cut', tile), ('teaHouse', 'glow', glow)):
@@ -336,6 +339,28 @@ def stool(wood, solid, x, z):
     for k in range(4):
         a = math.tau * (k + 0.5) / 4
         torus(solid, v3(x + math.cos(a) * 0.186, y + 0.225, z + math.sin(a) * 0.186), 0.05, 0.009, CELADON_D, 14, 5, M=rot_y(-a) @ rot_z(math.pi / 2))
+
+
+def round_board(wood, x, z, r, top, thick, col, seg=56):
+    """A round table top out of planks: the grain runs straight across it and round its moulded rim."""
+    from kit import grain_offset
+    ga, gl = grain_offset(v3(x, top, z))
+    prof = [(r - 0.03, -thick, 0.0, -1.0), (r - 0.004, -thick + 0.012, 0.8, -0.6), (r, -thick * 0.5, 1.0, 0.0), (r - 0.004, -0.007, 0.85, 0.5), (r - 0.013, 0.0, 0.25, 0.97), (r - 0.05, 0.0, 0.0, 1.0)]
+    rows, run = [], 0.0
+    for i, (q, h, nr, ny) in enumerate(prof):
+        run += math.hypot(q - prof[i - 1][0], h - prof[i - 1][1]) if i else 0
+        row = []
+        for k in range(seg):
+            a = math.tau * k / seg
+            g = (ga + math.cos(a) * q, gl + math.sin(a) * q) if i > 3 else (ga + 0.6 + run, gl + math.pi * r * (1 - abs(2 * k / seg - 1)))
+            row.append(wood.add(v3(x + math.cos(a) * q, top + h, z + math.sin(a) * q), v3(math.cos(a) * nr, ny, math.sin(a) * nr), col, (-1.0, 0.0), (0.0, 0.0), g))
+        rows.append(row)
+        if i:
+            for k in range(seg):
+                wood.quad(rows[i - 1][k], row[k], row[(k + 1) % seg], rows[i - 1][(k + 1) % seg])
+    c = wood.add(v3(x, top, z), UP, col, (-1.0, 0.0), (0.0, 0.0), (ga, gl))
+    for k in range(seg):
+        wood.tri(c, rows[-1][(k + 1) % seg], rows[-1][k])
 
 
 def table_legs(wood, x, z, hx, hz, h, r=0.024, col=WOOD_D):
@@ -361,9 +386,9 @@ def qin(wood, solid, x, y, z):
     X = lambda t: x + 0.6 - 1.2 * t
     top = lambda u, v: v3(X(u), y + 0.075 + 0.018 * (1 - (2 * v - 1) ** 2), z + (2 * v - 1) * w(u))
     lac, lac2 = hexc('#2b1b17'), hexc('#4a2c20')
-    sheet(solid, top, n, 6, lambda u, v: mix(lac, lac2, 0.5 + 0.5 * math.sin(u * 23) * math.sin(v * 9)), flip=False)
+    sheet(solid, top, n, 6, lambda u, v: mix(lac, lac2, 0.5 + 0.5 * math.sin(u * 23) * math.sin(v * 9)), flip=True)
     for s in (0, 1):
-        sheet(solid, lambda u, v: v3(X(u), y + 0.03 + 0.045 * v, z + (2 * s - 1) * w(u) * (0.94 + 0.06 * v)), n, 1, lac, flip=s == 1)
+        sheet(solid, lambda u, v: v3(X(u), y + 0.03 + 0.045 * v, z + (2 * s - 1) * w(u) * (0.94 + 0.06 * v)), n, 1, lac, flip=s == 0)
     for t in (0.0, 1.0):
         box(solid, v3(X(t), y + 0.055, z), (0.006, 0.028, w(t)), lac2, ch=0)
     box(solid, v3(X(0.07), y + 0.1, z), (0.008, 0.012, w(0.07)), WOOD_L, ch=0.003)
@@ -404,17 +429,12 @@ def furniture(emit):
     stool(wood, solid, q['x'], q['z'] + 0.66)
     # ---- the tea table and its things
     t = TEA
-    lathe(wood, [(t['r'] - 0.03, y + t['top'] - 0.045), (t['r'], y + t['top'] - 0.03), (t['r'], y + t['top'] - 0.008), (t['r'] - 0.012, y + t['top'])], 30, WOOD_L, at=(t['x'], 0, t['z']), cap=True)
+    round_board(wood, t['x'], t['z'], t['r'], y + t['top'], 0.042, WOOD_L)
     lathe(wood, [(0.17, y), (0.19, y + 0.03), (0.07, y + 0.1), (0.055, y + 0.3), (0.085, y + 0.42), (0.05, y + 0.5), (0.2, y + t['top'] - 0.04)], 16, WOOD, at=(t['x'], 0, t['z']))
-    for dx, dz in ((-0.74, 0.0), (0.0, -0.74), (0.0, 0.74)):
+    for dx, dz in ((-0.7, 0.0), (0.0, -0.7), (0.0, 0.7)):
         stool(wood, solid, t['x'] + dx, t['z'] + dz)
     ty = y + t['top']
     box(wood, v3(t['x'] + 0.03, ty + 0.012, t['z']), (0.15, 0.012, 0.1), WOOD_D, ch=0.006)                                  # the tray
-    c = v3(t['x'] + 0.05, ty + 0.024, t['z'])
-    lathe(solid, [(0.032, 0.0), (0.052, 0.018), (0.058, 0.04), (0.048, 0.064), (0.028, 0.074)], 16, CLAY, at=c, cap=True)     # a pot of red clay
-    lathe(solid, [(0.03, 0.073), (0.026, 0.082), (0.008, 0.087), (0.011, 0.096), (0.006, 0.103)], 12, shade(CLAY, 1.12), at=c, cap=True)
-    tube(solid, [c + v3(-0.05, 0.035, 0), c + v3(-0.08, 0.052, 0), c + v3(-0.092, 0.074, 0)], [0.013, 0.009, 0.007], 7, [CLAY] * 3, [Z0] * 3)
-    tube(solid, [c + v3(0.052, 0.054, 0), c + v3(0.085, 0.056, 0), c + v3(0.088, 0.032, 0), c + v3(0.05, 0.02, 0)], [0.006] * 4, 6, [CLAY] * 4, [Z0] * 4)
     p = v3(t['x'] - 0.06, ty + 0.024, t['z'] - 0.05)                                                                       # a little pitcher
     lathe(solid, [(0.02, 0), (0.028, 0.02), (0.024, 0.045), (0.029, 0.058)], 12, CELADON, at=p)
     # a plate with pastries
@@ -472,16 +492,31 @@ def furniture(emit):
     lathe(solid, [(0.09, 0.0), (0.125, 0.03), (0.13, 0.09), (0.1, 0.145), (0.05, 0.165), (0.045, 0.175), (0.012, 0.185), (0.016, 0.2), (0.0, 0.205)], 18, IRON, at=k)
     tube(solid, [k + v3(0.11, 0.08, 0), k + v3(0.17, 0.12, 0), k + v3(0.19, 0.165, 0)], [0.022, 0.015, 0.011], 8, [IRON] * 3, [Z0] * 3)
     tube(solid, [k + v3(-0.09, 0.14, 0), k + v3(-0.085, 0.25, 0), k + v3(0, 0.3, 0), k + v3(0.085, 0.25, 0), k + v3(0.09, 0.14, 0)], [0.008] * 5, 6, [IRON] * 5, [Z0] * 5)
-    for kind, mb in (('tri-wood', wood), ('solid', solid), ('glow', glow)):
+    for kind, mb in (('tri-wood-whole', wood), ('solid', solid), ('glow', glow)):
         emit('teaRoom', kind, 0, mb, custom_normals=True)
 
 
+def pot(emit):
+    """The pot of red clay, taken up by its handle to pour. Origin at its foot; the spout to -X, the handle to +X."""
+    m = MB()
+    lathe(m, [(0.034, 0.0), (0.05, 0.01), (0.062, 0.028), (0.064, 0.044), (0.055, 0.063), (0.036, 0.074), (0.032, 0.076)], 28, CLAY, cap=True)
+    lathe(m, [(0.035, 0.0745), (0.034, 0.079), (0.02, 0.085), (0.007, 0.087), (0.006, 0.09), (0.0105, 0.096), (0.009, 0.102), (0.0, 0.104)], 22, shade(CLAY, 1.12))
+    tube(m, [v3(-0.052, 0.03, 0), v3(-0.076, 0.04, 0), v3(-0.09, 0.056, 0), v3(-0.104, 0.076, 0)], [0.015, 0.0105, 0.0085, 0.007], 10, [CLAY] * 4, [Z0] * 4)
+    tube(m, [v3(0.05, 0.062, 0), v3(0.074, 0.072, 0), v3(0.094, 0.062, 0), v3(0.097, 0.042, 0), v3(0.083, 0.024, 0), v3(0.058, 0.02, 0)], [0.007, 0.0068, 0.0064, 0.006, 0.006, 0.0066], 8, [CLAY] * 6, [Z0] * 6)
+    torus(m, v3(0, 0.05, 0), 0.0625, 0.0016, shade(CLAY, 0.8), 28, 4)
+    emit('teaPot', 'solid', 0, m, custom_normals=True)
+
+
 def cup(emit):
-    """A cup without a handle, tea in it. Origin at its foot."""
+    """A cup without a handle. Origin at its foot."""
     mb = MB()
     lathe(mb, [(0.017, 0.0), (0.019, 0.004), (0.03, 0.022), (0.036, 0.046), (0.0335, 0.046), (0.028, 0.024), (0.0, 0.012)], 18, CELADON, cols=[CELADON_D, CELADON, CELADON, shade(CELADON, 1.1), CELADON, CELADON, CELADON])
-    lathe(mb, [(0.0325, 0.037), (0.0, 0.0372)], 18, hexc('#b98a3c'))
     emit('teaCup', 'solid', 0, mb)
+    # the tea in it, a disc of one metre that the game sizes to the level, and the thread of tea out of the spout (one metre down)
+    mb = MB(); lathe(mb, [(1.0, 0.0), (0.0, 0.0001)], 18, hexc('#b98a3c'))
+    emit('teaFill', 'solid', 0, mb)
+    mb = MB(); cylinder(mb, v3(0, -1, 0), v3(0, 0, 0), 0.0022, 0.0034, 7, hexc('#d3a558'))
+    emit('teaStream', 'solid', 0, mb)
 
 
 # ------------------------------------------------------------------ the armillary sphere
@@ -532,7 +567,7 @@ def armillary(emit):
     loose(a, lambda m: band(m, 0.535, 0.03, 0.02, I, BRONZE_L, ticks=24))                                   # equator
     loose(a, lambda m: band(m, 0.535, 0.03, 0.02, rot_x(math.pi / 2), BRONZE))                              # colures
     loose(a, lambda m: band(m, 0.535, 0.03, 0.02, rot_z(math.pi / 2), BRONZE))
-    loose(a, lambda m: band(m, 0.52, 0.035, 0.022, rot_x(math.radians(23.5)), hexc('#d9b468'), ticks=24))        # the path of the sun
+    loose(a, lambda m: band(m, 0.52, 0.035, 0.022, rot_x(math.radians(23.5)), hexc('#a5823f'), ticks=24))        # the path of the sun
     for s in (-1, 1):
         cylinder(a, v3(0, s * 0.5, 0), v3(0, s * 0.6, 0), 0.022, 0.016, 9, BRONZE_L)
     loose(b, lambda m: band(m, 0.42, 0.028, 0.018, rot_x(math.pi / 2), BRONZE_L, ticks=24))                 # the inner ring with its sighting tube
@@ -553,5 +588,6 @@ def build_teahouse(emit):
         house(emit, lod)
     FINE = True
     furniture(emit)
+    pot(emit)
     cup(emit)
     armillary(emit)
