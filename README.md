@@ -20,7 +20,8 @@
 - **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
 - **滑翔伞**（`G`）：在空中打开，`W` 俯冲、`S` 拉起、`A` `D` 转向
 - **喷气背包**（`J`）：起飞和降落，`W A S D` 飞行，空格上升，`C` 下降，`Shift` 加速。一开局就背在身上，不用找
-- **登山手套、饰品、金币**：手套让攀爬更快；船长帽、王冠、花环、贝壳项链、墨镜和海盗眼罩可以在“背包”里穿戴
+- **登山手套、脚蹼**：找到就自动生效，一个让攀爬更快，一个让游泳和潜水更快
+- **饰品、收藏品、金币**：船长帽、探险帽、王冠、羽毛头冠、墨镜、护目镜、海盗眼罩、花环和两条项链可以在“背包”里穿戴；怀表、航海日志、瓶中船等 9 件岛上收藏品摆在背包的架子上。宝箱里后来添的东西，会补发给已经打开过它的人
 
 进度存在浏览器里，“背包”页最下面可以重新开始。手机上这些道具都有对应的屏幕按钮。
 
@@ -366,6 +367,7 @@ node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
 
 ```
 HELD_SPP=8 python tools/held/build.py          # 造型 + 烘焙两张 2048 贴图 → /tmp/held（约 10 分钟；HELD_SIZE=512 HELD_SPP=1 是一分多钟的草稿）
+python tools/held/build.py finds                                # 后来的宝箱里的帽子、护目镜和项链 → finds.glb（约 8 分钟）；Blender 读不了压缩过的角色模型时，用 HELD_BODIES 指向未压缩的副本
 node tools/fauna/skins.mjs && python tools/held/build.py pals   # 小柴和小猫的项圈、喷气背包、游泳圈和海盗眼罩 → pals.glb
 python tools/held/build.py icons               # 背包图标
 node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
