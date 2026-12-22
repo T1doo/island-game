@@ -33,6 +33,10 @@ export class PoolPlay implements Toy {
   private drops: THREE.InstancedMesh; private ring: THREE.Mesh; private readonly age = { value: 9 };
   private fly: { p: THREE.Vector3; v: THREE.Vector3; r: number }[] = []; private burst = 99; private wide = 1; private falling = 0;
 
+  /** Somebody went into the pool from a height, and how: curled up, head first, off the rope, or flat. */
+  onEntry: ((how: 'tuck' | 'dive' | 'swing' | 'flop') => void) | null = null;
+  private high = 0; private swung = 0;
+
   constructor(private ctx: PlayCtx) {
     const w = ctx.world, c = Math.cos(ROPE.yaw), s = Math.sin(ROPE.yaw);
     this.rope = ctx.models.spawn('poolRope');
@@ -134,7 +138,7 @@ export class PoolPlay implements Toy {
     }
     if (this.grip >= 1 && input?.hit('Space')) {
       const v = this.speed * ROPE.hold;
-      this.mode = ''; this.free = 0; this.falling = 3;
+      this.mode = ''; this.free = 0; this.falling = 3; this.swung = v;
       pl.launch(s * v * cs * 1.05, v * sn + 2.2, c * v * cs * 1.05);
       this.ctx.store.add('pool.swings');
     }
@@ -191,6 +195,7 @@ export class PoolPlay implements Toy {
       this.under = 1e-3;
       this.splash(this.mid.x + this.vel.x * 0.05, this.mid.z + this.vel.z * 0.05, this.curled ? 1.5 : 0.75);
       this.ctx.store.add('pool.dives');
+      this.onEntry?.(this.curled ? 'tuck' : 'dive'); this.high = 0;
     } else if (this.under > 0) this.under += dt;
     const bed = this.ctx.world.terrainAt(this.mid.x, this.mid.z);
     if ((this.under > 0 && (this.under > 0.55 || this.mid.y < bed + 0.75)) || air > 4) {
@@ -246,6 +251,12 @@ export class PoolPlay implements Toy {
       B.copy(this.rest); B.x += 0.004 * Math.sin(time * 1.1); B.normalize();
       this.hang.copy(A).lerp(B, smooth(4, 8.5, this.free)).normalize();
       this.aim();
+    }
+    // what the others on the deck see of a fall that nothing here has steered
+    if (pl.state === 'air') this.high = Math.max(this.high, pl.pos.y);
+    else {
+      if (pl.state === 'swim' && this.high > POOL_LEVEL + 1.9 && this.mode === '') this.onEntry?.(this.falling > 0 && this.swung > 3.6 ? 'swing' : 'flop');
+      this.high = 0;
     }
     if (this.falling > 0) { this.falling -= dt; if (pl.state === 'swim') { this.falling = 0; this.splash(pl.pos.x, pl.pos.z, 1.1); } else if (pl.state === 'ground') this.falling = 0; }
     this.spray(dt);
