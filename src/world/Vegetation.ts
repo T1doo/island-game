@@ -118,7 +118,9 @@ interface Batch {
   /** low plants without a trunk: a house may be built over them (see clearUnder) */
   low: boolean;
 }
-interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
+/** Sixty-four squares in one: most of the island is out of view, and is passed over a block at a time. */
+interface Block { sphere: THREE.Sphere; seen: boolean; lit: boolean }
+interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number; block: Block }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
 
 export class Vegetation {
   readonly group = new THREE.Group();
@@ -133,6 +135,7 @@ export class Vegetation {
   uploads = 0;
   private batches: Batch[] = [];
   private squares: Square[] = [];
+  private blocks: Block[] = [];
   private sortedAt = new THREE.Vector3(1e9, 0, 0);
   private fades = new Map<string, THREE.IUniform<number>>();
   private thin = new Map<THREE.BufferGeometry, THREE.BufferGeometry | null>();
@@ -322,10 +325,15 @@ export class Vegetation {
       if (def.shadow && !(def.plainShade && lod1)) batch.shadow.push(set(0, true));
       if (def.shadow && lod1) batch.shadow.push(set(1, true));
     }
-    for (const sq of squares.values()) {
-      const b = sq.box;
-      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0 });
+    const blocks = new Map<string, { block: Block; box: THREE.Box3 }>();
+    for (const [at, sq] of squares) {
+      const b = sq.box, key = `${(at >> 10) >> 3},${(at & 1023) >> 3}`;
+      let to = blocks.get(key);
+      if (!to) blocks.set(key, to = { block: { sphere: new THREE.Sphere(), seen: true, lit: true }, box: new THREE.Box3() });
+      to.box.union(b);
+      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0, block: to.block });
     }
+    for (const { block, box: b } of blocks.values()) { b.getBoundingSphere(block.sphere); this.blocks.push(block); }
     // tall things first into the shadow map: what stands under a canopy is then rejected by the depth test
     // before its leaves are looked up
     const top = (o: THREE.Object3D) => (o as THREE.Mesh).geometry.boundingBox?.max.y ?? 0;
@@ -428,10 +436,16 @@ export class Vegetation {
       for (const q of this.squares) q.d = q.box.distanceToPoint(cam);
       this.squares.sort((p, q) => p.d - q.d);
     }
+    for (const b of this.blocks) {
+      const c = b.sphere.center, r = b.sphere.radius, dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
+      b.seen = _frustum.intersectsSphere(b.sphere);
+      b.lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+    }
     for (const q of this.squares) {
+      if (!q.block.seen && !q.block.lit) continue;
       const c = q.sphere.center, r = q.sphere.radius;
       const dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
-      let lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+      let lit = q.block.lit && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
       if (lit) {
         // … and only if its shadow can fall where the camera looks: the square swept away from the sun must touch the view
         const t = Math.min(110, (q.box.max.y - q.box.min.y + 12) / Math.max(e[9], 0.2));       // how far along the light its shadow can reach
@@ -441,7 +455,7 @@ export class Vegetation {
           if (n.x * c.x + n.y * c.y + n.z * c.z + pl.constant < -r && n.x * sx + n.y * sy + n.z * sz + pl.constant < -r) { lit = false; break; }
         }
       }
-      const seen = _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
+      const seen = q.block.seen && _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
       if (!seen && !lit) continue;
       const d = q.box.distanceToPoint(cam);
       const g = q.groups;

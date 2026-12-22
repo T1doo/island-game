@@ -12,16 +12,19 @@ uniform vec3 uCamPos;
 uniform float uFadeFar;
 uniform float uWindAmp;
 varying float vFade;
+#if defined(USE_BATCHING)
+  #define OBJ_MATRIX batchingMatrix
+#elif defined(USE_INSTANCING)
+  #define OBJ_MATRIX instanceMatrix
+#else
+  #define OBJ_MATRIX mat4(1.0)
+#endif
 `;
 
 // World-space sway applied in instance-local space (instances only rotate about Y and scale uniformly).
 const WIND_VERTEX = /* glsl */ `
 {
-  #ifdef USE_INSTANCING
-    mat4 im = instanceMatrix;
-  #else
-    mat4 im = mat4(1.0);
-  #endif
+  mat4 im = OBJ_MATRIX;
   vec3 origin = (modelMatrix * im * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   vec3 wpos = (modelMatrix * im * vec4(transformed, 1.0)).xyz;
   float w = uv1.x * uWindAmp;
@@ -111,21 +114,12 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vObjPos = mat3(instanceMatrix) * position; vObjNrm = mat3(instanceMatrix) * normal;
-        #else
-          vObjPos = position; vObjNrm = normal;
-        #endif
+        vObjPos = mat3(OBJ_MATRIX) * position; vObjNrm = mat3(OBJ_MATRIX) * normal;
         ${WIND_VERTEX}`)
       .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
         vLeafUv = uv;
-        #ifdef USE_INSTANCING
-          vWPos2 = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-          vWNrm2 = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
-        #else
-          vWPos2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          vWNrm2 = normalize(mat3(modelMatrix) * objectNormal);
-        #endif`);
+        vWPos2 = (modelMatrix * OBJ_MATRIX * vec4(transformed, 1.0)).xyz;
+        vWNrm2 = normalize(mat3(modelMatrix) * mat3(OBJ_MATRIX) * objectNormal);`);
     let fs = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient; uniform float uClose;

@@ -81,6 +81,7 @@ type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'fragm
 
 /** For a material with its own `onBeforeCompile` (built on a lit one of three.js): lets the lamps shine on it. Call it last. */
 export function lampLit(shader: Shader): void {
+  if (shader.uniforms.uLampLevel) return;
   Object.assign(shader.uniforms, LAMPS);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_end>', ADD);
 }
@@ -88,7 +89,9 @@ export function lampLit(shader: Shader): void {
 /** The same for a finished material that may or may not have one: characters, animals, things made elsewhere. */
 export function takeLampLight(mat: THREE.Material): void {
   const m = mat as THREE.MeshStandardMaterial;
-  if (!(m.isMeshStandardMaterial || (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial) || mat.userData.lampLit) return;
+  if (!(m.isMeshStandardMaterial || (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial)) return;
+  // a copy of a material takes over userData, but not onBeforeCompile
+  if (mat.userData.lampLit && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
   mat.userData.lampLit = true;
   const before = mat.onBeforeCompile, key = mat.customProgramCacheKey.call(mat);
   mat.onBeforeCompile = (shader, renderer) => { before.call(mat, shader, renderer); lampLit(shader); };

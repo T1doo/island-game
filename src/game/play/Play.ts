@@ -20,7 +20,9 @@ import { Butterflies } from './Butterflies';
 import { Gomoku } from './Gomoku';
 import { Gulls } from './Gulls';
 import { Huts } from './Huts';
+import { BambooMaze } from './BambooMaze';
 import { Fireflies } from './Fireflies';
+import { Wishes } from './Wishes';
 import { Lake } from './Lake';
 import { Instruments } from './Instruments';
 import { Piano } from './Piano';
@@ -55,7 +57,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
@@ -101,6 +103,8 @@ export class Play {
     this.butterflies = new Butterflies(ctx);
     this.lake = new Lake(ctx);
     this.fireflies = new Fireflies(ctx);
+    this.wishes = new Wishes(ctx);
+    this.maze = new BambooMaze(ctx);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
     this.beach = new Beach(ctx, beaches);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
@@ -111,7 +115,7 @@ export class Play {
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
     this.piano = new Piano(ctx);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
