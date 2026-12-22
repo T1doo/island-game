@@ -5,9 +5,9 @@ import type { Block, Deck, Mover } from '../../world/World';
 import type { Offer } from '../Interact';
 import { mulberry, seat } from '../play/kit';
 import { Wake } from '../vehicles/fx';
-import { clamp, ease, helmPose, wrap, type SailCtx } from './ctx';
+import { clamp, ease, wrap, type SailCtx } from './ctx';
 import { Guns } from './Guns';
-import { buildModel, lampLight } from './materials';
+import { buildModel, joinModels, lampLight, Many } from './materials';
 import { Sails, windDir, type SailSpec } from './Sails';
 import { SHIP_BLOCKS, SHIP_HALF, SHIP_SHROUDS, SHIP_YARDS } from './ship.gen';
 
@@ -52,8 +52,8 @@ export class Ship implements Mover {
   readonly sails: Sails;
   readonly guns: Guns;
   private wheelMesh: THREE.Group; private bell: THREE.Group; private rudder: THREE.Group; private boom: THREE.Group;
-  private yards: THREE.Group[] = [];
-  private inside: THREE.Group; private fine: THREE.Group;
+  private yards: Many; private yardAt: [z: number, y: number, long: number, thick: number][] = [];
+  private inside: THREE.Group;
   private gangway: THREE.Group; private gangDeck: Deck; private gangUp = 0;
   private wake = new Wake();
   private bins: Block[][] = [];
@@ -65,15 +65,14 @@ export class Ship implements Mover {
   private idle = 0; private groundSaid = 0; private creakIn = 3; private sprayIn = 0;
   private old = new THREE.Matrix4(); private delta = new THREE.Matrix4();
   private carried = false;
+  private braced = NaN;
   private climbs: { port: Climbable; star: Climbable };
   private rnd = mulberry(77);
   private flag: THREE.Mesh;
 
   constructor(private ctx: SailCtx) {
     const { props, mats } = ctx, put = (name: string, x = 0, y = 0, z = 0, cast = true) => { const g = buildModel(props, mats, name, cast); g.position.set(x, y, z); this.root.add(g); return g; };
-    put('ship_hull'); put('ship_rig');
-    this.fine = put('ship_fine', 0, 0, 0, false);
-    this.inside = put('ship_in', 0, 0, 0, false);
+    this.root.add(joinModels(props, mats, ['ship_hull', 'ship_rig']), this.inside = joinModels(props, mats, ['ship_in', 'ship_fine'], false));
     this.rudder = put('ship_rudder');
     this.wheelMesh = put('ship_wheel', 0, QUARTER + 1.1, WHEEL_Z);
     this.bell = put('ship_bell', 0, QUARTER + 1.56, -7.58);
@@ -95,8 +94,10 @@ export class Ship implements Mover {
     specs.push({ kind: 'boom', corners: [[0, 12.5, -10.75], [0, 15.4, -16.6], [0, 9.35, -20.3], [0, 8.75, -10.8]], pivot: -10.2, depth: 0.9, delay: 0.16, cloths: 9 });
     this.sails = new Sails(specs, { cloth: 0xefe4cb, accent: 0xb98a3c }, new THREE.Sphere(new THREE.Vector3(0, 13, 2), 30));
     this.root.add(this.sails.mesh);
-    for (const [name, [z, y]] of Object.entries(at)) this.yards.push(put(`ship_yard_${name}`, 0, y, z));
-    for (const y of this.yards) y.userData.pivot = y.position.z - 0.55;
+    // one yard drawn seven times: longer and thicker low on the masts
+    for (const [name, [z, y, half]] of Object.entries(at)) this.yardAt.push([z - 0.55, y, half / at.main1[2], name.endsWith('1') ? 1 : name.endsWith('2') ? 0.78 : 0.6]);
+    this.yards = new Many(props, mats, 'ship_yard_main1', this.yardAt.length);
+    this.root.add(...this.yards.meshes);
     this.flag = this.makeFlag(); this.root.add(this.flag);
     this.root.add(this.makeName());
     ctx.group.add(this.root, this.wake.mesh);
@@ -263,7 +264,7 @@ export class Ship implements Mover {
 
   private takeWheel(): void {
     const pl = this.ctx.player;
-    pl.startPose(helmPose(pl), { lock: true, yaw: this.yaw });
+    pl.startPose('steer', { lock: true, yaw: this.yaw });
     if (pl.state !== 'pose') return;
     this.helming = true;
     if (this.mode === 'cruise' || this.mode === 'adrift') this.mode = 'manual';
@@ -494,8 +495,8 @@ export class Ship implements Mover {
   after(dt: number, time: number, input: Input | null, cam: THREE.Vector3): void {
     const { player: pl, synth, puffs, world } = this.ctx;
     if (this.helming) {
-      const h = pl.character.height;
-      this.toWorld(0, QUARTER + 0.06, WHEEL_Z - 0.42 - 0.22 * h, V);
+      this.toWorld(0, QUARTER + 0.05, WHEEL_Z - 0.42 - 0.42, V);
+      pl.poseSwap(this.wheel > 0.9 ? 'steerL' : this.wheel < -0.9 ? 'steerR' : 'steer');
       seat(pl, V.x, V.y, V.z, this.yaw, this.pitch, this.roll);
       this.ctx.rig.boom = 4.2;         // the whole ship in the picture
     }
@@ -523,7 +524,11 @@ export class Ship implements Mover {
     this.wheelMesh.rotation.z = -this.wheel;
     this.rudder.rotation.y = clamp(this.wheel * 0.18, -0.5, 0.5);
     const brace = this.sails.brace.value;
-    for (const y of this.yards) { const z0 = y.userData.pivot as number; y.rotation.y = brace; y.position.x = Math.sin(brace) * 0.55; y.position.z = z0 + Math.cos(brace) * 0.55; }
+    if (brace !== this.braced) {
+      this.braced = brace;
+      const turn = Q.setFromEuler(E.set(0, brace, 0));
+      this.yardAt.forEach(([z, y, long, thick], i) => this.yards.set(i, YM.compose(V.set(Math.sin(brace) * 0.55, y, z + Math.cos(brace) * 0.55), turn, S.set(long, thick, thick))));
+    }
     this.boom.rotation.y = this.sails.boom.value;
     this.bellVel += (-this.bellSwing * 60 - this.bellVel * 1.6) * dt + this.roll * dt * 4; this.bellSwing = clamp(this.bellSwing + this.bellVel * dt, -0.9, 0.9);
     this.bell.rotation.x = this.bellSwing;
@@ -535,7 +540,7 @@ export class Ship implements Mover {
     lampLight.value = 0.5 + 0.55 * night;
 
     const d = Math.hypot(cam.x - this.pos.x, cam.z - this.pos.z), aboard = this.playerAboard;
-    this.inside.visible = d < 130; this.fine.visible = d < 170;
+    this.inside.visible = d < 150;
     this.root.visible = d < 1700;
     // bow wave, wake, the noises of a wooden ship under way
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), power = clamp((this.speed - 0.8) / 7, 0, 1);
@@ -589,6 +594,7 @@ export class Ship implements Mover {
   }
 }
 
+const Q = new THREE.Quaternion(), S = new THREE.Vector3(), YM = new THREE.Matrix4();
 const NONE: Block[] = [];
 /** points of the keel that feel for the ground */
 const KEEL: [number, number][] = [[0, 15.5], [2.6, 9], [-2.6, 9], [0, 0], [3.4, 0], [-3.4, 0], [2.6, -9], [-2.6, -9], [0, -15]];

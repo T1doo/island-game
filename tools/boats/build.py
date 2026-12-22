@@ -28,7 +28,8 @@ if not DRAFT:
 else:
     for m in P.parts.values():
         m.w = [(0.0, 1.0)] * len(m.v)
-bkit.write(P, os.path.join(ROOT, 'public', 'models', 'sail.glb'))
+glb = os.path.join(ROOT, 'public', 'models', 'sail.glb')
+bkit.write(P, glb)
 
 r = lambda v: round(float(v), 3)
 blocks = [[r(a), r(b), r(c), r(d), r(e), r(f), int(g)] for a, b, c, d, e, f, g in blocks_ship]
@@ -45,3 +46,4 @@ with open(os.path.join(ROOT, 'src', 'game', 'sail', 'ship.gen.ts'), 'w') as f:
     f.write('/** Shrouds of the main mast that can be climbed: foot and head, by side (1 port, -1 starboard). */\n')
     f.write('export const SHIP_SHROUDS = ' + json.dumps({str(k): v for k, v in P.shroud.items()}) + ' as Record<string, number[][]>;\n')
 print(len(blocks), 'blocks')
+print('now compress it: ASSET_TOOLS=<dir> node tools/villa/pack.mjs public/models/sail.glb public/models/sail.glb')

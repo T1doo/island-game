@@ -125,13 +125,15 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
     let part = parts.find((p) => p.key === key);
     if (!part) { part = { kind, key, lods: [] }; parts.push(part); }
     const geo = m.geometry;
-    if (scan) {
+    const src = geo.getAttribute('position');
+    if (scan || !(src.array instanceof Float32Array)) {
       // meshopt-quantised positions live in integer space with the scale on the node: bake it into floats
-      const src = geo.getAttribute('position');
       const pos = new Float32Array(src.count * 3);
       for (let i = 0; i < src.count; i++) { pos[i * 3] = src.getX(i); pos[i * 3 + 1] = src.getY(i); pos[i * 3 + 2] = src.getZ(i); }
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.applyMatrix4(m.matrixWorld);
+    }
+    if (scan) {
       part.src = m.material as THREE.MeshStandardMaterial;
       if (kind === 'leaf') {
         // wind weights for the shared sway shader: stiff at the root, loose at the tips
@@ -177,7 +179,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
-  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
     track(fetchBuf('data/height.bin'), '地形'),

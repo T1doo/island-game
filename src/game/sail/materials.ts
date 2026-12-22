@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PropPart } from '../../core/Assets';
 import { G } from '../../render/globals';
 
@@ -209,6 +210,45 @@ export function buildModel(props: Map<string, PropPart[]>, mats: SailMaterials, 
     const mesh = new THREE.Mesh(p.lods[0], mats.get(p.kind, tint));
     mesh.castShadow = cast && !SHADOWLESS.has(p.kind);
     mesh.receiveShadow = !SHADOWLESS.has(p.kind);
+    g.add(mesh);
+  }
+  return g;
+}
+
+/** Small parts whose shadow nobody would miss, when many things of a kind are drawn. */
+const FINE = new Set(['gilt', 'brass', 'glow', 'pane', 'rope', 'iron']);
+
+/** Several copies of one model of the pack drawn together, each with a place (and a hull colour) of its own. */
+export class Many {
+  readonly meshes: THREE.InstancedMesh[];
+
+  constructor(props: Map<string, PropPart[]>, mats: SailMaterials, name: string, count: number, o: { cast?: boolean; tints?: THREE.ColorRepresentation[] } = {}) {
+    const parts = props.get(name) ?? [];
+    if (!parts.length) console.warn('sail: no model', name);
+    this.meshes = parts.map((p) => {
+      const im = new THREE.InstancedMesh(p.lods[0], mats.get(p.kind), count);
+      im.name = name;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.castShadow = o.cast !== false && !FINE.has(p.kind); im.receiveShadow = !SHADOWLESS.has(p.kind);
+      im.frustumCulled = false;             // they move about; whoever owns them hides them when they are all far away
+      if (p.kind === 'tint' && o.tints) o.tints.forEach((t, i) => im.setColorAt(i, C.set(t)));
+      return im;
+    });
+  }
+
+  set(i: number, m: THREE.Matrix4): void { for (const im of this.meshes) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } }
+  set visible(on: boolean) { for (const im of this.meshes) im.visible = on; }
+}
+const C = new THREE.Color();
+
+/** Two or more models that never move against each other as one: a single mesh for each material. */
+export function joinModels(props: Map<string, PropPart[]>, mats: SailMaterials, names: string[], cast = true): THREE.Group {
+  const g = new THREE.Group(), byKind = new Map<string, THREE.BufferGeometry[]>();
+  g.name = names.join('+');
+  for (const n of names) for (const p of props.get(n) ?? []) { let l = byKind.get(p.kind); if (!l) byKind.set(p.kind, l = []); l.push(p.lods[0]); }
+  for (const [kind, geos] of byKind) {
+    const mesh = new THREE.Mesh(geos.length > 1 ? mergeGeometries(geos) ?? geos[0] : geos[0], mats.get(kind));
+    mesh.castShadow = cast && (kind === 'rope' || !FINE.has(kind)); mesh.receiveShadow = !SHADOWLESS.has(kind);
     g.add(mesh);
   }
   return g;

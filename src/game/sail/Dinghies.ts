@@ -5,7 +5,7 @@ import type { Offer } from '../Interact';
 import { seat } from '../play/kit';
 import { Wake } from '../vehicles/fx';
 import { clamp, ease, wrap, type SailCtx } from './ctx';
-import { buildModel } from './materials';
+import { Many } from './materials';
 import { Sails, windDir } from './Sails';
 import type { Ship } from './Ship';
 
@@ -22,7 +22,7 @@ export const DINGHIES: DinghySpot[] = [
 ];
 
 interface Boat {
-  spot: DinghySpot; mesh: THREE.Group; boom: THREE.Group; rudder: THREE.Group; sails: Sails;
+  spot: DinghySpot; mesh: THREE.Group; boom: THREE.Object3D; rudder: THREE.Object3D; sails: Sails;
   x: number; y: number; z: number; yaw: number; pitch: number; roll: number; speed: number; turn: number; away: number;
 }
 
@@ -41,6 +41,7 @@ export function polar(off: number): number {
 export class Dinghies {
   readonly boats: Boat[] = [];
   on: Boat | null = null;
+  private hulls: Many; private booms: Many; private rudders: Many;
   private wake = new Wake();
   private wakeOf: Boat | null = null;
   private side = 1; private hike = 0; private said = false; private sprayIn = 0;
@@ -48,10 +49,14 @@ export class Dinghies {
   onLeave: () => void = () => {};
 
   constructor(private ctx: SailCtx, private ship: Ship) {
+    const n = DINGHIES.length;
+    this.hulls = new Many(ctx.props, ctx.mats, 'dinghy', n, { tints: DINGHIES.map((s) => s.hull) });
+    this.booms = new Many(ctx.props, ctx.mats, 'dinghy_boom', n); this.rudders = new Many(ctx.props, ctx.mats, 'dinghy_rudder', n, { cast: false });
+    ctx.group.add(...this.hulls.meshes, ...this.booms.meshes, ...this.rudders.meshes);
     for (const s of DINGHIES) {
-      const mesh = buildModel(ctx.props, ctx.mats, 'dinghy', true, s.hull);
+      const mesh = new THREE.Group();          // carries the sails; hull, boom and rudder are drawn for all boats together
       mesh.rotation.order = 'YXZ';
-      const boom = buildModel(ctx.props, ctx.mats, 'dinghy_boom'), rudder = buildModel(ctx.props, ctx.mats, 'dinghy_rudder');
+      const boom = new THREE.Object3D(), rudder = new THREE.Object3D();
       boom.position.set(0, 1.12, 0.93); rudder.position.set(0, 0.52, -2.3);
       const sails = new Sails([
         { kind: 'boom', corners: [[0, 5.72, 0.91], [0, 5.5, 0.34], [0, 1.2, -1.72], [0, 1.2, 0.88]], pivot: 0.98, depth: 0.34, delay: 0, cloths: 6 },
@@ -64,6 +69,7 @@ export class Dinghies {
       this.boats.push(b);
       this.float(b, 0, 1);
     }
+    this.boats.forEach((b, i) => this.show(b, i));
     ctx.group.add(this.wake.mesh);
   }
 
@@ -124,7 +130,8 @@ export class Dinghies {
     if (this.on && (pl.state !== 'pose' || !pl.poseLock)) { this.on = null; this.onLeave(); }
     windDir(W);
     const from = Math.atan2(-W.x, -W.z), cam = this.ctx.rig;
-    for (const b of this.boats) {
+    let close = Infinity;
+    for (const [i, b] of this.boats.entries()) {
       const ridden = b === this.on, ox = b.x, oy = b.y, oz = b.z, oyaw = b.yaw;
       let go = 0, steer = 0, hike = 0;
       if (ridden && input) {
@@ -162,7 +169,8 @@ export class Dinghies {
         b.away = gone && far > 110 ? b.away + dt : 0;
         if (b.away > 45) { b.x = b.spot.x; b.z = b.spot.z; b.yaw = b.spot.yaw; b.speed = b.turn = 0; b.away = 0; }
       }
-      if (far > 700 && !ridden) { b.mesh.visible = false; continue; }
+      close = Math.min(close, far);
+      if (far > 600 && !ridden) { b.mesh.visible = false; continue; }
       b.mesh.visible = true;
       if (ridden) this.hike = ease(this.hike, hike, 4, dt);
 
@@ -178,7 +186,14 @@ export class Dinghies {
       const press = Math.sin(Math.min(Math.abs(off), 2.4)) * Math.max(0, b.speed) / TOP;
       this.float(b, time, 1 - Math.exp(-dt * 4), -lee * press * (0.36 - 0.24 * (ridden ? this.hike : 0)) - b.turn * 0.06 * b.speed / TOP);
       if (ridden) cam.carry(b.x - ox, (b.y - oy) * 0.4, b.z - oz, wrap(b.yaw - oyaw));
+      if (far < 420 || ridden) this.show(b, i);
     }
+    this.hulls.visible = close < 420; this.booms.visible = close < 260; this.rudders.visible = close < 120;
+  }
+
+  private show(b: Boat, i: number): void {
+    b.mesh.updateMatrixWorld();
+    this.hulls.set(i, b.mesh.matrixWorld); this.booms.set(i, b.boom.matrixWorld); this.rudders.set(i, b.rudder.matrixWorld);
   }
 
   /** After the player has moved: sit them on the windward side, foam at the bow. */

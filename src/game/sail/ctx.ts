@@ -3,7 +3,6 @@ import type { AudioSystem } from '../../audio';
 import type { PropPart } from '../../core/Assets';
 import type { CameraRig } from '../../player/CameraRig';
 import type { Player } from '../../player/Player';
-import type { Anim } from '../../player/character/Animator';
 import type { World } from '../../world/World';
 import type { Store } from '../play/kit';
 import type { Synth } from '../play/Synth';
@@ -26,9 +25,6 @@ export interface SailCtx {
   hour: () => number;
   openMap: () => void;
 }
-
-/** Hands on a wheel or tiller; the closest pose there is when the character has none made for it. */
-export const helmPose = (p: Player): Anim => (p.character.duration('helm') > 0 ? 'helm' as Anim : 'push');
 
 export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const clamp = THREE.MathUtils.clamp;

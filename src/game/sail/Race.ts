@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Dinghies } from './Dinghies';
-import { buildModel } from './materials';
+import { Many } from './materials';
 import type { SailCtx } from './ctx';
 
 /** The round-the-buoys course west of the berth: out through the gate, four marks, back through the gate. */
@@ -8,7 +8,7 @@ const GATE: [number, number][] = [[4, 292], [-9, 306]];
 const MARKS: [number, number][] = [[-78, 336], [-150, 372], [-92, 420], [-48, 372]];
 const REACH = 13;
 
-interface Float { mesh: THREE.Group; x: number; z: number }
+interface Float { mesh: THREE.Object3D; x: number; z: number; many: Many; i: number }
 
 /** A race against the clock for the small boats. */
 export class Race {
@@ -21,11 +21,14 @@ export class Race {
   private side = 0;
 
   constructor(private ctx: SailCtx, private boats: Dinghies) {
-    const add = (name: string, x: number, z: number, tint: number) => { const mesh = buildModel(ctx.props, ctx.mats, name, true, tint); ctx.group.add(mesh); this.floats.push({ mesh, x, z }); };
-    for (const [x, z] of GATE) add('racemark', x, z, 0xe8742e);
-    for (const [x, z] of MARKS) add('racemark', x, z, 0xf2c230);
+    const add = (name: string, at: [number, number, number][]) => {
+      const many = new Many(ctx.props, ctx.mats, name, at.length, { cast: false, tints: at.map((a) => a[2]) });
+      ctx.group.add(...many.meshes);
+      at.forEach(([x, z], i) => this.floats.push({ mesh: new THREE.Object3D(), x, z, many, i }));
+    };
+    add('racemark', [...GATE.map(([x, z]): [number, number, number] => [x, z, 0xe8742e]), ...MARKS.map(([x, z]): [number, number, number] => [x, z, 0xf2c230])]);
     // the fairway from the berth to the open sea: red to port, green to starboard coming in
-    add('buoy', -100, 446, 0xc23b2e); add('buoy', -66, 392, 0x2f8f5b); add('buoy', 112, 356, 0xc23b2e); add('buoy', 78, 398, 0x2f8f5b);
+    add('buoy', [[-100, 446, 0xc23b2e], [-66, 392, 0x2f8f5b], [112, 356, 0xc23b2e], [78, 398, 0x2f8f5b]]);
     const g = new THREE.ConeGeometry(0.7, 1.5, 4); g.rotateX(Math.PI);
     this.arrow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd257, fog: false }));
     this.arrow.visible = false;
@@ -43,10 +46,15 @@ export class Race {
 
   update(dt: number, time: number): void {
     const { world, notify, synth, player, store } = this.ctx;
+    const seen = Math.hypot(player.pos.x + 40, player.pos.z - 360) < 480;
     for (const f of this.floats) {
+      f.many.visible = seen;
+      if (!seen) continue;
       const at = (x: number, z: number) => { const h = world.waterAt(x, z, time); return h < -1e8 ? 0 : h; };
       f.mesh.position.set(f.x, at(f.x, f.z), f.z);
       f.mesh.rotation.set((at(f.x, f.z + 1) - at(f.x, f.z - 1)) * 0.3 + Math.sin(time * 0.9 + f.x) * 0.04, 0, (at(f.x - 1, f.z) - at(f.x + 1, f.z)) * 0.3 + Math.cos(time * 0.8 + f.z) * 0.04);
+      f.mesh.updateMatrixWorld();
+      f.many.set(f.i, f.mesh.matrixWorld);
     }
     const b = this.boats.on;
     if (b) {

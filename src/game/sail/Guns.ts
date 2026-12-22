@@ -3,13 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Input } from '../../core/Input';
 import type { Offer } from '../Interact';
 import { mulberry, seat } from '../play/kit';
-import { clamp, ease, helmPose, wrap, type SailCtx } from './ctx';
-import { buildModel } from './materials';
+import { clamp, ease, wrap, type SailCtx } from './ctx';
+import { buildModel, Many } from './materials';
 import type { Ship } from './Ship';
 
 interface Gun { x: number; y: number; z: number; side: 1 | -1; main: boolean; recoil: number; load: number; yaw: number; pitch: number }
 interface Shot { mesh: THREE.Group; v: THREE.Vector3; live: boolean; age: number }
-interface Target { raft: THREE.Group; board: THREE.Group; x: number; z: number; down: number; tilt: number }
+interface Target { raft: THREE.Object3D; board: THREE.Object3D; x: number; z: number; down: number; tilt: number }
 
 const SPEED = 62, FALL = 9.8, RELOAD = 1.9, AXLE = 0.62;
 /** Rafts to shoot at, on the open side of the berth and clear of the ship's own way in and out. */
@@ -25,6 +25,7 @@ export class Guns {
   private barrel: { main: THREE.InstancedMesh[]; low: THREE.InstancedMesh[] };
   private shots: Shot[] = [];
   readonly targets: Target[] = [];
+  private rafts: Many; private boards: Many;
   private ring: THREE.Mesh;
   /** the gun the player is laying */
   manned: Gun | null = null;
@@ -47,11 +48,12 @@ export class Guns {
     this.lay();
     for (const im of [...this.carriage.main, ...this.carriage.low, ...this.barrel.main, ...this.barrel.low]) im.computeBoundingSphere();
     for (let i = 0; i < 6; i++) { const mesh = buildModel(ctx.props, ctx.mats, 'shot'); mesh.visible = false; ctx.group.add(mesh); this.shots.push({ mesh, v: new THREE.Vector3(), live: false, age: 0 }); }
+    this.rafts = new Many(ctx.props, ctx.mats, 'target', TARGETS.length, { cast: false }); this.boards = new Many(ctx.props, ctx.mats, 'target_board', TARGETS.length);
+    ctx.group.add(...this.rafts.meshes, ...this.boards.meshes);
     for (const [x, z] of TARGETS) {
-      const raft = buildModel(ctx.props, ctx.mats, 'target'), board = buildModel(ctx.props, ctx.mats, 'target_board');
+      const raft = new THREE.Object3D(), board = new THREE.Object3D();
       board.position.y = 0.42; raft.add(board); raft.position.set(x, 0, z);
       raft.rotation.order = 'YXZ';
-      ctx.group.add(raft);
       this.targets.push({ raft, board, x, z, down: 0, tilt: 0 });
     }
     const g = mergeGeometries([new THREE.RingGeometry(0.82, 1, 40), new THREE.CircleGeometry(0.13, 16), ...[0, 1, 2, 3].map((i) => new THREE.PlaneGeometry(0.1, 0.5).translate(0, 1.2, 0).rotateZ(i * Math.PI / 2))])!;
@@ -81,7 +83,7 @@ export class Guns {
 
   private man(g: Gun): void {
     const pl = this.ctx.player, face = this.ship.yaw + g.side * Math.PI / 2;
-    pl.startPose(helmPose(pl), { lock: true, yaw: face });
+    pl.startPose('gunner', { lock: true, yaw: face });
     if (pl.state !== 'pose') return;
     this.manned = g;
     this.ctx.rig.yaw = face + Math.PI; this.ctx.rig.pitch = 0.16;
@@ -128,7 +130,7 @@ export class Guns {
     if (g) {
       const yaw = clamp(wrap(rig.yaw + Math.PI - this.ship.yaw - g.side * Math.PI / 2), -0.6, 0.6), pitch = clamp(0.3 - rig.pitch, -0.09, 0.32);
       g.yaw = ease(g.yaw, yaw, 7, dt); g.pitch = ease(g.pitch, pitch, 7, dt);
-      const a = g.side * Math.PI / 2 + g.yaw, back = 1.5 + 0.24 * pl.character.height;
+      const a = g.side * Math.PI / 2 + g.yaw, back = 1.22 + kickOf(g);
       const p = this.ship.toWorld(g.x - Math.sin(a) * back, g.y, g.z - Math.cos(a) * back, V);
       seat(pl, p.x, p.y, p.z, this.ship.yaw + a);
       if (input && (input.hit('Space') || input.hit('Mouse0')) && g.load >= 1) this.fire(g);
@@ -176,13 +178,17 @@ export class Guns {
     }
 
     const at = (x: number, z: number) => { const h = world.waterAt(x, z, time); return h < -1e8 ? 0 : h; };
-    for (const t of this.targets) {
+    const seen = Math.hypot(pl.pos.x - TARGETS[0][0], pl.pos.z - TARGETS[0][1]) < 420;
+    this.rafts.visible = seen; this.boards.visible = seen;
+    if (seen) for (const [i, t] of this.targets.entries()) {
       if (t.down > 0) t.down -= dt;
       t.tilt = ease(t.tilt, t.down > 0 ? 1.46 : 0, t.down > 0 ? 7 : 1.6, dt);
       t.board.rotation.x = -t.tilt;
       const m = t.raft;
       m.position.set(t.x, at(t.x, t.z), t.z);
       m.rotation.set((at(t.x, t.z - 1.2) - at(t.x, t.z + 1.2)) * 0.35, Math.atan2(this.ship.pos.x - t.x, this.ship.pos.z - t.z), (at(t.x + 1.2, t.z) - at(t.x - 1.2, t.z)) * 0.35);
+      m.updateMatrixWorld();
+      this.rafts.set(i, m.matrixWorld); this.boards.set(i, t.board.matrixWorld);
     }
   }
 
@@ -201,7 +207,7 @@ export class Guns {
     let main = 0, low = 0;
     for (const g of this.guns) {
       const i = g.main ? main++ : low++, yaw = g.side * Math.PI / 2 + g.yaw;
-      const kick = g.recoil > 0 ? Math.sin(Math.min(1, (1 - g.recoil) * 14) * Math.PI / 2) * Math.min(1, g.recoil * 1.3) * 0.55 : 0;
+      const kick = kickOf(g);
       M.compose(P.set(g.x - Math.sin(yaw) * kick, g.y, g.z - Math.cos(yaw) * kick), Q.setFromEuler(E.set(0, yaw, 0, 'YXZ')), ONE);
       for (const im of g.main ? this.carriage.main : this.carriage.low) im.setMatrixAt(i, M);
       P.y += AXLE;
@@ -212,4 +218,6 @@ export class Guns {
   }
 }
 
+/** how far the gun has run back (metres); the gunner goes back with it */
+const kickOf = (g: Gun): number => (g.recoil > 0 ? Math.sin(Math.min(1, (1 - g.recoil) * 14) * Math.PI / 2) * Math.min(1, g.recoil * 1.3) * (g.main ? 0.4 : 0.55) : 0);
 const V = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);

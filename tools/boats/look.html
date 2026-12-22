@@ -4,6 +4,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { registerParts } from '/src/core/Assets.ts';
 import { G } from '/src/render/globals.ts';
 import { SailMaterials, buildModel, lampLight } from '/src/game/sail/materials.ts';
@@ -21,7 +22,7 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, n
 scene.add(sun, sun.target); sun.target.position.set(0, 6, 0); sun.position.y += 6;
 G.uSunDir.value.copy(sun.position).normalize(); G.uSunDisc.value.copy(G.uSunDir.value);
 const props = new Map();
-registerParts(props, await new GLTFLoader().loadAsync('/models/sail.glb'), false);
+registerParts(props, await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/sail.glb'), false);
 const mats = new SailMaterials('/');
 const root = new THREE.Group(); scene.add(root);
 const put = (name, x = 0, y = 0, z = 0, ry = 0) => { const g = buildModel(props, mats, name, true, '#' + (q.get('tint') || 'd9553f')); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
