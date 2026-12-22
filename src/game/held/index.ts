@@ -32,7 +32,7 @@ export async function loadHeld(loader: GLTFLoader, urls: string[]): Promise<void
 export function lightHeld(renderer: THREE.WebGLRenderer): void {
   if (!mats) return;
   const mirror = makeMirror(renderer);
-  for (const m of [mats.food, mats.gear, mats.pals, mats.water, mats.lens]) m.envMap = mirror;
+  for (const m of [mats.food, mats.gear, mats.pals, mats.finds, mats.water, mats.lens]) m.envMap = mirror;
 }
 
 interface Bendable { mesh: THREE.Mesh; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; rest: Float32Array; restNor: Float32Array }
