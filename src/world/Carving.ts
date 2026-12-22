@@ -25,9 +25,6 @@ export class Carving {
   add(i: Inscription): void { this.list.push(i); }
 
   mesh(): THREE.Mesh {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = SIZE;
-    const g = cv.getContext('2d')!;
     // equal inscriptions (both faces of the gate) share their piece of the picture
     const pieces = new Map<string, { i: Inscription; x: number; y: number; w: number; h: number }>();
     const key = (i: Inscription) => `${i.lines.join('|')}:${i.w}:${i.h}:${i.style}`;
@@ -37,11 +34,14 @@ export class Carving {
       if (pieces.has(key(i))) continue;
       const k = i.fine ?? 260, w = Math.ceil(i.w * k), h = Math.ceil(i.h * k);
       if (x + w + 2 > SIZE) { x = 0; y += row + 2; row = 0; }
-      if (y + h > SIZE) { console.warn('carving: no room for', i.lines); continue; }
+      if (y + h > SIZE * 2) { console.warn('carving: no room for', i.lines); continue; }
       pieces.set(key(i), { i, x, y, w, h });
       x += w + 2; row = Math.max(row, h);
     }
-    const draw = () => { g.clearRect(0, 0, SIZE, SIZE); for (const p of pieces.values()) this.write(g, p.i, p.x, p.y, p.w, p.h); };
+    const cv = document.createElement('canvas'), H = Math.ceil((y + row) / 64) * 64;      // as high as the writing needs
+    cv.width = SIZE; cv.height = H;
+    const g = cv.getContext('2d')!;
+    const draw = () => { g.clearRect(0, 0, SIZE, H); for (const p of pieces.values()) this.write(g, p.i, p.x, p.y, p.w, p.h); };
     draw();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -56,7 +56,7 @@ export class Carving {
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         pos.push(i.x + c * a * i.w / 2, i.y + b * i.h / 2, i.z - s * a * i.w / 2);
         nrm.push(s, 0, c);
-        uv.push((p.x + (a + 1) / 2 * p.w) / SIZE, 1 - (p.y + (1 - b) / 2 * p.h) / SIZE);
+        uv.push((p.x + (a + 1) / 2 * p.w) / SIZE, 1 - (p.y + (1 - b) / 2 * p.h) / H);
       }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }

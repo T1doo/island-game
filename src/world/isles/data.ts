@@ -1,3 +1,5 @@
+import type { IsleWay } from './ways';
+
 /** The islands off Crescent Bay as tools/terrain/isles.mjs wrote them. Heights are metres above the sea. */
 /** `x`: middle of the opening, `half`: half its width at the water */
 export interface IsleArch { x: number; half: number; origin: number[]; pos: Float32Array; index: Uint32Array }
@@ -17,7 +19,7 @@ export interface IsleData {
   map: { w: number; h: number; layers: Uint8Array[] };
   arch: IsleArch | null;
 }
-export interface Isles { isles: IsleData[]; veg: Record<string, number[]>; cell: number; tile: number; n: number }
+export interface Isles { isles: IsleData[]; /** the footpaths in stone, once applyIsles has planned them */ ways: IsleWay[]; veg: Record<string, number[]>; cell: number; tile: number; n: number }
 
 interface Head {
   isles: {
@@ -54,7 +56,7 @@ export function parseIsles(rgba: Uint8ClampedArray): Isles {
   const metres = (v: Uint16Array) => { const f = new Float32Array(v.length); for (let k = 0; k < f.length; k++) f[k] = v[k] / 400 - 60; return f; };
   const n = Math.round(head.tile / head.base * head.sub) + 1;
   return {
-    veg: head.veg, cell: head.base / head.sub, tile: head.tile, n,
+    veg: head.veg, ways: [], cell: head.base / head.sub, tile: head.tile, n,
     isles: head.isles.map((i) => {
       const { w, h, at } = i.coarse, a = i.arch;
       let arch: IsleArch | null = null;

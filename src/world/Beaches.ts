@@ -329,9 +329,6 @@ export class Beaches {
     this.dig(62.5, 537.4); this.dig(20.6, 538.6);
     this.log(-94.6, 521.6, N - 0.3); this.dig(-109, 520.4);
     this.tiki(212.4, 527.4, 0.4); this.dig(219.5, 526.6);
-    // on the summit of the big one, beside the telescope (Game.ts)
-    this.put('logBench', 56, 579.2, N, { solid: 'low', far: 120 }, 1.4);
-    for (const s of [-0.4, 0.4]) this.rest(56 + s, 579.2, 0.45, N, 'chair', '坐下看海湾', 1.1);
   }
 
   // ------------------------------------------------------------------

@@ -301,6 +301,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
+    this.isles.lay(this.route.trail);                        // its paths in the same stone
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
@@ -309,6 +310,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -406,8 +408,8 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
-    { const [x, y, z] = this.isles.at.gate.spots.top, sp = this.world.meta.landmarks.spawn, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
-      this.places.telescope(x + 1.1, z - 1.2, Math.atan2(dx, dz), Math.atan2(y - 3, Math.hypot(dx, dz)), '石门岛'); }
+    { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
+      this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(t.y - 1.5, Math.hypot(dx, dz)), '石门岛', t.y); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
       const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);

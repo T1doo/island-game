@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { type Hull, hullOf } from '../Hull';
 import type { SolidShape } from '../Solids';
+import type { Arm } from '../Signposts';
+import type { Trail } from '../Trail';
 import type { World } from '../World';
 import type { IsleArch, IsleData } from './data';
+
+/** What an arm of a signpost is painted that points to the water (see Signposts.ts). */
+const SEA = 0x27788a;
 
 /** An island as upright columns of stone, for whoever only needs to know what stands in the way of a view: x, z, radius. */
 export const ISLE_COLUMNS: number[][] = [
@@ -14,14 +19,19 @@ export const ISLE_COLUMNS: number[][] = [
 /**
  * What the islands off Crescent Bay have besides ground and plants: the stone arch over the passage, drawn with the
  * material of the ground so that it grows out of it, and solid as it is drawn. Its piers are rock to climb on; what hangs
- * over the water is a hull; the way across is a walkway (World.addDeck).
+ * over the water is a hull. The paths are laid in the stone of the summit trail and furnished like it (`lay`).
  */
 export class Isles {
   readonly group = new THREE.Group();
   /** The islands by id (gate, horns, skerry): their footpaths, and the places on them. */
   readonly at: Record<string, Pick<IsleData, 'paths' | 'spots'>> = {};
 
-  constructor(world: World, assets: GameAssets, ground: THREE.Material) {
+  /** The terrace on the summit of the big island: its middle, and the way it runs. */
+  readonly terrace = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** Signposts to set up: where, at what height, and their arms. */
+  readonly signs: { id: string; x: number; y: number; z: number; arms: Arm[] }[] = [];
+
+  constructor(private world: World, private assets: GameAssets, ground: THREE.Material) {
     for (const { id, paths, spots } of assets.isles.isles) this.at[id] = { paths, spots };
     for (const isle of assets.isles.isles) {
       if (!isle.arch) continue;
@@ -35,9 +45,61 @@ export class Isles {
         world.addSolid(piers(hull, isle.arch.x - cx, isle.arch.half), cx, 0, cz, 0, 1);
         world.addHull('isleArch', hull, cx, 0, cz, 0);
       }
-      const way = isle.paths.find((p) => p.id === 'arch')!.pts.filter(([x]) => x > ox && x < ox + 2 * (cx - ox));
-      for (let k = 0; k + 1 < way.length; k++) { const a = way[k], b = way[k + 1]; world.addDeck(a[0], a[2], a[1] + 0.02, b[0], b[2], b[1] + 0.02, 1.1, undefined, undefined, 0.15, 0.15); }
     }
+  }
+
+  /** The footpaths in stone, with railings, carved boulders, lanterns, benches and places for the signposts. Before the plants. */
+  lay(trail: Trail): void {
+    const ways = this.assets.isles.ways, side = trail.side, w = this.world, way = (id: string) => ways.find((p) => p.id === id)!;
+    const main = way('main'), top = way('top'), S = main.stations, T = top.stations, fork = main.places.landing, home = w.meta.landmarks.spawn;
+    for (const o of ways) {
+      const joins = o === main ? [[T[0].x, T[0].z, 2.3]] : [];
+      trail.lay(o.stations, o.ground, o.bridge, joins, o === top);
+    }
+    /** a point beside station `i`: `l` metres to the right of it, `f` metres on */
+    const at = (P: typeof S, i: number, l: number, f = 0): { x: number; y: number; z: number } => { const s = P[i]; return { x: s.x - s.dz * l + s.dx * f, y: s.y, z: s.z + s.dx * l + s.dz * f }; };
+    const facing = (s: { dx: number; dz: number }): number => Math.atan2(-s.dx, -s.dz);
+
+    // the foot of the path on the beach
+    for (const k of [-1, 1]) { const p = at(S, 0, k * (S[0].half + 0.45), 0.6); side.lantern(p.x, w.terrainAt(p.x, p.z) - 0.03, p.z, facing(S[0])); }
+    side.boulder(S, 1.5, 11, 'A', '石门岛');
+    // the landing on the saddle, where the way over the arch and the way to the summit part
+    const part = S[fork], free = (T[0].z - part.z) * part.dx - (T[0].x - part.x) * part.dz > 0 ? -1 : 1, edge = (part.half - 0.46) * free;
+    { const p = at(S, fork, edge, 0.95); side.lantern(p.x, part.y, p.z, facing(part)); }
+    side.boulder(S, S[fork].dist + 3, S[main.bridge![0]].dist, 'B', '凌波');
+    side.boulder(T, 6, 42, 'A', '海天一色');
+    // half-way up, on the level stretch in the valley: a bench with the bay in view
+    for (let i = 24, done = false; i < fork - 8 && !done; i++) for (const sd of [1, -1]) {
+      if (done || Math.abs(S[i + 1].y - S[i - 1].y) > 0.24) continue;
+      const p = side.stand(i, sd, 0.62, 0.42, false, S);
+      if (p && Math.cos(p.yaw - Math.atan2(home.x - p.x, home.z - p.z)) > 0.3) { side.bench(p.x, Math.max(p.y, w.terrainAt(p.x, p.z)) - 0.02, p.z, p.yaw); done = true; }
+    }
+    // the terrace on the summit
+    const c = T[top.places.terrace], bay = Math.atan2(home.x - c.x, home.z - c.z), t = this.terrace;
+    t.x = c.x; t.y = c.y; t.z = c.z; t.yaw = bay;
+    side.bench(c.x - Math.sin(bay) * 1.25, c.y, c.z - Math.cos(bay) * 1.25, bay);
+    { const p = at(T, top.places.terrace, 0, -2.2), k = T[top.places.terrace - 2]; side.lantern(p.x - k.dz * 1.3, c.y, p.z + k.dx * 1.3, facing(k)); }
+    // the horned island, and the reef with its palms
+    const H = way('horn').stations;
+    side.boulder(H, 0, 9, 'A', '双角岛');
+    for (const k of [-1, 1]) { const p = at(H, 0, k * (H[0].half + 0.45), 0.6); side.lantern(p.x, w.terrainAt(p.x, p.z) - 0.03, p.z, facing(H[0])); }
+    { const x = 207.6, z = 529.4; side.rock('A', '椰影礁', x, w.terrainAt(x, z) - 0.16, z, Math.PI + 0.35); }
+
+    // signposts: at the beach and on the landing
+    const towards = (P: typeof S, i: number): [number, number] => [P[i].x, P[i].z], length = (P: typeof S) => P[P.length - 1].dist, far = (m: number) => `${Math.round(m / 10) * 10} 米`;
+    const post = (id: string, P: typeof S, i: number, arms: Arm[]) => {
+      for (const off of [0.75, 1.1, 1.5]) for (const k of [1, -1]) for (const j of [i, i + 1, i - 1, i + 2, i - 2, i + 3, i + 4]) {
+        const s = P[j]; if (!s) continue;
+        const p = at(P, j, k * (s.half + off)), y = w.terrainAt(p.x, p.z);
+        if (Math.abs(y - s.y) > 0.6 || !side.free(p.x, p.z, 0.45) || ways.some((o) => o.stations.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.half + 0.35))) continue;
+        side.take(p.x, p.z, 0.4);
+        this.signs.push({ id, x: p.x, y, z: p.z, arms });
+        return;
+      }
+      if (import.meta.env.DEV) console.info('[isles] no place for the signpost', id);
+    };
+    post('gateBeach', S, 3, [{ text: '望台', sub: far(S[fork].dist + length(T)), towards: towards(S, 11) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist), towards: towards(S, 11) }, { text: '月牙湾', sub: '隔海相望', towards: [home.x, home.z], tint: SEA }]);
+    this.signs.push({ id: 'gateFork', ...at(S, fork, edge, -0.95), arms: [{ text: '望台', sub: far(length(T)), towards: towards(T, 7) }, { text: '石拱门', sub: far(S[main.bridge![0]].dist - S[fork].dist), towards: towards(S, fork + 7) }, { text: '沙滩', sub: far(S[fork].dist), towards: towards(S, fork - 6), tint: SEA }] });
   }
 }
 

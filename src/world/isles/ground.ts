@@ -1,5 +1,6 @@
 import type { GameAssets } from '../../core/Assets';
 import type { IsleSquare } from './data';
+import { planWays } from './ways';
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -75,6 +76,15 @@ export function applyIsles(assets: GameAssets): void {
       if (s.h[k] < -2 && y > s.h[k]) s.h[k] = y;                   // a reef that was there before
       if (edge <= 8) s.h[k] += (y - s.h[k]) * (1 - edge / 8);      // no step where the fine ground ends
     }
+  }
+  // ---- the footpaths are laid in stone; beside the kerb the bare earth of the old ones gives way to grass
+  {
+    const ways = (assets.isles.ways = planWays(assets, fine)), near = new Map<number, number>();
+    for (const { stations } of ways) for (const s of stations) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) {
+      const p = Math.floor((s.x + half) / px) + a, q = Math.floor((s.z + half) / px) + b, d = Math.hypot((p + 0.5) * px - half - s.x, (q + 0.5) * px - half - s.z) - s.half, key = q * m + p;
+      if (d < (near.get(key) ?? 5)) near.set(key, d);
+    }
+    for (const [key, d] of near) { const o = key * 4; if (d < 0.2) { if (sp[o] < 128) sp[o + 1] = Math.max(sp[o + 1], 235); } else if (d > 1) sp[o + 1] *= 0.4; }
   }
   // The water's edge is drawn from the coarse grid: there it takes the lowest ground nearby, so that the sea always reaches
   // the rock and is cut off by it, instead of ending in a gap before it.

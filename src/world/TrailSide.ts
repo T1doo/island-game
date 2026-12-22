@@ -1,6 +1,6 @@
 import type { PlaceOptions } from './Dressing';
 import { Carving } from './Carving';
-import type { RoutePlan } from './routePlan';
+import type { RoutePlan, Station } from './routePlan';
 import type { World } from './World';
 import type { LampSpot } from './LampGlow';
 
@@ -51,10 +51,10 @@ export class TrailSide {
   /**
    * A spot beside station `i` on side `sd` (1 = right), `off` metres beyond the kerb, for something that needs `r`
    * metres of ground around it. Null where the slope leaves no room or something stands there. `pier`: a stone footing
-   * may carry it where the ground lies lower than the path.
+   * may carry it where the ground lies lower than the path. `S`: another path than the trail.
    */
-  stand(i: number, sd: number, off: number, r: number, pier = true): Stand | null {
-    const S = this.plan.stations, s = S[i], w = this.world;
+  stand(i: number, sd: number, off: number, r: number, pier = true, S = this.plan.stations): Stand | null {
+    const s = S[i], w = this.world;
     if (!s?.half) return null;
     const l = (s.half + off) * sd, x = s.x - s.dz * l, z = s.z + s.dx * l;
     let hi = -Infinity, lo = Infinity;
@@ -75,8 +75,7 @@ export class TrailSide {
     const f = this.plan.stations[this.plan.gate - 3];
     for (const k of [-1, 1]) {
       const l = (f.half - 0.48) * k, x = f.x - f.dz * l, z = f.z + f.dx * l;
-      this.put('stoneLantern', x, z, yaw, { y: f.y, solid: 'tall', far: 240 }, 0.4);
-      this.lamps.push({ x, y: f.y + 1.0, z, r: 5.5, color: [0.85, 0.5, 0.28], halo: 0.6, floor: f.y });
+      this.lantern(x, f.y, z, yaw);
     }
     for (const k of [-1, 1]) this.lamps.push({ x: s.x + s.dx * k * 1.5, y: s.y + 2.6, z: s.z + s.dz * k * 1.5, r: 3.6, color: [0.8, 0.56, 0.36], halo: 0, floor: s.y });
     const c = this.carving, [py, pz, pw, ph] = GATE.plaque, [cy, cz, cw, ch] = GATE.couplet;
@@ -90,36 +89,41 @@ export class TrailSide {
   }
 
   // ------------------------------------------------------------------ boulders with carved words
-  private words(): void {
-    const S = this.plan.stations, w = this.world;
-    for (const [from, to, shape, text] of WORDS) {
-      const wide = shape === 'A' ? 1.15 : 0.75;
-      let best: { x: number; y: number; z: number; yaw: number } | null = null, cost = Infinity;
-      for (let i = 0; i < S.length; i++) {
-        const s = S[i];
-        if (s.dist < from || s.dist > to || !s.half) continue;
-        for (const sd of [1, -1]) for (const off of [wide + 0.35, wide + 1]) {
-          const l = (s.half + off) * sd, x = s.x - s.dz * l, z = s.z + s.dx * l;
-          if (!this.free(x, z, wide)) continue;
-          let hi = -Infinity, lo = Infinity;
-          for (let a = 0; a < 8; a++) { const h = w.terrainAt(x + Math.cos(a * 0.785) * wide * 0.8, z + Math.sin(a * 0.785) * wide * 0.8); hi = Math.max(hi, h); lo = Math.min(lo, h); }
-          if (S.some((o, k) => Math.abs(k - i) > 4 && Math.hypot(o.x - x, o.z - z) < (o.half || 0.9) + wide)) continue;
-          // turned to the path, and a little towards whoever comes up
-          const tx = s.dz * sd * 0.8 - s.dx * 0.5, tz = -s.dx * sd * 0.8 - s.dz * 0.5;
-          const c = (hi - lo) + Math.max(0, s.y - 0.9 - lo) * 3 + Math.max(0, lo - s.y - 0.7) * 2 + off * 0.1;
-          if (c < cost) { cost = c; best = { x, z, y: lo * 0.6 + hi * 0.4 - 0.14, yaw: Math.atan2(tx, tz) }; }
-        }
+  private words(): void { for (const [from, to, shape, text] of WORDS) this.boulder(this.plan.stations, from, to, shape, text); }
+
+  /** A boulder with `text` carved in it, at the best place beside the path `S` between `from` and `to` metres. */
+  boulder(S: Station[], from: number, to: number, shape: 'A' | 'B', text: string): void {
+    const w = this.world, wide = shape === 'A' ? 1.15 : 0.75;
+    let best: { x: number; y: number; z: number; yaw: number } | null = null, cost = Infinity;
+    for (let i = 0; i < S.length; i++) {
+      const s = S[i];
+      if (s.dist < from || s.dist > to || !s.half) continue;
+      for (const sd of [1, -1]) for (const off of [wide + 0.35, wide + 1]) {
+        const l = (s.half + off) * sd, x = s.x - s.dz * l, z = s.z + s.dx * l;
+        if (!this.free(x, z, wide)) continue;
+        let hi = -Infinity, lo = Infinity;
+        for (let a = 0; a < 8; a++) { const h = w.terrainAt(x + Math.cos(a * 0.785) * wide * 0.8, z + Math.sin(a * 0.785) * wide * 0.8); hi = Math.max(hi, h); lo = Math.min(lo, h); }
+        if (S.some((o, k) => Math.abs(k - i) > 4 && Math.hypot(o.x - x, o.z - z) < (o.half || 0.9) + wide)) continue;
+        // turned to the path, and a little towards whoever comes up
+        const tx = s.dz * sd * 0.8 - s.dx * 0.5, tz = -s.dx * sd * 0.8 - s.dz * 0.5;
+        const c = (hi - lo) + Math.max(0, s.y - 0.9 - lo) * 3 + Math.max(0, lo - s.y - 0.7) * 2 + off * 0.1;
+        if (c < cost) { cost = c; best = { x, z, y: lo * 0.6 + hi * 0.4 - 0.14, yaw: Math.atan2(tx, tz) }; }
       }
-      if (!best || cost > 1.6) { if (import.meta.env.DEV) console.info('[trail] no place for', text, cost.toFixed(2)); continue; }
-      const { x, y, z, yaw } = best;
-      this.put(shape === 'A' ? 'wordRockA' : 'wordRockB', x, z, yaw, { y, solid: 'low', far: 260 }, wide + 0.2);
-      const n = [...text].length, out = shape === 'A' ? 0.632 : 0.57;
-      const f = { x: x + Math.sin(yaw) * out, z: z + Math.cos(yaw) * out, yaw, style: 'cut' as const, fine: 190 };
-      if (shape === 'A') this.carving.add({ lines: [text], ...f, y: y + 0.72, w: n > 2 ? 1.5 : 1.2, h: n > 2 ? 0.46 : 0.62 });
-      else this.carving.add({ lines: [text], tall: true, ...f, y: y + 1.02, w: 0.62, h: 1.2 });
-      // the ground before the writing stays open
-      w.keepClear(x + Math.sin(yaw) * 1.4, z + Math.cos(yaw) * 1.4, 1.2);
     }
+    if (!best || cost > 1.6) { if (import.meta.env.DEV) console.info('[trail] no place for', text, cost.toFixed(2)); return; }
+    this.rock(shape, text, best.x, best.y, best.z, best.yaw);
+  }
+
+  /** The boulder itself, standing at `y`, its writing towards `yaw`. */
+  rock(shape: 'A' | 'B', text: string, x: number, y: number, z: number, yaw: number): void {
+    const wide = shape === 'A' ? 1.15 : 0.75;
+    this.put(shape === 'A' ? 'wordRockA' : 'wordRockB', x, z, yaw, { y, solid: 'low', far: 260 }, wide + 0.2);
+    const n = [...text].length, out = shape === 'A' ? 0.632 : 0.57;
+    const f = { x: x + Math.sin(yaw) * out, z: z + Math.cos(yaw) * out, yaw, style: 'cut' as const, fine: 190 };
+    if (shape === 'A') this.carving.add({ lines: [text], ...f, y: y + 0.72, w: n > 2 ? 1.5 : 1.2, h: n > 2 ? 0.46 : 0.62 });
+    else this.carving.add({ lines: [text], tall: true, ...f, y: y + 1.02, w: 0.62, h: 1.2 });
+    // the ground before the writing stays open
+    this.world.keepClear(x + Math.sin(yaw) * 1.4, z + Math.cos(yaw) * 1.4, 1.2);
   }
 
   // ------------------------------------------------------------------ distance stones, one every hundred metres
@@ -162,9 +166,20 @@ export class TrailSide {
       }
       if (!best) continue;
       const y = Math.max(best.y, w.terrainAt(best.x, best.z)) - 0.02;
-      this.put('stoneBench', best.x, best.z, best.yaw, { y, solid: 'low', far: 170 }, 1);
-      for (const k of [-0.4, 0.4]) this.seats.push({ x: best.x + s.dx * k, y: y + 0.46, z: best.z + s.dz * k, yaw: best.yaw });
+      this.bench(best.x, y, best.z, best.yaw);
       last = s.dist;
     }
+  }
+
+  /** A stone bench for two at the height `y`, looking along `yaw`. */
+  bench(x: number, y: number, z: number, yaw: number): void {
+    this.put('stoneBench', x, z, yaw, { y, solid: 'low', far: 170 }, 1);
+    for (const k of [-0.4, 0.4]) this.seats.push({ x: x + Math.cos(yaw) * k, y: y + 0.46, z: z - Math.sin(yaw) * k, yaw });
+  }
+
+  /** A stone lantern standing at `y`, lit at night. */
+  lantern(x: number, y: number, z: number, yaw: number): void {
+    this.put('stoneLantern', x, z, yaw, { y, solid: 'tall', far: 240 }, 0.4);
+    this.lamps.push({ x, y: y + 1.0, z, r: 5.5, color: [0.85, 0.5, 0.28], halo: 0.6, floor: y });
   }
 }
