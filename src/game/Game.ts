@@ -427,8 +427,10 @@ export class Game {
       crackle.active = false;
       this.campfire.onChange = (lit) => {
         crackle.active = lit;
-        if (lit) { this.audio.play('match', { volume: 0.7 }); setTimeout(() => this.audio.play('whoosh', { volume: 0.4, rate: 1.1 }), 450); this.hud.notify('火生起来了'); }
-        else { this.audio.play('whoosh', { volume: 0.45, rate: 0.6 }); this.hud.notify('火熄了'); }
+        // it also lights itself at dusk: heard from where it is, and only worth a word when the player is there
+        const from = (name: ShotName, volume: number, rate: number) => this.audio.playAt(name, f.x, f.y + 0.4, f.z, volume, 4, 35, rate);
+        if (lit) { from('match', 0.7, 1); setTimeout(() => from('whoosh', 0.4, 1.1), 450); } else from('whoosh', 0.45, 0.6);
+        if (Math.hypot(this.player.pos.x - f.x, this.player.pos.z - f.z) < 20) this.hud.notify(lit ? '火生起来了' : '火熄了');
       };
     }
     this.gear.onSound = (name) => {

@@ -16,6 +16,7 @@ async function open(viewport, query) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
   page.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText ?? '')) errors.push('REQFAIL ' + r.url()); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto(`${URL0}?auto=1&manual=1&dpr=0.3&${query}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
   await page.evaluate(() => {
@@ -48,12 +49,14 @@ const NEW = ['creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'tre
 {
   const page = await open({ width: 640, height: 360, deviceScaleFactor: 1 }, '');
   await step(page, 30); await sleep(500);
-  const table = await page.evaluate(async () => (await import('/src/audio/sounds.gen.ts').catch(() => null))?.SHOTS ?? null);
+  // how many takes each effect has, from the generated table (read from disk: a built game does not serve the source)
+  const source = fs.readFileSync(new URL('../../src/audio/sounds.gen.ts', import.meta.url), 'utf8');
+  const table = Object.fromEntries([...source.slice(source.indexOf('SHOTS')).split('}')[0].matchAll(/^\s+(\w+): (\d+),/gm)].map((m) => [m[1], +m[2]]));
   // every take of every new effect: the file is there, decodes, and comes out of the speakers
   const quiet = [];
   for (const name of NEW) {
-    const takes = table ? table[name] : 1;
-    if (table) check(`${name} is in the table`, takes > 0, `${takes} takes`);
+    const takes = table[name];
+    check(`${name} is in the table`, takes > 0, `${takes} takes`);
     let low = 0;
     for (let v = 0; v < (takes || 1); v++) {
       await page.evaluate((name, v) => window.__game.audio.play(name, { volume: 1, variant: v }), name, v);
