@@ -49,11 +49,13 @@ const HANDS: Record<string, Hands> = {
   fly: { at: [0, 0.13, 0.5], by: [0.95, 0.52, 0.3], follow: 0.55, flat: true },
 };
 /** How far the eyes keep back from what the hands hold on to. */
-const AT_WHEEL: Record<string, number> = { steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
+const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
-const LOOK_AT: Record<string, number> = { crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
+const LOOK_AT: Record<string, number> = { bellPullL: 0.4, bellPullR: 0.4, drumming: 0.85, cranking: 0.45, ropeRing: -0.05, brush: -0.1, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
+/** Movements whose hands are off to one side: how far the eyes turn from straight ahead (radians, positive to the left). */
+const LOOK_ASIDE: Record<string, number> = { bellPullL: 0.5, bellPullR: -0.5 };
 
 /**
  * The view through the character's own eyes. The body stays in the picture (arms, legs, whatever is held, all moving
@@ -141,7 +143,7 @@ export class FirstPerson {
     else if (free) {
       if (Math.abs(wrap(p.yaw - this.faced)) > 0.35) this.turnTo(p.yaw + Math.PI, null);        // something had the body face it (a chest, the bar): look there too
     } else if (!this.carried && (p.state === 'wall' || p.state === 'tree')) rig.yaw += turned * 0.85;          // round a trunk, along a cliff that curves
-    if (p.anim !== this.wasAnim) { this.wasAnim = p.anim; const at = LOOK_AT[p.anim]; if (at !== undefined) this.turnTo(null, at, 4); }
+    if (p.anim !== this.wasAnim) { this.wasAnim = p.anim; const at = LOOK_AT[p.anim]; const aside = LOOK_ASIDE[p.anim]; if (at !== undefined) this.turnTo(aside === undefined ? this.guide?.yaw ?? null : p.yaw + Math.PI + aside, at, 4); }
     if (this.task !== this.wasTask) { this.wasTask = this.task; if (this.task) this.turnTo(null, this.task === 'ball' ? 0.5 : 0.1, 5); }
     this.wasState = p.state; this.wasPose = pose; this.bodyYaw = p.yaw;
 

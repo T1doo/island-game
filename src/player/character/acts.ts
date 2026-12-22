@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BodyPose, Foot, Grip, Hips, Key, Limb, PoseRig, V3 } from './poses';
+import { mirrorPose, type BodyPose, type Foot, type Grip, type Hips, type Key, type Limb, type PoseRig, type V3 } from './poses';
 
 /**
  * Clips for things done with the hands: eating, drinking, fishing, driving a piton, hanging in a harness, the paraglider.
@@ -15,6 +15,24 @@ export const PALM = { off: 0.024, along: 0.078 };
 export const NUT_R = 0.085;
 /** The banana in the fist: how far above it the first, second and third bite are taken, and the hinge of the peel. */
 export const BANANA = { bites: [0.144, 0.1155, 0.084], hinge: 0.05, strip: 0.1, radius: 0.02 };
+
+/**
+ * Ringing the big bell: the ringer stands beside the hanging log, facing the bell, and holds the rope tied under it.
+ * Metres, from the ringer's feet: how far to the side and ahead the rope is tied and how high, how far down it the hands hold,
+ * how far the log is drawn back and how far it flies to the bell. Seconds: hands on the rope, drawn back, let fly, the stroke.
+ */
+export const BELL = { side: 0.4, ahead: 0.46, knot: 1.44, upper: 0.3, lower: 0.415, drawn: 0.32, reach: 0.565, arm: 1.2, grab: 0.35, back: 1.05, go: 1.17, strike: 1.6, length: 3.3 };
+/** Where the log is at `t`, held by the ringer: metres back from its place at rest (towards the bell: negative). */
+export function bellLogAt(t: number): number {
+  const B = BELL, s = (x: number) => x * x * (3 - 2 * x);
+  if (t < B.grab) return 0;
+  if (t < B.back) return B.drawn * s((t - B.grab) / (B.back - B.grab));
+  if (t < B.go) return B.drawn;
+  return B.drawn - (B.drawn + B.reach) * Math.min(1, (t - B.go) / (B.strike - B.go)) ** 1.8;
+}
+
+/** How far the log rises on its ropes at that place: less than a true circle, so that it meets the boss of the bell. */
+export const bellRise = (d: number): number => 0.4 * (BELL.arm - Math.sqrt(BELL.arm ** 2 - d * d));
 
 /** Clips are keyed in the model's own units, a little larger than metres (see SCALE in Avatar.ts): things of a real size are this much bigger in them. */
 const U = 1 / 0.94;
@@ -285,6 +303,49 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     const O = ACT_CUES.glideOpen.length;
     clip('glideOpen', [[0, sit({ pitch: 0.1 }, [0.1, 0, 0], [-0.1, 0, 0], land(0), 0.42, 0.42, 0.12)], [0.2, sit({ pitch: 0.0, dy: -0.03 }, [-0.05, 0, 0], [-0.35, 0, 0], land(1), -0.08, -0.08, 0.06)],
       [0.5, sit({ pitch: -0.42, dy: 0.05 }, [0.26, 0, 0], [-0.2, 0, 0], legs(0.05, 0.9), -0.1, -0.1)], [0.85, sit({ pitch: -0.2, dy: -0.02 }, [0.16, 0, 0], [-0.1, 0, 0], legs(-0.2, -0.05), 0.02, 0.02)], [O, sit({ pitch: -0.3 }, [0.2, 0, 0], [0.12, 0, 0], legs(-0.05, 0.25), 0.05, 0.05)]]);
+  }
+
+  // ================================================================ playthings
+  {
+    // The bell. The rope hangs on the ringer's left (`bellPullR`: on the right). `lag`: how far the hands trail the log, as the rope's slant.
+    const B = BELL, hands = (d: number, lag: number): [Grip, Grip] => {
+      const y = B.knot + bellRise(d), z = B.ahead - d, up: V3 = [0, Math.cos(lag), Math.sin(lag)];
+      const at = (r: number): V3 => [B.side * U, (y - r * up[1]) * U, (z - r * up[2]) * U];
+      return [{ at: at(B.upper), stick: up, knuckles: [-0.35, 0, 1], bend: [0.75, -0.6, -0.3], curl: 0.88 }, { at: at(B.lower), stick: up, knuckles: [0.45, 0, 1], bend: [-0.75, -0.55, 0.55], curl: 0.88 }];
+    };
+    const ring = (h: Hips, l: Foot, r: Foot, spine: V3, head: V3, d: number, lag: number): BodyPose => pose({ ...rig.stance(h, l, r), spine, head }, ...hands(d, lag));
+    const mid = (B.go + B.strike) / 2 + 0.03, easy = (z: number, look: number): BodyPose => ({ ...stand({ z, yaw: 0.05 }, { z: 0.06 + z, out: 0.2 }, { z: -0.08 + z * 0.4, out: 0.25 }), spine: [0.02, 0.05, 0], head: [look, 0.05, 0], armL: relaxed(1), armR: relaxed(-1) });
+    const keys: [number, BodyPose][] = [
+      [0, { ...stand(), spine: [0.02, 0, 0], head: [-0.1, 0.1, 0], armL: relaxed(1), armR: relaxed(-1) }],
+      [B.grab, ring({ dy: -0.01, z: 0.02, yaw: 0.42 }, { z: 0.08, out: 0.2 }, { z: -0.1, out: 0.3 }, [0.06, 0.38, 0], [-0.14, -0.55, 0], 0, 0.12)],
+      [0.7, ring({ dy: -0.045, z: -0.09, yaw: 0.48, pitch: -0.04 }, { z: 0.12, out: 0.2 }, { z: -0.24, y: 0.05, out: 0.45 }, [-0.02, 0.4, 0], [-0.04, -0.62, 0], bellLogAt(0.7), 0.45)],
+      [B.back, ring({ dy: -0.1, z: -0.22, yaw: 0.52, pitch: -0.1 }, { z: 0.14, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.42, 0], [0.04, -0.68, 0], B.drawn, 0.75)],
+      [B.go, ring({ dy: -0.115, z: -0.23, yaw: 0.52, pitch: -0.1 }, { z: 0.14, heel: 0.1, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.42, 0], [0.04, -0.68, 0], B.drawn, 0.76)],
+      [mid, ring({ dy: -0.08, z: 0.06, yaw: 0.42, pitch: 0.06 }, { z: 0.34, y: 0.09, out: 0.12 }, { z: -0.34, heel: 0.25, out: 0.4 }, [0.1, 0.36, 0], [-0.12, -0.52, 0], bellLogAt(mid), 0.7)],
+      [B.strike, ring({ dy: -0.12, z: 0.26, yaw: 0.3, pitch: 0.12 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }, [0.2, 0.28, 0], [-0.26, -0.42, 0], -B.reach, 0.5)],
+      [B.strike + 0.22, pose({ ...rig.stance({ dy: -0.12, z: 0.27, yaw: 0.2, pitch: 0.1 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }), spine: [0.16, 0.18, 0], head: [-0.3, -0.25, 0],
+        armL: { upper: [0.35, -0.5, 0.8], lower: [0.1, -0.2, 1], end: [0, -0.1, 1], grip: 0.15 }, armR: { upper: [-0.1, -0.65, 0.75], lower: [0.15, -0.35, 1], end: [0.1, -0.3, 1], grip: 0.15 } })],
+      [2.3, { ...rig.stance({ dy: -0.05, z: 0.2, pitch: 0.04 }, { z: 0.34, y: 0.04, out: 0.15 }, { z: -0.2, heel: 0.2, out: 0.3 }), spine: [0.05, 0, 0], head: [-0.24, 0.02, 0], armL: relaxed(1), armR: relaxed(-1) }],
+      [2.75, easy(0.05, -0.24)], [B.length, easy(0, -0.16)],
+    ];
+    clip('bellPullL', keys);
+    clip('bellPullR', keys.map(([t, p]) => [t, mirrorPose(p)]));
+
+    // Standing at something with both hands up in front (the drums, the crank of a well): the hands themselves are led by the code.
+    const front = (dy: number, lean: number, nod: number, y: number, z: number, curl: number): BodyPose => {
+      const arm = (s: number): Limb => ({ upper: [0.3 * s, -0.8, 0.35], lower: [-0.05 * s, 0.1, 1], end: [-0.05 * s, -0.1, 1], palm: [0, -1, 0], grip: curl });
+      return rig.reach({ ...rig.stance({ dy, pitch: lean * 0.4 }, { x: 0.05, z: 0.04, out: 0.3 }, { x: -0.05, z: -0.06, out: 0.3 }), spine: [lean, 0, 0], head: [nod, 0, 0], armL: arm(1), armR: arm(-1) },
+        { armL: { at: [0.2, y, z], bend: [0.8, -0.6, -0.2] }, armR: { at: [-0.2, y, z], bend: [-0.8, -0.6, -0.2] } });
+    };
+    clip('drumming', [[0, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)], [0.25, front(-0.075, 0.26, 0.2, H + 0.12, 0.36, 0.06)], [0.5, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)]], true);
+    clip('cranking', [[0, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)], [0.75, front(-0.07, 0.12, -0.05, chest + 0.06, 0.36, 0.85)], [1.5, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)]], true);
+    // One hand up at a short rope or a hanging chime, the other at rest.
+    const high = (sway: number, look: number): BodyPose => pose({ ...stand({ x: sway * 0.02 }), spine: [0.0, 0.08 + sway * 0.05, 0], head: [look, 0.05, 0], armL: relaxed(1) }, undefined,
+      { at: [-0.06, S[1] + 0.14, 0.4], stick: [0, 1, 0.05], knuckles: [0.3, 0.15, 1], bend: [-0.7, -0.7, 0], curl: 0.86 });
+    const brush = (x: number, look: number): BodyPose => pose({ ...stand({ x: x * 0.05 }), spine: [0.02, x * 0.25, 0], head: [look, x * 0.2, 0], armL: relaxed(1) }, undefined,
+      flat('R', { at: [x * 0.22 - 0.03, S[1] + 0.2, 0.38], fingers: [0.1, 1, 0.3], palm: [0.75, -0.1, 0.65], bend: [-0.75, -0.65, 0], curl: 0.12 }));
+    clip('brush', [[0, { ...stand(), armL: relaxed(1), armR: relaxed(-1) }], [0.28, brush(-1, -0.24)], [0.55, brush(0, -0.26)], [0.85, brush(1, -0.24)], [1.35, { ...stand(), head: [-0.14, 0, 0], armL: relaxed(1), armR: relaxed(-1) }]]);
+    clip('ropeRing', [[0, { ...stand(), armL: relaxed(1), armR: relaxed(-1) }], [0.3, high(0, -0.22)], [0.5, high(1, -0.24)], [0.8, high(-1, -0.24)], [1.1, high(0, -0.24)], [1.3, high(0, -0.2)], [1.75, { ...stand(), head: [-0.12, 0, 0], armL: relaxed(1), armR: relaxed(-1) }]]);
   }
   return out;
 }
