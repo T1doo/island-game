@@ -151,9 +151,8 @@ export class Touch {
       if (w <= 0) continue;
       if (c.fist) THUMB.copy(c.into); else if (s === 'R') THUMB.crossVectors(c.fingers, c.into); else THUMB.crossVectors(c.into, c.fingers);
       ELBOW.set((s === 'L' ? 0.75 : -0.75), -0.7, -0.15).applyQuaternion(ch.root.quaternion);
-      ch.reach(s, c.at, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW });
+      ch.reach(s, c.at, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW, idle: true });      // (the eyes know already)
       ch.fingers(s, c.curl, w);
-      ch.busyFor = 0;      // (the eyes know already)
     }
   }
 }

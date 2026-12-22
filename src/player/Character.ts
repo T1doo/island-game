@@ -419,8 +419,9 @@ export class Character {
    * Bring a hand to something, on top of this frame's animation: call it after `update`, every frame it should hold.
    * `at` is the middle of the fist in world space (the skin of the palm with `palm`); `stick` and `knuckles` turn the hand (the way a
    * stick in the fist points, and the way the knuckles face), left out it keeps the animation's turn; `weight` fades it.
+   * In first person the eyes follow what the hands are at, unless it is `idle`.
    */
-  reach(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3; palm?: boolean; weight?: number; bend?: THREE.Vector3 } = {}): void {
+  reach(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3; palm?: boolean; weight?: number; bend?: THREE.Vector3; idle?: boolean } = {}): void {
     const b = this.avatar?.bones, s = side.toLowerCase(), w = o.weight ?? 1;
     if (!b || w <= 0.001) return;
     const upper = b.get('upperarm_' + s)!, lower = b.get('lowerarm_' + s)!, hand = b.get('hand_' + s)!, grip = o.palm ? PALM : FIST;
@@ -433,7 +434,7 @@ export class Character {
     T.set((side === 'L' ? 1 : -1) * grip.off, grip.along, 0).multiplyScalar(-scale).applyQuaternion(FOOT).add(at);
     T.lerpVectors(C, T, w);
     this.lengthen(side, T);
-    if (w > 0.5) { this.busyHand.copy(T); this.busyFor = 2; }
+    if (w > 0.5 && !o.idle) { this.work[side].at.copy(T); this.work[side].left = 2; }
     this.bendTo(upper, lower, hand, T, o.bend);
     // the forearm takes half of the hand's turn, so the wrist is not wrung
     lower.getWorldPosition(B); hand.getWorldPosition(C); hand.getWorldQuaternion(BQ);
@@ -471,9 +472,14 @@ export class Character {
     for (const bone of [lower, hand]) { this.grown.push({ bone, p: bone.position.clone() }); bone.position.multiplyScalar(k); }
     lower.updateWorldMatrix(false, true);
   }
-  /** Where a hand was last put on something (first person looks there), and for how many frames that is still true. */
-  readonly busyHand = new THREE.Vector3();
-  busyFor = 0;
+  private work = { L: { at: new THREE.Vector3(), left: 0 }, R: { at: new THREE.Vector3(), left: 0 } };
+  /** Where the hands are at work on something, between the two if both are; false when they are not. Asked once a frame. */
+  workingAt(out: THREE.Vector3): boolean {
+    let n = 0; out.set(0, 0, 0);
+    for (const h of [this.work.L, this.work.R]) if (h.left > 0) { h.left--; n++; out.add(h.at); }
+    if (n) out.divideScalar(n);
+    return n > 0;
+  }
   private grown: { bone: THREE.Object3D; p: THREE.Vector3 }[] = [];
 
   /** How far the back has to bow (radians, from `least` to `most`) for the palm of this arm to get to `at`. */

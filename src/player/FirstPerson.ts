@@ -169,14 +169,16 @@ export class FirstPerson {
     }
     // what hands are put on is glanced at, whoever puts them there (not at the wheel or the oars, nor for long when the player would rather look about)
     if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) this.aside = 1.5; else this.aside -= dt;
-    const c = p.character, work = c.busyFor > 0 && !this.ride && this.aside <= 0 && !p.touch.busy && (p.state === 'pose' || p.busy);
-    if (c.busyFor > 0) c.busyFor--;
-    if (work) this.workAt.lerp(c.busyHand, this.working ? 1 - Math.exp(-dt * 4) : 1);
+    const at = p.character.workingAt(D), work = at && !this.ride && this.aside <= 0 && !p.touch.busy && (p.state === 'pose' || p.busy);
+    if (work) this.workAt.lerp(D, this.working ? 1 - Math.exp(-dt * 4) : 1);
     this.working = work;
     if (work || (p.touch.looking && p.touch.glance)) {
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; this.glanced.set(0, 0); }
       const to = V.copy(work ? this.workAt : p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * (work ? 5 : 9));
-      if (flat > 0.08) { const a = beyond(wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw), 0.4) * k; rig.yaw += a; if (!free) this.glanced.x += a; }      // (on foot the body turns to it too, and stays)
+      // (what is right under the eyes, or behind them as they bend over it, gives no way to turn: then straight ahead)
+      const before = free ? flat : to.x * Math.sin(p.yaw) + to.z * Math.cos(p.yaw), there = clamp((before - 0.12) / 0.3, 0, 1);
+      const a0 = beyond(wrap((there > 0 ? Math.atan2(to.x, to.z) : p.yaw) + Math.PI - rig.yaw), 0.4) * k * (there || 1);
+      rig.yaw += a0; if (!free) this.glanced.x += a0;      // (on foot the body turns to it too, and stays)
       const a = beyond(clamp(Math.atan2(-to.y, flat), -0.8, 1.1) - rig.pitch, work ? 0.14 : 0.3) * k;
       rig.pitch += a; this.glanced.y += a; this.guide = null;
     } else if (this.glanced.lengthSq() > 1e-6) {      // and back to where they were
@@ -233,7 +235,7 @@ export class FirstPerson {
   arms(dt: number): void {
     const p = this.player, c = p.character;
     if (!this.on) return;
-    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy, posture = upright ? 1 : 0;
+    const upright = ((p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy) || p.anim === 'throw', posture = upright ? 1 : 0;
     this.posture += (posture - this.posture) * (1 - Math.exp(-dt * 8));
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
     c.root.updateWorldMatrix(true, false);
@@ -287,15 +289,14 @@ export class FirstPerson {
         STICK.applyQuaternion(INV); KNUCKLES.applyQuaternion(INV);
         if (this.flat > 0.01) { STICK.lerp(D.set(s === 'L' ? -1 : 1, 0.1, 0), this.flat).normalize(); KNUCKLES.lerp(D.set(s === 'L' ? 0.12 : -0.12, 0, 1), this.flat).normalize(); }
         STICK.applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.applyQuaternion(TURN).applyQuaternion(BODY);
-        { const n = c.busyFor; c.reach(s, V, { stick: STICK, knuckles: KNUCKLES }); c.busyFor = n; }      // (this is not work)
+        c.reach(s, V, { stick: STICK, knuckles: KNUCKLES, idle: true });
       }
     }
     if (this.gun >= 0.01) {
       const g = c.gaitPhase, pace = p.state === 'ground' && g === g ? Math.min(1, p.speed / 6) : 0, a = (g === g ? g : 0) * Math.PI * 2;
       V.set(GUN[0] + Math.sin(a) * 0.014 * pace, GUN[1] + Math.cos(a * 2) * 0.012 * pace - 0.02 * pace, GUN[2]).applyQuaternion(LOOK).applyQuaternion(BODY).add(EYE);
       STICK.set(0, 1, 0).applyQuaternion(LOOK).applyQuaternion(BODY); KNUCKLES.set(0.03, 0, 1).applyQuaternion(LOOK).applyQuaternion(BODY);
-      c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY) });
-      c.busyFor = 0;
+      c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY), idle: true });
     }
   }
 
