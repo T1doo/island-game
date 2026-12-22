@@ -97,5 +97,12 @@ await scene('swim out', tp(-20, 330), 120, { x: 0, z: 1, sprint: true });
 await scene('dive', tp(-20, 330) + 'g.input.down = (c) => c === "KeyC";', 150);
 await page.evaluate(() => { delete window.__game.input.down; });
 await scene('summit night', tp(48.4, -196.9, 1));
+// ---- weather. (Nothing is drawn here, so the map of roofs is empty: `cover` stands in for it)
+const sky = (kind, cover = 0) => `g.weather.ask('${kind}', 1e9); g.weather.settle(); g.roofs.cover = () => ${cover};`;
+await scene('rain beach', tp(-20, 205) + sky('shower'));
+await scene('rain jungle', tp(-30, 20) + sky('shower'));
+await scene('rain roof', tp(-20, 205) + sky('shower', 1));
+await scene('storm beach', tp(-20, 205) + sky('storm') + 'g.audio.thunder(300, 200, 300);');
+await scene('after rain', tp(-30, 20) + sky('clear') + 'g.weather.wet = 1;');
 if (errors.length) console.log('console:\n' + [...new Set(errors)].slice(0, 15).join('\n'));
 await browser.close();

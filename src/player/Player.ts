@@ -179,7 +179,7 @@ export class Player {
     this.state = 'pose'; this.tree = null;
     this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
-    this.poseLock = !!o.lock; this.poseSpeed = 0;
+    this.poseLock = !!o.lock; this.poseSpeed = 0; this.poseRock = 0;
   }
 
   /** Leave a pose at once, standing at (x, z) when given (stepping out of a boat, off a swing). */
@@ -211,6 +211,8 @@ export class Player {
   poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0) this.poseAnim = anim; }
   /** Walking pace shown while a pose is held (balancing along a line): the ride moves the body, the legs keep up with it. */
   poseSpeed = 0;
+  /** How far the body is tipped forward or back with what it sits on (radians, a rocking chair). */
+  poseRock = 0;
   /** The pose being held, or null. */
   get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
 
@@ -831,7 +833,7 @@ export class Player {
     // hanging on a rock face: lie along it, a hand's width off the surface
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
-    c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
+    c.root.rotation.set(this.lean + this.tiltX + (this.state === 'pose' ? this.poseRock : 0), this.yaw, this.tiltZ);
     const rungs = this.state === 'tree' && this.anim !== 'pick' ? this.tree?.rungs : undefined;
     c.climbAt(rungs ? this.treeH / Grasp.stride(rungs) : null);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);

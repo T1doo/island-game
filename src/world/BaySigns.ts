@@ -21,6 +21,8 @@ interface Post { x: number; z: number; arms: Arm[] }
 
 const GATE_STATION = 5;
 const BOARD = { x: -20.4, z: 192.8, yaw: 0.2 };
+/** The blue street sign for pictures: whoever stands beside it has the sea behind them. */
+const BLUE_SIGN = { x: -36.8, z: 217.4, yaw: Math.PI - 0.15 };
 const HUTS: Arm['to'] = ['更衣小屋', -43, 188];
 
 const signposts = (gate: [number, number]): Post[] => [
@@ -38,7 +40,7 @@ const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", "PingFang 
 const BRUSH = `"AtlasBrush", ${KAI}`;
 const CREAM = '#fff3d6', GOLD = '#f3cf86';
 /** The picture with all the words, in pixels: two columns of arms, then the head of the board and both plaques of the gate. */
-const PIC = { w: 1024, h: 2048, row: 74, head: 1130, front: 1310, back: 1570 };
+const PIC = { w: 1024, h: 2048, row: 74, head: 1130, front: 1310, back: 1570, blue: 1813 };
 
 export class BaySigns {
   /** what the players sees written: one mesh for the words, one for the chart */
@@ -67,6 +69,7 @@ export class BaySigns {
     w.keepClear(BOARD.x, BOARD.z, 2.6);
     w.keepClear(BOARD.x + Math.sin(BOARD.yaw) * 2, BOARD.z + Math.cos(BOARD.yaw) * 2, 2.4);
     for (const p of this.posts) w.keepClear(p.x, p.z, 1.3);
+    w.keepClear(BLUE_SIGN.x, BLUE_SIGN.z, 1.8);
     const lamp = (x: number, z: number, yaw: number, y: number, side: number, up: number, ahead: number, r: number, power: number, halo = 0.8) =>
       lamps.push({ x: x + Math.cos(yaw) * side + Math.sin(yaw) * ahead, y: y + up, z: z - Math.sin(yaw) * side + Math.cos(yaw) * ahead, r, color: [power, power * 0.7, power * 0.38], halo });
     for (const a of [-1, 1]) {
@@ -102,6 +105,10 @@ export class BaySigns {
 
     dressing.place('mapBoard', BOARD.x, BOARD.z, BOARD.yaw, { solid: 'mesh', kinds: ['rock-lime', 'tri-wood'], far: 260 });
     panel(BOARD.x, by, BOARD.z, BOARD.yaw, 0, 2.78, 0.063, 1.5, 0.23, [0, PIC.head, 1024, 157]);
+
+    const b = BLUE_SIGN;
+    dressing.place('photoSign', b.x, b.z, b.yaw, { solid: 'low', far: 160, scale: 1.25 });
+    panel(b.x, w.terrainAt(b.x, b.z), b.z, b.yaw, 0, 1.4, 0.032, 2.13, 0.56, [0, PIC.blue, 888, 235]);
 
     let cell = 0;
     for (const p of this.posts) {
@@ -162,6 +169,7 @@ export class BaySigns {
     line('沿红色路标一直走 · 全程约 1 公里', 512, PIC.front + 200, 42, KAI, CREAM, 900);
     line('月牙湾', 512, PIC.back + 92, 128, BRUSH, GOLD, 940);
     line('沙滩 · 集市 · 码头', 512, PIC.back + 200, 42, KAI, CREAM, 900);
+    line('我在月牙湾很想你', 444, PIC.blue + 122, 118, `"PingFang SC", "Microsoft YaHei", "Noto Sans SC", ${KAI}`, '#ffffff', 800);
     this.wordsMap.needsUpdate = true;
   }
 

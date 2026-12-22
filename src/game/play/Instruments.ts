@@ -29,8 +29,11 @@ export interface DeckBellSpot { x: number; y: number; z: number; floor: number }
 interface DeckBell extends DeckBellSpot { body: THREE.Group; clapper: THREE.Group; t: number; strokes: number; sway: number; speed: number }
 /** the lanyard of the deck bell: how far below the hook the hand takes it, how far from it the ringer stands, how long they ring */
 const LANYARD = 0.78, BESIDE = 0.37, RINGING = 1.75;
-export interface DrumSpot { x: number; z: number; yaw: number }
-interface DrumSet extends DrumSpot { y: number; mesh: THREE.Group; kick: number }
+/** `y`: the floor they stand on, for places in or on a building; left out, they stand on the ground. */
+export interface DrumSpot { x: number; z: number; yaw: number; y?: number }
+interface DrumSet extends DrumSpot { y: number; mesh: THREE.Group; kick: number; cave: boolean }
+/** Drums further away than this are not drawn. */
+const DRUMS_SEEN = 120;
 
 /** Where the bell hangs and where its striking log is tied, in the bell house's own space (see scenery_play.py). */
 const BELL_X = -0.45, LOG_X = 1.25, BEAM = 3.25, FLOOR = 0.5;
@@ -43,6 +46,12 @@ const GROOVES: [number, number][][] = [
   [[0, 0], [3, 1], [4, 2], [6, 0], [8, 0], [10, 1], [11, 1], [12, 2], [14, 1], [16, 0], [19, 1], [20, 2], [22, 0], [24, 0], [26, 2], [27, 1], [28, 2], [30, 1], [31, 1]],
   [[0, 0], [2, 1], [3, 1], [4, 2], [6, 1], [8, 0], [9, 0], [10, 1], [12, 2], [14, 1], [15, 1], [16, 0], [18, 1], [19, 1], [20, 2], [22, 1], [24, 0], [25, 0], [26, 1], [28, 2], [29, 2], [30, 2], [31, 2]],
   [[0, 0], [4, 1], [6, 1], [8, 2], [12, 0], [14, 0], [16, 0], [20, 1], [22, 1], [24, 2], [26, 1], [28, 0], [30, 2]],
+  // samba: the low drum answers on the second beat, the high one never stops
+  [[0, 1], [2, 1], [3, 1], [4, 0], [6, 1], [7, 1], [8, 2], [10, 1], [11, 1], [12, 0], [13, 0], [14, 1], [16, 2], [18, 1], [19, 1], [20, 0], [22, 1], [23, 2], [24, 1], [26, 2], [27, 1], [28, 0], [29, 0], [30, 2], [31, 2]],
+  // in triplets, rolling like the swell
+  [[0, 0], [8 / 3, 1], [4, 2], [20 / 3, 1], [8, 0], [28 / 3, 0], [32 / 3, 1], [12, 2], [40 / 3, 1], [44 / 3, 1], [16, 0], [56 / 3, 1], [20, 2], [68 / 3, 1], [24, 0], [76 / 3, 1], [80 / 3, 2], [28, 0], [88 / 3, 1], [92 / 3, 2]],
+  // a solo: sparse at first, a roll from drum to drum, three strokes to end it
+  [[0, 0], [6, 2], [8, 0], [11, 1], [14, 2], [16, 1], [17, 1], [18, 1], [19, 1], [20, 2], [21, 2], [22, 2], [23, 2], [24, 0], [25, 1], [26, 2], [27, 0], [28, 0], [29.5, 1], [31, 0]],
 ];
 const STEP = 0.125;
 interface Stroke { t: number; tone: number }
@@ -63,18 +72,20 @@ function share(groove: [number, number][]): [Stroke[], Stroke[]] {
 }
 
 /**
- * The bronze bell (pull the log back and let it swing: the note carries across the island) and the hand drums of the
- * beach (each E plays a different groove).
+ * The bronze bell (pull the log back and let it swing: the note carries across the island) and the hand drums all
+ * over the island (each E plays a different groove).
  */
 export class Instruments implements Toy {
   private bells: Bell[] = [];
   private deckBells: DeckBell[] = [];
   private drums: DrumSet[] = [];
   private playing: { set: DrumSet; groove: [number, number][]; hands: [Stroke[], Stroke[]]; t: number; next: number } | null = null;
+  /** what stands in the cave: shown there, while the island above is hidden */
+  readonly below = new THREE.Group();
   private walk: Walkup;
   private grooveNo = 0;
 
-  constructor(private ctx: PlayCtx, bells: BellSpot[], drums: DrumSpot[], deckBells: DeckBellSpot[] = []) {
+  constructor(private ctx: PlayCtx, bells: BellSpot[], drums: DrumSpot[], deckBells: DeckBellSpot[] = [], caveDrums: DrumSpot[] = []) {
     this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     for (const b of deckBells) {
       const body = ctx.models.spawn('deckBell'), clapper = ctx.models.spawn('deckClapper');
@@ -96,12 +107,16 @@ export class Instruments implements Toy {
       const bell: Bell = { ...b, body, log, ropes, pull, t: -1, side: 1, struck: false, quiet: 0, at: 0, speed: 0, slant: new THREE.Vector2(), slantSpeed: new THREE.Vector2(), sway: 0, swaySpeed: 0, rings: 0, by: null };
       this.bells.push(bell); this.hang(bell);
     }
-    for (const d of drums) {
-      const mesh = ctx.models.spawn('drums'), y = ctx.world.terrainAt(d.x, d.z);
+    for (const d of [...drums, ...caveDrums]) {
+      const cave = caveDrums.includes(d);
+      const mesh = ctx.models.spawn('drums'), y = d.y ?? ctx.world.terrainAt(d.x, d.z);
       mesh.position.set(d.x, y, d.z); mesh.rotation.y = d.yaw;
-      ctx.group.add(mesh);
-      ctx.world.addCollider(d.x, d.z, 0.55);
-      this.drums.push({ ...d, y, mesh, kick: 0 });
+      (cave ? this.below : ctx.group).add(mesh);
+      this.drums.push({ ...d, y, mesh, kick: 0, cave });
+      if (cave) continue;        // (the cave has solids of its own, see Game)
+      // (a collider has no height: upstairs it would stand in the rooms below as well)
+      if (d.y === undefined) ctx.world.addCollider(d.x, d.z, 0.55);
+      else ctx.world.addBlock({ minX: d.x - 0.45, maxX: d.x + 0.45, minZ: d.z - 0.45, maxZ: d.z + 0.45, y0: y, y1: y + 1.1 });
     }
   }
 
@@ -134,7 +149,15 @@ export class Instruments implements Toy {
         },
       };
     }
+    return this.offerDrums(player, false);
+  }
+
+  /** `cave`: ask for the drums in the cave instead of those above ground. */
+  offerDrums(player: Player, cave: boolean): Offer | null {
+    const p = player.pos;
+    if (this.walk.busy) return null;
     for (const d of this.drums) {
+      if (d.cave !== cave) continue;
       const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);      // the player stands behind the drums
       if (Math.hypot(d.x - p.x, d.z - p.z) > 1.9 || Math.abs(p.y - d.y) > 1.3) continue;
       if (this.playing?.set === d) continue;
@@ -152,6 +175,7 @@ export class Instruments implements Toy {
   update(dt: number): void {
     const synth = this.ctx.synth, player = this.ctx.player;
     this.walk.update(dt);
+    for (const d of this.drums) d.mesh.visible = Math.abs(d.x - player.pos.x) < DRUMS_SEEN && Math.abs(d.z - player.pos.z) < DRUMS_SEEN;
     for (const b of this.bells) {
       this.swing(b, dt);
       if (b.sway !== 0 || b.swaySpeed !== 0) {

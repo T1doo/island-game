@@ -238,7 +238,7 @@ export class Beaches {
     this.put('boardRack', -57.5, 190, 0.35, { solid: 'mesh', far: 260 }, 2.2);
     this.put('clothesline', -66, 182.5, 1.2, { solid: 'mesh', far: 220 }, 2.8);
     // the flamingo and the doughnut that bob in the shallows can be ridden
-    this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 237, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 20, y: 0, z: 236, yaw: -0.8, tint: 0xffffff });
+    this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 237, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 6, y: 0, z: 237, yaw: -0.8, tint: 0xffffff });
   }
 
   /** Highest ground under a round thing. */

@@ -395,6 +395,11 @@ def fish_house(emit):
         P = lambda a, y, d, s=s: v3(s * (HX + 0.03 * d), y, a)
         siding(wall, P, lambda y: -(TOP + RISE - y) / slope, lambda y: (TOP + RISE - y) / slope, TOP, TOP + RISE - 0.03, 0.16, [], tone)
         siding(wall, lambda u, y, d, P=P: P(u, y, -2.4 - d), lambda y: -(TOP + RISE - y) / slope, lambda y: (TOP + RISE - y) / slope, TOP, TOP + RISE - 0.05, 0.2, [], pale, 0.01)
+        run, turn = math.hypot(HZ + 0.02, RISE), math.atan(slope)
+        for q in (-1, 1):                                                                                 # raking boards cover the stepped ends, inside and out
+            c = v3(0, TOP + RISE / 2, q * (HZ + 0.02) / 2) - v3(0, math.cos(turn), q * math.sin(turn)) * 0.07
+            box(solid, c + v3(s * (HX - 0.095), 0, 0), (0.014, 0.12, run / 2), shade(CREAM, 0.97), M=rot_x(q * turn), ch=0)
+            box(solid, c + v3(s * (HX + 0.045), 0, 0), (0.014, 0.12, run / 2), TRIM, M=rot_x(q * turn), ch=0)
         for z in (-HZ, HZ):
             box(solid, v3(s * HX, (F + TOP) / 2, z), (0.075, H / 2 + 0.02, 0.075), TRIM)
         for k in range(5):
