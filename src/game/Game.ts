@@ -242,7 +242,7 @@ export class Game {
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
-    this.water = new Waterworks(this.world, assets);
+    this.water = new Waterworks(this.world, assets, this.cave.field);
     this.props = new Props(this.world, assets);
     const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
     this.scene.add(scenery.group);
