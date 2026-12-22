@@ -79,10 +79,32 @@ export function loadKit(file = 'kit'): Promise<Kit> {
   return job;
 }
 
-export interface Screen { mesh: THREE.Mesh; on: boolean; at: THREE.Vector3; /** the way the picture faces (local) */ n: THREE.Vector3 }
+export interface Screen {
+  mesh: THREE.Mesh; on: boolean; at: THREE.Vector3;
+  /** the way the picture faces (local) */
+  n: THREE.Vector3;
+  /** width and height of the picture, metres */
+  w: number; h: number;
+  /** id of the station the set is on (src/game/tv/stations.ts), empty when it is off */
+  station: string;
+  /** playing one of the films that ship with the game; a live station leaves its name card on the screen instead */
+  film: boolean;
+}
 
-/** What the televisions show, in order; after the last one the set switches off. */
-export const TV_CHANNELS = ['tv/ch1.mp4', 'tv/ch2.mp4', 'tv/ch3.mp4'];
+/** The card a live station leaves on the set: its name over a dusk sea. */
+function drawCard(g: CanvasRenderingContext2D, w: number, h: number, name: string, from: string): void {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#12324a'); sky.addColorStop(0.62, '#2a6f86'); sky.addColorStop(0.63, '#0f3b50'); sky.addColorStop(1, '#0a2433');
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffd59a'; g.beginPath(); g.arc(w / 2, h * 0.625, h * 0.2, Math.PI, 0); g.fill();
+  g.fillStyle = 'rgba(255, 213, 154, 0.35)';
+  for (let i = 0; i < 6; i++) { const l = h * (0.34 - i * 0.045); g.fillRect(w / 2 - l / 2, h * (0.655 + i * 0.035), l, 4); }
+  g.fillStyle = 'rgba(6, 24, 35, 0.45)'; g.fillRect(0, h * 0.28, w, h * 0.34);
+  const font = "'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif";
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff8ea';
+  g.font = `800 72px ${font}`; g.fillText(name, w / 2, h * 0.42, w * 0.9);
+  g.font = `600 30px ${font}`; g.fillText(`${from} 直播`, w / 2, h * 0.55, w * 0.9);
+}
 
 export interface VillaTextures { waterNormal: THREE.Texture | null; caustics: THREE.Texture | null }
 
@@ -110,12 +132,13 @@ export class Villa {
   private tmp2 = new THREE.Vector3();
   private probe: { data: Uint8Array; len: number; nx: number; ny: number; nz: number; min: number[]; cell: number[] } | null = null;
   private time = 0;
-  /** Television screens. Each can be on or off; all that are on show the same channel. */
+  /** Television screens. Each can be on or off; all that show a film show the same one. */
   readonly screens: Screen[] = [];
   private video: HTMLVideoElement | null = null;
   private wasNight: boolean | null = null;
   private tvOn: THREE.MeshBasicMaterial | null = null;
-  private channel = 0;
+  /** The name card a live station leaves on the screen while nobody is watching it. */
+  private tvCard: THREE.MeshBasicMaterial | null = null;
 
   constructor(readonly site: VillaSite, private lib: MaterialLibrary, private world: World | null, private tex: VillaTextures) {
     this.group.position.set(site.x, floorY(site), site.z);
@@ -275,12 +298,14 @@ export class Villa {
       this.interior.add(mesh);
     }
     for (const p of d.pools) this.addWater(p);
-    if (this.screens.length) {          // a speck with the lit-screen material: the warm-up pass compiles its shader
+    if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
-      const speck = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.005), this.tvOn!);
-      speck.position.copy(this.screens[0].at);
-      speck.visible = false;
-      this.interior.add(speck);
+      for (const m of [this.tvOn!, this.tvCard!]) {
+        const speck = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.005), m);
+        speck.position.copy(this.screens[0].at);
+        speck.visible = false;
+        this.interior.add(speck);
+      }
     }
     await this.dress?.(this);
     await this.lib.settled();
@@ -388,7 +413,8 @@ export class Villa {
       const d = Math.hypot(tv.p[0] - at.x, tv.p[1] - at.y, tv.p[2] - at.z);
       if (d < bd) { bd = d; n.set(Math.sin(tv.r), 0, Math.cos(tv.r)); }
     }
-    this.screens.push({ mesh, on: false, at, n });
+    const size = g.boundingBox!.getSize(new THREE.Vector3());
+    this.screens.push({ mesh, on: false, at, n, w: Math.max(size.x, size.z), h: size.y, station: '', film: false });
     this.interior.add(mesh);
   }
 
@@ -401,54 +427,71 @@ export class Villa {
     tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
     this.video = v;
     this.tvOn = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.25, 1.25, 1.25) });
+    const card = document.createElement('canvas');
+    card.width = 768; card.height = 432;
+    const cardTex = new THREE.CanvasTexture(card);
+    cardTex.colorSpace = THREE.SRGBColorSpace; cardTex.flipY = false; cardTex.anisotropy = 4;
+    this.tvCard = new THREE.MeshBasicMaterial({ map: cardTex, color: new THREE.Color(1.1, 1.1, 1.1) });
   }
 
-  /** Press the remote: off -> first channel -> next ... -> off. Returns what the set does now. */
-  pressTv(screen: Screen): 'on' | 'next' | 'off' {
+  /** Plays one of the films that ship with the game (a path under public/villa) on this set. */
+  showFilm(screen: Screen, station: string, file: string): void {
     this.makeTv();
-    let result: 'on' | 'next' | 'off' = 'on';
-    if (!screen.on) { screen.on = true; }
-    else if (this.channel + 1 < TV_CHANNELS.length) { this.channel++; result = 'next'; }
-    else { screen.on = false; this.channel = 0; result = 'off'; }
-    screen.mesh.material = screen.on ? this.tvOn! : this.material('screen', 'kit');
-    const v = this.video!;
-    if (this.screens.some((x) => x.on)) {
-      const src = `${BASE}villa/${TV_CHANNELS[this.channel]}`;
-      if (!v.src.endsWith(TV_CHANNELS[this.channel])) v.src = src;
-      v.muted = false;
-      // browsers may refuse sound that no key press or tap started: then play it silently
-      v.play().catch(() => {
-        v.muted = true;
-        v.play().catch(() => {});
-        // phones: the next tap or key press brings the sound back
-        const unmute = (): void => {
-          window.removeEventListener('pointerup', unmute); window.removeEventListener('keyup', unmute);
-          if (!this.screens.some((x) => x.on)) return;
-          v.muted = false;
-          if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-        };
-        window.addEventListener('pointerup', unmute); window.addEventListener('keyup', unmute);
-      });
-    } else v.pause();
-    return result;
+    for (const sc of this.screens) if (sc.film) sc.station = station;          // one picture for all of them
+    screen.on = screen.film = true; screen.station = station;
+    screen.mesh.material = this.tvOn!;
+    this.playFilm(file);
   }
 
-  /** Which channel the sets are on (1-based), for the prompt. */
-  get tvChannel(): number { return this.channel + 1; }
+  /** Leaves the name card of a live station on this set. */
+  showCard(screen: Screen, station: string, name: string, from: string): void {
+    this.makeTv();
+    screen.on = true; screen.film = false; screen.station = station;
+    const tex = this.tvCard!.map as THREE.CanvasTexture, c = tex.image as HTMLCanvasElement, g = c.getContext('2d')!;
+    drawCard(g, c.width, c.height, name, from);
+    tex.needsUpdate = true;
+    for (const sc of this.screens) if (sc !== screen && sc.on && !sc.film) this.turnOff(sc);          // there is one card
+    screen.mesh.material = this.tvCard!;
+    if (!this.screens.some((x) => x.film)) this.video!.pause();
+  }
+
+  turnOff(screen: Screen): void {
+    screen.on = screen.film = false; screen.station = '';
+    screen.mesh.material = this.material('screen', 'kit');
+    if (!this.screens.some((x) => x.film)) this.video?.pause();
+  }
+
+  private playFilm(file: string): void {
+    const v = this.video!;
+    if (!v.src.endsWith(file)) v.src = `${BASE}villa/${file}`;
+    v.muted = false;
+    // browsers may refuse sound that no key press or tap started: then play it silently
+    v.play().catch(() => {
+      v.muted = true;
+      v.play().catch(() => {});
+      // phones: the next tap or key press brings the sound back
+      const unmute = (): void => {
+        window.removeEventListener('pointerup', unmute); window.removeEventListener('keyup', unmute);
+        if (!this.screens.some((x) => x.film)) return;
+        v.muted = false;
+        if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      };
+      window.addEventListener('pointerup', unmute); window.addEventListener('keyup', unmute);
+    });
+  }
 
   private updateTv(player: THREE.Vector3): void {
     const v = this.video;
     if (!v) return;
-    let best = Infinity;
+    let best = Infinity, film = Infinity;
     const l = this.local(player, this.tmp);
-    for (const sc of this.screens) if (sc.on) best = Math.min(best, sc.at.distanceTo(l));
+    for (const sc of this.screens) if (sc.on) { const d = sc.at.distanceTo(l); best = Math.min(best, d); if (sc.film) film = Math.min(film, d); }
     if (best === Infinity) return;
     if (best > 45) {          // walked away: sets switch themselves off
-      for (const sc of this.screens) { sc.on = false; sc.mesh.material = this.material('screen', 'kit'); }
-      v.pause();
+      for (const sc of this.screens) this.turnOff(sc);
       return;
     }
-    v.volume = THREE.MathUtils.clamp(1 - best / 16, 0, 1) ** 2 * 0.55 * this.volume;
+    v.volume = THREE.MathUtils.clamp(1 - film / 16, 0, 1) ** 2 * 0.55 * this.volume;
   }
   /** Master volume for the televisions, 0..1. */
   volume = 1;
