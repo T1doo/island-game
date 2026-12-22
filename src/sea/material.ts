@@ -135,6 +135,8 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         varying vec3 vSeaNormal;
         const vec3 SEA_ABSORB = vec3(0.052, 0.016, 0.0085);`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        // (at the edge of a tiny triangle the colour is extrapolated and can fall below zero, which ends up as a black dot)
+        diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.8);
         ${o.pattern === 'brain' ? `{
           // contour lines of a soft noise wind about like the grooves of brain coral
           float n = texture2D(uNoiseTex, vSeaObj.xz * 0.33 + vSeaObj.y * 0.21).r + 0.5 * texture2D(uNoiseTex, vSeaObj.zy * 0.71 + 0.3).g;
@@ -190,6 +192,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           outgoingLight *= mix(vec3(1.0), exp(-clamp(deep - uCamDepth, -12.0, 90.0) * SEA_ABSORB), under);
           ${o.glow ? `outgoingLight += diffuseColor.rgb * ${o.glow.toFixed(2)};` : ''}
         }
+        outgoingLight = max(outgoingLight, vec3(0.0));
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => `sea-${key}`;
