@@ -60,7 +60,7 @@ for (const kind of kinds) {
   check(`${kind}: the joystick drives forward`, s.v > 7, `${(s.v * 3.6).toFixed(0)} km/h`);
   await touch('touchMove', [[175, H - 165]]);
   // the browser hands touch moves over once a frame: wait for this one to arrive before stepping
-  await page.waitForFunction(() => window.__game.input.stickX > 0.5, null, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => window.__game.input.stickX > 0.5, { timeout: 10000 });
   await steps(25);
   const turned = await now();
   check(`${kind}: and steers to the right`, turned.yaw < s.yaw - 0.15, `yaw ${s.yaw.toFixed(2)} -> ${turned.yaw.toFixed(2)}, ${(turned.v * 3.6).toFixed(0)} km/h, stick ${turned.stick}`);
