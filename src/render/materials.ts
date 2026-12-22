@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { lampLit } from './lamps';
 import { ROCK_TONE } from './rockTone';
 import { G, pickUniforms } from './globals';
+import { wetProp } from './wet';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -451,12 +452,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
+    fs = wetProp(fs, o.kind, foliage, foliage || bedded || o.kind === 'bark');
     shader.fragmentShader = fs;
     // the light painted leaves send back is that of full daylight: under a lamp a bush would outshine the lawn around it
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop3-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded2' : ''}${o.lime ? '-lime' : ''}${o.crag ? '-crag' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop4-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded2' : ''}${o.lime ? '-lime' : ''}${o.crag ? '-crag' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 

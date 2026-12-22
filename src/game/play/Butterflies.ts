@@ -31,6 +31,8 @@ export class Butterflies implements Toy {
   private still = 0; private told = false; private shown = true;
   /** the player's shoulder, or null while something else sits there; set by the game */
   perch: () => THREE.Object3D | null = () => null;
+  /** set by the game: they hide from the rain */
+  rain = false;
   private rnd = mulberry(4242);
 
   constructor(private ctx: PlayCtx) {
@@ -70,7 +72,7 @@ export class Butterflies implements Toy {
   }
 
   update(dt: number, time: number, _input: Input | null): void {
-    const { camera, player } = this.ctx, cam = camera.position, hour = this.ctx.hour(), day = hour > 6 && hour < 18.8;
+    const { camera, player } = this.ctx, cam = camera.position, hour = this.ctx.hour(), day = hour > 6 && hour < 18.8 && !this.rain;
     const pv = Math.hypot(player.vel.x, player.vel.z), perch = day && player.state === 'ground' && !player.posing ? this.perch() : null;
     this.still = pv < 0.15 && perch ? this.still + dt : 0;
     if (perch) perch.getWorldPosition(HOST);
