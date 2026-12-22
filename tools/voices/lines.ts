@@ -12,6 +12,7 @@ import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
 import { STAY, THERE } from '../../src/game/npc/sitting';
 import { ASK, CUPS_WHO, RIGHT, TASKS, WAITING } from '../../src/game/npc/cups';
 import { LATTE } from '../../src/game/npc/latte';
+import { BOARD_LINES } from '../../src/game/npc/boardTalk';
 import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
 import { SKY_LINES } from '../../src/game/npc/weatherLines';
@@ -32,12 +33,13 @@ for (const line of [...Object.values(GRILL), GRILL_NONE]) add('agui', line);
 for (const [who, f] of Object.entries(FAVOURITES)) for (const line of [...Object.values(f.lines), f.roasted]) add(who, line);
 for (const l of Object.values(SKY_LINES).flat()) add(l.who, l.text);
 for (const x of NEWS) add(x.who, x.line);
+for (const [who, b] of Object.entries(BOARD_LINES)) for (const line of Object.values(b).flat()) add(who, line);
 for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);
 for (const l of [ASK, WAITING, RIGHT, ...TASKS]) add(CUPS_WHO, l);
 add(LATTE.who, LATTE.line);
 /** which menus are served in a building */
-const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
+const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'], surf: ['surfbar'] };
 for (const p of PEOPLE) {
   if (!p.post) continue;
   const o = ORDERS[p.post.role];

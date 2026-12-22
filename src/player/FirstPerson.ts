@@ -17,9 +17,9 @@ export interface FirstPersonWorld {
 }
 
 /** Things that carry the player and turn with them aboard: the view turns along. (The ship does that by itself, see CameraRig.carry; in the balloon, at a gun and on an animal the body follows the view instead.) */
-const TURNS_WITH = new Set(['vehicle', 'boat', 'raft', 'sail', 'glide', 'surf']);
+const TURNS_WITH = new Set(['vehicle', 'boat', 'raft', 'river', 'sail', 'glide', 'surf']);
 /** How much of its pitching and rolling reaches the eyes. */
-const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, raft: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
+const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, raft: 0.5, river: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
   sit: 0.12, e_hug: 0.34, e_meditate: 0.4, e_belly: 0.05, e_pushup: 0.35, e_yoga: 0.05, lie: -0.12, lounge: 0.0, e_shower: 0.12, e_soak: 0.3, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, roast: 0.2, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, gunner: 0.02, throw: 0,

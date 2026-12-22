@@ -10,7 +10,7 @@ RAW, OUT = 'tools/journal/raw', 'public/journal'
 SHEETS = {                     # name: (prefix of the ids, cell, columns, room left at the edges)
     'places': (None, (240, 180), 8, 0),
     'people': ('who-', (168, 168), 8, 5), 'animals': ('animal-', (168, 168), 5, 12),
-    'fish': ('fish-', (168, 168), 6, 8), 'finds': (('dig-', 'chest'), (168, 168), 4, 18),
+    'fish': ('fish-', (168, 168), 6, 8), 'finds': (('dig-', 'chest', 'tide-'), (168, 168), 4, 18),
 }
 os.makedirs(OUT, exist_ok=True)
 sheets, art = [], []

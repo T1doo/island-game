@@ -23,6 +23,8 @@ export const NEWS: News[] = [
   { who: 'doudou', after: 'cups.pass', line: '[摇]总部？什么总部？我什么都不知道。|[笑]……口令正确！' },
   { who: 'chenbo', after: 'lamp.answered', line: '[想]那天夜里，雾号响了三声长的。|我推开窗，山顶上有盏灯，也亮了三下。|[点]是老守灯人。他还在看着呢。' },
   { who: 'shitou', after: 'lamp.answered', line: '[想]望海阁楼上那盏铜灯，天天有人擦。|[笑]我从来没碰见过是谁。你碰见过没有？' },
+  { who: 'agui', after: 'gull.tax', line: '[笑]听说海鸥跟你收过税了？|[摇]没办法，这片沙滩，它们比我来得早。' },
+  { who: 'yuer', after: 'gull.tax', line: '[笑]你看它的时候，它就假装在看海，对不对？|[点]一转头，它就又近了一步！' },
   { who: 'doudou', after: 'dig.tired', line: '[摇]我挖了好多好多天，地球那边还是没有到。|[笑]等我睡一觉，接着挖！' },
   { who: 'doudou', after: 'guest.seen', line: '[想]你的照片里，是不是多了点什么？|[摇]不是我！|[笑]……就算有一次是我吧。' },
   { who: 'shitou', after: 'heads.beat', line: '[想]那排石像，跟着你哼起来了吧？|[笑]最后一尊也冲我眨过一次眼。我没跟人说过。' },

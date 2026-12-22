@@ -233,6 +233,10 @@ export class Avatar {
     const band = bottom === 'Bottom_Skirt' ? this.partMeshes(bottom).find((m) => m.userData.slot.startsWith('Trim')) : undefined;
     for (const m of this.partMeshes(look.top)) { const whole = (m.userData.whole ??= m.geometry) as THREE.BufferGeometry; m.geometry = band ? tuckInto(whole, band.geometry) : whole; }
 
+    // where the hair lies close to the head, the flower does too
+    const close = /^Hair_(Bun|Buns|Pony|Buzzed)/.test(cut);
+    for (const m of this.partMeshes('Acc_Flower')) { const whole = (m.userData.whole ??= m.geometry) as THREE.BufferGeometry; m.geometry = close ? (m.userData.close ??= whole.clone().translate(-0.021, 0, 0.004)) as THREE.BufferGeometry : whole; }
+
     // skin under clothes is not drawn at all, so nothing can poke through when the body bends
     let bits = 0;
     for (const id of worn) { const b = g[id]?.hideBit; if (b !== undefined) bits |= 1 << b; }

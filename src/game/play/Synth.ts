@@ -77,6 +77,22 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** A whelk held to the ear: one long breath of the sea, hollow and close. */
+  shellSea(x: number, y: number, z: number, n = 0): void {
+    const s = this.at(x, y, z, 0.6, 1.5, 8);
+    if (!s) return;
+    const { ctx, out, t } = s, g = ctx.createGain(), src = ctx.createBufferSource();
+    src.buffer = this.noise(ctx); src.loop = true;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    for (const [hz, q, k] of [[420 + 40 * (n % 2), 2.2, 1], [870, 5, 0.6], [1500, 3, 0.22]]) {      // the hollows of the shell hum along
+      const f = ctx.createBiquadFilter(), v = ctx.createGain();
+      f.type = 'bandpass'; f.frequency.setValueAtTime(hz * 0.8, t); f.frequency.linearRampToValueAtTime(hz * 1.12, t + 1.1); f.frequency.linearRampToValueAtTime(hz * 0.85, t + 2.6); f.Q.value = q; v.gain.value = k;
+      src.connect(f); f.connect(v); v.connect(g);
+    }
+    g.connect(out); src.start(t, Math.random()); src.stop(t + 2.7);
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+  }
+
   /** The shutter of the player's camera: the mirror goes up, the curtain runs, the mirror falls back. */
   shutter(): void {
     const e = this.ear, s = this.at(e.x, e.y, e.z, 0.5, 2, 6);

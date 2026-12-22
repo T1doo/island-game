@@ -5,18 +5,23 @@ const HAND = '"Kaiti SC", STKaiti, KaiTi, "AR PL UKai CN", "LXGW WenKai", serif'
 /** inside the Android app a page cannot put files into the gallery */
 const IN_APP = !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
 
-/** The countdown over the picture, the flash, and the instant photo that comes out: keep it as a file, paste it into the guest book, or try again. */
+/** What is written under a picture, how the file is called, and what else can be done with it: into the guest book, or on a postcard. */
+export interface Print { words: string; file: string; then: 'book' | 'post' }
+
+/** The countdown over the picture, the flash, and the instant photo that comes out: keep it as a file, paste it into the guest book or write a postcard with it, or try again. */
 export class PhotoCard {
   isOpen = false;
   onOpen: () => void = () => {};
   onClose: () => void = () => {};
   onKeep: (small: string) => void = () => {};
   onLeave: () => void = () => {};
+  onPost: () => void = () => {};
   private root = document.createElement('div');
   private number = document.createElement('div');
   private flash = document.createElement('div');
   private photo = document.createElement('canvas');
   private paste: HTMLButtonElement;
+  private post: HTMLButtonElement;
   private saveBtn: HTMLButtonElement;
   private name = '';
 
@@ -30,6 +35,7 @@ export class PhotoCard {
     this.saveBtn = button('保存照片', 'F', 'main', () => { void this.save(); });
     this.saveBtn.hidden = IN_APP;
     this.paste = button('贴进留言簿', 'G', IN_APP ? 'main' : '', () => this.keep());
+    this.post = button('写成明信片', 'G', IN_APP ? 'main' : '', () => this.write());
     button('再拍一张', 'R', '', () => this.close());
     button('收好', 'E', '', () => { this.close(); this.onLeave(); });
     this.root.append(this.photo, row);
@@ -39,7 +45,7 @@ export class PhotoCard {
       e.stopPropagation();
       if (e.repeat || e.code === 'Tab' || e.code === 'Enter') return;
       e.preventDefault();
-      if (e.code === 'KeyF') void this.save(); else if (e.code === 'KeyG') this.keep(); else if (e.code === 'KeyR') this.close(); else if (e.code === 'KeyE' || e.code === 'Escape') { this.close(); this.onLeave(); }
+      if (e.code === 'KeyF') void this.save(); else if (e.code === 'KeyG') { if (this.post.hidden) this.keep(); else this.write(); } else if (e.code === 'KeyR') this.close(); else if (e.code === 'KeyE' || e.code === 'Escape') { this.close(); this.onLeave(); }
     }, true);
   }
 
@@ -51,7 +57,7 @@ export class PhotoCard {
   }
 
   /** Print the middle of what is on `canvas`. Has to run in the same turn as the drawing. */
-  show(canvas: HTMLCanvasElement, when: string): void {
+  show(canvas: HTMLCanvasElement, when: string, print: Print): void {
     const g = this.photo.getContext('2d')!, W = this.photo.width, H = this.photo.height;
     g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, W, H);
     const k = Math.min(canvas.width / PIC.w, canvas.height / PIC.h), sw = PIC.w * k, sh = PIC.h * k;
@@ -59,9 +65,10 @@ export class PhotoCard {
     g.drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, RIM, RIM, PIC.w, PIC.h);
     g.strokeStyle = 'rgba(40, 30, 20, 0.18)'; g.lineWidth = 2; g.strokeRect(RIM, RIM, PIC.w, PIC.h);
     g.fillStyle = '#3c3a44'; g.textBaseline = 'middle';
-    g.font = `64px ${HAND}`; g.textAlign = 'left'; g.fillText('望海峰 · 201 米', RIM + 10, RIM + PIC.h + FOOT * 0.5);
+    g.font = `64px ${HAND}`; g.textAlign = 'left'; g.fillText(print.words, RIM + 10, RIM + PIC.h + FOOT * 0.5);
     g.font = `44px ${HAND}`; g.textAlign = 'right'; g.fillStyle = '#7c7568'; g.fillText(when, W - RIM - 10, RIM + PIC.h + FOOT * 0.52);
-    this.name = `海岛-望海峰-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`;
+    this.name = `海岛-${print.file}-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`;
+    this.paste.hidden = print.then !== 'book'; this.post.hidden = print.then !== 'post';
     this.paste.disabled = false; this.paste.classList.remove('done');
     this.flash.classList.remove('on'); void this.flash.offsetWidth; this.flash.classList.add('on');
     this.isOpen = true;
@@ -70,12 +77,15 @@ export class PhotoCard {
     this.onOpen();
   }
 
+  private hide(): void { this.isOpen = false; this.root.classList.remove('open'); document.documentElement.classList.remove('talking'); }
   private close(): void {
     if (!this.isOpen) return;
-    this.isOpen = false;
-    this.root.classList.remove('open'); document.documentElement.classList.remove('talking');
+    this.hide();
     this.onClose();
   }
+
+  /** On to the postcard, which needs the mouse as well: it is not taken back in between. */
+  private write(): void { this.hide(); this.onPost(); }
 
   private keep(): void {
     if (this.paste.disabled) return;

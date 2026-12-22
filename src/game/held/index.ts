@@ -156,6 +156,9 @@ export class Banana extends Held {
   /** How many of the three bites have been taken. */
   setBites(n: number): void { this.flesh.forEach((f, i) => { f.visible = i < 3 - n; }); }
 
+  /** The end that is bitten next, in the world. */
+  tip(out: THREE.Vector3): THREE.Vector3 { const f = [...this.flesh].reverse().find((q) => q.visible) ?? this.flesh[0]; return new THREE.Box3().setFromObject(f).getCenter(out); }
+
   /** Whole again. */
   reset(): void { for (let i = 0; i < 3; i++) this.setPeel(i, 0); this.setBites(0); }
 }

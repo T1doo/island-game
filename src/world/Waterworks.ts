@@ -5,7 +5,9 @@ import { WET_GLSL } from '../render/wet';
 import { BROOK, BROOK_SPRING, FALL, LAKE_CENTRE, LAKE_LEVEL, lakeEdge } from './Lake';
 import { LAGOON_SLIDE } from '../villa/lagoon';
 import { LAKE_SLIDE } from './slides';
+import { rockFoam } from './RiverTrip';
 import { SPRING, resample, soften } from './Streams';
+import { from, SPOUT, springBrook } from './springs/ground';
 import type { World } from './World';
 import type { CaveField } from '../cave/field';
 
@@ -40,7 +42,7 @@ const FRESH_VERT = /* glsl */ `
   }`;
 
 /** Light on white water. The sky of the night is deep blue; foam lit by it alone would glow like a neon tube, so it loses most of its colour. */
-const SPRAY_LIGHT = /* glsl */ `
+export const SPRAY_LIGHT = /* glsl */ `
   vec3 sprayLight(float sun) {
     vec3 l = uSunColor * 0.16 * sun + uAmbient * 0.3;
     return mix(l, vec3(dot(l, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 1.0, 1.12), 0.9 - 0.65 * uDay);
@@ -237,9 +239,25 @@ export class Waterworks {
     }), 14, new THREE.Vector4(small.land.x, small.land.z, 1.3, 5.5));
 
     // ---- running water
-    this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }), 10, this.material(1, { sea: 278 }));
+    this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }, 216), 10, this.material(1, { sea: 278 }), 8, rockFoam(world.river));
     this.sheet(this.over(this.course(world.meta.upper, 0.4, 0.7, 0.06, { from: 0, to: 0 }), big.rows), 10, this.material(1));
     this.sheet(this.over(this.course(brook, 0.4, 0.45, 0, { from: 0, to: 0 }), small.rows), 10, this.material(1));
+    this.sheet(this.course(springBrook(), 0.6, 0.35, 0, { from: 1.6, to: 5 }), 6, this.material(1));      // out of the hot springs to the sea
+    {
+      // the hollowed log beside them: a hand's breadth of water that falls into the tub
+      const rows: Row[] = [], dx = Math.sin(SPOUT.yaw), dz = Math.cos(SPOUT.yaw);
+      for (let i = 0; i <= 14; i++) {
+        const z = -1.22 + i * 0.12, t = Math.max(0, z - 0.42) / 0.9;
+        rows.push({ ...from(SPOUT, 0, z), y: SPOUT.y + 0.965 - (z + 1.22) * 0.099, half: 0.052, dx, dy: -0.1, dz, time: i * 0.12 / 1.1, foam: 0.3, air: 0, fade: ease(0, 2, i + 0.3) });
+        if (z > 0.43 && t > 0) break;
+      }
+      const lip = rows[rows.length - 1];
+      for (let i = 1; i <= 7; i++) {
+        const t = i * 0.042, q = 0.9 * t, v = Math.hypot(0.9, 9.8 * t);
+        rows.push({ ...lip, x: lip.x + dx * q, z: lip.z + dz * q, y: lip.y - 4.9 * t * t - 0.05 * t, half: 0.05 - 0.02 * i / 7, dx: dx * 0.9 / v, dy: -9.8 * t / v, dz: dz * 0.9 / v, time: lip.time + t, foam: 0.5, air: Math.min(1, i / 4), fade: 1 });
+      }
+      this.sheet(rows, 2, this.material(1));
+    }
     this.strands(lm.fall, big.rows, [[-0.62, 0.55, 0.3, 0.0], [0.55, 0.62, 0.38, 0.05], [-0.12, 0.7, 0.62, 0.02], [0.98, 0.34, 0.1, 0.24], [-1.02, 0.3, 0.05, 0.16]]);
     this.strands(FALL, small.rows, [[-0.45, 0.55, 0.22, 0], [0.5, 0.5, 0.26, 0.04], [0.98, 0.3, 0.05, 0.1]]);
     this.seep(SPRING, SPRING.basin.level + 0.06, 1);
@@ -312,7 +330,7 @@ export class Waterworks {
    * faster than a brook can follow it becomes a skin on the rock, rounded where it bends over and where it runs out.
    * `ends`: metres over which it comes in and goes out.
    */
-  private course(line: readonly number[][], step: number, extra: number, lift: number, ends: { from: number; to: number }): Row[] {
+  private course(line: readonly number[][], step: number, extra: number, lift: number, ends: { from: number; to: number }, wild = 1e6): Row[] {
     const w = this.world, p = resample(line, step), n = p.length, at = [0];
     for (let i = 1; i < n; i++) at.push(at[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]));
     const dir = p.map((_, i) => { const a = p[Math.max(0, i - 2)], b = p[Math.min(n - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; });
@@ -339,8 +357,8 @@ export class Waterworks {
       const want = 0.75 + 4.2 * Math.sqrt(Math.min(1.6, slope));
       v += (want - v) * (1 - Math.exp(-ds * (want > v ? 1.6 : 0.7)));
       if (i > 0) time += ds / v;
-      const torn = Math.min(0.92, Math.max(0, slope - 0.06) * 2.4);
-      foam += (torn - foam) * (1 - Math.exp(-ds * (torn > foam ? 0.95 : 0.55)));
+      const rapid = p[i][2] > wild && p[i][2] < 262, torn = Math.min(0.92, Math.max(0, slope - 0.06) * (rapid ? 4.4 : 2.4));       // (from `wild` on, the rapids of the river: more of it, and it lasts longer)
+      foam += (torn - foam) * (1 - Math.exp(-ds * (torn > foam ? 0.95 : rapid ? 0.24 : 0.55)));
       rows.push({
         x: p[i][0], y: p[i][1], z: p[i][2], half: p[i][3] / 2, dx: dir[i][0] / k, dy: dy / k, dz: dir[i][1] / k, time, foam, air: 0, drape: chute[i][0],
         fade: (ends.from ? ease(0, ends.from, at[i]) : 1) * (ends.to ? 1 - ease(at[n - 1] - ends.to, at[n - 1], at[i]) : 1),
@@ -436,7 +454,7 @@ export class Waterworks {
   }
 
   /** Draws cross-sections as one sheet, ACROSS cells wide. */
-  private sheet(rows: Row[], ACROSS: number, mat: THREE.ShaderMaterial, order = 8): void {
+  private sheet(rows: Row[], ACROSS: number, mat: THREE.ShaderMaterial, order = 8, foam?: (x: number, z: number) => number): void {
     const w = this.world, pos: number[] = [], nrm: number[] = [], down: number[] = [], across: number[] = [], flow: number[] = [], idx: number[] = [];
     rows.forEach((r, i) => {
       const h = Math.hypot(r.dx, r.dz) || 1, bx = -r.dz / h, bz = r.dx / h, steep = -r.dy, nx = r.dx / h * steep, ny = h, nz = r.dz / h * steep;       // (across, and out of the water)
@@ -451,7 +469,7 @@ export class Waterworks {
         nrm.push((nx + bx * lean) / l, ny / l, (nz + bz * lean) / l);
         down.push(r.dx, r.dy, r.dz);
         across.push(r.half * s, s);
-        flow.push(r.time, r.foam, r.air, r.fade);
+        flow.push(r.time, foam ? Math.min(0.95, Math.max(r.foam, r.foam * 0.5 + foam(x, z))) : r.foam, r.air, r.fade);
       }
       if (i < rows.length - 1) for (let k = 0; k < ACROSS; k++) {
         const a = i * (ACROSS + 1) + k, b = a + 1, c = a + ACROSS + 1, d = c + 1;

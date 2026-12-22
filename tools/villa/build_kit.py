@@ -69,6 +69,11 @@ def bake_ao(ob, reach=0.7, floor=True):
                     occ += 1.0 - (max(dist, 0.0) / reach) ** 0.7
             cache[key] = 1.0 - 0.9 * occ / len(AO_DIRS)
         out[li, :3] = cache[key]
+    # a picture is one large face whose corners sit in its frame: their shade would lie over all of it
+    flat = [i for i, m in enumerate(me.materials) if m and m.name in kit.PICTURES]
+    for p in me.polygons:
+        if p.material_index in flat:
+            out[p.loop_start:p.loop_start + p.loop_total, :3] = np.maximum(out[p.loop_start:p.loop_start + p.loop_total, :3], 0.93)
     attr.data.foreach_set('color', out.ravel())
 
 
@@ -79,8 +84,9 @@ def main():
     own = args[args.index('--own') + 1] if '--own' in args else None
     shared = set(kit.ITEMS)
     if own or '--sheet' in args:
-        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount']):
+        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount', 'spring']):
             importlib.import_module(f'{m}_items')
+        shared |= getattr(sys.modules[f'{own}_items'], 'SHARED', set()) if own else set()
     if '--sheet' in args:
         i = args.index('--sheet')
         return sheet(args[i + 1], args[i + 2:] or list(kit.ITEMS))

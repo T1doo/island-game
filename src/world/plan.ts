@@ -29,6 +29,7 @@ export const ZONES: PlanPoint[] = [
   { id: 'peak', name: '望海峰', x: 60, z: -250 },
   { id: 'cave', name: '回声洞', x: -78, z: -240 },
   { id: 'cliffs', name: '风之崖', x: -330, z: -230 },
+  { id: 'basalt', name: '石柱海岸', x: -556, z: -236 },
   { id: 'lagoon', name: '翡翠泻湖', x: -440, z: 290 },
   { id: 'surf', name: '长浪滩', x: 540, z: 20 },
   { id: 'pier', name: '老栈桥', x: 252, z: 322 },
@@ -36,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -74,6 +75,9 @@ export const POIS: Poi[] = [
   { id: 'riverBridge', name: '溪谷廊桥', kind: 'bridge', x: 102, z: 11.8, built: true, blurb: '有顶的木拱桥，坐在长凳上看溪水和上游的水车' },
   { id: 'waterMill', name: '水车磨坊', kind: 'landmark', x: 91.7, z: 7.2, built: true, blurb: '溪水推着的大木轮，扳动闸杆可以让它停下' },
   { id: 'windmill', name: '风车小丘', kind: 'landmark', x: -154, z: 86, built: true, blurb: '白墙草顶的老风车，屋后的刹车能让风帆停转' },
+  { id: 'hotSpring', name: '山涧温泉', kind: 'water', x: 351, z: -200, built: true, blurb: '东北山坡上一层层的乳白石池：挑个池子泡一泡，去坡顶的泉眼煮温泉蛋。从长浪滩沿海岸小路走过来' },
+  { id: 'raftDock', name: '听竹渡', kind: 'water', x: 176, z: 90, built: true, blurb: '竹筏漂流的起点：撑篙绕过三道弯，摇响竹铃，低头钻过老树，冲下四级急流一直漂到海边' },
+  { id: 'raftStage', name: '潮音渡', kind: 'water', x: 323, z: 290, built: true, blurb: '竹筏漂流的终点，河水从这里流过沙滩进海；沿漂流小径能走回上游' },
   { id: 'treeHouse', name: '林中树屋', kind: 'landmark', x: 341, z: 36, built: true, blurb: '爬上梯子，走过索桥，再坐滑索穿过树林' },
   { id: 'wreck', name: '沉船湾', kind: 'landmark', x: -292, z: -376, built: true, blurb: '搁浅的老商船，船舱里还留着航海日志' },
   { id: 'trailhead', name: '登山口', kind: 'landmark', x: -55, z: -53, built: true, blurb: '登顶步道从这里开始，沿路标走就能到山顶' },
@@ -89,6 +93,7 @@ export const POIS: Poi[] = [
   { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: true, blurb: '北坡上一排望向大海的石像' },
   { id: 'climbing', name: '北崖攀岩场', kind: 'landmark', x: 8, z: -375, built: true, blurb: '竹脚手架、栈道和三条岩点路线直上崖顶，坐吊篮上去，乘滑索下来' },
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
+  { id: 'spring', name: '云汤山居', kind: 'building', x: -42.3, z: -312.3, built: true, blurb: '北崖上的温泉小院：换好浴衣，泡进石头间冒着热气的露天池，或悬在山坡上的汤亭里，对着大海' },
   { id: 'perch', name: '栖云小筑', kind: 'building', x: 96.9, z: -145, built: true, blurb: '云索桥东头悬在崖壁外的三层小楼：盘腿喝茶，圆窗前静坐，楼下泡木桶浴看海' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
   { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
@@ -99,6 +104,7 @@ export const POIS: Poi[] = [
   { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到山顶的听潮轩弹琴喝茶，隔着圆窗看整个海湾；海蚀拱门顶上也能走过去，石码头边停着划艇' },
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
+  { id: 'basalt', name: '石柱海岸', kind: 'landmark', x: -541, z: -250, built: true, blurb: '风之崖脚下几千根六角石柱：潮池里有海葵、海星和螃蟹可以蹲下来摸，站到喷泉口上会被海水托到半空' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 

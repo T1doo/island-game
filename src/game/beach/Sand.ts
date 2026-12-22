@@ -74,9 +74,11 @@ export class Castles implements BeachToy {
     this.state = spots.map((s) => {
       const walls = { minX: s.x - 0.78, maxX: s.x + 0.78, minZ: s.z - 0.78, maxZ: s.z + 0.78, y0: s.y - 0.5, y1: s.y + 0.4, off: true };
       ctx.world.addBlock(walls);
-      return { stage: 0, t: -1, walls, flat: 0 };
+      const stage = s.stage ?? 0;
+      walls.off = stage < 2;
+      return { stage, t: -1, walls, flat: 0 };
     });
-    spots.forEach((_, i) => { for (const p of this.parts) p.hide(i); });
+    spots.forEach((_, i) => this.parts.forEach((_p, j) => this.draw(i, j, j < this.state[i].stage ? 1 : 0)));
   }
 
   get ride(): string { return this.on >= 0 ? 'sand' : ''; }

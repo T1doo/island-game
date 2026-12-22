@@ -31,6 +31,9 @@ const HAND = { uHandLamp: { value: new THREE.Vector4(0, 0, 0, 1) }, uHandColor: 
 /** Where the carried lantern is, how far it reaches (metres) and its light; black when it is out. Works by day and underground too. */
 export function handLamp(at: THREE.Vector3, reach: number, color: THREE.Color): void { HAND.uHandLamp.value.set(at.x, at.y, at.z, reach); HAND.uHandColor.value.copy(color); }
 
+/** Nobody carries a burning lantern just now: another lamp that moves may have its light. */
+export const handDark = (): boolean => HAND.uHandColor.value.r <= 0;
+
 /** 0 by day, 1 at night. */
 export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level; }
 
@@ -92,6 +95,9 @@ vec3 lampLight(vec3 p, vec3 n) {
   return sum;
 }
 `;
+/** For a shader written from scratch: `lampLight(place, way it faces)` times `uLampLevel`, and what it reads. */
+export const LAMP_GLSL = PARS;
+export const lampUniforms = (): Record<string, THREE.IUniform> => ({ ...LAMPS });
 const ADD = /* glsl */ `#include <lights_fragment_end>
 if (uLampLevel > 0.0 || uBurst.r + uBurst.g + uBurst.b > 0.0) {
   // where this is in the world, from where it is in front of the camera
