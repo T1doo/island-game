@@ -18,7 +18,7 @@ EAVE, RISE, ZC, HALF = 7.0, 3.5, -0.4, 13.0
 BX = 8.0                                # the stand runs from -BX to BX
 EXT, INT = 0.3, 0.16
 # pitch: x -PX..PX, z PN..PS, goal mouths centred on GZ
-PX, PN, PS, GZ, GW, GH = 14.0, -4.5, 10.5, 3.0, 3.2, 2.1
+PX, PN, PS, GZ, GW, GH = 14.0, -4.5, 10.5, 3.0, 4.0, 2.2
 BOARD = 1.0
 GATE = 0.75                             # half width of the gates in the boards
 GATES = {'N': [-9.6, 9.6], 'S': [-8.25, 8.25]}
@@ -245,6 +245,16 @@ def walls(v):
         dict(at=8.6, w=2.0, head=2.6, kind='open'), dict(at=11.2, w=4.8, sill=0.8, head=2.6, kind='glass', panes=3)])
     v.wall(X0, ZB, -BX, ZB, 0, C0, INT, ('paint_cream', T), lm=(0.9, 0.8), tile=1.5, openings=[
         dict(at=-10.6, w=1.1, head=2.4, kind='door', mat='oak', style='slats', hinge='b', swing=-1, label='更衣室门')])
+    # padded panels round the ends of the hall, with a coral line on top
+    for x, s in ((X0 + 0.15, 1), (X1 - 0.15, -1)):
+        a, b = sorted((x, x + s * 0.03))
+        v.trim.box(a, 0.1, ZB + 0.12, b, 1.9, ZS - 0.45, 'paint_teal')
+        a, b = sorted((x, x + s * 0.04))
+        v.trim.box(a, 1.9, ZB + 0.12, b, 2.0, ZS - 0.45, 'paint_coral')
+        v.trim.box(a, 0, ZB + 0.12, b, 0.1, ZS - 0.45, 'black_metal')
+        for k in range(1, 12):
+            z = ZB + 0.12 + (ZS - ZB - 0.57) * k / 12
+            v.trim.box(a, 0.1, z - 0.006, b, 1.9, z + 0.006, 'black_metal')
     # galleries over them, level with the top of the stand
     for a, b in ((BX, X1 - 0.15), (X0 + 0.15, -BX)):
         v.slab(a, ZN + 0.15, b, ZB + 0.1, F1, 0.3, 'wood_floor', 'ceiling', edge='oak')
@@ -372,6 +382,3 @@ def porch(v):
     y = 3.425 - h / 2
     v.trim.box(-w / 2 - 0.06, y - 0.06, ZS + 0.15, w / 2 + 0.06, y + h + 0.06, z - 0.004, 'bronze')
     art(v.trim, (-w / 2, y, z), (w / 2, y, z), (w / 2, y + h, z), (-w / 2, y + h, z), 'sign', None)
-    # planters along the deck
-    for a, b in ((-16.4, -13.0), (13.0, 16.4)):
-        v.block(a, 0, 15.5, b, 0.5, 16.2, 'stone', skip='D', lm=0.4, mats={'U': 'soil'})

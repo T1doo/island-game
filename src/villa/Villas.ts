@@ -48,6 +48,8 @@ export class Villas {
   readonly fill = new THREE.PointLight(0xffd9a8, 0, 6.5, 1.6);
   /** Game.warm: gets a model loaded during play ready to be shown without a stall. */
   warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  /** By site id: called once when that building is loaded, to put the game's own moving parts into it. */
+  readonly dress = new Map<string, (v: Villa) => Promise<void>>();
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
 
@@ -80,6 +82,7 @@ export class Villas {
         this.villas.push(v);
         this.group.add(v.group);
         v.warmer = (o) => this.warmer ? this.warmer(o) : Promise.resolve();
+        v.dress = (self) => this.dress.get(s.id)?.(self) ?? Promise.resolve();
         v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
     } catch (e) { console.warn('villas', e); }

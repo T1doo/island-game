@@ -82,7 +82,8 @@ def changing(P):
     for x in (-14.4, -11.8, -9.3):
         for z in (-11.4, -8.4):
             P('downlight', x, C0, z)
-    P('switch', e, 1.25, -7.7, -90)
+    P('foot_rules', e, 1.6, -8.45, -90)
+    P('switch', e, 1.25, -7.1, -90)
 
 
 def galleries(P):
@@ -120,6 +121,9 @@ def outside(P):
     P('plant_palm_big', X1 + 0.75, 0, -12.0, 0, o=1)
     for z in (-11.75, -7.85):
         P('sconce', X1 + 0.155, 2.1, z, 90, o=1)
+    for x in (-15.6, -13.9, 13.9, 15.6):
+        P('planter_box', x, 0, 16.1, 0, o=1)
+    P('foot_crest_big', X1 + 0.155, 5.3, -0.4, 90, o=1)
     for x in (-14.0, 14.0):
         P('foot_flag', x, 0, 14.9, 0, o=1)
     for x in (-3.0, 3.0):

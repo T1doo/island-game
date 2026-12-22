@@ -32,6 +32,13 @@ export const VILLAS: VillaSite[] = [
     pits: [[-9.3, 10.9, 6.3, 16.5, 1.6]],
     clear: [[-17, 17, 17, 46]],
   },
+  {
+    // the indoor football hall at the west end of the bay: main door towards the camp, glass wall and deck to the sea
+    id: 'foot', name: '海风足球馆', x: -118, z: 192, rot: 0, pad: 2.4, floor: 0.3,
+    flat: [-18.5, -15, 22, 18.5], blend: 8,
+    bare: [[-17, -13.5, 17, 17.2], [16.5, -12.6, 21, -6.2]],
+    pits: [],
+  },
 ];
 
 const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];
@@ -46,6 +53,14 @@ export function toWorld(s: VillaSite, lx: number, lz: number): [number, number] 
 export function toLocal(s: VillaSite, wx: number, wz: number): [number, number] {
   const c = COS[s.rot], n = SIN[s.rot], dx = wx - s.x, dz = wz - s.z;
   return [dx * c - dz * n, dx * n + dz * c];
+}
+
+/** True within `margin` metres of a levelled building plot: beach things and small props keep off it. */
+export function onVillaPad(x: number, z: number, margin = 0): boolean {
+  return VILLAS.some((s) => {
+    const [lx, lz] = toLocal(s, x, z), f = s.flat;
+    return lx > f[0] - margin && lx < f[2] + margin && lz > f[1] - margin && lz < f[3] + margin;
+  });
 }
 
 /** World height of a villa's ground floor. */

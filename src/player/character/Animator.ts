@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
+import { footballClips } from './footballPoses';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
@@ -8,7 +9,8 @@ export type Anim =
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
   | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
-  | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
+  | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
+  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 interface StateDef {
   clip: string;
@@ -31,6 +33,9 @@ const STATES: Record<string, StateDef> = {
   push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
   zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, aim: { clip: 'aim', fade: 0.1 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
+  kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
+  keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
+  keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
 /** getting into and out of a pose from standing: the clip played in between */
@@ -38,7 +43,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge']);
+const RESTART = new Set(['lunge', 'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
@@ -70,7 +75,9 @@ export class Animator {
     const k = pelvisHeight / lib.pelvisRest[2];
     for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
     const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
-    for (const c of buildPoseClips(new PoseRig(pristine, fist))) this.clips.set(c.name, c);
+    const rig = new PoseRig(pristine, fist);
+    for (const c of buildPoseClips(rig)) this.clips.set(c.name, c);
+    for (const c of footballClips(rig)) if (!this.clips.has(c.name)) this.clips.set(c.name, c);
     // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
     const open = new Map<string, THREE.Quaternion>();
     pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });

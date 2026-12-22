@@ -76,8 +76,8 @@ MATS = {
     'art8': dict(color=(1, 1, 1), rough=0.85, art=8),
     'books': dict(color=(1, 1, 1), rough=0.8, art=5),
     # ---- football hall (villa_foot.py, foot_items.py; pictures painted by make_foot_art.py)
-    'turf': dict(acg='Grass005', tile=1.7, tint=(0.62, 0.86, 0.62), rough=1.0),
-    'turf_b': dict(acg='Grass005', tile=1.7, tint=(0.46, 0.68, 0.47), rough=1.0, share='turf'),
+    'turf': dict(acg='Grass005', tile=1.7, tint=(0.95, 1.12, 0.78), rough=1.0),
+    'turf_b': dict(acg='Grass005', tile=1.7, tint=(0.7, 0.9, 0.58), rough=1.0, share='turf'),
     'sport_floor': dict(acg='Rubber004', tile=1.8, tint=(1.35, 3.0, 2.9), rough=0.95, size=512),
     'sport_floor_sand': dict(acg='Rubber004', tile=1.8, tint=(5.6, 4.6, 3.1), rough=0.95, share='sport_floor'),
     'line_white': dict(color=(0.9, 0.92, 0.9), rough=0.9),
@@ -90,7 +90,7 @@ MATS = {
     'led_panel': dict(color=(1.0, 1.0, 0.98), rough=0.6, emit=(0.95, 0.93, 0.86)),
     'foot_art': dict(color=(1, 1, 1), rough=0.6, art='ft_atlas'),
     'foot_ball': dict(color=(1, 1, 1), rough=0.42, art='ft_ball'),
-    'sheer_net': dict(color=(0.95, 0.96, 0.95), rough=0.9, alpha=0.99, double=True, art='ft_net', tile=0.96),
+    'sheer_net': dict(color=(0.95, 0.96, 0.95), rough=0.9, alpha=0.99, double=True, art='ft_net', tile=0.56),
 }
 
 

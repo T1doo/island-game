@@ -179,7 +179,11 @@ export class Villa {
     }
   }
 
-  private material(name: string, mode: 'lm' | 'probe' | 'kit'): THREE.Material {
+  /** Puts something of the game's own into the furnished interior (shown and hidden with it). */
+  add(...objects: THREE.Object3D[]): void { this.interior.add(...objects); }
+
+  /** One of the villa materials, lit by this building's lamps: 'probe' for plain meshes, 'kit' for ones with vertex colours. */
+  material(name: string, mode: 'lm' | 'probe' | 'kit'): THREE.Material {
     const key = `${mode}:${name}`;
     let m = this.mats.get(key);
     if (!m) { m = this.lib.make(name, mode, this.light); this.mats.set(key, m); }
@@ -194,6 +198,8 @@ export class Villa {
   private fullJob: Promise<void> | null = null;
   /** Prepares a freshly built model for drawing without a stall (Game.warm); set by the manager. */
   warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  /** Lets the game add its own moving parts (see `add`) before the building is prepared for drawing. */
+  dress: ((v: Villa) => Promise<void>) | null = null;
   /** Set by whoever starts `loadBase`, so that `loadFull` can wait for it. */
   baseJob: Promise<void> | null = null;
 
@@ -270,6 +276,7 @@ export class Villa {
       speck.visible = false;
       this.interior.add(speck);
     }
+    await this.dress?.(this);
     await this.lib.settled();
     this.full = root;
     this.full.visible = false;

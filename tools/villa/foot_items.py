@@ -22,7 +22,7 @@ def football(k, x, y, z, r=0.13, spin=0.0, seg=18, mat='foot_ball'):
     k.strip(rows, mat, uv=True)
 
 
-@item('foot_goal', w=3.2, h=2.1, d=1.1)
+@item('foot_goal', w=4.0, h=2.2, d=1.1)
 def goal(k, w, h, d):
     """Goal frame, mouth towards +z on z = 0. The net is the game's: it bulges when the ball hits it."""
     r, p = 0.05, w / 2 + 0.05
@@ -33,7 +33,7 @@ def goal(k, w, h, d):
         k.tube([(s * p, 0.03, 0), (s * p, 0.03, -d - 0.02)], 0.022, 'white', seg=8)
         k.col(s * p - 0.15, 0, -d - 0.1, s * p + 0.15, h, 0.02)
         for i in range(5):                                 # net clips
-            k.box(s * p - 0.012, 0.3 + i * 0.4, -0.07, s * p + 0.012, 0.33 + i * 0.4, -0.04, 'black')
+            k.box(s * p - 0.012, 0.3 + i * 0.4, -0.065, s * p + 0.012, 0.33 + i * 0.4, -0.035, 'black')
     k.tube([(-p, 0.03, -d - 0.02), (p, 0.03, -d - 0.02)], 0.022, 'white', seg=8)
     k.tube([(-p, 1.5, -d), (p, 1.5, -d)], 0.014, 'white', seg=6)
     k.col(-p, 0, -d - 0.25, p, h, -d + 0.05)
@@ -272,6 +272,9 @@ def crest(k, r):
         a, b, c = ring[0], ring[i + 1], ring[(i + 2) % n]
         k.quad(*[(p[0] * r, p[1] * r, 0.042) for p in (a, b, c)], (a[0] * r, a[1] * r - 1e-5, 0.042), 'foot_art',
                uv=[(u0 + (u1 - u0) * (p[0] * 0.98 + 1) / 2, v0 + (v1 - v0) * (p[1] * 0.98 + 1) / 2) for p in (a, b, c, a)])
+
+
+variant('foot_crest_big', 'foot_crest', r=1.15)
 
 
 # ---------------------------------------------------------------- lobby

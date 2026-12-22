@@ -45,6 +45,7 @@ export const POIS: Poi[] = [
   { id: 'camp', name: '营地', kind: 'camp', x: -62, z: 175, built: true },
   { id: 'market', name: '月牙湾集市', kind: 'village', x: 10, z: 195, built: true, blurb: '小摊、彩灯木栈道、能开门的更衣小屋、秋千和烟花' },
   { id: 'lifeguard', name: '救生塔', kind: 'building', x: -60, z: 212, built: true },
+  { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'swimPlatform', name: '海上浮台', kind: 'water', x: -20, z: 262, built: true, blurb: '海湾里的浮台，上面有一根鱼竿' },
   { id: 'ship', name: '老帆船', kind: 'boat', x: 70, z: 335, built: true, blurb: '停在海湾里的老帆船，可以游过去' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
