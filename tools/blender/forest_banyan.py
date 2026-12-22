@@ -6,7 +6,7 @@ import random
 import numpy as np
 from kit import MB, UP, box, cylinder, fnoise, hexc, mix, norm, rot_y, rot_z, shade, tube, v3
 from forest_lake import paper
-from forest_plants import limb
+from forest_plants import filling, limb
 from scenery_beach import out
 from skit import DARK, ROPE, WARM, lathe, rope, sphere, torus
 
@@ -45,10 +45,15 @@ def smooth(pts, radii, k=4):
     return out_p + [pts[-1]], out_r + [radii[-1]]
 
 
-def crown(leaf, core, rng, c, r3, size, count, phase):
+def crown(leaf, rng, c, r3, size, count, phase):
     r3 = np.array(r3, dtype=float)
     lo, hi = hexc('#8fae7e'), hexc('#f4ffd8')
-    sphere(core, c + UP * r3[1] * 0.34, 1.0, hexc('#2f4a20'), 9, wind=(0.2, phase), squash=tuple(r3 * (0.66, 0.4, 0.66)), col_top=hexc('#3a5c26'))
+    for root, stem, face, h, a, b in filling(c, r3, max(3, round(count * 0.3)), phase):
+        before, s = len(leaf.n), size * (1.0 + 0.3 * a)
+        card(leaf, root - stem * s * 0.5, stem, face, s, shade(mix(lo, hi, 0.3 * b), 0.6 + 0.14 * a), 0 if b < 0.7 else 2, (0.25, phase), a < 0.5, UP)
+        n = norm(UP * 0.8 + (root - c) / r3 * 0.5)
+        for i in range(before, len(leaf.n)):
+            leaf.n[i] = tuple(float(q) for q in n)
     for k in range(count):
         y = 1 - 2 * (k + 0.5) / count
         if y < -0.35 and rng.random() < 0.45:
@@ -75,7 +80,7 @@ def crown(leaf, core, rng, c, r3, size, count, phase):
 
 def banyan(emit):
     rng = random.Random(404)
-    bark, thin, leaf, core, planks, solid, glow = MB(), MB(), MB(), MB(), MB(), MB(), MB()
+    bark, thin, leaf, planks, solid, glow = MB(), MB(), MB(), MB(), MB(), MB()
     pol = lambda a, r, y: v3(math.cos(a) * r, y, math.sin(a) * r)
 
     def root(pts, radii, col, sides=8):
@@ -179,7 +184,7 @@ def banyan(emit):
     phase = 0.0
     for a, r, y, rx, ry in [(0, 0, 11.2, 5.6, 2.9)] + [(k / 6 * math.tau + 0.3, 6.6, 10.0, 4.7, 2.5) for k in range(6)] + [(k / 10 * math.tau + 0.1, 11.2 + 0.7 * math.sin(k * 2.3), 8.6 + 0.4 * math.sin(k * 1.7), 3.7, 2.0) for k in range(10)]:
         phase += 0.37
-        crown(leaf, core, rng, pol(a, r, y), (rx, ry, rx), 2.35, int(15 * (2 * rx * rx + ry * ry) / 5.5), phase)
+        crown(leaf, rng, pol(a, r, y), (rx, ry, rx), 2.35, int(15 * (2 * rx * rx + ry * ry) / 5.5), phase)
     # a cord between two of the pillars for ribbons and wooden wish tablets (LINE: the same in src/world/West.ts)
     for (x0, z0), (x1, z1) in zip(LINE, LINE[1:]):
         for x, z in ((x0, z0), (x1, z1)):
@@ -205,7 +210,7 @@ def banyan(emit):
             for k in range(5):
                 o = v3(math.cos(k * 1.26), 0, math.sin(k * 1.26))
                 cylinder(solid, p - UP * 0.3 + o * 0.004, p - UP * 0.4 + o * 0.012, 0.004, 0.002, 4, hexc('#c93f3a'))
-    emit('banyan', 'bark', 0, bark); emit('banyan', 'bark-deco', 0, thin); emit('banyan', 'leaf', 0, leaf)          # (the cores stay out: from below they showed as black balls)
+    emit('banyan', 'bark', 0, bark); emit('banyan', 'bark-deco', 0, thin); emit('banyan', 'leaf', 0, leaf)
     out(emit, 'banyanTrim', tri_planks=planks, solid=solid, glow=glow)
 
 
