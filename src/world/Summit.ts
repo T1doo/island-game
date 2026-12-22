@@ -45,7 +45,7 @@ export class Summit {
   private items: Item[] = [];
   private seed = 4711;
 
-  /** what is written up here, in a picture of its own */
+  /** what is written up here */
   private carving = new Carving();
 
   constructor(private world: World) {
@@ -57,8 +57,9 @@ export class Summit {
     // the stone with the name of the peak; both its faces are written on: one greets who comes up, one is for the picture
     this.put('summitStone', STONE.x, STONE.z, 0, { solid: 'low', far: 500 });
     for (const s of [1, -1]) {
-      carving.add({ lines: ['望海峰'], tall: true, ...at(STONE.x, STONE.z + 0.372 * s), y: y + 1.62, yaw: s > 0 ? 0 : Math.PI, w: 0.62, h: 1.66, style: 'cut', fine: 230 });
-      carving.add({ lines: ['海拔二百零一米'], ...at(STONE.x, STONE.z + 0.372 * s), y: y + 0.6, yaw: s > 0 ? 0 : Math.PI, w: 0.78, h: 0.15, style: 'cut', fine: 260 });
+      const stone = { on: 'summitStone', ...at(STONE.x, STONE.z), y, yaw: s > 0 ? 0 : Math.PI };
+      carving.add({ text: '望海峰', ...stone, up: 1.66 });
+      carving.add({ text: '海拔二百零一米', ...stone, up: 0.6 });
     }
 
     // the pine reaches out over the court from its bed in the corner; others hold on in the rock below the walls
@@ -117,11 +118,11 @@ export class Summit {
     const VERSES = { 0: ['天接沧溟浮日月', '楼临绝顶纳烟霞'], 3: ['登高始觉千帆小', '望远方知四海宽'] } as const;
     for (const k of [0, 3] as const) {
       const yaw = k * Math.PI / 2, c = Math.cos(yaw), s = Math.sin(yaw), on = (side: number, out: number) => ({ x: cx + c * side + s * out, z: cz - s * side + c * out, yaw });
-      carving.add({ lines: ['望海阁'], ...on(0, 3.25 + 0.14 + 0.046), y: y + 2.98, w: 1.5, h: 0.46, style: 'gilt', fine: 260 });
-      carving.add({ lines: [k ? '海天一色' : '气象万千'], ...on(0, 2.45 + 0.16 + 0.046), y: y + 7.06, w: 1.3, h: 0.36, style: 'gilt', fine: 200 });
-      for (const [i, side] of [[0, 1.15], [1, -1.15]] as const) carving.add({ lines: [VERSES[k][i]], tall: true, ...on(side, 3.25 + 0.2 + 0.046), y: y + 1.72, w: 0.25, h: 1.75, style: 'gilt', fine: 190 });
+      carving.add({ text: '匾 望海阁', ...on(0, 3.25 + 0.14 + 0.046), y: y + 2.98 });
+      carving.add({ text: k ? '匾 海天一色' : '匾 气象万千', ...on(0, 2.45 + 0.16 + 0.046), y: y + 7.06 });
+      for (const [i, side] of [[0, 1.15], [1, -1.15]] as const) carving.add({ text: VERSES[k][i], ...on(side, 3.25 + 0.2 + 0.046), y: y + 1.72 });
     }
-    carving.add({ lines: ['更上一层楼'], x: cx + 1.675, z: cz + 0.39 + 0.046, y: y + 3.7, yaw: 0, w: 1.0, h: 0.24, style: 'gilt', fine: 230 });
+    carving.add({ text: '匾 更上一层楼', x: cx + 1.675, z: cz + 0.39 + 0.046, y: y + 3.7, yaw: 0 });
 
     // the benches with leaning backs on the north and the east side
     for (const k of [1, 2]) for (const e of [-2.5, -1.85, -0.4, 0.4, 1.85, 2.5]) {
@@ -160,7 +161,7 @@ export class Summit {
     batch([{ geometry: far.geometry(), matrix: one, far: 1e6, shade: 200 }], true);
     dressing.solid('summitTerrace', solids);
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
-    dressing.adopt(this.carving.mesh(), new THREE.Vector3(SUMMIT_DECK.x, SUMMIT_DECK.y + 3, SUMMIT_DECK.z), 10, 260);
+    for (const m of this.carving.meshes(assets)) dressing.adopt(m, new THREE.Vector3(SUMMIT_DECK.x, SUMMIT_DECK.y + 3, SUMMIT_DECK.z), 10, 260);
   }
 
   /** Slabs in courses inside the coping, fitted to the slanting corners; the round of stones in the court; the bed of the pine. */

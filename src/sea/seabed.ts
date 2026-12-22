@@ -151,6 +151,9 @@ export function seaRockAt(x: number, z: number): number {
   return rockMap[j * mapN + i] / 255;
 }
 
+/** Reef rock laid by hand in shallow water (0..255), on top of what `applySeabed` found. `k`: index of the height sample. */
+export function layRock(k: number, v: number): void { if (rockMap) rockMap[k] = Math.max(rockMap[k], v); }
+
 /** Reshape the loaded heights below the sea. Call once, before the world is built from them. */
 export function applySeabed(assets: GameAssets): void {
   const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height;
