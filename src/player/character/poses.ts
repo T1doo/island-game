@@ -135,8 +135,12 @@ export class PoseRig {
         fl.premultiply(new THREE.Quaternion().setFromAxisAngle(dL, turn * 0.55));
       }
       F.set(up, fu); F.set(lo, fl); F.set(end, fe);
+      if (l.thumb && l.stick) {        // straight out of the fist, the way the stick would point
+        const t = 'thumb_01_' + side;
+        F.set(t, new THREE.Quaternion().setFromUnitVectors(this.dir(t, 'thumb_02_' + side).applyQuaternion(fe), vec(l.stick)).multiply(fe));
+      }
       if (l.grip !== undefined) {
-        for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, (l.point && name.startsWith('index')) || (l.thumb && name.startsWith('thumb')) ? 0 : l.grip)); }
+        for (const [name, q] of this.fist) if (name.endsWith('_' + side) && !(l.thumb && name.startsWith('thumb'))) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, l.point && name.startsWith('index') ? 0 : l.grip)); }
       }
     };
     limb(chest, ['upperarm_l', 'lowerarm_l', 'hand_l'], 'middle_01_l', pose.armL ?? RELAXED_ARM(1), Z, 'l');

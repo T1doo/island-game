@@ -11,7 +11,7 @@ import type { BodyPose, Foot, Hips, Key, Limb, PoseRig, V3 } from './poses';
 /** Rolling sideways to the left: how long it takes and how fast the body travels (m/s) at each moment; Player moves by the same numbers the hands and feet are planted with. */
 export const CARTWHEEL = { length: 1.62, speed: (t: number): number => 2.05 * THREE.MathUtils.smoothstep(t, 0.12, 0.34) * (1 - THREE.MathUtils.smoothstep(t, 1.22, 1.46)) };
 /** A roll over the shoulder, out of a run or a long fall. */
-export const ROLL = { length: 0.92, speed: (t: number): number => 5.4 * (1 - 0.45 * THREE.MathUtils.smoothstep(t, 0.35, 0.9)) };
+export const ROLL = { length: 0.95, clip: 1.5, speed: (t: number): number => 5.4 * (1 - 0.45 * THREE.MathUtils.smoothstep(t, 0.35, 0.9)) };
 
 interface Hand { at: V3; bend?: V3; end: V3; palm?: V3; stick?: V3; grip?: number; point?: boolean; thumb?: boolean }
 interface Body { hips?: Hips; l?: Foot; r?: Foot; spine?: V3; head?: V3; shrug?: number; L?: Hand; R?: Hand; armL?: Limb; armR?: Limb; legL?: Limb; legR?: Limb }
@@ -255,7 +255,7 @@ export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[
   const puff = (k: number): Body => ({ hips: { dy: -0.15 + 0.01 * k, z: -0.15, pitch: 0.42 }, l: { x: 0.05, z: 0.02, out: 0.25 }, r: { x: -0.05, z: 0.02, out: 0.25 }, shrug: 0.12 * k, spine: [0.42 - 0.1 * k, 0, 0], head: [-0.38 - 0.1 * k, 0, 0], ...both((s) => ({ at: [0.185 * s, 0.6, 0.18], bend: [0.7 * s, 0.1, -0.7], end: [-0.25 * s, -0.75, 0.6], palm: [-0.1 * s, -0.55, -0.8], grip: 0.25 })) });
   once('e_pant', [[0, {}], [0.45, puff(0)], ...Array.from({ length: 10 }, (_, i): [number, Body] => [0.75 + i * 0.32, puff(i % 2 ? 0 : 1)]), [4.0, puff(0)], [4.6, { spine: [-0.08, 0, 0], head: [-0.1, 0, 0] }], [5.1, {}]], { flow: true });
   // cold: arms wrapped round, rubbing
-  const cold = (k: number, j: number): Body => ({ hips: { dy: -0.045 + 0.008 * j, x: 0.004 * j }, l: { x: -0.03 }, r: { x: 0.03 }, shrug: 0.2, spine: [0.16, 0.02 * j, 0], head: [0.12, 0, 0.02 * j], L: { at: [-0.075, H + 0.33 + 0.05 * k, 0.225], bend: [0.7, -1, 0.1], end: [-0.9, 0.38, -0.28], palm: [-0.15, -0.2, -1], grip: 0.25 }, R: { at: [0.075, H + 0.3 - 0.05 * k, 0.26], bend: [-0.7, -1, 0.1], end: [0.9, 0.36, -0.36], palm: [0.15, -0.2, -1], grip: 0.25 } });
+  const cold = (k: number, j: number): Body => ({ hips: { dy: -0.045 + 0.008 * j, x: 0.004 * j }, l: { x: -0.03 }, r: { x: 0.03 }, shrug: 0.2, spine: [0.16, 0.02 * j, 0], head: [0.12, 0, 0.02 * j], L: { at: [-0.095, H + 0.33 + 0.05 * k, 0.185], bend: [0.7, -1, 0.1], end: [-0.85, 0.3, -0.5], palm: [-0.15, -0.2, -1], grip: 0.25 }, R: { at: [0.095, H + 0.3 - 0.05 * k, 0.225], bend: [-0.7, -1, 0.1], end: [0.85, 0.3, -0.58], palm: [0.15, -0.2, -1], grip: 0.25 } });
   clip('e_shiver', Array.from({ length: 13 }, (_, i): [number, Body] => [i * 0.14, cold(Math.sin((i / 12) * Math.PI * 4), i % 2 ? 1 : -1)]));
   // by the fire: palms to the warmth, then rubbed together
   const warm = (k: number): Body => ({ hips: { dy: -0.03 }, spine: [0.1, 0, 0], head: [0.12, 0, 0], ...both((s) => ({ at: [0.14 * s, H + 0.17 + 0.015 * k, 0.4], bend: [0.7 * s, -1, -0.2], end: [-0.05 * s, 0.7, 0.7], palm: [0, -0.7, 0.7], grip: 0.05 })) });
@@ -266,13 +266,14 @@ export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[
   once('e_breathe', [[0, open(0)], [1.0, open(1)], [2.1, open(1, 1)], [3.2, open(1)], [4.2, open(1, 0.9)], [5.4, open(0)]]);
 
   // ---- wading: the knees come up out of the water, the arms are held clear of it. One turn is two steps
-  out.push(cycle(rig, 'e_wade', 1.2, (u) => {
-    const a = Math.PI * 2 * u, foot = (p: number): Foot => { const v = ((u + p) % 1 + 1) % 1, swing = v < 0.5 ? v / 0.5 : 0; return v < 0.5 ? { z: lerp(-0.24, 0.27, smoothstep(swing, 0, 1)), y: 0.27 * Math.sin(Math.PI * swing), heel: 0.55 * (1 - swing) ** 2, out: 0.1 } : { z: lerp(0.27, -0.24, (v - 0.5) / 0.5), heel: 0.5 * smoothstep(v, 0.86, 1), out: 0.12 }; };
+  // (the left foot comes down at 0.96 of the turn, as in the walk, so that the footsteps fit)
+  out.push(cycle(rig, 'e_wade', 1.2, (w) => {
+    const u = w + 0.54, a = Math.PI * 2 * u, foot = (p: number): Foot => { const v = (u + p) % 1, swing = v / 0.5; return v < 0.5 ? { z: lerp(-0.4, 0.4, smoothstep(swing, 0, 1)), y: 0.3 * Math.sin(Math.PI * swing), heel: 0.7 * (1 - swing) ** 2, out: 0.1 } : { z: lerp(0.4, -0.4, swing - 1), heel: 0.7 * smoothstep(v, 0.82, 1), out: 0.12 }; };
     return body({
-      hips: { dy: -0.05 + 0.02 * Math.cos(a * 2), x: -0.035 * Math.sin(a + 0.3), roll: -0.05 * Math.sin(a), yaw: 0.1 * Math.cos(a) }, l: foot(0), r: foot(0.5), spine: [0.13, -0.18 * Math.cos(a), 0.05 * Math.sin(a)], head: [0.02, 0.1 * Math.cos(a), 0],
-      ...sides((s) => ({ upper: [0.75 * s, -0.75, 0.05 - 0.28 * s * Math.cos(a)], lower: [0.5 * s, -0.15 + 0.08 * s * Math.sin(a), 0.75 - 0.2 * s * Math.cos(a)], end: [0.35 * s, -0.15, 0.9], palm: [0, -1, 0], grip: 0.15 })),
+      hips: { dy: -0.1 + 0.025 * Math.cos(a * 2), x: -0.035 * Math.sin(a + 0.3), roll: -0.05 * Math.sin(a), yaw: 0.16 * Math.cos(a) }, l: foot(0), r: foot(0.5), spine: [0.15, -0.26 * Math.cos(a), 0.05 * Math.sin(a)], head: [0.0, 0.12 * Math.cos(a), 0],
+      ...sides((s) => ({ upper: [0.75 * s, -0.75, 0.05 - 0.34 * s * Math.cos(a)], lower: [0.5 * s, -0.12 + 0.08 * s * Math.sin(a), 0.75 - 0.24 * s * Math.cos(a)], end: [0.35 * s, -0.15, 0.9], palm: [0, -1, 0], grip: 0.15 })),
     });
-  }, 30));
+  }, 36));
   return out;
 }
 

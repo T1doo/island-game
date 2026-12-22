@@ -80,7 +80,7 @@ check('pinch zooms out', s5.dist > s4.dist + 0.5, `dist ${s4.dist} -> ${s5.dist}
 // emote list
 await tapEl('.tc-btn[data-id=emote]');
 await step(2); await frame(); await shot('emotes');
-{ const [x, y] = await centre('.tc-emote:nth-child(4)'); await touch('touchStart', [[x, y, 7]]); await touch('touchEnd', []); }
+for (const sel of ['.ew-turn:last-child', '.ew-turn:last-child', '.ew-item']) { const [x, y] = await centre(sel); await touch('touchStart', [[x, y, 7]]); await touch('touchEnd', []); }      // two pages on, the first of the ring
 await step(8);
 let s6 = await state();
 check('emote list dances', s6.state === 'pose' && s6.anim === 'dance', `${s6.state} ${s6.anim}`);

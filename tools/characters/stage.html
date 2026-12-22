@@ -7,7 +7,8 @@
      who     preset of the character; yaw, dist, cy, fov, elev place the camera (it follows the character; yaw 0 looks at the face)
      fp=1    through the character's own eyes instead (src/player/FirstPerson.ts); eyes=deg,deg turns the eyes (right, down)
      do=0.1:down:KeyW,0.8:press:Space,1.6:up:KeyW   keys pressed, held and let go at set times (jumping, starting, stopping)
-     at=hand|head|body  what the camera looks at -->
+     at=hand|head|body  what the camera looks at
+     icons=clip:seconds:yaw:dist:cy,…   one picture of each clip on nothing (tools/characters/emote-icons.mjs) -->
 <html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
 <script type="module">
 import * as THREE from 'three';
@@ -28,17 +29,18 @@ import { G } from '/src/render/globals.ts';
 
 const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
 const act = q.get('act') || 'idle', who = q.get('who') || 'kai';
-const times = [];
+const times = [], icons = (q.get('icons') || '').split(',').filter(Boolean).map((v) => { const [clip, t, yaw, dist, cy] = v.split(':'); return { clip, t: +t, yaw: +yaw, dist: +dist, cy: +cy }; });
 for (const part of (q.get('times') || '1').split(',')) {
   const m = part.match(/^([\d.]+)-([\d.]+):(\d+)$/);
   if (m) for (let i = 0; i < +m[3]; i++) times.push(+m[1] + (+m[2] - +m[1]) * i / Math.max(1, +m[3] - 1)); else times.push(+part);
 }
+if (icons.length) { times.length = 0; icons.forEach((_, i) => times.push(i)); }
 const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.length)), rows = Math.ceil(times.length / cols);
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, alpha: q.has('icons') });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
 await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb']); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
+const scene = new THREE.Scene(); if (q.has('icons')) document.body.style.background = 'none'; else scene.background = new THREE.Color(0x9fc4dc);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 5, bottom: -2, near: 0.5, far: 20 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
@@ -57,7 +59,7 @@ const terrain = new Proxy({
 const geo = new THREE.PlaneGeometry(40, 40, 1, 400).rotateX(-Math.PI / 2);
 for (let i = 0, p = geo.attributes.position; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
 geo.computeVertexNormals();
-const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cliff ? 0x8a8578 : 0xd9c79a, roughness: 1 })); land.receiveShadow = true; scene.add(land);
+const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cliff ? 0x8a8578 : 0xd9c79a, roughness: 1 })); land.receiveShadow = true; if (!q.has('icons')) scene.add(land);
 if (q.has('fp')) { const g = new THREE.GridHelper(40, 40, 0x8a7a5a, 0xb8a878); g.position.y = 0.004; if (!cliff && !sea && !water) scene.add(g); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1 + i % 3, 0.5), new THREE.MeshStandardMaterial({ color: 0x7a9a6a })); b.position.set((i - 4) * 2.2, 0.5, 9 + i % 2 * 3); if (!cliff) scene.add(b); } }
 if (water) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f8f9f, roughness: 0.2, transparent: true, opacity: 0.8 })); sea.position.set(0, -0.9, 10.7); scene.add(sea); }
 
@@ -159,13 +161,15 @@ const look = new THREE.Vector3(), dir = new THREE.Vector3(), t0 = time, at = q.g
 const faces = (q.get('faces') || '').split(';').filter(Boolean);      // faces=jaw:1;smile:1,blink:1 asks for one expression per picture
 times.forEach((t, i) => {
   if (faces.length) player.character.face(Object.fromEntries((faces[i] ?? '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v])));
-  while (time - t0 < t - 1e-6) { while (plan.length && plan[0][0] <= time - t0) plan.shift()[1](); step(); }
+  const icon = icons[i];
+  if (icon) { if (player.state === 'pose') player.endPose(); player.teleport(0, 0, 0); player.yaw = 0; run(0.5); player.startPose(icon.clip); run(icon.t); }
+  else while (time - t0 < t - 1e-6) { while (plan.length && plan[0][0] <= time - t0) plan.shift()[1](); step(); }
   const root = player.character.root; root.updateWorldMatrix(true, true);
   const bone = at === 'head' ? 'Head' : at === 'hand' ? 'hand_r' : at === 'handL' ? 'hand_l' : null;
-  if (bone) root.traverse((o) => { if (o.name === bone) o.getWorldPosition(look); }); else { look.copy(root.position); look.y += num('cy', 0.9); }
+  if (bone) root.traverse((o) => { if (o.name === bone) o.getWorldPosition(look); }); else { look.copy(root.position); look.y += icon ? icon.cy : num('cy', 0.9); }
   look.y += num('dy', 0); look.z += num('dz', 0);
   const eyes = fp && { p: cam.position.clone(), q: cam.quaternion.clone() };
-  const yaw = player.yaw + num('yaw', 0.7), el = num('elev', 0.12), d = num('dist', 3.4);
+  const yaw = player.yaw + (icon ? icon.yaw : num('yaw', 0.7)), el = num('elev', 0.12), d = icon ? icon.dist : num('dist', 3.4);
   cam.position.copy(look).add(dir.set(Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el)).multiplyScalar(d)); cam.lookAt(look);
   if (eyes) { cam.position.copy(eyes.p); cam.quaternion.copy(eyes.q); }
   sun.position.copy(root.position).add(dir.set(2.5, 6, cliff ? -4 : 3.5)); sun.target.position.copy(root.position);

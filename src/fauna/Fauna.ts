@@ -215,7 +215,7 @@ export class Fauna {
     // afterwards it stays about for a while, in case there is more
     if (a.plan === 'petted' || a.plan === 'feed') { if (t > a.until) { a.plan = a.info.day.sit && a.id !== 'hen' ? 'sit' : 'stand'; a.until = t + 9; } return; }
     // fright: somebody running close by, or walking right up to it. Trust takes most of it away.
-    const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) : 0;
+    const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) * (p.crouching ? 0.35 : 1) : 0;
     const food = !!info.greedy && level && (bag.banana > 0 || bag.coconut > 0) && t - a.fed > 25;
     if (d < Math.max(rush, food ? 0 : close, 0) && a.plan !== 'flee') {
       const away = Math.atan2(-dx, -dz), far = rush > close ? rnd(6, 11) * Math.min(1.4, info.run / 3) : rnd(1.5, 3);
