@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
+import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
 import { mouthOf } from './face';
 import { buildMoveClips, FIDGETS } from './moves';
@@ -15,7 +16,8 @@ export type Anim =
   | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishMiss' | 'pitonDrive'
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
-  | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot';
+  | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
+  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 interface StateDef {
   clip: string;
@@ -42,6 +44,10 @@ const STATES: Record<string, StateDef> = {
   paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
+  kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
+  keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
+  keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
+  keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
 /** getting into and out of a pose from standing: the clip played in between */
@@ -49,7 +55,8 @@ const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen']);
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen',
+  'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
@@ -90,6 +97,7 @@ export class Animator {
     const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
     const rig = new PoseRig(pristine, fist);
     for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
+    for (const c of footballClips(rig)) this.clips.set(c.name, c);
     // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
     const open = new Map<string, THREE.Quaternion>();
     pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
@@ -221,7 +229,7 @@ export class Animator {
     this.prev = anim;
     this.lift += (lift - this.lift) * (1 - Math.exp(-dt * 5));
 
-    const k = 1 - Math.exp(-dt / Math.max(0.03, fade) * 3);
+    const k = fade === 0 ? 1 : 1 - Math.exp(-dt / Math.max(0.03, fade) * 3);
     for (const name of new Set([...want.keys(), ...this.actions.keys()])) {
       const a = this.action(name);
       if (!a) continue;

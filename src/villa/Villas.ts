@@ -48,6 +48,8 @@ export class Villas {
   readonly fill = new THREE.PointLight(0xffd9a8, 0, 6.5, 1.6);
   /** Game.warm: gets a model loaded during play ready to be shown without a stall. */
   warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  /** By site id: called once when that building is loaded, to put the game's own moving parts into it. */
+  readonly dress = new Map<string, (v: Villa) => Promise<void>>();
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
 
@@ -80,6 +82,7 @@ export class Villas {
         this.villas.push(v);
         this.group.add(v.group);
         v.warmer = (o) => this.warmer ? this.warmer(o) : Promise.resolve();
+        v.dress = (self) => this.dress.get(s.id)?.(self) ?? Promise.resolve();
         v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
     } catch (e) { console.warn('villas', e); }
@@ -112,12 +115,12 @@ export class Villas {
       if (v.ready && d < 60 && lamp === 0) {
         const l = v.local(player, this.tmp);
         l.y += 1.1;
-        lamp = v.lampAt(l, this.tint) * v.light.uniforms.uLampOn.value;
+        lamp = Math.min(2.2, v.lampAt(l, this.tint)) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1);
       }
     }
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
-    const want = Math.min(lamp, 2.2) * (night ? 5.5 : 1.6);
+    const want = lamp * (night ? 5.5 : 1.6);
     f.intensity += (want - f.intensity) * (1 - Math.exp(-dt * 6));
     if (f.intensity < 0.01) f.intensity = 0;
     if (lamp > 0) f.color.lerp(this.tint, 1 - Math.exp(-dt * 6));
