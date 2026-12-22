@@ -170,6 +170,8 @@ export class Player {
   /** The same for somebody climbing rock, who shuffles about while a wall keeps them from getting on. */
   private readonly stuck = { x: 0, y: 0, z: 0, t: 0 };
   private rockSeen = 1;         // seconds since a rock was last in the way
+  private roofed = 0;           // seconds for which a climber still counts as having something overhead
+  private veer = 1;             // to which side they then go
   private wallTime = 0;         // seconds of walking into a wall that could be climbed
 
   constructor(private world: World) { this.facade = new Facade(world, this.pos, () => this.character.height); }
@@ -421,8 +423,27 @@ export class Player {
         const x = prevX + mx, z = prevZ + mz, y = prevY + THREE.MathUtils.clamp(w.climbAt(x, z) - from, -Math.abs(dy) - l, Math.abs(dy) + l);
         if (this.climberInside(x, y, z) <= was + 0.001) { p.set(x, y, z); return; }
       }
+      // or round what is in the way, to the side of it that is nearest to where the climber wants to go
+      const l = Math.hypot(dx, dz);
+      if (l > 1e-4) for (const turn of [0.5, -0.5, 1, -1, 1.4, -1.4]) {
+        const c = Math.cos(turn), q = Math.sin(turn), x = prevX + dx * c - dz * q, z = prevZ + dz * c + dx * q;
+        const y = prevY + THREE.MathUtils.clamp(w.climbAt(x, z) - from, -Math.abs(dy) - l, Math.abs(dy) + l);
+        if (this.climberInside(x, y, z) <= was + 0.001) { p.set(x, y, z); return; }
+      }
     }
     p.set(prevX, prevY, prevZ); this.lunge = 0;
+    if (this.held) this.roofed = 0.3;
+  }
+
+  /** Rock ahead and something overhead, so there is no way up here: hand over hand along the foot of it, on in the direction once taken. */
+  private edge(dx: number, dz: number): void {
+    const p = this.pos, w = this.world;
+    for (const side of [this.veer, -this.veer]) for (const turn of [0.4, 0.8, 1.2, 1.6, 2]) {
+      const c = Math.cos(turn), q = Math.sin(turn) * side, x = p.x + dx * c - dz * q, z = p.z + dz * c + dx * q;
+      if (w.climbAt(x, z) - p.y > REACH || this.climberInside(x, p.y, z) > this.climberInside(p.x, p.y, p.z) + 0.001) continue;
+      p.x = x; p.z = z; this.held = false; this.hanging = true; this.veer = side;
+      return;
+    }
   }
 
   /** Would a step up on to the ground here put the head into something overhead? */
@@ -670,7 +691,7 @@ export class Player {
       const canGrab = (this.autoClimb || this.grabbed) && this.noGrab <= 0;
       if (this.state === 'ground' && this.pushTime > 0.22 && canGrab) { onRock = true; this.rockHold = 0.6; this.pushTime = 0; }
       // out of the water on to a rock that stands in it
-      if (this.state === 'swim' && this.dive < 0.3 && this.pushTime > 0.3 && canGrab) { this.state = 'wall'; onRock = true; this.rockHold = 0.6; this.pushTime = 0; this.dive = 0; this.diveVel = 0; p.y = Math.max(p.y, water - 0.9); }
+      if (this.state === 'swim' && this.dive < 0.3 && this.pushTime > 0.3 && canGrab) { this.state = 'wall'; onRock = true; this.rockHold = 0.6; this.pushTime = 0; this.dive = 0; this.diveVel = 0; this.hanging = true; p.y = Math.max(p.y, water - 0.9); }
       if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
       if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
       // too steep to stand on: down one slides, unless something at the foot of the slope holds one there
@@ -735,7 +756,12 @@ export class Player {
       this.held = false;
       if (climbing) {
         // rock ahead that stands too high to step on: stay put and go up its side until the top is within reach
-        if (w.climbAt(p.x, p.z) - p.y > REACH) { p.x = prevX; p.z = prevZ; this.held = true; }
+        if (w.climbAt(p.x, p.z) - p.y > REACH) {
+          const dx = p.x - prevX, dz = p.z - prevZ;
+          p.x = prevX; p.z = prevZ; this.held = true;
+          if (this.roofed > 0) this.edge(dx, dz);
+        }
+        this.roofed -= dt;
         this.pushTime = 0;
       }
       // walking on without getting anywhere, measured over the whole while: being pushed out of a wall jitters by a
