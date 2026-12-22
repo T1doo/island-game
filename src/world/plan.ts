@@ -48,7 +48,8 @@ export const POIS: Poi[] = [
   { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'restaurant', name: '望潮餐厅', kind: 'building', x: 150, z: 246, built: true, blurb: '海边的三层餐厅，坐到桌边按 E 点餐，楼顶有露台酒吧' },
   { id: 'swimPlatform', name: '海上浮台', kind: 'water', x: -20, z: 262, built: true, blurb: '海湾里的浮台，上面有一根鱼竿' },
-  { id: 'ship', name: '老帆船', kind: 'boat', x: 70, z: 335, built: true, blurb: '停在海湾里的老帆船，可以游过去' },
+  { id: 'ship', name: '远航号码头', kind: 'boat', x: 37.5, z: 310, built: true, blurb: '三桅大帆船停在栈桥尽头：上船敲钟环岛，也能亲自掌舵、爬桅杆、开炮；栈桥边有小帆船' },
+  { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
   { id: 'surfShack', name: '冲浪小屋', kind: 'building', x: 522, z: 62, built: true },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '泻湖边的小木筏码头，可以钓热带鱼、划小船' },
@@ -112,5 +113,5 @@ export const CHEST_SPOTS: PlanPoint[] = [
   { id: 'pavilion', name: '望海亭', x: -92, z: -118 },
   { id: 'clearing', name: '林间空地', x: -100, z: 110 },
   { id: 'northCove', name: '北岸小湾', x: -300, z: -350 },
-  { id: 'ship', name: '老帆船甲板', x: 70, z: 335 },
+  { id: 'ship', name: '远航号码头', x: 34.7, z: 309.2 },
 ];
