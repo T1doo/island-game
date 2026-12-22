@@ -30,12 +30,15 @@ import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Villas } from '../villa/Villas';
+import { applySeabed } from '../sea/seabed';
+import { Sea } from '../sea/Sea';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Play } from './play/Play';
+import { Surf } from './surf/Surf';
 import { Landmarks } from '../world/Landmarks';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
@@ -78,6 +81,8 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the surf break off the east beach, and riding it */
+  readonly surf: Surf;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -86,6 +91,8 @@ export class Game {
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
+  /** life under the sea, and diving */
+  readonly sea: Sea;
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -134,6 +141,7 @@ export class Game {
         this.vegetation.casters.visible = false;
       };
     }
+    applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     this.world = new World(assets);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -162,11 +170,14 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
     this.landmarks.build(this.dressing);
+    this.route.fitLadders();
     this.lampGlow = new LampGlow(this.world, this.landmarks.lamps, this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
+    this.sea = new Sea(this.world, assets);
+    this.scene.add(this.sea.group);
 
     this.player = new Player(this.world);
     const sp = this.world.meta.landmarks.spawn;
@@ -222,6 +233,8 @@ export class Game {
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
+    this.interact.overlays.push((offer) => this.sea.dive.offer(this.player, this.time, offer));
+    this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
       reset: () => { this.inventory.reset(); this.gear.reset(); },
@@ -244,7 +257,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
+    this.rig.clip = (o, d, max) => this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
 
@@ -323,12 +336,28 @@ export class Game {
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+      let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
+      this.surf = new Surf({
+        world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), viewHeight: () => this.renderer.domElement.height,
+        sign: (text, x, y, z, yaw, w, h) => this.dressing.label(text, x, y, z, yaw, w, h, { color: '#fff6e2' }),
+        swingCam: (yaw, rate, dt) => {
+          if (this.input.lookX || this.input.lookY) looked = this.time;
+          if (this.time - looked < 1.6) return;
+          this.rig.yaw += Math.atan2(Math.sin(yaw - this.rig.yaw), Math.cos(yaw - this.rig.yaw)) * (1 - Math.exp(-dt * rate));
+        },
+      });
+      this.scene.add(this.surf.group);
+      this.interact.providers.push((pl) => this.surf.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.surf.overlay(offer, hint));
     }
     {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
+      this.sea.dive.onNotice = notice;
+      this.sea.dive.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
@@ -383,6 +412,7 @@ export class Game {
     if (q.detail !== this.detail) {
       this.detail = q.detail;
       this.grass.setDensity(q.detail);
+      this.sea?.setDetail(q.detail);
       this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
     }
     const sh = this.sky.sun.shadow;
@@ -459,6 +489,7 @@ export class Game {
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
+    undo.push(this.sea.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -518,19 +549,21 @@ export class Game {
     this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.player.state; t.ride = this.play.ride || this.surf.riding; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
+    this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.play.update(dt, this.time, paused ? null : input);
+    this.surf.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const ride = this.play.ride;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
+    const ride = this.play.ride || this.surf.riding;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'surf' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -551,7 +584,10 @@ export class Game {
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
     G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
-    G.uUnderwater.value = cam.y < this.world.waterAt(cam.x, cam.z, this.time) - 0.02 ? 1 : 0;
+    { const wl = this.world.waterAt(cam.x, cam.z, this.time);
+      G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
+      // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
+      G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 
     this.sky.update(dt, this.player.pos);
@@ -567,6 +603,8 @@ export class Game {
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
+    this.sea.dive.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.sea.update(dt, this.time, cam, this.player);
 
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,

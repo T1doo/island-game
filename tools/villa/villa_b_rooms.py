@@ -41,7 +41,7 @@ def hall(P):
     P('plant_fig_small', -10.3, F1, -8.3)
     P('bench', -7.0, F2, -8.5, 0)
     P('plant_paradise', -9.5, F2, -8.3)
-    P('art_8', -6.6, F1 + 1.7, -8.845, 0)
+    P('art_8', -5.7, F1 + 1.7, -8.845, 0)
 
 
 def cinema(P):
@@ -401,10 +401,6 @@ def outside(P):
     P('lantern', 13.2, 0.02, 15.5)
     for x in (-8.0, -3.0, 2.0, 8.0):
         P('downlight', x, 3.36, 5.2)
-    P('planter_box', -12.5, 0.08, 4.8)
-    P('planter_box', 12.5, 0.08, 4.8)
-    for z in (12.0, 13.6, 15.2):
-        P('planter_box', 6.8, 0.08, z, 90)
     # first-floor balcony
     y = F1
     for (x, a) in ((-8.6, 15), (-6.6, -15), (-1.4, 15), (0.6, -15), (6.2, 15), (8.2, -15)):

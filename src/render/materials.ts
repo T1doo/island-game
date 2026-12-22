@@ -43,7 +43,7 @@ const WIND_VERTEX = /* glsl */ `
 `;
 
 export interface FoliageOpts {
-  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks';
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks' | 'tri-wood' | 'tri-plaster';
   /** textured source material (scanned assets) */
   src?: THREE.MeshStandardMaterial;
   /** colour multiplier used to sit scans into the island palette */
@@ -56,6 +56,8 @@ export interface FoliageOpts {
   rockTex?: THREE.Texture;
   /** tiling bark albedo / normal (+roughness in blue) for kind 'bark', mapped from two sides */
   barkTex?: THREE.Texture;
+  /** `solid`: a normal map of rough plaster that gives plain coloured parts a surface, with a little wear in the colour */
+  surface?: THREE.Texture;
   barkNormal?: THREE.Texture;
   barkScale?: number;
   rockNormal?: THREE.Texture;
@@ -95,7 +97,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   const uniforms: Record<string, THREE.IUniform> = {
     ...WIND_UNIFORMS(), uFadeFar: o.fade ?? { value: o.fadeFar ?? 0 }, uWindAmp: { value: o.windAmp ?? 1 },
     tRock: { value: o.rockTex ?? null }, tRockN: { value: o.rockNormal ?? null },
-    tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
+    tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? o.surface ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
   const bedded = o.kind === 'tex-rock' && !!o.terrainLayers;
   const cutaway = o.cutaway ?? o.kind.startsWith('tri-');
@@ -208,7 +210,35 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           }
           #include <opaque_fragment>`);
     }
-    if (o.kind.startsWith('tri-') && o.barkTex) {
+    if (o.kind === 'tri-wood' && o.barkTex) {
+      // timber: one photograph of weathered wood, its grain along every piece. The models carry metres across and along
+      // the grain in uv (tools/blender/kit.py); uv.x starts at a ten that differs from piece to piece and sets its tone.
+      // Parts without it (uv.x < 8) are projected along their flattest side with the grain upright.
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        vec2 woodUv; vec2 woodDx; vec2 woodDy; float woodTone = 0.5;
+        {
+          vec3 dx = dFdx(vObjPos), dy = dFdy(vObjPos), an = abs(vObjNrm);
+          vec2 gx = dFdx(vLeafUv), gy = dFdy(vLeafUv);
+          if (vLeafUv.x > 8.0) { woodUv = vLeafUv; woodDx = gx; woodDy = gy; woodTone = fract(floor(vLeafUv.x * 0.1) * 0.618); }
+          else if (an.x > an.y && an.x > an.z) { woodUv = vObjPos.zy; woodDx = dx.zy; woodDy = dy.zy; }
+          else if (an.y > an.z) { woodUv = vObjPos.xz; woodDx = dx.xz; woodDy = dy.xz; }
+          else { woodUv = vObjPos.xy; woodDx = dx.xy; woodDy = dy.xy; }
+          vec2 k = vec2(1.0, 0.55) * uBarkScale;
+          vec3 c = textureGrad(tBark, woodUv * k, woodDx * k, woodDy * k).rgb;
+          float worn = texture2D(uNoiseTex, vObjPos.xz * 0.23 + vObjPos.y * 0.31).r;
+          diffuseColor.rgb *= c * vec3(2.75, 2.2, 1.72) * mix(0.8, 1.22, woodTone) * mix(0.86, 1.12, worn);
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.84;')
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          {
+            vec2 k = vec2(1.0, 0.55) * uBarkScale;
+            vec2 t = textureGrad(tBarkN, woodUv * k, woodDx * k, woodDy * k).xy * 2.0 - 1.0;
+            vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), q1p = cross(q1, normal), q0p = cross(normal, q0);
+            vec3 T = q1p * woodDx.x + q0p * woodDy.x, B = q1p * woodDx.y + q0p * woodDy.y;
+            float m = max(dot(T, T), dot(B, B));
+            if (m > 0.0) normal = normalize(normal + (T * t.x + B * t.y) * (0.9 * faceDirection / sqrt(m)));
+          }`);
+    } else if (o.kind.startsWith('tri-') && o.barkTex) {
       // buildings: tiling photographed material projected from three sides in object space
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
@@ -218,7 +248,11 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 c = texture2D(tBark, p.zy).rgb * w.x + texture2D(tBark, p.xz).rgb * w.y + texture2D(tBark, p.xy).rgb * w.z;
           vec2 tx = texture2D(tBarkN, p.zy).xy * 2.0 - 1.0, ty = texture2D(tBarkN, p.xz).xy * 2.0 - 1.0, tz = texture2D(tBarkN, p.xy).xy * 2.0 - 1.0;
           gRockN = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
-          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? 'vec3(3.1, 2.55, 1.7)' : o.kind === 'tri-planks' ? 'vec3(2.2, 1.9, 1.6)' : 'vec3(1.7, 1.6, 1.45)'};
+          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? 'vec3(4.0, 3.2, 2.05)' : o.kind === 'tri-plaster' ? 'vec3(1.3, 1.29, 1.26)' : o.kind === 'tri-planks' ? 'vec3(2.2, 1.9, 1.6)' : 'vec3(1.7, 1.6, 1.45)'};
+          ${o.kind === 'tri-plaster' ? /* glsl */ `
+          // rain has run down it and the foot is damp
+          float run = texture2D(uNoiseTex, vec2((vObjPos.x + vObjPos.z) * 0.42, vObjPos.y * 0.045)).r, blot = texture2D(uNoiseTex, vObjPos.xz * 0.11 + vObjPos.y * 0.13).g;
+          diffuseColor.rgb *= mix(vec3(0.72, 0.69, 0.62), vec3(1.05), smoothstep(0.22, 0.62, run * 0.6 + blot * 0.5)) * (1.0 - 0.25 * smoothstep(1.6, 0.2, vObjPos.y) * blot);` : ''}
         }`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);
@@ -273,6 +307,25 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
         if (vLeafUv.x >= 0.0) roughnessFactor = 0.46;`);
     }
+    if (o.kind === 'solid' && o.surface) {
+      // plain coloured parts: a hand-made surface (seen from the flattest side) and a little wear in the colour
+      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
+        float wearN;
+        {
+          vec3 an = abs(vObjNrm);
+          vec2 p; vec2 t;
+          if (an.x > an.y && an.x > an.z) { p = vObjPos.zy; t = texture2D(tBarkN, p * 0.9).xy * 2.0 - 1.0; gRockN = vec3(0.0, t.y, t.x); }
+          else if (an.y > an.z) { p = vObjPos.xz; t = texture2D(tBarkN, p * 0.9).xy * 2.0 - 1.0; gRockN = vec3(t.x, 0.0, t.y); }
+          else { p = vObjPos.xy; t = texture2D(tBarkN, p * 0.9).xy * 2.0 - 1.0; gRockN = vec3(t.x, t.y, 0.0); }
+          vec3 w1 = texture2D(uNoiseTex, p * vec2(0.55, 0.3) + 0.21).rgb;
+          wearN = w1.r * 0.6 + texture2D(uNoiseTex, p * 2.3).g * 0.4;
+          diffuseColor.rgb *= mix(0.84, 1.1, wearN);
+        }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (wearN - 0.5) * 0.35, 0.3, 1.0);')
+        .replace('#include <normal_fragment_maps>', /* glsl */ `
+          { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.4);
+            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
+    }
     if (o.kind === 'rock') {
       fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         {
@@ -290,7 +343,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     }
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex ? '-tex' : ''}${bedded ? '-bedded' : ''}${cutaway ? '-cut' : ''}`;
+  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${cutaway ? '-cut' : ''}`;
   return mat;
 }
 

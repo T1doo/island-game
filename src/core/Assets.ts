@@ -37,7 +37,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -172,6 +172,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
+    ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false],
   ];
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
