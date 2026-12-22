@@ -115,7 +115,7 @@ export function detectTouch(params: URLSearchParams): boolean {
   if (mobile) {
     document.documentElement.classList.add('mobile', 'touch');
     const keys = document.querySelector('.splash-keys');
-    if (keys) keys.textContent = '左手摇杆移动 · 右手滑动转视角 · 双指捏合拉远近';
+    if (keys) keys.innerHTML = '<span><b>左手</b>摇杆移动</span><span><b>右手</b>滑动转视角</span><span><b>双指</b>捏合拉远近</span>';
   }
   return mobile;
 }
