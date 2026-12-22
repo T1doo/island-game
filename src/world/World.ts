@@ -461,31 +461,31 @@ export class World {
     return low;
   }
 
-  /**
-   * Free length for the camera boom, at most `max`. Only something broad counts (a wall, a roof): the boom must be
-   * stopped left, right, above and below its middle as well, so a post, a rail or a lamp never pulls the camera in.
-   */
-  clipBoom(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
-    const near = this.boomList;
-    near.length = 0;
-    const mx = o.x + dir.x * max / 2, mz = o.z + dir.z * max / 2;
-    for (const s of this.hulls) if (s.camera && Math.hypot(s.x - mx, s.z - mz) < max / 2 + s.hull.radius * s.scale + 0.3) near.push(s);
-    if (!near.length) return max;
-    const STEP_D = 0.06, SIDE = 0.24, flat = Math.hypot(dir.x, dir.z) || 1, rx = -dir.z / flat, rz = dir.x / flat;
-    // up, at right angles to the boom
-    const ux = -dir.x / flat * dir.y, uy = flat, uz = -dir.z / flat * dir.y;
-    const full = (d: number, a: number, b: number) => {
-      const x = o.x + dir.x * d + rx * a + ux * b, y = o.y + dir.y * d + uy * b, z = o.z + dir.z * d + rz * a + uz * b;
-      for (const s of near) if (hullAt(s, x, y, z)) return true;
-      return false;
-    };
-    const wide = (d: number, a: number, b: number) => { for (let e = -0.42; e <= 0.42; e += STEP_D) if (d + e > 0 && full(d + e, a, b)) return true; return false; };
-    for (let d = 0.12; d < max; d += STEP_D) {
-      if (full(d, 0, 0) && wide(d, SIDE, 0) && wide(d, -SIDE, 0) && wide(d, 0, SIDE) && wide(d, 0, -SIDE)) return d;
+  /** How far one can see from `o` along the unit vector `dir`, at most `max`, before something built is in the way (not nets, cloth or walls that open by themselves). */
+  sight(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
+    if (this.under?.active) return max;
+    const H = World.HASH, ex = o.x + dir.x * max, ez = o.z + dir.z * max;
+    for (let a = Math.floor(Math.min(o.x, ex) / H); a <= Math.floor(Math.max(o.x, ex) / H); a++) for (let c = Math.floor(Math.min(o.z, ez) / H); c <= Math.floor(Math.max(o.z, ez) / H); c++) {
+      const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
+      if (list) for (const b of list) if (!b.off) {
+        let t0 = 0, t1 = max;
+        const cut = (from: number, d: number, lo: number, hi: number) => {
+          if (Math.abs(d) < 1e-6) { if (from < lo || from > hi) t1 = -1; return; }
+          const p = (lo - from) / d, q = (hi - from) / d;
+          t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+        };
+        cut(o.x, dir.x, b.minX, b.maxX); cut(o.y, dir.y, b.y0, b.y1); cut(o.z, dir.z, b.minZ, b.maxZ);
+        if (t0 <= t1 && t0 < max) max = t0;
+      }
+    }
+    const mx = o.x + dir.x * max / 2, my = o.y + dir.y * max / 2, mz = o.z + dir.z * max / 2;
+    for (const s of this.hulls) {
+      if (!s.camera || Math.hypot(s.x - mx, s.z - mz) > max / 2 + s.hull.radius * s.scale) continue;
+      if (my - max / 2 > s.y + s.hull.maxY * s.scale || my + max / 2 < s.y + s.hull.minY * s.scale) continue;
+      for (let d = 0.05; d < max; d += 0.06) if (hullAt(s, o.x + dir.x * d, o.y + dir.y * d, o.z + dir.z * d)) { max = d; break; }
     }
     return max;
   }
-  private boomList: HullInst[] = [];
 
   private topOf(s: SolidInst, x: number, z: number): number {
     const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
