@@ -199,7 +199,9 @@ export class Terrain {
           float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
-          wRock = max(wRock, smoothstep(0.79, 0.71, min(wn.y, triN.y) + edgeN * 0.06));
+          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06));
+          // (a sheer triangle of the sea floor is rock whatever the smoothed normal says, or sand would be smeared down it)
+          wRock = max(wRock, smoothstep(0.6, 0.45, triN.y) * subE);
           float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
           float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
@@ -213,7 +215,7 @@ export class Terrain {
           float wRipple = wSandAll * rippleF;
           float wSand = wSandAll - wRipple;
           // gravel: rock weight on flat low ground (river beds, shallow reefs), pebble bands on open shores
-          float flatRock = smoothstep(0.86, 0.96, min(wn.y, triN.y)) * (1.0 - smoothstep(100.0, 135.0, y));
+          float flatRock = smoothstep(0.86, 0.96, wn.y) * (1.0 - smoothstep(0.75, 0.55, triN.y) * subE) * (1.0 - smoothstep(100.0, 135.0, y));
           float wPebble = wRock * flatRock;
           wRock -= wPebble;
 
@@ -312,7 +314,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v6';
+    mat.customProgramCacheKey = () => 'terrain-v7';
     return mat;
   }
 
