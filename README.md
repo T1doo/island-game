@@ -34,6 +34,13 @@
 
 手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成，再用 `node tools/vehicles/pack.mjs` 压缩；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
+## 第一人称
+
+- 按 P、滚轮一直拉近、手机点右上角的眼睛按钮，或者在手册的“画面”页里换；第一人称视野和走路时的起伏也在那里调。
+- 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
+- 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
+- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
+
 ## 大船和小帆船
 
 出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
