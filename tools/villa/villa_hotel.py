@@ -196,7 +196,7 @@ def shell(v):
         v.column(x, 10.9, F0, F1 - 0.32, 0.26, S)
 
     # ------------------------------------------------------------ roof terrace
-    v.slab(-18.4, ZB - 0.4, 18.4, 10.6, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side')
+    v.slab(-18.4, ZB - 0.4, 18.4, 10.6, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(-18.2, 10.4, 18.2, 10.4, RF)
     v.balustrade(-18.2, ZB - 0.2, -18.2, 10.4, RF)
     v.balustrade(18.2, ZB - 0.2, 18.2, 10.4, RF)
@@ -205,7 +205,7 @@ def shell(v):
     v.wall(CX0, -8, CX1, -8, RF, RF + 2.7, EXT, (P, W), lm=(0.4, 0.8), lod='-')
     v.wall(CX0, -8, CX0, ZB + 0.3, RF, RF + 2.7, EXT, (P, W), lm=(0.4, 0.8), lod='-')
     v.wall(CX1, -8, CX1, ZB + 0.3, RF, RF + 2.7, EXT, (W, P), lm=(0.8, 0.4), lod='+')
-    v.slab(CX0 - 0.6, -8.6, CX1 + 0.6, ZB + 1.4, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side')
+    v.slab(CX0 - 0.6, -8.6, CX1 + 0.6, ZB + 1.4, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(CX0 + 0.1, RUN0, A1 + 0.05, RUN0, RF)                                              # the open half of the well
     for (a, c, b, d) in ((-17.9, -2.4, -9.0, -1.7), (9.0, -2.4, 17.9, -1.7), (-17.9, 9.4, -12.4, 10.1), (-5.0, 9.4, 5.0, 10.1), (12.4, 9.4, 17.9, 10.1)):
         v.block(a, RF, c, b, RF + 0.45, d, TR, skip='D', lm=0.4, mats={'U': 'soil'})
