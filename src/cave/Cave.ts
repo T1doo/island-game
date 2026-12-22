@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import type { Dressing } from '../world/Dressing';
 import type { Route } from '../world/Route';
 import type { Terrain } from '../world/Terrain';
 import type { World } from '../world/World';
@@ -73,7 +74,7 @@ const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
 void main() {
   #ifdef MOUTH
     // the passage runs on a little way past the mountainside: only what is under the ground is drawn
-    if (vW.y > terrainHeight(vW.xz) + 0.35) discard;
+    if (vW.y > terrainHeight(vW.xz) + 0.14) discard;
   #endif
   vec3 n = normalize(vN);
   vec3 bw = pow(abs(n), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
@@ -98,8 +99,8 @@ void main() {
   float seep = smoothstep(0.6, 0.85, texture2D(uNoiseTex, vec2((vW.x + vW.z) * 0.09, vW.y * 0.012)).g) * (1.0 - abs(n.y));
   alb = mix(alb, alb * vec3(1.25, 0.82, 0.5), seep * 0.55);
   // green where daylight reaches
-  float moss = smoothstep(0.12, 0.6, vSky) * smoothstep(0.35, 0.7, macro.b + h * 0.3) * smoothstep(-0.3, 0.5, n.y);
-  alb = mix(alb, vec3(0.13, 0.2, 0.06) * (0.7 + 0.6 * h), moss * 0.7);
+  float moss = smoothstep(0.1, 0.55, vSky) * smoothstep(0.46, 0.7, macro.b * 0.75 + texture2D(uNoiseTex, vW.xz * 0.11 + vW.y * 0.07).r * 0.4 + h * 0.2) * smoothstep(-0.3, 0.5, n.y);
+  alb = mix(alb, vec3(0.1, 0.15, 0.05) * (0.6 + 0.8 * h), moss * 0.62);
   vec3 N = normalize(n + wn * 1.25);
 
   // torches gutter: the baked light breathes a little, differently from place to place
@@ -140,7 +141,7 @@ export class Cave {
   private readonly chunks: { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number }[] = [];
   private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) } };
   /** Balance of the lighting: baked light, saturation and albedo are in `uTune`; these are daylight (sun, sky), the lamp, and the light on the character. */
-  readonly tune = { sun: 0.2, sky: 0.3, lamp: 2.4, body: 0.34, key: 0.6 };
+  readonly tune = { sun: 0.16, sky: 0.24, lamp: 2.4, body: 0.34, key: 0.6 };
   private readonly firefly: THREE.Sprite;
   private readonly lamp = new THREE.Vector3();
   private readonly lightGrid = new Map<number, number[]>();
@@ -175,6 +176,7 @@ export class Cave {
       this.mouths.push(new THREE.Vector3(...h.centre));
       world.keepClear(h.centre[0], h.centre[2], Math.sqrt(h.area) * 0.8 + 3);
     }
+    this.planDressing();
 
     // ---- rock
     const uniforms = () => ({ ...allUniforms(), ...this.lampUniforms, tLayC: { value: assets.terrain.color }, tLayN: { value: assets.terrain.normal } });
@@ -240,7 +242,7 @@ export class Cave {
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + 0.16 * Math.sin(a * 3 + y * 5) * (1 - y); p.setX(i, p.getX(i) * k + 0.1 * Math.sin(y * 4.2) * y); p.setZ(i, p.getZ(i) * k); }
     geo.computeVertexNormals();
-    const mat = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { SPIKE: '' } });
+    const mat = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { SPIKE: '', MOUTH: '' } });
     const mesh = new THREE.InstancedMesh(geo, mat, n);
     const light = new Float32Array(n * 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
@@ -416,6 +418,7 @@ export class Cave {
 
   private buildWater(assets: GameAssets): void {
     for (const w of this.plan.waters) {
+      if (w.hidden) continue;
       const geo = new THREE.CircleGeometry(1, 40);
       geo.rotateX(-Math.PI / 2);
       const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
@@ -435,10 +438,10 @@ export class Cave {
             float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
             // still black water: it shows the lamp, and the glow-worms on the roof like stars
             vec3 L = uLampPos - vW; float d2 = dot(L, L);
-            float spec = pow(max(dot(N, normalize(normalize(L) + V)), 0.0), 120.0) / (1.0 + d2 * 0.03);
+            float spec = pow(max(dot(N, normalize(normalize(L) + V)), 0.0), 260.0) / (1.0 + d2 * 0.05);
             vec2 ruv = (vW.xz + N.xz * 2.5 + V.xz * 1.2) * 0.23;
             float stars = smoothstep(0.8, 0.93, texture2D(uNoiseTex, ruv).r) * smoothstep(0.5, 0.8, texture2D(uNoiseTex, ruv * 0.13 + 0.4).g);
-            vec3 col = vec3(0.012, 0.05, 0.062) * (0.6 + 1.6 * fres) + vec3(0.3, 1.0, 0.82) * stars * (0.25 + 0.75 * fres) * 0.9 + uLampColor * spec * 2.0;
+            vec3 col = vec3(0.012, 0.05, 0.062) * (0.6 + 1.6 * fres) + vec3(0.3, 1.0, 0.82) * stars * (0.25 + 0.75 * fres) * 0.9 + uLampColor * spec * 0.22;
             col += uLampColor * 0.02 / (1.0 + d2 * 0.05);
             gl_FragColor = vec4(col, mix(0.62, 0.95, fres));
             #include <tonemapping_fragment>
@@ -469,7 +472,7 @@ export class Cave {
         void main() {
           float facing = abs(dot(normalize(vN), normalize(uCamPos - vW)));
           float dust = 0.7 + 0.6 * texture2D(uNoiseTex, vec2(atan(vN.z, vN.x) * 0.6, vW.y * 0.03 - uTime * 0.01)).r;
-          float a = pow(facing, 1.6) * (0.25 + 0.75 * vY) * smoothstep(0.0, 0.12, vY) * dust * 0.085;
+          float a = pow(facing, 1.6) * (0.25 + 0.75 * vY) * smoothstep(0.0, 0.12, vY) * dust * 0.045;
           gl_FragColor = vec4(uColor, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -478,6 +481,62 @@ export class Cave {
     this.beam.position.set(sky.x, floor + h / 2, sky.z);
     this.beam.renderOrder = 5;
     this.group.add(this.beam);
+  }
+
+  // ---------------------------------------------------------------- outside
+  private readonly rocks: { asset: string; x: number; z: number; yaw: number; scale: number; sink: number }[] = [];
+  private readonly boards: { x: number; z: number; yaw: number; text: string; sub: string }[] = [];
+
+  /** Boulders either side of each mouth and a board that says where it leads. Decided now, so the plants keep off. */
+  private planDressing(): void {
+    const w = this.world;
+    const SIGN: Record<string, [string, string]> = {
+      main: ['回声洞', '大洞口 · 山里还有六个出口'], tide: ['潮音洞', '回声洞北口 · 千回梯上山腰'], pine: ['听松洞', '回声洞西口 · 通滴水厅'],
+      gully: ['溪谷洞', '回声洞南口 · 盘云梯通峰顶'], east: ['东坡洞', '回声洞东口 · 通晶洞'],
+    };
+    let seed = 23;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (const m of this.plan.mouths) {
+      if (m.shaft || !SIGN[m.id]) continue;
+      // which way is out: away from the passage a few metres in
+      let inner: { x: number; z: number } | null = null, bd = 1e9;
+      for (const path of this.plan.paths) for (const a of path.pts) {
+        const d = Math.abs(Math.hypot(a.x - m.x, a.z - m.z) - 8) + Math.abs(a.y - m.y) * 0.4;
+        if (d < bd && w.surfaceTerrainAt(a.x, a.z) > a.y + 3) { bd = d; inner = a; }
+      }
+      if (!inner) continue;
+      let ox = m.x - inner.x, oz = m.z - inner.z; const l = Math.hypot(ox, oz); ox /= l; oz /= l;
+      const sx = -oz, sz = ox;
+      const hole = (x: number, z: number) => this.under.holeAt(x, z) || this.field.sdf(x, w.surfaceTerrainAt(x, z) + 0.8, z) < 0.6;
+      for (const sg of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          const side = 3.3 + k * 1.5 + rnd() * 0.8, fwd = 0.5 - k * 1.3 + rnd() * 1.6;
+          const x = m.x + sx * sg * side + ox * fwd, z = m.z + sz * sg * side + oz * fwd;
+          if (hole(x, z)) continue;
+          const big = k === 2;
+          this.rocks.push({ asset: big ? `rockL${1 + Math.floor(rnd() * 3)}` : `rockM${1 + Math.floor(rnd() * 4)}`, x, z, yaw: rnd() * 6.28, scale: big ? 0.75 + rnd() * 0.3 : 0.9 + rnd() * 0.6, sink: big ? 1.1 : 0.35 });
+          w.keepClear(x, z, big ? 2.4 : 1.3);
+        }
+      }
+      // the board stands beside the way in, facing whoever arrives
+      for (const [side, fwd] of [[3.4, 5.5], [-3.4, 5.5], [4.2, 3.5], [-4.2, 3.5]]) {
+        const x = m.x + sx * side + ox * fwd, z = m.z + sz * side + oz * fwd;
+        if (hole(x, z) || w.steepAt(x, z) < 0.8 || w.surfaceTerrainAt(x, z) < 0.6) continue;
+        this.boards.push({ x, z, yaw: Math.atan2(ox, oz), text: SIGN[m.id][0], sub: SIGN[m.id][1] });
+        w.keepClear(x, z, 1.4);
+        break;
+      }
+    }
+  }
+
+  /** Hand the outdoor pieces to the dressing (which draws and culls them). Call before `dressing.build()`. */
+  dress(dressing: Dressing): void {
+    for (const r of this.rocks) if (dressing.has(r.asset)) dressing.place(r.asset, r.x, r.z, r.yaw, { scale: r.scale, sink: r.sink, far: 260 });
+    for (const b of this.boards) {
+      if (!dressing.has('noticeBoard')) break;
+      dressing.place('noticeBoard', b.x, b.z, b.yaw, { solid: 'post', far: 160 });
+      dressing.label(b.text, b.x + Math.sin(b.yaw) * 0.06, this.world.surfaceTerrainAt(b.x, b.z) + 1.4, b.z + Math.cos(b.yaw) * 0.06, b.yaw, 1.4, 0.95, { color: '#3a2a1c', sub: b.sub });
+    }
   }
 
   /** Stand the ladders up and make them climbable. Call after the trail's own ladders are registered. */
@@ -586,7 +645,8 @@ export class Cave {
     }
 
     // far inside, the island above is not drawn at all
-    this.hideOutdoors(scene, active && near > 75);
+    // (the sky stays, so a far mouth still shows as a patch of daylight)
+    this.hideOutdoors(scene, active && near > (this.hiddenOutdoors ? 40 : 46));
   }
 
   private hideOutdoors(scene: THREE.Scene, hide: boolean): void {

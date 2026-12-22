@@ -137,6 +137,7 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    this.cave.dress(this.dressing);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
@@ -145,7 +146,7 @@ export class Game {
     const sp = this.world.meta.landmarks.spawn;
     this.player.teleport(sp.x, sp.z);
     this.scene.add(this.player.character.root, this.cave.group);
-    this.cave.keep.add(this.player.character.root);
+    this.cave.keep.add(this.player.character.root).add(this.sky.dome);
 
     this.rig = new CameraRig(this.camera, this.world);
     this.input = new Input(canvas);
@@ -235,6 +236,7 @@ export class Game {
     this.hud.onGear = () => this.menu.open();
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
     this.atlas.setRoute(this.route.plan);
+    this.atlas.setCave(this.cave.plan.paths);
     // chests: opened ones always, the others once the treasure map has been found
     this.atlas.chestSource = () => {
       const all = this.inventory.has('map');
@@ -492,6 +494,7 @@ export class Game {
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
+    this.atlas.caveOnMini = this.cave.under.active;
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.audio.update(dt, {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,

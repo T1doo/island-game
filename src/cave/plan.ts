@@ -24,7 +24,8 @@ export interface CavePlace { id: string; name: string; x: number; y: number; z: 
  * The game finds the edge and the floor below it by itself. With `shaft` the top is the open surface.
  */
 export interface LadderDef { id: string; top: [number, number, number]; dir: [number, number]; shaft?: boolean }
-export interface CaveWater { id: string; x: number; z: number; level: number; rx: number; rz: number; yaw: number }
+/** Standing water. `hidden`: the water is drawn by something else (the pool outside), the cave only needs to know it is there. */
+export interface CaveWater { id: string; x: number; z: number; level: number; rx: number; rz: number; yaw: number; hidden?: boolean }
 /** Something that gives light and is placed by hand (torches along the passages are placed by the bake). */
 export interface Glow { kind: 'crystal' | 'worms' | 'sky' | 'torch'; x: number; y: number; z: number; r: number; hue?: number }
 
@@ -88,7 +89,7 @@ export function buildCavePlan(): CavePlan {
   // 一线天: a slot 8 m wide and up to 36 m high
   path('rift', '一线天', 2, [P(31, -270, 80.2, 3.6, 24), P(30.5, -260, 81, 4.3, 29), P(30, -248, 81.8, 4.4, 32), P(29.6, -238, 82.6, 4.2, 35), P(29.5, -230, 83, 3.6, 30)]);
   path('eastPassage', '东长廊', 2, [P(33, -262, 81.4, 3, 6), P(46, -268, 80), P(60, -276, 79), P(76, -272, 78), P(92, -262, 77.5), P(108, -266, 77), P(122, -272, 76.5),
-    P(138, -266, 76), P(154, -256, 74), P(170, -252, 71), P(186, -256, 68), P(202, -259, 66.5), P(216, -261, 66, 2.4, 4), P(226, -261, 66, 2.2, 3.6), P(239, -261, 66, 2.1, 3.4)]);
+    P(138, -266, 76), P(154, -256, 74), P(170, -252, 71), P(186, -256, 68), P(200, -258, 66.8), P(212, -256, 66.4, 2.4, 4), P(218.5, -250, 66.2, 2.3, 3.8), P(220.5, -243, 66.1, 2.2, 3.6), P(221, -236, 66.7, 2.1, 3.4)]);
   room(122, -272, 76.5, 8, 7, 8, 0.4);                         // 晶洞
   path('nook', '晶洞深处', 2, [P(122, -272, 76.5), P(119, -284, 75.5, 2.1, 3.4), P(114, -294, 75, 2.2, 3.6)]);
   room(114, -294, 75, 5, 5, 5.5);
@@ -98,21 +99,21 @@ export function buildCavePlan(): CavePlan {
   path('dragon', '盘龙道', 1, [HALL, P(-42, -225, 72.4), ...helix(-38, -206, 10, 225, -495, 72, 40), P(-24, -195, 39.6), LAKE]);
   room(-4, -200, 38.6, 17, 13, 12, -0.3);
   room(8, -193, 38.6, 9, 8, 8);
-  path('fall', '水帘道', 1, [P(20.2, -67.5, 42.4, 2.1, 3.4), P(21.4, -74.5, 42.4, 2.2, 3.6), P(23.5, -84, 42.8, 2.4, 4), P(22, -96, 43.2), P(15, -108, 43.4), P(17, -122, 43),
+  path('fall', '水帘道', 1, [P(20.2, -67.5, 40.9, 2.1, 3.8), P(20.8, -71, 41.25, 2.1, 3.8), P(21.6, -75.5, 42.1, 2.2, 3.6), P(23.5, -84, 42.8, 2.4, 4), P(22, -96, 43.2), P(15, -108, 43.4), P(17, -122, 43),
     P(10, -136, 42.2), P(2, -150, 41.4), P(0, -166, 40.5), P(-2, -182, 39.6), LAKE]);
   path('river', '暗河', 1, [LAKE, P(-14, -214, 39.3), P(-20, -232, 39.8), P(-14, -250, 40.2), P(-20, -268, 40.6), P(-20, -282, 41), P(-22, -293.5, 41.1)]);
-  path('pavilion', '听松道', 1, [P(-126, -127, 55.6, 2, 3.2), P(-116, -126, 56, 2.1, 3.4), P(-104, -130, 57.5, 2.4, 4), P(-92, -140, 59.5), P(-80, -152, 61.5), P(-70, -166, 63),
+  path('pavilion', '听松道', 1, [P(-127, -127, 50.2, 2, 3.2), P(-122, -126.5, 51.2, 2, 3.3), P(-115, -126.5, 54, 2.2, 3.6), P(-104, -130, 57.5, 2.4, 4), P(-92, -140, 59.5), P(-80, -152, 61.5), P(-70, -166, 63),
     P(-62, -182, 65.5), P(-56, -196, 67.5), P(-48, -206, 69.1)]);
   room(-70, -166, 63, 7, 6, 6.5, 0.5);                         // 滴水厅
 
   // ---------------------------------------------------------------- down to the sea
   path('thousand', '千回梯', 0, [P(31, -270, 80.2, 3.2, 8), P(22, -281, 77), P(8, -290, 72), P(-6, -294, 66.5), ...helix(-22, -304, 10.5, 60, 840, 62, 17),
-    P(-33, -316, 13.5), P(-28, -330, 9), P(-20, -343, 5), P(-15, -354, 2.6), P(-16, -365, 2.1, 2.4, 4), P(-17, -380, 1.5, 2.3, 3.8)]);
+    P(-33, -316, 13.5), P(-28, -330, 7.5), P(-21, -342, 3.2), P(-15, -354, 2.6), P(-16, -365, 2.1, 2.4, 4), P(-17, -380, 1.5, 2.3, 3.8)]);
   room(-15, -354, 2.6, 9, 8, 8, 0.3);                          // 潮音洞
 
   // ---------------------------------------------------------------- level 3 and 4: under the summit
   const FORK = P(80, -210, 132);
-  path('gully', '溪谷道', 3, [P(64, -153, 118.4, 2.2, 3.6), P(64.5, -162.5, 119.2, 2.3, 3.8), P(66, -174, 121), P(72, -186, 124), P(78, -198, 128), FORK]);
+  path('gully', '溪谷道', 3, [P(64, -151.5, 113, 2.1, 3.4), P(64.1, -155.5, 115.1, 2.1, 3.4), P(64.3, -159.5, 117, 2.2, 3.6), P(64.7, -164.5, 118.8, 2.3, 3.8), P(66, -174, 121), P(72, -186, 124), P(78, -198, 128), FORK]);
   room(80, -210, 132, 5.5, 5.5, 6);                            // 三岔洞
   path('cloud', '盘云梯', 4, [FORK, P(70, -211, 133.5), P(61, -207, 135), ...helix(50, -204, 9, 0, 630, 135.5, 158.5), P(60, -214, 159.3), P(68, -219, 160)]);
   room(68, -219, 160, 9, 8, 11, 0.2);                          // 天光厅
@@ -139,11 +140,11 @@ export function buildCavePlan(): CavePlan {
 
   const mouths: Mouth[] = [
     { id: 'main', name: '回声洞·大洞口', blurb: '山腰西北面的大洞口，登顶步道经过这里', x: -77, z: -240, y: 75.3 },
-    { id: 'fall', name: '水帘洞口', blurb: '藏在瀑布背后，要从水潭游过去', x: 21.4, z: -74, y: 42.4 },
+    { id: 'fall', name: '水帘洞口', blurb: '藏在瀑布背后，要从水潭游过去', x: 21.2, z: -73, y: 41.6 },
     { id: 'tide', name: '潮音洞口', blurb: '北岸礁石滩上的海蚀洞', x: -16.6, z: -373, y: 2 },
-    { id: 'pine', name: '听松洞口', blurb: '半山亭西边陡坡上的小洞', x: -117, z: -126, y: 56 },
-    { id: 'gully', name: '溪谷洞口', blurb: '云索桥下溪谷的尽头', x: 64.5, z: -161.5, y: 119.2 },
-    { id: 'east', name: '东坡洞口', blurb: '东坡岩壁上的小洞，望得见长浪滩', x: 228, z: -261, y: 66 },
+    { id: 'pine', name: '听松洞口', blurb: '半山亭西边陡坡上的小洞', x: -119.5, z: -126.5, y: 52.2 },
+    { id: 'gully', name: '溪谷洞口', blurb: '云索桥下溪谷的尽头', x: 64.4, z: -160.5, y: 117.4 },
+    { id: 'east', name: '东坡洞口', blurb: '东坡山肩上的小洞，望得见长浪滩', x: 220.5, z: -244, y: 66.1 },
     { id: 'sky', name: '峰顶天井', blurb: '峰顶东北侧的竖井，有长梯直通洞里', x: 68, z: -219, y: 184, shaft: true },
   ];
   const places: CavePlace[] = [
@@ -171,6 +172,7 @@ export function buildCavePlan(): CavePlan {
   const waters: CaveWater[] = [
     { id: 'lake', x: -2, z: -198.5, level: 39.02, rx: 26, rz: 19, yaw: -0.3 },
     { id: 'tide', x: -15, z: -354, level: 2.98, rx: 12, rz: 11, yaw: 0.3 },
+    { id: 'fall', x: 20.6, z: -69.5, level: 41.75, rx: 4.5, rz: 6, yaw: 0, hidden: true },      // the plunge pool reaches in under the fall
   ];
   const glows: Glow[] = [
     // crystals: 晶洞 and its nook, a few by the lake and along the dark river
