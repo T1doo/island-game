@@ -34,8 +34,8 @@ def bound(mb, a, b, r, turns, col=ROPE, thick=0.009):
     d = norm(b - a)
     u = norm(np.cross(d, v3(0.31, 0.2, 0.93)))
     w = np.cross(d, u)
-    n = turns * 10
-    pts = [a + (b - a) * i / n + (u * math.cos(math.tau * i / 10) + w * math.sin(math.tau * i / 10)) * (r + thick * 0.8) for i in range(n + 1)]
+    n = turns * 8
+    pts = [a + (b - a) * i / n + (u * math.cos(math.tau * i / 8) + w * math.sin(math.tau * i / 8)) * (r + thick * 0.8) for i in range(n + 1)]
     tube(mb, pts, [thick] * (n + 1), 5, [shade(col, 0.88 + 0.14 * (i % 2)) for i in range(n + 1)], [(0, 0)] * (n + 1))
 
 
@@ -123,15 +123,15 @@ def trampoline(emit):
             tube(deco, [q, q + d * 0.004 + t * -s * 0.028 + UP * -0.045, d * 1.88 + UP * (H - 0.09)], [0.0042] * 3, 5, [CREAM] * 3, [(0, 0)] * 3)
     for r in (1.55, 1.79):                                      # two lines of stitching round the pad
         pts = [v3(math.cos(math.tau * k / 128) * r, H + (0.0385 if r < 1.6 else 0.0445) + 0.006 * abs(math.sin(math.pi * k / 8)), math.sin(math.tau * k / 128) * r) for k in range(129)]
-        tube(deco, pts, [0.0022] * 129, 4, [shade(CREAM, 0.7) if k % 2 else CREAM for k in range(129)], [(0, 0)] * 129, cap=False)
+        tube(deco, pts, [0.0022] * 129, 3, [shade(CREAM, 0.7) if k % 2 else CREAM for k in range(129)], [(0, 0)] * 129, cap=False)
     for k in range(48):                                         # springs with their hooks
         a = math.tau * (k + 0.5) / 48
         d, t = v3(math.cos(a), 0, math.sin(a)), v3(-math.sin(a), 0, math.cos(a))
         p0, p1 = d * 1.42 + UP * (H - 0.004), d * 1.82 + UP * (H - 0.04)
         ax = norm(p1 - p0)
         b = np.cross(ax, t)
-        m = 40
-        pts = [p0] + [p0 + (p1 - p0) * (0.14 + 0.72 * i / m) + (t * math.cos(i * math.tau / 5) + b * math.sin(i * math.tau / 5)) * 0.0115 for i in range(m + 1)] + [p1]
+        m = 24
+        pts = [p0] + [p0 + (p1 - p0) * (0.14 + 0.72 * i / m) + (t * math.cos(i * math.tau / 4) + b * math.sin(i * math.tau / 4)) * 0.0115 for i in range(m + 1)] + [p1]
         tube(deco, pts, [0.0034] * len(pts), 3, [STEEL if i % 2 else ALU for i in range(len(pts))], [(0, 0)] * len(pts), cap=False)
     for k in range(8):                                          # feet: a splayed U, a brace, a plate on the sand
         a = math.tau * (k + 0.5) / 8
@@ -217,8 +217,8 @@ def ring_stand(emit):
             c = v3(x, 0.676 + 0.0075 * k - 0.115, 0.0)
             M = rot_y(0.12 * (k - 1)) @ rot_z(math.pi / 2 + 0.05 * s)
             for q in range(3):
-                pts = [c + M @ v3(math.cos(a) * (0.13 + 0.0085 * math.cos(a * 11 + q * math.tau / 3)), 0.0085 * math.sin(a * 11 + q * math.tau / 3), math.sin(a) * (0.13 + 0.0085 * math.cos(a * 11 + q * math.tau / 3))) for a in np.linspace(0, math.tau, 45)]
-                tube(solid, pts, [0.0083] * 45, 4, [shade([CORAL, CREAM, SKY][k], 0.92 + 0.08 * (q % 2))] * 45, [(0, 0)] * 45, cap=False)
+                pts = [c + M @ v3(math.cos(a) * (0.13 + 0.0085 * math.cos(a * 8 + q * math.tau / 3)), 0.0085 * math.sin(a * 8 + q * math.tau / 3), math.sin(a) * (0.13 + 0.0085 * math.cos(a * 8 + q * math.tau / 3))) for a in np.linspace(0, math.tau, 34)]
+                tube(solid, pts, [0.0083] * 34, 4, [shade([CORAL, CREAM, SKY][k], 0.92 + 0.08 * (q % 2))] * 34, [(0, 0)] * 34, cap=False)
             for a in (0.4, 2.5, 4.6):
                 p = c + M @ v3(math.cos(a) * 0.13, 0, math.sin(a) * 0.13)
                 t = M @ v3(-math.sin(a), 0, math.cos(a))
@@ -327,53 +327,54 @@ def shell_table(emit):
 
 
 def boat_rack(emit):
-    """Cradle for the kayaks of the bay: two shelves of padded arms (kayaks lie on them along X, keels at y 0.42 and 1.06), three paddles
-    standing in a slot at the end, life vests on pegs under a little roof."""
+    """Cradle for the kayaks of the bay: two shelves of padded arms (kayaks lie on them along X, keels at y 0.435 and 1.075, middle at z -0.06), three paddles
+    standing in a slot beside them, life vests on pegs under a little roof."""
     w, solid, canvas = MB(), MB(), MB()
     for x in (-1.05, 1.05):
-        beam(w, v3(x, 0.05, -0.62), v3(x, 0.05, 0.55), 0.1, 0.1, DARK)
-        box(w, v3(x, 0.92, -0.42), (0.05, 0.92, 0.05), WARM)
-        beam(w, v3(x, 0.08, 0.42), v3(x, 0.8, -0.38), 0.05, 0.07, WARM)
+        beam(w, v3(x, 0.05, -0.88), v3(x, 0.05, 0.62), 0.1, 0.1, DARK)
+        box(w, v3(x, 0.92, -0.68), (0.05, 0.92, 0.05), WARM)
+        beam(w, v3(x, 0.08, 0.3), v3(x, 0.8, -0.64), 0.05, 0.07, WARM)
         for y in (0.36, 1.0):
-            beam(w, v3(x, y, -0.42), v3(x, y + 0.03, 0.36), 0.07, 0.07, WARM)
-            pipe(solid, [v3(x, y + 0.045, -0.36), v3(x, y + 0.05, 0.3), v3(x, y + 0.17, 0.39)], 0.031, hexc('#2f3a40'), 9, bend=0.06, steps=4)
-            for z in (-0.3, 0.2):
-                torus(solid, v3(x, y + 0.03 + 0.03 * (z + 0.42), z), 0.062, 0.006, ROPE, 14, 5, M=rot_x(math.pi / 2) @ np.diag([1, 1, 1.15]))
-            bolt(solid, v3(x + math.copysign(0.052, x), y, -0.42), (x, 0, 0), 0.014)
+            beam(w, v3(x, y, -0.68), v3(x, y + 0.03, 0.48), 0.07, 0.07, WARM)
+            pipe(solid, [v3(x, y + 0.045, -0.62), v3(x, y + 0.05, 0.42), v3(x, y + 0.17, 0.51)], 0.031, hexc('#2f3a40'), 9, bend=0.06, steps=4)
+            for z in (-0.5, 0.3):
+                torus(solid, v3(x, y + 0.03 + 0.026 * (z + 0.68), z), 0.062, 0.006, ROPE, 14, 5, M=rot_x(math.pi / 2) @ np.diag([1, 1, 1.15]))
+            bolt(solid, v3(x + math.copysign(0.052, x), y, -0.68), (x, 0, 0), 0.014)
     for y in (0.2, 1.66):
-        beam(w, v3(-1.05, y, -0.42), v3(1.05, y, -0.42), 0.05, 0.09, WARM)
+        beam(w, v3(-1.05, y, -0.68), v3(1.05, y, -0.68), 0.05, 0.09, WARM)
     # paddles upright in a slot at the right end
-    o = v3(1.42, 0, -0.3)
+    o = v3(2.42, 0, -0.56)
     for s in (-1, 1):
         box(w, o + v3(0, 0.62, s * 0.055), (0.29, 0.035, 0.012), WARM, top_col=WHITE)
-    beam(w, v3(1.1, 0.62, -0.3), v3(1.14, 0.62, -0.3), 0.12, 0.07, DARK)
+    beam(w, v3(1.05, 0.62, -0.66), v3(2.7, 0.62, -0.66), 0.045, 0.08, WARM)
+    beam(w, v3(1.05, 0.03, -0.66), v3(2.7, 0.03, -0.66), 0.045, 0.06, DARK)
     box(w, o + v3(0, 0.03, 0), (0.3, 0.03, 0.09), DARK)
     for k in range(3):
         x = o[0] - 0.18 + 0.18 * k
         c = [CORAL, SUN, SKY][k]
-        cylinder(w, v3(x, 0.1, -0.3), v3(x, 1.86, -0.3), 0.0155, 0.0155, 10, WHITE)
+        cylinder(w, v3(x, 0.1, -0.56), v3(x, 1.86, -0.56), 0.0155, 0.0155, 10, WHITE)
         for y0, dy, tw in ((0.42, -1, 0.0), (1.62, 1, 0.5)):
             M = rot_y(tw)
             for f in (0.006, -0.006):
-                sheet(solid, lambda u, v, y0=y0, dy=dy, M=M, x=x, f=f: v3(x, y0 + dy * 0.36 * u, -0.3) + M @ v3((v - 0.5) * 0.19 * math.sin(math.pi * min(0.94, 0.16 + 0.8 * u)) ** 0.55, 0, f + 0.022 * (2 * v - 1) ** 2), 10, 6, lambda u, v, c=c: CREAM if 0.68 < u < 0.8 else c, flip=(f > 0) == (dy < 0))
+                sheet(solid, lambda u, v, y0=y0, dy=dy, M=M, x=x, f=f: v3(x, y0 + dy * 0.36 * u, -0.56) + M @ v3((v - 0.5) * 0.19 * math.sin(math.pi * min(0.94, 0.16 + 0.8 * u)) ** 0.55, 0, f + 0.022 * (2 * v - 1) ** 2), 10, 6, lambda u, v, c=c: CREAM if 0.68 < u < 0.8 else c, flip=(f > 0) == (dy < 0))
         for y in (0.78, 1.24):
-            bound(solid, v3(x, y, -0.3), v3(x, y + 0.09, -0.3), 0.0155, 9, hexc('#3b4248'), 0.0045)
+            bound(solid, v3(x, y, -0.56), v3(x, y + 0.09, -0.56), 0.0155, 9, hexc('#3b4248'), 0.0045)
     # life vests on the back beam
     for k in range(3):
         x = -0.7 + 0.7 * k
         c = [CORAL, SUN, CORAL][k]
-        cylinder(w, v3(x, 1.69, -0.4), v3(x, 1.72, -0.27), 0.014, 0.012, 9, DARK)
+        cylinder(w, v3(x, 1.69, -0.66), v3(x, 1.72, -0.53), 0.014, 0.012, 9, DARK)
         for s in (-1, 1):
-            soft(solid, v3(x + s * 0.095, 1.4, -0.3), (0.085, 0.19, 0.045), c, e=(0.5, 0.45), seg=(18, 12), seam=shade(c, 0.7))
+            soft(solid, v3(x + s * 0.095, 1.4, -0.56), (0.085, 0.19, 0.045), c, e=(0.5, 0.45), seg=(18, 12), seam=shade(c, 0.7))
             for y in (1.32, 1.45):
-                box(solid, v3(x + s * 0.06, y, -0.252), (0.062, 0.011, 0.004), BLACK, ch=0)
-            tube(solid, [v3(x + s * 0.09, 1.57, -0.29), v3(x + s * 0.06, 1.68, -0.3), v3(x, 1.725, -0.3)], [0.017] * 3, 7, [c] * 3, [(0, 0)] * 3, squash=[(0.5, 1.4)] * 3)
+                box(solid, v3(x + s * 0.06, y, -0.512), (0.062, 0.011, 0.004), BLACK, ch=0)
+            tube(solid, [v3(x + s * 0.09, 1.57, -0.55), v3(x + s * 0.06, 1.68, -0.56), v3(x, 1.725, -0.56)], [0.017] * 3, 7, [c] * 3, [(0, 0)] * 3, squash=[(0.5, 1.4)] * 3)
         for y in (1.32, 1.45):
-            box(solid, v3(x, y, -0.248), (0.018, 0.015, 0.006), STEEL, ch=0.002)
+            box(solid, v3(x, y, -0.508), (0.018, 0.015, 0.006), STEEL, ch=0.002)
     for s in (-1, 1):                                           # narrow roof of boards
         for j in range(3):
-            box(w, v3(0, 1.92 - 0.045 * j, -0.42 + s * (0.06 + 0.115 * j)), (1.28, 0.009, 0.066), shade(WHITE, 0.8 + 0.08 * j), M=rot_x(s * 0.4))
-    beam(w, v3(-1.28, 1.945, -0.42), v3(1.28, 1.945, -0.42), 0.05, 0.03, DARK)
+            box(w, v3(0, 1.92 - 0.045 * j, -0.68 + s * (0.06 + 0.115 * j)), (1.28, 0.009, 0.066), shade(WHITE, 0.8 + 0.08 * j), M=rot_x(s * 0.4))
+    beam(w, v3(-1.28, 1.945, -0.68), v3(1.28, 1.945, -0.68), 0.05, 0.03, DARK)
     out(emit, 'boatRack', tri_planks=w, solid=solid)
 
 

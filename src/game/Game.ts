@@ -100,6 +100,7 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { Strand } from '../world/Strand';
 import { WindLookout } from '../world/WindLookout';
 import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
@@ -185,6 +186,7 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly strand: Strand;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
@@ -346,6 +348,7 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
+    this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
     bay.build(this.dressing);
     garden.build(this.dressing);
     this.signs.build(this.dressing);
@@ -1373,7 +1376,7 @@ export class Game {
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
-    this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
+    this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail); this.strand.update(0.55 + 0.45 * this.detail);
     this.mushrooms.update(dt, this.sky.time, this.player.pos, 0.55 + 0.45 * this.detail, this.play.caps.boost);
     this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);

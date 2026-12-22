@@ -14,6 +14,8 @@ export interface TowerSpot extends Spot { deck: number }
 export interface BeachSpots {
   rests: RestSpot[]; parasols: ParasolSpot[]; coolers: (Spot & { tint: number })[]; showers: Spot[]; trampolines: Spot[]; slacklines: SlackSpot[];
   rings: Spot[]; castles: CastleSpot[]; digs: Spot[]; kites: Spot[]; radios: Spot[]; floats: (Spot & { kind: string; tint: number })[]; tower: TowerSpot;
+  /** the collector's table, the easels for whoever wants to paint, the diary of the castaway */
+  tables: Spot[]; easels: Spot[]; logbook: Spot;
 }
 
 interface Queued { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -33,10 +35,11 @@ export class Beaches {
   private labels: { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; tilt?: number; sub?: string } }[] = [];
 
   constructor(private world: World) {
-    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 } };
+    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 }, tables: [], easels: [], logbook: { x: 0, y: 0, z: 0, yaw: 0 } };
     this.crescentBay();
     this.surfBeach();
     this.quietShores();
+    this.castaway();
   }
 
   // ------------------------------------------------------------------ building blocks
@@ -100,6 +103,41 @@ export class Beaches {
   private towel(x: number, z: number, yaw: number, tint: number, kind = 'towel'): void {
     this.put(kind, x, z, yaw, { pitch: this.lean(x, z, yaw), tint, far: 120 }, 1.2);
     this.rest(x, z, 0.03, yaw, 'lie', '躺到沙滩巾上', 1.1);
+  }
+
+  /** One towel or two side by side, with what their people have brought between or beside the heads. */
+  private towels(x: number, z: number, yaw: number, tint: number, other?: number): void {
+    const [ax, az] = this.at(x, z, yaw, other === undefined ? 0 : -1.3, 0);
+    this.towel(ax, az, yaw - 0.04, tint, 'towelB');
+    if (other !== undefined) { const [bx, bz] = this.at(x, z, yaw, 1.3, 0.1); this.towel(bx, bz, yaw + 0.05, other); }
+    const [kx, kz] = this.at(x, z, yaw, other === undefined ? 1.25 : 0, -0.75);
+    this.put('towelKit', kx, kz, yaw + 0.2, { far: 90, pitch: this.lean(kx, kz, yaw + 0.2, 0.4) }, 0.8);
+  }
+
+  private sandKit(x: number, z: number, yaw: number): void { this.put('sandKit', x, z, yaw, { far: 80, pitch: this.lean(x, z, yaw, 0.4) }, 0.7); }
+
+  /** The kayaks of the bay on their rack: `tints` of the lower and the upper one. */
+  private boatRack(x: number, z: number, yaw: number, tints: [number, number]): void {
+    const y = this.world.terrainAt(x, z);
+    this.put('boatRack', x, z, yaw, { y, solid: 'low', far: 260 }, 2.8);
+    const [kx, kz] = this.at(x, z, yaw, 0, -0.06);
+    tints.forEach((tint, i) => this.put('kayak', kx, kz, yaw + (i ? Math.PI : 0), { y: y + (i ? 1.075 : 0.435), scale: 0.95, solid: i ? undefined : 'low', tint, far: 260 }, 0));
+  }
+
+  private floatRack(x: number, z: number, yaw: number): void { this.put('floatRack', x, z, yaw, { solid: 'low', far: 240 }, 1.6); }
+
+  private shellTable(x: number, z: number, yaw: number): void {
+    const y = this.level(x, z, 0.7);
+    this.put('shellTable', x, z, yaw, { y, solid: 'low', far: 220 }, 1.6);
+    this.spots.tables.push({ x, y, z, yaw });
+  }
+
+  /** An easel whose canvas faces along `yaw`, and the stool of whoever paints there. */
+  private easel(x: number, z: number, yaw: number): void {
+    const y = this.world.terrainAt(x, z), [sx, sz] = this.at(x, z, yaw, 0, 0.66);
+    this.put('easel', x, z, yaw, { y, solid: 'low', far: 200 }, 1.4);
+    this.put('paintStool', sx, sz, yaw, { solid: 'low', far: 120 }, 1);
+    this.spots.easels.push({ x, y, z, yaw });
   }
 
   private blanket(x: number, z: number, yaw: number, tint: number): void {
@@ -207,35 +245,39 @@ export class Beaches {
     this.put('ringStand', 46.6, 208.4, 0, { solid: 'post', far: 120 }, 1);
     this.spots.rings.push({ x: 45.5, y: w.terrainAt(45.5, 212.4), z: 212.4, yaw: 0 });
     for (const [x, z, r] of [[56, 212, 4], [64, 197.5, 4], [70, 200, 5], [79, 199.5, 5], [84, 203, 4], [66, 211.5, 4], [50, 208.5, 4]]) w.keepClear(x, z, r);
-    // kites fly from the open sand at the east end, among the boats
+    // kites fly from the open sand at the east end
     this.kiteRack(88, 203.4, -0.15);
-    this.put('canoe', 85.5, 219, 0.25, { solid: 'low', tint: 0xb8452f, far: 320 }, 3);
-    this.put('kayak', 78.5, 218.4, 0.9, { solid: 'low', tint: SUN, far: 260 }, 2);
-    this.put('kayak', 80.2, 220, 1.05, { solid: 'low', tint: CORAL, far: 260 }, 2);
-    this.put('anchor', 91.5, 213.5, 2.1, { solid: 'low', far: 200 }, 1.4);
-    this.put('kayak', -94, 217.2, -0.6, { solid: 'low', tint: 0x2f8fa3, far: 260 }, 2);
+    // the boats: a rack with paddles and vests, one kayak taken down to the water, the canoe on its anchor
+    this.boatRack(83.2, 215.4, -0.05, [CORAL, SUN]);
+    this.put('kayak', 79.4, 219.4, 1.45, { solid: 'low', tint: 0x2f8fa3, far: 260, pitch: 0 }, 2);
+    this.put('canoe', 88.6, 219.4, 1.2, { solid: 'low', tint: 0xb8452f, far: 320 }, 3);
     // somewhere to build a castle, one that is finished, and crosses that mark where to dig
     this.castle(-31.5, 213.4);
     this.put('sandcastle', 26.2, 212.6, -0.2, { scale: 0.75, pitch: this.lean(26.2, 212.6, -0.2), far: 150 }, 1.2);
-    this.put('sandcastle', -79, 212.2, 0.3, { scale: 0.6, pitch: this.lean(-79, 212.2, 0.3), far: 130 }, 1);
+    this.sandKit(27.5, 211.6, 0.6);
     for (const [x, z] of [[-88, 208.6], [-70.5, 213.6], [42.8, 208.4], [50.2, 215.4], [93, 207.5]]) this.dig(x, z);
-    // towels, a picnic, things that float
+    // a family has spread itself out: a picnic in the shade, two towels, a castle that is not quite finished
     this.blanket(-71.5, 205.4, 0.25, CORAL);
     this.parasol(-73, 203.6, SUN);
-    this.towel(-79.5, 206.6, 0.1, SKY); this.towel(-82.2, 207.2, 0.18, CORAL, 'towelB');
-    this.towel(-46.6, 211.4, 0.2, SUN); this.towel(15.2, 211, -0.15, PINK, 'towelB'); this.towel(-13.2, 211.4, 0, SKY, 'towelB');
-    this.towel(65.8, 214.6, -0.2, LEAF);
+    this.towels(-77.4, 206.2, 0.14, SKY, CORAL);
+    this.put('sandcastle', -74.6, 211.4, 0.3, { scale: 0.6, pitch: this.lean(-74.6, 211.4, 0.3), far: 130 }, 1);
+    this.sandKit(-73.3, 210.8, -0.5);
+    this.put('beachBall', -76.6, 210, 0, { far: 120 }, 0);
+    // friends by the start, and somebody who watches the slackline
+    this.towels(16.4, 211, -0.15, PINK, SUN);
+    this.towels(65.6, 215, -0.2, LEAF);
     this.put('towelBasket', -30.7, 205.4, 0.3, { solid: 'low', tint: CORAL, far: 90 }, 0.6);
     this.put('towelBasket', 13.2, 205.2, 0, { solid: 'low', tint: SKY, far: 90 }, 0.6);
-    this.put('swimRing', -10.6, 212.6, 0.4, { pitch: this.lean(-10.6, 212.6, 0), far: 120 }, 0);
-    this.put('airBed', -38.2, 211.2, 0.5, { pitch: this.lean(-38.2, 211.2, 0.5), tint: SUN, far: 130 }, 1);
-    this.put('beachBall', 6, 212, 0, { far: 120 }, 0);
-    this.put('surfboards', -53.6, 199.8, 0.2, { solid: 'post', far: 240 }, 1.4);
+    // rings, air beds and masks are lent from the rack on the way from the changing huts to the water; one bed is out
+    this.floatRack(-53.8, 200.4, 0.2);
+    this.put('airBed', -44.8, 210.2, 0.5, { pitch: this.lean(-44.8, 210.2, 0.5), tint: SUN, far: 130 }, 1);
+    // the collector's table looks out to sea, and so does the easel beside it
+    this.shellTable(-49.2, 212.4, Math.PI + 0.12);
+    this.easel(-39.4, 212.6, Math.PI - 0.12);
     this.torch(-26.6, 203.4); this.torch(-13.4, 203.4);
-    // hammocks under the palms, the washing line, boards by the huts
+    // hammocks under the palms, the washing line
     this.hammock(-78, 190, 0.3, SKY);
     this.hammock(44, 188.5, -0.2, CORAL);
-    this.put('boardRack', -57.5, 190, 0.35, { solid: 'mesh', far: 260 }, 2.2);
     this.put('clothesline', -66, 182.5, 1.2, { solid: 'mesh', far: 220 }, 2.8);
     // the flamingo and the doughnut that bob in the shallows can be ridden
     this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 237, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 6, y: 0, z: 237, yaw: -0.8, tint: 0xffffff });
@@ -283,9 +325,11 @@ export class Beaches {
     this.castle(541.5, 41.5);
     this.put('sandcastle', 542, 103.5, E, { scale: 0.7, pitch: this.lean(542, 103.5, E), far: 140 }, 1);
     for (const [x, z] of [[537, 97.5], [530.5, 21], [539, 113.5], [524.5, 85.8]]) this.dig(x, z);
-    this.towel(538.6, 34, E, CORAL); this.towel(537.6, 106, E, SUN, 'towelB'); this.towel(538.4, 49, E, SKY, 'towelB');
-    this.put('swimRing', 540.5, 100, 0, { pitch: 0.04, far: 120 }, 0);
-    this.put('airBed', 540.4, 45.8, E, { pitch: this.lean(540.4, 45.8, E), tint: CORAL, far: 130 }, 1);
+    this.sandKit(542.4, 104.8, E + 0.4); this.sandKit(540.2, 42.6, E);
+    // two who have come out of the water between their waves, and one with a book
+    this.towels(537.4, 50.4, E, SKY, CORAL);
+    this.towels(537.6, 111, E, SUN);
+    this.easel(533.4, 63.4, -E + 0.2);
     this.torch(524.4, 40.3); this.torch(524.4, 48.7); this.torch(528, 95.2); this.torch(528, 101.8);
     w.keepClear(533, 98, 9); w.keepClear(533, 30, 7);
     this.spots.floats.push({ kind: 'flamingo', x: 566, y: 0, z: 26, yaw: -1.2, tint: 0xffffff });
@@ -298,7 +342,7 @@ export class Beaches {
     this.hammock(-308.5, 225.4, 0.5, CORAL);
     this.log(-322.8, 238.8, -0.6);
     this.torch(-314, 234.4); this.torch(-320.5, 236.7);
-    this.towel(-305.6, 243, -0.3, SUN, 'towelB');
+    this.towels(-305.6, 243, -0.3, SUN);
     this.dig(-312.5, 236.2);
     this.put('canoe', -337.6, 231.4, 2.2, { solid: 'low', tint: 0x2f8fa3, far: 320 }, 3);
     this.put('kayak', -326.4, 240.4, 2.3, { solid: 'low', tint: SUN, far: 260 }, 2);
@@ -306,14 +350,25 @@ export class Beaches {
     this.pair(277.5, 292.5, 0.05, CORAL, true);
     this.blanket(284.6, 291.6, 0, SKY);
     this.parasol(283, 289.8, SUN);
-    this.towel(272, 294.4, 0.1, SUN); this.log(270.4, 298.6, 0.1);
-    this.castle(280.4, 299.6);
+    this.towels(271.6, 294.4, 0.1, SUN); this.log(270.4, 298.6, 0.1);
+    this.castle(280.4, 299.6); this.sandKit(281.9, 298.6, 0.3);
     this.dig(287, 297.5); this.dig(228.5, 288.4);
     this.torch(273.4, 289.4); this.torch(281, 288.6);
-    this.put('kayak', 289.5, 299, 0.7, { solid: 'low', tint: CORAL, far: 260 }, 2);
     this.put('canoe', 238, 292.4, 1.9, { solid: 'low', tint: 0x3f9a6b, far: 320 }, 3);
     this.put('canoe', 266, 297.6, 1.3, { solid: 'low', tint: SUN, far: 320 }, 3);
-    this.put('anchor', 268, 290, 0.7, { solid: 'low', far: 200 }, 1.4);
+  }
+
+  // ------------------------------------------------------------------ the cove of the wreck: somebody lived here until the sail came
+  private castaway(): void {
+    const N = Math.PI;
+    this.put('castawayTent', -303.4, -363.6, N + 0.25, { solid: 'low', far: 260 }, 2.6);
+    { const [x, z] = this.at(-303.4, -363.6, N + 0.25, 0, -0.3); this.rest(x, z, 0.33 + this.world.terrainAt(-303.4, -363.6) - this.world.terrainAt(x, z), N + 0.25 - Math.PI / 2, 'lie', '躺到海员的床上', 1.5); }
+    this.put('castawayPost', -300.6, -365.2, N, { solid: 'post', far: 140 }, 0.6);
+    this.put('castawayTable', -297.6, -366.6, N + 0.1, { solid: 'low', far: 200 }, 1.4);
+    this.log(-297.4, -364.9, N + 0.05);
+    this.put('signalFire', -288.6, -365.4, 0.4, { solid: 'low', far: 320 }, 1.8);
+    this.put('crateStack', -306.6, -365.2, 0.5, { solid: 'low', far: 200, scale: 0.8 }, 1.1);
+    this.spots.logbook = { x: -297.9, y: this.world.terrainAt(-297.6, -366.6) + 0.525, z: -366.55, yaw: 0.1 };
   }
 
   // ------------------------------------------------------------------
