@@ -150,6 +150,7 @@ export class Ground {
     if (w.groundAt(x, z, feetY) > h + 0.05 && feetY > h + 0.05) {
       for (const p of w.platforms) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && Math.abs(feetY - p.y) < 0.5) { out.surface = 'wood'; return out; }
       if (w.aboard(x, feetY, z)) { out.surface = 'wood'; return out; }
+      if (w.deckAt(x, z, feetY) > feetY - 0.12 && w.onBoards) { out.surface = 'wood'; return out; }
       const hull = w.hullUnder(x, z, feetY);
       if (hull) { out.surface = STONE_FLOORS.has(hull) ? 'rock' : 'wood'; return out; }
       out.surface = this.solidKind(x, z) === P_WOOD ? 'wood' : 'rock';
