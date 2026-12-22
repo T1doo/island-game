@@ -303,11 +303,16 @@ def steps_down(v):
     """From the gap in the rail straight down to the trail, towards +x."""
     T, x, y, (gz, w) = v.trim, EX1 + 0.3, C, GATE
     v.finish(EX1 - 0.02, gz - w, EX1 + 0.32, gz + w, y + 0.004, 'granite')
-    x0 = x
+    x0, laid = x, cn.Turned(T)
     for k in range(STEPS):
         y -= RISE
-        d = 0.75 if k == STEPS - 1 else RUN
-        T.box(x, y - 0.5, gz - w, x + d + 0.03, y, gz + w, 'granite' if k % 4 else 'stone_grey', skip='DW')
+        last = k == STEPS - 1
+        d = 0.75 if last else RUN
+        # each step is laid of two or three long stones, the joints never above each other
+        T.box(x, y - 0.5, gz - w, x + d - 0.02, y - 0.03, gz + w, 'stone_grey', skip='DW')
+        cuts = [(-0.35, 0.42), (0.12,), (-0.58, 0.2), (-0.17,), (-0.42, 0.6)][k % 5]
+        for i, (a, b) in enumerate(zip((-w,) + cuts, cuts + (w,))):
+            cn.hewn(laid, gz + a, y - RISE - 0.02, x, gz + b, y, x + d + (0 if last else 0.03), k * 3 + i)
         x += d
     run = (STEPS - 1) * RUN
     v.col.ramp(x0 - 0.05, gz - w - 0.3, x0 + run, gz + w + 0.3, C, y, 0)
@@ -319,9 +324,7 @@ def steps_down(v):
             z0, z1 = sorted((gz + s * w, gz + s * (w + 0.3)))
             for (z, m) in ((z0, -1), (z1, 1)):
                 T.poly([(xa, ya - 2.4, z), (xb, yb - 2.4, z), (xb, yb + h, z), (xa, ya + h, z)], 'stone_grey', normal=(0, 0, m))
-            T.poly([(xa, ya + h + 0.07, z0 - 0.03), (xa, ya + h + 0.07, z1 + 0.03), (xb, yb + h + 0.07, z1 + 0.03), (xb, yb + h + 0.07, z0 - 0.03)], 'granite', normal=(0.3, 1, 0))
-            for (z, m) in ((z0 - 0.03, -1), (z1 + 0.03, 1)):
-                T.poly([(xa, ya + h, z), (xb, yb + h, z), (xb, yb + h + 0.07, z), (xa, ya + h + 0.07, z)], 'granite', normal=(0, 0, m))
+            cn.coping(laid, z0 - 0.03, z1 + 0.03, xa, ya + h, xb, yb + h, 0.09)
             n = max(1, round((xb - xa) / 0.7))
             for i in range(n):
                 p, q = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
