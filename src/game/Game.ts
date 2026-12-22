@@ -13,6 +13,9 @@ import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
 import { Post } from '../render/Post';
+import { watchContext, whenRestored } from '../render/lost';
+import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
@@ -91,6 +94,7 @@ export class Game {
   readonly route: Route;
   readonly sites: Sites;
   readonly dressing: Dressing;
+  private readonly shadowCull: ShadowCull;
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
@@ -188,22 +192,14 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    watchContext(canvas);
     lightHeld(this.renderer);
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 1.5);
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
-    {
-      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
-      const sm = this.renderer.shadowMap, draw = sm.render;
-      sm.render = (lights, scene, camera) => {
-        this.vegetation.casters.visible = true;
-        this.npcs.shadow(true);
-        draw.call(sm, lights, scene, camera);
-        this.npcs.shadow(false);
-        this.vegetation.casters.visible = false;
-      };
-    }
+    this.wrapShadowMap();
+    whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
@@ -219,6 +215,7 @@ export class Game {
     G.uHeightN.value = this.world.n;
 
     this.sky = new Sky(this.scene, assets.tex.noise);
+    this.shadowCull = new ShadowCull(this.sky.sun);
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
@@ -259,6 +256,9 @@ export class Game {
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
+    // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
+    for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
+    restWhenHidden(this.cave.group);
 
     this.player = new Player(this.world);
     this.sea = new Sea(this.world, assets, this.player);
@@ -731,6 +731,20 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** What has to happen around the drawing of the shadow map. */
+  private wrapShadowMap(): void {
+    const sm = this.renderer.shadowMap, draw = sm.render;
+    sm.render = (lights, scene, camera) => {
+      this.shadowCull.begin(camera, this.shadowEvery > 1);
+      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
+      this.vegetation.casters.visible = true;
+      this.npcs.shadow(true);
+      draw.call(sm, lights, scene, camera);
+      this.npcs.shadow(false);
+      this.vegetation.casters.visible = false;
+    };
+  }
+
   /**
    * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
@@ -952,7 +966,11 @@ export class Game {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
-    if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) this.post.render(dt);
+    watchFrom(this.camera);
+    if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
+      pass.drawing = true;
+      try { this.post.render(dt); } finally { pass.drawing = false; }
+    }
 
     if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }

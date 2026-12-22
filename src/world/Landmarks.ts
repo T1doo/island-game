@@ -1,5 +1,6 @@
 import type { BalloonSpot } from '../game/play/Balloon';
-import { WEST_BENCHES } from './West';
+import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
+import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
 import type { MillSpot } from '../game/play/Sights';
@@ -59,6 +60,7 @@ export interface PlaySpots {
  * terrain in the constructor, before the plants, and placed in `build`.
  */
 export class Landmarks {
+  private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
   readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [] };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
@@ -77,6 +79,8 @@ export class Landmarks {
     this.camp();
     this.clearing();
     this.rainforest();
+    this.banyan();
+    this.maze();
     this.lake();
     this.pier();
     this.surf();
@@ -131,6 +135,15 @@ export class Landmarks {
     // two places on each bench, facing the table
     for (const side of [-1, 1]) for (const e of [-0.45, 0.45])
       this.seats.push({ x: x + c * e + s * 0.78 * side, y, z: z - s * e + c * 0.78 * side, yaw: side > 0 ? yaw + Math.PI : yaw, text: '在野餐桌旁坐下' });
+  }
+
+  /** A notice board beside a path of the western forest, turned towards it, with the name of the place on it. */
+  private sign(x: number, z: number, text: string, sub: string): void {
+    let yaw = 0, near = Infinity;
+    for (const p of WEST_PATHS) for (const [a, b] of p.pts) { const d = Math.hypot(a - x, b - z); if (d < near) { near = d; yaw = Math.atan2(a - x, b - z); } }
+    this.put('noticeBoard', x, z, yaw, { solid: 'post', far: 160 }, 1.4);
+    this.names.push({ x, z, yaw, text, sub });
+    this.spots.boards.push({ x, z });
   }
 
   private swing(x: number, z: number, yaw: number): void {
@@ -284,7 +297,7 @@ export class Landmarks {
     this.swing(-357, 22, 1.2);
     this.picnic(-349, 52, 0.5);
     this.festoon(-349, 55.4, 0.5);
-    this.spots.boards.push({ x: -313.5, z: 48.8 });
+    this.sign(-313.5, 48.8, '花海草甸', '东 竹林 · 南 林中湖 · 北 许愿大榕树');
     // the pink glade on the way to the bamboo
     this.picnic(-216, 62.5, -0.4);
     this.festoon(-216.5, 66.5, -0.4);
@@ -293,6 +306,44 @@ export class Landmarks {
     this.put('hammock', -259, 13.5, 0.7, { solid: 'mesh', tint: 0x2f9c8a, far: 220 }, 2.6);
     this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.66, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
     for (const [x, z] of [[-354, 27.5], [-326, 47.5]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
+  }
+
+  // ------------------------------------------------------------------ the giant banyan
+  private banyan(): void {
+    const w = this.world, { x, z } = GIANT, y = w.terrainAt(x, z);
+    this.put('banyan', x, z, 0, { solid: 'mesh', far: 900 }, 0);
+    this.put('banyanTrim', x, z, 0, { far: 160 }, 0);
+    for (let a = 0; a < 12; a++) w.keepClear(x + Math.cos(a / 6 * Math.PI) * 6, z + Math.sin(a / 6 * Math.PI) * 6, 3.4);
+    for (const [a, r, h] of GIANT.swings) this.spots.swings.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, yaw: -a, limb: y + h });
+    for (const [a, r, h] of GIANT.lamps) this.lamps.push({ x: x + Math.cos(a) * r, y: y + h, z: z + Math.sin(a) * r, r: 5, color: WARM });
+    this.sign(-275.2, 74.6, '许愿大榕树', '荡秋千 · 系红丝带');
+  }
+
+  // ------------------------------------------------------------------ the bamboo maze
+  private maze(): void {
+    const w = this.world, y = w.terrainAt(MAZE_AT.x, MAZE_AT.z), posts = new Map<string, [number, number]>();
+    for (const [i, s] of MAZE_PLAN.walls.entries()) {
+      const c = s.along ? CELL / 2 : 0, d = s.along ? 0 : CELL / 2, t = THICK / 2;
+      this.put(i % 2 ? 'mazeWallA' : 'mazeWallB', s.x, s.z, (s.along ? 0 : Math.PI / 2) + (this.rnd() < 0.5 ? Math.PI : 0), { y, far: 200 }, 0);
+      w.addBlock({ minX: s.x - c - t, maxX: s.x + c + t, minZ: s.z - d - t, maxZ: s.z + d + t, y0: y - 1, y1: y + WALL });
+      for (const e of [-1, 1]) posts.set(`${Math.round((s.x + c * e) * 10)},${Math.round((s.z + d * e) * 10)}`, [s.x + c * e, s.z + d * e]);
+    }
+    for (const [x, z] of posts.values()) this.put('mazePost', x, z, this.rnd() * 6, { y, far: 200 }, 0);
+    for (const [g, yaw, name] of [[MAZE_IN, 0, '竹林迷宫'], [MAZE_OUT, Math.PI / 2, '出口']] as const) {
+      const sx = Math.sin(yaw), cz = Math.cos(yaw), x = g.x + sx * 0.75, z = g.z + cz * 0.75;
+      this.put('mazeArch', x, z, yaw, { y, far: 260 }, 2.2);
+      for (const a of [-1.31, 1.31]) for (const b of [-0.32, 0.32]) w.addCollider(x + cz * a + sx * b, z - sx * a + cz * b, 0.09);
+      this.names.push({ x: x + sx * 0.4, z: z + cz * 0.4, yaw, text: name, sub: '', y: y + 2.86, w: 1.5, h: 0.34 });
+      for (const a of [-0.82, 0.82]) this.lamps.push({ x: x + cz * a + sx * 0.36, y: y + 2.2, z: z - sx * a + cz * 0.36, r: 4, color: [1, 0.38, 0.2] });
+    }
+    // the court with the gong; benches to rest on, lamps in its corners and in the dead ends that hide nothing
+    const { x, z } = MAZE_AT;
+    this.put('gongStand', x - 2, z, Math.PI / 2, { y, solid: 'mesh', far: 160 }, 0);
+    for (const s of [-1, 1]) this.bench(x + 1.4, z + s * 3.1, s > 0 ? Math.PI : 0);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) this.lamp(x + a * 3.35, z + b * 3.35, Math.atan2(-a, -b), 5);
+    for (const e of MAZE_PLAN.ends) if (!PANDAS.includes(e)) this.lamp(e.x - Math.sin(e.yaw) * 0.85, e.z - Math.cos(e.yaw) * 0.85, e.yaw, 4.5);
+    for (const e of PANDAS) for (const m of ['pandaBlock', 'stonePanda']) this.put(m, e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
+    this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
   }
 
   // ------------------------------------------------------------------ the lake in the forest
@@ -307,7 +358,7 @@ export class Landmarks {
     this.put('waterSlide', SLIDE[0][0], SLIDE[0][2], 0, { y: SLIDE[0][1], solid: 'mesh', far: 420 }, 0);
     for (const [x, z, yaw] of LAKE_BENCHES) this.bench(x, z, yaw);
     this.lamp(-186.6, -67.6, -2.6); this.lamp(-214.6, -112, 1.2);
-    this.spots.boards.push({ x: -192.6, z: -67.4 });
+    this.sign(-193.2, -69.2, '林中湖', '竹筏 · 水滑道 · 荷花灯');
   }
 
   // ------------------------------------------------------------------ the fishing hamlet at the old pier
@@ -599,6 +650,7 @@ export class Landmarks {
   build(dressing: Dressing): void {
     const w = this.world, NAMES = { fruit: '鲜果铺', drinks: '椰风冰饮', fish: '海味鲜', grill: '' };
     for (const s of this.spots.stalls) if (NAMES[s.kind]) dressing.label(NAMES[s.kind], s.x + Math.sin(s.yaw) * 0.69, w.terrainAt(s.x, s.z) + 2.52, s.z + Math.cos(s.yaw) * 0.69, s.yaw, 1.5, 0.36, { color: '#f6e7c1' });
+    for (const n of this.names) dressing.label(n.text, n.x + Math.sin(n.yaw) * 0.06, n.y ?? w.terrainAt(n.x, n.z) + 1.4, n.z + Math.cos(n.yaw) * 0.06, n.yaw, n.w ?? 1.4, n.h ?? 0.95, n.y ? { color: '#f0d9a0' } : { color: '#3a2a1c', sub: n.sub });
     for (const b of this.spots.bells) dressing.label('听涛钟', b.x + Math.sin(b.yaw) * 1.02, b.y + 3.02, b.z + Math.cos(b.yaw) * 1.02, b.yaw, 0.82, 0.3, { color: '#e9c46a' });
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
   }
