@@ -36,7 +36,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路', shore: '石柱小径',
 };
 
 /** Landmarks and places worth a visit. */

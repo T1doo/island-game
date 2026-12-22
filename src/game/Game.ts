@@ -104,6 +104,8 @@ import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
 import { WindLookout } from '../world/WindLookout';
+import { applyBasalt } from '../world/basalt';
+import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
@@ -189,6 +191,7 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly basalt: BasaltCoast;
   readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
@@ -290,6 +293,7 @@ export class Game {
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
+    applyBasalt(assets);         // the shore of lava columns below the windy cliffs, and the way down to it
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
     applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
@@ -326,6 +330,7 @@ export class Game {
     this.signposts = new Signposts(this.world, this.route);
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
+    this.basalt = new BasaltCoast(this.world);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -365,6 +370,7 @@ export class Game {
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
     wind.build(this.dressing);
+    this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest

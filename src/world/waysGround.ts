@@ -15,7 +15,7 @@ export interface Way { id: string; kind: 'stone' | 'wood'; stations: Station[]; 
 
 /** Half the width with its edging; paths that are not listed here are left as they are. */
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
-  cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
+  cliffs: { kind: 'stone', half: 1.08 }, shore: { kind: 'stone', half: 0.98 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
 };
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
