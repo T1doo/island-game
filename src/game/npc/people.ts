@@ -76,6 +76,9 @@ export const ACTS = {
   jog: { ...STAND, steps: [{ a: 'n_swing', t: 3.2 }, { a: 'n_wipe', t: 3.9 }] },
   /** the bell: Islanders has the log swing along (see `rings`) */
   ring: { ...STAND, steps: [{ a: 'bellPullR', t: 3.3 }, { a: 'n_behind', t: 7 }] },
+  desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
+  /** the bar on the roof, under the sky */
+  stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
   /** on a round with the tray (Npc.round) */
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
@@ -268,6 +271,40 @@ export const PEOPLE: Person[] = [
     look: { ...plain, body: 'female', skin: 2, eyes: 'brown', hair: 'Hair_Pony', hairColor: '#1d1512', top: 'Top_Shirt', topColor: '#f3ebdc', topAccent: '#b8433f', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#3f5a48', bottomAccent: '#2c4034', swimColor: '#3f5a48', over: 'Over_Apron', overColor: '#3f5a48', shoes: 'Shoes_Sandals', shoesColor: '#5a3d2e' },
     wear: [{ id: 'bowTie', tint: 0xb8433f }],
     day: [{ h: 0, at: 'cafe:waiter', do: 'serve' }],
+  },
+  // ---- the hotel at 长浪滩
+  {
+    id: 'muqing', post: { building: 'hotel', role: 'receptionist' },
+    look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Bun', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#c9a45a', bottom: 'Bottom_Pants', bottomColor: '#2c4a63', bottomAccent: '#c9a45a', swimColor: '#2c4a63', over: 'Over_Vest', overColor: '#2c4a63', shoes: 'Shoes_Sandals', shoesColor: '#22242b', flower: true, flowerColor: '#f6e2b8' },
+    wear: [{ id: 'bowTie', tint: 0xc9a45a }],
+    day: [{ h: 0, at: 'hotel:receptionist', do: 'desk' }],
+  },
+  {
+    id: 'ahe', post: { building: 'hotel', role: 'bartender' },
+    look: { ...plain, body: 'male', skin: 4, eyes: 'grey', hair: 'Hair_SimpleParted', hairColor: '#5a5650', beard: true, top: 'Top_Shirt', topColor: '#dfe8ea', topAccent: '#2c4a63', topPattern: 'stripes', bottom: 'Bottom_Pants', bottomColor: '#2a2c33', bottomAccent: '#3a3d46', swimColor: '#22242b', over: 'Over_Apron', overColor: '#2c4a63', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    day: [{ h: 0, at: 'hotel:bartender', do: 'bar' }],
+  },
+  {
+    id: 'xiaye', post: { building: 'hotel', role: 'bartender', n: 1 },
+    look: { ...plain, body: 'female', skin: 2, eyes: 'dark', hair: 'Hair_Long', hairColor: '#2c2a4a', top: 'Top_Crop', topColor: '#2f3166', topAccent: '#e8d48a', topPattern: 'dots', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#e8d48a', swimColor: '#2f3166', over: 'none', shoes: 'Shoes_Sandals', shoesColor: '#e8d48a' },
+    day: [{ h: 0, at: 'hotel:bartender1', do: 'stars' }],
+  },
+  {
+    id: 'fengma', post: { building: 'hotel', role: 'cook' },
+    look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Buns', hairColor: '#4a4642', covered: true, top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#e0a040', bottom: 'Bottom_Pants', bottomColor: '#5b4a3c', bottomAccent: '#3f3228', swimColor: '#5b4a3c', over: 'Over_Apron', overColor: '#f2c15a', shoes: 'Shoes_Sandals', shoesColor: '#4a3426' },
+    wear: [{ id: 'toque' }],
+    day: [{ h: 0, at: 'hotel:cook', do: 'cook' }],
+  },
+  {
+    id: 'guoguo', post: { building: 'hotel', role: 'shopkeeper' },
+    look: { ...plain, body: 'female', skin: 2, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#7a3f2a', top: 'Top_Tee', topColor: '#ffd9c2', topAccent: '#e8799a', topPattern: 'waves', bottom: 'Bottom_Skirt', bottomColor: '#7fd0c4', bottomAccent: '#f6f1e7', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f6f1e7', flower: true, flowerColor: '#ff9a6a' },
+    day: [{ h: 0, at: 'hotel:shopkeeper', do: 'shop' }],
+  },
+  {
+    id: 'lele', post: { building: 'hotel', role: 'waiter' },
+    look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8763f', top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#2f8fa3', topPattern: 'none', bottom: 'Bottom_Shorts', bottomColor: '#2c4a63', bottomAccent: '#c9a45a', swimColor: '#2f8fa3', over: 'Over_Apron', overColor: '#2f8fa3', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    wear: [{ id: 'bowTie', tint: 0x2f8fa3 }],
+    day: [{ h: 0, at: 'hotel:waiter', do: 'serve' }],
   },
 ];
 

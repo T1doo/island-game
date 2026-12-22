@@ -15,7 +15,7 @@ const add = (who: string, line: string): void => { for (const page of line.split
 for (const p of CAST) for (const line of [...p.hello, ...Object.values(p.greet).flat(), ...p.topics.flatMap((t) => t.a), ...p.small, ...p.bye, ...p.mutter, intro(p), ...Object.values(COMMON).flat()]) add(p.id, line as string);
 for (const x of CHATTER) for (const l of x.lines) add(x.who[l.by], l.text);
 /** which menus are served in a building */
-const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['rest', 'cafe', 'bar'] };
+const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
 for (const p of PEOPLE) {
   if (!p.post) continue;
   const o = ORDERS[p.post.role];
