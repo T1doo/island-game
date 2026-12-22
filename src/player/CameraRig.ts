@@ -16,6 +16,8 @@ export class CameraRig {
 
   snap(): void { this.initialised = false; }
 
+  /** Makes the boom longer without touching the distance the player chose (vehicles are bigger than a person). */
+  boom = 1;
   /** Mouse look multiplier and vertical inversion, set from the settings menu. */
   sensitivity = 1;
   invertY = false;
@@ -31,8 +33,8 @@ export class CameraRig {
       this.pitch = THREE.MathUtils.clamp(this.pitch + input.lookY * 0.0022 * this.sensitivity * (this.invertY ? -1 : 1), -1.3, 1.35);
       this.dist = THREE.MathUtils.clamp(this.dist * (1 + input.wheel * 0.12), 2.2, 16);
     }
-    const tx = focus.x, ty = focus.y + eyeHeight, tz = focus.z;
-    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = this.dist; this.lift = 0; this.initialised = true; }
+    const tx = focus.x, ty = focus.y + eyeHeight, tz = focus.z, reach = this.dist * this.boom;
+    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = reach; this.lift = 0; this.initialised = true; }
     const k = 1 - Math.exp(-dt * 12);
     this.target.x += (tx - this.target.x) * k; this.target.z += (tz - this.target.z) * k;
     this.target.y += (ty - this.target.y) * (1 - Math.exp(-dt * 8));
@@ -41,7 +43,7 @@ export class CameraRig {
     const blockedAt = (pitch: number): number => {
       const cpp = Math.cos(pitch), spp = Math.sin(pitch);
       for (let i = 1; i <= STEPS; i++) {
-        const d = (this.dist * i) / STEPS;
+        const d = (reach * i) / STEPS;
         const x = this.target.x + Math.sin(this.yaw) * cpp * d, y = this.target.y + spp * d, z = this.target.z + Math.cos(this.yaw) * cpp * d;
         if (y < this.world.surfaceAt(x, z) + 0.4) return d;
       }
@@ -59,7 +61,7 @@ export class CameraRig {
     const pitch = this.pitch + this.lift;
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const dx = Math.sin(this.yaw) * cp, dy = sp, dz = Math.cos(this.yaw) * cp;
-    let allowed = hit >= 0 ? Math.max(0.3, hit - this.dist / STEPS) : this.dist;
+    let allowed = hit >= 0 ? Math.max(0.3, hit - reach / STEPS) : reach;
     let walled = false;
     if (this.clip) {      // indoors: stop a little short of whatever the boom would pass through
       const free = this.clip(this.target, this.dir.set(dx, dy, dz), allowed + 0.35);

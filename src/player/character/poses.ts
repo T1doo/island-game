@@ -513,6 +513,42 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const hangB: BodyPose = { ...hangA, spine: [0.22, -0.1, 0], head: [0.1, -0.5, 0] };
   out.push(rig.clip('hang', [hangA, hangB, hangA, hangA].map((pose, i) => ({ t: i * 2.6, pose }))));
 
+  // ---- in a vehicle (see game/vehicles): at the wheel of the car and of the boat, and at the helicopter's controls.
+  // The origin is on the floor under the hips. The numbers are where seat, wheel, sticks and pedals are in those models, in metres.
+  {
+    const k = 1 / 0.94;                 // the characters are drawn a little smaller than their models are built
+    const at = (x: number, y: number, z: number): V3 => [x * k, y * k, z * k];
+    type Hands = { l: V3; r: V3; gripL?: number; gripR?: number };
+    const seated = (hands: Hands, feet: [number, number], look: number, lean = 0): BodyPose => rig.reach({
+      hips: { y: 0.4 * k, pitch: -0.14 }, spine: [0.16 + lean, look * 0.4, 0], head: [0.02, look, 0],
+      armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.3, 0.35, 0.9], grip: hands.gripL ?? 0.9 },
+      armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.3, 0.35, 0.9], grip: hands.gripR ?? 0.9 },
+      legL: { upper: [0, 0, 1], lower: [0, -1, 0], end: [0.08, 0.5, 0.86] }, legR: { upper: [0, 0, 1], lower: [0, -1, 0], end: [-0.08, 0.5, 0.86] },
+    }, {
+      armL: { at: hands.l, bend: [0.6, -1, -0.3] }, armR: { at: hands.r, bend: [-0.6, -1, -0.3] },
+      legL: { at: at(0.12, feet[0], feet[1]), bend: [0.35, 1, 0.15] }, legR: { at: at(-0.12, feet[0], feet[1]), bend: [-0.35, 1, 0.15] },
+    });
+    // both hands on a wheel of radius r whose middle is at (0, cy, cz), leaning back by `rake`; `turn` moves them round the rim
+    const onWheel = (cy: number, cz: number, r: number, rake: number, turn: number): Hands => {
+      const hand = (s: number): V3 => {
+        const a = 0.5 + s * turn, u = Math.sin(a) * r, back = 0.065;
+        return at(s * Math.cos(a) * r, cy + u * Math.cos(rake) + back * Math.sin(rake), cz + u * Math.sin(rake) - back * Math.cos(rake));
+      };
+      return { l: hand(1), r: hand(-1) };
+    };
+    const wheelSet = (name: string, cy: number, cz: number, r: number, rake: number, feet: [number, number]) => {
+      for (const [suffix, turn] of [['', 0], ['L', -0.62], ['R', 0.62]] as [string, number][]) {
+        const hands = onWheel(cy, cz, r, rake, turn);
+        loop(name + suffix, 4.4, seated(hands, feet, 0.05 - turn * 0.25), seated(hands, feet, -0.06 - turn * 0.25, 0.015));
+      }
+    };
+    wheelSet('drive', 0.49, 0.44, 0.17, 0.5, [0.15, 0.55]);
+    wheelSet('helm', 0.38, 0.45, 0.18, 0.43, [0.05, 0.42]);
+    // helicopter: right hand on the stick between the knees, left hand on the lever beside the seat, feet on the pedals
+    const sticks: Hands = { r: at(-0.035, 0.6, 0.25), l: at(0.29, 0.39, 0.04), gripL: 1, gripR: 1 };
+    loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
+  }
+
   // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
   const crouch: BodyPose = {
     ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],
@@ -640,9 +676,57 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     [2.24, turned(tuck, Q4)], [2.38, turned(tuck, 2 * Q4)], [2.52, turned(tuck, 3 * Q4)], [2.66, tuck], [2.85, star], [3.3, starB], [3.7, star], [4.0, swing(1)]] as [number, BodyPose][])
     .map(([t, pose]) => ({ t, pose })), { flow: true }));
 
+
+  // ---- eating and drinking at a table. The body sits as in the library's chair clip (hips 0.54 m up and a third of
+  // a metre behind the feet), the table top is about 0.73 m above the feet and starts just in front of them, the plate
+  // lies 0.2 m in from its edge and the glass stands to the right of the plate (see TABLE below).
+  {
+    const sit: Hips = { y: 0.54, z: -0.323, pitch: 0.06 };
+    const legs = rig.stance(sit, { x: 0.1, z: 0.12 }, { x: -0.1, z: 0.12 });
+    type Arm = { at: V3; bend: V3; end: V3; palm: V3; grip: number };
+    const T = TABLE.top, PZ = TABLE.plate, GX = TABLE.glass[0], GZ = TABLE.glass[1];
+    const restL: Arm = { at: [0.2, T + 0.055, 0.1], bend: [0.7, -0.6, -0.4], end: [-0.25, -0.05, 1], palm: [0, -1, 0], grip: 0.25 };
+    const restR: Arm = { at: [-0.2, T + 0.055, 0.1], bend: [-0.7, -0.6, -0.4], end: [0.25, -0.05, 1], palm: [0, -1, 0], grip: 0.25 };
+    const make = (b: { lean?: number; nod?: number; turn?: number; L?: Arm; R?: Arm }): BodyPose => {
+      const L = b.L ?? restL, R = b.R ?? restR;
+      const pose: BodyPose = {
+        ...legs, spine: [0.14 + (b.lean ?? 0), 0, 0], head: [b.nod ?? 0.05, b.turn ?? 0, 0],
+        armL: { upper: [0, -1, 0], lower: [0, -1, 0], end: L.end, palm: L.palm, grip: L.grip },
+        armR: { upper: [0, -1, 0], lower: [0, -1, 0], end: R.end, palm: R.palm, grip: R.grip },
+      };
+      return rig.reach(pose, { armL: { at: L.at, bend: L.bend }, armR: { at: R.at, bend: R.bend } });
+    };
+    const keys = (name: string, steps: [number, BodyPose][]) => out.push(rig.clip(name, steps.map(([t, pose]) => ({ t, pose })), { flow: true, loop: false }));
+    const rest = make({});
+    out.push(rig.clip('chairTable', [{ t: 0, pose: rest }, { t: 2.4, pose: make({ lean: 0.015, nod: 0.03, turn: 0.05 }) }, { t: 4.8, pose: rest }]));
+
+    // eat: the right hand goes to the plate, picks something up, carries it to the mouth, comes back; two chews
+    const pinch = (x: number, y: number, z: number, up: number): Arm => ({ at: [x, y, z], bend: [-0.75, -0.5 + 0.2 * up, -0.4], end: [0.5, -0.55 + 1.2 * up, 0.65 - 1.0 * up], palm: [0.3, -0.9 + 0.7 * up, -0.2 - 0.6 * up], grip: 0.62 });
+    const overPlate = pinch(-0.09, T + 0.15, PZ - 0.04, 0), onPlate = pinch(-0.07, T + 0.1, PZ - 0.03, 0.05);
+    const half = pinch(-0.12, T + 0.26, PZ - 0.1, 0.5), atMouth = pinch(-0.1, 1.045, 0.085, 1);
+    keys('chairEat', [[0, rest], [0.34, make({ nod: 0.3, lean: 0.03, R: overPlate })], [0.52, make({ nod: 0.34, lean: 0.04, R: onPlate })], [0.72, make({ nod: 0.25, lean: 0.06, R: half })],
+      [0.98, make({ nod: 0.2, lean: 0.12, R: atMouth })], [1.16, make({ nod: 0.24, lean: 0.13, R: atMouth })], [1.5, make({ nod: 0.05, lean: 0.03, R: half })], [1.8, make({ nod: 0.14 })],
+      [1.96, make({ nod: 0.03 })], [2.12, make({ nod: 0.14 })], [2.3, rest]]);
+
+    // sip: the right hand takes the glass by its side, lifts it to the lips, the head tips back, and sets it down again
+    const hold = (x: number, y: number, z: number, tip: number): Arm => ({ at: [x - 0.075, y + 0.02, z - 0.035], bend: [-0.6, -0.75, -0.3], end: [0.85, 0.1 + 0.45 * tip, 0.5 - 0.3 * tip], palm: [0.5, 0.1, 0.85], grip: 0.55 });
+    const GY = T + 0.07;                                  // height of the middle of the glass when it stands on the table
+    const reachG: Arm = { ...hold(GX - 0.05, GY, GZ - 0.04, 0), grip: 0.15 }, gripG = hold(GX, GY, GZ, 0);
+    const lift = hold(-0.06, 0.98, 0.2, 0.1), lips = hold(-0.01, 1.07, 0.055, 0.45), tipped = hold(-0.01, 1.095, 0.04, 1);
+    keys('chairSip', [[0, rest], [0.36, make({ nod: 0.18, turn: -0.12, R: reachG })], [0.56, make({ nod: 0.18, turn: -0.12, R: gripG })], [0.86, make({ nod: 0.1, R: lift })],
+      [1.14, make({ nod: 0.0, lean: 0.02, R: lips })], [1.5, make({ nod: -0.3, lean: -0.05, R: tipped })], [1.78, make({ nod: -0.32, lean: -0.05, R: tipped })], [2.06, make({ nod: 0.05, R: lift })],
+      [2.42, make({ nod: 0.16, turn: -0.1, R: gripG })], [2.62, make({ nod: 0.1, turn: -0.06, R: reachG })], [2.9, rest]]);
+  }
   out.push(...surfClips(rig));
   return out;
 }
+
+/**
+ * Where things are on a table in front of a seated character, in the character's own space (metres; +x is its left,
+ * +z forward, y above the feet): height of the top, how far ahead the middle of the plate is, and where the glass
+ * stands (x, z). The dining code lays the table to these numbers and the seated clips reach for them.
+ */
+export const TABLE = { top: 0.73, plate: 0.23, glass: [-0.2, 0.33] as [number, number] };
 
 /** Dances in the order the game cycles through them: clip name and the name shown to the player. */
 export const DANCES: { clip: string; name: string }[] = [
@@ -651,4 +735,8 @@ export const DANCES: { clip: string; name: string }[] = [
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */
-export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; pull?: number; at: Record<string, number> }> = { ...ACT_CUES };
+export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; pull?: number; at: Record<string, number> }> = {
+  ...ACT_CUES,
+  chairEat: { hand: 'handR', length: 2.3, at: { take: 0.52, bite: 1.02, back: 1.5, chew1: 1.8, chew2: 2.12 } },
+  chairSip: { hand: 'handR', length: 2.9, at: { grab: 0.56, lips: 1.14, tipped: 1.5, lowered: 2.06, down: 2.42 } },
+};

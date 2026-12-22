@@ -5,6 +5,7 @@ import type { Player } from '../player/Player';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { Dressing, PlaceOptions } from './Dressing';
 import { Batch, type Route } from './Route';
+import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -31,6 +32,8 @@ export class Sites {
   private terraces: Terrace[] = [];
   private stairs: Stair[] = [];
   private seed = 20261214;
+  /** the middle of the watchtower's foot platform */
+  tower = { x: 0, y: 0, z: 0 };
 
   constructor(private world: World, private route: Route) {
     this.beach();
@@ -270,20 +273,20 @@ export class Sites {
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
-    // lookout tower on the north-east shoulder: climb the ladder to the deck
+    // the watchtower on the north-east shoulder: stairs up to a deck above the trees, joined to the trail by a gangway
     {
-      const s = this.level(146, -220, 12, 3.2);
-      const top = Math.min(s.top, s.low + 2.2) + 0.02;
-      const e = this.towardsTrail(s.x, s.z);
-      this.terrace(s.x, s.z, 3.4, top, s.low, e[1] > 0 ? [e[1] ? 1 : e[0], 0] : e);       // not on the ladder's side
-      this.put('watchtower', s.x, s.z, 0, { y: top, far: 700 }, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(s.x + sx * 1.85, s.z + sz * 1.85, 0.18);
-      w.platforms.push({ minX: s.x - 1.85, maxX: s.x + 1.85, minZ: s.z - 1.85, maxZ: s.z + 1.85, y: top + 6.6 });
-      this.route.addLadder(V(s.x, top, s.z + 2.25), V(s.x, top + 6.6, s.z + 1.75), V(s.x, top + 6.65, s.z + 1.0));
-      this.put('spyglass', s.x - 1.2, s.z - 1.5, Math.PI, { y: top + 6.6 }, 0);
-      const camp = this.level(s.x, s.z + 9, 8, 2.4);
+      const S = this.route.plan.stations, zc = -214.4;
+      let t = S[0];
+      for (const q of S) if (Math.hypot(q.x - 146.4, q.z - (zc + TOWER_GANGWAY.z)) < Math.hypot(t.x - 146.4, t.z - (zc + TOWER_GANGWAY.z))) t = q;
+      const x = t.x + 0.6 - TOWER_GANGWAY.x, z = t.z - TOWER_GANGWAY.z, y = t.y + 0.01;
+      this.tower = { x, y, z };
+      this.put('watchtower', x, z, 0, { y, solid: 'mesh', far: 1400 }, 0);
+      w.keepClear(x, z, 9);
+      this.route.openRail(x + TOWER_GANGWAY.x, z + TOWER_GANGWAY.z, 1.6);
+      this.rests.push({ x: x + 2.35, y: y + TOWER_DECK + 0.45, z: z - 2.0, yaw: -Math.PI / 2, pose: 'chair', text: '坐下歇歇脚', r: 1.1 });
+      const camp = this.level(152, -206.5, 8, 2.4);
       if (camp.range < 1.3) {
-        this.put('tent', camp.x, camp.z, Math.atan2(s.x - camp.x, s.z - camp.z), { solid: 'tall', tint: 0x8a9a6a, far: 260 }, 2.6);
+        this.put('tent', camp.x, camp.z, Math.atan2(x - camp.x, z - camp.z), { solid: 'tall', tint: 0x8a9a6a, far: 260 }, 2.6);
         this.put('woodpile', camp.x + 2.6, camp.z + 1.2, 1, { solid: 'low' }, 1.2);
       }
     }

@@ -16,6 +16,8 @@ import { fbm, lerp, nearestPoint, noise2, ridged, smoothstep } from './noise';
 
 /** Places in the sea that other systems refer to (the map, creatures that live there). */
 export const SEA_SITES = {
+  ruins: { x: -76, z: 386, r: 17, depth: 12 },
+  arch: { x: -40, z: 437 },
   /** a round sinkhole in the bay's reef: sheer sides, dark blue from above */
   blueHole: { x: -196, z: 392, r: 21, depth: 44 },
   /** the trench off the south coast, as a line along its floor */
@@ -122,6 +124,14 @@ export function shapeSeabed(x: number, z: number, d0: number): { depth: number; 
     D -= 0.9 * smoothstep(h.r + 12, h.r + 3, hd) * (1 - t);                                 // a low rim of reef around the mouth
     D = lerp(D, h.depth + 1.6 * fbm(x / 6, z / 6, 2, 82) - 3 * smoothstep(0, h.r, hd), t);    // the floor is a sand cone
     rock = Math.max(rock, smoothstep(h.r + 13, h.r + 4, hd) * (1 - smoothstep(0.92, 1, t)));
+  }
+
+  // ---- the sunken temple stands on a level floor of sand at the edge of the drop-off
+  const u = SEA_SITES.ruins, ud = Math.hypot(x - u.x, z - u.z);
+  if (ud < u.r + 9) {
+    const t = smoothstep(u.r + 9, u.r, ud + 1.5 * noise2(x / 7, z / 7, 91));
+    D = lerp(D, u.depth + 0.12 * Math.sin((x * 0.78 + z * 0.62) / 1.9) + 0.25 * noise2(x / 9, z / 9, 92), t);
+    rock *= 1 - t;
   }
 
   out.depth = lerp(d0, Math.max(D, 2.6), blend);

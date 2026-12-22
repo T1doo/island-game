@@ -143,96 +143,6 @@ def hex_pavilion(emit):
 
 
 # ------------------------------------------------------------------ watchtower
-def watchtower(emit):
-    """Timber lookout: deck at y = 6.6 (3.7 m square), ladder up the +Z face, thatched roof."""
-    planks, thatch, solid, cloth = MB(), MB(), MB(), MB()
-    rng = random.Random(12)
-    dk = 6.6
-    foot, head = 2.0, 1.45
-    leg = lambda sx, sz, y: v3(sx * (foot + (head - foot) * (y + 0.9) / (dk + 0.9)), y, sz * (foot + (head - foot) * (y + 0.9) / (dk + 0.9)))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cylinder(planks, leg(sx, sz, -0.9), leg(sx, sz, dk), 0.14, 0.11, 8, DARK)
-    levels = [0.5, 2.5, 4.5, dk - 0.25]
-    for li, y in enumerate(levels):
-        for s in (-1, 1):
-            cylinder(planks, leg(-1, s, y), leg(1, s, y), 0.06, 0.06, 6, shade(WARM, 0.8))
-            cylinder(planks, leg(s, -1, y), leg(s, 1, y), 0.06, 0.06, 6, shade(WARM, 0.8))
-        if li < len(levels) - 1:
-            y2 = levels[li + 1]
-            for s in (-1, 1):
-                if not (s > 0 and li == 0):           # leave the foot of the ladder side clear
-                    cylinder(planks, leg(-1, s, y), leg(1, s, y2), 0.045, 0.045, 5, DARK)
-                    cylinder(planks, leg(1, s, y), leg(-1, s, y2), 0.045, 0.045, 5, DARK)
-                cylinder(planks, leg(s, -1, y), leg(s, 1, y2), 0.045, 0.045, 5, DARK)
-                cylinder(planks, leg(s, 1, y), leg(s, -1, y2), 0.045, 0.045, 5, DARK)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            for y in levels[:-1]:
-                lashing(solid, leg(sx, sz, y), 0.14, ROPE, 0.16)
-    # deck
-    for x in (-1.3, 0, 1.3):
-        box(planks, v3(x, dk - 0.14, 0), (0.07, 0.08, 1.85), DARK)
-    for i in range(13):
-        box(planks, v3(-1.72 + i * 0.287, dk - 0.035, 0), (0.135, 0.035, 1.85 + rng.uniform(-0.04, 0.04)), shade(WARM, rng.uniform(0.9, 1.05)), top_col=WHITE)
-    # rails with crossed infill; the +Z side has a gap for the ladder
-    hw = 1.78
-    def rail(a, b):
-        a, b = np.array(a, dtype=float), np.array(b, dtype=float)
-        cylinder(planks, a + UP * 1.0, b + UP * 1.0, 0.045, 0.045, 6, WARM)
-        cylinder(planks, a + UP * 0.12, b + UP * 0.12, 0.03, 0.03, 5, WARM)
-        cylinder(planks, a + UP * 0.14, b + UP * 0.98, 0.022, 0.022, 4, shade(WARM, 0.85))
-        cylinder(planks, a + UP * 0.98, b + UP * 0.14, 0.022, 0.022, 4, shade(WARM, 0.85))
-    for s in (-1, 1):
-        rail(v3(s * hw, dk, -hw), v3(s * hw, dk, 0)); rail(v3(s * hw, dk, 0), v3(s * hw, dk, hw))
-        rail(v3(-hw, dk, -hw), v3(0, dk, -hw)) if s < 0 else rail(v3(0, dk, -hw), v3(hw, dk, -hw))
-        rail(v3(s * hw, dk, hw), v3(s * 0.45, dk, hw))
-        post(planks, s * 0.45, hw, dk, dk + 1.05, 0.05, WARM, 6)
-        for z in (-hw, 0, hw):
-            post(planks, s * hw, z, dk - 0.1, dk + (2.5 if abs(z) > 1 else 1.05), 0.07 if abs(z) > 1 else 0.05, DARK if abs(z) > 1 else WARM, 7)
-        post(planks, 0, s * hw, dk, dk + 1.05, 0.05, WARM, 6) if s < 0 else None
-    # roof frame and three shaggy thatch tiers
-    for s in (-1, 1):
-        box(planks, v3(s * hw, dk + 2.5, 0), (0.06, 0.06, hw + 0.25), DARK)
-        box(planks, v3(0, dk + 2.5, s * hw), (hw + 0.25, 0.06, 0.06), DARK)
-    apex_y, eave_y, over = dk + 4.3, dk + 2.45, 0.85
-    for k in range(3):
-        t0, t1 = k / 3, min(1.0, (k + 1) / 3 + 0.08)
-        y0, y1 = eave_y + (apex_y - eave_y) * t0 + 0.06 * k, eave_y + (apex_y - eave_y) * t1
-        e0, e1 = (hw + over) * (1 - t0), (hw + over) * (1 - t1)
-        col = shade(WHITE, 0.82 + 0.09 * k)
-        for i in range(4):
-            a0, a1 = math.pi / 4 + i * math.pi / 2, math.pi / 4 + (i + 1) * math.pi / 2
-            c0, s0, c1, s1 = math.cos(a0) * 1.4142, math.sin(a0) * 1.4142, math.cos(a1) * 1.4142, math.sin(a1) * 1.4142
-            nrm = v3(math.cos((a0 + a1) / 2), 0.9, math.sin((a0 + a1) / 2))
-            ids = [thatch.add(v3(c0 * e0, y0 - 0.12, s0 * e0), nrm, col), thatch.add(v3(c0 * e1, y1, s0 * e1), nrm, col), thatch.add(v3(c1 * e1, y1, s1 * e1), nrm, col), thatch.add(v3(c1 * e0, y0 - 0.12, s1 * e0), nrm, col)]
-            thatch.quad(*ids)
-            ids = [thatch.add(v3(c0 * e0, y0 - 0.17, s0 * e0), -nrm, shade(col, 0.5)), thatch.add(v3(c1 * e0, y0 - 0.17, s1 * e0), -nrm, shade(col, 0.5)),
-                   thatch.add(v3(c1 * e1, y1 - 0.06, s1 * e1), -nrm, shade(col, 0.5)), thatch.add(v3(c0 * e1, y1 - 0.06, s0 * e1), -nrm, shade(col, 0.5))]
-            thatch.quad(*ids)
-    cylinder(thatch, v3(0, apex_y - 0.15, 0), v3(0, apex_y + 0.45, 0), 0.2, 0.05, 6, shade(WHITE, 0.85))
-    cylinder(solid, v3(0, apex_y + 0.3, 0), v3(0, apex_y + 1.9, 0), 0.025, 0.018, 5, WOOD_PALE)
-    sheet(cloth, lambda u, v: v3(0.03 + 0.95 * u, apex_y + 1.85 - 0.5 * v * (1 - 0.6 * u) - 0.12 * u, 0.06 * math.sin(u * 5)), 5, 2, lambda u, v: RED if v < 0.5 else PAINT_WHITE,
-          wind=lambda u, v: (0.25 + 0.75 * u, 0.3), flat=True)
-    # ladder: from the ground at z = 2.75 to the deck edge
-    top, bot = v3(0, dk + 0.95, hw + 0.06), v3(0, -0.3, 2.85)
-    for sx in (-0.3, 0.3):
-        cylinder(planks, bot + v3(sx, 0, 0), top + v3(sx, 0, 0), 0.045, 0.04, 6, WARM)
-    n = 21
-    for i in range(n):
-        t = (i + 1.2) / (n + 3.2)
-        box(planks, bot + (top - bot) * t, (0.3, 0.025, 0.045), WHITE)
-    # things on the deck: a lantern hook, a crate seat, a brass spyglass on the rail
-    cylinder(solid, v3(-hw + 0.02, dk + 2.3, -hw + 0.02), v3(-hw + 0.45, dk + 2.2, -hw + 0.45), 0.015, 0.015, 4, IRON)
-    box(planks, v3(-1.2, dk + 0.22, -1.2), (0.3, 0.22, 0.3), WARM, M=rot_y(0.3))
-    spy = v3(hw - 0.05, dk + 1.12, -0.9)
-    cylinder(solid, spy - UP * 0.1, spy, 0.02, 0.02, 5, IRON)
-    Ms = rot_z(-0.12)
-    cylinder(solid, spy + Ms @ v3(-0.32, 0.03, 0), spy + Ms @ v3(0.1, 0.03, 0), 0.03, 0.04, 8, GOLD)
-    cylinder(solid, spy + Ms @ v3(0.1, 0.03, 0), spy + Ms @ v3(0.36, 0.03, 0), 0.045, 0.055, 8, shade(GOLD, 0.85))
-    out(emit, 'watchtower', tri_planks=planks, tri_thatch=thatch, solid=solid, canvas=cloth)
-
-
 # ------------------------------------------------------------------ carved stone
 def stone_lantern(emit):
     rk, glow = MB(), MB()
@@ -529,7 +439,6 @@ def bamboo(emit, name, seed, culms=7, height=7.0):
 
 def build_mountain(emit):
     hex_pavilion(emit)
-    watchtower(emit)
     stone_lantern(emit)
     stone_head(emit, 'stoneHeadA', 5, 3.4)
     stone_head(emit, 'stoneHeadB', 9, 2.6)
