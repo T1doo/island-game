@@ -23,7 +23,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(file);
 refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
-const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork|rail)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
+const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork|rail|cable)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
 const coarse = bay || /^(summit|stones|springs)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit, the stones and the hot springs)
 const steps = { POSITION: coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, step] of Object.entries(steps)) {
@@ -73,7 +73,7 @@ function farPieces(doc) {
     if (has.has(`${asset}__${key}__lod2`) || /^(canvas|leaf|frond|glow)/.test(key)) continue;
     // what lies on the sand is small and seen by the dozen: a plain far model for every piece of it
     const small = strand && /^(shell[A-Z]|star|sand|urchin|wrack|drift|gull(Body|Wing))/.test(asset) && asset !== 'shellTable';
-    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|lakeJetty|brookBridge|waterSlide|rail(Hamlet|Tea|Surf|Tower|Coal))$/).test(asset))) continue;
+    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|lakeJetty|brookBridge|waterSlide|rail(Hamlet|Tea|Surf|Tower|Coal)|cable(Hall|Top|Low|Tower[A-C]|Cabin))$/).test(asset))) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * (/^gull/.test(asset) ? 0.3 : small ? 0.09 : 0.2) / 3) * 3, small ? 0.06 : 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));

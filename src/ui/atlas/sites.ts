@@ -1,10 +1,11 @@
 import type { WorldMeta } from '../../core/Assets';
 import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
+import { beside, LENGTH, ropeAt } from '../../world/cable/line';
 import { ENDS, railAt } from '../../world/rail/line';
 
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
-  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train';
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable';
 
 /** A place drawn on the atlas with an icon. */
 export interface AtlasSite {
@@ -48,6 +49,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   car: { label: '越野车', color: '#d9661f', rank: 2, d: 'M2.5 16.200v-3.700l2.300-.600 1.700-4.400h9l2.700 4.400 3.300 1v3.300h-1.300a2.900 2.900 0 0 0-5.800 0H9.800a2.900 2.900 0 0 0-5.800 0z M8.200 9.300 7.100 12h4.100V9.300z M12.800 9.300V12h4.300l-1.600-2.700z M6.900 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z M17.300 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z' },
   heli: { label: '直升机', color: '#3f6fb5', rank: 2, d: 'M3 5h18v1.600h-8.200v1.900c3.600.300 6.200 2.600 6.700 6.300H13l-5.500-2.800H3.500L2.200 8.200h1.600l1.200 2.200h3.200c.700-1 1.700-1.600 3-1.800V6.600H3z M14.300 10.400v2.800h3.300c-.500-1.500-1.600-2.500-3.300-2.800z M7 18.200h11.500l1.700-1.200.9 1.300-2.100 1.500H7z M10 15.500h1.600v3H10z M15 15.500h1.600v3H15z' },
   station: { label: '火车站', color: '#8c3324', rank: 2, d: 'M6 3.500h12v2.200h-1v9.300a3 3 0 0 1-2 2.800l1.900 3.200h-2.500L12.900 18.200h-1.800l-1.500 2.800H7.100L9 17.800A3 3 0 0 1 7 15V5.700H6z M9 8v4h6V8z M12 13.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z' },
+  cable: { label: '缆车站', color: '#2b7a80', rank: 2, d: 'M1.500 7.200 22.200 3.300l.300 1.500L13 6.600V9h6.500v11.500h-15V9H11V7L1.800 8.700z M6.500 11v4.500h4.700V11z M12.800 11v4.500h4.700V11z' },
   train: { label: '小火车', color: '#c2352b', rank: 2, d: 'M6 3.500h12v2.200h-1v9.300a3 3 0 0 1-2 2.800l1.900 3.200h-2.500L12.900 18.200h-1.800l-1.500 2.800H7.100L9 17.800A3 3 0 0 1 7 15V5.700H6z M9 8v4h6V8z M12 13.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z' },
   speedboat: { label: '快艇', color: '#1c8fa8', rank: 2, d: 'M2 13.500h20l-3.200 5H5.500z M9.500 12.300l2-4.300h4.200l3.300 4.300z M4 11.200h3.500v1.100H4z M2.500 20.300c1.600-1.100 3.100-1.100 4.700 0s3.200 1.100 4.800 0 3.200-1.100 4.800 0 3.100 1.100 4.700 0v1.700c-1.600 1.100-3.100 1.100-4.700 0s-3.200-1.100-4.800 0-3.200 1.100-4.800 0-3.100-1.100-4.700 0z' },
   chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
@@ -63,11 +65,11 @@ const BLURB: Record<string, string> = {
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };
 /** Places whose icon says more than the plan's general kind. */
-const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', stationTea: 'station', stationSurf: 'station', lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
+const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', stationTea: 'station', stationSurf: 'station', cableTop: 'cable', cableLow: 'cable', lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
-  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20',
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80',
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */
@@ -88,11 +90,14 @@ export function collectSites(meta: WorldMeta): AtlasSite[] {
 
 /** The railway on the map: drawn as rails with sleepers across. */
 export const RAILWAY = 'railway';
+/** The line of the cable car: one thin stroke with a tick at every tower's length. */
+export const CABLE = 'cable';
 
 export function collectTrails(meta: WorldMeta): AtlasTrail[] {
   const rails: number[][] = [];
   for (let s = ENDS[0]; s < ENDS[1]; s += 4) { const p = railAt(s); rails.push([p.x, p.y, p.z]); }
-  return [...meta.paths, { id: RAILWAY, pts: rails }].map((p) => {
+  const rope = Array.from({ length: 25 }, (_, i) => { const s = LENGTH * i / 24, [x, z] = beside(s); return [x, ropeAt(s), z]; });
+  return [...meta.paths, { id: RAILWAY, pts: rails }, { id: CABLE, pts: rope }].map((p) => {
     let length = 0;
     for (let k = 1; k < p.pts.length; k++) length += Math.hypot(p.pts[k][0] - p.pts[k - 1][0], p.pts[k][1] - p.pts[k - 1][1], p.pts[k][2] - p.pts[k - 1][2]);
     return { id: p.id, name: TRAILS[p.id] ?? '小路', color: TRAIL_COLOR[p.id] ?? '#8a3b24', pts: p.pts, length };
