@@ -337,6 +337,7 @@ export class Game {
       this.scene.add(this.play.group);
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
+      this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
@@ -550,7 +551,7 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
-    this.gear.update(dt, paused ? null : input, this.time, this.camera);
+    this.gear.update(dt, paused ? null : input, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.player.state; t.ride = this.play.ride || this.surf.riding; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -558,6 +559,7 @@ export class Game {
     }
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, paused ? null : input);
     this.surf.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
