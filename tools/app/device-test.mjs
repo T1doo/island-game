@@ -138,7 +138,7 @@ try {
   check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
+  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load');
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
@@ -169,7 +169,7 @@ try {
   check('running the downloaded build', second.build === NEWER && second.downloaded === true, JSON.stringify(second));
   check('save kept across the update', await js(`localStorage.getItem('device-test-save')`) === 'kept');
   check('nothing more to fetch', (await native('sync', { url: HOST })).status === 'current');
-  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the updated game to load');
+  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the updated game to load');
   check('the updated game loads from the downloaded files', loaded === 'ready', loaded);
   await shot('3-updated');
 

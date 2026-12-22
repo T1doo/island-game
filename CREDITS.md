@@ -161,6 +161,7 @@
 | 字体 | 用途 | 作者 | 许可 |
 | --- | --- | --- | --- |
 | [霞鹜文楷 TC（LXGW WenKai TC）Bold](https://github.com/lxgw/LxgwWenKaiTC) | 地名、图例、介绍 | LXGW | SIL Open Font License 1.1 |
+| [霞鹜文楷（LXGW WenKai）Medium](https://github.com/lxgw/LxgwWenKai) | 启动画面的文字（`tools/splash/build.py` 裁成子集） | LXGW | SIL Open Font License 1.1 |
 | [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题 | 马善政 | SIL Open Font License 1.1 |
 | [站酷小薇体（ZCOOL XiaoWei）](https://fonts.google.com/specimen/ZCOOL+XiaoWei) | 足球馆海报和广告牌上的小字（只画进贴图，不随游戏分发字体文件） | 站酷 | SIL Open Font License 1.1 |
 
