@@ -5,7 +5,7 @@ the surfing gear of scenery_surf.py as public/models/surf.glb,
 the climbing cliff and the beach furniture of shore_*.py as public/models/shore.glb,
 the house-building kit of scenery_build.py as public/models/build.glb,
 what the islanders wear and carry (scenery_npc.py) as public/models/npc.glb,
-and the plants of the western rainforest (forest_plants.py) the things at its lake (forest_lake.py) the giant banyan (forest_banyan.py) the bamboo maze (forest_maze.py) the archery range (forest_range.py) the plunge pool (forest_pool.py) and the spring (forest_spring.py) as public/models/forest.glb.
+and the plants of the western rainforest (forest_plants.py) the things at its lake (forest_lake.py) the giant banyan (forest_banyan.py) the bamboo maze (forest_maze.py) the archery range (forest_range.py) and the plunge pool (forest_pool.py) as public/models/forest.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
 Object naming: <asset>__<kind>__lod0, kinds are listed in scenery_beach.py. Placement is in src/world/Dressing.ts.
@@ -97,14 +97,12 @@ from forest_lake import build_lake  # noqa: E402
 from forest_maze import build_maze  # noqa: E402
 from forest_range import build_range  # noqa: E402
 from forest_pool import build_pool  # noqa: E402
-from forest_spring import build_spring  # noqa: E402
 
 build_lake(emit)
 build_banyan(emit)
 build_maze(emit)
 build_range(emit)
 build_pool(emit)
-build_spring(emit)
 FOREST = OBJECTS[N_NPC:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():

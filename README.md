@@ -355,7 +355,7 @@ tools/
   audio/     下载并处理音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音，music.mjs 检查音乐（曲目、昼夜、说话时压低、手机面板），sfx.mjs 检查音效（每段录音都能放出来，各处用对了声音，电脑和手机）
 public/
   data/      烘焙出的地形数据
-  models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
+  models/    props.glb（脚本生成）、flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
   textures/  贴图，terrain/ 下是 10 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
@@ -363,7 +363,7 @@ docs/DESIGN.md   设计方案
 
 ## 重新生成素材
 
-地形分布和造型由脚本生成，表面材质和岩石、植物、小道具来自 CC0 素材。改了脚本或配置后重新运行即可，生成结果都已提交在 `public/` 下，平时不需要重跑：
+地形分布和造型由脚本生成，表面材质和植物、小道具来自 CC0 素材。改了脚本或配置后重新运行即可，生成结果都已提交在 `public/` 下，平时不需要重跑：
 
 ```bash
 npm run bake                                  # 地形与植被分布 → public/data/
@@ -374,7 +374,8 @@ python tools/blender/build_trees.py           # 丛林的三种树、灌木、�
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
-python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
+python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
+python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
@@ -386,7 +387,7 @@ python tools/audio/build_audio.py             # 声音 → public/audio/（需�
 npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
 node tools/assets/pack_terrain.mjs            # 10 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
-node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
+node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
 node tools/assets/build_models.mjs dressing   # 场景布置用的扫描模型 → public/models/dressing.glb
 for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done

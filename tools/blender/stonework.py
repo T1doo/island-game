@@ -365,16 +365,16 @@ def cairn_stones(emit):
             k = (np.abs(q[:, 0]) ** 2.3 + np.abs(q[:, 2]) ** 2.3) ** (2.6 / 2.3) + np.abs(q[:, 1]) ** 2.6
             return (k ** (1 / 2.6) - 1) * h * 0.8 + 0.01 * h * fbm(p, 6 / r, 2, o[0])
         return f
-    tones = [(0.95, 0.98, 1.0), (1.12, 1.1, 1.05), (0.8, 0.84, 0.88), (1.15, 1.08, 0.98), (0.9, 0.95, 1.0), (1.2, 1.2, 1.18)]
+    tones = [(1.5, 1.4, 1.26), (1.95, 1.84, 1.66), (1.25, 1.2, 1.12), (2.0, 1.75, 1.45), (1.45, 1.4, 1.3), (2.2, 2.12, 1.95)]
     for i, (r, h) in enumerate([(0.3, 0.115), (0.25, 0.1), (0.21, 0.09), (0.17, 0.08), (0.135, 0.07), (0.105, 0.06)]):
         mb = carve(at(pebble(500 + i, r, h), (0, h, 0)), (-r * 1.3, -h * 0.4, -r * 1.3), (r * 1.3, h * 2.4, r * 1.3), h / 9, 420, tone=tones[i], reach=0.4)
         lo, hi = min(p[1] for p in mb.v), max(p[1] for p in mb.v)
         mb.v = [(x, (y - lo) / (hi - lo) * h * 2, z) for x, y, z in mb.v]
-        emit(f'cairnStone{i}', 'tri-stone', 0, mb,       # (they are carried about: their skin must go with them)
+        emit(f'cairnStone{i}', 'tri-stone-whole', 0, mb,       # (they are carried about: their skin must go with them)
               custom_normals=False, sharp_angle=60)
     around = [at(pebble(600 + k, 0.1 + 0.011 * (k * 5 % 9), 0.05 + 0.004 * (k % 4)), (math.cos(k * 0.9 + 0.3) * (0.78 + 0.03 * (k * 3 % 7)), 0.03, math.sin(k * 0.9 + 0.3) * (0.78 + 0.03 * (k * 3 % 7))), k * 1.1) for k in range(7)]
     slab = at(Rock(9, (0.66, 0.24, 0.58), flat=True, joints=5, chips=2, cracks=1), (0, -0.04, 0))
-    emit('cairnBase', ASH, 0, carve(union(slab, *around), (-1.15, -0.3, -1.15), (1.15, 0.3, 1.15), 0.018, 2600, floor=-0.2, tone=GREY, reach=0.5), **CRISP)
+    emit('cairnBase', LIVE, 0, carve(union(slab, *around), (-1.15, -0.3, -1.15), (1.15, 0.3, 1.15), 0.018, 2600, floor=-0.2, tone=PALE, reach=0.5), **CRISP)
 
 
 #: what build_stones.py makes, the slowest first
