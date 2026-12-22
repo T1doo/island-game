@@ -35,7 +35,7 @@ interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: numbe
 const CELL = 72;
 const WHITE = new THREE.Color(1, 1, 1);
 /** parts that never collide: cloth, nets, lamps, and anything marked -deco */
-const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
+const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
@@ -128,8 +128,8 @@ export class Dressing {
 
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
-    const def = TYPES[asset], atlas = part.src ? undefined : def?.atlas, leaf = atlas && part.kind === 'leaf';
-    if (atlas && part.key === 'bark' && !def.bark) part = { ...part, key: 'bark-plain' };
+    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
+    if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${asset}:${part.key}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
     if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
@@ -159,7 +159,7 @@ export class Dressing {
         const dm = this.material(asset, part);
         const im = new THREE.InstancedMesh(part.lods[0], dm.mat, list.length);
         list.forEach((q, i) => { im.setMatrixAt(i, q.m); im.setColorAt(i, dm.tinted ? q.tint : WHITE); });
-        im.castShadow = dm.shadow; im.receiveShadow = true;
+        im.castShadow = dm.shadow && (part.key.endsWith('-shade') || !parts.some((p) => p.key.endsWith('-shade'))); im.receiveShadow = true;
         if (dm.depth) im.customDepthMaterial = dm.depth;
         im.computeBoundingSphere(); im.computeBoundingBox();
         box.union(im.boundingBox!);
