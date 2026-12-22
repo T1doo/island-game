@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampLit } from '../render/lamps';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
 import type { World } from './World';
 
@@ -158,8 +159,10 @@ export class Grass {
             outgoingLight += vGrassCol * uSunColor * back * vTip * 0.5 * vec3(1.0, 1.0, 0.5);
           }
           #include <opaque_fragment>`);
+      lampLit(shader);
     };
-    mat.customProgramCacheKey = () => 'grass-v5';
+    mat.userData.lampLit = true;
+    mat.customProgramCacheKey = () => 'grass-v6';
     const ring: Ring = { range: o.range, size, tiles: [] };
     lists.forEach((list, t) => {
       if (!list.length) return;

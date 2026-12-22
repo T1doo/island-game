@@ -82,6 +82,23 @@ const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
 const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, crag: 1.6, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5, flameTree: 1, goldTree: 0.8, violetTree: 0.9, pinkTree: 0.9, plumeria: 0.5, bambooA: 1, bambooB: 0.8, traveller: 0.6, treeFern: 0.4, treeFernB: 0.4, bougain: 0.5 };
 
+/** Moves a giant whose buttress roots would lie across a path straight back from it, until its middle is `room` metres away. */
+function offThePaths(paths: { pts: number[][] }[], x: number, z: number, room: number): [number, number] {
+  for (let pass = 0; pass < 3; pass++) {        // more than once: at a fork the next path may be close as well
+    let near = room, nx = 0, nz = 0;
+    for (const p of paths) for (let i = 1; i < p.pts.length; i++) {
+      const [ax, , az] = p.pts[i - 1], bx = p.pts[i][0], bz = p.pts[i][2];
+      if (Math.min(ax, bx) - room > x || Math.max(ax, bx) + room < x || Math.min(az, bz) - room > z || Math.max(az, bz) + room < z) continue;
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const ox = x - ax - dx * t, oz = z - az - dz * t, d = Math.hypot(ox, oz);
+      if (d < near) { near = d; nx = d > 0.01 ? ox / d : -dz / (Math.hypot(dx, dz) || 1); nz = d > 0.01 ? oz / d : dx / (Math.hypot(dx, dz) || 1); }
+    }
+    if (near >= room) break;
+    x += nx * (room - near + 0.05); z += nz * (room - near + 0.05);
+  }
+  return [x, z];
+}
+
 /** Low growth that disappears under a floor that is built over it. */
 const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA', 'heliconia', 'bougain', 'bloomPoppy', 'bloomLavender', 'bloomDaisy', 'bloomCosmos', 'bloomSun']);
 
@@ -140,14 +157,15 @@ export class Vegetation {
       if (!TYPES[type]) continue;
       const start = info.offset / 4;
       for (let k = 0; k < info.count; k++) {
-        const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1];
+        const scale = assets.veg[start + k * 4 + 3];
+        const [x, z] = type === 'treeC' ? offThePaths(assets.meta.paths, assets.veg[start + k * 4], assets.veg[start + k * 4 + 1], 1.1 + 2.3 * scale) : [assets.veg[start + k * 4], assets.veg[start + k * 4 + 1]];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
         if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
         const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
         if (!buckets.has(key)) buckets.set(key, new Map());
         const m = buckets.get(key)!;
         if (!m.has(type)) m.set(type, []);
-        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], assets.veg[start + k * 4 + 3]);
+        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], scale);
       }
     }
     const dummy = new THREE.Object3D();
