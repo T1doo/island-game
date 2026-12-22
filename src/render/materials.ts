@@ -71,6 +71,8 @@ export interface FoliageOpts {
   skirt?: number;
   /** roofs and walls: dither a hole open wherever they hide the player from the camera (default for the tri- kinds) */
   cutaway?: boolean;
+  /** leaves: no two plants have the same green, from yellowish to bluish (not for blossom, whose colours are its own); bark: moss at the foot */
+  greens?: boolean;
   /** plants: the same, but only as wide as the player, and from head to foot */
   seeThrough?: boolean;
 }
@@ -94,7 +96,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     })
     : new THREE.MeshStandardMaterial({
       vertexColors: true, metalness: 0,
-      roughness: o.kind === 'leaf' ? 0.72 : o.kind === 'frond' ? 0.62 : 0.92,
+      roughness: o.kind === 'leaf' ? 0.88 : o.kind === 'frond' ? 0.62 : 0.92,
       side: foliage ? THREE.DoubleSide : THREE.FrontSide,
       map: o.kind === 'leaf' ? o.map ?? null : null,
       alphaTest: o.kind === 'leaf' ? 0.42 : 0,
@@ -109,13 +111,21 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   const plant = !!o.seeThrough, cutaway = plant || (o.cutaway ?? o.kind.startsWith('tri-'));
   if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
   if (bedded) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: { value: o.terrainLayers }, uSkirt: { value: o.skirt ?? 0.3 } });
+  const cutLeaves = o.kind === 'leaf' || o.kind === 'tex-leaf';
+  if (cutLeaves) mat.alphaToCoverage = true;       // with multisampling the edge of a leaf is a line, not a staircase
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;`)
+      .replace('#include <common>', `#include <common>\n${WIND_PARS}\nvarying vec3 vWPos2;\nvarying vec3 vWNrm2;\nvarying vec2 vLeafUv;\nvarying vec3 vObjPos;\nvarying vec3 vObjNrm;${o.greens && o.kind === 'leaf' ? '\nuniform sampler2D uNoiseTex;' : ''}`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vObjPos = mat3(OBJ_MATRIX) * position; vObjNrm = mat3(OBJ_MATRIX) * normal;
-        ${WIND_VERTEX}`)
+        ${WIND_VERTEX}
+        ${o.greens && o.kind === 'leaf' ? /* glsl */ `{
+          vec3 at = OBJ_MATRIX[3].xyz;
+          float g1 = fract(sin(dot(at.xz, vec2(12.9898, 78.233))) * 43758.5453);
+          float g2 = texture2D(uNoiseTex, at.xz * 0.0043).g;          // and whole stands of trees lean one way or the other
+          vColor.rgb *= mix(vec3(1.42, 1.04, 0.5), vec3(0.74, 0.88, 1.1), clamp(g1 * 0.75 + (g2 - 0.5) * 1.1 + 0.12, 0.0, 1.0));
+        }` : ''}`)
       .replace('#include <fog_vertex>', /* glsl */ `#include <fog_vertex>
         vLeafUv = uv;
         vWPos2 = (modelMatrix * OBJ_MATRIX * vec4(transformed, 1.0)).xyz;
@@ -179,6 +189,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           diffuseColor.rgb = col;
         }`);
     }
+    if (cutLeaves) fs = fs.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+      {
+        // The small copies of a picture blur leaves and gaps into one another, and a cut at a fixed level then eats the
+        // leaves: far trees went bald. The smaller the copy, the more of it is kept.
+        vec2 tx = vMapUv * vec2(textureSize(map, 0)), gx = dFdx(tx), gy = dFdy(tx);
+        diffuseColor.a *= 1.0 + 0.24 * clamp(0.5 * log2(max(dot(gx, gx), dot(gy, gy))), 0.0, 6.0);
+      }`);
     fs = fs.replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
       {
         float dCam = distance(vWPos2, uCamPos) * uClose;
@@ -206,9 +223,12 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         .replace('#include <opaque_fragment>', /* glsl */ `
           {
             vec3 vdir = normalize(vWPos2 - uCamPos);
-            float back = pow(max(dot(vdir, uSunDir), 0.0), 3.0);
+            float toSun = max(dot(vdir, uSunDir), 0.0), back = toSun * toSun * toSun;
             outgoingLight += diffuseColor.rgb * uSunColor * back * 0.32 * vec3(1.05, 1.0, 0.55);
             outgoingLight += diffuseColor.rgb * uAmbient * 0.1 * vec3(0.85, 1.0, 0.6);
+            // From below, a crown is lit through its leaves: the sun and the sky on the far side make it glow yellow-green.
+            float under = smoothstep(-0.05, 0.75, vdir.y);
+            outgoingLight += diffuseColor.rgb * (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.35) * under * vec3(1.0, 1.05, 0.45);
           }
           #include <opaque_fragment>`);
     }
@@ -267,13 +287,30 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 n = normalize(vWNrm2);
           vec2 w = pow(abs(n.xz) + 0.001, vec2(3.0)); w /= (w.x + w.y);
           vec2 uvA = vObjPos.zy * uBarkScale, uvB = vObjPos.xy * uBarkScale;
-          vec3 bc = texture2D(tBark, uvA).rgb * w.x + texture2D(tBark, uvB).rgb * w.y;
-          vec3 na = texture2D(tBarkN, uvA).xyz, nb = texture2D(tBarkN, uvB).xyz;
-          vec2 ta = na.xy * 2.0 - 1.0, tb = nb.xy * 2.0 - 1.0;
+          vec2 ax = dFdx(uvA), ay = dFdy(uvA), bx = dFdx(uvB), by = dFdy(uvB);
+          // The knots of the photograph would come round every couple of metres and ring the trunk like a bamboo. Two
+          // places of it take turns in patches, so that no height of the trunk is marked all the way round.
+          vec3 blot = texture2D(uNoiseTex, vec2(vObjPos.x + vObjPos.z * 0.7, vObjPos.y * 0.6) * 0.17).rgb;
+          float turn = smoothstep(0.44, 0.56, blot.r);
+          vec3 bc = vec3(0.0); vec2 ta = vec2(0.0), tb = vec2(0.0);
+          for (int i = 0; i < 2; i++) {
+            float k = i == 0 ? 1.0 - turn : turn;
+            if (k < 0.01) continue;
+            vec2 off = i == 0 ? vec2(0.0) : vec2(0.37, 0.43);
+            bc += (textureGrad(tBark, uvA + off, ax, ay).rgb * w.x + textureGrad(tBark, uvB + off, bx, by).rgb * w.y) * k;
+            ta += (textureGrad(tBarkN, uvA + off, ax, ay).xy * 2.0 - 1.0) * k;
+            tb += (textureGrad(tBarkN, uvB + off, bx, by).xy * 2.0 - 1.0) * k;
+          }
           gRockN = vec3(0.0, ta.y, ta.x * sign(n.x)) * w.x + vec3(tb.x * -sign(n.z), tb.y, 0.0) * w.y;
           float shadeV = dot(diffuseColor.rgb, vec3(0.45, 0.4, 0.15));     // vertex colours carry the baked shading
-          diffuseColor.rgb = bc * clamp(shadeV * 2.9, 0.55, 1.5) * 2.0;
+          diffuseColor.rgb = bc * clamp(shadeV * 2.9, 0.42, 1.5) * ${o.greens ? '2.9' : '2.0'};
+          ${o.greens ? /* glsl */ `// moss climbs out of the damp ground, more on one side, and lies on whatever faces up
+          float damp = smoothstep(3.4, 0.0, vObjPos.y + (blot.g - 0.5) * 5.0) * (0.55 + 0.45 * n.z) + smoothstep(0.35, 0.8, n.y) * 0.5;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.22, 0.05) * (0.6 + bc.g * 3.6), clamp(damp, 0.0, 1.0) * 0.72 * smoothstep(0.3, 0.55, blot.b));` : ''}
         }`)
+        .replace('#include <opaque_fragment>', /* glsl */ `${o.greens ? `// green light that the leaves around throw back: without it trunks in the shade were black
+          outgoingLight += diffuseColor.rgb * uAmbient * vec3(0.26, 0.3, 0.2);` : ''}
+          #include <opaque_fragment>`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.86;')
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 1.1);
@@ -347,7 +384,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     lampLit(shader);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
+  mat.customProgramCacheKey = () => `prop3-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 
