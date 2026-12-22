@@ -43,7 +43,7 @@ def expand_items(v):
             c.box(min(p[0] for p in pts), y + b[1], min(p[2] for p in pts), max(p[0] for p in pts), y + b[4], max(p[2] for p in pts), cam=bool(b[6]))
         for (kind, sx, sy, sz, yaw, label) in k.seats:
             p = tw(sx, sy, sz)
-            c.seats.append(dict(k=kind, p=[round(q, 3) for q in p], r=round(math.radians(yaw) + it['r'], 4), **({'label': label} if label else {})))
+            c.seats.append(dict(k=kind, p=[round(q, 3) for q in p], r=round(math.radians(yaw) + it['r'], 4), f=round(y, 3), **({'label': label} if label else {})))
         for (lx, ly, lz, power, color, radius) in k.lamps:
             c.lamps.append(dict(p=[round(q, 3) for q in tw(lx, ly, lz)], power=power, color=list(color), radius=radius))
         for (tx, ty, tz, w, h) in k.tvs:

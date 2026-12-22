@@ -69,7 +69,8 @@ export class Models {
       im.setMatrixAt(0, one); im.setColorAt(0, dm.tinted || all ? color : white);
       im.castShadow = dm.shadow; im.receiveShadow = true;
       if (dm.depth) im.customDepthMaterial = dm.depth;
-      im.frustumCulled = false;
+      // (culled like any other mesh: its one instance sits at the model's origin and the group carries the movement,
+      // so the model's own bounds are right wherever it goes; left unculled, every toy on the island was drawn every frame)
       g.add(im);
     }
     return g;

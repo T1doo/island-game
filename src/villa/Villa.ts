@@ -8,11 +8,11 @@ import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
 
 const BASE = import.meta.env.BASE_URL;
-void LAMP_RANGE;
 
-interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string }
+interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string; hinge?: number[] }
 interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
-export interface SeatData { k: string; p: number[]; r: number; label?: string }
+/** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body. `f`: the floor it stands on. */
+export interface SeatData { k: string; p: number[]; r: number; label?: string; f?: number }
 interface PoolData { rect: number[]; level: number; floor: number }
 export interface TvData { p: number[]; r: number; w: number; h: number }
 interface ProbeData { min: number[]; size: number[]; cell: number[] }
@@ -69,7 +69,7 @@ export function loadKit(): Promise<Kit> {
   return kitPromise;
 }
 
-export interface Screen { mesh: THREE.Mesh; on: boolean; at: THREE.Vector3 }
+export interface Screen { mesh: THREE.Mesh; on: boolean; at: THREE.Vector3; /** the way the picture faces (local) */ n: THREE.Vector3 }
 
 /** What the televisions show, in order; after the last one the set switches off. */
 export const TV_CHANNELS = ['tv/ch1.mp4', 'tv/ch2.mp4', 'tv/ch3.mp4'];
@@ -91,7 +91,6 @@ export class Villa {
   private lod: THREE.Object3D | null = null;
   private full: THREE.Group | null = null;
   private interior = new THREE.Group();
-  private loading = false;
   private mats = new Map<string, THREE.Material>();
   private water: THREE.ShaderMaterial[] = [];
   private camBoxes: number[][] = [];
@@ -99,6 +98,7 @@ export class Villa {
   private inv = new THREE.Matrix4();
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
+  private probe: { data: Uint8Array; len: number; nx: number; ny: number; nz: number; min: number[]; cell: number[] } | null = null;
   private time = 0;
   /** Television screens. Each can be on or off; all that are on show the same channel. */
   readonly screens: Screen[] = [];
@@ -182,9 +182,18 @@ export class Villa {
   }
 
   /** The real building. Called once the player comes near. */
-  async loadFull(): Promise<void> {
-    if (this.loading || !this.data) return;
-    this.loading = true;
+  loadFull(): Promise<void> {
+    this.fullJob ??= (this.baseJob ?? Promise.resolve()).then(() => this.buildFull());
+    return this.fullJob;
+  }
+  private fullJob: Promise<void> | null = null;
+  /** Prepares a freshly built model for drawing without a stall (Game.warm); set by the manager. */
+  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  /** Set by whoever starts `loadBase`, so that `loadFull` can wait for it. */
+  baseJob: Promise<void> | null = null;
+
+  private async buildFull(): Promise<void> {
+    if (!this.data) return;
     const id = this.site.id, d = this.data;
     const [gltf, kit] = await Promise.all([
       gltfLoader.loadAsync(`${BASE}villa/${id}.glb`),
@@ -202,9 +211,21 @@ export class Villa {
       m.castShadow = !clear; m.receiveShadow = !clear;
       if (clear) m.renderOrder = 2;
     });
+    root.updateMatrixWorld(true);
     for (const door of this.doors) {
-      door.node = root.getObjectByName(door.data.node) ?? null;
-      if (door.node) door.home.copy(door.node.position);
+      let node = root.getObjectByName(door.data.node) ?? null;
+      const h = door.data.hinge;
+      if (node && h && door.data.type === 'swing') {
+        // compressing the model moved the leaf's origin to its middle: turn it about a pivot on the hinge instead
+        const pivot = new THREE.Group();
+        pivot.position.set(h[0], door.data.y, h[1]);
+        root.add(pivot);
+        pivot.updateMatrixWorld(true);
+        pivot.attach(node);
+        node = pivot;
+      }
+      door.node = node;
+      if (node) door.home.copy(node.position);
     }
     // furniture: every placed piece is copied into one mesh per material (a few dozen draw calls for the whole house)
     const groups = new Map<string, THREE.BufferGeometry[]>();
@@ -236,10 +257,19 @@ export class Villa {
       this.interior.add(mesh);
     }
     for (const p of d.pools) this.addWater(p);
+    if (this.screens.length) {          // a speck with the lit-screen material: the warm-up pass compiles its shader
+      this.makeTv();
+      const speck = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.005), this.tvOn!);
+      speck.position.copy(this.screens[0].at);
+      speck.visible = false;
+      this.interior.add(speck);
+    }
     await this.lib.settled();
     this.full = root;
     this.full.visible = false;
     this.group.add(root);
+    // compiled and uploaded in the background while still hidden: shown cold, the house would stop the game for a second
+    if (this.warmer) await this.warmer(this.group).catch(() => {});
     this.ready = true;
   }
 
@@ -264,6 +294,7 @@ export class Villa {
           return t;
         };
         u.tProbeUp.value = mk(0); u.tProbeDown.value = mk(len);
+        this.probe = { data: all, len, nx, ny, nz, min: p.min, cell: p.cell };
         // texel centres: first probe sits at min, the last at min + (n - 1) * cell
         u.uProbeInv.value.set(1 / (nx * p.cell[0]), 1 / (ny * p.cell[1]), 1 / (nz * p.cell[2]));
         u.uProbeMin.value.set(p.min[0] - p.cell[0] / 2, p.min[1] - p.cell[1] / 2, p.min[2] - p.cell[2] / 2);
@@ -332,26 +363,36 @@ export class Villa {
   private addScreen(g: THREE.BufferGeometry): void {
     const mesh = new THREE.Mesh(g, this.material('screen', 'kit'));
     g.computeBoundingBox();
-    this.screens.push({ mesh, on: false, at: g.boundingBox!.getCenter(new THREE.Vector3()) });
+    const at = g.boundingBox!.getCenter(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1);
+    let bd = Infinity;
+    for (const tv of this.data?.tvs ?? []) {
+      const d = Math.hypot(tv.p[0] - at.x, tv.p[1] - at.y, tv.p[2] - at.z);
+      if (d < bd) { bd = d; n.set(Math.sin(tv.r), 0, Math.cos(tv.r)); }
+    }
+    this.screens.push({ mesh, on: false, at, n });
     this.interior.add(mesh);
+  }
+
+  /** The shared video element and the lit-screen material. Made when the villa loads, so its shader is ready before a set is switched on. */
+  private makeTv(): void {
+    if (this.video) return;
+    const v = document.createElement('video');
+    v.loop = true; v.playsInline = true; v.preload = 'none'; v.crossOrigin = 'anonymous';
+    const tex = new THREE.VideoTexture(v);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
+    this.video = v;
+    this.tvOn = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.25, 1.25, 1.25) });
   }
 
   /** Press the remote: off -> first channel -> next ... -> off. Returns what the set does now. */
   pressTv(screen: Screen): 'on' | 'next' | 'off' {
-    if (!this.video) {
-      const v = document.createElement('video');
-      v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
-      const tex = new THREE.VideoTexture(v);
-      tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
-      this.video = v;
-      this.tvOn = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.25, 1.25, 1.25) });
-    }
+    this.makeTv();
     let result: 'on' | 'next' | 'off' = 'on';
     if (!screen.on) { screen.on = true; }
     else if (this.channel + 1 < TV_CHANNELS.length) { this.channel++; result = 'next'; }
     else { screen.on = false; this.channel = 0; result = 'off'; }
     screen.mesh.material = screen.on ? this.tvOn! : this.material('screen', 'kit');
-    const v = this.video;
+    const v = this.video!;
     if (this.screens.some((x) => x.on)) {
       const src = `${BASE}villa/${TV_CHANNELS[this.channel]}`;
       if (!v.src.endsWith(TV_CHANNELS[this.channel])) v.src = src;
@@ -414,7 +455,7 @@ export class Villa {
     if (this.lampsWanted != null) want = this.lampsWanted ? 1 : 0;
     else if (!night && near && this.data?.indoor) {
       const l = this.local(player, this.tmp);
-      if (l.y > -0.5 && l.y < 8 && this.data.indoor.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3])) want = 0.6;
+      if (this.indoors(l)) want = 0.6;
     }
     const u = this.light.uniforms.uLampOn;
     u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
@@ -436,7 +477,63 @@ export class Villa {
    */
   clipRay(origin: THREE.Vector3, dir: THREE.Vector3, max: number): number {
     if (!this.data) return max;
-    const o = this.local(origin, this.tmp), d = this.tmp2.copy(dir).transformDirection(this.inv);
+    return this.ray(this.local(origin, this.tmp), this.tmp2.copy(dir).transformDirection(this.inv), max);
+  }
+
+  /** True when no wall, floor or closed solid door stands between two points (villa space). */
+  sees(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const d = this.tmp2.copy(b).sub(a), len = d.length();
+    if (len < 0.3) return true;
+    return this.ray(this.tmp.copy(a), d.divideScalar(len), len - 0.25) >= len - 0.25;
+  }
+
+  /** True on the floors of the house itself (not the terrace or the garden). */
+  indoors(l: THREE.Vector3): boolean {
+    return !!this.data?.indoor && l.y > -0.5 && l.y < 40 && this.data.indoor.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3]);
+  }
+
+  /**
+   * Lamp light arriving at a point (villa space), as baked into the probe grid: writes its colour, scaled so that the
+   * brightest channel is 1, into `out` and returns how strong it is (irradiance, with every lamp fully on).
+   */
+  lampAt(l: THREE.Vector3, out: THREE.Color): number {
+    const p = this.probe;
+    if (!p) return 0;
+    const ix = Math.round((l.x - p.min[0]) / p.cell[0]), iy = Math.round((l.y - p.min[1]) / p.cell[1]), iz = Math.round((l.z - p.min[2]) / p.cell[2]);
+    if (ix < 0 || iy < 0 || iz < 0 || ix >= p.nx || iy >= p.ny || iz >= p.nz) return 0;
+    const k = ((iz * p.ny + iy) * p.nx + ix) * 4, a = p.data;
+    // light from above and from below, both stored as square roots
+    const ch = (c: number) => { const u = a[k + c] / 255, d = a[p.len + k + c] / 255; return (u * u + d * d) * 0.5 * LAMP_RANGE * Math.PI; };
+    const r = ch(0), g = ch(1), b = ch(2), m = Math.max(r, g, b);
+    if (m < 1e-4) return 0;
+    out.setRGB(r / m, g / m, b / m);
+    return m;
+  }
+
+  /**
+   * For a swimmer in one of the pools: the nearest spot on the deck beside it (villa space), or null when the edge is
+   * more than `reach` away or there is nothing to stand on beyond it.
+   */
+  poolExit(l: THREE.Vector3, reach: number, out: THREE.Vector3): boolean {
+    const w = this.world;
+    if (!this.data || !w) return false;
+    for (const p of this.data.pools) {
+      const [x0, z0, x1, z1] = p.rect;
+      if (l.x < x0 || l.x > x1 || l.z < z0 || l.z > z1 || l.y > p.level + 0.3) continue;
+      const cx = THREE.MathUtils.clamp(l.x, x0 + 0.4, x1 - 0.4), cz = THREE.MathUtils.clamp(l.z, z0 + 0.4, z1 - 0.4);
+      const sides: [number, number, number][] = [[l.x - x0, x0 - 0.85, cz], [x1 - l.x, x1 + 0.85, cz], [l.z - z0, cx, z0 - 0.85], [z1 - l.z, cx, z1 + 0.85]];
+      sides.sort((a, b) => a[0] - b[0]);
+      for (const [d, ex, ez] of sides) {
+        if (d > reach) break;
+        const [wx, wz] = toWorld(this.site, ex, ez), fy = this.group.position.y, g = w.groundAt(wx, wz, fy + p.level + 0.6);
+        // a deck at about the height of the rim, with room to stand
+        if (g > fy + p.level - 0.1 && g < fy + p.level + 0.6 && !w.blocked(wx, wz, 0.3, g)) { out.set(ex, g - fy, ez); return true; }
+      }
+    }
+    return false;
+  }
+
+  private ray(o: THREE.Vector3, d: THREE.Vector3, max: number): number {
     let best = max;
     for (const b of this.camBoxes) {
       let t0 = 0, t1 = best;
