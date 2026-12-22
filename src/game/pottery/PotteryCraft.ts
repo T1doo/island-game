@@ -277,7 +277,7 @@ export class PotteryCraft implements Toy {
       const a = clamp((t - 0.25) / (BRICKS - 0.5), 0, 1), y = slope(x) + 0.1 + 1.45 * (up ? a : 1 - a), beat = Math.sin(t * 9 + side) * 0.05;
       hold(k, this.house, [x + side * -0.17 + beat, y, FACE - 0.05 + Math.abs(beat)], [0, -0.1, -1], [side * 0.15, 0.9, -0.1], 0.3);
     };
-    this.play.player.touch.start({ seconds: BRICKS, bow: 1.0, eyes: this.world(this.house, [x, slope(x) + 1, FACE - 0.1]), L: hand(-1), R: hand(1) });
+    this.play.player.touch.start({ seconds: BRICKS, bow: this.play.player.character.headless ? 0.3 : 1.0, eyes: this.world(this.house, [x, slope(x) + 1, FACE - 0.1]), L: hand(-1), R: hand(1) });
   }
   private wallUp(): void {
     this.go(this.house, DOORS[0], 13.2, Math.PI, () => {
@@ -415,8 +415,8 @@ export class PotteryCraft implements Toy {
   private yawOf(on: THREE.Object3D): number { return on === this.house ? 0 : on.rotation.y; }
   /** Before the chest of the player, in the metres of the house. */
   private carryAt(out: THREE.Vector3): THREE.Vector3 {
-    const p = this.play.player, h = p.character.height, w = this.saved.now, far = 0.3 + (w ? Math.max(...w.r) / 1000 * 0.55 : 0.03);
-    out.set(p.pos.x + Math.sin(p.yaw) * far, p.pos.y + h * 0.6 - (w ? w.h / 1000 * 0.42 : 0), p.pos.z + Math.cos(p.yaw) * far);
+    const p = this.play.player, h = p.character.height, w = this.saved.now, first = p.character.headless, far = (first ? 0.4 : 0.3) + (w ? Math.max(...w.r) / 1000 * 0.55 : 0.03);        // held up a little where the player's own eyes see it
+    out.set(p.pos.x + Math.sin(p.yaw) * far, p.pos.y + h * (first ? 0.79 : 0.6) - (w ? w.h / 1000 * 0.42 : 0), p.pos.z + Math.cos(p.yaw) * far);
     return out.applyMatrix4(this.inv);
   }
   private lumpHand(side: number, k: Contact): boolean {

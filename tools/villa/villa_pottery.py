@@ -179,7 +179,7 @@ def screen(v, spec, z, cols, rows, door, y0=0.0, label='玻璃门'):
             F.box(p, y0 + y - t, z - 0.055, q, y0 + y + t, z + 0.055, IRON)
     for x in (a, b):
         F.box(x - 0.04, y0, z - 0.075, x + 0.04, y0 + h, z + 0.075, IRON)
-    v._fill(dict(kind='slider', panels=panels, slide=slide, label=label), True, z, a + 0.04, b - 0.04, y0, y0 + h - 0.05, 0.2)
+    v._fill(dict(kind='slider', track=IRON, panels=panels, slide=slide, label=label), True, z, a + 0.04, b - 0.04, y0, y0 + h - 0.05, 0.2)
 
 
 def tympanum(v, spec, z, y, mat=BRICK, out=(1, -1), holes=(), t=T):
@@ -324,7 +324,7 @@ def back_block(v):
         v.wall(RX1, RZ0, RX1, RZ1, y0, y1, T, M[::-1], [dict(at=-12.8, w=1.8, sill=0.9, head=2.5, **g)], skirt=False, tile=1.35, lod='+')
     south = [dict(at=6.6, w=1.05, kind='door', head=2.2, mat='tea_timber', label='后院的门')]
     v.wall(B[1] + T, RZ1, RX1 + T / 2, RZ1, 0.0, F1, T, ('limewash', BRICK), south, skirt=False, tile=1.35, lod='+')
-    v.wall(B[1] + T, RZ1, RX1 + T / 2, RZ1, F1, F2 + 0.95, T, ('limewash', BRICK), [dict(at=5.6, w=3.0, sill=0.0, head=2.5, kind='slider', panels=2, slide={0: 1})], skirt=False, tile=1.35, lod='+')
+    v.wall(B[1] + T, RZ1, RX1 + T / 2, RZ1, F1, F2 + 0.95, T, ('limewash', BRICK), [dict(at=5.6, w=3.0, sill=0.0, head=2.5, kind='slider', track=IRON, panels=2, slide={0: 1})], skirt=False, tile=1.35, lod='+')
     # a small balcony before the landing, over the passage behind the showroom
     v.slab(5.3, RZ1 + T / 2, 9.0, RZ1 + T / 2 + 1.5, F1, 0.14, 'tea_board', 'tea_board', edge=IRON)
     v.iron(5.3, RZ1 + T / 2 + 1.44, 9.0, RZ1 + T / 2 + 1.44, F1)

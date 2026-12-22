@@ -155,7 +155,7 @@ export class Throwing extends ParlourGame {
     const w = { r: this.r.map((v) => v * 1000), h: this.h * 1000 }, t = wall(w) * 1000, text = `${form(w)}|${(this.h * 100).toFixed(0)}|${t.toFixed(0)}`;
     if (text === this.said) return;
     this.said = text;
-    this.c.hud.score(`像一只<b>${form(w)}</b>`, `高 ${(this.h * 100).toFixed(0)} 厘米 · 口径 ${(this.r[KNOTS - 1] * 200).toFixed(0)} 厘米`, t < 5.4 ? '泥壁已经很薄了' : `泥壁 ${t.toFixed(0)} 毫米`);
+    this.c.hud.score(`<b>${form(w)}</b>`, `高 ${(this.h * 100).toFixed(0)} · 口径 ${(this.r[KNOTS - 1] * 200).toFixed(0)} 厘米`, t < 5.4 ? '泥壁很薄了' : `壁 ${t.toFixed(0)} 毫米`);
   }
 
   /** The hands on both sides of the wall, where the player's eyes see them. `side`: 1 the right hand, on the item's +x. */
