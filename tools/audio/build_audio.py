@@ -128,13 +128,25 @@ SHOTS = {
     'chime':      dict(cuts=[('chime', 0.0, 1.0)], hp=60, peak=-6, fade=0.25),
 }
 
-# Music: name → (file url, page url, title, author)
+# Music: cheerful island tunes (ukulele, steel drums, marimba) by day, laid-back ones after dark.
+# All by Kevin MacLeod (incompetech.com), Creative Commons Attribution 4.0: the credit is shown in the game and in the credits files.
+# name → (file name on incompetech, title, when it plays, longest it may run in seconds, level trim in dB)
+KM_FILES = 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/'
+KM_PAGE = 'https://incompetech.com/music/royalty-free/music.html'
+MUSIC_AUTHOR = 'Kevin MacLeod'
+MUSIC_LICENSE = ('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/')
 MUSIC = {
-    'sunset_plains':   ('https://opengameart.org/sites/default/files/sunset_plains_0.mp3', 'https://opengameart.org/content/sunset-plains', 'Sunset Plains', 'Yoiyami'),
-    'meadow_thoughts': ('https://opengameart.org/sites/default/files/Meadow%20Thoughts.ogg', 'https://opengameart.org/content/meadow-thoughts', 'Meadow Thoughts', 'Écrivain'),
-    'seaside_village': ('https://opengameart.org/sites/default/files/Sea%20side%20Village.mp3', 'https://opengameart.org/content/seaside-village', 'Seaside Village', 'KarateStudios'),
-    'another_august':  ('https://opengameart.org/sites/default/files/013_Another_August.mp3', 'https://opengameart.org/content/another-august', 'Another August', 'cynicmusic (The Cynic Project)'),
-    'midnight_sands':  ('https://opengameart.org/sites/default/files/midnight_sands_no_sfx.mp3', 'https://opengameart.org/content/midnight-sands', 'Midnight Sands', 'Tsorthan Grove'),
+    'island_meet_and_greet':  ('Island Meet and Greet.mp3', 'Island Meet and Greet', 'day', 240, 0),
+    'carefree':               ('Carefree.mp3', 'Carefree', 'day', 240, 0),
+    'life_of_riley':          ('Life of Riley.mp3', 'Life of Riley', 'day', 240, 0),
+    'rainbows':               ('Rainbows.mp3', 'Rainbows', 'day', 240, 0),
+    'chee_zee_beach':         ('Chee Zee Beach.mp3', 'Chee Zee Beach', 'day', 240, 0),
+    'glitter_blast':          ('Glitter Blast.mp3', 'Glitter Blast', 'day', 240, 0),
+    'beachfront_celebration': ('Beachfront Celebration.mp3', 'Beachfront Celebration', 'day', 240, -1.5),
+    'moonlight_beach':        ('Moonlight Beach.mp3', 'Moonlight Beach', 'night', 240, 0),
+    'tiki_bar_mixer':         ('Tiki Bar Mixer.mp3', 'Tiki Bar Mixer', 'night', 240, 0),
+    'bossa_antigua':          ('Bossa Antigua.mp3', 'Bossa Antigua', 'night', 240, 0),
+    'somewhere_sunny':        ('Somewhere Sunny (ver 2).mp3', 'Somewhere Sunny', 'night', 240, 0),
 }
 MUSIC_LUFS = -20.0
 
@@ -296,19 +308,26 @@ def build_shots(names=None):
 
 def build_music():
     table = {}
-    for name, (url, _page, title, _author) in MUSIC.items():
-        ext = url.rsplit('.', 1)[1]
-        src = cached(f'music/{name}.{ext}', lambda: fetch(url))
+    keep = set()
+    for name, (file, title, mood, longest, trim) in MUSIC.items():
+        src = cached(f'music/{name}.mp3', lambda: fetch(KM_FILES + urllib.parse.quote(file)))
         log = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', src, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
         lufs = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', log)[-1])
-        gain = MUSIC_LUFS - lufs
-        dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src], capture_output=True, text=True).stdout)
+        gain = MUSIC_LUFS - lufs + trim
+        full = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src], capture_output=True, text=True).stdout)
+        dur = min(full, longest)
         out = os.path.join(OUT, 'music', f'{name}.mp3')
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        af = f'volume={gain:.2f}dB,alimiter=limit=0.89:level=false,afade=t=in:d=1.5,afade=t=out:st={dur - 4:.2f}:d=4'
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', af, '-ar', str(SR), '-ac', '2', '-c:a', 'libmp3lame', '-q:a', '5', '-map_metadata', '-1', out], check=True)
-        table[name] = {'title': title, 'duration': round(dur, 1)}
-        print(f'  music {name:16s} {dur:6.1f}s  {lufs:.1f} LUFS → {gain:+.1f} dB')
+        # a track cut short leaves on a long fade; one that ends by itself only gets its tail tidied
+        fade = 7 if dur < full else 2.5
+        af = f'atrim=0:{dur:.2f},volume={gain:.2f}dB,alimiter=limit=0.89:level=false,afade=t=in:d=0.25,afade=t=out:st={dur - fade:.2f}:d={fade}'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-af', af, '-ar', str(SR), '-ac', '2', '-c:a', 'libmp3lame', '-q:a', '7', '-map_metadata', '-1', out], check=True)
+        keep.add(f'{name}.mp3')
+        table[name] = {'title': title, 'author': MUSIC_AUTHOR, 'mood': mood, 'duration': round(dur, 1)}
+        print(f'  music {name:24s} {dur:6.1f}s  {lufs:.1f} LUFS → {gain:+.1f} dB  {os.path.getsize(out) / 1e6:.1f} MB')
+    for f in os.listdir(os.path.join(OUT, 'music')):          # tracks that are no longer in the list
+        if f not in keep:
+            os.remove(os.path.join(OUT, 'music', f))
     return table
 
 
@@ -317,7 +336,12 @@ def tables_from_source():
     ts = open(os.path.join(ROOT, 'src', 'audio', 'sounds.gen.ts')).read()
     part = lambda n: re.search(rf'export const {n} = {{\n(.*?)}} as const', ts, re.S).group(1)
     num = lambda n: {k: float(v) if '.' in v else int(v) for k, v in re.findall(r'(\w+): ([\d.]+),', part(n))}
-    music = {k: {'title': json.loads(t), 'duration': float(d)} for k, t, d in re.findall(r'(\w+): {{ title: ("(?:[^"\\]|\\.)*"), duration: ([\d.]+) }}'.replace('{{', '{').replace('}}', '}'), part('MUSIC'))}
+    music = {}
+    for k, v in re.findall(r'(\w+): (\{.*\}),', part('MUSIC')):
+        try:
+            music[k] = json.loads(v)
+        except ValueError:      # an older hand-formatted table: the music step writes it afresh
+            pass
     return {'loops': num('LOOPS'), 'shots': num('SHOTS'), 'music': music}
 
 
@@ -328,8 +352,8 @@ def write_tables(loops, shots, music):
     ts += [f"  {k}: {v}," for k, v in loops.items()]
     ts += ['} as const;', '', '/** one-shots: files public/audio/sfx/<name>_<1..n>.mp3, value = number of variations */', 'export const SHOTS = {']
     ts += [f"  {k}: {v}," for k, v in shots.items()]
-    ts += ['} as const;', '', '/** music: file public/audio/music/<name>.mp3 */', 'export const MUSIC = {']
-    ts += [f"  {k}: {{ title: {json.dumps(v['title'])}, duration: {v['duration']} }}," for k, v in music.items()]
+    ts += ['} as const;', '', '/** music: file public/audio/music/<name>.mp3; mood says when it plays */', 'export const MUSIC = {']
+    ts += [f"  {k}: {json.dumps(v, ensure_ascii=False)}," for k, v in music.items()]
     ts += ['} as const;', '', 'export type LoopName = keyof typeof LOOPS;', 'export type ShotName = keyof typeof SHOTS;', 'export type MusicName = keyof typeof MUSIC;', '']
     with open(os.path.join(ROOT, 'src', 'audio', 'sounds.gen.ts'), 'w') as f:
         f.write('\n'.join(ts))
@@ -340,15 +364,20 @@ def write_tables(loops, shots, music):
     for name, g in SHOTS.items():
         for cut in g['cuts']:
             used.setdefault(g['src'] if len(cut) == 2 else cut[0], []).append(f'sfx/{name}')
-    md = ['# 音频素材来源', '', '游戏里的全部声音都来自 CC0（公共领域）素材，由 `tools/audio/build_audio.py` 下载、剪辑、做成无缝循环并统一响度。', '',
+    md = ['# 音频素材来源', '', '音效和环境音都来自 CC0（公共领域）素材，音乐是署名许可（CC BY 4.0）的曲子，由 `tools/audio/build_audio.py` 下载、剪辑、做成无缝循环并统一响度。', '',
           '## 音效与环境音', '', '| 用在 | 原素材 | 作者 | 来源 | 许可 |', '| --- | --- | --- | --- | --- |']
     for src, uses in used.items():
         _, m = freesound(src)
         md.append(f"| {', '.join(sorted(set(uses)))} | {m['title']} | {m['user']} | [Freesound #{m['id']}]({m['url']}) | CC0 |")
     md.append(f'| sfx/step_sand, sfx/step_rock | Fantozzi\'s Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt]({FANTOZZI_PAGE}) | CC0 |')
-    md += ['', '## 音乐', '', '| 曲目 | 作者 | 来源 | 许可 |', '| --- | --- | --- | --- |']
-    for name, (_url, page, title, author) in MUSIC.items():
-        md.append(f'| {title} | {author} | [OpenGameArt]({page}) | CC0 |')
+    md += ['', '## 音乐', '',
+           f'背景音乐全部出自 {MUSIC_AUTHOR}（[incompetech.com]({KM_PAGE})），以 [Creative Commons Attribution 4.0]({MUSIC_LICENSE[1]}) 许可使用。',
+           '按许可要求署名如下；曲目经过统一响度、加淡入淡出，过长的剪短到四分钟。', '',
+           '| 曲目 | 作者 | 什么时候播 | 来源 | 许可 |', '| --- | --- | --- | --- | --- |']
+    for name, (_file, title, mood, _longest, _trim) in MUSIC.items():
+        md.append(f"| {title} | {MUSIC_AUTHOR} | {'白天' if mood == 'day' else '傍晚和夜里'} | [incompetech.com]({KM_PAGE}) | [{MUSIC_LICENSE[0]}]({MUSIC_LICENSE[1]}) |")
+    md += ['', '署名原文：', '']
+    md += [f'- "{title}" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. {MUSIC_LICENSE[1]}' for _f, title, *_ in MUSIC.values()]
     md.append('')
     with open(os.path.join(ROOT, 'docs', 'AUDIO_CREDITS.md'), 'w') as f:
         f.write('\n'.join(md))
@@ -360,7 +389,8 @@ def main():
     with cf.ThreadPoolExecutor(4) as ex:
         list(ex.map(freesound, FS.keys()))
     state_path = os.path.join(CACHE, 'tables.json')
-    state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    # a partial build starts from the tables in the source, so nothing built elsewhere is dropped
+    state = tables_from_source() if only else {}
     names = sys.argv[sys.argv.index('--names') + 1].split(',') if '--names' in sys.argv else None
     if names:
         state = tables_from_source(); only = 'names'
