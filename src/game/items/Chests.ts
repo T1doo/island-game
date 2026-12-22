@@ -10,8 +10,8 @@ import { glowTexture, makeCoinPile } from './models';
 
 export type Loot = [ItemId, number];
 
-/** Where a chest stands. Without `y` it sits on the terrain and leans with it; with `y` it stands on a floor at that height. */
-interface Spot { x: number; z: number; y?: number; yaw: number }
+/** Where a chest stands. Without `y` it sits on the terrain and leans with it; with `y` it stands on a floor at that height. `lean`: how far it may lean, as a rise per metre (14 degrees unless said otherwise). */
+interface Spot { x: number; z: number; y?: number; yaw: number; lean?: number }
 /** The inside of the mountain, as far as a chest needs it (src/cave/field.ts). */
 export interface CaveGround {
   floorBelow(x: number, y: number, z: number, maxDrop?: number): number;
@@ -51,7 +51,13 @@ class Obstacles {
       const dx = l[k] - x, dz = l[k + 1] - z, r = l[k + 2];
       if (Math.abs(dx) < r && Math.abs(dz) < r) worst = Math.max(worst, r - Math.hypot(dx, dz));
     }
-    if (this.world.solidTopAt(x, z) > this.world.heightAt(x, z) + 0.3) worst = Math.max(worst, 1);
+    const w = this.world, h = w.heightAt(x, z);
+    if (w.solidTopAt(x, z) > h + 0.3 || w.blocked(x, z, 0.5, h)) worst = Math.max(worst, 1);
+    // paving, steps and decks: nothing built may lie over the ground anywhere under the chest or right in front of it
+    for (let k = 0; k < 8 && worst < 1; k++) {
+      const px = x + Math.cos(k * Math.PI / 4) * 0.85, pz = z + Math.sin(k * Math.PI / 4) * 0.85;
+      if (w.floorAt(px, pz, w.terrainAt(px, pz) + 0.6) > w.terrainAt(px, pz) + 0.03) worst = 1;
+    }
     return worst;
   }
 }
@@ -106,17 +112,42 @@ function downhill(world: World, x: number, z: number): number {
   return Math.hypot(n.x, n.z) > 0.02 ? Math.atan2(n.x, n.z) : 0;
 }
 
+const HALF_X = 0.5, HALF_Z = 0.31;
+/**
+ * Turns the chest and lays it on what is under its four corners: it leans with a slope (up to 14 degrees) and is dug in a little
+ * for the rest, so that no corner hangs in the air. On a level floor, or where a corner has no floor under it, it stands upright.
+ * Returns the height of its middle.
+ */
+function lie(world: World, s: Spot, root: THREE.Object3D, deep: boolean): number {
+  root.rotation.y = s.yaw;
+  if (deep) return s.y!;
+  const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), floor = s.y !== undefined;
+  const at = (lx: number, lz: number) => { const x = s.x + cs * lx + sn * lz, z = s.z - sn * lx + cs * lz; return floor ? world.groundAt(x, z, s.y! + 0.1) : world.heightAt(x, z); };
+  const fl = at(-HALF_X, HALF_Z), fr = at(HALF_X, HALF_Z), bl = at(-HALF_X, -HALF_Z), br = at(HALF_X, -HALF_Z);
+  if (floor && Math.max(...[fl, fr, bl, br].map((h) => Math.abs(h - s.y!))) > 0.36) return s.y!;
+  // the plane through the corners, as a rise per metre to the right and to the front
+  let gx = (fr + br - fl - bl) / (4 * HALF_X), gz = (fl + fr - bl - br) / (4 * HALF_Z);
+  const slope = Math.hypot(gx, gz), most = s.lean ?? 0.25;
+  if (slope < 0.01) return floor ? s.y! : (fl + fr + bl + br) / 4 - 0.03;
+  if (slope > most) { gx *= most / slope; gz *= most / slope; }
+  const up = new THREE.Vector3(-gx, 1, -gz).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw);
+  root.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up));
+  // as low as the lowest corner needs it
+  const gap = Math.max(...([[-1, 1, fl], [1, 1, fr], [-1, -1, bl], [1, -1, br]] as const).map(([x, z, h]) => gx * x * HALF_X + gz * z * HALF_Z - h));
+  return Math.min(-gap + 0.05, (fl + fr + bl + br) / 4) - 0.03;
+}
+
 /**
  * The chests. Easy ones sit by the landmarks; the best things take climbing, the rope gun or the glider.
  * Every chest also holds a few coins.
  */
 const CHESTS: ChestDef[] = [
   { id: 'start', place: '月牙湾的路牌旁', loot: [['ropegun', 1], ['map', 1], ['coin', 5]],
-    at: (_w, lm) => ({ x: lm.spawn.x + 4, z: lm.spawn.z - 9, yaw: 0.25 }) },
+    at: (_w, lm) => ({ x: -10.9, z: 201, yaw: facing(-10.9, 201, lm.spawn.x, lm.spawn.z) }) },          // beside the fingerpost at the market end (BaySigns.ts), open sand all round
   { id: 'camp', place: '营地的小屋里', loot: [['piton', 8], ['coin', 10]],
     at: (w, lm) => {
       // inside the stilt hut (see Scenery.ts), on its floor, in the free corner to the right of the door
-      const hx = lm.camp.x - 9, hz = lm.camp.z - 8, x = hx + 1.75, z = hz - 0.5;
+      const hx = lm.camp.x - 9, hz = lm.camp.z - 8, x = hx + 1.65, z = hz - 0.45;
       const floor = w.platforms.find((p) => x > p.minX && x < p.maxX && z > p.minZ && z < p.maxZ);
       return { x, z, y: floor ? floor.y : w.heightAt(x, z), yaw: facing(x, z, hx, hz + 0.6) };
     } },
@@ -125,11 +156,11 @@ const CHESTS: ChestDef[] = [
   { id: 'pier', place: '老栈桥的尽头', loot: [['hatPirate', 1], ['coin', 15]],
     at: (_w, lm) => ({ x: lm.pier.x + 0.2, z: lm.pier.z + lm.pier.len + 4.9, y: lm.pier.deck, yaw: Math.PI }) },
   { id: 'clearing', place: '林间空地的边上', loot: [['lei', 1], ['coin', 10]],
-    at: (w, lm) => { const [x, z] = settle(w, lm.clearing.x + 18, lm.clearing.z - 20, 3); return { x, z, yaw: facing(x, z, lm.clearing.x, lm.clearing.z) }; } },
+    at: (w, lm) => { const [x, z] = settle(w, lm.clearing.x + 18.5, lm.clearing.z - 18.8, 1); return { x, z, yaw: facing(x, z, lm.clearing.x, lm.clearing.z) }; } },
   { id: 'pool', place: '瀑布潭的岸边', loot: [['piton', 8], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
   { id: 'fall', place: '瀑布旁高处的山肩上', loot: [['gloves', 1], ['coin', 20]],
-    at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x + f.dirX * 3.9 + f.dirZ * 17.9, f.z + f.dirZ * 3.9 - f.dirX * 17.9, 3); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
+    at: () => ({ x: 40, z: -66.7, yaw: 2.61 }) },          // the one place up here between the big leaves that is level enough
   { id: 'cave', place: '回声洞的洞口', loot: [['keepLantern', 1], ['coin', 30]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['eyepatch', 1], ['coin', 15]],
@@ -137,53 +168,53 @@ const CHESTS: ChestDef[] = [
   { id: 'surf', place: '长浪滩的小吧台后', loot: [['piton', 6], ['coin', 30]],
     at: (_w, lm) => ({ x: lm.surf.x - 16.8, z: lm.surf.z - 11.6, yaw: Math.PI + 0.3 }) },
   { id: 'summit', place: '望海峰石台的角落', loot: [['glider', 1], ['coin', 30]],
-    at: (w) => onFloor(w, SUMMIT_DECK.x + 10.35, SUMMIT_DECK.z + 3.7, SUMMIT_DECK.y, -2.36) },
+    at: (w) => onFloor(w, SUMMIT_DECK.x + 8.85, SUMMIT_DECK.z + 4, SUMMIT_DECK.y, -Math.PI / 2) },
   { id: 'ledge', place: '半山腰的悬崖平台', loot: [['crown', 1], ['coin', 50]],
     at: (w) => { const [x, z] = settle(w, 10, -206, 6); return { x, z, yaw: downhill(w, x, z) }; } },
   // spots from the island plan (src/world/plan.ts): each one sits a few steps to the side of the landmark, clear of what is built there
   { id: 'hex', place: '登山路上的半山亭旁', loot: [['piton', 6], ['coin', 20]],
-    at: (w) => { const [x, z] = settle(w, -94, -125, 4); return { x, z, yaw: facing(x, z, -92, -118) }; } },
+    at: (w) => { const [x, z] = settle(w, -95.4, -125, 1); return { x, z, yaw: facing(x, z, -92, -118) }; } },
   { id: 'heads', place: '北坡石人坡的石像脚下', loot: [['shades', 1], ['coin', 20]],
-    at: (w) => { const [x, z] = settle(w, -14, -309, 3.5); return { x, z, yaw: downhill(w, x, z) }; } },
+    at: (w) => { const [x, z] = settle(w, -14.1, -308.1, 0.6); return { x, z, yaw: Math.PI }; } },
   { id: 'tower', place: '东北山肩的瞭望台下', loot: [['piton', 6], ['coin', 25]],
     at: (w) => { const [x, z] = settle(w, 144, -215.5, 3); return { x, z, yaw: facing(x, z, 146, -220) + Math.PI }; } },
   { id: 'bridge', place: '山沟对面，云索桥的那一头', loot: [['coin', 40]],
-    at: (w) => { const [x, z] = settle(w, 46, -153, 4.5); return { x, z, yaw: downhill(w, x, z) }; } },
+    at: (w) => { const [x, z] = settle(w, 43.2, -153.7, 0.4); return { x, z, yaw: 0.67 }; } },
   { id: 'river', place: '东边小河的木桥头', loot: [['flower', 1], ['coin', 10]],
-    at: (w) => { const [x, z] = settle(w, 100, 19.5, 2.5); return { x, z, yaw: facing(x, z, 100, 13) + Math.PI }; } },
+    at: (w) => { const [x, z] = settle(w, 98.6, 16.5, 0.4); return { x, z, yaw: 2.36 }; } },
   { id: 'cove', place: '岛北边没人去的小海湾', loot: [['coin', 35]],
     at: (w) => { const [x, z] = settle(w, -300, -352, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   { id: 'ship', place: '远航号码头的尽头', loot: [['coin', 30]],
-    at: () => ({ x: 34.7, z: 309.2, y: 1.5, yaw: 0.2 }) },
+    at: () => ({ x: 34.7, z: 309.8, y: 1.5, yaw: 0.2 }) },
   // ---- second batch: what has been built since, and corners of the island that had no reason for a visit yet
   { id: 'lighthouse', place: '灯塔底层守塔人的屋里', loot: [['keepWatch', 1], ['coin', 20]],
     at: (w) => onFloor(w, -396.3, 351.3, 2, 1.08) },
   { id: 'towerTop', place: '瞭望塔的塔顶', loot: [['keepSpyglass', 1], ['coin', 20]],
-    at: (w) => onFloor(w, 152.8, -216.05, 128, -0.85) },
+    at: (w) => onFloor(w, 152.3, -215.45, 128, -0.85) },
   { id: 'treeHouse', place: '林中树屋的小屋里', loot: [['piton', 6], ['coin', 20]],
-    at: (w) => onFloor(w, 334.6, 34.78, 23.5, 0.25) },
+    at: (w) => onFloor(w, 334.6, 35.3, 23.5, 0.25) },
   { id: 'wreck', place: '沉船湾老商船的甲板上', loot: [['keepLog', 1], ['coin', 25]],
-    at: (w) => onFloor(w, -295.5, -383.8, 3, 0.6) },
+    at: (w) => ({ ...onFloor(w, -295.6, -383.5, 3, -0.6), lean: 0.6 }) },          // the whole deck lists: it lies flat on the boards, its front downhill
   { id: 'windmill', place: '风车小丘的磨坊脚下', loot: [['keepBell', 1], ['coin', 15]],
     at: (w) => onFloor(w, -153.9, 82.6, 15.4, 0.9) },
   { id: 'raft', place: '海湾里的浮台上', loot: [['fins', 1], ['coin', 10]],
     at: (w) => onFloor(w, -20.3, 261.7, 1, 0.6) },
   { id: 'northLedge', place: '北崖营地上方的岩台', loot: [['goggles', 1], ['coin', 20]],
-    at: (w) => onFloor(w, -34.6, -358.0, 40.2, Math.PI) },
+    at: (w) => onFloor(w, -34.6, -358.25, 40.2, Math.PI) },
   { id: 'northRoute', place: '北崖攀岩路线的终点平台', loot: [['piton', 8], ['coin', 40]],
-    at: (w) => onFloor(w, 38.9, -357.7, 34, Math.PI) },
+    at: (w) => onFloor(w, 38.9, -358.3, 34, Math.PI) },
   { id: 'caveLake', place: '回声洞深处的镜湖边', loot: [['coin', 30]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, -22.5, 39.6, -194.3, Math.PI) },
   { id: 'caveCrystal', place: '回声洞的晶洞最深处', loot: [['keepCrystal', 1], ['coin', 30]], deep: true,
-    at: (_w, _lm, cave) => inCave(cave, 111.6, 75, -296.2, 0.64) },
+    at: (_w, _lm, cave) => inCave(cave, 112.3, 75, -295.7, 0.64) },
   { id: 'caveBridge', place: '回声洞一线天的飞石桥上', loot: [['piton', 6], ['coin', 40]], deep: true,
-    at: (_w, _lm, cave) => inCave(cave, 29.6, 98, -249.3, 0) },
+    at: (_w, _lm, cave) => inCave(cave, 29.6, 98, -248.6, 0) },
   { id: 'caveWell', place: '回声洞的深井井底', loot: [['hatExplorer', 1], ['coin', 40]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, -16.4, 40.4, -256.2, Math.PI / 2) },
   { id: 'restRoof', place: '望潮餐厅的楼顶露台', loot: [['keepLadle', 1], ['coin', 20]],
-    at: () => inBuilding('rest', -7.15, -1.4, 11.5, Math.PI / 2) },
+    at: () => inBuilding('rest', -7.15, -1.4, 11.6, Math.PI / 2) },
   { id: 'football', place: '海风足球馆的二楼', loot: [['keepWhistle', 1], ['coin', 20]],
-    at: () => inBuilding('foot', -14.2, -11.6, 3.9, 0) },
+    at: () => inBuilding('foot', -14.2, -11.6, 3.6, 0) },
   { id: 'villaBay', place: '湾景别墅的屋顶露台', loot: [['coin', 30]],
     at: () => inBuilding('a', 3.5, 8.3, 7.2, Math.PI) },
   { id: 'villaCliff', place: '崖顶别墅的三楼', loot: [['coin', 30]],
@@ -193,7 +224,7 @@ const CHESTS: ChestDef[] = [
   { id: 'arch', place: '风之崖石拱门旁的巨石顶上', loot: [['piton', 6], ['coin', 40]],
     at: (w) => onFloor(w, -397.5, -222, 56, 0.5) },
   { id: 'caveEast', place: '东坡洞口外的山肩上', loot: [['piton', 6], ['coin', 25]],
-    at: (w) => { const [x, z] = settle(w, 219, -238, 2); return { x, z, yaw: facing(x, z, 220.5, -244) + Math.PI }; } },
+    at: (w) => { const [x, z] = settle(w, 218.4, -236.9, 0.5); return { x, z, yaw: -0.27 }; } },
   { id: 'palms', place: '岛东南角的椰林沙滩', loot: [['toothNecklace', 1], ['coin', 15]],
     at: (w) => { const [x, z] = settle(w, 432, 238, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   { id: 'west', place: '岛最西边的小沙滩', loot: [['coin', 20]],
@@ -253,15 +284,7 @@ export class Chests {
     };
     for (const def of CHESTS) {
       const s = def.at(world, world.meta.landmarks, cave);
-      // on a slope the chest leans with the ground (up to 14 degrees) and is dug in a little for the rest, so no corner hangs in the air
-      const root = new THREE.Group();
-      let y = s.y ?? 0;
-      root.rotation.y = s.yaw;
-      if (s.y === undefined) {
-        const n = world.normalAt(s.x, s.z, new THREE.Vector3()), slope = Math.acos(THREE.MathUtils.clamp(n.y, -1, 1)), lean = Math.min(slope, 0.245);
-        if (slope > 0.01) root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(n.z, 0, -n.x).normalize(), lean));
-        y = world.heightAt(s.x, s.z) - 0.03 - 0.22 * Math.tan(slope - lean);
-      }
+      const root = new THREE.Group(), y = lie(world, s, root, !!def.deep);
       root.position.set(s.x, y, s.z); root.scale.setScalar(0.92);
       build(body, root);
       const lid = new THREE.Group();
