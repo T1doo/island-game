@@ -61,4 +61,12 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-12.6, -6.4, 8.2, 6.2], [-7.2, 6, 7.2, 13], [-13.4, 3.6, -8, 6.6], [29.6, -2, 35.2, 4]],
     pits: [], clear: [[-14, -10, 10, -7], [-14, 2, -6, 12]], lamp: 0.75, daylight: 0.23,
   },
+  {
+    // 云汤山居: a hot spring above the north cliff. House of two storeys, an open pool between boulders under the rock and a
+    // covered bath on posts over the slope; one comes in from the summit trail through a gate in a bamboo fence
+    id: 'spring', name: '云汤山居', x: -42.3, z: -312.3, rot: 2, pad: 84.34, floor: 0.61,
+    flat: [-11, -8.9, 10, 6.7], blend: 1.8, rounds: [[3.4, -10, 1.6, 84.3, 1.6, 0]],
+    bare: [[-11.1, -9, 10, 7], [1.8, -10.6, 5, -8.4], [-9.2, 6.4, -2.8, 9.8]],
+    pits: [[1.6, -2.7, 9.0, 5.7, 1.9]], clear: [[-12, -10, 11, 8], [0, -14, 6, -8], [-10, 6, -2, 13]], daylight: 0.24,
+  },
 ];

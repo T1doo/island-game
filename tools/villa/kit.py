@@ -13,6 +13,7 @@ from core import B, get_mat
 from materials import MATS
 
 ITEMS = {}
+PICTURES = {'mount_art'}  # materials of painted sheets, see bake_ao in build_kit.py
 HANGING = set()          # items high on a wall: no floor under them when the occlusion is baked
 
 

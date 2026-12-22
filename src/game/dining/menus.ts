@@ -61,7 +61,7 @@ export const MENUS: Record<string, Menu> = {
     ],
   },
   tea: {
-    title: '听松茶舍', sub: '茶单',
+    title: '山中茶席', sub: '茶单',
     sections: [
       { name: '茶', dishes: [
         drink('gaiwan', '盖碗云雾茶', '望海峰半山腰的绿茶，茶叶在碗里慢慢舒开', '茶喝完了，嘴里慢慢回甘'),

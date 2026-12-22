@@ -10,6 +10,8 @@ export const SEATS = {
   speedboat: { dog: [0.46, 0.52, 0.1, 0], cat: [-0.1, 0.52, -1.98, 0] },
   rowboat: { dog: [0, 0.38, 0.92, 0], cat: [0, 0.38, -1.12, 0] },
   dinghy: { dog: [0, 0.35, 0.42, 0], cat: [0.12, 0.59, 1.5, 0] },
+  /** the two cane chairs at the front */
+  raft: { dog: [0.31, 0.47, 0.44, 0], cat: [-0.31, 0.47, 0.44, 0] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },
 } satisfies Record<string, Record<'dog' | 'cat', [number, number, number, number]>>;
 
