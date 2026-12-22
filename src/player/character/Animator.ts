@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { buildEmoteClips } from './emotes';
 import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
@@ -20,6 +21,8 @@ export type Anim =
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush'
+  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
@@ -93,7 +96,7 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
   const rig = new PoseRig(pristine, fist);
-  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });

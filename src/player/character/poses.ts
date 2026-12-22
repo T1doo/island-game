@@ -9,7 +9,7 @@ import { surfClips } from './surfPoses';
  * PoseRig turns poses into bone rotations for a particular skeleton, and key-framed poses into AnimationClips.
  */
 export type V3 = [number, number, number];
-export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number; /** keep the index finger straight while the others close */ point?: boolean; /** arms: which way the palm faces */ palm?: V3; /** arms: which way a stick held in the fist points (out of the thumb side); `end` is then the way the knuckles point */ stick?: V3 }
+export interface Limb { upper: V3; lower: V3; end?: V3; grip?: number; /** keep the index finger straight while the others close */ point?: boolean; /** keep the thumb straight */ thumb?: boolean; /** arms: which way the palm faces */ palm?: V3; /** arms: which way a stick held in the fist points (out of the thumb side); `end` is then the way the knuckles point */ stick?: V3 }
 /** Where a foot stands, as an offset (metres) from where it is at rest; `out` turns the toes outwards, `heel` lifts the heel (radians). */
 export interface Foot { x?: number; y?: number; z?: number; out?: number; heel?: number; knee?: V3 }
 export type Hips = NonNullable<BodyPose['hips']>;
@@ -18,6 +18,7 @@ export interface BodyPose {
   hips?: { x?: number; y?: number; dy?: number; z?: number; pitch?: number; yaw?: number; roll?: number };
   spine?: V3;      // pitch (+ forward), yaw (+ left), roll, spread over the three spine bones
   head?: V3;       // same, relative to the chest
+  shrug?: number;  // both shoulders lifted (radians)
   armL?: Limb; armR?: Limb; legL?: Limb; legR?: Limb;
 }
 export interface Key { t: number; pose: BodyPose }
@@ -31,7 +32,7 @@ const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t 
 
 export const mirrorPose = (p: BodyPose): BodyPose => {
   const mv = (v: V3): V3 => [-v[0], v[1], v[2]];
-  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip, point: l.point, palm: l.palm && mv(l.palm), stick: l.stick && mv(l.stick) };
+  const ml = (l?: Limb): Limb | undefined => l && { upper: mv(l.upper), lower: mv(l.lower), end: l.end && mv(l.end), grip: l.grip, point: l.point, thumb: l.thumb, palm: l.palm && mv(l.palm), stick: l.stick && mv(l.stick) };
   const ma = (v?: V3): V3 | undefined => v && [v[0], -v[1], -v[2]];
   return {
     hips: p.hips && { ...p.hips, x: -(p.hips.x ?? 0), yaw: -(p.hips.yaw ?? 0), roll: -(p.hips.roll ?? 0) },
@@ -102,6 +103,8 @@ export class PoseRig {
     F.set('neck_01', chest.clone().multiply(euler(pose.head, 0.4)));
     F.set('Head', F.get('neck_01')!.clone().multiply(euler(pose.head, 0.6)));
 
+    if (pose.shrug) { F.set('clavicle_l', chest.clone().multiply(euler([0, 0, pose.shrug]))); F.set('clavicle_r', chest.clone().multiply(euler([0, 0, -pose.shrug]))); }
+
     const limb = (parentF: THREE.Quaternion, names: [string, string, string], tip: string, l: Limb, bend: THREE.Vector3, side: string) => {
       const [up, lo, end] = names;
       const dU = vec(l.upper), dL = vec(l.lower);
@@ -133,7 +136,7 @@ export class PoseRig {
       }
       F.set(up, fu); F.set(lo, fl); F.set(end, fe);
       if (l.grip !== undefined) {
-        for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, l.point && name.startsWith('index') ? 0 : l.grip)); }
+        for (const [name, q] of this.fist) if (name.endsWith('_' + side)) { const r = this.bones.get(name); if (r) local.set(name, r.localQ.clone().slerp(q, (l.point && name.startsWith('index')) || (l.thumb && name.startsWith('thumb')) ? 0 : l.grip)); }
       }
     };
     limb(chest, ['upperarm_l', 'lowerarm_l', 'hand_l'], 'middle_01_l', pose.armL ?? RELAXED_ARM(1), Z, 'l');
