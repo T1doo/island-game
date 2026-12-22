@@ -5,7 +5,7 @@
 - generates original tileable cloth, straw and print-pattern textures.
 Output: public/models/characters/tex/
 """
-import os, math
+import os, sys, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -115,6 +115,89 @@ def cloth():
     # knit / ribbed variant for trims and swimwear
     rib = 0.5 + 0.5 * np.sin(xx / n * 160 * 2 * np.pi)
     save(normal_from_height(rib * 0.05 + folds * 0.5, 22.0), 'rib_n.webp', 88)
+
+
+def creases(n, strokes, noise=0.0, seed=0):
+    """Height field of a garment laid out flat (u once around, v a metre up, v = 0 at the bottom row), from folds drawn as strokes:
+    (points [(u, v)...], width m, height, slant): a soft ridge with one steeper side, tapering at both ends."""
+    full, n = n, n // 2          # folds are wide: half the size will do
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    U, W = (xx + 0.5) / n, 1 - (yy + 0.5) / n
+    wob = (fbm(n, 3, base=4, seed=seed + 1) - 0.5) * 0.05
+    U, W = U + wob, W + (fbm(n, 3, base=4, seed=seed + 2) - 0.5) * 0.05
+    h = np.zeros((n, n), np.float32)
+    for pts, width, height, slant in strokes:
+        pts = np.array(pts, np.float32)
+        t = np.linspace(0, 1, 24)
+        k = np.linspace(0, len(pts) - 1, 24)
+        P = np.stack([np.interp(k, range(len(pts)), pts[:, i]) for i in (0, 1)], 1)
+        best, side, along = np.full((n, n), 9.0, np.float32), np.zeros((n, n), np.float32), np.zeros((n, n), np.float32)
+        for i in range(23):
+            a, b = P[i], P[i + 1]
+            du = (U - a[0] + 0.5) % 1.0 - 0.5
+            dv = (W - a[1] + 0.5) % 1.0 - 0.5
+            e = b - a
+            L = float(e @ e) + 1e-9
+            s = np.clip((du * e[0] + dv * e[1]) / L, 0, 1)
+            x, y = du - s * e[0], dv - s * e[1]
+            d = np.hypot(x, y)
+            m = d < best
+            best[m] = d[m]
+            side[m] = np.sign(e[0] * y - e[1] * x)[m]
+            along[m] = (t[i] + s * (t[i + 1] - t[i]))[m]
+        w = width * (0.55 + 0.45 * np.sin(np.clip(along, 0, 1) * np.pi)) * (1 + slant * side)
+        h += height * np.exp(-(best / w) ** 2) * np.sin(np.clip(along, 0.02, 0.98) * np.pi) ** 0.7
+    pad = np.pad(h, 2, mode='wrap')
+    big = np.asarray(Image.fromarray(pad, 'F').resize((full + 8, full + 8), Image.BICUBIC))[4:-4, 4:-4]
+    return big + noise * (fbm(full, 5, base=3, seed=seed) - 0.5)
+
+
+def fold_maps():
+    """Where shirts and shorts crease: see the UV frames in build_characters.py."""
+    r = np.random.default_rng(41)
+    n = 1024
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    grain = (0.5 + 0.25 * np.sin(xx / n * 340 * 2 * np.pi) * np.cos(yy / n * 170 * 2 * np.pi) + 0.25 * np.cos(xx / n * 170 * 2 * np.pi) * np.sin(yy / n * 340 * 2 * np.pi))
+    def stitch(v, k=1.0):
+        d = (1 - (yy + 0.5) / n - v + 0.5) % 1.0 - 0.5
+        return -0.0016 * k * np.exp(-(d / 0.0022) ** 2)
+    S = []
+    # u = 0 (and 1) is the middle of the chest, 0.25 the wearer's left side, 0.5 the back
+    for side in (0.25, 0.75):
+        s = 1 if side < 0.5 else -1
+        for k in range(5):          # from the armpit across the chest, sagging
+            x = r.uniform(0.07, 0.17)
+            S.append(([(side - s * 0.015, 0.40 - 0.022 * k), (side - s * x * 0.55, 0.36 - 0.05 * k), (side - s * x, 0.30 - 0.055 * k)], r.uniform(0.007, 0.012), r.uniform(0.0035, 0.006), 0.3 * s))
+            S.append(([(side + s * 0.015, 0.40 - 0.022 * k), (side + s * x * 0.55, 0.37 - 0.05 * k), (side + s * x, 0.32 - 0.06 * k)], r.uniform(0.007, 0.012), r.uniform(0.0035, 0.006), -0.3 * s))
+        for k in range(5):          # slack gathering at the waist
+            v = 0.06 + 0.045 * k + r.uniform(-0.01, 0.01)
+            S.append(([(side - 0.10 * r.uniform(0.6, 1.1), v + 0.02), (side, v - 0.012), (side + 0.10 * r.uniform(0.6, 1.1), v + 0.022)], r.uniform(0.007, 0.011), r.uniform(0.003, 0.0055), 0.35))
+    for k in range(13):             # hanging folds that open towards the hem
+        u = (k + r.uniform(-0.3, 0.3)) / 13
+        S.append(([(u + r.uniform(-0.02, 0.02), r.uniform(0.2, 0.33)), (u + r.uniform(-0.012, 0.012), 0.12), (u, -0.03)], r.uniform(0.010, 0.018), r.uniform(0.004, 0.008), r.uniform(-0.3, 0.3)))
+    # sleeves: v 0.55 at the shoulder joint, going down the arm; u half a turn wide, 0 on top
+    for k in range(7):
+        v = 0.575 + 0.036 * k
+        S.append(([(-0.2 + r.uniform(-0.03, 0.03), v + 0.02), (r.uniform(-0.05, 0.05), v + 0.045), (0.2, v + r.uniform(0, 0.03))], r.uniform(0.006, 0.010), r.uniform(0.003, 0.005), 0.3))
+    h = creases(n, S, noise=0.004, seed=51) + grain * 0.00022 + stitch(0.017) + stitch(0.022)
+    save(normal_from_height(h, n / 2 * 1.0), 'fold_top_n.webp', 86)
+
+    S = []
+    for c in (0.0, 0.5):            # fanning out from the crotch, front and back
+        for s in (1, -1):
+            for k in range(4):
+                S.append(([(c + s * 0.012, -0.17 + 0.012 * k), (c + s * 0.07, -0.135 + 0.022 * k), (c + s * 0.15, -0.12 + 0.032 * k)], r.uniform(0.006, 0.010), r.uniform(0.0035, 0.006), 0.3 * s))
+    for k in range(9):              # hanging from the hips down each leg (u half a turn wide)
+        u = -0.25 + 0.5 * (k + r.uniform(-0.3, 0.3)) / 9
+        S.append(([(u, -0.2), (u + r.uniform(-0.01, 0.01), -0.3), (u + r.uniform(-0.015, 0.015), -0.5)], r.uniform(0.008, 0.014), r.uniform(0.003, 0.006), r.uniform(-0.3, 0.3)))
+    for k in range(5):              # behind the knee and at the hem of longer trousers
+        v = -0.36 - 0.05 * k
+        S.append(([(-0.24, v), (-0.12, v - 0.015), (0.02, v + 0.01)], 0.008, r.uniform(0.002, 0.004), 0.3))
+    for k in range(18):             # gathers under the waistband
+        u = (k + r.uniform(-0.3, 0.3)) / 18
+        S.append(([(u, 0.0), (u + r.uniform(-0.006, 0.006), -0.03), (u, r.uniform(-0.08, -0.055))], 0.0045, r.uniform(0.0015, 0.003), 0))
+    h = creases(n, S, noise=0.004, seed=61) + grain * 0.00022
+    save(normal_from_height(h, n / 2 * 1.0), 'fold_bottom_n.webp', 86)
 
 
 def straw():
@@ -257,5 +340,7 @@ def patterns():
     pattern('check', check)
 
 
-if __name__ == '__main__':
-    skins(); hair(); eyes(); cloth(); straw(); patterns()
+if __name__ == '__main__' and 'folds' in sys.argv:
+    fold_maps()
+elif __name__ == '__main__':
+    skins(); hair(); eyes(); cloth(); fold_maps(); straw(); patterns()

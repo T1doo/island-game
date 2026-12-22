@@ -140,6 +140,11 @@ export class Ground {
   probe(x: number, z: number, feetY: number, time: number, out: GroundProbe = { surface: 'grass', depth: 0, wet: 0, lawn: 0 }): GroundProbe {
     const w = this.world, h = w.heightAt(x, z);
     out.depth = 0; out.wet = 0; out.lawn = 0;
+    if (w.under?.active) {        // in the cave: grit on rock, or its lakes; nothing of what grows on the mountain above
+      out.depth = Math.max(0, w.under.waterAt(x, z) - feetY);
+      out.surface = out.depth > 0.03 ? 'water' : 'gravel';
+      return out;
+    }
     // ---- standing on something built or placed
     if (w.groundAt(x, z, feetY) > h + 0.05 && feetY > h + 0.05) {
       for (const p of w.platforms) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && Math.abs(feetY - p.y) < 0.5) { out.surface = 'wood'; return out; }

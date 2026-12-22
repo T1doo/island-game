@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { buildActClips } from './acts';
 import { mouthOf } from './face';
+import { buildMoveClips, FIDGETS } from './moves';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
 export type Anim =
-  | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
+  | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread' | 'crawl' | 'flutter'
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
@@ -28,7 +29,7 @@ const STATES: Record<string, StateDef> = {
   idle: { clip: 'idle', fade: 0.25 },
   jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
   swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
-  tread: { clip: 'tread', fade: 0.4, lift: 1.05 },
+  tread: { clip: 'tread', fade: 0.4, lift: 1.05 }, crawl: { clip: 'crawl', fade: 0.4, rate: (s) => 0.55 + s * 0.2, lift: 0.88 }, flutter: { clip: 'flutter', fade: 0.4, rate: (s) => 0.5 + s * 0.22, lift: 0.88 },
   climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
@@ -68,10 +69,17 @@ export class Animator {
   get climbCycle(): number { return this.climbPhase; }
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
+  /** Seconds since the current state began. */
+  stateTime = 0;
   private airTime = 0;
   private fallFor = 0;
   private held = 'idle';
   private danceIndex = 0;
+  /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
+  restless = true;
+  /** With a hat on, some of that would go through the brim. */
+  hat = false;
+  private boredIn = 8 + Math.random() * 8; private lastFidget = '';
   /** current vertical offset of the model for the playing state (metres, before scaling) */
   lift = 0;
 
@@ -81,7 +89,7 @@ export class Animator {
     for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
     const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
     const rig = new PoseRig(pristine, fist);
-    for (const c of [...buildPoseClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
+    for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
     // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
     const open = new Map<string, THREE.Quaternion>();
     pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
@@ -153,6 +161,15 @@ export class Animator {
       this.once.left -= dt;
       if (this.once.left <= this.once.fade || (moving && this.once.name === 'jumpLand')) this.once = null;
     }
+    // nothing to do for a while: stretch, look out to sea, draw in the sand
+    if (this.once && this.once.name.startsWith('idle') && anim !== 'idle') this.once = null;
+    if (anim !== 'idle' || this.once || !this.restless) this.boredIn = Math.max(this.boredIn, 7 + Math.random() * 7);
+    else if ((this.boredIn -= dt) < 0) {
+      const can = FIDGETS.filter((f) => f.clip !== this.lastFidget && !(f.bare && this.hat));
+      this.lastFidget = can[Math.floor(Math.random() * can.length)].clip;
+      this.boredIn = 9 + Math.random() * 12;
+      this.playOnce(this.lastFidget, 1, 0.3);
+    }
     if (anim === 'jump' || anim === 'fall') this.airTime += dt;
     else {
       // a real fall ends in a landing crouch; hops just blend out
@@ -188,7 +205,9 @@ export class Animator {
       const clip = anim === 'dance' ? DANCES[this.danceIndex].clip : st.clip;
       // in the air the body is stretched while it still rises and gathers itself as it comes down
       const up = air && this.clips.has('jumpUp') ? THREE.MathUtils.clamp(vy / 3.5, 0, 1) : 0;
-      want.set(clip, 1 - up);
+      const long = anim === 'fall' ? THREE.MathUtils.smoothstep(this.airTime, 0.75, 1.3) : 0;
+      want.set(clip, (1 - up) * (1 - long));
+      if (long > 0) want.set('flail', long);
       if (up > 0) want.set('jumpUp', up);
       fade = st.fade ?? 0.25;
       lift = st.lift ?? 0;
@@ -198,6 +217,7 @@ export class Animator {
         else a.timeScale = st.rate ? st.rate(speed) : 1;
       }
     }
+    this.stateTime = anim === this.prev ? this.stateTime + dt : 0;
     this.prev = anim;
     this.lift += (lift - this.lift) * (1 - Math.exp(-dt * 5));
 
