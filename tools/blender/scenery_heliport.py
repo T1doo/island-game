@@ -224,10 +224,10 @@ def mast(emit):
 
     for k in range(7):
         c = hexc('#f1ede2') if k % 2 else hexc('#e8622a')
-        sheet(mb, lambda u, v: P(u, (k + v) / 7), 22, 3, lambda u, v: shade(c, 0.93 + 0.07 * math.sin(3 * math.tau * u)))
-        sheet(mb, lambda u, v: P(u, (k + v) / 7, -0.004), 22, 2, shade(c, 0.6), flip=True)
+        sheet(mb, lambda u, v: P(u, (k + v) / 7), 18, 2, lambda u, v: shade(c, 0.93 + 0.07 * math.sin(3 * math.tau * u)))
+        sheet(mb, lambda u, v: P(u, (k + v) / 7, -0.004), 18, 1, shade(c, 0.6), flip=True)
     for v in (1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7):                                 # the seams
-        tube(mb, [P(u / 20, v, 0.001) for u in range(21)], [0.0035] * 21, 4, [hexc('#c9502a')] * 21, [Z3] * 21, cap=False)
+        tube(mb, [P(u / 18, v, 0.001) for u in range(19)], [0.0035] * 19, 3, [hexc('#c9502a')] * 19, [Z3] * 19, cap=False)
     out(emit, 'windSock', solid=mb)
 
 

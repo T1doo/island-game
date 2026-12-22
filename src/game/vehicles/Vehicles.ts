@@ -11,7 +11,7 @@ import type { World } from '../../world/World';
 import type { Interact } from '../Interact';
 import type { Canopy } from './canopy';
 import { Puffs, rotorDisc, Wake } from './fx';
-import { buildVehicle, loadVehiclePack, setFar, turnSteering, type VehicleKind, type VehicleModel } from './models';
+import { buildVehicle, loadVehiclePack, setFar, setShadow, turnSteering, type VehicleKind, type VehicleModel } from './models';
 import { BoatSim, CarSim, HeliSim, type Controls, type Sim } from './sim';
 import { EngineVoice, VehicleSounds } from './sound';
 import { SPECS } from './specs.gen';
@@ -323,6 +323,7 @@ export class Vehicles {
       m.root.visible = dist < (v.kind === 'heli' ? 900 : 520);
       const seen = dist * Math.tan(camera.fov * 0.00873) / 0.466;           // a telescope brings it nearer
       setFar(m, !mine && seen > (m.far.visible ? FAR - 4 : FAR));      // a little slack, so it does not flicker at the border
+      setShadow(m, !mine && !m.far.visible && seen > (m.shade.visible ? 11 : 13));
       if (v.lights && !mine && !v.lightsSet && !night) v.lights = false;
       this.lamps(v, mine);
       this.effects(v, dt, time, dist);
