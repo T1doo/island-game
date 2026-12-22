@@ -27,6 +27,8 @@ interface Flight { from: THREE.Vector3; to: THREE.Vector3; start: number; long: 
 /** The iron wok in the roasting room: turn the leaves with bare hands before they stick, and take them out when they are what one wants. */
 export class Roasting {
   private at: THREE.Group; private heap: Heap; private walk: Walkup;
+  /** what one looks at meanwhile through one's own eyes */
+  private stare = new THREE.Vector3();
   private flights: Flight[]; private own: Float32Array;
   private on = false; private t = 0; private cook = 0; private char = 0; private lain = 0; private turning = -1; private leaving = -1;
   private sizzleAt = 0; private steamAt = 0; private noted = -1;
@@ -66,6 +68,7 @@ export class Roasting {
       this.c.play.store.set('tea.leaves', 0);
       this.on = true; this.t = 0; this.cook = 0; this.char = 0; this.lain = 0; this.turning = -1; this.leaving = -1; this.noted = -1; this.sizzleAt = 0.9;
       this.heap.mesh.visible = true;
+      pl.gaze = this.at.localToWorld(this.stare.set(WOK.x, WOK.y - 0.1, 0.02));
       // tipped in from the basket: a stream of leaves from the near rim
       this.heap.list.forEach((l, i) => {
         const f = this.flights[i], u = i / COUNT;
@@ -87,7 +90,7 @@ export class Roasting {
 
   private turnThem(): void {
     if (this.turning >= 0 || this.leaving >= 0 || this.t < 1.35) return;
-    this.turning = 0;
+    this.turning = 0; this.c.play.player.gaze = this.stare;
     this.heap.list.forEach((l, i) => {
       const f = this.flights[i];
       f.from.set(l.x, l.y, l.z); this.rest(i, f.to);
@@ -108,7 +111,7 @@ export class Roasting {
   }
 
   private out(): void {
-    this.leaving = 0;
+    this.leaving = 0; this.c.play.player.gaze = this.at.localToWorld(this.stare.set(WOK.x + 0.3, WOK.y - 0.06, 0.05));
     this.heap.list.forEach((l, i) => {
       const f = this.flights[i];
       f.from.set(l.x, l.y, l.z); const r = 0.15 * Math.sqrt(Math.random()), a = Math.random() * 6.28; f.to.set(0.78 + Math.cos(a) * r, 0.02 + 0.04 * Math.random() * (1 - r * 4), 0.13 + Math.sin(a) * r); f.lifted = i % 2 === 0;
@@ -120,6 +123,9 @@ export class Roasting {
     };
     this.c.play.player.touch.start({ seconds: 2, bow: 0.8, eyes: null, L: sweep(1), R: sweep(-1) });
   }
+
+  /** Done: the eyes are free again. */
+  private look(): void { const pl = this.c.play.player; if (pl.gaze === this.stare) pl.gaze = null; }
 
   private finish(): void {
     const { play } = this.c, kind = kindOf(this.cook, this.char);
@@ -141,13 +147,18 @@ export class Roasting {
   }
 
   update(dt: number, input: Input | null): void {
+    const { play } = this.c, pl = play.player;
     this.walk.update(dt);
-    if (!this.on) { if (this.heap.mesh.visible && (this.leaving += dt) > 14) { this.heap.mesh.visible = false; this.leaving = -1; } return; }
-    const { play } = this.c, pl = play.player, at = this.at.localToWorld(this.P.set(WOK.x, WOK.y - 0.16, 0));
+    if (!this.on) {      // one more look at what lies on the tray, unless one walks off
+      if (this.leaving > 1.6 || pl.speed > 0.4) this.look();
+      if (this.heap.mesh.visible && (this.leaving += dt) > 14) { this.heap.mesh.visible = false; this.leaving = -1; }
+      return;
+    }
+    const at = this.at.localToWorld(this.P.set(WOK.x, WOK.y - 0.16, 0));
     this.t += dt;
     if (pl.posing !== 'idle') {          // walked away: whatever is in the wok is taken out as it is
-      if (this.cook < GREEN * 0.75) { this.on = false; this.heap.mesh.visible = false; play.store.set('tea.leaves', FULL); play.notify('还没炒熟，鲜叶又装回了茶篓'); return; }
-      this.leaving = this.leaving < 0 ? 0 : this.leaving; this.finish(); this.heap.mesh.visible = false; return;
+      if (this.cook < GREEN * 0.75) { this.on = false; this.look(); this.heap.mesh.visible = false; play.store.set('tea.leaves', FULL); play.notify('还没炒熟，鲜叶又装回了茶篓'); return; }
+      this.leaving = this.leaving < 0 ? 0 : this.leaving; this.finish(); this.look(); this.heap.mesh.visible = false; return;
     }
     if (this.leaving >= 0) {
       this.leaving += dt;

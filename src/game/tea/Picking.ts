@@ -103,6 +103,7 @@ export class Picking {
       this.work = { t: 0, shoots, broken: 0, dropped: false };
       const guide = (hand: 'L' | 'R') => (t: number, k: Contact) => this.guide(hand, t, k, yaw);
       pl.touch.start({ seconds: DONE, L: guide('L'), R: guide('R'), bow: 0.45, eyes: six[2].p.clone() });
+      pl.gaze = this.stare.copy(six[2].p).add(six[3].p).multiplyScalar(0.5); this.stare.y -= 0.05;
     });
   }
 
@@ -126,6 +127,8 @@ export class Picking {
     return t < DROP + 0.12;
   }
   private q2 = new THREE.Vector3();
+  /** what one looks at meanwhile through one's own eyes */
+  private stare = new THREE.Vector3();
 
   update(dt: number, time: number): void {
     this.clock = time;
@@ -148,7 +151,7 @@ export class Picking {
           this.c.play.notify(n >= FULL ? '茶篓满了！拿到云岫茶舍的炒茶间，下锅炒一炒' : `鲜叶 ${n}/${FULL} 把`);
         }
       }
-      if (w.t >= DONE) this.work = null;
+      if (w.t >= DONE) { this.work = null; if (pl.gaze === this.stare) pl.gaze = null; }
     }
     this.wear();
     // which lengths are close, worked out anew after a few steps

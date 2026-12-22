@@ -1344,6 +1344,7 @@ export class Game {
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
+    if (this.first.on && (this.player.gaze || this.player.touch.looking)) this.faceTo = null;      // the eyes are on something already
     if (this.faceTo !== null) {
       const turn = Math.atan2(Math.sin(this.faceTo - this.rig.yaw), Math.cos(this.faceTo - this.rig.yaw));
       this.rig.yaw += turn * (1 - Math.exp(-dt * 5));
