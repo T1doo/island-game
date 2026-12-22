@@ -4,6 +4,7 @@ import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
 import { CameraRig } from '../player/CameraRig';
+import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
@@ -34,6 +35,7 @@ import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
+import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
@@ -109,6 +111,8 @@ export class Game {
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
   readonly sea: Sea;
+  /** animals on land and in the air */
+  readonly fauna: Fauna;
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -173,7 +177,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
-    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
@@ -188,6 +192,7 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    this.landmarks.furnish(scenery.placed);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
@@ -231,6 +236,7 @@ export class Game {
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
+    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
@@ -434,6 +440,17 @@ export class Game {
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
 
+    // animals on land and in the air; their prompts come last
+    this.fauna = new Fauna({
+      world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
+      notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+      sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+    });
+    this.scene.add(this.fauna.group);
+    this.interact.providers.push((pl) => this.fauna.offer(pl));
+    void this.fauna.load();
+
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
     if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); }
@@ -480,6 +497,7 @@ export class Game {
       this.detail = q.detail;
       this.grass.setDensity(q.detail);
       this.sea?.setDetail(q.detail);
+      if (this.fauna) this.fauna.detail = q.detail;
       this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
     }
     const sh = this.sky.sun.shadow;
@@ -557,6 +575,7 @@ export class Game {
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm());
+    undo.push(this.fauna.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -686,6 +705,7 @@ export class Game {
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
+    this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
     this.hud.update(dt, {

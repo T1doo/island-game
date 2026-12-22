@@ -53,6 +53,18 @@ export const SHOTS = {
   chime: 1,
   step_sand: 6,
   step_rock: 6,
+  macaw: 5,
+  goat: 5,
+  pig: 4,
+  piglet: 2,
+  cat: 4,
+  purr: 1,
+  dog: 4,
+  hen: 5,
+  rooster: 2,
+  chick: 4,
+  flamingo: 3,
+  flap: 2,
 } as const;
 
 /** music: file public/audio/music/<name>.mp3 */
