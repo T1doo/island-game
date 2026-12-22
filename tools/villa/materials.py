@@ -121,6 +121,11 @@ MATS = {
     'foot_art': dict(color=(1, 1, 1), rough=0.6, art='ft_atlas'),
     'foot_ball': dict(color=(1, 1, 1), rough=0.42, art='ft_ball'),
     'pool_balls': dict(color=(1, 1, 1), rough=0.16, art='gm_balls'),      # painted by make_balls.py
+    'boxwood': dict(color=(0.76, 0.52, 0.28), rough=0.42),                             # boards and pieces of the table games
+    'maple': dict(color=(0.93, 0.75, 0.5), rough=0.4),
+    'ebony': dict(color=(0.12, 0.062, 0.04), rough=0.3),
+    'ink_red': dict(color=(0.62, 0.035, 0.02), rough=0.55),
+    'ink_black': dict(color=(0.022, 0.02, 0.02), rough=0.5),
     'sheer_net': dict(color=(0.95, 0.96, 0.95), rough=0.9, alpha=0.99, double=True, art='ft_net', tile=0.56),
     # ---- public buildings (restaurant, café, hotel): food colours, signs and menus painted by make_signs.py
     'food_cream': dict(color=(0.96, 0.9, 0.76), rough=0.7),
@@ -148,6 +153,8 @@ MATS = {
     'sign_surfbar': dict(color=(1, 1, 1), rough=0.7, art=30),
     'menu_surfbar': dict(color=(1, 1, 1), rough=0.85, art=31),
     'sign_camp': dict(color=(1, 1, 1), rough=0.8, art=33),
+    'sign_grove': dict(color=(1, 1, 1), rough=0.6, art=34),
+    'couplet_grove': dict(color=(1, 1, 1), rough=0.7, art=35),
     'wave_chart': dict(color=(1, 1, 1), rough=0.85, art=32),
     # ---- the tea house (villa_tea.py): dark old timber, grey tiles, blue stone; signs and scrolls painted by make_tea_art.py
     'tea_timber': dict(acg='Wood092', tile=1.6, tint=(0.56, 0.37, 0.26), rough=0.82, share='larch'),
@@ -164,11 +171,11 @@ MATS = {
     'celadon': dict(color=(0.6, 0.76, 0.68), rough=0.16),
     'indigo': dict(acg='Fabric062', tile=0.45, tint=(0.13, 0.2, 0.33), rough=1.0, share='linen'),
     'tassel_red': dict(color=(0.55, 0.06, 0.05), rough=0.9, double=True),
-    'sign_tea': dict(color=(1, 1, 1), rough=0.6, art=34),
-    'banner_tea': dict(color=(1, 1, 1), rough=0.95, art=35, double=True),
-    'scroll_hills': dict(color=(1, 1, 1), rough=0.95, art=36),
-    'scroll_words': dict(color=(1, 1, 1), rough=0.95, art=37),
-    'couplet_tea': dict(color=(1, 1, 1), rough=0.6, art=38),
+    'sign_tea': dict(color=(1, 1, 1), rough=0.6, art=50),
+    'banner_tea': dict(color=(1, 1, 1), rough=0.95, art=51, double=True),
+    'scroll_hills': dict(color=(1, 1, 1), rough=0.95, art=52),
+    'scroll_words': dict(color=(1, 1, 1), rough=0.95, art=53),
+    'couplet_tea': dict(color=(1, 1, 1), rough=0.6, art=54),
 }
 
 

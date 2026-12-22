@@ -1,6 +1,6 @@
 """Paints the signs and scrolls of the tea house: python tools/villa/make_tea_art.py
 
-Writes public/villa/mat/art34..38.webp (sign_tea, banner_tea, scroll_hills, scroll_words, couplet_tea in materials.py)
+Writes public/villa/mat/art50..54.webp (sign_tea, banner_tea, scroll_hills, scroll_words, couplet_tea in materials.py)
 with the fonts and helpers of make_signs.py. The two lines of verse were written for this house.
 """
 import math
@@ -56,7 +56,7 @@ def sign():
     f = font('brush', 178)
     centred(d, (w / 2 + 6, h / 2 + 7), '云岫茶舍', f, (12, 8, 6), spacing=34)
     centred(d, (w / 2, h / 2), '云岫茶舍', f, (232, 194, 112), spacing=34)
-    save(grain(im, 3, 3), 34, 90)
+    save(grain(im, 3, 3), 50, 90)
 
 
 def banner():
@@ -71,7 +71,7 @@ def banner():
     d.text((w / 2, 326), '茶', font=font('brush', 250), fill=INK, anchor='mm')
     down(d, w / 2, 528, '云岫', font('kai', 62), INK, 74)
     seal(d, w - 112, 590, 62, '云岫茶舍')
-    save(grain(im, 9, 4), 35)
+    save(grain(im, 9, 4), 51)
 
 
 def hills():
@@ -140,7 +140,7 @@ def hills():
     f = font('brush', 46)
     down(d, w - 66, 92, '云出岫', f, (30, 29, 28, 235), 52)
     d.rounded_rectangle((w - 82, 236, w - 50, 268), 4, fill=(*RED, 255))
-    save(im, 36, 86)
+    save(im, 52, 86)
 
 
 def words():
@@ -150,7 +150,7 @@ def words():
     down(d, w / 2, 300, '清和', font('brush', 330), INK, 350)
     down(d, 78, 700, '一盏山色', font('kai', 38), INK, 46)
     seal(d, 50, 888, 58, '云岫茶舍')
-    save(grain(im, 6, 3), 37)
+    save(grain(im, 6, 3), 53)
 
 
 def couplet():
@@ -162,7 +162,7 @@ def couplet():
         d.rectangle((x0 + 10, 10, x0 + w // 2 - 11, h - 11), outline=GOLD, width=4)
         d.rectangle((x0 + 22, 22, x0 + w // 2 - 23, h - 23), outline=(150, 118, 62), width=1)
         down(d, x0 + w / 4, 118, line, font('brush', 156), (230, 192, 112), 174)
-    save(grain(im, 12, 3), 38)
+    save(grain(im, 12, 3), 54)
 
 
 if __name__ == '__main__':

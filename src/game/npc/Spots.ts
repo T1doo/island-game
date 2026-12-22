@@ -70,7 +70,7 @@ export class Spots {
     seat('pier:log', m.pier.x + 1.5, m.pier.z - 24, sites.rests);
     const c = m.clearing;
     seat('clearing:bench', c.x + 11.5, c.z + 3); seat('clearing:bench2', c.x + 11.5, c.z + 3.8);
-    seat('clearing:picnic', c.x - 9, c.z + 11.5);
+    seat('clearing:picnic', c.x - 4.5, c.z + 17);
     seat('surf:bench', 519.5, 99.5); seat('lagoon:bench', -322.5, 231.5);
     seat('pavilion:0', -99, -122, sites.rests.filter((r) => r.pose === 'chair' && Math.hypot(r.x + 95, r.z + 120) < 16));
     seat('pavilion:1', -99, -122, sites.rests.filter((r) => r.pose === 'chair' && Math.hypot(r.x + 95, r.z + 120) < 16));
