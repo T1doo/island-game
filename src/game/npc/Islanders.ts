@@ -18,8 +18,13 @@ export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
   mobile: boolean; hour: () => number; camYaw: () => number;
+  /** lamp light (colour times strength) at a place in a building */
+  lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
+  /** where people work in a building; null while its data are not there */
+  workplaces: (building: string) => { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null;
 }
 
+const LIGHT = new THREE.Color();
 interface Speech { text: string; left: number }
 /** C, Am, F, G on a ukulele, strings from the thumb side */
 const CHORDS = [[392.0, 261.63, 329.63, 523.25], [440.0, 261.63, 329.63, 440.0], [440.0, 261.63, 349.23, 440.0], [392.0, 293.66, 392.0, 493.88]];
@@ -72,8 +77,35 @@ export class Islanders {
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
   private isReady = false;
+  private asked = 0;
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
+
+  // ---------------------------------------------------------------- people with a post in a building
+  /** Put those who work in a building where its data say, as soon as those are there. */
+  private employ(): void {
+    for (const n of this.all) {
+      const post = n.def.post;
+      if (!post || n.employed) continue;
+      const w = this.host.workplaces(post.building)?.find((s) => s.role === post.role);
+      if (!w) continue;
+      this.host.spots.named.set(`${post.building}:${post.role}`, { x: w.at.x, y: w.at.y, z: w.at.z, yaw: w.yaw });
+      if (w.path && w.path.length > 1) n.round = w.path;
+      n.employed = true;
+    }
+  }
+  private colleague(building: string, role: string): Npc | undefined { return this.all.find((n) => n.employed && n.def.post?.building === building && n.def.post.role === role); }
+
+  /** Something was ordered at a table: the kitchen or the bar calls it out, and the waiter comes over with the tray. Returns how many seconds that takes. */
+  ordered(at: THREE.Vector3, building: string, dishes: { name: string; kind: 'food' | 'drink' }[]): number {
+    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']]] as const) {
+      const n = this.colleague(building, role), d = dishes.find((x) => x.kind === kind);
+      if (n && d && !n.talking) this.say(n, pick([...lines]).replace('%', d.name), 3);
+    }
+    const w = this.colleague(building, 'waiter');
+    if (!w || w.talking || Math.abs(w.pos.y - at.y) > 2) return 0;
+    return w.bring(at, () => { this.say(w, pick(['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.babble(w, 6); this.met(w); });
+  }
 
   /** The player's houses changed. */
   rebuilt(houses: Rect[]): void { this.nav.rebuilt(houses); for (const n of this.all) n.rebuilt(); }
@@ -122,6 +154,7 @@ export class Islanders {
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.synth.listen(player.pos.x, player.pos.y + 1.4, player.pos.z, this.host.camYaw());
     this.nav.update(mobile ? 60 : 120);
+    if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     for (const n of this.all) n.think(dt, f);
     this.bump(player);
 
@@ -131,13 +164,14 @@ export class Islanders {
     const reach = mobile ? 15 : 24, far = mobile ? 110 : 170;
     for (const n of this.order) {
       let d = 0;
-      if (!n.hidden && n.distance < far && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
+      if (!n.hidden && n.distance < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
         d = 1;
         // a little further out before somebody who is drawn in full loses it again
         if (full > 0 && n.distance < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }
       }
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
+      if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
     }
     this.tendFire();
     this.smallTalk(dt);
@@ -178,7 +212,8 @@ export class Islanders {
     }
   }
 
-  private toPlayer(n: Npc): number { return Math.hypot(n.pos.x - this.host.player.pos.x, n.pos.y - this.host.player.pos.y, n.pos.z - this.host.player.pos.z); }
+  /** How far off somebody is to talk to; a floor above or below is out of earshot. */
+  private toPlayer(n: Npc): number { const p = this.host.player.pos, dy = Math.abs(n.pos.y - p.y); return Math.hypot(n.pos.x - p.x, dy, n.pos.z - p.z) + (dy > 2.3 ? 20 : 0); }
 
   private greet(player: Player): boolean {
     if (player.state !== 'ground' && player.state !== 'pose') return false;

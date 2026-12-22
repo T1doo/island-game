@@ -51,6 +51,11 @@ export const ACTS = {
   dance: { ...STAND, steps: [{ a: 'dance', t: 20 }, { a: 'n_laugh', t: 1.8 }, { a: 'idle', t: 3 }] },
   chat: { ...STAND, steps: [{ a: 'n_talkA', t: 5.2 }, { a: 'n_listen', t: 7 }, { a: 'n_talkB', t: 5.6 }, { a: 'n_laugh', t: 1.8 }, { a: 'n_listen', t: 6 }] },
   chatSit: { ...SEAT, steps: [{ a: 'n_sitTalk', t: 4.8 }, { a: 'n_sitRest', t: 8 }, { a: 'n_sitTalk', t: 7.2 }, { a: 'n_sitRest', t: 5 }] },
+  host: { ...STAND, steps: [{ a: 'n_listen', t: 14 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }] },
+  bar: { ...COUNTER, steps: [{ a: 'n_polish', t: 19.8, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_counter', t: 8 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_arrange', t: 4.1 }] },
+  cook: { ...COUNTER, steps: [{ a: 'n_wok', t: 21, hold: ['turner'] }, { a: 'n_arrange', t: 8.2 }] },
+  /** on a round with the tray (Npc.round) */
+  serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
 } satisfies Record<string, Act>;
 export type ActId = keyof typeof ACTS;
@@ -81,6 +86,8 @@ export interface Person {
   day: Stop[];
   /** hurries instead of strolling */
   runs?: boolean;
+  /** works in a building and never leaves it: which one, and as what (the building's own data say where that is) */
+  post?: { building: string; role: string };
 }
 
 const plain = { topPattern: 'none', bottomPattern: 'none', glasses: false, flower: false, beard: false, hat: 'none' } as const;
@@ -188,6 +195,31 @@ export const PEOPLE: Person[] = [
     id: 'xiaoya', voice: 1.26,
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Long', hairColor: '#2a1d17', top: 'Top_Tank', topColor: '#e8799a', topAccent: '#f6f1e7', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', bottomPattern: 'floral', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#e8d9bd', hat: 'Hat_Straw', hatColor: '#e8799a' },
     day: [{ h: 8.2, at: [-5.4, 216.4], yaw: 3.5, do: 'pose' }, { h: 11.8, at: 'bay:picnicB', do: 'chatSit' }, { h: 14, at: [21.4, 206.4], yaw: 3.36, do: 'pose' }, { h: 16.8, at: [-84.9, 216], yaw: 2.9, do: 'pose' }, { h: 20.3, at: 'home:villa', do: 'inside' }],
+  },
+  // ---- the restaurant, open day and night
+  {
+    id: 'alan', voice: 1.16, post: { building: 'rest', role: 'host' },
+    look: { ...plain, body: 'female', skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Skirt', bottomColor: '#24505c', bottomAccent: '#d9b45a', swimColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b', flower: true, flowerColor: '#f6f1e7' },
+    wear: [{ id: 'bowTie', tint: 0x2f6f7e }],
+    day: [{ h: 0, at: 'rest:host', do: 'host' }],
+  },
+  {
+    id: 'aji', voice: 0.79, post: { building: 'rest', role: 'bartender' },
+    look: { ...plain, body: 'male', skin: 1, eyes: 'green', hair: 'Hair_SimpleParted', hairColor: '#3a2a22', beard: true, top: 'Top_Long', topColor: '#f6f1e7', topAccent: '#22242b', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#3a3d46', swimColor: '#22242b', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    wear: [{ id: 'bowTie', tint: 0x8f2f38 }],
+    day: [{ h: 0, at: 'rest:bartender', do: 'bar' }],
+  },
+  {
+    id: 'fushu', voice: 0.66, post: { building: 'rest', role: 'cook' },
+    look: { ...plain, body: 'male', skin: 2, eyes: 'dark', hair: 'Hair_Buzzed', hairColor: '#8a8680', covered: true, top: 'Top_Long', topColor: '#fbfaf6', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#4a4a52', bottomAccent: '#33343a', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    wear: [{ id: 'toque' }, { id: 'neckTowel', tint: 0xd9534a }],
+    day: [{ h: 0, at: 'rest:cook', do: 'cook' }],
+  },
+  {
+    id: 'ache', voice: 0.94, post: { building: 'rest', role: 'waiter' },
+    look: { ...plain, body: 'male', skin: 3, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Pants', bottomColor: '#24505c', bottomAccent: '#1b3d47', swimColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    wear: [{ id: 'bowTie', tint: 0x2f6f7e }],
+    day: [{ h: 0, at: 'rest:waiter', do: 'serve' }],
   },
 ];
 

@@ -7,6 +7,7 @@ import { farModel } from './farModel';
 import type { Nav, Route } from './Nav';
 import { ACTS, type Act, type ActId, type Person } from './people';
 import type { Spot } from './Spots';
+import { TRAY } from '../../player/character/npcPoses';
 import { THINGS, thingsOf, Wardrobe, type ThingId } from './wear';
 
 /** What an islander is told about the world every frame. */
@@ -22,6 +23,7 @@ export interface NpcFrame {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
+const LAMP = new THREE.Color();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 /** Children are not small grown-ups: a bigger head, narrow shoulders, slighter arms and chest. */
@@ -53,6 +55,8 @@ export class Npc {
   distance = 1e9;
   hidden = false;
   mode: 'stay' | 'walk' | 'settle' | 'leave' = 'stay';
+  /** someone with a post: their building is there and they can be in it */
+  employed = false;
   /** in conversation with the player */
   talking = false;
   /** saying something right now (moves the hands) */
@@ -93,16 +97,45 @@ export class Npc {
     this.character.root.scale.setScalar(def.size ?? 1);
     this.hatted = (def.wear ?? []).some((w) => THINGS[w.id].place.on === 'head');
     this.character.root.visible = false;
+    this.hidden = !!def.post;
     this.ready = this.wardrobe.ready.then(() => {
       const model = this.character.model!;
       model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { this.skins.push(o); o.castShadow = false; } });
       this.far = farModel(model);
       model.add(this.far);
       shape(this.character, def);
+      if (def.post) this.wire();
       this.hold([]);
       this.setDetail(2);
       this.setDetail(0);
     });
+  }
+
+  // ---------------------------------------------------------------- lamp light, for those who work indoors
+  /** The lamps of a building are baked into its walls, so its people carry their light in their own materials (as the goalkeeper does). */
+  private lamps: THREE.Color[] = [];
+  private plain: THREE.MeshStandardMaterial[] = [];
+  readonly lampLight = new THREE.Color(0, 0, 0);
+
+  private wire(): void {
+    const own = (m: THREE.Mesh) => {          // these are shared with everybody: a copy, drawn by the same program
+      const from = m.material as THREE.MeshStandardMaterial, c = from.clone();
+      c.onBeforeCompile = from.onBeforeCompile; c.customProgramCacheKey = from.customProgramCacheKey;
+      m.material = c; this.plain.push(c);
+    };
+    this.character.model!.traverse((o) => {
+      const m = o as THREE.Mesh, mat = m.material as THREE.Material | undefined;
+      if (!mat || Array.isArray(mat)) return;
+      if (mat.userData.lamp) { if (!this.lamps.includes(mat.userData.lamp)) this.lamps.push(mat.userData.lamp); }
+      else if (m === this.far || (m as THREE.InstancedMesh).isInstancedMesh) own(m);
+    });
+  }
+  /** `to`: colour times strength where they stand; `near` 0..1: how much of it the player's own light already gives. */
+  glow(to: THREE.Color, near: number, k: number): void {
+    const s = Math.max(to.r, to.g, to.b), f = s > 1e-4 ? (Math.min(1, s * 0.32) / s) * (1 - 0.6 * near) : 0;
+    this.lampLight.lerp(LAMP.copy(to).multiplyScalar(f), k);
+    for (const l of this.lamps) l.copy(this.lampLight);
+    for (const m of this.plain) m.emissive.copy(this.lampLight).multiplyScalar(0.3);
   }
 
   get act(): Act { return ACTS[this.actId]; }
@@ -206,14 +239,70 @@ export class Npc {
   }
   private nextAct: ActId = 'stand';
 
+  // ---------------------------------------------------------------- the round of a waiter
+  /** The round, once their building is there; they walk it to and fro. */
+  round: THREE.Vector3[] | null = null;
+  /** which places of the round they are walking between, and the rest of the walk */
+  private stops: number[] = [0];
+  private pause = 6;
+  private errand: { at: THREE.Vector3; done: () => void } | null = null;
+  /** something on the tray */
+  laden = false;
+
+  /** Walk along the round to its place number `k`. Straight lines between neighbours are free, both ways. */
+  private walkTo(k: number): void {
+    const r = this.round!, walking = this.mode === 'walk', next = walking ? this.stops[Math.min(this.leg, this.stops.length - 1)] : this.stops[this.stops.length - 1], last = walking ? this.stops[Math.max(0, Math.min(this.leg, this.stops.length) - 1)] : next;
+    // from between two places, off by whichever end is on the way
+    const from = (k - next) * (next - last) >= 0 ? next : last, d = Math.sign(k - from), list = [last];
+    for (let i = from; ; i += d) { list.push(i); if (i === k) break; }
+    this.stops = list;
+    this.route = { points: [this.pos.clone(), ...list.slice(1).map((i) => r[i])], done: true, failed: false };
+    this.leg = 1;
+    const p = this.route.points, a = p[p.length - 2], b = p[p.length - 1], far = Math.hypot(b.x - a.x, b.z - a.z);
+    this.approach.copy(b);
+    this.spot = { x: b.x, y: b.y, z: b.z, yaw: far > 0.1 ? Math.atan2(b.x - a.x, b.z - a.z) : this.yaw };
+    this.nextAct = this.actId; this.mode = 'walk';
+  }
+
+  /** Bring something to a table: to the place of the round nearest to it. Returns about how many seconds the walk takes. */
+  bring(at: THREE.Vector3, done: () => void): number {
+    if (!this.round) return 0;
+    this.errand = { at: at.clone(), done };
+    this.laden = true;
+    let k = 0;
+    this.round.forEach((p, i) => { if (p.distanceTo(at) < this.round![k].distanceTo(at)) k = i; });
+    if (this.mode === 'settle' || (this.mode === 'stay' && k === this.stops[this.stops.length - 1])) return 0.6;
+    this.walkTo(k);
+    const p = this.route!.points;
+    return p.reduce((sum, q, i) => (i ? sum + q.distanceTo(p[i - 1]) : 0), 0) / 1.75 + 1;
+  }
+
+  private onRound(dt: number): void {
+    if (this.mode !== 'stay') return;
+    if (this.errand) {
+      const { at, done } = this.errand;
+      this.errand = null; this.laden = false; this.pause = 7;
+      this.spot.yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z);
+      done();
+    }
+    this.pause -= dt;
+    if (this.pause > 0 || this.gesture.left > 0) return;
+    const r = this.round!, at = this.stops[this.stops.length - 1];
+    let k = at;
+    while (k === at) k = Math.floor(Math.random() * r.length);
+    this.pause = 5 + Math.random() * 9;
+    this.walkTo(k);
+  }
+
   // ---------------------------------------------------------------- every frame
   /** Move through the day. Cheap; runs for everybody. */
   think(dt: number, f: NpcFrame): void {
     this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
-    if (this.stop < 0) this.warp(f.hour);
+    if (this.stop < 0) { if (this.def.post && !this.employed) return; this.warp(f.hour); }
     if (this.talking) { this.pace = 0; return; }
+    if (this.round) this.onRound(dt);
     const want = this.stopAt(f.hour);
-    const unseen = this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2));
+    const unseen = !this.round && (this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2)));
     if (want !== this.stop && this.mode === 'stay') {
       const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
       // nobody is watching either end: just be there
@@ -267,7 +356,7 @@ export class Npc {
       if (!inWay && this.wait > 0) this.wait = Math.max(0, this.wait - dt * 0.4);
       const want = inWay ? (across > 0 ? -0.75 : 0.75) : 0;
       this.side += (want - this.side) * (1 - Math.exp(-dt * 2.2));
-      this.pace += ((this.def.runs ? 2.7 : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
+      this.pace += ((this.def.runs ? 2.7 : this.errand ? 1.75 : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
     }
     const left = V.length(), move = Math.min(left, this.pace * dt);
     this.yaw = turnTo(this.yaw, dir, 1 - Math.exp(-dt * 7));
@@ -349,6 +438,7 @@ export class Npc {
     if (this.mode === 'walk' && !this.talking) {
       speed = this.pace / (this.def.size ?? 1);
       anim = this.pace > 0.15 ? (this.def.runs ? 'run' : 'walk') : 'idle';
+      if (this.round) held = this.laden ? FULL : EMPTY;
     } else if (this.talking || this.lookAt) {
       const still = this.mode === 'stay';
       held = still ? act.keep ?? NONE : NONE;
@@ -386,11 +476,19 @@ export class Npc {
       ch.slopeSide = (w.groundAt(p.x + c, p.z - s, y) - w.groundAt(p.x - c, p.z + s, y)) / (2 * e);
     } else ch.slopeFwd = ch.slopeSide = 0;
     ch.update(step, anim, speed, 0);
+    if (this.round && held.length && anim !== 'n_serve') this.balance();
     if (this.detail === 2) {
       this.glance(step, f);
       ch.root.updateMatrixWorld(true);
       this.wardrobe.update(this.spot.seat !== undefined && this.mode === 'stay' ? (this.spot.seat - this.pos.y) / (ch.model!.scale.y * (this.def.size ?? 1)) : 0.6);
     } else this.wardrobe.update(0.6);
+  }
+
+  /** The left hand under the tray while the legs walk. */
+  private balance(): void {
+    const ch = this.character, k = ch.model!.scale.y, s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = TRAY[0] * k, fwd = TRAY[2] * k;
+    V.set(this.pos.x + c * side + s * fwd, this.pos.y + (0.95 + TRAY[1]) * k, this.pos.z - s * side + c * fwd);
+    ch.reach('L', V, { stick: W.set(c, 0, -s), knuckles: new THREE.Vector3(s, 0, c), palm: true });
   }
 
   /** Turn the head to whoever is near. */
@@ -426,9 +524,10 @@ export class Npc {
   /** Turn towards the player while they talk (whoever sits or stands at a counter only turns the head). */
   face(dt: number, at: THREE.Vector3): void {
     if (this.act.sit && this.mode === 'stay') return;
-    const yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z), counter = this.mode === 'stay' && (this.actId === 'shop' || this.actId === 'grill');
+    const yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z), counter = this.mode === 'stay' && (this.actId === 'shop' || this.actId === 'grill' || this.actId === 'bar' || this.actId === 'cook');
     const limit = counter ? 0.5 : 4, off = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw - this.spot.yaw), Math.cos(yaw - this.spot.yaw)), -limit, limit);
     this.yaw = turnTo(this.yaw, counter ? this.spot.yaw + off : yaw, 1 - Math.exp(-dt * 5));
   }
 }
+const EMPTY: readonly ThingId[] = ['tray'], FULL: readonly ThingId[] = ['trayFull'];
 const NONE: readonly ThingId[] = [], STANDING = ['n_talkA', 'n_talkB'];

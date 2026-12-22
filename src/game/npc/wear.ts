@@ -17,7 +17,7 @@ type Place =
   /** in a closed fist: the model's +Y comes out on the thumb's side, its +Z points the way the knuckles do */
   | { on: 'fistR' | 'fistL'; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean }
   /** lying on the open left palm */
-  | { on: 'palmL' }
+  | { on: 'palmL'; /** kept upright whatever the hand does */ level?: boolean }
   /** through both fists: `low` is the hand at the model's origin, +Y runs towards the other one */
   | { on: 'both'; low: 'l' | 'r'; roll?: number }
   /** on both open hands, like a book */
@@ -52,6 +52,14 @@ export const THINGS = {
   wateringCan: { model: 'wateringCan', place: { on: 'fistR', level: true } },
   netNeedle: { model: 'netNeedle', place: { on: 'fistR', turn: [Math.PI / 2, 0, 0] }, small: true },
   netLap: { model: 'netLap', place: { on: 'lap' } },
+  toque: { model: 'toque', place: { on: 'head', at: [0, 0.02, -0.012], tilt: 0.1 } },
+  bowTie: { model: 'bowTie', place: { on: 'neck', at: [0, 0.022, 0.012] }, small: true },
+  tray: { model: 'tray', place: { on: 'palmL', level: true } },
+  trayFull: { model: 'trayFull', place: { on: 'palmL', level: true } },
+  stemGlass: { model: 'stemGlass', place: { on: 'fistL' }, small: true },
+  glassCloth: { model: 'glassCloth', place: { on: 'fistR' }, small: true },
+  shaker: { model: 'shaker', place: { on: 'both', low: 'r' }, small: true },
+  turner: { model: 'turner', place: { on: 'fistR', turn: [Math.PI / 2 + 0.35, 0, 0] }, small: true },
   book: { model: 'book', place: { on: 'open' }, small: true },
   binoculars: { model: 'binoculars', place: { on: 'head', at: [0, -0.03, 0.118] }, small: true },
   camera: { model: 'camera', place: { on: 'head', at: [0, -0.03, 0.15] }, small: true },
@@ -167,7 +175,7 @@ export class Wardrobe {
     let fresh = false;
     for (const w of this.things.values()) {
       const p = w.place;
-      if (!w.obj.visible || (p.on !== 'both' && p.on !== 'open' && p.on !== 'lap' && !(p.on === 'fistR' && p.level))) continue;
+      if (!w.obj.visible || (p.on !== 'both' && p.on !== 'open' && p.on !== 'lap' && !((p.on === 'fistR' || p.on === 'palmL') && p.level))) continue;
       if (!fresh) { model.updateWorldMatrix(true, true); fresh = true; }
       const inv = M2.copy(model.matrixWorld).invert();
       const grip = (s: 'l' | 'r', out: THREE.Vector3) => out.copy(fit.hands[s].grip).applyMatrix4(this.who.bone('hand_' + s)!.matrixWorld).applyMatrix4(inv);
@@ -188,6 +196,12 @@ export class Wardrobe {
         w.obj.matrix.makeBasis(X, Y, Z).setPosition(A.addScaledVector(Y, 0.02).addScaledVector(Z, 0.05));
       } else if (p.on === 'lap') {
         w.obj.matrix.makeTranslation(0, seatTop, -0.33 + 0.02);
+      } else if (p.on === 'palmL') {            // stands on the hand
+        const h = fit.hands.l, hand = this.who.bone('hand_l')!;
+        A.copy(h.fingers).multiplyScalar(0.085).addScaledVector(h.palm, 0.022).applyMatrix4(hand.matrixWorld);
+        A.y += 0.024;
+        Q.setFromEuler(new THREE.Euler(0, this.who.root.rotation.y, 0));
+        w.obj.matrix.compose(A, Q, S.setScalar(1)).premultiply(M.copy(hand.matrixWorld).invert());
       } else if (p.on === 'fistR') {            // hangs from the fist, always upright
         const hand = this.who.bone('hand_r')!;
         A.copy(fit.hands.r.grip).applyMatrix4(hand.matrixWorld);
@@ -206,5 +220,6 @@ export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; day: { do
     const act: Act = ACTS[s.do];
     for (const id of [...(act.keep ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });
   }
+  if (p.day.some((s) => s.do === 'serve')) out.push({ id: 'trayFull' });
   return out;
 }

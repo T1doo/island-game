@@ -11,6 +11,8 @@ import type { BodyPose, Foot, Hips, Key, Limb, PoseRig, V3 } from './poses';
 
 /** Where the ukulele sits on the chest of a body in its rest pose: middle of the sound box, and the way its neck points. */
 export const UKE = { at: [-0.07, 1.1, 0.205] as V3, neck: [0.93, 0.33, 0.12] as V3 };
+/** Where the hand under a tray is: to the left, above the hips, in front. */
+export const TRAY: V3 = [0.24, 0.2, 0.3];
 /** Height of the shop counters the sellers lean on, for a body in its own (unscaled) size. */
 const COUNTER = 1.05;
 
@@ -146,6 +148,36 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     L: { at: [0.27, H + 0.12 + ly, 0.33], bend: [0.85, -0.5, -0.2], end: [-0.45, 0.0, 0.9], palm: [-0.4, -0.7, 0], grip: 0.85 },
   });
   clip('n_grill', [[0, grill(-0.2, 0, 0, 0)], [0.35, grill(-0.18, 0.06, 0.4, 0.08)], [0.7, grill(-0.16, 0.0, 0.9, -0.02)], [1.05, grill(-0.1, 0.0, 0.2, 0.08)], [1.4, grill(-0.02, 0.06, 0.4, -0.02)], [1.75, grill(0, 0.0, 0.9, 0.08)], [2.1, grill(-0.08, 0.05, 0.2, -0.02)], [2.45, grill(-0.16, 0.03, 0.0, 0.08)], [2.8, grill(-0.2, 0, 0, 0)]]);
+
+  // ------------------------------------------------------------------ in the restaurant
+  // behind the bar: turning a glass in the cloth, holding it to the light
+  const polish = (a: number, up = 0): Body => ({
+    hips: { roll: 0.015, x: 0.01 }, spine: [0.06 - 0.06 * up, 0.04 * up, 0], head: [0.2 - 0.32 * up, 0.08 * up, 0.03],
+    L: { at: [0.07, H + 0.2 + 0.26 * up, 0.28 + 0.04 * up], bend: [0.8, -0.6, -0.2], end: [-0.55, 0.1, 0.8], palm: [-0.8, 0, -0.5], grip: 0.8 },
+    R: { at: [-0.0 + 0.022 * Math.cos(a) - 0.1 * up, H + 0.285 + 0.018 * Math.sin(a) - 0.06 * up, 0.3 + 0.018 * Math.sin(a)], bend: [-0.85, -0.5, -0.2], end: [0.7, 0.05, 0.65], palm: [0.7, 0, -0.6], grip: 0.6 },
+  });
+  clip('n_polish', [...Array.from({ length: 13 }, (_, i): [number, Body] => [i * 0.3, polish(i * Math.PI / 2)]), [4.5, polish(0, 1)], [5.9, polish(0.6, 1)], [6.6, polish(0)]]);
+  // the shaker beside the ear
+  const shake = (k: number, y: number): Body => ({
+    hips: { yaw: -0.08, dy: -0.01 * k }, spine: [-0.02, -0.14, 0.02 * k], head: [0.02, 0.2, 0.04],
+    R: { at: [-0.17 - 0.03 * k, H + 0.44 + y, 0.25 + 0.075 * k], bend: [-1, -0.45, 0], end: [0.6, 0.35, 0.7], palm: [0.6, 0, -0.7], grip: 0.72 },
+    L: { at: [-0.06 - 0.03 * k, H + 0.53 + y, 0.29 + 0.075 * k], bend: [0.8, -0.8, 0.1], end: [-0.75, 0.2, 0.6], palm: [-0.5, -0.3, -0.8], grip: 0.65 },
+  });
+  clip('n_shake', Array.from({ length: 9 }, (_, i): [number, Body] => [i * 0.12, shake(i % 2 ? 1 : -1, i % 4 === 1 ? 0.03 : 0)]));
+  // tossing what is in the wok
+  const wok = (rx: number, rz: number, ry: number): Body => ({
+    hips: { z: -0.05, pitch: 0.05 }, l: { x: 0.03 }, r: { x: -0.03 }, spine: [0.13, 0.05, 0], head: [0.26, 0, 0],
+    R: { at: [rx, H + 0.2 + ry, rz], bend: [-0.85, -0.4, -0.3], end: [0.15, -0.5, 0.85], palm: [0.8, -0.3, 0], grip: 0.85 },
+    L: { at: [0.24, H + 0.1, 0.32], bend: [0.85, -0.5, -0.2], end: [-0.2, -0.2, 0.95], palm: [0, -1, 0], grip: 0.6 },
+  });
+  clip('n_wok', [[0, wok(-0.2, 0.34, 0)], [0.35, wok(-0.1, 0.42, -0.02)], [0.7, wok(0.0, 0.4, 0.05)], [1.0, wok(-0.06, 0.32, 0.02)], [1.35, wok(-0.18, 0.4, -0.02)], [1.7, wok(-0.1, 0.44, 0.07)], [2.1, wok(-0.2, 0.34, 0)]]);
+  // a tray on the left hand, the other arm behind the back
+  const serve = (k: number, look = 0): Body => ({
+    hips: { x: 0.01 * k, roll: 0.008 * k }, spine: [-0.02, look * 0.15, 0], head: [0.03, look, 0],
+    L: { at: [TRAY[0], H + TRAY[1] + 0.004 * k, TRAY[2]], bend: [0.55, -1, -0.3], end: [0, 0.05, 1], palm: [0, 1, 0], grip: 0.04 },
+    R: { at: [-0.02, H + 0.04, -0.2], bend: [-0.9, -0.1, -0.5], end: [0.8, -0.6, -0.05], palm: [0, 0, -1], grip: 0.4 },
+  });
+  clip('n_serve', [[0, serve(0)], [2, serve(1, 0.12)], [4, serve(0, 0.3)], [6, serve(-1, 0.1)], [8, serve(0, -0.28)], [10, serve(1, -0.1)], [11.6, serve(0)]]);
 
   // ------------------------------------------------------------------ sweeping: the broom runs from the upper (left) hand through the lower (right) one to the ground
   const sweep = (s: number, up: number): Body => {

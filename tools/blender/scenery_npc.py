@@ -516,9 +516,97 @@ def tools(emit):
     emit('sandToys', 'solid', 0, s, **SOFT)
 
 
+def service(emit):
+    """What the people of the restaurant wear and carry."""
+    # chef's hat: a pleated band and a full, softly folded crown
+    m = MB()
+    n = 72
+    prof = [(0.0985, -0.006), (0.1, 0.0), (0.1, 0.055), (0.1005, 0.062), (0.112, 0.082), (0.13, 0.115), (0.135, 0.15), (0.122, 0.178), (0.085, 0.193), (0.04, 0.196), (0.004, 0.194)]
+    rows = []
+    for k, (r, y) in enumerate(prof):
+        full = max(0.0, min(1.0, (y - 0.055) / 0.06)) * min(1.0, r / 0.09)
+        row = []
+        for i in range(n):
+            a = math.tau * i / n
+            fold = math.sin(a * 18) * 0.0052 * full + math.sin(a * 5 + 1.3) * 0.004 * full
+            pleat = 0.9 + 0.1 * (0.5 + 0.5 * math.sin(a * 18))
+            c = shade(hexc('#fbfaf6'), 0.97 if k < 4 else pleat)
+            row.append(m.add(v3(math.sin(a) * (r + fold) * 0.93, y + 0.03 + 0.006 * full * math.sin(a * 3 + 0.6), math.cos(a) * (r + fold) * 1.12), norm(v3(math.sin(a), 0.25 if k < 7 else 1.4, math.cos(a))), c))
+        rows.append(row)
+    for k in range(len(prof) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            m.quad(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i])
+    emit('toque', 'paint', 0, _two_sided(m))
+
+    # bow tie: two gathered wings and the knot, on its band
+    m = MB()
+    for sx in (-1, 1):
+        for back in (False, True):
+            def wing(u, v, sx=sx, back=back):
+                w = 0.0085 + 0.0165 * u ** 0.8
+                puff = 0.009 * math.sin(math.pi * min(1, u * 1.05)) * math.cos((v - 0.5) * math.pi) + 0.0016 * math.sin(v * math.pi * 5) * (1 - u)
+                return v3(sx * (0.007 + 0.048 * u), (v - 0.5) * 2 * w, 0.014 + (-puff if back else puff))
+            sheet(m, wing, 10, 10, lambda u, v: shade(WHITE, 0.8 + 0.2 * u), flip=(sx < 0) != back)
+    sphere(m, v3(0, 0, 0.016), 0.0105, WHITE, 12, squash=(0.85, 1.05, 0.75))
+    emit('bowTie', 'paint', 0, m, **SOFT)
+
+    # round tray, origin under its middle: a rolled rim and a folded napkin; the full one has a covered dish and two drinks
+    def tray(m):
+        lathe(m, [(0.001, 0.0), (0.15, 0.0), (0.166, 0.006), (0.176, 0.019), (0.1785, 0.0195), (0.178, 0.016), (0.168, 0.003), (0.152, -0.004), (0.001, -0.004)][::-1], 48, shade(STEEL, 1.12))
+        torus(m, (0, 0.0195, 0), 0.1772, 0.0022, shade(STEEL, 1.25), 48, 6)
+        torus(m, (0, 0.0006, 0), 0.118, 0.0012, shade(STEEL, 0.86), 48, 4)
+    m = MB()
+    tray(m)
+    for k in range(3):
+        box(m, v3(0.045, 0.004 + 0.005 * k, -0.02), (0.05 - 0.002 * k, 0.0023, 0.036 - 0.0015 * k), shade(LINEN, 1.0 - 0.04 * (k % 2)))
+    emit('tray', 'solid', 0, m, **SOFT)
+    m = MB()
+    tray(m)
+    lathe(m, [(0.001, 0.003), (0.088, 0.003), (0.098, 0.011), (0.09, 0.0125)], 40, hexc('#f7f4ec'), at=(-0.045, 0, 0.02))
+    dome = [(0.083 * math.cos(a), 0.0125 + 0.07 * math.sin(a)) for a in [math.pi / 2 * i / 12 for i in range(13)]]
+    lathe(m, [(0.086, 0.0105)] + [(max(r, 0.001), y) for r, y in dome], 40, shade(STEEL, 1.22), at=(-0.045, 0, 0.02))
+    sphere(m, v3(-0.045, 0.09, 0.02), 0.0095, hexc('#d9b45a'), 12)
+    for (x, z, col) in ((0.092, 0.05, hexc('#f0913a')), (0.098, -0.045, hexc('#5fb8c9'))):
+        lathe(m, [(0.001, 0.003), (0.022, 0.003), (0.0235, 0.006), (0.027, 0.088), (0.0275, 0.096), (0.0255, 0.096), (0.0248, 0.084), (0.001, 0.083)], 24, col, at=(x, 0, z))
+        tube(m, [v3(x + 0.004, 0.03, z), v3(x + 0.014, 0.1, z + 0.004), v3(x + 0.019, 0.135, z + 0.006)], [0.0024] * 3, 7, [WHITE, RED, WHITE], [(0, 0)] * 3)
+        lathe(m, [(0.001, -0.002), (0.017, -0.002), (0.0185, 0.0), (0.017, 0.002), (0.001, 0.002)], 18, YELLOW, M=rot_x(math.pi / 2), at=(x - 0.022, 0.097, z))
+    emit('trayFull', 'solid', 0, m, **SOFT)
+
+    # a stemmed glass being polished (in the fist by its stem) and the cloth
+    m = MB()
+    glass = hexc('#dcebee')
+    lathe(m, [(0.001, -0.062), (0.034, -0.062), (0.035, -0.059), (0.008, -0.054), (0.0042, -0.045), (0.004, 0.018), (0.009, 0.026), (0.03, 0.044), (0.038, 0.07), (0.037, 0.1), (0.033, 0.122), (0.0318, 0.122), (0.0355, 0.1), (0.0365, 0.07), (0.028, 0.046), (0.001, 0.034)], 32, glass)
+    emit('stemGlass', 'solid', 0, m, **SOFT)
+    m = MB()
+    for back in (False, True):
+        def cloth(u, v, back=back):
+            a = (u - 0.5) * 3.0
+            r = 0.034 + 0.03 * v + 0.006 * math.sin(u * 19) * v
+            return v3(math.sin(a) * r, 0.045 - 0.15 * v + 0.01 * math.sin(u * 11), math.cos(a) * r - 0.018 - (0.0018 if back else 0))
+        sheet(m, cloth, 34, 12, lambda u, v: shade(LINEN, 0.94 + 0.06 * math.sin(u * 19)) if abs(v - 0.86) > 0.035 else TEAL, flip=back)
+    emit('glassCloth', 'paint', 0, m, **SOFT)
+
+    # cocktail shaker, held in both hands: the origin at the lower hand
+    m = MB()
+    lathe(m, [(0.001, -0.07), (0.029, -0.07), (0.031, -0.066), (0.0405, 0.062), (0.0415, 0.066), (0.0405, 0.07), (0.036, 0.098), (0.025, 0.118), (0.0215, 0.122), (0.0215, 0.146), (0.018, 0.153), (0.001, 0.155)], 36, shade(STEEL, 1.2))
+    for y in (0.066, 0.121):
+        torus(m, (0, y, 0), 0.0408 if y < 0.1 else 0.0222, 0.0014, shade(STEEL, 0.85), 32, 5)
+    emit('shaker', 'solid', 0, m, **SOFT)
+
+    # wok turner in the cook's fist: +Y along the handle towards the blade
+    m = MB()
+    tube(m, [v3(0, -0.075, 0), v3(0, 0.0, 0), v3(0, 0.075, 0)], [0.0105, 0.0125, 0.0095], 12, [WOOD_DARK, WOOD, WOOD_DARK], [(0, 0)] * 3)
+    tube(m, [v3(0, 0.07, 0), v3(0, 0.2, 0.004), v3(0, 0.27, 0.02)], [0.0046, 0.0042, 0.0055], 9, [STEEL] * 3, [(0, 0)] * 3)
+    for back in (False, True):
+        sheet(m, lambda u, v, b=back: v3((u - 0.5) * (0.066 + 0.024 * v), 0.262 + 0.085 * v, 0.02 + 0.016 * v + 0.012 * (2 * u - 1) ** 2 - (0.0022 if b else 0)), 10, 6, lambda u, v: shade(STEEL, 1.08), flip=back)
+    emit('turner', 'solid', 0, m, **SOFT)
+
+
 def build_npc(emit):
     hats(emit)
     neckwear(emit)
     ukulele(emit)
     easel(emit)
     tools(emit)
+    service(emit)
