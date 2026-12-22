@@ -43,7 +43,11 @@ export const RIDGE: [number, number][] = [[47.2, -153.2], [47.8, -156], [49.4, -
 /** How many points of the baked summit trail are used before the approach takes over. */
 const SUMMIT_PTS = 77;
 /** Where the baked trail climbs straight over a knoll, walk round it instead: [first point replaced, last point replaced, detour]. */
-export const DETOURS: [number, number, [number, number][]][] = [[52, 54, [[88, -314], [96, -315.5], [103, -315], [107.5, -311], [108, -304.5]]]];
+export const DETOURS: [number, number, [number, number][]][] = [
+  // round the corner of the hillside villa's pool garden
+  [3, 4, [[-69.6, -68.4], [-72.2, -73.5], [-73.6, -79]]],
+  [52, 54, [[88, -314], [96, -315.5], [103, -315], [107.5, -311], [108, -304.5]]],
+];
 
 function catmull(p: [number, number][], spacing: number): [number, number][] {
   const out: [number, number][] = [];
