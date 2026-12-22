@@ -46,6 +46,16 @@ class Clods {
   }
 }
 
+/** On one's knees, both hands pat and heap (or dig) in turn in the sand in front. `w` fades it. */
+export function pawing(pl: Player, time: number, w: number): void {
+  const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), lx = Math.cos(pl.yaw), lz = -Math.sin(pl.yaw), y = pl.pos.y;
+  for (const [side, sg, ph] of [['L', 1, 0], ['R', -1, Math.PI]] as const) {
+    const beat = Math.sin(time * 7 + ph), out = 0.42 + 0.06 * beat;
+    T.set(pl.pos.x + fx * out + lx * sg * 0.17, y + 0.24 + 0.1 * Math.max(0, beat), pl.pos.z + fz * out + lz * sg * 0.17);
+    pl.character.reach(side, T, { palm: true, weight: w * 0.9 });
+  }
+}
+
 const STAGES = ['castleA', 'castleB', 'castleC', 'castleD'];
 const DOING = ['堆沙堡：挖护城河', '接着堆：城墙和角楼', '接着堆：主堡和尖塔', '接着堆：插旗、贴贝壳'];
 const DONE = ['护城河挖好了，再来砌城墙', '城墙立起来了，中间还缺一座主堡', '主堡完工，就差装饰了', '沙堡建成！这是全沙滩最气派的一座'];
@@ -115,13 +125,8 @@ export class Castles implements BeachToy {
     st.t += dt;
     { const k = smooth(0.4, WORK - 0.3, st.t); this.draw(i, st.stage, st.stage === 0 ? 0.4 + 0.6 * k : k); }      // (the bucket comes with the first part)
     // both hands pat and heap in turn
-    const yaw = pl.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw), w = smooth(0, 0.4, st.t) * (1 - smooth(WORK - 0.35, WORK, st.t));
-    const y = pl.pos.y;
-    for (const [side, sg, ph] of [['L', 1, 0], ['R', -1, Math.PI]] as const) {
-      const beat = Math.sin(time * 7 + ph), out = 0.42 + 0.06 * beat;
-      T.set(pl.pos.x + fx * out + lx * sg * 0.17, y + 0.24 + 0.1 * Math.max(0, beat), pl.pos.z + fz * out + lz * sg * 0.17);
-      pl.character.reach(side, T, { palm: true, weight: w * 0.9 });
-    }
+    pawing(pl, time, smooth(0, 0.4, st.t) * (1 - smooth(WORK - 0.35, WORK, st.t)));
+    const y = pl.pos.y, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
     this.pat -= dt;
     if (this.pat <= 0 && st.t < WORK - 0.4) {
       this.pat = 0.45;
@@ -240,13 +245,19 @@ export class Digs implements BeachToy {
     // ---- something hard
     this.stop();
     this.state[i].empty = FRESH; this.draw(i, 1);
+    pl.endPose(); ch.root.rotation.x = 0;
+    this.unearth(s.x, s.y, s.z);
+  }
+
+  /** Something comes up out of the sand here and goes into the pocket. */
+  unearth(x: number, y: number, z: number): void {
+    const pl = this.ctx.player;
     let r = this.rnd() * FINDS.reduce((a, f) => a + f.weight, 0);
     const find = FINDS.find((f) => (r -= f.weight) < 0) ?? FINDS[0];
     for (const g of this.finds.values()) g.visible = false;
-    this.up = { find, t: 0, x: s.x, y: s.y, z: s.z };
-    pl.endPose(); ch.root.rotation.x = 0;
+    this.up = { find, t: 0, x, y, z };
     const st = this.ctx.store, count = st.add(`dig.${find.id}`), kinds = st.entries('dig.').length;
-    this.ctx.synth.ding(s.x, s.y + 0.5, s.z, find.id === 'boot' ? 0.6 : 1.5, 0.9);
+    this.ctx.synth.ding(x, y + 0.5, z, find.id === 'boot' ? 0.6 : 1.5, 0.9);
     this.ctx.notify(find.id === 'bottle' ? LETTERS[this.letters++ % LETTERS.length] : `挖到了${find.name}${count > 1 ? ` · 第 ${count} 次` : ` · 沙滩宝贝 ${kinds} / ${FINDS.length} 种`}`);
     if (count === 1 && kinds === FINDS.length) { this.ctx.audio.play('chime', { volume: 0.7 }); pl.startPose('cheer', { duration: 2 }); }
   }

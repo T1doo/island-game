@@ -12,9 +12,11 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { drawInSteps } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -44,6 +46,8 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
+import { applyBay, Bay } from '../world/Bay';
+import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
@@ -177,7 +181,7 @@ export class Game {
   private viewShift = 0;
   private aimShift = 0;
   /** where the camera is being swung round to (a game that needs aiming has begun), until it is there or the player looks around */
-  private faceTo: number | null = null;
+  private faceTo: number | null = null; private facePitch: number | null = null;
   private focus = new THREE.Vector3();
   private adaptive = true;
   private baseTimeScale = 1;
@@ -206,7 +210,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -219,9 +223,11 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
+    applySummit(assets);         // thin needles of rock are worn off the mountain
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -242,6 +248,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
+    const bay = new Bay(this.world, this.beaches, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -250,7 +257,7 @@ export class Game {
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
-    this.water = new Waterworks(this.world, assets);
+    this.water = new Waterworks(this.world, assets, this.cave.field);
     this.props = new Props(this.world, assets);
     const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
     this.scene.add(scenery.group);
@@ -267,9 +274,10 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
+    bay.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()], this.landmarks.surfaceAt);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -321,6 +329,11 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
+      const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
+      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
+      this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
+    }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
@@ -445,7 +458,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -488,8 +501,9 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw) => { this.faceTo = yaw + Math.PI; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch) => { this.faceTo = yaw + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, persist: !params.has('fresh'),
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.play.piano.attach(this.villas, this.interact);
@@ -504,18 +518,20 @@ export class Game {
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
-        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
+        hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
+      this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
-      let hadMouse = false;
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.interact.bag, happened: (what) => this.play.store.get(what), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
-        release: () => { hadMouse = !!document.pointerLockElement; if (hadMouse) document.exitPointerLock(); },
-        capture: () => { if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+        release: this.freeMouse, capture: this.takeMouse,
       });
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
@@ -834,6 +850,13 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** The lamps along the trails shine on people, animals, boats and loose things as well; the villas have their own light baked in. Before anything is drawn. */
+  lightUp(): void {
+    const indoors = new Set<THREE.Object3D>();
+    this.villas.group.traverse((o) => { indoors.add(o); });
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !indoors.has(o)) for (const x of Array.isArray(m) ? m : [m]) takeLampLight(x); });
+  }
+
   /** What has to happen around the drawing of the shadow map. */
   private wrapShadowMap(): void {
     const sm = this.renderer.shadowMap, draw = sm.render;
@@ -849,19 +872,20 @@ export class Game {
   }
 
   /**
-   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * Draw everything there is once, in small steps (render/prewarm.ts), so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
    * the first time something appears: a tool, an effect, a building on the far side of the island.
    * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
-  prewarm(): void {
+  async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
     for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
+    this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
     undo.push(this.fauna.warm());
@@ -880,30 +904,60 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     for (const t of this.grass.mesh.children) t.visible = true;
-    try {
-      this.post.warm();
-      this.post.render(0);
-      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
-      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
-      // shadow caster is drawn once more with each side.
-      const casters = new Set<THREE.Material>();
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material;
-        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
-      });
-      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
-      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
-      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
-        for (const m of casters) m.shadowSide = side;
-        this.post.render(0);
-      }
-    } finally { for (const fn of undo) fn(); }
+    this.post.warm();
+    try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
+    finally { for (const fn of undo) fn(); }
   }
+
+  /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
+  private snapshot(): void {
+    const own = this.pixelRatio, el = this.renderer.domElement;
+    const want = Math.min(3, Math.max(own, 1000 / Math.max(1, el.clientHeight || window.innerHeight)));
+    if (want > own * 1.1) { this.pixelRatio = want; this.resize(); }
+    this.post.render(0);
+    this.play.lookout!.take(el);
+    void this.photo.keep(el);
+    if (this.pixelRatio !== own) { this.pixelRatio = own; this.resize(); this.post.render(0); }
+  }
+
+  /** Let go of the mouse for a panel with things to click, and take it back when the panel closes. */
+  private hadMouse = false;
+  private freeMouse = (): void => { this.hadMouse = !!document.pointerLockElement; if (this.hadMouse) document.exitPointerLock(); };
+  private takeMouse = (): void => { if (this.hadMouse && !this.touch.active) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
   /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
   warm(obj: THREE.Object3D): Promise<void> {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
+
+  /**
+   * The player alone, as they are at this moment, seen from a little way off: `turn` beside the way they face, `metres` high.
+   * Drawn by the scene's own lights and programs (a layer of its own leaves everything else out), so nothing is compiled for it.
+   */
+  readonly likeness = async (turn: number, w: number, h: number, metres: number): Promise<Uint8Array> => {
+    const r = this.renderer, p = this.player, body = p.character, L = 29, far = 9, yaw = p.yaw + turn, on: THREE.Object3D[] = [];
+    this.shot ??= new THREE.WebGLRenderTarget(w, h);
+    const target = this.shot, cam = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(metres / 2 / far)), w / h, 1, 20);
+    cam.position.set(p.pos.x + Math.sin(yaw) * far, p.pos.y + metres * 0.46 + 0.7, p.pos.z + Math.cos(yaw) * far);
+    cam.lookAt(p.pos.x, p.pos.y + metres * 0.46, p.pos.z);
+    cam.updateMatrixWorld(); cam.layers.set(L);
+    this.scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(L); on.push(o); } });
+    body.root.traverse((o) => { if (o.layers.isEnabled(0)) { o.layers.enable(L); on.push(o); } });
+    const headless = body.headless, shown = body.root.visible, shadows = r.shadowMap.autoUpdate, clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), back = this.scene.background;
+    body.headless = false; body.root.visible = true; r.shadowMap.autoUpdate = false; this.scene.background = null;
+    try {
+      r.setRenderTarget(target); r.setClearColor(0, 0); r.clear();
+      r.render(this.scene, cam);
+    } finally {
+      r.setRenderTarget(null); r.setClearColor(clear, alpha);
+      body.headless = headless; body.root.visible = shown; r.shadowMap.autoUpdate = shadows; this.scene.background = back;
+      for (const o of on) o.layers.disable(L);
+    }
+    const px = new Uint8Array(w * h * 4);
+    await r.readRenderTargetPixelsAsync(target, 0, 0, w, h, px);
+    return px;
+  };
+  private shot: THREE.WebGLRenderTarget | null = null;
 
   /** What the player's body notices: water, fire, height, a view (see Moods). */
   private feel(dt: number, free: boolean): void {
@@ -926,10 +980,10 @@ export class Game {
     this.photo.prepare();
     this.journal.update(dt);
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen;
+    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen || !!this.play.lookout?.open;
     if (this.photo.isOpen) { if (!covered) this.photo.control(input); } else if (!covered && input.hit('KeyO')) { if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); }
     // while a picture is composed the island goes on, but the keys are the camera's
     const paused = covered || this.photo.isOpen;
@@ -949,7 +1003,7 @@ export class Game {
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.parlour.busy ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
@@ -961,7 +1015,7 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused || this.play.gomoku.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
@@ -970,12 +1024,15 @@ export class Game {
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
     this.player.touch.bow(dt);
-    if (!this.parlour.busy) this.first.arms(dt);
+    // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
+    const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
+    if (!seen && !this.parlour.busy) this.first.arms(dt);
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
@@ -994,23 +1051,26 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
-    this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     if (this.faceTo !== null) {
       const turn = Math.atan2(Math.sin(this.faceTo - this.rig.yaw), Math.cos(this.faceTo - this.rig.yaw));
       this.rig.yaw += turn * (1 - Math.exp(-dt * 5));
-      if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
+      const tip = this.facePitch === null ? 0 : this.facePitch - this.rig.pitch;
+      this.rig.pitch += tip * (1 - Math.exp(-dt * 5));
+      if (Math.abs(turn) + Math.abs(tip) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     if (this.first.on) this.tableCam.reset(this.dining.meal);
-    else if (!paused && !this.play.gomoku.busy && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
-    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
+    else if (!paused && !this.play.gomoku.busy && !posing && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
+    if (this.first.on && !this.first.switching && !this.parlour.filming) this.player.character.headless = !seen;
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -1018,7 +1078,7 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
-    if (!this.portrait) this.play.gomoku.view(this.camera);
+    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
@@ -1031,7 +1091,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom(this.first.on || this.parlour.filming || this.photo.isOpen, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom((this.first.on && !seen) || this.parlour.filming || this.photo.isOpen, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -1048,7 +1108,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
@@ -1084,6 +1144,7 @@ export class Game {
       pass.drawing = true;
       try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
+    if (this.play.lookout?.due) this.snapshot();
 
     if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
   }

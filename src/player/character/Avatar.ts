@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { takeLampLight } from '../../render/lamps';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { image, tex, type BodyAsset, type BodyMeta } from './assets';
 import { Face } from './face';
@@ -189,9 +190,15 @@ export class Avatar {
     else if (slot === 'Strap') m = std({ roughness: 0.8, normalMap: tex('rib_n.webp', false, 2) });
     else m = std({ color: 0x888888 });
     m.name = slot + ':' + part;
+    takeLampLight(m);
     this.mats.set(key, m);
     return m;
   }
+
+  /** The meshes of one part (a hat, a pair of glasses), whether it is worn or not. */
+  meshesOf(name: string): THREE.SkinnedMesh[] { return this.partMeshes(name); }
+  /** The skin, for its skeleton. */
+  get skinMesh(): THREE.SkinnedMesh { return this.body; }
 
   private partMeshes(name: string): THREE.SkinnedMesh[] { const p = this.parts.get(name); return !p ? [] : (p as THREE.SkinnedMesh).isSkinnedMesh ? [p as THREE.SkinnedMesh] : (p.children as THREE.SkinnedMesh[]); }
   private show(name: string, on: boolean): void { const p = this.parts.get(name); if (p) p.visible = on; }

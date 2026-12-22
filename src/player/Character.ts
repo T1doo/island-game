@@ -5,6 +5,7 @@ import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './
 import { eyesOf, mouthOf, type Mood } from './character/face';
 import { FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
+import { looseFind, looseHat, type LooseHat } from './character/looseHat';
 import { loadLook, normalizeLook, type Look } from './character/looks';
 
 export type { Anim } from './character/Animator';
@@ -89,6 +90,8 @@ export class Character {
   private wants = '';
   /** Keep still in the middle of the movement, as for a photo. The face and what the wind moves go on. */
   hold = false;
+  /** In the middle of a stretch, a yawn or the like? */
+  get stirring(): boolean { return !!this.animator?.stirring; }
   /** First person: the head is not drawn (its shadow is). */
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
@@ -116,9 +119,31 @@ export class Character {
     return this.ready;
   }
 
+  /** The hat is somewhere else for now (in the sand, on the way): the head stays bare. */
+  hatOff = false;
+  /** It is just leaving the head or coming down on it: the hair lies flat, as under it. */
+  hatNear = false;
+  /** The hat that is worn, or would be if it had not been taken off: its name, or ''. */
+  get hatName(): string {
+    if (this.look.hat !== 'none') return this.look.hat;
+    let name = '';
+    for (const a of this.attached) if (a.where === 'head') a.obj.traverse((o) => { if (o.userData.hat && o.visible) name = o.uuid; });
+    return name;
+  }
+  /** A copy of that hat to put down somewhere (see looseHat.ts), or of the one named; null for a bare head. */
+  copyHat(name = this.hatName, material?: (m: THREE.Material) => THREE.Material): LooseHat | null {
+    const a = this.avatar;
+    if (!a || !name) return null;
+    const meshes = a.meshesOf(name);
+    if (meshes.length) return looseHat(meshes, a.scale, material);
+    let worn: THREE.Object3D | undefined;
+    for (const at of this.attached) worn ??= at.obj.getObjectByProperty('uuid', name);
+    return worn ? looseFind(worn, a.skinMesh, a.scale) : null;
+  }
+
   /** Hats come off to lie down: a brim would go through the pillow. */
-  private bare = false;
-  private worn(look: Look): Look { return this.bare ? { ...look, hat: 'none' } : look; }
+  private bare = false; private flat = false;
+  private worn(look: Look): Look { return this.bare ? { ...look, hat: 'none', covered: look.covered || this.flat } : look; }
   private setBare(on: boolean): void {
     this.bare = on;
     if (this.look.hat !== 'none') void this.avatar!.applyLook(this.worn(this.look));
@@ -156,7 +181,7 @@ export class Character {
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
     if (!this.animator || !this.avatar) return;
-    { const lying = anim === 'lie' || anim === 'lounge'; if (lying !== this.bare) this.setBare(lying); }
+    { const off = anim === 'lie' || anim === 'lounge' || this.hatOff; const flat = off && this.hatNear; if (off !== this.bare || flat !== this.flat) { this.flat = flat; this.setBare(off); } }
     // take back last frame's leg corrections first: the mixer only rewrites a bone when its animated value changes,
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
@@ -370,7 +395,7 @@ export class Character {
    * Turn neck and head by this much on top of the frame's animation (radians: to the left, and up), after `update`. For
    * somebody who looks at something in particular: a camera, say.
    */
-  turnHead(yaw: number, pitch: number): void {
+  turnHead(yaw: number, pitch = 0): void {
     const b = this.avatar?.bones, neck = b?.get('neck_01'), head = b?.get('Head');
     if (!neck || !head) return;
     const e = this.root.matrixWorld.elements;

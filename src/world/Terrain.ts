@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampLit } from '../render/lamps';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
@@ -210,9 +211,9 @@ export class Terrain {
         .replace('#include <map_fragment>', /* glsl */ `
           #ifdef CAVE_HOLE
           {
-            // a cave mouth: nothing is drawn where the ground lies inside the passage (a tenth of a metre in)
+            // a cave mouth: nothing is drawn where the ground lies inside the passage (some centimetres in)
             vec3 hq = (vWPos - uHoleOrigin) / uHoleSize;
-            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) {
+            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4785) {
               // Far off, the passage behind the mouth is not drawn: there the opening is filled with its darkness instead
               // of being left open to the sky behind the island. It changes over grain by grain.
               float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -243,7 +244,9 @@ export class Terrain {
           }
 
           // ---- layer weights from the baked splat map
-          float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
+          // (three sizes of noise: with the coarse ones alone every border was a smooth blob, and the slopes looked like camouflage)
+          vec3 grit = texture2D(uNoiseTex, vWPos.xz * 0.71 + vWPos.y * 0.23).rgb;
+          float edgeN = (macro2.g - 0.5) * 0.34 + (fine.r - 0.5) * 0.3 + (grit.g - 0.5) * 0.3 * gNearW;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
           // (under the sea the splat map already says so, with a soft edge)
@@ -253,7 +256,7 @@ export class Terrain {
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
           float wGreen = max(0.0, 1.0 - wSandAll - wDirt - wRock);
           // leaf litter under the canopy, grass in the open
-          float litterF = smoothstep(0.22, 0.6, shadeF + sp.g * 0.9 + (macro2.b - 0.5) * 0.45 + (fine.g - 0.5) * 0.2);
+          float litterF = smoothstep(0.22, 0.6, shadeF + sp.g * 0.9 + (macro2.b - 0.5) * 0.5 + (fine.g - 0.5) * 0.45 + (grit.r - 0.5) * 0.35 * gNearW);
           float wLitter = wGreen * litterF;
           float wGrass = wGreen - wLitter;
           // tidal zone and sea bed use rippled sand
@@ -278,16 +281,27 @@ export class Terrain {
             C[2] *= mix(vec3(1.0, 1.06, 0.8), vec3(0.62, 0.86, 0.62), shadeF) * (0.8 + 0.42 * macro.r);
             C[2] = mix(C[2], C[2] * vec3(1.22, 1.1, 0.7), smoothstep(0.55, 0.8, macro.b) * (1.0 - shadeF) * 0.6);
           }
-          if (W[3] > TH) { layerFlat(L_LITTER, vWPos.xz, 1.9, C[3], Nn[3]); C[3] *= vec3(0.86, 0.9, 0.78) * (0.78 + 0.4 * macro.r); }
+          if (W[3] > TH) { layerFlat(L_LITTER, vWPos.xz, 1.9, C[3], Nn[3]); C[3] *= vec3(0.86, 0.9, 0.78) * (0.78 + 0.4 * macro.r);
+            // seedlings, moss and creepers over the fallen leaves: more of it in patches, and all of it from far away
+            float creep = smoothstep(0.35, 0.62, fine.b * 0.6 + macro2.r * 0.4 + (grit.b - 0.5) * 0.3 * gNearW) * mix(0.72, 0.5, gNearW);
+            C[3] = mix(C[3], vec3(0.075, 0.125, 0.03) * (0.6 + 1.1 * Nn[3].z) * (0.75 + 0.5 * macro.r), creep);
+          }
           if (W[4] > TH) { layerFlat(L_DIRT, vWPos.xz, 3.1, C[4], Nn[4]); C[4] *= mix(vec3(1.18, 1.05, 0.92), vec3(0.8, 0.78, 0.74), shadeF * 0.8); }
           if (W[5] > TH) { layerFlat(L_PEBBLE, vWPos.xz, 2.9, C[5], Nn[5]); C[5] *= vec3(1.05, 1.02, 0.98); }
           if (W[6] > TH) {
             float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
             float h;
-            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
+            // the rock is laid askew by slow noise, or its tile shows as a grid on the big bare faces
+            float strat = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z * 0.6) * 0.0047 + macro.r * 0.1, y * 0.031 + macro2.g * 0.12)).g;
+            // (from a coarse level of the noise: its small details would curl the grain of the stone up close)
+            vec3 askew = (textureLod(uNoiseTex, vWPos.xz * 0.0047, 4.0).rgb - 0.5 + (textureLod(uNoiseTex, vec2(vWPos.x - vWPos.z, y) * 0.0061, 4.0).gbr - 0.5)) * vec3(9.0, 6.0, 9.0) * (1.0 - subE);
+            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos + askew, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
             Nn[6].z = h;
             // warm brown cliffs low down, pale grey towards the summit
             C[6] *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g);
+            // beds of paler and rustier stone, and grey weathering in patches
+            C[6] *= mix(vec3(1.0), mix(vec3(0.74, 0.68, 0.62), vec3(1.2, 1.17, 1.1), smoothstep(0.3, 0.68, strat)), 0.8 * (1.0 - subE));
+            C[6] = mix(C[6], vec3(dot(C[6], vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.03), smoothstep(0.42, 0.66, macro2.g * 0.6 + macro.b * 0.4) * 0.55 * summitF);
             // crevices darker, ledges lighter
             C[6] *= 0.72 + 0.5 * h;
             // moss on flatter rock and in the shade of the lowlands
@@ -306,7 +320,7 @@ export class Terrain {
           // ---- height blend: the layer that sticks up highest wins near transitions
           float ma = 0.0; float S[7];
           for (int i = 0; i < 7; i++) { S[i] = W[i] > TH ? W[i] + Nn[i].z * 0.55 : -1.0; ma = max(ma, S[i]); }
-          ma -= 0.16;
+          ma -= 0.24;
           vec3 albedo = vec3(0.0); vec2 nb = vec2(0.0); float tot = 0.0; float rockB = 0.0; float pebB = 0.0;
           float ROUGH[7]; ROUGH[0] = 0.9; ROUGH[1] = 0.8; ROUGH[2] = 0.86; ROUGH[3] = 0.92; ROUGH[4] = 0.94; ROUGH[5] = 0.78; ROUGH[6] = 0.86;
           float NSTR[7]; NSTR[0] = 0.9; NSTR[1] = 1.1; NSTR[2] = 0.75; NSTR[3] = 1.0; NSTR[4] = 1.0; NSTR[5] = 1.25; NSTR[6] = 0.0;
@@ -361,8 +375,10 @@ export class Terrain {
             vec3 wN = normalize(normalize(vWNormal) + gTerrainN);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
+      lampLit(shader);
     };
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v10-hole' : 'terrain-v10');
+    mat.userData.lampLit = true;
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v13-hole' : 'terrain-v13');
     return mat;
   }
 

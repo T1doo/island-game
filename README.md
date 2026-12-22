@@ -96,7 +96,7 @@
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
 - 电视：在房间里（坐在沙发上也行）按 `E` 打开节目单，用方向键、鼠标或手指选台。
   - **海岛台**是游戏自带的三部短片，不用网络，放着就能在屋里走动。
-  - **直播台**是真的电视台：中文台、国际台和风景台放的是各台在 YouTube 上的官方直播，国内台放的是各台在 B 站的官方直播间（有节目时才开播）。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
+  - **直播台**是真的电视台：排在最前面的是 B 站上的官方直播间：央视（CCTV-13 新闻频道全天都有，其他有节目时才开播）、各地卫视和国家地理的慢直播；后面的中文台、国际台和风景台放的是各台在 YouTube 上的官方直播。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
   - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
@@ -161,12 +161,14 @@
 
 ## 岛上的居民
 
-岛上住着二十二个人：集市的海婶、烤鱼的阿贵、栈桥上钓鱼的陈伯、泻湖边画画的米朵、沙滩上挖隧道的豆豆和小鱼儿……每个人有自己的长相、手艺、口头禅和一天的作息，天亮出门，天黑到篝火边坐坐，然后回屋睡觉。走近了他们会打招呼，熟人之间会互相搭话。
+岛上住着三十二个人：集市的海婶、烤鱼的阿贵、栈桥上钓鱼的陈伯、泻湖边画画的米朵、沙滩上挖隧道的豆豆和小鱼儿……每个人有自己的长相、手艺、口头禅和一天的作息，天亮出门，天黑到篝火边坐坐，然后回屋睡觉。走近了他们会打招呼，熟人之间会互相搭话。用动作轮盘做动作，附近的人会回应：挥手会回礼，后空翻有人鼓掌，跳舞有人跟着跳，击掌时最近的人会走过来和你对上手。
 
 走到面前按 E（手机点「互动」）就能聊天：可以选话题，也可以打字；可以问路（“瀑布怎么走”“大鹏在哪里”），问到的地方能直接标到地图上；摘来的椰子香蕉可以送人。
 
 - 人物和台词：`src/game/npc/cast.ts`；长相和作息：`people.ts`；地点：`Spots.ts`；衣帽和道具：`wear.ts`（模型 `tools/blender/scenery_npc.py`，单独重建用 `python tools/blender/build_scenery.py npc.glb`）。
-- 餐厅里还有四位员工（迎宾、调酒师、主厨、服务员）：站在哪、服务员走哪条线写在 `public/villa/rest.json` 的 `staff` 里，点餐后服务员会端着托盘送到桌边。以后的咖啡馆和酒店在 `people.ts` 里加上 `post` 就能用同一套。
+- 餐厅、咖啡馆和长浪滩酒店都有员工：站在哪、服务员走哪条线写在各自 `public/villa/*.json` 的 `staff` 里，人在 `people.ts` 里用 `post` 对上岗位；点餐后服务员会端着托盘送到桌边。
+- 居民之间的对话在 `chatter.ts`，所有人都可能说的话在 `common.ts`，对玩家动作的回应在 `react.ts`。
+- 配音：`Voices.ts` 播放 `public/audio/voice/` 里事先录好的台词，没有录音的句子只显示文字；录音工具和说明在 `tools/voices/`。
 - 走路：`Nav.ts` 在半米的格子上找路，用的是和玩家脚下一样的地面和碰撞，新盖的东西会自动绕开。
 - 只有近处的几个人画完整模型，远处和影子用 `farModel.ts` 的简化模型。
 - 预览：`npm run dev` 后打开 `/tools/characters/islanders.html`。
@@ -254,6 +256,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
 - 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
+- 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
 - 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
@@ -322,6 +325,8 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```

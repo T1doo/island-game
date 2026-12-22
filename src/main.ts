@@ -48,8 +48,12 @@ async function boot() {
       await game.villas.warm(game.player.pos);        // the nearest villa is drawn in the warm-up pass too
       splash.progress(0.95, '正在预热画面…');
       await new Promise((r) => setTimeout(r, 40));
-      game.step(0.016);           // one ordinary frame first: fog, lights and attachments settle into their playing state
-      game.prewarm();
+      // one ordinary frame first, not drawn yet: fog, lights and attachments settle into their playing state
+      game.villas.hold = true; game.renderEnabled = false;
+      game.step(0.016);
+      game.renderEnabled = true;
+      await game.prewarm((f) => splash.progress(0.95 + 0.05 * f, '正在预热画面…'));
+      game.villas.hold = false;
     }
     game.step(0.016);             // the real first frame
     (window as unknown as { __game: Game }).__game = game;      // for the console and the test scripts, once it is ready

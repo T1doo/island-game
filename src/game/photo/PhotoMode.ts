@@ -57,6 +57,8 @@ const clamp = THREE.MathUtils.clamp, wrap = (a: number): number => Math.atan2(Ma
 const V = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), HEAD = new THREE.Vector3(), E = new THREE.Euler();
 const NOTHING: Mood = {};
 
+const jpeg = (c: HTMLCanvasElement, q: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/jpeg', q));
+
 /**
  * The player's camera. It floats freely about the character (or is held at arm's length for a picture of oneself) while the
  * island goes on around it; the shutter draws the part inside the frame once more at the size of a photo.
@@ -446,7 +448,8 @@ export class PhotoMode {
   shutter(): void {
     if (!this.isOpen) return;
     if (this.taking) { void this.take(); return; }
-    if (this.samplesDue || this.ui.wantsSamples) { this.samplesDue = this.ui.wantsSamples = false; this.sample(); }
+    // with a filter on, a sample takes another two drawings: then only when the tray opens
+    if (this.samplesDue || (this.ui.wantsSamples && this.filter === FILTERS[0])) { this.samplesDue = this.ui.wantsSamples = false; this.sample(); }
   }
 
   /** Small copies of what is in the frame, one for each filter. */
@@ -462,18 +465,12 @@ export class PhotoMode {
   }
 
   private async take(): Promise<void> {
-    const { renderer, post, camera, mobile, album } = this.host, cv = renderer.domElement, w = cv.width, h = cv.height;
-    const full = document.createElement('canvas'), small = document.createElement('canvas');
-    full.width = w; full.height = h;
-    full.getContext('2d')!.drawImage(cv, 0, 0);
+    const { renderer, post, camera, mobile, album } = this.host, { full, small } = this.copy(renderer.domElement), w = full.width, h = full.height;
     this.taking = false; this.height = 0;
     this.host.resize(); this.offset(false); camera.updateMatrixWorld();
     post.lens.part = 1; post.lens.samples = mobile ? 44 : 84;
     post.render(0);                      // the window shows a whole picture again before the browser gets to look
     this.host.sound('shutter');
-    const kt = SMALL / Math.max(w, h);
-    small.width = Math.round(w * kt); small.height = Math.round(h * kt);
-    { const g = small.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, small.width, small.height); }
     this.ui.flash(small);
     const at = Date.now(), here = camera.position, spot = this.shown ? this.host.player.pos : here;
     const who = this.around.filter((s) => s.kind !== 'me' && this.inFrame(s.head, 0.98) && s.head.distanceTo(here) < 15 && this.clearTo(s.head, 0.6)).map((s) => ({ id: s.id, name: s.name }));
@@ -481,14 +478,30 @@ export class PhotoMode {
       id: `p${at.toString(36)}`, at, w, h, hour: this.host.hour(), ...this.host.where(spot.x, spot.z), x: Math.round(spot.x), z: Math.round(spot.z),
       weather: this.host.weather(), filter: this.filter.id, selfie: this.selfie || undefined, who: who.filter((s, i) => who.findIndex((o) => o.id === s.id) === i),
     };
-    const blob = (c: HTMLCanvasElement, q: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/jpeg', q));
     try {
-      const photo = await album.add(info, await blob(full, 0.92), await blob(small, 0.85));
+      const photo = await album.add(info, await jpeg(full, 0.92), await jpeg(small, 0.85));
       this.ui.taken(photo, album.thumb(photo));
     } catch (e) {
       console.warn('[photo]', e);
       this.ui.say(/quota/i.test(`${(e as Error)?.name}`) ? '存不下了，去手账里删几张照片吧' : '这张没有存好，再拍一次吧');
     } finally { this.busy = false; full.width = full.height = 0; }
+  }
+
+  /** What has just been drawn, in full and small. */
+  private copy(cv: HTMLCanvasElement): { full: HTMLCanvasElement; small: HTMLCanvasElement } {
+    const full = document.createElement('canvas'), small = document.createElement('canvas'), k = SMALL / Math.max(cv.width, cv.height);
+    full.width = cv.width; full.height = cv.height; full.getContext('2d')!.drawImage(cv, 0, 0);
+    small.width = Math.round(cv.width * k); small.height = Math.round(cv.height * k);
+    const g = small.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, small.width, small.height);
+    return { full, small };
+  }
+
+  /** A picture somebody else's camera took (the wooden frame on the summit): it goes into the journal as well. */
+  async keep(cv: HTMLCanvasElement): Promise<void> {
+    const { full, small } = this.copy(cv), at = Date.now(), p = this.host.player.pos;
+    try {
+      await this.host.album.add({ id: `p${at.toString(36)}`, at, w: full.width, h: full.height, hour: this.host.hour(), ...this.host.where(p.x, p.z), x: Math.round(p.x), z: Math.round(p.z), weather: this.host.weather(), filter: FILTERS[0].id, who: [] }, await jpeg(full, 0.92), await jpeg(small, 0.85));
+    } catch (e) { console.warn('[photo]', e); }
   }
 
   lastThumb(): string { const p = this.host.album.list[0]; return p ? this.host.album.thumb(p) : ''; }

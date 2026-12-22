@@ -1,0 +1,31 @@
+/**
+ * Every line there is a voice for, by person and file name: `node tools/voices/lines.mjs` writes tools/voices/lines.json,
+ * which say.py records. Lines that are only written (brackets, Zzz) are left out.
+ */
+import { CAST } from '../../src/game/npc/cast';
+import { CHATTER } from '../../src/game/npc/chatter';
+import { COMMON, intro, ORDERS, SERVED } from '../../src/game/npc/common';
+import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
+import { STAY, THERE } from '../../src/game/npc/sitting';
+import { NEWS } from '../../src/game/npc/news';
+import { PEOPLE } from '../../src/game/npc/people';
+import { keyOf, spoken } from '../../src/game/npc/Voices';
+import { MENUS } from '../../src/game/dining/menus';
+
+const out: Record<string, Record<string, string>> = {};
+const add = (who: string, line: string): void => { for (const page of line.split('|')) { const text = spoken(page), key = keyOf(page), mine = (out[who] ??= {}); if (/[\u4e00-\u9fff]/.test(text)) { if (mine[key] && mine[key] !== text) throw new Error(`two lines, one name: ${mine[key]} / ${text}`); mine[key] = text; } } };
+
+for (const p of CAST) for (const line of [...p.hello, ...Object.values(p.greet).flat(), ...p.topics.flatMap((t) => t.a), ...p.small, ...p.bye, ...p.mutter, intro(p), ...Object.values(COMMON).flat()]) add(p.id, line as string);
+for (const x of CHATTER) for (const l of x.lines) add(x.who[l.by], l.text);
+for (const x of NEWS) add(x.who, x.line);
+for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
+for (const l of [STAY, THERE]) add('miduo', l);
+/** which menus are served in a building */
+const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
+for (const p of PEOPLE) {
+  if (!p.post) continue;
+  const o = ORDERS[p.post.role];
+  if (o) for (const m of SERVES[p.post.building] ?? []) for (const s of MENUS[m].sections) for (const d of s.dishes) if (d.kind === o.kind) for (const l of o.lines) add(p.id, l.replace('%', d.name));
+  if (p.post.role === 'waiter') for (const l of SERVED[p.post.building] ?? SERVED.other) add(p.id, l);
+}
+export default out;

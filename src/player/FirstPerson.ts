@@ -163,11 +163,12 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
-    if (p.touch.looking) {      // the hands are on something: so are the eyes, until the player looks elsewhere
-      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
-      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
+    if (p.touch.looking || p.gaze) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+      const at = p.gaze ?? p.touch.look;
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; p.gaze = null; }
+      const to = V.copy(at).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
       if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;
-      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, 1.15) - rig.pitch) * k;
+      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, p.gaze ? 1.32 : 1.15) - rig.pitch) * k;
       this.guide = null;
     }
     const g = this.guide;

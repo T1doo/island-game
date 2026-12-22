@@ -60,6 +60,8 @@ export class Player {
   state: MoveState = 'ground';
   anim: Anim = 'idle';
   dive = 0;                // metres below the surface while swimming
+  /** Something small before one's feet worth watching: in first person the eyes stay on it until the player looks elsewhere. Whoever sets it clears it. */
+  gaze: THREE.Vector3 | null = null;
   /** The camera's pitch (positive = looking down), set by the game: under water the swimmer goes where the camera looks. */
   lookPitch = 0;
   /**
