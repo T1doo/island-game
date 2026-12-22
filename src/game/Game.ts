@@ -19,7 +19,7 @@ import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
 import { Roofs } from '../render/roofs';
-import { drawInSteps } from '../render/prewarm';
+import { drawInSteps, settled } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -244,6 +244,8 @@ export class Game {
   running = false;
   /** Tests switch drawing off to advance the simulation quickly. */
   renderEnabled = true;
+  /** The warm-up pass (`prewarm`) is still to come. */
+  private unwarmed = false;
   /** free camera override for screenshots: [x, y, z, targetX, targetY, targetZ] */
   debugCam: number[] | null = null;
   time = 0;
@@ -504,7 +506,8 @@ export class Game {
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
-    this.villas.warmer = (o) => this.warm(o);
+    this.unwarmed = !params.has('nowarm');
+    this.villas.warmer = (o, more) => this.warm(o, more);
     // ordering and eating at the tables of the restaurant, the café and the bars
     this.dining = new Dining(this.player, this.villas, this.scene);
     this.dining.warmer = (o) => this.warm(o);
@@ -1003,7 +1006,23 @@ export class Game {
   }
 
   /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
-  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
+  arrive(): void {
+    if (!this.flies) return;
+    this.villas.hold = true;                  // the houses farther off are loaded once it has landed
+    this.arrival.play(() => { this.villas.hold = false; });
+  }
+  private get flies(): boolean { return this.arrival.wanted && !this.first.on && !['pos', 'cam'].some((k) => this.params.has(k)); }
+
+  /**
+   * Draws a few pictures from along the opening flight while the splash is still up, so that whatever comes into being
+   * the first time something is seen from there (grass, far models, shadows) does so before the flight and not in it.
+   */
+  async rehearse(progress: (f: number) => void = () => {}): Promise<void> {
+    if (!this.flies) return;
+    try {
+      for (let i = 0; i <= 7; i++) { this.arrival.still = i / 7; this.step(0.016); progress(i / 7); await settled(this.renderer); }
+    } finally { this.arrival.still = -1; }
+  }
 
   start(): void {
     if (this.running) return;
@@ -1061,6 +1080,7 @@ export class Game {
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
   async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
+    this.unwarmed = false;
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -1133,8 +1153,9 @@ export class Game {
   private takeMouse = (): void => { if (this.hadMouse && !this.touch.active) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
   /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
-  warm(obj: THREE.Object3D): Promise<void> {
-    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
+  warm(obj: THREE.Object3D, more?: THREE.Texture[]): Promise<void> {
+    if (this.unwarmed) return Promise.resolve();        // the warm-up pass is still to come and takes care of it
+    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1, more);
   }
 
   /**
@@ -1309,7 +1330,8 @@ export class Game {
     this.slideView(dt);
     this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
-    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
+    if (this.first.on) this.arrival.cut();
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1363,7 +1385,7 @@ export class Game {
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });
     this.atlas.caveOnMini = this.cave.under.active;
-    this.signs.update(dt);
+    this.signs.update();
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {

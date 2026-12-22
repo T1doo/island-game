@@ -5,7 +5,7 @@ import type { World } from '../world/World';
 import { MaterialLibrary } from './materials';
 import { VILLAS, type VillaSite, toWorld } from './sites';
 import { stationById } from '../game/tv/stations';
-import { Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
+import { LOADED, SHOWN, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
 export interface VillaOffer { text: string; act: () => void; hint?: string; at?: Hold | null; knob?: boolean }
@@ -51,7 +51,7 @@ export class Villas {
    */
   readonly fill = new THREE.PointLight(0xffd9a8, 0, 6.5, 1.6);
   /** Game.warm: gets a model loaded during play ready to be shown without a stall. */
-  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  warmer: ((obj: THREE.Object3D, more?: THREE.Texture[]) => Promise<void>) | null = null;
   /** By site id: called once when that building is loaded, to put the game's own moving parts into it. */
   readonly dress = new Map<string, (v: Villa) => Promise<void>>();
   /** The same for things that any building may have (the games of game/parlour). */
@@ -61,7 +61,7 @@ export class Villas {
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
   onTv: (v: Villa, sc: Screen) => void = () => {};
 
-  /** While the loading screen is up only the nearest house is loaded (see `warm`); the others wait until play starts. */
+  /** While the loading screen is up only the houses in sight are loaded (see `warm`); the others wait until the opening flight is over. */
   hold = false;
   private started: Promise<void>;
 
@@ -88,15 +88,15 @@ export class Villas {
   }
 
   /**
-   * Loads the villa nearest to `pos` completely, so that the game's warm-up pass behind the loading screen compiles the
-   * villa shaders (all villas share them). The others still load when the player comes near. Gives up after `ms`.
+   * Loads every house near enough to `pos` to be loaded at once in play, and in any case the nearest, so that the game's
+   * warm-up pass behind the loading screen puts them on the graphics card and none of them stops the first seconds of play.
+   * The others load when the player comes near. Gives up after `ms`.
    */
   async warm(pos: THREE.Vector3, ms = 25000): Promise<void> {
     const load = (async () => {
       await this.started;
-      let best: Villa | null = null, bd = Infinity;
-      for (const v of this.villas) { const d = Math.hypot(pos.x - v.site.x, pos.z - v.site.z); if (d < bd) { bd = d; best = v; } }
-      if (best) await best.loadFull();
+      const far = (v: Villa) => Math.hypot(pos.x - v.site.x, pos.z - v.site.z), near = [...this.villas].sort((a, b) => far(a) - far(b));
+      await Promise.all(near.filter((v, i) => !i || far(v) < LOADED).map((v) => v.loadFull().catch((e) => console.warn('villa', v.site.id, e))));
     })().catch((e) => console.warn('villa warm-up', e));
     await Promise.race([load, new Promise((r) => setTimeout(r, ms))]);
   }
@@ -108,7 +108,7 @@ export class Villas {
         const v = new Villa(s, this.lib, this.world, this.tex);
         this.villas.push(v);
         this.group.add(v.group);
-        v.warmer = (o) => this.warmer ? this.warmer(o) : Promise.resolve();
+        v.warmer = (o, more) => this.warmer ? this.warmer(o, more) : Promise.resolve();
         v.dress = async (self) => { await this.dress.get(s.id)?.(self); for (const add of this.dressers) await add(self).catch((e) => console.warn('villa', s.id, e)); };
         v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
@@ -137,10 +137,10 @@ export class Villas {
   update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3, loose = true): void {
     let near = false, lamp = 0;
     for (const v of this.villas) {
-      v.hold = this.hold;
+      v.hold = this.hold || this.villas.some((o) => o !== v && o.loading);      // one after the other
       v.update(dt, player, hour, time, loose, camera);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
-      if (v.ready && d < 300) near = true;
+      if (v.ready && d < SHOWN) near = true;
       if (v.ready && d < 60 && lamp === 0) {
         const l = v.local(player, this.tmp);
         l.y += 1.1;

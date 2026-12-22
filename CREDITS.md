@@ -170,7 +170,8 @@
 | --- | --- | --- | --- |
 | [霞鹜文楷 TC（LXGW WenKai TC）Bold](https://github.com/lxgw/LxgwWenKaiTC) | 地名、图例、介绍 | LXGW | SIL Open Font License 1.1 |
 | [霞鹜文楷（LXGW WenKai）Medium](https://github.com/lxgw/LxgwWenKai) | 启动画面的文字（`tools/splash/build.py` 裁成子集） | LXGW | SIL Open Font License 1.1 |
-| [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题 | 马善政 | SIL Open Font License 1.1 |
+| [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题；牌坊、匾额、对联和里程碑上的字 | 马善政 | SIL Open Font License 1.1 |
+| [芝麻行书（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing) | 登山步道和峰顶石头上的题字（只画进贴图，不随游戏分发字体文件） | Wei Zhimang | SIL Open Font License 1.1 |
 | [站酷小薇体（ZCOOL XiaoWei）](https://fonts.google.com/specimen/ZCOOL+XiaoWei) | 足球馆海报和广告牌上的小字（只画进贴图，不随游戏分发字体文件） | 站酷 | SIL Open Font License 1.1 |
 
 ## 音频素材
