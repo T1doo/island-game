@@ -950,16 +950,16 @@ class Villa:
                     self.col.box(min(ra, rb), low, gl, max(ra, rb), y1 + rail_h, gh, cam=False)
 
     # ------------------------------------------------------------ pool
-    def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None, coping='travertine'):
+    def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None, coping='travertine', tile='pool_tile'):
         """Tiled basin sunk below `top`. `steps` names the end with entry steps. Water itself is drawn by the game.
-        `coping` is the stone of the rim, laid in slabs over the basin walls with a small overhang."""
+        `coping` is the stone of the rim, laid in slabs over the basin walls with a small overhang; `tile` what the basin is lined with."""
         f = top - depth
         S = self.shell
-        S.box(x0, f - 0.3, z0, x1, f, z1, 'pool_tile', 'DNSEW')
+        S.box(x0, f - 0.3, z0, x1, f, z1, tile, 'DNSEW')
         self.col.box(x0, f - 0.5, z0, x1, f, z1)
         for (a, c, b, d, face) in ((x0 - wall, z0 - wall, x0, z1 + wall, 'E'), (x1, z0 - wall, x1 + wall, z1 + wall, 'W'),
                                    (x0, z0 - wall, x1, z0, 'S'), (x0, z1, x1, z1 + wall, 'N')):
-            S.box(a, f, c, b, top - 0.001, d, 'pool_tile', ''.join(k for k in 'UDNSEW' if k != face))
+            S.box(a, f, c, b, top - 0.001, d, tile, ''.join(k for k in 'UDNSEW' if k != face))
             self.col.box(a, f, c, b, top, d)
         if steps:
             for k in range(1, 5):
@@ -971,7 +971,7 @@ class Villa:
                     box = (x1 - w, f, z0, x1, top - h, z0 + 2.6)
                 else:
                     box = (x0, f, z0, x1, top - h, z0 + w)
-                S.box(*box[:3], *box[3:], 'pool_tile', 'D', lm=0.8)
+                S.box(*box[:3], *box[3:], tile, 'D', lm=0.8)
                 self.col.box(*box[:3], *box[3:])
             # those four make one shallow sun shelf; three more steps lead from it down to the pool floor, so that a
             # swimmer can walk out (each rise is well under the 0.5 m a walker can climb)
@@ -985,7 +985,7 @@ class Villa:
                     box = (x1 - b, f, z0, x1 - a, top - h, z0 + 2.6)
                 else:
                     box = (x0, f, z0 + a, x1, top - h, z0 + b)
-                self.trim.box(*box[:3], *box[3:], 'pool_tile', 'D')
+                self.trim.box(*box[:3], *box[3:], tile, 'D')
                 self.col.box(*box[:3], *box[3:], cam=False)
         if coping:
             self._coping(x0, z0, x1, z1, top, wall, coping)

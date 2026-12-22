@@ -44,7 +44,7 @@ export const PUBLIC_SITES: VillaSite[] = [
     // 栖云小筑: three storeys hung on the south cliff beside the summit trail, just before the rope bridge. All of it stands in
     // the air on beams and posts, so the ground stays as it is; the porch lies level with the boards of the trail
     id: 'perch', name: '栖云小筑', x: 96.9, z: -144.85, rot: 0, pad: 149.6, floor: 0.3,
-    flat: [0, 0, 0, 0], blend: 0, bare: [], pits: [], clear: [[-6, -5, 6, 6]],
+    flat: [0, 0, 0, 0], blend: 0, bare: [], pits: [], clear: [[-6, -5, 6, 6]], daylight: 0.22,
     air: [[-5, -4.4, 3.95, 3.95, 0], [-3.95, -2.85, 3.95, 4.1, -3]],
   },
 ];

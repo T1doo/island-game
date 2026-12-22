@@ -6,6 +6,9 @@ See furniture.py for the conventions of an @item; the pictures come from make_mo
 import math
 import random
 
+import bmesh
+import mathutils
+
 from decor import leaf_blade
 from furniture import book_row
 from kit import HANGING, item, variant
@@ -33,6 +36,17 @@ def grid(k, x0, y0, x1, y1, z, nx, ny, t=0.012, d=0.014, mat=W):
         k.box(x0, y - t / 2, z - d / 2, x1, y + t / 2, z + d / 2, mat, flat=True)
 
 
+def mesh(k, pts, faces, mat):
+    """Free-form surface: points and the corners of its faces, counter-clockwise from outside."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(p) for p in pts]
+    for f in faces:
+        q = [vs[i] for i in f]
+        if len(set(q)) > 2 and bm.faces.get(q) is None:
+            bm.faces.new(q)
+    k.emit(bm, mat)
+
+
 def tassel(k, x, y, z, s=1.0, mat='silk_red'):
     k.cyl(x, y - 0.05 * s, z, 0.003, 0.05 * s, mat, seg=5)
     k.ball(x, y - 0.065 * s, z, 0.016 * s, 'brass', seg=8)
@@ -41,7 +55,7 @@ def tassel(k, x, y, z, s=1.0, mat='silk_red'):
 
 # ================================================================ light
 @item('palace_lantern', drop=0.35)
-def palace_lantern(k, drop=0.35, r=0.2, h=0.36, power=46):
+def palace_lantern(k, drop=0.35, r=0.2, h=0.36, power=85):
     """Six-sided lantern of dark wood and silk; hangs from the ceiling (origin where its cord is fixed)."""
     k.cyl(0, -drop, 0, 0.006, drop, 'black_metal', seg=6)
     k.cyl(0, -0.02, 0, 0.05, 0.02, W, seg=12)
@@ -66,7 +80,7 @@ def palace_lantern(k, drop=0.35, r=0.2, h=0.36, power=46):
 
 
 HANGING.add('palace_lantern')
-variant('palace_lantern_s', 'palace_lantern', drop=0.18, r=0.14, h=0.26, power=26)
+variant('palace_lantern_s', 'palace_lantern', drop=0.18, r=0.14, h=0.26, power=50)
 HANGING.add('palace_lantern_s')
 
 
@@ -102,7 +116,7 @@ def floor_lantern(k, w=0.26, h=0.62):
     for yaw in range(4):
         with k.push(yaw=90 * yaw):
             grid(k, -q, 0.07, q, h - 0.045, q - 0.002, 3, 5, t=0.007, d=0.01)
-    k.lamp(0, h * 0.55, 0, power=20, color=WARM, radius=0.12)
+    k.lamp(0, h * 0.55, 0, power=26, color=WARM, radius=0.12)
     k.col(-q, 0, -q, q, h, q)
 
 
@@ -339,8 +353,8 @@ def scholar_desk(k, w=1.6, d=0.74, h=0.78):
 
 
 # ================================================================ bedroom and bath
-@item('canopy_bed', w=1.7)
-def canopy_bed(k, w=1.7, L=2.06, H=2.24):
+@item('lattice_bed', w=1.7)
+def lattice_bed(k, w=1.7, L=2.06, H=2.24):
     """Canopy bed: four posts, a carved frieze, low lattice rails at the head and curtains tied back (head at -z)."""
     hw, z0, z1 = w / 2, -L / 2, L / 2
     k.box(-hw, 0.2, z0, hw, 0.38, z1, W, r=0.01)
@@ -623,3 +637,355 @@ def book_pile(k, seed=1):
             k.box(-w / 2 - 0.002, 0.004, -0.137, w / 2 - 0.01, 0.024, 0.142, 'paper')
             k.box(-w / 2 + 0.02, 0.028, -0.1, -w / 2 + 0.06, 0.029, 0.02, 'paper', flat=True)
         y += 0.029
+
+
+# ================================================================ the tea house
+@item('square_table', w=0.94)
+def square_table(k, w=0.94, h=0.76, mat=W, board=B, sets=True):
+    """Square table for four with an apron and curled feet, laid with cups in the middle."""
+    q = w / 2
+    k.box(-q, h - 0.032, -q, q, h, q, mat, r=0.008)
+    k.box(-q + 0.07, h - 0.001, -q + 0.07, q - 0.07, h + 0.001, q - 0.07, board, flat=True)
+    k.box(-q + 0.05, h - 0.09, -q + 0.05, q - 0.05, h - 0.032, q - 0.05, board, r=0.003, seg=1)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = sx * (q - 0.06), sz * (q - 0.06)
+            k.box(x - 0.026, 0.03, z - 0.026, x + 0.026, h - 0.04, z + 0.026, mat, r=0.007, seg=1)
+            k.box(x - 0.034, 0, z - 0.034, x + 0.034, 0.035, z + 0.034, mat, r=0.008, seg=1)
+    for yaw in range(4):
+        with k.push(yaw=90 * yaw):
+            z = q - 0.06
+            k.box(-q + 0.08, h - 0.2, z - 0.01, q - 0.08, h - 0.175, z + 0.01, mat, r=0.003, seg=1)
+            for x in (-0.22, 0.0, 0.22):
+                k.box(x - 0.01, h - 0.178, z - 0.008, x + 0.01, h - 0.085, z + 0.008, mat, flat=True)
+    if sets:
+        k.cyl(0, h + 0.001, 0, 0.15, 0.012, 'bamboo', seg=28, bev=0.003)
+        teapot(k, -0.03, h + 0.013, 0.0, 0.92, 'celadon', yaw=35)
+        for i in range(3):
+            a = 0.6 + i * 0.75
+            cup(k, math.cos(a) * 0.105, h + 0.013, math.sin(a) * 0.105, 'ceramic')
+    k.col(-q, 0, -q, q, h, q)
+
+
+variant('square_table_b', 'square_table', mat='bamboo', board='bamboo', w=0.86)
+variant('square_table_bare', 'square_table', sets=False)
+
+
+@item('round_stool')
+def round_stool(k, mat=W, r=0.18, h=0.46):
+    """Wooden drum stool with four curved legs."""
+    k.lathe([(0, h - 0.045), (r * 0.9, h - 0.045), (r, h - 0.03), (r, h - 0.012), (r * 0.94, h), (0, h)], mat, seg=26)
+    k.lathe([(r * 0.86, h), (r * 0.8, h + 0.012), (0, h + 0.016)], 'sage_fabric', seg=22)
+    for i in range(4):
+        a = math.tau * (i + 0.5) / 4
+        c, s = math.cos(a), math.sin(a)
+        k.tube([(c * r * 0.82, h - 0.04, s * r * 0.82), (c * r * 1.04, h * 0.55, s * r * 1.04), (c * r * 0.92, 0.0, s * r * 0.92)], 0.016, mat, seg=7)
+    k.lathe([(r * 0.86, 0.085), (r * 0.98, 0.085), (r * 0.98, 0.105), (r * 0.86, 0.105)], mat, seg=24)
+    k.seat('chair', 0, h + 0.012, r * 0.8, 0, '坐下喝茶')
+
+
+@item('bamboo_chair')
+def bamboo_chair(k, w=0.6, d=0.58, h=0.4):
+    """Low armchair of bamboo canes with a slatted, leaning back (front +z)."""
+    q, m = w / 2, 'bamboo'
+    for sx in (-1, 1):
+        x = sx * (q - 0.02)
+        k.tube([(x, 0, d / 2 - 0.03), (x, h + 0.24, d / 2 - 0.03)], 0.018, m, seg=8)
+        k.tube([(x, 0, -d / 2 + 0.03), (x, h, -d / 2 + 0.02), (x, h + 0.52, -d / 2 - 0.1)], 0.018, m, seg=8)
+        k.tube([(x, h + 0.24, d / 2 + 0.02), (x, h + 0.25, 0.0), (x, h + 0.27, -d / 2 - 0.03)], 0.02, m, seg=8)
+        k.tube([(x, 0.13, d / 2 - 0.03), (x, 0.13, -d / 2 + 0.03)], 0.012, m, seg=6)
+        for z in (-0.1, 0.08):
+            k.cyl(x, h, z, 0.009, 0.25, m, seg=6)
+    for z in (d / 2 - 0.03, -d / 2 + 0.03):
+        k.tube([(-q + 0.02, h - 0.02, z), (q - 0.02, h - 0.02, z)], 0.017, m, seg=8)
+        k.tube([(-q + 0.02, 0.17, z), (q - 0.02, 0.17, z)], 0.012, m, seg=6)
+    n = 13
+    for i in range(n):
+        x = -q + 0.04 + (w - 0.08) * i / (n - 1)
+        k.box(x - 0.018, h - 0.012, -d / 2 + 0.02, x + 0.018, h + 0.002, d / 2 - 0.01, m, r=0.004, seg=1)
+        if 0 < i < n - 1:
+            k.tube([(x, h + 0.02, -d / 2 + 0.018), (x, h + 0.5, -d / 2 - 0.096)], 0.009, m, seg=5)
+    k.tube([(-q + 0.01, h + 0.52, -d / 2 - 0.1), (0, h + 0.56, -d / 2 - 0.12), (q - 0.01, h + 0.52, -d / 2 - 0.1)], 0.02, m, seg=8)
+    k.pillow(0, h + 0.035, 0.02, w - 0.12, d - 0.1, 0.07, 'sand_fabric', pitch=90, plump=0.6)
+    k.seat('chair', 0, h + 0.05, d / 2 - 0.04, 0, '坐下看风景')
+    k.col(-q, 0, -d / 2, q, h - 0.02, d / 2)
+
+
+@item('tea_counter', w=3.2)
+def tea_counter(k, w=3.2, d=0.62, h=1.0):
+    """The counter: panelled front with fretwork (front +z), kettles, caddies, an abacus and trays of cakes on top."""
+    q, b = w / 2, d / 2
+    k.box(-q, h - 0.05, -b, q, h, b + 0.04, W, r=0.01)
+    k.box(-q + 0.03, 0.08, -b + 0.05, q - 0.03, h - 0.05, b - 0.02, B)
+    k.box(-q + 0.05, 0, -b + 0.08, q - 0.05, 0.08, b - 0.05, W)
+    n = 4
+    for i in range(n):
+        x0, x1 = -q + 0.03 + (w - 0.06) * i / n, -q + 0.03 + (w - 0.06) * (i + 1) / n
+        for x in (x0, x1):
+            k.box(x - 0.025, 0.06, b - 0.03, x + 0.025, h - 0.05, b + 0.005, W, r=0.004, seg=1)
+        k.box(x0 + 0.07, 0.14, b - 0.02, x1 - 0.07, 0.58, b - 0.004, W, r=0.006, seg=1)
+        k.box(x0 + 0.12, 0.19, b - 0.006, x1 - 0.12, 0.53, b + 0.002, B, flat=True)
+        grid(k, x0 + 0.05, 0.63, x1 - 0.05, h - 0.09, b - 0.012, 7, 3, t=0.012, d=0.014)
+        for y in (0.61, h - 0.08):
+            k.box(x0, y - 0.012, b - 0.022, x1, y + 0.012, b + 0.002, W)
+    # on top, seen by the guests
+    with k.push(-q + 0.5, h, 0.02, yaw=8):
+        tea_things(k, 0)
+    for i, m in enumerate(('celadon', 'terracotta', 'ceramic', 'celadon')):
+        x = -0.55 + i * 0.17
+        k.lathe([(0.045, 0), (0.062, 0.02), (0.062, 0.12), (0.045, 0.145), (0.04, 0.145), (0, 0.14)], m, x=x, y=h, z=-0.12, seg=18)
+        k.cyl(x, h + 0.142, -0.12, 0.042, 0.026, W, seg=14, bev=0.006)
+        k.box(x - 0.026, h + 0.045, -0.12 + 0.06, x + 0.026, h + 0.1, -0.12 + 0.064, 'paper', flat=True)
+    with k.push(0.32, h, 0.0, yaw=-6):                                       # abacus
+        for (a, c, e, f) in ((-0.15, -0.07, 0.15, -0.058), (-0.15, 0.058, 0.15, 0.07), (-0.15, -0.07, -0.138, 0.07), (0.138, -0.07, 0.15, 0.07), (-0.15, -0.026, 0.15, -0.018)):
+            k.box(a, 0, c, e, 0.022, f, W, flat=True)
+        for i in range(9):
+            x = -0.122 + i * 0.0305
+            k.tube([(x, 0.012, -0.06), (x, 0.012, 0.06)], 0.0015, 'brass', seg=4)
+            for z in (-0.05, 0.05 - 0.011 * (i % 3), 0.039 - 0.011 * (i % 3), 0.028 - 0.011 * (i % 3), 0.017 - 0.011 * (i % 3)):
+                k.ball(x, 0.012, z, 0.0095, 'walnut', sz=0.55, seg=7)
+    for (x, m) in ((0.82, 'food_orange'), (1.17, 'petal_white')):             # steamed cakes under glass bells
+        k.lathe([(0.05, 0), (0.06, 0.012), (0.02, 0.03), (0.02, 0.06), (0.14, 0.075), (0.15, 0.085), (0, 0.085)], 'ceramic', x=x, y=h, seg=26)
+        for i in range(7):
+            a = math.tau * i / 6
+            r = 0.075 if i < 6 else 0
+            k.box(x + math.cos(a) * r - 0.022, h + 0.085, math.sin(a) * r - 0.022, x + math.cos(a) * r + 0.022, h + 0.118, math.sin(a) * r + 0.022, m, r=0.005, seg=1)
+    k.col(-q, 0, -b, q, h, b + 0.03)
+
+
+@item('tea_wall', w=3.6)
+def tea_wall(k, w=3.6, h=2.35, d=0.36, seed=12):
+    """Wall of small drawers with brass rings below, tea jars on open shelves above (back at -z)."""
+    rnd, q, b = random.Random(seed), w / 2, d / 2
+    k.box(-q, 0, -b, q, h, -b + 0.02, B)
+    k.box(-q, 0, -b, q, 0.07, b - 0.02, W)
+    k.box(-q - 0.03, h - 0.03, -b, q + 0.03, h + 0.03, b + 0.03, W, r=0.008)
+    k.box(-q - 0.015, h - 0.08, -b, q + 0.015, h - 0.03, b + 0.012, B, r=0.004, seg=1)
+    for x in (-q, q - 0.035):
+        k.box(x, 0, -b, x + 0.035, h, b, W, r=0.003, seg=1)
+    nx, ny, y0, y1 = 12, 5, 0.07, 1.06
+    k.box(-q, y0, -b, q, y1, b - 0.02, W)
+    dw, dh = (w - 0.07) / nx, (y1 - y0) / ny
+    for i in range(nx):
+        for j in range(ny):
+            x, y = -q + 0.035 + dw * i, y0 + dh * j
+            k.box(x + 0.012, y + 0.012, b - 0.022, x + dw - 0.012, y + dh - 0.012, b - 0.004, B, r=0.004, seg=1)
+            k.box(x + dw / 2 - 0.045, y + dh * 0.52, b - 0.005, x + dw / 2 + 0.045, y + dh * 0.52 + 0.062, b - 0.002, 'paper', flat=True)
+            k.ball(x + dw / 2, y + dh * 0.34, b - 0.002, 0.011, 'brass', seg=7)
+            k.lathe([(0.012, 0), (0.0155, 0.003), (0.012, 0.006)], 'brass', x=x + dw / 2, y=y + dh * 0.2, z=b, seg=8)
+    k.box(-q, y1, -b, q, y1 + 0.03, b + 0.02, W, r=0.005, seg=1)
+    rows = (y1 + 0.03, y1 + 0.47, y1 + 0.86)
+    for r, y in enumerate(rows):
+        if r:
+            k.box(-q, y - 0.024, -b, q, y, b - 0.02, W, r=0.003, seg=1)
+        x = -q + 0.13
+        while x < q - 0.12:
+            kind = rnd.choice(('jar', 'jar', 'jar', 'pot', 'cake', 'tin'))
+            if kind == 'jar':
+                m = rnd.choice(('celadon', 'terracotta', 'ceramic', 'navy'))
+                s = rnd.uniform(0.85, 1.1) if r < 2 else 0.8
+                k.lathe([(0.06 * s, 0), (0.095 * s, 0.05 * s), (0.1 * s, 0.13 * s), (0.06 * s, 0.2 * s), (0.052 * s, 0.22 * s), (0, 0.22 * s)], m, x=x, y=y, seg=16)
+                k.lathe([(0.066 * s, 0.215 * s), (0.07 * s, 0.235 * s), (0.03 * s, 0.26 * s), (0, 0.265 * s)], 'silk_red' if rnd.random() < 0.3 else W, x=x, y=y, seg=14)
+                k.box(x - 0.034, y + 0.075 * s, 0.098 * s, x + 0.034, y + 0.15 * s, 0.1015 * s, 'paper', flat=True)
+                x += 0.235
+            elif kind == 'pot':
+                teapot(k, x, y, 0.02, 1.15, rnd.choice(('terracotta', 'bronze', 'celadon')), rnd.uniform(-15, 30))
+                x += 0.27
+            elif kind == 'cake':                                            # pressed tea, stood up in its wrapper
+                k.cyl(x + 0.02, y + 0.095, -0.03, 0.092, 0.026, 'paper', seg=22, axis='z', bev=0.008)
+                k.cyl(x + 0.02, y + 0.095, -0.0035, 0.035, 0.001, 'silk_red', seg=16, axis='z')
+                k.box(x - 0.05, y, -0.05, x + 0.09, y + 0.02, 0.03, W, r=0.003, seg=1)
+                x += 0.25
+            else:
+                for j in range(2):
+                    k.cyl(x + j * 0.1 - 0.03, y, 0.02 * (j - 0.5), 0.042, 0.13, 'brass' if j else 'terracotta', seg=14, bev=0.005)
+                x += 0.24
+    k.col(-q, 0, -b, q, h, b)
+
+
+@item('lean_bench', w=2.2)
+def lean_bench(k, w=2.2, d=0.42, h=0.44, seats=2):
+    """Bench along a balustrade whose back is curved out over the drop (美人靠). Whoever sits on it looks to +z."""
+    q = w / 2
+    k.box(-q, h - 0.04, -d / 2, q, h, d / 2, W, r=0.008)
+    k.box(-q, h - 0.1, d / 2 - 0.05, q, h - 0.04, d / 2 - 0.02, B)
+    n = max(2, round(w / 0.95))
+    for i in range(n + 1):
+        x = -q + 0.04 + (w - 0.08) * i / n
+        k.box(x - 0.025, 0, d / 2 - 0.08, x + 0.025, h - 0.04, d / 2 - 0.03, W, r=0.004, seg=1)
+        k.box(x - 0.025, 0, -d / 2 + 0.01, x + 0.025, h - 0.04, -d / 2 + 0.06, W, r=0.004, seg=1)
+    prof = [(h, -d / 2 + 0.03), (h + 0.14, -d / 2 - 0.05), (h + 0.3, -d / 2 - 0.09), (h + 0.45, -d / 2 - 0.2)]
+    m = round(w / 0.11)
+    for i in range(m + 1):
+        x = -q + 0.02 + (w - 0.04) * i / m
+        k.tube([(x, y, z) for y, z in prof], 0.012 if i % 9 else 0.02, W, seg=5)
+    for (y, z, r) in ((prof[3][0], prof[3][1], 0.024), (prof[1][0], prof[1][1], 0.012)):
+        k.tube([(-q, y, z), (q, y, z)], r, W, seg=8)
+    for i in range(seats):
+        k.seat('chair', -q + w * (i + 0.5) / seats, h, d / 2, 0, '靠着栏杆坐下')
+    k.col(-q, 0, -d / 2 - 0.12, q, h, d / 2)
+
+
+@item('guzheng', w=1.63)
+def guzheng(k, w=1.63):
+    """Zither of twenty-one strings on its trestles; the player sits at -z. Strings run along x."""
+    h, n = 0.66, 21
+    # the body: a long box with a bulging top, wider at the head (+x)
+    ds = [(-w / 2, 0.125), (-w / 2 + 0.22, 0.14), (0.0, 0.155), (w / 2 - 0.2, 0.17), (w / 2, 0.168)]
+    bulge = lambda t: 0.042 * (1 - t * t)                                    # noqa: E731
+    for i in range(len(ds) - 1):
+        (xa, da), (xb, db) = ds[i], ds[i + 1]
+        m = 8
+        for j in range(m):
+            t0, t1 = -1 + 2 * j / m, -1 + 2 * (j + 1) / m
+            k.quad((xa, h + bulge(t0), t0 * da), (xa, h + bulge(t1), t1 * da), (xb, h + bulge(t1), t1 * db), (xb, h + bulge(t0), t0 * db), 'larch_board')
+        for s in (-1, 1):
+            a, b = (xa, h - 0.05, s * da), (xb, h - 0.05, s * db)
+            c, d = (xb, h, s * db), (xa, h, s * da)
+            k.quad(*((a, b, c, d) if s > 0 else (d, c, b, a)), W)
+        k.quad((xa, h - 0.05, -da), (xb, h - 0.05, -db), (xb, h - 0.05, db), (xa, h - 0.05, da), W)
+    for s, dd in ((-1, ds[0][1]), (1, ds[-1][1])):
+        k.box(s * w / 2 - 0.012, h - 0.052, -dd - 0.004, s * w / 2 + 0.012, h + 0.03, dd + 0.004, W, r=0.006, seg=1)
+        k.box(s * (w / 2 - 0.085) - 0.008, h + 0.01, -dd + 0.012, s * (w / 2 - 0.085) + 0.008, h + 0.056, dd - 0.012, W, r=0.003, seg=1)
+    k.box(w / 2 - 0.2, h + 0.044, -0.06, w / 2 - 0.12, h + 0.046, 0.06, 'brass', flat=True)
+    for i in range(n):
+        f = i / (n - 1)
+        z0, z1 = -0.142 + 0.284 * f, -0.105 + 0.21 * f
+        bx = w / 2 - 0.27 - 0.62 * f ** 0.8                                  # the movable bridges stand on a slanting line
+        t = (z0 + (z1 - z0) * (w / 2 - 0.085 - bx) / (w - 0.17)) / 0.158
+        zb = t * 0.158
+        yb = h + bulge(t) + 0.044
+        k.tube([(w / 2 - 0.085, h + 0.057, z0), (bx, yb, zb), (-w / 2 + 0.085, h + 0.057, z1)], 0.0011 if i % 5 else 0.0016, 'chrome' if i % 5 else 'silk_red', seg=3, cap=False)
+        k.tube([(bx, yb - 0.002, zb), (bx, yb - 0.046, zb - 0.013)], 0.004, 'ceramic', seg=4)
+        k.tube([(bx, yb - 0.002, zb), (bx, yb - 0.046, zb + 0.013)], 0.004, 'ceramic', seg=4)
+    for x in (-w / 2 + 0.3, w / 2 - 0.3):                                    # trestles
+        for s in (-1, 1):
+            k.tube([(x, h - 0.055, s * 0.1), (x, 0.3, s * 0.13), (x, 0.0, s * 0.19)], 0.018, W, seg=7)
+        k.box(x - 0.022, h - 0.082, -0.17, x + 0.022, h - 0.052, 0.17, W, r=0.005, seg=1)
+        k.box(x - 0.014, 0.26, -0.125, x + 0.014, 0.29, 0.125, W, r=0.004, seg=1)
+    k.col(-w / 2, 0, -0.17, w / 2, h, 0.17)
+
+
+@item('guzheng_stool')
+def guzheng_stool(k, w=0.56, d=0.32, h=0.45):
+    """The player's bench."""
+    k.box(-w / 2, h - 0.035, -d / 2, w / 2, h, d / 2, W, r=0.008)
+    k.box(-w / 2 + 0.03, h, -d / 2 + 0.02, w / 2 - 0.03, h + 0.022, d / 2 - 0.02, 'sage_fabric', r=0.01)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = sx * (w / 2 - 0.05), sz * (d / 2 - 0.04)
+            k.box(x - 0.018, 0, z - 0.018, x + 0.018, h - 0.03, z + 0.018, W, r=0.004, seg=1)
+        k.box(sx * (w / 2 - 0.05) - 0.01, 0.12, -d / 2 + 0.04, sx * (w / 2 - 0.05) + 0.01, 0.14, d / 2 - 0.04, W)
+    k.seat('chair', 0, h + 0.02, d / 2 - 0.02, 0, '坐到古筝前')
+
+
+@item('scholar_rock', seed=3)
+def scholar_rock(k, seed=3, h=2.2, r=0.62):
+    """Water-worn limestone, narrow at the foot, ridged and hollowed (太湖石)."""
+    from mathutils import noise as mn
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4 if h > 1.4 else 3, radius=1.0)
+    rnd = random.Random(seed)
+    o = mathutils.Vector((rnd.uniform(-50, 50), rnd.uniform(-50, 50), rnd.uniform(-50, 50)))
+    for v in bm.verts:
+        p = v.co.copy()
+        t = p.y * 0.5 + 0.5
+        q = mathutils.Vector((p.x * r * 1.5, p.y * h * 0.62, p.z * r * 1.5)) + o
+        big = mn.noise(q * 1.15) * 0.75
+        ridge = 1 - abs(mn.noise(q * 2.3)) * 2.4                             # sharp crests between rounded hollows
+        fine = mn.noise(q * 6.5) * 0.13 + mn.noise(q * 14) * 0.05
+        f = 0.74 + big + 0.24 * ridge + fine
+        waist = 0.62 + 0.55 * t ** 1.4 if t > 0.12 else 0.62 + 1.6 * (0.12 - t)
+        lean = mn.noise(mathutils.Vector((t * 1.7, seed * 3.1, 0))) * 0.45, mn.noise(mathutils.Vector((t * 1.6, 9.0, seed * 2.3))) * 0.35
+        v.co = (p.x * r * f * waist + lean[0], max(-0.06, t * h * (1 + 0.14 * big + 0.06 * ridge)), p.z * r * 0.74 * f * waist + lean[1])
+    k.emit(bm, 'rock_pale', flat=False)
+    k.ball(0.05, -0.02, 0, r * 0.72, 'moss', sy=0.1, seg=14)
+    k.col(-r * 0.6, 0, -r * 0.45, r * 0.6, h * 0.9, r * 0.45)
+
+
+variant('scholar_rock_s', 'scholar_rock', seed=8, h=1.1, r=0.45)
+variant('scholar_rock_m', 'scholar_rock', seed=21, h=1.6, r=0.5)
+
+
+@item('lotus', seed=2)
+def lotus(k, seed=2, n=9, r=0.85, flowers=2):
+    """Lotus: leaves on the water and standing above it, with flowers (origin at the water's surface)."""
+    rnd = random.Random(seed)
+    spots = []
+    while len(spots) < n + flowers:
+        a, q = rnd.uniform(0, math.tau), math.sqrt(rnd.random()) * r
+        p = (math.cos(a) * q, math.sin(a) * q)
+        if all(math.dist(p, s) > 0.2 for s in spots) or rnd.random() < 0.02:
+            spots.append(p)
+    for i, (x, z) in enumerate(spots):
+        if i < n:
+            up = 0.006 if i % 3 else rnd.uniform(0.16, 0.38)
+            R, m = rnd.uniform(0.13, 0.22), 12
+            cup_, tilt, ph = (0.0 if i % 3 else 0.05), rnd.uniform(-0.12, 0.12) * (i % 3 == 0), rnd.uniform(0, 6)
+            pts = [(x, up, z)] + [(x + math.cos(t) * f * R, up + cup_ * f * f + tilt * f * R * math.cos(t) + (0.012 if i % 3 == 0 else 0.002) * math.sin(t * 5 + ph) * f, z + math.sin(t) * f * R) for f in (0.55, 1.0) for t in (ph + (math.tau - 0.16) * j / m for j in range(m + 1))]
+            faces = []
+            for j in range(m):
+                a, b = 1 + j, 2 + j
+                faces += [(0, b, a), (a, b, b + m + 1, a + m + 1)]
+            mat = 'leaf' if rnd.random() < 0.6 else 'leaf_dark'
+            mesh(k, pts, faces, mat)
+            mesh(k, [(px, py - 0.003, pz) for px, py, pz in pts], [f[::-1] for f in faces], mat)
+            if i % 3 == 0:
+                k.tube([(x, -0.3, z), (x + 0.01, up, z)], 0.006, 'leaf', seg=5)
+        else:
+            y = rnd.uniform(0.3, 0.46)
+            k.tube([(x - 0.02, -0.3, z), (x, y, z)], 0.006, 'leaf', seg=5)
+            for ring, (cnt, L, out, m) in enumerate(((5, 0.1, 0.25, 'petal_white'), (7, 0.115, 0.55, 'petal_pink'), (8, 0.11, 0.95, 'petal_pink'))):
+                for j in range(cnt):
+                    a = math.tau * j / cnt + ring * 0.4
+                    c, s = math.cos(a), math.sin(a)
+                    bend = [(0.0, 0.0), (0.45, 0.5 - 0.2 * out), (1.0, 1.0 - 0.45 * out)]
+                    row = []
+                    for (f, g), wd in zip(bend, (0.012, 0.034, 0.003)):
+                        d_, e = L * f * out + 0.006, L * g
+                        row.append(((x + c * d_ - s * wd, y + e, z + s * d_ + c * wd), (x + c * d_ + s * wd, y + e, z + s * d_ - c * wd)))
+                    vs = [p for r2 in row for p in r2]
+                    fs = [(0, 1, 3, 2), (2, 3, 5, 4)]
+                    mesh(k, vs, fs + [f[::-1] for f in fs], m)
+            k.cyl(x, y, z, 0.016, 0.03, 'food_orange', seg=10, r2=0.024)
+
+
+variant('lotus_b', 'lotus', seed=7, n=7, r=0.65, flowers=1)
+
+
+for _n in ('sign_tea', 'sign_spring'):
+    item(_n)(lambda k, n=_n: _board(k, n, 1.35, 0.434, 0.035))
+    HANGING.add(_n)
+
+
+@item('scroll_wide')
+def scroll_wide(k):
+    _scroll(k, 'land_wide', 1.9, 0.722)
+
+
+HANGING.add('scroll_wide')
+
+
+@item('game_board')
+def game_board(k, w=0.5, d=0.54):
+    """Chinese chess board with its men set out, a cup beside it."""
+    k.box(-w / 2, 0, -d / 2, w / 2, 0.018, d / 2, 'larch_board', r=0.004, seg=1)
+    sx, sz = 0.05, 0.05
+    for i in range(9):
+        x = (i - 4) * sx
+        for (z0, z1) in ((-4.5 * sz, -0.5 * sz), (0.5 * sz, 4.5 * sz)) if 0 < i < 8 else ((-4.5 * sz, 4.5 * sz),):
+            k.box(x - 0.0009, 0.0181, z0, x + 0.0009, 0.0186, z1, 'black', flat=True)
+    for j in range(10):
+        z = (j - 4.5) * sz
+        k.box(-4 * sx, 0.0181, z - 0.0009, 4 * sx, 0.0186, z + 0.0009, 'black', flat=True)
+    men = [(i, 0) for i in range(9)] + [(1, 2), (7, 2)] + [(i, 3) for i in range(0, 9, 2)]
+    for side, mat in ((1, 'silk_red'), (-1, 'black')):
+        for n, (i, j) in enumerate(men):
+            x, z = (i - 4) * sx, side * (4.5 - j) * sz
+            if side > 0 and n == 13:                                         # red has opened the game
+                z -= sz
+            k.cyl(x, 0.0186, z, 0.0205, 0.011, 'bamboo', seg=16, bev=0.003)
+            k.lathe([(0.0155, 0.0001), (0.0135, 0.0001)], mat, x=x, y=0.0296, z=z, seg=16, close=False)
+            k.box(x - 0.006, 0.0296, z - 0.007, x + 0.006, 0.0299, z + 0.007, mat, flat=True)
+    k.cyl(w / 2 + 0.09, 0, 0.1, 0.04, 0.006, 'bamboo', seg=14)
+    cup(k, w / 2 + 0.09, 0.006, 0.1)

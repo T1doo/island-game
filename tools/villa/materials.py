@@ -57,6 +57,7 @@ MATS = {
     'stone_grey': dict(acg='Bricks075A', tile=2.6, tint=(0.82, 0.86, 0.88), rough=1.0, share='fieldstone'),
     'flag_grey': dict(acg='Tiles139', tile=3.2, tint=(0.86, 0.9, 0.92), rough=0.9, share='floor_stone'),
     'granite': dict(acg='Concrete034', tile=1.4, tint=(0.86, 0.87, 0.86), rough=1.0, share='concrete'),
+    'rock_pale': dict(acg='Concrete034', tile=0.8, tint=(0.66, 0.68, 0.67), rough=1.0, share='concrete'),
     'silk_red': dict(color=(0.55, 0.035, 0.03), rough=0.6),
     'glow_red': dict(color=(0.8, 0.09, 0.05), rough=0.6, emit=(0.62, 0.05, 0.02)),
     'celadon': dict(color=(0.42, 0.6, 0.5), rough=0.18),

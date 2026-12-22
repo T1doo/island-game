@@ -9,6 +9,7 @@ import random
 import numpy as np
 
 import arch
+from core import Geo
 
 TILE, TILE_D, TILE_L = 'clay_grey', 'clay_grey_d', 'clay_grey_l'
 WOOD, BOARD = 'rosewood', 'rosewood_board'
@@ -207,7 +208,7 @@ class Roof:
     def _ridge(self, h, gable_mat):
         v, T = self.v, self.v.trim
         x0, z0, x1, z1 = self.box
-        g = self.gable or self.T
+        g = (self.gable or self.T) if ('E' if self.along_x else 'N') in self.sides else 0.0      # the coping of a wall runs on to its ends
         half = (max(self.W, self.D) - 2 * g) / 2
         cx, cz, top = (x0 + x1) / 2, (z0 + z1) / 2, self.y + self.rise
 
@@ -314,8 +315,43 @@ def bars(v, along_x, c, a, b, y0, y1, kind='rows', mat=WOOD, geo=None, t=0.026, 
         cut([(a, y0), (b, y0), (b, y1), (a, y1)])
 
 
+def hung_door(v, k, along_x, c, a, b, y0, y1, out, way, lat, seed=1, t=0.2):
+    """Turns the door leaf number k into one that hangs from a rail on the `out` side of the wall and slides towards `way`:
+    on a narrow gallery a leaf that swings would bar the way."""
+    was, meta = v.doors[k]
+    g = Geo(was.name)
+    a, b = a - 0.02, b + 0.02
+    d = c + out * (t / 2 + 0.035 + 0.016 + 0.024)                            # clear of the posts and casings beside it
+    w = b - a
+
+    def bx(p, q, ya, yb, half, m=WOOD, geo=g):
+        v._bx(geo, along_x, p, q, ya, yb, d - half, d + half, m)
+    lo, hi = y0 + 0.012, y1 + 0.03
+    for (p, q) in ((a, a + 0.075), (b - 0.075, b)):
+        bx(p, q, lo, hi, 0.021)
+    for (ya, yb) in ((lo, lo + 0.09), (hi - 0.09, hi), (y0 + 0.86, y0 + 0.94)):
+        bx(a + 0.075, b - 0.075, ya, yb, 0.021)
+    bx(a + 0.075, b - 0.075, lo + 0.09, y0 + 0.86, 0.011)
+    bx(a + 0.15, b - 0.15, lo + 0.17, y0 + 0.78, 0.018)
+    v._pane(g, along_x, a + 0.06, b - 0.06, y0 + 0.92, hi - 0.07, d)
+    bars(v, along_x, d, a + 0.075, b - 0.075, y0 + 0.94, hi - 0.09, lat or 'rows', geo=g, seed=seed, d=0.03)
+    h = a + 0.0375 if way > 0 else b - 0.0375                                # a brass pull on the edge that leads
+    for s in (-1, 1):
+        v._bx(g, along_x, h - 0.014, h + 0.014, y0 + 0.98, y0 + 1.16, *sorted((d + s * 0.021, d + s * 0.028)), 'brass')
+    for m in (a + 0.15, b - 0.15):                                           # hangers
+        bx(m - 0.02, m + 0.02, hi, hi + 0.05, 0.008, 'black_metal')
+    r0, r1 = (a - 0.04, b + w * 0.98) if way > 0 else (a - w * 0.98, b + 0.04)
+    v._bx(v.trim, along_x, r0, r1, hi + 0.045, hi + 0.075, d - 0.014, d + 0.014, 'black_metal')
+    for m in (r0 + 0.06, (a + b) / 2, r1 - 0.06):
+        v._bx(v.trim, along_x, m - 0.02, m + 0.02, hi + 0.04, hi + 0.08, *sorted((c + out * t / 2, d)), 'black_metal')
+    g.origin = (a, y0, d) if along_x else (d, y0, a)
+    travel = way * (w - 0.05)
+    v.doors[k] = (g, dict(type='slide', slide=[round(travel, 3), 0.0] if along_x else [0.0, round(travel, 3)], box=meta['box'], at=meta['at'], y=y0, w=w, label=meta['label']))
+
+
 def wall(v, x0, z0, x1, z1, y0, y1, openings=(), lattice='rows', **kw):
-    """`Villa.wall` whose windows and doors carry lattices: an opening may name its own with lat=... (None for clear glass)."""
+    """`Villa.wall` whose windows and doors carry lattices: an opening may name its own with lat=... (None for clear glass). A door
+    with hung=(side of the wall, way) slides along it instead of swinging."""
     along_x, c = abs(z1 - z0) < 1e-6, z0 if abs(z1 - z0) < 1e-6 else x0
     first = len(v.doors)
     ops = []
@@ -348,6 +384,9 @@ def wall(v, x0, z0, x1, z1, y0, y1, openings=(), lattice='rows', **kw):
                     bars(v, along_x, c, p0 + 0.05, p1 - 0.05, lo + 0.79, hi - 0.05, lat, seed=i * 7 + q)
                 else:
                     bars(v, along_x, c, p0 + 0.05, p1 - 0.05, lo + 0.05, hi - 0.05, lat, seed=i * 7 + q)
+        elif kind == 'door' and o.get('hung'):
+            hung_door(v, k, along_x, c, a, b, lo, hi, *o['hung'], lat, seed=i + 40, t=kw.get('t', 0.2))
+            k += 1
         elif kind == 'door':
             g = v.doors[k][0]
             k += 1
@@ -359,6 +398,106 @@ def wall(v, x0, z0, x1, z1, y0, y1, openings=(), lattice='rows', **kw):
                 bars(v, along_x, c, a + 0.14, b - 0.14, lo + 0.94, hi - 0.15, lat, geo=g, seed=i + 40)
         elif kind == 'slider':
             k += len(o.get('slide', {0: 1}))
+
+
+# ================================================================== round openings
+def moon_wall(v, x0, x1, z, y0, y1, cx, cy, r, t=0.3, mat='limewash', ring='stone_grey', n=28, lm=0.8):
+    """Garden wall along x with a round gate at (cx, cy): its stone surround stands a little proud on both faces."""
+    S, T = v.shell, v.trim
+    h = t / 2
+    low = max(-1.0, (y0 - cy) / r)
+    a0 = math.asin(low)                                                      # where the circle meets the ground
+    m = max(2, round(n * -a0 / math.pi)) if a0 < 0 else 0
+    arc = ([a0 * (1 - k / m) for k in range(m)] if m else []) + [math.pi * k / n for k in range(n + 1)]
+    arc += [math.pi - a0 * k / m for k in range(1, m + 1)] if m else []
+    pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in arc]        # from the right foot over the top to the left foot
+    for s in (-1, 1):
+        c, nrm = z + s * h, (0, 0, s)
+        S.poly([(cx + r, y0, c), (x1, y0, c), (x1, y1, c), (cx + r, y1, c)], mat, normal=nrm, lm=lm)
+        S.poly([(x0, y0, c), (cx - r, y0, c), (cx - r, y1, c), (x0, y1, c)], mat, normal=nrm, lm=lm)
+        for p, q in zip(pts, pts[1:]):
+            if min(p[1], q[1]) >= cy - 1e-6:                                 # above the middle: up to the coping
+                S.poly([(p[0], p[1], c), (q[0], q[1], c), (q[0], y1, c), (p[0], y1, c)], mat, normal=nrm, lm=lm)
+            else:                                                            # below it: out to the side
+                e = cx + math.copysign(r, p[0] + q[0] - 2 * cx)
+                S.poly([(p[0], p[1], c), (q[0], q[1], c), (e, q[1], c), (e, p[1], c)], mat, normal=nrm, lm=lm)
+        e = c + s * 0.025
+        for p, q in zip(arc, arc[1:]):
+            P = [(cx + k * math.cos(a), cy + k * math.sin(a), e) for (k, a) in ((r, p), (r + 0.2, p), (r + 0.2, q), (r, q))]
+            T.poly(P, ring, normal=nrm)
+            for k in (r + 0.2,):
+                T.poly([(cx + k * math.cos(p), cy + k * math.sin(p), c), (cx + k * math.cos(q), cy + k * math.sin(q), c), (cx + k * math.cos(q), cy + k * math.sin(q), e), (cx + k * math.cos(p), cy + k * math.sin(p), e)], ring, normal=(math.cos(p), math.sin(p), 0))
+    for p, q in zip(arc, arc[1:]):
+        a, b = (cx + r * math.cos(p), cy + r * math.sin(p)), (cx + r * math.cos(q), cy + r * math.sin(q))
+        T.poly([(*a, z - h - 0.025), (*b, z - h - 0.025), (*b, z + h + 0.025), (*a, z + h + 0.025)], ring, normal=(cx - a[0], cy - a[1], 0))
+    for (a, b) in ((x0, -1), (x1, 1)):
+        S.poly([(a, y0, z - h), (a, y0, z + h), (a, y1, z + h), (a, y1, z - h)], mat, normal=(b, 0, 0), lm=lm)
+    foot = r * math.cos(a0)
+    v.col.box(x0, y0, z - h, cx - foot - 0.02, y1, z + h)
+    v.col.box(cx + foot + 0.02, y0, z - h, x1, y1, z + h)
+    for k in range(6):                                                       # the part over the opening
+        p, q = -r + 2 * r * k / 6, -r + 2 * r * (k + 1) / 6
+        m = min(math.sqrt(max(0, r * r - p * p)), math.sqrt(max(0, r * r - q * q)))
+        v.col.box(cx + p, max(cy + m, y0 + 1.95), z - h, cx + q, y1, z + h)
+    v.lod.box(x0, y0, z - h, cx - r, y1, z + h, mat)
+    v.lod.box(cx + r, y0, z - h, x1, y1, z + h, mat)
+    v.lod.box(cx - r, cy + r * 0.9, z - h, cx + r, y1, z + h, mat)
+
+
+def wall_grille(v, x, y, z, w, h, t=0.3, seed=2):
+    """Blind tracery window in a garden wall along x (漏窗): grey surround, white tracery over shadow, on both faces."""
+    T = v.trim
+    for s in (-1, 1):
+        f = z + s * t / 2
+
+        def bx(x0, y0, x1, y1, a, b, m):
+            T.box(x0, y0, min(f + s * a, f + s * b), x1, y1, max(f + s * a, f + s * b), m)
+        bx(x - w / 2, y - h / 2, x + w / 2, y + h / 2, 0, 0.006, 'clay_grey_d')
+        for (x0, y0, x1, y1) in ((-w / 2 - 0.07, -h / 2 - 0.07, w / 2 + 0.07, -h / 2), (-w / 2 - 0.07, h / 2, w / 2 + 0.07, h / 2 + 0.07), (-w / 2 - 0.07, -h / 2, -w / 2, h / 2), (w / 2, -h / 2, w / 2 + 0.07, h / 2)):
+            bx(x + x0, y + y0, x + x1, y + y1, 0, 0.05, 'stone_grey')
+        bars(v, True, f + s * 0.022, x - w / 2, x + w / 2, y - h / 2, y + h / 2, 'ice', 'limewash', t=0.03, d=0.03, seed=seed, cell=0.24)
+
+
+def moon_screen(v, along_x, c, a, b, y0, y1, m, my, r, mat=WOOD):
+    """Partition of upright bars in a frame, with a round way through at m along it."""
+    T = v.trim
+
+    def bx(p, q, ya, yb, d):
+        v._bx(T, along_x, p, q, ya, yb, c - d, c + d, mat)
+    foot = math.sqrt(max(0, r * r - (my - y0) ** 2))
+    for (p, q) in ((a, a + 0.08), (b - 0.08, b)):
+        bx(p, q, y0, y1, 0.05)
+    bx(a, b, y1 - 0.09, y1, 0.05)
+    for (p, q) in ((a, m - foot - 0.03), (m + foot + 0.03, b)):
+        bx(p, q, y0, y0 + 0.07, 0.04)
+    n = round((b - a) / 0.11)
+    for k in range(1, n):
+        p = a + (b - a) * k / n
+        d = r * r - (p - m) ** 2
+        parts = [(y0 + 0.05, y1 - 0.08)]
+        if d > 0:
+            e = math.sqrt(d)
+            parts = [(y0 + 0.05, my - e), (my + e, y1 - 0.08)]
+        for (ya, yb) in parts:
+            if yb - ya > 0.02:
+                bx(p - 0.013, p + 0.013, ya, yb, 0.018)
+    for y in (y0 + 0.62, y0 + 0.74, y1 - 0.52, y1 - 0.4):
+        d = r * r - (y - my) ** 2
+        e = math.sqrt(d) if d > 0 else 0
+        for (p, q) in (((a, m - e), (m + e, b)) if e else ((a, b),)):
+            bx(p, q, y - 0.013, y + 0.013, 0.02)
+    P = (lambda s, y: (s, y, c)) if along_x else (lambda s, y: (c, y, s))
+    a0 = math.asin(max(-1.0, (y0 - my) / r))
+    arc = [a0 + (math.pi - 2 * a0) * k / 30 for k in range(31)]
+    for p, q in zip(arc, arc[1:]):
+        A, B = P(m + (r + 0.035) * math.cos(p), my + (r + 0.035) * math.sin(p)), P(m + (r + 0.035) * math.cos(q), my + (r + 0.035) * math.sin(q))
+        n2 = P(math.cos((p + q) / 2), math.sin((p + q) / 2))
+        n2 = tuple(u - w for u, w in zip(n2, P(0, 0)))
+        A, B = [tuple(u + (w - u) * f for u, w in zip(A, B)) for f in (-0.09, 1.09)]         # they overlap, so that no gap opens on the outside
+        v.beam(A, B, 0.11, 0.075, mat, up=n2, caps=False)
+    v._cbox(along_x, a, m - foot - 0.12, y0, y1, c - 0.15, c + 0.15, cam=False)
+    v._cbox(along_x, m + foot + 0.12, b, y0, y1, c - 0.15, c + 0.15, cam=False)
+    v._cbox(along_x, m - foot - 0.12, m + foot + 0.12, max(y0 + 1.98, my + r * 0.85), y1, c - 0.15, c + 0.15, cam=False)
 
 
 # ================================================================== posts, brackets, railings

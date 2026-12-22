@@ -47,7 +47,7 @@ def study(P):
 
 def bedroom(P):
     y = FB
-    P('canopy_bed', -2.62, y, -0.32, 90)
+    P('lattice_bed', -2.62, y, -0.32, 90)
     P('floor_lantern', -3.42, y, 0.82)
     P('rush_mat_s', -0.75, y + 0.002, -0.3, 90)
     P('wedding_chest', -0.3, y, -2.2, 0)
@@ -69,6 +69,6 @@ def outside(P):
     for (x, y, z) in ((-4.48, F0 + 2.25, -4.27), (-1.35, F0 + 2.25, -4.27), (-3.1, F0 + 2.25, 3.8), (2.6, F0 + 2.25, 3.8), (-2.5, F1 + 2.28, 2.62), (2.5, F1 + 2.28, 2.62), (-2.5, F0 - 0.17, 3.9), (2.5, F0 - 0.17, 3.9)):
         P('red_lantern', x, y, z)
     P('fern_pot', 3.55, 0, 3.45)
-    P('bench', -2.1, FB, 3.05, 0)
+    P('bench', -2.1, FB, 3.03, 0)
     P('fern_pot', 3.5, FB, 3.62)
     P('fern_pot', -3.5, FB, 3.62)

@@ -12,6 +12,7 @@ CB, C0, C1 = FB + 2.75, F0 + 2.75, F1 + 2.62
 W, ZB, ZF = 3.8, -2.7, 2.7                  # middle of the outside walls
 UW, UF = 2.85, 1.75                         # the study is smaller: its walls
 HOLE = (-1.1, -2.6, 2.0, -1.62)
+SHADES = ('glow', 'glow_red')
 PROBE_BOUNDS = (-5.4, -3.4, -4.6, 5.4, 6.4, 4.5)
 WOOD, BOARD, PL, CEIL, FL = cn.WOOD, cn.BOARD, 'limewash', 'larch_board', 'plank_old'
 # how deep the rock lies under the feet of the posts (from the height map, measured from the ground floor)
@@ -35,8 +36,8 @@ def leaves(at, w, n, lat='rows', head=2.3):
     return dict(at=at, w=w, sill=0.0, head=head, kind='glass', panes=n, lat=lat)
 
 
-def door(at, label, hinge='a', swing=1, w=1.0, lat='rows', head=2.3, angle=1.5):
-    return dict(at=at, w=w, head=head, kind='door', hinge=hinge, swing=swing, label=label, lat=lat, angle=angle)
+def door(at, label, hinge='a', swing=1, w=1.0, lat='rows', head=2.3, angle=1.5, hung=None):
+    return dict(at=at, w=w, head=head, kind='door', hinge=hinge, swing=swing, label=label, lat=lat, angle=angle, hung=hung)
 
 
 def win(at, w, sill, head, n, lat='step'):
@@ -59,7 +60,7 @@ def lower(v):
     v.slab(-W - 0.1, ZB - 0.1, W + 0.1, ZF + 0.1, y, 0.24, FL, BOARD, edge=WOOD)
     v.slab(-W - 0.1, ZF + 0.1, W + 0.1, 4.05, y, 0.2, 'deck', BOARD, edge=WOOD, lm_top=0.7)
     cn.wall(v, -W, ZB, W, ZB, y, CB, mats=(PL, PL), lm=(0.4, 1), openings=[win(-3.3, 1.5, 1.0, 2.1, 2, 'ice')])
-    cn.wall(v, -W, ZF, W, ZF, y, CB, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-3.5, 2.7, 4), door(-0.5, '阳台门', swing=-1), leaves(0.8, 2.7, 4)])
+    cn.wall(v, -W, ZF, W, ZF, y, CB, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-3.5, 2.7, 4), door(-0.5, '阳台门', hung=(1, 1)), leaves(0.8, 2.7, 4)])
     cn.wall(v, -W, ZB, -W, ZF, y, CB, mats=(PL, PL), lm=(0.5, 1), openings=[win(0.95, 1.4, 0.85, 2.15, 2)])
     cn.wall(v, W, ZB, W, ZF, y, CB, mats=(PL, PL), lm=(1, 0.5), openings=[win(-1.45, 1.5, 0.85, 2.15, 3), dict(at=0.72, w=1.6, sill=0.6, head=2.2, kind='glass', panes=1, round=True, lat=None)])
     cn.frame(v, -W, ZB, W, ZB, y, CB, posts=(-1.6, 0.6), rails=[(y + 0.9, -W, -1.6), (y + 2.4, -W, W)])
@@ -80,7 +81,7 @@ def lower(v):
         x0, x1 = a - (a - b) * k / 4, a - (a - b) * (k + 1) / 4
         v.col.box(x1, y, -2.6, x0, y + (2.8 - x0) * s - 0.2, -1.7, False)
     # balcony
-    cn.railing(v, -W - 0.02, 3.97, W + 0.02, 3.97, y)
+    cn.railing(v, -W - 0.02, 3.97, W + 0.02, 3.97, y, off=0.12)
     for x in (-W - 0.02, W + 0.02):
         cn.railing(v, x, ZF + 0.16, x, 3.97, y, ends=(True, False))
 
@@ -93,8 +94,8 @@ def ground(v):
     v.slab(-4.95, -4.32, -0.7, ZB - 0.1, y, 0.16, 'deck', BOARD, **G)
     v.slab(-4.95, ZB - 0.1, -W - 0.1, ZF + 0.1, y, 0.16, 'deck', BOARD, **G)
     v.slab(-4.95, ZF + 0.1, W + 0.1, 3.85, y, 0.16, 'deck', BOARD, **G)
-    cn.wall(v, -W, ZB, W, ZB, y, C0, mats=(PL, PL), lm=(0.5, 1), openings=[door(-3.2, '大门', w=1.05, lat='step', angle=1.45), win(2.0, 1.4, 0.95, 2.15, 2, 'ice')])
-    cn.wall(v, -W, ZF, W, ZF, y, C0, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-3.5, 2.7, 4), door(-0.5, '廊门', swing=-1), leaves(0.8, 2.7, 4)])
+    cn.wall(v, -W, ZB, W, ZB, y, C0, mats=(PL, PL), lm=(0.5, 1), openings=[door(-3.2, '大门', w=1.05, lat='step', hung=(-1, 1)), win(2.0, 1.4, 0.95, 2.15, 2, 'ice')])
+    cn.wall(v, -W, ZF, W, ZF, y, C0, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-3.5, 2.7, 4), door(-0.5, '廊门', hung=(1, 1)), leaves(0.8, 2.7, 4)])
     cn.wall(v, -W, ZB, -W, ZF, y, C0, mats=(PL, PL), lm=(0.5, 1), openings=[win(-0.75, 2.7, 0.8, 2.2, 4)])
     cn.wall(v, W, ZB, W, ZF, y, C0, mats=(PL, PL), lm=(1, 0.5), openings=[win(-0.9, 2.8, 0.8, 2.2, 4)])
     cn.frame(v, -W, ZB, W, ZB, y, C0, posts=(-3.27, -2.08, 0.0, 1.88), rails=[(y + 2.42, -W, W)])
@@ -133,7 +134,7 @@ def upper(v):
         v.finish(a, ZB, b, UF + 0.1, y + 0.008, 'deck')
     top = y + 3.02
     cn.wall(v, -UW, ZB, UW, ZB, y, top, mats=(PL, PL), lm=(0.5, 1), openings=[win(-2.6, 1.2, 0.95, 2.05, 2, 'ice'), win(0.1, 1.6, 1.15, 2.15, 2, 'ice')])
-    cn.wall(v, -UW, UF, UW, UF, y, top, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-2.6, 1.9, 3), door(-0.5, '廊门', swing=-1), leaves(0.7, 1.9, 3)])
+    cn.wall(v, -UW, UF, UW, UF, y, top, mats=(PL, PL), lm=(1, 0.5), openings=[leaves(-2.6, 1.9, 3), door(-0.5, '廊门', hung=(1, 1)), leaves(0.7, 1.9, 3)])
     cn.wall(v, -UW, ZB, -UW, UF, y, top, mats=(PL, PL), lm=(0.5, 1), openings=[dict(at=-0.9, w=1.7, sill=0.42, head=2.12, kind='glass', panes=1, round=True, lat=None)])
     cn.wall(v, UW, ZB, UW, UF, y, top, mats=(PL, PL), lm=(1, 0.5), openings=[win(-1.1, 2.3, 0.8, 2.15, 3)])
     cn.frame(v, -UW, ZB, UW, ZB, y, top, posts=(-UW, -1.28, UW), rails=[(y + 2.35, -UW, UW)])

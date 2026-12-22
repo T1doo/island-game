@@ -19,7 +19,8 @@ interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide
 interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
 /** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body, 'cushion' where someone sits cross-legged on the floor. `f`: the floor it stands on. */
 export interface SeatData { k: string; p: number[]; r: number; label?: string; f?: number }
-interface PoolData { rect: number[]; level: number; floor: number }
+/** `look`: a garden pond (dark and green, unlit) or a hot spring (milky) instead of a swimming pool. */
+interface PoolData { rect: number[]; level: number; floor: number; look?: 'pond' | 'spring' }
 export interface TvData { p: number[]; r: number; w: number; h: number }
 interface ProbeData { min: number[]; size: number[]; cell: number[] }
 export interface VillaData {
@@ -154,6 +155,7 @@ export class Villa {
 
   constructor(readonly site: VillaSite, private lib: MaterialLibrary, private world: World | null, private tex: VillaTextures) {
     this.group.position.set(site.x, floorY(site), site.z);
+    if (site.daylight) this.light.uniforms.uSkyCurve.value.x = site.daylight;
     this.group.rotation.y = site.rot * Math.PI / 2;
     this.group.updateMatrixWorld(true);
     this.inv.copy(this.group.matrixWorld).invert();
@@ -436,18 +438,20 @@ export class Villa {
 
   private addWater(p: PoolData): void {
     const [x0, z0, x1, z1] = p.rect;
+    const [tint, clear, lit] = p.look === 'pond' ? [[0.05, 0.15, 0.1], 0.72, 0] : p.look === 'spring' ? [[0.4, 0.62, 0.56], 0.86, 0.5] : [[0.1, 0.52, 0.6], 0.62, 1];
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: {
         uTime: G.uTime, uCamPos: G.uCamPos, uSunDir: G.uSunDir, uSunColor: G.uSunColor, uSkyZenith: G.uSkyZenith, uSkyHorizon: G.uSkyHorizon, uAmbient: G.uAmbient,
         uFogColor: G.uFogColor, uFogDensity: G.uFogDensity,
         tN: { value: this.tex.waterNormal }, tCaustics: { value: this.tex.caustics }, uDepth: { value: p.level - p.floor }, uLampOn: this.light.uniforms.uLampOn,
+        uTint: { value: new THREE.Vector3().fromArray(tint as number[]) }, uClear: { value: clear }, uLit: { value: lit },
       },
       vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
         uniform float uTime; uniform vec3 uCamPos; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon; uniform vec3 uAmbient;
         uniform vec3 uFogColor; uniform float uFogDensity;
-        uniform sampler2D tN; uniform sampler2D tCaustics; uniform float uDepth; uniform float uLampOn;
+        uniform sampler2D tN; uniform sampler2D tCaustics; uniform float uDepth; uniform float uLampOn; uniform vec3 uTint; uniform float uClear; uniform float uLit;
         varying vec3 vW;
         void main() {
           vec2 p = vW.xz;
@@ -464,12 +468,12 @@ export class Villa {
           // sunlight dancing on the bottom, seen through the surface
           vec2 q = p + v.xz / max(abs(v.y), 0.3) * uDepth * 0.55 + n.xz * 0.6;
           float c = texture2D(tCaustics, q * 0.42 + uTime * 0.021).r * texture2D(tCaustics, q * 0.33 - uTime * 0.017 + 0.37).r;
-          vec3 body = vec3(0.10, 0.52, 0.60) * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
+          vec3 body = uTint * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
           body *= 0.75 + 3.2 * c * sun;
-          body += vec3(0.05, 0.42, 0.52) * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
+          body += mix(uTint, vec3(0.05, 0.42, 0.52), uLit) * uLit * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
           vec3 col = mix(body, sky, under ? 0.15 : fr);
           col += uSunColor * pow(max(dot(r, uSunDir), 0.0), 500.0) * 2.0;
-          float a = under ? 0.5 : mix(0.62, 0.98, fr);
+          float a = under ? 0.5 : mix(uClear, 0.98, fr);
           float fog = 1.0 - exp(-pow(distance(vW, uCamPos) * uFogDensity, 2.0));
           col = mix(col, uFogColor, fog);
           gl_FragColor = vec4(col, a);
