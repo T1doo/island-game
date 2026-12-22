@@ -89,6 +89,11 @@ export class Trail extends Paving {
       const s = S[i];
       if (p.at.slice(0, 3).some((q) => Math.abs((q[0] - s.x) * s.dx + (q[2] - s.z) * s.dz) < 1.35)) out[i] &= ~(p.sd > 0 ? 2 : 1);
     }
+    // and none across the paths that ForestWays.ts lays
+    for (const m of forestWays().flatMap((w) => w.mouths)) S.forEach((s, i) => {
+      const across = (m.x - s.x) * -s.dz + (m.z - s.z) * s.dx;
+      if (Math.abs((m.x - s.x) * s.dx + (m.z - s.z) * s.dz) < m.r + 0.1 && Math.abs(across) < s.half + 0.6) out[i] &= ~(across > 0 ? 2 : 1);
+    });
   }
 
   build(assets: GameAssets, dressing: Dressing, rails: Uint8Array): void {
