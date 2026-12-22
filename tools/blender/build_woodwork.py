@@ -27,6 +27,12 @@ build_pool_deck(emit)
 from wood_river import build_river  # noqa: E402
 
 build_river(emit)
+from wood_tower import build_watchtower  # noqa: E402
+
+build_watchtower(emit)
+from wood_climb import build_climb  # noqa: E402
+
+build_climb(emit)
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'woodwork.glb')
 export_glb(path, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(path) // 1024, 'KB')
