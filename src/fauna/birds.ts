@@ -144,26 +144,26 @@ export class MacawMover extends Mover {
     this.phase = frac(this.phase + speed / 0.13 * dt); const g = this.going, p = this.phase * PI2;
 
     // ---- the body
-    const breathe = sin(t * 2.1 + seed * 9), shift = now(t, 8, 1.6, seed) * sitting * awake, bobbing = k.happy * sitting;
+    const breathe = sin(t * 2.1 + seed * 9), shift = now(t, 8, 1.6, seed) * sitting * awake * (1 - k.groove), dip = k.groove * sitting * (0.5 + 0.5 * cos(this.beats * PI2)), sway = k.groove * sitting * cos(this.beats * Math.PI), bobbing = k.happy * sitting;
     const preen = k.preen * sitting * (0.85 + 0.15 * sin(t * 7)), side = sin(Math.floor(t / 6.5) * 2.4 + seed * 5) > 0 ? 1 : -1;
-    pose.t[j.body].set((0.006 * sin(t * 0.9 + seed) + 0.010 * shift + g * 0.010 * sin(p)) * sitting, breathe * 0.0008 + (0.012 * bobbing * sin(t * 9) - 0.010 * k.sleep - 0.008 * k.sit) * sitting + wings * (1 - k.glide) * 0.016 * sin(a + 2.4) * power, 0);
-    const pitch = (LEVEL + this.climbNow - 0.05) * fly + sitting * (0.05 * k.eat + 0.55 * k.eat * k.eat + 0.10 * bobbing * sin(t * 9 + 1) - 0.06 * k.alert + 0.35 * k.spread + g * 0.14);
-    turn(q[j.body], pitch + 0.05 * sin(a + 1) * fly * power, g * 0.12 * cos(p), (g * 0.13 * sin(p) + shift * 0.09) * sitting);
+    pose.t[j.body].set((0.006 * sin(t * 0.9 + seed) + 0.010 * shift + g * 0.010 * sin(p)) * sitting, breathe * 0.0008 + (0.012 * bobbing * sin(t * 9) + 0.010 * k.groove - 0.022 * dip - 0.010 * k.sleep - 0.008 * k.sit) * sitting + wings * (1 - k.glide) * 0.016 * sin(a + 2.4) * power, 0);
+    const pitch = (LEVEL + this.climbNow - 0.05) * fly + sitting * (0.05 * k.eat + 0.55 * k.eat * k.eat + 0.10 * bobbing * sin(t * 9 + 1) + 0.26 * dip - 0.06 * k.alert + 0.35 * k.spread + g * 0.14);
+    turn(q[j.body], pitch + 0.05 * sin(a + 1) * fly * power, g * 0.12 * cos(p), (g * 0.13 * sin(p) + shift * 0.09 + sway * 0.13) * sitting);
     if (fly > 0.001) q[j.body].premultiply(about(A, FORWARD, this.bankNow * fly));
     const fluff = Math.max(k.sleep * 0.6, k.preen * 0.5, now(t, 17, 0.9, seed) * (1 + 0.4 * sin(t * 40)));
     pose.s[j.body] = 1 + 0.006 * breathe + 0.035 * fluff * sitting;
 
     // ---- neck and head: level in flight, looking about in jerks when sitting
     const beatN = Math.floor(t * 0.75 + seed * 13), jerk = (n: number) => frac(sin((n + seed * 31) * 91.7) * 9631.3) * 2 - 1, u = step(frac(t * 0.75 + seed * 13), 0, 0.13);
-    const free = sitting * awake * (1 - k.preen) * (1 - k.eat), look = mix(jerk(beatN - 1), jerk(beatN), u), cock = mix(jerk(beatN + 40), jerk(beatN + 41), u);
-    const yaw = this.yaw * free + (this.look ? 0.2 : 0.95) * look * free + preen * side * 2.0, roll = (cock * 0.28 + k.pet * 0.5 * sin(t * 1.3 + seed)) * free;
+    const free = sitting * awake * (1 - k.preen) * (1 - k.eat) * (1 - 0.8 * k.groove), look = mix(jerk(beatN - 1), jerk(beatN), u), cock = mix(jerk(beatN + 40), jerk(beatN + 41), u);
+    const yaw = this.yaw * free + (this.look ? 0.2 : 0.95) * look * free + preen * side * 2.0, roll = (cock * 0.28 + k.pet * 0.5 * sin(t * 1.3 + seed)) * free - sway * 0.34;
     const np = -LEVEL * 0.42 * fly - pitch * sitting * 0.35 + this.pitch * 0.35 * free + preen * 0.15 + 0.45 * k.eat - 0.1 * k.alert + 0.25 * k.sleep;
-    const hp = -LEVEL * 0.42 * fly - pitch * sitting * 0.3 + this.pitch * 0.55 * free + preen * 0.55 + 0.35 * k.eat * (1 + 0.25 * sin(t * 10)) + 0.35 * k.sleep + 0.16 * bobbing * sin(t * 9 - 0.8) - this.call * 0.22 + 0.10 * look * free + k.pet * 0.28;
+    const hp = -LEVEL * 0.42 * fly - pitch * sitting * 0.3 + this.pitch * 0.55 * free + preen * 0.55 + 0.35 * k.eat * (1 + 0.25 * sin(t * 10)) + 0.35 * k.sleep + 0.16 * bobbing * sin(t * 9 - 0.8) + 0.42 * dip - 0.16 * k.groove * sitting - this.call * 0.22 + 0.10 * look * free + k.pet * 0.28;
     turn(q[j.neck], np, yaw * 0.45, roll * 0.3); turn(q[j.head], hp, yaw * 0.55, roll);
     turn(q[j.jaw], this.call * 0.55 + k.eat * 0.22 * Math.max(0, sin(t * 10 + 1)) + preen * 0.12 * Math.max(0, sin(t * 17)) + 0.05 * now(t, 9, 0.5, seed));
 
     // ---- tail: hangs when sitting, streams behind in flight and steers
-    turn(q[j.tail], fly * (0.30 - 0.06 * this.climbNow - 0.05 * sin(a + 0.4) * power) + sitting * (0.08 * bobbing * sin(t * 9) - 0.30 * k.eat + 0.05 * shift), sitting * (now(t, 7, 0.6, seed + 3) * 0.22 * sin(t * 24)) , fly * this.bankNow * 0.35);
+    turn(q[j.tail], fly * (0.30 - 0.06 * this.climbNow - 0.05 * sin(a + 0.4) * power) + sitting * (0.08 * bobbing * sin(t * 9) - 0.16 * dip - 0.30 * k.eat + 0.05 * shift), sitting * (now(t, 7, 0.6, seed + 3) * 0.22 * sin(t * 24)) , fly * this.bankNow * 0.35);
 
     // ---- wings
     this.open += ((wings > 0.35 ? 1 : 0) - this.open) * (1 - Math.exp(-dt * 16));

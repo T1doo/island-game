@@ -25,11 +25,15 @@ export interface Mood {
   glide: number;
   /** tidying the feathers */
   preen: number;
+  /** in time with somebody's dance: `beat` of the mover */
+  groove: number;
+  /** lying rolled up, nose to tail */
+  curl: number;
 }
-const MOODS = ['sit', 'lie', 'sleep', 'eat', 'alert', 'happy', 'pet', 'oneLeg', 'fly', 'swim', 'spread', 'glide', 'preen'] as const;
+const MOODS = ['sit', 'lie', 'sleep', 'eat', 'alert', 'happy', 'pet', 'oneLeg', 'fly', 'swim', 'spread', 'glide', 'preen', 'groove', 'curl'] as const;
 /** how fast each takes over, per second */
-const PACE: Mood = { sit: 3.2, lie: 2.4, sleep: 1.2, eat: 3.5, alert: 6, happy: 5, pet: 4, oneLeg: 2, fly: 9, swim: 6, spread: 9, glide: 4, preen: 3 };
-const none = (): Mood => ({ sit: 0, lie: 0, sleep: 0, eat: 0, alert: 0, happy: 0, pet: 0, oneLeg: 0, fly: 0, swim: 0, spread: 0, glide: 0, preen: 0 });
+const PACE: Mood = { sit: 3.2, lie: 2.4, sleep: 1.2, eat: 3.5, alert: 6, happy: 5, pet: 4, oneLeg: 2, fly: 9, swim: 6, spread: 9, glide: 4, preen: 3, groove: 3, curl: 1.6 };
+const none = (): Mood => ({ sit: 0, lie: 0, sleep: 0, eat: 0, alert: 0, happy: 0, pet: 0, oneLeg: 0, fly: 0, swim: 0, spread: 0, glide: 0, preen: 0, groove: 0, curl: 0 });
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const T = new THREE.Vector3(), P = new THREE.Vector3(), R = new THREE.Vector3(), F = new THREE.Quaternion(), A = new THREE.Quaternion(), B = new THREE.Quaternion(), E = new THREE.Euler();
@@ -55,6 +59,10 @@ export abstract class Mover {
   /** steepness under the animal: nose down, and to the right side */
   readonly slope = { pitch: 0, roll: 0 };
   time: number;
+  /** on open ground, where there is room for a tail */
+  flat = true;
+  /** beats of the dance it moves to, a whole number on every beat */
+  beats = 0;
   /** 0..1 round a stride */
   phase = 0;
   /** set for one frame when a foot comes down */
@@ -121,9 +129,12 @@ export interface FourSpec {
   settle?: { feet: number; pitch: number };
   /** how much of a look the neck takes, the head takes the rest */
   neck?: number;
-  sit?: { lean: number; drop: number; ahead: number; hind: number; out?: number };
+  /** `tail`: how each part of it is raised and turned aside, so that it lies on the ground */
+  sit?: { lean: number; drop: number; ahead: number; hind: number; out?: number; tail?: [number, number][] };
   /** lying: how far the body goes down, how much further the rump does (radians), and where the feet go */
-  lie: { drop: number; tilt?: number; fore: number; hind: number; out: number };
+  lie: { drop: number; tilt?: number; fore: number; hind: number; out: number; tail?: [number, number][] };
+  /** rolled up asleep: how far hips, chest, neck, head and each part of the tail turn towards each other, the roll onto the outer side, and how far fore and hind feet are drawn in */
+  coil?: { hips: number; chest: number; neck: number; head: number; tail: number; roll: number; /** further down, metres */ drop: number; fore: [number, number]; hind: [number, number] };
   /** asleep: how the neck goes down and the head levels out, chin on the ground */
   nap?: [number, number];
   /** how the tail is carried: up when on the move, and how wide it wags */
@@ -157,6 +168,7 @@ export class FourLegs extends Mover {
   protected move(dt: number, v: number, w: number): void {
     const { pose, spec, len: L, j, mood: k, time: t } = this, q = pose.q;
     const x = this.x, e = this.acting(); if (e > 0) x.set(this.act!, this.actT, e, this.actSide, spec); else x.clear();
+    if (k.groove > 0.01) x.groove(this.beats, k.groove, !!spec.feline, this.going);
     const speed = Math.max(Math.abs(v), Math.abs(w) * this.span * 0.75), s = speed / Math.sqrt(9.81 * L);
     const go = 1 - Math.exp(-dt * 7);
     this.going += ((speed > 0.03 ? 1 : 0) - this.going) * go;
@@ -175,6 +187,7 @@ export class FourLegs extends Mover {
     const walkBob = (1 - this.gait) * (1 - run), breathe = sin(t * mix(2.2, 1.3, k.sleep) + this.seed * 9);
     let y = g * L * (-0.02 + 0.014 * walkBob * cos(2 * a) + 0.03 * trot * cos(2 * a + 0.6) + (spec.hop ? 0.16 : 0.07) * run * sin(a - 0.9));
     let pitch = g * (0.012 * walkBob * sin(2 * a) + run * (spec.hop ? 0.16 : 0.085) * cos(a - 0.6)), bend = g * run * (spec.spine ?? 0.16) * sin(a - 0.35);
+    const coil = spec.coil, c0 = coil ? k.curl * lie * (this.seed > 0.5 ? 1 : -1) : 0, cu = Math.abs(c0);
     const roll = g * 0.035 * (1 - run) * sin(a) + (this.seed > 0.5 ? 1 : -1) * (spec.lie.tilt ? 0.16 : 0.05) * k.sleep + still * 0.018 * sin(t * 0.7 + this.seed), swing = g * 0.05 * (1 - run) * cos(a);
     const tilt0 = lie * (spec.lie.tilt ?? 0);
     y -= lie * spec.lie.drop + this.span * sin(tilt0); pitch -= tilt0;
@@ -182,11 +195,11 @@ export class FourLegs extends Mover {
     if (spec.sit) { y -= sit * spec.sit.drop; pitch -= sit * spec.sit.lean; ahead = sit * spec.sit.ahead; }
     pitch += k.eat * (1 - lie) * (spec.bow ?? 0) + (spec.settle?.pitch ?? 0) * (1 - 0.6 * g);
     pitch += air * 0.04 * sin(t * 2.3 + this.seed) + k.swim * 0.05 * sin(t * 8.5);
-    y += x.y * L; pitch += x.pitch;
+    y += x.y * L - cu * (coil?.drop ?? 0); pitch += x.pitch;
     const lean = clamp(w * v * 0.05, -0.25, 0.25), curve = clamp(w * 0.16, -0.28, 0.28) * g;
     pose.t[j.hips].set(0, y + breathe * 0.004 * L * (1 - g), ahead);
-    turn(q[j.hips], pitch + bend, -swing - curve + x.yaw, roll - lean + x.roll);
-    turn(q[j.chest], -bend * 2 - pitch * 0.15 + k.pet * 0.02 + x.chestP, swing * 2 + curve * 2 + x.chestY, -roll * 1.6 + x.chestR);
+    turn(q[j.hips], pitch + bend, -swing - curve + x.yaw - c0 * (coil?.hips ?? 0), roll - lean + x.roll - c0 * (coil?.roll ?? 0));
+    turn(q[j.chest], -bend * 2 - pitch * 0.15 + k.pet * 0.02 + x.chestP, swing * 2 + curve * 2 + x.chestY + c0 * (coil?.chest ?? 0), -roll * 1.6 + x.chestR + c0 * (coil?.roll ?? 0) * 0.5);
     pose.s[j.chest] = 1 + 0.008 * breathe * (1 + lie);
 
     // ---- neck and head: level whatever the body does, looking, feeding, asleep
@@ -208,9 +221,11 @@ export class FourLegs extends Mover {
       for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.mouthAt(np + m * dn, hp + m * dh) > ground) lo = m; else hi = m; }
       np += lo * dn * down; hp += lo * dh * down;
     }
-    turn(q[j.neck], np - chew * 0.6 + x.neckP, yaw * share + curve * 0.6 + x.neckY, tilt * 0.4 + x.neckR);
-    turn(q[j.head], hp + chew + x.headP, yaw * (1 - share) + curve * 0.4 + x.headY, tilt + x.headR);
+    turn(q[j.neck], np - chew * 0.6 + x.neckP, yaw * share + curve * 0.6 + x.neckY + c0 * (coil?.neck ?? 0), tilt * 0.4 + x.neckR);
+    turn(q[j.head], hp + chew + x.headP, yaw * (1 - share) + curve * 0.4 + x.headY + c0 * (coil?.head ?? 0), tilt + x.headR);
     if (j.jaw !== undefined) turn(q[j.jaw], k.eat * 0.14 * Math.max(0, sin(t * 11 + 1)) + 0.09 * step(s, 1.2, 2) * g + k.happy * 0.10 * (0.6 + 0.4 * sin(t * 13)) + x.jaw);
+
+    pose.shut = Math.max(step(k.sleep, 0.25, 0.85), awake * now(t, 4.3, 0.24, this.seed + 3), (spec.feline ? 0.75 : 0.35) * k.pet);
 
     // ---- ears and tail
     const ear = spec.ears ?? 0.4, back = air * (0.75 + 0.12 * sin(t * 17)) + k.swim * 0.25 + g * run * 0.5 - k.alert * 0.25 + k.pet * 0.45 + k.sleep * 0.3 + (this.act === 'shake' ? 0 : x.ears), flap = this.act === 'shake' ? x.ears : 0;
@@ -218,9 +233,10 @@ export class FourLegs extends Mover {
       const flick = now(t + m, 5.3, 0.28, this.seed + m) * awake;
       turn(q[j[n]], -(back + g * 0.10 * sin(2 * a + 1)) * ear, m * -flick * 0.8 * ear, -m * (flick * 0.9 + back * 0.5) * ear + flap);
     }
+    const laid = (i: number, k: number) => !this.flat ? 0 : (spec.sit?.tail?.[i][k] ?? 0) * sit + (spec.lie.tail?.[i][k] ?? 0) * lie * (1 - Math.min(1, Math.abs(this.over)));
     const tl = spec.tail ?? { up: 0.1, wag: 0.3, sway: 0.12 }, wag = k.happy * tl.wag * sin(t * 15) + (1 - k.happy) * awake * (tl.sway * (0.4 + 0.6 * now(t, 7, 3, this.seed)) * sin(t * 2.4 + this.seed) + g * tl.sway * 0.7 * sin(a));
     const lift = tl.up * (g * 0.6 + k.alert * 0.5 + k.happy * 0.6) * (1 - lie) * (1 - afloat) - (lie + sit) * 0.12 + clamp(tl.up, -0.25, 0.25) * (air + 0.8 * k.swim);
-    ['tail1', 'tail2', 'tail3'].forEach((n, i) => { if (j[n] !== undefined) turn(q[j[n]], (lift + x.tailUp * Math.sign(tl.up)) * (i ? 0.7 : 1) + (i ? 0.06 * sin(t * 1.3 - i + this.seed) : 0), (wag + x.tailSide * (i && x.tailLag ? cos(i * x.tailLag) + 0.3 : 1)) * (i ? 0.8 : 1), 0); });
+    ['tail1', 'tail2', 'tail3'].forEach((n, i) => { if (j[n] !== undefined) turn(q[j[n]], (lift + x.tailUp * Math.sign(tl.up)) * (i ? 0.7 : 1) + (i ? 0.06 * sin(t * 1.3 - i + this.seed) : 0) + (i === 2 ? x.tip : 0) + laid(i, 0), laid(i, 1) * (1 - Math.min(1, Math.abs(x.tailSide) * 2)) * (1 - cu) - c0 * (coil?.tail ?? 0) + (wag + x.tailSide * (i && x.tailLag ? cos(i * x.tailLag) + 0.3 : 1)) * (i ? 0.8 : 1), 0); });
     pose.solve();
 
     // ---- the legs: feet stay where they are put
@@ -242,6 +258,13 @@ export class FourLegs extends Mover {
       if (rest > 0.001) {
         const z = f.z + (leg.hind ? spec.lie.hind : spec.lie.fore), x = f.x + leg.side * spec.lie.out * (leg.hind ? 1.2 : 0.5);
         T.x = mix(T.x, x, rest); T.y = mix(T.y, f.y, rest); T.z = mix(T.z, z, rest);
+      }
+      if (cu > 0.001) {
+        // rolled up: the feet go round with hips and shoulders, and in towards the belly
+        const b = leg.hind ? j.hips : j.chest, yaw = c0 * (leg.hind ? -coil!.hips : coil!.chest - coil!.hips), [ix, iz] = leg.hind ? coil!.hind : coil!.fore, dir = Math.sign(c0);
+        R.set(this.skel.rest[b * 3], 0, this.skel.rest[b * 3 + 2]);
+        P.set(T.x - R.x, 0, T.z - R.z).applyAxisAngle(Y, yaw); P.x += pose.wp[b].x + dir * ix * cu * L; P.z += pose.wp[b].z + iz * cu * L;
+        T.x = P.x; T.z = P.z;
       }
       if (sitting > 0.001) { T.z = mix(T.z, f.z + spec.sit!.hind, sitting); T.x = mix(T.x, f.x + leg.side * (spec.sit!.out ?? 0.02), sitting); T.y = mix(T.y, f.y, sitting); }
       if (!leg.hind && spec.settle) T.y -= spec.settle.feet;

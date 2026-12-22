@@ -102,9 +102,6 @@ def main():
     tmp = os.environ.get('VILLA_TMP', '/tmp/villa')
     os.makedirs(tmp, exist_ok=True)
     export_glb(os.path.join(tmp, f'{name}.glb'), [o for o in objs.values() if o] + door_objs)
-    lod = v.lod.to_object()
-    export_glb(os.path.join(tmp, f'{name}_lod.glb'), [lod])
-    bpy.data.objects.remove(lod)
     c = v.col
     extra = dict(c.extra)
     if '--bake' in args:
@@ -133,6 +130,8 @@ def main():
                 doors=[dict(node=g.name, **meta) for g, meta in v.doors], **extra)
     with open(os.path.join(OUT, f'{name}.json'), 'w') as f:
         json.dump(data, f, separators=(',', ':'))
+    import far
+    far.build(name, v, built, os.path.join(tmp, f'{name}_lod.glb'))          # reads the light that was just baked, so it comes last
     print(f'exported in {time.time() - t0:.1f}s: {len(c.boxes)} boxes, {len(c.items)} items, {len(c.lamps)} lamps, {len(c.seats)} seats')
 
 

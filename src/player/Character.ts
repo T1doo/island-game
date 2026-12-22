@@ -650,6 +650,8 @@ export class Character {
   /** Name of the dance that 'dance' plays now. */
   get danceName(): string { return this.animator?.danceName ?? ''; }
   get danceClip(): string { return this.animator?.danceClip ?? ''; }
+  /** Where the dance is in its beat (see Animator). */
+  get danceBeat(): { at: number; round: number } | null { return this.animator?.danceBeat ?? null; }
   /** Upside down or on the ground, or about to be. */
   tumbling = false;
   /** The current dance goes down on the hands and the back. */

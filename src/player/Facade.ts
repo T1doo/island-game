@@ -11,6 +11,8 @@ const REACH = 0.36, OUT = 2.6;
 const ASIDE = 1.35, SHIFT = 1.9;
 /** How far the climber can pull up to get over an edge. */
 const PULL = 1.3;
+/** From how far a climber lying along rock reaches over to a wall that stands on it. */
+const LEAN = 1.35;
 
 export interface Hold { x: number; z: number; nx: number; nz: number; /** the feet, where they are not at the height they were */ y?: number }
 /** From one hold to another, or over an edge on to what is above it: a short way along a curve that the keys do not change. */
@@ -179,8 +181,10 @@ export class Facade {
   find(dx: number, dz: number, near: number, off = false): Hold | null {
     const w = this.world, p = this.pos;
     // (what is lower than this one jumps on to or over, unless it is the foot of a wall: a plinth, a ledge)
-    if (w.ahead(p.x, p.z, dx, dz, 1.4, p.y + 1.22, p.y + 1.65, 0.12) > 1.3 || w.met.door) return null;
-    if (w.ahead(p.x, p.z, dx, dz, near + 0.15, p.y + 0.6, p.y + 1.65, 0.12) > near || w.met.door) return null;
+    // (from rock nobody jumps, and lying along it the body meets a wall while the feet are still well away from it: a railing counts, and from further off)
+    if (off) near = Math.max(near, LEAN);
+    else if (w.ahead(p.x, p.z, dx, dz, 1.4, p.y + 1.22, p.y + 1.65, 0.12) > 1.3 || w.met.door) return null;
+    if (w.ahead(p.x, p.z, dx, dz, near + 0.15, p.y + (off ? 0.8 : 0.6), p.y + (off ? 2 : 1.65), 0.12) > near || w.met.door) return null;
     // (a floor or a beam overhead is worth it too: one gets out from under it and up past its edge)
     if (off && w.ceilingAt(p.x, p.z, 0.3, p.y + 0.3) > p.y + 2.3 && ![1.1, 1.35, 1.6, 1.85].some((h) => w.ahead(p.x, p.z, dx, dz, near + 0.3, p.y + h - 0.08, p.y + h + 0.08) < near + 0.3 && w.met.squared)) return null;
     let [nx, nz] = this.facing(p.x, p.z, -dx, -dz, p.y, true);
@@ -190,7 +194,7 @@ export class Facade {
       if (Math.hypot(p.x - mx, p.z - mz) < Math.hypot(l.ax - l.bx, l.az - l.bz) / 2 + 0.35) return null;
     }
     if (!w.under?.active && !w.outdoors(p.x, p.z, nx, nz, p.y, 3.3)) return null;
-    const d = this.front(p.x, p.z, nx, nz, p.y + 0.5, p.y + 1.6);
+    const d = this.front(p.x, p.z, nx, nz, p.y + (off ? 0.8 : 0.5), p.y + (off ? 2 : 1.6), 0.2, off ? near + 0.3 : 1);
     if (d > near + 0.3) return null;
     // (rock goes on rising towards the wall: the hold may be a little higher than the feet)
     for (const up of off ? [0, 0.2, 0.4, 0.6, 0.85, -0.2, -0.4] : [0]) for (const s of [d - STAND, d - STAND - 0.1, d - STAND - 0.25]) {
@@ -207,7 +211,7 @@ export class Facade {
     this.good = { x: h.x, y: y + 0.1, z: h.z, nx: h.nx, nz: h.nz };
     this.held = { x: h.x, y, z: h.z, nx: h.nx, nz: h.nz };
     this.vain.y = -1e9;
-    this.go(p.clone().set(h.x, y, h.z), h.nx, h.nz, 0.16 + (y - p.y) * 0.4, 0, 'hold');
+    this.go(p.clone().set(h.x, y, h.z), h.nx, h.nz, 0.16 + Math.max(0, y - p.y, Math.hypot(h.x - p.x, h.z - p.z) - 0.4) * 0.4, 0, 'hold');
   }
 
   drop(): void { this.on = false; this.way = null; }

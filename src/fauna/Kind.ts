@@ -7,10 +7,13 @@ import { Pose, Skeleton } from './Pose';
 const BASE = import.meta.env.BASE_URL + 'models/fauna/';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
+/** where the left eye is on the model at rest and how large (x, y, z, radius), and the colour of its lid */
+interface Eyes { at: THREE.Vector4; lid: THREE.Color }
+
 const VERTEX_HEAD = /* glsl */ `
   uniform highp sampler2D tJoints;
   attribute float aRow; attribute vec4 aJoint; attribute vec4 aWeight;
-  varying vec3 vCoat;
+  varying vec4 vCoat; varying vec3 vRest;
   mat4 faunaJoint(float j) {
     int c = int(j) * 3 + 1, r = int(aRow);
     vec4 a = texelFetch(tJoints, ivec2(c, r), 0), b = texelFetch(tJoints, ivec2(c + 1, r), 0), d = texelFetch(tJoints, ivec2(c + 2, r), 0);
@@ -21,23 +24,44 @@ const SKIN = /* glsl */ `
   mat4 faunaM = faunaJoint(aJoint.x) * aWeight.x + faunaJoint(aJoint.y) * aWeight.y + faunaJoint(aJoint.z) * aWeight.z + faunaJoint(aJoint.w) * aWeight.w;
 `;
 
+const LID_HEAD = /* glsl */ `
+  varying vec4 vCoat; varying vec3 vRest;
+  uniform vec4 uEye; uniform vec3 uLid;
+`;
+/** Eyelids: fur drawn down over the eyes, with a dark line where the lids meet, curved like a smile when they are shut (`vCoat.w` = 1). */
+const LID = /* glsl */ `
+  if (uEye.w > 0.0 && vCoat.w > 0.004) {
+    vec3 e = (vec3(abs(vRest.x), vRest.yz) - uEye.xyz) / uEye.w;
+    float l = length(e);
+    if (l < 1.7) {
+      float u = clamp(e.x * 0.86 - e.z * 0.5, -1.3, 1.3), low = -0.12 - 0.42 * (1.0 - u * u), edge = mix(1.35, low, vCoat.w), d = e.y - edge, near = 1.0 - smoothstep(1.05, 1.6, l);
+      float lid = max(smoothstep(-0.05, 0.05, d), smoothstep(0.82, 1.0, vCoat.w)) * near;
+      float line = (1.0 - smoothstep(0.05, 0.17, abs(d))) * (1.0 - smoothstep(0.85, 1.15, abs(u))) * near;
+      diffuseColor.rgb = mix(diffuseColor.rgb, uLid * vColor.rgb * (0.92 + 0.12 * e.y), lid);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uLid * 0.09, line);
+    }
+  }
+  diffuseColor.rgb *= vCoat.rgb;
+`;
+
 /** Puts the skinning of the animals into one of three's own shaders. */
-function skinned(shader: THREE.WebGLProgramParametersWithUniforms, joints: { value: THREE.Texture }, lit: boolean): void {
+function skinned(shader: THREE.WebGLProgramParametersWithUniforms, joints: { value: THREE.Texture }, lit: Eyes | null): void {
   shader.uniforms.tJoints = joints;
+  if (lit) { shader.uniforms.uEye = { value: lit.at }; shader.uniforms.uLid = { value: lit.lid }; }
   let v = shader.vertexShader.replace('#include <common>', '#include <common>' + VERTEX_HEAD);
   if (lit) {
-    v = v.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = mat3(faunaM) * normal; vCoat = texelFetch(tJoints, ivec2(0, int(aRow)), 0).rgb;')
+    v = v.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = mat3(faunaM) * normal; vCoat = texelFetch(tJoints, ivec2(0, int(aRow)), 0); vRest = position;')
       .replace('#include <begin_vertex>', 'vec3 transformed = (faunaM * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCoat;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCoat;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + LID_HEAD).replace('#include <color_fragment>', '#include <color_fragment>' + LID);
   } else v = v.replace('#include <begin_vertex>', SKIN + 'vec3 transformed = (faunaM * vec4(position, 1.0)).xyz;');
   shader.vertexShader = v;
 }
 
-function coat(joints: { value: THREE.Texture }, map: THREE.Texture, double: boolean, roughness: number): THREE.MeshStandardMaterial {
+function coat(joints: { value: THREE.Texture }, map: THREE.Texture, double: boolean, roughness: number, eyes: Eyes): THREE.MeshStandardMaterial {
   const m = softLight(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, side: double ? THREE.DoubleSide : THREE.FrontSide }), { wrap: 0.35, scatter: 0xd8a888, rim: 0.55, rimPower: 2.6 });
   const soft = m.onBeforeCompile;
-  m.onBeforeCompile = (shader, renderer) => { soft.call(m, shader, renderer); skinned(shader, joints, true); };
-  m.customProgramCacheKey = () => 'fauna-1';
+  m.onBeforeCompile = (shader, renderer) => { soft.call(m, shader, renderer); skinned(shader, joints, eyes); };
+  m.customProgramCacheKey = () => 'fauna-2';
   return m;
 }
 
@@ -69,11 +93,11 @@ export class Kind {
   private width = 1; private nNear = 0; private nFar = 0;
   private loading: Promise<void> | null = null;
 
-  constructor(readonly name: string, readonly cap: number, readonly opts: { double?: boolean; roughness?: number } = {}) {
+  constructor(readonly name: string, readonly cap: number, readonly opts: { double?: boolean; roughness?: number; /** left eye: x, y, z, radius */ eye?: [number, number, number, number]; lid?: number } = {}) {
     this.tex = this.makeTexture(4, 1); this.uniform = { value: this.tex };
-    const mat = coat(this.uniform, whiteMap(), !!opts.double, opts.roughness ?? 0.78);
+    const mat = coat(this.uniform, whiteMap(), !!opts.double, opts.roughness ?? 0.78, { at: new THREE.Vector4(...(opts.eye ?? [0, 0, 0, 0])), lid: new THREE.Color(opts.lid ?? 0x000000) });
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: mat.side });
-    depth.onBeforeCompile = (s) => skinned(s, this.uniform, false);
+    depth.onBeforeCompile = (s) => skinned(s, this.uniform, null);
     depth.customProgramCacheKey = () => 'fauna-depth-1';
     const make = () => {
       const m = new THREE.Mesh(stub(), mat);
@@ -130,7 +154,7 @@ export class Kind {
   draw(pose: Pose, fine: boolean, tint: THREE.Color): void {
     if (this.nNear + this.nFar >= this.cap) return;
     const row = fine ? this.nNear++ : this.cap - 1 - this.nFar++, o = row * this.width * 4;
-    this.data[o] = tint.r; this.data[o + 1] = tint.g; this.data[o + 2] = tint.b;
+    this.data[o] = tint.r; this.data[o + 1] = tint.g; this.data[o + 2] = tint.b; this.data[o + 3] = pose.shut;
     pose.write(this.data, o + 4);
   }
 
