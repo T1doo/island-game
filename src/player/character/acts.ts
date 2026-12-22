@@ -21,7 +21,7 @@ export const BANANA = { bites: [0.144, 0.1155, 0.084], hinge: 0.05, strip: 0.1, 
  * Metres, from the ringer's feet: how far to the side and ahead the rope is tied and how high, how far down it the hands hold,
  * how far the log is drawn back and how far it flies to the bell. Seconds: hands on the rope, drawn back, let fly, the stroke.
  */
-export const BELL = { side: 0.36, ahead: 0.46, knot: 1.44, upper: 0.3, lower: 0.415, drawn: 0.32, reach: 0.55, arm: 1.2, grab: 0.35, back: 1.05, go: 1.17, strike: 1.6, length: 3.3 };
+export const BELL = { side: 0.4, ahead: 0.46, knot: 1.44, upper: 0.3, lower: 0.415, drawn: 0.32, reach: 0.565, arm: 1.2, grab: 0.35, back: 1.05, go: 1.17, strike: 1.6, length: 3.3 };
 /** Where the log is at `t`, held by the ringer: metres back from its place at rest (towards the bell: negative). */
 export function bellLogAt(t: number): number {
   const B = BELL, s = (x: number) => x * x * (3 - 2 * x);
@@ -30,6 +30,9 @@ export function bellLogAt(t: number): number {
   if (t < B.go) return B.drawn;
   return B.drawn - (B.drawn + B.reach) * Math.min(1, (t - B.go) / (B.strike - B.go)) ** 1.8;
 }
+
+/** How far the log rises on its ropes at that place: less than a true circle, so that it meets the boss of the bell. */
+export const bellRise = (d: number): number => 0.4 * (BELL.arm - Math.sqrt(BELL.arm ** 2 - d * d));
 
 /** Clips are keyed in the model's own units, a little larger than metres (see SCALE in Avatar.ts): things of a real size are this much bigger in them. */
 const U = 1 / 0.94;
@@ -306,7 +309,7 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
   {
     // The bell. The rope hangs on the ringer's left (`bellPullR`: on the right). `lag`: how far the hands trail the log, as the rope's slant.
     const B = BELL, hands = (d: number, lag: number): [Grip, Grip] => {
-      const y = B.knot + B.arm - Math.sqrt(B.arm ** 2 - d * d), z = B.ahead - d, up: V3 = [0, Math.cos(lag), Math.sin(lag)];
+      const y = B.knot + bellRise(d), z = B.ahead - d, up: V3 = [0, Math.cos(lag), Math.sin(lag)];
       const at = (r: number): V3 => [B.side * U, (y - r * up[1]) * U, (z - r * up[2]) * U];
       return [{ at: at(B.upper), stick: up, knuckles: [-0.35, 0, 1], bend: [0.75, -0.6, -0.3], curl: 0.88 }, { at: at(B.lower), stick: up, knuckles: [0.45, 0, 1], bend: [-0.55, -0.8, -0.1], curl: 0.88 }];
     };
@@ -314,7 +317,7 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     const mid = (B.go + B.strike) / 2 + 0.03, easy = (z: number, look: number): BodyPose => ({ ...stand({ z, yaw: 0.05 }, { z: 0.06 + z, out: 0.2 }, { z: -0.08 + z * 0.4, out: 0.25 }), spine: [0.02, 0.05, 0], head: [look, 0.05, 0], armL: relaxed(1), armR: relaxed(-1) });
     const keys: [number, BodyPose][] = [
       [0, { ...stand(), spine: [0.02, 0, 0], head: [-0.1, 0.1, 0], armL: relaxed(1), armR: relaxed(-1) }],
-      [B.grab, ring({ dy: -0.01, z: 0.02, yaw: 0.16 }, { z: 0.08, out: 0.2 }, { z: -0.1, out: 0.3 }, [0.06, 0.2, 0], [-0.14, -0.2, 0], 0, 0.12)],
+      [B.grab, ring({ dy: -0.01, z: 0.02, yaw: 0.26 }, { z: 0.08, out: 0.2 }, { z: -0.1, out: 0.3 }, [0.06, 0.28, 0], [-0.14, -0.36, 0], 0, 0.12)],
       [0.7, ring({ dy: -0.045, z: -0.09, yaw: 0.24, pitch: -0.04 }, { z: 0.12, out: 0.2 }, { z: -0.24, y: 0.05, out: 0.45 }, [-0.02, 0.26, 0], [-0.04, -0.36, 0], bellLogAt(0.7), 0.45)],
       [B.back, ring({ dy: -0.1, z: -0.22, yaw: 0.3, pitch: -0.1 }, { z: 0.14, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.28, 0], [0.04, -0.44, 0], B.drawn, 0.75)],
       [B.go, ring({ dy: -0.115, z: -0.23, yaw: 0.3, pitch: -0.1 }, { z: 0.14, heel: 0.1, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.28, 0], [0.04, -0.44, 0], B.drawn, 0.76)],

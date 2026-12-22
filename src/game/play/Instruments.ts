@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
-import { BELL, bellLogAt } from '../../player/character/acts';
+import { BELL, bellLogAt, bellRise } from '../../player/character/acts';
 import type { PlayCtx, Toy } from './kit';
 import { Walkup } from './walkup';
 
@@ -206,7 +206,7 @@ export class Instruments implements Toy {
       }
     } else {
       b.speed += (-8.2 * b.at - 1.7 * b.speed) * dt; b.at += b.speed * dt;
-      if (b.at < -0.5) { b.at = -0.5; b.speed = Math.abs(b.speed) * 0.3; }
+      if (b.at < -BELL.reach) { b.at = -BELL.reach; b.speed = Math.abs(b.speed) * 0.3; }
       if (Math.abs(b.at) < 2e-3 && Math.abs(b.speed) < 0.01) { b.at = 0; b.speed = 0; b.slant.set(0, 0); b.slantSpeed.set(0, 0); }
     }
     const w = b.t < 0 ? 0 : smooth(0.12, BELL.grab, b.t) * (1 - smooth(BELL.strike + 0.02, BELL.strike + 0.12, b.t));
@@ -234,7 +234,7 @@ export class Instruments implements Toy {
 
   /** Put the log, its ropes and the pull rope where they belong. */
   private hang(b: Bell): void {
-    const c = Math.cos(b.yaw), s = Math.sin(b.yaw), rise = BELL.arm - Math.sqrt(BELL.arm ** 2 - b.at ** 2);
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw), rise = bellRise(b.at);
     const x0 = b.x + LOG_X * c, z0 = b.z - LOG_X * s, y0 = b.y + BEAM;
     b.log.position.set(x0 + b.at * c, y0 + rise, z0 - b.at * s);
     // the two ropes lean: sheared along the log, a little shorter in height
