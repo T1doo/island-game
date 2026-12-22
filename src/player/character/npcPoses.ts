@@ -133,15 +133,19 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   clip('n_bow', [[0, bow(0)], [0.45, bow(1)], [0.95, bow(1)], [1.5, bow(0)]]);
 
   // ------------------------------------------------------------------ keeping shop
-  const counter = (k: number, look: number): Body => ({
+  const counter = (k: number, look: number, up = 0): Body => ({
     hips: { z: -0.05, pitch: 0.08, x: 0.03 * k }, l: { z: -0.02 }, r: { z: -0.06 }, spine: [0.12, look * 0.2, 0], head: [-0.12, look, 0],
-    L: { at: [0.3, COUNTER, 0.3], bend: [0.8, -0.1, -0.6], end: [-0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 }, R: { at: [-0.3, COUNTER, 0.3], bend: [-0.8, -0.1, -0.6], end: [0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 },
+    L: { at: [0.3, COUNTER + up, 0.3], bend: [0.8, -0.1, -0.6], end: [-0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 }, R: { at: [-0.3, COUNTER + up, 0.3], bend: [-0.8, -0.1, -0.6], end: [0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 },
   });
   clip('n_counter', [[0, counter(0, 0)], [2, counter(1, 0.1)], [4, counter(0, 0.4)], [5.6, counter(-1, 0.38)], [7.4, counter(0, -0.35)], [9, counter(1, -0.3)], [10.4, counter(0, 0)]]);
+  // the same at a bar, whose top is higher
+  const BAR = 0.085;
+  clip('n_bar', [[0, counter(0, 0, BAR)], [2, counter(1, 0.1, BAR)], [4, counter(0, 0.4, BAR)], [5.6, counter(-1, 0.38, BAR)], [7.4, counter(0, -0.35, BAR)], [9, counter(1, -0.3, BAR)], [10.4, counter(0, 0, BAR)]]);
   // putting the goods in order
   const pick = (s: number, x: number, up: number): Hand => ({ at: [x, COUNTER + 0.05 + up, 0.36], bend: [0.8 * s, -0.4, -0.4], end: [-0.12 * s, -0.55, 0.85], palm: [0, -0.8, -0.5], grip: 0.4 });
   const arrange = (xl: number, ul: number, xr: number, ur: number, yaw: number): Body => ({ hips: { z: -0.06, pitch: 0.1, x: yaw * 0.12 }, spine: [0.2, yaw, 0], head: [0.22, yaw * 0.6, 0], L: pick(1, xl, ul), R: pick(-1, xr, ur) });
   clip('n_arrange', [[0, arrange(0.24, 0.02, -0.2, 0.02, 0)], [0.6, arrange(0.3, 0.14, -0.2, 0.0, 0.12)], [1.2, arrange(0.4, 0.02, -0.14, 0.12, 0.2)], [1.9, arrange(0.26, 0.1, -0.3, 0.14, 0)], [2.6, arrange(0.2, 0.0, -0.42, 0.02, -0.2)], [3.3, arrange(0.16, 0.12, -0.32, 0.12, -0.1)], [4, arrange(0.24, 0.02, -0.2, 0.02, 0)]]);
+  clip('n_barArrange', [[0, arrange(0.24, 0.105, -0.2, 0.105, 0)], [0.6, arrange(0.3, 0.225, -0.2, 0.085, 0.12)], [1.2, arrange(0.4, 0.105, -0.14, 0.205, 0.2)], [1.9, arrange(0.26, 0.185, -0.3, 0.225, 0)], [2.6, arrange(0.2, 0.085, -0.42, 0.105, -0.2)], [3.3, arrange(0.16, 0.205, -0.32, 0.205, -0.1)], [4, arrange(0.24, 0.105, -0.2, 0.105, 0)]]);
   // at the grill: turning skewers with the tongs, the other hand fanning the coals
   const grill = (rx: number, ry: number, roll: number, ly: number): Body => ({
     hips: { z: -0.05, pitch: 0.06 }, l: { x: 0.03 }, r: { x: -0.03 }, spine: [0.14, -0.06, 0], head: [0.24, -0.04, 0],

@@ -93,7 +93,7 @@ export const ACTS = {
   /** 小潮 at her counter: wax rubbed on in small circles, a board looked at along its length */
   wax: { ...COUNTER, steps: [{ a: 'n_mop', t: 11.52, hold: ['glassCloth'] }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 9 }, { a: 'n_groove', t: 7.68 }, { a: 'n_listen', t: 7 }, { a: 'n_stretch', t: 8.2 }] },
   /** 椰叔: in no hurry at all */
-  beachBar: { ...COUNTER, steps: [{ a: 'n_counter', t: 11 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_yawn', t: 4.2 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_groove', t: 7.68 }, { a: 'n_back', t: 6.2 }] },
+  beachBar: { ...COUNTER, steps: [{ a: 'n_bar', t: 11 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_yawn', t: 4.2 }, { a: 'n_barArrange', t: 8.2 }, { a: 'n_groove', t: 7.68 }, { a: 'n_back', t: 6.2 }] },
   /** on a round with the tray (Npc.round) */
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   /** under a roof while it rains */
