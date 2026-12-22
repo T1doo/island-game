@@ -179,6 +179,7 @@ export class Villas {
       if (Math.abs(pos.x - v.site.x) > 60 || Math.abs(pos.z - v.site.z) > 60) continue;
       const l = v.local(pos, this.tmp);
       for (const r of v.site.bare) if (l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3] && l.y > -1) return v;
+      for (const r of v.site.air ?? []) if (l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3] && l.y > r[4] - 1) return v;
     }
     return null;
   }
@@ -208,17 +209,17 @@ export class Villas {
         // a bed is reached from its edge, more than a metre from the pillow
         if (dist < (s.k === 'lie' ? 1.9 : s.k === 'lounge' ? 1.5 : 1.25)) consider(dist - 0.2, this.seatOffer(player, v, s, rot, fy));
       }
-      for (const s of seated ? [] : v.data.switches ?? []) {
+      for (const s of seated ? [] : v.data.switches ?? []) {          // a door right beside the switch goes first
         if (Math.abs(l.y - s.p[1] + 1.2) > 1.2) continue;
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);
         if (dist < 1.1) {
           const on = v.light.uniforms.uLampOn.value > 0.3;
-          consider(dist - 0.3, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
+          consider(dist + 0.15, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
       for (const sc of inside ? v.screens : []) {          // the remote works in the set's own room, sitting or standing
-        const dy = sc.at.y - l.y;          // a set hangs 1.2 to 1.9 m above the floor of its room
-        if (dy < 0.7 || dy > 2.3) continue;
+        const dy = sc.at.y - l.y;          // a set hangs 1.2 to 2.35 m above the floor of its room
+        if (dy < 0.7 || dy > 2.4) continue;
         const dx = l.x - sc.at.x, dz = l.z - sc.at.z, dist = Math.hypot(dx, dz);
         // in front of the picture, and no wall or floor in between
         if (dist < 6.5 && dx * sc.n.x + dz * sc.n.z > dist * 0.2 && v.sees(eye, sc.at)) consider(dist + 3, this.tvOffer(v, sc));

@@ -15,6 +15,8 @@ export interface VillaSite {
   pits: number[][];
   /** more ground kept free of trees and bushes (an open view from the terrace), local [x0, z0, x1, z1] */
   clear?: number[][];
+  /** floors that hang in the air or lie below the entrance: local [x0, z0, x1, z1, y] (nothing is done to the ground there) */
+  air?: number[][];
 }
 
 export const VILLAS: VillaSite[] = [
@@ -31,6 +33,15 @@ export const VILLAS: VillaSite[] = [
     bare: [[-11, -9, 11, 4], [-14, 4, 14, 16.5], [-10.4, -11.6, -4.6, -9]],
     pits: [[-9.3, 10.9, 6.3, 16.5, 1.6]],
     clear: [[-22, 17, 22, 46], [-30, 46, 30, 74]],
+  },
+  {
+    // a timber cabin hung over the north cliff, just off the summit trail: the lower floor and its deck stand in the air
+    id: 'c', name: '悬崖小屋', x: 47, z: -331, rot: 2, pad: 93.5, floor: 0.45,
+    flat: [-8, -9.5, 8, 12], blend: 6,
+    bare: [[-6.2, -6.2, 6.2, 15], [-3.1, -9.4, 2.3, -6], [-1.2, -11.6, 1, -9.4]],
+    pits: [[-9.5, 7.4, 9.5, 24, 4.7]],
+    clear: [[-16, 10, 16, 34], [-5, -15, 5, -9]],
+    air: [[-5.6, 8.7, 5.6, 20.6, -3.3], [-6.2, 15, 6.2, 17.4, 0]],
   },
 ];
 

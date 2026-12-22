@@ -20,7 +20,8 @@ export interface VillaData {
   name: string;
   boxes: number[][]; ramps: number[][]; cyls: number[][];
   pools: PoolData[]; lamps: { p: number[] }[]; seats: SeatData[]; items: ItemData[]; doors: DoorData[];
-  probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];
+  probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];   // rooms: x0, z0, x1, z1 and, where a floor lies below the entrance, its lowest and highest y
+ 
   tvs?: TvData[];
   switches?: { p: number[] }[];
 }
@@ -489,7 +490,7 @@ export class Villa {
 
   /** True on the floors of the house itself (not the terrace or the garden). */
   indoors(l: THREE.Vector3): boolean {
-    return !!this.data?.indoor && l.y > -0.5 && l.y < 40 && this.data.indoor.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3]);
+    return !!this.data?.indoor?.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3] && l.y > (r[4] ?? -0.5) && l.y < (r[5] ?? 40));
   }
 
   /**
