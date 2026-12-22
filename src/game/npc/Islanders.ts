@@ -311,7 +311,7 @@ export class Islanders {
   // ---------------------------------------------------------------- greetings, mutterings, chatter
   private smallTalk(dt: number): void {
     const { player } = this.host;
-    this.hush -= dt;
+    this.hush -= dt; this.watching -= dt;
     for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
     if (this.chat) this.goOn(dt);
     else if (!this.quiet && this.hush <= 0) {
@@ -355,7 +355,7 @@ export class Islanders {
     if (Math.random() > 0.45) return false;
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
-    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER] : CHATTER) {
+    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : CHATTER) {
       if (!fits(what, h)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
@@ -408,6 +408,9 @@ export class Islanders {
       this.cheer();
     }
   }
+  /** The sky is what counts now: nobody talks and no names hang in front of it for so many seconds. */
+  watch(seconds: number): void { this.watching = seconds; this.hush = Math.max(this.hush, seconds); }
+  private watching = 0;
   /** Everybody on the beach claps and cheers. */
   cheer(): void { this.crowd().forEach((n, i) => { if (n.free) n.respond(['cheer', 'e_clap', 'n_heart', 'cheer', 'n_laugh'][i % 5], 3 + (i % 3), Math.random() * 0.6); }); }
 
@@ -450,9 +453,9 @@ export class Islanders {
     // those who speak first, then the nearest: whoever comes later gives way
     for (const n of [...this.order].sort((a, b) => +this.says.has(b) - +this.says.has(a))) {
       const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
-      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
+      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet || this.watching > 0) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
       n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);
-      this.bubbles.place(n.def.id, H, cam, w, h, (d < 7 && !this.quiet) || !!said, said, d);
+      this.bubbles.place(n.def.id, H, cam, w, h, (d < 7 && !this.quiet && this.watching <= 0) || !!said, said, d);
     }
   }
 }

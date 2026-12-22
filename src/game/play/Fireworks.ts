@@ -11,6 +11,7 @@ const SHELLS: Shell[] = ['peony', 'ring', 'willow', 'chrysanthemum', 'palm', 'cr
 /** thrown out in the first colour, turning into the second */
 const PALETTES: [number, number][] = [
   [0xff3a2a, 0xffd27a], [0x3aa8ff, 0xffffff], [0xffb43a, 0xff5a2a], [0x3dff7a, 0xf4ffc8], [0xb95cff, 0xff8ad2], [0xffffff, 0xffd98a], [0xff7a2a, 0x3ad0ff], [0xff4a9a, 0x8affd0],
+  [0xff2f5e, 0xff8fb4],
 ];
 const GOLD = new THREE.Color(0xffb45a), WHITE = new THREE.Color(0xfff4dc);
 

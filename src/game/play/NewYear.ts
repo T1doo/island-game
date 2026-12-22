@@ -198,7 +198,7 @@ export class NewYear implements Toy {
     // quiet: golden willows that hang down to the water
     for (let i = 0; i < 6; i++) up(21 + i * 1.5, [0, -20, 20, -9, 11, 0][i], 42 + (i % 2) * 5, 'willow', 2, i === 5 ? 1.35 : 1.05);
     // hearts, rings and palms
-    for (const [i, u] of [-14, 14, 0].entries()) up(32 + i * 1.1, u, 31 + (i === 2 ? 9 : 0), 'heart', i === 2 ? 0 : 7, i === 2 ? 1.3 : 0.95, 34);
+    for (const [i, u] of [-14, 14, 0].entries()) up(32 + i * 1.1, u, 31 + (i === 2 ? 9 : 0), 'heart', 8, i === 2 ? 1.3 : 0.95, 34);
     for (let i = 0; i < 5; i++) up(37 + i * 0.9, (i - 2) * 13, 37 - Math.abs(i - 2) * 4, 'ring', [1, 3, 5, 6, 4][i], 0.85);
     for (let i = 0; i < 4; i++) up(43 + i * 1.2, [-20, 20, -7, 9][i], 40, 'palm', [0, 2, 3, 6][i], 1.05);
     // the finale: faster and faster, then one great golden one, then the wish
@@ -215,6 +215,7 @@ export class NewYear implements Toy {
     if (this.showing < 0) return;
     const t = this.showing += dt;
     while (this.cues.length && this.cues[0].t <= t) this.cues.shift()!.go();
+    if (t > 4 && t < 71) this.npcs?.watch(1.5);
     if (t < 5 || (t > 50 && t < 62)) this.spray(dt, 6.5);
     if (!this.cues.length && t > 72) this.showing = -1;
   }

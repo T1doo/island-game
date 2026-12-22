@@ -52,9 +52,10 @@ export class Sparkler {
     const near = THREE.MathUtils.clamp(tip.distanceTo(this.ctx.camera.position) / 1.8, 0.3, 1), at = { x: tip.x, y: tip.y, z: tip.z };
     this.sparks.add({ ...at, vx: 0, vy: 0, vz: 0, color: WHITE, bright: 5 + r() * 3, size: 0.1 * near, span: 0.06, drag: 1, fall: 0 });
     this.sparks.add({ ...at, vx: 0, vy: 0, vz: 0, color: GOLD, bright: (0.4 + r() * 0.2) * near, size: 0.9, span: 0.06, drag: 1, fall: 0 });
-    for (let n = dt * 120 + r(); n >= 1; n--) {
+    const close = near < 0.6;
+    for (let n = dt * (close ? 260 : 150) + r(); n >= 1; n--) {
       B.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(2.4 + r() * 3.8);
-      this.sparks.add({ ...at, vx: B.x, vy: B.y + 0.4, vz: B.z, color: r() < 0.4 ? WHITE : GOLD, to: GOLD, bright: 15, size: 0.026 * (0.35 + 0.65 * near), span: 0.12 + r() * 0.24, drag: 6, fall: 5, trail: 7, tail: 0.05 });
+      this.sparks.add({ ...at, vx: B.x, vy: B.y + 0.4, vz: B.z, color: r() < 0.4 ? WHITE : GOLD, to: GOLD, bright: 15, size: 0.026 * (0.35 + 0.65 * near), span: 0.12 + r() * 0.24, drag: 6, fall: 5, trail: close ? 16 : 7, tail: close ? 0.035 : 0.05 });
     }
   }
 
