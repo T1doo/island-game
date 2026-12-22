@@ -50,7 +50,7 @@ def filling(c, r3, count, phase):
 def lobe(leaf, rng, c, radii, size, count, lo, hi, cells, phase, lod, up=0.25, under=0.6, fill=0.3):
     """A crown lobe of overlapping twig cards that lean outwards like shingles, with shaded ones (`fill` of the count) inside."""
     r3 = np.array(radii, dtype=float)
-    for root, stem, face, h, a, b in filling(c, r3, max(3, round(count * fill)), phase):
+    for root, stem, face, h, a, b in filling(c, r3, max(3, round(count * fill)) if fill else 0, phase):
         before, s = len(leaf.n), size * (1.0 + 0.3 * a)
         card(leaf, root - stem * s * 0.5, stem, face, s, shade(mix(lo, hi, 0.3 * b), 0.62 + 0.14 * a), cells[int(b * len(cells))], (0.35, phase), a < 0.5, 2, 0.14, UP)
         n = norm(UP * 0.8 + (root - c) / r3 * 0.5)
