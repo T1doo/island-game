@@ -5,6 +5,7 @@
      act     idle | banana | coconut | juice | fish | piton | hang | glide | walk … (see ACTS below)
      times   seconds after the act starts (t0-t1:n gives n moments from t0 to t1)
      who     preset of the character; yaw, dist, cy, fov, elev place the camera (it follows the character; yaw 0 looks at the face)
+     fp=1    through the character's own eyes instead (src/player/FirstPerson.ts); eyes=deg,deg turns the eyes (right, down)
      do=0.1:down:KeyW,0.8:press:Space,1.6:up:KeyW   keys pressed, held and let go at set times (jumping, starting, stopping)
      at=hand|head|body  what the camera looks at -->
 <html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
@@ -19,6 +20,9 @@ import { Fishing } from '/src/game/play/Fishing.ts';
 import { Store } from '/src/game/play/kit.ts';
 import { Gear } from '/src/game/items/Gear.ts';
 import { Inventory } from '/src/game/items/Inventory.ts';
+import { FirstPerson } from '/src/player/FirstPerson.ts';
+import { CameraRig } from '/src/player/CameraRig.ts';
+import { registerParts } from '/src/core/Assets.ts';
 import { loadHeld, lightHeld } from '/src/game/held/index.ts';
 import { G } from '/src/render/globals.ts';
 
@@ -33,7 +37,7 @@ const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.leng
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
-await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb'); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
+await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb']); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -54,6 +58,7 @@ const geo = new THREE.PlaneGeometry(40, 40, 1, 400).rotateX(-Math.PI / 2);
 for (let i = 0, p = geo.attributes.position; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
 geo.computeVertexNormals();
 const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cliff ? 0x8a8578 : 0xd9c79a, roughness: 1 })); land.receiveShadow = true; scene.add(land);
+if (q.has('fp')) { const g = new THREE.GridHelper(40, 40, 0x8a7a5a, 0xb8a878); g.position.y = 0.004; if (!cliff && !sea && !water) scene.add(g); for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1 + i % 3, 0.5), new THREE.MeshStandardMaterial({ color: 0x7a9a6a })); b.position.set((i - 4) * 2.2, 0.5, 9 + i % 2 * 3); if (!cliff) scene.add(b); } }
 if (water) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f8f9f, roughness: 0.2, transparent: true, opacity: 0.8 })); sea.position.set(0, -0.9, 10.7); scene.add(sea); }
 
 if (sea) { const top = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f8f9f, roughness: 0.2, transparent: true, opacity: 0.35, side: 2 })); scene.add(top); }
@@ -82,8 +87,19 @@ if (cliff || high) {
 }
 let time = 0;
 const cam = new THREE.PerspectiveCamera(num('fov', 30), (W / cols) / (H / rows), 0.05, 200);
+// ---- first person: the real rig and view on the test ground
+let fp = null;
+if (q.has('fp')) {
+  const [right, down] = (q.get('eyes') || '0,0').split(',').map((v) => +v * Math.PI / 180);
+  cam.fov = num('fov', 68); cam.updateProjectionMatrix();
+  const rig = new CameraRig(cam, terrain); rig.yaw = Math.PI - right; rig.pitch = down;
+  fp = new FirstPerson(player, rig, cam, { waterAt: terrain.waterAt, climbAt: ground, clip: null });
+  fp.set(true, false); fp.aim = () => { rig.yaw = player.yaw + Math.PI - right; rig.pitch = down; };
+  Object.assign(input, { lookX: 0, lookY: 0, wheel: 0 }); fp.rig0 = rig;
+}
 const step = (dt = 1 / 60) => {
-  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input);
+  if (fp) { fp.ride = fishing?.busy ? 'fishing' : ''; fp.begin(dt, input, false); if (q.has('eyes')) fp.aim(); camYaw = fp.rig0.yaw; }
+  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); fp?.arms(dt); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input); fp?.view(dt, time);
   hits.clear(); time += dt;
 };
 const run = (s) => { for (let i = Math.round(s * 60); i > 0; i--) step(); };
@@ -133,8 +149,10 @@ times.forEach((t, i) => {
   const bone = at === 'head' ? 'Head' : at === 'hand' ? 'hand_r' : at === 'handL' ? 'hand_l' : null;
   if (bone) root.traverse((o) => { if (o.name === bone) o.getWorldPosition(look); }); else { look.copy(root.position); look.y += num('cy', 0.9); }
   look.y += num('dy', 0); look.z += num('dz', 0);
+  const eyes = fp && { p: cam.position.clone(), q: cam.quaternion.clone() };
   const yaw = player.yaw + num('yaw', 0.7), el = num('elev', 0.12), d = num('dist', 3.4);
   cam.position.copy(look).add(dir.set(Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el)).multiplyScalar(d)); cam.lookAt(look);
+  if (eyes) { cam.position.copy(eyes.p); cam.quaternion.copy(eyes.q); }
   sun.position.copy(root.position).add(dir.set(2.5, 6, cliff ? -4 : 3.5)); sun.target.position.copy(root.position);
   const w = W / cols, h = H / rows, x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
   renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, cam);

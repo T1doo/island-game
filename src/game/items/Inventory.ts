@@ -24,12 +24,19 @@ export class Inventory {
   freeFlight = false;
 
   constructor(private persist = true) {
-    if (!persist) return;
-    try {
+    if (persist) try {
       const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Save> | null;
       if (raw && raw.v === 1) this.data = { ...EMPTY(), ...raw, items: { ...raw.items } };
     } catch { /* private mode or corrupt data: start empty */ }
     this.data.worn = this.data.worn.filter((id) => ITEMS[id]?.kind === 'wear' && this.has(id));
+    this.gifts();
+  }
+
+  /** The parrot belongs to the player from the first day. Whoever opened its old chest gets what lies there now. */
+  private gifts(): void {
+    const d = this.data;
+    if (d.items.parrot === undefined) { d.items.parrot = 1; d.worn.push('parrot'); }
+    if (d.opened.includes('cliffs') && d.items.eyepatch === undefined) d.items.eyepatch = 1;
   }
 
   onChange(fn: () => void): void { this.listeners.push(fn); }
@@ -91,9 +98,10 @@ export class Inventory {
   }
   removePiton(index: number): void { this.data.pitons.splice(index * 6, 6); this.commit(); }
 
-  /** Forget everything: chests close again and the bag is empty. */
+  /** Forget everything: chests close again and the bag is empty. The parrot stays. */
   reset(): void {
     this.data = EMPTY();
+    this.gifts();
     this.hand = null;
     this.commit();
   }

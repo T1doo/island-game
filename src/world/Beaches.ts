@@ -109,7 +109,7 @@ export class Beaches {
 
   private hammock(x: number, z: number, yaw: number, tint: number): void {
     this.put('hammock', x, z, yaw, { solid: 'mesh', tint, far: 220 }, 2.6);
-    this.rest(x, z, 0.6, yaw + Math.PI / 2, 'lie', '躺到吊床上', 1.6);
+    this.rest(x, z, 0.66, yaw + Math.PI / 2, 'lie', '躺到吊床上', 1.6);
   }
 
   private tiki(x: number, z: number, yaw: number): void {
