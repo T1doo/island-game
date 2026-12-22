@@ -16,6 +16,10 @@
 .pl-power { position: absolute; left: 50%; bottom: 31%; width: 236px; height: 14px; margin-left: -118px; border-radius: 999px; background: rgba(11, 34, 46, 0.72); box-shadow: 0 0 0 3px rgba(255, 252, 244, 0.85), 0 6px 18px rgba(10, 40, 60, 0.35); overflow: hidden; opacity: 0; transition: opacity 0.12s ease; pointer-events: none; }
 .pl-power.show { opacity: 1; }
 .pl-power::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #5fd0e6 0%, #59f0a8 45%, #ffc04a 75%, #ff6a55 100%); clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+.pl-words { position: absolute; left: 50%; top: 74px; transform: translate(-50%, -8px); max-width: min(560px, 78vw); padding: 9px 18px 10px; border-radius: 18px; background: rgba(255, 252, 244, 0.95); color: #22333b; box-shadow: 0 8px 26px rgba(10, 40, 60, 0.28); font-size: 17px; line-height: 1.45; opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
+.pl-words.show { opacity: 1; transform: translate(-50%, 0); }
+.pl-words b { margin-right: 10px; color: #1c7a8c; font-weight: 700; }
+html.touch .pl-words { top: calc(var(--hud-top) + 42px); padding: 6px 13px 7px; font-size: 14px; border-radius: 14px; }
 html.touch .pl-strip { top: var(--hud-top); padding: 5px 9px; gap: 7px; border-radius: 14px; }
 html.touch .pl-side { font-size: 12.5px; gap: 3px; padding: 2px 6px; }
 html.touch .pl-side b { font-size: 20px; }
@@ -25,5 +29,5 @@ html.touch .pl-big { top: 19%; }
 html.touch .pl-big b { font-size: clamp(30px, 10vh, 48px); }
 html.touch .pl-big span { font-size: 14px; }
 html.touch .pl-power { width: 190px; margin-left: -95px; bottom: 36%; height: 12px; }
-html.menu-open .pl-strip, html.menu-open .pl-power { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .pl-strip { transition: none; } .pl-big.show { animation-timing-function: linear; } }
+html.menu-open .pl-strip, html.menu-open .pl-words, html.menu-open .pl-power { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .pl-strip, .pl-words { transition: none; } .pl-big.show { animation-timing-function: linear; } }

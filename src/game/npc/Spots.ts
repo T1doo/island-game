@@ -11,8 +11,8 @@ import { ringerPlace } from '../play/Instruments';
 
 /** A place in somebody's day. With `seat`, (x, z) is the middle of the seat and `seat` the height of its top. */
 export interface Spot { x: number; z: number; yaw: number; seat?: number; y?: number;
-  /** where to stand before taking it, when that is not simply in front (steps, a porch) */
-  from?: [number, number];
+  /** where to stand before taking it, when that is not simply in front (steps, a porch); with a third number, at that height (upstairs) */
+  from?: [number, number, number?];
 }
 
 /**

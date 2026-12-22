@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Atlas } from '../ui/atlas/Atlas';
 import type { Dressing } from './Dressing';
-import type { LampSpot } from './LampGlow';
+import type { Landmarks } from './Landmarks';
 import type { Route } from './Route';
 import type { World } from './World';
 import { POIS, VILLA_SITES } from './plan';
@@ -27,6 +27,8 @@ const GATE_STATION = 5;
 const BOARD = { x: -20.4, z: 192.8, yaw: 0.2 };
 /** The blue street sign for pictures: whoever stands beside it has the sea behind them. */
 const BLUE_SIGN = { x: -36.8, z: 217.4, yaw: Math.PI - 0.15 };
+/** A picture with it: how far from the middle of the sign one stands, where the middle of the picture is from there, and what is in it. */
+const PICTURE = { beside: 1.86, knob: 1.0, side: 1.33, frame: { half: 1.45, mid: 1.3, wide: 2.2 } };
 const HUTS: Arm['to'] = ['更衣小屋', -43, 188];
 
 const signposts = (gate: [number, number]): Post[] => [
@@ -59,7 +61,8 @@ export class BaySigns {
   private painted = false;
 
   /** Before the plants, so that they keep off. */
-  constructor(private world: World, route: Route, lamps: LampSpot[], small: boolean) {
+  constructor(private world: World, route: Route, landmarks: Landmarks, small: boolean) {
+    const lamps = landmarks.lamps;
     const s = route.plan.stations[GATE_STATION], w = world;
     this.gate = { x: s.x, y: s.y, z: s.z, yaw: Math.atan2(s.dx, s.dz) };
     this.posts = signposts([s.x, s.z]);
@@ -73,6 +76,13 @@ export class BaySigns {
     w.keepClear(BOARD.x + Math.sin(BOARD.yaw) * 2, BOARD.z + Math.cos(BOARD.yaw) * 2, 2.4);
     for (const p of this.posts) w.keepClear(p.x, p.z, 1.3);
     w.keepClear(DIG.x, DIG.z, 1.7);
+    // one stands at the end of the blue sign that has fewer flowers, facing the land, and the sea is behind both
+    { const b = BLUE_SIGN, c = Math.cos(b.yaw), s = Math.sin(b.yaw), x = b.x - c * PICTURE.beside + s * 0.3, z = b.z + s * PICTURE.beside + c * 0.3;
+      landmarks.spots.photos.push({ x, y: w.terrainAt(x, z), z, yaw: b.yaw, side: PICTURE.side, back: 0.3, frame: PICTURE.frame, near: 1.5, ask: '和路牌合张影', print: { words: '月牙湾 · 很想你', file: '月牙湾', then: 'post' } });
+      // at night the knobs on its posts glow, and enough light falls from in front to see a face
+      const y = w.terrainAt(b.x, b.z);
+      for (const k of [-1, 1]) lamps.push({ x: b.x + c * k * PICTURE.knob, y: y + 2.42, z: b.z - s * k * PICTURE.knob, r: 2.4, color: [0.13, 0.095, 0.055], halo: 2.2 });
+      lamps.push({ x: b.x - c * 1 + s * 2, y: y + 2, z: b.z + s * 1 + c * 2, r: 4.6, color: [0.3, 0.22, 0.14], halo: 0 }); }
     w.keepClear(BLUE_SIGN.x, BLUE_SIGN.z, 1.8);
     const lamp = (x: number, z: number, yaw: number, y: number, side: number, up: number, ahead: number, r: number, power: number, halo = 0.8) =>
       lamps.push({ x: x + Math.cos(yaw) * side + Math.sin(yaw) * ahead, y: y + up, z: z - Math.sin(yaw) * side + Math.cos(yaw) * ahead, r, color: [power, power * 0.7, power * 0.38], halo });

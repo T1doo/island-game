@@ -51,6 +51,8 @@ def upstairs(R):
         P('wicker_lamp', x, TOPY + 0.75, z)
     P('side_table_wood', 3.2, y, 0.0)
     P('tea_set', 3.2, y + 0.46, 0.0, -90)
+    # who keeps the tea house: between the boards, her back to the tea table
+    R.v.col.extra.setdefault('staff', []).append(dict(role='tea', at=[2.35, y, 0.0], r=round(math.radians(-90), 4)))
     P('plant_fig_small', 3.55, y, -3.6)
     P('plant_snake', 3.55, y, 3.6)
     P('chandelier_ring', -0.21, TOPY + 2.35, 0.0)

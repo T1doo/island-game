@@ -81,6 +81,13 @@ export class Villas {
     return out.multiplyScalar(v.lampAt(l, out) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1));
   }
 
+  /** Where furniture of this name stands in a building (world space), or null until its data are there. */
+  items(id: string, name: string): { at: THREE.Vector3; yaw: number }[] | null {
+    const v = this.villas.find((x) => x.site.id === id);
+    if (!v?.data || !v.group.parent) return null;
+    return v.data.items.filter((i) => i.n === name).map((i) => { const [x, z] = toWorld(v.site, i.p[0], i.p[2]); return { at: new THREE.Vector3(x, v.group.position.y + i.p[1], z), yaw: i.r + v.site.rot * Math.PI / 2 }; });
+  }
+
   /** Who works in a building and where they stand (world space, yaw as for people), or null until its data are there. */
   staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null {
     const v = this.villas.find((x) => x.site.id === id);

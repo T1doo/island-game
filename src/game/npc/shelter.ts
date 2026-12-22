@@ -35,6 +35,6 @@ export const OWN: Record<string, { at: string; do: 'inside' | 'shop' | 'mix' | '
 };
 
 /** Places that have a roof already (beginnings of their names). */
-export const DRY = ['stall:', 'pavilion:', 'home:', 'pier:stall', 'pier:end', 'bell:rope'];
+export const DRY = ['stall:', 'pavilion:', 'home:', 'pier:stall', 'pier:end', 'bell:rope', 'grove:'];
 /** Farther than this nobody runs for a roof: they are wet by then anyway. */
 export const REACH = 75;

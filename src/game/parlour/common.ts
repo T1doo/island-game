@@ -6,6 +6,7 @@ import { loadKit, type Villa } from '../../villa/Villa';
 import type { Store } from '../play/kit';
 import type { ParlourHud } from './ParlourHud';
 import type { ParlourSound } from './ParlourSound';
+import type { RivalHost } from './rival';
 
 export interface ParlourCtx {
   player: Player;
@@ -14,6 +15,8 @@ export interface ParlourCtx {
   hud: ParlourHud;
   store: Store;
   notify: (text: string) => void;
+  /** the islanders, as opponents at the boards */
+  rivals: RivalHost;
   /** true while the player sees through the character's eyes */
   first: () => boolean;
   /** the picture gets this field of view when no game wants its own */
