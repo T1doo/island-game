@@ -2,6 +2,7 @@ import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
+import { POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
@@ -22,7 +23,8 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
-import { JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
@@ -106,6 +108,8 @@ export class Landmarks {
     this.lighthouse(lighthouse);
     this.crossroads();
     this.trailLamps(lanterns);
+    this.pool();
+    this.springs();
   }
 
   private rnd(): number {
@@ -364,6 +368,41 @@ export class Landmarks {
     for (const e of MAZE_PLAN.ends) if (!PANDAS.includes(e)) this.lamp(e.x - Math.sin(e.yaw) * 0.85, e.z - Math.cos(e.yaw) * 0.85, e.yaw, 4.5);
     for (const e of PANDAS) for (const m of ['pandaBlock', 'stonePanda']) this.put(m, e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
     this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
+  }
+
+  // ------------------------------------------------------------------ the plunge pool on the mountain
+  private springs(): void {
+    const w = this.world, brook = w.terrainAt(BROOK[0][0], BROOK[0][1]) + 0.3;
+    for (const [s, y, scale] of [[SPRING, SPRING.basin.level, 1], [BROOK_SPRING, brook, BROOK_SPRING.scale]] as const) {
+      this.put('springRocks', s.x, s.z, s.yaw, { y, scale, solid: 'mesh', far: 260 }, 0);
+      // ferns in the wet joints and over the capstone: [across, forward, height, size, turn]
+      const c = Math.cos(s.yaw), q = Math.sin(s.yaw);
+      ([[-1.0, 0.45, 0.35, 0.75, 0.4], [1.05, 0.55, 0.3, 0.8, -0.5], [-0.75, -0.1, 2.25, 0.9, 0.2], [0.85, -0.2, 2.2, 0.8, -0.3], [-2.5, 0.5, 0.2, 1.1, 0.7], [2.6, 0.6, 0.2, 1.05, -0.8], [0.1, -1.1, 2.3, 1.0, 3]] as const)
+        .forEach(([a, f, h, z, t], i) => this.put(['fernA', 'fernB', 'fernC', 'fernD'][i % 4], s.x + (c * a + q * f) * scale, s.z + (-q * a + c * f) * scale, s.yaw + t, { y: y + h * scale, scale: z * scale, pitch: h > 1 ? 0.35 : 0.15, far: 110 }, 0));
+    }
+  }
+
+  private pool(): void {
+    const w = this.world, rnd = () => this.rnd(), solid = { solid: 'mesh', far: 320 } as const;
+    this.put('poolTree', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 0.8);
+    this.put('poolTreeTie', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, far: 60 }, 0);
+    this.put('poolDeck', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 1);
+    this.put('jumpRock', ROCK.x, ROCK.z, ROCK.yaw, { y: ROCK.y, ...solid }, 1.6);
+    // creepers and ferns on the cliff: from the middle of the pool outwards until there is rock at that height
+    const wall = (a: number, y: number): number => { for (let d = 6; d < 34; d += 0.2) if (w.terrainAt(POOL.x + Math.sin(a) * d, POOL.z + Math.cos(a) * d) > y) return d; return 0; };
+    for (let k = 0; k < 130; k++) {
+      const a = Math.PI + (rnd() - 0.48) * 3.8, big = rnd() < 0.55, y = POOL_LEVEL + (big ? 6.5 + rnd() * 13 : 3 + rnd() * 11), top = wall(a, y), L = big ? 4.6 : 2.8;
+      const x = POOL.x + Math.sin(a) * top, z = POOL.z + Math.cos(a) * top, foot = wall(a, y - L);
+      if (!top || !foot || top - foot > L * 0.75 || poolRoom(x, z) < 0.6) continue;
+      // the way the rock faces
+      const e = 0.8, gx = w.terrainAt(x - e, z) - w.terrainAt(x + e, z), gz = w.terrainAt(x, z - e) - w.terrainAt(x, z + e), yaw = Math.atan2(gx, gz);
+      if (Math.hypot(gx, gz) < 1.8) continue;
+      if (k % 3) this.put(big ? 'creeperA' : 'creeperB', x + Math.sin(yaw) * 0.1, z + Math.cos(yaw) * 0.1, yaw, { y: y + 0.3, pitch: -Math.atan2(top - foot, L), scale: 0.85 + rnd() * 0.4, far: 240 }, 0);
+      else for (let q = 0; q < 3; q++) {
+        const b = a + (rnd() - 0.5) * 0.14, h = y + (rnd() - 0.5) * 2.4, d = wall(b, h);
+        if (d) this.put(['fernA', 'fernB', 'fernC', 'fernD'][q], POOL.x + Math.sin(b) * d, POOL.z + Math.cos(b) * d, yaw, { y: h - 0.05, pitch: 0.55, scale: 1 + rnd() * 0.7, far: 120 }, 0);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ the archery range
