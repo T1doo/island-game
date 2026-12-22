@@ -4,6 +4,7 @@
 // (or ASSET_TOOLS=<dir with node_modules>).
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { refuseBalls } from '../assets/crown_balls.mjs';
 
 const require = createRequire(import.meta.url);
 const need = (m) => { try { return require(m); } catch { return require(path.join(process.env.ASSET_TOOLS || '.', 'node_modules', m)); } };
@@ -17,6 +18,7 @@ const [posBits, normalBits] = small === 'small' ? [12, 8] : [14, 10];
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(src);
+refuseBalls(doc);
 await doc.transform(
   dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }), weld(), prune({ keepAttributes: true, keepLeaves: true, propertyTypes: [PropertyType.ACCESSOR, PropertyType.BUFFER] }),
   reorder({ encoder: MeshoptEncoder }),

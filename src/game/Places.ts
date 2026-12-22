@@ -52,7 +52,10 @@ export class Places {
       if (this.zoom > 0) { this.zoom = 0; camera.fov = fov; camera.updateProjectionMatrix(); this.mask?.remove(); this.mask = null; }
       return false;
     }
-    const want = THREE.MathUtils.lerp(fov, 9, this.zoom);
+    // somebody over there looks back: the glass is drawn out and finds them
+    this.close += ((this.using && this.sharp ? 1 : 0) - this.close) * (1 - Math.exp(-dt * 2.6));
+    if (this.close < 0.002) this.close = 0;
+    const want = THREE.MathUtils.lerp(fov, THREE.MathUtils.lerp(9, 1.05, this.close), this.zoom);
     if (Math.abs(camera.fov - want) > 0.01) { camera.fov = want; camera.updateProjectionMatrix(); }
     if (!this.using || !t) return false;
     if (!this.mask) {
@@ -68,11 +71,16 @@ export class Places {
     const ex = t.x + dx * 0.62, ey = t.y + 1.44 + dy * 0.62, ez = t.z + dz * 0.62;       // just in front of the big lens
     camera.position.set(ex, ey, ez);
     camera.lookAt(ex + dx, ey + dy, ez + dz);
+    if (this.sharp) this.found.set(this.sharp.x - ex, this.sharp.y + 1.05 - ey, this.sharp.z - ez).normalize().sub(this.aim.set(dx, dy, dz));
+    if (this.close > 0) camera.lookAt(ex + dx + this.found.x * this.close, ey + dy + this.found.y * this.close, ez + dz + this.found.z * this.close);
     return true;
   }
 
   /** How much slower the view should turn (the telescope magnifies the hand as well). */
-  get steady(): number { return this.using ? 0.2 : 1; }
+  get steady(): number { return this.using ? 0.2 - 0.17 * this.close : 1; }
+  /** Somebody seen through the glass who looks back (Islanders.sharp). */
+  sharp: THREE.Vector3 | null = null;
+  private close = 0; private found = new THREE.Vector3(); private aim = new THREE.Vector3();
 
   // ---------------------------------------------------------------- telescope
   /** `floor`: the height it stands at when that is a deck and not the ground. */

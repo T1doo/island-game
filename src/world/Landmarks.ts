@@ -13,6 +13,7 @@ import type { WalkSpot, ZipSpot } from '../game/play/Zipline';
 import type { FishingSpot } from '../game/play/Fishing';
 import type { HutSpot } from '../game/play/Huts';
 import type { ChimeSpot } from '../game/play/Chimes';
+import type { RackSpot } from '../game/play/FishRack';
 import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { TentSpot } from '../game/play/Naps';
 import type { BoardSpot } from '../game/play/Gomoku';
@@ -51,7 +52,7 @@ export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null; feast: FeastSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
-  chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
+  chimes: ChimeSpot[]; racks: RackSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
   lookout: LookoutSpot | null; peak: PeakSpot | null; cups: CupSpot | null;
 }
@@ -64,7 +65,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null };
+  readonly spots: PlaySpots = { racks: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -456,11 +457,8 @@ export class Landmarks {
   private pier(): void {
     const w = this.world;
     this.put('crateStack', 248.9, 287.2, 0.3, { solid: 'tall' }, 1.2);
-    this.put('sackPile', 258.6, 290.4, 1.2, { solid: 'low' }, 1);
     this.put('potSet', 240.8, 284.6, 0.4, { solid: 'low' }, 0.9);
-    this.put('basketSet', 245.6, 283.2, 2.1, { solid: 'low' }, 0.9);
-    this.put('barrelTable', 262.8, 287.6, 0.5, { solid: 'low' }, 1.2);
-    this.bench(263.5, 279.6, 0.25);
+    this.bench(254.9, 280.4, 0.25);
     this.put('grill', 231.5, 281, 0.15, { solid: 'tall', far: 260 }, 2);
     this.spots.stalls.push({ x: 231.5, z: 281, yaw: 0.15, kind: 'grill' }, { x: 243, z: 282, yaw: 0, kind: 'fish' });
     this.put('well', 265.5, 271.5, 0.3, { solid: 'tall', far: 300 }, 2.2);
@@ -586,8 +584,7 @@ export class Landmarks {
       // a place to sit and look at it, and the miller's things
       { const [px, pz] = by(6.5, 10.2); this.picnic(px, pz, yaw + 0.5); }
       { const [px, pz] = by(-6.8, 9.6); this.bench(px, pz, yaw + Math.PI - 0.5); }
-      { const [px, pz] = by(-5.4, 2.4); this.put('sackPile', px, pz, yaw + 0.8, { solid: 'low' }, 1.1); }
-      { const [px, pz] = by(5.5, 0.8); this.put('crateStack', px, pz, yaw - 0.4, { solid: 'tall' }, 1.1); }
+      { const [px, pz] = by(4.1, 5.3); this.put('millCart', px, pz, yaw + 0.9, { solid: 'mesh' }, 1.7); }
       { const [px, pz] = by(-2.7, 4.7); this.put('flowerPlanter', px, pz, yaw, { solid: 'low' }, 0.7); }
       { const [px, pz] = by(3.2, 13); this.lamp(px, pz, yaw + Math.PI); }
       { const [px, pz] = by(1.5, 21); this.lamp(px, pz, yaw + 1.2); }

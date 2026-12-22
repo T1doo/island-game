@@ -3,7 +3,7 @@ import type { GameAssets } from '../core/Assets';
 import RECTS from './carvings.json';
 
 type Sheet = keyof typeof RECTS;
-export type CarvedText = keyof (typeof RECTS)['carved'] | keyof (typeof RECTS)['boards'];
+export type CarvedText = keyof (typeof RECTS)['carved'] | keyof (typeof RECTS)['boards'] | keyof (typeof RECTS)['isles'];
 
 export interface Inscription {
   /** what it says: a name in carvings.json. New writing is made by tools/textures/make_carvings.py */
@@ -16,14 +16,14 @@ export interface Inscription {
   scale?: number; back?: boolean;
 }
 
-const SIZE = 1024, SHEETS: Sheet[] = ['carved', 'boards'], CELL = 0.1;
+const SIZE = 1024, SHEETS: Sheet[] = ['carved', 'boards', 'isles'], CELL = 0.1;
 const materials = new WeakMap<THREE.Texture, THREE.MeshStandardMaterial>();
 
 function material(tex: THREE.Texture, relief: THREE.Texture, sheet: Sheet): THREE.MeshStandardMaterial {
   let m = materials.get(tex);
   if (!m) {
     tex.anisotropy = relief.anisotropy = 8;
-    m = new THREE.MeshStandardMaterial({ map: tex, normalMap: relief, transparent: true, depthWrite: false, roughness: sheet === 'carved' ? 0.92 : 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m = new THREE.MeshStandardMaterial({ map: tex, normalMap: relief, transparent: true, depthWrite: false, roughness: sheet === 'boards' ? 0.6 : 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     materials.set(tex, m);
   }
   return m;
@@ -31,7 +31,7 @@ function material(tex: THREE.Texture, relief: THREE.Texture, sheet: Sheet): THRE
 
 /**
  * Writing cut into stone or set on boards, all along the trail and on the summit. The letters are pictures with relief
- * (public/textures/carved_*, boards_*), laid over the stone like a transfer: all of one sheet are a single draw call.
+ * (public/textures/carved_*, boards_*, isles_*), laid over the stone like a transfer: all of one sheet are a single draw call.
  */
 export class Carving {
   private list: Inscription[] = [];

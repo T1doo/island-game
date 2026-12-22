@@ -63,7 +63,9 @@ import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
 import { ForestWays } from '../world/ForestWays';
-import { applyBay, Bay } from '../world/Bay';
+import { Bay } from '../world/Bay';
+import { applyIsles } from '../world/isles/ground';
+import { Isles } from '../world/isles/Isles';
 import { BayGarden } from '../world/BayGarden';
 import { Dolphins } from '../sea/Dolphins';
 import { Arrival } from './Arrival';
@@ -185,6 +187,7 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
@@ -281,7 +284,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
-    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
+    applyIsles(assets);          // the islands off Crescent Bay rise out of it
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -307,7 +310,9 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
+    this.isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
+    this.isles.lay(this.route.trail);                        // its paths in the same stone
     this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
@@ -317,6 +322,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -365,6 +371,7 @@ export class Game {
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
+    this.scene.add(this.isles.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
     // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
     for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
@@ -417,6 +424,8 @@ export class Game {
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
+      this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(t.y - 1.5, Math.hypot(dx, dz)), '石门岛', t.y); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
       const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
@@ -609,7 +618,7 @@ export class Game {
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
-        viewHeight: () => this.viewHeight, persist: !params.has('fresh'),
+        viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
       }, this.landmarks.spots, this.north, this.beaches.spots);
@@ -706,11 +715,11 @@ export class Game {
         sound: (what, x, y, z) => this.play.synth[what](x, y, z),
       });
       this.sea.company({
-        known: () => holds('bowRiders'), seen: () => learn('bowRiders'),
+        camera: this.camera, known: () => holds('bowMet'), seen: () => learn('bowMet'),
         boat: () => {
           const v = this.vehicles.riding, sail = this.sail.boats.on, ship = this.sail.ship;
-          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 3, high: 1.9, wide: 3.1, lead: 2.8 };
-          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 3, high: 1.45, wide: 2.5, lead: 2.2 };
+          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 5, high: 2, wide: 3.1, lead: 2.8, flank: [-6, 6.2], size: 1.2 };
+          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 5, high: 1.5, wide: 2.5, lead: 2.2, flank: [-3.5, 5], size: 1.1 };
           if (ship.playerAboard) return { x: ship.pos.x, z: ship.pos.z, yaw: ship.yaw, speed: ship.speed, stem: 17, beam: 3, go: 5.5, many: 5, high: 2.9, wide: 1.8, lead: 3.6, flank: [-15, 14], size: 1.3 };
           return null;
         },
@@ -1329,6 +1338,7 @@ export class Game {
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
+    this.places.sharp = this.npcs.sharp;
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();

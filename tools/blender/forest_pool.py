@@ -21,7 +21,7 @@ HOLD = 5.28
 def tree(emit):
     for lod in (0, 1):
         rng = random.Random(41)
-        bark, leaf, core, tie = MB(), MB(), MB(), MB()
+        bark, leaf, tie = MB(), MB(), MB()
         raw = [v3(-1.72, -2.2, -0.2), v3(-1.75, -0.3, -0.05), v3(-1.76, 0.5, 0.1), v3(-1.72, 1.9, 0.6), v3(-1.5, 3.7, 1.7), v3(-1.0, 5.3, 3.4), v3(-0.42, 6.2, 5.3), v3(0.0, 6.52, 7.2), v3(0.35, 6.75, 8.9)]
         rad = [0.62, 0.6, 0.47, 0.4, 0.34, 0.29, 0.23, 0.17, 0.1]
         pts, radii = smooth(raw, rad, 4 if lod == 0 else 1)
@@ -41,11 +41,11 @@ def tree(emit):
                 for k in range(4):
                     t = k * math.tau / 4 + rng.uniform(-0.4, 0.4)
                     limb(bark, rng, c - UP * r3[1] * 0.35, c + v3(math.cos(t) * r3[0] * 0.7, rng.uniform(-0.2, 0.4), math.sin(t) * r3[2] * 0.7), r * 0.4, 0.02, 5, BARK, 0.3, 0.5, 0.08, 3)
-            crown(leaf, core, rng, c, r3, 1.0 if lod == 0 else 1.7, int((118 if lod == 0 else 30) * r3[0] / 2.2), rng.random())
+            crown(leaf, rng, c, r3, 1.0 if lod == 0 else 1.7, int((118 if lod == 0 else 30) * r3[0] / 2.2), rng.random())
         if lod == 0:
             for k in range(7):                             # the turns of rope round the limb
                 torus(tie, tuple(KNOT + v3(0, 0.22, -0.09 + 0.03 * k)), 0.185, 0.017, shade(ROPE, 0.9 + 0.1 * (k % 2)), 16, 5)
-        emit('poolTree', 'bark', lod, bark); emit('poolTree', 'leaf', lod, leaf)          # (the cores stay out: from below they showed as black balls)
+        emit('poolTree', 'bark', lod, bark); emit('poolTree', 'leaf', lod, leaf)
         if lod == 0:
             out(emit, 'poolTreeTie', solid=tie)
 
@@ -137,7 +137,7 @@ def jump_rock(emit):
 def creeper(emit, name, seed, half, length, strands):
     """Hangs down a wall behind it (the wall at -Z): origin at the top."""
     for lod in (0, 1):
-        rng, leaf, core = random.Random(seed), MB(), MB()
+        rng, leaf, stems = random.Random(seed), MB(), MB()
         for s in range(strands if lod == 0 else strands // 2):
             x = -half + 2 * half * (s + 0.5) / (strands if lod == 0 else strands // 2) + rng.uniform(-0.15, 0.15)
             L, y, w, ph = length * rng.uniform(0.45, 1.0) * (1 - 0.35 * abs(x / half) ** 2), 0.25, 0.0, rng.random()
@@ -153,8 +153,8 @@ def creeper(emit, name, seed, half, length, strands):
                 card(leaf, v3(x, y, 0.1 + 0.16 * rng.random()), stem, face, sz, col, rng.choice([0, 0, 2]), (0.05 + 0.4 * max(0, t), ph), rng.random() < 0.5, v3(0, 0, 1))
                 y -= sz * (0.5 if lod == 0 else 0.62)
             if lod == 0:
-                tube(core, [v3(x, 0.2, 0.05), v3(x + 0.05, -L * 0.5, 0.1), v3(x, -L * 0.96, 0.12)], [0.02, 0.014, 0.006], 4, [hexc('#6a5a3c')] * 3, [(0, 0)] * 3)
-        emit(name, 'leaf', lod, leaf); emit(name, 'solid', lod, core)
+                tube(stems, [v3(x, 0.2, 0.05), v3(x + 0.05, -L * 0.5, 0.1), v3(x, -L * 0.96, 0.12)], [0.02, 0.014, 0.006], 4, [hexc('#6a5a3c')] * 3, [(0, 0)] * 3)
+        emit(name, 'leaf', lod, leaf); emit(name, 'solid', lod, stems)
 
 
 def build_pool(emit):
