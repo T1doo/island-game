@@ -66,6 +66,7 @@ import { ForestWays } from '../world/ForestWays';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
 import { Isles } from '../world/isles/Isles';
+import { onTop, TOP } from '../world/isles/top';
 import { BayGarden } from '../world/BayGarden';
 import { Dolphins } from '../sea/Dolphins';
 import { Arrival } from './Arrival';
@@ -99,6 +100,7 @@ import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
+import { Slumber } from './play/Slumber';
 import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
@@ -210,6 +212,7 @@ export class Game {
   /** the three-master, the small sailing boats, their jetty and the race */
   readonly sail: Sail;
   /** the player's own houses */
+  readonly slumber: Slumber;
   readonly build: Build;
   readonly ball: BeachBall;
   private balls: BeachBall[];
@@ -327,6 +330,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    this.landmarks.spots.boats.push(...this.isles.boats); this.landmarks.spots.fishing.push(...this.isles.fishing); this.landmarks.spots.tea = this.isles.house.spot;
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
@@ -351,6 +355,7 @@ export class Game {
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
+    this.isles.house.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
@@ -425,13 +430,14 @@ export class Game {
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.places = new Places(this.world);
+    this.places = new Places(this.world, assets.props);
     this.scene.add(this.places.group);
-    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
-    { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
-    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
-    { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
-      this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(t.y - 1.5, Math.hypot(dx, dz)), '石门岛', t.y); }
+    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
+    { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
+      this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
+    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, 0.02, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    { const { x, z } = onTop(-2.7, 4.45), sp = this.world.meta.landmarks.spawn, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
+      this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(TOP.y - 1.5, Math.hypot(dx, dz)), '石门岛', TOP.y); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
       const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
@@ -519,7 +525,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.isles.house.clip(o, d, this.villas.clipCamera(o, d, max)))));
     this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
     this.first = new FirstPerson(this.player, this.rig, this.camera, {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
@@ -740,10 +746,13 @@ export class Game {
           else this.play.synth[what === 'breath' ? 'puff' : 'chirp'](x, y, z, k);
         },
       });
+      this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
+      this.slumber.onDawn = () => this.fauna.dawn();
+      this.villas.onBed = () => this.slumber.lie('躺在床上');
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
-        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), synth: this.play.synth, owned: (k) => this.trade.has(k),
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time,
+        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: () => this.slumber.lie('躺在自己的床上'), synth: this.play.synth, owned: (k) => this.trade.has(k),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
@@ -753,7 +762,7 @@ export class Game {
       this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
       this.scene.add(this.build.group);
       this.interact.providers.unshift((pl) => this.build.offer(pl));
-      this.interact.overlays.push((offer, hint) => this.build.overlay(offer, hint));
+      this.interact.overlays.push((offer, hint) => this.slumber.overlay(offer, hint));
       const b = this.build, t = this.touch;
       t.addAction('盖房子', 'KeyK');
       t.addButton({ id: 'place', label: () => (b.isPulling ? '拆掉' : '放置'), code: 'KeyF', show: () => b.active, accent: () => b.ready }, 'b');
@@ -824,11 +833,12 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
-      carrier: () => this.carrier(),
+      told: (what) => this.play.store.get(what), shell: () => this.sea.dive.gift(), carrier: () => this.carrier(),
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
     this.cave.keep.add(this.fauna.group);          // parrot, dog and cat come along underground
+    this.interact.providers.unshift((pl) => this.fauna.gift(pl));
     this.interact.providers.push((pl) => this.fauna.offer(pl));
     void this.fauna.load();
     this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
@@ -1380,7 +1390,7 @@ export class Game {
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
-    this.build.update(dt, this.time);
+    this.slumber.update(dt); this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
