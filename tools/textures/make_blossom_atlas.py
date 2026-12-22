@@ -203,7 +203,7 @@ def cell_jacaranda():
     for p in st:
         for t in (0.45, 0.75):
             q = p[int(t * (len(p) - 1))]; feather(im, *q, rng.uniform(-1.7, 1.7), rng.uniform(150, 220), green((104, 142, 74)), 8, 9)
-    v = [flower(90, 5, 0.34, (206, 196, 250), c, (236, 232, 255), eye_r=0.12) for c in ((134, 104, 226), (156, 124, 240), (112, 84, 204))]
+    v = [flower(90, 5, 0.34, (206, 196, 250), c, (236, 232, 255), eye_r=0.12) for c in ((164, 116, 214), (184, 138, 230), (142, 96, 192))]
     clusters(im, along(st, 0.42, step=0.24), v, 24, 62, 50, cone=1.9)
     return im
 

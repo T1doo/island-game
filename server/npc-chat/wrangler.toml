@@ -1,0 +1,17 @@
+# Cloudflare Workers: `npx wrangler deploy` in this folder. The key is NOT set here: `npx wrangler secret put NPC_API_KEY`
+name = "island-npc-chat"
+main = "worker.ts"
+compatibility_date = "2025-06-01"
+
+[vars]
+NPC_FORMAT = "anthropic"      # or "openai"
+NPC_MODEL = ""                # the model's id at the provider
+NPC_BASE_URL = ""             # empty: the provider's own address; otherwise that of a compatible service
+NPC_ORIGINS = "https://t1doo.github.io,https://localhost"   # the web page and the Android app
+NPC_DAILY_LIMIT = "300"       # answers a day, everybody together
+NPC_VISITOR_LIMIT = "60"      # answers a day for one visitor
+
+# Keeps the daily count across restarts (recommended): create it with `npx wrangler kv namespace create NPC_COUNTS`
+# [[kv_namespaces]]
+# binding = "NPC_COUNTS"
+# id = "..."

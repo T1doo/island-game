@@ -60,7 +60,9 @@ export class Landmarks {
   private items: Item[] = [];
   /** plank walks: [minX, maxX, minZ, maxZ, top] */
   private walks: [number, number, number, number, number][] = [];
-  private seats: Seat[] = [];
+  readonly seats: Seat[] = [];
+  /** seats somebody else (an islander) sits on are not offered */
+  taken: (x: number, z: number) => boolean = () => false;
   private seed = 20261217;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
@@ -282,8 +284,8 @@ export class Landmarks {
     this.festoon(-216.5, 66.5, -0.4);
     // small glades: somewhere to sit in each
     for (const [x, z, yaw] of WEST_BENCHES) this.bench(x, z, yaw);
-    this.put('hammock', -259, 13.5, 0.7, { solid: 'post', tint: 0x2f9c8a, far: 200 }, 2.4);
-    this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.68, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
+    this.put('hammock', -259, 13.5, 0.7, { solid: 'mesh', tint: 0x2f9c8a, far: 220 }, 2.6);
+    this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.66, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
     for (const [x, z] of [[-354, 27.5], [-326, 47.5]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
   }
 
@@ -586,7 +588,7 @@ export class Landmarks {
     let best: Seat | null = null, near = 1.15;
     for (const s of this.seats) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < near + (s.lie ? 0.45 : 0) && Math.abs(s.y - p.y) < 1.5) { best = s; near = d; }
+      if (d < near + (s.lie ? 0.45 : 0) && Math.abs(s.y - p.y) < 1.5 && !this.taken(s.x, s.z)) { best = s; near = d; }
     }
     const s = best;
     return s && { text: s.text, act: () => (s.lie ? player.startPose('lie', { x: s.x, z: s.z, y: s.y, yaw: s.yaw }) : player.sitOn(s.x, s.z, s.y, s.yaw)) };

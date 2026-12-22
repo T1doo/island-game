@@ -355,7 +355,7 @@ def build_forest(emit):
     traveller(emit, 'traveller', 85)
     heliconia(emit, 'heliconia', 86)
     tuft(emit, 'bloomPoppy', 91, 'poppy', 11, [hexc('#f23a1e'), hexc('#ff5a26'), hexc('#e8281c')], 0.62)
-    tuft(emit, 'bloomLavender', 92, 'spike', 17, [hexc('#7d5cd6'), hexc('#9572e6'), hexc('#6b4cc4')], 0.66, 0.48)
+    tuft(emit, 'bloomLavender', 92, 'spike', 17, [hexc('#a06cc8'), hexc('#b686dc'), hexc('#8a58b4')], 0.66, 0.48)
     tuft(emit, 'bloomDaisy', 93, 'daisy', 13, [hexc('#ffffff'), hexc('#fff6e6')], 0.5)
     tuft(emit, 'bloomCosmos', 94, 'cosmos', 11, [hexc('#ff8fc0'), hexc('#f4609f'), hexc('#ffc9de'), hexc('#ffffff')], 0.74)
     tuft(emit, 'bloomSun', 95, 'sun', 5, [hexc('#ffc21c'), hexc('#ffb00a')], 1.35, 0.5)
