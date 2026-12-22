@@ -19,7 +19,7 @@
     </style>
 
 
-    <!-- What shows while the app starts: the icon on the game's sky colour. -->
+    <!-- What shows while the app starts: the icon on the evening red of the start screen's sky (it must stay the colour of html in index.html). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/sky</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>

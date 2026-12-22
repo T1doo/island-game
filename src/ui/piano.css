@@ -1,0 +1,26 @@
+/* the keys on the screen for playing a piano oneself (src/game/play/Piano.ts) */
+.piano { position: absolute; left: 50%; bottom: 3.5%; width: min(860px, 94vw); transform: translate(-50%, 16px); padding: 10px 14px 14px; border-radius: 18px; background: linear-gradient(#2c2624, #15110f); box-shadow: 0 16px 44px rgba(10, 30, 45, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16); color: #fbf3e4; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.25s ease; z-index: 30; user-select: none; -webkit-user-select: none; }
+.piano.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.piano-head { display: flex; align-items: center; gap: 10px; height: 34px; margin-bottom: 9px; font-size: 13px; }
+.piano-head b { margin-right: 8px; font-size: 16px; letter-spacing: 0.1em; }
+.piano-tip { flex: 1; text-align: center; opacity: 0.72; font-size: 12.5px; }
+.piano-where { min-width: 70px; text-align: center; font-weight: 700; color: #f2cf8d; }
+.piano-octave, .piano-done { height: 30px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.piano-octave { width: 34px; font-size: 20px; line-height: 26px; }
+.piano-done { padding: 0 18px; background: var(--coral); color: #fff; }
+.piano-keys { position: relative; display: flex; height: 148px; border-top: 4px solid #7c1c26; touch-action: none; }
+.piano-key { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; padding-bottom: 8px; border: 1px solid #b9b1a4; border-top: 0; border-radius: 0 0 6px 6px; background: linear-gradient(#e9e4da, #fffdf8 28%); color: #6d655c; box-shadow: inset 0 -5px 0 rgba(120, 104, 84, 0.2); touch-action: none; }
+.piano-key.on { background: linear-gradient(#e6cfa4, #ffe9bf); box-shadow: inset 0 -2px 0 rgba(120, 104, 84, 0.25); }
+.piano-key.black { position: absolute; top: 0; width: 4.1%; height: 61%; transform: translateX(-50%); padding-bottom: 7px; border: 0; background: linear-gradient(#3a3532, #0f0d0c 82%); color: #cfc6b8; box-shadow: 0 3px 5px rgba(0, 0, 0, 0.4), inset 0 -6px 0 rgba(255, 255, 255, 0.09); z-index: 2; }
+.piano-key.black.on { background: linear-gradient(#6b5026, #a87d38); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.piano-key kbd { font: 700 13px var(--font); pointer-events: none; }
+.piano-key i { position: absolute; bottom: 26px; font: 600 10.5px var(--font); color: #b08a4a; pointer-events: none; }
+.at-piano .hint, .at-piano .prompt { display: none; }
+/* on a phone the keys take the place of the stick and the buttons */
+.touch .piano { bottom: 0; width: 100vw; padding: 7px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-radius: 16px 16px 0 0; }
+.touch .piano-tip { visibility: hidden; }
+.touch .piano-keys { height: min(40vh, 190px); }
+.touch .piano-key kbd { display: none; }
+.touch .piano-key i { bottom: 12px; font-size: 12px; }
+.touch.at-piano .tc-stick, .touch.at-piano .tc-pad { display: none; }
+@media (max-height: 480px) { .piano-head { height: 30px; margin-bottom: 6px; } }

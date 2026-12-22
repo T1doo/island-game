@@ -201,3 +201,4 @@
 - "Tiki Bar Mixer" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - "Bossa Antigua" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - "Somewhere Sunny" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- 钢琴（sfx/piano.mp3）：Salamander Grand Piano, Alexander Holm. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://tonejs.github.io/audio/salamander/ ，剪短、转单声道、调平响度；`tools/audio/build_piano.py`）

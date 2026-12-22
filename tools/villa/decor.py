@@ -868,49 +868,6 @@ def telescope(k):
     k.col(-0.3, 0, -0.3, 0.3, 1.0, 0.3)
 
 
-@item('piano')
-def piano(k):
-    """Grand piano with its lid up, and a stool."""
-    from mathutils import Vector
-    out = [(-0.75, -0.3), (0.75, -0.3), (0.75, 0.5), (0.62, 1.0), (0.3, 1.45), (-0.1, 1.6), (-0.5, 1.45), (-0.75, 0.9)]
-    import bmesh
-    for (ya, yb, mat, inset) in ((0.72, 1.0, 'black', 0), (1.0, 1.02, 'black', -0.01)):
-        bm = bmesh.new()
-        lo = [bm.verts.new((x * (1 + inset), ya, -z)) for (x, z) in out]
-        hi = [bm.verts.new((x * (1 + inset), yb, -z)) for (x, z) in out]
-        n = len(out)
-        for i in range(n):
-            bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
-        bm.faces.new(lo[::-1])
-        bm.faces.new(hi)
-        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-        if ya > 0.9:        # the lid, propped open
-            bmesh.ops.rotate(bm, cent=Vector((0.76, 1.0, 0)), matrix=__import__('mathutils').Matrix.Rotation(math.radians(-32), 3, 'Z'), verts=list(bm.verts))
-        k.emit(bm, mat, flat=True)
-    k.tube([(0.2, 1.0, -0.6), (-0.28, 1.52, -0.6)], 0.008, 'brass', seg=6)
-    k.box(-0.72, 0.74, 0.3, 0.72, 0.8, 0.52, 'black', r=0.006)
-    k.box(-0.62, 0.8, 0.32, 0.62, 0.815, 0.47, 'linen_white', flat=True)
-    for i in range(36):
-        if i % 7 in (0, 1, 3, 4, 5):
-            x = -0.62 + (i + 0.72) * 1.24 / 36
-            k.box(x, 0.815, 0.32, x + 0.02, 0.825, 0.41, 'black', flat=True)
-    k.box(-0.62, 0.84, 0.26, 0.62, 1.0, 0.3, 'black')
-    k.box(-0.3, 1.02, 0.2, 0.3, 1.24, 0.215, 'black', r=0.004)
-    k.quad((-0.2, 1.04, 0.218), (0.2, 1.04, 0.218), (0.2, 1.22, 0.218), (-0.2, 1.22, 0.218), 'paper')
-    for (x, z) in ((-0.62, 0.3), (0.62, 0.3), (-0.05, -1.3)):
-        k.tube([(x, 0, z), (x, 0.72, z)], 0.035, 'black', seg=10, r_end=0.05)
-        k.cyl(x, 0, z, 0.03, 0.04, 'brass', seg=10)
-    for sx in (-1, 0, 1):
-        k.tube([(sx * 0.07, 0.72, 0.1), (sx * 0.07, 0.06, 0.16)], 0.006, 'brass', seg=5)
-    k.box(-0.2, 0.05, 0.12, 0.2, 0.07, 0.22, 'black', r=0.004)
-    with k.push(0, 0, 0.95):
-        legs(k, 0.7, 0.34, 0.44, 'black', r=0.02)
-        k.box(-0.38, 0.44, -0.19, 0.38, 0.52, 0.19, 'leather_black', r=0.03, seg=3)
-        k.seat('chair', 0, 0.52, -0.19, 180, '坐到琴凳上')
-    k.col(-0.76, 0, -1.6, 0.76, 1.05, 0.55)
-    k.col(-0.38, 0, 0.75, 0.38, 0.6, 1.15)
-
-
 # ================================================================ terrace
 @item('umbrella')
 def umbrella(k, r=1.6, cloth='linen_white'):
