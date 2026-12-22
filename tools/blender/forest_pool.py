@@ -45,7 +45,7 @@ def tree(emit):
         if lod == 0:
             for k in range(7):                             # the turns of rope round the limb
                 torus(tie, tuple(KNOT + v3(0, 0.22, -0.09 + 0.03 * k)), 0.185, 0.017, shade(ROPE, 0.9 + 0.1 * (k % 2)), 16, 5)
-        emit('poolTree', 'bark', lod, bark); emit('poolTree', 'leaf', lod, leaf); emit('poolTree', 'solid', lod, core)
+        emit('poolTree', 'bark', lod, bark); emit('poolTree', 'leaf', lod, leaf)          # (the cores stay out: from below they showed as black balls)
         if lod == 0:
             out(emit, 'poolTreeTie', solid=tie)
 

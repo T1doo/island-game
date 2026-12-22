@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NEW_YEAR } from '../game/festival';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
@@ -80,7 +81,7 @@ function imageData(im: HTMLImageElement): Uint8ClampedArray {
 }
 
 /** Terrain layers, in texture-array order (must match tools/assets/pack_terrain.mjs). */
-const TERRAIN_LAYERS = ['sand', 'ripple', 'grass', 'litter', 'dirt', 'cliff', 'summit', 'moss', 'pebbles'];
+const TERRAIN_LAYERS = ['sand', 'ripple', 'grass', 'litter', 'dirt', 'cliff', 'summit', 'moss', 'pebbles', 'crag'];
 
 /** Loads `<name><suffix>.webp` for every layer into one 2D array texture. */
 async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): Promise<THREE.DataArrayTexture> {
@@ -90,7 +91,8 @@ async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): 
     await Promise.all(TERRAIN_LAYERS.map(async (name, i) => {
       const r = await fetch(`${BASE}textures/terrain/${name}${suffix}.webp`);
       if (!r.ok) throw new Error(`加载失败: ${name}${suffix}`);
-      const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: S, resizeHeight: S, resizeQuality: 'high' });
+      // (bottom row first: the shaders let v run upwards, and the normals lean the right way only then)
+      const bmp = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: S, resizeHeight: S, resizeQuality: 'high' });
       const c = document.createElement('canvas');
       c.width = S; c.height = S;
       const g = c.getContext('2d', { willReadFrequently: true })!;
@@ -163,6 +165,9 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
     part.lods[Number(lod)] = geo;
   });
 }
+
+// the raft, the lanterns and the sparklers are only fetched on those nights
+if (NEW_YEAR.on) MODEL_PACKS.push('newyear');
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;

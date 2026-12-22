@@ -1,5 +1,7 @@
 import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
+import { NEW_YEAR } from '../game/festival';
+import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
 import { POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
@@ -37,6 +39,8 @@ interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptio
 interface Seat { x: number; y: number; z: number; yaw: number; text: string; lie?: boolean }
 
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
+/** height of the raft's deck in its model */
+const FLOOR_OF_RAFT = 0.62;
 const WARM: [number, number, number] = [1, 0.66, 0.34];
 
 /**
@@ -50,9 +54,11 @@ const EAVES: Record<string, { floor: number; lamps: [number, number, number, num
 };
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
+/** New Year's nights: the raft in the bay (origin on the waterline) and the table with the sparklers */
+export interface FeastSpot { raft: { x: number; y: number; z: number; yaw: number; scale: number }; table: { x: number; y: number; z: number } }
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
-  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
+  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null; feast: FeastSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
@@ -67,7 +73,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -268,9 +274,25 @@ export class Landmarks {
     this.lamp(70.5, 201, -1.2);
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
+    if (NEW_YEAR.on) this.feast();
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
+  }
+
+  /** New Year's nights: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
+  private feast(): void {
+    const w = this.world, raft = { ...RAFT, y: 0, yaw: Math.atan2(12 - RAFT.x, 218 - RAFT.z), scale: 1.35 }, table = { x: 17.6, z: 214.9, y: w.terrainAt(17.6, 214.9) };
+    const s = Math.sin(raft.yaw), c = Math.cos(raft.yaw), red: [number, number, number] = [1, 0.34, 0.16];
+    this.put('feastRaft', raft.x, raft.z, raft.yaw, { y: raft.y, scale: raft.scale, solid: 'mesh', far: 900 }, 0);
+    for (const k of [-4.1, 4.1]) this.lamps.push({ x: raft.x + (k * c + 0.55 * s) * raft.scale, y: 5.02 * raft.scale, z: raft.z + (0.55 * c - k * s) * raft.scale, r: 9, color: red, floor: FLOOR_OF_RAFT * raft.scale });
+    this.put('sparklerTable', table.x, table.z, 0.15, { solid: 'low' }, 1.2);
+    for (const [x, z] of [[0.6, 214.2], [0.9, 220.6], [6.2, 223], [6.4, 212.6], [19.8, 223.2], [20.8, 213], [26.4, 215], [26.6, 220.8]]) {
+      const yaw = Math.atan2(13 - x, 218 - z);
+      this.put('feastLantern', x, z, yaw, { solid: 'post', far: 420 }, 0.6);
+      this.lamps.push({ x: x + Math.sin(yaw) * 0.62, y: w.terrainAt(x, z) + 2.62, z: z + Math.cos(yaw) * 0.62, r: 6.5, color: red });
+    }
+    this.spots.feast = { raft, table };
   }
 
   // ------------------------------------------------------------------ the camp behind the beach
