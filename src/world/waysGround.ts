@@ -37,7 +37,7 @@ const START: Record<string, { line: P2[]; deep: number }> = {
   pool: { line: [[-29.85, -14.5], [-27.4, -13.9], [-24.6, -15.2], [-21, -17]], deep: 17 },
 };
 /** Where a path that is built elsewhere leaves one of these: the edging stays open round (x, z), `r` metres to each side. */
-export const BRANCHES: { x: number; z: number; r: number }[] = [];
+export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }];      // to the station at 长浪滩
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
 /**
