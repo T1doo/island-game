@@ -82,6 +82,19 @@ float terrainHeight(vec2 xz) {
   vec2 uv = (xz / uWorldSize + 0.5) * ((uHeightN - 1.0) / uHeightN) + 0.5 / uHeightN;
   return texture2D(uHeightTex, clamp(uv, 0.0, 1.0)).r;
 }
+// How far p lies in front of the ground (negative: under it), measured straight off the slope. Unlike terrainHeight this is
+// the surface as it is drawn, two flat triangles to a cell: on a cliff the smooth in-between height is metres off, and in steps.
+float groundGap(vec3 p, out float flat_) {   // flat_: 1 on level ground, towards 0 on a cliff
+  vec2 q = clamp((p.xz / uWorldSize + 0.5) * (uHeightN - 1.0), 0.0, uHeightN - 1.001);
+  ivec2 i = ivec2(q); vec2 f = q - vec2(i);
+  float b = texelFetch(uHeightTex, i + ivec2(1, 0), 0).r, c = texelFetch(uHeightTex, i + ivec2(0, 1), 0).r;
+  vec2 g; float h;
+  if (f.x + f.y <= 1.0) { float a = texelFetch(uHeightTex, i, 0).r; g = vec2(b - a, c - a); h = a + dot(g, f); }
+  else { float d = texelFetch(uHeightTex, i + ivec2(1, 1), 0).r; g = vec2(d - c, d - b); h = d - dot(g, 1.0 - f); }
+  flat_ = 1.0 / length(vec3(g * (uHeightN - 1.0) / uWorldSize, 1.0));
+  return (p.y - h) * flat_;
+}
+float groundGap(vec3 p) { float f; return groundGap(p, f); }
 vec3 skyGradient(vec3 d) {
   // clamped at both ends: a direction a hair longer than 1 (straight up, as in a reflection seen from right above)
   // would hand pow() a negative number, and the pixel that comes out of that is not a colour at all

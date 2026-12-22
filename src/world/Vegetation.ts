@@ -13,6 +13,7 @@ export interface TypeDef {
   climb?: false;              // has a trunk, but not one to climb
   foot?: number;              // radius of the root flare in metres at scale 1 (see the footing rule in the placement loop)
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
+  lod2At?: number;       // distance where the simplest model takes over, for the models that have a third one
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
   sink: number;          // metres pushed into the ground
@@ -27,9 +28,9 @@ export interface TypeDef {
 export const TYPES: Record<string, TypeDef> = {
   palm: { bark: 'palm', asset: 'palm', lod1At: 105, cullAt: 0, collider: 0.36, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
   palmB: { bark: 'palm', asset: 'palmB', lod1At: 105, cullAt: 0, collider: 0.34, sink: 0.1, shadow: true, tint: 0.14, windAmp: 1 },
-  treeA: { bark: 'jungle', asset: 'treeA', foot: 0.8, lod1At: 150, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeB: { bark: 'jungle', asset: 'treeB', foot: 0.75, lod1At: 150, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
-  treeC: { bark: 'jungle', asset: 'treeC', foot: 2.0, lod1At: 190, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
+  treeA: { bark: 'jungle', asset: 'treeA', foot: 0.8, lod1At: 75, lod2At: 230, cullAt: 0, collider: 0.5, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeB: { bark: 'jungle', asset: 'treeB', foot: 0.75, lod1At: 75, lod2At: 230, cullAt: 0, collider: 0.45, sink: 0.25, shadow: true, tint: 0.2, windAmp: 0.8 },
+  treeC: { bark: 'jungle', asset: 'treeC', foot: 2.0, lod1At: 95, lod2At: 270, cullAt: 0, collider: 1.1, sink: 0.3, shadow: true, tint: 0.16, windAmp: 0.7 },
   banana: { asset: 'banana', lod1At: 70, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, tint: 0.16, windAmp: 0.6 },
   bush: { asset: 'bush', lod1At: 70, cullAt: 210, collider: 0, sink: 0.12, shadow: true, tint: 0.22, windAmp: 0.35 },
   flowerBush: { asset: 'flowerBush', lod1At: 70, cullAt: 190, collider: 0, sink: 0.1, shadow: true, tint: 0.12, windAmp: 0.35 },
@@ -290,14 +291,16 @@ export class Vegetation {
       // the far model of each part: the modelled one, or for leaf cards that have none, a thinned copy made here
       const far = parts.map((part) => part.lods[1] ?? (def.lod1At > 0 && part.kind === 'leaf' ? this.thinned(part.lods[0]) : null));
       const lod1 = far.some((geo) => geo);
+      const lod2 = def.lod2At !== undefined && parts.some((part) => part.lods[2]);
       const set = (lod: number, shadow: boolean): DrawSet => {
         const ds: DrawSet = {
           meshes: [], matrix: dynamic(new Float32Array(total * 16), 16), color: shadow ? null : dynamic(new Float32Array(total * 3), 3),
           fruit: fruity ? dynamic(new Float32Array(total), 1) : null, list: new Int32Array(groups), n: 0, held: new Int32Array(groups), heldN: -1,
         };
         parts.forEach((part, pi) => {
+          if (lod === 2 && !part.lods[2]) return;           // (the simplest model is leaves only: its trunk is out of sight)
           const { mat, depth } = this.materialFor(list[0].type, def, part);
-          let geo = (lod ? far[pi] : null) ?? part.lods[0];
+          let geo = (lod === 2 ? part.lods[2] : lod ? far[pi] : null) ?? part.lods[0];
           if (geo.getAttribute('aPiece')) {
             // pickable fruit: a view of the shared geometry that also carries each plant's share of fruit
             const own = new THREE.BufferGeometry();
@@ -314,7 +317,7 @@ export class Vegetation {
           im.matrixAutoUpdate = false;
           im.frustumCulled = false;            // `update` has already chosen what to draw
           im.visible = false;
-          im.renderOrder = shadow ? 0 : lod - 2;       // in the view: before everything else, near models first
+          im.renderOrder = shadow ? 0 : lod - 3;       // in the view: before everything else, near models first
           (shadow ? this.casters : this.group).add(im);
           ds.meshes.push(im);
         });
@@ -322,6 +325,7 @@ export class Vegetation {
       };
       batch.view.push(set(0, false));
       if (def.lod1At > 0 && lod1) batch.view.push(set(1, false));
+      if (lod2 && batch.view.length === 2) batch.view.push(set(2, false));
       if (def.shadow && !(def.plainShade && lod1)) batch.shadow.push(set(0, true));
       if (def.shadow && lod1) batch.shadow.push(set(1, true));
     }
@@ -395,7 +399,7 @@ export class Vegetation {
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
-        barkScale: def.bark === 'palm' ? 0.75 : 0.42, seeThrough: part.kind !== 'rock',
+        barkScale: def.bark === 'palm' ? 0.75 : 0.42, seeThrough: part.kind !== 'rock', greens: part.kind === 'leaf' ? !part.src && !def.atlas : def.bark === 'jungle',
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
       if (part.lods[0].getAttribute('aPiece')) for (const mat of [m.mat, m.depth]) {
@@ -462,7 +466,7 @@ export class Vegetation {
       for (let i = 0; i < g.length; i += 2) {
         const b = batches[g[i]], def = b.def;
         if (def.cullAt > 0 && d > def.cullAt * s) continue;
-        if (seen) { const set = b.view[b.view.length > 1 && d > def.lod1At * s ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
+        if (seen) { const set = b.view[b.view.length > 2 && d > def.lod2At! * s ? 2 : b.view.length > 1 && d > def.lod1At * s ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
         // (a plant shown as its far model casts no shadow, unless it is small and close by anyway)
         if (lit && b.shadow.length && !(def.lod1At > 0 && d > Math.max(def.lod1At, SHADOW_NEAR) * s)) { const set = b.shadow[b.shadow.length > 1 && d > this.shadowLodAt ? 1 : 0]; set.list[set.n++] = g[i + 1]; }
       }

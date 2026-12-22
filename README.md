@@ -256,6 +256,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
 - 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
+- 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
 - 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
@@ -324,6 +325,8 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```

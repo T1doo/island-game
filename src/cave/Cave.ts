@@ -106,8 +106,10 @@ varying vec3 vForm;
 const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
 void main() {
   #ifdef MOUTH
-    // the passage runs on a little way past the mountainside: only what is under the ground is drawn
-    if (vW.y > terrainHeight(vW.xz) + 0.14) discard;
+    // the passage runs on a little way past the mountainside: only what is under the ground is drawn, and a little more, so
+    // that it laps over the rim of the hole in the terrain: up to a hand's width on a cliff, with a broken edge
+    float level, gap = groundGap(vW, level);
+    if (gap > mix(0.1 + 0.08 * texture2D(uNoiseTex, vec2(vW.x + vW.z, vW.y - vW.x) * 0.11).g, 0.08, smoothstep(0.35, 0.75, level))) discard;
   #endif
   #ifdef FORM
     // what hangs right in front of the lens thins out
@@ -136,6 +138,11 @@ void main() {
   alb *= mix(vec3(0.95, 0.88, 0.8), vec3(1.02, 1.02, 1.06), high) * (0.74 + 0.5 * bed) * (0.74 + 0.5 * h);
   float seep = smoothstep(0.6, 0.85, texture2D(uNoiseTex, vec2((vW.x + vW.z) * 0.09, vW.y * 0.012)).g) * (1.0 - abs(n.y));
   alb = mix(alb, alb * vec3(1.25, 0.82, 0.5), seep * 0.55);
+  #ifdef MOUTH
+    // at the rim the rock is as bleached as the mountainside it goes over into
+    float rim = smoothstep(-1.5, 0.0, gap);
+    alb = mix(alb, alb * vec3(1.5, 1.42, 1.2), rim);
+  #endif
   float wet = 0.0;
   vec3 bump = wn * 1.25;
   #ifdef FORM
@@ -187,6 +194,9 @@ void main() {
   #endif
   // green where daylight reaches
   float moss = smoothstep(0.1, 0.55, vSky) * smoothstep(0.46, 0.7, macro.b * 0.75 + texture2D(uNoiseTex, vW.xz * 0.11 + vW.y * 0.07).r * 0.4 + h * 0.2) * smoothstep(-0.3, 0.5, n.y);
+  #ifdef MOUTH
+    moss *= 1.0 - 0.8 * rim;
+  #endif
   alb = mix(alb, vec3(0.1, 0.15, 0.05) * (0.6 + 0.8 * h), moss * 0.62);
   vec3 N = normalize(n + bump);
 
