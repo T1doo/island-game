@@ -245,7 +245,7 @@ export class Game {
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
-    this.water = new Waterworks(this.world, assets);
+    this.water = new Waterworks(this.world, assets, this.cave.field);
     this.props = new Props(this.world, assets);
     const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
     this.scene.add(scenery.group);
@@ -514,7 +514,7 @@ export class Game {
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.interact.bag, happened: (what) => this.play.store.get(what), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
