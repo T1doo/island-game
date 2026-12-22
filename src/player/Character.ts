@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { Animator, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
+import { mouthOf } from './character/face';
+import { FIST, fistRotation, twistAngle } from './character/poses';
+import { PALM } from './character/acts';
 import { loadLook, normalizeLook, type Look } from './character/looks';
 
 export type { Anim } from './character/Animator';
@@ -15,6 +18,9 @@ const ATTACH: Record<AttachPoint, string> = { handR: 'hand_r', handL: 'hand_l', 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(), LEFT = new THREE.Vector3(), FWD = new THREE.Vector3();
 const SIDES = ['l', 'r'] as const, IDENTITY = new THREE.Quaternion();
+const M4 = new THREE.Matrix4();
+/** The axes of a held thing in the hand bone: its x runs against the bone's x, its y along the thumb (bone z), its z along the fingers (bone y). */
+const GRIP_AXES = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
 const Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), FOOT = new THREE.Quaternion(), TILT = new THREE.Quaternion();
 
 /** Turn a bone by a rotation given in world space. */
@@ -97,6 +103,11 @@ export class Character {
     if (this.avatar) { this.pivot.remove(this.avatar.object); this.avatar.dispose(); }
     this.avatar = avatar; this.animator = animator;
     this.height = avatar.height;
+    {
+      // the lips in the head bone's own frame, from the untouched model
+      const head = asset.scene.getObjectByName('Head')!, at = mouthOf(asset.scene);
+      this.lips.copy(head.worldToLocal(head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...at))));
+    }
     this.pivot.add(avatar.object);
     const again = [...this.attached, ...this.pending];
     this.attached = []; this.pending = [];
@@ -108,7 +119,7 @@ export class Character {
     if (!this.animator || !this.avatar) return;
     // take back last frame's leg corrections first: the mixer only rewrites a bone when its animated value changes,
     // so anything left on a bone that holds still would pile up frame after frame
-    for (const m of this.moved) m.bone.quaternion.copy(m.q);
+    for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
@@ -140,7 +151,7 @@ export class Character {
       for (const [name, share] of [['spine_02', 0.4], ['Head', 0.6]] as const) {
         const bone = this.avatar.bones.get(name);
         if (!bone) continue;
-        this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
+        this.touch(bone);
         rotateWorld(bone, Q.setFromAxisAngle(UP, this.twist * share));
       }
     }
@@ -192,7 +203,7 @@ export class Character {
     SIDES.forEach((side, i) => {
       const thigh = bones.get('thigh_' + side)!, calf = bones.get('calf_' + side)!, foot = bones.get('foot_' + side)!;
       const lift = Math.min(rise[i] - drop, 0.3);
-      for (const bone of [thigh, calf, foot]) this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
+      for (const bone of [thigh, calf, foot]) this.touch(bone);
       foot.getWorldQuaternion(FOOT);
       if (lift > 0.004) {
         thigh.getWorldPosition(A); calf.getWorldPosition(B); foot.getWorldPosition(C);
@@ -222,6 +233,123 @@ export class Character {
       foot.parent!.getWorldQuaternion(PQ);
       foot.quaternion.copy(PQ.invert()).multiply(TILT).multiply(FOOT);
     });
+  }
+
+  /** Size of the model against its own units: what is keyed at 1 in a clip is this many metres. */
+  get scale(): number { return this.avatar?.scale ?? 0.94; }
+
+  /** Remember a bone's animated rotation before changing it, so that the next frame starts from it again. */
+  private touch(bone: THREE.Object3D): void {
+    this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
+  }
+
+  /** Where the lips are, in world space. Falls back to a point in front of the head while the model loads. */
+  mouth(out: THREE.Vector3): THREE.Vector3 {
+    const head = this.avatar?.bones.get('Head');
+    if (!head) return this.root.localToWorld(out.set(0, 0.9 * this.height, 0.1));
+    head.updateWorldMatrix(true, false);
+    return out.copy(this.lips).applyMatrix4(head.matrixWorld);
+  }
+  private lips = new THREE.Vector3();
+
+  /** The middle of a closed fist (or, with `palm`, the skin of the open palm) in world space. */
+  hand(side: 'L' | 'R', out: THREE.Vector3, palm = false): THREE.Vector3 {
+    const bone = this.avatar?.bones.get(side === 'L' ? 'hand_l' : 'hand_r'), at = palm ? PALM : FIST;
+    if (!bone) return this.root.localToWorld(out.set(side === 'L' ? 0.25 : -0.25, 0.8, 0.2));
+    bone.updateWorldMatrix(true, false);
+    return out.set((side === 'L' ? 1 : -1) * at.off, at.along, 0).applyMatrix4(bone.matrixWorld);
+  }
+
+  /** Which way a stick held in the fist points (`thumb`) and the way the fingers run, in world space. */
+  handAxes(side: 'L' | 'R', thumb: THREE.Vector3, fingers: THREE.Vector3): void {
+    const bone = this.avatar?.bones.get(side === 'L' ? 'hand_l' : 'hand_r');
+    if (!bone) { thumb.set(0, 1, 0); fingers.set(0, 0, 1); return; }
+    bone.getWorldQuaternion(Q);
+    thumb.set(0, 0, 1).applyQuaternion(Q); fingers.set(0, 1, 0).applyQuaternion(Q);
+  }
+
+  /**
+   * Put an object into a fist at its real size. The object's origin is the middle of its grip, its +Y points out of the
+   * thumb side of the fist and its +Z the way the knuckles face; `shift` moves it in those axes (metres).
+   */
+  grip(obj: THREE.Object3D, where: 'handR' | 'handL', shift?: THREE.Vector3): void {
+    this.detach(obj);
+    this.attach(obj, where);
+    const s = obj.parent ? obj.parent.getWorldScale(V1).x : 1, k = 1 / (s || 1);
+    obj.scale.setScalar(k);
+    // the object's axes in the bone: x across the palm, y the thumb, z the fingers
+    obj.quaternion.setFromRotationMatrix(GRIP_AXES);
+    obj.position.set((where === 'handL' ? 1 : -1) * FIST.off, FIST.along, 0);
+    if (shift) obj.position.add(V2.copy(shift).multiplyScalar(k).applyQuaternion(obj.quaternion));
+  }
+
+  /**
+   * Bring a hand to something, on top of this frame's animation: call it after `update`, every frame it should hold.
+   * `at` is the middle of the fist in world space (the skin of the palm with `palm`); `stick` and `knuckles` turn the hand (the way a
+   * stick in the fist points, and the way the knuckles face), left out it keeps the animation's turn; `weight` fades it.
+   */
+  reach(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3; palm?: boolean; weight?: number; bend?: THREE.Vector3 } = {}): void {
+    const b = this.avatar?.bones, s = side.toLowerCase(), w = o.weight ?? 1;
+    if (!b || w <= 0.001) return;
+    const upper = b.get('upperarm_' + s)!, lower = b.get('lowerarm_' + s)!, hand = b.get('hand_' + s)!, grip = o.palm ? PALM : FIST;
+    hand.updateWorldMatrix(true, false);
+    for (const bone of [upper, lower, hand]) this.touch(bone);
+    hand.getWorldQuaternion(FOOT);
+    if (o.stick && o.knuckles) FOOT.slerp(fistRotation(o.stick, o.knuckles, TILT), w);
+    hand.getWorldPosition(C);
+    const scale = this.avatar!.scale;
+    T.set((side === 'L' ? 1 : -1) * grip.off, grip.along, 0).multiplyScalar(-scale).applyQuaternion(FOOT).add(at);
+    T.lerpVectors(C, T, w);
+    this.bendTo(upper, lower, hand, T, o.bend);
+    // the forearm takes half of the hand's turn, so the wrist is not wrung
+    lower.getWorldPosition(B); hand.getWorldPosition(C); hand.getWorldQuaternion(BQ);
+    N.subVectors(C, B).normalize();
+    const turn = twistAngle(Q.copy(FOOT).multiply(BQ.invert()), N);
+    rotateWorld(lower, Q.setFromAxisAngle(N, turn * 0.5));
+    lower.updateWorldMatrix(false, true);
+    hand.parent!.getWorldQuaternion(PQ);
+    hand.quaternion.copy(PQ.invert()).multiply(FOOT);
+    hand.updateWorldMatrix(false, true);
+  }
+
+  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces. Call after `update`. */
+  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe: THREE.Vector3, up: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
+    const a = this.avatar, b = a?.bones, s = side.toLowerCase();
+    if (!a || !b || weight <= 0.001) return;
+    const thigh = b.get('thigh_' + s)!, calf = b.get('calf_' + s)!, foot = b.get('foot_' + s)!;
+    foot.updateWorldMatrix(true, false);
+    for (const bone of [thigh, calf, foot]) this.touch(bone);
+    foot.getWorldQuaternion(FOOT);
+    // the foot's rest axes (toe forward, top up) onto the ones asked for
+    V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
+    TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
+    FOOT.slerp(TILT, weight);
+    foot.getWorldPosition(C);
+    T.lerpVectors(C, at, weight);
+    this.bendTo(thigh, calf, foot, T, bend);
+    foot.parent!.getWorldQuaternion(PQ);
+    foot.quaternion.copy(PQ.invert()).multiply(FOOT);
+    foot.updateWorldMatrix(false, true);
+  }
+
+  /** Two-bone IK: turn `a` and `b` so that `c` lands on `to`, the joint between them pointing along `bend` (default: where it points now). */
+  private bendTo(a: THREE.Object3D, b: THREE.Object3D, c: THREE.Object3D, to: THREE.Vector3, bend?: THREE.Vector3): void {
+    a.getWorldPosition(A); b.getWorldPosition(B); c.getWorldPosition(C);
+    const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
+    UP.subVectors(to, A);
+    const d = THREE.MathUtils.clamp(UP.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.998);
+    UP.normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    if (bend) V1.copy(bend); else V1.subVectors(B, A);
+    V1.addScaledVector(UP, -V1.dot(UP));
+    if (V1.lengthSq() < 1e-6) V1.set(0, -1, 0).addScaledVector(UP, UP.y);
+    N.copy(A).addScaledVector(UP, x).addScaledVector(V1.normalize(), h);       // where the elbow or knee goes
+    LEFT.copy(A).addScaledVector(UP, d);
+    rotateWorld(a, Q.setFromUnitVectors(V1.subVectors(B, A).normalize(), V2.subVectors(N, A).normalize()));
+    a.updateWorldMatrix(false, true);
+    b.getWorldPosition(B); c.getWorldPosition(C);
+    rotateWorld(b, Q.setFromUnitVectors(V1.subVectors(C, B).normalize(), V2.subVectors(LEFT, B).normalize()));
+    b.updateWorldMatrix(false, true);
   }
 
   /** Play a clip once on top of the current state (e.g. 'take', 'throw', 'eat', 'harvest'). Returns its length in seconds, 0 if unknown. */

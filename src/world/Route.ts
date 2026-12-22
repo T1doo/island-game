@@ -534,11 +534,14 @@ export class Route {
   /** The ladder whose foot or head the player stands at, for the E prompt. */
   ladderNear(player: Player): { ladder: Ladder; top: boolean } | null {
     const p = player.pos;
+    let best: { ladder: Ladder; top: boolean } | null = null, near = Infinity;
     for (const l of this.ladders) {
-      if (Math.hypot(l.foot.x - p.x, l.foot.z - p.z) < 1.3 && Math.abs(p.y - l.foot.y) < 0.9) return { ladder: l, top: false };
-      if (l.exit && Math.hypot(l.exit.x - p.x, l.exit.z - p.z) < 1.5 && Math.abs(p.y - l.head.y) < 0.9) return { ladder: l, top: true };
+      const a = Math.hypot(l.foot.x - p.x, l.foot.z - p.z);
+      if (a < 1.3 && a < near && Math.abs(p.y - l.foot.y) < 0.9) { best = { ladder: l, top: false }; near = a; }
+      const b = l.exit ? Math.hypot(l.exit.x - p.x, l.exit.z - p.z) : Infinity;
+      if (b < 1.5 && b < near && Math.abs(p.y - l.head.y) < 0.9) { best = { ladder: l, top: true }; near = b; }
     }
-    return null;
+    return best;
   }
 }
 

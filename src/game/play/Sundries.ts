@@ -27,6 +27,8 @@ export class Sundries implements Toy {
   private grills = 0;
   /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
   onDrink: () => boolean = () => false;
+  /** set by the game: a grilled skewer was handed over, eat it */
+  onSkewer: () => void = () => {};
   /** set by the game: fruit handed over */
   onFruit: (what: 'coconut' | 'banana', n: number) => void = () => {};
   /** set by the fishing: one line about the catch so far */
@@ -46,7 +48,7 @@ export class Sundries implements Toy {
       if (s.kind === 'fish') return { text: '看看今天的渔获', act: () => { face(); player.gesture('talk', 1.2); this.ctx.notify(this.catchLine() || '摊主说：栈桥尽头的鱼最大，浮漂一沉就提竿'); } };
       const wait = (this.restock.get(s) ?? 0) - time;
       if (wait > 0) return { text: s.kind === 'grill' ? '烤鱼还没熟' : '水果刚被拿完', act: () => this.ctx.notify(s.kind === 'grill' ? '再等一会儿，鱼还在烤' : '摊主正在补货，过一会儿再来') };
-      if (s.kind === 'grill') return { text: '尝一串烤鱼', act: () => { face(); player.gesture('eat', 2.4); this.restock.set(s, time + 25); this.ctx.audio.play('pop', { volume: 0.5 }); this.ctx.notify(GRILL[this.grills++ % GRILL.length]); } };
+      if (s.kind === 'grill') return { text: '尝一串烤鱼', act: () => { face(); this.onSkewer(); this.restock.set(s, time + 25); this.ctx.audio.play('pop', { volume: 0.5 }); this.ctx.notify(GRILL[this.grills++ % GRILL.length]); } };
       const coconut = Math.floor(time / 7) % 2 === 0;
       return {
         text: coconut ? '拿一个椰子' : '拿一串香蕉', act: () => {
