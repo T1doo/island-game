@@ -91,6 +91,10 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swangle, lavapipe]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -130,6 +134,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Note what the emulator's threads do
+        run: |
+          mkdir -p shots
+          nohup sh -c 'while sleep 20; do date -u; top -H -b -n1 | sed -n "1,18p"; done' > shots/device-threads.txt 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -138,7 +146,7 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu ${{ matrix.gpu }}
           script: node tools/app/device-test.mjs
       - name: Why did the emulator go away
         if: failure()
@@ -148,6 +156,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: device-test
+          name: device-test-${{ matrix.gpu }}
           path: shots/device-*
           retention-days: 14

@@ -180,6 +180,29 @@ try {
   check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
+  // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
+  const photo = (method, name, data) => js(`(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d'); g.fillStyle = '#e8804a'; g.fillRect(0, 0, 320, 180);
+    const data = ${data ? JSON.stringify(data) : "c.toDataURL('image/jpeg', 0.9).split(',')[1]"};
+    try { return JSON.stringify(await Capacitor.nativePromise('Photos', '${method}', { name: ${JSON.stringify(name)}, data })); } catch (e) { return 'refused: ' + e.message; }
+  })()`);
+  check('the page can tell that this app saves photos', await js(`Capacitor.PluginHeaders.some((p) => p.name === 'Photos')`));
+  const gallery = () => sh('content query --uri content://media/external/images/media --projection _display_name:relative_path:is_pending:_size');
+  const savedPhoto = await photo('save', '海岛-20261222-153012.jpg');
+  const rows = gallery();
+  check('photo saved to the gallery', savedPhoto === '{"saved":true}' && /_display_name=海岛-20261222-153012\.jpg, relative_path=Pictures\/海岛\/, is_pending=0, _size=[1-9]/.test(rows), savedPhoto + ' | ' + rows);
+  const refused = await photo('save', 'x.jpg', 'bm90IGEgcGljdHVyZQ==');
+  check('something that is not a picture is refused, nothing is left behind', refused === 'refused: 照片数据不完整' && gallery() === rows, refused);
+  const shared = await photo('share', '海岛-分享.jpg');
+  await sleep(4000);
+  const front = sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"');
+  check('share sheet opens', shared === '{"opened":true}' && /chooser|resolver/i.test(front), shared + ' | ' + front);
+  screen('2d-share');
+  sh('input keyevent 4');
+  await sleep(2000);
+  check('back in the game after the share sheet', sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').includes(APP));
+
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
   requests.length = 0;
   const sync = await native('sync', { url: HOST });
