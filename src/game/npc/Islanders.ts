@@ -9,6 +9,7 @@ import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
+import { holds } from './facts';
 import { COMMON, ORDERS, SERVED } from './common';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
@@ -408,7 +409,7 @@ export class Islanders {
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
     for (const what of CHATTER) {
-      if (!fits(what, h)) continue;
+      if (!fits(what, h) || !holds(what.when)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
       const all = people as Npc[];
