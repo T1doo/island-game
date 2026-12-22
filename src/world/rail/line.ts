@@ -77,10 +77,15 @@ export type StopId = 'hamlet' | 'tea' | 'surf';
 /** A station: the stretch of its platform, on which side of the track it lies (1 right, -1 left), how far out it reaches, and where the front of the engine comes to rest. */
 export interface Stop { id: StopId; name: string; from: number; to: number; side: 1 | -1; out: number; nose: number }
 export const STOPS: readonly Stop[] = [
-  { id: 'hamlet', name: '渔村', from: 2.5, to: 19.5, side: 1, out: 4.1, nose: 24.4 },
+  { id: 'hamlet', name: '渔村', from: 2.5, to: 19.5, side: 1, out: 4.1, nose: 26.6 },
   { id: 'tea', name: '茶山', from: 206, to: 222, side: -1, out: 3.6, nose: 225.6 },
   { id: 'surf', name: '长浪滩', from: 352.5, to: 369.5, side: -1, out: 4.1, nose: 372.6 },
 ];
+
+/** Where one comes up onto a platform from behind: metres from its middle in the direction of the line, half the width of the opening. */
+export const GATES: Record<StopId, [number, number]> = { hamlet: [-2.75, 1], tea: [6.6, 1], surf: [3.55, 0.95] };
+/** Beside the engine at the hamlet: the water tank on the right, the coal stage on the left (distance along the line, metres from its middle). */
+export const TANK = { s: 20.85, off: 3.05 }, COAL = { s: 20.7, off: -2.5 };
 
 /** The timber trestle, and the two piers that stand on either bank of the river. */
 export const TRESTLE = { from: 58, to: 135, piers: [80.6, 92] as readonly [number, number] };

@@ -332,7 +332,7 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
-    this.railway = new Railway(this.world);                   // the little train's track, trestle and stations
+    this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own

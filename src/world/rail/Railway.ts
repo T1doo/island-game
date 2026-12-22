@@ -5,8 +5,11 @@ import { StaticBatch, type BatchItem } from '../../render/StaticBatch';
 import type { Dressing } from '../Dressing';
 import { Batch } from '../Route';
 import { Timber, TimberKit, V, type RGB } from '../Timber';
+import type { Landmarks } from '../Landmarks';
+import type { Sites } from '../Sites';
 import type { World } from '../World';
 import { BALLAST, beside, ENDS, GAUGE, railAt, TRESTLE } from './line';
+import { Stations } from './Stations';
 
 /** One piece of track is so long; its small parts are drawn up to `NEAR`, sleepers up to `FAR`. */
 const PIECE = 12, NEAR = 42, FAR = 110;
@@ -49,8 +52,11 @@ export class Railway {
   /** everything drawn, for measuring what it costs */
   readonly meshes: THREE.Object3D[] = [];
 
-  constructor(private world: World) {
+  readonly stations: Stations;
+
+  constructor(private world: World, sites: Sites, landmarks: Landmarks) {
     const w = world, [a, b] = ENDS;
+    this.stations = new Stations(world, sites, landmarks);
     // feet go on the sleepers, and on the trestle over its whole width
     const T = TRESTLE;
     for (const [from, to, half, wood] of [[a - 0.6, T.from, 0.98, false], [T.from, T.to, WALK.outer + 0.06, true], [T.to, b + 0.6, 0.98, false]] as const) {
@@ -91,6 +97,7 @@ export class Railway {
     batch(boards, kit.planks, kit.depth.planks, true);
     batch(small, kit.plain, kit.depth.plain, false);
     dressing.solid('railway', solids);
+    this.stations.build(dressing);
     if (import.meta.env.DEV) for (const [name, l] of [['gravel', gravel], ['boards', boards], ['small', small]] as const) console.info(`[rail] ${name}: ${l.length} pieces, ${l.reduce((n, i) => n + i.geometry.index!.count / 3, 0)} triangles`);
   }
 

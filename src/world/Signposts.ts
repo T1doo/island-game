@@ -35,9 +35,9 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'archery', 'clearing'] },
   { id: 'cafe', at: [52, 170], arms: ['cafe', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'restaurant', at: [150, 219], arms: ['restaurant', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
-  { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
+  { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, { to: 'stationHamlet', name: '小火车站' }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'bridge', at: [88, 21], arms: ['treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
-  { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, { to: 'stationSurf', name: '小火车站' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
 ];
 

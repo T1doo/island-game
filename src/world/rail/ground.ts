@@ -1,5 +1,6 @@
 import type { GameAssets } from '../../core/Assets';
-import { ENDS, GROUND, LENGTH, railAt, railNear, STOPS, TRESTLE } from './line';
+import { layWay } from '../waysGround';
+import { beside, ENDS, GATES, GROUND, LENGTH, PLATFORM, railAt, railNear, STOPS, TRESTLE } from './line';
 
 /** Half the width of the level bed, how fast the banks rise out of a cutting and fall from an embankment, and how far they may reach. */
 const HALF = 1.75, CUT = 0.82, FILL = 0.62, REACH = 9;
@@ -7,7 +8,7 @@ const HALF = 1.75, CUT = 0.82, FILL = 0.62, REACH = 9;
 /** Level ground on the platform's side reaches out this far at `s` (0 where there is no station). */
 function yard(s: number, side: number): number {
   let out = 0;
-  for (const p of STOPS) if (p.side === side) { const off = Math.max(p.from - 0.8 - s, s - p.to - 0.8, 0); if (off < 3) out = Math.max(out, (p.out + 0.5) * (1 - off / 3)); }
+  for (const p of STOPS) if (p.side === side) { const off = Math.max(p.from - 0.8 - s, s - p.to - (p.id === 'hamlet' ? 3.4 : 0.8), 0); if (off < 3) out = Math.max(out, (p.out + (p.id === 'tea' ? 0.1 : 0.9)) * (1 - off / 3)); }
   return out;
 }
 
@@ -16,7 +17,7 @@ function yard(s: number, side: number): number {
  * under the trestle except for what would stand up into it. Bare stony earth beside the ballast, rock in the steep banks.
  * Works on the loaded data, after everything else that shapes the ground.
  */
-export function applyRailway(assets: Pick<GameAssets, 'meta' | 'height' | 'splat' | 'mapSize'>): void {
+export function applyRailway(assets: GameAssets): void {
   const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height;
   const x0 = 220, x1 = 516, z0 = 66, z1 = 280, spot = railAt(0), pad = cell * 0.7;
   /** what the railway wants at a place: how far off the bed it is, and the height of the bed there */
@@ -64,5 +65,13 @@ export function applyRailway(assets: Pick<GameAssets, 'meta' | 'height' | 'splat
       if (steep > 0.55) sp[o + 2] = Math.max(sp[o + 2], Math.round(110 * (steep - 0.4) + 60 * t));
       if (t > 0.45) sp[o + 1] = Math.max(sp[o + 1], Math.round(50 + 90 * t * Math.min(1, steep * 1.4)));
     }
+  }
+
+  // a short stone path from every platform to the way that passes it
+  const at = (s: number, off: number): [number, number] => { const p = beside(s, off); return [p[0], p[2]]; };
+  for (const p of STOPS) {
+    const s = (p.from + p.to) / 2 + GATES[p.id][0], foot = p.side * p.out;
+    if (p.id === 'tea') layWay(assets, 'stationTea', [at(s, foot - 0.02), at(s, foot - 0.6), at(s, foot - 1.4), at(s, foot - 2.6)], railAt(s).y + PLATFORM - 0.01, null, 0.94);
+    else layWay(assets, p.id === 'surf' ? 'stationSurf' : 'stationHamlet', p.id === 'surf' ? [at(s, foot - 0.7), at(s, foot - 3), [493.4, 67.6]] : [at(s, foot + 0.7), at(s, foot + 3), [239.6, 269.2]], null, null, 0.9);
   }
 }
