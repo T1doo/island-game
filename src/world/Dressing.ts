@@ -28,7 +28,8 @@ export interface PlaceOptions {
 }
 
 interface Queued { asset: string; m: THREE.Matrix4; tint: THREE.Color; far: number }
-interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: number; far: number }
+/** `shade`: past this many metres a batch throws no shadow; `casts` are its meshes that throw one at all. */
+interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: number; far: number; shade?: number; casts?: THREE.Object3D[] }
 
 const CELL = 72;
 const WHITE = new THREE.Color(1, 1, 1);
@@ -38,6 +39,7 @@ const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
+  'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
@@ -70,8 +72,9 @@ export class Dressing {
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
       if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => !SOFT.test(p.key)));
       const hull = this.hulls.get(asset);
+      // a sign on two posts is no wall: the camera looks past it
       // walls marked -cut open up in front of the player by themselves: the camera may stay outside those
-      if (hull) this.world.addHull(asset, hull, x, y, z, yaw, scale, hull.radius * scale > 1 && !parts.some((p) => p.key.endsWith('-cut')));
+      if (hull) this.world.addHull(asset, hull, x, y, z, yaw, scale, hull.radius * scale > 1 && asset !== 'noticeBoard' && !parts.some((p) => p.key.endsWith('-cut')));
     } else if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
     else if (o.solid) {
       const key = `${asset}:${o.solid}:${o.kinds ?? ''}`;
@@ -113,6 +116,9 @@ export class Dressing {
     this.batches.push({ meshes: [holder], center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
   }
 
+  /** Collision for timber drawn in world coordinates: triangles from Batch.solids. */
+  solid(name: string, tris: number[]): void { this.world.addTimber(name, tris); }
+
   /** Add something built elsewhere (a run of stairs) so that it is hidden with distance like the rest. */
   adopt(obj: THREE.Object3D, center: THREE.Vector3, radius: number, far: number): void {
     this.group.add(obj);
@@ -140,7 +146,12 @@ export class Dressing {
       const asset = key.split('|')[0], parts = this.assets.props.get(asset)!;
       const meshes: THREE.Object3D[] = [];
       const box = new THREE.Box3();
+      let tall = 0;
       for (const part of parts) {
+        const g = part.lods[0];
+        if (!g.boundingBox) g.computeBoundingBox();
+        const b = g.boundingBox!;
+        tall = Math.max(tall, b.max.y, 0.3 * (b.max.x - b.min.x), 0.3 * (b.max.z - b.min.z));
         const dm = this.material(asset, part);
         const im = new THREE.InstancedMesh(part.lods[0], dm.mat, list.length);
         list.forEach((q, i) => { im.setMatrixAt(i, q.m); im.setColorAt(i, dm.tinted ? q.tint : WHITE); });
@@ -152,14 +163,16 @@ export class Dressing {
         meshes.push(im);
       }
       const sphere = box.getBoundingSphere(new THREE.Sphere());
-      this.batches.push({ meshes, center: sphere.center, radius: sphere.radius, far: Math.max(...list.map((q) => q.far)) });
+      this.batches.push({ meshes, center: sphere.center, radius: sphere.radius, far: Math.max(...list.map((q) => q.far)), shade: 60 * tall, casts: meshes.filter((m) => m.castShadow) });
     }
   }
 
   update(cam: THREE.Vector3, hour: number, drawScale = 1): void {
     for (const b of this.batches) {
-      const visible = b.center.distanceTo(cam) - b.radius < b.far * drawScale;
+      const d = b.center.distanceTo(cam) - b.radius, visible = d < b.far * drawScale;
       for (const m of b.meshes) m.visible = visible;
+      // the shadow of a towel or a cool box is too small to see from afar, and costs as much as the thing itself
+      if (visible && b.casts) { const near = d < b.shade!; for (const m of b.casts) m.castShadow = near; }
     }
     // lamps and flames: dim by day, bright from dusk to dawn
     const night = THREE.MathUtils.clamp(Math.max((hour - 17.6) / 1.2, (6.4 - hour) / 1.0), 0, 1);

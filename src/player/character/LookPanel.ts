@@ -1,6 +1,6 @@
 import './look-panel.css';
 import {
-  BOTTOMS, CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, HATS, PATTERNS, PRESETS, SHOES, SKIN_TONES, TOPS,
+  BOTTOMS, CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, HAIR_STYLES, HATS, OVERS, PATTERNS, PRESETS, SHOES, SKIN_TONES, TOPS, skirted,
   normalizeLook, saveLook, type BodyKind, type Look, type Option,
 } from './looks';
 
@@ -102,8 +102,8 @@ export class LookPanel {
       this.swatches(form, '眼睛', EYE_COLORS.map((e) => ({ value: e.id, color: EYE_SWATCH[e.id], label: e.label })), look.eyes, (v) => this.apply({ eyes: v }));
     } else if (this.group === 'hair') {
       this.choice(form, '发型', forBody(HAIR_STYLES), look.hair, (v) => this.apply({ hair: v }));
-      if (look.hair !== 'none' || look.beard) this.colors(form, '发色', HAIR_COLORS, look.hairColor, (v) => this.apply({ hairColor: v }));
-      if (look.body === 'male') this.toggle(form, '胡子', look.beard, (v) => this.apply({ beard: v }));
+      if (look.hair !== 'none' || look.beard || look.moustache) this.colors(form, '发色', HAIR_COLORS, look.hairColor, (v) => this.apply({ hairColor: v }));
+      if (look.body === 'male') this.choice(form, '胡子', [{ id: 'none', label: '不留' }, { id: 'moustache', label: '八字胡' }, { id: 'beard', label: '络腮胡' }], look.beard ? 'beard' : look.moustache ? 'moustache' : 'none', (v) => this.apply({ beard: v === 'beard', moustache: v === 'moustache' }));
     } else if (this.group === 'top') {
       this.choice(form, '款式', forBody(TOPS), look.top, (v) => this.apply({ top: v }));
       if (look.top !== 'none') {
@@ -111,7 +111,11 @@ export class LookPanel {
         this.choice(form, '花纹', PATTERNS, look.topPattern, (v) => this.apply({ topPattern: v }));
         this.colors(form, look.topPattern === 'none' ? '滚边' : '花纹颜色', CLOTH_COLORS, look.topAccent, (v) => this.apply({ topAccent: v }));
       }
+      if (!skirted(look)) this.choice(form, '外搭', forBody(OVERS), look.over, (v) => this.apply({ over: v }));
+      if (look.over !== 'none') this.colors(form, '外搭颜色', CLOTH_COLORS, look.overColor, (v) => this.apply({ overColor: v }));
     } else if (this.group === 'bottom') {
+      const dress = look.top === 'Top_Dress';
+      if (dress) form.append(el('div', 'look-note', '现在穿的是连衣裙，下装会在换下连衣裙后显示'));
       this.choice(form, '款式', forBody(BOTTOMS), look.bottom, (v) => this.apply({ bottom: v }));
       if (look.bottom !== 'none') {
         this.colors(form, '颜色', CLOTH_COLORS, look.bottomColor, (v) => this.apply({ bottomColor: v }));
@@ -209,7 +213,8 @@ export class LookPanel {
     const hat = Math.random() < 0.45 ? pick(HATS.slice(1)).id : 'none';
     return {
       body, skin: Math.floor(Math.random() * SKIN_TONES.length), eyes: pick(EYE_COLORS).id,
-      hair: pick(HAIR_STYLES.filter((h) => h.id !== 'none')).id, hairColor: pick(HAIR_COLORS.slice(0, 8)), beard: body === 'male' && Math.random() < 0.3,
+      hair: pick(HAIR_STYLES.filter((h) => h.id !== 'none')).id, hairColor: pick(HAIR_COLORS.slice(0, 8)), beard: body === 'male' && Math.random() < 0.25, moustache: false,
+      over: Math.random() < 0.12 ? 'Over_Vest' : 'none', overColor: pick(CLOTH_COLORS),
       top: top.id, topColor: printed ? pick(light) : main, topAccent: printed ? main : pick(light), topPattern: printed ? pick(PATTERNS.slice(1)).id : 'none',
       bottom: top.id === 'Suit_Swim' && Math.random() < 0.5 ? 'none' : pick(ok(BOTTOMS).filter((o) => o.id !== 'none')).id,
       bottomColor: printed ? main : second, bottomAccent: pick(light), bottomPattern: !printed && Math.random() < 0.4 ? pick(PATTERNS.slice(1)).id : 'none',

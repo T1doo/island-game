@@ -21,17 +21,27 @@ CANE = (0.98, 0.9, 0.74)
 
 # ------------------------------------------------------------------ goods
 def basket(mb, c, r, h, flare=1.22, col=WOOD_PALE):
-    """A woven bowl: every second ring of canes stands out, a plaited rim."""
-    n = max(4, int(h / 0.028))
-    prof, cols = [(r * 0.9, 0.0)], [shade(col, 0.6)]
-    for i in range(n):
-        t = (i + 0.5) / n
-        rr = r * (1 + (flare - 1) * t ** 0.8) + (0.006 if i % 2 else -0.004)
-        prof.append((rr, h * t)); cols.append(shade(col, 0.98 if i % 2 else 0.72))
-    prof += [(r * flare - 0.02, h), (r * 0.85, h * 0.35)]; cols += [shade(col, 0.7), shade(col, 0.4)]
-    lathe(mb, prof, 16, col, at=c, cols=cols)
-    for k in range(2):
-        torus(mb, v3(*c) + UP * (h + 0.006 + 0.012 * k), r * flare - 0.004 * k, 0.011, shade(col, 1.0 - 0.18 * k), 16, 4)
+    """A woven basket: canes going over and under upright stakes, a plaited rim, dark inside."""
+    seg, n, c = 30, max(5, int(h / 0.02)), np.array(c, dtype=float)
+    R = lambda t: r * (1 + (flare - 1) * t ** 0.8)
+    for i in range(n):                                                    # each round of cane is its own band
+        t0, t1 = i / n, (i + 1) / n
+        prev = None
+        for k in range(seg + 1):
+            a = k * math.tau / seg
+            over = (k + i) % 2 == 0
+            d = v3(math.cos(a), 0, math.sin(a))
+            bump = 0.006 if over else -0.004
+            tone = shade(col, (1.02 if over else 0.6) * (0.94 + 0.06 * math.sin(i * 2.7)))
+            row = [mb.add(c + d * (R(t) + b) + UP * h * t, norm(d + UP * u), shade(tone, f)) for t, b, u, f in ((t0, bump * 0.2 - 0.003, -0.6, 0.7), ((t0 + t1) / 2, bump, 0.0, 1.0), (t1, bump * 0.2 - 0.003, 0.6, 0.86))]
+            if prev:
+                for j in range(2):
+                    mb.quad(prev[j], prev[j + 1], row[j + 1], row[j])
+            prev = row
+    lathe(mb, [(R(1) - 0.008, h), (R(0.5) - 0.012, h * 0.5), (r * 0.8, h * 0.3), (0.0, h * 0.3)], 18, col, at=c, cols=[shade(col, f) for f in (0.6, 0.42, 0.32, 0.3)])
+    for s in range(2):                                                    # the rim: two strands round each other
+        pts = [c + v3(math.cos(a) * (R(1) + 0.007 * math.cos(a * 11 + s * math.pi)), h + 0.006 + 0.007 * math.sin(a * 11 + s * math.pi), math.sin(a) * (R(1) + 0.007 * math.cos(a * 11 + s * math.pi))) for a in np.linspace(0, math.tau, 67)]
+        tube(mb, pts, [0.0085] * 67, 4, [shade(col, 0.95 - 0.16 * s)] * 67, [(0, 0)] * 67, cap=False)
 
 
 def crate(planks, c, sx, sy, sz, M):

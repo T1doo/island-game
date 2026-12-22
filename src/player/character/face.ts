@@ -157,7 +157,7 @@ export function addFaceShapes(model: THREE.Object3D): void {
       out.set(s * (0.0062 * c + 0.0022 * cheek + 0.1 * x * lips), 0.0056 * c + 0.0036 * cheek - 0.0008 * lips * (1 - x / 0.03), -0.0036 * c + 0.0026 * cheek - 0.0012 * lips);
       if (upper[i] < lower[i]) out.y += 0.0015 * lips * (1 - smooth(x, 0.012, 0.026));       // a wide smile shows the teeth
       // the lower lids are pushed up by the cheeks
-      const l = bump((x - eye.x) ** 2 + (v.y - eye.y + R * 0.75) ** 2, 0.008) * front; out.y += 0.0016 * l; out.z += 0.0004 * l;
+      const l = bump((x - eye.x) ** 2 + (v.y - eye.y + R * 0.75) ** 2, 0.008) * front; out.y += 0.0014 * l; out.z += 0.0014 * l;
     },
     pucker: (v, _i, out) => {
       const x = Math.abs(v.x), dy = v.y - mouth.y, k = bump((x / 1.6) ** 2 + dy ** 2, 0.0125) * smooth(v.z, 0.04, 0.065);
@@ -172,15 +172,15 @@ export function addFaceShapes(model: THREE.Object3D): void {
   const deltas = SHAPES.map((name) => at.map((v, i) => { const o = new THREE.Vector3(); shapes[name](v, i, o); return o; }));
 
   // ---- onto the skin, and onto what sits on it: brows and beard follow the skin right under them
-  const store = (g: THREE.BufferGeometry, pick: (i: number) => [number, number][], skip = -1) => {
+  const store = (g: THREE.BufferGeometry, pick: (i: number) => [number, number][], open: (i: number) => boolean = () => false) => {
     const n = g.getAttribute('position').count, arrays = SHAPES.map(() => new Float32Array(n * 3));
-    for (let i = 0; i < n; i++) for (const [k, w] of pick(i)) deltas.forEach((d, s) => { if (s === skip) return; arrays[s][i * 3] += d[k].x * w; arrays[s][i * 3 + 1] += d[k].y * w; arrays[s][i * 3 + 2] += d[k].z * w; });
+    for (let i = 0; i < n; i++) for (const [k, w] of pick(i)) deltas.forEach((d, s) => { if (s === 0 && open(i)) return; arrays[s][i * 3] += d[k].x * w; arrays[s][i * 3 + 1] += d[k].y * w; arrays[s][i * 3 + 2] += d[k].z * w; });
     g.morphAttributes.position = arrays.map((a, s) => { const t = new THREE.BufferAttribute(a, 3); t.name = SHAPES[s]; return t; });
     g.morphTargetsRelative = true;
   };
   store(geo, (i) => (local[i] < 0 ? [] : [[local[i], 1]]));
   const front: number[] = []; before.forEach((v, k) => { if (v.z > 0.02) front.push(k); });
-  for (const name of ['Brows', 'Hair_Beard']) {
+  for (const name of ['Brows', 'Hair_Beard', 'Hair_Moustache']) {
     const g = (model.getObjectByName(name) as THREE.Mesh | undefined)?.geometry;
     if (!g) continue;
     const q = g.getAttribute('position') as THREE.BufferAttribute, v = new THREE.Vector3(), near: [number, number][][] = [];
@@ -193,7 +193,8 @@ export function addFaceShapes(model: THREE.Object3D): void {
       q.setXYZ(i, v.x + D.x, v.y + D.y, v.z + D.z);
     }
     q.needsUpdate = true;
-    store(g, (i) => near[i], 0);         // (the brows stay where they are when the eyes close)
+    const lash = lashes(g, eye.y);
+    store(g, (i) => near[i], (i) => !lash[i]);         // (the brows stay where they are when the eyes close, the lashes go with the lids)
   }
   // ---- the eyeballs turn: 20 degrees to the character's left, and up
   const eyes = (model.getObjectByName('Eyes') as THREE.Mesh | undefined)?.geometry;
@@ -209,6 +210,16 @@ export function addFaceShapes(model: THREE.Object3D): void {
   }
 }
 const EYE = new THREE.Vector3();
+
+/** Which points of the brows' mesh are lashes: the pieces of it that begin below the middle of the eye. */
+export function lashes(g: THREE.BufferGeometry, eyeY: number): boolean[] {
+  const p = g.getAttribute('position'), index = g.index!, up = Array.from({ length: p.count }, (_, i) => i), known = new Map<string, number>(), low = new Map<number, number>();
+  const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(5)},${p.getY(i).toFixed(5)},${p.getZ(i).toFixed(5)}`, j = known.get(k); if (j === undefined) known.set(k, i); else up[top(i)] = top(j); }
+  for (let t = 0; t < index.count; t += 3) for (const e of [1, 2]) up[top(index.getX(t + e))] = top(index.getX(t));
+  for (let i = 0; i < p.count; i++) low.set(top(i), Math.min(low.get(top(i)) ?? 9, p.getY(i)));
+  return up.map((_, i) => low.get(top(i))! < eyeY);
+}
 /** How far the jaw opens, radians, and the hinge it turns about. */
 const JAW = 0.27, hingeOf = (mouth: THREE.Vector3) => ({ y: mouth.y + 0.022, z: 0.004 });
 
@@ -288,15 +299,16 @@ export class Face {
   private chewT = 0; private talkT = 0;
 
   constructor(model: THREE.Object3D) {
-    for (const name of ['Body', 'Brows', 'Hair_Beard']) { const m = model.getObjectByName(name) as THREE.Mesh | undefined; if (m?.geometry?.morphAttributes.position) { m.updateMorphTargets(); this.meshes.push(m); } }
+    for (const name of ['Body', 'Brows', 'Hair_Beard', 'Hair_Moustache']) { const m = model.getObjectByName(name) as THREE.Mesh | undefined; if (m?.geometry?.morphAttributes.position) { m.updateMorphTargets(); this.meshes.push(m); } }
     // teeth and tongue hang on the head bone; the model stands in its rest pose here, so they can be placed in its own space
-    const mouth = new THREE.Vector3(...((model.getObjectByName('Body')!.userData.mouth as V3 | undefined) ?? [0, 0, 0])), bone = model.getObjectByName('Head')!, t = teeth(), hinge = hingeOf(mouth);
+    const mouth = new THREE.Vector3(...((model.getObjectByName('Body')!.userData.mouth as V3 | undefined) ?? [0, 0, 0])), bone = model.getObjectByName('Head')!, t = teeth(), own = model.getObjectByName('Body')!.userData, hinge = own.hinge ? { y: own.hinge[1] as number, z: own.hinge[2] as number } : hingeOf(mouth), k = (own.teeth as number | undefined) ?? 1, deep = (own.gums as number | undefined) ?? 1, low = own.teeth ? 0.72 : 1;
     model.updateMatrixWorld(true);
     bone.matrixWorld.clone().invert().multiply(model.matrixWorld).decompose(this.mouth.position, this.mouth.quaternion, this.mouth.scale);
-    const bite = new THREE.Vector3(0, mouth.y - 0.0022, mouth.z - 0.0085), top = new THREE.Mesh(t.top, enamel), bottom = new THREE.Mesh(t.bottom, enamel), tongue = new THREE.Mesh(t.tongue, flesh);
+    const bite = new THREE.Vector3(0, mouth.y - 0.0022 * deep, mouth.z - 0.0085 * deep - (deep - 1) * 0.004), top = new THREE.Mesh(t.top, enamel), bottom = new THREE.Mesh(t.bottom, enamel), tongue = new THREE.Mesh(t.tongue, flesh);
     top.position.copy(bite); this.teeth = top; this.bite = bite.y;
     this.jaw.position.set(0, hinge.y, hinge.z);
     bottom.position.set(0, bite.y - hinge.y - 0.0003, bite.z - hinge.z - 0.0016); tongue.position.copy(bottom.position);
+    for (const m of [top, bottom, tongue]) m.scale.set(k, low, k);
     this.jaw.add(bottom, tongue); this.mouth.add(top, this.jaw); bone.add(this.mouth);
     this.eyes = (model.getObjectByName('Eyes') as THREE.Mesh | undefined) ?? null;
     if (this.eyes?.geometry.morphAttributes.position) this.eyes.updateMorphTargets(); else this.eyes = null;

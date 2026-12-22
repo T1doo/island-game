@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Development page for looking at the islanders with what they wear and hold. Open it through the dev server:
+       /tools/characters/islanders.html?who=haishen,agui:grill:2.5&cols=6
+     Each entry is id[:act[:seconds[:yaw]]] (acts in src/game/npc/people.ts; the act's first step plays; scan.2 is the third). Without `who`: everybody at the first thing they do in the day.
+     Other parameters: cols, dist, cy, fov, talk=<clip> (that clip, with what they keep in their hands in a conversation), far (the distant model), blink (eyes shut). -->
+<html><body style="margin:0"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { registerParts } from '/src/core/Assets.ts';
+import { Models } from '/src/game/play/kit.ts';
+import { Character } from '/src/player/Character.ts';
+import { ACTS, PEOPLE } from '/src/game/npc/people.ts';
+import { shownOf, thingsOf, Wardrobe } from '/src/game/npc/wear.ts';
+import { farModel } from '/src/game/npc/farModel.ts';
+import { G } from '/src/render/globals.ts';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight;
+const tl = new THREE.TextureLoader(), tex = {}, props = new Map();
+const load = (n, f, srgb) => tl.loadAsync('/textures/' + f).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[n] = t; });
+await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'bark_palm', 'bark_jungle', 'wood', 'plaster'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
+const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+for (const n of ['play', 'npc']) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), false, true);
+const models = new Models({ props, tex });
+const cells = (q.get('who') || PEOPLE.map((p) => p.id).join(',')).split(',').map((s) => s.split(':'));
+const cols = +(q.get('cols') || Math.min(6, cells.length)), rows = Math.ceil(cells.length / cols);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setScissorTest(true);
+const dist = +(q.get('dist') || 4.2), cy = +(q.get('cy') || 0.9), fov = +(q.get('fov') || 30);
+const list = [];
+for (const [id, act, secs = '2', yaw = '0.45'] of cells) {
+  const p = PEOPLE.find((x) => x.id === id), scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
+  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.5));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(2.5, 5, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 0.5, far: 12 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ch = new Character(p.look, 512), w = new Wardrobe(ch, models, thingsOf(p)), [name, n] = (act || p.day[0].do).split('.'), a = ACTS[name], step = a.steps[+(n || 0)], size = p.size ?? 1;
+  ch.root.scale.setScalar(size); ch.root.rotation.y = +yaw; scene.add(ch.root);
+  const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50); cam.position.set(0, cy + dist * 0.12, dist); cam.lookAt(0, cy, 0);
+  const talk = q.get('talk'), hold = talk ? a.keep ?? [] : step.hold ?? [];
+  list.push({ scene, cam, ch, w, p, anim: talk || step.a, hold: shownOf(p, hold), secs: +secs });
+}
+await Promise.all(list.map((l) => l.w.ready));
+await new Promise((r) => setTimeout(r, 900));
+let i = 0;
+for (const l of list) {
+  for (const id of l.w.things.keys()) l.w.show(id, l.hold.includes(id));
+  for (let k = 0; k < l.secs * 30; k++) l.ch.update(1 / 30, l.anim, 0, 0);
+  if (q.has('blink')) { l.ch.face({ blink: 1 }); for (let k = 0; k < 12; k++) l.ch.update(1 / 30, l.anim, 0, 0); }
+  l.ch.root.updateMatrixWorld(true); l.w.update(0.62);
+  if (q.has('far')) { const f = farModel(l.ch.model); l.ch.model.traverse((o) => { if (o.isSkinnedMesh) o.visible = false; }); f.visible = true; l.ch.model.add(f); }
+  const x = i % cols, y = Math.floor(i / cols); i++;
+  renderer.setViewport(x * W / cols, H - (y + 1) * H / rows, W / cols, H / rows); renderer.setScissor(x * W / cols, H - (y + 1) * H / rows, W / cols, H / rows);
+  G.uCamPos.value.copy(l.cam.position); renderer.render(l.scene, l.cam);
+}
+window.__tris = renderer.info.render.triangles;
+window.__done = true;
+</script></body></html>

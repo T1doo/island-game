@@ -114,6 +114,7 @@ export class Vegetation {
       for (let k = 0; k < info.count; k++) {
         const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
+        if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
         const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
         if (!buckets.has(key)) buckets.set(key, new Map());
         const m = buckets.get(key)!;

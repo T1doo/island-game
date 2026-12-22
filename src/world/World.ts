@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameAssets, WorldMeta } from '../core/Assets';
-import { hullAt, hullCeiling, hullFloor, hullTouch, type Hull, type HullInst } from './Hull';
+import { hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
 
@@ -30,12 +30,16 @@ export interface Block {
 export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
 
 /** A hull in the world; `camera`: the camera boom stays out of it. */
-export type PlacedHull = HullInst & { name: string; camera: boolean };
+export type PlacedHull = HullInst & { name: string; camera: boolean; /** boards laid along a smooth walkway: see addTimber */ boards?: boolean };
 
 /** Body height used against the underside of blocks (door lintels, beams). */
 const HEAD = 1.7;
 /** A hull's walls come out a little thicker than drawn (see Hull.CELL): take that off the body so that doorways keep their width. */
 const HULL_SLIM = 0.03;
+/** How thick a platform or a walkway is taken to be when something comes at it from below. */
+const SLAB = 0.22;
+/** Timber built in world coordinates is cut into tiles of this size, each a hull of its own. */
+const TILE = 8;
 
 /**
  * A sloping walkway (stairs, plank road, one span of a bridge): a strip from a to b, `half` wide to each side,
@@ -62,6 +66,11 @@ export interface Under {
   resolve(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing: boolean): void;
   waterAt(x: number, z: number): number;
   steepAt(x: number, z: number): number;
+  /** How far a point is inside the air of a passage (negative: in the rock, or nowhere near one), wherever the player is. */
+  airAt(x: number, y: number, z: number): number;
+  /** Floor of the passage under a point in its air. */
+  floorUnder(x: number, y: number, z: number): number;
+  levelAt(x: number, z: number, floor: number): number;
 }
 
 /** A solid thing that moves (a ship): boxes in its own space, carried by `matrix`. */
@@ -107,6 +116,8 @@ export class World {
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
+  /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
+  builtOver: ((x: number, z: number) => boolean) | null = null;
   /** The cave, once it is built. While it is `active` the player is underground. */
   under: Under | null = null;
 
@@ -207,24 +218,36 @@ export class World {
    */
   groundAt(x: number, z: number, feetY: number): number {
     if (this.under?.active) return this.under.groundAt(x, z, feetY);
-    let g = this.terrainAt(x, z);
-    for (const p of this.platforms) {
-      if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
-    }
-    const deck = this.deckAt(x, z, feetY);
-    if (deck > g) g = deck;
+    let g = Math.max(this.terrainAt(x, z), this.floorAt(x, z, feetY));
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
       const top = this.topOf(s, x, z);
       if (top > g && feetY > top - STEP) g = top;
     }
+    return g;
+  }
+
+  /** The highest floor somebody built (platform, walkway, block, drawn boards) that feet at `feetY` can stand on here, or -Infinity. */
+  floorAt(x: number, z: number, feetY: number): number {
+    let g = -Infinity;
+    if (this.under?.active) return g;
+    for (const p of this.platforms) {
+      if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
+    }
+    const deck = this.deckAt(x, z, feetY);
+    if (deck > g) g = deck;
+    const smooth = g;
     const blocks = this.blockGrid.get(this.key(x, z));
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
     }
     if (this.movers.length) g = Math.max(g, this.moverGround(x, z, feetY));
     const hulls = this.hullGrid.get(this.key(x, z));
-    if (hulls) for (const s of hulls) { const top = hullFloor(s, x, z, feetY + STEP); if (top > g) g = top; }
+    if (hulls) for (const s of hulls) {
+      const top = hullFloor(s, x, z, feetY + STEP);
+      // the treads and nails of a walkway do not count where its smooth surface already carries the feet
+      if (top > g && !(s.boards && top < smooth + 0.6)) g = top;
+    }
     return g;
   }
 
@@ -269,6 +292,13 @@ export class World {
     return null;
   }
 
+  /** Can something solid be this high? Trunks and buildings end near the ground, but a ship may float far above the sea floor. */
+  mayTouch(p: THREE.Vector3): boolean {
+    if (p.y < this.heightAt(p.x, p.z) + 16) return true;
+    for (const m of this.movers) if (Math.hypot(p.x - m.matrix.elements[12], p.z - m.matrix.elements[14]) < m.radius) return true;
+    return false;
+  }
+
   private moverGround(x: number, z: number, feetY: number): number {
     let g = -Infinity;
     for (const m of this.movers) {
@@ -280,6 +310,23 @@ export class World {
       if (top > -Infinity) g = Math.max(g, feetY + (top - q.y) / Math.max(0.5, e[5]));      // straight up or down from the feet to a slightly tilted deck
     }
     return g;
+  }
+
+  /** Underside of the lowest deck of a ship that hangs over a head here (see ceilingAt). */
+  private moverCeiling(x: number, z: number, radius: number, feetY: number): number {
+    let low = Infinity;
+    for (const m of this.movers) {
+      const e = m.matrix.elements, dx = x - e[12], dz = z - e[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse), up = Math.max(0.5, e[5]);
+      const look = (list: readonly Block[]) => {
+        for (const b of list) if (!b.off && b.y0 >= q.y + 1.2 && q.x + radius > b.minX && q.x - radius < b.maxX && q.z + radius > b.minZ && q.z - radius < b.maxZ) low = Math.min(low, feetY + (b.y0 - q.y) / up);
+      };
+      // a head reaches a little way into what is listed for its neighbours
+      const here = m.near(q.x, q.z), fore = m.near(q.x, q.z + radius), aft = m.near(q.x, q.z - radius);
+      look(here); if (fore !== here) look(fore); if (aft !== here) look(aft);
+    }
+    return low;
   }
 
   private moverWall(x: number, z: number, feetY: number): boolean {
@@ -392,7 +439,7 @@ export class World {
 
   /** Register a model whose collision is its own drawn shape (see Hull): walls, posts, floors, stairs and ceilings. */
   addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): PlacedHull {
-    const inst = { name, hull, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), scale, camera };
+    const inst: PlacedHull = { name, hull, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), scale, camera };
     this.hulls.push(inst);
     const H = World.HASH, r = hull.radius * scale + 0.4;
     for (let a = Math.floor((x - r) / H); a <= Math.floor((x + r) / H); a++) for (let b = Math.floor((z - r) / H); b <= Math.floor((z + r) / H); b++) {
@@ -402,6 +449,26 @@ export class World {
       list.push(inst);
     }
     return inst;
+  }
+
+  /**
+   * Timber drawn in world coordinates (scaffolds, plank roads, ladders): nine numbers for each triangle. It is cut into
+   * tiles, so that a long road does not become one enormous grid.
+   */
+  addTimber(name: string, tris: ArrayLike<number>): void {
+    const tiles = new Map<string, number[]>();
+    for (let t = 0; t < tris.length; t += 9) {
+      const i = Math.floor((tris[t] + tris[t + 3] + tris[t + 6]) / 3 / TILE), j = Math.floor((tris[t + 2] + tris[t + 5] + tris[t + 8]) / 3 / TILE);
+      const key = `${i},${j}`;
+      let list = tiles.get(key);
+      if (!list) { list = []; tiles.set(key, list); }
+      const ox = (i + 0.5) * TILE, oz = (j + 0.5) * TILE;
+      for (let k = 0; k < 9; k += 3) list.push(tris[t + k] - ox, tris[t + k + 1], tris[t + k + 2] - oz);
+    }
+    for (const [key, list] of tiles) {
+      const [i, j] = key.split(',').map(Number), hull = hullOf(list);
+      if (hull) this.addHull(name, hull, (i + 0.5) * TILE, 0, (j + 0.5) * TILE, 0, 1, false).boards = true;
+    }
   }
 
   /** Take a hull out of the world again (a piece of a house that was pulled down). */
@@ -441,44 +508,78 @@ export class World {
     return null;
   }
 
+  /**
+   * How much of an upright slice of a body (a disc of radius `r` between the heights y0 and y1) is inside something
+   * built: 0 when it is clear, up to `r` once its middle is in. A climber is tested slice by slice along the body, because
+   * the body lies against the rock instead of standing upright.
+   */
+  insideBuilt(x: number, z: number, r: number, y0: number, y1: number): number {
+    if (this.under?.active) return 0;
+    let worst = 0;
+    const box = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+      const dx = Math.max(minX - x, x - maxX), dz = Math.max(minZ - z, z - maxZ);
+      const d = r - (dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz));
+      if (d > worst) worst = d;
+    };
+    for (const p of this.platforms) if (p.y - SLAB < y1 && p.y > y0) box(p.minX, p.maxX, p.minZ, p.maxZ);
+    for (const d of this.decks) {
+      if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
+      const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz, t = Math.min(1, Math.max(0, along / d.len));
+      const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
+      if (y - SLAB >= y1 || y <= y0) continue;
+      const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
+      worst = Math.max(worst, r - Math.max(Math.abs(across) - d.half, -d.lapA - along, along - d.len - d.lapB));
+    }
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) if (!b.off && b.y0 < y1 && b.y1 > y0) box(b.minX, b.maxX, b.minZ, b.maxZ);
+    const hulls = this.hullGrid.get(this.key(x, z)), t = this.slice;
+    if (hulls) for (const s of hulls) if (hullTouch(s, x, z, r - HULL_SLIM, y0, y1, t) && t.depth > worst) worst = t.depth;
+    return Math.min(r, worst);
+  }
+  private slice = { x: 0, z: 0, depth: 0 };
+
   /** The lowest thing over the head of a body whose feet are at `feetY`: the underside of a floor, beam, roof or slab. Infinity in the open. */
   ceilingAt(x: number, z: number, radius: number, feetY: number): number {
     const from = feetY + 1.2;
     let low = Infinity;
+    if (!this.under?.active) for (const p of this.platforms) {
+      if (p.y - SLAB >= from && p.y - SLAB < low && x + radius > p.minX && x - radius < p.maxX && z + radius > p.minZ && z - radius < p.maxZ) low = p.y - SLAB;
+    }
     const blocks = this.blockGrid.get(this.key(x, z));
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y0 >= from && b.y0 < low && x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) low = b.y0;
     }
     const hulls = this.hullGrid.get(this.key(x, z));
     if (hulls) for (const s of hulls) low = Math.min(low, hullCeiling(s, x, z, radius, from));
+    if (this.movers.length) low = Math.min(low, this.moverCeiling(x, z, radius, feetY));
     return low;
   }
 
-  /**
-   * Free length for the camera boom, at most `max`. Only something broad counts (a wall, a roof): the boom must be
-   * stopped left, right, above and below its middle as well, so a post, a rail or a lamp never pulls the camera in.
-   */
-  clipBoom(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
-    const near = this.boomList;
-    near.length = 0;
-    const mx = o.x + dir.x * max / 2, mz = o.z + dir.z * max / 2;
-    for (const s of this.hulls) if (s.camera && Math.hypot(s.x - mx, s.z - mz) < max / 2 + s.hull.radius * s.scale + 0.3) near.push(s);
-    if (!near.length) return max;
-    const STEP_D = 0.06, SIDE = 0.24, flat = Math.hypot(dir.x, dir.z) || 1, rx = -dir.z / flat, rz = dir.x / flat;
-    // up, at right angles to the boom
-    const ux = -dir.x / flat * dir.y, uy = flat, uz = -dir.z / flat * dir.y;
-    const full = (d: number, a: number, b: number) => {
-      const x = o.x + dir.x * d + rx * a + ux * b, y = o.y + dir.y * d + uy * b, z = o.z + dir.z * d + rz * a + uz * b;
-      for (const s of near) if (hullAt(s, x, y, z)) return true;
-      return false;
-    };
-    const wide = (d: number, a: number, b: number) => { for (let e = -0.42; e <= 0.42; e += STEP_D) if (d + e > 0 && full(d + e, a, b)) return true; return false; };
-    for (let d = 0.12; d < max; d += STEP_D) {
-      if (full(d, 0, 0) && wide(d, SIDE, 0) && wide(d, -SIDE, 0) && wide(d, 0, SIDE) && wide(d, 0, -SIDE)) return d;
+  /** How far one can see from `o` along the unit vector `dir`, at most `max`, before something built is in the way (not nets, cloth or walls that open by themselves). */
+  sight(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
+    if (this.under?.active) return max;
+    const H = World.HASH, ex = o.x + dir.x * max, ez = o.z + dir.z * max;
+    for (let a = Math.floor(Math.min(o.x, ex) / H); a <= Math.floor(Math.max(o.x, ex) / H); a++) for (let c = Math.floor(Math.min(o.z, ez) / H); c <= Math.floor(Math.max(o.z, ez) / H); c++) {
+      const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
+      if (list) for (const b of list) if (!b.off) {
+        let t0 = 0, t1 = max;
+        const cut = (from: number, d: number, lo: number, hi: number) => {
+          if (Math.abs(d) < 1e-6) { if (from < lo || from > hi) t1 = -1; return; }
+          const p = (lo - from) / d, q = (hi - from) / d;
+          t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+        };
+        cut(o.x, dir.x, b.minX, b.maxX); cut(o.y, dir.y, b.y0, b.y1); cut(o.z, dir.z, b.minZ, b.maxZ);
+        if (t0 <= t1 && t0 < max) max = t0;
+      }
+    }
+    const mx = o.x + dir.x * max / 2, my = o.y + dir.y * max / 2, mz = o.z + dir.z * max / 2;
+    for (const s of this.hulls) {
+      if (!s.camera || Math.hypot(s.x - mx, s.z - mz) > max / 2 + s.hull.radius * s.scale) continue;
+      if (my - max / 2 > s.y + s.hull.maxY * s.scale || my + max / 2 < s.y + s.hull.minY * s.scale) continue;
+      for (let d = 0.05; d < max; d += 0.06) if (hullAt(s, o.x + dir.x * d, o.y + dir.y * d, o.z + dir.z * d)) { max = d; break; }
     }
     return max;
   }
-  private boomList: HullInst[] = [];
 
   private topOf(s: SolidInst, x: number, z: number): number {
     const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
@@ -502,6 +603,30 @@ export class World {
   /** Terrain or rock surface, whichever is higher. Used to keep the camera out of both. */
   surfaceAt(x: number, z: number): number {
     return Math.max(this.heightAt(x, z), this.solidTopAt(x, z, true));
+  }
+
+  // ---- for the camera. It can be on the other side of a cave mouth from the player, so it asks about its own place.
+  /** Run a question against the island as it is outside, even while the player is underground. */
+  private outside<T>(ask: () => T): T {
+    const u = this.under;
+    if (!u?.active) return ask();
+    u.active = false;
+    try { return ask(); } finally { u.active = true; }
+  }
+  /** Room round a camera at a point: metres to the rock of a passage it is in, or above the open ground; below 0 it is in the ground. */
+  lensRoom(x: number, y: number, z: number): number {
+    const air = this.under ? this.under.airAt(x, y, z) : -1;
+    return air > 1.5 ? air : Math.max(air, y - this.outside(() => this.surfaceAt(x, z)));
+  }
+  /** The ground a camera at a point must stay above: the floor of the passage it is in, or the open ground. */
+  lensFloor(x: number, y: number, z: number): number {
+    if (this.under && this.under.airAt(x, y, z) > 0.1) return this.under.floorUnder(x, y, z);
+    return this.outside(() => this.surfaceAt(x, z));
+  }
+  /** Level of the water at a camera, or -Infinity. */
+  lensWater(x: number, y: number, z: number, time: number): number {
+    if (this.under && this.under.airAt(x, y, z) > 0.1 && y < this.surfaceTerrainAt(x, z)) return this.under.levelAt(x, z, y);
+    return this.outside(() => this.waterAt(x, z, time, y));
   }
 
   /** What a climber holds on to: terrain or the top of a rock, log or root, whichever is higher. Trunks and posts do not count. */
@@ -544,9 +669,18 @@ export class World {
     const hulls = this.hullGrid.get(this.key(x, z));
     if (!hulls) return false;
     const t = { x: 0, z: 0, depth: 0 }, best = this.touch;
+    let tread = NaN;
     best.depth = 0;
-    for (const s of hulls) if (hullTouch(s, x, z, radius - HULL_SLIM, feetY + STEP, feetY + HEAD, t) && t.depth > best.depth) { best.x = t.x; best.z = t.z; best.depth = t.depth; }
+    for (const s of hulls) if (hullTouch(s, x, z, radius - HULL_SLIM, (s.boards ? (tread = Number.isNaN(tread) ? this.treadBy(x, z, radius, feetY) : tread) : feetY) + STEP, feetY + HEAD, t) && t.depth > best.depth) { best.x = t.x; best.z = t.z; best.depth = t.depth; }
     return best.depth > 0;
+  }
+
+  /** Height of the walkway just around the feet: the next treads of a steep stair are no wall. */
+  private treadBy(x: number, z: number, radius: number, feetY: number): number {
+    const R = World.RING;
+    let top = feetY;
+    for (let k = 0; k < R.length; k += 2) top = Math.max(top, this.deckAt(x + R[k] * (radius + 0.12), z + R[k + 1] * (radius + 0.12), feetY));
+    return top;
   }
 
   /** Keep a body out of the hulls: pushed out of the deepest contact, a few times over for corners, else back where it came from. */
@@ -587,7 +721,7 @@ export class World {
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
     if (this.under?.active) { this.rockHit = -Infinity; this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
-    this.resolveHulls(pos, radius, feetY, prevX, prevZ);
+    if (!climbing) this.resolveHulls(pos, radius, feetY, prevX, prevZ);         // a climber's body is kept out of them by Player.clear
     this.rockHit = -Infinity;
     if (!this.solidGrid.size && !this.blockGrid.size && !this.movers.length) return -Infinity;
     const R = World.RING;

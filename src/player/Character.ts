@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Animator, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
-import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
+import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { mouthOf, type Mood } from './character/face';
 import { FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
@@ -75,7 +75,8 @@ export class Character {
   private airFor = 0;
   private fallSpeed = 0;
 
-  constructor(look?: Partial<Look>) {
+  /** `skinSize`: resolution of the painted skin (see Avatar); left out for the player. */
+  constructor(look?: Partial<Look>, private skinSize?: number) {
     this.root.rotation.order = 'YXZ';
     this.root.add(this.pivot);
     this.look = look ? normalizeLook(look) : loadLook();
@@ -93,9 +94,9 @@ export class Character {
 
   private async build(look: Look): Promise<void> {
     const gen = ++this.generation;
-    const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
+    const [asset, lib] = await Promise.all([(look.child ? loadChild : loadBody)(look.body), loadAnims()]);
     if (gen !== this.generation) return;
-    const avatar = new Avatar(asset, look.body);
+    const avatar = new Avatar(asset, look.body, this.skinSize);
     await avatar.applyLook(this.look.body === look.body ? this.look : look);
     if (gen !== this.generation) { avatar.dispose(); return; }
     const animator = new Animator(avatar.object, lib, asset.meta.pelvis, asset.scene, avatar.scale);
@@ -123,13 +124,14 @@ export class Character {
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
-    this.animator.restless = !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
+    this.animator.restless = !this.calm && !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
     this.carry(dt, anim, speed, vy, upright);
     this.plantFeet(dt, upright);
+    this.clearHips(dt, upright);
     this.avatar.sway.update(dt, this.root, this.turning, anim === 'walk' || anim === 'run' ? this.animator.gait : NaN, anim === 'swim' || anim === 'crawl' || anim === 'flutter' || anim === 'tread');
     this.avatar.face.update(dt, anim, this.animator.stateTime);
   }
@@ -137,6 +139,8 @@ export class Character {
   /** Ask the face for an expression (smile, talk, blink…, each 0 to 1); what is left out it does by itself. */
   face(mood: Mood): void { this.mood = mood; this.avatar?.face.set(mood); }
   private mood: Mood = {};
+  /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
+  calm = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
@@ -177,6 +181,27 @@ export class Character {
     this.dip = THREE.MathUtils.clamp(this.dip + this.dipVel * Math.min(dt, 0.033), 0, 0.2);
     if (!upright) { this.dip = 0; this.dipVel = 0; }
   }
+
+  /** Hands hanging at the sides stay outside a skirt or an apron: the arms are held a little away from the body. */
+  private clearHips(dt: number, on: boolean): void {
+    const avatar = this.avatar!, pelvis = avatar.bones.get('pelvis')!;
+    if (!on || !avatar.girth) { this.spread[0] = this.spread[1] = 0; return; }
+    this.root.updateWorldMatrix(true, false); this.pivot.updateWorldMatrix(false, true);
+    const hips = this.root.worldToLocal(pelvis.getWorldPosition(A));
+    SIDES.forEach((side, i) => {
+      const upper = avatar.bones.get('upperarm_' + side)!, s = i ? -1 : 1;
+      this.hand(i ? 'R' : 'L', C); this.root.worldToLocal(C); this.root.worldToLocal(upper.getWorldPosition(B));
+      const low = THREE.MathUtils.smoothstep(hips.y + 0.06 - C.y, 0, 0.1), beside = 1 - THREE.MathUtils.smoothstep(Math.abs(C.z - hips.z), 0.12, 0.26);
+      const want = THREE.MathUtils.clamp((avatar.girth + 0.045 - s * (C.x - hips.x)) / Math.max(0.3, B.y - C.y), 0, 0.35) * low * beside;
+      this.spread[i] += (want - this.spread[i]) * (1 - Math.exp(-dt * 10));
+      if (this.spread[i] < 0.004) return;
+      this.touch(upper);
+      const e = this.root.matrixWorld.elements;
+      rotateWorld(upper, Q.setFromAxisAngle(FWD.set(e[8], e[9], e[10]).normalize(), s * this.spread[i]));
+      upper.updateWorldMatrix(false, true);
+    });
+  }
+  private spread = [0, 0];
 
   /**
    * Keep both feet on gently sloping ground: the hips sink until the downhill foot reaches the ground,
@@ -323,8 +348,16 @@ export class Character {
     hand.updateWorldMatrix(false, true);
   }
 
-  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces. Call after `update`. */
-  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe: THREE.Vector3, up: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
+  /** Where the ankle is, and the ball of the foot, in world space. */
+  ankle(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'foot_l' : 'foot_r', out); }
+  ball(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'ball_l' : 'ball_r', out); }
+  private bonePoint(name: string, out: THREE.Vector3): THREE.Vector3 {
+    const bone = this.avatar?.bones.get(name);
+    return bone ? bone.getWorldPosition(out) : out.copy(this.root.position);
+  }
+
+  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces (left out: it keeps its turn). Call after `update`. */
+  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe?: THREE.Vector3, up?: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
     const a = this.avatar, b = a?.bones, s = side.toLowerCase();
     if (!a || !b || weight <= 0.001) return;
     const thigh = b.get('thigh_' + s)!, calf = b.get('calf_' + s)!, foot = b.get('foot_' + s)!;
@@ -332,9 +365,11 @@ export class Character {
     for (const bone of [thigh, calf, foot]) this.touch(bone);
     foot.getWorldQuaternion(FOOT);
     // the foot's rest axes (toe forward, top up) onto the ones asked for
-    V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
-    TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
-    FOOT.slerp(TILT, weight);
+    if (toe && up) {
+      V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
+      TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
+      FOOT.slerp(TILT, weight);
+    }
     foot.getWorldPosition(C);
     T.lerpVectors(C, at, weight);
     this.bendTo(thigh, calf, foot, T, bend);
@@ -376,6 +411,10 @@ export class Character {
 
   /** Length in seconds of a clip, 0 if unknown or not loaded yet. */
   duration(name: string): number { return this.animator?.duration(name) ?? 0; }
+
+  /** The dressed model with its skeleton, once it has loaded. */
+  get model(): THREE.Object3D | null { return this.avatar?.object ?? null; }
+  bone(name: string): THREE.Bone | null { return this.avatar?.bones.get(name) ?? null; }
 
   /** Parent an object to a bone (hand-held items, backpacks...). Survives outfit and body changes. */
   attach(obj: THREE.Object3D, where: AttachPoint): void {

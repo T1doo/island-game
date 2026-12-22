@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { childOf } from './child';
 import { addFaceShapes } from './face';
 import { addSwayShapes } from './sway';
 import type { BodyKind } from './looks';
@@ -12,6 +14,8 @@ export interface BodyMeta {
   height: number; pelvis: number; hair: string[];
   head: { top: number; cy: number; half_w: number; half_d: number; eye_z: number; eye_y: number; eye_x: number; ear_x: number };
   garments: Record<string, GarmentMeta>;
+  /** a child's body (see child.ts) */
+  child?: boolean;
 }
 export interface BodyAsset { scene: THREE.Group; meta: BodyMeta }
 
@@ -32,9 +36,17 @@ export function loadBody(kind: BodyKind): Promise<BodyAsset> {
   let p = bodies.get(kind);
   if (!p) {
     metaP ??= get('characters.json').then((r) => r.json());
-    p = Promise.all([new GLTFLoader().loadAsync(BASE + kind + '.glb'), metaP]).then(([gltf, meta]) => { addFaceShapes(gltf.scene); addSwayShapes(gltf.scene); return { scene: gltf.scene, meta: meta[kind] }; });
+    p = Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASE + kind + '.glb'), metaP]).then(([gltf, meta]) => { addFaceShapes(gltf.scene); addSwayShapes(gltf.scene); return { scene: gltf.scene, meta: meta[kind] }; });
     bodies.set(kind, p);
   }
+  return p;
+}
+
+const children = new Map<BodyKind, Promise<BodyAsset>>();
+/** The same body as a child's. */
+export function loadChild(kind: BodyKind): Promise<BodyAsset> {
+  let p = children.get(kind);
+  if (!p) children.set(kind, (p = loadBody(kind).then(childOf)));
   return p;
 }
 

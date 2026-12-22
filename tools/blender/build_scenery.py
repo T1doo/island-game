@@ -3,7 +3,8 @@ the remodelled palms, banana plant and camp as public/models/plants.glb (they ov
 the things to play with and village furniture of scenery_play.py as public/models/play.glb,
 the surfing gear of scenery_surf.py as public/models/surf.glb,
 the climbing cliff and the beach furniture of shore_*.py as public/models/shore.glb,
-and the house-building kit of scenery_build.py as public/models/build.glb.
+the house-building kit of scenery_build.py as public/models/build.glb,
+and what the islanders wear and carry (scenery_npc.py) as public/models/npc.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
 Object naming: <asset>__<kind>__lod0, kinds are listed in scenery_beach.py. Placement is in src/world/Dressing.ts.
@@ -36,6 +37,9 @@ from scenery_mountain import build_mountain  # noqa: E402
 from scenery_plants import build_plants  # noqa: E402
 
 build_mountain(emit)
+from scenery_camp import build_camp  # noqa: E402
+
+build_camp(emit)
 from scenery_tower import build_tower  # noqa: E402
 
 build_tower(emit)
@@ -59,20 +63,31 @@ N_PLAY = len(OBJECTS)
 build_surf(emit)
 SURF = OBJECTS[N_PLAY:]
 N_SURF = len(OBJECTS)
+from shore_beach import build_lounge  # noqa: E402
 from shore_cliff import build_cliff  # noqa: E402
+from shore_sport import build_sport  # noqa: E402
+from shore_tower import build_tower  # noqa: E402
 
 build_cliff(emit)
+build_tower(emit)
+build_lounge(emit)
+build_sport(emit)
 SHORE = OBJECTS[N_SURF:]
 N_SHORE = len(OBJECTS)
 from scenery_build import build_kit  # noqa: E402
 
 build_kit(emit)
 BUILD = OBJECTS[N_SHORE:]
+N_BUILD = len(OBJECTS)
+from scenery_npc import build_npc  # noqa: E402
+
+build_npc(emit)
+NPC = OBJECTS[N_BUILD:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 ONLY = [a for a in sys.argv[1:] if a.endswith('.glb')]          # e.g. `build_scenery.py play.glb` writes just that pack
-for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('shore.glb', SHORE), ('build.glb', BUILD)):
+for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('shore.glb', SHORE), ('build.glb', BUILD), ('npc.glb', NPC)):
     if ONLY and file not in ONLY:
         continue
     path = os.path.join(OUT, file)

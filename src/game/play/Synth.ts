@@ -67,6 +67,31 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** One syllable of somebody talking: a short hum with a vowel to it. No words, only the tune of a voice. */
+  voice(x: number, y: number, z: number, pitch: number, volume = 1): void {
+    const a = this.at(x, y, z, volume, 3, 16);
+    if (!a) return;
+    const { ctx, out, t } = a, f = 178 * pitch, o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createBiquadFilter(), len = 0.075;
+    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.93, t + len);
+    v.type = 'bandpass'; v.frequency.value = 520 + Math.random() * 760; v.Q.value = 0.9;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(v); v.connect(g); g.connect(out);
+    o.start(t); o.stop(t + len + 0.03);
+    o.onended = () => { o.disconnect(); v.disconnect(); g.disconnect(); };
+  }
+
+  /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
+  strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
+    const a = this.at(x, y, z, volume, 4, 38);
+    if (!a) return;
+    chord.forEach((_, i) => {
+      const f = chord[up ? chord.length - 1 - i : i], t = a.t + i * (up ? 0.011 : 0.018);
+      this.tone(a.ctx, a.out, t, f, 0.12, 0.85, 'triangle', 0, 0.003);
+      this.tone(a.ctx, a.out, t, f * 2.003, 0.035, 0.4, 'sine', 0, 0.002);
+      this.burst(a.ctx, a.out, t, 0.018, 0.02, 'highpass', 2600);
+    });
+  }
+
   /** A big bronze bell: a deep hum under a cluster of partials that are not quite in tune, ringing for seconds. */
   bell(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     const a = this.at(x, y, z, 0.5 * volume, 14, 520);
@@ -97,6 +122,25 @@ export class Synth {
       });
       reeds[0].onended = () => { for (const o of reeds) o.disconnect(); lp.disconnect(); g.disconnect(); };
     }
+  }
+
+  /** A statue humming: a low voice with its mouth closed, swelling and dying away over four seconds. */
+  hum(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.5 * volume, 10, 260);
+    if (!a) return;
+    const { ctx, out, t } = a, f = 98 * pitch, len = 4.2, lp = ctx.createBiquadFilter(), g = ctx.createGain(), sway = ctx.createOscillator(), depth = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = 2.5; lp.frequency.setValueAtTime(240, t); lp.frequency.linearRampToValueAtTime(620, t + 1.3); lp.frequency.linearRampToValueAtTime(260, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.34, t + 0.7); g.gain.setValueAtTime(0.34, t + 1.9); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    sway.frequency.value = 4.6; depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.012, t + 1.6);
+    sway.connect(depth); lp.connect(g); g.connect(out);
+    const voices = ([[1, 'sawtooth'], [1.004, 'sawtooth'], [0.5, 'triangle'], [1.5, 'sine']] as [number, OscillatorType][]).map(([mul, type]) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.setValueAtTime(f * mul * 0.97, t); o.frequency.linearRampToValueAtTime(f * mul, t + 0.5);
+      depth.connect(o.frequency); o.connect(lp); o.start(t); o.stop(t + len + 0.05);
+      return o;
+    });
+    sway.start(t); sway.stop(t + len + 0.05);
+    voices[0].onended = () => { for (const o of voices) o.disconnect(); sway.disconnect(); depth.disconnect(); lp.disconnect(); g.disconnect(); };
   }
 
   /** A small bell or wind chime. */
@@ -182,4 +226,43 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.7, 0.045, 'bandpass', 1900 * pitch, 2.5);
     this.tone(a.ctx, a.out, a.t, 310 * pitch, 0.3, 0.06, 'triangle', 200 * pitch);
   }
+
+  /** A run of notes played by one instrument case (a radio): each `at` seconds from now; `f` 0 is a tick of a shaker. */
+  phrase(x: number, y: number, z: number, notes: Note[], volume = 1): void {
+    const a = this.at(x, y, z, 0.3 * volume, 4, 55);
+    if (!a) return;
+    for (const n of notes) {
+      if (n.f <= 0) this.burst(a.ctx, a.out, a.t + n.at, n.v, n.d, 'highpass', 6500, 0.6);
+      else this.tone(a.ctx, a.out, a.t + n.at, n.f, n.v, n.d, n.wave ?? 'triangle', n.glide ?? 0, n.soft ? 0.05 : 0.004);
+    }
+  }
+
+  /** A lifeguard's pea whistle: one short blast and a long one, fluttering. */
+  pea(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.22, 12, 220);
+    if (!a) return;
+    for (const [from, len] of [[0, 0.16], [0.26, 0.62]]) for (let t = 0; t < len; t += 0.034) {
+      this.tone(a.ctx, a.out, a.t + from + t, 2850 + (Math.round(t / 0.034) % 2) * 190, 0.4, 0.05, 'square');
+      this.burst(a.ctx, a.out, a.t + from + t, 0.12, 0.04, 'bandpass', 3000, 5);
+    }
+  }
+
+  /** Half a second of a shower falling on wet pebbles. */
+  patter(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.2, 3, 32);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.35, 0.75, 'bandpass', 3400 + Math.random() * 500, 0.5);
+    for (let i = 0; i < 5; i++) this.burst(a.ctx, a.out, a.t + Math.random() * 0.5, 0.22, 0.03, 'bandpass', 1200 + Math.random() * 1600, 4);
+  }
+
+  /** Springs giving and pushing back. */
+  spring(x: number, y: number, z: number, force = 1): void {
+    const a = this.at(x, y, z, 0.35, 4, 45);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 95 + 25 * force, 0.6 * Math.min(1, 0.4 + force * 0.5), 0.32, 'sine', 190 + 60 * force, 0.01);
+    this.tone(a.ctx, a.out, a.t + 0.05, 420, 0.06, 0.25, 'triangle', 610);
+    this.burst(a.ctx, a.out, a.t, 0.16, 0.12, 'lowpass', 700);
+  }
 }
+
+export interface Note { at: number; f: number; v: number; d: number; wave?: OscillatorType; glide?: number; soft?: boolean }

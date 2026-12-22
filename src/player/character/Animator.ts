@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { grownOf } from './child';
 import { mouthOf } from './face';
+import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
@@ -59,15 +61,64 @@ const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
 const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
+/** where in the walking cycle each foot comes down */
+const STRIKE = { L: 0.96, R: 0.46 };
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
 const GAITS: [string, number][] = [['walk', 1.45], ['jog', 3.5], ['sprint', 6.6]];
 
+/** The finished clips of each body: every character with that body plays the same set, so they are worked out once. */
+const CLIPS = new WeakMap<THREE.Object3D, Map<string, THREE.AnimationClip>>();
+
+function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object3D): Map<string, THREE.AnimationClip> {
+  const known = CLIPS.get(pristine);
+  if (known) return known;
+  const clips = new Map<string, THREE.AnimationClip>();
+  CLIPS.set(pristine, clips);
+  const grown = grownOf.get(pristine);
+  if (grown) {
+    // a child moves as the grown-up it was made from: the same turns of the bones, the hips lower and swinging less
+    for (const [name, c] of clipsFor(lib, grown.pelvis, grown.scene)) clips.set(name, new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+      if (t.name !== 'pelvis.position') return t;
+      const own = t.clone(), v = own.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = grown.to.x + (v[i] - grown.from.x) * grown.k; v[i + 1] = grown.to.y + (v[i + 1] - grown.from.y) * grown.k; v[i + 2] = grown.to.z + (v[i + 2] - grown.from.z) * grown.k; }
+      return own;
+    })));
+    return clips;
+  }
+  const k = pelvisHeight / lib.pelvisRest[2];
+  for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
+  const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
+  const rig = new PoseRig(pristine, fist);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
+  const open = new Map<string, THREE.Quaternion>();
+  pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
+  const q = new THREE.Quaternion();
+  for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
+    for (const t of clips.get(name)?.tracks ?? []) {
+      const rest = open.get(t.name.split('.')[0]);
+      if (!rest || !t.name.endsWith('.quaternion')) continue;
+      for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest, amount).toArray(t.values, i);
+    }
+  }
+  // they also lean into every run like a sprinter: bring the chest up and keep the eyes on the horizon
+  pristine.updateMatrixWorld(true);
+  for (const [name, up] of [['jog', 0.25], ['sprint', 0.13]] as const) for (const [bone, share] of [['spine_01', -0.45], ['spine_02', -0.55], ['Head', 0.6]] as const) {
+    const b = pristine.getObjectByName(bone), t = clips.get(name)?.tracks.find((x) => x.name === bone + '.quaternion');
+    if (!b || !t) continue;
+    // turned about the wearer's left-right axis, as the bone sees it
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(q).invert()), turn = new THREE.Quaternion().setFromAxisAngle(axis, up * share), k2 = new THREE.Quaternion();
+    for (let i = 0; i < t.values.length; i += 4) k2.fromArray(t.values, i).multiply(turn).toArray(t.values, i);
+  }
+  return clips;
+}
+
 /** Chooses, blends and plays clips on one model. */
 export class Animator {
   private mixer: THREE.AnimationMixer;
-  private clips = new Map<string, THREE.AnimationClip>();
+  private clips: Map<string, THREE.AnimationClip>;
   private actions = new Map<string, THREE.AnimationAction>();
   private weight = new Map<string, number>();
   private gaitPhase = 0;
@@ -82,6 +133,8 @@ export class Animator {
   stateTime = 0;
   private airTime = 0;
   private fallFor = 0;
+  /** in the air after a jump (not a fall), with this leg in front, and how much of it is a running leap */
+  private leapt = false; private lead: 'L' | 'R' = 'L'; private stride = 0;
   private held = 'idle';
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
@@ -94,26 +147,7 @@ export class Animator {
 
   constructor(private model: THREE.Object3D, lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object3D, private scale: number) {
     this.mixer = new THREE.AnimationMixer(model);
-    const k = pelvisHeight / lib.pelvisRest[2];
-    for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
-    const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
-    const rig = new PoseRig(pristine, fist);
-    for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
-    for (const c of footballClips(rig)) this.clips.set(c.name, c);
-    // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
-    const open = new Map<string, THREE.Quaternion>();
-    pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
-    const q = new THREE.Quaternion();
-    for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
-      for (const t of this.clips.get(name)?.tracks ?? []) {
-        const rest = open.get(t.name.split('.')[0]);
-        if (!rest || !t.name.endsWith('.quaternion')) continue;
-        for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest, amount).toArray(t.values, i);
-      }
-    }
-    // rising after take-off: the stretched pose at the end of the jump-start clip
-    const js = lib.clips.get('jumpStart');
-    if (js) this.clips.set('jumpUp', makeClip(js, k, 'jumpUp', js.duration * 0.62, js.duration * 0.62));
+    this.clips = clipsFor(lib, pelvisHeight, pristine);
   }
 
   get danceName(): string { return DANCES[this.danceIndex].name; }
@@ -182,9 +216,13 @@ export class Animator {
     }
     if (anim === 'jump' || anim === 'fall') this.airTime += dt;
     else {
-      // a real fall ends in a landing crouch; hops just blend out
-      if ((this.prev === 'fall' || this.prev === 'jump') && anim === 'idle' && this.airTime > 0.45) { this.playOnce('jumpLand', 1.5, 0.25); const a = this.actions.get('jumpLand'); if (a) a.time = 0.12; }
-      this.airTime = 0;
+      if (this.airTime > 0 && (this.prev === 'fall' || this.prev === 'jump')) {
+        // a real fall ends in a landing crouch, a hop in a give of the knees; a leap runs on over the leg that led it
+        if (anim === 'idle' && this.airTime > 1.0) { this.playOnce('jumpLand', 1.5, 0.25); const a = this.actions.get('jumpLand'); if (a) a.time = 0.12; }
+        else if (anim === 'idle' && this.airTime > 0.3) this.playOnce('landSoft', 1, 0.14);
+        else if (moving && this.leapt) this.gaitPhase = STRIKE[this.lead];
+      }
+      this.airTime = 0; this.leapt = false;
     }
 
     // sitting and lying down go through a proper movement, and so does getting up again
@@ -211,14 +249,19 @@ export class Animator {
       fade = 0.18;
     } else {
       const st = STATES[anim] ?? (this.clips.has(anim) ? { clip: anim } : STATES.idle);
-      const air = anim === 'jump' || anim === 'fall';
+      if (anim === 'jump' && this.prev !== 'jump') { this.leapt = true; this.lead = this.gaitPhase < 0.5 ? 'R' : 'L'; this.stride = THREE.MathUtils.smoothstep(speed, 1.6, 3.6); }
       const clip = anim === 'dance' ? DANCES[this.danceIndex].clip : st.clip;
-      // in the air the body is stretched while it still rises and gathers itself as it comes down
-      const up = air && this.clips.has('jumpUp') ? THREE.MathUtils.clamp(vy / 3.5, 0, 1) : 0;
-      const long = anim === 'fall' ? THREE.MathUtils.smoothstep(this.airTime, 0.75, 1.3) : 0;
-      want.set(clip, (1 - up) * (1 - long));
-      if (long > 0) want.set('flail', long);
-      if (up > 0) want.set('jumpUp', up);
+      if (anim === 'jump' || (anim === 'fall' && (this.leapt || vy < -1))) {
+        // stretched while it still rises, gathered at the top, reaching for the ground as it comes down; a very long way down it gropes about
+        const long = THREE.MathUtils.smoothstep(this.airTime, 0.95, 1.5), v = vy / 7.4;
+        const up = THREE.MathUtils.smoothstep(v, 0.2, 0.8), down = this.leapt ? THREE.MathUtils.smoothstep(-v, 0.1, 0.75) : 1, top = 1 - up - down;
+        for (const [part, w] of [['Up', up], ['Top', top], ['Down', down]] as const) {
+          if (w <= 0) continue;
+          if (this.stride < 1 || !this.leapt) want.set('hop' + part, w * (1 - long) * (this.leapt ? 1 - this.stride : 1));
+          if (this.stride > 0 && this.leapt) want.set('leap' + part + this.lead, w * (1 - long) * this.stride);
+        }
+        if (long > 0) want.set('flail', long);
+      } else want.set(clip, 1);
       fade = st.fade ?? 0.25;
       lift = st.lift ?? 0;
       const a = this.action(clip);
