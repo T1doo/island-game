@@ -17,6 +17,7 @@ import { Chimes } from './Chimes';
 import { Fireworks } from './Fireworks';
 import { Fishing } from './Fishing';
 import { Butterflies } from './Butterflies';
+import { Gomoku } from './Gomoku';
 import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Fireflies } from './Fireflies';
@@ -51,6 +52,8 @@ export class Play {
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   readonly stones: Stones; readonly naps: Naps;
+  /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
+  readonly gomoku: Gomoku;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
@@ -94,16 +97,17 @@ export class Play {
     this.chimes = new Chimes(ctx, spots.chimes);
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
+    this.gomoku = new Gomoku(ctx, spots.tables);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku];
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'slide', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'slide', 'chess', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.lake.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.lake.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

@@ -67,19 +67,6 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
-  /** One syllable of somebody talking: a short hum with a vowel to it. No words, only the tune of a voice. */
-  voice(x: number, y: number, z: number, pitch: number, volume = 1): void {
-    const a = this.at(x, y, z, volume, 3, 16);
-    if (!a) return;
-    const { ctx, out, t } = a, f = 178 * pitch, o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createBiquadFilter(), len = 0.075;
-    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.93, t + len);
-    v.type = 'bandpass'; v.frequency.value = 520 + Math.random() * 760; v.Q.value = 0.9;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(v); v.connect(g); g.connect(out);
-    o.start(t); o.stop(t + len + 0.03);
-    o.onended = () => { o.disconnect(); v.disconnect(); g.disconnect(); };
-  }
-
   /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
   strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
     const a = this.at(x, y, z, volume, 4, 38);

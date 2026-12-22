@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { Player } from '../../player/Player';
+import { Leaf, turnLeaf } from '../../world/Leaf';
 import type { Block } from '../../world/World';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from './kit';
 
 export interface HutSpot { x: number; z: number; tint: number }
-interface Hut extends HutSpot { y: number; door: THREE.Group; block: Block; open: boolean; swing: number }
+interface Hut extends HutSpot { y: number; door: THREE.Group; block: Block; leaf: Leaf; open: boolean; swing: number }
 
 /** The changing hut of scenery_play.py: 1.9 m square, floor 0.28 m up, door 0.73 m wide hinged on the left jamb. */
-const HALF = 0.95, FLOOR = 0.28, HINGE = -0.38, WALL = 2.33;
+const HALF = 0.95, FLOOR = 0.28, HINGE = -0.38, WALL = 2.33, WIDE = 0.73, SWING = 1.85;
 
 /**
  * The changing huts on the beach: the door opens and shuts (E), there is room to step inside, and the mirror on the
@@ -35,7 +36,10 @@ export class Huts implements Toy {
         box(sx > 0 ? 0.4 : -HALF, sx > 0 ? HALF : -0.4, HALF - 0.2, HALF + 0.12, -1, WALL);                             // the front, either side of the door
       }
       const block = box(-0.4, 0.4, HALF - 0.2, HALF + 0.12, -1, WALL);               // the door itself
-      this.huts.push({ ...s, y, door, block, open: false, swing: 0 });
+      const h: Hut = { ...s, y, door, block, leaf: new Leaf(y + FLOOR, y + WALL), open: false, swing: 0 };
+      this.lay(h, 0);
+      w.leaves.add(h.leaf);
+      this.huts.push(h);
     }
   }
 
@@ -58,19 +62,28 @@ export class Huts implements Toy {
 
   private toggle(h: Hut): void {
     h.open = !h.open;
-    h.block.off = h.open;
+    if (h.open) h.block.off = true;
     this.ctx.player.gesture('interact', 0.45);
     this.ctx.synth.creak(h.x, h.y + 1, h.z + HALF, h.open ? 1.1 : 0.85, 0.9);
     if (!h.open) setTimeout(() => this.ctx.audio.playAt('knock', h.x, h.y + 1, h.z + HALF, 0.5, 3, 30), 380);
   }
 
+  /** The solid leaf, and the angle of the drawn one: it swings outwards, back against the front wall. */
+  private lay(h: Hut, at: number): number {
+    const a = -at * at * (3 - 2 * at) * SWING, x = h.x + HINGE, z = h.z + HALF - 0.04;
+    h.leaf.set(x, z, x + Math.cos(a) * WIDE, z - Math.sin(a) * WIDE);
+    return a;
+  }
+
   update(dt: number): void {
+    const pl = this.ctx.player, p = pl.pos, w = this.ctx.world, loose = pl.state === 'ground' || pl.state === 'air';
     for (const h of this.huts) {
       const want = h.open ? 1 : 0;
+      // the doorway itself is solid again once the door is shut and nobody stands in it
+      if (!want && !h.swing && h.block.off && !(Math.abs(p.x - h.x) < 0.75 && Math.abs(p.z - h.z - HALF + 0.04) < 0.5)) h.block.off = false;
       if (h.swing === want) continue;
-      h.swing += Math.sign(want - h.swing) * Math.min(Math.abs(want - h.swing), dt * 2.6);
-      const e = h.swing * h.swing * (3 - 2 * h.swing);
-      h.door.rotation.y = -e * 1.85;              // swings outwards, back against the front wall
+      h.swing = turnLeaf(h.leaf, h.swing, want, dt * 2.6, SWING * WIDE, (at) => this.lay(h, at), p, 0.3, loose ? (x, z) => w.roomBeside(x, z, 0.28, p.y, h.leaf) : undefined, [0, 1]);
+      h.door.rotation.y = this.lay(h, h.swing);
     }
   }
 }
