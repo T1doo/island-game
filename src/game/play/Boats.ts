@@ -134,6 +134,7 @@ export class Boats implements Toy {
         // posts, moored boats and rocks standing in the water
         const p = this.tmp.set(b.x, 0, b.z);
         w.resolveColliders(p, 0.8);
+        this.ctx.offShip?.(p, 0.9);
         if (p.x !== b.x || p.z !== b.z) { b.x = p.x; b.z = p.z; b.speed *= Math.exp(-dt * 3); }
       }
       // the stroke: quick while pulling, coasting to a stop with the blades out of the water

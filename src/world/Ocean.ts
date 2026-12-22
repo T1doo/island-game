@@ -7,6 +7,13 @@ import { WAVES_GLSL } from './waves';
 export class Ocean {
   readonly mesh: THREE.Mesh;
   private readonly snap = 4;
+  /**
+   * Hulls that keep the sea out: world to boat space. Inside them the surface is not drawn, so waves never wash through
+   * a deck. The first is the big ship, the others small open boats near the camera; park unused ones with `dry(i, null)`.
+   */
+  /** 0..1: how much white water she throws up */
+  readonly shipSpeed = { value: 0 };
+  private readonly hulls = [0, 1, 2].map(() => new THREE.Matrix4());
 
   constructor(assets: GameAssets) {
     // polar grid: dense near the viewer, sparse towards the horizon
@@ -35,6 +42,7 @@ export class Ocean {
       uniforms: {
         ...allUniforms(),
         tNormal: { value: assets.tex.water_n }, tFoam: { value: assets.tex.foam },
+        uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed,
         uShallow: { value: new THREE.Color(0x35e0c8) }, uMid: { value: new THREE.Color(0x0e9fc0) }, uDeep: { value: new THREE.Color(0x05386e) },
       },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -68,12 +76,30 @@ export class Ocean {
         uniform vec3 uMid;
         uniform vec3 uDeep;
         uniform float uUnderwater;
+        uniform mat4 uHulls[3];
+        uniform float uShip[39];
+        uniform float uShipSpeed;
         varying vec3 vWPos;
         varying vec3 vNrm;
         varying float vAtten;
         varying float vCrest;
 
+        bool inShip(vec3 p) {
+          if (abs(p.z) > 17.0 || abs(p.x) > 4.6 || p.y < -2.4 || p.y > 3.0) return false;
+          float f = p.z + 19.0; int i = int(f);
+          return abs(p.x) < mix(uShip[i], uShip[i + 1], fract(f)) - 0.12;
+        }
+        bool inBoat(vec3 p) {
+          float t = (p.z + 2.3) / 4.62;
+          if (t < 0.03 || t > 0.97 || abs(p.x) > 1.0) return false;
+          float b = 0.74 + 0.22 * sin(3.14159 * min(1.0, min(t, 0.62) * 1.15 + 0.12));
+          if (t > 0.62) b *= pow(1.0 - pow((t - 0.62) / 0.38, 2.1), 0.8);
+          float y = clamp((p.y + 0.24) / 0.72, 0.0, 1.0);
+          return p.y < 0.6 && abs(p.x) < b * pow(1.0 - pow(1.0 - y, 2.6 - 1.1 * t), 0.62 + 0.35 * t) - 0.018;
+        }
+
         void main() {
+          if (inShip((uHulls[0] * vec4(vWPos, 1.0)).xyz) || inBoat((uHulls[1] * vec4(vWPos, 1.0)).xyz) || inBoat((uHulls[2] * vec4(vWPos, 1.0)).xyz)) discard;
           vec3 toCam = uCamPos - vWPos;
           float dist = length(toCam);
           vec3 V = toCam / dist;
@@ -135,6 +161,17 @@ export class Ocean {
           // whitecaps on steep crests in open water
           foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;
           foam *= inMap;
+          // the big ship: a lace of foam all along her side, a curling wave at the bow that spreads as it runs aft
+          vec3 sp = (uHulls[0] * vec4(vWPos, 1.0)).xyz;
+          if (abs(sp.z) < 19.0 && abs(sp.x) < 13.0 && abs(sp.y) < 6.0) {
+            float fz = clamp(sp.z + 19.0, 0.0, 37.99); int iz = int(fz);
+            float side = abs(sp.x) - mix(uShip[iz], uShip[iz + 1], fract(fz)), run = max(0.0, 16.5 - sp.z);
+            float churn = texture2D(tFoam, vec2(sp.z * 0.11 + uTime * (0.1 + uShipSpeed * 0.9), sp.x * 0.16)).r * 0.6 + texture2D(tFoam, vec2(sp.z * 0.27 + uTime * (0.12 + uShipSpeed * 1.7), sp.x * 0.33)).r * 0.55;
+            float lace = smoothstep(0.35 + 1.3 * uShipSpeed, 0.0, side) * smoothstep(0.38, 0.72, churn + 0.12 + 0.2 * uShipSpeed) * (0.3 + 0.7 * uShipSpeed);
+            float crest = 0.35 + run * 0.2, wide = 0.35 + run * 0.045;
+            float bow = smoothstep(wide, 0.0, abs(side - crest)) * smoothstep(0.42, 0.78, churn + 0.34 - run * 0.012) * uShipSpeed * smoothstep(36.0, 8.0, run);
+            foam += (lace + bow) * step(-0.2, side) * smoothstep(19.0, 17.5, abs(sp.z));
+          }
           foam = clamp(foam, 0.0, 1.0);
           vec3 foamCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.55) * vec3(1.0);
           col = mix(col, foamCol, foam * 0.92);
@@ -166,10 +203,17 @@ export class Ocean {
           #include <colorspace_fragment>
         }`,
     });
+    for (const h of this.hulls) h.makeTranslation(0, 1e5, 0);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10;
   }
+
+  /** Half breadths of the big ship, one per metre from z = -19 to 19. */
+  shipShape(half: readonly number[]): void { ((this.mesh.material as THREE.ShaderMaterial).uniforms.uShip.value as Float32Array).set(half); }
+
+  /** Keep the sea out of a boat. `inverse` turns world into boat space; null when there is none. */
+  dry(i: 0 | 1 | 2, inverse: THREE.Matrix4 | null): void { if (inverse) this.hulls[i].copy(inverse); else this.hulls[i].makeTranslation(0, 1e5, 0); }
 
   update(camPos: THREE.Vector3): void {
     this.mesh.position.set(Math.round(camPos.x / this.snap) * this.snap, 0, Math.round(camPos.z / this.snap) * this.snap);

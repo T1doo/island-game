@@ -27,6 +27,8 @@ export interface PlayCtx {
   camYaw: () => number;
   /** height of the picture in pixels (for points that are sized by hand) */
   viewHeight: () => number;
+  /** push a point out of the side of the big ship, wherever it is */
+  offShip?: (p: THREE.Vector3, r: number) => boolean;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
 }
