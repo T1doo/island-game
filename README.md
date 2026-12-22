@@ -76,6 +76,17 @@
 | F3 | 帧率 |
 | N | 静音 |
 
+## 回声洞
+
+山体里的洞穴，七个洞口：半山腰的大洞口、北面海滩的潮音洞、东坡、松林、山涧、峰顶的天井，还有一个藏着没在地图上标。洞里有路牌、火把和四架梯子，进洞后有一只萤火虫跟着照路。
+
+- 路线、房间、水面、水晶和路牌都写在 `src/cave/plan.ts`；洞的形状是一个距离场（`field.ts`），烘焙和游戏里的碰撞、镜头用的是同一份。
+- 改了路线、形状或灯光后要重新烘焙，约 15 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
+  `ASSET_TOOLS=<目录> node --experimental-strip-types tools/cave/bake.mjs`
+- 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
+- 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
+- 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
+
 ## 大地图
 
 按 M 铺开一张手绘风格的海岛全图：

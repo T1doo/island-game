@@ -9,12 +9,18 @@ const LOD_DIST = [150, 330, 660];
 
 interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
 
+/**
+ * A hole in the ground (a cave mouth). `volume` holds a block of the cave's distance field, 128 = on the rock and
+ * 64 steps to the metre; the ground is not drawn where it lies inside the air of the passage.
+ */
+export interface TerrainHole { cx: number; cz: number; volume: THREE.Data3DTexture; origin: THREE.Vector3; size: THREE.Vector3 }
+
 export class Terrain {
   readonly group = new THREE.Group();
   readonly material: THREE.MeshStandardMaterial;
   private chunks: Chunk[] = [];
 
-  constructor(private world: World, assets: GameAssets) {
+  constructor(private world: World, private assets: GameAssets) {
     this.material = this.makeMaterial(assets);
     const n = world.n, per = (n - 1) / CHUNK;
     const indexCache = new Map<number, THREE.BufferAttribute>();
@@ -95,7 +101,17 @@ export class Terrain {
     return g;
   }
 
-  private makeMaterial(assets: GameAssets): THREE.MeshStandardMaterial {
+  /** Open the ground where a cave mouth is. One hole per terrain chunk (100 m). */
+  cutHoles(holes: TerrainHole[]): void {
+    for (const h of holes) {
+      const chunk = this.chunks.find((c) => c.cx === h.cx && c.cz === h.cz);
+      if (!chunk) continue;
+      const mat = this.makeMaterial(this.assets, h);
+      for (const m of chunk.lods) m.material = mat;
+    }
+  }
+
+  private makeMaterial(assets: GameAssets, hole?: TerrainHole): THREE.MeshStandardMaterial {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
     const t = assets.tex;
     const uniforms: Record<string, THREE.IUniform> = {
@@ -103,6 +119,10 @@ export class Terrain {
       tLayC: { value: assets.terrain.color }, tLayN: { value: assets.terrain.normal },
       tCaustics: { value: t.caustics },
     };
+    if (hole) {
+      uniforms.uHoleVol = { value: hole.volume }; uniforms.uHoleOrigin = { value: hole.origin }; uniforms.uHoleSize = { value: hole.size };
+      mat.defines = { ...mat.defines, CAVE_HOLE: '' };
+    }
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
@@ -114,6 +134,11 @@ export class Terrain {
           uniform highp sampler2DArray tLayC;
           uniform highp sampler2DArray tLayN;
           uniform sampler2D tCaustics;
+          #ifdef CAVE_HOLE
+          uniform highp sampler3D uHoleVol;
+          uniform vec3 uHoleOrigin;
+          uniform vec3 uHoleSize;
+          #endif
           varying vec3 vWPos;
           varying vec3 vWNormal;
           vec3 gTerrainN;
@@ -174,6 +199,13 @@ export class Terrain {
             }
           }`)
         .replace('#include <map_fragment>', /* glsl */ `
+          #ifdef CAVE_HOLE
+          {
+            // a cave mouth: nothing is drawn where the ground lies inside the passage (a tenth of a metre in)
+            vec3 hq = (vWPos - uHoleOrigin) / uHoleSize;
+            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) discard;
+          }
+          #endif
           vec2 muv = mapUv(vWPos.xz);
           vec4 sp = texture2D(uSplatTex, muv);
           vec4 ax = texture2D(uAuxTex, muv);
@@ -314,7 +346,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v9';
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v9-hole' : 'terrain-v9');
     return mat;
   }
 
