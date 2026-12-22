@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { NEW_YEAR } from '../game/festival';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
@@ -41,7 +40,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
 // trees.glb: the jungle's trees and bushes)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'isles', 'trail', 'harbor', 'summit', 'strand'];
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'isles', 'trail', 'harbor', 'summit', 'newyear', 'strand'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -165,9 +164,6 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
     part.lods[Number(lod)] = geo;
   });
 }
-
-// the raft, the lanterns and the sparklers are only fetched on those nights
-if (NEW_YEAR.on) MODEL_PACKS.push('newyear');
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;

@@ -13,7 +13,7 @@ from shore_kit import ALU, BLACK, CREAM, STEEL, coil, disc, pipe, plate, soft
 from shore_sport import delta
 from shore_tower import CORAL, NAVY, SKY, SUN
 from skit import DARK, IRON, PAINT_WHITE, RED, ROPE, TEAL, WARM, WHITE, WOOD, WOOD_DARK, WOOD_PALE, YELLOW, lashing, lathe, rope, sheet, sphere, torus
-from strand_shells import SMOOTH, limb, star, valve
+from strand_shells import limb, valve
 
 LINEN = hexc('#efe6d2')
 SAND = hexc('#dcc797')
@@ -324,6 +324,172 @@ def shell_table(emit):
     for s in (-1, 1):
         disc(solid, p + v3(s * 0.0015, -0.045, 0), 0.041, hexc('#cfe6ea'), 22, n=v3(s, 0, 0))
     out(emit, 'shellTable', tri_planks=w, tri_wood_b=grey, solid=solid, canvas=canvas)
+
+
+def boat_rack(emit):
+    """Cradle for the kayaks of the bay: two shelves of padded arms (kayaks lie on them along X, keels at y 0.42 and 1.06), three paddles
+    standing in a slot at the end, life vests on pegs under a little roof."""
+    w, solid, canvas = MB(), MB(), MB()
+    for x in (-1.05, 1.05):
+        beam(w, v3(x, 0.05, -0.62), v3(x, 0.05, 0.55), 0.1, 0.1, DARK)
+        box(w, v3(x, 0.92, -0.42), (0.05, 0.92, 0.05), WARM)
+        beam(w, v3(x, 0.08, 0.42), v3(x, 0.8, -0.38), 0.05, 0.07, WARM)
+        for y in (0.36, 1.0):
+            beam(w, v3(x, y, -0.42), v3(x, y + 0.03, 0.36), 0.07, 0.07, WARM)
+            pipe(solid, [v3(x, y + 0.045, -0.36), v3(x, y + 0.05, 0.3), v3(x, y + 0.17, 0.39)], 0.031, hexc('#2f3a40'), 9, bend=0.06, steps=4)
+            for z in (-0.3, 0.2):
+                torus(solid, v3(x, y + 0.03 + 0.03 * (z + 0.42), z), 0.062, 0.006, ROPE, 14, 5, M=rot_x(math.pi / 2) @ np.diag([1, 1, 1.15]))
+            bolt(solid, v3(x + math.copysign(0.052, x), y, -0.42), (x, 0, 0), 0.014)
+    for y in (0.2, 1.66):
+        beam(w, v3(-1.05, y, -0.42), v3(1.05, y, -0.42), 0.05, 0.09, WARM)
+    # paddles upright in a slot at the right end
+    o = v3(1.42, 0, -0.3)
+    for s in (-1, 1):
+        box(w, o + v3(0, 0.62, s * 0.055), (0.29, 0.035, 0.012), WARM, top_col=WHITE)
+    beam(w, v3(1.1, 0.62, -0.3), v3(1.14, 0.62, -0.3), 0.12, 0.07, DARK)
+    box(w, o + v3(0, 0.03, 0), (0.3, 0.03, 0.09), DARK)
+    for k in range(3):
+        x = o[0] - 0.18 + 0.18 * k
+        c = [CORAL, SUN, SKY][k]
+        cylinder(w, v3(x, 0.1, -0.3), v3(x, 1.86, -0.3), 0.0155, 0.0155, 10, WHITE)
+        for y0, dy, tw in ((0.42, -1, 0.0), (1.62, 1, 0.5)):
+            M = rot_y(tw)
+            for f in (0.006, -0.006):
+                sheet(solid, lambda u, v, y0=y0, dy=dy, M=M, x=x, f=f: v3(x, y0 + dy * 0.36 * u, -0.3) + M @ v3((v - 0.5) * 0.19 * math.sin(math.pi * min(0.94, 0.16 + 0.8 * u)) ** 0.55, 0, f + 0.022 * (2 * v - 1) ** 2), 10, 6, lambda u, v, c=c: CREAM if 0.68 < u < 0.8 else c, flip=(f > 0) == (dy < 0))
+        for y in (0.78, 1.24):
+            bound(solid, v3(x, y, -0.3), v3(x, y + 0.09, -0.3), 0.0155, 9, hexc('#3b4248'), 0.0045)
+    # life vests on the back beam
+    for k in range(3):
+        x = -0.7 + 0.7 * k
+        c = [CORAL, SUN, CORAL][k]
+        cylinder(w, v3(x, 1.69, -0.4), v3(x, 1.72, -0.27), 0.014, 0.012, 9, DARK)
+        for s in (-1, 1):
+            soft(solid, v3(x + s * 0.095, 1.4, -0.3), (0.085, 0.19, 0.045), c, e=(0.5, 0.45), seg=(18, 12), seam=shade(c, 0.7))
+            for y in (1.32, 1.45):
+                box(solid, v3(x + s * 0.06, y, -0.252), (0.062, 0.011, 0.004), BLACK, ch=0)
+            tube(solid, [v3(x + s * 0.09, 1.57, -0.29), v3(x + s * 0.06, 1.68, -0.3), v3(x, 1.725, -0.3)], [0.017] * 3, 7, [c] * 3, [(0, 0)] * 3, squash=[(0.5, 1.4)] * 3)
+        for y in (1.32, 1.45):
+            box(solid, v3(x, y, -0.248), (0.018, 0.015, 0.006), STEEL, ch=0.002)
+    for s in (-1, 1):                                           # narrow roof of boards
+        for j in range(3):
+            box(w, v3(0, 1.92 - 0.045 * j, -0.42 + s * (0.06 + 0.115 * j)), (1.28, 0.009, 0.066), shade(WHITE, 0.8 + 0.08 * j), M=rot_x(s * 0.4))
+    beam(w, v3(-1.28, 1.945, -0.42), v3(1.28, 1.945, -0.42), 0.05, 0.03, DARK)
+    out(emit, 'boatRack', tri_planks=w, solid=solid)
+
+
+def float_rack(emit):
+    """What the bay lends to swimmers: swim rings on long pegs, two air beds on end behind a rail, a box of masks, a hand-painted fish on top."""
+    w, solid = MB(), MB()
+    for x in (-0.95, 0.95):
+        box(w, v3(x, 0.86, 0), (0.04, 0.9, 0.04), WARM)
+        beam(w, v3(x, 0.04, -0.4), v3(x, 0.04, 0.4), 0.08, 0.08, DARK)
+        for s in (-1, 1):
+            beam(w, v3(x, 0.07, s * 0.34), v3(x, 0.5, s * 0.03), 0.04, 0.05, WARM)
+    for y in (0.34, 1.0, 1.62):
+        beam(w, v3(-1.05, y, 0), v3(1.05, y, 0), 0.05, 0.07, WARM)
+        for x in (-0.95, 0.95):
+            bolt(solid, v3(x, y, 0.045), (0, 0, 1), 0.012)
+    cols = [(CORAL, CREAM), (SKY, CREAM), (SUN, CREAM)]
+    for k in range(3):                                          # rings leaning against the frame, hung by their upper edge
+        x = -0.62 + 0.62 * k
+        cylinder(w, v3(x, 1.6, 0.02), v3(x, 1.64, 0.26), 0.018, 0.015, 9, DARK)
+        for q in range(2 if k != 1 else 1):
+            c = v3(x, 1.36 - 0.01 * q, 0.1 + 0.115 * q)
+            a, b = cols[(k + q * 2) % 3]
+            R, r = 0.215, 0.062
+            M = rot_x(math.pi / 2 - 0.05)
+            n, m = 40, 12
+            ids = [[solid.add(c + M @ v3(math.cos(t) * (R + r * math.cos(p)), r * math.sin(p), math.sin(t) * (R + r * math.cos(p))), M @ v3(math.cos(t) * math.cos(p), math.sin(p), math.sin(t) * math.cos(p)), a if (i // 5) % 2 else b, (-1, 0)) for p in np.linspace(0, math.tau, m, endpoint=False)] for i, t in enumerate(np.linspace(0, math.tau, n + 1))]
+            for i in range(n):
+                for j in range(m):
+                    solid.quad(ids[i][j], ids[i][(j + 1) % m], ids[i + 1][(j + 1) % m], ids[i + 1][j])
+            tube(solid, [c + M @ v3(math.cos(t) * (R + r + 0.005 + 0.012 * abs(math.sin(2 * t))), 0, math.sin(t) * (R + r + 0.005 + 0.012 * abs(math.sin(2 * t)))) for t in np.linspace(0, math.tau, 41)], [0.0045] * 41, 5, [WHITE] * 41, [(0, 0)] * 41, cap=False)
+    for k, (x, c) in enumerate(((-0.5, SKY), (0.45, CORAL))):   # air beds on end behind it
+        for j in range(5):
+            soft(solid, v3(x - 0.24 + 0.12 * j, 0.88, -0.14 - 0.015 * k), (0.066, 0.82, 0.052), c if j % 2 == 0 else CREAM, e=(0.9, 0.3), seg=(12, 14), M=rot_x(-0.09))
+        soft(solid, v3(x, 1.6, -0.125), (0.3, 0.13, 0.066), c, e=(0.4, 0.8), seg=(22, 10), M=rot_x(-0.09))
+    for z in (0.12, 0.42):                                      # box of masks and fins
+        box(w, v3(0, 0.3, z), (0.42, 0.11, 0.012), WARM, top_col=WHITE)
+    for s in (-1, 1):
+        box(w, v3(s * 0.41, 0.3, 0.27), (0.012, 0.11, 0.15), WARM, top_col=WHITE)
+    box(w, v3(0, 0.2, 0.27), (0.42, 0.012, 0.15), DARK)
+    for k in range(4):                                          # masks: a glass in a rubber frame, a strap
+        x = -0.28 + 0.19 * k
+        M = rot_y(0.5 * math.sin(k * 4)) @ rot_x(-0.6 + 0.2 * (k % 2))
+        c = [CORAL, SKY, SUN, NAVY][k]
+        p = v3(x, 0.4, 0.27)
+        soft(solid, p, (0.082, 0.045, 0.035), c, e=(0.6, 0.7), seg=(18, 8), M=M)
+        soft(solid, p + M @ v3(0, 0.002, 0.016), (0.066, 0.031, 0.026), hexc('#9ecbd2'), e=(0.6, 0.7), seg=(16, 6), M=M)
+        tube(solid, [p + M @ v3(0.08, 0, 0), p + M @ v3(0.06, 0.02, -0.08), p + M @ v3(-0.06, 0.02, -0.08), p + M @ v3(-0.08, 0, 0)], [0.007] * 4, 6, [BLACK] * 4, [(0, 0)] * 4)
+    for k in range(2):
+        M = rot_z(0.16 - 0.32 * k) @ rot_x(-0.25)
+        for f in (0.007, -0.007):
+            sheet(solid, lambda u, v, k=k, M=M, f=f: v3(0.3 + 0.07 * k, 0.34, 0.33) + M @ v3((v - 0.5) * (0.09 + 0.1 * u), 0.36 * u, f), 6, 6, lambda u, v: shade(SKY, 0.8 if int(v * 6) % 2 else 1), flip=f > 0)
+    fish = [(-0.3, 0.0), (-0.16, 0.11), (0.04, 0.135), (0.2, 0.07), (0.27, 0.02), (0.4, 0.12), (0.37, 0.0), (0.4, -0.12), (0.27, -0.02), (0.2, -0.07), (0.04, -0.125), (-0.16, -0.1)]
+    cylinder(w, v3(0, 1.62, 0), v3(0, 1.8, 0), 0.02, 0.018, 9, DARK)
+    plate(solid, [v3(x * 0.95, 1.87 + y * 0.95, 0) for x, y in fish], 0.022, SUN)
+    for z in (-1, 1):
+        disc(solid, v3(-0.18, 1.9, z * 0.0225), 0.018, BLACK, 12, n=v3(0, 0, z))
+        for k in range(3):
+            box(solid, v3(-0.06 + 0.1 * k, 1.87, z * 0.0225), (0.013, 0.09 - 0.018 * k, 0.001), CORAL, ch=0)
+    out(emit, 'floatRack', tri_planks=w, solid=solid)
+
+
+def beach_things(emit):
+    """`towelKit`: what lies beside a towel somebody has spread: a straw bag with a bottle and a rolled towel, sandals, a sun hat, a book.
+    `sandKit`: a pail and a rake, a star mould, a little spade in the sand, two sand cakes."""
+    from shore_beach import bottle, flip_flops
+    from shore_beach import book as shut_book
+    m = MB()
+    straw, dark = hexc('#d8b877'), hexc('#a9803f')
+    # bag: woven rows, a mouth that is not quite round, two handles
+    prof = [(0.11, 0.0), (0.165, 0.01), (0.185, 0.07), (0.19, 0.14), (0.185, 0.21), (0.178, 0.255), (0.17, 0.257), (0.172, 0.2), (0.17, 0.05), (0.001, 0.03)]
+    M = rot_y(0.3) @ np.diag([1.0, 1.0, 0.56])
+    n = 40
+    rows = []
+    for i, (r, y) in enumerate(prof):
+        rows.append([m.add(M @ v3(math.cos(math.tau * k / n) * r * (1 + 0.012 * (k % 2)), y, math.sin(math.tau * k / n) * r * (1 + 0.012 * (k % 2))), UP, shade(CORAL if i in (3,) else straw, (0.9 + 0.12 * ((k + i) % 2)) * (0.6 if i > 6 else 1)), (-1, 0)) for k in range(n)])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            m.quad(a[k], b[k], b[j], a[j])
+    torus(m, (0, 0.257, 0), 0.176, 0.008, dark, 40, 6, M=M)
+    for s in (-1, 1):
+        pts = [M @ v3(x, 0.2, 0) + rot_y(0.3) @ v3(0, y, s * (0.101 + 0.02 * (y > 0.1))) for x, y in ((-0.075, 0.0), (-0.08, 0.06), (-0.06, 0.15), (0, 0.185), (0.06, 0.15), (0.08, 0.06), (0.075, 0.0))]
+        tube(m, pts, [0.0075] * 7, 7, [hexc('#8d5a34')] * 7, [(0, 0)] * 7)
+    cylinder(m, v3(-0.1, 0.24, 0.02), v3(0.07, 0.27, -0.03), 0.05, 0.05, 16, SKY)                              # rolled towel looking out
+    for k in range(3):
+        torus(m, v3(-0.1, 0.24, 0.02) + (v3(0.07, 0.27, -0.03) - v3(-0.1, 0.24, 0.02)) * (0.2 + 0.3 * k), 0.051, 0.003, CREAM, 18, 4, M=rot_y(0.29) @ rot_z(math.pi / 2 + 0.16))
+    bottle(m, v3(0.115, 0.1, 0.0), hexc('#7fc0b8'))
+    flip_flops(m, v3(0.34, 0.0, 0.16), CORAL, 0.25)
+    # hat laid down on its crown's side: a wide brim with a band
+    hat = rot_y(0.8) @ rot_x(0.12)
+    o = v3(0.06, 0.012, 0.42)
+    lathe(m, [(0.245, 0.0), (0.235, 0.012), (0.14, 0.018), (0.102, 0.022), (0.098, 0.08), (0.08, 0.115), (0.04, 0.128), (0.0008, 0.13)], 40, straw, at=tuple(o), M=hat, cols=[dark, straw, shade(straw, 0.95), shade(straw, 0.9), straw, shade(straw, 1.04), shade(straw, 1.05), straw])
+    lathe(m, [(0.1035, 0.02), (0.1025, 0.05)], 40, NAVY, at=tuple(o), M=hat)
+    shut_book(m, v3(-0.26, 0.012, 0.3), TEAL, 0.5)
+    out(emit, 'towelKit', solid=m)
+
+    m = MB()
+    lathe(m, [(0.062, 0.0), (0.066, 0.004), (0.088, 0.15), (0.095, 0.152), (0.096, 0.16), (0.09, 0.162), (0.084, 0.155), (0.062, 0.02), (0.0008, 0.02)], 28, CORAL, at=(0, 0, 0), M=rot_z(0.06), cols=[shade(CORAL, 0.9), CORAL, CORAL, shade(CORAL, 0.9), SUN, SUN, shade(CORAL, 0.8), SAND, SAND])
+    disc(m, v3(-0.004, 0.115, 0), 0.077, SAND, 24)
+    tube(m, [v3(0.0935 * math.cos(a), 0.157 + 0.09 * math.sin(a) * 0.35, 0.09 * math.sin(a)) for a in np.linspace(0, math.pi, 13)], [0.004] * 13, 6, [CREAM] * 13, [(0, 0)] * 13)
+    ring = [v3(0.21, 0.02, 0.1) + v3(math.cos(math.pi * k / 5 + 0.3), 0, math.sin(math.pi * k / 5 + 0.3)) * (0.066 if k % 2 == 0 else 0.03) for k in range(10)]
+    for k in range(10):                                         # star mould, open side up
+        a, b = ring[k], ring[(k + 1) % 10]
+        beam(m, a, b, 0.004, 0.036, hexc('#7fbf8a'))
+    cylinder(m, v3(0.24, 0.0, -0.12), v3(0.3, 0.2, -0.15), 0.008, 0.008, 9, SKY)                               # spade stuck in the sand
+    box(m, v3(0.306, 0.216, -0.153), (0.026, 0.0065, 0.0065), SKY, M=rot_y(0.5), ch=0.003)
+    for f in (0.003, -0.003):
+        sheet(m, lambda u, v, f=f: v3(0.24, 0.02, -0.12) + rot_y(0.5) @ v3((v - 0.5) * 0.085 * (1 - 0.35 * u * u), 0.02 - 0.09 * u, f + 0.012 * (2 * v - 1) ** 2), 5, 5, SKY, flip=f > 0)
+    M = rot_y(-0.7)
+    cylinder(m, v3(-0.24, 0.02, 0.05), v3(-0.24, 0.02, 0.05) + M @ v3(0, 0.02, 0.26), 0.0075, 0.0075, 8, SUN)    # rake
+    box(m, v3(-0.24, 0.019, 0.05), (0.05, 0.007, 0.006), SUN, M=M)
+    for k in range(5):
+        box(m, v3(-0.24, 0.006, 0.05) + M @ v3(-0.042 + 0.021 * k, 0, 0), (0.0035, 0.016, 0.0035), SUN, M=M, ch=0)
+    for x, z, s in ((0.05, 0.28, 1.0), (-0.13, 0.32, 0.92)):    # sand cakes turned out of the pail
+        lathe(m, [(0.093 * s, -0.01), (0.088 * s, 0.01), (0.068 * s, 0.13 * s), (0.062 * s, 0.137 * s), (0.0008, 0.138 * s)], 26, hexc('#c9b07c'), at=(x, 0, z), cols=[shade(SAND, 0.8), shade(SAND, 0.84), shade(SAND, 0.92), SAND, SAND])
+    out(emit, 'sandKit', solid=m)
 
 
 # ------------------------------------------------------------------ the painter's things
@@ -695,6 +861,9 @@ def build_gear(emit):
     ring_stand(emit)
     kite_rack(emit)
     shell_table(emit)
+    boat_rack(emit)
+    float_rack(emit)
+    beach_things(emit)
     painter(emit)
     reading(emit)
     besom(emit)

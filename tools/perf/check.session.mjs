@@ -30,7 +30,8 @@ export default async ({ run }) => {
     // 5. the quality ladder
     const L = g.ladder;
     check('ladder is ordered', L.length >= 6 && L.every((q, i) => i === 0 || (q.pixelRatio <= L[i - 1].pixelRatio && q.detail <= L[i - 1].detail && q.shadowMap <= L[i - 1].shadowMap)), JSON.stringify(L.map((q) => [q.pixelRatio, q.detail, q.shadowMap, q.shadowEvery])));
-    const fake = (fps) => { g.perf.since = performance.now() - 2100; g.perf.frames = Math.round(fps * 2.1); g.adapt(); };
+    let clock = performance.now(); g.time = Math.max(g.time, 60);      // (past the first seconds, when much is still loading)
+    const fake = (fps) => { g.pace.pause(); for (let t = 0; t <= 2050; t += 1000 / fps) g.adapt(clock += 1000 / fps); };
     g.adaptive = true; g.level = 0; g.applyQuality(L[0]);
     fake(45); const l1 = g.level; fake(20); const l2 = g.level;
     check('slow frames step down', l1 === 1 && l2 === 3, `${l1} ${l2}`);
@@ -39,8 +40,11 @@ export default async ({ run }) => {
     check('one step back up after two good spells', l3 === 2, String(l3));
     fake(60); fake(60); const l4 = g.level;
     check('a level that just failed is not retried at once', l4 === 2, String(l4));
-    g.perf.until = 0; fake(60); fake(60);
+    g.pace.until = 0; fake(60); fake(60);
     check('… but is later', g.level === 1, String(g.level));
+    g.level = 0; g.applyQuality(L[0]); g.pace.pause();
+    for (let i = 0; i < 300; i++) g.adapt(clock += i % 40 ? 16 : 400);
+    check('single stalls do not lower the level', g.level === 0, String(g.level));
     // 6. the lowest level draws
     g.level = L.length - 1; g.applyQuality(L[g.level]);
     g.renderEnabled = true; g.step(1 / 60); g.step(1 / 60);

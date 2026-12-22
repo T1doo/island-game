@@ -103,6 +103,8 @@ export interface Stop {
   do: ActId;
   /** too far to walk: they stay where they are until nobody looks, and are there the next time somebody does */
   far?: boolean;
+  /** the same, but whoever is standing there sees them come: they appear at one of these places that is out of sight, and walk from there */
+  ways?: readonly [number, number][];
   /** they do not stay put but go round these places one after the other, in straight lines, stopping for `halt` seconds at each to do what they do; `pace` in metres a second. With `rest`, only every so many places. */
   path?: [number, number][]; pace?: number; halt?: number; rest?: number;
 }

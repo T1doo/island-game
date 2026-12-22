@@ -11,6 +11,8 @@ export interface VillaSite {
   pad: number; floor: number;
   /** flattened rectangle [x0, z0, x1, z1] (local) and the width of the ring that blends into the hillside */
   flat: [number, number, number, number]; blend: number;
+  /** round places levelled as well: local [x, z, radius, height of the ground, width of the ring that blends out, radius of the paving] */
+  rounds?: [number, number, number, number, number, number][];
   /** footprints kept free of grass, local [x0, z0, x1, z1] */
   bare: number[][];
   /** sunk parts of the pad (pool basins): local [x0, z0, x1, z1, depth below the pad] */

@@ -298,7 +298,7 @@ export class Menu {
     const hours = row(time, '现在想看', '直接跳到一天里的某个时刻。');
     hours.parentElement!.classList.add('stack');
     const g = el('div', 'sky-picks');
-    for (const [h, text, cls] of [[6, '清晨', 'dawn'], [12, '正午', 'noon'], [17.6, '黄昏', 'dusk'], [22, '星空', 'night']] as [number, string, string][]) {
+    for (const [h, text, cls] of [[6, '清晨', 'dawn'], [12, '正午', 'noon'], [17.6, '黄昏', 'dusk'], [20.7, '星空', 'night']] as [number, string, string][]) {
       const b = el('button', `sky-pick ${cls}`, text);
       b.type = 'button';
       b.addEventListener('click', () => this.actions.setHour(h));
