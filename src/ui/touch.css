@@ -83,11 +83,8 @@ html.touch .prompt .key { font-size: 0; min-width: 30px; height: 30px; line-heig
 html.touch .prompt .key::before { content: '点'; font-size: 13px; }
 html.touch .notice { bottom: calc(var(--tc-b) + 96px); }
 html.touch .fps { right: auto; left: 50%; bottom: auto; top: 4px; transform: translateX(-50%); }
-html.touch .menu, html.touch .splash-inner { backdrop-filter: none; }
-html.touch .menu:not(.open) { pointer-events: none; }      /* a closing menu must not swallow the next tap */
-html.touch.menu-open #audio-ui { display: none; }          /* the sound button sits where the menu opens */
-html.touch .menu-foot-note { visibility: hidden; }
-html.touch .menu input[type='range'] { height: 28px; }
+html.touch .splash-inner { backdrop-filter: none; }
+html.touch.menu-open #audio-ui { display: none; }          /* the sound button sits where the menu and the map open */
 
 /* ---------- short screens: a phone held sideways ---------- */
 @media (max-height: 540px) {
@@ -99,26 +96,6 @@ html.touch .menu input[type='range'] { height: 28px; }
   #load-label { margin-top: 6px; font-size: 12px; min-height: 16px; }
   #start-btn { margin-top: 8px; padding: 10px 38px; font-size: 16px; }
   .splash-keys { margin-top: 10px; font-size: 11.5px; }
-
-  .menu { padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); }
-  .menu-panel { width: min(720px, 100%); max-height: 100%; border-radius: 18px; }
-  .menu.docked { padding-right: max(10px, env(safe-area-inset-right)); }
-  .menu.docked .menu-panel { width: min(52vw, 520px); }
-  .menu-head { display: flex; align-items: flex-end; gap: 16px; padding: 10px 18px 0; border-bottom: 2px solid rgba(23, 50, 61, 0.1); }
-  .menu-title { font-size: 17px; padding-bottom: 8px; white-space: nowrap; }
-  .menu-tabs { margin-top: 0; border-bottom: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
-  .menu-tab { padding: 7px 13px; font-size: 14px; white-space: nowrap; }
-  .menu-body { padding: 4px 18px 8px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .menu-row { padding: 9px 0; gap: 12px; }
-  .menu-row { flex-direction: row; align-items: center; }
-  .menu-label { font-size: 14px; }
-  .menu-note { font-size: 11.5px; margin-top: 1px; }
-  .menu input[type='range'] { width: 150px; }
-  .seg button { padding: 7px 10px; font-size: 13px; }
-  .menu-foot { padding: 7px 18px 9px; }
-  .menu-primary { padding: 8px 26px; font-size: 14.5px; }
-  .menu.docked .menu-title { display: none; }
-  .look-heading { margin: 10px 0 8px; }
 }
 
 /* ---------- "turn your phone" ---------- */

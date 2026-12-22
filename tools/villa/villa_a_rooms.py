@@ -99,7 +99,7 @@ def dining_kitchen(P):
     P('fruit_bowl', 1.75, 0.94, -4.6)
     P('books_stack', 2.6, 0.94, -4.45, 15)
     for x in (1.55, 2.25, 2.95, 3.65):
-        P('bar_stool', x, 0, -4.02, 180)
+        P('bar_stool', x, 0, -3.93, 180)
     for x in (1.7, 2.6, 3.5):
         P('pendant_dome', x, C0, -4.7)
     for x in (-0.5, 2.3, 5.2):

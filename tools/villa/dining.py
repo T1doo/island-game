@@ -12,9 +12,10 @@ from kit import item, variant
 
 
 # ================================================================ seating
-# The game's chair pose has the feet at its origin and the hips 0.32 m behind it, so a seat marker goes this far in
-# front of the middle of the seat: the hips then rest on the back half of the seat and the knees reach under the table.
-SIT = 0.24
+# Seat markers name the front edge of the seat at the height of its top (kit.K.seat); the sitter's knees end up 7.5 cm
+# past it. At a table that edge is taken a little further back than it is, so that the arms reach the plate and the
+# thighs still clear the table top: SIT is how far in front of the middle of the chair it lies.
+SIT = 0.165
 
 
 @item('cafe_chair')
@@ -28,7 +29,7 @@ def cafe_chair(k, wood='walnut', seat='rattan'):
     k.tube([(-0.19, 0.8, -0.22), (-0.13, 0.9, -0.24), (0, 0.93, -0.25), (0.13, 0.9, -0.24), (0.19, 0.8, -0.22)], 0.014, wood, seg=6)
     k.tube([(-0.17, 0.62, -0.2), (0, 0.63, -0.23), (0.17, 0.62, -0.2)], 0.011, wood, seg=5)
     k.tube([(0, 0.63, -0.23), (0, 0.93, -0.25)], 0.009, wood, seg=5)
-    k.seat('chair', 0, 0.02, SIT, 0)
+    k.seat('chair', 0, 0.5, SIT, 0)
     k.col(-0.21, 0, -0.24, 0.21, 0.62, 0.21)
 
 
@@ -49,7 +50,7 @@ def rest_chair(k, fabric='teal_fabric', wood='walnut'):
         rows.append([(math.sin(a) * 0.25, y, -0.2 - 0.07 * math.cos(a) - 0.03 * j) for a in (-1.0, -0.5, 0, 0.5, 1.0)])
     k.strip(rows, fabric)
     k.strip([r[::-1] for r in [[(p[0] * 1.04, p[1], p[2] - 0.025) for p in row] for row in rows]], wood)
-    k.seat('chair', 0, 0.02, SIT, 0)
+    k.seat('chair', 0, 0.5, SIT, 0)
     k.col(-0.23, 0, -0.27, 0.23, 0.62, 0.24)
 
 
@@ -69,7 +70,7 @@ def terrace_chair(k, wood='teak', cloth='linen_white'):
     k.box(-0.21, 0.44, -0.2, 0.21, 0.48, 0.2, cloth, r=0.015, seg=1)
     for yy in (0.6, 0.72, 0.82):
         k.box(-0.2, yy, -0.215, 0.2, yy + 0.07, -0.195, wood, flat=True)
-    k.seat('chair', 0, 0.02, SIT, 0)
+    k.seat('chair', 0, 0.5, SIT, 0)
     k.col(-0.23, 0, -0.22, 0.23, 0.62, 0.22)
 
 
@@ -87,7 +88,7 @@ def pub_stool(k, leather='leather_tan', metal='black_metal'):
     k.lathe([(0.17, 0.72), (0.19, 0.75), (0.185, 0.79), (0.1, 0.805), (0, 0.808)], leather, seg=12)
     with k.push(0, 0.79, -0.16, pitch=-6):
         k.box(-0.15, 0, -0.012, 0.15, 0.15, 0.012, leather, r=0.01, seg=1)
-    k.seat('chair', 0, 0.335, SIT + 0.05, 0)
+    k.seat('chair', 0, 0.82, SIT + 0.05, 0)
     k.col(-0.2, 0, -0.2, 0.2, 0.8, 0.2)
 
 
@@ -109,7 +110,7 @@ def booth(k, w=1.3, fabric='leather_tan', wood='walnut', seats=2):
         k.box(x0 + 0.006, 0.46, -d / 2 + 0.03, x0 + cw - 0.006, 1.16, -d / 2 + 0.13, fabric, r=0.035, seg=2)
     for i in range(seats):
         x = (i - (seats - 1) / 2) * (w / seats)
-        k.seat('chair', x, 0.01, SIT + 0.03, 0)
+        k.seat('chair', x, 0.49, SIT + 0.03, 0)
     k.col(-w / 2, 0, -d / 2 - 0.03, w / 2, 0.62, d / 2)
     k.col(-w / 2, 0, -d / 2 - 0.03, w / 2, 1.22, -d / 2 + 0.1)
 
@@ -136,7 +137,7 @@ def lobby_sofa(k, r=1.0, fabric='sand_fabric'):
         leaf_blade(k, (0, 0.86, 0), tip, L * 0.3, 'leaf' if i % 3 else 'leaf_dark', sag=L * 0.35, n=4, side=(-math.sin(a), 0, math.cos(a)))
     for i in range(6):
         a = i * math.pi / 3
-        k.seat('chair', math.sin(a) * (r - 0.34 + SIT), 0.0, math.cos(a) * (r - 0.34 + SIT), math.degrees(a))
+        k.seat('chair', math.sin(a) * (r - 0.34 + SIT), 0.48, math.cos(a) * (r - 0.34 + SIT), math.degrees(a))
     k.col(-r, 0, -r, r, 0.62, r)
 
 

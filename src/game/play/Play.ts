@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+import type { AudioSystem } from '../../audio';
+import type { GameAssets } from '../../core/Assets';
+import type { Input } from '../../core/Input';
+import type { Player } from '../../player/Player';
+import type { PlaySpots } from '../../world/Landmarks';
+import type { World } from '../../world/World';
+import type { Offer } from '../Interact';
+import { Balloon } from './Balloon';
+import { Boats } from './Boats';
+import { Fireworks } from './Fireworks';
+import { Fishing } from './Fishing';
+import { Huts } from './Huts';
+import { Instruments } from './Instruments';
+import { Models, Store, type PlayCtx, type Toy } from './kit';
+import { Sundries } from './Sundries';
+import { Swings } from './Swings';
+import { Synth } from './Synth';
+
+export interface PlayHost {
+  world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
+  notify: (text: string) => void; hour: () => number; camYaw: () => number; viewHeight: () => number;
+  /** false: records are kept for this visit only (the `fresh` test parameter) */
+  persist: boolean;
+}
+
+/**
+ * Everything on the island that can be played with: swings, rowing boats, fishing rods, the bell and the drums, the
+ * changing huts, fireworks, the balloon, and the small things at stalls and wells. One E-prompt provider and one
+ * overlay stand for all of them; `update` runs after the player has moved, so a ride can carry its rider.
+ */
+export class Play {
+  readonly group = new THREE.Group();
+  readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
+  readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
+  readonly store: Store;
+  private toys: Toy[];
+  private synth: Synth;
+
+  constructor(private host: PlayHost, spots: PlaySpots) {
+    this.synth = new Synth(host.audio);
+    this.store = new Store('island.play.v1', host.persist);
+    const ctx: PlayCtx = {
+      world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: new Models(host.assets), group: this.group,
+      camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
+    };
+    this.swings = new Swings(ctx, spots.swings);
+    this.boats = new Boats(ctx, spots.boats);
+    this.fishing = new Fishing(ctx, spots.fishing);
+    this.instruments = new Instruments(ctx, spots.bells, spots.drums);
+    this.huts = new Huts(ctx, spots.huts);
+    this.fireworks = new Fireworks(ctx, spots.fireworks);
+    this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards);
+    this.sundries.catchLine = () => this.fishing.summary();
+    this.balloon = spots.balloon ? new Balloon(ctx, spots.balloon) : null;
+    // the order is the order they are asked for an E prompt
+    this.toys = [this.swings, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries];
+    if (this.balloon) this.toys.unshift(this.balloon);
+  }
+
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing' or ''. */
+  get ride(): string {
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : '';
+  }
+
+  offer(player: Player, time: number): Offer | null {
+    for (const t of this.toys) {
+      const o = t.offer?.(player, time);
+      if (o) return o;
+    }
+    return null;
+  }
+
+  overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
+    for (const t of this.toys) t.overlay?.(offer, hint);
+  }
+
+  /** After Player.update: the rides place their rider. */
+  update(dt: number, time: number, input: Input | null): void {
+    const cam = this.host.camera.position;
+    this.synth.listen(cam.x, cam.y, cam.z, this.host.camYaw());
+    for (const t of this.toys) t.update(dt, time, input);
+  }
+}
