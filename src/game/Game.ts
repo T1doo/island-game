@@ -305,11 +305,12 @@ export class Game {
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
-    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances, this.cave.field);
     for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
+    this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
     this.interact.overlays.push((offer, hint) => {
       if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
