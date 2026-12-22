@@ -23,7 +23,7 @@ export type Anim =
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
-  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_taichi'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
@@ -84,7 +84,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: '
 const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
+const RESTART = new Set(['n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
