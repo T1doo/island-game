@@ -8,6 +8,7 @@ import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
+import { ORDERS, SERVED } from './common';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
@@ -18,6 +19,8 @@ import { Voices } from './Voices';
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
+  /** ring the bell somebody stands at (see Instruments.ringBy) */
+  ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
   mobile: boolean; hour: () => number; camYaw: () => number;
   /** lamp light (colour times strength) at a place in a building */
   lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
@@ -58,7 +61,7 @@ export class Islanders {
   private frame: NpcFrame;
   private time = 0;
   private hush = 6;
-  private chat: { what: Exchange; people: Npc[]; at: number; left: number } | null = null;
+  private chat: { what: Exchange; people: Npc[]; at: number; left: number; /** how long the next words may still be waited for */ patience: number } | null = null;
   /** when each exchange was last heard: the one that has rested longest comes next */
   private chatted = new Map<Exchange, number>();
   private beats = new Map<Npc, { t: number; n: number }>();
@@ -68,13 +71,14 @@ export class Islanders {
     const { world, models } = host;
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
-    this.voices = new Voices(host.audio);
+    this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
     this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
     this.order = [...this.all];
     for (const n of this.all) {
       this.group.add(n.character.root);
       n.seatTaken = (x, z) => host.player.state === 'pose' && Math.hypot(host.player.pos.x - x, host.player.pos.z - z) < 0.75;
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
+      n.onStep = (clip) => { if (clip === 'bellPullR') host.ring(n.pos, n.character, () => n.at('bellPullR')); };
     }
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z));
     this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
@@ -106,13 +110,13 @@ export class Islanders {
 
   /** Something was ordered at a table: the kitchen or the bar calls it out, and the waiter comes over with the tray. Returns how many seconds that takes. */
   ordered(at: THREE.Vector3, building: string, dishes: { name: string; kind: 'food' | 'drink' }[]): number {
-    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']], ['baker', 'food', ['%，刚出炉的！', '%一份，马上装盘。']], ['barista', 'drink', ['一杯%，稍等。', '%，这就做！']]] as const) {
+    for (const [role, { kind, lines }] of Object.entries(ORDERS)) {
       const n = this.colleague(building, role), d = dishes.find((x) => x.kind === kind);
-      if (n && d && !n.talking) this.call(n, pick([...lines]).replace('%', d.name), 3);
+      if (n && d && !n.talking) this.call(n, pick(lines).replace('%', d.name), 3);
     }
     const w = this.colleague(building, 'waiter');
     if (!w || w.talking || Math.abs(w.pos.y - at.y) > 2) return 0;
-    return w.bring(at, () => { this.call(w, pick(building === 'cafe' ? ['您点的来啦，请慢用！', '久等了，小心烫！', '齐啦，趁热喝！'] : ['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.met(w); });
+    return w.bring(at, () => { this.call(w, pick(SERVED[building] ?? SERVED.other), 3); this.met(w); });
   }
 
   /** The player's houses changed. */
@@ -149,10 +153,14 @@ export class Islanders {
   }
 
   say(n: Npc, text: string, seconds = 1.6 + text.length * 0.16): void { this.says.set(n, { text, left: seconds }); }
-  /** Say it aloud, too. */
-  call(n: Npc, text: string, seconds?: number, volume = 0.8): void { this.say(n, text, seconds); this.voices.say(n.def.id, text, this.mouth(n), volume); }
-  /** A line of the conversation with the player appears letter by letter. */
-  letter(n: Npc, line: string, i: number): void { this.voices.letter(n.def.id, line, i, n.headAt(V)); }
+  /** Say it aloud, too; the bubble stays for as long as that takes. */
+  call(n: Npc, text: string, seconds?: number, volume = 0.9): number {
+    const long = this.voices.say(n.def.id, text, this.mouth(n), volume);
+    this.say(n, text, long ? Math.max(long + 0.5, seconds ?? 0) : seconds);
+    return long;
+  }
+  /** A page of the conversation with the player. Returns how long it takes, 0 if it is only written. */
+  speak(n: Npc, line: string): number { return this.voices.say(n.def.id, line, this.mouth(n), 1, 0.45); }
   private mouth(n: Npc): () => THREE.Vector3 { return () => n.headAt(V); }
   hushAll(): void { this.says.clear(); this.endChat(); this.voices.hush(); }
 
@@ -272,7 +280,8 @@ export class Islanders {
     }
     if (!best) return false;
     this.chatted.set(best.what, this.time);
-    this.chat = { ...best, at: -1, left: 0 };
+    this.chat = { ...best, at: -1, left: 0, patience: 2 };
+    for (const l of best.what.lines) this.voices.prepare(best.what.who[l.by], l.text);
     return true;
   }
 
@@ -281,13 +290,16 @@ export class Islanders {
     if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
     c.left -= dt;
     if (c.left > 0) return;
+    const to = c.what.lines[c.at + 1];
+    if (to && (c.patience -= dt) > 0 && !this.voices.atHand(c.what.who[to.by], to.text)) return;
     if (++c.at >= c.what.lines.length) { this.endChat(); return; }
     const { by, text: raw } = c.what.lines[c.at], n = c.people[by], text = strip(raw), mark = /^\[([^\]])\]/.exec(raw)?.[1];
     // who is meant: the one who spoke before, or whoever answers
     const other = c.people[c.what.lines[c.at - 1]?.by ?? c.what.lines[c.at + 1]?.by ?? (by ? 0 : 1)];
-    // long enough to be read twice at an easy pace
-    c.left = 1.5 + text.length * 0.19;
-    this.call(n, text, c.left + 0.1, 0.62);
+    // as long as it takes to say, with a breath before the answer; if it is only written, long enough to be read twice
+    const long = this.call(n, text, 1.6 + text.length * 0.19, 0.8);
+    c.left = long ? long + 0.35 : 1.5 + text.length * 0.19;
+    c.patience = 1;
     if (mark) n.gesticulate(mark);
     for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }

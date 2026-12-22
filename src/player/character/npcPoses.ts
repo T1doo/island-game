@@ -307,6 +307,122 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   });
   clip('n_staff', [[0, staff(0, 0)], [2.2, staff(1, 0.05)], [4.4, staff(0, 0.35)], [6.2, staff(1, 0.3)], [8, staff(0, -0.25)], [9.6, staff(1, -0.2)], [11, staff(0, 0)]]);
 
+  // ------------------------------------------------------------------ the little things of the day
+  // a long stretch: fingers laced over the head, up on the toes, over to one side and to the other
+  const reachUp = (k: number, side = 0): Body => ({
+    hips: { dy: 0.035 * k, z: 0.03 * k, x: 0.03 * side }, l: { x: 0.03, heel: 0.35 * k }, r: { x: -0.03, heel: 0.35 * k }, spine: [-0.12 * k, 0, -0.3 * side], head: [-0.22 * k, 0, -0.1 * side],
+    L: { at: chest({ hips: { dy: 0.035 * k, z: 0.03 * k, x: 0.03 * side }, spine: [-0.12 * k, 0, -0.3 * side] }, [0.075, H + 0.36 + 0.62 * k, 0.26 - 0.2 * k]), bend: [1, -0.1 + 0.4 * k, -0.1], end: [-0.8, 0.35 * k, 0.1], palm: [0, 0.75 * k + 0.05, -1 + k], grip: 0.35 },
+    R: { at: chest({ hips: { dy: 0.035 * k, z: 0.03 * k, x: 0.03 * side }, spine: [-0.12 * k, 0, -0.3 * side] }, [-0.075, H + 0.36 + 0.62 * k, 0.26 - 0.2 * k]), bend: [-1, -0.1 + 0.4 * k, -0.1], end: [0.8, 0.35 * k, 0.1], palm: [0, 0.75 * k + 0.05, -1 + k], grip: 0.35 },
+  });
+  clip('n_stretch', [[0, {}], [0.8, reachUp(0)], [1.8, reachUp(1)], [2.7, reachUp(1.02)], [3.6, reachUp(0.92, 1)], [4.4, reachUp(0.92, 0.95)], [5.5, reachUp(0.92, -1)], [6.3, reachUp(0.92, -0.95)], [7.1, reachUp(0.6)], [8.2, {}]]);
+  // a yawn behind the hand, the other arm going out with it
+  const yawn = (k: number, open: number): Body => ({
+    hips: { roll: 0.02, z: 0.015 * k }, spine: [0.02 - 0.12 * k, 0.05 * k, 0], head: [0.03 - 0.22 * k, -0.04 * k, 0.08 * k],
+    R: { at: chest({ hips: { roll: 0.02, z: 0.015 * k }, spine: [0.02 - 0.12 * k, 0.05 * k, 0] }, [-0.075, H + 0.42 + 0.13 * k, 0.24 - 0.03 * k]), bend: [-0.7, -0.9, 0.1], end: [0.62, 0.72, -0.12], palm: [0.25, 0.1, -1], grip: 0.16 },
+    L: { at: [0.24 + 0.3 * open, H + 0.1 + 0.44 * open, 0.08 - 0.12 * open], bend: [0.6, -0.8, -0.5], end: [0.25 + 0.5 * open, -0.5 + 1.2 * open, 0.15], palm: [-0.4, 0, 0.9], grip: 0.75 },
+  });
+  clip('n_yawn', [[0, {}], [0.7, yawn(0.4, 0)], [1.5, yawn(1, 0.6)], [2.4, yawn(1.05, 1)], [3.2, yawn(0.6, 0.5)], [4.2, {}]]);
+  // the back of the hand across the brow, then shaken dry
+  const brow = (x: number, k: number): Body => ({
+    hips: { roll: -0.03, x: -0.02 }, spine: [-0.03 * k, 0.04, 0.03], head: [-0.06 * k, -0.1 * x * 6 * k, -0.04],
+    R: { at: chest({ hips: { roll: -0.03, x: -0.02 }, spine: [-0.03 * k, 0.04, 0.03] }, [-0.13 + x, H + 0.68, 0.2]), bend: [-0.95, -0.35, 0.25], end: [0.86, 0.12, 0.12], palm: [0.05, 0.1, 1], grip: 0.35 },
+    L: { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
+  });
+  const flick = (k: number): Body => ({ hips: { roll: -0.03, x: -0.02 }, spine: [0.03, -0.05, 0.02], head: [0.1, -0.12, 0], R: { at: [-0.3 - 0.03 * k, H + 0.08 - 0.05 * k, 0.26], bend: [-0.8, -0.6, -0.4], end: [-0.15, -0.35 - 0.5 * k, 0.8], palm: [0.3, -0.8, 0], grip: 0.1 + 0.3 * k }, L: brow(0, 0).L });
+  clip('n_wipe', [[0, {}], [0.7, brow(0.06, 1)], [1.5, brow(-0.05, 1)], [1.9, brow(-0.07, 0.8)], [2.4, flick(0)], [2.55, flick(1)], [2.75, flick(0)], [2.9, flick(1)], [3.1, flick(0.2)], [3.9, {}]]);
+  // hands in the small of the back, bent backwards: the end of a long stoop
+  const back = (k: number, turn = 0): Body => ({
+    hips: { z: 0.07 * k, pitch: -0.05 * k }, l: { x: 0.03 }, r: { x: -0.03 }, spine: [0.1 - 0.34 * k, turn, 0], head: [0.04 - 0.16 * k, turn * 0.6, 0],
+    L: { at: [0.13, H + 0.1, -0.1 + 0.05 * k], bend: [0.95, 0, -0.5], end: [-0.55, -0.75, -0.15], palm: [-0.3, 0, 1], grip: 0.2 }, R: { at: [-0.13, H + 0.1, -0.1 + 0.05 * k], bend: [-0.95, 0, -0.5], end: [0.55, -0.75, -0.15], palm: [0.3, 0, 1], grip: 0.2 },
+  });
+  clip('n_back', [[0, {}], [0.8, back(0)], [1.8, back(1)], [2.8, back(1.03)], [3.6, back(0.2)], [4.4, back(0.1, 0.4)], [5.2, back(0.1, -0.4)], [6.2, {}]]);
+  // bending down to a flower, drawing it close with two fingers, coming up content
+  const smell = (k: number, near: number): Body => {
+    const hips: Hips = { pitch: 0.42 * k, z: -0.17 * k, dy: -0.07 * k }, spine: V3 = [0.62 * k, 0.05 * k, 0];
+    return {
+      hips, l: { x: 0.02, z: 0.09 * k }, r: { x: -0.02, z: -0.08 * k, heel: 0.2 * k }, spine, head: [0.02 - 0.2 * k + 0.16 * near, -0.05, 0.1 * near],
+      R: { at: [-0.13 + 0.03 * near, H + 0.02 - 0.09 * k, 0.28 + 0.3 * k - 0.03 * near], bend: [-0.85, -0.45, -0.3], end: [0.35, 0.1, 0.9], palm: [0.55, 0.75, 0], grip: 0.4 },
+      L: { at: [0.13, H - 0.1 - 0.16 * k, 0.12 + 0.12 * k], bend: [0.9, 0.1, -0.5], end: [-0.2, -0.75, 0.4], palm: [0, -0.4, -1], grip: 0.15 },
+    };
+  };
+  clip('n_smell', [[0, {}], [1.2, smell(1, 0)], [1.9, smell(1, 1)], [3.6, smell(1.02, 1)], [4.5, smell(0.8, 0.3)], [5.5, { spine: [-0.03, 0, 0], head: [-0.12, 0.05, 0.06], R: heart(0.6).R }], [6.7, { spine: [-0.03, 0, 0], head: [-0.1, -0.03, 0.05], R: heart(1).R }], [7.6, {}]]);
+  // driving a nail into a board at chest height: two to set it, three to send it home, then a tug to see whether it holds
+  const nail = (k: number, look = 0): Body => ({
+    hips: { dy: -0.02, yaw: -0.1 - 0.08 * k }, l: { z: 0.1, x: 0.03 }, r: { z: -0.1, x: -0.04, out: 0.25 }, spine: [0.05 - 0.04 * k, -0.08 - 0.2 * k, 0], head: [0.03, 0.14 + 0.18 * k + look, 0.04],
+    R: { at: [-0.1 - 0.1 * k, H + 0.3 + 0.26 * k, 0.35 - 0.2 * k], bend: [-0.9, -0.6, -0.2], end: [0.1 - 0.05 * k, 0.05 + 1.3 * k, 1 - 0.75 * k], palm: [1, 0, 0.1], grip: 0.95 },
+    L: { at: [0.1, H + 0.36, 0.4], bend: [0.8, -0.7, -0.1], end: [-0.55, 0.3, 0.75], palm: [-0.4, -0.5, -0.7], grip: 0.55 },
+  });
+  const tug = (k: number): Body => ({
+    hips: { dy: -0.02, z: -0.06 * k }, l: { z: 0.1, x: 0.03 }, r: { z: -0.1, x: -0.04, out: 0.25 }, spine: [0.08 - 0.1 * k, 0, 0], head: [0.05, 0, 0.05],
+    R: { at: [-0.26, H + 0.0, 0.14], bend: [-0.8, -0.5, -0.5], end: [0.0, -0.6, 0.7], palm: [1, 0, 0], grip: 0.95 }, L: { at: [0.06, H + 0.38, 0.47 - 0.03 * k], bend: [0.8, -0.7, -0.1], end: [-0.3, 0.35, 0.85], palm: [-0.2, -0.8, -0.4], grip: 0.75 },
+  });
+  clip('n_hammer', [[0, nail(0)], [0.35, nail(0.3)], [0.55, nail(0)], [0.9, nail(0.3)], [1.1, nail(0)], [1.6, nail(1)], [1.82, nail(-0.02)], [2.3, nail(1)], [2.52, nail(-0.02)], [3.0, nail(1.05)], [3.22, nail(-0.02)], [3.9, tug(0)], [4.15, tug(1)], [4.4, tug(0)], [4.65, tug(1)], [5.0, tug(0.2)], [5.8, nail(0)]], { flow: false });
+  // knee bends with the arms held out
+  const bendKnee = (k: number): Body => ({
+    hips: { dy: -0.36 * k, z: -0.15 * k, pitch: 0.18 * k }, l: { x: 0.08, out: 0.25, knee: [0.35, 0, 1] }, r: { x: -0.08, out: 0.25, knee: [-0.35, 0, 1] }, spine: [0.12 * k, 0, 0], head: [-0.14 * k, 0, 0],
+    L: { at: [0.17, H + 0.05 + 0.18 * k, 0.12 + 0.34 * k], bend: [0.7, -0.8, -0.2], end: [-0.05, 0.05 - 0.6 * (1 - k), 1], palm: [0, -1, 0], grip: 0.08 }, R: { at: [-0.17, H + 0.05 + 0.18 * k, 0.12 + 0.34 * k], bend: [-0.7, -0.8, -0.2], end: [0.05, 0.05 - 0.6 * (1 - k), 1], palm: [0, -1, 0], grip: 0.08 },
+  });
+  clip('n_squats', [[0, bendKnee(0)], [0.85, bendKnee(1)], [1.05, bendKnee(1)], [1.75, bendKnee(0)], [2.0, bendKnee(0)]]);
+  // loosening the shoulders: the arms swing round the body from side to side
+  const swing = (s: number): Body => ({
+    hips: { yaw: 0.3 * s, x: 0.04 * s, dy: -0.015 }, l: { x: 0.08, heel: s < 0 ? 0.25 : 0 }, r: { x: -0.08, heel: s > 0 ? 0.25 : 0 }, spine: [0.02, 0.55 * s, 0], head: [0, 0.25 * s, 0],
+    armL: { upper: [0.55 - 0.25 * s, -0.85, 0.2 * s - 0.15], lower: [0.35 - 0.75 * s, -0.45, 0.35 + 0.25 * s], grip: 0.25 }, armR: { upper: [-0.55 - 0.25 * s, -0.85, -0.2 * s - 0.15], lower: [-0.35 - 0.75 * s, -0.45, 0.35 - 0.25 * s], grip: 0.25 },
+  });
+  clip('n_swing', [[0, swing(0)], [0.4, swing(1)], [0.8, swing(0)], [1.2, swing(-1)], [1.6, swing(0)]]);
+  // the painter steps back, measures the lagoon against the brush with one eye shut, and thinks about it
+  const measure = (k: number, up: number, tilt = 0): Body => ({
+    hips: { z: -0.05 * k, roll: 0.02 }, l: { x: 0.02, z: 0.06 }, r: { x: -0.03, z: -0.12 * k, out: 0.2 }, spine: [-0.05 * k, -0.06 * k, 0], head: [-0.02, 0.04, 0.12 * tilt],
+    L: { at: [0.23, H + 0.13, 0.21], bend: [0.7, -0.8, -0.3], end: [-0.4, 0.05, 0.95], palm: [0.05, 1, -0.05], grip: 0.35 },
+    R: { at: [-0.2 + 0.12 * k, H + 0.15 + (0.42 + up) * k, 0.22 + 0.3 * k], bend: [-0.75, -0.8, 0], end: [0.12, 0.2, 0.95], palm: [0.95, 0, -0.1], grip: 0.72 },
+  });
+  clip('n_measure', [[0, measure(0, 0)], [0.9, measure(1, 0)], [1.7, measure(1, 0.05, 1)], [2.6, measure(1, -0.06, 1)], [3.4, measure(1, 0.03, -0.5)], [4.4, measure(0.15, 0, 1)], [5.6, measure(0.1, 0, -0.8)], [6.6, measure(0, 0)]]);
+  // a cloth round and round over the counter
+  const mop = (a: number, x: number): Body => ({
+    hips: { z: -0.06, pitch: 0.12, x: 0.04 * x }, l: { z: 0.02 }, r: { z: -0.08 }, spine: [0.24, -0.12 + 0.25 * x, 0], head: [0.2, 0.1 * x, 0],
+    L: { at: [0.3, COUNTER, 0.29], bend: [0.8, -0.1, -0.6], end: [-0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 },
+    R: { at: [-0.14 + 0.2 * x + 0.075 * Math.cos(a), COUNTER + 0.035, 0.37 + 0.055 * Math.sin(a)], bend: [-0.9, -0.15, -0.5], end: [0.25, -0.25, 0.9], palm: [0, -1, -0.1], grip: 0.3 },
+  });
+  clip('n_mop', Array.from({ length: 17 }, (_, i): [number, Body] => [i * 0.24, mop(i * Math.PI / 2, -Math.sin((i / 16) * Math.PI * 2))]));
+  // dancing on the spot behind a counter: hips and shoulders, hands at the chest
+  const groove = (s: number, d: number, up: number): Body => ({
+    hips: { x: 0.055 * s, roll: 0.07 * s, dy: -0.03 - 0.02 * d, yaw: -0.08 * s }, l: { x: 0.03, heel: s < 0 ? 0.3 : 0 }, r: { x: -0.03, heel: s > 0 ? 0.3 : 0 }, spine: [0.02, 0.14 * s, -0.09 * s], head: [0.05 * d - 0.02, -0.08 * s, -0.09 * s],
+    L: { at: [0.2 + 0.03 * s, H + 0.3 + 0.05 * d + up * (s > 0 ? 0.24 : 0.02), 0.22], bend: [0.9, -0.7, -0.1], end: [-0.3, 0.75, 0.35], palm: [-0.7, 0, 0.3], grip: 0.75 }, R: { at: [-0.2 + 0.03 * s, H + 0.3 + 0.05 * d + up * (s < 0 ? 0.24 : 0.02), 0.22], bend: [-0.9, -0.7, -0.1], end: [0.3, 0.75, 0.35], palm: [0.7, 0, 0.3], grip: 0.75 },
+  });
+  clip('n_groove', Array.from({ length: 17 }, (_, i): [number, Body] => [i * 0.24, groove([0, 1, 0, -1][i % 4], i % 2 ? 1 : 0, i >= 8 && i < 16 ? 1 : 0)]));
+  // rehearsing the great question with nobody there: a deep breath, down on one knee, the little box held out... no, not like that
+  const knee = (k: number): Pick<Body, 'hips' | 'l' | 'r'> => ({ hips: { y: H - (H - 0.53) * k, z: -0.07 * k, pitch: 0.02 * k }, l: { x: 0.03, z: 0.3 * k }, r: { x: -0.02, z: -0.36 * k, y: 0.05 * k, heel: 1.15 * k, knee: [0, 0, 1] } });
+  const box = (b: Pick<Body, 'hips' | 'l' | 'r' | 'spine' | 'head'>, out: number, plea: number): Body => ({
+    ...b,
+    L: { at: chest(b, [0.09 - 0.05 * out, H + 0.16 + 0.16 * out, 0.27 + 0.2 * out]), bend: [0.7, -0.9, -0.2], end: [-0.22, 0.05, 1], palm: [0, 1, 0], grip: 0.14 },
+    R: plea > 0 ? { at: chest(b, [0.0 - 0.1 * (1 - plea), H + 0.34, 0.19]), end: [0.92, 0.3, 0.12], palm: [0, 0, -1], grip: 0.08 } : { at: chest(b, [-0.05, H + 0.21 + 0.1 * out, 0.27 + 0.14 * out]), bend: [-0.7, -0.9, -0.2], end: [0.45, 0.05, 0.9], palm: [0.3, 0.8, 0], grip: 0.3 },
+  });
+  clip('n_propose', [
+    [0, box({ spine: [0.05, 0, 0], head: [0.3, 0.08, 0] }, 0, 0)], [1.4, box({ spine: [0.06, 0, 0], head: [0.33, 0.08, 0.03] }, 0, 0)], [2.3, box({ spine: [-0.07, 0, 0], head: [-0.12, 0, 0] }, 0, 0)],
+    [3.4, box({ ...knee(1), spine: [0.04, 0, 0], head: [-0.05, 0, 0] }, 0.2, 0)], [4.2, box({ ...knee(1), spine: [0.08, 0, 0], head: [-0.22, 0, 0] }, 1, 0)], [5.2, box({ ...knee(1), spine: [0.09, 0, 0.02], head: [-0.24, 0, 0.08] }, 1, 1)],
+    [6.6, box({ ...knee(1), spine: [0.1, 0, 0.02], head: [-0.22, 0, 0.1] }, 1.02, 1)], [7.5, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.42, 0, 0] }, 0.1, 0)], [8.0, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.4, 0.28, 0] }, 0.1, 0)],
+    [8.4, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.4, -0.28, 0] }, 0.1, 0)], [8.8, box({ ...knee(1), spine: [0.18, 0, 0], head: [0.36, 0.15, 0] }, 0.1, 0)], [10, box({ spine: [0.08, 0, 0], head: [0.3, 0.05, 0] }, 0, 0)], [11.2, box({ spine: [0.05, 0, 0], head: [0.3, 0.08, 0] }, 0, 0)],
+  ]);
+  // a basket held out for others to help themselves
+  const treat = (k: number, look: number): Body => ({
+    hips: { pitch: 0.1 * k, z: -0.04 * k }, l: { z: 0.05 }, r: { z: -0.06 }, spine: [0.16 * k, 0.12 * k, 0], head: [0.12 + 0.05 * k, look, 0.05],
+    R: { at: [-0.2 + 0.1 * k, H + 0.02 + 0.14 * k, 0.24 + 0.16 * k], bend: [-0.8, -0.6, -0.4], end: [0.25, -0.25, 0.9], palm: [0.95, 0, 0.2], grip: 0.95 },
+    L: palmUp(1, 0.16 + 0.08 * k, 0.12 + 0.1 * k, 0.24 + 0.12 * k),
+  });
+  clip('n_treat', [[0, treat(0, 0)], [0.9, treat(1, 0.18)], [2.4, treat(1.02, 0.2)], [3.3, treat(0.8, -0.2)], [4.6, treat(1, -0.22)], [5.6, treat(0.1, 0)], [6.8, treat(0, 0)]]);
+  // looking up at something high, a hand over the eyes, the other pointing out what there is to do
+  const upward = (yaw: number, k: number): Body => ({
+    hips: { z: 0.03 }, spine: [-0.16, yaw * 0.4, 0], head: [-0.38, yaw * 0.6, 0.04],
+    R: { at: [-0.13 + yaw * 0.12, H + 0.72, 0.13], bend: [-0.8, -0.35, 0.25], end: [0.88, 0.3, 0.2], palm: [0, -0.7, -0.5], grip: 0.05 },
+    L: k > 0 ? { at: [0.27, H + 0.5 + 0.12 * k, 0.4], bend: [0.6, -0.9, 0], end: [0.1, 0.65, 0.75], palm: [-0.7, -0.5, 0.3], grip: 0.9, point: true } : { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
+  });
+  clip('n_lookUp', [[0, upward(0, 0)], [1.8, upward(0.3, 0)], [2.8, upward(0.25, 0.6)], [3.6, upward(0.2, 1)], [4.6, upward(0.1, 0.7)], [5.8, upward(-0.3, 0)], [7.4, upward(-0.2, 0)], [8.6, upward(0, 0)]]);
+  // brushing the sand off the hands
+  const dust = (k: number): Body => ({
+    spine: [0.08, 0, 0], head: [0.2, 0, 0],
+    L: { at: [0.05, H + 0.2 - 0.03 * k, 0.29 + 0.02 * k], bend: [0.85, -0.5, -0.2], end: [-0.5, 0.15, 0.85], palm: [-0.8, 0, -0.45], grip: 0.05 }, R: { at: [-0.05, H + 0.2 + 0.03 * k, 0.29 - 0.02 * k], bend: [-0.85, -0.5, -0.2], end: [0.5, 0.15, 0.85], palm: [0.8, 0, -0.45], grip: 0.05 },
+  });
+  clip('n_dust', [[0, {}], [0.5, dust(1)], [0.72, dust(-1)], [0.94, dust(1)], [1.16, dust(-1)], [1.38, dust(1)], [1.6, dust(-0.6)], [2.3, {}]]);
+
   // ------------------------------------------------------------------ tai chi: one slow round, the feet planted, the weight going from leg to leg
   {
     const open = (s: number, at: V3, end: V3, palm: V3): Hand => ({ at: [at[0] * s, H + at[1], at[2]], bend: [0.75 * s, -0.75, -0.15], end: [end[0] * s, end[1], end[2]], palm: [palm[0] * s, palm[1], palm[2]], grip: 0.08 });

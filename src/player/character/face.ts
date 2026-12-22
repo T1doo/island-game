@@ -286,11 +286,17 @@ const TRACKS: Record<string, Track> = {
   fishStrike: [[0, { brow: 0.8 }], [0.45, { brow: -0.2, jaw: 0.15 }]],
   fishShow: [[0, { jaw: 0.2 }], [0.9, { smile: 0.6, brow: 0.6 }], [1.4, { smile: 1, jaw: 0.12, brow: 0.5 }], [3.2, { smile: 0.9 }]],
   fishMiss: [[0, { brow: 0.7, jaw: 0.25 }], [0.6, { smile: -0.5, blink: 0.35, brow: 0.5 }], [1.7, {}]],
+  n_yawn: [[0, {}], [0.8, { jaw: 0.3, brow: 0.3 }], [1.6, { jaw: 0.95, blink: 1, brow: 0.7 }], [2.6, { jaw: 0.9, blink: 1, brow: 0.6 }], [3.2, { jaw: 0.1, blink: 0.5 }], [3.8, {}]],
+  n_stretch: [[0, {}], [1.6, { blink: 0.9, brow: 0.4 }], [6.4, { blink: 0.9, smile: 0.5 }], [7.4, { smile: 0.6 }]],
+  n_smell: [[0, {}], [1.9, { blink: 1, smile: 0.35 }], [3.6, { blink: 1, smile: 0.7 }], [4.4, { smile: 0.8 }], [7.6, { smile: 0.4 }]],
+  n_hammer: [[0, { brow: -0.3 }], [3.3, { brow: -0.5 }], [4.0, { brow: 0.2 }], [5.2, { smile: 0.4 }]],
+  n_propose: [[0, { brow: 0.3 }], [2.0, { blink: 0.8, pucker: 0.4 }], [2.8, { brow: 0.4 }], [4.0, { smile: 0.8, brow: 0.6, talk: 1 }], [6.6, { smile: 0.9, brow: 0.7, talk: 1 }], [7.3, { smile: -0.4, blink: 0.9, brow: 0.6 }], [8.9, { smile: -0.3, blink: 0.5, brow: 0.5 }], [10.4, { brow: 0.2 }]],
   jump: [[0, { brow: 0.3 }]], fall: [[0, { brow: 0.6 }], [0.6, { brow: 1, jaw: 0.3 }]],
 };
 /** Lasting moods while a state goes on. */
 const STATE: Record<string, Mood> = {
   run: { jaw: 0.12 }, dance: { smile: 0.85, brow: 0.3 }, cheer: { smile: 1, jaw: 0.3, brow: 0.6 }, wave: { smile: 0.8, brow: 0.4 }, talk: { talk: 1 }, yes: { smile: 0.5 }, no: { brow: 0.4 },
+  n_treat: { smile: 0.8, brow: 0.3 }, n_groove: { smile: 0.8 }, n_wipe: { blink: 0.4, brow: 0.3 }, n_measure: { brow: -0.4 },
   lie: { blink: 1, smile: 0.35 }, lounge: { blink: 1, smile: 0.35 }, sit: { smile: 0.25 }, glide: { smile: 0.4 }, glideOpen: { brow: 0.7, jaw: 0.2 }, glideDive: { brow: -0.2, smile: 0.5, jaw: 0.1 }, bar: { smile: 0.9, jaw: 0.4, brow: 0.5 },
   fishFight: { brow: -0.5, smile: 0.2, jaw: 0.08 }, wall: { brow: -0.25 }, climb: { brow: -0.2 }, surf: { smile: 0.4 }, surfAir: { smile: 0.8, jaw: 0.3 }, swim: { pucker: 0.25 }, crawl: { jaw: 0.08 }, flutter: { pucker: 0.3 }, fly: { smile: 0.4 }, zip: { brow: 0.6, jaw: 0.25 },
 };
