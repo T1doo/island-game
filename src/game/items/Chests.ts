@@ -156,7 +156,7 @@ const CHESTS: ChestDef[] = [
   { id: 'towerTop', place: '瞭望塔的塔顶', loot: [['keepSpyglass', 1], ['coin', 20]],
     at: (w) => onFloor(w, 152.8, -216.05, 128, -0.85) },
   { id: 'treeHouse', place: '林中树屋的小屋里', loot: [['piton', 6], ['coin', 20]],
-    at: (w) => onFloor(w, 334.6, 34.78, 23.5, 0.25) },
+    at: (w) => onFloor(w, 334.53, 33.85, 23.5, Math.PI / 2) },
   { id: 'wreck', place: '沉船湾老商船的甲板上', loot: [['keepLog', 1], ['coin', 25]],
     at: (w) => onFloor(w, -295.5, -383.8, 3, 0.6) },
   { id: 'windmill', place: '风车小丘的磨坊脚下', loot: [['keepBell', 1], ['coin', 15]],
