@@ -176,7 +176,7 @@ export class FirstPerson {
     if (work || (p.touch.looking && p.touch.glance)) {
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; this.glanced.set(0, 0); }
       const to = V.copy(work ? this.workAt : p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * (work ? 5 : 9));
-      if (flat > 0.08 && !this.free) { const a = beyond(wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw), 0.4) * k; rig.yaw += a; this.glanced.x += a; }
+      if (flat > 0.08) { const a = beyond(wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw), 0.4) * k; rig.yaw += a; if (!free) this.glanced.x += a; }      // (on foot the body turns to it too, and stays)
       const a = beyond(clamp(Math.atan2(-to.y, flat), -0.8, 1.1) - rig.pitch, work ? 0.14 : 0.3) * k;
       rig.pitch += a; this.glanced.y += a; this.guide = null;
     } else if (this.glanced.lengthSq() > 1e-6) {      // and back to where they were

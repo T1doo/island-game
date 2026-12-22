@@ -32,8 +32,8 @@ export interface ClimbLine {
 export interface NorthSpots {
   lines: ClimbLine[];
   zip: ZipSpot;
-  /** `belly`: how far the middle of the cables hangs out from the straight line between the stations */
-  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; belly: number };
+  /** `belly`: how far the middle of the cables hangs out from the straight line between the stations; the cords end where a hand pulls the bell */
+  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; lowCord: THREE.Vector3; highCord: THREE.Vector3; belly: number };
 }
 
 /** The sea is to the north: outwards from the rock is -z everywhere on this coast. */
@@ -369,7 +369,7 @@ export class NorthFace {
       const py = low.y + (high.y - low.y) * t, pz = low.z + (high.z - low.z) * t, need = pz + 1.25 - Math.min(this.brow(x, py - 0.2, 1), this.brow(x, py + 1.2, 1));
       if (need > 0) belly = Math.max(belly, need / (4 * t * (1 - t)));
     }
-    return { low, high, lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8), belly };
+    return { low, high, lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8), lowCord: V(x + 0.8, ly + 1.36, lz - 0.05), highCord: V(x + 0.8, y + 1.36, z0 + 2.0), belly };
   }
 
   // ------------------------------------------------------------------ the lines of holds
@@ -777,6 +777,15 @@ export class NorthFace {
       for (const s of [-0.42, 0.42]) {
         for (let i = 0; i < 24; i++) t.rope(at(i / 24, s), at((i + 1) / 24, s), 0, 0.018, [0.16, 0.16, 0.17]);
         t.rope(at(0, s), V(x + s, ly - 0.5, lift.low.z), 0, 0.018, [0.16, 0.16, 0.17]); t.rope(at(1, s), V(x + s, y + 3.62, z0 - 0.95), 0, 0.018, [0.16, 0.16, 0.17]);
+      }
+      // a little brass bell on an arm of the front post at either station, its cord ending in a wooden grip
+      for (const [c, post] of [[lift.lowCord, x + 1.72], [lift.highCord, x + 1.8]] as const) {
+        const arm = c.y + 1.12;
+        t.pole(V(post, arm, c.z), V(c.x - 0.1, arm, c.z), 0.03);
+        t.pole(V(post, arm - 0.34, c.z), V(c.x + 0.34, arm, c.z), 0.022);
+        for (const [a, b, r] of [[0.05, 0.1, 0.02], [0.1, 0.14, 0.045], [0.14, 0.2, 0.058], [0.2, 0.225, 0.074]]) t.rope(V(c.x, arm - a, c.z), V(c.x, arm - b, c.z), 0, r, [0.78, 0.56, 0.2]);
+        t.rope(V(c.x, arm - 0.2, c.z), c, 0, 0.009);
+        t.pole(V(c.x, c.y + 0.06, c.z), V(c.x, c.y - 0.06, c.z), 0.018);
       }
       t.finish(kit, dressing, 900);
     }

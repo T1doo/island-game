@@ -37,7 +37,7 @@ export class Basket implements Toy {
       const s = top ? this.spot.highStep : this.spot.lowStep;
       if (Math.hypot(p.x - s.x, p.z - s.z) > 1.7 || Math.abs(p.y - s.y) > 1.1) continue;
       if (Math.abs(this.at - top) < 0.004 && this.speed === 0) return { text: top ? '坐吊篮下到海滩' : '坐吊篮上崖顶', act: () => this.board(1 - top) };
-      if (this.goal !== top || this.speed === 0) return { text: '拉铃叫吊篮', knob: true, act: () => { this.goal = top; this.wait = 0.5; this.ctx.synth.bell(s.x, s.y + 2, s.z, 3.4, 0.35); } };
+      if (this.goal !== top || this.speed === 0) return { text: '拉铃叫吊篮', knob: true, at: top ? this.spot.highCord : this.spot.lowCord, act: () => { this.goal = top; this.wait = 0.5; this.ctx.synth.bell(this.spot.lowCord.x, s.y + 2.3, s.z, 3.4, 0.35); } };
       return { text: '吊篮正在过来', at: null, act: () => undefined };
     }
     return null;

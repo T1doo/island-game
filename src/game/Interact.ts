@@ -105,7 +105,7 @@ export class Interact {
         const tree = deep ? null : this.trees.nearest(pos.x, pos.z, 0.75, (t) => t !== 'banana');
         if (tree && tree.top > 1.5) offer(tree.type.startsWith('palm') ? '爬椰子树' : '爬树', () => p.startClimb(tree));
         const banana = deep ? null : this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');
-        if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time));
+        if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time), banana.bunch ?? undefined);
         else if (banana && !hint) hint = '这株的香蕉摘完了，过一会儿还会再长';
       }
     }
@@ -147,7 +147,7 @@ export class Interact {
     if (!this.trees.pick(t, time)) return;
     const n = what === 'banana' ? 3 : 1;      // a hand of bananas is three to eat
     this.bag[what] += n;
-    this.player.gesture(what === 'coconut' ? 'pick' : 'wave', what === 'coconut' ? 0.8 : 0.7);
+    this.player.gesture(what === 'coconut' ? 'pick' : 'interact', what === 'coconut' ? 0.8 : 0.7);
     this.onNotice(what === 'coconut' ? '椰子 +1 · 按 1 敲开喝' : `香蕉 +${n} · 按 2 吃掉`);
   }
 

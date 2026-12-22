@@ -55,6 +55,8 @@ export class Touch {
   /** Whether they are; first person clears it as soon as the player looks elsewhere. */
   looking = false;
   glance = false;
+  /** Whether the ground goes on level to there; set by the game. */
+  level: (x: number, z: number) => boolean = () => false;
   /** How far a ray gets before it meets something solid; set by the game. */
   feel: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number = (_from, _dir, max) => max;
 
@@ -62,6 +64,9 @@ export class Touch {
 
   /** A hand is on its way to something, or on it. */
   get busy(): boolean { return !!this.job; }
+
+  /** One step up to the thing, when it is further away than an arm: the way to go and the seconds left. */
+  step: { x: number; z: number; left: number } | null = null;
 
   start(job: Errand): void {
     this.job = job; this.t = 0;
@@ -86,8 +91,16 @@ export class Touch {
       to.copy(from).addScaledVector(dir, Math.min(free, far));
       return free < far;
     };
+    let moves = typeof on === 'function';
     if (!aim() && !on) return false;
-    const yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R'), moves = typeof on === 'function';
+    if (on && p.state === 'ground') {      // further away than an arm: a step up to it
+      const whole = dir.copy(typeof on === 'function' ? (on(to), to) : to.set(on.x, on.y, on.z)).sub(from).length(), flat = Math.hypot(dir.x, dir.z);
+      dir.divideScalar(whole);
+      const way = Math.min(this.feel(from, dir, whole + 0.02), whole) * flat / whole - NEAR, x = dir.x * whole / flat, z = dir.z * whole / flat;
+      if (way > 0.06 && way < 1.4 && this.level(p.pos.x + x * way, p.pos.z + z * way)) { this.step = { x, z, left: way / STEP + 0.05 }; moves = true; }
+      aim();
+    }
+    const yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R');
     this.start({ seconds: o.seconds ?? 0.75, glance: true, bow: p.state === 'swim' ? 0 : to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (_t: number, c: Contact) => {
       if (moves) aim();
       c.at.copy(to);
@@ -147,5 +160,8 @@ export class Touch {
 
 /** how far ahead a hand feels for something by itself, and how far it goes for something it was told about */
 const AHEAD = 0.85, FAR = 1.3;
+/** how near one stands to put a hand on something, and how fast the step up to it is (m/s) */
+const NEAR = 0.8;
+export const STEP = 2.4;
 const contact = (): Contact => ({ at: new THREE.Vector3(), into: new THREE.Vector3(0, -1, 0), fingers: new THREE.Vector3(0, 0, 1), curl: 0.2, fist: false, weight: 1 });
 const THUMB = new THREE.Vector3(), ELBOW = new THREE.Vector3();

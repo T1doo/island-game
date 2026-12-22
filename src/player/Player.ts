@@ -1,4 +1,4 @@
-import { Touch } from './Touch';
+import { STEP, Touch } from './Touch';
 import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
@@ -414,6 +414,10 @@ export class Player {
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; letGo = false; this.move.set(0, 0, 0); }
     if (this.dash && (this.state !== 'ground' || (this.dash.t += dt) >= this.dash.length)) this.dash = null;
     if (this.dash) { this.move.set(Math.sin(this.dash.yaw), 0, Math.cos(this.dash.yaw)); jump = false; letGo = false; }
+    // a step up to what a hand is being put on
+    const step = this.touch.step;
+    if (step && (this.state !== 'ground' || this.dash || this.move.lengthSq() > 0.001 || (step.left -= dt) < 0)) this.touch.step = null;
+    else if (step) this.move.set(step.x, 0, step.z);
     let moving = this.move.lengthSq() > 0.001;
     if (this.state === 'ground' && letGo) {        // C on foot: at a run a roll, otherwise down low and up again
       if (sprint && this.speed > 5 && moving) this.startDash('roll', ROLL.length, Math.atan2(this.move.x, this.move.z), ROLL.speed);
@@ -605,7 +609,7 @@ export class Player {
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
         maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
-        maxSpeed = this.dash ? this.dash.speed(this.dash.t) : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
+        maxSpeed = this.dash ? this.dash.speed(this.dash.t) : this.touch.step ? STEP : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
         this.wading = moving && water - p.y > (this.wading ? 0.24 : 0.3);
         maxSpeed *= 1 - 0.58 * THREE.MathUtils.smoothstep(water - p.y, 0.15, 0.95);
         if (onTerrain && moving) {     // slow down when heading uphill
@@ -786,7 +790,7 @@ export class Player {
         else if (this.state === 'air' && (this.airTime > 0.1 || this.vel.y > 3)) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.dash) this.anim = this.dash.anim;
-        else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
+        else if (this.gestureTime > 0 && this.state === 'ground' && !this.touch.step) this.anim = this.gestureAnim;
         else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : this.crouching ? 'crouch' : 'idle';
         animSpeed = this.state === 'swim' && this.dive > 0.5 ? Math.hypot(this.speed, this.swimRise) : this.speed;
         if (this.state === 'ground' && !this.sliding) {
