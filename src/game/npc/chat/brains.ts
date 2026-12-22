@@ -1,5 +1,6 @@
 import { personaOf, type Persona, type Topic } from '../cast';
 import { COMMON, intro } from '../common';
+import { holds } from '../facts';
 import { events } from './wire';
 import type { Brain, ChatRequest } from './types';
 
@@ -13,15 +14,16 @@ export function nextLine(key: string, lines: readonly string[]): string {
 
 const HELLO = /^(你|您)?好|哈喽|嗨|hello|^hi\b|早上好|早安|晚上好|晚安|在吗/i, BYE = /再见|拜拜|回头见|先走|告辞|bye/i, THANKS = /谢|多谢|感谢|thank/i, NAME = /叫什么|你是谁|您是谁|名字|怎么称呼|自我介绍|做什么的|干什么的/, TIME = /几点|时间|什么时候了/, PRAISE = /好厉害|真棒|好看|漂亮|帅|可爱|厉害|好听|喜欢你/, WEATHER = /天气|下雨|刮风|太阳|晴/, REAL = /机器人|真人|\bai\b|人工智能|npc/i;
 
-/** The topic whose words fit best what was typed. */
-export function topicFor(p: Persona, text: string): Topic | null {
+/** The topic whose words fit best what was typed. `news`: only one that something becomes known by. */
+export function topicFor(p: Persona, text: string, news = false): Topic | null {
   let best: Topic | null = null, top = 0;
   for (const t of p.topics) {
+    if (!holds(t.when)) continue;
     let score = text === t.q ? 100 : 0;
     for (const w of t.k) if (text.toLowerCase().includes(w.toLowerCase())) score += w.length;
     if (score > top) { top = score; best = t; }
   }
-  return best;
+  return news && !best?.tells ? null : best;
 }
 
 /** An answer from the written lines, for anything that may be typed. Needs no network. */

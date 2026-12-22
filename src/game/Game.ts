@@ -47,12 +47,14 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
+import { holds, learn, openFacts } from './npc/facts';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
@@ -207,7 +209,8 @@ export class Game {
   private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearAlpha(1);          // solid, but for the glass of a television with a live picture (Post.hole)
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -228,6 +231,7 @@ export class Game {
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
+    applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
     clearYards(this.world);
@@ -466,6 +470,7 @@ export class Game {
         volume: () => { const s = this.audio.settings; return s.muted ? 0 : s.master; },
         duck: (level) => this.audio.engine.setDuck(level),
         mobile: () => this.touch.mobile,
+        hole: this.post.hole,
       });
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
@@ -570,6 +575,19 @@ export class Game {
       this.interact.providers.unshift((pl) => this.sail.offer(pl));
       this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
       this.play.offShip = (p, r) => this.sail.offShip(p, r);
+      openFacts(!params.has('fresh'));
+      this.sea.lookOut({
+        hour: () => this.sky.time, camera: this.camera, known: () => holds('whale'), seen: () => learn('whale'),
+        watching: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.lookout?.open && !this.tv.covers && !this.cave.under.active,
+        lookout: () => {
+          const p = this.player.pos, ship = this.sail.ship, lh = this.sites.lighthouse, self = this.first.on || Math.hypot(this.camera.position.x - p.x, this.camera.position.z - p.z) < 1.2 ? [] : [{ x: p.x, z: p.z, r: 0.5 }];
+          if (ship.playerAboard) return { posts: self, near: 120, far: 230, size: 1.5, vx: Math.sin(ship.yaw) * ship.speed, vz: Math.cos(ship.yaw) * ship.speed };
+          if (p.y > SUMMIT_DECK.y - 8 && Math.hypot(p.x - SUMMIT_DECK.x, p.z - SUMMIT_DECK.z) < 45) return { posts: self, near: 280, far: 640, size: 2.2, farSize: 3 };
+          if (Math.hypot(p.x - lh.x, p.z - lh.z) < 9 && p.y > lh.y + LIGHTHOUSE.gallery - 2) return { near: 120, far: 250, size: 1.6, posts: [{ x: lh.x, z: lh.z, r: 1.15 }, ...self] };
+          return null;
+        },
+        sound: (what, x, y, z) => this.play.synth[what](x, y, z),
+      });
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
@@ -1076,6 +1094,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     watchFrom(this.camera);
+    this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
       try { this.post.render(dt); } finally { pass.drawing = false; }

@@ -89,7 +89,7 @@ export interface Screen {
   w: number; h: number;
   /** id of the station the set is on (src/game/tv/stations.ts), empty when it is off */
   station: string;
-  /** playing one of the films that ship with the game; a live station leaves its name card on the screen instead */
+  /** playing one of the films that ship with the game; a live station shows its name card or lets its player be seen through the glass */
   film: boolean;
 }
 
@@ -319,7 +319,7 @@ export class Villa {
     for (const p of d.pools) this.addWater(p);
     if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
-      for (const m of [this.tvOn!, this.tvCard!]) {
+      for (const m of [this.tvOn!, this.tvCard!, this.tvHole]) {
         const speck = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.005), m);
         speck.position.copy(this.screens[0].at);
         speck.visible = false;
@@ -474,11 +474,19 @@ export class Villa {
     if (!this.screens.some((x) => x.film)) this.video!.pause();
   }
 
+  /** The live picture itself lies behind the canvas: the glass becomes a hole to see it through, or the card again. */
+  showThrough(screen: Screen, live: boolean): void {
+    screen.mesh.material = live ? this.tvHole : this.tvCard!;
+  }
+
   turnOff(screen: Screen): void {
     screen.on = screen.film = false; screen.station = '';
     screen.mesh.material = this.material('screen', 'kit');
     if (!this.screens.some((x) => x.film)) this.video?.pause();
   }
+
+  /** Writes nothing but alpha 0. Without blending, or three.js would make it solid. */
+  private readonly tvHole = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false });
 
   private playFilm(file: string): void {
     const v = this.video!;
