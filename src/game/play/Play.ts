@@ -11,11 +11,13 @@ import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
 import { Boats } from './Boats';
+import { Chimes } from './Chimes';
 import { Fireworks } from './Fireworks';
 import { Fishing } from './Fishing';
 import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Instruments } from './Instruments';
+import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
 import { Models, Store, type PlayCtx, type Toy } from './kit';
@@ -40,6 +42,7 @@ export class Play {
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls;
+  readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
   readonly store: Store;
@@ -69,8 +72,11 @@ export class Play {
     this.lines = new Lines(ctx, north);
     this.basket = new Basket(ctx, north.spots.lift);
     this.gulls = new Gulls(ctx, spots.gulls);
+    this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
+    this.chimes = new Chimes(ctx, spots.chimes);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket, this.chimes];
+    if (this.lighthouse) this.toys.push(this.lighthouse);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 

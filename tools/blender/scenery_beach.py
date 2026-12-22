@@ -845,50 +845,6 @@ def woodpile(emit):
 
 
 # ------------------------------------------------------------------ the lighthouse
-def lighthouse(emit):
-    """White tower with red bands on a stone plinth. Lamp centre at y = 15.4; gallery floor at y = 13.6."""
-    rk, solid, glow = MB(), MB(), MB()
-    lathe(rk, [(3.7, -1.5), (3.5, 1.2), (3.2, 1.6), (0.2, 1.6)], 14, (0.66, 0.64, 0.6), cols=[(0.5, 0.48, 0.45), (0.66, 0.64, 0.6), (0.72, 0.7, 0.66), (0.7, 0.68, 0.64)])
-    y0, y1, r0, r1 = 1.6, 13.3, 2.5, 1.55
-    bands = 6
-    for k in range(bands):
-        ya, yb = y0 + (y1 - y0) * k / bands, y0 + (y1 - y0) * (k + 1) / bands
-        ra, rb = r0 + (r1 - r0) * (k / bands) ** 0.8, r0 + (r1 - r0) * ((k + 1) / bands) ** 0.8
-        col = RED if k % 2 == 1 else PAINT_WHITE
-        lathe(solid, [(ra, ya), (rb, yb)], 16, col, cols=[shade(col, 0.93), col])
-    # door and windows on the sea side (+Z)
-    box(solid, v3(0, 2.75, 2.42), (0.55, 1.15, 0.12), hexc('#6b4a30'))
-    box(solid, v3(0, 2.75, 2.5), (0.42, 1.0, 0.07), hexc('#4a3322'))
-    box(solid, v3(0, 3.98, 2.42), (0.65, 0.09, 0.16), PAINT_WHITE)
-    for k in range(3):
-        box(rk, v3(0, 1.6 - 0.25 * k - 0.12, 2.9 + 0.42 * k), (0.8, 0.13, 0.24), (0.7, 0.68, 0.64))
-    for (y, a) in ((6.2, 0.0), (9.4, 0.0), (7.8, math.pi), (11.4, math.pi / 2)):
-        r = r0 + (r1 - r0) * ((y - y0) / (y1 - y0)) ** 0.8
-        M = rot_y(a)
-        box(solid, M @ v3(0, 0, r - 0.05) + v3(0, y, 0), (0.3, 0.45, 0.1), PAINT_WHITE, M=M)
-        box(solid, M @ v3(0, 0, r + 0.0) + v3(0, y, 0), (0.2, 0.34, 0.07), hexc('#22303a'), M=M)
-    # gallery
-    lathe(solid, [(1.5, 13.1), (2.35, 13.45), (2.35, 13.6), (0.3, 13.6)], 16, PAINT_WHITE, cols=[shade(PAINT_WHITE, 0.8), shade(PAINT_WHITE, 0.9), PAINT_WHITE, shade(PAINT_WHITE, 0.92)])
-    for k in range(16):
-        a = k * math.tau / 16
-        post(solid, math.cos(a) * 2.25, math.sin(a) * 2.25, 13.6, 14.6, 0.03, IRON, 4)
-    for y in (14.6, 14.1):
-        torus(solid, (0, y, 0), 2.25, 0.03, IRON, 16, 4)
-    # lantern room
-    lathe(solid, [(1.3, 13.6), (1.3, 14.3)], 12, PAINT_WHITE)
-    for k in range(8):
-        a = k * math.tau / 8
-        post(solid, math.cos(a) * 1.25, math.sin(a) * 1.25, 14.3, 16.3, 0.04, IRON, 4)
-    torus(solid, (0, 14.3, 0), 1.25, 0.05, IRON, 12, 4)
-    torus(solid, (0, 16.3, 0), 1.25, 0.05, IRON, 12, 4)
-    lathe(solid, [(1.5, 16.25), (1.45, 16.45), (0.25, 17.5), (0.12, 17.8)], 12, RED, cols=[shade(RED, 0.8), RED, shade(RED, 1.05), RED], cap=True)
-    sphere(solid, v3(0, 17.95, 0), 0.18, IRON, 8)
-    cylinder(solid, v3(0, 18.0, 0), v3(0, 18.9, 0), 0.02, 0.01, 4, IRON)
-    lathe(glow, [(0.3, 14.5), (0.62, 14.9), (0.62, 15.8), (0.3, 16.15)], 10, hexc('#ffe9a8'), cols=[hexc('#ffc86b'), hexc('#fff3c4'), hexc('#fff3c4'), hexc('#ffc86b')], cap=True)
-    lathe(solid, [(0.45, 14.3), (0.3, 14.5)], 8, IRON)
-    emit('lighthouse', 'rock', 0, rk, **HARD); emit('lighthouse', 'solid', 0, solid, **HARD); emit('lighthouse', 'glow', 0, glow)
-
-
 def build_beach(emit):
     cabana(emit)
     lifeguard(emit)
@@ -920,4 +876,3 @@ def build_beach(emit):
     sign_board(emit)
     log_bench(emit)
     woodpile(emit)
-    lighthouse(emit)

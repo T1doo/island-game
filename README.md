@@ -34,6 +34,17 @@
 
 手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
+## 动物
+
+岛上有 14 种动物，白天各忙各的，夜里大多睡觉。走近了按 `E` 互动，手机上点「互动」。第一次遇见会有提示，记在浏览器里。
+
+- **小柴**住在出生点旁的沙滩。摸摸它，再按一次就会跟着走；猫也可以。走远了它会自己追上来，再摸一次就让它回家
+- **金刚鹦鹉**（红色和蓝黄色）停在屋顶、大石头和椰子树上，成群飞过。喂一根香蕉，再按一次就会停到肩上；带着它起飞（喷气背包、滑翔伞、滑索）时它在旁边飞，下水时在头顶盘旋，挥手（`V`，手机在「动作」里）送它回去。宝箱里的鹦鹉饰品是同一只
+- **山羊**在风之崖和山上，**小猪一家**在林间空地和雨林，**鸡**在风车下和渔村，**火烈鸟**在西边的浅滩，另外还有**兔子、陆龟、楔齿蜥**
+- 包里有香蕉或椰子时，山羊、猪、鸡会围过来讨吃的。跑得太快会吓跑胆小的
+
+代码在 `src/fauna/`：`table.ts` 是种类、习性和住处，`motion.ts`、`birds.ts` 用代码算每一步的动作，`Kind.ts` 把同一种动物合成一次绘制，`Parrots.ts` 管鹦鹉。加一种动物要在 `tools/fauna/animals.py`、`species.ts` 和 `table.ts` 里各加一项。
+
 ## 别墅
 
 月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
@@ -45,6 +56,16 @@
 - 电视：在房间里（坐在沙发上也行）按 `E` 打开，再按换台，三个频道播完一轮后关掉。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
+
+## 餐厅
+
+月牙湾东头的沙滩上有一座三层的「望潮餐厅」（出生点沿沙滩往东走约 170 米，去老栈桥的小路南边），木平台伸到海面上：
+
+- 一楼是大堂、吧台、挑高的用餐大厅、卡座、能看见里面的后厨和海上木平台的露天座；二楼是回廊雅座、酒墙、海景阳台和「听涛」「观海」两间包间；三楼是钢琴酒廊和两面露台；屋顶是露台酒吧，有烧烤台、火盆、躺椅和望远镜。
+- 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝：盘里的菜会一块块变少，杯里的饮料会慢慢见底；吃完过一会儿盘子会被收走，可以再点。
+- 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
+- 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
+
 
 
 | 按键 | 作用 |
@@ -65,6 +86,17 @@
 | H | 显示或隐藏操作说明 |
 | F3 | 帧率 |
 | N | 静音 |
+
+## 回声洞
+
+山体里的洞穴，七个洞口：半山腰的大洞口、北面海滩的潮音洞、东坡、松林、山涧、峰顶的天井，还有一个藏着没在地图上标。洞里有路牌、火把和四架梯子，进洞后有一只萤火虫跟着照路。
+
+- 路线、房间、水面、水晶和路牌都写在 `src/cave/plan.ts`；洞的形状是一个距离场（`field.ts`），烘焙和游戏里的碰撞、镜头用的是同一份。
+- 改了路线、形状或灯光后要重新烘焙，约 15 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
+  `ASSET_TOOLS=<目录> node --experimental-strip-types tools/cave/bake.mjs`
+- 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
+- 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
+- 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
 
 ## 大地图
 
@@ -108,6 +140,23 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 
 `mode` 可以是 `tap`（点一下）、`hold`（按住）、`toggle`（开关）。屏幕下方提示里的按键名会自动换成手机上的说法（规则在 `src/ui/Touch.ts` 的 `REWRITE`）。检查手机版：`node tools/shots/touch.mjs`（模拟手机触屏，跑一遍所有操作并截图）。
 
+## 安卓安装包
+
+安卓手机可以直接装成一个应用：下载 [haidao.apk](https://github.com/T1doo/island-game/releases/download/android/haidao.apk)，点开安装（第一次会问是否允许安装“未知来源”的应用，选允许）。需要 Android 8 或更新的系统。
+
+- 游戏文件都装在手机里，没有网络也能玩；始终横屏、全屏、不熄屏。
+- **自己更新**：每次打开时，应用会问一下在线版现在是哪一版。有新的就只下载变了的文件（通常几 MB），校验后直接进入新版本，不用重新安装。网络慢可以点“先玩，稍后再更新”，下载好以后屏幕上方会出现一个“重启生效”的按钮，不点的话下次打开时生效。
+- **存档在手机上**：背包、宝箱进度、角色和设置都保存在应用自己的数据里，更新和重新安装（覆盖安装）都不会丢；卸载应用才会清掉。应用里的存档和浏览器里的存档是分开的。
+- 返回键先关掉打开的地图或手册；什么都没开时连按两次回到桌面。
+
+怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续两次没能启动就自动退回安装包自带的那一版，不会再试那一版。
+
+- 本地构建：装好 JDK 21 和 Android SDK 后，`npm run android && cd android && ./gradlew assembleRelease`（Capacitor 的命令行需要 Node 24）。
+- `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
+- 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
+- 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
+- 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
+
 ## 流畅度
 
 画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
@@ -145,6 +194,7 @@ src/
   game/      主循环，把所有系统接在一起；game/items/ 是宝箱、背包和道具（绳索枪、岩钉、滑翔伞、喷气背包、饰品）
   player/    角色控制器、第三人称镜头；player/character/ 是角色模型、换装、动画和换装面板
   render/    共享 uniform、植物和岩石材质、后期处理
+  fauna/     岛上的动物：模型合批、动作、习性、鹦鹉
   world/     地形、海洋、天空昼夜、植被、草地、河流瀑布、场景道具
   ui/        HUD、区域提示、设置菜单；Touch.ts 是手机触屏操作和手机界面；ui/atlas/ 是大地图和小地图（Atlas 界面、paint 画底图、wash 后台线程里的水彩和描线、sites 读岛屿规划）
   audio/     声音：混音与加载（AudioEngine）、环境与脚步（Soundscape）、脚下材质与植物（Ground）、音量面板（AudioPanel）
@@ -154,6 +204,7 @@ tools/
   textures/  生成水面、泡沫等程序化贴图，以及用实拍叶片拼树叶图集
   assets/    下载 CC0 素材（Poly Haven、ambientCG），减面、压缩后打包成游戏用的模型和贴图
   characters/ 角色流水线：裁剪服装、生成角色贴图、打包动作、预览页
+  fauna/     动物流水线：金刚鹦鹉建模、第三方模型减面和绑骨骼、压缩、预览页
   shots/     无界面浏览器截图工具，用来检查画面
   map/       生成大地图用的两套字体子集（build_fonts.py）
   audio/     下载并处理 CC0 音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音
@@ -200,17 +251,30 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
 python tools/villa/pack_materials.py          # 材质 → public/villa/mat/
 python tools/villa/make_art.py                # 挂画和书脊 → public/villa/mat/art*.webp
+python tools/villa/make_signs.py              # 餐厅招牌和菜单板 → public/villa/mat/art21..28.webp
 python tools/villa/build_villa.py a --bake    # 建筑、碰撞和摆放数据、光照贴图、光照探针 → public/villa/a.*（烘焙约 15 分钟；不带 --bake 只更新模型和数据）
+python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/dishes.glb（--only curry,fish 只做几道）
+node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
 ```
+
+动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
+
+```bash
+python tools/fauna/macaw.py                   # 金刚鹦鹉 → tools/fauna/.cache/
+python tools/fauna/animals.py                 # 其他动物（可以加名字只做几种）→ tools/fauna/.cache/
+node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
+```
+
+开着 `npm run dev` 打开 `/tools/fauna/preview.html` 可以单独看每种动物的动作，参数说明在文件开头。
 
 手里拿的、吃的、戴的东西（香蕉、椰子、烤串、钓具、16 种鱼、岩钉、绳索枪、滑翔伞和坐袋、喷气背包、饰品、金币）都由 `tools/held/` 的脚本造型并烘焙成 `public/models/held.glb`，背包图标是同一批模型的渲染图。改了脚本后重新运行（需要 bpy、numpy、Pillow，打包需要 sharp 和 gltf-transform，见 `pack.mjs` 开头）：
 
@@ -221,7 +285,7 @@ node tools/held/pack.mjs                       # → public/models/held.glb、pu
 python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots/held/
 ```
 
-游戏里用 `src/game/held/` 取模型（`held.make('piton')`、`held.fish('koi', 40)`）。肩上的鹦鹉在 `src/game/items/models.ts`。不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。进游戏逐件使用并拍照：`node tools/shots/session.mjs tools/items/check.session.mjs "fresh&nosound&freeze&give&nohud&t=15"`；手机版：`node tools/items/phone.mjs`。
+游戏里用 `src/game/held/` 取模型（`held.make('piton')`、`held.fish('koi', 40)`）。肩上的鹦鹉属于动物（`src/fauna/`）。不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。进游戏逐件使用并拍照：`node tools/shots/session.mjs tools/items/check.session.mjs "fresh&nosound&freeze&give&nohud&t=15"`；手机版：`node tools/items/phone.mjs`。
 不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 登顶步道（出生点 → 望海峰顶）由 `src/world/routePlan.ts` 按地形算出来：太陡的地方铺栈道和台阶，更陡的短崖架梯子，溪谷上是一座会晃的吊桥；`src/world/Route.ts` 把它建成模型和可以走的面（`World.addDeck`），并让沿路不长树（`World.keepClear`）。改了地形或路线后运行 `node --experimental-strip-types tools/route/check.mjs` 看结果。场景摆件用 `src/world/Dressing.ts` 的 `place()` 放置；沙滩集市、渔村、冲浪店、灯塔和山上的亭子、瞭望塔、石像、竹林等都写在 `src/world/Sites.ts` 里，位置按地形在运行时找平，不需要重新烘焙地形。
@@ -240,4 +304,4 @@ node tools/shots/shoot.mjs bay "pos=-20,205&yaw=0.9&pitch=0.15&dist=6&nohud=1&fr
 
 ## 素材与许可
 
-地形、树木造型、建筑和服装是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，岩石、林下植物和小道具来自 Poly Haven 与 ambientCG，角色身体和动作来自 Quaternius，音频来自 Freesound 与 OpenGameArt，全部是 CC0（公共领域）素材。逐项清单见 [CREDITS.md](CREDITS.md)。
+地形、树木造型、建筑和服装是本仓库脚本生成的原创内容；地表、树皮、树叶、茅草等材质，岩石、林下植物和小道具来自 Poly Haven 与 ambientCG，角色身体和动作来自 Quaternius，音频来自 Freesound 与 OpenGameArt，都是 CC0（公共领域）素材；动物模型来自 Sketchfab（金刚鹦鹉除外），是需要署名的 CC BY 4.0 素材。逐项清单见 [CREDITS.md](CREDITS.md)。

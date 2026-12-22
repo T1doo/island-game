@@ -47,7 +47,7 @@ const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number
   crown: { where: 'head', pos: [0, 0.135, 0.008], rot: [-0.12, 0, 0] },
   lei: { where: 'back', pos: [0, 0.165, 0.0] },
   necklace: { where: 'back', pos: [0, 0.15, 0.0] },
-  parrot: { where: 'back', pos: [-0.165, 0.2, -0.005], rot: [0, 0.35, 0] },
+  parrot: { where: 'back', pos: [-0.185, 0.197, -0.012] },
   shades: { where: 'head', pos: [0, 0.092, 0.094] },
   flower: { where: 'head', pos: [0.084, 0.095, 0.012] },
 };
@@ -68,7 +68,6 @@ export class GearRig {
   private wing = { up: 0, open: 0, roll: 0, pitch: 0, pullL: 0, pullR: 0, t: 0, steer: new THREE.Vector2() };
   private pulleys = { L: this.glider.at('pulleyL').position, R: this.glider.at('pulleyR').position };
   private jetOn = false; private jetPower = 0;
-  private parrotHead: THREE.Object3D | null = null;
 
   constructor(private character: Character) {
     // the gun lies along the forearm, thumb side up, grip in the palm
@@ -159,10 +158,12 @@ export class GearRig {
     g.setBrakes();
   }
 
+  /** Where a parrot sits: shown while the one from the chest is worn. The bird itself lives in src/fauna. */
+  get shoulder(): THREE.Object3D { return this.worn.get('parrot')!; }
+
   /** Put on exactly these decorations. */
   setWorn(ids: readonly ItemId[]): void {
     for (const [id, obj] of this.worn) obj.visible = ids.includes(id);
-    this.parrotHead = ids.includes('parrot') ? this.worn.get('parrot')?.getObjectByName('head') ?? null : null;
   }
 
   /** Every decoration is built and attached up front (hidden), so putting one on never has to build or compile anything. */
@@ -194,9 +195,5 @@ export class GearRig {
       jet.group.getWorldPosition(jet.light.position).y -= 0.85;
       jet.light.intensity = (0.5 + 1.5 * mat.uniforms.uPower.value) * (0.85 + 0.15 * Math.sin(time * 37));
     } else jet.light.intensity = 0;
-    if (this.parrotHead) {      // the parrot looks about and bobs now and then
-      const t = time * 0.7;
-      this.parrotHead.rotation.set(Math.max(0, Math.sin(t * 2.3) - 0.8) * 1.2, Math.sin(t) * 0.5 + Math.sin(t * 2.7) * 0.2, 0);
-    }
   }
 }

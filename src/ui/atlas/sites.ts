@@ -2,7 +2,7 @@ import type { WorldMeta } from '../../core/Assets';
 import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
 
 export type SiteKind =
-  | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'summit'
+  | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
   | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat';
 
 /** A place drawn on the atlas with an icon. */
@@ -35,6 +35,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   viewpoint: { label: '观景点', color: '#7a4f9a', rank: 1, d: 'M12 2.5l.9 2.3c2.2 2.1 5 3.5 8.6 4.2v1.6h-3V19H20v2H4v-2h1.5v-8.4h-3V9c3.600-.7 6.400-2.100 8.600-4.200z M7.800 10.600V19h8.400v-8.400z' },
   waterfall: { label: '瀑布', color: '#2f7fa6', rank: 1, line: true, d: 'M7.5 3v8 M12 3v11 M16.500 3v8 M3.500 18.500c1.900-1.900 3.800-1.900 5.700 0s3.800 1.900 5.700 0 3.700-1.900 5.600 0' },
   cave: { label: '洞穴', color: '#5b5148', rank: 1, d: 'M2.500 20.500v-7a9.500 9.500 0 0 1 19 0v7h-5.300v-6.200a4.200 4.200 0 0 0-8.400 0v6.200z' },
+  caveMouth: { label: '其他洞口', color: '#5b5148', rank: 3, d: 'M5 20v-5.500a7 7 0 0 1 14 0V20h-4.200v-5a2.800 2.800 0 0 0-5.600 0v5z' },
   lighthouse: { label: '灯塔', color: '#c2452f', rank: 1, d: 'M9.800 3h4.400v3.200H9.800z M10 7.500h4l1.700 11.500H8.300z M6 20h12v1.800H6z M3 3.800l4 1.200-4 1.200z M21 3.800l-4 1.200 4 1.200z' },
   landmark: { label: '地标', color: '#b8801c', rank: 2, d: 'M12 2.600l2.700 6.100 6.600.700-4.900 4.400 1.400 6.500L12 17l-5.800 3.300 1.400-6.500-4.900-4.400 6.600-.700z' },
   building: { label: '小屋', color: '#8a5a2b', rank: 2, d: 'M2.500 11.800 12 3.800l9.500 8H19V20H5v-8.200z M10 20v-5h4v5z' },
@@ -60,7 +61,7 @@ const BLURB: Record<string, string> = {
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };
 /** Places whose icon says more than the plan's general kind. */
-const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonDock: 'dock' };
+const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {

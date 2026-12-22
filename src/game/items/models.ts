@@ -7,19 +7,6 @@ import type { ItemId } from './defs';
  * drawn by code here moves or glows: ropes, flames, light. Metres, +Y up, +Z forward, +X to the wearer's left.
  */
 
-const std = (color: number, roughness = 0.7, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-const M = {
-  dark: std(0x39424a, 0.5, 0.4), black: std(0x1d2126, 0.6, 0.1), red: std(0xd9483e, 0.42, 0.15), yellow: std(0xf2c84b, 0.6), blue: std(0x3f7fd6, 0.6), beak: std(0xf3ead2, 0.4),
-};
-
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
-  return m;
-}
-const scaled = <T extends THREE.Object3D>(o: T, x: number, y = x, z = x): T => { o.scale.set(x, y, z); return o; };
-
 // ------------------------------------------------------------------------------------------ rope
 
 let ropeTex: THREE.CanvasTexture | null = null;
@@ -163,43 +150,8 @@ export function makeJetpack(): Jetpack {
 
 // ------------------------------------------------------------------------------------------ decorations
 
-/** A scarlet macaw perched on the right shoulder. `head` nods a little. */
-function makeParrot(): THREE.Group {
-  const g = new THREE.Group();
-  const body = scaled(mesh(new THREE.SphereGeometry(0.05, 14, 10), M.red, 0, 0.075, 0), 0.82, 1.3, 0.9);
-  body.rotation.x = 0.18;
-  g.add(body);
-  const head = new THREE.Group();
-  head.name = 'head';
-  head.add(mesh(new THREE.SphereGeometry(0.036, 14, 10), M.red));
-  head.add(scaled(mesh(new THREE.SphereGeometry(0.02, 10, 8), M.beak, 0, -0.002, 0.024), 1.25, 1.1, 0.8));           // bare white cheeks
-  const upper = mesh(new THREE.ConeGeometry(0.017, 0.04, 8), M.beak, 0, -0.004, 0.045);
-  upper.rotation.set(2.15, 0, 0);
-  head.add(upper);
-  const lower = mesh(new THREE.ConeGeometry(0.011, 0.02, 8), M.black, 0, -0.02, 0.033);
-  lower.rotation.set(2.6, 0, 0);
-  head.add(lower);
-  for (const s of [-1, 1]) head.add(mesh(new THREE.SphereGeometry(0.0055, 6, 6), M.black, s * 0.021, 0.006, 0.028));
-  head.position.set(0, 0.155, 0.012);
-  g.add(head);
-  for (const s of [-1, 1]) {
-    const wing = scaled(mesh(new THREE.SphereGeometry(0.05, 10, 8), M.blue, s * 0.036, 0.07, -0.012), 0.28, 1.25, 0.85);
-    wing.rotation.set(0.3, 0, s * 0.1);
-    g.add(wing);
-    const band = scaled(mesh(new THREE.SphereGeometry(0.03, 8, 6), M.yellow, s * 0.04, 0.1, -0.004), 0.25, 0.8, 0.9);
-    g.add(band);
-    g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 5), M.dark, s * 0.017, 0.012, 0.0));
-    g.add(scaled(mesh(new THREE.SphereGeometry(0.009, 6, 5), M.dark, s * 0.017, 0.0, 0.006), 1, 0.6, 1.6));
-  }
-  for (const [c, x] of [[M.red, 0], [M.blue, 0.012], [M.blue, -0.012]] as [THREE.Material, number][]) {
-    const tail = scaled(mesh(new THREE.ConeGeometry(0.016, 0.19, 6), c, x, -0.045, -0.05), 1, 1, 0.4);
-    tail.rotation.set(Math.PI - 0.38, 0, x * 6);
-    g.add(tail);
-  }
-  return g;
-}
-
-export const makeWearable = (id: ItemId): THREE.Group | null => (id === 'parrot' ? makeParrot() : held.make(id));
+/** The parrot is only a place on the shoulder here: the macaw itself is one of the animals (src/fauna). */
+export const makeWearable = (id: ItemId): THREE.Group | null => (id === 'parrot' ? new THREE.Group() : held.make(id));
 
 // ------------------------------------------------------------------------------------------ chest extras
 

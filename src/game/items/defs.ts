@@ -1,6 +1,7 @@
 /** Everything that can come out of a treasure chest. */
 export type ItemId =
   | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'gloves' | 'map' | 'coin'
+  | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
   | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'flower';
 
 /** Where a decoration is worn. One decoration per place. */
@@ -15,7 +16,7 @@ export interface ItemDef {
   how?: string;
   /** The same for on-screen controls on a phone. */
   howTouch?: string;
-  kind: 'tool' | 'gear' | 'passive' | 'wear' | 'coin';
+  kind: 'tool' | 'gear' | 'passive' | 'wear' | 'coin' | 'relic';
   wear?: WearSlot;
   /** Key shown on the hotbar slot. */
   key?: string;
@@ -65,6 +66,36 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'coin', name: '金币', kind: 'coin',
     blurb: '沉甸甸的旧金币，不知道是谁留在岛上的。',
   },
+  relicCompass: {
+    id: 'relicCompass', name: '青铜罗盘', kind: 'relic',
+    blurb: '壳上长满铜绿的航海罗盘，指针还会慢慢地转，总是指向海沟的方向。',
+    icon: `<circle cx="24" cy="26" r="17" fill="#8a6a34"/><circle cx="24" cy="26" r="17" fill="none" stroke="#4f8f7c" stroke-width="3" stroke-dasharray="14 9 5 11"/><circle cx="24" cy="26" r="12.5" fill="#efe4c8"/><path d="M24 15v3M24 34v3M13 26h3M32 26h3" stroke="#8a5a3a" stroke-width="2" ${S}/><path d="M30 18l-3.6 10.4L18 34l3.600-10.400z" fill="#e2574c"/><path d="M18 34l3.600-10.400 4.800 4.800z" fill="#3a4a55"/><path d="M20 8h8" stroke="#8a6a34" stroke-width="4" ${S}/>`,
+  },
+  relicPlate: {
+    id: 'relicPlate', name: '青花瓷盘', kind: 'relic',
+    blurb: '沉船里的青花盘子，画着两条追着浪花的鱼。泡了几百年，颜色还是蓝的。',
+    icon: `<circle cx="24" cy="24" r="19" fill="#f4f8fb"/><circle cx="24" cy="24" r="19" fill="none" stroke="#2f5fb0" stroke-width="1.800"/><circle cx="24" cy="24" r="14.500" fill="none" stroke="#2f5fb0" stroke-width="3" stroke-dasharray="2.500 3.200"/><circle cx="24" cy="24" r="11" fill="none" stroke="#2f5fb0" stroke-width="1.200"/><path d="M16 21c4-4 9-3 12 0l3-2v5l-3-1.500c-3 2.500-8 2.500-12-1.500zM32 28c-4 4-9 3-12 0l-3 2v-5l3 1.500c3-2.500 8-2.500 12 1.500z" fill="#2f5fb0"/>`,
+  },
+  relicJade: {
+    id: 'relicJade', name: '龙纹玉璧', kind: 'relic',
+    blurb: '温润的青白玉环，摸上去比海水还凉。对着光看，里面像有云在动。',
+    icon: `<path fill-rule="evenodd" d="M24 5a19 19 0 1 0 0 38 19 19 0 0 0 0-38zm0 12.500a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13z" fill="#a9cfae"/><path d="M11 24c0-8 6-13 13-13s8 3 11 6M37 24c0 8-6 13-13 13s-8-3-11-6" fill="none" stroke="#5f9a78" stroke-width="2.400" ${S}/><path d="M35 17l1-4M35 17l-4 .5M13 31l-1 4M13 31l4-.5" stroke="#5f9a78" stroke-width="2" ${S}/><path d="M13 14c3-4 7-5.500 11-5.500" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.200" ${S}/>`,
+  },
+  relicCup: {
+    id: 'relicCup', name: '鎏金酒杯', kind: 'relic',
+    blurb: '船长用过的金杯，杯口缺了一小块。大概是庆祝得太用力了。',
+    icon: `<path d="M12 7h24c0 13-4 20-10 21v7h-4v-7C16 27 12 20 12 7z" fill="#f2c84b"/><path d="M12 7h24l-.4 4H12.400z" fill="#b9822a"/><path d="M14 41c0-4 5-6 10-6s10 2 10 6z" fill="#b9822a"/><circle cx="24" cy="17" r="3" fill="#e2574c"/><circle cx="17.500" cy="16" r="1.800" fill="#4fa6c9"/><circle cx="30.500" cy="16" r="1.800" fill="#4fa6c9"/><path d="M16 11c.4 5 1.600 9 4 12" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" ${S}/>`,
+  },
+  relicBottle: {
+    id: 'relicBottle', name: '漂流瓶', kind: 'relic',
+    blurb: '封着蜡的玻璃瓶，里面的信写着：“如果你捡到它，说明海已经把你当朋友了。”',
+    icon: `<path d="M19 6h10v8l5 7v18a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V21l5-7z" fill="#8fd0c4" fill-opacity=".75"/><path d="M19 4h10v6H19z" fill="#8a5a3a"/><rect x="18" y="23" width="12" height="15" rx="2" fill="#f3e6c6" transform="rotate(-9 24 30)"/><path d="M20.500 28l6-1M21 31.500l6-1M21.500 35l4-.7" stroke="#8a5a3a" stroke-width="1.400" ${S}/><path d="M17.500 22v14" stroke="#fff" stroke-opacity=".8" stroke-width="1.800" ${S}/>`,
+  },
+  seaPearl: {
+    id: 'seaPearl', name: '海神之珠', kind: 'relic',
+    blurb: '海神殿石莲花里守着的大珍珠，捧在手里，能听见很远的潮声。',
+    icon: `<path d="M6 32c4 8 11 11 18 11s14-3 18-11c-6 3-12 4-18 4s-12-1-18-4z" fill="#8fa6a8"/><circle cx="24" cy="21" r="14.500" fill="#e9f4f6"/><path d="M11 25a14.500 14.500 0 0 0 26 1c-7 5-18 5-26-1z" fill="#b8c9ec" fill-opacity=".8"/><path d="M34 12a14.500 14.500 0 0 1 2 17c-1-7-2-12-7-17z" fill="#f4cfe0" fill-opacity=".85"/><ellipse cx="18.500" cy="14.500" rx="4.200" ry="2.900" fill="#fff" transform="rotate(-32 18.500 14.500)"/>`,
+  },
   hatPirate: {
     id: 'hatPirate', name: '船长帽', kind: 'wear', wear: 'head',
     blurb: '一顶旧三角帽，帽檐卷着金边。戴上它，这片海就归你管。',
@@ -98,6 +129,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 
 /** Order of the hotbar slots. */
 export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack'];
+/** Finds from the bottom of the sea, in the order of their shelf. */
+export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'relicCup', 'relicBottle', 'seaPearl'];
 export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'shades', 'flower', 'lei', 'necklace', 'parrot'];
 
 /** The picture of an item: a render of its own model (tools/held/build.py icons), or a drawing where there is none. */

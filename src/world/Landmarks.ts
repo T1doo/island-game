@@ -5,6 +5,8 @@ import type { MillSpot } from '../game/play/Sights';
 import type { WalkSpot, ZipSpot } from '../game/play/Zipline';
 import type { FishingSpot } from '../game/play/Fishing';
 import type { HutSpot } from '../game/play/Huts';
+import type { ChimeSpot } from '../game/play/Chimes';
+import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { BellSpot, DeckBellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
 import type { StallSpot } from '../game/play/Sundries';
@@ -25,11 +27,23 @@ interface Seat { x: number; y: number; z: number; yaw: number; text: string }
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
 const WARM: [number, number, number] = [1, 0.66, 0.34];
 
+/**
+ * What hangs under the eaves of a building, in its own space (tools/blender/buildings.py): lamps [x, y of the hook, z,
+ * reach of the light], a wind chime [x, y, z], and the height of the floor below them.
+ */
+const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
+  hut: { floor: 0.6, lamps: [[-1.7, 2.75, 2.42, 1.9], [1.7, 2.75, 2.42, 1.9], [0, 2.75, -2.1, 1.7]], chime: [-1.15, 2.75, 2.42] },
+  shed: { floor: 0.2, lamps: [[-0.45, 2.25, 1.62, 2.0]] },
+  pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
+  beachBar: { floor: 0.12, lamps: [[-1.3, 2.55, 0.75, 1.7], [0, 2.55, 0.75, 1.7], [1.3, 2.55, 0.75, 1.7]] },
+};
+
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: PointSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
+  chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null;
 }
 
 /**
@@ -39,7 +53,7 @@ export interface PlaySpots {
  * terrain in the constructor, before the plants, and placed in `build`.
  */
 export class Landmarks {
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [] };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -49,7 +63,7 @@ export class Landmarks {
   private seed = 20261217;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
-  constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[], tower: { x: number; y: number; z: number }) {
+  constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[], tower: { x: number; y: number; z: number }, lighthouse: LighthouseSpot) {
     for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
     this.bay();
     this.camp();
@@ -60,6 +74,7 @@ export class Landmarks {
     this.heights();
     this.sights();
     this.watchtower(tower);
+    this.lighthouse(lighthouse);
     this.trailLamps(lanterns);
   }
 
@@ -512,6 +527,29 @@ export class Landmarks {
         walked += len;
       }
     }
+  }
+
+  /** Lanterns and wind chimes under the eaves of the buildings that Scenery has set up; `placed` says where they stand. Call before `build`. */
+  furnish(placed: { name: string; x: number; y: number; z: number }[]): void {
+    for (const b of placed) {
+      const f = EAVES[b.name];
+      if (!f) continue;
+      for (const [x, y, z, r] of f.lamps) {
+        this.items.push({ asset: 'hangLamp', x: b.x + x, z: b.z + z, yaw: x, o: { y: b.y + y, far: 160 } });
+        this.lamps.push({ x: b.x + x, y: b.y + y - 0.39, z: b.z + z, r, color: WARM, halo: 0.75, floor: b.y + f.floor });
+      }
+      if (f.chime) this.spots.chimes.push({ x: b.x + f.chime[0], y: b.y + f.chime[1], z: b.z + f.chime[2], floor: b.y + f.floor });
+    }
+  }
+
+  /** The lighthouse that Sites has set on the spit: its lamp, its horn and the lights on the stair. */
+  private lighthouse(t: LighthouseSpot): void {
+    const at = (deg: number, r: number): [number, number] => { const a = t.yaw + deg * Math.PI / 180; return [t.x + Math.sin(a) * r, t.z + Math.cos(a) * r]; };
+    this.spots.lighthouse = t;
+    { const [x, z] = at(0, 3.15); this.lamps.push({ x, y: t.y + 4.0, z, r: 3.2, color: WARM, floor: t.y + 1.0 }); }
+    this.lamps.push({ x: t.x, y: t.y + 3.1, z: t.z, r: 2.6, color: WARM, halo: 0, floor: t.y + LIGHTHOUSE.floor });
+    this.lamps.push({ x: t.x, y: t.y + LIGHTHOUSE.lens, z: t.z, r: 3.1, color: WARM, halo: 0, floor: t.y + LIGHTHOUSE.gallery });
+    for (const [deg, y] of LIGHTHOUSE.stairLamps) { const [x, z] = at(deg, 2.05); this.lamps.push({ x, y: t.y + y, z, r: 0.01, color: WARM, halo: 0.7 }); }
   }
 
   build(dressing: Dressing): void {

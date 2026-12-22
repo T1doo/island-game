@@ -81,6 +81,17 @@ export default async ({ shot, run }) => {
   check('the boat gets on the plane', s.v > 14 && !s.aground, `${(s.v * 1.944).toFixed(0)} knots`);
   await keys(['KeyD']); await steps(45);
   await shot('vehicles-boat-driving');
+  // the wake has to be in the picture, not only in the scene: the sea is see-through and must be drawn before it
+  const foam = await run((g) => {
+    const c = g.renderer.domElement, k = document.createElement('canvas'); k.width = 320; k.height = 180;
+    const x = k.getContext('2d', { willReadFrequently: true });
+    const wake = g.vehicles.riding.wake.mesh;
+    const grab = (on) => { wake.scale.setScalar(on ? 1 : 0); wake.updateMatrixWorld(true); g.step(1e-4); x.drawImage(c, 0, 0, 320, 180); return x.getImageData(0, 0, 320, 180).data; };
+    const a = grab(true), b = grab(false); grab(true);
+    let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++;
+    return n / (320 * 180);
+  });
+  check('the wake shows on the water', foam > 0.01, `${(foam * 100).toFixed(1)} % of the picture`);
   await run((g) => { g.input.keys.clear(); g.vehicles.riding.sim.place(247.2, 322, 0); });
   await steps(20, false);
   s = await leave();
