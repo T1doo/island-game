@@ -17,6 +17,9 @@
 .crosshair.show { opacity: 1; }
 .crosshair::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(10, 40, 60, 0.35), inset 0 0 0 1px rgba(10, 40, 60, 0.35); transition: inset 0.12s ease, border-color 0.12s ease; }
 .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(10, 40, 60, 0.5); }
+/* through the character's eyes: a point to rest the gaze on */
+.eye-dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); box-shadow: 0 0 0 1px rgba(10, 40, 60, 0.35); opacity: 0; transition: opacity 0.2s ease; }
+.eye-dot.show { opacity: 1; }
 .crosshair.ok::before { inset: 9px; border-color: #6ff0a4; border-width: 3px; }
 .crosshair.ok::after { background: #6ff0a4; }
 .crosshair-label { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: rgba(15, 50, 66, 0.62); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity 0.15s ease; font-variant-numeric: tabular-nums; }
