@@ -41,7 +41,7 @@
 月牙湾东头的沙滩上有一座三层的「望潮餐厅」（出生点沿沙滩往东走约 170 米，去老栈桥的小路南边），木平台伸到海面上：
 
 - 一楼是大堂、吧台、挑高的用餐大厅、卡座、能看见里面的后厨和海上木平台的露天座；二楼是回廊雅座、酒墙、海景阳台和「听涛」「观海」两间包间；三楼是钢琴酒廊和两面露台；屋顶是露台酒吧，有烧烤台、火盆、躺椅和望远镜。
-- 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝，吃完过一会儿盘子会被收走，可以再点。
+- 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝：盘里的菜会一块块变少，杯里的饮料会慢慢见底；吃完过一会儿盘子会被收走，可以再点。
 - 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
 
@@ -200,7 +200,7 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单和菜品模型在 `src/game/dining/`（改菜名要同时改 `menus.ts` 和 `make_signs.py`）。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
@@ -208,6 +208,8 @@ python tools/villa/pack_materials.py          # 材质 → public/villa/mat/
 python tools/villa/make_art.py                # 挂画和书脊 → public/villa/mat/art*.webp
 python tools/villa/make_signs.py              # 餐厅招牌和菜单板 → public/villa/mat/art21..28.webp
 python tools/villa/build_villa.py a --bake    # 建筑、碰撞和摆放数据、光照贴图、光照探针 → public/villa/a.*（烘焙约 15 分钟；不带 --bake 只更新模型和数据）
+python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/dishes.glb（--only curry,fish 只做几道）
+node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）

@@ -118,7 +118,7 @@ def staff(R):
     post('bartender', -10.7, 0, -8.85, 0)
     post('cook', 10.3, 0, -8.5, 180)
     # from the host stand down the middle of the hall, between the two rows under the atrium, and back the same way
-    post('waiter', 0.2, 0, -3.0, 0, ((0.2, -3.0), (0.2, 0.3), (0.2, 4.0), (-3.4, 4.0), (-6.5, 4.0), (-10.2, 4.0), (-10.2, 0.4)))
+    post('waiter', 1.0, 0, -3.0, 0, ((1.0, -3.0), (1.0, 0.4), (0.2, 4.0), (-3.4, 4.0), (-6.5, 4.0), (-10.2, 4.0), (-10.2, 0.4)))
 
 
 # ====================================================================== ground floor
@@ -300,7 +300,7 @@ def gallery(R):
         R.four(4.3, z, y, table='table4_oak', chair='rest_chair_tan')
         P('pendant_linear', 4.3, C1, z)
         R.two(1.3, z, y)
-    P('sideboard_walnut', 5.2, y, -4.6 + 0.26 + 1.6, 0)
+    P('sideboard_walnut', 2.25, y, -6 + WALL + 0.24, 0)
     P('plant_palm', 6.3, y, 7.2)
     P('art_3', 7 - WALL, y + 1.8, 0.0, -90)
     R.spots((-13.0, -11.2), (-1.5, 4.5), C1, 'downlight_soft')
@@ -385,7 +385,7 @@ def lounge(R):
     P('piano', -4.6, y, 0.4, 150)
     P('rug_sand', -4.6, y + 0.002, 0.2, 60)
     # tea tables along the south glass
-    for x in (0.4, 6.4, 9.6, 12.8):
+    for x in (0.4, 6.9, 13.1):          # clear of the sliding door between the last two
         R.round4(x, 0.9, y, chair='rest_chair_navy', table='round_table')
         P('setting_round4', x, y + 0.74, 0.9, 45)
         P('pendant_rattan', x, C2, 0.9)

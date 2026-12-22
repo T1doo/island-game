@@ -65,6 +65,16 @@ def shell(v):
     for (a, c, b, d) in ((-17.6, 8.5, -16.4, 11.5), (16.4, 8.5, 17.6, 11.5)):
         v.block(a, F0, c, b, F0 + 0.6, d, S, skip='D', lm=0.4, mats={'U': 'soil'})
 
+        v.planting(a, c, b, d, F0 + 0.6)
+    # dressed stone: string courses over the floors, long-and-short work on the corners
+    for (x0, z0, x1, z1, y0, y1, out) in ((-16.17, -10, 16.17, -10, C0 - 0.02, F1 + 0.05, -1), (-16, -10.17, -16, 7.6, C0 - 0.02, F1 + 0.05, -1), (16, -10.17, 16, 7.6, C0 - 0.02, F1 + 0.05, 1),
+                                          (-8.15, -10, 16.17, -10, C1 - 0.02, F2 + 0.05, -1), (16, -10.17, 16, 3.0, C1 - 0.02, F2 + 0.05, 1)):
+        v.band(x0, z0, x1, z1, y0, y1, out)
+    for (y0, y1) in ((F0, C0 - 0.02), (F1 + 0.05, C1 - 0.02)):
+        v.quoin(-16, -10, y0, y1, -1, -1)
+        v.quoin(16, -10, y0, y1, 1, -1)
+    v.quoin(16, -10, F2 + 0.05, C2, 1, -1)
+
     # ------------------------------------------------------------ entrance porch (north, towards the path)
     v.slab(-5.4, -13.0, 2.4, -10.15, F0, 0.3, 'travertine', 'concrete', edge='travertine', lm_bottom=0, skip='D')
     for k in range(3):
