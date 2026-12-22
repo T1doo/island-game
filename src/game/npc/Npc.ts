@@ -161,6 +161,7 @@ export class Npc {
   get playing(): boolean { return this.mode === 'stay' && !!this.act.music && !this.talking && !this.cue && this.anim.startsWith('n_strum'); }
   /** what they are at, at their place */
   get doing(): ActId | '' { return this.mode === 'stay' && !this.hidden ? this.actId : ''; }
+  owns(id: ThingId): boolean { return this.wardrobe.things.has(id); }
   /** can be walked up to and spoken to */
   get about(): boolean { return !this.hidden && (this.mode === 'stay' || this.mode === 'walk'); }
 
@@ -508,6 +509,13 @@ export class Npc {
     this.wardrobe.setFar(!full);
   }
 
+  /** The whole person with empty hands for a single picture somewhere else; call what comes back to have them as they were. */
+  lend(): () => void {
+    const d = this.detail, held = this.held;
+    this.setDetail(2); this.hold([]);
+    return () => { this.setDetail(d < 0 ? 0 : d); if (held) this.hold(held); };
+  }
+
   /** Every part at once, light model included (for the warm-up pass). */
   showAll(on: boolean): void {
     this.detail = -1;
@@ -545,14 +553,14 @@ export class Npc {
   /** at a counter or a stove: they do not leave it or turn their back on it */
   private get counter(): boolean { return this.mode === 'stay' && !!this.act.counter; }
   /** answering something the player does: the clip, after a moment in which they notice it */
-  private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number } | null = null;
+  private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number; things: readonly ThingId[] } | null = null;
   /** Free to answer the player with the hands? */
   get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !(this.mode === 'stay' && this.act.keep?.length); }
   /** Could they come over to `at` for a moment? */
   canMeet(at: THREE.Vector3): boolean { return this.free && this.mode === 'stay' && !this.counter && !this.round && this.nav.stand(at.x, at.z, this.pos.y) !== null && !this.nav.crosses(this.pos, at); }
   /** Answer the player with `clip` after `after` seconds; `meet` is where to stand for it, if not right here. */
-  respond(clip: string, hold: number, after: number, meet: THREE.Vector3 | null = null): void {
-    this.answer = { clip, hold: hold || Math.max(this.character.duration(clip), 1.9), after, meet, going: 0 };
+  respond(clip: string, hold: number, after: number, meet: THREE.Vector3 | null = null, things: readonly ThingId[] = NONE): void {
+    this.answer = { clip, hold: hold || Math.max(this.character.duration(clip), 1.9), after, meet, going: 0, things };
   }
   /** The player has stopped: so do they. */
   enough(): void { if (!this.answer) return; if (this.answer.after > 0) this.answer = null; else this.gesture.left = Math.min(this.gesture.left, 0.4 + Math.random() * 0.8); }
@@ -631,7 +639,7 @@ export class Npc {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];
       anim = this.gesture.left > 0 ? this.gesture.clip : s.a;
       if (anim === 'dance' && this.gesture.left <= 0) { const d = this.def.dances, clip = d ? d[this.danced % d.length] : 'dance'; if (ch.danceClip !== clip) ch.setDance(clip); }
-      held = this.mode === 'stay' && this.gesture.left <= 0 ? s.hold ?? NONE : NONE;
+      held = this.gesture.left > 0 ? this.answer?.things ?? NONE : this.mode === 'stay' ? s.hold ?? NONE : NONE;
     }
     if (this.mode === 'settle' || this.mode === 'leave') {      // the last steps to the place
       const far = Math.hypot(this.glideTo.x - this.glideFrom.x, this.glideTo.z - this.glideFrom.z);
@@ -676,7 +684,7 @@ export class Npc {
     const target = this.talking ? f.playerHead : f.lens ?? this.lookAt ?? f.playerHead;
     W.subVectors(target, V);
     const d = Math.hypot(W.x, W.z), yaw = Math.atan2(Math.sin(Math.atan2(W.x, W.z) - this.yaw), Math.cos(Math.atan2(W.x, W.z) - this.yaw)), pitch = Math.atan2(W.y, d);
-    const busy = /^n_(binoculars|photo|read|mend|taichi)$/.test(this.anim) && !this.talking;
+    const busy = /^n_(binoculars|glass|photo|read|mend|taichi)$/.test(this.anim) && !this.talking;
     const on = d > 0.3 && d < (this.talking || this.lookAt || f.lens ? 9 : 4.2) && Math.abs(yaw) < 1.75 && !busy && !this.act.asleep;
     this.lookWeight += ((on ? 1 : 0) - this.lookWeight) * (1 - Math.exp(-dt * 4));
     if (on) { const k = 1 - Math.exp(-dt * 6); this.look.x += (THREE.MathUtils.clamp(yaw, -1.15, 1.15) - this.look.x) * k; this.look.y += (THREE.MathUtils.clamp(pitch, -0.55, 0.5) - this.look.y) * k; }

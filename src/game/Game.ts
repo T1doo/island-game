@@ -120,6 +120,7 @@ import { Vehicles } from './vehicles/Vehicles';
 import { Album } from './photo/Album';
 import { Journal } from '../ui/journal/Journal';
 import { addSections } from '../ui/journal/sections';
+import { Guests } from './photo/Guests';
 import { PhotoMode, type Subject } from './photo/PhotoMode';
 import { lens as faunaLens } from '../fauna/motion';
 
@@ -229,7 +230,7 @@ export class Game {
   /** animals on land and in the air */
   readonly fauna: Fauna;
   /** the player's camera, and the photos taken with it */
-  readonly photo: PhotoMode; readonly album: Album;
+  readonly photo: PhotoMode; readonly album: Album; private guests!: Guests;
   /** the travel journal in the handbook; other systems add a chapter with `journal.add` */
   readonly journal: Journal;
   /** what the player hears while they compose a picture: nothing, so that the keys move the camera and not them */
@@ -714,11 +715,11 @@ export class Game {
         sound: (what, x, y, z) => this.play.synth[what](x, y, z),
       });
       this.sea.company({
-        known: () => holds('bowRiders'), seen: () => learn('bowRiders'),
+        camera: this.camera, known: () => holds('bowMet'), seen: () => learn('bowMet'),
         boat: () => {
           const v = this.vehicles.riding, sail = this.sail.boats.on, ship = this.sail.ship;
-          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 3, high: 1.9, wide: 3.1, lead: 2.8 };
-          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 3, high: 1.45, wide: 2.5, lead: 2.2 };
+          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 5, high: 2, wide: 3.1, lead: 2.8, flank: [-6, 6.2], size: 1.2 };
+          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 5, high: 1.5, wide: 2.5, lead: 2.2, flank: [-3.5, 5], size: 1.1 };
           if (ship.playerAboard) return { x: ship.pos.x, z: ship.pos.z, yaw: ship.yaw, speed: ship.speed, stem: 17, beam: 3, go: 5.5, many: 5, high: 2.9, wide: 1.8, lead: 3.6, flank: [-15, 14], size: 1.3 };
           return null;
         },
@@ -864,6 +865,10 @@ export class Game {
   /** The player's camera (O): what it needs from the rest of the game. */
   private camcorder(canvas: HTMLElement, mobile: boolean): PhotoMode {
     let hadMouse = false;
+    this.guests = new Guests({
+      world: this.world, fauna: this.fauna, store: this.play.store, person: (id) => this.npcs.byId(id), hour: () => this.sky.time, time: () => this.time,
+      outdoors: () => !this.cave.under.active && this.player.state !== 'swim' && !this.villas.zoneName(this.player.pos),
+    });
     const page = document.documentElement.classList, kind = (id: string) => (id === 'dog' || id === 'cat' ? 'pet' : 'animal');
     const photo = new PhotoMode({
       world: this.world, player: this.player, camera: this.camera, renderer: this.renderer, post: this.post, album: this.album, mobile,
@@ -909,6 +914,7 @@ export class Game {
         if (hadMouse && !this.menu.isOpen && !this.touch.active) this.canvas.requestPointerLock?.()?.catch?.(() => {});
       },
       view: (p) => this.journal.viewer.show(p),
+      guests: this.guests,
     }, canvas);
     this.touch.addAction('拍照', 'KeyO');
     this.touch.onCamera = () => this.input.tap('KeyO');
@@ -1337,6 +1343,7 @@ export class Game {
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
+    this.places.sharp = this.npcs.sharp;
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
@@ -1427,7 +1434,7 @@ export class Game {
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
+      try { this.photo.before(); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
   }

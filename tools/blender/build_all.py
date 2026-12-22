@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 from kit import (MB, UP, box, cylinder, export_glb, fnoise, hexc, mix, norm, reset_scene, rock, rot_axis, rot_x, rot_y,  # noqa: E402
                  rot_z, shade, tube, v3)
-from canopy import canopy  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 OUT = os.path.join(ROOT, 'public', 'models')
@@ -173,7 +172,7 @@ def sphere(mb, c, r, col, seg=8, wind=(0.0, 0.0), squash=(1, 1, 1), col_top=None
             mb.quad(ids[i][j], ids[i][(j + 1) % seg], ids[i + 1][(j + 1) % seg], ids[i + 1][j])
 
 
-# ------------------------------------------------------------------ fluffy broadleaf trees (their crowns: canopy.py)
+# ------------------------------------------------------------------ branches (the jungle's trees and bushes: forest_trees.py)
 def branch_tube(mb, rng, p0, p1, r0, r1, sides, col, w0, w1, bend=0.12, segs=4):
     pts, radii, cols, winds = [], [], [], []
     perp = norm(np.cross(p1 - p0, v3(rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))))
@@ -184,94 +183,6 @@ def branch_tube(mb, rng, p0, p1, r0, r1, sides, col, w0, w1, bend=0.12, segs=4):
         pts.append(p); radii.append(r0 + (r1 - r0) * t)
         cols.append(shade(col, 0.82 + 0.25 * t)); winds.append((w0 + (w1 - w0) * t, 0.0))
     tube(mb, pts, radii, sides, cols, winds, cap=True)
-
-
-def tree(name, seed, height, trunk_r, blobs, card, density, col_lo, col_hi, cells, buttress=0.0, vines=0, lean=0.04):
-    """blobs: list of (x, y, z, rx, ry, rz) relative; y as fraction of height."""
-    for lod in (0, 1):
-        rng = random.Random(seed)
-        bark, leaf, core = MB(), MB(), MB()
-        sides = 10 if lod == 0 else 5
-        rings = 12 if lod == 0 else 4
-        ld = rng.uniform(0, math.tau)
-        crown_y = min(b[1] for b in blobs) * height
-        pts, radii, cols, winds, squash = [], [], [], [], []
-        for i in range(rings + 1):
-            t = i / rings
-            y = -0.6 + t * (crown_y + 0.6 + 0.2 * height)
-            off = lean * height * t * t
-            p = v3(math.cos(ld) * off + 0.12 * math.sin(t * 5 + seed), y, math.sin(ld) * off + 0.12 * math.cos(t * 4 + seed))
-            flare = 1 + 1.3 * max(0, 1 - t * 5) ** 2 + buttress * max(0, 1 - t * 3.2) ** 2
-            pts.append(p); radii.append(trunk_r * (1 - 0.55 * t) * flare)
-            cols.append(shade(mix(BARK_DARK, BARK, 0.3 + 0.7 * t), 0.8 + 0.25 * t))
-            winds.append((0.12 * t * t, 0.0)); squash.append((1.0, 1.0))
-        # the foot carries on deep into the ground as a plug, so on a slope or a gully edge the downhill side
-        # of the flare is still trunk and never an open, flat-cut underside
-        pts.insert(0, pts[0] + v3(0, -5.0, 0)); radii.insert(0, radii[0] * 0.9)
-        cols.insert(0, cols[0]); winds.insert(0, (0.0, 0.0)); squash.insert(0, (1.0, 1.0))
-        tube(bark, pts, radii, sides, cols, winds, cap=True)
-        pts.pop(0); radii.pop(0); cols.pop(0); winds.pop(0); squash.pop(0)
-        if buttress > 0:
-            # buttress roots: flattened fins around the base
-            fins = 5 if lod == 0 else 3
-            for k in range(fins):
-                a = k * math.tau / fins + rng.uniform(-0.25, 0.25)
-                d = v3(math.cos(a), 0, math.sin(a))
-                L = trunk_r * (2.6 + rng.uniform(0, 1.2)) * buttress
-                fp, fr_, fc, fw, fs = [], [], [], [], []
-                for i in range(5):
-                    t = i / 4
-                    fp.append(d * (trunk_r * 0.5 + L * t) + UP * (trunk_r * 4.2 * (1 - t) ** 1.8 - 0.5))
-                    fr_.append(trunk_r * (0.75 - 0.5 * t)); fc.append(shade(BARK_DARK, 0.85 + 0.2 * (1 - t))); fw.append((0, 0)); fs.append((1.0, 0.42))
-                # the root dives into the earth at its end instead of stopping as a sawn-off stump in the air
-                for (out, down) in ((1.06, -1.6), (1.0, -5.0)):
-                    fp.append(d * (trunk_r * 0.5 + L * out) + UP * down)
-                    fr_.append(trunk_r * 0.3); fc.append(shade(BARK_DARK, 0.85)); fw.append((0, 0)); fs.append((1.0, 0.6))
-                tube(bark, fp, fr_, 6, fc, fw, cap=True, start_normal=UP, squash=fs)
-                # and a web of wood under the fin joins it to the ground all along its length
-                for side in (1, -1):
-                    nrm_w = v3(-d[2], 0, d[0]) * side
-                    ids = []
-                    for i in range(5):
-                        top = fp[i] - UP * fr_[i] * 0.6
-                        ids.append((bark.add(top + nrm_w * fr_[i] * 0.3, nrm_w, fc[i]), bark.add(v3(top[0], -5.0, top[2]) + nrm_w * fr_[i] * 0.3, nrm_w, shade(BARK_DARK, 0.8))))
-                    for i in range(4):
-                        if side > 0: bark.quad(ids[i][0], ids[i][1], ids[i + 1][1], ids[i + 1][0])
-                        else: bark.quad(ids[i][0], ids[i + 1][0], ids[i + 1][1], ids[i][1])
-        top = pts[-1]
-        for bi, (bx, by, bz, rx, ry, rz) in enumerate(blobs):
-            c = v3(bx, by * height, bz)
-            phase = rng.random()
-            # branch from trunk to blob
-            t_att = max(0.35, min(0.95, (c[1] - ry * 0.7 + 0.6) / (crown_y + 0.6 + 0.2 * height)))
-            ia = min(rings, int(t_att * rings))
-            if lod == 0:
-                branch_tube(bark, rng, pts[ia], c - UP * ry * 0.35, radii[ia] * 0.55, trunk_r * 0.12, 6, BARK, winds[ia][0], 0.3)
-            n = int(density * (rx * rx + ry * ry + rz * rz) / (card * card) * (1.0 if lod == 0 else 0.22))
-            canopy(leaf, core, rng, c, (rx, ry, rz), card * (1.0 if lod == 0 else 1.7), n, col_lo, col_hi, cells, height, phase,
-                   core_scale=0.6 if lod == 0 else 0.72, lod=lod)
-        if False and vines and lod == 0:
-            for k in range(vines):
-                b = rng.choice(blobs)
-                a = rng.uniform(0, math.tau)
-                x = b[0] + math.cos(a) * b[3] * 0.75; z = b[2] + math.sin(a) * b[5] * 0.75
-                y0 = b[1] * height - b[4] * 0.5
-                L = rng.uniform(2.0, 5.5)
-                w_ = 0.07
-                prev = None
-                for i in range(6):
-                    t = i / 5
-                    p = v3(x + 0.15 * math.sin(t * 6 + k), y0 - L * t, z + 0.15 * math.cos(t * 5 + k))
-                    col = mix(LEAF_DEEP, LEAF_MID, t)
-                    n_ = v3(math.cos(a), 0.3, math.sin(a))
-                    sd = v3(-math.sin(a), 0, math.cos(a)) * w_ * (1.2 - 0.6 * t)
-                    cur = (leaf.add(p - sd, n_, col, (0.6, 0.6), (0.4 + 0.6 * t, k * 0.37)), leaf.add(p + sd, n_, col, (0.62, 0.6), (0.4 + 0.6 * t, k * 0.37)))
-                    if prev:
-                        leaf.quad(prev[0], prev[1], cur[1], cur[0])
-                    prev = cur
-        emit(name, 'bark', lod, bark)
-        emit(name, 'leaf', lod, leaf)
-        emit(name, 'solid', lod, core)
 
 
 # ------------------------------------------------------------------ small plants
@@ -329,26 +240,6 @@ def fern(name, seed):
         frond(fr, rng, v3(0, 0.03, 0), yaw, math.radians(rng.uniform(38, 72)), L, 11, math.radians(rng.uniform(70, 110)), L * 0.2, ca, cb,
               width=0.075, phase=rng.random(), fold=0.2, wbase=0.1, rib_sides=0, tri_leaf=True)
     emit(name, 'frond', 0, fr)
-
-
-def bush(name, seed, flowers=False):
-    rng = random.Random(seed)
-    leaf, core, solid = MB(), MB(), MB()
-    blobs = [(0, 0.55, 0, 0.75, 0.6, 0.75), (0.5, 0.4, 0.2, 0.5, 0.42, 0.5), (-0.4, 0.42, -0.35, 0.52, 0.42, 0.5), (0.05, 0.38, -0.55, 0.42, 0.36, 0.42)]
-    lo, hi = (hexc('#9db894'), hexc('#ffffe8')) if not flowers else (hexc('#b4c8a4'), hexc('#ffffff'))
-    for (x, y, z, rx, ry, rz) in blobs:
-        canopy(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.95, int(26 * (rx * rx + ry * ry + rz * rz) / 0.38), lo, hi, [2, 0] if not flowers else [3, 3, 1], 1.2, rng.random(), core_scale=0.7, top_bias=0.45)
-    if flowers:
-        palette = [hexc('#f25c8a'), hexc('#ffffff'), hexc('#ffd23f'), hexc('#ff7a3d'), hexc('#e94f6f')]
-        col = rng.choice(palette)
-        for k in range(0):
-            b = rng.choice(blobs)
-            d = norm(v3(rng.gauss(0, 1), abs(rng.gauss(0.6, 0.6)), rng.gauss(0, 1)))
-            p = v3(b[0] + d[0] * b[3] * 1.05, b[1] + d[1] * b[4] * 1.05, b[2] + d[2] * b[5] * 1.05)
-            flower(solid, rng, p, d, 0.11, col if rng.random() < 0.8 else rng.choice(palette), (0.5, rng.random()))
-    emit(name, 'leaf', 0, leaf); emit(name, 'solid', 0, core)
-    if flowers:
-        emit(name, 'frond', 0, solid)
 
 
 def flower(mb, rng, p, d, r, col, wind):
@@ -664,20 +555,8 @@ def beach_set():
 print('building models…')
 # palm('palm', 1, 9.5, 0.16, 19, 4.3)    # remodelled in scenery_plants.py (plants.glb)
 # palm('palmB', 2, 6.8, 0.3, 16, 3.7)    # remodelled in scenery_plants.py (plants.glb)
-tree('treeA', 31, 10.5, 0.42,
-     [(0.0, 0.93, 0.0, 3.3, 2.5, 3.3), (2.4, 0.78, 0.6, 2.4, 1.9, 2.4), (-2.2, 0.8, -1.0, 2.5, 1.9, 2.5), (0.4, 0.74, -2.5, 2.1, 1.7, 2.1), (-0.6, 0.76, 2.4, 2.2, 1.7, 2.2)],
-     card=2.3, density=26.0, col_lo=hexc('#9fb89a'), col_hi=hexc('#fffbe0'), cells=[0, 0, 2])
-tree('treeB', 32, 13.5, 0.36,
-     [(0.0, 0.95, 0.0, 2.3, 2.2, 2.3), (1.3, 0.8, 0.5, 2.0, 1.6, 2.0), (-1.3, 0.72, -0.6, 2.1, 1.5, 2.1), (0.3, 0.62, -1.4, 1.7, 1.3, 1.7), (-0.2, 0.56, 1.5, 1.6, 1.2, 1.6)],
-     card=2.0, density=26.0, col_lo=hexc('#a8c090'), col_hi=hexc('#ffffe6'), cells=[1, 1, 2], lean=0.07)
-tree('treeC', 33, 19.0, 0.85,
-     [(0.0, 0.95, 0.0, 5.0, 2.9, 5.0), (4.6, 0.84, 1.2, 3.6, 2.2, 3.6), (-4.4, 0.85, -1.4, 3.7, 2.3, 3.7), (1.0, 0.83, -4.8, 3.4, 2.1, 3.4), (-1.2, 0.82, 4.7, 3.5, 2.2, 3.5),
-      (3.6, 0.74, -3.6, 2.6, 1.7, 2.6), (-3.8, 0.75, 3.4, 2.7, 1.7, 2.7), (3.9, 0.76, 3.9, 2.5, 1.6, 2.5), (-3.5, 0.74, -3.9, 2.5, 1.6, 2.5)],
-     card=2.9, density=24.0, col_lo=hexc('#8fae8e'), col_hi=hexc('#f6ffe0'), cells=[0, 2, 2], buttress=1.0, vines=14, lean=0.02)
 # banana('banana', 41)    # remodelled in scenery_plants.py (plants.glb)
 fern('fern', 51)
-bush('bush', 61)
-bush('flowerBush', 62, flowers=True)
 rocks()
 driftwood()
 pier()

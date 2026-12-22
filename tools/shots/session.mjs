@@ -2,6 +2,7 @@
 // The script exports `default async ({ page, shot, run })`:
 //   run(fn, ...args)  evaluates fn(game, ...args) in the page
 //   shot(name)        saves shots/<name>.png
+// and, if it needs to, `prepare(page)`, called before the game is loaded
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 
@@ -18,6 +19,7 @@ const [width, height] = (process.env.SIZE || '1280x720').split('x').map(Number);
 await page.setViewport({ width, height, deviceScaleFactor: 1 });
 page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text()); });
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+await mod.prepare?.(page);
 await page.goto(`${process.env.GAME_URL || 'http://localhost:5173/'}?auto=1&manual=1&${query}`, { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
 const run = (fn, ...args) => page.evaluate(`(${fn.toString()})(window.__game, ...${JSON.stringify(args)})`);
