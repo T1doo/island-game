@@ -35,6 +35,7 @@ import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Interact } from './Interact';
+import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
@@ -99,6 +100,7 @@ export class Game {
   readonly villas: Villas;
   readonly cave: Cave;
   private caveAir!: Emitter;
+  readonly dining: Dining;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
@@ -288,6 +290,11 @@ export class Game {
     this.rig.clip = (o, d, max) => (this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.cave.under.clipCamera(o, d, this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max))));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
+    // ordering and eating at the tables of the restaurant, the café and the bars
+    this.dining = new Dining(this.player, this.villas, this.scene);
+    this.dining.warmer = (o) => this.warm(o);
+    this.dining.attach(this.interact);
+    this.dining.blocked = () => this.menu.isOpen || this.atlas.isOpen;
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -399,6 +406,8 @@ export class Game {
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
+      this.dining.onSay = notice;
+      this.dining.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
@@ -609,6 +618,7 @@ export class Game {
     this.play.update(dt, this.time, paused ? null : input);
     this.surf.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
+    this.dining.update(dt, paused ? null : input);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
