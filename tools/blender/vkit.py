@@ -468,9 +468,10 @@ def flat(centre, right, down, w, h):
     return lambda u, v: c + r * (u - 0.5) * w + d * (v - 0.5) * h
 
 
-def bake_shade(objs, rays=40, reach=0.9):
+def bake_shade(objs, rays=40, reach=0.9, panels=False):
     """Store how much of the sky every vertex sees in the attribute _AO (1 open, 0 closed in). The parts of a vehicle
-    shade each other; turning parts (wheels, rotors, propellers) only shade themselves."""
+    shade each other; turning parts (wheels, rotors, propellers) only shade themselves. `panels`: the corners of a large
+    sheet mostly stick in a post or a rail and would blacken all of it, so they look out from a third of the way to its middle."""
     from mathutils.bvhtree import BVHTree
     rnd = np.random.default_rng(7)
     u, v = (np.arange(rays) + 0.5) / rays, (np.arange(rays) * 0.618034) % 1.0
@@ -496,13 +497,22 @@ def bake_shade(objs, rays=40, reach=0.9):
             tree = BVHTree.FromPolygons(verts, faces)
             me = ob.data
             ao = np.ones(len(me.vertices), np.float32)
+            sheet = {}
+            for f in me.polygons if panels else ():
+                if f.area > 0.02:
+                    for i in f.vertices:
+                        if i not in sheet or sheet[i].area < f.area:
+                            sheet[i] = f
             for v in me.vertices:
-                nrm = v.normal
+                nrm, co = v.normal, v.co
+                if v.index in sheet:
+                    f = sheet[v.index]
+                    nrm, co = f.normal, co.lerp(f.center, 0.33)
                 if nrm.length < 0.5:
                     continue
                 t = nrm.orthogonal().normalized()
                 b = nrm.cross(t)
-                o = v.co + ob.location + nrm * 0.004
+                o = co + ob.location + nrm * 0.004
                 a = rnd.random() * 6.2832
                 ca, sa = math.cos(a), math.sin(a)
                 hit = 0.0

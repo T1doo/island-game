@@ -20,6 +20,7 @@ from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import core  # noqa: E402
+import bath_items  # noqa: E402,F401
 import decor  # noqa: E402,F401
 import dining  # noqa: E402,F401
 import furniture  # noqa: E402,F401
@@ -83,7 +84,7 @@ def main():
     own = args[args.index('--own') + 1] if '--own' in args else None
     shared = set(kit.ITEMS)
     if own or '--sheet' in args:
-        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount', 'spring']):
+        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount', 'spring', 'study', 'teahill']):
             importlib.import_module(f'{m}_items')
         shared |= getattr(sys.modules[f'{own}_items'], 'SHARED', set()) if own else set()
     if '--sheet' in args:

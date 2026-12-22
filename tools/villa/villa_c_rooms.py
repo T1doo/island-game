@@ -152,7 +152,7 @@ def gallery(P):
     P('towel_stack', 5.45, y + 0.46, -5.1)
     P('vanity_double', 3.3, y, -0.85, 180)
     P('mirror_wide', 3.3, y + 1.6, -0.585, 180)
-    P('shower', 2.1, y, -5.28, 0)
+    P('shower_w', 2.1, y, -5.28, 0)
     P('toilet', 4.1, y, -5.5, 0)
     P('towel_rail', 5.845, y, -1.6, -90)
     P('bath_mat', 4.2, y + 0.014, -3.6, 90)

@@ -86,6 +86,17 @@
 
 手机上摇杆控制帆和舵，按钮换成「靠岸」「开炮」「压舷」「下船」。代码在 `src/game/sail/`，模型用 `python tools/boats/build.py` 生成 `public/models/sail.glb`，再用 `tools/villa/pack.mjs` 压缩（生成完会打印命令）。
 
+## 茶山小火车
+
+一条 370 米的窄轨铁路，从渔村出发，走木栈桥过河，翻过茶山，到长浪滩，一共三座车站。司机秦姐自己会开，在每站停一会儿再走；站台上摇铜铃，她就开过来。
+
+- **坐车**：从站台或者踩着车边的踏板上去，在车厢里随便走，走到座位边按 `E` 坐下；最后一节是敞开的观景台
+- **自己开**：上火车头，站到右边按 `E`。`W` 开大汽门，`S` 关小，空格刹车，`R` 换前进后退，`Q` 汽笛，再按 `E` 交还司机。靠近终点或者有人站在铁轨上，秦姐会帮忙刹车
+- **烧火**：站到炉子前按 `E` 铲一锹煤。炉火旺，汽压才足，上坡才有劲；煤和水用完了，回渔村站的煤台和水塔加
+- **纪念戳**：每座车站的窗口都能盖戳，领一张当天的车票
+
+手机上用摇杆开汽门，按钮是「刹车」「汽笛」「后退 / 前进」。线路的全部数字在 `src/world/rail/line.ts`（弯道、坡度、车站、桥），路基、轨道和栈桥在同一个文件夹里现场铺；火车的行驶、时刻表和操作在 `src/game/rail/`。车站模型：`python tools/blender/build_rail.py`，再用 `squeeze.mjs` 压缩。火车模型：`python tools/blender/build_train.py`，再用 `node tools/vehicles/pack.mjs <生成的文件> public/models/train.glb` 压缩；单独看：`/tools/vehicles/preview.html?kind=train&car=loco`（`tender`、`coach`、`obs`）。
+
 ## 海风足球馆
 
 出生点沿沙滩往西走约 100 米，是一座拱顶的室内足球馆（大门朝东，朝海的一面是玻璃门和木平台）。里面有草皮球场、八排看台、更衣室、前台大厅，看台两边的楼梯通到二楼的两个休息廊。
@@ -148,6 +159,8 @@
 
 餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
 
+东岸的丘陵上是茶山和「云岫茶舍」（从林间石路的岔口往南，或者从海边那头沿石阶往上）：六层石砌梯田种着一垄垄茶树，可以双手采一芽两叶，五把装满茶篓；茶馆西侧的炒茶间把鲜叶下锅翻炒，火候决定炒成绿茶、乌龙、岩茶还是炒焦；坐到茶台前拨茶、注水、等茶色变深、出汤、分杯，每一泡能喝三道；二楼看得见海，窗边的古琴能弹两首曲子。
+
 长浪滩上还有三层茅草顶的「冲浪小屋」，旁边连着圆顶的「浪花吧」：楼下卖板、修板，外面的木平台上能冲脚、晾板，二楼是客厅和看浪的阳台，顶层是阁楼。吧台前坐下按 `E` 点椰子和鸡尾酒，用的是酒吧那份菜单。
 
 海滩营地后面是「篝火木屋」：一座三角大木屋，石砌壁炉从客厅一直通到屋顶，二层是卧室和挑空走廊，三层阁楼的床正对着天窗。东侧是带柴火炉的户外厨房和长桌，门前的石板圈里是营火和半圈木长椅。
@@ -156,6 +169,17 @@
 
 冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
+
+### 浴室
+
+别墅、餐厅、咖啡馆、酒店、冲浪俱乐部、篝火木屋和足球馆里的浴室都能用，走近按 `E`（手机上点「互动」）：
+
+- 淋浴间：走进去、开水、冲澡，热气慢慢升起来，玻璃会起雾、挂水珠；再按 `E` 关水，或者按移动键直接出来
+- 浴缸：先放热水（边放边起泡沫），然后泡进去，`E` 捏一捏小黄鸭；出来以后水会自己放掉
+- 洗手台：洗洗手；马桶：坐一下、冲水
+- 衣服一直穿在身上；第一人称里手会真的去拧龙头
+
+代码在 `src/game/bath/`：`fittings.ts` 按家具名（`shower*`、`bathtub`、`vanity*`、`toilet`）在每栋房子里找到它们，水从哪里出、手放哪里都写在 `FORM`，和模型 `tools/villa/bath_items.py` 一一对应，改一边要改另一边；`Baths.ts` 是过程，`water.ts` 是水、雾、泡沫和水珠的着色器，`BathSound.ts` 是声音。新房子只要摆上这些家具就能用；淋浴间的入口在侧面（`shower`、`shower_s` 在 -x 一侧，`shower_w`、`shower_sw` 在 +x 一侧），不要让入口对着墙。
 
 ### 台球、桌上足球和飞镖
 
@@ -170,7 +194,7 @@
 
 ### 象棋、国际象棋和五子棋
 
-林风阁楼上的棋桌（以后别处的棋桌也一样）走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
+林风阁楼上、长浪滩酒店、山茶咖啡馆的露台和篝火木屋都有棋桌，走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
 
 - 移动鼠标（或 `W A S D`）选棋子，点击拿起，亮起的点是能去的地方，再点击放下；点原处放回。`R` 悔棋，空格再下一局，按 `E` 起身
 - 手机上直接点棋子、点落点，五子棋点两下落子；另有「悔棋」按钮
@@ -393,6 +417,7 @@ python tools/blender/build_bay.py             # 月牙湾出生点：花拱门�
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
+python tools/blender/build_tea.py             # 茶山的茶垄 → tea.glb（梯田的地面和石墙由 src/world/teaGround.ts、TeaHill.ts 现场砌；做完用 squeeze.mjs 压缩；茶馆是 tools/villa/villa_teahill.py）
 python tools/blender/build_springs.py         # 东北坡的温泉台地“山涧温泉”：一层层钙华池、池水、暖溪 → springs.glb，并写回 src/world/springs/shape.json（池子的位置在同目录 plan.json；约 90 秒；做完用 squeeze.mjs 压缩）
 python tools/blender/build_spa.py             # 温泉边的更衣小亭、煮蛋摊、捞蛋网、接水竹槽、池沿小灯、毛巾和鸡蛋 → spa.glb（摆放在 src/world/springs/HotSprings.ts，能玩的在 src/game/play/HotSpring.ts；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
@@ -426,7 +451,7 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。山上的中式房子（栖云小筑 `villa_perch.py`、云汤山居 `villa_spring.py`）另有一套构件 `cnstyle.py`（翘角瓦顶、花格窗、推拉门、栏杆、可以上下叠放的木楼梯、月洞门），共用的家具在 `mount_items.py`，各家自己的在 `<名字>_items.py`（单独打包成 `<名字>_kit.glb`：`build_kit.py --own mount`），挂轴、屏风和匾额由 `make_mount_art.py` 画出。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。山上的中式房子（栖云小筑 `villa_perch.py`、云汤山居 `villa_spring.py`、听松书屋 `villa_study.py`）另有一套构件 `cnstyle.py`（翘角瓦顶、花格窗、推拉门、栏杆、可以上下叠放的木楼梯、月洞门），共用的家具在 `mount_items.py`，各家自己的在 `<名字>_items.py`（单独打包成 `<名字>_kit.glb`：`build_kit.py --own mount`），挂轴、屏风和匾额由 `make_mount_art.py` 画出。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图

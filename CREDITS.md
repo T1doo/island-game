@@ -102,6 +102,7 @@
 | [Ground054](https://ambientcg.com/view?id=Ground054) | Lennart Demes（ambientCG） | 地表：干沙 | CC0 |
 | [Ground033](https://ambientcg.com/view?id=Ground033) | Lennart Demes（ambientCG） | 地表：湿沙波纹 | CC0 |
 | [Grass004](https://ambientcg.com/view?id=Grass004) | Lennart Demes（ambientCG） | 地表：草地 | CC0 |
+| [Gravel035](https://ambientcg.com/view?id=Gravel035) | Lennart Demes（ambientCG） | 小火车的碎石路基 | CC0 |
 | [LeafSet022](https://ambientcg.com/view?id=LeafSet022) | Lennart Demes（ambientCG） | 树叶图集：亮面雨林叶 | CC0 |
 | [LeafSet018](https://ambientcg.com/view?id=LeafSet018) | Lennart Demes（ambientCG） | 树叶图集：阔叶 | CC0 |
 | [LeafSet004](https://ambientcg.com/view?id=LeafSet004) | Lennart Demes（ambientCG） | 树叶图集：深色小叶 | CC0 |
@@ -168,6 +169,7 @@
 | [霞鹜文楷 TC（LXGW WenKai TC）Bold](https://github.com/lxgw/LxgwWenKaiTC) | 地名、图例、介绍 | LXGW | SIL Open Font License 1.1 |
 | [霞鹜文楷（LXGW WenKai）Medium](https://github.com/lxgw/LxgwWenKai) | 启动画面的文字（`tools/splash/build.py` 裁成子集） | LXGW | SIL Open Font License 1.1 |
 | [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题；牌坊、匾额、对联和里程碑上的字 | 马善政 | SIL Open Font License 1.1 |
+| [霞鹜文楷 TC（LXGW WenKai TC）](https://fonts.google.com/specimen/LXGW+WenKai+TC) | 瞭望塔门楼上的字 | LXGW | SIL Open Font License 1.1 |
 | [芝麻行书（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing) | 登山步道和峰顶石头上的题字（只画进贴图，不随游戏分发字体文件） | Wei Zhimang | SIL Open Font License 1.1 |
 | [站酷小薇体（ZCOOL XiaoWei）](https://fonts.google.com/specimen/ZCOOL+XiaoWei) | 足球馆海报和广告牌上的小字（只画进贴图，不随游戏分发字体文件） | 站酷 | SIL Open Font License 1.1 |
 

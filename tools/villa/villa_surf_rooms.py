@@ -93,6 +93,8 @@ def club(R):
     P('toilet', -1.9, y + 0.012, ZB + EXTW + 0.35)
     P('vanity_oak', -1.35, y + 0.012, -2.7 - WALL - 0.25, 180)
     P('mirror', -1.35, y + 1.55, -2.7 - WALL, 180)
+    P('shower_s', 0.2 - WALL - 0.55, y + 0.012, ZB + EXTW + 0.513)                # salt and sand off, right behind the beach
+    P('bath_mat', -0.35, y + 0.014, -3.72)
     P('towel_rail', XA + EXTW, y + 0.95, -3.7, 90)
     P('downlight', -1.1, C1, -4.0)
     # balcony: hammock, two chairs with a table

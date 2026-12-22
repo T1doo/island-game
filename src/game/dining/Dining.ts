@@ -5,6 +5,7 @@ import { CUES } from '../../player/Character';
 import { TABLE } from '../../player/character/poses';
 import type { Player } from '../../player/Player';
 import type { Villas } from '../../villa/Villas';
+import { Foam } from './Foam';
 import { loadDishes, type FoodModel } from './food';
 import { MENUS, type Dish } from './menus';
 
@@ -39,6 +40,7 @@ export class Dining {
   /** True while something else owns the screen (the pause menu, the map): the menu card closes. */
   blocked: () => boolean = () => false;
 
+  readonly foam = new Foam();
   private root = new THREE.Group();
   private models = new Map<string, FoodModel>();
   private bite: THREE.Object3D | null = null;
@@ -86,6 +88,7 @@ export class Dining {
     this.loading = true;
     try {
       const models = await loadDishes(), shelf = new THREE.Group();
+      models.get('latte')?.floats?.(this.foam.mesh);
       for (const m of models.values()) { shelf.add(m.group); if (m.bite) shelf.add(m.bite); if (m.tool) shelf.add(m.tool); }
       if (this.warmer) await this.warmer(shelf).catch(() => {});
       for (const m of models.values()) { m.group.visible = false; if (m.bite) m.bite.visible = false; if (m.tool) m.tool.visible = false; }
@@ -254,6 +257,7 @@ export class Dining {
     if (old) old.model.group.visible = false;
     for (const p of model.portions) p.visible = true;
     model.level?.(1);
+    if (dish.id === 'latte') this.foam.serve(s.key.split(':')[0]);
     const home = (dish.kind === 'food' ? s.plate : s.glass).clone();
     model.group.position.copy(home);
     model.group.rotation.set(0, s.yaw + Math.PI, 0);
@@ -405,6 +409,7 @@ export class Dining {
       if (s.age < 0.5) { const k = ease(s.age / 0.3); s.model.group.scale.setScalar(k * (1 + 0.12 * Math.sin(Math.PI * Math.min(1, s.age / 0.5)))); }
       else s.model.group.scale.setScalar(1);
     }
+    this.foam.update(dt);
     if (this.act) this.stepAct(dt);
     // empty plates are taken away a few seconds after the last bite
     if (this.finished > 0 && !this.act) {
