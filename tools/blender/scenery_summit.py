@@ -9,7 +9,7 @@ import math
 import random
 
 import numpy as np
-from forest_plants import BOUGAIN, PINK, lobe
+from forest_plants import BAMBOO, BOUGAIN, PINK, lobe
 from kit import MB, UP, box as kit_box, cylinder, fnoise, hexc, mix, norm, rot_axis, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD
 from scenery_camp import BRASS
@@ -508,7 +508,7 @@ def name_stone(emit):
 # ------------------------------------------------------------------ pines shaped by the wind
 def pine(emit, name, seed, spine, r0, pads, roots=0.0):
     """A pine: `spine` the line of its trunk, `pads` (x, y, z, rx, rz) flat shelves of needles, each on a limb of its own."""
-    NEEDLE, NEEDLE_L, CORE, BARK = hexc('#2c5a2f'), hexc('#6f9a45'), hexc('#1d3b20'), (0.95, 0.72, 0.6)
+    NEEDLE, NEEDLE_L, BARK = hexc('#2c5a2f'), hexc('#6f9a45'), (0.95, 0.72, 0.6)
     S = [v3(*p) for p in spine]
     line = []
     for i in range(len(S) - 1):                                           # a smooth line through the points
@@ -518,7 +518,7 @@ def pine(emit, name, seed, spine, r0, pads, roots=0.0):
     line.append(S[-1])
     for lod in (0, 2):
         rng = random.Random(seed)
-        bark, frond, core = MB(), MB(), MB()
+        bark, frond = MB(), MB()
         L = line if lod == 0 else line[::3] + [line[-1]]
         m = len(L)
         rad = [r0 * (1 - 0.72 * (i / (m - 1)) ** 0.9) * (1 + 0.7 * max(0, 1 - i / (m * 0.14)) ** 2) * (1 + (0.07 * math.sin(i * 2.7) if lod == 0 else 0)) for i in range(m)]
@@ -540,21 +540,24 @@ def pine(emit, name, seed, spine, r0, pads, roots=0.0):
                 g = k / 7 * math.tau + ph * 6 if lod == 0 else k / 3 * math.tau
                 e = c + v3(math.cos(g) * rx * 0.72, 0.02, math.sin(g) * rz * 0.72)
                 tube(bark, [c - UP * 0.1, (c + e) / 2 - UP * 0.03 + v3(0, rng.uniform(-0.03, 0.05), 0), e], [rr * 0.36, rr * 0.26, rr * 0.1], 5 if lod == 0 else 3, [shade(BARK, 0.85)] * 3, [(0.16, ph), (0.2, ph), (0.26, ph)], cap=False)
-            for k in range(5 if lod == 0 else 1):                         # its dark inside: a few overlapping cushions
-                g = k * 2.4
-                f = 0.0 if k == 0 else 0.5
-                sphere(core, c + v3(math.cos(g) * rx * f, 0.05, math.sin(g) * rz * f), 1.0, shade(CORE, 0.9), 8 if lod == 0 else 6, wind=(0.2, ph), squash=(rx * (0.62 if k == 0 else 0.4), 0.075, rz * (0.62 if k == 0 else 0.4)), col_top=shade(CORE, 1.5))
             count = int(rx * rz * math.pi * (78 if lod == 0 else 20))
-            for k in range(count):
-                f = math.sqrt((k + 0.5) / count)
+            below = count * 3 // 10                                       # needles in the shade under the shelf, which hide its inside from below
+            for k in range(count + below):
+                low = k >= count
+                f = math.sqrt((k - count + 0.5) / below) * 0.86 if low else math.sqrt((k + 0.5) / count)
                 g = k * 2.39996
                 wob = 1 + 0.16 * math.sin(g * 3 + pi * 2) + 0.1 * math.sin(g * 5 + pi)
                 p = c + v3(math.cos(g) * rx * f * wob, 0.06 + 0.13 * (1 - f * f) + 0.05 * fnoise(v3(math.cos(g) * f * 3 + x, y, math.sin(g) * f * 3 + z), 1.0, 2), math.sin(g) * rz * f * wob)
                 out = norm(v3(math.cos(g) * f * 1.5, 1.05 - 0.55 * f, math.sin(g) * f * 1.5) + v3(rng.uniform(-0.3, 0.3), rng.uniform(-0.1, 0.1), rng.uniform(-0.3, 0.3)))
+                if low:
+                    p[1] = y + 0.03
+                    out = norm(v3(math.cos(g) * (0.5 + f), 0.12, math.sin(g) * (0.5 + f)) + v3(rng.uniform(-0.4, 0.4), rng.uniform(-0.25, 0.2), rng.uniform(-0.4, 0.4)))
                 s1 = norm(np.cross(out, v3(0.3, 0.2, 1.0)))
                 s2 = np.cross(out, s1)
                 size = rng.uniform(0.17, 0.24) * (1.0 if lod == 0 else 1.25)
                 tint = mix(NEEDLE, NEEDLE_L, max(0, min(1, 0.32 + 0.3 * (1 - f) + rng.uniform(-0.3, 0.35))))
+                if low:
+                    tint = shade(NEEDLE, rng.uniform(0.62, 0.85))
                 needles, width = (11, 0.0135) if lod == 0 else (6, 0.034)
                 w = (0.24 + 0.12 * f, ph)
                 nn = norm(out * 0.55 + UP * 0.7)
@@ -565,7 +568,7 @@ def pine(emit, name, seed, spine, r0, pads, roots=0.0):
                     side = norm(np.cross(d, out + v3(0.01, 0, 0.02))) * width
                     b = p - out * 0.02
                     frond.tri(frond.add(b - side, nn, shade(tint, 0.62), (-1, 0), w), frond.add(b + side, nn, shade(tint, 0.62), (-1, 0), w), frond.add(b + d * size, nn, shade(tint, 1.12), (-1, 0), (w[0] + 0.05, ph)))
-        emit(name, 'bark', lod, bark); emit(name, 'frond', lod, frond); emit(name, 'solid-deco', lod, core)
+        emit(name, 'bark', lod, bark); emit(name, 'frond', lod, frond)
 
 
 def pines(emit):
@@ -585,10 +588,12 @@ def azaleas(emit):
     for name, seed, cells, lo, hi in (('azaleaRed', 3, [BOUGAIN], (0.72, 0.5, 0.55), (1.0, 0.86, 0.9)), ('azaleaPink', 8, [PINK], (0.8, 0.62, 0.72), (1.0, 0.94, 0.98))):
         for lod in (0, 2):
             rng = random.Random(seed)
-            leaf, core = MB(), MB()
+            leaf, none = MB(), MB()
             for k, (x, y, z, r, h) in enumerate(((0, 0.24, 0, 0.42, 0.3), (0.34, 0.17, 0.16, 0.3, 0.22), (-0.3, 0.19, 0.2, 0.32, 0.24), (0.02, 0.17, -0.33, 0.32, 0.22), (-0.32, 0.14, -0.2, 0.24, 0.18))):
-                lobe(leaf, core, rng, v3(x, y, z), (r, h, r), 0.26 if lod == 0 else 0.42, 34 if lod == 0 else 9, lo, hi, cells, rng.random(), hexc('#2f4a24'), 0.74, lod, up=0.5, under=0.9)
-            emit(name, 'leaf-bloom', lod, leaf); emit(name, 'solid-deco', lod, core)
+                # small dark leaves inside, seen between the flowers
+                lobe(leaf, none, rng, v3(x, y - 0.02, z), (r * 0.78, h * 0.8, r * 0.78), 0.2 if lod == 0 else 0.36, 30 if lod == 0 else 7, (0.42, 0.5, 0.4), (0.66, 0.78, 0.58), [BAMBOO], rng.random(), None, 0, lod, up=0.5, under=0.4)
+                lobe(leaf, none, rng, v3(x, y, z), (r, h, r), 0.24 if lod == 0 else 0.42, 40 if lod == 0 else 10, lo, hi, cells, rng.random(), None, 0, lod, up=0.5, under=0.9)
+            emit(name, 'leaf-bloom', lod, leaf)
 
 
 # ------------------------------------------------------------------ the chain of locks

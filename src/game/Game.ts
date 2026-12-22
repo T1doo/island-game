@@ -19,7 +19,7 @@ import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
 import { Roofs } from '../render/roofs';
-import { drawInSteps } from '../render/prewarm';
+import { drawInSteps, settled } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -33,6 +33,7 @@ import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { guard, guardAll, trouble } from '../core/guard';
+import { Pace } from '../render/pace';
 import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
@@ -48,13 +49,14 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
-import { applyVillaPads, clearVillaPads } from '../villa/pads';
+import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
@@ -97,6 +99,7 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { WindLookout } from '../world/WindLookout';
 import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
@@ -243,6 +246,8 @@ export class Game {
   running = false;
   /** Tests switch drawing off to advance the simulation quickly. */
   renderEnabled = true;
+  /** The warm-up pass (`prewarm`) is still to come. */
+  private unwarmed = false;
   /** free camera override for screenshots: [x, y, z, targetX, targetY, targetZ] */
   debugCam: number[] | null = null;
   time = 0;
@@ -256,7 +261,7 @@ export class Game {
   private level = 0;
   private ladder: QualityStep[] = [];
   private shadowEvery = 1;
-  private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
+  private readonly pace = new Pace();
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
@@ -281,6 +286,7 @@ export class Game {
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
+    applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applyWays(assets);           // the beds of the paths through the western rainforest
@@ -310,6 +316,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -333,8 +340,7 @@ export class Game {
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave(this.sites.floors);
-    this.landmarks.furnish(scenery.placed);
+    this.grass.pave([...this.sites.floors, ...pavedRounds()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
@@ -349,6 +355,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    wind.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
@@ -390,7 +397,7 @@ export class Game {
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
     this.emotes = new Emotes({
-      player: this.player, dance: () => this.interact.dance(),
+      player: this.player, dance: (clip) => this.interact.dance(clip),
       neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
       toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
     });
@@ -403,8 +410,9 @@ export class Game {
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.places = new Places(this.world, scenery.placed);
+    this.places = new Places(this.world);
     this.scene.add(this.places.group);
+    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
@@ -412,7 +420,6 @@ export class Game {
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
       this.places.telescope(d.x - 5.4, d.z - 2.75, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
-    this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
     this.ball = new BeachBall(this.world, 57.5, 207.2);
@@ -424,7 +431,7 @@ export class Game {
       this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
-    this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
+    this.interact.poseHint = (pl) => this.places.hint() ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => this.signs.offer(pl.pos));
@@ -503,7 +510,8 @@ export class Game {
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
-    this.villas.warmer = (o) => this.warm(o);
+    this.unwarmed = !params.has('nowarm');
+    this.villas.warmer = (o, more) => this.warm(o, more);
     // ordering and eating at the tables of the restaurant, the café and the bars
     this.dining = new Dining(this.player, this.villas, this.scene);
     this.dining.warmer = (o) => this.warm(o);
@@ -640,7 +648,7 @@ export class Game {
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
-      if (this.play.newYear) { this.play.newYear.npcs = this.npcs; this.play.newYear.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
+      if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -1002,7 +1010,23 @@ export class Game {
   }
 
   /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
-  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
+  arrive(): void {
+    if (!this.flies) return;
+    this.villas.hold = true;                  // the houses farther off are loaded once it has landed
+    this.arrival.play(() => { this.villas.hold = false; });
+  }
+  private get flies(): boolean { return this.arrival.wanted && !this.first.on && !['pos', 'cam'].some((k) => this.params.has(k)); }
+
+  /**
+   * Draws a few pictures from along the opening flight while the splash is still up, so that whatever comes into being
+   * the first time something is seen from there (grass, far models, shadows) does so before the flight and not in it.
+   */
+  async rehearse(progress: (f: number) => void = () => {}): Promise<void> {
+    if (!this.flies) return;
+    try {
+      for (let i = 0; i <= 7; i++) { this.arrival.still = i / 7; this.step(0.016); progress(i / 7); await settled(this.renderer); }
+    } finally { this.arrival.still = -1; }
+  }
 
   start(): void {
     if (this.running) return;
@@ -1060,6 +1084,7 @@ export class Game {
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
   async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
+    this.unwarmed = false;
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -1132,8 +1157,9 @@ export class Game {
   private takeMouse = (): void => { if (this.hadMouse && !this.touch.active) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
   /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
-  warm(obj: THREE.Object3D): Promise<void> {
-    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
+  warm(obj: THREE.Object3D, more?: THREE.Texture[]): Promise<void> {
+    if (this.unwarmed) return Promise.resolve();        // the warm-up pass is still to come and takes care of it
+    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1, more);
   }
 
   /**
@@ -1182,7 +1208,7 @@ export class Game {
   step(dt: number, adaptive = false): void {
     try { this.advance(dt); } catch (e) { trouble('frame', e); this.input.endFrame(); }
     try { this.draw(dt); } catch (e) { trouble('picture', e); }
-    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.pace.pause();
   }
 
   /** Everything that happens in a frame. */
@@ -1238,7 +1264,7 @@ export class Game {
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
-    if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
+    if (!this.player.facade.on && this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
@@ -1269,7 +1295,7 @@ export class Game {
     this.north.update(this.player);
     this.npcs.quiet = paused;
     this.npcs.update(dt);
-    this.play.newYear?.after(dt, this.time);
+    this.play.show?.after(dt, this.time);
     this.talk.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
@@ -1308,7 +1334,8 @@ export class Game {
     this.slideView(dt);
     this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
-    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
+    if (this.first.on) this.arrival.cut();
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1360,7 +1387,7 @@ export class Game {
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });
     this.atlas.caveOnMini = this.cave.under.active;
-    this.signs.update(dt);
+    this.signs.update();
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
@@ -1392,33 +1419,9 @@ export class Game {
     if (this.play.lookout?.due) this.snapshot();
   }
 
-  /**
-   * "Auto" quality: walk down the ladder while the frame rate is poor and back up while there is room.
-   * A step up that turns out to be too much is not tried again for a while, and for longer each time,
-   * so the picture does not keep flipping between two levels.
-   */
-  private adapt(): void {
-    const p = this.perf, now = performance.now();
-    if (!p.since) { p.since = now; p.frames = 0; return; }
-    p.frames++;
-    const span = (now - p.since) / 1000;
-    if (span < 2) return;
-    const fps = p.frames / span;
-    p.since = now; p.frames = 0;
-    if (span > 4) return;                       // the page was in the background, or something else held it up
-    const last = this.ladder.length - 1;
-    let level = this.level;
-    if (fps < 50) {
-      p.good = 0;
-      if (level < last) {
-        if (p.ceiling === level) p.wait = Math.min(480, p.wait * 2);      // the same step failed again
-        p.ceiling = level; p.until = now + p.wait * 1000;
-        level = Math.min(last, level + (fps < 30 ? 2 : 1));
-      }
-    } else if (fps > 57 && level > 0 && ++p.good >= 2 && (level - 1 > p.ceiling || now > p.until)) {
-      p.good = 0;
-      level--;
-    }
+  /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */
+  private adapt(now = performance.now()): void {
+    const level = this.pace.frame(now, this.level, this.ladder.length - 1, this.arrival.on || this.time < 15);
     if (level === this.level) return;
     this.level = level;
     this.applyQuality(this.ladder[level]);

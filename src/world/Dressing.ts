@@ -37,13 +37,16 @@ interface Loose { obj: THREE.Object3D; center: THREE.Vector3; radius: number; fa
 const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
 const AS_DRAWN = new Set([
-  'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
+  'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'shrine', 'torii', 'welcomeArch',
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
   'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);
 /** Metres from which the far model of a set piece is drawn, if it has one. */
 const FAR = 24;
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
+
+/** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */
+const HEWN = new Set(['lighthouse', 'hexPavilion', 'torii', 'stoneTable']);
 
 /**
  * Places the set pieces of scenery.glb and dressing.glb (huts, bridges' towers, lanterns, signs…).
@@ -134,10 +137,11 @@ export class Dressing {
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
     const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind.startsWith('leaf');
+    if (part.key === 'rock' && HEWN.has(asset)) part = { ...part, key: 'tri-stone-hewn', kind: 'tri-stone' };
     if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
-    if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
+    if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); if (key === 'tri-stone-hewn') (m.mat as THREE.MeshStandardMaterial).color.setScalar(1.4); }
     return m;
   }
 

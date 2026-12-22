@@ -7,6 +7,7 @@ import type { Dressing, PlaceOptions } from './Dressing';
 import type { LampSpot } from './LampGlow';
 import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
+import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './Terraces';
 import { TENTS } from './tents';
 import type { World } from './World';
 
@@ -16,11 +17,8 @@ export interface StoneSpot { asset: string; x: number; y: number; z: number; yaw
 /** Somewhere to rest. For 'chair', (x, z) is the middle of the seat and y the height of its top. */
 interface Rest { x: number; y: number; z: number; yaw: number; pose: 'sit' | 'lie' | 'chair'; text: string; r: number }
 interface Sign { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; bg?: string; tilt?: number; sub?: string } }
-interface Terrace { x: number; z: number; half: number; top: number; low: number }
-interface Stair { x: number; z: number; hx: number; hz: number; top: number; low: number }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const STONE: [number, number, number] = [0.6, 0.55, 0.48], STONE_D: [number, number, number] = [0.48, 0.44, 0.39];
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
 
 /**
@@ -46,7 +44,7 @@ export class Sites {
   readonly tables: { x: number; y: number; z: number; yaw: number; who: string }[] = [];
   readonly tents: { x: number; y: number; z: number; yaw: number }[] = [];
   private terraces: Terrace[] = [];
-  private stairs: Stair[] = [];
+  private stairs: Stair[][] = [];
   private seed = 20261214;
   /** the middle of the watchtower's foot platform */
   tower = { x: 0, y: 0, z: 0 };
@@ -108,9 +106,10 @@ export class Sites {
    * of the ground on the `entry` side (a unit step along x or z) a flight of stone steps leads up to it,
    * `shift` metres to the side of the middle.
    */
-  private terrace(x: number, z: number, half: number, top: number, low: number, entry?: [number, number], shift = 0): void {
-    const w = this.world;
-    this.terraces.push({ x, z, half, top, low });
+  private terrace(x: number, z: number, half: number, top: number, low: number, entry?: [number, number], shift = 0, look: { inner: number; rail?: boolean; quay?: boolean } = { inner: 0 }): void {
+    const w = this.world, flight: Stair[] = [];
+    this.terraces.push({ x, z, half, top, low, entry, shift, ...look });
+    for (let a = -half + 0.3; a < half; a += 0.6) for (let b = -half + 0.3; b < half; b += 0.6) this.floors.push({ minX: x + a - 0.35, maxX: x + a + 0.35, minZ: z + b - 0.35, maxZ: z + b + 0.35 });
     w.addBlock({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, y0: low - 1.5, y1: top });
     w.keepClear(x, z, half * 1.5 + 1);
     if (!entry) return;
@@ -120,10 +119,11 @@ export class Sites {
       const ground = w.terrainAt(cx, cz);
       if (y < ground + 0.12) break;
       const hx = ex ? RUN / 2 : WIDE, hz = ez ? RUN / 2 : WIDE;
-      this.stairs.push({ x: cx, z: cz, hx, hz, top: y, low: Math.min(ground, low) - 0.8 });
+      flight.push({ x: cx, z: cz, hx, hz, top: y, low: Math.min(ground, low) - 0.8, ex, ez });
       w.addBlock({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz, y0: Math.min(ground, low) - 0.8, y1: y });
       w.keepClear(cx, cz, 1.6);
     }
+    if (flight.length) this.stairs.push(flight);
   }
 
   /** The axis (unit step along x or z) that points from (x, z) most nearly towards the trail. */
@@ -158,7 +158,7 @@ export class Sites {
     this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
-    // camp: a bench and a wood store round the fire
+    // camp: a wood store by the fire
     this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
     {
@@ -188,14 +188,11 @@ export class Sites {
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
 
-    // lagoon: a raft and a canoe on the east shore, the lighthouse on the tip of the spit
-    this.put('raft', -339.5, 243.5, 0.7, { y: 0.02, far: 320 }, 0);
-    w.platforms.push({ minX: -341, maxX: -338, minZ: 242, maxZ: 245, y: 0.22 });
+    // lagoon: buoys by the landing (see Harbor.ts), the lighthouse on the tip of the spit
     this.put('buoys', -326.5, 242, 0.2, { solid: 'low' }, 1.2);
-    this.put('tikiTorch', -331.5, 241.5, 0, { solid: 'post', far: 200 }, 0.6);
     {
       const { x, y, z, yaw } = this.lighthouse;
-      this.terrace(x, z, 5.4, y, w.terrainAt(x, z) - 0.6, [0, 1], 2.6);
+      this.terrace(x, z, 5.4, y, w.terrainAt(x, z) - 0.6, [0, 1], 2.6, { inner: 2.9, quay: true });
       this.put('lighthouse', x, z, yaw, { y, solid: 'mesh', far: 1500 }, 0);
     }
 
@@ -213,12 +210,11 @@ export class Sites {
     const w = this.world, S = this.route.plan.stations;
     // half-way pavilion on a terrace beside the trail
     {
-      const s = this.level(-92, -118, 13, 4.6);
-      const top = Math.min(s.top, s.low + 2.6) + 0.02;
+      const s = HALFWAY, top = s.top;
       // open sides (+Z / -Z of the model) towards the trail, and steps up from that side
       const e = this.towardsTrail(s.x, s.z), yaw = Math.atan2(e[0], e[1]);
-      this.terrace(s.x, s.z, 4.6, top, s.low, e);
-      const foot = this.stairs[this.stairs.length - 1], way = this.beside(foot.x, foot.z, 0);      // slabs from the path to the lowest step
+      this.terrace(s.x, s.z, s.half, top, s.low, e, 0, { inner: 2.7, rail: true });
+      const foot = this.stairs[this.stairs.length - 1].at(-1)!, way = this.beside(foot.x, foot.z, 0);      // slabs from the path to the lowest step
       this.route.trail.spur([[way.x, way.z], [foot.x + e[0] * 0.1, foot.z + e[1] * 0.1]], true);
       this.route.openRail(foot.x, foot.z, 3);
       this.put('hexPavilion', s.x, s.z, yaw, { y: top, solid: 'low', kinds: ['rock'], far: 480 }, 0);
@@ -270,16 +266,9 @@ export class Sites {
         n++;
       }
       // beside them a stone table on a small terrace, for whoever dares to play against them
-      let t: { x: number; z: number; top: number; low: number } | null = null, cost = Infinity;
-      for (let x = -44; x <= 4; x += 2) for (let z = -324; z <= -288; z += 2) {
-        if (this.offTrail(x, z) < 5 || this.statues.some((h) => Math.hypot(h.x - x, h.z - z) < 4.8)) continue;
-        const hs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => w.terrainAt(x + i * 1.95, z + j * 1.95));
-        const top = Math.max(...hs), low = Math.min(...hs), c = top - low + Math.min(...this.statues.map((h) => Math.hypot(h.x - x, h.z - z))) * 0.12;
-        if (c < cost) { cost = c; t = { x, z, top, low }; }
-      }
-      if (t && t.top - t.low < 2.6) {
-        const top = t.top + 0.04;
-        this.terrace(t.x, t.z, 1.95, top, t.low, this.towardsTrail(t.x, t.z));
+      {
+        const t = STONE_GAME, top = t.top;
+        this.terrace(t.x, t.z, t.half, top, t.low, this.towardsTrail(t.x, t.z));
         this.put('stoneTable', t.x, t.z, 0, { y: top, solid: 'mesh' }, 0);
         this.tables.push({ x: t.x, y: top, z: t.z, yaw: 0, who: '石像' });
         this.tableLight(t.x, top, t.z);
@@ -361,21 +350,7 @@ export class Sites {
   build(assets: GameAssets, dressing: Dressing): void {
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
     for (const s of this.signs) dressing.label(s.text, s.x, s.y, s.z, s.yaw, s.w, s.h, s.o);
-    if (this.terraces.length) {
-      const b = new Batch();
-      for (const t of this.terraces) {
-        const mid = (t.top + t.low - 1.2) / 2, hh = (t.top - (t.low - 1.2)) / 2;
-        b.box(V(t.x, mid - 0.14, t.z), V(t.half + 0.28, 0, 0), V(0, hh - 0.14, 0), V(0, 0, t.half + 0.28), STONE_D);     // footing course
-        b.box(V(t.x, mid, t.z), V(t.half, 0, 0), V(0, hh, 0), V(0, 0, t.half), STONE);
-      }
-      for (const t of this.stairs) b.box(V(t.x, (t.top + t.low) / 2, t.z), V(t.hx, 0, 0), V(0, (t.top - t.low) / 2, 0), V(0, 0, t.hz), STONE);
-      const opts: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: assets.tex.rock, rockNormal: assets.tex.rock_n };
-      const g = b.geometry();
-      const mesh = new THREE.Mesh(g, makePropMaterial(opts));
-      mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = makeDepthMaterial(opts);
-      mesh.frustumCulled = false;
-      dressing.adopt(mesh, V(0, 0, 0), 1, 1e9);
-    }
+    new TerraceMason(this.world).build(this.terraces, this.stairs, assets, dressing);
   }
 
   /** The tents with their verandas (see tents.ts), standing on ground that has been made level for them. */

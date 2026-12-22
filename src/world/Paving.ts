@@ -18,7 +18,7 @@ export const DETAIL = 120;
 const SECTION = 12;
 
 /** Granite as it is quarried for paths like this: mostly blue-grey, some warmer, some paler. */
-const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66, 0.67], [0.84, 0.78, 0.69], [0.76, 0.74, 0.68], [0.56, 0.59, 0.59], [0.88, 0.85, 0.79], [0.7, 0.68, 0.62]];
+export const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66, 0.67], [0.84, 0.78, 0.69], [0.76, 0.74, 0.68], [0.56, 0.59, 0.59], [0.88, 0.85, 0.79], [0.7, 0.68, 0.62]];
 
 /** Field stones of the forest: browner and greener, no two alike. The less green in a colour, the more moss settles on it. */
 const WILD: Tone[] = [[0.7, 0.68, 0.6], [0.8, 0.75, 0.66], [0.58, 0.59, 0.54], [0.86, 0.8, 0.7], [0.66, 0.6, 0.52], [0.52, 0.52, 0.48], [0.78, 0.76, 0.7], [0.64, 0.66, 0.62], [0.92, 0.86, 0.76]];

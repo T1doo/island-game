@@ -3,7 +3,7 @@ import { ANIMS, Animator, FINGERS, type Anim, type GaitStyle } from './character
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
-import { FIST, fistRotation, twistAngle } from './character/poses';
+import { DANCES, FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
 import { looseFind, looseHat, type LooseHat } from './character/looseHat';
 import { loadLook, normalizeLook, type Look } from './character/looks';
@@ -37,6 +37,9 @@ export function preloadCharacters(): Promise<void> { return preload([loadLook().
 
 /** Whether there is anything to see of it (what a hand could hold is often an empty holder that waits for its thing). */
 const shows = (o: THREE.Object3D): boolean => o.visible && ((o as THREE.Mesh).isMesh || o.children.some(shows));
+
+/** Movements that turn the body upside down or roll it over the ground. */
+const TUMBLING = new Set<string>(['dance_break', 'dance_flare', 'e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 
 /**
  * The playable character: a rigged, clothed model with blended animations.
@@ -184,6 +187,8 @@ export class Character {
 
   /** The names of all it can be asked to do. */
   get anims(): string[] { return ANIMS; }
+  /** The clips of all dances. */
+  get dances(): string[] { return DANCES.map((d) => d.clip); }
 
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
@@ -200,6 +205,7 @@ export class Character {
     this.animator.backwards = this.backwards; this.animator.style = this.style;
     if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
     this.animator.update(this.hold ? 0 : dt, anim, speed, vy);
+    this.avatar.tumbling = this.tumbling = TUMBLING.has(anim) || (anim === 'dance' && this.animator.danceOnFloor);
     this.pivot.position.x = this.pivot.position.z = 0;
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
@@ -610,6 +616,13 @@ export class Character {
   nextDance(): string { return this.animator?.nextDance() ?? ''; }
   /** Name of the dance that 'dance' plays now. */
   get danceName(): string { return this.animator?.danceName ?? ''; }
+  get danceClip(): string { return this.animator?.danceClip ?? ''; }
+  /** Upside down or on the ground, or about to be. */
+  tumbling = false;
+  /** The current dance goes down on the hands and the back. */
+  get danceOnFloor(): boolean { return !!this.animator?.danceOnFloor; }
+  /** Choose the dance (a clip of DANCES in poses.ts); returns its name. */
+  setDance(clip: string): string { return this.animator?.setDance(clip) ?? ''; }
 
   /** Seconds the character needs to stand up from a pose ('sit', 'lie') before it can walk off; 0 for the others. */
   exitTime(anim: Anim | string): number { return this.animator?.exitTime(anim) ?? 0; }
