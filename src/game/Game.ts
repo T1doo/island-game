@@ -105,6 +105,8 @@ import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
 import { WindLookout } from '../world/WindLookout';
 import { Harbor } from '../world/Harbor';
+import { applyRailway } from '../world/rail/ground';
+import { Railway } from '../world/rail/Railway';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -207,6 +209,8 @@ export class Game {
   readonly surf: Surf;
   /** the three-master, the small sailing boats, their jetty and the race */
   readonly sail: Sail;
+  /** the little steam train from the hamlet to the surf beach */
+  readonly railway: Railway;
   /** the player's own houses */
   readonly build: Build;
   readonly ball: BeachBall;
@@ -296,6 +300,7 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applyWays(assets);           // the beds of the paths through the western rainforest
+    applyRailway(assets);        // the cutting and the embankments of the little railway
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -327,6 +332,7 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    this.railway = new Railway(this.world);                   // the little train's track, trestle and stations
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -364,6 +370,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    this.railway.build(assets, this.dressing);
     wind.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
