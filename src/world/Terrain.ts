@@ -3,6 +3,7 @@ import { lampLit } from '../render/lamps';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
+import { WET_GLSL, WET_GROUND, WET_GROUND_LIGHT } from '../render/wet';
 import type { World } from './World';
 
 const CHUNK = 64;                         // cells per chunk side
@@ -140,6 +141,7 @@ export class Terrain {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           ${GLSL_COMMON}
+          ${WET_GLSL}
           uniform highp sampler2DArray tLayC;
           uniform highp sampler2DArray tLayN;
           uniform sampler2D tCaustics;
@@ -365,12 +367,13 @@ export class Terrain {
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
             float ca = min(c1, c2) * 2.6 + c1 * c2;
-            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0) * smoothstep(0.42, 0.88, triN.y);
+            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * (1.0 - uSky.y) * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0) * smoothstep(0.42, 0.88, triN.y);
           }
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
           gRough = mix(gRough, 0.22, gWet * sandy * 0.85 * (1.0 - sub));
           gRough = mix(gRough, 0.5, damp);
+          ${WET_GROUND}
           ${hole ? 'if (gMouth > 0.5) { diffuseColor.rgb = vec3(0.014, 0.010, 0.007); gRough = 1.0; }' : ''}
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -378,7 +381,10 @@ export class Terrain {
           {
             vec3 wN = normalize(normalize(vWNormal) + gTerrainN);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
-          }`);
+          }`)
+        .replace('#include <opaque_fragment>', /* glsl */ `
+          ${WET_GROUND_LIGHT}
+          #include <opaque_fragment>`);
       lampLit(shader);
     };
     mat.userData.lampLit = true;

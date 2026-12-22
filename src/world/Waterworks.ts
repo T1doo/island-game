@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { WET_GLSL } from '../render/wet';
 import { BROOK, BROOK_SPRING, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
 import { SPRING, resample, soften } from './Streams';
 import type { World } from './World';
@@ -45,6 +46,7 @@ const SPRAY_LIGHT = /* glsl */ `
 
 const FRESH_FRAG = /* glsl */ `
   ${GLSL_COMMON}
+  ${WET_GLSL}
   ${SPRAY_LIGHT}
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
@@ -94,6 +96,7 @@ const FRESH_FRAG = /* glsl */ `
       float ph = d * 2.3 - uTime * 4.2 + n3.x * 1.6;
       N = normalize(N + radial * (sin(ph) + 0.5 * sin(ph * 1.73 + 1.0)) * 0.2 * exp(-away / uLand.w * 1.5) * smoothstep(0.0, 1.5, away));
     }
+    if (uRain.x > 0.02 && dist < 34.0 && air < 0.1) { vec2 rr = rainRings(vWPos.xz, uTime); N = normalize(N + vec3(rr.x, 0.0, rr.y) * 0.28 * smoothstep(34.0, 14.0, dist) * min(uRain.x * 1.5, 1.0)); }
     if (dot(N, V) < 0.0) N = -N;
 
     float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
@@ -162,7 +165,7 @@ const FRESH_FRAG = /* glsl */ `
     float fr = texture2D(tNoise, vec2(vAcross.x > 0.0 ? 0.13 : 0.61, P.y * 0.3)).r;
     alpha *= mix(1.0, smoothstep(1.0, 0.8 - 0.35 * fr, abs(vAcross.y)), smoothstep(0.12, 0.6, F) * (1.0 - air));
     alpha *= vFlow.w;
-    col = applyFog(col, dist);
+    col = applyMist(applyFog(col, dist), vWPos);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
