@@ -147,6 +147,7 @@ export class Parrots {
   private ride(b: Bird, dt: number, night: boolean): boolean {
     const p = this.host.player, m = b.mover!, w = m.want, seat = this.host.shoulder;
     const other = b === this.guest && this.host.wearing();          // the player's own has the right shoulder, a guest takes the left one
+    if (seat.parent) seat.parent.matrixWorldNeedsUpdate = true;      // its matrix is set by hand, so three would leave it where it was last drawn
     seat.localToWorld(W.set(other ? 0.37 : 0, 0, 0));
     const along = p.state === 'fly' || p.state === 'zip' || p.gliding, over = p.state === 'swim', away = along || over;
     if (away && b.state !== 'along') { if (b.state === 'shoulder') { b.pos.copy(W); b.yaw = p.yaw; b.v = 1; b.vy = 1.5; } b.state = 'along'; }
