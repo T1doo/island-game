@@ -23,6 +23,7 @@ const LAMP = new THREE.Color(1.0, 0.8, 0.46);
 const LIT = /* glsl */ `
 uniform vec3 uLampPos;
 uniform vec3 uLampColor;
+uniform float uGlint;    // how much of the lamp's light the damp floor throws back
 uniform vec3 uDayLight;
 uniform vec3 uTune;      // strength of the baked light; how much colour it keeps; albedo
 /** The light the player carries: falls off with distance, gone by 15 m. */
@@ -211,7 +212,7 @@ void main() {
   // damp rock glints in the lamp
   vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
   float spec = pow(max(dot(N, normalize(V + Ld)), 0.0), 34.0);
-  col += uLampColor * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed + wet * 1.6);
+  col += uLampColor * uGlint * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed + wet * 1.6);
   // and wet stone and water take on the light of the torches, most at a slant
   float slant = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 4.0);
   col += (baked * fl + uDayLight * vSky * 0.6) * wet * (0.012 + 0.16 * slant) * (0.5 + 0.9 * h);
@@ -333,7 +334,7 @@ export class Cave {
   entered = false;
   private readonly data: CaveData;
   private readonly chunks: { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number }[] = [];
-  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 } };
+  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: 1 }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 } };
   /** Balance of the lighting: baked light, saturation and albedo are in `uTune`; these are daylight (sun, sky), the lamp, and the light on the character. */
   readonly tune = { sun: 0.16, sky: 0.24, lamp: 2.4, body: 0.34, key: 0.6 };
   private readonly firefly: THREE.Sprite;
@@ -996,9 +997,10 @@ export class Cave {
     const lampI = this.tune.lamp * this.lampOn * (0.92 + 0.08 * Math.sin(time * 7.1));
     this.lampUniforms.uLampPos.value.copy(this.lamp);
     this.lampUniforms.uLampColor.value.copy(LAMP).multiplyScalar(lampI);
+    this.lampUniforms.uGlint.value = 1 - 0.7 * (lantern?.level ?? 0);
     if (lantern && lantern.level > 0) {      // the player's lantern outshines the firefly
       this.lampUniforms.uLampPos.value.lerp(lantern.flame, lantern.level);
-      this.lampUniforms.uLampColor.value.multiplyScalar(1 + 1.1 * lantern.level);
+      this.lampUniforms.uLampColor.value.multiplyScalar(1 + 1.8 * lantern.level);
     }
     this.firefly.position.copy(this.lamp);
     this.firefly.scale.setScalar(Math.max(0.001, 0.3 * this.lampOn * THREE.MathUtils.smoothstep(this.lamp.distanceTo(cam), 0.7, 2.6)));

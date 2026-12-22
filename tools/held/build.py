@@ -3,7 +3,7 @@
 Run:  python tools/held/build.py                 the whole pack (about ten minutes), then: node tools/held/pack.mjs
       python tools/held/build.py pals             what the dog and the cat wear and the eye patch (public/models/pals.glb), after: node tools/fauna/skins.mjs
       python tools/held/build.py finds            what lies in the later chests (public/models/finds.glb); its pictures: build.py icons hatExplorer ...
-      HELD_SIZE=1024 python tools/held/build.py lamp    the hand lantern (public/models/lamp.glb), a minute; its picture: build.py icons lantern
+      HELD_SIZE=1024 python tools/held/build.py lamp    the hand lantern (public/models/lamp.glb), seven minutes; its picture: build.py icons lantern
       python tools/held/build.py look banana rod  renders of single items to shots/held/ (seconds), nothing is written to public/
       python tools/held/build.py icons [id...]    the pictures for the hotbar, the bag and the found card, also collected by pack.mjs
 Needs `pip install bpy numpy`.

@@ -17,11 +17,11 @@ const KEY = 'island.lantern.v1';
 
 type Place = 'hand' | 'belt' | 'ground' | 'lap' | 'aboard';
 
-/** On the bottom boards of a rowing boat, ahead of the rower's feet (the boat's own axes). */
-const ABOARD = new THREE.Vector3(0.2, 0.1, 0.8);
+/** On the front bench of a rowing boat, beside the dog (the boat's own axes). */
+const ABOARD = new THREE.Vector3(0.3, 0.38, 0.9);
 
 /** How far it lights the way, and its colour: warm, and strong enough to walk by where no lamp stands. */
-const REACH = 20, LIGHT = new THREE.Color(1.0, 0.70, 0.40), POWER = 1.7;
+const REACH = 20, LIGHT = new THREE.Color(1.0, 0.70, 0.40), POWER = 1.95;
 /** From the grip down to where its weight hangs. */
 const LONG = 0.22;
 /** Third person: the fist from the shoulder (left, up, forward), in metres of a grown body. */

@@ -98,7 +98,7 @@ if (uHandColor.r > 0.0) {
   #ifdef DOUBLE_SIDED
     facing = mix(facing, 1.0, 0.3);      // leaves and cloth: some of it comes through
   #endif
-  float close = 0.45 + 0.55 * smoothstep(0.25, 1.8, d);
+  float close = 0.4 + 0.6 * smoothstep(0.25, 1.8, d);
   reflectedLight.directDiffuse += diffuseColor.rgb * uHandColor * (w * w * facing * close * 22.0 / (22.0 + d * d));
 }`;
 
@@ -109,7 +109,7 @@ export function lampLit(shader: Shader, gain = 1): void {
   if (shader.uniforms.uLampLevel) return;
   Object.assign(shader.uniforms, LAMPS);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_end>', gain === 1 ? ADD : ADD.replace('diffuseColor.rgb * uLampLevel', `diffuseColor.rgb * ${gain.toFixed(2)} * uLampLevel`));
-  handLit(shader, gain);
+  handLit(shader, (1 + gain) / 2);      // there is nothing else to see the plants by where it is carried
 }
 
 /** Only the carried lantern: for the villas, which have the light of their own lamps baked in. */
