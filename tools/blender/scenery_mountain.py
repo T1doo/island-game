@@ -143,53 +143,6 @@ def hex_pavilion(emit):
     emit('hexPavilion', 'glow', 0, glow)
 
 
-# ------------------------------------------------------------------ watchtower
-# ------------------------------------------------------------------ carved stone
-def stone_lantern(emit):
-    rk, glow = MB(), MB()
-    S = (0.78, 0.76, 0.72)
-    lathe(rk, [(0.36, -0.3), (0.36, 0.1), (0.3, 0.16), (0.2, 0.2)], 6, S)
-    lathe(rk, [(0.11, 0.2), (0.1, 0.6), (0.13, 0.66), (0.1, 0.72), (0.1, 0.98)], 8, S, cols=[shade(S, 0.9), S, shade(S, 1.05), S, S])
-    lathe(rk, [(0.12, 0.98), (0.32, 1.08), (0.32, 1.14), (0.2, 1.14)], 6, S)
-    for k in range(6):       # light box: six posts round a glowing core
-        a = k * math.tau / 6
-        post(rk, math.cos(a) * 0.2, math.sin(a) * 0.2, 1.14, 1.46, 0.028, S, 4)
-    lathe(glow, [(0.14, 1.16), (0.16, 1.3), (0.14, 1.44)], 6, hexc('#ffd98a'), cols=[hexc('#ffb347'), hexc('#ffe9a8'), hexc('#ffb347')], M=rot_y(math.pi / 6))
-    lathe(rk, [(0.24, 1.46), (0.46, 1.5), (0.44, 1.56), (0.2, 1.72), (0.08, 1.8)], 6, S, cols=[shade(S, 0.8), shade(S, 0.9), S, shade(S, 1.04), S])
-    lathe(rk, [(0.05, 1.8), (0.1, 1.88), (0.07, 1.96), (0.01, 2.04)], 7, S, cap=True)
-    emit('stoneLantern', 'rock', 0, rk, **HARD); emit('stoneLantern', 'glow', 0, glow)
-
-
-def cairns(emit):
-    """Stacks of flat stones."""
-    rng = random.Random(61)
-    for name, n, r0 in (('cairnA', 7, 0.42), ('cairnB', 5, 0.3)):
-        mb = MB()
-        y = -0.05
-        for i in range(n):
-            r = r0 * (1 - 0.72 * (i / n) ** 1.15)
-            hgt = r * rng.uniform(0.38, 0.52)
-            stone = rock(rng, (r, hgt, r * rng.uniform(0.8, 1.0)), subdiv=2, planes=5, amp=0.16, base_col=shade((0.68, 0.66, 0.62), rng.uniform(0.85, 1.1)), sink=0.7)
-            mb.merge(stone, M=rot_y(rng.uniform(0, 6)) @ rot_z(rng.uniform(-0.06, 0.06)), t=v3(rng.uniform(-0.03, 0.03) * (i > 0), y + hgt * 0.7, rng.uniform(-0.03, 0.03) * (i > 0)))
-            y += hgt * 1.5
-        emit(name, 'rock', 0, mb, custom_normals=False, sharp_angle=38)
-
-
-def stone_table(emit):
-    """Round stone table with four drum stools at radius 0.98."""
-    rk = MB()
-    S = (0.8, 0.78, 0.74)
-    lathe(rk, [(0.36, -0.2), (0.34, 0.06), (0.2, 0.14), (0.16, 0.5), (0.24, 0.6), (0.58, 0.64), (0.6, 0.67), (0.6, 0.74), (0.56, 0.76)], 14, S,
-          cols=[shade(S, 0.8), shade(S, 0.9), S, S, shade(S, 0.95), S, shade(S, 1.04), shade(S, 1.04), shade(S, 1.06)], cap=True)
-    for k in range(4):
-        a = k * math.tau / 4 + math.pi / 4
-        lathe(rk, [(0.17, -0.2), (0.19, 0.06), (0.235, 0.16), (0.235, 0.32), (0.19, 0.42), (0.17, 0.44)], 10, S, at=(math.cos(a) * 0.98, 0, math.sin(a) * 0.98),
-              cols=[shade(S, 0.8), shade(S, 0.92), S, S, shade(S, 1.03), shade(S, 1.05)], cap=True)
-        for y in (0.11, 0.37):
-            torus(rk, (math.cos(a) * 0.98, y, math.sin(a) * 0.98), 0.215, 0.012, shade(S, 0.8), 10, 3)
-    emit('stoneTable', 'rock', 0, rk, **HARD)
-
-
 def torii(emit):
     """Red gate, 3.2 m between the posts, clear height 3.1 m."""
     solid, rk = MB(), MB()
@@ -277,10 +230,7 @@ def bamboo(emit, name, seed, culms=7, height=7.0):
 
 def build_mountain(emit):
     hex_pavilion(emit)
-    stone_lantern(emit)
     build_stone(emit)
-    cairns(emit)
-    stone_table(emit)
     torii(emit)
     bamboo(emit, 'bambooA', 71, 7, 7.5)
     bamboo(emit, 'bambooB', 72, 5, 5.5)

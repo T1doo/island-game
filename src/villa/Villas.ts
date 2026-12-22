@@ -21,6 +21,8 @@ interface InteractLike {
   overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[];
 }
 
+const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
+
 /** All villas: loading, lamps by time of day, doors, seats, camera clipping, and the sky reflected in their glass. */
 /** In the lounge pose the hips are 0.42 m above the origin and the underside of the body about 0.13 below them. */
 const LOUNGE_DROP = 0.29;
@@ -123,10 +125,11 @@ export class Villas {
     });
   }
 
-  update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3): void {
+  /** `loose`: the player is on their feet, and a door may nudge them aside. */
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3, loose = true): void {
     let near = false, lamp = 0;
     for (const v of this.villas) {
-      v.update(dt, player, hour, time);
+      v.update(dt, player, hour, time, loose);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
       if (v.ready && d < 300) near = true;
       if (v.ready && d < 60 && lamp === 0) {
@@ -224,7 +227,7 @@ export class Villas {
         if (dist >= Math.max(1.4, d.data.w * 0.5 + 0.7)) continue;
         // walking up to a door means the door, even when a chair stands closer
         const ahead = (d.data.at[0] - l.x) * fx + (d.data.at[1] - l.z) * fz > dist * 0.6;
-        consider(ahead ? dist - 0.9 : dist, this.doorOffer(v, d));
+        consider(ahead ? dist - 0.9 : dist, this.doorOffer(v, d, player));
       }
       for (const s of seated ? [] : v.data.seats) {
         const dy = l.y - s.p[1];
@@ -282,12 +285,12 @@ export class Villas {
     return { text, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
-  private doorOffer(v: Villa, d: Door): VillaOffer {
+  private doorOffer(v: Villa, d: Door, player: PlayerLike): VillaOffer {
     const slide = d.data.type === 'slide';
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);
     const text = d.open ? (slide ? `拉上${d.data.label}` : `关上${d.data.label}`) : (slide ? `推开${d.data.label}` : `打开${d.data.label}`);
-    return { text, act: () => { v.toggleDoor(d); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
+    return { text, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
   }
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {
@@ -306,6 +309,13 @@ export class Villas {
     const yaw = s.r + rot + (s.k === 'lie' ? Math.PI : 0);          // lying down, the head goes where a sitter's back would be
     const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : 'chair';
     const text = s.label ?? (s.k === 'lie' ? '躺到床上' : s.k === 'lounge' ? '躺到躺椅上' : '坐下');
-    return { text, act: () => player.startPose(anim, { x, z, y, yaw }) };
+    return { text, act: () => { player.startPose(anim, { x, z, y, yaw }); this.rest = { x, z, hint: RESTS[text] ?? null }; } };
+  }
+
+  private rest: { x: number; z: number; hint: string | null } | null = null;
+  /** What the hint line says in a seat that is more than a seat (the bathtub, the sauna). */
+  hint(p: { x: number; z: number }): string | null {
+    const r = this.rest;
+    return r && Math.hypot(p.x - r.x, p.z - r.z) < 0.6 ? r.hint : null;
   }
 }
