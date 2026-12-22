@@ -1,4 +1,5 @@
 import type { GameAssets } from '../core/Assets';
+import { BROOK, FALL, JETTY, LAKE_BENCHES, LAKE_CENTRE, LAKE_LEVEL, SLIDE, SLIDE_TOP, lakeEdge } from './Lake';
 
 /**
  * The western rainforest, opened up: glades, two loop paths, groves of flowering trees, bamboo, a flower meadow.
@@ -10,10 +11,10 @@ import type { GameAssets } from '../core/Assets';
 export interface Glade { x: number; z: number; r: number; /** flowering trees round the rim */ trees: string[]; /** flowers in the grass */ blooms: string[]; /** share of the open ground that is in flower */ bloom: number }
 
 /** The four big openings, then small ones beside the paths and a few to be found off them. */
-export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { x: -191, z: -82, r: 30 }, BANYAN = { x: -284, z: 80, r: 22 }, MAZE = { x: -216, z: 106, r: 26 }, RANGE = { x: -210, z: -200, r: 30 };
+export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { ...LAKE_CENTRE, r: 25 }, BANYAN = { x: -284, z: 80, r: 22 }, MAZE = { x: -216, z: 106, r: 26 }, RANGE = { x: -210, z: -200, r: 30 };
 export const GLADES: Glade[] = [
   { ...MEADOW, trees: ['flameTree', 'goldTree', 'violetTree', 'pinkTree'], blooms: ['bloomLavender', 'bloomPoppy', 'bloomDaisy', 'bloomCosmos', 'bloomSun'], bloom: 0.8 },
-  { ...LAKE, trees: ['pinkTree', 'plumeria', 'treeFern'], blooms: ['bloomDaisy', 'bloomCosmos'], bloom: 0.2 },
+  { ...LAKE, trees: ['pinkTree', 'plumeria', 'treeFern'], blooms: ['bloomDaisy', 'bloomCosmos'], bloom: 0.42 },
   { ...BANYAN, trees: ['flameTree', 'traveller'], blooms: ['bloomPoppy', 'bloomDaisy'], bloom: 0.18 },
   { ...RANGE, trees: ['goldTree', 'flameTree'], blooms: ['bloomDaisy', 'bloomPoppy', 'bloomLavender'], bloom: 0.3 },
   { x: -252, z: -36, r: 10, trees: ['violetTree'], blooms: ['bloomLavender'], bloom: 0.45 },
@@ -33,9 +34,23 @@ export const GLADES: Glade[] = [
 ];
 
 /** New footpaths, as [x, z] every 4.5 m. Both start and end on the trail to the windy cliffs. */
+/** A line through the given points with a corner every few metres rounded off. */
+function smoothLine(p: [number, number][], step = 4): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+    const at = (t: number, k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t);
+    for (let q = 0; q < n; q++) out.push([at(q / n, 0), at(q / n, 1)]);
+  }
+  out.push(p[p.length - 1]);
+  return out;
+}
+
 export const WEST_PATHS: { id: string; pts: [number, number][] }[] = [
   { id: 'forest', pts: [[-177.5, 47], [-179.2, 51.2], [-180.5, 55.5], [-182.5, 59.6], [-185.2, 63.2], [-188, 66.7], [-190.8, 70.3], [-193.8, 73.7], [-197, 76.9], [-200.3, 80], [-203.9, 82.8], [-206.5, 86.3], [-207.4, 90.8], [-208.4, 95.2], [-210, 99.4], [-212.5, 103.2], [-215.8, 106.3], [-219.4, 109.1], [-223.5, 110.7], [-227.9, 109.7], [-231.7, 107.2], [-235, 104.1], [-238.6, 101.3], [-242.2, 98.7], [-245.6, 95.6], [-248.6, 92.2], [-252, 89.3], [-255.9, 87], [-260.2, 87.3], [-263.8, 89.9], [-268.2, 90.3], [-271.9, 87.8], [-274.9, 84.4], [-277.1, 80.5], [-278.6, 76.2], [-280.4, 72.1], [-282.6, 68.1], [-284.5, 64], [-286.7, 60], [-289.7, 56.6], [-293.3, 54], [-297.6, 52.6], [-302.1, 52.6], [-306.6, 53.1], [-311.1, 52.6], [-315.5, 51.6], [-319.8, 50.2], [-323.8, 48.1], [-327.4, 45.3], [-330.3, 41.8], [-332.2, 37.8], [-332.3, 33.3], [-331.5, 28.9], [-332.6, 24.5], [-335.1, 20.8], [-334, 16.6], [-332.2, 12.4], [-331.4, 8], [-331.6, 3.5], [-332.4, -1], [-331.3, -5.3], [-329.5, -9.5], [-327.5, -13.5], [-324.2, -16.5], [-320.1, -18.6], [-315.8, -19.7], [-311.2, -20.1], [-306.8, -20.6], [-302.5, -22.3], [-298.8, -24.7], [-295.6, -27.9], [-293.1, -31.8], [-290.8, -35.6], [-287.8, -39], [-284.5, -42.2], [-281.5, -45.5], [-278.3, -48.7], [-274.9, -51.7], [-271, -54]] },
   { id: 'lake', pts: [[-248, -20], [-243.8, -21.7], [-239.6, -23.4], [-235.8, -25.8], [-233.1, -29.4], [-232.3, -33.9], [-232.7, -38.4], [-233.5, -42.8], [-234.2, -47.3], [-234.7, -51.8], [-233.4, -55.9], [-229.1, -57.1], [-224.8, -58.5], [-221.5, -61.5], [-218.9, -65.2], [-216.5, -69.1], [-214.5, -73.2], [-214.9, -77.5], [-218.1, -80.5], [-219.9, -83.3], [-218.1, -87.5], [-216.1, -91.6], [-214.1, -95.6], [-212.6, -99.9], [-212.1, -104.4], [-212.2, -108.9], [-213.1, -113.3], [-214.8, -117.5], [-216.8, -121.6], [-218.5, -125.8], [-219.3, -130.2], [-218.8, -134.7], [-218.2, -139.2], [-217.7, -143.7], [-216.7, -148.1], [-215.2, -152.4], [-214.3, -156.8], [-214, -161.3], [-213.7, -165.8], [-213.1, -170.3], [-212.8, -174.8], [-213.3, -179.3], [-214, -183.8], [-214.4, -188.3], [-216.8, -192.1], [-220, -195.3], [-223.6, -198], [-227.5, -200.2], [-231.9, -201.2], [-236.2, -200], [-239.6, -197], [-242.5, -193.5], [-245.4, -190.1], [-248.3, -186.6], [-251.8, -183.7], [-256, -182], [-260.1, -180.2], [-263.6, -177.3], [-266.8, -174.1], [-269.6, -170.5], [-272.5, -167], [-276.4, -164.8], [-280.7, -163.6], [-284.7, -161.4], [-288.1, -158.6], [-292.6, -158.7], [-297, -157.5], [-301.2, -155.9], [-305.3, -154], [-308.5, -151], [-309.3, -146.5], [-310.4, -142.2], [-313.6, -139], [-317.1, -136.2], [-321, -133.9], [-324, -131]] },
+  // round the lake, and up behind the water slide back to its top
+  { id: 'lakeside', pts: smoothLine([[-215.3, -73], [-210, -70.2], [-203, -68], [-195, -67], [-186, -67.6], [-177.5, -70.2], [-170.5, -75], [-166, -81.5], [-164.6, -90], [-166.3, -98], [-171, -104.5], [-176, -110], [-180, -117], [-185.5, -123.5], [-193, -127.5], [-201, -129.3], [-209, -128.6], [-218.9, -127]]) },
 ];
 
 /** Where each flowering tree grows in the depth of the forest: [x, z, radius, kind]. */
@@ -105,9 +120,66 @@ const ROOM: Record<string, [number, number]> = {
 const SPACE: Record<string, number> = { treeA: 3, treeB: 2.6, treeC: 5.2, palm: 2, palmB: 2, banana: 1.6, sapling: 1, rockB: 1.6, rockC: 4 };
 
 export function applyWest(assets: GameAssets): void {
+  carveLake(assets);
   shapePaths(assets);
+  carveBrook(assets);
   paintGround(assets);
   replant(assets);
+}
+
+const lineDist = (pts: readonly (readonly number[])[], ix: number, iz: number) => (x: number, z: number): [number, number] => {
+  let best = 99, at = 0;
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k], dx = b[ix] - a[ix], dz = b[iz] - a[iz], t = Math.min(1, Math.max(0, ((x - a[ix]) * dx + (z - a[iz]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(a[ix] + dx * t - x, a[iz] + dz * t - z);
+    if (d < best) { best = d; at = k - 1 + t; }
+  }
+  return [best, at];
+};
+/** Distance to the brook, and to the ground under the water slide. */
+const brookAt = lineDist(BROOK, 0, 1), slideAt = lineDist(SLIDE, 0, 2);
+const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/**
+ * The lake in the hollow: its bed, gentle banks on three sides, and on the west side the plateau drawn out to a cliff
+ * that the brook falls over.
+ */
+function carveLake(assets: GameAssets): void {
+  const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, old = h.slice();
+  const was = (x: number, z: number) => old[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
+  for (let b = Math.floor((-126 + half) / cell); b < (-54 + half) / cell; b++) for (let a = Math.floor((-222 + half) / cell); a < (-146 + half) / cell; a++) {
+    const x = a * cell - half, z = b * cell - half, e = lakeEdge(x, z), k = b * n + a;
+    // the height the plateau has a few steps back from the edge, carried out to it
+    const high = step(-119, -111, z) * (1 - step(-92, -84, z)) * (1 - step(-203.5, -202, x)), top = was(-214, z) - Math.max(0, x + 214) * 0.09;
+    let y = old[k];
+    if (high > 0 && x > -214) y += (Math.max(y, top) - y) * high;
+    if (e < 0) y = LAKE_LEVEL - Math.min(2.9, 0.14 + -e * (0.4 + 0.5 * high) + 0.25 * noise(x, z, 5, 21) * Math.min(1, -e / 3));
+    else {
+      const bank = LAKE_LEVEL + 0.1 + e * 0.2, soft = Math.max(bank, y + (bank - y) * (1 - step(0.5, 9, e)));
+      const sheer = Math.max(bank, bank + (y - bank) * step(0.2, 2.5, e));
+      y = soft + (sheer - soft) * high;
+    }
+    h[k] = y;
+  }
+}
+
+/** The brook's bed across the plateau (after the path, which it crosses under a plank bridge), and the level top of the slide. */
+function carveBrook(assets: GameAssets): void {
+  const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, g = h.slice();
+  const [tx, tz, tr, ty] = SLIDE_TOP, ground = (x: number, z: number) => g[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
+  // the bed lies under the lower of its two banks, and never climbs on its way to the edge
+  const bed: number[] = [];
+  BROOK.forEach(([x, z, w], i) => {
+    const a = BROOK[Math.max(0, i - 1)], b = BROOK[Math.min(BROOK.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
+    let low = Infinity;
+    for (const d of [-w / 2 - 1.3, -w / 2, 0, w / 2, w / 2 + 1.3]) low = Math.min(low, ground(x + nx * d, z + nz * d));
+    bed.push(Math.min(low - 0.42, i > 0 ? bed[i - 1] - 0.05 : Infinity));
+  });
+  for (let b = Math.floor((-120 + half) / cell); b < (-92 + half) / cell; b++) for (let a = Math.floor((-232 + half) / cell); a < (-204 + half) / cell; a++) {
+    const x = a * cell - half, z = b * cell - half, k = b * n + a, [d, at] = brookAt(x, z), i = Math.min(BROOK.length - 2, Math.floor(at)), w = BROOK[i][2] + (BROOK[i + 1][2] - BROOK[i][2]) * (at - i);
+    if (lakeEdge(x, z) > 2.4 && d < w + 1.5) h[k] += (bed[i] + (bed[i + 1] - bed[i]) * (at - i) - h[k]) * (1 - step(w * 0.5 + 0.1, w * 0.5 + 1.5, d));
+    const q = Math.hypot(x - tx, z - tz);
+    if (q < tr + 3) h[k] += (ty - h[k]) * (1 - step(tr, tr + 3, q));
+  }
 }
 
 /** Benches beside the paths and in the small glades: [x, z, yaw]. Landmarks puts them there. */
@@ -116,7 +188,7 @@ export const WEST_BENCHES = [
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
 /** Level ground under what stands in the forest: [x, z, radius]. */
-const PADS = [...WEST_BENCHES.map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+const PADS = [...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {
@@ -155,6 +227,13 @@ function paintGround(assets: GameAssets): void {
     const x = (a + 0.5) * px - half, z = (b + 0.5) * px - half, k = region(x, z), o = (b * m + a) * 4;
     const d = off(x, z);
     if (d < 3) { const w = Math.min(1, Math.max(0, 1.75 - d + (noise(x, z, 2.4, 3) - 0.5) * 0.9)); sp[o + 1] = Math.max(sp[o + 1], 235 * w); sp[o + 2] *= 1 - w; }
+    const e = Math.abs(x - LAKE.x) < 40 && Math.abs(z - LAKE.z) < 36 ? lakeEdge(x, z) : 99;
+    if (e < 2.4) {          // sand and silt under the water, a narrow strip of damp earth along it
+      const w = 1 - step(-0.2, 1, e + (noise(x, z, 3, 17) - 0.5) * 1.2), land = step(-0.9, 0.1, e);
+      sp[o] = Math.max(sp[o] * (1 - w), (e < -3 ? 170 : 225 - 135 * land) * w); sp[o + 1] = sp[o + 1] * (1 - w) + (e < -3 ? 60 : 20 + 170 * land) * w; sp[o + 2] *= 1 - w;
+    }
+    if (x > -232 && x < -204 && z > -112 && z < -90) { const w = 1 - step(0.7, 1.7, brookAt(x, z)[0]); sp[o + 1] = sp[o + 1] * (1 - w) + 90 * w; sp[o] = sp[o] * (1 - w) + 120 * w; }
+    if (x > -214 && x < -186 && z > -122 && z < -96 && (x < -203 || z > -105)) { const w = 1 - step(0.7, 1.4, slideAt(x, z)[0]); if (e > 0.5) sp[o + 1] = Math.max(sp[o + 1], 210 * w); }        // no blades of grass up through the slide where it lies low
     if (k <= 0) continue;
     let shade = 0.55 + 0.35 * noise(x, z, 34, 1);
     for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 12 && Math.abs(z - g.z) < g.r + 12) shade = Math.min(shade, Math.max(0.02, (gladeEdge(g, x, z) + 1) / 9));
@@ -172,6 +251,9 @@ function replant(assets: GameAssets): void {
   const off = pathField(meta.paths), rnd = mulberry(1729);
   const edge = (x: number, z: number) => { let e = 99; for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 14 && Math.abs(z - g.z) < g.r + 14) e = Math.min(e, gladeEdge(g, x, z)); return e; };
   const inMaze = (x: number, z: number) => Math.hypot(x - MAZE.x, z - MAZE.z) < MAZE.r + 2;
+  /** In the lake or the brook, or (for what has a trunk) in the way of the water slide. */
+  const wet = (x: number, z: number, gap: number) => Math.abs(x - LAKE.x) < 48 && Math.abs(z - LAKE.z) < 40
+    && (lakeEdge(x, z) < 0.5 + gap || brookAt(x, z)[0] < 1.3 + gap * 0.6 || slideAt(x, z)[0] < 1.1 + gap * 1.5 || Math.hypot(x - SLIDE_TOP[0], z - SLIDE_TOP[1]) < 2.2 + gap);
 
   // an arch of flowers over the path where it enters the meadow and where it leaves
   const lists: Record<string, number[]> = {}, arches: number[] = [];
@@ -191,6 +273,7 @@ function replant(assets: GameAssets): void {
     const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
     for (let k = 0; k < info.count; k++) {
       const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
+      if (wet(x, z, space ?? 0)) continue;
       if (q > 0 && room) {
         if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
         const dice = hash(x, z, 5);
@@ -207,7 +290,7 @@ function replant(assets: GameAssets): void {
   const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
   const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
   const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
-    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || taken(x, z, gap)) return false;
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
     plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
     claim(x, z, gap);
     return true;
@@ -241,12 +324,37 @@ function replant(assets: GameAssets): void {
     else if (roll < 0.05) grow('traveller', x, z, 0.85, 1.15, 2.8);
     else if (roll < 0.14) grow('heliconia', x, z, 0.8, 1.2, 2);
   }
+  // ---- round the lake: boulders in the cliff and along the shore, ferns in the spray and among the stones
+  const byFall = (x: number, z: number) => { const dx = x - FALL.x, dz = z - FALL.z, a = dx * FALL.dirX + dz * FALL.dirZ; return a > -5 && a < 7 ? Math.abs(dz * FALL.dirX - dx * FALL.dirZ) : 99; };
+  const busy = (x: number, z: number) => (Math.abs(x - JETTY.x) < 2.6 && z > JETTY.end) || Math.hypot(x - SLIDE[9][0], z - SLIDE[9][2]) < 3 || off(x, z) < 1.7 || LAKE_BENCHES.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.4);
+  const crags: number[] = [], stones: number[] = [];
+  for (let k = 0; k < 2600; k++) {
+    const x = -216 + rnd() * 34, z = -122 + rnd() * 38, e = lakeEdge(x, z), f = flat(x, z);
+    if (e < 0.6 || e > 9 || f > 0.72 || byFall(x, z) < 2.7 || off(x, z) < 3.2 || slideAt(x, z)[0] < 2.3) continue;
+    let apart = 99;
+    for (let q = 0; q < crags.length; q += 2) apart = Math.min(apart, Math.hypot(crags[q] - x, crags[q + 1] - z));
+    if (apart > 2.5 && crags.length < 44) { crags.push(x, z); plant('crag', x, z, 0.5 + rnd() * 0.36); }
+  }
+  for (let k = 0; k < 900; k++) {
+    const a = rnd() * Math.PI * 2, d = 12 + rnd() * 14, x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d, e = lakeEdge(x, z), clump = noise(x, z, 6, 29), fall = byFall(x, z);
+    if (e < -1.5 || e > 1.8 || busy(x, z) || (clump > 0.47 && fall > 6) || fall < 2.4 || slideAt(x, z)[0] < 1.6) continue;
+    const big = rnd() < 0.3, r = big ? 1.3 : 0.55;
+    let apart = 99;
+    for (let q = 0; q < stones.length; q += 3) apart = Math.min(apart, Math.hypot(stones[q] - x, stones[q + 1] - z) - stones[q + 2]);
+    if (apart < r) continue;
+    stones.push(x, z, r); plant(big ? 'rockB' : 'rockA', x, z, big ? 0.45 + rnd() * 0.4 : 0.7 + rnd() * 0.6);
+  }
+  for (let k = 0; k < 1100; k++) {
+    const a = rnd() * Math.PI * 2, d = 13 + rnd() * 20, x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d, e = lakeEdge(x, z), clump = noise(x, z, 6, 29), west = x < -196 && z < -84;
+    if (e < 0.25 || e > (west ? 11 : 4) || busy(x, z) || (!west && clump > 0.5) || slideAt(x, z)[0] < 1.1 || brookAt(x, z)[0] < 1.4 || byFall(x, z) < 2.2 || Math.hypot(x - SLIDE_TOP[0], z - SLIDE_TOP[1]) < 2.6) continue;
+    plant(rnd() < 0.62 ? 'fern' : 'tropic', x, z, 0.7 + rnd() * 0.55);
+  }
   // ---- flowers: long drifts of one kind in the meadow, small ones in the glades
   for (const g of GLADES) {
     const step = g.r > 35 ? 0.98 : 1.05, R = g.r * 1.2;
     for (let i = -R; i < R; i += step) for (let j = -R; j < R; j += step) {
       const x = g.x + i + rnd() * step, z = g.z + j + rnd() * step, e = gladeEdge(g, x, z), p = off(x, z);
-      if (e > -0.6 || p < 1.7 || flat(x, z) < 0.78 || taken(x, z, 0.35)) continue;
+      if (e > -0.6 || p < 1.7 || flat(x, z) < 0.78 || wet(x, z, 0.4) || taken(x, z, 0.35)) continue;
       const patch = noise(x, z, 7.5, 11);
       if (patch > g.bloom + (g.r > 35 ? 0.05 : 0.12)) continue;
       const drift = (x * 0.62 + z * 0.78) / 6.4 + noise(x, z, 19, 13) * 2.6, kind = g.blooms[((Math.floor(drift) % g.blooms.length) + g.blooms.length) % g.blooms.length];
