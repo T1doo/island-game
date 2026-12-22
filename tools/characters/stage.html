@@ -109,7 +109,9 @@ else { run(0.6); if (act !== 'idle') { if (q.has('gesture')) player.gesture(act,
 
 // ---- pictures
 const look = new THREE.Vector3(), dir = new THREE.Vector3(), t0 = time, at = q.get('at') || 'body';
+const faces = (q.get('faces') || '').split(';').filter(Boolean);      // faces=jaw:1;smile:1,blink:1 asks for one expression per picture
 times.forEach((t, i) => {
+  if (faces.length) player.character.face(Object.fromEntries((faces[i] ?? '').split(',').filter(Boolean).map((p) => p.split(':')).map(([k, v]) => [k, +v])));
   while (time - t0 < t - 1e-6) { while (plan.length && plan[0][0] <= time - t0) plan.shift()[1](); step(); }
   const root = player.character.root; root.updateWorldMatrix(true, true);
   const bone = at === 'head' ? 'Head' : at === 'hand' ? 'hand_r' : at === 'handL' ? 'hand_l' : null;

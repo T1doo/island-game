@@ -65,6 +65,8 @@ export class Animator {
   get climbCycle(): number { return this.climbPhase; }
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
+  /** Seconds since the current state began. */
+  stateTime = 0;
   private airTime = 0;
   private fallFor = 0;
   private held = 'idle';
@@ -195,6 +197,7 @@ export class Animator {
         else a.timeScale = st.rate ? st.rate(speed) : 1;
       }
     }
+    this.stateTime = anim === this.prev ? this.stateTime + dt : 0;
     this.prev = anim;
     this.lift += (lift - this.lift) * (1 - Math.exp(-dt * 5));
 

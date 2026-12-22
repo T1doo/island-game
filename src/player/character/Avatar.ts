@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { image, tex, type BodyAsset, type BodyMeta } from './assets';
+import { Face } from './face';
 import { SKIN_TONES, type BodyKind, type Look } from './looks';
 import { softLight } from './shading';
 
@@ -25,10 +26,12 @@ export class Avatar {
   readonly footRest: THREE.Quaternion[] = [];
   /** how far the soles lift the feet off the ground, metres */
   footLift = 0;
+  readonly face: Face;
   private parts = new Map<string, THREE.Object3D>();
   private body!: THREE.SkinnedMesh;
   private bodyIndex!: THREE.BufferAttribute;
   private hide!: Uint32Array;
+  private mouthUv: number[] = [];
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   private skinCanvas = document.createElement('canvas');
   private skinTex: THREE.CanvasTexture;
@@ -72,8 +75,11 @@ export class Avatar {
     for (const [name, attr] of Object.entries(src.attributes)) geo.setAttribute(name, attr);
     this.bodyIndex = src.index!;
     geo.setIndex(this.bodyIndex);
+    geo.morphAttributes = src.morphAttributes; geo.morphTargetsRelative = src.morphTargetsRelative;
     geo.boundingSphere = src.boundingSphere; geo.boundingBox = src.boundingBox;
     this.body.geometry = geo;
+    this.mouthUv = src.userData.mouthUv ?? [];
+    this.face = new Face(this.object);
     const h = src.getAttribute('_hide');
     this.hide = new Uint32Array(h.count);
     for (let i = 0; i < h.count; i++) this.hide[i] = h.getX(i);
@@ -190,6 +196,10 @@ export class Avatar {
       o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255;
     }
     ctx.putImageData(out, 0, 0);
+    // the inside of the mouth: a little wider than its triangles, so no skin shows at their edges
+    const uv = this.mouthUv;
+    ctx.fillStyle = ctx.strokeStyle = '#4a1518'; ctx.lineWidth = 3;
+    for (let i = 0; i < uv.length; i += 6) { ctx.beginPath(); for (let k = 0; k < 6; k += 2) ctx.lineTo(uv[i + k] * 1024, uv[i + k + 1] * 1024); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     this.skinTex.needsUpdate = true;
   }
 
