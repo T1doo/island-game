@@ -1,6 +1,6 @@
 // First person, every action there is: plays each clip the character knows, looks ahead, up, down and to both sides, and fails when
 // the picture shows the empty neck or the inside of the clothes; lists the actions whose hands are out of the picture as well.
-// New clips are covered as soon as they stand in STATES (src/player/character/Animator.ts).
+// (every dance as well: `dance:<clip>`.) New clips are covered as soon as they stand in STATES (src/player/character/Animator.ts).
 // node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"      ONLY=sit,lie for a few
 const PITCH = [0, 0.5, 1, 1.38, -0.6], YAW = [0, 0.7, 1.4, -0.7, -1.4];
 // share of the picture, in percent
@@ -44,15 +44,16 @@ export default async ({ page, run }) => {
       return [neck, inside, hands].map((n) => 100 * n / W / H);
     };
   });
-  const all = await run((g) => { g.settings.set('view', 'first'); g.player.teleport(0, 205); sim(1); return g.player.character.anims; });
+  const all = await run((g) => { g.settings.set('view', 'first'); g.player.teleport(0, 205); sim(1); return g.player.character.anims.flatMap((n) => (n === 'dance' ? g.player.character.dances.map((d) => `dance:${d}`) : n)); });
   const only = process.env.ONLY?.split(','), bad = [], bare = [];
-  for (const name of all.filter((n) => (only ? only.includes(n) : !OTHERS.test(n)))) {
+  for (const name of all.filter((n) => (only ? only.includes(n.split(':')[0]) : !OTHERS.test(n)))) {
     const seen = await run((g, name, PITCH, YAW, free) => {
-      const p = g.player, rig = g.rig, out = { neck: [0], inside: [0], hands: 0, state: '' };
+      const p = g.player, rig = g.rig, [clip, step] = name.split(':'), out = { neck: [0], inside: [0], hands: 0, state: '' };
       if (p.state === 'pose') p.endPose(); sim(0.5);
       p.vel.set(0, 0, 0); p.teleport(0, 205); p.yaw = 0; rig.yaw = Math.PI; rig.pitch = 0.15; sim(0.2);
-      if (name !== 'idle') p.startPose(name, { yaw: 0, x: 0, z: 205, lock: true });
-      for (const when of [0.45, 0.5, 0.6]) {
+      if (name !== 'idle') p.startPose(clip, { yaw: 0, x: 0, z: 205, lock: true });
+      if (step) p.character.setDance(step);
+      for (const when of step ? [0.45, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9] : [0.45, 0.5, 0.6]) {
         sim(when);
         out.state = p.state;
         out.hands = Math.max(out.hands, window.census()[2]);          // where the action itself has turned the eyes
@@ -71,7 +72,7 @@ export default async ({ page, run }) => {
     }, name, PITCH, YAW, FREE.has(name));
     const wrong = [seen.neck[0] > NECK && `neck ${seen.neck}`, seen.inside[0] > INSIDE && `inside ${seen.inside}`].filter(Boolean);
     if (wrong.length) { bad.push(name); console.log(`FAIL  ${name}  ${wrong.join('  ')}  (percent, second, pitch, yaw)`); }
-    if (seen.hands < 0.3 && !HANDS_OFF.has(name) && !HOLDING.test(name)) bare.push(name);
+    if (seen.hands < 0.3 && !HANDS_OFF.has(name.split(':')[0]) && !HOLDING.test(name)) bare.push(name);
   }
   console.log(`${all.length} actions, ${bad.length} with a hole in the body: ${bad.join(' ')}`);
   console.log(`${bare.length} whose hands are out of the picture: ${bare.join(' ')}`);
