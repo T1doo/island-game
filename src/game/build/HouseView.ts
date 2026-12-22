@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { buildHull, type Hull } from '../../world/Hull';
+import { buildHull, hullAt, type Hull } from '../../world/Hull';
 import type { PlacedHull, World } from '../../world/World';
 import type { Models } from '../play/kit';
 import { H, ITEMS, U, WALL_LOOKS } from './catalog';
+import type { Crowns } from './Crowns';
 import { DIR, cellOf, mid, type Item, type Piece, type Placed, type Plan } from './Plan';
 
 const FINISHED = ['bWall', 'bWindow', 'bDoorway', 'bFillL', 'bFillR', 'bFillM', 'bFillH'].flatMap((n) => ['timber', 'plaster', 'paint'].map((f) => `${n}_${f}`));
@@ -210,8 +211,33 @@ export class HouseView {
     if (far || swing || time < this.moving) this.fill(time);
   }
 
-  /** Could this model stand here without reaching into anything solid? `into` picks the shapes that count. */
-  fits(name: string, x: number, y: number, z: number, yaw: number, into: (h: PlacedHull) => boolean): boolean {
+  /** Would the leaf of this door, standing open, meet furniture or the open leaf of another door? */
+  swings(p: Piece, furniture: (h: PlacedHull) => boolean): boolean {
+    const a = this.leafAt(p, 1);
+    if (!this.fits('bDoor', a.x, a.y, a.z, a.yaw, furniture)) return false;
+    for (const l of this.leaves.values()) if (l.p !== p && this.meets('bDoor', a, l.p)) return false;
+    return true;
+  }
+
+  /** Does this model, standing at `m`, reach into the way of the open leaf of door `p`? */
+  meets(name: string, m: { x: number; y: number; z: number; yaw: number }, p: Piece): boolean {
+    const hull = this.hullOf('bDoor'), a = this.leafAt(p, 1);
+    if (!hull || Math.abs(a.y - m.y) > H || Math.hypot(a.x - m.x, a.z - m.z) > 4) return false;
+    const leaf = { hull, x: a.x, y: a.y, z: a.z, cos: Math.cos(a.yaw), sin: Math.sin(a.yaw), scale: 1 };
+    return !this.sample(name, m.x, m.y, m.z, m.yaw, (x, y, z) => !hullAt(leaf, x, y, z));
+  }
+
+  /** The doors there are, for `meets`. */
+  get doors(): Iterable<Piece> { return this.leaves.keys(); }
+
+  /** Could this model stand here without reaching into anything solid? `into` picks the shapes that count; `wild`: trees and rocks count too, and with 'ground' the ground as well. */
+  fits(name: string, x: number, y: number, z: number, yaw: number, into: (h: PlacedHull) => boolean, wild?: 'solids' | 'ground'): boolean {
+    const w = this.world;
+    return this.sample(name, x, y, z, yaw, (wx, wy, wz) => !w.hullAt(wx, wy, wz, into) && !(wild && (w.terrainAt(wx, wz) > wy ? wild === 'ground' : w.solidTopAt(wx, wz) > wy)));
+  }
+
+  /** Asks `free` at points all through a model; false as soon as one is not. */
+  private sample(name: string, x: number, y: number, z: number, yaw: number, free: (x: number, y: number, z: number) => boolean): boolean {
     const hull = this.hullOf(name);
     if (!hull) return true;
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -220,7 +246,7 @@ export class HouseView {
       if (hull.start[k] === hull.start[k + 1]) continue;
       const lx = hull.minX + (i + 0.5) * hull.cell, lz = hull.minZ + (j + 0.5) * hull.cell, wx = x + lx * c + lz * s, wz = z - lx * s + lz * c;
       for (let q = hull.start[k]; q < hull.start[k + 1]; q++) {
-        for (let h = hull.spans[q * 2] + 0.1; h < Math.max(hull.spans[q * 2] + 0.11, hull.spans[q * 2 + 1] - 0.02); h += 0.22) if (this.world.hullAt(wx, y + h, wz, into)) return false;
+        for (let h = hull.spans[q * 2] + 0.1; h < Math.max(hull.spans[q * 2] + 0.11, hull.spans[q * 2 + 1] - 0.02); h += 0.22) if (!free(wx, y + h, wz)) return false;
       }
     }
     return true;
@@ -288,7 +314,8 @@ export const LEGS = 3.4;
 export class Ground {
   private seen = new Map<string, string | null>();
   private tops = new Map<string, [number, number]>();
-  constructor(private world: World, private plot: readonly number[]) {}
+  /** `kept`: circles [x, z, radius] where nothing may be built. */
+  constructor(private world: World, private plot: readonly number[], private crowns: Crowns, private kept: () => readonly (readonly [number, number, number])[]) {}
 
   /** Lowest and highest ground under a cell. */
   range(i: number, j: number): [number, number] {
@@ -316,6 +343,7 @@ export class Ground {
     const w = this.world, [lo, hi] = this.range(i, j), x = mid(i), z = mid(j);
     if (lo < 0.9) return '太靠近水了，换一块干一点的地方';
     if (hi > y - 0.02) return '这里的地太高了';
+    for (const [a, b, r] of this.kept()) if (Math.hypot(Math.max(0, Math.abs(a - x) - U / 2), Math.max(0, Math.abs(b - z) - U / 2)) < r) return '这里要留空，别挡住出发点和宝箱';
     for (const [a, b] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) if (w.isClear(x + a * 1.3, z + b * 1.3, 0, this.plot)) return '这里要留给小路和景点';
     if (w.blockIn(x - 1.7, x + 1.7, z - 1.7, z + 1.7, y - 0.3, y + tall)) return '这里已经有建筑了';
     const p = new THREE.Vector3();
@@ -327,6 +355,7 @@ export class Ground {
       if (p.x !== x + a || p.z !== z + b) return '有东西挡着，往旁边挪一挪';
       for (let h = 0; h < tall; h += 0.35) if (w.hullAt(x + a, y + h, z + b, (s) => s.name !== 'build')) return '这里已经有建筑了';
     }
+    if (this.crowns.inside(x - 1.45, x + 1.45, z - 1.45, z + 1.45, y + 0.1, y + tall * 0.85)) return '树枝伸到这里来了，往旁边挪一挪';
     return null;
   }
 }

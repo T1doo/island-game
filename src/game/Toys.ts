@@ -13,7 +13,8 @@ function seeded(seed: number): () => number {
 
 /**
  * The beach ball by the volleyball net: it rolls and bounces, floats on the sea, and goes where it is kicked.
- * Walking or running into it kicks it, jumping into it heads it, and E throws it up.
+ * Walking or running into it kicks it, jumping into it heads it, and E throws it up; E again as it comes down passes it
+ * straight up once more, and the game counts how long it stays off the sand.
  */
 export class BeachBall {
   static readonly R = 0.28;
@@ -23,6 +24,11 @@ export class BeachBall {
   private readonly home = new THREE.Vector3();
   private afloat = 0;
   private quiet = 0;
+  /** passes since it last touched the ground */
+  private rally = 0;
+  onSay: (text: string) => void = () => {};
+  /** where the longest rally is kept */
+  store: { get(k: string): number; set(k: string, v: number): void } | null = null;
 
   constructor(private world: World, x: number, z: number) {
     const R = BeachBall.R, geo = new THREE.SphereGeometry(R, 28, 18), pos = geo.getAttribute('position');
@@ -44,16 +50,40 @@ export class BeachBall {
   }
 
   offer(player: Player): Offer | null {
-    const p = player.pos, b = this.mesh.position;
+    const p = player.pos, b = this.mesh.position, up = b.y - p.y;
+    if (this.vel.y < 1.2 && up > 0.75 && up < 2.7 && Math.hypot(b.x - p.x, b.z - p.z) < 1.7 && this.afloat === 0) {
+      return { text: this.rally ? `垫球！已经 ${this.rally} 下` : '垫球！', act: () => this.pass(player) };
+    }
     if (Math.hypot(b.x - p.x, b.z - p.z) > 1.5 || Math.abs(b.y - p.y - 0.4) > 1.2 || this.vel.length() > 2.5) return null;
     return {
       text: '把沙滩球抛起来', act: () => {
         const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
         b.set(p.x + fx * 0.55, p.y + 1.25, p.z + fz * 0.55);
-        this.vel.set(fx * 1.6, 6.8, fz * 1.6);
+        this.vel.set(fx * 0.5, 6.8, fz * 0.5);
+        this.rally = 0;
         this.onSound('pop', b.x, b.y, b.z, 0.35, 0.8);
       },
     };
+  }
+
+  /** Both arms under it: up again, a little in front of whoever plays it, and less exactly the longer it lasts. */
+  private pass(player: Player): void {
+    const p = player.pos, b = this.mesh.position, a = Math.random() * Math.PI * 2, wild = Math.min(1.5, 0.25 + this.rally * 0.07);
+    const up = 7 + Math.random() * 0.8, t = up / 6;          // seconds until it is back at this height
+    this.vel.set((p.x + Math.sin(player.yaw) * 0.35 + Math.cos(a) * wild - b.x) / t, up, (p.z + Math.cos(player.yaw) * 0.35 + Math.sin(a) * wild - b.z) / t);
+    this.rally++; this.quiet = 0.25;
+    player.gesture('harvest', 0.38);
+    this.onSound('pop', b.x, b.y, b.z, 0.55, 0.95);
+  }
+
+  /** It came down: say how long it was up. */
+  private drop(): void {
+    const n = this.rally;
+    this.rally = 0;
+    if (n < 2) return;
+    const best = this.store?.get('beach.rally') ?? 0;
+    if (n > best) this.store?.set('beach.rally', n);
+    this.onSay(n > best && best ? `连续垫球 ${n} 下，新纪录！` : `连续垫球 ${n} 下${best > n ? ` · 最多 ${best} 下` : ''}`);
   }
 
   update(dt: number, time: number, player: Player): void {
@@ -66,7 +96,7 @@ export class BeachBall {
     const p = player.pos, cy = THREE.MathUtils.clamp(b.y, p.y + 0.25, p.y + 1.55);
     N.set(b.x - p.x, b.y - cy, b.z - p.z);
     const d = N.length(), reach = R + 0.3;
-    if (d < reach && d > 1e-4 && player.state !== 'pose') {
+    if (d < reach && d > 1e-4 && player.state !== 'pose' && !(this.rally && this.vel.y > 0)) {
       N.multiplyScalar(1 / d);
       b.addScaledVector(N, reach - d);
       const pv = player.vel, vn = (v.x - pv.x) * N.x + (v.y - pv.y) * N.y + (v.z - pv.z) * N.z;
@@ -95,6 +125,7 @@ export class BeachBall {
       if (b.y - R * 0.4 < water) {
         if (this.afloat === 0 && v.y < -2.5) this.onSound('splash_small', b.x, b.y, b.z, 0.5, 1.1);
         this.afloat += dt;
+        if (this.rally) this.drop();
         v.y += ((water + R * 0.45 - b.y) * 30 - v.y * 4) * dt + 12 * dt;
         const k = Math.exp(-1.5 * dt); v.x *= k; v.z *= k;
         T.set(this.home.x - b.x, 0, this.home.z - b.z).normalize();
@@ -104,6 +135,7 @@ export class BeachBall {
       this.afloat = 0;
       if (b.y - R < ground) {
         b.y = ground + R;
+        if (this.rally) this.drop();
         if (ground - w.terrainAt(b.x, b.z) < 0.05) w.terrainNormalAt(b.x, b.z, N); else N.copy(UP);
         const vn = v.dot(N);
         if (vn < 0) {

@@ -32,7 +32,7 @@
 - **直升机**：月牙湾停机坪、崖顶别墅旁的停机坪。空格上升，`C` 下降，`W S` 前后，`A D` 转向，`Shift` 加速。飞得低时会自己升到树冠上面，不能降在水面和树林上
 - **快艇**：老栈桥、月牙湾。`W S` 油门，`A D` 转向，`Shift` 加速，`Q` 汽笛。水太浅会停住
 
-手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
+手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成，再用 `node tools/vehicles/pack.mjs` 压缩；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
 ## 大船和小帆船
 

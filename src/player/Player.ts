@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
 import { Character, CUES, type Anim } from './Character';
+import { Grasp } from './character/grasp';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -78,6 +79,7 @@ export class Player {
   private pushTime = 0;
   /** Stay in the climbing state this long after last holding a boulder (its side is not terrain, so nothing else says "steep"). */
   private rockHold = 0;
+  private readonly grasp = new Grasp();
   private lunge = 0;            // time left of a push up the rock or trunk
   private lungeWait = 0;
   private held = false;         // this frame the climber is going up the side of a rock instead of forwards
@@ -159,7 +161,7 @@ export class Player {
     this.state = 'pose'; this.tree = null;
     this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
-    this.poseLock = !!o.lock;
+    this.poseLock = !!o.lock; this.poseSpeed = 0;
   }
 
   /** Leave a pose at once, standing at (x, z) when given (stepping out of a boat, off a swing). */
@@ -189,6 +191,8 @@ export class Player {
 
   /** Change the pose that is being held without leaving it (casting while fishing, eating at a table). */
   poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0) this.poseAnim = anim; }
+  /** Walking pace shown while a pose is held (balancing along a line): the ride moves the body, the legs keep up with it. */
+  poseSpeed = 0;
   /** The pose being held, or null. */
   get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
 
@@ -418,6 +422,7 @@ export class Player {
         if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
+      if (this.state === 'pose') animSpeed = this.poseSpeed;
       this.speed = 0;
       if (this.state === 'pose' && this.poseAlign > 0) {     // lie along the slope instead of sinking into it
         w.normalAt(p.x, p.z, this.normal);
@@ -675,7 +680,7 @@ export class Player {
           const drop = p.y - ground;
           this.anim = this.glideTime < CUES.glideOpen.length ? 'glideOpen' : drop < 5 && water2 < ground ? 'glideLand' : iz > 0.3 ? 'glideDive' : iz < -0.3 ? 'glideBrake' : 'glide';
         }
-        else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
+        else if (this.state === 'air' && (this.airTime > 0.1 || this.vel.y > 3)) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
         else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
@@ -703,5 +708,10 @@ export class Player {
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
     c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);
+    // hands and feet on the bark or the rock itself (a ladder's rungs are where the clip expects them)
+    const t = this.state === 'tree' && !this.over ? this.tree : null;
+    if (t && t.fixed === undefined) this.grasp.trunk(c, (y, o) => t.trunkAt(y - t.baseY, o), this.treeAng, this.anim === 'climb', dt);
+    else if (this.state === 'wall') this.grasp.rock(c, w, this.out, this.anim === 'wall', dt);
+    else this.grasp.off();
   }
 }
