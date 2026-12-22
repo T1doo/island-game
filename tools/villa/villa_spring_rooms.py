@@ -120,10 +120,9 @@ def baths(R):
     P('float_tray', (BATH[0] + BATH[2]) / 2 + 0.5, RIM - 0.08 - 0.018, BATH[1] + 1.35, 200)
     # the covered bath
     P('bath_set', DECK[0] + 0.85, DY, BATH[3] - 0.6, 90)
-    P('towel_stack', DECK[1] - 0.62, DY + 0.46, 5.35)
     P('tub_stool', DECK[1] - 0.75, DY, BATH[1] + 0.2, -90)
     P('noren', -6.0, DY + 2.32, 4.55, 0)
-    P('palace_lantern', (BATH[0] + BATH[2]) / 2, DY + 3.35, 6.9)
+    P('palace_lantern', (BATH[0] + BATH[2]) / 2, DY + 2.92, 6.9)
 
 
 def garden(R):
