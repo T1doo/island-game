@@ -185,6 +185,10 @@ try {
   check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
+  // painted while the game loads; on Android a canvas on the graphics chip came out empty, and the skin was black
+  const skin = await js(`(() => { const c = __game.player.character.avatar.skinCanvas; return [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].join(); })()`);
+  check("the player's skin is painted", /,255$/.test(skin) && !skin.startsWith('0,0,0'), skin);
+
   // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
   const photo = (method, name, data) => js(`(async () => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180;

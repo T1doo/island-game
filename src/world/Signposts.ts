@@ -17,7 +17,7 @@ interface Post { id: string; x: number; y: number; z: number; boards: Board[] }
 
 /** What an arm is painted, as in BaySigns.ts: water, mountain and sights, houses, forest and meadows. */
 const SEA = 0x27788a, HIGH = 0xb8452f, HOUSE = 0xd08a2a, GREEN = 0x4b7a3c;
-const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'bambooGrove', 'archery', 'treeHouse', 'plot']);
+const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot']);
 /** Height of the first arm and the space between two (the models are `finger_post` and `arm` in tools/blender/bay_signs.py). */
 const FIRST = 2.68, STEP = 0.245;
 /** The painted face of an arm, in metres, and where its middle is along the arm. */
