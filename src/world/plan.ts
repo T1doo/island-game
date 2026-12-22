@@ -29,6 +29,7 @@ export const ZONES: PlanPoint[] = [
   { id: 'peak', name: '望海峰', x: 60, z: -250 },
   { id: 'cave', name: '回声洞', x: -78, z: -240 },
   { id: 'cliffs', name: '风之崖', x: -330, z: -230 },
+  { id: 'basalt', name: '石柱海岸', x: -556, z: -236 },
   { id: 'lagoon', name: '翡翠泻湖', x: -440, z: 290 },
   { id: 'surf', name: '长浪滩', x: 540, z: 20 },
   { id: 'pier', name: '老栈桥', x: 252, z: 322 },
@@ -99,6 +100,7 @@ export const POIS: Poi[] = [
   { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到五十多米高的山顶看整个海湾，还能从海蚀拱门顶上走过去' },
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
+  { id: 'basalt', name: '石柱海岸', kind: 'landmark', x: -541, z: -250, built: true, blurb: '风之崖脚下几千根六角石柱：潮池里有海葵、海星和螃蟹可以蹲下来摸，站到喷泉口上会被海水托到半空' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 

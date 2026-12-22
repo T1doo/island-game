@@ -16,6 +16,9 @@ import { ACTS } from '/src/game/npc/people.ts';
 import { Kind } from '/src/fauna/Kind.ts';
 import { KINDS } from '/src/fauna/table.ts';
 import { makeMover, DOUBLE_SIDED } from '/src/fauna/species.ts';
+import { anemone, starfish, urchin, spiralShell } from '/src/sea/floraModels.ts';
+import { crab, fish, fishSkin, FISH as TIDE_FISH } from '/src/sea/faunaModels.ts';
+import { rgb } from '/src/sea/geo.ts';
 import { FINDS } from '/src/game/beach/Sand.ts';
 import { FISH } from '/src/game/play/fishes.ts';
 import * as held from '/src/game/held/index.ts';
@@ -60,7 +63,7 @@ const tl = new THREE.TextureLoader(), tex = {}, props = new Map();
 const load = async (n, f, srgb) => { const t = await tl.loadAsync('/textures/' + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[n] = t; };
 await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'bark_palm', 'bark_jungle', 'wood', 'plaster'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
 for (const n of ['play', 'npc', 'shore', 'items']) registerParts(props, await loader.loadAsync(`/models/${n}.glb`), n === 'items', true);
-await held.loadHeld(loader, ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb']);
+await held.loadHeld(loader, ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb', '/models/lamp.glb']);
 const models = new Models({ props, tex });
 
 // residents: head and shoulders, turned a little, a smile
@@ -94,6 +97,10 @@ for (const name of [...Object.keys(KINDS), 'macaw', 'macaw_blue']) {
 }
 for (const f of Object.values(FISH).flat()) if (wanted(`fish-${f.id}`)) object(`fish-${f.id}`, held.fish(f.id), 0.28, 0.1);
 for (const f of FINDS) if (wanted(`dig-${f.id}`)) object(`dig-${f.id}`, models.spawn(f.model), 0.5, 0.42);
+{ // the animals of the tide pools, in the colours they have there
+  const list = { anemoneGreen: [anemone(5, true), 0x7fc981], anemoneRed: [anemone(5, true), 0xd6404a], starOrange: [starfish(1, true), 0xf08a2c], starPurple: [starfish(1, true), 0x9a4fc0], urchin: [urchin(3, true), 0x8a4aa0], crab: [crab(rgb(0x5a3a4a), rgb(0xc9b08a), rgb(0xa8452e)), 0xffffff], whelk: [spiralShell(1, true), 0xf0dcc0], nibble: [fish(TIDE_FISH.sergeant), 0xffffff, fishSkin(TIDE_FISH.sergeant)] };
+  for (const [id, [geo, tint, map]] of Object.entries(list)) if (wanted(`tide-${id}`)) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: tint, vertexColors: !!geo.attributes.color, map: map ?? null, roughness: 0.55, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; const g = new THREE.Group(); g.add(m); object(`tide-${id}`, g, id === 'nibble' ? 1.35 : 0.5, id.startsWith('star') ? 0.95 : 0.42); }
+}
 if (wanted('chest')) {
   const root = new THREE.Group(), lid = new THREE.Group(); lid.position.set(0, 0.4222, -0.2571); lid.rotation.x = -1.25;
   for (const [name, to] of [['tchest', root], ['tchestLid', lid]]) for (const p of props.get(name)) { const m = new THREE.Mesh(p.lods[0], makePropMaterial({ kind: 'tex-solid', src: p.src, windAmp: 0 })); m.castShadow = m.receiveShadow = true; to.add(m); }

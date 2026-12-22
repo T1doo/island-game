@@ -7,6 +7,7 @@ import type { Dressing } from './Dressing';
 import { sharedCaustics } from '../sea/material';
 import { dressMaterial } from './dressMaterials';
 import type { Hull } from './Hull';
+import type { Sites } from './Sites';
 import type { World } from './World';
 
 type C3 = [number, number, number];
@@ -111,7 +112,8 @@ function raise(m: Mesh, c: Column, id: number, fine: boolean, below: number): vo
 export class BasaltCoast {
   readonly meshes: THREE.Object3D[] = [];
 
-  constructor(private world: World) {
+  constructor(private world: World, sites: Sites) {
+    sites.rests.push({ ...stoneSeat, pose: 'chair', text: '坐在石柱上看海', r: 1 });
     const seen = new Set<string>();
     for (const c of columns) {        // nothing grows on it, nor right behind the edge of the wall
       const k = `${Math.round(c.x / 1.5)},${Math.round(c.z / 1.5)}`;
@@ -234,6 +236,4 @@ export class BasaltCoast {
   }
   /** where the water of a pool was touched last: x, z, seconds since, how hard */
   readonly touch = { value: new THREE.Vector4(0, 0, 99, 0) };
-
-  get seat(): typeof stoneSeat { return stoneSeat; }
 }
