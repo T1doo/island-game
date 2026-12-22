@@ -41,6 +41,7 @@ import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
+import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
@@ -105,6 +106,8 @@ export class Game {
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
+  /** what comes back in the cave, and what answers */
+  private echo!: Echo;
   readonly props: Props;
   readonly player: Player;
   /** The view through the character's own eyes, in place of the rig's while it is on. */
@@ -340,6 +343,7 @@ export class Game {
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
+    this.interact.overlays.push((offer) => { if (!this.player.frozen) this.echo?.offer(offer); });
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
@@ -490,6 +494,7 @@ export class Game {
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -918,6 +923,7 @@ export class Game {
     if (!seen && !this.parlour.busy) this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    this.echo.update(dt);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
