@@ -149,7 +149,7 @@ export class Hats implements BeachToy {
     if (this.rest === 'left' && !this.back && !this.reach.then && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 28) this.fetch();
     this.move = Math.min(1, this.move + dt / (this.back ? 0.55 : 0.95));
     const k = this.back ? smooth(0.1, 1, this.move) : smooth(0.35, 1, this.move);
-    ch.hatNear = this.back ? k > 0.7 : k < 0.12;
+    ch.hatNear = this.back ? k > 0.4 : k < 0.2;
     if (this.back) {
       const to = this.onHead();
       if (to) this.arc(hat, this.from, to, k, 0.12);
@@ -358,11 +358,14 @@ export class Hats implements BeachToy {
     const p = player.pos, a = Math.atan2(p.x - at.x, p.z - at.z);
     player.startPose('kneel', { x: at.x + Math.sin(a) * 0.62, z: at.z + Math.cos(a) * 0.62, yaw: a + Math.PI, duration: 1.15 });
     if (player.state !== 'pose') { then(); return; }
-    this.reach.t = 0; this.reach.at.copy(at).add(A.set(Math.sin(a) * 0.17, 0.05, Math.cos(a) * 0.17)); this.reach.then = then;
+    player.gaze = this.reach.at; this.reach.t = 0; this.reach.at.copy(at).add(A.set(Math.sin(a) * 0.17, 0.05, Math.cos(a) * 0.17)); this.reach.then = then;
   }
+  /** Where the eyes are kept while something happens at one's knees. */
+  private stare = new THREE.Vector3();
   private reach: { t: number; at: THREE.Vector3; then: (() => void) | null } = { t: 9, at: new THREE.Vector3(), then: null };
   private stooping(dt: number): void {
-    const r = this.reach;
+    const r = this.reach, pl = this.ctx.player;
+    if (pl.gaze && r.t > 1.2 && this.phase !== 'digging' && this.phase !== 'gift') pl.gaze = null;
     if (r.t > 1.2) return;
     r.t += dt;
     const own = this.back && this.hat ? A.copy(this.hat.obj.position).addScaledVector(B.set(Math.sin(this.ctx.player.yaw), 0, Math.cos(this.ctx.player.yaw)), 0.15) : r.at;      // the hand goes with it
@@ -374,7 +377,7 @@ export class Hats implements BeachToy {
     const p = player.pos, g = this.goal, a = Math.atan2(p.x - g.x, p.z - g.z);
     player.startPose('kneel', { x: g.x + Math.sin(a) * 0.52, z: g.z + Math.cos(a) * 0.52, yaw: a + Math.PI, lock: true });
     if (player.state !== 'pose') return;
-    this.phase = 'digging'; this.t = 0; this.scratch = 0.3;
+    player.gaze = this.stare.copy(g); this.phase = 'digging'; this.t = 0; this.scratch = 0.3;
   }
 
   overlay(_offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void { if (this.phase === 'digging') hint('正在挖…'); }
@@ -496,6 +499,10 @@ export class Hats implements BeachToy {
         break;
       }
       case 'gift': {                               // a small hat comes up; it was the crab's all along
+        if (pl.gaze) {                             // through one's own eyes: down there until the crab has it on, or one walks off
+          if (pl.speed > 0.5 || pl.state !== 'ground' && pl.state !== 'pose') pl.gaze = null;
+          else pl.gaze = this.stare.lerp(this.first && this.t < 2.4 && this.small ? this.small.obj.position : this.at, 1 - Math.exp(-dt * 5));
+        }
         p.dig = soft(p.dig, 0, 8);
         const s = this.small!, glad = smooth(this.first ? 3.2 : 0.8, this.first ? 3.7 : 1.3, this.t);
         if (this.first && this.t < 3.2) {

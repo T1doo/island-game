@@ -69,10 +69,20 @@ export function looseHat(meshes: THREE.SkinnedMesh[], scale: number, material: (
 export function looseFind(worn: THREE.Object3D, body: THREE.SkinnedMesh, scale: number): LooseHat | null {
   const rest = headRest(body);
   if (!rest) return null;
-  const copy = worn.clone(true), size = worn.userData.size as number | undefined, inner = new THREE.Group();
-  if (size !== undefined) copy.scale.setScalar(size);
-  copy.visible = true;
-  copy.position.add(V.setFromMatrixPosition(M.copy(rest).invert()));
+  // only its meshes: the models themselves are things with a life of their own and cannot be cloned
+  const size = (worn.userData.size as number | undefined) ?? worn.scale.x, inner = new THREE.Group(), copy = new THREE.Group();
+  copy.position.copy(worn.position).add(V.setFromMatrixPosition(M.copy(rest).invert()));
+  copy.quaternion.copy(worn.quaternion); copy.scale.setScalar(size);
+  const walk = (o: THREE.Object3D, to: THREE.Object3D): void => {
+    for (const c of o.children) {
+      const m = c as THREE.Mesh, twin = m.isMesh ? new THREE.Mesh(m.geometry, m.material) : new THREE.Group();
+      if (!c.visible) continue;
+      twin.position.copy(c.position); twin.quaternion.copy(c.quaternion); twin.scale.copy(c.scale);
+      twin.castShadow = c.castShadow; twin.receiveShadow = c.receiveShadow; twin.frustumCulled = false;
+      to.add(twin); walk(c, twin);
+    }
+  };
+  walk(worn, copy);
   inner.add(copy);
   return finish(inner, rest, scale);
 }
