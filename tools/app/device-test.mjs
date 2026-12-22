@@ -27,10 +27,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 let failed = 0;
 const check = (name, ok, detail = '') => { log(ok ? 'PASS' : 'FAIL', name, detail); if (!ok) failed++; };
+const screen = (name) => { try { writeFileSync(join(shots, `device-${name}.png`), adb('exec-out', 'screencap', '-p')); } catch (e) { log('no screenshot', e.message); } };
 // Two pictures each time: the whole screen as the device shows it (black on emulator images that do not draw,
 // such as the slim "atd" ones) and the page as the WebView rendered it.
 const shot = async (name) => {
-  try { writeFileSync(join(shots, `device-${name}.png`), adb('exec-out', 'screencap', '-p')); } catch (e) { log('no screenshot', e.message); }
+  screen(name);
   try { writeFileSync(join(shots, `device-${name}-page.jpg`), Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }, 20000)).data, 'base64')); } catch (e) { log('no page picture', e.message); }
 };
 
@@ -140,12 +141,19 @@ try {
   const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
-  await js(`document.getElementById('start-btn').click()`);
-  await sleep(25000);                                 // software drawing: give it time for a few frames
-  await shot('2b-playing');
-  await js(`window.__appBack()`);                     // Back closes the character page of the first visit
+  // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
+  // steps are set as timers in the page: Back closes the first visit's character page, then drawing is switched off.
+  await js(`(() => {
+    setTimeout(() => window.__appBack(), 25000);
+    setTimeout(() => { __game.renderEnabled = false; }, 60000);
+    document.getElementById('start-btn').click();
+  })()`);
   await sleep(20000);
-  await shot('2c-playing');
+  screen('2b-character');
+  await sleep(35000);
+  screen('2c-playing');
+  await until(`__game.renderEnabled === false`, 240, 'drawing to be switched off');
+  check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
