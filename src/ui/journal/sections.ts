@@ -3,6 +3,7 @@ import { FINDS } from '../../game/beach/Sand';
 import { ITEMS } from '../../game/items/defs';
 import { CAST } from '../../game/npc/cast';
 import { FISH } from '../../game/play/fishes';
+import { TIDE_LIFE } from '../../game/play/TidePools';
 import { KINDS as ANIMALS, PARROTS } from '../../fauna/table';
 import { collectSites, KINDS } from '../atlas/sites';
 import type { Journal, Mark, Stamp } from './Journal';
@@ -41,6 +42,12 @@ export function addSections(journal: Journal, game: Game): void {
     stamps: () => [...Object.entries(ANIMALS).map(([id, k]) => [id, k.name] as const), ...Object.entries(PARROTS)].map(([id, name]): Stamp => ({
       id, name, got: game.fauna.knows(id), art: `animal-${id}`, hint: '走近一点，慢一点，别吓着它。', text: id === 'dog' || id === 'cat' || id === 'macaw' ? '一直跟着你的小伙伴。' : ANIMALS[id]?.pet ? '蹲下来可以摸摸它。' : '岛上的老住户。',
     })),
+  });
+
+  journal.add({
+    id: 'tide', title: '潮池里的住客', icon: '<path d="M12 4l2 5.2 5.5.3-4.300 3.500 1.500 5.400L12 15.300l-4.700 3.100 1.500-5.400L4.500 9.500l5.500-.300z"/><path d="M3 21c1.500-1.200 3-1.200 4.500 0s3 1.200 4.500 0 3-1.200 4.500 0 3 1.200 4.500 0"/>',
+    say: (n) => (n ? `认识了 ${n} 种` : '风之崖脚下，石柱中间的浅水里'),
+    stamps: () => TIDE_LIFE.map((l): Stamp => { const n = store.get(`tide.${l.id}`); return { id: `tide-${l.id}`, name: l.name, got: n > 0, art: `tide-${l.id}`, value: n > 1 ? `摸过 ${n} 次` : '', text: `${l.learn}。`, hint: '到石柱海岸的潮池边蹲下来找找。' }; }),
   });
 
   journal.add({
@@ -91,7 +98,7 @@ export function addSections(journal: Journal, game: Game): void {
     ['beach.rally', '沙滩排球连颠', times], ['beach.bounce', '蹦床跳得最高', (v) => `${v.toFixed(1)} 米`], ['beach.slack', '走完扁带', time], ['beach.rings', '套圈', (v) => `${v} 分`], ['beach.castles', '堆好的沙堡', (v) => `${v} 座`],
     ['maze.best', '走出竹林迷宫', time], ['maze.pandas', '找到的石熊猫', (v) => `${[0, 1, 2].filter((k) => v & (1 << k)).length} / 3 只`], ['gomoku.win', '五子棋赢了', (v) => `${v} 盘`],
     ['pool.win', '台球赢了', (v) => `${v} 局`], ['foos.win', '桌上足球赢了', (v) => `${v} 局`], ['darts.win', '飞镖赢了', (v) => `${v} 局`],
-    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
+    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['blowhole', '被海水喷泉托起来', times], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
     ['roast.done', '烤好的鱼', (v) => `${v} 条`, 'rare'], ['roast.perfect', '烤得刚刚好', (v) => `${v} 条`, 'rare'], ['fish.given', '送出去的鱼', (v) => `${v} 条`, 'rare'], ['trade.visits', '赶上商船', times, 'rare'],
   ];
   journal.add({
