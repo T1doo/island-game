@@ -84,7 +84,19 @@ function lie(u: number, w: number, x: number, z: number): number {
 }
 
 /** The way down from the lookout to the top of the columns' own staircase. */
-const WAY_DOWN: [number, number][] = [[-414, -227], [-418.5, -233.5], [-427, -238], [-438, -237], [-448, -231], [-459, -227.5], [-470, -231.5], [-481, -235], [-491, -231], [-500, -222.5], [-507, -214.5], [-512, -211]];
+const WAY_DOWN: [number, number][] = [[-414, -227], [-418.5, -233.5], [-427, -238], [-438, -237], [-448, -231], [-459, -227.5], [-470, -231.5], [-481, -235], [-491, -231], [-500, -222.5], [-507, -214.5], [-511, -212.5], [-514, -213.4]];
+
+/** The way on from the end of the path: a stair of columns down to the pavement, no step higher than a knee. [x, z, height] */
+const STAIR: [number, number, number][] = [[-514, -213.4, 12.55], [-518, -212.8, 11.2], [-522.3, -214.5, 9.55], [-523, -219, 7.8], [-521.5, -224, 6], [-520, -229, 4.25], [-520.5, -234, 2.6], [-522, -237.5, 2.05]];
+/** The nearest point of it: how far away, and how high the stair is there. */
+function stair(x: number, z: number): { off: number; y: number } {
+  let off = Infinity, y = 0;
+  for (let i = 0; i + 1 < STAIR.length; i++) {
+    const [ax, az, ay] = STAIR[i], [bx, bz, by] = STAIR[i + 1], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (d < off) { off = d; y = mix(ay, by, t); }
+  }
+  return { off, y };
+}
 
 export function applyBasalt(assets: GameAssets): void {
   const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, old = h.slice();
@@ -102,6 +114,8 @@ export function applyBasalt(assets: GameAssets): void {
     let y = -Infinity;
     for (const [su, sw, R, H] of STACKS) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) * (0.9 + 0.2 * q); if (d < R) y = Math.max(y, H - (su === STACKS[0][0] ? (d < R * 0.62 ? r * 0.22 : 0.8 + r * H * 0.5) : (d / R) ** 2 * H * 0.34 + r * 0.5 + (d > R * 0.72 ? r * H * 0.45 : 0))); }
     if (y > -Infinity) return { y, pool: -1, wall: false, stack: true };
+    const way = stair(x, z);
+    if (way.off < 1.6) return { y: way.y + (r - 0.5) * 0.12, pool: -1, wall: false };
     // round the ones out in the water stand the stumps of what the sea has broken off
     for (const [su, sw, R] of STACKS.slice(1)) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) - R * (0.95 + 0.2 * q); if (d < 1.5) return { y: 0.75 - d * 0.95 + (r - 0.5) * 0.9, pool: -1, wall: false, stack: true }; }
     const side = z - MIDDLE;
@@ -178,19 +192,22 @@ export function applyBasalt(assets: GameAssets): void {
   const wet = assets.waterline ?? new Map<number, number>(), m = assets.mapSize, sp = assets.splat, px = size / m;
   for (let b = Math.floor((AREA.minZ + half) / cell); b <= (AREA.maxZ + half) / cell; b++) for (let a = Math.floor((AREA.minX + half) / cell); a <= (AREA.maxX + half) / cell; a++) {
     const x = a * cell - half, z = b * cell - half, k = b * n + a;
-    let low = Infinity, sum = 0, count = 0, all = 0, wall = false, stack = false;
+    let low = Infinity, close = Infinity, sum = 0, count = 0, all = 0, wall = false, stack = false;
     for (let dz = -1.6; dz <= 1.61; dz += 0.4) for (let dx = -1.6; dx <= 1.61; dx += 0.4) {
       if (dx * dx + dz * dz > 2.7) continue;
       all++;
       const c = columnAt(x + dx, z + dz);
       if (c < 0) continue;
       low = Math.min(low, columns[c].y); wall ||= columns[c].wall; stack ||= columns[c].stack;
+      if (dx * dx + dz * dz < 0.8) close = Math.min(close, columns[c].y);
       if (dx * dx + dz * dz < 0.7) { sum += columns[c].y; count++; }
     }
     if (!count) continue;
     const full = low < Infinity && all > 0 && columnAt(x - 1.5, z) >= 0 && columnAt(x + 1.5, z) >= 0 && columnAt(x, z - 1.5) >= 0 && columnAt(x, z + 1.5) >= 0;
     if (stack) { h[k] = Math.min(h[k], low - 0.35); wet.set(k, Math.min(0.5, sum / count)); continue; }
-    if (low - 0.35 < h[k] || full && !wall) h[k] = Math.min(low - 0.35, full ? Infinity : h[k]);
+    // (at the rim it comes right up to them: no ditch between the grass and the first column)
+    if (full && (!wall || low - 0.35 < h[k])) h[k] = low - 0.35;
+    else if (!full) h[k] = Math.min(h[k], close - 0.12);
     wet.set(k, Math.max(h[k], sum / count));
   }
   assets.waterline = wet;

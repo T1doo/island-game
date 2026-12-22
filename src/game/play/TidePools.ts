@@ -121,17 +121,21 @@ export class TidePools implements Toy {
   private begin(g: Guest): void {
     const pl = this.ctx.player, dx = g.x - g.sx, dz = g.z - g.sz, d = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
     // on the near edge of the column, the knees just short of the water
-    const back = 0.52 - d, x = g.sx - dx / d * back, z = g.sz - dz / d * back;
+    // (through their own eyes further back, or the head would be past the animal), if the stone goes on level there
+    const at = (far: number) => ({ x: g.x - dx / d * far, z: g.z - dz / d * far }), far = at(0.98), y = this.ctx.world.groundAt(far.x, far.z, g.sy + 0.3), { x, z } = pl.character.headless && Math.abs(y - g.sy) < 0.24 ? far : at(0.52);
     this.walk.start({ x, z, yaw, y: g.sy }, () => {
       pl.startPose('kneel', { yaw, lock: true });
       this.job = g; this.t = 0;
-      this.ctx.face(yaw, 0.55, 0.75);
+      this.ctx.face(yaw, pl.character.headless ? 1.15 : 0.55, 0.75);
       const headless = pl.character.headless, all = DOWN + (g.kind === 'nibble' ? NIBBLE : STAY) + 0.55;
       this.reach(g, 0);
-      pl.touch.start({ seconds: all, bow: headless ? 0.7 : 1.3, back: headless ? -0.3 : 0, eyes: new THREE.Vector3(g.x, g.y + 0.05, g.z), R: (_t, c) => {
-// fingertips first: they reach a hand's length deeper than the palm
-        c.at.copy(this.hand); c.at.y += 0.1; c.at.x -= Math.sin(yaw) * 0.05; c.at.z -= Math.cos(yaw) * 0.05;
-        c.into.set(Math.sin(yaw), -0.45, Math.cos(yaw)).normalize(); c.fingers.set(Math.sin(yaw) * 0.45, -1, Math.cos(yaw) * 0.45); c.curl = 0.22; c.weight = smooth(0.05, 0.4, this.t);
+      pl.touch.start({ seconds: all, bow: headless ? 0.85 : 1.3, back: headless ? -0.5 : 0, eyes: new THREE.Vector3(g.x, g.y + 0.05, g.z), R: (_t, c) => {
+const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        c.at.copy(this.hand);
+        // seen from outside the fingertips go in first, a hand's length deeper than the palm; seen by oneself the hand lies flat, fingers ahead
+        if (headless) { c.at.x -= fx * 0.09; c.at.y += 0.03; c.at.z -= fz * 0.09; c.into.set(fx * 0.15, -1, fz * 0.15).normalize(); c.fingers.set(fx, -0.3, fz); }
+        else { c.at.x -= fx * 0.05; c.at.y += 0.1; c.at.z -= fz * 0.05; c.into.set(fx, -0.45, fz).normalize(); c.fingers.set(fx * 0.45, -1, fz * 0.45); }
+        c.curl = 0.22; c.weight = smooth(0.05, 0.4, this.t);
         return this.job === g && this.t < all - 0.28;
       } });
     });
