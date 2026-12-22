@@ -504,7 +504,7 @@ export class Game {
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
-        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        mobile, weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
@@ -642,9 +642,12 @@ export class Game {
     // rain, lightning, rainbow, shooting stars
     this.rain = new Rain(mobile);
     this.skyLights = new SkyLights(this.world);
-    this.roofs = new Roofs(this.renderer, this.scene, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
+    this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
     this.scene.add(this.rain.group, this.skyLights.group);
-    this.skyLights.onThunder = (far, at) => this.audio.thunder(far, at);
+    this.weather.onNight.push((what) => {
+      if (what && this.renderEnabled && this.weather.mode === 'auto') this.hud.notify(what === 'meteors' ? '今晚有流星雨，抬头看看' : '今晚的海浪在发光，去水边走走');
+    });
+    this.skyLights.onThunder = (far, at) => { this.audio.thunder(far, at); this.npcs?.thunder(Math.min(8, far / 343)); };
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('weather')) this.weather.ask(params.get('weather') as WeatherKind, 1e9);
@@ -984,7 +987,7 @@ export class Game {
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height, cam);
     this.props.update(this.time);
-    { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
+    { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
@@ -992,6 +995,7 @@ export class Game {
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
+    this.fauna.rain = this.weather.pouring; this.play.butterflies.rain = air.rain > 0.1;
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);

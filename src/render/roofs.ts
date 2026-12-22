@@ -19,10 +19,14 @@ const STRAY = 9, EVERY = 4;
  * the ground is known anyway.
  */
 export class Roofs {
-  private readonly target: THREE.WebGLRenderTarget;
+  /** the picture in use, and the next one while it is being drawn: one group of buildings per frame, so that no frame carries it all */
+  private readonly targets: THREE.WebGLRenderTarget[];
+  private next: { groups: THREE.Object3D[]; done: number; x: number; y: number; z: number } | null = null;
   /** (top and bottom are swapped, so that the picture's rows run the same way as z) */
   private readonly eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, -SPAN / 2, SPAN / 2, 0.5, BASE + TOP);
   private readonly material: THREE.ShaderMaterial;
+  private readonly stage = new THREE.Scene();
+  private readonly lights = new Map<THREE.Object3D, THREE.Object3D[]>();
   private readonly floor = { value: 0 };
   private at = new THREE.Vector3(1e9, 0, 0);
   private age = 0;
@@ -33,9 +37,9 @@ export class Roofs {
   private known = false; private reading = false;
 
   /** `built`: the groups of the scene that hold buildings, furniture and vehicles. Everything else is not looked at. */
-  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private built: () => (THREE.Object3D | undefined)[]) {
-    this.target = new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-    this.target.texture.name = 'roofs';
+  constructor(private renderer: THREE.WebGLRenderer, private built: () => (THREE.Object3D | undefined)[]) {
+    this.targets = [0, 1].map(() => new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }));
+    for (const t of this.targets) t.texture.name = 'roofs';
     this.eye.up.set(0, 0, -1);
     this.material = new THREE.ShaderMaterial({
       name: 'roofs', side: THREE.DoubleSide, uniforms: { uFloor: this.floor },
@@ -64,48 +68,71 @@ export class Roofs {
         }`,
       fragmentShader: 'uniform float uFloor; varying float vY; void main() { gl_FragColor = vec4(vY - uFloor, 0.0, 0.0, 1.0); }',
     });
-    G.uRoof.value = this.target.texture;
-    whenRestored(() => { this.stale = true; });
+    this.stage.overrideMaterial = this.material;
+    this.stage.matrixWorldAutoUpdate = false;
+    G.uRoof.value = this.targets[0].texture;
+    whenRestored(() => { this.stale = true; this.next = null; });
   }
 
   /** `needed`: is anything wet or falling? Call right before the frame is drawn. */
   update(dt: number, p: THREE.Vector3, needed: boolean): void {
-    if (!needed) { this.stale = true; this.known = false; return; }
+    if (!needed) { this.stale = true; this.known = false; this.next = null; return; }
     this.age += dt;
-    if (!this.stale && this.age < EVERY && Math.hypot(p.x - this.at.x, p.z - this.at.z) < STRAY && Math.abs(p.y - this.at.y) < 14) return;
-    this.draw(p);
+    if (!this.next) {
+      if (!this.stale && this.age < EVERY && Math.hypot(p.x - this.at.x, p.z - this.at.z) < STRAY && Math.abs(p.y - this.at.y) < 14) return;
+      this.begin(p);
+    }
+    this.go();
   }
 
-  /** `all`: with everything in view, for the warm-up. */
-  draw(p: THREE.Vector3): void {
-    this.stale = false; this.age = 0;
+  /** The whole picture at once, for the warm-up. */
+  draw(p: THREE.Vector3): void { this.begin(p); while (this.next) this.go(); }
+
+  private begin(p: THREE.Vector3): void {
     const m = SPAN / PIXELS, x = Math.round(p.x / m) * m, z = Math.round(p.z / m) * m;
+    this.stale = false; this.age = 0;
     this.at.set(x, p.y, z);
-    this.floor.value = p.y - BASE;
-    this.eye.position.set(x, p.y + TOP, z);
-    this.eye.lookAt(x, p.y, z);
+    this.next = { groups: this.built().filter((o): o is THREE.Object3D => !!o && o.visible), done: 0, x, y: p.y, z };
+  }
+
+  /** Draws the next group, and puts the picture to use when it is complete. */
+  private go(): void {
+    const n = this.next;
+    if (!n) return;
+    const { renderer: r, stage } = this, group: THREE.Object3D | undefined = n.groups[n.done];
+    // the group is only borrowed for the picture: it stays where it is in the game's scene. Its lights are left out, because
+    // their number would make another shader, and so are wakes, spray and dust, which have no normals and are no roof
+    stage.children = group ? [group] : [];
+    let dark = group ? this.lights.get(group) : [];
+    if (!dark) { dark = []; group.traverse((o) => { const m = o as THREE.Mesh & THREE.Light; if (m.isLight || (m.geometry && !m.geometry.attributes.normal)) dark!.push(o); }); this.lights.set(group, dark); }
+    const lit = dark.filter((o) => o.visible);
+    for (const o of lit) o.visible = false;
+    this.floor.value = n.y - BASE;
+    this.eye.position.set(n.x, n.y + TOP, n.z);
+    this.eye.lookAt(n.x, n.y, n.z);
     this.eye.updateMatrixWorld();
-    const { renderer: r, scene } = this, keep = new Set(this.built()), hidden: THREE.Object3D[] = [];
-    // (lights stay as they are: their number is part of every lit shader)
-    for (const o of scene.children) if (o.visible && !keep.has(o) && !(o as THREE.Light).isLight) { o.visible = false; hidden.push(o); }
-    const was = { target: r.getRenderTarget(), auto: r.shadowMap.autoUpdate, dirty: r.shadowMap.needsUpdate, over: scene.overrideMaterial, speck: pass.speck, drawing: pass.drawing, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), clear: r.autoClear };
+    const was = { target: r.getRenderTarget(), auto: r.shadowMap.autoUpdate, dirty: r.shadowMap.needsUpdate, speck: pass.speck, drawing: pass.drawing, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha(), clear: r.autoClear };
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;
     pass.speck = 0; pass.drawing = true;
-    scene.overrideMaterial = this.material;
-    r.setRenderTarget(this.target);
-    r.setClearColor(0x000000, 0); r.autoClear = true;
-    try { r.render(scene, this.eye); } finally {
-      scene.overrideMaterial = was.over;
+    r.setRenderTarget(this.targets[1]);
+    r.setClearColor(0x000000, 0); r.autoClear = n.done === 0;
+    try { r.render(stage, this.eye); } finally {
       r.setRenderTarget(was.target); r.setClearColor(was.colour, was.alpha); r.autoClear = was.clear;
       r.shadowMap.autoUpdate = was.auto; r.shadowMap.needsUpdate = was.dirty;
       pass.speck = was.speck; pass.drawing = was.drawing;
-      for (const o of hidden) o.visible = true;
+      for (const o of lit) o.visible = true;
+      stage.children = [];
     }
-    G.uRoofBox.value.set(x - SPAN / 2, z - SPAN / 2, SPAN, p.y - BASE);
+    n.done++;
+    if (n.done < n.groups.length) return;
+    this.next = null;
+    const t = this.targets.reverse()[0];
+    G.uRoof.value = t.texture;
+    G.uRoofBox.value.set(n.x - SPAN / 2, n.z - SPAN / 2, SPAN, n.y - BASE);
     if (!this.reading) {
       this.reading = true;
-      const box = { x: x - SPAN / 2, z: z - SPAN / 2, floor: p.y - BASE };
-      r.readRenderTargetPixelsAsync(this.target, 0, 0, PIXELS, PIXELS, this.pixels).then(() => { this.box = box; this.known = true; }, () => { /* this device cannot: nobody is under a roof then */ }).finally(() => { this.reading = false; });
+      const box = { x: n.x - SPAN / 2, z: n.z - SPAN / 2, floor: n.y - BASE };
+      r.readRenderTargetPixelsAsync(t, 0, 0, PIXELS, PIXELS, this.pixels).then(() => { this.box = box; this.known = true; }, () => { /* this device cannot: nobody is under a roof then */ }).finally(() => { this.reading = false; });
     }
   }
 
