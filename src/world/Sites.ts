@@ -11,6 +11,8 @@ import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './T
 import { TENTS } from './tents';
 import type { World } from './World';
 
+/** The bathing platform in the bay: its middle, half its width, the height of its deck. */
+export const SWIM_RAFT = { x: -20, z: 262, half: 2, deck: 0.9 };
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
 /** A carved stone standing at (x, y, z). */
 export interface StoneSpot { asset: string; x: number; y: number; z: number; yaw: number; scale: number }
@@ -162,7 +164,7 @@ export class Sites {
     this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
     {
-      const x = -20, z = 262;
+      const { x, z } = SWIM_RAFT;
       this.put('swimPlatform', x, z, 0, { y: 0.05, far: 420 }, 0);
       w.platforms.push({ minX: x - 2, maxX: x + 2, minZ: z - 2, maxZ: z + 2, y: 0.9 });
       w.platforms.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z + 2, maxZ: z + 4.2, y: 0.9 });        // diving board

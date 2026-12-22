@@ -10,7 +10,7 @@ const PIER = { deck: 1.55, half: 1.75, back: -2.05, head: 46, front: 52.93, wide
 /** The fisherman's house: where it stands, the height of its floor, how far its front wall and its steps are from the middle. */
 export const FISH_HOUSE = { x: 244.6, z: 288, floor: 0.36, wall: 1.9, steps: 4.4 };
 /** 泻湖小码头 (tools/blender/scenery_lagoon.py): the shore end, the height of the deck, the middle of the round pavilion. */
-const LAGOON = { x: -334, z: 235, deck: 0.62, half: 1.05, back: -1.2, mid: 16.5, apothem: 2.95, steps: 19.5 };
+export const LAGOON = { x: -334, z: 235, deck: 0.62, half: 1.05, back: -1.2, mid: 16.5, apothem: 2.95, steps: 19.5, toes: 0.68 };
 /** The net mender's yard (tools/blender/scenery_yard.py): the middle of its deck; the drying frames stand on the other side of the house. */
 const YARD = { x: 262.2, z: 284.2, half: 4.3, deep: 2.6 }, RACKS = [[236.6, 286.4], [233.3, 286.6]] as const;
 const WARM: [number, number, number] = [0.8, 0.5, 0.26];
@@ -85,6 +85,8 @@ export class Harbor {
       const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
       sites.rests.push({ x: x + c * (A - 0.4), y: D + 0.45, z: cz + s * (A - 0.4), yaw: Math.atan2(-c, -s), pose: 'chair', text: '在圆亭里坐坐', r: 0.95 });
     }
+    // the open side: a place to sit with the feet over the water
+    sites.rests.push({ x: x + A - 0.12, y: D - 0.03, z: cz + LAGOON.toes, yaw: Math.PI / 2, pose: 'chair', text: '坐到水边，把脚伸下去', r: 0.75 });
     landmarks.spots.fishing.push({ x: x + A - 0.6, z: cz, yaw: Math.PI / 2, water: 'lagoon', y: D });
     landmarks.spots.boats.push({ x: x + 2.3, z: cz + 6.2, yaw: 0.15, tint: 0x3f9a6b });
   }
