@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Player } from '../player/Player';
+import type { Contact } from '../player/Touch';
 import type { World } from '../world/World';
 import type { Offer } from './Interact';
 
@@ -52,7 +53,7 @@ export class BeachBall {
   offer(player: Player): Offer | null {
     const p = player.pos, b = this.mesh.position, up = b.y - p.y;
     if (this.vel.y < 1.2 && up > 0.75 && up < 2.7 && Math.hypot(b.x - p.x, b.z - p.z) < 1.7 && this.afloat === 0) {
-      return { text: this.rally ? `垫球！已经 ${this.rally} 下` : '垫球！', act: () => this.pass(player) };
+      return { text: this.rally ? `垫球！已经 ${this.rally} 下` : '垫球！', at: null, act: () => this.pass(player) };
     }
     if (Math.hypot(b.x - p.x, b.z - p.z) > 1.5 || Math.abs(b.y - p.y - 0.4) > 1.2 || this.vel.length() > 2.5) return null;
     return {
@@ -61,6 +62,7 @@ export class BeachBall {
         b.set(p.x + fx * 0.55, p.y + 1.25, p.z + fz * 0.55);
         this.vel.set(fx * 0.5, 6.8, fz * 0.5);
         this.rally = 0;
+        this.under(player, 0.5);
         this.onSound('pop', b.x, b.y, b.z, 0.35, 0.8);
       },
     };
@@ -72,8 +74,20 @@ export class BeachBall {
     const up = 7 + Math.random() * 0.8, t = up / 6;          // seconds until it is back at this height
     this.vel.set((p.x + Math.sin(player.yaw) * 0.35 + Math.cos(a) * wild - b.x) / t, up, (p.z + Math.cos(player.yaw) * 0.35 + Math.sin(a) * wild - b.z) / t);
     this.rally++; this.quiet = 0.25;
-    player.gesture('harvest', 0.38);
+    this.under(player, 0.38);
     this.onSound('pop', b.x, b.y, b.z, 0.55, 0.95);
+  }
+
+  /** Both hands under it for as long as they can keep up with it. */
+  private under(player: Player, seconds: number): void {
+    const b = this.mesh.position, p = player.pos, c = Math.cos(player.yaw), s = Math.sin(player.yaw), x = b.x, y = b.y, z = b.z;
+    player.gesture('harvest', seconds);
+    const hand = (side: number) => (t: number, on: Contact): boolean => {
+      on.at.set(x + c * side * 0.13, Math.min(y - 0.16 + t * 3.2, p.y + 1.75), z - s * side * 0.13);
+      on.into.set(-c * side * 0.35, 1, s * side * 0.35); on.fingers.set(s, 0.3, c); on.curl = 0.25;
+      return t < seconds * 0.8;
+    };
+    player.touch.start({ seconds, bow: 0, glance: true, eyes: b, L: hand(1), R: hand(-1) });
   }
 
   /** It came down: say how long it was up. */

@@ -32,6 +32,8 @@ export interface Climbable {
   baseY: number;
   /** Highest point the player's feet can reach above baseY. */
   top: number;
+  /** how high the feet get in first person, where the eyes should stay under the leaves */
+  readonly below?: number;
   /** Writes the trunk centre at `h` metres above the base into `out` and returns the trunk radius there. */
   trunkAt(h: number, out: THREE.Vector3): number;
   /** A ladder: the climber stays on this side (angle in the XZ plane, 0 = +X) instead of moving round the trunk. */
@@ -304,7 +306,9 @@ export class Player {
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
   /** True when the player's feet are as high as the tree allows. */
-  get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.tree.top - 0.12; }
+  get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.highest(this.tree) - 0.12; }
+  /** As far up as one climbs: through the climber's own eyes a little less, with the crown overhead and not around them. */
+  private highest(t: Climbable): number { return this.character.headless ? t.below ?? t.top : t.top; }
 
   /**
    * Move along the ground plane with the present velocity, keeping out of everything solid. Fast moves are cut into
@@ -544,7 +548,7 @@ export class Player {
       wantLean = this.ladderLean(t);
       if (lunging) iz = 1;
       if (t.fixed !== undefined) this.treeAng = t.fixed;      // (a ship's ladder turns with the ship)
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, t.top);
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, Math.max(this.highest(t), this.treeH - dt * 1.5));
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
@@ -559,7 +563,7 @@ export class Player {
       p.set(cx + Math.cos(this.treeAng) * off, t.baseY + this.treeH, cz + Math.sin(this.treeAng) * off);
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
-      animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
+      animSpeed = this.treeH > 0.11 && this.treeH < this.highest(t) - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
       this.speed = 0;
       if (letGo) {           // let go: drop straight down, still facing the trunk, starting clear of the bark
         p.x = cx + Math.cos(this.treeAng) * (r + RADIUS + 0.15); p.z = cz + Math.sin(this.treeAng) * (r + RADIUS + 0.15);

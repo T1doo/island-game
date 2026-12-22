@@ -90,11 +90,11 @@ export class Showers implements BeachToy {
   near(player: Player): Near | null {
     const p = player.pos;
     for (let i = 0; i < this.spots.length; i++) {
-      const s = this.spots[i], [cx, cz] = local(s.x, s.z, s.yaw, 0.1, 0.5), d = Math.hypot(cx - p.x, cz - p.z);
+      const s = this.spots[i], [cx, cz] = local(s.x, s.z, s.yaw, 0.1, 0.5), [rx, rz] = local(s.x, s.z, s.yaw, 0.1, 0.2), d = Math.hypot(cx - p.x, cz - p.z);
       if (d > 1.2 || Math.abs(p.y - s.y) > 1) continue;
       const running = this.on === i;
       return {
-        d, text: running ? '关水' : '拉绳冲个澡', at: { x: s.x, y: s.y + 1.45, z: s.z }, knob: true, act: () => {
+        d, text: running ? '关水' : '拉绳冲个澡', at: { x: rx, y: s.y + 1.5, z: rz }, knob: true, act: () => {
           player.gesture('interact', 0.8);
           this.ctx.synth.creak(s.x, s.y + 1.6, s.z, 2, 0.5);
           if (running) this.left = 0; else { this.on = i; this.left = 14; this.under = 0; this.beat = 0; }

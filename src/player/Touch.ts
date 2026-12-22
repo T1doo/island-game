@@ -28,7 +28,7 @@ export type Hold = { x: number; y: number; z: number } | ((out: THREE.Vector3) =
 export interface Errand {
   seconds: number;
   R?: Guide; L?: Guide;
-  /** what the eyes turn to in first person when it begins (left out: the hand's first point; null: nothing) */
+  /** what the eyes turn to in first person when it begins (left out: the hand's first point; null: nothing), and follow if it moves */
   eyes?: THREE.Vector3 | null;
   /** only a glance: the eyes move no more than it takes to have the hand in the picture, and come back afterwards */
   glance?: boolean;
@@ -138,7 +138,8 @@ export class Touch {
       if (on) want = Math.max(want, back + (c.bowFor(s, this.hands[s].at, back, j?.bow ?? 0.8) - back) * k);
     }
     if (!this.job) this.looking = false;
-    else if (!j?.eyes) this.look.lerp((j?.R ? this.hands.R : this.hands.L).at, 1 - Math.exp(-dt * 2));
+    else if (j?.eyes) this.look.lerp(j.eyes, 1 - Math.exp(-dt * 12));
+    else this.look.lerp((j?.R ? this.hands.R : this.hands.L).at, 1 - Math.exp(-dt * 2));
     this.lean += (want - this.lean) * (1 - Math.exp(-dt * 7));
     if (Math.abs(this.lean) > 0.01) c.bow(this.lean);
   }

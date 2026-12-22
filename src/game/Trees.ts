@@ -144,6 +144,7 @@ export class Trees {
       type, x, z, baseY, girth: at(1, tmp),
       // feet stop where the head reaches the crown
       top: Math.max(0.5, prof.top * sy - (baseY - y) - (palm ? 2.0 : 1.7)),
+      below: Math.max(0.5, prof.top * sy - (baseY - y) - (palm ? 2.9 : 2.5)),
       trunkAt: at,
       fruit: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), regrowAt: 0,
       fruitMax: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), index: i / 6,

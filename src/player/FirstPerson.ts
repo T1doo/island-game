@@ -223,7 +223,7 @@ export class FirstPerson {
       this.turnTo(ahead, this.ride === 'boat' ? 0.3 : POSE_PITCH[pose] ?? null, 4.5);
     } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.16), 3.5);       // up the rock, not into it
     else if (p.state === 'tree') this.turnTo(ahead, Math.min(this.rig.pitch, -0.4), 4);
-    else if (p.state === 'ride') this.turnTo(ahead, 0.1, 5);
+    else if (p.state === 'ride') this.turnTo(ahead, p.anim === 'pilot' ? 0.1 : 0.2, 5);       // (low enough for the hands on the wheel)
     else if (p.state === 'zip') this.turnTo(ahead, null, 6);
     else if (was === 'wall' || was === 'tree' || was === 'pose') { if (Math.abs(this.rig.pitch) > 0.3) this.turnTo(null, 0.05, 3); }
   }
