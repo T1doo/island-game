@@ -66,7 +66,7 @@ export class Spots {
     seat('market:benchA', 4.2, 200.6); seat('market:benchA2', 4.2, 200.6); seat('market:benchB', 20.8, 200.6);
     seat('bay:bench', -14.5, 199.6);
     seat('bay:picnicA', 38, 203.8); seat('bay:picnicB', 38, 205.4);
-    seat('pier:bench', 263.1, 279.7); seat('pier:bench2', 263.9, 279.5);
+    seat('pier:bench', 254.5, 280.5); seat('pier:bench2', 255.3, 280.3);
     seat('pier:log', m.pier.x + 1.5, m.pier.z - 24, sites.rests);
     const c = m.clearing;
     seat('clearing:bench', c.x + 11.5, c.z + 3); seat('clearing:bench2', c.x + 11.5, c.z + 3.8);

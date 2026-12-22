@@ -11,6 +11,8 @@ const PIER = { deck: 1.55, half: 1.75, back: -2.05, head: 46, front: 52.93, wide
 export const FISH_HOUSE = { x: 244.6, z: 288, floor: 0.36, wall: 1.9, steps: 4.4 };
 /** 泻湖小码头 (tools/blender/scenery_lagoon.py): the shore end, the height of the deck, the middle of the round pavilion. */
 const LAGOON = { x: -334, z: 235, deck: 0.62, half: 1.05, back: -1.2, mid: 16.5, apothem: 2.95, steps: 19.5 };
+/** The net mender's yard (tools/blender/scenery_yard.py): the middle of its deck; the drying frames stand on the other side of the house. */
+const YARD = { x: 262.2, z: 284.2, half: 4.3, deep: 2.6 }, RACKS = [[236.6, 286.4], [233.3, 286.6]] as const;
 const WARM: [number, number, number] = [0.8, 0.5, 0.26];
 
 /**
@@ -19,6 +21,7 @@ const WARM: [number, number, number] = [0.8, 0.5, 0.26];
  */
 export class Harbor {
   private house = { ...FISH_HOUSE, y: 0 };
+  private yardY = -Infinity;
   private readonly at: { x: number; z: number };
 
   constructor(private world: World, route: Route, sites: Sites, landmarks: Landmarks) {
@@ -39,6 +42,7 @@ export class Harbor {
     landmarks.spots.boats.push({ x: x - 5.6, z: bz, yaw: Math.PI, tint: 0xe8a33a }, { x: x + 5.4, z: z + 41, yaw: 0.25, tint: 0xc8553d });
 
     this.lagoon(sites, landmarks);
+    this.yard(sites, landmarks);
 
     // the house stands level, on a foundation that reaches down to the ground on every side
     const h = this.house;
@@ -50,6 +54,21 @@ export class Harbor {
     sites.rests.push({ x: h.x - 1.45, y: F + 0.45, z: h.z + 2.32, yaw: 0, pose: 'chair', text: '坐在屋檐下的长凳上', r: 1 },
       { x: h.x + 2.02, y: F + 0.53, z: h.z + 0.4, yaw: Math.PI, pose: 'lie', text: '在小床上躺一会儿', r: 1 });
     for (let a = -2.3; a <= 2.31; a += 0.46) for (let b = -1.7; b <= 3.9; b += 0.46) sites.floors.push({ minX: h.x + a - 0.3, maxX: h.x + a + 0.3, minZ: h.z + b - 0.3, maxZ: h.z + b + 0.3 });
+  }
+
+  /** The deck with the open shed where nets are mended, and the frames for drying fish. */
+  private yard(sites: Sites, landmarks: Landmarks): void {
+    const w = this.world, { x, z, half, deep } = YARD;
+    for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) this.yardY = Math.max(this.yardY, w.terrainAt(x + a * half, z + b * deep));
+    const D = this.yardY += 0.06;
+    w.platforms.push({ minX: x - half, maxX: x + half, minZ: z - deep, maxZ: z + deep, y: D },
+      { minX: x - 2.7, maxX: x + 3.9, minZ: z + deep, maxZ: z + deep + 0.42, y: D - 0.2 }, { minX: x - half - 0.42, maxX: x - half, minZ: z - 0.4, maxZ: z + 2.2, y: D - 0.2 });
+    for (const a of [-3.4, 0, 3.4]) for (const b of [-1.4, 1.4]) w.keepClear(x + a, z + b, 2.6);
+    const seat = (a: number, b: number, yaw: number, text: string) => sites.rests.push({ x: x + a, y: D + 0.45, z: z + b, yaw, pose: 'chair', text, r: 0.9 });
+    for (const a of [-3.1, -2.2]) seat(a, 1.35, 0, '坐在补网的长凳上');
+    seat(1.95, 1.05, Math.PI / 2, '在线轴桌旁坐下'); seat(3.55, 1.05, -Math.PI / 2, '在线轴桌旁坐下');
+    landmarks.lamps.push({ x: x - 1.4, y: D + 2.28, z: z + 0.05, r: 5.5, color: WARM, floor: D });
+    for (const [rx, rz] of RACKS) { w.keepClear(rx, rz, 2.4); landmarks.spots.racks.push({ x: rx, y: w.terrainAt(rx, rz), z: rz, yaw: 0 }); }
   }
 
   /** The boardwalk to the round pavilion on the lagoon. */
@@ -74,6 +93,8 @@ export class Harbor {
     dressing.place('lagoonDock', LAGOON.x, LAGOON.z, 0, { y: 0, solid: 'mesh', far: 600 });
     const h = this.house, { x, z } = this.at;
     dressing.place('pier', x, z, 0, { y: 0, solid: 'mesh', far: 900 });
+    dressing.place('netLoft', YARD.x, YARD.z, 0, { y: this.yardY, solid: 'mesh', far: 420 });
+    for (const [rx, rz] of RACKS) dressing.place('fishRack', rx, rz, 0, { solid: 'mesh', far: 260 });
     dressing.place('fishHouse', h.x, h.z, 0, { y: h.y, solid: 'mesh', far: 500 });
   }
 }

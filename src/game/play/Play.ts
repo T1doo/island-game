@@ -15,6 +15,7 @@ import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
+import { FishRack } from './FishRack';
 import { Fireworks } from './Fireworks';
 import { Fishing } from './Fishing';
 import { Butterflies } from './Butterflies';
@@ -67,7 +68,7 @@ export class Play {
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
-  readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
+  readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack;
   /** New Year's nights, only there on those days (festival.ts) */
   readonly newYear: NewYear | null;
   readonly stones: Stones; readonly naps: Naps;
@@ -125,6 +126,7 @@ export class Play {
     this.beach = new Beach(ctx, beaches);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
+    this.racks = new FishRack(ctx, spots.racks);
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
@@ -135,6 +137,7 @@ export class Play {
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
+    this.toys.push(this.racks);
     if (this.peak) this.toys.push(this.peak);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);

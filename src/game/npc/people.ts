@@ -160,7 +160,7 @@ export const PEOPLE: Person[] = [
     id: 'qiuyi',
     look: { ...plain, body: 'female', skin: 3, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', covered: true, top: 'Top_Tee', topColor: '#7a94a8', topAccent: '#e8d9bd', topPattern: 'check', bottom: 'Bottom_Pants', bottomColor: '#3c5566', bottomAccent: '#2c404d', swimColor: '#2f5f8f', shoes: 'Shoes_Sandals', shoesColor: '#3f3228' },
     wear: [{ id: 'headscarf', tint: 0xd96a5a }],
-    day: [{ h: 5.8, at: 'pier:stall', do: 'shop' }, { h: 12, at: [252.4, 288.6], yaw: 0.3, do: 'sweep' }, { h: 13, at: 'pier:bench2', do: 'chatSit' }, { h: 14.2, at: 'pier:stall', do: 'shop' }, { h: 17.4, at: [258, 283.4], yaw: -0.6, do: 'sweep' }, { h: 19.6, at: 'pier:bench2', do: 'chatSit' }, { h: 21, at: 'home:shed', do: 'inside' }],
+    day: [{ h: 5.8, at: 'pier:stall', do: 'shop' }, { h: 12, at: [252.4, 288.6], yaw: 0.3, do: 'sweep' }, { h: 13, at: 'pier:bench2', do: 'chatSit' }, { h: 14.2, at: 'pier:stall', do: 'shop' }, { h: 17.4, at: [255.6, 285.2], yaw: -0.6, do: 'sweep' }, { h: 19.6, at: 'pier:bench2', do: 'chatSit' }, { h: 21, at: 'home:shed', do: 'inside' }],
   },
   {
     id: 'doudou', size: 0.7, runs: true,
