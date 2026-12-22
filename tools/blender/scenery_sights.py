@@ -1,6 +1,6 @@
-"""Places worth walking to: the windmill, the tree house with its rope walk and zip line, the wreck on the north
+"""Places worth walking to: the windmill, the wreck on the north
 cove, and the gulls. Part of public/models/play.glb (see build_scenery.py); the moving parts (windmillSails,
-zipHandle, gullWingL/R) are separate models with the origin on their pivot, animated by src/game/play/.
+gullWingL/R) are separate models with the origin on their pivot, animated by src/game/play/.
 """
 import math
 import random
@@ -119,163 +119,6 @@ def windmill(emit):
               lambda u, v: shade(CANVAS, 0.9 + 0.1 * math.sin(v * 31) ** 2), wind=lambda u, v: (0.25 * math.sin(u * math.pi), v * 3.0))
     lathe(frame, [(0.2, -0.16), (0.24, 0.0), (0.16, 0.2), (0.0, 0.26)], 8, IRON, M=rot_x(math.pi / 2))
     out(emit, 'windmillSails', tri_planks=frame, canvas=cloth)
-
-
-# ------------------------------------------------------------------ tree house, rope walk, zip line
-def _deck(planks, cx, cz, hx, hz, top, seed, n=None):
-    rng = random.Random(seed)
-    n = n or max(4, round(hx * 2 / 0.24))
-    for i in range(n):
-        x = cx - hx + (i + 0.5) * 2 * hx / n
-        box(planks, v3(x, top - 0.025 + rng.uniform(-0.004, 0.004), cz), (hx / n - 0.006, 0.025, hz + rng.uniform(-0.03, 0.04)), shade(WARM, rng.uniform(0.8, 1.0)), top_col=shade(WHITE, rng.uniform(0.82, 1.0)))
-
-
-def _rail(planks, solid, a, b, top, posts=3, h=1.0):
-    """Railing from a to b ((x, z)) on a deck whose top is at `top`: posts, a hand rail, rope netting."""
-    (ax, az), (bx, bz) = a, b
-    for i in range(posts):
-        t = i / (posts - 1)
-        post(planks, ax + (bx - ax) * t, az + (bz - az) * t, top - 0.2, top + h, 0.045, DARK, 6)
-    cylinder(planks, v3(ax, top + h - 0.03, az), v3(bx, top + h - 0.03, bz), 0.04, 0.04, 6, shade(WARM, 0.8))
-    for y in (0.35, 0.65):
-        rope(solid, v3(ax, top + y, az), v3(bx, top + y, bz), 0.04, 0.012, 6, 4)
-    n = max(3, int(math.hypot(bx - ax, bz - az) / 0.3))
-    for i in range(1, n):
-        t = i / n
-        cylinder(solid, v3(ax + (bx - ax) * t, top + 0.04, az + (bz - az) * t), v3(ax + (bx - ax) * t, top + h - 0.06, az + (bz - az) * t), 0.007, 0.007, 3, ROPE, cap=False)
-
-
-def tree_house(emit):
-    """`treeHouse`: a hut on stilts among the tree tops. Deck 4.8 m square, top at y = 6; ladder on the +Z side
-    (foot at z = 2.95, head at the deck edge z = 2.4); the rope walk leaves from the middle of the +X side; the
-    hut stands on the back half. `treeDeck`: the smaller look-out the walk leads to, 3.2 m square, top at y = 6,
-    walk arriving on its -X side, zip line leaving from a mast on its +X side (cable tied at (1.45, 8.4, 0)).
-    `ropeWalk`: 1 m of plank walk between two ropes, along +X from the origin (the game lays 9 of them, sagging).
-    `zipPost`: the landing post, cable tied at y = 2.6. `zipHandle`: the trolley and bar (origin on the cable).
-    `cable`: 1 m of cable along +Z (the game stretches it)."""
-    planks, solid, thatch, glow, cloth = MB(), MB(), MB(), MB(), MB()
-    H, D = 6.0, 2.4
-    # stilts leaning in a little, cross braced
-    feet = [(-2.1, -2.1), (2.1, -2.1), (-2.1, 2.1), (2.1, 2.1), (0.0, -2.2), (0.0, 2.2)]
-    for (x, z) in feet:
-        cylinder(planks, v3(x * 1.12, -1.2, z * 1.12), v3(x, H - 0.1, z), 0.13, 0.1, 7, DARK)
-    for (a, b) in ((0, 1), (2, 3), (0, 2), (1, 3)):
-        (ax, az), (bx, bz) = feet[a], feet[b]
-        cylinder(planks, v3(ax * 1.09, 0.9, az * 1.09), v3(bx * 1.01, 5.2, bz * 1.01), 0.05, 0.045, 5, shade(WARM, 0.7))
-        cylinder(planks, v3(bx * 1.09, 0.9, bz * 1.09), v3(ax * 1.01, 5.2, az * 1.01), 0.05, 0.045, 5, shade(WARM, 0.7))
-        cylinder(planks, v3(ax * 1.04, 3.1, az * 1.04), v3(bx * 1.04, 3.1, bz * 1.04), 0.055, 0.055, 5, DARK)
-    for z in (-2.1, -0.7, 0.7, 2.1):
-        box(planks, v3(0, H - 0.13, z), (D + 0.1, 0.08, 0.07), DARK)
-    _deck(planks, 0, 0, D, D, H, 3)
-    # railings: gaps for the ladder (+Z, middle) and the rope walk (+X, middle)
-    _rail(planks, solid, (-D + 0.08, D - 0.08), (-0.55, D - 0.08), H)
-    _rail(planks, solid, (0.55, D - 0.08), (D - 0.08, D - 0.08), H)
-    _rail(planks, solid, (D - 0.08, D - 0.08), (D - 0.08, 0.6), H)
-    _rail(planks, solid, (D - 0.08, -0.6), (D - 0.08, -0.1), H, posts=2)
-    _rail(planks, solid, (-D + 0.08, D - 0.08), (-D + 0.08, -0.1), H, posts=4)
-    # ladder
-    for sx in (-1, 1):
-        cylinder(planks, v3(sx * 0.3, -0.3, 2.98), v3(sx * 0.3, H + 1.05, 2.42), 0.04, 0.035, 6, DARK)
-    for k in range(17):
-        t = (k + 1) / 18.5
-        cylinder(planks, v3(-0.3, t * (H + 0.6), 2.98 - 0.56 * t * (H + 0.6) / (H + 1.35)), v3(0.3, t * (H + 0.6), 2.98 - 0.56 * t * (H + 0.6) / (H + 1.35)), 0.022, 0.022, 5, shade(WARM, 0.85))
-    # the hut on the back half: board walls with a window, thatched roof with deep eaves
-    wall_h = 1.95
-    from skit import boards
-    boards(planks, (-2.2, -2.25), (2.2, -2.25), H, H + wall_h, 16, shade(WARM, 0.92), seed=2, skip=lambda i: False)
-    boards(planks, (-2.25, -2.25), (-2.25, -0.2), H, H + wall_h, 8, shade(WARM, 0.88), seed=3, skip=lambda i: i in (3, 4))
-    boards(planks, (2.25, -2.25), (2.25, -0.2), H, H + wall_h, 8, shade(WARM, 0.88), seed=4, skip=lambda i: i in (3, 4))
-    for sx in (-1, 1):
-        box(planks, v3(sx * 2.25, H + 0.45, -1.1), (0.03, 0.45, 0.27), shade(WARM, 0.85))            # under the side windows
-        box(planks, v3(sx * 2.25, H + 1.78, -1.1), (0.03, 0.17, 0.27), shade(WARM, 0.85))
-        post(planks, sx * 2.2, -0.2, H, H + wall_h + 0.1, 0.06, DARK, 6)
-    box(planks, v3(0, H + wall_h + 0.04, -0.2), (2.3, 0.06, 0.06), DARK)
-    ridge = H + wall_h + 1.25
-    for sz in (-1, 1):
-        ang = math.atan2(1.25, 1.45)
-        down, nrm = v3(0, -math.sin(ang), sz * math.cos(ang)), v3(0, math.cos(ang), sz * math.sin(ang))
-        bundles(thatch, random.Random(50 + sz), v3(0, ridge - 0.02, -1.22), v3(1, 0, 0), down, nrm, 2.02, 6, lambda s: 2.78, thick=0.1)
-        box(thatch, v3(0, H + wall_h + 0.47, -1.22 + sz * 0.8), (2.65, 0.035, 1.0), shade(WHITE, 0.55), M=rot_x(sz * ang))
-    tube(thatch, [v3(-2.86 + 5.72 * k / 14, ridge + 0.07 + 0.014 * (k % 2), -1.22) for k in range(15)], [0.12 + 0.012 * (k % 2) for k in range(15)], 11, [shade(WHITE, 0.82 + 0.06 * (k % 2)) for k in range(15)], [(0, 0)] * 15)
-    for k in range(6):
-        bind(solid, v3(-2.4 + 0.96 * k, ridge + 0.075, -1.22), (1, 0, 0), 0.128, 3, 0.012)
-    for sx in (-1, 1):                                                        # gable ends
-        n = v3(sx, 0, 0)
-        ids = [planks.add(v3(sx * 2.25, H + wall_h, -2.25), n, shade(WARM, 0.8)), planks.add(v3(sx * 2.25, H + wall_h, -0.2), n, shade(WARM, 0.8)), planks.add(v3(sx * 2.25, ridge - 0.1, -1.22), n, shade(WARM, 0.9))]
-        planks.tri(ids[0], ids[2], ids[1]) if sx > 0 else planks.tri(ids[0], ids[1], ids[2])
-    # inside: a bench along the back wall (seat at H + 0.45), a rug, a lantern under the ridge
-    box(planks, v3(0, H + 0.42, -1.9), (1.2, 0.03, 0.24), WARM, top_col=WHITE)
-    for sx in (-1, 1):
-        box(planks, v3(sx * 1.0, H + 0.2, -1.9), (0.04, 0.2, 0.2), DARK)
-    sheet(cloth, lambda u, v: v3(-0.9 + 1.8 * u, H + 0.012, -1.45 + 1.1 * v), 6, 4, lambda u, v: hexc('#b5483b') if (int(u * 6) + int(v * 4)) % 2 == 0 else hexc('#e8d9b0'), flat=True)
-    cylinder(solid, v3(0, ridge - 0.1, -0.9), v3(0, ridge - 0.55, -0.9), 0.006, 0.006, 3, IRON)
-    lathe(solid, [(0.11, 0.1), (0.03, 0.17)], 6, IRON, at=(0, ridge - 0.72, -0.9), cap=True)
-    lathe(glow, [(0.05, -0.12), (0.085, -0.05), (0.085, 0.06), (0.05, 0.12)], 6, hexc('#ffe2a0'), at=(0, ridge - 0.72, -0.9), cap=True)
-    # things on the deck: a crate, a coil of rope, a flag on a pole at the corner
-    box(planks, v3(-1.7, H + 0.22, 1.5), (0.26, 0.22, 0.26), shade(WARM, 0.9), M=rot_y(0.3))
-    torus(solid, (1.6, H + 0.05, 1.6), 0.2, 0.045, ROPE, 10, 5)
-    torus(solid, (1.6, H + 0.12, 1.6), 0.17, 0.04, shade(ROPE, 0.9), 10, 5)
-    post(planks, -D + 0.08, D - 0.08, H + 1.0, H + 3.3, 0.03, DARK, 5)
-    flag = MB()
-    sheet(flag, lambda u, v: v3(-D + 0.1 + 0.85 * u, H + 3.25 - 0.5 * v - 0.12 * u * (1 - 2 * abs(v - 0.5)), D - 0.08 + 0.04 * math.sin(u * 5)), 5, 2, RED, wind=lambda u, v: (0.5 * u, u * 3.0))
-    out(emit, 'treeHouse', tri_planks=planks, solid=solid, tri_thatch=thatch, glow=glow, cloth=cloth, canvas=flag)
-
-    # ---- the look-out at the far end of the rope walk
-    planks, solid = MB(), MB()
-    d = 1.6
-    for (x, z) in ((-1.4, -1.4), (1.4, -1.4), (-1.4, 1.4), (1.4, 1.4)):
-        cylinder(planks, v3(x * 1.18, -1.2, z * 1.18), v3(x, H - 0.1, z), 0.12, 0.095, 7, DARK)
-    for (ax, az, bx, bz) in ((-1.4, -1.4, 1.4, -1.4), (-1.4, 1.4, 1.4, 1.4), (-1.4, -1.4, -1.4, 1.4), (1.4, -1.4, 1.4, 1.4)):
-        cylinder(planks, v3(ax * 1.14, 1.0, az * 1.14), v3(bx * 1.02, 5.2, bz * 1.02), 0.045, 0.04, 5, shade(WARM, 0.7))
-        cylinder(planks, v3(bx * 1.14, 1.0, bz * 1.14), v3(ax * 1.02, 5.2, az * 1.02), 0.045, 0.04, 5, shade(WARM, 0.7))
-    for z in (-1.4, 0, 1.4):
-        box(planks, v3(0, H - 0.13, z), (d + 0.1, 0.08, 0.06), DARK)
-    _deck(planks, 0, 0, d, d, H, 7)
-    _rail(planks, solid, (-d + 0.08, -d + 0.08), (d - 0.08, -d + 0.08), H)
-    _rail(planks, solid, (-d + 0.08, d - 0.08), (d - 0.08, d - 0.08), H)
-    _rail(planks, solid, (-d + 0.08, -d + 0.08), (-d + 0.08, -0.6), H, posts=2)
-    _rail(planks, solid, (-d + 0.08, 0.6), (-d + 0.08, d - 0.08), H, posts=2)
-    _rail(planks, solid, (d - 0.08, -d + 0.08), (d - 0.08, -0.55), H, posts=2)
-    _rail(planks, solid, (d - 0.08, 0.55), (d - 0.08, d - 0.08), H, posts=2)
-    # the zip line's mast, braced back to the deck
-    cylinder(planks, v3(1.45, H - 0.2, 0.55), v3(1.45, H + 2.6, 0.0), 0.06, 0.05, 6, DARK)
-    cylinder(planks, v3(1.45, H - 0.2, -0.55), v3(1.45, H + 2.6, 0.0), 0.06, 0.05, 6, DARK)
-    cylinder(planks, v3(1.45, H + 1.5, 0.26), v3(1.45, H + 1.5, -0.26), 0.035, 0.035, 5, shade(WARM, 0.8))
-    lashing(solid, v3(1.45, H + 2.5, 0), 0.08, ROPE, 0.14)
-    torus(solid, (1.45, H + 2.4, 0), 0.07, 0.014, IRON, 8, 4, M=rot_x(math.pi / 2))
-    cylinder(planks, v3(-0.2, H + 2.2, -1.2), v3(1.4, H + 2.45, -0.05), 0.012, 0.012, 3, ROPE)
-    out(emit, 'treeDeck', tri_planks=planks, solid=solid)
-
-    # ---- one metre of rope walk along +X: three boards between two foot ropes, hand ropes with droppers
-    planks, solid = MB(), MB()
-    for i in range(4):
-        box(planks, v3(0.125 + i * 0.25, -0.022, 0), (0.105, 0.022, 0.46), shade(WARM, 0.82 + 0.06 * (i % 3)), top_col=shade(WHITE, 0.86 + 0.05 * (i % 2)))
-    for sz in (-1, 1):
-        cylinder(solid, v3(0, -0.05, sz * 0.4), v3(1, -0.05, sz * 0.4), 0.02, 0.02, 5, ROPE, cap=False)
-        cylinder(solid, v3(0, 0.95, sz * 0.52), v3(1, 0.95, sz * 0.52), 0.018, 0.018, 5, shade(ROPE, 0.95), cap=False)
-        for x in (0.25, 0.75):
-            cylinder(solid, v3(x, -0.04, sz * 0.42), v3(x, 0.95, sz * 0.52), 0.008, 0.008, 3, ROPE, cap=False)
-        cylinder(solid, v3(0.25, 0.5, sz * 0.47), v3(0.75, 0.5, sz * 0.47), 0.007, 0.007, 3, ROPE, cap=False)
-    out(emit, 'ropeWalk', tri_planks=planks, solid=solid)
-
-    # ---- zip line: landing post, trolley, and a metre of cable
-    planks, solid = MB(), MB()
-    post(planks, 0, 0, -0.8, 2.8, 0.1, DARK, 7, 0.08)
-    cylinder(planks, v3(0, 1.9, 0), v3(0, -0.2, -1.5), 0.05, 0.045, 5, shade(WARM, 0.7))
-    lashing(solid, v3(0, 2.6, 0), 0.1, ROPE, 0.16)
-    torus(solid, (0, 2.6, 0.12), 0.07, 0.014, IRON, 8, 4, M=rot_x(math.pi / 2))
-    box(planks, v3(0, 0.03, 1.6), (0.9, 0.03, 0.9), shade(WARM, 0.85), top_col=WHITE)             # landing mat of boards
-    out(emit, 'zipPost', tri_planks=planks, solid=solid)
-    solid, planks = MB(), MB()
-    for sz in (-1, 1):
-        lathe(solid, [(0.05, -0.014), (0.06, 0.0), (0.05, 0.014)], 8, IRON, at=(0, 0.045, sz * 0.09), M=rot_z(math.pi / 2))
-    box(solid, v3(0, -0.03, 0), (0.012, 0.07, 0.14), IRON)
-    cylinder(solid, v3(0, -0.1, 0), v3(0, -0.42, 0), 0.009, 0.009, 4, ROPE)
-    cylinder(planks, v3(-0.3, -0.44, 0), v3(0.3, -0.44, 0), 0.022, 0.022, 6, WARM)
-    out(emit, 'zipHandle', solid=solid, tri_planks=planks)
-    solid = MB()
-    cylinder(solid, v3(0, 0, 0), v3(0, 0, 1), 0.014, 0.014, 5, hexc('#4a4744'), cap=False)
-    out(emit, 'cable', solid=solid)
 
 
 # ------------------------------------------------------------------ shipwreck
@@ -615,7 +458,6 @@ def gull(emit):
 
 def build_sights(emit):
     windmill(emit)
-    tree_house(emit)
     shipwreck(emit)
     river_bridge(emit)
     water_mill(emit)
