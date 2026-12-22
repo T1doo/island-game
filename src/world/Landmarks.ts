@@ -395,7 +395,8 @@ export class Landmarks {
     for (const s of [-1, 1]) this.bench(x + 1.4, z + s * 3.1, s > 0 ? Math.PI : 0);
     for (const a of [-1, 1]) for (const b of [-1, 1]) this.lamp(x + a * 3.35, z + b * 3.35, Math.atan2(-a, -b), 5);
     for (const e of MAZE_PLAN.ends) if (!PANDAS.includes(e)) this.lamp(e.x - Math.sin(e.yaw) * 0.85, e.z - Math.cos(e.yaw) * 0.85, e.yaw, 4.5);
-    for (const e of PANDAS) for (const m of ['pandaBlock', 'stonePanda']) this.put(m, e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
+    // (the pandas themselves belong to game/play/PandaTea.ts)
+    for (const e of PANDAS) this.put('pandaBlock', e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
     this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
   }
 

@@ -4,6 +4,7 @@ import { MAZE_AT, MAZE_GATES, MAZE_IN, PANDAS, mazeEdge } from '../../world/Maze
 import type { Block } from '../../world/World';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from './kit';
+import { PandaTea } from './PandaTea';
 import { Walkup } from './walkup';
 
 /** The gong stands west in the court and faces east, to the gates. */
@@ -35,7 +36,9 @@ export class BambooMaze implements Toy {
   /** seconds since the player came in by the way in (-1: not on the clock) */
   private run = -1; private inside = false;
 
-  constructor(private ctx: PlayCtx) {
+  readonly tea: PandaTea;
+
+  constructor(private ctx: PlayCtx, today: () => number) {
     const y = this.y = ctx.world.terrainAt(MAZE_AT.x, MAZE_AT.z);
     this.disc = ctx.models.spawn('gongDisc'); this.mallet = ctx.models.spawn('gongMallet');
     this.disc.position.set(GONG.x, y + GONG.beam, GONG.z);
@@ -48,17 +51,23 @@ export class BambooMaze implements Toy {
       }
       this.blocks.push(ctx.world.addBlock({ minX: g.x - 0.17, maxX: g.x + 0.17, minZ: g.z - 1.2, maxZ: g.z + 1.2, y0: y - 1, y1: y + 2.3 }));
     }
+    this.tea = new PandaTea(ctx, this.group, today);
     ctx.group.add(this.group);
     this.walk = new Walkup(ctx.player, (x, z, h) => ctx.world.groundAt(x, z, h));
     this.place(WAY[0][1], WAY[0][2]); this.hang();
   }
 
-  get busy(): boolean { return this.hit >= 0 || this.pat >= 0; }
+  get busy(): boolean { return this.hit >= 0 || this.pat >= 0 || this.tea.busy; }
+
+  overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void { this.tea.overlay(offer, hint); }
 
   offer(player: Player): Offer | null {
     const p = player.pos;
     if (this.busy || this.walk.busy || mazeEdge(p.x, p.z) > 0 || Math.abs(p.y - this.y) > 0.6) return null;
+    const seat = this.tea.offer(player);
+    if (seat) return seat;
     if (Math.hypot(p.x - GONG.x - 0.8, p.z - GONG.z) < 1.5) return { text: '敲铜锣', act: () => this.strike() };
+    if (this.tea.party) return null;
     const k = PANDAS.findIndex((e) => Math.hypot(p.x - e.x, p.z - e.z) < 1.35);
     return k >= 0 ? { text: '摸摸石熊猫', act: () => this.greet(k) } : null;
   }
@@ -108,9 +117,10 @@ export class BambooMaze implements Toy {
 
   update(dt: number): void {
     const cam = this.ctx.camera.position, pl = this.ctx.player, p = pl.pos;
-    const seen = Math.hypot(cam.x - MAZE_AT.x, cam.z - MAZE_AT.z) < FAR;
+    const far = Math.hypot(cam.x - MAZE_AT.x, cam.z - MAZE_AT.z), seen = far < FAR;
     this.group.visible = seen;
     this.walk.update(dt);
+    this.tea.update(dt, far);
     // the clock
     const was = this.inside, edge = mazeEdge(p.x, p.z);
     this.inside = edge < -0.3 && p.y < this.y + 1.2;
@@ -171,6 +181,7 @@ export class BambooMaze implements Toy {
       if (now === had) this.ctx.notify('石熊猫抱着竹子，好像在笑');
       else {
         store.set('maze.pandas', now);
+        if (n === 3) this.tea.found();
         this.ctx.notify(n < 3 ? `找到第 ${n} 只石熊猫，还有 ${3 - n} 只躲在迷宫里` : '三只石熊猫都找到了，你真会找！');
         (n < 3 ? [1.5] : [1, 1.26, 1.5, 2]).forEach((f, i) => setTimeout(() => this.ctx.synth.ding(e.x, this.y + 1, e.z, f, 0.6), i * 140));
       }

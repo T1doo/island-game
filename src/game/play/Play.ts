@@ -170,7 +170,7 @@ export class Play {
     this.flume = new WaterSlide(ctx, LAGOON_SLIDE);
     this.fireflies = new Fireflies(ctx);
     this.wishes = new Wishes(ctx);
-    this.maze = new BambooMaze(ctx);
+    this.maze = new BambooMaze(ctx, host.day);
     this.archery = new Archery(ctx);
     this.pool = new PoolPlay(ctx);
     this.spring = new HotSpring(ctx);

@@ -33,4 +33,6 @@ export const NEWS: News[] = [
   { who: 'doudou', after: 'guest.seen', line: '[想]你的照片里，是不是多了点什么？|[摇]不是我！|[笑]……就算有一次是我吧。' },
   { who: 'shitou', after: 'heads.beat', line: '[想]那排石像，跟着你哼起来了吧？|[笑]最后一尊也冲我眨过一次眼。我没跟人说过。' },
   { who: 'yuer', after: 'door.boots', line: '[想]萤菇谷最高的那朵蘑菇底下，有一扇小门。|[笑]门口还晾着一双靴子，比我的手指头还短！' },
+  { who: 'miduo', after: 'flies.drawn', line: '[想]湖上那些萤火虫会画画，你也看见了？|[笑]一笔都不用改，我可画不出来。' },
+  { who: 'qinghe', after: 'maze.party', line: '[想]我有一套小茶具，昨天夜里不见了，今早又自己回来了。|[笑]洗得干干净净，壶底还沾着一片竹叶。' },
 ];
