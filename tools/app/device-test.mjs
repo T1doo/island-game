@@ -204,8 +204,9 @@ try {
   check('share sheet opens', shared === '{"opened":true}' && /chooser|resolver/i.test(front), shared + ' | ' + front);
   screen('2d-share');
   sh('input keyevent 4');
-  await sleep(2000);
-  check('back in the game after the share sheet', sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').includes(APP));
+  const top = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" || true');
+  for (let i = 0; i < 30 && !top().includes(APP); i++) await sleep(1000);      // a slow emulator takes its time
+  check('back in the game after the share sheet', top().includes(APP), top());
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
   requests.length = 0;
