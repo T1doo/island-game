@@ -1,6 +1,6 @@
 """Paints the name boards and menus of the public buildings: python tools/villa/make_signs.py
 
-Writes public/villa/mat/art21..32.webp (materials sign_* and menu_* in materials.py). The lettering uses
+Writes public/villa/mat/art21..35.webp (materials sign_* and menu_* in materials.py). The lettering uses
 Ma Shan Zheng and LXGW WenKai TC (both SIL OFL 1.1, the fonts of the M atlas), downloaded into a cache folder.
 The dishes on the menus are the ones the game serves: keep them in step with src/game/dining/menus.ts.
 """
@@ -138,6 +138,20 @@ def chart(n, size, seed):
     grain(im.filter(ImageFilter.GaussianBlur(0.6)), n, 4).save(os.path.join(OUT, f'art{n}.webp'), quality=90, method=6)
 
 
+def couplet(n, lines, size, ground, ink, seed):
+    """A pair of upright boards side by side (right one first, as they are read), one character below the other."""
+    w, h = size
+    im = Image.new('RGB', (w, h), ground)
+    d = ImageDraw.Draw(im)
+    for i, line in enumerate(lines):
+        x0, x1 = (w / 2, w) if i == 0 else (0, w / 2)
+        d.rounded_rectangle((x0 + 12, 12, x1 - 12, h - 12), 14, outline=ink, width=4)
+        step = (h - 110) / len(line)
+        for k, c in enumerate(line):
+            centred(d, ((x0 + x1) / 2, 55 + step * (k + 0.5)), c, font('brush', int(step * 0.92)), ink)
+    grain(im.filter(ImageFilter.GaussianBlur(0.6)), seed, 4).save(os.path.join(OUT, f'art{n}.webp'), quality=90, method=6)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sign(21, '望潮餐厅', 'TIDEWATCH  ·  海鲜与炭烤', (1024, 256), (22, 52, 62), GOLD, 1)
@@ -156,6 +170,8 @@ def main():
     sign(30, '浪花吧', None, (768, 208), (24, 104, 118), CREAM, 10)
     menu(31, '浪花吧', '光 脚 也 欢 迎', [('', ['冰镇椰子汁', '芒果冰沙', '椰林飘香', '蓝色泻湖', '热带果盘', '炸薯条'])], (640, 800), (24, 62, 70), 11, '坐到吧台边，按 E 点单')
     chart(32, (1024, 512), 12)
+    sign(34, '林风阁', None, (768, 256), (30, 24, 20), GOLD, 13)
+    couplet(35, ('林深棋响静', '檐阔海风清'), (400, 1000), (30, 24, 20), GOLD, 14)
     print('signs and menus written to', OUT)
 
 
