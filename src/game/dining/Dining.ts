@@ -5,8 +5,8 @@ import { CUES } from '../../player/Character';
 import { TABLE } from '../../player/character/poses';
 import type { Player } from '../../player/Player';
 import type { Villas } from '../../villa/Villas';
-import { buildDish, buildMorsel, type FoodModel } from './food';
-import { ALL_DISHES, MENUS, type Dish } from './menus';
+import { loadDishes, type FoodModel } from './food';
+import { MENUS, type Dish } from './menus';
 
 /** Where the player sits at a table: what is served there, and where the plate and the glass go (world). */
 interface Spot { key: string; menu: string; plate: THREE.Vector3; glass: THREE.Vector3; yaw: number }
@@ -32,6 +32,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
  * Just for the pleasure of it: nothing is counted and nothing costs anything.
  */
 export class Dining {
+  /** Someone ordered: at which table (world position of the plate) in which building. The staff may want to know. */
+  onOrder: (at: THREE.Vector3, building: string, dishes: Dish[]) => void = () => {};
   onSay: (text: string) => void = () => {};
   onSound: (name: string, volume: number, rate: number) => void = () => {};
   /** True while something else owns the screen (the pause menu, the map): the menu card closes. */
@@ -39,7 +41,12 @@ export class Dining {
 
   private root = new THREE.Group();
   private models = new Map<string, FoodModel>();
-  private morsel = buildMorsel();
+  private bite: THREE.Object3D | null = null;
+  private tool: THREE.Object3D | null = null;
+  private loading = false;
+  /** Prepares a freshly loaded model for drawing without a stall (Game.warm). */
+  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  private look = 0;
   private palm = new THREE.Object3D();
   private spot: Spot | null = null;
   private seatAt = new THREE.Vector3(1e9, 0, 0);
@@ -60,19 +67,30 @@ export class Dining {
   private pickFood: Dish | null = null;
   private pickDrink: Dish | null = null;
   private isOpen = false;
+  private turn = new THREE.Euler();
   private tmp = new THREE.Vector3();
   private v1 = new THREE.Vector3();
   private v2 = new THREE.Vector3();
 
   constructor(private player: Player, private villas: Villas, scene: THREE.Object3D) {
-    // every dish is built now and kept in the scene, hidden, so the load-time prewarm compiles its shaders
-    for (const d of ALL_DISHES) { const m = buildDish(d.id); m.group.visible = false; this.models.set(d.id, m); this.root.add(m.group); }
-    this.morsel.visible = false;
-    this.root.add(this.morsel);
     scene.add(this.root);
     this.card = el('div', 'dining');
     this.card.addEventListener('pointerdown', (e) => e.stopPropagation());
     (document.getElementById('hud') ?? document.body).append(this.card);
+  }
+
+  /** Fetch the dishes once someone is near a table, and get them ready while nobody has ordered yet. */
+  private async prepare(): Promise<void> {
+    if (this.loading) return;
+    this.loading = true;
+    try {
+      const models = await loadDishes(), shelf = new THREE.Group();
+      for (const m of models.values()) { shelf.add(m.group); if (m.bite) shelf.add(m.bite); if (m.tool) shelf.add(m.tool); }
+      if (this.warmer) await this.warmer(shelf).catch(() => {});
+      for (const m of models.values()) { m.group.visible = false; if (m.bite) m.bite.visible = false; if (m.tool) m.tool.visible = false; }
+      this.root.add(...shelf.children);
+      this.models = models;
+    } catch { this.loading = false; this.look = -10; }          // no network just now: try again in a while
   }
 
   get menuOpen(): boolean { return this.isOpen; }
@@ -219,6 +237,7 @@ export class Dining {
     this.hadMeal = true;
     let t = 2.2;
     for (const dish of picks) { this.pending.push({ dish, t }); t += 0.9; }
+    this.onOrder(s.plate, s.key.split(':')[0], picks);
     this.onSay(`点好了：${picks.map((d) => d.name).join('、')}，稍等一下`);
     this.onSound('pop', 0.5, 1);
   }
@@ -247,7 +266,7 @@ export class Dining {
     for (const s of [this.food, this.drink]) if (s) s.model.group.visible = false;
     this.food = this.drink = null;
     this.pending = [];
-    this.morsel.visible = false;
+    this.dropBite();
     this.act = null;
     this.turns = 0;
     this.finished = 0;
@@ -269,6 +288,9 @@ export class Dining {
     this.palm.position.set(-0.04 * k, 0.095 * k, 0);
   }
 
+  private dropBite(): void { for (const o of [this.bite, this.tool]) if (o) o.visible = false; this.bite = this.tool = null; }
+  private putDown(s: Served): void { s.model.held?.position.set(0, 0, 0); s.model.held?.rotation.set(0, 0, 0); }
+
   private cue(name: string, at: number, fn: () => void): void {
     const a = this.act!;
     if (a.t >= at && !a.fired.has(name)) { a.fired.add(name); fn(); }
@@ -283,37 +305,43 @@ export class Dining {
       this.cue('take', c.take, () => {
         const gone = Math.ceil(m.portions.length * (s.dish.serves - s.left + 1) / s.dish.serves);
         m.portions.forEach((p, i) => { p.visible = i >= gone; });
-        (this.morsel.material as THREE.MeshStandardMaterial).color.setHex(m.morsel);
-        this.morsel.visible = true;
+        this.bite = m.bite; this.tool = m.tool;
+        if (this.bite) this.bite.visible = true;
+        if (this.tool) this.tool.visible = true;
       });
-      this.cue('bite', c.bite, () => { this.morsel.visible = false; this.onSound('munch', 0.55, 1); });
+      this.cue('bite', c.bite, () => { if (this.bite) this.bite.visible = false; this.onSound('munch', 0.55, 1); });
       this.cue('chew1', c.chew1, () => this.onSound('munch', 0.3, 1.15));
       this.cue('chew2', c.chew2, () => this.onSound('munch', 0.25, 1.25));
-      if (this.morsel.visible) this.morsel.position.copy(hand);
+      if (this.bite) {          // the empty fork goes back down with the hand
+        // picked up with the points down, then levelled at the mouth on the way
+        const yaw = this.player.yaw, k = ease((a.t - c.take - 0.08) / (c.bite - c.take - 0.2)) * (1 - ease((a.t - c.back + 0.25) / 0.5));
+        this.bite.position.copy(hand);
+        this.bite.quaternion.setFromEuler(this.turn.set(1.05 - 1.3 * k, yaw + Math.PI * k + (k > 0 ? 0.5 * Math.sin(Math.PI * k) : 0), 0, 'YXZ'));
+        if (this.tool) { this.tool.position.copy(hand); this.tool.quaternion.copy(this.bite.quaternion); }
+      }
     } else {
-      const c = CUES.chairSip.at, g = m.group;
+      const c = CUES.chairSip.at, g = m.held ?? m.group;
       // the glass leaves the table with the hand, tips at the lips, and is set down where it stood
       const held = ease((a.t - c.grab) / 0.12) * (1 - ease((a.t - c.down) / 0.14));
       if (held > 0) {
         const fx = Math.sin(this.player.yaw), fz = Math.cos(this.player.yaw);
         const tip = ease((a.t - c.lips + 0.1) / (c.tipped - c.lips + 0.1)) * (1 - ease((a.t - c.lowered + 0.3) / 0.3));
         // the palm holds the glass by its side: the glass stands a little to the body's left of the marker
-        const grip = this.v2.set(hand.x + fz * 0.035, hand.y - m.grip - 0.01 + tip * 0.02, hand.z - fx * 0.035);
-        g.position.lerpVectors(s.home, grip, held);
-        g.rotation.set(0, this.player.yaw + Math.PI, 0);
-        g.rotateX(tip * 0.95 * held);            // the far side is the model's front: tipping lowers the rim towards the mouth
-        // tipping turns the glass about its foot: bring the gripped point back under the hand
+        const grip = this.v2.set(hand.x + fz * 0.035, hand.y + tip * 0.02 - 0.01, hand.z - fx * 0.035);
+        m.group.worldToLocal(grip);
+        g.rotation.set(tip * 0.95 * held, 0, 0);            // the far side is the model's front: tipping lowers the rim towards the mouth
+        // tipping turns the glass about its foot: keep the gripped point under the hand
         const lift = this.tmp.set(0, m.grip, 0).applyQuaternion(g.quaternion);
-        g.position.x -= lift.x * held; g.position.z -= lift.z * held; g.position.y += (m.grip - lift.y) * held;
-      } else { g.position.copy(s.home); g.rotation.set(0, this.player.yaw + Math.PI, 0); }
+        g.position.copy(grip.sub(lift)).multiplyScalar(held);
+      } else { g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); }
       this.cue('tipped', c.tipped, () => { m.level?.((s.left - 1) / s.dish.serves); this.onSound('gulp', 0.5, 1); });
     }
     const length = a.kind === 'eat' ? CUES.chairEat.length : CUES.chairSip.length;
     if (a.t >= length) {
       s.left--;
       this.act = null;
-      this.morsel.visible = false;
-      if (a.kind === 'sip') { m.group.position.copy(s.home); m.group.rotation.set(0, this.player.yaw + Math.PI, 0); }
+      this.dropBite();
+      this.putDown(s);
       this.player.poseSwap('chairTable');
       if (s.left <= 0) {
         this.onSay(s.dish.done);
@@ -324,6 +352,11 @@ export class Dining {
 
   update(dt: number, input: Input | null): void {
     const p = this.player, posing = p.posing;
+    this.look += dt;
+    if (!this.loading && this.look > 0.5) {
+      this.look = 0;
+      if (this.villas.villas.some((v) => v.ready && v.data?.tables?.length && Math.abs(p.pos.x - v.site.x) < 45 && Math.abs(p.pos.z - v.site.z) < 45)) void this.prepare();
+    }
     const seated = posing !== null && SEATED.has(posing);
     if (!seated) {
       if (this.spot) {                      // stood up
@@ -331,9 +364,8 @@ export class Dining {
         this.seatAt.set(1e9, 0, 0);
         this.closeMenu();
         if (this.act) {
-          const s = this.act.s;
-          if (this.act.kind === 'sip') { s.model.group.position.copy(s.home); s.model.group.rotation.x = 0; s.model.group.rotation.z = 0; }
-          this.act = null; this.morsel.visible = false;
+          this.putDown(this.act.s);
+          this.act = null; this.dropBite();
         }
         this.pending = [];
         this.hadMeal = false;
@@ -362,7 +394,7 @@ export class Dining {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const q = this.pending[i];
       q.t -= dt;
-      if (q.t <= 0) { this.pending.splice(i, 1); this.serve(q.dish); }
+      if (q.t <= 0 && this.models.size) { this.pending.splice(i, 1); this.serve(q.dish); }
     }
     for (const s of [this.food, this.drink]) {
       if (!s) continue;

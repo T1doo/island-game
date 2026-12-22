@@ -196,7 +196,12 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         }` : ''}
       }`);
     if (foliage) {
-      if (!textured) fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP);
+      if (!textured) {
+        fs = fs.replace('#include <normal_fragment_begin>', NO_FLIP)
+          // multisampling shades thin leaves at points just outside them, where the painted colour runs far past its
+          // range: far trees glittered, and showed black dots through window glass
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = clamp( diffuseColor.rgb, 0.0, 1.0 );');
+      }
       fs = fs
         // light glowing through leaves when looking towards the sun
         .replace('#include <opaque_fragment>', /* glsl */ `

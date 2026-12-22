@@ -17,6 +17,8 @@ export interface VillaSite {
   pits: number[][];
   /** more ground kept free of trees and bushes (an open view from the terrace), local [x0, z0, x1, z1] */
   clear?: number[][];
+  /** how bright the lamps are compared with how they were baked (default 1) */
+  lamp?: number;
 }
 
 export const VILLAS: VillaSite[] = [

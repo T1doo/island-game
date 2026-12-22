@@ -1,6 +1,7 @@
 /**
  * What the island's restaurant, café and bars serve. The painted menu boards (tools/villa/make_signs.py) list the same
- * dishes: change both together. `model` picks the dish's model in food.ts.
+ * dishes: change both together. The id names the dish's model in
+ * tools/villa/dishes.py.
  */
 export type DishKind = 'food' | 'drink';
 
@@ -75,10 +76,3 @@ export const MENUS: Record<string, Menu> = {
     ],
   },
 };
-
-/** Every dish once, for building the models up front. */
-export const ALL_DISHES: Dish[] = (() => {
-  const seen = new Map<string, Dish>();
-  for (const m of Object.values(MENUS)) for (const s of m.sections) for (const d of s.dishes) seen.set(d.id, d);
-  return [...seen.values()];
-})();

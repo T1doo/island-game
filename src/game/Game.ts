@@ -249,6 +249,7 @@ export class Game {
     this.villas.warmer = (o) => this.warm(o);
     // ordering and eating at the tables of the restaurant, the café and the bars
     this.dining = new Dining(this.player, this.villas, this.scene);
+    this.dining.warmer = (o) => this.warm(o);
     this.dining.attach(this.interact);
     this.dining.blocked = () => this.menu.isOpen || this.atlas.isOpen;
 

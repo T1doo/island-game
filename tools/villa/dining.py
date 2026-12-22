@@ -180,15 +180,25 @@ def _setting(k, x, z, yaw, chop=True):
     """One place: a charger plate (the game sets the dish that is served on it), a folded napkin on the left with
     the fork or the chopsticks on the right. The sitter is on the +z side, looking towards -z."""
     with k.push(x, 0, z, yaw=yaw):
-        k.lathe([(0.115, 0.004), (0.125, 0.012), (0.07, 0.005), (0, 0.005)], 'ceramic', seg=10, close=False)
-        k.box(-0.215, 0, -0.085, -0.145, 0.01, 0.085, 'linen_white', flat=True)
+        k.lathe([(0.082, 0), (0.121, 0.0095), (0.1265, 0.0128), (0.1235, 0.0132)], 'stoneware', seg=28, close=False)
+        k.lathe([(0.1235, 0.0132), (0.113, 0.0098), (0.088, 0.0062), (0.080, 0.0042), (0, 0.0042)], 'stoneware', seg=28, close=False)
+        # the napkin: two folds, the upper one a little narrower
+        k.box(-0.217, 0, -0.088, -0.143, 0.005, 0.088, 'sand_fabric', flat=True)
+        k.box(-0.214, 0.005, -0.086, -0.146, 0.0095, 0.085, 'sand_fabric', flat=True)
         if chop:
             k.box(0.15, 0, -0.1, 0.2, 0.012, -0.08, 'ceramic', flat=True)
             for dx in (0.165, 0.182):
                 k.box(dx - 0.003, 0.008, -0.11, dx + 0.003, 0.014, 0.1, 'walnut', flat=True)
         else:
-            k.box(-0.188, 0.01, -0.08, -0.172, 0.014, 0.08, 'brass', flat=True)
-            k.box(0.15, 0.002, -0.08, 0.165, 0.006, 0.09, 'brass', flat=True)
+            # fork: handle, neck, head and tines
+            k.box(-0.1845, 0.0095, 0.012, -0.1755, 0.0125, 0.082, 'brass', flat=True)
+            k.box(-0.1820, 0.0100, -0.030, -0.1780, 0.0125, 0.012, 'brass', flat=True)
+            k.box(-0.1895, 0.0095, -0.054, -0.1705, 0.0118, -0.030, 'brass', flat=True)
+            for i in range(4):
+                k.box(-0.1895 + i * 0.0053, 0.0098, -0.084, -0.1864 + i * 0.0053, 0.0116, -0.054, 'brass', flat=True)
+            # knife: handle and blade
+            k.box(0.1530, 0, 0.010, 0.1625, 0.0048, 0.092, 'brass', flat=True)
+            k.box(0.1515, 0.0012, -0.086, 0.1645, 0.0030, 0.010, 'brass', flat=True)
 
 
 @item('setting2')

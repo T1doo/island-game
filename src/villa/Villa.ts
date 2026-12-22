@@ -25,9 +25,11 @@ export interface VillaData {
   switches?: { p: number[] }[];
   /** tables one can eat at: [x0, z0, x1, z1, height of the top, menu, 1 if the top is round] (see src/game/dining) */
   tables?: (number | string)[][];
+  /** where people who work here stand (local spot on the floor, facing), and a round they can walk [x, z] without bumping into anything */
+  staff?: { role: string; at: number[]; r: number; path?: number[][] }[];
 }
 
-export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; open: boolean; t: number; home: THREE.Vector3 }
+export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; /** the leaf where it stands when open, so nobody walks through it */ leaf?: Block | null; open: boolean; t: number; home: THREE.Vector3 }
 
 /** One part of a furniture-kit model. */
 export interface KitPart { geometry: THREE.BufferGeometry; material: string }
@@ -154,6 +156,7 @@ export class Villa {
       if (dd) {
         const door: Door = { data: dd, node: null, block, open: false, t: 0, home: new THREE.Vector3() };
         this.doors.push(door);
+        door.leaf = this.openLeaf(dd);
         this.doorBoxOf.set(b, door);
       }
       if (b[6] & 1) this.camBoxes.push(b);
@@ -438,7 +441,22 @@ export class Villa {
 
   toggleDoor(door: Door): void {
     door.open = !door.open;
-    if (door.block) door.block.off = door.open;
+    if (door.open && door.block) door.block.off = true;
+    if (!door.open && door.leaf) door.leaf.off = true;
+  }
+
+  /** Collision for a swing door standing open: a slab along the leaf, on the side away from the doorway. */
+  private openLeaf(d: DoorData): Block | null {
+    const h = d.hinge;
+    if (!h || d.type !== 'swing' || !d.open || !this.world) return null;
+    // the leaf turns about its hinge; close enough to a right angle to be a box along one axis
+    const ox = 2 * (d.at[0] - h[0]), oz = 2 * (d.at[1] - h[1]), c = Math.cos(d.open), n = Math.sin(d.open);
+    const ex = h[0] + ox * c + oz * n, ez = h[1] - ox * n + oz * c, w = Math.max(Math.hypot(ox, oz), 0.01);
+    const bx = -ox / w, bz = -oz / w, back = 0.25;          // away from the doorway: the way stays as wide as it looks
+    const xs = [h[0], ex, h[0] + bx * back, h[0] - bx * 0.05], zs = [h[1], ez, h[1] + bz * back, h[1] - bz * 0.05];
+    const block = this.worldBox([Math.min(...xs), d.y, Math.min(...zs), Math.max(...xs), d.y + 2, Math.max(...zs), 0]);
+    block.off = true;
+    return this.world.addBlock(block);
   }
 
   /** Lamp level 0..1 for the hour of day (or the player's choice at a switch). */
@@ -453,11 +471,12 @@ export class Villa {
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
     const night = hour < 6.2 || hour > 17.9;
     if (night !== this.wasNight) { this.wasNight = night; this.lampsWanted = null; }      // dusk and dawn undo what was set at a switch
-    let want = night ? 1 : 0;
-    if (this.lampsWanted != null) want = this.lampsWanted ? 1 : 0;
+    const full = this.site.lamp ?? 1;
+    let want = night ? full : 0;
+    if (this.lampsWanted != null) want = this.lampsWanted ? full : 0;
     else if (!night && near && this.data?.indoor) {
       const l = this.local(player, this.tmp);
-      if (this.indoors(l)) want = 0.6;
+      if (this.indoors(l)) want = Math.min(0.6, full);
     }
     const u = this.light.uniforms.uLampOn;
     u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
@@ -465,6 +484,9 @@ export class Villa {
     this.updateTv(player);
     for (const d of this.doors) {
       const target = d.open ? 1 : 0;
+      // the leaf becomes solid where it comes to rest, once nobody is standing there
+      const rest = d.open ? d.leaf : d.block;
+      if (rest?.off && !(player.x > rest.minX - 0.32 && player.x < rest.maxX + 0.32 && player.z > rest.minZ - 0.32 && player.z < rest.maxZ + 0.32 && player.y < rest.y1 && player.y > rest.y0 - 1.7)) rest.off = false;
       if (d.t === target || !d.node) continue;
       d.t = THREE.MathUtils.clamp(d.t + Math.sign(target - d.t) * dt * 1.6, 0, 1);
       const e = d.t * d.t * (3 - 2 * d.t);

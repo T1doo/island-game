@@ -104,6 +104,21 @@ def furnish(v):
     lounge(R)
     terraces(R)
     roof(R, v)
+    staff(R)
+
+
+def staff(R):
+    """Where people who work here stand (role, spot on the floor, facing as in `P`) and the round a waiter can walk."""
+    def post(role, x, y, z, yaw, path=None):
+        d = dict(role=role, at=[x, y, z], r=round(math.radians(yaw), 4))
+        if path:
+            d['path'] = [list(p) for p in path]
+        R.v.col.extra.setdefault('staff', []).append(d)
+    post('host', -1.5, 0, -6.2, 180)
+    post('bartender', -10.7, 0, -8.85, 0)
+    post('cook', 10.3, 0, -8.5, 180)
+    # from the host stand down the middle of the hall, between the two rows under the atrium, and back the same way
+    post('waiter', 0.2, 0, -3.0, 0, ((0.2, -3.0), (0.2, 0.3), (0.2, 4.0), (-3.4, 4.0), (-6.5, 4.0), (-10.2, 4.0), (-10.2, 0.4)))
 
 
 # ====================================================================== ground floor
@@ -331,7 +346,7 @@ def private_rooms(R):
     R.spots((9.0, 14.2), (1.0, 6.2), C1, 'downlight_soft')
     P('switch', 7 + WALL, y + 1.2, 2.8, 90)
     # sea balcony
-    for x in (2.2, 5.0, 9.4, 13.4):
+    for x in (6.45, 8.65, 14.5):          # against the piers: the way out of each glass door stays free
         P('bistro_table', x, y, 9.3, o=1)
         P('terrace_chair', x - 0.62, y, 9.3, 90, o=1)
         P('terrace_chair', x + 0.62, y, 9.3, -90, o=1)

@@ -89,6 +89,7 @@ MATS = {
     'sign_bar': dict(color=(1, 1, 1), rough=0.7, art=25),
     'menu_rest': dict(color=(1, 1, 1), rough=0.85, art=26),
     'menu_cafe': dict(color=(1, 1, 1), rough=0.85, art=27),
+    'stoneware': dict(color=(0.62, 0.59, 0.53), rough=0.3),
     'menu_bar': dict(color=(1, 1, 1), rough=0.85, art=28),
 }
 
