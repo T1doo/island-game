@@ -62,16 +62,22 @@ const REWRITE: [RegExp, string][] = [
   [/空格 摇铃/g, '点「摇铃」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
   [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下等浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 按住「蹲下」等浪管 · 「跳跃」后左右推转体'],
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
-  [/A D 转体/g, '摇杆左右推转体'], [/A D 转向/g, '摇杆左右转向'], [/A D 是转弯/g, '摇杆左右是转弯'],
   [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
   [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
+  [/W S 油门 · A D 转向 · 空格 手刹 · Shift 加速 · Q 喇叭 · L 车灯/g, '摇杆开车 · 按住「手刹」漂移 · 点「加速」跑得更快'],
+  [/空格 上升 · C 下降 · W S 前后 · A D 转向 · Shift 加速 · L 灯/g, '按住「上升」「下降」 · 摇杆前后飞、左右转 · 点「加速」'],
+  [/W S 油门 · A D 转向 · Shift 加速 · Q 汽笛 · L 灯/g, '摇杆开船 · 点「加速」跑得更快'],
+  [/转起来以后按住空格起飞/g, '转起来以后按住「上升」起飞'], [/按住空格起飞 · E 下飞机/g, '按住「上升」起飞 · 点互动键下飞机'],
   [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
+  [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
+  // from here on single phrases: they must come after the whole sentences above, which contain them
+  [/A D 转体/g, '摇杆左右推转体'], [/A D 转向/g, '摇杆左右转向'], [/A D 是转弯/g, '摇杆左右是转弯'],
   [/W S 上下/g, '摇杆上下'], [/A D 绕/g, '左右推绕'], [/W A S D 移动/g, '摇杆移动'], [/W A S D/g, '摇杆'],
   [/空格 ?/g, '点「跳」'], [/按移动键/g, '推摇杆'], [/松开 C /g, '松开「潜」'], [/按住 C /g, '按住「潜」'],
   [/Shift ?/g, '点「跑」'], [/按 [0-9] /g, '点「动作」'], [/按 E /g, '点互动键'], [/鼠标/g, '滑动屏幕'], [/滚轮/g, '双指捏合'],
@@ -157,10 +163,10 @@ export class TouchControls {
     const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
-      label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
-      code: () => (st() === 'swim' ? 'KeyC' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || ride() === 'balloon' ? 'hold' : 'tap'),
+      label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
+      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');

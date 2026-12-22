@@ -55,6 +55,9 @@ export class Atlas {
   isOpen = false;
   /** Set by the game: the chests that should be on the map right now. Read every time the map is drawn. */
   chestSource: (() => AtlasChest[]) | null = null;
+  /** Set by the game: things that move about (cars, helicopters, boats), read a few times a second. */
+  vehicleSource: (() => Omit<AtlasSite, 'rank'>[]) | null = null;
+  private vehicles: AtlasSite[] = [];
   onOpen: () => void = () => {};
   onClose: () => void = () => {};
 
@@ -420,6 +423,14 @@ export class Atlas {
         this.dirty = true; this.legendBuilt = '';
       }
       if (this.chestSource) this.refreshChests();
+      if (this.vehicleSource) {
+        const list = this.vehicleSource();
+        if (list.length !== this.vehicles.length || list.some((v, i) => Math.hypot(v.x - this.vehicles[i].x, v.z - this.vehicles[i].z) > 1.5)) this.dirty = true;
+        if (list.length !== this.vehicles.length) this.legendBuilt = '';
+        this.vehicles = list.map((v) => ({ ...v, rank: 2 }));
+        for (const v of list) this.seen.add(v.id);           // nothing to discover: they are simply there
+        if (this.selected?.id.startsWith('veh-')) this.selected = this.vehicles.find((v) => v.id === this.selected!.id) ?? null;
+      }
       this.updateGoal();
     }
     if (!this.isOpen) return;
@@ -462,7 +473,7 @@ export class Atlas {
     return p;
   }
 
-  private allSites(): AtlasSite[] { return this.chests.length ? [...this.sites, ...this.chests] : this.sites; }
+  private allSites(): AtlasSite[] { return this.chests.length || this.vehicles.length ? [...this.sites, ...this.vehicles, ...this.chests] : this.sites; }
 
   private drawTrails(g: CanvasRenderingContext2D, s: number, thin = false): void {
     g.lineJoin = 'round';
