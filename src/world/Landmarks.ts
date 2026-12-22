@@ -33,7 +33,7 @@ import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
 import { Carving } from './Carving';
 import { BELLS, bellFoot, DOCK, DOCK_AT, ROCKS, STAGE, STAGE_AT, TRUNK } from './RiverTrip';
-import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE, SLIDE_WAY } from './Lake';
 import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
@@ -489,6 +489,9 @@ export class Landmarks {
     this.lamps.push({ x: JETTY.x - 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 10.5, r: 3.4, color: WARM, floor: D }, { x: JETTY.x + 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 7.12, r: 3.4, color: WARM, floor: D });
     // feet in the water, the fall straight ahead
     this.seats.push({ x: pad.minX + 0.12, y: D, z: -79.4, yaw: -Math.PI / 2, text: '坐在栈台边' }, { x: -188.2, y: D, z: pad.minZ + 0.12, yaw: Math.PI, text: '坐在栈台边' });
+    const carving = this.route.trail.side.carving, [ax, ay, az] = SLIDE[0], along = Math.atan2(SLIDE_WAY.x, SLIDE_WAY.z);
+    carving.add({ text: '映月渡', x: JETTY.x, y: LAKE_LEVEL + 2.99, z: JETTY.shore - 0.41, yaw: 0 });
+    carving.add({ text: '飞花滑道', x: ax - SLIDE_WAY.x * 2.707, y: ay + 2.26, z: az - SLIDE_WAY.z * 2.707, yaw: along + Math.PI });
     this.put('brookBridge', -212.8, -99, 0, { y: 31.22, solid: 'mesh', far: 260 }, 2.6);
     this.put('waterSlide', SLIDE[0][0], SLIDE[0][2], 0, { y: SLIDE[0][1], solid: 'mesh', far: 420 }, 0);
     for (const [x, z, yaw] of LAKE_BENCHES) this.bench(x, z, yaw);

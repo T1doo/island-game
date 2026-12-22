@@ -36,6 +36,9 @@ build_climb(emit)
 from wood_range import build_range  # noqa: E402
 
 build_range(emit)
+from wood_lake import build_wood_lake  # noqa: E402
+
+build_wood_lake(emit)
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'woodwork.glb')
 export_glb(path, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(path) // 1024, 'KB')

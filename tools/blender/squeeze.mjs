@@ -73,7 +73,7 @@ function farPieces(doc) {
     if (has.has(`${asset}__${key}__lod2`) || /^(canvas|leaf|frond|glow)/.test(key)) continue;
     // what lies on the sand is small and seen by the dozen: a plain far model for every piece of it
     const small = strand && /^(shell[A-Z]|star|sand|urchin|wrack|drift|gull(Body|Wing))/.test(asset) && asset !== 'shellTable';
-    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|rail(Hamlet|Tea|Surf|Tower|Coal))$/).test(asset))) continue;
+    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|lakeJetty|brookBridge|waterSlide|rail(Hamlet|Tea|Surf|Tower|Coal))$/).test(asset))) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * (/^gull/.test(asset) ? 0.3 : small ? 0.09 : 0.2) / 3) * 3, small ? 0.06 : 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));
