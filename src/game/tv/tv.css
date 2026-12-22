@@ -25,7 +25,10 @@
 
 .tv-stage { position: fixed; inset: 0; z-index: 20; display: none; }
 .tv-stage.show { display: block; }
-.tv-glass { position: absolute; overflow: hidden; }
+.tv-glass { position: fixed; display: none; overflow: hidden; transform-origin: 0 0; }
+.tv-glass.close { display: block; z-index: 20; }
+/* under the canvas, seen through the glass of the set; the black rim hides a hair's breadth between the two */
+.tv-glass.room { display: block; pointer-events: none; box-shadow: 0 0 0 24px #000; }
 .tv-glass iframe { display: block; width: 100%; height: 100%; border: 0; background: #000; }
 /* beside the picture, never over it: the platforms ask for an uncovered player */
 .tv-rail { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; width: calc(min(150px, 15vw) - 24px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: center; color: #fff8ea; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }

@@ -14,7 +14,7 @@ import './app.css';
 import type { Splash } from '../ui/splash/Splash';
 
 /** Where the newest build of the game is published (GitHub Pages, deployed on every push to main). */
-const SITE = 'https://t1doo.github.io/island-game/';
+const SITE: string = import.meta.env.VITE_LIVE_SITE ?? 'https://t1doo.github.io/island-game/';
 /** How long start-up waits for the site to answer before going ahead with the build already on the phone. */
 const CHECK_WAIT_MS = 2500;
 
@@ -42,6 +42,14 @@ function buildDate(build: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/**
+ * Call once the game has loaded: the build is good and its trial ends. Until then the app counts every start, and a
+ * downloaded build that keeps failing to load (a crash, no memory left) is dropped for the installer's own copy.
+ */
+export function confirmBuild(): void {
+  if (isApp) void call('confirm').catch(() => {});
+}
+
 let laterReady: (() => void) | null = null;
 
 /**
@@ -54,7 +62,6 @@ export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress
   if (!isApp) return;
   const corner = document.querySelector('.splash-corner'), below = document.querySelector('.splash-load');
   try {
-    void call('confirm');                 // this page started, so the build it came from is good
     const info = await call<Info>('info');
     const version = document.createElement('div');
     version.className = 'app-version';

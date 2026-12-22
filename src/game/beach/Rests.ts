@@ -64,7 +64,7 @@ export class Parasols implements BeachToy {
     const i = this.at(player, 1.15);
     if (i < 0) return null;
     const s = this.spots[i];
-    return { d: 1.25 * Math.hypot(s.x - player.pos.x, s.z - player.pos.z), text: this.state[i].want ? '收起遮阳伞' : '撑开遮阳伞', act: () => { player.gesture('interact', 0.9); this.toggle(i); } };
+    return { d: 1.25 * Math.hypot(s.x - player.pos.x, s.z - player.pos.z), text: this.state[i].want ? '收起遮阳伞' : '撑开遮阳伞', at: { x: s.x, y: s.y + 1.25, z: s.z }, knob: true, act: () => { player.gesture('interact', 0.9); this.toggle(i); } };
   }
 
   overlay(offer: (text: string, fn: () => void) => void): void {

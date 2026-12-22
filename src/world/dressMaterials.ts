@@ -3,7 +3,7 @@ import type { PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import { sharedLayers } from '../sea/stone';
 
-const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05, 'tri-plaster': 0.45 };
+const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05, 'tri-plaster': 0.45, 'tri-stone': 0.5 };
 
 export interface DressMaterial {
   mat: THREE.Material;
