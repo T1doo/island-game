@@ -513,6 +513,42 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const hangB: BodyPose = { ...hangA, spine: [0.22, -0.1, 0], head: [0.1, -0.5, 0] };
   out.push(rig.clip('hang', [hangA, hangB, hangA, hangA].map((pose, i) => ({ t: i * 2.6, pose }))));
 
+  // ---- in a vehicle (see game/vehicles): at the wheel of the car and of the boat, and at the helicopter's controls.
+  // The origin is on the floor under the hips. The numbers are where seat, wheel, sticks and pedals are in those models, in metres.
+  {
+    const k = 1 / 0.94;                 // the characters are drawn a little smaller than their models are built
+    const at = (x: number, y: number, z: number): V3 => [x * k, y * k, z * k];
+    type Hands = { l: V3; r: V3; gripL?: number; gripR?: number };
+    const seated = (hands: Hands, feet: [number, number], look: number, lean = 0): BodyPose => rig.reach({
+      hips: { y: 0.4 * k, pitch: -0.14 }, spine: [0.16 + lean, look * 0.4, 0], head: [0.02, look, 0],
+      armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.3, 0.35, 0.9], grip: hands.gripL ?? 0.9 },
+      armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.3, 0.35, 0.9], grip: hands.gripR ?? 0.9 },
+      legL: { upper: [0, 0, 1], lower: [0, -1, 0], end: [0.08, 0.5, 0.86] }, legR: { upper: [0, 0, 1], lower: [0, -1, 0], end: [-0.08, 0.5, 0.86] },
+    }, {
+      armL: { at: hands.l, bend: [0.6, -1, -0.3] }, armR: { at: hands.r, bend: [-0.6, -1, -0.3] },
+      legL: { at: at(0.12, feet[0], feet[1]), bend: [0.35, 1, 0.15] }, legR: { at: at(-0.12, feet[0], feet[1]), bend: [-0.35, 1, 0.15] },
+    });
+    // both hands on a wheel of radius r whose middle is at (0, cy, cz), leaning back by `rake`; `turn` moves them round the rim
+    const onWheel = (cy: number, cz: number, r: number, rake: number, turn: number): Hands => {
+      const hand = (s: number): V3 => {
+        const a = 0.5 + s * turn, u = Math.sin(a) * r, back = 0.065;
+        return at(s * Math.cos(a) * r, cy + u * Math.cos(rake) + back * Math.sin(rake), cz + u * Math.sin(rake) - back * Math.cos(rake));
+      };
+      return { l: hand(1), r: hand(-1) };
+    };
+    const wheelSet = (name: string, cy: number, cz: number, r: number, rake: number, feet: [number, number]) => {
+      for (const [suffix, turn] of [['', 0], ['L', -0.62], ['R', 0.62]] as [string, number][]) {
+        const hands = onWheel(cy, cz, r, rake, turn);
+        loop(name + suffix, 4.4, seated(hands, feet, 0.05 - turn * 0.25), seated(hands, feet, -0.06 - turn * 0.25, 0.015));
+      }
+    };
+    wheelSet('drive', 0.49, 0.44, 0.17, 0.5, [0.15, 0.55]);
+    wheelSet('helm', 0.38, 0.45, 0.18, 0.43, [0.05, 0.42]);
+    // helicopter: right hand on the stick between the knees, left hand on the lever beside the seat, feet on the pedals
+    const sticks: Hands = { r: at(-0.035, 0.6, 0.25), l: at(0.29, 0.39, 0.04), gripL: 1, gripR: 1 };
+    loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
+  }
+
   // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
   const crouch: BodyPose = {
     ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],
