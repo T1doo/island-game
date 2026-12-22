@@ -62,6 +62,12 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/按数字键选菜 · 按 E 下单/g, '点菜名选菜 · 点互动键下单'],
+  [/空格 落垫时用力蹬 · W S 空翻 · A D 转身 · 按 E 下来/g, '落垫时点「用力蹬」 · 摇杆前后推是空翻、左右推转身 · 点互动键下来'],
+  [/W 往前走 · A D 保持平衡 · 按 E 跳下/g, '摇杆前推往前走、左右推保持平衡 · 点「跳下」离开'],
+  [/A D 左右瞄准 · 空格 投圈 · 按 E 离开/g, '摇杆左右瞄准 · 点「投圈」 · 点互动键离开'], [/空格 再来一局 · 按 E 离开/g, '点「投圈」再来一局 · 点互动键离开'],
+  [/W S 用手划水 · A D 转向 · 按 E 下水/g, '摇杆前后用手划水、左右转向 · 点「下水」离开'], [/抱紧滑杆 · 空格 松手跳开/g, '抱紧滑杆 · 点「松手」跳开'],
+  [/ · 按 B 跟着跳舞/g, ' · 点「动作」跟着跳舞'],
   [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
   [/W 升帆 · S 收帆 · A D 转舵 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点互动键放开船舵'],
   [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
@@ -173,7 +179,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', helm: '靠岸', gun: '开炮', sail: '下船' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', helm: '靠岸', gun: '开炮', sail: '下船' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),

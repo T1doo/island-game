@@ -113,24 +113,8 @@ export class Underground {
     return l;
   }
 
-  /** True where a camera would be inside (or right against) the rock. */
-  solid(x: number, y: number, z: number): boolean {
-    return this.field.sdf(x, y, z) > -0.3 && y < this.surface(x, z) + 0.2;
-  }
-
-  /** How far a camera can pull back from `o` along the unit vector d before it meets the rock (at most `max`). */
-  clipCamera(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, max: number): number {
-    if (!this.active) return max;
-    const f = this.field;
-    let t = 0;
-    for (let i = 0; i < 40 && t < max; i++) {
-      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      const s = f.sdf(x, y, z);
-      if (s > -0.28) return y < this.surface(x, z) + 0.2 || t === 0 ? t : max;       // out through a mouth: free
-      t += Math.max(0.06, -(s + 0.28) * 0.8);
-    }
-    return max;
-  }
+  airAt(x: number, y: number, z: number): number { return -this.field.sdf(x, y, z); }
+  floorUnder(x: number, y: number, z: number): number { const f = this.field.floorBelow(x, y, z, 60); return Number.isNaN(f) ? -Infinity : f; }
 
   /** Bring a head that has gone into the roof (a jump, a jetpack) back under it. Returns true when it had to. */
   underRoof(pos: { x: number; y: number; z: number }, height = 1.75): boolean {

@@ -268,37 +268,6 @@ def stone_table(emit):
     emit('stoneTable', 'rock', 0, rk, **HARD)
 
 
-def shrine(emit):
-    """Wayside shrine: a small red house on a stone plinth, with an offering bowl and two lamps."""
-    rk, solid, glow = MB(), MB(), MB()
-    S = (0.72, 0.7, 0.66)
-    box(rk, v3(0, -0.05, 0), (0.75, 0.25, 0.65), shade(S, 0.9), top_col=S)
-    box(rk, v3(0, 0.3, 0), (0.58, 0.12, 0.5), S, top_col=shade(S, 1.05))
-    box(rk, v3(0, 0.1, 0.78), (0.4, 0.1, 0.16), S, top_col=shade(S, 1.05))
-    w, d, y0, h = 0.42, 0.34, 0.42, 0.62
-    box(solid, v3(0, y0 + h / 2, -0.02), (w, h / 2, d), LACQUER)
-    for sx in (-1, 1):
-        post(solid, sx * (w + 0.02), d + 0.02, y0, y0 + h + 0.02, 0.035, LACQUER_D, 6)
-        box(solid, v3(sx * 0.17, y0 + 0.3, d - 0.01), (0.15, 0.24, 0.02), hexc('#3a2a22'))
-        box(solid, v3(sx * 0.17, y0 + 0.3, d + 0.0), (0.11, 0.2, 0.022), GOLD)
-        box(solid, v3(sx * 0.17, y0 + 0.3, d + 0.004), (0.085, 0.17, 0.022), hexc('#5a2a22'))
-    box(solid, v3(0, y0 + h + 0.02, 0.0), (w + 0.1, 0.035, d + 0.1), LACQUER_D)
-    shingle_roof(solid, 0, y0 + h + 0.04, 0.02, d + 0.1, w + 0.06, 0.36, rows=4, col=TILE_L, over=0.16, axis='x', thick=0.016)
-    cylinder(solid, v3(-w - 0.26, y0 + h + 0.44, 0.02), v3(w + 0.26, y0 + h + 0.44, 0.02), 0.035, 0.035, 6, shade(TILE, 0.8))
-    for sx in (-1, 1):
-        sphere(solid, v3(sx * (w + 0.26), y0 + h + 0.44, 0.02), 0.05, GOLD, 6)
-        lathe(rk, [(0.07, 0.42), (0.05, 0.5), (0.05, 0.62), (0.09, 0.66)], 6, S, at=(sx * 0.5, 0, 0.42))
-        lathe(glow, [(0.05, 0.66), (0.06, 0.72), (0.02, 0.8)], 5, hexc('#ffd98a'), at=(sx * 0.5, 0, 0.42), cap=True)
-    lathe(solid, [(0.07, 0.2), (0.13, 0.27), (0.14, 0.3)], 9, hexc('#b8862f'), at=(0, 0, 0.78))
-    for k in range(3):
-        sphere(solid, v3(-0.05 + k * 0.05, 0.31, 0.78 + 0.02 * (k % 2)), 0.035, hexc('#f28c28'), 5)
-    # a twisted rope with paper streamers across the front
-    pts = rope(solid, v3(-w - 0.02, y0 + h - 0.08, d + 0.06), v3(w + 0.02, y0 + h - 0.08, d + 0.06), 0.06, 0.016, 6, 4)
-    for i in (1, 3, 5):
-        box(solid, pts[i] - UP * 0.07, (0.025, 0.06, 0.004), PAINT_WHITE, M=rot_z(0.3))
-    emit('shrine', 'rock', 0, rk, **HARD); emit('shrine', 'solid', 0, solid, **HARD); emit('shrine', 'glow', 0, glow)
-
-
 def torii(emit):
     """Red gate, 3.2 m between the posts, clear height 3.1 m."""
     solid, rk = MB(), MB()
@@ -445,7 +414,6 @@ def build_mountain(emit):
     stone_arch(emit)
     monoliths(emit)
     stone_table(emit)
-    shrine(emit)
     torii(emit)
     tent(emit)
     spyglass(emit)

@@ -1,0 +1,61 @@
+/* conversations with the islanders */
+.talk { --keys: 0px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center; padding: 0 18px calc(24px + var(--keys)); pointer-events: none; visibility: hidden; opacity: 0; transform: translateY(18px); transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.2, 1.1, 0.4, 1), visibility 0.2s; }
+.talk.open { visibility: visible; opacity: 1; transform: none; }
+.talk-card { position: relative; width: min(780px, 100%); padding: 26px 24px 16px; border-radius: 24px; color: var(--ink); background: rgba(255, 252, 244, 0.95); box-shadow: 0 18px 50px rgba(8, 36, 52, 0.34); pointer-events: auto; }
+.talk-name { position: absolute; left: 22px; top: -17px; display: flex; align-items: baseline; gap: 9px; padding: 5px 17px 6px; border-radius: 999px; color: #fff; background: var(--sea); box-shadow: 0 5px 14px rgba(10, 60, 80, 0.3); }
+.talk-name b { font-size: 17px; font-weight: 800; letter-spacing: 0.06em; }
+.talk-name i { font-style: normal; font-size: 12.5px; opacity: 0.88; }
+.talk-words { min-height: 58px; padding-right: 30px; font-size: 18.5px; font-weight: 600; line-height: 1.6; cursor: pointer; overflow-wrap: anywhere; }
+.talk-words.waiting::before { content: ''; display: inline-block; width: 34px; height: 8px; margin-top: 12px; background: radial-gradient(circle at 4px 4px, var(--sea) 3.5px, transparent 4px) 0 0 / 13px 8px; animation: talk-wait 0.9s steps(4) infinite; }
+@keyframes talk-wait { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -34% 0 0); } }
+.talk-next { position: absolute; right: 18px; top: 58px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: var(--coral); cursor: pointer; opacity: 0; pointer-events: none; }
+.talk-next.on { opacity: 1; pointer-events: auto; animation: talk-bob 0.9s ease-in-out infinite alternate; }
+@keyframes talk-bob { to { transform: translateY(4px); } }
+.talk-chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 80px; margin-top: 10px; align-content: flex-start; }
+.talk-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; font: inherit; font-size: 14.5px; font-weight: 700; color: #15607a; background: rgba(28, 143, 176, 0.12); border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; animation: talk-in 0.22s ease backwards; transition: background 0.12s ease, color 0.12s ease; }
+.talk-chip:hover, .talk-chip:focus-visible { color: #fff; background: var(--sea); outline: none; }
+.talk-chip .key { margin: 0 0 0 -6px; color: var(--ink); }
+.talk-chip.told { color: #5d7780; background: rgba(23, 50, 61, 0.07); }
+.talk-chip.do { color: #a8432f; background: rgba(240, 112, 90, 0.16); }
+.talk-chip.way { color: #7a5a14; background: rgba(242, 200, 75, 0.3); }
+.talk-chip.back { color: #5d7780; background: none; box-shadow: inset 0 0 0 1.5px rgba(23, 50, 61, 0.16); }
+.talk-chip.told:hover, .talk-chip.back:hover { color: #fff; background: #5d7780; }
+.talk-chip.do:hover { color: #fff; background: var(--coral); }
+.talk-chip.way:hover { color: #3b2c08; background: #f2c84b; }
+@keyframes talk-in { from { opacity: 0; transform: translateY(6px); } }
+.talk-foot { display: flex; gap: 10px; margin-top: 12px; }
+.talk-form { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 4px 4px 4px 16px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px rgba(23, 50, 61, 0.14); transition: box-shadow 0.15s ease, opacity 0.15s ease; }
+.talk-form:focus-within { box-shadow: inset 0 0 0 2px var(--sea); }
+.talk-form input { flex: 1; min-width: 0; padding: 0; font: inherit; font-size: 16px; color: var(--ink); background: none; border: 0; outline: 0; user-select: text; }
+.talk-form input::placeholder { color: #8ba0a7; }
+.talk-send, .talk-leave { flex: none; font: inherit; font-size: 14.5px; font-weight: 800; border: 0; border-radius: 999px; cursor: pointer; }
+.talk-send { padding: 7px 20px; color: #fff; background: var(--sea); }
+.talk-leave { display: inline-flex; align-items: center; gap: 7px; padding: 0 16px; color: #4b6670; background: rgba(23, 50, 61, 0.08); }
+.talk-leave .key { margin: 0; }
+.talk.busy .talk-send { opacity: 0.4; }
+
+/* the rest of the screen makes room */
+#hud, #touch, #audio-ui { transition: opacity 0.2s ease; }
+html.talking #hud, html.talking #touch, html.talking #audio-ui { opacity: 0 !important; pointer-events: none; }
+html.talking #hud *, html.talking #touch *, html.talking #audio-ui * { pointer-events: none !important; }
+
+/* phones held sideways: little height, so one row of choices that slides */
+html.mobile .talk { padding: 0 max(12px, env(safe-area-inset-right)) calc(8px + var(--keys)) max(12px, env(safe-area-inset-left)); }
+html.mobile .talk-card { width: min(680px, 100%); padding: 17px 14px 9px; border-radius: 18px; }
+html.mobile .talk-name { left: 14px; top: -14px; padding: 3px 13px 4px; }
+html.mobile .talk-name b { font-size: 14.5px; }
+html.mobile .talk-name i { font-size: 11px; }
+html.mobile .talk-words { min-height: 46px; font-size: 15px; line-height: 1.5; }
+html.mobile .talk-next { right: 11px; top: 26px; width: 34px; height: 34px; }
+html.mobile .talk-chips { flex-wrap: nowrap; min-height: 38px; margin: 5px -14px 0; padding: 0 14px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x; }
+html.mobile .talk-chips::-webkit-scrollbar { display: none; }
+html.mobile .talk-chip { flex: none; min-height: 38px; padding: 6px 14px; font-size: 13.5px; }
+html.mobile .talk-foot { margin-top: 7px; gap: 8px; }
+html.mobile .talk-form { padding: 3px 3px 3px 13px; }
+html.mobile .talk-send { padding: 5px 17px; min-height: 34px; }
+html.mobile .talk-leave { padding: 0 15px; min-height: 40px; }
+/* with the keyboard up only the words and the line to type into are left */
+html.mobile .talk.typing { padding-bottom: calc(4px + var(--keys)); }
+html.mobile .talk.typing .talk-chips { display: none; }
+html.mobile .talk.typing .talk-words { min-height: 0; max-height: 46px; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .talk, .talk-chip, .talk-next.on { animation: none; transition: none; } }

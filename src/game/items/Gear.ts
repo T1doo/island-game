@@ -62,7 +62,7 @@ export class Gear {
     this.rig = new GearRig(player.character);
     this.hook.visible = false;
     // in the hand the piton points the way the thumb does: its own way into the rock is -Z
-    const inHand = makePiton(); inHand.scale.setScalar(1.5); inHand.rotation.x = Math.PI / 2;
+    const inHand = makePiton(); inHand.rotation.x = Math.PI / 2;
     this.spare.add(inHand); this.spare.visible = this.hammer.visible = false;
     this.group.add(this.rope.mesh, this.pitonRope.mesh, this.pitonRope2.mesh, this.hook, this.rig.jetLight, this.spare, this.hammer);
     player.onZipEnd = (arrived) => this.zipEnded(arrived);
@@ -92,7 +92,6 @@ export class Gear {
 
   private addPitonMesh(pos: THREE.Vector3, normal: THREE.Vector3): Piton {
     const mesh = makePiton();
-    mesh.scale.setScalar(1.5);
     mesh.position.copy(pos);
     // out of the rock, the carabiner hanging down
     const up = upAlong(normal, new THREE.Vector3());

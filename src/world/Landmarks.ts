@@ -9,7 +9,7 @@ import type { ChimeSpot } from '../game/play/Chimes';
 import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { BellSpot, DeckBellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
-import type { StallSpot, WellSpot } from '../game/play/Sundries';
+import type { StallSpot, WellSpot, ShrineSpot } from '../game/play/Sundries';
 import type { SwingSpot } from '../game/play/Swings';
 import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
@@ -43,7 +43,7 @@ export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
-  chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null;
+  chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
 }
 
 /**
@@ -53,13 +53,15 @@ export interface PlaySpots {
  * terrain in the constructor, before the plants, and placed in `build`.
  */
 export class Landmarks {
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [] };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
   /** plank walks: [minX, maxX, minZ, maxZ, top] */
   private walks: [number, number, number, number, number][] = [];
-  private seats: Seat[] = [];
+  readonly seats: Seat[] = [];
+  /** seats somebody else (an islander) sits on are not offered */
+  taken: (x: number, z: number) => boolean = () => false;
   private seed = 20261217;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
@@ -116,7 +118,7 @@ export class Landmarks {
   }
 
   private picnic(x: number, z: number, yaw: number): void {
-    this.put('picnicTable', x, z, yaw, { solid: 'low' }, 2.2);
+    this.put('lunchTable', x, z, yaw, { solid: 'low' }, 2.2);
     const c = Math.cos(yaw), s = Math.sin(yaw), y = this.world.terrainAt(x, z) + 0.45;
     // two places on each bench, facing the table
     for (const side of [-1, 1]) for (const e of [-0.45, 0.45])
@@ -566,7 +568,7 @@ export class Landmarks {
     let best: Seat | null = null, near = 0.95;
     for (const s of this.seats) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < near && Math.abs(s.y - p.y) < 1.5) { best = s; near = d; }
+      if (d < near && Math.abs(s.y - p.y) < 1.5 && !this.taken(s.x, s.z)) { best = s; near = d; }
     }
     const s = best;
     return s && { text: s.text, act: () => player.sitOn(s.x, s.z, s.y, s.yaw) };

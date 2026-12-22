@@ -2,7 +2,8 @@
 <!-- Development page for looking at chest items on a character, outside the game. Open it through the dev server:
        /tools/items/preview.html?cells=kai|idle|hatPirate,parrot|gun;xia|fly|crown,lei|jet&cols=2
      Each cell is preset|animation|decorations|extras (gun, jet, glider) |yaw. Other parameters: cols, dist, cy, fov, elev, t.
-     item=<name> shows a model on its own instead: hook, piton, coins, glider, jetpack or any decoration. -->
+     item=<name> shows a model on its own instead: hook, piton, coins, glider, jetpack or any decoration.
+     held=rod,banana,fish_koi shows any models of held.glb side by side, each filling its cell; bend, peel, bites, brake (0..1) move the parts. -->
 <html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
 <script type="module">
 import * as THREE from 'three';
@@ -10,6 +11,11 @@ import { Character } from '/src/player/Character.ts';
 import { PRESETS, DEFAULT_LOOK } from '/src/player/character/looks.ts';
 import { GearRig } from '/src/game/items/Rig.ts';
 import * as models from '/src/game/items/models.ts';
+import * as held from '/src/game/held/index.ts';
+import { G } from '/src/render/globals.ts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+await held.loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb');
 const q = new URLSearchParams(location.search);
 const cells = (q.get('cells') || 'kai|idle|hatPirate|gun').split(';').map((s) => s.split('|'));
 const cols = +(q.get('cols') || cells.length), rows = Math.ceil(cells.length / cols);
@@ -17,7 +23,7 @@ const W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.setScissorTest(true);
+renderer.setScissorTest(true); held.lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
 const dist = +(q.get('dist') || 3.2), cy = +(q.get('cy') || 0.95), fov = +(q.get('fov') || 30), elev = +(q.get('elev') || 0.12), T = +(q.get('t') || 1);
 const scenes = [];
 const stage = () => {
@@ -30,8 +36,21 @@ const stage = () => {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   return scene;
 };
-const item = q.get('item');
-if (item) {
+const item = q.get('item'), shelf = q.get('held');
+if (shelf) {
+  const names = shelf.split(','), n = +(q.get('cols') || Math.ceil(Math.sqrt(names.length * 1.6))), m = Math.ceil(names.length / n);
+  names.forEach((name, i) => {
+    const scene = stage(), o = held.make(name), num = (k) => +(q.get(k) || 0); scene.children.at(-1).visible = false;
+    if (name === 'rod') o.setBend(num('bend'));
+    if (name === 'banana') { for (let k = 0; k < 3; k++) o.setPeel(k, num('peel')); o.setBites(num('bites')); }
+    if (name === 'glider') { o.brakeL.position.y -= 0.6 * num('brake'); o.setBrakes(); }
+    scene.add(o); o.rotation.set(+(q.get('pitch') || 0), +(q.get('yaw') || 0.6), 0); o.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 / +(q.get('zoom') || 1), w = W / n, h = H / m;
+    const cam = new THREE.PerspectiveCamera(20, w / h, r * 0.1, r * 40); cam.position.set(c.x, c.y + r * 6 * Math.sin(elev), c.z + r * 6 * Math.cos(elev)); cam.lookAt(c);
+    scene.traverse((l) => { if (l.isDirectionalLight) { l.position.copy(c).add(new THREE.Vector3(2.5, 5, 3.5).multiplyScalar(r)); l.target.position.copy(c); scene.add(l.target); l.target.updateMatrixWorld(); Object.assign(l.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: r, far: r * 12 }); l.shadow.normalBias = r * 0.006; } });
+    const x = (i % n) * w, y = H - (Math.floor(i / n) + 1) * h; renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, cam);
+  });
+} else if (item) {
   const scene = stage();
   const obj = item === 'hook' ? models.makeHook() : item === 'piton' ? models.makePiton() : item === 'coins' ? models.makeCoinPile() : item === 'glider' ? models.makeGlider()
     : item === 'jetpack' ? models.makeJetpack().group : item === 'gun' ? models.makeRopeGun().group : models.makeWearable(item);
@@ -49,7 +68,7 @@ if (item) {
     rig.setWorn(wear ? wear.split(',') : []);
     rig.setHand(extras.includes('gun') ? 'ropegun' : null);
     rig.setJetpack(extras.includes('jet'), 0.8);
-    rig.setGlider(extras.includes('glider'));
+    rig.setGlider(extras.includes('glider'), 5, new THREE.Vector2());
     const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
     cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
     scenes.push({ scene, cam, ch, rig, anim });
