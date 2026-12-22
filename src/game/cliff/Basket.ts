@@ -52,10 +52,10 @@ export class Basket implements Toy {
 
   overlay(_offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     if (!this.riding) return;
-    hint(`吊篮${this.goal ? '上升' : '下降'}中 · 离地 ${Math.round(this.at * (this.spot.high.y - this.spot.low.y))} 米`);
+    hint(`吊篮${this.goal ? '上升' : '下降'}中 · 离地 ${Math.round(this.at * (this.spot.high.y - this.spot.low.y))} 米 · 空格 摇铃`);
   }
 
-  update(dt: number, time: number, _input: Input | null): void {
+  update(dt: number, time: number, input: Input | null): void {
     const pl = this.ctx.player;
     if (this.riding && (pl.state !== 'pose' || !pl.poseLock)) this.riding = false;
     this.wait = Math.max(0, this.wait - dt);
@@ -74,6 +74,7 @@ export class Basket implements Toy {
     this.sway = moving * (Math.sin(time * 1.3) + 0.5 * Math.sin(time * 2.1 + 1));
     this.place();
     if (!this.riding) return;
+    if (input?.hit('Space')) { this.sway += 0.5; this.ctx.synth.bell(this.basket.position.x, this.basket.position.y + 2.5, this.basket.position.z, 3.4, 0.4); }
     const b = this.basket;
     seat(pl, b.position.x, b.position.y, b.position.z + 0.1, Math.PI, -b.rotation.x, -b.rotation.z);
     if (this.at === this.goal && this.speed === 0) {

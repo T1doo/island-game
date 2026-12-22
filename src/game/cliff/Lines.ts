@@ -149,7 +149,7 @@ export class Lines implements Toy {
       if (pl.state === 'wall') {
         const i = THREE.MathUtils.clamp(Math.round((p.y - l.path[0].y) / 0.5), 0, l.path.length - 1);
         // good holds under the hands along the line, bare rock beside it
-        pl.holdBoost = Math.abs(l.path[i].x - p.x) < 0.95 ? 1.3 : 0.6;
+        pl.holdBoost = Math.abs(l.path[i].x - p.x) < 1 ? 1 : 0.55;
         if (!r.done) { r.started = true; r.time += dt; }
         // over the top: step across onto the landing beside the line
         const top = l.path[l.path.length - 1];
