@@ -283,7 +283,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 
 ## 流畅度
 
-画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
+画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。快慢按两秒里中间那一帧算（`src/render/pace.ts`），所以载入时偶尔停一下不会降画质；开场十几秒里只有一直很慢才降，也不往回升。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
 
 几条要守的规矩：
 
@@ -298,10 +298,10 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
 - 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
 - 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
-- 手机上超过 512 的贴图载入时自动减半（`src/core/phoneTextures.ts`），不用另做一套。
+- 手机上超过 512 的贴图载入时自动减半，房子里墙面、地板、布料的凹凸贴图减到 256（`src/core/phoneTextures.ts`），不用另做一套。
 - 手机切到后台时系统可能收走显存。画面自己会恢复；自己写进显存的东西（算出来的贴图、包过一层的 `shadowMap`）要用 `whenRestored(...)`（`src/render/lost.ts`）登记怎么重做。
 
-每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。下载不超过 90 MB（音乐除外），手机上贴图共 350 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
+每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。开始前的下载不超过 90 MB（音乐除外；按 GitHub Pages 压缩后算，加 `DIST=dist` 会一起算出来），手机上贴图共 400 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
 
 测量工具（开着 `npm run dev`，没有显卡也能用）：
 
@@ -311,7 +311,7 @@ node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
 SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
-PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
+PHONE=1 DIST=dist GAME_URL=http://localhost:4174/ node tools/perf/load.mjs      # 载入要多久、下载多少、贴图和模型占多少内存
 GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```
