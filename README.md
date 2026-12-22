@@ -330,12 +330,8 @@ npm run bake                                  # 地形与植被分布 → public
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
-<<<<<<< HEAD
-python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts）
-python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
-=======
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts，全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
->>>>>>> origin/main
+python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
