@@ -46,11 +46,14 @@ import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
+import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
+import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
+import { holds, learn, openFacts } from './npc/facts';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
@@ -205,7 +208,8 @@ export class Game {
   private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearAlpha(1);          // solid, but for the glass of a television with a live picture (Post.hole)
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -225,6 +229,8 @@ export class Game {
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
+    applyTents(assets);          // level ground under the tents
+    applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -462,6 +468,7 @@ export class Game {
         volume: () => { const s = this.audio.settings; return s.muted ? 0 : s.master; },
         duck: (level) => this.audio.engine.setDuck(level),
         mobile: () => this.touch.mobile,
+        hole: this.post.hole,
       });
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
@@ -566,6 +573,19 @@ export class Game {
       this.interact.providers.unshift((pl) => this.sail.offer(pl));
       this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
       this.play.offShip = (p, r) => this.sail.offShip(p, r);
+      openFacts(!params.has('fresh'));
+      this.sea.lookOut({
+        hour: () => this.sky.time, camera: this.camera, known: () => holds('whale'), seen: () => learn('whale'),
+        watching: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.lookout?.open && !this.tv.covers && !this.cave.under.active,
+        lookout: () => {
+          const p = this.player.pos, ship = this.sail.ship, lh = this.sites.lighthouse, self = this.first.on || Math.hypot(this.camera.position.x - p.x, this.camera.position.z - p.z) < 1.2 ? [] : [{ x: p.x, z: p.z, r: 0.5 }];
+          if (ship.playerAboard) return { posts: self, near: 120, far: 230, size: 1.5, vx: Math.sin(ship.yaw) * ship.speed, vz: Math.cos(ship.yaw) * ship.speed };
+          if (p.y > SUMMIT_DECK.y - 8 && Math.hypot(p.x - SUMMIT_DECK.x, p.z - SUMMIT_DECK.z) < 45) return { posts: self, near: 280, far: 640, size: 2.2, farSize: 3 };
+          if (Math.hypot(p.x - lh.x, p.z - lh.z) < 9 && p.y > lh.y + LIGHTHOUSE.gallery - 2) return { near: 120, far: 250, size: 1.6, posts: [{ x: lh.x, z: lh.z, r: 1.15 }, ...self] };
+          return null;
+        },
+        sound: (what, x, y, z) => this.play.synth[what](x, y, z),
+      });
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
@@ -649,7 +669,7 @@ export class Game {
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
-      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => this.parlour?.close,
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
       carrier: () => {
         const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
         if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
@@ -955,9 +975,8 @@ export class Game {
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
     this.player.touch.bow(dt);
-    // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
-    if (!seen && !this.parlour.busy) this.first.arms(dt);
+    if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
@@ -999,7 +1018,6 @@ export class Game {
     else if (!paused && !this.play.gomoku.busy && !posing && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
     if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
-    if (this.first.on && !this.first.switching && !this.parlour.filming) this.player.character.headless = !seen;
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
     const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
@@ -1017,12 +1035,13 @@ export class Game {
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     this.build.update(dt, this.time);
-    const cam = this.camera.position;
+    const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
+    const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom((this.first.on && !seen) || this.parlour.filming, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom(eyes || own || (this.first.on && this.places.scoping), cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -1073,6 +1092,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     watchFrom(this.camera);
+    this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
       try { this.post.render(dt); } finally { pass.drawing = false; }

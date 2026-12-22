@@ -94,13 +94,12 @@ export class Gomoku implements Toy {
     const r = STOOL - 0.2 * h;                   // as Player.sitOn, but held until the player gets up
     player.startPose('chair', { x: s.x + this.dir.x * r, z: s.z + this.dir.y * r, y: s.y + SEAT - 0.285 * h, yaw: Math.atan2(-this.dir.x, -this.dir.y), lock: true });
     if (player.state !== 'pose') return;
-    const again = this.at === null && this.table.visible && Math.hypot(this.table.position.x - s.x, this.table.position.z - s.z) < 1 && !this.over && this.board.moves.length > 0;
     this.at = s;
     this.table.position.set(s.x, s.y + TOP, s.z);
     this.table.rotation.y = turn;
     this.table.visible = true;
     this.ctx.face(Math.atan2(-this.dir.x, -this.dir.y));
-    if (!again) this.fresh(1);                   // a game that was left lying is taken up where it stood
+    this.fresh(1);                               // always an empty board, also where a game was left lying
   }
 
   private fresh(me: Side): void {
@@ -116,7 +115,7 @@ export class Gomoku implements Toy {
     if (this.flight) this.land(this.flight);
     const r = STOOL + 0.5;
     this.ctx.player.endPose(s.x + this.dir.x * r, s.z + this.dir.y * r);
-    if (this.over) { this.table.visible = false; this.board.clear(); this.lay(); }
+    this.table.visible = false; this.board.clear(); this.lay();
   }
 
   /** How seriously the opponent plays: it starts out careless and learns from the games it loses. */
