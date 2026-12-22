@@ -51,7 +51,7 @@ const page = readFileSync(join(dist, 'index.html'), 'utf8');
 const NEWER = own.build + 1000, BROKEN = own.build + 2000;
 const sites = {
   newer: makeSite('newer', NEWER, page.replace('<head>', '<head>\n    <meta name="device-test" content="newer" />')),
-  // a build whose page never runs the game, so it never reports that it started
+  // a build whose page never runs the game, so it never reports that it loaded
   broken: makeSite('broken', BROKEN, '<!doctype html><html><head><meta name="device-test" content="broken" /></head><body>broken build</body></html>'),
 };
 let serving = sites.newer;
@@ -104,7 +104,8 @@ function send(method, params, timeout) {
 const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
 async function until(expression, seconds, what) {
-  for (let i = 0; i < seconds; i++) {
+  // by the clock: while the page is busy every question takes its full five seconds
+  for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
     try { const v = await js(expression, 5000); if (v) return v; } catch { await connect().catch(() => {}); }
     await sleep(1000);
   }
@@ -187,7 +188,7 @@ try {
   await shot('4-broken');
   let runs = 0;
   for (; runs < 5 && await marker() === 'broken'; runs++) await restart();
-  check('went back after the broken build failed to start twice', await marker() === '' && runs === 2, `restarts: ${runs}`);
+  check('went back after the broken build failed to load three times', await marker() === '' && runs === 3, `restarts: ${runs}`);
   await until(`!!document.querySelector('.app-version')`, 120, 'the version line after going back');
   const back = await native('info');
   check('back on the installer copy', back.build === own.build && back.downloaded === false, JSON.stringify(back));
@@ -199,6 +200,8 @@ try {
   log('FAIL', err.message, '| requests seen by the test site:', requests.length);
   await shot('error');
 } finally {
+  // a crash or a kill for lack of memory shows here, not in the page
+  try { log('processes that died:\n' + sh(`logcat -d | grep -iE "has died|exited due to signal|Fatal signal|lowmemorykiller|OutOfMemory|onRenderProcessGone" | grep -iE "island|webview|sandboxed|OutOfMemory" | tail -12 || true`)); } catch { /* no device */ }
   try { writeFileSync(join(shots, 'device-logcat.txt'), sh('logcat -d -s Capacitor:* LiveUpdate:* chromium:* AndroidRuntime:* Capacitor/Console:*')); } catch { /* no device */ }
   ws?.close();
   server.close();

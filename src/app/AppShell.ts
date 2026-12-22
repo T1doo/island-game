@@ -41,6 +41,14 @@ function buildDate(build: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/**
+ * Call once the game has loaded: the build is good and its trial ends. Until then the app counts every start, and a
+ * downloaded build that keeps failing to load (a crash, no memory left) is dropped for the installer's own copy.
+ */
+export function confirmBuild(): void {
+  if (isApp) void call('confirm').catch(() => {});
+}
+
 let laterReady: (() => void) | null = null;
 
 /**
@@ -54,7 +62,6 @@ export async function updateBeforeLoading(label: HTMLElement, bar: HTMLElement):
   if (!isApp) return;
   const splash = document.querySelector('.splash-inner');
   try {
-    void call('confirm');                 // this page started, so the build it came from is good
     const info = await call<Info>('info');
     const version = document.createElement('div');
     version.className = 'app-version';

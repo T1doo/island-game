@@ -5,7 +5,7 @@ import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
-import { onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
+import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
@@ -54,6 +54,7 @@ async function boot() {
     label.textContent = '准备好了';
     startBtn.disabled = false;
     startBtn.classList.add('ready');
+    confirmBuild();               // Android app only: this build loads, keep it
     const begin = () => {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen

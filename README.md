@@ -209,7 +209,7 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 - **存档在手机上**：背包、宝箱进度、角色和设置都保存在应用自己的数据里，更新和重新安装（覆盖安装）都不会丢；卸载应用才会清掉。应用里的存档和浏览器里的存档是分开的。
 - 返回键先关掉打开的地图或手册；什么都没开时连按两次回到桌面。
 
-怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续两次没能启动就自动退回安装包自带的那一版，不会再试那一版。
+怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续三次没能完整加载就自动退回安装包自带的那一版，不会再试那一版。
 
 - 本地构建：装好 JDK 21 和 Android SDK 后，`npm run android && cd android && ./gradlew assembleRelease`（Capacitor 的命令行需要 Node 24）。
 - `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
