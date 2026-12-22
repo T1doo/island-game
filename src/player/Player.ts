@@ -602,6 +602,8 @@ export class Player {
       if (wall0 && !steep && !onRock && w.blocked(p.x, p.z, RADIUS, p.y)) { onRock = true; this.rockHold = 0.3; }
       const canGrab = (this.autoClimb || this.grabbed) && this.noGrab <= 0;
       if (this.state === 'ground' && this.pushTime > 0.22 && canGrab) { onRock = true; this.rockHold = 0.6; this.pushTime = 0; }
+      // out of the water on to a rock that stands in it
+      if (this.state === 'swim' && this.dive < 0.3 && this.pushTime > 0.3 && canGrab) { this.state = 'wall'; onRock = true; this.rockHold = 0.6; this.pushTime = 0; this.dive = 0; this.diveVel = 0; p.y = Math.max(p.y, water - 0.9); }
       if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
       if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
       const slide = steep && this.state === 'ground';
@@ -666,9 +668,10 @@ export class Player {
         // rock ahead that stands too high to step on: stay put and go up its side until the top is within reach
         if (w.climbAt(p.x, p.z) - p.y > REACH) { p.x = prevX; p.z = prevZ; this.held = true; }
         this.pushTime = 0;
-      } else if (this.state === 'ground' && moving && rockTop > -Infinity
-        && (p.x - prevX) * this.move.x + (p.z - prevZ) * this.move.z < 0.5 * maxSpeed * dt) this.pushTime += dt;
-      else this.pushTime = Math.max(0, this.pushTime - dt);
+      } else if ((this.state === 'ground' || this.state === 'swim') && moving
+        && (p.x - prevX) * this.move.x + (p.z - prevZ) * this.move.z < 0.5 * maxSpeed * dt) {
+        if (rockTop > -Infinity) this.pushTime += dt;      // (thrown back a finger's breadth every other frame counts as pushing on)
+      } else this.pushTime = Math.max(0, this.pushTime - dt);
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
 

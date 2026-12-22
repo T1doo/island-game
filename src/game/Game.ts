@@ -168,6 +168,7 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
@@ -278,7 +279,7 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
-    const isles = new Isles(this.world, assets, this.terrain.material);
+    this.isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
@@ -329,7 +330,7 @@ export class Game {
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
-    this.scene.add(isles.group);
+    this.scene.add(this.isles.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
     // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
     for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;

@@ -247,7 +247,7 @@ for (const isle of ISLES) {
   }
 
   // ---- 6. the summit is a place to stand on
-  const flatten = (x0, z0, r, y0) => each((k, x, z) => { const d = Math.hypot(x - x0, z - z0) + 0.4 * noise.simplex(x / 2, z / 2); if (d < r + 2) H[k] = lerp(H[k], y0, smoothstep(r + 2, r * 0.7, d)); });
+  const flatten = (x0, z0, r, y0) => each((k, x, z) => { if (trail[k] > 0.02 && Math.hypot(x - x0, z - z0) > r * 0.6) return; const d = Math.hypot(x - x0, z - z0) + 0.4 * noise.simplex(x / 2, z / 2); if (d < r + 2) H[k] = lerp(H[k], y0, smoothstep(r + 2, r * 0.7, d)); });
   const spots = {};
   if (isle.id === 'gate') {
     const top = paths[1].pts.at(-1), west = paths[2].pts.at(-1);
@@ -435,7 +435,7 @@ function bakeArch(isle, noise, crest, ground) {
     d = Math.max(d, -q * hw * 0.8);
     // beds of stone, and the rough skin of it
     const b = (y + 0.17 * x - 0.07 * z) / 1.7, f = b - Math.floor(b);
-    const skin = 0.34 * (smoothstep(0, 0.3, f) - f) + 0.55 * n3(x / 4.2, y / 3.1, z / 4.2) * smoothstep(-0.4, -3, y - c) + 0.2 * n3(x / 1.5, y / 1.2, z / 1.5) * smoothstep(-0.3, -2, y - c);
+    const calm = smoothstep(-0.1, -1.2, y - c), skin = calm * 0.34 * (smoothstep(0, 0.3, f) - f) + 0.55 * n3(x / 4.2, y / 3.1, z / 4.2) * smoothstep(-0.4, -3, y - c) + 0.2 * n3(x / 1.5, y / 1.2, z / 1.5) * smoothstep(-0.3, -2, y - c);
     return d + skin;
   };
   const F = new Float32Array(n[0] * n[1] * n[2]), id = (i, j, k) => (k * n[1] + j) * n[0] + i;
@@ -469,7 +469,7 @@ function bakeArch(isle, noise, crest, ground) {
   console.log(`  arch: ${I.length / 3} triangles`);
   // corners in three planes, indices as steps from the one before
   const m = P.length / 3, planes = new Uint16Array(m * 3); for (let v = 0; v < m; v++) for (let q = 0; q < 3; q++) planes[q * m + v] = P[v * 3 + q];
-  return { origin: lo, verts: m, tris: I.length / 3, pos: store(pack16(planes, m * 3)), idx: store(pack16(Uint16Array.from(I), I.length)) };
+  return { x: a.x, half: a.half, origin: lo, verts: m, tris: I.length / 3, pos: store(pack16(planes, m * 3)), idx: store(pack16(Uint16Array.from(I), I.length)) };
 }
 
 // ---- one picture that is a parcel: length of the head, the head as text, then the numbers, three bytes to a pixel

@@ -1,5 +1,6 @@
 /** The islands off Crescent Bay as tools/terrain/isles.mjs wrote them. Heights are metres above the sea. */
-export interface IsleArch { origin: number[]; pos: Float32Array; index: Uint32Array }
+/** `x`: middle of the opening, `half`: half its width at the water */
+export interface IsleArch { x: number; half: number; origin: number[]; pos: Float32Array; index: Uint32Array }
 export interface IsleSquare { x: number; z: number; h: Float32Array }
 export interface IsleData {
   id: string;
@@ -23,7 +24,7 @@ interface Head {
     id: string; box: number[]; paths: IsleData['paths']; spots: IsleData['spots'];
     coarse: { at: number; w: number; h: number }; tiles: { x: number; z: number; at: number }[];
     map: { w: number; h: number; at: number[] };
-    arch?: { origin: number[]; verts: number; tris: number; pos: number; idx: number };
+    arch?: { x: number; half: number; origin: number[]; verts: number; tris: number; pos: number; idx: number };
   }[];
   veg: Record<string, number[]>; base: number; sub: number; tile: number;
 }
@@ -60,7 +61,7 @@ export function parseIsles(rgba: Uint8ClampedArray): Isles {
       if (a) {
         const p = unpack16(b, from + a.pos, a.verts * 3, a.verts * 3), pos = new Float32Array(p.length);
         for (let v = 0; v < a.verts; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = p[q * a.verts + v] / 256 + a.origin[q];
-        arch = { origin: a.origin, pos, index: Uint32Array.from(unpack16(b, from + a.idx, a.tris * 3, a.tris * 3)) };
+        arch = { x: a.x, half: a.half, origin: a.origin, pos, index: Uint32Array.from(unpack16(b, from + a.idx, a.tris * 3, a.tris * 3)) };
       }
       return {
         id: i.id, box: i.box, paths: i.paths, spots: i.spots, w, h, arch,
