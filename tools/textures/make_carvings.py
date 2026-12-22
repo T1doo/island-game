@@ -42,6 +42,7 @@ ISLES = {
     # and the two landings of the river raft
     '听竹渡': ('听竹渡', 0.94, 0.25, 300, dict(font='kai')), '潮音渡': ('潮音渡', 0.94, 0.25, 300, dict(font='kai')),
     '瞭望塔': ('瞭望塔', 0.94, 0.25, 300, dict(font='wen')),      # the watchtower's gate
+    '映月渡': ('映月渡', 0.94, 0.25, 300, dict(font='kai')), '飞花滑道': ('飞花滑道', 1.04, 0.25, 300, dict(font='kai')),      # jetty and water slide of the lake in the forest
     '百步穿杨': ('百步穿杨', 1.04, 0.25, 300, dict(font='kai')),      # the pavilion of the archery range
     '攀岩小栈': ('攀岩小栈', 1.04, 0.25, 300, dict(font='kai')),      # the climbers' shelter under the north cliff
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
