@@ -387,7 +387,7 @@ export class Hats implements BeachToy {
   private reach: { t: number; at: THREE.Vector3; then: (() => void) | null } = { t: 9, at: new THREE.Vector3(), then: null };
   private stooping(dt: number): void {
     const r = this.reach, pl = this.ctx.player;
-    if (pl.gaze && r.t > 1.2 && this.phase !== 'digging' && this.phase !== 'gift') pl.gaze = null;
+    if ((pl.gaze === r.at || pl.gaze === this.stare) && r.t > 1.2 && this.phase !== 'digging' && this.phase !== 'gift') pl.gaze = null;
     if (r.t > 1.2) return;
     r.t += dt;
     const own = this.back && this.hat ? A.copy(this.hat.obj.position).addScaledVector(B.set(Math.sin(this.ctx.player.yaw), 0, Math.cos(this.ctx.player.yaw)), 0.15) : r.at;      // the hand goes with it
