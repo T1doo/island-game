@@ -1,3 +1,4 @@
+import type { OfferNow } from '../game/Interact';
 import * as THREE from 'three';
 import './sea.css';
 import { G } from '../render/globals';
@@ -149,7 +150,7 @@ export class Dive {
   }
 
   /** Things on the bottom within reach of a diver's hand: called every frame by the E-prompt system. */
-  offer(player: Diver, time: number, offer: (text: string, fn: () => void) => void): void {
+  offer(player: Diver, time: number, offer: OfferNow): void {
     if ((player.state !== 'swim' && player.state !== 'ground') || player.towed) return;
     const p = player.pos;
     if (this.world.terrainAt(p.x, p.z) > -0.25) return;
@@ -168,11 +169,11 @@ export class Dive {
       this.flora.take(it, time + 900); this.save.pearls++; this.persist();
       this.onNotice(`得到一颗珍珠 · 一共 ${this.save.pearls} 颗`); this.onSound('chime', 0.6, 1.25);
       for (let k = 0; k < 6; k++) this.bubble(it.x + (Math.random() - 0.5) * 0.4, it.y + 0.3, it.z + (Math.random() - 0.5) * 0.4, 0.012 + Math.random() * 0.02);
-    });
+    }, { x: it.x, y: it.y + 0.25, z: it.z });
     else offer(it.kind === 'scallop' ? '捡起扇贝壳' : '捡起海螺', () => {
       this.flora.take(it, time + 1200); this.save.shells++; this.persist();
       this.onNotice(`${it.kind === 'scallop' ? '扇贝壳' : '海螺'} +1 · 一共 ${this.save.shells} 个贝壳`); this.onSound('pop', 0.6, 1.1);
-    });
+    }, { x: it.x, y: it.y + 0.05, z: it.z });
   }
 
   update(dt: number, time: number, cam: THREE.Vector3, player: Diver, underwater: boolean): void {
