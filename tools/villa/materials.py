@@ -200,6 +200,26 @@ MATS = {
     'scroll_hills': dict(color=(1, 1, 1), rough=0.95, art=52),
     'scroll_words': dict(color=(1, 1, 1), rough=0.95, art=53),
     'couplet_tea': dict(color=(1, 1, 1), rough=0.6, art=54),
+    # ---- the pottery with the dragon kiln (villa_pottery.py): kiln brick, burnt clay, glazes; signs painted by make_pottery_art.py
+    'kiln_brick': dict(acg='Bricks085', tile=1.35, tint=(1.12, 1.04, 0.98), rough=1.0, sat=0.88),
+    'old_brick': dict(acg='Bricks094', tile=1.45, tint=(1.05, 0.98, 0.92), rough=1.0, sat=0.8),
+    'soot_brick': dict(acg='Bricks094', tile=1.45, tint=(0.42, 0.36, 0.33), rough=0.85, share='old_brick'),
+    'saggar': dict(acg='Concrete034', tile=0.7, tint=(0.62, 0.44, 0.33), rough=0.95, share='concrete'),
+    'saggar_dark': dict(acg='Concrete034', tile=0.7, tint=(0.4, 0.27, 0.2), rough=0.9, share='concrete'),
+    'clay_wet': dict(color=(0.42, 0.35, 0.29), rough=0.32),
+    'clay_raw': dict(color=(0.68, 0.61, 0.53), rough=0.8),
+    'bisque': dict(color=(0.8, 0.58, 0.44), rough=0.92),
+    'glaze_sky': dict(color=(0.45, 0.66, 0.74), rough=0.16),
+    'glaze_celadon': dict(color=(0.38, 0.56, 0.44), rough=0.14),
+    'glaze_iron': dict(color=(0.07, 0.035, 0.022), rough=0.12),
+    'glaze_amber': dict(color=(0.42, 0.2, 0.06), rough=0.14),
+    'glaze_white': dict(color=(0.93, 0.93, 0.9), rough=0.12),
+    'glaze_red': dict(color=(0.42, 0.03, 0.035), rough=0.1),
+    'glaze_cobalt': dict(color=(0.05, 0.1, 0.36), rough=0.14),
+    'sign_kiln': dict(color=(1, 1, 1), rough=0.6, art=60),
+    'kiln_chart': dict(color=(1, 1, 1), rough=0.9, art=61),
+    'glaze_chart': dict(color=(1, 1, 1), rough=0.5, art=62),
+    'noren_kiln': dict(color=(1, 1, 1), rough=0.95, art=63, double=True),
 }
 
 
