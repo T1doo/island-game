@@ -38,7 +38,10 @@ export default async ({ page, run, shot }) => {
   await draw(); await wait(300); await shot(`${tag}-list`);
   if (phone) {
     const top = () => page.evaluate(() => document.querySelector('.tv-body').scrollTop), c = await page.createCDPSession(), a = await top();
-    await c.send('Input.synthesizeScrollGesture', { x: 400, y: 280, yDistance: -200, gestureSourceType: 'touch', speed: 1200 });
+    const finger = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 400, y }] : [] });
+    await finger('touchStart', 300);
+    for (let y = 290; y > 100; y -= 15) { await finger('touchMove', y); await wait(30); }
+    await finger('touchEnd'); await wait(500);
     const b = await top();
     check('a finger scrolls the list', b > a + 80, `${a} > ${b}`);
   }

@@ -1,11 +1,14 @@
 // Stands the camera in front of every television on the island, without going online, and also watches from a seat.
+// Slow (it draws every room); ONLY=c,rest limits it to those buildings.
 // node tools/shots/session.mjs tools/tv/sets.session.mjs "nosound&freeze&t=10&fresh&nowarm"      Shots: shots/tv-set-*.png
-export default async ({ run, shot }) => {
+export default async ({ page, run, shot }) => {
+  await page.setViewport({ width: 640, height: 360, deviceScaleFactor: 1 });          // drawing in software is slow
+  await run(async (g) => { await Promise.all(g.villas.villas.map((v) => v.baseJob)); });
   const names = await run((g) => g.villas.villas.map((v) => `${v.site.id}:${v.data?.tvs?.length ?? 0}`));
   console.log(names.join(' '));
   for (let i = 0; i < names.length; i++) {
     const n = +names[i].split(':')[1];
-    if (!n) continue;
+    if (!n || (process.env.ONLY && !process.env.ONLY.split(',').includes(names[i].split(':')[0]))) continue;
     await run(async (g, i) => { const v = g.villas.villas[i]; await g.villas.warm({ x: v.site.x, y: 0, z: v.site.z }); g.tv.begin = () => {}; }, i);
     for (let k = 0; k < n; k++) {
       const r = await run((g, i, k) => {
@@ -26,7 +29,7 @@ export default async ({ run, shot }) => {
       }, i, k);
       await shot(`tv-set-${names[i][0]}${k}`);
       const after = await run((g) => { g.tv.close(); for (let j = 0; j < 25; j++) g.step(1 / 30); return g.player.state; });
-      const ok = r.live && r.near === 1 && Math.abs(r.w / r.h - 16 / 9) < 0.03 && r.x > 0 && r.y >= 0 && r.y + r.h <= 720 && after === r.before;
+      const ok = r.live && r.near === 1 && Math.abs(r.w / r.h - 16 / 9) < 0.03 && r.x > 0 && r.y >= 0 && r.y + r.h <= 360 && (after === r.before || r.before === 'air');          // set down a little high, the player lands meanwhile
       if (!ok) process.exitCode = 1;
       console.log(`${ok ? 'PASS' : 'FAIL'}  ${names[i]} set ${k}`, JSON.stringify(r), after);
     }
