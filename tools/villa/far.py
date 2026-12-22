@@ -32,7 +32,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'villa')
 MAX_TRIS = 5000          # the house
 YARD_TRIS = 1000         # what stands on its terraces
-STEP = 3.4               # longest edge between two samples of the light, metres
+STEP = 4.4               # longest edge between two samples of the light, metres
 PANE = 1.5               # the same for windows
 AIRY = ('curtain', 'pendant', 'chandelier', 'string', 'canopy', 'net', 'plant', 'hanging', 'shower')       # mostly air: a box in their place would hide the room
 GLASS = ('glass', 'glass_frost')
@@ -458,7 +458,7 @@ def build(name, v, built, path):
             continue
         if len(f.p) == 4:                                          # it reaches behind its frame, so that no light shows between the two
             f = Face([c + (p - c) + 0.06 * np.sign(np.round(p - c, 3)) * (np.abs(f.n) < 0.5) for p in f.p], f.mat, 'glass')
-        for g in (f, Face(f.p[::-1], f.mat, 'glass')):
+        for g in (Face(f.p - f.n * 0.05, f.mat, 'glass'), Face((f.p + f.n * 0.05)[::-1], f.mat, 'glass')):      # a little back, or it flickers through its bars
             windows.append(g)
 
     # what can be seen from outside
@@ -513,7 +513,7 @@ def build(name, v, built, path):
     def weight(f):
         if f.kind in ('glass', 'roof'):
             return 4
-        return 1 if f.kind == 'shell' else (3 if any((f.p >= lo).all() and (f.p <= hi).all() for lo, hi in frames) else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
+        return 3 if f.kind == 'shell' else (3 if any((f.p >= lo).all() and (f.p <= hi).all() for lo, hi in frames) else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
     parts.sort(key=lambda f: -(size(f) ** 0.85) * min(f.seen, 0.5) * weight(f))
     tris, chosen = 0, []
     for f in parts:
