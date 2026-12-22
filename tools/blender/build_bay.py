@@ -18,6 +18,8 @@ OBJECTS, TOTAL = [], {}
 def emit(name, kind, lod, mb, **kw):
     if not mb.f:
         return
+    if not name.startswith('isle'):                            # whole millimetres pack small (the islands round more coarsely)
+        mb.v = [tuple(round(float(q) * 1024) / 1024 for q in p) for p in mb.v]
     OBJECTS.append(mb.to_object(f'{name}__{kind}__lod{lod}', **kw))
     TOTAL.setdefault(name, []).append(f'{kind} {mb.tris()}')
 

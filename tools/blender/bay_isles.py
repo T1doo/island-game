@@ -10,6 +10,7 @@ import random
 import fast_simplification
 import numpy as np
 from canopy import canopy
+from skit import sphere
 from kit import MB, UP, hexc, mix, norm, shade, tube, v3
 from scenery_plants import palm_frond
 from scipy.ndimage import map_coordinates
@@ -112,7 +113,7 @@ def isle(emit, name, seed, pillars, holes=(), voxel=0.85, tris=15000, trees=60, 
     tide = np.clip(1 - np.abs(V[:, 1] - 0.4) / 1.3, 0, 1)
     col *= (0.5 + 0.55 * open_)[:, None] * (1 - 0.45 * tide)[:, None]
     rock = MB()
-    rock.v = [tuple(map(float, p)) for p in V]; rock.n = [tuple(map(float, p)) for p in N]
+    rock.v = [tuple(round(float(q) * 64) / 64 for q in p) for p in V]; rock.n = [tuple(map(float, p)) for p in N]
     rock.c = [tuple(map(float, np.clip(p, 0, 1))) for p in col]
     rock.uv = rock.w = rock.g = [(0.0, 0.0)] * len(V); rock.fix = [True] * len(V)
     rock.f = [tuple(int(i) for i in f) for f in F]
@@ -132,10 +133,12 @@ def isle(emit, name, seed, pillars, holes=(), voxel=0.85, tris=15000, trees=60, 
             continue
         done.append((p, r))
         lift = r * rng.uniform(0.35, 0.8)
-        canopy(leaf, core, rng, tuple(p + UP * lift), (r, r * rng.uniform(0.6, 0.85), r), r * 0.95, 24, LEAF_LO, LEAF_HI, [0, 0, 1, 2], 1, rng.random(), core_scale=0.7, lod=1)
-    for k in gen.choice(len(F), size=int(trees * 1.1), p=wall / wall.sum()):
-        r = rng.uniform(0.9, 1.7)
-        canopy(leaf, None, rng, tuple(mid[k] + fnn[k] * 0.1 - UP * r * 0.3), (r, r * 1.6, r), r * 1.3, 13, LEAF_LO, LEAF_HI, [0, 1, 2], 1, rng.random(), core_scale=0.6, lod=1)
+        squash = rng.uniform(0.6, 0.85)
+        canopy(leaf, None, rng, tuple(p + UP * lift), (r, r * squash, r), r * 0.62, 62, LEAF_LO, LEAF_HI, [0, 0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
+        sphere(core, tuple(p + UP * lift), 1.0, shade(LEAF_LO, 0.42), 7, wind=(0.3, 0), squash=(r * 0.74, r * squash * 0.74, r * 0.74), col_top=shade(LEAF_LO, 0.62))
+    for k in gen.choice(len(F), size=int(trees * 0.6), p=wall / wall.sum()):
+        r = rng.uniform(0.9, 2.1)
+        canopy(leaf, None, rng, tuple(mid[k] + fnn[k] * 0.1 - UP * r * 0.5), (r, r * 1.7, r), r * 0.72, 34, LEAF_LO, LEAF_HI, [0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
     # palms lean out over the edges
     tops = sorted(done, key=lambda e: -e[0][1])
     for p, r in rng.sample(tops, min(palms, len(tops))):
@@ -146,6 +149,8 @@ def isle(emit, name, seed, pillars, holes=(), voxel=0.85, tris=15000, trees=60, 
         for i in range(12):
             t = i / 12
             palm_frond(fr, rng, pts[-1], i * 2.39996, math.radians(68 - 95 * t), 3.6, 7, math.radians(60 + 45 * t), 1.15, mix(hexc('#2a6327'), hexc('#47902f'), rng.random()), mix(hexc('#47902f'), hexc('#a5c552'), rng.random()), 0.34, rng.random(), rib_sides=3, rib_pts=4)
+    for mb in (leaf, core, fr, bark):                          # seen from hundreds of metres: a centimetre and a half is fine enough, and packs small
+        mb.v = [tuple(round(float(q) * 64) / 64 for q in p) for p in mb.v]
     emit(name, 'leaf', 0, leaf); emit(name, 'solid', 0, core); emit(name, 'frond', 0, fr); emit(name, 'bark', 0, bark)
 
 

@@ -86,6 +86,25 @@ def palm(emit, name, seed, line, fronds, length):
     emit(name, 'bark-palm', 0, bark); emit(name, 'frond', 0, fr); emit(name, 'solid', 0, solid)
 
 
+def swing_beam(emit):
+    """A spar lashed across palm A, its free end held up by a rope: the swing hangs from it at z = 5.25, 2.98 m up."""
+    wood, solid = MB(), MB()
+    pts = [v3(0.2, 3.02 + 0.015 * math.sin(i * 1.7), 4.05 + 0.31 * i) for i in range(7)]
+    tube(wood, pts, [0.05, 0.058, 0.055, 0.05, 0.05, 0.045, 0.038], 9, [(1.0, 0.96, 0.9)] * 7, [(0, 0)] * 7, cap=True)
+    for k in range(5):                                         # the lashing round trunk and spar
+        a = 0.3 * (k - 2)
+        ring = [v3(0.06 + 0.25 * math.cos(t), 3.02 + 0.13 * math.sin(t) + 0.1 * a, 4.7 + 0.24 * math.sin(t) * math.cos(a) + 0.05 * a) for t in np.linspace(0, 2 * math.pi, 15)]
+        tube(solid, ring, [0.013] * 15, 5, [shade(ROPE, 0.88 + 0.06 * k)] * 15, [(0, 0)] * 15)
+    for side in (-0.06, 0.06):
+        stay = [v3(0.2 + side * 0.3, 3.04, 5.8), v3(0.1 + side, 4.1, 5.52), v3(-0.08 + side * 3, 5.05, 5.4)]
+        tube(solid, curve(stay, 4), [0.012] * 9, 5, [ROPE] * 9, [(0, 0)] * 9)
+    for y in (4.95, 5.0, 5.05):
+        ring = [v3(-0.1 + 0.19 * math.cos(t), y + 0.04 * math.cos(t), 5.5 + 0.19 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 15)]
+        tube(solid, ring, [0.013] * 15, 5, [shade(ROPE, 0.95)] * 15, [(0, 0)] * 15)
+    lashing(solid, v3(0.2, 3.02, 5.8), 0.045, ROPE, 0.08)
+    emit('baySwingBeam', 'tri-wood', 0, wood); emit('baySwingBeam', 'solid', 0, solid)
+
+
 # ------------------------------------------------------------------ the flower gate
 def gate(emit):
     """Bleached driftwood 3.6 m across and 3 m high, grown over with bougainvillea and frangipani, sheer white cloth,
@@ -313,7 +332,7 @@ def grass(emit, name, seed, blades, h0):
         for i in range(5):
             t = i / 4
             e = e0 - 1.25 * t * t * rng.uniform(0.7, 1.2)
-            w = 0.0065 * (1 - t) + 0.0006
+            w = 0.012 * (1 - t) ** 0.7 + 0.0008
             wind = (0.35 * t * t, 0.1 * (k % 7))
             n = norm(o2 * -0.4 + UP + s * 0.2)
             cur = (fr.add(p - s * w, n, shade(col, 0.6 + 0.55 * t), PLAIN, wind), fr.add(p + s * w, n, shade(col, 0.6 + 0.55 * t), PLAIN, wind))
@@ -386,6 +405,7 @@ def build_shore(emit):
     # A runs low over the sand before it climbs: its trunk is a seat. B stands behind it.
     palm(emit, 'bayPalmA', 7, [(0, -0.7, -0.15), (0, 0.12, 0.15), (0.05, 0.62, 1.1), (0.1, 0.98, 2.3), (0.05, 1.7, 3.6), (-0.05, 3.2, 4.8), (-0.1, 5.0, 5.5), (0, 6.7, 5.9)], 30, 4.3)
     palm(emit, 'bayPalmB', 9, [(0, -0.7, 0), (0, 0.5, 0.12), (0.1, 2.2, 0.7), (0.12, 4.2, 1.7), (0.02, 6.3, 2.75), (-0.05, 8.3, 3.5)], 28, 4.1)
+    swing_beam(emit)
     gate(emit)
     creeper(emit, 'bayCreeperA', 3, 26, 1.9)
     creeper(emit, 'bayCreeperB', 8, 15, 1.35)

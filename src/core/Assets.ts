@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
 import { whenRestored } from '../render/lost';
-import { onPhone } from './phoneTextures';
+import { AS_STORED, onPhone } from './phoneTextures';
 import { parseCave, type CaveData } from '../cave/data';
 
 const BASE = import.meta.env.BASE_URL;
@@ -175,7 +175,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
-    if (name.startsWith('blossom')) t.flipY = false;      // read with the uv of the models as glTF writes them
+    if (AS_STORED.test(name)) t.flipY = false;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   }), '贴图');
