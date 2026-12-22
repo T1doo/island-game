@@ -195,7 +195,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
-  const heldP = track(loadHeld(scanLoader, ['held', 'pals', 'finds', 'catch'].map((n) => `${BASE}models/${n}.glb`)), '物品');
+  const heldP = track(loadHeld(scanLoader, ['held', 'pals', 'finds', 'catch', 'lamp'].map((n) => `${BASE}models/${n}.glb`)), '物品');
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
   const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const caveP = track(fetchBuf('data/cave.dat').then(parseCave), '洞穴');
