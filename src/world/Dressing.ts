@@ -35,7 +35,7 @@ interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: numbe
 const CELL = 72;
 const WHITE = new THREE.Color(1, 1, 1);
 /** parts that never collide: cloth, nets, lamps, and anything marked -deco */
-const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
+const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
