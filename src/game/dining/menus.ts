@@ -60,6 +60,19 @@ export const MENUS: Record<string, Menu> = {
       ] },
     ],
   },
+  tea: {
+    title: '听松茶舍', sub: '茶单',
+    sections: [
+      { name: '茶', dishes: [
+        drink('gaiwan', '盖碗云雾茶', '望海峰半山腰的绿茶，茶叶在碗里慢慢舒开', '茶喝完了，嘴里慢慢回甘'),
+        drink('tea', '茉莉花茶', '一壶清香的热茶，慢慢喝', '茶喝完了，满口花香'),
+      ] },
+      { name: '茶点', dishes: [
+        food('osmanthus', '桂花糕', '糯米粉蒸的，上面冻着一层桂花蜜', '桂花糕吃完了，手指上都是桂花香', 4),
+        food('tangyuan', '酒酿圆子', '小圆子浮在热甜酒酿里，撒一把桂花', '圆子吃完了，连汤都喝光了', 4),
+      ] },
+    ],
+  },
   bar: {
     title: '吧台', sub: '酒水单',
     sections: [
