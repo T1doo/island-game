@@ -276,6 +276,13 @@ export class World {
     return null;
   }
 
+  /** Can something solid be this high? Trunks and buildings end near the ground, but a ship may float far above the sea floor. */
+  mayTouch(p: THREE.Vector3): boolean {
+    if (p.y < this.heightAt(p.x, p.z) + 16) return true;
+    for (const m of this.movers) if (Math.hypot(p.x - m.matrix.elements[12], p.z - m.matrix.elements[14]) < m.radius) return true;
+    return false;
+  }
+
   private moverGround(x: number, z: number, feetY: number): number {
     let g = -Infinity;
     for (const m of this.movers) {
@@ -287,6 +294,23 @@ export class World {
       if (top > -Infinity) g = Math.max(g, feetY + (top - q.y) / Math.max(0.5, e[5]));      // straight up or down from the feet to a slightly tilted deck
     }
     return g;
+  }
+
+  /** Underside of the lowest deck of a ship that hangs over a head here (see ceilingAt). */
+  private moverCeiling(x: number, z: number, radius: number, feetY: number): number {
+    let low = Infinity;
+    for (const m of this.movers) {
+      const e = m.matrix.elements, dx = x - e[12], dz = z - e[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse), up = Math.max(0.5, e[5]);
+      const look = (list: readonly Block[]) => {
+        for (const b of list) if (!b.off && b.y0 >= q.y + 1.2 && q.x + radius > b.minX && q.x - radius < b.maxX && q.z + radius > b.minZ && q.z - radius < b.maxZ) low = Math.min(low, feetY + (b.y0 - q.y) / up);
+      };
+      // a head reaches a little way into what is listed for its neighbours
+      const here = m.near(q.x, q.z), fore = m.near(q.x, q.z + radius), aft = m.near(q.x, q.z - radius);
+      look(here); if (fore !== here) look(fore); if (aft !== here) look(aft);
+    }
+    return low;
   }
 
   private moverWall(x: number, z: number, feetY: number): boolean {
@@ -458,6 +482,7 @@ export class World {
     }
     const hulls = this.hullGrid.get(this.key(x, z));
     if (hulls) for (const s of hulls) low = Math.min(low, hullCeiling(s, x, z, radius, from));
+    if (this.movers.length) low = Math.min(low, this.moverCeiling(x, z, radius, feetY));
     return low;
   }
 
