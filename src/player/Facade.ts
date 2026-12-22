@@ -14,7 +14,7 @@ const PULL = 1.3;
 
 export interface Hold { x: number; z: number; nx: number; nz: number; /** the feet, where they are not at the height they were */ y?: number }
 /** From one hold to another, or over an edge on to what is above it: a short way along a curve that the keys do not change. */
-interface Way { t: number; time: number; from: THREE.Vector3; to: THREE.Vector3; up: number; n0: [number, number]; n1: [number, number]; end: 'hold' | 'stand'; around?: [number, number]; /** past what is in the way: through these places */ past?: THREE.Vector3[] }
+interface Way { t: number; time: number; from: THREE.Vector3; to: THREE.Vector3; up: number; n0: [number, number]; n1: [number, number]; end: 'hold' | 'stand'; around?: [number, number]; /** past what is in the way: through these places, one after the other */ past?: THREE.Vector3[] }
 
 export interface FacadeKeys { up: number; aside: number; /** metres per second going up */ rate: number; /** the camera's right, seen from above */ rx: number; rz: number }
 
@@ -38,6 +38,10 @@ export class Facade {
   private lost = 0;
   /** the last place where the whole body was clear of everything */
   private good = { x: 0, y: 0, z: 0, nx: 0, nz: 1 };
+  /** the last place with something to hang on to, and where the way over a ledge from there came to nothing */
+  private held = { x: 0, y: 0, z: 0, nx: 0, nz: 1 };
+  private vain = { x: 0, y: -1e9, z: 0 };
+  private sought = { x: 0, y: -1e9, z: 0 };
   private tried = { x: 0, y: 0, z: 0, wait: 0 };
 
   constructor(private world: World, private pos: THREE.Vector3, private tall: () => number) {}
@@ -60,6 +64,8 @@ export class Facade {
   /** Nothing for the hands here, but there is again a little higher: over a gap between a wall and the roof above it. */
   private bridges(x: number, z: number, nx: number, nz: number, y: number): boolean {
     if (this.front(x, z, nx, nz, y + 0.02, y + 0.8, 0.12) > STAND + REACH) return false;
+    const v = this.vain;
+    if (Math.abs(y - v.y) < 1.2 && Math.hypot(x - v.x, z - v.z) < 0.25) return false;
     for (let up = 0.15; up < 1.3; up += 0.15) { if (!this.fits(x, z, nx, nz, y + up)) return false; if (this.holds(x, z, nx, nz, y + up)) return true;
       // or the wall stands further in up there, and one can move in to it over the ledge
       const d = this.front(x, z, nx, nz, y + up + 0.15, y + up + 1.7, 0.12);
@@ -100,11 +106,69 @@ export class Facade {
         }
       }
     }
+    if (!best && !rock) best = this.under();
     if (!best) return false;
     let len = 0;
     [p, ...best].reduce((a, b) => { len += a.distanceTo(b); return b; });
-    this.go(best[2], nx, nz, Math.max(0.25, len / 1.7), 0, 'hold');
+    this.go(best[best.length - 1], nx, nz, Math.max(0.25, len / 1.7), 0, 'hold');
     this.way!.past = [p.clone(), ...best];
+    return true;
+  }
+
+  /**
+   * Under a wide floor (a platform on posts, a terrace over the wall): hand over hand along its underside, round posts and
+   * braces, to the nearest edge where one gets up. A search over a grid of places at one height.
+   */
+  private under(): THREE.Vector3[] | null {
+    const p = this.pos, { nx, nz, sought: q } = this;
+    if (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 0.05) return null;       // (looked from here before)
+    q.x = p.x; q.y = p.y; q.z = p.z;
+    const by = 0.2, W = 11, D = 21, N = (2 * W + 1) * D;                       // 2.2 m to either side, 4 m out
+    for (const dip of [0, 0.25, 0.5]) {
+      if (dip && !this.fits(p.x, p.z, nx, nz, p.y - dip)) break;
+      const y = p.y - dip, from = new Int32Array(N).fill(-2), reach = new Uint8Array(N), queue = [W * D];
+      const at = (c: number, up = 0) => { const s = (Math.floor(c / D) - W) * by, o = (c % D) * by; return p.clone().set(p.x + nz * s + nx * o, y + up, p.z - nx * s + nz * o); };
+      from[W * D] = -1;
+      for (let i = 0; i < queue.length; i++) {
+        const c = queue[i], a = at(c), s = Math.floor(c / D), o = c % D;
+        let up = 0;
+        while (up < dip + 0.3 && this.fits(a.x, a.z, nx, nz, y + up + 0.1)) up += 0.1;
+        if (i && up >= dip + 0.25 && this.holds(a.x, a.z, nx, nz, y + up)) {
+          const way = [at(c, up)];
+          for (let b = c; b >= 0; b = from[b]) way.unshift(at(b));
+          // straight on where the way does not turn
+          return way.filter((v, k) => k === 0 || k >= way.length - 2 || Math.abs((v.x - way[k - 1].x) - (way[k + 1].x - v.x)) + Math.abs((v.z - way[k - 1].z) - (way[k + 1].z - v.z)) > 0.01);
+        }
+        // (across a gap no wider than the arms)
+        if (!this.holds(a.x, a.z, nx, nz, y) && (reach[c] = (c === W * D ? 0 : reach[from[c]]) + 1) > 2) continue;
+        for (const [ds, d] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+          const n = (s + ds) * D + o + d;
+          if (s + ds < 0 || s + ds > 2 * W || o + d < 0 || o + d >= D || from[n] !== -2) continue;
+          const b = at(n);
+          from[n] = this.fits(b.x, b.z, nx, nz, y) && this.fits((a.x + b.x) / 2, (a.z + b.z) / 2, nx, nz, y) ? c : -3;
+          if (from[n] === c) queue.push(n);
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Come to where there is nothing for the hands: in over the ledge to the wall behind it, or back to the last hold.
+   * False when neither is possible.
+   */
+  private regain(): boolean {
+    const p = this.pos, { nx, nz, held: h } = this, d = this.front(p.x, p.z, nx, nz, p.y + 0.15, p.y + this.tall() + 0.05, 0.2, 1.4), s = d - STAND;
+    if (d < 1.4 && s > 0.02 && this.holds(p.x - nx * s, p.z - nz * s, nx, nz, p.y)) {
+      let free = this.fits(p.x - nx * s, p.z - nz * s, nx, nz, p.y);
+      for (let q = 0.1; q < s && free; q += 0.1) free = this.fits(p.x - nx * q, p.z - nz * q, nx, nz, p.y);
+      if (free) { this.go(p.clone().set(p.x - nx * s, p.y, p.z - nz * s), nx, nz, Math.max(0.2, s / 1.7), 0, 'hold'); return true; }
+    }
+    const far = Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z);
+    if (far > 1.4 || !this.fits(h.x, h.z, h.nx, h.nz, h.y) || !this.holds(h.x, h.z, h.nx, h.nz, h.y)) return false;
+    for (let u = 0.1; u < 1; u += 0.1) if (!this.fits(p.x + (h.x - p.x) * u, p.z + (h.z - p.z) * u, nx, nz, p.y + (h.y - p.y) * u)) return false;
+    const v = this.vain; v.x = h.x; v.y = h.y; v.z = h.z;
+    this.go(p.clone().set(h.x, h.y, h.z), h.nx, h.nz, Math.max(0.2, far / 1.7), 0, 'hold');
     return true;
   }
 
@@ -141,6 +205,8 @@ export class Facade {
     const p = this.pos;
     const y = h.y ?? p.y;
     this.good = { x: h.x, y: y + 0.1, z: h.z, nx: h.nx, nz: h.nz };
+    this.held = { x: h.x, y, z: h.z, nx: h.nx, nz: h.nz };
+    this.vain.y = -1e9;
     this.go(p.clone().set(h.x, y, h.z), h.nx, h.nz, 0.16 + (y - p.y) * 0.4, 0, 'hold');
   }
 
@@ -177,10 +243,12 @@ export class Facade {
     // straight over the edge, or at a slant when something stands behind it there (a lantern, a post, a plant pot)
     // (near the ground a slant would only lead round the end of a wall and down again)
     const high = !rock && p.y > w.groundAt(p.x + nx * BACK, p.z + nz * BACK, p.y) + 1;
-    for (const side of high ? [0, 0.4, -0.4, 0.8, -0.8] : [0]) for (let s = STAND + 0.03; s < STAND + reach; s += s < STAND + 0.3 ? 0.07 : 0.12) {
+    // (on top of a railing already and still something in the way behind it: also down on to a floor that lies lower)
+    const topped = high && this.front(p.x, p.z, nx, nz, p.y + 1.1, p.y + H, 0.12) > STAND + REACH;
+    for (const low of topped ? [0.4, 1.7] : [0.4]) for (const side of high ? [0, 0.4, -0.4, 0.8, -0.8, 1.15, -1.15] : [0]) for (let s = STAND + 0.03; s < STAND + reach; s += s < STAND + 0.3 ? 0.07 : 0.12) {
       if (side && s < STAND + 0.3) continue;
       const tx = -nx * s + nz * side, tz = -nz * s - nx * side, x = p.x + tx, z = p.z + tz, f = w.groundAt(x, z, p.y + PULL - 0.1);
-      if (f < p.y + 0.12 && !(f > p.y - 0.4 && this.front(p.x, p.z, nx, nz, p.y + 0.3, p.y + 0.9) < s)) continue;
+      if (f < p.y + 0.12 && !(f > p.y - low && this.front(p.x, p.z, nx, nz, p.y + 0.3, p.y + 0.9) < s)) continue;
       if (f > p.y + PULL + 0.35 || w.blocked(x, z, 0.3, f) || w.ceilingAt(x, z, 0.24, f) < f + 1.72 || !w.roomFor(x, z, 0.24, f + 0.5, f + 1.6)) continue;
       const len = Math.hypot(tx, tz);
       // the lowest height at which the body gets across, half upright
@@ -242,6 +310,7 @@ export class Facade {
   }
   descend(b: { hold: Hold; y: number; top: number }): void {
     this.on = true; this.dir = 0; this.lost = 0; this.slope = 0; this.nx = b.hold.nx; this.nz = b.hold.nz;
+    this.held = { x: b.hold.x, y: b.y, z: b.hold.z, nx: this.nx, nz: this.nz }; this.vain.y = -1e9;
     this.go(this.pos.clone().set(b.hold.x, b.y, b.hold.z), b.hold.nx, b.hold.nz, 0.95, Math.max(0, b.top - this.pos.y) + 0.02, 'hold');
   }
 
@@ -311,6 +380,7 @@ export class Facade {
         p.x -= nx * inn; p.z -= nz * inn; shifting = true; this.moved = 1;
       } else if (this.fits(p.x, p.z, nx, nz, y)) {
         if (this.holds(p.x, p.z, nx, nz, y) || (up > 0 && this.bridges(p.x, p.z, nx, nz, y)) || (up < 0 && this.holds(p.x, p.z, nx, nz, y - 0.5))) { p.y = y; this.moved = up; }
+        else if (up > 0 && this.past()) { this.moved = 1; return 'hold'; }
       } else if (up > 0 && this.past()) { this.moved = 1; return 'hold'; }
       else if (up < 0) {
         // out past a sill or a ledge below
@@ -342,7 +412,10 @@ export class Facade {
     const lean = low < 1 && high < 2.6 && high > low + 0.06 && Math.abs(mid - (low + high) / 2) < 0.12 + (high - low) * 0.15 ? Math.atan2(high - low, H * 0.7) : 0;
     this.slope += (Math.min(1, lean) - this.slope) * (1 - Math.exp(-dt * 8));
 
-    this.lost = this.holds(p.x, p.z, nx, nz, p.y) || this.front(p.x, p.z, nx, nz, p.y + 0.1, p.y + 1, 0.12) < STAND + REACH || (this.moved > 0 && this.bridges(p.x, p.z, nx, nz, p.y)) ? 0 : this.lost + dt;
+    const held = this.holds(p.x, p.z, nx, nz, p.y);
+    if (held) { const g = this.held; g.x = p.x; g.y = p.y; g.z = p.z; g.nx = nx; g.nz = nz; }
+    this.lost = held || this.front(p.x, p.z, nx, nz, p.y + 0.1, p.y + 1, 0.12) < STAND + REACH || (this.moved > 0 && this.bridges(p.x, p.z, nx, nz, p.y)) ? 0 : this.lost + dt;
+    if (this.lost > 0.12 && this.regain()) { this.lost = 0; this.moved = 1; return 'hold'; }
     if (this.lost > 0.35) return 'fall';
     if (p.y < y0 - 1e-6 && w.floorAt(p.x + nx * 0.1, p.z + nz * 0.1, p.y) > p.y - 0.02) { p.y = w.floorAt(p.x + nx * 0.1, p.z + nz * 0.1, p.y); return 'stand'; }
     return 'hold';
@@ -362,9 +435,9 @@ export class Facade {
       p.set(g.from.x + (g.to.x - g.from.x) * cross, g.from.y + (peak - g.from.y) * rise + (g.to.y - peak) * fall, g.from.z + (g.to.z - g.from.z) * cross);
     } else if (g.past) {
       // along the corners of the way, rounded off by the easing
-      const q = g.past, l = q.slice(1).map((v, i) => v.distanceTo(q[i])), sum = l[0] + l[1] + l[2] || 1;
+      const q = g.past, l = q.slice(1).map((v, i) => v.distanceTo(q[i])), sum = l.reduce((a, b) => a + b, 0) || 1;
       let d = (g.t * 0.6 + turn * 0.4) * sum, i = 0;
-      while (i < 2 && d > l[i]) d -= l[i++];
+      while (i < l.length - 1 && d > l[i]) d -= l[i++];
       p.lerpVectors(q[i], q[i + 1], l[i] > 0 ? Math.min(1, d / l[i]) : 1);
     } else if (g.around) {
       const [ex, ez] = g.around, r0 = Math.hypot(g.from.x - ex, g.from.z - ez), r1 = Math.hypot(g.to.x - ex, g.to.z - ez);
