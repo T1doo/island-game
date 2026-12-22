@@ -71,7 +71,7 @@ export class Dressing {
     d.position.set(x, y, z); d.rotation.set(o.pitch ?? 0, yaw, 0, 'YXZ'); d.scale.setScalar(scale); d.updateMatrix();
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
-      if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => !SOFT.test(p.key)));
+      if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => (o.kinds ? o.kinds.includes(p.kind) : !SOFT.test(p.key))));
       const hull = this.hulls.get(asset);
       // a sign on two posts and a slide on legs are no wall: the camera looks past it
       // walls marked -cut open up in front of the player by themselves: the camera may stay outside those
@@ -131,7 +131,7 @@ export class Dressing {
 
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
-    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
+    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind.startsWith('leaf');
     if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);

@@ -24,6 +24,8 @@ export const glowLevel = { value: 1 };
  *   canvas, cloth      double-sided cloth that moves in the wind (cloth takes the tint)
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
  *   glow               unlit lamp or flame
+ *   leaf-bloom         the same, cut out of the flowering twigs of blossom.webp
+ *   rock-lime          pale fluted limestone (the islands off Crescent Bay)
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
  * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
@@ -70,7 +72,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'rock') {
-    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n };
+    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime' };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut'), surface: tex.plaster_n };

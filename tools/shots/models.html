@@ -25,12 +25,13 @@ G.uSunDir.value.copy(sun.position).normalize(); glowLevel.value = night ? 2.4 : 
 const tl = new THREE.TextureLoader();
 const tex = {};
 const load = (n, f, srgb) => tl.loadAsync('/textures/' + f).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; tex[n] = t; });
-await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
+await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)]), load('leaves', 'leaves2.webp', true), load('blossom', 'blossom.webp', true)]);
+tex.blossom.flipY = false; tex.blossom.needsUpdate = true;
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 for (const n of ['stone_c', 'stone_n']) await load(n, n + '.webp', n === 'stone_c');
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['trail', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build');
+for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['bay', false], ['trail', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build');
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
 const gap = +(q.get('gap') || 0.8);
@@ -40,7 +41,7 @@ for (const [name, tint, lift] of list) {
   if (!parts) { console.error('no asset', name); continue; }
   const g = new THREE.Group(), b = new THREE.Box3();
   for (const p of parts) {
-    const dm = dressMaterial(p.key === 'bark' && name.startsWith('palm') ? { ...p, key: 'bark-palm' } : p.key === 'bark' && name === 'banana' ? { ...p, key: 'bark-plain' } : p, tex);
+    const dm = dressMaterial(p.key === 'bark' && name.startsWith('palm') ? { ...p, key: 'bark-palm' } : p.key === 'bark' && name === 'banana' ? { ...p, key: 'bark-plain' } : p, tex, p.key === 'leaf-bloom' ? tex.blossom : tex.leaves);
     const mesh = new THREE.InstancedMesh(p.lods[0], dm.mat, 1);
     mesh.setMatrixAt(0, new THREE.Matrix4());
     if (dm.tinted || p.lods[0].getAttribute('color')) mesh.setColorAt(0, new THREE.Color(dm.tinted && tint ? '#' + tint : '#ffffff'));

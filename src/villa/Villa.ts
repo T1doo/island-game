@@ -229,6 +229,9 @@ export class Villa {
     return m;
   }
 
+  /** For a picture on one of its walls that is drawn in the game, lit like the others. */
+  picture(map: THREE.Texture): THREE.Material { const m = this.lib.make('art7', 'probe', this.light) as THREE.MeshStandardMaterial; m.map = map; return m; }
+
   /** The real building. Called once the player comes near. */
   loadFull(): Promise<void> {
     this.fullJob ??= (this.baseJob ?? Promise.resolve()).then(() => this.buildFull());

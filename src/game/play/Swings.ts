@@ -4,8 +4,9 @@ import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import { seat, type PlayCtx, type Toy } from './kit';
 
-/** `limb`: a long swing from a limb of the giant banyan, this high above sea level (no frame of its own). */
-export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number; limb?: number }
+/** `limb`: a long swing from a limb of the giant banyan, this high above sea level (no frame of its own);
+ * `short`: a seat of the ordinary size hangs there instead. */
+export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number; limb?: number; short?: boolean }
 interface Swing { x: number; y: number; z: number; yaw: number; len: number; pivotY: number; arm: THREE.Group; half: number; most: number; angle: number; speed: number; phase: number; creaked: number }
 
 const G = 9.8;
@@ -24,7 +25,7 @@ export class Swings implements Toy {
 
   constructor(private ctx: PlayCtx, spots: SwingSpot[]) {
     for (const s of spots) {
-      const kind = s.limb === undefined ? SHORT : LONG, k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z), pivotY = s.limb ?? y + 2.9 * k;
+      const kind = s.limb === undefined || s.short ? SHORT : LONG, k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z), pivotY = s.limb ?? y + 2.9 * k;
       const arm = ctx.models.spawn(kind.asset);
       arm.position.set(s.x, pivotY, s.z); arm.scale.setScalar(k);
       ctx.group.add(arm);
