@@ -32,6 +32,7 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { guard, guardAll, trouble } from '../core/guard';
 import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
@@ -824,6 +825,11 @@ export class Game {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+
+    // an error in one of these must not stop the others
+    guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
+    for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
+    guard('player.touch', this.player.touch);
   }
 
   /** The player's camera (O): what it needs from the rest of the game. */
@@ -1164,6 +1170,13 @@ export class Game {
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
+    try { this.advance(dt); } catch (e) { trouble('frame', e); this.input.endFrame(); }
+    try { this.draw(dt); } catch (e) { trouble('picture', e); }
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
+  }
+
+  /** Everything that happens in a frame. */
+  private advance(dt: number): void {
     this.time += dt;
     this.frame++;
     const input = this.input;
@@ -1348,6 +1361,10 @@ export class Game {
       air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });
     input.endFrame();
+  }
+
+  private draw(dt: number): void {
+    const p = this.player.pos, air = this.weather.air, shut = this.cave.depth;
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
     // on the lower quality levels the shadow map is redrawn every other frame
     const sm = this.renderer.shadowMap;
@@ -1362,8 +1379,6 @@ export class Game {
       try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
-
-    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
   }
 
   /**
