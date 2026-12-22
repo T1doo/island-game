@@ -18,7 +18,7 @@ import { COOKED_LOOK, type Pantry } from '../game/Pantry';
 import { Walkup } from '../game/play/walkup';
 import { DOUBLE_SIDED, makeMover } from './species';
 import { coatOf, offerTo, scratch, stroke, type Coat, fromHand } from './touch';
-import { HOMES, KINDS, type KindInfo } from './table';
+import { HOMES, KINDS, PARROTS, type KindInfo } from './table';
 
 type Plan = 'stand' | 'walk' | 'eat' | 'sit' | 'lie' | 'oneLeg' | 'flee' | 'beg' | 'feed' | 'petted';
 
@@ -79,6 +79,8 @@ export class Fauna {
   /** 0.4 … 1: graphics setting */
   detail = 1;
   private met = new Set<string>();
+  /** Has the player got to know this kind of animal? */
+  knows(kind: string): boolean { return this.met.has(kind); }
   private time = 0;
   private walk: Walkup;
   /** the hand is on an animal until then */
@@ -148,6 +150,15 @@ export class Fauna {
     if (p.a.following === on) return;
     this.pals.join(p, on); this.save();
     if (!on) p.gear.hide();
+  }
+
+  /** Every animal within `reach` of a point that is there to be seen: kind, name, head, size. */
+  around(at: THREE.Vector3, reach: number, each: (kind: string, name: string, head: THREE.Vector3, r: number) => void): void {
+    for (const a of this.animals) {
+      if (!a.mover || !a.placed || (a.x - at.x) ** 2 + (a.y - at.y) ** 2 + (a.z - at.z) ** 2 > reach * reach) continue;
+      each(a.id, a.info.name, V.copy(a.mover.pose.place).setY(a.mover.pose.place.y + a.mover.eyes * a.mover.pose.scale), Math.max(0.16, a.info.r * a.scale));
+    }
+    this.parrots.near(at, reach, (kind, head, r) => each(kind, PARROTS[kind], head, r));
   }
 
   // ------------------------------------------------------------------------------------------ where it can go

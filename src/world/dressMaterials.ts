@@ -30,6 +30,7 @@ export const glowLevel = { value: 1 };
  *   rock-lime          pale fluted limestone
  *   rock-crag          the living rock of the mountain, with grass on top and a wet foot (the islands off Crescent Bay)
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
+ * The suffix -whole keeps a tri- part closed where it hides the player (a stone one is photographed beside).
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
  * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
  */
@@ -45,7 +46,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
   if (key.startsWith('tri-')) {
     const kind = key.split('-').slice(0, 2).join('-');
     const name = kind.slice(4);
-    const o: FoliageOpts = { kind: kind as FoliageOpts['kind'], windAmp: 0, barkTex: tex[`${name}_c`], barkNormal: tex[`${name}_n`], barkScale: TRI_SCALE[kind] ?? 0.7 };
+    const o: FoliageOpts = { kind: kind as FoliageOpts['kind'], windAmp: 0, barkTex: tex[`${name}_c`], barkNormal: tex[`${name}_n`], barkScale: TRI_SCALE[kind] ?? 0.7, cutaway: key.endsWith('-whole') ? false : undefined };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   const kind = key.split('-')[0];
