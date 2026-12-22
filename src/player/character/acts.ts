@@ -153,8 +153,9 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
       const m = mouth(b), c = mix(add(belly, [0, 0.06, 0]), add(m, [0, -0.2 * U - 0.004, 0.055 * U]), w);
       return pose(b, ...cradle(c, [0, 1, 0], [0, 0, 1], 0.08 * U, 0.02 * U));
     };
-    clip('sip', [[0, straw(0.2, 0, 0)], [0.4, straw(0.22, 0.03, 0.75)], [Q.lips, straw(0.32, 0.08, 1)], [Q.lips + 0.5, straw(0.36, 0.09, 1)], [Q.lips + 1.0, straw(0.33, 0.08, 1)], [Q.done, straw(0.36, 0.09, 1)],
-      [Q.done + 0.3, straw(0.02, -0.02, 0.5)], [Q.done + 0.6, straw(-0.08, -0.04, 0.3)], [ACT_CUES.sip.length, straw(0.05, 0.02, 0.1)]]);
+    const draw = (from: number, to: number): [number, BodyPose][] => [[from, straw(0.32, 0.08, 1)], [(from + to) / 2, straw(0.36, 0.09, 1)], [to, straw(0.33, 0.085, 1)]];
+    clip('sip', [[0, straw(0.2, 0, 0)], [0.4, straw(0.22, 0.03, 0.75)], ...draw(Q.lips, Q.done), [Q.done + 0.3, straw(0.02, -0.02, 0.5)], [Q.done + 0.65, straw(-0.08, -0.04, 0.35)],
+      ...draw(Q.lips2, Q.done2), [Q.done2 + 0.3, straw(0.0, -0.02, 0.4)], [Q.done2 + 0.65, straw(-0.08, -0.04, 0.15)], [ACT_CUES.sip.length, straw(0.05, 0.02, 0.1)]]);
 
     // ---- throw what is left away to the right with an easy underarm swing
     const T = ACT_CUES.toss.at;
@@ -301,7 +302,7 @@ export const ACT_CUES = {
   nibble: { hand: 'handR', length: 3.1, at: { bite1: 0.5, bite2: 2.0 } },
   crack: { hand: 'handR', length: 3.2, at: { hit1: 1.0, hit2: 1.5, split: 1.95 } },
   drink: { hand: 'handL', length: 3.2, at: { lips: 0.58, tipped: 1.7, lowered: 2.35, breath: 2.6 } },
-  sip: { hand: 'handL', length: 3.2, at: { lips: 0.7, done: 2.2 } },
+  sip: { hand: 'handL', length: 5.8, at: { lips: 0.7, done: 2.2, lips2: 3.4, done2: 4.8 } },
   toss: { hand: 'handR', length: 0.95, at: { release: 0.46 } },
   fishCast: { hand: 'handR', length: 1.7, at: { release: 0.82 } },
   fishStrike: { hand: 'handR', length: 0.45, at: { hook: 0.16 } },

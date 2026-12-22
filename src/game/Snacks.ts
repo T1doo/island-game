@@ -122,12 +122,9 @@ export class Snacks {
     } else if (what === 'juice') {
       const d = CUES.sip.at;
       this.cradle(this.drinkItem());
-      for (const u of [0.15, 0.5, 0.85]) sound(d.lips + u * (d.done - d.lips), 'gulp', 0.5);
-      say(d.done + 0.3, ['冰镇椰子汁，透心凉', '再来一杯也不嫌多', '吧台的椰子汁真不错']);
+      for (const u of [0.15, 0.5, 0.85]) { sound(d.lips + u * (d.done - d.lips), 'gulp', 0.5); sound(d.lips2 + u * (d.done2 - d.lips2), 'gulp', 0.5); }
+      say(d.done2 + 0.3, ['冰镇椰子汁，透心凉', '再来一杯也不嫌多', '吧台的椰子汁真不错']);
       t = play(0, 'sip');
-      t = play(t, 'sip');
-      for (const u of [0.15, 0.5, 0.85]) sound(t - len('sip') + d.lips + u * (d.done - d.lips), 'gulp', 0.5);
-      t -= 0.9;
     } else {
       const nut = this.nutItem(), at = CUES.crack.at;
       this.cradle(nut);
@@ -191,7 +188,7 @@ export class Snacks {
     const c = this.player.character, inAir = new Set(this.loose.map((l) => l.obj));
     for (const o of this.warm()) if (o.parent && !inAir.has(o)) { c.detach(o); this.scene.remove(o); }
     this.both = null; this.passing = null;
-    if (this.meal && this.meal.t < this.meal.end - 0.05) this.player.gesture('idle', 0);
+    this.player.gesture('idle', 0);
     this.meal = null;
   }
 
