@@ -128,6 +128,9 @@ export class Dressing {
     this.loose.push({ obj, center, radius, far });
   }
 
+  /** A batch made elsewhere (the stone path), drawn and hidden with the others. */
+  batch(b: StaticBatch): void { this.group.add(b); this.batches.push(b); }
+
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
     const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind.startsWith('leaf');
