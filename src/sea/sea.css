@@ -1,0 +1,15 @@
+/* the diver's read-out: air left, depth, what has been brought up */
+.dive-hud { position: absolute; left: 50%; top: 16px; transform: translate(-50%, -8px); display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px 7px 12px; border-radius: 999px; background: rgba(8, 52, 74, 0.62); color: #eafaff; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 4px 16px rgba(4, 30, 48, 0.3), inset 0 0 0 1px rgba(190, 240, 255, 0.22); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity 0.35s ease, transform 0.35s ease; }
+.dive-hud.show { opacity: 1; transform: translate(-50%, 0); }
+.dive-lung { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(215, 248, 255, 0.95); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.55); flex: none; }
+.dive-bar { width: 108px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; flex: none; }
+.dive-bar i { display: block; height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #7fe6ff, #d9fbff); transition: width 0.3s linear, background 0.3s ease; }
+.dive-hud.low .dive-bar i { background: linear-gradient(90deg, #ff8a6a, #ffc2a0); }
+.dive-hud.low .dive-lung { animation: dive-low 0.9s ease-in-out infinite; }
+.dive-depth { min-width: 58px; text-align: right; }
+.dive-bag { padding-left: 10px; border-left: 1px solid rgba(215, 248, 255, 0.35); font-weight: 500; color: #d3f3ff; }
+@keyframes dive-low { 0%, 100% { transform: scale(1); border-color: rgba(215, 248, 255, 0.95); } 50% { transform: scale(1.28); border-color: #ffb199; } }
+html.touch .dive-hud { top: 10px; font-size: 13px; padding: 5px 12px 5px 9px; gap: 8px; }
+html.touch .dive-bar { width: 84px; }
+@media (max-width: 720px) { .dive-bag { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dive-hud, .dive-bar i { transition: none; } .dive-hud.low .dive-lung { animation: none; } }
