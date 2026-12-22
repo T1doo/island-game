@@ -1,0 +1,376 @@
+import * as THREE from 'three';
+import { Character } from '../../player/Character';
+import type { World } from '../../world/World';
+import type { Models } from '../play/kit';
+import { personaOf, type Persona } from './cast';
+import { farModel } from './farModel';
+import type { Nav, Route } from './Nav';
+import { ACTS, type Act, type ActId, type Person } from './people';
+import type { Spot } from './Spots';
+import { thingsOf, Wardrobe, type ThingId } from './wear';
+
+/** What an islander is told about the world every frame. */
+export interface NpcFrame {
+  hour: number;
+  time: number;
+  eye: THREE.Vector3;
+  player: THREE.Vector3;
+  /** the player's eyes, for looking back at them */
+  playerHead: THREE.Vector3;
+  /** can this place be seen by the camera? */
+  sees: (p: THREE.Vector3, r: number) => boolean;
+}
+
+const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
+const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+
+/** Clips that belong to a conversation and are played at most once in a row. */
+export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
+
+/**
+ * One islander: follows the day in people.ts from place to place, does there what they do, and stops for a chat.
+ * Far away only the position is worked out; the closer, the more of the person there is.
+ */
+export class Npc {
+  readonly persona: Persona;
+  readonly character: Character;
+  readonly wardrobe: Wardrobe;
+  readonly pos = new THREE.Vector3();
+  yaw = 0;
+  /** set by the manager: 2 = the full model, 1 = the light one, 0 = nothing drawn */
+  detail = 0;
+  distance = 1e9;
+  hidden = false;
+  mode: 'stay' | 'walk' | 'settle' | 'leave' = 'stay';
+  /** in conversation with the player */
+  talking = false;
+  /** saying something right now (moves the hands) */
+  speaking = false;
+  /** somebody to look at, besides the player */
+  lookAt: THREE.Vector3 | null = null;
+  private stop = -1;
+  private spot: Spot = { x: 0, z: 0, yaw: 0 };
+  private actId: ActId = 'stand';
+  /** where they stand in front of their place before they take it */
+  private approach = new THREE.Vector3();
+  private route: Route | null = null;
+  private leg = 0;
+  private glide = 0;
+  private glideFrom = new THREE.Vector3(); private glideTo = new THREE.Vector3();
+  private glideYaw = 0;
+  private step = 0; private stepFor = 0;
+  private speed = 0;
+  private wait = 0; private side = 0;
+  private anim = 'idle';
+  private pace = 0;
+  private due = 0;
+  private gesture = { clip: '', left: 0 };
+  private talkStep = 0;
+  private look = new THREE.Vector2(); private lookWeight = 0;
+  private undo: { bone: THREE.Object3D; q: THREE.Quaternion }[] = [];
+  private far: THREE.SkinnedMesh | null = null;
+  private skins: THREE.Object3D[] = [];
+  private held: readonly ThingId[] | null = null;
+  readonly ready: Promise<void>;
+
+  constructor(readonly def: Person, private world: World, private nav: Nav, private spots: Map<string, Spot>, models: Models, skin: number) {
+    this.persona = personaOf(def.id)!;
+    this.character = new Character(def.look, skin);
+    this.wardrobe = new Wardrobe(this.character, models, thingsOf(def));
+    this.character.root.scale.setScalar(def.size ?? 1);
+    this.character.root.visible = false;
+    this.ready = this.wardrobe.ready.then(() => {
+      const model = this.character.model!;
+      model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { this.skins.push(o); o.castShadow = false; } });
+      this.far = farModel(model);
+      model.add(this.far);
+      if (def.head) this.character.bone('Head')!.scale.setScalar(def.head);
+      this.hold([]);
+      this.setDetail(2);
+      this.setDetail(0);
+    });
+  }
+
+  get act(): Act { return ACTS[this.actId]; }
+  get height(): number { return this.character.height * (this.def.size ?? 1); }
+  /** where the head is, for name tags, bubbles and glances */
+  headAt(out: THREE.Vector3): THREE.Vector3 {
+    const sit = this.mode === 'stay' && this.act.sit ? 0.74 : this.mode === 'stay' && this.anim === 'n_squat' ? 0.62 : 0.93;
+    return out.set(this.pos.x, this.pos.y + this.height * sit, this.pos.z);
+  }
+  get asleep(): boolean { return this.mode === 'stay' && !!this.act.asleep; }
+  get playing(): boolean { return this.mode === 'stay' && !!this.act.music && !this.talking && this.anim.startsWith('n_strum'); }
+  /** can be walked up to and spoken to */
+  get about(): boolean { return !this.hidden && (this.mode === 'stay' || this.mode === 'walk'); }
+
+  // ---------------------------------------------------------------- the day
+  private stopAt(hour: number): number {
+    const d = this.def.day;
+    let k = d.length - 1;
+    for (let i = 0; i < d.length; i++) if (hour >= d[i].h) k = i;
+    return hour < d[0].h ? d.length - 1 : k;
+  }
+
+  private spotOf(i: number): Spot {
+    const s = this.def.day[i];
+    if (typeof s.at !== 'string') return { x: s.at[0], z: s.at[1], yaw: s.yaw ?? 0 };
+    const known = this.spots.get(s.at);
+    if (!known) { console.warn('[npc] no place called', s.at); return { x: this.pos.x, z: this.pos.z, yaw: 0 }; }
+    return { ...known, yaw: known.yaw + (s.yaw ?? 0) };
+  }
+
+  /** The floor of a place, before anybody stands on it. */
+  private floor(s: { x: number; z: number; y?: number }): number { return this.world.groundAt(s.x, s.z, (s.y ?? this.world.terrainAt(s.x, s.z)) + 0.3); }
+
+  /** Where to stand before taking a place: right there if it is free, else in front of the seat or beside it. */
+  private standBy(s: Spot): THREE.Vector3 {
+    const front = s.seat === undefined ? 0 : 0.7, x = s.x + Math.sin(s.yaw) * front, z = s.z + Math.cos(s.yaw) * front, y = this.floor({ x, z, y: s.y ?? (s.seat !== undefined ? s.seat - 0.45 : undefined) });
+    return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z);
+  }
+
+  /** Body origin and height for a place (sitting down is worked out as in Player.sitOn). */
+  private body(s: Spot, out: THREE.Vector3): THREE.Vector3 {
+    if (s.seat === undefined) return out.set(s.x, this.floor(s), s.z);
+    const h = this.height;
+    return out.set(s.x + Math.sin(s.yaw) * 0.2 * h, s.seat - 0.285 * h, s.z + Math.cos(s.yaw) * 0.2 * h);
+  }
+
+  /** Be where the day has them at this hour, at once. */
+  warp(hour: number): void {
+    this.stop = this.stopAt(hour);
+    this.spot = this.spotOf(this.stop);
+    this.actId = this.def.day[this.stop].do;
+    this.approach.copy(this.standBy(this.spot));
+    this.arrive();
+  }
+
+  private arrive(): void {
+    this.body(this.spot, this.pos);
+    this.yaw = this.spot.yaw;
+    this.mode = 'stay'; this.route = null; this.pace = 0;
+    this.hidden = !!this.act.inside;
+    this.step = Math.floor(Math.random() * this.act.steps.length); this.stepFor = this.act.steps[this.step].t * Math.random();
+  }
+
+  private leaveFor(i: number): void {
+    const from = this.approach.clone();
+    this.stop = i;
+    this.spot = this.spotOf(i);
+    const next = this.standBy(this.spot);
+    this.route = this.nav.find(from, next);
+    this.leg = 0;
+    this.approach.copy(next);
+    // get up and step clear of the seat (or out of the door) first
+    this.glideFrom.copy(this.pos); this.glideTo.copy(from); this.glide = 0; this.glideYaw = this.yaw;
+    this.mode = 'leave';
+    this.nextAct = this.def.day[i].do;
+  }
+  private nextAct: ActId = 'stand';
+
+  // ---------------------------------------------------------------- every frame
+  /** Move through the day. Cheap; runs for everybody. */
+  think(dt: number, f: NpcFrame): void {
+    this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
+    if (this.stop < 0) this.warp(f.hour);
+    if (this.talking) { this.pace = 0; return; }
+    const want = this.stopAt(f.hour);
+    const unseen = this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2));
+    if (want !== this.stop && this.mode === 'stay') {
+      const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
+      // nobody is watching either end: just be there
+      if (unseen && there > 120) { this.warp(f.hour); return; }
+      this.hidden = false;
+      this.leaveFor(want);
+    }
+    if (this.mode === 'leave') {
+      const far = Math.hypot(this.glideTo.x - this.glideFrom.x, this.glideTo.z - this.glideFrom.z);
+      this.glide = Math.min(1, this.glide + dt / Math.max(0.35, far / 0.9));
+      this.pos.lerpVectors(this.glideFrom, this.glideTo, this.glide);
+      this.pace = 0;
+      if (this.glide >= 1) { this.mode = 'walk'; this.actId = this.nextAct; this.leg = 1; }
+    } else if (this.mode === 'walk') this.walk(dt, f, unseen);
+    else if (this.mode === 'settle') {
+      const far = Math.hypot(this.glideTo.x - this.glideFrom.x, this.glideTo.z - this.glideFrom.z);
+      this.glide = Math.min(1, this.glide + dt / Math.max(0.5, far / 0.9));
+      this.pos.lerpVectors(this.glideFrom, this.glideTo, this.glide);
+      this.yaw = turnTo(this.glideYaw, this.spot.yaw, this.glide * this.glide * (3 - 2 * this.glide));
+      this.pace = 0;
+      if (this.glide >= 1) { this.arrive(); this.step = 0; this.stepFor = 0; }
+    } else {
+      this.yaw = turnTo(this.yaw, this.spot.yaw, 1 - Math.exp(-dt * 4));
+      this.stepFor += dt;
+      if (this.stepFor > this.act.steps[this.step].t) { this.stepFor = 0; this.step = (this.step + 1) % this.act.steps.length; }
+    }
+  }
+
+  private walk(dt: number, f: NpcFrame, unseen: boolean): void {
+    const r = this.route!;
+    if (!r.done) { this.pace = 0; return; }
+    if (r.failed) {               // no way on foot: be there when nobody is looking
+      this.pace = 0;
+      if (unseen || this.distance > 90) this.warp(f.hour);
+      return;
+    }
+    if (unseen && Math.hypot(this.approach.x - f.eye.x, this.approach.z - f.eye.z) > 120) { this.warp(f.hour); return; }
+    const goal = r.points[this.leg];
+    if (!goal) { this.begin(); return; }
+    V.subVectors(goal, this.pos).setY(0);
+    // the player in the way: stop for a moment, then go round
+    W.subVectors(f.player, this.pos);
+    const dir = Math.atan2(V.x, V.z), ahead = W.x * Math.sin(dir) + W.z * Math.cos(dir), across = W.x * Math.cos(dir) - W.z * Math.sin(dir);
+    const inWay = Math.abs(W.y) < 1.4 && ahead > -0.1 && ahead < 1.35 && Math.abs(across - this.side) < 0.62;
+    if (inWay && ahead < 1.0 && this.wait < 0.7) { this.wait += dt; this.pace = Math.max(0, this.pace - dt * 5); }
+    else {
+      if (!inWay && this.wait > 0) this.wait = Math.max(0, this.wait - dt * 0.4);
+      const want = inWay ? (across > 0 ? -0.75 : 0.75) : 0;
+      this.side += (want - this.side) * (1 - Math.exp(-dt * 2.2));
+      this.pace += ((this.def.runs ? 2.7 : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
+    }
+    const left = V.length(), move = Math.min(left, this.pace * dt);
+    this.yaw = turnTo(this.yaw, dir, 1 - Math.exp(-dt * 7));
+    if (left > 1e-4) {
+      const nx = this.pos.x + (V.x / left) * move, nz = this.pos.z + (V.z / left) * move;
+      let ox = 0, oz = 0;
+      if (Math.abs(this.side) > 0.02) {      // the step aside, if there is room for it
+        const px = Math.cos(dir) * this.side * Math.min(1, dt * 4), pz = -Math.sin(dir) * this.side * Math.min(1, dt * 4);
+        if (inWay && this.nav.stand(nx + px, nz + pz, this.pos.y) !== null) { ox = px; oz = pz; }
+      }
+      this.pos.x = nx + ox; this.pos.z = nz + oz;
+    }
+    // feet on the ground: exactly when somebody is near enough to see it, along the path otherwise
+    if (this.distance < 70) { const g = this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.12); this.pos.y += (g - this.pos.y) * (1 - Math.exp(-dt * 12)); }
+    else this.pos.y += (goal.y - this.pos.y) * Math.min(1, move / Math.max(left, 0.01));
+    if (left - move < 0.12) { this.leg++; if (this.leg >= r.points.length) this.begin(); }
+  }
+
+  /** Arrived in front of the place: take it. */
+  private begin(): void {
+    this.body(this.spot, this.glideTo);
+    this.glideFrom.copy(this.pos); this.glideYaw = this.yaw; this.glide = 0; this.side = 0;
+    this.actId = this.def.day[this.stop].do;
+    this.mode = 'settle';
+  }
+
+  // ---------------------------------------------------------------- being drawn
+  setDetail(d: number): void {
+    if (d === this.detail) return;
+    this.detail = d;
+    const full = d === 2;
+    this.character.root.visible = d > 0;
+    if (d === 0) return;
+    const look = this.character;
+    for (const o of this.skins) o.layers.set(full ? 0 : 31);
+    if (this.far) this.far.visible = !full;
+    this.wardrobe.setFar(!full);
+    void look;
+  }
+
+  /** The light model also throws the shadow of the full one; it only exists while the shadow map is drawn. */
+  shadow(on: boolean): void { if (this.detail === 2 && this.far && this.distance < 40) this.far.visible = on; }
+
+  private hold(ids: readonly ThingId[]): void {
+    if (ids === this.held) return;
+    this.held = ids;
+    const worn = this.def.wear ?? [];
+    for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, ids.includes(id) || worn.some((w) => w.id === id));
+  }
+
+  /** Play a gesture of the conversation (see GESTURES), if the hands are free. */
+  gesticulate(mark: string): void {
+    const clip = GESTURES[mark];
+    if (!clip || this.act.sit || (this.act.keep?.length && this.mode === 'stay')) return;
+    const t = this.character.duration(clip);
+    this.gesture = { clip, left: Math.min(Math.max(t, 1.2), 3.4) };
+  }
+
+  /** Pose and place the body. Only for those that are drawn. */
+  animate(dt: number, f: NpcFrame): void {
+    this.due += dt;
+    const every = this.detail === 2 ? 0 : this.distance < 60 ? 0.04 : 0.09;
+    if (this.due < every) return;
+    const step = Math.min(0.12, this.due), ch = this.character, act = this.act;
+    this.due = 0;
+    for (const u of this.undo) u.bone.quaternion.copy(u.q);
+    this.undo.length = 0;
+    let anim = 'idle', held: readonly ThingId[] = NONE, speed = 0;
+    const seated = act.sit && this.mode === 'stay';
+    if (this.gesture.left > 0) this.gesture.left -= step;
+    if (this.mode === 'walk' && !this.talking) {
+      speed = this.pace / (this.def.size ?? 1);
+      anim = this.pace > 0.15 ? (this.def.runs ? 'run' : 'walk') : 'idle';
+    } else if (this.talking || this.lookAt) {
+      const still = this.mode === 'stay';
+      held = still ? act.keep ?? NONE : NONE;
+      anim = still ? act.listen ?? 'idle' : 'idle';
+      if (this.speaking) {
+        const list = (still ? act.talk : undefined) ?? STANDING;
+        this.talkStep += step;
+        const k = Math.floor(this.talkStep / 5.2) % list.length;
+        anim = list[k];
+      }
+      if (this.gesture.left > 0) { anim = this.gesture.clip; }
+    } else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
+      const s = act.steps[this.mode === 'stay' ? this.step : 0];
+      anim = this.gesture.left > 0 ? this.gesture.clip : s.a;
+      held = this.mode === 'stay' && this.gesture.left <= 0 ? s.hold ?? NONE : NONE;
+    }
+    if (this.mode === 'settle' || this.mode === 'leave') {      // the last steps to the place
+      const far = Math.hypot(this.glideTo.x - this.glideFrom.x, this.glideTo.z - this.glideFrom.z);
+      if (!act.sit || this.mode === 'leave') { anim = far > 0.25 ? 'walk' : 'idle'; speed = far > 0.25 ? 0.9 : 0; }
+    }
+    this.anim = anim;
+    this.hold(held);
+    ch.root.position.copy(this.pos);
+    ch.root.rotation.set(0, this.yaw, 0);
+    if (this.detail === 2 && this.distance < 14 && !seated && (anim === 'walk' || anim === 'run' || anim === 'idle')) {
+      const e = 0.35, s = Math.sin(this.yaw) * e, c = Math.cos(this.yaw) * e, w = this.world, y = this.pos.y + 0.12, p = this.pos;
+      ch.slopeFwd = (w.groundAt(p.x + s, p.z + c, y) - w.groundAt(p.x - s, p.z - c, y)) / (2 * e);
+      ch.slopeSide = (w.groundAt(p.x + c, p.z - s, y) - w.groundAt(p.x - c, p.z + s, y)) / (2 * e);
+    } else ch.slopeFwd = ch.slopeSide = 0;
+    ch.update(step, anim, speed, 0);
+    if (this.detail === 2) {
+      this.glance(step, f);
+      ch.root.updateMatrixWorld(true);
+      this.wardrobe.update(this.spot.seat !== undefined && this.mode === 'stay' ? (this.spot.seat - this.pos.y) / (ch.model!.scale.y * (this.def.size ?? 1)) : 0.6);
+    } else this.wardrobe.update(0.6);
+  }
+
+  /** Turn the head to whoever is near. */
+  private glance(dt: number, f: NpcFrame): void {
+    this.headAt(V);
+    const target = this.talking ? f.playerHead : this.lookAt ?? f.playerHead;
+    W.subVectors(target, V);
+    const d = Math.hypot(W.x, W.z), yaw = Math.atan2(Math.sin(Math.atan2(W.x, W.z) - this.yaw), Math.cos(Math.atan2(W.x, W.z) - this.yaw)), pitch = Math.atan2(W.y, d);
+    const busy = /^n_(binoculars|photo|read|mend|taichi)$/.test(this.anim) && !this.talking;
+    const on = d > 0.3 && d < (this.talking || this.lookAt ? 9 : 4.2) && Math.abs(yaw) < 1.75 && !busy && !this.act.asleep;
+    this.lookWeight += ((on ? 1 : 0) - this.lookWeight) * (1 - Math.exp(-dt * 4));
+    if (on) { const k = 1 - Math.exp(-dt * 6); this.look.x += (THREE.MathUtils.clamp(yaw, -1.15, 1.15) - this.look.x) * k; this.look.y += (THREE.MathUtils.clamp(pitch, -0.55, 0.5) - this.look.y) * k; }
+    if (this.asleep) {           // nodding off
+      const nod = 0.42 + 0.05 * Math.sin(f.time * 1.3);
+      this.turn('neck_01', 0, -nod * 0.5, 1); this.turn('Head', 0, -nod * 0.5, 1);
+    }
+    if (this.lookWeight < 0.02) return;
+    this.turn('neck_01', this.look.x * 0.4, this.look.y * 0.35, this.lookWeight * 0.85);
+    this.turn('Head', this.look.x * 0.6, this.look.y * 0.65, this.lookWeight * 0.85);
+  }
+
+  private turn(name: string, yaw: number, pitch: number, k: number): void {
+    const bone = this.character.bone(name);
+    if (!bone) return;
+    this.undo.push({ bone, q: bone.quaternion.clone() });
+    bone.parent!.getWorldQuaternion(PQ);
+    bone.getWorldQuaternion(BQ);
+    Q.setFromAxisAngle(UP, yaw * k).multiply(new THREE.Quaternion().setFromAxisAngle(W.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), -pitch * k));
+    bone.quaternion.copy(PQ.invert()).multiply(Q).multiply(BQ);
+    bone.updateMatrixWorld(true);
+  }
+
+  /** Turn towards the player while they talk (whoever sits or stands at a counter only turns the head). */
+  face(dt: number, at: THREE.Vector3): void {
+    if (this.act.sit && this.mode === 'stay') return;
+    const yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z), counter = this.mode === 'stay' && (this.actId === 'shop' || this.actId === 'grill');
+    const limit = counter ? 0.5 : 4, off = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw - this.spot.yaw), Math.cos(yaw - this.spot.yaw)), -limit, limit);
+    this.yaw = turnTo(this.yaw, counter ? this.spot.yaw + off : yaw, 1 - Math.exp(-dt * 5));
+  }
+}
+const NONE: readonly ThingId[] = [], STANDING = ['n_talkA', 'n_talkB'];
