@@ -206,34 +206,6 @@ def exercise_ball(k):
     k.ball(0, 0.32, 0, 0.32, 'sage_fabric', seg=22)
 
 
-@item('wine_wall')
-def wine_wall(k, w=2.4, h=2.3, seed=3):
-    """Diamond-free wine rack: rows of bottles lying in walnut cells, back-lit."""
-    rnd = random.Random(seed)
-    d = 0.34
-    k.box(-w / 2, 0, -d / 2, w / 2, h, -d / 2 + 0.02, 'walnut')
-    for x in (-w / 2, w / 2 - 0.04):
-        k.box(x, 0, -d / 2, x + 0.04, h, d / 2, 'walnut', r=0.004)
-    nx, ny = int(w / 0.15), int((h - 0.5) / 0.15)
-    for j in range(ny + 1):
-        y = 0.45 + j * (h - 0.5) / ny
-        k.box(-w / 2, y - 0.012, -d / 2, w / 2, y, d / 2 - 0.02, 'walnut', flat=True)
-    for i in range(1, nx):
-        x = -w / 2 + i * w / nx
-        k.box(x - 0.006, 0.45, -d / 2, x + 0.006, h - 0.05, d / 2 - 0.03, 'walnut', flat=True)
-    for i in range(nx):
-        for j in range(ny):
-            if rnd.random() < 0.82:
-                x, y = -w / 2 + (i + 0.5) * w / nx, 0.45 + j * (h - 0.5) / ny + 0.042
-                k.cyl(x, y, -d / 2 + 0.03, 0.038, 0.2, 'black' if rnd.random() < 0.6 else 'leaf_dark', seg=10, axis='z')
-                k.cyl(x, y, -d / 2 + 0.23, 0.036, 0.05, 'black', seg=10, axis='z', r2=0.014)
-                k.cyl(x, y, -d / 2 + 0.28, 0.014, 0.05, rnd.choice(('terracotta', 'brass', 'coral_fabric')), seg=8, axis='z')
-    k.box(-w / 2, 0, -d / 2, w / 2, 0.42, d / 2, 'walnut', r=0.006)
-    k.box(-w / 2 + 0.05, h - 0.06, d / 2 - 0.06, w / 2 - 0.05, h - 0.05, d / 2 - 0.03, 'glow', flat=True)
-    k.lamp(0, h - 0.1, 0.45, power=20, radius=0.2)
-    k.col(-w / 2, 0, -d / 2, w / 2, h, d / 2)
-
-
 @item('urn')
 def urn(k, h=0.85, mat='terracotta'):
     s = h / 0.85
@@ -280,3 +252,20 @@ def stone_column(k, h=1.98, r=0.15):
 
 
 variant('stone_column_tall', 'stone_column', h=2.5, r=0.115)
+
+
+@item('tea_set')
+def tea_set(k):
+    """Slatted tea board with a clay pot, a pitcher and four cups."""
+    k.box(-0.3, 0, -0.17, 0.3, 0.02, 0.17, 'walnut', r=0.006)
+    for i in range(9):
+        x = -0.264 + i * 0.066
+        k.box(x - 0.027, 0.02, -0.15, x + 0.027, 0.032, 0.15, 'teak', r=0.003)
+    k.lathe([(0.03, 0.032), (0.062, 0.05), (0.07, 0.078), (0.058, 0.105), (0.032, 0.118), (0.034, 0.124), (0.012, 0.136), (0.012, 0.148), (0, 0.152)],
+            'terracotta', x=-0.1, z=-0.03, seg=20)
+    k.tube([(-0.035, 0.07, -0.03), (-0.005, 0.085, -0.03), (0.012, 0.115, -0.03)], 0.009, 'terracotta', seg=8)
+    k.tube([(-0.163, 0.1, -0.03), (-0.2, 0.108, -0.03), (-0.205, 0.075, -0.03), (-0.168, 0.06, -0.03)], 0.007, 'terracotta', seg=8)
+    k.lathe([(0.028, 0.032), (0.04, 0.05), (0.036, 0.1), (0.042, 0.112), (0.036, 0.112), (0.03, 0.06), (0, 0.045)], 'ceramic', x=0.12, z=-0.07, seg=16)
+    for (x, z) in ((0.05, 0.09), (0.13, 0.08), (0.21, 0.06), (-0.04, 0.1)):
+        k.lathe([(0.014, 0.032), (0.026, 0.045), (0.03, 0.066), (0.026, 0.066), (0.02, 0.048), (0, 0.044)], 'ceramic', x=x, z=z, seg=12)
+        k.cyl(x, 0.056, z, 0.022, 0.002, 'walnut', seg=12)

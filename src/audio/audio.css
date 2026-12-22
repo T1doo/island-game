@@ -39,6 +39,7 @@
 #audio-ui.muted .audio-row { opacity: 0.45; }
 .audio-track { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(23, 50, 61, 0.1); font-size: 12px; color: #55737d; min-height: 34px; }
 .audio-track .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-track .name small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11px; opacity: 0.8; }
 .audio-skip { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(23, 50, 61, 0.22); background: #fff; font: inherit; font-size: 12px; color: var(--ink); cursor: pointer; }
 .audio-skip:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 720px) { #audio-ui { bottom: 16px; } }
