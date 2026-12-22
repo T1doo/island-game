@@ -247,7 +247,7 @@ export class Atlas {
   private load(): void {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') as { seen?: string[]; goal?: string };
-      for (const id of d.seen ?? []) this.seen.add(id);
+      for (const id of d.seen ?? []) this.seen.add(id === 'surfShack' ? 'surf' : id);          // (the name of the first hut there)
       const g = d.goal ? this.sites.find((s) => s.id === d.goal) : null;
       if (g) this.goal = { id: g.id, name: g.name, x: g.x, z: g.z };
     } catch { /* no saved map yet */ }
