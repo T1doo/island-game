@@ -13,6 +13,7 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { NEW_YEAR } from './festival';
 import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
@@ -592,9 +593,11 @@ export class Game {
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
         weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
+        newYear: NEW_YEAR.on,
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      if (this.play.newYear) { this.play.newYear.npcs = this.npcs; this.play.newYear.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -1082,6 +1085,7 @@ export class Game {
     this.north.update(this.player);
     this.npcs.quiet = paused;
     this.npcs.update(dt);
+    this.play.newYear?.after(dt, this.time);
     this.talk.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;

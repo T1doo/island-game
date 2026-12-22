@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NEW_YEAR } from '../game/festival';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
@@ -163,6 +164,9 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
     part.lods[Number(lod)] = geo;
   });
 }
+
+// the raft, the lanterns and the sparklers are only fetched on those nights
+if (NEW_YEAR.on) MODEL_PACKS.push('newyear');
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
