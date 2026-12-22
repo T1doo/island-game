@@ -1,0 +1,51 @@
+import type { Input } from '../../core/Input';
+import type { Player } from '../../player/Player';
+import type { BeachSpots } from '../../world/Beaches';
+import type { Offer } from '../Interact';
+import type { PlayCtx, Toy } from '../play/kit';
+import { Coolers, Radios, Showers } from './Comforts';
+import { Floats } from './Floats';
+import type { BeachToy, Near } from './kit';
+import { Kites } from './Kites';
+import { Parasols, Rests } from './Rests';
+import { RingToss } from './RingToss';
+import { Castles, Clods, Digs } from './Sand';
+import { Slacklines } from './Slackline';
+import { Tower } from './Tower';
+import { Trampoline } from './Trampoline';
+
+/**
+ * Everything to do on the sand, laid out by src/world/Beaches.ts. It is one of the playthings of `Play`: the thing that
+ * stands nearest gets the E prompt, whatever its kind.
+ */
+export class Beach implements Toy {
+  readonly coolers: Coolers;
+  readonly kites: Kites;
+  private toys: BeachToy[];
+  private clods: Clods;
+
+  constructor(ctx: PlayCtx, spots: BeachSpots) {
+    this.clods = new Clods(ctx);
+    this.coolers = new Coolers(ctx, spots.coolers);
+    this.kites = new Kites(ctx, spots.kites);
+    this.toys = [
+      new Trampoline(ctx, spots.trampolines), new Slacklines(ctx, spots.slacklines), new RingToss(ctx, spots.rings), new Tower(ctx, spots.tower), new Floats(ctx, spots.floats),
+      new Castles(ctx, spots.castles, this.clods), new Digs(ctx, spots.digs, this.clods), this.kites, this.coolers, new Showers(ctx, spots.showers), new Radios(ctx, spots.radios),
+      new Parasols(ctx, spots.parasols), new Rests(spots.rests),
+    ];
+  }
+
+  /** Name of the ride that has the player, or ''. */
+  get ride(): string { for (const t of this.toys) if (t.ride) return t.ride; return ''; }
+  get busy(): boolean { return !!this.ride; }
+
+  offer(player: Player, time: number): Offer | null {
+    let best: Near | null = null;
+    for (const t of this.toys) { const n = t.near?.(player, time); if (n && (!best || n.d < best.d)) best = n; }
+    return best;
+  }
+
+  overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void { for (const t of this.toys) t.overlay?.(offer, hint); }
+
+  update(dt: number, time: number, input: Input | null): void { for (const t of this.toys) t.update(dt, time, input); this.clods.update(dt); }
+}

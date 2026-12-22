@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import type { AudioSystem } from '../../audio';
+import type { Player } from '../../player/Player';
+import { Bubbles } from '../../ui/Bubbles';
+import type { World } from '../../world/World';
+import type { Campfire } from '../Campfire';
+import type { Offer } from '../Interact';
+import type { Models } from '../play/kit';
+import { Synth } from '../play/Synth';
+import { CHATTER } from './cast';
+import { Nav, type Rect } from './Nav';
+import { Npc, type NpcFrame } from './Npc';
+import { hangPictures } from './paintings';
+import { PEOPLE } from './people';
+import type { Spots } from './Spots';
+
+export interface IslandersHost {
+  world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
+  campfire: Campfire;
+  mobile: boolean; hour: () => number; camYaw: () => number;
+  /** lamp light (colour times strength) at a place in a building */
+  lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
+  /** where people work in a building; null while its data are not there */
+  workplaces: (building: string) => { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null;
+}
+
+const LIGHT = new THREE.Color();
+interface Speech { text: string; left: number }
+/** C, Am, F, G on a ukulele, strings from the thumb side */
+const CHORDS = [[392.0, 261.63, 329.63, 523.25], [440.0, 261.63, 329.63, 440.0], [440.0, 261.63, 349.23, 440.0], [392.0, 293.66, 392.0, 493.88]];
+/** which of the eighths of a bar are struck, and which way: down, down-up, up-down-up */
+const STRUM = [1, 0, 1, -1, 0, -1, 1, -1], EIGHTH = 0.288;
+const V = new THREE.Vector3(), H = new THREE.Vector3(), M = new THREE.Matrix4();
+const strip = (line: string) => line.replace(/\[[^\]]\]/g, '').split('|')[0];
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+
+/**
+ * The people of the island: who is where, how much of each is drawn, and the small talk that goes on whether or not
+ * anybody asked. Conversations with the player are in Talk.ts.
+ */
+export class Islanders {
+  readonly group = new THREE.Group();
+  readonly all: Npc[];
+  readonly synth: Synth;
+  readonly nav: Nav;
+  readonly ready: Promise<void>;
+  /** set by the game: start a conversation */
+  onTalk: (npc: Npc) => void = () => {};
+  /** set by the game: no greetings and names while something else has the screen */
+  quiet = false;
+  private bubbles = new Bubbles();
+  private says = new Map<Npc, Speech>();
+  private greeted = new Map<Npc, number>();
+  private frustum = new THREE.Frustum();
+  private ball = new THREE.Sphere();
+  private frame: NpcFrame;
+  private time = 0;
+  private hush = 6;
+  private chat: { lines: [Npc, string][]; at: number; left: number; pair: Npc[] } | null = null;
+  private chatted = new Map<unknown, number>();
+  private beats = new Map<Npc, { t: number; n: number }>();
+  private order: Npc[];
+
+  constructor(private host: IslandersHost) {
+    const { world, models } = host;
+    this.nav = new Nav(world);
+    this.synth = new Synth(host.audio);
+    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
+    this.order = [...this.all];
+    for (const n of this.all) {
+      this.group.add(n.character.root);
+      n.seatTaken = (x, z) => host.player.state === 'pose' && Math.hypot(host.player.pos.x - x, host.player.pos.z - z) < 0.75;
+      this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
+    }
+    hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z));
+    this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
+    this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
+  }
+  private isReady = false;
+  private asked = 0;
+
+  byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
+
+  // ---------------------------------------------------------------- people with a post in a building
+  /** Put those who work in a building where its data say, as soon as those are there. */
+  private employ(): void {
+    for (const n of this.all) {
+      const post = n.def.post;
+      if (!post || n.employed) continue;
+      const w = this.host.workplaces(post.building)?.find((s) => s.role === post.role);
+      if (!w) continue;
+      this.host.spots.named.set(`${post.building}:${post.role}`, { x: w.at.x, y: w.at.y, z: w.at.z, yaw: w.yaw });
+      if (w.path && w.path.length > 1) n.round = w.path;
+      n.employed = true;
+    }
+  }
+  private colleague(building: string, role: string): Npc | undefined { return this.all.find((n) => n.employed && n.def.post?.building === building && n.def.post.role === role); }
+
+  /** Something was ordered at a table: the kitchen or the bar calls it out, and the waiter comes over with the tray. Returns how many seconds that takes. */
+  ordered(at: THREE.Vector3, building: string, dishes: { name: string; kind: 'food' | 'drink' }[]): number {
+    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']]] as const) {
+      const n = this.colleague(building, role), d = dishes.find((x) => x.kind === kind);
+      if (n && d && !n.talking) this.say(n, pick([...lines]).replace('%', d.name), 3);
+    }
+    const w = this.colleague(building, 'waiter');
+    if (!w || w.talking || Math.abs(w.pos.y - at.y) > 2) return 0;
+    return w.bring(at, () => { this.say(w, pick(['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.babble(w, 6); this.met(w); });
+  }
+
+  /** The player's houses changed. */
+  rebuilt(houses: Rect[]): void { this.nav.rebuilt(houses); for (const n of this.all) n.rebuilt(); }
+
+  /** Is somebody sitting here (or about to)? */
+  readonly seated = (x: number, z: number): boolean => this.all.some((n) => n.holds(x, z));
+
+  /** Everything of everybody at once, for the warm-up pass behind the splash; returns how to undo it. */
+  warm(): () => void {
+    const was = this.all.map((n) => n.detail);
+    for (const n of this.all) n.showAll(true);
+    return () => this.all.forEach((n, i) => { n.showAll(false); n.setDetail(was[i]); });
+  }
+
+  /** The light models stand in for people while the shadow map is drawn. */
+  shadow(on: boolean): void { for (const n of this.all) if (n.detail === 2) n.shadow(on); }
+
+  /** Somebody to talk to in front of the player. */
+  offer(player: Player): Offer | null {
+    if (!this.isReady || player.state !== 'ground') return null;
+    let best: Npc | null = null, near = 9;
+    for (const n of this.all) {
+      if (!n.about || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
+      const dx = n.pos.x - player.pos.x, dz = n.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.yaw), Math.cos(Math.atan2(dx, dz) - player.yaw)));
+      // of two people side by side, the one the player looks at
+      if (d < 2.5 && (off < 1.15 || d < 0.9) && d + off < near) { near = d + off; best = n; }
+    }
+    if (!best) return null;
+    const n = best;
+    if (n.asleep) return { text: `${n.persona.name}睡着了`, act: () => this.say(n, 'Zzz……', 3) };
+    return { text: `和${n.persona.name}聊聊`, act: () => this.onTalk(n) };
+  }
+
+  say(n: Npc, text: string, seconds = 1.6 + text.length * 0.16): void { this.says.set(n, { text, left: seconds }); }
+  hushAll(): void { this.says.clear(); this.endChat(); }
+
+  update(dt: number): void {
+    if (!this.isReady) return;
+    this.time += dt;
+    const { camera, player } = this.host, f = this.frame, mobile = this.host.mobile;
+    f.hour = this.host.hour(); f.time = this.time;
+    camera.updateMatrixWorld();
+    f.eye.copy(camera.position);
+    f.playerHead.set(player.pos.x, player.pos.y + player.character.height * 0.92, player.pos.z);
+    this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.synth.listen(player.pos.x, player.pos.y + 1.4, player.pos.z, this.host.camYaw());
+    this.nav.update(mobile ? 60 : 120);
+    if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
+    for (const n of this.all) n.think(dt, f);
+    this.bump(player);
+
+    // the nearest few in full, others simplified, nobody that is out of the picture
+    this.order.sort((a, b) => a.distance - b.distance);
+    let full = mobile ? 4 : 7;
+    const reach = mobile ? 15 : 24, far = mobile ? 110 : 170;
+    for (const n of this.order) {
+      let d = 0;
+      if (!n.hidden && n.distance < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
+        d = 1;
+        // a little further out before somebody who is drawn in full loses it again
+        if (full > 0 && n.distance < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }
+      }
+      n.setDetail(d);
+      if (d > 0) n.animate(dt, f);
+      if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
+    }
+    this.tendFire();
+    this.smallTalk(dt);
+    this.music(dt);
+  }
+
+  /** Whoever gets to the camp first in the evening lights the fire, once; the last to leave puts it out. */
+  private tendFire(): void {
+    const fire = this.host.campfire, h = this.host.hour(), evening = h > 18 || h < 4;
+    if (!evening) { if (this.fire === 'ours') fire.set(false); this.fire = ''; return; }
+    const there = this.all.some((n) => n.mode === 'stay' && !n.hidden && Math.hypot(n.pos.x - fire.at.x, n.pos.z - fire.at.z) < 4.5);
+    if (there && !this.fire) { this.fire = fire.lit ? 'theirs' : 'ours'; fire.set(true); }
+    else if (!there && this.fire === 'ours' && h < 18.2) { fire.set(false); this.fire = 'out'; }
+  }
+  private fire: '' | 'ours' | 'theirs' | 'out' = '';
+
+  /** People are not walked through. */
+  private bump(player: Player): void {
+    if (player.state !== 'ground' && player.state !== 'air') return;
+    for (const n of this.all) {
+      if (n.hidden || n.distance > 30) continue;
+      const dx = player.pos.x - n.pos.x, dz = player.pos.z - n.pos.z, d = Math.hypot(dx, dz), r = 0.5 * Math.min(1, (n.def.size ?? 1) + 0.12);
+      if (d >= r || d < 1e-4 || Math.abs(player.pos.y - n.pos.y) > 1.3) continue;
+      V.set(n.pos.x + (dx / d) * r, player.pos.y, n.pos.z + (dz / d) * r);
+      if (!this.host.world.blocked(V.x, V.z, 0.25, player.pos.y)) { player.pos.x = V.x; player.pos.z = V.z; }
+    }
+  }
+
+  // ---------------------------------------------------------------- greetings, mutterings, chatter
+  private smallTalk(dt: number): void {
+    const { player } = this.host;
+    this.hush -= dt;
+    for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
+    if (this.chat) this.goOn(dt);
+    else if (!this.quiet && this.hush <= 0) {
+      this.hush = 0.5;
+      this.greet(player) || this.gossip() || this.mutter();
+    }
+  }
+
+  /** How far off somebody is to talk to; a floor above or below is out of earshot. */
+  private toPlayer(n: Npc): number { const p = this.host.player.pos, dy = Math.abs(n.pos.y - p.y); return Math.hypot(n.pos.x - p.x, dy, n.pos.z - p.z) + (dy > 2.3 ? 20 : 0); }
+
+  private greet(player: Player): boolean {
+    if (player.state !== 'ground' && player.state !== 'pose') return false;
+    for (const n of this.order) {
+      if (n.distance > 16) break;
+      const d = this.toPlayer(n);
+      if (!n.about || n.talking || n.asleep || d > 5.5 || d < 1 || (this.greeted.get(n) ?? -1e9) > this.time - 170) continue;
+      const to = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
+      if (Math.cos(to - n.yaw) < 0.1) continue;                 // has not seen them
+      this.greeted.set(n, this.time);
+      this.say(n, this.greeting(n));
+      n.gesticulate('挥');
+      this.babble(n, 5);
+      this.hush = 5;
+      return true;
+    }
+    return false;
+  }
+  /** Do not greet again somebody who has just been talked to. */
+  met(n: Npc): void { this.greeted.set(n, this.time); }
+
+  /** A greeting that fits the hour. */
+  greeting(n: Npc): string {
+    const h = this.host.hour(), g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
+    return strip(pick(now && Math.random() < 0.7 ? now : g.any));
+  }
+
+  private gossip(): boolean {
+    if (Math.random() > 0.2) return false;
+    for (const c of [...CHATTER].sort(() => Math.random() - 0.5)) {
+      const pair = c.who.map((id) => this.byId(id)!), [a, b] = pair;
+      if ((this.chatted.get(c) ?? -1e9) > this.time - 400) continue;
+      if (pair.some((n) => !n.about || n.talking || n.asleep || n.mode !== 'stay' || this.toPlayer(n) > 13) || a.pos.distanceTo(b.pos) > 9) continue;
+      this.chatted.set(c, this.time);
+      this.chat = { lines: c.lines.map(([who, text]) => [this.byId(who)!, text]), at: -1, left: 0, pair };
+      return true;
+    }
+    return false;
+  }
+
+  private goOn(dt: number): void {
+    const c = this.chat!;
+    if (this.quiet || c.pair.some((n) => n.talking || !n.about || n.mode !== 'stay')) { this.endChat(); return; }
+    c.left -= dt;
+    if (c.left > 0) return;
+    if (++c.at >= c.lines.length) { this.endChat(); return; }
+    const [n, text] = c.lines[c.at], other = c.pair.find((o) => o !== n)!;
+    c.left = 1.3 + text.length * 0.14;
+    this.say(n, text, c.left + 0.2);
+    this.babble(n, Math.min(9, text.length));
+    n.speaking = true; other.speaking = false;
+    n.lookAt = other.headAt(new THREE.Vector3()); other.lookAt = n.headAt(new THREE.Vector3());
+  }
+
+  private endChat(): void {
+    if (!this.chat) return;
+    for (const n of this.chat.pair) { n.lookAt = null; if (!n.talking) n.speaking = false; }
+    this.chat = null; this.hush = 9;
+  }
+
+  private mutter(): boolean {
+    if (Math.random() > 0.035) return false;
+    const near = this.order.filter((n) => n.about && !n.talking && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
+    if (!near.length) return false;
+    const n = pick(near);
+    this.say(n, n.asleep ? 'Zzz……' : strip(pick(n.persona.mutter)));
+    this.hush = 7;
+    return true;
+  }
+
+  /** The sound of somebody saying a few words. */
+  private babble(n: Npc, syllables: number): void {
+    for (let i = 0; i < syllables; i++) setTimeout(() => this.voice(n), i * (95 + Math.random() * 50));
+  }
+  voice(n: Npc): void {
+    n.headAt(V);
+    this.synth.voice(V.x, V.y, V.z, n.def.voice * (0.9 + Math.random() * 0.22), 0.55);
+  }
+
+  private music(dt: number): void {
+    for (const n of this.all) {
+      if (!n.playing || n.distance > 45) { this.beats.delete(n); continue; }
+      let b = this.beats.get(n);
+      if (!b) this.beats.set(n, b = { t: 0, n: 0 });
+      b.t -= dt;
+      while (b.t <= 0) {
+        const s = STRUM[b.n % 8];
+        if (s) { n.headAt(H); this.synth.strum(H.x, H.y - 0.4, H.z, CHORDS[Math.floor(b.n / 8) % 4], b.n % 8 === 0 ? 0.9 : 0.62, s < 0); }
+        b.n++; b.t += EIGHTH;
+      }
+    }
+  }
+
+  /** Names and bubbles, once the camera stands where it will be drawn from. */
+  overlay(show: boolean): void {
+    this.bubbles.visible = show;
+    if (!show || !this.isReady) return;
+    const cam = this.host.camera, w = window.innerWidth, h = window.innerHeight;
+    for (const n of this.all) {
+      const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
+      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > 18) { this.bubbles.hide(n.def.id); continue; }
+      n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);
+      this.bubbles.place(n.def.id, H, cam, w, h, d < 7 && !this.quiet, said);
+    }
+  }
+}

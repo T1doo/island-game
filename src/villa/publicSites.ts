@@ -12,4 +12,11 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-16.4, -10.4, 16.4, 8.2], [-18.2, 8, 18.2, 22.2], [-5.6, -14.4, 2.6, -10]],
     pits: [], lamp: 0.72,
   },
+  {
+    // 山茶咖啡馆: three storeys stepping back on the slope above the pier path; the steps lead down a garden path to it
+    id: 'cafe', name: '山茶咖啡馆', x: 62, z: 130, rot: 0, pad: 8.7, floor: 0.4,
+    flat: [-17.6, -9.8, 14.6, 9], blend: 7,
+    bare: [[-12.4, -8.4, 12.4, 8], [-13.2, 8, 13.2, 17.4], [-16.8, -0.8, -12, 7.2], [-1.6, 17, 1.6, 46]],
+    pits: [], clear: [[-15, 17, 15, 45]], lamp: 0.72,
+  },
 ];

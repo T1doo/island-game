@@ -23,6 +23,8 @@ export default async ({ shot, run }) => {
   // every shader has to exist before play starts (PMREM: the villas' reflections, made in the background)
   await steps(20);
   const shaders = () => run((g) => g.renderer.info.programs.filter((p) => !p.name.startsWith('PMREM')).map((p) => p.id + ' ' + p.name));
+  const light = await run((g) => g.vehicles.list.filter((v) => v.model.far.visible).map((v) => v.spot.id));
+  check('distant vehicles use their light mesh, near ones do not', light.includes('heli2') && light.includes('car2') && !light.includes('car1'), light.join(' '));
   let b, s, start = null;
 
   if (part('car')) {      // ---- car
@@ -96,6 +98,20 @@ export default async ({ shot, run }) => {
   await steps(20, false);
   s = await leave();
   check('E steps off onto the pier', s.state === 'ground' && s.py > 1.2, `state ${s.state} y ${s.py.toFixed(2)}`);
+
+  // ---- full speed at the side of the big ship: stops at it, does not go through
+  await board('boat2', 0, 3.2);
+  const ship = await run((g) => {
+    const m = g.sail.boats.ship.matrix, V = g.player.pos.constructor, at = new V(-11, 0, 2).applyMatrix4(m)   /* the open side: the jetty is on the other */, to = new V(0, 0, 2).applyMatrix4(m);
+    const deep = g.world.waterAt(at.x, at.z, 0) - g.world.terrainAt(at.x, at.z), s = g.vehicles.riding.sim;
+    s.place(at.x, at.z, Math.atan2(to.x - at.x, to.z - at.z)); g.input.keys.add('KeyW'); g.input.keys.add('ShiftLeft');
+    let near = 1e9; g.renderEnabled = false;
+    for (let i = 0; i < 180; i++) { g.step(1 / 30); near = Math.min(near, Math.abs(new V(s.x, 1.2, s.z).applyMatrix4(g.sail.boats.ship.inverse).x)); }
+    g.renderEnabled = true; g.input.keys.clear(); g.vehicles.leave(); g.vehicles.home(g.vehicles.list.find((o) => o.spot.id === 'boat2'));
+    return { near, deep };
+  });
+  check('the boat does not go through the big ship', ship.near > 6 && ship.near < 10 && ship.deep > 1, `closest ${ship.near.toFixed(1)} m from its keel line, water ${ship.deep.toFixed(1)} m`);
+  await steps(10, false);
 
   // ---- running at the beach: stops in the shallows instead of climbing out
   await board('boat2', 0, 3.2);

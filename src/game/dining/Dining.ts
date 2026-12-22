@@ -32,8 +32,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
  * Just for the pleasure of it: nothing is counted and nothing costs anything.
  */
 export class Dining {
-  /** Someone ordered: at which table (world position of the plate) in which building. The staff may want to know. */
-  onOrder: (at: THREE.Vector3, building: string, dishes: Dish[]) => void = () => {};
+  /** Someone ordered: at which table (world position of the plate) in which building. The staff may answer with how many seconds they need to bring it. */
+  onOrder: (at: THREE.Vector3, building: string, dishes: Dish[]) => number = () => 0;
   onSay: (text: string) => void = () => {};
   onSound: (name: string, volume: number, rate: number) => void = () => {};
   /** True while something else owns the screen (the pause menu, the map): the menu card closes. */
@@ -235,9 +235,8 @@ export class Dining {
     this.mealKey = s.key;
     this.finished = 0;
     this.hadMeal = true;
-    let t = 2.2;
+    let t = Math.max(2.2, Math.min(12, this.onOrder(s.plate, s.key.split(':')[0], picks)));
     for (const dish of picks) { this.pending.push({ dish, t }); t += 0.9; }
-    this.onOrder(s.plate, s.key.split(':')[0], picks);
     this.onSay(`点好了：${picks.map((d) => d.name).join('、')}，稍等一下`);
     this.onSound('pop', 0.5, 1);
   }

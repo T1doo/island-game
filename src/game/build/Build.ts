@@ -9,6 +9,8 @@ import type { Models } from '../play/kit';
 import { BLUEPRINTS, lay } from './blueprints';
 import { BuildUi, pickLabel } from './BuildUi';
 import { H, ITEMS, PIECES, RISE, ROOF_LOOKS, TABS, U, WALL_LOOKS, type ItemKind, type Kind, type Look } from './catalog';
+import type { Crowns } from './Crowns';
+import { HouseSave, settle } from './Save';
 import { Ghost, Ground, HouseView, LEGS, MAX_ITEMS, MAX_PIECES } from './HouseView';
 import { DIR, Plan, cellOf, edgeKey, isEave, isRoof, isWall, mid, round2, type Item, type Piece } from './Plan';
 
@@ -25,6 +27,12 @@ export interface BuildCtx {
   hud: HTMLElement;
   /** Why nothing can be built where the player is now, or ''. */
   barred: () => string;
+  /** tree crowns to stay clear of */
+  crowns: Crowns;
+  /** circles [x, z, radius] that stay open: where one starts, the treasure chests */
+  kept: () => readonly (readonly [number, number, number])[];
+  /** Something that can drive away stands within this distance of (x, z). */
+  parked: (x: number, z: number, r: number) => boolean;
   /** keep the house from one visit to the next */
   persist: boolean;
 }
@@ -33,7 +41,6 @@ export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 /** The builder's plot in the woods west of the clearing: [x, z, radius]. Kept free of trees; one may build anywhere else as well. */
 export const PLOT: readonly [number, number, number] = [-105, 66, 15];
 const BENCH = { x: PLOT[0] + 10.4, z: PLOT[1] + 9.2, yaw: -2.4 };
-const SAVE = 'island.build.v1';
 
 /** One step that can be taken back. */
 interface Op { add: Piece[]; del: Piece[]; addItems: Item[]; delItems: Item[] }
@@ -56,8 +63,9 @@ export class Build {
   active = false;
   /** the line of guidance while building */
   hint = '';
-  readonly plan: Plan;
+  plan: Plan;
   readonly view: HouseView;
+  private saved: HouseSave;
   private ghost: Ghost;
   private ground: Ground;
   private ui: BuildUi;
@@ -80,12 +88,13 @@ export class Build {
   private page = 0;
 
   constructor(private ctx: BuildCtx) {
-    let saved: string | null = null;
-    if (ctx.persist) try { saved = localStorage.getItem(SAVE); } catch { /* private mode */ }
-    this.plan = Plan.parse(saved);
+    this.saved = new HouseSave(ctx.persist, ctx.notify);
+    this.plan = this.saved.load();
     this.view = new HouseView(ctx.world, ctx.models);
     this.ghost = new Ghost(ctx.models);
-    this.ground = new Ground(ctx.world, PLOT);
+    this.ground = new Ground(ctx.world, PLOT, ctx.crowns, ctx.kept);
+    const moved = settle(this.plan, this.ground, LEGS);
+    this.saved.follow((plan) => { this.queue = null; this.undoList.length = 0; this.plan = plan; this.refresh(true, false); });
     this.group.add(this.view.group, this.ghost.group);
     this.ui = new BuildUi(ctx.hud);
     this.ui.onTab = (n) => { this.tab = n; this.turn = 0; this.pulling = false; this.click(); };
@@ -99,7 +108,7 @@ export class Build {
       this.group.add(g);
       if (hull) ctx.world.addHull('builderBench', hull, BENCH.x, y, BENCH.z, BENCH.yaw, 1, false);
     }
-    if (this.plan.pieces.length || this.plan.items.length) this.refresh(true, false);
+    if (this.plan.pieces.length || this.plan.items.length) this.refresh(true, moved);
   }
 
   warm(): () => void {
@@ -170,6 +179,7 @@ export class Build {
     this.time = time;
     const { camera, player } = this.ctx;
     this.work(dt);
+    if (this.saved.news && time > 4) { this.ctx.notify(this.saved.news); this.saved.news = ''; }
     if (this.sleeping > 0) {
       const was = this.sleeping;
       this.sleeping -= dt;
@@ -214,7 +224,9 @@ export class Build {
         const [lo, hi] = this.ground.range(i, j);
         if (!floors.some((f) => f.i === i && f.j === j && f.ground)) {
           let y = round2(hi + 0.3);
-          for (const n of DIR) { const f = floors.find((q) => q.ground && q.i === i + n[0] && q.j === j + n[1]); if (f && hi < f.y - 0.02 && f.y - lo <= LEGS) { y = f.y; break; } }
+          // next to something: level with it, or whole storeys up or down
+          const f = floors.find((q) => q.ground && Math.abs(q.i - i) + Math.abs(q.j - j) === 1) ?? floors.find((q) => Math.abs(q.i - i) <= 1 && Math.abs(q.j - j) <= 1);
+          if (f) { const up = Math.ceil((hi + 0.02 - f.y) / H); y = f.y - lo <= LEGS && up <= 0 ? f.y : round2(f.y + up * H); }
           consider({ k, i, j, s: 0, y, l: 0, ground: true }, mid(i), y, mid(j));
         }
         for (const y of tops) { const p: Piece = { k, i, j, s: 0, y, l: 0 }; if (!plan.floor(i, j, y) && !plan.roof(i, j, y) && plan.holds(p)) consider(p, mid(i), y, mid(j), plan.floor(i, j, y - H) ? 0 : 0.5); }
@@ -300,10 +312,15 @@ export class Build {
         if (w.solidTopAt(px, pz) > y + 0.3 || w.hullAt(px, y + 0.4, pz, (s) => s.name !== 'build')) return '台阶前面有东西挡着';
       }
     }
+    if ((p.k === 'floor' && p.ground || p.k === 'steps') && this.ctx.parked(mid(p.i) + (p.k === 'steps' ? DIR[p.s][0] * 3 : 0), mid(p.j) + (p.k === 'steps' ? DIR[p.s][1] * 3 : 0), 4)) return '有车停在这里，先开走';
+    if (p.k === 'floor' && p.ground && plan.items.some((t) => t.y < p.y - 0.05 && t.y > p.y - LEGS && Math.abs(t.x - mid(p.i)) < U / 2 + 0.6 && Math.abs(t.z - mid(p.j)) < U / 2 + 0.6)) return '这里放着家具，先收掉';
+    if (p.k === 'door' && !this.view.swings(p, (h) => { const o = this.view.owner.get(h); return !!o && ('a' in o || isRoof(o.k)); })) return '门打不开，会撞到旁边的东西';
     const s = this.shapes(p)[0];
-    if (s && (isWall(p.k) || p.k === 'rail' || p.k === 'stairs') && !this.view.fits(s.name, s.x, s.y, s.z, s.yaw, this.isItem)) return '被家具挡住了';
+    if (s && p.k !== 'floor' && !this.view.fits(s.name, s.x, s.y, s.z, s.yaw, this.isItem)) return '被家具挡住了';
+    if (s && isRoof(p.k)) for (const d of this.view.doors) if (this.view.meets(s.name, s, d)) return '会挡住旁边的门';
+    if (s && p.k === 'steps' && !this.view.fits(s.name, s.x, s.y, s.z, s.yaw, (h) => h.name !== 'build', 'solids')) return '台阶前面有东西挡着';
+    if (s && p.k !== 'floor' && this.stoodIn(s)) return '你站在这里了，退开一点';
     if (s && p.k === 'stairs') {
-      if (this.stoodIn(s)) return '你站在这里了，退开一点';
       const up = plan.floor(p.i, p.j, p.y + H);
       if (up && plan.items.some((t) => cellOf(t.x) === p.i && cellOf(t.z) === p.j && Math.abs(t.y - up.y) < 0.1)) return '楼上这里放着家具';
     }
@@ -374,7 +391,8 @@ export class Build {
       if (y > w.terrainAt(x, z) + 0.12) return '这里放不稳';
       if (w.isClear(x, z, 0, PLOT) || w.solidTopAt(x, z) > y + 0.1 || w.blockIn(x - 0.5, x + 0.5, z - 0.5, z + 0.5, y + 0.1, y + 1.5)) return '这里放不下，换个位置';
     } else if (model === 'bRug') { const i = cellOf(x), j = cellOf(z); if (!this.plan.floor(i, j, y)) return '地毯要铺在地板上'; }
-    return this.view.fits(model, x, y, z, a, () => true) ? null : '这里放不下，换个位置';
+    for (const d of this.view.doors) if (this.view.meets(model, { x, y, z, yaw: a }, d)) return '会挡住门';
+    return this.view.fits(model, x, y, z, a, () => true, 'ground') ? null : '这里放不下，换个位置';
   }
 
   // ---- whole houses
@@ -392,13 +410,16 @@ export class Build {
       why ??= this.ground.bad(c.i, c.j, y);
       if (why) break;
     }
-    if (!why) for (const c of plan.pieces) if (c.k === 'floor' && !c.ground) { why = this.ground.bad(c.i, c.j, c.y, H + RISE, Infinity); if (why) break; }
+    if (!why) for (const c of plan.pieces) if ((c.k === 'floor' && !c.ground) || isRoof(c.k)) { why = this.ground.bad(c.i, c.j, c.y, c.k === 'floor' ? H : RISE, Infinity); if (why) break; }
+    if (!why && cells.some((c) => this.ctx.parked(mid(c.i), mid(c.j), 4))) why = '有车停在这里，先开走';
+    if (!why && this.plan.items.some((t) => cells.some((c) => Math.abs(t.x - mid(c.i)) < U && Math.abs(t.z - mid(c.j)) < U))) why = '这里放着家具，先收掉';
     if (!why && (this.plan.pieces.length + plan.pieces.length > MAX_PIECES || this.plan.items.length + plan.items.length > MAX_ITEMS)) why = '构件已经用到上限了，先拆掉一些';
     const ghost = new Plan(plan.pieces).derive();
     return { why, ghost, act: () => {
       const order = (c: Piece) => c.y * 10 + (c.k === 'floor' ? 0 : isRoof(c.k) ? 3 : c.k === 'steps' || c.k === 'stairs' ? 1 : 2);
       plan.pieces.sort((m, n) => order(m) - order(n));
       this.queue = { pieces: plan.pieces, items: plan.items, op: { add: [], del: [], addItems: [], delItems: [] }, wait: 0, n: 0 };
+      this.save();
       this.ctx.notify(`开始盖${b.label}`);
     } };
   }
@@ -506,7 +527,8 @@ export class Build {
     if (save) this.save();
   }
 
-  private save(): void { if (this.ctx.persist) try { localStorage.setItem(SAVE, JSON.stringify(this.plan)); } catch { /* full or private: it lasts for this visit */ } }
+  /** A house that is still going up is saved whole, so that closing the page halfway does not cost the rest. */
+  private save(): void { const q = this.queue; this.saved.store(q ? new Plan([...this.plan.pieces, ...q.pieces], [...this.plan.items, ...q.items]) : this.plan); }
 
   /** Windows and shut doors stop the camera like the wall around them: the boom must not slip out through the opening. */
   clipCamera(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {

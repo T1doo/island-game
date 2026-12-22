@@ -32,7 +32,7 @@
 - **直升机**：月牙湾停机坪、崖顶别墅旁的停机坪。空格上升，`C` 下降，`W S` 前后，`A D` 转向，`Shift` 加速。飞得低时会自己升到树冠上面，不能降在水面和树林上
 - **快艇**：老栈桥、月牙湾。`W S` 油门，`A D` 转向，`Shift` 加速，`Q` 汽笛。水太浅会停住
 
-手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
+手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成，再用 `node tools/vehicles/pack.mjs` 压缩；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
 ## 大船和小帆船
 
@@ -92,6 +92,8 @@
 - 一楼是大堂、吧台、挑高的用餐大厅、卡座、能看见里面的后厨和海上木平台的露天座；二楼是回廊雅座、酒墙、海景阳台和「听涛」「观海」两间包间；三楼是钢琴酒廊和两面露台；屋顶是露台酒吧，有烧烤台、火盆、躺椅和望远镜。
 - 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝：盘里的菜会一块块变少，杯里的饮料会慢慢见底；吃完过一会儿盘子会被收走，可以再点。
 - 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
+
+餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
 
 
@@ -125,6 +127,19 @@
 - 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
 - 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
 - 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
+
+## 岛上的居民
+
+岛上住着二十二个人：集市的海婶、烤鱼的阿贵、栈桥上钓鱼的陈伯、泻湖边画画的米朵、沙滩上挖隧道的豆豆和小鱼儿……每个人有自己的长相、手艺、口头禅和一天的作息，天亮出门，天黑到篝火边坐坐，然后回屋睡觉。走近了他们会打招呼，熟人之间会互相搭话。
+
+走到面前按 E（手机点「互动」）就能聊天：可以选话题，也可以打字；可以问路（“瀑布怎么走”“大鹏在哪里”），问到的地方能直接标到地图上；摘来的椰子香蕉可以送人。
+
+- 人物和台词：`src/game/npc/cast.ts`；长相和作息：`people.ts`；地点：`Spots.ts`；衣帽和道具：`wear.ts`（模型 `tools/blender/scenery_npc.py`，单独重建用 `python tools/blender/build_scenery.py npc.glb`）。
+- 餐厅里还有四位员工（迎宾、调酒师、主厨、服务员）：站在哪、服务员走哪条线写在 `public/villa/rest.json` 的 `staff` 里，点餐后服务员会端着托盘送到桌边。以后的咖啡馆和酒店在 `people.ts` 里加上 `post` 就能用同一套。
+- 走路：`Nav.ts` 在半米的格子上找路，用的是和玩家脚下一样的地面和碰撞，新盖的东西会自动绕开。
+- 只有近处的几个人画完整模型，远处和影子用 `farModel.ts` 的简化模型。
+- 预览：`npm run dev` 后打开 `/tools/characters/islanders.html`。
+- 接大模型：接口已经留好，兼容 Anthropic 和 OpenAI 两种格式，key 只放在后台，见 [server/npc-chat/README.md](server/npc-chat/README.md)。没接的时候用写好的台词。
 
 ## 大地图
 

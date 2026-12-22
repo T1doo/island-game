@@ -77,7 +77,8 @@ def main():
     own = args[args.index('--own') + 1] if '--own' in args else None
     shared = set(kit.ITEMS)
     if own or '--sheet' in args:
-        importlib.import_module(f'{own}_items' if own else 'foot_items')
+        for m in ([own] if own else ['foot', 'cafe']):
+            importlib.import_module(f'{m}_items')
     if '--sheet' in args:
         i = args.index('--sheet')
         return sheet(args[i + 1], args[i + 2:] or list(kit.ITEMS))
