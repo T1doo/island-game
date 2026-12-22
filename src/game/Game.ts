@@ -57,6 +57,8 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { HotSprings } from '../world/springs/HotSprings';
+import { applySprings } from '../world/springs/ground';
 import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
@@ -108,6 +110,8 @@ import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
 import { Strand } from '../world/Strand';
 import { WindLookout } from '../world/WindLookout';
+import { applyBasalt } from '../world/basalt';
+import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
@@ -193,10 +197,12 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly basalt: BasaltCoast;
   readonly strand: Strand;
   readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
+  readonly springs: HotSprings;
   readonly lampGlow: LampGlow;
   readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
@@ -297,11 +303,13 @@ export class Game {
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
+    applyBasalt(assets);         // the shore of lava columns below the windy cliffs, and the way down to it
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
     applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
+    applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyWays(assets);           // the beds of the paths through the western rainforest
     this.world = new World(assets);
     clearYards(this.world);
@@ -325,6 +333,7 @@ export class Game {
     this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
+    this.springs = new HotSprings(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
@@ -334,6 +343,7 @@ export class Game {
     this.landmarks.spots.boats.push(...this.isles.boats); this.landmarks.spots.fishing.push(...this.isles.fishing); this.landmarks.spots.tea = this.isles.house.spot;
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
+    this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -361,6 +371,8 @@ export class Game {
     this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
+    this.springs.build(this.dressing);
+    this.scene.add(this.springs.group);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -375,11 +387,12 @@ export class Game {
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
     wind.build(this.dressing);
+    this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
     this.scene.add(this.mushrooms.group);
-    this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
+    this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -635,7 +648,7 @@ export class Game {
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
-        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
@@ -1427,6 +1440,7 @@ export class Game {
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
+    this.springs.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });

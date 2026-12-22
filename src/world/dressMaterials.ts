@@ -29,7 +29,7 @@ export const glowLevel = { value: 1 };
  *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py)
  *   leaf-bloom         the same, cut out of the flowering twigs of blossom.webp
  *   rock-lime          pale fluted limestone
- *   rock-live          the living rock of the mountain, bedded in the ground it stands on (tools/blender/stonework.py); -trod: stepped on, with little moss; -ash: grey and even, for what was hewn
+ *   rock-live          the living rock of the mountain, bedded in the ground it stands on (tools/blender/stonework.py); -trod: stepped on, with little moss; -ash: grey and even, for what was hewn; -basalt: columns of dark lava (BasaltCoast.ts)
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
  * The suffix -whole keeps a tri- part closed where it hides the player (a stone one is photographed beside).
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
@@ -83,7 +83,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'rock') {
-    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime', live: key === 'rock-live' ? { ...sharedLayers, skirt: 0.3 } : key === 'rock-live-trod' ? { ...sharedLayers, skirt: 0.05, moss: 0.25 } : key === 'rock-live-ash' ? { ...sharedLayers, skirt: 0.3, ash: true } : undefined };
+    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime', live: key === 'rock-live' ? { ...sharedLayers, skirt: 0.3 } : key === 'rock-live-trod' ? { ...sharedLayers, skirt: 0.05, moss: 0.25 } : key === 'rock-live-ash' ? { ...sharedLayers, skirt: 0.3, ash: true } : key === 'rock-live-basalt' ? { ...sharedLayers, skirt: 0.3, moss: 0.55, basalt: true } : undefined };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut'), surface: tex.plaster_n };

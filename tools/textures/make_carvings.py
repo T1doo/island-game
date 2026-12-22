@@ -36,7 +36,7 @@ CARVED = {
     '望海峰': ('望海峰', 0.9, 1.86, 300, dict(tall=True, sign=True)),
     '海拔二百零一米': ('海拔二百零一米', 0.8, 0.15, 330, dict(font='kai')),
 }
-# the islands off the bay: a sheet of their own, drawn only when one of them is in sight
+# the islands off the bay and the hot springs: a sheet of their own, drawn only when one of them is in sight
 ISLES = {
     **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
     # and the two landings of the river raft
@@ -44,6 +44,9 @@ ISLES = {
     '瞭望塔': ('瞭望塔', 0.94, 0.25, 300, dict(font='wen')),      # the watchtower's gate
     '攀岩小栈': ('攀岩小栈', 1.04, 0.25, 300, dict(font='kai')),      # the climbers' shelter under the north cliff
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
+    # the hot springs: the stone at the forecourt, the hut, the stall for eggs
+    '山涧温泉': ('山涧温泉', 1.5, 0.62, 275, dict(sign=True)),
+    '匾 暖泉小憩': ('暖泉小憩', 1.16, 0.27, 300, dict(gilt=True)), '匾 温泉蛋': ('温泉蛋', 0.78, 0.22, 330, dict(gilt=True)),
     '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
     **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
     '听潮': ('听潮', 0.42, 0.88, 300, dict(tall=True, sign=True, ink=True)),

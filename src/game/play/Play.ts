@@ -8,6 +8,7 @@ import type { PlaySpots } from '../../world/Landmarks';
 import type { Strand } from '../../world/Strand';
 import type { World } from '../../world/World';
 import type { NorthFace } from '../../world/NorthFace';
+import type { BasaltCoast } from '../../world/BasaltCoast';
 import type { BeachSpots } from '../../world/Beaches';
 import { Beach } from '../beach/Beach';
 import { Basket } from '../cliff/Basket';
@@ -15,6 +16,7 @@ import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
+import { Blowhole } from './Blowhole';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
 import { FishRack } from './FishRack';
@@ -38,6 +40,7 @@ import { RiverRaft } from './RiverRaft';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
 import { Instruments } from './Instruments';
+import { HotSpring } from './HotSpring';
 import { PoolPlay } from './PoolPlay';
 import { Piano } from './Piano';
 import { NightShow } from './NightShow';
@@ -54,6 +57,7 @@ import { Ziplines } from './Zipline';
 import { Models, Store, type PlayCtx, type Toy } from './kit';
 import { Sundries } from './Sundries';
 import { Swings } from './Swings';
+import { TidePools } from './TidePools';
 import { Synth } from './Synth';
 
 export interface PlayHost {
@@ -73,6 +77,8 @@ export interface PlayHost {
   mushrooms: Mushrooms;
   /** a line said by an islander who is not to be seen (Voices) */
   whisper: PlayCtx['whisper'];
+  /** the shore of basalt columns */
+  basalt: BasaltCoast;
   /** something is worn at the left ear */
   earTaken: () => boolean;
 }
@@ -86,8 +92,10 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** down the river to the sea */ readonly river: RiverRaft; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** down the river to the sea */ readonly river: RiverRaft; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; /** the terraces on the north-east slope */ readonly spring: HotSpring; readonly caps: BounceCaps;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly callers: Callers;
+  /** the basalt shore: small animals in the pools, and the hole that throws the sea into the air */
+  readonly tide: TidePools; readonly blowhole: Blowhole;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
   readonly stones: Stones; readonly naps: Naps;
@@ -144,6 +152,7 @@ export class Play {
     this.maze = new BambooMaze(ctx);
     this.archery = new Archery(ctx);
     this.pool = new PoolPlay(ctx);
+    this.spring = new HotSpring(ctx);
     this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
     this.beach = new Beach(ctx, beaches, strand, host);
@@ -151,6 +160,8 @@ export class Play {
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);
     this.callers = new Callers(ctx);
+    this.tide = new TidePools(ctx, host.basalt);
+    this.blowhole = new Blowhole(ctx, host.touch);
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
@@ -159,10 +170,10 @@ export class Play {
     this.piano = new Piano(ctx);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
-    this.toys.push(this.racks, this.callers);
+    this.toys.push(this.racks, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     if (this.lighthouse) {
