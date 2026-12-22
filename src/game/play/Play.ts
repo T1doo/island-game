@@ -10,8 +10,11 @@ import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Fireworks } from './Fireworks';
 import { Fishing } from './Fishing';
+import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Instruments } from './Instruments';
+import { Sights } from './Sights';
+import { Ziplines } from './Zipline';
 import { Models, Store, type PlayCtx, type Toy } from './kit';
 import { Sundries } from './Sundries';
 import { Swings } from './Swings';
@@ -33,6 +36,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls;
   readonly store: Store;
   private toys: Toy[];
   private synth: Synth;
@@ -53,14 +57,17 @@ export class Play {
     this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards);
     this.sundries.catchLine = () => this.fishing.summary();
     this.balloon = spots.balloon ? new Balloon(ctx, spots.balloon) : null;
+    this.sights = new Sights(ctx, spots.mills, spots.wrecks);
+    this.ziplines = new Ziplines(ctx, spots.walks, spots.zips);
+    this.gulls = new Gulls(ctx, spots.gulls);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls];
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing' or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip' or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : '';
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : '';
   }
 
   offer(player: Player, time: number): Offer | null {

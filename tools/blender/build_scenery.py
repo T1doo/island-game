@@ -40,6 +40,9 @@ N_PLANTS = len(OBJECTS)
 from scenery_play import build_play  # noqa: E402
 
 build_play(emit)
+from scenery_sights import build_sights  # noqa: E402
+
+build_sights(emit)
 PLAY = OBJECTS[N_PLANTS:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():
