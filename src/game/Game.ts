@@ -301,7 +301,7 @@ export class Game {
     this.interact.providers.push((pl) => this.north.offer(pl));
     const ladders = (pl: Player) => {
       const near = this.route.ladderNear(pl);
-      return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
+      return near && { text: near.top ? '爬下梯子' : '爬梯子', at: null, act: () => this.route.grab(pl, near.ladder, near.top) };
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
@@ -355,6 +355,7 @@ export class Game {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
       clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
     });
+    this.player.touch.feel = (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max));
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);

@@ -50,7 +50,7 @@ export class Sights implements Toy {
       if (Math.hypot(m.lx - p.x, m.lz - p.z) > 1.8 || Math.abs(p.y - m.y) > 2.5) continue;
       const k = KINDS[m.kind];
       return {
-        text: m.stopped ? k.go : k.stop,
+        text: m.stopped ? k.go : k.stop, at: { x: m.lx, y: m.y + 1.0, z: m.lz }, knob: true,
         act: () => {
           m.stopped = !m.stopped;
           player.gesture('interact', 0.8);
@@ -62,7 +62,7 @@ export class Sights implements Toy {
     for (const w of this.wrecks) {
       if (Math.hypot(w.x - p.x, w.z - p.z) > 2.4) continue;
       return {
-        text: '翻找沉船的船舱',
+        text: '翻找沉船的船舱', at: { x: w.x, y: p.y + 0.6, z: w.z },
         act: () => {
           const page = this.ctx.store.get('wreck.page');
           player.gesture('take', 1.0);

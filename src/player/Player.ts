@@ -208,6 +208,7 @@ export class Player {
   readonly touch = new Touch(this);
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
+  get gestured(): Anim { return this.gestureAnim; }
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
   get busy(): boolean { return this.gestureTime > 0; }
 

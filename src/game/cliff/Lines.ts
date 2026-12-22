@@ -53,7 +53,7 @@ export class Lines implements Toy {
     if (p.z > -300) return null;
     for (const b of this.bells) {
       const l = b.line;
-      if (this.near(p, l.bell, 1.15)) return { text: '敲响登顶铃', act: () => this.ring(b) };
+      if (this.near(p, l.bell, 1.15)) return { text: '敲响登顶铃', at: { x: l.bell.x, y: l.bell.y + 1.45, z: l.bell.z }, knob: true, act: () => this.ring(b) };
       if (this.near(p, l.stand, REACH)) return { text: `系好安全绳，沿${l.name}速降`, act: () => this.lower(l) };
       if (this.near(p, l.foot, REACH) && this.roped?.line !== l) {
         const best = this.best(l);

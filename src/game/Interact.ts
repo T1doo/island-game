@@ -1,12 +1,24 @@
 import type { Input } from '../core/Input';
 import type { Player } from '../player/Player';
+import type { Hold } from '../player/Touch';
 import type { Snacks } from './Snacks';
 import type { World } from '../world/World';
 import type { Tree, Trees } from './Trees';
 
 export interface Prompt { key: string; text: string }
 /** Something the world offers the player right here: the E prompt, what it does, and optionally a line of guidance. */
-export interface Offer { text: string; act: () => void; hint?: string }
+export interface Offer {
+  text: string; act: () => void; hint?: string;
+  /**
+   * What the hand goes to when it is done (a handle, a switch, a lid; a function when it moves). Left out: whatever stands within
+   * reach ahead, unless the action moves the player's hands itself. null: nothing is touched (talking).
+   */
+  at?: Hold | null;
+  /** the hand closes round it: a handle, a rope, a cup */
+  knob?: boolean;
+}
+/** Clips that reach for something without knowing where it is. */
+const REACHING = new Set(['interact', 'push', 'take', 'wave', 'pick']);
 export type OfferProvider = (player: Player, time: number) => Offer | null;
 
 /** Kept as a second name for OfferProvider. */
@@ -47,7 +59,7 @@ export class Interact {
 
   update(input: Input | null, time: number, hour: number): void {
     const p = this.player, pos = p.pos;
-    let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null;
+    let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null, chosen: Offer | null = null;
     const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
     this.trees.update(time);
     let override = '';
@@ -83,6 +95,7 @@ export class Interact {
         for (const provide of deep ? this.deep : this.providers) {
           const o = provide(p, time);
           if (!o) continue;
+          if (!prompt) chosen = o;
           offer(o.text, o.act);
           if (o.hint && !hint) hint = o.hint;
         }
@@ -95,7 +108,7 @@ export class Interact {
     }
 
     if (input && !p.frozen && !p.busy) {
-      if (act && input.hit('KeyE')) (act as () => void)();
+      if (act && input.hit('KeyE')) this.carryOut(act, chosen);
       else if (p.state === 'ground' && !p.sliding) {
         if (input.hit('KeyZ')) p.startPose('sit', { align: 0.6 });
         else if (input.hit('KeyX')) p.startPose('lie', { align: 1 });
@@ -107,6 +120,15 @@ export class Interact {
     }
     if (this.snacks?.busy) hint = '';
     this.prompt = prompt; this.hint = override || hint;
+  }
+
+  /** Does it, with a hand on the thing it is done to. */
+  private carryOut(act: () => void, o: Offer | null): void {
+    const p = this.player, was = p.state;
+    act();
+    if (!o || o.at === null || p.touch.busy || was !== 'ground') return;
+    const clip = p.state === 'pose' ? p.posing ?? '' : p.busy ? p.gestured : '';
+    if (p.state === 'ground' ? clip === '' || REACHING.has(clip) || o.at : p.state === 'pose' && REACHING.has(clip)) p.touch.press(o.at ?? null, { knob: o.knob, seconds: clip ? 0.8 : 0.7 });
   }
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }

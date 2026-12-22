@@ -87,13 +87,13 @@ export class Sundries implements Toy {
       if (front < 0.6 || front > 2.4 || Math.abs(side) > 1.5) continue;
       const face = () => { player.yaw = s.yaw + Math.PI; };
       if (s.kind === 'drinks') return { text: '来一杯椰子汁', act: () => { face(); this.onDrink(); } };
-      if (s.kind === 'fish') return { text: '看看今天的渔获', act: () => { face(); player.gesture('talk', 1.2); this.ctx.notify(this.catchLine() || '摊主说：栈桥尽头的鱼最大，浮漂一沉就提竿'); } };
+      if (s.kind === 'fish') return { text: '看看今天的渔获', at: null, act: () => { face(); player.gesture('talk', 1.2); this.ctx.notify(this.catchLine() || '摊主说：栈桥尽头的鱼最大，浮漂一沉就提竿'); } };
       const wait = (this.restock.get(s) ?? 0) - time;
-      if (wait > 0) return { text: s.kind === 'grill' ? '烤鱼还没熟' : '水果刚被拿完', act: () => this.ctx.notify(s.kind === 'grill' ? '再等一会儿，鱼还在烤' : '摊主正在补货，过一会儿再来') };
+      if (wait > 0) return { text: s.kind === 'grill' ? '烤鱼还没熟' : '水果刚被拿完', at: null, act: () => this.ctx.notify(s.kind === 'grill' ? '再等一会儿，鱼还在烤' : '摊主正在补货，过一会儿再来') };
       if (s.kind === 'grill') return { text: '尝一串烤鱼', act: () => { face(); this.onSkewer(); this.restock.set(s, time + 25); this.ctx.audio.play('pop', { volume: 0.5 }); this.ctx.notify(GRILL[this.grills++ % GRILL.length]); } };
       const coconut = Math.floor(time / 7) % 2 === 0;
       return {
-        text: coconut ? '拿一个椰子' : '拿一串香蕉', act: () => {
+        text: coconut ? '拿一个椰子' : '拿一串香蕉', at: { x: s.x + side * fz + fx * 0.25, y: p.y + 0.95, z: s.z - side * fx + fz * 0.25 }, knob: true, act: () => {
           face(); player.gesture('take', 0.9); this.restock.set(s, time + 18);
           if (coconut) { this.onFruit('coconut', 1); this.ctx.notify('椰子 +1 · 按 1 敲开喝'); } else { this.onFruit('banana', 3); this.ctx.notify('香蕉 +3 · 按 2 吃掉'); }
         },
@@ -127,7 +127,7 @@ export class Sundries implements Toy {
       const ax = s.x + Math.sin(s.yaw) * 1.15, az = s.z + Math.cos(s.yaw) * 1.15;
       if (Math.hypot(ax - p.x, az - p.z) > 1.2) continue;
       return {
-        text: '摇签筒，求一支签', act: () => {
+        text: '摇签筒，求一支签', at: { x: ax, y: p.y + 0.85, z: az }, knob: true, act: () => {
           player.startPose('interact', { yaw: Math.atan2(s.x - p.x, s.z - p.z), duration: 1.6 });
           for (let k = 0; k < 6; k++) setTimeout(() => this.ctx.synth.clack(ax, p.y + 0.8, az, 1.5 + 0.2 * (k % 3), 0.35), 150 + k * 170);
           setTimeout(() => this.ctx.notify(LOTS[this.lot++ % LOTS.length]), 1350);
@@ -136,7 +136,7 @@ export class Sundries implements Toy {
     }
     for (const b of this.boards) {
       if (Math.hypot(b.x - p.x, b.z - p.z) > 2.0) continue;
-      return { text: '看告示', act: () => { player.yaw = Math.atan2(b.x - p.x, b.z - p.z); this.ctx.notify(NEWS[this.news++ % NEWS.length]); } };
+      return { text: '看告示', at: { x: b.x, y: p.y + 1.35, z: b.z }, act: () => { player.yaw = Math.atan2(b.x - p.x, b.z - p.z); this.ctx.notify(NEWS[this.news++ % NEWS.length]); } };
     }
     return null;
   }

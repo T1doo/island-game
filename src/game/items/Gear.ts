@@ -1,3 +1,4 @@
+import type { Offer as Prompted } from '../Interact';
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { saveLook } from '../../player/character/looks';
@@ -118,10 +119,10 @@ export class Gear {
   }
 
   /** The E prompt at a closed chest (an `Interact` provider). */
-  chestOffer(): { text: string; act: () => void } | null {
+  chestOffer(): Prompted | null {
     const p = this.player, pos = p.pos, chest = this.chests.nearest(pos);
     return chest && {
-      text: '打开宝箱',
+      text: '打开宝箱', at: (out) => { out.set(0, 0.1, 0.5); chest.lid.localToWorld(out); },
       act: () => {
         p.yaw = Math.atan2(chest.x - pos.x, chest.z - pos.z);
         p.gesture('interact', 0.9);

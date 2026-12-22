@@ -22,11 +22,16 @@ export interface Contact {
 /** Called every frame with the seconds since the start. Returning false lets go before the time is up. */
 export type Guide = (t: number, c: Contact) => boolean | void;
 
+/** Something to put a hand on: a place, or a function that gives it anew every frame when it moves (a door leaf, a lever). */
+export type Hold = { x: number; y: number; z: number } | ((out: THREE.Vector3) => void);
+
 export interface Errand {
   seconds: number;
   R?: Guide; L?: Guide;
   /** what the eyes turn to in first person when it begins (left out: the hand's first point; null: nothing) */
   eyes?: THREE.Vector3 | null;
+  /** only a glance: the eyes move no more than it takes to have the hand in the picture, and come back afterwards */
+  glance?: boolean;
   /** how far the back may bow to get there, radians */
   bow?: number;
   /** first person: how the back is held before it bows; negative straightens up a clip that leans forward and would bring the eyes too close */
@@ -49,6 +54,9 @@ export class Touch {
   readonly look = new THREE.Vector3();
   /** Whether they are; first person clears it as soon as the player looks elsewhere. */
   looking = false;
+  glance = false;
+  /** How far a ray gets before it meets something solid; set by the game. */
+  feel: (from: THREE.Vector3, dir: THREE.Vector3, max: number) => number = (_from, _dir, max) => max;
 
   constructor(private player: Player) {}
 
@@ -59,15 +67,36 @@ export class Touch {
     this.job = job; this.t = 0;
     for (const s of ['L', 'R'] as const) this.guide(s);
     const c = job.R ? this.hands.R : this.hands.L;
-    this.looking = job.eyes !== null; this.look.copy(job.eyes ?? c.at);
+    this.looking = job.eyes !== null; this.glance = !!job.glance; this.look.copy(job.eyes ?? c.at);
   }
 
-  /** Reach out to a place and back. `into`: the way the palm faces there (default: ahead); `knob`: close the hand round it. */
-  point(at: THREE.Vector3, o: { seconds?: number; into?: THREE.Vector3; side?: Side; knob?: boolean } = {}): void {
-    const p = this.player, to = at.clone(), yaw = Math.atan2(to.x - p.pos.x, to.z - p.pos.z), left = Math.sin(yaw - p.yaw) > 0.45, side = o.side ?? (left ? 'L' : 'R');
-    const into = o.into?.clone().normalize() ?? new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), low = to.y < p.pos.y + 0.7;
-    const fingers = new THREE.Vector3(Math.sin(yaw) * 0.5, low ? 0 : 1, Math.cos(yaw) * 0.5);
-    this.start({ seconds: o.seconds ?? 0.7, [side]: (_t: number, c: Contact) => { c.at.copy(to); c.into.copy(into); c.fingers.copy(fingers); c.curl = o.knob ? 0.7 : 0.2; } });
+  /**
+   * Reach out, put a hand on something and take it back. The palm lands on whatever solid surface comes first on the way to `on`;
+   * without `on`, on what stands within an arm's length ahead. False when there is nothing there.
+   */
+  press(on: Hold | null, o: { seconds?: number; side?: Side; knob?: boolean } = {}): boolean {
+    const p = this.player, to = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), up = p.character.height * 0.72;
+    const aim = () => {
+      from.set(p.pos.x, p.pos.y + up, p.pos.z);
+      if (typeof on === 'function') on(to); else if (on) to.set(on.x, on.y, on.z); else to.set(p.pos.x + Math.sin(p.yaw) * AHEAD, from.y - 0.2, p.pos.z + Math.cos(p.yaw) * AHEAD);
+      dir.subVectors(to, from);
+      const far = Math.min(dir.length(), FAR);
+      dir.normalize();
+      const free = this.feel(from, dir, far + 0.02);
+      to.copy(from).addScaledVector(dir, Math.min(free, far));
+      return free < far;
+    };
+    if (!aim() && !on) return false;
+    const yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R'), moves = typeof on === 'function';
+    this.start({ seconds: o.seconds ?? 0.75, glance: true, bow: to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (_t: number, c: Contact) => {
+      if (moves) aim();
+      c.at.copy(to);
+      const low = dir.y < -0.75;          // from above the palm lies on it, else it is laid against it
+      c.into.set(dir.x, low ? dir.y * 2 : 0, dir.z).normalize();
+      c.fingers.set(dir.x * 0.4, low ? 0 : 1, dir.z * 0.4);
+      c.curl = o.knob ? 0.7 : 0.18;
+    } });
+    return true;
   }
 
   /** Let go, softly. */
@@ -115,5 +144,7 @@ export class Touch {
   }
 }
 
+/** how far ahead a hand feels for something by itself, and how far it goes for something it was told about */
+const AHEAD = 0.85, FAR = 1.3;
 const contact = (): Contact => ({ at: new THREE.Vector3(), into: new THREE.Vector3(0, -1, 0), fingers: new THREE.Vector3(0, 0, 1), curl: 0.2, fist: false, weight: 1 });
 const THUMB = new THREE.Vector3(), ELBOW = new THREE.Vector3();

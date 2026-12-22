@@ -5,6 +5,8 @@ import type { Player } from './Player';
 
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** what is left of `x` beyond `room` either way */
+const beyond = (x: number, room: number): number => Math.sign(x) * Math.max(0, Math.abs(x) - room);
 
 /** What the view needs from the island. `clip` is the camera boom's: the free length along a ray. */
 export interface FirstPersonWorld {
@@ -92,6 +94,7 @@ export class FirstPerson {
   private faced = 0;
   private wasState = ''; private wasPose = ''; private wasAnim = '';
   private guide: { yaw: number | 'ahead' | null; pitch: number | null; t: number; rate: number } | null = null;
+  private glanced = new THREE.Vector2();     // how far a glance at the hand has turned the eyes
   private neck = new THREE.Vector3();        // where the head sits, in the body's own frame, smoothed
   private live = false;
   private rise = 0;                           // the body's height as the eyes follow it over steps
@@ -158,7 +161,18 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
-    if (p.touch.looking) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+    if (p.touch.looking && p.touch.glance) {
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; this.glanced.set(0, 0); }
+      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 9);
+      if (flat > 0.08 && !this.free) { const a = beyond(wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw), 0.4) * k; rig.yaw += a; this.glanced.x += a; }
+      const a = beyond(clamp(Math.atan2(-to.y, flat), -0.8, 1.1) - rig.pitch, 0.3) * k;
+      rig.pitch += a; this.glanced.y += a; this.guide = null;
+    } else if (this.glanced.lengthSq() > 1e-6) {      // and back to where they were
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) this.glanced.set(0, 0);
+      const k = 1 - Math.exp(-dt * 7);
+      rig.yaw -= this.glanced.x * k; rig.pitch -= this.glanced.y * k; this.glanced.multiplyScalar(1 - k);
+    }
+    if (p.touch.looking && !p.touch.glance) {      // the hands are on something: so are the eyes, until the player looks elsewhere
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
       const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
       if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;

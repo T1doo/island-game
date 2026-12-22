@@ -56,7 +56,7 @@ export class BeachBall {
     }
     if (Math.hypot(b.x - p.x, b.z - p.z) > 1.5 || Math.abs(b.y - p.y - 0.4) > 1.2 || this.vel.length() > 2.5) return null;
     return {
-      text: '把沙滩球抛起来', act: () => {
+      text: '把沙滩球抛起来', at: null, act: () => {
         const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
         b.set(p.x + fx * 0.55, p.y + 1.25, p.z + fz * 0.55);
         this.vel.set(fx * 0.5, 6.8, fz * 0.5);
@@ -198,9 +198,9 @@ export class StoneStacks {
     for (const st of this.stacks) {
       if (Math.hypot(st.x - p.x, st.z - p.z) > 1.35 || Math.abs(st.y - p.y) > 1.2) continue;
       const face = () => { player.yaw = Math.atan2(st.x - p.x, st.z - p.z); };
-      if (st.stones.length >= StoneStacks.FULL) return { text: '把石堆推倒重来', act: () => { face(); player.gesture('push', 0.9); this.topple(st); } };
+      if (st.stones.length >= StoneStacks.FULL) return { text: '把石堆推倒重来', at: { x: st.x, y: st.y + 0.5, z: st.z }, act: () => { face(); player.gesture('push', 0.9); this.topple(st); } };
       return {
-        text: `往石堆上叠一块石头 · 已有 ${st.stones.length} 块`, act: () => {
+        text: `往石堆上叠一块石头 · 已有 ${st.stones.length} 块`, at: { x: st.x, y: st.y + 0.12 + st.stones.length * 0.09, z: st.z }, act: () => {
           face();
           player.gesture('take', 0.95);
           this.pending = { at: this.clock + 0.5, stack: st };
