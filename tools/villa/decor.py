@@ -1008,3 +1008,7 @@ def surfboards(k):
             k.strip(rows, m)
             k.box(-0.01, 0.2, 0.036, 0.01, 2.1, 0.04, 'walnut', flat=True)
     k.col(-0.6, 0, 0, 0.62, 1.5, 0.5)
+
+
+import cabin  # noqa: E402,F401  (more items: the cliff cabin's furniture)
+import med  # noqa: E402,F401  (and the hillside villa's)

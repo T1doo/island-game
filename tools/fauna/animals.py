@@ -42,7 +42,7 @@ ANIMALS = {
     'piglet': dict(uid='8343f141', load=dict(rest=True), place=dict(height=.26, fwd=(0, -1, 0), up=(0, 0, 1)), tris=(4200, 700), size=512, joints=dict(
         hips=(0, .175, -.11), chest=(0, .165, .03), neck=(0, .185, .08), head=(0, .20, .11), tail1=(0, .178, -.153),
         **both(ear=(.030, .222, .110), f1=(.036, .125, .040), f2=(.036, .092, .030), f3=(.035, .052, .040), f4=(.035, .020, .042), h1=(.040, .135, -.110), h2=(.040, .095, -.098), h3=(.036, .070, -.150), h4=(.036, .020, -.142)))),
-    'cat': dict(uid='0ab14bf9', load=dict(rest=True, skip=('whisk',)), place=dict(length=.62, fwd=(-.80709438, -.43309049, -.40128703), up=(-.44293984, -.00525063, .89653596)), tris=(6400, 900), size=1024, shares=(1, 3), copy=True, crumbs=.03, joints=dict(
+    'cat': dict(uid='0ab14bf9', load=dict(rest=True, skip=('whisk',)), place=dict(length=.62, fwd=(-.80709438, -.43309049, -.40128703), up=(-.44293984, -.00525063, .89653596)), tris=(8000, 900), size=1024, shares=(1, 3), fix='cat', crumbs=.03, joints=dict(
         hips=(0, .215, -.075), chest=(0, .205, .130), neck=(0, .225, .190), head=(0, .255, .240), tail1=(0, .222, -.115), tail2=(0, .180, -.180), tail3=(0, .120, -.245),
         **both(ear=(.030, .285, .250), f1=(.036, .180, .150), f2=(.036, .118, .150), f3=(.034, .050, .163), f4=(.034, .018, .178), h1=(.036, .195, -.075), h2=(.042, .145, -.035), h3=(.036, .088, -.105), h4=(.034, .020, -.095)))),
     'dog': dict(uid='9abfce88', load=dict(clip=4, only_pose='tail|lid'), place=dict(height=.50), tris=(8200, 1000), size=1024, joints=dict(
@@ -272,6 +272,70 @@ def fix_flamingo(P, F, UV, M):
     return np.concatenate([P, P * [-1, 1, 1]]), np.concatenate([F[keep], G]), np.concatenate([UV[keep], UV[straight][:, ::-1]]), np.concatenate([M[keep], M[straight]])
 
 
+def cat_face(P, F, UV, M, img, eye):
+    """The eyeballs and whiskers of the cat are lost in the file (a hundred times too small, under its feet): new ones in their places."""
+    from PIL import Image
+    keep = M == 1; F, UV, M = F[keep], UV[keep], M[keep]
+    # the author's iris, brighter, on a dark rim, with the sky in it; next to it a white corner for the whiskers
+    n = 256; e = np.asarray(Image.fromarray((np.clip(eye[..., :3], 0, 1) * 255).astype('u1')).resize((n, n), Image.LANCZOS), 'f4') / 255
+    y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; r = np.hypot(x, y)
+    e = np.clip(e * 1.35, 0, 1) ** .9 * np.array([1.06, 1.0, .72])
+    e = e * (1 - .45 * np.clip(-y * 1.1 - .15, 0, 1))[..., None]          # in the shade of the lid
+    edge = np.clip((r - .74) / .22, 0, 1)[..., None]; e = e * (1 - edge) + np.array([.09, .06, .04]) * edge
+    for cx, cy, w, a in ((-.24, -.36, .17, .95), (.30, .34, .10, .35)):
+        e += (np.clip(1.25 - np.hypot(x - cx, y - cy) / w, 0, 1) ** .6 * a)[..., None]
+    img[:n, :n] = (np.clip(e, 0, 1) * 255).astype('u1'); img[n:2 * n, :n] = 236
+    S = img.shape[1]; newP, newF, newUV = [P], [F], [UV]; at = len(P)
+    def add(p, f, uv):
+        nonlocal at
+        newP.append(p); newF.append(f + at); newUV.append(uv[f]); at += len(p)
+    ring, seg = 9, 28
+    for side in (-1, 1):
+        c, rad, iris = np.array([side * EYE['x'], EYE['y'], EYE['z']]), EYE['r'], EYE['iris']
+        ax = norm(np.array([side * EYE['out'], EYE['up'], 1.0])); ux = norm(np.cross([0, 1, 0], ax)); uy = np.cross(ax, ux)
+        p, uv = [c + ax * rad], [(.5, .5)]
+        for i in range(1, ring + 1):
+            t = i / ring * 1.25
+            for k in range(seg):
+                a = k / seg * 2 * np.pi; d = np.sin(t) * rad
+                p.append(c + ax * np.cos(t) * rad + ux * np.cos(a) * d + uy * np.sin(a) * d)
+                q = min(d / iris, .985); uv.append((.5 + .5 * q * np.cos(a), .5 - .5 * q * np.sin(a)))
+        f = [(0, 1 + k, 1 + (k + 1) % seg) for k in range(seg)]
+        for i in range(ring - 1):
+            for k in range(seg):
+                a, b = 1 + i * seg + k, 1 + i * seg + (k + 1) % seg; f += [(a, a + seg, b), (b, a + seg, b + seg)]
+        add(np.array(p), np.array(f), np.array(uv) * n / S)
+        for k in range(5):
+            a = np.array([side * (.0105 + .0012 * (k % 2)), .2585 - .0022 * k, .3035 - .0016 * k]); u = norm(np.array([side * 1.0, .24 - .13 * k, .22 - .05 * k])); L = .043 - .003 * abs(k - 1)
+            p, uv = [], []
+            for j in range(4):
+                t = j / 3; m = a + u * L * t + np.array([0, -.007 * t * t, -.012 * t * t]); w = .00042 * (1 - t * .8)
+                for h in range(3):
+                    p.append(m + w * np.array([0, np.cos(h * 2.0944), np.sin(h * 2.0944)])); uv.append((.12, .36))
+            f = [q for j in range(3) for h in range(3) for q in ((j * 3 + h, j * 3 + (h + 1) % 3, j * 3 + 3 + h), (j * 3 + (h + 1) % 3, j * 3 + 3 + (h + 1) % 3, j * 3 + 3 + h))]
+            f = np.array(f); f = f if side > 0 else f[:, ::-1]
+            add(np.array(p), f, np.array(uv))
+    F2 = np.concatenate(newF)
+    return np.concatenate(newP), F2, np.concatenate(newUV), np.concatenate([M, np.zeros(len(F2) - len(F), int)])
+
+
+EYE = dict(x=.0186, y=.2718, z=.2776, r=.0108, iris=.0090, out=.20, up=.02)
+
+
+def outside_out(P, F, UV):
+    """Turns a model that was saved inside out, and small loose parts (claws of a mirrored paw) that are."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    vol = np.einsum('ij,ij->i', P[F[:, 0]], np.cross(P[F[:, 1]], P[F[:, 2]]))
+    if vol.sum() < 0:
+        print('   was inside out'); F = F[:, ::-1]; UV = UV[:, ::-1]; vol = -vol
+    _, inv = np.unique(np.round(P / 1e-5).astype(np.int64), axis=0, return_inverse=True); G = inv.reshape(-1)[F]
+    n, lab = connected_components(coo_matrix((np.ones(len(G) * 2), (np.r_[G[:, 0], G[:, 1]], np.r_[G[:, 1], G[:, 2]])), shape=(G.max() + 1,) * 2), directed=False)
+    t = lab[G[:, 0]]; bad = (np.bincount(t, vol, n) < 0)[t] & (np.bincount(t, minlength=n)[t] < 130)
+    F = F.copy(); UV = UV.copy(); F[bad] = F[bad][:, ::-1]; UV[bad] = UV[bad][:, ::-1]
+    return F, UV
+
+
 def drop_crumbs(P, F, UV, M, below):
     """Removes stray scraps of a few triangles near the ground, left over from cutting or from the source file."""
     from scipy.sparse import coo_matrix
@@ -311,6 +375,9 @@ def build(name, draw=False):
         sheet(s, name, os.path.join(CACHE, 'sheet-' + name + '.png'), {n: p for n, _, p in J})
     img, UV = pictures(s, a)
     P, F, M = s['P'], s['F'], s['M']
+    F, UV = outside_out(P, F, UV)
+    if a.get('fix') == 'cat':
+        img = img.copy(); P, F, UV, M = cat_face(P, F, UV, M, img, s['images'][0])
     if a.get('fix') == 'flamingo':
         P, F, UV, M = fix_flamingo(P, F, UV, M)
     if a.get('crumbs'):

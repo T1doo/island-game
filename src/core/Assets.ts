@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadHeld } from '../game/held';
 import { parseCave, type CaveData } from '../cave/data';
 
 const BASE = import.meta.env.BASE_URL;
@@ -37,7 +38,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -128,13 +129,15 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
     let part = parts.find((p) => p.key === key);
     if (!part) { part = { kind, key, lods: [] }; parts.push(part); }
     const geo = m.geometry;
-    if (scan) {
+    const src = geo.getAttribute('position');
+    if (scan || !(src.array instanceof Float32Array)) {
       // meshopt-quantised positions live in integer space with the scale on the node: bake it into floats
-      const src = geo.getAttribute('position');
       const pos = new Float32Array(src.count * 3);
       for (let i = 0; i < src.count; i++) { pos[i * 3] = src.getX(i); pos[i * 3 + 1] = src.getY(i); pos[i * 3 + 2] = src.getZ(i); }
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.applyMatrix4(m.matrixWorld);
+    }
+    if (scan) {
       part.src = m.material as THREE.MeshStandardMaterial;
       if (kind === 'leaf') {
         // wind weights for the shared sway shader: stiff at the root, loose at the tips
@@ -156,7 +159,7 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 28 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
+  const total = 29 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -179,8 +182,9 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const heldP = track(loadHeld(scanLoader, `${BASE}models/held.glb`), '物品');
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
-  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const caveP = track(fetchBuf('data/cave.dat').then(parseCave), '洞穴');
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
@@ -194,6 +198,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   ]);
 
   const scans = await scansP, gltfs = await gltfsP;
+  await heldP;
   const meta = JSON.parse(new TextDecoder().decode(metaBuf)) as WorldMeta;
   const h16 = new Uint16Array(heightBuf);
   const height = new Float32Array(h16.length);

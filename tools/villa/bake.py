@@ -24,7 +24,7 @@ POINT_K = 1.0 / (4 * math.pi ** 2)        # lighting value of a point lamp: powe
 ALBEDO = 0.6
 
 
-def see_through(names=('glass', 'glass_frost', 'sheer')):
+def see_through(names=('glass', 'glass_frost', 'sheer', 'sheer_net')):
     """Glass lets the light through in the bake (no caustics needed)."""
     for name in names:
         m = bpy.data.materials.get(name)
@@ -241,6 +241,7 @@ def probes(villa, sky, lamp, lamps, out_dir, vid, bounds, cell=(1.0, 0.9, 1.0), 
     up, down = np.zeros((nz, ny, nx, 4), np.float32), np.zeros((nz, ny, nx, 4), np.float32)
     valid = np.ones((nz, ny, nx), bool)
     dirs = _dirs(rays, 3)
+    reach2 = getattr(villa, 'lamp_reach', 9.0) ** 2        # halls with high lamps ask for more
     lamp_p = [(Vector(l['p']), l['power'], np.array(l['color'])) for l in lamps]
     for iz in range(nz):
         for iy in range(ny):
@@ -267,7 +268,7 @@ def probes(villa, sky, lamp, lamps, out_dir, vid, bounds, cell=(1.0, 0.9, 1.0), 
                     for lp, power, color in lamp_p:
                         to = lp - p
                         d2 = to.length_squared
-                        if d2 > 81.0:
+                        if d2 > reach2:
                             continue
                         dist = math.sqrt(d2)
                         if dist > 0.15 and tree.ray_cast(p, to / dist, dist - 0.05)[0] is not None:

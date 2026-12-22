@@ -18,7 +18,7 @@ export class Synth {
   }
 
   /** The output for a sound at a place, or null when it cannot be heard. `ref`: full volume within this distance; `max`: silent beyond. */
-  private at(x: number, y: number, z: number, volume: number, ref: number, max: number): { ctx: AudioContext; out: AudioNode; t: number; d: number } | null {
+  protected at(x: number, y: number, z: number, volume: number, ref: number, max: number): { ctx: AudioContext; out: AudioNode; t: number; d: number } | null {
     const ctx = this.audio.engine.ctx, bus = this.audio.engine.output('sfx');
     if (!ctx || !bus) return null;
     const e = this.ear, d = Math.hypot(x - e.x, y - e.y, z - e.z);
@@ -37,7 +37,7 @@ export class Synth {
     return { ctx, out: g, t: ctx.currentTime + 0.01, d };
   }
 
-  private noise(ctx: AudioContext): AudioBuffer {
+  protected noise(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuf) {
       const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -46,7 +46,7 @@ export class Synth {
     return this.noiseBuf;
   }
 
-  private tone(ctx: AudioContext, out: AudioNode, t: number, freq: number, level: number, decay: number, type: OscillatorType = 'sine', glideTo = 0, attack = 0.004): void {
+  protected tone(ctx: AudioContext, out: AudioNode, t: number, freq: number, level: number, decay: number, type: OscillatorType = 'sine', glideTo = 0, attack = 0.004): void {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (glideTo > 0) o.frequency.exponentialRampToValueAtTime(glideTo, t + decay * 0.6);
@@ -56,7 +56,7 @@ export class Synth {
     o.onended = () => { o.disconnect(); g.disconnect(); };
   }
 
-  private burst(ctx: AudioContext, out: AudioNode, t: number, level: number, decay: number, kind: BiquadFilterType, freq: number, q = 0.7, sweepTo = 0): void {
+  protected burst(ctx: AudioContext, out: AudioNode, t: number, level: number, decay: number, kind: BiquadFilterType, freq: number, q = 0.7, sweepTo = 0): void {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.noise(ctx); s.loop = true;
     f.type = kind; f.frequency.setValueAtTime(freq, t); f.Q.value = q;

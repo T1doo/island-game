@@ -22,6 +22,33 @@ def acg(asset, kind):
     return os.path.join(CACHE, 'acg', asset, '1K-JPG', f'{asset}_1K-JPG_{kind}.jpg')
 
 
+def boards(im, n, normal=False):
+    """Saws a plain wood texture (grain running up) into n boards: each strip slides along its grain and differs a
+    little in tone; the joint between two boards is a dark V-groove."""
+    a = np.asarray(im).astype(np.float32).copy()
+    h, w = a.shape[:2]
+    rng = np.random.default_rng(7)
+    xs = np.round(np.linspace(0, w, n + 1)).astype(int)
+    groove = max(2, round(w / 260))
+    for i in range(n):
+        x0, x1 = xs[i], xs[i + 1]
+        src = int(rng.integers(0, w - (x1 - x0)))
+        strip = np.roll(np.asarray(im).astype(np.float32)[:, src:src + x1 - x0], int(rng.integers(0, h)), axis=0)
+        if not normal:
+            strip = strip * float(rng.uniform(0.88, 1.08))
+        a[:, x0:x1] = strip
+        for k in range(groove):
+            f = 1 - k / groove
+            if normal:                 # the groove's two flanks lean towards its middle
+                a[:, x0 + k, 0] = a[:, x0 + k, 0] * (1 - f) + 45 * f
+                a[:, x1 - 1 - k, 0] = a[:, x1 - 1 - k, 0] * (1 - f) + 210 * f
+            else:
+                a[:, x0 + k] *= 1 - 0.62 * f
+                a[:, x1 - 1 - k] *= 1 - 0.62 * f
+    a = a.clip(0, 255).astype(np.uint8)
+    return a if normal else Image.fromarray(a)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     only = set(sys.argv[1:])
@@ -39,15 +66,27 @@ def main():
             e['tex'] = m.get('share', name)
             if 'share' not in m and (not only or name in only):
                 size = m.get('size', 1024)
-                col = Image.open(acg(m['acg'], 'Color')).convert('RGB').resize((size, size), Image.LANCZOS)
+                def load(kind, mode):
+                    im = Image.open(acg(m['acg'], kind)).convert(mode)
+                    if m.get('stack'):
+                        two = Image.new(mode, (im.width, im.height * 2))
+                        two.paste(im, (0, 0))
+                        two.paste(im, (0, im.height))
+                        im = two
+                    return im.resize((size, size), Image.LANCZOS)
+                col = load('Color', 'RGB')
                 if 'sat' in m:
                     from PIL import ImageEnhance
                     col = ImageEnhance.Color(col).enhance(m['sat'])
+                if 'boards' in m:
+                    col = boards(col, m['boards'])
                 col.save(os.path.join(OUT, f'{name}_c.webp'), quality=84, method=6)
                 avgs[name] = [round(float(c) / 255, 4) for c in np.asarray(col.resize((8, 8))).reshape(-1, 3).mean(axis=0)]
-                nrm = np.asarray(Image.open(acg(m['acg'], 'NormalGL')).convert('RGB').resize((size, size), Image.LANCZOS))
+                nrm = np.asarray(load('NormalGL', 'RGB'))
+                if 'boards' in m:
+                    nrm = boards(Image.fromarray(nrm), m['boards'], True)
                 rp = acg(m['acg'], 'Roughness')
-                rough = np.asarray(Image.open(rp).convert('L').resize((size, size), Image.LANCZOS)) if os.path.exists(rp) else np.full((size, size), 200, np.uint8)
+                rough = np.asarray(load('Roughness', 'L')) if os.path.exists(rp) else np.full((size, size), 200, np.uint8)
                 out = np.dstack([nrm[..., 0], nrm[..., 1], rough])
                 Image.fromarray(out.astype(np.uint8)).save(os.path.join(OUT, f'{name}_n.webp'), quality=88, method=6)
         table[name] = e

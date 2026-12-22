@@ -365,7 +365,7 @@ export class NorthFace {
     return [
       make('turtle', '海龟线', '入门 5a', 0x35b36a, [0.08, 0.52, 0.2], 17.2, 16.5, 0.6),
       make('dolphin', '海豚线', '进阶 5c', 0x2f86e0, [0.05, 0.28, 0.75], 36.5, 34, 1.7),
-      make('eagle', '海鹰线', '登顶 6b', 0xf2683a, [0.88, 0.2, 0.05], 44, null, 2.4),
+      make('eagle', '海鹰线', '登顶 6b', 0xf2683a, [0.88, 0.2, 0.05], 32, null, 2.0),          // beside the cliff cabin, whose floors hang over x 39 to 55
     ];
   }
 

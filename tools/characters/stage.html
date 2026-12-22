@@ -15,10 +15,11 @@ import { Player } from '/src/player/Player.ts';
 import { PRESETS } from '/src/player/character/looks.ts';
 import { Snacks } from '/src/game/Snacks.ts';
 import { Fishing } from '/src/game/play/Fishing.ts';
-import { Models, Store } from '/src/game/play/kit.ts';
+import { Store } from '/src/game/play/kit.ts';
 import { Gear } from '/src/game/items/Gear.ts';
 import { Inventory } from '/src/game/items/Inventory.ts';
-import { registerParts } from '/src/core/Assets.ts';
+import { loadHeld, lightHeld } from '/src/game/held/index.ts';
+import { G } from '/src/render/globals.ts';
 
 const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
 const act = q.get('act') || 'idle', who = q.get('who') || 'kai';
@@ -31,6 +32,7 @@ const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.leng
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
+await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb'); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -69,9 +71,7 @@ const audio = new Proxy({}, { get: () => () => {} });
 const snacks = new Snacks(player, terrain, group);
 let fishing = null, gear = null, camYaw = Math.PI;
 if (water) {
-  const props = new Map(), loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  registerParts(props, await loader.loadAsync('/models/play.glb'), false);
-  fishing = new Fishing({ world: terrain, player, input, audio, models: new Models({ props, tex: {} }), group, notify() {}, store: new Store('x', false) }, [{ x: 0, z: 0, yaw: 0, water: 'sea' }]);
+  fishing = new Fishing({ world: terrain, player, input, audio, group, notify() {}, store: new Store('x', false) }, [{ x: 0, z: 0, yaw: 0, water: 'sea' }]);
 }
 if (cliff || high) {
   const inv = new Inventory(false);

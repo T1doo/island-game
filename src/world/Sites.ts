@@ -7,6 +7,7 @@ import type { Dressing, PlaceOptions } from './Dressing';
 import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import type { World } from './World';
+import { onVillaPad } from '../villa/sites';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
 /** Somewhere to rest. For 'chair', (x, z) is the middle of the seat and y the height of its top. */
@@ -156,7 +157,7 @@ export class Sites {
       this.route.addLadder(V(x, y, z + 1.85), V(x, y + 2.3, z + 1.55), V(x, y + 2.35, z + 0.9));
     }
     // hammocks between their own posts under the palms
-    for (const [x, z, yaw] of [[-78, 190, 0.3], [44, 188.5, -0.2], [-98, 196, 1.2]]) {
+    for (const [x, z, yaw] of [[-78, 190, 0.3], [44, 188.5, -0.2], [-86, 205, 1.2]]) {
       this.put('hammock', x, z, yaw, { solid: 'post', tint: this.pick(STRIPES), far: 200 }, 2.4);
       this.rests.push({ x, y: w.terrainAt(x, z) + 0.62, z, yaw: yaw + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     }
@@ -164,7 +165,7 @@ export class Sites {
     const small: [string, number][] = [['towel', 9], ['sandcastle', 4], ['swimRing', 4], ['beachBall', 3], ['cooler', 3]];
     for (const [asset, n] of small) for (let k = 0, tries = 0; k < n && tries < 60; tries++) {
       const x = -105 + this.rnd() * 195, z = 203 + this.rnd() * 14;
-      if (!sand(x, z) || Math.abs(x + 20) < 16 || Math.hypot(x - 60, z - 205) < 8 || Math.hypot(x + 60, z - 211.5) < 4) continue;
+      if (!sand(x, z) || Math.abs(x + 20) < 16 || Math.hypot(x - 60, z - 205) < 8 || Math.hypot(x + 60, z - 211.5) < 4 || onVillaPad(x, z, 2)) continue;
       this.put(asset, x, z, this.rnd() * 6.28, { tint: this.pick(STRIPES), far: asset === 'towel' ? 150 : 120 }, 0);
       k++;
     }
@@ -173,12 +174,12 @@ export class Sites {
     this.put('kayak', 78.5, 217, 0.9, { solid: 'low', tint: 0xe8a33a }, 2);
     this.put('kayak', -96, 217.5, -0.6, { solid: 'low', tint: 0x2f8fa3 }, 2);
     this.put('anchor', 90, 214, 2.1, { solid: 'low' }, 1);
-    this.put('buoys', -102, 210, 0.4, { solid: 'low' }, 1.2);
-    this.put('netRack', -108, 205, 0.9, { solid: 'post' }, 2.4);
+    this.put('buoys', -91, 211, 0.4, { solid: 'low' }, 1.2);
+    this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
     this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
     this.put('tent', -52, 180.5, -2.2, { solid: 'tall', tint: 0xc9b98a, far: 260 }, 2.6);
-    // bathing platform off the beach and a dinghy at anchor
+    // bathing platform off the beach
     {
       const x = -20, z = 262;
       this.put('swimPlatform', x, z, 0, { y: 0.05, far: 420 }, 0);
@@ -188,10 +189,6 @@ export class Sites {
       w.platforms.push({ minX: x - 3.6, maxX: x - 3.0, minZ: z - 0.7, maxZ: z + 0.7, y: -0.35 });
       this.put('swimRing', x + 1.2, z - 1.1, 0.4, { y: 0.92, tint: 0xd9534a }, 0);
     }
-    this.put('sailboat', 70, 335, 2.5, { y: 0.02, tint: 0xf3ead6, far: 900 }, 0);
-    w.addCollider(70, 335, 1.3);
-    this.put('sailboat', -150, 318, 0.6, { y: 0.02, tint: 0xd9534a, far: 900 }, 0);
-    w.addCollider(-150, 318, 1.3);
   }
 
   // ------------------------------------------------------------------ pier, surf beach, lagoon, clearing
@@ -214,8 +211,6 @@ export class Sites {
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     this.put('tikiTorch', px - 2.2, pz - 9, 0, { solid: 'post', far: 200 }, 0.6);
     this.put('tikiTorch', px + 2.2, pz - 9, 1, { solid: 'post', far: 200 }, 0.6);
-    this.put('sailboat', px + 26, pz + 38, 4.1, { y: 0.02, tint: 0xe8a33a, far: 900 }, 0);
-    w.addCollider(px + 26, pz + 38, 1.3);
 
     // surf beach: the board shop, racks of boards and a place to lie in the shade
     const sx = lm.surf.x, sz = lm.surf.z;
