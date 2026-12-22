@@ -64,7 +64,6 @@ export class Dinghies {
       this.boats.push(b);
       this.float(b, 0, 1);
     }
-    this.wake.mesh.renderOrder = 11;
     ctx.group.add(this.wake.mesh);
   }
 

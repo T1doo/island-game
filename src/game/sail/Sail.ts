@@ -39,7 +39,6 @@ export class Sail {
     this.ship = new Ship(this.ctx);
     this.boats = new Dinghies(this.ctx, this.ship);
     this.race = new Race(this.ctx, this.boats);
-    this.puffs.points.renderOrder = 12;     // smoke and spray over the sea, not under it
     this.group.add(this.puffs.points);
 
     const el = this.el = document.createElement('div');

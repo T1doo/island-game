@@ -24,6 +24,16 @@
 
 进度存在浏览器里，“背包”页最下面可以重新开始。手机上这些道具都有对应的屏幕按钮。
 
+## 载具
+
+走到旁边按 `E` 开走，停稳（直升机要先落地）再按 `E` 下来。大地图和小地图上有它们的图标，跟着实际位置走。开远了不想走回来取：回到它平时停的地方按 `E`，就能把它叫回来。
+
+- **越野车**：月牙湾沙滩、长浪滩。`W S` 油门和倒车，`A D` 转向，空格手刹（能漂移），`Shift` 加速，`Q` 喇叭，`L` 车灯。能涉浅水，爬不了太陡的坡
+- **直升机**：月牙湾停机坪、崖顶别墅旁的停机坪。空格上升，`C` 下降，`W S` 前后，`A D` 转向，`Shift` 加速。飞得低时会自己升到树冠上面，不能降在水面和树林上
+- **快艇**：老栈桥、月牙湾。`W S` 油门，`A D` 转向，`Shift` 加速，`Q` 汽笛。水太浅会停住
+
+手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
+
 ## 别墅
 
 月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
@@ -97,6 +107,23 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 ```
 
 `mode` 可以是 `tap`（点一下）、`hold`（按住）、`toggle`（开关）。屏幕下方提示里的按键名会自动换成手机上的说法（规则在 `src/ui/Touch.ts` 的 `REWRITE`）。检查手机版：`node tools/shots/touch.mjs`（模拟手机触屏，跑一遍所有操作并截图）。
+
+## 安卓安装包
+
+安卓手机可以直接装成一个应用：下载 [haidao.apk](https://github.com/T1doo/island-game/releases/download/android/haidao.apk)，点开安装（第一次会问是否允许安装“未知来源”的应用，选允许）。需要 Android 8 或更新的系统。
+
+- 游戏文件都装在手机里，没有网络也能玩；始终横屏、全屏、不熄屏。
+- **自己更新**：每次打开时，应用会问一下在线版现在是哪一版。有新的就只下载变了的文件（通常几 MB），校验后直接进入新版本，不用重新安装。网络慢可以点“先玩，稍后再更新”，下载好以后屏幕上方会出现一个“重启生效”的按钮，不点的话下次打开时生效。
+- **存档在手机上**：背包、宝箱进度、角色和设置都保存在应用自己的数据里，更新和重新安装（覆盖安装）都不会丢；卸载应用才会清掉。应用里的存档和浏览器里的存档是分开的。
+- 返回键先关掉打开的地图或手册；什么都没开时连按两次回到桌面。
+
+怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续两次没能启动就自动退回安装包自带的那一版，不会再试那一版。
+
+- 本地构建：装好 JDK 21 和 Android SDK 后，`npm run android && cd android && ./gradlew assembleRelease`（Capacitor 的命令行需要 Node 24）。
+- `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
+- 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
+- 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
+- 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
 
 ## 流畅度
 

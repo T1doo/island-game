@@ -99,7 +99,6 @@ export class Ship implements Mover {
     for (const y of this.yards) y.userData.pivot = y.position.z - 0.55;
     this.flag = this.makeFlag(); this.root.add(this.flag);
     this.root.add(this.makeName());
-    this.wake.mesh.renderOrder = 11;       // after the sea, which would paint over it
     ctx.group.add(this.root, this.wake.mesh);
 
     for (const [x0, x1, y0, y1, z0, z1, cam] of SHIP_BLOCKS) {
