@@ -149,6 +149,26 @@ MATS = {
     'menu_surfbar': dict(color=(1, 1, 1), rough=0.85, art=31),
     'sign_camp': dict(color=(1, 1, 1), rough=0.8, art=33),
     'wave_chart': dict(color=(1, 1, 1), rough=0.85, art=32),
+    # ---- the tea house (villa_tea.py): dark old timber, grey tiles, blue stone; signs and scrolls painted by make_tea_art.py
+    'tea_timber': dict(acg='Wood092', tile=1.6, tint=(0.56, 0.37, 0.26), rough=0.82, share='larch'),
+    'tea_board': dict(acg='Wood092', tile=1.6, tint=(0.74, 0.54, 0.39), rough=0.9, share='larch_board'),
+    'tea_floor': dict(acg='WoodFloor052', tile=2.2, tint=(0.74, 0.58, 0.45), rough=0.7, share='wood_floor'),
+    'tea_brick': dict(acg='Tiles139', tile=2.4, tint=(0.6, 0.61, 0.6), rough=0.7, share='floor_stone'),
+    'grey_tile': dict(acg='Concrete034', tile=1.7, tint=(0.36, 0.385, 0.41), rough=0.95, share='concrete'),
+    'grey_tile_dark': dict(acg='Concrete034', tile=1.7, tint=(0.23, 0.245, 0.265), rough=1.0, share='concrete'),
+    'bluestone': dict(acg='Concrete034', tile=2.4, tint=(0.66, 0.7, 0.69), rough=1.0, share='concrete'),
+    'tea_iron': dict(color=(0.075, 0.07, 0.068), rough=0.55, metal=0.5),
+    'tea_leaf': dict(color=(0.27, 0.42, 0.13), rough=0.7, double=True),
+    'tea_dry': dict(color=(0.13, 0.15, 0.07), rough=0.9, double=True),
+    'zisha': dict(color=(0.36, 0.17, 0.11), rough=0.6),
+    'celadon': dict(color=(0.6, 0.76, 0.68), rough=0.16),
+    'indigo': dict(acg='Fabric062', tile=0.45, tint=(0.13, 0.2, 0.33), rough=1.0, share='linen'),
+    'tassel_red': dict(color=(0.55, 0.06, 0.05), rough=0.9, double=True),
+    'sign_tea': dict(color=(1, 1, 1), rough=0.6, art=34),
+    'banner_tea': dict(color=(1, 1, 1), rough=0.95, art=35, double=True),
+    'scroll_hills': dict(color=(1, 1, 1), rough=0.95, art=36),
+    'scroll_words': dict(color=(1, 1, 1), rough=0.95, art=37),
+    'couplet_tea': dict(color=(1, 1, 1), rough=0.6, art=38),
 }
 
 
