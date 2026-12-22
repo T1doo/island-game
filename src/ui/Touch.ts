@@ -63,6 +63,7 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/按数字键选菜 · 按 E 下单/g, '点菜名选菜 · 点互动键下单'],
   [/空格 落垫时用力蹬 · W S 空翻 · A D 转身 · 按 E 下来/g, '落垫时点「用力蹬」 · 摇杆前后推是空翻、左右推转身 · 点互动键下来'],
   [/W 往前走 · A D 保持平衡 · 按 E 跳下/g, '摇杆前推往前走、左右推保持平衡 · 点「跳下」离开'],
   [/A D 左右瞄准 · 空格 投圈 · 按 E 离开/g, '摇杆左右瞄准 · 点「投圈」 · 点互动键离开'], [/空格 再来一局 · 按 E 离开/g, '点「投圈」再来一局 · 点互动键离开'],

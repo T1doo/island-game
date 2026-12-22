@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Animator, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
-import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
+import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
 import { FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
@@ -104,7 +104,7 @@ export class Character {
 
   private async build(look: Look): Promise<void> {
     const gen = ++this.generation;
-    const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
+    const [asset, lib] = await Promise.all([(look.child ? loadChild : loadBody)(look.body), loadAnims()]);
     if (gen !== this.generation) return;
     const avatar = new Avatar(asset, look.body, this.skinSize);
     await avatar.applyLook(this.look.body === look.body ? this.look : look);

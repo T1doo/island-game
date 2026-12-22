@@ -42,18 +42,26 @@ function cut(src: Float64Array, n: number, dst: Float64Array, axis: 0 | 2, at: n
 /** Build the hull of a model from the parts that `solid` accepts. Null when none of them has any triangles. */
 export function buildHull(parts: PropPart[], solid: (part: PropPart) => boolean): Hull | null {
   const tris: number[] = [];
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity, radius = 0;
   for (const p of parts) {
     if (!solid(p)) continue;
     const g = p.lods[0], pos = g.attributes.position as THREE.BufferAttribute, idx = g.index, count = idx ? idx.count : pos.count;
     for (let i = 0; i < count; i++) {
-      const v = idx ? idx.getX(i) : i, x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
-      tris.push(x, y, z);
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
-      radius = Math.max(radius, Math.hypot(x, z));
+      const v = idx ? idx.getX(i) : i;
+      tris.push(pos.getX(v), pos.getY(v), pos.getZ(v));
     }
   }
+  return hullOf(tris);
+}
+
+/** The same from bare triangles (nine numbers each). */
+export function hullOf(tris: ArrayLike<number>): Hull | null {
   if (!tris.length) return null;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity, radius = 0;
+  for (let i = 0; i < tris.length; i += 3) {
+    const x = tris[i], y = tris[i + 1], z = tris[i + 2];
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    radius = Math.max(radius, Math.hypot(x, z));
+  }
   // never more than about 400 columns a side: a very large model gets coarser ones
   const cell = Math.max(CELL, (maxX - minX) / 400, (maxZ - minZ) / 400);
   const nx = Math.floor((maxX - minX) / cell) + 1, nz = Math.floor((maxZ - minZ) / cell) + 1;

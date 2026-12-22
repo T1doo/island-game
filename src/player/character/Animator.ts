@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
@@ -75,6 +76,17 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   if (known) return known;
   const clips = new Map<string, THREE.AnimationClip>();
   CLIPS.set(pristine, clips);
+  const grown = grownOf.get(pristine);
+  if (grown) {
+    // a child moves as the grown-up it was made from: the same turns of the bones, the hips lower and swinging less
+    for (const [name, c] of clipsFor(lib, grown.pelvis, grown.scene)) clips.set(name, new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+      if (t.name !== 'pelvis.position') return t;
+      const own = t.clone(), v = own.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = grown.to.x + (v[i] - grown.from.x) * grown.k; v[i + 1] = grown.to.y + (v[i + 1] - grown.from.y) * grown.k; v[i + 2] = grown.to.z + (v[i + 2] - grown.from.z) * grown.k; }
+      return own;
+    })));
+    return clips;
+  }
   const k = pelvisHeight / lib.pelvisRest[2];
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));

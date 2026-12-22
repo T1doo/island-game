@@ -4,6 +4,7 @@ import { image, tex, type BodyAsset, type BodyMeta } from './assets';
 import { Face } from './face';
 import { SKIN_TONES, type BodyKind, type Look } from './looks';
 import { Sway } from './sway';
+import { childFace, softSkin } from './childSkin';
 import { softLight } from './shading';
 import { tuckInto } from './tuck';
 
@@ -73,11 +74,13 @@ export class Avatar {
   private headVertex!: Uint8Array;
   private neckEnd = 0;        // the body's triangles are sorted: up to here everything but the head
   private hooked = new WeakSet<THREE.Object3D>();
+  private child: boolean;
 
   /** `skinSize`: edge of the painted skin texture in pixels; people who are only met in passing make do with less. */
   constructor(asset: BodyAsset, readonly kind: BodyKind, private skinSize = 1024) {
     this.meta = asset.meta;
     this.scale = SCALE[kind];
+    this.child = !!asset.meta.child;
     this.height = asset.meta.height * this.scale;
     this.object = cloneSkinned(asset.scene);
     this.object.scale.setScalar(this.scale);
@@ -156,7 +159,7 @@ export class Avatar {
     let m = this.mats.get(key);
     if (m) return m;
     const k = this.kind;
-    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
+    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(this.child ? 0.12 : 0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
     else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), normalScale: GL(1), roughness: 0.18 });
     else if (/^Hair\d/.test(slot)) { const file = slot === 'Hair3' ? 'strand' : slot.toLowerCase(), r = slot === 'Hair3' ? 1 : 0; m = softLight(std({ map: tex(file + '.webp', true, r), normalMap: tex(file + '_n.webp', false, r), normalScale: GL(1), roughness: 0.58, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.45, rimPower: 2.5 }); }
     else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex(PLAIN.test(slot) ? 'cloth_n.webp' : slot.startsWith('Cloth_Bottom') ? 'fold_bottom_n.webp' : 'fold_top_n.webp', false, PLAIN.test(slot) ? 5 : 1), roughness: 0.92, side: THREE.DoubleSide, normalScale: GL(/Skirt/.test(slot) ? 0.15 : /Hat|Swim|Apron/.test(slot) ? 0.45 : /Over/.test(slot) ? 0.7 : 1) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
@@ -239,7 +242,8 @@ export class Avatar {
   /** Recolour the skin texture to the chosen tone and paint the swimwear in its colour. */
   private async paintSkin(look: Look): Promise<void> {
     const n = this.skinSize;
-    const { base, mask } = await skinSource(this.kind, n);
+    const { base: painted, mask } = await skinSource(this.kind, n);
+    const base = this.child ? softSkin(painted, SKIN_BASE[this.kind], n) : painted;
     const tone = SKIN_TONES[look.skin].color, ref = SKIN_BASE[this.kind];
     const swim = hex(look.swimColor).convertLinearToSRGB();
     const sw = [swim.r * 255, swim.g * 255, swim.b * 255];
@@ -259,10 +263,11 @@ export class Avatar {
       o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255;
     }
     ctx.putImageData(out, 0, 0);
+    if (this.child) childFace(ctx, n);
     // the inside of the mouth: a little wider than its triangles, so no skin shows at their edges
     const uv = this.mouthUv;
-    ctx.fillStyle = ctx.strokeStyle = '#4a1518'; ctx.lineWidth = 3;
-    for (let i = 0; i < uv.length; i += 6) { ctx.beginPath(); for (let k = 0; k < 6; k += 2) ctx.lineTo(uv[i + k] * 1024, uv[i + k + 1] * 1024); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = ctx.strokeStyle = '#4a1518'; ctx.lineWidth = 3 * n / 1024;
+    for (let i = 0; i < uv.length; i += 6) { ctx.beginPath(); for (let k = 0; k < 6; k += 2) ctx.lineTo(uv[i + k] * n, uv[i + k + 1] * n); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     this.skinTex.needsUpdate = true;
   }
 
