@@ -98,6 +98,11 @@ else if (act === 'fish') {
   Math.random = () => 0.5;
   const strike = num('strike', 8.2);
   plan.push([strike, () => fishing.overlay((_t, fn) => fn(), () => {})]);
+} else if (act === 'tree') {     // tr=<radius> tb=<lean>
+  const r = num('tr', 0.17), lean = num('tb', 0), trunk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 12, 32).translate(0, 6, 0), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 1 }));
+  trunk.position.set(0, 0, 1); trunk.rotation.x = Math.atan(lean); trunk.castShadow = trunk.receiveShadow = true; scene.add(trunk);
+  player.startClimb({ baseY: 0, top: 8, trunkAt: (h, o) => { o.set(0, h, 1 + h * lean); return r; } });
+  run(0.4); keys.add('KeyW'); run(num('climb', 1.2)); if (q.has('stay')) { keys.delete('KeyW'); run(0.4); }
 } else if (cliff) {
   player.teleport(0, 2.6); player.grab(); run(0.6);
   keys.add('KeyW'); run(num('climb', 1.2)); keys.delete('KeyW');

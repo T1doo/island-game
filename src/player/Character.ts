@@ -345,8 +345,16 @@ export class Character {
     hand.updateWorldMatrix(false, true);
   }
 
-  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces. Call after `update`. */
-  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe: THREE.Vector3, up: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
+  /** Where the ankle is, and the ball of the foot, in world space. */
+  ankle(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'foot_l' : 'foot_r', out); }
+  ball(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'ball_l' : 'ball_r', out); }
+  private bonePoint(name: string, out: THREE.Vector3): THREE.Vector3 {
+    const bone = this.avatar?.bones.get(name);
+    return bone ? bone.getWorldPosition(out) : out.copy(this.root.position);
+  }
+
+  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces (left out: it keeps its turn). Call after `update`. */
+  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe?: THREE.Vector3, up?: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
     const a = this.avatar, b = a?.bones, s = side.toLowerCase();
     if (!a || !b || weight <= 0.001) return;
     const thigh = b.get('thigh_' + s)!, calf = b.get('calf_' + s)!, foot = b.get('foot_' + s)!;
@@ -354,9 +362,11 @@ export class Character {
     for (const bone of [thigh, calf, foot]) this.touch(bone);
     foot.getWorldQuaternion(FOOT);
     // the foot's rest axes (toe forward, top up) onto the ones asked for
-    V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
-    TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
-    FOOT.slerp(TILT, weight);
+    if (toe && up) {
+      V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
+      TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
+      FOOT.slerp(TILT, weight);
+    }
     foot.getWorldPosition(C);
     T.lerpVectors(C, at, weight);
     this.bendTo(thigh, calf, foot, T, bend);
