@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfClips } from './surfPoses';
 
 /**
  * Hand-authored poses for actions the animation library lacks (tree climbing, sunbathing, waving...).
@@ -679,6 +680,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
       [0.315, fling([-0.42, chest + 0.02, 0.3], [-0.75, 0.1, 0.65], 0.2, -0.22, [-0.3, -0.9, -0.3])], [0.45, fling([-0.62, chest - 0.2, 0.08], [-0.9, -0.35, 0.2], 0, -0.3, [-0.2, -0.9, -0.4])],
       [0.7, make({ head: [0, -0.15, 0] })]], false);
   }
+  out.push(...surfClips(rig));
   return out;
 }
 
