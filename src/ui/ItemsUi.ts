@@ -16,8 +16,18 @@ export interface BagActions {
   chests: () => { place: string; opened: boolean }[];
   /** what was brought up from the sea: pearls and shells */
   sea: () => { pearls: number; shells: number };
+  /** the parrot, the dog and the cat: do they come along? */
+  along(id: Companion): boolean;
+  setAlong(id: Companion, on: boolean): void;
   reset(): void;
 }
+
+export type Companion = 'parrot' | 'dog' | 'cat';
+const COMPANIONS: [Companion, string, string, string][] = [
+  ['parrot', '金刚鹦鹉', '站在你肩上，你飞它也飞。', '回林子里去了'],
+  ['dog', '小柴', '跟着你跑，会背着喷气背包飞，也会刨水。', '在月牙湾的家里'],
+  ['cat', '小猫', '跟着你走，也会飞。怕水，下水要坐小黄鸭。', '在月牙湾的家里'],
+];
 
 /** On-screen side of the items: hotbar, crosshair, the card shown when something is found, and the bag page. */
 export class ItemsUi {
@@ -142,7 +152,14 @@ export class ItemsUi {
 
     const toolBox = group(root, '道具', `找到 ${tools.filter((id) => inv.known(id)).length} / ${tools.length}`);
     grid(toolBox, tools);
-    toggle(row(toolBox, '飞行模式', '不用找宝箱，直接背上喷气背包。'), inv.freeFlight, (v) => inv.setFreeFlight(v), '飞行模式');
+
+    const palBox = group(root, '伙伴', '选谁跟着你');
+    for (const [id, name, with_, home] of COMPANIONS) {
+      const on = this.actions.along(id), slot = row(palBox, name, on ? with_ : home), r = slot.parentElement!, pic = el('img', 'bag-pal' + (on ? '' : ' away'));
+      pic.src = `${import.meta.env.BASE_URL}icons/items/${id}.webp`; pic.alt = ''; pic.draggable = false;
+      r.classList.add('pal'); r.prepend(pic);
+      toggle(slot, on, (v) => { this.actions.setAlong(id, v); this.renderBag(); }, `${name}跟着我`);
+    }
 
     const wearBox = group(root, '饰品', `找到 ${WEARABLES.filter((id) => inv.known(id)).length} / ${WEARABLES.length}`);
     grid(wearBox, WEARABLES);

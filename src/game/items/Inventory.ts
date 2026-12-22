@@ -20,16 +20,22 @@ export class Inventory {
   private listeners: (() => void)[] = [];
   /** Tool held in the hand: rope gun, pitons or nothing. Not saved. */
   hand: ItemId | null = null;
-  /** Wear the jetpack without having found it (the "flight mode" switch in the menu). */
-  freeFlight = false;
 
   constructor(private persist = true) {
-    if (!persist) return;
-    try {
+    if (persist) try {
       const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Save> | null;
       if (raw && raw.v === 1) this.data = { ...EMPTY(), ...raw, items: { ...raw.items } };
     } catch { /* private mode or corrupt data: start empty */ }
     this.data.worn = this.data.worn.filter((id) => ITEMS[id]?.kind === 'wear' && this.has(id));
+    this.gifts();
+  }
+
+  /** The parrot and the jetpack belong to the player from the first day. Whoever opened the parrot's old chest gets what lies there now. */
+  private gifts(): void {
+    const d = this.data;
+    if (d.items.parrot === undefined) { d.items.parrot = 1; d.worn.push('parrot'); }
+    if (!d.items.jetpack) d.items.jetpack = 1;
+    if (d.opened.includes('cliffs') && d.items.eyepatch === undefined) d.items.eyepatch = 1;
   }
 
   onChange(fn: () => void): void { this.listeners.push(fn); }
@@ -40,9 +46,9 @@ export class Inventory {
   }
 
   count(id: ItemId): number { return this.data.items[id] ?? 0; }
-  has(id: ItemId): boolean { return this.count(id) > 0 || (id === 'jetpack' && this.freeFlight); }
+  has(id: ItemId): boolean { return this.count(id) > 0; }
   /** True once the item has been found, even when none is left (pitons). */
-  known(id: ItemId): boolean { return this.data.items[id] !== undefined || (id === 'jetpack' && this.freeFlight); }
+  known(id: ItemId): boolean { return this.data.items[id] !== undefined; }
 
   add(id: ItemId, n = 1): void {
     this.data.items[id] = this.count(id) + n;
@@ -62,8 +68,6 @@ export class Inventory {
     this.hand = this.hand === id ? null : id;
     for (const fn of this.listeners) fn();
   }
-
-  setFreeFlight(on: boolean): void { this.freeFlight = on; for (const fn of this.listeners) fn(); }
 
   // ---- chests
   isOpened(chest: string): boolean { return this.data.opened.includes(chest); }
@@ -91,9 +95,10 @@ export class Inventory {
   }
   removePiton(index: number): void { this.data.pitons.splice(index * 6, 6); this.commit(); }
 
-  /** Forget everything: chests close again and the bag is empty. */
+  /** Forget everything: chests close again and the bag is empty. The parrot and the jetpack stay. */
   reset(): void {
     this.data = EMPTY();
+    this.gifts();
     this.hand = null;
     this.commit();
   }

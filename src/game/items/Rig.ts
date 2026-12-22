@@ -49,6 +49,7 @@ const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number
   necklace: { where: 'back', pos: [0, 0.15, 0.0] },
   parrot: { where: 'back', pos: [-0.185, 0.197, -0.012] },
   shades: { where: 'head', pos: [0, 0.092, 0.094] },
+  eyepatch: { where: 'head', pos: [0, 0.092, 0] },
   flower: { where: 'head', pos: [0.084, 0.095, 0.012] },
 };
 
@@ -158,7 +159,7 @@ export class GearRig {
     g.setBrakes();
   }
 
-  /** Where a parrot sits: shown while the one from the chest is worn. The bird itself lives in src/fauna. */
+  /** Where a parrot sits: shown while the player's own is with them. The bird itself lives in src/fauna. */
   get shoulder(): THREE.Object3D { return this.worn.get('parrot')!; }
 
   /** Put on exactly these decorations. */
@@ -175,6 +176,7 @@ export class GearRig {
       if (at.rot) obj.rotation.set(...at.rot);
       if (at.scale) obj.scale.setScalar(at.scale);
       obj.visible = false;
+      if (ITEMS[id].wear === 'head') obj.userData.hat = true;
       this.mount(at.where).slot.add(obj);
       this.worn.set(id, obj);
     }

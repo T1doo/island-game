@@ -14,7 +14,7 @@
 | 水面法线、泡沫、噪声、焦散等贴图 | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
 | 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声、喇叭由程序实时合成（`src/game/vehicles/sound.ts`） |
 | 金刚鹦鹉（红色、蓝黄两种） | `tools/fauna/macaw.py` 用 Blender Python 脚本逐片羽毛生成 |
-| 食物、钓具、16 种鱼、岩钉、绳索枪、滑翔伞、喷气背包、饰品、金币及其贴图和背包图标 | `tools/held/` 用 Blender Python 脚本建模、绘制并烘焙 |
+| 食物、钓具、16 种鱼、岩钉、绳索枪、滑翔伞、喷气背包、饰品、金币、小柴和小猫的项圈、迷你喷气背包和游泳圈，以及它们的贴图和背包图标 | `tools/held/` 用 Blender Python 脚本建模、绘制并烘焙 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
 | 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
 | 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
@@ -168,7 +168,11 @@
 
 ## 音频素材
 
-全部音效、环境音和音乐都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)，由 `tools/audio/build_audio.py` 剪辑处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。CC0 不要求署名，这里列出是为了感谢各位作者。
+音效和环境音都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)。CC0 不要求署名，这里列出是为了感谢各位作者。
+
+背景音乐是 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)）的十一首曲子，以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用，这个许可要求署名：游戏里正在播放的曲名旁边会写上作者，完整署名在 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。曲目做过统一响度、淡入淡出，过长的剪短到四分钟。
+
+全部声音由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
 
 ## 开源软件
 

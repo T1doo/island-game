@@ -208,23 +208,6 @@ def floor_bed(k, w=1.5):
     k.col(-w / 2 - 0.1, 0, -L / 2 - 0.05, w / 2 + 0.1, 0.4, L / 2 + 0.08)
 
 
-@item('bar_counter')
-def bar_counter(k, w=2.6):
-    """Larch-fronted bar with a stone top, brass foot rail and shelves behind the front. Guests sit at +z."""
-    k.box(-w / 2, 0.06, -0.28, w / 2, 1.02, 0.2, 'charred', r=0.004)
-    n = int(w / 0.13)
-    for i in range(n):
-        x = -w / 2 + 0.02 + i * (w - 0.04) / n
-        k.box(x, 0.08, 0.2, x + (w - 0.04) / n - 0.012, 1.0, 0.222, 'larch', r=0.005)
-    k.box(-w / 2 - 0.05, 1.02, -0.32, w / 2 + 0.05, 1.075, 0.42, 'marble_black', r=0.008)
-    k.tube([(-w / 2 + 0.1, 0.2, 0.34), (w / 2 - 0.1, 0.2, 0.34)], 0.018, 'brass', seg=10)
-    for x in (-w / 2 + 0.2, 0, w / 2 - 0.2):
-        k.tube([(x, 0.2, 0.22), (x, 0.2, 0.34)], 0.012, 'brass', seg=8)
-    k.box(-w / 2 + 0.1, 1.0, 0.24, w / 2 - 0.1, 1.012, 0.26, 'glow', flat=True)
-    k.lamp(0, 0.9, 0.5, power=18, radius=0.2)
-    k.col(-w / 2 - 0.05, 0, -0.32, w / 2 + 0.05, 1.08, 0.4)
-
-
 @item('back_bar')
 def back_bar(k, w=2.4, seed=6):
     """Wall shelves with bottles and glasses, warm strip lights."""

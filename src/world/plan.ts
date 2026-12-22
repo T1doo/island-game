@@ -94,13 +94,14 @@ export const POIS: Poi[] = [
 
 /** Plots for villas: about 25 m across and level within 3 m. V6 stands in a metre of water, on stilts. */
 export const VILLA_SITES: (PlanPoint & { built?: boolean; blurb?: string })[] = [
-  { id: 'V1', name: '湾景别墅', x: -170, z: 197, built: true, blurb: '两层的海景别墅：挑高客厅、泳池露台、主卧套间，可以进去逛' },
+  { id: 'V1', name: '湾景别墅', x: -170, z: 197, built: true, blurb: '三层的海景别墅：木梁大坡顶的挑高客厅、泳池和凉亭、观海阁酒吧、屋顶花园热水池，可以进去逛' },
   { id: 'V2', name: '椰林别墅', x: 420, z: 230 },
   { id: 'V3', name: '雨林别墅', x: 250, z: 30 },
   { id: 'V4', name: '西林别墅', x: -200, z: -30 },
   { id: 'V5', name: '崖顶别墅', x: -414, z: -180, built: true, blurb: '三层的崖顶别墅：影音室、空中酒廊、悬崖边的无边泳池，可以进去逛' },
   { id: 'V6', name: '泻湖水上屋', x: -405, z: 205 },
   { id: 'V7', name: '悬崖小屋', x: 47, z: -331, built: true, blurb: '登顶步道边的四层木屋，悬在九十米高的崖壁外：桑拿房、玻璃地板、崖边热水池，可以进去逛' },
+  { id: 'V8', name: '半山别墅', x: -54, z: -90, built: true, blurb: '山腰上的四层白墙红瓦大宅：连拱回廊、影音室、酒窖、健身水疗、泳池花园，可以进去逛' },
 ];
 
 /** Good hiding places for treasure chests. */

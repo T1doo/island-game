@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildHull, hullAt, type Hull } from '../../world/Hull';
+import { Leaf, turnLeaf } from '../../world/Leaf';
 import type { PlacedHull, World } from '../../world/World';
+import type { Player } from '../../player/Player';
 import type { Models } from '../play/kit';
 import { H, ITEMS, U, WALL_LOOKS } from './catalog';
 import type { Crowns } from './Crowns';
@@ -22,8 +24,10 @@ const THIN = /^(bRail|bNewel|bStilt|bBeam|bSteps|bStairs|bDoor$|bBed|bTable|bCha
 
 interface Batch { meshes: THREE.InstancedMesh[]; cap: number; n: number; indoor: boolean }
 /** How a door hangs: turned about its hinges by `at` (0 shut, 1 open). */
-interface Leaf { p: Piece; at: number; hull: PlacedHull | null; shown: boolean }
+interface Hung { p: Piece; at: number; hull: PlacedHull | null; shown: boolean; leaf: Leaf }
 export const HINGE = -0.565, SWING = 1.75;
+/** the leaf of scenery_build.py */
+const WIDE = 1.147, TALL = 2;
 
 /** Draws the houses in batches (one per model, made once for the largest house there can be) and keeps their collision. */
 export class HouseView {
@@ -34,7 +38,7 @@ export class HouseView {
   /** what a collision shape belongs to */
   readonly owner = new Map<PlacedHull, Piece | Item | null>();
   private placed: Placed[] = [];
-  private leaves = new Map<Piece, Leaf>();
+  private leaves = new Map<Piece, Hung>();
   private born = new Map<Piece | Item, number>();
   private moving = 0;
   private filledAt = new THREE.Vector3(1e9, 0, 0);
@@ -110,20 +114,33 @@ export class HouseView {
       this.standing.push(inst); this.owner.set(inst, q.of);
     }
     const old = this.leaves;
+    for (const l of old.values()) this.world.leaves.delete(l.leaf);
     this.leaves = new Map();
     for (const p of plan.pieces) if (p.k === 'door') {
-      const l: Leaf = { p, at: old.get(p)?.at ?? (p.open ? 1 : 0), hull: null, shown: !!p.open };
+      const l: Hung = { p, at: old.get(p)?.at ?? (p.open ? 1 : 0), hull: null, shown: !!p.open, leaf: new Leaf(p.y, p.y + TALL) };
       this.leaves.set(p, l);
-      this.hangLeaf(l);
+      this.lay(l, l.at);
+      this.world.leaves.add(l.leaf);
+      if (l.at === (p.open ? 1 : 0)) this.hangLeaf(l);
     }
     for (const p of this.born.keys()) if (time - this.born.get(p)! > 1) this.born.delete(p);
     this.lightPools(plan);
     this.fill(time);
   }
 
-  /** The collision of a door follows at once; the leaf itself swings (see update). */
-  private hangLeaf(l: Leaf): void {
-    if (l.hull) { this.world.removeHull(l.hull); this.owner.delete(l.hull); }
+  private dropLeaf(l: Hung): void {
+    if (l.hull) { this.world.removeHull(l.hull); this.owner.delete(l.hull); l.hull = null; }
+  }
+
+  /** The solid leaf goes where the drawn one is. */
+  private lay(l: Hung, at: number): void {
+    const a = this.leafAt(l.p, at * at * (3 - 2 * at));
+    l.leaf.set(a.x, a.z, a.x + Math.cos(a.yaw) * WIDE, a.z - Math.sin(a.yaw) * WIDE);
+  }
+
+  /** The shape of a door at rest (also what is pointed at to pull it down); while it swings only its `leaf` is solid (see update). */
+  private hangLeaf(l: Hung): void {
+    this.dropLeaf(l);
     const hull = this.hullOf('bDoor'), m = this.leafAt(l.p, l.p.open ? 1 : 0);
     l.hull = hull && this.world.addHull('build', hull, m.x, m.y, m.z, m.yaw, 1, false);
     if (l.hull) this.owner.set(l.hull, l.p);
@@ -140,7 +157,7 @@ export class HouseView {
   toggleDoor(p: Piece): void {
     p.open = !p.open;
     const l = this.leaves.get(p);
-    if (l) this.hangLeaf(l);
+    if (l) this.dropLeaf(l);
   }
 
   // ------------------------------------------------------------------ drawing
@@ -196,7 +213,7 @@ export class HouseView {
     this.pools.count = n; this.pools.instanceMatrix.needsUpdate = true; this.lampAttr.needsUpdate = true;
   }
 
-  update(dt: number, time: number, cam: THREE.Vector3, hour: number): void {
+  update(dt: number, time: number, cam: THREE.Vector3, hour: number, player: Player): void {
     const night = THREE.MathUtils.clamp(Math.max((hour - 17.2) / 1.2, (6.8 - hour) / 1.0), 0, 1);
     this.glowLevel.value = night * 0.6;
     this.pools.visible = this.pools.count > 0 && night > 0.004;
@@ -204,7 +221,11 @@ export class HouseView {
     let swing = false;
     for (const l of this.leaves.values()) {
       const to = l.p.open ? 1 : 0;
-      if (l.at !== to) { l.at = to > l.at ? Math.min(to, l.at + dt * 2.6) : Math.max(to, l.at - dt * 2.6); swing = true; }
+      if (l.at === to) continue;
+      const b = player.pos, loose = player.state === 'ground' || player.state === 'air';
+      l.at = turnLeaf(l.leaf, l.at, to, dt * 2.6, SWING * WIDE, (at) => this.lay(l, at), b, 0.3, loose ? (x, z) => this.world.roomBeside(x, z, 0.28, b.y, l.leaf) : undefined, DIR[l.p.s]);
+      if (l.at === to) this.hangLeaf(l);
+      swing = true;
     }
     const far = Math.hypot(cam.x - this.filledAt.x, cam.z - this.filledAt.z) > 12;
     if (far) this.filledAt.copy(cam);

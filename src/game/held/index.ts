@@ -14,25 +14,25 @@ const v = new THREE.Vector3();
 let library: Map<string, THREE.Object3D> | null = null;
 let mats: HeldMaterials | null = null;
 
-/** Called once while loading. */
-export async function loadHeld(loader: GLTFLoader, url: string): Promise<void> {
-  const g = await loader.loadAsync(url), sheets = new Map<string, THREE.MeshStandardMaterial>();
-  g.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) sheets.set(m.name, m); });
+/** Called once while loading, with all packs. */
+export async function loadHeld(loader: GLTFLoader, urls: string[]): Promise<void> {
+  const packs = await Promise.all(urls.map((u) => loader.loadAsync(u))), sheets = new Map<string, THREE.MeshStandardMaterial>();
+  for (const g of packs) g.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) sheets.set(m.name, m); });
   mats = makeMaterials((n) => sheets.get(n)!);
-  g.scene.traverse((o) => {
+  for (const g of packs) g.scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const kind = (m.material as THREE.Material).name as keyof HeldMaterials;
     m.material = mats![kind]; m.castShadow = kind !== 'water'; m.receiveShadow = true;
   });
-  library = new Map(g.scene.children.map((o) => [o.name, o]));
+  library = new Map(packs.flatMap((g) => g.scene.children).map((o) => [o.name, o]));
 }
 
 /** Gives polished surfaces something to mirror. Call before the first frame is drawn. */
 export function lightHeld(renderer: THREE.WebGLRenderer): void {
   if (!mats) return;
   const mirror = makeMirror(renderer);
-  for (const m of [mats.food, mats.gear, mats.water, mats.lens]) m.envMap = mirror;
+  for (const m of [mats.food, mats.gear, mats.pals, mats.water, mats.lens]) m.envMap = mirror;
 }
 
 interface Bendable { mesh: THREE.Mesh; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; rest: Float32Array; restNor: Float32Array }

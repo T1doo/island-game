@@ -17,7 +17,7 @@ export const PUBLIC_SITES: VillaSite[] = [
     id: 'cafe', name: '山茶咖啡馆', x: 62, z: 130, rot: 0, pad: 8.7, floor: 0.4,
     flat: [-17.6, -9.8, 14.6, 9], blend: 7,
     bare: [[-12.4, -8.4, 12.4, 8], [-13.2, 8, 13.2, 17.4], [-16.8, -0.8, -12, 7.2], [-1.6, 17, 1.6, 46]],
-    pits: [], clear: [[-15, 17, 15, 45]], lamp: 0.72,
+    pits: [], clear: [[-14, 8, 14, 18], [-15, 17, 15, 45]], lamp: 0.72,
   },
   {
     // 长浪滩酒店: four storeys and a roof bar on the surf beach, looking east over the breakers; pool terrace in front

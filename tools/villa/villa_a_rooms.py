@@ -2,8 +2,10 @@
 
 `P(name, x, y, z, yaw)`: yaw in degrees, 0 = the item's front faces south (+z), 90 = east, -90 = west, 180 = north.
 """
-F0, F1 = 0.0, 3.6
-C0, C1, C2 = 3.3, 6.9, 7.5
+import math
+
+F0, F1, F2 = 0.0, 3.6, 7.2
+C0, C1, C2, C3 = 3.3, 6.9, 7.5, 10.4
 
 
 def furnish(v):
@@ -15,6 +17,8 @@ def furnish(v):
     gallery(P)
     bedrooms(P)
     master(P)
+    sky(P)
+    garden_above(lambda *a: P(*a, o=1))
     outside(P)
 
 
@@ -51,9 +55,10 @@ def living(P):
     P('piano', -4.6, 0, 4.9, 180)
     P('rug_sand', -4.6, 0.002, 4.4, 90)
     P('plant_fig', -2.75, 0, 8.3)
-    P('pendant_cluster', -10.3, C2, 4.1)
+    P('pendant_cluster', -10.3, 8.88, 3.0)
+    P('pendant_cluster', -4.9, 8.55, 6.0)
     # walls
-    P('art_1_big', -9.6, 2.0, -0.915, 0)
+    P('art_1_big', -9.6, 1.85, -0.88, 0)
     P('art_4', -10.4, 5.4, -0.915, 0)
     P('sconce', -13.79, 2.2, 0.6, 90)
     P('sconce', -13.79, 2.2, 7.4, 90)
@@ -74,7 +79,7 @@ def dining_kitchen(P):
     P('dining_chair', 4.22, 0, 3.2, -90)
     P('pendant_linear', 2.5, C0, 3.2)
     P('sideboard', 6.68, 0, 4.95, -90)
-    P('art_3', 6.915, 1.75, 4.95, -90)
+    P('art_3', 6.88, 1.75, 4.95, -90)
     P('table_lamp_black', 6.68, 0.805, 4.25)
     P('vase_table', 6.68, 0.805, 5.55)
     P('fruit_bowl', 6.68, 0.805, 4.95)
@@ -92,7 +97,7 @@ def dining_kitchen(P):
     P('kettle_set', 5.2, 0.92, z + 0.02)
     P('bottles', 1.3, 0.92, z - 0.1)
     P('plant_small_b', -1.45, 0.92, z)
-    P('kitchen_tall', -1.6, 0, -6.0, 90)
+    P('kitchen_tall', -1.55, 0, -6.0, 90)
     P('fridge', -1.58, 0, -4.85, 90)
     P('kitchen_tall', -1.6, 0, -3.7, 90)
     P('kitchen_island', 2.6, 0, -4.7, 0)
@@ -108,6 +113,19 @@ def dining_kitchen(P):
         P('downlight_soft', x, C0, -2.4)
     P('rug_runner', 2.6, 0.002, -6.6, 90)
     P('switch', -1.915, 1.2, -1.6, 90)
+    # breakfast corner between the island and the dining table, coffee and wine along the east wall
+    P('rug_round_sub', 4.3, 0.002, -1.1)
+    P('round_table', 4.3, 0, -1.1)
+    P('setting_round4', 4.3, 0.74, -1.1)
+    for a in (45, 135, 225, 315):
+        P('rest_chair_cream', 4.3 + 0.86 * math.sin(math.radians(a)), 0, -1.1 + 0.86 * math.cos(math.radians(a)), a + 180)
+    P('pendant_rattan', 4.3, C0, -1.1)
+    P('wine_wall', 6.9, 0, -3.3, -90)
+    P('sideboard_walnut', 6.68, 0, -0.75, -90)
+    P('espresso_machine', 6.68, 0.78, -0.95, -90)
+    P('cup_stack', 6.68, 0.78, -0.35, -90)
+    P('art_2', 6.915, 1.85, -0.75, -90)
+    P('plant_fig', -1.35, 0, -0.35)
 
 
 def hall_study(P):
@@ -191,17 +209,16 @@ def guest_wing(P):
 
 def gallery(P):
     y = F1
-    P('rug_sand', -4.3, y + 0.002, -4.9, 90)
+    P('rug_sand', -3.6, y + 0.002, -4.9, 90)
     P('bookshelf_oak', -2.26, y, -5.6, -90)
     P('bookshelf_oak', -2.26, y, -6.85, -90)
-    P('armchair', -3.5, y, -3.9, -160)
-    P('armchair', -5.0, y, -3.7, 160)
-    P('side_table_wood', -4.25, y, -3.55)
+    P('armchair', -3.6, y, -3.7, -170)
+    P('side_table_wood', -4.4, y, -3.3)
     P('floor_lamp_tripod', -2.6, y, -3.2)
     P('plant_paradise', -2.6, y, -8.4)
     P('bench', -5.2, y, -8.55, 0)
     P('telescope', -5.9, y, -1.6, 10)
-    P('downlight_soft', -4.3, C1, -5.0)
+    P('downlight_soft', -3.6, C1, -5.0)
     P('downlight_soft', -4.3, C1, -8.0)
     P('downlight_soft', -7.2, C1, -8.2)
     # corridor
@@ -211,6 +228,9 @@ def gallery(P):
     for x in (0.0, 3.5, 7.0):
         P('downlight_soft', x, C1, -1.75)
     P('switch', -1.915, y + 1.2, -1.75, 90)
+    P('plant_snake', 7.55, y, -2.15)
+    P('sconce', 1.0, y + 2.0, -2.415, 0)
+    P('sconce', 4.0, y + 2.0, -2.415, 0)
 
 
 def bedrooms(P):
@@ -286,7 +306,7 @@ def master(P):
     P('table_lamp_brass', 2.2, y + 0.5, -0.62)
     P('table_lamp_brass', 5.4, y + 0.5, -0.62)
     P('bed_bench', 3.8, y, 1.75)
-    P('art_4', 3.8, y + 2.15, -0.915, 0)
+    P('art_4', 3.8, y + 1.95, -0.88, 0)
     P('sofa2', -1.4, y, 3.8, 90)
     P('side_table', -1.35, y, 5.2)
     P('plant_small', -1.35, y + 0.52, 5.2)
@@ -303,7 +323,13 @@ def master(P):
     for x in (0.0, 6.2):
         P('downlight_soft', x, C1, 1.0)
         P('downlight_soft', x, C1, 5.4)
-    P('switch', 1.75, y + 1.2, -0.915, 0)
+    P('switch', 1.62, y + 1.2, -0.915, 0)
+    # writing table by the glass, and pictures on the west wall
+    P('art_1', -1.915, y + 1.75, 3.8, 90)
+    P('desk_plain', 0.9, y, 6.2, 180)
+    P('desk_chair_simple', 0.9, y, 5.5, 0)
+    P('laptop', 0.8, y + 0.76, 6.15, 180)
+    P('table_lamp_black', 1.4, y + 0.76, 6.25)
     # master bathroom: tub at the sea window, double vanity, walk-in shower
     P('bathtub', 10.4, y, 5.3, 90)
     P('side_table_wood', 9.0, y, 6.1)
@@ -362,7 +388,7 @@ def outside(P):
         P('outdoor_dining_chair', x, 0.02, 13.4 - 0.72, 0)
         P('outdoor_dining_chair', x, 0.02, 13.4 + 0.72, 180)
     P('fruit_bowl', 8.0, 0.78, 13.4)
-    P('bbq', 15.5, 0.02, 13.4, -90)
+    P('bbq', 14.6, 0.02, 11.9, 0)
     P('outdoor_rug', 10.4, 0.022, 19.3)
     P('sofa_outdoor', 10.4, 0.02, 17.75, 0)
     P('fire_pit', 10.4, 0.02, 19.55)
@@ -373,8 +399,19 @@ def outside(P):
     P('lantern_big', 5.6, 0.02, 21.6)
     P('lantern', 15.2, 0.02, 21.6)
     P('lantern', 5.5, 0.02, 11.6)
-    for (x, z) in ((7.7, 11.0), (13.1, 11.0), (7.7, 16.5), (13.1, 16.5), (7.7, 22.0), (13.1, 22.0)):
-        P('pendant_rattan', x, 2.9, z)
+    for (x, z) in ((7.8, 13.8), (10.4, 13.8), (13.0, 13.8)):
+        P('pendant_rattan', x, 3.9, z)
+    P('sofa_outdoor', 13.2, 0.02, 14.9, 180)
+    P('outdoor_coffee', 13.2, 0.02, 13.6)
+    P('plant_palm_big', 5.9, 0, 10.0)
+    P('plant_palm_big', 15.9, 0, 17.9)
+    P('plant_palm', 4.2, 0, 21.4)
+    P('urn', -13.6, 0, 9.9)
+    P('urn', -1.0, 0, 11.6)
+    P('lantern_big', -1.2, 0, 12.4)
+    P('plant_palm_big', 13.0, 0, 8.6)
+    P('bougainvillea', 9.6, 0, -9.16, 180)
+    P('bougainvillea', -14.17, 0, -0.5, -90)
     # terrace soffit lights along the house
     for x in (0.5, 4.5, 9.5, 12.8):
         P('downlight', x, 3.38, 8.3)
@@ -390,3 +427,95 @@ def outside(P):
     P('planter_box', 10.9, y, 9.3, 0)
     P('lantern', 13.3, y, 7.6)
     P('lantern', -1.3, y, 9.2)
+
+
+def sky(P):
+    """Second floor: bar and billiards at the back, seats along the glass, the tea room at the east end."""
+    y = F2
+    P('billiard_table', -1.9, y, -6.1, 0)
+    P('billiard_lamp', -1.9, C3 - 0.03, -6.1, 0)
+    P('back_bar', 5.515, y + 1.25, -6.3, -90)
+    P('sideboard', 5.27, y, -6.3, -90)
+    P('kettle_set', 5.27, y + 0.805, -5.9, -90)
+    P('bar_counter', 3.7, y, -6.3, -90)
+    P('bottles', 3.78, y + 1.075, -7.1, 90)
+    for z in (-7.25, -6.6, -5.95, -5.3):
+        P('bar_stool', 2.83, y, z, 90)
+    for z in (-7.1, -6.3, -5.5):
+        P('pendant_black', 3.7, C3, z)
+    P('fridge', 5.06, y, -8.45, 0)
+    P('rug_big', 1.9, y + 0.002, -3.1)
+    P('sofa3', 1.9, y, -4.0, 0)
+    P('coffee_table', 1.9, y, -2.75)
+    P('tray_set', 2.0, y + 0.36, -2.75, 30)
+    P('armchair_leather', -0.35, y, -3.05, 75)
+    P('armchair_leather', 4.1, y, -3.05, -75)
+    P('floor_lamp', 0.1, y, -4.25, 30)
+    P('side_table_black', 3.6, y, -4.1)
+    P('table_lamp_black', 3.6, y + 0.52, -4.1)
+    P('art_4_tall', -4.6, y + 1.75, -8.835)
+    P('plant_palm', -7.35, y, -8.35)
+    P('plant_fig', 0.5, y, -8.5)
+    P('plant_snake', 5.2, y, -1.45)
+    P('bench_cushion', -7.6, y, -5.2, 90)
+    P('art_2', -7.845, y + 1.8, -5.2, 90)
+    P('art_7', -7.845, y + 1.8, -2.6, 90)
+    P('bookshelf_low', -7.65, y, -2.6, 90)
+    P('globe', -7.65, y + 0.82, -2.2)
+    P('books_stack', -7.65, y + 0.82, -3.0, 70)
+    P('sconce', -7.845, y + 2.0, -7.4, 90)
+    for (x, z) in ((-5.6, -8.2), (-7.0, -3.4), (-3.4, -2.6), (0.2, -8.0), (0.9, -4.8), (4.6, -4.4)):
+        P('downlight_soft', x, C3 - 0.03, z)
+    P('switch', -4.0, y + 1.2, -1.085, 180)
+    # tea room
+    P('rug', 7.9, y + 0.002, -5.6, 90)
+    P('coffee_table_rect', 7.9, y, -5.6, 90)
+    P('tea_set', 7.9, y + 0.36, -5.6)
+    for (x, z) in ((7.0, -5.2), (7.0, -6.1), (8.8, -5.2), (8.8, -6.1)):
+        P('pouf', x, y, z)
+    P('bookshelf_wide', 5.87, y, -6.0, 90)
+    P('console_wood', 7.5, y, -8.55, 0)
+    P('vase_branches', 9.4, y, -8.3)
+    P('vase_table_b', 7.0, y + 0.82, -8.55)
+    P('sculpture', 7.9, y + 0.82, -8.55)
+    P('daybed', 8.6, y, -2.3, -90)
+    P('plant_paradise', 6.2, y, -8.3)
+    P('pendant_cluster_small', 7.8, C3, -5.6)
+    P('downlight_soft', 7.8, C3 - 0.03, -2.6)
+    P('switch', 5.685, y + 1.2, -3.0, 90)
+
+
+def garden_above(P):
+    y = F2
+    # lounge around a fire bowl, seen from the bar
+    P('outdoor_rug', 1.6, y + 0.004, 5.0)
+    P('sofa_outdoor', 1.6, y, 3.3, 0)
+    P('fire_pit', 1.6, y, 5.2)
+    P('outdoor_chair', -0.4, y, 5.2, 80)
+    P('outdoor_chair', 3.7, y, 5.2, -80)
+    P('outdoor_chair', 0.8, y, 7.0, 170)
+    P('outdoor_chair', 2.4, y, 7.0, -170)
+    P('sun_lounger', 5.6, y, 7.3, 0)
+    P('sun_lounger_plain', 6.7, y, 7.3, 0)
+    P('umbrella', 7.9, y, 7.0)
+    P('side_table_wood', 7.5, y, 8.0)
+    P('sun_lounger', 9.2, y, 7.6, 0)
+    P('sun_lounger_plain', 10.3, y, 7.9, 0)
+    P('towel_roll_basket', 9.1, y, 6.0)
+    P('telescope', 2.2, y, 9.15, 0)
+    P('lemon_pot', 4.4, y, 0.2)
+    P('plant_palm_big', 12.6, y, 0.6)
+    P('plant_palm', 10.2, y, 0.8)
+    P('lantern_big', -0.5, y, 9.2)
+    P('lantern', 9.2, y, 9.3)
+    P('lantern', 12.4, y, 6.8)
+    P('outdoor_chair', 11.0, y, -5.6, 70)
+    P('outdoor_chair', 11.0, y, -3.9, 110)
+    P('bistro_table', 11.3, y, -4.75)
+    P('daybed', 12.6, y, -2.0, 180)
+    P('cypress_pot', 13.5, y, -7.6)
+    P('cypress_pot', 10.7, y, -7.6)
+    for x in (0.8, 5.0, 9.0):
+        P('downlight', x, C3 - 0.21, 1.2)
+    P('sconce', 5.5, y + 2.1, -0.845, 0)
+    P('sconce', -1.68, y + 2.1, -0.845, 0)
