@@ -8,8 +8,8 @@ import type { World } from './World';
 import { POIS, VILLA_SITES } from './plan';
 
 /**
- * The gate where the trail to the peak begins, the map board beside it, and the fingerposts of the bay and of the
- * crossroads further on. Models: tools/blender/bay_gate.py and bay_signs.py. Everything that is written on them is on one
+ * The gate where the trail to the peak begins, the map board beside it, and the fingerposts of the bay (those
+ * further inland are in Signposts.ts). Models: tools/blender/bay_gate.py and bay_signs.py. Everything that is written on them is on one
  * picture and drawn with one call; the board shows the chart of the M map as soon as that is painted.
  */
 
@@ -34,10 +34,6 @@ const signposts = (gate: [number, number]): Post[] => [
   { x: 41.4, z: 221.6, arms: [{ to: 'ship', paint: SEA, via: [37.5, 230] }, { to: 'restaurant', paint: SHORE }, { to: 'beachsports', paint: SHORE }, { to: 'market', paint: SHORE }] },
   // the west end
   { x: -56.6, z: 197.6, arms: [{ to: 'lifeguard', paint: SHORE }, { to: 'football', paint: SHORE }, { to: 'V1', paint: WOODS }, { to: 'camp', paint: WOODS }, { to: ['登顶步道', ...gate], paint: HILL }] },
-  // the crossroads in the woods, the clearing, and the old pier
-  { x: -33, z: -15.4, arms: [{ to: 'pool', paint: SEA }, { to: 'riverBridge', paint: WOODS }, { to: 'trailhead', paint: HILL }, { to: 'clearing', paint: WOODS }] },
-  { x: -70, z: 109, arms: [{ to: 'balloon', paint: SEA }, { to: 'windmill', paint: WOODS }, { to: 'plot', paint: WOODS }, { to: 'banyan', paint: WOODS }, { to: ['月牙湾', -20, 205], paint: SHORE }] },
-  { x: 249, z: 287, arms: [{ to: 'pier', paint: SEA, via: [252, 322], note: '栈桥 · 钓鱼 · 划船' }, { to: 'restaurant', paint: SHORE }, { to: ['月牙湾', 10, 195], paint: SHORE }] },
 ];
 
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif';

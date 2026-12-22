@@ -301,7 +301,7 @@ export class Beaches {
     this.pair(-310.5, 241, -0.4, SKY, true);
     this.hammock(-308.5, 225.4, 0.5, CORAL);
     this.log(-322.8, 238.8, -0.6);
-    this.torch(-314, 234.4); this.torch(-321.2, 235);
+    this.torch(-314, 234.4); this.torch(-320.5, 236.7);
     this.towel(-305.6, 243, -0.3, SUN, 'towelB');
     this.dig(-312.5, 236.2);
     this.put('canoe', -337.6, 231.4, 2.2, { solid: 'low', tint: 0x2f8fa3, far: 320 }, 3);

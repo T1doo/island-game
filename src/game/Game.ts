@@ -42,6 +42,7 @@ import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
+import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
@@ -77,6 +78,7 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
@@ -112,6 +114,8 @@ export class Game {
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
+  /** what comes back in the cave, and what answers */
+  private echo!: Echo;
   readonly props: Props;
   readonly player: Player;
   /** The view through the character's own eyes, in place of the rig's while it is on. */
@@ -138,6 +142,8 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  /** the arms at the junctions of the paths */
+  readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
@@ -249,9 +255,11 @@ export class Game {
     const bay = new Bay(this.world, this.beaches, this.landmarks);
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
+    this.signposts = new Signposts(this.world, this.route);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
+    spots.named.set('trail:sign', this.signposts.keeper('fork'));
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -282,6 +290,7 @@ export class Game {
     this.dolphins.onSplash = (x, z, power) => this.audio.playAt('splash_small', x, 0, z, 0.5 * power, 12, 90, 0.75);
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
+    this.signposts.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
@@ -360,10 +369,11 @@ export class Game {
     this.interact.providers.push((pl) => this.north.offer(pl));
     const ladders = (pl: Player) => {
       const near = this.route.ladderNear(pl);
-      return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
+      return near && { text: near.top ? '爬下梯子' : '爬梯子', at: null, act: () => this.route.grab(pl, near.ladder, near.top) };
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
+    this.interact.overlays.push((offer) => { if (!this.player.frozen) this.echo?.offer(offer); });
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
@@ -375,7 +385,7 @@ export class Game {
     this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
     this.interact.overlays.push((offer, hint) => {
-      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act, c.at ?? undefined); }
       this.sea.offers(offer, hint, this.time);
     });
     this.sea.bag = this.interact.bag;
@@ -414,6 +424,8 @@ export class Game {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
       clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
     });
+    this.player.touch.level = (x, z) => Math.abs(this.world.groundAt(x, z, this.player.pos.y) - this.player.pos.y) < 0.35;
+    this.player.touch.feel = (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max));
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
@@ -510,11 +522,12 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch) => { this.faceTo = yaw + Math.PI; this.facePitch = pitch ?? null; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -961,8 +974,10 @@ export class Game {
     // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
     if (!seen && !this.parlour.busy) this.first.arms(dt);
+    this.sea.rides.hold();
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    this.echo.update(dt);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
@@ -1044,6 +1059,7 @@ export class Game {
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
+    this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);

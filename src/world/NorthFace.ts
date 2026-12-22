@@ -32,13 +32,14 @@ export interface ClimbLine {
 export interface NorthSpots {
   lines: ClimbLine[];
   zip: ZipSpot;
-  /** `belly`: how far the middle of the cables hangs out from the straight line between the stations */
-  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; belly: number };
+  /** `belly`: how far the middle of the cables hangs out from the straight line between the stations; the cords end where a hand pulls the bell */
+  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; lowCord: THREE.Vector3; highCord: THREE.Vector3; belly: number };
 }
 
 /** The sea is to the north: outwards from the rock is -z everywhere on this coast. */
 const OUT = V(0, 0, -1), ACROSS = V(1, 0, 0), UP = V(0, 1, 0);
 const LIFT = 2.5, LIFTS = 8, BAY = 2.4, SX = 4.6, SW = BAY * 3;      // the scaffold: storey height, storeys, bay, west edge, width
+const STAPLE = 0.31, NET_ROWS = 34;       // between two iron rungs, and how many ropes run across the climbing net
 const HALF = 0.72, REACH = 4.6;           // half the width of a road, and the longest board from its middle to the rock
 const FLAGS: RGB[] = [[0.78, 0.13, 0.09], [0.95, 0.6, 0.1], [0.92, 0.9, 0.82], [0.08, 0.46, 0.52], [0.16, 0.32, 0.66]];
 const LAMP: [number, number, number] = [1, 0.62, 0.3];
@@ -157,7 +158,8 @@ export class NorthFace {
       }
       if (k < LIFTS) {
         const up = S[k + 1], fz = up.z0 - 0.5, fy = k ? s.y : w.terrainAt(s.ladder, fz);
-        this.route.addLadder(V(s.ladder, fy, fz), V(s.ladder, up.y, up.z0 - 0.04), V(s.ladder, up.y + 0.02, up.z0 + 0.6));
+        const l = this.route.addLadder(V(s.ladder, fy, fz), V(s.ladder, up.y, up.z0 - 0.04), V(s.ladder, up.y + 0.02, up.z0 + 0.6));
+        this.route.setRungs(l, 0.22, 0.3, 0.8, 0.9);                         // (as `Timber.ladder` draws them)
       }
       w.keepClear((x0 + x1) / 2, s.z1 - 1, SW / 2 + 1);
     }
@@ -257,6 +259,7 @@ export class NorthFace {
     }
     const l = this.route.addLadder(foot, head, exit, -Math.PI / 2);
     l.trunkAt = (h, out) => { out.set(x, y0 + h, z(y0 + h)); return 0; };
+    l.rungs = { first: 0.3, step: STAPLE, last: 0.3 + Math.floor((y1 - y0 + 0.6) / STAPLE - 1e-6) * STAPLE, wide: 0.24 };
     l.foot.z -= 0.75;                                              // taken hold of from the boards in front of it
     l.speed = 2.6;
     this.world.keepClear(x, (foot.z + head.z) / 2, 2.4);
@@ -315,6 +318,10 @@ export class NorthFace {
       const x = (x0 + x1) / 2 + dx, zf = this.brow(x, 1.6, 0.4) - 0.5, foot = V(x, this.world.terrainAt(x, zf), zf);
       const head = V(x, y, l.z0 - 0.05), lad = this.route.addLadder(foot, head, V(x, y + 0.03, l.z0 + 0.75), -Math.PI / 2);
       lad.speed = 2.4;
+      // drawn by `drawNet`: a rope across every so often, and a belly towards the rock
+      const line = lad.trunkAt, rise = head.y - foot.y;
+      lad.trunkAt = (h, out) => { const r = line(h, out); out.z += 0.22 * Math.sin(Math.PI * THREE.MathUtils.clamp(h / rise, 0, 1)); return r; };
+      lad.rungs = { first: rise / NET_ROWS, step: rise / NET_ROWS, last: rise, wide: 0.27 };
       this.world.keepClear(x, foot.z, 1.6);
     }
   }
@@ -369,7 +376,7 @@ export class NorthFace {
       const py = low.y + (high.y - low.y) * t, pz = low.z + (high.z - low.z) * t, need = pz + 1.25 - Math.min(this.brow(x, py - 0.2, 1), this.brow(x, py + 1.2, 1));
       if (need > 0) belly = Math.max(belly, need / (4 * t * (1 - t)));
     }
-    return { low, high, lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8), belly };
+    return { low, high, lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8), lowCord: V(x + 0.8, ly + 1.36, lz - 0.05), highCord: V(x + 0.8, y + 1.36, z0 + 2.0), belly };
   }
 
   // ------------------------------------------------------------------ the lines of holds
@@ -657,7 +664,7 @@ export class NorthFace {
   private drawRungs(kit: TimberKit, dressing: Dressing): void {
     this.rungs.forEach((r, n) => {
       const t = new Timber(51 + n), at = (y: number, dx = 0) => V(r.x + dx, y, this.brow(r.x, y, 0.35) - 0.12);
-      for (let y = r.y0 + 0.3; y < r.y1 + 0.9; y += 0.31) {
+      for (let y = r.y0 + 0.3; y < r.y1 + 0.9; y += STAPLE) {
         const a = at(y, -0.24), b = at(y, 0.24);
         t.plain.pole(a, b, 0.02, 0.02, 7, [0.42, 0.1, 0.06]);
         for (const p of [a, b]) t.plain.pole(p, V(p.x, p.y - 0.02, this.face(p.x, p.y) + 0.1), 0.018, 0.018, 6, [0.42, 0.1, 0.06]);
@@ -680,7 +687,7 @@ export class NorthFace {
       const x = N.x0 - 0.1 + (N.x1 - N.x0 + 0.2) * u, zf = this.brow(x, 1.6, 0.4) - 0.5, yf = w.terrainAt(x, zf);
       const p = V(x, yf + (N.y - yf) * v, zf + (N.z - 0.05 - zf) * v); p.z += 0.22 * Math.sin(Math.PI * v); return p;
     };
-    const rows = 34;
+    const rows = NET_ROWS;
     for (let i = 0; i <= xs; i++) for (let j = 0; j < rows; j += 2) t.rope(ladder(i / xs, j / rows), ladder(i / xs, Math.min(1, (j + 2) / rows)), 0, i % 13 === 0 ? 0.03 : 0.016);
     for (let j = 0; j <= rows; j++) for (let i = 0; i < xs; i++) t.rope(ladder(i / xs, j / rows), ladder((i + 1) / xs, j / rows), 0.015, 0.015);
     for (let i = 0; i <= xs; i++) for (let j = 0; j <= rows; j++) { const p = ladder(i / xs, j / rows); t.plain.pole(p.clone().add(V(0, -0.03, 0)), p.clone().add(V(0, 0.03, 0)), 0.03, 0.03, 5, [0.36, 0.26, 0.13]); }
@@ -777,6 +784,15 @@ export class NorthFace {
       for (const s of [-0.42, 0.42]) {
         for (let i = 0; i < 24; i++) t.rope(at(i / 24, s), at((i + 1) / 24, s), 0, 0.018, [0.16, 0.16, 0.17]);
         t.rope(at(0, s), V(x + s, ly - 0.5, lift.low.z), 0, 0.018, [0.16, 0.16, 0.17]); t.rope(at(1, s), V(x + s, y + 3.62, z0 - 0.95), 0, 0.018, [0.16, 0.16, 0.17]);
+      }
+      // a little brass bell on an arm of the front post at either station, its cord ending in a wooden grip
+      for (const [c, post] of [[lift.lowCord, x + 1.72], [lift.highCord, x + 1.8]] as const) {
+        const arm = c.y + 1.12;
+        t.pole(V(post, arm, c.z), V(c.x - 0.1, arm, c.z), 0.03);
+        t.pole(V(post, arm - 0.34, c.z), V(c.x + 0.34, arm, c.z), 0.022);
+        for (const [a, b, r] of [[0.05, 0.1, 0.02], [0.1, 0.14, 0.045], [0.14, 0.2, 0.058], [0.2, 0.225, 0.074]]) t.rope(V(c.x, arm - a, c.z), V(c.x, arm - b, c.z), 0, r, [0.78, 0.56, 0.2]);
+        t.rope(V(c.x, arm - 0.2, c.z), c, 0, 0.009);
+        t.pole(V(c.x, c.y + 0.06, c.z), V(c.x, c.y - 0.06, c.z), 0.018);
       }
       t.finish(kit, dressing, 900);
     }

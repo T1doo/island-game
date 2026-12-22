@@ -23,6 +23,18 @@ export interface Tree extends Climbable {
   /** Which instance of its kind this is, in the order of the vegetation's instance list. */
   index: number;
   regrowAt: number;
+  /** Where the fruit hangs, for a plant picked from the ground. */
+  readonly bunch: { x: number; y: number; z: number } | null;
+}
+
+/** The middle of the lower half of what hangs on a plant besides trunk and leaves (the bananas), in model space. */
+function hanging(parts: PropPart[]): THREE.Vector3 | null {
+  const pos = parts.find((p) => p.kind === 'solid')?.lods[0].attributes.position, box = new THREE.Box3(), out = new THREE.Vector3(), v = new THREE.Vector3();
+  if (!pos) return null;
+  for (let i = 0; i < pos.count; i++) box.expandByPoint(v.fromBufferAttribute(pos, i));
+  const low = box.min.y + (box.max.y - box.min.y) * 0.3, high = box.min.y + (box.max.y - box.min.y) * 0.65; let n = 0;
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y > low && v.y < high) { out.add(v); n++; } }
+  return n ? out.divideScalar(n) : null;
 }
 
 function traceTrunk(parts: PropPart[]): Profile | null {
@@ -79,6 +91,7 @@ function traceTrunk(parts: PropPart[]): Profile | null {
 /** Looks up climbable trees and fruit plants near a point. Built from the vegetation instances. */
 export class Trees {
   private profiles = new Map<string, Profile | null>();
+  private bunches = new Map<string, THREE.Vector3 | null>();
   private grid = new Map<number, number[]>();            // cell → indices into `rows`
   private rows: { type: string; i: number }[] = [];
   private made = new Map<number, Tree>();
@@ -94,6 +107,7 @@ export class Trees {
       if (!parts || def.collider <= 0 || def.climb === false) continue;
       const prof = traceTrunk(parts);
       this.profiles.set(type, prof);
+      if (type === 'banana') this.bunches.set(type, hanging(parts));
       if (!prof) continue;
       for (let i = 0; i < list.length; i += 6) {
         if (list[i + 1] < 0.2) continue;
@@ -125,14 +139,16 @@ export class Trees {
       out.set(x + (mx * cos + mz * sin) * sc, baseY + h, z + (-mx * sin + mz * cos) * sc);
       return (prof.r[a] + (prof.r[a + 1] - prof.r[a]) * u) * sc;
     };
-    const tmp = new THREE.Vector3();
+    const tmp = new THREE.Vector3(), b = this.bunches.get(type);
     t = {
       type, x, z, baseY, girth: at(1, tmp),
       // feet stop where the head reaches the crown
       top: Math.max(0.5, prof.top * sy - (baseY - y) - (palm ? 2.0 : 1.7)),
+      below: Math.max(0.5, prof.top * sy - (baseY - y) - (palm ? 2.9 : 2.5)),
       trunkAt: at,
       fruit: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), regrowAt: 0,
       fruitMax: this.picks[type] ?? (palm ? 3 : banana ? 2 : 0), index: i / 6,
+      bunch: b ? { x: x + (b.x * cos + b.z * sin) * sc, y: y + b.y * sy, z: z + (-b.x * sin + b.z * cos) * sc } : null,
     };
     this.made.set(row, t);
     return t;

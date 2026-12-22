@@ -39,8 +39,10 @@
 
 - 按 P、滚轮一直拉近、手机点右上角的眼睛按钮，或者在手册的“画面”页里换；第一人称视野和走路时的起伏也在那里调。
 - 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
+- 按 `E` 的互动都带一个接触点 `at`（`Offer.at`，把手、铃绳这类细东西加 `knob`），`src/player/Touch.ts` 会让手真的伸到那里，远一点就先走一步过去；不写 `at` 时手碰到提示所在的东西。双手的活用 `character.reach`，眼睛会自己看着手。
+- 梯子要把横档画在哪里告诉 `route.setRungs`（或 `Climbable.rungs`），手和脚就会落在横档上。`ctx.face(yaw, pitch, beside)` 里的 `beside` 只在第三人称里把镜头转到侧面。
 - 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
-- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
+- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 
 ## 大船和小帆船
 
@@ -116,7 +118,7 @@
 
 ### 台球、桌上足球和飞镖
 
-酒店三层的游戏室里三样都能玩，湾景别墅和半山别墅的球台也是同一张。走近按 `E` 开始，再按 `E` 离开，回来可以接着打；对手由电脑来当，赢得越多它越认真。
+酒店三层的游戏室里三样都能玩，湾景别墅和半山别墅的球台也是同一张。走近按 `E` 开始，再按 `E` 离开；每次开始都是重新摆好的一局，战绩会留着；对手由电脑来当，赢得越多它越认真。
 
 - 台球（八球）：左右移动鼠标瞄准，白线是白球的去向和目标球的方向；按住左键（或空格）蓄力，松开出杆，`C` 取消；上下移动鼠标从贴着球杆一直看到俯视；`R` 换杆法（跟进、定住、拉回）。摆白球时移动鼠标，点击放好
 - 桌上足球：上下移动鼠标（或 W S）推拉杆子，点击踢球，先进 5 球获胜
@@ -326,7 +328,7 @@ npm run bake                                  # 地形与植被分布 → public
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
-python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts）
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_isles.py           # 月牙湾外的石山小岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）

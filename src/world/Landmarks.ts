@@ -117,9 +117,12 @@ export class Landmarks {
 
   /** A lamp post whose lantern hangs towards `yaw`. */
   private lamp(x: number, z: number, yaw: number, r = 7.5): void {
-    const w = this.world;
-    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320 }, 0.8);
-    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: w.terrainAt(x, z) + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
+    const w = this.world, g = w.terrainAt(x, z);
+    let y = g;                                          // on a slope the stone foot goes down to the low side
+    for (let a = 0; a < 8; a++) y = Math.min(y, w.terrainAt(x + Math.cos(a * Math.PI / 4) * 0.24, z + Math.sin(a * Math.PI / 4) * 0.24));
+    y = Math.max(y, g - 0.24);
+    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y }, 0.8);
+    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: y + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
   }
 
   /** A string of lamps between two posts, 9 m along its own X. */
@@ -258,7 +261,7 @@ export class Landmarks {
     this.put('crateStack', -49.2, 176.8, 0.8, { solid: 'tall' }, 1.2);
     this.put('potSet', -57.6, 178.4, 2.2, { solid: 'low' }, 0.9);
     this.put('sackPile', -50.6, 183.4, 0.2, { solid: 'low' }, 1);
-    this.spots.drums.push({ x: -66.3, z: 171.2, yaw: 0.85 });
+    this.spots.drums.push({ x: -66.4, z: 170.3, yaw: 0.85 });
     this.lamp(-56.4, 166.6, 2.2);
     this.lamp(-77.5, 174.5, 1.4);
   }
@@ -273,8 +276,8 @@ export class Landmarks {
     this.spots.balloon = { x: b.x, z: b.z, yaw: 0.4, tint: 0xd9534a };
     this.put('crateStack', b.x + 3.9, b.z + 2.6, 0.7, { solid: 'tall' }, 1.2);
     this.put('sackPile', b.x + 4.4, b.z + 0.6, 1.9, { solid: 'low' }, 1);
-    this.put('bunting', b.x + 1, b.z - 5.6, 0.12, { far: 260 }, 0);
-    for (const e of [-3.5, 3.5]) w.addCollider(b.x + 1 + e, b.z - 5.6, 0.08);
+    this.put('bunting', b.x + 1, b.z - 6.5, 0.12, { far: 260 }, 0);
+    for (const e of [-3.5, 3.5]) w.addCollider(b.x + 1 + e, b.z - 6.5, 0.08);
     // picnic ground under strings of lamps
     this.picnic(c.x - 9, c.z + 11.5, 0.35);
     this.picnic(c.x - 15.5, c.z + 15, -0.5);
@@ -308,7 +311,7 @@ export class Landmarks {
     for (const [x, z, yaw] of WEST_BENCHES) this.bench(x, z, yaw);
     this.put('hammock', -259, 13.5, 0.7, { solid: 'mesh', tint: 0x2f9c8a, far: 220 }, 2.6);
     this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.66, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
-    for (const [x, z] of [[-354, 27.5], [-326, 47.5]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
+    for (const [x, z] of [[-354, 27.5], [-326.4, 48.1]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
   }
 
   // ------------------------------------------------------------------ the giant banyan
@@ -373,7 +376,7 @@ export class Landmarks {
     this.put('brookBridge', -212.8, -99, 0, { y: 31.22, solid: 'mesh', far: 260 }, 2.6);
     this.put('waterSlide', SLIDE[0][0], SLIDE[0][2], 0, { y: SLIDE[0][1], solid: 'mesh', far: 420 }, 0);
     for (const [x, z, yaw] of LAKE_BENCHES) this.bench(x, z, yaw);
-    this.lamp(-186.6, -67.6, -2.6); this.lamp(-214.6, -112, 1.2);
+    this.lamp(-186.4, -65.6, Math.PI); this.lamp(-214.6, -112, 1.2);
     this.sign(-193.2, -69.2, '林中湖', '竹筏 · 水滑道 · 荷花灯');
   }
 
@@ -532,7 +535,8 @@ export class Landmarks {
       this.put('treeHouse', hx, hz, 0, { y, solid: 'mesh', far: 520 }, 7.5);
       this.put('treeDeck', lx, lz, 0, { y, solid: 'mesh', far: 520 }, 6);
       w.keepClear(hx, hz + 9, 5);                                             // a glade in front of the ladder
-      this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
+      const up = this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
+      up.rungs = { first: 6.6 / 18.5, step: 6.6 / 18.5, last: 17 * 6.6 / 18.5, wide: 0.3, rail: 7 };      // (as in tools/blender/scenery_sights.py)
       // the rope walk between them
       const sag = 0.38;
       w.addDeck(hx + 2.4, hz, T, lx - 1.6, lz, T, 0.5, (t) => -sag * 4 * t * (1 - t));
@@ -621,6 +625,11 @@ export class Landmarks {
   // ------------------------------------------------------------------ lamp posts along the summit trail and the paths
   private trailLamps(lanterns: { x: number; z: number }[]): void {
     const w = this.world, S = this.route.plan.stations;
+    const onPath = (x: number, z: number) => w.meta.paths.some((p) => p.pts.some((q, i) => {
+      if (!i) return false;
+      const [ax, , az] = p.pts[i - 1], dx = q[0] - ax, dz = q[2] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(ax + dx * t - x, az + dz * t - z) < 1.5;
+    }));
     const taken = (x: number, z: number, r: number) => lanterns.some((l) => Math.hypot(l.x - x, l.z - z) < r) || this.items.some((i) => Math.hypot(i.x - x, i.z - z) < (i.asset === 'lampPost' ? r : 1.6));
     // the way to the summit: one every 26 m or so on alternate sides, and one at the foot and head of every ladder and bridge
     let last = -100, side = 1;
@@ -649,7 +658,7 @@ export class Landmarks {
           next += 44;
           for (const k of [sd, -sd]) {
             const x = px - dz / len * 2 * k, z = pz + dx / len * 2 * k, g = w.terrainAt(x, z);
-            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || this.offTrail(x, z) < 12) continue;
+            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || onPath(x, z) || this.offTrail(x, z) < 12) continue;
             this.lamp(x, z, Math.atan2(px - x, pz - z));
             sd = -k;
             break;
