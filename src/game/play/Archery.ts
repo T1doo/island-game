@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
-import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from '../../world/Range';
+import { BANK, BUTTS, GOURDS, PAVE, RAIL, SHED, STAND } from '../../world/Range';
 import type { Offer } from '../Interact';
 import { seat, type PlayCtx, type Toy } from './kit';
 import { Walkup } from './walkup';
@@ -11,6 +11,8 @@ const ROUND = 10, POOL = 24, DRAW = 0.85, SPEED = 38, G = 6, FAR = 150;
 const ROOT = 0.17, TIP_Y = 0.6, TIP_Z = -0.125, BRACE = 0.125, PULL = 0.47, BEND = 0.32;
 /** Half widths of the painted rings of a full-size face, and what they are worth. */
 const RINGS: [number, number][] = [[0.1, 10], [0.2, 8], [0.3, 6], [0.4, 4], [0.5, 2]];
+/** What stops an arrow at the far end: metres before the middle of the wall, from and to which height. */
+const STOPS = [[1.1, 2.16, 2.36], [0.7, 2.36, 2.62], [0.42, -2, 2.16], [0.25, 2.62, 3]] as const;
 /** The archer stands with the left shoulder to the target. */
 const TURN = 1.05;
 
@@ -41,7 +43,7 @@ export class Archery implements Toy {
   private held = false; private stir = true;
 
   constructor(private ctx: PlayCtx) {
-    const w = ctx.world, m = ctx.models, y = this.y = w.terrainAt(STAND.x, STAND.z), at = (ahead: number, right: number) => ({ x: STAND.x + ahead, z: STAND.z + right });
+    const w = ctx.world, m = ctx.models, y = this.y = w.terrainAt(STAND.x, STAND.z) + PAVE, at = (ahead: number, right: number) => ({ x: STAND.x + ahead, z: STAND.z + right });
     for (const b of BUTTS) { const p = at(b.ahead, b.right); this.faces.push({ x: p.x - 0.1, y: w.terrainAt(p.x, p.z) + 1.2, z: p.z, r: 0.6, scale: 1, bonus: b.bonus, slides: false }); }
     const r = at(RAIL.ahead, RAIL.right);
     this.mover = { x: r.x - 0.06, y: w.terrainAt(r.x, r.z) + RAIL.height + 0.1 - 0.62, z: r.z, r: 0.42, scale: 0.7, bonus: 5, slides: true };
@@ -246,8 +248,11 @@ export class Archery implements Toy {
       a.vel.multiplyScalar(0.55);
     }
     for (const f of this.faces) { const v = cross(f.x); if (v >= 0 && Math.hypot(yAt(v) - f.y, zAt(v) - f.z) < f.r) { const y = yAt(v), z = zAt(v); this.land(a, f.x, y, z, f); this.points(f, y, z); return; } }
-    const bank = STAND.x + BANK.ahead - 0.42, v = cross(bank);
-    if (v >= 0 && yAt(v) < this.y + 2.1 && Math.abs(zAt(v) - STAND.z - 0.9) < 9) { this.land(a, bank, yAt(v), zAt(v), null); return; }
+    // the wall of straw, and the roof over it from the eave up to the ridge
+    for (const [back, low, high] of STOPS) {
+      const x = STAND.x + BANK.ahead - back, v = cross(x);
+      if (v >= 0 && yAt(v) > this.y + low && yAt(v) < this.y + high && Math.abs(zAt(v) - STAND.z - BANK.right) < BANK.half + (low > 0 ? 0.5 : 0)) { this.land(a, x, yAt(v), zAt(v), null); return; }
+    }
     const tip = K.add(a.pos), ground = this.ctx.world.terrainAt(tip.x, tip.z);
     if (tip.y < ground) { this.land(a, tip.x, ground, tip.z, null); return; }
     if (a.age > 4) a.state = 'none';

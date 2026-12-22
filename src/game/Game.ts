@@ -46,6 +46,7 @@ import { TOWER_DECK } from '../world/Tower';
 import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
+import { RANGE_FLOORS } from '../world/Range';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
@@ -386,7 +387,7 @@ export class Game {
     this.landmarks.peak.build(assets, this.dressing);
     this.isles.house.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedGround()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
