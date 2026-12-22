@@ -102,6 +102,8 @@ function offThePaths(paths: { pts: number[][] }[], x: number, z: number, room: n
 }
 
 /** Low growth that disappears under a floor that is built over it. */
+/** Still dealt out, so that everything after them stays where it is, but no longer shown: what the sea leaves is laid along the tide line by Strand.ts. */
+const RETIRED = new Set(['driftwood', 'conch']);
 const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA', 'heliconia', 'bougain', 'bloomPoppy', 'bloomLavender', 'bloomDaisy', 'bloomCosmos', 'bloomSun']);
 
 /** The plants of one model that the bake put in one 100 m cell, as the placement loop made them. */
@@ -237,6 +239,7 @@ export class Vegetation {
             const v = 1 - def.tint + rand() * def.tint * 2;
             color.setRGB(v * (1 + (rand() - 0.5) * def.tint), v, v * (1 + (rand() - 0.5) * def.tint * 1.4));
             color.toArray(colors, k * 3);
+            if (RETIRED.has(type)) continue;
             // [x, baseY, z, rot, scale, yScale] under the model's own name: collision and interactions read these
             (this.instances[names.length > 1 ? name : type] ??= []).push(dummy.position.x, dummy.position.y, dummy.position.z, rot, dummy.scale.x, dummy.scale.y / dummy.scale.x);
             (this.tilts[names.length > 1 ? name : type] ??= []).push(dummy.rotation.x, dummy.rotation.z);
@@ -245,7 +248,7 @@ export class Vegetation {
         });
       }
     }
-    this.build(raws);
+    this.build(raws.filter((r) => !RETIRED.has(r.type)));
   }
 
   /**

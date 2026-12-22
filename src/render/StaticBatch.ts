@@ -34,6 +34,7 @@ export class StaticBatch extends THREE.BatchedMesh {
   private readonly inView: Uint8Array;
   private readonly inShadow: Uint8Array;
   private readonly shown: Uint8Array;
+  private readonly gone: Uint8Array;
 
   /** `keep`: the attributes the material needs (all when null); every geometry must have the same ones (see `layoutOf`). */
   constructor(items: BatchItem[], material: THREE.Material, tinted = false, keep: readonly string[] | null = null) {
@@ -46,7 +47,7 @@ export class StaticBatch extends THREE.BatchedMesh {
       ids.set(g, this.addGeometry(packed(g, keep)));
     }
     const n = items.length, s = new THREE.Sphere();
-    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.nears = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1); this.inView = new Uint8Array(n).fill(1); this.inShadow = new Uint8Array(n).fill(1);
+    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.nears = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1); this.gone = new Uint8Array(n); this.inView = new Uint8Array(n).fill(1); this.inShadow = new Uint8Array(n).fill(1);
     items.forEach((it, i) => {
       this.addInstance(ids.get(it.geometry)!);
       this.setMatrixAt(i, it.matrix);
@@ -77,12 +78,15 @@ export class StaticBatch extends THREE.BatchedMesh {
     let any = false;
     for (let i = 0, o = 0; i < to.length; i++, o += 4) {
       const c = _s.center.set(S[o], S[o + 1], S[o + 2]), r = (_s.radius = S[o + 3]), d = c.distanceTo(cam) - r;
-      const see = d < this.fars[i] * k && d >= this.nears[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
+      const see = !this.gone[i] && d < this.fars[i] * k && d >= this.nears[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
       if (see) any = true;
       to[i] = see ? 1 : 0;
     }
     return any;
   }
+
+  /** Take one copy out of the picture, or put it back. */
+  hide(i: number, hidden = true): void { this.gone[i] = hidden ? 1 : 0; }
 
   private show(want: Uint8Array): void {
     const shown = this.shown;

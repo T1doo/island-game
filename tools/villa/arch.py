@@ -26,7 +26,9 @@ class Villa:
         self.glass = Geo('glass')
         self.doors = []                # (Geo, meta)
         self.col = Col()
-        self.lod = Geo('lod')          # far-away stand-in: big boxes only
+        self.lod = Geo('lod')          # big boxes only: the outline of the house, for the quick look at a plan (see far.py for the far model)
+        self.roofs = []                # tiled and thatched roof planes: (corners, the first two along the eave; material)
+        self.ridges = []               # the caps over the lines where they meet: (from, to, width, material)
 
     # ------------------------------------------------------------ walls
     def wall(self, x0, z0, x1, z1, y0, y1, t=0.2, mats=('plaster', 'plaster'), openings=(), cap=None, lm=(1.0, 1.0),
@@ -574,6 +576,7 @@ class Villa:
             T.poly([(p[0], p[1] - 0.004, p[2]) for p in base], 'bronze', normal=(-nrm[0], -nrm[1], -nrm[2]))     # casts the shadow, as in `slope`
             if lod:
                 self.lod.poly([(p[0], p[1] + 0.06, p[2]) for p in base], CLAY, normal=nrm)
+            self.roofs.append(([tuple(q + d * 0.06 for q, d in zip(p, nrm)) for p in base], CLAY))
             n = max(1, round(L / 0.27))
             w = L / n
             rows = max(1, round(top / (0.4 / k)))
@@ -614,6 +617,7 @@ class Villa:
             L = np.linalg.norm(p1 - p0)
             if L < 0.1:
                 return
+            self.ridges.append((p0, p1, 0.27, CLAY))
             d = (p1 - p0) / L
             s = np.cross((0, 1, 0), d)
             s /= np.linalg.norm(s)
@@ -696,6 +700,7 @@ class Villa:
             return []
         self.shell.poly([P(u, r) for u, r in shape], under, lm=lm, normal=tuple(-n), rot=bool(abs(into[0]) < 0.5))
         self.lod.poly([P(u, r, thick) for u, r in shape], mat, normal=tuple(n))
+        self.roofs.append(([P(u, r, thick + lip * 0.6) for u, r in shape], mat))
         # shadows are drawn from faces turned away from the sun: one high up in the roof keeps the sun off the rafters
         self.trim.poly([P(u, r, thick - 0.01) for u, r in shape], 'bronze', normal=tuple(-n))
         top = max(r for _, r in shape)
@@ -754,6 +759,7 @@ class Villa:
         a, b = np.array(p0, float) + [0, 0.26, 0], np.array(p1, float) + [0, 0.26, 0]
         if a[1] > b[1]:
             a, b = b, a
+        self.ridges.append((a, b, w, mat))
         n = max(1, round(np.linalg.norm(b - a) / 0.32))
         for i in range(n):                                         # lapped like the courses: the lower end of each cap lies on the one below
             q0, q1 = a + (b - a) * (i / n), a + (b - a) * ((i + 1.12) / n if i < n - 1 else 1)

@@ -5,6 +5,7 @@ import type { GameAssets } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { PlaySpots } from '../../world/Landmarks';
+import type { Strand } from '../../world/Strand';
 import type { World } from '../../world/World';
 import type { NorthFace } from '../../world/NorthFace';
 import type { BeachSpots } from '../../world/Beaches';
@@ -102,13 +103,15 @@ export class Play {
   /** picking, roasting and brewing tea; the zither of the tea house */
   readonly tea: TeaCraft;
   readonly store: Store;
+  /** A book is open and has the keys: the game is paused. */
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
-  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace, beaches: BeachSpots) {
+  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace, beaches: BeachSpots, strand: Strand) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
@@ -141,7 +144,7 @@ export class Play {
     this.pool = new PoolPlay(ctx);
     this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
-    this.beach = new Beach(ctx, beaches);
+    this.beach = new Beach(ctx, beaches, strand, host);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);
