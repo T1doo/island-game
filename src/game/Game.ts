@@ -230,7 +230,7 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
-    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; }
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = s.tables; }
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
@@ -319,6 +319,7 @@ export class Game {
     this.sea.bag = this.interact.bag;
     this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'undo', label: '悔棋', code: 'KeyR', show: () => this.play.gomoku.busy });
     this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
@@ -771,7 +772,7 @@ export class Game {
     const hands = paused || this.build.active ? null : input;
     this.interact.update(hands, this.time, this.sky.time);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -782,7 +783,7 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
@@ -819,11 +820,11 @@ export class Game {
       if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
-    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -831,6 +832,7 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
+    if (!this.portrait) this.play.gomoku.view(this.camera);
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -860,7 +862,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping });
+    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
