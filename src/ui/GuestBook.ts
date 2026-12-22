@@ -7,6 +7,8 @@ const STAMPS: [Art, string][] = [['sun', '日出'], ['wave', '海浪'], ['bird',
 
 interface Mine { text: string; when: string; by: string; art: Art }
 interface Saved { notes: Mine[]; photos: string[] }
+/** A book that somebody else has written: a page for each entry, and nothing to add. */
+export interface Diary { title: string; under: string; pages: { when: string; text: string; art?: Art }[] }
 type Leaf = { kind: 'notes'; notes: Note[] } | { kind: 'photos'; photos: string[] } | { kind: 'write' };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
@@ -35,15 +37,15 @@ export class GuestBook {
   private prev = el('button', 'gb-turn prev'); private next = el('button', 'gb-turn next');
   private count = el('span', 'gb-count');
 
-  constructor(private persist: boolean, private touch: boolean) {
+  constructor(private persist: boolean, private touch: boolean, private diary: Diary | null = null) {
     if (persist) try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Saved | null; if (s) this.saved = { notes: Array.isArray(s.notes) ? s.notes : [], photos: Array.isArray(s.photos) ? s.photos : [] }; } catch { /* starts empty */ }
-    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', '望海峰留言簿');
+    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', diary?.title ?? '望海峰留言簿');
     const book = el('div', 'gb-book'), foot = el('div', 'gb-foot'), write = el('button', 'gb-write'), close = el('button', 'gb-close');
     for (const b of [this.prev, this.next, write, close]) b.type = 'button';
     this.prev.setAttribute('aria-label', '上一页'); this.next.setAttribute('aria-label', '下一页');
     this.prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'; this.next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     write.innerHTML = touch ? '写一句' : '写一句<b class="key small">W</b>'; close.innerHTML = touch ? '合上' : '合上<b class="key small">Esc</b>';
-    foot.append(this.count, write, close);
+    foot.append(this.count, ...(diary ? [] : [write]), close);
     book.append(...this.pages, this.prev, this.next);
     this.root.append(book, foot);
     document.body.append(this.root);
@@ -84,6 +86,7 @@ export class GuestBook {
   }
 
   private lay(): void {
+    if (this.diary) { this.leaves = this.diary.pages.map((d) => ({ kind: 'notes', notes: [{ by: '', when: d.when, text: d.text, art: d.art, ink: '#2f3f57' }] })); if (this.leaves.length % 2) this.leaves.push({ kind: 'notes', notes: [] }); return; }
     const mine: Note[] = this.saved.notes.map((n) => ({ by: n.by, when: n.when, text: n.text, art: n.art, ink: '#1f5f86' })), all = [...written(), ...mine];
     this.leaves = [];
     for (let i = 0; i < all.length; i += PER_PAGE) this.leaves.push({ kind: 'notes', notes: all.slice(i, i + PER_PAGE) });
@@ -114,7 +117,7 @@ export class GuestBook {
     if (e.code === 'Tab') return;
     if (['KeyA', 'ArrowLeft', 'PageUp'].includes(e.code)) this.turn(-1);
     else if (['KeyD', 'ArrowRight', 'PageDown', 'Space'].includes(e.code)) this.turn(1);
-    else if (e.code === 'KeyW') this.toWrite();
+    else if (e.code === 'KeyW') { if (!this.diary) this.toWrite(); }
     else if (e.code === 'KeyE' && !e.repeat) this.close();
     else if (e.code === 'Enter') return;           // presses the button that has the focus
     e.preventDefault();
@@ -132,12 +135,12 @@ export class GuestBook {
   }
 
   private fill(p: HTMLElement, leaf: Leaf, n: number): void {
-    if (n === 0) { const h = el('div', 'gb-title'); h.innerHTML = '<b>望海峰留言簿</b><i>海拔 201 米，走上来的都不容易，留一句吧</i>'; p.append(h); }
+    if (n === 0) { const h = el('div', 'gb-title'); h.innerHTML = this.diary ? `<b>${this.diary.title}</b><i>${this.diary.under}</i>` : '<b>望海峰留言簿</b><i>海拔 201 米，走上来的都不容易，留一句吧</i>'; p.append(h); }
     if (leaf.kind === 'write') this.form(p);
     else if (leaf.kind === 'photos') leaf.photos.forEach((src, i) => { const f = el('div', 'gb-photo'), im = el('img', ''); im.src = src; im.alt = '在山顶拍的照片'; f.style.setProperty('--tilt', `${i % 2 ? 2.2 : -1.8}deg`); f.append(im); p.append(f); });
     else if (!leaf.notes.length) p.append(el('div', 'gb-blank', '这一页还空着'));
     else leaf.notes.forEach((note, i) => {
-      const d = el('div', 'gb-note'), text = el('p', '', note.text), by = el('div', 'gb-by', `${note.by} · ${note.when}`);
+      const d = el('div', 'gb-note'), text = el('p', '', note.text), by = el('div', 'gb-by', note.by ? `${note.by} · ${note.when}` : note.when);
       d.style.setProperty('--ink-of', note.ink ?? '#33343d'); d.style.setProperty('--tilt', `${(((n * 7 + i * 5) % 5) - 2) * 0.35}deg`);
       if (note.art) d.insertAdjacentHTML('beforeend', drawing(note.art));
       d.append(text, by); p.append(d);
