@@ -144,6 +144,9 @@ export class Vehicles {
   }
 
   /** Tell the helicopters where the tree tops are. */
+  /** Ships the speedboats must not go through. */
+  setShips(offShip: (p: THREE.Vector3, r: number) => boolean): void { for (const v of this.list) if (v.kind === 'boat') (v.sim as BoatSim).offShip = offShip; }
+
   setCanopy(canopy: Canopy): void { for (const v of this.list) if (v.sim instanceof HeliSim) v.sim.canopy = canopy; }
 
   // ------------------------------------------------------------------------------------------ landing pads

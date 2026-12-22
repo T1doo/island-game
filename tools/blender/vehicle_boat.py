@@ -71,6 +71,17 @@ def hull_side(z, f, s=1, out=0.0):
     return (s * (max(0.004, x) + out), cy + (gy - 0.085 - cy) * f, z)
 
 
+def hull_flat(z, f, s=1, out=0.004):
+    """Point on the topsides as built: straight between the points of the hull's rings, for signs that must not sink in."""
+    fs = [1.0, 0.93, 0.80, 0.80 - 0.2 * (1 - smooth(-2.2, 2.75, z)), 0.45, 0.32, 0.22, 0.0]
+    for a, b in zip(fs, fs[1:]):
+        if b <= f <= a and a - b > 1e-6:
+            t = (a - f) / (a - b)
+            p, q = Vector(hull_side(z, a, s, out)), Vector(hull_side(z, b, s, out))
+            return tuple(p + (q - p) * t)
+    return hull_side(z, f, s, out)
+
+
 def motor(side):
     s = 1 if side == 'l' else -1
     Mn, Pn = f'boat_motor_{side}', f'boat_prop_{side}'
@@ -170,8 +181,8 @@ def build_boat():
             c = Vector(hull_side(z, 0.33, s))
             emit(B, 'boat_chrome', cyl(0.024, 0.02, c - Vector((s * 0.01, 0, 0)), c + Vector((s * 0.012, 0, 0)), 16))
             emit(B, 'boat_dark', cyl(0.013, 0.013, c, c + Vector((s * 0.0135, 0, 0)), 12))
-        decal('boat', 'boatname', lambda u, v, s=s: hull_side((-1.35 - 1.05 * u) if s > 0 else (-2.4 + 1.05 * u), 0.555 - 0.3 * v, s, 0.004), 10, 5)
-        decal('boat', 'boatreg', lambda u, v, s=s: hull_side((2.3 - 0.95 * u) if s > 0 else (1.35 + 0.95 * u), 0.69 - 0.2 * v, s, 0.004), 10, 4)
+        decal('boat', 'boatname', lambda u, v, s=s: hull_flat((-1.35 - 1.05 * u) if s > 0 else (-2.4 + 1.05 * u), 0.555 - 0.3 * v, s, 0.006), 12, 7)
+        decal('boat', 'boatreg', lambda u, v, s=s: hull_flat((2.3 - 0.95 * u) if s > 0 else (1.35 + 0.95 * u), 0.69 - 0.2 * v, s, 0.009), 14, 7)
 
     # ---------------- decks
     def deck(z0, z1, mat, n=16, crown=0.05, across=10):
