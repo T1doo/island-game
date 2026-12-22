@@ -98,6 +98,7 @@ if (uHandColor.r > 0.0) {
   #ifdef DOUBLE_SIDED
     facing = mix(facing, 1.0, 0.3);      // leaves and cloth: some of it comes through
   #endif
+  facing = mix(facing, 1.0, 0.4 * (1.0 - smoothstep(0.3, 2.2, d)));      // right beside it the ground and the glass throw light back: the hand that holds it, the dog
   float close = 0.4 + 0.6 * smoothstep(0.25, 1.8, d);
   reflectedLight.directDiffuse += diffuseColor.rgb * uHandColor * (w * w * facing * close * 22.0 / (22.0 + d * d));
 }`;

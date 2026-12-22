@@ -200,6 +200,7 @@ export class Ship implements Mover {
       get fixed() { const a = point(3, q), x = a.x, z = a.z, b = self.toWorld(0, MAIN + 3, foot[2], q); return Math.atan2(b.z - z, b.x - x); },
       get exit() { return self.toWorld(side * 0.92, NEST + 0.02, 0.62, exit); },
       speed: 2.3,
+      rungs: { first: 1.155, step: 0.4146, last: 1.155 + 0.4146 * 26, wide: 0.22 },      // the ratlines (`shrouds` in tools/boats/ship.py)
     } as Climbable;
   }
 
@@ -226,7 +227,7 @@ export class Ship implements Mover {
   offer(player: Player): Offer | null {
     const l = this.toLocal(player.pos, V);
     if (!this.covers(l) || l.y < 0.3) return this.offerAshore(player);
-    if (l.z > -9.4 && l.z < -7.4 && Math.abs(l.x) < 1.2 && Math.abs(l.y - QUARTER) < 0.8) return { text: this.bellText, act: () => this.ringBell(), hint: this.mode === 'moored' ? '敲钟启航：船会自己绕岛一圈再回到码头，路上可以随便逛' : undefined };
+    if (l.z > -9.4 && l.z < -7.4 && Math.abs(l.x) < 1.2 && Math.abs(l.y - QUARTER) < 0.8) return { text: this.bellText, at: (out) => { this.toWorld(0, QUARTER + 1.25, -7.6, out); }, knob: true, act: () => this.ringBell(), hint: this.mode === 'moored' ? '敲钟启航：船会自己绕岛一圈再回到码头，路上可以随便逛' : undefined };
     let best: Spot | null = null, d = 1e9;
     for (const s of this.spots) {
       if (Math.abs(l.y - s.y) > 1.0) continue;

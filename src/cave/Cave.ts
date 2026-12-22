@@ -14,6 +14,7 @@ import { Forms } from './forms';
 import { FORM, FORM_STRIDE, formSolids } from './formtable';
 import { PICTURES, paintMurals } from './murals';
 import * as props from './props';
+import { Sleepers, WAKE_GLSL, wakeUniforms } from './Sleepers';
 import { Underground } from './Underground';
 
 const DRAW = 118;               // metres: rock further than this from the camera is lost in the dark and not drawn
@@ -38,7 +39,8 @@ vec3 caveFog(vec3 col, vec3 p, float day) {
   col *= mix(0.1 + 0.9 * smoothstep(0.12, 0.95, day), 1.0, uEyes);
   float d = distance(p, uCamPos) * 0.0135;
   return mix(col, vec3(0.003, 0.004, 0.007), (1.0 - exp(-d * d)) * (1.0 - 0.85 * day));
-}`;
+}
+${WAKE_GLSL}`;
 
 const ROCK_VERT = /* glsl */ `
 #ifdef FORM
@@ -61,6 +63,8 @@ float hug(vec2 p) {
 attribute vec4 aN;
 attribute vec4 aLight;
 attribute float aAo;
+attribute vec4 aGlow;      // light of the sleeping crystals near by, and where along the light's way they are
+varying vec2 vGlow;
 #endif
 varying vec3 vW;
 varying vec3 vN;
@@ -84,7 +88,7 @@ void main() {
     vForm = vec3(aForm, fract(dot(instanceMatrix[3].xz, vec2(0.371, 0.713))));
   #else
     vec4 w = modelMatrix * vec4(position, 1.0);
-    vN = aN.xyz; vLight = aLight.rgb * aLight.rgb * 8.0; vSky = max(aN.w, 0.0); vAo = aAo;
+    vN = aN.xyz; vLight = aLight.rgb * aLight.rgb * 8.0; vSky = max(aN.w, 0.0); vAo = aAo; vGlow = aGlow.xy;
   #endif
   vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
@@ -103,6 +107,8 @@ varying float vSky;
 varying float vAo;
 #ifdef FORM
 varying vec3 vForm;
+#else
+varying vec2 vGlow;
 #endif
 const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
 void main() {
@@ -207,7 +213,10 @@ void main() {
   alb *= uTune.z;
   vec3 light = baked * fl * (0.82 + 0.3 * h);
   light += uDayLight * vSky * (0.75 + 0.25 * N.y);
-  light += lampLight(vW, N, 0.35 + 0.65 * vAo);
+  light += lampLight(vW, N, 0.35 + 0.65 * vAo) + wakeLight(vW, N) * (0.35 + 0.65 * vAo);
+  #ifndef FORM
+    if (vGlow.x > 0.0 && uWake.x > 0.0) light += wakeHue(vGlow.y * 255.0) * vGlow.x * wakeOn(vGlow.y * 255.0) * 3.2 * (0.4 + 0.6 * max(dot(N, n), 0.0));
+  #endif
   vec3 col = alb * light;
   // damp rock glints in the lamp
   vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
@@ -334,7 +343,7 @@ export class Cave {
   entered = false;
   private readonly data: CaveData;
   private readonly chunks: { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number }[] = [];
-  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: 1 }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 } };
+  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: 1 }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 }, ...wakeUniforms() };
   /** Balance of the lighting: baked light, saturation and albedo are in `uTune`; these are daylight (sun, sky), the lamp, and the light on the character. */
   readonly tune = { sun: 0.16, sky: 0.24, lamp: 2.4, body: 0.34, key: 0.6 };
   private readonly firefly: THREE.Sprite;
@@ -345,6 +354,8 @@ export class Cave {
   private wasActive = false;
   private lampOn = 0;
   private beam: THREE.Mesh | null = null;
+  /** the quartz that lights up when the cave is answered (see Echo) */
+  sleepers!: Sleepers;
   private readonly amb = new THREE.Color();
   private readonly key = new THREE.Color();
   private readonly keyDir = new THREE.Vector3();
@@ -415,6 +426,12 @@ export class Cave {
     this.buildTorches();
     this.buildSigns();
     this.buildCrystals();
+    this.sleepers = new Sleepers(this.plan, this.field, this.lampUniforms, data.torches, (x, y, z) => { this.lightAt(x, y, z); return this.amb; }, GLSL_COMMON + LIT, this.lampUniforms);
+    this.group.add(this.sleepers.group);
+    data.chunks.forEach((c, i) => {
+      const a = this.sleepers.shine(c.origin, data.unit, c.pos, c.nrm);
+      if (a) this.chunks[i].mesh.geometry.setAttribute('aGlow', new THREE.BufferAttribute(a, 4, true));
+    });
     this.buildWorms();
     this.buildWater(assets);
     this.buildBeam();
@@ -584,6 +601,7 @@ export class Cave {
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
         ${LIT}
+        uniform vec4 uFlare;
         varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH; varying float vE; varying vec3 vP;
         void main() {
           vec3 n = normalize(vN), v = normalize(uCamPos - vW);
@@ -599,6 +617,7 @@ export class Cave {
           // dark where it leaves the rock, clear and bright towards the point; every facet turns a different way to the light
           float grow = smoothstep(0.0, 0.95, vH), facet = 0.5 + 0.5 * dot(n, normalize(vec3(0.35, 0.75, -0.5)));
           float glow = (0.02 + 0.16 * grow + 0.8 * grow * smoothstep(0.42, 0.72, veil) * (0.4 + deep) + 0.4 * pow(vH, 4.0)) * mix(0.14, 1.5, facet * facet) * pulse;
+          if (uFlare.w > 0.0) glow *= 1.0 + uFlare.w * (1.5 + 0.5 * sin(uTime * 1.4 - distance(vW, uFlare.xyz) * 0.5)) * smoothstep(20.0, 13.0, distance(vW, uFlare.xyz));
           vec3 tint = mix(vC, vC.gbr * 0.25 + vC * 0.9, 0.35 * deep), pale = mix(vC, vec3(1.0), 0.3);
           vec3 col = tint * glow + pale * (cracks * 0.3 * grow + smoothstep(0.93, 1.0, abs(vE)) * (0.02 + 0.32 * grow) + rim * (0.06 + 0.4 * grow));
           // the lamp shines on the faces and a little way into them
@@ -893,6 +912,7 @@ export class Cave {
       const foot = new THREE.Vector3(...L.foot), head = new THREE.Vector3(...L.head), exit = new THREE.Vector3(...L.exit);
       const l = route.addLadder(foot, head, exit, L.side);
       l.byHand = L.id === 'well' || L.id === 'sky';      // these stand in the middle of a passage and of a hall
+      route.setRungs(l, 0.08, 0.3, 0.88, 1);                // (as `props.ladder` draws them)
       this.ladders.push(l);
       l.speed = head.y - foot.y > 20 ? 3.6 : 2.6;
       parts.push(props.ladder(foot, head, new THREE.Vector3(-Math.sin(l.fixed!), 0, Math.cos(l.fixed!))));
@@ -980,6 +1000,9 @@ export class Cave {
     const eyes = this.lampUniforms.uEyes;
     eyes.value += ((active ? THREE.MathUtils.smoothstep(near, 0.5, 8) : 0) - eyes.value) * (1 - Math.exp(-dt * 2.5));
 
+    this.sleepers.update(dt, p);
+    this.sleepers.show(active, cam, DRAW);
+
     // rock: only what is near enough to be seen; nothing at all when the player is far from every mouth
     let camNear = Infinity;
     for (const m of this.mouths) camNear = Math.min(camNear, m.distanceTo(cam));
@@ -1015,6 +1038,7 @@ export class Cave {
     sun.shadow.intensity = 1 - d;       // the mountain overhead must not shade what the torches light
     if (d > 0) {
       this.lightAt(p.x, p.y + 1.1, p.z);
+      if (this.sleepers.awake) this.sleepers.lightOn(p, this.amb);
       const lampAmb = lampI * 0.16;
       const b = this.tune.body * 0.3;
       this.tmpC.setRGB(this.amb.r * b + LAMP.r * lampAmb + 0.012, this.amb.g * b + LAMP.g * lampAmb + 0.014, this.amb.b * b + LAMP.b * lampAmb + 0.02);

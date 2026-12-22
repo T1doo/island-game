@@ -1,10 +1,11 @@
+import type { Hold } from '../../player/Touch';
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { PlayCtx } from '../play/kit';
 
 /** Something to do right here, and how far away it is: on a crowded beach the nearest thing gets the E prompt. */
-export interface Near { d: number; text: string; act: () => void }
+export interface Near { d: number; text: string; act: () => void; at?: Hold | null; knob?: boolean }
 
 export interface BeachToy {
   update(dt: number, time: number, input: Input | null): void;

@@ -60,8 +60,6 @@ export class Lantern {
   private yaw = 0;
   private spot = new THREE.Vector3(); private standing = false;
   private light = new THREE.Vector3(); private lit = false;
-  /** Tells the character that the hand is not empty, so that it does not stretch or fold its arms. */
-  private token = new THREE.Object3D();
 
   constructor(private player: Player, private world: World, private persist = true) {
     if (persist) try { this.used = localStorage.getItem(KEY) !== null; } catch { /* storage unavailable: it is mentioned again */ }
@@ -97,8 +95,6 @@ export class Lantern {
     }));
     this.glow.renderOrder = 5; this.glow.frustumCulled = false;
     this.model.at('flame').add(this.glow);
-    this.token.visible = false;
-    player.character.attach(this.token, 'handL');
   }
 
   toggle(on = !this.on): void {
@@ -123,7 +119,7 @@ export class Lantern {
     const place = this.where(ride, busy), hand = shown && want && place === 'hand' ? 1 : 0;
     this.hold += (hand - this.hold) * (1 - Math.exp(-dt * 9));
     if (this.hold < 0.004) this.hold = 0;
-    this.token.visible = this.hold > 0.2;
+    c.laden = this.hold > 0.2;
     if (!shown) { handLamp(this.flame, 1, C.setRGB(0, 0, 0)); this.lit = false; this.standing = false; return; }
 
     // ---- the arm

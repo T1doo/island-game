@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Animator, FINGERS, type Anim, type GaitStyle } from './character/Animator';
+import { ANIMS, Animator, FINGERS, type Anim, type GaitStyle } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
@@ -61,6 +61,10 @@ export class Character {
   /** Cycle positions of the gait and of the climb, 0..1 (NaN until the model is loaded); used to time footstep and handhold sounds. */
   get gaitPhase(): number { return this.animator ? this.animator.gait : NaN; }
   get climbPhase(): number { return this.animator ? this.animator.climbCycle : NaN; }
+  /** How high the hips are when standing. */
+  hips = 0.95;
+  /** Sets the climbing cycle from outside (whole cycles so far), or leaves it to run by itself (null). */
+  climbAt(cycles: number | null): void { if (this.animator) this.animator.climbAt = cycles; }
   private pivot = new THREE.Group();
   private pending: { obj: THREE.Object3D; where: AttachPoint }[] = [];
   private attached: { obj: THREE.Object3D; where: AttachPoint }[] = [];
@@ -162,7 +166,7 @@ export class Character {
     if (this.avatar) { this.pivot.remove(this.avatar.object); this.avatar.dispose(); }
     this.avatar = avatar; this.animator = animator;
     avatar.face.set(this.mood);
-    this.height = avatar.height;
+    this.height = avatar.height; this.hips = asset.meta.pelvis * avatar.scale;
     this.headless = this.noHead;
     { const e = eyesOf(asset.scene); this.eyes.set(e[1] * avatar.scale, e[2] * avatar.scale); }
     {
@@ -176,6 +180,9 @@ export class Character {
     for (const a of again) this.attach(a.obj, a.where);
   }
 
+  /** The names of all it can be asked to do. */
+  get anims(): string[] { return ANIMS; }
+
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
     if (!this.animator || !this.avatar) return;
@@ -186,7 +193,7 @@ export class Character {
     this.moved.length = 0;
     for (const g of this.grown) g.bone.position.copy(g.p);
     this.grown.length = 0;
-    this.animator.restless = !this.calm && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
+    this.animator.restless = !this.calm && !this.laden && !this.noHead && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.backwards = this.backwards; this.animator.style = this.style;
     if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
@@ -206,6 +213,8 @@ export class Character {
   private mood: Mood = {};
   /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
   calm = false;
+  /** Set: carries something that is placed in the world and not attached to the hand (the lantern). No stretching either. */
+  laden = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
@@ -441,8 +450,9 @@ export class Character {
    * Bring a hand to something, on top of this frame's animation: call it after `update`, every frame it should hold.
    * `at` is the middle of the fist in world space (the skin of the palm with `palm`); `stick` and `knuckles` turn the hand (the way a
    * stick in the fist points, and the way the knuckles face), left out it keeps the animation's turn; `weight` fades it.
+   * In first person the eyes follow what the hands are at, unless it is `idle`.
    */
-  reach(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3; palm?: boolean; weight?: number; bend?: THREE.Vector3 } = {}): void {
+  reach(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3; palm?: boolean; weight?: number; bend?: THREE.Vector3; idle?: boolean } = {}): void {
     const b = this.avatar?.bones, s = side.toLowerCase(), w = o.weight ?? 1;
     if (!b || w <= 0.001) return;
     const upper = b.get('upperarm_' + s)!, lower = b.get('lowerarm_' + s)!, hand = b.get('hand_' + s)!, grip = o.palm ? PALM : FIST;
@@ -455,6 +465,7 @@ export class Character {
     T.set((side === 'L' ? 1 : -1) * grip.off, grip.along, 0).multiplyScalar(-scale).applyQuaternion(FOOT).add(at);
     T.lerpVectors(C, T, w);
     this.lengthen(side, T);
+    if (w > 0.5 && !o.idle) { this.work[side].at.copy(T); this.work[side].left = 2; }
     this.bendTo(upper, lower, hand, T, o.bend);
     // the forearm takes half of the hand's turn, so the wrist is not wrung
     lower.getWorldPosition(B); hand.getWorldPosition(C); hand.getWorldQuaternion(BQ);
@@ -501,6 +512,14 @@ export class Character {
     if (k < 1.001) return;
     for (const bone of [lower, hand]) { this.grown.push({ bone, p: bone.position.clone() }); bone.position.multiplyScalar(k); }
     lower.updateWorldMatrix(false, true);
+  }
+  private work = { L: { at: new THREE.Vector3(), left: 0 }, R: { at: new THREE.Vector3(), left: 0 } };
+  /** Where the hands are at work on something, between the two if both are; false when they are not. Asked once a frame. */
+  workingAt(out: THREE.Vector3): boolean {
+    let n = 0; out.set(0, 0, 0);
+    for (const h of [this.work.L, this.work.R]) if (h.left > 0) { h.left--; n++; out.add(h.at); }
+    if (n) out.divideScalar(n);
+    return n > 0;
   }
   private grown: { bone: THREE.Object3D; p: THREE.Vector3 }[] = [];
 
