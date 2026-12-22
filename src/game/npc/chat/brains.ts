@@ -1,4 +1,5 @@
 import { personaOf, type Persona, type Topic } from '../cast';
+import { COMMON, intro } from '../common';
 import { events } from './wire';
 import type { Brain, ChatRequest } from './types';
 
@@ -28,14 +29,14 @@ export function writtenAnswer(req: ChatRequest): string {
   const p = personaOf(req.npc)!, text = req.turns[req.turns.length - 1]?.text.trim() ?? '', key = p.id;
   const topic = topicFor(p, text);
   if (topic && (text === topic.q || !HELLO.test(text) || text.length > 6)) return nextLine(`${key}.${topic.id}`, topic.a);
-  if (NAME.test(text)) return `[点]我是${p.name}，${p.role}。`;
-  if (REAL.test(text)) return '[笑]我呀，是住在这个游戏里的人。|不过陪你说说话，还是可以的。';
+  if (NAME.test(text)) return intro(p);
+  if (REAL.test(text)) return COMMON.real[0];
   if (BYE.test(text)) return nextLine(`${key}.bye`, p.bye);
-  if (THANKS.test(text)) return nextLine('thanks', ['[笑]客气什么！', '[谢]不谢不谢，应该的。', '[点]小事儿，别放心上。']);
-  if (TIME.test(text)) { const h = Math.floor(req.hour) % 24; return `[想]看这日头……${h < 5 ? '半夜' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上'}${h % 12 || 12}点左右吧。`; }
+  if (THANKS.test(text)) return nextLine('thanks', COMMON.thanks);
+  if (TIME.test(text)) { const h = Math.floor(req.hour) % 24; return `${COMMON.hours[h < 5 ? 0 : h < 11 ? 1 : h < 13 ? 2 : h < 18 ? 3 : 4]}（${h % 12 || 12}点左右）`; }
   if (HELLO.test(text)) return nextLine(`${key}.greet`, p.greet.any);
-  if (WEATHER.test(text)) return nextLine('weather', ['[指]你看这天，云走得慢，准是个好天。', '[点]岛上啊，十天有九天是晴的。', '[想]海风稳稳的，下不了雨，放心去玩。']);
-  if (PRAISE.test(text)) return nextLine('praise', ['[笑]哎呀，说得我都不好意思了。', '[心]你嘴可真甜。', '[笑]哪里哪里，你也不赖！']);
+  if (WEATHER.test(text)) return nextLine('weather', COMMON.weather);
+  if (PRAISE.test(text)) return nextLine('praise', COMMON.praise);
   return nextLine(`${key}.small`, p.small);
 }
 
