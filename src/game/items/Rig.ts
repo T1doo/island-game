@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AttachPoint, Character } from '../../player/Character';
 import { ITEMS, type ItemId } from './defs';
+import * as held from '../held';
 import { makeGlider, makeJetpack, makeRopeGun, makeWearable, type Jetpack } from './models';
 
 type Rest = (bone: string) => THREE.Vector3 | null;
@@ -51,6 +52,8 @@ const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number
   flower: { where: 'head', pos: [0.084, 0.095, 0.012] },
 };
 
+const HAND = new THREE.Vector3(), THUMB = new THREE.Vector3(), FINGERS = new THREE.Vector3(), UP = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4();
+
 /** Everything from the chests that shows on the character: tool in hand, jetpack, glider, decorations. */
 export class GearRig {
   private mounts = new Map<AttachPoint, Mount>();
@@ -58,8 +61,12 @@ export class GearRig {
   private gun = makeRopeGun();
   private jet: Jetpack = makeJetpack();
   readonly glider = makeGlider();
+  /** What the pilot sits in: the seat goes with the hips, the straps with the chest. */
+  private harness = [held.make('harnessSeat'), held.make('harnessBack')];
   private worn = new Map<ItemId, THREE.Group>();
-  private gliderOpen = 0; private gliderWant = false;
+  private gliderWant = false;
+  private wing = { up: 0, open: 0, roll: 0, pitch: 0, pullL: 0, pullR: 0, t: 0, steer: new THREE.Vector2() };
+  private pulleys = { L: this.glider.at('pulleyL').position, R: this.glider.at('pulleyR').position };
   private jetOn = false; private jetPower = 0;
   private parrotHead: THREE.Object3D | null = null;
 
@@ -72,11 +79,10 @@ export class GearRig {
       const side = new THREE.Vector3().crossVectors(thumb, d);                 // out of the palm
       const g = this.gun.group;
       g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, thumb, d));
-      g.position.copy(d).multiplyScalar(0.09).addScaledVector(side, 0.012).addScaledVector(thumb, 0.045);
+      g.position.copy(d).multiplyScalar(0.085).addScaledVector(side, 0.03);
     });
     this.gun.group.visible = false;
     this.hand.slot.add(this.gun.group);
-    this.jet.group.position.set(0, -0.03, -0.185);
     this.jet.group.visible = false;
     this.mount('back').slot.add(this.jet.group);
     // The glow of the flames is not part of the pack: `jetLight` goes straight into the scene and stays there, dark,
@@ -84,7 +90,8 @@ export class GearRig {
     // every lit shader in the game, which froze the first take-off for a moment.
     this.jet.light.removeFromParent();
     this.glider.visible = false;
-    this.glider.position.y = 1.22;
+    this.mount('hips').slot.add(this.harness[0]); this.mount('back').slot.add(this.harness[1]);
+    for (const h of this.harness) h.visible = false;
     character.root.add(this.glider);
     this.buildWearables();
   }
@@ -109,7 +116,48 @@ export class GearRig {
   }
 
   setJetpack(on: boolean, power = 0): void { this.jetOn = on; this.jetPower = power; }
-  setGlider(open: boolean): void { this.gliderWant = open; }
+  /** `time` is how long it has been open, `steer` what the pilot does with the toggles (see `Player.steer`). */
+  setGlider(open: boolean, time: number, steer: THREE.Vector2): void { this.gliderWant = open; this.wing.t = time; this.wing.steer.copy(steer); }
+
+  /**
+   * The paraglider: it comes up from behind the pilot, fills from the middle outwards, swings a little past the top and
+   * settles; in a turn it banks ahead of the body, it dives forward for speed and hangs back on the brakes, and when it is
+   * let go it falls back and folds. The pilot's hands stay on the toggles.
+   */
+  private fly(dt: number, time: number): void {
+    const w = this.wing, g = this.glider, c = this.character, on = this.gliderWant;
+    const to = (v: number, want: number, rate: number) => v + (want - v) * (1 - Math.exp(-dt * rate));
+    if (on) {
+      const t = w.t / 0.85, u = THREE.MathUtils.clamp(t, 0, 1);
+      w.up = u < 1 ? 1.06 * Math.sin(u * Math.PI / 2) ** 1.4 : 1 + 0.06 * Math.exp(-(t - 1) * 2.4) * Math.cos((t - 1) * 5);
+      w.open = THREE.MathUtils.smoothstep(w.t, 0.18, 0.95);
+    } else { w.up = to(w.up, 0, 4.5); w.open = to(w.open, 0, 6); }
+    g.visible = on || w.open > 0.03;
+    for (const h of this.harness) h.visible = g.visible;
+    const x = on ? w.steer.x : 0, y = on ? w.steer.y : 0;
+    w.roll = to(w.roll, -0.16 * x, 2.2); w.pitch = to(w.pitch, y > 0.3 ? 0.16 : y < -0.3 ? -0.12 : 0, 2);
+    w.pullR = to(w.pullR, 0.3 * Math.max(0, x), 5); w.pullL = to(w.pullL, 0.3 * Math.max(0, -x), 5);
+    if (!g.visible) return;
+    // the wing hangs on the two carabiners of the harness, wherever the hips carry them
+    c.root.updateWorldMatrix(true, true);
+    c.root.worldToLocal(this.harness[0].localToWorld(g.position.set(0, 0.215, 0.01)));
+    g.scale.set(0.12 + 0.88 * w.open, 0.55 + 0.45 * w.open, 0.45 + 0.55 * w.open);
+    g.rotation.set(-1.5 * (1 - w.up) + w.pitch + Math.sin(time * 1.3) * 0.02 - 0.05, 0, w.roll + Math.sin(time * 0.9) * 0.025);
+    if (!on) return;
+    c.root.updateWorldMatrix(true, true);
+    for (const hand of ['L', 'R'] as const) {
+      const pull = hand === 'L' ? w.pullL : w.pullR, at = c.hand(hand, HAND), toggle = hand === 'L' ? g.brakeL : g.brakeR;
+      if (pull > 0.005) { at.y -= pull; c.reach(hand, at); c.hand(hand, at); }
+      c.handAxes(hand, THUMB, FINGERS);
+      g.worldToLocal(at);
+      toggle.position.copy(at);
+      // the bar lies in the fist, the loop above it runs up to the pulley
+      const bar = THUMB.applyQuaternion(g.getWorldQuaternion(Q).invert()).normalize(), up = UP.copy(this.pulleys[hand]).sub(at);
+      up.addScaledVector(bar, -up.dot(bar)).normalize();
+      toggle.quaternion.setFromRotationMatrix(M4.makeBasis(bar, up, FINGERS.crossVectors(bar, up)));
+    }
+    g.setBrakes();
+  }
 
   /** Put on exactly these decorations. */
   setWorn(ids: readonly ItemId[]): void {
@@ -134,14 +182,7 @@ export class GearRig {
   update(dt: number, time: number): void {
     this.hand.update();
     for (const m of this.mounts.values()) m.update();
-    // the wing pops open from a bundle and folds away again
-    this.gliderOpen += ((this.gliderWant ? 1 : 0) - this.gliderOpen) * (1 - Math.exp(-dt * (this.gliderWant ? 7 : 12)));
-    this.glider.visible = this.gliderOpen > 0.02;
-    if (this.glider.visible) {
-      const k = this.gliderOpen;
-      this.glider.scale.set(0.15 + 0.85 * k, 0.3 + 0.7 * k, 0.4 + 0.6 * k);
-      this.glider.rotation.set(Math.sin(time * 1.3) * 0.025 - 0.06, 0, Math.sin(time * 0.9) * 0.03);
-    }
+    this.fly(dt, time);
     const jet = this.jet;
     jet.group.visible = this.jetOn;
     if (this.jetOn) {

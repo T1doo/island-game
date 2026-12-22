@@ -68,7 +68,7 @@ if (shelf) {
     rig.setWorn(wear ? wear.split(',') : []);
     rig.setHand(extras.includes('gun') ? 'ropegun' : null);
     rig.setJetpack(extras.includes('jet'), 0.8);
-    rig.setGlider(extras.includes('glider'));
+    rig.setGlider(extras.includes('glider'), 5, new THREE.Vector2());
     const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50);
     cam.position.set(0, cy + dist * Math.sin(elev), dist * Math.cos(elev)); cam.lookAt(0, cy, 0);
     scenes.push({ scene, cam, ch, rig, anim });

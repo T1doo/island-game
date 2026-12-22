@@ -111,6 +111,9 @@ export function makeRopeGun(): { group: held.Held; hook: THREE.Object3D; muzzle:
 /** A piton with a carabiner, real size. +Z points out of the rock; the blade is driven in along -Z. */
 export const makePiton = (): held.Held => held.make('piton');
 
+/** Wall hammer. Origin in the middle of the grip, handle along +Y, the striking face looks along +Z at `at('face')`. */
+export const makeHammer = (): held.Held => held.make('hammer');
+
 /** Paraglider wing with its lines, risers and brake toggles. */
 export const makeGlider = (): held.Glider => held.make('glider');
 

@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Development page: the real player, snacks, fishing and climbing gear on a small test ground, without loading the island.
+     Open it through the dev server; it draws one picture per moment asked for:
+       /tools/characters/stage.html?act=banana&times=0.2,0.6,1.1&who=kai&cols=3
+     act     idle | banana | coconut | juice | fish | piton | hang | glide | walk … (see ACTS below)
+     times   seconds after the act starts (t0-t1:n gives n moments from t0 to t1)
+     who     preset of the character; yaw, dist, cy, fov, elev place the camera (it follows the character; yaw 0 looks at the face)
+     at=hand|head|body  what the camera looks at -->
+<html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { Player } from '/src/player/Player.ts';
+import { PRESETS } from '/src/player/character/looks.ts';
+import { Snacks } from '/src/game/Snacks.ts';
+import { Fishing } from '/src/game/play/Fishing.ts';
+import { Store } from '/src/game/play/kit.ts';
+import { Gear } from '/src/game/items/Gear.ts';
+import { Inventory } from '/src/game/items/Inventory.ts';
+import { loadHeld, lightHeld } from '/src/game/held/index.ts';
+import { G } from '/src/render/globals.ts';
+
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const act = q.get('act') || 'idle', who = q.get('who') || 'kai';
+const times = [];
+for (const part of (q.get('times') || '1').split(',')) {
+  const m = part.match(/^([\d.]+)-([\d.]+):(\d+)$/);
+  if (m) for (let i = 0; i < +m[3]; i++) times.push(+m[1] + (+m[2] - +m[1]) * i / Math.max(1, +m[3] - 1)); else times.push(+part);
+}
+const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.length)), rows = Math.ceil(times.length / cols);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
+await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb'); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 5, bottom: -2, near: 0.5, far: 20 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+// ---- the test ground: flat sand; water from z = 0.7 on for fishing; a rock face from z = 2 on for climbing
+const water = act === 'fish', steep = num('slope', 1.9), cliff = /piton|hang|wall|lunge/.test(act), high = /glide|fall|fly/.test(act) ? 60 : 0;
+const ground = (x, z) => (water ? (z > 0.7 ? -2.2 : 0) : cliff ? Math.max(0, z - 2) * steep : num('sf', 0) * z + num('ss', 0) * x);
+const nrm = (x, z, out = new THREE.Vector3()) => { const e = 0.05; return out.set(ground(x - e, z) - ground(x + e, z), 2 * e, ground(x, z - e) - ground(x, z + e)).normalize(); };
+const terrain = new Proxy({
+  heightAt: ground, terrainAt: ground, groundAt: ground, climbAt: ground, normalAt: nrm, terrainNormalAt: nrm, climbNormalAt: nrm,
+  terrainSteepAt: (x, z) => nrm(x, z).y, steepAt: (x, z) => nrm(x, z).y, climbSteepAt: (x, z) => nrm(x, z).y,
+  waterAt: (x, z) => (water && z > 0.7 ? -0.9 : -1e9), deckAt: () => -1e9, solidTopAt: () => -1e9, blocked: () => false,
+  resolveColliders() {}, resolveSolids: () => -Infinity,
+}, { get: (o, k) => o[k] ?? (() => 0) });
+const geo = new THREE.PlaneGeometry(40, 40, 1, 400).rotateX(-Math.PI / 2);
+for (let i = 0, p = geo.attributes.position; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
+geo.computeVertexNormals();
+const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: cliff ? 0x8a8578 : 0xd9c79a, roughness: 1 })); land.receiveShadow = true; scene.add(land);
+if (water) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(40, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f8f9f, roughness: 0.2, transparent: true, opacity: 0.8 })); sea.position.set(0, -0.9, 10.7); scene.add(sea); }
+
+// ---- the player and what they use
+const keys = new Set(), hits = new Set();
+const input = { stickX: 0, stickY: 0, down: (k) => keys.has(k), hit: (k) => hits.has(k), axis: (a, b) => (b.some((k) => keys.has(k)) ? 1 : 0) - (a.some((k) => keys.has(k)) ? 1 : 0) };
+const player = new Player(terrain);
+player.yaw = 0; player.teleport(0, 0, high);
+scene.add(player.character.root);
+await player.character.setLook({ ...(PRESETS.find((p) => p.id === who) ?? PRESETS[0]).look, ...(q.has('look') ? JSON.parse(q.get('look')) : {}) });
+const group = new THREE.Group(); scene.add(group);
+const audio = new Proxy({}, { get: () => () => {} });
+const snacks = new Snacks(player, terrain, group);
+let fishing = null, gear = null, camYaw = Math.PI;
+if (water) {
+  fishing = new Fishing({ world: terrain, player, input, audio, group, notify() {}, store: new Store('x', false) }, [{ x: 0, z: 0, yaw: 0, water: 'sea' }]);
+}
+if (cliff || high) {
+  const inv = new Inventory(false);
+  for (const [id, n] of [['piton', 8], ['glider', 1], ['jetpack', 1], ['ropegun', 1]]) inv.add(id, n);
+  gear = new Gear(player, terrain, { nearest: () => null }, { nearest: () => null, onLoot() {}, reset() {} }, inv);
+  scene.add(gear.group);
+}
+let time = 0;
+const cam = new THREE.PerspectiveCamera(num('fov', 30), (W / cols) / (H / rows), 0.05, 200);
+const step = (dt = 1 / 60) => {
+  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input);
+  hits.clear(); time += dt;
+};
+const run = (s) => { for (let i = Math.round(s * 60); i > 0; i--) step(); };
+const press = (k) => { hits.add(k); };
+
+// ---- acts: what happens before the clock starts, and the things to do at set times after that
+const LOOP = ['walk', 'run'];
+const plan = [];           // [seconds, fn]
+if (['banana', 'coconut', 'juice', 'skewer'].includes(act)) { run(0.5); snacks.eat(act); }
+else if (act === 'fish') {
+  run(0.5); fishing.offer(player).act();
+  Math.random = () => 0.5;
+  const strike = num('strike', 8.2);
+  plan.push([strike, () => fishing.overlay((_t, fn) => fn(), () => {})]);
+} else if (cliff) {
+  player.teleport(0, 2.6); player.grab(); run(0.6);
+  keys.add('KeyW'); run(num('climb', 1.2)); keys.delete('KeyW');
+  run(0.4);
+  if (act === 'piton' || act === 'hang') { gear.inventory.setHand('piton'); press('KeyF'); }
+  if (act === 'hang') { run(num('wait', 2)); gear.offers((_t, fn) => fn(), () => {}); }
+  if (act === 'wall') keys.add('KeyW');
+} else if (high) {
+  player.state = 'air'; player.vel.set(0, 0, 6);
+  if (act === 'glide') { run(0.6); press('KeyG'); for (const k of (q.get('keys') || '').split(',').filter(Boolean)) plan.push([num('kt', 1.2), () => keys.add(k)]); }
+  if (act === 'fly') { run(0.3); press('KeyJ'); keys.add('KeyW'); }
+} else if (LOOP.includes(act)) { keys.add('KeyW'); if (act === 'run') keys.add('ShiftLeft'); run(1); }
+else { run(0.6); if (act !== 'idle') { if (q.has('gesture')) player.gesture(act, num('len', 2)); else player.startPose(act); } }
+
+// ---- pictures
+const look = new THREE.Vector3(), dir = new THREE.Vector3(), t0 = time, at = q.get('at') || 'body';
+times.forEach((t, i) => {
+  while (time - t0 < t - 1e-6) { while (plan.length && plan[0][0] <= time - t0) plan.shift()[1](); step(); }
+  const root = player.character.root; root.updateWorldMatrix(true, true);
+  const bone = at === 'head' ? 'Head' : at === 'hand' ? 'hand_r' : at === 'handL' ? 'hand_l' : null;
+  if (bone) root.traverse((o) => { if (o.name === bone) o.getWorldPosition(look); }); else { look.copy(root.position); look.y += num('cy', 0.9); }
+  look.y += num('dy', 0); look.z += num('dz', 0);
+  const yaw = player.yaw + num('yaw', 0.7), el = num('elev', 0.12), d = num('dist', 3.4);
+  cam.position.copy(look).add(dir.set(Math.sin(yaw) * Math.cos(el), Math.sin(el), Math.cos(yaw) * Math.cos(el)).multiplyScalar(d)); cam.lookAt(look);
+  sun.position.copy(root.position).add(dir.set(2.5, 6, cliff ? -4 : 3.5)); sun.target.position.copy(root.position);
+  const w = W / cols, h = H / rows, x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, cam);
+});
+window.__info = { state: player.state, anim: player.anim, pos: player.pos.toArray().map((v) => +v.toFixed(2)) }; window.__done = true;
+</script></body></html>

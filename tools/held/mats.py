@@ -249,3 +249,13 @@ def wicker(s, a='#8a5f33', b='#d3a766', nx=26, ny=60):
 def scaly(s, col='#7a8a3a', belly='#d8d29a', spot='#3c3a1c'):
     """Smooth-skinned eel or weed."""
     f = s.noise(38, detail=6); k = s.ramp(f, [(0.3, hexc(spot)), (0.5, hexc(col)), (0.75, mix(hexc(col), hexc(belly), 0.4))]); return s.done(k, 0.25, 0.0, s.m('MULTIPLY', f, 0.001), round_=0)
+
+
+@_m
+def grilled(s, raw='#e2b27a', done='#a8602c', char='#2c170d'):
+    """Fish off the charcoal: golden, darker towards the edges, crossed by the marks of the grill, oily."""
+    n = s.noise(60, detail=6); fine = s.noise(320, detail=4); col = s.ramp(n, [(0.25, hexc(raw)), (0.5, mix(hexc(raw), hexc(done), 0.55)), (0.75, hexc(done))])
+    z = s.sep(s.map((1, 1, 1), rot=(0, 0.6, 0)))[2]; line = s.m('ABSOLUTE', s.m('SUBTRACT', s.m('FRACT', s.m('MULTIPLY', s.m('ADD', z, s.m('MULTIPLY', n, 0.002)), 88.0)), 0.5))
+    marks = s.m('MULTIPLY', s.rng(line, 0.17, 0.06), s.rng(fine, 0.3, 0.55)); edge = s.edge(0.004); dark = s.m('MAXIMUM', marks, s.m('MULTIPLY', edge, s.rng(n, 0.4, 0.62)))
+    col = s.mixc(col, lin(hexc(char)), s.m('MULTIPLY', dark, 0.88)); h = s.m('ADD', s.m('MULTIPLY', fine, 0.0010), s.m('MULTIPLY', marks, -0.0008))
+    return s.done(col, s.rng(n, 0.3, 0.7, 0.22, 0.48), 0.0, h)

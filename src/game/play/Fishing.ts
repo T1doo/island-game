@@ -1,54 +1,61 @@
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
+import { CUES } from '../../player/Character';
 import type { Offer } from '../Interact';
+import * as held from '../held';
 import type { PlayCtx, Toy } from './kit';
 
 export type Water = 'sea' | 'lagoon' | 'fresh';
 export interface FishingSpot { x: number; z: number; yaw: number; water: Water; y?: number }
-interface Kind { id: string; name: string; model: string; tint: number; min: number; max: number; weight: number; scale: number }
+interface Kind { id: string; name: string; min: number; max: number; weight: number }
 
 /** What bites where. `weight` is how common it is; sizes are centimetres. */
 const FISH: Record<Water, Kind[]> = {
   sea: [
-    { id: 'croaker', name: '小黄鱼', model: 'fishA', tint: 0xe8c96a, min: 14, max: 28, weight: 30, scale: 0.55 },
-    { id: 'bream', name: '红鲷鱼', model: 'fishB', tint: 0xffffff, min: 22, max: 46, weight: 26, scale: 0.8 },
-    { id: 'mackerel', name: '鲭鱼', model: 'fishA', tint: 0xffffff, min: 25, max: 45, weight: 22, scale: 0.8 },
-    { id: 'grouper', name: '石斑鱼', model: 'fishB', tint: 0x9a8a6a, min: 35, max: 78, weight: 12, scale: 1.2 },
-    { id: 'barracuda', name: '梭鱼', model: 'fishC', tint: 0xb8c8d0, min: 55, max: 110, weight: 7, scale: 1.5 },
-    { id: 'tuna', name: '金枪鱼', model: 'fishA', tint: 0x6a7fb0, min: 80, max: 160, weight: 3, scale: 2.2 },
+    { id: 'croaker', name: '小黄鱼', min: 14, max: 28, weight: 30 },
+    { id: 'bream', name: '红鲷鱼', min: 22, max: 46, weight: 26 },
+    { id: 'mackerel', name: '鲭鱼', min: 25, max: 45, weight: 22 },
+    { id: 'grouper', name: '石斑鱼', min: 35, max: 78, weight: 12 },
+    { id: 'barracuda', name: '梭鱼', min: 55, max: 110, weight: 7 },
+    { id: 'tuna', name: '金枪鱼', min: 80, max: 160, weight: 3 },
   ],
   lagoon: [
-    { id: 'clown', name: '小丑鱼', model: 'fishB', tint: 0xff9a4a, min: 6, max: 12, weight: 30, scale: 0.35 },
-    { id: 'tang', name: '蓝倒吊', model: 'fishB', tint: 0x5a8fff, min: 14, max: 28, weight: 26, scale: 0.55 },
-    { id: 'butterfly', name: '蝴蝶鱼', model: 'fishB', tint: 0xffe36a, min: 10, max: 20, weight: 24, scale: 0.45 },
-    { id: 'parrot', name: '鹦嘴鱼', model: 'fishB', tint: 0x4fd0b0, min: 25, max: 55, weight: 14, scale: 0.95 },
-    { id: 'needle', name: '颌针鱼', model: 'fishC', tint: 0xa8e0d0, min: 40, max: 80, weight: 6, scale: 1.1 },
+    { id: 'clown', name: '小丑鱼', min: 6, max: 12, weight: 30 },
+    { id: 'tang', name: '蓝倒吊', min: 14, max: 28, weight: 26 },
+    { id: 'butterfly', name: '蝴蝶鱼', min: 10, max: 20, weight: 24 },
+    { id: 'parrot', name: '鹦嘴鱼', min: 25, max: 55, weight: 14 },
+    { id: 'needle', name: '颌针鱼', min: 40, max: 80, weight: 6 },
   ],
   fresh: [
-    { id: 'minnow', name: '溪鱼', model: 'fishA', tint: 0xc8d8c0, min: 6, max: 14, weight: 34, scale: 0.35 },
-    { id: 'tilapia', name: '罗非鱼', model: 'fishB', tint: 0x8a9a8a, min: 16, max: 34, weight: 30, scale: 0.65 },
-    { id: 'carp', name: '鲤鱼', model: 'fishB', tint: 0xb07a4a, min: 28, max: 62, weight: 22, scale: 1.0 },
-    { id: 'eel', name: '花鳗', model: 'fishC', tint: 0x6a5a3a, min: 45, max: 95, weight: 9, scale: 1.3 },
-    { id: 'koi', name: '金色锦鲤', model: 'fishB', tint: 0xffc23a, min: 30, max: 70, weight: 5, scale: 1.0 },
+    { id: 'minnow', name: '溪鱼', min: 6, max: 14, weight: 34 },
+    { id: 'tilapia', name: '罗非鱼', min: 16, max: 34, weight: 30 },
+    { id: 'carp', name: '鲤鱼', min: 28, max: 62, weight: 22 },
+    { id: 'eel', name: '花鳗', min: 45, max: 95, weight: 9 },
+    { id: 'koi', name: '金色锦鲤', min: 30, max: 70, weight: 5 },
   ],
 };
 const NAMES = new Map(Object.values(FISH).flat().map((k) => [k.id, k.name]));
-const JUNK = ['一只旧靴子', '一团海草', '一个空椰子壳', '一段缠着贝壳的旧绳子'];
+const JUNK: [string, string][] = [['junkBoot', '一只旧靴子'], ['junkWeed', '一团海草'], ['cocoLid', '一个空椰子壳'], ['junkRope', '一段缠着贝壳的旧绳子']];
 
-type Phase = 'cast' | 'wait' | 'bite' | 'reel' | 'show' | 'miss';
+type Phase = 'cast' | 'wait' | 'bite' | 'strike' | 'reel' | 'show' | 'miss';
+const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
 const V = () => new THREE.Vector3();
 
 /**
  * Fishing: at a rod propped by the water, E takes it up and casts. The float lies on the water, twitches at a nibble
- * and is pulled under at a bite: E in that moment brings the fish in. Moving puts the rod back.
+ * and is pulled under at a bite: E in that moment strikes, the fish is played in and held up to be looked at. Moving puts
+ * the rod back. The rod stays in the right fist all the time; what it does is what the character's clips do.
  */
 export class Fishing implements Toy {
-  private rod: THREE.Group;
-  private bobber: THREE.Group;
+  private rod = held.make('rod');            // in the right fist
+  private tipAt = this.rod.at('tip'); private knob = this.rod.at('gripL');
+  private bobber: THREE.Group = held.make('bobber');
+  private stands: { stand: THREE.Object3D; rod: THREE.Object3D }[] = [];     // at each spot, with the rod that leans on it
+  private reeled = 0;
   private line: THREE.Line;
   private linePos: THREE.BufferAttribute;
-  private hand = new THREE.Object3D();
   private fish = new Map<string, THREE.Group>();
   private spot: FishingSpot | null = null;
   private phase: Phase = 'cast';
@@ -61,13 +68,13 @@ export class Fishing implements Toy {
   private tip = V();
   private caught: { kind: Kind | null; cm: number; mesh: THREE.Object3D | null; text: string } | null = null;
   private wantStrike = false;
-  private whip = 0;
+  private bent = 0;
+  private winding = 0;                // how much the left hand turns the reel's handle, 0 to 1
+  private playFor = 0;                // seconds until the fish is tired
+  private splashAt = 0;
   private tmp = V(); private tmp2 = V();
-  private m = new THREE.Matrix4();
 
   constructor(private ctx: PlayCtx, private spots: FishingSpot[]) {
-    this.rod = ctx.models.spawn('fishingRod');
-    this.bobber = ctx.models.spawn('bobber');
     const g = new THREE.BufferGeometry();
     this.linePos = new THREE.BufferAttribute(new Float32Array(14 * 3), 3);
     g.setAttribute('position', this.linePos);
@@ -75,18 +82,20 @@ export class Fishing implements Toy {
     this.line.frustumCulled = false;
     this.rod.visible = this.bobber.visible = this.line.visible = false;
     ctx.group.add(this.rod, this.bobber, this.line);
-    ctx.player.character.attach(this.hand, 'handR');
-    for (const model of ['fishA', 'fishB', 'fishC']) {
-      const f = ctx.models.spawn(model, 0xffffff, true);
+    // one body of every kind, and of everything else that bites, built now so that nothing has to be made ready at the water
+    for (const id of [...NAMES.keys(), ...JUNK.map((j) => j[0])]) {
+      const f = NAMES.has(id) ? held.fish(id) : held.make(id);
       f.visible = false;
-      this.fish.set(model, f); ctx.group.add(f);
+      this.fish.set(id, f); ctx.group.add(f);
     }
     for (const s of spots) {
-      const stand = ctx.models.spawn('rodStand'), y = s.y ?? ctx.world.terrainAt(s.x, s.z);
+      const stand = held.make('rodStand'), rod = new held.Held('rod'), y = s.y ?? ctx.world.terrainAt(s.x, s.z);
       // the stand is set a step to the angler's left, its rod leaning out over the water
       const lx = s.x + Math.cos(s.yaw) * 0.85, lz = s.z - Math.sin(s.yaw) * 0.85;
       stand.position.set(lx, y, lz); stand.rotation.y = s.yaw;
+      stand.at('rest').add(rod);
       ctx.group.add(stand);
+      this.stands.push({ stand, rod });
       s.y = y;
     }
   }
@@ -114,8 +123,9 @@ export class Fishing implements Toy {
 
   private start(s: FishingSpot): void {
     const pl = this.ctx.player;
-    pl.startPose('aim', { x: s.x, z: s.z, y: s.y, yaw: s.yaw });      // the aiming stance holds the rod up in the right hand
-    this.spot = s;
+    pl.startPose('fishIdle', { x: s.x, z: s.z, y: s.y, yaw: s.yaw });
+    this.spot = s; this.stands[this.spots.indexOf(s)].rod.visible = false;
+    pl.character.grip(this.rod, 'handR');
     this.rod.visible = true;
     this.cast();
   }
@@ -123,7 +133,7 @@ export class Fishing implements Toy {
   private cast(): void {
     const s = this.spot!, w = this.ctx.world;
     this.phase = 'cast'; this.t = 0; this.caught = null; this.wantStrike = false;
-    this.ctx.player.gesture('throw', 0.9);
+    this.ctx.player.poseSwap('fishCast');
     // somewhere out on the water in front: as far as there is water deep enough to float in
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), side = (Math.random() - 0.5) * 2.4;
     let best = 3.5;
@@ -133,25 +143,32 @@ export class Fishing implements Toy {
     }
     const d = best * (0.75 + Math.random() * 0.25);
     this.float.set(s.x + fx * d + fz * side, 0, s.z + fz * d - fx * side);
-    this.bobber.visible = false; this.line.visible = false;
+    this.bobber.visible = this.line.visible = false;
   }
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     if (!this.spot) return;
     if (this.phase === 'bite') { offer('提竿！', () => { this.wantStrike = true; }); hint('上钩了，快提竿！'); }
     else if (this.phase === 'wait') { offer('提竿', () => { this.wantStrike = true; }); hint('等鱼上钩… 浮漂猛地沉下去时按 E 提竿 · 按移动键收竿'); }
+    else if (this.phase === 'reel') hint('鱼在挣扎，正在收线…');
     else if (this.phase === 'show' && this.caught) hint(this.caught.text);
     else hint('钓鱼中 · 按移动键收竿');
   }
 
   private stop(): void {
+    for (const r of this.stands) r.rod.visible = true;
     this.spot = null;
     this.rod.visible = this.bobber.visible = this.line.visible = false;
+    this.ctx.player.character.detach(this.rod);
+    this.ctx.group.add(this.rod);
     if (this.caught?.mesh) this.caught.mesh.visible = false;
     this.caught = null;
   }
 
   update(dt: number, time: number, _input: Input | null): void {
+    // a rod is a few pixels wide from across the bay: do not draw it there
+    const at = this.ctx.player.pos;
+    for (const r of this.stands) { const o = r.stand.position; r.stand.visible = Math.hypot(o.x - at.x, o.z - at.z) < 110; }
     const s = this.spot;
     if (!s) return;
     const ctx = this.ctx, pl = ctx.player, w = ctx.world;
@@ -159,40 +176,48 @@ export class Fishing implements Toy {
     this.t += dt;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
 
-    // ---- the rod: butt in the right hand, pointing out over the water; it whips on the cast and bends back on the strike
-    this.hand.getWorldPosition(this.tmp);
-    if (this.tmp.lengthSq() < 1e-6 || Math.hypot(this.tmp.x - pl.pos.x, this.tmp.z - pl.pos.z) > 2) this.tmp.set(pl.pos.x + fz * -0.3 + fx * 0.25, pl.pos.y + 0.95, pl.pos.z + fx * 0.3 + fz * 0.25);
-    let elev = 0.82, target = 0;
-    if (this.phase === 'cast') target = this.t < 0.32 ? 1.0 : -0.55;
-    else if (this.phase === 'reel') target = 0.75;
-    else if (this.phase === 'show') target = 0.5;
-    else if (this.phase === 'bite') target = -0.12 + 0.05 * Math.sin(time * 30);
-    this.whip += (target - this.whip) * (1 - Math.exp(-dt * (this.phase === 'cast' ? 16 : 9)));
-    elev += this.whip * 0.62;
-    const ce = Math.cos(elev), se = Math.sin(elev);
-    const dir = this.tmp2.set(fx * ce, se, fz * ce);
-    // basis: the rod's +Y along `dir`, its +Z (the way it bends) kept in the vertical plane of the cast
-    const zAxis = V().set(fx * -se, ce, fz * -se).multiplyScalar(-1), xAxis = V().crossVectors(dir, zAxis).normalize();
-    this.m.makeBasis(xAxis, dir, zAxis);
-    this.rod.quaternion.setFromRotationMatrix(this.m);
-    this.rod.position.copy(this.tmp).addScaledVector(dir, -0.12);
-    this.rod.updateMatrixWorld(true);
-    this.tip.set(0, 2.7, 0.22).applyMatrix4(this.rod.matrixWorld);
+    const ch = pl.character, cue = CUES.fishCast.at.release;
+
+    // ---- the reel: the left hand goes round with its handle while line comes in
+    const wind = this.phase === 'reel' ? 1 : this.phase === 'cast' && this.t > CUES.fishCast.length ? 1 : 0;
+    this.winding += (wind - this.winding) * (1 - Math.exp(-dt * 8));
+    const steady = this.phase === 'reel' || this.phase === 'wait' || this.phase === 'bite' ? 1 : 0;
+    if (this.winding > 0.02) this.rod.setReel(this.reeled += dt * 11 * this.winding);
+    if (steady) {
+      this.knob.updateWorldMatrix(true, false);
+      ch.reach('L', this.knob.getWorldPosition(this.tmp), { weight: this.winding });
+    }
+    // ---- the rod bends with what pulls on it: a twitch at a nibble, down at a bite, deep under a fish
+    const pull = this.phase === 'cast' ? (this.t > cue - 0.3 && this.t < cue ? -0.35 : 0) : this.phase === 'wait' ? 0.12 * this.nibble : this.phase === 'bite' ? 0.35 + 0.12 * Math.sin(time * 30)
+      : this.phase === 'strike' ? 0.8 : this.phase === 'reel' ? 0.75 + 0.2 * Math.sin(time * 2.4) + 0.06 * Math.sin(time * 21) : this.phase === 'show' && this.t < 0.7 ? 0.45 : 0.05;
+    this.bent += (pull - this.bent) * (1 - Math.exp(-dt * 14));
+    this.rod.setBend(this.bent);
+    this.tipAt.updateWorldMatrix(true, false);
+    this.tipAt.getWorldPosition(this.tip);
 
     const wl = w.waterAt(this.float.x, this.float.z, time);
     const surface = wl > -1e8 ? wl : w.terrainAt(this.float.x, this.float.z);
     const bob = this.bobber.position;
+    const start = CUES.fishShow.at.grab;
     switch (this.phase) {
       case 'cast': {
-        if (this.t > 0.36) {
-          if (!this.bobber.visible) { this.bobber.visible = this.line.visible = true; this.from.copy(this.tip); ctx.audio.playAt('whoosh', this.tip.x, this.tip.y, this.tip.z, 0.35, 4, 30); }
-          const u = Math.min(1, (this.t - 0.36) / 0.75);
-          bob.lerpVectors(this.from, this.tmp.set(this.float.x, surface, this.float.z), u);
-          bob.y += 2.4 * 4 * u * (1 - u);
-          if (u >= 1) {
+        if (this.t < cue) {
+          // the float hangs from the tip, swinging back behind the shoulder
+          bob.copy(this.tip).y -= 0.35;
+          bob.x -= fx * 0.25 * ease(this.t / 0.5); bob.z -= fz * 0.25 * ease(this.t / 0.5);
+          this.bobber.visible = this.line.visible = this.t > 0.15;
+          this.from.copy(bob);
+        } else {
+          if (this.t - dt < cue) ctx.audio.playAt('whoosh', this.tip.x, this.tip.y, this.tip.z, 0.45, 4, 30);
+          const u = Math.min(1, (this.t - cue) / 0.8);
+          bob.lerpVectors(this.from, this.tmp.set(this.float.x, surface, this.float.z), 1 - (1 - u) ** 1.5);
+          bob.y += 1.5 * 4 * u * (1 - u);
+          if (this.t - dt < cue + 0.8 && u >= 1) ctx.audio.playAt('splash_small', bob.x, bob.y, bob.z, 0.45, 5, 40);
+          if (this.t > CUES.fishCast.length) pl.poseSwap('fishIdle');
+          // the slack is wound in, then it is waiting
+          if (this.t > CUES.fishCast.length + 0.9) {
             this.phase = 'wait'; this.t = 0;
-            this.biteAt = 3.5 + Math.random() * 7; this.nibbleAt = 1.2 + Math.random() * 2;
-            ctx.audio.playAt('splash_small', bob.x, bob.y, bob.z, 0.45, 5, 40);
+            this.biteAt = 3 + Math.random() * 7; this.nibbleAt = 1 + Math.random() * 2;
           }
         }
         break;
@@ -207,51 +232,67 @@ export class Fishing implements Toy {
         break;
       }
       case 'bite': {
-        const pull = Math.min(1, this.t * 7);
-        bob.set(this.float.x + 0.06 * Math.sin(time * 23), surface - 0.11 * pull - 0.03 * Math.sin(time * 31), this.float.z + 0.06 * Math.cos(time * 19));
+        const down = Math.min(1, this.t * 7);
+        bob.set(this.float.x + 0.06 * Math.sin(time * 23), surface - 0.11 * down - 0.03 * Math.sin(time * 31), this.float.z + 0.06 * Math.cos(time * 19));
         if (this.wantStrike) { this.wantStrike = false; this.hook(); }
         else if (this.t > 1.5) this.miss('慢了一步，鱼跑掉了');
         break;
       }
+      case 'strike': {
+        bob.set(this.float.x, surface - 0.1, this.float.z);
+        if (this.t > CUES.fishStrike.length) { this.phase = 'reel'; this.t = 0; this.splashAt = 0.1; pl.poseSwap('fishFight'); }
+        break;
+      }
       case 'reel': {
-        // the catch comes up out of the water in an arc to hang from the rod tip
-        const u = Math.min(1, this.t / 0.8), e = u * u * (3 - 2 * u);
-        this.tmp.copy(this.tip).y -= 0.95;
-        bob.lerpVectors(this.from, this.tmp, e);
-        bob.y += 1.3 * 4 * u * (1 - u);
+        // the fish runs from side to side while the line comes in, down to a couple of metres in front of the angler
+        const u = Math.min(1, this.t / this.playFor), far = Math.hypot(this.float.x - s.x, this.float.z - s.z), near = Math.min(far, 3.2);
+        const d = far + (near - far) * ease(u) + 0.25 * Math.sin(this.t * 5), off = Math.sin(this.t * 2.4) * (0.9 - 0.55 * u);
+        const ax = (this.float.x - s.x) / far, az = (this.float.z - s.z) / far, x = s.x + ax * d + az * off, z = s.z + az * d - ax * off;
+        const top = w.waterAt(x, z, time);
+        bob.set(x, (top > -1e8 ? top : surface) - 0.05 - 0.05 * Math.sin(time * 13), z);
+        if (this.t > this.splashAt) { this.splashAt = this.t + 0.45 + Math.random() * 0.4; ctx.audio.playAt('splash_small', bob.x, bob.y, bob.z, 0.5 + 0.3 * u, 5, 40); }
         if (u >= 1) {
-          this.phase = 'show'; this.t = 0;
-          pl.gesture('cheer', 1.4);
-          if (this.caught) { ctx.notify(this.caught.text); ctx.audio.play('chime', { volume: 0.6 }); }
+          this.phase = 'show'; this.t = 0; this.from.copy(bob);
+          pl.poseSwap('fishShow');
+          ctx.audio.playAt('splash_mid', bob.x, bob.y, bob.z, 0.7, 6, 50);
         }
         break;
       }
       case 'show': {
-        this.tmp.copy(this.tip).y -= 0.95;
-        bob.lerp(this.tmp, 1 - Math.exp(-dt * 10));
-        if (this.t > 2.4) { if (this.caught?.mesh) this.caught.mesh.visible = false; this.cast(); }
+        // up out of the water to the left hand, which takes the line and holds the catch up
+        const u = ease(this.t / (start + 0.06));
+        ch.hand('L', this.tmp).y -= 0.07;
+        bob.lerpVectors(this.from, this.tmp, u);
+        bob.y += 0.55 * 4 * u * (1 - u);
+        if (this.t - dt < start + 0.4 && this.t >= start + 0.4 && this.caught) { ctx.notify(this.caught.text); ctx.audio.play('chime', { volume: 0.6 }); }
+        if (this.t > CUES.fishShow.length) { if (this.caught?.mesh) this.caught.mesh.visible = false; this.cast(); }
         break;
       }
       case 'miss': {
         bob.set(this.float.x, surface + 0.01, this.float.z);
-        if (this.t > 1.3) this.cast();
+        if (this.t > CUES.fishMiss.length) this.cast();
         break;
       }
     }
+    if (!this.spot) return;
+    if (this.phase === 'reel' || this.phase === 'show' || this.phase === 'strike') this.bobber.visible = false;
+    else if (this.phase !== 'cast') this.bobber.visible = true;
     // what hangs on the hook follows the float, head up
     const c = this.caught;
     if (c?.mesh && (this.phase === 'reel' || this.phase === 'show')) {
+      const wild = this.phase === 'reel' ? 1 : Math.max(0.12, 1 - this.t / 1.6), flat = this.phase === 'reel' ? 0.75 : 0.75 * (1 - ease(this.t / 0.5));
       c.mesh.visible = true;
-      c.mesh.position.copy(bob).y -= 0.06;
-      c.mesh.rotation.set(0, s.yaw + Math.PI / 2 + 0.5 * Math.sin(time * 9) * (this.phase === 'reel' ? 1 : 0.25), Math.PI / 2 + 0.25 * Math.sin(time * 14) * (this.phase === 'reel' ? 1 : 0.3));
+      c.mesh.position.copy(bob);
+      // nose up on the line, its flank to the angler; still in the water it lies nearly flat and thrashes
+      if (!c.kind) c.mesh.rotation.set(0, s.yaw + 0.6 * Math.sin(time * 3) * wild, 0.35 * Math.sin(time * 7) * wild);
+      else c.mesh.rotation.set(0, s.yaw + Math.PI / 2 - 0.5 * (1 - flat) + 0.5 * Math.sin(time * 9) * wild, Math.PI / 2 * (1 - flat) + 0.3 * Math.sin(time * 14) * wild);
     }
-    this.bobber.visible = this.phase !== 'cast' || this.t > 0.36;
     // the line: from the tip down to the float, slack while waiting, taut on the strike
     if (this.line.visible) {
-      const n = this.linePos.count, slack = this.phase === 'wait' || this.phase === 'miss' ? 0.5 : this.phase === 'cast' ? 0.25 : 0.03;
+      const n = this.linePos.count, slack = this.phase === 'wait' || this.phase === 'miss' ? 0.5 : this.phase === 'cast' ? (this.t < cue ? 0 : 0.35) : this.phase === 'show' ? 0.25 * ease(this.t - start) : 0.02, end = this.bobber.visible ? 0.07 : 0;
       for (let i = 0; i < n; i++) {
         const u = i / (n - 1);
-        this.linePos.setXYZ(i, this.tip.x + (bob.x - this.tip.x) * u, this.tip.y + (bob.y + 0.07 - this.tip.y) * u - slack * 4 * u * (1 - u), this.tip.z + (bob.z - this.tip.z) * u);
+        this.linePos.setXYZ(i, this.tip.x + (bob.x - this.tip.x) * u, this.tip.y + (bob.y + end - this.tip.y) * u - slack * 4 * u * (1 - u), this.tip.z + (bob.z - this.tip.z) * u);
       }
       this.linePos.needsUpdate = true;
     }
@@ -259,26 +300,28 @@ export class Fishing implements Toy {
 
   private miss(text: string): void {
     this.phase = 'miss'; this.t = 0;
+    this.ctx.player.poseSwap('fishMiss');
     this.ctx.notify(text);
   }
 
   private hook(): void {
     const ctx = this.ctx, s = this.spot!, st = ctx.store;
-    this.phase = 'reel'; this.t = 0;
+    this.phase = 'strike'; this.t = 0; this.playFor = 2.2;
     this.from.copy(this.bobber.position);
+    ctx.player.poseSwap('fishStrike');
     ctx.audio.playAt('splash_mid', this.from.x, this.from.y, this.from.z, 0.7, 6, 50);
     if (Math.random() < 0.07) {
-      this.caught = { kind: null, cm: 0, mesh: null, text: `钓上来${JUNK[Math.floor(Math.random() * JUNK.length)]}…` };
+      const [id, name] = JUNK[Math.floor(Math.random() * JUNK.length)];
+      this.caught = { kind: null, cm: 0, mesh: this.fish.get(id)!, text: `钓上来${name}…` };
       return;
     }
     const table = FISH[s.water];
     let roll = Math.random() * table.reduce((a, k) => a + k.weight, 0), kind = table[0];
     for (const k of table) { roll -= k.weight; if (roll <= 0) { kind = k; break; } }
     const cm = Math.round(kind.min + (kind.max - kind.min) * Math.random() ** 1.6);
-    // one body per shape, built at the start; the species is its colour
-    const mesh = this.fish.get(kind.model)!;
-    ctx.models.tint(mesh, kind.tint);
-    mesh.scale.setScalar(kind.scale * (0.8 + 0.4 * (cm - kind.min) / (kind.max - kind.min)));
+    const mesh = this.fish.get(kind.id)!;
+    mesh.scale.setScalar(held.fishScale(cm));
+    this.playFor = 1.8 + Math.min(2.6, cm / 45);          // the big ones fight longer
     const total = st.add('fish.total'), first = st.get(`fish.n.${kind.id}`) === 0, best = st.get(`fish.best.${kind.id}`);
     st.add(`fish.n.${kind.id}`);
     if (cm > best) st.set(`fish.best.${kind.id}`, cm);

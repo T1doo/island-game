@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
-import { Character, type Anim } from './Character';
+import { Character, CUES, type Anim } from './Character';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -121,8 +121,14 @@ export class Player {
   private tmp = new THREE.Vector3();
   /** True while the paraglider is open (only in the air). */
   gliding = false;
+  /** Seconds since the paraglider was opened. */
+  glideTime = 0;
+  /** What the pilot of the paraglider is doing with the toggles: x right (+) or left (-), y speed (+) or brake (-). */
+  readonly steer = new THREE.Vector2();
   /** Multiplies climbing speed on rock and trunks (climbing gloves). */
   climbBoost = 1;
+  /** The same for good holds under the hands (a bolted line on the climbing cliff). */
+  holdBoost = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
   onZipEnd: (arrived: boolean) => void = () => {};
   private zipTo = new THREE.Vector3();
@@ -177,6 +183,11 @@ export class Player {
     const h = this.character.height, back = 0.2 * h;
     this.startPose('chair', { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back, y: top - 0.285 * h, yaw });
   }
+
+  /** Change the pose that is being held without leaving it (casting while fishing, eating at a table). */
+  poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0) this.poseAnim = anim; }
+  /** The pose being held, or null. */
+  get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
@@ -298,6 +309,8 @@ export class Player {
     this.sliding = false;
 
     if (this.state !== 'air') this.gliding = false;
+    if (!this.gliding) this.glideTime = 0;
+    this.steer.set(this.gliding ? ix : 0, this.gliding ? iz : 0);
     if (this.state !== 'pose') this.poseLock = false;
     if (this.state === 'zip') {
       // reeled in along the rope: straight at the anchor, a little above the ground on the way
@@ -456,7 +469,7 @@ export class Player {
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
         const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
-        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
@@ -608,6 +621,7 @@ export class Player {
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
         this.anim = lunging && this.character.duration('lunge') > 0 ? 'lunge' : 'wall';      // the push up the face has its own movement
+        if (this.gestureTime > 0) this.anim = this.gestureAnim;       // both hands busy: driving a piton
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
@@ -617,7 +631,11 @@ export class Player {
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }
-        else if (this.state === 'air' && this.gliding) this.anim = 'glide';
+        else if (this.state === 'air' && this.gliding) {
+          this.glideTime += dt;
+          const drop = p.y - ground;
+          this.anim = this.glideTime < CUES.glideOpen.length ? 'glideOpen' : drop < 5 && water2 < ground ? 'glideLand' : iz > 0.3 ? 'glideDive' : iz < -0.3 ? 'glideBrake' : 'glide';
+        }
         else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;

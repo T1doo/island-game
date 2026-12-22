@@ -199,7 +199,7 @@ def coco_drink():
     it.add(lathe([(0.0195, 0.0668), (0.0185, 0.063), (0.018, 0.058)], n, wobble=lambda a, i: 1 + 0.05 * math.sin(5 * a)), M.coco_shell()); it.add(lathe([(0.018, 0.058), (0.021, 0.048), (0.022, 0.044)], n, wobble=lambda a, i: 1 + 0.05 * math.sin(5 * a)), M.coco_flesh())
     w = it.child('cocoDrink__water', T(0, 0.0525, 0), mat='water'); w.add(lathe([(0.0205, 0.0), (0.012, 0.0004)], 24, cap1=True), M.plain('#eef4ea', 0.08))
     # straw: up out of the hole, a concertina, then over towards the drinker (-Z)
-    base, knee, tip = v3(0.004, 0.045, 0.010), v3(0.000, 0.132, -0.006), v3(-0.002, 0.158, -0.052)
+    base, knee, tip = v3(0.004, 0.045, 0.010), v3(0.000, 0.156, -0.008), v3(0.000, 0.200, -0.055)
     path = smooth([base, base + (knee - base) * 0.5, knee, knee + v3(0, 0.014, -0.012), tip], 60); r = np.full(60, 0.0032); s = np.linalg.norm(path - knee, axis=1)
     rr = np.where(s < 0.011, 0.0032 + 0.0007 * np.cos(np.arange(60) * math.pi), r); strw = sweep(path, rr, 12, cap=False); it.add(strw, M.painted('straw', rough=0.3, wrap='REPEAT', scale=(1, 14, 1)))
     it.add(sweep(path[-6:][::-1], 0.0026, 12, cap=False), M.plain('#a83a3a', 0.6), density=0.6); it.dot('lips', *tip)
@@ -229,5 +229,17 @@ def pictures():
     c = np.where(ring | dots, hexc('#fff6e4'), base); c = np.where((np.minimum(k, 1 - k) * r < 0.012)[..., None], np.array(c) * 0.75, c); picture('parasol', c)
 
 
+def skewer():
+    """Grilled fish and peppers on bamboo, held by the lower end; `bit1` (at 0.205) and `bit0` (at 0.165) go with the bites."""
+    it = item('skewer', 'food', 1.3); q = np.random.default_rng(21); it.add(sweep([v3(0, -0.092, 0), v3(0, 0.236, 0), v3(0, 0.250, 0)], [0.0027, 0.0025, 0.0004], 8), M.wood('#c79a5a', '#e6c88f', 0.6)); it.add(sweep([v3(0, 0.226, 0), v3(0, 0.2505, 0)], [0.0026, 0.0005], 8), M.plain('#3a2414', 0.8), density=0.6)
+    def chunk(to, y, turn, k):
+        ph = q.uniform(0, TAU, 6); lump = lambda p: p * (1 + 0.05 * np.sin(p[:, [1, 2, 0]] * 190 + ph[:3]) + 0.035 * np.sin(p[:, [2, 0, 1]] * 330 + ph[3:])); to.add(rbox(0.042 * k, 0.0285, 0.034 * k, 0.0095, 5).bend(lump), M.grilled(), T(0, y, 0) @ RY(turn) @ RZ(q.uniform(-0.12, 0.12)))
+        for _ in range(9): a = q.uniform(0, TAU); it2 = v3(math.cos(a) * 0.0205 * k, y + q.uniform(-0.009, 0.009), math.sin(a) * 0.0165 * k); to.add(sphere(1, 6, 4).at(S(0.0011, 0.0004, 0.0008)), M.plain(['#3f7a2c', '#c9331f', '#f4e2b0'][int(q.integers(3))], 0.5), T(*it2) @ RY(-a) @ RZ(-math.pi / 2), 0.5)
+    def slice_(to, y, col, turn): to.add(sphere(1, 26, 8).at(S(0.0170, 0.0058, 0.0155)).bend(lambda p: p + np.stack([0 * p[:, 0], 0.0016 * np.sin(p[:, 0] * 160), 0 * p[:, 0]], 1)), M.plain(col, 0.22, 0.0006, 260), T(0, y, 0) @ RY(turn))
+    b0, b1 = it.child('skewer__bit0'), it.child('skewer__bit1')
+    for to, y, k in ((it, 0.085, 1.0), (it, 0.125, 1.04), (b0, 0.165, 0.98), (b1, 0.205, 0.90)): chunk(to, y, q.uniform(-0.5, 0.5), k)
+    for to, y, c in ((it, 0.0675, '#3f8f2f'), (it, 0.105, '#d8321f'), (b0, 0.145, '#f0b41e'), (b1, 0.185, '#3f8f2f')): slice_(to, y, c, q.uniform(0, 3))
+
+
 def build():
-    pictures(); banana(); coconut(); halves(); coco_drink()
+    pictures(); skewer(); banana(); coconut(); halves(); coco_drink()

@@ -83,16 +83,27 @@ def stand():
 
 def junk():
     # an old boot, dripping: mouth of the hook at the top of the shaft
-    it = item('junkBoot', 'gear', 0.55); n = 28
-    rings = []; spec = [(0.0, (0.0, -0.005, 0.0), 0.050, 0.056), (0.09, (0.0, -0.095, -0.002), 0.046, 0.053), (0.17, (0.0, -0.165, 0.004), 0.043, 0.052), (0.22, (0.0, -0.215, 0.018), 0.042, 0.062), (0.26, (0.0, -0.250, 0.050), 0.042, 0.066), (0.30, (0.0, -0.272, 0.095), 0.043, 0.054), (0.34, (0.0, -0.283, 0.135), 0.043, 0.044), (0.38, (0.0, -0.290, 0.170), 0.036, 0.036), (0.41, (0.0, -0.293, 0.192), 0.020, 0.024)]
-    for t, c, rx, rz in spec:
-        tilt = 0.0 if t < 0.16 else min(1.25, (t - 0.16) * 9); a = -np.arange(n) * TAU / n; x = np.cos(a) * rx; z = np.sin(a) * rz; rings.append(np.stack([x, c[1] - 0 * z + z * math.sin(tilt) * 0.9 + 0.003 * np.sin(3 * a + t * 40), c[2] + z * math.cos(tilt)], 1))
-    g = grid(rings[::-1], cap0=True); it.add(g, M.leather('#5a3a22', 0.38, 2.2)); it.add(grid([rings[0], rings[0] * (0.93, 1, 0.93), rings[1] * (0.9, 1, 0.9)]), M.leather('#2a1b10', 0.6))
-    sole = [(0.036 * math.cos(a) * (1.0 if math.sin(a) > -0.2 else 0.88) * (1.12 if math.sin(a) > 0.2 else 1), 0.128 * math.sin(a)) for a in np.arange(30) * TAU / 30]; it.add(plate(sole, 0.020, 0.004), M.rubber('#1f1c1a'), T(0, -0.322, 0.072) @ RX(math.pi / 2)); it.add(rbox(0.066, 0.030, 0.066, 0.006), M.rubber('#1f1c1a'), T(0, -0.336, -0.018))
-    for k in range(5):
-        y = -0.115 - 0.030 * k; z = 0.054 + (0 if k < 2 else 0.016 * (k - 1) ** 1.6)
-        for s in (-1, 1): it.add(torus(0.0040, 0.0013, 12, 6), M.gold('#a8864a', 0.4), T(s * 0.021, y, z - 0.004) @ RX(-0.15 - 0.16 * k))
-        it.add(sweep(smooth([v3(-0.021, y, z - 0.002), v3(0, y - 0.012, z + 0.005), v3(0.021, y - 0.027, z + 0.004 * k)], 8), 0.0018, 6), M.rope('#7a6a48', turns=300, deep=0.001))
+    it = item('junkBoot', 'gear', 0.55); n = 40; ys = [-0.318, -0.306, -0.285, -0.265, -0.245, -0.225, -0.200, -0.165, -0.12, -0.06, 0.0]
+    back = lambda y: curve(ys, [-0.050, -0.056, -0.058, -0.058, -0.057, -0.055, -0.053, -0.053, -0.055, -0.058, -0.061], y); front = lambda y: curve(ys, [0.186, 0.200, 0.198, 0.182, 0.150, 0.115, 0.087, 0.067, 0.058, 0.057, 0.059], y); wide = lambda y: curve(ys, [0.043, 0.048, 0.048, 0.046, 0.044, 0.042, 0.041, 0.042, 0.044, 0.048, 0.052], y)
+    def slice_(y, k=1.0, sag=1.0):
+        """Outline of the boot at one height: a foot low down (broad at the ball, narrow at the waist), an oval higher up."""
+        t = np.arange(n) * TAU / n; zb, zf = float(back(y)), float(front(y)); u = np.cos(t); foot = max(0, min(1, (-0.215 - y) / 0.05)); w = float(wide(y)) * (1 - foot * (0.20 * np.exp(-((u + 0.15) / 0.35) ** 2) + 0.12 * np.clip(-u, 0, 1)))
+        crease = sag * 0.0026 * math.sin(y * 210) * np.exp(-((y + 0.175) / 0.05) ** 2) * (0.6 + 0.4 * np.cos(t * 2)); lean = 0.004 * np.sin(t * 2 + 1) * max(0, y / 0.06 + 1) * sag
+        return np.stack([np.sin(t) * (w + crease) * k, np.full(n, y) + lean, (zb + zf) / 2 + u * ((zf - zb) / 2 + crease) * k], 1)
+    hs = np.concatenate([np.linspace(-0.318, -0.23, 14), np.linspace(-0.222, -0.13, 16), np.linspace(-0.115, 0, 7)]); R_ = [slice_(y) for y in hs]; tall = M.leather('#5a3a22', 0.38, 2.2); it.add(grid(R_, cap0=True), tall)
+    it.add(sweep(slice_(-0.0015, 1.02), 0.0032, 8, closed=True), M.leather('#3b2616', 0.45)); it.add(grid([slice_(y, 0.95) for y in (0.0, -0.05, -0.11)]), M.leather('#2a1b10', 0.6)); it.add(grid([slice_(-0.112, 0.95), slice_(-0.113, 0.3)], cap1=True), M.leather('#2a1b10', 0.6))
+    # welt, sole and stacked heel, all cut to the foot
+    out = slice_(-0.306, 1.0, 0); flat = lambda k, cut=None: [(p[0] * k, (p[2] - 0.07) * (1 + (k - 1) * 0.5) + 0.07) for p in out[::-1] if cut is None or p[2] < cut]
+    it.add(plate(flat(1.09), 0.006, 0.0018), M.leather('#8a5f38', 0.55), T(0, -0.319, 0) @ RX(-math.pi / 2) @ S(1, -1, 1)); it.add(plate(flat(1.07), 0.009, 0.0025), M.rubber('#1f1c1a'), T(0, -0.3265, 0) @ RX(-math.pi / 2) @ S(1, -1, 1)); it.add(plate(flat(1.05, 0.022), 0.022, 0.003), M.rubber('#1f1c1a'), T(0, -0.3415, 0) @ RX(-math.pi / 2) @ S(1, -1, 1))
+    for q_ in slice_(-0.306, 1.055, 0)[::1]: it.add(rbox(0.0010, 0.0012, 0.0040, 0.0003, 1), M.thread('#d8c49a'), T(q_[0], -0.3158, q_[2]) @ RY(math.atan2(q_[0], (q_[2] - 0.07) * 0.35)), 0.4)
+    on = lambda x, y, off=0.0: (lambda zb, zf, w: v3(x, y, (zb + zf) / 2 + (zf - zb) / 2 * math.sqrt(max(0, 1 - (x / w) ** 2)) + off))(float(back(y)), float(front(y)), float(wide(y)))
+    rows = [-0.045, -0.078, -0.111, -0.144, -0.175, -0.203]
+    for k, y in enumerate(rows):
+        slope = math.atan2(float(front(y - 0.006)) - float(front(y + 0.006)), 0.012)
+        for s in (-1, 1): it.add(torus(0.0042, 0.0014, 14, 6), M.gold('#a8864a', 0.4), T(*on(s * 0.019, y, 0.0006)) @ RY(s * 0.42) @ RX(-slope))
+        if k: a_, b_ = on(-0.019, rows[k - 1], 0.002), on(0.019, y, 0.002); it.add(sweep(smooth([a_, (a_ + b_) / 2 + v3(0, 0, 0.005), b_], 10), 0.0019, 6), M.rope('#8a7850', turns=300, deep=0.001)); a_, b_ = on(0.019, rows[k - 1], 0.002), on(-0.019, y, 0.002); it.add(sweep(smooth([a_, (a_ + b_) / 2 + v3(0, 0, 0.0085), b_], 10), 0.0019, 6), M.rope('#8a7850', turns=300, deep=0.001))
+    it.add(strip([on(0, y, 0.0002) for y in np.linspace(0.012, -0.215, 18)], 0.026, 0.0022, (0, 0, 1)), M.leather('#6b4a2e', 0.5))
+    for k, (x, y, z) in enumerate(((0.045, -0.26, 0.14), (-0.0385, -0.285, 0.10), (0.047, -0.29, 0.02))): it.add(lathe([(0.0085 - 0.001 * k, 0.0), (0.0066, 0.005), (0.0036, 0.0085), (0.0028, 0.0075)], 12, wobble=lambda a, i: 1 + 0.07 * math.cos(6 * a)), M.shell_('#e8dccb', '#b9a58c', 3), aim(v3(x, 0.02, (z - 0.07) * 0.3), (x * 0.97, y, z)))
     it.add(strip(smooth([v3(0, -0.05, -0.056), v3(0, 0.0, -0.060), v3(0, 0.008, -0.054), v3(0, -0.04, -0.050)], 12), 0.016, 0.0025, (0, 0, -1)), M.leather('#5a3a22')); 
     for k in range(4): a = k * 1.7; it.add(sweep(smooth([v3(math.cos(a) * 0.046, -0.02, math.sin(a) * 0.05), v3(math.cos(a) * 0.058, -0.10, math.sin(a) * 0.066), v3(math.cos(a + 0.3) * 0.060, -0.20 - 0.03 * k, math.sin(a + 0.3) * 0.075)], 14), np.linspace(0.006, 0.0015, 14), 6, squash=(0.25, 1)), M.scaly('#5f7a2c', '#a8b24a', '#33451a'))
     # a tangle of weed
