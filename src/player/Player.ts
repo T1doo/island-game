@@ -154,6 +154,8 @@ export class Player {
   swimBoost = 1;
   /** The same for good holds under the hands (a bolted line on the climbing cliff). */
   holdBoost = 1;
+  /** chalk on the hands: climbs bare rock faster (cliff/Chalk.ts) */
+  chalk = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
   onZipEnd: (arrived: boolean) => void = () => {};
   private zipTo = new THREE.Vector3();
@@ -530,7 +532,7 @@ export class Player {
         if (!letGo) this.yaw = Math.atan2(f.nx, f.nz);
         f.drop(); this.state = 'air'; this.airTime = 0; this.noGrab = 0.7; this.anim = 'fall';
       } else {
-        const was = p.y, end = f.step(dt, { up, aside, rate: CLIMB * this.climbBoost * (lunging ? burst : sprint ? 1.35 : 1), rx: auto ? f.nz : -fz, rz: auto ? -f.nx : fx });
+        const was = p.y, end = f.step(dt, { up, aside, rate: CLIMB * this.climbBoost * this.chalk * (lunging ? burst : sprint ? 1.35 : 1), rx: auto ? f.nz : -fz, rz: auto ? -f.nx : fx });
         if (end === 'stand') { f.drop(); this.state = 'ground'; this.noGrab = 0.35; this.grabbed = false; }
         else if (end === 'fall') { f.drop(); this.state = 'air'; this.airTime = 0; this.noGrab = 0.4; }
         else if (p.y < was && water - p.y > 1.15 && !f.way) { f.drop(); this.state = 'swim'; this.dive = 0; this.noGrab = 0.8; }
@@ -711,7 +713,7 @@ export class Player {
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
         const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
-        maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * this.holdBoost * this.chalk * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
         maxSpeed = this.dash ? this.dash.speed(this.dash.t) : this.touch.step ? STEP : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
         this.wading = moving && water - p.y > (this.wading ? 0.24 : 0.3);

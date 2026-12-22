@@ -12,6 +12,7 @@ import type { BasaltCoast } from '../../world/BasaltCoast';
 import type { BeachSpots } from '../../world/Beaches';
 import { Beach } from '../beach/Beach';
 import { Basket } from '../cliff/Basket';
+import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
@@ -53,6 +54,8 @@ import { FlowerGate } from './FlowerGate';
 import { Lookout } from './Lookout';
 import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
+import type { TeaHost } from '../tea/common';
+import { TeaCraft } from '../tea/TeaCraft';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -79,6 +82,8 @@ export interface PlayHost {
   mushrooms: Mushrooms;
   /** a line said by an islander who is not to be seen (Voices) */
   whisper: PlayCtx['whisper'];
+  /** the tea hill and what working with its leaves needs */
+  tea: TeaHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** something is worn at the left ear */
@@ -118,6 +123,8 @@ export class Play {
   readonly lines: Lines; readonly basket: Basket;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
+  /** picking, roasting and brewing tea; the zither of the tea house */
+  readonly tea: TeaCraft;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
   get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open; }
@@ -181,10 +188,12 @@ export class Play {
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.guqin, this.study, this.flume];
+    this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
+    this.toys.push(this.tea = new TeaCraft(ctx, host.tea));
     if (this.lighthouse) {
       const far = new FarLamp(ctx, spots.lighthouse!);
       this.lighthouse.onHorn = () => far.heard();

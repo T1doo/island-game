@@ -45,9 +45,6 @@ from scenery_finery import build_finery  # noqa: E402
 
 build_finery(emit)
 
-from scenery_tower import build_tower  # noqa: E402
-
-build_tower(emit)
 from scenery_lighthouse import build_lighthouse  # noqa: E402
 
 build_lighthouse(emit)
