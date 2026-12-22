@@ -4,6 +4,7 @@ import type { GameAssets, WorldMeta } from '../core/Assets';
 import { hullAhead, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
+import type { FineGround } from './isles/ground';
 import { seaHeight } from './waves';
 
 interface SolidInst { shape: SolidShape; x: number; y: number; z: number; cos: number; sin: number; inv: number; sy: number }
@@ -105,6 +106,8 @@ export class World {
   readonly half: number;
   readonly cell: number;
   readonly height: Float32Array;
+  /** Parts of the ground that are known more closely: the islands off the bay. */
+  readonly fine: FineGround | null;
   readonly heightTex: THREE.DataTexture;
   readonly splatTex: THREE.DataTexture;
   readonly auxTex: THREE.DataTexture;
@@ -137,11 +140,12 @@ export class World {
     this.meta = assets.meta;
     this.n = assets.meta.n; this.size = assets.meta.size; this.half = this.size / 2;
     this.cell = this.size / (this.n - 1);
-    this.height = assets.height;
+    this.height = assets.height; this.fine = assets.fine ?? null;
     this.aux = assets.aux; this.mapSize = assets.mapSize; this.zones = assets.zones;
 
     const half = new Uint16Array(this.n * this.n);
     for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(this.height[i]);
+    for (const [k, y] of assets.waterline ?? []) half[k] = THREE.DataUtils.toHalfFloat(y);
     this.heightTex = new THREE.DataTexture(half, this.n, this.n, THREE.RedFormat, THREE.HalfFloatType);
     this.heightTex.magFilter = this.heightTex.minFilter = THREE.LinearFilter;
     this.heightTex.needsUpdate = true;
@@ -183,6 +187,8 @@ export class World {
 
   /** The island's own surface, whether or not the player is in the cave under it. */
   surfaceTerrainAt(x: number, z: number): number {
+    const square = this.fine?.squareAt(x, z);
+    if (square) return this.fine!.heightIn(square, x, z);
     const n = this.n;
     let fx = (x + this.half) / this.cell, fz = (z + this.half) / this.cell;
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;

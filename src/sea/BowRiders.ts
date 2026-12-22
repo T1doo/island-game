@@ -31,6 +31,7 @@ export interface Bow {
 
 export interface BowHost {
   boat: () => Bow | null;
+  camera: THREE.Camera;
   known: () => boolean; seen: () => void;
   sound: (what: 'splash' | 'breath' | 'chirp', x: number, y: number, z: number, strength: number) => void;
 }
@@ -46,10 +47,11 @@ interface One {
 }
 
 const CAP = 5, PULL = 8.6;
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3();
 
 /**
- * Dolphins that ride the bow wave of a fast boat in open water. Nothing announces them: fins come in from the side, they
+ * Dolphins that ride the bow wave of a fast boat in open water. Nothing announces them. The first meeting comes
+ * easily and is lively, so that nobody misses it; it counts only once leaps were in the picture. Fins come in from the side, they
  * settle in front of the stem, change places, leap together, and drop away when the boat slows down.
  */
 export class BowRiders {
@@ -68,6 +70,8 @@ export class BowRiders {
   private ox = 0; private oz = 0; private yaw = 0; private speed = 0;
   private bow: Bow | null = null;
   private seed = 1;
+  /** not met yet; leaps that were in the picture this time */
+  private first = true; private caught = 0;
 
   constructor(private world: World, foam: THREE.Texture, private host: BowHost) {
     const g = dolphin(); this.inst = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); this.inst.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aInst', this.inst);
@@ -89,30 +93,32 @@ export class BowRiders {
 
   /** Deep, open water around the boat and ahead of it. */
   private isOpen(b: Bow): boolean {
-    const floor = this.stage === 'away' ? -5.5 : -3.2, far = this.stage === 'away' ? 3.2 : 1.6;
+    const easy = this.first || this.stage !== 'away', floor = this.stage !== 'away' ? -2.8 : easy ? -3.4 : -5.5, far = easy ? 1.2 : 2.4, reach = easy ? 6 : 12;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), w = this.world;
-    for (const [f, l] of [[0, 0], [b.stem + 12, 7], [b.stem + 12, -7], [b.stem + 18 + b.speed * far * 0.5, 0], [b.stem + 22 + b.speed * far, 0]]) if (w.surfaceTerrainAt(b.x + s * f + c * l, b.z + c * f - s * l) > floor) return false;
+    for (const [f, l] of [[0, 0], [b.stem + reach, 7], [b.stem + reach, -7], [b.stem + reach + b.speed * far * 0.5, 0], [b.stem + reach + b.speed * far, 0]]) if (w.surfaceTerrainAt(b.x + s * f + c * l, b.z + c * f - s * l) > floor) return false;
     return true;
   }
 
   update(dt: number, time: number): void {
     if (dt <= 0) return;
     const b = this.host.boat();
-    if ((this.look -= dt) <= 0) { this.look = 0.4; this.open = !!b && b.speed > b.go * 0.6 && this.isOpen(b); }
+    if ((this.look -= dt) <= 0) { this.look = 0.4; this.open = !!b && b.speed > b.go * 0.4 && this.isOpen(b); }
     const light = G.uDay.value > 0.2;
     if (this.stage === 'away') {
       this.rest -= dt;
       if (this.group.visible && (this.t += dt) > 7) this.group.visible = false;                        // the last foam is gone
-      if (!b || !this.open || b.speed < b.go || !light) { this.held = Math.max(0, this.held - dt * 2); return; }
-      if ((this.held += dt) < 9 || this.rest > 0) return;
+      this.first = !this.host.known();
+      // a short turn or a wave only holds the clock up a little
+      if (!b || !this.open || b.speed < b.go * (this.first ? 0.6 : 0.85) || !light) { this.held = Math.max(0, this.held - dt * 0.4); return; }
+      if ((this.held += dt) < (this.first ? 3 : 7) || this.rest > 0) return;
       this.held = 0;
-      if (this.host.known() && Math.random() > 0.4) { this.rest = 50; return; }
+      if (!this.first && Math.random() > 0.55) { this.rest = 40; return; }
       this.come(b);
     }
     this.t += dt; this.total += dt;
-    const fast = !!b && this.open && b.speed > b.go * 0.72;
+    const fast = !!b && this.open && b.speed > b.go * 0.5;
     this.slack = fast ? 0 : this.slack + dt;
-    if (this.stage !== 'leave' && (this.slack > 1.1 || !b || this.total > 190)) this.leave();
+    if (this.stage !== 'leave' && (this.slack > 2.2 || !b || this.total > 190)) this.leave();
     if (this.stage !== 'leave' && b) {
       this.bow = b; this.speed = b.speed;
       this.yaw += wrap(b.yaw - this.yaw) * ease(3.2, dt);
@@ -121,7 +127,7 @@ export class BowRiders {
     } else {
       this.speed += (5.2 - this.speed) * ease(0.5, dt);
       this.ox += Math.sin(this.yaw) * this.speed * dt; this.oz += Math.cos(this.yaw) * this.speed * dt;
-      if (this.t > 13) { this.stage = 'away'; this.t = 0; this.rest = 150; this.mesh.count = 0; this.n = 0; return; }
+      if (this.t > 13) { this.stage = 'away'; this.t = 0; this.rest = this.first && this.host.known() ? 150 : this.first ? 4 : 100; this.mesh.count = 0; this.n = 0; return; }
     }
     for (let i = 0; i < this.n; i++) this.swim(this.pod[i], i, dt, time);
     this.mesh.instanceMatrix.needsUpdate = this.inst.needsUpdate = true;
@@ -129,11 +135,11 @@ export class BowRiders {
   }
 
   private come(b: Bow): void {
-    this.stage = 'join'; this.t = this.total = this.slack = 0; this.shows = 0; this.bow = b; this.n = b.many; this.mesh.count = this.n; this.group.visible = true;
+    this.stage = 'join'; this.t = this.total = this.slack = 0; this.shows = this.caught = 0; this.bow = b; this.n = b.many; this.mesh.count = this.n; this.group.visible = true;
     this.yaw = b.yaw; this.spray.clear(); this.marks.clear();
     const from = this.rnd() < 0.5 ? 1 : -1;
     this.pod.forEach((d, i) => {
-      Object.assign(d, { a: 34 + i * 4.5 + this.rnd() * 3, b: from * (30 + i * 3.2), va: 0, vb: 0, h: -2.6, vh: 0, sea: 0, way: 'run', t: 0, breath: 1.2 + i * 0.7, wait: 0.5 + i * 0.55, high: 0.55, twist: 0, side: from, hop: 0, pitch: 0, yaw: b.yaw, roll: 0, bend: 0, curve: 0, phase: this.rnd() * TAU, amp: 0.1, foam: 0, size: [1, 0.94, 1.05, 0.86, 0.98][i] * (b.size ?? 1) });
+      Object.assign(d, { a: (this.first ? 24 : 34) + i * (this.first ? 2.6 : 4.5) + this.rnd() * 3, b: from * (this.first ? 17 + i * 1.6 : 30 + i * 3.2), va: 0, vb: 0, h: -2.6, vh: 0, sea: 0, way: 'run', t: 0, breath: 1.2 + i * 0.7, wait: this.first ? 0.05 + i * 0.3 : 0.5 + i * 0.55, high: this.first ? 1.3 : 0.55, twist: 0, side: from, hop: 0, pitch: 0, yaw: b.yaw, roll: 0, bend: 0, curve: 0, phase: this.rnd() * TAU, amp: 0.1, foam: 0, size: [1, 0.94, 1.05, 0.86, 0.98][i] * (b.size ?? 1) });
     });
     this.settle(b);
   }
@@ -156,12 +162,11 @@ export class BowRiders {
   /** What the pod does as a whole: arriving, changing places, leaping one by one and all together. */
   private lead(dt: number, b: Bow): void {
     if (this.stage === 'join') {
-      if (this.t > 5 && this.pod.slice(0, this.n).every((d) => Math.hypot(d.a - d.ta, d.b - d.tb) < 2.5) || this.t > 15) { this.stage = 'ride'; this.t = 0; this.show = 5.5; this.solo = 9; this.place = 0; }
+      if (this.t > (this.first ? 3 : 5) && this.pod.slice(0, this.n).every((d) => Math.hypot(d.a - d.ta, d.b - d.tb) < 2.5) || this.t > (this.first ? 7 : 15)) { this.stage = 'ride'; this.t = 0; this.show = this.first ? 1.5 : 5.5; this.solo = 9; this.place = 0; }
       return;
     }
-    if (this.t > 4 && this.t - dt <= 4) this.host.seen();
     if ((this.show -= dt) <= 0) {
-      this.show = 17 + this.rnd() * 9; this.solo = 6 + this.rnd() * 3;
+      this.show = (this.first ? 9 : 17) + this.rnd() * (this.first ? 4 : 9); this.solo = (this.first ? 3.5 : 6) + this.rnd() * 3;
       const cross = this.shows++ % 3 === 1;
       for (let i = 0; i < this.n; i++) {
         const d = this.pod[i];
@@ -175,11 +180,19 @@ export class BowRiders {
       }
       this.sing(0.9);
     } else if ((this.solo -= dt) <= 0) {
-      this.solo = 1.9 + this.rnd() * 2.6;
-      const d = this.pod[b.flank && this.rnd() < 0.6 ? 3 + ((this.rnd() * 2) | 0) : (this.rnd() * this.n) | 0];      // beside a big ship the outer two are the ones seen from the wheel
-      if (d.way === 'run' && this.show > 3.5) { d.wait = 0; d.high = b.high * (0.5 + 0.45 * this.rnd()); d.twist = this.rnd() < 0.2 ? 1 : 0; }
+      this.solo = (this.first ? 0.9 : 1.9) + this.rnd() * (this.first ? 1.3 : 2.6);
+      const d = this.pod[b.flank && this.rnd() < 0.6 ? 3 + ((this.rnd() * 2) | 0) : (this.rnd() * this.n) | 0];      // the outer two are the ones seen best from behind the boat
+      if (d.way === 'run' && this.show > 2.6) { d.wait = 0; d.high = b.high * (0.5 + 0.45 * this.rnd()); d.twist = this.rnd() < 0.2 ? 1 : 0; }
     }
-    if (Math.floor(this.t / 8.5) !== Math.floor((this.t - dt) / 8.5) && this.show > 4 && this.show < 14) this.settle(b);
+    if (Math.floor(this.t / 8.5) !== Math.floor((this.t - dt) / 8.5) && this.show > 4 && this.show < (this.first ? 8 : 14)) this.settle(b);
+  }
+
+  /** They have been met only when some leaps were really in the picture. */
+  private catch(d: One): void {
+    this.point(d, V).project(this.host.camera);
+    // from the big ship they are small, and sails and rail hide some of them
+    const enough = (this.bow?.size ?? 1) > 1.25 ? 12 : 4;
+    if (V.z < 1 && Math.abs(V.x) < 0.92 && Math.abs(V.y) < 0.92 && ++this.caught === enough) this.host.seen();
   }
 
   private sing(strength: number): void { const p = this.point(this.pod[0], P); this.host.sound('chirp', p.x, p.y, p.z, strength); }
@@ -225,8 +238,8 @@ export class BowRiders {
           d.va *= 0.4; this.splash(d, time, 0.7, true);
         }
         break;
-      case 'air': beat = 0.02; d.vh -= PULL * dt;
-        if (d.h < -0.05 && d.vh < 0) { d.way = 'in'; d.t = 0; this.splash(d, time, 1, false); d.breath = 2.5 + this.rnd() * 3; d.wait = joining ? 0.9 + this.rnd() * 0.7 : 1e3; if (joining) d.high = 0.5 + 0.35 * this.rnd(); }
+      case 'air': beat = 0.02; if (d.vh > 0 && d.vh - PULL * dt <= 0) this.catch(d); d.vh -= PULL * dt;
+        if (d.h < -0.05 && d.vh < 0) { d.way = 'in'; d.t = 0; this.splash(d, time, 1, false); d.breath = 2.5 + this.rnd() * 3; d.wait = joining ? 0.9 + this.rnd() * 0.7 : 1e3; if (joining) d.high = (this.first ? 0.9 : 0.5) + 0.35 * this.rnd(); }
         break;
       case 'in': pull(-1.25, 9, 3.4);
         if (d.t > 0.15 && d.t - dt <= 0.15) this.splash(d, time, 0.75, false, true);

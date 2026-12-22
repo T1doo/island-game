@@ -16,6 +16,7 @@ import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
 import { Fireworks } from './Fireworks';
+import { Diggings } from './Diggings';
 import { Fishing } from './Fishing';
 import { Butterflies } from './Butterflies';
 import { Gomoku } from './Gomoku';
@@ -38,6 +39,7 @@ import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Peak } from './Peak';
 import { Lookout } from './Lookout';
+import { FarLamp } from './FarLamp';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -49,6 +51,8 @@ import { Synth } from './Synth';
 export interface PlayHost {
   world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
   notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; face: (yaw: number, pitch?: number, beside?: number) => void; viewHeight: () => number;
+  /** the number of the day, one more every morning and at every visit (Weather) */
+  day: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
@@ -139,8 +143,12 @@ export class Play {
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.peak) this.toys.push(this.peak);
-    if (this.lighthouse) this.toys.push(this.lighthouse);
-    this.toys.push(this.beach);
+    if (this.lighthouse) {
+      const far = new FarLamp(ctx, spots.lighthouse!);
+      this.lighthouse.onHorn = () => far.heard();
+      this.toys.push(this.lighthouse, far);
+    }
+    this.toys.push(this.beach, new Diggings(ctx, host.day));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
