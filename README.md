@@ -302,6 +302,8 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
 - 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
+- 房子（`src/villa/`）分远近画。门窗以外的纯色表面共用四种材质，颜色和光泽写在顶点里（`MaterialLibrary.mix`），所以 `materials.json` 里多一种纯色不多花绘制，多一种带贴图的才多一次。离房子边缘 45 米以外，家具换成合并好的简化版；140 米以外，墙面也合并；发光的、透明的、带图案的始终保留原来的材质，夜里窗户照样亮（`src/villa/farHouse.ts`）。门全关着时合并着画，打开任何一扇才逐扇画。
+- 地面（`src/world/Terrain.ts`）只有最近一圈是单独的网格，再远的各级都在一个 `BatchedMesh` 里，一次画完；有洞口的地块例外，它们有自己的材质。
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
 - 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
 - 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
@@ -317,7 +319,7 @@ node tools/shots/session.mjs tools/perf/census.session.mjs "fresh&nosound"     #
 node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15"   # 三角形花在哪些模型上
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
-SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
+SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；先等附近的房子载入再数；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
 PHONE=1 DIST=dist GAME_URL=http://localhost:4174/ node tools/perf/load.mjs      # 载入要多久、下载多少、贴图和模型占多少内存
 GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
