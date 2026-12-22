@@ -203,7 +203,7 @@ export class Synth {
 
   /** Two hands: the flat smack of the palms and the little hollow of air between them. */
   clap(x: number, y: number, z: number, volume = 1, dull = 0): void {
-    const a = this.at(x, y, z, 0.55 * volume, dull ? 40 : 5, dull ? 200 : 70);
+    const a = this.at(x, y, z, 2.3 * volume, dull ? 40 : 5, dull ? 200 : 70);
     if (!a) return;
     let out: AudioNode = a.out;
     if (dull) { const f = a.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = 0.5; f.connect(a.out); out = f; }
