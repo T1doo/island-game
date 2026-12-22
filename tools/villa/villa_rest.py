@@ -199,7 +199,7 @@ def shell(v):
         v.trim.box(x - 0.03, F2 + 3.12, -9.9, x + 0.03, F2 + 3.26, 3.1, 'teak', skip='D')
 
     # ------------------------------------------------------------ roof terrace
-    v.slab(-8.7, -10.7, 16.7, 3.9, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side')
+    v.slab(-8.7, -10.7, 16.7, 3.9, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(-8.5, -10.5, 16.5, -10.5, RF)
     v.balustrade(-8.5, -10.5, -8.5, 3.7, RF)
     v.balustrade(-8.5, 3.7, 16.5, 3.7, RF)
@@ -208,7 +208,7 @@ def shell(v):
     v.wall(CX0, -10, CX1, -10, RF, RF + 2.7, EXT, (S, W), lm=(0.4, 0.8), openings=[dict(at=3.9, w=2.4, sill=1.0, head=2.2, kind='glass', panes=2)])
     v.wall(CX0, -10, CX0, RUN0 + 0.6, RF, RF + 2.7, 0.3, (S, P), lm=(0.5, 0.6))
     v.wall(CX1, -10, CX1, RUN0 + 0.6, RF, RF + 2.7, 0.3, (P, S), lm=(0.6, 0.5))
-    v.slab(CX0 - 0.6, -10.6, CX1 + 0.6, RUN0 + 1.6, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side')
+    v.slab(CX0 - 0.6, -10.6, CX1 + 0.6, RUN0 + 1.6, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(CX0 + 0.1, RUN0, A1 + 0.1, RUN0, RF)                                            # the open half of the well
     # pergola over the roof bar (east end)
     for x in (8.2, 12.2, 16.1):

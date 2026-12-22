@@ -42,6 +42,7 @@ import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { TableCamera } from './dining/TableCamera';
 import { Tv } from './tv/Tv';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
@@ -131,6 +132,8 @@ export class Game {
   readonly cave: Cave;
   private caveAir!: Emitter;
   readonly dining: Dining;
+  private tableCam = new TableCamera();
+  private tableEye = new THREE.Vector3();
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
@@ -822,6 +825,8 @@ export class Game {
       if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
+    if (this.first.on) this.tableCam.reset(this.dining.meal);
+    else if (!paused && !this.play.gomoku.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
     if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
