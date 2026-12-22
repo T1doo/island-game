@@ -29,7 +29,7 @@ export function restWhenHidden(o: THREE.Object3D): void {
 }
 
 /** Tell where the camera is, right before a frame is drawn. A telescope sees smaller things. */
-export function lookFrom(camera: THREE.PerspectiveCamera): void {
+export function watchFrom(camera: THREE.PerspectiveCamera): void {
   pass.eye.setFromMatrixPosition(camera.matrixWorld);
   pass.speck = 0.0015 * Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.52);
 }

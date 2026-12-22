@@ -73,9 +73,9 @@ export class Dressing {
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
       if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => !SOFT.test(p.key)));
       const hull = this.hulls.get(asset);
-      // a sign on two posts is no wall: the camera looks past it
+      // a sign on two posts and a slide on legs are no wall: the camera looks past it
       // walls marked -cut open up in front of the player by themselves: the camera may stay outside those
-      if (hull) this.world.addHull(asset, hull, x, y, z, yaw, scale, hull.radius * scale > 1 && asset !== 'noticeBoard' && !parts.some((p) => p.key.endsWith('-cut')));
+      if (hull) this.world.addHull(asset, hull, x, y, z, yaw, scale, hull.radius * scale > 1 && asset !== 'noticeBoard' && asset !== 'waterSlide' && !parts.some((p) => p.key.endsWith('-cut')));
     } else if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
     else if (o.solid) {
       const key = `${asset}:${o.solid}:${o.kinds ?? ''}`;

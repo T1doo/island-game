@@ -40,3 +40,43 @@ export class Hearts {
     }
   }
 }
+
+/** Water flung off by a dog that shakes itself. */
+export class Drops {
+  readonly group = new THREE.Group();
+  private list: { s: THREE.Sprite; age: number; long: number; v: THREE.Vector3; size: number }[] = [];
+
+  constructor(n = 36) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d')!, f = g.createRadialGradient(13, 11, 1, 16, 16, 13);
+    f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.45, 'rgba(214,238,250,.85)'); f.addColorStop(0.85, 'rgba(150,200,226,.7)'); f.addColorStop(1, 'rgba(150,200,226,0)');
+    g.fillStyle = f; g.beginPath(); g.arc(16, 16, 13, 0, Math.PI * 2); g.fill();
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    for (let i = 0; i < n; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false }));
+      s.visible = false; s.scale.setScalar(0.001); this.group.add(s);
+      this.list.push({ s, age: 1, long: 1, v: new THREE.Vector3(), size: 1 });
+    }
+  }
+
+  /** `n` drops off a body at a point that lies along `yaw`. */
+  fling(x: number, y: number, z: number, yaw: number, n: number): void {
+    for (const d of this.list) {
+      if (n <= 0) break;
+      if (d.age < d.long) continue;
+      n--;
+      const along = (Math.random() - 0.5) * 0.5, side = Math.random() < 0.5 ? -1 : 1, out = 0.8 + Math.random() * 1.3, sx = Math.cos(yaw) * side, sz = -Math.sin(yaw) * side;
+      d.age = 0; d.long = 0.35 + Math.random() * 0.25; d.size = 0.012 + Math.random() * 0.018;
+      d.s.position.set(x + Math.sin(yaw) * along + sx * 0.1, y + Math.random() * 0.12, z + Math.cos(yaw) * along + sz * 0.1);
+      d.v.set(sx * out + Math.sin(yaw) * along, 0.7 + Math.random() * 1.3, sz * out + Math.cos(yaw) * along);
+    }
+  }
+
+  update(dt: number): void {
+    for (const d of this.list) {
+      if (d.age >= d.long) { d.s.visible = false; continue; }
+      d.age += dt; d.v.y -= 7 * dt; d.s.position.addScaledVector(d.v, dt); d.s.visible = true; d.s.scale.setScalar(d.size);
+      (d.s.material as THREE.SpriteMaterial).opacity = Math.min(1, (d.long - d.age) * 8);
+    }
+  }
+}

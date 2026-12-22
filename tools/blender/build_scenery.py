@@ -5,7 +5,7 @@ the surfing gear of scenery_surf.py as public/models/surf.glb,
 the climbing cliff and the beach furniture of shore_*.py as public/models/shore.glb,
 the house-building kit of scenery_build.py as public/models/build.glb,
 what the islanders wear and carry (scenery_npc.py) as public/models/npc.glb,
-and the plants of the western rainforest (forest_plants.py) as public/models/forest.glb.
+and the plants of the western rainforest (forest_plants.py) and the things at its lake (forest_lake.py) as public/models/forest.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
 Object naming: <asset>__<kind>__lod0, kinds are listed in scenery_beach.py. Placement is in src/world/Dressing.ts.
@@ -91,6 +91,9 @@ from forest_plants import build_forest  # noqa: E402
 
 N_NPC = len(OBJECTS)
 build_forest(emit)
+from forest_lake import build_lake  # noqa: E402
+
+build_lake(emit)
 FOREST = OBJECTS[N_NPC:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():

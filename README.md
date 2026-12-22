@@ -67,7 +67,8 @@
 岛上有 14 种动物，白天各忙各的，夜里大多睡觉。走近了按 `E` 互动，手机上点「互动」。第一次真正看清一种动物时会有提示，它会叫一声、冒出小爱心，记在浏览器里。
 
 - **伙伴**：红色金刚鹦鹉、小柴和小猫从一开始就跟着玩家，在手册的“背包 · 伙伴”里可以分别打开或关掉。它们跟着玩家去所有地方：
-  - 走路、上楼梯、过木板路、进屋和进山洞：直路走不通时就踩着玩家的脚印走
+  - 走路、上楼梯、过木板路、进屋和进山洞：平时在玩家前后左右随意跑；路窄（栈道、吊桥、楼梯）时排成一队跟在身后，不踩出边缘，玩家往回走就在前面带路；直路走不通时踩着玩家的脚印走
+  - 停下来时自己找事做：小柴摇尾巴、挠痒、歪头、握手、追尾巴、打滚，小猫洗脸、舔毛、踩奶、扑跳、伸懒腰，两个都会在附近闲逛，久了趴下睡觉；小柴上岸后会抖水
   - 飞行和滑翔：小柴和小猫各背一个迷你喷气背包，在旁边一起飞，鹦鹉自己飞
   - 游泳：小柴刨水，小猫怕水，坐在小黄鸭游泳圈里；玩家潜下去时它们在水面等，鹦鹉在头顶盘旋
   - 开车、直升机、快艇、小木船、小帆船和热气球：跳上来坐在旁边
@@ -76,7 +77,7 @@
 - **山羊**在风之崖和山上，**小猪一家**在林间空地和雨林，**鸡**在风车门前的空地和渔村，**火烈鸟**在西边的浅滩，另外还有**兔子、陆龟、楔齿蜥**
 - 包里有香蕉或椰子时，山羊、猪、鸡会围过来讨吃的。跑得太快会吓跑胆小的
 
-代码在 `src/fauna/`：`table.ts` 是种类、习性和住处，`motion.ts`、`birds.ts` 用代码算每一步的动作，`Kind.ts` 把同一种动物合成一次绘制，`Parrots.ts` 管鹦鹉，`Pals.ts` 管跟着玩家的小柴和小猫，`gear.ts` 是它们的项圈、喷气背包和游泳圈，`yards.ts` 在小动物的家周围踩出短草和泥地（加新的家时自动生效），`seats.ts` 是它们在每种车船上坐的位置（加一种车船时要补一行）。加一种动物要在 `tools/fauna/animals.py`、`species.ts` 和 `table.ts` 里各加一项。
+代码在 `src/fauna/`：`table.ts` 是种类、习性和住处，`motion.ts`、`birds.ts` 用代码算每一步的动作，`Kind.ts` 把同一种动物合成一次绘制，`Parrots.ts` 管鹦鹉，`Pals.ts` 管跟着玩家的小柴和小猫，`acts.ts` 是狗和猫的待机动作（`/tools/fauna/preview.html?cells=dog,act=scratch,t=1.5` 可以单独看），`gear.ts` 是它们的项圈、喷气背包和游泳圈，`yards.ts` 在小动物的家周围踩出短草和泥地（加新的家时自动生效），`seats.ts` 是它们在每种车船上坐的位置（加一种车船时要补一行）。加一种动物要在 `tools/fauna/animals.py`、`species.ts` 和 `table.ts` 里各加一项。
 
 ## 别墅
 
@@ -106,6 +107,8 @@
 - 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
 
 餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
+
+冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
 
 
@@ -135,10 +138,11 @@
 山体里的洞穴，七个洞口：半山腰的大洞口、北面海滩的潮音洞、东坡、松林、山涧、峰顶的天井，还有一个藏着没在地图上标。洞里有路牌、火把和四架梯子，进洞后有一只萤火虫跟着照路。
 
 - 路线、房间、水面、水晶和路牌都写在 `src/cave/plan.ts`；洞的形状是一个距离场（`field.ts`），烘焙和游戏里的碰撞、镜头用的是同一份。
-- 改了路线、形状或灯光后要重新烘焙，约 15 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
+- 改了路线、形状或灯光后要重新烘焙，约 35 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
   `ASSET_TOOLS=<目录> node --experimental-strip-types tools/cave/bake.mjs`
 - 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
 - 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
+- 钟乳石、石柱、石幔、流石、水池、碎石、树根：每条洞道的特色和密度写在 `plan.ts` 的 `dress`，模型在 `forms.ts`，编号和哪些会挡人在 `formtable.ts`，摆放由烘焙决定（会避开走道、梯子、火把、路牌和 `clear` 里的宝箱位置；挡路会报警）。洞道两侧的壁龛是 `bays`，岩画在 `murals.ts`。往洞里放新东西时，把位置加进 `clear` 再烘焙一次。
 - 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
 
 ## 岛上的居民
@@ -223,6 +227,14 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 - 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
+- 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
+- 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
+- 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
+- 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
+- 手机上超过 512 的贴图载入时自动减半（`src/core/phoneTextures.ts`），不用另做一套。
+- 手机切到后台时系统可能收走显存。画面自己会恢复；自己写进显存的东西（算出来的贴图、包过一层的 `shadowMap`）要用 `whenRestored(...)`（`src/render/lost.ts`）登记怎么重做。
+
+每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。下载不超过 90 MB（音乐除外），手机上贴图共 350 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
 
 测量工具（开着 `npm run dev`，没有显卡也能用）：
 
@@ -231,6 +243,8 @@ node tools/shots/session.mjs tools/perf/census.session.mjs "fresh&nosound"     #
 node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15"   # 三角形花在哪些模型上
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
+SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
+PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```
 
