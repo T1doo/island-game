@@ -425,25 +425,25 @@ def zither_table(k):
     rows_t, rows_b = [], []
     for i in range(n + 1):
         u = i / n
-        x, w = 0.6 - 1.2 * u, half(u)
+        x, w = 1.2 * u - 0.6, half(u)
         rows_t.append([(x, y, -w), (x, y + 0.03, -w * 0.96), (x, y + 0.048, -w * 0.5), (x, y + 0.052, 0), (x, y + 0.048, w * 0.5), (x, y + 0.03, w * 0.96), (x, y, w)])
         rows_b.append([(x, y, w), (x, y - 0.002, 0), (x, y, -w)])
-    k.strip(rows_t[::-1], 'lacquer')
-    k.strip(rows_b[::-1], 'lacquer')
+    k.strip(rows_t, 'lacquer')
+    k.strip(rows_b, 'lacquer')
     for r in (rows_t[0], rows_t[-1]):
         k.quad(r[0], r[2], r[4], r[6], 'lacquer'); k.quad(r[6], r[4], r[2], r[0], 'lacquer')
-    k.box(0.5, y + 0.045, -0.085, 0.515, y + 0.064, 0.085, W, r=0.003, seg=1)
-    k.box(-0.6, y + 0.03, -0.055, -0.585, y + 0.056, 0.055, W, r=0.003, seg=1)
+    k.box(-0.515, y + 0.045, -0.085, -0.5, y + 0.064, 0.085, W, r=0.003, seg=1)
+    k.box(0.585, y + 0.03, -0.055, 0.6, y + 0.056, 0.055, W, r=0.003, seg=1)
     for i in range(7):
         z = -0.063 + i * 0.021
-        k.tube([(0.507, y + 0.066, z), (-0.592, y + 0.057, z * 0.72)], 0.0011, 'linen_white', seg=4)
+        k.tube([(-0.507, y + 0.066, z), (0.592, y + 0.057, z * 0.72)], 0.0011, 'linen_white', seg=4)
     for i, u in enumerate((0.125, 0.167, 0.2, 0.25, 0.333, 0.4, 0.5, 0.6, 0.667, 0.75, 0.8, 0.833, 0.875)):        # the thirteen studs
-        x = 0.507 - 1.099 * u
+        x = 1.099 * u - 0.507
         k.cyl(x, y + 0.036, 0.084 - 0.02 * u, 0.0045 if i != 6 else 0.0065, 0.004, 'ceramic', seg=8)
-    for x in (0.38, -0.3):
+    for x in (-0.38, 0.3):
         k.box(x - 0.02, h, -0.05, x + 0.02, y, 0.05, 'indigo', r=0.006, seg=1)
-    k.tube([(0.5, y - 0.005, 0.08), (0.5, h - 0.02, 0.185), (0.5, h - 0.12, 0.19)], 0.004, 'tassel_red', seg=5)
-    k.lathe([(0.004, 0), (0.014, 0.02), (0.012, 0.09), (0.004, 0.095)], 'tassel_red', x=0.5, y=h - 0.21, z=0.19, seg=8)
+    k.tube([(-0.5, y - 0.005, 0.08), (-0.5, h - 0.02, 0.185), (-0.5, h - 0.12, 0.19)], 0.004, 'tassel_red', seg=5)
+    k.lathe([(0.004, 0), (0.014, 0.02), (0.012, 0.09), (0.004, 0.095)], 'tassel_red', x=-0.5, y=h - 0.21, z=0.19, seg=8)
     k.col(-0.68, 0, -0.18, 0.68, h, 0.18)
 
 

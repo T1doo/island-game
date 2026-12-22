@@ -262,7 +262,7 @@ export class Brewing {
     this.kind = null; this.act = null; this.stood = -1; this.poured = this.drunk = false; this.round = 0;
   }
 
-  update(dt: number, _time: number): void {
+  update(dt: number): void {
     const { play } = this.c, pl = play.player, cam = play.camera.position, was = this.seated;
     const far = Math.hypot(cam.x - this.host.x, cam.z - this.host.z) > 16 || Math.abs(cam.y - this.host.y) > 6;
     this.at.visible = !far;

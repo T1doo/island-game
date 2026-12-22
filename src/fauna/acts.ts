@@ -40,6 +40,8 @@ export class Extra {
   y = 0; pitch = 0; yaw = 0; roll = 0;
   chestP = 0; chestY = 0; chestR = 0; neckP = 0; neckY = 0; neckR = 0; headP = 0; headY = 0; headR = 0;
   jaw = 0; ears = 0; tailUp = 0; tailSide = 0; tailLag = 0;
+  /** the last of the tail alone, up */
+  tip = 0;
   /** rolled over onto its back, radians */
   over = 0;
   /** how much of its own looking about is left out */
@@ -49,12 +51,25 @@ export class Extra {
 
   clear(): void {
     this.y = this.pitch = this.yaw = this.roll = this.chestP = this.chestY = this.chestR = this.neckP = this.neckY = this.neckR = this.headP = this.headY = this.headR = 0;
-    this.jaw = this.ears = this.tailUp = this.tailSide = this.tailLag = this.over = this.busy = 0;
+    this.jaw = this.ears = this.tailUp = this.tailSide = this.tailLag = this.tip = this.over = this.busy = 0;
     for (const f of this.feet) { f.w = f.x = f.y = f.z = f.toe = f.curl = 0; f.to = 'ground'; }
   }
 
   private foot(i: number, to: 'ground' | 'head' | 'chest' | 'air', w: number, x: number, y: number, z: number, toe = 0, curl = 0): void {
     const f = this.feet[i]; f.to = to; f.w = w; f.x = x; f.y = y; f.z = z; f.toe = toe; f.curl = curl;
+  }
+
+  /**
+   * In time with a dance, `b` beats into it. A dog bounces, sways and puts its front paws down by turns; a cat only lifts the
+   * tip of its tail and lets it drop on every beat.
+   */
+  groove(b: number, e: number, cat: boolean, going: number): void {
+    const up = Math.abs(Math.sin(b * Math.PI)), side = Math.cos(b * Math.PI);
+    if (cat) { this.tip += 0.95 * up * e; this.ears += 0.16 * (1 - up) * e; return; }
+    const s = e * (1 - 0.7 * going);
+    this.y += 0.13 * up * s - 0.05 * (1 - up) * s; this.pitch -= 0.07 * up * s; this.roll += 0.09 * side * s; this.yaw += 0.10 * side * s; this.chestY -= 0.20 * side * s;
+    this.neckP -= 0.16 * up * s; this.headP += 0.20 * (1 - up) * s; this.headR += 0.20 * side * s; this.jaw += 0.26 * e; this.tailSide += 0.75 * side * e; this.tailLag = 0.5; this.tailUp += 0.25 * e; this.ears += 0.3 * (1 - up) * s; this.busy = Math.max(this.busy, 0.5 * s);
+    const w = Math.floor(b) % 2 === 0 ? 1 : 3; if (going < 0.5) this.foot(w, 'ground', Math.min(1, up * 3) * s, 0, 0.42 * up, 0.12 * up, -0.4 * up, 0.6 * up);
   }
 
   /** `t` seconds into the act, with weight `e`; `s` 1 for the left side, -1 for the right. */

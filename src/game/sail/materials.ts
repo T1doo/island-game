@@ -4,6 +4,7 @@ import type { PropPart } from '../../core/Assets';
 import { halved } from '../../core/phoneTextures';
 import { G } from '../../render/globals';
 import { joinShadows } from '../../render/joinShadows';
+import { mistOnly } from '../../render/mist';
 import { pass } from '../../render/passes';
 
 /**
@@ -128,7 +129,7 @@ export class SailMaterials {
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uLamp;');
       };
       mat.customProgramCacheKey = () => 'sail-glow';
-      return mat;
+      return kind === 'pane' ? mat : mistOnly(mat, 'sail', 0.12);
     }
     const look = LOOKS[kind] ?? LOOKS.paint;
     const grain = look.tex ? TEX[look.tex] : null;

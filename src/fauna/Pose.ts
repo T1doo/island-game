@@ -32,6 +32,8 @@ export class Pose {
   readonly wq: THREE.Quaternion[]; readonly wp: THREE.Vector3[]; readonly ws: Float64Array;
   /** where the animal stands in the world */
   readonly place = new THREE.Vector3(); readonly turn = new THREE.Quaternion(); scale = 1;
+  /** how far the eyes are shut, 0..1 */
+  shut = 0;
 
   constructor(readonly skel: Skeleton) {
     const list = <T>(f: () => T): T[] => Array.from({ length: skel.n }, f);
