@@ -237,7 +237,7 @@ export class Sites {
       const s = VILLAS.find((v) => v.id === 'spring')!, y = s.pad + s.floor - 0.45, yaw = s.rot * Math.PI / 2;
       const put = (asset: string, lx: number, lz: number, turn: number, o: PlaceOptions = {}) => { const [x, z] = toWorld(s, lx, lz); this.put(asset, x, z, yaw + turn, o, 0); };
       for (const [lx, lz, k, red] of [[7.2, -7.7, 0.7, 1], [8.1, -7.9, 0.55, 0], [8.8, -5.6, 0.6, 0], [1.0, 5.9, 0.5, 1], [8.9, 5.9, 0.6, 1], [5.4, -7.8, 0.5, 0]] as const) put(red ? 'azaleaRed' : 'azaleaPink', lx, lz, lx * 5, { y: y - 0.04, scale: k, far: 120 });
-      for (const [lx, lz, k, kind] of [[6.2, -7.8, 0.5, 'bambooB'], [9.0, -6.8, 0.55, 'bambooA'], [-10.0, -7.9, 0.5, 'bambooB'], [-10.1, 5.6, 0.45, 'bambooB']] as const) put(kind, lx, lz, lx * 3, { y: y - 0.05, scale: k, solid: 'post', far: 220 });
+      for (const [lx, lz, k, kind] of [[6.2, -7.8, 0.5, 'bambooB'], [9.0, -6.8, 0.55, 'bambooA'], [-10.3, -8.3, 0.36, 'bambooB'], [-10.1, 5.6, 0.45, 'bambooB']] as const) put(kind, lx, lz, lx * 3, { y: y - 0.05, scale: k, solid: 'post', far: 220 });
       for (const [lx, lz, turn, k, kind] of [[11.6, 1.2, 1.2, 1.15, 'cliffPine'], [11.9, -4.4, 1.7, 1.1, 'cliffPine'], [11.4, 6.2, 0.7, 1.2, 'cliffPine'], [6.6, -11.2, 2.6, 1.05, 'rockPine'], [0.2, -11.4, 3.4, 0.9, 'rockPine'], [1.6, 9.6, 0.2, 1.1, 'cliffPine'], [7.4, 9.2, 0.5, 0.95, 'rockPine']] as const) {
         const [x, z] = toWorld(s, lx, lz);
         this.put(kind, x, z, yaw + turn, { y: w.terrainAt(x, z) - 0.15, scale: k, solid: 'post', far: 420 }, 1.6);
