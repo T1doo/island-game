@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AudioSystem } from '../../audio';
-import type { GameAssets } from '../../core/Assets';
+import type { GameAssets, PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { dressMaterial, type DressMaterial } from '../../world/dressMaterials';
@@ -54,6 +54,8 @@ export class Models {
 
   constructor(private assets: GameAssets) {}
 
+  parts(name: string): PropPart[] { return this.assets.props.get(name) ?? []; }
+
   has(name: string): boolean { return this.assets.props.has(name); }
 
   /** `tint` colours the painted and cloth parts; with `all` it colours every part (a fish of another species). */
@@ -97,6 +99,7 @@ export class Models {
       im.castShadow = dm.shadow; im.receiveShadow = true;
       if (dm.depth) im.customDepthMaterial = dm.depth;
       im.frustumCulled = false;
+      im.userData.key = part.key; im.userData.tinted = dm.tinted;
       out.push(im);
     }
     return out;

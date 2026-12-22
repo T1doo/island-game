@@ -65,6 +65,8 @@ const REWRITE: [RegExp, string][] = [
   [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
   [/移动鼠标瞄准 · 空格 开炮 · 按 E 离开火炮/g, '滑动屏幕瞄准 · 点「开炮」 · 点互动键离开火炮'],
   [/W 拉帆前进 · S 减速倒退 · A D 转舵 · Shift 压舷加速 · 按 E 下船/g, '摇杆前推拉帆 · 后拉减速倒退 · 左右转舵 · 点「压舷」加速 · 点互动键下船'],
+  [/：按 F 或鼠标左键放下.*$/g, '：滑动屏幕对准位置，点「放置」'], [/拆除：对准后按 F 或鼠标左键.*$/g, '拆除：滑动屏幕对准，点「拆掉」 · 「返回」继续放置'], [/正在盖… · Z 停下并撤销/g, '正在盖… · 点「撤销」停下'],
+  [/在哪里都能按 K 盖房子/g, '在哪里都能点「动作」里的「盖房子」'],
   [/朝镜头看的方向游 · A D 转弯 · Shift 加速 · S 慢下来 · 按 E 松手/g, '滑屏定方向 · 摇杆转弯、后拉减速 · 「快游」加速'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/空格 摇铃/g, '点「摇铃」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
@@ -174,10 +176,11 @@ export class TouchControls {
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
     this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' || ride() === 'sail' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
-    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');
+    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' && ride() !== 'build' }, 'c');
     for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB'], ['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
@@ -185,8 +188,8 @@ export class TouchControls {
     else window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
   }
 
-  /** Add a button to the outer ring of the cluster. See `TouchButtonSpec`. */
-  addButton(spec: TouchButtonSpec): void { this.add(spec, 'extra'); }
+  /** Add a button to the outer ring of the cluster, or to the big place of the interact button (`b`, for when that one is hidden). See `TouchButtonSpec`. */
+  addButton(spec: TouchButtonSpec, slot: 'extra' | 'b' = 'extra'): void { this.add(spec, slot); }
 
   /** Add an entry to the 动作 (emote) list: choosing it presses `code` once. */
   addAction(label: string, code: string): void {
