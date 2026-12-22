@@ -14,7 +14,7 @@ export interface FirstPersonWorld {
 }
 
 /** Things that carry the player and turn with them aboard: the view turns along. (The ship does that by itself, see CameraRig.carry; in the balloon, at a gun and on an animal the body follows the view instead.) */
-const TURNS_WITH = new Set(['vehicle', 'boat', 'sail', 'glide']);
+const TURNS_WITH = new Set(['vehicle', 'boat', 'sail', 'glide', 'surf']);
 /** How much of its pitching and rolling reaches the eyes. */
 const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
@@ -74,6 +74,9 @@ export class FirstPerson {
   onToggle: (on: boolean) => void = () => {};
   /** Set by the game: what carries the player ('vehicle', 'boat', 'surf'…), '' on their own feet. */
   ride = '';
+  /** Set by the game: 'ball' while a football is at the feet, 'shoot' while a shot is being aimed. The eyes go along once, when it begins. */
+  task: '' | 'ball' | 'shoot' = '';
+  private wasTask = '';
 
   private wheel = 0;
   private wheelAt = 0;
@@ -86,6 +89,7 @@ export class FirstPerson {
   private rise = 0;                           // the body's height as the eyes follow it over steps
   private riseSet = false;
   private tilt = new THREE.Quaternion();
+  private spun = false;
   private back = 0;                           // how far the eyes keep back from a rock face
   private posture = 0;
   private blend = 1;                          // 0 at the moment of switching, 1 when the new view has settled
@@ -139,6 +143,7 @@ export class FirstPerson {
       if (Math.abs(wrap(p.yaw - this.faced)) > 0.35) this.turnTo(p.yaw + Math.PI, null);        // something had the body face it (a chest, the bar): look there too
     } else if (!this.carried && (p.state === 'wall' || p.state === 'tree')) rig.yaw += turned * 0.85;          // round a trunk, along a cliff that curves
     if (p.anim !== this.wasAnim) { this.wasAnim = p.anim; const at = LOOK_AT[p.anim]; if (at !== undefined) this.turnTo(null, at, 4); }
+    if (this.task !== this.wasTask) { this.wasTask = this.task; if (this.task) this.turnTo(null, this.task === 'ball' ? 0.5 : 0.1, 5); }
     this.wasState = p.state; this.wasPose = pose; this.bodyYaw = p.yaw;
 
     if (input) {
@@ -173,7 +178,7 @@ export class FirstPerson {
       if (this.ride === 'balloon' || this.ride === 'basket' || pose === 'idle' || pose === 'wave' || pose === 'dance' || pose === 'cheer') return;
       const known = pose in POSE_PITCH;
       if (was === 'pose' && !known) return;             // one movement of the same activity after another
-      if (was === 'pose' && /^(fish|steer|chair)/.test(pose) && /^(fish|steer|chair)/.test(this.wasPose)) return;
+      if (was === 'pose' && (/^(fish|steer)/.test(pose) && /^(fish|steer)/.test(this.wasPose) || /^chair/.test(pose) && /^chair./.test(this.wasPose))) return;
       this.turnTo(ahead, this.ride === 'boat' ? 0.3 : POSE_PITCH[pose] ?? null, 4.5);
     } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.28), 3.5);       // up the rock, not into it
     else if (p.state === 'tree') this.turnTo(ahead, Math.min(this.rig.pitch, -0.4), 4);
@@ -246,7 +251,9 @@ export class FirstPerson {
   /** Instead of the camera rig: put the camera at the eyes. After everything that carries the player has moved. */
   view(dt: number, time: number): void {
     const p = this.player, c = p.character, root = c.root, cam = this.camera, rig = this.rig;
-    if (this.carried && p.state === this.wasState) { rig.yaw += wrap(p.yaw - this.bodyYaw); this.bodyYaw = p.yaw; }       // within the same frame, or the dashboard shakes
+    if (p.anim === 'surfAir') this.spun = true;                         // a spin off the lip is for the board, not for the eyes
+    else if (this.spun) { this.spun = false; this.bodyYaw = p.yaw; this.turnTo('ahead', null, 5); }
+    else if (this.carried && p.state === this.wasState) { rig.yaw += wrap(p.yaw - this.bodyYaw); this.bodyYaw = p.yaw; }       // within the same frame, or the dashboard shakes
     root.updateWorldMatrix(true, false);
     c.neck(H);
     // steps and small bumps are taken by the knees
@@ -272,6 +279,7 @@ export class FirstPerson {
     V.set(0, c.eyes.x, -c.eyes.y).applyQuaternion(cam.quaternion);
     { const bow = 0.11 * Math.max(0, Math.sin(rig.pitch)); V.x -= Math.sin(rig.yaw) * bow; V.z -= Math.cos(rig.yaw) * bow; }      // looking down, the neck bends forward, clear of the chest
     const eye = cam.position.copy(H).add(V);
+    if (this.ride === 'surf' && p.anim !== 'paddle' && p.anim !== 'prone') { eye.x -= Math.sin(rig.yaw) * 0.1; eye.z -= Math.cos(rig.yaw) * 0.1; eye.y += 0.09; }       // side on to the way they look, the leading shoulder would be in it
     if (p.anim === 'lie') eye.set(H.x - Math.sin(p.yaw) * 0.13, H.y + 0.25, H.z - Math.cos(p.yaw) * 0.13);       // on one's back the head lies beyond the neck, propped up enough to see over the chest
     if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
       const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.19;

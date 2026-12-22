@@ -702,6 +702,7 @@ export class Game {
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
+    this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
     this.first.begin(dt, paused ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
