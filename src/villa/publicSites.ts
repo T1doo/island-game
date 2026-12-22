@@ -78,4 +78,12 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-11.1, -9, 10, 7], [1.8, -10.6, 5, -8.4], [-9.2, 6.4, -2.8, 9.8]],
     pits: [[1.6, -2.7, 9.0, 5.7, 1.9]], clear: [[-12, -10, 11, 8], [0, -14, 6, -8], [-10, 6, -2, 13]], daylight: 0.24,
   },
+  {
+    // 观星台: the observatory on the north-east shoulder: a hall with a domed room and an open deck on top, an armillary sphere in
+    // the court; steps lead down to the summit trail in the west
+    id: 'star', name: '观星台', x: 142.5, z: -281, rot: 2, pad: 100.69, floor: 0.61,
+    flat: [-9.5, -5.8, 8.9, 6.5], blend: 2.2, rounds: [[10.4, -2, 1.5, 99.7, 1.6, 0], [12.3, -2, 1.5, 98.7, 1.6, 0], [14.2, -2, 1.5, 97.7, 1.4, 0]],
+    bare: [[-9.4, -5.8, 8.8, 6.4], [8.8, -3.6, 15.2, -0.4]],
+    pits: [], clear: [[-11, -7, 11, 22], [8, -5, 16, 1], [10, 0, 19, 16]], daylight: 0.24,
+  },
 ];
