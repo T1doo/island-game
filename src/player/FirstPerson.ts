@@ -120,7 +120,6 @@ export class FirstPerson {
     if (on === this.on) return;
     this.on = this.rig.inside = on; this.live = this.dodging = false; this.wheel = 0; this.guide = null;
     if (soft) { this.blend = 0; this.from.copy(this.camera.position).sub(this.player.pos); this.fromQ.copy(this.camera.quaternion); this.fromFov = this.camera.fov; }
-    this.player.character.headless = on;
     if (on) { this.wasState = ''; this.bodyYaw = this.player.yaw; if (this.free) this.faced = this.player.yaw; }
     else { this.player.look = null; if (this.rig.dist < 3.4) this.rig.dist = 3.4; this.rig.snap(); }
   }
@@ -237,6 +236,7 @@ export class FirstPerson {
   arms(dt: number): void {
     const p = this.player, c = p.character;
     if (!this.on) return;
+    if (!this.inside && !this.switching) { this.live = false; this.steady = 0; c.unseen = false; return; }      // seen from outside: as in third person
     const upright = ((p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy) || p.anim === 'throw', posture = upright ? 1 : 0;
     this.posture += (posture - this.posture) * (1 - Math.exp(-dt * 8));
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
@@ -374,6 +374,7 @@ export class FirstPerson {
       const wl = this.world.waterAt(eye.x, eye.z, time, eye.y);
       if (p.dive > 0.5) eye.y = Math.min(eye.y, wl - 0.14); else eye.y = Math.max(eye.y, wl + 0.17);
     }
+    this.eye.copy(eye);
   }
 
   /**
@@ -434,10 +435,22 @@ export class FirstPerson {
     cam.quaternion.slerpQuaternions(this.fromQ, Q.copy(cam.quaternion), k);
     cam.fov = this.fromFov + (fov - this.fromFov) * k;
     cam.updateProjectionMatrix();
-    // the head goes and comes back while the camera is close to it
-    this.player.character.headless = this.on ? k > 0.45 : k < 0.3;
-    if (this.blend >= 1) this.player.character.headless = this.on;
   }
+
+  /**
+   * Is the picture taken from the character's own eyes? Asked once a frame, after whatever else may have moved the camera (a
+   * game, a conversation, the handbook, the way from one view to the other): it goes by where the camera is and by nothing
+   * else, so that everybody who looks from outside sees a whole person. `near`: another camera that may come to the eyes.
+   */
+  through(near: boolean): boolean {
+    const c = this.player.character, at = this.camera.position;
+    let eyes = (this.on || this.switching) && at.distanceTo(this.eye) < EYES;
+    if (!eyes && near) { c.neck(V); V.y += 0.12; eyes = at.distanceTo(V) < EYES; }
+    c.headless = eyes;
+    return this.inside = eyes;
+  }
+  private inside = false;
+  private eye = new THREE.Vector3();         // where the eyes are, whoever has the camera
 
   /** True while the camera glides between the two views. */
   get switching(): boolean { return this.blend < 1; }
@@ -447,5 +460,7 @@ const N = new THREE.Vector3(), H = new THREE.Vector3(), V = new THREE.Vector3(),
 const EYE = new THREE.Vector3(), STICK = new THREE.Vector3(), KNUCKLES = new THREE.Vector3(), BODY = new THREE.Quaternion(), INV = new THREE.Quaternion(), LOOK = new THREE.Quaternion(), BACK = new THREE.Quaternion(), TURN = new THREE.Quaternion();
 const COLLAR = new THREE.Vector3(), UP = new THREE.Vector3(), FRONT = new THREE.Vector3(), AWAY = new THREE.Vector3(), OUT = new THREE.Vector3(), SIDE = new THREE.Vector3();
 /** How far the opening of a collar reaches from the middle of the neck, and how far in front of the neck the eyes are clear of the chest. */
+/** The camera is inside the head this near to the eyes. */
+const EYES = 0.42;
 const HOLE = 0.12, CHEST = 0.26;
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();

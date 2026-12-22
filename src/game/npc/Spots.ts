@@ -3,6 +3,7 @@ import type { Dressing } from '../../world/Dressing';
 import type { Landmarks } from '../../world/Landmarks';
 import type { Route } from '../../world/Route';
 import type { Sites } from '../../world/Sites';
+import { TENTS } from '../../world/tents';
 import type { World } from '../../world/World';
 import { ringerPlace } from '../play/Instruments';
 
@@ -13,21 +14,17 @@ export interface Spot { x: number; z: number; yaw: number; seat?: number; y?: nu
 }
 
 /**
- * The islanders' own bits of the island: tents where there was no roof for them, a stool by the fire, the easel by the lagoon,
+ * The islanders' own bits of the island: a stool by the fire, the easel by the lagoon,
  * toys in the sand. Laid out before the plants, like Sites and Landmarks; then every named place in a schedule is looked up here.
  */
 export class Spots {
   readonly named = new Map<string, Spot>();
   /** where the painter's things stand, for the pictures on them */
   readonly easel = { x: -324.6, z: 238.6, yaw: 0 };
-  /** the painter's tent: on the open sand, clear of the lagoon path */
-  private readonly lagoonTent = { x: -303.4, z: 236.2, yaw: -1.2 };
   private items: { asset: string; x: number; z: number; yaw: number; tint?: number; solid?: 'low' | 'tall' | 'post' }[] = [];
 
   constructor(private world: World, private route: Route, private landmarks: Landmarks, private sites: Sites) {
     const lm = world.meta.landmarks;
-    this.put('tent', -59.8, -45.6, 0.5, 2.6, 'tall', 0xd9743a);
-    this.put('tent', this.lagoonTent.x, this.lagoonTent.z, this.lagoonTent.yaw, 2.6, 'tall', 0x7fa7c9);
     this.put('rushStool', lm.camp.x + 1.15, lm.camp.z - 2.15, 0.4, 0, 'low');
     this.put('sandToys', -28.1, 209.3, 0.5, 0);
     // the easel faces its painter, who looks past it over the lagoon
@@ -47,7 +44,7 @@ export class Spots {
   }
 
   build(dressing: Dressing): void {
-    for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, { solid: i.solid, tint: i.tint, far: i.asset === 'tent' ? 260 : 120 });
+    for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, { solid: i.solid, tint: i.tint, far: 120 });
   }
 
   /** Look up the places that belong to other parts of the island, once those are laid out. */
@@ -94,16 +91,18 @@ export class Spots {
         for (const s of S) if (Math.hypot(s.x - x, s.z - z) < Math.hypot(b.x - x, b.z - z)) b = s;
         return { x: b.x - b.dz * off, z: b.z + b.dx * off, yaw: Math.atan2(-b.dx, -b.dz) };
       };
-      named.set('trail:head', near(-55, -52, 1.7));
+      const h = this.route.plan.stations[this.route.plan.gate - 4];      // on the forecourt of the gate, out of the way
+      named.set('trail:head', { ...near(h.x, h.z, 1.3), y: h.y });
       named.set('trail:fork', { x: -27.6, z: -12.2, yaw: 0.4 });
     }
     // doors: they go in and are gone until morning
     named.set('home:hut', { x: m.camp.x - 9, z: m.camp.z - 9.2, y: w.terrainAt(m.camp.x - 9, m.camp.z - 9.2) + 0.7, yaw: Math.PI });
-    named.set('home:campTent', { x: -52 + Math.sin(-2.2) * 3.6, z: 180.5 + Math.cos(-2.2) * 3.6, yaw: -2.2 + Math.PI });
+    // the tents: over the veranda and in at the door
+    for (const t of TENTS) {
+      const s = Math.sin(t.yaw), c = Math.cos(t.yaw);
+      named.set(`home:${t.id}Tent`, { x: t.x + s * 1.9, z: t.z + c * 1.9, y: w.terrainAt(t.x, t.z) + 0.18, yaw: t.yaw + Math.PI, from: [t.x + s * 4.1, t.z + c * 4.1] });
+    }
     named.set('home:shed', { x: m.pier.x - 6.5, z: m.pier.z - 4.6, yaw: Math.PI });
-    named.set('home:trailTent', { x: -59.8 + Math.sin(0.5) * 3.4, z: -45.6 + Math.cos(0.5) * 3.4, yaw: 0.5 + Math.PI });
-    const lt = this.lagoonTent;
-    named.set('home:lagoonTent', { x: lt.x + Math.sin(lt.yaw) * 3.6, z: lt.z + Math.cos(lt.yaw) * 3.6, yaw: lt.yaw + Math.PI });
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
     { const x = m.surf.x - 38.5, z = m.surf.z + 11, yaw = Math.PI / 2 - 0.1; named.set('home:surf', { x: x + Math.sin(yaw) * 4.2, z: z + Math.cos(yaw) * 4.2, yaw: yaw + Math.PI }); }
     {

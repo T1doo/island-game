@@ -19,7 +19,7 @@ export interface GroundProbe {
 // what a placed model sounds like: soft plants are brushed through, twigs snap, rocks and logs are stood on
 export const P_GRASS = 0, P_FERN = 1, P_BUSH = 2, P_TWIG = 3, P_ROCK = 4, P_WOOD = 5;
 /** buildings with stone underfoot; every other floor that is drawn is made of boards */
-const STONE_FLOORS = new Set(['hexPavilion', 'bellTower', 'shrine', 'torii', 'stoneArch', 'dolmen', 'well']);
+const STONE_FLOORS = new Set(['stonePath', 'hexPavilion', 'bellTower', 'shrine', 'torii', 'stoneArch', 'dolmen', 'well']);
 const KINDS: [RegExp, number, number, number][] = [
   // name pattern, kind, share of the model's footprint that counts, footprint when the model is missing
   [/^(bush|flowerBush|shrub|sapling)/, P_BUSH, 0.72, 0.9],

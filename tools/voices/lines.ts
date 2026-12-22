@@ -10,6 +10,7 @@ import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
 import { STAY, THERE } from '../../src/game/npc/sitting';
 import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
+import { SKY_LINES } from '../../src/game/npc/weatherLines';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
 import { MENUS } from '../../src/game/dining/menus';
 
@@ -20,6 +21,7 @@ for (const p of CAST) for (const line of [...p.hello, ...Object.values(p.greet).
 for (const line of [...Object.values(GRILL), GRILL_NONE]) add('agui', line);
 for (const [who, f] of Object.entries(FAVOURITES)) for (const line of [...Object.values(f.lines), f.roasted]) add(who, line);
 for (const x of CHATTER) for (const l of x.lines) add(x.who[l.by], l.text);
+for (const l of Object.values(SKY_LINES).flat()) add(l.who, l.text);
 for (const x of NEWS) add(x.who, x.line);
 for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);

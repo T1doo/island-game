@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FAR_COLUMN, FAR_CURTAIN, FAR_STALAGMITE, FORM, FORM_COUNT, FORM_STRIDE, HUG } from './formtable';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { FAR_COLUMN, FAR_CURTAIN, FAR_ROCK, FAR_RUBBLE, FAR_STALAGMITE, FORM, FORM_COUNT, FORM_STRIDE } from './formtable';
 
 /**
  * What grows and lies in the passages: dripstone of every sort, pools behind rims of lime, rubble, roots.
@@ -83,19 +83,23 @@ function curtain(seed: number, rows = 9, cols = 40): THREE.BufferGeometry {
   return mergeGeometries([face(-1), back])!;
 }
 
-/** Stone that has run down a wall like wax. Its back is at z 0, it swells towards +z; the foot (y 0) spreads on the floor. */
+/**
+ * Stone that has run down a wall like wax. z 0 is the face of the wall (the shader lays it on the real one, see SKIN in formtable.ts), it
+ * swells towards +z and thins out to nothing at its edges; the foot spreads and goes on below y 0, under the floor.
+ */
 function flow(seed: number): THREE.BufferGeometry {
-  const p = seed * 2.9;
-  const rim = (x: number, v: number) => Math.max(0, 1 - Math.abs(x) ** 1.7) ** 0.9 * Math.min(1, v * 2.6);
-  return sheet(38, 32, false, 1, (t, u) => {
-    const v = 1 - t, x = 1 - u * 2;      // v: 0 at the top … 1 at the foot
-    const spread = (0.3 + 0.4 * Math.min(1, v * 2.4) ** 0.7 + 0.4 * v ** 1.6) * (1 + 0.11 * Math.sin(v * 13 + p + (x > 0 ? 2 : 0)) + 0.06 * Math.sin(v * 29 - p));
+  const p = seed * 2.9, LOW = -0.17, ease = (a: number) => { const k = Math.min(1, Math.max(0, a)); return k * k * (3 - 2 * k); };
+  const height = (t: number) => LOW + t * (1 - LOW), rim = (x: number, v: number) => ease((1 - Math.abs(x)) / 0.95) ** 1.15 * ease(v * 1.9);
+  const shape = (t: number, u: number): { at: V3; crest: number } => {
+    const y = height(t), v = Math.min(1.1, 1 - y), s = 1 - u * 2, x = Math.sign(s) * Math.abs(s) ** 0.85;      // v: 0 at the top … 1 at the foot; more points at the edges
+    const spread = (0.3 + 0.42 * Math.min(1, v * 2.4) ** 0.7 + 0.42 * Math.min(1, v) ** 1.6) * (1 + 0.08 * Math.sin(v * 13 + p + (x > 0 ? 2 : 0)) + 0.05 * Math.sin(v * 29 - p));
     // terraces, each with a rounded lip and a fringe of drips beneath it
     const st = v * 6 + 0.55 * Math.sin(x * 2.6 + p) + 0.16 * Math.sin(x * 13 + p), f = st - Math.floor(st), lip = f < 0.72 ? Math.sin((f / 0.72) * 1.5708) : Math.cos(((f - 0.72) / 0.28) * 1.5708);
     const pipes = Math.abs(Math.sin(x * 11 + p + 0.9 * Math.sin(v * 7 + p))) ** 0.7 * 0.12 + 0.05 * Math.abs(Math.sin(x * 25 + v * 5));
-    const e = rim(x, v), z = e * (0.12 + 0.36 * v ** 0.9 + 0.2 * lip * (0.35 + 0.65 * v) + pipes);
-    return [x * spread, t, z - 0.3 * (1 - e) ** 2];         // the rim goes into the rock
-  }, (t, u) => rim(1 - u * 2, 1 - t));
+    const e = rim(x, v), thick = 0.14 + 0.4 * v ** 0.9 + 0.24 * lip * (0.35 + 0.65 * v) + pipes;
+    return { at: [x * spread, y, e * thick - 0.07 * (1 - e) ** 6], crest: Math.min(1, lip * 0.72 + pipes * 1.9) };     // crest: 0 in the hollows … 1 on the lips
+  };
+  return sheet(56, 44, false, 1, (t, u) => shape(t, u).at, (t, u) => shape(t, u).crest);
 }
 
 /** Small terraces of water, each behind its own rim. Width 1 = radius of the whole; heights in y, scaled apart. */
@@ -110,26 +114,48 @@ function pool(seed: number): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
+/** Smooth noise in space, -1 … 1. */
+function lumps(x: number, y: number, z: number, seed: number): number {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = (a: number) => a * a * (3 - 2 * a), u = f(x - i), v = f(y - j), w = f(z - k);
+  const at = (a: number, b: number, c: number) => { let h = Math.imul(i + a, 374761393) ^ Math.imul(j + b, 668265263) ^ Math.imul(k + c + seed * 57, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
+  const l = (a: number, b: number, q: number) => a + (b - a) * q;
+  return l(l(l(at(0, 0, 0), at(1, 0, 0), u), l(at(0, 1, 0), at(1, 1, 0), u), v), l(l(at(0, 0, 1), at(1, 0, 1), u), l(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
+
+/**
+ * A piece of the roof that has come down: split along a few large faces, its edges knocked off and worn round, small chips out of the
+ * corners, ledges where the beds of the stone part, and a grain over it all. One skin with shared corners, so no triangle shows.
+ */
 function boulder(seed: number, detail: number): THREE.BufferGeometry {
-  const src = new THREE.IcosahedronGeometry(1, detail), p = src.getAttribute('position'), rnd = noise(seed + 90), cuts: THREE.Vector4[] = [];
-  for (let k = 0; k < 9; k++) { const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.4, rnd() - 0.5).normalize(); cuts.push(new THREE.Vector4(v.x, v.y, v.z, 0.6 + rnd() * 0.3)); }
-  const v = new THREE.Vector3(), pos: number[] = [], form: number[] = [];
+  const src = new THREE.IcosahedronGeometry(1, detail); src.deleteAttribute('normal'); src.deleteAttribute('uv');
+  const g = mergeVertices(src, 1e-4), p = g.getAttribute('position') as THREE.BufferAttribute, rnd = noise(seed + 90), form = new Float32Array(p.count * 2);
+  const cuts: THREE.Vector4[] = [], v = new THREE.Vector3(), q = new THREE.Vector3(), bed = new THREE.Vector3(rnd() - 0.5, 1.6, rnd() - 0.5).normalize(), fine = Math.min(1, detail / 6);
+  // the large faces are spread round the stone (golden angle), then shaken; the chips lie anywhere
+  for (let k = 0; k < 10; k++) { const y = 1 - (k + 0.5) / 5, a = k * 2.4 + seed; v.set(Math.cos(a) * Math.sqrt(1 - y * y) + (rnd() - 0.5) * 0.7, y + (rnd() - 0.5) * 0.5, Math.sin(a) * Math.sqrt(1 - y * y) + (rnd() - 0.5) * 0.7).normalize(); cuts.push(new THREE.Vector4(v.x, v.y, v.z, 0.56 + rnd() * 0.27)); }
+  for (let k = 0; k < 12; k++) { v.set(rnd() - 0.5, rnd() - 0.35, rnd() - 0.5).normalize(); cuts.push(new THREE.Vector4(v.x, v.y, v.z, 0.8 + rnd() * 0.14)); }
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    let k = 1;
-    for (const c of cuts) { const d = v.x * c.x + v.y * c.y + v.z * c.z; if (d > 0) k = Math.min(k, c.w / d); }       // split faces, as of broken rock
-    v.multiplyScalar(k * (1 + 0.04 * Math.sin(v.x * 9 + seed) * Math.sin(v.z * 8 + v.y * 7)));
-    pos.push(v.x, v.y * 0.72 + 0.42, v.z); form.push(0, 0.5);
+    // how far out the faces let it go; the high power is what rounds the edges between them
+    let sum = 1; for (const c of cuts) { const d = (v.x * c.x + v.y * c.y + v.z * c.z) / c.w; if (d > 0) sum += d ** 34; }
+    v.multiplyScalar(sum ** (-1 / 34));
+    q.copy(v).multiplyScalar(2.3); const wide = lumps(q.x, q.y, q.z, seed), small = lumps(q.x * 2.7, q.y * 2.7, q.z * 2.7, seed + 3), grain = lumps(q.x * 6, q.y * 6, q.z * 6, seed + 7);
+    const layer = v.dot(bed) * 5.5 + wide * 0.7 + seed, part = layer - Math.floor(layer), groove = Math.exp(-(((part - 0.5) / 0.13) ** 2)) * (0.4 + 0.6 * Math.max(0, lumps(q.x, q.y, q.z, seed + 11)));
+    v.multiplyScalar(1 + 0.05 * wide + (0.035 * small + 0.02 * grain - 0.045 * groove) * fine);
+    p.setXYZ(i, v.x, v.y * 0.76 + 0.42, v.z); form[i * 2] = 0; form[i * 2 + 1] = Math.min(1, Math.max(0, (v.y * 0.76 + 0.42 - 0.2) / 0.85));
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aForm', new THREE.Float32BufferAttribute(form, 2));
-  g.setIndex(Array.from({ length: p.count }, (_, i) => i));
+  g.setAttribute('aForm', new THREE.BufferAttribute(form, 2));
   g.computeVertexNormals();
   return g;
 }
-function rubble(): THREE.BufferGeometry {
-  const rnd = noise(5), parts: THREE.BufferGeometry[] = [];
-  for (let k = 0; k < 13; k++) { const a = rnd() * TAU, d = Math.sqrt(rnd()), s = 0.09 + rnd() * rnd() * 0.3; parts.push(boulder(k, 1).scale(s, s, s).rotateY(a * 3).translate(Math.cos(a) * d, 0.01, Math.sin(a) * d)); }
+/** What broke off with it: a few fist-sized pieces and many small ones, thicker towards the middle. */
+function rubble(near: boolean): THREE.BufferGeometry {
+  const rnd = noise(5), parts: THREE.BufferGeometry[] = [], models = [0, 1, 2, 3, 4].map((k) => [boulder(k + 11, near ? 6 : 2), boulder(k + 11, near ? 3 : 1)]);
+  const lie = new THREE.Euler(), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3();
+  for (let k = 0; k < (near ? 34 : 16); k++) {
+    const a = rnd() * TAU, d = rnd() ** 0.65, s = k < 7 ? 0.17 + rnd() * 0.17 : 0.045 + rnd() * rnd() * 0.12;
+    lie.set((rnd() - 0.5) * 0.7, rnd() * TAU, (rnd() - 0.5) * 0.7); size.set(s, s * (0.7 + rnd() * 0.5), s * (0.75 + rnd() * 0.4));
+    parts.push(models[k % 5][s > 0.13 ? 0 : 1].clone().applyMatrix4(m.compose(at.set(Math.cos(a) * d, -s * 0.12, Math.sin(a) * d), turn.setFromEuler(lie), size)));
+  }
   return mergeGeometries(parts)!;
 }
 
@@ -153,8 +179,9 @@ export function buildForms(): THREE.BufferGeometry[] {
   return [
     stalactite(1, 16, 21, 0.1), stalactite(2, 15, 21, 0.35), stalactite(3, 16, 21, -0.1), stalactite(5, 15, 20, 0.6), stalactite(4, 7, 7, 0.2), stalactite(6, 7, 7, 0.5),
     stalagmite(3), stalagmite(1), stalagmite(5), column(1), column(2), straws(1), curtain(1), curtain(2), flow(1), flow(2), pool(1), pool(2),
-    boulder(1, 2), boulder(2, 2), boulder(3, 2), rubble(), roots(1), roots(2),
+    boulder(1, 9), boulder(2, 9), boulder(3, 9), rubble(true), roots(1), roots(2),
     stalagmite(3, 8, 9), column(1, 9, 10), curtain(1, 4, 16),
+    boulder(1, 3), boulder(2, 3), boulder(3, 3), rubble(false),
   ];
 }
 
@@ -165,7 +192,7 @@ const REACH = 64;              // metres: further off the dark has them
  */
 export class Forms {
   readonly group = new THREE.Group();
-  private readonly meshes: { mesh: THREE.InstancedMesh; spike: THREE.InstancedBufferAttribute; side: THREE.InstancedBufferAttribute; tip: THREE.InstancedBufferAttribute; hug: THREE.InstancedBufferAttribute[] }[] = [];
+  private readonly meshes: { mesh: THREE.InstancedMesh; spike: THREE.InstancedBufferAttribute; side: THREE.InstancedBufferAttribute; tip: THREE.InstancedBufferAttribute; skin: THREE.InstancedBufferAttribute | null }[] = [];
   private readonly count: number;
   private readonly matrices: Float32Array;
   private readonly spheres: Float32Array;       // middle and radius of each piece
@@ -174,38 +201,41 @@ export class Forms {
   private readonly dir = new THREE.Vector3();
   private angle = 0;
 
-  private readonly hugAt: Int32Array;
+  /** for a flow of stone, which one it is: its place in the pictures of the walls (Cave.ts) */
+  private readonly skinAt: Float32Array;
 
-  constructor(private readonly data: number[], private readonly hugs: number[], material: THREE.Material, flowMaterial: THREE.Material) {
+  constructor(private readonly data: number[], leans: number[], material: THREE.Material, flowMaterial: THREE.Material) {
     const n = this.count = data.length / FORM_STRIDE;
-    this.hugAt = new Int32Array(n);
-    let flows = 0;
+    this.skinAt = new Float32Array(n);
+    let flows = 0, stones = 0;
+    const up = new THREE.Vector3(0, 1, 0), slope = new THREE.Vector3(), lie = new THREE.Quaternion();
     this.matrices = new Float32Array(n * 16); this.spheres = new Float32Array(n * 4);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), totals = new Array<number>(FORM_COUNT).fill(0);
     for (let i = 0; i < n; i++) {
       const o = i * FORM_STRIDE, hangs = data[o + 4] === 1, w = data[o + 6], h = data[o + 7], d = data[o + 8], yaw = data[o + 5];
       // hanging pieces are the standing model turned over about its x axis, then turned about the upright
-      e.set(hangs ? Math.PI : 0, yaw, 0, 'YXZ');
-      m.compose(p.set(data[o + 1], data[o + 2], data[o + 3]), q.setFromEuler(e), s.set(w, h, d)).toArray(this.matrices, i * 16);
+      q.setFromEuler(e.set(hangs ? Math.PI : 0, yaw, 0, 'YXZ'));
+      if (FORM.rock.includes(data[o]) || FORM.rubble.includes(data[o])) { q.premultiply(lie.setFromUnitVectors(up, slope.set(-leans[stones], 1, -leans[stones + 1]).normalize())); stones += 2; }
+      m.compose(p.set(data[o + 1], data[o + 2], data[o + 3]), q, s.set(w, h, d)).toArray(this.matrices, i * 16);
       this.spheres.set([p.x, p.y + (hangs ? -h : h) * 0.5, p.z, Math.hypot(h * 0.5, Math.max(w, d) * 1.15)], i * 4);
       totals[data[o]]++;
-      if (FORM.flow.includes(data[o])) this.hugAt[i] = flows++ * HUG;
+      if (FORM.flow.includes(data[o])) this.skinAt[i] = flows++;
       const far = this.plain(data[o]);
       if (far !== data[o]) totals[far]++;
     }
     buildForms().forEach((geo, k) => {
       const cap = Math.max(1, totals[k]), wall = FORM.flow.includes(k), mesh = new THREE.InstancedMesh(geo, wall ? flowMaterial : material, cap);
-      const hug = wall ? [0, 1, 2].map(() => new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)) : [];
-      hug.forEach((a, j) => geo.setAttribute(`aHug${j}`, a));
+      const skin = wall ? new THREE.InstancedBufferAttribute(new Float32Array(cap), 1) : null;
+      if (skin) { geo.setAttribute('aSkin', skin); skin.setUsage(THREE.DynamicDrawUsage); }
       const spike = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), side = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), tip = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
-      for (const a of [mesh.instanceMatrix, spike, side, tip, ...hug]) a.setUsage(THREE.DynamicDrawUsage);
+      for (const a of [mesh.instanceMatrix, spike, side, tip]) a.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aSpike', spike); geo.setAttribute('aSide', side); geo.setAttribute('aTip', tip);
       mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.count = 0;
-      this.group.add(mesh); this.meshes.push({ mesh, spike, side, tip, hug });
+      this.group.add(mesh); this.meshes.push({ mesh, spike, side, tip, skin });
     });
   }
   /** The plainer model that stands in for one further off. */
-  private plain(k: number): number { return k < 4 ? FORM.stalactiteSmall[k & 1] : k >= 6 && k <= 8 ? FAR_STALAGMITE : k === 9 || k === 10 ? FAR_COLUMN : k === 12 || k === 13 ? FAR_CURTAIN : k; }
+  private plain(k: number): number { return k < 4 ? FORM.stalactiteSmall[k & 1] : k >= 6 && k <= 8 ? FAR_STALAGMITE : k === 9 || k === 10 ? FAR_COLUMN : k === 12 || k === 13 ? FAR_CURTAIN : k >= 18 && k <= 20 ? FAR_ROCK + k - 18 : k === 21 ? FAR_RUBBLE : k; }
 
   update(camera: THREE.PerspectiveCamera): void {
     camera.getWorldDirection(this.dir);
@@ -227,11 +257,11 @@ export class Forms {
       for (let a = 0; a < 16; a++) mat[dst + a] = M[src + a];
       for (let a = 0; a < 4; a++) { m.spike.array[at * 4 + a] = D[o + 9 + a]; m.side.array[at * 4 + a] = D[o + 13 + a]; }
       m.tip.array[at] = D[o + 17];
-      for (let a = 0; a < m.hug.length; a++) for (let b = 0; b < 4; b++) m.hug[a].array[at * 4 + b] = this.hugs[this.hugAt[i] + a * 4 + b];
+      if (m.skin) m.skin.array[at] = this.skinAt[i];
     }
     this.meshes.forEach((m, k) => {
       m.mesh.count = counts[k];
-      for (const [a, size] of [[m.mesh.instanceMatrix, 16], [m.spike, 4], [m.side, 4], [m.tip, 1], ...m.hug.map((a) => [a, 4] as const)] as const) { a.clearUpdateRanges(); a.addUpdateRange(0, counts[k] * size); a.needsUpdate = counts[k] > 0; }
+      for (const [a, size] of [[m.mesh.instanceMatrix, 16], [m.spike, 4], [m.side, 4], [m.tip, 1], [m.skin, 1]] as const) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, counts[k] * size); a.needsUpdate = counts[k] > 0; }
     });
   }
 }

@@ -82,9 +82,9 @@ export class Campfire {
   }
 
   /** `day` is 1 in full daylight and 0 at night: smoke is lit by the sky, flames by themselves. */
-  update(dt: number, time: number, day: number): void {
+  update(dt: number, time: number, day: number, rain = 0): void {
     if (this.igniteAt >= 0 && time >= this.igniteAt) this.set(true);
-    const target = this.lit ? 1 : 0;
+    const target = this.lit ? 1 - 0.55 * rain : 0;      // the rain beats it down, but it does not go out
     this.level += (target - this.level) * (1 - Math.exp(-dt * (this.lit ? 0.9 : 1.6)));
     if (!this.lit && this.level < 0.004) this.level = 0;
     this.flare *= Math.exp(-dt * 3.2);

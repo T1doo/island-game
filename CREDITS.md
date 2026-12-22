@@ -92,6 +92,7 @@
 | [Bamboo Wall](https://polyhaven.com/a/bamboo_wall) | Amal Kumar | 竹墙 | CC0 |
 | [Weathered Planks](https://polyhaven.com/a/weathered_planks) | Dario Barresi, Dimitrios Savva | 木板 | CC0 |
 | [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel | 木料（栈道、桥、风车、树屋等） | CC0 |
+| [Rock Surface](https://polyhaven.com/a/rock_surface) | Amal Kumar | 登山步道的石板、台阶、牌坊（`stone_c`/`stone_n`，去色） | CC0 |
 | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel | 灰泥墙的凹凸 | CC0 |
 
 ### ambientCG 贴图（[ambientcg.com](https://ambientcg.com/)，CC0）

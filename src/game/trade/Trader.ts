@@ -24,6 +24,8 @@ export interface TraderHost extends JunkCtx {
   group: THREE.Object3D;
   notify: (text: string) => void;
   hour: () => number;
+  /** no weather to put to sea in */
+  rough: () => boolean;
   /** does time go by at all (a test or a setting may have stopped the clock) */
   flowing: () => boolean;
   merchant: () => Npc | undefined;
@@ -198,7 +200,7 @@ export class Trader {
     if (news === 'landed') this.host.notify('货郎船靠岸了，罗伯正在沙滩上摆摊');
     if (b.mode === 'away') {
       this.data.wait -= playing ? dt : 0;
-      if (this.data.wait <= 0 && h > 6.2 && h < 16.5) this.sail(false);
+      if (this.data.wait <= 0 && h > 6.2 && h < 16.5 && !this.host.rough()) this.sail(false);
       if (time - this.savedAt > 20) { this.savedAt = time; this.save(); }
     } else if (b.mode === 'here') {
       this.stayed += dt;
