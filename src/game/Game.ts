@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AudioSystem, type ShotName } from '../audio';
+import { AudioSystem, type Emitter, type ShotName } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
@@ -30,10 +30,12 @@ import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
+import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Interact } from './Interact';
+import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
@@ -100,6 +102,9 @@ export class Game {
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
+  readonly cave: Cave;
+  private caveAir!: Emitter;
+  readonly dining: Dining;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
@@ -164,6 +169,7 @@ export class Game {
 
     this.sky = new Sky(this.scene, assets.tex.noise);
     this.terrain = new Terrain(this.world, assets);
+    this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
@@ -180,7 +186,9 @@ export class Game {
     this.scene.add(scenery.group);
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
+    this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.route.fitLadders();
@@ -189,13 +197,14 @@ export class Game {
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
-    this.sea = new Sea(this.world, assets);
-    this.scene.add(this.sea.group);
 
     this.player = new Player(this.world);
+    this.sea = new Sea(this.world, assets, this.player);
+    this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
     this.player.teleport(sp.x, sp.z);
-    this.scene.add(this.player.character.root);
+    this.scene.add(this.player.character.root, this.cave.group);
+    this.cave.keep.add(this.player.character.root).add(this.sky.dome);
 
     this.rig = new CameraRig(this.camera, this.world);
     this.input = new Input(canvas);
@@ -236,23 +245,33 @@ export class Game {
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => this.north.offer(pl));
-    this.interact.providers.push((pl) => {
+    const ladders = (pl: Player) => {
       const near = this.route.ladderNear(pl);
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
-    });
+    };
+    this.interact.providers.push(ladders);
+    this.interact.deep.push(ladders);
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
     this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
-    this.interact.overlays.push((offer) => this.sea.dive.offer(this.player, this.time, offer));
+    this.interact.overlays.push((offer, hint) => {
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      this.sea.offers(offer, hint, this.time);
+    });
+    this.sea.bag = this.interact.bag;
+    this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
-      reset: () => { this.inventory.reset(); this.gear.reset(); },
+      reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
+      sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
     });
     {
@@ -272,9 +291,14 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => this.sail.clip(o, d, this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max)));
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.cave.under.clipCamera(o, d, this.sail.clip(o, d, this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max)))));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
+    // ordering and eating at the tables of the restaurant, the café and the bars
+    this.dining = new Dining(this.player, this.villas, this.scene);
+    this.dining.warmer = (o) => this.warm(o);
+    this.dining.attach(this.interact);
+    this.dining.blocked = () => this.menu.isOpen || this.atlas.isOpen;
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -288,6 +312,7 @@ export class Game {
     this.hud.onGear = () => this.menu.open();
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
     this.atlas.setRoute(this.route.plan);
+    this.atlas.setCave(this.cave.plan.paths);
     // chests: opened ones always, the others once the treasure map has been found
     this.atlas.chestSource = () => {
       const all = this.inventory.has('map');
@@ -318,6 +343,11 @@ export class Game {
     {
       const page = new SoundPage(this.audio, () => this.touch.active);
       this.menu.addTab('sound', '声音', (c) => page.build(c), { before: 'keys' });
+    }
+    {      // 回声洞: its hollow air goes with the player, the fall into the lake is heard from where it is
+      const w = this.cave.fallAt;
+      this.caveAir = this.audio.addEmitter('cave', w.x, w.y, w.z, { ref: 8, max: 60, volume: 0.75, deep: true });
+      this.audio.addEmitter('waterfall', w.x, w.y, w.z, { ref: 5, max: 46, volume: 0.55, muffle: true, deep: true });
     }
     {
       const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
@@ -351,7 +381,7 @@ export class Game {
       this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
-      this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+      this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
         world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
@@ -365,7 +395,7 @@ export class Game {
       });
       this.scene.add(this.surf.group);
       this.interact.providers.push((pl) => this.surf.offer(pl));
-      this.interact.overlays.push((offer, hint) => this.surf.overlay(offer, hint));
+      this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active) this.surf.overlay(offer, hint); });
       this.sail = new Sail({
         world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, props: assets.props, store: this.play.store,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, openMap: () => this.atlas.open(),
@@ -382,12 +412,15 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.sea.dive.onNotice = notice;
-      this.sea.dive.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.sea.rides.onNotice = notice;
+      this.sea.dive.onSound = this.sea.rides.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
+      this.dining.onSay = notice;
+      this.dining.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
@@ -579,6 +612,7 @@ export class Game {
       if (input.hit('KeyT')) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
 
+    this.cave.track(this.player.pos, this.player.state === 'ride');      // first: from here on the world answers for the cave when the player is in it
     this.interact.update(paused ? null : input, this.time, this.sky.time);
     this.gear.update(dt, paused || this.player.state === 'ride' ? null : input, this.camera);
     if (this.touch.active) {
@@ -589,7 +623,11 @@ export class Game {
     this.rig.boom = 1;
     this.sail.before(dt, this.time, paused ? null : input);        // ships move first and carry whoever is aboard
     this.player.lookPitch = this.rig.pitch;
+    this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
+    if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
+    if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
+    if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, paused ? null : input);
@@ -597,6 +635,7 @@ export class Game {
     this.sail.after(dt, this.time, paused ? null : input, this.camera, this.renderer.domElement.height);
     this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
+    this.dining.update(dt, paused ? null : input);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
@@ -632,6 +671,7 @@ export class Game {
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 
     this.sky.update(dt, this.player.pos);
+    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
     this.terrain.update(cam);
     this.ocean.update(cam);
     this.vegetation.update(this.camera, this.sky.sun);
@@ -644,16 +684,20 @@ export class Game {
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
-    this.sea.dive.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
 
+    const deepZone = this.cave.zoneName(p);
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
+    this.atlas.caveOnMini = this.cave.under.active;
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
+    this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
+      deep: this.cave.depth,
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,

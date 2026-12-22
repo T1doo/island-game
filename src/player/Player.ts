@@ -60,6 +60,8 @@ export class Player {
   lookPitch = 0;
   /** Set by the game when the air has run out: the swimmer heads for the surface whatever the keys say. */
   surfacing = false;
+  /** Held on to a sea animal: where the feet are, which way the body points, and how fast it goes. Set every frame by sea/Rides. */
+  towed: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; vx: number; vy: number; vz: number } | null = null;
   private diveVel = 0;
   /** metres per second the swimmer is rising (negative: going down) */
   swimRise = 0;
@@ -300,6 +302,18 @@ export class Player {
 
   update(dt: number, input: Input, camYaw: number, time: number): void {
     const w = this.world, p = this.pos;
+    if (this.towed && this.state === 'swim') {
+      const t = this.towed, c = this.character;
+      p.set(t.x, t.y, t.z); this.vel.set(t.vx, 0, t.vz); this.speed = Math.hypot(t.vx, t.vz); this.yaw = t.yaw;
+      // the head is a body's length ahead of the feet: it is under water when that end is
+      this.dive = Math.max(0, w.waterAt(p.x, p.z, time) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
+      this.tiltX = Math.PI / 2 - t.pitch; this.tiltZ = 0; this.lean = 0; this.offset = 0; this.anim = 'glide';
+      c.slopeFwd = 0; c.slopeSide = 0;
+      c.root.position.copy(p); c.root.rotation.set(this.tiltX, t.yaw, 0);
+      c.update(dt, 'glide', 0, 0, time);
+      return;
+    }
+    this.towed = null;
     // ---- desired direction (camera relative)
     let ix = 0, iz = 0, sprint = false, jump = false, letGo = false;
     if (!this.frozen) {
@@ -652,7 +666,7 @@ export class Player {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') {
           const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
-          this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? 'swim' : 'tread';
+          this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? (!sprint ? 'swim' : under ? 'flutter' : 'crawl') : 'tread';
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }

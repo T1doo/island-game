@@ -59,6 +59,18 @@ function settle(world: World, x: number, z: number, r: number): [number, number]
   return best;
 }
 
+/** The most level spot of the sea floor within `r` of (x, z), the chest turned towards (fx, fz). */
+function seabed(w: World, x: number, z: number, r: number, fx: number, fz: number): { x: number; z: number; yaw: number } {
+  let best = -1, bx = x, bz = z;
+  for (let k = 0; k < 40; k++) {
+    const a = k * 2.39996, d = Math.sqrt(k / 40) * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    if (w.blocked(px, pz, 0.8, w.terrainAt(px, pz))) continue;
+    const flat = w.terrainSteepAt(px, pz) - d * 0.004;
+    if (flat > best) { best = flat; bx = px; bz = pz; }
+  }
+  return { x: bx, z: bz, yaw: facing(bx, bz, fx, fz) };
+}
+
 /** Yaw that turns the front of a chest (+Z) towards a point. */
 const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 /** Yaw that turns the front of a chest downhill, the way one would walk up to it. */
@@ -116,6 +128,12 @@ const CHESTS: ChestDef[] = [
     at: (w) => { const [x, z] = settle(w, -300, -352, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   { id: 'ship', place: '远航号码头的尽头', loot: [['coin', 30]],
     at: () => ({ x: 34.7, z: 309.2, y: 1.5, yaw: 0.2 }) },
+  // on the sea floor (see src/sea): each beside something worth the dive
+  { id: 'seaTemple', place: '海神殿倒下的石柱旁', loot: [['relicPlate', 1], ['coin', 20]], at: (w) => seabed(w, -62, 393, 3, -76, 386) },
+  { id: 'seaHole', place: '蓝洞的洞底', loot: [['relicJade', 1], ['coin', 30]], at: (w) => seabed(w, -199, 388, 6, -196, 392) },
+  { id: 'seaArch', place: '海底石拱门下面', loot: [['relicCup', 1], ['coin', 30]], at: (w) => seabed(w, -39, 440, 4, -40, 460) },
+  { id: 'seaReef', place: '栈桥外的珊瑚礁里', loot: [['relicBottle', 1], ['coin', 15]], at: (w) => seabed(w, 226, 420, 12, 230, 380) },
+  { id: 'seaTrench', place: '最深的海沟里，气泡泉旁边', loot: [['relicCompass', 1], ['coin', 60]], at: (w) => seabed(w, 144, 653, 5, 140, 648) },
 ];
 
 export interface Chest {

@@ -34,6 +34,16 @@
 
 手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
+## 大船和小帆船
+
+出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
+
+- **远航号**：从舷梯走上去，甲板、船尾楼、船长室和下面的炮舱都能逛，椅子能坐，吊床和船长的床能躺，船钟能敲，侧支索能爬到桅盘上看海。走到舵轮前按 `E` 掌舵：`W` 升帆，`S` 收帆，`A D` 转舵，空格自动靠岸。松开舵轮船会自己绕岛航行，可以在甲板上随便走
+- **开炮**：走到炮后面按 `E`，移动鼠标瞄准，空格开炮，海上有五个靶子
+- **小帆船**：走到船边按 `E` 上船。`W` 拉帆，`S` 减速倒退，`A D` 转舵，`Shift` 压舷加速。穿过橙色浮标的起点门就开始绕标计时，最好成绩会记下来
+
+手机上摇杆控制帆和舵，按钮换成「靠岸」「开炮」「压舷」「下船」。代码在 `src/game/sail/`，模型用 `python tools/boats/build.py` 生成 `public/models/sail.glb`，再用 `tools/villa/pack.mjs` 压缩（生成完会打印命令）。
+
 ## 别墅
 
 月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
@@ -45,6 +55,16 @@
 - 电视：在房间里（坐在沙发上也行）按 `E` 打开，再按换台，三个频道播完一轮后关掉。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
+
+## 餐厅
+
+月牙湾东头的沙滩上有一座三层的「望潮餐厅」（出生点沿沙滩往东走约 170 米，去老栈桥的小路南边），木平台伸到海面上：
+
+- 一楼是大堂、吧台、挑高的用餐大厅、卡座、能看见里面的后厨和海上木平台的露天座；二楼是回廊雅座、酒墙、海景阳台和「听涛」「观海」两间包间；三楼是钢琴酒廊和两面露台；屋顶是露台酒吧，有烧烤台、火盆、躺椅和望远镜。
+- 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝：盘里的菜会一块块变少，杯里的饮料会慢慢见底；吃完过一会儿盘子会被收走，可以再点。
+- 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
+- 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
+
 
 
 | 按键 | 作用 |
@@ -65,6 +85,17 @@
 | H | 显示或隐藏操作说明 |
 | F3 | 帧率 |
 | N | 静音 |
+
+## 回声洞
+
+山体里的洞穴，七个洞口：半山腰的大洞口、北面海滩的潮音洞、东坡、松林、山涧、峰顶的天井，还有一个藏着没在地图上标。洞里有路牌、火把和四架梯子，进洞后有一只萤火虫跟着照路。
+
+- 路线、房间、水面、水晶和路牌都写在 `src/cave/plan.ts`；洞的形状是一个距离场（`field.ts`），烘焙和游戏里的碰撞、镜头用的是同一份。
+- 改了路线、形状或灯光后要重新烘焙，约 15 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
+  `ASSET_TOOLS=<目录> node --experimental-strip-types tools/cave/bake.mjs`
+- 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
+- 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
+- 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
 
 ## 大地图
 
@@ -217,13 +248,16 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
 python tools/villa/pack_materials.py          # 材质 → public/villa/mat/
 python tools/villa/make_art.py                # 挂画和书脊 → public/villa/mat/art*.webp
+python tools/villa/make_signs.py              # 餐厅招牌和菜单板 → public/villa/mat/art21..28.webp
 python tools/villa/build_villa.py a --bake    # 建筑、碰撞和摆放数据、光照贴图、光照探针 → public/villa/a.*（烘焙约 15 分钟；不带 --bake 只更新模型和数据）
+python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/dishes.glb（--only curry,fish 只做几道）
+node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）

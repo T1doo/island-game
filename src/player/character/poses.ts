@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACT_CUES } from './acts';
+import { standing } from './moves';
 import { surfClips } from './surfPoses';
 
 /**
@@ -320,18 +321,6 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const out: THREE.AnimationClip[] = [];
   const loop = (name: string, period: number, a: BodyPose, b: BodyPose) => out.push(rig.clip(name, [{ t: 0, pose: a }, { t: period / 2, pose: b }, { t: period, pose: a }]));
 
-  // ---- standing at ease: weight on one leg, slow breathing, a glance around now and then
-  const arm = (s: number, out = 0.15, fwd = 0.16): Limb => ({ upper: [out * s, -1, -0.03], lower: [0.06 * s, -1, fwd], end: [0.02 * s, -1, fwd + 0.12], grip: 0.32 });
-  const idleA: BodyPose = {
-    hips: { roll: 0.02, yaw: 0.03 }, spine: [0.015, -0.02, -0.02], head: [0.02, -0.02, 0.0],
-    armL: arm(1), armR: arm(-1, 0.17, 0.2),
-    legL: { upper: [0.085, -1, 0.0], lower: [0.035, -1, -0.03], end: [0.2, -0.02, 1] }, legR: { upper: [-0.07, -1, 0.045], lower: [-0.03, -1, -0.075], end: [-0.26, -0.02, 1] },
-  };
-  const idleB: BodyPose = { ...idleA, spine: [-0.012, -0.02, -0.02], head: [0.035, -0.02, 0.0], armL: arm(1, 0.165, 0.15), armR: arm(-1, 0.185, 0.19) };
-  const idleC: BodyPose = { ...idleA, spine: [0.012, 0.03, -0.015], head: [0.0, 0.2, 0.01] };
-  const idleD: BodyPose = { ...idleB, spine: [-0.012, 0.0, -0.02], head: [0.03, 0.06, 0.0] };
-  out.push(rig.clip('idle', [idleA, idleB, idleA, idleB, idleC, idleD, idleA, idleB, idleA].map((pose, i) => ({ t: i * 1.9, pose }))));
-
   // ---- climbing: every hand and foot stays on its hold while the body rises past it, then reaches for the next one.
   // One limb moves at a time (right hand, left foot, left hand, right foot), so wherever the climber stops is a real climbing pose.
   // The surface is `wall` metres in front of the feet origin (the game holds the character 0.2 m off rock and trunks).
@@ -573,7 +562,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     ...rig.stance({ y: 0.2, z: -0.16, pitch: 0.1 }, { z: 0.12 }, { z: 0.12 }), spine: [0.35, 0, 0], head: [-0.1, 0, 0],
     armL: { upper: [0.4, -0.8, -0.3], lower: [0.1, -0.95, -0.2], end: [0.4, -0.5, -0.75], grip: 0 }, armR: { upper: [-0.4, -0.8, -0.3], lower: [-0.1, -0.95, -0.2], end: [-0.4, -0.5, -0.75], grip: 0 },
   };
-  const stand: BodyPose = { ...idleA };
+  const stand = standing(rig, -1, 0);
   const sitUpright: BodyPose = { ...sitA, hips: { y: 0.105, pitch: -0.12 }, spine: [0.42, 0, 0], armL: { upper: [0.3, -0.75, 0.55], lower: [0.1, -0.3, 0.95], grip: 0.2 }, armR: { upper: [-0.3, -0.75, 0.55], lower: [-0.1, -0.3, 0.95], grip: 0.2 } };
   const propped: BodyPose = {
     ...lieA, hips: { y: 0.1, pitch: -0.95 }, spine: [0.25, 0, 0], head: [0.3, 0, 0],
@@ -691,9 +680,57 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     [2.24, turned(tuck, Q4)], [2.38, turned(tuck, 2 * Q4)], [2.52, turned(tuck, 3 * Q4)], [2.66, tuck], [2.85, star], [3.3, starB], [3.7, star], [4.0, swing(1)]] as [number, BodyPose][])
     .map(([t, pose]) => ({ t, pose })), { flow: true }));
 
+
+  // ---- eating and drinking at a table. The body sits as in the library's chair clip (hips 0.54 m up and a third of
+  // a metre behind the feet), the table top is about 0.73 m above the feet and starts just in front of them, the plate
+  // lies 0.2 m in from its edge and the glass stands to the right of the plate (see TABLE below).
+  {
+    const sit: Hips = { y: 0.54, z: -0.323, pitch: 0.06 };
+    const legs = rig.stance(sit, { x: 0.1, z: 0.12 }, { x: -0.1, z: 0.12 });
+    type Arm = { at: V3; bend: V3; end: V3; palm: V3; grip: number };
+    const T = TABLE.top, PZ = TABLE.plate, GX = TABLE.glass[0], GZ = TABLE.glass[1];
+    const restL: Arm = { at: [0.2, T + 0.055, 0.1], bend: [0.7, -0.6, -0.4], end: [-0.25, -0.05, 1], palm: [0, -1, 0], grip: 0.25 };
+    const restR: Arm = { at: [-0.2, T + 0.055, 0.1], bend: [-0.7, -0.6, -0.4], end: [0.25, -0.05, 1], palm: [0, -1, 0], grip: 0.25 };
+    const make = (b: { lean?: number; nod?: number; turn?: number; L?: Arm; R?: Arm }): BodyPose => {
+      const L = b.L ?? restL, R = b.R ?? restR;
+      const pose: BodyPose = {
+        ...legs, spine: [0.14 + (b.lean ?? 0), 0, 0], head: [b.nod ?? 0.05, b.turn ?? 0, 0],
+        armL: { upper: [0, -1, 0], lower: [0, -1, 0], end: L.end, palm: L.palm, grip: L.grip },
+        armR: { upper: [0, -1, 0], lower: [0, -1, 0], end: R.end, palm: R.palm, grip: R.grip },
+      };
+      return rig.reach(pose, { armL: { at: L.at, bend: L.bend }, armR: { at: R.at, bend: R.bend } });
+    };
+    const keys = (name: string, steps: [number, BodyPose][]) => out.push(rig.clip(name, steps.map(([t, pose]) => ({ t, pose })), { flow: true, loop: false }));
+    const rest = make({});
+    out.push(rig.clip('chairTable', [{ t: 0, pose: rest }, { t: 2.4, pose: make({ lean: 0.015, nod: 0.03, turn: 0.05 }) }, { t: 4.8, pose: rest }]));
+
+    // eat: the right hand goes to the plate, picks something up, carries it to the mouth, comes back; two chews
+    const pinch = (x: number, y: number, z: number, up: number): Arm => ({ at: [x, y, z], bend: [-0.75, -0.5 + 0.2 * up, -0.4], end: [0.5, -0.55 + 1.2 * up, 0.65 - 1.0 * up], palm: [0.3, -0.9 + 0.7 * up, -0.2 - 0.6 * up], grip: 0.62 });
+    const overPlate = pinch(-0.09, T + 0.15, PZ - 0.04, 0), onPlate = pinch(-0.07, T + 0.1, PZ - 0.03, 0.05);
+    const half = pinch(-0.12, T + 0.26, PZ - 0.1, 0.5), atMouth = pinch(-0.1, 1.045, 0.085, 1);
+    keys('chairEat', [[0, rest], [0.34, make({ nod: 0.3, lean: 0.03, R: overPlate })], [0.52, make({ nod: 0.34, lean: 0.04, R: onPlate })], [0.72, make({ nod: 0.25, lean: 0.06, R: half })],
+      [0.98, make({ nod: 0.2, lean: 0.12, R: atMouth })], [1.16, make({ nod: 0.24, lean: 0.13, R: atMouth })], [1.5, make({ nod: 0.05, lean: 0.03, R: half })], [1.8, make({ nod: 0.14 })],
+      [1.96, make({ nod: 0.03 })], [2.12, make({ nod: 0.14 })], [2.3, rest]]);
+
+    // sip: the right hand takes the glass by its side, lifts it to the lips, the head tips back, and sets it down again
+    const hold = (x: number, y: number, z: number, tip: number): Arm => ({ at: [x - 0.075, y + 0.02, z - 0.035], bend: [-0.6, -0.75, -0.3], end: [0.85, 0.1 + 0.45 * tip, 0.5 - 0.3 * tip], palm: [0.5, 0.1, 0.85], grip: 0.55 });
+    const GY = T + 0.07;                                  // height of the middle of the glass when it stands on the table
+    const reachG: Arm = { ...hold(GX - 0.05, GY, GZ - 0.04, 0), grip: 0.15 }, gripG = hold(GX, GY, GZ, 0);
+    const lift = hold(-0.06, 0.98, 0.2, 0.1), lips = hold(-0.01, 1.07, 0.055, 0.45), tipped = hold(-0.01, 1.095, 0.04, 1);
+    keys('chairSip', [[0, rest], [0.36, make({ nod: 0.18, turn: -0.12, R: reachG })], [0.56, make({ nod: 0.18, turn: -0.12, R: gripG })], [0.86, make({ nod: 0.1, R: lift })],
+      [1.14, make({ nod: 0.0, lean: 0.02, R: lips })], [1.5, make({ nod: -0.3, lean: -0.05, R: tipped })], [1.78, make({ nod: -0.32, lean: -0.05, R: tipped })], [2.06, make({ nod: 0.05, R: lift })],
+      [2.42, make({ nod: 0.16, turn: -0.1, R: gripG })], [2.62, make({ nod: 0.1, turn: -0.06, R: reachG })], [2.9, rest]]);
+  }
   out.push(...surfClips(rig));
   return out;
 }
+
+/**
+ * Where things are on a table in front of a seated character, in the character's own space (metres; +x is its left,
+ * +z forward, y above the feet): height of the top, how far ahead the middle of the plate is, and where the glass
+ * stands (x, z). The dining code lays the table to these numbers and the seated clips reach for them.
+ */
+export const TABLE = { top: 0.73, plate: 0.23, glass: [-0.2, 0.33] as [number, number] };
 
 /** Dances in the order the game cycles through them: clip name and the name shown to the player. */
 export const DANCES: { clip: string; name: string }[] = [
@@ -702,4 +739,8 @@ export const DANCES: { clip: string; name: string }[] = [
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */
-export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; pull?: number; at: Record<string, number> }> = { ...ACT_CUES };
+export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; pull?: number; at: Record<string, number> }> = {
+  ...ACT_CUES,
+  chairEat: { hand: 'handR', length: 2.3, at: { take: 0.52, bite: 1.02, back: 1.5, chew1: 1.8, chew2: 2.12 } },
+  chairSip: { hand: 'handR', length: 2.9, at: { grab: 0.56, lips: 1.14, tipped: 1.5, lowered: 2.06, down: 2.42 } },
+};
