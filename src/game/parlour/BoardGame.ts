@@ -427,7 +427,7 @@ export class BoardGame extends ParlourGame {
     this.world(0, TOP + 0.7, s * 0.4, o.at); this.world(0, TOP, s * 0.094, o.to);        // the prompt at the foot of the screen lies below the board
     if (this.lift > 0 && this.rival) {                                                    // up to the face of whoever sits there
       const k = ease(this.lift);
-      o.at.lerp(this.world(0, TOP + 0.5, s * 0.6, V), k); o.to.lerp(this.rival.head(W).lerp(this.world(0, TOP, 0, V), 0.22), k);
+      o.at.lerp(this.world(0, TOP + 0.5, s * 0.6, V), k); this.rival.head(W).y += 0.05; o.to.lerp(W, k);                                      // the announcements stand above the head
     }
     o.fov = window.innerHeight < 500 ? 56 : 50; o.near = 0.05;                          // a phone's buttons and strips take more of the picture
   }

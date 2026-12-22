@@ -343,7 +343,7 @@ export const PEOPLE: Person[] = [
   // ---- the pavilion in the clearing: she comes over to whichever board the player sits down at
   {
     id: 'qinghe', post: { building: 'grove', role: 'tea' },
-    look: { ...plain, body: 'female', skin: 0, eyes: 'dark', hair: 'Hair_Bun', hairColor: '#1d1512', top: 'Top_Long', topColor: '#9cc3a8', topAccent: '#f6f1e7', topPattern: 'none', bottom: 'Bottom_Skirt', bottomColor: '#f3ebdc', bottomAccent: '#7a9a84', swimColor: '#9cc3a8', shoes: 'Shoes_Sandals', shoesColor: '#8a6a4a', flower: true, flowerColor: '#fbfaf6' },
+    look: { ...plain, body: 'female', skin: 0, eyes: 'dark', hair: 'Hair_Bun', hairColor: '#1d1512', top: 'Top_Long', topColor: '#9cc3a8', topAccent: '#f6f1e7', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#e6dcc6', bottomAccent: '#7a9a84', swimColor: '#9cc3a8', shoes: 'Shoes_Sandals', shoesColor: '#8a6a4a', flower: true, flowerColor: '#fbfaf6' },
     day: [{ h: 0, at: 'grove:tea', do: 'tea' }],
   },
   {

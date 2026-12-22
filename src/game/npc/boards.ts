@@ -9,6 +9,8 @@ export interface BoardsHost {
   /** say something aloud; returns how long that takes, 0 if it is only written. `quiet`: without a bubble */
   call: (n: Npc, line: string, quiet: boolean) => number;
   playerHead: () => THREE.Vector3;
+  /** they have seen the player: no need to greet again */
+  met: (n: Npc) => void;
 }
 
 /** A place in somebody's day at a board. */
@@ -82,7 +84,7 @@ export class Boards implements RivalHost {
     // whoever has a place in that building and is not serving anybody, when nobody sits there yet
     const n = this.on(s) ?? this.host.all.find((o) => o.employed && o.def.post?.building === building && BOARD_LINES[o.def.id] && !o.talking && !o.hidden);
     if (!n || !BOARD_LINES[n.def.id]) return null;
-    this.pairs.delete(n);
+    this.pairs.delete(n); this.host.met(n);
     n.invite({ spot: spotAt(s), act: 'board' });
     const who = new Seated(n, this.host, true), leave = who.leave.bind(who);
     who.leave = () => { leave(); if (this.active === who) this.active = null; };

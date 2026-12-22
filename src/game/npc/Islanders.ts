@@ -103,7 +103,7 @@ export class Islanders {
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
       n.onStep = (clip) => { if (clip === 'bellPullR') host.ring(n.pos, n.character, () => n.at('bellPullR')); };
     }
-    this.boards = new Boards({ all: this.all, playerHead: () => this.frame.playerHead, call: (n, line, quiet) => (quiet ? this.speak(n, line) : this.call(n, line)) });
+    this.boards = new Boards({ all: this.all, met: (n) => this.met(n), playerHead: () => this.frame.playerHead, call: (n, line, quiet) => (quiet ? this.speak(n, line) : this.call(n, line)) });
     this.recital = new Recital({ synth: this.synth, persist: host.persist, call: (n, line) => this.call(n, line), done: () => host.happened('tune.back') });
     this.sitting = new Sitting({ easel: host.spots.easel, persist: host.persist, mobile: host.mobile, likeness: host.likeness, call: (n, line) => this.call(n, line), tell: (what) => host.happened(`portrait.${what}`) });
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z), this.sitting.easel);

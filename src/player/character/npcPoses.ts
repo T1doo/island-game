@@ -285,7 +285,7 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   // at a board: the chin on the left hand, the right one on the edge of the table; a nod when an idea comes, and another look
   const ponder = (k: number, look = 0, nod = 0): Body => onSeat({
     spine: [0.2 + 0.02 * k, 0.05, -0.04], head: [0.24 + nod, look, -0.08],
-    L: { at: [0.05, 1.045 - 0.05 * nod, 0.13], bend: [0.7, -0.9, 0.35], end: [-0.3, 0.92, -0.12], palm: [-0.35, 0.1, -0.93], grip: 0.5 },
+    L: { at: [0.04, 1.06 - 0.06 * nod, -0.12], bend: [0.75, -0.8, 0.5], end: [-0.32, 0.93, 0.02], palm: [-0.3, 0.12, -0.94], grip: 0.6 },
     R: { at: [-0.16, 0.83, 0.2], bend: [-0.85, -0.4, -0.3], end: [0.45, 0.0, 0.9], palm: [0, -1, 0], grip: 0.2 },
   });
   clip('n_ponder', [[0, ponder(0)], [2.2, ponder(1, 0.12)], [4.4, ponder(0, -0.1)], [6.2, ponder(1, -0.12)], [7.4, ponder(0.5, 0, 0.1)], [7.9, ponder(0.5, 0, 0.02)], [8.4, ponder(0.5, 0, 0.09)], [9.4, ponder(1, 0.05)], [11, ponder(0, 0.1)], [12.8, ponder(0)]]);
