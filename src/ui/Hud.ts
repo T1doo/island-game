@@ -3,7 +3,7 @@ import type { GameAssets } from '../core/Assets';
 const ZONE_BLURB: Record<string, string> = {
   月牙湾: '白沙与椰影的弯月形海湾', 海滩营地: '火塘边可以歇歇脚', 翡翠泻湖: '沙洲环抱的碧绿浅湖', 椰林: '海风吹过高高的椰子树',
   林间空地: '雨林深处的一片草地', 热带雨林: '树冠遮天，蕨类丛生', 瀑布潭: '瀑布从山崖落入深潭', 望海峰: '沿山路可以登上全岛最高点',
-  回声洞: '洞里很黑，以后再来探索', 风之崖: '开满野花的临海高地', 长浪滩: '面向外海的长长沙滩', 老栈桥: '伸进海里的木栈桥', 海岸: '海浪轻轻拍着岸边', 大海: '',
+  回声洞: '山肚子里四通八达，洞口不止一个', 风之崖: '开满野花的临海高地', 长浪滩: '面向外海的长长沙滩', 老栈桥: '伸进海里的木栈桥', 海岸: '海浪轻轻拍着岸边', 大海: '',
 };
 
 export class Hud {
@@ -87,7 +87,7 @@ export class Hud {
   toggleHelp(): void { this.help.classList.toggle('collapsed'); }
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
-  update(dt: number, s: { clock: string; hour: number; zone: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
+  update(dt: number, s: { clock: string; hour: number; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
     // (the page is only touched when something changes: writing the same text again still costs a layout)
     const clock = s.clock + (s.fast ? ' ⏩' : '');
     if (clock !== this.clockText) { this.clockText = clock; this.clockEl.textContent = clock; }
@@ -98,7 +98,7 @@ export class Hud {
       this.zoneEl.textContent = s.zone;
       if (s.zone !== '大海' && s.zone !== '海岸') {
         (this.toast.querySelector('.toast-name') as HTMLElement).textContent = s.zone;
-        (this.toast.querySelector('.toast-sub') as HTMLElement).textContent = ZONE_BLURB[s.zone] ?? '';
+        (this.toast.querySelector('.toast-sub') as HTMLElement).textContent = s.zoneBlurb ?? ZONE_BLURB[s.zone] ?? '';
         this.toast.classList.add('show');
         this.toastTimer = 3.6;
       }

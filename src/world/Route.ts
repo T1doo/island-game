@@ -122,6 +122,8 @@ export class Batch {
 }
 
 export interface Ladder extends Climbable {
+  /** Only climbed on purpose (E), never by walking into it: for a ladder that stands in the way through. */
+  byHand?: boolean;
   type: 'ladder'; x: number; z: number; girth: number; fruit: number; regrowAt: number;
   foot: THREE.Vector3; head: THREE.Vector3;
 }
@@ -524,7 +526,7 @@ export class Route {
     else if (player.state === 'ground' && player.autoClimb && this.grabWait <= 0 && !player.frozen) {
       for (const l of this.ladders) {
         const dx = l.foot.x - p.x, dz = l.foot.z - p.z, d = Math.hypot(dx, dz);
-        if (d > 0.75 || Math.abs(p.y - l.foot.y) > 0.7) continue;
+        if (l.byHand || d > 0.75 || Math.abs(p.y - l.foot.y) > 0.7) continue;
         const hx = l.head.x - l.foot.x, hz = l.head.z - l.foot.z, hl = Math.hypot(hx, hz) || 1;
         // walking on towards the head of the ladder
         const go = player.wish;
