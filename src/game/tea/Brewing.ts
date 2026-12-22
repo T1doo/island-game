@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Contact } from '../../player/Touch';
+import { CUES } from '../../player/character/poses';
 import type { Villa } from '../../villa/Villa';
 import type { Pick } from '../../ui/PickCard';
 import { clamp, frame, lay, lerp, smooth, tin, type TeaCtx } from './common';
@@ -8,11 +9,11 @@ import { Heap, KETTLE, PITCHER_LIP, TEAS, cup, gaiwan, kettle, leafDish, lid, pi
 /** Everything in the metres of `tea_brew_table`: its top, the slats of the tray, and where each thing has its place. The host sits at -z and looks along +z, so their right hand is at -x. */
 const TOP = 0.7, TRAY = TOP + 0.026;
 type V3 = readonly [number, number, number];
-const HOME = { kettle: [-0.56, TOP + 0.137, -0.04], bowl: [-0.07, TRAY + 0.0065, -0.06], lid: [-0.07, TRAY + 0.0065 + 0.0555, -0.06], aside: [-0.17, TRAY + 0.006, 0.05], jug: [0.075, TRAY, -0.05], dish: [0.21, TRAY + 0.002, 0.03] } as const;
-const CUPS: V3[] = [[-0.215, TRAY, -0.115], [-0.045, TRAY, 0.09], [0.05, TRAY, 0.09]];
+const HOME = { kettle: [-0.56, TOP + 0.137, -0.04], bowl: [-0.07, TRAY + 0.0065, -0.06], lid: [-0.07, TRAY + 0.0065 + 0.0555, -0.06], aside: [-0.19, TRAY + 0.006, -0.07], jug: [0.075, TRAY, -0.05], dish: [0.225, TRAY + 0.002, 0.112] } as const;
+const CUPS: V3[] = [[-0.2, TRAY, 0.105], [-0.055, TRAY, 0.09], [0.045, TRAY, 0.09]];
 const WATER = new THREE.Color(0.8, 0.87, 0.88);
 /** Lengths of the four things there are to do. */
-const LEAF = 3.4, POUR = 4.6, OUT = 6.6, SIP = 3.9;
+const LEAF = 3.4, POUR = 4.6, OUT = 6.6, SIP = CUES.chairSip.length;
 /** How often one portion gives a good cup. */
 const ROUNDS = 3;
 const KINDS: TeaKind[] = ['green', 'oolong', 'rock', 'burnt', 'house'];
@@ -34,7 +35,7 @@ export class Brewing {
   private dry: Heap; private wet: Heap; private flow: THREE.Mesh;
   private act: Act | null = null; private t = 0; private fired = new Set<string>();
   private kind: TeaKind | null = null; private round = 0; private stood = -1; private strength = 0; private steam = 0; private poured = false; private drunk = false;
-  private host: THREE.Vector3; private yaw: number; private rest = 0; private mouth = new THREE.Vector3(); private soup = new THREE.Color();
+  private host: THREE.Vector3; private yaw: number; private rest = 0; private palm = new THREE.Object3D(); private soup = new THREE.Color();
   private seated = false;
 
   constructor(private c: TeaCtx, v: Villa, item: { p: number[]; r: number }) {
@@ -56,7 +57,7 @@ export class Brewing {
     this.flow = new THREE.Mesh(stream(), glaze); this.flow.visible = false; this.at.add(this.flow);
     v.add(this.at);
     this.at.updateWorldMatrix(true, true);
-    this.host = this.at.localToWorld(new THREE.Vector3(0, 0, -0.66)); this.yaw = v.site.rot * Math.PI / 2 + item.r;
+    this.host = this.at.localToWorld(new THREE.Vector3(0, 0, -0.15)); this.yaw = v.site.rot * Math.PI / 2 + item.r;
   }
 
   get busy(): boolean { return !!this.act; }
@@ -100,7 +101,13 @@ export class Brewing {
       for (const v of [this.jug, ...this.cups]) this.fill(v, 0, WATER);
       pl.touch.start({ seconds: POUR, bow: 0.35, eyes, R: (t, k) => this.kettleHand(t, k), L: (t, k) => (t > 3.1 ? this.lidLeft(k) : false) });
     } else if (act === 'out') pl.touch.start({ seconds: OUT, bow: 0.3, eyes, R: (t, k) => this.outHand(t, k) });
-    else pl.touch.start({ seconds: SIP, bow: 0.12, back: -0.05, eyes: null, R: (t, k) => this.cupHand(t, k) });
+    else {        // the clip that lifts a glass; the cup follows a marker in the palm
+      const c = pl.character;
+      pl.poseSwap('chairSip');
+      c.attach(this.palm, 'handR');
+      const k = 1 / (this.palm.parent?.getWorldScale(P).x || 1);
+      this.palm.position.set(-0.04 * k, 0.095 * k, 0);
+    }
   }
 
   // ---------------------------------------------------------------- the ways things go
@@ -119,7 +126,6 @@ export class Brewing {
     // over the rim of the bowl with a finger on the lid, then round the pitcher
     if (t < 3.15) lay(k, this.bowl.on, [-0.05, 0.05, -0.012], [0.92, -0.42, 0.1], [0.42, -0.2, 0.88], 0.36); else lay(k, this.jug.on, [-0.04, 0.043, -0.006], [0.96, -0.12, 0.2], [0.25, -0.05, 0.95], 0.5);
   }
-  private cupHand(_t: number, k: Contact): void { const c = this.cups[0].on; lay(k, c, [-0.034, 0.02, -0.004], [0.96, -0.05, 0.2], [0.3, 0.05, 0.95], 0.52); }
 
   /** Dry leaves in the dish. */
   private fresh(): void {
@@ -206,19 +212,15 @@ export class Brewing {
   }
 
   private sip(t: number): void {
-    const c = this.cups[0], home = CUPS[0], head = this.c.play.player.character.bone('Head');
-    if (head && t < 1.7) {        // the lips: below the middle of the head, in front of the face
-      head.getWorldPosition(this.mouth);
-      const h = this.c.play.player.character.height / 1.75;
-      this.mouth.y += 0.018 * h; this.mouth.x += Math.sin(this.yaw) * 0.122 * h; this.mouth.z += Math.cos(this.yaw) * 0.122 * h;
-      this.at.worldToLocal(this.mouth);
-    }
-    const m: V3 = [this.mouth.x, this.mouth.y - 0.026, this.mouth.z + 0.02], k = smooth(t, 0.55, 1.45) * (1 - smooth(t, 2.45, 3.3)), tip = smooth(t, 1.45, 1.85) * (1 - smooth(t, 2.2, 2.5));
-    c.on.position.set(lerp(home[0], m[0], k), lerp(home[1], m[1], k) + 0.05 * Math.sin(k * Math.PI), lerp(home[2], m[2], k) - 0.012 * tip);
-    c.on.rotation.set(-0.95 * tip, 0, 0);
-    c.tea.rotation.x = 0.5 * tip;
-    if (t > 1.6) this.fill(c, 0.86 * (1 - 0.94 * smooth(t, 1.6, 2.2)), this.soup);
-    this.once('gulp', 1.75, () => this.sound('gulp', 0.35, 1.15)); this.once('down', 3.28, () => this.sound('plate', 0.16, 1.8));
+    const c = this.cups[0], home = CUPS[0], q = CUES.chairSip.at, held = smooth(t, q.grab, q.grab + 0.14) * (1 - smooth(t, q.down, q.down + 0.16)), tip = smooth(t, q.lips - 0.1, q.tipped) * (1 - smooth(t, q.lowered - 0.3, q.lowered));
+    this.at.worldToLocal(this.palm.getWorldPosition(P));
+    // the palm holds the cup by its side: tipping lowers the rim towards the mouth and leaves the gripped middle in the hand
+    c.on.rotation.set(-0.95 * tip * held, 0, 0);
+    P.x += 0.035; P.y += 0.02 * tip - 0.01;
+    P.sub(R.set(0, 0.02, 0).applyQuaternion(c.on.quaternion));
+    c.on.position.set(lerp(home[0], P.x, held), lerp(home[1], P.y, held), lerp(home[2], P.z, held));
+    if (t > q.tipped - 0.1) this.fill(c, 0.86 * (1 - 0.96 * smooth(t, q.tipped - 0.1, q.lowered - 0.1)), this.soup);
+    this.once('gulp', q.tipped, () => this.sound('gulp', 0.35, 1.15)); this.once('down', q.down + 0.1, () => this.sound('plate', 0.16, 1.8));
   }
 
   private leavesFloat(open: number, t: number): void {
@@ -247,6 +249,8 @@ export class Brewing {
     else if (act === 'out') { this.stood = -1; this.poured = true; this.round++; }
     else {
       const s = TEAS[this.kind!], k = this.strength, taste = s.taste[k < 0.62 ? 0 : k < 1.45 ? 1 : 2];
+      play.player.poseSwap('chairTable'); play.player.character.detach(this.palm);
+      this.cups[0].on.position.set(...CUPS[0]); this.cups[0].on.rotation.set(0, 0, 0);
       this.drunk = true; play.store.add('tea.drunk', 1);
       if (k >= 0.62 && k < 1.45) play.store.add(`tea.good.${this.kind}`, 1);
       play.notify(`${s.name} · ${taste}`);
@@ -257,6 +261,7 @@ export class Brewing {
   private tidy(): void {
     const set = (o: THREE.Object3D, p: V3) => { o.position.set(...p); o.rotation.set(0, 0, 0); };
     set(this.kettle, HOME.kettle); set(this.bowl.on, HOME.bowl); set(this.lid, HOME.lid); set(this.jug.on, HOME.jug); set(this.dish, HOME.dish); this.cups.forEach((c, i) => set(c.on, CUPS[i]));
+    this.c.play.player.character.detach(this.palm);
     this.flow.visible = this.dry.mesh.visible = this.wet.mesh.visible = false;
     for (const v of [this.bowl, this.jug, ...this.cups]) this.fill(v, 0, WATER);
     this.kind = null; this.act = null; this.stood = -1; this.poured = this.drunk = false; this.round = 0;
@@ -266,7 +271,7 @@ export class Brewing {
     const { play } = this.c, pl = play.player, cam = play.camera.position, was = this.seated;
     const far = Math.hypot(cam.x - this.host.x, cam.z - this.host.z) > 16 || Math.abs(cam.y - this.host.y) > 6;
     this.at.visible = !far;
-    this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable') && Math.hypot(pl.pos.x - this.host.x, pl.pos.z - this.host.z) < 0.42 && Math.abs(pl.pos.y - this.host.y) < 0.7;
+    this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable' || pl.posing === 'chairSip') && Math.hypot(pl.pos.x - this.host.x, pl.pos.z - this.host.z) < 0.3 && Math.abs(pl.pos.y - this.host.y) < 0.7;
     if (this.seated && !was) { this.rest = 0; if (pl.posing === 'chair') pl.poseSwap('chairTable'); play.face(this.yaw, 0.42, 0.5); }
     if (!this.seated) {
       if (was) { if (this.act) this.tidy(); this.c.card.close(); }

@@ -87,6 +87,8 @@ export function recolour(g: THREE.BufferGeometry, c: THREE.Color): void { const 
 
 /** A picker's basket, woven from split bamboo: radius and height in metres, origin under its middle. */
 export const BASKET = { r: 0.135, h: 0.2 };
+/** The middle of the body, seen from the basket. */
+export const WORN = { x: -0.11, z: -0.235 };
 export function basket(): THREE.BufferGeometry {
   const around = 88, up = 22, parts: THREE.BufferGeometry[] = [];
   const wide = (u: number) => BASKET.r * (0.72 + 0.34 * Math.sin(Math.min(1, u * 1.15) * 1.9)) * (u > 0.8 ? 1 - (u - 0.8) * 0.55 : 1);
@@ -105,6 +107,9 @@ export function basket(): THREE.BufferGeometry {
   const ring = (y: number, r: number, thick: number, t: Tint) => painted(new THREE.TorusGeometry(r, thick, 8, 56).rotateX(Math.PI / 2).translate(0, y, 0), (x, _y, z) => { const s = Math.floor(Math.atan2(z, x) * 14) % 2 ? 1 : 0.78; return [t[0] * s, t[1] * s, t[2] * s]; });
   parts.push(ring(0.004 + BASKET.h, wide(1), 0.0068, [0.66, 0.47, 0.24]), ring(0.006, wide(0), 0.006, [0.6, 0.43, 0.22]));
   parts.push(painted(new THREE.CircleGeometry(wide(0), 32).rotateX(-Math.PI / 2).translate(0, 0.008, 0), [0.4, 0.3, 0.17]));
+  // the cord it hangs by, round the waist of whoever wears it: they stand behind it and a little to its right
+  const cord = Array.from({ length: 33 }, (_, i) => { const a = i / 32 * 2 * Math.PI; return new THREE.Vector3(WORN.x + Math.cos(a) * 0.192, BASKET.h - 0.012 + 0.02 * Math.sin(a), WORN.z + Math.sin(a) * 0.15); });
+  parts.push(rod(cord, 0.0045, (x, _y, z) => (Math.floor(Math.atan2(z - WORN.z, x - WORN.x) * 30) % 2 ? [0.5, 0.36, 0.2] : [0.36, 0.25, 0.13]), 90, 6));
   return join(...parts);
 }
 
@@ -126,7 +131,7 @@ export function sprig(): THREE.BufferGeometry {
     }
     for (let i = 0; i < n; i++) for (let s = 0; s < 2; s++) { const a = base + i * 3 + s; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
   };
-  const YOUNG: Tint = [0.62, 0.86, 0.3], SOFT: Tint = [0.4, 0.68, 0.2], DEW: Tint = [0.86, 0.95, 0.6];
+  const YOUNG: Tint = [0.34, 0.5, 0.09], SOFT: Tint = [0.2, 0.36, 0.06], DEW: Tint = [0.5, 0.6, 0.2];
   blade(0.018, 0.3, 0.85, 0.052, 0.0125, YOUNG, SOFT); blade(0.03, 0.3 + 2.7, 0.62, 0.044, 0.0105, YOUNG, SOFT); blade(0.036, 1.7, 0.08, 0.034, 0.0042, DEW, YOUNG);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();

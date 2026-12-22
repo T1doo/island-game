@@ -402,9 +402,9 @@ def wing(v):
             v.beam((x, h_wing(ZM + 1.35) - 0.25, ZM - 1.45), (x, h_wing(ZM + 1.35) - 0.25, ZM + 1.45), 0.12, 0.16, WOOD)
     for (z, y) in ((ZM, WY + low(WR) - 0.18), (ZM - 1.35, h_wing(ZM + 1.35) - 0.17), (ZM + 1.35, h_wing(ZM + 1.35) - 0.17)):
         v.beam((WX - 0.62, y, z), (-CX - 0.1 - (0.6 if z == ZM else 1.2), y, z), 0.13, 0.13, WOOD)
-    # chimney of the stove, through the north slope
-    x, z = -9.9, WN + 0.42
-    v.block(x - 0.2, 0.7, z - 0.19, x + 0.2, 4.35, z + 0.19, WALL, skip='D', lm=0.5)
+    # chimney at the closed end of the stove, through the north slope
+    x, z = -10.9, WN + 0.36
+    v.block(x - 0.17, F0, z - 0.19, x + 0.17, 4.35, z + 0.19, WALL, skip='D', lm=0.5)
     v.trim.box(x - 0.26, 4.35, z - 0.25, x + 0.26, 4.42, z + 0.25, 'grey_tile')
     for (dx, dz) in ((-0.17, -0.16), (0.17, -0.16), (-0.17, 0.16), (0.17, 0.16)):
         v.trim.box(x + dx - 0.035, 4.42, z + dz - 0.035, x + dx + 0.035, 4.58, z + dz + 0.035, 'grey_tile')

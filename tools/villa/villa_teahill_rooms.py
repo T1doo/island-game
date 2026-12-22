@@ -50,7 +50,7 @@ def hall(R):
     P = R.P
     zt = -1.86
     P('tea_brew_table', 0, 0.012, zt, 0)
-    P('drum_stool_wood', 0, 0.012, zt - 0.62, 0)
+    P('host_stool', 0, 0.012, zt - 0.62, 0)
     for x in (-0.55, 0.55):
         P('drum_stool_wood', x, 0.012, zt + 0.66, 180)
     P('drum_stool_wood', 1.26, 0.012, zt, -90)
@@ -93,13 +93,13 @@ def roasting(R):
 def upstairs(R):
     P, y = R.P, F1
     P('tea_brew_table', 2.75, y, -1.35, 90)                      # the host looks out over the sea
-    P('drum_stool_wood', 2.13, y, -1.35, 90)
+    P('host_stool', 2.13, y, -1.35, 90)
     for z in (-1.9, -0.8):
         P('drum_stool_wood', 3.41, y, z, -90)
     P('cushion_table', -2.6, y, 1.15, 0)
     P('cushion_table', 1.75, y, 1.3, 0)
     P('zither_table', -3.2, y, -1.35, -90)
-    P('drum_stool_wood', -2.78, y, -1.35, -90)
+    P('zither_stool', -2.78, y, -1.35, -90)
     P('incense_stand', -4.15, y, -0.02, 90)
     P('tea_scroll_words', -2.12, y + 1.75, ZN + 0.16, 0)
     P('vase_branch', -4.15, y, ZN + 0.55)

@@ -9,7 +9,7 @@ import { FULL, PORTIONS, clamp, frame, lay, leaves, lerp, smooth, type TeaCtx } 
 import { Heap, type TeaKind, type Tint } from './shapes';
 
 /** The wok of `tea_stove` (tools/villa/teahill_items.py): its middle in the item's metres, and its hollow as [radius, depth]. */
-const WOK = { x: -0.12, y: 0.772, z: 0 }, HOLLOW = [[0, -0.292], [0.0615, -0.29], [0.1845, -0.265], [0.3075, -0.19], [0.38, -0.08], [0.41, 0]] as const, STAND = 0.83;
+const WOK = { x: -0.12, y: 0.772, z: 0 }, HOLLOW = [[0, -0.292], [0.0615, -0.29], [0.1845, -0.265], [0.3075, -0.19], [0.38, -0.08], [0.41, 0]] as const, STAND = 0.74;
 const COUNT = 260;
 /** One turn of the leaves: hands together under them, highest point, hands away. */
 const SCOOP = 0.5, HIGH = 0.82, AWAY = 1.05, TURN = 1.25;
@@ -94,7 +94,7 @@ export class Roasting {
       f.lifted = Math.random() < 0.78;
       f.start = this.t + (f.lifted ? HIGH - 0.06 + 0.3 * Math.random() : SCOOP * 0.6 + 0.2 * Math.random()); f.long = f.lifted ? 0.34 + 0.16 * Math.random() : 0.3; f.high = f.lifted ? 0.05 + 0.1 * Math.random() : 0.02; f.spin = 9 * (Math.random() - 0.5);
     });
-    this.c.play.player.touch.start({ seconds: TURN, bow: 0.55, eyes: null, L: (t, k) => this.toss(1, t, k), R: (t, k) => this.toss(-1, t, k) });
+    this.c.play.player.touch.start({ seconds: TURN, bow: 0.8, eyes: null, L: (t, k) => this.toss(1, t, k), R: (t, k) => this.toss(-1, t, k) });
   }
 
   /** How high and how far apart the hands are while they turn the leaves (`side` 1: the left hand, which is on the item's -x). */
@@ -111,14 +111,14 @@ export class Roasting {
     this.leaving = 0;
     this.heap.list.forEach((l, i) => {
       const f = this.flights[i];
-      f.from.set(l.x, l.y, l.z); f.to.set(0.78 + (Math.random() - 0.5) * 0.24, 0.035 + 0.05 * Math.random(), 0.05 + (Math.random() - 0.5) * 0.3); f.lifted = i % 2 === 0;
+      f.from.set(l.x, l.y, l.z); const r = 0.15 * Math.sqrt(Math.random()), a = Math.random() * 6.28; f.to.set(0.78 + Math.cos(a) * r, 0.02 + 0.04 * Math.random() * (1 - r * 4), 0.13 + Math.sin(a) * r); f.lifted = i % 2 === 0;
       f.start = this.t + (f.lifted ? 0.55 : 1.55) + 0.2 * Math.random(); f.long = 0.42; f.high = 0.16; f.spin = 6 * (Math.random() - 0.5);
     });
     const sweep = (side: number) => (t: number, k: Contact) => {
       const u = t % 1, first = smooth(u, 0, 0.45), over = smooth(u, 0.5, 0.95);
       lay(k, this.at, [WOK.x - side * lerp(0.2, 0.06, first) + 0.42 * over, WOK.y + lerp(0.02, hollow(0.1) + 0.04, first) + 0.3 * over, 0.12], [side * 0.62, 0.78, -0.1], [side * 0.35, -0.42, -1], 0.3);
     };
-    this.c.play.player.touch.start({ seconds: 2, bow: 0.55, eyes: null, L: sweep(1), R: sweep(-1) });
+    this.c.play.player.touch.start({ seconds: 2, bow: 0.8, eyes: null, L: sweep(1), R: sweep(-1) });
   }
 
   private finish(): void {

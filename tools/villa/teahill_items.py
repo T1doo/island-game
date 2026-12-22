@@ -88,7 +88,8 @@ HANGING.add('tea_bracket')
 def tea_stove(k):
     """Brick stove for roasting tea: a tilted iron wok set into a rim of wood, worked from the front (+z); fire at the side."""
     k.box(-0.95, 0, -0.5, 0.95, 0.09, 0.5, S, r=0.01, seg=1)
-    k.box(-0.92, 0.09, -0.48, 0.92, 0.7, 0.46, 'limewash', r=0.03)
+    for (x0, z0, x1, z1) in ((-0.92, 0.42, 0.92, 0.46), (-0.92, -0.48, 0.92, -0.42), (-0.92, -0.42, -0.56, 0.42), (0.33, -0.42, 0.92, 0.42)):        # hollow, or the wok would be full of brick
+        k.box(x0, 0.09, z0, x1, 0.7, z1, 'limewash', r=0.01, seg=1)
     cx, cz, y, R = -0.12, 0.0, 0.76, 0.41
     n = 32
     def edge(q):                                                                    # square top with a round hole in it
@@ -102,9 +103,11 @@ def tea_stove(k):
     k.strip([[(x, y, z) for x, z in inn], [(x, y, z) for x, z in out], [(x, y - 0.06, z) for x, z in out]], W, flat=True)
     k.strip([[(x, 0.7, z) for x, z in out], [(x, y - 0.06, z) for x, z in out]], W, flat=True)
     k.lathe([(R + 0.035, y - 0.03), (R + 0.045, y + 0.012), (R + 0.02, y + 0.026), (R, y + 0.012)], 'tea_iron', x=cx, z=cz, seg=36, close=False)
-    k.lathe([(R, y + 0.012), (R * 0.93, y - 0.08), (R * 0.75, y - 0.19), (R * 0.45, y - 0.265), (R * 0.15, y - 0.29), (0, y - 0.292)], 'tea_iron', x=cx, z=cz, seg=36, close=False)
+    pan = [(R, y + 0.012), (R * 0.93, y - 0.08), (R * 0.75, y - 0.19), (R * 0.45, y - 0.265), (R * 0.15, y - 0.29), (0, y - 0.292)]
+    k.lathe([(0, y - 0.31), (R * 0.47, y - 0.28), (R * 0.95, y - 0.1), (R + 0.015, y)] + pan, 'tea_iron', x=cx, z=cz, seg=40)        # inside and outside, or one would look through it
     k.box(0.45, 0.76, -0.4, 0.86, 0.785, 0.4, B, r=0.006, seg=1)                     # shelf beside the wok: brush, small pan
-    with k.push(0.66, 0.8, 0.1, yaw=25):
+    k.lathe([(0, 0.787), (0.14, 0.787), (0.165, 0.792), (0.178, 0.812), (0.183, 0.812), (0.17, 0.785), (0, 0.785)][::-1], 'bamboo', x=0.66, z=0.13, seg=30)        # where the finished tea cools
+    with k.push(0.68, 0.8, -0.26, yaw=80):
         k.cyl(0, 0, -0.02, 0.014, 0.2, 'bamboo', axis='z', seg=8)
         for i in range(9):
             a = -0.5 + i * 0.125
@@ -211,7 +214,7 @@ def turned_leg(k, x, z, h, r=0.03):
 
 
 @item('drum_stool')
-def drum_stool(k, mat='celadon', seat=None):
+def drum_stool(k, mat='celadon', seat=None, say='坐下'):
     """Drum-shaped stool with studs round both rims and a pierced coin on each side."""
     k.lathe([(0, 0), (0.135, 0), (0.15, 0.015), (0.178, 0.12), (0.19, 0.215), (0.178, 0.31), (0.152, 0.415), (0.135, 0.43), (0, 0.434)], mat, seg=30)
     for y in (0.05, 0.38):
@@ -224,11 +227,13 @@ def drum_stool(k, mat='celadon', seat=None):
             k.cyl(0, 0, 0.183, 0.034, 0.006, 'black', axis='z', seg=12)
     if seat:
         k.lathe([(0, 0.43), (0.13, 0.43), (0.148, 0.445), (0.145, 0.465), (0.11, 0.478), (0, 0.48)], seat, seg=26)
-    k.seat('chair', 0, 0.48 if seat else 0.434, 0.13, 0, '坐下')
+    k.seat('chair', 0, 0.48 if seat else 0.434, 0.13, 0, say)
     k.col(-0.17, 0, -0.17, 0.17, 0.44, 0.17)
 
 
 variant('drum_stool_wood', 'drum_stool', mat=W, seat='indigo')
+variant('host_stool', 'drum_stool', mat=W, seat='indigo', say='坐到茶台前')
+variant('zither_stool', 'drum_stool', mat=W, seat='indigo', say='坐到古琴前')
 variant('drum_stool_stone', 'drum_stool', mat=S)
 
 

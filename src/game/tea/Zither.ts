@@ -36,7 +36,7 @@ export class Zither {
 
   constructor(private c: TeaCtx, v: Villa, item: { p: number[]; r: number }) {
     this.at = frame(v, item); v.add(this.at); this.at.updateWorldMatrix(true, false);
-    this.seat = this.at.localToWorld(new THREE.Vector3(0, 0, -0.46)); this.yaw = v.site.rot * Math.PI / 2 + item.r;
+    this.seat = this.at.localToWorld(new THREE.Vector3(0, 0, 0.05)); this.yaw = v.site.rot * Math.PI / 2 + item.r;
   }
   private get upcoming(): Tune { const n = this.no % TUNES.length; return (this.tunes[n] ??= TUNES[n]()); }
 
@@ -52,18 +52,18 @@ export class Zither {
   }
   private pluck(k: Contact): boolean {
     const h = this.right;
-    lay(k, this.at, [-0.36 + h.x, STRING.y + 0.05 + h.y, h.z - 0.075], [0.15, -1, 0.12], [0.32, -0.5 - h.y * 4, 1], 0.24 + 0.32 * this.flick);
+    lay(k, this.at, [-0.36 + h.x, STRING.y + 0.038 + h.y, h.z - 0.075], [0.15, -1, 0.12], [0.32, -0.5 - h.y * 4, 1], 0.24 + 0.32 * this.flick);
     return !!this.song;
   }
   private stop(k: Contact): boolean {
     const h = this.left;
-    lay(k, this.at, [h.x, STRING.y + 0.042 + h.y, h.z - 0.075], [-0.12, -1, 0.1], [-0.3, -0.36, 1], 0.18);
+    lay(k, this.at, [h.x, STRING.y + 0.034 + h.y, h.z - 0.075], [-0.12, -1, 0.1], [-0.3, -0.36, 1], 0.18);
     return !!this.song;
   }
 
   update(dt: number): void {
     const { play } = this.c, pl = play.player, was = this.seated;
-    this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable') && Math.hypot(pl.pos.x - this.seat.x, pl.pos.z - this.seat.z) < 0.45 && Math.abs(pl.pos.y - this.seat.y) < 0.8;
+    this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable') && Math.hypot(pl.pos.x - this.seat.x, pl.pos.z - this.seat.z) < 0.3 && Math.abs(pl.pos.y - this.seat.y) < 0.8;
     if (this.seated && !was) { pl.poseSwap('chairTable'); play.face(this.yaw, 0.3, 0.7); }
     if (!this.seated && was) { this.song = null; pl.touch.stop(); }
     const s = this.song;

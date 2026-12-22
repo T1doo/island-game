@@ -4,7 +4,7 @@ import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import { Walkup } from '../play/walkup';
 import { FULL, clamp, leaves, lerp, smooth, type TeaCtx } from './common';
-import { BASKET, basket, sprig } from './shapes';
+import { BASKET, WORN, basket, sprig } from './shapes';
 
 /** Shoots on every length of a row, how far off they are drawn, how many lengths at most, seconds until a picked one has grown again. */
 const EACH = 18, SEEN = 26, NEAR = 46, GROW = 150;
@@ -168,7 +168,7 @@ export class Picking {
     for (const i of this.near) for (let n = 0; n < EACH; n++) {
       const g = this.shoot(i, n, this.p), id = i * EACH + n;
       if (g < 0.02) continue;
-      this.m.compose(this.p, this.q.setFromEuler(this.e.set(0.5 * (hash(id + 0.11) - 0.5), hash(id + 0.21) * 6.28, 0.5 * (hash(id + 0.31) - 0.5))), this.s.setScalar(g * (1.15 + 0.5 * hash(id + 0.41))));
+      this.m.compose(this.p, this.q.setFromEuler(this.e.set(0.5 * (hash(id + 0.11) - 0.5), hash(id + 0.21) * 6.28, 0.5 * (hash(id + 0.31) - 0.5))), this.s.setScalar(g * (0.95 + 0.4 * hash(id + 0.41))));
       this.shoots.setMatrixAt(k++, this.m);
     }
     // what is in the hands on its way to the basket
@@ -191,10 +191,10 @@ export class Picking {
     this.creel.visible = on && near && !!hip;
     if (!this.creel.visible || !hip) return;
     hip.getWorldPosition(this.hip);
-    const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), out = 0.12, ahead = 0.245;
+    const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), out = -WORN.x, ahead = -WORN.z;
     this.creel.position.set(this.hip.x + fz * out + fx * ahead, this.hip.y - 0.12, this.hip.z - fx * out + fz * ahead);
-    this.creel.rotation.set(0, pl.yaw, -0.06, 'YXZ');
+    this.creel.rotation.set(0, pl.yaw, 0, 'YXZ');
     this.mouth.copy(this.creel.position).setY(this.creel.position.y + BASKET.h);
-    this.heap.visible = n > 0; this.heap.position.y = lerp(0.05, BASKET.h - 0.02, n / FULL); this.heap.count = Math.round(lerp(40, 90, n / FULL));
+    this.heap.visible = n > 0; this.heap.position.y = lerp(0.05, BASKET.h - 0.02, n / FULL); this.heap.count = Math.round(lerp(40, 90, n / FULL)); this.heap.scale.setScalar(lerp(0.66, 1, Math.min(1, n / 3)));
   }
 }

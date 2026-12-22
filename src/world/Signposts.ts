@@ -38,6 +38,8 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'bridge', at: [88, 21], arms: ['treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'teaTurn', at: [390, 45], arms: ['teaHouse', { to: 'surf', name: '长浪滩' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'teaGate', at: [379, 132], arms: [{ text: '茶山梯田', sub: '采茶', towards: [386, 142], tint: GREEN }, { to: 'surf', name: '长浪滩' }, 'treeHouse'] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
 ];
 
