@@ -14,7 +14,10 @@ export const MIST_COLOR = new Float32Array([0.7, 0.75, 0.8, 0]);
 /** Where the light comes from, and w: 1 when a sun ray in the mist is worth drawing. */
 export const MIST_SUN = new Float32Array([0, 1, 0, 0]);
 
-/** `mistOver(eye, v)`: how much of what lies at `eye + v` is hidden. `misty(col, eye, v)`: the colour with the mist in front. */
+/**
+ * `mistOver(eye, v)`: how much of what lies at `eye + v` is hidden. `misty(col, eye, v)`: the colour with the mist in front.
+ * `mistySky(col, eye, dir)`: the same for the sky behind everything.
+ */
 export const MIST_GLSL = /* glsl */ `
 #ifndef ISLAND_MIST
 #define ISLAND_MIST
@@ -26,15 +29,19 @@ float mistOver(vec3 eye, vec3 v) {
   float t = clamp(k * v.y, -40.0, 40.0);
   // thickness along the way: the integral of an exponential, from the eye to the point
   float lean = abs(t) > 0.001 ? (1.0 - exp(-t)) / t : 1.0;
+  // the banks are thicker here and thinner there. A long way through them evens that out: without the fading the waves of
+  // this pattern would be drawn all the way to the horizon, as rings of dots on the sky
   vec2 p = eye.xz + v.xz;
-  float bank = 0.72 + 0.28 * sin(p.x * 0.013 + uMist.w) * sin(p.y * 0.016 - uMist.w * 0.7) + 0.16 * sin(p.x * 0.041 - uMist.w * 1.6 + p.y * 0.033);
+  float bank = 0.72 + (0.28 * sin(p.x * 0.013 + uMist.w) * sin(p.y * 0.016 - uMist.w * 0.7) + 0.16 * sin(p.x * 0.041 - uMist.w * 1.6 + p.y * 0.033)) / (1.0 + d * d / 78400.0);
   return 1.0 - exp(-min(uMist.x * bank * exp(-clamp(k * (eye.y - uMist.y), -1.0, 40.0)) * lean * d, 40.0));
 }
-vec3 misty(vec3 col, vec3 eye, vec3 v) {
+vec3 mistTint(vec3 v) {
   float s = max(dot(v, uMistSun.xyz) / max(length(v), 0.001), 0.0);
-  vec3 c = uMistColor.rgb * (1.0 + uMistColor.w * (s * s * 0.5 + pow(s, 16.0) * 1.2));
-  return mix(col, c, mistOver(eye, v));
+  return uMistColor.rgb * (1.0 + uMistColor.w * (s * s * 0.5 + pow(s, 16.0) * 1.2));
 }
+vec3 misty(vec3 col, vec3 eye, vec3 v) { return mix(col, mistTint(v), mistOver(eye, v)); }
+// (haze lies above the mist proper as well, or the clouds would stand sharp over a beach that is grey; the light comes in from above)
+vec3 mistySky(vec3 col, vec3 eye, vec3 dir) { return mix(col, mistTint(dir) * (1.0 + 0.45 * max(dir.y, 0.0)), 1.0 - pow(1.0 - mistOver(eye, dir * 5000.0), 1.7)); }
 #endif
 `;
 
@@ -52,4 +59,19 @@ swap('fog_fragment', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFac
 // Every built-in material copies its uniforms from here. Typed arrays are handed on as they are, so all materials share these three.
 for (const lib of Object.values(THREE.ShaderLib) as { uniforms: Record<string, THREE.IUniform> }[]) {
   if (lib.uniforms.fogColor) Object.assign(lib.uniforms, { uMist: { value: MIST }, uMistColor: { value: MIST_COLOR }, uMistSun: { value: MIST_SUN } });
+}
+
+/**
+ * For a material without fog, such as a lamp that has to shine far through the night: on a misty morning the mist lies in
+ * front of it all the same. `through` 0..1: how much of it still comes through where everything else is gone.
+ */
+export function mistOnly<T extends THREE.Material & { fog: boolean }>(mat: T, name: string, through = 0): T {
+  const before = mat.onBeforeCompile;
+  mat.fog = true;
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `if ( uMist.x > 0.0 ) gl_FragColor.rgb = mix( misty( gl_FragColor.rgb, cameraPosition, vFogView * mat3( viewMatrix ) ), gl_FragColor.rgb, ${through.toFixed(2)} );`);
+  };
+  mat.customProgramCacheKey = () => `mist-only-${name}`;
+  return mat;
 }

@@ -18,7 +18,7 @@ function keyOf(name: string): number {
 interface Beat { at: number; len: number; key: number; v: number; hand: 'L' | 'R' }
 
 /** Notes written out: `C4/1` is middle C for one beat, `C4+E4/2` a chord, `r/1` a rest; a length holds until the next one; bars are for the reader. */
-function write(text: string, hand: 'L' | 'R', v: number, from = 0): Beat[] {
+export function write(text: string, hand: 'L' | 'R', v: number, from = 0): Beat[] {
   const out: Beat[] = [];
   let at = from, len = 1;
   for (const token of text.split(/\s+/)) {

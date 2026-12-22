@@ -60,6 +60,8 @@ export class Villas {
   onSound: (name: string) => void = () => {};
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
   onTv: (v: Villa, sc: Screen) => void = () => {};
+  /** the player lies down in a bed */
+  onBed: () => void = () => {};
 
   /** While the loading screen is up only the houses in sight are loaded (see `warm`); the others wait until the opening flight is over. */
   hold = false;
@@ -332,7 +334,7 @@ export class Villas {
     const yaw = s.r + rot + (s.k === 'lie' ? Math.PI : 0);          // lying down, the head goes where a sitter's back would be
     const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : s.k === 'cushion' ? 'e_meditate' : 'chair';
     const text = s.label ?? (s.k === 'lie' ? '躺到床上' : s.k === 'lounge' ? '躺到躺椅上' : '坐下');
-    return { text, act: () => { player.startPose(anim, { x, z, y, yaw }); this.rest = { x, z, hint: RESTS[text] ?? null }; } };
+    return { text, act: () => { player.startPose(anim, { x, z, y, yaw }); if (text === '躺到床上') this.onBed(); this.rest = { x, z, hint: RESTS[text] ?? null }; } };
   }
 
   private rest: { x: number; z: number; hint: string | null } | null = null;

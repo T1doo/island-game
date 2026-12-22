@@ -34,6 +34,7 @@ import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
 import { Summit } from './Summit';
+import type { TeaSpot } from './isles/TeaHouse';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -54,7 +55,7 @@ export interface PlaySpots {
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; racks: RackSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
-  lookout: LookoutSpot | null; peak: PeakSpot | null; cups: CupSpot | null;
+  lookout: LookoutSpot | null; peak: PeakSpot | null; cups: CupSpot | null; tea: TeaSpot | null;
 }
 
 /**
@@ -65,7 +66,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { racks: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null };
+  readonly spots: PlaySpots = { racks: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null, cups: null, tea: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
