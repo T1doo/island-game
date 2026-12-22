@@ -38,6 +38,8 @@ export class Zither {
     this.at = frame(v, item); v.add(this.at); this.at.updateWorldMatrix(true, false);
     this.seat = this.at.localToWorld(new THREE.Vector3(0, 0, 0.05)); this.yaw = v.site.rot * Math.PI / 2 + item.r;
   }
+  /** Somebody sits at it. */
+  get here(): boolean { return this.seated; }
   private get upcoming(): Tune { const n = this.no % TUNES.length; return (this.tunes[n] ??= TUNES[n]()); }
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
@@ -64,7 +66,7 @@ export class Zither {
   update(dt: number): void {
     const { play } = this.c, pl = play.player, was = this.seated;
     this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable') && Math.hypot(pl.pos.x - this.seat.x, pl.pos.z - this.seat.z) < 0.3 && Math.abs(pl.pos.y - this.seat.y) < 0.8;
-    if (this.seated && !was) { pl.poseSwap('chairTable'); play.face(this.yaw, 0.3, 0.7); }
+    if (this.seated && !was) { pl.poseSwap('chairTable'); play.face(this.yaw, 0.4, 2.4); }
     if (!this.seated && was) { this.song = null; pl.touch.stop(); }
     const s = this.song;
     if (!s) return;

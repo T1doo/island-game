@@ -48,10 +48,15 @@ export class TeaCraft implements Toy {
     for (const t of [...this.woks, ...this.tables, ...this.zithers]) t.overlay(offer, hint);
   }
 
+  /** 0..1: how far the camera of the view from outside has come near, to see what the hands do. */
+  close = 0;
+
   update(dt: number, time: number, input: Input | null): void {
     this.picking.update(dt, time);
     for (const w of this.woks) w.update(dt, input);
     for (const t of this.tables) t.update(dt);
     for (const z of this.zithers) z.update(dt);
+    const near = this.picking.busy || this.woks.some((w) => w.busy || w.admired) || this.tables.some((t) => t.here) || this.zithers.some((z) => z.here) ? 1 : 0;
+    this.close = Math.abs(near - this.close) < 0.004 ? near : this.close + (near - this.close) * (1 - Math.exp(-dt * 3.5));
   }
 }

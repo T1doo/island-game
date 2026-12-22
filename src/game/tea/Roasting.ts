@@ -48,6 +48,9 @@ export class Roasting {
   }
 
   get busy(): boolean { return this.on || this.walk.busy; }
+  /** Still at the stove with the leaves that have just come out of it. */
+  get admired(): boolean { return this.fresh; }
+  private fresh = false;
   get canTake(): boolean { return this.on && this.leaving < 0 && this.turning < 0 && this.t > 1.5 && this.cook >= GREEN * 0.75; }
   get state(): { cook: number; char: number; on: boolean } { return { cook: this.cook, char: this.char, on: this.on }; }
 
@@ -64,7 +67,7 @@ export class Roasting {
     const pl = this.c.play.player, to = this.at.localToWorld(this.P.set(WOK.x, 0, STAND));
     this.walk.start({ x: to.x, z: to.z, yaw: this.yaw }, () => {
       pl.startPose('idle', { y: pl.pos.y, yaw: this.yaw });
-      this.c.play.face(this.yaw, 0.52, 0.45);
+      this.c.play.face(this.yaw, 0.62, 1.15);
       this.c.play.store.set('tea.leaves', 0);
       this.on = true; this.t = 0; this.cook = 0; this.char = 0; this.lain = 0; this.turning = -1; this.leaving = -1; this.noted = -1; this.sizzleAt = 0.9;
       this.heap.mesh.visible = true;
@@ -129,7 +132,7 @@ export class Roasting {
 
   private finish(): void {
     const { play } = this.c, kind = kindOf(this.cook, this.char);
-    this.on = false;
+    this.on = false; this.fresh = true;
     play.store.add(`tea.tin.${kind}`, PORTIONS); play.store.add(`tea.made.${kind}`, 1);
     const said: Record<TeaKind, string> = { house: '', green: '翠绿的手炒绿茶', oolong: '起了红边的手炒乌龙', rock: '乌润带火香的手炒岩茶', burnt: '炒焦的茶' };
     play.notify(kind === 'burnt' ? `有点炒焦了，不过也装了一罐，能泡 ${PORTIONS} 次。下回勤快点翻` : `${said[kind]}装罐了，能泡 ${PORTIONS} 次。去茶台坐下，泡一壶尝尝`);
@@ -151,6 +154,7 @@ export class Roasting {
     this.walk.update(dt);
     if (!this.on) {      // one more look at what lies on the tray, unless one walks off
       if (this.leaving > 1.6 || pl.speed > 0.4) this.look();
+      if (this.fresh && pl.speed > 0.4) this.fresh = false;
       if (this.heap.mesh.visible && (this.leaving += dt) > 14) { this.heap.mesh.visible = false; this.leaving = -1; }
       return;
     }

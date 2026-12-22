@@ -99,7 +99,7 @@ export class Picking {
       if (six.length < 6) return;
       const shoots = six.map((o, i): Shoot => { const hand = i < 3 ? 'L' : 'R', k = i % 3; return { bush: at.bush, n: o.n, p: o.p, hand, at: PLUCK[k * 2 + (hand === 'L' ? 0 : 1)] }; });
       pl.startPose('idle', { y: pl.pos.y, yaw, duration: DONE + 0.1 });
-      this.c.play.face(yaw, 0.3, 0.55);
+      this.c.play.face(yaw, 0.42, 1.3);
       this.work = { t: 0, shoots, broken: 0, dropped: false };
       const guide = (hand: 'L' | 'R') => (t: number, k: Contact) => this.guide(hand, t, k, yaw);
       pl.touch.start({ seconds: DONE, L: guide('L'), R: guide('R'), bow: 0.45, eyes: six[2].p.clone() });

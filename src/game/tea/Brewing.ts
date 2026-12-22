@@ -272,7 +272,7 @@ export class Brewing {
     const far = Math.hypot(cam.x - this.host.x, cam.z - this.host.z) > 16 || Math.abs(cam.y - this.host.y) > 6;
     this.at.visible = !far;
     this.seated = (pl.posing === 'chair' || pl.posing === 'chairTable' || pl.posing === 'chairSip') && Math.hypot(pl.pos.x - this.host.x, pl.pos.z - this.host.z) < 0.3 && Math.abs(pl.pos.y - this.host.y) < 0.7;
-    if (this.seated && !was) { this.rest = 0; if (pl.posing === 'chair') pl.poseSwap('chairTable'); play.face(this.yaw, 0.42, 0.5); }
+    if (this.seated && !was) { this.rest = 0; if (pl.posing === 'chair') pl.poseSwap('chairTable'); play.face(this.yaw, 0.42, -2.4); }
     if (!this.seated) {
       if (was) { if (this.act) this.tidy(); this.c.card.close(); }
       if (this.kind && (this.rest += dt) > 40) this.tidy();
