@@ -22,10 +22,10 @@ export default async ({ page, run, shot }) => {
 
   await run(async (g) => { const v = g.villas.villas[0]; await g.villas.warm({ x: v.site.x, y: 0, z: v.site.z }); });
   await run((g) => {
-    const v = g.villas.villas[0], sc = v.screens[0], p = sc.at.clone().addScaledVector(sc.n, 2.6);
+    const v = g.villas.villas[0], sc = v.screens[0], p = sc.at.clone().addScaledVector(sc.n, 1.3);
     v.group.localToWorld(p);
     g.player.teleport(p.x, p.z); g.player.pos.y = v.group.position.y + 0.02;
-    g.rig.yaw = Math.atan2(sc.n.x, sc.n.z); g.rig.pitch = 0.1; g.rig.dist = 3; g.rig.snap();
+    g.rig.yaw = Math.atan2(sc.n.x, sc.n.z) + v.site.rot * Math.PI / 2; g.player.yaw = g.rig.yaw + Math.PI; g.rig.pitch = 0.1; g.rig.dist = 3; g.rig.snap();
   });
   await step(20);
   let s = await state();
@@ -65,18 +65,21 @@ export default async ({ page, run, shot }) => {
   check('the picture is 16:9, big enough and uncovered', Math.abs(r.ratio - 16 / 9) < 0.03 && r.h > 200 && r.w > 200 && r.clear && r.inside, JSON.stringify(r));
   await draw(); await wait(5000); await shot(`${tag}-live`);
 
-  await press('换台'); await step(2); s = await state();
-  check('changing stations stops the stream and shows the list', s.open && s.frames === 0);
+  await press('离开'); await step(30); s = await state();
+  check('leaving a YouTube station ends it and gives the game back', !s.open && !s.frozen && s.frames === 0 && s.near === 0 && !s.menu && s.on[0] === 'phoenix', JSON.stringify(s));
+  await draw(); await shot(`${tag}-card`);
+  const open = async () => { await run((g) => g.input.tap('KeyE')); await step(2); };
+  await open();
   await press('CCTV-13 新闻频道'); await step(30); s = await until((x) => x.status === '直播中' || x.notice, 20000);
   check('the first station, on bilibili, plays', s.status === '直播中' && s.frames === 1, JSON.stringify(s));
   await draw(); await wait(5000); await shot(`${tag}-bili`);
-  if (s.open) await press('离开');
-  await step(30); s = await state();
-  check('leaving gives the game back', !s.open && !s.frozen && s.frames === 0 && s.near === 0 && !s.menu, JSON.stringify(s));
-  await draw(); await shot(`${tag}-card`);
-
-  const open = async () => { await run((g) => g.input.tap('KeyE')); await step(2); };
-  await open(); await page.setOfflineMode(true); await press('NHK World'); await step(3); s = await state();
+  await press('边走边看'); await step(30); s = await state();
+  check('leaving a bilibili station: it plays on, the game is back', !s.open && !s.frozen && s.frames === 1 && s.near === 0 && !s.menu && s.prompt === '坐近看或换台', JSON.stringify(s));
+  await open(); await step(30); s = await state();
+  check('E sits down close to it again', s.open && s.near === 1 && s.frames === 1);
+  await press('换台'); await step(2); s = await state();
+  check('changing stations stops the stream and shows the list', s.open && s.frames === 0);
+  await page.setOfflineMode(true); await press('NHK World'); await step(3); s = await state();
   check('no network: a film instead', !s.open && s.film && s.notice.includes('没有网络'), s.notice);
   await page.setOfflineMode(false);
 

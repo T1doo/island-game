@@ -3,11 +3,12 @@ import type { Player } from '../../player/Player';
 import { TalkPanel, type Chip } from '../../ui/TalkPanel';
 import type { World } from '../../world/World';
 import type { Offer } from '../Interact';
-import { CAST } from './cast';
-import { makeMind, nextLine } from './chat/brains';
+import { CAST, type Topic } from './cast';
+import { makeMind, nextLine, topicFor } from './chat/brains';
 import { PLACES, placeIn, wayTo } from './chat/places';
 import { LIMITS, type ChatTurn } from './chat/types';
 import { COMMON } from './common';
+import { holds, learn } from './facts';
 import type { Islanders } from './Islanders';
 import { NEWS } from './news';
 import type { Npc } from './Npc';
@@ -122,14 +123,14 @@ export class Talk {
     const way = this.wayIn(text);
     if (way) { this.answer(way); return; }
     const stop = this.stop = new AbortController();
-    const topic = n.persona.topics.find((t) => t.q === text);
+    const topic = n.persona.topics.find((t) => t.q === text) ?? topicFor(n.persona, text, true);
     this.panel.begin();
     let said = '';
     const p = this.host.player.pos;
     this.mind.reply({ npc: n.def.id, turns: [...this.turns], hour: this.host.hour(), x: p.x, z: p.z, met: (this.memory.met[n.def.id] ?? 1) - 1 }, (bit) => { if (!stop.signal.aborted) { said += bit; this.panel.more(bit); } }, stop.signal).then(() => {
       if (stop.signal.aborted) return;
       this.turns.push({ from: 'npc', text: said.replace(/\[[^\]]\]|\|/g, '').slice(0, LIMITS.npcChars) || '……' });
-      if (topic) { const t = this.memory.told[n.def.id] ??= []; if (!t.includes(topic.id)) { t.push(topic.id); this.save(); } }
+      if (topic) { const t = this.memory.told[n.def.id] ??= []; if (!t.includes(topic.id)) { t.push(topic.id); this.save(); } if (topic.tells) learn(topic.tells); }
       this.panel.offer(this.choices());
       this.panel.done();
     });
@@ -172,8 +173,9 @@ export class Talk {
     if (this.goal) { const g = this.goal; out.push({ kind: 'way', text: '在地图上标出来', act: () => { this.host.setGoal(g); this.goal = null; this.host.notify(`已在地图上标出：${g.name}`); this.answer(COMMON.marked[0]); } }); }
     const serve = this.host.service();
     if (serve) out.push({ kind: 'do', text: serve.text, act: () => { this.end(true); serve.act(); } });
-    const fresh = n.persona.topics.filter((t) => !told.includes(t.id)), old = n.persona.topics.filter((t) => told.includes(t.id));
-    for (const t of [...fresh, ...old].slice(0, 4)) out.push({ kind: told.includes(t.id) ? 'told' : 'topic', text: t.q, act: () => this.ask(t.q) });
+    // news comes before everything else, a question about something not yet seen after the rest
+    const all = n.persona.topics.filter((t) => holds(t.when)), fresh = all.filter((t) => !told.includes(t.id)), old = all.filter((t) => told.includes(t.id)), news = (t: Topic) => +(!!t.when && t.when[0] !== '!');
+    for (const t of [...fresh.sort((a, b) => news(b) - news(a)), ...old].slice(0, 4)) out.push({ kind: told.includes(t.id) ? 'told' : 'topic', text: t.q, act: () => this.ask(t.q) });
     out.push({ kind: 'way', text: '附近有什么好去处？', act: () => this.showPlaces() });
     for (const [what, word] of [['coconut', '椰子'], ['banana', '香蕉']] as const) if (this.host.bag[what] > 0) out.push({ kind: 'do', text: `送一个${word}`, act: () => this.give(what, word) });
     return out;

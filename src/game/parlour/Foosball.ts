@@ -17,7 +17,7 @@ export class Foosball extends ParlourGame {
   private goals = [0, 0];
   private slide = 0;                     // -1 towards the player … 1 away
   private wait = 0;
-  private over = false; private played = false;
+  private over = false;
   private shade = blob(1, FOOS.r * 1.8);
   private stand0 = 0;
   private hands = [new THREE.Vector3(), new THREE.Vector3()]; private fresh = true;
@@ -46,18 +46,17 @@ export class Foosball extends ParlourGame {
   offer(at: THREE.Vector3): string | null {
     const p = this.local(at, V);
     if (Math.abs(p.y) > 0.5 || Math.abs(p.x) > 0.95 || Math.abs(p.z) > 1.35) return null;
-    return this.played ? '接着踢桌上足球' : '踢一局桌上足球';
+    return '踢一局桌上足球';
   }
 
   begin(): void {
-    const side = this.local(this.c.player.pos, V).z >= 0 ? 0 : 1;
-    if (!this.played || side !== this.side) this.restart(side);
+    this.restart(this.local(this.c.player.pos, V).z >= 0 ? 0 : 1);
     this.fresh = true; this.stand0 = clamp(V.x, -0.3, 0.3);
     this.score();
   }
 
   private restart(side: 0 | 1): void {
-    this.side = side; this.goals = [0, 0]; this.over = false; this.played = true;
+    this.side = side; this.goals = [0, 0]; this.over = false;
     this.foe = new Opponent(this.pitch, (1 - side) as 0 | 1, Math.min(2, this.c.store.get('foos.streak')));
     this.c.hud.say('开球', `先进 ${GOALS} 球获胜`);
     this.pitch.serve(side); this.wait = 0;
@@ -100,7 +99,7 @@ export class Foosball extends ParlourGame {
     this.goals[side]++;
     this.score();
     if (this.goals[side] < GOALS) { hud.say(mine ? '进球！' : '丢了一球', `${this.goals[this.side]} : ${this.goals[1 - this.side]}`, mine ? '#ffe08a' : '#ffb3a0'); if (mine) sound.ding(...this.world(0, 1, 0, V).toArray(), 1.3, 0.6); return; }
-    this.over = true; this.played = false;
+    this.over = true;
     if (mine) {
       const n = store.add('foos.win'), row = store.add('foos.streak');
       hud.say('你赢了！', row > 1 ? `连赢 ${row} 局 · 一共赢过 ${n} 局` : '下一局对手会更认真', '#ffe08a');
@@ -149,5 +148,8 @@ export class Foosball extends ParlourGame {
     if (near && this.pitch.goal < 0 && Math.hypot(this.pitch.ball.vx, this.pitch.ball.vz) > 0.02) { this.pitch.step(Math.min(dt, 0.05)); this.draw(dt); }
   }
 
-  stop(): void { super.stop(); for (const r of this.pitch.rods) { r.lift = 0; r.kick = -1; r.a = 0; } if (this.pitch.goal >= 0 && !this.over) { this.pitch.serve(this.side); this.wait = 0; } this.draw(0); }
+  stop(): void { super.stop(); for (const r of this.pitch.rods) { r.lift = 0; r.kick = -1; r.a = 0; } this.draw(0); }
+
+  /** A new ball at the rim. */
+  tidy(): void { this.pitch.serve(this.side); this.pitch.ball.vx = this.pitch.ball.vz = 0; this.draw(0); }
 }

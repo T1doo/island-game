@@ -494,7 +494,6 @@ export class Hats implements BeachToy {
         if (this.first && this.small) {
           this.small.obj.visible = true; this.small.obj.removeFromParent(); this.ctx.group.add(this.small.obj);
           this.ctx.synth.ding(this.goal.x, this.goal.y + 0.5, this.goal.z, 1.7, 0.9);
-          this.ctx.notify('沙子里埋着一顶巴掌大的小草帽，有个小家伙一直在看着它');
         } else this.digs.unearth(this.goal.x, this.goal.y, this.goal.z);
         break;
       }

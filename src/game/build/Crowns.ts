@@ -12,14 +12,14 @@ export class Crowns {
 
   constructor(private plants: Record<string, number[]>, private props: Map<string, PropPart[]>) {}
 
-  /** The corners of a model's leaves, from its simplest version. */
+  /** The corners of a model's leaves, from its far model (not the third one of the big trees, which has too few). */
   private points(name: string) {
     let l = this.leaves.get(name);
     if (!l) {
       const pts: number[] = [], v = new THREE.Vector3();
       let reach = 0, low = Infinity, high = -Infinity;
       for (const part of this.props.get(name) ?? []) if (/leaf|frond/.test(part.kind)) {
-        const pos = part.lods[part.lods.length - 1].getAttribute('position'), step = Math.max(1, Math.floor(pos.count / 2500));
+        const pos = (part.lods[1] ?? part.lods[0]).getAttribute('position'), step = Math.max(1, Math.floor(pos.count / 2500));
         for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i); pts.push(v.x, v.y, v.z); reach = Math.max(reach, Math.hypot(v.x, v.z)); low = Math.min(low, v.y); high = Math.max(high, v.y); }
       }
       this.leaves.set(name, l = { at: Float32Array.from(pts), reach, low, high });

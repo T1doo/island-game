@@ -88,6 +88,8 @@ export abstract class ParlourGame {
   /** The prompt when the player stands here, or null. */
   abstract offer(at: THREE.Vector3): string | null;
   abstract begin(): void;
+  /** Laid out as before the first move: every game starts anew, whatever was left on the table. */
+  abstract tidy(): void;
   abstract update(dt: number, input: Input | null): void;
   /** Away from it, or with nobody at it: `near` when it can be seen. */
   abstract rest(dt: number, near: boolean): void;

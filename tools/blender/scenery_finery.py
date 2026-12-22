@@ -1,5 +1,5 @@
 """Things that carry light and mark places: the trail's lamp posts, the welcome gate, stone lanterns, the stone table with
-its game board, cairns, the hot-air balloon, festoons and bunting. The sizes the game relies on are given with each piece."""
+its game board, the hot-air balloon, festoons and bunting. The sizes the game relies on are given with each piece."""
 import math
 import random
 
@@ -179,7 +179,7 @@ def welcome_arch(emit):
     out(emit, 'welcomeArch', tri_planks=planks, tri_thatch=thatch, solid=solid, glow=glow)
 
 
-# ------------------------------------------------------------------ stone lantern, stone table, cairns
+# ------------------------------------------------------------------ stone lantern, stone table
 def stone_lantern(emit):
     """Six-sided garden lantern, 2.04 m, with an upswept roof; the light sits at 1.3 m."""
     rk, glow = MB(), MB()
@@ -278,24 +278,6 @@ def stone_table(emit):
     mark = MB()                                                           # the ring that lies on the last piece, on the aimed-at point and on a row of five
     torus(mark, (0, 0.0008, 0), 0.0125, 0.0016, hexc('#ff8a3c'), 24, 6)
     emit('goMark', 'glow', 0, mark)
-
-
-def cairns(emit):
-    """Stacks of flat, water-worn stones."""
-    for name, n, r0, seed in (('cairnA', 7, 0.42, 3), ('cairnB', 5, 0.3, 11)):
-        rng = random.Random(seed)
-        mb, y = MB(), -0.06
-        for i in range(n):
-            r = r0 * (1 - 0.72 * (i / n) ** 1.1) * rng.uniform(0.92, 1.08)
-            size = (r, r * rng.uniform(0.3, 0.42), r * rng.uniform(0.74, 0.95))
-            tone = rng.uniform(0.75, 1.05)
-            tint = mix(mix((0.8, 0.77, 0.71), (0.7, 0.62, 0.52), rng.random() * 0.7), (0.6, 0.65, 0.68), rng.random() * 0.5)
-            st = Stone(lambda p, size=size: ellipsoid(p, (0, 0, 0), size), seed * 7 + i, rough=0.13 * r, chip=0.022 * r, scale=1.5 / r)
-            m = lying(st, size, 26, 15)
-            m.c = [tuple(min(1.0, a * b / 0.77 * tone) for a, b in zip(c, tint)) for c in m.c]
-            mb.merge(m, M=rot_y(rng.uniform(0, 6)) @ rot_z(rng.uniform(-0.07, 0.07)), t=v3(rng.uniform(-0.05, 0.05) * r0 * (i > 0), y + size[1] * 0.86, rng.uniform(-0.05, 0.05) * r0 * (i > 0)))
-            y += size[1] * 1.72
-        emit(name, 'rock', 0, mb, custom_normals=False, sharp_angle=60)
 
 
 # ------------------------------------------------------------------ hot-air balloon
@@ -463,7 +445,6 @@ def build_finery(emit):
     welcome_arch(emit)
     stone_lantern(emit)
     stone_table(emit)
-    cairns(emit)
 
 
 def build_finery_play(emit):

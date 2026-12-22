@@ -80,7 +80,7 @@ export class Spots {
     { const x = m.camp.x + 1.15, z = m.camp.z - 2.15; named.set('fire:stool', { x, z, seat: w.terrainAt(x, z) + 0.41, yaw: Math.atan2(m.camp.x - x, m.camp.z - z) }); }
     { const by = (name: string, dx: number, dz: number) => named.set(name, { x: m.camp.x + dx, z: m.camp.z + dz, yaw: Math.atan2(-dx, -dz) }); by('fire:a', -2.7, -1.1); by('fire:b', -0.9, -3.0); }
     named.set('fire:dance', { x: m.camp.x + 3.1, z: m.camp.z + 1.9, yaw: -2.2 });
-    named.set('sand:treat', { x: -26.6, z: 207.9, yaw: -0.785 }); named.set('trail:sign', { x: -30 + Math.sin(2.0) * 0.62, z: -14 + Math.cos(2.0) * 0.62, yaw: 2.0 + Math.PI });
+    named.set('sand:treat', { x: -26.6, z: 207.9, yaw: -0.785 });
     named.set('sand:a', { x: -28.35, z: 208.5, yaw: 0.35 }); named.set('sand:b', { x: -27.1, z: 209.9, yaw: -2.2 });
     named.set('clearing:flowers', { x: c.x + 8.7, z: c.z + 6.7, yaw: 0.95 }); named.set('clearing:well', { x: c.x + 11.4, z: c.z - 0.9, yaw: 1.0 });
     if (L.balloon) { const b = L.balloon; named.set('balloon:a', { x: b.x + 3.3, z: b.z + 0.9, yaw: 1.3 }); named.set('balloon:b', { x: b.x + 1.2, z: b.z + 3.4, yaw: 0.3 }); }
@@ -94,7 +94,8 @@ export class Spots {
         for (const s of S) if (Math.hypot(s.x - x, s.z - z) < Math.hypot(b.x - x, b.z - z)) b = s;
         return { x: b.x - b.dz * off, z: b.z + b.dx * off, yaw: Math.atan2(-b.dx, -b.dz) };
       };
-      named.set('trail:head', near(-55, -52, 1.7));
+      const h = this.route.plan.stations[this.route.plan.gate - 4];      // on the forecourt of the gate, out of the way
+      named.set('trail:head', { ...near(h.x, h.z, 1.3), y: h.y });
       named.set('trail:fork', { x: -27.6, z: -12.2, yaw: 0.4 });
     }
     // doors: they go in and are gone until morning
