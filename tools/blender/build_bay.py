@@ -1,5 +1,5 @@
 """Builds what stands round the starting point in Crescent Bay, and exports public/models/bay.glb.
-The islands out at sea have their own pack, see build_isles.py.
+The islands out at sea are ground, see tools/terrain/isles.mjs.
 
 Run:  python tools/blender/build_bay.py      (needs `pip install bpy numpy`)
       with a file and names behind it, only those models go into that file (to look at them)

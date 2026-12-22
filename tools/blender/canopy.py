@@ -1,4 +1,4 @@
-"""Crowns of twig cards, for the trees of build_all.py and the islands of bay_isles.py."""
+"""Crowns of twig cards, for the trees of build_all.py."""
 import math
 
 from kit import UP, fnoise, mix, norm, np, rot_axis, shade, v3

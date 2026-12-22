@@ -5,7 +5,7 @@ import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render
 import type { Dressing } from './Dressing';
 import { Masonry, type P3 } from './Masonry';
 import { DETAIL, Paving } from './Paving';
-import type { RoutePlan } from './routePlan';
+import type { RoutePlan, Station } from './routePlan';
 import { TrailSide } from './TrailSide';
 import { forestWays } from './waysGround';
 import type { World } from './World';
@@ -20,11 +20,28 @@ export class Trail extends Paving {
   readonly side: TrailSide;
   /** the first metres of the paths that leave it, laid in stone down (or up) to the ground they run on */
   private spurs: { station: number; sd: number; at: P3[] }[] = [];
+  private others: { paving: Paving; rails: Uint8Array }[] = [];
 
   constructor(world: World, private plan: RoutePlan) {
     super(world, plan.stations);
     for (const p of world.meta.paths) if (p.id !== 'main' && p.id !== 'summit' && !forestWays().some((w) => w.id === p.id)) for (const pts of [p.pts, p.pts.slice().reverse()]) this.spur(pts.map((q) => [q[0], q[2]]));
     this.side = new TrailSide(world, plan);
+  }
+
+  /**
+   * Another path in the same stone, away from the trail (the islands off the bay). It is drawn together with the trail and
+   * costs no draw call of its own. `ground`: what its walls stand on; `bridge`: the stations with a railing on both
+   * sides in any case; `open`: places [x, z, r] where something joins and no railing stands; `closed`: it ends in a
+   * terrace with a railing all round. Call before the plants are placed.
+   */
+  annex(S: Station[], ground: (x: number, z: number) => number, bridge: [number, number] | null, open: number[][] = [], closed = false): void {
+    const paving = new Paving(this.world, S, false, 501 + this.others.length * 31), rails = new Uint8Array(S.length), last = S.length - 1;
+    paving.below = ground; paving.closed = closed;
+    paving.rails(rails);
+    if (bridge) for (let i = bridge[0]; i <= bridge[1]; i++) rails[i] = 3;
+    for (const [x, z, r] of open) S.forEach((s, i) => { if (Math.hypot(x - s.x, z - s.z) < r) rails[i] &= ~((z - s.z) * s.dx - (x - s.x) * s.dz > 0 ? 2 : 1); });
+    if (closed) { let k = last; while (k > 0 && S[k - 1].half > S[last].half - 0.05) k--; for (; k <= last; k++) rails[k] = 3; }
+    this.others.push({ paving, rails });
   }
 
   /** A path that begins on the trail: slabs from the kerb out to where the ground has come level with them. */
@@ -80,6 +97,8 @@ export class Trail extends Paving {
     const mat = makePropMaterial(opts), depth = makeDepthMaterial(opts);
     const near: BatchItem[] = [], far = new Masonry(), walls = new Masonry(), guard: number[] = [];
     this.lay(near, far, walls, rails, guard);
+    const ribbons = [far];
+    for (const o of this.others) { const ribbon = new Masonry(); o.paving.lay(near, ribbon, walls, o.rails, guard); this.adoptRails(o.paving); ribbons.push(ribbon); }
     for (const p of this.spurs) near.push(this.laySpur(p.at));
     // footings of lamps and distance stones on the slope below the path
     for (const p of this.side.piers) {
@@ -96,7 +115,7 @@ export class Trail extends Paving {
       dressing.batch(m);
     };
     add(near, true);
-    add([{ geometry: far.geometry(), matrix: new THREE.Matrix4(), far: 1e6, shade: 0 }], false);
+    add(ribbons.map((r) => ({ geometry: r.geometry(), matrix: new THREE.Matrix4(), far: 1e6, shade: 0 })), false);
     dressing.solid('stonePath', walls.solids());
     dressing.solid('stoneRail', guard);
     this.railing(assets, dressing);
