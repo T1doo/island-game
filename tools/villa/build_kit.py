@@ -89,7 +89,8 @@ def main():
             used.update(it['n'] for it in json.load(open(os.path.join(OUT, fn))).get('items', []))
     names = [n for n in kit.ITEMS if n in used or '--all' in args or not used]
     if own:
-        names = [n for n in kit.ITEMS if n in used and n not in shared]
+        # `LOOSE` in the module: pieces the game itself places and moves
+        names = getattr(sys.modules[f'{own}_items'], 'LOOSE', None) or [n for n in kit.ITEMS if n in used and n not in shared]
     objs = []
     tris = 0
     for name in names:

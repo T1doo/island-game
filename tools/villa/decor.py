@@ -1011,4 +1011,5 @@ def surfboards(k):
 
 
 import cabin  # noqa: E402,F401  (more items: the cliff cabin's furniture)
+import games_items  # noqa: E402,F401  (the billiard table)
 import med  # noqa: E402,F401  (and the hillside villa's)
