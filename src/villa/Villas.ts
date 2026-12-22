@@ -55,6 +55,8 @@ export class Villas {
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
   onTv: (v: Villa, sc: Screen) => void = () => {};
 
+  /** While the loading screen is up only the nearest house is loaded (see `warm`); the others wait until play starts. */
+  hold = false;
   private started: Promise<void>;
 
   constructor(private world: World | null, private tex: VillaTextures, private renderer: THREE.WebGLRenderer | null, private sites: VillaSite[] = VILLAS) {
@@ -129,6 +131,7 @@ export class Villas {
   update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3, loose = true): void {
     let near = false, lamp = 0;
     for (const v of this.villas) {
+      v.hold = this.hold;
       v.update(dt, player, hour, time, loose);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
       if (v.ready && d < 300) near = true;
