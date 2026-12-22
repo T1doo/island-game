@@ -12,7 +12,7 @@ export const VIEWS = {
   windmill: [128, 27, 4, 7], treeHouse: [30, 11, 8.6, 7.4, { at: [335, 36] }], wreck: [52, 20, 4, 1.8], trailhead: [58, 11, 3, 1.8], pavilion: [120, 13, 3.4, 2.6], bell: [104, 8, 2.4, 1.9], cave: [226, 10.5, 2.6, 2], caveTide: [178, 13, 3, 2],
   cavePine: [196, 9, 3, 1.4], caveGully: [8, 11, 4, 1.2], caveEast: [18, 9.5, 2.6, 1.4], caveSky: [118, 10, 4, 1.4], stoneHeads: [120, 13, 2.6, 1.8], climbing: [152, 26, 4, 7], watchtower: [246, 22, 11, 8],
   raftDock: [98, 13, 3.6, 1.7], raftStage: [62, 13, 3.4, 1.5],
-  perch: [311, 19, 5, 1.4, { y: 149.9 }],
+  perch: [311, 19, 5, 1.4, { y: 149.9 }], spring: [208, 24, 8, 2.2, { y: 84.95 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [284, 13, 4, 1.2],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],
   'villa-V1': [8, 34, 8, 4], 'villa-V5': [300, 33, 8, 5], 'villa-V6': [20, 47, 10, 7], 'villa-V7': [166, 36, 7, 4], 'villa-V8': [12, 34, 7, 6],

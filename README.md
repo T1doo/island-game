@@ -424,7 +424,7 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。山上的中式房子（栖云小筑 `villa_perch.py`、听松茶舍 `villa_tea.py`）另有一套构件 `cnstyle.py`（翘角瓦顶、花格窗、推拉门、栏杆、可以上下叠放的木楼梯、月洞门），家具在 `mount_items.py`（单独打包成 `mount_kit.glb`：`build_kit.py --own mount`），挂轴、屏风和匾额由 `make_mount_art.py` 画出。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。山上的中式房子（栖云小筑 `villa_perch.py`、云汤山居 `villa_spring.py`）另有一套构件 `cnstyle.py`（翘角瓦顶、花格窗、推拉门、栏杆、可以上下叠放的木楼梯、月洞门），共用的家具在 `mount_items.py`，各家自己的在 `<名字>_items.py`（单独打包成 `<名字>_kit.glb`：`build_kit.py --own mount`），挂轴、屏风和匾额由 `make_mount_art.py` 画出。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
