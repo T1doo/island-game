@@ -8,7 +8,7 @@ import type { World } from './World';
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05 };
 
 /**
- * Buildings and scanned set pieces: thatched stilt hut at the camp, lookout pavilion on the cliffs, beach bar
+ * Buildings and scanned set pieces: thatched stilt hut at the camp, beach bar
  * on the surf beach, (all of them walk-in, with stairs and furniture), plus barrels, crates,
  * lanterns and a cannon.
  * (Treasure chests are not scenery: see src/game/items/Chests.ts.)
@@ -34,14 +34,8 @@ export class Scenery {
       this.prop('crate', x + 3.9, z - 0.9, 1.1, 0.5);
     }
 
-    // --- lookout pavilion on the windy cliffs, with an old cannon watching the sea
-    {
-      const x = lm.cliffs.x, z = lm.cliffs.z;
-      const y = this.building('pavilion', x, z, 2.7, 2.7);
-      this.spawn('lantern', x + 2.1, y + 0.3, z + 2.1, 2.2);
-      this.prop('cannon', x - 7, z - 5, -2.2, 1.0);
-      this.prop('barrel', x + 4.2, z + 1.5, 1.0, 0.45);
-    }
+    // --- an old cannon on the windy cliffs, watching the sea (the lookout itself: WindLookout.ts)
+    this.prop('cannon', lm.cliffs.x - 7, lm.cliffs.z - 5, -2.2, 1.0);
 
     // --- tiki bar behind the surf beach
     {
