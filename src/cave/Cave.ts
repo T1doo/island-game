@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { OLD_SUMMIT, ROCK_TONE } from '../render/rockTone';
 import type { Dressing } from '../world/Dressing';
 import type { Ladder, Route } from '../world/Route';
 import type { Terrain } from '../world/Terrain';
@@ -131,6 +132,7 @@ varying vec2 vGlow;
 // noise drawn out downwards, for what has run down a wall, whichever way the wall faces
 vec4 runs(vec3 bw, float across, float down, float shift) { return mix(texture2D(uNoiseTex, vec2(vW.x * across, vW.y * down + shift)), texture2D(uNoiseTex, vec2(vW.z * across + 0.37, vW.y * down + shift)), smoothstep(0.35, 0.65, bw.x / (bw.x + bw.z + 1e-4))); }
 const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
+${ROCK_TONE}
 void main() {
   #ifdef MOUTH
     // the passage runs on a little way past the mountainside: only what is under the ground is drawn, and a little more, so
@@ -149,6 +151,7 @@ void main() {
   // pale limestone high in the mountain, warm brown rock lower down
   float high = smoothstep(96.0, 128.0, vW.y + (macro.g - 0.5) * 24.0);
   float layer = mix(L_CLIFF, L_SUMMIT, step(0.5, high));
+  vec3 old = layer > 5.5 ? ${OLD_SUMMIT} : vec3(1.0);
   #if defined(FORM) && !defined(FLOW)
     float stone = step(vForm.x, 0.5);
     vec3 q = vW / mix(3.7, 1.45, stone) + stone * vForm.z * 7.0;
@@ -156,18 +159,19 @@ void main() {
     vec3 q = vW / 3.7;
   #endif
   vec3 alb = vec3(0.0), wn = vec3(0.0); float h = 0.0;
-  if (bw.x > 0.02) { vec3 t = texture(tLayN, vec3(q.zy, layer)).rgb; alb += texture(tLayC, vec3(q.zy, layer)).rgb * bw.x; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(0.0, tn.y, tn.x) * bw.x; h += t.z * bw.x; }
-  if (bw.z > 0.02) { vec3 t = texture(tLayN, vec3(q.xy, layer)).rgb; alb += texture(tLayC, vec3(q.xy, layer)).rgb * bw.z; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, tn.y, 0.0) * bw.z; h += t.z * bw.z; }
+  if (bw.x > 0.02) { vec3 t = texture(tLayN, vec3(q.zy, layer)).rgb; alb += texture(tLayC, vec3(q.zy, layer)).rgb * old * bw.x; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(0.0, tn.y, tn.x) * bw.x; h += t.z * bw.x; }
+  if (bw.z > 0.02) { vec3 t = texture(tLayN, vec3(q.xy, layer)).rgb; alb += texture(tLayC, vec3(q.xy, layer)).rgb * old * bw.z; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, tn.y, 0.0) * bw.z; h += t.z * bw.z; }
   if (bw.y > 0.02) {
     // what is walked on is gravel and grit, the roof is rock
     float gravel = smoothstep(0.72, 0.9, n.y);
     #if defined(FORM) && !defined(FLOW)
       gravel *= 1.0 - stone;
     #endif
-    vec3 t = texture(tLayN, vec3(q.xz, layer)).rgb; vec3 c = texture(tLayC, vec3(q.xz, layer)).rgb;
+    vec3 t = texture(tLayN, vec3(q.xz, layer)).rgb; vec3 c = texture(tLayC, vec3(q.xz, layer)).rgb * old;
     if (gravel > 0.01) { vec2 uv = vW.xz / 2.6; t = mix(t, texture(tLayN, vec3(uv, L_PEBBLE)).rgb, gravel); c = mix(c, texture(tLayC, vec3(uv, L_PEBBLE)).rgb * vec3(0.8, 0.74, 0.68), gravel); }
     alb += c * bw.y; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, 0.0, tn.y) * bw.y; h += t.z * bw.y;
   }
+  vec3 raw = alb / old;
   // beds of different stone, a hand's width to a metre thick, and rusty seeps down the walls
   float bed = texture2D(uNoiseTex, vec2(vW.y * 0.057 + macro.r * 0.12, 0.31 + macro.b * 0.02)).r;
   alb *= mix(vec3(0.95, 0.88, 0.8), vec3(1.02, 1.02, 1.06), high) * (0.74 + 0.5 * bed) * (0.74 + 0.5 * h);
@@ -176,7 +180,7 @@ void main() {
   #ifdef MOUTH
     // at the rim the rock is as bleached as the mountainside it goes over into
     float rim = smoothstep(-1.5, 0.0, gap);
-    alb = mix(alb, alb * vec3(1.5, 1.42, 1.2), rim);
+    alb = mix(alb, rockTone(raw, high, macro.b) * (0.72 + 0.5 * h), rim);
   #endif
   float wet = 0.0;
   vec3 bump = wn * 1.25;
