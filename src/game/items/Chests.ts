@@ -145,7 +145,7 @@ const CHESTS: ChestDef[] = [
   { id: 'start', place: '月牙湾的路牌旁', loot: [['ropegun', 1], ['map', 1], ['coin', 5]],
     at: (_w, lm) => ({ x: -10.9, z: 201, yaw: facing(-10.9, 201, lm.spawn.x, lm.spawn.z) }) },          // beside the fingerpost at the market end (BaySigns.ts), open sand all round
   { id: 'camp', place: '营地木屋的阁楼上', loot: [['piton', 8], ['coin', 10]],
-    at: () => inBuilding('camp', -1.45, -5.35, 6.3, 0.25) },
+    at: () => inBuilding('camp', -2.03, -5.27, 6.3, 1.82) },
   { id: 'islet', place: '泻湖中间的小沙洲', loot: [['necklace', 1], ['coin', 15]],
     at: (_w, lm) => ({ x: lm.islet.x + 2.5, z: lm.islet.z + 1.5, yaw: 0.7 }) },
   { id: 'pier', place: '老栈桥的尽头', loot: [['hatPirate', 1], ['coin', 15]],
@@ -159,9 +159,9 @@ const CHESTS: ChestDef[] = [
   { id: 'cave', place: '回声洞的洞口', loot: [['keepLantern', 1], ['coin', 30]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['eyepatch', 1], ['coin', 15]],
-    at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
+    at: () => ({ x: -376.3, z: -201.1, yaw: 1.25 }) },
   { id: 'surf', place: '长浪滩的浪花吧后面', loot: [['piton', 6], ['coin', 30]],
-    at: (_w, lm) => ({ x: lm.surf.x - 39.8, z: lm.surf.z - 12.5, yaw: -Math.PI / 2 + 0.3 }) },
+    at: (w, lm) => { const [x, z] = settle(w, lm.surf.x - 39.3, lm.surf.z - 17, 0.6); return { x, z, yaw: 0.2 }; } },          // on the grass across the path, facing the club
   { id: 'summit', place: '望海峰石台的角落', loot: [['glider', 1], ['coin', 30]],
     at: (w) => onFloor(w, SUMMIT_DECK.x + 8.85, SUMMIT_DECK.z + 4, SUMMIT_DECK.y, -Math.PI / 2) },
   { id: 'ledge', place: '半山腰的悬崖平台', loot: [['crown', 1], ['coin', 50]],
@@ -187,7 +187,7 @@ const CHESTS: ChestDef[] = [
   { id: 'towerTop', place: '瞭望塔的塔顶', loot: [['keepSpyglass', 1], ['coin', 20]],
     at: (w) => onFloor(w, 152.3, -215.45, 128, -0.85) },
   { id: 'treeHouse', place: '林中树屋的小屋里', loot: [['piton', 6], ['coin', 20]],
-    at: (w) => onFloor(w, 334.6, 35.3, 23.5, 0.25) },
+    at: (w) => onFloor(w, 334, 35.08, 23.5, 1.82) },
   { id: 'wreck', place: '沉船湾老商船的甲板上', loot: [['keepLog', 1], ['coin', 25]],
     at: (w) => ({ ...onFloor(w, -295.6, -383.5, 3, -0.6), lean: 0.6 }) },          // the whole deck lists: it lies flat on the boards, its front downhill
   { id: 'windmill', place: '风车小丘的磨坊脚下', loot: [['keepBell', 1], ['coin', 15]],
