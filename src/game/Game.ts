@@ -12,6 +12,7 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { NEW_YEAR } from './festival';
 import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
@@ -510,6 +511,7 @@ export class Game {
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
         hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
+        newYear: NEW_YEAR.on,
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
