@@ -57,6 +57,7 @@ import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
+import { Parlour } from './parlour/Parlour';
 import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
@@ -73,6 +74,7 @@ import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
+import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
@@ -127,6 +129,8 @@ export class Game {
   readonly play: Play;
   /** the ball, the goalkeeper and the games in the football hall on the beach */
   readonly football: Football;
+  /** billiards, table football and darts inside the buildings */
+  readonly parlour: Parlour;
   /** the people of the island */
   readonly npcs: Islanders;
   readonly talk: Talk;
@@ -374,7 +378,7 @@ export class Game {
     }
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
-    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
@@ -562,6 +566,13 @@ export class Game {
       });
       this.interact.providers.unshift(() => this.football.offer());
       this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
+      this.parlour = new Parlour({
+        player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+        first: () => this.first.on, fov: () => this.fov, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+      });
+      this.interact.providers.unshift(() => this.parlour.offer());
+      this.interact.overlays.unshift((offer, hint) => this.parlour.overlay(offer, hint));
+      this.touch.addButton({ id: 'cuetip', label: () => this.parlour.tip, code: 'KeyR', show: () => !!this.parlour.tip });
       this.touch.addButton({ id: 'shoot', label: () => (this.football.charging ? '松开' : '射门'), code: 'KeyF', mode: 'hold', drag: true, show: () => this.football.playing && !inv.hand && !this.build.active, accent: () => this.football.inReach });
     }
     {
@@ -606,7 +617,7 @@ export class Game {
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
-      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => this.parlour?.close,
       carrier: () => {
         const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
         if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
@@ -869,10 +880,10 @@ export class Game {
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -881,7 +892,7 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
@@ -892,12 +903,13 @@ export class Game {
     this.player.touch.bow(dt);
     // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
-    if (!seen) this.first.arms(dt);
+    if (!seen && !this.parlour.busy) this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
+    this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
     this.sail.after(dt, this.time, hands, this.camera, this.renderer.domElement.height);
     this.sail.keepDry(this.ocean, this.camera.position);
@@ -925,13 +937,13 @@ export class Game {
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     if (this.first.on) this.tableCam.reset(this.dining.meal);
-    else if (!paused && !this.play.gomoku.busy && !posing) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
-    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing ? null : input, this.focus, eye, diving, this.time);
+    else if (!paused && !this.play.gomoku.busy && !posing && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
-    if (this.first.on && !this.first.switching) this.player.character.headless = !seen;
+    if (this.first.on && !this.first.switching && !this.parlour.filming) this.player.character.headless = !seen;
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -940,6 +952,7 @@ export class Game {
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
+    if (!this.portrait) this.parlour.view();
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -950,7 +963,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom(this.first.on && !seen, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom((this.first.on && !seen) || this.parlour.filming, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -967,7 +980,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing });
+    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
@@ -976,7 +989,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,

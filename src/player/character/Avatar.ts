@@ -208,8 +208,10 @@ export class Avatar {
     const dress = look.top === 'Top_Dress' && this.parts.has('Dress_Skirt'), bottom = dress ? 'Dress_Skirt' : look.bottom;
     for (const id of [look.top, bottom, look.over, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
     if (look.glasses) worn.add('Acc_Sunglasses');
-    if (look.flower) worn.add('Acc_Flower');
-    if (look.hair !== 'none') worn.add((hat || look.covered) && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
+    if (look.flower && !look.pinned) worn.add('Acc_Flower');          // the brim of a deep hat is where it would be
+    // a bun or a tail is pinned up inside a deep hat: what shows below the brim is short
+    const cut = look.pinned && /^Hair_(Bun|Buns|Pony)$/.test(look.hair) && this.parts.has('Hair_Buzzed') ? 'Hair_Buzzed' : look.hair;
+    if (cut !== 'none') worn.add((hat || look.covered) && this.parts.has(cut + '_Hat') ? cut + '_Hat' : cut);
     if (look.beard) worn.add('Hair_Beard');
     if (look.moustache) worn.add('Hair_Moustache');
     for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));

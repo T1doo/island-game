@@ -6,6 +6,8 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+# A Blender that cannot read compressed packs: point HELD_BODIES at a folder of plain copies of male.glb and female.glb.
+BODIES = os.environ.get('HELD_BODIES') or os.path.join(ROOT, 'public', 'models', 'characters')
 _trees = {}
 
 
@@ -13,7 +15,7 @@ def _load(bone):
     if bone in _trees: return _trees[bone]
     r = []
     for who in ('male', 'female'):
-        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'public', 'models', 'characters', who + '.glb')); new = [o for o in bpy.data.objects if o not in before]
+        before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(BODIES, who + '.glb')); new = [o for o in bpy.data.objects if o not in before]
         arm = next(o for o in new if o.type == 'ARMATURE'); h = arm.matrix_world @ arm.data.bones[bone].head_local; at = v3(h.x, h.z, -h.y); V, F = [], []
         for o in new:
             if o.type == 'MESH' and o.name.split('.')[0] in ('Body', 'Top_Tee', 'Bottom_Shorts'):
