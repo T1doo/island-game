@@ -3,7 +3,7 @@ import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/pl
 
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
-  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen';
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat';
 
 /** A place drawn on the atlas with an icon. */
 export interface AtlasSite {
@@ -44,6 +44,9 @@ export const KINDS: Record<SiteKind, KindDef> = {
   bridge: { label: '桥', color: '#8a5a2b', rank: 2, line: true, d: 'M2 7.500c5.500 5 14.500 5 20 0 M2 13c5.500 4 14.500 4 20 0 M7 10.200v5 M12 11.200v5.500 M17 10.200v5' },
   boat: { label: '船', color: '#2f6f8f', rank: 2, d: 'M11 2.800V15H4.500z M12.800 5.500c3 2.400 4.600 5.600 5 9.500h-5z M2.800 16.800h18.400l-2.600 4.400H5.400z' },
   dock: { label: '码头', color: '#2f6f8f', rank: 2, line: true, d: 'M12 7.500V20 M12 20c-4.200 0-7-2.600-7-6 M12 20c4.200 0 7-2.600 7-6 M8.500 11h7 M12 3.200a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200' },
+  car: { label: '越野车', color: '#d9661f', rank: 2, d: 'M2.5 16.200v-3.700l2.300-.600 1.700-4.400h9l2.700 4.400 3.300 1v3.300h-1.300a2.900 2.900 0 0 0-5.800 0H9.800a2.900 2.900 0 0 0-5.800 0z M8.200 9.300 7.100 12h4.100V9.300z M12.800 9.300V12h4.300l-1.600-2.700z M6.900 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z M17.300 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z' },
+  heli: { label: '直升机', color: '#3f6fb5', rank: 2, d: 'M3 5h18v1.600h-8.200v1.900c3.600.300 6.200 2.600 6.700 6.300H13l-5.500-2.800H3.500L2.200 8.200h1.600l1.200 2.200h3.200c.700-1 1.700-1.600 3-1.800V6.600H3z M14.300 10.400v2.800h3.300c-.500-1.500-1.600-2.500-3.300-2.800z M7 18.200h11.500l1.700-1.200.9 1.300-2.100 1.500H7z M10 15.500h1.600v3H10z M15 15.500h1.600v3H15z' },
+  speedboat: { label: '快艇', color: '#1c8fa8', rank: 2, d: 'M2 13.500h20l-3.200 5H5.500z M9.500 12.300l2-4.300h4.200l3.300 4.300z M4 11.200h3.500v1.100H4z M2.500 20.300c1.600-1.100 3.100-1.100 4.700 0s3.200 1.100 4.800 0 3.200-1.100 4.800 0 3.100 1.100 4.700 0v1.700c-1.600 1.100-3.100 1.100-4.700 0s-3.200-1.100-4.800 0-3.200 1.100-4.800 0-3.100-1.100-4.700 0z' },
   chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
   chestOpen: { label: '已开的宝箱', color: '#8c8068', rank: 3, d: 'M4 10.500a4.500 4.500 0 0 1 4.500-4.500h7a4.500 4.500 0 0 1 4.500 4.500v.800H4z M4 12.800h6.300v2.200h3.400v-2.200H20V19H4z' },
 };

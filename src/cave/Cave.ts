@@ -808,8 +808,9 @@ export class Cave {
 
   // ---------------------------------------------------------------- every frame
   /** Is the player underground? Call first thing in a frame, before anything asks the world about the ground. */
-  track(pos: THREE.Vector3): void {
-    this.under.track(pos.x, pos.y, pos.z);
+  /** `driving`: in a car, boat or helicopter, which keep to the island's surface. */
+  track(pos: THREE.Vector3, driving = false): void {
+    if (driving) this.under.active = false; else this.under.track(pos.x, pos.y, pos.z);
     if (this.under.active && !this.wasActive) this.entered = true;
     this.wasActive = this.under.active;
   }

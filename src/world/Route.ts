@@ -213,6 +213,15 @@ export class Route {
     return l;
   }
 
+  /** Leave the hand rail out within `r` metres of (x, z), where something joins the trail. Call before `build`. */
+  openRail(x: number, z: number, r: number): void {
+    this.plan.stations.forEach((s, i) => {
+      const rx = x - s.x, rz = z - s.z;
+      if (Math.hypot(rx, rz) < r) this.rails[i] &= ~(rz * s.dx - rx * s.dz > 0 ? 2 : 1);
+    });
+    for (let i = 1; i < this.rails.length - 1; i++) for (const bit of [1, 2]) if ((this.rails[i] & bit) && !(this.rails[i - 1] & bit) && !(this.rails[i + 1] & bit)) this.rails[i] &= ~bit;      // no post on its own
+  }
+
   /**
    * Line the ladders up with the ones that are drawn: where a ladder belongs to a building with a hull, look for its
    * rungs and rails from the climber's side at every height and move foot and head on to them. Call after `Dressing`
@@ -498,7 +507,6 @@ export class Route {
       const S = this.plan.stations, [e, w] = this.plan.bridge;
       let best = -1, bd = 9;
       for (let i = 0; i < S.length; i++) {
-        if (!this.rails[i]) continue;
         const dx = S[i].x - p.x, dz = S[i].z - p.z, d = dx * dx + dz * dz;
         if (d < bd && Math.abs(S[i].y - p.y) < 2.5) { bd = d; best = i; }
       }
