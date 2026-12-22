@@ -189,9 +189,32 @@ export class Synth {
 
   /** A hand drum, recorded: `tone` 0 is the deep middle of the skin, 1 the open edge, 2 a slap on the rim. */
   drum(x: number, y: number, z: number, tone: number, volume = 1, delay = 0): void {
-    const hit = () => this.audio.playAt('drum', x, y, z, 0.85 * volume, 6, 140, 1, tone < 1 ? 0 : tone < 2 ? 1 : 2);
+    const hit = () => { this.onDrum?.(x, y, z, tone, volume); this.audio.playAt('drum', x, y, z, 0.85 * volume, 6, 140, 1, tone < 1 ? 0 : tone < 2 ? 1 : 2); };
     if (delay > 0) setTimeout(hit, delay * 1000); else hit();
   }
+
+  /** Told of every stroke on a hand drum (the echo in the cave listens). */
+  onDrum: ((x: number, y: number, z: number, tone: number, volume: number) => void) | null = null;
+  /** The same stroke coming back off a wall: `dull` is the highest pitch, in Hz, that is left of it. */
+  drumEcho(x: number, y: number, z: number, tone: number, volume: number, dull: number): void {
+    const e = this.ear, d = this.far(x, y, z), side = ((x - e.x) * e.rx + (z - e.z) * e.rz) / (d || 1);
+    this.audio.engine.play('drum', { volume: 0.6 * volume, rate: 0.97, pan: side * 0.8, lowpass: dull, variant: tone < 1 ? 0 : tone < 2 ? 1 : 2 });
+  }
+
+  /** Two hands: the flat smack of the palms and the little hollow of air between them. */
+  clap(x: number, y: number, z: number, volume = 1, dull = 0): void {
+    const a = this.at(x, y, z, 2.3 * volume, dull ? 40 : 5, dull ? 200 : 70);
+    if (!a) return;
+    let out: AudioNode = a.out;
+    if (dull) { const f = a.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = dull; f.Q.value = 0.5; f.connect(a.out); out = f; }
+    const p = 0.94 + Math.random() * 0.12;
+    this.burst(a.ctx, out, a.t, 0.5, 0.018, 'bandpass', 2600 * p, 0.8);
+    this.burst(a.ctx, out, a.t + 0.009, 1.1, 0.05, 'bandpass', 1250 * p, 1.4);
+    this.burst(a.ctx, out, a.t + 0.012, 0.35, dull ? 0.22 : 0.11, 'bandpass', 900 * p, 0.7);
+  }
+
+  /** Something a little later, on the clock on the wall. */
+  later(seconds: number, what: () => void): void { setTimeout(what, seconds * 1000); }
 
   /** A rocket leaving the ground: a rising whistle. */
   whistle(x: number, y: number, z: number, seconds: number): void {
