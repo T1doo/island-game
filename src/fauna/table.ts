@@ -67,6 +67,8 @@ export const HOMES: Home[] = [
 ];
 
 /** Where macaws gather: on the roofs, rocks and palm crowns round these places, and on the ground between them. */
+/** the two kinds of macaw */
+export const PARROTS: Record<string, string> = { macaw: '红金刚鹦鹉', macaw_blue: '蓝黄金刚鹦鹉' };
 export const ROOSTS: { x: number; z: number; n: number; kind: 'macaw' | 'macaw_blue' }[] = [
   { x: -34, z: 180, n: 4, kind: 'macaw' }, { x: -96, z: 100, n: 4, kind: 'macaw_blue' }, { x: 20, z: -30, n: 4, kind: 'macaw' }, { x: 110, z: 40, n: 3, kind: 'macaw_blue' }, { x: -340, z: 226, n: 3, kind: 'macaw' }, { x: 240, z: 268, n: 3, kind: 'macaw_blue' },
 ];

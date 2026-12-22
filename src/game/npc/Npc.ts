@@ -27,6 +27,8 @@ export interface NpcFrame {
 
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const LAMP = new THREE.Color();
+/** eyes resting on whoever the head is turned to */
+const AHEAD = { lookX: 0, lookY: 0 };
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 /** Clips that belong to a conversation and are played at most once in a row. */
@@ -474,7 +476,7 @@ export class Npc {
       // the face: the mouth moves while they speak, a smile for company, eyes shut when asleep
       this.warmth += ((this.talking ? 0.45 : this.lookWeight > 0.5 ? (f.lens ? 0.75 : 0.3) : 0) - this.warmth) * (1 - Math.exp(-step * 3));
       const laugh = anim === 'n_laugh' || anim === 'n_heart' || anim === 'wave';
-      ch.face(this.asleep ? { blink: 1 } : { talk: this.speaking ? 1 : 0, smile: laugh ? 0.9 : this.warmth });
+      ch.face(this.asleep ? { blink: 1 } : { talk: this.speaking ? 1 : 0, smile: laugh ? 0.9 : this.warmth, ...(f.lens && this.lookWeight > 0.5 ? AHEAD : null) });
     }
     ch.root.position.copy(this.pos);
     ch.root.rotation.set(0, this.yaw, 0);

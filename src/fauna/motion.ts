@@ -80,7 +80,7 @@ export abstract class Mover {
   }
 
   /** what the head is mounted on, for finding out where the look has to go */
-  protected eyes = 0;
+  eyes = 0;
 
   update(dt: number): void {
     this.time += dt;

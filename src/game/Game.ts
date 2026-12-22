@@ -78,6 +78,9 @@ import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+import { Album, type Photo } from './photo/Album';
+import { PhotoMode, type Subject } from './photo/PhotoMode';
+import { lens as faunaLens } from '../fauna/motion';
 
 /** Places worth stopping at to breathe the sea air. */
 const VIEWS = POIS.filter((p) => p.kind === 'viewpoint' || p.kind === 'summit');
@@ -161,6 +164,12 @@ export class Game {
   readonly sea: Sea;
   /** animals on land and in the air */
   readonly fauna: Fauna;
+  /** the player's camera, and the photos taken with it */
+  readonly photo: PhotoMode; readonly album: Album;
+  /** Shows a photo over everything else (the journal sets it); while `isOpen` it has the keyboard. */
+  viewer: { isOpen: boolean; show(p: Photo): void; close(): void } | null = null;
+  /** what the player hears while they compose a picture: nothing, so that the keys move the camera and not them */
+  private readonly idle = new Input();
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -434,7 +443,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.viewer?.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -478,7 +487,7 @@ export class Game {
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw) => { this.faceTo = yaw + Math.PI; },
-        viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
+        viewHeight: () => this.viewHeight, persist: !params.has('fresh'),
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.play.piano.attach(this.villas, this.interact);
@@ -510,7 +519,7 @@ export class Game {
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
         world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), viewHeight: () => this.renderer.domElement.height,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), viewHeight: () => this.viewHeight,
         sign: (text, x, y, z, yaw, w, h) => this.dressing.label(text, x, y, z, yaw, w, h, { color: '#fff6e2' }),
         swingCam: (yaw, rate, dt) => {
           if (this.input.lookX || this.input.lookY) looked = this.time;
@@ -627,6 +636,9 @@ export class Game {
     void this.fauna.load();
     this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
 
+    this.album = new Album(!params.has('fresh'));
+    this.photo = this.camcorder(canvas, mobile);
+
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
     if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); this.rig.yaw = this.player.yaw = 0; this.rig.pitch = 0.2; }
@@ -642,6 +654,63 @@ export class Game {
     this.resize();
   }
 
+  /** The player's camera (O): what it needs from the rest of the game. */
+  private camcorder(canvas: HTMLElement, mobile: boolean): PhotoMode {
+    let hadMouse = false;
+    const page = document.documentElement.classList, kind = (id: string) => (id === 'dog' || id === 'cat' ? 'pet' : 'animal');
+    const photo = new PhotoMode({
+      world: this.world, player: this.player, camera: this.camera, renderer: this.renderer, post: this.post, album: this.album, mobile,
+      touch: () => this.touch.active, hour: () => this.sky.time, time: () => this.time, inside: () => this.first.on,
+      hold: (code, down) => this.input.setKey(code, down),
+      clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
+      subjects: (at, reach) => {
+        const out: Subject[] = [];
+        for (const n of this.npcs.all) if (n.about && n.pos.distanceToSquared(at) < reach * reach) out.push({ id: n.def.id, kind: 'person', name: n.persona.name, head: n.headAt(new THREE.Vector3()), r: 0.32, pose: n.poses(at) ? () => n.gesticulate('耶') : undefined });
+        this.fauna.around(at, reach, (id, name, head, r) => out.push({ id, kind: kind(id), name, head: head.clone(), r }));
+        return out;
+      },
+      where: (x, z) => {
+        const at = this.player.pos, zone = this.cave.zoneName(at) ?? this.world.meta.zoneNames[this.world.zoneAt(x, z)], near = this.cave.under.active ? null : POIS.filter((p) => p.built && p.kind !== 'spawn').map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d)[0];
+        const poi = near && near.d < 24 ? near.p : null;
+        return { poi: poi?.id ?? '', place: this.villas.zoneName(at) ?? poi?.name ?? zone, zone };
+      },
+      weather: () => (this as unknown as { weather?: { kind?: string } }).weather?.kind,
+      emote: (clip) => this.emotes.do(clip), canEmote: () => this.emotes.ready && !this.play.ride,
+      sound: (name) => {
+        const a = this.audio;
+        if (name === 'shutter') this.play.synth.shutter();
+        else if (name === 'open' || name === 'close') a.play('switch', { volume: 0.4, rate: name === 'open' ? 1.25 : 0.95 });
+        else a.play('pop', { volume: 0.28, rate: 1.7 });
+      },
+      resize: () => this.resize(),
+      opened: () => {
+        this.wheel.close();
+        this.first.set(false, false);
+        this.input.loose = true; hadMouse = !!document.pointerLockElement;
+        if (hadMouse) document.exitPointerLock();
+        page.add('photo');
+        this.npcs.lens = faunaLens.at = this.camera.position;
+      },
+      closed: () => {
+        this.npcs.lens = faunaLens.at = null;
+        page.remove('photo');
+        this.input.loose = false; this.input.setKey('Space', false); this.input.setKey('KeyC', false);
+        this.player.character.root.visible = true;
+        this.camera.fov = this.fov; this.applyViewShift(); this.camera.updateProjectionMatrix();
+        this.first.set(this.settings.data.view === 'first', false);
+        this.rig.snap();
+        if (hadMouse && !this.menu.isOpen && !this.touch.active) this.canvas.requestPointerLock?.()?.catch?.(() => {});
+      },
+      view: (p) => this.viewer?.show(p),
+    }, canvas);
+    this.touch.addAction('拍照', 'KeyO');
+    this.touch.onCamera = () => this.input.tap('KeyO');
+    return photo;
+  }
+
+  /** Can the camera be brought out now? */
+  private get handy(): boolean { return !this.build.active && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy && !this.first.switching && !this.portrait; }
+
   /** To the start of the journey: on the sand, looking out over the bay with the ship and the arch in view. */
   private toStart(): void {
     this.player.teleport(START.x, START.z);
@@ -649,6 +718,9 @@ export class Game {
     this.player.yaw = START.look + Math.PI;
     this.rig.snap();
   }
+
+  /** Height of the picture in pixels, for whatever is drawn as points: a photo is often larger than the window. */
+  private get viewHeight(): number { return this.photo?.height || this.renderer.domElement.height; }
 
   /** The field of view of whichever view is in use. */
   private chest = new THREE.Vector3();
@@ -661,9 +733,9 @@ export class Game {
     this.hud.showFps = d.showFps;
     this.hud.setHelp(d.showHelp);
     this.first.fov = d.fovFirst; this.first.motion = d.headMotion ? 0.35 : 0;
-    this.first.set(d.view === 'first' && !this.portrait, this.running && !this.menu.isOpen);
+    this.first.set(d.view === 'first' && !this.portrait && !this.photo?.isOpen, this.running && !this.menu.isOpen);
     this.touch.setView(d.view === 'first');
-    if (this.camera.fov !== this.fov && !this.first.switching) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
+    if (this.camera.fov !== this.fov && !this.first.switching && !this.photo?.isOpen) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
     this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
     this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
     if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
@@ -736,6 +808,7 @@ export class Game {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h, this.pixelRatio);
+    if (this.photo?.isOpen) this.photo.layout();
   }
 
   start(): void {
@@ -799,6 +872,7 @@ export class Game {
     this.vegetation.warm();
     for (const t of this.grass.mesh.children) t.visible = true;
     try {
+      this.post.warm();
       this.post.render(0);
       // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
       // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
@@ -840,11 +914,15 @@ export class Game {
     this.time += dt;
     this.frame++;
     const input = this.input;
+    this.photo.prepare();
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab') && !this.tv.isOpen) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && !this.tv.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen && !this.viewer?.isOpen) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.viewer?.isOpen && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen;
+    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || !!this.viewer?.isOpen;
+    if (this.photo.isOpen) { if (!covered) this.photo.control(input); } else if (!covered && input.hit('KeyO')) { if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); }
+    // while a picture is composed the island goes on, but the keys are the camera's
+    const paused = covered || this.photo.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -864,7 +942,7 @@ export class Game {
     this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.parlour.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -876,13 +954,14 @@ export class Game {
     this.first.begin(dt, paused || this.play.gomoku.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
-    this.player.update(dt, input, this.rig.yaw, this.time);
+    this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
     if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
-    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
+    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
     this.player.touch.bow(dt);
     if (!this.parlour.busy) this.first.arms(dt);
+    this.photo.body(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
@@ -890,7 +969,7 @@ export class Game {
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
-    this.sail.after(dt, this.time, hands, this.camera, this.renderer.domElement.height);
+    this.sail.after(dt, this.time, hands, this.camera, this.viewHeight);
     this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
     this.dining.update(dt, paused ? null : input);
@@ -921,7 +1000,7 @@ export class Game {
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -934,14 +1013,15 @@ export class Game {
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
+    this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     this.build.update(dt, this.time);
     const cam = this.camera.position;
-    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
+    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom(this.first.on || this.parlour.filming, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom(this.first.on || this.parlour.filming || this.photo.isOpen, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -949,20 +1029,20 @@ export class Game {
     G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
 
     this.sky.update(dt, this.player.pos);
-    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
+    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight);
     this.terrain.update(cam);
     this.ocean.update(cam);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
-    this.water.update(dt, this.renderer.domElement.height, cam);
+    this.water.update(dt, this.viewHeight, cam);
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
-    this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
+    this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
-    this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.sea.setViewport(this.viewHeight, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
     this.fauna.update(dt, this.camera, this.sky.time);
 
@@ -992,10 +1072,10 @@ export class Game {
     watchFrom(this.camera);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.post.render(dt); } finally { pass.drawing = false; }
+      try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
 
-    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
   }
 
   /**

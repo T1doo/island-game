@@ -71,6 +71,16 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** The shutter of the player's camera: the mirror goes up, the curtain runs, the mirror falls back. */
+  shutter(): void {
+    const e = this.ear, s = this.at(e.x, e.y, e.z, 0.5, 2, 6);
+    if (!s) return;
+    const { ctx, out, t } = s;
+    this.burst(ctx, out, t, 0.5, 0.035, 'bandpass', 2600, 1.1); this.tone(ctx, out, t, 210, 0.22, 0.05, 'triangle', 120);
+    this.burst(ctx, out, t + 0.03, 0.22, 0.05, 'highpass', 4200, 0.6);
+    this.burst(ctx, out, t + 0.095, 0.42, 0.045, 'bandpass', 1700, 0.9); this.tone(ctx, out, t + 0.095, 160, 0.2, 0.06, 'triangle', 90);
+  }
+
   /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
   strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
     const a = this.at(x, y, z, volume, 4, 38);

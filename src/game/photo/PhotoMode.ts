@@ -9,13 +9,16 @@ import type { Album, Photo, PhotoInfo } from './Album';
 import { CameraUi } from './CameraUi';
 
 /** Somebody or something that can be in a picture. */
-export interface Subject { id: string; name: string; head: THREE.Vector3; r: number; /** can strike a pose */ pose?: () => void }
+export interface Subject { id: string; kind: 'me' | 'person' | 'pet' | 'animal'; name: string; head: THREE.Vector3; r: number; /** can strike a pose */ pose?: () => void }
 export interface PhotoHost {
   world: World; player: Player; camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; post: Post; album: Album;
-  touch: boolean; mobile: boolean;
+  /** fingers on the screen; a phone or tablet (lighter work) */
+  touch(): boolean; mobile: boolean;
+  /** hold a key down for as long as an on-screen button is pressed */
+  hold(code: string, down: boolean): void;
+  /** how far a camera can go this way before a wall */
+  clip(o: THREE.Vector3, d: THREE.Vector3, max: number): number;
   hour(): number; time(): number;
-  /** the field of view of the ordinary view */
-  fov(): number;
   /** was the player looking through the character's eyes? */
   inside(): boolean;
   /** everybody close to a point */
@@ -47,6 +50,8 @@ const BEST: Record<string, number> = {
   wave: 0.9, e_beckon: 0.36, e_highfive: 1.0, e_thumbs: 0.62, e_kiss: 0.85, n_heart: 1.3, n_bow: 1.1, e_salute: 0.9, n_laugh: 1.75, e_clap: 0.2, cheer: 0.6, e_surprise: 0.6,
   e_shrug: 0.6, e_facepalm: 0.9, e_stomp: 0.22, e_cry: 0.2, e_backflip: 0.86, e_handstand: 1.7, e_breathe: 1.6,
 };
+/** the eyes are this much nearer than the middle of a head */
+const FACE = 0.08;
 const SMALL = 320, FAR = 14, MIN_FOV = 11, MAX_FOV = 78;
 const clamp = THREE.MathUtils.clamp, wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const V = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), HEAD = new THREE.Vector3(), E = new THREE.Euler();
@@ -91,11 +96,12 @@ export class PhotoMode {
   private due = false; private busy = false;
   private best = -1; private asked = '';
   private around: Subject[] = []; private aroundIn = 0;
+  private readonly mood: Mood = {};
   private cheerIn = 0; private left = 0;
   private press: { x: number; y: number; t: number } | null = null;
 
   constructor(private host: PhotoHost, canvas: HTMLElement) {
-    this.ui = new CameraUi(this, host.touch);
+    this.ui = new CameraUi(this, host.touch, host.hold);
     canvas.addEventListener('pointerdown', (e) => { this.press = this.isOpen && e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; this.ui.tray(''); });
     canvas.addEventListener('pointerup', (e) => {
       const p = this.press; this.press = null;
@@ -103,7 +109,7 @@ export class PhotoMode {
     });
   }
 
-  get touch(): boolean { return this.host.touch; }
+  get touch(): boolean { return this.host.touch(); }
   get canPose(): boolean { return this.host.canEmote(); }
 
   // ------------------------------------------------------------------------------------------ up and down
@@ -158,7 +164,7 @@ export class PhotoMode {
     if (on === this.selfie) return;
     const p = this.host.player;
     if (on && (p.state !== 'ground' && !(p.state === 'pose' && this.canPose))) { this.ui.say('站稳了才能自拍'); return; }
-    this.selfie = on; this.aim = null; this.wantFov = on ? 58 : 50;
+    this.selfie = on; this.aim = null; this.wantFov = on ? 64 : 50;
     if (on) {
       this.release(); if (p.state === 'pose') p.endPose();
       this.shown = true;
@@ -213,7 +219,10 @@ export class PhotoMode {
       else if (p.state !== 'pose') this.best = -1;
     }
     if (c.hold && p.state !== 'pose') this.release();
-    c.face(FACES.find((f) => f.id === this.face)!.mood === FACES[0].mood && this.selfie ? { smile: 0.6 } : FACES.find((f) => f.id === this.face)!.mood);
+    { const mood = FACES.find((f) => f.id === this.face)!.mood;
+      Object.assign(this.mood, { smile: undefined, brow: undefined, jaw: undefined, blink: undefined, pucker: undefined }, mood === FACES[0].mood && this.selfie ? { smile: 0.95, brow: 0.2 } : mood);
+      this.mood.lookX = this.mood.lookY = this.regard > 0.5 ? 0 : undefined;      // the eyes rest on the lens
+      c.face(this.mood); }
 
     // ---- eyes on the lens
     c.neck(HEAD); HEAD.y += 0.1;
@@ -229,7 +238,7 @@ export class PhotoMode {
     this.arm += ((this.selfie ? 1 : 0) - this.arm) * (1 - Math.exp(-dt * 9));
     if (this.arm > 0.02) {
       const s = Math.sin(p.yaw), k = Math.cos(p.yaw);
-      V.copy(W); V.y -= 0.13;
+      V.set(W.x + s * 0.1 - k * 0.1, W.y - 0.17, W.z + k * 0.1 + s * 0.1);        // behind the lens and beside it: only the arm is in the picture
       c.reach('R', V, { stick: D.set(0, 1, 0), knuckles: HEAD.set(-s, 0.1, -k).normalize(), weight: this.arm });
       c.fingers('R', 0.75, this.arm);
     }
@@ -244,7 +253,7 @@ export class PhotoMode {
     if (w.lensRoom(to.x, to.y, to.z) < 0.22) return false;
     if (this.at.lengthSq() > FAR * FAR && to.distanceToSquared(this.host.player.pos) > from.distanceToSquared(this.host.player.pos)) return false;
     const d = D.subVectors(to, from), l = d.length();
-    return l < 1e-5 || w.sight(from, d.divideScalar(l), l + 0.12) >= l + 0.12;
+    return l < 1e-5 || this.host.clip(from, d.divideScalar(l), l + 0.12) >= l + 0.119;
   }
 
   view(dt: number, input: Input): void {
@@ -260,7 +269,7 @@ export class PhotoMode {
       // the pair turns together: whoever holds the camera, and the camera
       player.yaw = wrap(player.yaw - lookX * 0.0026 - ax * dt * 1.4);
       this.pitch = clamp(this.pitch - lookY * 0.0018 + az * dt * 0.5, -0.62, 0.5);
-      const s = Math.sin(player.yaw), k = Math.cos(player.yaw), far = 0.6 * c.height / 1.6, h = c.height;
+      const s = Math.sin(player.yaw), k = Math.cos(player.yaw), far = 0.54 * c.height / 1.6, h = c.height;
       c.root.updateWorldMatrix(true, false);
       // up on the right, looking down a little; lower when it looks up
       V.set(s * far - k * 0.24, h * 0.9 - this.pitch * 0.62, k * far + s * 0.24);
@@ -292,7 +301,7 @@ export class PhotoMode {
     this.lensAt(camera.position);
     camera.quaternion.setFromEuler(E);
     camera.fov = this.fov;
-    this.offset(false);
+    this.offset(this.taking);
     camera.updateMatrixWorld();
 
     // the character: out of the picture when it is not wanted, or when the lens is inside it
@@ -303,7 +312,7 @@ export class PhotoMode {
     this.focusing(dt);
     this.blurNow += (this.blur - this.blurNow) * (1 - Math.exp(-dt * 10));
     const l = post.lens;
-    l.opening = this.blurNow; l.focus = this.focus; l.reach = clamp(26 / this.fov, 0.45, 2.2); l.part = 1; l.samples = this.host.mobile ? 44 : 84;
+    l.opening = this.blurNow; l.focus = this.focus; l.reach = clamp(26 / this.fov, 0.45, 2.2); l.part = this.taking ? window.innerHeight / this.rect.h : 1; l.samples = this.taking ? (this.host.mobile ? 110 : 220) : this.host.mobile ? 44 : 84;
     post.filter.set(this.filter); post.filter.strength = this.strength;
     post.shoot(this.blurNow > 0.02, this.filter !== FILTERS[0]);
     if (this.left > 0) { const was = Math.ceil(this.left); this.left -= dt; const now = Math.ceil(this.left); if (now !== was) { this.ui.count(now); if (now > 0) this.host.sound('tick'); } if (this.left <= 0) this.due = true; }
@@ -347,7 +356,7 @@ export class PhotoMode {
   /** How far a line of sight goes before it meets the ground, the water or something built. */
   private reach(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
     const w = this.host.world, t = this.host.time();
-    let far = w.sight(o, dir, Math.min(max, 60));
+    let far = this.host.clip(o, dir, Math.min(max, 60));
     if (far >= 60) far = max;
     for (let d = 0.3; d < far; d += Math.max(0.12, d * 0.03)) {
       const x = o.x + dir.x * d, y = o.y + dir.y * d, z = o.z + dir.z * d;
@@ -356,7 +365,7 @@ export class PhotoMode {
     return far;
   }
 
-  private me(): Subject { const p = this.host.player, head = new THREE.Vector3(); p.character.neck(head); head.y += 0.08; return { id: 'me', name: '我', head, r: 0.3 }; }
+  private me(): Subject { const p = this.host.player, head = new THREE.Vector3(); p.character.neck(head); head.y += 0.08; return { id: 'me', kind: 'me', name: '我', head, r: 0.3 }; }
   private people(): Subject[] { return this.shown ? [this.me(), ...this.around] : this.around; }
 
   /** Touch or click the picture: sharp here. */
@@ -386,7 +395,7 @@ export class PhotoMode {
       if (this.aim) {
         const s = this.aim.subject ? near.find((n) => n.id === this.aim!.subject) : null;
         if (s) { this.aim.point.copy(s.head); name = s.name; }
-        if (this.inFrame(this.aim.point, 1.15)) this.wantFocus = this.depth(this.aim.point); else this.aim = null;
+        if (this.inFrame(this.aim.point, 1.15)) this.wantFocus = this.depth(this.aim.point) - (s ? FACE : 0); else this.aim = null;
       }
       if (!this.aim) {
         // by itself: the face nearest to the middle, or whatever is in the middle
@@ -396,7 +405,7 @@ export class PhotoMode {
           const d = this.depth(s.head), n = V.copy(s.head).project(this.host.camera), v = d * (0.6 + Math.hypot(n.x, n.y)) * (s.id === 'me' ? 0.7 : 1);
           if (d > 0.2 && d < 14 && v < least) { least = v; best = s; }
         }
-        if (best) { this.wantFocus = this.depth(best.head); name = best.name; } else {
+        if (best) { this.wantFocus = this.depth(best.head) - FACE; name = best.name; } else {
           const cam = this.host.camera;
           this.wantFocus = this.reach(cam.position, new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), 800);
         }
@@ -409,6 +418,20 @@ export class PhotoMode {
   }
 
   // ------------------------------------------------------------------------------------------ the shutter
+  /** While a photo is being drawn: how high the whole view would be in its pixels, of which it is a part. */
+  height = 0;
+  private taking = false;
+
+  /** At the start of a frame: when the shutter goes, this whole frame is worked out and drawn at the size of the photo. */
+  prepare(): void {
+    if (!this.isOpen || !this.due) return;
+    const { renderer, post, mobile } = this.host, ratio = this.rect.w / this.rect.h, long = mobile ? 1600 : 2160;
+    const w = Math.round(ratio >= 1 ? long : long * ratio), h = Math.round(ratio >= 1 ? long / ratio : long);
+    this.due = false; this.taking = this.busy = true;
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.setSize(w, h, 1);
+    this.height = (h * window.innerHeight) / this.rect.h;
+  }
+
   /** Press the button; `after` seconds later it goes. */
   snap(after = 0): void {
     if (!this.isOpen || this.busy || this.due) return;
@@ -422,10 +445,8 @@ export class PhotoMode {
   /** After the frame has been drawn, while it is still in the canvas. */
   shutter(): void {
     if (!this.isOpen) return;
+    if (this.taking) { void this.take(); return; }
     if (this.samplesDue || this.ui.wantsSamples) { this.samplesDue = this.ui.wantsSamples = false; this.sample(); }
-    if (!this.due) return;
-    this.due = false;
-    void this.take();
   }
 
   /** Small copies of what is in the frame, one for each filter. */
@@ -441,29 +462,21 @@ export class PhotoMode {
   }
 
   private async take(): Promise<void> {
-    const { renderer, post, camera, mobile, album } = this.host, r = this.rect, ratio = r.w / r.h;
-    this.busy = true;
-    const long = mobile ? 1600 : 2160, w = Math.round(ratio >= 1 ? long : long * ratio), h = Math.round(ratio >= 1 ? long / ratio : long);
+    const { renderer, post, camera, mobile, album } = this.host, cv = renderer.domElement, w = cv.width, h = cv.height;
     const full = document.createElement('canvas'), small = document.createElement('canvas');
-    try {
-      renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.setSize(w, h, 1);
-      this.offset(true);
-      post.lens.part = window.innerHeight / r.h; post.lens.samples = mobile ? 110 : 220;
-      post.render(0);
-      full.width = w; full.height = h;
-      full.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-    } finally {
-      this.host.resize(); this.offset(false); camera.updateMatrixWorld();
-      post.lens.part = 1; post.lens.samples = mobile ? 44 : 84;
-      post.render(0);                    // the window shows a whole picture again before the browser gets to look
-    }
+    full.width = w; full.height = h;
+    full.getContext('2d')!.drawImage(cv, 0, 0);
+    this.taking = false; this.height = 0;
+    this.host.resize(); this.offset(false); camera.updateMatrixWorld();
+    post.lens.part = 1; post.lens.samples = mobile ? 44 : 84;
+    post.render(0);                      // the window shows a whole picture again before the browser gets to look
     this.host.sound('shutter');
     const kt = SMALL / Math.max(w, h);
     small.width = Math.round(w * kt); small.height = Math.round(h * kt);
     { const g = small.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(full, 0, 0, small.width, small.height); }
     this.ui.flash(small);
     const at = Date.now(), here = camera.position, spot = this.shown ? this.host.player.pos : here;
-    const who = this.around.filter((s) => this.inFrame(s.head, 0.98) && s.head.distanceTo(here) < 15 && this.clearTo(s.head, 0.6)).map((s) => ({ id: s.id, name: s.name }));
+    const who = this.around.filter((s) => s.kind !== 'me' && this.inFrame(s.head, 0.98) && s.head.distanceTo(here) < 15 && this.clearTo(s.head, 0.6)).map((s) => ({ id: s.id, name: s.name }));
     const info: PhotoInfo = {
       id: `p${at.toString(36)}`, at, w, h, hour: this.host.hour(), ...this.host.where(spot.x, spot.z), x: Math.round(spot.x), z: Math.round(spot.z),
       weather: this.host.weather(), filter: this.filter.id, selfie: this.selfie || undefined, who: who.filter((s, i) => who.findIndex((o) => o.id === s.id) === i),
@@ -478,5 +491,6 @@ export class PhotoMode {
     } finally { this.busy = false; full.width = full.height = 0; }
   }
 
+  lastThumb(): string { const p = this.host.album.list[0]; return p ? this.host.album.thumb(p) : ''; }
   showLast(): void { const p = this.host.album.list[0]; if (p) this.host.view(p); }
 }

@@ -75,7 +75,8 @@ export class LensPass extends Pass {
     const most = Math.max(1, WIDEST * this.opening * h * this.part);
     u.tColor.value = this.target.texture; u.tDepth.value = this.target.depthTexture;
     u.uPixel.value.set(1 / w, 1 / h); u.uNear.value = cam.near; u.uFar.value = cam.far;
-    u.uFocus.value = Math.max(0.2, this.focus); u.uGain.value = 3.2 * this.reach; u.uMost.value = most;
+    u.uFocus.value = Math.max(0.2, this.focus); u.uGain.value = 3.2 * this.reach * Math.max(1, (this.focus / 2) ** 0.72);      // kinder than a real lens to somebody a few steps away
+    u.uMost.value = most;
     u.uStep.value = Math.max(0.5, (most * most) / (2 * this.samples));
     renderer.setRenderTarget(read);
     this.quad.render(renderer);
