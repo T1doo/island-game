@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, STIRS, allUniforms } from '../render/globals';
 import { WET_GLSL } from '../render/wet';
+import { BOX, MID, YAW } from './mangrove/plan';
 import { WAVES_GLSL } from './waves';
 
 /** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
@@ -134,13 +135,17 @@ export class Ocean {
           float viewDepth = depth / max(0.18, abs(V.y));
           float a1 = 1.0 - exp(-viewDepth * 0.22);
           float a2 = 1.0 - exp(-viewDepth * 0.045);
-          vec3 body = mix(uShallow, uMid, a1);
-          body = mix(body, uDeep, a2);
+          // among the mangroves the water stands still and is as brown and green as tea
+          vec2 lq = vWPos.xz - vec2(${MID.x.toFixed(1)}, ${MID.z.toFixed(1)});
+          lq = vec2(lq.x * ${Math.cos(YAW).toFixed(4)} - lq.y * ${Math.sin(YAW).toFixed(4)}, lq.x * ${Math.sin(YAW).toFixed(4)} + lq.y * ${Math.cos(YAW).toFixed(4)});
+          float still = 1.0 - smoothstep(0.0, 13.0, length(max(abs(lq - vec2(${((BOX.u0 + BOX.u1) / 2).toFixed(1)}, ${((BOX.w0 + BOX.w1) / 2 - 3).toFixed(1)})) - vec2(${((BOX.u1 - BOX.u0) / 2 - 4).toFixed(1)}, ${((BOX.w1 - BOX.w0) / 2 - 3).toFixed(1)}), 0.0)));
+          vec3 body = mix(mix(uShallow, vec3(0.2, 0.36, 0.15), still * 0.92), mix(uMid, vec3(0.05, 0.165, 0.075), still * 0.92), a1);
+          body = mix(body, uDeep, a2 * (1.0 - 0.95 * still));
           vec3 lightCol = uSunColor * max(uSunDir.y, 0.0) * 0.32 + uAmbient * 0.42;
           body *= lightCol;
           // light scattering through wave crests
           float sss = pow(max(dot(V, -uSunDir) * 0.5 + 0.5, 0.0), 3.0) * smoothstep(0.1, 0.9, vCrest + 0.25) * vAtten;
-          body += uShallow * uSunColor * sss * 0.16;
+          body += uShallow * uSunColor * sss * 0.16 * (1.0 - still);
 
           // reflection
           float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);      // clamp: looking straight down, N.V can come out a hair over 1
@@ -163,11 +168,11 @@ export class Ocean {
           float foam = 0.0;
           // surf lines rolling in to the beach
           float band = sin(off * 0.42 - uTime * 0.9 + fm1.g * 3.0);
-          float lines = smoothstep(0.55, 0.98, band) * smoothstep(26.0, 3.0, off) * smoothstep(0.0, 1.5, off);
+          float lines = smoothstep(0.55, 0.98, band) * smoothstep(26.0, 3.0, off) * smoothstep(0.0, 1.5, off) * (1.0 - still);
           foam += lines * (0.35 + 0.65 * ax.g) * smoothstep(0.35, 0.75, fpat + 0.25);
           // lapping edge
           float lap = smoothstep(0.55, 0.0, depth) * (0.55 + 0.45 * sin(uTime * 1.3 + off * 2.0 + fm1.b * 6.0));
-          foam += lap * smoothstep(0.25, 0.6, fpat + 0.3);
+          foam += lap * smoothstep(0.25, 0.6, fpat + 0.3) * (1.0 - 0.88 * still);
           // whitecaps on steep crests in open water
           foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;
           foam *= inMap;

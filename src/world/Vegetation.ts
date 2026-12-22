@@ -53,6 +53,10 @@ export const TYPES: Record<string, TypeDef> = {
   // the same in the bank of the forest lake, which is steeper: bedded deeper
   crag: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 110, cullAt: 320, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
+  // the mangroves of 红树湾 (tools/blender/forest_mangrove.py, planted by mangrove/ground.ts); a canoe slides off their roots
+  mangroveA: { bark: 'jungle', asset: 'mangroveA', lod1At: 22, lod2At: 70, cullAt: 0, collider: 1.05, sink: 0.12, shadow: true, plainShade: true, tint: 0.12, windAmp: 0.5, climb: false },
+  mangroveB: { bark: 'jungle', asset: 'mangroveB', lod1At: 24, lod2At: 65, cullAt: 0, collider: 0.8, sink: 0.12, shadow: true, plainShade: true, tint: 0.14, windAmp: 0.5, climb: false },
+  mangroveC: { bark: 'jungle', asset: 'mangroveC', lod1At: 20, lod2At: 55, cullAt: 0, collider: 0.45, sink: 0.1, shadow: true, plainShade: true, tint: 0.16, windAmp: 0.4, climb: false },
   // the western rainforest (tools/blender/forest_plants.py, planted by West.ts)
   flameTree: { bark: 'jungle', atlas: 'blossom', asset: 'flameTree', foot: 0.6, lod1At: 90, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
   goldTree: { bark: 'jungle', atlas: 'blossom', asset: 'goldTree', foot: 0.45, lod1At: 90, cullAt: 0, collider: 0.3, sink: 0.12, shadow: true, tint: 0.07, windAmp: 0.8 },

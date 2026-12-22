@@ -47,6 +47,7 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', { to: 'cableLow', name: '缆车站' }, 'hotel', { to: 'fork', name: '三岔口' }] },
   { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, { to: 'surf', name: '长浪滩' }] },
   { id: 'cableTurn', at: [441, -110], arms: [{ to: 'cableLow', name: '缆车 · 听涛站' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
+  { id: 'mangrove', at: [418.5, -146], arms: ['mangrove', 'hotSpring', { to: 'cableLow', name: '缆车 · 听涛站' }, { to: 'surf', name: '长浪滩' }] },
   { id: 'cableHill', at: [138.6, -183.6], arms: [{ to: 'cableTop', name: '缆车 · 揽云站' }, 'watchtower', { to: 'summit', name: '望海峰' }, { to: 'fork', name: '三岔口' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
 ];

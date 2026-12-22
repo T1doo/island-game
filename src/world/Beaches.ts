@@ -13,7 +13,7 @@ export interface TowerSpot extends Spot { deck: number }
 
 /** Something that floats and can be taken into the water (src/game/beach/Craft.ts). `yaw`: where its bow or its foot end points; `out`: which way and
  *  how far it is drawn off its rack first; `hidden`: one of those that hang on a rack, seen by itself only once it is taken. */
-export interface CraftSpot extends Spot { kind: 'kayak' | 'canoe' | 'bed' | 'ring'; tint: number; pitch: number; roll?: number; out?: [number, number]; reach?: number; bare?: boolean; hidden?: boolean }
+export interface CraftSpot extends Spot { kind: 'kayak' | 'canoe' | 'dugout' | 'bed' | 'ring'; /** lies on the water at a landing, not on the sand */ afloat?: true; tint: number; pitch: number; roll?: number; out?: [number, number]; reach?: number; bare?: boolean; hidden?: boolean }
 
 /** Where the playthings of src/game/beach stand. */
 export interface BeachSpots {

@@ -18,6 +18,7 @@ interface Spec {
 const SPECS: Record<Kind, Spec> = {
   kayak: { model: 'kayak', name: '皮划艇', half: 1.9, draught: 0.085, depth: 0.17, top: 4.4, hard: 6.2, back: 1.9, turn: 0.95 },
   canoe: { model: 'canoe', name: '独木舟', half: 2.6, draught: 0.15, depth: 0.24, top: 3.9, hard: 5.4, back: 1.6, turn: 0.62 },
+  dugout: { model: 'dugout', name: '小木舟', half: 2.1, draught: 0.14, depth: 0.22, top: 3.3, hard: 4.8, back: 1.6, turn: 0.95 },
   bed: { model: 'airBed', name: '气垫床', half: 1.0, draught: 0.05, depth: 0.42, top: 1.3, hard: 1.8, back: 0.8, turn: 0.8, light: true },
   ring: { model: 'swimRing', name: '泳圈', half: 0.5, draught: 0.07, depth: 0.5, top: 1.1, hard: 1.5, back: 0.8, turn: 1.1, light: true },
 };
@@ -49,7 +50,7 @@ export class Craft implements BeachToy {
 
   constructor(private ctx: PlayCtx, spots: CraftSpot[]) {
     this.all = spots.map((spot) => {
-      const spec = SPECS[spot.kind], mesh = ctx.models.spawn(spec.model, spot.tint), oar = spot.kind === 'kayak' ? ctx.models.spawn('kayakPaddle') : spot.kind === 'canoe' ? ctx.models.spawn('canoePaddle') : null;
+      const spec = SPECS[spot.kind], mesh = ctx.models.spawn(spec.model, spot.tint), oar = spot.kind === 'kayak' ? ctx.models.spawn('kayakPaddle') : spot.kind === 'canoe' || spot.kind === 'dugout' ? ctx.models.spawn('canoePaddle') : null;
       mesh.rotation.order = 'YXZ';
       ctx.group.add(mesh);
       if (oar) { oar.visible = !spot.bare; mesh.add(oar); }
@@ -68,7 +69,7 @@ export class Craft implements BeachToy {
     const s = o.spot;
     Object.assign(o, { mode: 'home', x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, roll: s.roll ?? 0, speed: 0, turn: 0, s: 0, go: 0, away: 0, effort: 0 });
     o.mesh.visible = !s.hidden;
-    if (o.oar) { o.oar.visible = !s.bare; if (o.kind === 'kayak') { o.oar.position.set(0.35, 0.425, 0); o.oar.rotation.set(0, 0.42, 0); } else { o.oar.position.set(-0.1, 0.455, 0.05); o.oar.rotation.set(0, 0.05, 0.02); } }
+    if (o.oar) { o.oar.visible = !s.bare; if (o.kind === 'kayak') { o.oar.position.set(0.35, 0.425, 0); o.oar.rotation.set(0, 0.42, 0); } else if (o.kind === 'dugout') { o.oar.position.set(0.25, 0.46, 0.06); o.oar.rotation.set(0, 0.06, 0.01); } else { o.oar.position.set(-0.1, 0.455, 0.05); o.oar.rotation.set(0, 0.05, 0.02); } }
     this.lay(o);
   }
 
@@ -119,7 +120,7 @@ export class Craft implements BeachToy {
     for (const o of this.all) {
       const boat = !o.spec.light, d = this.gap(o, p);
       if (d > (o.mode === 'home' ? o.spot.reach ?? 1.5 : 1.4) || Math.abs(p.y - o.y) > 1.8 || (best && d >= best.d)) continue;
-      if (o.mode === 'free' && this.wet(o.x, o.z, o.yaw, o.spec)) { best = { d: d * 0.8, text: boat ? `坐进${o.spec.name}` : o.kind === 'bed' ? '躺到气垫床上' : '坐进泳圈', act: () => this.board(o) }; continue; }
+      if ((o.mode === 'free' || o.spot.afloat) && this.wet(o.x, o.z, o.yaw, o.spec)) { best = { d: d * 0.8, text: boat ? `坐进${o.spec.name}` : o.kind === 'bed' ? '躺到气垫床上' : '坐进泳圈', act: () => this.board(o) }; continue; }
       if (!boat) { best = { d: d * 0.9, text: o.kind === 'bed' ? '拿气垫床下水' : '拿泳圈下水', at: { x: o.x, y: o.y + 0.3, z: o.z }, act: () => this.carry(o) }; continue; }
       if (o.mode === 'home' && o.way === undefined) o.way = this.seek(o);
       if (o.mode === 'home' && o.way) best = { d: d * 0.9, text: `把${o.spec.name}推下水`, act: () => this.shove(o) };
@@ -137,7 +138,7 @@ export class Craft implements BeachToy {
     const o = this.on, pl = this.ctx.player;
     if (!o) {
       if (pl.state !== 'swim') return;
-      for (const b of this.all) if (b.mode === 'free' && this.gap(b, pl.pos) < 1.3) { offer(b.spec.light ? (b.kind === 'bed' ? '爬上气垫床' : '钻进泳圈') : `爬上${b.spec.name}`, () => this.board(b)); return; }
+      for (const b of this.all) if ((b.mode === 'free' || b.spot.afloat) && this.gap(b, pl.pos) < 1.3) { offer(b.spec.light ? (b.kind === 'bed' ? '爬上气垫床' : '钻进泳圈') : `爬上${b.spec.name}`, () => this.board(b)); return; }
       return;
     }
     if (o.mode === 'push') { hint(`正把${o.spec.name}推下水…`); offer('不推了', () => this.giveUp(o)); }
@@ -243,7 +244,7 @@ export class Craft implements BeachToy {
     this.on = o; o.mode = 'ride'; o.calm = 0; o.stroke = 0; o.away = 0; o.mesh.visible = true;
     this.ctx.audio.playAt(o.spec.light ? 'splash_small' : 'step_wood', o.x, o.y, o.z, 0.6, 4, 40);
     if (o.spec.light) this.ctx.synth.creak(o.x, o.y, o.z, 2.4, 0.5);
-    else if (!this.said.has(o.kind)) { this.said.add(o.kind); this.ctx.notify('划到哪儿都能下船，船会自己回沙滩'); }
+    else if (!this.said.has(o.kind)) { this.said.add(o.kind); this.ctx.notify(o.spot.afloat ? '划到哪儿都能下船，船会自己回码头' : '划到哪儿都能下船，船会自己回沙滩'); }
   }
 
   private leave(): void {
@@ -273,7 +274,11 @@ export class Craft implements BeachToy {
     if (this.on?.mode === 'carry') this.carrying(this.on, dt);
     for (const o of this.all) {
       const far = Math.hypot(o.x - cam.x, o.z - cam.z);
-      if (o.mode === 'home') { o.mesh.visible = !o.spot.hidden && far < 300; continue; }
+      if (o.mode === 'home') {
+        o.mesh.visible = !o.spot.hidden && far < 300;
+        if (o.spot.afloat && far < 60) { o.y = o.spot.y + 0.012 * Math.sin(time * 0.9 + o.spot.x); o.roll = 0.014 * Math.sin(time * 0.7 + o.spot.z); this.lay(o); }      // it rocks at its line
+        continue;
+      }
       if (o.mode !== 'ride' && o.mode !== 'free') continue;
       if (o === this.on && input?.hit('Space')) { this.leave(); continue; }
       this.sail(o, dt, time, o === this.on ? input : null);

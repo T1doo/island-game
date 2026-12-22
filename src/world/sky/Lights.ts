@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inLagoon, into } from '../mangrove/plan';
 import { G, GLSL_COMMON, STIRS, allUniforms } from '../../render/globals';
 import type { World } from '../World';
 import type { Weather } from '../Weather';
@@ -223,8 +224,10 @@ export class SkyLights {
     this.bow.visible = this.bowOn.value > 0.004;
     this.lightning(dt, w, eye, shut);
     this.meteors(dt, w, Math.atan2(-e[8], -e[10]));
-    const want = w.happening === 'glow' ? 1 - 0.6 * w.air.gloom : 0;
-    this.glow += (want - this.glow) * (1 - Math.exp(-dt / 6));
+    // in the still water between the mangroves it glows every night
+    const calm = inLagoon(...into(body.x, body.z)) * 0.7 * (1 - THREE.MathUtils.smoothstep(G.uDay.value, 0.02, 0.2));
+    const want = Math.max(w.happening === 'glow' ? 1 - 0.6 * w.air.gloom : 0, calm);
+    this.glow += (want - this.glow) * (1 - Math.exp(-dt / (calm > 0 ? 2.5 : 6)));
     if (this.glow < 0.004) this.glow = 0;
     this.stir(dt, body, time);
     const r = G.uRain.value;
