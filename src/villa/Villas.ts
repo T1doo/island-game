@@ -290,7 +290,7 @@ export class Villas {
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);
     const text = d.open ? (slide ? `拉上${d.data.label}` : `关上${d.data.label}`) : (slide ? `推开${d.data.label}` : `打开${d.data.label}`);
-    return { text, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : 'door'); } };
+    return { text, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
   }
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {

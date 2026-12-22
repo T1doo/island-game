@@ -346,7 +346,7 @@ export class Build {
     const op: Op = { add: [{ ...p }], del: this.replaced(p), addItems: [], delItems: [] };
     this.commit(op);
     this.view.drop(op.add[0], this.time);
-    this.ctx.audio.play('knock', { volume: 0.75, rate: isRoof(p.k) ? 0.85 : 1 + (p.i * 7 + p.j * 3) % 5 * 0.04 });
+    this.ctx.audio.play('hammer', { volume: 0.75, rate: isRoof(p.k) ? 0.85 : 1 + (p.i * 7 + p.j * 3) % 5 * 0.04 });
     if (p.k !== 'slope' && p.k !== 'gable' && p.k !== 'hip') this.turn = 0;
   }
 
@@ -434,7 +434,7 @@ export class Build {
     const piece = q.pieces.shift();
     if (piece) { this.plan.pieces.push(piece); q.op.add.push(piece); this.view.drop(piece, this.time); this.plan.index(); }
     else { const t = q.items.shift(); if (t) { this.plan.items.push(t); q.op.addItems.push(t); this.view.drop(t, this.time); } }
-    if (q.n++ % 2 === 0) this.ctx.audio.play('knock', { volume: 0.55, rate: 0.85 + (q.n * 7 % 6) * 0.06 });
+    if (q.n++ % 2 === 0) this.ctx.audio.play('hammer', { volume: 0.55, rate: 0.85 + (q.n * 7 % 6) * 0.06 });
     const done = !q.pieces.length && !q.items.length;
     this.refresh(!piece || piece.k === 'floor' || piece.k === 'steps', done);
     if (done) { this.queue = null; this.remember(q.op); this.ctx.audio.play('chime', { volume: 0.7 }); this.stop(); this.ctx.notify('盖好了，进去看看吧'); }
@@ -553,7 +553,7 @@ export class Build {
     for (const p of this.plan.pieces) {
       if (p.k !== 'door' || Math.abs(p.y - y) > 0.9) continue;
       const d = Math.hypot(mid(p.i) + DIR[p.s][0] * U / 2 - x, mid(p.j) + DIR[p.s][1] * U / 2 - z);
-      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play('knock', { volume: 0.4, rate: p.open ? 0.75 : 0.6 }); } }; }
+      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
     }
     for (const t of this.plan.items) {
       const def = ITEMS[t.k];
@@ -572,11 +572,11 @@ export class Build {
       case 'chair': return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
       case 'armchair': return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
       case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.bed = t; } };
-      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('click', { volume: 0.5 }); } };
+      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
       case 'dresser': return { text: '照镜子换装', act: () => this.ctx.onMirror() };
       case 'kitchen': return { text: '倒一杯果汁', act: () => this.ctx.onDrink() };
-      case 'shelf': return { text: '翻翻书', act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('brush_fern', { volume: 0.4, rate: 1.4 }); } };
-      case 'plant': return { text: '浇浇水', act: () => { player.gesture('pick', 0.8); audio.play('splash_small', { volume: 0.35, rate: 1.3 }); notify('叶子精神多了'); } };
+      case 'shelf': return { text: '翻翻书', act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
+      case 'plant': return { text: '浇浇水', act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
       default: return null;
     }
   }
