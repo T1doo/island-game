@@ -19,6 +19,8 @@ export interface NpcFrame {
   player: THREE.Vector3;
   /** the player's eyes, for looking back at them */
   playerHead: THREE.Vector3;
+  /** where the player's camera is held while a picture is being composed: whoever is near looks into it */
+  lens: THREE.Vector3 | null;
   /** can this place be seen by the camera? */
   sees: (p: THREE.Vector3, r: number) => boolean;
 }
@@ -28,7 +30,7 @@ const LAMP = new THREE.Color();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 /** Clips that belong to a conversation and are played at most once in a row. */
-export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
+export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no', 耶: 'n_vee' };
 
 /**
  * One islander: follows the day in people.ts from place to place, does there what they do, and stops for a chat.
@@ -421,6 +423,13 @@ export class Npc {
     this.gesture = { clip, left: Math.min(Math.max(t, 1.2), 3.4) };
   }
 
+  /** Standing about with free hands, facing this way more or less: could strike a pose for a picture. */
+  poses(at: THREE.Vector3): boolean {
+    if (this.mode !== 'stay' || this.act.sit || this.act.keep?.length || this.act.asleep || this.act.inside || this.talking || this.gesture.left > 0 || this.held?.length) return false;
+    const off = Math.atan2(at.x - this.pos.x, at.z - this.pos.z) - this.yaw;
+    return Math.cos(off) > 0.3;
+  }
+
   /** Pose and place the body. Only for those that are drawn. */
   animate(dt: number, f: NpcFrame): void {
     this.due += dt;
@@ -463,7 +472,7 @@ export class Npc {
     ch.calm = this.talking || !!this.lookAt || held.length > 0 || this.hatted;
     if (this.detail === 2) {
       // the face: the mouth moves while they speak, a smile for company, eyes shut when asleep
-      this.warmth += ((this.talking ? 0.45 : this.lookWeight > 0.5 ? 0.3 : 0) - this.warmth) * (1 - Math.exp(-step * 3));
+      this.warmth += ((this.talking ? 0.45 : this.lookWeight > 0.5 ? (f.lens ? 0.75 : 0.3) : 0) - this.warmth) * (1 - Math.exp(-step * 3));
       const laugh = anim === 'n_laugh' || anim === 'n_heart' || anim === 'wave';
       ch.face(this.asleep ? { blink: 1 } : { talk: this.speaking ? 1 : 0, smile: laugh ? 0.9 : this.warmth });
     }
@@ -493,11 +502,11 @@ export class Npc {
   /** Turn the head to whoever is near. */
   private glance(dt: number, f: NpcFrame): void {
     this.headAt(V);
-    const target = this.talking ? f.playerHead : this.lookAt ?? f.playerHead;
+    const target = this.talking ? f.playerHead : f.lens ?? this.lookAt ?? f.playerHead;
     W.subVectors(target, V);
     const d = Math.hypot(W.x, W.z), yaw = Math.atan2(Math.sin(Math.atan2(W.x, W.z) - this.yaw), Math.cos(Math.atan2(W.x, W.z) - this.yaw)), pitch = Math.atan2(W.y, d);
     const busy = /^n_(binoculars|photo|read|mend|taichi)$/.test(this.anim) && !this.talking;
-    const on = d > 0.3 && d < (this.talking || this.lookAt ? 9 : 4.2) && Math.abs(yaw) < 1.75 && !busy && !this.act.asleep;
+    const on = d > 0.3 && d < (this.talking || this.lookAt || f.lens ? 9 : 4.2) && Math.abs(yaw) < 1.75 && !busy && !this.act.asleep;
     this.lookWeight += ((on ? 1 : 0) - this.lookWeight) * (1 - Math.exp(-dt * 4));
     if (on) { const k = 1 - Math.exp(-dt * 6); this.look.x += (THREE.MathUtils.clamp(yaw, -1.15, 1.15) - this.look.x) * k; this.look.y += (THREE.MathUtils.clamp(pitch, -0.55, 0.5) - this.look.y) * k; }
     if (this.asleep) {           // nodding off

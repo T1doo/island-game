@@ -17,7 +17,12 @@ export class Input {
   locked = false;
   private dragging = false;
 
-  constructor(private el: HTMLElement) {
+  /** Set while something wants the pointer visible over the picture (the camera): a drag turns the view, a click does not capture the mouse. */
+  loose = false;
+
+  /** Without an element it hears nothing: hands that do nothing, for whoever needs an input while the keys belong to someone else. */
+  constructor(el: HTMLElement | null = null) {
+    if (!el) return;
     window.addEventListener('keydown', (e) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !typing) e.preventDefault();
@@ -41,7 +46,7 @@ export class Input {
     window.addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
       if (e.button === 0 && this.locked) { this.pressed.add('Mouse0'); this.keys.add('Mouse0'); }       // a click while looking around uses the tool in hand
-      if (e.button === 0 && !this.locked) { this.dragging = true; el.requestPointerLock?.()?.catch?.(() => {}); }
+      if (e.button === 0 && !this.locked) { this.dragging = true; if (!this.loose) el.requestPointerLock?.()?.catch?.(() => {}); }
     });
     window.addEventListener('mouseup', (e) => { this.dragging = false; if (e.button === 0) this.keys.delete('Mouse0'); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; });

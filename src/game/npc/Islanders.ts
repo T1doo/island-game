@@ -77,11 +77,14 @@ export class Islanders {
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
     }
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z));
-    this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
+    this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), lens: null, sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
   private isReady = false;
   private asked = 0;
+
+  /** A picture is being composed from here (null: no longer): those close by look over and smile. */
+  set lens(at: THREE.Vector3 | null) { this.frame.lens = at; }
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
 

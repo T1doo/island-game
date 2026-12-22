@@ -87,6 +87,8 @@ export class Character {
   /** Let the body do this by itself the next time it stands still (Moods). */
   urge(clip: string): void { this.wants = clip; }
   private wants = '';
+  /** Keep still in the middle of the movement, as for a photo. The face and what the wind moves go on. */
+  hold = false;
   /** First person: the head is not drawn (its shadow is). */
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
@@ -165,7 +167,7 @@ export class Character {
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.backwards = this.backwards; this.animator.style = this.style;
     if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
-    this.animator.update(dt, anim, speed, vy);
+    this.animator.update(this.hold ? 0 : dt, anim, speed, vy);
     this.pivot.position.x = this.pivot.position.z = 0;
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
@@ -362,6 +364,22 @@ export class Character {
     LEFT.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q));
     this.touch(spine);
     rotateWorld(spine, Q.setFromAxisAngle(LEFT, -lean * share));
+  }
+
+  /**
+   * Turn neck and head by this much on top of the frame's animation (radians: to the left, and up), after `update`. For
+   * somebody who looks at something in particular: a camera, say.
+   */
+  turnHead(yaw: number, pitch: number): void {
+    const b = this.avatar?.bones, neck = b?.get('neck_01'), head = b?.get('Head');
+    if (!neck || !head) return;
+    const e = this.root.matrixWorld.elements;
+    for (const [bone, share] of [[neck, 0.4], [head, 0.6]] as const) {
+      this.touch(bone);
+      LEFT.set(e[0], e[1], e[2]).normalize();
+      rotateWorld(bone, Q.setFromAxisAngle(UP.set(0, 1, 0), yaw * share).multiply(BQ.setFromAxisAngle(LEFT, -pitch * share)));
+      bone.updateWorldMatrix(false, true);
+    }
   }
 
   /** Where the lips are, in world space. Falls back to a point in front of the head while the model loads. */

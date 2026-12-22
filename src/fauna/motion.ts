@@ -41,6 +41,9 @@ const turn = (q: THREE.Quaternion, pitch: number, yaw = 0, roll = 0) => q.setFro
 /** a smooth bump that comes round now and then: `every` seconds apart, `long` seconds long */
 const now = (t: number, every: number, long: number, seed: number) => { const n = Math.floor(t / every), r = frac(sin((n + seed * 7.3) * 127.1) * 43758.5), u = (t - n * every - r * (every - long)) / long; return u > 0 && u < 1 ? sin(u * Math.PI) ** 2 : 0; };
 
+/** Where the player's camera is held while a picture is being composed: animals close by look into it. */
+export const lens: { at: THREE.Vector3 | null } = { at: null };
+
 /** Everything that moves an animal: how fast it goes and turns, what it looks at, its mood. The brain sets these, `update` makes the pose. */
 export abstract class Mover {
   readonly pose: Pose;
@@ -85,8 +88,9 @@ export abstract class Mover {
     for (const m of MOODS) this.mood[m] += (this.want[m] - this.mood[m]) * (1 - Math.exp(-dt * PACE[m]));
     this.vNow += (this.v - this.vNow) * (1 - Math.exp(-dt * 12)); this.wNow += (this.w - this.wNow) * (1 - Math.exp(-dt * 10));
     let yaw = 0, pitch = 0;
-    if (this.look) {
-      T.copy(this.look).sub(this.pose.place).applyQuaternion(A.copy(this.pose.turn).conjugate());
+    const eye = lens.at && this.want.sleep < 0.5 && this.want.eat < 0.5 && lens.at.distanceToSquared(this.pose.place) < 64 ? lens.at : this.look;
+    if (eye) {
+      T.copy(eye).sub(this.pose.place).applyQuaternion(A.copy(this.pose.turn).conjugate());
       T.y -= this.eyes * this.pose.scale;
       yaw = Math.atan2(T.x, T.z); pitch = -Math.atan2(T.y, Math.hypot(T.x, T.z));
       if (Math.abs(yaw) > 2.4) yaw = 0;                       // behind: does not twist its neck
