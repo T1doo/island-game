@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+import type { Character } from '../Character';
+
+/** Anything that can say how high its climbing surface is. */
+interface Rock { climbAt(x: number, z: number): number }
+/** Writes the centre of a trunk at height `y` (world) into `out` and returns its radius there. */
+type TrunkAt = (y: number, out: THREE.Vector3) => number;
+
+/** When each limb leaves its hold in the climbing cycle (see `climbing` in poses.ts), and how long it is on its way. */
+const LIMBS = [{ hand: true, side: 'R', from: 0 }, { hand: false, side: 'L', from: 0.25 }, { hand: true, side: 'L', from: 0.5 }, { hand: false, side: 'R', from: 0.75 }] as const;
+const MOVING = 0.3, NEAR = 0.24, FAR = 0.3;
+const P = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), AWAY = new THREE.Vector3(), F = new THREE.Vector3(), T = new THREE.Vector3(), IN = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Hands and feet on what is being climbed. The clips climb a flat face; this lays the palms and soles on the trunk or the rock
+ * as it really is under each of them. Call `update` after `Character.update`, every frame.
+ */
+export class Grasp {
+  private hold = 0;                      // how far the limbs are taken over from the clip
+  private shift = [0, 0, 0, 0];          // along the way out of the rock, per limb
+
+  /** How far a limb is off its hold just now: 0 while it holds, 1 halfway to the next one. */
+  private lift(c: Character, from: number): number {
+    const t = (c.climbPhase - from + 1) % 1;
+    return t < MOVING ? Math.sin(Math.PI * t / MOVING) : 0;
+  }
+
+  private fade(on: boolean, dt: number): number {
+    this.hold = THREE.MathUtils.clamp(this.hold + (on ? dt / 0.25 : -dt / 0.12), 0, 1);
+    return this.hold * this.hold * (3 - 2 * this.hold);
+  }
+
+  /** Not climbing. */
+  off(): void { this.hold = 0; this.shift.fill(0); }
+
+  /** A trunk: the palms lie on its sides with the fingers round it, the soles press on it from both sides. `ang`: where the climber hangs. */
+  trunk(c: Character, at: TrunkAt, ang: number, on: boolean, dt: number): void {
+    const w = this.fade(on, dt);
+    if (w <= 0) return;
+    for (const l of LIMBS) {
+      const s = l.side === 'L' ? 1 : -1, up = this.lift(c, l.from);
+      if (l.hand) c.hand(l.side, P, true); else c.ankle(l.side, P);
+      const r = at(P.y, C);
+      // round the trunk: well round a thin one, on the near side of a thick one. (The climber's left is towards greater angles.)
+      const a = ang + s * (l.hand ? THREE.MathUtils.clamp(0.2 / r, 0.3, 1.25) : THREE.MathUtils.clamp(0.17 / r, 0.3, 1.0));
+      N.set(Math.cos(a), 0, Math.sin(a)); AWAY.set(-s * Math.sin(a), 0, s * Math.cos(a));
+      if (l.hand) {
+        F.copy(AWAY).multiplyScalar(0.8).addScaledVector(Y, 0.6).normalize();
+        IN.copy(N).negate();
+        if (s > 0) T.crossVectors(IN, F); else T.crossVectors(F, IN);
+        P.set(C.x, P.y, C.z).addScaledVector(N, r + 0.004 + 0.06 * up);
+        c.reach(l.side, P, { stick: T, knuckles: F, palm: true, weight: w });
+      } else {
+        F.copy(AWAY).multiplyScalar(0.75).addScaledVector(Y, 0.45).normalize();
+        T.copy(N).multiplyScalar(0.9).addScaledVector(Y, 0.4).normalize();
+        P.set(C.x, P.y, C.z).addScaledVector(N, r + 0.085 + 0.05 * up);
+        c.reachFoot(l.side, P, F, T, w);
+      }
+    }
+  }
+
+  /** A rock face; `out` points away from it. Hands and feet keep the turn the clip gives them and move in or out until they touch. */
+  rock(c: Character, w: Rock, out: THREE.Vector3, on: boolean, dt: number): void {
+    const k = this.fade(on, dt), rate = 1 - Math.exp(-dt * 16);
+    if (k <= 0) return;
+    LIMBS.forEach((l, i) => {
+      if (l.hand) c.hand(l.side, P, true); else c.ball(l.side, P);
+      const above = (s: number) => P.y + out.y * s - w.climbAt(P.x + out.x * s, P.z + out.z * s);
+      let to = 0;
+      if (above(-NEAR) < 0 && above(FAR) > 0) {
+        let lo = -NEAR, hi = FAR;
+        for (let q = 0; q < 6; q++) { const m = (lo + hi) / 2; if (above(m) < 0) lo = m; else hi = m; }
+        to = hi + (l.hand ? 0.01 : 0.035) + 0.05 * this.lift(c, l.from);
+      }
+      const d = (this.shift[i] += (to - this.shift[i]) * rate) * k;
+      if (Math.abs(d) < 0.002) return;
+      P.addScaledVector(out, d);
+      if (l.hand) c.reach(l.side, P, { palm: true });
+      else c.reachFoot(l.side, c.ankle(l.side, C).addScaledVector(out, d));
+    });
+  }
+}

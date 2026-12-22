@@ -49,12 +49,15 @@ export class Play {
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
+  /** set by the game: pushes a small boat out of the big ship's side */
+  offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
   constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
     const ctx: PlayCtx = {
+      offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
     };
@@ -64,7 +67,7 @@ export class Play {
     this.instruments = new Instruments(ctx, spots.bells, spots.drums, spots.deckBells);
     this.huts = new Huts(ctx, spots.huts);
     this.fireworks = new Fireworks(ctx, spots.fireworks);
-    this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards);
+    this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards, spots.shrines);
     this.sundries.catchLine = () => this.fishing.summary();
     this.balloon = spots.balloon ? new Balloon(ctx, spots.balloon) : null;
     this.sights = new Sights(ctx, spots.mills, spots.wrecks);

@@ -32,7 +32,17 @@
 - **直升机**：月牙湾停机坪、崖顶别墅旁的停机坪。空格上升，`C` 下降，`W S` 前后，`A D` 转向，`Shift` 加速。飞得低时会自己升到树冠上面，不能降在水面和树林上
 - **快艇**：老栈桥、月牙湾。`W S` 油门，`A D` 转向，`Shift` 加速，`Q` 汽笛。水太浅会停住
 
-手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
+手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成，再用 `node tools/vehicles/pack.mjs` 压缩；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
+
+## 大船和小帆船
+
+出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
+
+- **远航号**：从舷梯走上去，甲板、船尾楼、船长室和下面的炮舱都能逛，椅子能坐，吊床和船长的床能躺，船钟能敲，侧支索能爬到桅盘上看海。走到舵轮前按 `E` 掌舵：`W` 升帆，`S` 收帆，`A D` 转舵，空格自动靠岸。松开舵轮船会自己绕岛航行，可以在甲板上随便走
+- **开炮**：走到炮后面按 `E`，移动鼠标瞄准，空格开炮，海上有五个靶子
+- **小帆船**：走到船边按 `E` 上船。`W` 拉帆，`S` 减速倒退，`A D` 转舵，`Shift` 压舷加速。穿过橙色浮标的起点门就开始绕标计时，最好成绩会记下来
+
+手机上摇杆控制帆和舵，按钮换成「靠岸」「开炮」「压舷」「下船」。代码在 `src/game/sail/`，模型用 `python tools/boats/build.py` 生成 `public/models/sail.glb`，再用 `tools/villa/pack.mjs` 压缩（生成完会打印命令）。
 
 ## 海风足球馆
 
@@ -61,6 +71,8 @@
 月牙湾西端的椰林里有一座两层的「湾景别墅」（出生点沿沙滩往西走约 150 米，地图左下方）：挑高的玻璃客厅、餐厅和开放式厨房、书房、客房、楼上三间卧室和带浴缸的主卧套间、衣帽间、海景阳台，屋外是泳池露台和凉棚。
 
 岛西北的风之崖顶上是三层的「崖顶别墅」（沿去风之崖的小路走到观海亭，再往西 40 米）：一层是大客厅、餐厅、厨房、影音室和客房，二层三间卧室加家庭起居室，三层是空中酒廊（吧台、钢琴）和主卧套间；每层都有面海的阳台，屋前的无边泳池直接架在悬崖边上。
+
+登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
 - 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
@@ -287,7 +299,16 @@ node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
 
 开着 `npm run dev` 打开 `/tools/fauna/preview.html` 可以单独看每种动物的动作，参数说明在文件开头。
 
-道具和饰品的模型是代码生成的（`src/game/items/models.ts`），不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。
+手里拿的、吃的、戴的东西（香蕉、椰子、烤串、钓具、16 种鱼、岩钉、绳索枪、滑翔伞和坐袋、喷气背包、饰品、金币）都由 `tools/held/` 的脚本造型并烘焙成 `public/models/held.glb`，背包图标是同一批模型的渲染图。改了脚本后重新运行（需要 bpy、numpy、Pillow，打包需要 sharp 和 gltf-transform，见 `pack.mjs` 开头）：
+
+```
+HELD_SPP=8 python tools/held/build.py          # 造型 + 烘焙两张 2048 贴图 → /tmp/held（约 10 分钟；HELD_SIZE=512 HELD_SPP=1 是一分多钟的草稿）
+python tools/held/build.py icons               # 背包图标
+node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
+python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots/held/
+```
+
+游戏里用 `src/game/held/` 取模型（`held.make('piton')`、`held.fish('koi', 40)`）。肩上的鹦鹉属于动物（`src/fauna/`）。不进游戏也能看：开着 `npm run dev` 打开 `/tools/items/preview.html`，或用 `node tools/items/shoot.mjs <名字> "<参数>"` 截图，参数说明在页面文件开头。进游戏逐件使用并拍照：`node tools/shots/session.mjs tools/items/check.session.mjs "fresh&nosound&freeze&give&nohud&t=15"`；手机版：`node tools/items/phone.mjs`。
 不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 登顶步道（出生点 → 望海峰顶）由 `src/world/routePlan.ts` 按地形算出来：太陡的地方铺栈道和台阶，更陡的短崖架梯子，溪谷上是一座会晃的吊桥；`src/world/Route.ts` 把它建成模型和可以走的面（`World.addDeck`），并让沿路不长树（`World.keepClear`）。改了地形或路线后运行 `node --experimental-strip-types tools/route/check.mjs` 看结果。场景摆件用 `src/world/Dressing.ts` 的 `place()` 放置；沙滩集市、渔村、冲浪店、灯塔和山上的亭子、瞭望塔、石像、竹林等都写在 `src/world/Sites.ts` 里，位置按地形在运行时找平，不需要重新烘焙地形。
