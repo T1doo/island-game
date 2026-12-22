@@ -24,7 +24,7 @@ export class Huts implements Toy {
     const w = ctx.world;
     for (const s of spots) {
       const y = w.terrainAt(s.x, s.z);
-      const door = ctx.models.spawn('cabanaDoor', s.tint);
+      const door = ctx.models.spawn('beachHutDoor', s.tint);
       door.position.set(s.x + HINGE, y, s.z + HALF - 0.04);
       ctx.group.add(door);
       const box = (minX: number, maxX: number, minZ: number, maxZ: number, y0: number, y1: number): Block => w.addBlock({ minX: s.x + minX, maxX: s.x + maxX, minZ: s.z + minZ, maxZ: s.z + maxZ, y0: y + y0, y1: y + y1 });
@@ -54,7 +54,7 @@ export class Huts implements Toy {
         // do not shut the door on somebody standing in the doorway
         const inWay = Math.abs(dx) < 0.5 && Math.abs(dz - HALF) < 0.45;
         if (h.open && inWay) continue;
-        return { text: h.open ? '关门' : '开门', act: () => this.toggle(h) };
+        return { text: h.open ? '关门' : '开门', at: h.leaf.handle(p, h.y + FLOOR + 1.0), knob: true, act: () => this.toggle(h) };
       }
     }
     return null;

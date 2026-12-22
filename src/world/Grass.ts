@@ -3,7 +3,7 @@ import { lampLit } from '../render/lamps';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
 import type { World } from './World';
 
-interface RingOpts { range: number; count: number; blades: number; width: number; height: number; spread: number; seed: number }
+interface RingOpts { range: number; count: number; blades: number; width: number; height: number; spread: number; seed: number; /** blades that bend in the middle */ joint: boolean }
 
 /**
  * Endless grass: pools of tufts that wrap around the camera. Each tuft looks up the terrain height and
@@ -27,8 +27,9 @@ export class Grass {
     this.bare.wrapS = this.bare.wrapT = THREE.RepeatWrapping;
     this.bare.magFilter = this.bare.minFilter = THREE.NearestFilter;
     this.bare.needsUpdate = true;
-    this.addRing({ range: 30, count: 46000, blades: 8, width: 0.017, height: 1.0, spread: 0.2, seed: 99 });
-    this.addRing({ range: 96, count: 62000, blades: 6, width: 0.03, height: 1.12, spread: 0.42, seed: 7 });
+    this.addRing({ range: 30, count: 46000, blades: 9, width: 0.0105, height: 1.12, spread: 0.24, seed: 99, joint: true });
+    // (a blade in the distance is a few pixels: one triangle each, and twice as many of them)
+    this.addRing({ range: 96, count: 62000, blades: 11, width: 0.024, height: 1.08, spread: 0.5, seed: 7, joint: false });
   }
 
   private addRing(o: RingOpts): void {
@@ -40,15 +41,16 @@ export class Grass {
       const r = b === 0 ? 0 : o.spread * Math.sqrt(rand());
       const h = 0.62 + 0.38 * rand();
       const v = pos.length / 3;
-      // 5 vertices: base pair, mid pair, tip.  position = (side, t, relative height)
-      for (const [side, t] of [[-1, 0], [1, 0], [-0.72, 0.5], [0.72, 0.5], [0, 1]]) {
+      // base pair, mid pair, tip.  position = (side, t, relative height)
+      const verts = o.joint ? [[-1, 0], [1, 0], [-0.78, 0.5], [0.78, 0.5], [0, 1]] : [[-1, 0], [1, 0], [0, 1]];
+      for (const [side, t] of verts) {
         pos.push(side, t, h);
         bladeInfo.push(Math.cos(ang) * r, Math.sin(ang) * r, ang, rand());
       }
       // every vertex of a blade must share the random: overwrite with the first
       const first = bladeInfo[v * 4 + 3];
-      for (let k = 1; k < 5; k++) bladeInfo[(v + k) * 4 + 3] = first;
-      idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2, v + 2, v + 3, v + 4);
+      for (let k = 1; k < verts.length; k++) bladeInfo[(v + k) * 4 + 3] = first;
+      if (o.joint) idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2, v + 2, v + 3, v + 4); else idx.push(v, v + 1, v + 2);
     }
     const position = new THREE.Float32BufferAttribute(pos, 3), blade = new THREE.Float32BufferAttribute(bladeInfo, 4);
     const index = new THREE.Uint16BufferAttribute(idx, 1);
@@ -115,14 +117,14 @@ export class Grass {
           float keep = step(offset.z, smoothstep(0.3, 0.75, grassW) * (1.0 - ax.b * 0.6) * (0.5 + 0.95 * patchN) * flatness);
           keep *= step(0.7, ground) * step(texture2D(uBare, base / float(${BARE_N * BARE_M})).r, 0.5);
           float fade = 1.0 - smoothstep(uRange * 0.36, uRange * 0.49, dist);
-          float hgt = (0.12 + 0.14 * offset.w) * (0.6 + 0.7 * patchN) * (0.8 + 0.4 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
+          float hgt = (0.1 + 0.13 * offset.w + 0.12 * step(0.86, fract(offset.w * 9.7)) * clump) * (0.55 + 0.8 * patchN) * (0.65 + 0.7 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
           hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos) * uClose);
           // blades get broader with distance so the lawn keeps its cover with fewer of them
           float wid = uWidth * (0.6 + dist * 0.06) * (0.75 + 0.5 * rnd) * step(0.001, hgt);
           // wind: rolling gusts plus a fast flutter
           float gust = sin(uTime * 0.6 + base.x * 0.035 + base.y * 0.027) * 0.5 + 0.5;
           float swing = sin(uTime * 2.1 + base.x * 0.6 + base.y * 0.45 + rnd * 6.0) * 0.5 + gust;
-          vec2 bend = dir * (0.16 + 0.22 * rnd) + uWind.xz * swing * 0.24 * uWind.y;
+          vec2 bend = dir * (0.12 + 0.42 * rnd * rnd) + uWind.xz * swing * 0.24 * uWind.y;
           float curve = t * t;
           vec3 transformed = vec3(
             base.x + perp.x * position.x * wid + bend.x * curve * hgt * 2.0,
@@ -131,12 +133,14 @@ export class Grass {
           // soft lighting: mostly the ground normal, a little of the blade's own facing
           vGrassN = normalize(vec3(-gx * 0.4 + dir.x * 0.35 + bend.x * curve, 1.0, -gz * 0.4 + dir.y * 0.35 + bend.y * curve));
           // colour: dark at the root (matches the ground), bright tips, every blade a little different
-          vec3 root = mix(vec3(0.05, 0.105, 0.022), vec3(0.022, 0.065, 0.024), ax.b);
-          vec3 tip = mix(vec3(0.2, 0.36, 0.06), vec3(0.085, 0.24, 0.06), ax.b);
-          tip = mix(tip, vec3(0.36, 0.4, 0.09), sunny * 0.6);
-          tip = mix(tip, vec3(0.42, 0.4, 0.14), step(0.9, rnd) * 0.55);            // a few dry blades
-          tip *= 0.82 + 0.36 * fract(rnd * 7.31);
-          vGrassCol = mix(root, tip, smoothstep(0.0, 0.85, t)) * (0.78 + 0.42 * macro);
+          vec3 root = mix(vec3(0.045, 0.088, 0.02), vec3(0.03, 0.068, 0.022), ax.b);
+          vec3 tip = mix(vec3(0.17, 0.32, 0.055), vec3(0.105, 0.25, 0.065), ax.b);
+          float hue = texture2D(uNoiseTex, wxz0 * 0.013 + 0.6).b;                   // stretches of bluer and of yellower grass
+          tip *= mix(vec3(0.74, 0.94, 1.2), vec3(1.3, 1.05, 0.72), smoothstep(0.3, 0.7, hue + (offset.w - 0.5) * 0.3));
+          tip = mix(tip, vec3(0.34, 0.38, 0.09), sunny * 0.55);
+          tip = mix(tip, vec3(0.4, 0.37, 0.16), step(0.93, rnd) * 0.6);            // a few dry blades
+          tip *= 0.78 + 0.44 * fract(rnd * 7.31);
+          vGrassCol = mix(root, tip, t * (0.55 + 0.45 * t)) * (0.78 + 0.42 * macro);
           vTip = t;
         `)
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(vGrassN, 0.0)).xyz);')
@@ -162,7 +166,7 @@ export class Grass {
       lampLit(shader);
     };
     mat.userData.lampLit = true;
-    mat.customProgramCacheKey = () => 'grass-v6';
+    mat.customProgramCacheKey = () => 'grass-v7';
     const ring: Ring = { range: o.range, size, tiles: [] };
     lists.forEach((list, t) => {
       if (!list.length) return;

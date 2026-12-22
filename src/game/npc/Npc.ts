@@ -51,6 +51,8 @@ export class Npc {
   talking = false;
   /** saying something right now (moves the hands) */
   speaking = false;
+  /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
+  cue: { clip: string; hold?: readonly ThingId[] } | null = null;
   /** somebody to look at, besides the player */
   lookAt: THREE.Vector3 | null = null;
   private stop = -1;
@@ -142,7 +144,9 @@ export class Npc {
   /** Is this what they are doing right now, undisturbed? */
   at(clip: string): boolean { return this.mode === 'stay' && !this.talking && !this.lookAt && this.gesture.left <= 0 && this.act.steps[this.step].a === clip; }
   get asleep(): boolean { return this.mode === 'stay' && !!this.act.asleep; }
-  get playing(): boolean { return this.mode === 'stay' && !!this.act.music && !this.talking && this.anim.startsWith('n_strum'); }
+  get playing(): boolean { return this.mode === 'stay' && !!this.act.music && !this.talking && !this.cue && this.anim.startsWith('n_strum'); }
+  /** what they are at, at their place */
+  get doing(): ActId | '' { return this.mode === 'stay' && !this.hidden ? this.actId : ''; }
   /** can be walked up to and spoken to */
   get about(): boolean { return !this.hidden && (this.mode === 'stay' || this.mode === 'walk'); }
 
@@ -331,7 +335,7 @@ export class Npc {
   think(dt: number, f: NpcFrame): void {
     this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
     if (this.stop < 0) { if (this.def.post && !this.employed) return; this.warp(f.hour); }
-    if (this.talking) { this.pace = 0; return; }
+    if (this.talking || this.cue) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.round) this.onRound(dt);
     const want = this.stopAt(f.hour);
@@ -465,7 +469,7 @@ export class Npc {
   /** answering something the player does: the clip, after a moment in which they notice it */
   private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number } | null = null;
   /** Free to answer the player with the hands? */
-  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !(this.mode === 'stay' && this.act.keep?.length); }
+  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !(this.mode === 'stay' && this.act.keep?.length); }
   /** Could they come over to `at` for a moment? */
   canMeet(at: THREE.Vector3): boolean { return this.free && this.mode === 'stay' && !this.counter && !this.round && this.nav.stand(at.x, at.z, this.pos.y) !== null && !this.nav.crosses(this.pos, at); }
   /** Answer the player with `clip` after `after` seconds; `meet` is where to stand for it, if not right here. */
@@ -531,6 +535,8 @@ export class Npc {
       speed = this.pace / (this.def.size ?? 1);
       anim = this.pace > 2 ? 'run' : 'walk';
       held = act.carry ?? NONE;
+    } else if (this.cue && !this.talking) {
+      anim = this.cue.clip; held = this.cue.hold ?? NONE;
     } else if (this.talking || this.lookAt) {
       const still = this.mode === 'stay';
       held = still ? act.keep ?? NONE : NONE;

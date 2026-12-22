@@ -50,7 +50,7 @@ export class Stones implements Toy {
     const p = player.pos;
     for (const s of this.statues) {
       if (s.left > AWAKE - 3 || Math.hypot(s.x - p.x, s.z - p.z) > 1.35 + 0.75 * s.scale || Math.abs(s.y - p.y) > 2.2) continue;
-      return { text: s.left > 0 ? '再听它哼一声' : '摸一摸石像', act: () => {
+      return { text: s.left > 0 ? '再听它哼一声' : '摸一摸石像', at: { x: s.x, y: p.y + 1.1, z: s.z }, act: () => {
         player.startPose('interact', { yaw: Math.atan2(s.x - p.x, s.z - p.z), duration: 1.0 });
         this.wake(s);
       } };

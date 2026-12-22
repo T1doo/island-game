@@ -36,7 +36,7 @@ export class Coolers implements BeachToy {
     if (best < 0) return null;
     const s = this.spots[best];
     return {
-      d: bd, text: '拿一杯冰椰汁', act: () => {
+      d: bd, text: '拿一杯冰椰汁', at: null, act: () => {
         this.on = best; this.t = 0; this.poured = false;
         player.yaw = Math.atan2(s.x - p.x, s.z - p.z);
         player.vel.set(0, 0, 0);
@@ -90,11 +90,11 @@ export class Showers implements BeachToy {
   near(player: Player): Near | null {
     const p = player.pos;
     for (let i = 0; i < this.spots.length; i++) {
-      const s = this.spots[i], [cx, cz] = local(s.x, s.z, s.yaw, 0.1, 0.5), d = Math.hypot(cx - p.x, cz - p.z);
+      const s = this.spots[i], [cx, cz] = local(s.x, s.z, s.yaw, 0.1, 0.5), [rx, rz] = local(s.x, s.z, s.yaw, 0.1, 0.2), d = Math.hypot(cx - p.x, cz - p.z);
       if (d > 1.2 || Math.abs(p.y - s.y) > 1) continue;
       const running = this.on === i;
       return {
-        d, text: running ? '关水' : '拉绳冲个澡', act: () => {
+        d, text: running ? '关水' : '拉绳冲个澡', at: { x: rx, y: s.y + 1.5, z: rz }, knob: true, act: () => {
           player.gesture('interact', 0.8);
           this.ctx.synth.creak(s.x, s.y + 1.6, s.z, 2, 0.5);
           if (running) this.left = 0; else { this.on = i; this.left = 14; this.under = 0; this.beat = 0; }
@@ -155,7 +155,7 @@ export class Radios implements BeachToy {
       if (d > 1.5 || Math.abs(p.y - s.y) > 1) continue;
       const mine = this.on === i, last = mine && this.tune === TUNES.length - 1;
       return {
-        d: d * 0.6, text: !mine ? '打开收音机' : last ? '关掉收音机' : '换一首曲子', act: () => {
+        d: d * 0.6, text: !mine ? '打开收音机' : last ? '关掉收音机' : '换一首曲子', at: { x: s.x, y: s.y + this.top + 0.12, z: s.z }, act: () => {
           player.gesture('interact', 0.7);
           this.ctx.audio.playAt('switch', s.x, s.y + 0.8, s.z, 0.7, 3, 25);
           if (last) { this.on = -1; this.draw(i, 1); return; }

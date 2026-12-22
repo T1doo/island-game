@@ -36,7 +36,6 @@ export class Billiards extends ParlourGame {
   private thinker: Thinker | null = null; private plan: Plan | null = null;
   private want: number[] = [];
   private free = false;                 // the cue ball may be placed
-  private played = false;               // there is a game on this table to come back to
   private won = false;
   private breaker: 0 | 1 = 0;
   /** where the feet are: the way round the table and how far out (1: right beside it) */
@@ -92,20 +91,20 @@ export class Billiards extends ParlourGame {
   offer(at: THREE.Vector3): string | null {
     const p = this.local(at, V);
     if (Math.abs(p.y) > 0.5 || Math.abs(p.x) > W + 0.95 || Math.abs(p.z) > D + 0.95) return null;
-    return this.played ? '接着打台球' : '打一局台球';
+    return '打一局台球';
   }
 
   begin(): void {
     const p = this.local(this.c.player.pos, V);
     this.toRound(p.x, p.z);
-    if (!this.played) this.fresh();
-    else this.next();
+    this.breaker = 0;
+    this.fresh();
   }
 
   private fresh(): void {
     this.table.rack();
     this.rules.start(this.breaker); this.breaker = (1 - this.breaker) as 0 | 1;
-    this.played = true; this.won = false; this.free = this.rules.turn === 0;
+    this.won = false; this.free = this.rules.turn === 0;
     this.meshes.forEach((m) => m.quaternion.random());
     this.c.hud.say(this.rules.turn ? '对方开球' : '你来开球', this.rules.turn ? '' : '打散球堆，谁先进球谁挑花色');
     this.next();
@@ -224,7 +223,7 @@ export class Billiards extends ParlourGame {
     this.free = !!o.foul;
     if (o.win) {
       const mine = (o.win > 0) === (who === 0);
-      this.state = 'over'; this.played = false; this.won = mine;
+      this.state = 'over'; this.won = mine;
       const s = this.c.store;
       if (mine) {
         const n = s.add('pool.win'), row = s.add('pool.streak');
@@ -459,8 +458,7 @@ export class Billiards extends ParlourGame {
   // ---------------------------------------------------------------- nobody at it
   stop(): void {
     super.stop();
-    if (this.state === 'over') { this.table.rack(); this.played = false; }
-    else if (this.state === 'roll') { for (let i = 0; i < 1500 && this.table.moving; i++) this.table.step(1 / 60); this.done(); if (!this.played) this.table.rack(); }
+    if (this.state === 'roll') for (let i = 0; i < 1500 && this.table.moving; i++) this.table.step(1 / 60);
     this.table.balls.forEach((b) => { if (!b.on) b.drop = 9; });
     this.thinker = null; this.hold = -1;
     this.c.hud.clear();
@@ -468,6 +466,8 @@ export class Billiards extends ParlourGame {
     this.lay(this.mine, 1); this.lay(this.his, -1);
     this.draw(0);
   }
+
+  tidy(): void { this.table.rack(); this.draw(0); }
 
   /** A cue at rest along the rail. */
   private lay(cue: THREE.Group, side: number): void { cue.visible = true; cue.position.set(-0.78 * side, TOP + 0.0072, side * 0.69); cue.quaternion.setFromUnitVectors(ZED, V.set(-side, 0.0052, 0).normalize()); }

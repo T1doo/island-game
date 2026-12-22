@@ -244,7 +244,9 @@ export class Terrain {
           }
 
           // ---- layer weights from the baked splat map
-          float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
+          // (three sizes of noise: with the coarse ones alone every border was a smooth blob, and the slopes looked like camouflage)
+          vec3 grit = texture2D(uNoiseTex, vWPos.xz * 0.71 + vWPos.y * 0.23).rgb;
+          float edgeN = (macro2.g - 0.5) * 0.34 + (fine.r - 0.5) * 0.3 + (grit.g - 0.5) * 0.3 * gNearW;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
           // (under the sea the splat map already says so, with a soft edge)
@@ -254,7 +256,7 @@ export class Terrain {
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
           float wGreen = max(0.0, 1.0 - wSandAll - wDirt - wRock);
           // leaf litter under the canopy, grass in the open
-          float litterF = smoothstep(0.22, 0.6, shadeF + sp.g * 0.9 + (macro2.b - 0.5) * 0.45 + (fine.g - 0.5) * 0.2);
+          float litterF = smoothstep(0.22, 0.6, shadeF + sp.g * 0.9 + (macro2.b - 0.5) * 0.5 + (fine.g - 0.5) * 0.45 + (grit.r - 0.5) * 0.35 * gNearW);
           float wLitter = wGreen * litterF;
           float wGrass = wGreen - wLitter;
           // tidal zone and sea bed use rippled sand
@@ -279,7 +281,11 @@ export class Terrain {
             C[2] *= mix(vec3(1.0, 1.06, 0.8), vec3(0.62, 0.86, 0.62), shadeF) * (0.8 + 0.42 * macro.r);
             C[2] = mix(C[2], C[2] * vec3(1.22, 1.1, 0.7), smoothstep(0.55, 0.8, macro.b) * (1.0 - shadeF) * 0.6);
           }
-          if (W[3] > TH) { layerFlat(L_LITTER, vWPos.xz, 1.9, C[3], Nn[3]); C[3] *= vec3(0.86, 0.9, 0.78) * (0.78 + 0.4 * macro.r); }
+          if (W[3] > TH) { layerFlat(L_LITTER, vWPos.xz, 1.9, C[3], Nn[3]); C[3] *= vec3(0.86, 0.9, 0.78) * (0.78 + 0.4 * macro.r);
+            // seedlings, moss and creepers over the fallen leaves: more of it in patches, and all of it from far away
+            float creep = smoothstep(0.35, 0.62, fine.b * 0.6 + macro2.r * 0.4 + (grit.b - 0.5) * 0.3 * gNearW) * mix(0.72, 0.5, gNearW);
+            C[3] = mix(C[3], vec3(0.075, 0.125, 0.03) * (0.6 + 1.1 * Nn[3].z) * (0.75 + 0.5 * macro.r), creep);
+          }
           if (W[4] > TH) { layerFlat(L_DIRT, vWPos.xz, 3.1, C[4], Nn[4]); C[4] *= mix(vec3(1.18, 1.05, 0.92), vec3(0.8, 0.78, 0.74), shadeF * 0.8); }
           if (W[5] > TH) { layerFlat(L_PEBBLE, vWPos.xz, 2.9, C[5], Nn[5]); C[5] *= vec3(1.05, 1.02, 0.98); }
           if (W[6] > TH) {
@@ -314,7 +320,7 @@ export class Terrain {
           // ---- height blend: the layer that sticks up highest wins near transitions
           float ma = 0.0; float S[7];
           for (int i = 0; i < 7; i++) { S[i] = W[i] > TH ? W[i] + Nn[i].z * 0.55 : -1.0; ma = max(ma, S[i]); }
-          ma -= 0.16;
+          ma -= 0.24;
           vec3 albedo = vec3(0.0); vec2 nb = vec2(0.0); float tot = 0.0; float rockB = 0.0; float pebB = 0.0;
           float ROUGH[7]; ROUGH[0] = 0.9; ROUGH[1] = 0.8; ROUGH[2] = 0.86; ROUGH[3] = 0.92; ROUGH[4] = 0.94; ROUGH[5] = 0.78; ROUGH[6] = 0.86;
           float NSTR[7]; NSTR[0] = 0.9; NSTR[1] = 1.1; NSTR[2] = 0.75; NSTR[3] = 1.0; NSTR[4] = 1.0; NSTR[5] = 1.25; NSTR[6] = 0.0;
