@@ -70,7 +70,7 @@ function farPieces(doc) {
     if (!from || lod !== 'lod0') continue;
     if (!/^(canvas|cloth|leaf|frond|bark)/.test(key) && from.getAttribute('TEXCOORD_1')) from.setAttribute('TEXCOORD_1', null);        // the wind's grip: only plants and cloth have it
     const count = from.getIndices().getCount();
-    if (!/^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck)$/.test(asset) || /^(canvas|leaf|frond|glow)/.test(key) || count < 3600 || has.has(`${asset}__${key}__lod2`)) continue;
+    if (!/^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage)$/.test(asset) || /^(canvas|leaf|frond|glow)/.test(key) || count < 3600 || has.has(`${asset}__${key}__lod2`)) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.2 / 3) * 3, 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));
@@ -79,7 +79,7 @@ function farPieces(doc) {
     const mesh = doc.createMesh(`${asset}__${key}__lod2`).addPrimitive(far);
     scene.addChild(doc.createNode(mesh.getName()).setMesh(mesh));
     // the timber of a tree house throws the shadow for everything that stands on it (leaves and bark throw their own)
-    if (/^(treeHouse|treeDeck|poolDeck)$/.test(asset) && key === 'tri-wood') {
+    if (/^(treeHouse|treeDeck|poolDeck|raftLanding|raftStage)$/.test(asset) && key === 'tri-wood') {
       const [plain] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.14 / 3) * 3, 0.02, ['Prune']);
       const shade = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(plain).setBuffer(buffer));
       compactPrimitive(shade);

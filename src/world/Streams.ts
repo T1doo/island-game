@@ -1,5 +1,7 @@
 import type { GameAssets } from '../core/Assets';
 import { BROOK } from './Lake';
+import { bendRiver, NEW_BED, River, type Bend } from './River';
+import { riverPads, riverPath } from './RiverTrip';
 
 /**
  * The beds of the mountain stream and of the river, reworked on the loaded data before the world is built from it (after
@@ -76,17 +78,20 @@ export function applyStreams(assets: GameAssets): void {
   const { meta, height: h } = assets, { n, size } = meta, half = size / 2, cell = size / (n - 1);
 
   // ---- the river: the same bed, its steps drawn out into slopes; from the edge of the palms on a new, shallow one to the sea
-  const was = resample(meta.river.filter((p) => p[1] > -0.2), 1), bend = was.findIndex((p) => p[2] > BEACH[0][2]);
+  const { line: was, bend: fresh } = bendRiver(resample(meta.river.filter((p) => p[1] > -0.2), 1)), bend = was.findIndex((p) => p[2] > BEACH[0][2]);
   const river = [...was.slice(0, bend).map((p) => [...p]), ...resample(BEACH, 1)];
   const before = river.map((p, i) => (i < bend ? p[1] : NaN));
   soften(river, 1, 9);
   soften(river, 3, 5);
   const top = river[0][1];
+  // (the lower half has its own levels, with steps in them; at both ends it goes over into what was there)
+  for (let i = fresh.from; i <= fresh.to; i++) { const k = smooth(fresh.from, fresh.from + 8, i) * (1 - smooth(fresh.to - 4, fresh.to, i)); river[i][1] += (was[i][1] - river[i][1]) * k; river[i][3] += (was[i][3] - river[i][3]) * k; }
   for (let i = 0; i < river.length; i++) { river[i][1] = Math.min(top, i > 0 ? river[i - 1][1] : top, river[i][1]); }
+  layBed(h, river, fresh, n, half, cell);
   for (const [k, q] of alongLine(river, half, cell, 0, n, (i) => river[i][3] / 2 + 8)) {
     const x = -half + (k % n) * cell, z = -half + Math.floor(k / n) * cell, w = mixAt(river, q, 3) / 2, level = mixAt(river, q, 1);
     const beach = smooth(262, 274, z);
-    if (beach < 1 && q.i + 1 < bend) h[k] += (level - (before[q.i] + (before[q.i + 1] - before[q.i]) * q.t)) * (1 - smooth(w, w + 4, q.d)) * (1 - beach);
+    if (beach < 1 && q.i + 1 < bend && (q.i < fresh.from || q.i >= fresh.to)) h[k] += (level - (before[q.i] + (before[q.i + 1] - before[q.i]) * q.t)) * (1 - smooth(w, w + 4, q.d)) * (1 - beach);
     if (beach > 0) {
       // Across the sand: a flat, braided bed that stays just above the sea, so that the river itself runs over it down to the
       // swash and the sea does not stand in the channel; the banks are worn low.
@@ -99,7 +104,7 @@ export function applyStreams(assets: GameAssets): void {
       h[k] = was + (Math.max(y, out < 0 ? y : Math.min(was, y)) - was) * beach * (1 - smooth(316, 322, z)) * (1 - smooth(6, 8, out));
     }
   }
-  meta.river = river.filter((_, i) => i % 3 === 0 || i === river.length - 1);
+  meta.river = river.filter((_, i) => i % 3 === 0 || (i > NEW_BED.rapids && i < NEW_BED.to) || i === river.length - 1);
 
   // ---- the mountain stream: a basin under the spring; its first chute leaves from there
   const b = SPRING.basin, upper = meta.upper.filter((p) => Math.hypot(p[0] - b.x, p[2] - b.z) > 1.3 && p[2] > b.z - 0.5);
@@ -116,9 +121,48 @@ export function applyStreams(assets: GameAssets): void {
     h[k] += (Math.min(h[k], f.top - 0.5) - h[k]) * (1 - smooth(2.1, 3.6, side)) * smooth(-6, -4, along) * (1 - smooth(1.2, 2.6, along));
   }
 
+  strand(assets);
   paintBed(assets);
   plant(assets);
   moisten(assets);
+}
+
+/** The lower river leaves its straight channel: that is filled up to the height of the banks, and a new bed dug with bends, pools and steps. */
+function layBed(h: Float32Array, river: readonly Pt[], b: Bend, n: number, half: number, cell: number): void {
+  for (const [k, q] of alongLine(b.old, half, cell, 0, n, () => 7)) {
+    const x = -half + (k % n) * cell, z = -half + Math.floor(k / n) * cell, i = b.from + q.i, ends = smooth(b.from + 14, b.from + 26, i) * (1 - smooth(b.to - 58, b.to - 48, i));
+    h[k] += (Math.max(h[k], mixAt(b.old, q, 1) + 0.75 + 0.14 * ripple(x, z)) - h[k]) * (1 - smooth(4.4, 6.6, q.d)) * ends;
+  }
+  const run = river.slice(b.from, b.to + 1);
+  for (const [k, q] of alongLine(run, half, cell, 0, n, (i) => run[i][3] / 2 + 9)) {
+    if (q.i === 0 && q.t === 0 || q.i === run.length - 2 && q.t === 1) continue;
+    const x = -half + (k % n) * cell, z = -half + Math.floor(k / n) * cell, a = run[q.i], c = run[q.i + 1], l = Math.hypot(c[0] - a[0], c[2] - a[2]) || 1, level = mixAt(run, q, 1), w = mixAt(run, q, 3) / 2;
+    const side = ((z - a[2]) * (c[0] - a[0]) - (x - a[0]) * (c[2] - a[2])) / l, out = q.d - w, i = b.from + q.i, lean = b.lean[i], u = Math.max(-1, Math.min(1, side / w));
+    // worn deep on the outside of a bend, running out flat over gravel on the inside
+    const bed = level - b.deep[i] * (1 - u * u) * (1 + 0.45 * lean * u) - 0.05 * ripple(x, z), inside = Math.max(0, -Math.sign(side) * lean);
+    const steep = 0.55 - 0.42 * inside, bank = level + 0.03 + Math.max(0, out) * steep + Math.max(0, out - 1.5) ** 2 * (0.1 + 0.05 * (1 - inside));
+    let y = out < 0 ? bed : Math.min(bank, h[k]);
+    if (out >= 0) y = Math.max(y, level + Math.min(0.32, 0.03 + out * 0.3) * (1 - smooth(3, 6, out)) - 9 * smooth(3, 6, out));       // it never stands higher than its banks
+    const ends = Math.min(smooth(b.from, b.from + 6, i), 1 - smooth(b.to - 4, b.to, i));
+    h[k] += (y - h[k]) * (1 - smooth(6, 9, out)) * Math.max(ends, out < 0 ? ends : 0);
+  }
+}
+
+/** The way along the bank: added to the island's paths, the ground across it levelled, and a flat place behind each landing of the raft. */
+function strand(assets: GameAssets): void {
+  const { meta, height: h } = assets, { n, size } = meta, half = size / 2, cell = size / (n - 1), trip = new River(meta.river, () => -99);
+  const at = (x: number, z: number) => { const u = (x + half) / cell, v = (z + half) / cell, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b; };
+  for (const [x, z, r, y] of riverPads(trip)) for (let j = Math.floor((z - r - 4 + half) / cell); j <= (z + r + 4 + half) / cell; j++) for (let i = Math.floor((x - r - 4 + half) / cell); i <= (x + r + 4 + half) / cell; i++) {
+    const px = i * cell - half, pz = j * cell - half, k = j * n + i, q = trip.find(px, pz);
+    h[k] += (y - h[k]) * (1 - smooth(r, r + 3.6, Math.hypot(px - x, pz - z))) * (q ? smooth(q.row.half + 0.1, q.row.half + 1.3, q.off) : 1);
+  }
+  const line: Pt[] = resample(riverPath(trip, meta.river).map(([x, z]) => [x, at(x, z), z, 0]), 1.5);
+  soften(line, 1, 5);
+  for (const [k, q] of alongLine(line, half, cell, 0, n, () => 4.4)) {
+    const x = -half + (k % n) * cell, z = -half + Math.floor(k / n) * cell, wet = trip.find(x, z);
+    h[k] += (mixAt(line, q, 1) - h[k]) * (1 - smooth(1.2, 4.2, q.d)) * (wet ? smooth(wet.row.half + 0.4, wet.row.half + 2, Math.abs(wet.off)) : 1);
+  }
+  meta.paths = [...meta.paths.filter((p) => p.id !== 'river'), { id: 'river', pts: line.filter((_, i) => i % 3 === 0 || i === line.length - 1).map((p) => [p[0], at(p[0], p[2]), p[2]]) }];
 }
 
 /** The bed of the river, seen through clear water: gravel with tongues of sand in it, all sand towards the beach. */
@@ -145,15 +189,20 @@ function plant(assets: GameAssets): void {
   for (const line of [resample(meta.river, 1.5), resample(meta.upper, 0.8)]) for (const p of line) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(p[0] + a * C, p[2] + b * C), l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }
   /** Metres to the water's edge, negative in the stream. */
   const edge = (x: number, z: number) => { let e = 99; for (const p of cells.get(key(x, z)) ?? []) e = Math.min(e, Math.hypot(p[0] - x, p[2] - z) - p[3] / 2); return e; };
+  // and the way along the bank stays open: trunks well away, ferns and bushes off the stones
+  const way = (meta.paths.find((p) => p.id === 'river')?.pts ?? []).map((p) => [p[0], p[2]]), walk = new Map<number, number[][]>();
+  for (const p of way) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(p[0] + a * C, p[1] + b * C), l = walk.get(k); if (l) l.push(p); else walk.set(k, [p]); }
+  const toWay = (x: number, z: number) => { let e = 99; for (const p of walk.get(key(x, z)) ?? []) e = Math.min(e, Math.hypot(p[0] - x, p[1] - z)); return e; };
   let seed = 4711;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-  const lists: Record<string, number[]> = {}, stone = /^rock/;
+  const lists: Record<string, number[]> = {}, stone = /^rock/, GROUND = /^(rockA|rockB|fern|tropic|flower|grass|shrub|bush)/;
   for (const [type, info] of Object.entries(meta.veg)) {
     const l: number[] = lists[type] = [], start = info.offset / 4;
     for (let k = start; k < start + info.count * 4; k += 4) {
       const x = veg[k], z = veg[k + 1], e = edge(x, z);
       if (e < (stone.test(type) ? (z > 262 ? 0.5 : -0.4) : 0.35) || Math.hypot(x - SPRING.x, z - SPRING.z) < 3.4 && e < 90) continue;
+      if (toWay(x, z) < (GROUND.test(type) ? 1.9 : 3)) continue;
       l.push(x, z, veg[k + 2], veg[k + 3]);
     }
   }
@@ -161,7 +210,7 @@ function plant(assets: GameAssets): void {
     for (let i = 0; i < stones + ferns; i++) {
       const p = line[Math.floor(rnd() * (line.length - 1))], q = line[Math.min(line.length - 1, line.indexOf(p) + 1)], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, sd = rnd() < 0.5 ? -1 : 1, fern = i >= stones;
       const off = (p[3] / 2 + (fern ? 0.9 + rnd() * 1.6 : -0.25 + rnd() * 0.8)) * sd, x = p[0] - (q[2] - p[2]) / l * off, z = p[2] + (q[0] - p[0]) / l * off, up = at(x, z) - p[1];
-      if (p[2] > 262 || Math.hypot(x - 102, z - 12) < 16 || Math.hypot(x - 90, z - 8) < 9 || up > (fern ? 2.2 : 0.7) || up < (fern ? 0.15 : -0.8) || edge(x, z) < (fern ? 0.5 : -0.5)) continue;
+      if (p[2] > 262 || Math.hypot(x - 102, z - 12) < 16 || Math.hypot(x - 90, z - 8) < 9 || up > (fern ? 2.2 : 0.7) || up < (fern ? 0.15 : -0.8) || edge(x, z) < (fern ? 0.5 : -0.5) || toWay(x, z) < 2.2) continue;
       const type = fern ? (rnd() < 0.7 ? 'fern' : 'tropic') : rnd() < 0.7 ? 'rockA' : 'rockB';
       lists[type]?.push(x, z, rnd() * 6.283, fern ? 0.55 + rnd() * 0.5 : type === 'rockA' ? 0.35 + rnd() * 0.55 : 0.16 + rnd() * 0.2);
     }

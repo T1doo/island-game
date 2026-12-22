@@ -351,7 +351,7 @@ export class Game {
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
-    this.landmarks.build(this.dressing);
+    this.landmarks.build(assets, this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     bay.build(this.dressing);

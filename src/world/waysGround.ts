@@ -4,7 +4,7 @@ import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
 
 /**
- * The paths of the western rainforest, laid out for building: field-stone paving with steps where they climb, and a
+ * The paths of the western rainforest and the one along the river, laid out for building: field-stone paving with steps where they climb, and a
  * boardwalk round the lake. Planned on the loaded ground after `applyWest` and `applyTrail`, which is then cut for them
  * (`applyWays`); ForestWays.ts builds what is planned here.
  */
@@ -16,6 +16,7 @@ export interface Way { id: string; kind: 'stone' | 'wood'; stations: Station[]; 
 /** Half the width with its edging; paths that are not listed here are left as they are. */
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
   cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
+  river: { kind: 'stone', half: 0.94 },
 };
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
