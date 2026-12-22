@@ -23,6 +23,8 @@ import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Archery } from './Archery';
 import { BambooMaze } from './BambooMaze';
+import type { Mushrooms } from '../../world/Mushrooms';
+import { BounceCaps } from './BounceCaps';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
@@ -51,6 +53,8 @@ export interface PlayHost {
   freeMouse: () => void; takeMouse: () => void;
   /** played with fingers */
   touch: boolean;
+  /** the glowing mushrooms of the rainforest, giants among them */
+  mushrooms: Mushrooms;
 }
 
 /**
@@ -62,7 +66,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   /** New Year's nights, only there on those days (festival.ts) */
   readonly newYear: NewYear | null;
@@ -116,6 +120,7 @@ export class Play {
     this.maze = new BambooMaze(ctx);
     this.archery = new Archery(ctx);
     this.pool = new PoolPlay(ctx);
+    this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
     this.beach = new Beach(ctx, beaches);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
@@ -128,7 +133,7 @@ export class Play {
     this.piano = new Piano(ctx);
     this.newYear = spots.feast ? new NewYear(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.peak) this.toys.push(this.peak);
     if (this.lighthouse) this.toys.push(this.lighthouse);
