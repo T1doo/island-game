@@ -6,7 +6,8 @@ import type { Animal, FaunaHost } from './Fauna';
 import { fromHand } from './touch';
 import { Gear, RING_FLOOR } from './gear';
 import { Drops } from './Hearts';
-import { SEATS } from './seats';
+import { Rhythm } from './rhythm';
+import { BONNET, SEATS } from './seats';
 
 export type PalId = 'dog' | 'cat';
 /** land: on its feet; swim: afloat; fly: with the jetpack; seat: in the player's car or boat; hop: a leap from one place to another */
@@ -37,9 +38,19 @@ interface Pal {
   stay: THREE.Vector3 | null; strolls: boolean;
   /** what it does while it waits: the position it keeps, what comes next and when, what it did last, how long it sniffs about */
   rest: 'stand' | 'sit' | 'lie'; next: ActId | null; nextAt: number; done: ActId | null; sniff: number;
+  /** has been watching a dance, and what it did when that was over: until when it is busy with its paw */
+  critic: boolean; paw: number;
+  /** seconds driven since it got into the car, and what it does with the warm car afterwards */
+  drove: number; nap: Nap | null;
   /** wet from swimming */
   soaked: boolean;
 }
+/**
+ * The cat and a car that has just been driven. seat: it stays where it sat when the player gets out; out, up: down beside
+ * the car and onto the bonnet; sleep; wake: the engine has been started; down, off, sulk: it goes, and sits there with its
+ * back to the car.
+ */
+interface Nap { car: THREE.Object3D; stage: 'seat' | 'out' | 'up' | 'sleep' | 'wake' | 'down' | 'off' | 'sulk'; t: number; side: number; met: boolean; purred: boolean }
 /** A footstep of the player's. On a ship it is kept in the ship's own space (`at`) and sails along with her. */
 interface Crumb { n: number; x: number; y: number; z: number; deck: Deck | null; at: THREE.Vector3 | null }
 
@@ -71,6 +82,7 @@ export class Pals {
   /** the player's way: free ground to the left and to the right, whether that is too little for a dog beside them, for how long they have stood still, which way they are heading */
   private way = { l: 2.1, r: 2.1, narrow: false, next: 0, still: 0, yaw: 0 };
   readonly drops = new Drops();
+  readonly rhythm = new Rhythm();
 
   constructor(private host: FaunaHost, dog: Animal, cat: Animal) {
     this.group.add(this.drops.group);
@@ -80,7 +92,7 @@ export class Pals {
       this.list.push({
         id, a, gear, mode: 'land', side, vy: 0, air: false, base: 0, bx: 1e9, bz: 0, off: 0, lift: 0, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, hs: 0, hb: 1.4, hat: 0, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
-        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, soaked: false,
+        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, critic: false, paw: 0, drove: 0, nap: null, soaked: false,
       });
     }
   }
@@ -92,7 +104,7 @@ export class Pals {
 
   /** Sent home or called back. */
   join(p: Pal, on: boolean): void {
-    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0;
+    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0; p.nap = null;
     if (!on) { p.a.x = p.a.home.x; p.a.z = p.a.home.z; p.a.placed = false; }
   }
 
@@ -197,19 +209,26 @@ export class Pals {
     if (under) under.active = inside!;
   }
 
+  /** the car the player drives, or has just got out of */
+  private car: THREE.Object3D | null = null;
+
   private live(p: Pal, dt: number, time: number, view: THREE.Frustum, cam: THREE.Vector3): void {
-    const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want, carrier = this.host.carrier();
+    const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want;
+    let carrier = this.host.carrier();
+    if (carrier) this.car = carrier.kind === 'car' ? carrier.object : null;
     for (const k of Object.keys(w) as (keyof typeof w)[]) w[k] = 0;
-    m.look = null; m.v = 0; m.w = 0;
+    m.look = null; m.v = 0; m.w = 0; m.flat = p.mode === 'land';
     this.hint = null;
     if (p.deck) this.carry(p);
 
     const flying = pl.state === 'fly' || pl.gliding;
-    if (carrier) { if (p.mode !== 'seat') this.board(p); }
+    if (p.nap && this.nap(p, p.nap, dt, carrier?.object ?? null, view)) carrier = null;
+    else if (carrier) { if (p.mode !== 'seat') this.board(p); }
     else if (p.mode === 'seat') this.alight(p, flying);
     else if (p.mode !== 'fly' && (flying || this.outOfReach(p))) this.takeOff(p, view);
 
-    if (p.mode === 'seat') this.sit(p, dt, carrier!);
+    if (p.nap) { /* has been seen to */ }
+    else if (p.mode === 'seat') this.sit(p, dt, carrier!);
     else if (p.mode === 'hop') this.leap(p, dt);
     else if (p.mode === 'fly') this.fly(p, dt, flying, view);
     else {
@@ -230,7 +249,7 @@ export class Pals {
 
   /** Once a frame, before the animals. */
   begin(dt: number): void {
-    this.time += dt; this.survey(dt); this.drops.update(dt);
+    this.time += dt; this.rhythm.update(dt, this.host.player); this.survey(dt); this.drops.update(dt);
     for (const c of this.crumbs) if (c.deck) { V.copy(c.at!).applyMatrix4(c.deck.matrix); c.x = V.x; c.y = V.y; c.z = V.z; }
     this.track();
   }
@@ -263,19 +282,25 @@ export class Pals {
     const dx = c.x - a.x, dz = c.z - a.z, dp = Math.hypot(dx, dz), dy = c.y - a.y, flat = Math.hypot(pl.vel.x, pl.vel.z);
     const swimmer = pl.state === 'swim', sunk = swimmer && pl.dive > 0.9, up = pl.state === 'wall' || pl.state === 'tree' || pl.state === 'zip' || pl.state === 'ride' || this.host.climbing() || !!pl.towed;
     let gx = a.x, gz = a.z, gy = a.y, speed = 0, trail = false;
+    const show = this.rhythm.on && !water && dp < 8 && Math.abs(dy) < 1.5, busy = this.time < p.paw && dp < 5 && Math.abs(dy) < 1.5 && !water && !up;
+    if (show !== p.critic) {
+      p.critic = show; p.stay = null;
+      // the dance is over, and the cat has not been watching, whatever it looked like
+      if (!show && p.id === 'cat' && !water && this.rhythm.t > 10.5 && m.mood.sit > 0.8) { p.paw = this.time + 5; p.rest = 'sit'; p.next = null; p.nextAt = this.time + 9; m.play('wash', a.seed > 0.5 ? 1 : -1); p.done = 'wash'; }
+    }
     const wet = water || swimmer || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
 
     if (up || sunk) {
       // it cannot come along: stays where it is, eyes on the player. A diver is waited for on the surface right above.
       if (sunk && water && dp > 5) { gx = c.x; gz = c.z; speed = clamp(dp * 0.5, 0.8, 3.2); }
       p.idle = 0;
-    } else {
+    } else if (!busy) {
       const way = this.way, still = way.still > 0.3, other = this.list[p === this.list[0] ? 1 : 0], level = Math.abs(dy + (swimmer ? 0.8 : 0)) < 1.3, cy = swimmer ? a.y : c.y;
       // where there is no room beside the player they go one behind the other
       const file = way.narrow && !water && !swimmer, od = Math.hypot(c.x - other.a.x, c.z - other.a.z), second = other.a.following && other.mode === 'land' && Math.abs(other.a.y - a.y) < 2.5 && (Math.abs(od - dp) < 0.5 ? p.id === 'cat' : od < dp);
       if (!still) { p.stay = null; this.roam(p, other, dt); }
       let sx: number, sz: number;
-      if (still) { p.stay ??= this.place(p, other, cy, wet); sx = c.x + p.stay.x; sz = c.z + p.stay.z; }
+      if (still) { p.stay ??= this.place(p, other, cy, wet, undefined, show ? 1.75 + a.seed * 0.3 : undefined); sx = c.x + p.stay.x; sz = c.z + p.stay.z; }
       else {
         let s = clamp(p.s, 0.25 - way.r, way.l - 0.25), b = p.b;
         if (Math.abs(s) < 0.85) b = Math.max(b, 1.0);
@@ -323,8 +348,8 @@ export class Pals {
       if (water) m.stop();
       else {
         const liesDown = pose && (pl.anim === 'lie' || pl.anim === 'lounge');
-        if (up) { w.sit = 1; m.stop(); p.next = null; } else this.pass(p, dt, dp, liesDown);
-        if (!up && dp > 0.7 && dp < 6 && w.sit && (!m.act || ACTS[m.act].base === 'sit')) this.face(p, dt, Math.atan2(dx, dz));
+        if (up) { w.sit = 1; m.stop(); p.next = null; } else if (show) this.attend(p, dt); else if (busy) { w.sit = 1; m.look = null; p.idle = 0; } else this.pass(p, dt, dp, liesDown);
+        if (!up && !show && !busy && this.time > p.paw + 4 && dp > 0.7 && dp < 6 && w.sit && (!m.act || ACTS[m.act].base === 'sit')) this.face(p, dt, Math.atan2(dx, dz));
       }
     } else { if (!p.strolls) p.idle = 0; m.stop(); p.next = null; p.rest = 'stand'; p.nextAt = Math.max(p.nextAt, this.time + rnd(0.8, 3)); }
     if ((m.mood.sit > 0.4 || m.mood.lie > 0.4 || Math.abs(m.over) > 0.3) && !water && !p.air) speed = Math.min(speed, 0.0);          // up on its feet first
@@ -409,6 +434,22 @@ export class Pals {
     return best;
   }
 
+  /** The player dances. The dog joins in, bouncing on the beat and now and then spinning round. The cat turns its back; only the tip of its tail gives it away in the end. */
+  private attend(p: Pal, dt: number): void {
+    const a = p.a, m = a.mover!, w = m.want, r = this.rhythm, c = this.host.player.pos, to = Math.atan2(c.x - a.x, c.z - a.z);
+    m.stop(); p.next = null; p.idle = 0; p.sniff = 0; m.beats = r.beats;
+    if (p.id === 'dog') {
+      p.rest = 'stand'; w.happy = 0.6; w.groove = m.mood.sit < 0.2 && m.mood.lie < 0.2 ? 1 : 0;
+      // twice round in six beats out of sixteen, the first time soon
+      const turn = (b: number) => { const k = (b + 5) % 16, u = clamp((k - 10) / 6, 0, 1); return Math.floor((b + 5) / 16) + u * u * (3 - 2 * u); }, d = (turn(r.beats) - turn(r.beats - r.step)) * Math.PI * 4;
+      if (d > 0) { a.yaw += d * p.side; m.w = d * p.side / Math.max(dt, 1e-3); m.look = null; } else this.face(p, dt, to);
+      return;
+    }
+    p.rest = 'sit'; m.look = null; w.happy = 0; w.alert = 0; w.sit = 1;
+    if (Math.abs(wrap(to + Math.PI - a.yaw)) > 0.5 || Math.abs(m.w) > 0) this.face(p, dt, to + Math.PI);
+    if (r.t > 10) w.groove = 1;
+  }
+
   /** Passing the time: sits down, washes, stretches, chases its tail, strolls a few steps; in the end it lies down and falls asleep. */
   private pass(p: Pal, dt: number, dp: number, tired: boolean): void {
     const a = p.a, m = a.mover!, w = m.want, k = m.mood, late = tired || p.idle > (p.id === 'dog' ? 60 : 46), t = this.time, flatHere = Math.abs(a.pitch) < 0.22 && Math.abs(a.roll) < 0.22;
@@ -434,7 +475,7 @@ export class Pals {
     }
     if (p.rest === 'stand' && t < p.sniff && !m.act) { w.eat = 0.9; m.look = null; }
     if (p.rest === 'sit') w.sit = 1;
-    if (p.rest === 'lie') { w.lie = 1; if (late && p.idle > (tired ? 25 : 85)) { w.sleep = 1; m.look = null; } }
+    if (p.rest === 'lie') { w.lie = 1; if (late && p.idle > (tired ? 25 : 85)) { w.sleep = w.curl = 1; m.look = null; } }
   }
 
   /** Level ground all round it. */
@@ -685,7 +726,7 @@ export class Pals {
   }
 
   // ------------------------------------------------------------------------------------------ on board
-  private board(p: Pal): void { p.mode = 'seat'; p.from.set(p.a.x, p.a.y, p.a.z); p.u = p.from.distanceTo(this.host.player.pos) > 14 ? 1 : 0; p.tilt.copy(p.a.mover!.pose.turn); p.a.plan = 'stand'; p.crumb = -1; p.next = null; p.nextAt = this.time + rnd(4, 9); }
+  private board(p: Pal): void { p.mode = 'seat'; p.drove = 0; p.from.set(p.a.x, p.a.y, p.a.z); p.u = p.from.distanceTo(this.host.player.pos) > 14 ? 1 : 0; p.tilt.copy(p.a.mover!.pose.turn); p.a.plan = 'stand'; p.crumb = -1; p.next = null; p.nextAt = this.time + rnd(4, 9); }
 
   private sit(p: Pal, dt: number, c: NonNullable<ReturnType<FaunaHost['carrier']>>): void {
     const a = p.a, m = a.mover!, s = SEATS[c.kind][p.id];
@@ -695,6 +736,7 @@ export class Pals {
     p.to.set(s[0], s[1], s[2]).applyMatrix4(c.object.matrixWorld);
     Q.multiply(QS.setFromAxisAngle(UP, s[3]));
     this.arc(p, Q, 0.9);
+    if (this.host.player.speed > 2) p.drove += dt;
     if (p.u >= 1) { m.want.sit = 1; m.want.happy = p.id === 'dog' ? 0.7 : 0.1; m.want.alert = 0.3;
       if (!m.act && this.time > p.nextAt && m.mood.sit > 0.93) { const act = pick(p.id, p.done, false, 'sit'); if (act) { m.play(act, Math.random() < 0.5 ? -1 : 1); p.done = act; p.nextAt = this.time + ACTS[act].long + rnd(6, 14); } }
     }
@@ -713,6 +755,7 @@ export class Pals {
   /** The player has got out: down beside them, or straight into the air or the water. */
   private alight(p: Pal, flying: boolean): void {
     const { player: pl, world } = this.host, a = p.a, c = pl.pos;
+    if (p.id === 'cat' && !flying && this.lingers(p)) return;
     p.tilt.copy(a.mover!.pose.turn);
     if (flying || (pl.state === 'air' && c.y - Math.max(world.terrainAt(c.x, c.z), 0) > 4)) { p.mode = 'fly'; p.u = 0; p.vy = 1; p.hat = 0; return; }
     const o = this.list[p === this.list[0] ? 1 : 0].a, wet = pl.state === 'swim', keep = [a.x, a.y, a.z] as const;
@@ -727,6 +770,110 @@ export class Pals {
     [a.x, a.y, a.z] = keep;
     p.mode = 'hop'; p.u = 0;
   }
+
+  // ------------------------------------------------------------------------------------------ a warm bonnet
+  /** The car has been driven for a while and stands level: the cat stays with it. Surely the first time, one time in three later. */
+  private lingers(p: Pal): boolean {
+    const car = this.car, s = this.host.player.state;
+    if (!car || p.u < 1 || p.drove < 12 || (s !== 'ground' && s !== 'air') || (this.host.told('bonnet') > 0 && Math.random() > 0.34)) return false;
+    car.updateWorldMatrix(true, false);
+    if (V.setFromMatrixColumn(car.matrixWorld, 1).y < 0.95 || this.host.world.waterAt(p.a.x, p.a.z, G.uTime.value) > p.a.y - 0.6) return false;
+    p.nap = { car, stage: 'seat', t: 0, side: -1, met: false, purred: false }; p.next = null;
+    return true;
+  }
+
+  /** Puts it somewhere on the car. */
+  private onCar(p: Pal, car: THREE.Object3D, s: readonly number[]): void {
+    const a = p.a, m = a.mover!;
+    car.updateWorldMatrix(true, false); car.matrixWorld.decompose(W, Q, V);
+    V.set(s[0], s[1], s[2]).applyMatrix4(car.matrixWorld); a.x = V.x; a.y = V.y; a.z = V.z;
+    Q.multiply(QS.setFromEuler(E.set(s[4] ?? 0, 0, 0))).multiply(QS.setFromAxisAngle(UP, s[3]));
+    m.pose.place.copy(V); m.pose.turn.copy(Q); m.slope.pitch = 0;
+    V.set(0, 0, 1).applyQuaternion(Q); a.yaw = Math.atan2(V.x, V.z); a.v = 0; a.pitch = a.roll = 0; p.vy = 0; p.mode = 'seat'; p.u = 1; p.idle = 0;
+  }
+
+  /** The ground beside the front wheel on one side of the car, or null when there is something in the way. */
+  private beside(p: Pal, car: THREE.Object3D, side: number, out: number): THREE.Vector3 | null {
+    const w = this.host.world, at = new THREE.Vector3(side * out, 0.1, 1.15).applyMatrix4(car.matrixWorld), g = w.groundAt(at.x, at.z, at.y + 0.6);
+    if (Math.abs(g - at.y) > 0.7 || w.blocked(at.x, at.z, p.a.info.r * 0.6, g) || this.depth(at.x, at.z, g) > DRAFT[p.id]) return null;
+    return at.setY(g);
+  }
+
+  private spring(p: Pal, to: THREE.Vector3): void { const a = p.a; p.from.set(a.x, a.y, a.z); p.to.copy(to); p.tilt.copy(a.mover!.pose.turn); p.mode = 'hop'; p.u = 0; }
+
+  /** One frame of it. `on`: the vehicle the player is in. False when that is over and it goes with the player as always. */
+  private nap(p: Pal, n: Nap, dt: number, on: THREE.Object3D | null, view: THREE.Frustum): boolean {
+    const a = p.a, m = a.mover!, w = m.want, { player: pl, world } = this.host, c = pl.pos, far = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z), mine = on === n.car, seen = this.seen(view, a.x, a.y, a.z);
+    const end = (lost = 0) => { p.nap = null; p.mode = 'land'; p.lost = lost; p.slow = 0; p.best = 1e9; p.look = 0; p.clear = false; p.crumb = -1; p.air = false; p.vy = 0; p.rest = 'stand'; p.stay = null; a.v = 0; return false; };
+    n.t += dt; m.look = null;
+    const next = (stage: Nap['stage']) => { n.stage = stage; n.t = 0; };
+    if (on && !mine) return end();
+    // the player has gone somewhere else: after them, unseen
+    if (!mine && far > (seen ? 65 : 45)) return end(9);
+    switch (n.stage) {
+      case 'seat': {
+        if (mine) { p.nap = null; p.mode = 'seat'; p.u = 1; return false; }
+        this.onCar(p, n.car, SEATS.car.cat); w.sit = 1; if (far < 8) this.watch(p);
+        V.set(BONNET[0], BONNET[1], BONNET[2]).applyMatrix4(n.car.matrixWorld);
+        if (far > 5.5 && !seen && !this.seen(view, V.x, V.y, V.z)) { next('sleep'); m.stop(); this.onCar(p, n.car, BONNET); w.lie = w.sleep = w.curl = 1; w.sit = 0; m.mood.sit = 0; m.mood.lie = m.mood.sleep = m.mood.curl = 1; }
+        else if (far > 14 || n.t > 24) { const at = this.beside(p, n.car, n.side, 1.75) ?? this.beside(p, n.car, n.side = -n.side, 1.75); if (!at) return end(); m.stop(); next('out'); this.spring(p, at); }
+        return true;
+      }
+      case 'out': case 'up': case 'down':
+        if (n.stage === 'up') {
+          // (one leap onto the bonnet; `leap` would leave it on the ground)
+          if (n.t < 0.45) { m.stop(); w.eat = 0; p.tilt.copy(m.pose.turn); return this.ground(p, dt); }
+          p.u = Math.min(1, p.u + dt / 0.55);
+          n.car.matrixWorld.decompose(W, Q, V); p.to.set(BONNET[0], BONNET[1], BONNET[2]).applyMatrix4(n.car.matrixWorld);
+          Q.multiply(QS.setFromEuler(E.set(BONNET[4], 0, 0))).multiply(QS.setFromAxisAngle(UP, BONNET[3])); p.mode = 'hop'; this.arc(p, Q, 0.45);
+          if (p.u >= 1) { p.mode = 'seat'; next('sleep'); }
+          return true;
+        }
+        this.leap(p, dt);
+        if (p.mode === 'hop') return true;
+        next(n.stage === 'out' ? 'up' : 'off'); p.u = 0; p.from.set(a.x, a.y, a.z); p.base = a.y; p.off = 0;
+        return true;
+      case 'sleep':
+        this.onCar(p, n.car, BONNET); m.flat = true; w.lie = 1; w.sleep = n.t > 3.5 || m.mood.sleep > 0.5 ? 1 : 0; w.curl = n.t > 1 || m.mood.curl > 0.5 ? 1 : 0;
+        if (seen && far < 22 && !n.met) { n.met = true; if (!this.host.told('bonnet')) this.host.count('bonnet'); }
+        if (far < 2.4 && !n.purred && m.mood.sleep > 0.8) { n.purred = true; this.host.sound('purr', a.x, a.y, a.z, 0.6); }
+        if (mine) next('wake');
+        return true;
+      case 'wake': {
+        // in no hurry, unless the ground starts to move
+        this.onCar(p, n.car, BONNET);
+        if (!mine) { next('sleep'); return true; }
+        const up = m.mood.lie < 0.1;
+        if (n.t < 0.9) { w.lie = 1; w.alert = 0.6; } else if (up && !m.act && n.t < 2.6) m.play('stretch', 1);
+        if ((up && !m.act && n.t > 3) || pl.speed > 1) {
+          const at = this.beside(p, n.car, n.side, 1.8) ?? this.beside(p, n.car, n.side = -n.side, 1.8);
+          if (!at) { p.nap = null; p.mode = 'land'; return false; }
+          m.stop(); next('down'); this.spring(p, at);
+        }
+        return true;
+      }
+      case 'off': case 'sulk': {
+        const away = Math.atan2(a.x - n.car.position.x, a.z - n.car.position.z);
+        if (!on) return end();
+        if (n.stage === 'off') {
+          V.setFromMatrixColumn(n.car.matrixWorld, 0); const yaw = Math.atan2(V.x * n.side, V.z * n.side), off = wrap(yaw - a.yaw), rate = clamp(off * 5, -4, 4), speed = a.info.walk * 0.9;
+          a.yaw += rate * dt; m.w = rate; a.v += clamp(speed - a.v, -3 * dt, 3 * dt);
+          const x = a.x + Math.sin(a.yaw) * a.v * dt, z = a.z + Math.cos(a.yaw) * a.v * dt;
+          if (this.step(p, x, z, false, true) === null || n.t > 3.6 || Math.hypot(a.x - n.car.position.x, a.z - n.car.position.z) > 4.6) next('sulk'); else { a.x = x; a.z = z; m.v = a.v / a.scale; }
+        } else {
+          a.v = 0; w.sit = 1;
+          if (Math.abs(wrap(away - a.yaw)) > 0.5 || Math.abs(m.w) > 0) this.face(p, dt, away);
+          // over it, sooner or later: back in its seat, with one leap or while nobody is looking
+          if (!seen && n.t > 3 && far > 9) { p.nap = null; this.board(p); p.u = 1; return false; }
+          if (n.t > 9 && far < 6 && pl.speed < 1) { p.nap = null; this.board(p); return false; }
+          if (far > 45) { p.nap = null; this.board(p); return false; }
+        }
+        return this.ground(p, dt);
+      }
+    }
+  }
+
+  private ground(p: Pal, dt: number): true { p.mode = 'land'; p.a.mover!.flat = true; this.settle(p, dt); return true; }
 
   private leap(p: Pal, dt: number): void {
     const a = p.a, d = p.from.distanceTo(p.to);

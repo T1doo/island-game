@@ -16,7 +16,7 @@ import * as held from '../game/held';
 import { CookedFish } from '../game/held/cooked';
 import { COOKED_LOOK, type Pantry } from '../game/Pantry';
 import { Walkup } from '../game/play/walkup';
-import { DOUBLE_SIDED, makeMover } from './species';
+import { DOUBLE_SIDED, LIDS, makeMover } from './species';
 import { coatOf, offerTo, scratch, stroke, type Coat, fromHand } from './touch';
 import { HOMES, KINDS, PARROTS, type KindInfo } from './table';
 
@@ -41,6 +41,8 @@ export interface FaunaHost {
   bag: Pantry;
   notify(text: string): void;
   count(what: string): void;
+  /** how often something has been counted */
+  told(what: string): number;
   sound(name: string, x: number, y: number, z: number, volume: number): void;
   /** the place on the player's shoulder where a parrot sits, and whether the player's own parrot is with them */
   shoulder: THREE.Object3D; wearing(): boolean; /** its keeper's eyes are the camera just now */ aside?(): boolean;
@@ -95,7 +97,7 @@ export class Fauna {
 
   constructor(private host: FaunaHost) {
     this.walk = new Walkup(host.player, (x, z, y) => host.world.groundAt(x, z, y));
-    for (const id of Object.keys(KINDS)) this.kinds.set(id, new Kind(id, KINDS[id].cap, { double: DOUBLE_SIDED.has(id) }));
+    for (const id of Object.keys(KINDS)) this.kinds.set(id, new Kind(id, KINDS[id].cap, { double: DOUBLE_SIDED.has(id), ...LIDS[id] }));
     for (const id of ['macaw', 'macaw_blue']) this.kinds.set(id, new Kind(id, 14, { roughness: 0.62 }));
     for (const k of this.kinds.values()) this.group.add(k.near, k.far);
     this.dish.visible = false;
@@ -113,6 +115,7 @@ export class Fauna {
     this.parrots = new Parrots(host, this.kinds, this.hearts);
     this.parrots.onHand = (bird, seconds, banana) => this.meetBird(bird, seconds, banana);
     this.pals = new Pals(host, this.animals.find((a) => a.id === 'dog')!, this.animals.find((a) => a.id === 'cat')!);
+    this.parrots.rhythm = this.pals.rhythm;
     this.group.add(this.pals.group);
     let saved: { met?: string[]; dog?: number; with?: Partial<Record<PalId, boolean>> } = {};
     if (host.persist) try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* nothing saved */ }
@@ -451,7 +454,7 @@ export class Fauna {
   private atHand(pl: Player): Animal | null {
     let best: Animal | null = null, score = 1e9;
     for (const a of this.animals) {
-      if (!a.mover || a.near > 40 || a.plan === 'flee') continue;
+      if (!a.mover || a.near > 40 || a.plan === 'flee' || this.pals?.of(a)?.nap) continue;
       const dx = a.x - pl.pos.x, dz = a.z - pl.pos.z, d = Math.hypot(dx, dz), front = d < 0.3 ? 1 : (dx * Math.sin(pl.yaw) + dz * Math.cos(pl.yaw)) / d;
       if (d > a.info.r * a.scale + 1.25 || Math.abs(a.y - pl.pos.y) > 1 || front < 0.1 || (!a.info.pet && !a.info.greedy)) continue;
       if (a.following && (front < 0.75 || d > a.info.r * a.scale + 1.0)) continue;          // the player's own sit close by all the time: only when they are looked at
