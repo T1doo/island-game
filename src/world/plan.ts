@@ -29,6 +29,7 @@ export const ZONES: PlanPoint[] = [
   { id: 'peak', name: '望海峰', x: 60, z: -250 },
   { id: 'cave', name: '回声洞', x: -78, z: -240 },
   { id: 'cliffs', name: '风之崖', x: -330, z: -230 },
+  { id: 'basalt', name: '石柱海岸', x: -556, z: -236 },
   { id: 'lagoon', name: '翡翠泻湖', x: -440, z: 290 },
   { id: 'surf', name: '长浪滩', x: 540, z: 20 },
   { id: 'pier', name: '老栈桥', x: 252, z: 322 },
@@ -36,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', springs: '温泉小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -103,6 +104,7 @@ export const POIS: Poi[] = [
   { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到山顶的听潮轩弹琴喝茶，隔着圆窗看整个海湾；海蚀拱门顶上也能走过去，石码头边停着划艇' },
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
+  { id: 'basalt', name: '石柱海岸', kind: 'landmark', x: -541, z: -250, built: true, blurb: '风之崖脚下几千根六角石柱：潮池里有海葵、海星和螃蟹可以蹲下来摸，站到喷泉口上会被海水托到半空' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 
