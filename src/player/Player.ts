@@ -814,9 +814,12 @@ export class Player {
         p.y += this.vel.y * dt;
         this.bump(this.vel.y * dt);
         this.airTime += dt;
+        // jumping on into a slope steeper than the jump: land on it at once instead of going through the ground until the way down
+        const into = this.vel.y > 0 && w.terrainAt(p.x, p.z) - p.y > 0.25;
+        if (into) this.vel.y = 0;
         if (p.y <= ground && this.vel.y <= 0) {
           const hard = this.vel.y < -11.5 && !this.gliding;          // from about three metres up: out of it over the shoulder, if there is somewhere to go
-          const up = this.gliding ? 0 : this.springy?.(-this.vel.y) ?? 0;
+          const up = this.gliding || into ? 0 : this.springy?.(-this.vel.y) ?? 0;
           p.y = ground; this.vel.y = up;
           if (up > 0) this.airTime = 0; else this.state = 'ground';
           if (!up && hard && moving && !steep && water - p.y < 0.4) { const yaw = Math.atan2(this.move.x, this.move.z); this.startDash('roll', ROLL.length, yaw, ROLL.speed); }
