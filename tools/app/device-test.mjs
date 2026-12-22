@@ -133,7 +133,11 @@ async function until(expression, seconds, what) {
   }
   throw new Error('waited too long for ' + what);
 }
-const marker = () => js(`document.querySelector('meta[name=device-test]')?.content ?? ''`);
+// (asked only once the page is there: right after a start it may still be blank, which would look like no marker)
+const marker = async () => {
+  await until(`document.readyState !== 'loading' && !!document.body?.textContent.trim()`, 90, 'the page to open');
+  return js(`document.querySelector('meta[name=device-test]')?.content ?? ''`);
+};
 const start = () => { sh(`am start -n ${APP}/.MainActivity`); };
 const restart = async () => { ws?.close(); sh(`am force-stop ${APP}`); await sleep(1500); start(); await sleep(2500); await connect(); };
 
