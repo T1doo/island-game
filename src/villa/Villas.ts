@@ -64,6 +64,8 @@ export class Villas {
   onTv: (v: Villa, sc: Screen) => void = () => {};
   /** the player lies down in a bed */
   onBed: () => void = () => {};
+  /** Lamp light on the player in rooms that are no villa's (the ship below deck): its strength, its colour into `out`. */
+  outsideLamp: (at: THREE.Vector3, out: THREE.Color) => number = () => 0;
 
   /** While the loading screen is up only the houses in sight are loaded (see `warm`); the others wait until the opening flight is over. */
   hold = false;
@@ -158,6 +160,7 @@ export class Villas {
         lamp = Math.min(2.2, v.lampAt(l, this.tint)) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1);
       }
     }
+    if (lamp === 0) lamp = this.outsideLamp(player, this.tint);
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
     // it levels off: right under the lamps a white shirt would burn out

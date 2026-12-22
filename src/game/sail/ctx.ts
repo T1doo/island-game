@@ -24,6 +24,8 @@ export interface SailCtx {
   notify: (text: string) => void;
   hour: () => number;
   openMap: () => void;
+  /** swing the camera round behind someone who faces `yaw` (see PlayCtx) */
+  face: (yaw: number, pitch?: number, beside?: number) => void;
 }
 
 export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
