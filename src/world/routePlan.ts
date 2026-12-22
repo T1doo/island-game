@@ -36,14 +36,14 @@ export const HALF_WIDTH = 0.8;        // of the boards
 export const BRIDGE_SAG = 1.3;
 
 /** The last part of the way is not on the baked trail: along a ledge to the east rim of the gorge, across, and up the ridge. */
-const APPROACH: [number, number][] = [[112, -155], [106.5, -151.6], [103, -150.4], [99, -150], [95, -150], [91, -150], [87, -150.4]];
+export const APPROACH: [number, number][] = [[112, -155], [106.5, -151.6], [103, -150.4], [99, -150], [95, -150], [91, -150], [87, -150.4]];
 export const BRIDGE_EAST: [number, number] = [83.4, -151.2];
 export const BRIDGE_WEST: [number, number] = [48.7, -152.0];
-const RIDGE: [number, number][] = [[47.2, -153.2], [47.8, -156], [49.4, -158.2], [50.5, -160.2], [51.2, -162.6], [51.8, -166], [52, -170], [52, -176], [52, -182], [52, -188], [51.6, -192], [50.4, -195.4]];
+export const RIDGE: [number, number][] = [[47.2, -153.2], [47.8, -156], [49.4, -158.2], [50.5, -160.2], [51.2, -162.6], [51.8, -166], [52, -170], [52, -176], [52, -182], [52, -188], [51.6, -192], [50.4, -195.4]];
 /** How many points of the baked summit trail are used before the approach takes over. */
 const SUMMIT_PTS = 77;
 /** Where the baked trail climbs straight over a knoll, walk round it instead: [first point replaced, last point replaced, detour]. */
-const DETOURS: [number, number, [number, number][]][] = [[52, 54, [[88, -314], [96, -315.5], [103, -315], [107.5, -311], [108, -304.5]]]];
+export const DETOURS: [number, number, [number, number][]][] = [[52, 54, [[88, -314], [96, -315.5], [103, -315], [107.5, -311], [108, -304.5]]]];
 
 function catmull(p: [number, number][], spacing: number): [number, number][] {
   const out: [number, number][] = [];

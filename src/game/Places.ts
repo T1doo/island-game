@@ -57,18 +57,6 @@ export class Places {
         this.telescope(b.x + Math.sin(yaw) * 4.3, b.z + Math.cos(yaw) * 4.3, yaw, -0.03 - Math.atan(sky), '望海亭');      // trained just over the nearest skyline
       }
     }
-    const top = world.meta.landmarks.summit;
-    if (top) {
-      // the flattest spot near the summit marker
-      let best: [number, number] | null = null, flat = 0.8;
-      for (let a = 0; a < 16; a++) for (const d of [2.5, 4, 5.5]) {
-        const x = top.x + Math.sin(a * Math.PI / 8) * d, z = top.z + Math.cos(a * Math.PI / 8) * d, s = world.terrainSteepAt(x, z);
-        if (s > flat && world.climbAt(x, z) - world.terrainAt(x, z) < 0.05) { flat = s; best = [x, z]; }
-      }
-      // it starts out trained on the bay where the journey began
-      const bay = world.meta.landmarks.spawn;
-      if (best) this.telescope(best[0], best[1], Math.atan2(bay.x - best[0], bay.z - best[1]), Math.atan2(world.terrainAt(best[0], best[1]) + 1.44 - 2, Math.hypot(bay.x - best[0], bay.z - best[1])), '望海峰');
-    }
   }
 
   get scoping(): boolean { return !!this.using; }
