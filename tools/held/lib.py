@@ -268,7 +268,7 @@ class Node:
 
     def __init__(self, name, parent=None, M=None, mat=None):
         self.name, self.parent, self.M = name, parent, np.eye(4) if M is None else M
-        self.parts, self.kids, self.dots, self.only = [], [], [], mat
+        self.parts, self.kids, self.dots, self.only, self.extras = [], [], [], mat, {}
         if parent: parent.kids.append(self)
 
     def add(self, g, mat, M=None, density=1.0):
@@ -400,6 +400,15 @@ def picture(name, arr, srgb=True):
 
 
 # ---------------------------------------------------------------- to Blender
+def chart_scale(g):
+    """Charts are drawn before a shape is squashed or shrunk: what brings them back to the size of the surface."""
+    a3 = a2 = 0.0
+    for q, u in zip(g.f, g.uv):
+        if u is None: continue
+        p = g.v[list(q)]; a3 += 0.5 * float(np.linalg.norm(sum(np.cross(p[i] - p[0], p[i + 1] - p[0]) for i in range(1, len(q) - 1)))); u = np.asarray(u, float); a2 += 0.5 * abs(float(np.dot(u[:, 0], np.roll(u[:, 1], -1)) - np.dot(u[:, 1], np.roll(u[:, 0], -1))))
+    return math.sqrt(a3 / a2) if a2 > 1e-14 and a3 > 1e-14 else 1.0
+
+
 def to_object(node, density):
     """Mesh object of one node, with material slots, `atlas` and `src` UVs and the tint attribute."""
     V, F, uv, src, mi, tint, mats, auto, dens = [], [], [], [], [], [], [], [], []
@@ -407,6 +416,7 @@ def to_object(node, density):
         if mat not in mats: mats.append(mat)
         k = mats.index(mat); base = len(V)
         V.extend((p[0], -p[2], p[1]) for p in g.v); tint.extend(tuple(c) for c in g.tint)
+        if g.uv and not node.only: d = d * chart_scale(g)
         for i, q in enumerate(g.f):
             F.append(tuple(base + j for j in q)); mi.append(k); dens.append(d)
             u = g.uv[i] if g.uv else None; auto.append(u is None); uv.extend(u or [(0, 0)] * len(q))

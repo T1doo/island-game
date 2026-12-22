@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadHeld } from '../game/held';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -153,7 +154,7 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 27 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
+  const total = 28 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -175,6 +176,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const heldP = track(loadHeld(scanLoader, `${BASE}models/held.glb`), '物品');
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
   const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
@@ -189,6 +191,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   ]);
 
   const scans = await scansP, gltfs = await gltfsP;
+  await heldP;
   const meta = JSON.parse(new TextDecoder().decode(metaBuf)) as WorldMeta;
   const h16 = new Uint16Array(heightBuf);
   const height = new Float32Array(h16.length);
