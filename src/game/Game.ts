@@ -621,6 +621,7 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
+        whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
