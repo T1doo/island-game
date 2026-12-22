@@ -2,7 +2,9 @@
 export type ItemId =
   | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'gloves' | 'map' | 'coin'
   | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
-  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower';
+  | 'keepWatch' | 'keepSpyglass' | 'keepLog' | 'keepBell' | 'keepWhistle' | 'keepLadle' | 'keepBottle' | 'keepCrystal' | 'keepLantern'
+  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower'
+  | 'hatExplorer' | 'featherBand' | 'goggles' | 'toothNecklace' | 'fins';
 
 /** Where a decoration is worn. One decoration per place. */
 export type WearSlot = 'head' | 'face' | 'ear' | 'neck' | 'shoulder';
@@ -18,6 +20,8 @@ export interface ItemDef {
   howTouch?: string;
   kind: 'tool' | 'gear' | 'passive' | 'wear' | 'coin' | 'relic';
   wear?: WearSlot;
+  /** A hat with a closed crown: the hair lies flat under it. */
+  closed?: boolean;
   /** Key shown on the hotbar slot. */
   key?: string;
   /** Inner SVG of a 48 x 48 icon, for an item whose model has no rendered picture in public/icons/items. */
@@ -55,6 +59,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'gloves', name: '登山手套', kind: 'passive',
     blurb: '掌心带防滑纹的手套。戴上以后，爬岩壁和爬树都更快。',
     how: '拿到就自动戴上，不用操作。',
+  },
+  fins: {
+    id: 'fins', name: '脚蹼', kind: 'passive',
+    blurb: '一双橙色的长脚蹼。有了它，游泳和潜水都快上一大截。',
+    how: '拿到就能用，下水自动生效。',
   },
   map: {
     id: 'map', name: '藏宝图', kind: 'passive',
@@ -96,8 +105,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     blurb: '海神殿石莲花里守着的大珍珠，捧在手里，能听见很远的潮声。',
     icon: `<path d="M6 32c4 8 11 11 18 11s14-3 18-11c-6 3-12 4-18 4s-12-1-18-4z" fill="#8fa6a8"/><circle cx="24" cy="21" r="14.500" fill="#e9f4f6"/><path d="M11 25a14.500 14.500 0 0 0 26 1c-7 5-18 5-26-1z" fill="#b8c9ec" fill-opacity=".8"/><path d="M34 12a14.500 14.500 0 0 1 2 17c-1-7-2-12-7-17z" fill="#f4cfe0" fill-opacity=".85"/><ellipse cx="18.500" cy="14.500" rx="4.200" ry="2.900" fill="#fff" transform="rotate(-32 18.500 14.500)"/>`,
   },
+  keepWatch: { id: 'keepWatch', name: '守塔人的怀表', kind: 'relic', blurb: '灯塔看守人的金怀表，停在七点半。那是他每天点灯的时间。' },
+  keepSpyglass: { id: 'keepSpyglass', name: '黄铜单筒镜', kind: 'relic', blurb: '拉开有三节的老望远镜，筒身包着皮。据说第一个看见这座岛的人，用的就是它。' },
+  keepLog: { id: 'keepLog', name: '老商船的航海日志', kind: 'relic', blurb: '最后一页写着：“船是开不走了。不过说真的，这里也挺好。”' },
+  keepBell: { id: 'keepBell', name: '磨坊的铜铃', kind: 'relic', blurb: '磨坊主开饭时摇的铜铃。声音一响，半座岛的鸡都会跑过来。' },
+  keepWhistle: { id: 'keepWhistle', name: '金哨子', kind: 'relic', blurb: '海风足球馆第一场决赛用的哨子。那场比赛踢到天黑，最后谁也没记住比分。' },
+  keepLadle: { id: 'keepLadle', name: '主厨的金汤勺', kind: 'relic', blurb: '望潮餐厅的传家宝。主厨说，汤好不好喝，勺子占一半。' },
+  keepBottle: { id: 'keepBottle', name: '瓶中船', kind: 'relic', blurb: '玻璃瓶里的三桅小船，帆和缆绳一根不少。没人想得通它是怎么放进去的。' },
+  keepCrystal: { id: 'keepCrystal', name: '紫水晶簇', kind: 'relic', blurb: '从晶洞最深处带出来的一簇紫水晶，靠近火光时，里面像有星星。' },
+  keepLantern: { id: 'keepLantern', name: '探洞人的矿灯', kind: 'relic', blurb: '搁在回声洞口的老矿灯，火苗一直没有灭，像是在等下一个进洞的人。' },
   hatPirate: {
-    id: 'hatPirate', name: '船长帽', kind: 'wear', wear: 'head',
+    id: 'hatPirate', name: '船长帽', kind: 'wear', wear: 'head', closed: true,
     blurb: '一顶旧三角帽，帽檐卷着金边。戴上它，这片海就归你管。',
   },
   crown: {
@@ -124,6 +142,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'eyepatch', name: '海盗眼罩', kind: 'wear', wear: 'face',
     blurb: '黑皮缝的眼罩，中间钉着一枚小铜骷髅。老炮手瞄准的时候，就靠它少睁一只眼。',
   },
+  hatExplorer: {
+    id: 'hatExplorer', name: '探险帽', kind: 'wear', wear: 'head', closed: true,
+    blurb: '缠着白纱带的探险帽，铜徽上刻着罗盘。洞底、雨林、山顶，它都去过。',
+  },
+  featherBand: {
+    id: 'featherBand', name: '羽毛头冠', kind: 'wear', wear: 'head',
+    blurb: '用鹦鹉换下来的羽毛插成的头冠，红的、黄的、蓝的，走起路来像带着一片雨林。',
+  },
+  goggles: {
+    id: 'goggles', name: '飞行护目镜', kind: 'wear', wear: 'face',
+    blurb: '黄铜圈的老式护目镜，皮带扣在脑后。背上喷气背包的时候，它最配。',
+  },
+  toothNecklace: {
+    id: 'toothNecklace', name: '鲨鱼牙项链', kind: 'wear', wear: 'neck',
+    blurb: '五颗在沙滩上捡到的鲨鱼牙，配着骨珠和绿松石。鲨鱼自己掉的，它还会再长。',
+  },
   flower: {
     id: 'flower', name: '扶桑花', kind: 'wear', wear: 'ear',
     blurb: '一朵火红的扶桑花，别在耳边，整个人都有了海岛的味道。',
@@ -134,8 +168,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack'];
 /** Finds from the bottom of the sea, in the order of their shelf. */
 export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'relicCup', 'relicBottle', 'seaPearl'];
+/** Keepsakes from the chests on land, in the order of their shelf. */
+export const KEEPSAKES: ItemId[] = ['keepWatch', 'keepSpyglass', 'keepLog', 'keepBell', 'keepWhistle', 'keepLadle', 'keepBottle', 'keepCrystal', 'keepLantern'];
 /** Decorations from the chests, in the order of their shelf. The parrot is not one of them: it is there from the start, with the other companions. */
-export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'shades', 'eyepatch', 'flower', 'lei', 'necklace'];
+export const WEARABLES: ItemId[] = ['hatPirate', 'hatExplorer', 'crown', 'featherBand', 'shades', 'goggles', 'eyepatch', 'flower', 'lei', 'necklace', 'toothNecklace'];
 
 /** The picture of an item: a render of its own model (tools/held/build.py icons), or a drawing where there is none. */
 export const icon = (id: ItemId, size = 48): string => ITEMS[id].icon
