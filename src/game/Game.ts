@@ -1394,8 +1394,8 @@ export class Game {
   }
 
   /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */
-  private adapt(): void {
-    const level = this.pace.frame(performance.now(), this.level, this.ladder.length - 1, this.arrival.on || this.time < 15);
+  private adapt(now = performance.now()): void {
+    const level = this.pace.frame(now, this.level, this.ladder.length - 1, this.arrival.on || this.time < 15);
     if (level === this.level) return;
     this.level = level;
     this.applyQuality(this.ladder[level]);
