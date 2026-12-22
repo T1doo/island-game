@@ -36,6 +36,7 @@ import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Play } from './play/Play';
 import { Landmarks } from '../world/Landmarks';
+import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
@@ -74,6 +75,8 @@ export class Game {
   readonly places: Places;
   /** benches, lamps and the spots of everything that can be played with */
   readonly landmarks: Landmarks;
+  /** the climbing cliff on the north coast */
+  readonly north: NorthFace;
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
@@ -148,6 +151,7 @@ export class Game {
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
+    this.north = new NorthFace(this.world, this.route);
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -160,7 +164,8 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
     this.landmarks.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, this.landmarks.lamps, this.landmarks.surfaceAt);
+    this.north.build(assets, this.dressing);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -208,6 +213,7 @@ export class Game {
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
+    this.interact.providers.push((pl) => this.north.offer(pl));
     this.interact.providers.push((pl) => {
       const near = this.route.ladderNear(pl);
       return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
@@ -525,6 +531,7 @@ export class Game {
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
+    this.north.update(this.player);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride;

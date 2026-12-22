@@ -34,6 +34,8 @@ export interface Climbable {
   exit?: { x: number; y: number; z: number };
   /** Climbing speed in metres per second (default: tree speed). */
   speed?: number;
+  /** How far it leans away from the climber, in radians: the body lies along it instead of hanging upright. */
+  lean?: number;
 }
 
 export interface PoseOptions {
@@ -101,6 +103,8 @@ export class Player {
   gliding = false;
   /** Multiplies climbing speed on rock and trunks (climbing gloves). */
   climbBoost = 1;
+  /** The same for good holds under the hands (a bolted line on the climbing cliff). */
+  holdBoost = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
   onZipEnd: (arrived: boolean) => void = () => {};
   private zipTo = new THREE.Vector3();
@@ -328,6 +332,7 @@ export class Player {
       const cx = this.tmp.x, cz = this.tmp.z;
       p.set(cx + Math.cos(this.treeAng) * (r + 0.2), t.baseY + this.treeH, cz + Math.sin(this.treeAng) * (r + 0.2));
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
+      wantLean = t.lean ?? 0;
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
       animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
       this.speed = 0;
@@ -381,7 +386,7 @@ export class Player {
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
         const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
-        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
