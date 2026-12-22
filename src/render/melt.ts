@@ -76,7 +76,9 @@ export function coarser(g: THREE.BufferGeometry): { geometry: THREE.BufferGeomet
   }
   return list;
 }
-const known = new WeakMap<THREE.BufferGeometry, { geometry: THREE.BufferGeometry; from: number }[]>();
+let known = new WeakMap<THREE.BufferGeometry, { geometry: THREE.BufferGeometry; from: number }[]>();
+/** Let go of the coarser models once the island is built: every batch has its own copy by then. */
+export const forgetCoarser = (): void => { known = new WeakMap(); };
 /** Cube, and the distance from which it is used (both metres): a pixel on a 1080-line picture is 5 cm wide at 60 m. */
 const STEPS = [[0.05, 60], [0.14, 165]] as const;
 /** Models of fewer triangles stay as they are, and a plainer model has to do with this share of the triangles to be worth its memory. */

@@ -58,5 +58,6 @@ export const PLACES = [
   { name: 'cliff spring', at: [-42.3, -298], yaw: 0, pitch: 0.1 },
   { name: 'perch', at: [84, -148], yaw: -1.57, pitch: 0.1 },
   { name: 'bay east', at: [64, 207], yaw: 0, pitch: 0.1 },
+  { name: 'observatory', at: [142.5, -262], yaw: 0, pitch: 0.1 },
   { name: 'hotel', at: [520, 135], yaw: 1.57, pitch: 0.1 },
 ];

@@ -19,6 +19,7 @@ import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
 import { Roofs } from '../render/roofs';
+import { forgetCoarser } from '../render/melt';
 import { joinMoving } from '../render/MovingBatch';
 import { drawInSteps, settled } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
@@ -1206,6 +1207,7 @@ export class Game {
    */
   async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
     this.unwarmed = false;
+    forgetCoarser();
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
