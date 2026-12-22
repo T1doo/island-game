@@ -21,6 +21,8 @@ export interface Look {
   flower: boolean; flowerColor: string;
   /** something else is worn on the head (a scarf, a rain hat): the hair is the flat cut that goes under a hat */
   covered?: boolean;
+  /** a child's body (islanders only) */
+  child?: boolean;
 }
 
 export interface Option { id: string; label: string; bodies?: BodyKind[] }
