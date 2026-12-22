@@ -7,7 +7,7 @@
 .ew-ring path { fill: rgba(255, 252, 244, 0.93); transition: fill 0.1s ease, transform 0.12s ease-out; }
 .ew-ring path.on { fill: #ffe7ad; transform: scale(1.03); }
 .ew-item { position: absolute; width: 23%; padding: 0; border: 0; background: none; color: inherit; font: inherit; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; cursor: pointer; touch-action: manipulation; }
-.ew-item i { width: 84%; aspect-ratio: 1; margin-bottom: -4%; background: url('/ui/emotes.webp') 0 0 / 800% 400% no-repeat; transition: transform 0.12s ease-out; }
+.ew-item i { width: 84%; aspect-ratio: 1; margin-bottom: -1%; background: url('/ui/emotes.webp') 0 0 / 800% 400% no-repeat; transition: transform 0.12s ease-out; }
 .ew-item.on i { transform: scale(1.12); }
 .ew-item span { font-size: clamp(12px, 2vh, 15px); font-weight: 700; white-space: nowrap; line-height: 1.2; }
 .ew-item kbd { position: absolute; top: 2%; left: 4%; font: 600 11px var(--font); opacity: 0.45; }

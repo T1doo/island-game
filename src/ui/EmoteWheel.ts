@@ -83,7 +83,8 @@ export class EmoteWheel {
     const d = Math.hypot(this.aim.x, this.aim.y);
     if (d > REACH * 1.6) { this.aim.x *= (REACH * 1.6) / d; this.aim.y *= (REACH * 1.6) / d; }
     if (input.locked && d > REACH * 0.45 && (input.lookX || input.lookY)) this.select(Math.round((Math.atan2(this.aim.y, this.aim.x) + Math.PI / 2) / STEP + N) % N);
-    if (input.wheel || input.hit('KeyA') || input.hit('KeyD')) this.turn(input.wheel > 0 || input.hit('KeyD') ? 1 : -1);
+    const roll = this.sticky ? 0 : input.wheel;          // (on a phone that is a pinch from before it opened)
+    if (roll || input.hit('KeyA') || input.hit('KeyD')) this.turn(roll > 0 || input.hit('KeyD') ? 1 : -1);
     const n = DIGITS.find((k) => input.hit(`Digit${k}`) || input.hit(`Numpad${k}`));
     if (n) { this.select(n - 1); this.ignore = true; this.finish(); }
     else if (!this.sticky && !down) this.finish();
