@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Animator, FINGERS, type Anim } from './character/Animator';
+import { Animator, FINGERS, type Anim, type GaitStyle } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
@@ -33,6 +33,9 @@ function rotateWorld(bone: THREE.Object3D, r: THREE.Quaternion): void {
 }
 
 export function preloadCharacters(): Promise<void> { return preload([loadLook().body]); }
+
+/** Whether there is anything to see of it (what a hand could hold is often an empty holder that waits for its thing). */
+const shows = (o: THREE.Object3D): boolean => o.visible && ((o as THREE.Mesh).isMesh || o.children.some(shows));
 
 /**
  * The playable character: a rigged, clothed model with blended animations.
@@ -79,6 +82,11 @@ export class Character {
   heading = 0;
   /** First person: the legs walk in reverse. */
   backwards = false;
+  /** Wading or creeping: how the walk looks (see Animator). */
+  style: GaitStyle = '';
+  /** Let the body do this by itself the next time it stands still (Moods). */
+  urge(clip: string): void { this.wants = clip; }
+  private wants = '';
   /** First person: the head is not drawn (its shadow is). */
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
@@ -153,9 +161,10 @@ export class Character {
     this.moved.length = 0;
     for (const g of this.grown) g.bone.position.copy(g.p);
     this.grown.length = 0;
-    this.animator.restless = !this.calm && !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
+    this.animator.restless = !this.calm && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
-    this.animator.backwards = this.backwards;
+    this.animator.backwards = this.backwards; this.animator.style = this.style;
+    if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.x = this.pivot.position.z = 0;
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;

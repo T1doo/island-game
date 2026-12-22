@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../../audio/AudioEngine';
+import { LOOPS, type LoopName } from '../../audio/sounds.gen';
 import type { VehicleKind } from './models';
 
 /** What a vehicle sounds like right now. */
@@ -14,9 +15,10 @@ export interface EngineState {
 }
 
 /**
- * Engine sounds made on the spot from oscillators and filtered noise, so pitch and tone can follow the throttle
- * (the game's recorded loops cannot change pitch). Each vehicle that has been started gets one voice; a voice that has
- * been silent for a while is taken down again. Everything goes to the effects bus and stays well under the ambience.
+ * Engine sounds. The engines are recordings (an idling jeep, a motor, an outboard, a helicopter in the hover; see
+ * tools/audio/build_audio.py) looped and played faster or slower with the throttle; tyres, spray and wind are filtered
+ * noise on top. Each vehicle that has been started gets one voice; a voice that has been silent for a while is taken
+ * down again. Everything goes to the effects bus and stays under the music and the sea.
  */
 export class VehicleSounds {
   private noise: AudioBuffer | null = null;
@@ -35,13 +37,14 @@ export class VehicleSounds {
   /** A voice for one vehicle, or null while sound is off. */
   voice(kind: VehicleKind): EngineVoice | null {
     const ctx = this.ctx;
-    return ctx ? new EngineVoice(ctx, this.engine.bus('sfx'), kind, this.noiseBuffer(ctx)) : null;
+    return ctx ? new EngineVoice(ctx, this.engine, kind, this.noiseBuffer(ctx)) : null;
   }
 
-  /** Two-tone horn. */
+  /** The car's horn is a recording, the boat's a deep two-tone one. */
   horn(kind: VehicleKind, volume = 1): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    if (kind === 'car') { this.engine.play('horn', { volume: 0.55 * volume }); return; }
     const t = ctx.currentTime, len = kind === 'boat' ? 0.9 : 0.34;
     const out = ctx.createGain(), lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = kind === 'boat' ? 900 : 2200;
@@ -78,96 +81,100 @@ export class VehicleSounds {
   }
 }
 
+/** One recorded loop of an engine: how loud and how fast it plays follows the revs. */
+interface Layer { gain: GainNode; src: AudioBufferSourceNode | null }
+
+/** The loops each vehicle is made of. */
+const LAYERS: Record<VehicleKind, LoopName[]> = { car: ['car_idle', 'car_run'], boat: ['boat_idle', 'boat_run'], heli: ['heli'] };
+/** blades passing per second in the helicopter recording */
+const BLADES = 12.9;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
 /** One running engine. Call `set` every frame; `stop` when the vehicle has gone quiet for good. */
 export class EngineVoice {
   private out: GainNode;
   private tone: BiquadFilterNode;
-  private osc: OscillatorNode[] = [];
+  private layers: Layer[];
   private rushGain: GainNode; private rushFilter: BiquadFilterNode;
-  private chop: OscillatorNode | null = null;
-  private chopDepth: GainNode | null = null;
-  private body: GainNode;
-  private sources: AudioScheduledSourceNode[] = [];
+  private rush: AudioBufferSourceNode;
+  private stopped = false;
+  private started = false;
   /** seconds this voice has been inaudible */
   silent = 0;
 
-  constructor(private ctx: AudioContext, bus: AudioNode, private kind: VehicleKind, noise: AudioBuffer) {
+  constructor(private ctx: AudioContext, private engine: AudioEngine, private kind: VehicleKind, noise: AudioBuffer) {
+    const bus = engine.bus('sfx');
     const out = this.out = ctx.createGain();
     out.gain.value = 0;
     out.connect(bus);
     const tone = this.tone = ctx.createBiquadFilter();
-    tone.type = 'lowpass'; tone.frequency.value = 400; tone.Q.value = 0.7;
-    const body = this.body = ctx.createGain();
-    body.gain.value = 1;
-    tone.connect(body); body.connect(out);
-    const add = (type: OscillatorType, gain: number) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type; g.gain.value = gain;
-      o.connect(g); g.connect(tone); o.start();
-      this.osc.push(o); this.sources.push(o);
-    };
-    if (kind === 'car') { add('sawtooth', 0.5); add('square', 0.22); add('sawtooth', 0.3); }
-    else if (kind === 'boat') { add('sawtooth', 0.45); add('sawtooth', 0.4); add('square', 0.16); }
-    else { add('sine', 0.5); add('triangle', 0.05); }                     // rotor thump, turbine whine
-    const src = ctx.createBufferSource();
+    tone.type = 'lowpass'; tone.frequency.value = 1500; tone.Q.value = 0.4;
+    tone.connect(out);
+    this.layers = LAYERS[kind].map((name) => {
+      const layer: Layer = { gain: ctx.createGain(), src: null };
+      layer.gain.gain.value = 0;
+      layer.gain.connect(tone);
+      void engine.loadLoop(name).then((sample) => {
+        if (!sample || this.stopped) return;
+        const src = layer.src = ctx.createBufferSource(), lead = 0.12;      // the encoder's padding stays outside the loop
+        src.buffer = sample.buffer; src.loop = true; src.loopStart = lead; src.loopEnd = lead + LOOPS[name];
+        src.connect(layer.gain);
+        src.start(0, lead + Math.random() * LOOPS[name] * 0.9);
+      });
+      return layer;
+    });
+    const src = this.rush = ctx.createBufferSource();
     src.buffer = noise; src.loop = true;
     const rf = this.rushFilter = ctx.createBiquadFilter();
-    rf.type = 'bandpass'; rf.frequency.value = kind === 'heli' ? 260 : 900; rf.Q.value = kind === 'heli' ? 0.9 : 0.5;
+    rf.type = 'bandpass'; rf.frequency.value = 900; rf.Q.value = 0.5;
     const rg = this.rushGain = ctx.createGain();
     rg.gain.value = 0;
-    src.connect(rf); rf.connect(rg);
+    src.connect(rf); rf.connect(rg); rg.connect(bus);
     src.start(0, Math.random());
-    this.sources.push(src);
-    if (kind === 'heli') {
-      // blades: the air noise and the thump are chopped at the rate the blades pass
-      const chopped = ctx.createGain();
-      chopped.gain.value = 0.55;
-      rg.connect(chopped); chopped.connect(out);
-      const lfo = this.chop = ctx.createOscillator(), depth = this.chopDepth = ctx.createGain();
-      lfo.type = 'sawtooth'; lfo.frequency.value = 4; depth.gain.value = 0.45;
-      lfo.connect(depth); depth.connect(chopped.gain); depth.connect(body.gain);
-      lfo.start(); this.sources.push(lfo);
-    } else rg.connect(out);
+  }
+
+  private play(i: number, level: number, rate: number): void {
+    const l = this.layers[i], t = this.ctx.currentTime;
+    l.gain.gain.setTargetAtTime(level, t, 0.08);
+    l.src?.playbackRate.setTargetAtTime(rate, t, 0.07);
   }
 
   set(s: EngineState, dt: number): void {
-    const t = this.ctx.currentTime, k = 0.06;
-    const near = 9 / (9 + Math.max(0, s.distance - 6));
-    const on = s.on * near * near;
-    let level: number;
-    if (this.kind === 'car') {
-      const f = 46 + s.revs * 96 + Math.sin(t * 31) * 0.6;
-      this.osc[0].frequency.setTargetAtTime(f, t, k); this.osc[1].frequency.setTargetAtTime(f * 0.5, t, k); this.osc[2].frequency.setTargetAtTime(f * 1.503, t, k);
-      this.tone.frequency.setTargetAtTime(260 + s.revs * 1250, t, k);
-      this.rushFilter.frequency.setTargetAtTime(700 + s.rush * 900, t, 0.1);
-      this.rushGain.gain.setTargetAtTime(s.rush * 0.11 * on, t, 0.1);
-      level = (0.05 + s.revs * 0.075) * on;
-    } else if (this.kind === 'boat') {
-      const f = 52 + s.revs * 118;
-      this.osc[0].frequency.setTargetAtTime(f, t, k); this.osc[1].frequency.setTargetAtTime(f * 1.006, t, k); this.osc[2].frequency.setTargetAtTime(f * 2.0, t, k);
-      this.tone.frequency.setTargetAtTime(300 + s.revs * 1100, t, k);
-      this.rushFilter.frequency.setTargetAtTime(500 + s.rush * 1300, t, 0.15);
-      this.rushGain.gain.setTargetAtTime(s.rush * 0.16 * near * near, t, 0.15);
-      level = (0.04 + s.revs * 0.07) * on;
+    const t = this.ctx.currentTime, near = 9 / (9 + Math.max(0, s.distance - 6)), fall = near * near;
+    let level: number, rush: number, air: number;
+    if (this.kind === 'heli') {
+      // revs = rotor speed: slow blades thump apart, fast ones run together, in step with the rotor on screen
+      this.play(0, 1, Math.max(0.2, (1.5 + s.revs * 11.5) / BLADES));
+      level = (0.07 + s.revs * 0.35) * clamp01(s.revs * 3) * fall;
+      rush = s.rush * 0.1 * s.revs * fall; air = 500 + s.rush * 900;
     } else {
-      // revs = rotor speed here: slow blades thump apart, fast ones run together
-      const blades = 1.5 + s.revs * 11.5;
-      this.chop!.frequency.setTargetAtTime(blades, t, k);
-      this.chopDepth!.gain.setTargetAtTime(0.5 - 0.12 * s.revs, t, 0.2);
-      this.osc[0].frequency.setTargetAtTime(48 + s.revs * 26, t, k);
-      this.osc[1].frequency.setTargetAtTime(300 + s.revs * 620, t, 0.3);
-      this.tone.frequency.setTargetAtTime(900 + s.revs * 1200, t, k);
-      this.rushGain.gain.setTargetAtTime((0.25 + s.rush * 0.3) * s.revs, t, 0.1);
-      level = (0.03 + s.revs * 0.13) * Math.min(1, s.revs * 3) * near * near * Math.max(s.on, Math.min(1, s.revs * 2));
+      if (s.on > 0.05 && !this.started) { this.started = true; this.engine.play('ignition', { volume: 0.4 * fall, rate: this.kind === 'boat' ? 0.85 : 1 }); }
+      else if (s.on < 0.04) this.started = false;
+      // the idle recording hands over to the running one as the revs come up
+      const r = clamp01(s.revs), run = clamp01((r - 0.08) / 0.4), a = Math.cos(run * Math.PI / 2), b = Math.sin(run * Math.PI / 2);
+      if (this.kind === 'car') {
+        this.play(0, a, 0.9 + r * 0.9); this.play(1, b, 0.8 + r * 1.25);
+        level = (0.12 + r * 0.19) * s.on * fall;
+        rush = s.rush * 0.11 * s.on * fall; air = 700 + s.rush * 900;
+      } else {
+        this.play(0, a, 0.9 + r * 0.8); this.play(1, b, 0.75 + r * 0.7);
+        level = (0.12 + r * 0.19) * s.on * fall;
+        rush = s.rush * 0.16 * fall; air = 500 + s.rush * 1300;
+      }
     }
+    // farther away it is duller, and an engine under load is brighter
+    this.tone.frequency.setTargetAtTime((900 + 4600 * clamp01(s.revs)) * (0.25 + 0.75 * near), t, 0.1);
+    this.rushFilter.frequency.setTargetAtTime(air, t, 0.12);
+    this.rushGain.gain.setTargetAtTime(rush, t, 0.12);
     this.out.gain.setTargetAtTime(level, t, 0.08);
-    this.silent = level < 0.002 ? this.silent + dt : 0;
+    this.silent = level < 0.002 && rush < 0.002 ? this.silent + dt : 0;
   }
 
   stop(): void {
     const t = this.ctx.currentTime;
-    this.out.gain.setTargetAtTime(0, t, 0.05);
-    for (const s of this.sources) { try { s.stop(t + 0.3); } catch { /* already stopped */ } }
-    setTimeout(() => this.out.disconnect(), 500);
+    this.stopped = true;
+    this.out.gain.setTargetAtTime(0, t, 0.05); this.rushGain.gain.setTargetAtTime(0, t, 0.05);
+    for (const s of [this.rush, ...this.layers.map((l) => l.src)]) s?.stop(t + 0.3);
+    setTimeout(() => { this.out.disconnect(); this.rushGain.disconnect(); }, 500);
   }
 }
