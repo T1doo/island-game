@@ -11,9 +11,15 @@ const WARM: RGB = [1, 0.94, 0.84], PALE: RGB = [1, 1, 1], DARK: RGB = [0.55, 0.5
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+/** Where a timber is cut from the wood photograph: [across, along] in metres, repeatable for the place it stands (kit.py's `grain_offset`). */
+const grain = (p: THREE.Vector3): [number, number] => {
+  const s = Math.abs(Math.sin(p.x * 12.9898 + p.y * 78.233 + p.z * 37.719) * 43758.5453), h = s - Math.floor(s);
+  return [10 * (1 + Math.floor(h * 9)) + 3 + (h * 97) % 3, (h * 1319) % 7];
+};
+
 /** Collects boxes, beams and round poles into one geometry. `span` (bridge only) says how far along the span a vertex is. */
 export class Batch {
-  private pos: number[] = []; private nrm: number[] = []; private col: number[] = []; private span: number[] = []; private idx: number[] = [];
+  private pos: number[] = []; private nrm: number[] = []; private col: number[] = []; private span: number[] = []; private idx: number[] = []; private uv: number[] = [];
   private static readonly FACES: [number, number, number][][] = [
     [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]],
     [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]],
@@ -25,12 +31,21 @@ export class Batch {
   /** Box from its centre and three half-extent vectors. span0 / span1 apply to the -ez / +ez ends. */
   box(c: THREE.Vector3, ex: THREE.Vector3, ey: THREE.Vector3, ez: THREE.Vector3, col: RGB, span0 = 0, span1 = span0): void {
     const nx = ex.clone().normalize(), ny = ey.clone().normalize(), nz = ez.clone().normalize();
+    // worn edges, as `box` in tools/blender/kit.py makes them: faces drawn in a little, the gaps closed between their vertices
+    const half = [ex.length(), ey.length(), ez.length()], lo = Math.min(...half), hi = Math.max(...half);
+    const ch = lo >= 0.018 && hi >= 0.1 ? Math.min(0.2 * lo, 0.03) : 0, long = half.indexOf(hi);
+    const [ga, gl] = grain(c), at = new Map<string, number>();
+    const mirrored = ex.clone().cross(ey).dot(ez) < 0;
     Batch.FACES.forEach((face, f) => {
       const base = this.pos.length / 3, n = Batch.NORMALS[f];
       // faces are wound for a right-handed (ex, ey, ez); flip when the three vectors are left-handed
-      const flip = ex.clone().cross(ey).dot(ez) < 0;
+      const flip = mirrored, fa = n.findIndex((v) => v !== 0), other = [0, 1, 2].find((a) => a !== fa && a !== long)!;
       for (const [sx, sy, sz] of face) {
-        this.pos.push(c.x + ex.x * sx + ey.x * sy + ez.x * sz, c.y + ex.y * sx + ey.y * sy + ez.y * sz, c.z + ex.z * sx + ey.z * sy + ez.z * sz);
+        const d = [sx, sy, sz].map((v, a) => v * (half[a] - (a === fa ? 0 : ch)));
+        at.set(`${fa}${sx}${sy}${sz}`, this.pos.length / 3);
+        this.pos.push(c.x + nx.x * d[0] + ny.x * d[1] + nz.x * d[2], c.y + nx.y * d[0] + ny.y * d[1] + nz.y * d[2], c.z + nx.z * d[0] + ny.z * d[1] + nz.z * d[2]);
+        if (fa === long) this.uv.push(ga + d[other], gl + d[3 - fa - other] * 0.2);
+        else this.uv.push(ga + d[other] + (n[fa] > 0 ? half[fa] + half[other] : 0), gl + d[long]);
         this.nrm.push(nx.x * n[0] + ny.x * n[1] + nz.x * n[2], nx.y * n[0] + ny.y * n[1] + nz.y * n[2], nx.z * n[0] + ny.z * n[1] + nz.z * n[2]);
         const shade = f === 3 ? 0.7 : 1;
         this.col.push(col[0] * shade, col[1] * shade, col[2] * shade);
@@ -39,6 +54,15 @@ export class Batch {
       if (flip) this.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       else this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     });
+    if (!ch) return;
+    const tri = (a: number, b: number, d: number, turn: boolean) => { if (turn) this.idx.push(a, d, b); else this.idx.push(a, b, d); };
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+      const key = (face: number, sc: number) => { const g = [0, 0, 0]; g[a] = sa; g[b] = sb; g[3 - a - b] = sc; return at.get(`${face}${g.join('')}`)!; };
+      const q = [key(a, -1), key(b, -1), key(b, 1), key(a, 1)], turn = (sa * sb < 0) !== mirrored;
+      tri(q[0], q[1], q[2], turn); tri(q[0], q[2], q[3], turn);
+    }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1])
+      tri(at.get(`0${sx}${sy}${sz}`)!, at.get(`1${sx}${sy}${sz}`)!, at.get(`2${sx}${sy}${sz}`)!, (sx * sy * sz < 0) !== mirrored);
   }
 
   /** Squared timber from a to b, `w` wide and `h` deep. */
@@ -56,8 +80,9 @@ export class Batch {
     const d = b.clone().sub(a).normalize();
     const u = Math.abs(d.y) > 0.95 ? V(1, 0, 0) : V().crossVectors(UP, d).normalize();
     const v = V().crossVectors(d, u);
-    const base = this.pos.length / 3;
+    const base = this.pos.length / 3, [ga, gl] = grain(a), len = a.distanceTo(b);
     for (let k = 0; k <= 1; k++) for (let j = 0; j < sides; j++) {
+      this.uv.push(ga + Math.PI * r0 * (1 - Math.abs(2 * j / sides - 1)), gl + k * len);
       const an = (j / sides) * Math.PI * 2, c = Math.cos(an), s = Math.sin(an), p = k ? b : a, r = k ? r1 : r0;
       this.pos.push(p.x + (u.x * c + v.x * s) * r, p.y + (u.y * c + v.y * s) * r, p.z + (u.z * c + v.z * s) * r);
       this.nrm.push(u.x * c + v.x * s, u.y * c + v.y * s, u.z * c + v.z * s);
@@ -74,7 +99,7 @@ export class Batch {
   tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, col: RGB, flutter: number): void {
     const base = this.pos.length / 3;
     const n = V().crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
-    [a, b, c].forEach((p, i) => { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(col[0], col[1], col[2]); this.span.push(i === 2 ? flutter : flutter * 0.2); });
+    [a, b, c].forEach((p, i) => { this.uv.push(-1, 0); this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(col[0], col[1], col[2]); this.span.push(i === 2 ? flutter : flutter * 0.2); });
     this.idx.push(base, base + 1, base + 2);
   }
 
@@ -85,7 +110,7 @@ export class Batch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2).fill(-1), 2));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     const uv1 = new Float32Array(n * 2);
     if (wind) for (let i = 0; i < n; i++) { uv1[i * 2] = this.span[i]; uv1[i * 2 + 1] = (i % 7) / 7; }
     g.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
@@ -195,7 +220,7 @@ export class Route {
   /** Meshes and waymarks. Call once the dressing exists (it hides them with distance and owns the set pieces). */
   build(assets: GameAssets, dressing: Dressing): void {
     const tex = assets.tex, world = this.world;
-    const wood: FoliageOpts = { kind: 'tri-planks', windAmp: 0, barkTex: tex.planks_c, barkNormal: tex.planks_n, barkScale: 0.66 };
+    const wood: FoliageOpts = { kind: 'tri-wood', windAmp: 0, barkTex: tex.wood_c, barkNormal: tex.wood_n, barkScale: 1.05 };
     const plain: FoliageOpts = { kind: 'solid', windAmp: 0 };
     const woodMat = makePropMaterial(wood), woodDepth = makeDepthMaterial(wood);
     const ropeMat = makePropMaterial(plain), ropeDepth = makeDepthMaterial(plain);
@@ -374,7 +399,7 @@ export class Route {
       if (depth) mesh.customDepthMaterial = depth;
       dressing.adopt(mesh, g.boundingSphere!.center.clone(), g.boundingSphere!.radius, far);
     };
-    const wood: FoliageOpts = { kind: 'tri-planks', windAmp: 0, barkTex: assets.tex.planks_c, barkNormal: assets.tex.planks_n, barkScale: 0.66 };
+    const wood: FoliageOpts = { kind: 'tri-wood', windAmp: 0, barkTex: assets.tex.wood_c, barkNormal: assets.tex.wood_n, barkScale: 1.05 };
     const plain: FoliageOpts = { kind: 'solid', windAmp: 0 };
     const cloth: FoliageOpts = { kind: 'frond', windAmp: 0.9 };
     adopt(planks, this.swaying(makePropMaterial(wood)), this.swaying(makeDepthMaterial(wood)));
