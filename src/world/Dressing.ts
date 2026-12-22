@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { dressMaterial, glowLevel, type DressMaterial } from './dressMaterials';
+import { layoutOf, StaticBatch, type BatchItem } from '../render/StaticBatch';
 import { buildHull, type Hull } from './Hull';
 import { buildShape, type SolidShape } from './Solids';
 import { TYPES } from './Vegetation';
@@ -29,11 +30,9 @@ export interface PlaceOptions {
 }
 
 interface Queued { asset: string; m: THREE.Matrix4; tint: THREE.Color; far: number }
-/** `shade`: past this many metres a batch throws no shadow; `casts` are its meshes that throw one at all. */
-interface Batch { meshes: THREE.Object3D[]; center: THREE.Vector3; radius: number; far: number; shade?: number; casts?: THREE.Object3D[] }
+/** Something with its own mesh (a painted sign, a run of stairs), hidden beyond `far`. */
+interface Loose { obj: THREE.Object3D; center: THREE.Vector3; radius: number; far: number }
 
-const CELL = 72;
-const WHITE = new THREE.Color(1, 1, 1);
 /** parts that never collide: cloth, nets, lamps, and anything marked -deco */
 const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
@@ -46,13 +45,14 @@ const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif'
 
 /**
  * Places the set pieces of scenery.glb and dressing.glb (huts, bridges' towers, lanterns, signs…).
- * Pieces are queued with `place`, then `build` batches equal models that stand near each other into instanced
- * meshes; `update` hides batches that are far away and lights the lamps at night.
+ * Pieces are queued with `place`, then `build` puts everything on the island that has the same material into one batch,
+ * drawn with a single call (see StaticBatch); `update` hides loose pieces that are far away and lights the lamps at night.
  */
 export class Dressing {
   readonly group = new THREE.Group();
   private queue: Queued[] = [];
-  private batches: Batch[] = [];
+  private batches: StaticBatch[] = [];
+  private loose: Loose[] = [];
   private mats = new Map<string, DressMaterial>();
   private shapes = new Map<string, SolidShape | null>();
   private hulls = new Map<string, Hull | null>();
@@ -114,7 +114,7 @@ export class Dressing {
     mesh.position.set(x, y, z); mesh.rotation.set(o.tilt ?? 0, yaw, 0, 'YXZ');
     const holder = new THREE.Group(); holder.add(mesh);
     this.group.add(holder);
-    this.batches.push({ meshes: [holder], center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
+    this.loose.push({ obj: holder, center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
   }
 
   /** Collision for timber drawn in world coordinates: triangles from Batch.solids. */
@@ -123,61 +123,58 @@ export class Dressing {
   /** Add something built elsewhere (a run of stairs) so that it is hidden with distance like the rest. */
   adopt(obj: THREE.Object3D, center: THREE.Vector3, radius: number, far: number): void {
     this.group.add(obj);
-    this.batches.push({ meshes: [obj], center, radius, far });
+    this.loose.push({ obj, center, radius, far });
   }
 
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
     const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
     if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
-    const key = part.src ? `${asset}:${part.key}` : leaf ? `${atlas}:${part.key}` : part.key;
+    const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
     if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
     return m;
   }
 
   build(): void {
-    const groups = new Map<string, Queued[]>();
-    const pos = new THREE.Vector3();
+    const groups = new Map<string, { dm: DressMaterial; keep: string[] | null; cast: boolean; plain: boolean; items: BatchItem[] }>();
+    const tops = new Map<string, number>();
     for (const q of this.queue) {
-      pos.setFromMatrixPosition(q.m);
-      const key = `${q.asset}|${Math.floor(pos.x / CELL)},${Math.floor(pos.z / CELL)}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(q);
-    }
-    this.queue = [];
-    for (const [key, list] of groups) {
-      const asset = key.split('|')[0], parts = this.assets.props.get(asset)!;
-      const meshes: THREE.Object3D[] = [];
-      const box = new THREE.Box3();
-      let tall = 0;
-      for (const part of parts) {
-        const g = part.lods[0];
+      const parts = this.assets.props.get(q.asset)!;
+      // the shadow of a towel or a cool box is too small to see from afar, and costs as much as the thing itself
+      if (!tops.has(q.asset)) tops.set(q.asset, parts.reduce((t, p) => {
+        const g = p.lods[0];
         if (!g.boundingBox) g.computeBoundingBox();
         const b = g.boundingBox!;
-        tall = Math.max(tall, b.max.y, 0.3 * (b.max.x - b.min.x), 0.3 * (b.max.z - b.min.z));
-        const dm = this.material(asset, part);
-        const im = new THREE.InstancedMesh(part.lods[0], dm.mat, list.length);
-        list.forEach((q, i) => { im.setMatrixAt(i, q.m); im.setColorAt(i, dm.tinted ? q.tint : WHITE); });
-        im.castShadow = dm.shadow && (part.key.endsWith('-shade') || !parts.some((p) => p.key.endsWith('-shade'))); im.receiveShadow = true;
-        if (dm.depth) im.customDepthMaterial = dm.depth;
-        im.computeBoundingSphere(); im.computeBoundingBox();
-        box.union(im.boundingBox!);
-        this.group.add(im);
-        meshes.push(im);
+        return Math.max(t, b.max.y, 0.3 * (b.max.x - b.min.x), 0.3 * (b.max.z - b.min.z));
+      }, 0));
+      const shade = 60 * tops.get(q.asset)! * q.m.getMaxScaleOnAxis() + 20;
+      for (const part of parts) {
+        const g = part.lods[0], dm = this.material(q.asset, part);
+        // the second set of uv holds the wind's grip, which only cloth and leaves need
+        const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
+        // some finely made things bring a plain shape that throws the shadow for all of them
+        const plain = part.key.endsWith('-shade'), cast = dm.shadow && (plain || !parts.some((p) => p.key.endsWith('-shade')));
+        const key = `${dm.mat.uuid}|${layoutOf(g, keep)}|${cast}`;
+        let to = groups.get(key);
+        if (!to) groups.set(key, to = { dm, keep, cast, plain, items: [] });
+        to.items.push({ geometry: g, matrix: q.m, tint: q.tint, far: q.far + 30, shade });
       }
-      const sphere = box.getBoundingSphere(new THREE.Sphere());
-      this.batches.push({ meshes, center: sphere.center, radius: sphere.radius, far: Math.max(...list.map((q) => q.far)), shade: 60 * tall, casts: meshes.filter((m) => m.castShadow) });
+    }
+    this.queue = [];
+    for (const { dm, keep, cast, plain, items } of groups.values()) {
+      const b = new StaticBatch(items, dm.mat, dm.tinted, keep);
+      b.speck = !(dm.mat as THREE.MeshBasicMaterial).isMeshBasicMaterial;        // lamps glow however far away
+      b.castShadow = cast; b.receiveShadow = true; b.shadowOnly = plain;
+      if (dm.depth) b.customDepthMaterial = dm.depth;
+      this.group.add(b);
+      this.batches.push(b);
     }
   }
 
   update(cam: THREE.Vector3, hour: number, drawScale = 1): void {
-    for (const b of this.batches) {
-      const d = b.center.distanceTo(cam) - b.radius, visible = d < b.far * drawScale;
-      for (const m of b.meshes) m.visible = visible;
-      // the shadow of a towel or a cool box is too small to see from afar, and costs as much as the thing itself
-      if (visible && b.casts) { const near = d < b.shade!; for (const m of b.casts) m.castShadow = near; }
-    }
+    for (const b of this.batches) b.drawScale = drawScale;
+    for (const l of this.loose) l.obj.visible = l.center.distanceTo(cam) - l.radius < l.far * drawScale;
     // lamps and flames: dim by day, bright from dusk to dawn
     const night = THREE.MathUtils.clamp(Math.max((hour - 17.6) / 1.2, (6.4 - hour) / 1.0), 0, 1);
     glowLevel.value = 1 + 1.6 * night;
