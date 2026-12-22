@@ -168,6 +168,7 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
     this.landmarks.build(this.dressing);
+    this.route.fitLadders();
     this.lampGlow = new LampGlow(this.world, this.landmarks.lamps, this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
@@ -254,7 +255,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
+    this.rig.clip = (o, d, max) => this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
 

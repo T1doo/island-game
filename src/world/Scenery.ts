@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import { BUILDINGS } from './buildings.gen';
+import { buildHull } from './Hull';
 import type { World } from './World';
 
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66 };
@@ -80,7 +81,8 @@ export class Scenery {
     const y = this.flatY(x, z, hx, hz);
     this.placed.push({ name, x, y, z });
     this.spawn(name, x, y, z);
-    const def = BUILDINGS[name];
+    const def = BUILDINGS[name], parts = this.assets.props.get(name), hull = parts && buildHull(parts, () => true);
+    if (hull) this.world.addHull(name, hull, x, y, z, 0);          // everything as drawn: roof, beams, rails, frames
     if (def) {
       for (const b of def.blocks) this.world.addBlock({ minX: x + b[0], maxX: x + b[1], minZ: z + b[2], maxZ: z + b[3], y0: y + b[4], y1: y + b[5] });
       for (const f of def.floors) this.world.platforms.push({ minX: x + f[0], maxX: x + f[1], minZ: z + f[2], maxZ: z + f[3], y: y + f[4] });

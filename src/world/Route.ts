@@ -211,6 +211,39 @@ export class Route {
     return l;
   }
 
+  /**
+   * Line the ladders up with the ones that are drawn: where a ladder belongs to a building with a hull, look for its
+   * rungs and rails from the climber's side at every height and move foot and head on to them. Call after `Dressing`
+   * has placed the buildings, so that a remodelled tower needs no fine tuning of the numbers handed to `addLadder`.
+   */
+  fitLadders(): void {
+    for (const l of this.ladders) {
+      const ox = Math.cos(l.fixed!), oz = Math.sin(l.fixed!), p = V();
+      const found: [number, number][] = [];
+      for (let h = 0.3; h < l.top; h += 0.08) {
+        p.copy(l.foot).lerp(l.head, h / (l.head.y - l.foot.y));
+        let out = -1;
+        for (const side of [-0.24, -0.12, 0, 0.12, 0.24]) for (let d = 0.8; d > -0.5 && d > out; d -= 0.02) {
+          if (this.world.hullAt(p.x + ox * d - oz * side, l.foot.y + h, p.z + oz * d + ox * side)) { out = d; break; }
+        }
+        if (out > -0.5) found.push([h, out]);
+      }
+      if (found.length < 8) continue;
+      // a straight line through the outermost points (least squares, then once more without the strays)
+      const line = (pts: [number, number][]) => {
+        let sx = 0, sy = 0, sxx = 0, sxy = 0; const n = pts.length;
+        for (const [x, y] of pts) { sx += x; sy += y; sxx += x * x; sxy += x * y; }
+        const k = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1);
+        return [(sy - k * sx) / n, k];
+      };
+      let [c, k] = line(found);
+      const good = found.filter(([x, y]) => Math.abs(c + k * x - y) < 0.12);
+      if (good.length > found.length * 0.6) [c, k] = line(good); else continue;
+      const rise = l.head.y - l.foot.y, a = c, b = c + k * rise;
+      l.foot.x += ox * a; l.foot.z += oz * a; l.head.x += ox * b; l.head.z += oz * b;
+    }
+  }
+
   private sideAt(t: number): number { return this.swing.x * Math.sin(Math.PI * t) + this.swing.y * Math.sin(2 * Math.PI * t); }
   private liftAt(t: number): number {
     const d = (t - this.dip.x) * this.dip.z;
@@ -486,14 +519,15 @@ export class Route {
         if (d > 0.75 || Math.abs(p.y - l.foot.y) > 0.7) continue;
         const hx = l.head.x - l.foot.x, hz = l.head.z - l.foot.z, hl = Math.hypot(hx, hz) || 1;
         // walking on towards the head of the ladder
-        if (player.vel.x * (-Math.cos(l.fixed!)) + player.vel.z * (-Math.sin(l.fixed!)) > 0.8 || (hl > 0.5 && (player.vel.x * hx + player.vel.z * hz) / hl > 0.8)) { this.grab(player, l); break; }
+        const go = player.wish;
+        if (go.x * (-Math.cos(l.fixed!)) + go.z * (-Math.sin(l.fixed!)) > 0.8 || (hl > 0.5 && (go.x * hx + go.z * hz) / hl > 0.8)) { this.grab(player, l); break; }
       }
     }
   }
 
   grab(player: Player, l: Ladder, fromTop = false): void {
-    if (fromTop) player.pos.set(l.head.x, l.head.y, l.head.z); else player.pos.y = Math.max(player.pos.y, l.foot.y);
-    player.startClimb(l);
+    if (fromTop) player.startClimbDown(l);
+    else { player.pos.y = Math.max(player.pos.y, l.foot.y); player.startClimb(l); }
     this.grabWait = 0.8;
   }
 
