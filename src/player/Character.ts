@@ -213,6 +213,8 @@ export class Character {
     this.plantFeet(dt, upright);
     this.clearHips(dt, upright);
     this.avatar.sway.update(dt, this.root, this.turning, anim === 'walk' || anim === 'run' ? this.animator.gait : NaN, anim === 'swim' || anim === 'crawl' || anim === 'flutter' || anim === 'tread');
+    this.vee += ((anim === 'n_vee' ? 1 : 0) - this.vee) * (1 - Math.exp(-dt * 9));
+    if (this.vee > 0.02) this.victory(this.vee);
     this.avatar.face.update(dt, anim, this.animator.stateTime);
   }
 
@@ -510,6 +512,25 @@ export class Character {
       const bone = name.endsWith(end) ? b.get(name) : undefined;
       if (bone) { this.touch(bone); bone.quaternion.slerp(Q.copy(flat).slerp(shut, curl), weight); }
     }
+  }
+
+  private vee = 0;
+  /** Two fingers up and apart, the others folded with the thumb over them: the clips only know a hand that opens and closes as a whole. */
+  private victory(weight: number): void {
+    const b = this.avatar?.bones;
+    if (!b) return;
+    for (const [name, [flat, shut]] of FINGERS) {
+      const bone = name.endsWith('_r') ? b.get(name) : undefined;
+      if (!bone) continue;
+      this.touch(bone);
+      bone.quaternion.slerp(Q.copy(flat).slerp(shut, /^(index|middle)/.test(name) ? 0 : name.startsWith('thumb') ? 0.85 : 0.97), weight);
+    }
+    const index = b.get('index_01_r'), middle = b.get('middle_01_r');
+    if (!index || !middle) return;
+    this.root.updateWorldMatrix(true, false); this.pivot.updateWorldMatrix(false, true);
+    this.handAxes('R', V1, V2);
+    N.crossVectors(V2, V1).normalize();          // out of the hand: turning about it moves a finger from the little finger's side to the thumb's
+    rotateWorld(index, Q.setFromAxisAngle(N, 0.2 * weight)); rotateWorld(middle, Q.setFromAxisAngle(N, -0.14 * weight));
   }
 
   /**

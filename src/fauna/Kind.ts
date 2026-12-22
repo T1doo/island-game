@@ -134,6 +134,14 @@ export class Kind {
     pose.write(this.data, o + 4);
   }
 
+  /** One more near one after the picture has been put together, for a single photo; `withdraw` takes it out again. */
+  extra(pose: Pose, tint: THREE.Color): boolean {
+    if (!this.skel || this.nNear + this.nFar >= this.cap) return false;
+    this.draw(pose, true, tint); this.end();
+    return true;
+  }
+  withdraw(): void { this.nNear--; this.end(); }
+
   end(): void {
     this.near.visible = this.nNear > 0; this.far.visible = this.nFar > 0;
     if (!this.skel) return;
