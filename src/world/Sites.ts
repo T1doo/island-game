@@ -153,7 +153,7 @@ export class Sites {
     // the changing huts west of the trail arch are set out in Landmarks.ts: their doors open
     // the rest of what stands on the sand is laid out in Beaches.ts
     this.put('hammock', -86, 203, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
-    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.6, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
@@ -229,6 +229,7 @@ export class Sites {
       // a stone table with a game board in the middle; its stools are low enough to step over
       this.put('stoneTable', s.x, s.z, yaw, { y: top + 0.612, solid: 'mesh' }, 0);
       this.tables.push({ x: s.x, y: top + 0.612, z: s.z, yaw, who: '山风' });
+      this.tableLight(s.x, top + 0.612, s.z);
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
@@ -276,6 +277,9 @@ export class Sites {
         this.terrace(t.x, t.z, 1.95, top, t.low, this.towardsTrail(t.x, t.z));
         this.put('stoneTable', t.x, t.z, 0, { y: top, solid: 'mesh' }, 0);
         this.tables.push({ x: t.x, y: top, z: t.z, yaw: 0, who: '石像' });
+        this.tableLight(t.x, top, t.z);
+        this.put('stoneLantern', t.x - 1.5, t.z - 1.5, 0, { y: top, solid: 'tall' }, 0);
+        this.lamps.push({ x: t.x - 1.5, y: top + 1.3, z: t.z - 1.5, r: 2.6, color: [0.85, 0.46, 0.25], halo: 0.6, floor: top });
       }
     }
     // stone circle and a rock arch on the windy cliffs
@@ -378,6 +382,11 @@ export class Sites {
       const px = x + c * a + s * b, pz = z - s * a + c * b;
       this.floors.push({ minX: px - 0.3, maxX: px + 0.3, minZ: pz - 0.3, maxZ: pz + 0.3 });
     }
+  }
+
+  /** The lanterns' light on a stone table, so that the board can be read at night. */
+  private tableLight(x: number, y: number, z: number): void {
+    this.lamps.push({ x, y: y + 1.4, z, r: 0.6, color: [0.4, 0.27, 0.14], halo: 0, floor: y + 0.763, flat: true });
   }
 
   /** Benches, stools and hammocks: the E prompt to sit or lie down. */

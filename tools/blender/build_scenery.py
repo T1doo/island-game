@@ -4,7 +4,8 @@ the things to play with and village furniture of scenery_play.py as public/model
 the surfing gear of scenery_surf.py as public/models/surf.glb,
 the climbing cliff and the beach furniture of shore_*.py as public/models/shore.glb,
 the house-building kit of scenery_build.py as public/models/build.glb,
-and what the islanders wear and carry (scenery_npc.py) as public/models/npc.glb.
+what the islanders wear and carry (scenery_npc.py) as public/models/npc.glb,
+and the plants of the western rainforest (forest_plants.py) as public/models/forest.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
 Object naming: <asset>__<kind>__lod0, kinds are listed in scenery_beach.py. Placement is in src/world/Dressing.ts.
@@ -86,11 +87,16 @@ from scenery_npc import build_npc  # noqa: E402
 
 build_npc(emit)
 NPC = OBJECTS[N_BUILD:]
+from forest_plants import build_forest  # noqa: E402
+
+N_NPC = len(OBJECTS)
+build_forest(emit)
+FOREST = OBJECTS[N_NPC:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 ONLY = [a for a in sys.argv[1:] if a.endswith('.glb')]          # e.g. `build_scenery.py play.glb` writes just that pack
-for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('shore.glb', SHORE), ('build.glb', BUILD), ('npc.glb', NPC)):
+for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('shore.glb', SHORE), ('build.glb', BUILD), ('npc.glb', NPC), ('forest.glb', FOREST)):
     if ONLY and file not in ONLY:
         continue
     path = os.path.join(OUT, file)

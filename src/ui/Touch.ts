@@ -48,6 +48,7 @@ const ICON = {
   hand: '<path d="M8.5 11V5.6a1.4 1.4 0 0 1 2.8 0V10h.6V4.4a1.4 1.4 0 0 1 2.8 0V10h.6V5.6a1.4 1.4 0 0 1 2.8 0V14c0 4-2.4 7-6.2 7-2.7 0-4.2-1.2-5.5-3.2l-2.6-4.1a1.4 1.4 0 0 1 2.3-1.6L8.5 14z" fill="currentColor"/>',
   smile: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  eye: '<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="currentColor"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18.3" r="0.9" fill="currentColor"/>',
 };
 const svg = (body: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -133,6 +134,9 @@ export class TouchControls {
   private stickEl: HTMLElement; private knobEl: HTMLElement;
   private emoteEl: HTMLElement;
   private rotateEl: HTMLElement;
+  private viewEl: HTMLButtonElement;
+  /** The eye button: change between third and first person. */
+  onView: () => void = () => {};
   private buttons: Btn[] = [];
   private stick = { id: -1, cx: 0, cy: 0 };
   private looks = new Map<number, { x: number; y: number }>();
@@ -164,6 +168,12 @@ export class TouchControls {
       root.classList.add('has-fs');
       document.documentElement.classList.add('can-fullscreen');
     }
+
+    this.viewEl = document.createElement('button');
+    this.viewEl.type = 'button'; this.viewEl.className = 'tc-view'; this.viewEl.innerHTML = svg(ICON.eye);
+    this.viewEl.setAttribute('aria-label', '第一人称视角');
+    this.viewEl.addEventListener('click', () => { this.buzz(); this.onView(); });
+    root.append(this.viewEl);
 
     this.rotateEl = document.createElement('div');
     this.rotateEl.id = 'rotate';
@@ -197,6 +207,9 @@ export class TouchControls {
     if (this.mobile) this.enable();
     else window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
   }
+
+  /** Show on the eye button which view is in use. */
+  setView(first: boolean): void { this.viewEl.classList.toggle('on', first); this.viewEl.setAttribute('aria-pressed', String(first)); }
 
   /** Add a button to the outer ring of the cluster, or to the big place of the interact button (`b`, for when that one is hidden). See `TouchButtonSpec`. */
   addButton(spec: TouchButtonSpec, slot: 'extra' | 'b' = 'extra'): void { this.add(spec, slot); }

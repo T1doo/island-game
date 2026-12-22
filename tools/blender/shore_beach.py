@@ -374,7 +374,7 @@ def bean_bag(emit):
 
 
 def hammock(emit):
-    """Woven hammock with spreader bars, a fringe and a pillow between two raking posts along X. Lying height 0.62 at the middle; the head goes to -X."""
+    """Woven hammock with spreader bars, a fringe and a pillow between two raking posts along X. Lying height 0.66 at the middle, which hangs nearly flat so that a straight body rests on it; the head goes to -X."""
     planks, cloth, canvas, solid = MB(), MB(), MB(), MB()
     for sx in (-1, 1):
         pts = [v3(sx * 1.98, -0.6, 0), v3(sx * 1.86, 0.5, 0), v3(sx * 1.66, 1.9, 0)]
@@ -388,7 +388,7 @@ def hammock(emit):
     def P(u, v):
         s = 2 * v - 1
         x = (2 * u - 1) * L
-        return v3(x, 1.02 - 0.44 * (1 - (x / L) ** 2) + 0.13 * s * s * (1 - (x / L) ** 2) - 0.0 * s, W * s * (1 - 0.1 * (1 - (x / L) ** 2)))
+        return v3(x, 1.02 - 0.44 * (1 - abs(x / L) ** 3.2) + 0.13 * s * s * (1 - (x / L) ** 2) - 0.0 * s, W * s * (1 - 0.1 * (1 - (x / L) ** 2)))
     band = [1.0, 1.0, 0.62, 1.0, 0.8, 0.62, 0.8, 1.0, 0.62, 1.0, 1.0]
     sheet(cloth, P, 30, 11, lambda u, v: shade(PAINT_WHITE, band[min(10, int(v * 11))] * (0.94 + 0.06 * (int(u * 30) % 2))), wind=lambda u, v: (0.03 * math.sin(math.pi * u), 0.0), flat=True)
     for sx in (-1, 1):
@@ -406,7 +406,7 @@ def hammock(emit):
             q = P(min(1, u + 0.5 / 44), s)
             l = 0.13 + 0.05 * abs(math.sin(u * math.pi * 11))
             sheet(canvas, lambda a, b: p + (q - p) * 1.4 * (a - 0.5) + v3(0, -l * b, 0.012 * (1 if s else -1)), 1, 3, lambda a, b: shade(CREAM, 1.02 - 0.15 * (b < 0.2)), wind=lambda a, b: (0.03 + 0.3 * b, 0.05 * i))
-    soft(solid, P(0.17, 0.5) + v3(0.0, 0.09, 0), (0.15, 0.07, 0.27), CREAM, e=(0.4, 0.65), seg=(20, 8), M=rot_z(-0.38), seam=CORAL)
+    soft(solid, P(0.17, 0.5) + v3(0.0, 0.02, 0), (0.15, 0.045, 0.27), CREAM, e=(0.4, 0.65), seg=(20, 8), M=rot_z(-0.25), seam=CORAL)
     out(emit, 'hammock', tri_planks=planks, cloth=cloth, canvas=canvas, solid=solid)
 
 
