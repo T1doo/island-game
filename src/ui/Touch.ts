@@ -60,11 +60,14 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/：按 F 或鼠标左键放下.*$/g, '：滑动屏幕对准位置，点「放置」'], [/拆除：对准后按 F 或鼠标左键.*$/g, '拆除：滑动屏幕对准，点「拆掉」 · 「返回」继续放置'], [/正在盖… · Z 停下并撤销/g, '正在盖… · 点「撤销」停下'],
+  [/在哪里都能按 K 盖房子/g, '在哪里都能点「动作」里的「盖房子」'],
+  [/朝镜头看的方向游 · A D 转弯 · Shift 加速 · S 慢下来 · 按 E 松手/g, '滑屏定方向 · 摇杆转弯、后拉减速 · 「快游」加速'],
+  [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/空格 摇铃/g, '点「摇铃」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
   [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下等浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 按住「蹲下」等浪管 · 「跳跃」后左右推转体'],
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
   [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
-  [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
@@ -167,11 +170,11 @@ export class TouchControls {
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
-    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');
+    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' && ride() !== 'build' }, 'c');
     for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB'], ['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
@@ -179,8 +182,8 @@ export class TouchControls {
     else window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
   }
 
-  /** Add a button to the outer ring of the cluster. See `TouchButtonSpec`. */
-  addButton(spec: TouchButtonSpec): void { this.add(spec, 'extra'); }
+  /** Add a button to the outer ring of the cluster, or to the big place of the interact button (`b`, for when that one is hidden). See `TouchButtonSpec`. */
+  addButton(spec: TouchButtonSpec, slot: 'extra' | 'b' = 'extra'): void { this.add(spec, slot); }
 
   /** Add an entry to the 动作 (emote) list: choosing it presses `code` once. */
   addAction(label: string, code: string): void {

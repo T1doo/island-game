@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../render/globals';
+import { SKIN_GAIN } from './skins';
 
 /**
  * How a mesh moves by itself in the vertex shader. `aSway` (x = how free the vertex is, y = a phase) comes from
@@ -31,8 +32,10 @@ export interface SeaMaterialOptions {
   translucent?: number;
   /** a mother-of-pearl sheen that changes with the viewing angle (fish scales, shells): 0..1 */
   sheen?: number;
-  /** a pattern drawn over the colour: the winding grooves of brain coral, the pores of sponges and plate corals, or the plates of a turtle's shell and skin */
-  pattern?: 'brain' | 'pores' | 'scutes';
+  /** a pattern drawn over the colour: the winding grooves of brain coral, the pores of sponges and plate corals, the plates of a turtle's shell and skin, or the grain of a crab's armour */
+  pattern?: 'brain' | 'pores' | 'scutes' | 'armour';
+  /** a painted skin (needs texture coordinates); its colours are stored at 1/1.4 of their value */
+  skin?: THREE.Texture;
 }
 
 const MOVE: Record<Motion, string> = {
@@ -93,12 +96,12 @@ const cache = new Map<string, THREE.MeshLambertMaterial>();
  * playing over it. Movement runs in the vertex shader. Materials with the same options are shared.
  */
 export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMaterial {
-  const motion = o.motion ?? 'still', key = JSON.stringify([motion, !!o.twoSided, o.glow ?? 0, o.opacity ?? 1, o.caustics ?? 1, o.translucent ?? 0, o.sheen ?? 0, o.pattern ?? '']);
-  const hit = cache.get(key);
+  const motion = o.motion ?? 'still', key = JSON.stringify([motion, !!o.twoSided, o.glow ?? 0, o.opacity ?? 1, o.caustics ?? 1, o.translucent ?? 0, o.sheen ?? 0, o.pattern ?? '', o.skin ? 'skin' : '']), own = key + (o.skin?.uuid ?? '');
+  const hit = cache.get(own);
   if (hit) return hit;
   const animal = motion === 'fish' || motion === 'legs' || motion === 'flipper' || motion === 'wing' || motion === 'jelly' || motion === 'clam';
   const mat = new THREE.MeshLambertMaterial({
-    vertexColors: true, side: o.twoSided ? THREE.DoubleSide : THREE.FrontSide,
+    vertexColors: true, map: o.skin ?? null, side: o.twoSided ? THREE.DoubleSide : THREE.FrontSide,
     transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1, depthWrite: (o.opacity ?? 1) >= 1,
   });
   mat.onBeforeCompile = (shader) => {
@@ -108,10 +111,10 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         uniform float uTime;
         attribute vec2 aSway;
         ${animal ? 'attribute vec4 aInst;' : ''}
-        varying vec3 vSeaPos; varying vec3 vSeaObj;
+        varying vec3 vSeaPos; varying vec3 vSeaObj; varying vec3 vSeaFace;
         varying vec3 vSeaNormal;`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        vSeaObj = position;
+        vSeaObj = position; vSeaFace = normal;
         #ifdef USE_INSTANCING
           vec3 seaOrigin = instanceMatrix[3].xyz;
         #else
@@ -131,17 +134,19 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         uniform float uTime; uniform float uCamDepth; uniform float uDay;
         uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos;
         uniform sampler2D tCaustics; uniform sampler2D uNoiseTex;
-        varying vec3 vSeaPos; varying vec3 vSeaObj;
+        varying vec3 vSeaPos; varying vec3 vSeaObj; varying vec3 vSeaFace;
         varying vec3 vSeaNormal;
         const vec3 SEA_ABSORB = vec3(0.052, 0.016, 0.0085);`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         // (at the edge of a tiny triangle the colour is extrapolated and can fall below zero, which ends up as a black dot)
+        ${o.skin ? `diffuseColor.rgb *= ${SKIN_GAIN.toFixed(1)};` : ''}
         diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.8);
         ${o.pattern === 'brain' ? `{
-          // contour lines of a soft noise wind about like the grooves of brain coral
-          float n = texture2D(uNoiseTex, vSeaObj.xz * 0.33 + vSeaObj.y * 0.21).r + 0.5 * texture2D(uNoiseTex, vSeaObj.zy * 0.71 + 0.3).g;
-          float groove = abs(fract(n * 9.0) - 0.5) * 2.0;
-          diffuseColor.rgb *= 0.5 + 0.62 * smoothstep(0.12, 0.6, groove);
+          // a surface that winds through space (a gyroid), bent by noise: where it cuts the coral run the grooves
+          vec3 warp = texture2D(uNoiseTex, vSeaObj.xz * 0.1 + vSeaObj.y * 0.07).rgb - 0.5;
+          vec3 gp = vSeaObj * 46.0 + warp * 11.0;
+          float gy = dot(sin(gp), cos(gp.yzx)), ridge = smoothstep(0.05, 0.75, abs(gy));
+          diffuseColor.rgb *= (0.42 + 0.72 * ridge) * (0.9 + 0.35 * warp.g) * (1.0 - 0.18 * smoothstep(0.35, 0.05, abs(abs(gy) - 1.0)));
         }` : o.pattern === 'pores' ? `{
           // broad patches of lighter and darker growth, and close up the polyps: rows of little cups with pale rims
           vec3 mott = texture2D(uNoiseTex, vSeaPos.xz * 0.37 + vSeaPos.y * vec2(0.29, 0.41)).rgb;
@@ -149,26 +154,56 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34, 0.45, 0.21))) * vec3(1.06, 1.0, 0.88), 0.18 + 0.4 * smoothstep(0.42, 0.7, mott.b));
           float close = 1.0 - smoothstep(7.0, 15.0, distance(vSeaPos, uCamPos));
           if (close > 0.01) {
-            vec2 sp = vec2(vSeaObj.x + vSeaObj.y * 0.6, vSeaObj.z - vSeaObj.y * 0.7) * 24.0, ip = floor(sp), fp = fract(sp);
+            vec3 fa = abs(vSeaFace);                  // laid on from the side the surface faces, so the cups stay round
+            vec2 sp = (fa.y > fa.x && fa.y > fa.z ? vSeaObj.xz : fa.x > fa.z ? vSeaObj.zy : vSeaObj.xy) * 42.0, ip = floor(sp), fp = fract(sp);
             float d1 = 9.0;
             for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
               vec2 g = vec2(float(i), float(j));
               vec2 q = fract(sin(vec2(dot(ip + g, vec2(127.1, 311.7)), dot(ip + g, vec2(269.5, 183.3)))) * 43758.5453) * 0.6 + 0.2;
               d1 = min(d1, length(g + q - fp));
             }
-            diffuseColor.rgb *= mix(1.0, 0.62 + 0.62 * smoothstep(0.1, 0.42, d1) - 0.2 * smoothstep(0.5, 0.8, d1), close);
+            diffuseColor.rgb *= mix(1.0, 0.7 + 0.42 * smoothstep(0.1, 0.36, d1) - 0.16 * smoothstep(0.45, 0.75, d1), close);
           }
         }` : o.pattern === 'scutes' ? `{
-          // plates with dark seams between them: the nearest and second nearest of scattered points
-          vec2 sp = vSeaObj.xz * 7.5 + vSeaObj.y * 2.0, ip = floor(sp), fp = fract(sp);
-          float d1 = 9.0, d2 = 9.0;
-          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
-            vec2 q = fract(sin(vec2(dot(ip + g, vec2(127.1, 311.7)), dot(ip + g, vec2(269.5, 183.3)))) * 43758.5453) * 0.7 + 0.15;
-            float d = length(g + q - fp);
-            if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+          // The shell is laid with the plates every sea turtle has: five down the middle, four on each side, a row of small
+          // ones round the rim. Head and flippers have small dark scales with pale seams.
+          vec2 e = vSeaObj.xz / vec2(0.345, 0.47); float rho = length(e);
+          float grain = texture2D(uNoiseTex, vSeaObj.xz * 1.9).r;
+          if (rho < 1.0 && vSeaObj.y > 0.035) {
+            vec2 q = vec2(abs(vSeaObj.x), vSeaObj.z); float d1 = 9.0, d2 = 9.0; vec2 near = vec2(0.0);
+            for (int k = 0; k < 9; k++) {
+              vec2 c = k < 5 ? vec2(0.0, 0.315 - 0.158 * float(k)) : vec2(0.2 - 0.02 * abs(float(k) - 6.4), 0.24 - 0.155 * float(k - 5));
+              float d = length((q - c) * (k < 5 ? vec2(1.15, 1.0) : vec2(0.95, 1.0)));
+              if (d < d1) { d2 = d1; d1 = d; near = q - c; } else if (d < d2) d2 = d;
+            }
+            float seam = smoothstep(0.004, 0.018, d2 - d1), rim = smoothstep(0.8, 0.825, rho);
+            float an = atan(e.y, e.x) * 3.98, cell = abs(fract(an) - 0.5) * 2.0;
+            seam = mix(seam, smoothstep(1.0, 0.86, cell), rim) * smoothstep(0.0, 0.018, abs(rho - 0.812));
+            // rays of honey and dark brown running out from the middle of each plate
+            float g2 = texture2D(uNoiseTex, vSeaObj.xz * 4.7 + 0.3).g, th = atan(near.y, near.x);
+            float ray = 0.5 + 0.3 * sin(th * 13.0 + grain * 14.0) + 0.28 * sin(th * 29.0 + g2 * 9.0) + (g2 - 0.5) * 0.7;
+            float amber = mix(smoothstep(0.1, 0.95, ray * (0.5 + 5.0 * d1)) * 0.8 + 0.08, smoothstep(0.3, 0.9, cell) * 0.4 + grain * 0.5, rim);
+            vec3 shell = mix(vec3(0.13, 0.055, 0.02), vec3(0.56, 0.27, 0.07), clamp(amber, 0.0, 1.0)) * (0.75 + 0.6 * grain);
+            diffuseColor.rgb = mix(vec3(0.16, 0.12, 0.05), shell, seam) * (0.75 + 0.35 * smoothstep(0.03, 0.2, vSeaObj.y));
+          } else {
+            vec2 sp = (abs(vSeaObj.z) > 0.5 && abs(vSeaObj.x) < 0.14 ? vec2(vSeaObj.x + vSeaObj.y, vSeaObj.z) * 26.0 : vSeaObj.xz * 17.0), ip = floor(sp), fp = fract(sp);
+            float d1 = 9.0, d2 = 9.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 g = vec2(float(i), float(j));
+              vec2 q = fract(sin(vec2(dot(ip + g, vec2(127.1, 311.7)), dot(ip + g, vec2(269.5, 183.3)))) * 43758.5453) * 0.6 + 0.2;
+              float d = length(g + q - fp);
+              if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+            }
+            float pale = step(0.62, dot(diffuseColor.rgb, vec3(0.4)));
+            diffuseColor.rgb *= mix(mix(1.75, 0.5 + 0.35 * grain, smoothstep(0.05, 0.16, d2 - d1)), 0.95 + 0.1 * grain, pale);
           }
-          diffuseColor.rgb *= mix(0.4, 1.0, smoothstep(0.03, 0.17, d2 - d1)) * (0.86 + 0.3 * (1.0 - d1));
+        }` : o.pattern === 'armour' ? `{
+          // hard shell: fine grain, pale speckles, darker blotches
+          vec2 sp = (vSeaObj.xz + vSeaObj.y * vec2(0.7, 0.4)) * 1.0;
+          vec3 g1 = texture2D(uNoiseTex, sp * 1.1).rgb, g2 = texture2D(uNoiseTex, sp * 5.3 + 0.4).rgb;
+          diffuseColor.rgb *= 0.62 + 0.6 * g1.r;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.6 + vec3(0.42, 0.36, 0.28), smoothstep(0.6, 0.74, g2.g) * 0.55);
+          diffuseColor.rgb *= 0.86 + 0.28 * g2.r;
         }` : ''}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         {
@@ -184,7 +219,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           float under = step(vSeaPos.y, 0.0);
           float deep = max(-vSeaPos.y, 0.0);
           // the bright net the waves throw on everything near the surface, along the sun's rays
-          vec2 cuv = (vSeaPos.xz - uSunDir.xz * (vSeaPos.y / max(uSunDir.y, 0.35))) * 0.11 / (1.0 + deep * 0.035);
+          vec2 cuv = (vSeaPos.xz - uSunDir.xz * (vSeaPos.y / max(uSunDir.y, 0.35))) * 0.09;
           float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
           float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
           float ca = min(c1, c2) * 2.6 + c1 * c2;
@@ -196,7 +231,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => `sea-${key}`;
-  cache.set(key, mat);
+  cache.set(own, mat);
   return mat;
 }
 

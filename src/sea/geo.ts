@@ -8,6 +8,8 @@ export function rgb(hex: number, gain = 1): RGB {
   const c = new THREE.Color(hex);
   return [c.r * gain, c.g * gain, c.b * gain];
 }
+/** The white spot of every painted skin. */
+export const PLAIN: [number, number] = [0.5, 0.735];
 export const mixRgb = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /**
@@ -16,10 +18,14 @@ export const mixRgb = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) 
  * one mesh can wave, pulse or walk without any work on the CPU.
  */
 export class Builder {
-  private pos: number[] = [];
+  protected pos: number[] = [];
   private col: number[] = [];
   private sway: number[] = [];
   private idx: number[] = [];
+  /** Texture coordinates, only for models that wear a painted skin (see skins.ts). */
+  private uv: number[] = [];
+  /** Pairs of vertices in the same spot (the two edges of a sheet rolled into a tube) that must be lit as one. */
+  private seams: [number, number][] = [];
 
   get count(): number { return this.pos.length / 3; }
   get triangles(): number { return this.idx.length / 3; }
@@ -28,6 +34,10 @@ export class Builder {
     this.pos.push(p[0], p[1], p[2]); this.col.push(c[0], c[1], c[2]); this.sway.push(sway, phase);
     return this.pos.length / 3 - 1;
   }
+  /** A vertex on the painted skin at (u, v). Models that use this once must use it, or `plainUv`, for everything. */
+  skinned(p: V3, c: RGB, u: number, v: number, sway = 0, phase = 0): number { this.plainUv(PLAIN); this.uv.push(u, v); return this.vert(p, c, sway, phase); }
+  /** Everything built so far without a place on the skin gets this one (a white spot, so only its own colour counts). */
+  plainUv(at: [number, number]): void { while (this.uv.length < this.sway.length) this.uv.push(at[0], at[1]); }
   tri(a: number, b: number, c: number): void { this.idx.push(a, b, c); }
   quad(a: number, b: number, c: number, d: number): void { this.idx.push(a, b, c, a, c, d); }
 
@@ -104,6 +114,17 @@ export class Builder {
     for (let k = 0; k < n - 1; k++) this.quad(start + k * 2, start + k * 2 + 1, start + k * 2 + 3, start + k * 2 + 2);
   }
 
+  /** A surface through rows of points (all rows equally long). `make` adds the vertex for row j, place i, and returns its number. */
+  sheet(rows: number, places: number, make: (j: number, i: number) => number, flip = false, rolled = false): void {
+    const at: number[] = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < places; i++) at.push(make(j, i));
+    if (rolled) for (let j = 0; j < rows; j++) this.seams.push([at[j * places], at[(j + 1) * places - 1]]);
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < places - 1; i++) {
+      const a = at[j * places + i], b = at[j * places + i + 1], c = at[(j + 1) * places + i + 1], d = at[(j + 1) * places + i];
+      if (flip) this.quad(a, d, c, b); else this.quad(a, b, c, d);
+    }
+  }
+
   /** Everything added since `from` (a value of `count`) is moved, turned about Y and scaled. */
   transform(from: number, o: { x?: number; y?: number; z?: number; yaw?: number; scale?: number; tiltX?: number; tiltZ?: number }): void {
     const m = new THREE.Matrix4().compose(
@@ -130,10 +151,15 @@ export class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.sway, 2));
+    if (this.uv.length) { this.plainUv(PLAIN); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); }
     g.setIndex(this.idx);
     g.computeVertexNormals();
     // where faces cancel out (the root of a flat fin) the normal has no length, and a shader that normalises it draws black dots
     const nn = g.attributes.normal as THREE.BufferAttribute;
+    for (const [a, b] of this.seams) {
+      const x = nn.getX(a) + nn.getX(b), y = nn.getY(a) + nn.getY(b), z = nn.getZ(a) + nn.getZ(b), l = Math.hypot(x, y, z) || 1;
+      nn.setXYZ(a, x / l, y / l, z / l); nn.setXYZ(b, x / l, y / l, z / l);
+    }
     for (let i = 0; i < nn.count; i++) if (Math.hypot(nn.getX(i), nn.getY(i), nn.getZ(i)) < 0.5) nn.setXYZ(i, 0, 1, 0);
     g.computeBoundingSphere();
     return g;
