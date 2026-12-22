@@ -17,6 +17,8 @@ interface Look {
   metal?: boolean;
   /** planks: dark seams every `planks` metres across the vehicle */
   planks?: number;
+  /** one material for a whole model: metal, roughness, gloss and f0 come with every corner (attribute aLook, see `onePiece`) */
+  each?: boolean;
 }
 const PLAIN: Look = { gloss: 0, f0: 0 };
 /** How much sand sticks to the lower parts of the car, by kind of surface. */
@@ -97,7 +99,28 @@ function gloss(mat: THREE.MeshStandardMaterial, look: Look, glass: boolean, dust
           ${glass ? 'diffuseColor.a = mix(diffuseColor.a, 1.0, clamp(fres * 1.5, 0.0, 0.85));' : ''}
         }`);
   };
-  mat.customProgramCacheKey = () => `veh-${look.metal ? 'm' : 'c'}${glass ? 'g' : ''}`;
+  if (look.each) {
+    const plain = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, r) => {
+      plain(shader, r);
+      shader.vertexShader = shader.vertexShader.replace('attribute float _ao;', 'attribute float _ao; attribute vec4 aLook; attribute vec2 aGlow; varying vec4 vLook; varying vec2 vGlow;').replace('vVehAo = _ao;', 'vVehAo = _ao; vLook = aLook; vGlow = aGlow;');
+      Object.assign(shader.uniforms, { uVehLit: LIT_BY });
+      shader.fragmentShader = shader.fragmentShader
+        .replace('varying vec3 vVehPos;', 'varying vec3 vVehPos; varying vec4 vLook; varying vec2 vGlow; uniform vec4 uVehLit;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vGlow.x * uVehLit.w * vec3(1.0, 0.72, 0.4) + vGlow.y * uVehLit.rgb);')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        if (vLook.x < -0.5) {      // timber: the grain runs along x (-1), y (-2) or z (-3)
+          vec3 gp = vLook.x < -2.5 ? vVehPos.zxy : vLook.x < -1.5 ? vVehPos.yxz : vVehPos.xyz;
+          float fine = vehNoise(vec3(gp.x * 5.0, gp.yz * 130.0)), wide = vehNoise(vec3(gp.x * 1.7, gp.yz * 32.0));
+          diffuseColor.rgb *= 0.74 + 0.22 * fine + 0.3 * wide;
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLook.y;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vLook.x, 0.0);')
+        .replace('float fres = uVehF0 + (1.0 - uVehF0)', 'float fres = vLook.w + (1.0 - vLook.w)')
+        .replace('outgoingLight += env * fres * uVehGloss;', 'outgoingLight += env * fres * vLook.z * mix(vec3(1.0), diffuseColor.rgb, 0.85 * step(0.5, vLook.x));');
+    };
+  }
+  mat.customProgramCacheKey = () => `veh-${look.each ? 'e' : look.metal ? 'm' : 'c'}${glass ? 'g' : ''}`;
 }
 
 /** Turn the materials of a loaded vehicle model into the game's own. `paint` recolours every `<vehicle>_paint`. */
@@ -154,4 +177,87 @@ export function farMesh(node: THREE.Object3D, mats: VehicleMaterials): THREE.Mes
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'vehicle-far'; mesh.castShadow = true; mesh.receiveShadow = true;
   return mesh;
+}
+
+/** The surfaces of the train: metal, roughness, gloss, f0. Whatever is missing is dull. */
+const ONE: Record<string, [number, number, number, number]> = {
+  paint: [0.05, 0.3, 0.6, 0.05], lining: [0.1, 0.4, 0.4, 0.05], black: [0.15, 0.45, 0.4, 0.05], frame: [0.05, 0.45, 0.3, 0.05], brass: [1, 0.22, 0.75, 0.85], copper: [1, 0.3, 0.6, 0.8],
+  steel: [0.9, 0.36, 0.5, 0.6], teak: [-1, 0.45, 0.25, 0.04], oak: [-1, 0.6, 0.12, 0.04], cream: [0, 0.4, 0.35, 0.05], teal: [0.05, 0.34, 0.5, 0.05], roof: [0.05, 0.6, 0.12, 0.04], red: [0, 0.4, 0.4, 0.05], soot: [0, 0.5, 0.3, 0.05],
+};
+
+/** Light that is baked into the train: rgb = the open fire, w = the lamps of the carriages. */
+export const LIT_BY = { value: new THREE.Vector4(0, 0, 0, 0) };
+/** A lamp (`fire` false) or the fire that lights the corners round it, in the space of the model. */
+export interface Baked { at: [number, number, number]; r: number; power: number; fire?: boolean }
+
+/** The material that `onePiece` meshes share. */
+export function oneMaterial(name: string): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ name, vertexColors: true, metalness: 1, roughness: 1 });
+  gloss(mat, { gloss: 0, f0: 0, each: true }, false);
+  return mat;
+}
+
+/**
+ * Everything under `node` that does not glow as ONE geometry for `oneMaterial`, in the node's own space, and what glows by kind.
+ * Every plank gets a tone of its own and grain along its length.
+ */
+export function onePiece(node: THREE.Object3D, lights: Baked[] = []): { body: THREE.BufferGeometry | null; glow: Map<string, THREE.BufferGeometry> } {
+  const parts = new Map<string, { pos: number[]; nor: number[]; col: number[]; ao: number[]; look: number[]; index: number[] }>();
+  node.updateMatrixWorld(true);
+  const inv = node.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3();
+  node.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const g = mesh.geometry, p = g.getAttribute('position'), n = g.getAttribute('normal'), a = g.getAttribute('_ao'), src = mesh.material as THREE.MeshStandardMaterial, kind = kindOf(src.name);
+    const key = GLOW.has(kind) || kind === 'ember' ? kind : '';
+    let to = parts.get(key);
+    if (!to) parts.set(key, to = { pos: [], nor: [], col: [], ao: [], look: [], index: [] });
+    const first = to.pos.length / 3, look = ONE[kind] ?? [0, src.roughness, 0, 0.04], wood = look[0] < 0 ? planks(g) : null;
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m); to.pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(n, i).transformDirection(m); to.nor.push(v.x, v.y, v.z);
+      const t = wood ? wood.tone[i] : 1;
+      to.col.push(src.color.r * t, src.color.g * t, src.color.b * t); to.ao.push(a ? a.getX(i) : 1);
+      to.look.push(wood ? wood.axis[i] : look[0], look[1], look[2], look[3]);
+    }
+    for (let i = 0; i < g.index!.count; i++) to.index.push(first + g.index!.getX(i));
+  });
+  let body: THREE.BufferGeometry | null = null;
+  const glow = new Map<string, THREE.BufferGeometry>();
+  for (const [key, to] of parts) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(to.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(to.nor, 3));
+    if (!key) { geo.setAttribute('color', new THREE.Float32BufferAttribute(to.col, 3)); geo.setAttribute('_ao', new THREE.Float32BufferAttribute(to.ao, 1)); geo.setAttribute('aLook', new THREE.Float32BufferAttribute(to.look, 4)); geo.setAttribute('aGlow', shine(to.pos, to.nor, to.ao, lights)); }
+    geo.setIndex(to.index);
+    if (key) glow.set(key, geo); else body = geo;
+  }
+  return { body, glow };
+}
+
+function shine(pos: number[], nor: number[], ao: number[], lights: Baked[]): THREE.BufferAttribute {
+  const out = new Float32Array((pos.length / 3) * 2);
+  for (let i = 0; i < pos.length / 3; i++) for (const l of lights) {
+    const x = l.at[0] - pos[i * 3], y = l.at[1] - pos[i * 3 + 1], z = l.at[2] - pos[i * 3 + 2], d = Math.hypot(x, y, z) || 1e-3;
+    if (d > l.r) continue;
+    const face = Math.max(0, 0.25 + (0.75 * (x * nor[i * 3] + y * nor[i * 3 + 1] + z * nor[i * 3 + 2])) / d), fade = (1 - d / l.r) ** 2;
+    out[i * 2 + (l.fire ? 1 : 0)] += (l.power * face * fade * (0.3 + 0.7 * ao[i])) / (0.35 + d * d);
+  }
+  return new THREE.BufferAttribute(out, 2);
+}
+
+/** The loose pieces of a wooden part: a tone and the direction of the grain for each corner. */
+function planks(g: THREE.BufferGeometry): { tone: Float32Array; axis: Float32Array } {
+  const p = g.getAttribute('position'), idx = g.index!, up = new Int32Array(p.count), at = new Map<string, number>();
+  const root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 5e3)},${Math.round(p.getY(i) * 5e3)},${Math.round(p.getZ(i) * 5e3)}`, j = at.get(k); if (j === undefined) at.set(k, i); up[i] = j ?? i; }
+  for (let i = 0; i < idx.count; i += 3) { const a = root(idx.getX(i)); up[root(idx.getX(i + 1))] = a; up[root(idx.getX(i + 2))] = a; }
+  const box = new Map<number, THREE.Box3>(), v = new THREE.Vector3(), tone = new Float32Array(p.count), axis = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) { const r = root(i); let b = box.get(r); if (!b) box.set(r, b = new THREE.Box3()); b.expandByPoint(v.fromBufferAttribute(p, i)); }
+  for (let i = 0; i < p.count; i++) {
+    const b = box.get(root(i))!; b.getSize(v);
+    const s = Math.sin(b.min.x * 127.1 + b.min.y * 311.7 + b.min.z * 74.7) * 43758.5453;
+    tone[i] = 0.84 + 0.3 * (s - Math.floor(s)); axis[i] = v.x > v.y && v.x > v.z ? -1 : v.y > v.z ? -2 : -3;
+  }
+  return { tone, axis };
 }

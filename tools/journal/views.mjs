@@ -2,7 +2,7 @@
  * Where the pictures of the places are taken from. Each: [direction in degrees, distance, height of the camera, height looked at],
  * heights above the ground of the site. 0 degrees: the camera stands south of it (+Z), 90: east. `at` moves the middle, `y` gives the
  * height of the middle where the ground does not (bridges: 'deck', or a number: metres above the sea), `sea` counts from the sea floor.
- * `jet`: the moment of the blowhole's round.
+ * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station.
  */
 export const VIEWS = {
   camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
@@ -13,7 +13,8 @@ export const VIEWS = {
   cavePine: [196, 9, 3, 1.4], caveGully: [8, 11, 4, 1.2], caveEast: [18, 9.5, 2.6, 1.4], caveSky: [118, 10, 4, 1.4], stoneHeads: [120, 13, 2.6, 1.8], climbing: [152, 26, 4, 7], watchtower: [246, 22, 11, 8],
   hotSpring: [68, 17, 3.4, 3.4, { at: [336, -204] }],
   raftDock: [98, 13, 3.6, 1.7], raftStage: [62, 13, 3.4, 1.5],
-  perch: [311, 19, 5, 1.4, { y: 149.9 }], spring: [208, 24, 8, 2.2, { y: 84.95 }], teaHouse: [38, 27, 5.5, 3.6, { y: 20.4 }],
+  study: [307, 17, 6.6, 2.4, { y: 79.18 }], perch: [311, 19, 5, 1.4, { y: 149.9 }], spring: [208, 24, 8, 2.2, { y: 84.95 }], teaHouse: [38, 27, 5.5, 3.6, { y: 20.4 }],
+  stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [284, 13, 4, 1.2],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],
   'villa-V1': [8, 34, 8, 4], 'villa-V5': [300, 33, 8, 5], 'villa-V6': [20, 47, 10, 7], 'villa-V7': [166, 36, 7, 4], 'villa-V8': [12, 34, 7, 6],
@@ -31,6 +32,7 @@ export async function view(id, spec) {
     g.fauna.setAlong('dog', false); g.fauna.setAlong('cat', false); g.inventory.wear('parrot', false);
     document.head.append(Object.assign(document.createElement('style'), { textContent: '#hud,#audio-ui,#touch,.bubbles{display:none!important}' }));
   }
+  if (o.train !== undefined) { const t = g.train; await t.ready; t.nose = [26.6, 225.6, 372.6][o.train]; t.speed = 0; t.mode = 'stand'; t.goal = o.train; t.wait = 1e4; }      // the little train is in
   g.player.teleport(s.x + 6, s.z + 6);
   for (let i = 0; i < 40; i++) g.step(1 / 30);
   await new Promise((r) => setTimeout(r, 1500));
