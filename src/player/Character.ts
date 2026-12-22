@@ -98,8 +98,18 @@ export class Character {
     const next = normalizeLook({ ...this.look, ...look });
     const sameBody = this.avatar && next.body === this.avatar.kind;
     this.look = next;
-    this.ready = sameBody ? this.avatar!.applyLook(next) : this.build(next);
+    this.ready = sameBody ? this.avatar!.applyLook(this.worn(next)) : this.build(next);
     return this.ready;
+  }
+
+  /** Hats come off to lie down: a brim would go through the pillow. */
+  private bare = false;
+  private worn(look: Look): Look { return this.bare ? { ...look, hat: 'none' } : look; }
+  private setBare(on: boolean): void {
+    this.bare = on;
+    if (this.look.hat !== 'none') void this.avatar!.applyLook(this.worn(this.look));
+    // the hats out of the chests hang on the head bone; their own visibility says whether they are worn
+    for (const a of this.attached) if (a.where === 'head') a.obj.traverse((o) => { if (o.userData.hat) o.scale.setScalar((o.userData.size ??= o.scale.x) * (on ? 1e-4 : 1)); });
   }
 
   private async build(look: Look): Promise<void> {
@@ -107,7 +117,7 @@ export class Character {
     const [asset, lib] = await Promise.all([(look.child ? loadChild : loadBody)(look.body), loadAnims()]);
     if (gen !== this.generation) return;
     const avatar = new Avatar(asset, look.body, this.skinSize);
-    await avatar.applyLook(this.look.body === look.body ? this.look : look);
+    await avatar.applyLook(this.worn(this.look.body === look.body ? this.look : look));
     if (gen !== this.generation) { avatar.dispose(); return; }
     const animator = new Animator(avatar.object, lib, asset.meta.pelvis, asset.scene, avatar.scale);
     animator.update(0, this.last.anim, this.last.speed, 0);
@@ -132,6 +142,7 @@ export class Character {
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
     if (!this.animator || !this.avatar) return;
+    { const lying = anim === 'lie' || anim === 'lounge'; if (lying !== this.bare) this.setBare(lying); }
     // take back last frame's leg corrections first: the mixer only rewrites a bone when its animated value changes,
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);

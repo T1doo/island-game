@@ -367,7 +367,7 @@ export class Vegetation {
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
-        barkScale: def.bark === 'palm' ? 0.75 : 0.42,
+        barkScale: def.bark === 'palm' ? 0.75 : 0.42, seeThrough: part.kind !== 'rock',
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
       if (part.lods[0].getAttribute('aPiece')) for (const mat of [m.mat, m.depth]) {
