@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Character } from '../../player/Character';
+import { restWhenHidden } from '../../render/passes';
 import type { World } from '../../world/World';
 import type { Models } from '../play/kit';
 import { personaOf, type Persona } from './cast';
@@ -88,6 +89,7 @@ export class Npc {
     this.character.root.scale.setScalar(def.size ?? 1);
     this.hatted = (def.wear ?? []).some((w) => THINGS[w.id].place.on === 'head');
     this.character.root.visible = false;
+    restWhenHidden(this.character.root);
     this.hidden = !!def.post;
     this.ready = this.wardrobe.ready.then(() => {
       const model = this.character.model!;

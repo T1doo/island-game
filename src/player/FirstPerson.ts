@@ -19,13 +19,13 @@ const TURNS_WITH = new Set(['vehicle', 'boat', 'raft', 'sail', 'glide', 'surf'])
 const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, raft: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
-  sit: 0.12, lie: -0.12, lounge: 0.0, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, gunner: 0.02, throw: 0,
+  sit: 0.12, e_hug: 0.34, e_meditate: 0.4, e_belly: 0.05, e_pushup: 0.35, e_yoga: 0.05, lie: -0.12, lounge: 0.0, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, gunner: 0.02, throw: 0,
 };
 /** Poses in which the neck decides how far one can look round (radians to either side). */
-const NECK: Record<string, number> = { sit: 2, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, lounge: 1.5, kneel: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, steer: 2.2, steerL: 2.2, steerR: 2.2 };
+const NECK: Record<string, number> = { sit: 2, e_hug: 1.8, e_meditate: 1.8, e_belly: 1.1, e_pushup: 0.8, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, lounge: 1.5, kneel: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, steer: 2.2, steerL: 2.2, steerR: 2.2 };
 
 /** How far down one can look in it, where all there is below is one's own chest. */
-const DOWN: Record<string, number> = { lie: 0.75, lounge: 1.05, prone: 0.7 };
+const DOWN: Record<string, number> = { lie: 0.75, lounge: 1.05, prone: 0.7, e_belly: 0.7, e_pushup: 0.7 };
 
 /**
  * Where the hands go so that the eyes can see them. The clips are made to look right from outside, with the hands at the
@@ -40,11 +40,16 @@ const DOING: Hands = { at: [0, 0.02, 0.14], by: [0.85, 0.7, 0.85], follow: 0.6 }
 const FISHING: Hands = { at: [0, 0.17, 0.2], by: [0.85, 0.68, 0.95], follow: 0.4 };
 const WING: Hands = { at: [0, 0.0, 0.3], by: [0.95, 0.62, 0.8], follow: 0.25 };
 const STROKE: Hands = { at: [0, 0.1, 0.16], by: [0.8, 0.72, 1], follow: 0.45 };
+/** Gestures made before the chest or beside the face. */
+const SHOWN: Hands = { at: [0, -0.02, 0.3], by: [0.85, 0.72, 0.6], follow: 0.7 };
+const BEFORE: Hands = { at: [0, 0.14, 0.32], by: [0.85, 0.72, 0.6], follow: 0.75 };
+const AT_FACE: Hands = { at: [0, -0.08, 0.2], by: [1.15, 1, 0.8], follow: 0.9 };
 const HANDS: Record<string, Hands> = {
   run: { at: [0, 0.14, 0.1], by: [0.95, 0.95, 1.05], follow: 0.15 },
   peel: EATING, bite: EATING, bite2: EATING, bite3: EATING, nibble: EATING, crack: DOING, drink: EATING, sip: SIPPING, toss: DOING, chairEat: EATING, chairSip: EATING,
   pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: { at: [0, 0.12, 0.44], by: [0.85, 0.45, 0.7], follow: 0.4 }, eat: EATING, wave: { at: [-0.02, -0.05, 0.44], by: [0.7, 0.6, 0.6], follow: 0.8 }, cheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, dance: { at: [0, 0.16, 0.28], by: [0.85, 0.6, 0.7], follow: 0.5 },
   fishIdle: FISHING, fishCast: FISHING, fishStrike: FISHING, fishFight: FISHING, fishShow: FISHING, fishMiss: FISHING,
+  e_clap: SHOWN, e_beckon: SHOWN, e_thumbs: SHOWN, e_highfive: SHOWN, e_shrug: { at: [0, 0.2, 0.42], by: [0.52, 0.7, 0.5], follow: 0.7 }, e_salute: { at: [0.02, -0.05, 0.3], by: [1, 1, 0.6], follow: 0.8 }, e_facepalm: { ...AT_FACE, at: [0, 0.05, 0.2] }, e_cry: AT_FACE, e_jacks: { at: [0, -0.08, 0.42], by: [0.62, 0.5, 0.5], follow: 0.5 }, n_bow: BEFORE, e_warm: BEFORE, e_kiss: SHOWN, n_heart: BEFORE, n_vee: SHOWN, e_surprise: SHOWN, e_wade: { at: [0, 0.14, 0.12], by: [0.9, 0.95, 1], follow: 0.15 },
   kneel: { at: [0, 0.19, 0.52], by: [0.6, 0.72, 0.9], follow: 0.5 },
   glide: WING, glideOpen: WING, glideDive: WING, glideBrake: WING, glideLand: WING,
   swim: STROKE, crawl: STROKE, tread: { at: [0, 0.06, 0.16], by: [0.7, 0.8, 1], follow: 0.45 },
@@ -54,11 +59,11 @@ const HANDS: Record<string, Hands> = {
 /** How far the eyes keep back from what the hands hold on to. */
 const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
 /** Acrobatics (cartwheel, backflip, handstand): the head goes round or upside down, the view does not. The eyes stay over the feet and only sink and rise with the head, and the body is out of the picture until it is the right way up again. */
-const STEADY = new Set<string>([]);
+const STEADY = new Set<string>(['e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
-const LOOK_AT: Record<string, number> = { bellPullL: 0.4, bellPullR: 0.4, drumming: 0.85, cranking: 0.45, ropeRing: -0.05, brush: -0.1, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
+const LOOK_AT: Record<string, number> = { bellPullL: 0.4, bellPullR: 0.4, drumming: 0.85, cranking: 0.45, ropeRing: -0.05, brush: -0.1, e_clap: 0.15, e_thumbs: 0.1, e_shrug: 0.15, e_warm: 0.35, e_beckon: 0.1, e_facepalm: 0.25, e_cry: 0.3, e_pant: 0.75, e_breathe: -0.15, e_dry: 0.3, e_stomp: 0.5, n_bow: 0.4, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
 /** Movements whose hands are off to one side: how far the eyes turn from straight ahead (radians, positive to the left). */
 const LOOK_ASIDE: Record<string, number> = { bellPullL: 0.5, bellPullR: -0.5 };
 
@@ -158,6 +163,13 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
+    if (p.touch.looking) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
+      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
+      if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;
+      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, 1.15) - rig.pitch) * k;
+      this.guide = null;
+    }
     const g = this.guide;
     if (g) {
       g.t += dt;
@@ -200,7 +212,7 @@ export class FirstPerson {
   arms(dt: number): void {
     const p = this.player, c = p.character;
     if (!this.on) return;
-    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding, posture = upright ? 1 : 0;
+    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy, posture = upright ? 1 : 0;
     this.posture += (posture - this.posture) * (1 - Math.exp(-dt * 8));
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
     c.root.updateWorldMatrix(true, false);
@@ -226,7 +238,7 @@ export class FirstPerson {
   armed = false;
 
   private hands(dt: number): void {
-    const p = this.player, c = p.character, rig = this.rig, m = HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
+    const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;

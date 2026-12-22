@@ -12,7 +12,7 @@
 | 海岛地形、地表混合图、区域图、植被分布、小地图 | `tools/terrain/bake.mjs` 程序化生成 |
 | 椰树、阔叶树、香蕉树、灌木丛的造型，茅草屋、观景亭、沙滩吧台、码头小屋，栈桥、小船、山洞口、篝火、躺椅、遮阳伞、冲浪板、路牌等 | `tools/blender/build_all.py`、`tools/blender/buildings.py` 用 Blender Python 脚本生成（表面材质用下面的实拍贴图） |
 | 水面法线、泡沫、噪声、焦散等贴图 | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
-| 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声、喇叭由程序实时合成（`src/game/vehicles/sound.ts`） |
+| 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声和汽车喇叭是 CC0 录音（见下面的音频素材），`src/game/vehicles/sound.ts` 让它们随油门变调 |
 | 金刚鹦鹉（红色、蓝黄两种） | `tools/fauna/macaw.py` 用 Blender Python 脚本逐片羽毛生成 |
 | 食物、钓具、16 种鱼、岩钉、绳索枪、滑翔伞、喷气背包、饰品、金币、小柴和小猫的项圈、迷你喷气背包和游泳圈，以及它们的贴图和背包图标 | `tools/held/` 用 Blender Python 脚本建模、绘制并烘焙 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
@@ -163,6 +163,7 @@
 | 字体 | 用途 | 作者 | 许可 |
 | --- | --- | --- | --- |
 | [霞鹜文楷 TC（LXGW WenKai TC）Bold](https://github.com/lxgw/LxgwWenKaiTC) | 地名、图例、介绍 | LXGW | SIL Open Font License 1.1 |
+| [霞鹜文楷（LXGW WenKai）Medium](https://github.com/lxgw/LxgwWenKai) | 启动画面的文字（`tools/splash/build.py` 裁成子集） | LXGW | SIL Open Font License 1.1 |
 | [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题 | 马善政 | SIL Open Font License 1.1 |
 | [站酷小薇体（ZCOOL XiaoWei）](https://fonts.google.com/specimen/ZCOOL+XiaoWei) | 足球馆海报和广告牌上的小字（只画进贴图，不随游戏分发字体文件） | 站酷 | SIL Open Font License 1.1 |
 

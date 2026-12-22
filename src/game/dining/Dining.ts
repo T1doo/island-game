@@ -206,7 +206,7 @@ export class Dining {
     this.isOpen = true;
     this.justOpened = true;
     this.player.frozen = true;
-    this.onSound('rustle', 0.35, 1.1);
+    this.onSound('page', 0.5, 1);
     this.sync();
   }
 
@@ -261,7 +261,7 @@ export class Dining {
     model.group.visible = true;
     const served: Served = { dish, model, left: dish.serves, home, age: 0 };
     if (dish.kind === 'food') this.food = served; else this.drink = served;
-    this.onSound('chime', 0.45, 1.25);
+    this.onSound('plate', 0.65, 1);
     this.onSay(`${dish.name}上桌了`);
   }
 

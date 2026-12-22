@@ -104,7 +104,8 @@ function send(method, params, timeout) {
 const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
 async function until(expression, seconds, what) {
-  for (let i = 0; i < seconds; i++) {
+  // by the clock: while the page is busy every question takes its full five seconds
+  for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
     try { const v = await js(expression, 5000); if (v) return v; } catch { await connect().catch(() => {}); }
     await sleep(1000);
   }
@@ -138,7 +139,7 @@ try {
   check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
+  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load');
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
@@ -169,7 +170,7 @@ try {
   check('running the downloaded build', second.build === NEWER && second.downloaded === true, JSON.stringify(second));
   check('save kept across the update', await js(`localStorage.getItem('device-test-save')`) === 'kept');
   check('nothing more to fetch', (await native('sync', { url: HOST })).status === 'current');
-  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the updated game to load');
+  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the updated game to load');
   check('the updated game loads from the downloaded files', loaded === 'ready', loaded);
   await shot('3-updated');
 
@@ -198,6 +199,8 @@ try {
   failed++;
   log('FAIL', err.message, '| requests seen by the test site:', requests.length);
   await shot('error');
+  try { log('last status line:', await js(`document.getElementById('load-label')?.textContent + ' | visible: ' + document.visibilityState`, 20000)); } catch (e) { log('the page does not answer:', e.message); }
+  try { log(sh(`dumpsys meminfo ${APP} | grep -E "TOTAL PSS|TOTAL:|Native Heap|GL mtrack|Unknown" | head -8`)); log(sh('free -m | head -2')); } catch { /* no device */ }
 } finally {
   try { writeFileSync(join(shots, 'device-logcat.txt'), sh('logcat -d -s Capacitor:* LiveUpdate:* chromium:* AndroidRuntime:* Capacitor/Console:*')); } catch { /* no device */ }
   ws?.close();

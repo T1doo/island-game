@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { putBack, uploadOnly, whenRestored } from '../render/lost';
 import type { World } from './World';
 
 const CHUNK = 64;                         // cells per chunk side
@@ -22,6 +23,7 @@ export class Terrain {
 
   constructor(private world: World, private assets: GameAssets) {
     this.material = this.makeMaterial(assets);
+    const shapes: [THREE.BufferGeometry, number, number, number][] = [];
     const n = world.n, per = (n - 1) / CHUNK;
     const indexCache = new Map<number, THREE.BufferAttribute>();
     for (let cz = 0; cz < per; cz++) for (let cx = 0; cx < per; cx++) {
@@ -37,7 +39,9 @@ export class Terrain {
       if (deep && Math.hypot(Math.max(Math.abs(x0 + s / 2) - s / 2, 0), Math.max(Math.abs(z0 + s / 2) - s / 2, 0)) > 860) continue;
       const lods: THREE.Mesh[] = [];
       for (let l = 0; l < STRIDES.length; l++) {
-        const mesh = new THREE.Mesh(this.buildGeometry(cx, cz, STRIDES[l], indexCache), this.material);
+        const geo = this.buildGeometry(cx, cz, STRIDES[l], indexCache);
+        const mesh = new THREE.Mesh(geo, this.material);
+        shapes.push([geo, cx, cz, STRIDES[l]]);
         mesh.receiveShadow = true;
         mesh.castShadow = false;
         mesh.visible = false;
@@ -47,6 +51,9 @@ export class Terrain {
       }
       this.chunks.push({ cx, cz, lods, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep });
     }
+    // 30 MB that nothing in the game reads: it lives on the graphics card, and is worked out again if that is taken away
+    for (const [geo] of shapes) uploadOnly(geo);
+    whenRestored(() => { for (const [geo, cx, cz, stride] of shapes) putBack(geo, this.buildGeometry(cx, cz, stride, indexCache)); });
   }
 
   private buildGeometry(cx: number, cz: number, stride: number, cache: Map<number, THREE.BufferAttribute>): THREE.BufferGeometry {
@@ -54,7 +61,7 @@ export class Terrain {
     const m = CHUNK / stride + 1;               // verts per side
     const skirt = 4 * (m - 1);
     const pos = new Float32Array((m * m + skirt * 2) * 3);
-    const nor = new Float32Array((m * m + skirt * 2) * 3);
+    const nor = new Int16Array((m * m + skirt * 2) * 4);            // (four 16-bit numbers: a third less memory than floats)
     const hAt = (i: number, j: number) => H[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
     let p = 0;
     const put = (gi: number, gj: number, drop: number) => {
@@ -62,7 +69,8 @@ export class Terrain {
       pos[p] = -w.half + gi * w.cell; pos[p + 1] = h - drop; pos[p + 2] = -w.half + gj * w.cell;
       const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1), ny = 2 * w.cell;
       const l = Math.hypot(nx, ny, nz);
-      nor[p] = nx / l; nor[p + 1] = ny / l; nor[p + 2] = nz / l;
+      const k = p / 3 * 4, s = 32767 / l;
+      nor[k] = nx * s; nor[k + 1] = ny * s; nor[k + 2] = nz * s;
       p += 3;
     };
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) put(cx * CHUNK + i * stride, cz * CHUNK + j * stride, 0);
@@ -95,7 +103,7 @@ export class Terrain {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
     g.setIndex(index);
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;

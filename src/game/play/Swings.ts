@@ -4,12 +4,13 @@ import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import { seat, type PlayCtx, type Toy } from './kit';
 
-export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number }
-interface Swing { x: number; y: number; z: number; yaw: number; len: number; pivotY: number; arm: THREE.Group; angle: number; speed: number; phase: number; creaked: number }
+/** `limb`: a long swing from a limb of the giant banyan, this high above sea level (no frame of its own). */
+export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number; limb?: number }
+interface Swing { x: number; y: number; z: number; yaw: number; len: number; pivotY: number; arm: THREE.Group; half: number; most: number; angle: number; speed: number; phase: number; creaked: number }
 
 const G = 9.8;
-/** Half the distance between the ropes, in the model's own units. */
-const HALF = 0.3;
+/** The swing on its frame and the long one under the banyan: length of the ropes and half the distance between them in the model's own units, and how far out it goes. */
+const SHORT = { asset: 'swingSeat', len: 2.35, half: 0.3, most: 1.15 }, LONG = { asset: 'banyanSwing', len: 5.16, half: 0.32, most: 0.82 };
 const AT = new THREE.Vector3(), UP = new THREE.Vector3(), OUT = new THREE.Vector3(), BEND = new THREE.Vector3();
 
 /**
@@ -23,11 +24,11 @@ export class Swings implements Toy {
 
   constructor(private ctx: PlayCtx, spots: SwingSpot[]) {
     for (const s of spots) {
-      const k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z);
-      const arm = ctx.models.spawn('swingSeat');
-      arm.position.set(s.x, y + 2.9 * k, s.z); arm.scale.setScalar(k);
+      const kind = s.limb === undefined ? SHORT : LONG, k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z), pivotY = s.limb ?? y + 2.9 * k;
+      const arm = ctx.models.spawn(kind.asset);
+      arm.position.set(s.x, pivotY, s.z); arm.scale.setScalar(k);
       ctx.group.add(arm);
-      this.swings.push({ x: s.x, y, z: s.z, yaw: s.yaw, len: 2.35 * k, pivotY: y + 2.9 * k, arm, angle: 0, speed: 0, phase: s.x * 0.7 + s.z, creaked: 0 });
+      this.swings.push({ x: s.x, y, z: s.z, yaw: s.yaw, len: kind.len * k, pivotY, arm, half: kind.half, most: kind.most, angle: 0, speed: 0, phase: s.x * 0.7 + s.z, creaked: 0 });
     }
   }
 
@@ -76,11 +77,11 @@ export class Swings implements Toy {
         const push = input ? Math.max(-1, Math.min(1, input.axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) + input.stickY)) : 0;
         let acc = -(G / s.len) * Math.sin(s.angle) - 0.12 * s.speed;
         // pumping: lean with the swing as it passes the bottom; braking drags the feet
-        if (push > 0.1) acc += push * 1.5 * Math.sign(s.speed || 1) * Math.cos(s.angle) * (Math.abs(s.angle) < 1.15 ? 1 : 0);
+        if (push > 0.1) acc += push * 1.5 * Math.sign(s.speed || 1) * Math.cos(s.angle) * (Math.abs(s.angle) < s.most ? 1 : 0);
         else if (push < -0.1) acc -= 1.6 * s.speed;
         else if (Math.abs(s.angle) < 0.35 && Math.abs(s.speed) < 0.75) acc += 0.5 * Math.sign(s.speed || 1);      // keeps a gentle swing going by itself
         s.speed += acc * dt; s.angle += s.speed * dt;
-        if (Math.abs(s.angle) > 1.3) { s.angle = Math.sign(s.angle) * 1.3; s.speed *= -0.2; }
+        if (Math.abs(s.angle) > s.most + 0.15) { s.angle = Math.sign(s.angle) * (s.most + 0.15); s.speed *= -0.2; }
         const fast = Math.abs(s.speed) > 0.8;
         if (fast && Math.abs(s.angle) < 0.06 && time - s.creaked > 0.5) { s.creaked = time; this.ctx.synth.creak(s.x, s.pivotY, s.z, 0.8 + Math.random() * 0.3, Math.min(1, Math.abs(s.speed) / 2)); }
         if (input?.hit('Space')) { this.place(s); this.leave(true); continue; }
@@ -106,7 +107,7 @@ export class Swings implements Toy {
     s.arm.updateWorldMatrix(true, false);
     const k = s.arm.scale.x;
     for (const side of ['L', 'R'] as const) {
-      const x = (side === 'L' ? 1 : -1) * HALF;
+      const x = (side === 'L' ? 1 : -1) * s.half;
       s.arm.localToWorld(AT.set(x, (-s.len + 0.37 * h) / k, 0));
       UP.set(0, 1, 0).applyQuaternion(s.arm.quaternion);
       pl.character.reach(side, AT, { stick: UP, knuckles: OUT.set(side === 'L' ? 0.35 : -0.35, 0, 1).applyQuaternion(s.arm.quaternion), bend: BEND.set(side === 'L' ? 0.5 : -0.5, -1, -0.5).applyQuaternion(s.arm.quaternion) });

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
+import { whenRestored } from '../render/lost';
+import { onPhone } from './phoneTextures';
 import { parseCave, type CaveData } from '../cave/data';
 
 const BASE = import.meta.env.BASE_URL;
@@ -79,31 +81,36 @@ function imageData(im: HTMLImageElement): Uint8ClampedArray {
 
 /** Terrain layers, in texture-array order (must match tools/assets/pack_terrain.mjs). */
 const TERRAIN_LAYERS = ['sand', 'ripple', 'grass', 'litter', 'dirt', 'cliff', 'summit', 'moss', 'pebbles'];
-const TERRAIN_TEX = 1024;
 
 /** Loads `<name><suffix>.webp` for every layer into one 2D array texture. */
 async function loadLayerArray(suffix: string, srgb: boolean, tick: () => void): Promise<THREE.DataArrayTexture> {
-  const S = TERRAIN_TEX, n = TERRAIN_LAYERS.length;
-  const data = new Uint8Array(S * S * 4 * n);
-  await Promise.all(TERRAIN_LAYERS.map(async (name, i) => {
-    const r = await fetch(`${BASE}textures/terrain/${name}${suffix}.webp`);
-    if (!r.ok) throw new Error(`加载失败: ${name}${suffix}`);
-    const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const c = document.createElement('canvas');
-    c.width = S; c.height = S;
-    const g = c.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(bmp, 0, 0, S, S);
-    data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4);
-    bmp.close();
-    tick();
-  }));
-  const t = new THREE.DataArrayTexture(data, S, S, n);
+  const S = onPhone() ? 512 : 1024, n = TERRAIN_LAYERS.length;
+  const read = async (tick?: () => void): Promise<Uint8Array<ArrayBuffer>> => {
+    const data = new Uint8Array(S * S * 4 * n);
+    await Promise.all(TERRAIN_LAYERS.map(async (name, i) => {
+      const r = await fetch(`${BASE}textures/terrain/${name}${suffix}.webp`);
+      if (!r.ok) throw new Error(`加载失败: ${name}${suffix}`);
+      const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: S, resizeHeight: S, resizeQuality: 'high' });
+      const c = document.createElement('canvas');
+      c.width = S; c.height = S;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(bmp, 0, 0, S, S);
+      data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4);
+      bmp.close();
+      tick?.();
+    }));
+    return data;
+  };
+  const t = new THREE.DataArrayTexture(await read(tick), S, S, n);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8;
   t.needsUpdate = true;
+  // 36 MB each: once on the graphics card they are not kept in main memory, but read again if the card is taken away
+  t.onUpdate = () => { t.image.data = null as unknown as Uint8Array<ArrayBuffer>; };
+  whenRestored(() => { void read().then((data) => { t.image.data = data; t.needsUpdate = true; }); });
   return t;
 }
 

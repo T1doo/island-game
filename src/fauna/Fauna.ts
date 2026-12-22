@@ -11,7 +11,11 @@ import type { Mover } from './motion';
 import { Pals, type PalId } from './Pals';
 import { Parrots } from './Parrots';
 import type { Carrier } from './seats';
+import type { Pose } from './Pose';
+import * as held from '../game/held';
+import { Walkup } from '../game/play/walkup';
 import { DOUBLE_SIDED, makeMover } from './species';
+import { coatOf, offerTo, scratch, stroke, type Coat, fromHand } from './touch';
 import { HOMES, KINDS, type KindInfo } from './table';
 
 type Plan = 'stand' | 'walk' | 'eat' | 'sit' | 'lie' | 'oneLeg' | 'flee' | 'beg' | 'feed' | 'petted';
@@ -46,6 +50,12 @@ const KEY = 'island.fauna.v1';
 /** plants an animal would vanish in, and how wide they are at scale 1 */
 const THICKET: [RegExp, number][] = [[/^(bush|flowerBush)$/, 0.95], [/^fern/, 0.7], [/^shrub/, 0.65], [/^banana$/, 0.6], [/^(calathea|anthurium)/, 0.4], [/^sapling/, 0.35], [/^stump/, 0.6]];
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), BALL = new THREE.Sphere(), FR = new THREE.Frustum(), PM = new THREE.Matrix4();
+/** the kneeling clip bends over some work on the ground; for an animal the back is held up */
+const KNEEL = -0.5;
+/** sides of an animal to try when there is no room to kneel where the player came from */
+const AROUND = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1];
+/** how the food lies in the open hand, in the axes of a grip */
+const FOOD = { banana: new THREE.Vector3(0, -0.06, 0.02), coconut: new THREE.Vector3(0, 0, 0.02) };
 const clamp = THREE.MathUtils.clamp;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -67,6 +77,7 @@ export class Fauna {
   detail = 1;
   private met = new Set<string>();
   private time = 0;
+  private walk: Walkup;
   /** the hand is on an animal until then */
   private handUntil = 0;
   private hour = 12;
@@ -74,6 +85,7 @@ export class Fauna {
   private welcome: boolean;
 
   constructor(private host: FaunaHost) {
+    this.walk = new Walkup(host.player, (x, z, y) => host.world.groundAt(x, z, y));
     for (const id of Object.keys(KINDS)) this.kinds.set(id, new Kind(id, KINDS[id].cap, { double: DOUBLE_SIDED.has(id) }));
     for (const id of ['macaw', 'macaw_blue']) this.kinds.set(id, new Kind(id, 14, { roughness: 0.62 }));
     for (const k of this.kinds.values()) this.group.add(k.near, k.far);
@@ -89,6 +101,7 @@ export class Fauna {
       });
     }
     this.parrots = new Parrots(host, this.kinds, this.hearts);
+    this.parrots.onHand = (bird, seconds, banana) => this.meetBird(bird, seconds, banana);
     this.pals = new Pals(host, this.animals.find((a) => a.id === 'dog')!, this.animals.find((a) => a.id === 'cat')!);
     this.group.add(this.pals.group);
     let saved: { met?: string[]; dog?: number; with?: Partial<Record<PalId, boolean>> } = {};
@@ -215,7 +228,7 @@ export class Fauna {
     // afterwards it stays about for a while, in case there is more
     if (a.plan === 'petted' || a.plan === 'feed') { if (t > a.until) { a.plan = a.info.day.sit && a.id !== 'hen' ? 'sit' : 'stand'; a.until = t + 9; } return; }
     // fright: somebody running close by, or walking right up to it. Trust takes most of it away.
-    const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) : 0;
+    const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) * (p.crouching ? 0.35 : 1) : 0;
     const food = !!info.greedy && level && (bag.banana > 0 || bag.coconut > 0) && t - a.fed > 25;
     if (d < Math.max(rush, food ? 0 : close, 0) && a.plan !== 'flee') {
       const away = Math.atan2(-dx, -dz), far = rush > close ? rnd(6, 11) * Math.min(1.4, info.run / 3) : rnd(1.5, 3);
@@ -248,8 +261,8 @@ export class Fauna {
       case 'sit': w.sit = 1; if (dp < 7) watch(); break;
       case 'lie': w.lie = 1; w.sleep = this.hour < 5.4 || this.hour > 20.3 ? (dp < 3 && p.speed > 2 ? 0.2 : 1) : Math.sin(t * 0.05 + a.seed * 30) > 0.3 ? 1 : 0; break;
       case 'oneLeg': w.oneLeg = 1; w.sleep = this.hour < 5.4 || this.hour > 20.3 || Math.sin(t * 0.06 + a.seed * 30) > 0.2 ? 1 : 0; break;
-      case 'petted': watch(); w.pet = 1; w.happy = 1; if (info.day.sit && a.id !== 'cat') w.sit = 0.0; face = Math.atan2(dx, dz); break;
-      case 'feed': w.eat = 1; w.happy = 0.6; face = Math.atan2(dx, dz); break;
+      case 'petted': watch(); m.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); w.pet = 1; w.happy = 1; if (info.day.sit && a.id !== 'cat') w.sit = 0.0; face = Math.atan2(dx, dz); break;
+      case 'feed': w.eat = fromHand(a.id); w.happy = 0.6; face = Math.atan2(dx, dz); break;
       case 'beg': { const stop = reach + 0.75; if (dp > stop + 0.25 || (a.v > 0 && dp > stop)) { gx = p.pos.x; gz = p.pos.z; speed = Math.min(info.run, dp > 4 ? info.walk * 2 : info.walk * 1.4); } else { watch(); w.happy = 0.7; w.alert = 0.6; face = Math.atan2(dx, dz); } break; }
       default: if (dp < 9 && info.shy > 0) { watch(); w.alert = 0.7; } else if (dp < 5) watch();
     }
@@ -311,6 +324,8 @@ export class Fauna {
   // ------------------------------------------------------------------------------------------ every frame
   update(dt: number, camera: THREE.PerspectiveCamera, hour: number): void {
     this.time += dt; this.hour = hour;
+    this.walk.update(dt);
+    if (this.food && !this.host.player.touch.busy) this.drop();
     const cam = camera.position, reach = 0.55 + 0.45 * this.detail, p = this.host.player.pos;
     FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const zoom = 40 / camera.fov;      // through a telescope they are drawn further off
@@ -417,17 +432,63 @@ export class Fauna {
     return { text: a.info.pet, act: () => this.stroke(a) };
   }
 
-  private meetHand(a: Animal, seconds: number): void {
-    const p = this.host.player;
-    p.yaw = Math.atan2(a.x - p.pos.x, a.z - p.pos.z);
-    p.gesture(a.kind.mouth.y * a.scale > 0.75 ? 'interact' : 'kneel', seconds);
-    this.handUntil = a.until = this.time + seconds;
+  /** The player goes down to the animal (or stands, for a tall one) at arm's length, and `then` puts the hands to work for `seconds`. */
+  private meetHand(a: Animal, seconds: number, food: boolean, then: (coat: Coat, pose: Pose) => void): void {
+    const p = this.host.player, coat = coatOf(a.kind, a.id), tall = !!coat && coat.high * a.scale > 0.95;
+    // seen from outside the player gets close; through the eyes a little room is left, so that the animal's face stays in the picture
+    const room = p.character.headless ? (coat && coat.high * a.scale > 0.5 ? 0.64 : 0.76) : coat && coat.high * a.scale > 0.5 ? 0.52 : 0.44;
+    const gap = Math.max(food ? a.kind.mouth.z * a.scale + (p.character.headless ? 0.72 : 0.5) : (coat?.ahead ?? 0) * a.scale + room, a.info.r * a.scale + 0.2), from = Math.atan2(p.pos.x - a.x, p.pos.z - a.z), w = this.host.world;
+    // on this side of the animal if there is room, else a little way round it
+    let x = p.pos.x, z = p.pos.z;
+    for (const turn of AROUND) {
+      const tx = a.x + Math.sin(from + turn) * gap, tz = a.z + Math.cos(from + turn) * gap;
+      if (w.blocked(tx, tz, 0.25, p.pos.y) || Math.abs(w.groundAt(tx, tz, p.pos.y + 0.5) - a.y) > 0.3) continue;
+      x = tx; z = tz; break;
+    }
+    const yaw = Math.atan2(a.x - x, a.z - z);
+    this.handUntil = a.until = this.time + seconds + 2;
+    this.walk.start({ x, z, yaw }, () => {
+      p.startPose(tall ? 'idle' : 'kneel', { y: p.pos.y, yaw, duration: seconds });
+      this.handUntil = a.until = this.time + seconds;
+      if (coat && a.mover) then(coat, a.mover.pose);
+    });
+  }
+
+  /** What is being offered, in the player's right hand. */
+  private food: THREE.Object3D | null = null;
+  private take(what: 'banana' | 'coconut'): void {
+    this.drop();
+    this.food = held.make(what === 'banana' ? 'banana' : 'cocoHalf');
+    this.host.player.character.grip(this.food, 'handR', FOOD[what]);
+  }
+  private drop(): void { if (this.food) this.host.player.character.detach(this.food); this.food = null; }
+
+  /** A hand held out to a parrot on its perch, with a banana in it or as a place to step on to. */
+  private meetBird(bird: THREE.Vector3, seconds: number, banana: boolean): void {
+    const p = this.host.player, w = this.host.world, dx = p.pos.x - bird.x, dz = p.pos.z - bird.z, d = Math.hypot(dx, dz) || 1, yaw = Math.atan2(-dx, -dz), high = bird.y - p.pos.y > 0.55;
+    const x = bird.x + dx / d * 0.62, z = bird.z + dz / d * 0.62, free = d > 0.62 && !w.blocked(x, z, 0.25, p.pos.y) && Math.abs(w.groundAt(x, z, p.pos.y + 0.5) - p.pos.y) < 0.35;
+    this.handUntil = this.time + seconds + 2;
+    this.walk.start(free ? { x, z, yaw } : { x: p.pos.x, z: p.pos.z, yaw }, () => {
+      p.startPose(high ? 'idle' : 'kneel', { y: p.pos.y, yaw, duration: seconds + 0.3 });
+      this.handUntil = this.time + seconds;
+      if (banana) this.take('banana');
+      p.touch.start({ seconds, R: (_s, h) => {
+        if (p.state !== 'pose') return false;
+        // the fist a little below the beak, the banana standing up out of it
+        h.fist = true; h.curl = 0.85; h.into.set(-Math.sin(yaw) * -0.35, 1, -Math.cos(yaw) * -0.35).normalize(); h.fingers.set(Math.sin(yaw), 0, Math.cos(yaw));
+        h.at.set(bird.x - Math.sin(yaw) * 0.17, bird.y + (banana ? 0.16 : 0.03), bird.z - Math.cos(yaw) * 0.17);
+        return;
+      } });
+    });
   }
 
   private stroke(a: Animal): void {
     const t = this.time, own = this.pals.of(a);
     a.plan = 'petted'; a.stroked = t; a.trust = Math.min(1, a.trust + 0.34);
-    this.meetHand(a, 2.4);
+    this.meetHand(a, 3.9, false, (coat, pose) => {
+      const p = this.host.player, on = () => p.state === 'pose' && a.plan === 'petted';
+      p.touch.start({ seconds: 3.5, bow: p.character.headless ? 0.5 : 0.8, back: p.posing === 'kneel' ? KNEEL : 0, R: (s, h) => on() && stroke(coat, pose, s, h), L: !p.character.headless && a.kind.mouth.y * a.scale > 0.3 ? (s, h) => on() && s > 0.35 && scratch(coat, pose, s, h) : undefined });
+    });
     if (a.id === 'cat') this.host.sound('purr', a.x, a.y, a.z, 0.8); else this.cry(a);
     this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 4, a.info.r);
     if (own && !a.following) this.host.notify(`${a.info.name}很想你 · 再按一次可以叫它一起走`); else if (a.info.loyal && !a.following) this.host.notify(`${a.info.name}蹭了蹭你`);
@@ -438,7 +499,12 @@ export class Fauna {
     const { bag, notify } = this.host, t = this.time;
     if (bag[what] <= 0) return;
     bag[what]--; a.fed = t; a.trust = Math.min(1, a.trust + 0.5); a.plan = 'feed';
-    this.meetHand(a, 1.7); a.until = t + 4.5;
+    this.meetHand(a, 2.8, true, (_coat, pose) => {
+      const p = this.host.player;
+      a.until = this.time + 4.5;
+      this.take(what);
+      p.touch.start({ seconds: 2.4, bow: p.character.headless ? 0.4 : 0.8, back: p.posing === 'kneel' ? KNEEL : 0, R: (_s, h) => p.state === 'pose' && offerTo(a.kind, pose, a.y, h) });
+    });
     this.host.sound('munch', a.x, a.y + 0.2, a.z, 0.5);
     this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 5, a.info.r);
     notify(`${a.info.name}吃得很香`);
