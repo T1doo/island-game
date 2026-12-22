@@ -125,7 +125,8 @@ export class Player {
   private poseTime = 0;
   private poseDuration = 0;
   private poseExit = 0;
-  private poseAlign = 0;
+  /** How far the body leans with the slope in a pose: 0 stands upright, 1 lies along it. */
+  poseAlign = 0;
   /** True while the pose is held for a ride (see PoseOptions.lock): the rider's position is set from outside every frame. */
   poseLock = false;
   private gestureAnim: Anim = 'idle';

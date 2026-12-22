@@ -56,7 +56,6 @@ const BLURB: Record<string, string> = {
   spawn: '旅程开始的地方，月牙湾的白沙滩',
   camp: '火塘边可以歇歇脚',
   pier: '伸进海里的木栈桥和小渔屋',
-  surfShack: '长浪滩后面的茅草小酒吧',
   islet: '泻湖中间的小沙洲，沙子里好像埋着什么',
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };
@@ -65,7 +64,7 @@ const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonD
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
-  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0',
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', cliffTop: '#7a4f9a',
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */

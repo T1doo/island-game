@@ -75,6 +75,21 @@ export const MENUS: Record<string, Menu> = {
       ] },
     ],
   },
+  surfbar: {
+    title: '浪花吧', sub: '光脚也欢迎',
+    sections: [
+      { name: '冰的', dishes: [
+        drink('coconut', '冰镇椰子汁', '冰过的椰子水，一口下去全是海岛味', '椰子汁喝完了，真解渴'),
+        smoothie,
+        drink('colada', '椰林飘香', '椰奶和菠萝打在一起，杯边插一角菠萝', '椰林飘香喝完了，满口椰香'),
+        drink('lagoon', '蓝色泻湖', '蓝得像翡翠泻湖，杯口一片柠檬', '蓝色泻湖喝完了，冰凉酸甜'),
+      ] },
+      { name: '垫肚子', dishes: [
+        food('platter', '热带果盘', '西瓜、菠萝、橙子和葡萄', '果盘吃得只剩瓜皮', 5),
+        food('fries', '炸薯条', '冲完浪来一份，配番茄酱', '薯条吃完了，手指上都是盐', 5),
+      ] },
+    ],
+  },
   hotel: {
     title: '长浪滩酒店', sub: '早餐厅',
     sections: [
