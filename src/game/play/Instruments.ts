@@ -1,12 +1,20 @@
 import * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
+import type { Character } from '../../player/Character';
 import { BELL, bellLogAt, bellRise } from '../../player/character/acts';
 import type { PlayCtx, Toy } from './kit';
 import { Walkup } from './walkup';
 
 export interface BellSpot { x: number; y: number; z: number; yaw: number }
+/** Where to stand to ring it, with the log on the right. */
+export function ringerPlace(b: BellSpot): { x: number; y: number; z: number; yaw: number } {
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw), x = LOG_X + PULL_X + BELL.ahead, z = BELL.side;
+  return { x: b.x + x * c + z * s, y: b.y + FLOOR, z: b.z - x * s + z * c, yaw: b.yaw - Math.PI / 2 };
+}
 interface Bell extends BellSpot {
+  /** somebody else than the player at the rope */
+  by: { character: Character; holds: () => boolean } | null;
   body: THREE.Group; log: THREE.Group; ropes: THREE.Group; pull: THREE.Group;
   /** seconds since the ringer took the rope (-1: nobody does), and the side of the log they stand on (+1: +Z) */
   t: number; side: number; struck: boolean; quiet: number;
@@ -85,7 +93,7 @@ export class Instruments implements Toy {
       for (const c of pull.children) c.position.set(-PULL[0], -PULL[1], 0);
       pull.rotation.order = 'YXZ'; ropes.matrixAutoUpdate = false;
       ctx.group.add(body, log, ropes, pull);
-      const bell: Bell = { ...b, body, log, ropes, pull, t: -1, side: 1, struck: false, quiet: 0, at: 0, speed: 0, slant: new THREE.Vector2(), slantSpeed: new THREE.Vector2(), sway: 0, swaySpeed: 0, rings: 0 };
+      const bell: Bell = { ...b, body, log, ropes, pull, t: -1, side: 1, struck: false, quiet: 0, at: 0, speed: 0, slant: new THREE.Vector2(), slantSpeed: new THREE.Vector2(), sway: 0, swaySpeed: 0, rings: 0, by: null };
       this.bells.push(bell); this.hang(bell);
     }
     for (const d of drums) {
@@ -189,9 +197,16 @@ export class Instruments implements Toy {
     }
   }
 
+  /** Somebody else rings the bell nearest to them (they stand at `ringerPlace` and play `bellPullR`); `holds` says whether they still have the rope in their hands. */
+  ringBy(at: THREE.Vector3, character: Character, holds: () => boolean): void {
+    const b = this.bells.find((k) => Math.hypot(k.x - at.x, k.z - at.z) < 3);
+    if (!b || b.t >= 0) return;
+    b.t = 0; b.side = 1; b.struck = false; b.by = { character, holds };
+  }
+
   /** The bell's log: held, it goes with the ringer; let go, it swings by itself and dies down. */
   private swing(b: Bell, dt: number): void {
-    const player = this.ctx.player, held = b.t >= 0 && b.t < BELL.strike && (player.posing === 'bellPullL' || player.posing === 'bellPullR');
+    const player = this.ctx.player, other = b.by, mine = player.posing === 'bellPullL' || player.posing === 'bellPullR', held = b.t >= 0 && b.t < BELL.strike && (other ? other.holds() : mine);
     b.quiet = Math.max(0, b.quiet - dt);
     if (b.t < 0 && b.at === 0 && b.speed === 0) return;
     if (b.t >= 0) b.t += dt;
@@ -202,7 +217,7 @@ export class Instruments implements Toy {
       if (b.t >= BELL.strike) {
         b.struck = true; b.swaySpeed = 0.85; b.rings++; b.quiet = 2.6; b.speed = 0.5;
         this.ctx.synth.bell(b.x, b.y + 2, b.z);
-        if (b.rings === 1) this.ctx.notify('钟声传遍了整座岛');
+        if (b.rings === 1 && !other) this.ctx.notify('钟声传遍了整座岛');
       }
     } else {
       b.speed += (-8.2 * b.at - 1.7 * b.speed) * dt; b.at += b.speed * dt;
@@ -215,21 +230,23 @@ export class Instruments implements Toy {
     b.slantSpeed.x += (-14 * b.slant.x - 1.8 * b.slantSpeed.x + push - b.speed * 1.5) * dt; b.slantSpeed.y += (-14 * b.slant.y - 1.8 * b.slantSpeed.y) * dt;
     b.slant.addScaledVector(b.slantSpeed, dt);
     this.hang(b);
-    if (w > 0 && (held || player.posing)) {
+    if (w > 0 && (held || (other ? other.holds() : player.posing))) {
       // from the knot to the upper hand; the lower hand is put on that line
-      const c = player.character, up = b.side > 0 ? 'R' : 'L', low = b.side > 0 ? 'L' : 'R';
+      const c = other ? other.character : player.character, up = b.side > 0 ? 'R' : 'L', low = b.side > 0 ? 'L' : 'R';
       c.hand(up, B); D.subVectors(B, b.pull.position);
       const far = D.length(); D.multiplyScalar(1 / far);
       A.copy(DOWN).applyQuaternion(b.pull.quaternion).lerp(D, w).normalize();
       b.pull.quaternion.setFromUnitVectors(DOWN, A);
-      c.reach(up, T.copy(b.pull.position).addScaledVector(A, far), { weight: w });
-      c.reach(low, T.copy(b.pull.position).addScaledVector(A, far + 0.112), { weight: w });
+      if (!other) {           // (an islander is posed after this: the rope goes to where the clip has their hands)
+        c.reach(up, T.copy(b.pull.position).addScaledVector(A, far), { weight: w });
+        c.reach(low, T.copy(b.pull.position).addScaledVector(A, far + 0.112), { weight: w });
+      }
       // where the rope goes on from when it is let go
       const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw), ax = A.x * cos - A.z * sin, az = A.x * sin + A.z * cos;
       K.set(Math.asin(THREE.MathUtils.clamp(ax, -1, 1)), Math.asin(THREE.MathUtils.clamp(az, -1, 1)), 0);
       b.slantSpeed.set(THREE.MathUtils.clamp((K.x - b.slant.x) / Math.max(dt, 1e-3), -2, 2), 0); b.slant.set(K.x, K.y);
     }
-    if (b.t > BELL.length || (b.t >= 0 && !held && b.t < BELL.strike)) b.t = -1;
+    if (b.t > BELL.length || (b.t >= 0 && !held && b.t < BELL.strike)) { b.t = -1; b.by = null; }
   }
 
   /** Put the log, its ropes and the pull rope where they belong. */

@@ -197,7 +197,7 @@ def bank(emit):
             M = rot_y(rng.uniform(-0.03, 0.03))
             col = mix(shade(STRAW, 1.08), STRAW2, rng.uniform(0.0, 0.35))
             box(solid, c, (half, 0.335, 0.37), col, M=M, top_col=shade(col, 1.08), ch=0.05)
-            for t in range(int(half * 74)):      # stalks standing out of the front and the top
+            for t in range(int(half * 40)):      # stalks standing out of the front and the top
                 px, top = rng.uniform(-half, half) * 0.96, rng.random() < 0.3
                 p = c + M @ (v3(px, 0.33, rng.uniform(-0.3, 0.36)) if top else v3(px, rng.uniform(-0.31, 0.31), 0.365))
                 d = norm(v3(rng.uniform(-0.8, 0.8), rng.uniform(0.1, 0.7) if top else rng.uniform(-0.7, 0.3), 0.1 if top else rng.uniform(0.1, 0.5)))
@@ -271,11 +271,11 @@ def thatched(mb, solid, a, b, hx):
             q0 = p0 + v3(x, 0, 0) - d * rng.uniform(0, 0.07) + n * rng.uniform(0.06, 0.085)
             q1 = p0 + v3(x + rng.uniform(-0.02, 0.02), 0, 0) + d * 0.5 + n * 0.035
             c = shade(mix((1.0, 1.0, 1.0), (0.78, 0.74, 0.62), rng.random()), rng.uniform(0.85, 1.05))
-            tube(mb, [q0, (q0 + q1) / 2 + n * 0.012, q1], [0.056, 0.058, 0.04], 6, [shade(c, 0.72), c, shade(c, 0.95)], [(0, 0)] * 3, squash=[(1.5, 0.8)] * 3)
-            if r == 0 or k % 3 == 0:
+            tube(mb, [q0, (q0 + q1) / 2 + n * 0.012, q1], [0.058, 0.06, 0.042], 5, [shade(c, 0.72), c, shade(c, 0.95)], [(0, 0)] * 3, squash=[(1.5, 0.8)] * 3)
+            if r == 0 or k % 5 == 0:
                 for q in range(3):
                     s = q0 + v3(rng.uniform(-0.07, 0.07), 0, 0)
-                    cylinder(mb, s, s - d * rng.uniform(0.08, 0.18) - UP * 0.03, 0.007, 0.003, 4, c, cap=False)
+                    cylinder(mb, s, s - d * rng.uniform(0.08, 0.18) - UP * 0.03, 0.007, 0.003, 3, c, cap=False)
     cane(solid, [b + v3(-hx - 0.1, 0.05, 0), b + v3(hx + 0.1, 0.05, 0)], 0.045, HONEY, 9, 0.5)
 
 
