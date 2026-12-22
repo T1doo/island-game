@@ -25,11 +25,11 @@ G.uSunDir.value.copy(sun.position).normalize(); glowLevel.value = night ? 2.4 : 
 const tl = new THREE.TextureLoader();
 const tex = {};
 const load = (n, f, srgb) => tl.loadAsync('/textures/' + f).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; tex[n] = t; });
-await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
+await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play');
+for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore');
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
 const gap = +(q.get('gap') || 0.8);

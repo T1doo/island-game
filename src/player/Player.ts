@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
-import { Character, type Anim } from './Character';
+import { Character, CUES, type Anim } from './Character';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -16,6 +16,8 @@ const BODY = [-0.42, 0.12, 0.42, 0.12, -0.5, 0.35, 0.5, 0.35, 0, 0.55, 0, 0.78, 
 /** Terrain steeper than this (see World.steepAt) cannot be walked, only climbed. About 44 degrees. */
 export const STEEP_ENTER = 0.72, STEEP_EXIT = 0.78;
 const TREE_CLIMB = 1.6;
+/** How far the body hangs from the front of a ladder: the hands and the balls of the feet of the climbing pose come this far forwards. */
+const LADDER = 0.27;
 
 export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | 'zip' | 'fly';
 const ZIP_SPEED = 24, FLY = 14, FLY_FAST = 32;
@@ -87,6 +89,18 @@ export class Player {
   treeH = 0;
   private treeAng = 0;
   private treeDir = 0;
+  /** How far the ladder in hand leans, as an angle: the climber leans with it. */
+  private ladderLean(t: Climbable): number {
+    if (t.fixed === undefined) return 0;
+    const h = Math.min(this.treeH, t.top - 0.8);
+    t.trunkAt(h, this.tmp);
+    const x = this.tmp.x, z = this.tmp.z;
+    t.trunkAt(h + 1, this.tmp);
+    const lean = Math.atan(-(this.tmp.x - x) * Math.cos(this.treeAng) - (this.tmp.z - z) * Math.sin(this.treeAng));
+    return THREE.MathUtils.clamp(lean, -0.2, 0.8);
+  }
+  /** Climbing over the edge at the top of a ladder: up past the edge first, then in over it (`t` runs 0 to 1, backwards on the way down). */
+  private over: { t: number; dir: 1 | -1; x: number; y: number; z: number } | null = null;
   private poseAnim: Anim = 'sit';
   private poseTime = 0;
   private poseDuration = 0;
@@ -109,8 +123,14 @@ export class Player {
   private tmp = new THREE.Vector3();
   /** True while the paraglider is open (only in the air). */
   gliding = false;
+  /** Seconds since the paraglider was opened. */
+  glideTime = 0;
+  /** What the pilot of the paraglider is doing with the toggles: x right (+) or left (-), y speed (+) or brake (-). */
+  readonly steer = new THREE.Vector2();
   /** Multiplies climbing speed on rock and trunks (climbing gloves). */
   climbBoost = 1;
+  /** The same for good holds under the hands (a bolted line on the climbing cliff). */
+  holdBoost = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
   onZipEnd: (arrived: boolean) => void = () => {};
   private zipTo = new THREE.Vector3();
@@ -166,6 +186,11 @@ export class Player {
     this.startPose('chair', { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back, y: top - 0.285 * h, yaw });
   }
 
+  /** Change the pose that is being held without leaving it (casting while fishing, eating at a table). */
+  poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0) this.poseAnim = anim; }
+  /** The pose being held, or null. */
+  get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
+
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
   get busy(): boolean { return this.gestureTime > 0; }
@@ -176,7 +201,15 @@ export class Player {
     this.treeAng = tree.fixed ?? Math.atan2(this.pos.z - this.tmp.z, this.pos.x - this.tmp.x);
     this.treeH = THREE.MathUtils.clamp(this.pos.y - tree.baseY, 0.15, tree.top);
     this.vel.set(0, 0, 0);
-    this.state = 'tree';
+    this.state = 'tree'; this.over = null;
+  }
+
+  /** From the landing back on to the ladder that leads up to it: over the edge and down, facing the rungs. */
+  startClimbDown(tree: Climbable): void {
+    if (!tree.exit || tree.fixed === undefined) { this.startClimb(tree); return; }
+    const { x, y, z } = this.pos;
+    this.startClimb(tree);
+    this.treeH = tree.top; this.over = { t: 1, dir: -1, x, y, z };
   }
 
   /** Be pulled in a straight line to a point (the rope gun's anchor). Ends by arriving or by letting go with the jump key. */
@@ -209,10 +242,41 @@ export class Player {
     return moving && nl > 0.05 && (this.move.x * this.normal.x + this.move.z * this.normal.z) / nl > 0.35;
   }
 
+  /** Where the keys point, as a ground velocity at walking pace (zero when none is held): what the player wants, blocked or not. */
+  get wish(): { x: number; z: number } { return { x: this.move.x * WALK, z: this.move.z * WALK }; }
+
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
   /** True when the player's feet are as high as the tree allows. */
   get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.tree.top - 0.12; }
+
+  /**
+   * Move along the ground plane with the present velocity, keeping out of everything solid. Fast moves are cut into
+   * short steps so that no wall is jumped over at a low frame rate, and afterwards the velocity is what was really
+   * covered: whoever walks into a wall comes to a stand there instead of striding on the spot with the legs in it.
+   */
+  private glide(dt: number, climbing: boolean): number {
+    const p = this.pos, w = this.world, sx = p.x, sz = p.z, dist = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(dist / 0.12));
+    let rockTop = -Infinity;
+    for (let k = 0; k < n; k++) {
+      const px = p.x, pz = p.z;
+      p.x += this.vel.x * dt / n; p.z += this.vel.z * dt / n;
+      w.resolveColliders(p, RADIUS);
+      rockTop = Math.max(rockTop, w.resolveSolids(p, RADIUS, p.y, px, pz, climbing));
+    }
+    if (this.state === 'ground' && dist > 1e-5) {
+      const got = ((p.x - sx) * this.vel.x + (p.z - sz) * this.vel.z) / (dist * dist / dt);      // share of the way made good
+      if (got < 0.9) { this.vel.x = (p.x - sx) / dt; this.vel.z = (p.z - sz) / dt; const l = Math.hypot(this.vel.x, this.vel.z), top = dist / dt; if (l > top) { this.vel.x *= top / l; this.vel.z *= top / l; } }
+    }
+    return rockTop;
+  }
+
+  /** On the way up in the air: stop under whatever is overhead instead of putting the head through it. */
+  private bump(rise: number): void {
+    if (rise <= 0) return;
+    const p = this.pos, tall = this.character.height + 0.05, low = this.world.ceilingAt(p.x, p.z, RADIUS * 0.8, p.y - rise);
+    if (p.y + tall > low) { p.y = Math.max(p.y - rise, low - tall); this.vel.y = Math.min(0, this.vel.y); }
+  }
 
   update(dt: number, input: Input, camYaw: number, time: number): void {
     const w = this.world, p = this.pos;
@@ -259,6 +323,8 @@ export class Player {
     this.sliding = false;
 
     if (this.state !== 'air') this.gliding = false;
+    if (!this.gliding) this.glideTime = 0;
+    this.steer.set(this.gliding ? ix : 0, this.gliding ? iz : 0);
     if (this.state !== 'pose') this.poseLock = false;
     if (this.state === 'zip') {
       // reeled in along the rope: straight at the anchor, a little above the ground on the way
@@ -295,6 +361,7 @@ export class Player {
       this.vel.y += (rise * (sprint ? 15 : 9) - this.vel.y) * (1 - Math.exp(-dt * 4));
       const prevX = p.x, prevZ = p.z;
       p.addScaledVector(this.vel, dt);
+      this.bump(this.vel.y * dt);
       if (p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
@@ -334,8 +401,22 @@ export class Player {
         tiltX = Math.atan2(n.x * sy + n.z * cy, n.y) * this.poseAlign;
         tiltZ = -Math.atan2(n.x * cy - n.z * sy, n.y) * this.poseAlign;
       }
+    } else if (this.state === 'tree' && this.tree && this.over) {
+      const t = this.tree, o = this.over, r = t.trunkAt(t.top, this.tmp);
+      const lx = this.tmp.x + Math.cos(this.treeAng) * (r + LADDER), lz = this.tmp.z + Math.sin(this.treeAng) * (r + LADDER), ly = t.baseY + t.top;
+      const far = Math.hypot(o.x - lx, o.z - lz) + Math.abs(o.y - ly);
+      o.t = THREE.MathUtils.clamp(o.t + o.dir * dt * 2.1 / Math.max(far, 0.5), 0, 1);
+      const up = THREE.MathUtils.smoothstep(o.t, 0, 0.45), into = THREE.MathUtils.smoothstep(o.t, 0.25, 1);
+      p.set(lx + (o.x - lx) * into, ly + (o.y - ly) * up, lz + (o.z - lz) * into);
+      const face = Math.atan2(-Math.cos(this.treeAng), -Math.sin(this.treeAng));      // towards the rungs, both ways
+      this.yaw += Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)) * (1 - Math.exp(-dt * 14));
+      this.anim = o.t < 0.4 ? 'climb' : 'walk'; animSpeed = o.t < 0.4 ? o.dir : 2 * o.dir;
+      this.speed = 0;
+      if (o.dir > 0 && o.t >= 1) { this.over = null; this.state = 'ground'; this.tree = null; this.vel.set(0, 0, 0); }
+      else if (o.dir < 0 && o.t <= 0) this.over = null;
     } else if (this.state === 'tree' && this.tree) {
       const t = this.tree;
+      wantLean = this.ladderLean(t);
       if (lunging) iz = 1;
       this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, t.top);
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
@@ -348,7 +429,8 @@ export class Player {
         r = t.trunkAt(this.treeH + 0.75, this.tmp);
       }
       const cx = this.tmp.x, cz = this.tmp.z;
-      p.set(cx + Math.cos(this.treeAng) * (r + 0.2), t.baseY + this.treeH, cz + Math.sin(this.treeAng) * (r + 0.2));
+      const off = r + (t.fixed === undefined ? 0.2 : LADDER);
+      p.set(cx + Math.cos(this.treeAng) * off, t.baseY + this.treeH, cz + Math.sin(this.treeAng) * off);
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
       animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
@@ -359,9 +441,7 @@ export class Player {
         this.state = 'air'; this.airTime = 0; this.tree = null; this.noGrab = 0.5;
       } else if (iz < 0 && this.treeH <= 0.11) { this.state = 'ground'; this.tree = null; }
       else if (iz > 0 && t.exit && this.treeH >= t.top - 0.01) {       // step off the ladder onto the landing
-        p.set(t.exit.x, t.exit.y, t.exit.z);
-        this.yaw = Math.atan2(-Math.cos(this.treeAng), -Math.sin(this.treeAng));
-        this.state = 'ground'; this.tree = null;
+        this.over = { t: 0, dir: 1, x: t.exit.x, y: this.world.groundAt(t.exit.x, t.exit.z, t.exit.y + 0.4), z: t.exit.z };
       }
     } else {
       const water = w.waterAt(p.x, p.z, time);
@@ -403,7 +483,7 @@ export class Player {
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
         const rise = moving ? w.climbAt(p.x + this.move.x * 0.3, p.z + this.move.z * 0.3) - p.y : 0;
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
-        maxSpeed = CLIMB * this.climbBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
+        maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
         maxSpeed = sprint ? SPRINT : WALK;
         const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
@@ -440,11 +520,11 @@ export class Player {
 
       // ---- integrate horizontally, collide, stay in the world
       const prevX = p.x, prevZ = p.z;
-      p.x += this.vel.x * dt; p.z += this.vel.z * dt;
       const climbing = this.state === 'wall';
       let rockTop = -Infinity;
       // trunks have no top as far as collision goes: ignore them high in the air
-      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); rockTop = w.resolveSolids(p, RADIUS, p.y, prevX, prevZ, climbing); }
+      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) rockTop = this.glide(dt, climbing);
+      else { p.x += this.vel.x * dt; p.z += this.vel.z * dt; }
       this.held = false;
       if (climbing) {
         // rock ahead that stands too high to step on: stay put and go up its side until the top is within reach
@@ -519,6 +599,7 @@ export class Player {
         if (this.gliding) this.vel.y += ((iz > 0.3 ? -5.2 : iz < -0.3 ? -1.15 : -1.9) - this.vel.y) * (1 - Math.exp(-dt * 3));
         else this.vel.y -= GRAVITY * dt;
         p.y += this.vel.y * dt;
+        this.bump(this.vel.y * dt);
         this.airTime += dt;
         if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
       }
@@ -554,6 +635,7 @@ export class Player {
         wantOffset = 0.2 + Math.min(0.6, poke);
         this.out.set(-fx3 * cl, sl, -fz3 * cl);
         this.anim = lunging && this.character.duration('lunge') > 0 ? 'lunge' : 'wall';      // the push up the face has its own movement
+        if (this.gestureTime > 0) this.anim = this.gestureAnim;       // both hands busy: driving a piton
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
@@ -563,7 +645,11 @@ export class Player {
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }
-        else if (this.state === 'air' && this.gliding) this.anim = 'glide';
+        else if (this.state === 'air' && this.gliding) {
+          this.glideTime += dt;
+          const drop = p.y - ground;
+          this.anim = this.glideTime < CUES.glideOpen.length ? 'glideOpen' : drop < 5 && water2 < ground ? 'glideLand' : iz > 0.3 ? 'glideDive' : iz < -0.3 ? 'glideBrake' : 'glide';
+        }
         else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
