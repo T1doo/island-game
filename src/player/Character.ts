@@ -323,6 +323,14 @@ export class Character {
     hand.updateWorldMatrix(false, true);
   }
 
+  /** Where an ankle is now, in world space. */
+  ankle(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 {
+    const foot = this.avatar?.bones.get('foot_' + side.toLowerCase());
+    if (!foot) return this.root.getWorldPosition(out);
+    foot.updateWorldMatrix(true, false);
+    return foot.getWorldPosition(out);
+  }
+
   /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces. Call after `update`. */
   reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe: THREE.Vector3, up: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
     const a = this.avatar, b = a?.bones, s = side.toLowerCase();

@@ -6,6 +6,7 @@ import { bar, TUNES } from './tunes';
 import { Flock, local, pose, type BeachToy, type Near } from './kit';
 
 const M = new THREE.Matrix4(), H = new THREE.Matrix4(), L = new THREE.Matrix4(), T = new THREE.Vector3();
+const FL = new THREE.Vector3(), FR = new THREE.Vector3(), KNEE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** Cool boxes: the lid goes up, a hand goes in, and out comes something cold. */
 export class Coolers implements BeachToy {
@@ -53,9 +54,15 @@ export class Coolers implements BeachToy {
     if (this.t > 0.55 && this.t - dt <= 0.55) { this.ctx.synth.clack(s.x, s.y + 0.3, s.z, 1.7, 0.6); this.ctx.synth.clack(s.x, s.y + 0.3, s.z, 2.1, 0.4); }      // ice
     if (this.t < 1.1 && pl.busy) {      // a hand goes in among the bottles
       const deep = smooth(0.25, 0.55, this.t) * (1 - smooth(0.75, 1.05, this.t));
-      const w = smooth(0.05, 0.4, this.t) * (1 - smooth(0.75, 1.05, this.t)), root = pl.character.root;
+      const w = smooth(0.05, 0.4, this.t) * (1 - smooth(0.75, 1.05, this.t)), who = pl.character, root = who.root;
+      // down on bent knees: the body leans and the hips go back, while the feet stay where they stand
+      const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
+      who.ankle('L', FL); who.ankle('R', FR);
       root.rotation.x = 0.8 * w;
-      root.position.x -= Math.sin(pl.yaw) * 0.42 * w; root.position.z -= Math.cos(pl.yaw) * 0.42 * w;      // the hips go back as the head goes down
+      root.position.x -= fx * 0.7 * w; root.position.z -= fz * 0.7 * w;
+      root.updateMatrixWorld(true);
+      who.reachFoot('L', FL, T.set(fx + fz * 0.2, 0, fz - fx * 0.2), UP, w, KNEE.set(fx, 0.2, fz));
+      who.reachFoot('R', FR, T.set(fx - fz * 0.2, 0, fz + fx * 0.2), UP, w, KNEE);
       pl.character.reach('R', T.set(s.x, s.y + 0.6 - 0.24 * deep, s.z), { weight: w });
       pl.character.reach('L', T.set(s.x + Math.cos(pl.yaw) * 0.24, s.y + 0.5, s.z - Math.sin(pl.yaw) * 0.24), { palm: true, weight: w * 0.9 });
     }
@@ -65,7 +72,7 @@ export class Coolers implements BeachToy {
   }
 }
 
-const DROPS = 84;
+const DROPS = 130;
 
 /** The showers by the huts: pull the chain, stand under the rose, wash off the salt. */
 export class Showers implements BeachToy {
@@ -107,11 +114,15 @@ export class Showers implements BeachToy {
     if (beneath) { this.under += dt; if (this.under > 3 && this.under - dt <= 3) this.ctx.notify('海盐和沙子都冲干净了，真舒服'); }
     const thin = Math.min(1, this.left / 0.8);          // the last drops when the water is turned off
     for (let i = 0; i < DROPS; i++) {
-      const a = i * 2.39996, r = 0.115 * Math.sqrt((i + 0.5) / DROPS), t = ((time * 1.75 + i * 0.6180) % 1) * 0.62;
+      const a = i * 4.7430, r = 0.14 * Math.sqrt((i + 0.5) / DROPS), t = ((time * 1.75 + i * 0.5698) % 1) * 0.62;
       const fall = 1.1 * t + 4.9 * t * t, y = s.y + 2.17 - fall, wide = 1 + t * 1.3;
-      const x = rx + Math.cos(a) * r * wide, z = rz + Math.sin(a) * r * wide;
-      // what lands on somebody runs off their head and shoulders
-      const show = i / DROPS < thin && y > s.y + 0.05 && !(beneath && y < p.y + 1.55 && Math.hypot(x - p.x, z - p.z) < 0.16);
+      let x = rx + Math.cos(a) * r * wide, z = rz + Math.sin(a) * r * wide;
+      const under = p.y + 1.72 - y;
+      if (beneath && under > 0) {      // what lands on somebody bounces off their head and shoulders and falls round them
+        const out = 0.1 + 0.3 * Math.sqrt(Math.min(1, under / 0.5)) + 0.06 * Math.sin(i * 5.1);
+        x = p.x + Math.cos(a) * out; z = p.z + Math.sin(a) * out;
+      }
+      const show = i / DROPS < thin && y > s.y + 0.05;
       if (show) pose(M, x, y, z, 0, 0, 0, 1.8, 1.4 + t * 2.8, 1.8); else M.makeScale(0, 0, 0);
       for (const m of this.drops) m.setMatrixAt(i, M);
     }
