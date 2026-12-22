@@ -1,3 +1,5 @@
+import { NEW_YEAR } from '../game/festival';
+
 /**
  * The weather, and what is special about the night. One object, `game.weather`, decides; everything else (sky, sea, rain,
  * sound, islanders, animals) only reads it. No drawing here.
@@ -118,6 +120,7 @@ export class Weather {
   settle(): void { Object.assign(this.air, AIR[this.kind]); this.wet = this.air.rain > 0 ? 1 : this.wet; }
 
   private planned(hour: number): WeatherKind {
+    if (NEW_YEAR.on && (hour > 17 || hour < 2)) return 'clear';       // everybody is on the beach, waiting for the fireworks
     const perHour = this.dayMinutes > 0 ? this.dayMinutes / 24 : 1;
     let kind: WeatherKind = 'clear';
     for (const s of this.plan.spells) {
