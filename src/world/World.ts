@@ -243,7 +243,7 @@ export class World {
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
     const ground = this.terrainAt(x, z);      // the sea runs around and under rocks
     if (ground > 1.5) return -Infinity;
-    return seaHeight(x, z, time, this.waveAtten(x, z, ground)) + this.breakers(x, z, time);
+    return seaHeight(x, z, time, this.waveAtten(x, z, ground)) + (time === 0 ? 0 : this.breakers(x, z, time));      // time 0: asked how deep the still water is
   }
 
   /** Extra height of waves that are not part of the swell: the surf break puts its breakers here, and everything afloat rides them. */

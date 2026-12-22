@@ -62,6 +62,8 @@ const REWRITE: [RegExp, string][] = [
   [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下钻浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 前推加速 · 后拉减速 · 按住「蹲下」钻浪管 · 点「跳跃」，空中左右推转体'],
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
   [/A D 转体/g, '摇杆左右推转体'], [/A D 转向/g, '摇杆左右转向'], [/A D 是转弯/g, '摇杆左右是转弯'],
+  [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
+  [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
@@ -151,7 +153,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', paddle: '起乘', surf: '跳跃' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),

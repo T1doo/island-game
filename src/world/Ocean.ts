@@ -142,9 +142,22 @@ export class Ocean {
 
           if (under) {
             // seen from below: bright window overhead, dark total reflection at grazing angles
-            float up = max(dot(N, V), 0.0);
-            vec3 below = mix(uDeep * lightCol * 0.6, skyGradient(vec3(0.0, 1.0, 0.0)) * 0.9 + uSunColor * 0.08, smoothstep(0.55, 0.95, up));
-            col = below; alpha = 0.96;
+            // Seen from below. Straight up there is a round window onto the sky, bent by the waves, with the sun
+            // dancing in it; outside that window the surface is a mirror showing the water underneath.
+            float up = clamp(dot(N, V), 0.0, 1.0);
+            vec3 T = refract(-V, N, 1.333);
+            float through = step(0.001, dot(T, T));
+            T = through > 0.5 ? normalize(T) : vec3(0.0, 1.0, 0.0);
+            T.y = abs(T.y);
+            float window = smoothstep(0.62, 0.75, up) * through;
+            // (the sky through the window is far brighter than anything below: pale, almost white towards the sun)
+            vec3 sky = mix(skyGradient(T), vec3(0.66, 0.92, 1.0) * (0.2 + 0.95 * uDay), 0.6) * 1.25;
+            float sd = clamp(dot(T, uSunDisc), 0.0, 1.0);
+            sky += uSunColor * (pow(sd, 260.0) * 9.0 + pow(sd, 24.0) * 0.4 + pow(sd, 5.0) * 0.3) * smoothstep(-0.02, 0.08, uSunDisc.y);
+            vec3 mirror = uFogColor * (0.5 + 0.35 * up) + foamCol * foam * 0.25;
+            col = mix(mirror, sky, window);
+            col = applyFog(col, dist * 0.8);
+            alpha = 1.0;
           } else {
             col = applyFog(col, dist);
           }

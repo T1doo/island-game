@@ -41,6 +41,9 @@ N_PLANTS = len(OBJECTS)
 from scenery_play import build_play  # noqa: E402
 
 build_play(emit)
+from scenery_sights import build_sights  # noqa: E402
+
+build_sights(emit)
 PLAY = OBJECTS[N_PLANTS:]
 from scenery_surf import build_surf  # noqa: E402
 

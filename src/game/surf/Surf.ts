@@ -243,7 +243,12 @@ export class Surf {
 
   private mount(time: number): void {
     const pl = this.h.player, p = pl.pos;
-    if (!this.floats(p.x, p.z, time)) return;
+    const depth = this.h.world.seaAt(p.x, p.z, time) - this.h.world.terrainAt(p.x, p.z);
+    if (depth < 0.25) this.ashore = false;
+    // just stepped off: lie down again only when walking back out
+    if (this.ashore && !(pl.speed > 1 && Math.sin(pl.yaw) > 0.2)) return;
+    if (depth < 0.42 || !this.floats(p.x, p.z, time)) return;
+    this.ashore = false;
     this.freeArm();
     this.pos.set(p.x, this.h.world.waterAt(p.x, p.z, time), p.z);
     this.yaw = pl.yaw; this.speed = Math.min(2, pl.speed); this.turn = 0; this.pitch = 0; this.roll = 0;
@@ -252,6 +257,8 @@ export class Surf {
     this.once('paddle', '往外海划到两个浮标旁边，等浪从背后来');
   }
 
+  /** stepped off on purpose: do not climb straight back on */
+  private ashore = false;
   private enter(m: Mode): void { this.mode = m; this.modeTime = 0; }
 
   private floats(x: number, z: number, time: number): boolean {
@@ -264,7 +271,7 @@ export class Surf {
     const pl = this.h.player, w = this.h.world, g = w.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
     const shallow = this.pos.y - g < 0.72;
     pl.endPose(this.pos.x, this.pos.z, shallow ? g : this.pos.y - 1.0);
-    if (shallow) this.enter('carry');
+    if (shallow) { this.enter('carry'); this.ashore = true; }
     else { this.drop(); this.h.notify('冲浪板漂回架子上了'); this.sound('splash_mid', 0.6); }
   }
 
@@ -565,7 +572,7 @@ export class Surf {
     const pl = this.h.player, w = this.h.world;
     pl.endPose(this.pos.x, this.pos.z, w.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6));
     pl.yaw = SHORE;
-    this.enter('carry');
+    this.enter('carry'); this.ashore = true;
     this.sound('splash_small', 0.5);
   }
 
