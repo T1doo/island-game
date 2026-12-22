@@ -1,6 +1,5 @@
 import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
-import { NEW_YEAR } from '../game/festival';
 import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
@@ -55,7 +54,7 @@ const EAVES: Record<string, { floor: number; lamps: [number, number, number, num
 };
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
-/** New Year's nights: the raft in the bay (origin on the waterline) and the table with the sparklers */
+/** The evening fireworks: the raft in the bay (origin on the waterline) and the table with the sparklers */
 export interface FeastSpot { raft: { x: number; y: number; z: number; yaw: number; scale: number }; table: { x: number; y: number; z: number } }
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
@@ -278,13 +277,13 @@ export class Landmarks {
     this.lamp(70.5, 201, -1.2);
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
-    if (NEW_YEAR.on) this.feast();
+    this.feast();
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
   }
 
-  /** New Year's nights: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
+  /** For the fireworks in the evening: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
   private feast(): void {
     const w = this.world, raft = { ...RAFT, y: 0, yaw: Math.atan2(12 - RAFT.x, 218 - RAFT.z), scale: 1.35 }, table = { x: 17.6, z: 214.9, y: w.terrainAt(17.6, 214.9) };
     const s = Math.sin(raft.yaw), c = Math.cos(raft.yaw), red: [number, number, number] = [1, 0.34, 0.16];

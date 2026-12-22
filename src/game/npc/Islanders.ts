@@ -11,6 +11,7 @@ import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
 import { holds } from './facts';
 import { COMMON, ORDERS, SERVED } from './common';
+import { CALL, GATHER, HOME, HOORAY, NIGHTLY, TONIGHT, bayDay, nightOf, type Night } from './bayNight';
 import { COUNT, FESTIVE, FROM, HAPPY, SOON, TO, WISHES, festiveDay } from './newYear';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
@@ -87,7 +88,8 @@ export class Islanders {
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
     this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
-    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512, host.newYear ? festiveDay(p.id, p.day) : null));
+    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
+    if (host.newYear) for (const n of this.all) n.plan(festiveDay(n.def.id, n.def.day) ?? n.def.day);
     this.order = [...this.all];
     for (const n of this.all) {
       this.group.add(n.character.root);
@@ -199,6 +201,7 @@ export class Islanders {
     this.nav.update(mobile ? 60 : 120);
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     f.pouring = this.host.weather.pouring;
+    this.evening(f.hour);
     for (const n of this.all) if (n.away) { n.hidden = true; n.distance = 1e9; } else { if (n.distance === 1e9) n.hidden = false; n.think(dt, f); }
     this.bump(player);
     this.react(player);
@@ -402,8 +405,9 @@ export class Islanders {
 
   /** A greeting that fits the hour. */
   greeting(n: Npc): string {
-    const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined;
+    const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined, night = this.tonight?.who.has(n.def.id) && Math.random() < 0.7 ? TONIGHT[n.def.id] : undefined;
     if (wish && (h < TO || h >= FROM)) return strip(h < TO ? wish.after : wish.before);
+    if (night && h > GATHER + 0.3 && h < HOME + 0.3 && !this.host.weather.pouring) return strip(h < 21 ? night.before : h > 21.7 ? night.after : HOORAY);
     const g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
     return strip(pick(now && !this.host.weather.pouring && Math.random() < 0.7 ? now : g.any));
   }
@@ -413,7 +417,7 @@ export class Islanders {
     if (Math.random() > 0.45) return false;
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
-    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : CHATTER) {
+    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : this.tonight?.on && h > 20 && h < HOME + 0.1 ? [...NIGHTLY.filter((x) => x.who.every((id) => this.tonight!.who.has(id))), ...CHATTER] : CHATTER) {
       if (!fits(what, h) || !holds(what.when)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
@@ -449,20 +453,40 @@ export class Islanders {
     for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }
 
-  // ---------------------------------------------------------------- New Year's nights (play/NewYear.ts keeps the time)
+  // ---------------------------------------------------------------- evenings on the beach (play/NightShow.ts keeps the time)
+  /** who comes to see the fireworks tonight; null on New Year's nights, when newYear.ts says it */
+  tonight: Night | null = null;
+  get day(): number { return this.host.weather.day; }
+  get raining(): boolean { return this.host.weather.rain > 0.1; }
+  private planned = ''; private was = -1;
+  /** Settles for every new day who goes to the beach in the evening. */
+  private evening(hour: number): void {
+    const w = this.host.weather, key = `${w.day} ${w.mode}`;
+    if (key !== this.planned && !this.host.newYear) {
+      this.planned = key;
+      const night = this.tonight = nightOf(w.day, w.mode === 'auto' && w.plan.spells.some((s) => (s.kind === 'storm' || s.kind === 'shower') && s.at > GATHER && s.at < HOME));
+      for (const n of this.all) n.plan(bayDay(n.def.id, n.def.day, night));
+    }
+    // the hour was set by hand: everybody is where they would be by then
+    const jump = Math.abs(hour - this.was);
+    if (this.was >= 0 && jump > 0.3 && jump < 23.7) for (const n of this.all) if (!n.def.post && !n.talking && !n.cue && !n.away) n.warp(hour);
+    this.was = hour;
+  }
   /** Those who have come to the beach and stand there. */
-  private crowd(): Npc[] { return this.all.filter((n) => WISHES[n.def.id] && n.mode === 'stay' && !n.hidden && !n.talking); }
-  /** `left`: 10 to 1, the seconds until midnight; 0: midnight; more than that: it will not be long. */
+  private crowd(): Npc[] { return this.all.filter((n) => (this.tonight ? this.tonight.who.has(n.def.id) : WISHES[n.def.id]) && Math.hypot(n.pos.x - 13, n.pos.z - 218) < 18 && n.mode === 'stay' && !n.hidden && !n.talking); }
+  /** `left`: 10 to 1, the seconds until the fireworks; 0: now; more than that: it will not be long. */
   count(left: number): void {
-    if (left > 10) { for (const [id, line] of Object.entries(SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
+    const night = this.tonight;
+    if (left > 10) { for (const [id, line] of Object.entries(night ? { [night.lead]: CALL } : SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
     this.endChat(); this.hush = left ? 3 : 14;
     const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
     if (left) {
-      const text = COUNT.lines[10 - left], who = this.byId(COUNT.who);
+      const text = COUNT.lines[10 - left], who = this.byId(night?.lead ?? COUNT.who);
       if (who && near.includes(who)) this.call(who, text, 0.85);
       for (const n of near) if (n !== who) this.say(n, text, 0.8);
     } else {
-      near.forEach((n, i) => { if (i < 3) this.call(n, HAPPY, 3); else this.say(n, HAPPY, 3); });
+      const text = night ? HOORAY : HAPPY;
+      near.forEach((n, i) => { if (i < 3) this.call(n, text, 3); else this.say(n, text, 3); });
       this.cheer();
     }
   }

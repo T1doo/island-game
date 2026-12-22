@@ -29,7 +29,7 @@ import { Lake } from './Lake';
 import { Instruments } from './Instruments';
 import { PoolPlay } from './PoolPlay';
 import { Piano } from './Piano';
-import { NewYear } from './NewYear';
+import { NightShow } from './NightShow';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Peak } from './Peak';
@@ -64,8 +64,8 @@ export class Play {
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
-  /** New Year's nights, only there on those days (festival.ts) */
-  readonly newYear: NewYear | null;
+  /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
+  readonly show: NightShow | null;
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
   readonly gomoku: Gomoku;
@@ -126,14 +126,14 @@ export class Play {
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
     this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
-    this.newYear = spots.feast ? new NewYear(ctx, spots.feast, this.fireworks, host.touch) : null;
+    this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.peak) this.toys.push(this.peak);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
-    if (this.newYear) this.toys.unshift(this.newYear);
+    if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 

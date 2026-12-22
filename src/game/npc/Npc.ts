@@ -93,8 +93,8 @@ export class Npc {
   private held: readonly ThingId[] | null = null;
   readonly ready: Promise<void>;
 
-  constructor(readonly def: Person, private world: World, private nav: Nav, private spots: Map<string, Spot>, models: Models, skin: number, day: readonly Stop[] | null = null) {
-    this.day = day ?? def.day;
+  constructor(readonly def: Person, private world: World, private nav: Nav, private spots: Map<string, Spot>, models: Models, skin: number) {
+    this.day = def.day;
     this.persona = personaOf(def.id)!;
     this.character = new Character(def.look, skin);
     this.wardrobe = new Wardrobe(this.character, models, thingsOf(def));
@@ -166,8 +166,15 @@ export class Npc {
   holds(x: number, z: number): boolean { return this.spot.seat !== undefined && this.mode !== 'leave' && !this.hidden && Math.hypot(this.spot.x - x, this.spot.z - z) < 0.45 && Math.hypot(this.pos.x - x, this.pos.z - z) < 3; }
 
   // ---------------------------------------------------------------- the day
-  /** the stops of their day: their own, or on New Year's nights those of newYear.ts */
-  private readonly day: readonly Stop[];
+  /** the stops of their day: their own, or with an evening on the beach put in (bayNight.ts, newYear.ts) */
+  private day: readonly Stop[];
+  /** Another plan for the day. Whatever they are at in both, they go on with. */
+  plan(day: readonly Stop[]): void {
+    if (day === this.day) return;
+    const at = this.day[this.stop];
+    this.day = day;
+    if (at) this.stop = day.indexOf(at);        // -1: that is over, and they are where the new plan has them
+  }
   private stopAt(hour: number): number {
     const d = this.day;
     let k = d.length - 1;
@@ -394,7 +401,16 @@ export class Npc {
       const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
       // nobody is watching either end: just be there
       if (unseen && there > 120) { this.warp(f.hour); return; }
-      if (this.day[want].far) {
+      const { ways, far } = this.day[want];
+      if (ways && (unseen || this.hidden)) {
+        const way = ways.map(([x, z]) => new THREE.Vector3(x, this.world.terrainAt(x, z), z)).filter((p) => p.distanceTo(f.eye) > 18 && !f.sees(p, 3)).sort((a, b) => Math.hypot(a.x - to.x, a.z - to.z) - Math.hypot(b.x - to.x, b.z - to.z))[0];
+        if (!way) return;
+        this.pos.copy(this.nav.free(way.x, way.z, way.y) ?? way); this.approach.copy(this.pos);
+        this.hidden = false;
+        this.leaveFor(want);
+        return;
+      }
+      if (far) {
         if ((unseen || this.hidden) && (there > 60 || !f.sees(V.set(to.x, to.y ?? this.world.terrainAt(to.x, to.z), to.z), 3))) this.warp(f.hour);
         return;
       }
