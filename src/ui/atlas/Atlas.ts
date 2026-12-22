@@ -24,7 +24,7 @@ export interface AtlasOptions {
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 /** What the board in the bay names, the most wanted first: where names would touch, the later one is left out. */
 const BOARD_SITES = ['summit', 'market', 'ship', 'restaurant', 'cafe', 'football', 'hotel', 'cave', 'lighthouse', 'villa-V1', 'pool', 'forestLake', 'banyan', 'windmill', 'balloon', 'treeHouse', 'pier', 'climbing', 'meadow', 'watchtower',
-  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surfShack', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp', 'gateIsle', 'hornIsle', 'palmIsle'];
+  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surf', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp', 'gateIsle', 'hornIsle', 'palmIsle'];
 const BRUSH = `"AtlasBrush", ${KAI}`;
 /** Cave passages by storey: by the sea, the lake level, the main level, the high galleries, under the summit. */
 const CAVE_INK = ['#2c5f7a', '#3d5b6e', '#4a4038', '#7a5230', '#96652a'];
@@ -247,7 +247,7 @@ export class Atlas {
   private load(): void {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') as { seen?: string[]; goal?: string };
-      for (const id of d.seen ?? []) this.seen.add(id);
+      for (const id of d.seen ?? []) this.seen.add(id === 'surfShack' ? 'surf' : id);          // (the name of the first hut there)
       const g = d.goal ? this.sites.find((s) => s.id === d.goal) : null;
       if (g) this.goal = { id: g.id, name: g.name, x: g.x, z: g.z };
     } catch { /* no saved map yet */ }

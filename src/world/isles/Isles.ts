@@ -67,7 +67,6 @@ export class Isles {
     const part = S[fork], free = (T[0].z - part.z) * part.dx - (T[0].x - part.x) * part.dz > 0 ? -1 : 1, edge = (part.half - 0.46) * free;
     { const p = at(S, fork, edge, 0.95); side.lantern(p.x, part.y, p.z, facing(part)); }
     side.boulder(S, S[fork].dist + 3, S[main.bridge![0]].dist, 'B', '凌波');
-    side.boulder(T, 6, 42, 'A', '海天一色');
     // half-way up, on the level stretch in the valley: a bench with the bay in view
     for (let i = 24, done = false; i < fork - 8 && !done; i++) for (const sd of [1, -1]) {
       if (done || Math.abs(S[i + 1].y - S[i - 1].y) > 0.24) continue;

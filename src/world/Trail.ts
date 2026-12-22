@@ -183,7 +183,7 @@ export class Trail {
     dressing.solid('stoneRail', guard);
     this.railing(assets, dressing);
     for (const i of this.side.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
-    dressing.adopt(this.side.carving.mesh(), new THREE.Vector3(), 1, 1e9);
+    for (const m of this.side.carving.meshes(assets)) dressing.adopt(m, new THREE.Vector3(), 1, 1e9);
     const verts = near.reduce((n, i) => n + i.geometry.getAttribute('position').count, 0), tris = near.reduce((n, i) => n + i.geometry.index!.count / 3, 0);
     if (import.meta.env.DEV) console.info(`[trail] ${this.stretches.length} stretches, ${near.length} sections, ${verts} vertices, ${tris} triangles, ribbon ${far.tris}`);
   }

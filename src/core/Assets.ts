@@ -173,7 +173,7 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 33 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
+  const total = 35 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -192,7 +192,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true], ['art.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
-    ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false], ['stone_c.webp', true], ['stone_n.webp', false],
+    ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false], ['stone_c.webp', true], ['stone_n.webp', false], ['carved_c.webp', true], ['carved_n.webp', false], ['boards_c.webp', true], ['boards_n.webp', false], ['isles_c.webp', true], ['isles_n.webp', false],
   ];
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

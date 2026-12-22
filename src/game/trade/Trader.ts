@@ -77,7 +77,7 @@ export class Trader {
     SELLER.y = host.world.terrainAt(SELLER.x, SELLER.z);
   }
 
-  /** The models come after the start of the game, so that nobody waits for them. */
+  /** The models come beside the houses while the loading screen is up (main.ts); play can begin without them. */
   async load(base: string): Promise<void> {
     const { host } = this, props = new Map<string, PropPart[]>();
     registerParts(props, await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${base}models/junk.glb`), false);
