@@ -73,6 +73,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const TRIM: Record<LoopName, number> = {
   shore: 0.4, lap: 0.28, surf: 0.34, wind_trees: 0.34, wind_high: 0.2, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
   waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55, jet: 0.62,
+  car_idle: 1, car_run: 1, boat_idle: 1, boat_run: 1, heli: 1,      // levelled in src/game/vehicles/sound.ts
 };
 
 const STEP: Record<Surface, ShotName> = {
