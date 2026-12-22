@@ -108,28 +108,6 @@ export function signpost(x: number, y: number, z: number, dirs: { x: number; z: 
   return mergeGeometries(parts)!.translate(x, y, z);
 }
 
-/** One stalactite, base at y 0 and tip at y 1, about a unit in radius: flared at the root, ringed and fluted, a little bent. */
-export function dripstone(seed: number): THREE.BufferGeometry {
-  const sides = 9, rows = 8, pos: number[] = [], idx: number[] = [];
-  for (let j = 0; j < rows; j++) {
-    const t = (j / rows) ** 1.25;
-    const r = (1 - t) ** 0.8 * 0.66 + 0.5 * Math.exp(-t * 9) + 0.05 * Math.sin(t * 31 + seed);
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2, k = r * (1 + 0.15 * Math.sin(a * 3 + seed + t * 2) * (1 - t) + 0.07 * Math.sin(a * 5 - seed * 2));
-      pos.push(Math.cos(a) * k + 0.13 * Math.sin(t * 3.6 + seed) * t, t, Math.sin(a) * k + 0.11 * Math.sin(t * 2.9 + seed * 2) * t);
-    }
-  }
-  pos.push(0.13 * Math.sin(3.6 + seed), 1, 0.11 * Math.sin(2.9 + seed * 2));
-  for (let j = 0; j < rows; j++) for (let i = 0; i < sides; i++) {
-    const a = j * sides + i, b = j * sides + ((i + 1) % sides);
-    if (j === rows - 1) idx.push(a, rows * sides, b); else idx.push(a, a + sides, b, b, a + sides, b + sides);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 /** A six-sided prism with a point on it, from y 0 to 1, a unit in radius; facets stay sharp. `aH` runs from root to tip, `aE` across each facet from edge (-1) to edge (1). */
 function prism(h: number, r: number, point: number, lean: number): THREE.BufferGeometry[] {
   const ring = (y: number, k: number, x = 0): THREE.Vector3[] => Array.from({ length: 6 }, (_, i) => new THREE.Vector3(Math.cos(i * 1.0472) * r * k * (i % 2 ? 1 : 0.86) + x, y, Math.sin(i * 1.0472) * r * k));

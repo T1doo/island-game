@@ -31,6 +31,7 @@ export interface Solid {
   yaw?: number;
 }
 
+const NEAR = 1.5;           // metres: reach of the pieces added in play
 const CELL = 8;             // metres per cell of the look-up grid
 const K = 1.3;              // how softly passages run into each other
 const FAR = 6;              // returned where no passage is near
@@ -128,8 +129,17 @@ export class CaveField {
   }
 
   private readonly register: (s: Solid, index: number) => void;
+  /** What is added in play, by 4 m cubes: there are thousands of pieces, and only those close by matter. */
+  private readonly extra = new Map<number, Solid[]>();
+  private cube(x: number, y: number, z: number): number { return ((Math.floor(x / 4) + 512) * 1024 + Math.floor(z / 4) + 512) * 256 + Math.floor(y / 4) + 16; }
   /** Something more to bump into, added after the rock itself (crystals, posts, small stalagmites). */
-  addSolid(s: Solid): void { this.solids.push(s); this.register(s, this.solids.length - 1); }
+  addSolid(s: Solid): void {
+    const m = NEAR + s.r, e = s.to ?? [s.x, s.y + (s.kind === 'cone' ? s.h : 0), s.z];
+    for (let a = Math.floor((Math.min(s.x, e[0]) - m) / 4); a <= Math.floor((Math.max(s.x, e[0]) + m) / 4); a++) for (let b = Math.floor((Math.min(s.y, e[1]) - m) / 4); b <= Math.floor((Math.max(s.y, e[1]) + m) / 4); b++) for (let c = Math.floor((Math.min(s.z, e[2]) - m) / 4); c <= Math.floor((Math.max(s.z, e[2]) + m) / 4); c++) {
+      const k = this.cube(a * 4 + 2, b * 4 + 2, c * 4 + 2), list = this.extra.get(k);
+      if (list) list.push(s); else this.extra.set(k, [s]);
+    }
+  }
 
   /** Distance to the rock: negative in the air. Bounded by FAR away from the passages. */
   sdf(x: number, y: number, z: number): number {
@@ -191,6 +201,11 @@ export class CaveField {
       if (id < 0) continue;
       const ds = -solidSdf(this.solids[id], x, y, z);
       if (ds > d) d = ds;
+    }
+    if (d < 0 && this.extra.size) {
+      if (d < -NEAR) d = -NEAR;             // nothing that was added is nearer than that without being in this cube's list
+      const near = this.extra.get(this.cube(x, y, z));
+      if (near) for (let n = 0; n < near.length; n++) { const ds = -solidSdf(near[n], x, y, z); if (ds > d) d = ds; }
     }
     return d;
   }
