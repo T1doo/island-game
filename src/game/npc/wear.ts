@@ -53,6 +53,11 @@ export const THINGS = {
   palmFan: { model: 'palmFan', place: { on: 'fistR' }, small: true },
   brush: { model: 'brush', place: { on: 'fistR', turn: [Math.PI / 2 - 0.35, 0, 0] }, small: true },
   palette: { model: 'palette', place: { on: 'palmL' }, small: true },
+  /** marks for whoever jumps into the plunge pool */
+  score2: { model: 'score2', place: { on: 'fistR' }, small: true },
+  score8: { model: 'score8', place: { on: 'fistR' }, small: true },
+  score9: { model: 'score9', place: { on: 'fistR' }, small: true },
+  score10: { model: 'score10', place: { on: 'fistR' }, small: true },
   staff: { model: 'staff', place: { on: 'fistR' } },
   wateringCan: { model: 'wateringCan', place: { on: 'fistR', level: true } },
   netNeedle: { model: 'netNeedle', place: { on: 'fistR', turn: [Math.PI / 2, 0, 0] }, small: true },
@@ -285,6 +290,7 @@ export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; day: { do
     const act: Act = ACTS[s.do];
     for (const id of [...(act.keep ?? []), ...(act.carry ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });
   }
+  if (p.day.some((s) => s.do === 'watchPool')) for (const id of ['score2', 'score8', 'score9', 'score10'] as const) out.push({ id });
   if (p.day.some((s) => s.do === 'serve')) out.push({ id: 'trayFull' });
   return out;
 }

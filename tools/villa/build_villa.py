@@ -115,6 +115,7 @@ def main():
             print('note: baking at', size, '(the atlas was packed for', LM_SIZE, ')')
         place_items(v, built)
         bake.see_through()
+        bake.see_through(getattr(mod, 'SHADES', ()))        # lanterns closed all round
         for o in [objs['glass']] + [o for o, (g, meta) in zip(door_objs, v.doors) if meta.get('type') == 'slide']:
             if o:
                 o.hide_render = True
