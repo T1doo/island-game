@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, Landmarks } from '../../core/Assets';
 import { makeDepthMaterial, makePropMaterial } from '../../render/materials';
+import { SUMMIT_DECK } from '../../world/summitGround';
 import type { World } from '../../world/World';
 import { VILLAS, floorY, toWorld } from '../../villa/sites';
 import type { ItemId } from './defs';
@@ -135,8 +136,8 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
   { id: 'surf', place: '长浪滩的小吧台后', loot: [['piton', 6], ['coin', 30]],
     at: (_w, lm) => ({ x: lm.surf.x - 16.8, z: lm.surf.z - 11.6, yaw: Math.PI + 0.3 }) },
-  { id: 'summit', place: '望海峰的峰顶', loot: [['glider', 1], ['coin', 30]],
-    at: (w, lm) => { const [x, z] = settle(w, lm.summit.x + 5.5, lm.summit.z + 3.4, 2); return { x, z, yaw: facing(x, z, lm.summit.x - 20, lm.summit.z + 60) }; } },
+  { id: 'summit', place: '望海峰石台的角落', loot: [['glider', 1], ['coin', 30]],
+    at: (w) => onFloor(w, SUMMIT_DECK.x + 10.35, SUMMIT_DECK.z + 3.7, SUMMIT_DECK.y, -2.36) },
   { id: 'ledge', place: '半山腰的悬崖平台', loot: [['crown', 1], ['coin', 50]],
     at: (w) => { const [x, z] = settle(w, 10, -206, 6); return { x, z, yaw: downhill(w, x, z) }; } },
   // spots from the island plan (src/world/plan.ts): each one sits a few steps to the side of the landmark, clear of what is built there

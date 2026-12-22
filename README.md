@@ -31,6 +31,7 @@
 - **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
 - **滑翔伞**（`G`）：在空中打开，`W` 俯冲、`S` 拉起、`A` `D` 转向
 - **喷气背包**（`J`）：起飞和降落，`W A S D` 飞行，空格上升，`C` 下降，`Shift` 加速。一开局就背在身上，不用找
+- **提灯**（`L`）：天黑或者进洞时点亮，照亮脚下、草木、动物和人。走路时提在左手，要用两只手的时候挂到腰上，坐下就放在身边，划船时放在船头。也是一开局就有
 - **登山手套、脚蹼**：找到就自动生效，一个让攀爬更快，一个让游泳和潜水更快
 - **饰品、收藏品、老钱币**：船长帽、探险帽、王冠、羽毛头冠、墨镜、护目镜、海盗眼罩、花环和两条项链可以在“背包”里穿戴；怀表、航海日志、瓶中船等 9 件岛上收藏品摆在背包的架子上。宝箱里后来添的东西，会补发给已经打开过它的人
 
@@ -63,6 +64,15 @@
 - 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
 - 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；从外面看永远是完整的人（一个个活动里打开手册再关上）：`SIZE=320x180 node tools/shots/session.mjs tools/firstperson/head.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 - 头画不画由 `first.through()` 每帧决定一次，只看镜头是不是在眼睛的位置；新玩法要用自己的镜头时直接移动镜头就行，不用管头。
+
+## 手账和相机
+
+- **相机**：按 O，或者点手机右上角的相机按钮。WASD（手机用摇杆）走动，鼠标（手指）转向，滚轮（双指）变焦，点人就对焦到人。底下（手机在右边）是取景、滤镜、虚化、动作和自拍，按 F 或点大圆钮拍照，可以定时。镜头里的居民和伙伴会看过来。画幅有横、竖、方几种，照片长边 2160 像素（手机 1600）。
+- **手账**：手册里的“手账”页。去过的地方、认识的人、动物、鱼、海里和沙里的发现、宝箱、最好成绩各是一章；没见过的只有剪影。照片墙里点开一张可以写一句话、存到设备、做成明信片。山顶木框拍的照片也会贴进来。
+- 手账只读各系统自己的存档，从不改写；它自己只记每张邮票第一次出现的日子（`island.journal.v1`）。照片在 IndexedDB（`src/game/photo/Album.ts`），不占 localStorage。安卓应用里由外壳的 `Photos` 插件存进相册（`src/game/photo/save.ts`）。
+- 给手账加一章：`game.journal.add({ id, title, icon, say, stamps, marks })`，现有的七章都在 `src/ui/journal/sections.ts`。
+- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
+- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"`（旧存档、拍照、重开游戏）。
 
 ## 大船和小帆船
 
@@ -163,6 +173,7 @@
 | F 或鼠标左键 | 使用手里的道具 |
 | G | 空中打开或收起滑翔伞 |
 | J | 喷气背包起飞 / 降落 |
+| L | 点亮 / 收起提灯；在车船和直升机上是车灯 |
 | C | 游泳时下潜；飞行时下降 |
 | M | 大地图（再按一次或 Esc 关闭；点右上角的小地图也能打开） |
 | T | 加快时间 |
@@ -352,6 +363,7 @@ node tools/terrain/isles.mjs                  # 月牙湾外的三座岩石小�
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
+python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
@@ -410,6 +422,7 @@ node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
 ```
 HELD_SPP=8 python tools/held/build.py          # 造型 + 烘焙两张 2048 贴图 → /tmp/held（约 10 分钟；HELD_SIZE=512 HELD_SPP=1 是一分多钟的草稿）
 python tools/held/build.py finds                                # 后来的宝箱里的帽子、护目镜和项链 → finds.glb（约 8 分钟）；Blender 读不了压缩过的角色模型时，用 HELD_BODIES 指向未压缩的副本
+HELD_SIZE=1024 python tools/held/build.py lamp                  # 提灯 → lamp.glb（约 7 分钟）
 node tools/fauna/skins.mjs && python tools/held/build.py pals   # 小柴和小猫的项圈、喷气背包、游泳圈和海盗眼罩 → pals.glb
 python tools/held/build.py icons               # 背包图标
 node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
@@ -420,6 +433,8 @@ python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots
 不进游戏也能看布景模型：开着 `npm run dev` 运行 `node tools/shots/models.mjs <名字> "<模型名,模型名:颜色>"`（页面是 `/tools/shots/models.html`，参数说明在文件开头）。全岛的区域、路线和地点规划在 `src/world/plan.ts`。
 
 登顶步道（出生点 → 望海峰顶）由 `src/world/routePlan.ts` 按地形算出来：太陡的地方铺栈道和台阶，更陡的短崖架梯子，溪谷上是一座会晃的吊桥；`src/world/Route.ts` 把它建成模型和可以走的面（`World.addDeck`），并让沿路不长树（`World.keepClear`）。改了地形或路线后运行 `node --experimental-strip-types tools/route/check.mjs` 看结果。场景摆件用 `src/world/Dressing.ts` 的 `place()` 放置；沙滩集市、渔村、冲浪店、灯塔和山上的亭子、瞭望塔、石像、竹林等都写在 `src/world/Sites.ts` 里，位置按地形在运行时找平，不需要重新烘焙地形。
+
+峰顶望海峰：石台、铺石、栏杆、匾额对联和灯在 `src/world/Summit.ts`，可以做的事在 `src/game/play/Peak.ts`（挂同心锁、坐着等日出日落）和 `Lookout.ts`（留言簿、合影）；望海阁里有石桌五子棋，楼上有望远镜。
 
 不进游戏也能看角色：开着 `npm run dev` 打开 `/tools/characters/preview.html`，参数说明在文件开头。
 

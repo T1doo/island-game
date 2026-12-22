@@ -92,6 +92,8 @@ export class Character {
   /** Let the body do this by itself the next time it stands still (Moods). */
   urge(clip: string): void { this.wants = clip; }
   private wants = '';
+  /** Keep still in the middle of the movement, as for a photo. The face and what the wind moves go on. */
+  hold = false;
   /** In the middle of a stretch, a yawn or the like? */
   get stirring(): boolean { return !!this.animator?.stirring; }
   /** First person: the head is not drawn (its shadow is). */
@@ -193,11 +195,11 @@ export class Character {
     this.moved.length = 0;
     for (const g of this.grown) g.bone.position.copy(g.p);
     this.grown.length = 0;
-    this.animator.restless = !this.calm && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
+    this.animator.restless = !this.calm && !this.laden && !this.noHead && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.backwards = this.backwards; this.animator.style = this.style;
     if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
-    this.animator.update(dt, anim, speed, vy);
+    this.animator.update(this.hold ? 0 : dt, anim, speed, vy);
     this.pivot.position.x = this.pivot.position.z = 0;
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
@@ -213,6 +215,8 @@ export class Character {
   private mood: Mood = {};
   /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
   calm = false;
+  /** Set: carries something that is placed in the world and not attached to the hand (the lantern). No stretching either. */
+  laden = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
@@ -396,6 +400,22 @@ export class Character {
     rotateWorld(spine, Q.setFromAxisAngle(LEFT, -lean * share));
   }
 
+  /**
+   * Turn neck and head by this much on top of the frame's animation (radians: to the left, and up), after `update`. For
+   * somebody who looks at something in particular: a camera, say.
+   */
+  turnHead(yaw: number, pitch = 0): void {
+    const b = this.avatar?.bones, neck = b?.get('neck_01'), head = b?.get('Head');
+    if (!neck || !head) return;
+    const e = this.root.matrixWorld.elements;
+    for (const [bone, share] of [[neck, 0.4], [head, 0.6]] as const) {
+      this.touch(bone);
+      LEFT.set(e[0], e[1], e[2]).normalize();
+      rotateWorld(bone, Q.setFromAxisAngle(UP.set(0, 1, 0), yaw * share).multiply(BQ.setFromAxisAngle(LEFT, -pitch * share)));
+      bone.updateWorldMatrix(false, true);
+    }
+  }
+
   /** Where the lips are, in world space. Falls back to a point in front of the head while the model loads. */
   mouth(out: THREE.Vector3): THREE.Vector3 {
     const head = this.avatar?.bones.get('Head');
@@ -474,16 +494,6 @@ export class Character {
     hand.parent!.getWorldQuaternion(PQ);
     hand.quaternion.copy(PQ.invert()).multiply(FOOT);
     hand.updateWorldMatrix(false, true);
-  }
-
-  /** Turn the face to the left (radians), on top of this frame's animation. */
-  turnHead(angle: number): void {
-    for (const [name, k] of [['neck_01', 0.4], ['Head', 0.6]] as const) {
-      const bone = this.avatar?.bones.get(name);
-      if (!bone) continue;
-      bone.updateWorldMatrix(true, false); this.touch(bone);
-      rotateWorld(bone, Q.setFromAxisAngle(UP, angle * k)); bone.updateWorldMatrix(false, true);
-    }
   }
 
   /** Close a hand: 0 flat, 1 a fist, on top of this frame's animation. */

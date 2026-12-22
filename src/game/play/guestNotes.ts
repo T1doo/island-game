@@ -22,6 +22,7 @@ export const NOTES: Note[] = [
   { by: '阿贵', when: '收摊以后', text: '带了一条烤鱼上来当晚饭，被海鸥叼走一半。算是给它的过路费。', ink: BLACK, art: 'fish' },
   { by: '小棠', when: '大晴天', text: '试验结果：椰风冰饮背到山顶，冰还剩三分之一。结论：要爬快一点！', ink: GREEN },
   { by: '福叔', when: '餐厅休息日', text: '山上的风是咸的，带一点松脂香。回去试一道菜，就叫「二百零一米」。', ink: BLACK },
+  { by: '石头', when: '起雾的清早', text: '太阳在背后，云海在脚下。栏杆外面的云上站着一个人，头上戴着光圈。我挥手，他也挥手。下山没跟人说，说了也没人信。', ink: BLACK },
   { by: '阿岚', when: '下雨转晴', text: '彩虹的一头落在灯塔上，另一头落在我们餐厅的屋顶。记下来，免得以后有人不信。', ink: VIOLET, art: 'star' },
   { by: '小鱼儿', when: '今天！！', text: '有人和我一起看见了！不是礁石！！它的尾巴比我们家的门还大！', ink: RED, art: 'fish', once: 'whaleTold' },
   { by: '大刘', when: '补一句', text: '更正：那不是礁石。望远镜已经擦了三遍，傍晚要看海的可以来借。', ink: BLACK, once: 'whaleTold' },

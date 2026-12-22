@@ -46,7 +46,7 @@ export class Arrival {
     if (this.t < 0) return;
     if (wait) { if (this.t > 0) this.end(); return; }
     if (this.t === 0) for (const e of ['keydown', 'pointerdown', 'touchstart', 'wheel']) window.addEventListener(e, this.skip, { capture: true, passive: true });
-    this.t += Math.min(dt, 0.05);
+    this.t += THREE.MathUtils.clamp(dt, 0, 0.05);
     if (this.over && (this.over -= dt / 0.45) <= 0) { this.end(); return; }
     const u = this.t / SECONDS;
     if (u >= 1) { this.end(); return; }
