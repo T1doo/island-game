@@ -65,6 +65,15 @@
 - 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；从外面看永远是完整的人（一个个活动里打开手册再关上）：`SIZE=320x180 node tools/shots/session.mjs tools/firstperson/head.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 - 头画不画由 `first.through()` 每帧决定一次，只看镜头是不是在眼睛的位置；新玩法要用自己的镜头时直接移动镜头就行，不用管头。
 
+## 手账和相机
+
+- **相机**：按 O，或者点手机右上角的相机按钮。WASD（手机用摇杆）走动，鼠标（手指）转向，滚轮（双指）变焦，点人就对焦到人。底下（手机在右边）是取景、滤镜、虚化、动作和自拍，按 F 或点大圆钮拍照，可以定时。镜头里的居民和伙伴会看过来。画幅有横、竖、方几种，照片长边 2160 像素（手机 1600）。
+- **手账**：手册里的“手账”页。去过的地方、认识的人、动物、鱼、海里和沙里的发现、宝箱、最好成绩各是一章；没见过的只有剪影。照片墙里点开一张可以写一句话、存到设备、做成明信片。山顶木框拍的照片也会贴进来。
+- 手账只读各系统自己的存档，从不改写；它自己只记每张邮票第一次出现的日子（`island.journal.v1`）。照片在 IndexedDB（`src/game/photo/Album.ts`），不占 localStorage。安卓应用里由外壳的 `Photos` 插件存进相册（`src/game/photo/save.ts`）。
+- 给手账加一章：`game.journal.add({ id, title, icon, say, stamps, marks })`，现有的七章都在 `src/ui/journal/sections.ts`。
+- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
+- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"`（旧存档、拍照、重开游戏）。
+
 ## 大船和小帆船
 
 出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
