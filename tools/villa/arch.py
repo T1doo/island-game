@@ -567,6 +567,7 @@ class Villa:
                 return top if lean else min(top, u, L - u)
             base = [P(0, 0), P(L, 0), P(L, top), P(0, top)] if lean else [P(0, 0), P(L, 0), P(L - top, top), P(top, top)] if L - 2 * top > 0.02 else [P(0, 0), P(L, 0), P(L / 2, top)]
             T.poly(base, 'terracotta', normal=nrm)
+            T.poly([(p[0], p[1] - 0.004, p[2]) for p in base], 'bronze', normal=(-nrm[0], -nrm[1], -nrm[2]))     # casts the shadow, as in `slope`
             if lod:
                 self.lod.poly([(p[0], p[1] + 0.06, p[2]) for p in base], CLAY, normal=nrm)
             n = max(1, round(L / 0.27))
@@ -688,6 +689,8 @@ class Villa:
             return []
         self.shell.poly([P(u, r) for u, r in shape], under, lm=lm, normal=tuple(-n), rot=bool(abs(into[0]) < 0.5))
         self.lod.poly([P(u, r, thick) for u, r in shape], mat, normal=tuple(n))
+        # shadows are drawn from faces turned away from the sun: one high up in the roof keeps the sun off the rafters
+        self.trim.poly([P(u, r, thick - 0.01) for u, r in shape], 'bronze', normal=tuple(-n))
         top = max(r for _, r in shape)
         m = max(1, round(top * k / course))
         t = MATS[mat].get('tile', 1.0)
