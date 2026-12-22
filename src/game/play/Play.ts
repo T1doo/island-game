@@ -26,6 +26,7 @@ import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
 import { Instruments } from './Instruments';
+import { PoolPlay } from './PoolPlay';
 import { Piano } from './Piano';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
@@ -58,7 +59,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
@@ -107,6 +108,7 @@ export class Play {
     this.wishes = new Wishes(ctx);
     this.maze = new BambooMaze(ctx);
     this.archery = new Archery(ctx);
+    this.pool = new PoolPlay(ctx);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
     this.beach = new Beach(ctx, beaches);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
@@ -117,16 +119,16 @@ export class Play {
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
     this.piano = new Piano(ctx);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'slide', 'archery', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.lake.ride || this.archery.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {
