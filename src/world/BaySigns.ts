@@ -19,6 +19,10 @@ const HILL = 0xb8452f, SHORE = 0xd08a2a, SEA = 0x27788a, WOODS = 0x4b7a3c;
 interface Arm { to: string | [string, number, number]; paint: number; via?: [number, number]; note?: string }
 interface Post { x: number; z: number; arms: Arm[] }
 
+/** What a child has nailed under the arms of the second post, and where they dig (src/game/play/Diggings.ts). */
+const KID = { post: 1, yaw: 2.45, up: 1.2, tilt: -0.2 };
+export const DIG = { x: -9.2 + Math.cos(KID.yaw) * 1.16, z: 201.6 - Math.sin(KID.yaw) * 1.16, yaw: KID.yaw - 0.3 };
+
 const GATE_STATION = 5;
 const BOARD = { x: -20.4, z: 192.8, yaw: 0.2 };
 /** The blue street sign for pictures: whoever stands beside it has the sea behind them. */
@@ -40,7 +44,7 @@ const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", "PingFang 
 const BRUSH = `"AtlasBrush", ${KAI}`;
 const CREAM = '#fff3d6', GOLD = '#f3cf86';
 /** The picture with all the words, in pixels: two columns of arms, then the head of the board and both plaques of the gate. */
-const PIC = { w: 1024, h: 2048, row: 74, head: 1130, front: 1310, back: 1570, blue: 1813 };
+const PIC = { w: 1024, h: 2048, row: 74, kid: 860, head: 1130, front: 1310, back: 1570, blue: 1813 };
 
 export class BaySigns {
   /** what the players sees written: one mesh for the words, one for the chart */
@@ -68,6 +72,7 @@ export class BaySigns {
     w.keepClear(BOARD.x, BOARD.z, 2.6);
     w.keepClear(BOARD.x + Math.sin(BOARD.yaw) * 2, BOARD.z + Math.cos(BOARD.yaw) * 2, 2.4);
     for (const p of this.posts) w.keepClear(p.x, p.z, 1.3);
+    w.keepClear(DIG.x, DIG.z, 1.7);
     w.keepClear(BLUE_SIGN.x, BLUE_SIGN.z, 1.8);
     const lamp = (x: number, z: number, yaw: number, y: number, side: number, up: number, ahead: number, r: number, power: number, halo = 0.8) =>
       lamps.push({ x: x + Math.cos(yaw) * side + Math.sin(yaw) * ahead, y: y + up, z: z - Math.sin(yaw) * side + Math.cos(yaw) * ahead, r, color: [power, power * 0.7, power * 0.38], halo });
@@ -88,11 +93,11 @@ export class BaySigns {
     const w = this.world, g = this.gate, by = w.terrainAt(BOARD.x, BOARD.z);
     const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
     /** A panel of words: middle at (lx, ly, lz) of something that stands at (x, y, z) turned by yaw; `flip` looks backwards. */
-    const panel = (x: number, y: number, z: number, yaw: number, lx: number, ly: number, lz: number, pw: number, ph: number, [u, v, uw, vh]: number[], flip = false) => {
+    const panel = (x: number, y: number, z: number, yaw: number, lx: number, ly: number, lz: number, pw: number, ph: number, [u, v, uw, vh]: number[], flip = false, tilt = 0) => {
       const c = Math.cos(yaw), s = Math.sin(yaw), n = pos.length / 3, f = flip ? -1 : 1;
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        const px = lx + a * f * pw / 2;
-        pos.push(x + px * c + lz * s, y + ly + b * ph / 2, z - px * s + lz * c);
+        const qx = lx + a * f * pw / 2, qy = ly + b * ph / 2, px = qx * Math.cos(tilt) - qy * Math.sin(tilt), py = qx * Math.sin(tilt) + qy * Math.cos(tilt);
+        pos.push(x + px * c + lz * s, y + py, z - px * s + lz * c);
         nor.push(s * f, 0, c * f);
         uv.push((u + (a + 1) / 2 * uw) / PIC.w, 1 - (v + (1 - b) / 2 * vh) / PIC.h);
       }
@@ -121,6 +126,9 @@ export class BaySigns {
         cell++;
       });
     }
+    const post = this.posts[KID.post], ky = w.terrainAt(post.x, post.z) + KID.up;
+    dressing.place('kidArm', post.x, post.z, KID.yaw, { y: ky, roll: KID.tilt, far: 120 });
+    for (const side of [1, -1]) panel(post.x, ky, post.z, KID.yaw, 0.475, 0, side * 0.0155, 0.66, 0.172, [0, PIC.kid, 760, 198], side < 0, KID.tilt);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -163,6 +171,15 @@ export class BaySigns {
       line(far, left + 494, mid + 3, 34, KAI, CREAM, small, 'right');
       cell++;
     }
+    // every letter by a hand that has not written many yet
+    const wax = ['#c8372d', '#2b6f9e', '#d98a17', '#3f8446', '#8a4a94'];
+    [...'地球另一边'].forEach((c, i) => {
+      g.save(); g.translate(62 + i * 112, PIC.kid + 74 + [4, -9, 7, 2, -6][i]); g.rotate([-0.1, 0.07, -0.05, 0.12, -0.08][i]);
+      line(c, 0, 0, [112, 104, 120, 108, 114][i], KAI, wax[i], 200); g.restore();
+    });
+    g.strokeStyle = '#c8372d'; g.lineWidth = 15; g.lineCap = g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(668, PIC.kid + 14); g.quadraticCurveTo(656, PIC.kid + 70, 667, PIC.kid + 132); g.moveTo(630, PIC.kid + 92); g.lineTo(667, PIC.kid + 136); g.lineTo(708, PIC.kid + 86); g.stroke();
+    g.save(); g.translate(300, PIC.kid + 164); g.rotate(-0.015); line('12742 公里', 0, 0, 52, KAI, '#4a4038', 400); g.restore();
     line('月牙湾 · 海岛导览图', 512, PIC.head + 80, 100, BRUSH, GOLD, 960);
     line('望海峰登顶步道', 512, PIC.front + 92, 128, BRUSH, GOLD, 940);
     line('沿红色路标一直走 · 全程约 1 公里', 512, PIC.front + 200, 42, KAI, CREAM, 900);
