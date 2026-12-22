@@ -63,8 +63,9 @@ export class Interact {
     } else if (p.state === 'wall') {
       hint = '攀爬中 · W A S D 移动 · 空格 向上蹬，往下走时是跳下 · C 松手';
     } else if (p.state === 'pose') {
-      const sunny = hour > 6.5 && hour < 17.5 && BEACH.has(this.world.meta.zoneNames[this.world.zoneAt(pos.x, pos.z)]);
-      hint = p.anim === 'lie' || p.anim === 'lounge' ? (sunny ? '晒太阳中 · 按移动键起身' : '躺一会儿 · 按移动键起身') : p.anim === 'sit' ? '歇歇脚 · 按移动键起身' : '';
+      // under a roof nobody sunbathes, not even in a villa on the beach
+      const sunny = hour > 6.5 && hour < 17.5 && BEACH.has(this.world.meta.zoneNames[this.world.zoneAt(pos.x, pos.z)]) && this.world.ceilingAt(pos.x, pos.z, 0.1, pos.y) === Infinity;
+      hint = p.anim === 'lie' || p.anim === 'lounge' ? (sunny ? '晒太阳中 · 按移动键起身' : '躺一会儿 · 按移动键起身') : p.anim === 'sit' || (p.anim === 'chair' && !p.poseLock) ? '歇歇脚 · 按移动键起身' : '';
       const special = this.poseHint?.(p);
       if (special) hint = special;
     } else if (p.state === 'swim') {

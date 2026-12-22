@@ -129,7 +129,7 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
   { id: 'fall', place: '瀑布旁高处的山肩上', loot: [['gloves', 1], ['coin', 20]],
     at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x + f.dirX * 3.9 + f.dirZ * 17.9, f.z + f.dirZ * 3.9 - f.dirX * 17.9, 3); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
-  { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
+  { id: 'cave', place: '回声洞的洞口', loot: [['piton', 10], ['coin', 40]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['eyepatch', 1], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
