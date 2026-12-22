@@ -5,6 +5,7 @@ import { halved } from '../../core/phoneTextures';
 import { G } from '../../render/globals';
 import { joinShadows } from '../../render/joinShadows';
 import { mistOnly } from '../../render/mist';
+import { pass } from '../../render/passes';
 
 /**
  * Materials for the ship, the sailing dinghies, the jetty and the buoys (public/models/sail.glb). The part's kind picks
@@ -54,6 +55,8 @@ const LOOKS: Record<string, Look> = {
   floor: { rough: 0.42, gloss: 0.3, f0: 0.045, tex: 'deck', hue: 0.8 },
   cloth: { rough: 0.95, tex: 'linen', hue: 0.2, double: true },
   rope: { rough: 0.95 },
+  /** everything of a model at once, from so far away that wood, brass and rope are only colours (see Many) */
+  far: { rough: 0.6, gloss: 0.25, double: true },
 };
 
 /** Lantern light: brighter to the eye as the day goes (set by the ship every frame). */
@@ -148,6 +151,8 @@ export class SailMaterials {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec2 uv1;\nvarying vec2 vBake; varying vec3 vSailPos; varying vec2 vMetres;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = vec2(uv1.x, 1.0 - uv1.y); vSailPos = position; vMetres = uv;');
+      // the colour of its own that a copy has is only for the parts that are painted in it
+      if (kind === 'far') s.vertexShader = s.vertexShader.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, uv.x);'));
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${SKY_PARS}\nvarying vec2 vMetres;`)
         .replace('#include <map_fragment>', /* glsl */ `
@@ -196,7 +201,7 @@ export class SailMaterials {
             outgoingLight += env * fres * uGloss * seamGloss * mix(vec3(1.0), diffuseColor.rgb * 1.25, step(0.01, uMetal));
           }`);
     };
-    mat.customProgramCacheKey = () => 'sail';
+    mat.customProgramCacheKey = () => (kind === 'far' ? 'sail-far' : 'sail');
     return mat;
   }
 }
@@ -222,27 +227,68 @@ export function buildModel(props: Map<string, PropPart[]>, mats: SailMaterials, 
 /** Small parts whose shadow nobody would miss, when many things of a kind are drawn. */
 const FINE = new Set(['gilt', 'brass', 'glow', 'pane', 'rope', 'iron']);
 
-/** Several copies of one model of the pack drawn together, each with a place (and a hull colour) of its own. */
+/** All parts of a model in one geometry. `uv` says which points take the colour of the copy (1) and which have their own (0). */
+function inOnePiece(parts: PropPart[]): THREE.BufferGeometry | null {
+  return mergeGeometries(parts.map((p) => {
+    const from = p.lods[0], g = new THREE.BufferGeometry(), n = from.getAttribute('position').count;
+    for (const k of ['position', 'normal', 'color', 'uv1']) g.setAttribute(k, from.getAttribute(k));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2).fill(p.kind === 'tint' ? 1 : 0), 2));
+    g.setIndex(from.index);
+    return g;
+  }), false);
+}
+
+/**
+ * Several copies of one model of the pack drawn together, each with a place (and a hull colour) of its own. Once the
+ * nearest of them is further off than `FAR_OFF`, all parts are drawn at once: a sailing boat is thirteen draw calls
+ * close by, and boats and buoys are in view from the whole bay.
+ */
 export class Many {
+  private static readonly all: Many[] = [];
   readonly meshes: THREE.InstancedMesh[];
+  private readonly near: THREE.InstancedMesh[]; private readonly far: THREE.InstancedMesh | null = null;
+  private on = true; private away = false;
 
   constructor(props: Map<string, PropPart[]>, mats: SailMaterials, name: string, count: number, o: { cast?: boolean; tints?: THREE.ColorRepresentation[] } = {}) {
     const parts = props.get(name) ?? [];
     if (!parts.length) console.warn('sail: no model', name);
-    this.meshes = parts.map((p) => {
-      const im = new THREE.InstancedMesh(p.lods[0], mats.get(p.kind), count);
+    const mesh = (geo: THREE.BufferGeometry, kind: string, cast: boolean) => {
+      const im = new THREE.InstancedMesh(geo, mats.get(kind), count);
       im.name = name;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.castShadow = o.cast !== false && !FINE.has(p.kind); im.receiveShadow = !SHADOWLESS.has(p.kind);
+      im.castShadow = o.cast !== false && cast; im.receiveShadow = !SHADOWLESS.has(kind);
       im.frustumCulled = false;             // they move about; whoever owns them hides them when they are all far away
-      if (p.kind === 'tint' && o.tints) o.tints.forEach((t, i) => im.setColorAt(i, C.set(t)));
+      if ((kind === 'tint' || kind === 'far') && o.tints) o.tints.forEach((t, i) => im.setColorAt(i, C.set(t)));
       return im;
-    });
+    };
+    this.meshes = parts.map((p) => mesh(p.lods[0], p.kind, !FINE.has(p.kind)));
+    this.near = this.meshes.filter((_, i) => !SHADOWLESS.has(parts[i].kind));
+    const solid = parts.filter((p) => !SHADOWLESS.has(p.kind)), one = solid.length > 1 ? inOnePiece(solid) : null;
+    if (one) { this.far = mesh(one, 'far', true); this.far.visible = false; this.meshes.push(this.far); Many.all.push(this); }
   }
 
   set(i: number, m: THREE.Matrix4): void { for (const im of this.meshes) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } }
-  set visible(on: boolean) { for (const im of this.meshes) im.visible = on; }
+  set visible(on: boolean) { this.on = on; for (const im of this.meshes) im.visible = on; this.show(); }
+
+  private show(): void {
+    if (!this.far) return;
+    this.far.visible = this.on && this.away;
+    for (const im of this.near) im.visible = this.on && !this.away;
+  }
+
+  /** Once a frame: which of them are far enough away to be drawn in one go. A telescope brings them closer. */
+  static look(): void {
+    const zoom = pass.speck > 0 ? pass.speck / 0.0015 : 1;
+    for (const m of Many.all) {
+      if (!m.on) continue;
+      let d = Infinity;
+      for (let i = 0; i < m.far!.count; i++) { m.far!.getMatrixAt(i, _m); d = Math.min(d, _v.setFromMatrixPosition(_m).applyMatrix4(m.far!.matrixWorld).distanceTo(pass.eye)); }
+      const away = d * zoom > (m.away ? FAR_OFF - 4 : FAR_OFF);
+      if (away !== m.away) { m.away = away; m.show(); }
+    }
+  }
 }
+const FAR_OFF = 70, _m = new THREE.Matrix4(), _v = new THREE.Vector3();
 const C = new THREE.Color();
 
 /** Two or more models that never move against each other as one: a single mesh for each material. */

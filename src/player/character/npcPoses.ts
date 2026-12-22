@@ -308,6 +308,14 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   });
   clip('n_staff', [[0, staff(0, 0)], [2.2, staff(1, 0.05)], [4.4, staff(0, 0.35)], [6.2, staff(1, 0.3)], [8, staff(0, -0.25)], [9.6, staff(1, -0.2)], [11, staff(0, 0)]]);
 
+  // a board on a stick held up for others to read
+  const show = (k: number, sway: number): Body => ({
+    hips: { roll: 0.02 * sway, x: 0.015 * sway }, spine: [-0.05 * k, -0.06, 0.03 * sway], head: [-0.03, 0.05 * sway, 0.05 * sway],
+    L: { at: [0.2, H + 0.09, 0.0], bend: [1, 0, -0.4], end: [-0.7, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
+    R: { at: [-0.25 + 0.012 * sway, H + 0.3 + 0.36 * k, 0.24], bend: [-0.8, -0.7, -0.1], end: [0.3, 0.1, 0.95], palm: [0.95, 0.05, -0.25], grip: 0.95 },
+  });
+  out.push(rig.clip('n_score', ([[0, 0, 0], [0.32, 1.08, 0], [0.5, 1, 0], [1.3, 1, 1], [2.1, 1, -1], [2.9, 1, 1], [3.7, 1, -1], [4.5, 1, 1], [5.3, 1, -1], [6.1, 1, 0], [6.6, 0, 0]] as const).map(([t, k, w]): Key => ({ t, pose: body(show(k, w)) })), { loop: true, flow: true }));
+
   // ------------------------------------------------------------------ the little things of the day
   // a long stretch: fingers laced over the head, up on the toes, over to one side and to the other
   const reachUp = (k: number, side = 0): Body => ({
