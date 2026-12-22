@@ -378,6 +378,7 @@ def write_tables(loops, shots, music):
         md.append(f"| {title} | {MUSIC_AUTHOR} | {'白天' if mood == 'day' else '傍晚和夜里'} | [incompetech.com]({KM_PAGE}) | [{MUSIC_LICENSE[0]}]({MUSIC_LICENSE[1]}) |")
     md += ['', '署名原文：', '']
     md += [f'- "{title}" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. {MUSIC_LICENSE[1]}' for _f, title, *_ in MUSIC.values()]
+    md.append('- 钢琴（sfx/piano.mp3）：Salamander Grand Piano, Alexander Holm. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://tonejs.github.io/audio/salamander/ ，剪短、转单声道、调平响度；`tools/audio/build_piano.py`）')
     md.append('')
     with open(os.path.join(ROOT, 'docs', 'AUDIO_CREDITS.md'), 'w') as f:
         f.write('\n'.join(md))
