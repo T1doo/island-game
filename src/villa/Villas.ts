@@ -323,7 +323,7 @@ export class Villas {
     } else if (s.k === 'lounge') ly = s.p[1] - LOUNGE_DROP * k;          // `p` is where the hips rest on the surface
     const x = v.site.x + lx * c + lz * n, z = v.site.z - lx * n + lz * c, y = fy + ly;
     const yaw = s.r + rot + (s.k === 'lie' ? Math.PI : 0);          // lying down, the head goes where a sitter's back would be
-    const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : 'chair';
+    const anim = s.k === 'lie' ? 'lie' : s.k === 'lounge' ? 'lounge' : s.k === 'cushion' ? 'e_meditate' : 'chair';
     const text = s.label ?? (s.k === 'lie' ? '躺到床上' : s.k === 'lounge' ? '躺到躺椅上' : '坐下');
     return { text, act: () => { player.startPose(anim, { x, z, y, yaw }); this.rest = { x, z, hint: RESTS[text] ?? null }; } };
   }

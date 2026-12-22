@@ -13,12 +13,19 @@ import random
 
 import numpy as np
 from buildings import bundles
-from kit import MB, UP, box, cylinder, hexc, mix, norm, rot_x, rot_y, rot_z, shade, tube, v3
+import kit
+from kit import MB, UP, cylinder, hexc, mix, norm, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import out
 from scenery_finery import hung_lamp
 from scenery_tower import beam
 from skit import DARK, IRON, PAINT_WHITE, ROPE, WARM, lathe, rope, sheet, sphere, torus
 from wood_kit import shingles
+
+
+def box(mb, center, half, col, M=None, ch=None, **more):
+    """kit.box, but thin boards keep sharp edges: rounded ones are nearly four times the triangles, and nobody sees it."""
+    kit.box(mb, center, half, col, M=M, ch=0 if ch is None and min(half) < 0.028 else ch, **more)
+
 
 Z3 = (0.0, 0.0)
 TOP, LOW = 0.36, -0.36

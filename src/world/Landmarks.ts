@@ -3,7 +3,7 @@ import type { BalloonSpot } from '../game/play/Balloon';
 import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
-import { POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
+import { BATH, byTree, POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { CupSpot } from '../game/play/Cups';
@@ -314,13 +314,13 @@ export class Landmarks {
     this.put('sackPile', b.x + 4.4, b.z + 0.6, 1.9, { solid: 'low' }, 1);
     this.put('bunting', b.x + 1, b.z - 6.5, 0.12, { far: 260 }, 0);
     for (const e of [-3.5, 3.5]) w.addCollider(b.x + 1 + e, b.z - 6.5, 0.08);
-    // picnic ground under strings of lamps
-    this.picnic(c.x - 9, c.z + 11.5, 0.35);
-    this.picnic(c.x - 15.5, c.z + 15, -0.5);
-    this.festoon(c.x - 12, c.z + 8.6, 0.1);
-    this.festoon(c.x - 12.5, c.z + 18.4, -0.15);
-    this.put('grill', c.x - 20.5, c.z + 10.5, 1.6, { solid: 'tall', far: 260 }, 2);
-    this.spots.stalls.push({ x: c.x - 20.5, z: c.z + 10.5, yaw: 1.6, kind: 'grill' });
+    // the lawn in front of 林风阁: picnic tables under strings of lamps on both sides of its pergola, a grill
+    this.picnic(c.x - 4.5, c.z + 17, 0.35);
+    this.picnic(c.x - 5, c.z + 5, -0.5);
+    this.festoon(c.x - 2.4, c.z + 14.4, 0.06);
+    this.festoon(c.x - 2.4, c.z + 7.6, -0.06);
+    this.put('grill', c.x - 2.6, c.z + 0.6, 0.15, { solid: 'tall', far: 260 }, 2);
+    this.spots.stalls.push({ x: c.x - 2.6, z: c.z + 0.6, yaw: 0.15, kind: 'grill' });
     // a well, a swing, benches round the edge
     this.put('well', c.x + 14.5, c.z - 4, 0.6, { solid: 'tall', far: 300 }, 2.2);
     this.spots.wells.push({ x: c.x + 14.5, z: c.z - 4, yaw: 0.6 });
@@ -329,7 +329,7 @@ export class Landmarks {
     this.bench(c.x + 2.5, c.z - 17, 0.15);
     for (const [dx, dz] of [[9.4, 7.2], [12.2, -0.4], [-2.2, -12.5]]) this.put('flowerPlanter', c.x + dx, c.z + dz, this.rnd() * 6, { solid: 'low' }, 0.8);
     this.spots.boards.push({ x: -69.8, z: 100.7 });
-    for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-4.5, 19.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 2.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
+    for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-1.6, 20.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 0.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
   }
 
   // ------------------------------------------------------------------ the glades of the western rainforest (see West.ts)
@@ -405,8 +405,13 @@ export class Landmarks {
   private pool(): void {
     const w = this.world, rnd = () => this.rnd(), solid = { solid: 'mesh', far: 320 } as const;
     this.put('poolTree', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 0.8);
-    this.put('poolTreeTie', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, far: 60 }, 0);
     this.put('poolDeck', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 1);
+    for (const [x, z, r] of [[-1.1, 1.8, 3.6], [-3.2, 6.4, 2.8], [-5.6, 0.6, 1.6]]) { const q = byTree(x, z); w.keepClear(q.x, q.z, r); }
+    for (const [x, y, z] of BATH.bench) this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '坐下看瀑布' });
+    for (const [x, y, z] of BATH.brim) this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '坐到水边，把脚伸进水里' });
+    { const [x, y, z] = BATH.mat; this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '躺到浴巾上', lie: true }); }
+    for (const [x, y, z, r, floor, halo] of BATH.lamps) this.lamps.push({ ...byTree(x, z), y: ROPE.y + y, r, color: WARM, halo, floor: ROPE.y + floor });
+    { const [x, y, z] = BATH.name; this.route.trail.side.carving.add({ text: '听瀑台', ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw }); }
     this.put('jumpRock', ROCK.x, ROCK.z, ROCK.yaw, { y: ROCK.y, ...solid }, 1.6);
     // creepers and ferns on the cliff: from the middle of the pool outwards until there is rock at that height
     const wall = (a: number, y: number): number => { for (let d = 6; d < 34; d += 0.2) if (w.terrainAt(POOL.x + Math.sin(a) * d, POOL.z + Math.cos(a) * d) > y) return d; return 0; };

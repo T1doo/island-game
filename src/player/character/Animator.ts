@@ -23,12 +23,22 @@ export type Anim =
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'footplate' | 'shovel' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
-  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_taichi'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 /** Every finger bone (both bodies share the skeleton): its turn in a flat hand and in a fist. */
-export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion]>();
+export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]>();
+/** The library's fist is closed round a stick. With nothing in it, each joint goes this much further, but for the thumb. */
+const CLENCH = [1.18, 1.34, 1.12];
+function clench(name: string, open: THREE.Quaternion, shut: THREE.Quaternion): THREE.Quaternion {
+  const k = name.startsWith('thumb') ? 1 : CLENCH[+name.split('_')[1] - 1] ?? 1, d = open.clone().invert().multiply(shut);
+  if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+  const half = Math.acos(Math.min(1, d.w)), s = Math.sin(half);
+  if (s < 1e-4) return shut.clone();
+  const t = Math.sin(half * k) / s;
+  return open.clone().multiply(d.set(d.x * t, d.y * t, d.z * t, Math.cos(half * k)));
+}
 
 interface StateDef {
   clip: string;
@@ -75,7 +85,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: '
 const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
+const RESTART = new Set(['n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
@@ -115,7 +125,7 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
-  for (const [name, q] of open) { const shut = fist.get(name); if (shut) FINGERS.set(name, [q, shut.clone()]); }
+  for (const [name, q] of open) { const shut = fist.get(name); if (shut) FINGERS.set(name, [q, shut.clone(), clench(name, q, shut)]); }
   const q = new THREE.Quaternion();
   for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
     for (const t of clips.get(name)?.tracks ?? []) {

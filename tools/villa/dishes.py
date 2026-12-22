@@ -1215,6 +1215,92 @@ def d_tea():
     return d
 
 
+# ---------------------------------------------------------------------- the tea house (听松茶舍)
+def blossom(part, at, s=1.0, k=0):
+    """A tiny osmanthus flower."""
+    for i in range(4):
+        part.leaf(0.0030 * s, 0.0024 * s, (0xe8a020, 0xffd257), 'food', curl=-0.3, fold=0.2, n=3, at=at, turn=(0, k + i * TAU / 4, 0))
+
+
+def d_gaiwan():
+    d = new('base', 'drink', 'held', 'float')
+    blue = lambda p, *_: mix(0xf1efe8, 0x2c4f8f, 0.85 * smooth(0.62, 0.70, noise(p, 95, 4, 2)) * smooth(0.012, 0.016, p[:, 1]) * smooth(0.043, 0.039, p[:, 1]))
+    b, h = d['base'], d['held']
+    saucer(b, lambda p, *_: mix(0xf1efe8, 0x2c4f8f, 0.8 * smooth(0.0035, 0.0015, np.abs(np.hypot(p[:, 0], p[:, 2]) - 0.058))), 0.84)
+    prof = [(0, 0.0058), (0.0170, 0.0058), (0.0185, 0.0042), (0.0205, 0.0042), (0.0215, 0.0085), (0.0300, 0.0200), (0.0385, 0.0350), (0.0465, 0.0500), (0.0482, 0.0515), (0.0466, 0.0512), (0.0370, 0.0350), (0.0280, 0.0200), (0.0185, 0.0110), (0, 0.0100)]
+    h.lathe(prof, blue, 'glaze', seg=60)
+    liquid(d['drink'], [(r, y) for r, y in prof[9:]][::-1], 0.0104, 0.0425, 0xa8a83e, wall=0.0002, top=lambda p, *_: mix(0xa9a63a, 0xd3cf73, smooth(0.0, 0.04, np.hypot(p[:, 0], p[:, 2]))), mat='wet')
+    r = np.random.default_rng(5)
+    for i in range(9):                              # opened leaves of green tea
+        a, u = r.uniform(0, TAU), r.uniform(0.004, 0.03)
+        d['float'].leaf(r.uniform(0.011, 0.016), 0.0045, (0x5f7f2c, 0x93ab4a), 'food', curl=0.3, fold=0.5, n=5, at=(math.cos(a) * u, 0.0430, math.sin(a) * u), turn=(0, r.uniform(0, 6), 0))
+    lid = Part()                                    # the lid leans against the saucer
+    lid.lathe([(0, 0.0012), (0.030, 0.0030), (0.0425, 0.0), (0.0432, 0.0012), (0.0330, 0.0085), (0.0150, 0.0150), (0.0085, 0.0162), (0.0080, 0.0190), (0.0115, 0.0225), (0.0105, 0.0240), (0.0085, 0.0225), (0, 0.0212)], lambda p, *_: mix(0xf1efe8, 0x2c4f8f, 0.85 * smooth(0.62, 0.70, noise(p, 95, 7, 2)) * smooth(0.0145, 0.012, p[:, 1]) * smooth(0.002, 0.004, p[:, 1])), 'glaze', seg=56, n=40)
+    b.merge(lid, at=(0.088, 0.0305, 0.012), turn=(0, 0, -1.02))
+    p0 = Part()                                     # a small clay pot of hot water to pour again
+    clay = lambda p, *_: mix(0x7a3d25, 0x9a5535, noise(p, 60, 3, 2))
+    p0.lathe([(0, 0.002), (0.024, 0.002), (0.026, 0.0), (0.029, 0.002), (0.0430, 0.0160), (0.0480, 0.0320), (0.0430, 0.0480), (0.0300, 0.0580), (0.0230, 0.0600)], clay, 'glaze', seg=60, n=36)
+    p0.lathe([(0.0245, 0.0595), (0.0245, 0.0615), (0.0180, 0.0665), (0.0070, 0.0690), (0.0045, 0.0715), (0.0072, 0.0750), (0.0050, 0.0785), (0, 0.0792)], clay, 'glaze', seg=44, n=24)
+    p0.tube([(-0.038, 0.0260, 0), (-0.0540, 0.0330, 0), (-0.0640, 0.0460, 0), (-0.0740, 0.0570, 0)], [0.0110, 0.0084, 0.0060, 0.0046], lambda p, t: clay(p), 'glaze', seg=16, n=22, capcol=0x20100a)
+    p0.tube([(0.040, 0.0480, 0), (0.060, 0.0550, 0), (0.073, 0.0410, 0), (0.064, 0.0240, 0), (0.044, 0.0200, 0)], [0.0050, 0.0042, 0.0040, 0.0040, 0.0050], lambda p, t: clay(p), 'glaze', seg=14, n=28, cap=False)
+    b.merge(p0, at=(-0.02, 0, -0.118), turn=(0, 0.35, 0))
+    return d
+
+
+def d_osmanthus():
+    d = new('base', 'p0', 'p1', 'p2', 'p3', 'bite')
+    b = d['base']
+    leafy = lambda p, *_: mix(mix(0x8fb7a2, 0xb7d2c0, noise(p, 60, 2, 2)), 0x6e9683, smooth(0.0205, 0.0220, p[:, 1]))
+    prof = [(0.0, 0.003), (0.056, 0.003), (0.059, 0.0), (0.064, 0.0), (0.069, 0.003), (0.092, 0.009), (0.108, 0.0176), (0.1115, 0.0205), (0.1111, 0.0222), (0.1088, 0.0218), (0.090, 0.0125), (0.072, 0.0085), (0.062, 0.0078), (0.0, 0.0078)]
+    b.lathe(prof, leafy, 'glaze', seg=72)
+    for k in range(3):                              # a bamboo leaf under the cakes
+        b.leaf(0.082, 0.017, (0x2f6b2c, 0x6fa04c), 'food', curl=0.12, fold=0.15, n=10, at=(0, PY + 0.0006 + k * 0.0004, 0), turn=(0, 0.5 + k * TAU / 3, 0))
+    r = np.random.default_rng(3)
+
+    def cake(part, at, yaw, seed):
+        def col(p, *_):                             # layers of rice flour and jelly, set with flowers
+            y = p[:, 1]
+            c = mix(0xf7edd2, 0xecd9a6, noise(p, 160, seed, 2))
+            return mix(c, 0xe3a435, 0.85 * smooth(0.0016, 0.0032, y) + 0.1)
+        part.blob((0.0190, 0.0118, 0.0190), col, 'wet', e=7.0, n=10, at=(at[0], at[1] + 0.0118, at[2]), turn=(0, yaw, 0))
+        for i in range(7):
+            x, z = r.uniform(-0.013, 0.013, 2)
+            blossom(part, (at[0] + x, at[1] + 0.0242, at[2] + z), r.uniform(0.8, 1.2), i)
+    y = PY + 0.0022
+    for name, x, z, up, yaw in (('p0', 0.0, 0.002, 0.0242, 0.5), ('p1', 0.032, 0.024, 0, 0.2), ('p2', -0.034, 0.018, 0, -0.25), ('p3', 0.002, -0.035, 0, 0.1)):
+        cake(d[name], (x, y + up, z), yaw, int(abs(x) * 900))
+    for i in range(16):
+        a, u = r.uniform(0, TAU), r.uniform(0.055, 0.085)
+        blossom(b, (math.cos(a) * u, PY + 0.0012 + max(0, u - 0.07) * 0.18, math.sin(a) * u), 1.0, i)
+    d['bite'].blob((0.0095, 0.0075, 0.0090), lambda p: mix(0xf7edd2, 0xe3a435, smooth(-0.001, 0.003, p[:, 1])), 'wet', e=4.0, n=8)
+    blossom(d['bite'], (0, 0.0078, 0), 1.0)
+    return d
+
+
+def d_tangyuan():
+    d = new('base', 'p0', 'p1', 'p2', 'p3', 'bite')
+    b = d['base']
+    saucer(b, lambda p, *_: mix(0x2a3f5e, 0x486a92, noise(p, 60, 2, 2)), 1.0)
+    bowl(b, 0.066, 0.052, 0x35557f, at=(0, 0.005, 0))
+    rr, aa = np.linspace(0, 1, 12), np.linspace(0, TAU, 48, endpoint=False)
+    soup = np.stack([rr[:, None] * 0.0600 * np.sin(aa), np.zeros((12, 48)) + 0.0425, rr[:, None] * 0.0600 * np.cos(aa)], -1)
+    b.sheet(soup, lambda p, *_: mix(0xf0dfae, 0xf7efd6, noise(p, 90, 4, 2)), 'wet', wrap=True)
+    r = np.random.default_rng(8)
+    for i in range(20):
+        a = i * 2.399963
+        u = 0.0455 * math.sqrt((i + 0.4) / 20)
+        d[f'p{i % 4}'].blob(0.0088 * r.uniform(0.92, 1.06), lambda p: mix(0xfbf6ea, 0xeee2c8, noise(p, 70, 5, 2)), 'wet', e=2.0, n=8, at=(math.sin(a) * u, 0.0432, math.cos(a) * u))
+    for i in range(16):
+        a, u = r.uniform(0, TAU), r.uniform(0.005, 0.054)
+        blossom(d[f'p{i % 4}'], (math.cos(a) * u, 0.0532 if u < 0.047 else 0.0432, math.sin(a) * u), 1.0, i)
+    for i in range(4):                              # wolfberries
+        a = i * 1.7 + 0.4
+        d[f'p{i}'].blob((0.0030, 0.0028, 0.0046), 0xc2331c, 'wet', n=6, at=(math.cos(a) * 0.052, 0.0436, math.sin(a) * 0.052), turn=(0, a * 2, 0))
+    fork(d.setdefault('tool', Part()), spoon=True)
+    d['bite'].blob(0.0082, 0xfaf4e6, 'wet', n=8, at=(0, 0.0005, 0))
+    return d
+
+
 # ---------------------------------------------------------------------- glasses
 def glass_drink(prof, y0, y1, col, top=None, cold=30, wall=0.0016, mat='liquid'):
     """The glass (held) with its drink. The garnish on the rim goes into `held`, what swims into `float`."""

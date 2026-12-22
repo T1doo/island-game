@@ -102,6 +102,7 @@
 | [Ground054](https://ambientcg.com/view?id=Ground054) | Lennart Demes（ambientCG） | 地表：干沙 | CC0 |
 | [Ground033](https://ambientcg.com/view?id=Ground033) | Lennart Demes（ambientCG） | 地表：湿沙波纹 | CC0 |
 | [Grass004](https://ambientcg.com/view?id=Grass004) | Lennart Demes（ambientCG） | 地表：草地 | CC0 |
+| [Gravel035](https://ambientcg.com/view?id=Gravel035) | Lennart Demes（ambientCG） | 小火车的碎石路基 | CC0 |
 | [LeafSet022](https://ambientcg.com/view?id=LeafSet022) | Lennart Demes（ambientCG） | 树叶图集：亮面雨林叶 | CC0 |
 | [LeafSet018](https://ambientcg.com/view?id=LeafSet018) | Lennart Demes（ambientCG） | 树叶图集：阔叶 | CC0 |
 | [LeafSet004](https://ambientcg.com/view?id=LeafSet004) | Lennart Demes（ambientCG） | 树叶图集：深色小叶 | CC0 |
