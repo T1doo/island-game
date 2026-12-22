@@ -130,9 +130,14 @@ try {
   const first = await native('info');
   check('shows the build packed in the installer', first.build === own.build && first.downloaded === false, JSON.stringify(first));
   await shot('1-loading');
+  const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
+  check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
   const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
+  await js(`document.getElementById('start-btn').click()`);
+  await sleep(25000);                                 // software drawing: give it time for a few frames
+  await shot('2b-playing');
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
