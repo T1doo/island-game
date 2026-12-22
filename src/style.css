@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d3f5c; fon
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
 /* while the camera flies in from the sea (game/Arrival.ts) only the name of the bay is shown */
-body.arriving #hud > *:not(.toast), body.arriving #touch, body.arriving #audio-ui { opacity: 0 !important; }
+body.arriving .bubbles, body.arriving #hud > *:not(.toast), body.arriving #touch, body.arriving #audio-ui { opacity: 0 !important; }
 
 /* ---------- hud ---------- */
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--paper); font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(10, 40, 60, 0.18); font-variant-numeric: tabular-nums; }
