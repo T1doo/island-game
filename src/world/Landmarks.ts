@@ -229,7 +229,8 @@ export class Landmarks {
     // the changing huts: square to the beach so their doors can open (Huts gives them walls and a door)
     [-36, -39.6, -43.2, -46.8, -50.4].forEach((x, i) => {
       const tint = STRIPES[(i + 1) % STRIPES.length], z = 186.6 + (i % 2) * 0.25;
-      this.put('cabana', x, z, 0, { tint, far: 300 }, 2.2);
+      this.put('beachHut', x, z, 0, { tint, solid: 'mesh', far: 300 }, 2.2);
+      this.lamps.push({ x: x + 0.68, y: w.terrainAt(x, z) + 1.78, z: z + 1.08, r: 3.2, color: [0.3, 0.21, 0.115], halo: 0.6 });
       this.spots.huts.push({ x, z, tint });
     });
     this.lamp(-33.2, 189.2, 0.6);
