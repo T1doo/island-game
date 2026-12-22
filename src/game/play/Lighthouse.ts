@@ -144,9 +144,9 @@ export class Lighthouse implements Toy {
     if (r > 4.2) return null;
     const up = p.y - c.y;
     if (Math.abs(up - LIGHTHOUSE.gallery) < 0.6) {
-      const [hx, hz] = this.spot(LIGHTHOUSE.horn, 2.95);
+      const [hx, hz] = this.spot(LIGHTHOUSE.horn, 2.95), horn = this.spot(LIGHTHOUSE.horn, 3.4);
       if (r > 2.1 && Math.hypot(p.x - hx, p.z - hz) < 1 && this.blowing <= 0) return {
-        text: '拉响雾号', act: () => {
+        text: '拉响雾号', knob: true, at: { x: horn[0], y: c.y + LIGHTHOUSE.gallery + 1.12, z: horn[1] }, act: () => {
           player.startPose('interact', { yaw: this.at.yaw + LIGHTHOUSE.horn * DEG, duration: 1.4 });
           this.blowing = 4.6;
           const [mx, mz] = this.spot(LIGHTHOUSE.horn, 3.9);
@@ -155,7 +155,7 @@ export class Lighthouse implements Toy {
         },
       };
       if (r < 1.7) return {
-        text: this.lit ? '关掉灯塔的灯' : '点亮灯塔', act: () => {
+        text: this.lit ? '关掉灯塔的灯' : '点亮灯塔', at: { x: c.x, y: p.y + 1.15, z: c.z }, act: () => {
           this.hand = !this.lit;
           player.startPose('interact', { yaw: Math.atan2(-dx, -dz), duration: 0.9 });
           this.ctx.synth.clack(c.x, p.y + 1, c.z, 1.3, 0.8);

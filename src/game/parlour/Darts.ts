@@ -21,7 +21,6 @@ export class Darts extends ParlourGame {
   private thrown = 0; private marks: string[] = [];
   private aim = new THREE.Vector2(); private sway = new THREE.Vector2(); private wide = 0.03;
   private hold = -1; private t = 0; private time = Math.random() * 50;
-  private played = false;
   /** the dart on its way, so that one turn of the arm throws one dart */
   private cur: Dart | null = null;
   private ring: THREE.Mesh; private dot: THREE.Mesh;
@@ -61,16 +60,16 @@ export class Darts extends ParlourGame {
   offer(at: THREE.Vector3): string | null {
     const p = this.local(at, V);
     if (Math.abs(p.y + HIGH) > 0.5 || Math.abs(p.x) > 0.75 || p.z < 0.2 || p.z > 3) return null;
-    return this.played ? '接着玩飞镖' : '玩一局飞镖';
+    return '玩一局飞镖';
   }
 
   begin(): void {
-    if (!this.played) this.restart(); else { this.state = this.who ? 'his' : 'aim'; this.t = 0; for (const d of this.darts) if (d.s === 1) { d.s = 2; this.pin(d); } }
+    this.restart();
     this.score();
   }
 
   private restart(): void {
-    this.left = [START, START]; this.who = 0; this.played = true;
+    this.left = [START, START]; this.who = 0;
     this.c.hud.say('301', '从 301 分往下扣，正好扣到 0 就赢');
     this.fresh();
   }
@@ -179,7 +178,7 @@ export class Darts extends ParlourGame {
 
   /** The next dart, the other player, or the end. */
   private on(): void {
-    if (this.left[this.who] === 0) { this.state = 'over'; this.played = false; this.score(); return; }
+    if (this.left[this.who] === 0) { this.state = 'over'; this.score(); return; }
     this.t = 0;
     if (this.thrown < 3) { this.state = this.who ? 'his' : 'aim'; return; }
     this.who = (1 - this.who) as 0 | 1;
@@ -223,7 +222,7 @@ export class Darts extends ParlourGame {
     this.hold = -1; this.swing = 0; this.cur = null; this.ring.visible = this.dot.visible = false;
     for (const d of this.darts) { if (d.s === 1) { d.s = 2; this.pin(d); this.count(d); } if (d.s === 0) { d.s = -1; d.mesh.visible = false; } }
     this.c.hud.clear();
-    if (!this.played) this.rack();
-    else if (this.thrown >= 3) { this.who = (1 - this.who) as 0 | 1; this.from = this.left[this.who]; this.thrown = 0; this.marks = []; }
   }
+
+  tidy(): void { this.rack(); }
 }

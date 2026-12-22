@@ -78,7 +78,8 @@ export class Kites implements BeachToy {
 
     // ---- the reel in the right fist, held up a little towards the kite
     const ch = pl.character, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), h = ch.height;
-    HAND.set(p.x + fx * 0.3 - Math.cos(pl.yaw) * 0.17, p.y + 0.64 * h, p.z + fz * 0.3 + Math.sin(pl.yaw) * 0.17);
+    const out = ch.headless ? 0.42 : 0.3;          // through the eyes: far enough up and out to be seen
+    HAND.set(p.x + fx * out - Math.cos(pl.yaw) * 0.17, p.y + (ch.headless ? 0.76 : 0.64) * h, p.z + fz * out + Math.sin(pl.yaw) * 0.17);
     if (!pl.busy) ch.reach('R', HAND, { weight: Math.min(1, this.t * 2) });
     ch.hand('R', HAND);
     this.reel.position.copy(HAND); this.reel.rotation.set((this.winding ? -time * 22 : -this.out * 9), pl.yaw, 0, 'YXZ');

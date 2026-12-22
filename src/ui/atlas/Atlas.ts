@@ -22,6 +22,9 @@ export interface AtlasOptions {
 }
 
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+/** What the board in the bay names, the most wanted first: where names would touch, the later one is left out. */
+const BOARD_SITES = ['summit', 'market', 'ship', 'restaurant', 'cafe', 'football', 'hotel', 'cave', 'lighthouse', 'villa-V1', 'pool', 'forestLake', 'banyan', 'windmill', 'balloon', 'treeHouse', 'pier', 'climbing', 'meadow', 'watchtower',
+  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surfShack', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp'];
 const BRUSH = `"AtlasBrush", ${KAI}`;
 /** Cave passages by storey: by the sea, the lake level, the main level, the high galleries, under the summit. */
 const CAVE_INK = ['#2c5f7a', '#3d5b6e', '#4a4038', '#7a5230', '#96652a'];
@@ -670,8 +673,8 @@ export class Atlas {
     g.textAlign = 'center';
   }
 
-  private badge(g: CanvasRenderingContext2D, p: Placed): void {
-    const { site, x, y, r } = p, def = KINDS[site.kind], seen = this.seen.has(site.id) || site.kind === 'chestOpen';
+  private badge(g: CanvasRenderingContext2D, p: Placed, known = false): void {
+    const { site, x, y, r } = p, def = KINDS[site.kind], seen = known || this.seen.has(site.id) || site.kind === 'chestOpen';
     const pick = site === this.selected;
     if (p.dot) {
       g.beginPath(); g.arc(x, y, r, 0, 6.283);
@@ -700,6 +703,64 @@ export class Atlas {
     if (def.line) { g.strokeStyle = fg; g.lineWidth = 2.2; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(glyph(site.kind)); }
     else { g.fillStyle = fg; g.fill(glyph(site.kind), 'evenodd'); }
     g.restore();
+  }
+
+  /** The chart is painted: a board that asked for it earlier may ask again. */
+  get painted(): boolean { return this.painter.ready; }
+
+  /**
+   * The whole island for a board that stands in the world: the chart, the trails, and the places worth a walk with their
+   * names, large enough to be read from a few steps away. `here`: where the board stands.
+   */
+  paintBoard(cv: HTMLCanvasElement, here: { x: number; z: number }): void {
+    const g = cv.getContext('2d')!, W = cv.width, H = cv.height, k = W / 1536;
+    const s = W / 1290, x0 = -8 - W / s / 2, z0 = -18 - H / s / 2;       // the island with a margin of sea
+    const X = (x: number) => (x - x0) * s, Y = (z: number) => (z - z0) * s;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = `rgb(${PAPER.join(',')})`; g.fillRect(0, 0, W, H);
+    if (this.painter.ready) g.drawImage(this.painter.canvas, X(REGION.x0), Y(REGION.z0), REGION.w * s, REGION.h * s);
+    g.save(); g.scale(s, s); g.translate(-x0, -z0); this.drawTrails(g, s / (1.9 * k), true); g.restore();
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    const r = 17 * k, ls = 32 * k, boxes: Box[] = [];
+    const free = (b: Box) => b[0] > 6 && b[1] > 6 && b[2] < W - 6 && b[3] < H - 6 && !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    // the pin with 你在这里 comes first: nothing may cover it
+    const px = X(here.x), py = Y(here.z);
+    g.font = `${40 * k}px ${KAI}`;
+    const pw = g.measureText('你在这里').width + 34 * k, top = py + 34 * k;
+    boxes.push([px - pw / 2, top - 6 * k, px + pw / 2, top + 58 * k], [px - 18 * k, py - 20 * k, px + 18 * k, py + 40 * k]);
+    for (const [name, x, z, size] of [['月牙湾', 150, 392, 62], ['翡翠泻湖', -548, 226, 44], ['长浪滩', 578, -58, 44]] as const) {
+      g.font = `${size * k}px ${BRUSH}`; this.text(g, name, X(x), Y(z), '#2f6f8f', 7 * k);
+      const w = g.measureText(name).width / 2;
+      boxes.push([X(x) - w, Y(z) - size * k * 0.5, X(x) + w, Y(z) + size * k * 0.5]);
+    }
+    const shown: AtlasSite[] = [];
+    for (const id of BOARD_SITES) {
+      const site = this.sites.find((q) => q.id === id);
+      if (!site) continue;
+      const x = X(site.x), y = Y(site.z), b: Box = [x - r, y - r, x + r, y + r];
+      if (!free(b)) continue;
+      g.font = `${ls}px ${KAI}`;
+      const w = g.measureText(site.name).width, d = r + 5 * k;
+      for (const [cx, cy] of [[x, y + r + ls * 0.62], [x + d + w / 2, y], [x - d - w / 2, y], [x, y - r - ls * 0.62]]) {
+        const t: Box = [cx - w / 2 - 3 * k, cy - ls * 0.52, cx + w / 2 + 3 * k, cy + ls * 0.52];
+        if (!free(t)) continue;
+        boxes.push(b, t); shown.push(site);
+        this.text(g, site.name, cx, cy, INK, 7 * k);
+        break;
+      }
+    }
+    g.save(); g.scale(k, k);
+    for (const site of shown) this.badge(g, { site, x: X(site.x) / k, y: Y(site.z) / k, r: 17, dot: false, label: true }, true);
+    g.restore();
+    g.fillStyle = '#d8402c'; g.strokeStyle = '#fff6e0'; g.lineWidth = 5 * k;
+    g.beginPath(); g.arc(px, py, 15 * k, 0, 6.283); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(px, py + 18 * k); g.lineTo(px - 14 * k, top); g.lineTo(px + 14 * k, top); g.closePath(); g.fill();
+    g.beginPath(); g.roundRect(px - pw / 2, top - 2 * k, pw, 54 * k, 12 * k); g.fill(); g.stroke();
+    g.font = `${40 * k}px ${KAI}`; g.fillStyle = '#fff6e0'; g.fillText('你在这里', px, top + 26 * k);
+    // sun-bleached edges
+    const v = g.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.66);
+    v.addColorStop(0, 'rgba(120, 78, 30, 0)'); v.addColorStop(1, 'rgba(120, 78, 30, 0.34)');
+    g.fillStyle = v; g.fillRect(0, 0, W, H);
   }
 
   private updateScale(): void {

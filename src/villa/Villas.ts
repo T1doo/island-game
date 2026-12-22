@@ -1,3 +1,4 @@
+import type { Hold } from '../player/Touch';
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import type { World } from '../world/World';
@@ -7,7 +8,7 @@ import { stationById } from '../game/tv/stations';
 import { Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
-export interface VillaOffer { text: string; act: () => void; hint?: string }
+export interface VillaOffer { text: string; act: () => void; hint?: string; at?: Hold | null; knob?: boolean }
 interface PlayerLike {
   pos: THREE.Vector3; yaw: number;
   startPose(anim: string, o?: { x?: number; z?: number; y?: number; yaw?: number; duration?: number; align?: number }): void;
@@ -22,6 +23,9 @@ interface InteractLike {
 }
 
 const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
+
+/** How far from the picture the television's remote works, metres: a console stands under most sets, so people stop 0.8 to 1.2 m away. */
+const TV_REACH = 1.5;
 
 /** All villas: loading, lamps by time of day, doors, seats, camera clipping, and the sky reflected in their glass. */
 /** In the lounge pose the hips are 0.42 m above the origin and the underside of the body about 0.13 below them. */
@@ -246,15 +250,18 @@ export class Villas {
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);
         if (dist < 1.1) {
           const on = v.light.uniforms.uLampOn.value > 0.3;
-          consider(dist + 0.15, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
+          consider(dist + 0.15, { text: on ? '关灯' : '开灯', at: v.group.localToWorld(new THREE.Vector3(s.p[0], s.p[1], s.p[2])), act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
-      for (const sc of inside ? v.screens : []) {          // the remote works in the set's own room, sitting or standing
+      for (const sc of inside && !seated ? v.screens : []) {          // only right up at the set and facing it
         const dy = sc.at.y - l.y;          // a set hangs 1.2 to 2.35 m above the floor of its room
         if (dy < 0.7 || dy > 2.4) continue;
-        const dx = l.x - sc.at.x, dz = l.z - sc.at.z, dist = Math.hypot(dx, dz);
-        // in front of the picture, and no wall or floor in between
-        if (dist < 6.5 && dx * sc.n.x + dz * sc.n.z > dist * 0.2 && v.sees(eye, sc.at)) consider(dist + 3, this.tvOffer(v, sc));
+        const dx = l.x - sc.at.x, dz = l.z - sc.at.z, out = dx * sc.n.x + dz * sc.n.z, along = Math.abs(dx * sc.n.z - dz * sc.n.x);
+        if (out < 0.1 || out > TV_REACH || along > sc.w / 2 + 0.2 || fx * sc.n.x + fz * sc.n.z > -0.4) continue;
+        // Everything else in reach goes first: a seat, a door, a switch. Only nose to nose with the set, looking straight
+        // at it, does it beat a seat: a few stand beside a chair or a bed, which would otherwise always win.
+        const nose = out < 1.05 && along < sc.w / 2 && fx * sc.n.x + fz * sc.n.z < -0.8;
+        if (v.sees(eye, sc.at)) consider(nose ? -0.3 : 100 + out, this.tvOffer(v, sc));
       }
       if (best) return best;
     }
@@ -282,12 +289,15 @@ export class Villas {
     return null;
   }
 
+  /** The station that is playing on this set right now, not just named on its card. */
+  tvLive: (sc: Screen) => boolean = () => false;
+
   private tvOffer(v: Villa, sc: Screen): VillaOffer {
     const st = stationById(sc.station);
-    const text = !sc.on ? '打开电视' : sc.film ? '换台或关电视' : '继续看或换台';
+    const text = !sc.on ? '打开电视' : sc.film ? '换台或关电视' : this.tvLive(sc) ? '坐近看或换台' : '继续看或换台';
     // the films are CC BY, which asks for the credit where they are shown
-    const hint = !sc.on || !st ? undefined : sc.film ? `正在播放：${st.credit}` : `${st.name} · 直播，按 E 坐近了接着看`;
-    return { text, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
+    const hint = !sc.on || !st ? undefined : sc.film ? `正在播放：${st.credit}` : this.tvLive(sc) ? `正在直播：${st.name}` : `${st.name} · 直播，按 E 坐近了接着看`;
+    return { text, at: null, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
   private doorOffer(v: Villa, d: Door, player: PlayerLike): VillaOffer {
@@ -295,7 +305,7 @@ export class Villas {
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);
     const text = d.open ? (slide ? `拉上${d.data.label}` : `关上${d.data.label}`) : (slide ? `推开${d.data.label}` : `打开${d.data.label}`);
-    return { text, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
+    return { text, at: d.leaf && d.leaf.handle(player.pos, v.group.position.y + d.data.y + 1.03, slide), knob: true, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
   }
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {
