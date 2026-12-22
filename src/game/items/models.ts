@@ -15,7 +15,7 @@ function ropeTexture(): THREE.CanvasTexture {
   if (ropeTex) return ropeTex;
   const N = 96, c = document.createElement('canvas');
   c.width = c.height = N;
-  const g = c.getContext('2d')!, im = g.createImageData(N, N), d = im.data;
+  const g = c.getContext('2d', { willReadFrequently: true })!, im = g.createImageData(N, N), d = im.data;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const lay = ((x / N) * 3 + (y / N) * 3) % 1, strand = Math.floor(((x / N) * 3 + (y / N) * 3) % 3);
     const round = Math.sin(lay * Math.PI) ** 0.55, yarn = 0.9 + 0.1 * Math.sin(lay * 26 + (x - y) * 0.42), k = (0.36 + 0.64 * round) * yarn;
