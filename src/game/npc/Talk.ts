@@ -11,6 +11,7 @@ import { LIMITS, type ChatTurn } from './chat/types';
 import { COMMON } from './common';
 import { FAVOURITES, FISH_GIFT, GRILL, GRILL_NONE } from './fishtalk';
 import type { Islanders } from './Islanders';
+import { NEWS } from './news';
 import type { Npc } from './Npc';
 
 export interface Goal { id: string; name: string; x: number; z: number }
@@ -19,6 +20,8 @@ export interface TalkHost {
   hour: () => number;
   /** what the player carries and could give away */
   bag: Pantry;
+  /** how often something has happened (the play store), for NEWS */
+  happened: (what: string) => number;
   /** what can be had where the player stands (a drink at the stall) */
   service: () => Offer | null;
   /** more that this person has to offer, put first */
@@ -32,7 +35,7 @@ export interface TalkHost {
   release: () => void; capture: () => void;
 }
 
-interface Memory { met: Record<string, number>; told: Record<string, string[]>; gifts: number }
+interface Memory { met: Record<string, number>; told: Record<string, string[]>; gifts: number; /** news that has been passed on: person and what it was after */ news: string[] }
 const STORE = 'island.npc.v1';
 const WHERE = /怎么走|怎么去|在哪|哪里|哪儿|哪边|往哪|路线|方向|多远|带我去|想去/;
 const E = new THREE.Vector3(), AT = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -46,7 +49,7 @@ export class Talk {
   readonly mind = makeMind();
   private npc: Npc | null = null;
   private turns: ChatTurn[] = [];
-  private memory: Memory = { met: {}, told: {}, gifts: 0 };
+  private memory: Memory = { met: {}, told: {}, gifts: 0, news: [] };
   private blend = 0;
   private cam = { pos: new THREE.Vector3(), at: new THREE.Vector3() };
   private stop: AbortController | null = null;
@@ -85,6 +88,8 @@ export class Talk {
   }
 
   private greeting(n: Npc): string {
+    const heard = this.memory.news, news = NEWS.find((x) => x.who === n.def.id && !heard.includes(`${x.who}.${x.after}`) && this.host.happened(x.after) >= 1);
+    if (news) { heard.push(`${news.who}.${news.after}`); this.save(); return news.line; }
     const h = this.host.hour(), g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
     return now && Math.random() < 0.6 ? nextLine(`${n.def.id}.${h < 12 ? 'am' : 'pm'}`, now) : nextLine(`${n.def.id}.any`, g.any);
   }

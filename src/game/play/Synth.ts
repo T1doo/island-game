@@ -104,6 +104,22 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.4, 0.12, 'lowpass', 420, 0.7);
   }
 
+  /** A bowstring let go. */
+  twang(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.42 * volume, 4, 45);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 164, 0.5, 0.22, 'triangle', 118); this.tone(a.ctx, a.out, a.t, 331, 0.16, 0.1, 'triangle', 240);
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.05, 'bandpass', 1500, 0.8);
+  }
+
+  /** An arrow going into straw. */
+  thunk(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.6 * volume, 9, 90);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 150, 0.7, 0.1, 'sine', 70);
+    this.burst(a.ctx, a.out, a.t, 0.8, 0.07, 'lowpass', 900, 0.8);
+  }
+
   /** The fog horn: three long low blasts, two reeds a little apart, heard over half the island. */
   horn(x: number, y: number, z: number): void {
     const a = this.at(x, y, z, 0.42, 22, 900);
