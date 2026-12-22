@@ -124,7 +124,7 @@ export function applyStreams(assets: GameAssets): void {
 /** The bed of the river, seen through clear water: gravel with tongues of sand in it, all sand towards the beach. */
 function paintBed(assets: GameAssets): void {
   const { meta, splat: sp, mapSize: m } = assets, half = meta.size / 2, px = meta.size / m;
-  for (const [line, sandy] of [[meta.river, 1], [forest, 0.25]] as const) for (const [k, q] of alongLine(line, half, px, 0.5, m, (i) => line[i][3] / 2 + 1.5)) {
+  for (const [line, sandy] of [[meta.river, 0.55], [forest, 0.25]] as const) for (const [k, q] of alongLine(line, half, px, 0.5, m, (i) => line[i][3] / 2 + 1.5)) {
     const x = -half + (k % m + 0.5) * px, z = -half + (Math.floor(k / m) + 0.5) * px, w = 1 - smooth(-0.6, 0.7, q.d - mixAt(line, q, 3) / 2 + 0.35 * ripple(x, z)), o = k * 4;
     const sand = Math.max(sandy * smooth(0.1, 0.75, 0.5 * ripple(x * 0.33, z * 0.33) + 0.5 * ripple(x * 0.8 + 9, z * 0.8)), smooth(228, 262, z + 9 * ripple(x * 0.5, z * 0.5)));
     sp[o] += (235 * sand - sp[o]) * w; sp[o + 1] += (70 * (1 - sand) - sp[o + 1]) * w; sp[o + 2] += (225 * (1 - sand) - sp[o + 2]) * w;
@@ -133,8 +133,7 @@ function paintBed(assets: GameAssets): void {
   const { x: cx, z: cz, r, level } = meta.landmarks.pool, cell = meta.size / (meta.n - 1);
   for (let j = Math.floor((cz - r - 6 + half) / px); j < (cz + r + 6 + half) / px; j++) for (let i = Math.floor((cx - r - 6 + half) / px); i < (cx + r + 6 + half) / px; i++) {
     const x = -half + (i + 0.5) * px, z = -half + (j + 0.5) * px, y = assets.height[Math.round((z + half) / cell) * meta.n + Math.round((x + half) / cell)], w = 1 - smooth(-0.35, 0.12, y - level + 0.1 * ripple(x, z)), o = (j * m + i) * 4;
-    const sand = 0.8 * smooth(0.2, 0.8, 0.5 * ripple(x * 0.4, z * 0.4) + 0.5 * ripple(x * 0.9 + 9, z * 0.9));
-    sp[o] += (235 * sand - sp[o]) * w; sp[o + 1] += (60 * (1 - sand) - sp[o + 1]) * w; sp[o + 2] += (225 * (1 - sand) - sp[o + 2]) * w;
+    sp[o] -= sp[o] * w; sp[o + 1] += (60 - sp[o + 1]) * w; sp[o + 2] += (225 - sp[o + 2]) * w;
   }
 }
 
