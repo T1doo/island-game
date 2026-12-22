@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NEW_YEAR } from '../game/festival';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
@@ -40,7 +41,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', ...(NEW_YEAR.on ? ['newyear'] : [])];
 
 export interface GameAssets {
   meta: WorldMeta;

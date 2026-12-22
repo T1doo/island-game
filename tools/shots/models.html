@@ -30,7 +30,7 @@ tex.blossom.flipY = false; tex.blossom.needsUpdate = true;
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['bay', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build');
+for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['bay', false], ['newyear', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build');
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
 const gap = +(q.get('gap') || 0.8);

@@ -23,6 +23,9 @@ FLOOR = 0.62
 SILK = hexc('#c4241c')
 SILK_D = hexc('#8f1512')
 SILK_L = hexc('#e8452c')
+TEAL = hexc('#1f6b66')
+TILE = hexc('#2c4a4c')
+TILE_L = hexc('#3d6463')
 BAMBOO = shade(WHITE, 0.95)
 
 
@@ -57,8 +60,43 @@ def lantern(solid, glow, c, r=0.3, tassel=0.42):
         cylinder(solid, v3(c[0] + 0.012 * math.cos(a), b - 0.07, c[2] + 0.012 * math.sin(a)), v3(c[0] + 0.036 * math.cos(a), b - tassel, c[2] + 0.036 * math.sin(a)), 0.009, 0.007, 4, shade(SILK, 0.9 + 0.2 * (k % 2)))
 
 
+def tiled_roof(solid, X, Z, y0, y1, z0):
+    """A roof of glazed tiles along X: eaves at y0, ridge at y1, sagging slopes and corners that sweep up."""
+    def at(x, t, s, up=0.0):          # t 0 at the ridge, 1 at the eaves
+        lift = 0.34 * (abs(x) / X) ** 5 * (0.35 + 0.65 * t * t)
+        return v3(x * (1 + 0.035 * t * (abs(x) / X) ** 6), y1 + (y0 - y1) * (1.28 * t - 0.28 * t * t) + lift + up, z0 + s * (0.05 + (Z - 0.05) * t))
+    n = 58
+    for s in (-1, 1):
+        for up, col in ((0.0, TILE), (-0.05, hexc('#5c1713'))):
+            sheet(solid, lambda u, v, up=up, s=s: at((2 * u - 1) * X, v, s, up), n, 7, lambda u, v, col=col: shade(col, 0.82 + 0.25 * v), flip=(s > 0) == (up < 0))
+        for k in range(n // 2 + 1):   # rolls of half-round tiles, each ending in a round face
+            x = (2 * k / (n // 2) - 1) * X
+            pts = [at(x, t, s, 0.012) for t in np.linspace(0.02, 1.0, 8)]
+            tube(solid, pts, [0.05] * 8, 8, [shade(TILE_L, 0.9 + 0.16 * ((k * 7 + i) % 3) / 2) for i in range(8)], [(0, 0)] * 8)
+            e, d = pts[-1], norm(pts[-1] - pts[-2])
+            cylinder(solid, e - d * 0.03, e + d * 0.02, 0.066, 0.066, 12, GOLD)
+        tube(solid, [at(x, 1.0, s, -0.035) for x in np.linspace(-X, X, 31)], [0.035] * 31, 6, [GOLD] * 31, [(0, 0)] * 31)
+        for e in (-1, 1):             # the sloping ridges at the two ends
+            pts = [at(e * X, t, s, 0.05) for t in np.linspace(0, 1, 9)]
+            tip = pts[-1] - pts[-2]
+            pts += [pts[-1] + tip * 0.8 + UP * 0.1, pts[-1] + tip * 1.2 + UP * 0.26]
+            tube(solid, pts, [0.075] * 9 + [0.055, 0.02], 10, [TILE_L] * 9 + [GOLD, GOLD], [(0, 0)] * 11)
+    ridge = [at(x, 0, 1, 0.09) * np.array([1, 1, 0]) + v3(0, 0, z0) for x in np.linspace(-X, X, 25)]
+    for up, r, col in ((0.0, 0.1, TILE), (0.12, 0.075, TILE_L), (0.215, 0.045, GOLD)):
+        tube(solid, [p + UP * up for p in ridge], [r] * 25, 10, [col] * 25, [(0, 0)] * 25)
+    for e in (-1, 1):                 # scrolls at the ends of the ridge
+        c, pts = ridge[-1 if e > 0 else 0] + UP * 0.12, []
+        for i in range(17):
+            a = i / 16 * 4.4
+            q = 0.3 * (1 - 0.72 * i / 16)
+            pts.append(c + v3(e * (0.02 + 0.3 - 0.3 + q * math.sin(a) * 0.9), 0.3 - q * math.cos(a), 0))
+        tube(solid, pts, [0.075 - 0.045 * i / 16 for i in range(17)], 9, [GOLD if i > 11 else TILE_L for i in range(17)], [(0, 0)] * 17)
+    m = ridge[12] + UP * 0.26         # a gilded gourd in the middle
+    lathe(solid, [(0.09, 0), (0.12, 0.03), (0.06, 0.07), (0.13, 0.16), (0.12, 0.22), (0.05, 0.29), (0.085, 0.36), (0.075, 0.41), (0.02, 0.47), (0.004, 0.6)], 14, GOLD, at=tuple(m))
+
+
 def feast_raft(emit):
-    planks, solid, glow, tub = MB(), MB(), MB(), MB()
+    planks, solid, glow = MB(), MB(), MB()
     rng = random.Random(12)
     X, Z = 5.2, 3.4
     # logs in the water, tied to cross timbers
@@ -88,16 +126,20 @@ def feast_raft(emit):
         beam(planks, v3(x, FLOOR + 0.02, -1.9), v3(x, 4.7, 0.44), 0.065, 0.085, DARK)
         beam(planks, v3(x, 2.4, -0.7), v3(x, 2.4, 0.5), 0.045, 0.06, DARK)
         bind(solid, v3(x, 4.62, 0.5), (0, 1, 0), 0.15, 6, 0.014)
-    for y, half, lift, r in ((6.12, 4.35, 0.34, 0.15), (5.62, 3.75, 0.0, 0.1)):
-        pts = [v3(half * t, y + lift * abs(t) ** 2.4, 0.55) for t in np.linspace(-1, 1, 21)]
-        tube(solid, pts, [r] * 21, 12, [LACQUER] * 21, [(0, 0)] * 21)
-        for s in (-1, 1):
-            e = pts[-1] if s > 0 else pts[0]
-            d = norm(e - (pts[-2] if s > 0 else pts[1]))
-            tube(solid, [e - d * 0.16, e + d * 0.05, e + d * 0.1], [r * 1.16, r * 1.16, r * 0.5], 12, [GOLD] * 3, [(0, 0)] * 3)
-    for k in range(-3, 4):                                                # struts between the two beams
-        x = k * 0.9
-        box(solid, v3(x, 5.87, 0.55), (0.06, 0.17, 0.05), GOLD if k % 2 else LACQUER_D)
+    for s in (-1, 1):                                                     # through beam with gilded ends
+        cylinder(solid, v3(s * 3.75, 5.62, 0.55), v3(s * 3.87, 5.62, 0.55), 0.125, 0.125, 14, GOLD)
+    cylinder(solid, v3(-3.75, 5.62, 0.55), v3(3.75, 5.62, 0.55), 0.105, 0.105, 14, LACQUER)
+    for k in range(-4, 5):                                                # bracket sets that spread to carry the eaves
+        x = k * 0.8
+        box(solid, v3(x, 5.79, 0.55), (0.09, 0.05, 0.11), GOLD, ch=0.012)
+        box(solid, v3(x, 5.88, 0.55), (0.055, 0.04, 0.3), TEAL, ch=0.01)
+        box(solid, v3(x, 5.88, 0.55), (0.2, 0.04, 0.055), TEAL, ch=0.01)
+        for q in (-0.27, 0, 0.27):
+            box(solid, v3(x, 5.945, 0.55 + q), (0.06, 0.028, 0.06), GOLD, ch=0.01)
+        box(solid, v3(x, 6.0, 0.55), (0.05, 0.035, 0.46), LACQUER, ch=0.01)
+    for q in (-0.42, 0.42):
+        box(solid, v3(0, 6.05, 0.55 + q), (3.7, 0.045, 0.05), LACQUER)
+    tiled_roof(solid, 4.35, 0.98, 6.02, 6.86, 0.55)
     # frame of the board: dark panel, red mouldings, gilded corners and studs
     cy, hx, hy = 4.05, 2.98, 1.38
     box(solid, v3(0, cy, 0.6), (hx - 0.05, hy - 0.05, 0.05), hexc('#120a0c'))
@@ -140,7 +182,7 @@ def feast_raft(emit):
                 for w, c2 in ((0.12, GOLD), (0.74, GOLD)):
                     cylinder(solid, p + d * w, p + d * (w + 0.05), 0.086, 0.086, 12, c2, cap=False)
                 lathe(solid, [(0.082, 0.86), (0.064, 0.86), (0.06, 0.6)], 12, hexc('#171310'), at=tuple(p), M=rot_z(a))
-    lathe(tub, [(0.62, FLOOR), (0.7, FLOOR + 0.5), (0.72, FLOOR + 0.55)], 22, shade(WARM, 0.9), at=(0, 0, -1.9))
+    lathe(planks, [(0.62, FLOOR), (0.7, FLOOR + 0.5), (0.72, FLOOR + 0.55)], 22, shade(WARM, 0.9), at=(0, 0, -1.9))
     for y, rr in ((FLOOR + 0.1, 0.645), (FLOOR + 0.42, 0.7)):
         torus(solid, (0, y, -1.9), rr, 0.017, IRON, 26, 5)
     lathe(solid, [(0.7, FLOOR + 0.46), (0.3, FLOOR + 0.5), (0.0, FLOOR + 0.51)], 20, hexc('#cbb489'), at=(0, 0, -1.9))
@@ -163,7 +205,6 @@ def feast_raft(emit):
         rope(solid, v3(s * (X - 0.35), FLOOR + 0.66, Z - 0.35), v3(s * (X - 0.35), FLOOR + 0.66, -Z + 0.35), 0.22, 0.018, 14, 6)
         rope(solid, v3(s * (X - 0.35), FLOOR + 0.2, Z - 0.3), v3(s * (X + 1.6), -1.4, Z + 2.2), 0.2, 0.022, 10, 6)
     out(emit, 'feastRaft', tri_planks=planks, solid=solid, glow=glow)
-    emit('feastRaft', 'tri-wood', 0, tub, **HARD)
 
 
 def feast_lantern(emit):
@@ -211,7 +252,7 @@ def sparkler_table(emit):
     top = [solid.add(v3(x, H + 0.004, z), UP, SILK) for x, z in rim]
     mid = solid.add(v3(0, H + 0.004, 0), UP, shade(SILK, 1.05))
     for k in range(n):
-        solid.tri(mid, top[(k + 1) % n], top[k]) if False else solid.tri(mid, top[k], top[(k + 1) % n])
+        solid.tri(mid, top[k], top[(k + 1) % n])
     prev = None
     for row, (drop, col) in enumerate(((0.0, SILK), (0.12, SILK), (0.25, shade(SILK, 0.92)), (0.33, shade(SILK, 0.88)), (0.331, GOLD), (0.37, GOLD))):
         ring = []
