@@ -92,6 +92,9 @@ vec3 lampLight(vec3 p, vec3 n) {
   return sum;
 }
 `;
+/** For a shader written from scratch: `lampLight(place, way it faces)` times `uLampLevel`, and what it reads. */
+export const LAMP_GLSL = PARS;
+export const lampUniforms = (): Record<string, THREE.IUniform> => ({ ...LAMPS });
 const ADD = /* glsl */ `#include <lights_fragment_end>
 if (uLampLevel > 0.0 || uBurst.r + uBurst.g + uBurst.b > 0.0) {
   // where this is in the world, from where it is in front of the camera

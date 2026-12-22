@@ -24,7 +24,7 @@ const doc = await io.read(file);
 refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
 const bay = /^(bay|woodwork)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
-const coarse = bay || /^(summit|stones)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit and the stones)
+const coarse = bay || /^(summit|stones|springs)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit, the stones and the hot springs)
 const steps = { POSITION: coarse ? 2048 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, step] of Object.entries(steps)) {
   const a = prim.getAttribute(name)?.getArray();

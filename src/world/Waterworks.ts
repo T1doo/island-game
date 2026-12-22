@@ -6,6 +6,7 @@ import { BROOK, BROOK_SPRING, FALL, LAKE_CENTRE, LAKE_LEVEL, lakeEdge } from './
 import { LAGOON_SLIDE } from '../villa/lagoon';
 import { LAKE_SLIDE } from './slides';
 import { SPRING, resample, soften } from './Streams';
+import { springBrook } from './springs/ground';
 import type { World } from './World';
 import type { CaveField } from '../cave/field';
 
@@ -40,7 +41,7 @@ const FRESH_VERT = /* glsl */ `
   }`;
 
 /** Light on white water. The sky of the night is deep blue; foam lit by it alone would glow like a neon tube, so it loses most of its colour. */
-const SPRAY_LIGHT = /* glsl */ `
+export const SPRAY_LIGHT = /* glsl */ `
   vec3 sprayLight(float sun) {
     vec3 l = uSunColor * 0.16 * sun + uAmbient * 0.3;
     return mix(l, vec3(dot(l, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 1.0, 1.12), 0.9 - 0.65 * uDay);
@@ -240,6 +241,7 @@ export class Waterworks {
     this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }), 10, this.material(1, { sea: 278 }));
     this.sheet(this.over(this.course(world.meta.upper, 0.4, 0.7, 0.06, { from: 0, to: 0 }), big.rows), 10, this.material(1));
     this.sheet(this.over(this.course(brook, 0.4, 0.45, 0, { from: 0, to: 0 }), small.rows), 10, this.material(1));
+    this.sheet(this.course(springBrook(), 0.6, 0.35, 0, { from: 1.6, to: 5 }), 6, this.material(1));      // out of the hot springs to the sea
     this.strands(lm.fall, big.rows, [[-0.62, 0.55, 0.3, 0.0], [0.55, 0.62, 0.38, 0.05], [-0.12, 0.7, 0.62, 0.02], [0.98, 0.34, 0.1, 0.24], [-1.02, 0.3, 0.05, 0.16]]);
     this.strands(FALL, small.rows, [[-0.45, 0.55, 0.22, 0], [0.5, 0.5, 0.26, 0.04], [0.98, 0.3, 0.05, 0.1]]);
     this.seep(SPRING, SPRING.basin.level + 0.06, 1);
