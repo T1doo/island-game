@@ -648,6 +648,44 @@ def planter_box(k, w=1.6, seed=2, mat='concrete'):
     k.col(-w / 2, 0, -0.2, w / 2, 0.7, 0.2)
 
 
+@item('bed_grass')
+def bed_grass(k, w=0.9, d=0.5, seed=11, bloom='petal_pink', agave=True):
+    """Planting without a box, for the built-in stone planters: a w x d module with its soil at y 0."""
+    rnd = random.Random(seed)
+    for i in range(7):                                         # tufts of fine grass
+        cx, cz = rnd.uniform(-w / 2 + 0.08, w / 2 - 0.08), rnd.uniform(-d / 2 + 0.07, d / 2 - 0.07)
+        for j in range(9):
+            a = j * 2.39996 + rnd.uniform(-0.3, 0.3)
+            L, lean = rnd.uniform(0.26, 0.46), rnd.uniform(0.08, 0.24)
+            tip = (cx + math.cos(a) * lean, L, cz + math.sin(a) * lean)
+            leaf_blade(k, (cx + math.cos(a) * 0.02, -0.02, cz + math.sin(a) * 0.02), tip, 0.022, ('leaf', 'leaf_dark', 'leaf_silver')[(i + j) % 3],
+                       sag=lean * 0.7, fold=0.4, n=3, side=(math.cos(a), 0, math.sin(a)))
+    if agave:                                                  # one silver rosette
+        cx, cz = rnd.uniform(-w / 5, w / 5), rnd.uniform(-d / 8, d / 8)
+        for i in range(17):
+            a = i * 2.39996
+            u = i / 16
+            L, el = 0.27 - 0.1 * u, 0.35 + 1.0 * u
+            tip = (cx + math.cos(a) * math.cos(el) * L, 0.02 + math.sin(el) * L, cz + math.sin(a) * math.cos(el) * L)
+            leaf_blade(k, (cx, 0.0, cz), tip, 0.075, 'leaf_silver', sag=-0.02, fold=0.35, n=4, side=(-math.sin(a), 0, math.cos(a)))
+    if bloom:                                                  # low flowers between the tufts
+        for i in range(11):
+            cx, cz = rnd.uniform(-w / 2 + 0.05, w / 2 - 0.05), rnd.uniform(-d / 2 + 0.05, d / 2 - 0.05)
+            h = rnd.uniform(0.16, 0.34)
+            k.tube([(cx, -0.01, cz), (cx + rnd.uniform(-0.03, 0.03), h, cz + rnd.uniform(-0.03, 0.03))], 0.0035, 'leaf_dark', seg=3)
+            for j in range(5):
+                a = j * 1.2566 + i
+                tip = (cx + math.cos(a) * 0.042, h + 0.018, cz + math.sin(a) * 0.042)
+                leaf_blade(k, (cx, h, cz), tip, 0.04, bloom, sag=0.006, fold=0.2, n=2, side=(-math.sin(a), 0, math.cos(a)))
+            for j in range(3):
+                a = j * 2.1 + i
+                leaf_blade(k, (cx, h * 0.3, cz), (cx + math.cos(a) * 0.09, h * 0.45, cz + math.sin(a) * 0.09), 0.05, 'leaf', sag=0.02, n=2, side=(-math.sin(a), 0, math.cos(a)))
+
+
+variant('bed_grass_b', 'bed_grass', seed=23, bloom='petal_white', agave=False)
+variant('bed_grass_c', 'bed_grass', seed=37, bloom=None)
+
+
 @item('vase_branches')
 def vase_branches(k, seed=3, mat='ceramic', s=1.0):
     """Tall floor vase with dry branches."""
@@ -879,14 +917,26 @@ def umbrella(k, r=1.6, cloth='linen_white'):
     """Cantilever-free centre-pole parasol."""
     k.cyl(0, 0, 0, 0.3, 0.06, 'concrete', seg=20, bev=0.01)
     k.tube([(0, 0.06, 0), (0, 2.65, 0)], 0.025, 'teak', seg=10)
-    n = 8
-    rows = [[(0, 2.62, 0)] * (n + 1), [(math.cos(a) * r * 0.5, 2.42, math.sin(a) * r * 0.5) for a in (i * 2 * math.pi / n for i in range(n + 1))],
-            [(math.cos(a) * r, 2.12, math.sin(a) * r) for a in (i * 2 * math.pi / n for i in range(n + 1))]]
-    k.strip(rows, cloth, flat=True)
+    n, sub, rings = 8, 4, 5                    # canopy: 8 ribs, cloth sagging between them, a lining underneath and a hem
+    def cloth_at(u, i, drop=0.0):
+        a = i * 2 * math.pi / (n * sub)
+        w = (i % sub) / sub
+        sag = math.sin(math.pi * w)
+        rr = r * u * (1 - 0.045 * sag * u)
+        return (math.cos(a) * rr, 2.62 - 0.36 * u - 0.14 * u * u - 0.05 * sag * u - drop, math.sin(a) * rr)
+    top = [[cloth_at(u / rings, i) for i in range(n * sub + 1)] for u in range(rings + 1)]
+    k.strip(top, cloth)
+    k.strip([[cloth_at(u / rings, i, 0.008) for i in range(n * sub, -1, -1)] for u in range(rings + 1)], cloth)
+    hem = [[(p[0] * q, p[1] - d, p[2] * q) for p in top[-1]] for (q, d) in ((1.0, 0.0), (1.004, 0.07))]
+    k.strip(hem, cloth)
+    k.strip([[(p[0] * 0.997, p[1], p[2] * 0.997) for p in reversed(row)] for row in hem], cloth)
+    k.cyl(0, 1.84, 0, 0.045, 0.1, 'brass', seg=12)
+    k.cyl(0, 2.5, 0, 0.05, 0.07, 'brass', seg=12)
     for i in range(n):
         a = i * 2 * math.pi / n
-        k.tube([(0, 2.6, 0), (math.cos(a) * r, 2.11, math.sin(a) * r)], 0.008, 'teak', seg=4)
-        k.tube([(0, 1.9, 0), (math.cos(a) * r * 0.5, 2.38, math.sin(a) * r * 0.5)], 0.006, 'teak', seg=4)
+        rib = [(math.cos(a) * r * u, 2.60 - 0.36 * u - 0.14 * u * u - 0.012, math.sin(a) * r * u) for u in (0.03, 0.35, 0.7, 0.99)]
+        k.tube(rib, 0.009, 'teak', seg=5)
+        k.tube([(math.cos(a) * 0.04, 1.9, math.sin(a) * 0.04), rib[1]], 0.007, 'teak', seg=5)
     k.ball(0, 2.67, 0, 0.035, 'brass', seg=8)
     k.col(-0.1, 0, -0.1, 0.1, 2.0, 0.1)
 
