@@ -6,6 +6,7 @@ import { CAST } from '../../src/game/npc/cast';
 import { CHATTER } from '../../src/game/npc/chatter';
 import { COMMON, intro, ORDERS, SERVED } from '../../src/game/npc/common';
 import { COUNT, FESTIVE, HAPPY, SOON, WISHES } from '../../src/game/npc/newYear';
+import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
 import { MENUS } from '../../src/game/dining/menus';
@@ -18,6 +19,7 @@ for (const x of [...CHATTER, ...FESTIVE]) for (const l of x.lines) add(x.who[l.b
 for (const [id, w] of Object.entries(WISHES)) for (const line of [w.before, w.after, HAPPY]) add(id, line);
 for (const [id, line] of Object.entries(SOON)) add(id, line);
 for (const line of COUNT.lines) add(COUNT.who, line);
+for (const x of NEWS) add(x.who, x.line);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
 for (const p of PEOPLE) {
