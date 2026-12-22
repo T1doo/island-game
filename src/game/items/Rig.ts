@@ -43,8 +43,12 @@ class Mount {
 
 /** Offsets of each decoration from its bone, in the character's axes. */
 const WEAR_AT: Record<string, { where: AttachPoint; pos: [number, number, number]; rot?: [number, number, number]; scale?: number }> = {
-  hatPirate: { where: 'head', pos: [0, 0.112, 0.012], rot: [-0.1, 0, 0], scale: 0.96 },
-  crown: { where: 'head', pos: [0, 0.135, 0.008], rot: [-0.12, 0, 0] },
+  hatPirate: { where: 'head', pos: [0, 0.134, 0.006], rot: [-0.12, 0, 0], scale: 1.07 },
+  hatExplorer: { where: 'head', pos: [0, 0.140, -0.002], rot: [-0.20, 0, 0], scale: 1.06 },
+  featherBand: { where: 'head', pos: [0, 0.132, 0.004], rot: [-0.12, 0, 0], scale: 1.0 },
+  goggles: { where: 'head', pos: [0, 0.092, 0] },
+  toothNecklace: { where: 'back', pos: [0, 0.15, 0.0] },
+  crown: { where: 'head', pos: [0, 0.146, 0.004], rot: [-0.12, 0, 0], scale: 1.22 },
   lei: { where: 'back', pos: [0, 0.165, 0.0] },
   necklace: { where: 'back', pos: [0, 0.15, 0.0] },
   parrot: { where: 'back', pos: [-0.185, 0.197, -0.012] },

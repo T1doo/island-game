@@ -21,6 +21,8 @@ export interface Look {
   flower: boolean; flowerColor: string;
   /** something else is worn on the head (a scarf, a rain hat): the hair is the flat cut that goes under a hat */
   covered?: boolean;
+  /** Under a deep hat with a brim all round: a bun or a tail is pinned up inside it. */
+  pinned?: boolean;
   /** a child's body (islanders only) */
   child?: boolean;
 }

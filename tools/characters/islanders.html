@@ -2,6 +2,7 @@
 <!-- Development page for looking at the islanders with what they wear and hold. Open it through the dev server:
        /tools/characters/islanders.html?who=haishen,agui:grill:2.5&cols=6
      Each entry is id[:act[:seconds[:yaw]]] (acts in src/game/npc/people.ts; the act's first step plays; scan.2 is the third). Without `who`: everybody at the first thing they do in the day.
+     `id:=<clip>+<thing>+<thing>:<seconds>` plays any clip with those things in hand.
      Other parameters: cols, dist, cy, fov, talk=<clip> (that clip, with what they keep in their hands in a conversation), far (the distant model), blink (eyes shut). -->
 <html><body style="margin:0"><canvas id="c"></canvas>
 <script type="module">
@@ -34,7 +35,8 @@ for (const [id, act, secs = '2', yaw = '0.45'] of cells) {
   const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(2.5, 5, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 0.5, far: 12 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(sun);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.MeshStandardMaterial({ color: 0xd9c79a, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const ch = new Character(p.look, 512), w = new Wardrobe(ch, models, thingsOf(p)), [name, n] = (act || p.day[0].do).split('.'), a = ACTS[name], step = a.steps[+(n || 0)], size = p.size ?? 1;
+  const free = act?.startsWith('=') ? act.slice(1).split('+') : null, [name, n] = (free ? 'stand' : act || p.day[0].do).split('.'), a = ACTS[name], step = free ? { a: free[0], hold: free.slice(1) } : a.steps[+(n || 0)], size = p.size ?? 1;
+  const ch = new Character(p.look, 512), w = new Wardrobe(ch, models, [...thingsOf(p), ...(step.hold ?? []).map((id) => ({ id }))]);
   ch.root.scale.setScalar(size); ch.root.rotation.y = +yaw; scene.add(ch.root);
   const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 50); cam.position.set(0, cy + dist * 0.12, dist); cam.lookAt(0, cy, 0);
   const talk = q.get('talk'), hold = talk ? a.keep ?? [] : step.hold ?? [];

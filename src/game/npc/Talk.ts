@@ -7,6 +7,7 @@ import { CAST } from './cast';
 import { makeMind, nextLine } from './chat/brains';
 import { PLACES, placeIn, wayTo } from './chat/places';
 import { LIMITS, type ChatTurn } from './chat/types';
+import { COMMON } from './common';
 import type { Islanders } from './Islanders';
 import type { Npc } from './Npc';
 
@@ -29,6 +30,9 @@ const STORE = 'island.npc.v1';
 const WHERE = /怎么走|怎么去|在哪|哪里|哪儿|哪边|往哪|路线|方向|多远|带我去|想去/;
 const E = new THREE.Vector3(), AT = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
+/** Written behind what is said (see common.ts). */
+const aside = (line: string, what: string): string => { const [first, ...rest] = line.split('|'); return [`${first}（${what}）`, ...rest].join('|'); };
+
 /** A conversation between the player and one islander: what is offered, what is answered, and where the camera stands. */
 export class Talk {
   readonly panel: TalkPanel;
@@ -46,8 +50,7 @@ export class Talk {
   constructor(private host: TalkHost) {
     this.panel = new TalkPanel(host.touch, LIMITS.playerChars);
     if (host.persist) { try { this.memory = { ...this.memory, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { /* starts afresh */ } }
-    this.panel.onPage = (mark) => { if (mark) this.npc?.gesticulate(mark); };
-    this.panel.onLetter = (line, i) => { if (this.npc) host.npcs.letter(this.npc, line, i); };
+    this.panel.onPage = (mark, line) => { const n = this.npc; if (!n) return 0; if (mark) n.gesticulate(mark); return host.npcs.speak(n, line); };
     this.panel.onSay = (text) => this.ask(text);
     this.panel.onLeave = () => this.end();
     host.npcs.onTalk = (n) => this.start(n);
@@ -88,7 +91,7 @@ export class Talk {
     this.host.npcs.met(n);
     if (!quietly) {
       const line = nextLine(`${n.def.id}.bye`, n.persona.bye);
-      this.host.npcs.call(n, line.replace(/\[[^\]]\]/g, '').split('|')[0], 3.2);
+      this.host.npcs.call(n, line.replace(/\[[^\]]\]/g, '').split('|')[0], 3.2, 1);
       n.gesticulate('挥');
     }
     this.left = 0.4;
@@ -131,12 +134,12 @@ export class Talk {
     const n = this.npc!;
     const who = CAST.find((c) => text.includes(c.name));
     if (who) {
-      if (who.id === n.def.id) return '[笑]我不就在你眼前嘛！';
+      if (who.id === n.def.id) return COMMON.me[0];
       const o = this.host.npcs.byId(who.id);
-      if (!o || o.hidden) return `[想]${who.name}啊，这会儿应该回去歇着了。|明天天亮再去找吧。`;
+      if (!o || o.hidden) return aside(COMMON.asleep[0], who.name);
       this.goal = { id: `npc-${who.id}`, name: who.name, x: o.pos.x, z: o.pos.z };
       const w = wayTo(n.pos, o.pos), near = this.nearest(o.pos);
-      return w.metres < 25 ? `[指]${who.name}？就在旁边呀，你看。` : `[指]${who.name}这会儿在${near}那边，从这儿往${w.text}。`;
+      return w.metres < 25 ? aside(COMMON.beside[0], who.name) : aside(COMMON.there[0], `${who.name}在${near}，${w.text}`);
     }
     const place = placeIn(text);
     return place ? this.wayLine(place) : null;
@@ -144,9 +147,9 @@ export class Talk {
 
   private wayLine(place: Goal & { blurb?: string }): string {
     const w = wayTo(this.npc!.pos, place);
-    if (w.metres < 25) return `[笑]${place.name}？你已经到啦，就是这儿。`;
+    if (w.metres < 25) return aside(COMMON.arrived[0], place.name);
     this.goal = { id: place.id, name: place.name, x: place.x, z: place.z };
-    return `[指]${place.name}呀，往${w.text}。${place.blurb ? `|[点]${place.blurb.split(/[，：]/)[0]}，值得去看看。` : ''}`;
+    return aside(COMMON.way[0], `${place.name}在${w.text}`) + (place.blurb ? `|${aside(COMMON.worth[0], place.blurb.split(/[，：]/)[0])}` : '');
   }
 
   private nearest(p: { x: number; z: number }): string {
@@ -160,7 +163,7 @@ export class Talk {
       out.push({ kind: 'back', text: '聊点别的', act: () => { this.places = null; this.panel.offer(this.choices()); } });
       return out;
     }
-    if (this.goal) { const g = this.goal; out.push({ kind: 'way', text: '在地图上标出来', act: () => { this.host.setGoal(g); this.goal = null; this.host.notify(`已在地图上标出：${g.name}`); this.answer(`[点]标好了，跟着小地图上的箭头走就行。`); } }); }
+    if (this.goal) { const g = this.goal; out.push({ kind: 'way', text: '在地图上标出来', act: () => { this.host.setGoal(g); this.goal = null; this.host.notify(`已在地图上标出：${g.name}`); this.answer(COMMON.marked[0]); } }); }
     const serve = this.host.service();
     if (serve) out.push({ kind: 'do', text: serve.text, act: () => { this.end(true); serve.act(); } });
     const fresh = n.persona.topics.filter((t) => !told.includes(t.id)), old = n.persona.topics.filter((t) => told.includes(t.id));
@@ -174,14 +177,14 @@ export class Talk {
     const n = this.npc!, d = (p: Goal) => Math.hypot(p.x - n.pos.x, p.z - n.pos.z);
     this.turns.push({ from: 'player', text: '附近有什么好去处？' });
     this.places = PLACES.filter((p) => d(p) > 28).sort((a, b) => d(a) - d(b)).slice(0, this.host.touch ? 7 : 6);
-    this.answer(nextLine('places', ['[想]好去处可不少，你想去哪儿？', '[指]这附近能逛的地方多着呢，挑一个？']));
+    this.answer(nextLine('places', COMMON.places));
   }
 
   private give(what: 'coconut' | 'banana', word: string): void {
     this.host.bag[what]--;
     this.memory.gifts++; this.save();
     this.turns.push({ from: 'player', text: `（送出一个${word}）这个给你！` });
-    this.answer(nextLine('gift', [`[谢]给我的？太谢谢你了！|[笑]这${word}一看就很新鲜。`, `[心]哎呀，还惦记着我呢！${word}我最喜欢了。`, `[谢]正好有点饿了，谢谢你的${word}！`]));
+    this.answer(nextLine('gift', COMMON.gift));
   }
 
   // ---------------------------------------------------------------- every frame
@@ -190,7 +193,7 @@ export class Talk {
     if (this.left > 0) this.left -= dt;
     if (n) {
       this.panel.update(dt);
-      n.speaking = this.panel.speaking;
+      n.speaking = this.panel.speaking || this.host.npcs.voices.speaker === n.def.id;
       n.face(dt, player.pos);
       const yaw = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
       player.yaw += Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw)) * (1 - Math.exp(-dt * 8));
