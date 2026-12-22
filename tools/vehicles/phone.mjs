@@ -21,7 +21,7 @@ const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  $
 const at = (id) => page.evaluate((id) => { const e = document.querySelector(`.tc-btn[data-id="${id}"]`); if (!e || e.classList.contains('gone')) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id);
 const tap = async (id) => { const p = await at(id); if (!p) throw new Error(`button ${id} is not showing`); await touch('touchStart', [p]); await touch('touchEnd', []); await steps(2); };
 const labels = () => page.evaluate(() => [...document.querySelectorAll('.tc-btn:not(.gone)')].map((e) => `${e.dataset.id}:${e.querySelector('.tc-label').textContent}`).join(' '));
-const now = () => page.evaluate(() => { const g = window.__game, v = g.vehicles.riding, s = v?.sim; return { riding: v?.spot.id ?? '', state: g.player.state, v: s?.forward ?? 0, x: s?.x, z: s?.z, yaw: s?.yaw, y: s?.y, landed: s?.landed, clearance: s?.clearance, lights: v?.lights, hint: document.getElementById('hud-hint').textContent }; });
+const now = () => page.evaluate(() => { const g = window.__game, v = g.vehicles.riding, s = v?.sim; return { riding: v?.spot.id ?? '', state: g.player.state, v: s?.forward ?? 0, x: s?.x, z: s?.z, yaw: s?.yaw, y: s?.y, landed: s?.landed, clearance: s?.clearance, lights: v?.lights, stick: `${g.input.stickX.toFixed(2)},${g.input.stickY.toFixed(2)}`, hint: document.getElementById('hud-hint').textContent }; });
 /** two buttons, or a button and the edge of the screen, must not lie on top of each other */
 const layout = () => page.evaluate(() => {
   const b = [...document.querySelectorAll('.tc-btn:not(.gone)')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.dataset.id, x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 }; }), bad = [];
@@ -59,9 +59,11 @@ for (const kind of kinds) {
   s = await now();
   check(`${kind}: the joystick drives forward`, s.v > 7, `${(s.v * 3.6).toFixed(0)} km/h`);
   await touch('touchMove', [[175, H - 165]]);
+  // the browser hands touch moves over once a frame: wait for this one to arrive before stepping
+  await page.waitForFunction(() => window.__game.input.stickX > 0.5, null, { timeout: 5000 }).catch(() => {});
   await steps(25);
   const turned = await now();
-  check(`${kind}: and steers to the right`, turned.yaw < s.yaw - 0.15, `yaw ${s.yaw.toFixed(2)} -> ${turned.yaw.toFixed(2)}`);
+  check(`${kind}: and steers to the right`, turned.yaw < s.yaw - 0.15, `yaw ${s.yaw.toFixed(2)} -> ${turned.yaw.toFixed(2)}, ${(turned.v * 3.6).toFixed(0)} km/h, stick ${turned.stick}`);
   await draw(); await page.screenshot({ path: `shots/vehicles-phone-${kind}.png` });
   await touch('touchEnd', []);
   await tap('sprint');
