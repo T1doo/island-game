@@ -43,6 +43,8 @@ export interface VillaData {
   tables?: (number | string)[][];
   /** where people who work here stand (local spot on the floor, facing), and a round they can walk [x, z] without bumping into anything */
   staff?: { role: string; at: number[]; r: number; path?: number[][] }[];
+  /** a dragon kiln (src/game/pottery): the holes wood is thrown into, and the top of its chimney */
+  kiln?: { holes: number[][]; smoke: number[] };
 }
 
 export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; /** the leaf itself, solid wherever it is drawn */ leaf?: Leaf; /** which way it swings: 1 as built, -1 the other way */ swing: number; /** the way through it, in the world */ through: [number, number]; open: boolean; t: number; home: THREE.Vector3 }

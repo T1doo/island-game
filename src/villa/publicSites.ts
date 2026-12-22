@@ -71,6 +71,14 @@ export const PUBLIC_SITES: VillaSite[] = [
     pits: [], clear: [[-14, -10, 10, -7], [-14, 2, -6, 12]], lamp: 0.75, daylight: 0.23,
   },
   {
+    // 溪山窑: a pottery of three brick vaults and three storeys in the hollow east of the river, its glass front to the west; the
+    // walled court lies before it, the dragon kiln climbs the hill to the north (its slope: src/world/pottery/ground.ts)
+    id: 'pottery', name: '溪山窑', x: 232, z: 104, rot: 3, pad: 10.8, floor: 0.3,
+    flat: [-19.5, -15.4, 13.6, 18], blend: 6,
+    bare: [[-12, -15, 13, 8], [-15.6, 6.6, 13.4, 18], [-46, 9, -15, 14.2]],
+    pits: [], clear: [[-19, -20, 14, -15], [-16, 17, 14, 26]], lamp: 0.8, daylight: 0.23,
+  },
+  {
     // 云汤山居: a hot spring above the north cliff. House of two storeys, an open pool between boulders under the rock and a
     // covered bath on posts over the slope; one comes in from the summit trail through a gate in a bamboo fence
     id: 'spring', name: '云汤山居', x: -42.3, z: -312.3, rot: 2, pad: 84.34, floor: 0.61,
