@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { handLit } from '../render/lamps';
 import { G } from '../render/globals';
 import { sharedCaustics } from '../sea/material';
 
@@ -215,6 +216,7 @@ export class MaterialLibrary {
             // reflections stay visible on clear glass
             gl_FragColor.a = clamp( diffuseColor.a + dot( reflectedLight.indirectSpecular + reflectedLight.directSpecular, vec3( 0.4 ) ), 0.0, 0.96 );
           #endif`);
+      handLit(sh);
     };
     m.customProgramCacheKey = () => `villa-${mode}-${light.inSea ? 's' : ''}${glass ? 'g' : ''}${spec.tex ? 't' : ''}`;
     return m;

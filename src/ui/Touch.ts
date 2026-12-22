@@ -85,6 +85,7 @@ const REWRITE: [RegExp, string][] = [
   [/：按 F 或鼠标左键放下.*$/g, '：滑动屏幕对准位置，点「放置」'], [/拆除：对准后按 F 或鼠标左键.*$/g, '拆除：滑动屏幕对准，点「拆掉」 · 「返回」继续放置'], [/正在盖… · Z 停下并撤销/g, '正在盖… · 点「撤销」停下'],
   [/在哪里都能按 K 盖房子/g, '在哪里都能点「动作」里的「盖房子」'],
   [/朝镜头看的方向游 · A D 转弯 · Shift 加速 · S 慢下来 · 按 E 松手/g, '滑屏定方向 · 摇杆转弯、后拉减速 · 「快游」加速'],
+  [/ · 按 R 放生/g, ' · 点「放生」放回水里'], [/ · 按 R 取下来吃 · 按移动键收进鱼篓/g, ' · 点「取下来」就吃 · 推摇杆收进鱼篓'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/移动鼠标选位置 · 点击落子 · R 悔棋/g, '点棋盘选位置 · 再点一下或点「落子」放下'], [/空格 再下一局/g, '点「落子」再下一局'],
   [/A D 换姿势 · 移动鼠标取景 · 空格 拍照/g, '摇杆左右换姿势 · 滑动屏幕取景 · 点「拍照」'],
@@ -105,7 +106,7 @@ const REWRITE: [RegExp, string][] = [
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
   [/按 R 自己弹/g, '点「自己弹」'],
-  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
+  [/按 L 点亮提灯/g, '点「提灯」照路'], [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
   // from here on single phrases: they must come after the whole sentences above, which contain them
@@ -209,7 +210,7 @@ export class TouchControls {
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
     this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => (st() === 'ground' || this.ctx.emoting === true) && ride() !== 'build' }, 'c');
     this.add({ id: 'low', icon: ICON.dive, label: () => (this.ctx.low ? '起身' : '翻滚'), code: 'KeyC', show: () => st() === 'ground' && !ride() && !!(this.ctx.low || this.ctx.dashing) }, 'extra');
-    for (const [label, code] of [['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
+    for (const [label, code] of [['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2'], ['吃烤鱼', 'Digit5']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
     if (this.mobile) this.enable();

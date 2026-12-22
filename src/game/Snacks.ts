@@ -5,6 +5,9 @@ import { CUES } from '../player/Character';
 import { NUT_R, PALM } from '../player/character/acts';
 import type { World } from '../world/World';
 import * as held from './held';
+import { CookedFish } from './held/cooked';
+import { COOKED_LOOK, type Fish } from './Pantry';
+import { FIRE_MAX } from './play/fishes';
 
 /** juice: a young coconut with a straw from the bar; skewer: grilled fish on a stick from the market */
 type Food = 'coconut' | 'banana' | 'juice' | 'skewer';
@@ -37,6 +40,9 @@ export class Snacks {
   private lid: THREE.Object3D | null = null;
   private drink: THREE.Group | null = null;
   private skewer: { group: THREE.Group; bits: THREE.Object3D[] } | null = null;
+  /** a whole roasted fish on a short stick */
+  private roast: { group: THREE.Group; fish: CookedFish } | null = null;
+  private faceUntil = -1;
   private loose: Loose[] = [];
   private pour: [number, number] | null = null;      // when the water starts and stops going down
   private peels: number[] = [];          // when each strip of peel starts to come down
@@ -131,6 +137,45 @@ export class Snacks {
     return true;
   }
 
+  /**
+   * A roasted fish, held by the stick: bites out of its back until there are only bones, and those are thrown away.
+   * A burnt one is eaten with a frown and a shake of the head. (The very big ones come from the grill in pieces.)
+   */
+  eatFish(f: Fish): boolean {
+    if (this.meal) return false;
+    if (f.cm > FIRE_MAX) return this.eat('skewer');
+    const c = this.player.character, r = this.roastItem(), steps: Step[] = [], N = CUES.nibble.at, len = c.duration('nibble') || CUES.nibble.length;
+    const on = (at: number, fn: () => void) => steps.push({ at, fn }), sound = (at: number, name: string, volume: number, rate = 1) => on(at, () => this.onSound(name, volume, rate * (0.95 + Math.random() * 0.1)));
+    const [a, b] = COOKED_LOOK[f.cook ?? 'done'], burnt = f.cook === 'burnt', raw = f.cook === 'half', rounds = f.cm > 24 ? 2 : 1;
+    r.fish.setFish(f.id, Math.min(f.cm, 40)); r.fish.setCook(a, b);          // a longer one would stand far above the head
+    // the clip bites at 0.2 and 0.16 m above the fist: the fish hangs there with its back to the mouth, tail just above the hand
+    const mouth = Math.max(0.045 + r.fish.length, 0.18 + r.fish.length * 0.42), deep = 0.15;
+    r.fish.position.y = mouth;
+    this.peels = []; this.pour = null; this.passing = null;
+    this.take(r.group, 'handR');
+    let n = 0;
+    for (let round = 0; round < rounds; round++) {
+      const t0 = round * len;
+      on(Math.max(0, t0 - 0.03), () => this.player.gesture('nibble', len + 0.2));
+      [N.bite1, N.bite2].forEach((bite, i) => {
+        const last = round === rounds - 1 && i === 1, k = n++;
+        on(t0 + bite + 0.05, () => { if (last) r.fish.picked(); else r.fish.bite(k, mouth - (i ? 0.16 : 0.2) - round * 0.05, deep, Math.max(0.026, r.fish.length * 0.12)); this.onSound('munch', 0.8, burnt ? 1.25 : 0.95 + Math.random() * 0.1); });
+        if (burnt) sound(t0 + bite + 0.12, 'crack', 0.22, 1.7);
+        sound(t0 + bite + 0.5, 'munch', 0.4, 1.1); sound(t0 + bite + 0.8, 'munch', 0.32, 1.18);
+      });
+    }
+    let t = rounds * len;
+    if (burnt || raw) { on(N.bite1 + 0.35, () => { this.faceUntil = 1; c.face({ smile: -0.8, brow: -0.7, blink: burnt ? 0.55 : 0.2 }); }); on(t - 0.03, () => this.player.gesture('no', 1.3)); t += 1.2; }
+    else on(t - 0.6, () => { this.faceUntil = 1; c.face({ smile: 1, brow: 0.35, blink: 0.5 }); });
+    on(t - 0.5, () => this.onSay(pickOne(burnt ? ['焦是焦了点……也不是不能吃', '一嘴的炭，下次早点翻面', '外面是炭，里面还是香的'] : raw ? ['中间还有点生，下次多烤一会儿', '嚼起来滑溜溜的'] : f.cook === 'perfect' ? ['外焦里嫩，香！', '鱼皮脆，鱼肉甜，绝了', '自己烤的就是香'] : ['烤鱼真香', '热乎乎的，好吃'])));
+    on(t + CUES.toss.at.release, () => { this.fling(r.group); this.onSound('whoosh', 0.25, 1.4); });
+    on(Math.max(0, t - 0.03), () => this.player.gesture('toss', CUES.toss.length + 0.2));
+    t += CUES.toss.length;
+    steps.sort((x, y) => x.at - y.at);
+    this.meal = { t: 0, steps, end: t };
+    return true;
+  }
+
   /** Once a frame, after the character has moved. */
   update(dt: number): void {
     this.fall(dt);
@@ -159,6 +204,7 @@ export class Snacks {
     const c = this.player.character, inAir = new Set(this.loose.map((l) => l.obj));
     for (const o of this.warm()) if (o.parent && !inAir.has(o)) { c.detach(o); this.scene.remove(o); }
     this.both = null; this.passing = null;
+    if (this.faceUntil > 0) { this.faceUntil = -1; c.face({}); }
     this.player.gesture('idle', 0);
     this.meal = null;
   }
@@ -257,7 +303,7 @@ export class Snacks {
   }
 
   /** Everything that is held while eating, built now, so that `Game.prewarm` can draw it once behind the loading screen. */
-  warm(): THREE.Object3D[] { return [this.bananaItem(), this.nutItem(), this.cupItem().group, this.lidItem(), this.drinkItem(), this.skewerItem().group]; }
+  warm(): THREE.Object3D[] { return [this.bananaItem(), this.nutItem(), this.cupItem().group, this.lidItem(), this.drinkItem(), this.skewerItem().group, this.roastItem().group]; }
 
   private bananaItem(): held.Banana { return (this.banana ??= held.make('banana')); }
   private nutItem(): THREE.Object3D { return (this.nut ??= held.make('coconut')); }
@@ -277,6 +323,14 @@ export class Snacks {
     nut.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().set(0, 0, 1), V().set(1, 0, 0), V().set(0, 1, 0)));
     g.add(nut);
     return (this.drink = g);
+  }
+
+  private roastItem(): { group: THREE.Group; fish: CookedFish } {
+    if (this.roast) return this.roast;
+    const group = new THREE.Group(), stick = held.make('roastStick'), fish = new CookedFish();
+    stick.scale.set(0.8, 0.62, 0.8); fish.quaternion.set(Math.SQRT1_2, Math.SQRT1_2, 0, 0);         // the mouth up, the back towards the eater
+    group.add(stick, fish);
+    return (this.roast = { group, fish });
   }
 
   /** Grilled fish on a bamboo stick, held by the lower end. The upper two pieces go with the two bites. */

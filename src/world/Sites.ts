@@ -183,12 +183,10 @@ export class Sites {
     this.put('fishRack', px - 15, pz - 13, 0.9, { solid: 'post' }, 2);
     this.put('fishRack', px + 5, pz - 21, 0.1, { solid: 'post' }, 2);
     for (let k = 0; k < 6; k++) this.put('crabPot', px + 4 + this.rnd() * 5, pz - 12 - this.rnd() * 4, this.rnd() * 6, { solid: 'low' }, 0.5);
-    this.put('buoys', px - 5.5, pz - 12, 1.3, { solid: 'low' }, 1.2);
+    this.put('buoys', px - 11.5, pz - 10, 1.3, { solid: 'low' }, 1.2);
     this.put('woodpile', px - 13, pz - 20, 0.2, { solid: 'low' }, 1.5);
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
-    this.put('tikiTorch', px - 2.2, pz - 9, 0, { solid: 'post', far: 200 }, 0.6);
-    this.put('tikiTorch', px + 2.2, pz - 9, 1, { solid: 'post', far: 200 }, 0.6);
 
     // lagoon: a raft and a canoe on the east shore, the lighthouse on the tip of the spit
     this.put('raft', -339.5, 243.5, 0.7, { y: 0.02, far: 320 }, 0);

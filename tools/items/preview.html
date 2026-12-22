@@ -16,7 +16,7 @@ import * as held from '/src/game/held/index.ts';
 import { G } from '/src/render/globals.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-await held.loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb', '/models/finds.glb']);
+await held.loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb']);
 const q = new URLSearchParams(location.search);
 const cells = (q.get('cells') || 'kai|idle|hatPirate|gun').split(';').map((s) => s.split('|'));
 const cols = +(q.get('cols') || cells.length), rows = Math.ceil(cells.length / cols);
