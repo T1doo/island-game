@@ -15,27 +15,27 @@ export type Arm = string | { to: string; name: string } | { text: string; sub?: 
 interface Board { text: string; sub: string; yaw: number; tint: number }
 interface Post { id: string; x: number; y: number; z: number; boards: Board[] }
 
-/** What the pointed end is painted: water, mountain and sights, houses, forest and meadows. */
-const SEA = 0x2f8fa3, HIGH = 0xc8452f, HOUSE = 0xd9982f, GREEN = 0x4c9358;
+/** What an arm is painted, as in BaySigns.ts: water, mountain and sights, houses, forest and meadows. */
+const SEA = 0x27788a, HIGH = 0xb8452f, HOUSE = 0xd08a2a, GREEN = 0x4b7a3c;
 const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'bambooGrove', 'archery', 'treeHouse', 'plot']);
-/** Height of the first arm and the space between two (the post is 3.1 m tall: `finger_post` in tools/blender/scenery_harbor.py). */
-const FIRST = 2.68, STEP = 0.275;
+/** Height of the first arm and the space between two (the models are `finger_post` and `arm` in tools/blender/bay_signs.py). */
+const FIRST = 2.68, STEP = 0.245;
 /** The painted face of an arm, in metres, and where its middle is along the arm. */
-const FACE = { w: 0.84, h: 0.2, at: 0.575, off: 0.0215 };
+const FACE = { w: 1.0, h: 0.1445, at: 0.62, off: 0.0205 };
 const COLS = 4;
 
 /** Where the paths part, and what is written there. The post itself finds its place beside the path. */
 const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just near by */ fixed?: true; arms: Arm[] }[] = [
   { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', { to: 'pier', name: '老栈桥渔村' }] },
   { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
-  { id: 'clearing', at: [-88, 90], arms: [{ to: 'trailhead', name: '登山口' }, 'windmill', { to: 'cliffs', name: '风之崖' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'clearing', at: [-88, 90], arms: [{ to: 'trailhead', name: '登山口' }, 'windmill', 'banyan', { to: 'cliffs', name: '风之崖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'fork', at: [-30, -14], arms: [{ to: 'summit', name: '望海峰' }, 'pool', { to: 'surfShack', name: '长浪滩' }, { to: 'spawn', name: '月牙湾' }] },
   { id: 'meadowTurn', at: [-176, 47], arms: ['bambooGrove', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
   { id: 'lakeTurn', at: [-248, -19], arms: ['forestLake', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'archery', 'clearing'] },
   { id: 'cafe', at: [52, 170], arms: ['cafe', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'restaurant', at: [150, 219], arms: ['restaurant', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
-  { id: 'pier', at: [257.2, 290.6], fixed: true, arms: ['restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
+  { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'bridge', at: [88, 21], arms: ['treeHouse', { to: 'surfShack', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surfShack', name: '冲浪小屋' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
@@ -44,7 +44,7 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
 /**
  * Signposts at the junctions of the paths. Directions and distances are worked out from the paths themselves, so they
  * stay right when a path is moved. Made before the plants (it keeps them off), built with the dressing; all the
- * lettering is one picture and one mesh.
+ * lettering is one picture and one mesh. The posts of the bay itself are in BaySigns.ts, with the same models.
  */
 export class Signposts {
   readonly posts: Post[] = [];
@@ -158,9 +158,9 @@ export class Signposts {
   build(dressing: Dressing): void {
     const faces: { u: number; v: number }[] = [], words = new Map<string, number>();
     for (const p of this.posts) {
-      dressing.place('fingerPost', p.x, p.z, 0, { y: p.y, far: 420 });
+      dressing.place('fingerPost', p.x, p.z, 0.4, { y: p.y, far: 320 });
       this.world.addCollider(p.x, p.z, 0.2);
-      p.boards.forEach((b, i) => dressing.place('fingerBoard', p.x, p.z, b.yaw, { y: p.y + FIRST - i * STEP, tint: b.tint, far: 260 }));
+      p.boards.forEach((b, i) => dressing.place('fingerArm', p.x, p.z, b.yaw, { y: p.y + FIRST - i * STEP, tint: b.tint, far: 260 }));
       for (const b of p.boards) { const key = `${b.text}|${b.sub}`; if (!words.has(key)) words.set(key, words.size); }
     }
     const rows = Math.ceil(words.size / COLS), W = onPhone() ? 1024 : 2048, cw = W / COLS, ch = Math.floor(cw * FACE.h / FACE.w), H = rows * ch;
@@ -174,10 +174,10 @@ export class Signposts {
       g.textBaseline = 'middle'; g.fillStyle = '#fff4d8';
       for (const [key, k] of words) {
         const [text, sub] = key.split('|'), x = (k % COLS) * cw, y = (Math.floor(k / COLS) + 0.53) * ch, pad = cw * 0.05;
-        g.font = `600 ${ch * 0.42}px AtlasKai, "Noto Serif SC", "KaiTi", serif`;
+        g.font = `600 ${ch * 0.46}px AtlasKai, "Noto Serif SC", "KaiTi", serif`;
         const small = sub ? g.measureText(sub).width : 0, room = cw - pad * 2 - (small ? small + cw * 0.04 : 0);
         g.textAlign = 'right'; if (sub) g.fillText(sub, x + cw - pad, y + ch * 0.08);
-        let size = ch * 0.78;
+        let size = ch * 0.74;
         g.font = `700 ${size}px AtlasKai, "Noto Serif SC", "KaiTi", serif`;
         size *= Math.min(1, room / g.measureText(text).width);
         g.font = `700 ${size}px AtlasKai, "Noto Serif SC", "KaiTi", serif`;

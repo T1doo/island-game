@@ -39,7 +39,8 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    // (what stands on the beaches is laid out in Beaches.ts, the signposts in Signposts.ts)
+    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in Signposts.ts and BaySigns.ts)
+
     // starfish and shells along the sandy beaches
     this.scatterBeach('starfish', 110, 1);
     this.scatterBeach('shell', 160, 2);
