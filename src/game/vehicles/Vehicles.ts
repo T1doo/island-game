@@ -633,6 +633,6 @@ function lampBeam(length: number, radius: number): THREE.Mesh {
   geo.translate(0, -length / 2, 0);        // the tip at the lamp
   geo.rotateX(-Math.PI / 2);               // pointing forwards
   const mesh = new THREE.Mesh(geo, beamMat);
-  mesh.renderOrder = 7;
+  mesh.renderOrder = 13;
   return mesh;
 }
