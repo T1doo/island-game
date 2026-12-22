@@ -163,7 +163,7 @@ def flower_swing(emit):
 
 def boat(emit):
     """A clinker-built fishing boat, 4.4 m, bow to +z, drawn up on the sand: painted strakes, thwarts, oars, a net with
-    glass floats, a coil of rope and an anchor. The middle thwart is a seat, its top at y = 0.46."""
+    glass floats, a coil of rope and an anchor. The middle thwart is a seat, its top at y = 0.64 so that feet reach the boards."""
     rng = random.Random(33)
     paint, solid, wood = MB(), MB(), MB()
     L, B, D = 2.2, 0.78, 0.62
@@ -205,11 +205,13 @@ def boat(emit):
     keel = [v3(0, 0.0, -L)] + [v3(0, 0.0, z) for z in np.linspace(-L * 0.6, L * 0.6, 4)] + stem + [stem[-1] + v3(0, 0.1, 0.03)]
     tube(wood, keel, [0.03] * len(keel), 7, [TEAK_D] * len(keel), [Z3] * len(keel))
     torus(solid, tuple(stem[-2] + v3(0, 0, 0.05)), 0.05, 0.011, BRASS, 14, 6, M=rot_x(math.pi / 2))
-    for t, y in ((-0.62, 0.45), (-0.05, 0.445), (0.5, 0.47)):
-        w = abs(hull(t, 0.72, 1)[0])
+    for t, y in ((-0.62, 0.45), (-0.05, 0.64), (0.5, 0.47)):
+        w = abs(hull(t, 0.72 if y < 0.6 else 0.97, 1)[0])
         box(wood, v3(0, y - 0.017, L * t), (w, 0.017, 0.12), mix(TEAK, GREY, 0.3), ch=0.006)
-    for x in (-0.24, -0.08, 0.08, 0.24):
-        box(wood, v3(x, 0.09, -0.1), (0.072, 0.012, 1.35), mix(TEAK, GREY, 0.45), ch=0.005)
+    # bottom boards from side to side, high enough that the sand she sits in stays under them
+    for x in np.arange(-3, 4) * 0.137:
+        zs = [L * t for t in np.linspace(-0.98, 0.9, 80) if hull(t, 0.46, 1)[0] > abs(x) + 0.05]
+        box(wood, v3(x, 0.21, (zs[0] + zs[-1]) / 2), (0.066, 0.012, (zs[-1] - zs[0]) / 2), shade(mix(TEAK, GREY, 0.45), rng.uniform(0.9, 1.08)), ch=0.005)
     # oars laid along the thwarts
     for sx, turn in ((-1, 0.05), (1, -0.07)):
         a, b = v3(sx * 0.36, 0.5, -1.42), v3(sx * 0.2 + turn, 0.56, 1.1)
@@ -220,7 +222,7 @@ def boat(emit):
     # a heap of net in the bow with glass floats, a coil of rope in the stern
     for k in range(46):
         a = rng.uniform(0, math.tau); r = 0.32 * rng.random() ** 0.5
-        p = v3(math.cos(a) * r, 0.2 + 0.2 * (1 - r / 0.32) + rng.uniform(-0.03, 0.03), 0.62 + math.sin(a) * r)
+        p = v3(math.cos(a) * r, 0.26 + 0.17 * (1 - r / 0.32) + rng.uniform(-0.03, 0.03), 0.62 + math.sin(a) * r)
         torus(solid, tuple(p), rng.uniform(0.07, 0.14), 0.009, shade(hexc('#4f8f86'), rng.uniform(0.75, 1.2)), 9, 3, M=rot_y(rng.uniform(0, 3)) @ rot_x(rng.uniform(-0.7, 0.7)))
     for x, y, z, r, c in ((-0.2, 0.4, 0.5, 0.085, '#6fc3b0'), (0.02, 0.47, 0.62, 0.1, '#3f8fb0'), (0.22, 0.38, 0.7, 0.08, '#9ed2c0'), (0.06, 0.4, 0.86, 0.07, '#e2a04a')):
         sphere(solid, v3(x, y, z), r, hexc(c), 12, col_top=shade(hexc(c), 1.4))

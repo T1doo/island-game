@@ -37,7 +37,7 @@ export class BayGarden {
     for (const [x, z, yaw, tint] of [[-8.4, 219.4, 0.62, 0x2b8c94], [-47.5, 216.6, -0.5, 0xd9603f]]) {
       const c = Math.cos(yaw), s = Math.sin(yaw), y = w.terrainAt(x, z) - 0.16;
       this.put('bayBoat', x, z, yaw, { y, pitch: Math.atan2(w.terrainAt(x - s, z - c) - w.terrainAt(x + s, z + c), 2), tint, solid: 'mesh', kinds: ['paint', 'tri-wood'], far: 320 }, 2.6);
-      beaches.spots.rests.push({ x: x - s * 0.1, y: y + 0.44, z: z - c * 0.1, yaw, pose: 'chair', text: '坐进小船里', r: 1.7 });
+      beaches.spots.rests.push({ x: x - s * 0.1, y: y + 0.63, z: z - c * 0.1, yaw, pose: 'chair', text: '坐进小船里', r: 1.7 });
     }
   }
 
