@@ -157,7 +157,7 @@ export class Sites {
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
-    this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
+    this.put('woodpile', -52.8, 175.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     this.tent(-52, 180.5, -2.2, 0xe6d3a4);
     // bathing platform off the beach
     {
@@ -229,7 +229,11 @@ export class Sites {
       // a stone table with a game board in the middle; its stools are low enough to step over
       this.put('stoneTable', s.x, s.z, yaw, { y: top + 0.612, solid: 'mesh' }, 0);
       this.tables.push({ x: s.x, y: top + 0.612, z: s.z, yaw, who: '山风' });
-      this.tableLight(s.x, top + 0.612, s.z);
+      // six red lanterns hang under the corners of the roof; their light comes from three places: under the roof and over both stairs
+      const c = Math.cos(yaw), sn = Math.sin(yaw), at = (lx: number, lz: number) => ({ x: s.x + lx * c + lz * sn, z: s.z - lx * sn + lz * c });
+      for (let k = 0; k < 6; k++) this.lamps.push({ ...at(Math.cos(k * Math.PI / 3) * 4.15, Math.sin(k * Math.PI / 3) * 4.15), y: top + 3.35, r: 0, color: [1, 0.36, 0.18], halo: 0.7 });
+      this.lamps.push({ x: s.x, y: top + 2.75, z: s.z, r: 5, color: [0.36, 0.2, 0.105], halo: 0, floor: top + 0.6 });
+      for (const z of [4.4, -4.4]) this.lamps.push({ ...at(0, z), y: top + 3.2, r: 6, color: [0.8, 0.36, 0.18], halo: 0, floor: top });
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
@@ -299,7 +303,7 @@ export class Sites {
       this.put('stoneArch', a.x, a.z, 0.9, { solid: 'tall', sink: 0.5, far: 600 }, 6);
       for (const d of [-9, 9]) w.keepClear(a.x + Math.sin(0.9) * d, a.z + Math.cos(0.9) * d, 6);
     }
-    // a wayside shrine below the cave, and a scope on the summit
+    // a wayside shrine below the cave
     {
       // the first level place beside the trail, looking outwards from the stretch below the cave
       const near = S.map((q) => ({ q, d: Math.hypot(q.x + 86, q.z + 230) })).filter((e) => e.d < 110).sort((e, f) => e.d - f.d);
@@ -312,8 +316,6 @@ export class Sites {
         this.put('shrine', x, z, yaw, { y: h - 0.03, solid: 'tall', far: 260 }, 2);
         this.lamps.push({ x: x + Math.sin(yaw) * 0.55, y: h + 1.35, z: z + Math.cos(yaw) * 0.55, r: 3.5, color: [0.85, 0.4, 0.22], halo: 0.5 });
       }
-      const top = S[S.length - 1], q = this.level(top.x - 2, top.z - 1, 4, 0.8);
-      this.put('spyglass', q.x, q.z, Math.PI * 0.75, { solid: 'post' }, 0.5);
     }
     // along the trail: stone lanterns, cairns at the bends, bamboo groves in the lower forest
     let lastLamp = 300, lastGrove = -200, lastCairn = 0, side = 1;
@@ -386,7 +388,7 @@ export class Sites {
 
   /** The lanterns' light on a stone table, so that the board can be read at night. */
   private tableLight(x: number, y: number, z: number): void {
-    this.lamps.push({ x, y: y + 1.4, z, r: 0.6, color: [0.4, 0.27, 0.14], halo: 0, floor: y + 0.763, flat: true });
+    this.lamps.push({ x, y: y + 1.4, z, r: 0.6, color: [0.4, 0.27, 0.14], halo: 0, floor: y + 0.763 });
   }
 
   /** Benches, stools and hammocks: the E prompt to sit or lie down. */
