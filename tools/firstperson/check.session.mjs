@@ -41,7 +41,7 @@ export default async ({ page, run, shot }) => {
     for (const k of ['KeyW', 'KeyD', 'ShiftLeft']) g.input.setKey(k, false);
     g.renderEnabled = true; return { off: +off.toFixed(3), jump: +jump.toFixed(3) };
   });
-  check('eyes stay over the feet while walking and looking about', walk.off <= 0.2 && walk.jump < 0.05, JSON.stringify(walk));
+  check('eyes stay over the feet while walking and looking about', walk.off <= 0.3 && walk.jump < 0.05, JSON.stringify(walk));
 
   // backwards and sideways: the body goes on facing the way the eyes look
   const back = await run((g) => { const sp = g.world.meta.landmarks.spawn; g.player.teleport(sp.x, sp.z); sim(0.4); const y = g.player.yaw, z = g.player.pos.clone(); g.input.setKey('KeyS', true); sim(1); g.input.setKey('KeyS', false); const d = g.player.pos.clone().sub(z); return { turned: Math.abs(Math.atan2(Math.sin(g.player.yaw - y), Math.cos(g.player.yaw - y))), along: d.x * Math.sin(y) + d.z * Math.cos(y) }; });

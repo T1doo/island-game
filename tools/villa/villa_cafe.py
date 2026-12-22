@@ -206,7 +206,7 @@ def shell(v):
     pergola(v, 5.4, 11.4, (-7.4, -3.4, 0.6), F2, 2.75, -8.0, 1.2)
 
     # ------------------------------------------------------------ roof garden
-    v.slab(-12.6, -8.6, 4.6, 2.6, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side')
+    v.slab(-12.6, -8.6, 4.6, 2.6, RF, 0.3, 'deck', 'ceiling', edge='bronze', holes=[WELL], lm_top=0.6, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(-12.4, 2.4, 4.4, 2.4, RF)
     v.balustrade(-12.4, -8.4, 4.4, -8.4, RF)
     v.balustrade(4.4, -8.4, 4.4, 2.4, RF)
@@ -215,7 +215,7 @@ def shell(v):
     v.wall(-12, -8, CX1, -8, RF, RF + 2.7, EXT, (P, W), lm=(0.4, 0.8), lod='-')
     v.wall(-12, -8, -12, RUN0 + 0.5, RF, RF + 2.7, EXT, (P, W), lm=(0.5, 0.8), lod='-', openings=[dict(at=-6.4, w=1.3, sill=0.95, head=2.25, kind='glass', panes=1, round=True)])
     v.wall(CX1, -8, CX1, RUN0 + 0.5, RF, RF + 2.7, 0.3, (W, P), lm=(0.6, 0.5), lod='+')
-    v.slab(-12.6, -8.6, CX1 + 0.6, RUN0 + 1.5, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side')
+    v.slab(-12.6, -8.6, CX1 + 0.6, RUN0 + 1.5, RF + 2.95, 0.25, 'roof', T, edge='bronze', lm_top=0.1, lm_bottom=0.6, lod='side', shade=True)
     v.balustrade(CX0 + 0.1, RUN0, A1 + 0.1, RUN0, RF)                                              # the open half of the well
     for (a, c, b, d) in ((-6.9, -8.2, 4.2, -7.5), (3.5, -7.3, 4.2, -2.4), (-7.2, 1.55, -1.2, 2.2), (0.4, 1.55, 4.2, 2.2)):
         v.block(a, RF, c, b, RF + 0.45, d, TR, skip='D', lm=0.4, mats={'U': 'soil'})

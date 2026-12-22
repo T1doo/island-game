@@ -184,6 +184,18 @@ export class Synth {
     this.audio.playAt('gull', x, y, z, 0.16 * volume, 30, 260);
   }
 
+  /** A frog: three or four short croaks, the throat opening a little on each. */
+  croak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.13 * volume, 5, 60);
+    if (!a) return;
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) {
+      const t = a.t + i * 0.34 + q * 0.028;
+      this.tone(a.ctx, a.out, t, (290 + q * 26) * pitch, 0.42 * (0.6 + q * 0.13), 0.05, 'triangle', (250 + q * 26) * pitch);
+      this.tone(a.ctx, a.out, t, (860 + q * 60) * pitch, 0.12, 0.035, 'sine');
+    }
+  }
+
   /** Wood on wood, a creak (recorded): a door, a swing, an oar in its rowlock. A low `pitch` is a big timber, a high one a small squeak. */
   creak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     this.audio.playAt('creak', x, y, z, 0.4 * volume, 3, 40, Math.min(1.8, Math.max(0.5, pitch ** 0.6)));
