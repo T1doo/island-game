@@ -21,7 +21,7 @@ export const DRUMS_OUTDOORS: DrumSpot[] = [
 /** In and on buildings: metres from the building's centre, height above its ground floor, quarter turns. */
 const INDOORS: { site: string; at: [number, number]; up?: number; q: number }[] = [
   { site: 'a', at: [-13.5, 11.6], q: 1 },             // pool terrace
-  { site: 'b', at: [-12.5, 10.5], q: 1 },             // pool terrace over the sea
+  { site: 'b', at: [-11.6, 10.5], q: 1 },             // pool terrace over the sea
   { site: 'c', at: [4.5, 7.4], q: 3 },                // dining corner
   { site: 'd', at: [-9.5, 17.15], up: -3.6, q: 1 },      // garden with the pool
   { site: 'rest', at: [-14.7, 3.6], up: 8, q: 1 },    // roof terrace of the restaurant
