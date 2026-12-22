@@ -18,6 +18,8 @@ export const LAKE_CENTRE = { x: CX, z: CZ };
 
 /** The brook over the plateau, from its spring to the edge of the cliff: [x, z, width]. */
 export const BROOK: [number, number, number][] = [[-228, -106, 1.2], [-224.5, -104.6, 1.7], [-221, -102, 1.8], [-217.5, -100, 1.9], [-214, -99, 2], [-210.8, -98.2, 2.6], [-207.6, -97.4, 3.4]];
+/** The stones it wells up between: x, z, the way the water leaves them, size. */
+export const BROOK_SPRING = { x: -228.5, z: -106.2, yaw: 1.19, scale: 0.72 };
 /** The fall: the edge of the cliff and the way it faces. */
 export const FALL = { x: -207.4, z: -97.3, dirX: 0.93, dirZ: 0.368, width: 4 };
 

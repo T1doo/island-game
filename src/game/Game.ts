@@ -44,6 +44,7 @@ import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
+import { applyStreams } from '../world/Streams';
 import { applySeabed } from '../sea/seabed';
 import { applyBay, Bay } from '../world/Bay';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
@@ -216,6 +217,7 @@ export class Game {
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
+    applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them

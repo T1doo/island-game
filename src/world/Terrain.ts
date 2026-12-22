@@ -332,6 +332,9 @@ export class Terrain {
           gWet = (1.0 - smoothstep(waterline, waterline + 0.55, y)) * (1.0 - smoothstep(1.4, 1.6, y));
           float sandy = wSandAll + wDirt * 0.5 + wPebble * 0.6;
           albedo *= mix(1.0, 0.6, gWet * sandy);
+          // rock and earth that running water keeps wet (baked by Streams.ts)
+          float damp = smoothstep(0.12, 0.75, 1.0 - ax.a + (fine.b - 0.5) * 0.35 + (macro2.g - 0.5) * 0.3) * (1.0 - gWet);
+          albedo *= mix(vec3(1.0), vec3(0.4, 0.43, 0.42), damp);
           // the sea bed proper: reef rock is overgrown with pink and mauve crusts and olive turf, sand pales
           float sub = smoothstep(-0.6, -2.6, y);
           if (sub > 0.0) {
@@ -361,6 +364,7 @@ export class Terrain {
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
           gRough = mix(gRough, 0.22, gWet * sandy * 0.85 * (1.0 - sub));
+          gRough = mix(gRough, 0.5, damp);
           ${hole ? 'if (gMouth > 0.5) { diffuseColor.rgb = vec3(0.014, 0.010, 0.007); gRough = 1.0; }' : ''}
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -372,7 +376,7 @@ export class Terrain {
       lampLit(shader);
     };
     mat.userData.lampLit = true;
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v12-hole' : 'terrain-v12');
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v13-hole' : 'terrain-v13');
     return mat;
   }
 

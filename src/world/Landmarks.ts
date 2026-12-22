@@ -22,7 +22,8 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
-import { JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
@@ -103,6 +104,7 @@ export class Landmarks {
     this.crossroads();
     this.trailLamps(lanterns);
     this.pool();
+    this.springs();
   }
 
   private rnd(): number {
@@ -350,6 +352,17 @@ export class Landmarks {
   }
 
   // ------------------------------------------------------------------ the plunge pool on the mountain
+  private springs(): void {
+    const w = this.world, brook = w.terrainAt(BROOK[0][0], BROOK[0][1]) + 0.3;
+    for (const [s, y, scale] of [[SPRING, SPRING.basin.level, 1], [BROOK_SPRING, brook, BROOK_SPRING.scale]] as const) {
+      this.put('springRocks', s.x, s.z, s.yaw, { y, scale, solid: 'mesh', far: 260 }, 0);
+      // ferns in the wet joints and over the capstone: [across, forward, height, size, turn]
+      const c = Math.cos(s.yaw), q = Math.sin(s.yaw);
+      ([[-1.0, 0.45, 0.35, 0.75, 0.4], [1.05, 0.55, 0.3, 0.8, -0.5], [-0.75, -0.1, 2.25, 0.9, 0.2], [0.85, -0.2, 2.2, 0.8, -0.3], [-2.5, 0.5, 0.2, 1.1, 0.7], [2.6, 0.6, 0.2, 1.05, -0.8], [0.1, -1.1, 2.3, 1.0, 3]] as const)
+        .forEach(([a, f, h, z, t], i) => this.put(['fernA', 'fernB', 'fernC', 'fernD'][i % 4], s.x + (c * a + q * f) * scale, s.z + (-q * a + c * f) * scale, s.yaw + t, { y: y + h * scale, scale: z * scale, pitch: h > 1 ? 0.35 : 0.15, far: 110 }, 0));
+    }
+  }
+
   private pool(): void {
     const w = this.world, rnd = () => this.rnd(), solid = { solid: 'mesh', far: 320 } as const;
     this.put('poolTree', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 0.8);
