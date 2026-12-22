@@ -54,7 +54,11 @@ class Colours:
     def __call__(self, mat):
         if mat not in self.known:
             s = self.spec.get(mat, {'color': [1, 1, 1]})
-            self.known[mat] = np.clip(np.array(s['color'][:3], float) * (linear(s['avg']) if 'avg' in s else 1.0), 0, 1)
+            mean = linear(s['avg']) if 'avg' in s else 1.0
+            if 'art' in s:                                          # a painting or a sign
+                from PIL import Image
+                mean = linear(np.asarray(Image.open(os.path.join(OUT, 'mat', f'art{s["art"]}.webp')).convert('RGB').resize((32, 32)), float) / 255).mean(axis=(0, 1))
+            self.known[mat] = np.clip(np.array(s['color'][:3], float) * mean, 0, 1)
         return self.known[mat]
 
     def glow(self, mat):
@@ -253,53 +257,94 @@ def furniture(v, built):
     return out
 
 
+def lighter(k, want, rnd):
+    """A furniture item with about `want` triangles: [corners, material]. Boards and cushions become boxes, foliage fewer and
+    larger leaves, and everything else is thinned out."""
+    p = [tuple(q) for q in k.V]
+    parts = []
+    for group in pieces([([p[i] for i in f], k.mats[m]) for f, m in zip(k.F, k.FM)]):
+        fs = [Face(*f, 'yard') for f in group]
+        parts.append((sum(f.area for f in fs), fs))
+    parts.sort(key=lambda q: -q[0])
+    total = sum(a for a, _ in parts)
+    if len(parts) > 150:                                            # foliage: some of the leaves, grown until they cover as much as all did
+        n, areas = max(6, int(want)), np.array([a for a, _ in parts])
+        out = []
+        for i in rnd.choice(len(parts), n, p=areas / areas.sum()):
+            f = max(parts[i][1], key=lambda f: f.area)
+            c, q = f.p.mean(axis=0), f.p[:3]
+            area = Face(q, f.mat, 'yard').area
+            if area > 1e-6:
+                q = c + (q - c) * min(math.sqrt(total * 0.45 / n / area), 0.36 / max(np.ptp(q, axis=0).max(), 1e-3))
+                out.append((q, f.mat))
+        return out
+    out = []
+    for area, fs in parts:
+        q = np.concatenate([f.p for f in fs])
+        lo, hi = q.min(axis=0), q.max(axis=0)
+        e = hi - lo
+        around = 2 * (e[0] * e[1] + e[1] * e[2] + e[0] * e[2])
+        if np.sort(e)[1] < 0.05 and out:
+            continue
+        mat = max({f.mat for f in fs}, key=lambda m: sum(f.area for f in fs if f.mat == m))
+        if sum(len(f.p) - 2 for f in fs) <= 12:
+            new = [(f.p[[0, i, i + 1]], f.mat) for f in fs for i in range(1, len(f.p) - 1)]
+        elif 0.7 < area / max(around, 1e-6) < 1.15:
+            g = core.Geo('box')
+            g.box(*lo, *hi, mat, skip='D' if e[1] > 0.06 else 'DEWNS')
+            new = [(np.array(f[0])[[0, i, i + 1]], mat) for f in g.faces for i in (1, 2)]
+        else:
+            me = bpy.data.meshes.new('part')
+            me.from_pydata([tuple(c) for f in fs for c in f.p], [], [tuple(range(j, j + len(f.p))) for j, f in zip(np.cumsum([0] + [len(f.p) for f in fs[:-1]]), fs)])
+            ob = bpy.data.objects.new('part', me)
+            bpy.context.scene.collection.objects.link(ob)
+            ob.modifiers.new('weld', 'WELD').merge_threshold = 0.004
+            m = ob.modifiers.new('less', 'DECIMATE')
+            m.ratio = min(1.0, max(12, want * area / total) / sum(len(f.p) - 2 for f in fs))
+            low = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+            low.calc_loop_triangles()
+            new = [(np.array([low.vertices[i].co[:] for i in t.vertices]), mat) for t in low.loop_triangles]
+            bpy.data.objects.remove(ob)
+            bpy.data.meshes.remove(me)
+        if out and len(out) + len(new) > want * 1.15:
+            continue
+        if out and e.min() < 0.05:                                  # a painting on a board: clear of it, or the two flicker from afar
+            new = [(q + Face(q, m, 'yard').n * 0.12, m) for q, m in new]
+        out += new
+    return out
+
+
 def yard(v, built, budget):
-    """The big things on the terraces with few triangles: [corners, material]."""
-    out, plain = [], {}
+    """The big things on the terraces with few triangles."""
     todo = [it for it in v.col.items if it.get('o')]
-    names = {}
+    names, size, rnd = {}, {}, np.random.default_rng(11)
     for it in todo:
         names[it['n']] = names.get(it['n'], 0) + 1
-    size = {}
     for n in names:
         p = np.array([tuple(q) for q in built[n].V]) if built[n].V else np.zeros((1, 3))
         e = np.sort(np.ptp(p, axis=0))
         size[n] = e[2] * e[1]                                       # its outline from the side where it is largest
-    chosen, count = [], 0                                       # the largest first, as many as the budget allows with 12 triangles each at least
+    chosen, count = [], 0                                           # the largest first, as many as the budget allows with 12 triangles each at least
     for n in sorted(names, key=lambda n: -size[n]):
-        if size[n] > 0.55 and not n.startswith(('setting', 'string', 'rug')) and (count + names[n]) * 12 <= budget:
+        if size[n] > 0.55 and not n.startswith(('setting', 'string', 'rug', 'hanging')) and (count + names[n]) * 12 <= budget:
             chosen.append(n)
             count += names[n]
     total = sum(math.sqrt(size[n]) * names[n] for n in chosen) or 1
-    spent = 0
+    out, plain, spent = [], {}, 0
     for n in chosen:
-        ob = built[n].to_object()
-        want = max(8, min(150, budget * math.sqrt(size[n]) / total))
-        bpy.context.view_layer.objects.active = ob
-        m = ob.modifiers.new('weld', 'WELD')
-        m.merge_threshold = 0.012
-        m = ob.modifiers.new('less', 'DECIMATE')
-        tris = sum(len(q.vertices) - 2 for q in ob.data.polygons)
-        m.ratio = min(1.0, want / max(tris, 1))
-        me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        me.calc_loop_triangles()
-        names_of = [s.name.split('.')[0] for s in ob.data.materials]
-        found = [([(me.vertices[i].co.x, me.vertices[i].co.z, -me.vertices[i].co.y) for i in t.vertices], names_of[t.material_index]) for t in me.loop_triangles]
-        plain[n] = []
-        for group in sorted(pieces(found), key=lambda g: -sum(Face(*f, 'yard').area for f in g)):      # its large parts, as many as fit
-            if not plain[n] or len(plain[n]) + len(group) <= want * 1.2:
-                plain[n] += group
-        spent += len(plain[n]) * names[n]
-        if spent > budget:
-            spent -= len(plain[n]) * names[n]
-            del plain[n]
-        bpy.data.objects.remove(ob)
+        low = lighter(built[n], max(12, min(120, budget * math.sqrt(size[n]) / total)), rnd)
+        if spent + len(low) * names[n] <= budget * 1.15:
+            plain[n] = low
+            spent += len(low) * names[n]
     for it in todo:
         cs, sn = math.cos(it['r']), math.sin(it['r'])
         for pts, mat in plain.get(it['n'], ()):
             f = Face([(it['p'][0] + x * cs + z * sn, it['p'][1] + y, it['p'][2] - x * sn + z * cs) for x, y, z in pts], mat, 'yard')
             if f.area > 0.002 and mat not in GLASS:
                 out.append(f)
+    for p in v.col.pools:                                           # the water of the pools (the game draws the real one only from nearby)
+        x0, z0, x1, z1 = p['rect']
+        out.append(Face([(x0, p['level'], z0), (x0, p['level'], z1), (x1, p['level'], z1), (x1, p['level'], z0)], 'pool_tile', 'pool'))
     return out
 
 
@@ -326,7 +371,7 @@ def build(name, v, built, path):
 
         def tile(f):
             c = f.p.mean(axis=0)
-            return any(-0.3 < (c - o) @ n < 0.3 and (c > lo).all() and (c < hi).all() and (f.mat in mats or abs(f.n @ n) > 0.99 and f.kind == 'trim') for o, n, lo, hi in planes)
+            return any(-0.3 < (c - o) @ n < 0.3 and (c > lo).all() and (c < hi).all() and (f.mat in mats or f.mat.removesuffix('_dark') in mats or abs(f.n @ n) > 0.99 and f.kind == 'trim') for o, n, lo, hi in planes)
         faces = [f for f in faces if f.kind == 'shell' or not tile(f)]
         caps = core.Geo('caps')
         for a, b, w, mat in v.ridges:
@@ -463,10 +508,12 @@ def build(name, v, built, path):
             return max(a, 0.16) * b
         return f.area
 
+    frames = [(f.p.min(axis=0) - 0.16, f.p.max(axis=0) + 0.16) for f in windows[::2]]
+
     def weight(f):
         if f.kind in ('glass', 'roof'):
             return 4
-        return 1 if f.kind == 'shell' else (2 if f.kind == 'door' else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
+        return 1 if f.kind == 'shell' else (3 if any((f.p >= lo).all() and (f.p <= hi).all() for lo, hi in frames) else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
     parts.sort(key=lambda f: -(size(f) ** 0.85) * min(f.seen, 0.5) * weight(f))
     tris, chosen = 0, []
     for f in parts:
@@ -486,7 +533,7 @@ def build(name, v, built, path):
     pos, nor, col, lit_, index = [], [], [], [], []
     start = 0
     for f in chosen + things:
-        if f.kind == 'yard' and not start:
+        if f.kind in ('yard', 'pool') and not start:
             start = len(index)
         base, c = len(pos), f.p.mean(axis=0)
         for j, p in enumerate(f.p):
@@ -502,12 +549,14 @@ def build(name, v, built, path):
                     l = light.at(q + f.n * 0.3, f.n)
                     if f.kind == 'roof':
                         l[3] = max(l[3], 0.92)
+                if f.kind == 'pool':
+                    tint = tint * [0.45, 0.95, 1.0]
                 g = colour.glow(f.mat)
                 if g is not None:
                     l = np.array([*np.sqrt(np.clip(g, 0, 1)), l[3]])
             pos.append(p)
             nor.append(f.n)
-            col.append([*np.sqrt(np.clip(tint, 0, 1)), 1.0 if f.kind == 'glass' else 0.0])
+            col.append([*np.sqrt(np.clip(tint, 0, 1)), {'glass': 1.0, 'pool': 0.6}.get(f.kind, 0.0)])
             lit_.append(np.clip(l, 0, 1))
         for i in range(1, len(f.p) - 1):
             index += [base, base + i, base + i + 1]

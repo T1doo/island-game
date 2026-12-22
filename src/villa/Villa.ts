@@ -12,7 +12,7 @@ import { floorY, toWorld, type VillaSite } from './sites';
 
 const BASE = import.meta.env.BASE_URL;
 /** Metres from the player within which a house is drawn in full; beyond it is a plain far model. */
-export const SHOWN = 300;
+export const SHOWN = 230;
 /** Within this distance it is loaded. */
 export const LOADED = 420;
 
