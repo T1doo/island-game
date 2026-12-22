@@ -66,12 +66,16 @@ def fnoise(p, scale=1.0, octaves=4):
 
 
 class MB:
-    """Mesh builder: per-vertex position/normal/colour(sRGB)/uv/wind(weight, phase)."""
+    """Mesh builder: per-vertex position/normal/colour(sRGB)/uv/wind(weight, phase), and `g`, where the vertex lies on
+    its piece of timber: metres across and along the grain, moved by `grain_offset` so that every piece is cut from
+    another part of the photograph. The `tri-wood` parts are written with `g` in place of uv."""
 
     def __init__(self):
-        self.v, self.n, self.c, self.uv, self.w, self.f = [], [], [], [], [], []
+        self.v, self.n, self.c, self.uv, self.w, self.f, self.g, self.fix = [], [], [], [], [], [], [], []
 
-    def add(self, p, n, c, uv=(0.0, 0.0), w=(0.0, 0.0)):
+    def add(self, p, n, c, uv=(0.0, 0.0), w=(0.0, 0.0), g=(0.0, 0.0), fix=False):
+        self.fix.append(fix)                    # keeps the normal given here when the rest is shaded by `sharp_angle`
+        self.g.append((float(g[0]), float(g[1])))
         self.v.append((float(p[0]), float(p[1]), float(p[2])))
         self.n.append((float(n[0]), float(n[1]), float(n[2])))
         self.c.append((float(c[0]), float(c[1]), float(c[2])))
@@ -93,12 +97,47 @@ class MB:
                 p = M @ p; n = norm(M @ n)
             if t is not None:
                 p = p + t
-            self.add(p, n, other.c[i], other.uv[i], other.w[i])
+            self.add(p, n, other.c[i], other.uv[i], other.w[i], other.g[i], other.fix[i])
         for f in other.f:
             self.f.append(tuple(base + k for k in f))
 
     def tris(self):
         return sum(len(f) - 2 for f in self.f)
+
+    def corner_normals(self, angle):
+        """One normal per face corner: that of a vertex added with `fix`, otherwise the mean of the faces that meet
+        there and lie within `angle` degrees of this one, so rounded parts are smooth and edges stay crisp."""
+        lim = math.cos(math.radians(angle))
+        V = np.array(self.v)
+        fn, at = [], [[] for _ in self.v]
+        for k, f in enumerate(self.f):
+            a, b, c = V[f[0]], V[f[1]], V[f[2]]
+            n = np.cross(b - a, c - a)
+            if len(f) == 4:
+                n = n + np.cross(c - a, V[f[3]] - a)
+            l = math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+            fn.append((n[0], n[1], n[2], l))
+            for v in f:
+                if not self.fix[v]:
+                    at[v].append(k)
+        out = []
+        for k, f in enumerate(self.f):
+            x, y, z, l = fn[k]
+            if l < 1e-12:
+                x, y, z, l = 0.0, 1.0, 0.0, 1.0
+            u = (x / l, y / l, z / l)
+            for v in f:
+                if self.fix[v]:
+                    out.append(self.n[v])
+                    continue
+                sx = sy = sz = 0.0
+                for m in at[v]:
+                    a, b, c, w = fn[m]
+                    if m == k or (w > 1e-12 and a * u[0] + b * u[1] + c * u[2] >= lim * w):
+                        sx += a; sy += b; sz += c
+                q = math.sqrt(sx * sx + sy * sy + sz * sz)
+                out.append((sx / q, sy / q, sz / q) if q > 1e-12 else u)
+        return out
 
     def to_object(self, name, custom_normals=True, sharp_angle=None):
         mesh = bpy.data.meshes.new(name)
@@ -114,26 +153,30 @@ class MB:
         mesh.color_attributes.active_color = col
         uv = mesh.uv_layers.new(name='UVMap')
         wind = mesh.uv_layers.new(name='Wind')
+        coords = self.g if '__tri-wood' in name else self.uv
         for li, loop in enumerate(mesh.loops):
             vi = loop.vertex_index
-            uv.data[li].uv = self.uv[vi]
+            uv.data[li].uv = coords[vi]
             wind.data[li].uv = self.w[vi]
         for poly in mesh.polygons:
             poly.use_smooth = True
         if custom_normals:
             mesh.normals_split_custom_set_from_vertices([(n[0], -n[2], n[1]) for n in self.n])
         elif sharp_angle is not None:
-            bm = bmesh.new(); bm.from_mesh(mesh)
-            lim = math.radians(sharp_angle)
-            for e in bm.edges:
-                if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > lim:
-                    e.smooth = False
-            bm.to_mesh(mesh); bm.free()
+            mesh.normals_split_custom_set([(n[0], -n[2], n[1]) for n in self.corner_normals(sharp_angle)])
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         mat = bpy.data.materials.get('M') or bpy.data.materials.new('M')
         mesh.materials.append(mat)
         return obj
+
+
+def grain_offset(p):
+    """(across, along): a repeatable place on the wood photograph for the piece at p. `across` starts at a multiple of
+    ten, 10..90, which tells the shader that the vertex has grain at all and gives the piece a tone of its own."""
+    h = abs(math.sin(p[0] * 12.9898 + p[1] * 78.233 + p[2] * 37.719) * 43758.5453)
+    h -= math.floor(h)
+    return 10.0 * (1 + int(h * 9)) + 3 + (h * 97) % 3, (h * 1319) % 7
 
 
 def tube(mb, pts, radii, sides, cols, winds, cap=True, start_normal=None, squash=None):
@@ -144,7 +187,10 @@ def tube(mb, pts, radii, sides, cols, winds, cap=True, start_normal=None, squash
     ref = start_normal if start_normal is not None else (v3(1, 0, 0) if abs(t0[0]) < 0.9 else v3(0, 0, 1))
     nrm = norm(np.cross(np.cross(t0, ref), t0))
     rings = []
+    ga, gl = grain_offset(pts[0] + (pts[-1] - pts[0]) * 0.37)
     for i in range(n):
+        if i:
+            gl += float(np.linalg.norm(pts[i] - pts[i - 1]))
         nrm = norm(nrm - tang[i] * float(np.dot(nrm, tang[i])))
         b = np.cross(tang[i], nrm)
         ring = []
@@ -152,31 +198,42 @@ def tube(mb, pts, radii, sides, cols, winds, cap=True, start_normal=None, squash
             a = 2 * math.pi * j / sides
             sa, sb = squash[i] if squash else (1.0, 1.0)
             d = math.cos(a) * nrm * sa + math.sin(a) * b * sb
-            ring.append(mb.add(pts[i] + d * radii[i], norm(d), cols[i] if not callable(cols) else cols(i, j), (j / sides, i / max(1, n - 1)), winds[i]))
+            ring.append(mb.add(pts[i] + d * radii[i], norm(d), cols[i] if not callable(cols) else cols(i, j), (j / sides, i / max(1, n - 1)), winds[i],
+                               (ga + math.pi * radii[i] * (1 - abs(2 * j / sides - 1)), gl)))
         rings.append(ring)
     for i in range(n - 1):
         for j in range(sides):
             mb.quad(rings[i][j], rings[i][(j + 1) % sides], rings[i + 1][(j + 1) % sides], rings[i + 1][j])
     if cap:
         c = cols[-1] if not callable(cols) else cols(n - 1, 0)
-        tip = mb.add(pts[-1] + tang[-1] * radii[-1] * 0.4, tang[-1], c, (0.5, 1.0), winds[-1])
+        tip = mb.add(pts[-1] + tang[-1] * radii[-1] * 0.4, tang[-1], c, (0.5, 1.0), winds[-1], (ga, gl + radii[-1]))
         for j in range(sides):
             mb.tri(rings[-1][j], rings[-1][(j + 1) % sides], tip)
     return rings
 
 
-def box(mb, center, half, col, M=None, top_col=None, wind=(0.0, 0.0)):
-    """Flat-shaded box. M: optional 3x3 rotation."""
-    hx, hy, hz = half
-    faces = [((1, 0, 0), [(hx, -hy, -hz), (hx, hy, -hz), (hx, hy, hz), (hx, -hy, hz)]),
-             ((-1, 0, 0), [(-hx, -hy, hz), (-hx, hy, hz), (-hx, hy, -hz), (-hx, -hy, -hz)]),
-             ((0, 1, 0), [(-hx, hy, hz), (hx, hy, hz), (hx, hy, -hz), (-hx, hy, -hz)]),
-             ((0, -1, 0), [(-hx, -hy, -hz), (hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz)]),
-             ((0, 0, 1), [(-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz)]),
-             ((0, 0, -1), [(hx, -hy, -hz), (-hx, -hy, -hz), (-hx, hy, -hz), (hx, hy, -hz)])]
+BOX_FACES = [((1, 0, 0), [(1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)]),
+             ((-1, 0, 0), [(-1, -1, 1), (-1, 1, 1), (-1, 1, -1), (-1, -1, -1)]),
+             ((0, 1, 0), [(-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1)]),
+             ((0, -1, 0), [(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)]),
+             ((0, 0, 1), [(-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]),
+             ((0, 0, -1), [(1, -1, -1), (-1, -1, -1), (-1, 1, -1), (1, 1, -1)])]
+
+
+def box(mb, center, half, col, M=None, top_col=None, wind=(0.0, 0.0), ch=None):
+    """Box with worn edges: the faces are drawn in by `ch` (picked from the size when left out, 0 for a sharp box) and
+    the gaps are closed between the vertices the faces already have, so the light rolls over the edge and the mesh
+    gains no vertices. M: optional 3x3 rotation. Wood grain runs along the longest side."""
     c0 = np.array(center, dtype=float)
-    for nrm, corners in faces:
+    lo, hi = min(half), max(half)
+    if ch is None:
+        ch = min(0.2 * lo, 0.03) if lo >= 0.018 and hi >= 0.1 else 0.0
+    long = max(range(3), key=lambda a: half[a])
+    across, along = grain_offset(c0)
+    at = {}                                     # (face axis, corner signs) → vertex
+    for nrm, corners in BOX_FACES:
         n_ = np.array(nrm, dtype=float)
+        fa = max(range(3), key=lambda a: abs(nrm[a]))
         if M is not None:
             n_ = M @ n_
         base = col
@@ -186,13 +243,37 @@ def box(mb, center, half, col, M=None, top_col=None, wind=(0.0, 0.0)):
             base = shade(col, 0.6)
         elif nrm[1] == 0:
             base = shade(col, 0.86 if nrm[0] != 0 else 0.93)
+        o = [a for a in range(3) if a not in (fa, long)][0]
         ids = []
-        for cx, cy, cz in corners:
-            p = np.array([cx, cy, cz], dtype=float)
+        for sg in corners:
+            p = np.array([sg[a] * (half[a] - (0 if a == fa else ch)) for a in range(3)], dtype=float)
+            if fa == long:                      # end grain: the rings show as short streaks
+                a1, a2 = [a for a in range(3) if a != fa]
+                g = (across + p[a1], along + p[a2] * 0.2)
+            else:
+                g = (across + p[o] + (half[fa] + half[o]) * (1 if nrm[fa] > 0 else 0), along + p[long])
             if M is not None:
                 p = M @ p
-            ids.append(mb.add(c0 + p, n_, base, (0, 0), wind))
+            at[(fa, sg)] = mb.add(c0 + p, n_, base, (0, 0), wind, g, True)
+            ids.append(at[(fa, sg)])
         mb.quad(*ids)
+    if ch <= 0:
+        return
+    for a, b in ((0, 1), (1, 2), (2, 0)):       # the twelve edges: between the face across axis a and the one across axis b
+        c = 3 - a - b
+        for sa in (-1, 1):
+            for sb in (-1, 1):
+                def key(axis, sc):
+                    sg = [0, 0, 0]
+                    sg[a], sg[b], sg[c] = sa, sb, sc
+                    return at[(axis, tuple(sg))]
+                q = (key(a, -1), key(b, -1), key(b, 1), key(a, 1))
+                mb.quad(*(q if sa * sb > 0 else q[::-1]))
+    for sx in (-1, 1):                          # and the eight corners
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                t = tuple(at[(a, (sx, sy, sz))] for a in range(3))
+                mb.tri(*(t if sx * sy * sz > 0 else t[::-1]))
 
 
 def cylinder(mb, p0, p1, r0, r1, sides, col, wind=(0.0, 0.0), cap=True, col1=None):

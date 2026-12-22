@@ -5,7 +5,8 @@ Part kinds (the key after `__` in the object name; see src/world/Dressing.ts):
   canvas  double-sided cloth, sways in the wind               cloth   same, multiplied by the placement's tint
   net     double-sided mesh drawn as a grid of cords (uv counts cells)
   glow    unlit flame / lamp                                  rock    tiling rock texture
-  tri-planks | tri-bamboo | tri-thatch   photographed materials, vertex colour is a tint
+  tri-wood | tri-bamboo | tri-thatch | tri-plaster   photographed materials, vertex colour is a tint (`out` writes
+                     tri_planks parts as tri-wood: weathered timber with the grain along every single piece)
 All models face +Z with the origin on the ground in the middle.
 """
 import math
@@ -23,6 +24,8 @@ SAND = hexc('#e6d3a8')
 def out(emit, name, **parts):
     for kind, mb in parts.items():
         kind = kind.replace('_', '-')
+        if kind.startswith('tri-planks'):       # set pieces are built timber by timber: grain along each piece
+            kind = kind.replace('tri-planks', 'tri-wood')
         if kind in ('canvas', 'cloth', 'net'):
             if kind != 'net':
                 no_veins(mb)

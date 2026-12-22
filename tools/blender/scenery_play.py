@@ -280,7 +280,7 @@ def cabana_open(emit):
     the left jamb) and that is furnished inside: a bench along the left wall, a mirror and hooks on the back wall."""
     parts = {}
     cabana(lambda name, kind, lod, mb, **kw: parts.__setitem__(kind, mb), door=False)
-    solid, paint, planks = parts['solid'], parts['paint'], parts['tri-planks']
+    solid, paint, planks = parts['solid'], parts['paint'], parts['tri-wood']
     fl, hx, hz = 0.28, 0.95, 0.95
     box(planks, v3(-hx + 0.24, fl + 0.4, -0.25), (0.17, 0.025, 0.55), WARM, top_col=WHITE)       # bench
     for z in (-0.72, 0.2):
@@ -295,7 +295,7 @@ def cabana_open(emit):
     sheet(solid, lambda u, v: v3(-0.35 + 0.7 * u, fl + 0.012, -0.5 + 0.9 * v), 1, 1, hexc('#b5483b'), flip=True)       # mat
     emit('cabana', 'solid-cut', 0, solid, **HARD)
     emit('cabana', 'paint-cut', 0, paint, **HARD)
-    emit('cabana', 'tri-planks', 0, planks, **HARD)
+    emit('cabana', 'tri-wood', 0, planks, **HARD)
     door, knob = MB(), MB()
     bw, wall = 0.19, 2.05
     w = 4 * bw - 0.03
