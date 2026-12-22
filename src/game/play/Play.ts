@@ -52,6 +52,8 @@ import { FlowerGate } from './FlowerGate';
 import { Lookout } from './Lookout';
 import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
+import type { TeaHost } from '../tea/common';
+import { TeaCraft } from '../tea/TeaCraft';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -78,6 +80,8 @@ export interface PlayHost {
   mushrooms: Mushrooms;
   /** a line said by an islander who is not to be seen (Voices) */
   whisper: PlayCtx['whisper'];
+  /** the tea hill and what working with its leaves needs */
+  tea: TeaHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** something is worn at the left ear */
@@ -114,6 +118,8 @@ export class Play {
   readonly lines: Lines; readonly basket: Basket;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
+  /** picking, roasting and brewing tea; the zither of the tea house */
+  readonly tea: TeaCraft;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
   get reading(): boolean { return !!this.lookout?.open || this.beach.reading; }
@@ -180,6 +186,7 @@ export class Play {
     this.toys.push(this.racks, this.pots, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
+    this.toys.push(this.tea = new TeaCraft(ctx, host.tea));
     if (this.lighthouse) {
       const far = new FarLamp(ctx, spots.lighthouse!);
       this.lighthouse.onHorn = () => far.heard();

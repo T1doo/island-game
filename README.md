@@ -148,6 +148,8 @@
 
 餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
 
+东岸的丘陵上是茶山和「云岫茶舍」（从林间石路的岔口往南，或者从海边那头沿石阶往上）：六层石砌梯田种着一垄垄茶树，可以双手采一芽两叶，五把装满茶篓；茶馆西侧的炒茶间把鲜叶下锅翻炒，火候决定炒成绿茶、乌龙、岩茶还是炒焦；坐到茶台前拨茶、注水、等茶色变深、出汤、分杯，每一泡能喝三道；二楼看得见海，窗边的古琴能弹两首曲子。
+
 长浪滩上还有三层茅草顶的「冲浪小屋」，旁边连着圆顶的「浪花吧」：楼下卖板、修板，外面的木平台上能冲脚、晾板，二楼是客厅和看浪的阳台，顶层是阁楼。吧台前坐下按 `E` 点椰子和鸡尾酒，用的是酒吧那份菜单。
 
 海滩营地后面是「篝火木屋」：一座三角大木屋，石砌壁炉从客厅一直通到屋顶，二层是卧室和挑空走廊，三层阁楼的床正对着天窗。东侧是带柴火炉的户外厨房和长桌，门前的石板圈里是营火和半圈木长椅。
@@ -404,6 +406,7 @@ python tools/blender/build_bay.py             # 月牙湾出生点：花拱门�
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
+python tools/blender/build_tea.py             # 茶山的茶垄 → tea.glb（梯田的地面和石墙由 src/world/teaGround.ts、TeaHill.ts 现场砌；做完用 squeeze.mjs 压缩；茶馆是 tools/villa/villa_teahill.py）
 python tools/blender/build_springs.py         # 东北坡的温泉台地“山涧温泉”：一层层钙华池、池水、暖溪 → springs.glb，并写回 src/world/springs/shape.json（池子的位置在同目录 plan.json；约 90 秒；做完用 squeeze.mjs 压缩）
 python tools/blender/build_spa.py             # 温泉边的更衣小亭、煮蛋摊、捞蛋网、接水竹槽、池沿小灯、毛巾和鸡蛋 → spa.glb（摆放在 src/world/springs/HotSprings.ts，能玩的在 src/game/play/HotSpring.ts；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
