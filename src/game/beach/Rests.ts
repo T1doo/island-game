@@ -56,7 +56,7 @@ export class Parasols implements BeachToy {
   private toggle(i: number): void {
     const s = this.state[i], p = this.spots[i];
     s.want = s.want ? 0 : 1;
-    this.ctx.audio.playAt('rustle', p.x, p.y + 2, p.z, 0.6, 4, 30);
+    this.ctx.audio.playAt('canvas', p.x, p.y + 2, p.z, 0.45, 4, 30, 1.2);
     this.ctx.synth.creak(p.x, p.y + 1.4, p.z, 1.6, 0.6);
   }
 

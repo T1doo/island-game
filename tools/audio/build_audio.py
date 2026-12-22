@@ -8,7 +8,7 @@ plus the typed table src/audio/sounds.gen.ts and the credits table docs/AUDIO_CR
     pip install numpy py7zr        # ffmpeg must be on PATH
     python tools/audio/build_audio.py [--only amb|sfx|music] [--names goat,pig,...]
 
---names builds just those one-shots and leaves every other file as it is.
+--names builds just those one-shots and loops and leaves every other file as it is.
 
 Downloads are cached in tools/audio/.cache (not committed). Every source is CC0; the
 script refuses a Freesound sound whose page does not say so.
@@ -57,6 +57,14 @@ FS = {
     'macaw_a': 875522, 'macaw_b': 879960, 'goat_a': 581240, 'goat_b': 677220, 'goat_c': 683259, 'goat_d': 691476,
     'pig_a': 442907, 'pig_b': 442906, 'pig_c': 442905, 'pig_d': 233183, 'piglet_a': 442904, 'cat_a': 448084, 'cat_b': 110011, 'cat_c': 362652, 'cat_e': 333916, 'purr': 252645,
     'dog_b': 163459, 'dog_c': 484297, 'hen_a': 607245, 'hen_b': 424076, 'rooster_a': 435508, 'rooster_c': 233160, 'chick_a': 468451, 'flamingo_a': 535778, 'flap_a': 240469, 'flap_b': 240476,
+    # things people do: doors, chests and tools, building, fishing, the table, boats, fireworks, drums
+    'creak_v1': 502505, 'creak_v2': 502504, 'creak_v3': 502511, 'creak_m': 377552, 'door_creak': 219499, 'door_creak2': 219492, 'door_close': 266682, 'sdoor_a': 176146,
+    'chest_a': 771164, 'chest_b': 573654, 'treasure_a': 456965, 'hammer_a': 202231, 'hammer_b': 707864, 'anvil_a': 270588, 'anvil_b': 270589,
+    'sw_a': 440499, 'sw_c': 566176, 'sw_d': 278205, 'reel_a': 464701, 'reel_c': 716635, 'cast_b': 853287, 'page_a': 397548, 'page_b': 346835, 'page_d': 397549, 'map_a': 447931,
+    'cut_a': 275585, 'cut_b': 847653, 'cut_c': 406447, 'plate_a': 257939, 'plate_b': 427120, 'para_a': 620310, 'para_b': 393056, 'cannon_a': 448002,
+    'fw_a': 117616, 'fw_b': 335983, 'fw_c': 445237, 'fw_e': 140717, 'burner_a': 435643, 'tom_bass': 659911, 'bongo_lo': 99752, 'bongo_hi': 99751,
+    'swish_a': 321489, 'swish_b': 611289, 'slosh_a': 393494, 'oar_a': 480840, 'wb_a': 218460, 'wb_b': 53403, 'wb_c': 218461, 'wb_d': 547414,
+    'ice_a': 380287, 'ice_b': 837694, 'ice_c': 751285, 'pour_a': 206016, 'match_a': 524306, 'harpoon': 468854, 'toyc': 186950, 'bag_a': 531499, 'equip': 518850,
 }
 FANTOZZI = 'https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z'
 FANTOZZI_PAGE = 'https://opengameart.org/content/fantozzis-footsteps-grasssand-stone'
@@ -78,6 +86,7 @@ LOOPS = {
     'fire':       ('fire', 2, 28, 2.0, 1, 90, -27, -3),
     'cave':       ('cave', 1, 28, 2.0, 1, 150, -32, -5),
     'swim':       ('swim', 22.5, 15, 2.0, 2, 90, -24, -3),
+    'jet':        ('burner_a', 1.0, 5.2, 0.8, 1, 70, -22, -4),
 }
 
 # One-shots: name → list of (source, start s, length s) ; None start/length = whole file.
@@ -126,6 +135,36 @@ SHOTS = {
     'pop':        dict(cuts=[('pop', 0.0, 0.55)], hp=60, peak=-5, fade=0.1),
     'click':      dict(cuts=[('click', 0.0, 0.2)], hp=60, peak=-6, fade=0.03),
     'chime':      dict(cuts=[('chime', 0.0, 1.0)], hp=60, peak=-6, fade=0.25),
+    # wood under strain: a swing, a hull, an oar in its rowlock; pitched down for big timbers
+    'creak':      dict(cuts=[('creak_v1', 0.0, 0.8), ('creak_v2', 0.02, 0.85), ('creak_v3', 0.0, 0.9), ('creak_m', 0.02, 0.86)], hp=120, peak=-6, fade=0.2, fade_in=0.01),
+    'door_open':  dict(cuts=[('door_creak', 0.0, 0.92), ('door_creak2', 0.0, 1.32)], hp=100, peak=-8, fade=0.2, fade_in=0.01),
+    'door_shut':  dict(cuts=[('door_close', 0.3, 0.39)], hp=60, peak=-6, fade=0.12),
+    'door_slide': dict(cuts=[('sdoor_a', 0.0, 0.88)], hp=100, peak=-8, fade=0.15, fade_in=0.02),
+    'chest_open': dict(cuts=[('chest_a', 0.0, 1.3), ('chest_b', 0.0, 1.55)], hp=70, peak=-5, fade=0.3),
+    'treasure':   dict(cuts=[('treasure_a', 0.04, 1.6)], hp=200, peak=-8, fade=0.5),
+    'hammer':     dict(cuts=[('hammer_b', 0.24, 0.34), ('hammer_b', 0.59, 0.38), ('hammer_b', 0.99, 0.34), ('hammer_b', 1.34, 0.4), ('hammer_a', 0.17, 0.24), ('hammer_a', 1.32, 0.3)], hp=90, peak=-5, fade=0.1),
+    'ting':       dict(cuts=[('anvil_a', 0.40, 0.7), ('anvil_b', 0.26, 0.8)], hp=300, peak=-7, fade=0.4),
+    'switch':     dict(cuts=[('sw_a', 0.11, 0.16), ('sw_c', 0.0, 0.09), ('sw_d', 0.0, 0.14)], hp=150, peak=-8, fade=0.04),
+    'reel':       dict(cuts=[('reel_a', 0.05, 1.1), ('reel_a', 1.2, 1.2), ('reel_c', 0.3, 1.2)], hp=300, peak=-10, fade=0.25, fade_in=0.05),
+    'cast':       dict(cuts=[('cast_b', 0.0, 1.0)], hp=200, peak=-6, fade=0.4, fade_in=0.01),
+    'page':       dict(cuts=[('page_a', 0.02, 0.42), ('page_b', 0.0, 0.5), ('page_d', 0.0, 0.68)], hp=150, peak=-8, fade=0.12, fade_in=0.01),
+    'paper':      dict(cuts=[('map_a', 0.3, 1.05)], hp=150, peak=-8, fade=0.2, fade_in=0.01),
+    'cutlery':    dict(cuts=[('cut_a', 0.47, 0.4), ('cut_b', 0.02, 0.28), ('cut_c', 0.0, 0.3)], hp=300, peak=-10, fade=0.1),
+    'plate':      dict(cuts=[('plate_a', 1.02, 0.4), ('plate_b', 0.06, 0.42)], hp=100, peak=-8, fade=0.12),
+    'canvas':     dict(cuts=[('para_a', 0.34, 0.85), ('para_a', 2.3, 0.9), ('para_b', 0.26, 0.7)], hp=80, peak=-5, fade=0.25, fade_in=0.01),
+    'cannon':     dict(cuts=[('cannon_a', 0.12, 2.6)], hp=30, peak=-2, fade=1.0),
+    'firework':   dict(cuts=[('fw_a', 0.03, 1.5), ('fw_a', 2.03, 1.8), ('fw_a', 4.0, 1.1), ('fw_b', 1.48, 2.4)], hp=35, peak=-2, fade=0.7),
+    'crackle':    dict(cuts=[('fw_e', 0.0, 0.95), ('fw_c', 0.55, 2.3)], hp=600, peak=-6, fade=0.5, fade_in=0.02),
+    'burner':     dict(cuts=[('burner_a', 1.0, 1.35), ('burner_a', 3.2, 1.35)], hp=60, peak=-6, fade=0.4, fade_in=0.1),
+    # a hand drum: 1 the deep middle, 2 the open edge, 3 a slap on the rim
+    'drum':       dict(cuts=[('tom_bass', 0.0, 0.7), ('bongo_lo', 0.0, 0.6), ('bongo_hi', 0.0, 0.35)], hp=50, peak=-4, fade=0.2),
+    'paddle':     dict(cuts=[('swish_a', 0.08, 0.78), ('swish_b', 0.02, 1.3), ('slosh_a', 0.0, 0.8), ('oar_a', 0.0, 1.5)], hp=150, peak=-6, fade=0.4, fade_in=0.02),
+    'clack':      dict(cuts=[('wb_a', 0.0, 0.2), ('wb_b', 0.0, 0.25), ('wb_c', 0.0, 0.3), ('wb_d', 0.13, 0.36)], hp=150, peak=-6, fade=0.08),
+    'ice':        dict(cuts=[('ice_a', 0.05, 0.75), ('ice_b', 0.0, 0.3), ('ice_c', 0.0, 0.35)], hp=400, peak=-8, fade=0.1),
+    'pour':       dict(cuts=[('pour_a', 0.05, 1.0)], hp=200, peak=-8, fade=0.3, fade_in=0.02),
+    'match':      dict(cuts=[('match_a', 0.05, 1.35)], hp=200, peak=-6, fade=0.4),
+    'shot':       dict(cuts=[('harpoon', 0.09, 0.3), ('toyc', 0.02, 0.4)], hp=80, peak=-4, fade=0.15),
+    'bag':        dict(cuts=[('bag_a', 0.0, 0.6), ('equip', 0.0, 0.65)], hp=120, peak=-8, fade=0.15, fade_in=0.01),
 }
 
 # Music: cheerful island tunes (ukulele, steel drums, marimba) by day, laid-back ones after dark.
@@ -245,9 +284,11 @@ def encode(a, out, quality):
 LOOP_TAIL = 0.5
 
 
-def build_loops():
+def build_loops(names=None):
     table = {}
     for name, (src, start, length, xf, ch, hp, rms_db, peak_db) in LOOPS.items():
+        if names and name not in names:
+            continue
         path, _ = freesound(src)
         a = decode(path, ch, start, length + xf + 0.05, hp)
         n, x = int(length * SR), int(xf * SR)
@@ -295,7 +336,7 @@ def build_shots(names=None):
     for name, i, a in files:
         by.setdefault(name, []).append((i, a))
     for name, items in by.items():
-        if name.startswith(('step_', 'brush_', 'climb_', 'twig', 'slide', 'knock', 'crack', 'gulp', 'munch')):
+        if name.startswith(('step_', 'brush_', 'climb_', 'twig', 'slide', 'knock', 'crack', 'gulp', 'munch', 'creak', 'hammer', 'reel', 'page', 'cutlery', 'paddle', 'clack', 'firework')):
             rms = [np.sqrt((a ** 2).mean()) for _, a in items]
             target = float(np.median(rms))
             items = [(i, np.clip(a * min(1.6, target / r), -0.98, 0.98)) for (i, a), r in zip(items, rms)]
@@ -396,6 +437,7 @@ def main():
     if names:
         state = tables_from_source(); only = 'names'
         state['shots'].update(build_shots(names))
+        state['loops'].update(build_loops(names))
     if only in (None, 'amb'):
         state['loops'] = build_loops()
     if only in (None, 'sfx'):
