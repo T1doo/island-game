@@ -9,6 +9,7 @@ import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './Terraces';
 import { TENTS } from './tents';
+import { toWorld, VILLAS } from '../villa/sites';
 import type { World } from './World';
 
 /** The bathing platform in the bay: its middle, half its width, the height of its deck. */
@@ -233,6 +234,40 @@ export class Sites {
       for (const z of [4.4, -4.4]) this.lamps.push({ ...at(0, z), y: top + 3.2, r: 6, color: [0.8, 0.36, 0.18], halo: 0, floor: top });
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
+    }
+    // garden of the tea house 听松茶舍 (the house itself is src/villa/publicSites.ts): old pines round the terrace, a stone table
+    // under bamboo beside the rocks, azaleas; everything in the house's own metres (x along the front, z towards the trail)
+    {
+      const s = VILLAS.find((v) => v.id === 'tea')!, y = s.pad + s.floor - 0.45, yaw = s.rot * Math.PI / 2;
+      const put = (asset: string, lx: number, lz: number, turn: number, o: PlaceOptions = {}) => { const [x, z] = toWorld(s, lx, lz); this.put(asset, x, z, yaw + turn, o, 0); };
+      put('greetPine', -4.75, 6.25, 2.2, { y: y + 0.24, solid: 'post', far: 500 });
+      for (const [lx, lz, r, kind] of [[-5.35, 6.5, 0.5, 'azaleaRed'], [-4.3, 6.85, 0.45, 'azaleaPink'], [-5.2, 5.75, 0.4, 'azaleaPink']] as const) put(kind, lx, lz, lx * 9, { y: y + 0.16, scale: r, far: 120 });
+      put('stoneTable', 8.4, -5.5, 0, { y, solid: 'mesh' });
+      { const [x, z] = toWorld(s, 8.4, -5.5); this.tables.push({ x, y, z, yaw, who: '松风' }); }
+      for (const [lx, lz, k, kind] of [[6.4, -8.5, 0.62, 'bambooA'], [7.9, -8.75, 0.55, 'bambooB'], [10.6, -8.5, 0.66, 'bambooA'], [10.8, -6.6, 0.5, 'bambooB']] as const) put(kind, lx, lz, lx * 3, { y: y - 0.05, scale: k, solid: 'post', far: 220 });
+      for (const [lx, lz, k] of [[6.9, -2.3, 0.6], [9.9, -1.3, 0.55], [10.8, -2.6, 0.7]]) put(lx > 10 ? 'azaleaRed' : 'azaleaPink', lx, lz, lz * 5, { y: y - 0.04, scale: k, far: 120 });
+      // outside the walls, on the slope
+      for (const [lx, lz, turn, k, kind] of [[-9.2, 3.2, -1.2, 1.15, 'cliffPine'], [-9.6, -4.6, -2.0, 1.25, 'cliffPine'], [14.0, 3.6, 1.2, 1.1, 'cliffPine'], [5.6, 11.6, 0.4, 1.05, 'rockPine'], [-4.4, 11.4, 2.6, 0.95, 'rockPine'], [14.2, -5.4, 1.9, 1.2, 'cliffPine'], [3.0, 16.2, 1.0, 0.85, 'rockPine']] as const) {
+        const [x, z] = toWorld(s, lx, lz);
+        this.put(kind, x, z, yaw + turn, { y: w.terrainAt(x, z) - 0.15, scale: k, solid: 'post', far: 420 }, 1.6);
+      }
+      const [fx, fz] = toWorld(s, 0, 22.2), way = this.beside(fx, fz, 0);
+      this.route.trail.spur([[way.x, way.z], [fx, fz]], true);
+      this.route.openRail(fx, fz, 1.9);
+    }
+    // garden of the hot spring 云汤山居: pines on the rock behind the pool, a flowering tree at the gate, slabs from the trail
+    {
+      const s = VILLAS.find((v) => v.id === 'spring')!, y = s.pad + s.floor - 0.45, yaw = s.rot * Math.PI / 2;
+      const put = (asset: string, lx: number, lz: number, turn: number, o: PlaceOptions = {}) => { const [x, z] = toWorld(s, lx, lz); this.put(asset, x, z, yaw + turn, o, 0); };
+      for (const [lx, lz, k, red] of [[7.2, -7.7, 0.7, 1], [8.1, -7.9, 0.55, 0], [8.8, -5.6, 0.6, 0], [1.0, 5.9, 0.5, 1], [8.9, 5.9, 0.6, 1], [5.4, -7.8, 0.5, 0]] as const) put(red ? 'azaleaRed' : 'azaleaPink', lx, lz, lx * 5, { y: y - 0.04, scale: k, far: 120 });
+      for (const [lx, lz, k, kind] of [[6.2, -7.8, 0.5, 'bambooB'], [9.0, -6.8, 0.55, 'bambooA'], [-10.0, -7.9, 0.5, 'bambooB'], [-10.1, 5.6, 0.45, 'bambooB']] as const) put(kind, lx, lz, lx * 3, { y: y - 0.05, scale: k, solid: 'post', far: 220 });
+      for (const [lx, lz, turn, k, kind] of [[11.6, 1.2, 1.2, 1.15, 'cliffPine'], [11.9, -4.4, 1.7, 1.1, 'cliffPine'], [11.4, 6.2, 0.7, 1.2, 'cliffPine'], [6.6, -11.2, 2.6, 1.05, 'rockPine'], [0.2, -11.4, 3.4, 0.9, 'rockPine'], [1.6, 9.6, 0.2, 1.1, 'cliffPine'], [7.4, 9.2, 0.5, 0.95, 'rockPine']] as const) {
+        const [x, z] = toWorld(s, lx, lz);
+        this.put(kind, x, z, yaw + turn, { y: w.terrainAt(x, z) - 0.15, scale: k, solid: 'post', far: 420 }, 1.6);
+      }
+      const [fx, fz] = toWorld(s, 3.4, -10.6), way = this.beside(fx, fz, 0);
+      this.route.trail.spur([[way.x, way.z], [fx, fz]], true);
+      this.route.openRail(way.x, way.z, 2.2);
     }
     // the watchtower on the north-east shoulder: stairs up to a deck above the trees, joined to the trail by a gangway
     {

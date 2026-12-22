@@ -9,6 +9,7 @@ import type { Block, World } from '../world/World';
 import { gather, gatherWalls, weld } from './farHouse';
 import { FAR, LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
+import { makeSpout, makeSteam } from './steam';
 
 const BASE = import.meta.env.BASE_URL;
 /** Metres from the player within which a house is drawn in full; beyond it is a plain far model. */
@@ -31,8 +32,10 @@ export interface VillaData {
   probe?: ProbeData; lightmaps?: boolean; indoor?: number[][];   // rooms: x0, z0, x1, z1 and, where a floor lies below the entrance, its lowest and highest y
  
   tvs?: TvData[];
+  /** water running from a spout into a pool: its mouth, the way it points, the level it falls to */
+  spouts?: number[][];
   switches?: { p: number[] }[];
-  /** file name of this building's own furniture, loaded next to the shared kit */
+  /** file names of this building's own furniture (separated by commas), loaded next to the shared kit */
   kit?: string;
   /** the building stands in the sea: height of its surface; rooms below it [x0, y0, z0, x1, y1, z1, 1 if one looks out into the water] */
   sea?: number; dry?: number[][];
@@ -283,7 +286,7 @@ export class Villa {
     const [gltf, kit, own] = await Promise.all([
       gltfLoader.loadAsync(`${BASE}villa/${id}.glb`),
       d.items.length ? loadKit() : Promise.resolve(new Map() as Kit),
-      d.kit ? loadKit(d.kit) : null,
+      d.kit ? Promise.all(d.kit.split(',').map((k) => loadKit(k))).then((all) => new Map(all.flatMap((k) => [...k]))) : null,
       this.loadLight(),
     ]);
     const root = gltf.scene;
@@ -410,6 +413,7 @@ export class Villa {
       this.coarse.push(mesh); this.interior.add(mesh);
     }
     for (const p of d.pools) this.addWater(p);
+    for (const [x, y, z, yaw, level] of d.spouts ?? []) this.interior.add(makeSpout(x, y, z, yaw, level));
     if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
       for (const m of [this.tvOn!, this.tvCard!, this.tvHole]) {
@@ -497,7 +501,7 @@ export class Villa {
 
   private addWater(p: PoolData): void {
     const [x0, z0, x1, z1] = p.rect;
-    const [tint, clear, lit] = p.look === 'pond' ? [[0.05, 0.15, 0.1], 0.72, 0] : p.look === 'spring' ? [[0.4, 0.62, 0.56], 0.86, 0.5] : [[0.1, 0.52, 0.6], 0.62, 1];
+    const [tint, clear, lit] = p.look === 'pond' ? [[0.05, 0.15, 0.1], 0.72, 0] : p.look === 'spring' ? [[0.36, 0.6, 0.55], 0.9, 0.5] : [[0.1, 0.52, 0.6], 0.62, 1];
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: {
@@ -528,7 +532,7 @@ export class Villa {
           vec2 q = p + v.xz / max(abs(v.y), 0.3) * uDepth * 0.55 + n.xz * 0.6;
           float c = texture2D(tCaustics, q * 0.42 + uTime * 0.021).r * texture2D(tCaustics, q * 0.33 - uTime * 0.017 + 0.37).r;
           vec3 body = uTint * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
-          body *= 0.75 + 3.2 * c * sun;
+          body *= 0.75 + 8.4 * (1.0 - uClear) * c * sun;          // (cloudy water shows less of it)
           body += mix(uTint, vec3(0.05, 0.42, 0.52), uLit) * uLit * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
           vec3 col = mix(body, sky, under ? 0.15 : fr);
           col += uSunColor * pow(max(dot(r, uSunDir), 0.0), 500.0) * 2.0;
@@ -547,6 +551,7 @@ export class Villa {
     mesh.renderOrder = 1;
     this.water.push(mat); this.poolMesh.push(mesh);
     this.interior.add(mesh);
+    if (p.look === 'spring') this.interior.add(makeSteam(p.rect, p.level, this.group.position.y + p.level, this.light.uniforms.uLampOn));
   }
 
   /** Player position in this villa's own coordinates. */

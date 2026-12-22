@@ -32,7 +32,7 @@ def build():
     stairs_down(v)
     import villa_tea_rooms
     villa_tea_rooms.furnish(v)
-    v.col.extra['kit'] = 'mount_kit'
+    v.col.extra['kit'] = 'mount_kit,tea_kit'
     v.col.extra['indoor'] = [[-W, ZB, W, ZF, F0 - 0.3, F1 - 0.2], [-UW, ZB, UW, UF, F1 - 0.2, F1 + 3]]
     return v
 

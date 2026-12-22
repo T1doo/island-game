@@ -8,7 +8,7 @@ BACK = -7.3                                     # face of the back wall
 
 
 def furnish(v):
-    import mount_items  # noqa: F401
+    import tea_items  # noqa: F401
     R = Room(v)
     hall(R)
     upstairs(R)
