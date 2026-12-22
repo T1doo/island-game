@@ -33,5 +33,8 @@ export const PLACES = [
   { name: 'trail gate', at: [-39.4, -48.9, 51.4], yaw: 1.22, pitch: 0.1 },
   { name: 'trail fork', at: [-33.2, -5.8, 41.0], yaw: -0.43, pitch: 0.1 },
   { name: 'trail lowland', at: [-80.8, 117.4, 11.0], yaw: -0.64, pitch: 0.1 },
+  { name: 'gate isle beach', at: [40, 536], yaw: 0, pitch: 0.1, cam: [44, 3.2, 526, 46, 9, 566] },
+  { name: 'gate isle summit', at: [57, 578.5], yaw: 0.2, pitch: 0.2, cam: [59, 60, 590, 30, 30, 300] },
+  { name: 'gate isle from the bay', at: [-18, 217], yaw: Math.PI, pitch: 0.1, cam: [5, 14, 470, 25, 18, 577] },
   { name: 'high above', cam: [-420, 160, 420, 0, 30, 0] },
 ];

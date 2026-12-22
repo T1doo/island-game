@@ -5,20 +5,55 @@ import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import { ROCK_TONE } from '../render/rockTone';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
 import { WET_GLSL, WET_GROUND, WET_GROUND_LIGHT } from '../render/wet';
+import type { IsleSquare } from './isles/data';
 import type { World } from './World';
 
 const CHUNK = 64;                         // cells per chunk side
 const STRIDES = [1, 2, 4, 8];
 const LOD_DIST = [150, 330, 660];
+/** The same for the squares of finer ground (see isles/ground.ts): 0.39 m from point to point, 0.78, 1.56 as on the big island … */
+const FINE_STRIDES = [1, 2, 4, 8, 16], FINE_DIST = [38, 95, 620, 1300];
 
 /** `lods[0]`: the ground close by, a mesh of its own. `far`: the plainer ones, as numbers in the batch that draws them all at once (a chunk with a hole in it has meshes instead). */
-interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; far: number[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
+interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; far: number[]; dist: number[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
+
+/** One of the plainer grounds: its points, whose it is, and how to work it out again. */
+type Far = [THREE.BufferGeometry, Chunk, () => THREE.BufferGeometry];
 
 /**
  * A hole in the ground (a cave mouth). `volume` holds a block of the cave's distance field, 128 = on the rock and
  * 64 steps to the metre; the ground is not drawn where it lies inside the air of the passage.
  */
 export interface TerrainHole { cx: number; cz: number; volume: THREE.Data3DTexture; origin: THREE.Vector3; size: THREE.Vector3 }
+
+/**
+ * A square of `cells` by `cells` with a skirt hanging from its edge, which hides the cracks between levels of detail.
+ * `put(i, j, positions, normals, vertex, drop)` writes one corner. Squares of the same size share their index.
+ */
+function gridGeometry(cells: number, drop: number, cache: Map<number, THREE.BufferAttribute>, put: (i: number, j: number, pos: Float32Array, nor: Int16Array, v: number, drop: number) => void): THREE.BufferGeometry {
+  const m = cells + 1, skirt = 4 * cells, count = m * m + skirt * 2, pos = new Float32Array(count * 3), nor = new Int16Array(count * 4);
+  let v = 0;
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) put(i, j, pos, nor, v++, 0);
+  for (const down of [0, drop]) for (let side = 0; side < 4; side++) for (let k = 0; k < cells; k++) {
+    if (side === 0) put(k, 0, pos, nor, v++, down); else if (side === 1) put(cells, k, pos, nor, v++, down);
+    else if (side === 2) put(cells - k, cells, pos, nor, v++, down); else put(0, cells - k, pos, nor, v++, down);
+  }
+  const key = -cells;                        // (the big island's chunks file theirs under the stride)
+  let index = cache.get(key);
+  if (!index) {
+    const idx = new Uint32Array((cells * cells + skirt) * 6);
+    let q = 0;
+    for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) { const a = j * m + i, b = a + 1, c = a + m, d = c + 1; idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d; }
+    for (let k = 0; k < skirt; k++) { const a = m * m + k, b = m * m + ((k + 1) % skirt), c = a + skirt, d = b + skirt; idx[q++] = a; idx[q++] = b; idx[q++] = c; idx[q++] = b; idx[q++] = d; idx[q++] = c; }
+    cache.set(key, index = new THREE.BufferAttribute(idx, 1));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+  g.setIndex(index);
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  return g;
+}
 
 export class Terrain {
   readonly group = new THREE.Group();
@@ -29,10 +64,11 @@ export class Terrain {
 
   constructor(private world: World, private assets: GameAssets) {
     this.material = this.makeMaterial(assets);
-    const shapes: [THREE.BufferGeometry, number, number, number][] = [];
+    const near: [THREE.BufferGeometry, () => THREE.BufferGeometry][] = [];
     const n = world.n, per = (n - 1) / CHUNK;
-    const indexCache = this.indexCache, plain: [THREE.BufferGeometry, Chunk, number][] = [];
+    const indexCache = this.indexCache, plain: Far[] = [];
     for (let cz = 0; cz < per; cz++) for (let cx = 0; cx < per; cx++) {
+      if (this.fineChunk(cx, cz, near, plain)) continue;
       let maxH = -1e9, minH = 1e9;
       for (let j = 0; j <= CHUNK; j += 4) for (let i = 0; i <= CHUNK; i += 4) {
         const h = world.height[(cz * CHUNK + j) * n + cx * CHUNK + i];
@@ -43,10 +79,10 @@ export class Terrain {
       const deep = maxH < -14;
       const x0 = -world.half + cx * CHUNK * world.cell, z0 = -world.half + cz * CHUNK * world.cell, s = CHUNK * world.cell;
       if (deep && Math.hypot(Math.max(Math.abs(x0 + s / 2) - s / 2, 0), Math.max(Math.abs(z0 + s / 2) - s / 2, 0)) > 860) continue;
-      const geo = this.buildGeometry(cx, cz, STRIDES[0], indexCache), mesh = this.tile(geo, this.material);
-      shapes.push([geo, cx, cz, STRIDES[0]]);
-      const chunk: Chunk = { cx, cz, lods: [mesh], far: [], current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep };
-      for (let l = 1; l < STRIDES.length; l++) plain.push([this.buildGeometry(cx, cz, STRIDES[l], indexCache), chunk, STRIDES[l]]);
+      const build = (l: number) => () => this.buildGeometry(cx, cz, STRIDES[l], indexCache), geo = build(0)();
+      near.push([geo, build(0)]);
+      const chunk: Chunk = { cx, cz, lods: [this.tile(geo, this.material)], far: [], dist: LOD_DIST, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep };
+      for (let l = 1; l < STRIDES.length; l++) plain.push([build(l)(), chunk, build(l)]);
       this.chunks.push(chunk);
     }
     // everything beyond the first ring in one draw: it was sixty draw calls in any view across the island
@@ -55,26 +91,68 @@ export class Terrain {
     this.far.name = 'ground-far';
     this.far.receiveShadow = true; this.far.castShadow = false; this.far.sortObjects = false; this.far.frustumCulled = false;       // (each piece is still asked whether it is in view)
     this.far.matrixAutoUpdate = false;
-    const pieces = plain.map(([g, chunk, stride]) => {
+    const pieces = plain.map(([g, chunk, build]) => {
       const id = this.far.addGeometry(g), i = this.far.addInstance(id);
       this.far.setMatrixAt(i, _one); this.far.setVisibleAt(i, false);
       this.far.getBoundingSphereAt(id, _s);         // worked out now, while the points are still there
       chunk.far.push(i);
-      return [id, chunk.cx, chunk.cz, stride] as const;
+      return [id, build] as const;
     });
     this.group.add(this.far);
     {
       const all = [...Object.values(this.far.geometry.attributes), this.far.geometry.index!].map((a) => [a as THREE.BufferAttribute, a.array.length] as const);
       whenRestored(() => {
         for (const [a, n] of all) a.array = new (a.array.constructor as Float32ArrayConstructor)(n);
-        for (const [id, cx, cz, stride] of pieces) this.far.setGeometryAt(id, this.buildGeometry(cx, cz, stride, indexCache));
+        for (const [id, build] of pieces) this.far.setGeometryAt(id, build());
       });
       for (const [a] of all) a.clearUpdateRanges();
       uploadOnly(this.far.geometry, true);
     }
     // 30 MB that nothing in the game reads: it lives on the graphics card, and is worked out again if that is taken away
-    for (const [geo] of shapes) uploadOnly(geo);
-    whenRestored(() => { for (const [geo, cx, cz, stride] of shapes) putBack(geo, this.buildGeometry(cx, cz, stride, indexCache)); });
+    for (const [geo] of near) uploadOnly(geo);
+    whenRestored(() => { for (const [geo, build] of near) putBack(geo, build()); });
+  }
+
+  /** A chunk whose ground is known more closely is made of squares with levels of their own. False when it is an ordinary one. */
+  private fineChunk(cx: number, cz: number, near: [THREE.BufferGeometry, () => THREE.BufferGeometry][], plain: Far[]): boolean {
+    const w = this.world, f = w.fine, s = CHUNK * w.cell, x0 = -w.half + cx * s, z0 = -w.half + cz * s;
+    if (!f?.squareAt(x0 + 1, z0 + 1)) return false;
+    for (let b = 0; b < s - 1; b += f.tile) for (let a = 0; a < s - 1; a += f.tile) {
+      const square = f.squareAt(x0 + a + 1, z0 + b + 1)!;
+      let maxH = -1e9, minH = 1e9;
+      for (const h of square.h) { if (h > maxH) maxH = h; if (h < minH) minH = h; }
+      const first = maxH < 0.15 ? 2 : 0;                      // the bed of the sea needs no such detail
+      const build = (l: number) => () => this.buildFine(square, FINE_STRIDES[l], this.indexCache), geo = build(first)();
+      near.push([geo, build(first)]);
+      const chunk: Chunk = { cx, cz, lods: [this.tile(geo, this.material)], far: [], dist: FINE_DIST.slice(first), current: -1, center: new THREE.Vector3(square.x + f.tile / 2, (maxH + minH) / 2, square.z + f.tile / 2), radius: f.tile * 0.75, deep: maxH < -14 };
+      for (let l = first + 1; l < FINE_STRIDES.length; l++) plain.push([build(l)(), chunk, build(l)]);
+      this.chunks.push(chunk);
+    }
+    return true;
+  }
+
+  private buildFine(q: IsleSquare, stride: number, cache: Map<number, THREE.BufferAttribute>): THREE.BufferGeometry {
+    const f = this.world.fine!, n = f.n, d = f.cell, e = stride * d;
+    const hAt = (i: number, j: number) => (i >= 0 && j >= 0 && i < n && j < n ? q.h[j * n + i] : this.world.surfaceTerrainAt(q.x + i * d, q.z + j * d));
+    return gridGeometry((n - 1) / stride, stride * 0.35 + 0.5, cache, (i, j, pos, nor, v, drop) => {
+      const a = i * stride, b = j * stride;
+      if (drop > 0) {      // where the edge runs up a cliff, the square next door, drawn finer or coarser, may lie metres lower: reach down to the lowest it can be
+        const reach = Math.max(8, stride * 2), alongX = b === 0 || b === n - 1, alongZ = a === 0 || a === n - 1;
+        let low = Infinity;
+        for (let k = -reach; k <= reach; k++) { if (alongX) low = Math.min(low, hAt(a + k, b)); if (alongZ) low = Math.min(low, hAt(a, b + k)); }
+        drop = Math.max(drop, hAt(a, b) - low + 0.4);
+      }
+      pos[v * 3] = q.x + a * d; pos[v * 3 + 1] = hAt(a, b) - drop; pos[v * 3 + 2] = q.z + b * d;
+      // on steep faces the slope is taken over a metre and a half: point by point, every little rill would be a stripe of light
+      let nx = hAt(a - stride, b) - hAt(a + stride, b), nz = hAt(a, b - stride) - hAt(a, b + stride), ny = 2 * e;
+      const wide = Math.min(1, Math.max(0, Math.hypot(nx, nz) / ny - 0.9)), r = Math.max(stride, 3);
+      if (wide > 0 && r > stride) {
+        const k = stride / r * wide;
+        nx = nx * (1 - wide) + (hAt(a - r, b) - hAt(a + r, b)) * k; nz = nz * (1 - wide) + (hAt(a, b - r) - hAt(a, b + r)) * k;
+      }
+      const s = 32767 / Math.hypot(nx, ny, nz);
+      nor[v * 4] = nx * s; nor[v * 4 + 1] = ny * s; nor[v * 4 + 2] = nz * s;
+    });
   }
 
   private tile(geo: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
@@ -352,10 +430,12 @@ export class Terrain {
           if (W[4] > TH) { layerFlat(L_DIRT, vWPos.xz, 3.1, C[4], Nn[4]); C[4] *= mix(vec3(1.18, 1.05, 0.92), vec3(0.8, 0.78, 0.74), shadeF * 0.8); }
           if (W[5] > TH) { layerFlat(L_PEBBLE, vWPos.xz, 2.9, C[5], Nn[5]); C[5] *= vec3(1.05, 1.02, 0.98); }
           if (W[6] > TH) {
+            // (the islands off the bay are small mountains of their own: brown at the foot, grey at the top)
+            float yRock = mix(y, 92.0 + (y - 15.0) * 1.8, step(455.0, vWPos.z) * step(abs(vWPos.x - 50.0), 280.0));
             // (noise looked up at a slant: seen from above only, it ran down every wall in stripes)
             vec2 ob = vWPos.xz + y * vec2(0.71, 0.53);
             vec3 big = texture2D(uNoiseTex, ob * 0.0043 + 0.19).rgb, mid = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb;
-            float summitF = smoothstep(92.0, 150.0, y + (big.g - 0.5) * 60.0 + (mid.r - 0.5) * 30.0);
+            float summitF = smoothstep(92.0, 150.0, yRock + (big.g - 0.5) * 60.0 + (mid.r - 0.5) * 30.0);
             float h, hb;
             // the rock is laid askew by slow noise, or its tile shows as a grid on the big bare faces
             float strat = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z * 0.6) * 0.0047 + big.r * 0.1, y * 0.031 + mid.g * 0.12)).g;
@@ -469,7 +549,7 @@ export class Terrain {
         continue;
       }
       let l = 0;
-      while (l < LOD_DIST.length && d > LOD_DIST[l]) l++;
+      while (l < c.dist.length && d > c.dist[l]) l++;
       if (l !== c.current) {
         if (c.current >= 0) this.show(c, c.current, false);
         this.show(c, l, true);

@@ -13,7 +13,7 @@ export interface JunkCtx { world: World; player: Player; rig: CameraRig; synth: 
 /** Where she takes the ground: bow on the sand of Crescent Bay, heading north. */
 export const BERTH = { x: 20, z: 236.4, yaw: Math.PI };
 /** Her way in from the open sea and out again, as seen from the berth: the last point is far out in the haze. */
-const IN: [number, number][] = [[-150, 520], [-88, 430], [-30, 345], [8, 292], [18.5, 260], [BERTH.x, BERTH.z]];
+const IN: [number, number][] = [[-164, 516], [-88, 430], [-30, 345], [8, 292], [18.5, 260], [BERTH.x, BERTH.z]];
 const OUT: [number, number][] = [[BERTH.x, BERTH.z], [21, 250], [10, 276], [-30, 330], [-95, 425], [-160, 520]];
 /** Decks and what stands on them, in her own space: x0, x1, y0, y1, z0, z1. */
 const SOLID: readonly number[][] = [
