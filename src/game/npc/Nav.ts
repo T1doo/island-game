@@ -3,6 +3,9 @@ import type { World } from '../../world/World';
 
 const CELL = 0.5, RADIUS = 0.3, STEP = 0.42;
 
+/** Ground covered by something the player built. */
+export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
+
 /** One search in progress. */
 export interface Route { points: THREE.Vector3[]; done: boolean; failed: boolean }
 
@@ -18,7 +21,27 @@ export class Nav {
   private p = new THREE.Vector3();
   private kept = new Map<string, THREE.Vector3[]>();
 
+  private houses: Rect[] = [];
+
   constructor(private world: World) {}
+
+  /** The player's houses changed: nobody walks through them, open doors or not. Whoever has a way or is waiting for one must ask again. */
+  rebuilt(houses: Rect[]): void {
+    this.houses = houses.map((r) => ({ ...r }));
+    this.kept.clear();
+    this.queue.length = 0;
+  }
+
+  /** Is this inside a house of the player's (or within `more` of it)? */
+  built(x: number, z: number, more = 0): boolean { return this.houses.some((r) => x > r.minX - more && x < r.maxX + more && z > r.minZ - more && z < r.maxZ + more); }
+
+  /** Does the straight line from a to b touch one? */
+  crosses(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (!this.houses.length) return false;
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5));
+    for (let k = 0; k <= n; k++) if (this.built(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n, RADIUS)) return true;
+    return false;
+  }
 
   /** Height to stand at, or null where a person cannot (or should not) stand, coming from a place of height `y`. */
   stand(x: number, z: number, y: number, radius = RADIUS): number | null {
@@ -39,7 +62,7 @@ export class Nav {
       const n = r === 0 ? 1 : Math.ceil(r * 14);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = this.stand(px, pz, y);
-        if (g !== null) return new THREE.Vector3(px, g, pz);
+        if (g !== null && !this.built(px, pz, RADIUS)) return new THREE.Vector3(px, g, pz);
       }
     }
     return null;
@@ -54,6 +77,7 @@ export class Nav {
       if (g === null) return false;
       y = g;
     }
+    if (this.crosses(a, b)) return false;
     return Math.abs(y - b.y) < STEP;
   }
 
@@ -88,7 +112,7 @@ export class Nav {
         const i = n.i + di, j = n.j + dj, id = this.id(i, j), old = seen.get(id);
         if (old?.closed) continue;
         const y = this.stand(i * CELL, j * CELL, n.y);
-        if (y === null) continue;
+        if (y === null || (this.built(i * CELL, j * CELL, RADIUS) && !this.built(n.i * CELL, n.j * CELL, RADIUS))) continue;
         const len = di && dj ? Math.SQRT2 : 1, g = n.g + len * CELL + Math.abs(y - n.y) * 1.2;
         if (old && old.g <= g) continue;
         const f = g + Math.hypot(i - s.goalI, j - s.goalJ) * CELL * 1.25;

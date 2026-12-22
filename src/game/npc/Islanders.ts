@@ -8,7 +8,7 @@ import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER } from './cast';
-import { Nav } from './Nav';
+import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
 import { PEOPLE } from './people';
@@ -74,6 +74,9 @@ export class Islanders {
   private isReady = false;
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
+
+  /** The player's houses changed. */
+  rebuilt(houses: Rect[]): void { this.nav.rebuilt(houses); for (const n of this.all) n.rebuilt(); }
 
   /** Is somebody sitting here (or about to)? */
   readonly seated = (x: number, z: number): boolean => this.all.some((n) => n.holds(x, z));

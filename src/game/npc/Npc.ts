@@ -150,6 +150,7 @@ export class Npc {
 
   /** Body origin and height for a place (sitting down is worked out as in Player.sitOn). */
   private body(s: Spot, out: THREE.Vector3): THREE.Vector3 {
+    if (this.nav.built(s.x, s.z, 0.3)) return out.copy(this.approach);      // a house stands there now: beside it
     if (s.seat === undefined) return out.set(s.x, this.floor(s), s.z);
     const h = this.height;
     return out.set(s.x + Math.sin(s.yaw) * 0.2 * h, s.seat - 0.285 * h, s.z + Math.cos(s.yaw) * 0.2 * h);
@@ -163,6 +164,24 @@ export class Npc {
     this.approach.copy(this.standBy(this.spot));
     this.arrive();
   }
+
+  /** A house went up or came down: out from under it, and round it. */
+  rebuilt(): void {
+    if (this.stop < 0) return;
+    if (this.nav.built(this.pos.x, this.pos.z, 0.3) || this.nav.built(this.approach.x, this.approach.z, 0.3)) {
+      const y = this.world.terrainAt(this.pos.x, this.pos.z), out = this.nav.free(this.pos.x, this.pos.z, y, 14);
+      this.approach.copy(this.standBy(this.spot));
+      if (out && this.nav.built(this.pos.x, this.pos.z, 0.3)) this.pos.copy(out);
+      if (this.mode !== 'walk' && this.mode !== 'leave') { this.pos.copy(this.approach); this.mode = 'stay'; this.pace = 0; return; }
+      this.reroute();
+    } else if (this.route && (this.mode === 'walk' || this.mode === 'leave')) {
+      const p = this.route.points;
+      let cut = !this.route.done || this.route.failed;
+      for (let k = Math.max(1, this.leg); k < p.length && !cut; k++) cut = this.nav.crosses(k === this.leg ? this.pos : p[k - 1], p[k]);
+      if (cut) this.reroute();
+    }
+  }
+  private reroute(): void { this.route = this.nav.find(this.pos, this.approach); this.leg = 1; this.mode = 'walk'; this.actId = this.nextAct; this.side = 0; }
 
   private arrive(): void {
     this.body(this.spot, this.pos);
