@@ -18,6 +18,7 @@ import { Balloon } from './Balloon';
 import { Blowhole } from './Blowhole';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
+import { CrabPots } from './CrabPots';
 import { FishRack } from './FishRack';
 import { Callers } from './Callers';
 import { Fireworks } from './Fireworks';
@@ -95,6 +96,8 @@ export class Play {
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly callers: Callers;
   /** the basalt shore: small animals in the pools, and the hole that throws the sea into the air */
   readonly tide: TidePools; readonly blowhole: Blowhole;
+  /** the crab pot on the old pier */
+  readonly pots: CrabPots;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
   readonly stones: Stones; readonly naps: Naps;
@@ -158,6 +161,7 @@ export class Play {
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);
+    this.pots = new CrabPots(ctx, spots.pots);
     this.callers = new Callers(ctx);
     this.tide = new TidePools(ctx, host.basalt);
     this.blowhole = new Blowhole(ctx, host.touch);
@@ -171,7 +175,7 @@ export class Play {
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
-    this.toys.push(this.racks, this.callers, this.tide, this.blowhole);
+    this.toys.push(this.racks, this.pots, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     if (this.lighthouse) {
