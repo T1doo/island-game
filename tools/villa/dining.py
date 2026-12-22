@@ -180,8 +180,7 @@ def _setting(k, x, z, yaw, chop=True):
     """One place: a charger plate (the game sets the dish that is served on it), a folded napkin on the left with
     the fork or the chopsticks on the right. The sitter is on the +z side, looking towards -z."""
     with k.push(x, 0, z, yaw=yaw):
-        k.lathe([(0.100, 0.003), (0.1265, 0.0128)], 'stoneware', seg=22, close=False)
-        k.lathe([(0.1265, 0.0128), (0.113, 0.0092), (0.084, 0.0045), (0, 0.0045)], 'stoneware', seg=22, close=False)
+        k.lathe([(0, 0.0045), (0.084, 0.0045), (0.113, 0.0092), (0.1265, 0.0128), (0.100, 0.003), (0, 0.003)], 'stoneware', seg=22)
         # the napkin: two folds, the upper one a little narrower
         k.box(-0.217, 0, -0.088, -0.143, 0.005, 0.088, 'sand_fabric', flat=True)
         k.box(-0.214, 0.005, -0.086, -0.146, 0.0095, 0.085, 'sand_fabric', flat=True)

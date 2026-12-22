@@ -6,8 +6,9 @@ import { seat, type PlayCtx, type Toy } from './kit';
 
 /** A hanging plank walk from a to b that sags `sag` metres in the middle. */
 export interface WalkSpot { ax: number; ay: number; az: number; bx: number; by: number; bz: number; sag: number }
-/** A zip line: the cable from its upper tie `a` to its lower tie `b`, and where one stands to take hold of the bar. */
-export interface ZipSpot { ax: number; ay: number; az: number; bx: number; by: number; bz: number; board: { x: number; y: number; z: number } }
+/** A zip line: the cable from its upper tie `a` to its lower tie `b`, where one stands to take hold of the bar,
+ * and the drag of the air (less makes a long line faster). */
+export interface ZipSpot { ax: number; ay: number; az: number; bx: number; by: number; bz: number; board: { x: number; y: number; z: number }; drag?: number }
 interface Zip extends ZipSpot { len: number; sag: number; yaw: number; handle: THREE.Group; s: number; v: number; rest: number; lean: number; ticked: number }
 
 const SEGMENTS = 16;
@@ -121,7 +122,7 @@ export class Ziplines implements Toy {
     for (const z of this.zips) {
       if (z === this.on) {
         // gravity along the cable (helped a little, for the fun of it) against the air and the wheels
-        let acc = 9.8 * 1.5 * this.fall(z, z.s) - 0.02 * z.v * z.v - 0.15;
+        let acc = 9.8 * 1.5 * this.fall(z, z.s) - (z.drag ?? 0.02) * z.v * z.v - 0.15;
         // the last metres run into a brake spring: never faster than what stops in time
         const left = z.len - END - z.s, cap = Math.sqrt(1.4 * 1.4 + 2 * 7 * Math.max(0, left));
         z.v = Math.max(0.8, z.v + acc * dt);
@@ -134,7 +135,7 @@ export class Ziplines implements Toy {
         if (input?.hit('Space')) this.leave(0.4);
         else if (left <= 0) this.leave(0);
       } else if (z.rest > 0) z.rest -= dt;
-      else if (z.s > START) { z.s = Math.max(START, z.s - 7 * dt); this.placeHandle(z); }
+      else if (z.s > START) { z.s = Math.max(START, z.s - Math.max(7, z.len / 9) * dt); this.placeHandle(z); }
     }
   }
 
