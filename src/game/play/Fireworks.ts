@@ -77,7 +77,7 @@ export class Fireworks implements Toy {
         text: '放烟花', act: () => {
           player.gesture('interact', 0.6);
           this.shows.push({ x: s.x, y: y + 0.6, z: s.z, t: 0, next: 0.7, left: 7 });
-          this.ctx.audio.playAt('click', s.x, y + 0.5, s.z, 0.7, 2, 20);
+          this.ctx.audio.playAt('match', s.x, y + 0.5, s.z, 0.6, 2, 20);
           const h = this.ctx.hour();
           this.lit++;
           if (h > 6.5 && h < 17.5 && this.lit === 1) this.ctx.notify('点着了！天黑以后放更好看');

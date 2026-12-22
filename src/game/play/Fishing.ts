@@ -208,7 +208,7 @@ export class Fishing implements Toy {
           this.bobber.visible = this.line.visible = this.t > 0.15;
           this.from.copy(bob);
         } else {
-          if (this.t - dt < cue) ctx.audio.playAt('whoosh', this.tip.x, this.tip.y, this.tip.z, 0.45, 4, 30);
+          if (this.t - dt < cue) ctx.audio.playAt('cast', this.tip.x, this.tip.y, this.tip.z, 0.6, 4, 30);
           const u = Math.min(1, (this.t - cue) / 0.8);
           bob.lerpVectors(this.from, this.tmp.set(this.float.x, surface, this.float.z), 1 - (1 - u) ** 1.5);
           bob.y += 1.5 * 4 * u * (1 - u);
@@ -250,7 +250,7 @@ export class Fishing implements Toy {
         const ax = (this.float.x - s.x) / far, az = (this.float.z - s.z) / far, x = s.x + ax * d + az * off, z = s.z + az * d - ax * off;
         const top = w.waterAt(x, z, time);
         bob.set(x, (top > -1e8 ? top : surface) - 0.05 - 0.05 * Math.sin(time * 13), z);
-        if (this.t > this.splashAt) { this.splashAt = this.t + 0.45 + Math.random() * 0.4; ctx.audio.playAt('splash_small', bob.x, bob.y, bob.z, 0.5 + 0.3 * u, 5, 40); }
+        if (this.t > this.splashAt) { this.splashAt = this.t + 0.45 + Math.random() * 0.4; ctx.audio.playAt('splash_small', bob.x, bob.y, bob.z, 0.5 + 0.3 * u, 5, 40); ctx.audio.playAt('reel', this.tip.x, this.tip.y, this.tip.z, 0.5, 4, 30); }
         if (u >= 1) {
           this.phase = 'show'; this.t = 0; this.from.copy(bob);
           pl.poseSwap('fishShow');
