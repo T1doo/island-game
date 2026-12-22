@@ -4,7 +4,7 @@ import type { Input } from '../core/Input';
 import type { World } from '../world/World';
 import { Character, CUES, type Anim } from './Character';
 import { ROLL } from './character/emotes';
-import { Grasp } from './character/grasp';
+import { Grasp, type Rungs } from './character/grasp';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -38,6 +38,8 @@ export interface Climbable {
   trunkAt(h: number, out: THREE.Vector3): number;
   /** A ladder: the climber stays on this side (angle in the XZ plane, 0 = +X) instead of moving round the trunk. */
   fixed?: number;
+  /** A ladder's rungs, so that hands and feet find them. */
+  rungs?: Rungs;
   /** Where the climber steps off at the top (a landing). Without it the top is a dead end, as on a tree. */
   exit?: { x: number; y: number; z: number };
   /** Climbing speed in metres per second (default: tree speed). */
@@ -828,10 +830,13 @@ export class Player {
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
     c.root.rotation.set(this.lean + this.tiltX, this.yaw, this.tiltZ);
+    const rungs = this.state === 'tree' && this.anim !== 'pick' ? this.tree?.rungs : undefined;
+    c.climbAt(rungs ? this.treeH / Grasp.stride(rungs) : null);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);
-    // hands and feet on the bark or the rock itself (a ladder's rungs are where the clip expects them)
+    // hands and feet on the bark or the rock itself or round the rungs of a ladder
     const t = this.state === 'tree' && !this.over ? this.tree : null;
     if (t && t.fixed === undefined) this.grasp.trunk(c, (y, o) => t.trunkAt(y - t.baseY, o), this.treeAng, this.anim === 'climb', dt);
+    else if (rungs && this.tree) this.grasp.ladder(c, (h, o) => this.tree!.trunkAt(h, o), rungs, this.treeH, this.treeAng, c.hips, animSpeed !== 0, this.over ? 1 - THREE.MathUtils.smoothstep(this.over.t, 0.2, 0.55) : 1, dt);
     else if (this.state === 'wall') this.grasp.rock(c, w, this.out, this.anim === 'wall', dt);
     else this.grasp.off();
   }

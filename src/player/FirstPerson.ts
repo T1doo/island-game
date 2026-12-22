@@ -202,7 +202,7 @@ export class FirstPerson {
       if (g.t > 4 / g.rate + 0.4) this.guide = null;
     }
     { const most = DOWN[p.anim] ?? 1.38; if (rig.pitch > most) rig.pitch = Math.max(most, Math.min(rig.pitch, 1.38) - dt * 3); if (rig.pitch < -1.45) rig.pitch = -1.45; }
-    const reach = pose ? NECK[pose] : p.state === 'zip' ? 1.8 : undefined;
+    const reach = pose ? NECK[pose] : p.state === 'zip' ? 1.8 : p.state === 'tree' || p.state === 'wall' ? 2.0 : undefined;
     if (reach !== undefined && this.ride !== 'balloon' && !g) {
       const off = wrap(rig.yaw - p.yaw - Math.PI);
       if (Math.abs(off) > reach) rig.yaw -= off - Math.sign(off) * reach;

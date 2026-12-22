@@ -146,6 +146,8 @@ export class Animator {
   get gait(): number { return this.gaitPhase; }
   /** Where the climbing cycle is, 0..1: one reach of the hands at 0 and one at 0.5. */
   get climbCycle(): number { return this.climbPhase; }
+  /** On a ladder the cycle is where the climber is on it, not how long they have climbed (see `Grasp.ladder`). */
+  climbAt: number | null = null;
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
   /** Seconds since the current state began. */
@@ -296,7 +298,7 @@ export class Animator {
       lift = st.lift ?? 0;
       const a = this.action(clip);
       if (a) {
-        if (st.phase) { this.climbPhase = (((this.climbPhase + (dt * speed) / st.phase) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
+        if (st.phase) { this.climbPhase = ((((this.climbAt ?? this.climbPhase + (dt * speed) / st.phase)) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
         else a.timeScale = st.rate ? st.rate(speed) : 1;
       }
     }

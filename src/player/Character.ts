@@ -60,6 +60,10 @@ export class Character {
   /** Cycle positions of the gait and of the climb, 0..1 (NaN until the model is loaded); used to time footstep and handhold sounds. */
   get gaitPhase(): number { return this.animator ? this.animator.gait : NaN; }
   get climbPhase(): number { return this.animator ? this.animator.climbCycle : NaN; }
+  /** How high the hips are when standing. */
+  hips = 0.95;
+  /** Sets the climbing cycle from outside (whole cycles so far), or leaves it to run by itself (null). */
+  climbAt(cycles: number | null): void { if (this.animator) this.animator.climbAt = cycles; }
   private pivot = new THREE.Group();
   private pending: { obj: THREE.Object3D; where: AttachPoint }[] = [];
   private attached: { obj: THREE.Object3D; where: AttachPoint }[] = [];
@@ -137,7 +141,7 @@ export class Character {
     if (this.avatar) { this.pivot.remove(this.avatar.object); this.avatar.dispose(); }
     this.avatar = avatar; this.animator = animator;
     avatar.face.set(this.mood);
-    this.height = avatar.height;
+    this.height = avatar.height; this.hips = asset.meta.pelvis * avatar.scale;
     this.headless = this.noHead;
     { const e = eyesOf(asset.scene); this.eyes.set(e[1] * avatar.scale, e[2] * avatar.scale); }
     {
