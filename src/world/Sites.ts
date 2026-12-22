@@ -5,7 +5,7 @@ import type { Player } from '../player/Player';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { Dressing, PlaceOptions } from './Dressing';
 import { Batch, type Route } from './Route';
-import { TOWER_DECK, TOWER_GANGWAY, towerCollision } from './Tower';
+import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -280,8 +280,7 @@ export class Sites {
       for (const q of S) if (Math.hypot(q.x - 146.4, q.z - (zc + TOWER_GANGWAY.z)) < Math.hypot(t.x - 146.4, t.z - (zc + TOWER_GANGWAY.z))) t = q;
       const x = t.x + 0.6 - TOWER_GANGWAY.x, z = t.z - TOWER_GANGWAY.z, y = t.y + 0.01;
       this.tower = { x, y, z };
-      this.put('watchtower', x, z, 0, { y, far: 1400 }, 0);
-      towerCollision(w, x, y, z);
+      this.put('watchtower', x, z, 0, { y, solid: 'mesh', far: 1400 }, 0);
       w.keepClear(x, z, 9);
       this.route.openRail(x + TOWER_GANGWAY.x, z + TOWER_GANGWAY.z, 1.6);
       this.rests.push({ x: x + 2.35, y: y + TOWER_DECK + 0.45, z: z - 2.0, yaw: -Math.PI / 2, pose: 'chair', text: '坐下歇歇脚', r: 1.1 });

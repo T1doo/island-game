@@ -275,6 +275,7 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the surf beach
   private surf(): void {
+    this.world.keepClear(541, 74, 3.4);          // the board rack of src/game/surf
     this.festoon(511, 79.5, Math.PI / 2 + 0.1);
     this.spots.drums.push({ x: 513.6, z: 86.4, yaw: 1.3 });
     this.picnic(515.5, 63.5, 1.2);
@@ -383,8 +384,7 @@ export class Landmarks {
       const by = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
       const at = (lx: number, lz: number) => by(lx * f, lz * f);
       const y = w.terrainAt(...at(0, 3.6)) - 0.05;
-      this.put('windmill', x, z, yaw, { y, scale: f, far: 1200 }, 10);
-      w.addCollider(x, z, 2.85 * f);
+      this.put('windmill', x, z, yaw, { y, scale: f, solid: 'mesh', far: 1200 }, 10);
       { const [px, pz] = at(0, -5.4); w.addCollider(px, pz, 0.28); w.keepClear(px, pz, 3); }
       for (const lx of [-8, 0, 8]) for (const lz of [6, 12]) { const [px, pz] = by(lx, lz); w.keepClear(px, pz, 6.5); }      // room for the sails to turn
       for (const lz of [18, 24]) { const [px, pz] = by(0, lz); w.keepClear(px, pz, 5); }                                 // and a ride cut to the path, so that it is seen
@@ -403,27 +403,10 @@ export class Landmarks {
     {
       const hx = 335, hz = 36, lx = hx + 13, lz = hz;                       // the house and its look-out (both unturned)
       const y = w.terrainAt(hx, hz + 2.95) + 0.02, T = y + 6;
-      this.put('treeHouse', hx, hz, 0, { y, far: 520 }, 7.5);
-      this.put('treeDeck', lx, lz, 0, { y, far: 520 }, 6);
+      this.put('treeHouse', hx, hz, 0, { y, solid: 'mesh', far: 520 }, 7.5);
+      this.put('treeDeck', lx, lz, 0, { y, solid: 'mesh', far: 520 }, 6);
       w.keepClear(hx, hz + 9, 5);                                             // a glade in front of the ladder
-      w.platforms.push({ minX: hx - 2.4, maxX: hx + 2.4, minZ: hz - 2.4, maxZ: hz + 2.4, y: T });
-      w.platforms.push({ minX: lx - 1.6, maxX: lx + 1.6, minZ: lz - 1.6, maxZ: lz + 1.6, y: T });
-      this.walks.push([hx - 2.4, hx + 2.4, hz - 2.4, hz + 2.4, T]);
       this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
-      const wall = (x0: number, x1: number, z0: number, z1: number, h: number) => w.addBlock({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, y0: T - 0.2, y1: T + h });
-      // the house: railings with gaps for the ladder (south) and the walk (east), the hut's walls on the north half
-      wall(hx - 2.4, hx - 0.55, hz + 2.1, hz + 2.4, 1.05); wall(hx + 0.55, hx + 2.4, hz + 2.1, hz + 2.4, 1.05);
-      wall(hx + 2.1, hx + 2.4, hz + 0.6, hz + 2.4, 1.05); wall(hx + 2.1, hx + 2.4, hz - 2.4, hz - 0.6, 1.05);
-      wall(hx - 2.4, hx - 2.1, hz - 0.2, hz + 2.4, 1.05); wall(hx - 2.4, hx - 2.1, hz - 2.4, hz - 0.2, 2);
-      wall(hx + 2.1, hx + 2.4, hz - 2.4, hz - 1.4, 2); wall(hx - 2.4, hx + 2.4, hz - 2.4, hz - 2.1, 2);
-      // the look-out: open towards the walk (west) and where the zip line leaves (east)
-      wall(lx - 1.6, lx + 1.6, lz - 1.6, lz - 1.3, 1.05); wall(lx - 1.6, lx + 1.6, lz + 1.3, lz + 1.6, 1.05);
-      for (const sz of [-1, 1]) {
-        wall(lx - 1.6, lx - 1.3, lz + (sz > 0 ? 0.6 : -1.6), lz + (sz > 0 ? 1.6 : -0.6), 1.05);
-        wall(lx + 1.3, lx + 1.6, lz + (sz > 0 ? 0.55 : -1.6), lz + (sz > 0 ? 1.6 : -0.55), 1.05);
-      }
-      for (const [px, pz] of [[hx - 2.1, hz - 2.1], [hx + 2.1, hz - 2.1], [hx - 2.1, hz + 2.1], [hx + 2.1, hz + 2.1], [hx, hz - 2.2], [hx, hz + 2.2], [lx - 1.4, lz - 1.4], [lx + 1.4, lz - 1.4], [lx - 1.4, lz + 1.4], [lx + 1.4, lz + 1.4]])
-        w.addCollider(px, pz, 0.16);
       // the rope walk between them
       const sag = 0.38;
       w.addDeck(hx + 2.4, hz, T, lx - 1.6, lz, T, 0.5, (t) => -sag * 4 * t * (1 - t));
@@ -431,7 +414,7 @@ export class Landmarks {
       for (let k = 0; k <= 4; k++) w.keepClear(hx + 2.4 + k * 2.25, hz, 4.5);
       // the bench in the hut, and its lantern
       for (const e of [-0.6, 0.6]) this.seats.push({ x: hx + e, y: T + 0.45, z: hz - 1.9, yaw: 0, text: '在树屋里坐下' });
-      this.lamps.push({ x: hx, y: T + 2.48, z: hz - 0.9, r: 1.4, color: WARM, halo: 0.7 });
+      this.lamps.push({ x: hx, y: T + 2.48, z: hz - 0.9, r: 1.4, color: WARM, halo: 0.7, floor: T });
       // the zip line: from the mast on the look-out east over the path to a post in the next glade
       const ax = lx + 1.45, len = 64, ex = ax + len, ez = lz, eg = w.terrainAt(ex, ez);
       this.put('zipPost', ex, ez, -Math.PI / 2, { y: eg, solid: 'post', far: 520 }, 2.6);
@@ -445,8 +428,7 @@ export class Landmarks {
     // ---- the wreck on the north cove: bow up on the sand, stern in the surf
     {
       const x = -292, z = -379, yaw = 0.5, s = Math.sin(yaw), c = Math.cos(yaw);
-      this.put('shipwreck', x, z, yaw, { y: -0.5, far: 700 }, 0);
-      for (let k = -4; k <= 4; k++) w.addCollider(x + s * k * 1.7 - c * 0.5, z + c * k * 1.7 + s * 0.5, 1.15);
+      this.put('shipwreck', x, z, yaw, { y: -0.5, solid: 'mesh', far: 700 }, 0);
       w.keepClear(x + s * 5, z + c * 5, 5);
       this.spots.wrecks.push({ x: x + s * 2.5 + c * 2.4, z: z + c * 2.5 - s * 2.4 });
       this.put('crateStack', -283.5, -368.5, 0.9, { solid: 'tall' }, 1.1);
@@ -460,11 +442,9 @@ export class Landmarks {
       const L = 25.2, ax = 91.8, az = 19.2, yaw = Math.atan2(19.2 - 4.4, 112.2 - 91.8), ux = Math.cos(yaw), uz = -Math.sin(yaw), y = 28.0;
       const rise = (t: number) => t + 0.8 * 4 * t * (1 - t);                    // `deck` in tools/blender/scenery_sights.py
       const at = (d: number, off = 0): [number, number] => [ax + ux * d - uz * off, az + uz * d + ux * off];
-      this.put('riverBridge', ax, az, yaw, { y, far: 620 }, 0);
-      w.addDeck(...at(-0.3), y, ...at(L + 0.3), y + 1, 1.12, (t) => rise(t) - t);
+      this.put('riverBridge', ax, az, yaw, { y, solid: 'mesh', far: 620 }, 0);
       for (let d = 0; d <= L; d += 2.1) w.keepClear(...at(d), 4.6);
       for (const d of [0.35, L - 0.35]) for (const sd of [-1, 1]) {
-        w.addCollider(...at(d, sd * 1.5), 0.4);
         const [px, pz] = at(d, sd * 1.5);
         this.lamps.push({ x: px, y: y + rise(d / L) + 0.93, z: pz, r: 2.6, color: WARM });
       }
@@ -479,13 +459,10 @@ export class Landmarks {
       const gx = 90.8, gz = 9.75, level = 26.5, yaw = -0.336, s = Math.sin(yaw), c = Math.cos(yaw);
       const x = gx - s * 2.75, z = gz - c * 2.75, y = level + 2.1 - 0.42 + 1.35;
       const at = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
-      this.put('waterMill', x, z, yaw, { y, solid: 'tall', far: 620 }, 5.5);
+      this.put('waterMill', x, z, yaw, { y, solid: 'mesh', far: 620 }, 5.5);
       w.keepClear(gx, gz, 5);
       { const [px, pz] = at(0, -4.5); w.keepClear(px, pz, 4.5); }
       w.addCollider(gx, gz, 1.5);
-      // the porch: boards laid square to the mill
-      w.addDeck(...at(-2.0, -2.55), y, ...at(2.4, -2.55), y, 0.85, undefined, undefined, 0, 0);
-      w.addDeck(...at(-0.7, -5.2), w.terrainAt(...at(-0.7, -5.2)), ...at(-0.7, -3.3), y, 0.75, undefined, undefined, 0.2, 0.2);
       { const [px, pz] = at(-0.05, -2.03); this.lamps.push({ x: px, y: y + 1.82, z: pz, r: 4.5, color: WARM }); }
       this.spots.mills.push({ kind: 'water', x, y, z, yaw });
       { const [px, pz] = at(5.2, -4.6); this.bench(px, pz, yaw + 0.5); }

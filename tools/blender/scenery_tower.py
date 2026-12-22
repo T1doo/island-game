@@ -180,8 +180,8 @@ def watchtower(emit):
     r = HALF - 0.08
     ring = [((-r, -r), (0, -r)), ((0, -r), (r, -r)), ((r, -r), (r, -0.7)), ((r, 0.8), (r, r)), ((r, r), (0, r)), ((0, r), (-r, r)), ((-r, r), (-r, 0.3)), ((-r, 0.3), (-r, -r)),
             ((-r, 0.3), (-IN, 0.3)), ((-IN, 0.3), (-IN, IN - 0.13)), ((-IN + 0.08, IN - 0.13), (IN - 0.1, IN - 0.13)), ((IN + 0.08, OUT), (IN + 0.08, r))]
-    for a, b in ring:
-        balustrade(wood, v3(a[0], DECK, a[1]), v3(b[0], DECK, b[1]))
+    for a, b in ring:                                              # (the gate has posts of its own)
+        balustrade(wood, v3(a[0], DECK, a[1]), v3(b[0], DECK, b[1]), posts=(a != (r, 0.8), b != (r, -0.7)))
 
     # ---- plates, rafters and the shingled roof with a small lantern on top
     for c in range(4):
