@@ -110,7 +110,7 @@ export class Sea {
     this.vents.update(cam, underwater);
     this.crumbs.update(time);
     this.dive.fed = player.state === 'swim' && this.vents.inside(player.pos);
-    this.dive.update(dt, time, cam, player, underwater);
+    this.dive.update(dt, time, cam, player, underwater && G.uWet.value > 0.5);
     this.whale?.update(dt, time, cam);
     this.pod?.update(dt, time);
   }
