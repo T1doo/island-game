@@ -23,6 +23,8 @@ export interface PlayCtx {
   notify: (text: string) => void;
   /** hour of the day, 0..24 */
   hour: () => number;
+  /** let this many hours pass at once (sleeping, sitting in the stone ring) */
+  hurry: (hours: number) => void;
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
   /** swing the camera round behind someone who faces `yaw` (it gives way as soon as the player looks around) */
@@ -88,6 +90,34 @@ export class Models {
       g.add(im);
     }
     return g;
+  }
+
+  /**
+   * Take a piece out of a spawned model, to move on its own: the triangles `pick` says yes to (it gets the lowest and the
+   * highest corner). Returns the piece, at the same place in the model's space.
+   */
+  detach(g: THREE.Group, pick: (min: THREE.Vector3, max: THREE.Vector3) => boolean): THREE.Group {
+    const out = new THREE.Group(), min = new THREE.Vector3(), max = new THREE.Vector3(), v = new THREE.Vector3();
+    for (const c of [...g.children]) {
+      const im = c as THREE.InstancedMesh, geo = im.geometry, pos = geo.attributes.position, index = geo.index, n = index ? index.count : pos.count;
+      const stay: number[] = [], go: number[] = [];
+      for (let i = 0; i < n; i += 3) {
+        min.setScalar(Infinity); max.setScalar(-Infinity);
+        const t = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+        for (const k of t) { v.fromBufferAttribute(pos, k); min.min(v); max.max(v); }
+        (pick(min, max) ? go : stay).push(...t);
+      }
+      if (!go.length) continue;
+      const part = (list: number[]) => { const q = geo.clone(); q.setIndex(list); q.boundingBox = q.boundingSphere = null; return q; };
+      const twin = new THREE.InstancedMesh(part(go), im.material, 1);
+      twin.setMatrixAt(0, new THREE.Matrix4());
+      if (im.instanceColor) twin.setColorAt(0, new THREE.Color().fromBufferAttribute(im.instanceColor, 0));
+      twin.castShadow = im.castShadow; twin.receiveShadow = im.receiveShadow; twin.userData = { ...im.userData };
+      if (im.customDepthMaterial) twin.customDepthMaterial = im.customDepthMaterial;
+      out.add(twin);
+      if (stay.length) im.geometry = part(stay); else g.remove(im);
+    }
+    return out;
   }
 
   /**

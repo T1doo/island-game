@@ -15,7 +15,7 @@ const RANGE = 48;            // how far the rope gun reaches, metres from the pl
 const PITON_RANGE = 95;      // a piton can be hooked from much further away
 const HOOK_SPEED = 120;
 
-interface Target { point: THREE.Vector3; feet: THREE.Vector3; dist: number; kind: 'rock' | 'ground' | 'piton' | 'tree'; tree?: Tree; ok: boolean }
+interface Target { point: THREE.Vector3; feet: THREE.Vector3; dist: number; kind: 'rock' | 'ground' | 'piton' | 'tree'; tree?: Tree; ok: boolean; blocked?: boolean }
 interface Piton { pos: THREE.Vector3; normal: THREE.Vector3; mesh: THREE.Group }
 /** A piton on its way into the rock. `off` is where the rock really is, against where the clip expects it. */
 interface Driving { t: number; pos: THREE.Vector3; normal: THREE.Vector3; off: THREE.Vector3; hits: number }
@@ -164,9 +164,10 @@ export class Gear {
     // ---- rope gun
     const canAim = inv.hand === 'ropegun' && this.phase === 'idle' && !this.world.under?.active && (p.state === 'ground' || p.state === 'air' || p.state === 'wall' || p.state === 'tree' || p.state === 'fly') && !p.busy;
     this.target = canAim ? this.aim(camera) : null;
+    if (this.target?.ok && !this.way(this.target.feet)) { this.target.ok = false; this.target.blocked = true; }
     this.crosshair.show = canAim && free;
     this.crosshair.ok = !!this.target?.ok;
-    this.crosshair.label = !this.target ? '' : !this.target.ok ? '太远了' : `${this.target.kind === 'piton' ? '岩钉 · ' : this.target.kind === 'tree' ? '树干 · ' : ''}${Math.round(this.target.dist)} 米`;
+    this.crosshair.label = !this.target ? '' : this.target.blocked ? '被挡住了' : !this.target.ok ? '太远了' : `${this.target.kind === 'piton' ? '岩钉 · ' : this.target.kind === 'tree' ? '树干 · ' : ''}${Math.round(this.target.dist)} 米`;
     if (free && input && (input.hit('KeyF') || input.hit('Mouse0'))) this.use();
 
     this.rig.muzzle(this.muzzle);
@@ -229,6 +230,7 @@ export class Gear {
     if (inv.hand === 'ropegun') {
       if (this.phase !== 'idle' || !this.crosshair.show) return;
       if (!this.target) { this.onNotice('准星对着岩壁、石头或树干再发射'); return; }
+      if (this.target.blocked) { this.onNotice('中间有东西挡着，换个角度再试'); return; }
       if (!this.target.ok) { this.onNotice('太远了，绳子够不着'); return; }
       this.shot = this.target;
       this.phase = 'fly';
@@ -311,6 +313,19 @@ export class Gear {
     for (let i = 1; i < n - 1; i++) {
       const u = i / n, x = from.x + (to.x - from.x) * u, z = from.z + (to.z - from.z) * u;
       if (from.y + (to.y - from.y) * u < w.heightAt(x, z) - 0.15) return false;
+    }
+    return true;
+  }
+
+  /** True when a body can be reeled in to `feet` without going through a wall, a roof, a post or a floor. */
+  private way(feet: THREE.Vector3): boolean {
+    const w = this.world, a = this.player.pos, d = a.distanceTo(feet), n = Math.ceil(d / 0.4);
+    for (let i = 1; i < n; i++) {
+      const u = i / n;
+      if (u * d > d - 0.9) break;                                  // the thing the hook holds on to
+      const x = a.x + (feet.x - a.x) * u, z = a.z + (feet.z - a.z) * u;
+      const y = Math.max(a.y + (feet.y - a.y) * u, w.heightAt(x, z));
+      if (w.insideBuilt(x, z, 0.25, y + 0.45, y + 1.6) > 0.05) return false;
     }
     return true;
   }

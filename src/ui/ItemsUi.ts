@@ -16,14 +16,24 @@ export interface BagActions {
   chests: () => { place: string; opened: boolean }[];
   /** what was brought up from the sea: pearls and shells */
   sea: () => { pearls: number; shells: number };
+  /** the parrot, the dog and the cat: do they come along? */
+  along(id: Companion): boolean;
+  setAlong(id: Companion, on: boolean): void;
   reset(): void;
 }
+
+export type Companion = 'parrot' | 'dog' | 'cat';
+const COMPANIONS: [Companion, string, string, string][] = [
+  ['parrot', '金刚鹦鹉', '站在你肩上，你飞它也飞。', '回林子里去了'],
+  ['dog', '小柴', '跟着你跑，会背着喷气背包飞，也会刨水。', '在月牙湾的家里'],
+  ['cat', '小猫', '跟着你走，也会飞。怕水，下水要坐小黄鸭。', '在月牙湾的家里'],
+];
 
 /** On-screen side of the items: hotbar, crosshair, the card shown when something is found, and the bag page. */
 export class ItemsUi {
   private bar: HTMLElement;
   private slots = new Map<ItemId, HTMLElement>();
-  private cross: HTMLElement; private crossLabel: HTMLElement;
+  private cross: HTMLElement; private dot: HTMLElement; private crossLabel: HTMLElement;
   private card: HTMLElement;
   private queue: { id: ItemId; n: number }[] = [];
   private cardTime = 0;
@@ -43,10 +53,11 @@ export class ItemsUi {
       this.bar.append(s);
     }
     this.cross = el('div', 'crosshair');
+    this.dot = el('div', 'eye-dot');
     this.crossLabel = el('div', 'crosshair-label');
     this.card = el('div', 'found');
     this.card.setAttribute('role', 'status');
-    hud.append(this.cross, this.crossLabel, this.bar, this.card);
+    hud.append(this.dot, this.cross, this.crossLabel, this.bar, this.card);
     for (const id of HOTBAR) if (inventory.known(id)) this.known.add(id);
     inventory.onChange(() => { this.sync(); this.renderBag(); });
     this.sync();
@@ -75,7 +86,8 @@ export class ItemsUi {
   found(id: ItemId, n: number): void { this.queue.push({ id, n }); }
   get busy(): boolean { return this.cardTime > 0 || this.queue.length > 0; }
 
-  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; visible: boolean }): void {
+  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; visible: boolean; dot: boolean }): void {
+    this.dot.classList.toggle('show', s.dot && s.visible && !s.crosshair);
     this.cross.classList.toggle('show', s.crosshair && s.visible);
     this.cross.classList.toggle('ok', s.ok);
     if (this.crossLabel.textContent !== s.label) this.crossLabel.textContent = s.label;
@@ -141,6 +153,14 @@ export class ItemsUi {
     const toolBox = group(root, '道具', `找到 ${tools.filter((id) => inv.known(id)).length} / ${tools.length}`);
     grid(toolBox, tools);
     toggle(row(toolBox, '飞行模式', '不用找宝箱，直接背上喷气背包。'), inv.freeFlight, (v) => inv.setFreeFlight(v), '飞行模式');
+
+    const palBox = group(root, '伙伴', '选谁跟着你');
+    for (const [id, name, with_, home] of COMPANIONS) {
+      const on = this.actions.along(id), slot = row(palBox, name, on ? with_ : home), r = slot.parentElement!, pic = el('img', 'bag-pal' + (on ? '' : ' away'));
+      pic.src = `${import.meta.env.BASE_URL}icons/items/${id}.webp`; pic.alt = ''; pic.draggable = false;
+      r.classList.add('pal'); r.prepend(pic);
+      toggle(slot, on, (v) => { this.actions.setAlong(id, v); this.renderBag(); }, `${name}跟着我`);
+    }
 
     const wearBox = group(root, '饰品', `找到 ${WEARABLES.filter((id) => inv.known(id)).length} / ${WEARABLES.length}`);
     grid(wearBox, WEARABLES);

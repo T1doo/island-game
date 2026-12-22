@@ -30,6 +30,8 @@ export class CameraRig {
   boom = 1;
   /** Mouse look multiplier and vertical inversion, set from the settings menu. */
   sensitivity = 1;
+  /** True while the picture is drawn from the character's own eyes (FirstPerson.ts): `yaw` and `pitch` still say where they look. */
+  inside = false;
   invertY = false;
   /** Extra obstacles for the boom (walls and ceilings of buildings): returns the free length along a ray, at most `max`. */
   clip: ((origin: THREE.Vector3, dir: THREE.Vector3, max: number) => number) | null = null;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Animator, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
-import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
-import { mouthOf, type Mood } from './character/face';
+import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
+import { eyesOf, mouthOf, type Mood } from './character/face';
 import { FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
 import { loadLook, normalizeLook, type Look } from './character/looks';
@@ -73,6 +73,16 @@ export class Character {
   private dip = 0;
   private dipVel = 0;
   private airFor = 0;
+  /** First person: how far the hips and legs are turned away from the way the body faces (radians); the chest stays facing it. */
+  heading = 0;
+  /** First person: the legs walk in reverse. */
+  backwards = false;
+  /** First person: the head is not drawn (its shadow is). */
+  get headless(): boolean { return this.noHead; }
+  set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
+  private noHead = false;
+  /** The middle between the eyes, measured from the head joint of the upright model: metres up and forward. */
+  readonly eyes = new THREE.Vector2(0.075, 0.085);
   private fallSpeed = 0;
 
   /** `skinSize`: resolution of the painted skin (see Avatar); left out for the player. */
@@ -94,7 +104,7 @@ export class Character {
 
   private async build(look: Look): Promise<void> {
     const gen = ++this.generation;
-    const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
+    const [asset, lib] = await Promise.all([(look.child ? loadChild : loadBody)(look.body), loadAnims()]);
     if (gen !== this.generation) return;
     const avatar = new Avatar(asset, look.body, this.skinSize);
     await avatar.applyLook(this.look.body === look.body ? this.look : look);
@@ -106,6 +116,8 @@ export class Character {
     this.avatar = avatar; this.animator = animator;
     avatar.face.set(this.mood);
     this.height = avatar.height;
+    this.headless = this.noHead;
+    { const e = eyesOf(asset.scene); this.eyes.set(e[1] * avatar.scale, e[2] * avatar.scale); }
     {
       // the lips in the head bone's own frame, from the untouched model
       const head = asset.scene.getObjectByName('Head')!, at = mouthOf(asset.scene);
@@ -126,7 +138,9 @@ export class Character {
     this.moved.length = 0;
     this.animator.restless = !this.calm && !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
+    this.animator.backwards = this.backwards;
     this.animator.update(dt, anim, speed, vy);
+    this.pivot.position.x = this.pivot.position.z = 0;
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
     this.carry(dt, anim, speed, vy, upright);
@@ -159,7 +173,17 @@ export class Character {
     this.bank += ((moving ? THREE.MathUtils.clamp(-rate * speed * 0.018, -0.17, 0.17) : 0) - this.bank) * k;
     this.lean += ((upright ? THREE.MathUtils.clamp((pace - this.pace) * 0.05, -0.09, 0.13) : 0) - this.lean) * k;
     this.twist += ((upright ? THREE.MathUtils.clamp(rate * 0.06, -0.38, 0.38) : 0) - this.twist) * k;
-    this.pivot.rotation.set(this.lean, 0, this.bank);
+    this.pivot.rotation.set(this.lean, this.heading, this.bank);
+    if (Math.abs(this.heading) > 0.01 && this.avatar) {      // legs one way, chest the other
+      UP.set(0, 1, 0);
+      for (const name of ['spine_01', 'spine_02', 'spine_03']) {
+        const bone = this.avatar.bones.get(name);
+        if (!bone) continue;
+        this.touch(bone);
+        rotateWorld(bone, Q.setFromAxisAngle(UP, -this.heading / 3));
+        bone.updateWorldMatrix(false, false);
+      }
+    }
 
     if (Math.abs(this.twist) > 0.01 && this.avatar) {
       UP.set(0, 1, 0);
@@ -277,6 +301,30 @@ export class Character {
   /** Remember a bone's animated rotation before changing it, so that the next frame starts from it again. */
   private touch(bone: THREE.Object3D): void {
     this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });
+  }
+
+  /** Where the head sits on the neck, in world space; false while the model loads. */
+  neck(out: THREE.Vector3): boolean {
+    const head = this.avatar?.bones.get('Head');
+    if (!head) { this.root.localToWorld(out.set(0, 0.87 * this.height, 0)); return false; }
+    head.updateWorldMatrix(true, false);
+    out.setFromMatrixPosition(head.matrixWorld);
+    return true;
+  }
+
+  /** First person: move the whole body by this much in its own frame (left, up, forward), so that it hangs from where the eyes are. After `update`. */
+  shift(d: THREE.Vector3): void { this.pivot.position.add(d); }
+
+  /** First person: take this share of the forward lean out of the back, so that the chest is not in front of the eyes. After `update`. */
+  straighten(share: number): void {
+    const b = this.avatar?.bones, pelvis = b?.get('pelvis'), spine = b?.get('spine_01'), neck = b?.get('neck_01');
+    if (!pelvis || !spine || !neck) return;
+    neck.updateWorldMatrix(true, false);
+    this.root.worldToLocal(A.setFromMatrixPosition(pelvis.matrixWorld)); this.root.worldToLocal(B.setFromMatrixPosition(neck.matrixWorld));
+    const lean = Math.atan2(B.z - A.z, B.y - A.y);
+    LEFT.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q));
+    this.touch(spine);
+    rotateWorld(spine, Q.setFromAxisAngle(LEFT, -lean * share));
   }
 
   /** Where the lips are, in world space. Falls back to a point in front of the head while the model loads. */

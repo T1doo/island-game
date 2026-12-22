@@ -46,7 +46,7 @@ export const ACTS = {
   guide: { listen: 'n_staff', talk: ['n_staff'], keep: ['staff'], steps: [{ a: 'n_staff', t: 22, hold: ['staff'] }] },
   water: { ...STAND, steps: [{ a: 'water', t: 9, hold: ['wateringCan'] }, { a: 'n_akimbo', t: 5 }] },
   dig: { ...STAND, steps: [{ a: 'n_squat', t: 17 }, { a: 'cheer', t: 1.6 }, { a: 'n_squat', t: 13.6 }, { a: 'n_akimbo', t: 3 }] },
-  photo: { ...STAND, keep: ['cameraHung'], steps: [{ a: 'n_photo', t: 10.8, hold: ['camera'] }, { a: 'n_think', t: 4, hold: ['cameraHung'] }, { a: 'n_photo', t: 5.4, hold: ['camera'] }] },
+  photo: { ...STAND, steps: [{ a: 'n_photo', t: 10.8, hold: ['camera', 'cameraStrapUp'] }, { a: 'n_think', t: 4 }, { a: 'n_photo', t: 5.4, hold: ['camera', 'cameraStrapUp'] }] },
   pose: { ...STAND, steps: [{ a: 'n_vee', t: 9.6 }, { a: 'n_akimbo', t: 5 }, { a: 'n_heart', t: 5.2 }, { a: 'n_vee', t: 6.4 }] },
   dance: { ...STAND, steps: [{ a: 'dance', t: 20 }, { a: 'n_laugh', t: 1.8 }, { a: 'idle', t: 3 }] },
   chat: { ...STAND, steps: [{ a: 'n_talkA', t: 5.2 }, { a: 'n_listen', t: 7 }, { a: 'n_talkB', t: 5.6 }, { a: 'n_laugh', t: 1.8 }, { a: 'n_listen', t: 6 }] },
@@ -73,11 +73,8 @@ export interface Stop {
 
 export interface Person {
   id: string;
-  /** size of a child; grown-ups are 1 */
+  /** size of a child (whose look says `child`); grown-ups are 1 */
   size?: number;
-  head?: number;
-  /** width of a child's chest, shoulders and arms against a grown-up's */
-  slight?: number;
   look: Partial<Look>;
   /** always worn */
   wear?: { id: ThingId; tint?: number }[];
@@ -129,13 +126,13 @@ export const PEOPLE: Person[] = [
     day: [{ h: 5.8, at: 'pier:stall', do: 'shop' }, { h: 12, at: [252.4, 288.6], yaw: 0.3, do: 'sweep' }, { h: 14.2, at: 'pier:stall', do: 'shop' }, { h: 17.4, at: [258, 283.4], yaw: -0.6, do: 'sweep' }, { h: 19.6, at: 'pier:bench2', do: 'chatSit' }, { h: 21, at: 'home:shed', do: 'inside' }],
   },
   {
-    id: 'doudou', voice: 1.75, size: 0.66, head: 1.36, slight: 0.8, runs: true,
-    look: { ...plain, body: 'male', skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
+    id: 'doudou', voice: 1.75, size: 0.7, runs: true,
+    look: { ...plain, body: 'male', child: true, skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
     day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
   },
   {
-    id: 'yuer', voice: 1.85, size: 0.69, head: 1.34, slight: 0.78, runs: true,
-    look: { ...plain, body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Shorts', bottomColor: '#f2a65a', bottomAccent: '#f6f1e7', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
+    id: 'yuer', voice: 1.85, size: 0.73, runs: true,
+    look: { ...plain, body: 'male', child: true, skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Shorts', bottomColor: '#f2a65a', bottomAccent: '#f6f1e7', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
     day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:hut', do: 'inside' }],
   },
   {
@@ -188,7 +185,7 @@ export const PEOPLE: Person[] = [
   {
     id: 'xiaolin', voice: 0.98,
     look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
-    wear: [{ id: 'cameraStrap' }],
+    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }],
     day: [{ h: 8.2, at: [-6.6, 213], yaw: 0.35, do: 'photo' }, { h: 11.8, at: 'bay:picnicA', do: 'chatSit' }, { h: 14, at: [20.6, 202.8], yaw: 0.2, do: 'photo' }, { h: 16.8, at: [-84, 212.6], yaw: -0.25, do: 'photo' }, { h: 20.4, at: 'home:villa', do: 'inside' }],
   },
   {

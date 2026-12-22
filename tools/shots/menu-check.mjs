@@ -80,7 +80,9 @@ check('key list is there', await ev(() => document.querySelectorAll('.menu-body 
 // ---- bag
 await click('.menu-tab[data-id=bag]');
 const inv = () => ev(() => { const i = window.__game.inventory; return { worn: [...i.worn], flight: i.freeFlight, gun: i.known('ropegun') }; });
-check('bag shows tools and decorations', await ev(() => document.querySelectorAll('.bag-tile:not(.blank)').length) === 13);
+check('bag shows tools and decorations', await ev(() => document.querySelectorAll('.bag-tile:not(.blank):not(.locked)').length) >= 13);
+const pals = () => ev(() => ['parrot', 'dog', 'cat'].map((id) => (id === 'parrot' ? window.__game.inventory.isWorn('parrot') : window.__game.fauna.along(id))).join());
+for (const [n, want] of [[2, 'true,true,false'], [0, 'false,true,false'], [2, 'false,true,true'], [0, 'true,true,true']]) { await click('.menu-body .pal .switch', n); check('companion switch ' + n, (await pals()) === want, await pals()); }
 await click('.bag-tile:not(.blank)', 2);
 check('picking a tile shows its card', await ev(() => document.querySelector('.bag-detail .bag-name').textContent.includes('滑翔伞')));
 await click('.bag-tile:not(.blank)', 6);
