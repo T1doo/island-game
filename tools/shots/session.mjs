@@ -14,7 +14,8 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1280,720', '--hide-scrollbars'],
 });
 const page = await browser.newPage();
-await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
+const [width, height] = (process.env.SIZE || '1280x720').split('x').map(Number);      // a small window makes counting runs much faster
+await page.setViewport({ width, height, deviceScaleFactor: 1 });
 page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text()); });
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
 await page.goto(`${process.env.GAME_URL || 'http://localhost:5173/'}?auto=1&manual=1&${query}`, { waitUntil: 'load', timeout: 120000 });
