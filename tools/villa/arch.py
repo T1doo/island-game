@@ -81,6 +81,8 @@ class Villa:
             self._fill(op, along_x, c, a, b, sill, head - rise, t)
             if op.get('kind') == 'glass' and lod in ('-', '+') and sill > y0 + 0.2:
                 self._window_trim(along_x, c, a, b, sill, head, ht, -1 if lod == '-' else 1, arched=bool(rise))
+                if op.get('shutters'):
+                    self._shutters(along_x, c, a, b, sill, head, rise, ht, -1 if lod == '-' else 1, op['shutters'])
             cur = b
         solid(cur, s1, y0, y1)
         if skirt:
@@ -166,6 +168,48 @@ class Villa:
             self._bx(T, along_x, p, q, ya, yb, *across(ht - 0.005, ht + 0.05), FRAME)
         self._bx(T, along_x, a - 0.05, b + 0.05, sill - 0.022, sill + 0.012, *across(-ht + 0.005, -ht - 0.035), 'oak')
         self._bx(T, along_x, a, b, sill, sill + 0.012, *across(-0.045, -ht), 'oak', skip='D')
+
+    def _shutters(self, along_x, c, a, b, sill, head, rise, ht, out, mat, gap=0.14):
+        """Pair of louvred shutters folded back against the wall beside a window; their tops follow its arch."""
+        T, hw = self.trim, (b - a) / 2
+        d0, d1 = c + out * (ht + 0.012), c + out * (ht + 0.05)
+        spring, y0 = head - rise, sill + 0.02
+        n = (0, 0, out) if along_x else (out, 0, 0)
+
+        def P(s, y, d):
+            return (s, y, d) if along_x else (d, y, s)
+
+        def top(u):                                                # height of the leaf at u from its hinges
+            if not rise:
+                return head
+            r = (hw * hw + rise * rise) / (2 * rise)
+            x = hw - u
+            return spring + math.sqrt(max(0.0, r * r - x * x)) - (r - rise)
+        for hinge, way in ((a - gap, -1), (b + gap, 1)):
+            def S(u):
+                return hinge + way * u
+
+            def bx(u0, u1, ya, yb, da, db, **kw):
+                self._bx(T, along_x, min(S(u0), S(u1)), max(S(u0), S(u1)), ya, yb, min(da, db), max(da, db), mat, **kw)
+            f = 0.055
+            ym = y0 + (spring - y0) * 0.5
+            for (u0, u1) in ((0, f), (hw - f, hw)):                # stiles
+                bx(u0, u1, y0, spring, d0, d1)
+            for (ya, yb) in ((y0, y0 + 0.09), (ym - 0.035, ym + 0.035), (spring - 0.07, spring)):
+                bx(f, hw - f, ya, yb, d0, d1)
+            for (ya, yb) in ((y0 + 0.09, ym - 0.035), (ym + 0.035, spring - 0.07)):
+                k = max(2, round((yb - ya) / 0.062))
+                for i in range(k):                                 # sloping louvres
+                    q, r = ya + (yb - ya) * i / k, ya + (yb - ya) * (i + 1) / k
+                    T.poly([P(S(f), q, d0 + (d1 - d0) * 0.85), P(S(hw - f), q, d0 + (d1 - d0) * 0.85), P(S(hw - f), r + 0.006, d0 + (d1 - d0) * 0.15), P(S(f), r + 0.006, d0 + (d1 - d0) * 0.15)], mat, normal=n)
+            if rise:                                               # solid head under the curve
+                us = [hw * i / 6 for i in range(7)]
+                T.poly([P(S(u), top(u), d1) for u in us] + [P(S(hw), spring, d1), P(S(0), spring, d1)], mat, normal=n)
+                for u0, u1 in zip(us, us[1:]):
+                    T.poly([P(S(u0), top(u0), d0), P(S(u1), top(u1), d0), P(S(u1), top(u1), d1), P(S(u0), top(u0), d1)], mat, normal=(0, 1, 0))
+                T.poly([P(S(hw), spring, d0), P(S(hw), top(hw), d0), P(S(hw), top(hw), d1), P(S(hw), spring, d1)], mat, normal=(way, 0, 0) if along_x else (0, 0, way))
+            for y in (y0 + 0.2, spring - 0.2):                     # strap hinges
+                self._bx(T, along_x, min(S(-0.03), S(0.2)), max(S(-0.03), S(0.2)), y - 0.015, y + 0.015, min(d1, d1 + out * 0.006), max(d1, d1 + out * 0.006), 'black_metal')
 
     def band(self, x0, z0, x1, z1, y0, y1, out, t=0.3, mat='travertine'):
         """Stone string course over a floor edge, along an outside wall's line. `out` = -1 or 1: the outer side."""
@@ -536,6 +580,141 @@ class Villa:
                 a[i] += q if i < 2 else -q
             self.col.box(a[0], y + max(0.0, q - 0.5) * pitch, a[1], a[2], y + (q + 0.25) * pitch + 0.05, a[3])
             q = m
+
+    def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6):
+        """One plane of a shingled roof. `eave0`..`eave1` is its lower edge on the UNDERSIDE of the roof (points in space, same
+        height), `into` the horizontal unit direction (x, z) it climbs in. `shape` is its outline as (along the eave,
+        horizontal distance inwards) points, or `run` for a plain rectangle. The shingles lie in lapped courses that cast
+        real shadow lines; the underside is boarded. `rafters`: spacing of the timbers below, None for none."""
+        rnd = random.Random(seed)
+        e0, e1 = np.array(eave0, float), np.array(eave1, float)
+        L = np.linalg.norm(e1 - e0)
+        e, i = (e1 - e0) / L, np.array([into[0], 0.0, into[1]])
+        k = math.sqrt(1 + pitch * pitch)
+        n = np.array([-into[0] * pitch, 1.0, -into[1] * pitch]) / k
+        shape = shape or [(0, 0), (L, 0), (L, run), (0, run)]
+
+        def P(u, r, up=0.0):
+            return tuple(e0 + e * u + i * r + np.array([0, r * pitch, 0]) + n * up)
+
+        def clip(poly, lim, keep_above):
+            out = []
+            for (u0, r0), (u1, r1) in zip(poly, poly[1:] + poly[:1]):
+                a, b = (r0 - lim, r1 - lim) if keep_above else (lim - r0, lim - r1)
+                if a >= 0:
+                    out.append((u0, r0))
+                if a * b < 0:
+                    t = a / (a - b)
+                    out.append((u0 + (u1 - u0) * t, r0 + (r1 - r0) * t))
+            out = [q for j, q in enumerate(out) if abs(q[0] - out[j - 1][0]) + abs(q[1] - out[j - 1][1]) > 1e-4]
+            for j in range(len(out)):                    # start at a real corner: a face's plane is read from its first three points
+                (a0, b0), (a1, b1), (a2, b2) = out[j - 1], out[j], out[(j + 1) % len(out)]
+                if abs((a1 - a0) * (b2 - b0) - (a2 - a0) * (b1 - b0)) > 1e-3:
+                    return out[j - 1:] + out[:j - 1] if j else out[-1:] + out[:-1]
+            return []
+        self.shell.poly([P(u, r) for u, r in shape], under, lm=lm, normal=tuple(-n), rot=bool(abs(into[0]) < 0.5))
+        self.lod.poly([P(u, r, thick) for u, r in shape], mat, normal=tuple(n))
+        top = max(r for _, r in shape)
+        m = max(1, round(top * k / course))
+        t = MATS[mat].get('tile', 1.0)
+        for j in range(m):
+            ra, rb = top * j / m, top * (j + 1) / m
+            band = clip(clip(list(shape), ra, True), rb, False)
+            if len(band) < 3:
+                continue
+            lift = lambda r: 0.034 * (rb - r) / (rb - ra)                       # noqa: E731
+            vs = [P(u, r, thick + lift(r)) for u, r in band]
+            self.trim.poly(vs, mat, normal=tuple(n))
+            f, shift, row = self.trim.faces[-1], rnd.random(), rnd.randrange(16) / 16
+            lut = {tuple(float(c) for c in q): (u / t + shift, row + (r - ra) * k / t) for q, (u, r) in zip(vs, band)}
+            f[2] = [lut[q] for q in f[0]]
+            low = sorted(u for u, r in band if r < ra + 1e-6)
+            if len(low) >= 2:                                                  # butt ends of the course
+                self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + 0.034), P(low[0], ra, thick + 0.034)], 'bronze', normal=tuple(-i))
+        # collision: boxes that climb with the slope
+        r = 0.0
+        while r < top - 0.05:
+            q = min(r + 0.55, top)
+            us = [u for u, _ in clip(clip(list(shape), (r + q) / 2 - 0.02, True), (r + q) / 2 + 0.02, False)]
+            if len(us) >= 2:
+                a, b = P(min(us), r), P(max(us), q)
+                self.col.box(a[0], a[1] - 0.02, a[2], b[0], a[1] + (q - r) * pitch / 2 + thick * k + 0.03, b[2])
+            r = q
+        if rafters:
+            for c in range(int(L / rafters) + 1):
+                u = (L - int(L / rafters) * rafters) / 2 + c * rafters
+                rs = []
+                for (u0, r0), (u1, r1) in zip(shape, shape[1:] + shape[:1]):
+                    if (u0 - u) * (u1 - u) < 0:
+                        rs.append(r0 + (r1 - r0) * (u - u0) / (u1 - u0))
+                if len(rs) >= 2 and max(rs) - min(rs) > 0.5:
+                    self.beam(P(u, min(rs) + 0.04, -0.07), P(u, max(rs), -0.07), 0.08, 0.16, 'teak', up=tuple(n))
+        return P
+
+    def ridge(self, p0, p1, w=0.3, mat='shingle'):
+        """Cap over the line where two roof planes meet, given on the underside of the roof (`thick` 0.24 above it)."""
+        a, b = np.array(p0, float) + [0, 0.26, 0], np.array(p1, float) + [0, 0.26, 0]
+        if a[1] > b[1]:
+            a, b = b, a
+        n = max(1, round(np.linalg.norm(b - a) / 0.32))
+        for i in range(n):                                         # lapped like the courses: the lower end of each cap lies on the one below
+            q0, q1 = a + (b - a) * (i / n), a + (b - a) * ((i + 1.12) / n if i < n - 1 else 1)
+            self.beam(q0 + [0, 0.028, 0], q1, w, 0.05, mat)
+
+    def fascia(self, p0, p1, h=0.3, w=0.05, mat='bronze'):
+        """Board along an eave or a verge whose points lie on the underside of the roof."""
+        up = np.array([0, h / 2 - 0.03, 0])
+        self.beam(np.array(p0, float) + up, np.array(p1, float) + up, w, h, mat)
+
+    def hip_roof(self, x0, z0, x1, z1, y, pitch=0.42, rafters=None, seed=1, under='slat', **kw):
+        """Hipped shingle roof over the rectangle of its eaves; y is the height of the underside at the eaves."""
+        W, D = x1 - x0, z1 - z0
+        t = min(W, D) / 2
+        sides = (((x0, y, z1), (x1, y, z1), (0, -1), W), ((x1, y, z0), (x0, y, z0), (0, 1), W), ((x1, y, z1), (x1, y, z0), (-1, 0), D), ((x0, y, z0), (x0, y, z1), (1, 0), D))
+        for j, (a, b, into, L) in enumerate(sides):
+            shape = [(0, 0), (L, 0), (L - t, t), (t, t)] if L - 2 * t > 0.02 else [(0, 0), (L, 0), (L / 2, t)]
+            self.slope(a, b, into, pitch, shape, rafters=rafters, seed=seed + j, under=under, **kw)
+            self.fascia(a, b)
+        yt = y + t * pitch
+        if W >= D:
+            ra, rb = (x0 + t, yt, (z0 + z1) / 2), (x1 - t, yt, (z0 + z1) / 2)
+            ends = ((x0, z0, ra), (x0, z1, ra), (x1, z0, rb), (x1, z1, rb))
+        else:
+            ra, rb = ((x0 + x1) / 2, yt, z0 + t), ((x0 + x1) / 2, yt, z1 - t)
+            ends = ((x0, z0, ra), (x1, z0, ra), (x0, z1, rb), (x1, z1, rb))
+        for (cx, cz, r) in ends:
+            self.ridge((cx, y, cz), r)
+            if rafters:
+                self.beam((cx, y - 0.1, cz), (r[0], r[1] - 0.1, r[2]), 0.12, 0.2, 'teak')
+        if abs(ra[0] - rb[0]) + abs(ra[2] - rb[2]) > 0.02:
+            self.ridge(ra, rb)
+            if rafters:
+                self.beam((ra[0], ra[1] - 0.12, ra[2]), (rb[0], rb[1] - 0.12, rb[2]), 0.14, 0.24, 'teak')
+
+    def panelling(self, x0, z0, x1, z1, y0, y1, side, mat='walnut', kind='fluted', pitch=0.09):
+        """Timber lining on one face of an inside wall, along its surface: `side` = -1 or 1, the direction it faces.
+        'fluted' = slim battens on a dark board, 'frame' = raised panels with a dado rail."""
+        along_x = abs(z1 - z0) < 1e-6
+        a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+        c = z0 if along_x else x0
+
+        def bx(p, q, ya, yb, d0, d1, m):
+            self._bx(self.trim, along_x, p, q, ya, yb, *sorted((c + side * d0, c + side * d1)), m, rot=False)
+        if kind == 'fluted':
+            bx(a, b, y0, y1, 0, 0.012, 'bronze')
+            n = max(1, round((b - a) / pitch))
+            for k in range(n):
+                m = a + (b - a) * (k + 0.5) / n
+                bx(m - pitch * 0.33, m + pitch * 0.33, y0, y1, 0.012, 0.034, mat)
+        else:
+            bx(a, b, y0, y1, 0, 0.014, mat)
+            n = max(1, round((b - a) / 0.9))
+            for k in range(n):
+                p, q = a + (b - a) * k / n + 0.09, a + (b - a) * (k + 1) / n - 0.09
+                for (u0, u1, w0, w1) in ((p, q, y0 + 0.14, y0 + 0.17), (p, q, y1 - 0.12, y1 - 0.09), (p, p + 0.03, y0 + 0.17, y1 - 0.12), (q - 0.03, q, y0 + 0.17, y1 - 0.12)):
+                    bx(u0, u1, w0, w1, 0.014, 0.03, mat)
+            bx(a, b, y1 - 0.03, y1 + 0.02, 0, 0.045, mat)
+            bx(a, b, y0, y0 + 0.1, 0, 0.026, mat)
 
     def beam(self, p0, p1, w, h, mat, up=(0, 1, 0), geo=None, caps=True):
         """Straight timber or steel member between two points anywhere in space: w across, h deep (measured towards `up`)."""
