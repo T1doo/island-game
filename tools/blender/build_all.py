@@ -255,16 +255,6 @@ def flower(mb, rng, p, d, r, col, wind):
 
 
 # ------------------------------------------------------------------ rocks & wood
-def rocks():
-    rng = random.Random(11)
-    emit('rockA', 'rock', 0, rock(rng, (0.55, 0.4, 0.5), subdiv=2, planes=6, amp=0.2), custom_normals=False, sharp_angle=38)
-    emit('rockB', 'rock', 0, rock(rng, (1.5, 1.05, 1.25), subdiv=3, planes=9, amp=0.25), custom_normals=False, sharp_angle=36)
-    big = MB()
-    for (off, size) in ((v3(0, 0.4, 0), (3.2, 2.6, 2.7)), (v3(2.3, -0.1, 0.9), (1.9, 1.5, 1.8)), (v3(-1.6, -0.3, -1.7), (1.7, 1.2, 1.5))):
-        big.merge(rock(rng, size, subdiv=3, planes=10, amp=0.27, sink=0.45), t=off)
-    emit('rockC', 'rock', 0, big, custom_normals=False, sharp_angle=36)
-
-
 def driftwood():
     rng = random.Random(5)
     mb = MB()
@@ -557,7 +547,6 @@ print('building models…')
 # palm('palmB', 2, 6.8, 0.3, 16, 3.7)    # remodelled in scenery_plants.py (plants.glb)
 # banana('banana', 41)    # remodelled in scenery_plants.py (plants.glb)
 fern('fern', 51)
-rocks()
 driftwood()
 pier()
 boat()

@@ -315,6 +315,8 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
 - 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
+- 房子（`src/villa/`）分远近画。门窗以外的纯色表面共用四种材质，颜色和光泽写在顶点里（`MaterialLibrary.mix`），所以 `materials.json` 里多一种纯色不多花绘制，多一种带贴图的才多一次。离房子边缘 45 米以外，家具换成合并好的简化版；140 米以外，墙面也合并；发光的、透明的、带图案的始终保留原来的材质，夜里窗户照样亮（`src/villa/farHouse.ts`）。门全关着时合并着画，打开任何一扇才逐扇画。
+- 地面（`src/world/Terrain.ts`）只有最近一圈是单独的网格，再远的各级都在一个 `BatchedMesh` 里，一次画完；有洞口的地块例外，它们有自己的材质。
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
 - 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
 - 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
@@ -330,7 +332,7 @@ node tools/shots/session.mjs tools/perf/census.session.mjs "fresh&nosound"     #
 node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15"   # 三角形花在哪些模型上
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
-SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
+SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；先等附近的房子载入再数；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
 PHONE=1 DIST=dist GAME_URL=http://localhost:4174/ node tools/perf/load.mjs      # 载入要多久、下载多少、贴图和模型占多少内存
 GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
@@ -368,7 +370,7 @@ tools/
   audio/     下载并处理音频素材，生成 public/audio/；smoke.mjs 检查各区域的混音，music.mjs 检查音乐（曲目、昼夜、说话时压低、手机面板），sfx.mjs 检查音效（每段录音都能放出来，各处用对了声音，电脑和手机）
 public/
   data/      烘焙出的地形数据
-  models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
+  models/    props.glb（脚本生成）、flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
   textures/  贴图，terrain/ 下是 10 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
@@ -376,7 +378,7 @@ docs/DESIGN.md   设计方案
 
 ## 重新生成素材
 
-地形分布和造型由脚本生成，表面材质和岩石、植物、小道具来自 CC0 素材。改了脚本或配置后重新运行即可，生成结果都已提交在 `public/` 下，平时不需要重跑：
+地形分布和造型由脚本生成，表面材质和植物、小道具来自 CC0 素材。改了脚本或配置后重新运行即可，生成结果都已提交在 `public/` 下，平时不需要重跑：
 
 ```bash
 npm run bake                                  # 地形与植被分布 → public/data/
@@ -388,7 +390,8 @@ node tools/assets/crown_balls.mjs             # 检查所有模型包：树冠�
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
-python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
+python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
+python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
@@ -400,7 +403,7 @@ python tools/audio/build_audio.py             # 声音 → public/audio/（需�
 npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
 node tools/assets/pack_terrain.mjs            # 10 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
-node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
+node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
 node tools/assets/build_models.mjs dressing   # 场景布置用的扫描模型 → public/models/dressing.glb
 for s in LeafSet022 LeafSet018 LeafSet004 LeafSet023; do node tools/assets/fetch.mjs acg $s 2K-JPG; done
