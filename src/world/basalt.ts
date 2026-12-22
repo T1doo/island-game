@@ -102,6 +102,8 @@ export function applyBasalt(assets: GameAssets): void {
     let y = -Infinity;
     for (const [su, sw, R, H] of STACKS) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) * (0.9 + 0.2 * q); if (d < R) y = Math.max(y, H - (su === STACKS[0][0] ? (d < R * 0.62 ? r * 0.22 : 0.8 + r * H * 0.5) : (d / R) ** 2 * H * 0.34 + r * 0.5 + (d > R * 0.72 ? r * H * 0.45 : 0))); }
     if (y > -Infinity) return { y, pool: -1, wall: false, stack: true };
+    // round the ones out in the water stand the stumps of what the sea has broken off
+    for (const [su, sw, R] of STACKS.slice(1)) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) - R * (0.95 + 0.2 * q); if (d < 1.5) return { y: 0.75 - d * 0.95 + (r - 0.5) * 0.9, pool: -1, wall: false, stack: true }; }
     const side = z - MIDDLE;
     if (u < 0) {        // in the hillside: the wall itself, five columns deep
       if (u < -4.6 + r * 1.2 || side < -34 || side > 36 + r) return null;
@@ -187,7 +189,7 @@ export function applyBasalt(assets: GameAssets): void {
     }
     if (!count) continue;
     const full = low < Infinity && all > 0 && columnAt(x - 1.5, z) >= 0 && columnAt(x + 1.5, z) >= 0 && columnAt(x, z - 1.5) >= 0 && columnAt(x, z + 1.5) >= 0;
-    if (stack) { h[k] = Math.min(h[k], low - 0.35); wet.set(k, Math.min(h[k], -0.4)); continue; }
+    if (stack) { h[k] = Math.min(h[k], low - 0.35); wet.set(k, Math.min(0.5, sum / count)); continue; }
     if (low - 0.35 < h[k] || full && !wall) h[k] = Math.min(low - 0.35, full ? Infinity : h[k]);
     wet.set(k, Math.max(h[k], sum / count));
   }

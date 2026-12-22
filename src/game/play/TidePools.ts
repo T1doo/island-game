@@ -64,7 +64,7 @@ export class TidePools implements Toy {
       const taken: { x: number; z: number }[] = [];
       for (const kind of PER_POOL[n]) {
         for (let tries = 0; tries < 60 && spots.length; tries++) {
-          const { cell, rim } = spots[Math.min(spots.length - 1, Math.floor(rnd() * (16 + tries)))], c = columns[cell], r = columns[rim], d = Math.hypot(r.x - c.x, r.z - c.z), x = c.x + (r.x - c.x) / d * 0.1, z = c.z + (r.z - c.z) / d * 0.1;
+          const { cell, rim } = spots[Math.min(spots.length - 1, Math.floor(rnd() * (16 + tries)))], c = columns[cell], r = columns[rim], d = Math.hypot(r.x - c.x, r.z - c.z), shift = kind === 'crab' ? -0.06 : 0.1, x = c.x + (r.x - c.x) / d * shift, z = c.z + (r.z - c.z) / d * shift;
           if (taken.some((t) => Math.hypot(t.x - x, t.z - z) < 1.15 - tries * 0.008)) continue;
           taken.push({ x, z });
           const k = mult(kind), far = pool.cells.map((q) => columns[q]).filter((q) => Math.hypot(q.x - x, q.z - z) > 1.3 && Math.hypot(q.x - x, q.z - z) < 2.8), other = far.length ? far[Math.floor(rnd() * far.length)] : c;
@@ -94,7 +94,7 @@ export class TidePools implements Toy {
     for (const g of this.guests) {
       const key = mult(g.kind);
       if (key === 'nibble') continue;
-      const c = { anemoneGreen: [0.75, 1.5, 0.7], anemoneRed: [1.2, 0.14, 0.16], starOrange: [1.0, 0.3, 0.06], starPurple: [0.42, 0.1, 0.5], urchin: [0.32, 0.12, 0.3], crab: [1, 1, 1], whelk: [0.95, 0.85, 0.72] }[g.kind as Exclude<Kind, 'nibble'>];
+      const c = { anemoneGreen: [0.28, 0.95, 0.3], anemoneRed: [1.2, 0.14, 0.16], starOrange: [1.0, 0.3, 0.06], starPurple: [0.42, 0.1, 0.5], urchin: [0.32, 0.12, 0.3], crab: [1, 1, 1], whelk: [0.95, 0.85, 0.72] }[g.kind as Exclude<Kind, 'nibble'>];
       this.mesh.get(key)!.setColorAt(g.slot, tint.setRGB(c[0], c[1], c[2]).multiplyScalar(1.7));
       this.put(g, 0);
     }
@@ -128,8 +128,10 @@ export class TidePools implements Toy {
       this.ctx.face(yaw, 0.55, 0.75);
       const headless = pl.character.headless, all = DOWN + (g.kind === 'nibble' ? NIBBLE : STAY) + 0.55;
       this.reach(g, 0);
-      pl.touch.start({ seconds: all, bow: headless ? 0.7 : 1.4, back: headless ? -0.3 : 0, eyes: new THREE.Vector3(g.x, g.y + 0.05, g.z), R: (_t, c) => {
-        c.at.copy(this.hand); c.into.set(Math.sin(yaw) * 0.25, -1, Math.cos(yaw) * 0.25).normalize(); c.fingers.set(Math.sin(yaw), -0.35, Math.cos(yaw)); c.curl = 0.3; c.weight = smooth(0.05, 0.4, this.t);
+      pl.touch.start({ seconds: all, bow: headless ? 0.7 : 1.3, back: headless ? -0.3 : 0, eyes: new THREE.Vector3(g.x, g.y + 0.05, g.z), R: (_t, c) => {
+// fingertips first: they reach a hand's length deeper than the palm
+        c.at.copy(this.hand); c.at.y += 0.1; c.at.x -= Math.sin(yaw) * 0.05; c.at.z -= Math.cos(yaw) * 0.05;
+        c.into.set(Math.sin(yaw), -0.45, Math.cos(yaw)).normalize(); c.fingers.set(Math.sin(yaw) * 0.45, -1, Math.cos(yaw) * 0.45); c.curl = 0.22; c.weight = smooth(0.05, 0.4, this.t);
         return this.job === g && this.t < all - 0.28;
       } });
     });
@@ -152,7 +154,7 @@ export class TidePools implements Toy {
   /** Where the palm is, `t` seconds after going down on one knee: from the lap into the water, a stroke or two, and back. */
   private reach(g: Guest, t: number): void {
     const pl = this.ctx.player, stay = g.kind === 'nibble' ? NIBBLE : STAY, level = tidePools[g.pool].level, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
-    const down = smooth(0.35, DOWN, t) * (1 - smooth(DOWN + stay, DOWN + stay + 0.5, t)), top = g.y + { anemone: 0.17, star: 0.08, urchin: 0.2, whelk: 0.13, crab: 0.16, nibble: Math.max(0.06, level - g.y - 0.12) }[mult(g.kind)];
+    const down = smooth(0.35, DOWN, t) * (1 - smooth(DOWN + stay, DOWN + stay + 0.5, t)), top = g.y + { anemone: 0.13, star: 0.05, urchin: 0.17, whelk: 0.09, crab: 0.12, nibble: Math.max(0.05, level - g.y - 0.09) }[mult(g.kind)];
     const stroke = 0.025 * Math.sin((t - DOWN) * 6) * smooth(DOWN, DOWN + 0.3, t);
     this.hand.set(THREE.MathUtils.lerp(pl.pos.x + fx * 0.35, g.x, down) + fz * stroke, THREE.MathUtils.lerp(pl.pos.y + 0.45, top, down), THREE.MathUtils.lerp(pl.pos.z + fz * 0.35, g.z, down) - fx * stroke);
   }
@@ -181,7 +183,7 @@ export class TidePools implements Toy {
     else if (key === 'crab') {
       const k = g.run >= 1 ? g.there : g.there ? 1 - ease(g.run) : ease(g.run), hop = Math.sin(Math.min(1, k) * Math.PI);
       x += (g.bx - x) * k; z += (g.bz - z) * k; y = THREE.MathUtils.lerp(g.y, g.by, k) + (g.run < 1 ? 0.05 * hop : 0);
-      yaw = Math.atan2(g.bx - g.x, g.bz - g.z) + Math.PI / 2; sx = sy = 0.26 * g.size;
+      yaw = Math.atan2(g.bx - g.x, g.bz - g.z) + Math.PI / 2; sx = sy = 0.23 * g.size;
       this.legs.setY(g.slot, g.run < 1 ? 1.4 : 0); this.legs.needsUpdate = true;
     }
     this.q.setFromEuler(this.e.set(tilt, yaw, 0));

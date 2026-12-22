@@ -4,7 +4,7 @@ import { blowhole, columns } from '../../world/basalt';
 import { mulberry, smooth, type PlayCtx, type Toy } from './kit';
 
 /** Seconds of one round: breathing, the warning, the jet, the drizzle afterwards. */
-const ROUND = 15, WARN = 3, JET = 3.6;
+const ROUND = 16, WARN = 3, JET = 4.6;
 /** Water thrown up falls a little slower than a person: it is held up by what follows. `RISE` carries it to about ten metres. */
 const FALL = 13, RISE = 16;
 /** Within this of the middle the jet lifts, and what its rider weighs (the pull the player's own step adds every frame). */
@@ -12,7 +12,7 @@ const REACH = 1.05, PULL = 22;
 const SEEN = 260;
 
 /** How fast the water leaves the hole, `e` seconds after it began: at once with full force, then dying down slowly. */
-const force = (e: number): number => RISE * (0.55 + 0.45 * smooth(0, 0.35, e)) * (1 - 0.8 * smooth(1.5, JET, e)) * (1 + 0.05 * Math.sin(e * 7));
+const force = (e: number): number => RISE * (0.55 + 0.45 * smooth(0, 0.35, e)) * (1 - 0.8 * smooth(2, JET, e)) * (1 + 0.05 * Math.sin(e * 7));
 /** How high the jet stands above the hole `t` seconds after it began. */
 function crest(t: number): number {
   let top = 0;
@@ -37,7 +37,7 @@ export class Blowhole implements Toy {
     };
     const H = blowhole, y = H.y - 0.5;
     add(26, 3, H.x, H.y - 0.3, H.z);
-    add(60, 2, H.x, y, H.z); add(420, 0, H.x, y, H.z); add(420, 1, H.x, y, H.z);
+    add(60, 2, H.x, y, H.z); add(520, 0, H.x, y, H.z); add(420, 1, H.x, y, H.z);
     // the columns that meet the sea first
     const edge = columns.filter((c) => c.stack || (c.pool < 0 && c.y > 0.15 && c.y < 1.6 && c.x < H.x && c.beside.some((k) => k < 0 || columns[k].y < -0.7))).sort((a, b) => a.x - b.x), spots: { x: number; z: number }[] = [];
     for (const c of edge) {
@@ -62,7 +62,7 @@ export class Blowhole implements Toy {
         uniform float uJet, uBreath;
         varying vec2 vQ; varying float vA, vSoft, vSeed; varying vec3 vP;
         const float D = ${JET.toFixed(2)}, G = ${FALL.toFixed(1)}, V = ${RISE.toFixed(1)};
-        float force(float e) { return V * (0.55 + 0.45 * smoothstep(0.0, 0.35, e)) * (1.0 - 0.8 * smoothstep(1.5, D, e)) * (1.0 + 0.05 * sin(e * 7.0)); }
+        float force(float e) { return V * (0.55 + 0.45 * smoothstep(0.0, 0.35, e)) * (1.0 - 0.8 * smoothstep(2.0, D, e)) * (1.0 + 0.05 * sin(e * 7.0)); }
         void main() {
           float k = aKind.x, a, life, size, along = 1.0, alpha; vec3 p = aBase, v; float turn = aRnd.w * 6.2832; vec2 out2 = vec2(cos(turn), sin(turn));
           vSoft = 1.0; vSeed = aRnd.x * 7.0 + aRnd.w;
@@ -179,7 +179,7 @@ export class Blowhole implements Toy {
     const free = pl.state === 'ground' || pl.state === 'air', reach = this.riding ? REACH + 0.25 : REACH;
     // the feet a little under the crest, where the water is still thick
     const top = jet > 0 ? H.y + Math.max(0, crest(jet) * 0.94 - 0.5) : -Infinity;
-    if (!free || jet <= 0 || jet > JET + 1.6 || off > reach || p.y > top + 0.6 && !this.riding || dt <= 0 || top < H.y + 0.25 && !this.riding) {
+    if (!free || jet <= 0 || jet > JET + 1.2 || off > reach || p.y > top + 0.6 && !this.riding || dt <= 0 || top < H.y + 0.25 && !this.riding) {
       if (this.riding) this.landed();
       return;
     }
