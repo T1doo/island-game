@@ -39,6 +39,7 @@ import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Peak } from './Peak';
 import { Lookout } from './Lookout';
+import { FarLamp } from './FarLamp';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -142,7 +143,11 @@ export class Play {
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.peak) this.toys.push(this.peak);
-    if (this.lighthouse) this.toys.push(this.lighthouse);
+    if (this.lighthouse) {
+      const far = new FarLamp(ctx, spots.lighthouse!);
+      this.lighthouse.onHorn = () => far.heard();
+      this.toys.push(this.lighthouse, far);
+    }
     this.toys.push(this.beach, new Diggings(ctx, host.day));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);

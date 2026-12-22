@@ -1,4 +1,4 @@
-"""Builds what is only there on New Year's nights as public/models/newyear.glb (loaded on those days alone, see src/game/festival.ts).
+"""Builds the things for the evenings with fireworks, and the signal lamp on the summit, as public/models/newyear.glb.
 
 Run:  python tools/blender/build_newyear.py      (needs `pip install bpy numpy`), then tools/blender/squeeze.mjs
 """
@@ -19,8 +19,10 @@ def emit(name, kind, lod, mb, **kw):
 
 
 from scenery_newyear import build_new_year  # noqa: E402
+from scenery_signal import build_signal  # noqa: E402
 
 build_new_year(emit)
+build_signal(emit)
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'newyear.glb')
 export_glb(path, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(path) // 1024, 'KB')
