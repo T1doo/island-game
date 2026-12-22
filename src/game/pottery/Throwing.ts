@@ -24,7 +24,7 @@ export class Throwing extends ParlourGame {
   private pot: PotMesh;
   private r: number[] = []; private h = 0.075;
   private t = 0; private at = 0.6; private spin = 0; private speed = 0; private pull = 0; private press = 0; private wet = 0; private said = '';
-  private cam = new THREE.Vector3(); private worked = 0; private looks = 0;
+  private cam = new THREE.Vector3(); private worked = 0; private looks = 0; private frame = 0; private skin = fresh();
 
   constructor(c: ParlourCtx, villa: Villa, item: { p: number[]; r: number }, private craft: PotteryCraft) {
     super(c, villa, item);
@@ -58,11 +58,10 @@ export class Throwing extends ParlourGame {
   }
 
   private restart(): void {
-    const w = fresh();
+    const w = this.skin = fresh();
     this.r = w.r.map((v) => v / 1000); this.h = w.h / 1000; this.t = 0; this.at = 0.6; this.pull = this.press = 0; this.worked = 0; this.speed = 0;
     this.pot.mesh.visible = true;
-    this.draw();
-    this.pot.paint({ ...w, g: [-1, -1] }, 'wet');
+    this.draw(true);
   }
 
   tidy(): void { this.pot.mesh.visible = false; }
@@ -105,7 +104,9 @@ export class Throwing extends ParlourGame {
       if ((this.wet -= dt) < 0) { this.wet = 0.9 + Math.random() * 0.7; this.craft.slosh(this.centre.x, this.centre.y + HEAD, this.centre.z); }
     }
     this.settle(dt);
-    if (this.looks !== (this.looks = press || pull || this.t < OPEN + 0.1 ? 1 : 0) || press || pull || this.t < OPEN + 0.1) this.draw();
+    const moving = press !== 0 || pull || this.t < OPEN + 0.1;
+    if (moving) this.looks = 0.5; else this.looks -= dt;                       // (a moment longer: the clay still settles)
+    if (this.looks > 0) this.draw(!moving);
     if (ready) this.tell();
     this.film();
   }
@@ -141,12 +142,13 @@ export class Throwing extends ParlourGame {
     this.h = Math.max(LOWEST, this.h);
   }
 
-  private draw(): void {
+  private draw(all = false): void {
     const mm = this.r.map((v) => v * 1000), start = smooth(this.t, 0.3, CENTRED), open = smooth(this.t, CENTRED + 0.2, OPEN);
     // from the lump that was put down to a low cylinder
     const dome = (i: number) => { const u = i / (KNOTS - 1); return 66 * Math.sqrt(Math.max(0.02, 1 - (u * 0.97) ** 2.6)); };
     const w = { r: mm.map((v, i) => lerp(dome(i), v, Math.max(open, start * 0.4))), h: lerp(this.h * 1000 + 22 - 16 * start, this.h * 1000, open) };
     this.pot.shape(w, open, 0.05 * (1 - start));
+    if (all || ++this.frame % 3 === 0) { this.skin.h = w.h; this.pot.paint(this.skin, 'wet'); }        // the shade inside goes with the height
   }
 
   private tell(): void {
@@ -162,9 +164,9 @@ export class Throwing extends ParlourGame {
     const early = smooth(this.t, CENTRED + 0.1, CENTRED + 0.7) * (1 - smooth(this.t, OPEN - 0.4, OPEN));
     const u = this.t < OPEN ? 0.55 : this.at, mm = this.r.map((v) => v * 1000), y = Math.max(0.018, this.h * u), r = radius(mm, u);
     const lean = 0.012 * Math.sin(this.t * 2.1 + side), give = this.press < 0 ? 0.002 : 0.006 * this.press, z = 0.03 + 0.02 * early;
-    const out = Math.sqrt(Math.max(1e-4, r * r - z * z)) + 0.004 + give;
+    const out = Math.max(0.027, Math.sqrt(Math.max(1e-4, r * r - z * z)) + 0.004) + give, shut = 1 - smooth(r, 0.03, 0.075);
     // while the lump is opened the hands lie over it and the thumbs go in
-    lay(k, this.group, [side * lerp(out, 0.045, early), HEAD + lerp(y, this.h + 0.012, early) + lean * 0.2, z], [-side * lerp(1, 0.45, early), lerp(0, -0.9, early), -0.12], [side * 0.05, lerp(0.12 + 0.2 * this.pull, -0.2, early), -1], lerp(0.34, 0.2, early));
+    lay(k, this.group, [side * lerp(out, 0.045, early), HEAD + lerp(y, this.h + 0.012, early) + lean * 0.2, z], [-side * lerp(1, 0.45, early), lerp(0, -0.9, early), -0.12], [side * (0.05 - 0.5 * shut * (1 - early)), lerp(0.12 + 0.2 * this.pull, -0.2, early), -1], lerp(0.34, 0.2, early));
     return true;
   }
 

@@ -27,7 +27,7 @@ C = (-8.3, 2.5, 2.3, -5.0, 5.0)
 SCREEN = 6.0                                     # the glass front of the middle vault, set back under its edge
 LOFT = -2.4                                      # front edge of the loft
 RX0, RX1, RZ0, RZ1 = -4.61, 9.6, -14.8, -9.2      # the block behind (middle of its walls)
-STAIR = (3.12, 4.34, 3.5, LOFT + 0.05)           # hall to loft: x from, to; z foot, head
+STAIR = (2.42, 3.64, 3.5, LOFT + 0.05)           # hall to loft: x from, to; z foot, head
 STAIR2 = (RZ0 + T / 2, RZ0 + T / 2 + 1.2, 8.6, 3.0)      # loft level to the roof: z from, to; x foot, head
 HUT = (1.7, 9.2)                                 # the little vault over its head
 COURT = (-15.4, 7.0, 13.2, 17.8)
@@ -272,7 +272,8 @@ def throwing_hall(v):
             v.trim.box(-B[1], y0, z - w, B[1], y1, z + w, IRON)
     v.trim.box(-B[1], F1 - 0.36, LOFT - 0.1, B[1], F1, LOFT, IRON)
     v.iron(-B[1] + 0.02, LOFT - 0.06, STAIR[0] - 0.02, LOFT - 0.06, F1)
-    v.stair(STAIR[0], STAIR[1], STAIR[2], STAIR[3], 0.0, F1, 20, 'z', 'tea_board', ('-',), timber=None)
+    v.iron(STAIR[1] + 0.02, LOFT - 0.06, B[1] - 0.05, LOFT - 0.06, F1)
+    v.stair(STAIR[0], STAIR[1], STAIR[2], STAIR[3], 0.0, F1, 20, 'z', 'tea_board', ('-', '+'), timber=None)
     # the end wall: two storeys of the block behind show through it
     v.wall(-B[1] - T, back, B[1] + T, back, 0.0, F1, T, (BRICK, BRICK), [dict(at=-3.2, w=1.5, kind='open', head=2.4, arch=0.45, surround=0.0), dict(at=1.2, w=1.1, kind='door', head=2.2, mat='tea_timber', label='晾坯间的门')], skirt=False, tile=1.35)
     v.wall(-B[1] - T, back, B[1] + T, back, F1, F2 + 0.95, T, (BRICK, BRICK), [dict(at=1.3, w=1.6, kind='open', head=2.4, arch=0.45, surround=0.0)], skirt=False, tile=1.35)

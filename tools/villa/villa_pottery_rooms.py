@@ -32,7 +32,7 @@ def hall(R):
     P('tool_board', -B[1], 1.65, 0.2, 90)
     P('ware_rack_low', -3.98, 0, 0.15, 90)
     P('ware_rack', -0.9, 0, -1.5, 0)
-    P('clay_stool_blue', 2.5, 0, 0.2)
+    P('clay_stool_blue', 1.7, 0, -0.35)
     P('water_jar_amber', 3.9, 0, 4.9)
     P('plant_bamboo', -3.9, 0, 5.4)
 
@@ -42,8 +42,8 @@ def under(R):
     P = R.P
     P('glaze_bench', -3.55, 0, -5.9, 90)
     P('glaze_board', -B[1], 2.1, -5.9, 90)
-    P('ware_rack_bisque', 1.0, 0, -5.6, 90)
-    P('ware_rack_b', 3.98, 0, -7.75, -90)
+    P('ware_rack', 1.0, 0, -5.6, 90)
+    P('ware_rack', 3.98, 0, -7.75, -90)
     P('kiln_board', 0.15, 1.85, RZ1 + T / 2, 0)
     P('barrel', -0.35, 0, RZ1 + 0.75)
     P('water_jar', 0.65, 0, RZ1 + 0.75, s=0.9)
@@ -100,7 +100,7 @@ def yard(R):
     P('clay_bin', C[0] - 1.75, 0, -3.55, 90, o=1)
     P('wedge_table', C[0] + 1.92, 0, 1.55, -90, o=1)
     P('ware_rack', C[0] + 2.12, 0, 3.75, -90, o=1)
-    P('ware_rack_b', C[0] + 2.12, 0, -3.65, -90, o=1)
+    P('ware_rack', C[0] + 2.12, 0, -3.65, -90, o=1)
     P('kiln_cart', C[0] - 1.7, 0, 3.0, 0, o=1)
     for z in (-1.6, 1.7):
         P('shed_lamp', C[0], C[2] + C[1] - 0.02, z, o=1)
@@ -127,11 +127,11 @@ def behind(R):
     for (x, z) in ((-3.3, -13.0), (1.7, -13.0), (-3.3, -10.4), (1.7, -10.4)):
         P('downlight', x, F1 - 0.27, z)
     P('plant_snake', -4.05, y, -9.75)
-    for i, (x, n) in enumerate(((3.35, 'ware_rack'), (4.6, 'ware_rack_b'), (5.85, 'ware_rack'))):
+    for i, (x, n) in enumerate(((3.35, 'ware_rack'), (4.6, 'ware_rack'), (5.85, 'ware_rack'))):
         P(n, x, 0, -13.2, 90)
     P('saggar_stack_low', 8.6, 0, zb + 0.35, 0)
     P('barrel', 7.35, 0, zb + 0.5)
-    P('ware_rack_bisque', 9.05, 0, -11.9, -90)
+    P('ware_rack', 9.05, 0, -11.9, -90)
     for (x, z) in ((4.6, -10.4), (7.4, -12.4)):
         P('downlight', x, F1 - 0.27, z)
 
@@ -161,7 +161,7 @@ def upstairs(R):
     P('bookshelf_low', 3.9, y, RZ1 - T / 2 - 0.19, 180)
     P('armchair_leather', 7.7, y, -11.9, -20)
     P('side_table_wood', 8.55, y, -12.05)
-    P('floor_lamp_tripod', 9.0, y, -12.7)
+    P('floor_lamp_tripod', 9.0, y, -10.85)
     P('rug_sand', 7.2, y + 0.002, -11.2)
     P('art_1', RX1 - T / 2, y + 1.65, -10.2, -90)
     for (x, z) in ((2.0, -10.6), (4.6, -11.0), (7.4, -11.0)):
@@ -190,11 +190,11 @@ def outside(R):
     P('kiln_sign', 0, 2.99, z1 - 0.36 + 0.09, 0, o=1, s=0.85)
     n = 5                                                                  # walls of saggars to both sides of the gate
     for i in range(n):
-        P('saggar_wall' if i % 2 else 'saggar_wall_b', -3.2 - i * 1.62, YARD, z1 - 0.36, 0, o=1)
+        P('saggar_wall' if i % 2 else 'saggar_wall', -3.2 - i * 1.62, YARD, z1 - 0.36, 0, o=1)
         if i < 5:
-            P('saggar_wall_b' if i % 2 else 'saggar_wall', 3.2 + i * 1.62, YARD, z1 - 0.36, 0, o=1)
+            P('saggar_wall' if i % 2 else 'saggar_wall', 3.2 + i * 1.62, YARD, z1 - 0.36, 0, o=1)
     for i in range(6):
-        P('saggar_wall_low' if i % 2 else 'saggar_wall_b', x1 - 0.2, YARD, z1 - 1.35 - i * 1.62, 90, o=1)
+        P('saggar_wall_low' if i % 2 else 'saggar_wall', x1 - 0.2, YARD, z1 - 1.35 - i * 1.62, 90, o=1)
     P('shard_heap', -13.6, YARD, -3.2, o=1)
     P('water_jar', 3.4, YARD, 8.0, o=1)
     P('water_jar_amber', 4.35, YARD, 7.75, o=1)
@@ -211,19 +211,19 @@ def outside(R):
         P(m, 6.4 + dx, YARD, 12.6 + dz, yaw, o=1)
     P('saggar_stack', -7.6, YARD, 16.3, 0, o=1)
     P('fire_wood', -12.6, YARD, 16.2, 0, o=1)
-    P('fire_wood_b', -14.4, YARD, 16.2, 0, o=1)
+    P('fire_wood', -14.4, YARD, 16.2, 0, o=1)
 
 
 def kiln(R):
     P, v = R.P, R.v
     P('kiln_altar', K0 + 0.36, YARD + 1.86, KZ, 90, o=1, s=0.72)
-    P('fire_wood_low', K0 + 1.3, YARD, KZ + 2.5, 90, o=1)
-    P('fire_wood', K0 + 1.2, YARD, KZ - 2.9, 90, o=1)
+    P('fire_wood_low', K0 + 1.3, YARD, KZ + 4.3, 90, o=1)
+    P('fire_wood', K0 + 1.2, YARD, KZ - 4.15, 90, o=1)
     for i in range(12):                                                    # wood along the hill side, under the eaves
         x = K0 - 1.9 - i * 1.95
-        P('fire_wood_b' if i % 2 else 'fire_wood', x, ground(x) - 0.05, KZ - WALK[1] - 0.82, 180, o=1, s=0.95)
+        P('fire_wood' if i % 2 else 'fire_wood', x, ground(x) - 0.05, KZ - WALK[1] - 0.82, 180, o=1, s=0.95)
     for i, d in enumerate(DOORS):                                          # what stands in the kiln, on the side of the hill
-        for j, n in enumerate(('saggar_stack', 'saggar_stack_b', 'saggar_stack_low')):
+        for j, n in enumerate(('saggar_stack', 'saggar_stack', 'saggar_stack_low')):
             x = d + 2.5 - j * 1.75
             if K1 + 0.8 < x < K0 - 0.9:
                 P(n, x, ground(x) + 0.02, KZ - KW + 0.42, 0)

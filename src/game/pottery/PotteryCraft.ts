@@ -73,7 +73,7 @@ export class PotteryCraft implements Toy {
     for (let i = 0; i < p.count; i++) {
       P.fromBufferAttribute(p, i).normalize();
       const k = 1 + 0.05 * Math.sin(P.x * 7 + 1) * Math.sin(P.y * 6) + 0.035 * Math.sin(P.z * 11 + P.x * 5), q = 0.86 + 0.14 * Math.sin(P.x * 19 + P.y * 13) * Math.sin(P.z * 17);
-      p.setXYZ(i, P.x * 0.085 * k, P.y * 0.085 * k, P.z * 0.085 * k); col.fill(q, i * 3, i * 3 + 3);
+      p.setXYZ(i, P.x * 0.085 * k, P.y * 0.085 * k, P.z * 0.085 * k); col.set([q * 0.79, q * 0.76, q * 0.73], i * 3);
     }
     g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
     this.lump = new THREE.Mesh(g, v.material('clay_wet', 'kit')); this.lump.castShadow = this.lump.receiveShadow = true;
@@ -188,7 +188,7 @@ export class PotteryCraft implements Toy {
     this.go(on.on, 0, 0.78, Math.PI, () => {
       this.kneading = { at: on, done: 0, t: -1 };
       this.lump!.visible = true;
-      this.play.face(this.play.player.yaw, 0.55, 0.9);
+      this.play.face(this.play.player.yaw, 0.5, 1.45);
       this.play.player.touch.start({ seconds: 1e6, bow: 0.75, eyes: this.world(on.on, [0, SLAB, 0.02]), L: (_t, k) => this.kneadHand(-1, k), R: (_t, k) => this.kneadHand(1, k) });
       this.sound('rustle', 0.22, 0.7);
     });
@@ -221,7 +221,7 @@ export class PotteryCraft implements Toy {
     this.go(on.on, x, 0.7, Math.PI, () => {
       const m = this.pot!.mesh, from = m.position.clone(), over = this.home(on.on, [x, GLAZE + H + 0.12, 0.02]), deep = second ? H * 0.44 : Math.max(H * 0.8, H - 0.022), low = this.home(on.on, [x, GLAZE + H - deep, 0.02]), old = w.g.slice() as Work['g'];
       let wet = false, out = false;
-      this.play.face(this.play.player.yaw, 0.5, 0.9);
+      this.play.face(this.play.player.yaw, 0.5, 1.5);
       this.play.player.touch.start({ seconds: DIP, bow: 0.7, eyes: this.world(on.on, [x, GLAZE, 0.05]), L: (_t, k) => this.potHand(-1, k), R: (_t, k) => this.potHand(1, k) });
       this.run(DIP, (t) => {
         const up = smooth(t, 0.15, 0.8), down = smooth(t, 0.95, 1.55) * (1 - smooth(t, 2.0, 2.5)), back = smooth(t, 2.75, DIP - 0.05), turn = Math.PI * (smooth(t, 0.2, 0.85) - back);
@@ -257,6 +257,7 @@ export class PotteryCraft implements Toy {
   private put(): void {
     const x = DOORS[0], pot = this.pot!.mesh;
     this.go(this.house, x, 13.05, Math.PI, () => {
+      this.play.face(this.play.player.yaw, 0.35, 1.2);
       const from = pot.position.clone(), to = new THREE.Vector3(x, slope(x) + 0.03, FACE - 0.62), mid = new THREE.Vector3(x, slope(x) + 0.6, FACE - 0.25);
       this.play.player.touch.start({ seconds: 1.9, bow: 1.25, eyes: this.world(this.house, [x, slope(x) + 0.2, FACE - 0.5]), L: (_t, k) => this.potHand(-1, k), R: (_t, k) => this.potHand(1, k) });
       this.run(1.9, (t) => { pot.position.lerpVectors(from, mid, smooth(t, 0.1, 0.8)).lerp(to, smooth(t, 0.7, 1.45)); pot.rotation.set(0, 0, 0); }, () => { this.free(); this.set('kiln'); this.embers = { temp: 0, soak: 0, wild: 0 }; this.sound('plate', 0.2, 0.6); this.play.notify('坯体放稳了。用砖把窑门砌上，火气才不会跑'); });
@@ -351,6 +352,7 @@ export class PotteryCraft implements Toy {
   private open(): void {
     const x = DOORS[0], pot = this.pot!, w = this.saved.now!;
     this.go(this.house, x, 13.15, Math.PI, () => {
+      this.play.face(this.play.player.yaw, 0.25, 1.35);
       pot.shape(w); pot.paint(w, 'fired'); pot.mesh.visible = true; pot.mesh.position.set(x, slope(x) + 0.03, FACE - 0.62); pot.mesh.rotation.set(0, 0, 0);
       const bricks = this.course(false), from = pot.mesh.position.clone(), mid = new THREE.Vector3(x, slope(x) + 0.75, FACE - 0.15), up = new THREE.Vector3(), long = BRICKS + 4.2;
       this.brickHands(false);
@@ -380,6 +382,7 @@ export class PotteryCraft implements Toy {
     const s = this.saved, w = s.now!, side = this.shelves.indexOf(on), all = this.shelves.map((_, i) => i).sort((a, b) => Number(a !== side) - Number(b !== side));
     const free = all.flatMap((i) => Array.from({ length: 12 }, (_, k) => i * 12 + k)).find((n) => !s.shelf[n]), n = free ?? side * 12 + Math.floor(Math.random() * 12), { shelf, at } = this.slot(n);
     this.go(shelf.on, at[0], 0.72, Math.PI, () => {
+      this.play.face(this.play.player.yaw, 0.25, 1.1);
       const m = this.pot!.mesh, from = m.position.clone(), to = this.home(shelf.on, at), mid = this.home(shelf.on, [at[0], at[1] + 0.12, 0.3]);
       this.play.player.touch.start({ seconds: 1.8, bow: 1.1, eyes: this.world(shelf.on, [at[0], at[1] + 0.1, 0.02]), L: (_t, k) => this.potHand(-1, k), R: (_t, k) => this.potHand(1, k) });
       this.run(1.8, (t) => { m.position.lerpVectors(from, mid, smooth(t, 0.1, 0.85)).lerp(to, smooth(t, 0.8, 1.4)); m.rotation.set(0, 0, 0); }, () => {

@@ -53,6 +53,17 @@ def pot(k, form, x, y, z, h, mat, seg=16, wide=1.0, inside=None, foot=None, n=2,
         k.lathe([(p[1][0] + 0.001, 0.0), (p[1][0] + 0.0025, min(0.012, h * 0.05))], foot, x=x, z=z, y=y, seg=seg, close=False)
 
 
+def small(k, form, x, y, z, h, mat, seg=12, foot=None):
+    """The same for the many on the racks: no more corners than one sees from a step away."""
+    p = [(r * h, q * h) for r, q in FORMS[form][1:]]
+    (r1, y1), (rm, ym) = p[-1], p[len(p) // 2]
+    w = 0.05 * h
+    down = [(r1 - w, y1), (max(0.0, rm - w), ym), (0, 2 * w)] if form in ('bowl', 'cup', 'plate') else [(r1 - w, y1), (0, y1 - 0.18 * h)]
+    k.lathe(p + down, mat, x=x, z=z, y=y, seg=seg, close=False)
+    if foot:
+        k.lathe([(p[0][0] + 0.001, 0.0), (p[0][0] + 0.0025, h * 0.04)], foot, x=x, z=z, y=y, seg=seg, close=False)
+
+
 # ================================================================ throwing
 @item('pot_wheel')
 def pot_wheel(k):
@@ -63,11 +74,11 @@ def pot_wheel(k):
     k.box(-0.31, 0.1, -0.28, 0.31, 0.42, 0.26, 'paint_teal', r=0.03, seg=2)
     k.box(-0.33, 0.42, -0.3, 0.33, 0.455, 0.3, 'tea_iron', r=0.012, seg=1)
     k.lathe([(0.02, 0.455), (0.34, 0.455), (0.36, 0.47), (0.365, 0.585), (0.38, 0.6), (0.37, 0.608), (0.35, 0.6), (0.345, 0.49), (0.05, 0.475)], 'stoneware', seg=36, close=False)      # splash pan
-    k.lathe([(0.05, 0.478), (0.24, 0.482), (0.335, 0.492)], CLAY, seg=30, close=False)                                          # slip in the pan
+    k.lathe([(0.342, 0.496), (0.24, 0.487), (0.05, 0.483)], CLAY, seg=30, close=False)                                          # slip in the pan
     k.cyl(0, 0.47, 0, 0.035, 0.07, 'steel', seg=16)
-    k.lathe([(0, 0.538), (0.165, 0.538), (0.17, 0.542), (0.17, 0.556), (0.166, 0.56), (0, 0.56)], 'steel', seg=40, close=False)
+    k.lathe([(0, 0.538), (0.165, 0.538), (0.17, 0.542), (0.17, 0.556), (0.166, 0.56), (0, 0.56)], 'tea_iron', seg=40, close=False)
     for r in (0.05, 0.09, 0.13):                                                # turning rings
-        k.lathe([(r, 0.5603), (r + 0.003, 0.5607), (r + 0.006, 0.5603)], 'tea_iron', seg=36, close=False)
+        k.lathe([(r, 0.5603), (r + 0.003, 0.5607), (r + 0.006, 0.5603)], 'steel', seg=36, close=False)
     k.box(0.17, 0.02, 0.32, 0.3, 0.05, 0.56, 'tea_iron', r=0.01, seg=1)              # pedal
     k.box(0.185, 0.05, 0.34, 0.285, 0.062, 0.54, 'rubber', r=0.004, seg=1)
     with k.push(-0.52, 0, 0.0):                                                 # little table with water and tools
@@ -178,7 +189,7 @@ WARE = {
 
 
 @item('ware_rack', kind='raw')
-def ware_rack(k, kind='raw', w=1.9, levels=5, seed=1):
+def ware_rack(k, kind='raw', w=1.9, levels=4, seed=1):
     """Rack of posts and long boards on which pots dry (back at z = -0.25)."""
     rnd = random.Random(seed)
     top = 0.32 + (levels - 1) * 0.4 + 0.3
@@ -195,20 +206,18 @@ def ware_rack(k, kind='raw', w=1.9, levels=5, seed=1):
         form = names[(i * 3 + seed) % 6]
         h = {'bowl': 0.09, 'cup': 0.11, 'jar': 0.2, 'vase': 0.27, 'meiping': 0.28, 'bottle': 0.25, 'plate': 0.035}[form]
         rad = max(r for r, _ in FORMS[form]) * h * (1.05 if form == 'bowl' else 1)
-        step = rad * 2 + 0.035
+        step = rad * 2 + 0.06
         cnt = int((w - 0.1) / step)
         for j in range(cnt):
-            if rnd.random() < 0.1:
+            if rnd.random() < 0.3:
                 continue
             x = (j - (cnt - 1) / 2) * step
             mat = WARE[kind][(i * 5 + j * (1 if kind != 'glazed' else 0) + (j // 3 if kind == 'glazed' else 0)) % len(WARE[kind])]
             for z in ((-0.12, 0.12) if rad < 0.105 else (0.0,)):
-                pot(k, form, x + rnd.uniform(-0.006, 0.006), y + 0.022, z, h * rnd.uniform(0.96, 1.04), mat, 14 if rad < 0.1 else 18, foot=BISQUE if kind == 'glazed' else None, n=2 if kind != 'glazed' else 3)
+                small(k, form, x + rnd.uniform(-0.006, 0.006), y + 0.022, z, h * rnd.uniform(0.96, 1.04), mat, (10 if rad < 0.06 else 12) + (4 if kind == 'glazed' else 0), foot=BISQUE if kind == 'glazed' else None)
     k.col(-w / 2 - 0.12, 0, -0.25, w / 2 + 0.12, top, 0.25, True)
 
 
-variant('ware_rack_b', 'ware_rack', seed=4)
-variant('ware_rack_bisque', 'ware_rack', kind='bisque', seed=2)
 variant('ware_rack_low', 'ware_rack', kind='raw', levels=3, seed=3)
 variant('ware_rack_fired', 'ware_rack', kind='glazed', w=1.6, levels=4, seed=6)
 
@@ -218,10 +227,10 @@ def clay_stool(k, mat='glaze_celadon', say=None):
     """Drum of glazed stoneware to sit on."""
     k.lathe([(0, 0), (0.13, 0), (0.145, 0.02), (0.185, 0.14), (0.195, 0.23), (0.185, 0.32), (0.15, 0.43), (0.135, 0.45), (0, 0.455)], mat, seg=30, close=False)
     for y in (0.05, 0.4):
-        for i in range(18):
-            a = i * math.pi / 9
+        for i in range(12):
+            a = i * math.pi / 6
             r = 0.158 if y < 0.2 else 0.166
-            k.ball(math.cos(a) * r, y, math.sin(a) * r, 0.009, BISQUE, seg=6)
+            k.ball(math.cos(a) * r, y, math.sin(a) * r, 0.01, BISQUE, seg=5)
     k.seat('chair', 0, 0.455, 0.12, 0, say)
     k.col(-0.18, 0, -0.18, 0.18, 0.44, 0.18, False)
 
@@ -246,9 +255,9 @@ def glaze_bench(k):
     k.box(-w, 0.56, -0.34, w, 0.62, 0.36, BD, r=0.008, seg=1)
     k.box(-w + 0.05, 0.14, -0.3, w - 0.05, 0.17, 0.3, BD)
     for i, (x, z) in enumerate(CROCKS):
-        k.lathe([(0, 0.62), (0.17, 0.62), (0.19, 0.66), (0.205, 0.8), (0.2, 0.93), (0.215, 0.955), (0.215, 0.975), (0.195, 0.98), (0.183, 0.96), (0.186, 0.9), (0.18, 0.7)], 'saggar', x=x, z=z, seg=30, close=False)
-        k.lathe([(0.184, 0.918), (0.1, 0.92), (0, 0.92)], GLAZES[i], x=x, z=z, seg=30, close=False)
-        k.lathe([(0.2055, 0.80), (0.2035, 0.86), (0.2, 0.93), (0.216, 0.957), (0.216, 0.976)], GLAZES[i], x=x, z=z, seg=30, close=False)      # what has run over the rim
+        k.lathe([(0, 0.62), (0.17, 0.62), (0.19, 0.66), (0.205, 0.8), (0.2, 0.93), (0.215, 0.955), (0.215, 0.975), (0.195, 0.98), (0.183, 0.96), (0.186, 0.9), (0.18, 0.7)], 'saggar', x=x, z=z, seg=24, close=False)
+        k.lathe([(0.184, 0.918), (0.1, 0.92), (0, 0.92)], GLAZES[i], x=x, z=z, seg=24, close=False)
+        k.lathe([(0.2055, 0.80), (0.2035, 0.86), (0.2, 0.93), (0.216, 0.957), (0.216, 0.976)], GLAZES[i], x=x, z=z, seg=24, close=False)      # what has run over the rim
         k.box(x - 0.05, 0.63, z + 0.196, x + 0.05, 0.69, z + 0.205, 'paper')
         k.tube([(x + 0.12, 0.88, z - 0.06), (x + 0.2, 1.22, z - 0.13)], 0.009, 'boxwood', seg=8)
     rnd = random.Random(5)
@@ -258,7 +267,7 @@ def glaze_bench(k):
             k.lathe([(0, 0.17), (0.105, 0.17), (0.13, 0.42), (0.136, 0.425), (0.122, 0.425), (0.1, 0.2)], 'steel', x=x, seg=20, close=False)
             k.lathe([(0.12, 0.38), (0, 0.38)], GLAZES[i % 6], x=x, seg=20, close=False)
         else:
-            pot(k, 'jar', x, 0.17, 0.02, 0.27 + rnd.uniform(-0.02, 0.02), 'saggar', 18)
+            small(k, 'jar', x, 0.17, 0.02, 0.27 + rnd.uniform(-0.02, 0.02), 'saggar', 14)
             k.lathe([(0, 0.0), (0.09, 0.0), (0.095, 0.012), (0, 0.03)], BD, x=x, z=0.02, y=0.445, seg=16)
     k.col(-w, 0, -0.34, w, 0.96, 0.36, False)
 
@@ -274,7 +283,7 @@ def paint_table(k):
     k.lathe([(0, 0), (0.09, 0), (0.09, 0.012), (0.03, 0.02), (0.03, 0.06), (0.11, 0.066), (0.115, 0.075), (0.11, 0.082), (0, 0.082)], 'tea_iron', y=0.735, x=0.02, z=-0.05, seg=28)
     blue_jar(k, 0.02, 0.817, -0.05, 0.3)
     for i, (x, z) in enumerate(((0.36, 0.1), (0.49, -0.02), (0.36, -0.14))):
-        pot(k, 'plate', x, 0.735, z, 0.02, 'ceramic', 18, 2.6)
+        pot(k, 'plate', x, 0.735, z, 0.02, 'ceramic', 14, 2.6, n=1)
         k.lathe([(0.036, 0.0), (0, 0.001)], 'glaze_cobalt', x=x, z=z, y=0.7445, seg=16, close=False)
     pot(k, 'cup', -0.42, 0.735, -0.18, 0.12, 'glaze_white', 18)
     for i in range(6):
@@ -285,15 +294,15 @@ def paint_table(k):
         with k.push(x, 0.742, z, yaw=a):
             k.cyl(0, 0, -0.1, 0.004, 0.2, 'bamboo', axis='z', seg=6)
     for (x, z, f, h) in ((-0.6, 0.1, 'vase', 0.2), (-0.6, -0.12, 'bowl', 0.075), (0.62, -0.24, 'meiping', 0.22)):
-        pot(k, f, x, 0.735, z, h, 'glaze_white' if f != 'bowl' else BISQUE, 20, n=3)
+        pot(k, f, x, 0.735, z, h, 'glaze_white' if f != 'bowl' else BISQUE, 14)
     k.lamp(0, 1.5, 0.0, power=14, color=(1.0, 0.86, 0.68))
     k.col(-0.76, 0, -0.4, 0.76, 0.735, 0.4, False)
 
 
-def blue_jar(k, x, y, z, h, form='jar', seg=32, seed=1):
+def blue_jar(k, x, y, z, h, form='jar', seg=26, seed=1):
     """White jar with bands and a scroll of leaves in cobalt, laid on as thin relief."""
-    pot(k, form, x, y, z, h, 'glaze_white', seg, n=5, foot=BISQUE)
-    p = [(r * h, q * h) for r, q in smooth(FORMS[form], 5)]
+    pot(k, form, x, y, z, h, 'glaze_white', seg, n=3, foot=BISQUE)
+    p = [(r * h, q * h) for r, q in smooth(FORMS[form], 3)]
 
     def rad(q):
         for (r0, y0), (r1, y1) in zip(p[1:], p[2:]):
@@ -333,7 +342,7 @@ def blue_jar(k, x, y, z, h, form='jar', seg=32, seed=1):
 
 @item('jar_blue', form='jar', h=0.62)
 def jar_blue(k, form='jar', h=0.62):
-    blue_jar(k, 0, 0, 0, h, form, 40)
+    blue_jar(k, 0, 0, 0, h, form, 30)
     k.col(-h * 0.45, 0, -h * 0.45, h * 0.45, h, h * 0.45, False)
 
 
@@ -342,7 +351,7 @@ variant('meiping_blue', 'jar_blue', form='meiping', h=0.46)
 
 @item('big_pot', form='meiping', h=0.8, mat='glaze_celadon')
 def big_pot(k, form='meiping', h=0.8, mat='glaze_celadon', wide=1.0):
-    pot(k, form, 0, 0, 0, h, mat, 36, wide, foot=BISQUE, n=5)
+    pot(k, form, 0, 0, 0, h, mat, 30, wide, foot=BISQUE, n=4)
     r = max(q for q, _ in FORMS[form]) * h * wide
     k.col(-r, 0, -r, r, h, r, False)
 
@@ -423,7 +432,8 @@ HANGING.add('tool_board')
 
 # ================================================================ kiln and yard
 def saggar(k, x, y, z, r=0.17, h=0.2, mat='saggar', seg=14, lid=True):
-    k.lathe([(r * 0.96, 0), (r, 0.012), (r, h - 0.012), (r * 1.03, h - 0.006), (r * 1.03, h), (r * 0.9, h)] + ([(0, h - 0.004)] if lid else [(r * 0.88, 0.05), (0, 0.03)]), mat, x=x, y=y, z=z, seg=seg, close=False)
+    """`lid`: another one stands on it, so that only its rim shows."""
+    k.lathe([(r * 0.96, 0), (r, 0.012), (r, h - 0.012), (r * 1.03, h - 0.004), (r * 0.9, h)] + ([] if lid else [(r * 0.88, 0.05), (0, 0.03)]), mat, x=x, y=y, z=z, seg=seg, close=False)
 
 
 @item('saggar_wall', w=1.6)
@@ -445,7 +455,6 @@ def saggar_wall(k, w=1.6, rows=4, seed=1):
     k.col(-w / 2, 0, -r, w / 2, rows * 0.205, r, False)
 
 
-variant('saggar_wall_b', 'saggar_wall', seed=7)
 variant('saggar_wall_low', 'saggar_wall', rows=3, seed=12)
 
 
@@ -458,11 +467,10 @@ def saggar_stack(k, seed=1, n=3, h=6):
         m = h - (i * 2 + seed) % 3
         for j in range(m):
             saggar(k, x + rnd.uniform(-0.01, 0.01), j * 0.2, rnd.uniform(-0.02, 0.02), 0.17, 0.2, 'saggar' if rnd.random() < 0.5 else 'saggar_dark', 14, j < m - 1)
-        pot(k, ('bowl', 'cup', 'jar')[i % 3], x, (m - 1) * 0.2 + 0.04, 0, 0.12, GLAZES[(i + seed) % 6], 16, n=3)
+        pot(k, ('bowl', 'cup', 'jar')[i % 3], x, (m - 1) * 0.2 + 0.04, 0, 0.12, GLAZES[(i + seed) % 6], 16)
     k.col(-n * 0.18, 0, -0.19, n * 0.18, h * 0.2 - 0.1, 0.19, False)
 
 
-variant('saggar_stack_b', 'saggar_stack', seed=5)
 variant('saggar_stack_low', 'saggar_stack', seed=3, n=4, h=4)
 
 
@@ -490,7 +498,9 @@ def fire_wood(k, w=1.7, h=1.05, seed=1):
             m = len(p)
             k.strip([[(q[0], q[1], z1) for q in p + p[:1]], [(q[0], q[1], z0) for q in p + p[:1]]], 'larch', flat=True)
             up = (p[5], p[4], p[3]) if m > 5 else (p[4], p[3], p[2])             # the fresh cut
-            k.strip([[(q[0], q[1], z1) for q in up], [(q[0], q[1], z1) for q in ((p[0], p[1], p[2]) if m > 5 else (p[0], ((p[0][0] + p[1][0]) / 2, p[0][1]), p[1]))]], 'maple', flat=True)
+            low = (p[0], p[1], p[2]) if m > 5 else (p[0], ((p[0][0] + p[1][0]) / 2, p[0][1]), p[1])
+            for z, (a1, a2) in ((z1, (up, low)), (z0, (low, up))):
+                k.strip([[(q[0], q[1], z) for q in a1], [(q[0], q[1], z) for q in a2]], 'maple', flat=True)
             x += ww + 0.004
         y += hh
         row += 1
@@ -499,7 +509,6 @@ def fire_wood(k, w=1.7, h=1.05, seed=1):
     k.col(-w / 2 - 0.05, 0, -0.26, w / 2 + 0.05, h, 0.26, False)
 
 
-variant('fire_wood_b', 'fire_wood', seed=9)
 variant('fire_wood_low', 'fire_wood', w=1.3, h=0.55, seed=4)
 
 

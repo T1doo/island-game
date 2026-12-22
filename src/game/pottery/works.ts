@@ -25,7 +25,7 @@ export const GLAZES: { name: string; short: string; thick: RGB; thin: RGB; flash
   { name: '霁蓝', short: '霁蓝', thick: [0.035, 0.075, 0.32], thin: [0.36, 0.42, 0.55], flash: [0.1, 0.42, 0.5] },
   { name: '祭红', short: '祭红', thick: [0.4, 0.022, 0.03], thin: [0.72, 0.55, 0.46], flash: [0.34, 0.12, 0.42] },
 ];
-const BODY: Record<Heat, RGB> = { 0: [0.72, 0.5, 0.36], 1: [0.5, 0.3, 0.19], 2: [0.3, 0.17, 0.11] }, WET: RGB = [0.42, 0.35, 0.29], DRY: RGB = [0.68, 0.61, 0.53];
+const BODY: Record<Heat, RGB> = { 0: [0.72, 0.5, 0.36], 1: [0.5, 0.3, 0.19], 2: [0.3, 0.17, 0.11] }, WET: RGB = [0.33, 0.265, 0.21], DRY: RGB = [0.62, 0.55, 0.46];
 
 export const fresh = (): Work => ({ r: Array.from({ length: KNOTS }, (_, i) => Math.round(70 - 3 * Math.sin(i / (KNOTS - 1) * Math.PI))), h: 75, g: [-1, -1], heat: 1, seed: Math.floor(Math.random() * 1e6) });
 
@@ -89,7 +89,7 @@ export class PotMesh {
     this.out = Math.round(OUT * fine); this.inn = Math.round(IN * fine);
     const n = rows(this.out, this.inn), g = new THREE.BufferGeometry(), idx: number[] = [], w = seg + 1;
     for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(a, b, c, b, d, c); }
     g.setIndex(idx);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.15, 0), 0.26); g.boundingBox = new THREE.Box3(new THREE.Vector3(-0.16, 0, -0.16), new THREE.Vector3(0.16, 0.36, 0.16));
     this.mesh = new THREE.Mesh(g, this.mats.wet.m);
@@ -127,7 +127,7 @@ export class PotMesh {
     this.mesh.material = use.m;
     const body: RGB = state === 'wet' ? WET : state === 'dry' ? DRY : BODY[w.heat];
     for (let k = 0; k < P.count; k++) {
-      const j = Math.floor(k / w1), i = k % w1, y = P.getY(k), u = y / H, f = i / this.seg * 2 * Math.PI, inside = j > out, deep = inside ? 1 - 0.45 * step(1 - u, 0, 0.8) : 1 - 0.18 * (1 - step(u, 0, 0.12));
+      const j = Math.floor(k / w1), i = k % w1, y = P.getY(k), u = y / H, f = i / this.seg * 2 * Math.PI, inside = j > out, deep = inside ? 1 - 0.68 * step(1 - u, 0, Math.min(0.9, 0.09 / H)) : 1 - 0.18 * (1 - step(u, 0, 0.12));
       let c: RGB = body;
       const streak = noise(f, y * 60, w.seed % 997, 9), fine = noise(f, y * 420, w.seed % 463, 40);
       if (state !== 'fired') c = mix(c, [c[0] * 0.86, c[1] * 0.84, c[2] * 0.82], 0.35 * streak + 0.45 * fine);
