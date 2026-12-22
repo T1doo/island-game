@@ -283,7 +283,8 @@ export class Avatar {
     const lum = (tone[0] * 0.3 + tone[1] * 0.55 + tone[2] * 0.15) / (ref[0] * 0.3 + ref[1] * 0.55 + ref[2] * 0.15);
     const gamma = lum > 1 ? 0.88 : 1.0;
     const lut = [0, 1, 2].map((ch) => { const t = new Float32Array(256); for (let v = 0; v < 256; v++) t[v] = tone[ch] * Math.pow(v / ref[ch], gamma); return t; });
-    const ctx = this.skinCanvas.getContext('2d')!;
+    // kept in ordinary memory: on Android a canvas on the graphics chip can lose pixels put into it, and the skin is black then
+    const ctx = this.skinCanvas.getContext('2d', { willReadFrequently: true })!;
     const out = ctx.createImageData(n, n), o = out.data;
     for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
       const m = mask[i] / 255;
