@@ -19,7 +19,7 @@ const TURNS_WITH = new Set(['vehicle', 'boat', 'sail', 'glide']);
 const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
-  sit: 0.12, lie: -0.12, lounge: 0.0, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, hang: -0.25, bar: 0.1, interact: 0.2, push: 0.05, steer: 0.06, gunner: 0.02, throw: 0,
+  sit: 0.12, lie: -0.12, lounge: 0.0, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, gunner: 0.02, throw: 0,
 };
 /** Poses in which the neck decides how far one can look round (radians to either side). */
 const NECK: Record<string, number> = { sit: 2, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, lounge: 1.5, kneel: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, steer: 2.2, steerL: 2.2, steerR: 2.2 };
@@ -27,25 +27,30 @@ const NECK: Record<string, number> = { sit: 2, chair: 2, chairTable: 1.8, chairE
 /**
  * Where the hands go so that the eyes can see them. The clips are made to look right from outside, with the hands at the
  * chest, the mouth or above the head: all just out of sight for the one who does it. Each entry moves the fists as measured from the
- * eyes (left, up, forward, metres): what was at `d` comes to `at + by * d`. `follow` is how much of the look they go along with.
+ * eyes (left, up, forward, metres): what was at `d` comes to `at + by * d`. `follow` is how much of the look they go along with; `flat` turns the hands palm down with the fingers pointing ahead.
  */
-interface Hands { at: [number, number, number]; by: [number, number, number]; follow: number }
+interface Hands { at: [number, number, number]; by: [number, number, number]; follow: number; flat?: boolean }
 const AS_IS: Hands = { at: [0, 0, 0], by: [1, 1, 1], follow: 0 };
 const EATING: Hands = { at: [0, -0.05, 0.21], by: [0.9, 0.42, 0.55], follow: 0.85 };
-const SIPPING: Hands = { at: [0, -0.08, 0.13], by: [0.9, 0.72, 0.7], follow: 0.85 };
+const SIPPING: Hands = { at: [0, 0.02, 0.24], by: [0.9, 0.62, 0.6], follow: 0.85 };
 const DOING: Hands = { at: [0, 0.02, 0.14], by: [0.85, 0.7, 0.85], follow: 0.6 };
-const FISHING: Hands = { at: [0, 0.13, 0.16], by: [0.85, 0.72, 0.95], follow: 0.4 };
+const FISHING: Hands = { at: [0, 0.17, 0.2], by: [0.85, 0.68, 0.95], follow: 0.4 };
 const WING: Hands = { at: [0, 0.0, 0.3], by: [0.95, 0.62, 0.8], follow: 0.25 };
-const STROKE: Hands = { at: [0, 0.06, 0.08], by: [0.8, 0.7, 1], follow: 0.45 };
+const STROKE: Hands = { at: [0, 0.1, 0.16], by: [0.8, 0.72, 1], follow: 0.45 };
 const HANDS: Record<string, Hands> = {
-  run: { at: [0, 0.11, 0.06], by: [0.95, 0.95, 1.05], follow: 0.15 },
+  run: { at: [0, 0.14, 0.1], by: [0.95, 0.95, 1.05], follow: 0.15 },
   peel: EATING, bite: EATING, bite2: EATING, bite3: EATING, nibble: EATING, crack: DOING, drink: EATING, sip: SIPPING, toss: DOING, chairEat: EATING, chairSip: EATING,
-  pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: DOING, eat: EATING, wave: { at: [-0.05, -0.12, 0.2], by: [0.7, 0.7, 0.9], follow: 0.8 }, cheer: { at: [0, -0.16, 0.26], by: [0.8, 0.6, 0.9], follow: 0.6 },
+  pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: { at: [0, 0.12, 0.44], by: [0.85, 0.45, 0.7], follow: 0.4 }, eat: EATING, wave: { at: [-0.02, -0.05, 0.44], by: [0.7, 0.6, 0.6], follow: 0.8 }, cheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, dance: { at: [0, 0.16, 0.28], by: [0.85, 0.6, 0.7], follow: 0.5 },
   fishIdle: FISHING, fishCast: FISHING, fishStrike: FISHING, fishFight: FISHING, fishShow: FISHING, fishMiss: FISHING,
+  kneel: { at: [0, 0.19, 0.52], by: [0.6, 0.72, 0.9], follow: 0.5 },
   wall: { at: [0, 0, 0.03], by: [0.8, 1, 1], follow: 0 }, lunge: { at: [0, 0, 0.03], by: [0.8, 1, 1], follow: 0 },
   glide: WING, glideOpen: WING, glideDive: WING, glideBrake: WING, glideLand: WING,
-  swim: STROKE, crawl: STROKE, flutter: STROKE, tread: STROKE,
+  swim: STROKE, crawl: STROKE, tread: { at: [0, 0.06, 0.16], by: [0.7, 0.8, 1], follow: 0.45 },
+  flutter: { at: [0, -0.12, 0.5], by: [0.35, 0.6, 0.15], follow: 0.85, flat: true },
+  fly: { at: [0, 0.13, 0.5], by: [0.95, 0.52, 0.3], follow: 0.55, flat: true },
 };
+/** How far the eyes keep back from what the hands hold on to. */
+const AT_WHEEL: Record<string, number> = { steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
@@ -75,7 +80,7 @@ export class FirstPerson {
   private bodyYaw = 0;
   private faced = 0;
   private wasState = ''; private wasPose = ''; private wasAnim = '';
-  private guide: { yaw: number | null; pitch: number | null; t: number; rate: number } | null = null;
+  private guide: { yaw: number | 'ahead' | null; pitch: number | null; t: number; rate: number } | null = null;
   private neck = new THREE.Vector3();        // where the head sits, in the body's own frame, smoothed
   private live = false;
   private rise = 0;                           // the body's height as the eyes follow it over steps
@@ -91,7 +96,7 @@ export class FirstPerson {
   /** Change the view. `soft` glides over from where the camera is now. */
   set(on: boolean, soft = true): void {
     if (on === this.on) return;
-    this.on = on; this.live = false; this.wheel = 0; this.guide = null;
+    this.on = this.rig.inside = on; this.live = false; this.wheel = 0; this.guide = null;
     if (soft) { this.blend = 0; this.from.copy(this.camera.position).sub(this.player.pos); this.fromQ.copy(this.camera.quaternion); this.fromFov = this.camera.fov; }
     this.player.character.headless = on;
     this.camera.near = on ? 0.05 : 0.2;
@@ -106,8 +111,11 @@ export class FirstPerson {
     return !p.towed && !p.gliding && (p.state === 'ground' || p.state === 'air' || p.state === 'swim' || p.state === 'fly');
   }
 
-  /** Turn the eyes to something, gently; moving the mouse takes over at once. */
-  turnTo(yaw: number | null, pitch: number | null, rate = 6): void { this.guide = { yaw, pitch, t: 0, rate }; }
+  /** Sitting in or hanging from something that turns with the player aboard. */
+  private get carried(): boolean { return TURNS_WITH.has(this.ride) || (this.player.gliding && !this.ride); }
+
+  /** Turn the eyes to something ('ahead': the way the body faces, whichever way it turns meanwhile), gently; moving the mouse takes over at once. */
+  turnTo(yaw: number | 'ahead' | null, pitch: number | null, rate = 6): void { this.guide = { yaw, pitch, t: 0, rate }; }
 
   /**
    * Before the player moves. `input` is null while a menu is open, `zoomable` false while the wheel means something else.
@@ -129,8 +137,7 @@ export class FirstPerson {
     if (p.state !== this.wasState || pose !== this.wasPose) this.changed(pose);
     else if (free) {
       if (Math.abs(wrap(p.yaw - this.faced)) > 0.35) this.turnTo(p.yaw + Math.PI, null);        // something had the body face it (a chest, the bar): look there too
-    } else if (TURNS_WITH.has(this.ride) || (p.gliding && !this.ride)) rig.yaw += turned;
-    else if (p.state === 'wall' || p.state === 'tree') rig.yaw += wrap(turned) * 0.85;          // round a trunk, along a cliff that curves
+    } else if (!this.carried && (p.state === 'wall' || p.state === 'tree')) rig.yaw += turned * 0.85;          // round a trunk, along a cliff that curves
     if (p.anim !== this.wasAnim) { this.wasAnim = p.anim; const at = LOOK_AT[p.anim]; if (at !== undefined) this.turnTo(null, at, 4); }
     this.wasState = p.state; this.wasPose = pose; this.bodyYaw = p.yaw;
 
@@ -144,7 +151,7 @@ export class FirstPerson {
     if (g) {
       g.t += dt;
       const k = 1 - Math.exp(-dt * g.rate);
-      if (g.yaw !== null) rig.yaw += wrap(g.yaw - rig.yaw) * k;
+      if (g.yaw !== null) rig.yaw += wrap((g.yaw === 'ahead' ? p.yaw + Math.PI : g.yaw) - rig.yaw) * k;
       if (g.pitch !== null) rig.pitch += (g.pitch - rig.pitch) * k;
       if (g.t > 4 / g.rate + 0.4) this.guide = null;
     }
@@ -160,14 +167,14 @@ export class FirstPerson {
 
   /** A new state or pose: look the way it calls for. */
   private changed(pose: string): void {
-    const p = this.player, was = this.wasState, ahead = p.yaw + Math.PI;
+    const p = this.player, was = this.wasState, ahead = 'ahead';
     if (!was && !pose) return;
     if (p.state === 'pose') {
       if (this.ride === 'balloon' || this.ride === 'basket' || pose === 'idle' || pose === 'wave' || pose === 'dance' || pose === 'cheer') return;
       const known = pose in POSE_PITCH;
       if (was === 'pose' && !known) return;             // one movement of the same activity after another
       if (was === 'pose' && /^(fish|steer|chair)/.test(pose) && /^(fish|steer|chair)/.test(this.wasPose)) return;
-      this.turnTo(ahead, POSE_PITCH[pose] ?? null, 4.5);
+      this.turnTo(ahead, this.ride === 'boat' ? 0.3 : POSE_PITCH[pose] ?? null, 4.5);
     } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.28), 3.5);       // up the rock, not into it
     else if (p.state === 'tree') this.turnTo(ahead, Math.min(this.rig.pitch, -0.4), 4);
     else if (p.state === 'ride') this.turnTo(ahead, 0.1, 5);
@@ -196,20 +203,21 @@ export class FirstPerson {
     this.hands(dt);
   }
 
-  private at = new THREE.Vector3(); private by = new THREE.Vector3(1, 1, 1); private follow = 0;
+  private at = new THREE.Vector3(); private by = new THREE.Vector3(1, 1, 1); private follow = 0; private flat = 0;
   private gun = 0;
   /** Set by the game: the rope gun is in the hand and ready. */
   armed = false;
 
   private hands(dt: number): void {
     const p = this.player, c = p.character, rig = this.rig, m = HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
-    this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k;
+    this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
     if (moved < 1e-4 && this.gun < 0.01) return;
     const root = c.root;
     root.updateWorldMatrix(true, true);
-    root.getWorldQuaternion(BODY);
+    // flying, the body leans far forward: the hands are placed as if it did not
+    if (p.state === 'fly') BODY.setFromEuler(E.set(0, p.yaw, 0, 'YXZ')); else root.getWorldQuaternion(BODY);
     c.neck(EYE);
     // the look, from the body's point of view
     const side = clamp(wrap(rig.yaw + Math.PI - p.yaw), -0.9, 0.9), down = clamp(rig.pitch, -1.1, 1.1);
@@ -221,7 +229,9 @@ export class FirstPerson {
       for (const s of ['L', 'R'] as const) {
         c.hand(s, V).sub(EYE).applyQuaternion(INV).multiply(this.by).add(this.at).applyQuaternion(TURN).applyQuaternion(BODY).add(EYE);
         c.handAxes(s, STICK, KNUCKLES);
-        STICK.applyQuaternion(INV).applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.applyQuaternion(INV).applyQuaternion(TURN).applyQuaternion(BODY);
+        STICK.applyQuaternion(INV); KNUCKLES.applyQuaternion(INV);
+        if (this.flat > 0.01) { STICK.lerp(D.set(s === 'L' ? -1 : 1, 0.1, 0), this.flat).normalize(); KNUCKLES.lerp(D.set(s === 'L' ? 0.12 : -0.12, 0, 1), this.flat).normalize(); }
+        STICK.applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.applyQuaternion(TURN).applyQuaternion(BODY);
         c.reach(s, V, { stick: STICK, knuckles: KNUCKLES });
       }
     }
@@ -236,6 +246,7 @@ export class FirstPerson {
   /** Instead of the camera rig: put the camera at the eyes. After everything that carries the player has moved. */
   view(dt: number, time: number): void {
     const p = this.player, c = p.character, root = c.root, cam = this.camera, rig = this.rig;
+    if (this.carried && p.state === this.wasState) { rig.yaw += wrap(p.yaw - this.bodyYaw); this.bodyYaw = p.yaw; }       // within the same frame, or the dashboard shakes
     root.updateWorldMatrix(true, false);
     c.neck(H);
     // steps and small bumps are taken by the knees
@@ -259,8 +270,9 @@ export class FirstPerson {
 
     // ---- the eyes sit in front of the neck and turn about it
     V.set(0, c.eyes.x, -c.eyes.y).applyQuaternion(cam.quaternion);
-    { const bow = 0.085 * Math.max(0, Math.sin(rig.pitch)); V.x -= Math.sin(rig.yaw) * bow; V.z -= Math.cos(rig.yaw) * bow; }      // looking down, the neck bends forward, clear of the chest
+    { const bow = 0.11 * Math.max(0, Math.sin(rig.pitch)); V.x -= Math.sin(rig.yaw) * bow; V.z -= Math.cos(rig.yaw) * bow; }      // looking down, the neck bends forward, clear of the chest
     const eye = cam.position.copy(H).add(V);
+    if (p.anim === 'lie') eye.set(H.x - Math.sin(p.yaw) * 0.13, H.y + 0.25, H.z - Math.cos(p.yaw) * 0.13);       // on one's back the head lies beyond the neck, propped up enough to see over the chest
     if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
       const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.19;
       if (d > max) { eye.x = p.pos.x + dx * max / d; eye.z = p.pos.z + dz * max / d; }
@@ -276,7 +288,12 @@ export class FirstPerson {
       for (let i = 0; i < 6 && p.state === 'wall' && this.world.climbAt(eye.x - fx * (back - 0.1), eye.z - fz * (back - 0.1)) > eye.y - 0.1; i++) back += 0.08;
       this.back += (back - this.back) * (1 - Math.exp(-dt * (back > this.back ? 20 : 4)));
       eye.x -= fx * this.back; eye.z -= fz * this.back; eye.y += this.back * 0.35;
-    } else this.back *= Math.exp(-dt * 6);
+    } else {
+      // sat or stood back from a wheel or a rope, with both hands on it in the picture; not when looking down at oneself
+      const back = (AT_WHEEL[this.ride] ?? AT_WHEEL[p.anim] ?? 0) * (1 - smooth(rig.pitch, 0.3, 0.8));
+      this.back += (back - this.back) * (1 - Math.exp(-dt * 6));
+      if (this.back > 0.001) { V.set(0, 0, -this.back).applyQuaternion(root.getWorldQuaternion(Q)); eye.add(V); }
+    }
     if (p.state === 'swim' || p.towed) {
       // never half in the water: clear of it while swimming on top, right under it when diving
       const wl = this.world.waterAt(eye.x, eye.z, time, eye.y);

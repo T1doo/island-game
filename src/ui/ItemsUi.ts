@@ -23,7 +23,7 @@ export interface BagActions {
 export class ItemsUi {
   private bar: HTMLElement;
   private slots = new Map<ItemId, HTMLElement>();
-  private cross: HTMLElement; private crossLabel: HTMLElement;
+  private cross: HTMLElement; private dot: HTMLElement; private crossLabel: HTMLElement;
   private card: HTMLElement;
   private queue: { id: ItemId; n: number }[] = [];
   private cardTime = 0;
@@ -43,10 +43,11 @@ export class ItemsUi {
       this.bar.append(s);
     }
     this.cross = el('div', 'crosshair');
+    this.dot = el('div', 'eye-dot');
     this.crossLabel = el('div', 'crosshair-label');
     this.card = el('div', 'found');
     this.card.setAttribute('role', 'status');
-    hud.append(this.cross, this.crossLabel, this.bar, this.card);
+    hud.append(this.dot, this.cross, this.crossLabel, this.bar, this.card);
     for (const id of HOTBAR) if (inventory.known(id)) this.known.add(id);
     inventory.onChange(() => { this.sync(); this.renderBag(); });
     this.sync();
@@ -75,7 +76,8 @@ export class ItemsUi {
   found(id: ItemId, n: number): void { this.queue.push({ id, n }); }
   get busy(): boolean { return this.cardTime > 0 || this.queue.length > 0; }
 
-  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; visible: boolean }): void {
+  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; visible: boolean; dot: boolean }): void {
+    this.dot.classList.toggle('show', s.dot && s.visible && !s.crosshair);
     this.cross.classList.toggle('show', s.crosshair && s.visible);
     this.cross.classList.toggle('ok', s.ok);
     if (this.crossLabel.textContent !== s.label) this.crossLabel.textContent = s.label;

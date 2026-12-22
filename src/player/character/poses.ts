@@ -532,7 +532,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
       }
     };
     wheelSet('drive', 0.49, 0.44, 0.17, 0.5, [0.15, 0.55]);
-    wheelSet('helm', 0.38, 0.45, 0.18, 0.43, [0.05, 0.42]);
+    wheelSet('helm', 0.49, 0.44, 0.18, 0.43, [0.05, 0.42]);
     // helicopter: right hand on the stick between the knees, left hand on the lever beside the seat, feet on the pedals
     const sticks: Hands = { r: at(-0.035, 0.6, 0.25), l: at(0.29, 0.39, 0.04), gripL: 1, gripR: 1 };
     // standing at a ship's wheel (game/sail): its middle 1.1 m above the deck, the near rim 0.42 m ahead, hands on two of the

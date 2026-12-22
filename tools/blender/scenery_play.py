@@ -13,6 +13,7 @@ import numpy as np
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, SAND, awning, cabana, crate_of, fish, hull_sheet, out
 from scenery_market import build_market
+from scenery_props import build_props
 from skit import (BLUE, DARK, FLAME, IRON, PAINT_WHITE, RED, ROPE, STONE, TEAL, WARM, WHITE, WOOD, WOOD_DARK, WOOD_OLD, WOOD_PALE, YELLOW, cone,
                   lashing, lathe, no_veins, post, rope, sheet, shingle_roof, sphere, torus)
 
@@ -78,27 +79,6 @@ def rowboat(emit):
 
 
 # ------------------------------------------------------------------ swing
-def swing(emit):
-    """A-frame swing. Crossbar along X at y = 2.9; the seat model hangs from its origin (the bar) down to a board 2.35 m below."""
-    planks, solid = MB(), MB()
-    top = 2.9
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cylinder(planks, v3(sx * 1.25, -0.5, sz * 1.15), v3(sx * 1.05, top + 0.12, sz * -0.05), 0.07, 0.055, 7, DARK)
-        cylinder(planks, v3(sx * 1.19, 0.95, -0.74), v3(sx * 1.19, 0.95, 0.74), 0.04, 0.04, 6, DARK)
-        lashing(solid, v3(sx * 1.05, top - 0.02, 0), 0.085, ROPE, 0.2)
-    cylinder(planks, v3(-1.35, top, 0), v3(1.35, top, 0), 0.06, 0.06, 8, WARM)
-    out(emit, 'swingFrame', tri_planks=planks, solid=solid)
-    seat_p, seat_s = MB(), MB()
-    drop = 2.35
-    box(seat_p, v3(0, -drop, 0), (0.33, 0.02, 0.12), WARM, top_col=WHITE)
-    for sx in (-1, 1):
-        rope(seat_s, v3(sx * 0.3, 0, 0), v3(sx * 0.3, -drop, 0), 0.0, 0.014, 4, 5)
-        torus(seat_s, (sx * 0.3, -0.04, 0), 0.05, 0.016, ROPE, 8, 4, M=rot_z(math.pi / 2))
-        sphere(seat_s, v3(sx * 0.3, -drop - 0.035, 0), 0.028, shade(ROPE, 0.85), 5)
-    out(emit, 'swingSeat', tri_planks=seat_p, solid=seat_s)
-
-
 # ------------------------------------------------------------------ bell
 def bell(emit):
     """The bronze bell (`bellBody`, origin on the beam of the bell house in scenery_market.py, hung at x = -0.45) and its
@@ -446,130 +426,8 @@ def boardwalk(emit):
     out(emit, 'boardwalk', tri_planks=planks)
 
 
-def picnic_table(emit):
-    """Trestle table with a bench on each long side (benches at z = ±0.78, seat height 0.45). A basket and plates on top."""
-    planks, solid, cloth = MB(), MB(), MB()
-    for k in range(5):
-        box(planks, v3(0, 0.76, -0.36 + k * 0.18), (1.0, 0.022, 0.085), shade(WARM, 0.9 + 0.04 * (k % 2)), top_col=shade(WHITE, 0.92 + 0.04 * (k % 2)))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cylinder(planks, v3(sx * 0.75, 0.74, sz * 0.2), v3(sx * 0.75, -0.2, sz * 0.62), 0.04, 0.04, 5, DARK)
-        box(planks, v3(sx * 0.75, 0.42, 0), (0.035, 0.035, 0.95), DARK)
-        box(planks, v3(sx * 0.75, 0.72, 0), (0.035, 0.03, 0.42), DARK)
-    for sz in (-1, 1):
-        for k in range(2):
-            box(planks, v3(0, 0.45, sz * (0.72 + k * 0.14)), (1.0, 0.02, 0.065), WARM, top_col=WHITE)
-    # red check cloth runner, picnic basket, plates and fruit
-    sheet(cloth, lambda u, v: v3(-0.5 + 1.0 * u, 0.785, -0.5 + 1.0 * v) if 0.08 < v < 0.92 else v3(-0.5 + 1.0 * u, 0.785 - 0.14 * (1 if v <= 0.08 else 1), math.copysign(0.47, v - 0.5)), 8, 10,
-          lambda u, v: RED if (int(u * 8) + int(v * 10)) % 2 == 0 else PAINT_WHITE, flat=True, flip=True)
-    lathe(solid, [(0.17, 0.79), (0.2, 0.93)], 4, hexc('#b08a52'), at=(-0.55, 0, 0.0), cols=[hexc('#8f6f40'), hexc('#b08a52')], M=rot_y(math.pi / 4))
-    cylinder(solid, v3(-0.55, 0.93, -0.13), v3(-0.55, 1.08, 0.0), 0.012, 0.012, 4, hexc('#8f6f40'))
-    cylinder(solid, v3(-0.55, 1.08, 0.0), v3(-0.55, 0.93, 0.13), 0.012, 0.012, 4, hexc('#8f6f40'))
-    for (x, z) in ((0.2, 0.22), (0.55, -0.2)):
-        lathe(solid, [(0.0, 0.79), (0.12, 0.795), (0.14, 0.81)], 10, PAINT_WHITE, at=(x, 0, z))
-    for k, c in enumerate((hexc('#f28c28'), hexc('#d93a3a'), hexc('#e8c23a'))):
-        sphere(solid, v3(0.16 + k * 0.05, 0.84, 0.2 + (k % 2) * 0.05), 0.045, c, 6)
-    out(emit, 'picnicTable', tri_planks=planks, solid=solid, canvas=cloth)
-
-
-def bench(emit):
-    """Slatted bench with a back, 1.7 m wide, facing +Z. Seat at y = 0.46."""
-    planks, solid = MB(), MB()
-    for k in range(4):
-        box(planks, v3(0, 0.45, -0.17 + k * 0.115), (0.85, 0.018, 0.05), WARM, top_col=WHITE)
-    for k in range(3):
-        box(planks, v3(0, 0.66 + k * 0.14, -0.27 - k * 0.035), (0.85, 0.055, 0.016), shade(WHITE, 0.95), M=rot_x(-0.25))
-    for sx in (-1, 1):
-        box(solid, v3(sx * 0.72, 0.21, 0.0), (0.03, 0.23, 0.22), IRON)
-        box(solid, v3(sx * 0.72, 0.72, -0.3), (0.03, 0.3, 0.03), IRON, M=rot_x(-0.25))
-        box(solid, v3(sx * 0.72, 0.62, -0.02), (0.035, 0.02, 0.24), IRON)
-    out(emit, 'bench', tri_planks=planks, solid=solid)
-
-
-def goods(emit):
-    """Clutter for markets and quays: `crateStack`, `basketSet`, `sackPile`, `potSet`, `flowerPlanter`, `barrelTable`."""
-    rng = random.Random(21)
-    planks, solid = MB(), MB()
-
-    def crate(c, s, yaw, lid=True):
-        M = rot_y(yaw)
-        c = np.array(c)
-        box(planks, c, (s, s, s), shade(WARM, rng.uniform(0.82, 1.0)), M=M, top_col=shade(WHITE, 0.9) if lid else shade(WARM, 0.5))
-        for sy in (-1, 1):
-            for sz in (-1, 1):
-                box(planks, c + M @ v3(0, sy * s * 0.78, sz * (s + 0.012)), (s + 0.01, s * 0.14, 0.012), DARK, M=M)
-                box(planks, c + M @ v3(sz * (s + 0.012), sy * s * 0.78, 0), (0.012, s * 0.14, s + 0.01), DARK, M=M)
-    crate((-0.35, 0.3, 0), 0.3, 0.1); crate((0.4, 0.26, 0.1), 0.26, -0.25); crate((-0.25, 0.83, 0.02), 0.23, 0.4); crate((0.95, 0.2, -0.3), 0.2, 0.7, lid=False)
-    for k in range(4):
-        sphere(solid, v3(0.9 + 0.1 * (k % 2), 0.4, -0.36 + 0.09 * (k // 2)), 0.075, [hexc('#f28c28'), hexc('#e8c23a')][k % 2], 6)
-    rope(solid, v3(-0.6, 0.62, 0.32), v3(0.6, 0.55, 0.38), 0.12, 0.012, 5, 4)
-    out(emit, 'crateStack', tri_planks=planks, solid=solid)
-
-    solid, bamboo = MB(), MB()
-    for (x, z, r, h, cols) in ((-0.45, 0.0, 0.3, 0.3, [hexc('#f28c28'), hexc('#f5a33a')]), (0.3, 0.2, 0.26, 0.24, [hexc('#d93a3a'), hexc('#b83232')]), (0.2, -0.45, 0.28, 0.34, [hexc('#7fb53a'), hexc('#e8c23a')])):
-        lathe(bamboo, [(r * 0.7, 0.0), (r, h * 0.7), (r * 0.96, h)], 11, WHITE, at=(x, 0, z), cols=[shade(WHITE, 0.7), WHITE, shade(WHITE, 0.92)])
-        lathe(bamboo, [(r * 0.93, h), (r * 0.6, h * 0.4), (0.0, h * 0.4)], 11, shade(WHITE, 0.55), at=(x, 0, z))
-        torus(bamboo, (x, h, z), r * 0.98, 0.02, shade(WHITE, 0.85), 11, 4)
-        for k in range(9):
-            a, d = rng.uniform(0, math.tau), r * 0.62 * math.sqrt(rng.random())
-            sphere(solid, v3(x + math.cos(a) * d, h * 0.62 + rng.uniform(0.0, 0.1) * (1 - d / r), z + math.sin(a) * d), 0.075, shade(rng.choice(cols), rng.uniform(0.9, 1.08)), 6)
-    out(emit, 'basketSet', solid=solid, tri_bamboo=bamboo)
-
-    solid = MB()
-    for (x, y, z, yaw, tilt) in ((-0.3, 0.16, 0, 0.2, 0), (0.35, 0.16, 0.1, -0.3, 0), (0.0, 0.45, 0.05, 1.4, 0.1), (0.75, 0.3, -0.25, 0.4, 1.0)):
-        M = rot_y(yaw) @ rot_z(tilt)
-        c = shade(hexc('#c9b68c'), rng.uniform(0.9, 1.05))
-        pts = [v3(x, y, z) + M @ v3(t, 0, 0) for t in (-0.36, -0.3, -0.1, 0.12, 0.3, 0.36, 0.42)]
-        tube(solid, pts, [0.05, 0.17, 0.2, 0.2, 0.16, 0.055, 0.08], 8, [shade(c, 0.85), c, c, c, c, shade(c, 0.8), c], [(0, 0)] * 7, squash=[(0.85, 1)] * 7, start_normal=UP)
-        torus(solid, pts[5], 0.058, 0.012, ROPE, 7, 3, M=M @ rot_z(math.pi / 2))
-    out(emit, 'sackPile', solid=solid)
-
-    solid = MB()
-    for (x, z, s, col) in ((-0.35, 0.0, 1.0, hexc('#b5653c')), (0.3, 0.15, 0.72, hexc('#c97a4a')), (0.15, -0.4, 0.55, hexc('#a85a36'))):
-        prof = [(0.14, 0.0), (0.3, 0.2), (0.33, 0.42), (0.24, 0.66), (0.15, 0.74), (0.19, 0.82), (0.16, 0.82), (0.12, 0.7)]
-        lathe(solid, [(r * s, y * s) for r, y in prof], 12, col, at=(x, 0, z), cols=[shade(col, 0.7), shade(col, 0.9), col, shade(col, 1.06), shade(col, 0.95), col, shade(col, 0.6), shade(col, 0.35)])
-        torus(solid, (x, 0.5 * s, z), 0.325 * s, 0.012 * s, PAINT_WHITE, 12, 3)
-    out(emit, 'potSet', solid=solid)
-
-    planks, solid, leaf = MB(), MB(), MB()
-    box(planks, v3(0, 0.22, 0), (0.8, 0.2, 0.24), WARM, top_col=hexc('#4a3a2a'))
-    for sx in (-1, 1):
-        box(planks, v3(sx * 0.7, 0.05, 0), (0.05, 0.08, 0.26), DARK)
-    cols = [hexc('#ff5f7e'), hexc('#ffb23e'), hexc('#ff7fa8'), hexc('#f4efe4'), hexc('#e8483a')]
-    for i in range(9):
-        x, z = -0.68 + i * 0.17, 0.1 * math.sin(i * 2.1)
-        hgt = 0.62 + 0.18 * rng.random()
-        cylinder(solid, v3(x, 0.4, z), v3(x + 0.03 * math.sin(i), hgt, z), 0.01, 0.008, 4, hexc('#4f8a3a'))
-        c = cols[i % len(cols)]
-        for k in range(5):
-            a = k * math.tau / 5 + i
-            cone(solid, v3(x + 0.03 * math.sin(i), hgt, z), v3(x + 0.03 * math.sin(i) + math.cos(a) * 0.1, hgt + 0.05, z + math.sin(a) * 0.1), 0.045, 4, c, shade(c, 1.15))
-        sphere(solid, v3(x + 0.03 * math.sin(i), hgt + 0.02, z), 0.025, YELLOW, 5)
-        for k in range(3):
-            a = k * 2.1 + i * 0.7
-            tip = v3(x + math.cos(a) * 0.2, 0.42 + 0.12 * rng.random(), z + math.sin(a) * 0.2)
-            nrm = UP
-            ids = [leaf.add(v3(x, 0.42, z), nrm, hexc('#3f7a34'), (-1, 0)), leaf.add(v3(x, 0.42, z) + rot_y(0.5) @ (tip - v3(x, 0.42, z)) * 0.6, nrm, hexc('#58a044'), (-1, 0), (0.1, i)),
-                   leaf.add(tip + UP * 0.06, nrm, hexc('#6fb552'), (-1, 0), (0.2, i)), leaf.add(v3(x, 0.42, z) + rot_y(-0.5) @ (tip - v3(x, 0.42, z)) * 0.6, nrm, hexc('#58a044'), (-1, 0), (0.1, i))]
-            leaf.quad(*ids)
-    out(emit, 'flowerPlanter', tri_planks=planks, solid=solid, canvas=leaf)
-
-    planks, solid = MB(), MB()
-    lathe(planks, [(0.3, 0.0), (0.37, 0.3), (0.38, 0.5), (0.31, 0.85), (0.0, 0.85)], 12, WARM, cols=[shade(WARM, 0.7), WARM, WARM, shade(WARM, 0.9), WHITE])
-    for y in (0.12, 0.72):
-        torus(solid, (0, y, 0), 0.335, 0.014, IRON, 12, 3)
-    lathe(solid, [(0.045, 0.85), (0.05, 0.87), (0.05, 1.02), (0.018, 1.09), (0.018, 1.16)], 7, hexc('#58b368'), at=(0.1, 0, 0.05), cap=True)
-    for k in range(2):
-        lathe(solid, [(0.03, 0.85), (0.045, 0.97), (0.04, 0.97)], 7, hexc('#e9dcc0'), at=(-0.12 + k * 0.05, 0, -0.08 + k * 0.2))
-    for k in range(2):
-        a = k * math.pi + 0.4
-        lathe(planks, [(0.17, -0.2), (0.18, 0.44), (0.15, 0.47), (0.0, 0.47)], 9, WARM, at=(math.cos(a) * 0.85, 0, math.sin(a) * 0.85), cols=[DARK, shade(WARM, 0.9), WHITE, WHITE])
-    out(emit, 'barrelTable', tri_planks=planks, solid=solid)
-
-
 def build_play(emit):
     rowboat(emit)
-    swing(emit)
     bell(emit)
     drums(emit)
     tackle(emit)
@@ -581,7 +439,5 @@ def build_play(emit):
     bunting(emit)
     lamp_post(emit)
     boardwalk(emit)
-    picnic_table(emit)
-    bench(emit)
-    goods(emit)
     build_market(emit)
+    build_props(emit)

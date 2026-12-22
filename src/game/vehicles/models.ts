@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { dressVehicle, type VehicleMaterials } from './materials';
+import { buildDecals } from './decals';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { dressVehicle, farMesh, type VehicleMaterials } from './materials';
 import { SPECS } from './specs.gen';
 
 export type VehicleKind = 'car' | 'heli' | 'boat';
@@ -9,6 +11,9 @@ export type VehicleKind = 'car' | 'heli' | 'boat';
 export interface VehicleModel {
   kind: VehicleKind;
   root: THREE.Group;
+  /** the full model, and one light mesh that takes its place far away (see `setFar`) */
+  near: THREE.Group;
+  far: THREE.Mesh;
   mats: VehicleMaterials;
   /** car: front left, front right, rear left, rear right; each `spin` turns about X inside its `mount` (steering, suspension) */
   wheels: { mount: THREE.Group; spin: THREE.Object3D; rest: THREE.Vector3 }[];
@@ -24,21 +29,22 @@ export interface VehicleModel {
 let pack: Promise<THREE.Group> | null = null;
 /** The vehicle models (public/models/vehicles.glb), loaded once on first use. */
 export function loadVehiclePack(): Promise<THREE.Group> {
-  return pack ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/vehicles.glb`).then((g) => g.scene);
+  return pack ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}models/vehicles.glb`).then((g) => g.scene);
 }
 
 const STEER_AXIS = new THREE.Vector3();
 
-export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE.ColorRepresentation, paint2?: THREE.ColorRepresentation): VehicleModel {
-  const root = new THREE.Group();
+export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE.ColorRepresentation, paint2?: THREE.ColorRepresentation, variant = 0): VehicleModel {
+  const root = new THREE.Group(), near = new THREE.Group();
   root.name = kind;
+  root.add(near);
   const take = (name: string): THREE.Object3D => {
     const src = pack.getObjectByName(name);
     if (!src) throw new Error(`vehicles.glb has no node ${name}`);
     return src.clone(true);
   };
-  const m: VehicleModel = { kind, root, mats: { all: new Map(), lamps: [] }, wheels: [], steer: null, rotor: null, tailRotor: null, disc: null, motors: [], props: [] };
-  root.add(take(`${kind}_body`));
+  const m: VehicleModel = { kind, root, near, far: null as unknown as THREE.Mesh, mats: { all: new Map(), lamps: [] }, wheels: [], steer: null, rotor: null, tailRotor: null, disc: null, motors: [], props: [] };
+  near.add(take(`${kind}_body`));
   if (kind === 'car') {
     const spec = SPECS.car;
     spec.wheels.forEach(([x, y, z]) => {
@@ -47,11 +53,11 @@ export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE
       spin.position.set(0, 0, 0);
       const side = new THREE.Group();          // the model's outer face is +X: turn it round for the right-hand side
       if (x < 0) side.rotation.y = Math.PI;
-      side.add(spin); mount.add(side); root.add(mount);
+      side.add(spin); mount.add(side); near.add(mount);
       m.wheels.push({ mount, spin, rest: mount.position.clone() });
     });
     m.steer = take('car_steer');
-    root.add(m.steer);
+    near.add(m.steer);
   } else if (kind === 'heli') {
     m.rotor = take('heli_rotor'); m.tailRotor = take('heli_tail');
     root.add(m.rotor, m.tailRotor);
@@ -60,15 +66,24 @@ export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE
       const motor = take(`boat_motor_${s}`), prop = take(`boat_prop_${s}`);
       // the propeller hangs on its motor so it turns with it
       prop.position.sub(motor.position);
-      motor.add(prop); root.add(motor);
+      motor.add(prop); near.add(motor);
       m.motors.push(motor); m.props.push(prop);
     }
     m.steer = take('boat_steer');
-    root.add(m.steer);
+    near.add(m.steer);
   }
-  m.mats = dressVehicle(root, paint, paint2);
+  m.mats = dressVehicle(root, kind === 'car', paint, paint2);
+  const signs = buildDecals(kind, variant);
+  for (const { on, mesh } of signs.meshes) (on ? root.getObjectByName(on)! : near).add(mesh);
+  m.mats.lamps.push(...signs.lamps);
+  m.far = farMesh(take(`${kind}_far`), m.mats);
+  m.far.visible = false;
+  root.add(m.far);
   return m;
 }
+
+/** Show the light mesh instead of the full model. */
+export function setFar(m: VehicleModel, far: boolean): void { m.near.visible = !far; m.far.visible = far; }
 
 /** Turn the steering wheel to `angle` radians about its column. */
 export function turnSteering(m: VehicleModel, angle: number): void {

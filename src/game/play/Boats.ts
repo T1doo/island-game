@@ -14,7 +14,9 @@ interface Boat {
 /** Keel to waterline, and the least water the boat floats in. */
 const DRAUGHT = 0.17, MIN_DEPTH = 0.42;
 const SEAT_Y = 0.39, SEAT_Z = -0.15;
-const E = new THREE.Euler();
+/** Where the fists close round an oar, along its shaft from the rowlock. */
+const GRIP = -0.58;
+const E = new THREE.Euler(), AT = new THREE.Vector3(), SHAFT = new THREE.Vector3(), OUT = new THREE.Vector3(), BEND = new THREE.Vector3();
 
 /**
  * Rowing boats moored in the shallows. Wade (or swim) up to one and E climbs aboard: W rows forward, S backs water,
@@ -153,6 +155,7 @@ export class Boats implements Toy {
         // chair pose: feet at the origin, hips behind and above it (see Player.sitOn)
         const h = pl.character.height, lz = SEAT_Z + 0.2 * h;
         seat(pl, b.x + fx * lz, b.y + SEAT_Y - 0.285 * h - b.pitch * lz, b.z + fz * lz, b.yaw, b.pitch, b.roll);
+        this.row(b);
       } else {
         // left far from its mooring with nobody near: it drifts home
         const far = Math.hypot(b.x - b.home.x, b.z - b.home.z) > 12 && Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z) > 220;
@@ -162,6 +165,17 @@ export class Boats implements Toy {
     }
   }
   private tmp = new THREE.Vector3();
+
+  /** Both fists round the handles of the oars, wherever the stroke has them. */
+  private row(b: Boat): void {
+    b.mesh.updateWorldMatrix(true, true);
+    b.oars.forEach((o, i) => {
+      const side = i === 0 ? 1 : -1;
+      o.localToWorld(AT.set(GRIP, 0.01, 0));
+      SHAFT.set(-1, 0, 0).transformDirection(o.matrixWorld);
+      this.ctx.player.character.reach(i === 0 ? 'L' : 'R', AT, { stick: SHAFT, knuckles: OUT.set(0, -0.35, 1).transformDirection(b.mesh.matrixWorld), bend: BEND.set(side * 0.8, -0.7, -0.5).transformDirection(b.mesh.matrixWorld) });
+    });
+  }
 
   /** Enough water under the middle, bow and stern. */
   private floats(x: number, z: number, yaw: number, time: number): boolean {

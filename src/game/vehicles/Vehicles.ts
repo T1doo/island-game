@@ -11,7 +11,7 @@ import type { World } from '../../world/World';
 import type { Interact } from '../Interact';
 import type { Canopy } from './canopy';
 import { Puffs, rotorDisc, Wake } from './fx';
-import { buildVehicle, loadVehiclePack, turnSteering, type VehicleKind, type VehicleModel } from './models';
+import { buildVehicle, loadVehiclePack, setFar, turnSteering, type VehicleKind, type VehicleModel } from './models';
 import { BoatSim, CarSim, HeliSim, type Controls, type Sim } from './sim';
 import { EngineVoice, VehicleSounds } from './sound';
 import { SPECS } from './specs.gen';
@@ -33,6 +33,8 @@ export const SPOTS: Spot[] = [
 ];
 
 const PAD_R = 5.6;
+/** from here on the light meshes are shown (metres, at the ordinary field of view) */
+const FAR = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 26 : 45;
 const WORD: Record<VehicleKind, { drive: string; leave: string }> = {
   car: { drive: '开越野车', leave: '下车' }, heli: { drive: '开直升机', leave: '下飞机' }, boat: { drive: '开快艇', leave: '下船' },
 };
@@ -113,7 +115,7 @@ export class Vehicles {
     }
     this.ready = loadVehiclePack().then((pack) => {
       for (const v of this.list) {
-        const m = v.model = buildVehicle(v.kind, pack, v.spot.paint, v.spot.paint2);
+        const m = v.model = buildVehicle(v.kind, pack, v.spot.paint, v.spot.paint2, /2$/.test(v.spot.id) ? 1 : 0);
         m.root.rotation.order = 'YXZ';
         if (v.kind === 'heli') {
           m.disc = rotorDisc(SPECS.heli.rotorRadius, 0.35);
@@ -142,6 +144,9 @@ export class Vehicles {
   }
 
   /** Tell the helicopters where the tree tops are. */
+  /** Ships the speedboats must not go through. */
+  setShips(offShip: (p: THREE.Vector3, r: number) => boolean): void { for (const v of this.list) if (v.kind === 'boat') (v.sim as BoatSim).offShip = offShip; }
+
   setCanopy(canopy: Canopy): void { for (const v of this.list) if (v.sim instanceof HeliSim) v.sim.canopy = canopy; }
 
   // ------------------------------------------------------------------------------------------ landing pads
@@ -381,6 +386,8 @@ export class Vehicles {
         if (mine && s.stuck && time - this.said > 4) { this.said = time; this.onNotice(s.stuck); }
       }
       m.root.visible = dist < (v.kind === 'heli' ? 900 : 520);
+      const seen = dist * Math.tan(camera.fov * 0.00873) / 0.466;           // a telescope brings it nearer
+      setFar(m, !mine && seen > (m.far.visible ? FAR - 4 : FAR));      // a little slack, so it does not flicker at the border
       if (v.lights && !mine && !v.lightsSet && !night) v.lights = false;
       this.lamps(v, mine);
       this.effects(v, dt, time, dist);
@@ -412,7 +419,7 @@ export class Vehicles {
         const want = s.yaw + Math.PI, d = Math.atan2(Math.sin(want - rig.yaw), Math.cos(want - rig.yaw));
         rig.yaw += d * (1 - Math.exp(-dt * (this.swing ? 5 : 2.4)));
         if (this.swing && Math.abs(d) < 0.05) this.swing = false;
-        const pitch = r.kind === 'heli' ? 0.3 : 0.2;
+        const pitch = rig.inside ? 0.06 : r.kind === 'heli' ? 0.3 : 0.2;
         if (moving) rig.pitch += (pitch - rig.pitch) * (1 - Math.exp(-dt * 0.5));
       }
       kick = THREE.MathUtils.smoothstep(s.speed, 14, 38) * 9;
@@ -516,16 +523,16 @@ export class Vehicles {
     } else if (v.kind === 'boat') {
       const boat = s as BoatSim, sp = Math.abs(boat.forward);
       if (sp < 3.5) return;
-      v.owed += Math.min(70, sp * 2.8) * dt;
+      v.owed += Math.min(150, sp * 7) * dt;
       while (v.owed >= 1) {
         v.owed--;
         if (rnd() < 0.6) {      // thrown out from under the bow on both sides
           const side = rnd() < 0.5 ? 1 : -1, along = 0.6 + rnd() * 1.6;
           puffs.emit(s.x + fx * along + lx * side * 0.95, s.y + 0.15, s.z + fz * along + lz * side * 0.95,
-            s.vx * 0.55 + lx * side * (2.5 + rnd() * 3), 1.6 + rnd() * 2.4, s.vz * 0.55 + lz * side * (2.5 + rnd() * 3), 0.4, 1.6, 0.75, 0.92, 0.97, 1, 0.42, 1.0, 8);
+            s.vx * 0.55 + lx * side * (2.5 + rnd() * 3), 1.6 + rnd() * 2.4, s.vz * 0.55 + lz * side * (2.5 + rnd() * 3), 0.3 + rnd() * 0.25, 1.5, 0.65 + rnd() * 0.25, 0.92, 0.97, 1, 0.6, 1.0, 8);
         } else {                // the propellers' plume
           puffs.emit(s.x - fx * 3.7 + lx * (rnd() - 0.5), s.y + 0.1, s.z - fz * 3.7 + lz * (rnd() - 0.5),
-            s.vx * 0.2, 1.5 + rnd() * 2.2 * boat.power, s.vz * 0.2, 0.6, 2.1, 0.9, 0.95, 0.98, 1, 0.38, 1.2, 6);
+            s.vx * 0.2, 1.5 + rnd() * 2.2 * boat.power, s.vz * 0.2, 0.45 + rnd() * 0.3, 1.9, 0.75 + rnd() * 0.3, 0.95, 0.98, 1, 0.5, 1.2, 6);
         }
       }
     } else {

@@ -4,6 +4,9 @@ export interface SettingsData {
   sensitivity: number;      // mouse look multiplier
   invertY: boolean;
   fov: number;              // degrees
+  view: 'third' | 'first';  // behind the character, or through their eyes
+  fovFirst: number;         // degrees, through their eyes
+  headMotion: boolean;      // through their eyes: the picture moves with the steps
   quality: Quality;
   dayMinutes: number;       // real minutes per in-game day; 0 = time stands still
   autoClimb: boolean;       // grab steep slopes automatically instead of sliding
@@ -13,7 +16,7 @@ export interface SettingsData {
 
 const KEY = 'island.settings.v1';
 const DEFAULTS: SettingsData = {
-  sensitivity: 1, invertY: false, fov: 55, quality: 'auto', dayMinutes: 20, autoClimb: true, showHelp: true, showFps: false,
+  sensitivity: 1, invertY: false, fov: 55, view: 'third', fovFirst: 68, headMotion: true, quality: 'auto', dayMinutes: 20, autoClimb: true, showHelp: true, showFps: false,
 };
 
 /** Player preferences, kept in localStorage. Listeners run after every change. */
