@@ -389,7 +389,7 @@ export class Game {
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
     this.emotes = new Emotes({
-      player: this.player, dance: () => this.interact.dance(),
+      player: this.player, dance: (clip) => this.interact.dance(clip),
       neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
       toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
     });
