@@ -1413,6 +1413,7 @@ export class Game {
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
+    if (this.play.maze.tea.close) this.rig.boom = 2.5 / this.rig.dist;
     if (this.play.door.close) this.rig.boom = 1.5 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.baths.update(dt, this.player.frozen ? null : hands);

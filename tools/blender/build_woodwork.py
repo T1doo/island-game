@@ -42,6 +42,9 @@ build_wood_lake(emit)
 from wood_tiny import build_tiny  # noqa: E402
 
 build_tiny(emit)
+from wood_pandas import build_pandas  # noqa: E402
+
+build_pandas(emit)
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'woodwork.glb')
 export_glb(path, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(path) // 1024, 'KB')
