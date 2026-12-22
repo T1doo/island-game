@@ -10,8 +10,10 @@ import * as THREE from 'three';
 const EXACT = /\/(noise|foam|water_n|caustics)\.png|_(lamp|sky)\.webp|\/data\//;
 /** Read with the uv of the models as glTF writes them: never turned over on the way in, neither here nor by the graphics card. */
 export const AS_STORED = /(^|\/)(blossom|leaves2|art)\./;
+/** Unevenness of walls, floors and fabrics in the houses, some thirty pictures: small on a phone, where nobody sees it. */
+const FINE = /(^|\/)mat\/\w+_n\.webp/;
 /** Pictures up to this size stay as they are. */
-const SMALL = 512;
+const SMALL = 512, SMALL_FINE = 256;
 
 export const onPhone = (): boolean => document.documentElement.classList.contains('mobile');
 
@@ -20,7 +22,7 @@ const PLAIN: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversi
 
 /** Half of a picture, or the picture itself when it is small, or when the browser cannot do it. */
 export async function halved(im: Picture, url: string, flip = false): Promise<Picture> {
-  if (!onPhone() || Math.max(im.width, im.height) <= SMALL || EXACT.test(url)) return im;
+  if (!onPhone() || Math.max(im.width, im.height) <= (FINE.test(url) ? SMALL_FINE : SMALL) || EXACT.test(url)) return im;
   try {
     const half = await createImageBitmap(im, { ...PLAIN, resizeWidth: im.width >> 1, resizeHeight: im.height >> 1, imageOrientation: flip ? 'flipY' : 'none' });
     if ('close' in im) im.close();

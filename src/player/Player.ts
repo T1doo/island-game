@@ -434,7 +434,7 @@ export class Player {
       const t = this.towed, c = this.character;
       p.set(t.x, t.y, t.z); this.vel.set(t.vx, 0, t.vz); this.speed = Math.hypot(t.vx, t.vz); this.yaw = t.yaw;
       // the head is a body's length ahead of the feet: it is under water when that end is
-      this.dive = Math.max(0, w.waterAt(p.x, p.z, time) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
+      this.dive = Math.max(0, w.waterAt(p.x, p.z, time, t.y, false) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
       this.tiltX = Math.PI / 2 - t.pitch; this.tiltZ = 0; this.lean = 0; this.offset = 0; this.anim = 'glide';
       c.slopeFwd = 0; c.slopeSide = 0;
       c.root.position.copy(p); c.root.rotation.set(this.tiltX, t.yaw, 0);
@@ -659,6 +659,8 @@ export class Player {
       if (wall0 && !steep && !onRock && w.blocked(p.x, p.z, RADIUS, p.y)) { onRock = true; this.rockHold = 0.3; }
       const canGrab = (this.autoClimb || this.grabbed) && this.noGrab <= 0;
       if (this.state === 'ground' && this.pushTime > 0.22 && canGrab) { onRock = true; this.rockHold = 0.6; this.pushTime = 0; }
+      // out of the water on to a rock that stands in it
+      if (this.state === 'swim' && this.dive < 0.3 && this.pushTime > 0.3 && canGrab) { this.state = 'wall'; onRock = true; this.rockHold = 0.6; this.pushTime = 0; this.dive = 0; this.diveVel = 0; p.y = Math.max(p.y, water - 0.9); }
       if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
       if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
       // too steep to stand on: down one slides, unless something at the foot of the slope holds one there
@@ -731,7 +733,7 @@ export class Player {
       const b = this.balk, made = (p.x - b.x) * this.move.x + (p.z - b.z) * this.move.z;
       if (!moving || this.held || made > 0.04 + 0.35 * maxSpeed * b.t || Math.abs(p.y - b.y) > 0.3 + 0.35 * maxSpeed * b.t || Math.hypot(p.x - b.x, p.z - b.z) > 0.45) { b.x = p.x; b.y = p.y; b.z = p.z; b.t = 0; } else b.t += dt;
       this.rockSeen = rockTop > -Infinity ? 0 : this.rockSeen + dt;
-      if (!climbing) this.pushTime = this.state === 'ground' && b.t > 0 && this.rockSeen < 0.1 ? this.pushTime + dt : Math.max(0, this.pushTime - dt);
+      if (!climbing) this.pushTime = (this.state === 'ground' || this.state === 'swim') && b.t > 0 && this.rockSeen < 0.1 ? this.pushTime + dt : Math.max(0, this.pushTime - dt);
       // a wall somebody built, or the rock of the cave: walking on into it, jumping at it or swimming up to it takes hold
       this.wallTime = this.rockSeen < 0.1 ? 0 : b.t;
       if (slide) this.wedge.t += dt;
@@ -753,7 +755,7 @@ export class Player {
 
       // ---- vertical
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
-      const water2 = w.waterAt(p.x, p.z, time, this.state === 'swim' ? undefined : p.y);
+      const water2 = w.waterAt(p.x, p.z, time, p.y, this.state !== 'swim');
       if (this.state === 'swim') {
         // Diving. At the surface the dive key takes the swimmer under; once under, they stay at their depth:
         // the dive key goes down, the jump key up, and swimming forwards follows the camera up or down.
@@ -822,9 +824,12 @@ export class Player {
         p.y += this.vel.y * dt;
         this.bump(this.vel.y * dt);
         this.airTime += dt;
+        // jumping on into a slope steeper than the jump: land on it at once instead of going through the ground until the way down
+        const into = this.vel.y > 0 && w.terrainAt(p.x, p.z) - p.y > 0.25;
+        if (into) this.vel.y = 0;
         if (p.y <= ground && this.vel.y <= 0) {
           const hard = this.vel.y < -11.5 && !this.gliding;          // from about three metres up: out of it over the shoulder, if there is somewhere to go
-          const up = this.gliding ? 0 : this.springy?.(-this.vel.y) ?? 0;
+          const up = this.gliding || into ? 0 : this.springy?.(-this.vel.y) ?? 0;
           p.y = ground; this.vel.y = up;
           if (up > 0) this.airTime = 0; else this.state = 'ground';
           if (!up && hard && moving && !steep && water - p.y < 0.4) { const yaw = Math.atan2(this.move.x, this.move.z); this.startDash('roll', ROLL.length, yaw, ROLL.speed); }

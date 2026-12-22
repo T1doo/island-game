@@ -6,6 +6,7 @@ import type { Offer } from '../Interact';
 import { mulberry, type PlayCtx, type Toy } from './kit';
 import { Raft } from './Raft';
 import { Walkup } from './walkup';
+import { LAKE_SLIDE } from '../../world/slides';
 import { WaterSlide } from './WaterSlide';
 
 /** What grows in the water; `r` is the reach of the leaf, for keeping apart and for being pushed. */
@@ -252,7 +253,7 @@ export class Lake implements Toy {
   private toys: Toy[];
 
   constructor(ctx: PlayCtx) {
-    this.raft = new Raft(ctx, RAFT); this.slide = new WaterSlide(ctx); this.lotus = new LotusField(ctx, this.raft);
+    this.raft = new Raft(ctx, RAFT); this.slide = new WaterSlide(ctx, LAKE_SLIDE); this.lotus = new LotusField(ctx, this.raft);
     this.toys = [this.raft, this.slide, this.lotus];
   }
 

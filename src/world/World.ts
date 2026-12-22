@@ -4,6 +4,7 @@ import type { GameAssets, WorldMeta } from '../core/Assets';
 import { fillHull, hullAhead, hullColumn, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
+import type { FineGround } from './isles/ground';
 import { seaHeight } from './waves';
 
 interface SolidInst { shape: SolidShape; x: number; y: number; z: number; cos: number; sin: number; inv: number; sy: number }
@@ -29,7 +30,7 @@ export interface Block {
 }
 
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
-export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number; /** the shape of the shore, where it is no rectangle */ within?: (x: number, z: number) => boolean }
+export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number; /** height of its floor: what is further down (the sea under a roof with a tub on it) is not in it */ bottom?: number; /** the shape of the shore, where it is no rectangle */ within?: (x: number, z: number) => boolean }
 
 /** A hull in the world; `camera`: the camera boom stays out of it. */
 export type PlacedHull = HullInst & { name: string; camera: boolean; /** boards laid along a smooth walkway: see addTimber */ boards?: boolean };
@@ -55,6 +56,8 @@ export interface Deck {
   ux: number; uz: number; len: number; minX: number; maxX: number; minZ: number; maxZ: number;
   /** masonry: solid down to the ground, not a slab with air under it */
   solid?: boolean;
+  /** boards, not stone: what a footstep on it sounds like */
+  wood?: boolean;
 }
 const DECK_LAP = 0.4;
 
@@ -105,6 +108,8 @@ export class World {
   readonly half: number;
   readonly cell: number;
   readonly height: Float32Array;
+  /** Parts of the ground that are known more closely: the islands off the bay. */
+  readonly fine: FineGround | null;
   readonly heightTex: THREE.DataTexture;
   readonly splatTex: THREE.DataTexture;
   readonly auxTex: THREE.DataTexture;
@@ -126,6 +131,8 @@ export class World {
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [LAKE_POOL];
+  /** Rooms below the level of the sea: no water inside. `sees`: they look out into it through glass. */
+  readonly dryRooms: (Block & { sees: boolean })[] = [];
   /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
   builtOver: ((x: number, z: number) => boolean) | null = null;
   /** The cave, once it is built. While it is `active` the player is underground. */
@@ -135,11 +142,12 @@ export class World {
     this.meta = assets.meta;
     this.n = assets.meta.n; this.size = assets.meta.size; this.half = this.size / 2;
     this.cell = this.size / (this.n - 1);
-    this.height = assets.height;
+    this.height = assets.height; this.fine = assets.fine ?? null;
     this.aux = assets.aux; this.mapSize = assets.mapSize; this.zones = assets.zones;
 
     const half = new Uint16Array(this.n * this.n);
     for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(this.height[i]);
+    for (const [k, y] of assets.waterline ?? []) half[k] = THREE.DataUtils.toHalfFloat(y);
     this.heightTex = new THREE.DataTexture(half, this.n, this.n, THREE.RedFormat, THREE.HalfFloatType);
     this.heightTex.magFilter = this.heightTex.minFilter = THREE.LinearFilter;
     this.heightTex.needsUpdate = true;
@@ -181,6 +189,8 @@ export class World {
 
   /** The island's own surface, whether or not the player is in the cave under it. */
   surfaceTerrainAt(x: number, z: number): number {
+    const square = this.fine?.squareAt(x, z);
+    if (square) return this.fine!.heightIn(square, x, z);
     const n = this.n;
     let fx = (x + this.half) / this.cell, fz = (z + this.half) / this.cell;
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;
@@ -264,6 +274,7 @@ export class World {
   /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
   deckAt(x: number, z: number, feetY: number): number {
     let top = -Infinity;
+    this.onBoards = false;
     const list = this.under?.active ? undefined : this.deckGrid.get(this.key(x, z));
     if (list) for (const d of list) {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
@@ -273,10 +284,13 @@ export class World {
       const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
       if (across > d.half || across < -d.half) continue;
       const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
-      if (feetY > y - 0.75 && y > top) top = y;
+      if (feetY > y - 0.75 && y > top) { top = y; this.onBoards = !!d.wood; }
     }
     return top;
   }
+
+  /** Is the walkway that `deckAt` found last one of boards? */
+  onBoards = false;
 
   addDeck(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, half: number, lift?: (t: number) => number, side?: (t: number) => number, lapA = DECK_LAP, lapB = DECK_LAP): Deck {
     const len = Math.hypot(bx - ax, bz - az) || 1e-3, pad = half + Math.max(lapA, lapB) + 0.5;
@@ -393,16 +407,23 @@ export class World {
    * Water surface height at a point, or -Infinity when there is no water body there. With `y` given, the answer is for
    * something at that height: inside a ship's hull and on its decks there is no water.
    */
-  waterAt(x: number, z: number, time: number, y?: number): number {
-    if (y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
+  waterAt(x: number, z: number, time: number, y?: number, hulls = true): number {
+    if (y !== undefined && this.dryRooms.length && this.dryRoom(x, y, z)) return -Infinity;
+    if (hulls && y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
     if (this.under?.active) return this.under.waterAt(x, z);
-    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ && (!q.within || q.within(x, z))) return q.level;
+    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ && (!q.within || q.within(x, z)) && (q.bottom === undefined || (y ?? Infinity) > q.bottom - 0.4)) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
     const ground = this.terrainAt(x, z);      // the sea runs around and under rocks
     if (ground > 1.5) return -Infinity;
     return seaHeight(x, z, time, this.waveAtten(x, z, ground)) + (time === 0 ? 0 : this.breakers(x, z, time));      // time 0: asked how deep the still water is
+  }
+
+  /** The room below sea level that holds a point, if any. */
+  dryRoom(x: number, y: number, z: number): (Block & { sees: boolean }) | null {
+    for (const b of this.dryRooms) if (x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && y > b.y0 && y < b.y1) return b;
+    return null;
   }
 
   /** Extra height of waves that are not part of the swell: the surf break puts its breakers here, and everything afloat rides them. */

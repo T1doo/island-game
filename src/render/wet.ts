@@ -21,9 +21,13 @@ float openAbove(vec3 p) {
   vec2 at = uv * float(textureSize(uRoof, 0).x), c = floor(at), f = at - c;
   vec2 w[3]; w[0] = 0.5 * (1.0 - f) * (1.0 - f); w[1] = 0.5 + f * (1.0 - f); w[2] = 0.5 * f * f;
   float o = 0.0;
-  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
-    o += w[i].x * w[j].y * (1.0 - smoothstep(0.12, 0.3, texelFetch(uRoof, ivec2(c) + ivec2(i - 1, j - 1), 0).r + uRoofBox.w - p.y));
-  return smoothstep(0.05, 0.65, o);
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+    vec4 h = texelFetch(uRoof, ivec2(c) + ivec2(i - 1, j - 1), 0);
+    o += w[i].x * w[j].y * (1.0 - step(0.5, h.a) * smoothstep(0.12, 0.3, h.r + uRoofBox.w - p.y));
+  }
+  // towards the rim of the map its answer fades out, so that the rim never cuts a line across the ground
+  vec2 rim = abs(uv - 0.5);
+  return max(smoothstep(0.05, 0.65, o), smoothstep(0.42, 0.5, max(rim.x, rim.y)));
 }
 vec2 ringsAt(vec2 p, float t) {
   vec2 cell = floor(p), f = fract(p) - 0.5;

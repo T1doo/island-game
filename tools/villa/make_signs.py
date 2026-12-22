@@ -1,6 +1,6 @@
 """Paints the name boards and menus of the public buildings: python tools/villa/make_signs.py
 
-Writes public/villa/mat/art21..28.webp (materials sign_* and menu_* in materials.py). The lettering uses
+Writes public/villa/mat/art21..32.webp (materials sign_* and menu_* in materials.py). The lettering uses
 Ma Shan Zheng and LXGW WenKai TC (both SIL OFL 1.1, the fonts of the M atlas), downloaded into a cache folder.
 The dishes on the menus are the ones the game serves: keep them in step with src/game/dining/menus.ts.
 """
@@ -106,6 +106,38 @@ def menu(n, title, sub, cols, size, base, seed, note=None):
     grain(im, n, 4).save(os.path.join(OUT, f'art{n}.webp'), quality=90, method=6)
 
 
+def chart(n, size, seed):
+    """Painted board for the surf house: how a wave is ridden, in five little pictures."""
+    w, h = size
+    im = board(w, h, (238, 230, 208), seed, streak=8)
+    d = ImageDraw.Draw(im)
+    ink, sea, foam = (32, 78, 92), (60, 146, 160), (250, 250, 244)
+    centred(d, (w / 2, h * 0.12), '冲浪五步', font('brush', int(h * 0.15)), ink, spacing=h * 0.03)
+    steps = ['看浪', '追浪', '起乘', '转向', '收板']
+    cw = w * 0.92 / 5
+    for i, name in enumerate(steps):
+        x0 = w * 0.04 + i * cw
+        x1, base = x0 + cw * 0.94, h * 0.8
+        peak = (0.1, 0.17, 0.3, 0.32, 0.14)[i] * h
+        top = [(x0 + (x1 - x0) * k / 40, base - peak * np.exp(-((k / 40 - 0.62) / (0.24 if k < 25 else 0.13)) ** 2)) for k in range(41)]
+        d.polygon(top + [(x1, h * 0.84), (x0, h * 0.84)], fill=sea)
+        d.line(top, fill=foam, width=6)
+        k, lean, stand = ((8, 0.0, 0), (13, -0.12, 0), (17, -0.3, 1), (20, -0.5, 1), (8, 0.05, 1))[i]      # the board, and whoever is on it
+        bx, by = top[k][0], top[k][1] - 7
+        c, sn, L = np.cos(lean), np.sin(lean), cw * 0.17
+        d.line([(bx - c * L, by - sn * L), (bx + c * L, by + sn * L)], fill=(222, 104, 74), width=9)
+        if stand:
+            d.line([(bx - 9, by), (bx - 2, by - 22), (bx + 9, by)], fill=ink, width=6)
+            d.line([(bx - 2, by - 22), (bx + 3, by - 46)], fill=ink, width=8)
+            d.line([(bx - 22, by - 34), (bx + 2, by - 41), (bx + 26, by - 38)], fill=ink, width=5)
+            d.ellipse((bx - 4, by - 62, bx + 12, by - 46), fill=ink)
+        else:
+            d.line([(bx - 24, by - 7), (bx + 12, by - 10)], fill=ink, width=8)
+            d.ellipse((bx + 12, by - 22, bx + 27, by - 7), fill=ink)
+        centred(d, ((x0 + x1) / 2, h * 0.92), name, font('kai', int(h * 0.08)), ink, spacing=4)
+    grain(im.filter(ImageFilter.GaussianBlur(0.6)), n, 4).save(os.path.join(OUT, f'art{n}.webp'), quality=90, method=6)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sign(21, '望潮餐厅', 'TIDEWATCH  ·  海鲜与炭烤', (1024, 256), (22, 52, 62), GOLD, 1)
@@ -119,6 +151,11 @@ def main():
     menu(27, '山茶咖啡', '现 磨 咖 啡 · 手 作 甜 点', [('咖啡', ['拿铁咖啡', '美式咖啡', '抹茶拿铁']), ('冷饮', ['冰柠檬茶', '芒果冰沙']), ('甜点', ['草莓蛋糕', '提拉米苏', '牛角面包'])],
          (1280, 536), (34, 36, 40), 7, hint)
     menu(28, '酒水单', '特 调 无 酒 精', [('', ['落日特调', '蓝色泻湖', '椰林飘香', '鲜榨橙汁', '热带果盘', '炸薯条'])], (640, 800), (26, 28, 36), 8, '坐到吧台边，按 E 点单')
+    sign(33, '篝火木屋', 'CAMPFIRE  LODGE', (1024, 256), (92, 62, 38), (244, 226, 188), 12)
+    sign(29, '冲浪小屋', 'LONG  SWELL  SURF  HOUSE', (1024, 256), (226, 236, 232), (24, 104, 118), 9)
+    sign(30, '浪花吧', None, (768, 208), (24, 104, 118), CREAM, 10)
+    menu(31, '浪花吧', '光 脚 也 欢 迎', [('', ['冰镇椰子汁', '芒果冰沙', '椰林飘香', '蓝色泻湖', '热带果盘', '炸薯条'])], (640, 800), (24, 62, 70), 11, '坐到吧台边，按 E 点单')
+    chart(32, (1024, 512), 12)
     print('signs and menus written to', OUT)
 
 

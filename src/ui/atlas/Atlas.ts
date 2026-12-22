@@ -24,7 +24,7 @@ export interface AtlasOptions {
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 /** What the board in the bay names, the most wanted first: where names would touch, the later one is left out. */
 const BOARD_SITES = ['summit', 'market', 'ship', 'restaurant', 'cafe', 'football', 'hotel', 'cave', 'lighthouse', 'villa-V1', 'pool', 'forestLake', 'banyan', 'windmill', 'balloon', 'treeHouse', 'pier', 'climbing', 'meadow', 'watchtower',
-  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surfShack', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp'];
+  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surf', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp', 'gateIsle', 'hornIsle', 'palmIsle'];
 const BRUSH = `"AtlasBrush", ${KAI}`;
 /** Cave passages by storey: by the sea, the lake level, the main level, the high galleries, under the summit. */
 const CAVE_INK = ['#2c5f7a', '#3d5b6e', '#4a4038', '#7a5230', '#96652a'];
@@ -247,7 +247,7 @@ export class Atlas {
   private load(): void {
     try {
       const d = JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') as { seen?: string[]; goal?: string };
-      for (const id of d.seen ?? []) this.seen.add(id);
+      for (const id of d.seen ?? []) this.seen.add(id === 'surfShack' ? 'surf' : id);          // (the name of the first hut there)
       const g = d.goal ? this.sites.find((s) => s.id === d.goal) : null;
       if (g) this.goal = { id: g.id, name: g.name, x: g.x, z: g.z };
     } catch { /* no saved map yet */ }
@@ -293,18 +293,18 @@ export class Atlas {
 
   /** Width the open legend takes from the sheet (it slides over the map on a phone instead). */
   private get legendPad(): number { return !this.opts.mobile && this.root.classList.contains('legend-open') ? 320 : 0; }
-  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 870); }
+  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 1080); }
   private get maxScale(): number { return this.opts.mobile ? 3.4 : 4.4; }
 
   private clampView(v: { x: number; z: number; s: number }): void {
     v.s = Math.min(this.maxScale, Math.max(this.fitScale, v.s));
     // the middle of the view never leaves the island; beyond the painting there is only more paper
     v.x = Math.min(640, Math.max(-640, v.x));
-    v.z = Math.min(440, Math.max(-440, v.z));
+    v.z = Math.min(600, Math.max(-440, v.z));
   }
 
   private fit(now = false): void {
-    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 0;
+    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 114;     // (the rocky islands in the south are on the sheet too)
     this.clampView(this.want);
     if (now) Object.assign(this.view, this.want);
     this.dirty = true;
@@ -568,7 +568,7 @@ export class Atlas {
       const x = this.sx(site.x), y = this.sy(site.z);
       if (x < -30 || y < -30 || x > cw + 30 || y > ch + 30) continue;
       const pick = site === this.selected || site === this.hover;
-      const big = pick || s >= [0, 0, 0.72, 1.15][site.rank];
+      const big = pick || s >= [0, 0, 0.58, 1.15][site.rank];
       const clash = placed.some((o) => !o.dot && Math.hypot(o.x - x, o.y - y) < o.r + iconR - 4);
       const dot = !big || (clash && !pick);
       const wantLabel = pick || (!dot && s >= [0.45, 0.82, 1.2, 1.9][site.rank]);
