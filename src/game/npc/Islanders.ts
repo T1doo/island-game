@@ -264,23 +264,32 @@ export class Islanders {
     let name = '';
     if (e && e.at !== this.seen) { this.seen = e.at; name = e.name; }
     else if (going === 'dance' && this.joined !== 'dance') name = 'dance';      // with its own key rather than from the wheel
+    if (this.joined === 'dance' && player.character.danceClip !== this.step) this.follow(player);
     if (!name || this.quiet) return;
     if (name === 'e_highfive') { this.highFive(player); return; }
     const what = REACTIONS[name];
     if (!what) return;
-    if (what.along) this.joined = name;
+    if (what.along && this.joined !== name) { this.joined = name; this.partners.length = 0; }
     const near = this.order.filter((n) => n.free && this.toPlayer(n) < what.near && this.notices(n, player)).sort((a, b) => this.toPlayer(a) - this.toPlayer(b)).slice(0, what.many);
     if (near.some((n) => this.chat?.people.includes(n))) this.endChat();
     near.forEach((n, i) => {
       const clip = what.clips[i % what.clips.length], c = n.character;
-      if (clip === 'dance') for (let k = 0; k < 9 && c.danceName !== player.character.danceName; k++) c.nextDance();
+      if (clip === 'dance') { this.partners.push(n); this.follow(player); }
       n.respond(clip, what.along ? 90 : what.hold ?? 0, 0.35 + i * 0.3 + Math.random() * 0.35);
       this.met(n);
     });
     // one of them has something to say, seated or not
-    const says = what.says && (near[0] ?? this.order.find((n) => n.about && !n.talking && !n.asleep && this.toPlayer(n) < what.near));
-    if (says && !this.chat) { this.call(says, strip(pick(COMMON[what.says!]))); this.hush = 4; }
+    const line = what.says ?? (name === 'dance' && player.character.danceOnFloor ? 'bravo' : undefined);
+    const says = line && (near[0] ?? this.order.find((n) => n.about && !n.talking && !n.asleep && this.toPlayer(n) < what.near));
+    if (says && !this.chat) { this.call(says, strip(pick(COMMON[line!]))); this.hush = 4; }
   }
+  /** Whoever dances along takes up the player's dance, and goes on with their own when it is one for acrobats. */
+  private follow(player: Player): void {
+    this.step = player.character.danceClip;
+    if (!player.character.danceOnFloor) for (const n of this.partners) n.character.setDance(this.step);
+  }
+  private partners: Npc[] = []; private step = '';
+
   /** In front of them, or too near to be missed. */
   private notices(n: Npc, player: Player): boolean {
     return this.toPlayer(n) < 3 || Math.cos(Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z) - n.yaw) > -0.2;

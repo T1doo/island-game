@@ -4,7 +4,7 @@ from PIL import Image
 
 kai, xia = (Image.open(f'{sys.argv[1]}-{who}.png').convert('RGBA') for who in ('kai', 'xia'))
 CELL, COLS, SMALL = 288, 8, 144
-rows = kai.height // CELL * 2
+rows = open('src/player/character/emotes.ts', encoding='utf-8').read().count("{ page: '")
 used = [0, 0]
 sheet = Image.new('RGBA', (COLS * SMALL, rows * SMALL))
 for i in range(COLS * rows):

@@ -203,6 +203,9 @@ export class Avatar {
   get skinMesh(): THREE.SkinnedMesh { return this.body; }
 
   private partMeshes(name: string): THREE.SkinnedMesh[] { const p = this.parts.get(name); return !p ? [] : (p as THREE.SkinnedMesh).isSkinnedMesh ? [p as THREE.SkinnedMesh] : (p.children as THREE.SkinnedMesh[]); }
+  /** Upside down or on the back: under a skirt there are shorts then, in the colour of the swimwear. */
+  set tumbling(on: boolean) { if (on === this.tumbles) return; this.tumbles = on; if (this.skirted) this.show('Bottom_Shorts', on); }
+  private tumbles = false; private skirted = false;
   private show(name: string, on: boolean): void { const p = this.parts.get(name); if (p) p.visible = on; }
 
   /** Dress the model. Resolves once textures that need painting (skin tone, prints) are ready. */
@@ -222,6 +225,8 @@ export class Avatar {
     if (look.beard) worn.add('Hair_Beard');
     if (look.moustache) worn.add('Hair_Moustache');
     for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));
+    this.skirted = dress || bottom === 'Bottom_Skirt';
+    if (this.skirted && this.tumbles) this.show('Bottom_Shorts', true);
 
     this.girth = (dress ? 0.235 : bottom === 'Bottom_Skirt' ? 0.235 : look.over === 'Over_Apron' ? (this.kind === 'female' ? 0.215 : 0.21) : this.kind === 'female' ? 0.185 : 0) * this.scale;
     // a shirt goes inside a skirt
@@ -256,6 +261,7 @@ export class Avatar {
     this.mats.get('Petal')?.color.copy(hex(look.flowerColor));
     this.mats.get('Strap')?.color.copy(hex(look.shoesColor));
     const jobs: Promise<void>[] = [this.paintSkin(look)];
+    if (this.skirted) { jobs.push(this.paintCloth('Bottom_Shorts', look.swimColor, look.swimColor, 'none')); this.mats.get('Trim_Bottom_Shorts')?.color.copy(shade(look.swimColor, 0.82)); }
     for (const [id, color, accent, pattern] of [[look.top, look.topColor, look.topAccent, look.topPattern], dress ? [bottom, look.topColor, look.topAccent, look.topPattern] : [bottom, look.bottomColor, look.bottomAccent, look.bottomPattern]]) {
       if (!worn.has(id)) continue;
       this.mats.get('Trim_' + id)?.color.copy(hex(pattern === 'none' ? accent : color).multiplyScalar(pattern === 'none' ? 1 : 0.82));

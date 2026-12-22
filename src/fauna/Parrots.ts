@@ -153,14 +153,15 @@ export class Parrots {
     const other = b === this.guest && this.host.wearing();          // the player's own has the right shoulder, a guest takes the left one
     if (seat.parent) seat.parent.matrixWorldNeedsUpdate = true;      // its matrix is set by hand, so three would leave it where it was last drawn
     seat.localToWorld(W.set(other ? 0.37 : 0, 0, 0));
-    const along = p.state === 'fly' || p.state === 'zip' || p.posing === 'bar' || p.gliding, over = p.state === 'swim', away = along || over;
+    const along = p.state === 'fly' || p.state === 'zip' || p.posing === 'bar' || p.gliding, tumble = p.character.tumbling, over = p.state === 'swim' || tumble, away = along || over;
     if (away && b.state !== 'along') { if (b.state === 'shoulder') { b.pos.copy(W); b.yaw = p.yaw; b.v = 1; b.vy = 1.5; } b.state = 'along'; }
     if (b.state === 'along') {
       if (!away) { b.state = 'come'; }
       else {
         // beside the flier, or in rounds over the swimmer's head
         const s = this.time * 0.9 + (other ? 3.1 : 0) + this.pet.seed * 6, lr = other ? -1 : 1;
-        if (over) V.set(p.pos.x + Math.cos(s) * 2.6, Math.max(p.pos.y + 1.4, 0.2) + 1.7 + Math.sin(s * 1.7) * 0.25, p.pos.z + Math.sin(s) * 2.6);
+        if (tumble) V.set(p.pos.x + Math.cos(s) * 1.5, p.pos.y + 2.05 + Math.sin(s * 1.7) * 0.15, p.pos.z + Math.sin(s) * 1.5);      // (a somersault, a backspin: from above, till the shoulder is the right way up again)
+        else if (over) V.set(p.pos.x + Math.cos(s) * 2.6, Math.max(p.pos.y + 1.4, 0.2) + 1.7 + Math.sin(s * 1.7) * 0.25, p.pos.z + Math.sin(s) * 2.6);
         else V.set(p.pos.x - Math.cos(p.yaw) * 1.9 * lr + Math.sin(p.yaw) * 0.9, p.pos.y + 1.75 + Math.sin(s * 1.3) * 0.25, p.pos.z + Math.sin(p.yaw) * 1.9 * lr + Math.cos(p.yaw) * 0.9);
         const ox = b.pos.x, oy = b.pos.y, oz = b.pos.z;
         b.pos.lerp(V, 1 - Math.exp(-dt * 3.4));

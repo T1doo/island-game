@@ -181,6 +181,16 @@ export class Animator {
   }
 
   get danceName(): string { return DANCES[this.danceIndex].name; }
+  get danceClip(): string { return DANCES[this.danceIndex].clip; }
+  /** Hands or back on the ground, head down now and then. */
+  get danceOnFloor(): boolean { return !!DANCES[this.danceIndex].floor; }
+
+  /** What 'dance' plays from now on, by its clip; returns its name. */
+  setDance(clip: string): string {
+    const i = DANCES.findIndex((d) => d.clip === clip);
+    if (i >= 0 && this.clips.has(clip)) this.danceIndex = i;
+    return this.danceName;
+  }
 
   /** Switch to the next dance; returns its name. */
   nextDance(): string {

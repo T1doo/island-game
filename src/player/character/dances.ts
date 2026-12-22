@@ -13,7 +13,9 @@ const mixV = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b
 const ease = (u: number) => { const t = clamp(u, 0, 1); return t * t * (3 - 2 * t); };
 /** Into place at once, with a small tick when it stops. */
 const snap = (u: number) => { const k = ease(u / 0.3); return u < 0.3 ? k : 1 + 0.05 * Math.exp(-(u - 0.3) * 9) * Math.sin((u - 0.3) * 26); };
-const EASES = { ease, snap, even: (u: number) => clamp(u, 0, 1) };
+/** The same for the robot, whose arms have further to go. */
+const tick = (u: number) => { const k = ease(u / 0.48); return u < 0.48 ? k : 1 + 0.035 * Math.exp(-(u - 0.48) * 10) * Math.sin((u - 0.48) * 26); };
+const EASES = { ease, snap, tick, even: (u: number) => clamp(u, 0, 1) };
 type Way = keyof typeof EASES;
 type Beat = [number, Body, Way?];
 
@@ -57,13 +59,13 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
   };
   /** Moved so that a point of the body (the middle between two joints) is where it is told to be. */
   const pin = (p: BodyPose, joints: [string, string], to: V3): BodyPose => {
-    const f = rig.frames(p), m = f.get(joints[0])!.p.clone().add(f.get(joints[1])!.p).multiplyScalar(0.5), h = p.hips!;
+    const f = rig.frames(p, true), m = f.get(joints[0])!.p.clone().add(f.get(joints[1])!.p).multiplyScalar(0.5), h = p.hips!;
     return { ...p, hips: { ...h, x: h.x! + to[0] - m.x, y: h.y! + to[1] - m.y, z: h.z! + to[2] - m.z } };
   };
 
   /** Straight legs kept off the ground: one that would go into it is swung up, on towards `ahead`. */
   const clear = (p: BodyPose, ahead: V3, over: number): BodyPose => {
-    const f = rig.frames(p), o = { ...p };
+    const f = rig.frames(p, true), o = { ...p };
     for (const [key, joint] of [['legL', 'thigh_l'], ['legR', 'thigh_r']] as const) {
       const d = v3(p[key]!.upper).normalize().add(v3(p[key]!.lower).normalize()).normalize(), least = clamp((over - f.get(joint)!.p.y) / LEG, -0.95, 0.5), gap = d.y - least, soft = 0.12;
       if (gap > soft) continue;
@@ -93,12 +95,31 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
       return full({ ...feet, spine: mixV(A.spine!, B.spine!, k), head: mixV(A.head!, B.head!, k), shrug: lerp(A.shrug!, B.shrug!, k), armL: mixLimb(A.armL!, B.armL!, k), armR: mixLimb(A.armR!, B.armR!, k) });
     };
   };
-  /** On the way from one pose to another a foot may dip into the ground: the whole body goes up by as much. */
-  const stand = (p: BodyPose): BodyPose => {
-    const f = rig.frames(p), y = (n: string) => f.get(n)!.p.y, under = Math.max(0, ANKLE * 0.92 - Math.min(y('foot_l'), y('foot_r')), 0.012 - Math.min(y('ball_l'), y('ball_r')));
-    return under ? { ...p, hips: { ...p.hips, y: p.hips!.y! + under } } : p;
+  /** On the way from one pose to another a foot or a hand may dip into the ground: that leg or arm bends until it is above. */
+  const above = (p: BodyPose): BodyPose => {
+    const f = rig.frames(p, true), to: Parameters<PoseRig['reach']>[1] = {};
+    const lift = (key: 'armL' | 'armR' | 'legL' | 'legR', a: string, b: string, c: string, under: number) => {
+      if (under <= 0) return;
+      const A = f.get(a)!.p, C = f.get(c)!.p, bend = f.get(b)!.p.clone().sub(A.clone().add(C).multiplyScalar(0.5));
+      to[key] = { at: [C.x, C.y + under, C.z], bend: [bend.x, Math.max(bend.y, 0.02), bend.z] };
+    };
+    for (const [S, s] of [['L', 'l'], ['R', 'r']] as const) {
+      lift(`leg${S}`, 'thigh_' + s, 'calf_' + s, 'foot_' + s, Math.max(ANKLE * 0.96 - f.get('foot_' + s)!.p.y, 0.016 - f.get('ball_' + s)!.p.y));
+      lift(`arm${S}`, 'upperarm_' + s, 'lowerarm_' + s, 'hand_' + s, FLOOR - 0.004 - f.get('hand_' + s)!.p.y);
+    }
+    return rig.reach(p, to);
   };
-  type Part = { long: number; /** seconds in which it takes over from the part before */ over?: number; pose: (t: number) => BodyPose };
+  /** Like `mix`, with the feet carried across through the air: `arc` metres up half way. */
+  const carry = (a: BodyPose, b: BodyPose, k: number, arc: number): BodyPose => {
+    const fa = rig.frames(a, true), fb = rig.frames(b, true), to: Parameters<PoseRig['reach']>[1] = {};
+    const knee = (f: ReturnType<PoseRig['frames']>, s: string) => f.get('calf_' + s)!.p.clone().sub(f.get('thigh_' + s)!.p.clone().add(f.get('foot_' + s)!.p).multiplyScalar(0.5)).normalize();
+    for (const [S, s] of [['L', 'l'], ['R', 'r']] as const) {
+      const at = fa.get('foot_' + s)!.p.clone().lerp(fb.get('foot_' + s)!.p, k), bend = knee(fa, s).lerp(knee(fb, s), k);
+      to[`leg${S}`] = { at: [at.x, at.y + arc * 4 * k * (1 - k), at.z], bend: [bend.x, bend.y + 0.25, bend.z + 0.15] };
+    }
+    return rig.reach(mix(a, b, k), to);
+  };
+  type Part = { long: number; /** seconds in which it takes over from the part before */ over?: number; /** ...with the feet lifted across by this much */ arc?: number; pose: (t: number) => BodyPose };
   /** Parts one after the other, going round for ever. */
   const dance = (name: string, parts: Part[], o: { sharp?: boolean } = {}) => {
     const total = parts.reduce((s, p) => s + p.long, 0), n = Math.round(total * 30), keys: Key[] = [];
@@ -106,7 +127,7 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
       let t = i === n ? 0 : (i / n) * total, k = 0;
       while (k < parts.length - 1 && t >= parts[k].long) t -= parts[k++].long;
       const p = parts[k], before = parts[(k + parts.length - 1) % parts.length];
-      keys.push({ t: (total * i) / n, pose: p.over && t < p.over ? stand(mix(before.pose(before.long + t), p.pose(t), ease(t / p.over))) : p.pose(t) });
+      keys.push({ t: (total * i) / n, pose: p.over && t < p.over ? above(p.arc === undefined ? mix(before.pose(before.long + t), p.pose(t), ease(t / p.over)) : carry(before.pose(before.long + t), p.pose(t), ease(t / p.over), p.arc)) : p.pose(t) });
     }
     out.push(rig.clip('dance_' + name, keys, { flow: !o.sharp }));
   };
@@ -139,7 +160,7 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
     });
     // the chest goes out, and folds in again
     const pop = (k: number): Body => ({
-      hips: { dy: -0.13 + 0.03 * k, z: -0.05 * k, pitch: -0.05 + 0.12 * k }, l: { x: 0.13, out: 0.4 }, r: { x: -0.13, out: 0.4 }, spine: [0.26 - 0.55 * k, 0, 0], head: [0.05 + 0.18 * k, 0, 0], shrug: 0.16 * (1 - k),
+      hips: { dy: -0.15 + 0.06 * k, z: 0.03 - 0.1 * k, pitch: -0.12 + 0.3 * k }, l: { x: 0.13, out: 0.4 }, r: { x: -0.13, out: 0.4 }, spine: [0.5 - 1.1 * k, 0, 0], head: [-0.12 + 0.42 * k, 0, 0], shrug: 0.2 * (1 - k),
       ...arms((s) => ({ upper: [(0.75 + 0.1 * k) * s, -0.62, 0.15 - 0.5 * k], lower: [(-0.35 + 0.4 * k) * s, -0.45, 0.8], end: [-0.2 * s, -0.4, 0.9], palm: [-0.3 * s, -0.9, -0.2], grip: 0.9 })),
     });
     const jump: Body = { hips: { dy: 0.05 }, l: { x: 0.16, y: 0.09, heel: 0.4 }, r: { x: -0.16, y: 0.09, heel: 0.4 }, spine: [-0.05, 0, 0], head: [-0.05, 0, 0], ...arms((s) => ({ upper: [0.9 * s, -0.2, 0.15], lower: [0.7 * s, 0.35, 0.5], grip: 0.4 })) };
@@ -201,10 +222,10 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
       [1.4, off(1, 0.25)], [0.7, off(1, -0.2)], [0.7, off(0.95, 0.12)], [0.5, off(0.66, 0)], [0.5, off(0.33, 0)], [0.6, off(0, 0)],
     ];
     const beats: Beat[] = []; let t = 0;
-    for (const [n, b] of [...poses, poses[0]]) { beats.push([t, b, 'snap']); t += n * Q; }
+    for (const [n, b] of [...poses, poses[0]]) { beats.push([t, b, b === poses[14][1] ? 'ease' : 'tick']); t += n * Q; }
     const long = beats[beats.length - 1][0];
     // (each length is how long a pose takes to come and stand; the last is the first again)
-    dance('robot', [{ long, pose: line(beats, 'snap') }], { sharp: true });
+    dance('robot', [{ long, pose: line(beats, 'tick') }], { sharp: true });
   }
 
   // ------------------------------------------------------------------ on the floor
@@ -239,7 +260,7 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
     p = pin(p, ['upperarm_l', 'upperarm_r'], [-0.06 * Math.sin(a), lerp(0.36, 0.19, (1 + c) / 2), -0.06 * Math.cos(a)]);
     p = clear(p, [Math.sin(a), 0, Math.cos(a)], 0.12);
     if (face > 0) {
-      const g = rig.frames(p), hand = (s: number) => { const m = g.get(s > 0 ? 'upperarm_l' : 'upperarm_r')!.p, w = f([0.06 * s, -0.16, 0]); return { at: [m.x + w[0], FLOOR, m.z + w[2]] as V3, bend: f([0.8 * s, -0.7, -0.4]) }; };
+      const g = rig.frames(p, true), hand = (s: number) => { const m = g.get(s > 0 ? 'upperarm_l' : 'upperarm_r')!.p, w = f([0.06 * s, -0.16, 0]); return { at: [m.x + w[0], FLOOR, m.z + w[2]] as V3, bend: f([0.8 * s, -0.7, -0.4]) }; };
       const down = full(rig.reach({ ...p, armL: { ...flatHand(1), end: f([0.1, 1, 0]) }, armR: { ...flatHand(-1), end: f([-0.1, 1, 0]) } }, { armL: hand(1), armR: hand(-1) }));
       p = { ...p, armL: mixLimb(p.armL!, down.armL!, face), armR: mixLimb(p.armR!, down.armR!, face) };
     }
@@ -268,7 +289,7 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
     dance('break', [
       { long: B * 6, over: 0.35, pose: (t) => rock(t % (B * 4)) },
       { long: 0.42, over: 0.12, pose: (t) => mix(at(crouch), low(), ease(t / 0.4)) },
-      { long: 1.56, over: 0.22, pose: (t) => sweep(t, 0.78) },
+      { long: 1.56, over: 0.22, arc: 0.08, pose: (t) => sweep(t, 0.78) },
       { long: flow * turns, over: 0.3, pose: (t) => mill(spinAt(t)) },
       { long: 1.55, over: 0.36, pose: (t) => freeze(Math.sin(t * 6) * smoothstep(t, 0.3, 0.6)) },
       { long: 0.5, over: 0.4, pose: () => low() },
@@ -297,8 +318,8 @@ export function buildDanceClips(rig: PoseRig): THREE.AnimationClip[] {
     dance('flare', [
       { long: 0.75, over: 0.3, pose: line([[0, ready], [0.4, crouch], [0.75, crouch]]) },
       { long: 0.34, over: 0.3, pose: () => low() },
-      { long: turn * n, over: 0.26, pose: (t) => flare(-PI / 2 - 0.5 + (t / turn) * TAU) },
-      { long: 0.42, over: 0.3, pose: () => low() },
+      { long: turn * n, over: 0.3, arc: 0.1, pose: (t) => flare(-PI / 2 - 0.5 + (t / turn) * TAU) },
+      { long: 0.42, over: 0.34, arc: 0.1, pose: () => low() },
       { long: 1.9, over: 0.34, pose: line([[0, crouch], [0.42, show], [1.1, { ...show, head: [-0.16, -0.12, 0.08] }], [1.9, show]]) },
     ]);
   }

@@ -66,7 +66,7 @@ const STANDING_LEG = (s: number): Limb => ({ upper: [0.03 * s, -1, 0.02], lower:
 
 export class PoseRig {
   private bones = new Map<string, RestBone>();
-  private order: string[] = [];
+  private order: string[] = []; private large: string[] = [];
   readonly pelvisHeight: number;
 
   /** @param model the untouched model in its bind pose  @param fist finger rotations of a closed hand */
@@ -82,6 +82,7 @@ export class PoseRig {
       this.bones.set(o.name, { name: o.name, parent, localQ: o.quaternion.clone(), worldQ, worldP });
       this.order.push(o.name);
     });
+    this.large = this.order.filter((n) => !/^(index|middle|ring|pinky|thumb)_/.test(n));
     this.pelvisHeight = this.bones.get('pelvis')!.worldP.y;
   }
 
@@ -90,7 +91,7 @@ export class PoseRig {
   }
 
   /** Bone rotations (local) and pelvis position (local to the root bone) for a pose. */
-  solve(pose: BodyPose): { quats: Map<string, THREE.Quaternion>; pelvis: THREE.Vector3 } {
+  solve(pose: BodyPose, order = this.order): { quats: Map<string, THREE.Quaternion>; pelvis: THREE.Vector3 } {
     const F = new Map<string, THREE.Quaternion>();        // character-space rotation of each bone away from its rest orientation
     const local = new Map<string, THREE.Quaternion>();    // finger overrides
     const h = pose.hips ?? {};
@@ -149,7 +150,7 @@ export class PoseRig {
     limb(fHips, ['thigh_r', 'calf_r', 'foot_r'], 'ball_r', pose.legR ?? STANDING_LEG(-1), Z.clone().negate(), 'r');
 
     const world = new Map<string, THREE.Quaternion>(), quats = new Map<string, THREE.Quaternion>();
-    for (const name of this.order) {
+    for (const name of order) {
       const r = this.bones.get(name)!;
       const pw = r.parent ? world.get(r.parent)! : new THREE.Quaternion();
       const ov = local.get(name);
@@ -168,10 +169,10 @@ export class PoseRig {
     return { quats, pelvis };
   }
 
-  /** Where the joints are and how they are turned in a pose, in character space. */
-  frames(pose: BodyPose): Map<string, { p: THREE.Vector3; q: THREE.Quaternion }> {
-    const { quats, pelvis } = this.solve(pose), out = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
-    for (const name of this.order) {
+  /** Where the joints are and how they are turned in a pose, in character space. `large`: without the fingers, which is quicker. */
+  frames(pose: BodyPose, large = false): Map<string, { p: THREE.Vector3; q: THREE.Quaternion }> {
+    const order = large ? this.large : this.order, { quats, pelvis } = this.solve(pose, order), out = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
+    for (const name of order) {
       const r = this.bones.get(name)!, up = r.parent ? out.get(r.parent)! : null, rp = r.parent ? this.bones.get(r.parent)! : null;
       const local = name === 'pelvis' ? pelvis.clone() : rp ? r.worldP.clone().sub(rp.worldP).applyQuaternion(rp.worldQ.clone().invert()) : r.worldP.clone();
       out.set(name, { p: up ? local.applyQuaternion(up.q).add(up.p) : local, q: up ? up.q.clone().multiply(quats.get(name)!) : quats.get(name)!.clone() });

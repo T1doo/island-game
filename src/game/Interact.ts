@@ -119,7 +119,7 @@ export class Interact {
         else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut');
         else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana');
         else if (input.hit('Digit5') || input.hit('Numpad5')) this.eatFish();
-      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
+      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.dance();     // B again: the next dance
       else if (p.state === 'pose' && this.emotes?.ready) { if (input.hit('KeyZ')) this.emotes.key('KeyZ'); else if (input.hit('KeyX')) this.emotes.key('KeyX'); }     // again: another way of sitting or lying
     }
     if (this.snacks?.busy) hint = '';
@@ -137,10 +137,16 @@ export class Interact {
 
   /** Sitting, lying, dancing and the rest (the action wheel does the same ones). */
   emotes: Emotes | null = null;
-  dance(): void {
-    const p = this.player;
-    if (p.posing === 'dance') this.sayDance(p.character.nextDance()); else { p.startPose('dance'); this.sayDance(p.character.danceName); }
+  /** `clip`: that dance; otherwise the one danced last, or the next one while dancing. */
+  dance(clip?: string): void {
+    const p = this.player, c = p.character, going = p.posing === 'dance';
+    const name = clip ? c.setDance(clip) : going ? c.nextDance() : this.danced ? c.danceName : c.setDance('dance_street');
+    this.danced = true;
+    if (!going) p.startPose('dance');
+    p.poseAlign = c.danceOnFloor || c.danceClip === 'dance_moon' ? 1 : 0;      // on a slope: what goes over the ground goes along it
+    this.sayDance(name);
   }
+  private danced = false;
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
 

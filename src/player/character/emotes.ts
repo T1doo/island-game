@@ -309,4 +309,8 @@ export const EMOTES: { page: string; items: Emote[] }[] = [
     { clip: 'sit', name: '坐下', length: 0, sign: '🪑' }, { clip: 'e_hug', name: '抱膝坐', length: 0, sign: '🌅' }, { clip: 'e_meditate', name: '打坐', length: 0, sign: '🪷' }, { clip: 'lie', name: '躺下', length: 0, sign: '😴' },
     { clip: 'e_belly', name: '趴着', length: 0, sign: '🏖️' }, { clip: 'e_breathe', name: '深呼吸', length: 5.4, sign: '🌬️' }, { clip: 'n_vee', name: '拍照姿势', length: 0, sign: '✌️' }, { clip: 'crouch', name: '蹲下', length: 0, sign: '🤫' },
   ] },
+  { page: '跳舞', items: [
+    { clip: 'dance_street', name: '街舞', length: 0, sign: '🧢' }, { clip: 'dance_moon', name: '太空步', length: 0, sign: '🌙' }, { clip: 'dance_robot', name: '机械舞', length: 0, sign: '🤖' }, { clip: 'dance_break', name: '霹雳舞', length: 0, sign: '⚡' },
+    { clip: 'dance_flare', name: '托马斯', length: 0, sign: '🔥' }, { clip: 'dance_shuffle', name: '鬼步舞', length: 0, sign: '👟' }, { clip: 'dance_kemu', name: '科目三', length: 0, sign: '🕺' }, { clip: 'dance_floss', name: '甩手舞', length: 0, sign: '🎶' },
+  ] },
 ];

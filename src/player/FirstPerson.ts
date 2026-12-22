@@ -242,7 +242,7 @@ export class FirstPerson {
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
     c.root.updateWorldMatrix(true, false);
     c.neck(N); c.root.worldToLocal(N);
-    const steady = STEADY.has(p.anim);
+    const steady = STEADY.has(p.anim) || (p.anim === 'dance' && c.danceOnFloor);
     if (steady) N.set(0, clamp(N.y, 0.4 * c.height, 0.86 * c.height), 0); else if (this.steady > 0) this.steady -= dt;
     if (steady) this.steady = 0.25;
     c.unseen = this.steady > 0;
