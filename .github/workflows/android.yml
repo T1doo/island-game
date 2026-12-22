@@ -106,10 +106,14 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
       - run: npm ci
       # The game draws everything on the island at once before play. The emulator draws in software: that takes it
-      # minutes, and it then stops itself as hung. So this build starts without that pass (?nowarm), all else is the same.
+      # minutes, and it goes away before the end. So this build starts without that pass (?nowarm), all else is the same.
+      # It also must not find the real site: main moves on during the test, and the app would update itself to that.
       - name: Build the web game and copy it into the app
+        env:
+          VITE_LIVE_SITE: http://127.0.0.1:9/
         run: |
           npm run build
+          grep -q '127.0.0.1:9/' dist/assets/index-*.js
           sed -i 's|<head>|<head><script>history.replaceState(null, "", "?nowarm")</script>|' dist/index.html
           grep -c '?nowarm' dist/index.html
           node tools/app/manifest.mjs

@@ -14,7 +14,7 @@ import './app.css';
 import type { Splash } from '../ui/splash/Splash';
 
 /** Where the newest build of the game is published (GitHub Pages, deployed on every push to main). */
-const SITE = 'https://t1doo.github.io/island-game/';
+const SITE: string = import.meta.env.VITE_LIVE_SITE ?? 'https://t1doo.github.io/island-game/';
 /** How long start-up waits for the site to answer before going ahead with the build already on the phone. */
 const CHECK_WAIT_MS = 2500;
 
