@@ -15,6 +15,8 @@ export interface VillaSite {
   pits: number[][];
   /** more ground kept free of trees and bushes (an open view from the terrace), local [x0, z0, x1, z1] */
   clear?: number[][];
+  /** how strongly the lamps light the player, 1 = as in a villa's rooms; less in a hall full of floodlights */
+  fill?: number;
 }
 
 export const VILLAS: VillaSite[] = [
@@ -38,7 +40,7 @@ export const VILLAS: VillaSite[] = [
     flat: [-18.5, -15, 22, 18.5], blend: 8,
     bare: [[-17, -13.5, 17, 17.2], [16.5, -12.6, 21, -6.2]],
     pits: [],
-    clear: [[-19, 14, 19, 22]],
+    clear: [[-19, 14, 19, 22]], fill: 0.3,
   },
 ];
 

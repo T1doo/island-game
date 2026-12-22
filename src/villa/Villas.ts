@@ -115,12 +115,12 @@ export class Villas {
       if (v.ready && d < 60 && lamp === 0) {
         const l = v.local(player, this.tmp);
         l.y += 1.1;
-        lamp = v.lampAt(l, this.tint) * v.light.uniforms.uLampOn.value;
+        lamp = Math.min(2.2, v.lampAt(l, this.tint)) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1);
       }
     }
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
-    const want = Math.min(lamp, 2.2) * (night ? 5.5 : 1.6);
+    const want = lamp * (night ? 5.5 : 1.6);
     f.intensity += (want - f.intensity) * (1 - Math.exp(-dt * 6));
     if (f.intensity < 0.01) f.intensity = 0;
     if (lamp > 0) f.color.lerp(this.tint, 1 - Math.exp(-dt * 6));
