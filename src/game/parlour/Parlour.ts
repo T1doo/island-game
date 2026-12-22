@@ -7,6 +7,7 @@ import type { Villas } from '../../villa/Villas';
 import type { Offer } from '../Interact';
 import type { Store } from '../play/kit';
 import { Billiards } from './Billiards';
+import { BoardGame } from './BoardGame';
 import { Eyes, type ParlourCtx, type ParlourGame } from './common';
 import { Darts } from './Darts';
 import { Foosball } from './Foosball';
@@ -23,8 +24,8 @@ export interface ParlourHost {
 const SEEN = 24;
 
 /**
- * The games in people's houses: billiards, table football, darts. They are found by the furniture of each building as it
- * loads (`billiard_table`, `table_football`, `dartboard`), so a new building gets them by placing the item. While one is
+ * The games in people's houses: billiards, table football, darts, board games. They are found by the furniture of each building as it
+ * loads (`billiard_table`, `table_football`, `dartboard`, `xiangqi_table`, `xiangqi_stone`, `chess_table`, `gomoku_table`), so a new building gets them by placing the item. While one is
  * being played (`busy`) it has the keys, the pointer and the camera, the same in both views: through the player's eyes.
  */
 export class Parlour {
@@ -44,6 +45,8 @@ export class Parlour {
   private async furnish(v: Villa): Promise<void> {
     const make: Record<string, (item: { p: number[]; r: number }) => Promise<ParlourGame>> = {
       billiard_table: (i) => Billiards.make(this.ctx, v, i), table_football: (i) => Foosball.make(this.ctx, v, i), dartboard: (i) => Darts.make(this.ctx, v, i),
+      xiangqi_table: (i) => BoardGame.make(this.ctx, v, i, 'xiangqi'), xiangqi_stone: (i) => BoardGame.make(this.ctx, v, i, 'xiangqi'),
+      chess_table: (i) => BoardGame.make(this.ctx, v, i, 'chess'), gomoku_table: (i) => BoardGame.make(this.ctx, v, i, 'gomoku'),
     };
     for (const item of v.data?.items ?? []) if (make[item.n]) this.games.push(await make[item.n](item).catch((e) => { console.warn('parlour', item.n, e); throw e; }));
   }
@@ -53,8 +56,8 @@ export class Parlour {
   get filming(): boolean { return this.eyes.on; }
   get ride(): string { return this.on?.ride ?? ''; }
   get button(): string { return this.on?.button ?? ''; }
-  /** which part of the cue ball the cue meets, for the phone's button; '' when that means nothing */
-  get tip(): string { return this.on instanceof Billiards && this.on.aiming ? this.on.tipName : ''; }
+  /** what the phone's second button (R) does now: the part of the cue ball the cue meets, a move taken back; '' for nothing */
+  get tip(): string { return this.on instanceof BoardGame ? (this.on.undoable ? '悔棋' : '') : this.on instanceof Billiards && this.on.aiming ? this.on.tipName : ''; }
 
   offer(): Offer | null {
     if (this.on) return null;
@@ -76,7 +79,7 @@ export class Parlour {
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     const g = this.on;
     if (!g) return;
-    offer(g.ride === 'pool' ? '放下球杆' : g.ride === 'foos' ? '离开球桌' : '放下飞镖', () => this.stop());
+    offer(g.leave, () => this.stop());
     hint(g.hint());
   }
 

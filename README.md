@@ -61,6 +61,7 @@
 - 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
 - 按 `E` 的互动都带一个接触点 `at`（`Offer.at`，把手、铃绳这类细东西加 `knob`），`src/player/Touch.ts` 会让手真的伸到那里，远一点就先走一步过去；不写 `at` 时手碰到提示所在的东西。双手的活用 `character.reach`，眼睛会自己看着手。
 - 梯子要把横档画在哪里告诉 `route.setRungs`（或 `Climbable.rungs`），手和脚就会落在横档上。`ctx.face(yaw, pitch, beside)` 里的 `beside` 只在第三人称里把镜头转到侧面。
+- 走、跑、跳、下落、落地时双手在哪里、手指怎么弯，还有脚步、落地、转头在画面里的轻重，都在 `src/player/Stride.ts`（`WALK`、`RUN`、`LEAP`、`FALL` 各写手在身后和身前两个位置）；设置里关掉起伏时眼睛不动，手照样摆。`character.fingers(side, curl, weight, loose)`：`curl` 0 是摊平，1 是握着棍子，2 是握紧的拳头，`loose` 让空手的手指自然地一根比一根弯。
 - 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
 - 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；从外面看永远是完整的人（一个个活动里打开手册再关上）：`SIZE=320x180 node tools/shots/session.mjs tools/firstperson/head.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 - 头画不画由 `first.through()` 每帧决定一次，只看镜头是不是在眼睛的位置；新玩法要用自己的镜头时直接移动镜头就行，不用管头。
@@ -151,6 +152,8 @@
 
 海滩营地后面是「篝火木屋」：一座三角大木屋，石砌壁炉从客厅一直通到屋顶，二层是卧室和挑空走廊，三层阁楼的床正对着天窗。东侧是带柴火炉的户外厨房和长桌，门前的石板圈里是营火和半圈木长椅。
 
+登顶步道边的林间空地上是「林风阁」：重檐瓦顶的两层木阁，门前一条开满三角梅的花架通到步道。楼下是柴火厨房和长桌，楼上四张棋桌，能下中国象棋、国际象棋和五子棋。源码在 `tools/villa/villa_grove.py`、`villa_grove_rooms.py`，匾额、对联和石凳在 `shore_items.py`。
+
 冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
 
@@ -164,6 +167,17 @@
 - 手机上滑动屏幕瞄准或推杆，大按钮蓄力、踢球、出镖，台球多一个杆法按钮
 
 代码在 `src/game/parlour/`：`pool.ts`、`foos.ts`、`board.ts` 是物理和规则（不依赖画面，可以单独跑），`Billiards.ts`、`Foosball.ts`、`Darts.ts` 是画面和操作，`Parlour.ts` 按家具名（`billiard_table`、`table_football`、`dartboard`）给每栋建筑配上游戏，新建筑摆上家具就能玩。会动的零件在 `tools/villa/games_items.py`，用 `build_kit.py --own games` 打包成 `games_kit.glb`。
+
+### 象棋、国际象棋和五子棋
+
+林风阁楼上的棋桌（以后别处的棋桌也一样）走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
+
+- 移动鼠标（或 `W A S D`）选棋子，点击拿起，亮起的点是能去的地方，再点击放下；点原处放回。`R` 悔棋，空格再下一局，按 `E` 起身
+- 手机上直接点棋子、点落点，五子棋点两下落子；另有「悔棋」按钮
+- 规则完整：象棋的蹩马腿、塞象眼、将帅不照面、长将判负，国际象棋的王车易位、吃过路兵、升变（自动成后）、逼和、三次重复；被将军时会提醒
+- 赢了，下一局对手会想得更深；输了会放松一点。悔过棋的那一局不算连赢
+
+规则和棋手在 `src/game/parlour/chess/`（不依赖画面，对手在 Web Worker 里想，最多两秒），画面和操作在 `BoardGame.ts`。摆上家具 `xiangqi_table`、`xiangqi_stone`（户外石桌）、`chess_table`、`gomoku_table` 就能玩；棋盘尺寸在 `tools/villa/games_items.py` 的 `BOARDS` 和 `BoardGame.ts` 的 `FORM` 里，要一起改。
 
 
 

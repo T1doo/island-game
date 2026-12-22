@@ -29,7 +29,7 @@ export const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), M = new THREE.Matrix4();
 
 /** A copy whose corner colours (occlusion so far) also carry the paint, for a material of colour `base`. */
-function tinted(src: THREE.BufferGeometry, color: number[], base: number[]): THREE.BufferGeometry {
+export function tinted(src: THREE.BufferGeometry, color: number[], base: number[]): THREE.BufferGeometry {
   const g = src.clone(), c = g.getAttribute('color'), n = g.getAttribute('position').count, out = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = (c ? c.getComponent(i, k) : 1) * color[k] / base[k];
   g.setAttribute('color', new THREE.BufferAttribute(out, 3));
@@ -49,8 +49,10 @@ export abstract class ParlourGame {
   protected readonly shot: Shot = { at: new THREE.Vector3(), to: new THREE.Vector3(), fov: 50, near: 0.05 };
   private readonly back = new THREE.Vector3();
   private readonly cen = new THREE.Vector3();
-  /** which buttons and hints go with it: 'pool', 'foos', 'darts' */
+  /** which buttons and hints go with it: 'pool', 'foos', 'darts', 'board' */
   abstract readonly ride: string;
+  /** how leaving it is offered */
+  abstract readonly leave: string;
   /** what the big button of the phone says now */
   abstract readonly button: string;
 

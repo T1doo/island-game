@@ -24,6 +24,7 @@ const exit = (x: number, z: number, dx: number, dz: number, hx: number, hz: numb
 /** Eight-ball at one table, against a regular of the house whose cue plays by itself. */
 export class Billiards extends ParlourGame {
   readonly ride = 'pool';
+  readonly leave = '放下球杆';
   private table = new Table();
   private rules = new EightBall();
   private state: State = 'over';
