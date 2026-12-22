@@ -295,12 +295,13 @@ export class Terrain {
           // underwater caustics: sharp and bright in the shallows, wide and faint in the deep
           if (y < waterline + 0.05) {
             float depth = waterline - y;
-            // the net of light lies along the sun's rays, so it does not smear down slopes
-            vec2 cuv = (vWPos.xz - uSunDir.xz * (y / max(uSunDir.y, 0.35))) * 0.11 / (1.0 + depth * 0.035);
+            // the net of light leans a little with the sun's rays; followed all the way, it would be drawn out into streaks on slopes that turn away
+            // (one size for all depths: a scale that changed with the depth would shear the net on every slope)
+            vec2 cuv = (vWPos.xz - uSunDir.xz * 0.5 * (y / max(uSunDir.y, 0.35))) * 0.09;
             float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
             float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
             float ca = min(c1, c2) * 2.6 + c1 * c2;
-            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0) * smoothstep(0.3, 0.72, triN.y);
+            albedo *= 1.0 + ca * 0.9 * smoothstep(0.0, 0.5, depth) * exp(-depth * 0.07) * uDay * clamp(dot(wn, uSunDir) * 1.3, 0.0, 1.0) * smoothstep(0.42, 0.88, triN.y);
           }
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
@@ -313,7 +314,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v8';
+    mat.customProgramCacheKey = () => 'terrain-v9';
     return mat;
   }
 

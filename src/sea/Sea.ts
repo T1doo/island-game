@@ -70,6 +70,7 @@ export class Sea {
     if (this.player.towed) return;
     if (this.player.state === 'swim') this.ruins.offer(this.player.pos, time, offer);
     this.dive.offer(this.player, time, offer);
+    if (this.canFeed) hint('潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速 · 2 撒香蕉喂鱼');
   }
 
   /** There is a banana to share and somebody to share it with. */

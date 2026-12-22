@@ -60,7 +60,7 @@ export function stoneMaterial(natural: boolean): THREE.MeshLambertMaterial {
       .replace('#include <opaque_fragment>', /* glsl */ `
         {
           float depth = max(-vSt.y, 0.0);
-          vec2 cuv = (vSt.xz - uSunDir.xz * (vSt.y / max(uSunDir.y, 0.35))) * 0.11 / (1.0 + depth * 0.035);
+          vec2 cuv = (vSt.xz - uSunDir.xz * (vSt.y / max(uSunDir.y, 0.35))) * 0.09;
           float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
           float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
           outgoingLight *= 1.0 + (min(c1, c2) * 2.6 + c1 * c2) * 0.9 * exp(-depth * 0.07) * uDay * clamp(dot(normalize(vSn + 1e-5), uSunDir) * 1.2 + 0.1, 0.0, 1.0);

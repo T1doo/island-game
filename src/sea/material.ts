@@ -219,7 +219,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           float under = step(vSeaPos.y, 0.0);
           float deep = max(-vSeaPos.y, 0.0);
           // the bright net the waves throw on everything near the surface, along the sun's rays
-          vec2 cuv = (vSeaPos.xz - uSunDir.xz * (vSeaPos.y / max(uSunDir.y, 0.35))) * 0.11 / (1.0 + deep * 0.035);
+          vec2 cuv = (vSeaPos.xz - uSunDir.xz * (vSeaPos.y / max(uSunDir.y, 0.35))) * 0.09;
           float c1 = texture2D(tCaustics, cuv + vec2(uTime * 0.021, uTime * 0.013)).r;
           float c2 = texture2D(tCaustics, cuv * 1.3 - vec2(uTime * 0.017, -uTime * 0.019)).g;
           float ca = min(c1, c2) * 2.6 + c1 * c2;

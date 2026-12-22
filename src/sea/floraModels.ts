@@ -51,16 +51,16 @@ export function kelp(seed: number): THREE.BufferGeometry {
     const H = s === 0 ? 10 : 6 + r() * 3.4, a0 = r() * 6.28, lean = 0.3 + r() * 0.5, ph = r() * 3;
     const at = (t: number): V3 => [Math.cos(a0) * (0.12 + lean * t * t) + 0.16 * Math.sin(t * 7 + ph), H * t, Math.sin(a0) * (0.12 + lean * t * t) + 0.16 * Math.cos(t * 6 + ph)];
     const path: V3[] = [];
-    for (let k = 0; k <= 11; k++) path.push(at(k / 11));
+    for (let k = 0; k <= 22; k++) path.push(at(k / 22));
     const sw = (t: number) => (t * H) / 10;
-    b.tube(path, (t) => 0.05 - 0.028 * t, 5, (t) => mixRgb(stalkLo, stalkHi, t), sw, ph, false);
+    b.tube(path, (t) => 0.05 - 0.028 * t, 6, (t) => mixRgb(stalkLo, stalkHi, t), sw, ph, false);
     // blades, alternating round the stalk; each hangs out and a little down from a small float
     const n = Math.round(H * 2.1);
     for (let k = 1; k <= n; k++) {
       const t = 0.08 + 0.9 * (k / n), p = at(t), a = k * 2.4 + a0, len = (0.75 + r() * 0.55) * (0.6 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 1.15))), w = 0.085 + r() * 0.05;
       const dx = Math.cos(a), dz = Math.sin(a), L: V3[] = [], R: V3[] = [];
-      for (let q = 0; q <= 3; q++) {
-        const u = q / 3, out = len * u, y = p[1] + len * (0.34 * u - 0.5 * u * u), ww = w * Math.sin(Math.PI * (0.12 + 0.82 * u)) * 1.25;
+      for (let q = 0; q <= 6; q++) {
+        const u = q / 6, out = len * u, y = p[1] + len * (0.34 * u - 0.5 * u * u), ww = w * Math.sin(Math.PI * (0.12 + 0.82 * u)) * 1.25;
         const cx = p[0] + dx * out, cz = p[2] + dz * out, twist = 0.5 * u;
         L.push([cx + dz * ww, y + ww * twist, cz - dx * ww]); R.push([cx - dz * ww, y - ww * twist, cz + dx * ww]);
       }

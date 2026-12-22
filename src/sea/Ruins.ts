@@ -182,9 +182,9 @@ export class Ruins {
         turn.position.set(C.x, y0 + TOP + 0.9, C.z); turn.rotation.y = (k / PETALS) * Math.PI * 2;
         hinge.position.z = HINGE; add(geo, cut, 'sea-petal', hinge); turn.add(hinge); this.group.add(turn); this.petals.push(hinge);
       }
-      const pg = new THREE.SphereGeometry(0.3, 32, 20), white = new Float32Array(pg.attributes.position.count * 3).fill(0.8);
+      const pg = new THREE.SphereGeometry(0.3, 32, 20), white = new Float32Array(pg.attributes.position.count * 3).map((_, i) => [0.5, 0.47, 0.5][i % 3]);
       pg.setAttribute('color', new THREE.BufferAttribute(white, 3)); pg.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(pg.attributes.position.count * 2), 2));
-      this.pearl = add(pg, seaMaterial({ sheen: 1, glow: 0.16, caustics: 0.4 }), 'sea-pearl');
+      this.pearl = add(pg, seaMaterial({ sheen: 1.6, glow: 0.12, caustics: 0.4 }), 'sea-pearl');
       this.pearl.position.set(C.x, y0 + TOP + 1.42, C.z);
     }
 
