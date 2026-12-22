@@ -50,6 +50,20 @@ export interface Deck {
 }
 const DECK_LAP = 0.4;
 
+/**
+ * The ground inside the mountain (see src/cave/Underground.ts). The island is a height field, so it has no
+ * underneath: while `active`, the questions below are answered from the cave's shape instead of the terrain.
+ */
+export interface Under {
+  active: boolean;
+  floorAt(x: number, z: number): number;
+  groundAt(x: number, z: number, feetY: number): number;
+  blocked(x: number, z: number, radius: number, feetY: number): boolean;
+  resolve(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing: boolean): void;
+  waterAt(x: number, z: number): number;
+  steepAt(x: number, z: number): number;
+}
+
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
 export class World {
   readonly meta: WorldMeta;
@@ -78,6 +92,8 @@ export class World {
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
+  /** The cave, once it is built. While it is `active` the player is underground. */
+  under: Under | null = null;
 
   constructor(assets: GameAssets) {
     this.meta = assets.meta;
@@ -110,7 +126,8 @@ export class World {
 
   /** The ground the game plays on: the terrain, plus the tops of big rocks once they are in place. */
   heightAt(x: number, z: number): number {
-    let g = this.terrainAt(x, z);
+    if (this.under?.active) return this.under.floorAt(x, z);
+    let g = this.surfaceTerrainAt(x, z);
     if (!this.rocksAreGround) return g;
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
@@ -121,8 +138,13 @@ export class World {
     return g;
   }
 
-  /** The bare heightfield, without rocks. */
+  /** The bare heightfield, without rocks (underground: the floor of the cave). */
   terrainAt(x: number, z: number): number {
+    return this.under?.active ? this.under.floorAt(x, z) : this.surfaceTerrainAt(x, z);
+  }
+
+  /** The island's own surface, whether or not the player is in the cave under it. */
+  surfaceTerrainAt(x: number, z: number): number {
     const n = this.n;
     let fx = (x + this.half) / this.cell, fz = (z + this.half) / this.cell;
     fx = fx < 0 ? 0 : fx > n - 1.001 ? n - 1.001 : fx;
@@ -169,6 +191,7 @@ export class World {
    * near/above it. A rock that stands more than a step above the feet is not ground yet: it has to be climbed.
    */
   groundAt(x: number, z: number, feetY: number): number {
+    if (this.under?.active) return this.under.groundAt(x, z, feetY);
     let g = this.terrainAt(x, z);
     for (const p of this.platforms) {
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && feetY > p.y - 0.75 && p.y > g) g = p.y;
@@ -192,6 +215,7 @@ export class World {
   /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
   deckAt(x: number, z: number, feetY: number): number {
     let top = -Infinity;
+    if (this.under?.active) return top;
     for (const d of this.decks) {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
       const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz;
@@ -242,6 +266,7 @@ export class World {
 
   /** Slope of the bare heightfield, without rocks: 1 = flat, 0 = vertical. */
   terrainSteepAt(x: number, z: number): number {
+    if (this.under?.active) return this.under.steepAt(x, z);
     const e = 1.0;
     const dx = this.terrainAt(x + e, z) - this.terrainAt(x - e, z), dz = this.terrainAt(x, z + e) - this.terrainAt(x, z - e);
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
@@ -249,6 +274,7 @@ export class World {
 
   /** Water surface height at a point, or -Infinity when there is no water body there. */
   waterAt(x: number, z: number, time: number): number {
+    if (this.under?.active) return this.under.waterAt(x, z);
     for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
@@ -406,6 +432,7 @@ export class World {
   /** Highest solid top at a point (-Infinity when there is none). */
   solidTopAt(x: number, z: number, cameraOnly = false): number {
     let top = -Infinity;
+    if (this.under?.active) return top;
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
       if (cameraOnly && !s.shape.camera) continue;
@@ -422,6 +449,7 @@ export class World {
 
   /** What a climber holds on to: terrain or the top of a rock, log or root, whichever is higher. Trunks and posts do not count. */
   climbAt(x: number, z: number): number {
+    if (this.under?.active) return this.under.floorAt(x, z);
     let g = this.terrainAt(x, z);
     const list = this.solidGrid.get(this.key(x, z));
     if (list) for (const s of list) {
@@ -440,12 +468,14 @@ export class World {
 
   /** Like steepAt, on the climbing surface, measured over `e` metres each way. */
   climbSteepAt(x: number, z: number, e: number): number {
+    if (this.under?.active) return this.under.steepAt(x, z);
     const dx = this.climbAt(x + e, z) - this.climbAt(x - e, z), dz = this.climbAt(x, z + e) - this.climbAt(x, z - e);
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }
 
   /** True when a standing body of this radius would be stopped here by something higher than a step. */
   blocked(x: number, z: number, radius: number, feetY: number): boolean {
+    if (this.under?.active) return this.under.blocked(x, z, radius, feetY);
     const R = World.RING;
     for (let k = 0; k < R.length; k += 2) if (this.wallAt(x + R[k] * radius, z + R[k + 1] * radius, feetY)) return true;
     return this.touchHulls(x, z, radius, feetY);
@@ -498,6 +528,7 @@ export class World {
    * Returns the top of the highest rock that stopped it, or -Infinity.
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
+    if (this.under?.active) { this.rockHit = -Infinity; this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
     this.resolveHulls(pos, radius, feetY, prevX, prevZ);
     this.rockHit = -Infinity;
     if (!this.solidGrid.size && !this.blockGrid.size) return -Infinity;
@@ -533,6 +564,7 @@ export class World {
 
   /** Push a circle out of static colliders (tree trunks, boulders). Mutates pos. */
   resolveColliders(pos: THREE.Vector3, radius: number): void {
+    if (this.under?.active) return;
     const H = World.HASH;
     const cx = Math.floor(pos.x / H), cz = Math.floor(pos.z / H);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {

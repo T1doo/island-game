@@ -23,6 +23,8 @@ export interface BuildCtx {
   /** Ground that is built over loses its grass and low plants. */
   clear: (floors: Rect[], plants: Rect[]) => void;
   hud: HTMLElement;
+  /** Why nothing can be built where the player is now, or ''. */
+  barred: () => string;
   /** keep the house from one visit to the next */
   persist: boolean;
 }
@@ -139,8 +141,8 @@ export class Build {
   control(input: Input | null): void {
     if (!input) return;
     const p = this.ctx.player;
-    if (!this.active) { if (input.hit('KeyK') && !p.frozen) { if (p.state === 'ground') this.start(); else this.ctx.notify('先站稳再盖房子'); } return; }
-    if (input.hit('KeyK') || (p.state !== 'ground' && p.state !== 'air')) { this.stop(); return; }
+    if (!this.active) { if (input.hit('KeyK') && !p.frozen) { const no = this.ctx.barred(); if (no) this.ctx.notify(no); else if (p.state === 'ground') this.start(); else this.ctx.notify('先站稳再盖房子'); } return; }
+    if (input.hit('KeyK') || (p.state !== 'ground' && p.state !== 'air') || this.ctx.barred()) { this.stop(); return; }
     const step = (input.hit('KeyE') ? 1 : 0) - (input.hit('KeyQ') ? 1 : 0), n = TABS[this.tab].picks.length;
     if (step) this.ui.onTab((this.tab + step + TABS.length) % TABS.length);
     else if (input.wheel) this.ui.onPick((this.picks[this.tab] + Math.sign(input.wheel) + n) % n);
