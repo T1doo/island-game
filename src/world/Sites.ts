@@ -34,6 +34,8 @@ export class Sites {
   private seed = 20261214;
   /** the middle of the watchtower's foot platform */
   tower = { x: 0, y: 0, z: 0 };
+  /** the lighthouse on the lagoon spit: the top of its terrace and the way its door faces */
+  lighthouse = { x: -395, y: 0.85, z: 352, yaw: 0.6 };
 
   constructor(private world: World, private route: Route) {
     this.beach();
@@ -84,9 +86,10 @@ export class Sites {
 
   /**
    * A dry-stone platform that gives a building level ground on a slope. Its top is walkable; where it stands proud
-   * of the ground on the `entry` side (a unit step along x or z) a flight of stone steps leads up to it.
+   * of the ground on the `entry` side (a unit step along x or z) a flight of stone steps leads up to it,
+   * `shift` metres to the side of the middle.
    */
-  private terrace(x: number, z: number, half: number, top: number, low: number, entry?: [number, number]): void {
+  private terrace(x: number, z: number, half: number, top: number, low: number, entry?: [number, number], shift = 0): void {
     const w = this.world;
     this.terraces.push({ x, z, half, top, low });
     w.addBlock({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, y0: low - 1.5, y1: top });
@@ -94,7 +97,7 @@ export class Sites {
     if (!entry) return;
     const [ex, ez] = entry, RISE = 0.3, RUN = 0.42, WIDE = 1.3;
     for (let i = 1; i <= 30; i++) {
-      const d = half + RUN * (i - 0.5), cx = x + ex * d, cz = z + ez * d, y = top - RISE * i;
+      const d = half + RUN * (i - 0.5), cx = x + ex * d + Math.abs(ez) * shift, cz = z + ez * d + Math.abs(ex) * shift, y = top - RISE * i;
       const ground = w.terrainAt(cx, cz);
       if (y < ground + 0.12) break;
       const hx = ex ? RUN / 2 : WIDE, hz = ez ? RUN / 2 : WIDE;
@@ -132,14 +135,14 @@ export class Sites {
     this.signs.push({ text: '椰子 香蕉', x: 12.6 + 0.21 * Math.sin(0.15), y: w.terrainAt(12.6, 195.4) + 0.55, z: 195.4 + 0.21 * Math.cos(0.15), yaw: 0.15, w: 0.5, h: 0.72, o: { color: '#f4ead2', tilt: -0.2, sub: '现摘现卖' } });
     // the changing huts west of the trail arch are set out in Landmarks.ts: their doors open
     // the rest of what stands on the sand is laid out in Beaches.ts
-    this.put('hammock', -98, 196, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
-    this.rests.push({ x: -98, y: w.terrainAt(-98, 196) + 0.6, z: 196, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
-    this.put('buoys', -102, 210, 0.4, { solid: 'low' }, 1.2);
-    this.put('netRack', -108, 205, 0.9, { solid: 'post' }, 2.4);
+    this.put('hammock', -86, 203, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
+    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.6, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+    this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
+    this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
     this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
     this.put('tent', -52, 180.5, -2.2, { solid: 'tall', tint: 0xc9b98a, far: 260 }, 2.6);
-    // bathing platform off the beach and a dinghy at anchor
+    // bathing platform off the beach
     {
       const x = -20, z = 262;
       this.put('swimPlatform', x, z, 0, { y: 0.05, far: 420 }, 0);
@@ -149,10 +152,6 @@ export class Sites {
       w.platforms.push({ minX: x - 3.6, maxX: x - 3.0, minZ: z - 0.7, maxZ: z + 0.7, y: -0.35 });
       this.put('swimRing', x + 1.2, z - 1.1, 0.4, { y: 0.92, tint: 0xd9534a }, 0);
     }
-    this.put('sailboat', 70, 335, 2.5, { y: 0.02, tint: 0xf3ead6, far: 900 }, 0);
-    w.addCollider(70, 335, 1.3);
-    this.put('sailboat', -150, 318, 0.6, { y: 0.02, tint: 0xd9534a, far: 900 }, 0);
-    w.addCollider(-150, 318, 1.3);
   }
 
   // ------------------------------------------------------------------ pier, surf beach, lagoon, clearing
@@ -172,8 +171,6 @@ export class Sites {
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     this.put('tikiTorch', px - 2.2, pz - 9, 0, { solid: 'post', far: 200 }, 0.6);
     this.put('tikiTorch', px + 2.2, pz - 9, 1, { solid: 'post', far: 200 }, 0.6);
-    this.put('sailboat', px + 26, pz + 38, 4.1, { y: 0.02, tint: 0xe8a33a, far: 900 }, 0);
-    w.addCollider(px + 26, pz + 38, 1.3);
 
     // lagoon: a raft and a canoe on the east shore, the lighthouse on the tip of the spit
     this.put('raft', -339.5, 243.5, 0.7, { y: 0.02, far: 320 }, 0);
@@ -181,10 +178,9 @@ export class Sites {
     this.put('buoys', -326.5, 242, 0.2, { solid: 'low' }, 1.2);
     this.put('tikiTorch', -331.5, 241.5, 0, { solid: 'post', far: 200 }, 0.6);
     {
-      const x = -395, z = 352;
-      this.terrace(x, z, 4.4, 0.85, w.terrainAt(x, z) - 0.6);
-      this.put('lighthouse', x, z, 0.6, { y: 0.85, far: 1500 }, 0);
-      w.addCollider(x, z, 2.5);
+      const { x, y, z, yaw } = this.lighthouse;
+      this.terrace(x, z, 5.4, y, w.terrainAt(x, z) - 0.6, [0, 1], 2.6);
+      this.put('lighthouse', x, z, yaw, { y, solid: 'mesh', far: 1500 }, 0);
     }
 
     // clearing: the notice board beside the trail

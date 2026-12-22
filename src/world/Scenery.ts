@@ -5,7 +5,7 @@ import { BUILDINGS } from './buildings.gen';
 import { buildHull } from './Hull';
 import type { World } from './World';
 
-const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66 };
+const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05 };
 
 /**
  * Buildings and scanned set pieces: thatched stilt hut at the camp, lookout pavilion on the cliffs, beach bar
@@ -101,6 +101,7 @@ export class Scenery {
     let m = this.mats.get(key);
     if (!m) {
       const o: FoliageOpts = { kind: (src ? `tex-${kind}` : kind) as FoliageOpts['kind'], src, windAmp: 0 };
+      if (kind === 'solid' && !src) o.surface = this.assets.tex.plaster_n;          // worn paint, as on the set pieces
       if (kind.startsWith('tri-')) {
         const name = kind.slice(4);
         o.barkTex = this.assets.tex[`${name}_c`]; o.barkNormal = this.assets.tex[`${name}_n`]; o.barkScale = TRI_SCALE[kind] ?? 0.7;

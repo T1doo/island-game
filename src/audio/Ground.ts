@@ -18,7 +18,7 @@ export interface GroundProbe {
 // what a placed model sounds like: soft plants are brushed through, twigs snap, rocks and logs are stood on
 export const P_GRASS = 0, P_FERN = 1, P_BUSH = 2, P_TWIG = 3, P_ROCK = 4, P_WOOD = 5;
 /** buildings with stone underfoot; every other floor that is drawn is made of boards */
-const STONE_FLOORS = new Set(['hexPavilion', 'bellTower', 'shrine', 'torii', 'stoneArch', 'dolmen', 'well', 'lighthouse']);
+const STONE_FLOORS = new Set(['hexPavilion', 'bellTower', 'shrine', 'torii', 'stoneArch', 'dolmen', 'well']);
 const KINDS: [RegExp, number, number, number][] = [
   // name pattern, kind, share of the model's footprint that counts, footprint when the model is missing
   [/^(bush|flowerBush|shrub|sapling)/, P_BUSH, 0.72, 0.9],
@@ -140,16 +140,22 @@ export class Ground {
   probe(x: number, z: number, feetY: number, time: number, out: GroundProbe = { surface: 'grass', depth: 0, wet: 0, lawn: 0 }): GroundProbe {
     const w = this.world, h = w.heightAt(x, z);
     out.depth = 0; out.wet = 0; out.lawn = 0;
+    if (w.under?.active) {        // in the cave: grit on rock, or its lakes; nothing of what grows on the mountain above
+      out.depth = Math.max(0, w.under.waterAt(x, z) - feetY);
+      out.surface = out.depth > 0.03 ? 'water' : 'gravel';
+      return out;
+    }
     // ---- standing on something built or placed
     if (w.groundAt(x, z, feetY) > h + 0.05 && feetY > h + 0.05) {
       for (const p of w.platforms) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && Math.abs(feetY - p.y) < 0.5) { out.surface = 'wood'; return out; }
+      if (w.aboard(x, feetY, z)) { out.surface = 'wood'; return out; }
       const hull = w.hullUnder(x, z, feetY);
       if (hull) { out.surface = STONE_FLOORS.has(hull) ? 'rock' : 'wood'; return out; }
       out.surface = this.solidKind(x, z) === P_WOOD ? 'wood' : 'rock';
       return out;
     }
     // ---- wading
-    const water = this.waterAt(x, z, time);
+    const water = w.aboard(x, feetY, z) ? -Infinity : this.waterAt(x, z, time);
     out.depth = Math.max(0, water - feetY);
     const stream = out.depth > 0 && water > this.world.waterAt(x, z, time);
     // ankle-deep in the stream the stones of its bed are still what is heard

@@ -30,21 +30,7 @@ export class Props {
     this.boat = this.spawn('boat', lm.pier.x + 5.2, 0, lm.pier.z + lm.pier.len - 7, 1.3);
     if (this.boat) this.boatHome.copy(this.boat.position);
 
-    // cave portal faces away from the mountain
-    const yaw = Math.atan2(lm.cave.dirX, lm.cave.dirZ);
-    {
-      // stand the portal against the rock face: walk into the hill until the ground has risen 2.4 m
-      const c = lm.cave;
-      const floor = world.heightAt(c.x + c.dirX * 3, c.z + c.dirZ * 3);
-      let f = -3;
-      for (; f < 8; f += 0.1) if (world.heightAt(c.x - c.dirX * f, c.z - c.dirZ * f) > floor + 2.4) break;
-      const back = f - 0.75;
-      const px = c.x - c.dirX * back, pz = c.z - c.dirZ * back;
-      this.spawn('cave', px, floor - 0.1, pz, yaw);
-      const sx = Math.cos(yaw), sz = -Math.sin(yaw);
-      for (const s of [-1, 1]) world.addCollider(px + sx * 3.1 * s, pz + sz * 3.1 * s, 1.5);
-      for (const s of [-1.5, 0, 1.5]) world.addCollider(px + sx * s, pz + sz * s + 0, 1.0);
-    }
+    // (the mouth of 回声洞 is a real opening now: see src/cave)
 
     // cairn and pennant on the very top of the peak
     this.place('summitMarker', lm.summit.x + 0.6, lm.summit.z + 0.4, 0.8, 1.15, 'tall');

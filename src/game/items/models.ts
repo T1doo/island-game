@@ -397,42 +397,6 @@ function makeNecklace(): THREE.Group {
   return g;
 }
 
-/** A scarlet macaw perched on the right shoulder. `head` nods a little. */
-function makeParrot(): THREE.Group {
-  const g = new THREE.Group();
-  const body = scaled(mesh(new THREE.SphereGeometry(0.05, 14, 10), M.red, 0, 0.075, 0), 0.82, 1.3, 0.9);
-  body.rotation.x = 0.18;
-  g.add(body);
-  const head = new THREE.Group();
-  head.name = 'head';
-  head.add(mesh(new THREE.SphereGeometry(0.036, 14, 10), M.red));
-  head.add(scaled(mesh(new THREE.SphereGeometry(0.02, 10, 8), M.beak, 0, -0.002, 0.024), 1.25, 1.1, 0.8));           // bare white cheeks
-  const upper = mesh(new THREE.ConeGeometry(0.017, 0.04, 8), M.beak, 0, -0.004, 0.045);
-  upper.rotation.set(2.15, 0, 0);
-  head.add(upper);
-  const lower = mesh(new THREE.ConeGeometry(0.011, 0.02, 8), M.black, 0, -0.02, 0.033);
-  lower.rotation.set(2.6, 0, 0);
-  head.add(lower);
-  for (const s of [-1, 1]) head.add(mesh(new THREE.SphereGeometry(0.0055, 6, 6), M.black, s * 0.021, 0.006, 0.028));
-  head.position.set(0, 0.155, 0.012);
-  g.add(head);
-  for (const s of [-1, 1]) {
-    const wing = scaled(mesh(new THREE.SphereGeometry(0.05, 10, 8), M.blue, s * 0.036, 0.07, -0.012), 0.28, 1.25, 0.85);
-    wing.rotation.set(0.3, 0, s * 0.1);
-    g.add(wing);
-    const band = scaled(mesh(new THREE.SphereGeometry(0.03, 8, 6), M.yellow, s * 0.04, 0.1, -0.004), 0.25, 0.8, 0.9);
-    g.add(band);
-    g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 5), M.dark, s * 0.017, 0.012, 0.0));
-    g.add(scaled(mesh(new THREE.SphereGeometry(0.009, 6, 5), M.dark, s * 0.017, 0.0, 0.006), 1, 0.6, 1.6));
-  }
-  for (const [c, x] of [[M.red, 0], [M.blue, 0.012], [M.blue, -0.012]] as [THREE.Material, number][]) {
-    const tail = scaled(mesh(new THREE.ConeGeometry(0.016, 0.19, 6), c, x, -0.045, -0.05), 1, 1, 0.4);
-    tail.rotation.set(Math.PI - 0.38, 0, x * 6);
-    g.add(tail);
-  }
-  return g;
-}
-
 /** Aviator sunglasses. Origin between the eyes on the bridge of the nose; lenses face +Z. */
 function makeShades(): THREE.Group {
   const g = new THREE.Group();
@@ -485,8 +449,9 @@ function makeEarFlower(): THREE.Group {
   return g;
 }
 
+/** The parrot is only a place on the shoulder here: the macaw itself is one of the animals (src/fauna). */
 export function makeWearable(id: ItemId): THREE.Group | null {
-  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? makeParrot()
+  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? new THREE.Group()
     : id === 'shades' ? makeShades() : id === 'flower' ? makeEarFlower() : null;
 }
 

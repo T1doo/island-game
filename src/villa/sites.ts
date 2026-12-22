@@ -17,6 +17,10 @@ export interface VillaSite {
   pits: number[][];
   /** more ground kept free of trees and bushes (an open view from the terrace), local [x0, z0, x1, z1] */
   clear?: number[][];
+  /** floors that hang in the air or lie below the entrance: local [x0, z0, x1, z1, y] (nothing is done to the ground there) */
+  air?: number[][];
+  /** how strongly the lamps light the player, 1 = as in a villa's rooms; less in a hall full of floodlights */
+  fill?: number;
   /** how bright the lamps are compared with how they were baked (default 1) */
   lamp?: number;
 }
@@ -36,6 +40,23 @@ export const VILLAS: VillaSite[] = [
     pits: [[-9.3, 10.9, 6.3, 16.5, 1.6]],
     clear: [[-22, 17, 22, 46], [-30, 46, 30, 74]],
   },
+  {
+    // a timber cabin hung over the north cliff, just off the summit trail: the lower floor and its deck stand in the air
+    id: 'c', name: '悬崖小屋', x: 47, z: -331, rot: 2, pad: 93.5, floor: 0.45,
+    flat: [-8, -9.5, 8, 12], blend: 6,
+    bare: [[-6.2, -6.2, 6.2, 15], [-3.1, -9.4, 2.3, -6], [-1.2, -11.6, 1, -9.4]],
+    pits: [[-9.5, 7.4, 9.5, 24, 4.7]],
+    clear: [[-16, 10, 16, 34], [-5, -15, 5, -9]],
+    air: [[-5.6, 8.7, 5.6, 20.6, -3.3], [-6.2, 15, 6.2, 17.4, 0]],
+  },
+  {
+    // the indoor football hall at the west end of the bay: main door towards the camp, glass wall and deck to the sea
+    id: 'foot', name: '海风足球馆', x: -118, z: 192, rot: 0, pad: 2.4, floor: 0.3,
+    flat: [-18.5, -15, 22, 18.5], blend: 8,
+    bare: [[-17, -13.5, 17, 17.2], [16.5, -12.6, 21, -6.2]],
+    pits: [],
+    clear: [[-19, 14, 19, 22]], fill: 0.3,
+  },
   ...PUBLIC_SITES,
 ];
 
@@ -51,6 +72,14 @@ export function toWorld(s: VillaSite, lx: number, lz: number): [number, number] 
 export function toLocal(s: VillaSite, wx: number, wz: number): [number, number] {
   const c = COS[s.rot], n = SIN[s.rot], dx = wx - s.x, dz = wz - s.z;
   return [dx * c - dz * n, dx * n + dz * c];
+}
+
+/** True within `margin` metres of a levelled building plot: beach things and small props keep off it. */
+export function onVillaPad(x: number, z: number, margin = 0): boolean {
+  return VILLAS.some((s) => {
+    const [lx, lz] = toLocal(s, x, z), f = s.flat;
+    return lx > f[0] - margin && lx < f[2] + margin && lz > f[1] - margin && lz < f[3] + margin;
+  });
 }
 
 /** World height of a villa's ground floor. */

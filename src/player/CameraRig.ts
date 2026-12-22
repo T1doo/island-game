@@ -27,6 +27,12 @@ export class CameraRig {
   /** How far the camera currently is from the player (shrinks when it is pressed against the ground). */
   get distance(): number { return this.curDist; }
 
+  /** The deck under the player moved: the camera goes along with it at once instead of trailing behind. */
+  carry(dx: number, dy: number, dz: number, turn: number): void {
+    this.target.x += dx; this.target.y += dy; this.target.z += dz;
+    this.yaw += turn;
+  }
+
   update(dt: number, input: Input | null, focus: THREE.Vector3, eyeHeight: number, diving: boolean, time: number): void {
     if (input) {
       this.yaw -= input.lookX * 0.0026 * this.sensitivity;
@@ -74,12 +80,8 @@ export class CameraRig {
     const g = this.world.surfaceAt(c.x, c.z) + 0.3;
     if (c.y < g) c.y = g;
     if (!diving) {
-      const wl = this.world.waterAt(c.x, c.z, time);
+      const wl = this.world.waterAt(c.x, c.z, time, c.y);
       if (c.y < wl + 0.28) c.y = wl + 0.28;
-    } else {
-      // under water with the swimmer: the lens is either under the surface or over it, never cut in half by it
-      const wl = this.world.waterAt(c.x, c.z, time);
-      if (c.y > wl - 0.32 && c.y < wl + 0.28) c.y = this.target.y < wl ? Math.max(g, wl - 0.32) : wl + 0.28;
     }
     // look along the boom rather than at the player, so a shortened boom still looks where the mouse points
     this.camera.lookAt(c.x - dx, c.y - dy, c.z - dz);
