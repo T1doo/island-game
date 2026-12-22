@@ -33,6 +33,7 @@ import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { guard, guardAll, trouble } from '../core/guard';
+import { Pace } from '../render/pace';
 import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
@@ -255,7 +256,7 @@ export class Game {
   private level = 0;
   private ladder: QualityStep[] = [];
   private shadowEvery = 1;
-  private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
+  private readonly pace = new Pace();
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
@@ -1182,7 +1183,7 @@ export class Game {
   step(dt: number, adaptive = false): void {
     try { this.advance(dt); } catch (e) { trouble('frame', e); this.input.endFrame(); }
     try { this.draw(dt); } catch (e) { trouble('picture', e); }
-    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.pace.pause();
   }
 
   /** Everything that happens in a frame. */
@@ -1392,33 +1393,9 @@ export class Game {
     if (this.play.lookout?.due) this.snapshot();
   }
 
-  /**
-   * "Auto" quality: walk down the ladder while the frame rate is poor and back up while there is room.
-   * A step up that turns out to be too much is not tried again for a while, and for longer each time,
-   * so the picture does not keep flipping between two levels.
-   */
-  private adapt(): void {
-    const p = this.perf, now = performance.now();
-    if (!p.since) { p.since = now; p.frames = 0; return; }
-    p.frames++;
-    const span = (now - p.since) / 1000;
-    if (span < 2) return;
-    const fps = p.frames / span;
-    p.since = now; p.frames = 0;
-    if (span > 4) return;                       // the page was in the background, or something else held it up
-    const last = this.ladder.length - 1;
-    let level = this.level;
-    if (fps < 50) {
-      p.good = 0;
-      if (level < last) {
-        if (p.ceiling === level) p.wait = Math.min(480, p.wait * 2);      // the same step failed again
-        p.ceiling = level; p.until = now + p.wait * 1000;
-        level = Math.min(last, level + (fps < 30 ? 2 : 1));
-      }
-    } else if (fps > 57 && level > 0 && ++p.good >= 2 && (level - 1 > p.ceiling || now > p.until)) {
-      p.good = 0;
-      level--;
-    }
+  /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */
+  private adapt(now = performance.now()): void {
+    const level = this.pace.frame(now, this.level, this.ladder.length - 1, this.arrival.on || this.time < 15);
     if (level === this.level) return;
     this.level = level;
     this.applyQuality(this.ladder[level]);

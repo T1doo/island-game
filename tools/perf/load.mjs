@@ -1,6 +1,11 @@
 // What starting the game costs: bytes fetched, seconds per loading phase, and memory once it is ready
 // (JavaScript heap, geometry on the graphics card, an estimate for textures and render targets).
 // Usage: GAME_URL=http://localhost:4174/ node tools/perf/load.mjs ["<query>"]   (phone: add PHONE=1)
+// DIST=<the built folder> also adds up what the live site really sends: GitHub Pages compresses models, data and scripts on
+// the way (about half their size), a plain local server does not.
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import puppeteer from 'puppeteer-core';
 const phone = !!process.env.PHONE;
 const browser = await puppeteer.launch({
@@ -29,7 +34,7 @@ await page.evaluateOnNewDocument(() => {
 await page.goto(`${process.env.GAME_URL || 'http://localhost:4174/'}?auto=1&manual=1&nosound&fresh&${process.argv[2] ?? ''}`, { waitUntil: 'load', timeout: 300000 });
 await page.waitForFunction('window.__game !== undefined', { timeout: 900000, polling: 250 });
 ready = true;
-const r = await page.evaluate(() => {
+const r = await page.evaluate((TOP) => {
   const g = window.__game, now = performance.now();
   globalThis.gc?.();
   const attrs = new Map(), tex = new Map();
@@ -55,15 +60,19 @@ const r = await page.evaluate(() => {
   const sum = (m) => { const s = {}; let t = 0; for (const [w, b] of m.values()) { s[w] = (s[w] ?? 0) + b; t += b; } return [t, Object.entries(s).sort((a, b) => b[1] - a[1]).slice(0, 22)]; };
   return {
     phases: window.__phases, now, long: window.__long, heap: performance.memory?.usedJSHeapSize, info: { ...g.renderer.info.memory, programs: g.renderer.info.programs.length },
-    objects, meshes, geo: sum(attrs), tex: sum(tex), bigTex: [...tex.values()].sort((a, b) => b[1] - a[1]).slice(0, 25), level: g.level, quality: g.ladder[g.level],
+    objects, meshes, geo: sum(attrs), tex: sum(tex), bigTex: [...tex.values()].sort((a, b) => b[1] - a[1]).slice(0, Number(TOP)), level: g.level, quality: g.ladder[g.level],
   };
-});
+}, process.env.TOP || 25);
 const mb = (n) => (n / 1048576).toFixed(1);
 const P = [...r.phases, ['ready', r.now]];
 console.log(phone ? '== phone' : '== desktop', 'quality', JSON.stringify(r.quality));
 for (let i = 0; i < P.length - 1; i++) console.log(`${((P[i + 1][1] - P[i][1]) / 1000).toFixed(1).padStart(7)} s  ${P[i][0]}`);
 const before = files.filter((f) => !f[2]);
 console.log(`fetched before ready: ${mb(before.reduce((n, f) => n + f[1], 0))} MB in ${before.length} files`);
+if (process.env.DIST) {
+  const sent = (f) => { const file = path.join(process.env.DIST, f[0] === '/' ? 'index.html' : f[0]); return /\.(webp|png|jpg|woff2|ogg|mp3|m4a)$/.test(file) || !fs.existsSync(file) ? f[1] : zlib.gzipSync(fs.readFileSync(file)).length; };
+  console.log(`compressed as the live site sends it: ${mb(before.reduce((n, f) => n + sent(f), 0))} MB`);
+}
 for (const f of before.sort((a, b) => b[1] - a[1]).slice(0, 45)) console.log(`${mb(f[1]).padStart(7)}  ${f[0]}`);
 console.log('JS heap', mb(r.heap), 'MB   objects', r.objects, 'meshes', r.meshes, JSON.stringify(r.info));
 console.log('geometry', mb(r.geo[0]), 'MB:', r.geo[1].map(([k, v]) => `${k} ${mb(v)}`).join(', '));
