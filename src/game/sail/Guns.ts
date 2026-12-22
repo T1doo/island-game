@@ -109,8 +109,7 @@ export class Guns {
     const { synth, puffs, rig } = this.ctx, o = new THREE.Vector3(), d = new THREE.Vector3(), r = this.rnd;
     this.muzzle(g, o, d);
     g.load = 0; g.recoil = 1;
-    synth.boom(o.x, o.y, o.z, 1.25);
-    synth.drum(o.x, o.y, o.z, 46, 1);
+    synth.cannon(o.x, o.y, o.z);
     const sx = Math.sin(this.ship.yaw) * this.ship.speed, sz = Math.cos(this.ship.yaw) * this.ship.speed;
     // a tongue of flame, then the bank of white smoke that hangs and drifts with the wind
     for (let i = 0; i < 4; i++) puffs.emit(o.x + d.x * i * 0.3, o.y + d.y * i * 0.3, o.z + d.z * i * 0.3, d.x * 12, d.y * 12, d.z * 12, 0.5 + i * 0.1, 3, 0.16 + i * 0.03, 3.2, 1.7, 0.55, 0.9, 3);
@@ -170,7 +169,7 @@ export class Guns {
           for (const t of this.targets) if (t.down <= 0 && Math.hypot(p.x - t.x, p.z - t.z) < 2.6) this.topple(t);
         } else if (p.y < ground) {
           s.live = false;
-          synth.drum(p.x, p.y, p.z, 60, 0.8);
+          synth.drum(p.x, p.y, p.z, 0, 0.9);
           for (let k = 0; k < 12; k++) puffs.emit(p.x, p.y + 0.2, p.z, (r() - 0.5) * 5, 2 + r() * 4, (r() - 0.5) * 5, 0.5, 1.4, 1.2 + r(), 0.62, 0.52, 0.38, 0.5, 1.6, 4);
         } else if (s.age > 9) s.live = false;
       }

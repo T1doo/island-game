@@ -1,9 +1,10 @@
 import type { AudioSystem } from '../../audio';
 
 /**
- * Sounds that are made on the spot instead of played from a file: the bell, drums, fireworks, the balloon's burner.
- * Each is a handful of oscillators and noise bursts on the effects bus, placed in the world like the other one-shots
- * (quieter and duller with distance, panned by direction).
+ * The sounds of the playthings. The tuned ones are made on the spot from a handful of oscillators and noise bursts
+ * (the bell, the chimes, the fog horn, the humming statues, the radio, whistles), placed in the world like the other
+ * one-shots (quieter and duller with distance, panned by direction). The ones a recording does better are recordings
+ * (tools/audio/build_audio.py): drums, fireworks, the cannon, the burner, creaking wood, paddles, gulls, wood on wood.
  */
 export class Synth {
   private noiseBuf: AudioBuffer | null = null;
@@ -36,6 +37,9 @@ export class Synth {
     setTimeout(() => { g.disconnect(); lp.disconnect(); pan?.disconnect(); }, 9000);
     return { ctx, out: g, t: ctx.currentTime + 0.01, d };
   }
+
+  /** how far a place is from the listener, in metres */
+  protected far(x: number, y: number, z: number): number { return Math.hypot(x - this.ear.x, y - this.ear.y, z - this.ear.z); }
 
   protected noise(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuf) {
@@ -151,16 +155,10 @@ export class Synth {
     for (const [mul, level, decay] of [[1, 0.6, 1.8], [2.76, 0.3, 1.0], [5.4, 0.16, 0.5]]) this.tone(a.ctx, a.out, a.t, f * mul, level * 0.4, decay);
   }
 
-  /** One stroke on a hand drum. `tone`: 0 low open note, 1 high one, 2 a slap on the rim. */
+  /** A hand drum, recorded: `tone` 0 is the deep middle of the skin, 1 the open edge, 2 a slap on the rim. */
   drum(x: number, y: number, z: number, tone: number, volume = 1, delay = 0): void {
-    const a = this.at(x, y, z, 0.75 * volume, 6, 140);
-    if (!a) return;
-    const t = a.t + delay;
-    if (tone >= 2) { this.burst(a.ctx, a.out, t, 0.55, 0.07, 'bandpass', 2400, 1.2); this.tone(a.ctx, a.out, t, 520, 0.25, 0.08, 'triangle', 380); return; }
-    const f = tone < 1 ? 92 : 168;
-    this.tone(a.ctx, a.out, t, f * 1.7, 0.9, tone < 1 ? 0.42 : 0.26, 'sine', f);
-    this.tone(a.ctx, a.out, t, f * 2.6, 0.22, 0.12, 'triangle', f * 1.9);
-    this.burst(a.ctx, a.out, t, 0.3, 0.035, 'bandpass', 1500, 0.9);
+    const hit = () => this.audio.playAt('drum', x, y, z, 0.85 * volume, 6, 140, 1, tone < 1 ? 0 : tone < 2 ? 1 : 2);
+    if (delay > 0) setTimeout(hit, delay * 1000); else hit();
   }
 
   /** A rocket leaving the ground: a rising whistle. */
@@ -171,60 +169,42 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.35, 0.25, 'highpass', 3000, 0.5);
   }
 
-  /** A shell bursting high up: the thump arrives late when it is far away, then the crackle. */
+  /** A shell bursting high up (a recording): the thump arrives late when it is far away, then the crackle. */
   boom(x: number, y: number, z: number, size = 1, crackle = false): void {
-    const a = this.at(x, y, z, 0.9 * size, 60, 1400);
-    if (!a) return;
-    const t = a.t + Math.min(1.2, a.d / 340);
-    this.tone(a.ctx, a.out, t, 120, 0.9, 0.5, 'sine', 38);
-    this.burst(a.ctx, a.out, t, 0.9, 0.7, 'lowpass', 1400, 0.5, 160);
-    this.burst(a.ctx, a.out, t, 0.4, 0.12, 'highpass', 2000, 0.5);
-    if (crackle) for (let i = 0; i < 26; i++) this.burst(a.ctx, a.out, t + 0.35 + Math.random() * 1.3, 0.12 + Math.random() * 0.14, 0.03, 'highpass', 3500 + Math.random() * 3000, 0.7);
+    const late = Math.min(1.2, this.far(x, y, z) / 340) * 1000;
+    setTimeout(() => this.audio.playAt('firework', x, y, z, Math.min(1, 0.9 * size), 60, 1400, size > 1.1 ? 0.88 : 1), late);
+    if (crackle) setTimeout(() => this.audio.playAt('crackle', x, y, z, 0.6, 60, 1400), late + 350);
   }
 
-  /** The balloon's burner: a second of roaring gas. */
+  /** A ship's gun going off (a recording), heard across the bay. */
+  cannon(x: number, y: number, z: number, volume = 1): void {
+    setTimeout(() => this.audio.playAt('cannon', x, y, z, volume, 40, 1400), Math.min(1.2, this.far(x, y, z) / 340) * 1000);
+  }
+
+  /** The balloon's burner: a second of roaring gas (a recording of a gas flame). */
   roar(x: number, y: number, z: number, seconds = 1.1): void {
-    const a = this.at(x, y, z, 0.3, 8, 160);
-    if (!a) return;
-    this.burst(a.ctx, a.out, a.t, 0.6, seconds, 'bandpass', 420, 0.6, 300);
-    this.burst(a.ctx, a.out, a.t, 0.3, seconds * 0.8, 'highpass', 2600, 0.4);
+    this.audio.playAt('burner', x, y, z, 0.55, 8, 160, Math.min(1.3, Math.max(0.8, 1.25 / seconds)));
   }
 
 
-  /** Water slapping a paddle and running off it. */
+  /** Water slapping a paddle and running off it (recorded strokes). */
   swash(x: number, y: number, z: number, volume = 1): void {
-    const a = this.at(x, y, z, 0.3 * volume, 6, 90);
-    if (!a) return;
-    this.burst(a.ctx, a.out, a.t, 0.5, 0.45, 'bandpass', 620 + Math.random() * 200, 0.8, 300);
-    this.burst(a.ctx, a.out, a.t + 0.12, 0.22, 0.6, 'highpass', 2600, 0.5);
+    this.audio.playAt('paddle', x, y, z, 0.6 * volume, 6, 90);
   }
 
-  /** A gull calling: a few falling mews, each a little lower than the one before. */
+  /** A gull calling (the same recordings as the gulls along the shore). */
   gull(x: number, y: number, z: number, volume = 1): void {
-    const a = this.at(x, y, z, 0.16 * volume, 30, 260);
-    if (!a) return;
-    const n = 2 + Math.floor(Math.random() * 4), base = 1500 + Math.random() * 350;
-    for (let i = 0; i < n; i++) {
-      const t = a.t + i * (0.26 + 0.02 * i), f = base * (1 - 0.035 * i);
-      this.tone(a.ctx, a.out, t, f * 0.82, 0.5, 0.2, 'triangle', f, 0.03);
-      this.tone(a.ctx, a.out, t + 0.07, f * 2, 0.16, 0.14, 'sine', f * 1.5, 0.02);
-    }
+    this.audio.playAt('gull', x, y, z, 0.16 * volume, 30, 260);
   }
 
-  /** Wood on wood, a creak: a door, a swing, an oar in its rowlock. */
+  /** Wood on wood, a creak (recorded): a door, a swing, an oar in its rowlock. A low `pitch` is a big timber, a high one a small squeak. */
   creak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
-    const a = this.at(x, y, z, 0.2 * volume, 3, 40);
-    if (!a) return;
-    this.tone(a.ctx, a.out, a.t, 240 * pitch, 0.25, 0.22, 'sawtooth', 330 * pitch, 0.05);
-    this.burst(a.ctx, a.out, a.t, 0.14, 0.2, 'bandpass', 900 * pitch, 6, 1300 * pitch);
+    this.audio.playAt('creak', x, y, z, 0.4 * volume, 3, 40, Math.min(1.8, Math.max(0.5, pitch ** 0.6)));
   }
 
-  /** Two stones meeting. */
+  /** Wood knocking on wood (recorded): a ring on its peg, a pulley, beads on a frame. */
   clack(x: number, y: number, z: number, pitch = 1, volume = 1): void {
-    const a = this.at(x, y, z, 0.5 * volume, 3, 50);
-    if (!a) return;
-    this.burst(a.ctx, a.out, a.t, 0.7, 0.045, 'bandpass', 1900 * pitch, 2.5);
-    this.tone(a.ctx, a.out, a.t, 310 * pitch, 0.3, 0.06, 'triangle', 200 * pitch);
+    this.audio.playAt('clack', x, y, z, 0.45 * volume, 3, 50, Math.min(1.8, Math.max(0.6, pitch ** 0.6)));
   }
 
   /** A run of notes played by one instrument case (a radio): each `at` seconds from now; `f` 0 is a tick of a shaker. */
