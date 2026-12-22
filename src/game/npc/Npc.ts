@@ -281,6 +281,8 @@ export class Npc {
   /** told whenever a new step of what they do begins (Islanders has the bell ring) */
   onStep: (clip: string) => void = () => {};
 
+  /** how many dances they have begun of their own accord */
+  private danced = Math.floor(Math.random() * 5);
   private arrive(): void {
     this.body(this.spot, this.pos);
     this.yaw = this.spot.yaw;
@@ -439,7 +441,7 @@ export class Npc {
     } else if (!this.pacing(dt, f)) {
       if (!this.lap) this.yaw = turnTo(this.yaw, this.spot.yaw, 1 - Math.exp(-dt * 4));
       this.stepFor += dt;
-      if (this.stepFor > this.act.steps[this.step].t) { this.stepFor = 0; this.step = (this.step + 1) % this.act.steps.length; this.onStep(this.act.steps[this.step].a); }
+      if (this.stepFor > this.act.steps[this.step].t) { this.stepFor = 0; this.step = (this.step + 1) % this.act.steps.length; if (this.act.steps[this.step].a === 'dance') this.danced++; this.onStep(this.act.steps[this.step].a); }
     }
   }
 
@@ -505,6 +507,13 @@ export class Npc {
     for (const o of this.skins) o.layers.set(full ? 0 : 31);
     if (this.far) this.far.visible = !full;
     this.wardrobe.setFar(!full);
+  }
+
+  /** The whole person with empty hands for a single picture somewhere else; call what comes back to have them as they were. */
+  lend(): () => void {
+    const d = this.detail, held = this.held;
+    this.setDetail(2); this.hold([]);
+    return () => { this.setDetail(d < 0 ? 0 : d); if (held) this.hold(held); };
   }
 
   /** Every part at once, light model included (for the warm-up pass). */
@@ -629,6 +638,7 @@ export class Npc {
     else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];
       anim = this.gesture.left > 0 ? this.gesture.clip : s.a;
+      if (anim === 'dance' && this.gesture.left <= 0) { const d = this.def.dances, clip = d ? d[this.danced % d.length] : 'dance'; if (ch.danceClip !== clip) ch.setDance(clip); }
       held = this.gesture.left > 0 ? this.answer?.things ?? NONE : this.mode === 'stay' ? s.hold ?? NONE : NONE;
     }
     if (this.mode === 'settle' || this.mode === 'leave') {      // the last steps to the place
