@@ -11,6 +11,8 @@ const BASE = 40, TOP = 90;
 const AROUND = [[0, 0], [0.7, 0.2], [-0.7, -0.2], [0.2, -0.7], [-0.2, 0.7], [1.6, 1.1], [-1.6, -1.1], [1.1, -1.6], [-1.1, 1.6]];
 /** Drawn again when the player has gone this far from its middle, and now and then for things that move. */
 const STRAY = 9, EVERY = 4;
+/** So many members of a group are drawn in one frame. */
+const AT_ONCE = 4;
 
 /**
  * What the rain falls on: the highest built thing over every spot around the player, drawn from straight above into a small
@@ -19,9 +21,9 @@ const STRAY = 9, EVERY = 4;
  * the ground is known anyway.
  */
 export class Roofs {
-  /** the picture in use, and the next one while it is being drawn: one group of buildings per frame, so that no frame carries it all */
+  /** the picture in use, and the next one while it is being drawn: a few things per frame, so that no frame carries it all */
   private readonly targets: THREE.WebGLRenderTarget[];
-  private next: { groups: THREE.Object3D[]; done: number; x: number; y: number; z: number } | null = null;
+  private next: { parts: { of: THREE.Object3D; things: THREE.Object3D[] }[]; done: number; x: number; y: number; z: number } | null = null;
   /** (top and bottom are swapped, so that the picture's rows run the same way as z) */
   private readonly eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, -SPAN / 2, SPAN / 2, 0.5, BASE + TOP);
   private readonly material: THREE.ShaderMaterial;
@@ -92,19 +94,21 @@ export class Roofs {
     const m = SPAN / PIXELS, x = Math.round(p.x / m) * m, z = Math.round(p.z / m) * m;
     this.stale = false; this.age = 0;
     this.at.set(x, p.y, z);
-    this.next = { groups: this.built().filter((o): o is THREE.Object3D => !!o && o.visible), done: 0, x, y: p.y, z };
+    const parts: { of: THREE.Object3D; things: THREE.Object3D[] }[] = [];
+    for (const of of this.built()) if (of?.visible) for (let i = 0; i < of.children.length; i += AT_ONCE) parts.push({ of, things: of.children.slice(i, i + AT_ONCE) });
+    this.next = { parts, done: 0, x, y: p.y, z };
   }
 
-  /** Draws the next group, and puts the picture to use when it is complete. */
+  /** Draws the next few things, and puts the picture to use when it is complete. */
   private go(): void {
     const n = this.next;
     if (!n) return;
-    const { renderer: r, stage } = this, group: THREE.Object3D | undefined = n.groups[n.done];
-    // the group is only borrowed for the picture: it stays where it is in the game's scene. Its lights are left out, because
+    const { renderer: r, stage } = this, part = n.parts[n.done];
+    // the things are only borrowed for the picture: they stay where they are in the game's scene. Lights are left out, because
     // their number would make another shader, and so are wakes, spray and dust, which have no normals and are no roof
-    stage.children = group ? [group] : [];
-    let dark = group ? this.lights.get(group) : [];
-    if (!dark) { dark = []; group.traverse((o) => { const m = o as THREE.Mesh & THREE.Light; if (m.isLight || (m.geometry && !m.geometry.attributes.normal)) dark!.push(o); }); this.lights.set(group, dark); }
+    stage.children = part?.things ?? [];
+    let dark = part ? this.lights.get(part.of) : [];
+    if (!dark) { dark = []; part.of.traverse((o) => { const m = o as THREE.Mesh & THREE.Light; if (m.isLight || (m.geometry && !m.geometry.attributes.normal)) dark!.push(o); }); this.lights.set(part.of, dark); }
     const lit = dark.filter((o) => o.visible);
     for (const o of lit) o.visible = false;
     this.floor.value = n.y - BASE;
@@ -124,7 +128,7 @@ export class Roofs {
       stage.children = [];
     }
     n.done++;
-    if (n.done < n.groups.length) return;
+    if (n.done < n.parts.length) return;
     this.next = null;
     const t = this.targets.reverse()[0];
     G.uRoof.value = t.texture;

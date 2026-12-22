@@ -8,10 +8,11 @@ export default async ({ run }) => {
   const out = await run((g) => {
     const res = [], info = g.renderer.info, names = () => new Set(info.programs.map((p) => p.cacheKey)), lights = () => { let n = 0; g.scene.traverseVisible((o) => { if (o.isLight) n++; }); return n; };
     const frame = () => { info.autoReset = false; info.reset(); g.renderEnabled = true; g.step(1 / 60); g.renderEnabled = false; return [info.render.calls, info.render.triangles]; };
+    const peak = () => { let f = [0, 0]; for (let i = 0; i < 8; i++) { const a = frame(); f = [Math.max(f[0], a[0]), Math.max(f[1], a[1])]; } return f; };
     g.player.teleport(-20, 205); g.rig.yaw = 3.14; g.rig.snap?.();
     g.weather.ask('clear', 1e9); g.weather.settle(); for (let i = 0; i < 30; i++) g.step(1 / 30);
-    for (let i = 0; i < 12; i++) frame();      // (the shadows are not drawn in every frame)
-    const before = names(), lamps = lights(), base = frame();
+    // (the shadows are not drawn in every frame)
+    const lamps = lights(), base = peak(), before = names();
     res.push(`clear: ${base[0]} calls, ${(base[1] / 1e6).toFixed(2)} M triangles, ${before.size} programs, ${lamps} lights`);
     let bad = 0;
     for (const [name, set] of [['cloudy'], ['shower'], ['storm'], ['mist'],
@@ -21,13 +22,13 @@ export default async ({ run }) => {
       if (set) set(); else { g.weather.ask(name, 1e9); g.weather.settle(); }
       for (let i = 0; i < 4; i++) g.step(1 / 30);
       if (name === 'storm') g.skyLights.thunderbolt(g.camera.position, 1200);
-      // the map of what keeps the rain out is drawn one group a frame: count the dearest of those frames, and a plain one
-      let f = [0, 0]; g.roofs.stale = true;
-      for (let i = 0; i < 10; i++) { const a = frame(); if (a[1] > f[1]) f = a; }
-      const plain = frame(), now = names(), fresh = [...now].filter((k) => !before.has(k));
+      g.roofs.stale = true;
+      const f = peak(), now = names(), fresh = [...now].filter((k) => !before.has(k));
       bad += fresh.length + Math.abs(lights() - lamps);
-      res.push(`${name}: ${f[0]} calls (${f[0] - base[0]}), ${((f[1] - base[1]) / 1e3).toFixed(0)} k more triangles (without the map ${plain[0] - base[0]}, ${((plain[1] - base[1]) / 1e3).toFixed(0)} k), ${fresh.length} new programs ${fresh.map((k) => { const p = info.programs.find((p) => p.cacheKey === k); return p.name || p.type + ':' + (k.match(/[a-z]+[\w]*-[\w-]+/) ?? [k.slice(0, 60)])[0]; }).join(',')}`);
+      res.push(`${name}: ${f[0]} calls (${f[0] - base[0]}), ${((f[1] - base[1]) / 1e3).toFixed(0)} k more triangles, ${fresh.length} new programs ${fresh.map((k) => { const p = info.programs.find((p) => p.cacheKey === k); return p.name || p.type + ':' + (k.match(/[a-z]+[\w]*-[\w-]+/) ?? [k.slice(0, 60)])[0]; }).join(',')}`);
     }
+    // the map of what keeps the rain out: drawn anew every few seconds, a small part in each frame
+    { let calls = 0, tris = 0, parts = 0; const R = g.roofs; R.begin(g.player.pos); while (R.next) { info.reset(); R.go(); parts++; calls = Math.max(calls, info.render.calls); tris = Math.max(tris, info.render.triangles); } res.push(`rain map: ${parts} parts, at most ${calls} calls and ${(tris / 1e3).toFixed(0)} k triangles in a frame`); }
     // script time of the weather's own parts
     g.sky.time = 14; g.weather.ask('storm', 1e9); g.weather.settle();
     const t0 = performance.now(), N = 600;
