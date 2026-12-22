@@ -17,12 +17,13 @@ float openAbove(vec3 p) {
   vec2 uv = (p.xz - uRoofBox.xy) / max(uRoofBox.z, 1.0);
   if (uRoofBox.z < 1.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
   // the wind carries drops in under an edge, and a beam alone keeps nothing dry
-  float o = 0.0, m = 0.6 / uRoofBox.z;
-  for (int i = 0; i < 5; i++) {
-    vec2 q = i == 0 ? vec2(0.0) : i == 1 ? vec2(m, 0.3 * m) : i == 2 ? vec2(-m, -0.3 * m) : i == 3 ? vec2(0.3 * m, -m) : vec2(-0.3 * m, m);
-    o += 1.0 - smoothstep(0.12, 0.3, texture2D(uRoof, uv + q).r + uRoofBox.w - p.y);
-  }
-  return smoothstep(0.3, 3.2, o);
+  // (nine heights, weighed by how near they are, so that the pixels of the map never show on the ground)
+  vec2 at = uv * float(textureSize(uRoof, 0).x), c = floor(at), f = at - c;
+  vec2 w[3]; w[0] = 0.5 * (1.0 - f) * (1.0 - f); w[1] = 0.5 + f * (1.0 - f); w[2] = 0.5 * f * f;
+  float o = 0.0;
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+    o += w[i].x * w[j].y * (1.0 - smoothstep(0.12, 0.3, texelFetch(uRoof, ivec2(c) + ivec2(i - 1, j - 1), 0).r + uRoofBox.w - p.y));
+  return smoothstep(0.05, 0.65, o);
 }
 vec2 ringsAt(vec2 p, float t) {
   vec2 cell = floor(p), f = fract(p) - 0.5;
