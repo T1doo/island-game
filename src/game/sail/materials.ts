@@ -76,6 +76,9 @@ export class SailMaterials {
   private tex = new Map<string, THREE.Texture>();
   private loads: Promise<unknown>[] = [];
 
+  /** the shared clock, for cloth that moves */
+  readonly time = G.uTime;
+
   constructor(private base: string = import.meta.env.BASE_URL) {}
 
   /** Resolves when the photographed grain has arrived (it is laid on whenever it does). */

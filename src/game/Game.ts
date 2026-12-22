@@ -563,7 +563,7 @@ export class Game {
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
     G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
-    { const wl = this.world.waterAt(cam.x, cam.z, this.time);
+    { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
       G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }

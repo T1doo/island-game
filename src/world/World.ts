@@ -45,6 +45,21 @@ export interface Deck {
 const DECK_LAP = 0.4;
 
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
+/** A solid thing that moves (a ship): boxes in its own space, carried by `matrix`. */
+export interface Mover {
+  /** own space to world, and back. Kept up to date by the owner. */
+  readonly matrix: THREE.Matrix4;
+  readonly inverse: THREE.Matrix4;
+  /** nothing of it lies further than this from its origin, seen from above */
+  readonly radius: number;
+  /** the boxes near a point of its own space */
+  near(x: number, z: number): readonly Block[];
+  /** a point of its own space that lies over the hull, between the keel and the mast tops */
+  covers(p: THREE.Vector3): boolean;
+  /** a covered point where feet and cameras stay dry although the sea stands around the hull */
+  dry(p: THREE.Vector3): boolean;
+}
+
 export class World {
   readonly meta: WorldMeta;
   readonly n: number;
@@ -175,6 +190,7 @@ export class World {
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
     }
+    if (this.movers.length) g = Math.max(g, this.moverGround(x, z, feetY));
     return g;
   }
 
@@ -202,6 +218,43 @@ export class World {
     };
     this.decks.push(d);
     return d;
+  }
+
+  /** Solid things that move: ships. Their blocks are in their own space and are tested there (see Mover). */
+  readonly movers: Mover[] = [];
+  private mp = new THREE.Vector3();
+
+  /** The ship whose hull (seen from above) covers this point, with the feet somewhere between keel and mast top; or null. */
+  aboard(x: number, y: number, z: number): Mover | null {
+    for (const m of this.movers) {
+      const dx = x - m.matrix.elements[12], dz = z - m.matrix.elements[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      if (m.covers(this.mp.set(x, y, z).applyMatrix4(m.inverse))) return m;
+    }
+    return null;
+  }
+
+  private moverGround(x: number, z: number, feetY: number): number {
+    let g = -Infinity;
+    for (const m of this.movers) {
+      const e = m.matrix.elements, dx = x - e[12], dz = z - e[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse);
+      let top = -Infinity;
+      for (const b of m.near(q.x, q.z)) if (!b.off && b.y1 > top && q.y > b.y1 - STEP && q.x >= b.minX && q.x <= b.maxX && q.z >= b.minZ && q.z <= b.maxZ) top = b.y1;
+      if (top > -Infinity) g = Math.max(g, feetY + (top - q.y) / Math.max(0.5, e[5]));      // straight up or down from the feet to a slightly tilted deck
+    }
+    return g;
+  }
+
+  private moverWall(x: number, z: number, feetY: number): boolean {
+    for (const m of this.movers) {
+      const dx = x - m.matrix.elements[12], dz = z - m.matrix.elements[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse);
+      for (const b of m.near(q.x, q.z)) if (!b.off && b.y1 > q.y + STEP && b.y0 < q.y + HEAD && q.x >= b.minX && q.x <= b.maxX && q.z >= b.minZ && q.z <= b.maxZ) return true;
+    }
+    return false;
   }
 
   /** Keep a circle free of plants and rocks. Call before the vegetation is placed. */
@@ -235,8 +288,12 @@ export class World {
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }
 
-  /** Water surface height at a point, or -Infinity when there is no water body there. */
-  waterAt(x: number, z: number, time: number): number {
+  /**
+   * Water surface height at a point, or -Infinity when there is no water body there. With `y` given, the answer is for
+   * something at that height: inside a ship's hull and on its decks there is no water.
+   */
+  waterAt(x: number, z: number, time: number, y?: number): number {
+    if (y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
     for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
@@ -346,6 +403,7 @@ export class World {
   private rockHit = -Infinity;
 
   private wallAt(x: number, z: number, feetY: number, climbing = false): boolean {
+    if (this.movers.length && this.moverWall(x, z, feetY)) return true;
     const blocks = this.blockGrid.get(this.key(x, z));
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > feetY + STEP && b.y0 < feetY + HEAD && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
@@ -370,7 +428,7 @@ export class World {
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
     this.rockHit = -Infinity;
-    if (!this.solidGrid.size && !this.blockGrid.size) return -Infinity;
+    if (!this.solidGrid.size && !this.blockGrid.size && !this.movers.length) return -Infinity;
     const R = World.RING;
     for (let iter = 0; iter < 14; iter++) {
       let px = 0, pz = 0, hit = false;
