@@ -16,6 +16,7 @@ import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { drawInSteps } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -198,7 +199,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -789,13 +790,13 @@ export class Game {
   }
 
   /**
-   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * Draw everything there is once, in small steps (render/prewarm.ts), so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
    * the first time something appears: a tool, an effect, a building on the far side of the island.
    * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
-  prewarm(): void {
+  async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -821,23 +822,8 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     for (const t of this.grass.mesh.children) t.visible = true;
-    try {
-      this.post.render(0);
-      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
-      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
-      // shadow caster is drawn once more with each side.
-      const casters = new Set<THREE.Material>();
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material;
-        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
-      });
-      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
-      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
-      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
-        for (const m of casters) m.shadowSide = side;
-        this.post.render(0);
-      }
-    } finally { for (const fn of undo) fn(); }
+    try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
+    finally { for (const fn of undo) fn(); }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */

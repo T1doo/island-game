@@ -2,6 +2,7 @@
 // `at` is [x, z] or [x, z, y]; `cam` is a free camera [x, y, z, targetX, targetY, targetZ].
 export const PLACES = [
   { name: 'spawn', at: [-20, 205], yaw: 0, pitch: 0.2 },
+  { name: 'bay inland', at: [-17, 211], yaw: 0, pitch: 0.12, cam: [-17, 2.6, 215, -20, 8, 180] },
   { name: 'bay from sea', at: [-20, 205], yaw: Math.PI, pitch: 0.2 },
   { name: 'market', at: [20, 212], yaw: 0.6, pitch: 0.15 },
   { name: 'camp', at: [-62, 185], yaw: 0.2, pitch: 0.15 },
