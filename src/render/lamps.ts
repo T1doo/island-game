@@ -54,6 +54,12 @@ export function setLamps(lamps: LampSource[]): void {
   LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
 }
 
+/** Put one lamp out or light it (a stall that is not always there). `n`: its place in the list given to setLamps. */
+export function switchLamp(n: number, color: readonly [number, number, number]): void {
+  const t = LAMPS.uLampData.value, a = ((Math.floor(n / ROW) * 2 + 1) * ROW + n % ROW) * 4;
+  (t.image.data as Float32Array).set(color, a); t.needsUpdate = true;
+}
+
 const PARS = /* glsl */ `
 uniform float uLampLevel;
 uniform highp sampler2D uLampCells;

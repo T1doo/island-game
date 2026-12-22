@@ -1,6 +1,9 @@
 import './items.css';
-import { HOTBAR, ITEMS, KEEPSAKES, RELICS, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
+import { HOTBAR, ITEMS, KEEPSAKES, RELICS, TRADED, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
 import type { Inventory } from '../game/items/Inventory';
+import { callIt, ROOM, type Fish, type Pantry } from '../game/Pantry';
+import { FIRE_MAX } from '../game/play/fishes';
+import { fishPicture } from '../game/Roast';
 import { button, group, row, toggle } from './Menu';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -20,6 +23,8 @@ export interface BagActions {
   along(id: Companion): boolean;
   setAlong(id: Companion, on: boolean): void;
   reset(): void;
+  /** eat something out of the bag: the handbook closes for it */
+  eat(what: 'coconut' | 'banana' | Fish): void;
 }
 
 export type Companion = 'parrot' | 'dog' | 'cat';
@@ -41,8 +46,10 @@ export class ItemsUi {
   private bagHost: HTMLElement | null = null;
   /** The item whose card is shown at the bottom of the bag page. */
   private picked: ItemId | null = null;
+  /** or the food whose card it is */
+  private food: 'coconut' | 'banana' | Fish | null = null;
 
-  constructor(private inventory: Inventory, private actions: BagActions) {
+  constructor(private inventory: Inventory, private actions: BagActions, private pantry: Pantry) {
     const hud = document.getElementById('hud')!;
     this.bar = el('div', 'hotbar');
     for (const id of HOTBAR) {
@@ -60,6 +67,7 @@ export class ItemsUi {
     hud.append(this.dot, this.cross, this.crossLabel, this.bar, this.card);
     for (const id of HOTBAR) if (inventory.known(id)) this.known.add(id);
     inventory.onChange(() => { this.sync(); this.renderBag(); });
+    pantry.onChange(() => this.renderBag());
     this.sync();
   }
 
@@ -121,13 +129,13 @@ export class ItemsUi {
     const top = el('div', 'bag-top');
     top.innerHTML = `<div class="bag-stat chests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5V8a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v2.5z" fill="#c98a3c"/><path d="M3.5 10.5h17V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="#a86a2c"/><path d="M3.5 10.5h17" stroke="#f2c84b" stroke-width="1.6"/><rect x="10.2" y="8.8" width="3.6" height="4.6" rx="1" fill="#f2c84b"/></svg>
       <span>宝箱</span><b>${opened}</b><i>/ ${chests.length}</i><div class="bag-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${chests.length}" aria-valuenow="${opened}" aria-label="已打开的宝箱"><div style="width:${chests.length ? (opened / chests.length) * 100 : 0}%"></div></div></div>
-      <div class="bag-stat coins">${icon('coin', 24)}<span>金币</span><b>${inv.count('coin')}</b></div>`;
+      <div class="bag-stat coins">${icon('coin', 24)}<span>老钱币</span><b>${inv.count('coin')}</b></div>`;
     root.append(top);
 
     const tools: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'lantern', 'gloves', 'fins', 'map'];
     if (!this.picked) this.picked = [...tools, ...WEARABLES, ...KEEPSAKES, ...RELICS].find((id) => inv.known(id)) ?? tools[0];
     const tile = (id: ItemId) => {
-      const def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id), on = this.picked === id;
+      const def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id), on = this.picked === id && !this.food;
       const b = el('button', 'bag-tile' + (known ? '' : ' locked') + (worn ? ' worn' : '') + (on ? ' on' : ''));
       b.type = 'button';
       b.setAttribute('aria-pressed', String(on));
@@ -140,7 +148,7 @@ export class ItemsUi {
       b.addEventListener('click', () => {
         // a second tap on a decoration puts it on or takes it off
         if (on && known && def.kind === 'wear') inv.wear(id, !worn);
-        else { this.picked = id; this.renderBag(); }
+        else { this.picked = id; this.food = null; this.renderBag(); }
       });
       return b;
     };
@@ -153,6 +161,8 @@ export class ItemsUi {
 
     const toolBox = group(root, '道具', `找到 ${tools.filter((id) => inv.known(id)).length} / ${tools.length}`);
     grid(toolBox, tools);
+
+    this.foodShelf(root, touch);
 
     const palBox = group(root, '伙伴', '选谁跟着你');
     for (const [id, name, with_, home] of COMPANIONS) {
@@ -173,7 +183,7 @@ export class ItemsUi {
     grid(seaBox, RELICS);
 
     // ---- the picked item, pinned to the bottom of the page while the shelves scroll
-    {
+    if (this.food) root.append(this.foodCard(this.food)); else {
       const id = this.picked, def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id);
       const card = el('div', 'bag-detail' + (known ? '' : ' locked'));
       const ic = el('div', 'bag-detail-icon');
@@ -189,7 +199,7 @@ export class ItemsUi {
         const how = (touch && def.howTouch) || def.how;
         if (how) { text.append(el('div', 'bag-how', how)); card.classList.add('has-how'); }
       } else {
-        text.append(el('div', 'bag-desc', RELICS.includes(id) ? (id === 'seaPearl' ? '海神殿在月牙湾外的礁盘边上，点亮四块石碑就能见到它。' : '它躺在海底的某个宝箱里。潜得深一点，留意闪光的地方。') : `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
+        text.append(el('div', 'bag-desc', TRADED.includes(id) ? '红帆的货郎船上有。带着老钱币去滩头找罗伯，或者敲敲岸边的铜钟叫船来。' : RELICS.includes(id) ? (id === 'seaPearl' ? '海神殿在月牙湾外的礁盘边上，点亮四块石碑就能见到它。' : '它躺在海底的某个宝箱里。潜得深一点，留意闪光的地方。') : `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
       }
       card.append(ic, text);
       if (known && def.kind === 'wear') {
@@ -214,8 +224,48 @@ export class ItemsUi {
     host.replaceChildren(root);
     host.scrollTop = keep;
   }
+
+  // ---------------------------------------------------------------- food: fruit, and every fish in the basket with its size
+  private foodShelf(root: HTMLElement, touch: boolean): void {
+    const p = this.pantry, box = group(root, '吃的和鱼篓', p.fish.length ? `鱼篓里 ${p.fish.length} / ${ROOM} 条` : '钓到的鱼可以放进鱼篓');
+    if (this.food && (typeof this.food === 'string' ? !p[this.food] : !p.fish.includes(this.food))) this.food = null;
+    const g = el('div', 'bag-grid');
+    const tile = (what: 'coconut' | 'banana' | Fish, pic: string, name: string, badge: string, key = '') => {
+      const on = this.food === what, b = el('button', 'bag-tile' + (on ? ' on' : '')), ic = el('span', 'bag-icon');
+      b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', `${name}，${badge}`);
+      ic.innerHTML = pic;
+      b.append(ic, el('span', 'bag-tile-name', name), el('span', 'bag-count', badge));
+      if (key && !touch) b.append(el('span', 'key small', key));
+      b.addEventListener('click', () => { this.food = what; this.renderBag(); });
+      g.append(b);
+    };
+    let n = 0;
+    for (const [what, name, key] of [['coconut', '椰子', '1'], ['banana', '香蕉', '2']] as const) if (p[what]) { tile(what, picture(what), name, `×${p[what]}`, key); n++; }
+    const order = [...p.fish].sort((a, b) => +!!b.cook - +!!a.cook || b.cm - a.cm);
+    for (const f of order) { tile(f, fishPicture(f), callIt(f), `${f.cm}厘米`, f.cook && f === order[0] ? '5' : ''); n++; }
+    for (; n === 0 || n % COLS; n++) g.append(el('div', 'bag-tile blank'));
+    box.append(g);
+  }
+
+  private foodCard(what: 'coconut' | 'banana' | Fish): HTMLElement {
+    const card = el('div', 'bag-detail'), ic = el('div', 'bag-detail-icon'), text = el('div', 'bag-detail-text'), fish = typeof what === 'string' ? null : what;
+    ic.innerHTML = fish ? fishPicture(fish) : picture(what as string);
+    const name = el('div', 'bag-name', fish ? callIt(fish) : what === 'coconut' ? '椰子' : '香蕉');
+    name.append(el('em', '', fish ? `${fish.cm} 厘米` : `× ${this.pantry[what as 'coconut' | 'banana']}`));
+    text.append(name, el('div', 'bag-desc', !fish ? (what === 'coconut' ? '敲开就能喝，也可以送人，或者喂山羊和小猪。' : '剥开就能吃。鹦鹉、小猪和海里的鱼都喜欢。')
+      : fish.cook === 'burnt' ? '烤过头了，黑乎乎的。想吃也能吃，就是表情不太好看。' : fish.cook ? '热乎乎的烤鱼，自己吃或者送给岛上的人都行。'
+        : fish.cm > FIRE_MAX ? '这么大一条，营地的火堆架不下。交给集市的阿贵烤，或者送给爱吃鱼的人。' : '到营地的火堆旁串起来烤，或者交给阿贵。陈伯、大鹏、福叔和小猫也爱吃鱼。'));
+    card.append(ic, text);
+    if (!fish || fish.cook) button(card, what === 'coconut' ? '喝掉' : '吃掉', () => this.actions.eat(what));
+    else {
+      let sure = false;
+      button(card, '放走', (b) => { if (!sure) { sure = true; b.textContent = '真的放走？'; return; } this.food = null; this.pantry.take(fish); });
+    }
+    return card;
+  }
 }
 
+const picture = (id: string): string => `<img src="${import.meta.env.BASE_URL}icons/items/${id}.webp" width="48" height="48" alt="" draggable="false">`;
 /** Tiles on one shelf of the bag (items.css lays the grid out to match). */
 const COLS = 6;
 const SLOT: Record<WearSlot, string> = { head: '戴在头上', face: '戴在脸上', ear: '别在耳边', neck: '挂在脖子上', shoulder: '站在肩上' };

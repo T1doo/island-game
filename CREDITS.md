@@ -92,6 +92,7 @@
 | [Bamboo Wall](https://polyhaven.com/a/bamboo_wall) | Amal Kumar | 竹墙 | CC0 |
 | [Weathered Planks](https://polyhaven.com/a/weathered_planks) | Dario Barresi, Dimitrios Savva | 木板 | CC0 |
 | [Rough Wood](https://polyhaven.com/a/rough_wood) | Rob Tuytel | 木料（栈道、桥、风车、树屋等） | CC0 |
+| [Rock Surface](https://polyhaven.com/a/rock_surface) | Amal Kumar | 登山步道的石板、台阶、牌坊（`stone_c`/`stone_n`，去色） | CC0 |
 | [White Plaster 02](https://polyhaven.com/a/white_plaster_02) | Rob Tuytel | 灰泥墙的凹凸 | CC0 |
 
 ### ambientCG 贴图（[ambientcg.com](https://ambientcg.com/)，CC0）
@@ -155,6 +156,10 @@
 | 火烈鸟 | [Flamingo](https://sketchfab.com/3d-models/flamingo-b363f8f4f7394ddb9d5b3a337f2f7fc7) | muppe5 | CC BY 4.0 |
 | 大公鸡 | [2017 Year of the Rooster](https://sketchfab.com/3d-models/2017-year-of-the-rooster-b811f79494b048cbb91b17a7387b0dce) | Sarath K | CC BY 4.0 |
 | 母鸡 | [chicken](https://sketchfab.com/3d-models/chicken-fef7c1969ee2420ea0e1481c3b4e6ec0) | polyplant3d | CC BY 4.0 |
+
+## 地图数据
+
+地球仪上的海岸线来自 [Natural Earth](https://www.naturalearthdata.com/)（1:110m 陆地），公共领域。
 
 ## 字体
 

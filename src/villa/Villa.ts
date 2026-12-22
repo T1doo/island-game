@@ -89,7 +89,7 @@ export interface Screen {
   w: number; h: number;
   /** id of the station the set is on (src/game/tv/stations.ts), empty when it is off */
   station: string;
-  /** playing one of the films that ship with the game; a live station leaves its name card on the screen instead */
+  /** playing one of the films that ship with the game; a live station shows its name card or lets its player be seen through the glass */
   film: boolean;
 }
 
@@ -138,6 +138,8 @@ export class Villa {
   readonly screens: Screen[] = [];
   private video: HTMLVideoElement | null = null;
   private wasNight: boolean | null = null;
+  /** the doors as they are drawn from afar */
+  private farDoors: THREE.Mesh | null = null;
   private tvOn: THREE.MeshBasicMaterial | null = null;
   /** The name card a live station leaves on the screen while nobody is watching it. */
   private tvCard: THREE.MeshBasicMaterial | null = null;
@@ -283,6 +285,12 @@ export class Villa {
       door.node = node;
       if (node) door.home.copy(node.position);
     }
+    // from afar all its doors are one plain mesh (a house has twenty and more, three draw calls each)
+    const plain = new THREE.Group();
+    for (const d of this.doors) if (d.node) plain.add(d.node.clone());
+    plain.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.lib.flat((m.material as THREE.Material).name); });
+    this.farDoors = joinPlain(plain);
+    if (this.farDoors) { this.farDoors.castShadow = this.farDoors.visible = false; root.add(this.farDoors); }
     // the shadow of the whole house is one mesh, and one for each door
     const leaves = new Set(this.doors.flatMap((d) => (d.node ? [d.node] : [])));
     joinShadows(root, true, leaves);
@@ -319,7 +327,7 @@ export class Villa {
     for (const p of d.pools) this.addWater(p);
     if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
-      for (const m of [this.tvOn!, this.tvCard!]) {
+      for (const m of [this.tvOn!, this.tvCard!, this.tvHole]) {
         const speck = new THREE.Mesh(new THREE.PlaneGeometry(0.005, 0.005), m);
         speck.position.copy(this.screens[0].at);
         speck.visible = false;
@@ -474,11 +482,19 @@ export class Villa {
     if (!this.screens.some((x) => x.film)) this.video!.pause();
   }
 
+  /** The live picture itself lies behind the canvas: the glass becomes a hole to see it through, or the card again. */
+  showThrough(screen: Screen, live: boolean): void {
+    screen.mesh.material = live ? this.tvHole : this.tvCard!;
+  }
+
   turnOff(screen: Screen): void {
     screen.on = screen.film = false; screen.station = '';
     screen.mesh.material = this.material('screen', 'kit');
     if (!this.screens.some((x) => x.film)) this.video?.pause();
   }
+
+  /** Writes nothing but alpha 0. Without blending, or three.js would make it solid. */
+  private readonly tvHole = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending, fog: false });
 
   private playFilm(file: string): void {
     const v = this.video!;
@@ -567,6 +583,10 @@ export class Villa {
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && dist < 130;
+    if (this.farDoors) {
+      const far = dist > 120;
+      if (far !== this.farDoors.visible) { this.farDoors.visible = far; for (const d of this.doors) if (d.node) d.node.visible = !far; }
+    }
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
     const night = hour < 6.2 || hour > 17.9;
     if (night !== this.wasNight) { this.wasNight = night; this.lampsWanted = null; }      // dusk and dawn undo what was set at a switch

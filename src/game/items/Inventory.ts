@@ -55,10 +55,10 @@ export class Inventory {
     this.commit();
   }
 
-  /** Use one up. Returns false when there is none. */
-  spend(id: ItemId): boolean {
-    if (this.count(id) <= 0) return false;
-    this.data.items[id] = this.count(id) - 1;
+  /** Use up `n`. Returns false when there are not enough. */
+  spend(id: ItemId, n = 1): boolean {
+    if (this.count(id) < n) return false;
+    this.data.items[id] = this.count(id) - n;
     this.commit();
     return true;
   }

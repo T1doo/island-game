@@ -50,7 +50,7 @@ function mirrored<T extends THREE.MeshStandardMaterial>(m: T, more?: (sh: THREE.
 }
 
 export interface HeldMaterials {
-  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; pals: THREE.MeshStandardMaterial; finds: THREE.MeshStandardMaterial; lamp: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
+  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; pals: THREE.MeshStandardMaterial; finds: THREE.MeshStandardMaterial; catch: THREE.MeshStandardMaterial; lamp: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
   water: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; line: THREE.LineBasicMaterial;
 }
 
@@ -78,7 +78,7 @@ export function makeMaterials(sheet: (name: string) => THREE.MeshStandardMateria
   const lamp = baked('lamp');
   lamp.emissiveMap = lamp.map; lamp.emissive.set(0xffc489); lamp.emissiveIntensity = 0;
   return {
-    food: baked('food'), gear: baked('gear'), pals: baked('pals'), finds: baked('finds'), lamp, cloth,
+    food: baked('food'), gear: baked('gear'), pals: baked('pals'), finds: baked('finds'), catch: baked('catch'), lamp, cloth,
     water: mirrored(new THREE.MeshStandardMaterial({ name: 'held-water', color: 0xe6efe6, roughness: 0.06, transparent: true, opacity: 0.8 })),
     lens: mirrored(new THREE.MeshStandardMaterial({ name: 'held-lens', color: 0x141f27, roughness: 0.05, metalness: 0.35 })),
     // the globe of the lantern; `glowLamp` lights it up from inside

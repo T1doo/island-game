@@ -4,9 +4,13 @@
 export const U = 3, H = 2.8, RISE = 2.1, PITCH = 0.7;
 
 export type Kind = 'floor' | 'steps' | 'stairs' | 'rail' | 'wall' | 'window' | 'door' | 'slope' | 'gable' | 'hip';
-export type ItemKind = 'bed' | 'table' | 'chair' | 'armchair' | 'shelf' | 'dresser' | 'kitchen' | 'rug' | 'lamp' | 'plant';
+export type ItemKind = 'bed' | 'table' | 'chair' | 'armchair' | 'shelf' | 'dresser' | 'kitchen' | 'rug' | 'lamp' | 'plant' | TradeKind;
+/** Furniture that has to be traded for first, at the merchant's boat (src/game/trade). */
+export type TradeKind = 'vase' | 'shipLamp' | 'globe' | 'teaTable' | 'screen' | 'rocker' | 'shipModel' | 'gramophone';
+export const TRADE_KINDS: TradeKind[] = ['vase', 'shipLamp', 'globe', 'teaTable', 'screen', 'rocker', 'shipModel', 'gramophone'];
 export const KINDS: Kind[] = ['floor', 'steps', 'stairs', 'rail', 'wall', 'window', 'door', 'slope', 'gable', 'hip'];
-export const ITEM_KINDS: ItemKind[] = ['bed', 'table', 'chair', 'armchair', 'shelf', 'dresser', 'kitchen', 'rug', 'lamp', 'plant'];
+/** (saved houses count into this list: only ever add at the end) */
+export const ITEM_KINDS: ItemKind[] = ['bed', 'table', 'chair', 'armchair', 'shelf', 'dresser', 'kitchen', 'rug', 'lamp', 'plant', ...TRADE_KINDS];
 
 /** A finish: `f` picks the model (what it is made of), `c` the colour of its painted parts, `d` that of a door in it. */
 export interface Look { name: string; f?: string; c: number; d?: number }
@@ -44,7 +48,7 @@ export const PIECES: Record<Kind, PieceDef> = {
   gable: { kind: 'gable', label: '人字顶', looks: ROOF_LOOKS, family: 'roof' },
   hip: { kind: 'hip', label: '转角顶', looks: ROOF_LOOKS, family: 'roof' },
 };
-export interface ItemDef { kind: ItemKind; label: string; looks: Look[]; model: string; /** how close one has to be to use it */ reach: number; /** height of its anchor for the prompt */ y: number }
+export interface ItemDef { kind: ItemKind; label: string; looks: Look[]; model: string; /** how close one has to be to use it */ reach: number; /** height of its anchor for the prompt */ y: number; /** a lamp: how far its light hangs to the side, and how high */ light?: [number, number] }
 export const ITEMS: Record<ItemKind, ItemDef> = {
   bed: { kind: 'bed', label: '床', looks: FABRIC, model: 'bBed', reach: 1.75, y: 0.6 },
   table: { kind: 'table', label: '餐桌', looks: PLAIN, model: 'bTable', reach: 0, y: 0.7 },
@@ -54,8 +58,16 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
   dresser: { kind: 'dresser', label: '梳妆柜', looks: PAINT, model: 'bDresser', reach: 1.25, y: 1 },
   kitchen: { kind: 'kitchen', label: '厨台', looks: PAINT, model: 'bKitchen', reach: 1.45, y: 1 },
   rug: { kind: 'rug', label: '地毯', looks: FABRIC, model: 'bRug', reach: 0, y: 0.1 },
-  lamp: { kind: 'lamp', label: '落地灯', looks: PLAIN, model: 'bLamp', reach: 1.2, y: 1.2 },
+  lamp: { kind: 'lamp', label: '落地灯', looks: PLAIN, model: 'bLamp', reach: 1.2, y: 1.2, light: [0.27, 1.3] },
   plant: { kind: 'plant', label: '盆栽', looks: PLAIN, model: 'bPlant', reach: 1.0, y: 0.6 },
+  vase: { kind: 'vase', label: '青花瓷瓶', looks: PLAIN, model: 'bVase', reach: 1.1, y: 0.8 },
+  shipLamp: { kind: 'shipLamp', label: '船灯', looks: PLAIN, model: 'bShipLamp', reach: 1.1, y: 1, light: [0, 1.02] },
+  globe: { kind: 'globe', label: '地球仪', looks: PLAIN, model: 'bGlobe', reach: 1.2, y: 0.8 },
+  teaTable: { kind: 'teaTable', label: '茶台', looks: PLAIN, model: 'bTeaTable', reach: 1.3, y: 0.5 },
+  screen: { kind: 'screen', label: '山水屏风', looks: PLAIN, model: 'bScreen', reach: 0, y: 1 },
+  rocker: { kind: 'rocker', label: '摇椅', looks: FABRIC, model: 'bRocker', reach: 1.2, y: 0.5 },
+  shipModel: { kind: 'shipModel', label: '帆船模型', looks: PLAIN, model: 'bShipModel', reach: 1.2, y: 0.9 },
+  gramophone: { kind: 'gramophone', label: '留声机', looks: PLAIN, model: 'bGramophone', reach: 1.2, y: 0.9 },
 };
 
 export type Pick = { type: 'piece'; kind: Kind } | { type: 'item'; kind: ItemKind } | { type: 'house'; id: string };
@@ -66,5 +78,6 @@ export const TABS: Tab[] = [
   { label: '地板', picks: [p('floor'), p('steps'), p('stairs'), p('rail')] },
   { label: '墙', picks: [p('wall'), p('window'), p('door')] },
   { label: '屋顶', picks: [p('slope'), p('gable'), p('hip')] },
-  { label: '家具', picks: ITEM_KINDS.map(f) },
+  { label: '家具', picks: ITEM_KINDS.filter((k) => !(TRADE_KINDS as string[]).includes(k)).map(f) },
+  { label: '摆件', picks: TRADE_KINDS.map(f) },
 ];
