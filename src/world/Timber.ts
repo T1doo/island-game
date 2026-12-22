@@ -46,19 +46,23 @@ export class Timber {
     const k = 0.88 + this.rnd() * 0.2, c: RGB = [col[0] * k, col[1] * k, col[2] * k];
     this.planks.pole(a, b, r, r * 0.88, 8, c);
     const d = b.clone().sub(a).divideScalar(len);
-    for (let s = 0.25 + this.rnd() * 0.2; s < len - 0.1; s += 0.42 + this.rnd() * 0.08) {
-      const p = a.clone().addScaledVector(d, s), rr = r * (1.1 - 0.12 * s / len);
-      this.planks.pole(p.clone().addScaledVector(d, -0.013), p.addScaledVector(d, 0.013), rr, rr, 8, NODE);
-    }
+    this.planks.thin(() => {
+      for (let s = 0.25 + this.rnd() * 0.2; s < len - 0.1; s += 0.42 + this.rnd() * 0.08) {
+        const p = a.clone().addScaledVector(d, s), rr = r * (1.1 - 0.12 * s / len);
+        this.planks.pole(p.clone().addScaledVector(d, -0.013), p.addScaledVector(d, 0.013), rr, rr, 8, NODE);
+      }
+    });
   }
 
   /** Rope wound round a joint, along `axis`. */
   lash(p: THREE.Vector3, axis: THREE.Vector3, r = 0.062, h = 0.11): void {
     const d = axis.clone().normalize().multiplyScalar(h / 2);
-    for (let i = 0; i < 3; i++) {
-      const o = (i - 1) * 0.66;
-      this.plain.pole(p.clone().addScaledVector(d, o - 0.3), p.clone().addScaledVector(d, o + 0.3), r, r, 7, i % 2 ? ROPE : [0.42, 0.31, 0.16]);
-    }
+    this.plain.thin(() => {
+      for (let i = 0; i < 3; i++) {
+        const o = (i - 1) * 0.66;
+        this.plain.pole(p.clone().addScaledVector(d, o - 0.3), p.clone().addScaledVector(d, o + 0.3), r, r, 7, i % 2 ? ROPE : [0.42, 0.31, 0.16]);
+      }
+    });
   }
 
   /** A sawn board from a to b with its own shade and a hair of unevenness. `up` is the way its face looks. */
@@ -76,15 +80,18 @@ export class Timber {
   /** A log or squared post, dark timber. */
   log(a: THREE.Vector3, b: THREE.Vector3, r = 0.07): void { this.planks.pole(a, b, r, r * 0.92, 8, DARK); }
 
-  /** A rope that sags `sag` metres in the middle. */
+  /** A rope that sags `sag` metres in the middle. Thin ones do not collide: they give way. */
   rope(a: THREE.Vector3, b: THREE.Vector3, sag = 0, r = 0.016, col: RGB = ROPE): void {
     const n = sag > 0.01 ? Math.max(4, Math.min(24, Math.round(a.distanceTo(b) / 0.5))) : 1;
     let p = a;
-    for (let i = 1; i <= n; i++) {
-      const t = i / n, q = a.clone().lerp(b, t); q.y -= sag * 4 * t * (1 - t);
-      this.plain.pole(p, q, r, r, 5, col);
-      p = q;
-    }
+    const draw = () => {
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, q = a.clone().lerp(b, t); q.y -= sag * 4 * t * (1 - t);
+        this.plain.pole(p, q, r, r, 5, col);
+        p = q;
+      }
+    };
+    if (r < 0.02) this.plain.thin(draw); else draw();
   }
 
   iron(a: THREE.Vector3, b: THREE.Vector3, r = 0.014): void { this.plain.pole(a, b, r, r, 6, IRON); }
@@ -124,8 +131,12 @@ export class Timber {
     }
   }
 
-  /** Hand the meshes to the scenery, which hides them beyond `far` metres (the thin things much sooner). */
-  finish(kit: TimberKit, dressing: Dressing, far = 420): void {
+  /**
+   * Hand the meshes to the scenery, which hides them beyond `far` metres (the thin things much sooner). Boards, posts and
+   * rails collide as drawn unless `solid` is false (things fixed flat to the rock that a climber moves over).
+   */
+  finish(kit: TimberKit, dressing: Dressing, far = 420, solid = true): void {
+    if (solid) dressing.solid('timber', this.plain.solids(this.planks.solids()));
     const add = (b: Batch, mat: THREE.Material, depth: THREE.Material | null, reach: number, wind = false) => {
       if (b.empty) return;
       const g = b.geometry(wind), mesh = new THREE.Mesh(g, mat), s = g.boundingSphere!;

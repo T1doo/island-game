@@ -12,6 +12,7 @@ import random
 import numpy as np
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, SAND, awning, cabana, crate_of, fish, hull_sheet, out
+from scenery_camp import build_camp_play, rowboat_hull
 from scenery_market import build_market
 from scenery_props import build_props
 from skit import (BLUE, DARK, FLAME, IRON, PAINT_WHITE, RED, ROPE, STONE, TEAL, WARM, WHITE, WOOD, WOOD_DARK, WOOD_OLD, WOOD_PALE, YELLOW, cone,
@@ -40,14 +41,11 @@ def rowboat(emit):
     hull, solid = MB(), MB()
     L = 3.5
 
-    def hc(t, s):
-        a = abs(s)
-        return shade(PAINT_WHITE, 1.0) if a > 0.8 else (shade(PAINT_WHITE, 0.6) if a > 0.74 else shade(PAINT_WHITE, 0.82 - 0.06 * (int(a * 6) % 2)))
-    P = hull_sheet(hull, L, 0.68, 0.52, 0.16, hc, nu=16, nv=10, bow=2.0, stern=3.2, keel_rise=0.12, flare=0.6)
+    P = rowboat_hull(hull, solid, L)
     # gunwale: a rail along each sheer line
     for sgn in (0.0, 1.0):
         pts = [np.array(P(u / 16, sgn)) + v3(0, 0.012, 0) for u in range(17)]
-        tube(solid, pts, [0.03] * 17, 5, [WOOD] * 17, [(0, 0)] * 17, cap=False)
+        tube(solid, pts, [0.03] * 17, 9, [WOOD] * 17, [(0, 0)] * 17, cap=False)
     # keel strip, floor boards, three thwarts, transom knee
     box(solid, v3(0, 0.02, 0), (L / 2 - 0.25, 0.03, 0.035), WOOD_DARK)
     for k in range(-2, 3):
@@ -108,25 +106,6 @@ def bell(emit):
     sphere(log_s, v3(0.98, -2.12, 0), 0.04, shade(ROPE, 0.8), 5)
     cylinder(log_s, v3(-0.63, -1.2, 0), v3(-0.66, -1.2, 0), 0.1, 0.085, 9, shade(ROPE, 0.9))    # padded striking end
     out(emit, 'bellLog', tri_planks=log_p, solid=log_s)
-
-
-# ------------------------------------------------------------------ drums
-def drums(emit):
-    """Three goblet drums on a low rack; heads at about y = 0.95, 0.8 and 1.1."""
-    solid, planks = MB(), MB()
-    for (x, z, h, r, col) in ((-0.48, 0.02, 0.8, 0.2, hexc('#8a4f33')), (0.0, 0.1, 0.95, 0.24, hexc('#6f4a30')), (0.52, 0.0, 1.1, 0.19, hexc('#9a6238'))):
-        prof = [(r * 0.62, 0.0), (r * 0.5, h * 0.18), (r * 0.42, h * 0.42), (r * 0.72, h * 0.66), (r, h * 0.9), (r * 1.02, h)]
-        lathe(solid, prof, 12, col, at=(x, 0, z), cols=[shade(col, 0.7), shade(col, 0.85), col, shade(col, 1.08), col, shade(col, 0.9)])
-        lathe(solid, [(r * 1.04, h - 0.02), (r * 1.03, h + 0.012), (0.01, h + 0.018)], 12, CREAM, at=(x, 0, z), cols=[hexc('#d8c8a4'), CREAM, hexc('#e9dcc0')])
-        torus(solid, (x, h - 0.03, z), r * 1.05, 0.016, ROPE, 12, 4)
-        torus(solid, (x, h * 0.46, z), r * 0.47, 0.014, ROPE, 10, 4)
-        for k in range(10):                                                  # lacing
-            a0, a1 = k * math.tau / 10, (k + 0.5) * math.tau / 10
-            cylinder(solid, v3(x + math.cos(a0) * r * 1.04, h - 0.03, z + math.sin(a0) * r * 1.04), v3(x + math.cos(a1) * r * 0.48, h * 0.46, z + math.sin(a1) * r * 0.48), 0.006, 0.006, 3, shade(ROPE, 0.92), cap=False)
-        for k, acc in enumerate((RED, YELLOW, TEAL)):                        # painted zigzag foot
-            torus(solid, (x, 0.05 + 0.045 * k, z), r * (0.63 - 0.035 * k), 0.011, acc, 10, 4)
-    box(planks, v3(0, 0.03, 0.05), (0.95, 0.03, 0.42), shade(WARM, 0.8))
-    out(emit, 'drums', solid=solid, tri_planks=planks)
 
 
 # ------------------------------------------------------------------ fishing
@@ -248,32 +227,6 @@ def cabana_open(emit):
     box(knob, v3(w / 2, fl + wall - 0.33 - 0.22 + 0.2, 0.03), (0.1, 0.075, 0.006), hexc('#2d4a5e'))
     emit('cabanaDoor', 'paint', 0, door, **HARD)
     emit('cabanaDoor', 'solid', 0, knob)
-
-
-# ------------------------------------------------------------------ fireworks
-def fireworks(emit):
-    """A crate of rockets pointing at the sky, with a few shells on the sand."""
-    solid, planks = MB(), MB()
-    box(planks, v3(0, 0.2, 0), (0.42, 0.2, 0.3), WARM, top_col=shade(WARM, 0.5))
-    for s in (-1, 1):
-        box(planks, v3(0, 0.33, s * 0.31), (0.44, 0.035, 0.012), shade(WARM, 0.85))
-        box(planks, v3(0, 0.1, s * 0.31), (0.44, 0.035, 0.012), shade(WARM, 0.85))
-    rng = random.Random(9)
-    cols = [RED, TEAL, YELLOW, hexc('#b86bd6'), hexc('#58b368'), hexc('#ff8f3a')]
-    for i in range(7):
-        x, z = -0.3 + (i % 4) * 0.2 + (0.1 if i >= 4 else 0), -0.12 if i < 4 else 0.12
-        M = rot_z(rng.uniform(-0.16, 0.16)) @ rot_x(rng.uniform(-0.14, 0.14))
-        b = v3(x, 0.25, z)
-        c = cols[i % 6]
-        cylinder(solid, b, b + M @ v3(0, 0.55, 0), 0.006, 0.006, 4, WOOD_PALE)                   # stick
-        cylinder(solid, b + M @ v3(0.018, 0.5, 0), b + M @ v3(0.018, 0.78, 0), 0.032, 0.032, 8, c)
-        cylinder(solid, b + M @ v3(0.018, 0.6, 0), b + M @ v3(0.018, 0.66, 0), 0.034, 0.034, 8, PAINT_WHITE, cap=False)
-        cone(solid, b + M @ v3(0.018, 0.78, 0), b + M @ v3(0.018, 0.9, 0), 0.04, 8, shade(c, 0.75), shade(c, 1.1))
-    for (x, z, c) in ((0.7, 0.2, RED), (0.82, -0.1, TEAL), (-0.75, 0.25, YELLOW)):               # mortar shells
-        sphere(solid, v3(x, 0.09, z), 0.09, c, 8)
-        cylinder(solid, v3(x, 0.17, z), v3(x + 0.03, 0.26, z), 0.006, 0.004, 4, ROPE)
-    box(solid, v3(0, 0.26, 0.325), (0.2, 0.09, 0.004), hexc('#f4ead2'))
-    out(emit, 'fireworkCrate', solid=solid, tri_planks=planks)
 
 
 # ------------------------------------------------------------------ hot-air balloon
@@ -429,11 +382,10 @@ def boardwalk(emit):
 def build_play(emit):
     rowboat(emit)
     bell(emit)
-    drums(emit)
     tackle(emit)
     cairn_stones(emit)
     cabana_open(emit)
-    fireworks(emit)
+    build_camp_play(emit)
     balloon(emit)
     festoon(emit)
     bunting(emit)
