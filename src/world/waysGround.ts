@@ -49,7 +49,7 @@ export const forestWays = (): readonly Way[] => ways;
 type P2 = [number, number];
 
 /** A smooth line through the points, one point every metre. */
-function fine(p: P2[]): P2[] {
+export function fine(p: P2[]): P2[] {
   const dense: P2[] = [];
   for (let i = 0; i + 1 < p.length; i++) {
     const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
@@ -151,7 +151,7 @@ export function applyWays(assets: GameAssets): void {
 }
 
 /** One even grade over the ground between two stations; the ends keep the heights they are given. */
-function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean): void {
+export function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean): void {
   const n = b - a + 1, dist = (i: number) => S[a + i].dist, high: number[] = [];
   let t: number[] = [];
   for (let i = 0; i < n; i++) {

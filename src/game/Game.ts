@@ -63,6 +63,8 @@ import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
 import { ForestWays } from '../world/ForestWays';
+import { applyTeaHill, refineTeaHill } from '../world/teaGround';
+import { TeaHill } from '../world/TeaHill';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
 import { Isles } from '../world/isles/Isles';
@@ -150,6 +152,7 @@ export class Game {
   readonly vegetation: Vegetation;
   readonly route: Route;
   private ways: ForestWays;
+  readonly tea: TeaHill;
   readonly sites: Sites;
   readonly dressing: Dressing;
   private readonly shadowCull: ShadowCull;
@@ -296,6 +299,8 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applyWays(assets);           // the beds of the paths through the western rainforest
+    applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
+    refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -327,6 +332,7 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    this.tea = new TeaHill(this.world, this.route, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -365,6 +371,7 @@ export class Game {
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
     wind.build(this.dressing);
+    this.tea.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest

@@ -36,7 +36,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路', teaHill: '茶山石阶', teaNorth: '茶山小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -75,6 +75,7 @@ export const POIS: Poi[] = [
   { id: 'waterMill', name: '水车磨坊', kind: 'landmark', x: 91.7, z: 7.2, built: true, blurb: '溪水推着的大木轮，扳动闸杆可以让它停下' },
   { id: 'windmill', name: '风车小丘', kind: 'landmark', x: -154, z: 86, built: true, blurb: '白墙草顶的老风车，屋后的刹车能让风帆停转' },
   { id: 'treeHouse', name: '林中树屋', kind: 'landmark', x: 341, z: 36, built: true, blurb: '爬上梯子，走过索桥，再坐滑索穿过树林' },
+  { id: 'teaHouse', name: '云岫茶舍', kind: 'building', x: 384, z: 118, built: true, blurb: '茶山顶上的重檐茶馆：沿梯田采茶、下锅炒茶，再坐下来泡一壶，看茶垄一层层落到海边' },
   { id: 'wreck', name: '沉船湾', kind: 'landmark', x: -292, z: -376, built: true, blurb: '搁浅的老商船，船舱里还留着航海日志' },
   { id: 'trailhead', name: '登山口', kind: 'landmark', x: -55, z: -53, built: true, blurb: '登顶步道从这里开始，沿路标走就能到山顶' },
   { id: 'pavilion', name: '半山亭', kind: 'viewpoint', x: -99, z: -122, built: true, blurb: '半山腰的六角亭，歇脚看海' },

@@ -47,4 +47,11 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-6.4, -6.4, 6.4, 6.4], [-2, 6.4, 2, 7.4], [-7.4, -1.6, -6.4, 1.6], [-1.55, 7.3, 1.55, 20.8]],
     pits: [], clear: [[-8, -8, 8, 20]], lamp: 0.8,
   },
+  {
+    // 云岫茶舍: the tea house on top of the tea hill, looking over its terraces to the sea; roasting room in the west wing, a small pavilion among the rows
+    id: 'tea', name: '云岫茶舍', x: 384, z: 118, rot: 0, pad: 19.9, floor: 0.5,
+    flat: [-13.4, -7.4, 9.6, 13], blend: 4,
+    bare: [[-12.6, -6.4, 8.2, 6.2], [-7.2, 6, 7.2, 13], [-13.4, 3.6, -8, 6.6], [29.6, -2, 35.2, 4]],
+    pits: [], clear: [[-14, -10, 10, -7], [-14, 2, -6, 12]], lamp: 0.75,
+  },
 ];
