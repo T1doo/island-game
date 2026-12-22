@@ -4,7 +4,7 @@ import { FineGround } from './isles/ground';
 import type { IsleSquare } from './isles/data';
 import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf } from './trailGround';
-import { fine as smoothLine, grade, type Joint } from './waysGround';
+import { BRANCHES, fine as smoothLine, forestWays, grade, type Joint } from './waysGround';
 
 /**
  * The tea hill in the east: six terraces that step down from the tea house to the railway, held by dry-stone walls, and
@@ -68,7 +68,7 @@ const BOX = { i0: 0, i1: 0, j0: 0, j1: 0 };
 const MAIN: [number, number][] = [[384, 130.8], [384, 134], [385, 140], [387.6, 150], [389.5, 160], [391.6, 170], [393.7, 178.1]];
 const STATION_Y = 9.65, HALF = 1.15;
 /** From the gate round the west side of the house up to the path along the east coast. */
-const NORTH: [number, number][] = [[384, 132.4], [379, 132.3], [373.6, 130.6], [369, 126], [367.6, 118], [368.6, 109], [373, 101], [379.5, 92], [385, 80], [388.4, 66], [390.2, 54], [390, 46.4]];
+const NORTH: [number, number][] = [[384, 132.4], [379, 132.3], [373.6, 130.6], [369, 126], [367.6, 118], [368.6, 109], [373, 101], [379.5, 92], [385, 80], [388.2, 66], [387.7, 54], [389.9, 45.9]];
 
 /** Shapes the terraces on the grid of the whole island, plans the two paths and adds them to the paths of the map. */
 export function applyTeaHill(assets: GameAssets): void {
@@ -132,10 +132,18 @@ function main(ground: (x: number, z: number) => number): TeaPath {
 }
 
 function north(ground: (x: number, z: number) => number): TeaPath {
-  const S = stations(smoothLine(NORTH), ground, 0.98), last = S.length - 1;
-  grade(ground, S, 0, last, TEA.court + OVER, ground(S[last].x, S[last].z) + 0.03, false);
+  const S = stations(smoothLine(NORTH), ground, 0.98), end = S[S.length - 1], joints: Joint[] = [{ x: 384 - HALF + 0.012, z: 132.4, nx: -1, nz: 0 }];
+  // it runs into the side of the stone road to the east coast: at its height, up to its edge, where that has no edging stones
+  const road = forestWays().find((w) => w.id === 'east')?.stations, near = (s: Station) => Math.hypot(s.x - end.x, s.z - end.z);
+  let y = ground(end.x, end.z) + 0.03;
+  if (road) {
+    const m = road.reduce((a, s) => (near(s) < near(a) ? s : a)), out = m.dx * (S[0].z - m.z) - m.dz * (S[0].x - m.x) > 0 ? 1 : -1, nx = -m.dz * out, nz = m.dx * out;
+    joints.push({ x: m.x + nx * (m.half + 0.012), z: m.z + nz * (m.half + 0.012), nx, nz }); BRANCHES.push({ x: m.x + nx * m.half, z: m.z + nz * m.half, r: 1.25 });
+    y = m.y;
+  }
+  grade(ground, S, 0, S.length - 1, TEA.court + OVER, y, false);
   for (const s of S) if (s.dist < 5) s.y = TEA.court + OVER;            // level before the gate
-  return { id: 'teaNorth', stations: S, joints: [{ x: 384 - HALF + 0.012, z: 132.4, nx: -1, nz: 0 }], wild: true };
+  return { id: 'teaNorth', stations: S, joints, wild: true };
 }
 
 /**

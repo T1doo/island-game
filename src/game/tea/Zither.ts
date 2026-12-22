@@ -48,7 +48,7 @@ export class Zither {
 
   private play(): void {
     this.song = this.upcoming; this.no++; this.t = -0.9; this.next = 0;
-    this.c.play.player.touch.start({ seconds: this.song.length + 1.2, bow: 0.25, eyes: this.at.localToWorld(new THREE.Vector3(-0.04, STRING.y, 0.3)), R: (_t, k) => this.pluck(k), L: (_t, k) => this.stop(k) });
+    this.c.play.player.touch.start({ seconds: this.song.length + 1.2, bow: 0.25, back: -0.32, eyes: this.at.localToWorld(new THREE.Vector3(-0.04, STRING.y, 0.06)), R: (_t, k) => this.pluck(k), L: (_t, k) => this.stop(k) });
   }
   private pluck(k: Contact): boolean {
     const h = this.right;
