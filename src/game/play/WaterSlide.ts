@@ -101,7 +101,9 @@ export class WaterSlide implements Toy {
     const pl = this.ctx.player;
     this.on = false;
     pl.pos.addScaledVector(T, 0.4); pl.pos.y += 0.25;
-    pl.launch(T.x * this.v * 0.75, 1.6, T.z * this.v * 0.75);
+    const up = this.line.toss ?? 1.6, on = this.line.toss ? 1.15 : 0.75;
+    pl.launch(T.x * this.v * on, up, T.z * this.v * on);
+    if (this.line.toss) this.ctx.face(Math.atan2(T.x, T.z) + 2.6, 0.16);          // and a look back at the slide from the water
     this.ctx.store.add('waterSlide');
     this.ctx.audio.playAt('splash_big', pl.pos.x, pl.pos.y, pl.pos.z, 0.9, 6, 70);
   }

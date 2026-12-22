@@ -45,6 +45,7 @@ MATS = {
     'checker': dict(acg='Tiles074', tile=2.4, tint=(1.1, 1.08, 1.05), rough=0.7, sat=0.7),
     # ---- the lagoon house: palm thatch, sun-bleached boards
     'thatch': dict(acg='ThatchedRoof001A', tile=2.0, tint=(1.12, 1.0, 0.84), rough=1.0, sat=0.8),
+    'thatch_dark': dict(acg='ThatchedRoof001A', tile=2.0, tint=(0.62, 0.52, 0.4), rough=1.0, sat=0.8),     # the shaded ends of the courses
     'drift_board': dict(acg='Wood092', tile=1.6, tint=(1.42, 1.42, 1.4), rough=1.0, sat=0.3, boards=8),
     # ---- soft goods
     'linen': dict(acg='Fabric062', tile=0.45, tint=(1.1, 1.07, 1.0), rough=1.0, size=512),

@@ -82,7 +82,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
     """Palm thatch over the rectangle of its eaves, whose underside lies at height y: thick lapped courses with a ragged hem.
     All four `hips`: a hipped roof; a single one: a lean-to climbing away from that side."""
     W, Dp = x1 - x0, z1 - z0
-    kw = dict(mat='thatch', under=K, course=0.52, thick=thick, step=0.085, butt='bronze', wood=L, rafters=rafters)
+    kw = dict(mat='thatch', under=K, course=0.52, thick=thick, step=0.085, butt='thatch_dark', wood=L, rafters=rafters)
     rnd = random.Random(seed)
     planes = dict(S=((x0, y, z1), (x1, y, z1), (0, -1), W, Dp), N=((x1, y, z0), (x0, y, z0), (0, 1), W, Dp), E=((x1, y, z1), (x1, y, z0), (-1, 0), Dp, W), W=((x0, y, z0), (x0, y, z1), (1, 0), Dp, W))
     k = math.sqrt(1 + pitch * pitch)
@@ -96,7 +96,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
         at = v.slope(a, b, into, pitch, shape, seed=seed + j, **kw)
         # the hem: a dark face, then straw hanging over it
         n = (-into[0], 0, -into[1])
-        v.trim.poly([at(0, 0), at(ln, 0), at(ln, 0, thick + 0.085), at(0, 0, thick + 0.085)], 'thatch', normal=n)
+        v.trim.poly([at(0, 0), at(ln, 0), at(ln, 0, thick + 0.085), at(0, 0, thick + 0.085)], 'thatch_dark', normal=n)
         for out, up, w0, w1, h0, h1 in ((-0.012, 0.75, 0.06, 0.13, 0.34, 0.52), (-0.035, 0.95, 0.05, 0.12, 0.26, 0.5)):      # two layers of loose straw
             u = 0.0
             while u < ln - 0.03:
@@ -245,7 +245,7 @@ def under_sea(v):
     v.col.box(XH - HW, B2, Z1H, XH + HW, B2 + HH, Z1H + 0.25)
     # low wall between lounge and bed: the head of the bed leans on its far side
     zp = 9.6
-    v.block(XH - 1.75, B2, zp - 0.12, XH + 1.75, B2 + 1.25, zp + 0.12, 'walnut', skip='D', lm=0.8, rot=True)
+    v.block(XH - 1.75, B2, zp - 0.12, XH + 1.75, B2 + 1.25, zp + 0.12, L, skip='D', lm=0.8, rot=True)
     v.trim.box(XH - 1.8, B2 + 1.25, zp - 0.16, XH + 1.8, B2 + 1.3, zp + 0.16, 'marble_beige')
     v.finish(XH - HW + 0.14, 15.7, XH + HW - 0.14, Z1H - 0.1, B2 + 0.014, 'marble_beige')
     v.trim.box(XH - HW + 0.14, B2 + 0.002, 15.64, XH + HW - 0.14, B2 + 0.018, 15.7, 'brass')
@@ -415,8 +415,8 @@ def great_house(v):
     v.wall(X0, ZM, SX, ZM, F0, C0, INT, (P, P))
     v.wall(SX, ZM, 1.7, ZM, F0, C0, INT, (P, P), openings=[dict(at=-4.3, w=4.6, head=2.9, kind='open')])
     v.wall(1.7, ZM, X1, ZM, F0, C0, INT, (P, P), openings=[dict(at=2.0, w=3.7, head=2.9, kind='open')])
-    v.wall(1.7, ZB, 1.7, ZM, F0, C0, INT, (P, 'bath_tile'))
-    v.wall(-0.5, ZB, -0.5, -8.0, F0, C0, INT, (P, 'marble_beige'))
+    v.wall(1.7, ZB, 1.7, ZM, F0, C0, INT, (P, 'bath_tile'), cap=P)
+    v.wall(-0.5, ZB, -0.5, -8.0, F0, C0, INT, (P, 'marble_beige'), cap=P)
     v.wall(-0.5, -8.0, 1.7, -8.0, F0, C0, INT, ('marble_beige', P), openings=[dict(at=0.2, w=0.9, head=2.3, kind='door', mat='teak', hinge='b', swing=1, label='洗手间门')])
     v.finish(-0.42, ZB + 0.15, 1.62, -8.08, F0 + 0.012, 'terrazzo')
     v.finish(1.78, ZB + 0.15, X1 - 0.15, ZM - 0.08, F0 + 0.012, 'terrazzo')
@@ -464,7 +464,7 @@ def upper_floor(v):
     v.wall(SX, ZB, SX, zb, F1, C1, INT, (P, P), openings=[dict(at=-10.2, w=1.0, head=2.3, kind='open')])
     v.wall(SX, zb, 0.9, zb, F1, C1, INT, (P, P), openings=[dict(at=-0.35, hinge='b', swing=-1, label='衣帽间门', **door)])
     v.wall(0.9, zb, X1, zb, F1, C1, INT, ('marble_beige', P), openings=[dict(at=1.35, hinge='a', swing=-1, label='浴室门', **door)])
-    v.wall(0.9, ZB, 0.9, zb, F1, C1, INT, (P, 'marble_beige'))
+    v.wall(0.9, ZB, 0.9, zb, F1, C1, INT, (P, 'marble_beige'), cap=P)
     v.wall(VX, zb, VX, ZF, F1, C1, INT, (P, P), openings=[dict(at=-2.55, hinge='a', swing=1, label='主卧门', **door), dict(at=0.9, w=2.6, sill=0.8, head=2.5, kind='glass', panes=2)])
     v.finish(0.98, ZB + 0.15, X1 - 0.15, zb - 0.08, F1 + 0.012, 'terrazzo')
     for z in (-1.6, 0.0, 1.6, 3.2):
@@ -558,7 +558,7 @@ def pavilion(v):
         dict(at=-5.6, w=1.1, head=2.4, kind='door', mat='teak', style='slats', hinge='a', swing=1, label='客房门'), dict(at=-1.4, w=2.4, sill=0.6, head=2.7, panes=2, **gl)])
     v.wall(EX1, EZ0, EX1, EZ1, F0, C0, EXT, (P, D), lm=(1, 0.5), lod='+', openings=[dict(at=-6.6, w=1.6, sill=1.3, head=2.6, panes=1, **gl), dict(at=-1.6, w=3.2, sill=0.6, head=2.7, panes=2, **gl)])
     v.wall(EX0, EZ1, EX1, EZ1, F0, C0, EXT, (P, D), lm=(1, 0.5), openings=[dict(at=10.0, w=6.0, head=3.0, kind='slider', panels=4, slide={1: -1, 2: 1})])
-    v.wall(xi, EZ0, xi, zi, F0, C0, INT, (P, 'bath_tile'), openings=[dict(at=-4.6, w=0.95, head=2.3, kind='door', mat='teak', hinge='b', swing=1, label='浴室门')])
+    v.wall(xi, EZ0, xi, zi, F0, C0, INT, (P, 'bath_tile'), cap=P, openings=[dict(at=-4.6, w=0.95, head=2.3, kind='door', mat='teak', hinge='b', swing=1, label='浴室门')])
     v.wall(xi, zi, EX1, zi, F0, C0, INT, ('bath_tile', P))
     v.finish(xi + 0.08, EZ0 + 0.15, EX1 - 0.15, zi - 0.08, F0 + 0.012, 'terrazzo')
     for z in (-1.4, 0.2, 1.8):

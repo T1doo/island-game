@@ -10,7 +10,7 @@ const SITE = VILLAS.find((s) => s.id === 'e')!, Y = floorY(SITE);
 /** The water slide from the sky deck into the lagoon (SLIDE in villa_e.py). */
 const LINE: [number, number, number][] = [[-8.0, 7.42, 3.4], [-9.6, 7.2, 3.4], [-13.0, 6.1, 3.2], [-16.6, 4.7, 5.2], [-18.4, 3.4, 9.4], [-17.0, 2.1, 13.4], [-14.6, 0.7, 16.2], [-14.0, -0.7, 19.6], [-14.4, -1.25, 22.4], [-14.6, -1.36, 24.0]];
 const [gx, gz] = toWorld(SITE, -7.3, 3.4);
-export const LAGOON_SLIDE = slideLine(LINE.map(([x, y, z]) => { const [wx, wz] = toWorld(SITE, x, z); return [wx, Y + y, wz] as [number, number, number]; }), 0.52, [gx, gz, Y + 7.2, 1.7]);
+export const LAGOON_SLIDE = { ...slideLine(LINE.map(([x, y, z]) => { const [wx, wz] = toWorld(SITE, x, z); return [wx, Y + y, wz] as [number, number, number]; }), 0.52, [gx, gz, Y + 7.2, 1.7]), toss: 3.4 };
 
 /** The stone core with the stairs and the cellar: [x0, z0, x1, z1]. */
 const CORE = [-8.15, -10.65, 1.15, -2.05];

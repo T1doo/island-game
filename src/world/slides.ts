@@ -10,6 +10,8 @@ export interface SlideLine {
   gate: readonly [number, number, number, number];
   /** a point of the smooth line; `s` counts the points */
   at: (s: number, out: { x: number; y: number; z: number }) => void;
+  /** thrown clear of the end instead of slipping in: metres per second upwards (default 1.6) */
+  toss?: number;
 }
 
 /** A smooth curve through `points`. */

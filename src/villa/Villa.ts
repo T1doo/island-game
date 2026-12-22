@@ -614,6 +614,7 @@ export class Villa {
     const u = this.light.uniforms.uLampOn;
     u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
     if (!near) return;
+    this.orderGlass();
     this.updateTv(player);
     for (const d of this.doors) {
       const target = d.open ? 1 : 0;
