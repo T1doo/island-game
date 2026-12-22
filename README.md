@@ -46,6 +46,16 @@
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
 
+## 餐厅
+
+月牙湾东头的沙滩上有一座三层的「望潮餐厅」（出生点沿沙滩往东走约 170 米，去老栈桥的小路南边），木平台伸到海面上：
+
+- 一楼是大堂、吧台、挑高的用餐大厅、卡座、能看见里面的后厨和海上木平台的露天座；二楼是回廊雅座、酒墙、海景阳台和「听涛」「观海」两间包间；三楼是钢琴酒廊和两面露台；屋顶是露台酒吧，有烧烤台、火盆、躺椅和望远镜。
+- 在桌边或吧台边坐下（走近椅子按 `E`），再按 `E` 打开菜单：按数字键选一份吃的、一杯喝的，按 `E` 下单。菜上桌后按 `E` 一口一口地吃喝：盘里的菜会一块块变少，杯里的饮料会慢慢见底；吃完过一会儿盘子会被收走，可以再点。
+- 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
+- 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
+
+
 
 | 按键 | 作用 |
 | --- | --- |
@@ -107,6 +117,23 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 ```
 
 `mode` 可以是 `tap`（点一下）、`hold`（按住）、`toggle`（开关）。屏幕下方提示里的按键名会自动换成手机上的说法（规则在 `src/ui/Touch.ts` 的 `REWRITE`）。检查手机版：`node tools/shots/touch.mjs`（模拟手机触屏，跑一遍所有操作并截图）。
+
+## 安卓安装包
+
+安卓手机可以直接装成一个应用：下载 [haidao.apk](https://github.com/T1doo/island-game/releases/download/android/haidao.apk)，点开安装（第一次会问是否允许安装“未知来源”的应用，选允许）。需要 Android 8 或更新的系统。
+
+- 游戏文件都装在手机里，没有网络也能玩；始终横屏、全屏、不熄屏。
+- **自己更新**：每次打开时，应用会问一下在线版现在是哪一版。有新的就只下载变了的文件（通常几 MB），校验后直接进入新版本，不用重新安装。网络慢可以点“先玩，稍后再更新”，下载好以后屏幕上方会出现一个“重启生效”的按钮，不点的话下次打开时生效。
+- **存档在手机上**：背包、宝箱进度、角色和设置都保存在应用自己的数据里，更新和重新安装（覆盖安装）都不会丢；卸载应用才会清掉。应用里的存档和浏览器里的存档是分开的。
+- 返回键先关掉打开的地图或手册；什么都没开时连按两次回到桌面。
+
+怎么做的：`android/` 是一个 [Capacitor](https://capacitorjs.com/) 外壳，里面装着和网页版完全相同的构建结果。`npm run build` 的最后一步（`tools/app/manifest.mjs`）会写一份 `app-manifest.json`，列出每个文件的 SHA-256；安装包里带一份，在线版也有一份。应用启动时比较两份清单（`android/app/src/main/java/.../update/`，网页这边是 `src/app/AppShell.ts`），把没变的文件从手机上已有的那份复制过来，变了的从在线版下载，全部校验通过后才切换。新版本连续两次没能启动就自动退回安装包自带的那一版，不会再试那一版。
+
+- 本地构建：装好 JDK 21 和 Android SDK 后，`npm run android && cd android && ./gradlew assembleRelease`（Capacitor 的命令行需要 Node 24）。
+- `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
+- 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
+- 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
+- 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
 
 ## 流畅度
 
@@ -200,13 +227,16 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图
 python tools/villa/pack_materials.py          # 材质 → public/villa/mat/
 python tools/villa/make_art.py                # 挂画和书脊 → public/villa/mat/art*.webp
+python tools/villa/make_signs.py              # 餐厅招牌和菜单板 → public/villa/mat/art21..28.webp
 python tools/villa/build_villa.py a --bake    # 建筑、碰撞和摆放数据、光照贴图、光照探针 → public/villa/a.*（烘焙约 15 分钟；不带 --bake 只更新模型和数据）
+python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/dishes.glb（--only curry,fish 只做几道）
+node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）

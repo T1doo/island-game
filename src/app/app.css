@@ -1,0 +1,8 @@
+/* Only inside the Android app (html.app, set by AppShell.ts). */
+.app-version { margin-top: 8px; font-size: 11px; color: #6c868f; letter-spacing: 0.04em; opacity: 0.85; }
+.app-skip { display: block; margin: 10px auto 0; padding: 7px 16px; border: 0; border-radius: 999px; background: rgba(23, 50, 61, 0.1); color: var(--ink); font: inherit; font-size: 13px; }
+.app-installer { display: block; margin-top: 10px; font-size: 13px; color: var(--sea); text-decoration: underline; }
+.app-pill { position: fixed; z-index: 40; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 9px 18px; border: 0; border-radius: 999px; background: var(--coral); color: #fff; font: inherit; font-size: 14px; font-weight: 700; box-shadow: 0 8px 20px rgba(240, 112, 90, 0.4); transition: opacity 0.8s; }
+.app-pill.gone { opacity: 0; pointer-events: none; }
+/* The app is always full screen, so the full-screen button and the "turn your phone" card have no job there. */
+html.app .tc-fs, html.app #rotate { display: none !important; }

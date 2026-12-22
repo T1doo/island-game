@@ -34,6 +34,7 @@ import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Interact } from './Interact';
+import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
@@ -96,6 +97,7 @@ export class Game {
   readonly gear: Gear;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
+  readonly dining: Dining;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
@@ -185,10 +187,10 @@ export class Game {
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
-    this.sea = new Sea(this.world, assets);
-    this.scene.add(this.sea.group);
 
     this.player = new Player(this.world);
+    this.sea = new Sea(this.world, assets, this.player);
+    this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
     this.player.teleport(sp.x, sp.z);
     this.scene.add(this.player.character.root);
@@ -240,15 +242,23 @@ export class Game {
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
     this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
-    this.interact.overlays.push((offer) => this.sea.dive.offer(this.player, this.time, offer));
+    this.interact.overlays.push((offer, hint) => {
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      this.sea.offers(offer, hint, this.time);
+    });
+    this.sea.bag = this.interact.bag;
+    this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
-      reset: () => { this.inventory.reset(); this.gear.reset(); },
+      reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
+      sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
     });
     {
@@ -271,6 +281,11 @@ export class Game {
     this.rig.clip = (o, d, max) => this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
+    // ordering and eating at the tables of the restaurant, the café and the bars
+    this.dining = new Dining(this.player, this.villas, this.scene);
+    this.dining.warmer = (o) => this.warm(o);
+    this.dining.attach(this.interact);
+    this.dining.blocked = () => this.menu.isOpen || this.atlas.isOpen;
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -369,12 +384,15 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.sea.dive.onNotice = notice;
-      this.sea.dive.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.sea.rides.onNotice = notice;
+      this.sea.dive.onSound = this.sea.rides.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
+      this.dining.onSay = notice;
+      this.dining.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
@@ -574,12 +592,14 @@ export class Game {
       this.touch.update();
     }
     this.player.lookPitch = this.rig.pitch;
+    this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, paused ? null : input);
     this.surf.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
+    this.dining.update(dt, paused ? null : input);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
@@ -627,7 +647,7 @@ export class Game {
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
-    this.sea.dive.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
 
     this.hud.update(dt, {

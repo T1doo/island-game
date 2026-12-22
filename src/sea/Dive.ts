@@ -10,8 +10,8 @@ const BREATH = 120, REFILL = 2.4;
 const BUBBLES = 72, SNOW = 520, SNOW_BOX = 15;
 const SAVE_KEY = 'island.sea.v1';
 
-interface Diver { pos: THREE.Vector3; state: string; dive: number; yaw: number; surfacing: boolean; vel: THREE.Vector3 }
-interface Save { pearls: number; shells: number; found: string[]; deepest: number }
+interface Diver { pos: THREE.Vector3; state: string; dive: number; yaw: number; surfacing: boolean; vel: THREE.Vector3; towed: object | null }
+interface Save { pearls: number; shells: number; found: string[]; deepest: number; /** which of the temple's four rune stones are lit, one bit each */ runes: number }
 
 /**
  * What a diver has around them and on them: the air that is left, the depth, bubbles of breath, specks drifting in the
@@ -21,7 +21,9 @@ export class Dive {
   readonly group = new THREE.Group();
   /** 1 = lungs full, 0 = out of breath (the diver then swims up without being asked) */
   air = 1;
-  readonly save: Save = { pearls: 0, shells: 0, found: [], deepest: 0 };
+  /** in a column of rising air: the lungs fill where they are */
+  fed = false; private wasFed = false;
+  readonly save: Save = { pearls: 0, shells: 0, found: [], deepest: 0, runes: 0 };
   onNotice: (text: string) => void = () => {};
   onSound: (name: string, volume: number, rate: number) => void = () => {};
 
@@ -79,7 +81,8 @@ export class Dive {
           }`,
       });
       this.bubbles = new THREE.Points(g, mat);
-      this.bubbles.frustumCulled = false; this.bubbles.renderOrder = 6; this.bubbles.name = 'sea-bubbles';
+      this.bubbles.frustumCulled = false; this.bubbles.renderOrder = 12;      // after the surface of the sea, which is drawn at 10 without asking what is in front of it
+      this.bubbles.name = 'sea-bubbles';
     }
 
     // ---- specks drifting in the water: a box of points that wraps around the camera, all in the vertex shader
@@ -117,20 +120,21 @@ export class Dive {
           }`,
       });
       this.snow = new THREE.Points(g, mat);
-      this.snow.frustumCulled = false; this.snow.renderOrder = 5; this.snow.name = 'sea-specks';
+      this.snow.frustumCulled = false; this.snow.renderOrder = 11; this.snow.name = 'sea-specks';
     }
     this.group.add(this.snow, this.bubbles);
     this.snow.visible = false; this.bubbles.visible = false;
   }
 
   /** The size of points follows the height of the picture. */
-  setViewport(heightPx: number, fovDeg: number): void {
+  setViewport(heightPx: number, fovDeg: number): number {
     const s = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
     (this.bubbles.material as THREE.ShaderMaterial).uniforms.uScale.value = s;
     (this.snow.material as THREE.ShaderMaterial).uniforms.uScale.value = s;
+    return s;
   }
 
-  private persist(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* private browsing */ } }
+  persist(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* private browsing */ } }
 
   private bubble(x: number, y: number, z: number, size: number): void {
     const i = this.bNext; this.bNext = (i + 1) % BUBBLES;
@@ -139,9 +143,14 @@ export class Dive {
     this.bVel[i * 2] = 0.55 + size * 22 + Math.random() * 0.3; this.bVel[i * 2 + 1] = 0;
   }
 
+  /** A handful of bubbles somewhere. */
+  puff(x: number, y: number, z: number, n: number): void {
+    for (let k = 0; k < n; k++) this.bubble(x + (Math.random() - 0.5) * 0.7, y + (Math.random() - 0.5) * 0.5, z + (Math.random() - 0.5) * 0.7, 0.012 + Math.random() * 0.035);
+  }
+
   /** Things on the bottom within reach of a diver's hand: called every frame by the E-prompt system. */
   offer(player: Diver, time: number, offer: (text: string, fn: () => void) => void): void {
-    if (player.state !== 'swim' && player.state !== 'ground') return;
+    if ((player.state !== 'swim' && player.state !== 'ground') || player.towed) return;
     const p = player.pos;
     if (this.world.terrainAt(p.x, p.z) > -0.25) return;
     let best: Placed | null = null, bd = 1e9, clam = false;
@@ -170,8 +179,12 @@ export class Dive {
     const p = player.pos, swimming = player.state === 'swim', headUnder = swimming && player.dive > 0.55;
 
     // ---- breath
-    if (headUnder) this.air = Math.max(0, this.air - dt / BREATH);
+    if (headUnder && this.fed) {
+      if (!this.wasFed && this.air < 0.93) { this.onNotice('气泡泉 · 深深吸一口气'); this.onSound('bubbles', 0.5, 0.8); }
+      this.air = Math.min(1, this.air + dt / 1.8);
+    } else if (headUnder) this.air = Math.max(0, this.air - dt / (player.towed ? BREATH * 1.8 : BREATH));      // being pulled along costs less breath
     else this.air = Math.min(1, this.air + dt / REFILL);
+    this.wasFed = this.fed && headUnder;
     if (headUnder && this.air <= 0 && !player.surfacing) { player.surfacing = true; this.onNotice('憋不住了，浮上去换口气'); }
     if (player.surfacing && (!swimming || player.dive < 0.3)) player.surfacing = false;
     if (headUnder && this.air < 0.22 && !this.warned) { this.warned = true; this.onNotice('气快用完了，该上浮了'); }
@@ -186,6 +199,9 @@ export class Dive {
       }
       const h = SEA_SITES.blueHole;
       if (!this.save.found.includes('blueHole') && depth > 9 && Math.hypot(p.x - h.x, p.z - h.z) < h.r) this.find('blueHole', '发现了蓝洞 · 一口直通海底深处的竖井');
+      const u = SEA_SITES.ruins, q = SEA_SITES.arch;
+      if (!this.save.found.includes('temple') && depth > 2 && Math.hypot(p.x - u.x, p.z - u.z) < u.r + 3) this.find('temple', '发现了海神殿 · 四块石碑上的符文在微微发亮');
+      if (!this.save.found.includes('arch') && depth > 12 && Math.hypot(p.x - q.x, p.z - q.z) < 12) this.find('arch', '穿过了海底石拱门 · 珊瑚爬满了整座石桥');
       if (!this.save.found.includes('trench') && depth > 62) this.find('trench', '来到了海沟 · 这里是小岛周围最深的地方');
       if (!this.save.found.includes('wall') && depth > 22 && depth < 40 && this.world.terrainAt(p.x, p.z) < -30) this.find('wall', '游过了礁盘边缘的断崖 · 下面是深海');
     }
