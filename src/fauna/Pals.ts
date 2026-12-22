@@ -5,6 +5,7 @@ import { ACTS, pick, SPRING, type ActId } from './acts';
 import type { Animal, FaunaHost } from './Fauna';
 import { fromHand } from './touch';
 import { Gear, RING_FLOOR } from './gear';
+import { Gifts } from './gifts';
 import { Drops } from './Hearts';
 import { Rhythm } from './rhythm';
 import { BONNET, SEATS } from './seats';
@@ -42,6 +43,8 @@ interface Pal {
   critic: boolean; paw: number;
   /** seconds driven since it got into the car, and what it does with the warm car afterwards */
   drove: number; nap: Nap | null;
+  /** the morning after a night by the player's bed: where it lies, and for how long the player has been up */
+  dawn: { t: number; up: number } | null;
   /** wet from swimming */
   soaked: boolean;
 }
@@ -83,16 +86,17 @@ export class Pals {
   private way = { l: 2.1, r: 2.1, narrow: false, next: 0, still: 0, yaw: 0 };
   readonly drops = new Drops();
   readonly rhythm = new Rhythm();
+  readonly gifts = new Gifts();
 
   constructor(private host: FaunaHost, dog: Animal, cat: Animal) {
-    this.group.add(this.drops.group);
+    this.group.add(this.drops.group, this.gifts.group);
     for (const [id, a, side] of [['dog', dog, -1], ['cat', cat, 1]] as const) {
       const gear = new Gear(id, a.kind);
       this.group.add(gear.group);
       this.list.push({
         id, a, gear, mode: 'land', side, vy: 0, air: false, base: 0, bx: 1e9, bz: 0, off: 0, lift: 0, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, hs: 0, hb: 1.4, hat: 0, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
-        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, critic: false, paw: 0, drove: 0, nap: null, soaked: false,
+        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, critic: false, paw: 0, drove: 0, nap: null, dawn: null, soaked: false,
       });
     }
   }
@@ -104,7 +108,7 @@ export class Pals {
 
   /** Sent home or called back. */
   join(p: Pal, on: boolean): void {
-    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0; p.nap = null;
+    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0; p.nap = p.dawn = null;
     if (!on) { p.a.x = p.a.home.x; p.a.z = p.a.home.z; p.a.placed = false; }
   }
 
@@ -222,12 +226,13 @@ export class Pals {
     if (p.deck) this.carry(p);
 
     const flying = pl.state === 'fly' || pl.gliding;
-    if (p.nap && this.nap(p, p.nap, dt, carrier?.object ?? null, view)) carrier = null;
+    if (p.dawn && this.morning(p, p.dawn, dt)) carrier = null;
+    else if (p.nap && this.nap(p, p.nap, dt, carrier?.object ?? null, view)) carrier = null;
     else if (carrier) { if (p.mode !== 'seat') this.board(p); }
     else if (p.mode === 'seat') this.alight(p, flying);
     else if (p.mode !== 'fly' && (flying || this.outOfReach(p))) this.takeOff(p, view);
 
-    if (p.nap) { /* has been seen to */ }
+    if (p.nap || p.dawn) { /* has been seen to */ }
     else if (p.mode === 'seat') this.sit(p, dt, carrier!);
     else if (p.mode === 'hop') this.leap(p, dt);
     else if (p.mode === 'fly') this.fly(p, dt, flying, view);
@@ -250,6 +255,7 @@ export class Pals {
   /** Once a frame, before the animals. */
   begin(dt: number): void {
     this.time += dt; this.rhythm.update(dt, this.host.player); this.survey(dt); this.drops.update(dt);
+    { const pl = this.host.player; this.gifts.update(dt, V.set(pl.pos.x + Math.sin(pl.yaw) * 0.3, pl.pos.y + 1.0, pl.pos.z + Math.cos(pl.yaw) * 0.3)); }
     for (const c of this.crumbs) if (c.deck) { V.copy(c.at!).applyMatrix4(c.deck.matrix); c.x = V.x; c.y = V.y; c.z = V.z; }
     this.track();
   }
@@ -755,7 +761,8 @@ export class Pals {
   /** The player has got out: down beside them, or straight into the air or the water. */
   private alight(p: Pal, flying: boolean): void {
     const { player: pl, world } = this.host, a = p.a, c = pl.pos;
-    if (p.id === 'cat' && !flying && this.lingers(p)) return;
+    const stays = p.id === 'cat' && !flying && this.lingers(p);
+    p.drove = 0; if (stays) return;
     p.tilt.copy(a.mover!.pose.turn);
     if (flying || (pl.state === 'air' && c.y - Math.max(world.terrainAt(c.x, c.z), 0) > 4)) { p.mode = 'fly'; p.u = 0; p.vy = 1; p.hat = 0; return; }
     const o = this.list[p === this.list[0] ? 1 : 0].a, wet = pl.state === 'swim', keep = [a.x, a.y, a.z] as const;
@@ -871,6 +878,64 @@ export class Pals {
         return this.ground(p, dt);
       }
     }
+  }
+
+  // ------------------------------------------------------------------------------------------ a morning in bed
+  get taking(): boolean { return this.gifts.taken; }
+
+  /**
+   * The player has slept till dawn and still lies there: the cat is curled up on the blanket, the dog lies at the foot of
+   * the bed, and one of them has brought something. Surely the first time, later on about every other morning.
+   */
+  dawn(parrot: boolean): void {
+    const { player: pl, world: w } = this.host, c = pl.pos, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw), told = this.host.told('dawn');
+    const here = this.list.filter((p) => p.a.following && p.a.mover);
+    if (!here.length || pl.posing !== 'lie' || w.under?.active || w.aboard(c.x, c.y + 0.3, c.z) || (told > 0 && Math.random() > 0.55)) return;
+    // `up` towards the pillow (a sleeper lies with the feet ahead), `side` to one side
+    const at = (up: number, side: number) => [c.x + fx * up + fz * side, c.z + fz * up - fx * side] as const;
+    const top = (x: number, z: number) => w.groundAt(x, z, c.y + 0.3), bed = top(c.x, c.z), onBed = (x: number, z: number) => Math.abs(top(x, z) - bed) < 0.12;
+    const lay = (p: Pal, x: number, y: number, z: number, yaw: number) => {
+      const a = p.a, m = a.mover!;
+      p.nap = null; p.dawn = { t: 0, up: 0 }; p.mode = 'seat'; p.u = 1; p.air = false; p.vy = 0; p.deck = null; p.next = null; p.stay = null; p.idle = 0; p.crumb = -1; p.fresh = false; p.lift = 0; p.soaked = false; a.placed = true; a.plan = 'stand';
+      a.x = x; a.y = y; a.z = z; a.yaw = yaw; a.v = a.pitch = a.roll = 0;
+      for (const k of Object.keys(m.mood) as (keyof typeof m.mood)[]) m.mood[k] = 0;
+      m.mood.lie = m.mood.sleep = m.want.lie = m.want.sleep = 1; m.mood.curl = m.want.curl = p.id === 'cat' ? 1 : 0; m.act = null;
+    };
+    let side = 1;
+    for (const p of here) if (p.id === 'cat') {
+      search: for (const up of [-0.42, -0.6, -0.25]) for (const s of [0.42, -0.42, 0.34, -0.34]) { const [x, z] = at(up, s); if (onBed(x, z)) { side = Math.sign(s); lay(p, x, bed, z, pl.yaw + s * 2.4); break search; } }
+    } else {
+      search: for (const [up, s] of [[-1.5, 0], [-1.7, 0], [-1.5, 0.4], [-1.5, -0.4], [-1.95, 0], [-0.6, 1.25], [-0.6, -1.25], [-0.3, 1.5], [-0.3, -1.5]]) {
+        const [x, z] = at(up, s), g = w.groundAt(x, z, c.y - 0.12);
+        if (c.y - g < 0.15 || c.y - g > 1.1 || w.blocked(x, z, 0.3, g) || this.brink('dog', x, z, g)) continue;
+        lay(p, x, g, z, s ? pl.yaw : pl.yaw + Math.PI / 2 * p.side); break search;
+      }
+    }
+    if (!here.some((p) => p.dawn)) return;
+    // the present lies by the sleeper's hand, on the side the cat has left free
+    const n = this.host.told('gift.shell') + this.host.told('gift.feather'), id = parrot === (n % 2 === 0) ? 'feather' : 'shell';
+    for (const s of [-side * 0.46, side * 0.46, -side * 0.38, side * 0.38]) { const [x, z] = at(0.12, s); if (onBed(x, z)) { this.gifts.put(id, x, bed, z, pl.yaw + s * 1.6); break; } }
+    this.host.count('dawn');
+  }
+
+  /** One frame of that. False when it goes with the player again. */
+  private morning(p: Pal, d: NonNullable<Pal['dawn']>, dt: number): boolean {
+    const a = p.a, m = a.mover!, w = m.want, { player: pl } = this.host, dog = p.id === 'dog', lying = pl.state === 'pose';
+    d.t += dt; if (!lying) d.up += dt;
+    const far = Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z), over = d.up > (dog ? 0.5 : 5.6) || (!lying && far > 4.5) || (pl.state !== 'pose' && pl.state !== 'ground');
+    m.look = null; m.flat = true; a.v = 0; p.idle = 0; p.mode = 'seat'; p.u = 1;
+    m.pose.place.set(a.x, a.y, a.z); m.pose.turn.setFromAxisAngle(UP, a.yaw); m.slope.pitch = 0;
+    if (dog) {
+      // it hears the player wake up, and is on its feet first
+      if (d.t < 3.4 && lying) { w.lie = 1; w.sleep = d.t < 2.2 ? 1 : 0; if (!w.sleep) this.watch(p); }
+      else if (d.t < 4.6 && lying) this.watch(p);
+      else { w.sit = lying ? 1 : 0; w.happy = 1; this.watch(p); if (m.mood.lie < 0.1) this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); }
+    } else if (d.up < 1.6) { w.lie = w.sleep = w.curl = 1; }
+    else if (d.up < 2.6) { w.lie = 1; }
+    else if (!m.act && d.up < 4 && m.mood.lie < 0.15) m.play('stretch', 1);
+    if (!over || (m.mood.lie > 0.25 && far < 4.5)) return true;
+    p.dawn = null; m.stop(); this.alight(p, false);
+    return false;
   }
 
   private ground(p: Pal, dt: number): true { p.mode = 'land'; p.a.mover!.flat = true; this.settle(p, dt); return true; }

@@ -43,6 +43,8 @@ export interface FaunaHost {
   count(what: string): void;
   /** how often something has been counted */
   told(what: string): number;
+  /** one more shell for the player's collection */
+  shell(): void;
   sound(name: string, x: number, y: number, z: number, volume: number): void;
   /** the place on the player's shoulder where a parrot sits, and whether the player's own parrot is with them */
   shoulder: THREE.Object3D; wearing(): boolean; /** its keeper's eyes are the camera just now */ aside?(): boolean;
@@ -462,6 +464,21 @@ export class Fauna {
       if (s < score) { score = s; best = a; }
     }
     return best;
+  }
+
+  /** The player wakes up in bed: whoever comes along has spent the night there too. */
+  dawn(): void { this.pals.dawn(this.host.wearing()); }
+
+  /** What lies beside the bed after that. */
+  gift(pl: Player): Offer | null {
+    const g = this.pals.gifts;
+    if (!g.id || this.pals.taking || Math.hypot(g.at.x - pl.pos.x, g.at.z - pl.pos.z) > 1.75 || Math.abs(g.at.y - pl.pos.y - 0.5) > 0.9) return null;
+    return { text: g.id === 'shell' ? '收下贝壳' : '收下羽毛', at: g.at, act: () => {
+      const id = g.take(); if (!id) return;
+      this.host.count(`gift.${id}`);
+      this.hearts.burst(g.at.x, g.at.y + 0.15, g.at.z, 3, 0.15);
+      if (id === 'shell') this.host.shell(); else this.host.notify('收下了一根羽毛，红的金的蓝的都有');
+    } };
   }
 
   offer(pl: Player): Offer | null {
