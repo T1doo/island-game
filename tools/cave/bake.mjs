@@ -375,7 +375,7 @@ const inCrystal = (x, y, z, len, r) => {
     const cluster = noise2(x * 0.22 + 40, z * 0.22 + 11);
     if (cluster < (dense ? 0.38 : 0.52)) return;
     const c = field.ceilAbove(x, y, z, 40);
-    if (!Number.isNaN(c) && c - y > 1.2) {
+    if (!Number.isNaN(c) && c - y > 1.2 && heightAt(x, z) > c + 1) {        // not from the thin edge of a shaft
       const len = (0.35 + rnd() * rnd() * 1.9) * Math.min(1, (c - y) / 3.2) * (0.7 + cluster);
       if ((c - len > y + 0.9 || len < 0.8) && !inCrystal(x, c, z, -len, 0.1 + len * 0.08)) spikes.push([x, c + 0.12, z, -len, 0.07 + len * 0.085 + rnd() * 0.05]);
     }

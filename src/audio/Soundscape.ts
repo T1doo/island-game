@@ -336,7 +336,7 @@ export class Soundscape {
     }
 
     this.foley(dt, f, rough);
-    this.wildlife(dt, day, night, sd, forest, inSea, alt);
+    if (deep < 0.3) this.wildlife(dt, day, night, sd, forest, inSea, alt);
 
     const dbg = this.debug;
     for (const [k, v] of Object.entries(this.bed)) dbg[k] = v.level;

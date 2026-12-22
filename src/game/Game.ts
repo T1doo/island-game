@@ -321,7 +321,7 @@ export class Game {
     {      // 回声洞: its hollow air goes with the player, the fall into the lake is heard from where it is
       const w = this.cave.fallAt;
       this.caveAir = this.audio.addEmitter('cave', w.x, w.y, w.z, { ref: 8, max: 60, volume: 0.75, deep: true });
-      this.audio.addEmitter('waterfall', w.x, w.y, w.z, { ref: 3, max: 46, volume: 0.3, rolloff: 1.1, muffle: true, deep: true });
+      this.audio.addEmitter('waterfall', w.x, w.y, w.z, { ref: 5, max: 46, volume: 0.55, muffle: true, deep: true });
     }
     {
       const f = this.props.campfire, crackle = this.audio.addEmitter('fire', f.x, f.y + 0.4, f.z, { ref: 2.5, max: 30 });
