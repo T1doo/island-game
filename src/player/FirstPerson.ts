@@ -292,15 +292,7 @@ export class FirstPerson {
     { const bow = 0.11 * Math.max(0, Math.sin(rig.pitch)); V.x -= Math.sin(rig.yaw) * bow; V.z -= Math.cos(rig.yaw) * bow; }      // looking down, the neck bends forward, clear of the chest
     const eye = cam.position.copy(H).add(V);
     if (this.ride === 'surf' && p.anim !== 'paddle' && p.anim !== 'prone') { eye.x -= Math.sin(rig.yaw) * 0.1; eye.z -= Math.cos(rig.yaw) * 0.1; eye.y += 0.09; }       // side on to the way they look, the leading shoulder would be in it
-    if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
-      const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.19;
-      if (d > max) { eye.x = p.pos.x + dx * max / d; eye.z = p.pos.z + dz * max / d; }
-      if (this.world.clip) {
-        O.set(p.pos.x, eye.y, p.pos.z); D.subVectors(eye, O);
-        const l = D.length();
-        if (l > 0.01) { const room = this.world.clip(O, D.multiplyScalar(1 / l), l + 0.1); if (room < l + 0.1) eye.copy(O).addScaledVector(D, Math.max(0, room - 0.1)); }
-      }
-    } else if (p.state === 'wall' || p.state === 'tree') {
+    if (p.state === 'wall' || p.state === 'tree') {
       // a little back from the rock, so that hands and holds are in focus and nothing is cut open
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       let back = p.state === 'wall' ? 0.1 : 0.04;
@@ -311,13 +303,22 @@ export class FirstPerson {
         const r = p.tree.trunkAt(eye.y - p.tree.baseY, O) + 0.17, out = (O.x - eye.x) * fx + (O.z - eye.z) * fz, aside = Math.abs((eye.x - O.x) * fz - (eye.z - O.z) * fx);
         if (aside < r) { const push = Math.sqrt(r * r - aside * aside) - out; if (push > 0) { eye.x -= fx * push; eye.z -= fz * push; } }
       }
-    } else {
+    } else if (p.state !== 'ground' && p.state !== 'air') {
       // sat or stood back from a wheel or a rope, with both hands on it in the picture; not when looking down at oneself
       const back = (AT_WHEEL[this.ride] ?? AT_WHEEL[p.anim] ?? 0) * (1 - smooth(rig.pitch, 0.3, 0.8));
       this.back += (back - this.back) * (1 - Math.exp(-dt * 6));
       if (this.back > 0.001) { V.set(0, 0, -this.back).applyQuaternion(root.getWorldQuaternion(Q)); eye.add(V); }
     }
     this.clearOfCollar(eye, dt);
+    if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
+      const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.29;
+      if (d > max) { eye.x = p.pos.x + dx * max / d; eye.z = p.pos.z + dz * max / d; }
+      if (this.world.clip) {
+        O.set(p.pos.x, eye.y, p.pos.z); D.subVectors(eye, O);
+        const l = D.length();
+        if (l > 0.01) { const room = this.world.clip(O, D.multiplyScalar(1 / l), l + 0.1); if (room < l + 0.1) eye.copy(O).addScaledVector(D, Math.max(0, room - 0.1)); }
+      }
+    }
     if (p.state === 'swim' || p.towed) {
       // never half in the water: clear of it while swimming on top, right under it when diving
       const wl = this.world.waterAt(eye.x, eye.z, time, eye.y);
