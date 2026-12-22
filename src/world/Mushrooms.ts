@@ -83,7 +83,9 @@ export class Mushrooms {
   }
 
   private light(x: number, y: number, z: number, r: number, tint: THREE.Color, power: number, halo = 0.16): void {
-    this.lamps.push({ x, y, z, r, color: [tint.r * power, tint.g * power, tint.b * power], halo: halo / power });
+    // (paler than the mushroom itself: grass under a pure green or blue light looks painted)
+    const c = [tint.r, tint.g, tint.b].map((v) => (v * 0.74 + 0.26 * 0.6) * power) as [number, number, number];
+    this.lamps.push({ x, y, z, r, color: c, halo: halo / power });
   }
 
   private scatter(instances: Record<string, number[]>, posts: readonly { x: number; z: number }[]): void {
@@ -92,7 +94,7 @@ export class Mushrooms {
       let d = 99;
       for (const p of lines) for (let k = 1; k < p.pts.length; k++) {
         const a = p.pts[k - 1], b = p.pts[k];
-        if (Math.min(a[0], b[0]) - 4 > x || Math.max(a[0], b[0]) + 4 < x || Math.min(a[2], b[2]) - 4 > z || Math.max(a[2], b[2]) + 4 < z) continue;
+        if (Math.min(a[0], b[0]) - 9 > x || Math.max(a[0], b[0]) + 9 < x || Math.min(a[2], b[2]) - 9 > z || Math.max(a[2], b[2]) + 9 < z) continue;
         const dx = b[0] - a[0], dz = b[2] - a[2], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)));
         d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z));
       }
@@ -105,7 +107,7 @@ export class Mushrooms {
     };
     // trees with a trunk broad enough to grow at the foot of, by square
     const trunks: { x: number; y: number; z: number; r: number; type: string; rot: number; s: number; ys: number }[] = [];
-    for (const type of ['treeA', 'treeB', 'treeC', 'treeAb', 'treeBb', 'log', 'stump', ...Object.keys(instances).filter((t) => /^tree[ABC]./.test(t))]) {
+    for (const type of Object.keys(instances).filter((t) => /^(tree[ABC]|log|stump)/.test(t))) {
       const l = instances[type];
       if (l) for (let k = 0; k < l.length; k += 6) if (l[k] < -110 && l[k] > -430 && l[k + 2] > -230 && l[k + 2] < 175) trunks.push({ x: l[k], y: l[k + 1], z: l[k + 2], rot: l[k + 3], s: l[k + 4], ys: l[k + 5], r: TYPES[type].collider * l[k + 4], type });
     }
@@ -121,7 +123,6 @@ export class Mushrooms {
       if (got) this.light(sx / got, w.terrainAt(sx / got, sz / got) + 0.42, sz / got, 2.5 + got * 0.35, tint, bright);
     };
     // beside the paths: in stretches, with dark between them
-    const shelfOn = new Set<number>();
     for (const p of WEST_PATHS) for (let k = 1; k + 1 < p.pts.length; k++) {
       const [ax, az] = p.pts[k - 1], [bx, bz] = p.pts[k + 1], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l;
       for (const side of [-1, 1]) {
@@ -134,10 +135,16 @@ export class Mushrooms {
         if (at >= 0) {
           const t = trunks[at], dx = p.pts[k][0] - t.x, dz = p.pts[k][1] - t.z, q = Math.hypot(dx, dz) || 1, r = t.r * 1.5 + 0.35;
           if (q > r + 1.4) { x = t.x + dx / q * r; z = t.z + dz / q * r; }
-          if (t.type.startsWith('tree') && !shelfOn.has(at) && rnd() < 0.75) { shelfOn.add(at); this.bracket(t, Math.atan2(dx, dz) + (rnd() - 0.5) * 0.9, 0.75 + rnd() * 0.75); }
         }
         if (ok(x, z)) patch(x, z, 1 + Math.floor(rnd() * 3), 0.32);
       }
+    }
+    // brackets on every other trunk that can be seen from a path, turned towards it
+    for (const t of trunks) {
+      if (!t.type.startsWith('tree') || hash(t.x, t.z, 8) < 0.15 || off(t.x, t.z) > 8.5) continue;
+      let near = 99, yaw = 0;
+      for (const p of lines) for (const [x, , z] of p.pts) { const d = Math.hypot(x - t.x, z - t.z); if (d < near) { near = d; yaw = Math.atan2(x - t.x, z - t.z); } }
+      this.bracket(t, yaw + (rnd() - 0.5) * 1.2, 0.75 + rnd() * 0.75);
     }
     // off the paths, where few pass: fewer, larger
     for (let k = 0, got = 0; k < 900 && got < 46; k++) {
@@ -217,15 +224,15 @@ export class Mushrooms {
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 look; varying vec4 vLook; varying vec3 vTint; varying vec3 vAt; varying vec3 vFoot; varying vec3 vMy;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 look; varying vec4 vLook; varying vec3 vTint; varying vec3 vAt; varying vec3 vFoot; varying vec3 vMy; varying float vBig;')
         .replace('#include <color_vertex>', /* glsl */ `
           vColor = vec4(color.rgb, 1.0); vLook = look; vMy = position;
           vTint = getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * batchingMatrix * vec4(position, 1.0)).xyz; vFoot = (modelMatrix * batchingMatrix[3]).xyz;');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * batchingMatrix * vec4(position, 1.0)).xyz; vFoot = (modelMatrix * batchingMatrix[3]).xyz; vBig = length(batchingMatrix[0].xyz);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           uniform float uGlow; uniform float uTime; uniform vec3 uWho; uniform vec4 uWaves[3]; uniform sampler2D uNoiseTex;
-          varying vec4 vLook; varying vec3 vTint; varying vec3 vAt; varying vec3 vFoot; varying vec3 vMy; float mShine; float mFibre;`)
+          varying vec4 vLook; varying vec3 vTint; varying vec3 vAt; varying vec3 vFoot; varying vec3 vMy; varying float vBig; float mShine; float mFibre;`)
         .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
           {
             // gills: fine blades from the stem to the rim, drawn only where they are wide enough to be seen
@@ -233,13 +240,17 @@ export class Mushrooms {
             gill = mix(1.0, gill, smoothstep(0.35, 0.8, vLook.w));
             // skin: a little blotchy, with faint streaks towards the rim
             float blot = texture2D(uNoiseTex, vMy.xz * 0.35 + vFoot.xz * 0.13 + vMy.y * 0.21).r, fleck = texture2D(uNoiseTex, vMy.xz * 1.7 + vMy.y * 1.3).g;
-            vec3 own = mix(vec3(1.0), 0.1 + 0.92 * vTint, vLook.y * 0.92);
+            vec3 own = mix(vec3(1.0), 0.16 + 0.86 * vTint, vLook.y * 0.92);
             // the stem: long fibres, damp and mossy at the foot
             float stem = 1.0 - smoothstep(0.42, 0.6, vLook.y), above = vAt.y - vFoot.y;
             mFibre = stem * (texture2D(uNoiseTex, vec2(vLook.z * 3.0, vMy.y * 0.07 + vFoot.x)).r * 0.65 + texture2D(uNoiseTex, vec2(vLook.z * 9.0, vMy.y * 0.16)).g * 0.35);
             own *= mix(1.0, 0.62 + 0.62 * mFibre, stem);
             own = mix(own, own * vec3(0.42, 0.5, 0.26), stem * (1.0 - smoothstep(0.02, 0.4, above + 0.25 * (blot - 0.5))) * 0.8);
             mFibre = mFibre * 0.03 + (1.0 - stem) * blot * 0.02 + (1.0 - stem) * fleck * 0.004;
+            mFibre *= vBig * vBig;
+            // thin caps show the gills through as fine lines near the rim
+            float thin = (1.0 - stem) * (1.0 - smoothstep(0.35, 0.8, vLook.w)) * smoothstep(0.2, 0.75, vLook.x) * step(vBig, 0.9);
+            own *= 1.0 - 0.3 * thin * (1.0 - smoothstep(0.1, 0.7, blade)) * clamp(1.4 - px * 1.6, 0.0, 1.0);
             diffuseColor.rgb *= own * gill * (0.78 + 0.34 * blot) * (0.9 + 0.2 * fleck);
             mShine = vLook.x * mix(1.0, gill, 0.8) * (0.72 + 0.5 * blot);
           }`)
@@ -264,7 +275,7 @@ export class Mushrooms {
           }`);
       lampLit(shader, 0.6);
     };
-    mat.customProgramCacheKey = () => 'mushrooms-v2';
+    mat.customProgramCacheKey = () => 'mushrooms-v3';
     return mat;
   }
 

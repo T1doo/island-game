@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 type Rgb = readonly [number, number, number];
 interface Ring { r: number; y: number; c: Rgb; glow: number; tint: number; under?: number }
 
-const CREAM: Rgb = [0.8, 0.76, 0.66], FOOT: Rgb = [0.4, 0.33, 0.25], GILL: Rgb = [0.86, 0.84, 0.78], CAP: Rgb = [0.74, 0.74, 0.74], CROWN: Rgb = [0.5, 0.5, 0.52], WART: Rgb = [0.92, 0.9, 0.84];
+const CREAM: Rgb = [0.8, 0.76, 0.66], FOOT: Rgb = [0.4, 0.33, 0.25], GILL: Rgb = [0.86, 0.84, 0.78], CAP: Rgb = [0.74, 0.74, 0.74], CROWN: Rgb = [0.36, 0.36, 0.4], WART: Rgb = [0.92, 0.9, 0.84];
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 function random(seed: number): () => number { let s = (seed * 7919 + 17) % 2147483647; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -80,14 +80,14 @@ function one(kind: Kind, rnd: () => number, fine: number): THREE.BufferGeometry 
     const r = 0.2 + rnd() * 0.05;
     k = [
       { r: 0.05, y: -0.12, c: FOOT, glow: 0, tint: 0 }, { r: 0.036, y: 0.06, c: CREAM, glow: 0.03, tint: 0.1 }, { r: 0.026, y: 0.4, c: CREAM, glow: 0.1, tint: 0.3 }, { r: 0.024, y: 0.74, c: GILL, glow: 0.5, tint: 0.5 },
-      { r: r * 0.55, y: 0.75, c: GILL, glow: 1, tint: 0.7, under: 1 }, { r: r * 0.93, y: 0.63, c: GILL, glow: 1, tint: 0.8, under: 1 }, { r: r * 1.03, y: 0.615, c: CAP, glow: 0.85, tint: 0.9 },
+      { r: r * 0.55, y: 0.75, c: GILL, glow: 1, tint: 0.7, under: 1 }, { r: r * 0.93, y: 0.63, c: GILL, glow: 1, tint: 0.8, under: 1 }, { r: r * 1.03, y: 0.615, c: WART, glow: 0.85, tint: 0.62 },
       { r: r * 0.93, y: 0.71, c: CAP, glow: 0.42, tint: 0.9 }, { r: r * 0.68, y: 0.87, c: CAP, glow: 0.26, tint: 0.9 }, { r: r * 0.32, y: 0.97, c: CROWN, glow: 0.18, tint: 0.9 }, { r: 0, y: 1, c: CROWN, glow: 0.16, tint: 0.9 },
     ];
   } else if (kind === 'dish') {
     const r = 0.42 + rnd() * 0.12;
     k = [
       { r: 0.095, y: -0.12, c: FOOT, glow: 0, tint: 0 }, { r: 0.085, y: 0.05, c: CREAM, glow: 0.02, tint: 0.1 }, { r: 0.05, y: 0.35, c: CREAM, glow: 0.06, tint: 0.2 }, { r: 0.05, y: 0.74, c: GILL, glow: 0.35, tint: 0.4 },
-      { r: r * 0.45, y: 0.79, c: GILL, glow: 0.85, tint: 0.7, under: 1 }, { r: r * 0.92, y: 0.745, c: GILL, glow: 0.95, tint: 0.8, under: 1 }, { r: r * 1.02, y: 0.76, c: CAP, glow: 0.7, tint: 0.9 },
+      { r: r * 0.45, y: 0.79, c: GILL, glow: 0.85, tint: 0.7, under: 1 }, { r: r * 0.92, y: 0.745, c: GILL, glow: 0.95, tint: 0.8, under: 1 }, { r: r * 1.02, y: 0.76, c: WART, glow: 0.7, tint: 0.62 },
       { r: r * 0.93, y: 0.83, c: CAP, glow: 0.26, tint: 0.9 }, { r: r * 0.62, y: 0.93, c: CAP, glow: 0.16, tint: 0.9 }, { r: r * 0.28, y: 0.99, c: CROWN, glow: 0.12, tint: 0.9 }, { r: 0, y: 1, c: CROWN, glow: 0.12, tint: 0.9 },
     ];
     lift = 0.022; wave = 0.05;
@@ -96,7 +96,7 @@ function one(kind: Kind, rnd: () => number, fine: number): THREE.BufferGeometry 
     const r = 0.3 + rnd() * 0.08;
     k = [
       { r: 0.05, y: -0.12, c: FOOT, glow: 0, tint: 0 }, { r: 0.042, y: 0.1, c: CREAM, glow: 0.05, tint: 0.2 }, { r: 0.05, y: 0.42, c: CREAM, glow: 0.12, tint: 0.5, under: 0.4 }, { r: r * 0.42, y: 0.72, c: GILL, glow: 0.3, tint: 0.7, under: 1 },
-      { r: r * 0.88, y: 0.93, c: GILL, glow: 0.6, tint: 0.8, under: 1 }, { r: r * 1.06, y: 0.965, c: CAP, glow: 1, tint: 0.9 }, { r: r * 0.86, y: 0.97, c: CAP, glow: 0.7, tint: 0.9 }, { r: r * 0.38, y: 0.76, c: CAP, glow: 0.42, tint: 0.9 }, { r: 0, y: 0.56, c: CROWN, glow: 0.6, tint: 0.9 },
+      { r: r * 0.88, y: 0.93, c: GILL, glow: 0.6, tint: 0.8, under: 1 }, { r: r * 1.06, y: 0.965, c: WART, glow: 1, tint: 0.62 }, { r: r * 0.86, y: 0.97, c: CAP, glow: 0.7, tint: 0.9 }, { r: r * 0.38, y: 0.76, c: CROWN, glow: 0.42, tint: 0.9 }, { r: 0, y: 0.56, c: CROWN, glow: 0.6, tint: 0.9 },
     ];
     wave = 0.09; lift = 0.035;
   }
@@ -109,7 +109,7 @@ function one(kind: Kind, rnd: () => number, fine: number): THREE.BufferGeometry 
 export function tuft(kind: Kind, seed: number, size: number, fine: number): THREE.BufferGeometry {
   const rnd = random(seed), n = kind === 'dish' ? 4 + Math.floor(rnd() * 3) : 6 + Math.floor(rnd() * 4), out: THREE.BufferGeometry[] = [], m = new THREE.Matrix4(), e = new THREE.Euler();
   for (let i = 0; i < n; i++) {
-    const q = i / n, a = i * 2.4 + rnd() * 0.7, d = size * (kind === 'dish' ? 0.72 : 0.42) * Math.sqrt(q) * (0.8 + rnd() * 0.5), h = size * (1 - 0.62 * q) * (0.82 + rnd() * 0.3), away = 0.34 * Math.sqrt(q) + rnd() * 0.08;
+    const q = i / n, a = i * 2.4 + rnd() * 0.7, d = size * (kind === 'dish' ? 0.74 : kind === 'horn' ? 0.8 : 0.5) * Math.sqrt(q) * (0.8 + rnd() * 0.5), h = size * (1 - 0.62 * q) * (0.82 + rnd() * 0.3), away = 0.34 * Math.sqrt(q) + rnd() * 0.08;
     const g = one(kind, rnd, fine);
     m.makeRotationFromEuler(e.set(Math.sin(a) * away, rnd() * 6.283, -Math.cos(a) * away, 'XZY')).scale(new THREE.Vector3(h, h, h)).setPosition(Math.cos(a) * d, 0, Math.sin(a) * d);
     out.push(g.applyMatrix4(m));
@@ -119,17 +119,18 @@ export function tuft(kind: Kind, seed: number, size: number, fine: number): THRE
 
 /** Brackets growing out of a trunk, one above the other: half dishes, wide side towards +Z, the trunk's face at z = 0. */
 export function shelves(seed: number, fine: number): THREE.BufferGeometry {
-  const rnd = random(seed + 400), n = 4 + Math.floor(rnd() * 2), out: THREE.BufferGeometry[] = [];
+  const rnd = random(seed + 400), n = 6 + Math.floor(rnd() * 3), out: THREE.BufferGeometry[] = [];
   let y = 0;
   for (let i = 0; i < n; i++) {
-    const r = 0.2 * (1 - 0.13 * i) * (0.8 + rnd() * 0.4), p = rnd() * 6.283, h = r * 0.34;
+    const r = 0.19 * (1 - 0.55 * i / n) * (0.72 + rnd() * 0.5), p = rnd() * 6.283, h = r * 0.62, side = (i % 2 ? 1 : -1) * (0.03 + rnd() * 0.12);
+    // zones of light and dark run round the top, as on a turkey tail; the pale growing edge is the brightest
     const g = lathe(outline([
-      { r: 0, y: -h * 0.55, c: GILL, glow: 0.8, tint: 0.6, under: 1 }, { r: r * 0.5, y: -h * 0.3, c: GILL, glow: 0.95, tint: 0.7, under: 1 }, { r: r * 0.95, y: h * 0.12, c: GILL, glow: 1, tint: 0.8, under: 1 }, { r: r * 1.03, y: h * 0.26, c: WART, glow: 1, tint: 0.8 },
-      { r: r * 0.9, y: h * 0.42, c: CAP, glow: 0.35, tint: 0.9 }, { r: r * 0.5, y: h * 0.62, c: CROWN, glow: 0.16, tint: 0.9 }, { r: 0, y: h * 0.74, c: CROWN, glow: 0.1, tint: 0.9 },
-    ], fine ? 2 : 1), { sides: fine ? 22 : 9, wave: (a, t) => 1 + 0.07 * Math.sin(a * 5 + p) * Math.min(1, t * 3), lift: (a) => 0.012 * Math.sin(a * 4 + p) });
-    g.scale(1.12, 1, 0.92).rotateX(0.1 + rnd() * 0.12).translate((rnd() - 0.5) * 0.2, y, -0.03);
+      { r: 0, y: -h * 0.6, c: GILL, glow: 0.7, tint: 0.5, under: 0.2 }, { r: r * 0.5, y: -h * 0.42, c: GILL, glow: 0.9, tint: 0.6, under: 0.2 }, { r: r * 0.93, y: -h * 0.12, c: GILL, glow: 1, tint: 0.7, under: 0.2 }, { r: r * 1.03, y: h * 0.02, c: WART, glow: 1, tint: 0.55 },
+      { r: r * 0.93, y: h * 0.15, c: CAP, glow: 0.6, tint: 0.7 }, { r: r * 0.8, y: h * 0.27, c: CROWN, glow: 0.2, tint: 0.95 }, { r: r * 0.66, y: h * 0.33, c: CAP, glow: 0.4, tint: 0.8 }, { r: r * 0.5, y: h * 0.43, c: CROWN, glow: 0.14, tint: 0.95 }, { r: r * 0.3, y: h * 0.48, c: CAP, glow: 0.24, tint: 0.8 }, { r: 0, y: h * 0.56, c: CROWN, glow: 0.1, tint: 0.9 },
+    ], fine ? 2 : 1), { sides: fine ? 26 : 9, wave: (a, t) => 1 + 0.06 * Math.sin(a * 5 + p) * Math.min(1, t * 3), lift: (a, t) => r * 0.07 * Math.sin(a * 4 + p) * Math.sin(Math.PI * t) });
+    g.scale(1.2, 1, 0.95).rotateX(0.16 + rnd() * 0.16).rotateY((rnd() - 0.5) * 0.3).translate(side, y, -0.035);
     out.push(g);
-    y += 0.13 + rnd() * 0.1;
+    y += 0.055 + rnd() * 0.085;
   }
   return mergeGeometries(out)!;
 }
@@ -146,7 +147,7 @@ export function giant(top: number, r: number, seed: number, fine: number, solid 
   const k: Ring[] = [
     { r: s * 1.7, y: -0.35, c: FOOT, glow: 0, tint: 0 }, { r: s * 1.55, y: 0.05, c: FOOT, glow: 0, tint: 0.05 }, { r: s * 1.12, y: Math.min(0.42, under * 0.4), c: CREAM, glow: 0.02, tint: 0.1 }, { r: s * 0.88, y: under * 0.7, c: CREAM, glow: 0.06, tint: 0.2 }, { r: s * 0.95, y: under * 0.97, c: GILL, glow: 0.4, tint: 0.4 },
     { r: r * 0.4, y: under + thick * 0.16, c: GILL, glow: 0.8, tint: 0.7, under: 1 }, { r: r * 0.74, y: under + thick * 0.1, c: GILL, glow: 0.95, tint: 0.75, under: 1 }, { r: r * 0.94, y: under - thick * 0.02, c: GILL, glow: 1, tint: 0.8, under: 1 },
-    { r: r * 1.0, y: under + thick * 0.06, c: CAP, glow: 0.8, tint: 0.9 }, { r: r * 0.985, y: under + thick * 0.3, c: CAP, glow: 0.4, tint: 0.9 }, { r: r * 0.86, y: under + thick * 0.62, c: CAP, glow: 0.24, tint: 0.92 }, { r: r * 0.6, y: under + thick * 0.86, c: CAP, glow: 0.17, tint: 0.92 }, { r: r * 0.28, y: under + thick * 0.98, c: CROWN, glow: 0.13, tint: 0.92 }, { r: 0, y: top, c: CROWN, glow: 0.12, tint: 0.92 },
+    { r: r * 1.0, y: under + thick * 0.06, c: WART, glow: 0.8, tint: 0.68 }, { r: r * 0.985, y: under + thick * 0.3, c: CAP, glow: 0.4, tint: 0.9 }, { r: r * 0.86, y: under + thick * 0.62, c: CAP, glow: 0.24, tint: 0.92 }, { r: r * 0.6, y: under + thick * 0.86, c: CAP, glow: 0.17, tint: 0.92 }, { r: r * 0.28, y: under + thick * 0.98, c: CROWN, glow: 0.13, tint: 0.92 }, { r: 0, y: top, c: CROWN, glow: 0.12, tint: 0.92 },
   ];
   const rim = (t: number) => Math.exp(-(((t - 0.62) / 0.13) ** 2));
   const o: Lathe = { sides: fine ? 48 : 18, bend, wave: (a, t) => 1 + 0.028 * rim(t) * (Math.sin(a * 5 + p1) + 0.6 * Math.sin(a * 3 + p2)), lift: (a, t) => 0.03 * rim(t) * Math.sin(a * 4 + p2) };
