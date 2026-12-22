@@ -1,7 +1,8 @@
 """Builds the beach and mountain set pieces with headless Blender and exports public/models/scenery.glb,
 the remodelled palms, banana plant and camp as public/models/plants.glb (they override props.glb),
-and the things to play with and village furniture of scenery_play.py as public/models/play.glb,
+the things to play with and village furniture of scenery_play.py as public/models/play.glb,
 the surfing gear of scenery_surf.py as public/models/surf.glb,
+the climbing cliff and the beach furniture of shore_*.py as public/models/shore.glb,
 and the house-building kit of scenery_build.py as public/models/build.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
@@ -51,16 +52,21 @@ from scenery_surf import build_surf  # noqa: E402
 N_PLAY = len(OBJECTS)
 build_surf(emit)
 SURF = OBJECTS[N_PLAY:]
+N_SURF = len(OBJECTS)
+from shore_cliff import build_cliff  # noqa: E402
+
+build_cliff(emit)
+SHORE = OBJECTS[N_SURF:]
+N_SHORE = len(OBJECTS)
 from scenery_build import build_kit  # noqa: E402
 
-N_SURF = len(OBJECTS)
 build_kit(emit)
-BUILD = OBJECTS[N_SURF:]
+BUILD = OBJECTS[N_SHORE:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 ONLY = [a for a in sys.argv[1:] if a.endswith('.glb')]          # e.g. `build_scenery.py play.glb` writes just that pack
-for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('build.glb', BUILD)):
+for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF), ('shore.glb', SHORE), ('build.glb', BUILD)):
     if ONLY and file not in ONLY:
         continue
     path = os.path.join(OUT, file)

@@ -76,8 +76,8 @@ def floor(emit):
     for x in (-1.32, -0.66, 0.0, 0.66, 1.32):                   # joists: the ceiling of the room below
         box(p, v3(x, -0.095, 0), (0.035, 0.055, HALF - 0.06), BEAM)
     for s in (-1, 1):
-        box(p, v3(0, -0.1, s * (HALF - 0.03)), (HALF, 0.06, 0.029), BEAM)
-        box(p, v3(s * (HALF - 0.03), -0.1, 0), (0.029, 0.06, HALF - 0.06), BEAM)
+        box(p, v3(0, -0.097, s * (HALF - 0.03)), (HALF, 0.056, 0.029), BEAM)
+        box(p, v3(s * (HALF - 0.03), -0.097, 0), (0.029, 0.056, HALF - 0.06), BEAM)
     out(emit, 'bFloor', tri_planks=p)
 
 
@@ -93,6 +93,12 @@ def posts(emit):
     box(p, v3(0, 0.06, 0), (0.1, 0.06, 0.1), BEAM, ch=0.012)
     box(p, v3(0, TOP - 0.03, 0), (0.1, 0.035, 0.1), BEAM, ch=0.012)
     out(emit, 'bPost', tri_planks=p)
+    # beam from post to post where there is no wall below, with a brace at each end
+    p = MB()
+    box(p, v3(0, (TOP + H - 0.01) / 2, 0), (HALF, (H - 0.01 - TOP) / 2, PLATE), BEAM, ch=0.012)
+    for sx in (-1, 1):
+        box(p, v3(sx * (HALF - 0.29), TOP - 0.2, 0), (0.035, 0.3, 0.035), shade(BEAM, 1.1), M=rot_z(-sx * 0.785), ch=0.008)
+    out(emit, 'bBeam', tri_planks=p)
     # post of a railing
     p = MB()
     box(p, v3(0, 0.52, 0), (0.05, 0.52, 0.05), shade(BEAM, 1.15), ch=0.01)
@@ -136,7 +142,7 @@ def stairs(emit):
     box(p, v3(x1, 1.175, -HALF + 0.06), (0.066, 0.018, 0.066), BEAM, ch=0.008)
     out(emit, 'bStairs', tri_planks=p)
 
-    """Steps from the edge of a floor down to the ground (+z): what is not needed stays under the ground."""
+    # steps from the edge of a floor down to the ground (+z): what is not needed stays under the ground
     p = MB()
     n, rise, run = 13, 0.2, 0.29
     for i in range(n):
@@ -349,7 +355,7 @@ def walls(emit):
         box(s, v3(W - 0.1, 1.06, z * 0.038), (0.022, 0.08, 0.004), BRASS, ch=0)
         cylinder(s, v3(W - 0.1, 1.08, z * 0.04), v3(W - 0.1, 1.08, z * 0.075), 0.009, 0.009, 6, BRASS)
         tube(s, [v3(W - 0.1, 1.08, z * 0.075), v3(W - 0.15, 1.082, z * 0.08), v3(W - 0.21, 1.075, z * 0.076)], [0.011, 0.01, 0.009], 6, [BRASS] * 3, [(0, 0)] * 3)
-    # a round port-hole with a brass rim is the look of the sea: a wreath of shells says the same on a plain door
+    # a wreath of shells
     for i in range(14):
         a = i * math.tau / 14
         c0 = v3(W / 2 + 0.13 * math.cos(a), 1.5 + 0.13 * math.sin(a), 0.036)
@@ -521,15 +527,10 @@ class Roof:
                 box(self.cover, (p0 + p1) / 2 + ex * 0.085 + UP * 0.01, (0.095, 0.012, L / 2), shade(PAINT_WHITE, 0.9), M=M, ch=0.004)
 
 
-def turn(a):
-    return rot_y(a)
-
-
 SWAP = np.array([[0.0, 0, 1], [0, 1, 0], [1, 0, 0]])      # x ↔ z
 
 
 def roofs(emit):
-    top = 0.2
     for name in ('thatch', 'shingle'):
         lift = 0.2 if name == 'thatch' else 0.07
         r = Roof(name, 1)                                 # one slope over the whole cell
@@ -545,7 +546,7 @@ def roofs(emit):
         for x in (-1.125, -0.375, 0.375, 1.125):
             half.rafter(x, 0.03)
         half.fascia(-HALF, HALF)
-        r.merge(half); r.merge(half, turn(math.pi))
+        r.merge(half); r.merge(half, rot_y(math.pi))
         rise = PITCH * HALF
         r.roll((-HALF, rise + lift, 0), (HALF, rise + lift, 0))
         box(r.wood, v3(0, rise - 0.1, 0), (HALF, 0.07, 0.03), BEAM, ch=0.008)
@@ -692,7 +693,7 @@ def bed(emit):
         return v3(math.copysign(top - 0.03 + 0.05 * math.sin(min(1, t * 2) * math.pi / 2) + 0.012 * math.sin(v * 26) * t, x), crown - drop * t ** 1.25, z)
     band = lambda u, v: PAINT_WHITE if not (0.12 < v < 0.16 or 0.2 < v < 0.23 or 0.8 < v < 0.84 or 0.88 < v < 0.91) else shade(PAINT_WHITE, 0.62)
     sheet(p, P, 30, 34, band)
-    sheet(s, lambda u, v: P(u, v) + v3(0, 0.016, -0.0) if False else P(u, v * 0.14 - 0.03) + UP * 0.018, 30, 4, LINEN)
+    sheet(s, lambda u, v: P(u, v * 0.14 - 0.03) + UP * 0.018, 30, 4, LINEN)
     for x in (-0.39, 0.39):
         cushion(s, (x, 0.585, -0.72), (0.33, 0.085, 0.2), LINEN, M=rot_x(0.22), puff=0.5)
     cushion(p, (0.05, 0.63, -0.5), (0.2, 0.07, 0.15), shade(PAINT_WHITE, 0.9), M=rot_x(0.5), puff=0.45)
@@ -912,7 +913,7 @@ def rug(emit):
         t = v3(-d[2], 0, d[0]) * 0.012
         ids = [s.add(q, UP, shade(LINEN, 0.9)) for q in (d * 0.945 - t + UP * 0.006, d * 0.945 + t + UP * 0.006, d * 1.0 + t * 1.5 + UP * 0.004, d * 1.0 - t * 1.5 + UP * 0.004)]
         s.quad(*ids[::-1])
-    out(emit, 'bRug-deco'.replace('-deco', ''), paint=p, solid=s)
+    out(emit, 'bRug', paint=p, solid=s)
 
 
 def lamp(emit):
