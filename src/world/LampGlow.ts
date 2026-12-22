@@ -5,7 +5,9 @@ import type { World } from './World';
  * and the height of the floor it lights when that is up in a building. `flat`: the light lies exactly at that height and evenly (a table top). */
 export interface LampSpot { x: number; y: number; z: number; r?: number; color?: [number, number, number]; halo?: number; floor?: number; flat?: boolean }
 
-const RINGS = [0.14, 0.3, 0.48, 0.66, 0.83, 1], SEG = 16;
+/** How strongly the pools brighten what they lie on, and how much of their own even glow they add. */
+const LIFT = 30, EVEN = 0.34;
+const RINGS = [0.14, 0.3, 0.48, 0.66, 0.83, 1], SEG = 22;
 
 /**
  * The light of the lamp posts at night, without a single real light (a light that appears costs a recompile of every
@@ -17,7 +19,7 @@ export class LampGlow {
   readonly group = new THREE.Group();
   private level = { value: 0 };
   private scale = { value: 600 };
-  private pools: THREE.Mesh;
+  private pools: THREE.Mesh[];
   private halos: THREE.Points;
 
   /** `surface`: the height of what is underfoot at a point, where that is not the bare ground (a plank walk). */
@@ -25,13 +27,15 @@ export class LampGlow {
     const per = 1 + RINGS.length * SEG;
     const pos = new Float32Array(lamps.length * per * 3), col = new Float32Array(lamps.length * per * 3), fade = new Float32Array(lamps.length * per), index: number[] = [];
     const hp = new Float32Array(lamps.length * 3), hc = new Float32Array(lamps.length * 3);
+    // on broken ground the sheet of light rides on the highest point close by, or edges of rock would cut dark shards out of it
+    const over = (x: number, z: number) => { let y = surface(x, z); for (const [a, b] of [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) y = Math.max(y, Math.min(y + 0.5, surface(x + a, z + b))); return y; };
     lamps.forEach((l, n) => {
       const r = l.r ?? 7, c = l.color ?? [1, 0.66, 0.34], base = n * per;
       // a lamp high above the ground lights it less
       const height = Math.max(0.5, l.y - (l.floor ?? world.terrainAt(l.x, l.z))), gain = Math.min(1, 2.6 / height) ** 0.5;
       const set = (i: number, x: number, z: number, f: number) => {
         const k = (base + i) * 3;
-        pos[k] = x; pos[k + 1] = (l.floor ?? surface(x, z)) + (l.flat ? 0.001 : 0.06 + 0.05 * f); pos[k + 2] = z;
+        pos[k] = x; pos[k + 1] = (l.floor ?? over(x, z)) + (l.flat ? 0.001 : 0.06 + 0.05 * f); pos[k + 2] = z;
         col[k] = c[0] * gain; col[k + 1] = c[1] * gain; col[k + 2] = c[2] * gain;
         fade[base + i] = l.flat ? Math.min(0.9, f * 3) : f;
       };
@@ -56,23 +60,25 @@ export class LampGlow {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
     g.setIndex(index);
-    const pool = new THREE.ShaderMaterial({
-      uniforms: { uLevel: this.level },
+    // Light laid over the night in two goes: first what is there already, many times brighter and in the colour of the
+    // lamp (so grass, stones and boards show in it), then a faint even glow for what is too dark to be brightened.
+    const lay = (gain: number, lift: boolean) => new THREE.ShaderMaterial({
+      uniforms: { uLevel: this.level, uGain: { value: gain }, uTint: { value: lift ? new THREE.Color(1.2, 0.86, 0.72) : new THREE.Color(1, 1, 1) } },
       vertexShader: /* glsl */ `
         attribute float aFade; varying vec3 vColor; varying float vFade;
         void main() { vColor = color; vFade = aFade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
-        uniform float uLevel; varying vec3 vColor; varying float vFade;
+        uniform float uLevel, uGain; uniform vec3 uTint; varying vec3 vColor; varying float vFade;
         void main() {
           // bright under the lamp, falling away quickly, with a long faint skirt
           float f = clamp(vFade, 0.0, 1.0);
-          gl_FragColor = vec4(vColor * uLevel * (0.75 * f * f * f + 0.25 * f * f), 1.0);
+          gl_FragColor = vec4(vColor * uTint * uLevel * uGain * (0.75 * f * f * f + 0.25 * f * f), 1.0);
         }`,
-      vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, side: THREE.DoubleSide,
+      vertexColors: true, depthWrite: false, transparent: true, toneMapped: false, side: THREE.DoubleSide,
+      ...(lift ? { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor } : { blending: THREE.AdditiveBlending }),
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     });
-    this.pools = new THREE.Mesh(g, pool);
-    this.pools.frustumCulled = false; this.pools.renderOrder = 3;
+    this.pools = [lay(LIFT, true), lay(EVEN, false)].map((m, i) => { const p = new THREE.Mesh(g, m); p.frustumCulled = false; p.renderOrder = 3 + i * 0.1; return p; });
 
     const hg = new THREE.BufferGeometry();
     hg.setAttribute('position', new THREE.BufferAttribute(hp, 3));
@@ -100,7 +106,7 @@ export class LampGlow {
     });
     this.halos = new THREE.Points(hg, halo);
     this.halos.frustumCulled = false; this.halos.renderOrder = 4;
-    this.group.add(this.pools, this.halos);
+    this.group.add(...this.pools, this.halos);
   }
 
   /** `viewHeight` in pixels and the camera's field of view size the halos. */

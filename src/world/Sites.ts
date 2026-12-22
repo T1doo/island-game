@@ -157,7 +157,7 @@ export class Sites {
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
-    this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
+    this.put('woodpile', -52.8, 175.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     this.tent(-52, 180.5, -2.2, 0xe6d3a4);
     // bathing platform off the beach
     {

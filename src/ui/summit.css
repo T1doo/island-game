@@ -87,3 +87,4 @@
 /* with the keyboard up only the page being written on is left */
 @media (max-height: 520px) { html.mobile .gb:has(textarea:focus) .gb-page.left, html.mobile .gb:has(textarea:focus) .gb-foot, html.mobile .gb:has(textarea:focus) .gb-stamps { display: none; } html.mobile .gb:has(textarea:focus) .gb-book { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .gb-page > *, .gb-note.fresh, .pc-photo.new, .pc-count.on, .pc-flash.on { animation: none; } .pc-count.on { opacity: 0.92; } }
+.gb-form textarea:focus-visible { outline: 0; }
