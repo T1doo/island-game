@@ -580,7 +580,11 @@ export class Game {
       const drums = this.play.instruments;
       this.interact.deep.push((pl) => drums.offerDrums(pl, true));
       this.scene.add(drums.below); this.cave.keep.add(drums.below);
-      for (const d of DRUMS_CAVE) this.cave.field.addSolid({ kind: 'rod', x: d.x, y: d.y!, z: d.z, r: 0.5, h: 0, to: [d.x, d.y! + 1, d.z] });
+      // one post for each drum, set a little forward: the drummer stands half a metre behind and must not be lifted onto them
+      for (const d of DRUMS_CAVE) for (const side of [-0.48, 0, 0.52]) {
+        const x = d.x + Math.cos(d.yaw) * side + Math.sin(d.yaw) * 0.2, z = d.z - Math.sin(d.yaw) * side + Math.cos(d.yaw) * 0.2;
+        this.cave.field.addSolid({ kind: 'rod', x, y: d.y! + 0.15, z, r: 0.2, h: 0, to: [x, d.y! + 0.8, z] });
+      }
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
