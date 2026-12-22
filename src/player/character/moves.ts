@@ -127,7 +127,7 @@ export function buildMoveClips(rig: PoseRig): THREE.AnimationClip[] {
   }), 36));
 
   // ---- treading water: the hands scull to and fro just below the surface, the legs go round one after the other
-  const TY = H - 1.36;
+  const TY = H - 1.29;
   out.push(cycle(rig, 'tread', 2.4, (u) => {
     const v = u * 2, bob = 0.022 * wave(v * 2 + 0.1), sway = wave(u);
     const p: BodyPose = {
