@@ -76,6 +76,7 @@ def billiard_table(k):
         edge.append([(px + math.cos(a0 - span * i / 12) * hole, pz + math.sin(a0 - span * i / 12) * hole) for i in range(13)])
     bm = bmesh.new()
     bm.faces.new([bm.verts.new((x, bed, z)) for e in edge for (x, z) in e][::-1])
+    grid(bm, 0.12)
     k.emit(bm, 'baize', flat=True)
     for e, (px, pz, pts) in zip(edge, arcs):
         # the leather inside: all round the hole and down, open to the front where the cloth rolls over the slate
@@ -260,6 +261,16 @@ STROKES = {
     '6': [[(1.7, 4), (0.3, 2.2), (0, 1), (1, 0), (2, 1), (1.2, 2.1), (0.2, 1.7)]], '7': [[(0, 4), (2, 4), (0.7, 0)]],
     '8': [[(1, 2.1), (0.1, 3.1), (1, 4), (1.9, 3.1), (1, 2.1), (0, 1), (1, 0), (2, 1), (1, 2.1)]], '9': [[(1.8, 2.3), (0.8, 1.9), (0, 3), (1, 4), (2, 3), (1.7, 1.8), (0.3, 0)]],
 }
+
+
+def grid(bm, step, axes=(0, 2)):
+    """Cut a flat sheet into squares, so that light and occlusion have places to be kept in."""
+    for axis in axes:
+        half = max(abs(v.co[axis]) for v in bm.verts)
+        for i in range(-int(half / step), int(half / step) + 1):
+            co, no = [0, 0, 0], [0, 0, 0]
+            co[axis], no[axis] = i * step, 1
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, dist=1e-5)
 
 
 def wire_number(k, text, cx, cy, z, h, mat='chrome', r=0.0011):

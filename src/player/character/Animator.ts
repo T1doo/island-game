@@ -19,7 +19,7 @@ export type Anim =
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
-  | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush'
+  | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
@@ -49,6 +49,7 @@ const STATES: Record<string, StateDef> = {
   paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
+  cueAim: { clip: 'cueAim', fade: 0.3 }, rodsHold: { clip: 'rodsHold', fade: 0.25 }, dartAim: { clip: 'dartAim', fade: 0.25 },
   bellPullL: { clip: 'bellPullL', fade: 0.2 }, bellPullR: { clip: 'bellPullR', fade: 0.2 }, drumming: { clip: 'drumming', fade: 0.25 }, cranking: { clip: 'cranking', fade: 0.25 }, ropeRing: { clip: 'ropeRing', fade: 0.15 }, brush: { clip: 'brush', fade: 0.12 },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over

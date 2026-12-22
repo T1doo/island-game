@@ -79,6 +79,10 @@ MATS = {
     'leaf_silver': dict(color=(0.34, 0.45, 0.34), rough=0.65, double=True),
     'soil': dict(color=(0.12, 0.09, 0.07), rough=1.0),
     'baize': dict(color=(0.04, 0.22, 0.15), rough=1.0),
+    'pitch_green': dict(color=(0.1, 0.42, 0.2), rough=0.9),
+    'slate': dict(color=(0.1, 0.13, 0.12), rough=0.9),
+    'cork': dict(color=(0.42, 0.27, 0.15), rough=0.95),
+    'sisal_black': dict(color=(0.045, 0.045, 0.05), rough=0.95),
     'lemon': dict(color=(0.95, 0.72, 0.1), rough=0.5),
     'water_still': dict(color=(0.55, 0.78, 0.8), rough=0.08, alpha=0.45),
     'terracotta': dict(color=(0.72, 0.4, 0.26), rough=0.85),
@@ -109,6 +113,7 @@ MATS = {
     'led_panel': dict(color=(1.0, 1.0, 0.98), rough=0.6, emit=(0.95, 0.93, 0.86)),
     'foot_art': dict(color=(1, 1, 1), rough=0.6, art='ft_atlas'),
     'foot_ball': dict(color=(1, 1, 1), rough=0.42, art='ft_ball'),
+    'pool_balls': dict(color=(1, 1, 1), rough=0.16, art='gm_balls'),      # painted by make_balls.py
     'sheer_net': dict(color=(0.95, 0.96, 0.95), rough=0.9, alpha=0.99, double=True, art='ft_net', tile=0.56),
     # ---- public buildings (restaurant, café, hotel): food colours, signs and menus painted by make_signs.py
     'food_cream': dict(color=(0.96, 0.9, 0.76), rough=0.7),

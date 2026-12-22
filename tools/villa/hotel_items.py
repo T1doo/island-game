@@ -2,9 +2,11 @@
 import math
 import random
 
+import bmesh
+
 from decor import leaf_blade
-from games_items import wire_number
-from kit import item, variant
+from games_items import grid, wire_number
+from kit import HANGING, item, variant
 
 
 @item('shell_chandelier')
@@ -288,7 +290,10 @@ def table_football(k):
     beads. The rods and the ball are moved by the game (games_items.py, src/game/parlour)."""
     L, W, top = 1.36, 0.74, 0.92
     k.box(-L / 2 + 0.01, 0.56, -W / 2 + 0.01, L / 2 - 0.01, 0.68, W / 2 - 0.01, 'walnut', r=0.008, seg=2)
-    k.box(-L / 2 + 0.03, 0.66, -W / 2 + 0.03, L / 2 - 0.03, 0.7, W / 2 - 0.03, 'baize', flat=True)
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(p) for p in ((-L / 2 + 0.03, 0.7, -W / 2 + 0.03), (-L / 2 + 0.03, 0.7, W / 2 - 0.03), (L / 2 - 0.03, 0.7, W / 2 - 0.03), (L / 2 - 0.03, 0.7, -W / 2 + 0.03))])
+    grid(bm, 0.08)
+    k.emit(bm, 'pitch_green', flat=True)
     rods = [-0.56 + i * 0.16 for i in range(8)]
     for s in (-1, 1):
         z = s * (W / 2 - 0.02)
@@ -358,16 +363,28 @@ def table_football(k):
     k.col(-L / 2 - 0.085, 0, -W / 2, L / 2 + 0.085, top, W / 2)
 
 
+HANGING.add('dartboard')
+
+
 @item('dartboard')
 def dartboard(k):
     """Dartboard in an open walnut cabinet, its numbers bent from wire (back on z = 0, origin at the bull). The game throws the darts."""
-    k.box(-0.3, -0.3, 0, 0.3, 0.3, 0.02, 'black')
+    def sheet(x0, x1, h, z, m):              # in small squares, so that only its edges lie in shadow
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new(p) for p in ((x0, -h, z), (x1, -h, z), (x1, h, z), (x0, h, z))])
+        grid(bm, 0.05, (0, 1))
+        k.emit(bm, m, flat=True)
+    sheet(-0.3, 0.3, 0.3, 0.02, 'cork')
     for s in (-1, 1):
-        k.box(s * 0.31 - 0.012, -0.32, 0, s * 0.31 + 0.012, 0.32, 0.1, 'walnut')
-        k.box(-0.322, s * 0.31 - 0.012, 0, 0.322, s * 0.31 + 0.012, 0.1, 'walnut')
+        k.box(s * 0.31 - 0.012, -0.32, 0, s * 0.31 + 0.012, 0.32, 0.1, 'oak')
+        k.box(-0.322, s * 0.31 - 0.012, 0, 0.322, s * 0.31 + 0.012, 0.1, 'oak')
         with k.push(s * 0.322, 0, 0.1, yaw=s * 24):
-            k.box(min(0, s * 0.3), -0.32, -0.008, max(0, s * 0.3), 0.32, 0.012, 'walnut', r=0.004, seg=1)
-            k.box(min(s * 0.03, s * 0.27), -0.28, 0.012, max(s * 0.03, s * 0.27), 0.28, 0.014, 'black')
+            k.box(min(0, s * 0.3), -0.32, -0.008, max(0, s * 0.3), 0.32, 0.012, 'oak', r=0.004, seg=1)
+            sheet(min(s * 0.025, s * 0.275), max(s * 0.025, s * 0.275), 0.29, 0.0126, 'slate')
+            for i, n in enumerate(('301', '241', '184', '99') if s < 0 else ('301', '256', '196', '137', '40')):          # the last game, in chalk
+                wire_number(k, n, s * 0.15 - 0.004 * (i % 3), 0.21 - i * 0.075, 0.0132, 0.042, 'line_white', 0.0016)
+                if i < (3 if s < 0 else 4):
+                    k.box(s * 0.15 - 0.05, 0.208 - i * 0.075, 0.0128, s * 0.15 + 0.045, 0.2105 - i * 0.075, 0.0138, 'line_white')
     zf = 0.052
 
     def ring(r0, r1, i, m):
@@ -378,8 +395,8 @@ def dartboard(k):
         k.cyl(0, 0, 0, 0.226, 0.03, 'black', seg=40)
     for i in range(20):
         d = i % 2
-        ring(0.016, 0.099, i, 'black' if d else 'paint_cream')
-        ring(0.107, 0.162, i, 'black' if d else 'paint_cream')
+        ring(0.016, 0.099, i, 'sisal_black' if d else 'paint_cream')
+        ring(0.107, 0.162, i, 'sisal_black' if d else 'paint_cream')
         for (a, b) in ((0.099, 0.107), (0.162, 0.17)):
             ring(a, b, i, 'paint_coral' if d else 'paint_teal')
         ring(0, 0.0065, i, 'paint_coral')
@@ -390,7 +407,7 @@ def dartboard(k):
         k.tube([(math.sin(i * math.pi / 20) * r, math.cos(i * math.pi / 20) * r, zf) for i in range(41)], 0.0009, 'chrome', seg=3, cap=False)
     for i, n in enumerate((20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5)):
         a = i * math.pi / 10
-        wire_number(k, str(n), math.sin(a) * 0.198, math.cos(a) * 0.198, zf + 0.002, 0.03)
+        wire_number(k, str(n), math.sin(a) * 0.198, math.cos(a) * 0.198, zf + 0.002, 0.031, 'paint_cream', 0.0015)
 
 
 @item('vine_trellis', w=1.7, h=3.1)

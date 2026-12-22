@@ -34,7 +34,7 @@ _u, _v = _rs.rand(14), _rs.rand(14)
 AO_DIRS = [(math.sqrt(u) * math.cos(2 * math.pi * v), math.sqrt(u) * math.sin(2 * math.pi * v), math.sqrt(1 - u)) for u, v in zip(_u, _v)]
 
 
-def bake_ao(ob, reach=0.7):
+def bake_ao(ob, reach=0.7, floor=True):
     """Per-corner ambient occlusion into the colour attribute: creases and undersides darken, the floor counts too."""
     me = ob.data
     n = len(me.vertices)
@@ -59,7 +59,7 @@ def bake_ao(ob, reach=0.7):
                 d = t * dx + b * dy + nrm * dz
                 hit = tree.ray_cast(p, d, reach)
                 dist = hit[3] if hit[0] is not None else None
-                if d.z < -0.05 and p.z > -0.01:        # Blender z is up: the floor
+                if floor and d.z < -0.05 and p.z > -0.01:        # Blender z is up: the floor
                     fd = p.z / -d.z
                     if fd < reach and (dist is None or fd < dist):
                         dist = fd
@@ -95,7 +95,7 @@ def main():
     tris = 0
     for name in names:
         ob = kit.build(name).to_object()
-        bake_ao(ob)
+        bake_ao(ob, floor=name not in kit.HANGING)
         objs.append(ob)
         tris += sum(len(p.vertices) - 2 for p in ob.data.polygons)
     tmp = os.environ.get('VILLA_TMP', '/tmp/villa')

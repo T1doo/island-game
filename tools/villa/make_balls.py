@@ -1,4 +1,4 @@
-"""Paints the sixteen billiard balls: python tools/villa/make_balls.py  ->  public/villa/mat/pool_balls.webp
+"""Paints the sixteen billiard balls: python tools/villa/make_balls.py  ->  public/villa/mat/artgm_balls.webp
 
 A sheet of 4 x 4 tiles (0 the cue ball, then 1 to 15, row by row). Each tile is half a ball seen along the axis its number
 sits on, equal distances on the sphere being equal distances on the tile, the rim a little inside the tile's edge. Both
@@ -46,6 +46,6 @@ def tile(n):
 out = Image.new('RGB', (TILE * 4, TILE * 4))
 for i in range(16):
     out.paste(tile(i), (i % 4 * TILE, i // 4 * TILE))
-path = os.path.join(ROOT, 'public', 'villa', 'mat', 'pool_balls.webp')
+path = os.path.join(ROOT, 'public', 'villa', 'mat', 'artgm_balls.webp')
 out.save(path, quality=90)
 print(path, os.path.getsize(path))

@@ -36,7 +36,7 @@ export interface FaunaHost {
   notify(text: string): void;
   sound(name: string, x: number, y: number, z: number, volume: number): void;
   /** the place on the player's shoulder where a parrot sits, and whether the player's own parrot is with them */
-  shoulder: THREE.Object3D; wearing(): boolean;
+  shoulder: THREE.Object3D; wearing(): boolean; /** its keeper's eyes are the camera just now */ aside?(): boolean;
   /** the car or boat the player is in, and whether they hang on a rope, a lift or a surfboard, where no dog can follow */
   carrier(): Carrier | null; climbing(): boolean;
   persist: boolean;

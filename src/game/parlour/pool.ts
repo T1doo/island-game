@@ -269,18 +269,25 @@ export class Thinker {
     }
   }
 
-  /** Try one more; the plan once it has looked at enough. */
+  private tries = 0;
+  private running: Plan | null = null;
+
+  /** Look a little further (a second and a half of rolling balls at most); the plan once it has seen enough. */
   think(): Plan | null {
     if (this.opening) return this.list[0];
-    const p = this.list[this.i++];
-    if (!p) return this.best ?? { angle: this.random() * 6.28, speed: 1.5, english: 0.3, x: this.table.balls[0].x, z: this.table.balls[0].z, score: 0 };
-    const t = this.sim.copy(this.table);
-    t.put(0, p.x, p.z);
-    t.strike(p.angle, p.speed, p.english);
-    for (let i = 0; i < 900 && t.moving; i++) t.step(1 / 60);
-    const s = t.shot, foul = !this.want.includes(s.first) || s.potted.includes(0) || (s.potted.includes(8) && this.want[0] !== 8);
-    const got = s.potted.filter((n) => this.want.includes(n)).length;
-    const worth = foul ? -5 : got ? 10 + Math.max(0, p.score) : 1;
+    const t = this.sim;
+    if (!this.running) {
+      const p = this.list[this.i++];
+      if (!p) return this.best ?? { angle: this.random() * 6.28, speed: 1.5, english: 0.3, x: this.table.balls[0].x, z: this.table.balls[0].z, score: 0 };
+      this.running = p; this.tries = 0;
+      t.copy(this.table).put(0, p.x, p.z);
+      t.strike(p.angle, p.speed, p.english);
+    }
+    for (let i = 0; i < 90 && t.moving; i++, this.tries++) t.step(1 / 60);
+    if (t.moving && this.tries < 900) return null;
+    const p = this.running, s = t.shot, foul = !this.want.includes(s.first) || s.potted.includes(0) || (s.potted.includes(8) && this.want[0] !== 8);
+    this.running = null;
+    const got = s.potted.filter((n) => this.want.includes(n)).length, worth = foul ? -5 : got ? 10 + Math.max(0, p.score) : 1;
     if (!this.best || worth > this.best.score) this.best = { ...p, score: worth };
     return this.best.score >= 10 && this.i >= 6 ? this.best : null;
   }
