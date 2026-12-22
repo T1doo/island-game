@@ -2,7 +2,7 @@ import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
 import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
-import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
+import { BANK, BUTTS, FLOOR, GOURDS, PAVE, RAIL, SHED, STAND } from './Range';
 import { BATH, byTree, POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
@@ -466,11 +466,16 @@ export class Landmarks {
   private range(): void {
     const w = this.world, at = (ahead: number, right: number) => [STAND.x + ahead, STAND.z + right] as const, y = w.terrainAt(STAND.x, STAND.z), back = -Math.PI / 2;
     this.put('archeryShed', SHED.x, SHED.z, SHED.yaw, { y, solid: 'mesh', far: 260 }, 3.4);
-    w.platforms.push({ minX: SHED.x - 1.3, maxX: SHED.x + 1.3, minZ: SHED.z - 2.5, maxZ: SHED.z + 2.5, y: y + 0.16 });
+    w.platforms.push({ minX: SHED.x - 1.46, maxX: SHED.x + 1.46, minZ: SHED.z - 2.66, maxZ: SHED.z + 2.66, y: y + FLOOR }, { minX: SHED.x + 1.46, maxX: SHED.x + 2.86, minZ: SHED.z - 1.9, maxZ: SHED.z + 1.9, y: y + PAVE });
+    w.keepClear(STAND.x - 0.1, STAND.z - 1, 1.2); w.keepClear(STAND.x - 0.1, STAND.z + 1, 1.2);
+    this.route.trail.side.carving.add({ text: '百步穿杨', x: SHED.x + 1.354, y: y + 2.3, z: SHED.z, yaw: SHED.yaw });
+    for (const x of [-1.93, -1.45]) this.seats.push({ x: SHED.x - 0.68, y: y + FLOOR + 0.45, z: SHED.z - x, yaw: SHED.yaw, text: '坐下看射箭' });
+    this.lamps.push({ x: SHED.x + 0.1, y: y + 2.22, z: SHED.z, r: 4.2, color: WARM, halo: 0.5, floor: y + FLOOR });
     for (const b of BUTTS) this.put('strawButt', ...at(b.ahead, b.right), back, { solid: 'mesh', far: 220 }, 1);
     this.put('slideRail', ...at(RAIL.ahead, RAIL.right), back, { solid: 'mesh', far: 220 }, 0);
     this.put('gourdFrame', ...at(GOURDS.ahead, GOURDS.right), back, { solid: 'mesh', far: 220 }, 0);
-    for (const r of BANK.rights) this.put('strawBank', ...at(BANK.ahead, r), back, { solid: 'mesh', far: 260 }, 1.6);
+    this.put('strawBank', ...at(BANK.ahead, BANK.right), back, { solid: 'mesh', far: 300 }, 0);
+    for (let r = -6; r <= 8.4; r += 1.8) w.keepClear(...at(BANK.ahead, r), 1.7);
     this.lamp(SHED.x + 1.2, SHED.z - 3.2, 0.8, 6); this.lamp(SHED.x + 1.2, SHED.z + 3.2, Math.PI - 0.8, 6);
     this.sign(-229.5, -203.6, '林间射箭场', '在棚子前按提示拿弓');
   }
