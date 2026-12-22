@@ -703,29 +703,6 @@ def clothesline(emit):
     out(emit, 'clothesline', tri_planks=planks, solid=solid, canvas=canvas)
 
 
-# ------------------------------------------------------------------ signs and seats
-def welcome_arch(emit):
-    """Gateway of two posts and a thatched lintel. Hanging sign: 2.5 x 0.62 centred at y = 2.5, both faces at z = ±0.04."""
-    planks, thatch, solid = MB(), MB(), MB()
-    for sx in (-1, 1):
-        post(planks, sx * 2.1, 0, -0.8, 3.75, 0.17, DARK, 9, 0.14)
-        lashing(solid, v3(sx * 2.1, 3.3, 0), 0.165, ROPE, 0.22)
-        lashing(solid, v3(sx * 2.1, 2.92, 0), 0.17, ROPE, 0.14)
-        cylinder(planks, v3(sx * 2.1, 2.2, 0), v3(sx * 1.35, 2.98, 0), 0.05, 0.05, 6, DARK)
-    cylinder(planks, v3(-2.9, 3.38, 0), v3(2.9, 3.38, 0), 0.12, 0.11, 8, WARM)
-    cylinder(planks, v3(-2.5, 3.02, 0), v3(2.5, 3.02, 0), 0.08, 0.08, 7, WARM)
-    pitch = math.radians(40)
-    for sgn in (1, -1):
-        for k in range(2):
-            wl = 0.62 * (1 - 0.3 * k)
-            box(thatch, v3(0, 3.95 - math.sin(pitch) * wl / 2 + 0.06 * k, sgn * math.cos(pitch) * wl / 2), (2.95 - 0.06 * k, 0.06, wl / 2), shade(WHITE, 0.82 + 0.1 * k), M=rot_x(sgn * pitch))
-    cylinder(thatch, v3(-3.0, 4.02, 0), v3(3.0, 4.02, 0), 0.1, 0.1, 6, shade(WHITE, 0.92))
-    box(planks, v3(0, 2.5, 0), (1.3, 0.34, 0.03), WARM)
-    for sx in (-1, 1):
-        rope(solid, v3(sx * 1.05, 2.95, 0), v3(sx * 1.05, 2.82, 0), 0.0, 0.012, 1, 4)
-    out(emit, 'welcomeArch', tri_planks=planks, tri_thatch=thatch, solid=solid)
-
-
 # ------------------------------------------------------------------ the lighthouse
 def build_beach(emit):
     cabana(emit)
@@ -750,4 +727,3 @@ def build_beach(emit):
     volley_net(emit)
     beach_toys(emit)
     clothesline(emit)
-    welcome_arch(emit)

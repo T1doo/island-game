@@ -28,11 +28,25 @@ export const G = {
   uUnderwater: { value: 0 },
   /** metres of sea above the camera; 0 when the camera is not under the sea */
   uCamDepth: { value: 0 },
-  /** Things melt away when they stand right in front of the camera; in first person (3.5) they have to come that much closer first. */
+  /** Things melt away when they stand right in front of the camera. Set by `lookFrom`, see there. */
   uClose: { value: 1 },
   /** the player's chest: buildings open a see-through hole between the camera and this point */
   uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
 };
+
+/** True while the picture is seen through the character's own eyes. */
+export let throughEyes = false;
+
+/**
+ * The one switch for everything that is faded, cut open or left out because it would stand between the camera and the
+ * character. In third person all of it works towards `chest`; through the character's eyes none of it does: what is there is
+ * seen. A new effect of this kind takes `uFocus` and `uClose` in a shader, or `throughEyes` in code, and nothing else.
+ */
+export function lookFrom(eyes: boolean, camera: THREE.Vector3, chest: THREE.Vector3): void {
+  throughEyes = eyes;
+  G.uFocus.value.copy(eyes ? camera : chest);          // no way between the two: no hole
+  G.uClose.value = eyes ? 30 : 1;                      // only a leaf that touches the lens
+}
 
 /** GLSL declarations + helpers matching G. */
 export const GLSL_COMMON = /* glsl */ `

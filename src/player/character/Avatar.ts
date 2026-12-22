@@ -42,6 +42,9 @@ function skinSource(kind: BodyKind, n: number): Promise<{ base: Uint8ClampedArra
   return p;
 }
 
+/** How much of their light the player's own clothes keep in first person. */
+const OWN_CLOTH = 0.62;
+
 /** One dressed, rigged character model. Looks can be swapped at any time without rebuilding the skeleton. */
 export class Avatar {
   readonly object: THREE.Object3D;
@@ -71,6 +74,8 @@ export class Avatar {
   private applied = 0;
   /** First person: nothing above the neck is drawn (it still throws its shadow). */
   headless = false;
+  /** First person: nothing of the body is drawn, though its shadow is (for a moment, see FirstPerson.STEADY). */
+  unseen = false;
   private headVertex!: Uint8Array;
   private neckEnd = 0;        // the body's triangles are sorted: up to here everything but the head
   private hooked = new WeakSet<THREE.Object3D>();
@@ -130,6 +135,7 @@ export class Avatar {
     for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (top.has(si.getComponent(i, k))) w += sw.getComponent(i, k); this.headVertex[i] = w > 0.5 ? 1 : 0; }
     this.hideable(this.body, () => this.neckEnd);
     for (const [name, part] of this.parts) if (/^(Eyes|Brows|Hair|Hat|Acc)/.test(name)) part.traverse((o) => this.hideable(o));
+    for (const m of this.meshes()) if (/^(Cloth|Trim)/.test(m.userData.slot)) this.shaded(m); else this.hideable(m, () => Infinity);
   }
 
   /**
@@ -140,8 +146,17 @@ export class Avatar {
     const m = o as THREE.Mesh;
     if (!m.isMesh || this.hooked.has(m)) return;
     this.hooked.add(m);
-    m.onBeforeRender = () => { if (this.headless) m.geometry.setDrawRange(0, keep()); };
+    m.onBeforeRender = () => { if (this.headless) m.geometry.setDrawRange(0, this.unseen ? 0 : keep()); };
     m.onAfterRender = () => { if (this.headless) m.geometry.setDrawRange(0, Infinity); };
+  }
+
+  /** First person: white cloth in the sun half a metre from the eyes would glare all over the picture, so clothes are drawn darker, as an eye used to the light sees them. */
+  private shaded(m: THREE.SkinnedMesh): void {
+    if (this.hooked.has(m)) return;
+    this.hooked.add(m);
+    let was = 1;
+    m.onBeforeRender = () => { if (this.headless && this.unseen) m.geometry.setDrawRange(0, 0); was = this.headless ? OWN_CLOTH : 1; (m.material as THREE.MeshStandardMaterial).color.multiplyScalar(was); };
+    m.onAfterRender = () => { (m.material as THREE.MeshStandardMaterial).color.multiplyScalar(1 / was); m.geometry.setDrawRange(0, Infinity); };
   }
 
   /** Teeth, hats, glasses: whatever hangs on the head bone by now goes with the head. */
