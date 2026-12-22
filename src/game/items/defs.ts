@@ -1,6 +1,6 @@
 /** Everything that can come out of a treasure chest. */
 export type ItemId =
-  | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'gloves' | 'map' | 'coin'
+  | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'lantern' | 'gloves' | 'map' | 'coin'
   | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
   | 'keepWatch' | 'keepSpyglass' | 'keepLog' | 'keepBell' | 'keepWhistle' | 'keepLadle' | 'keepBottle' | 'keepCrystal' | 'keepLantern'
   | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower'
@@ -54,6 +54,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     blurb: '背上它就能飞。整座海岛，想去哪儿就去哪儿。',
     how: '按 J 起飞或降落。W A S D 飞行，空格上升，C 下降，Shift 加速。',
     howTouch: '点「飞行」起飞，再点一次收起。摇杆控制方向，按住「上升」「下降」改变高度。',
+  },
+  lantern: {
+    id: 'lantern', name: '提灯', kind: 'gear', key: 'L',
+    blurb: '墨绿搪瓷配黄铜的老式提灯。天黑以后提着它走，脚下和身边都亮堂堂的，进山洞也一样。',
+    how: '按 L 点亮，再按一次收起来。要用两只手的时候它会自己挂到腰上，坐下时就放在身边。',
+    howTouch: '天黑或者进洞以后点「提灯」点亮，再点一次收起来。要用两只手的时候它会自己挂到腰上，坐下时就放在身边。',
   },
   gloves: {
     id: 'gloves', name: '登山手套', kind: 'passive',
@@ -165,7 +171,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 /** Order of the hotbar slots. */
-export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack'];
+export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'lantern'];
 /** Finds from the bottom of the sea, in the order of their shelf. */
 export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'relicCup', 'relicBottle', 'seaPearl'];
 /** Keepsakes from the chests on land, in the order of their shelf. */

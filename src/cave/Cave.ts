@@ -959,7 +959,7 @@ export class Cave {
    * Draw distance, the player's lamp, and the light on everything that is not rock (the character, what they carry).
    * Call after the sky has set the sun for this frame: inside, the sun and sky light are swapped for the cave's.
    */
-  update(dt: number, time: number, player: { pos: THREE.Vector3; yaw: number }, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, scene: THREE.Scene, viewportH: number): void {
+  update(dt: number, time: number, player: { pos: THREE.Vector3; yaw: number }, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, scene: THREE.Scene, viewportH: number, lantern?: { level: number; flame: THREE.Vector3 }): void {
     const p = player.pos, cam = camera.position, active = this.under.active;
     let near = Infinity;
     for (const m of this.mouths) near = Math.min(near, m.distanceTo(p));
@@ -986,6 +986,10 @@ export class Cave {
     const lampI = this.tune.lamp * this.lampOn * (0.92 + 0.08 * Math.sin(time * 7.1));
     this.lampUniforms.uLampPos.value.copy(this.lamp);
     this.lampUniforms.uLampColor.value.copy(LAMP).multiplyScalar(lampI);
+    if (lantern && lantern.level > 0) {      // the player's lantern outshines the firefly
+      this.lampUniforms.uLampPos.value.lerp(lantern.flame, lantern.level);
+      this.lampUniforms.uLampColor.value.multiplyScalar(1 + 1.1 * lantern.level);
+    }
     this.firefly.position.copy(this.lamp);
     this.firefly.scale.setScalar(Math.max(0.001, 0.3 * this.lampOn * THREE.MathUtils.smoothstep(this.lamp.distanceTo(cam), 0.7, 2.6)));
     if (this.dust) this.dust.visible = active;

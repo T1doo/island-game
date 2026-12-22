@@ -12,6 +12,8 @@ export interface LampSpot { x: number; y: number; z: number; r?: number; color?:
  */
 export class LampGlow {
   readonly group = new THREE.Group();
+  /** 0 by day, 1 at night. */
+  night = 0;
   private level = { value: 0 };
   private scale = { value: 600 };
   private halos: THREE.Points;
@@ -59,6 +61,7 @@ export class LampGlow {
   /** `viewHeight` in pixels and the camera's field of view size the halos. */
   update(hour: number, viewHeight: number, fov: number): void {
     const night = THREE.MathUtils.clamp(Math.max((hour - 17.6) / 1.2, (6.4 - hour) / 1.0), 0, 1);
+    this.night = night;
     this.level.value = night * 0.5;
     lampLevel(night);
     this.scale.value = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2));

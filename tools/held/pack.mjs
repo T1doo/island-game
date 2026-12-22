@@ -2,6 +2,7 @@
 //   public/models/held.glb            everything held, eaten, caught or worn
 //   public/models/pals.glb            what the player's dog and cat wear, and the eye patch (build.py pals)
 //   public/models/finds.glb           hats, goggles and a necklace from the later chests (build.py finds)
+//   public/models/lamp.glb            the hand lantern (build.py lamp)
 //   public/icons/items/<id>.webp      pictures for the hotbar, the bag and the found card
 // Run after tools/held/build.py:  node tools/held/pack.mjs   (HELD_OUT: where build.py wrote, default /tmp/held)
 // Needs `npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp`, or ASSET_TOOLS=<folder with them>.
@@ -21,7 +22,7 @@ const OUT = process.env.HELD_OUT ?? '/tmp/held', ROOT = path.resolve(import.meta
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 
-for (const [from, to] of [['raw_food_gear', 'held'], ['raw_pals', 'pals'], ['raw_finds', 'finds']]) {
+for (const [from, to] of [['raw_food_gear', 'held'], ['raw_pals', 'pals'], ['raw_finds', 'finds'], ['raw_lamp', 'lamp']]) {
   const raw = path.join(OUT, `${from}.glb`);
   if (!fs.existsSync(raw)) continue;
   const doc = await io.read(raw), root = doc.getRoot();
@@ -32,11 +33,11 @@ for (const [from, to] of [['raw_food_gear', 'held'], ['raw_pals', 'pals'], ['raw
   };
   for (const m of root.listMaterials()) {
     const n = m.getName().replace(/\.\d+$/, ''); m.setName(n).setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(1).setRoughnessFactor(1);
-    if (n === 'food' || n === 'gear' || n === 'pals' || n === 'finds') {
+    if (n === 'food' || n === 'gear' || n === 'pals' || n === 'finds' || n === 'lamp') {
       const orm = await picture(`${n}_orm.png`, `${n}_orm`, 1024, { quality: 82 });
       m.setBaseColorTexture(await picture(`${n}_colour.png`, `${n}_colour`, 0, { quality: 88 })).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setNormalTexture(await picture(`${n}_normal.png`, `${n}_normal`, 1024, { quality: 88 }));
     } else if (n === 'cloth') m.setBaseColorTexture(await picture('cloth_colour.png', 'cloth_colour', 0, { quality: 86 })).setMetallicFactor(0).setRoughnessFactor(0.75);
-    else m.setMetallicFactor(0).setRoughnessFactor(0.1);          // water, lens: finished in src/game/held
+    else m.setMetallicFactor(0).setRoughnessFactor(0.1);          // water, lens, glass: finished in src/game/held
   }
   // Positions stay in floats and metres: a quantised position moves its scale to the node, and the nodes carry the grips and hinges.
   // Rounding them to 0.06 mm (the wing to 1 mm) leaves runs of zero bits, which compress to about half.

@@ -23,7 +23,7 @@ export async function loadHeld(loader: GLTFLoader, urls: string[]): Promise<void
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     const kind = (m.material as THREE.Material).name as keyof HeldMaterials;
-    m.material = mats![kind]; m.castShadow = kind !== 'water'; m.receiveShadow = true;
+    m.material = mats![kind]; m.castShadow = kind !== 'water' && kind !== 'glass'; m.receiveShadow = true;
   });
   library = new Map(packs.flatMap((g) => g.scene.children).map((o) => [o.name, o]));
 }
@@ -32,8 +32,11 @@ export async function loadHeld(loader: GLTFLoader, urls: string[]): Promise<void
 export function lightHeld(renderer: THREE.WebGLRenderer): void {
   if (!mats) return;
   const mirror = makeMirror(renderer);
-  for (const m of [mats.food, mats.gear, mats.pals, mats.finds, mats.water, mats.lens]) m.envMap = mirror;
+  for (const m of [mats.food, mats.gear, mats.pals, mats.finds, mats.lamp, mats.water, mats.lens, mats.glass]) m.envMap = mirror;
 }
+
+/** How brightly the flame of the lantern shines, 0 to 1: in its glass, and a little on its own enamel and brass. */
+export function glowLamp(level: number): void { if (mats) { mats.glass.emissiveIntensity = level * 1.1; mats.lamp.emissiveIntensity = level * 0.3; } }
 
 interface Bendable { mesh: THREE.Mesh; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; rest: Float32Array; restNor: Float32Array }
 

@@ -86,7 +86,7 @@ export class ItemsUi {
   found(id: ItemId, n: number): void { this.queue.push({ id, n }); }
   get busy(): boolean { return this.cardTime > 0 || this.queue.length > 0; }
 
-  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; visible: boolean; dot: boolean }): void {
+  update(dt: number, s: { crosshair: boolean; ok: boolean; label: string; gliding: boolean; flying: boolean; lantern: boolean; visible: boolean; dot: boolean }): void {
     this.dot.classList.toggle('show', s.dot && s.visible && !s.crosshair);
     this.cross.classList.toggle('show', s.crosshair && s.visible);
     this.cross.classList.toggle('ok', s.ok);
@@ -94,6 +94,7 @@ export class ItemsUi {
     this.crossLabel.classList.toggle('show', s.crosshair && s.visible && !!s.label);
     this.slots.get('glider')!.classList.toggle('on', s.gliding);
     this.slots.get('jetpack')!.classList.toggle('on', s.flying);
+    this.slots.get('lantern')!.classList.toggle('on', s.lantern);
     if (this.cardTime > 0) {
       this.cardTime -= dt;
       if (this.cardTime <= 0.3) this.card.classList.remove('show');
@@ -123,7 +124,7 @@ export class ItemsUi {
       <div class="bag-stat coins">${icon('coin', 24)}<span>金币</span><b>${inv.count('coin')}</b></div>`;
     root.append(top);
 
-    const tools: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'gloves', 'fins', 'map'];
+    const tools: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'lantern', 'gloves', 'fins', 'map'];
     if (!this.picked) this.picked = [...tools, ...WEARABLES, ...KEEPSAKES, ...RELICS].find((id) => inv.known(id)) ?? tools[0];
     const tile = (id: ItemId) => {
       const def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id), on = this.picked === id;
