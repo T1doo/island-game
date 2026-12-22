@@ -9,3 +9,4 @@ __pycache__
 /.cache
 /tools/audio/.cache
 /tools/fauna/.cache
+public/audio/voice/doubts.json
