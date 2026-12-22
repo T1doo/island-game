@@ -39,6 +39,7 @@ const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
+  'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
