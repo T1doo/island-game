@@ -200,6 +200,7 @@ export class Ship implements Mover {
       get fixed() { const a = point(3, q), x = a.x, z = a.z, b = self.toWorld(0, MAIN + 3, foot[2], q); return Math.atan2(b.z - z, b.x - x); },
       get exit() { return self.toWorld(side * 0.92, NEST + 0.02, 0.62, exit); },
       speed: 2.3,
+      rungs: { first: 1.155, step: 0.4146, last: 1.155 + 0.4146 * 26, wide: 0.22 },      // the ratlines (`shrouds` in tools/boats/ship.py)
     } as Climbable;
   }
 

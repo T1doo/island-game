@@ -29,7 +29,7 @@ export interface PlayCtx {
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
   /** swing the camera round behind someone who faces `yaw` (it gives way as soon as the player looks around) */
-  face: (yaw: number) => void;
+  face: (yaw: number, beside?: number) => void;
   /** height of the picture in pixels (for points that are sized by hand) */
   viewHeight: () => number;
   /** push a point out of the side of the big ship, wherever it is */

@@ -165,7 +165,7 @@ export class Piano implements Toy {
     this.song = s; this.t = -1.1; this.next = 0;
     this.down.clear();
     for (const hand of ['L', 'R'] as const) this.tracks[hand] = this.score(s.notes.filter((n) => n.hand === hand));
-    this.look();
+    if (!this.looked) this.look();       // (another piece leaves the camera as it is)
   }
   /** Where a hand has to be, and when: notes struck together are one touch. */
   private score(notes: PianoNote[]): Touch[] {
@@ -180,11 +180,13 @@ export class Piano implements Toy {
   }
   private stop(): void { this.song = null; this.down.clear(); this.sound.hush(); }
 
-  /** The camera comes round to the open side of the piano, where the hands can be seen. */
+  /** The camera comes round to the open side of the piano, where the hands can be seen; one's own eyes are on the keys already. */
   private look(): void {
     if (!this.at) return;
-    this.ctx.face(this.ctx.player.yaw + 0.95);
+    this.looked = true;
+    this.ctx.face(this.ctx.player.yaw, 0.95);
   }
+  private looked = false;
 
   // ---------------------------------------------------------------- playing by oneself
   private startOwn(): void {
@@ -278,7 +280,7 @@ export class Piano implements Toy {
     this.close = Math.abs(close - this.close) < 0.004 ? close : this.close + (close - this.close) * (1 - Math.exp(-dt * 3.5));
     if (at !== this.at) {
       if (this.at) { this.stopOwn(); this.stop(); this.tracks = { L: [], R: [] }; this.settle(this.at); if (!at) this.aside(this.at); }
-      this.at = at;
+      this.at = at; this.looked = false;
       this.hands.L.w = this.hands.R.w = 0; this.hands.L.x = -0.2; this.hands.R.x = 0.2;
     }
     if (this.off && this.stepOff(this.off, dt)) this.off = null;

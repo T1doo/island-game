@@ -39,7 +39,7 @@ import { Synth } from './Synth';
 
 export interface PlayHost {
   world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
-  notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; face: (yaw: number) => void; viewHeight: () => number;
+  notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; face: (yaw: number, beside?: number) => void; viewHeight: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
