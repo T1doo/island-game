@@ -186,7 +186,6 @@ MATS = {
     'tea_leaf': dict(color=(0.27, 0.42, 0.13), rough=0.7, double=True),
     'tea_dry': dict(color=(0.13, 0.15, 0.07), rough=0.9, double=True),
     'zisha': dict(color=(0.36, 0.17, 0.11), rough=0.6),
-    'celadon': dict(color=(0.6, 0.76, 0.68), rough=0.16),
     'indigo': dict(acg='Fabric062', tile=0.45, tint=(0.13, 0.2, 0.33), rough=1.0, share='linen'),
     'tassel_red': dict(color=(0.55, 0.06, 0.05), rough=0.9, double=True),
     'sign_tea': dict(color=(1, 1, 1), rough=0.6, art=50),
