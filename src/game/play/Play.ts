@@ -23,6 +23,7 @@ import { Huts } from './Huts';
 import { Instruments } from './Instruments';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
+import { Lookout } from './Lookout';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -36,6 +37,10 @@ export interface PlayHost {
   notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; face: (yaw: number) => void; viewHeight: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
+  /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
+  freeMouse: () => void; takeMouse: () => void;
+  /** played with fingers */
+  touch: boolean;
 }
 
 /**
@@ -52,6 +57,8 @@ export class Play {
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
   readonly gomoku: Gomoku;
+  /** the summit: guest book and pictures; while it is `busy` it has the camera, while it is `open` the game is paused */
+  readonly lookout: Lookout | null;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
@@ -93,16 +100,18 @@ export class Play {
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
+    this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku];
+    if (this.lookout) this.toys.push(this.lookout);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'chess', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'chess', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.lookout?.busy ? 'photo' : this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

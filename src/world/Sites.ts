@@ -299,7 +299,7 @@ export class Sites {
       this.put('stoneArch', a.x, a.z, 0.9, { solid: 'tall', sink: 0.5, far: 600 }, 6);
       for (const d of [-9, 9]) w.keepClear(a.x + Math.sin(0.9) * d, a.z + Math.cos(0.9) * d, 6);
     }
-    // a wayside shrine below the cave, and a scope on the summit
+    // a wayside shrine below the cave
     {
       // the first level place beside the trail, looking outwards from the stretch below the cave
       const near = S.map((q) => ({ q, d: Math.hypot(q.x + 86, q.z + 230) })).filter((e) => e.d < 110).sort((e, f) => e.d - f.d);
@@ -312,8 +312,6 @@ export class Sites {
         this.put('shrine', x, z, yaw, { y: h - 0.03, solid: 'tall', far: 260 }, 2);
         this.lamps.push({ x: x + Math.sin(yaw) * 0.55, y: h + 1.35, z: z + Math.cos(yaw) * 0.55, r: 3.5, color: [0.85, 0.4, 0.22], halo: 0.5 });
       }
-      const top = S[S.length - 1], q = this.level(top.x - 2, top.z - 1, 4, 0.8);
-      this.put('spyglass', q.x, q.z, Math.PI * 0.75, { solid: 'post' }, 0.5);
     }
     // along the trail: stone lanterns, cairns at the bends, bamboo groves in the lower forest
     let lastLamp = 300, lastGrove = -200, lastCairn = 0, side = 1;
