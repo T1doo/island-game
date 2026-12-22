@@ -91,10 +91,6 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        gpu: [swangle, lavapipe]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -109,19 +105,13 @@ jobs:
       - name: Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
       - run: npm ci
-      # The game draws everything on the island at once before play. The emulator draws in software: that takes it
-      # minutes, and it goes away before the end. So this build starts without that pass (?nowarm), all else is the same.
-      # It also must not find the real site: main moves on during the test, and the app would update itself to that.
+      # The test app must not find the real site: main moves on during the test, and it would update itself to that.
       - name: Build the web game and copy it into the app
         env:
           VITE_LIVE_SITE: http://127.0.0.1:9/
         run: |
-          npm run build
+          npm run android
           grep -q '127.0.0.1:9/' dist/assets/index-*.js
-          sed -i 's|<head>|<head><script>history.replaceState(null, "", "?nowarm")</script>|' dist/index.html
-          grep -c '?nowarm' dist/index.html
-          node tools/app/manifest.mjs
-          npx cap sync android
       - name: Build the debug installer
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
@@ -134,10 +124,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Note what the emulator's threads do
-        run: |
-          mkdir -p shots
-          nohup sh -c 'while sleep 20; do date -u; top -H -b -n1 | sed -n "1,18p"; done' > shots/device-threads.txt 2>&1 &
+      # swangle, not swiftshader: with the older renderer the game's first picture never finishes, the emulator quits
+      # after some minutes, and the sea was drawn as a wall.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -146,7 +134,7 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu ${{ matrix.gpu }}
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swangle
           script: node tools/app/device-test.mjs
       - name: Why did the emulator go away
         if: failure()
@@ -156,6 +144,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: device-test-${{ matrix.gpu }}
+          name: device-test
           path: shots/device-*
           retention-days: 14
