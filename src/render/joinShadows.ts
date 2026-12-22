@@ -3,6 +3,8 @@ import { pass } from './passes';
 
 /** A mesh that exists only for the shadow map. */
 class ShadowMesh extends THREE.Mesh {
+  /** the parts it stands in for */
+  of: THREE.Mesh[] = [];
   override intersectsFrustum(frustum: THREE.Frustum): boolean { return frustum === pass.shadow && super.intersectsFrustum(frustum); }
 }
 
@@ -35,6 +37,11 @@ export function joinShadows(root: THREE.Object3D, still = false, skip?: Readonly
   for (const p of parents) join(p, p.children.filter((c): c is THREE.Mesh => { if (!casts(c)) return false; c.updateMatrix(); return c.matrix.equals(IDENTITY); }), null);
 }
 
+/** Undo it for the direct children of `g`: before a model is taken apart. */
+export function splitShadows(g: THREE.Object3D): void {
+  for (const c of [...g.children]) if (c instanceof ShadowMesh) { for (const m of c.of) m.castShadow = true; g.remove(c); }
+}
+
 function casts(o: THREE.Object3D): boolean {
   const m = o as THREE.InstancedMesh & THREE.SkinnedMesh;
   if (!m.isMesh || !m.castShadow || !m.visible || m.isSkinnedMesh || (m as unknown as THREE.BatchedMesh).isBatchedMesh || Array.isArray(m.material) || m instanceof ShadowMesh) return false;
@@ -54,6 +61,7 @@ function join(parent: THREE.Object3D, list: THREE.Mesh[], at: ((m: THREE.Mesh) =
     const mesh = new ShadowMesh(geo, both ? BOTH : ONE);
     mesh.name = 'shadow'; mesh.castShadow = true;
     for (const m of some) m.castShadow = false;
+    mesh.of = some;
     parent.add(mesh);
   }
 }

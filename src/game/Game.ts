@@ -9,6 +9,7 @@ import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
+import { watchContext, whenRestored } from '../render/lost';
 import { lookFrom, pass, restWhenHidden } from '../render/passes';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
@@ -177,23 +178,14 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    watchContext(canvas);
     lightHeld(this.renderer);
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 1.5);
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
-    {
-      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
-      const sm = this.renderer.shadowMap, draw = sm.render;
-      sm.render = (lights, scene, camera) => {
-        this.shadowCull.begin(camera, this.shadowEvery > 1);
-        this.vegetation.casters.visible = true;
-        this.npcs.shadow(true);
-        draw.call(sm, lights, scene, camera);
-        this.npcs.shadow(false);
-        this.vegetation.casters.visible = false;
-      };
-    }
+    this.wrapShadowMap();
+    whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
@@ -698,6 +690,20 @@ export class Game {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** What has to happen around the drawing of the shadow map. */
+  private wrapShadowMap(): void {
+    const sm = this.renderer.shadowMap, draw = sm.render;
+    sm.render = (lights, scene, camera) => {
+      this.shadowCull.begin(camera, this.shadowEvery > 1);
+      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
+      this.vegetation.casters.visible = true;
+      this.npcs.shadow(true);
+      draw.call(sm, lights, scene, camera);
+      this.npcs.shadow(false);
+      this.vegetation.casters.visible = false;
+    };
   }
 
   /**

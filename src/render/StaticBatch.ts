@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { uploadOnly, whenRestored } from './lost';
 import { pass } from './passes';
 
 export interface BatchItem {
@@ -48,6 +49,14 @@ export class StaticBatch extends THREE.BatchedMesh {
     });
     this.computeBoundingSphere();
     this.matrixAutoUpdate = false;
+    // the models it was made from stay in memory: no need for a second copy of them here
+    const room = [...Object.values(this.geometry.attributes), this.geometry.index!].map((a) => [a as THREE.BufferAttribute, a.array.length] as const);
+    whenRestored(() => {
+      for (const [a, n] of room) a.array = new (a.array.constructor as Float32ArrayConstructor)(n);
+      for (const [g, id] of ids) this.setGeometryAt(id, packed(g, keep));
+    });
+    for (const [a] of room) a.clearUpdateRanges();
+    uploadOnly(this.geometry, true);
   }
 
   /** The renderer asks this before each pass; the answer also settles which copies that pass draws. */

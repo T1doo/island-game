@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { putBack, uploadOnly, whenRestored } from '../render/lost';
 import type { World } from './World';
 
 const CHUNK = 64;                         // cells per chunk side
@@ -22,6 +23,7 @@ export class Terrain {
 
   constructor(private world: World, private assets: GameAssets) {
     this.material = this.makeMaterial(assets);
+    const shapes: [THREE.BufferGeometry, number, number, number][] = [];
     const n = world.n, per = (n - 1) / CHUNK;
     const indexCache = new Map<number, THREE.BufferAttribute>();
     for (let cz = 0; cz < per; cz++) for (let cx = 0; cx < per; cx++) {
@@ -37,7 +39,9 @@ export class Terrain {
       if (deep && Math.hypot(Math.max(Math.abs(x0 + s / 2) - s / 2, 0), Math.max(Math.abs(z0 + s / 2) - s / 2, 0)) > 860) continue;
       const lods: THREE.Mesh[] = [];
       for (let l = 0; l < STRIDES.length; l++) {
-        const mesh = new THREE.Mesh(this.buildGeometry(cx, cz, STRIDES[l], indexCache), this.material);
+        const geo = this.buildGeometry(cx, cz, STRIDES[l], indexCache);
+        const mesh = new THREE.Mesh(geo, this.material);
+        shapes.push([geo, cx, cz, STRIDES[l]]);
         mesh.receiveShadow = true;
         mesh.castShadow = false;
         mesh.visible = false;
@@ -47,6 +51,9 @@ export class Terrain {
       }
       this.chunks.push({ cx, cz, lods, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep });
     }
+    // 30 MB that nothing in the game reads: it lives on the graphics card, and is worked out again if that is taken away
+    for (const [geo] of shapes) uploadOnly(geo);
+    whenRestored(() => { for (const [geo, cx, cz, stride] of shapes) putBack(geo, this.buildGeometry(cx, cz, stride, indexCache)); });
   }
 
   private buildGeometry(cx: number, cz: number, stride: number, cache: Map<number, THREE.BufferAttribute>): THREE.BufferGeometry {

@@ -3,7 +3,7 @@ import type { AudioSystem } from '../../audio';
 import type { GameAssets, PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
-import { joinShadows } from '../../render/joinShadows';
+import { joinShadows, splitShadows } from '../../render/joinShadows';
 import { dressMaterial, type DressMaterial } from '../../world/dressMaterials';
 import type { World } from '../../world/World';
 import type { Offer } from '../Interact';
@@ -100,6 +100,7 @@ export class Models {
    */
   detach(g: THREE.Group, pick: (min: THREE.Vector3, max: THREE.Vector3) => boolean): THREE.Group {
     const out = new THREE.Group(), min = new THREE.Vector3(), max = new THREE.Vector3(), v = new THREE.Vector3();
+    splitShadows(g);
     for (const c of [...g.children]) {
       const im = c as THREE.InstancedMesh, geo = im.geometry, pos = geo.attributes.position, index = geo.index, n = index ? index.count : pos.count;
       const stay: number[] = [], go: number[] = [];
@@ -119,6 +120,7 @@ export class Models {
       out.add(twin);
       if (stay.length) im.geometry = part(stay); else g.remove(im);
     }
+    joinShadows(g); joinShadows(out);
     return out;
   }
 
