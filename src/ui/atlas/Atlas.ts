@@ -23,6 +23,8 @@ export interface AtlasOptions {
 
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 const BRUSH = `"AtlasBrush", ${KAI}`;
+/** Cave passages by storey: by the sea, the lake level, the main level, the high galleries, under the summit. */
+const CAVE_INK = ['#2c5f7a', '#3d5b6e', '#4a4038', '#7a5230', '#96652a'];
 const INK = '#43291a', SEA_INK = '#1d6a8c', HALO = 'rgba(248, 240, 219, 0.92)', CORAL = '#f0705a';
 const SAVE_KEY = 'island.atlas.v1';
 /** How close (metres) counts as having been somewhere. */
@@ -55,6 +57,9 @@ export class Atlas {
   isOpen = false;
   /** Set by the game: the chests that should be on the map right now. Read every time the map is drawn. */
   chestSource: (() => AtlasChest[]) | null = null;
+  /** Set by the game: things that move about (cars, helicopters, boats), read a few times a second. */
+  vehicleSource: (() => Omit<AtlasSite, 'rank'>[]) | null = null;
+  private vehicles: AtlasSite[] = [];
   onOpen: () => void = () => {};
   onClose: () => void = () => {};
 
@@ -67,6 +72,8 @@ export class Atlas {
   private sites: AtlasSite[]; private trails: AtlasTrail[];
   private trailPaths = new Map<string, Path2D>();
   private ladders: { x: number; z: number; ang: number }[] = [];
+  /** Passages of 回声洞, drawn as dotted lines: the deeper ones first. */
+  private caveLines: { path: Path2D; level: number }[] = [];
   private chests: AtlasSite[] = [];
   private chestKey = '';
   private chestCount = [0, 0];
@@ -81,6 +88,8 @@ export class Atlas {
   private selected: AtlasSite | null = null;
   private hover: AtlasSite | null = null;
   private focusTrail = '';
+  /** Show the cave passages on the round minimap (while the player is in them). */
+  caveOnMini = false;
   private player: AtlasPlayer = { x: 0, z: 0, yaw: 0, camYaw: 0 };
   private pointers = new Map<number, { x: number; y: number }>();
   private dragMoved = 0; private pinch = 0;
@@ -420,6 +429,14 @@ export class Atlas {
         this.dirty = true; this.legendBuilt = '';
       }
       if (this.chestSource) this.refreshChests();
+      if (this.vehicleSource) {
+        const list = this.vehicleSource();
+        if (list.length !== this.vehicles.length || list.some((v, i) => Math.hypot(v.x - this.vehicles[i].x, v.z - this.vehicles[i].z) > 1.5)) this.dirty = true;
+        if (list.length !== this.vehicles.length) this.legendBuilt = '';
+        this.vehicles = list.map((v) => ({ ...v, rank: 2 }));
+        for (const v of list) this.seen.add(v.id);           // nothing to discover: they are simply there
+        if (this.selected?.id.startsWith('veh-')) this.selected = this.vehicles.find((v) => v.id === this.selected!.id) ?? null;
+      }
       this.updateGoal();
     }
     if (!this.isOpen) return;
@@ -462,7 +479,25 @@ export class Atlas {
     return p;
   }
 
-  private allSites(): AtlasSite[] { return this.chests.length ? [...this.sites, ...this.chests] : this.sites; }
+  /** The cave under the mountain: each passage as the line a walker follows, with the storey it is on (0 = by the sea). */
+  setCave(paths: { level: number; pts: { x: number; z: number }[] }[]): void {
+    this.caveLines = paths.map((p) => ({ level: p.level, path: this.smoothPath(p.pts.map((q) => [q.x, 0, q.z])) })).sort((a, b) => a.level - b.level);
+    this.dirty = true; this.legendBuilt = '';
+  }
+
+  private drawCave(g: CanvasRenderingContext2D, s: number, thin = false): void {
+    if (!this.caveLines.length) return;
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const w = thin ? 1.5 : 1.9;
+    for (const pass of [0, 1]) for (const c of this.caveLines) {
+      if (pass === 0) { g.setLineDash([]); g.strokeStyle = 'rgba(250, 243, 222, 0.62)'; g.lineWidth = (w + 2.4) / s; }
+      else { g.setLineDash([0.01, (w * 2.1) / s]); g.strokeStyle = CAVE_INK[Math.min(c.level, CAVE_INK.length - 1)]; g.lineWidth = w / s; }
+      g.stroke(c.path);
+    }
+    g.setLineDash([]);
+  }
+
+  private allSites(): AtlasSite[] { return this.chests.length || this.vehicles.length ? [...this.sites, ...this.vehicles, ...this.chests] : this.sites; }
 
   private drawTrails(g: CanvasRenderingContext2D, s: number, thin = false): void {
     g.lineJoin = 'round';
@@ -494,6 +529,7 @@ export class Atlas {
 
     g.save();
     g.translate(cw / 2 - this.view.x * s, ch / 2 - this.view.z * s); g.scale(s, s);
+    if (s >= 0.75 && !this.focusTrail) this.drawCave(g, s);
     this.drawTrails(g, s);
     g.restore();
 
@@ -775,6 +811,7 @@ export class Atlas {
       <div class="al-h">路线<small>点一下看全程</small></div>
       <div class="al-trails">${this.trails.map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
       ${this.ladders.length ? '<div class="al-note"><svg viewBox="0 0 14 22" aria-hidden="true"><rect x="1" y="1" width="12" height="20" fill="#fbf4e0" stroke="#43291a" stroke-width="1.2"/><path d="M4.500 3v16M9.500 3v16M4.500 6.500h5M4.500 11h5M4.500 15.500h5" stroke="#8a5a2b" stroke-width="1.400" fill="none"/></svg><span>登顶步道上的梯子</span></div>' : ''}
+      ${this.caveLines.length ? `<div class="al-note"><svg class="wide" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="rgba(250,243,222,.9)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="${CAVE_INK[2]}" stroke-width="2.2" stroke-dasharray="0.01 4.4" stroke-linecap="round" fill="none"/></svg><span>回声洞的地下通道（放大可见）</span></div>` : ''}
       <div class="al-h">地点<small>实心 = 去过了</small></div>
       <div class="al-kinds">${kinds.map((k) => `<div>${svgBadge(k)}<span>${KINDS[k].label}</span></div>`).join('')}</div>
       <div class="al-h">地形</div>
@@ -805,6 +842,7 @@ export class Atlas {
     }
     g.save();
     g.translate(W / 2 - x * s, W / 2 - z * s); g.scale(s, s);
+    if (this.caveOnMini) this.drawCave(g, s / 1.6, true);
     this.drawTrails(g, s / 1.6, true);
     g.restore();
     const R = W / 2;

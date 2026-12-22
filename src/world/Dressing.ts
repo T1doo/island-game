@@ -9,6 +9,8 @@ export interface PlaceOptions {
   /** height of the model's origin; the ground when left out */
   y?: number;
   scale?: number;
+  /** tipped forward by this angle after turning (things fixed to a rock face) */
+  pitch?: number;
   /** colour of the painted and cloth parts */
   tint?: THREE.ColorRepresentation;
   /**
@@ -63,7 +65,7 @@ export class Dressing {
     const scale = o.scale ?? 1;
     const y = (o.y ?? this.world.terrainAt(x, z)) - (o.sink ?? 0);
     const d = this.dummy;
-    d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(scale); d.updateMatrix();
+    d.position.set(x, y, z); d.rotation.set(o.pitch ?? 0, yaw, 0, 'YXZ'); d.scale.setScalar(scale); d.updateMatrix();
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
       if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => !SOFT.test(p.key)));
@@ -96,7 +98,12 @@ export class Dressing {
     const fit = cv.width * 0.9 / g.measureText(text).width;
     if (fit < 1) { size *= fit; g.font = `700 ${size}px ${FONT}`; }
     g.fillText(text, cv.width / 2, cv.height * (o.sub ? 0.38 : 0.52));
-    if (o.sub) { g.font = `600 ${cv.height * 0.2}px ${FONT}`; g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
+    if (o.sub) {
+      let small = cv.height * 0.2;
+      g.font = `600 ${small}px ${FONT}`;
+      small *= Math.min(1, cv.width * 0.92 / g.measureText(o.sub).width);
+      g.font = `600 ${small}px ${FONT}`;
+      g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0 }));

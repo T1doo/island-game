@@ -274,7 +274,9 @@ def below(v):
         for (z0, z1, y1) in ((19.4, 14.4, -15.5), (15.9, 13.0, -10.5)):
             v.beam((x, FB - 0.75, z0), (x, y1, z1), 0.24, 0.24, G, up=(0, 0, 1))
             fy, fz = (-12.3, 15.8) if z0 > 19 else (-7.4, 14.4)                                       # where it meets the rock (from the height map)
-            v.trim.box(x - 0.5, fy - 1.0, fz - 1.4, x + 0.5, fy + 0.5, fz + 0.35, 'concrete')
+            v.trim.box(x - 0.62, fy - 1.7, fz - 2.4, x + 0.62, fy + 0.2, fz + 0.42, S)                  # stone pier let into the cliff
+            v.trim.box(x - 0.46, fy + 0.2, fz - 2.0, x + 0.46, fy + 0.5, fz + 0.36, S)
+            v.trim.box(x - 0.3, fy + 0.5, fz - 0.12, x + 0.3, fy + 0.53, fz + 0.36, 'steel')
             v.trim.box(x - 0.24, fy + 0.4, fz - 0.05, x + 0.24, fy + 0.62, fz + 0.4, G)
             v.trim.box(x - 0.2, FB - 0.95, z0 - 0.28, x + 0.2, FB - 0.76, z0 + 0.28, G)
     for (z, h) in ((20.2, 0.3), (18.4, 0.2), (16.4, 0.3), (13.6, 0.24), (10.8, 0.24)):

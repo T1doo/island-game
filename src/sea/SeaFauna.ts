@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
-import { crab, fish, FISH, jellyfish, manta, shrimp, turtle } from './faunaModels';
+import { crab, fish, FISH, fishSkin, jellyfish, manta, mantaSkin, shrimp, turtle } from './faunaModels';
 import { rgb } from './geo';
 import { seaMaterial, type Motion } from './material';
 import { cellRandom, hash2 } from './noise';
@@ -13,6 +13,8 @@ interface Swimmer {
   id: string;
   mesh: THREE.InstancedMesh;
   n: number;
+  /** a plain model for the ones far away, and how many of those are drawn */
+  far: THREE.InstancedMesh | null; nf: number;
   /** body length in metres (keeps them off the bottom, sizes the avoidance) */
   len: number;
   /** how many swim together */
@@ -28,6 +30,8 @@ interface Swimmer {
   /** how far they keep from the diver */
   shy: number;
   size: [number, number];
+  /** how fast the body works: [slowest, quickest] */
+  pace: [number, number];
 }
 interface Group { sp: Swimmer; x: number; y: number; z: number; n: number; seed: number; tilt: number; dir: number; glow?: boolean }
 
@@ -61,23 +65,32 @@ export class SeaFauna {
   private cells = new Map<string, CellLife>();
   private splat: Uint8ClampedArray; private mapSize: number;
   /** the big animals a diver can hold on to, as placed this frame: [x, y, z, forward x, y, z] */
-  readonly rides: { kind: string; pos: THREE.Vector3; dir: THREE.Vector3; key: string }[] = [];
+  readonly rides: { kind: string; pos: THREE.Vector3; dir: THREE.Vector3; key: string; scale: number; seed: number }[] = [];
+  /** the one animal that has a diver holding on to it (or has just been let go): it follows this instead of its own round */
+  tamed: { kind: string; key: string; pos: THREE.Vector3; dir: THREE.Vector3; held: boolean; scale: number; seed: number; beat: number; home: { x: number; y: number; z: number } | null } | null = null;
+  /** something that draws small fish together for a while: food in the water, the opened flower */
+  lure: { x: number; y: number; z: number; from: number; until: number; reach: number; ring: number } | null = null;
   private rideCount = 0;
+  private eye = new THREE.Vector3();
 
   constructor(private world: World, assets: GameAssets, private flora: SeaFlora) {
     this.splat = assets.splat; this.mapSize = assets.mapSize;
-    const swim = (id: string, geo: THREE.BufferGeometry, cap: number, len: number, motion: Motion, o: Partial<Swimmer> & { sheen?: number; opacity?: number; glow?: number; pace?: [number, number]; pattern?: 'scutes' }) => {
-      const mat = seaMaterial({ motion, twoSided: true, sheen: o.sheen ?? 0.35, opacity: o.opacity, glow: o.glow, caustics: 0.8, pattern: o.pattern });
-      const mesh = new THREE.InstancedMesh(geo, mat, cap);
-      const a = new Float32Array(cap * 4), pace = o.pace ?? [0.25, 0.5];
-      for (let i = 0; i < cap; i++) a.set([hash2(i, 1, 7) * 6.283, pace[0] + (pace[1] - pace[0]) * hash2(i, 2, 7), 6.283 / (len * 1.25), len * 0.1], i * 4);
-      geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(a, 4));
-      mesh.count = 0; mesh.frustumCulled = false; mesh.name = `sea-${id}`;
-      if (o.opacity !== undefined && o.opacity < 1) mesh.renderOrder = 4;
-      this.group.add(mesh);
-      this.swimmers[id] = { id, mesh, n: 0, len, group: [1, 1], spread: [1, 0.5], roam: 0, speed: 0.6, lively: 1, shy: 1.6, size: [0.85, 1.2], ...o };
+    const swim = (id: string, geo: THREE.BufferGeometry, cap: number, len: number, motion: Motion, o: Partial<Swimmer> & { sheen?: number; opacity?: number; glow?: number; pace?: [number, number]; pattern?: 'scutes'; skin?: THREE.Texture; plain?: THREE.BufferGeometry }) => {
+      const mat = seaMaterial({ motion, twoSided: true, sheen: o.sheen ?? 0.35, opacity: o.opacity, glow: o.glow, caustics: 0.8, pattern: o.pattern, skin: o.skin });
+      const make = (g: THREE.BufferGeometry, name: string) => {
+        const mesh = new THREE.InstancedMesh(g, mat, cap), a = new Float32Array(cap * 4);
+        for (let i = 0; i < cap; i++) a.set([0, 0.3, 6.283 / (len * 1.25), len * 0.1], i * 4);
+        const inst = new THREE.InstancedBufferAttribute(a, 4);
+        inst.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aInst', inst);
+        mesh.count = 0; mesh.frustumCulled = false; mesh.name = name;
+        if (o.opacity !== undefined && o.opacity < 1) mesh.renderOrder = 11;      // after the surface of the sea (10)
+        this.group.add(mesh);
+        return mesh;
+      };
+      const mesh = make(geo, `sea-${id}`), far = o.plain ? make(o.plain, `sea-${id}-far`) : null;
+      this.swimmers[id] = { id, mesh, n: 0, far, nf: 0, len, pace: o.pace ?? [0.25, 0.5], group: [1, 1], spread: [1, 0.5], roam: 0, speed: 0.6, lively: 1, shy: 1.6, size: [0.85, 1.2], ...o };
     };
-    const F = (id: keyof typeof FISH, cap: number, o: Partial<Swimmer> & { sheen?: number; pace?: [number, number] }) => swim(id, fish(FISH[id]), cap, FISH[id].len, 'fish', o);
+    const F = (id: keyof typeof FISH, cap: number, o: Partial<Swimmer> & { sheen?: number; pace?: [number, number] }) => swim(id, fish(FISH[id]), cap, FISH[id].len, 'fish', { ...o, skin: fishSkin(FISH[id]), plain: fish(FISH[id], true) });
     F('clown', 60, { group: [2, 3], spread: [0.32, 0.16], lively: 1.5, shy: 0.5, size: [0.8, 1.2], sheen: 0.15 });
     F('chromis', 420, { group: [14, 30], spread: [1.5, 0.9], lively: 1.3, shy: 1.4, pace: [0.4, 0.7] });
     F('sergeant', 160, { group: [7, 14], spread: [1.8, 0.8], roam: 5, speed: 0.55, shy: 1.6 });
@@ -91,12 +104,12 @@ export class SeaFauna {
     F('grouper', 12, { group: [1, 1], spread: [0.5, 0.2], roam: 6, speed: 0.25, lively: 0.4, shy: 2, pace: [0.05, 0.12], sheen: 0.1 });
     F('shark', 4, { group: [1, 1], spread: [0.5, 0.2], roam: 34, speed: 1.25, lively: 0.3, shy: 3.5, pace: [0.08, 0.14], sheen: 0.2 });
     swim('turtle', turtle(), 10, 1.0, 'flipper', { pattern: 'scutes', group: [1, 1], spread: [0.4, 0.3], roam: 16, speed: 0.75, lively: 0.3, shy: 0, size: [0.85, 1.25], sheen: 0.1, pace: [0.2, 0.35] });
-    swim('manta', manta(), 6, 3.0, 'wing', { group: [1, 2], spread: [5, 1.5], roam: 40, speed: 1.4, lively: 0.25, shy: 0, size: [0.85, 1.15], sheen: 0.1, pace: [0.3, 0.45] });
+    swim('manta', manta(), 6, 3.0, 'wing', { skin: mantaSkin(), group: [1, 2], spread: [5, 1.5], roam: 40, speed: 1.4, lively: 0.25, shy: 0, size: [0.85, 1.15], sheen: 0.1, pace: [0.3, 0.45] });
     swim('jelly', jellyfish(), 90, 0.5, 'jelly', { group: [5, 12], spread: [5, 3], roam: 6, speed: 0.12, lively: 0.25, shy: 0.6, size: [0.6, 1.5], opacity: 0.6, glow: 0.3, sheen: 0.3 });
     swim('jellyGlow', jellyfish(), 60, 0.5, 'jelly', { group: [6, 12], spread: [7, 5], roam: 5, speed: 0.1, lively: 0.2, shy: 0.6, size: [0.7, 1.7], opacity: 0.7, glow: 1.6, sheen: 0.3 });
 
     const crawl = (id: string, geo: THREE.BufferGeometry, cap: number, o: Partial<Crawler>) => {
-      const mesh = new THREE.InstancedMesh(geo, seaMaterial({ motion: 'legs', twoSided: true }), cap);
+      const mesh = new THREE.InstancedMesh(geo, seaMaterial({ motion: 'legs', twoSided: true, pattern: 'armour' }), cap);
       const a = new Float32Array(cap * 4);
       for (let i = 0; i < cap; i++) a.set([hash2(i, 3, 9) * 6.283, 0, o.sideways ? 1 : 0, 1], i * 4);
       const inst = new THREE.InstancedBufferAttribute(a, 4);
@@ -192,9 +205,15 @@ export class SeaFauna {
   /** Put every animal near the camera where it is at this moment. `diver` is the swimmer they keep clear of (or null). */
   update(time: number, cam: THREE.Vector3, underwater: boolean, diver: THREE.Vector3 | null): void {
     const w = this.world;
-    for (const id in this.swimmers) this.swimmers[id].n = 0;
+    for (const id in this.swimmers) { const s = this.swimmers[id]; s.n = s.nf = 0; }
+    this.eye = cam;
     for (const id in this.crawlers) this.crawlers[id].n = 0;
     this.rideCount = 0;
+    const tamed = this.tamed;
+    if (tamed) { tamed.home = null; this.write(this.swimmers[tamed.kind], tamed.pos.x, tamed.pos.y, tamed.pos.z, tamed.dir.x, tamed.dir.y, tamed.dir.z, tamed.scale, tamed.seed, tamed.beat); }
+    const lure = this.lure;
+    let pull = 0;
+    if (lure) { if (time > lure.until + 3) this.lure = null; else pull = Math.min(1, (time - lure.from) / 2.5) * Math.min(1, Math.max(0, (lure.until + 3 - time) / 3)); }
     const reach = underwater ? 66 : cam.y < 30 ? 34 : 0, crawlReach = cam.y < 30 ? 36 : 0;
     const ccx = Math.floor(cam.x / CELL), ccz = Math.floor(cam.z / CELL), span = Math.ceil(Math.max(reach, crawlReach) / CELL);
     const thin = Math.min(1, 0.25 + 0.75 * this.density);
@@ -223,7 +242,7 @@ export class SeaFauna {
         if (cy > roof) cy = roof;
         if (floor > roof) continue;                     // too shallow here just now
         const n = Math.max(1, Math.round(g.n * (g.n > 3 ? thin : 1)));
-        const arr = sp.mesh.instanceMatrix.array as Float32Array, capN = sp.mesh.instanceMatrix.count;
+        const capN = sp.mesh.instanceMatrix.count;
         for (let i = 0; i < n && sp.n < capN; i++) {
           const h1 = hash2(i, g.seed, 1), h2 = hash2(i, g.seed, 2), h3 = hash2(i, g.seed, 3), h4 = hash2(i, g.seed, 4), h5 = hash2(i, g.seed, 5);
           const ax = sp.spread[0] * (0.35 + 0.65 * h1), ay = sp.spread[1] * (0.3 + 0.7 * h2), az = sp.spread[0] * (0.35 + 0.65 * h3);
@@ -231,8 +250,20 @@ export class SeaFauna {
           const p1 = h2 * 40, p2 = h3 * 40, p3 = h4 * 40;
           let x = cx + ax * Math.sin(time * w1 + p1), y = cy + ay * Math.sin(time * w2 + p2), z = cz + az * Math.sin(time * w3 + p3);
           let fx = vx + ax * w1 * Math.cos(time * w1 + p1), fy = vy + ay * w2 * Math.cos(time * w2 + p2), fz = vz + az * w3 * Math.cos(time * w3 + p3);
+          // small fish crowd round what is laid out for them, each on a ring of its own
+          let called = 0;
+          if (lure && pull > 0 && sp.len < 0.5 && sp.shy > 0) {
+            const dl = Math.hypot(x - lure.x, y - lure.y, z - lure.z);
+            called = pull * Math.min(1, Math.max(0, (lure.reach - dl) / (lure.reach * 0.35)));
+            if (called > 0) {
+              const rr = lure.ring * (0.45 + 0.75 * h1), om = (0.9 + 0.7 * h2) * (h5 < 0.5 ? 1 : -1) / Math.max(1, lure.ring * 0.7), th = time * om + h3 * 6.283, e = called * called * (3 - 2 * called);
+              const lx = lure.x + Math.cos(th) * rr, lz = lure.z + Math.sin(th) * rr, ly = lure.y + (h4 - 0.5) * lure.ring * 0.7 + 0.12 * Math.sin(time * 1.7 + h1 * 9);
+              x += (lx - x) * e; y += (ly - y) * e; z += (lz - z) * e;
+              fx += (-Math.sin(th) * rr * om - fx) * e; fz += (Math.cos(th) * rr * om - fz) * e; fy *= 1 - e;
+            }
+          }
           // make way for the diver
-          if (diver && sp.shy > 0) {
+          if (diver && sp.shy > 0 && called < 0.5) {
             const dx = x - diver.x, dy = y - (diver.y + 0.6), dz = z - diver.z, dd = Math.hypot(dx, dy, dz);
             if (dd < sp.shy && dd > 1e-3) { const push = (sp.shy - dd) * 0.9 / dd; x += dx * push; y += dy * push * 0.6; z += dz * push; fx += dx * push * 2; fz += dz * push * 2; }
           }
@@ -241,31 +272,25 @@ export class SeaFauna {
           if (y > roof) y = roof;
           let fl = Math.hypot(fx, fy, fz);
           if (fl < 1e-4) { fx = Math.cos(g.tilt); fz = Math.sin(g.tilt); fy = 0; fl = 1; }
-          fx /= fl; fy = Math.max(-0.55, Math.min(0.55, fy / fl)); fz /= fl;
-          const hl = Math.hypot(fx, fz) || 1, k = Math.sqrt(1 - fy * fy) / hl;
-          fx *= k; fz *= k;
-          const sc = sp.size[0] + (sp.size[1] - sp.size[0]) * h3;
-          // right = up × forward, up' = forward × right
-          let rx = fz, rz = -fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
-          const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx;
-          const o = sp.n * 16;
-          arr[o] = rx * sc; arr[o + 1] = 0; arr[o + 2] = rz * sc; arr[o + 3] = 0;
-          arr[o + 4] = ux * sc; arr[o + 5] = uy * sc; arr[o + 6] = uz * sc; arr[o + 7] = 0;
-          arr[o + 8] = fx * sc; arr[o + 9] = fy * sc; arr[o + 10] = fz * sc; arr[o + 11] = 0;
-          arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
-          sp.n++;
-          if ((sp.id === 'turtle' || sp.id === 'manta') && this.rideCount < 12) {
-            let ride = this.rides[this.rideCount];
-            if (!ride) { ride = { kind: sp.id, pos: new THREE.Vector3(), dir: new THREE.Vector3(), key: '' }; this.rides[this.rideCount] = ride; }
-            ride.kind = sp.id; ride.pos.set(x, y, z); ride.dir.set(fx, fy, fz); ride.key = `${key}:${g.seed}:${i}`;
-            this.rideCount++;
+          fx /= fl; fy /= fl; fz /= fl;
+          const sc = sp.size[0] + (sp.size[1] - sp.size[0]) * h3, big = sp.id === 'turtle' || sp.id === 'manta';
+          if (big) {
+            const id = `${key}:${g.seed}:${i}`;
+            if (tamed && tamed.key === id) { tamed.home = { x, y, z }; continue; }
+            if (this.rideCount < 12) {
+              let ride = this.rides[this.rideCount];
+              if (!ride) { ride = { kind: sp.id, pos: new THREE.Vector3(), dir: new THREE.Vector3(), key: '', scale: 1, seed: 0 }; this.rides[this.rideCount] = ride; }
+              ride.kind = sp.id; ride.pos.set(x, y, z); ride.dir.set(fx, fy, fz); ride.key = id; ride.scale = sc; ride.seed = g.seed + i;
+              this.rideCount++;
+            }
           }
+          this.write(sp, x, y, z, fx, fy, fz, sc, g.seed + i, 0);
         }
       }
       // ---------------------------------------------------------------- crawlers
       for (const c of cell.critters) {
         const sp = c.sp;
-        if (Math.hypot(c.x - cam.x, c.z - cam.z) > crawlReach || sp.n >= sp.mesh.instanceMatrix.count) continue;
+        if (Math.hypot(c.x - cam.x, c.z - cam.z) > Math.min(crawlReach, 8 + sp.size[1] * 90) || sp.n >= sp.mesh.instanceMatrix.count) continue;
         if (thin < 1 && hash2(c.seed, 3, 5) > thin) continue;
         // walk from one random spot near home to the next, with a rest at each
         const T = sp.period * (0.75 + 0.5 * hash2(c.seed, 1, 1)), q = time / T + hash2(c.seed, 2, 1) * 9, leg = Math.floor(q), u = q - leg;
@@ -300,22 +325,44 @@ export class SeaFauna {
         sp.n++;
       }
     }
-    for (const id in this.swimmers) { const s = this.swimmers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) s.mesh.instanceMatrix.needsUpdate = true; }
+    for (const id in this.swimmers) { const s = this.swimmers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.mesh.instanceMatrix.needsUpdate = true; s.mesh.geometry.getAttribute('aInst').needsUpdate = true; }
+      if (s.far) { s.far.count = s.nf; s.far.visible = s.nf > 0; if (s.nf) { s.far.instanceMatrix.needsUpdate = true; s.far.geometry.getAttribute('aInst').needsUpdate = true; } } }
     for (const id in this.crawlers) { const s = this.crawlers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.mesh.instanceMatrix.needsUpdate = true; s.inst.needsUpdate = true; } }
     this.rides.length = this.rideCount;
     if (this.cells.size > 600) for (const [key] of this.cells) { const [a, b] = key.split(',').map(Number); if (Math.hypot(a - ccx, b - ccz) * CELL > 400) this.cells.delete(key); }
     void up;
   }
 
+  /** One more animal of a kind, facing (fx, fy, fz). `seed` gives it a beat of its own that stays with it whatever its place in the list. */
+  private write(sp: Swimmer, x: number, y: number, z: number, fx: number, fy: number, fz: number, sc: number, seed: number, beat: number): void {
+    const e = this.eye, away = Math.hypot(x - e.x, y - e.y, z - e.z), plain = sp.far && away > sp.len * 45 + 6 ? sp.far : null, slot = plain ? sp.nf : sp.n;
+    const mesh = plain ?? sp.mesh, arr = mesh.instanceMatrix.array as Float32Array;
+    if (slot * 16 >= arr.length) return;
+    const lim = beat > 0 ? 0.9 : 0.55;
+    fy = Math.max(-lim, Math.min(lim, fy));
+    const hl = Math.hypot(fx, fz) || 1, k = Math.sqrt(1 - fy * fy) / hl;
+    fx *= k; fz *= k;
+    // right = up × forward, up' = forward × right
+    let rx = fz, rz = -fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+    const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, o = slot * 16;
+    arr[o] = rx * sc; arr[o + 1] = 0; arr[o + 2] = rz * sc; arr[o + 3] = 0;
+    arr[o + 4] = ux * sc; arr[o + 5] = uy * sc; arr[o + 6] = uz * sc; arr[o + 7] = 0;
+    arr[o + 8] = fx * sc; arr[o + 9] = fy * sc; arr[o + 10] = fz * sc; arr[o + 11] = 0;
+    arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
+    const a = mesh.geometry.getAttribute('aInst').array as Float32Array, q = (seed * 0.618034) % 1;
+    a[slot * 4] = (seed * 2.399) % 6.283 + beat * 3; a[slot * 4 + 1] = sp.pace[0] + (sp.pace[1] - sp.pace[0]) * q;
+    if (plain) sp.nf++; else sp.n++;
+  }
+
   /** Animals drawn right now. */
   get drawn(): number {
     let n = 0;
-    for (const id in this.swimmers) n += this.swimmers[id].n;
+    for (const id in this.swimmers) n += this.swimmers[id].n + this.swimmers[id].nf;
     for (const id in this.crawlers) n += this.crawlers[id].n;
     return n;
   }
   /** How many of one kind are drawn (tests). */
-  count(id: string): number { return this.swimmers[id]?.n ?? this.crawlers[id]?.n ?? 0; }
+  count(id: string): number { const s = this.swimmers[id]; return s ? s.n + s.nf : this.crawlers[id]?.n ?? 0; }
   /** The first instance of a kind: where it is (tests and close-ups). */
   where(id: string, index = 0): THREE.Vector3 | null {
     const s = this.swimmers[id] ?? this.crawlers[id];

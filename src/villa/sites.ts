@@ -1,3 +1,5 @@
+import { PUBLIC_SITES } from './publicSites';
+
 /** Where the villas stand. Coordinates inside a villa ("local") are metres from its centre: x right, z towards the front. */
 export interface VillaSite {
   id: string;
@@ -17,6 +19,8 @@ export interface VillaSite {
   clear?: number[][];
   /** floors that hang in the air or lie below the entrance: local [x0, z0, x1, z1, y] (nothing is done to the ground there) */
   air?: number[][];
+  /** how bright the lamps are compared with how they were baked (default 1) */
+  lamp?: number;
 }
 
 export const VILLAS: VillaSite[] = [
@@ -43,6 +47,7 @@ export const VILLAS: VillaSite[] = [
     clear: [[-16, 10, 16, 34], [-5, -15, 5, -9]],
     air: [[-5.6, 8.7, 5.6, 20.6, -3.3], [-6.2, 15, 6.2, 17.4, 0]],
   },
+  ...PUBLIC_SITES,
 ];
 
 const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1];

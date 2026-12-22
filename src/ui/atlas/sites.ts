@@ -2,8 +2,8 @@ import type { WorldMeta } from '../../core/Assets';
 import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
 
 export type SiteKind =
-  | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'summit'
-  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen';
+  | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat';
 
 /** A place drawn on the atlas with an icon. */
 export interface AtlasSite {
@@ -35,6 +35,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   viewpoint: { label: '观景点', color: '#7a4f9a', rank: 1, d: 'M12 2.5l.9 2.3c2.2 2.1 5 3.5 8.6 4.2v1.6h-3V19H20v2H4v-2h1.5v-8.4h-3V9c3.600-.7 6.400-2.100 8.600-4.200z M7.800 10.600V19h8.400v-8.400z' },
   waterfall: { label: '瀑布', color: '#2f7fa6', rank: 1, line: true, d: 'M7.5 3v8 M12 3v11 M16.500 3v8 M3.500 18.500c1.900-1.900 3.800-1.900 5.700 0s3.800 1.900 5.700 0 3.700-1.900 5.600 0' },
   cave: { label: '洞穴', color: '#5b5148', rank: 1, d: 'M2.500 20.500v-7a9.500 9.500 0 0 1 19 0v7h-5.300v-6.200a4.200 4.200 0 0 0-8.400 0v6.200z' },
+  caveMouth: { label: '其他洞口', color: '#5b5148', rank: 3, d: 'M5 20v-5.500a7 7 0 0 1 14 0V20h-4.200v-5a2.800 2.800 0 0 0-5.600 0v5z' },
   lighthouse: { label: '灯塔', color: '#c2452f', rank: 1, d: 'M9.800 3h4.400v3.200H9.800z M10 7.500h4l1.700 11.500H8.300z M6 20h12v1.800H6z M3 3.800l4 1.200-4 1.200z M21 3.800l-4 1.200 4 1.200z' },
   landmark: { label: '地标', color: '#b8801c', rank: 2, d: 'M12 2.600l2.700 6.100 6.600.700-4.900 4.400 1.400 6.500L12 17l-5.800 3.300 1.400-6.500-4.900-4.400 6.600-.700z' },
   building: { label: '小屋', color: '#8a5a2b', rank: 2, d: 'M2.500 11.800 12 3.800l9.500 8H19V20H5v-8.200z M10 20v-5h4v5z' },
@@ -43,6 +44,9 @@ export const KINDS: Record<SiteKind, KindDef> = {
   bridge: { label: '桥', color: '#8a5a2b', rank: 2, line: true, d: 'M2 7.500c5.500 5 14.500 5 20 0 M2 13c5.500 4 14.500 4 20 0 M7 10.200v5 M12 11.200v5.500 M17 10.200v5' },
   boat: { label: '船', color: '#2f6f8f', rank: 2, d: 'M11 2.800V15H4.500z M12.800 5.500c3 2.400 4.600 5.600 5 9.500h-5z M2.800 16.800h18.400l-2.600 4.400H5.400z' },
   dock: { label: '码头', color: '#2f6f8f', rank: 2, line: true, d: 'M12 7.500V20 M12 20c-4.200 0-7-2.600-7-6 M12 20c4.200 0 7-2.600 7-6 M8.500 11h7 M12 3.200a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200' },
+  car: { label: '越野车', color: '#d9661f', rank: 2, d: 'M2.5 16.200v-3.700l2.300-.600 1.700-4.400h9l2.700 4.400 3.300 1v3.300h-1.300a2.900 2.900 0 0 0-5.800 0H9.800a2.900 2.900 0 0 0-5.800 0z M8.200 9.300 7.100 12h4.100V9.300z M12.800 9.300V12h4.300l-1.600-2.700z M6.900 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z M17.300 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z' },
+  heli: { label: '直升机', color: '#3f6fb5', rank: 2, d: 'M3 5h18v1.600h-8.200v1.900c3.600.300 6.200 2.600 6.700 6.300H13l-5.500-2.800H3.500L2.200 8.200h1.600l1.200 2.200h3.200c.700-1 1.700-1.600 3-1.800V6.600H3z M14.300 10.400v2.800h3.300c-.500-1.500-1.600-2.500-3.300-2.800z M7 18.200h11.500l1.700-1.200.9 1.300-2.100 1.500H7z M10 15.500h1.600v3H10z M15 15.500h1.600v3H15z' },
+  speedboat: { label: '快艇', color: '#1c8fa8', rank: 2, d: 'M2 13.500h20l-3.200 5H5.500z M9.500 12.300l2-4.300h4.200l3.300 4.300z M4 11.200h3.500v1.100H4z M2.500 20.300c1.600-1.100 3.100-1.100 4.700 0s3.200 1.100 4.800 0 3.200-1.100 4.800 0 3.100 1.100 4.700 0v1.700c-1.600 1.100-3.100 1.100-4.700 0s-3.200-1.100-4.800 0-3.200 1.100-4.800 0-3.100-1.100-4.700 0z' },
   chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
   chestOpen: { label: '已开的宝箱', color: '#8c8068', rank: 3, d: 'M4 10.500a4.500 4.500 0 0 1 4.500-4.500h7a4.500 4.500 0 0 1 4.500 4.500v.800H4z M4 12.800h6.300v2.200h3.400v-2.200H20V19H4z' },
 };
@@ -57,7 +61,7 @@ const BLURB: Record<string, string> = {
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };
 /** Places whose icon says more than the plan's general kind. */
-const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonDock: 'dock' };
+const KIND_BY_ID: Record<string, SiteKind> = { lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {

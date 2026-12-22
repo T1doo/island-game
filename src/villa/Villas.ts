@@ -195,12 +195,16 @@ export class Villas {
       let best: VillaOffer | null = null, bestD = 1e9;
       const consider = (d: number, o: VillaOffer) => { if (d < bestD) { bestD = d; best = o; } };
       const seated = player.state === 'pose';
+      const fx = Math.sin(player.yaw - rot), fz = Math.cos(player.yaw - rot);          // the way the player faces
       const inside = v.indoors(l), eye = this.tmp2.set(l.x, l.y + 1.45, l.z);
       for (const d of seated ? [] : v.doors) {
         const dy = l.y - d.data.y;
         if (dy < -0.6 || dy > 1.6) continue;
         const dist = Math.hypot(l.x - d.data.at[0], l.z - d.data.at[1]);
-        if (dist < Math.max(1.4, d.data.w * 0.5 + 0.7)) consider(dist, this.doorOffer(v, d));
+        if (dist >= Math.max(1.4, d.data.w * 0.5 + 0.7)) continue;
+        // walking up to a door means the door, even when a chair stands closer
+        const ahead = (d.data.at[0] - l.x) * fx + (d.data.at[1] - l.z) * fz > dist * 0.6;
+        consider(ahead ? dist - 0.9 : dist, this.doorOffer(v, d));
       }
       for (const s of seated ? [] : v.data.seats) {
         const dy = l.y - s.p[1];
@@ -258,8 +262,10 @@ export class Villas {
 
   private doorOffer(v: Villa, d: Door): VillaOffer {
     const slide = d.data.type === 'slide';
+    // the two leaves of a double door go together
+    const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);
     const text = d.open ? (slide ? `拉上${d.data.label}` : `关上${d.data.label}`) : (slide ? `推开${d.data.label}` : `打开${d.data.label}`);
-    return { text, act: () => { v.toggleDoor(d); this.onSound(slide ? 'slide' : 'door'); } };
+    return { text, act: () => { v.toggleDoor(d); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o); this.onSound(slide ? 'slide' : 'door'); } };
   }
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {

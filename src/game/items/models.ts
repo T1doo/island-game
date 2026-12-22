@@ -156,6 +156,16 @@ export function makePiton(): THREE.Group {
   return g;
 }
 
+/** Wall hammer. Origin in the middle of the grip, handle along +Y, the striking face looks along +Z 0.2 m up. */
+export function makeHammer(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.3, 8), M.strap, 0, 0.07, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.03, 0.036, 0.07), M.steel, 0, 0.2, 0.005));
+  const face = mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.03, 10), M.steel, 0, 0.2, 0.05); face.rotation.x = Math.PI / 2; g.add(face);
+  const pick = mesh(new THREE.ConeGeometry(0.016, 0.09, 4), M.steel, 0, 0.197, -0.07); pick.rotation.x = -Math.PI / 2 - 0.15; g.add(pick);
+  return g;
+}
+
 // ------------------------------------------------------------------------------------------ glider
 
 /** Paraglider wing. The pilot hangs at the origin; the canopy arches about 3.3 m overhead. */
@@ -209,7 +219,14 @@ export function makeGlider(): THREE.Group {
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
   g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a4650, transparent: true, opacity: 0.75 })));
-  for (const s of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.46, 6), M.strap, s * 0.37, 0.64, 0.04));   // risers down to the hands
+  // the risers run down to the front of the harness
+  for (const s of [-1, 1]) {
+    const top = new THREE.Vector3(s * 0.37, 0.86, 0.04), low = new THREE.Vector3(s * 0.15, -0.06, 0.13), d = top.clone().sub(low);
+    const riser = mesh(new THREE.CylinderGeometry(0.011, 0.011, d.length(), 6), M.strap);
+    riser.position.copy(low).addScaledVector(d, 0.5); riser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    g.add(riser);
+  }
+  g.add(rot(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), M.strap, 0, -0.06, 0.13), 0, 0, Math.PI / 2));
   return g;
 }
 
@@ -380,42 +397,6 @@ function makeNecklace(): THREE.Group {
   return g;
 }
 
-/** A scarlet macaw perched on the right shoulder. `head` nods a little. */
-function makeParrot(): THREE.Group {
-  const g = new THREE.Group();
-  const body = scaled(mesh(new THREE.SphereGeometry(0.05, 14, 10), M.red, 0, 0.075, 0), 0.82, 1.3, 0.9);
-  body.rotation.x = 0.18;
-  g.add(body);
-  const head = new THREE.Group();
-  head.name = 'head';
-  head.add(mesh(new THREE.SphereGeometry(0.036, 14, 10), M.red));
-  head.add(scaled(mesh(new THREE.SphereGeometry(0.02, 10, 8), M.beak, 0, -0.002, 0.024), 1.25, 1.1, 0.8));           // bare white cheeks
-  const upper = mesh(new THREE.ConeGeometry(0.017, 0.04, 8), M.beak, 0, -0.004, 0.045);
-  upper.rotation.set(2.15, 0, 0);
-  head.add(upper);
-  const lower = mesh(new THREE.ConeGeometry(0.011, 0.02, 8), M.black, 0, -0.02, 0.033);
-  lower.rotation.set(2.6, 0, 0);
-  head.add(lower);
-  for (const s of [-1, 1]) head.add(mesh(new THREE.SphereGeometry(0.0055, 6, 6), M.black, s * 0.021, 0.006, 0.028));
-  head.position.set(0, 0.155, 0.012);
-  g.add(head);
-  for (const s of [-1, 1]) {
-    const wing = scaled(mesh(new THREE.SphereGeometry(0.05, 10, 8), M.blue, s * 0.036, 0.07, -0.012), 0.28, 1.25, 0.85);
-    wing.rotation.set(0.3, 0, s * 0.1);
-    g.add(wing);
-    const band = scaled(mesh(new THREE.SphereGeometry(0.03, 8, 6), M.yellow, s * 0.04, 0.1, -0.004), 0.25, 0.8, 0.9);
-    g.add(band);
-    g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 5), M.dark, s * 0.017, 0.012, 0.0));
-    g.add(scaled(mesh(new THREE.SphereGeometry(0.009, 6, 5), M.dark, s * 0.017, 0.0, 0.006), 1, 0.6, 1.6));
-  }
-  for (const [c, x] of [[M.red, 0], [M.blue, 0.012], [M.blue, -0.012]] as [THREE.Material, number][]) {
-    const tail = scaled(mesh(new THREE.ConeGeometry(0.016, 0.19, 6), c, x, -0.045, -0.05), 1, 1, 0.4);
-    tail.rotation.set(Math.PI - 0.38, 0, x * 6);
-    g.add(tail);
-  }
-  return g;
-}
-
 /** Aviator sunglasses. Origin between the eyes on the bridge of the nose; lenses face +Z. */
 function makeShades(): THREE.Group {
   const g = new THREE.Group();
@@ -468,8 +449,9 @@ function makeEarFlower(): THREE.Group {
   return g;
 }
 
+/** The parrot is only a place on the shoulder here: the macaw itself is one of the animals (src/fauna). */
 export function makeWearable(id: ItemId): THREE.Group | null {
-  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? makeParrot()
+  return id === 'hatPirate' ? makePirateHat() : id === 'crown' ? makeCrown() : id === 'lei' ? makeLei() : id === 'necklace' ? makeNecklace() : id === 'parrot' ? new THREE.Group()
     : id === 'shades' ? makeShades() : id === 'flower' ? makeEarFlower() : null;
 }
 
