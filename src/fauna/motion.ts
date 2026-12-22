@@ -99,7 +99,10 @@ export interface FourSpec {
   /** how much of a look the neck takes, the head takes the rest */
   neck?: number;
   sit?: { lean: number; drop: number; ahead: number; hind: number; out?: number };
-  lie: { drop: number; fore: number; hind: number; out: number };
+  /** lying: how far the body goes down, how much further the rump does (radians), and where the feet go */
+  lie: { drop: number; tilt?: number; fore: number; hind: number; out: number };
+  /** asleep: how the neck goes down and the head levels out, chin on the ground */
+  nap?: [number, number];
   /** how the tail is carried: up when on the move, and how wide it wags */
   tail?: { up: number; wag: number; sway: number };
   ears?: number;
@@ -143,8 +146,9 @@ export class FourLegs extends Mover {
     const walkBob = (1 - this.gait) * (1 - run), breathe = sin(t * mix(2.2, 1.3, k.sleep) + this.seed * 9);
     let y = g * L * (-0.02 + 0.014 * walkBob * cos(2 * a) + 0.03 * trot * cos(2 * a + 0.6) + (spec.hop ? 0.16 : 0.07) * run * sin(a - 0.9));
     let pitch = g * (0.012 * walkBob * sin(2 * a) + run * (spec.hop ? 0.16 : 0.085) * cos(a - 0.6)), bend = g * run * (spec.spine ?? 0.16) * sin(a - 0.35);
-    const roll = g * 0.035 * (1 - run) * sin(a) + still * 0.018 * sin(t * 0.7 + this.seed), swing = g * 0.05 * (1 - run) * cos(a);
-    y -= lie * spec.lie.drop;
+    const roll = g * 0.035 * (1 - run) * sin(a) + (this.seed > 0.5 ? 1 : -1) * (spec.lie.tilt ? 0.16 : 0.05) * k.sleep + still * 0.018 * sin(t * 0.7 + this.seed), swing = g * 0.05 * (1 - run) * cos(a);
+    const tilt0 = lie * (spec.lie.tilt ?? 0);
+    y -= lie * spec.lie.drop + this.span * sin(tilt0); pitch -= tilt0;
     let ahead = 0;
     if (spec.sit) { y -= sit * spec.sit.drop; pitch -= sit * spec.sit.lean; ahead = sit * spec.sit.ahead; }
     pitch += k.eat * (1 - lie) * (spec.bow ?? 0) + (spec.settle?.pitch ?? 0) * (1 - 0.6 * g);
@@ -166,10 +170,11 @@ export class FourLegs extends Mover {
     pose.solve();
     if (down > 0.01) {
       // turn neck and head down until the mouth is at the ground
-      const ground = (k.sleep > k.eat ? 0.03 : 0.012) * L + 0.004;
+      const ground = (k.sleep > k.eat ? 0.10 : 0.012) * L + 0.004, nap = spec.nap ?? [1.5, -1.3], z = k.sleep / (k.sleep + k.eat);
+      const dn = mix(spec.down[0], nap[0], z), dh = mix(spec.down[1], nap[1], z);
       let lo = 0, hi = 1;
-      for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.mouthAt(np + m * spec.down[0], hp + m * spec.down[1]) > ground) lo = m; else hi = m; }
-      np += (lo * spec.down[0]) * down; hp += (lo * spec.down[1]) * down;
+      for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.mouthAt(np + m * dn, hp + m * dh) > ground) lo = m; else hi = m; }
+      np += lo * dn * down; hp += lo * dh * down;
     }
     turn(q[j.neck], np - chew * 0.6, yaw * share + curve * 0.6, tilt * 0.4);
     turn(q[j.head], hp + chew, yaw * (1 - share) + curve * 0.4, tilt);
