@@ -28,8 +28,9 @@ export default async ({ page, run, shot }) => {
   check('P goes to the eyes', first.on && first.view === 'first' && first.off < 0.25 && first.up > 1.3 && first.up < 1.9 && first.headless && first.near < 0.1 && first.fov === 68, JSON.stringify(first));
 
   // walking about, looking everywhere: the eyes never leave the space the body keeps free
+  // (jump: how suddenly the eyes change their way up or down, metres a frame)
   const walk = await run((g) => {
-    let off = 0, jump = 0, last = null;             // jump: how suddenly the eyes change their way up or down, metres a frame g.renderEnabled = false;
+    let off = 0, jump = 0, last = null; g.renderEnabled = false;
     for (let i = 0; i < 450; i++) {
       g.input.addLook(Math.sin(i * 0.05) * 24, Math.cos(i * 0.031) * 14);
       g.input.setKey('KeyW', i % 200 < 150); g.input.setKey('KeyD', i % 130 < 40); g.input.setKey('ShiftLeft', i % 300 > 200);
@@ -51,7 +52,7 @@ export default async ({ page, run, shot }) => {
   await go('jetpack', (g) => { g.input.tap('KeyJ'); sim(0.4); g.input.setKey('Space', true); sim(2.5); g.input.setKey('Space', false); }, 1, 1.9);
   await go('paraglider', (g) => { g.input.tap('KeyJ'); sim(0.4); g.input.tap('KeyG'); sim(1); }, 1, 2);
   await go('swimming', (g) => { g.player.setGliding(false); g.player.teleport(0, 330); sim(1.5); g.input.setKey('KeyW', true); sim(1); }, 0.6, 1.8);
-  await go('diving', (g) => { g.input.setKey('KeyC', true); sim(1.5); g.input.setKey('KeyC', false); g.input.setKey('KeyW', false); }, 0.2, 1.8);
+  await go('diving', (g) => { g.input.setKey('KeyC', true); sim(1.5); g.input.setKey('KeyC', false); g.input.setKey('KeyW', false); }, -1.5, 1.8);          // head first: below the feet when the look is downward
   await go('in the car', (g) => { const v = g.vehicles.list.find((v) => v.spot.id === 'car1'); g.player.teleport(v.sim.x + 2, v.sim.z); sim(0.3); g.vehicles.enter(v); sim(1); g.input.setKey('KeyW', true); g.input.setKey('KeyD', true); sim(2); }, 1, 2);
   const along = await run((g) => { const d = g.rig.yaw - g.player.yaw - Math.PI; g.input.setKey('KeyW', false); g.input.setKey('KeyD', false); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); });
   check('the view turns with the car', along < 0.15, along.toFixed(3));
