@@ -246,7 +246,7 @@ export class Animator {
       if (this.once.left <= this.once.fade || (moving && this.once.name === 'jumpLand')) this.once = null;
     }
     // nothing to do for a while: stretch, look out to sea, draw in the sand
-    if (this.once && this.fidget === this.once.name && anim !== 'idle') this.once = null;
+    if (this.once && this.fidget === this.once.name && (anim !== 'idle' || !this.restless)) this.once = null;
     this.stillFor = anim === 'idle' ? this.stillFor + dt : 0;
     if (this.urge && this.stillFor > 0.45 && !this.once && this.restless) { this.fidget = this.clips.has(this.urge) ? this.urge : ''; if (this.fidget) this.playOnce(this.fidget, 1, 0.25); this.urge = ''; this.boredIn = 9 + Math.random() * 8; }
     if (anim !== 'idle' || this.once || !this.restless) this.boredIn = Math.max(this.boredIn, 7 + Math.random() * 7);

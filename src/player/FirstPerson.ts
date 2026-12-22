@@ -65,6 +65,8 @@ const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, rop
 const STEADY = new Set<string>(['e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
+/** The lantern in the left hand: held up ahead and to the side, so that it lights the way and does not stand in it. */
+const LAMP: [number, number, number] = [0.31, -0.05, 0.54];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
 const LOOK_AT: Record<string, number> = { bellPullL: 0.55, bellPullR: 0.55, drumming: 0.85, cranking: 0.8, ropeRing: -0.05, brush: -0.45, e_clap: 0.15, e_thumbs: 0.1, e_shrug: 0.15, e_warm: 0.35, e_beckon: 0.1, e_facepalm: 0.25, e_cry: 0.3, e_pant: 0.75, e_breathe: -0.15, e_dry: 0.3, e_stomp: 0.5, n_bow: 0.4, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
 /** Movements whose hands are off to one side: how far the eyes turn from straight ahead (radians, positive to the left). */
@@ -261,13 +263,15 @@ export class FirstPerson {
   private gun = 0;
   /** Set by the game: the rope gun is in the hand and ready. */
   armed = false;
+  /** Set by the game: how much of the left arm the lantern has, 0 to 1. */
+  lamp = 0;
 
   private hands(dt: number): void {
     const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy || p.towed ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
-    if (moved < 1e-4 && this.gun < 0.01) return;
+    if (moved < 1e-4 && this.gun < 0.01 && this.lamp < 0.01) return;
     const root = c.root;
     root.updateWorldMatrix(true, true);
     // flying, the body leans far forward: the hands are placed as if it did not
@@ -299,6 +303,14 @@ export class FirstPerson {
       V.set(GUN[0] + Math.sin(a) * 0.014 * pace, GUN[1] + Math.cos(a * 2) * 0.012 * pace - 0.02 * pace, GUN[2]).applyQuaternion(LOOK).applyQuaternion(BODY).add(EYE);
       STICK.set(0, 1, 0).applyQuaternion(LOOK).applyQuaternion(BODY); KNUCKLES.set(0.03, 0, 1).applyQuaternion(LOOK).applyQuaternion(BODY);
       c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY), idle: true });
+    }
+    if (this.lamp >= 0.01) {
+      // it goes along with the look only in part: looking down it stays out of the way, looking up it does not climb
+      const g = c.gaitPhase, pace = p.state === 'ground' && g === g ? Math.min(1, p.speed / 6) : 0, a = (g === g ? g : 0) * Math.PI * 2;
+      TURN.setFromEuler(E.set(clamp(down, -0.5, 0.6) * 0.75, wrap(rig.yaw + Math.PI - p.yaw), 0, 'YXZ'));
+      V.set(LAMP[0] + Math.sin(a) * 0.012 * pace, LAMP[1] + Math.cos(a * 2) * 0.012 * pace, LAMP[2]).applyQuaternion(TURN).applyQuaternion(BODY).add(EYE);
+      STICK.set(-1, 0.05, 0).applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.set(0, 0.35, 1).normalize().applyQuaternion(TURN).applyQuaternion(BODY);
+      c.reach('L', V, { stick: STICK, knuckles: KNUCKLES, weight: this.lamp, bend: D.set(0.6, -1, -0.3).applyQuaternion(BODY) });
     }
   }
 

@@ -143,7 +143,7 @@ export class Interact {
     const name = clip ? c.setDance(clip) : going ? c.nextDance() : this.danced ? c.danceName : c.setDance('dance_street');
     this.danced = true;
     if (!going) p.startPose('dance');
-    p.poseAlign = c.danceOnFloor || c.danceClip === 'dance_moon' ? 1 : 0;      // on a slope: what goes over the ground goes along it
+    p.poseAlign = c.danceOnFloor ? 1 : c.danceClip === 'dance_moon' ? 0.5 : 0;      // on a slope: what goes over the ground goes along it
     this.sayDance(name);
   }
   private danced = false;
