@@ -89,7 +89,7 @@ export class Animator {
     const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
     const rig = new PoseRig(pristine, fist);
     for (const c of [...buildPoseClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
-    for (const c of footballClips(rig)) if (!this.clips.has(c.name)) this.clips.set(c.name, c);
+    for (const c of footballClips(rig)) this.clips.set(c.name, c);
     // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
     const open = new Map<string, THREE.Quaternion>();
     pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
