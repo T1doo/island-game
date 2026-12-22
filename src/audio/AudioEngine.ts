@@ -130,8 +130,8 @@ export class AudioEngine {
   onChange(cb: (s: AudioSettings) => void): () => void { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
 
   /** Turns the music and the island down (0..1) while something else is being listened to. Not saved. */
-  setDuck(level: number): void { if (level === this.duck) return; this.duck = level; this.applySettings(0.35); }
-  private duck = 1;
+  setDuck(level: number): void { if (level === this.focus) return; this.focus = level; this.applySettings(0.35); }
+  private focus = 1;
 
   private changed(): void {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ }
@@ -143,8 +143,8 @@ export class AudioEngine {
     const t = this.ctx.currentTime, s = this.settings;
     const set = (p: AudioParam, v: number) => { if (tau > 0) p.setTargetAtTime(v, t, tau); else p.value = v; };
     set(this.master.gain, s.muted ? 0 : curve(s.master) * MASTER_BOOST);
-    set(this.buses.music.gain, curve(s.music) * this.duck);
-    set(this.buses.ambience.gain, curve(s.ambience) * this.duck);
+    set(this.buses.music.gain, curve(s.music) * this.focus);
+    set(this.buses.ambience.gain, curve(s.ambience) * this.focus);
     set(this.buses.sfx.gain, curve(s.sfx));
     set(this.buses.voice.gain, curve(s.voice));
   }
