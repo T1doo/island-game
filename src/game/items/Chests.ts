@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, Landmarks } from '../../core/Assets';
 import { makeDepthMaterial, makePropMaterial } from '../../render/materials';
+import { DIG } from '../../world/BaySigns';
 import { SUMMIT_DECK } from '../../world/summitGround';
 import type { World } from '../../world/World';
 import { VILLAS, floorY, toWorld } from '../../villa/sites';
@@ -143,7 +144,8 @@ function lie(world: World, s: Spot, root: THREE.Object3D, deep: boolean): number
  */
 const CHESTS: ChestDef[] = [
   { id: 'start', place: '月牙湾的路牌旁', loot: [['ropegun', 1], ['map', 1], ['coin', 5]],
-    at: (_w, lm) => ({ x: -10.9, z: 201, yaw: facing(-10.9, 201, lm.spawn.x, lm.spawn.z) }) },          // beside the fingerpost at the market end (BaySigns.ts), open sand all round
+    // beside the fingerpost at the market end, on the other side than the child's hole (BaySigns.ts)
+    at: (_w, lm) => { const x = -9.2 - (DIG.x + 9.2) * 1.4, z = 201.6 - (DIG.z - 201.6) * 1.4; return { x, z, yaw: facing(x, z, lm.spawn.x, lm.spawn.z) }; } },
   { id: 'camp', place: '营地木屋的阁楼上', loot: [['piton', 8], ['coin', 10]],
     at: () => inBuilding('camp', -2.03, -5.27, 6.3, 1.82) },
   { id: 'islet', place: '泻湖中间的小沙洲', loot: [['necklace', 1], ['coin', 15]],
