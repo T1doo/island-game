@@ -41,8 +41,9 @@ export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometr
 const SCAN_PACKS = ['flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
-// trees.glb: the jungle's trees and bushes; stones.glb: every natural and carved stone, build_stones.py)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'stones'];
+// trees.glb: the jungle's trees and bushes; stones.glb: every natural and carved stone, build_stones.py;
+// woodwork.glb: the timber things of the forests)
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'woodwork', 'stones'];
 
 export interface GameAssets {
   meta: WorldMeta;
