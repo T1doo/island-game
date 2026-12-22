@@ -43,7 +43,7 @@ export class Ocean {
       uniforms: {
         ...allUniforms(),
         tNormal: { value: assets.tex.water_n }, tFoam: { value: assets.tex.foam },
-        uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed,
+        uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed, uHouse: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
         uShallow: { value: new THREE.Color(0x35e0c8) }, uMid: { value: new THREE.Color(0x0e9fc0) }, uDeep: { value: new THREE.Color(0x05386e) },
       },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -82,6 +82,7 @@ export class Ocean {
         uniform mat4 uHulls[3];
         uniform float uShip[39];
         uniform float uShipSpeed;
+        uniform vec4 uHouse;
         varying vec3 vWPos;
         varying vec3 vNrm;
         varying float vAtten;
@@ -102,6 +103,7 @@ export class Ocean {
         }
 
         void main() {
+          if (vWPos.x > uHouse.x && vWPos.x < uHouse.z && vWPos.z > uHouse.y && vWPos.z < uHouse.w) discard;
           if (inShip((uHulls[0] * vec4(vWPos, 1.0)).xyz) || inBoat((uHulls[1] * vec4(vWPos, 1.0)).xyz) || inBoat((uHulls[2] * vec4(vWPos, 1.0)).xyz)) discard;
           vec3 toCam = uCamPos - vWPos;
           float dist = length(toCam);
@@ -235,6 +237,9 @@ export class Ocean {
 
   /** Half breadths of the big ship, one per metre from z = -19 to 19. */
   shipShape(half: readonly number[]): void { ((this.mesh.material as THREE.ShaderMaterial).uniforms.uShip.value as Float32Array).set(half); }
+
+  /** Keep the sea out of the cellar of a house that stands in it. */
+  dryHouse(x0: number, z0: number, x1: number, z1: number): void { ((this.mesh.material as THREE.ShaderMaterial).uniforms.uHouse.value as THREE.Vector4).set(x0, z0, x1, z1); }
 
   /** Keep the sea out of a boat. `inverse` turns world into boat space; null when there is none. */
   dry(i: 0 | 1 | 2, inverse: THREE.Matrix4 | null): void { if (inverse) this.hulls[i].copy(inverse); else this.hulls[i].makeTranslation(0, 1e5, 0); }

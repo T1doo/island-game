@@ -4,7 +4,7 @@ import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render
 import { StaticBatch } from '../render/StaticBatch';
 import type { Dressing } from './Dressing';
 import { Masonry, type P3, type Tone } from './Masonry';
-import { TONES } from './Trail';
+import { TONES } from './Paving';
 import type { World } from './World';
 
 /** A square stone platform. `inner`: the building on it covers this much, `rail`: a stone balustrade, `quay`: it stands in the sea and has bollards. */

@@ -16,6 +16,7 @@ import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
 import { Fireworks } from './Fireworks';
+import { Diggings } from './Diggings';
 import { Fishing } from './Fishing';
 import { Butterflies } from './Butterflies';
 import { Gomoku } from './Gomoku';
@@ -28,6 +29,8 @@ import { BounceCaps } from './BounceCaps';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
+import { WaterSlide } from './WaterSlide';
+import { LAGOON_SLIDE } from '../../villa/lagoon';
 import { Instruments } from './Instruments';
 import { PoolPlay } from './PoolPlay';
 import { Piano } from './Piano';
@@ -48,6 +51,8 @@ import { Synth } from './Synth';
 export interface PlayHost {
   world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
   notify: (text: string) => void; hour: () => number; hurry: (hours: number) => void; camYaw: () => number; face: (yaw: number, pitch?: number, beside?: number) => void; viewHeight: () => number;
+  /** the number of the day, one more every morning and at every visit (Weather) */
+  day: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
@@ -67,7 +72,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
@@ -116,6 +121,7 @@ export class Play {
     this.gulls = new Gulls(ctx, spots.gulls);
     this.butterflies = new Butterflies(ctx);
     this.lake = new Lake(ctx);
+    this.flume = new WaterSlide(ctx, LAGOON_SLIDE);
     this.fireflies = new Fireflies(ctx);
     this.wishes = new Wishes(ctx);
     this.maze = new BambooMaze(ctx);
@@ -134,7 +140,7 @@ export class Play {
     this.piano = new Piano(ctx);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
     if (this.peak) this.toys.push(this.peak);
     if (this.lighthouse) {
@@ -142,14 +148,14 @@ export class Play {
       this.lighthouse.onHorn = () => far.heard();
       this.toys.push(this.lighthouse, far);
     }
-    this.toys.push(this.beach);
+    this.toys.push(this.beach, new Diggings(ctx, host.day));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

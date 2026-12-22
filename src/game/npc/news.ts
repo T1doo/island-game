@@ -20,4 +20,5 @@ export const NEWS: News[] = [
   { who: 'shitou', after: 'glory.seen', line: '[想]有雾的早上，太阳在背后……你也看见了，对吧。|[笑]那个人就是你自己，光圈也是你的。' },
   { who: 'chenbo', after: 'lamp.answered', line: '[想]那天夜里，雾号响了三声长的。|我推开窗，山顶上有盏灯，也亮了三下。|[点]是老守灯人。他还在看着呢。' },
   { who: 'shitou', after: 'lamp.answered', line: '[想]望海阁楼上那盏铜灯，天天有人擦。|[笑]我从来没碰见过是谁。你碰见过没有？' },
+  { who: 'doudou', after: 'dig.tired', line: '[摇]我挖了好多好多天，地球那边还是没有到。|[笑]等我睡一觉，接着挖！' },
 ];

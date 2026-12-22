@@ -12,6 +12,8 @@ export interface Inscription {
   x: number; y: number; z: number; yaw: number;
   /** the model whose front the writing is cut into: `x, y, z` is then where that model stands, and `side` and `up` say where on its front the writing goes */
   on?: string; side?: number; up?: number;
+  /** the model stands there smaller, or it is its back that is written on (`yaw` is then the way the back looks) */
+  scale?: number; back?: boolean;
 }
 
 const SIZE = 1024, SHEETS: Sheet[] = ['carved', 'boards'], CELL = 0.1;
@@ -43,10 +45,10 @@ export class Carving {
       for (const i of own) {
         const [px, py, pw, ph, w, h] = rects[i.text], c = Math.cos(i.yaw), s = Math.sin(i.yaw), base = pos.length / 3;
         // over uneven stone the writing bends with the surface
-        const nx = i.on ? Math.ceil(w / CELL) : 1, ny = i.on ? Math.ceil(h / CELL) : 1, sx = i.side ?? 0, sy = i.up ?? 0;
-        const front = i.on ? surface(assets, i.on, sx - w / 2, sy - h / 2, w / nx, h / ny, nx + 1, ny + 1) : null;
+        const cell = CELL * (i.scale ?? 1) * (i.back ? 0.6 : 1), nx = i.on ? Math.ceil(w / cell) : 1, ny = i.on ? Math.ceil(h / cell) : 1, sx = i.side ?? 0, sy = i.up ?? 0;
+        const front = i.on ? surface(assets, i.on, (i.scale ?? 1) * (i.back ? -1 : 1), i.scale ?? 1, sx - w / 2, sy - h / 2, w / nx, h / ny, nx + 1, ny + 1) : null;
         for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) {
-          const lx = sx + (a / nx - 0.5) * w, ly = sy + (b / ny - 0.5) * h, lz = front ? front[b * (nx + 1) + a] + 0.004 : 0;
+          const lx = sx + (a / nx - 0.5) * w, ly = sy + (b / ny - 0.5) * h, lz = front ? front[b * (nx + 1) + a] + (i.back ? 0.01 : 0.004) : 0;
           pos.push(i.x + c * lx + s * lz, i.y + ly, i.z - s * lx + c * lz);
           nrm.push(s, 0, c);
           uv.push((px + a / nx * pw) / SIZE, 1 - (py + (1 - b / ny) * ph) / SIZE);
@@ -68,13 +70,13 @@ export class Carving {
   }
 }
 
-/** How far the front of a model stands out at the points of a grid (its first corner at `x0, y0`). A point beside the model gets the depth of its nearest neighbour in the row. */
-function surface(assets: GameAssets, asset: string, x0: number, y0: number, dx: number, dy: number, nx: number, ny: number): Float32Array {
-  const out = new Float32Array(nx * ny).fill(-Infinity), P = [0, 1, 2].map(() => new THREE.Vector3());
+/** How far the front of a model, `turn` times as wide and deep (negative: turned round) and `size` times as high, stands out at the points of a grid (its first corner at `x0, y0`). A point beside the model gets the depth of its nearest neighbour in the row. */
+function surface(assets: GameAssets, asset: string, turn: number, size: number, x0: number, y0: number, dx: number, dy: number, nx: number, ny: number): Float32Array {
+  const out = new Float32Array(nx * ny).fill(-Infinity), P = [0, 1, 2].map(() => new THREE.Vector3()), grow = new THREE.Vector3(turn, size, turn);
   for (const part of assets.props.get(asset) ?? []) {
     const g = part.lods[0], p = g.getAttribute('position'), index = g.index;
     for (let t = 0, n = index ? index.count : p.count; t < n; t += 3) {
-      for (let k = 0; k < 3; k++) P[k].fromBufferAttribute(p, index ? index.getX(t + k) : t + k);
+      for (let k = 0; k < 3; k++) P[k].fromBufferAttribute(p, index ? index.getX(t + k) : t + k).multiply(grow);
       const [a, b, c] = P, d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
       if (Math.abs(d) < 1e-9) continue;
       const i0 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - x0) / dx)), i1 = Math.min(nx - 1, Math.floor((Math.max(a.x, b.x, c.x) - x0) / dx));
