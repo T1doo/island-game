@@ -19,7 +19,7 @@ def furnish(v):
 
 def hall(P):
     P('rug_runner', -0.45, 0.002, -4.0)
-    P('bench_cushion', 1.95, 0, -4.9, -90)
+    P('bench_cushion', 1.45, 0, -5.62, 0)
     P('art_3', 2.315, 1.75, -5.1, -90)
     P('console_wood', -3.5, 0, -5.62, 0)
     P('table_lamp_brass', -4.1, 0.82, -5.62)
