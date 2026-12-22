@@ -12,6 +12,7 @@ from scenery_props import bind
 from scenery_lagoon import dock
 from scenery_pier import fish_house, pier
 from scenery_tent import tent
+from scenery_wind import wind_pavilion
 from scenery_tower import beam
 from skit import DARK, IRON, PAINT_WHITE, ROPE, STONE, WARM, WHITE, lathe, rope, sheet, sphere, torus
 
@@ -77,3 +78,4 @@ def build_harbor(emit):
     pier(emit)
     fish_house(emit)
     dock(emit)
+    wind_pavilion(emit)

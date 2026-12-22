@@ -50,7 +50,6 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
  */
 const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
   hut: { floor: 0.6, lamps: [[-1.7, 2.75, 2.42, 1.9], [1.7, 2.75, 2.42, 1.9], [0, 2.75, -2.1, 1.7]], chime: [-1.15, 2.75, 2.42] },
-  pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
   beachBar: { floor: 0.12, lamps: [[-1.3, 2.55, 0.75, 1.7], [0, 2.55, 0.75, 1.7], [1.3, 2.55, 0.75, 1.7]] },
 };
 
