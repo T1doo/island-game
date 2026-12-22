@@ -6,8 +6,10 @@ import math
 import random
 
 import numpy as np
+from buildings import bonnet, bundles
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, out
+from scenery_props import bind
 from skit import DARK, IRON, PAINT_WHITE, RED, ROPE, STONE, WARM, WHITE, WOOD_DARK, WOOD_OLD, WOOD_PALE, lashing, lathe, no_veins, post, rope, sheet, sphere, torus
 
 CANVAS = hexc('#efe6cf')
@@ -35,13 +37,21 @@ def windmill(emit):
         cols.append(shade(PAINT_WHITE, 0.9 + 0.1 * t + 0.03 * (k % 2)))
     lathe(plaster, prof, 2 * S, PAINT_WHITE, cols=cols)
     lathe(planks, [(2.1, 7.5), (2.16, 7.62), (2.3, 7.72), (2.34, 7.86), (2.0, 7.86)], S, DARK, cols=[DARK, shade(WARM, 0.7), shade(WARM, 0.75), DARK, DARK])
-    # the cap: a thatched bonnet with a wooden finial
-    lathe(thatch, [(2.5, 7.74), (2.42, 8.2), (2.05, 9.0), (1.4, 9.75), (0.6, 10.3), (0.12, 10.5)], S, WHITE, cols=[shade(WHITE, 0.6), shade(WHITE, 0.85), WHITE, WHITE, shade(WHITE, 0.92), shade(WHITE, 0.8)])
-    lathe(planks, [(0.12, 10.45), (0.07, 10.75), (0.13, 10.85), (0.0, 11.0)], 7, DARK)
+    # the cap: a bonnet of straw laid bundle by bundle, bound at the top, with a wooden finial
+    rng = random.Random(41)
+    lathe(thatch, [(2.36, 7.72), (2.3, 8.2), (1.93, 8.95), (1.3, 9.68), (0.52, 10.2), (0.1, 10.4)], S, WHITE, cols=[shade(WHITE, 0.5)] * 6)
+    bonnet(thatch, rng, [(2.44, 7.7), (2.34, 8.2), (1.97, 9.0), (1.34, 9.72), (0.56, 10.25), (0.12, 10.45)], 8, 0.12)
+    lathe(thatch, [(0.62, 10.12), (0.5, 10.36), (0.3, 10.56), (0.12, 10.68)], 14, WHITE, cols=[shade(WHITE, f) for f in (0.7, 0.85, 0.95, 0.9)])
+    for r, y in ((0.575, 10.24), (0.42, 10.46)):
+        torus(solid, (0, y, 0), r, 0.02, ROPE, 20, 5)
+    lathe(planks, [(0.12, 10.6), (0.08, 10.72), (0.075, 10.8), (0.14, 10.86), (0.15, 10.92), (0.09, 10.99), (0.05, 11.03), (0.06, 11.08), (0.001, 11.14)], 12, DARK)
     # where the wind shaft comes out: a little gabled hood
     box(planks, v3(0, 8.3, 2.05), (0.5, 0.42, 0.45), shade(WARM, 0.8))
     for sx in (-1, 1):
-        box(thatch, v3(sx * 0.33, 8.82, 2.05), (0.4, 0.035, 0.56), WHITE, M=rot_z(-sx * 0.75))
+        bundles(thatch, rng, v3(0, 9.12, 2.05), v3(0, 0, 1), v3(sx * math.cos(0.75), -math.sin(0.75), 0), v3(sx * math.sin(0.75), math.cos(0.75), 0), 0.74, 3, lambda s: 0.58, thick=0.07)
+    tube(thatch, [v3(0, 9.15, 1.46), v3(0, 9.17, 2.05), v3(0, 9.15, 2.66)], [0.075, 0.085, 0.075], 9, [shade(WHITE, 0.85)] * 3, [(0, 0)] * 3)
+    for z in (1.65, 2.05, 2.45):
+        bind(solid, v3(0, 9.16, z), (0, 0, 1), 0.08, 3, 0.01)
     cylinder(solid, v3(0, 8.3, 2.3), v3(0, 8.3, 2.62), 0.13, 0.11, 8, IRON)
     # tail pole down to a winch on the ground, with its braces
     cylinder(planks, v3(0, 8.1, -2.2), v3(0, 1.0, -5.4), 0.09, 0.07, 6, DARK)
@@ -183,9 +193,12 @@ def tree_house(emit):
     ridge = H + wall_h + 1.25
     for sz in (-1, 1):
         ang = math.atan2(1.25, 1.45)
-        box(thatch, v3(0, H + wall_h + 0.55, -1.22 + sz * 0.78), (2.75, 0.07, 1.08), WHITE, M=rot_x(sz * ang))
+        down, nrm = v3(0, -math.sin(ang), sz * math.cos(ang)), v3(0, math.cos(ang), sz * math.sin(ang))
+        bundles(thatch, random.Random(50 + sz), v3(0, ridge - 0.02, -1.22), v3(1, 0, 0), down, nrm, 2.02, 6, lambda s: 2.78, thick=0.1)
         box(thatch, v3(0, H + wall_h + 0.47, -1.22 + sz * 0.8), (2.65, 0.035, 1.0), shade(WHITE, 0.55), M=rot_x(sz * ang))
-    cylinder(planks, v3(-2.8, ridge - 0.02, -1.22), v3(2.8, ridge - 0.02, -1.22), 0.06, 0.06, 6, DARK)
+    tube(thatch, [v3(-2.86 + 5.72 * k / 14, ridge + 0.07 + 0.014 * (k % 2), -1.22) for k in range(15)], [0.12 + 0.012 * (k % 2) for k in range(15)], 11, [shade(WHITE, 0.82 + 0.06 * (k % 2)) for k in range(15)], [(0, 0)] * 15)
+    for k in range(6):
+        bind(solid, v3(-2.4 + 0.96 * k, ridge + 0.075, -1.22), (1, 0, 0), 0.128, 3, 0.012)
     for sx in (-1, 1):                                                        # gable ends
         n = v3(sx, 0, 0)
         ids = [planks.add(v3(sx * 2.25, H + wall_h, -2.25), n, shade(WARM, 0.8)), planks.add(v3(sx * 2.25, H + wall_h, -0.2), n, shade(WARM, 0.8)), planks.add(v3(sx * 2.25, ridge - 0.1, -1.22), n, shade(WARM, 0.9))]
@@ -520,9 +533,12 @@ def water_mill(emit):
     for sz in (-1, 1):
         ln = math.hypot(1.62, Z) / 2 + 0.32
         c = v3(0, ridge - math.sin(ang) * ln, sz * math.cos(ang) * ln)
-        box(thatch, c, (X + 0.55, 0.1, ln), WHITE, M=rot_x(sz * ang), top_col=WHITE)
+        down, nrm = v3(0, -math.sin(ang), sz * math.cos(ang)), v3(0, math.cos(ang), sz * math.sin(ang))
+        bundles(thatch, random.Random(60 + sz), v3(0, ridge - 0.02, 0), v3(1, 0, 0), down, nrm, 2 * ln, 7, lambda s: X + 0.56, thick=0.13)
         box(thatch, c - UP * 0.13, (X + 0.45, 0.05, ln - 0.08), shade(WHITE, 0.55), M=rot_x(sz * ang))
-    tube(thatch, [v3(-X - 0.62 + k * (2 * X + 1.24) / 8, ridge + 0.03 + 0.05 * (k % 2), 0) for k in range(9)], [0.17] * 9, 7, [shade(WHITE, 0.85)] * 9, [(k, 0) for k in range(9)])
+    tube(thatch, [v3(-X - 0.62 + k * (2 * X + 1.24) / 8, ridge + 0.03 + 0.05 * (k % 2), 0) for k in range(9)], [0.17] * 9, 12, [shade(WHITE, 0.82 + 0.06 * (k % 2)) for k in range(9)], [(0, 0)] * 9)
+    for k in range(6):
+        bind(solid, v3(-X - 0.2 + k * (2 * X + 0.4) / 5, ridge + 0.055, 0), (1, 0, 0), 0.18, 3, 0.014)
     # chimney
     box(rk, v3(1.2, ridge - 0.1, -0.55), (0.24, 0.75, 0.24), shade(STONE, 0.95))
     box(rk, v3(1.2, ridge + 0.68, -0.55), (0.3, 0.06, 0.3), shade(STONE, 1.1))

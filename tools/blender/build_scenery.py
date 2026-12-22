@@ -40,6 +40,9 @@ build_mountain(emit)
 from scenery_camp import build_camp  # noqa: E402
 
 build_camp(emit)
+from scenery_finery import build_finery  # noqa: E402
+
+build_finery(emit)
 from scenery_tower import build_tower  # noqa: E402
 
 build_tower(emit)

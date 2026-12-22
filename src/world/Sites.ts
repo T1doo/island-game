@@ -41,6 +41,8 @@ export class Sites {
   /** lamps of the shrine and the tents (the stone lanterns are in `lanterns`), and floors on which no grass grows */
   readonly lamps: LampSpot[] = [];
   readonly floors: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  /** stone tables with a game board: play/Gomoku.ts plays there */
+  readonly tables: { x: number; y: number; z: number; yaw: number; who: string }[] = [];
   readonly tents: { x: number; y: number; z: number; yaw: number }[] = [];
   private terraces: Terrace[] = [];
   private stairs: Stair[] = [];
@@ -222,8 +224,11 @@ export class Sites {
       this.signs.push({ text: '半山亭', x: s.x + Math.sin(yaw) * 2.45, y: top + 3.28, z: s.z + Math.cos(yaw) * 2.45, yaw, w: 1.2, h: 0.44, o: { color: '#e9c46a' } });
       for (const [nx, nz] of [[0.866, 0.5], [0.866, -0.5], [-0.866, 0.5], [-0.866, -0.5]]) {      // the benches along the four closed sides
         const c = Math.cos(yaw), sn = Math.sin(yaw), wx = nx * c + nz * sn, wz = -nx * sn + nz * c;
-        this.rests.push({ x: s.x + wx * 2.03, y: top + 1.075, z: s.z + wz * 2.03, yaw: Math.atan2(-wx, -wz), pose: 'chair', text: '在亭子里歇歇脚', r: 1.25 });
+        this.rests.push({ x: s.x + wx * 2.03, y: top + 1.075, z: s.z + wz * 2.03, yaw: Math.atan2(-wx, -wz), pose: 'chair', text: '在亭子里歇歇脚', r: 0.65 });
       }
+      // a stone table with a game board in the middle; its stools are low enough to step over
+      this.put('stoneTable', s.x, s.z, yaw, { y: top + 0.612, solid: 'mesh' }, 0);
+      this.tables.push({ x: s.x, y: top + 0.612, z: s.z, yaw, who: '山风' });
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
@@ -258,11 +263,19 @@ export class Sites {
         this.statues.push({ asset, x, y: w.terrainAt(x, z) - 0.25, z, yaw, scale });
         n++;
       }
-      const t = this.level(-12, -306, 14, 1.8);
-      if (t.range < 1.0) {
-        this.put('stoneTable', t.x, t.z, 0, { solid: 'low' }, 2);
-        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]])      // the four drum stools round the table
-          this.rests.push({ x: t.x + sx * 0.693, y: w.terrainAt(t.x, t.z) + 0.44, z: t.z + sz * 0.693, yaw: Math.atan2(-sx, -sz), pose: 'chair', text: '在石凳上坐下', r: 1.0 });
+      // beside them a stone table on a small terrace, for whoever dares to play against them
+      let t: { x: number; z: number; top: number; low: number } | null = null, cost = Infinity;
+      for (let x = -44; x <= 4; x += 2) for (let z = -324; z <= -288; z += 2) {
+        if (this.offTrail(x, z) < 5 || this.statues.some((h) => Math.hypot(h.x - x, h.z - z) < 4.8)) continue;
+        const hs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => w.terrainAt(x + i * 1.95, z + j * 1.95));
+        const top = Math.max(...hs), low = Math.min(...hs), c = top - low + Math.min(...this.statues.map((h) => Math.hypot(h.x - x, h.z - z))) * 0.12;
+        if (c < cost) { cost = c; t = { x, z, top, low }; }
+      }
+      if (t && t.top - t.low < 2.6) {
+        const top = t.top + 0.04;
+        this.terrace(t.x, t.z, 1.95, top, t.low, this.towardsTrail(t.x, t.z));
+        this.put('stoneTable', t.x, t.z, 0, { y: top, solid: 'mesh' }, 0);
+        this.tables.push({ x: t.x, y: top, z: t.z, yaw: 0, who: '石像' });
       }
     }
     // stone circle and a rock arch on the windy cliffs
