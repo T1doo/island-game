@@ -6,7 +6,9 @@ cleans them, makes seamless loops, levels everything and writes MP3s to public/a
 plus the typed table src/audio/sounds.gen.ts and the credits table docs/AUDIO_CREDITS.md.
 
     pip install numpy py7zr        # ffmpeg must be on PATH
-    python tools/audio/build_audio.py [--only amb|sfx|music]
+    python tools/audio/build_audio.py [--only amb|sfx|music] [--names goat,pig,...]
+
+--names builds just those one-shots and leaves every other file as it is.
 
 Downloads are cached in tools/audio/.cache (not committed). Every source is CC0; the
 script refuses a Freesound sound whose page does not say so.
@@ -51,6 +53,10 @@ FS = {
     # snacks: knocking a coconut open, drinking it, eating a banana
     'knock_a': 364704, 'knock_b': 566360, 'crack_a': 121193, 'crack_b': 443888, 'crack_c': 378288,
     'gulp_a': 531755, 'gulp_b': 445970, 'gulp_c': 397611, 'munch_a': 521253, 'munch_b': 723600,
+    # animals
+    'macaw_a': 875522, 'macaw_b': 879960, 'goat_a': 581240, 'goat_b': 677220, 'goat_c': 683259, 'goat_d': 691476,
+    'pig_a': 442907, 'pig_b': 442906, 'pig_c': 442905, 'pig_d': 233183, 'piglet_a': 442904, 'cat_a': 448084, 'cat_b': 110011, 'cat_c': 362652, 'cat_e': 333916, 'purr': 252645,
+    'dog_b': 163459, 'dog_c': 484297, 'hen_a': 607245, 'hen_b': 424076, 'rooster_a': 435508, 'rooster_c': 233160, 'chick_a': 468451, 'flamingo_a': 535778, 'flap_a': 240469, 'flap_b': 240476,
 }
 FANTOZZI = 'https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z'
 FANTOZZI_PAGE = 'https://opengameart.org/content/fantozzis-footsteps-grasssand-stone'
@@ -98,6 +104,18 @@ SHOTS = {
     'gulp':        dict(cuts=[('gulp_a', 0.0, 0.56), ('gulp_b', 0.0, 0.57), ('gulp_c', 0.0, 0.4), ('gulp_c', 1.47, 0.5)], hp=90, peak=-6, fade=0.08, fade_in=0.01),
     'munch':       dict(cuts=[('munch_a', 0.03, 0.32), ('munch_a', 0.43, 0.3), ('munch_b', 0.15, 0.5), ('munch_b', 0.65, 0.55)], hp=120, peak=-6, fade=0.1, fade_in=0.01),
     'gull':       dict(cuts=[('gull_a', 0.5, 4.4), ('gull_a', 4.6, 4.6), ('gull_a', 8.8, 4.0), ('gull_b', 0.0, 7.2), ('gull_c', 0.0, 5.5)], hp=500, peak=-4, fade=0.5, fade_in=0.25),
+    'macaw':      dict(cuts=[('macaw_a', 0.06, 0.48), ('macaw_a', 0.85, 0.5), ('macaw_a', 1.77, 0.48), ('macaw_a', 3.55, 0.52), ('macaw_b', 0.04, 0.5)], hp=300, peak=-6, fade=0.12, fade_in=0.01),
+    'goat':       dict(cuts=[('goat_a', 0.38, 0.85), ('goat_a', 2.1, 0.88), ('goat_b', 0.1, 0.8), ('goat_c', 0.06, 0.7), ('goat_d', 0.04, 0.7)], hp=180, peak=-6, fade=0.14, fade_in=0.015),
+    'pig':        dict(cuts=[('pig_a', 0.03, 0.32), ('pig_b', 0.14, 0.54), ('pig_c', 0.05, 0.5), ('pig_d', 0.28, 0.72)], hp=90, peak=-6, fade=0.08, fade_in=0.01),
+    'piglet':     dict(cuts=[('piglet_a', 0.03, 0.72), ('pig_d', 1.03, 0.5)], hp=250, peak=-7, fade=0.08, fade_in=0.01),
+    'cat':        dict(cuts=[('cat_a', 0.02, 0.5), ('cat_b', 0.14, 1.05), ('cat_c', 0.1, 1.05), ('cat_e', 0.22, 0.95)], hp=200, peak=-7, fade=0.12, fade_in=0.015),
+    'purr':       dict(cuts=[('purr', 0.0, 2.3)], hp=60, peak=-9, fade=0.7, fade_in=0.2),
+    'dog':        dict(cuts=[('dog_b', 0.29, 0.34), ('dog_b', 0.70, 0.36), ('dog_b', 0.29, 0.9), ('dog_c', 0.57, 0.36)], hp=150, peak=-6, fade=0.09, fade_in=0.004),
+    'hen':        dict(cuts=[('hen_a', 0.86, 0.68), ('hen_b', 0.06, 1.2), ('hen_b', 1.88, 0.52), ('hen_b', 2.43, 0.42), ('hen_b', 3.12, 0.92)], hp=200, peak=-7, fade=0.09, fade_in=0.01),
+    'rooster':    dict(cuts=[('rooster_a', 0.15, 1.75), ('rooster_c', 0.26, 1.8)], hp=250, peak=-6, fade=0.2, fade_in=0.01),
+    'chick':      dict(cuts=[('chick_a', 2.79, 0.28), ('chick_a', 3.62, 0.22), ('chick_a', 27.65, 0.18), ('chick_a', 28.2, 0.46)], hp=900, peak=-8, fade=0.05, fade_in=0.008),
+    'flamingo':   dict(cuts=[('flamingo_a', 0.02, 2.6), ('flamingo_a', 3.42, 2.4), ('flamingo_a', 8.6, 1.8)], hp=250, peak=-7, fade=0.4, fade_in=0.05),
+    'flap':       dict(cuts=[('flap_a', 0.0, 0.45), ('flap_b', 0.04, 0.5)], hp=90, peak=-7, fade=0.12, fade_in=0.01),
     'owl':        dict(cuts=[('owl', 0.0, 4.35)], hp=200, peak=-4, fade=0.3, fade_in=0.05),
     'splash_big':   dict(cuts=[('splash_big', 0.0, 2.0)], hp=50, peak=-2, fade=0.4),
     'splash_mid':   dict(cuts=[('splash_mid', 0.0, 1.8)], hp=70, peak=-3, fade=0.4),
@@ -243,10 +261,10 @@ def fades(a, fade_in, fade_out):
     return a
 
 
-def build_shots():
+def build_shots(names=None):
     table = {}
-    fz = fantozzi()
-    groups = dict(SHOTS)
+    fz = {} if names else fantozzi()
+    groups = {k: v for k, v in SHOTS.items() if not names or k in names}
     files = []
     for name, g in groups.items():
         for i, cut in enumerate(g['cuts']):
@@ -255,7 +273,7 @@ def build_shots():
             a = decode(path, 1, start, length, g.get('hp'))
             a = fades(level(a, None, g['peak']), g.get('fade_in', 0.004), g['fade'])
             files.append((name, i, a))
-    for surface, key in (('step_sand', 'Sand'), ('step_rock', 'Stone')):
+    for surface, key in () if names else (('step_sand', 'Sand'), ('step_rock', 'Stone')):
         for i, side in enumerate(['L1', 'R1', 'L2', 'R2', 'L3', 'R3']):
             a = decode(fz[key + side], 1, hp=90)
             a = fades(level(a, None, -5), 0.003, 0.06)
@@ -292,6 +310,15 @@ def build_music():
         table[name] = {'title': title, 'duration': round(dur, 1)}
         print(f'  music {name:16s} {dur:6.1f}s  {lufs:.1f} LUFS → {gain:+.1f} dB')
     return table
+
+
+def tables_from_source():
+    """The tables as they are in src/audio/sounds.gen.ts, for builds that only touch some of the files."""
+    ts = open(os.path.join(ROOT, 'src', 'audio', 'sounds.gen.ts')).read()
+    part = lambda n: re.search(rf'export const {n} = {{\n(.*?)}} as const', ts, re.S).group(1)
+    num = lambda n: {k: float(v) if '.' in v else int(v) for k, v in re.findall(r'(\w+): ([\d.]+),', part(n))}
+    music = {k: {'title': json.loads(t), 'duration': float(d)} for k, t, d in re.findall(r'(\w+): {{ title: ("(?:[^"\\]|\\.)*"), duration: ([\d.]+) }}'.replace('{{', '{').replace('}}', '}'), part('MUSIC'))}
+    return {'loops': num('LOOPS'), 'shots': num('SHOTS'), 'music': music}
 
 
 def write_tables(loops, shots, music):
@@ -334,6 +361,10 @@ def main():
         list(ex.map(freesound, FS.keys()))
     state_path = os.path.join(CACHE, 'tables.json')
     state = json.load(open(state_path)) if os.path.exists(state_path) else {}
+    names = sys.argv[sys.argv.index('--names') + 1].split(',') if '--names' in sys.argv else None
+    if names:
+        state = tables_from_source(); only = 'names'
+        state['shots'].update(build_shots(names))
     if only in (None, 'amb'):
         state['loops'] = build_loops()
     if only in (None, 'sfx'):

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AudioSystem } from '../../audio';
-import type { GameAssets } from '../../core/Assets';
+import type { GameAssets, PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { dressMaterial, type DressMaterial } from '../../world/dressMaterials';
@@ -27,6 +27,8 @@ export interface PlayCtx {
   camYaw: () => number;
   /** height of the picture in pixels (for points that are sized by hand) */
   viewHeight: () => number;
+  /** push a point out of the side of the big ship, wherever it is */
+  offShip?: (p: THREE.Vector3, r: number) => boolean;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
 }
@@ -51,6 +53,8 @@ export class Models {
   private mats = new Map<string, DressMaterial>();
 
   constructor(private assets: GameAssets) {}
+
+  parts(name: string): PropPart[] { return this.assets.props.get(name) ?? []; }
 
   has(name: string): boolean { return this.assets.props.has(name); }
 
@@ -95,6 +99,7 @@ export class Models {
       im.castShadow = dm.shadow; im.receiveShadow = true;
       if (dm.depth) im.customDepthMaterial = dm.depth;
       im.frustumCulled = false;
+      im.userData.key = part.key; im.userData.tinted = dm.tinted;
       out.push(im);
     }
     return out;

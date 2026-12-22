@@ -29,6 +29,8 @@ export interface AudioFrame {
   underwater: number;
   /** losing footing on a slope too steep to stand on */
   sliding?: boolean;
+  /** 0 outside, 1 well inside the cave */
+  deep?: number;
 }
 
 export interface EmitterOpts {
@@ -42,15 +44,17 @@ export interface EmitterOpts {
   rolloff?: number;
   /** dull the sound with distance */
   muffle?: boolean;
+  /** inside the mountain: only heard in the cave (other sounds are only heard outside it) */
+  deep?: boolean;
 }
 
 /** A looping sound fixed to a place in the world (waterfall, campfire, …). */
 export class Emitter {
   active = true;
   readonly voice: LoopVoice;
-  ref: number; max: number; volume: number; rolloff: number; muffle: boolean;
+  ref: number; max: number; volume: number; rolloff: number; muffle: boolean; deep: boolean;
   constructor(engine: AudioEngine, loop: LoopName, public x: number, public y: number, public z: number, o: EmitterOpts, trim: number) {
-    this.ref = o.ref ?? 3; this.max = o.max ?? 40; this.volume = o.volume ?? 1; this.rolloff = o.rolloff ?? 1; this.muffle = o.muffle ?? false;
+    this.ref = o.ref ?? 3; this.max = o.max ?? 40; this.volume = o.volume ?? 1; this.rolloff = o.rolloff ?? 1; this.muffle = o.muffle ?? false; this.deep = o.deep ?? false;
     this.voice = new LoopVoice(engine, loop, trim, 0.35, 'ambience', this.muffle);
   }
   setPosition(x: number, y: number, z: number): void { this.x = x; this.y = y; this.z = z; }
@@ -122,12 +126,13 @@ export class Soundscape {
 
     const lm = world.meta.landmarks;
     this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
-    this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
+    this.caveMouth = this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
     this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? [])];
     this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
     this.river.active = this.riverPts.length > 0;
   }
 
+  private caveMouth: Emitter;
   /** Add a looping sound at a place. Keep the handle to move it, switch it on/off or change its volume. */
   addEmitter(loop: LoopName, x: number, y: number, z: number, o: EmitterOpts = {}): Emitter {
     const e = new Emitter(this.engine, loop, x, y, z, o, TRIM[loop]);
@@ -313,7 +318,9 @@ export class Soundscape {
     engine.setUnderwater(f.underwater);
     this.bed.underwater.gain = f.underwater;
 
-    for (const v of Object.values(this.bed)) v.update(dt);
+    // ---- in the cave the island is shut out
+    const deep = clamp(f.deep ?? 0, 0, 1), open = (1 - deep) ** 1.5;
+    for (const [k, v] of Object.entries(this.bed)) { if (k !== 'underwater') v.gain *= open; v.update(dt); }
 
     // ---- placed sounds
     if (this.river.active) this.nearestRiver(p.x, p.y, p.z, this.river);
@@ -321,7 +328,7 @@ export class Soundscape {
       const v = em.voice;
       if (!em.active) { v.gain = 0; v.update(dt); continue; }
       const d = Math.hypot(em.x - p.x, em.y - p.y, em.z - p.z);
-      v.gain = d >= em.max ? 0 : em.volume * (em.ref / (em.ref + em.rolloff * Math.max(0, d - em.ref))) * (1 - sstep(em.max * 0.65, em.max, d));
+      v.gain = d >= em.max ? 0 : (em.deep ? deep : em === this.caveMouth ? 1 : open) * em.volume * (em.ref / (em.ref + em.rolloff * Math.max(0, d - em.ref))) * (1 - sstep(em.max * 0.65, em.max, d));
       const ex = em.x - cam.x, ez = em.z - cam.z, el = Math.hypot(ex, ez) || 1;
       v.pan = ((ex * rx + ez * rz) / el) * sstep(em.ref * 0.5, em.ref * 3, d) * 0.8;
       if (em.muffle) v.cutoff = 18000 * (1100 / 18000) ** sstep(em.ref * 1.5, em.max * 0.6, d);
@@ -329,7 +336,7 @@ export class Soundscape {
     }
 
     this.foley(dt, f, rough);
-    this.wildlife(dt, day, night, sd, forest, inSea, alt);
+    if (deep < 0.3) this.wildlife(dt, day, night, sd, forest, inSea, alt);
 
     const dbg = this.debug;
     for (const [k, v] of Object.entries(this.bed)) dbg[k] = v.level;

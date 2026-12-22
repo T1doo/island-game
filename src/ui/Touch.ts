@@ -20,6 +20,8 @@ export interface TouchButtonSpec {
   code: Dyn<string>;
   /** tap: one press per touch (default). hold: down while the finger is down. toggle: each touch flips it. */
   mode?: Dyn<TouchMode>;
+  /** Sliding the finger while it holds the button turns the camera (aiming a shot). */
+  drag?: boolean;
   /** Return false to hide the button. Checked every frame. */
   show?: () => boolean;
   /** Return true to paint the button in the accent colour (something is available right now). */
@@ -33,7 +35,7 @@ export interface TouchContext {
   prompt: string;
   /** True while a menu covers the game. */
   paused: boolean;
-  /** What the player is riding or busy with, when it changes what the buttons do: 'swing', 'boat', 'balloon', 'fishing', 'paddle' (lying on a surfboard), 'surf' (standing on it). */
+  /** What the player is riding or busy with, when it changes what the buttons do: 'swing', 'boat', 'balloon', 'fishing', 'paddle' (lying on a surfboard), 'surf' (standing on it), 'helm' (the ship's wheel), 'gun', 'sail' (a small sailing boat). */
   ride?: string;
 }
 
@@ -60,6 +62,13 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
+  [/W 升帆 · S 收帆 · A D 转舵 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点互动键放开船舵'],
+  [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
+  [/移动鼠标瞄准 · 空格 开炮 · 按 E 离开火炮/g, '滑动屏幕瞄准 · 点「开炮」 · 点互动键离开火炮'],
+  [/W 拉帆前进 · S 减速倒退 · A D 转舵 · Shift 压舷加速 · 按 E 下船/g, '摇杆前推拉帆 · 后拉减速倒退 · 左右转舵 · 点「压舷」加速 · 点互动键下船'],
+  [/：按 F 或鼠标左键放下.*$/g, '：滑动屏幕对准位置，点「放置」'], [/拆除：对准后按 F 或鼠标左键.*$/g, '拆除：滑动屏幕对准，点「拆掉」 · 「返回」继续放置'], [/正在盖… · Z 停下并撤销/g, '正在盖… · 点「撤销」停下'],
+  [/在哪里都能按 K 盖房子/g, '在哪里都能点「动作」里的「盖房子」'],
   [/朝镜头看的方向游 · A D 转弯 · Shift 加速 · S 慢下来 · 按 E 松手/g, '滑屏定方向 · 摇杆转弯、后拉减速 · 「快游」加速'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/空格 摇铃/g, '点「摇铃」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
@@ -75,6 +84,8 @@ const REWRITE: [RegExp, string][] = [
   [/转起来以后按住空格起飞/g, '转起来以后按住「上升」起飞'], [/按住空格起飞 · E 下飞机/g, '按住「上升」起飞 · 点互动键下飞机'],
   [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
+  [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
+  [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
@@ -162,17 +173,17 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', helm: '靠岸', gun: '开炮', sail: '下船' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'boat' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
-    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' }, 'c');
+    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' && ride() !== 'build' }, 'c');
     for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB'], ['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
@@ -180,8 +191,8 @@ export class TouchControls {
     else window.addEventListener('touchstart', () => this.enable(), { once: true, passive: true });
   }
 
-  /** Add a button to the outer ring of the cluster. See `TouchButtonSpec`. */
-  addButton(spec: TouchButtonSpec): void { this.add(spec, 'extra'); }
+  /** Add a button to the outer ring of the cluster, or to the big place of the interact button (`b`, for when that one is hidden). See `TouchButtonSpec`. */
+  addButton(spec: TouchButtonSpec, slot: 'extra' | 'b' = 'extra'): void { this.add(spec, slot); }
 
   /** Add an entry to the 动作 (emote) list: choosing it presses `code` once. */
   addAction(label: string, code: string): void {
@@ -207,6 +218,15 @@ export class TouchControls {
       try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
       this.press(b);
     });
+    if (spec.drag) {
+      let x = 0, y = 0;
+      el.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; });
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== b.pointer) return;
+        this.input.addLook((e.clientX - x) * LOOK_X * 0.7, (e.clientY - y) * LOOK_Y * 0.7);
+        x = e.clientX; y = e.clientY;
+      });
+    }
     const up = (e: PointerEvent) => { if (e.pointerId === b.pointer) { b.pointer = -1; this.release(b); } };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);

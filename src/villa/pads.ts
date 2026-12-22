@@ -30,7 +30,12 @@ export function applyVillaPads(assets: GameAssets): void {
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
       const [lx, lz] = toLocal(s, -half + (a + 0.5) * px, -half + (b + 0.5) * px);
       for (const r of s.bare) {
-        if (lx > r[0] - 0.4 && lx < r[2] + 0.4 && lz > r[1] - 0.4 && lz < r[3] + 0.4) { const o = (b * m + a) * 4; sp[o] = 0; sp[o + 1] = 255; sp[o + 2] = 0; break; }
+        if (lx > r[0] - 0.4 && lx < r[2] + 0.4 && lz > r[1] - 0.4 && lz < r[3] + 0.4) {
+          const o = (b * m + a) * 4;
+          if (sp[o] > 140) { sp[o] = 255; sp[o + 1] = 0; sp[o + 2] = 0; }        // a beach stays sand right up to the walls
+          else { sp[o] = 0; sp[o + 1] = 255; sp[o + 2] = 0; }
+          break;
+        }
       }
     }
   }

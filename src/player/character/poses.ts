@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACT_CUES } from './acts';
+import { standing } from './moves';
 import { surfClips } from './surfPoses';
 
 /**
@@ -320,18 +321,6 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const out: THREE.AnimationClip[] = [];
   const loop = (name: string, period: number, a: BodyPose, b: BodyPose) => out.push(rig.clip(name, [{ t: 0, pose: a }, { t: period / 2, pose: b }, { t: period, pose: a }]));
 
-  // ---- standing at ease: weight on one leg, slow breathing, a glance around now and then
-  const arm = (s: number, out = 0.15, fwd = 0.16): Limb => ({ upper: [out * s, -1, -0.03], lower: [0.06 * s, -1, fwd], end: [0.02 * s, -1, fwd + 0.12], grip: 0.32 });
-  const idleA: BodyPose = {
-    hips: { roll: 0.02, yaw: 0.03 }, spine: [0.015, -0.02, -0.02], head: [0.02, -0.02, 0.0],
-    armL: arm(1), armR: arm(-1, 0.17, 0.2),
-    legL: { upper: [0.085, -1, 0.0], lower: [0.035, -1, -0.03], end: [0.2, -0.02, 1] }, legR: { upper: [-0.07, -1, 0.045], lower: [-0.03, -1, -0.075], end: [-0.26, -0.02, 1] },
-  };
-  const idleB: BodyPose = { ...idleA, spine: [-0.012, -0.02, -0.02], head: [0.035, -0.02, 0.0], armL: arm(1, 0.165, 0.15), armR: arm(-1, 0.185, 0.19) };
-  const idleC: BodyPose = { ...idleA, spine: [0.012, 0.03, -0.015], head: [0.0, 0.2, 0.01] };
-  const idleD: BodyPose = { ...idleB, spine: [-0.012, 0.0, -0.02], head: [0.03, 0.06, 0.0] };
-  out.push(rig.clip('idle', [idleA, idleB, idleA, idleB, idleC, idleD, idleA, idleB, idleA].map((pose, i) => ({ t: i * 1.9, pose }))));
-
   // ---- climbing: every hand and foot stays on its hold while the body rises past it, then reaches for the next one.
   // One limb moves at a time (right hand, left foot, left hand, right foot), so wherever the climber stops is a real climbing pose.
   // The surface is `wall` metres in front of the feet origin (the game holds the character 0.2 m off rock and trunks).
@@ -546,6 +535,21 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     wheelSet('helm', 0.38, 0.45, 0.18, 0.43, [0.05, 0.42]);
     // helicopter: right hand on the stick between the knees, left hand on the lever beside the seat, feet on the pedals
     const sticks: Hands = { r: at(-0.035, 0.6, 0.25), l: at(0.29, 0.39, 0.04), gripL: 1, gripR: 1 };
+    // standing at a ship's wheel (game/sail): its middle 1.1 m above the deck, the near rim 0.42 m ahead, hands on two of the
+    // spokes; and bent over the breech of a gun, sighting along the barrel
+    const steer = (turn: number, look: number, sway: number): BodyPose => {
+      const spoke = (s: number): V3 => { const a = 0.16 + s * turn; return at(s * Math.cos(a) * 0.55, 1.1 + Math.sin(a) * 0.55, 0.39); };
+      return rig.reach({
+        ...rig.stance({ dy: -0.035, x: sway - turn * 0.05, roll: turn * 0.05 }, { x: 0.09, z: 0.06 }, { x: -0.09, z: -0.08 }), spine: [0.06, look * 0.3, -turn * 0.06], head: [-0.03, look, 0],
+        armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.35, 0.3, 0.9], grip: 0.9 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.35, 0.3, 0.9], grip: 0.9 },
+      }, { armL: { at: spoke(1), bend: [0.7, -1, -0.2] }, armR: { at: spoke(-1), bend: [-0.7, -1, -0.2] } });
+    };
+    for (const [suffix, turn] of [['', 0], ['L', -0.42], ['R', 0.42]] as [string, number][]) loop('steer' + suffix, 5, steer(turn, 0.08 - turn * 0.3, 0.012), steer(turn, -0.1 - turn * 0.3, -0.012));
+    const gunner = (dy: number, look: number): BodyPose => rig.reach({
+      ...rig.stance({ dy: -0.2 + dy, z: -0.12, pitch: 0.3 }, { x: 0.12, z: 0.16 }, { x: -0.12, z: -0.3, heel: 0.35 }), spine: [0.34, look * 0.4, 0], head: [-0.5, look, 0.06],
+      armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.2, -0.35, 0.9], grip: 0.25 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.25, -0.2, 0.95], grip: 0.7 },
+    }, { armL: { at: at(0.1, 0.73, 0.66), bend: [0.8, -0.8, -0.2] }, armR: { at: at(-0.09, 0.62, 0.52), bend: [-0.8, -0.8, -0.2] } });
+    loop('gunner', 3.8, gunner(0, 0.05), gunner(0.015, -0.05));
     loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
   }
 
@@ -558,7 +562,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     ...rig.stance({ y: 0.2, z: -0.16, pitch: 0.1 }, { z: 0.12 }, { z: 0.12 }), spine: [0.35, 0, 0], head: [-0.1, 0, 0],
     armL: { upper: [0.4, -0.8, -0.3], lower: [0.1, -0.95, -0.2], end: [0.4, -0.5, -0.75], grip: 0 }, armR: { upper: [-0.4, -0.8, -0.3], lower: [-0.1, -0.95, -0.2], end: [-0.4, -0.5, -0.75], grip: 0 },
   };
-  const stand: BodyPose = { ...idleA };
+  const stand = standing(rig, -1, 0);
   const sitUpright: BodyPose = { ...sitA, hips: { y: 0.105, pitch: -0.12 }, spine: [0.42, 0, 0], armL: { upper: [0.3, -0.75, 0.55], lower: [0.1, -0.3, 0.95], grip: 0.2 }, armR: { upper: [-0.3, -0.75, 0.55], lower: [-0.1, -0.3, 0.95], grip: 0.2 } };
   const propped: BodyPose = {
     ...lieA, hips: { y: 0.1, pitch: -0.95 }, spine: [0.25, 0, 0], head: [0.3, 0, 0],

@@ -23,9 +23,11 @@ VOID = (-3.6, -0.6, 2.8, 3.4)                  # the opening between the café a
 def build():
     v = Villa('cafe')
     shell(v)
+    import cafe_items  # noqa: F401  (registers the camellias, the swing and the other pieces only the café has)
     import villa_cafe_rooms
     villa_cafe_rooms.furnish(v)
     v.col.extra['indoor'] = [[-12, -8, 12, 8]]
+    v.col.extra['kit'] = 'cafe_kit'
     return v
 
 
@@ -38,7 +40,7 @@ def flights(v, y0, y1, n):
 
 
 def arches(starts, w, sill, head, panes=2, rise=None, **kw):
-    return [dict(at=a, w=w, sill=sill, head=head, kind='glass', panes=panes, arch=rise or w / 2, transoms=(head - sill - (rise or w / 2),), **kw) for a in starts]
+    return [dict(at=a, w=w, sill=sill, head=head, kind='glass', panes=panes, vault=rise or w / 2, transoms=(head - sill - (rise or w / 2),), **kw) for a in starts]
 
 
 def pergola(v, x0, x1, zs, y, h, z0, z1):

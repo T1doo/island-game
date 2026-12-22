@@ -12,6 +12,7 @@ import random
 import numpy as np
 
 from core import Col, Geo
+from materials import MATS
 
 FRAME = 'bronze'
 MIN_COL = 0.3          # thinnest collider the player cannot tunnel through
@@ -73,11 +74,15 @@ class Villa:
             solid(cur, a, y0, y1)
             solid(a, b, y0, sill)
             solid(a, b, head, y1)
-            self._fill(op, along_x, c, a, b, sill, head, t)
-            if op.get('arch') or op.get('round'):
-                self._arch(op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod)
+            rise = op.get('arch', 0.0)                  # the top `rise` metres of the opening are an arch
+            if rise:
+                op['_y0'] = sill
+                self._arch(op, along_x, c, a, b, head - rise, head, t, mats, lm, lod)
+            self._fill(op, along_x, c, a, b, sill, head - rise, t)
+            if op.get('vault') or op.get('round'):
+                self._vault(op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod)
             elif op.get('kind') == 'glass' and lod in ('-', '+') and sill > y0 + 0.2:
-                self._window_trim(along_x, c, a, b, sill, head, ht, -1 if lod == '-' else 1)
+                self._window_trim(along_x, c, a, b, sill, head, ht, -1 if lod == '-' else 1, arched=bool(rise))
             cur = b
         solid(cur, s1, y0, y1)
         if skirt:
@@ -87,6 +92,55 @@ class Villa:
                 self.lod.box(s0, y0, c - ht, s1, y1, c + ht, mats[0] if lod == '-' else mats[1])
             else:
                 self.lod.box(c - ht, y0, s0, c + ht, y1, s1, mats[0] if lod == '-' else mats[1])
+
+    def _arch(self, op, along_x, c, a, b, spring, head, t, mats, lm, lod, n=14):
+        """Closes the corners of an opening above `spring` into a half ellipse: wall faces, soffit, stone surround,
+        and a fanlight when the opening is glazed. `surround` (metres) is the width of the dressed stone, 0 for none."""
+        ht, mid, rx, ry = t / 2, (a + b) / 2, (b - a) / 2, head - spring
+
+        def P(s, y, d):
+            return (s, y, d) if along_x else (d, y, s)
+
+        def at(k, grow=0.0):
+            q = math.pi * (1 - k / n)
+            return mid + (rx + grow) * math.cos(q), spring + (ry + grow) * math.sin(q)
+        pts = [at(k) for k in range(n + 1)]
+        h = n // 2
+        for side in (0, 1):
+            d = c + (ht if side else -ht)
+            nrm = P(0, 0, 1 if side else -1)
+            for corner, arc in ((a, pts[:h + 1]), (b, pts[:h - 1:-1])):
+                self.shell.poly([P(mid, head, d), P(corner, head, d)] + [P(s, y, d) for s, y in arc[:-1]], mats[side], lm=lm[side], normal=nrm)
+        for k in range(n):                                     # the curved soffit through the wall
+            (s0, ya), (s1, yb) = pts[k], pts[k + 1]
+            self.trim.poly([P(s0, ya, c - ht), P(s1, yb, c - ht), P(s1, yb, c + ht), P(s0, ya, c + ht)], op.get('soffit', mats[1]),
+                           normal=P(mid - (s0 + s1) / 2, spring - (ya + yb) / 2 - 0.01, 0))
+        w = op.get('surround', 0.13 if lod in ('-', '+') else 0.0)
+        if w:
+            sides = {'-': (0,), '+': (1,)}.get(lod, (0, 1))
+            for side in sides:
+                sg = 1 if side else -1
+                d0, d1 = c + sg * (ht - 0.004), c + sg * (ht + 0.028)
+                for k in range(n):
+                    i0, i1, o0, o1 = at(k), at(k + 1), at(k, w), at(k + 1, w)
+                    self.trim.poly([P(*i0, d1), P(*i1, d1), P(*o1, d1), P(*o0, d1)], 'travertine', normal=P(0, 0, sg))
+                    self.trim.poly([P(*o0, d0), P(*o1, d0), P(*o1, d1), P(*o0, d1)], 'travertine', normal=P(o0[0] - mid, o0[1] - spring + 0.01, 0))
+                    self.trim.poly([P(*i0, d0), P(*i1, d0), P(*i1, d1), P(*i0, d1)], 'travertine', normal=P(mid - i0[0], spring - i0[1] - 0.01, 0))
+                if op.get('sides', True) and op.get('_y0') is not None:
+                    for q0, q1 in ((a - w, a), (b, b + w)):
+                        self._bx(self.trim, along_x, q0, q1, op['_y0'], spring, min(d0, d1), max(d0, d1), 'travertine')
+                ks = 0.09                                       # keystone
+                self._bx(self.trim, along_x, mid - ks, mid + ks, head - 0.015, head + w + 0.05, min(d0, d1 + sg * 0.02), max(d0, d1 + sg * 0.02), 'travertine')
+        if op.get('kind', 'open') != 'open':
+            f = [at(k, -0.03) for k in range(n + 1)]
+            self.glass.poly([P(s, y, c) for s, y in f], 'glass')
+            for k in range(n):
+                (s0, ya), (s1, yb) = f[k], f[k + 1]
+                self.beam(P(s0, ya, c), P(s1, yb, c), 0.09, 0.06, FRAME, up=P(s0 - mid, ya - spring + 0.01, 0), caps=False)
+            for q in ((0.0,) if b - a < 1.7 else (-0.5, 0.0, 0.5)):   # glazing bars fanning out
+                s1, y1 = mid + (rx - 0.05) * math.sin(q * math.pi / 2), spring + (ry - 0.05) * math.cos(q * math.pi / 2)
+                self.beam(P(mid + 0.12 * rx * math.sin(q * math.pi / 2), spring + 0.02, c), P(s1, y1, c), 0.05, 0.035, FRAME, up=P(1, 0, 0), caps=False)
+            self._cbox(along_x, a, b, spring, head, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
 
     def _skirting(self, along_x, c, s0, s1, y0, ht, mats, lm, openings, h=0.075, th=0.014):
         """Walnut skirting board along the room sides of a plastered wall (room sides are the ones with full lightmap detail)."""
@@ -102,7 +156,7 @@ class Villa:
                              rot=not along_x, skip='D' + (('N' if side else 'S') if along_x else ('W' if side else 'E')))
                 cur = max(cur, b)
 
-    def _window_trim(self, along_x, c, a, b, sill, head, ht, out):
+    def _window_trim(self, along_x, c, a, b, sill, head, ht, out, arched=False):
         """Window dressing: a stone sill with a drip nose and a slim bronze hood outside, a timber board inside."""
         T = self.trim
 
@@ -110,17 +164,17 @@ class Villa:
             return (min(c + out * p, c + out * q), max(c + out * p, c + out * q))
         self._bx(T, along_x, a, b, sill, sill + 0.02, *across(0.045, ht), 'travertine', skip='D')
         self._bx(T, along_x, a - 0.07, b + 0.07, sill - 0.045, sill + 0.02, *across(ht - 0.005, ht + 0.06), 'travertine')
-        for (p, q, ya, yb) in ((a - 0.04, a, sill + 0.02, head), (b, b + 0.04, sill + 0.02, head), (a - 0.04, b + 0.04, head, head + 0.04)):
+        for (p, q, ya, yb) in () if arched else ((a - 0.04, a, sill + 0.02, head), (b, b + 0.04, sill + 0.02, head), (a - 0.04, b + 0.04, head, head + 0.04)):
             self._bx(T, along_x, p, q, ya, yb, *across(ht - 0.005, ht + 0.05), FRAME)
         self._bx(T, along_x, a - 0.05, b + 0.05, sill - 0.022, sill + 0.012, *across(-ht + 0.005, -ht - 0.035), 'oak')
         self._bx(T, along_x, a, b, sill, sill + 0.012, *across(-0.045, -ht), 'oak', skip='D')
 
-    def _arch(self, op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod, n=9):
-        """Rounds off an opening: `arch=<rise>` curves its head, `round=True` makes the whole opening a circle (or an ellipse).
+    def _vault(self, op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod, n=9):
+        """Rounds off an opening: `vault=<rise>` curves its head, `round=True` makes the whole opening a circle (or an ellipse).
         The corners are filled with wall, a slim frame follows the curve and dressed stones go round it outside."""
         m, hw = (a + b) / 2, (b - a) / 2
         full = bool(op.get('round'))
-        rise = (head - sill) / 2 if full else float(op['arch'])
+        rise = (head - sill) / 2 if full else float(op['vault'])
 
         def at(s, y, d):
             return (s, y, d) if along_x else (d, y, s)
@@ -410,13 +464,190 @@ class Villa:
         self._bx(self.trim, along_x, a - 0.02, b + 0.02, y + h - 0.03, y + h + 0.015, c - 0.035, c + 0.035, rail, rot=not along_x)
         self._cbox(along_x, a, b, y, y + h, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
 
+    def iron(self, x0, z0, x1, z1, y, h=1.02, piers=(), pier=0.34, pier_mat='limewash', bars=0.125):
+        """Wrought-iron railing along an axis-aligned line: square bars, a ring frieze below the handrail, masonry piers
+        with a stone cap at the given positions along the line."""
+        along_x = abs(z1 - z0) < 1e-6
+        a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+        c = z0 if along_x else x0
+        T, I = self.trim, 'black_metal'
+
+        def P(s, yy, d):
+            return (s, yy, d) if along_x else (d, yy, s)
+        cuts = [a] + [q for p in sorted(piers) for q in (p - pier / 2, p + pier / 2)] + [b]
+        for p in piers:
+            pa, pb = max(a - pier / 2, p - pier / 2), min(b + pier / 2, p + pier / 2)
+            self._bx(T, along_x, pa, pb, y, y + h + 0.06, c - pier / 2, c + pier / 2, pier_mat, skip='D')
+            self._bx(T, along_x, pa - 0.03, pb + 0.03, y + h + 0.06, y + h + 0.12, c - pier / 2 - 0.03, c + pier / 2 + 0.03, 'travertine')
+            self._cbox(along_x, pa, pb, y, y + h + 0.12, c - pier / 2, c + pier / 2, cam=False)
+        for s0, s1 in zip(cuts[::2], cuts[1::2]):
+            if s1 - s0 < 0.05:
+                continue
+            for (ya, yb, w) in ((h - 0.03, h + 0.012, 0.024), (h - 0.175, h - 0.155, 0.011), (0.08, 0.1, 0.011)):
+                self._bx(T, along_x, s0, s1, y + ya, y + yb, c - w, c + w, I)
+            n = max(1, round((s1 - s0) / bars))
+            for k in range(n + 1):
+                m = min(max(s0 + (s1 - s0) * k / n, s0 + 0.008), s1 - 0.008)
+                self._bx(T, along_x, m - 0.007, m + 0.007, y if k % 8 == 0 else y + 0.1, y + (h - 0.03 if k % 2 == 0 else h - 0.175), c - 0.007, c + 0.007, I)
+            for k in range(0, n - 1, 2):                         # rings between the two upper rails
+                m, r = s0 + (s1 - s0) * (k + 1) / n, 0.054
+                q = [(m + r * math.cos(i * math.pi / 4), y + h - 0.093 + r * math.sin(i * math.pi / 4)) for i in range(9)]
+                for (u0, w0), (u1, w1) in zip(q, q[1:]):
+                    for (d0, d1) in ((c - 0.006, c + 0.006),):
+                        k0, k1 = 0.8, 0.8
+                        i0, i1 = (m + (u0 - m) * k0, y + h - 0.093 + (w0 - y - h + 0.093) * k0), (m + (u1 - m) * k1, y + h - 0.093 + (w1 - y - h + 0.093) * k1)
+                        T.poly([P(u0, w0, d1), P(u1, w1, d1), P(*i1, d1), P(*i0, d1)], I, normal=P(0, 0, 1))
+                        T.poly([P(u0, w0, d0), P(u1, w1, d0), P(*i1, d0), P(*i0, d0)], I, normal=P(0, 0, -1))
+                        T.poly([P(u0, w0, d0), P(u1, w1, d0), P(u1, w1, d1), P(u0, w0, d1)], I, normal=P(u0 + u1 - 2 * m, w0 + w1 - 2 * (y + h - 0.093), 0))
+            self._cbox(along_x, s0, s1, y, y + h, c - MIN_COL / 2, c + MIN_COL / 2, cam=False)
+
+    def barrel_roof(self, x0, z0, x1, z1, y, pitch=0.42, hips='NSEW', seed=1, soffit='larch_board', lod=True):
+        """Roof of clay barrel tiles over the rectangle of its eaves, whose edge lies at height y. `hips` names the sides
+        that slope: all four make a hipped roof, a single one a lean-to that rises away from that side (its two open
+        ends are closed with a plastered gable). Every tile is modelled and shows its own cell of the texture."""
+        rnd = random.Random(seed)
+        T, CLAY = self.trim, 'clay_roof'
+        W, D = x1 - x0, z1 - z0
+        lean = len(hips) == 1
+        top = (D if hips in 'NS' else W) if lean else min(W, D) / 2
+        k = math.sqrt(1 + pitch * pitch)
+        sides = {'S': ((x0, z1), (1, 0), (0, -1), W), 'N': ((x1, z0), (-1, 0), (0, 1), W), 'E': ((x1, z1), (0, -1), (-1, 0), D), 'W': ((x0, z0), (0, 1), (1, 0), D)}
+        for name in hips:
+            (ox, oz), (ex, ez), (ix, iz), L = sides[name]
+            nrm = (-ix * pitch / k, 1 / k, -iz * pitch / k)
+
+            def P(u, r, up=0.0):
+                return (ox + ex * u + ix * r + nrm[0] * up, y + r * pitch + nrm[1] * up, oz + ez * u + iz * r + nrm[2] * up)
+
+            def reach(u):
+                return top if lean else min(top, u, L - u)
+            base = [P(0, 0), P(L, 0), P(L, top), P(0, top)] if lean else [P(0, 0), P(L, 0), P(L - top, top), P(top, top)] if L - 2 * top > 0.02 else [P(0, 0), P(L, 0), P(L / 2, top)]
+            T.poly(base, 'terracotta', normal=nrm)
+            if lod:
+                self.lod.poly([(p[0], p[1] + 0.06, p[2]) for p in base], CLAY, normal=nrm)
+            n = max(1, round(L / 0.27))
+            w = L / n
+            rows = max(1, round(top / (0.4 / k)))
+            step = top / rows
+            arc = [(-0.36, 0.012), (-0.25, 0.062), (0.0, 0.092), (0.25, 0.062), (0.36, 0.012)]
+            for i in range(n):
+                um = (i + 0.5) * w
+                R = reach(um)
+                for j in range(rows):
+                    r0, r1 = j * step - (0.05 if j == 0 else 0.0), min((j + 1) * step + 0.03, R)
+                    if r1 - r0 < 0.08:
+                        break
+                    cu, cv = rnd.randrange(8) / 8, rnd.randrange(8) / 8
+                    lift = 0.022 + rnd.uniform(0, 0.006)
+                    prof = [(-0.64, 0.004)] + arc
+                    for m, ((p, hp), (q, hq)) in enumerate(zip(prof, prof[1:])):
+                        vs = [P(um + p * w, r0, hp + lift), P(um + q * w, r0, hq + lift), P(um + q * w, r1, hq), P(um + p * w, r1, hp)]
+                        T.poly(vs, CLAY, normal=(nrm[0], nrm[1] + 0.2, nrm[2]))
+                        f = T.faces[-1]
+                        lut = {tuple(vs[0]): (m / 5, 1), tuple(vs[1]): ((m + 1) / 5, 1), tuple(vs[2]): ((m + 1) / 5, 0), tuple(vs[3]): (m / 5, 0)}
+                        f[2] = [(cu + 0.004 + lut[v][0] * 0.117, cv + 0.004 + lut[v][1] * 0.117) for v in f[0]]
+                    if j == 0:                                   # the open mouths along the eaves
+                        T.poly([P(um + p * w, r0, hp + lift) for p, hp in arc], 'terracotta', normal=(-ix, 0, -iz))
+            # eaves: fascia, rafter tails, half-round gutter
+            fx = sorted((ox, ox + ex * L)), sorted((oz, oz + ez * L))
+            o = 0.03
+            T.box(fx[0][0] - (o if ez else 0), y - 0.16, fx[1][0] - (o if ex else 0), fx[0][1] + (o if ez else 0), y + 0.005, fx[1][1] + (o if ex else 0), 'larch')
+            gx, gz = -ix * 0.075, -iz * 0.075
+            g = [(math.cos(q) * 0.065, -0.02 + math.sin(q) * 0.065) for q in (math.pi + i * math.pi / 6 for i in range(7))]
+            for (d0, h0), (d1, h1) in zip(g, g[1:]):
+                for s in (1, -1):
+                    vs = [(ox + gx - ix * d + ex * u, y + hh, oz + gz - iz * d + ez * u) for d, hh, u in ((d0, h0, 0), (d1, h1, 0), (d1, h1, L), (d0, h0, L))]
+                    T.poly(vs, 'bronze', normal=(-ix * (d0 + d1) * s, (h0 + h1 + 0.04) * s, -iz * (d0 + d1) * s))
+        self.shell.box(x0, y - 0.01, z0, x1, y, z1, soffit, 'UNSEW', lm=0.5)
+
+        def caps(p0, p1):                                      # ridge and hips: overlapping half-round caps
+            p0, p1 = np.array(p0, float), np.array(p1, float)
+            L = np.linalg.norm(p1 - p0)
+            if L < 0.1:
+                return
+            d = (p1 - p0) / L
+            s = np.cross((0, 1, 0), d)
+            s /= np.linalg.norm(s)
+            u = np.cross(d, s)
+            m = max(1, round(L / 0.4))
+            ring = [(math.cos(q) * 0.13, math.sin(q) * 0.13 - 0.02) for q in (i * math.pi / 6 for i in range(7))]
+            for i in range(m):
+                a, b = p0 + d * (L * i / m), p0 + d * (L * (i + 1) / m + 0.03)
+                cu, cv = rnd.randrange(8) / 8, rnd.randrange(8) / 8
+                for q, ((sa, ha), (sb, hb)) in enumerate(zip(ring, ring[1:])):
+                    lo, hi = 1.12, 0.96
+                    vs = [a + s * sa * lo + u * ha * lo, a + s * sb * lo + u * hb * lo, b + s * sb * hi + u * hb * hi, b + s * sa * hi + u * ha * hi]
+                    T.poly(vs, CLAY, normal=s * (sa + sb) + u * (ha + hb + 0.05))
+                    f = T.faces[-1]
+                    lut = {tuple(float(c) for c in v): (cu + 0.004 + (q + (t in (1, 2))) / 6 * 0.117, cv + 0.004 + (0 if t > 1 else 1) * 0.117) for t, v in enumerate(vs)}
+                    f[2] = [lut[v] for v in f[0]]
+                T.poly([a + s * sa * 1.12 + u * ha * 1.12 for sa, ha in ring], 'terracotta', normal=-d)
+        yt = y + top * pitch + 0.05
+        if not lean:
+            if W >= D:
+                ra, rb = (x0 + top, yt, (z0 + z1) / 2), (x1 - top, yt, (z0 + z1) / 2)
+                ends = ((x0, z0, ra), (x0, z1, ra), (x1, z0, rb), (x1, z1, rb))
+            else:
+                ra, rb = ((x0 + x1) / 2, yt, z0 + top), ((x0 + x1) / 2, yt, z1 - top)
+                ends = ((x0, z0, ra), (x1, z0, ra), (x0, z1, rb), (x1, z1, rb))
+            for (cx, cz, r) in ends:
+                caps((cx, y + 0.05, cz), r)
+            caps(ra, rb)
+        else:
+            (ox, oz), (ex, ez), (ix, iz), L = sides[hips]
+            for u, sg in ((0.0, -1), (L, 1)):
+                p = [(ox + ex * u, y, oz + ez * u), (ox + ex * u + ix * top, y, oz + ez * u + iz * top), (ox + ex * u + ix * top, y + top * pitch, oz + ez * u + iz * top)]
+                T.poly(p, 'limewash', normal=(ex * sg, 0, ez * sg))
+                self.lod.poly(p, 'limewash', normal=(ex * sg, 0, ez * sg))
+                caps((ox + ex * u, y + 0.04, oz + ez * u), (ox + ex * u + ix * top, y + top * pitch + 0.04, oz + ez * u + iz * top))
+        # collision: stacked boxes that follow the slope
+        q = 0.0
+        while q < top - 0.05:
+            m = min(q + 0.5, top)
+            a = [x0, z0, x1, z1]
+            for name in hips:
+                i = {'W': 0, 'N': 1, 'E': 2, 'S': 3}[name]
+                a[i] += q if i < 2 else -q
+            self.col.box(a[0], y + max(0.0, q - 0.5) * pitch, a[1], a[2], y + (q + 0.25) * pitch + 0.05, a[3])
+            q = m
+
+    def beam(self, p0, p1, w, h, mat, up=(0, 1, 0), geo=None, caps=True):
+        """Straight timber or steel member between two points anywhere in space: w across, h deep (measured towards `up`)."""
+        p0, p1 = np.array(p0, float), np.array(p1, float)
+        d = p1 - p0
+        d /= np.linalg.norm(d)
+        s = np.cross(np.array(up, float), d)
+        if np.linalg.norm(s) < 1e-3:
+            s = np.cross((1.0, 0, 0), d)
+        s /= np.linalg.norm(s)
+        u = np.cross(d, s)
+        geo = geo or self.trim
+        r = [s * w / 2 + u * h / 2, -s * w / 2 + u * h / 2, -s * w / 2 - u * h / 2, s * w / 2 - u * h / 2]
+        # the grain follows the member: texture coordinates are set along its length, not by the world axes
+        for k in range(4):
+            a, b = r[k], r[(k + 1) % 4]
+            n = (a + b) / np.linalg.norm(a + b)
+            geo.poly([p0 + a, p0 + b, p1 + b, p1 + a], mat, normal=tuple(n))
+            f = geo.faces[-1]
+            t = MATS[mat].get('tile', 1.0)
+            uv = []
+            for v in f[0]:
+                q = np.array(v) - p0
+                along, across = float(q @ d), float(q @ s + q @ u)
+                uv.append((across / t, along / t) if MATS[mat].get('upright', True) else (along / t, across / t))
+            f[2] = uv
+        if caps:
+            geo.poly([p0 + q for q in r], mat, normal=tuple(-d))
+            geo.poly([p1 + q for q in r], mat, normal=tuple(d))
+
     def column(self, x, z, y0, y1, w=0.3, mat='plaster', lod=False):
         self.block(x - w / 2, y0, z - w / 2, x + w / 2, y1, z + w / 2, mat, skip='UD', lm=0.6, lod=lod)
 
     # ------------------------------------------------------------ stairs
-    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal'):
+    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal', riser=None):
         """Straight floating flight. It climbs from run0 (bottom) to run1 (top) along `axis`; lat0..lat1 is its width.
-        `open_sides` lists the sides ('-' / '+' of the lateral axis) that get a glass balustrade; the others meet a wall."""
+        `open_sides` lists the sides ('-' / '+' of the lateral axis) that get a glass balustrade; the others meet a wall.
+        With `riser` (a material) the flight is masonry instead: tiled risers, plastered underside, iron railings."""
         sgn = 1 if run1 > run0 else -1
         L = abs(run1 - run0)
         r = (y1 - y0) / n
@@ -437,8 +668,30 @@ class Villa:
             rb = run0 + sgn * (k * g)
             yt = y0 + k * r
             bx(self.trim, lat0 + 0.02, lat1 - 0.02, yt - th, yt, ra, rb, tread, rot=(axis == 'z'))
+        if riser:
+            slope, deep = r / g, 0.2                             # the underside runs `deep` metres below the inner corners
+
+            def under(q):
+                return max(y0, y0 + q * slope - deep)
+            for k in range(1, n + 1):
+                yt, qa = y0 + k * r, (k - 1) * g
+                top = yt - (th if k < n else 0.3)
+                bx(self.trim, lat0 + 0.02, lat1 - 0.02, yt - r, yt - th if k < n else yt - 0.005, *sorted((run0 + sgn * qa, run0 + sgn * (qa + 0.02))), riser)
+                if k == n:
+                    break
+                qb = qa + g
+                for lat, nx in ((lat0 + 0.02, -1), (lat1 - 0.02, 1)):
+                    q0 = min(max(qa, deep / slope), qb)
+                    vs = [P(lat, top, run0 + sgn * qa), P(lat, top, run0 + sgn * qb), P(lat, under(qb), run0 + sgn * qb)]
+                    if qa < q0 < qb:
+                        vs.append(P(lat, y0, run0 + sgn * q0))
+                    vs.append(P(lat, under(qa), run0 + sgn * qa))
+                    self.trim.poly(vs, 'plaster', normal=P(nx, 0, 0))
+            q0 = deep / slope
+            self.shell.poly([P(lat0 + 0.02, y0, run0 + sgn * q0), P(lat1 - 0.02, y0, run0 + sgn * q0), P(lat1 - 0.02, under(L), run0 + sgn * L), P(lat0 + 0.02, under(L), run0 + sgn * L)],
+                            'plaster', lm=0.7, normal=(0, -1, 0))
         # two slim steel stringers under the treads
-        for lc in (lat0 + (lat1 - lat0) * 0.25, lat0 + (lat1 - lat0) * 0.75):
+        for lc in () if riser else (lat0 + (lat1 - lat0) * 0.25, lat0 + (lat1 - lat0) * 0.75):
             la, lb = lc - 0.04, lc + 0.04
             pts = [(-g * 0.2, y0), (L - g * 0.4, y1 - r - th), (L, y1 - r - th), (L, y1 - r - th - 0.22), (g * 0.5, y0)]
             # side faces
@@ -467,7 +720,15 @@ class Villa:
             s = r / g
             q0, q1 = -0.05, L
             ya, yb = y0 + r + q0 * s, y0 + r + q1 * s
-            self.glass.poly([P(lat, ya + 0.02, run0 + sgn * q0), P(lat, yb + 0.02, run0 + sgn * q1), P(lat, yb + rail_h, run0 + sgn * q1), P(lat, ya + rail_h, run0 + sgn * q0)], 'glass')
+            if riser:
+                for k in range(1, n):
+                    for f in (0.25, 0.75):
+                        q = (k - 1 + f) * g
+                        bx(self.trim, lat - 0.009, lat + 0.009, y0 + k * r - 0.01, y0 + r + q * s + rail_h, run0 + sgn * q - 0.009, run0 + sgn * q + 0.009, 'black_metal')
+                for (qe, ye) in ((0.02, y0), (L - 0.06, y1 - r)):         # newels
+                    bx(self.trim, lat - 0.028, lat + 0.028, ye, ye + r + rail_h + 0.12, run0 + sgn * qe - 0.028, run0 + sgn * qe + 0.028, 'black_metal')
+            else:
+                self.glass.poly([P(lat, ya + 0.02, run0 + sgn * q0), P(lat, yb + 0.02, run0 + sgn * q1), P(lat, yb + rail_h, run0 + sgn * q1), P(lat, ya + rail_h, run0 + sgn * q0)], 'glass')
             hw = 0.03
             self.trim.poly([P(lat - hw, ya + rail_h + 0.03, run0 + sgn * q0), P(lat + hw, ya + rail_h + 0.03, run0 + sgn * q0),
                             P(lat + hw, yb + rail_h + 0.03, run0 + sgn * q1), P(lat - hw, yb + rail_h + 0.03, run0 + sgn * q1)], 'teak', normal=(0, 1, 0))
