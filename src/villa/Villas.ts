@@ -1,3 +1,4 @@
+import type { Hold } from '../player/Touch';
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import type { World } from '../world/World';
@@ -7,7 +8,7 @@ import { stationById } from '../game/tv/stations';
 import { Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
-export interface VillaOffer { text: string; act: () => void; hint?: string }
+export interface VillaOffer { text: string; act: () => void; hint?: string; at?: Hold | null; knob?: boolean }
 interface PlayerLike {
   pos: THREE.Vector3; yaw: number;
   startPose(anim: string, o?: { x?: number; z?: number; y?: number; yaw?: number; duration?: number; align?: number }): void;
@@ -57,6 +58,8 @@ export class Villas {
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
   onTv: (v: Villa, sc: Screen) => void = () => {};
 
+  /** While the loading screen is up only the nearest house is loaded (see `warm`); the others wait until play starts. */
+  hold = false;
   private started: Promise<void>;
 
   constructor(private world: World | null, private tex: VillaTextures, private renderer: THREE.WebGLRenderer | null, private sites: VillaSite[] = VILLAS) {
@@ -131,6 +134,7 @@ export class Villas {
   update(dt: number, player: THREE.Vector3, hour: number, time = 0, camera?: THREE.Vector3, loose = true): void {
     let near = false, lamp = 0;
     for (const v of this.villas) {
+      v.hold = this.hold;
       v.update(dt, player, hour, time, loose);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
       if (v.ready && d < 300) near = true;
@@ -243,7 +247,7 @@ export class Villas {
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);
         if (dist < 1.1) {
           const on = v.light.uniforms.uLampOn.value > 0.3;
-          consider(dist + 0.15, { text: on ? '关灯' : '开灯', act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
+          consider(dist + 0.15, { text: on ? '关灯' : '开灯', at: v.group.localToWorld(new THREE.Vector3(s.p[0], s.p[1], s.p[2])), act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
       for (const sc of inside ? v.screens : []) {          // the remote works in the set's own room, sitting or standing
@@ -284,7 +288,7 @@ export class Villas {
     const text = !sc.on ? '打开电视' : sc.film ? '换台或关电视' : '继续看或换台';
     // the films are CC BY, which asks for the credit where they are shown
     const hint = !sc.on || !st ? undefined : sc.film ? `正在播放：${st.credit}` : `${st.name} · 直播，按 E 坐近了接着看`;
-    return { text, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
+    return { text, at: null, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
   private doorOffer(v: Villa, d: Door, player: PlayerLike): VillaOffer {
@@ -292,7 +296,7 @@ export class Villas {
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);
     const text = d.open ? (slide ? `拉上${d.data.label}` : `关上${d.data.label}`) : (slide ? `推开${d.data.label}` : `打开${d.data.label}`);
-    return { text, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
+    return { text, at: d.leaf && d.leaf.handle(player.pos, v.group.position.y + d.data.y + 1.03, slide), knob: true, act: () => { v.toggleDoor(d, player.pos); for (const o of twins) if (o.open !== d.open) v.toggleDoor(o, player.pos); this.onSound(slide ? 'slide' : d.open ? 'door' : 'shut'); } };
   }
 
   private seatOffer(player: PlayerLike, v: Villa, s: SeatData, rot: number, fy: number): VillaOffer {

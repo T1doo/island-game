@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from './globals';
 import { pass } from './passes';
+import { settled } from './prewarm';
 import { whenRestored } from './lost';
 
 /** Edge of the square around the player that is looked at from above, in metres and in pixels. */
@@ -87,8 +88,11 @@ export class Roofs {
     this.go();
   }
 
-  /** The whole picture at once, for the warm-up. */
-  draw(p: THREE.Vector3): void { this.begin(p); while (this.next) this.go(); }
+  /** The whole picture, for the warm-up. */
+  async draw(p: THREE.Vector3): Promise<void> {
+    this.begin(p);
+    for (let i = 1; this.next; i++) { this.go(); if (i % 10 === 0) await settled(this.renderer); }
+  }
 
   private begin(p: THREE.Vector3): void {
     const m = SPAN / PIXELS, x = Math.round(p.x / m) * m, z = Math.round(p.z / m) * m;

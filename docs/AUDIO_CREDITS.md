@@ -169,6 +169,14 @@
 | sfx/shot | toy_cannon_shot.wav | ReadeOnly | [Freesound #186950](https://freesound.org/people/ReadeOnly/sounds/186950/) | CC0 |
 | sfx/horn | JM_TRANSPORT_EXT_Horn 01a - Car_Short_Mini Countryman.wav | Julien_Matthey | [Freesound #436589](https://freesound.org/people/Julien_Matthey/sounds/436589/) | CC0 |
 | sfx/ignition | engine_start.wav | RichieMcMullen | [Freesound #386800](https://freesound.org/people/RichieMcMullen/sounds/386800/) | CC0 |
+| sfx/temple_bell | Montbell (Bonshō) von Japan | Vurca | [Freesound #397352](https://freesound.org/people/Vurca/sounds/397352/) | CC0 |
+| sfx/temple_bell | sorana bells_uno_casa.wav | dADDoiT | [Freesound #57070](https://freesound.org/people/dADDoiT/sounds/57070/) | CC0 |
+| sfx/ship_bell | Ship Bell Single Ring | Sojan | [Freesound #353233](https://freesound.org/people/Sojan/sounds/353233/) | CC0 |
+| sfx/windbell | Soleri Windbell | stomachache | [Freesound #181974](https://freesound.org/people/stomachache/sounds/181974/) | CC0 |
+| sfx/chime_tube | CHIMES - 4 | SamuelGremaud | [Freesound #517661](https://freesound.org/people/SamuelGremaud/sounds/517661/) | CC0 |
+| sfx/gong | Gong.wav | DiArchangeli | [Freesound #127265](https://freesound.org/people/DiArchangeli/sounds/127265/) | CC0 |
+| sfx/foghorn | foghorn.wav | tec_studio | [Freesound #99630](https://freesound.org/people/tec_studio/sounds/99630/) | CC0 |
+| sfx/arrow_hit | arrow hitting target.wav | dleigh | [Freesound #321129](https://freesound.org/people/dleigh/sounds/321129/) | CC0 |
 | sfx/bag | Open Bag Sound | Rickplayer | [Freesound #531499](https://freesound.org/people/Rickplayer/sounds/531499/) | CC0 |
 | sfx/bag | Item Equip | mrickey13 | [Freesound #518850](https://freesound.org/people/mrickey13/sounds/518850/) | CC0 |
 | sfx/thunder | 200817 Thunder, pretty close crack 4pm.flac | TRP | [Freesound #567945](https://freesound.org/people/TRP/sounds/567945/) | CC0 |

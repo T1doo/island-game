@@ -70,6 +70,8 @@ FS = {
     # weather: rain in the open, on the leaves of a forest, on a roof heard from inside, the drip afterwards; thunder near and far
     'rain_open': 812615, 'rain_wood': 615747, 'rain_shed': 752031, 'rain_after': 836411,
     'th_a': 567945, 'th_b': 840628, 'th_c': 717907, 'th_d': 238743, 'th_e': 319568, 'th_f': 717845,
+    # bells and other things that ring
+    'bonsho': 397352, 'church_bell': 57070, 'ship_bell': 353233, 'windbell': 181974, 'chime_tube': 517661, 'gong': 127265, 'foghorn': 99630, 'arrow_hit': 321129,
 }
 FANTOZZI = 'https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z'
 FANTOZZI_PAGE = 'https://opengameart.org/content/fantozzis-footsteps-grasssand-stone'
@@ -181,6 +183,16 @@ SHOTS = {
     'shot':       dict(cuts=[('harpoon', 0.09, 0.3), ('toyc', 0.02, 0.4)], hp=80, peak=-4, fade=0.15),
     'horn':       dict(cuts=[('horn', 0.0, 0.85)], hp=150, peak=-6, fade=0.12),
     'ignition':   dict(cuts=[('ignition', 0.0, 1.7)], hp=60, peak=-6, fade=0.8),
+    # the big bell: a Japanese temple bell struck by its log, a little higher and with the deep end eased so its long ring
+    # also carries on small speakers, and the bright stroke of a bronze bell on top so it does not sound like wood
+    'temple_bell': dict(mix=[('bonsho', 0.28, 14.0, 1.15, 0, [(100, -8), (200, -3), (300, 4), (600, 8), (1200, 9), (3000, 5), (8000, 0)], 5.0),
+                             ('church_bell', 1.05, 5.0, 1.0, -6, [(200, -6), (400, 0)], 4.0)], sustain=(2.6, 5), peak=-2, hp=60),
+    'ship_bell':  dict(mix=[('ship_bell', 0.1, 4.1, 1.0, 0, [(300, 0), (400, 6), (1000, 3), (5000, 2)], 1.0)], sustain=(3, 3), peak=-2, hp=150),
+    'windbell':   dict(cuts=[('windbell', 0.78, 2.9)], hp=300, peak=-3, fade=0.8),
+    'chime_tube': dict(cuts=[('chime_tube', 0.16, 4.0)], hp=300, peak=-3, fade=1.2),
+    'gong':       dict(mix=[('gong', 0.0, 7.0, 1.08, 0, [(90, -7), (200, -2), (400, 2), (1000, 6), (2500, 5), (6000, 5)], 2.0)], peak=-2, hp=60),
+    'foghorn':    dict(cuts=[('foghorn', 0.03, 1.9), ('foghorn', 0.03, 7.2)], hp=60, peak=-3, fade=0.6),
+    'arrow_hit':  dict(cuts=[('arrow_hit', 0.21, 0.8)], hp=70, peak=-4, fade=0.4),
     'bag':        dict(cuts=[('bag_a', 0.0, 0.6), ('equip', 0.0, 0.65)], hp=120, peak=-8, fade=0.15, fade_in=0.01),
     'thunder':    dict(cuts=[('th_a', 0.9, 11.0), ('th_b', 0.0, 9.0), ('th_c', 0.0, 13.0)], hp=30, peak=-2, fade=3.0, fade_in=0.01),
     'rumble':     dict(cuts=[('th_d', 9.6, 7.0), ('th_e', 7.0, 8.0), ('th_f', 45.4, 9.0), ('th_f', 77.0, 11.0)], hp=30, peak=-3, fade=3.0, fade_in=0.25),
@@ -333,13 +345,32 @@ def fades(a, fade_in, fade_out):
     return a
 
 
+def blend(layers, hp, sustain=(0, 0)):
+    """One sound out of several recordings: (source, start, length, speed, gain dB, [(Hz, dB)…] tone curve, fade-out s).
+    `sustain`: (dB a second, for how many seconds) the ring is held up against its own decay."""
+    out = np.zeros((0, 1))
+    for src, start, length, rate, gain, tone, fade in layers:
+        a = decode(freesound(src)[0], 1, start, length, hp)[:, 0]
+        a = np.interp(np.arange(0, len(a) - 1, rate), np.arange(len(a)), a)
+        f = np.fft.rfftfreq(len(a), 1 / SR)
+        curve = np.interp(np.log(np.maximum(f, 1)), np.log([h for h, _ in tone]), [g for _, g in tone])
+        a = np.fft.irfft(np.fft.rfft(a) * 10 ** (curve / 20), len(a))[:, None]
+        a = fades(a / np.abs(a).max() * db(gain), 0.003, fade)
+        if len(a) > len(out):
+            out = np.concatenate([out, np.zeros((len(a) - len(out), 1))])
+        out[:len(a)] += a
+    return out * db(sustain[0] * np.minimum(np.arange(len(out)) / SR, sustain[1]))[:, None]
+
+
 def build_shots(names=None):
     table = {}
     fz = {} if names else fantozzi()
     groups = {k: v for k, v in SHOTS.items() if not names or k in names}
     files = []
     for name, g in groups.items():
-        for i, cut in enumerate(g['cuts']):
+        if 'mix' in g:
+            files.append((name, 0, level(blend(g['mix'], g['hp'], g.get('sustain', (0, 0))), None, g['peak'])))
+        for i, cut in enumerate(g.get('cuts', ())):
             src, start, length = (g['src'],) + cut if len(cut) == 2 else cut
             path, _ = freesound(src)
             a = decode(path, 1, start, length, g.get('hp'))
@@ -422,7 +453,9 @@ def write_tables(loops, shots, music):
     for name, spec in LOOPS.items():
         used.setdefault(spec[0], []).append(f'amb/{name}')
     for name, g in SHOTS.items():
-        for cut in g['cuts']:
+        for layer in g.get('mix', ()):
+            used.setdefault(layer[0], []).append(f'sfx/{name}')
+        for cut in g.get('cuts', ()):
             used.setdefault(g['src'] if len(cut) == 2 else cut[0], []).append(f'sfx/{name}')
     md = ['# 音频素材来源', '', '音效和环境音都来自 CC0（公共领域）素材，音乐是署名许可（CC BY 4.0）的曲子，由 `tools/audio/build_audio.py` 下载、剪辑、做成无缝循环并统一响度。', '',
           '## 音效与环境音', '', '| 用在 | 原素材 | 作者 | 来源 | 许可 |', '| --- | --- | --- | --- | --- |']

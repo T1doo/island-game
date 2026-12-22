@@ -9,6 +9,8 @@ export interface BatchItem {
   tint?: THREE.Color;
   /** not drawn beyond this many metres (from its surface) */
   far: number;
+  /** not drawn closer than this: a plainer model for the distance */
+  near?: number;
   /** throws no shadow beyond this many metres */
   shade: number;
 }
@@ -26,6 +28,7 @@ export class StaticBatch extends THREE.BatchedMesh {
   shadowOnly = false;
   private readonly spheres: Float32Array;     // x, y, z, r of each item
   private readonly fars: Float32Array;
+  private readonly nears: Float32Array;
   private readonly shades: Float32Array;
   /** what the view and the shadow map want to see, and what is switched on at the moment */
   private readonly inView: Uint8Array;
@@ -43,14 +46,14 @@ export class StaticBatch extends THREE.BatchedMesh {
       ids.set(g, this.addGeometry(packed(g, keep)));
     }
     const n = items.length, s = new THREE.Sphere();
-    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1); this.inView = new Uint8Array(n).fill(1); this.inShadow = new Uint8Array(n).fill(1);
+    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.nears = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1); this.inView = new Uint8Array(n).fill(1); this.inShadow = new Uint8Array(n).fill(1);
     items.forEach((it, i) => {
       this.addInstance(ids.get(it.geometry)!);
       this.setMatrixAt(i, it.matrix);
       if (tinted) this.setColorAt(i, it.tint ?? _white);
       s.copy(it.geometry.boundingSphere!).applyMatrix4(it.matrix);
       this.spheres.set([s.center.x, s.center.y, s.center.z, s.radius], i * 4);
-      this.fars[i] = it.far; this.shades[i] = it.shade;
+      this.fars[i] = it.far; this.nears[i] = it.near ?? -Infinity; this.shades[i] = it.shade;
     });
     this.computeBoundingSphere();
     this.matrixAutoUpdate = false;
@@ -74,7 +77,7 @@ export class StaticBatch extends THREE.BatchedMesh {
     let any = false;
     for (let i = 0, o = 0; i < to.length; i++, o += 4) {
       const c = _s.center.set(S[o], S[o + 1], S[o + 2]), r = (_s.radius = S[o + 3]), d = c.distanceTo(cam) - r;
-      const see = d < this.fars[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
+      const see = d < this.fars[i] * k && d >= this.nears[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
       if (see) any = true;
       to[i] = see ? 1 : 0;
     }

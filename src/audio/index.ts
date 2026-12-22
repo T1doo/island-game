@@ -47,8 +47,8 @@ export class AudioSystem {
 
   // ---- hooks for the rest of the game
   play(name: ShotName, opts?: PlayOpts): void { this.engine.play(name, opts); }
-  /** `ref`: full volume within this many metres; `max`: silent beyond; `rate`: playback speed (pitch); `variant`: which take, from 0 */
-  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60, rate = 1, variant?: number): void { this.scape.playAt(name, x, y, z, volume, ref, max, rate, variant); }
+  /** `ref`: full volume within this many metres; `max`: silent beyond; `rate`: playback speed (pitch); `variant`: which take, from 0; `tuned`: keep the pitch exact */
+  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60, rate = 1, variant?: number, tuned = false): void { this.scape.playAt(name, x, y, z, volume, ref, max, rate, variant, tuned); }
   playFootstep(surface: Surface, volume = 1): void { this.scape.footstep(surface, volume); }
   surfaceAt(pos: THREE.Vector3, time: number): Surface { return this.scape.surfaceAt(pos.x, pos.z, pos.y, time); }
   addEmitter(loop: LoopName, x: number, y: number, z: number, opts?: EmitterOpts): Emitter { return this.scape.addEmitter(loop, x, y, z, opts); }

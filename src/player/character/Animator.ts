@@ -65,6 +65,9 @@ const STATES: Record<string, StateDef> = {
   keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
+/** Everything a body can be asked to do besides walking (tools/firstperson/poses.session.mjs goes through all of them). */
+export const ANIMS = Object.keys(STATES);
+
 /** getting into and out of a pose from standing: the clip played in between */
 const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
@@ -143,6 +146,8 @@ export class Animator {
   get gait(): number { return this.gaitPhase; }
   /** Where the climbing cycle is, 0..1: one reach of the hands at 0 and one at 0.5. */
   get climbCycle(): number { return this.climbPhase; }
+  /** On a ladder the cycle is where the climber is on it, not how long they have climbed (see `Grasp.ladder`). */
+  climbAt: number | null = null;
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
   /** Seconds since the current state began. */
@@ -294,7 +299,7 @@ export class Animator {
       lift = st.lift ?? 0;
       const a = this.action(clip);
       if (a) {
-        if (st.phase) { this.climbPhase = (((this.climbPhase + (dt * speed) / st.phase) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
+        if (st.phase) { this.climbPhase = ((((this.climbAt ?? this.climbPhase + (dt * speed) / st.phase)) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
         else a.timeScale = st.rate ? st.rate(speed) : 1;
       }
     }

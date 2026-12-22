@@ -18,7 +18,7 @@ import numpy as np, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); MODELS = os.environ.get('MODELS', '/tmp/voices'); WORK = os.environ.get('WORK', '/tmp/voices/work')
 OUT = os.environ.get('OUT', os.path.join(HERE, '../../public/audio/voice'))
 CAST = json.load(open(os.path.join(HERE, 'cast.json')))
-KBPS, RATE = 40, 24000
+KBPS, RATE = 56, 32000
 
 
 def fetch(repo, name):
@@ -133,6 +133,7 @@ def mp3(x, sr, path):
 def speak(who, part=(1, 1), takes=4, minutes=1e9):
     lines = json.load(open(f'{HERE}/lines.json')); tones = json.load(open(f'{HERE}/styles.json')); began = time.time()
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}
+    who = [w for w in who if os.path.exists(f'{HERE}/refs/{w}.flac')]
     todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {})]
     # everybody's lines dealt out like cards, long and short alike
     todo = sorted(todo, key=lambda j: (len(j[2]), j[0], j[1]))[part[0] - 1::part[1]]
@@ -166,6 +167,7 @@ def join(parts):
     for p in parts:
         for w, mine in json.load(open(f'{p}/index.json')).items():
             for k, sec in mine.items():
+                if not os.path.exists(f'{p}/{w}/{k}.mp3'): continue      # was recorded before
                 os.makedirs(f'{OUT}/{w}', exist_ok=True); shutil.copy(f'{p}/{w}/{k}.mp3', f'{OUT}/{w}/{k}.mp3'); index.setdefault(w, {})[k] = sec
         if os.path.exists(f'{p}/doubts.json'): doubts += json.load(open(f'{p}/doubts.json'))
     # what nobody says any more goes
