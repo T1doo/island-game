@@ -496,10 +496,10 @@ def fire_wood(k, w=1.7, h=1.05, seed=1):
             else:
                 p = [(x + ww * 0.1, y), (x + ww * 0.9, y + hh * 0.03), (x + ww, y + hh * 0.45), (x + ww * 0.8, y + hh * 0.95), (x + ww * 0.25, y + hh * 0.97), (x, y + hh * 0.5)]
             m = len(p)
-            k.strip([[(q[0], q[1], z1) for q in p + p[:1]], [(q[0], q[1], z0) for q in p + p[:1]]], 'larch', flat=True)
+            k.strip([[(q[0], q[1], z0) for q in p + p[:1]], [(q[0], q[1], z1) for q in p + p[:1]]], 'larch', flat=True)
             up = (p[5], p[4], p[3]) if m > 5 else (p[4], p[3], p[2])             # the fresh cut
             low = (p[0], p[1], p[2]) if m > 5 else (p[0], ((p[0][0] + p[1][0]) / 2, p[0][1]), p[1])
-            for z, (a1, a2) in ((z1, (up, low)), (z0, (low, up))):
+            for z, (a1, a2) in ((z1, (low, up)), (z0, (up, low))):
                 k.strip([[(q[0], q[1], z) for q in a1], [(q[0], q[1], z) for q in a2]], 'maple', flat=True)
             x += ww + 0.004
         y += hh
@@ -514,10 +514,10 @@ variant('fire_wood_low', 'fire_wood', w=1.3, h=0.55, seed=4)
 
 @item('kiln_door')
 def kiln_door(k):
-    """Bricks that close a door of the kiln while it burns (0.88 wide, 1.72 high), a spy hole in the middle."""
+    """Bricks that close a door of the kiln while it burns (0.88 wide, 1.96 high), a spy hole in the middle."""
     n, w = 17, 0.88
     for j in range(n):
-        y0, y1 = j * 1.72 / n, (j + 1) * 1.72 / n - 0.008
+        y0, y1 = j * 1.96 / n, (j + 1) * 1.96 / n - 0.008
         cuts = [0, 0.22, 0.44, 0.66, 0.88] if j % 2 == 0 else [0, 0.11, 0.33, 0.55, 0.77, 0.88]
         for a, b in zip(cuts, cuts[1:]):
             if j == 11 and a <= 0.44 <= b:
@@ -525,7 +525,7 @@ def kiln_door(k):
                 if b - a < 0.02:
                     continue
             k.box(-w / 2 + a + 0.004, y0, -0.06, -w / 2 + b - 0.004, y1, 0.05 + 0.006 * ((j * 7 + int(a * 10)) % 3), 'old_brick' if (j + int(a * 9)) % 3 else 'soot_brick')
-    k.box(-w / 2, 0, -0.07, w / 2, 1.72, -0.02, 'soil')
+    k.box(-w / 2, 0, -0.07, w / 2, 1.96, -0.02, 'soil')
 
 
 @item('kiln_log')

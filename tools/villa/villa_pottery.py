@@ -424,7 +424,7 @@ def kiln(v):
         m = max(1, round((a - b) / 2.4))
         xs += [a + (b - a) * j / m for j in range(m)]
     xs.append(K1)
-    head = 1.72
+    head = 1.96
     for prof, side, mat, lm in ((inner, -1, SOOT, 0.9), (outer, 1, OLD, 0.9)):
         s = [0.0]
         for p, q in zip(prof, prof[1:]):
@@ -459,8 +459,8 @@ def kiln(v):
         v.trim.box(d - dw - 0.38, g + head + 0.36, KZ + 0.95, d + dw + 0.38, g + head + 0.43, z1 + 0.05, STONE)
         v.trim.box(d - dw - 0.02, g - 0.3, KZ + KW - 0.05, d + dw + 0.02, g + 0.02, z1 + 0.02, STONE)
         for s in (-1, 1):
-            v.col.box(d + s * (dw + 0.16) - 0.16, g - 0.4, KZ + KW - 0.2, d + s * (dw + 0.16) + 0.16, g + 2.1, z1, True)
-        v.col.box(d - dw, g + head, KZ + 0.6, d + dw, g + 2.1, z1, True)
+            v.col.box(d + s * (dw + 0.16) - 0.16, g - 0.4, KZ + KW - 0.2, d + s * (dw + 0.16) + 0.16, g + 2.4, z1, True)
+        v.col.box(d - dw, g + head, KZ + 0.6, d + dw, g + 2.4, z1, True)
     # what stops a body: walls in short lengths that climb with it
     m = 25
     L = (K1 - K0) / m
@@ -473,8 +473,9 @@ def kiln(v):
         for (s0, s1) in spans:
             v.col.box(s0, y - 0.6, KZ + KW, s1, y + 1.5, KZ + KW + KT)
         v.col.box(min(a, b), y - 0.6, KZ - KW - KT, max(a, b), y + 1.5, KZ - KW)
-        for (z0, z1, h0, h1) in ((0.86, 1.3, 1.5, 2.0), (0.5, 0.95, 1.95, 2.4), (-0.5, 0.5, 2.16, 2.62), (-0.95, -0.5, 1.95, 2.4), (-1.3, -0.86, 1.5, 2.0)):
-            v.col.box(min(a, b), y + h0, KZ + z0, max(a, b), y + h1, KZ + z1)
+        for (z0, z1, h0, h1) in ((0.86, 1.3, 1.5, 2.0), (0.5, 0.95, 2.03, 2.4), (-0.5, 0.5, 2.16, 2.62), (-0.95, -0.5, 2.03, 2.4), (-1.3, -0.86, 1.5, 2.0)):
+            for (s0, s1) in spans if z0 > 0.8 else [(min(a, b), max(a, b))]:         # nothing low behind a door
+                v.col.box(s0, y + h0, KZ + z0, s1, y + h1, KZ + z1)
     v.col.ramp(K1, KZ - KW, K0, KZ + KW, ground(K1), ground(K0), 0)
     # inside: a floor of sand in long steps
     n = 25

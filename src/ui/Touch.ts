@@ -69,6 +69,7 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/W S 移动双手 · A D 收拢或撑开 · 按住 空格 提拉 · R 重来 · 按 E 割下来/g, '摇杆上下移动双手、左右收拢或撑开 · 按住「提拉」 · 点互动键割下来'],
   [/移动鼠标或 W A S D 摆白球 · 点击放好/g, '摇杆或滑动屏幕摆白球 · 点「放好」'],
   [/移动鼠标瞄准 · 按住左键蓄力 · 上下看换视角 · R 杆法：/g, '左右滑动瞄准，上下滑动换视角 · 按住大按钮蓄力 · 杆法：'],
   [/移动鼠标或 W S 推拉杆子 · 点击踢球/g, '摇杆或上下滑动推拉杆子 · 点「踢球」'], [/移动鼠标瞄准 · 按住左键稳住手，松开出镖/g, '滑动屏幕瞄准 · 按住大按钮稳住手，松开出镖'], [/空格 再来一局(?! · 按 E)/g, '点「再来一局」'],
@@ -213,7 +214,7 @@ export class TouchControls {
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
-      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'river' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || ride() === 'footplate' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
+      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'river' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || ride() === 'footplate' || ride() === 'wheel' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
     }, 'primary');
     this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' || ride() === 'river' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'river' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');

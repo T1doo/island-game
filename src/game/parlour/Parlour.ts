@@ -60,8 +60,8 @@ export class Parlour {
   get filming(): boolean { return this.eyes.on; }
   get ride(): string { return this.on?.ride ?? ''; }
   get button(): string { return this.on?.button ?? ''; }
-  /** what the phone's second button (R) does now: the part of the cue ball the cue meets, a move taken back; '' for nothing */
-  get tip(): string { return this.on instanceof BoardGame ? (this.on.undoable ? '悔棋' : '') : this.on instanceof Billiards && this.on.aiming ? this.on.tipName : ''; }
+  /** what the phone's second button (R) does now: the part of the cue ball the cue meets, a move taken back, the clay thrown afresh; '' for nothing */
+  get tip(): string { return this.on instanceof BoardGame ? (this.on.undoable ? '悔棋' : '') : this.on instanceof Billiards && this.on.aiming ? this.on.tipName : this.on?.ride === 'wheel' && this.on.button === '提拉' ? '重来' : ''; }
 
   offer(): Offer | null {
     if (this.on) return null;
