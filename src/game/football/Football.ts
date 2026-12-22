@@ -458,6 +458,7 @@ export class Football {
     if (!villa?.ready) return;
     this.me.copy(p.pos).sub(this.origin);
     const near = Math.hypot(this.me.x, this.me.z) < 60, inside = villa.indoors(this.me);
+    this.keeper.character.root.visible = Math.hypot(this.me.x, this.me.z) < 75;      // behind the glass, and from further off only a few pixels tall
     if (inside !== this.wasIn) {
       this.wasIn = inside;
       if (!inside && (this.pk || this.tg)) this.quit('比赛结束');
