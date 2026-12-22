@@ -133,6 +133,7 @@ def mp3(x, sr, path):
 def speak(who, part=(1, 1), takes=4, minutes=1e9):
     lines = json.load(open(f'{HERE}/lines.json')); tones = json.load(open(f'{HERE}/styles.json')); began = time.time()
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}
+    who = [w for w in who if os.path.exists(f'{HERE}/refs/{w}.flac')]
     todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {})]
     # everybody's lines dealt out like cards, long and short alike
     todo = sorted(todo, key=lambda j: (len(j[2]), j[0], j[1]))[part[0] - 1::part[1]]
