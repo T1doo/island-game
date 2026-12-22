@@ -52,9 +52,15 @@ N_PLAY = len(OBJECTS)
 build_surf(emit)
 SURF = OBJECTS[N_PLAY:]
 N_SURF = len(OBJECTS)
+from shore_beach import build_lounge  # noqa: E402
 from shore_cliff import build_cliff  # noqa: E402
+from shore_sport import build_sport  # noqa: E402
+from shore_tower import build_tower  # noqa: E402
 
 build_cliff(emit)
+build_tower(emit)
+build_lounge(emit)
+build_sport(emit)
 SHORE = OBJECTS[N_SURF:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():

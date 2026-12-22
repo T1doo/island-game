@@ -1,6 +1,5 @@
 import type { Input } from '../core/Input';
 import type { Player } from '../player/Player';
-import type { Props } from '../world/Props';
 import type { Snacks } from './Snacks';
 import type { World } from '../world/World';
 import type { Tree, Trees } from './Trees';
@@ -42,7 +41,7 @@ export class Interact {
   /** Plays out eating and drinking; set by the game. */
   snacks: Snacks | null = null;
 
-  constructor(private player: Player, private world: World, private trees: Trees, private props: Props) {}
+  constructor(private player: Player, private world: World, private trees: Trees) {}
 
   update(input: Input | null, time: number, hour: number): void {
     const p = this.player, pos = p.pos;
@@ -88,9 +87,6 @@ export class Interact {
         const banana = this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');
         if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time));
         else if (banana && !hint) hint = '这株的香蕉摘完了，过一会儿还会再长';
-        for (const s of this.props.seats) {
-          if (Math.hypot(s.x - pos.x, s.z - pos.z) < 1.7) offer('躺到躺椅上', () => p.startPose('lounge', { x: s.x - Math.sin(s.yaw) * 0.02, z: s.z - Math.cos(s.yaw) * 0.02, y: s.y + 0.02, yaw: s.yaw }));
-        }
       }
     }
 

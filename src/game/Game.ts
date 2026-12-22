@@ -39,6 +39,7 @@ import { BeachBall, StoneStacks } from './Toys';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
 import { Landmarks } from '../world/Landmarks';
+import { Beaches } from '../world/Beaches';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
@@ -80,6 +81,8 @@ export class Game {
   readonly landmarks: Landmarks;
   /** the climbing cliff on the north coast */
   readonly north: NorthFace;
+  /** what is laid out on the sand of the beaches */
+  readonly beaches: Beaches;
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
@@ -160,6 +163,7 @@ export class Game {
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
     this.north = new NorthFace(this.world, this.route);
+    this.beaches = new Beaches(this.world);
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -173,8 +177,9 @@ export class Game {
     this.sites.build(assets, this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
+    this.beaches.build(this.dressing);
     this.route.fitLadders();
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps], this.landmarks.surfaceAt);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -202,7 +207,7 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
-    this.interact = new Interact(this.player, this.world, this.trees, this.props);
+    this.interact = new Interact(this.player, this.world, this.trees);
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
     this.interact.onNotice = (text) => this.hud.notify(text);

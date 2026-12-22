@@ -13,7 +13,6 @@ export class Props {
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   private shapes = new Map<string, SolidShape | null>();
   /** Beach loungers the player can lie on. */
-  readonly seats: { x: number; y: number; z: number; yaw: number }[] = [];
   /** Where the campfire burns. */
   readonly campfire: { x: number; y: number; z: number };
 
@@ -54,19 +53,7 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    // beach furniture near the spawn, facing the sea (+Z)
-    const sp = lm.spawn;
-    const sets: [number, number, number][] = [[-9, 1.5, 0.12], [-12.5, 2.2, -0.1], [10, 0.5, -0.2], [13.5, 1.4, 0.15]];
-    for (const [dx, dz, r] of sets) {
-      this.chair(sp.x + dx, sp.z + dz, r);
-    }
-    this.place('umbrella', sp.x - 10.8, sp.z + 1.2, 0.3, 1, 'post');
-    this.place('umbrella', sp.x + 11.8, sp.z + 0.4, 1.1, 1, 'post');
-    this.place('surfboards', lm.surf.x - 6, lm.surf.z + 8, -1.3);
-    world.addCollider(lm.surf.x - 6, lm.surf.z + 8, 0.9);
-    this.place('surfboards', lm.surf.x - 9, lm.surf.z - 14, -1.9);
-    this.chair(lm.surf.x - 4, lm.surf.z - 3, -Math.PI / 2 + 0.2);
-    this.place('umbrella', lm.surf.x - 5.2, lm.surf.z - 4.2, 0, 1, 'post');
+    const sp = lm.spawn;          // (what stands on the beaches is laid out in Beaches.ts)
     for (const [x, z, r] of [[sp.x - 5, sp.z - 13, 0.5], [-30, -14, 2.0], [lm.pier.x - 3, lm.pier.z - 12, -0.8], [lm.clearing.x + 10, lm.clearing.z + 14, 1.2]] as [number, number, number][]) {
       this.place('signpost', x, z, r);
       world.addCollider(x, z, 0.16);
@@ -126,11 +113,6 @@ export class Props {
       if (shape) this.world.addSolid(shape, x, y, z, yaw, scale);
     }
     return this.spawn(asset, x, y, z, yaw, scale);
-  }
-
-  private chair(x: number, z: number, yaw: number): void {
-    this.place('chair', x, z, yaw, 1, 'tall');
-    this.seats.push({ x, y: this.world.heightAt(x, z), z, yaw });
   }
 
   private scatterBeach(asset: string, count: number, seed0: number): void {

@@ -177,7 +177,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
-  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().loadAsync(`${BASE}models/${n}.glb`), '模型')));
+  const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
     track(fetchBuf('data/height.bin'), '地形'),
