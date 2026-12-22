@@ -75,7 +75,8 @@ export class Character {
   private airFor = 0;
   private fallSpeed = 0;
 
-  constructor(look?: Partial<Look>) {
+  /** `skinSize`: resolution of the painted skin (see Avatar); left out for the player. */
+  constructor(look?: Partial<Look>, private skinSize?: number) {
     this.root.rotation.order = 'YXZ';
     this.root.add(this.pivot);
     this.look = look ? normalizeLook(look) : loadLook();
@@ -95,7 +96,7 @@ export class Character {
     const gen = ++this.generation;
     const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
     if (gen !== this.generation) return;
-    const avatar = new Avatar(asset, look.body);
+    const avatar = new Avatar(asset, look.body, this.skinSize);
     await avatar.applyLook(this.look.body === look.body ? this.look : look);
     if (gen !== this.generation) { avatar.dispose(); return; }
     const animator = new Animator(avatar.object, lib, asset.meta.pelvis, asset.scene, avatar.scale);
@@ -123,7 +124,7 @@ export class Character {
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
-    this.animator.restless = !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
+    this.animator.restless = !this.calm && !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
@@ -138,6 +139,8 @@ export class Character {
   /** Ask the face for an expression (smile, talk, blink…, each 0 to 1); what is left out it does by itself. */
   face(mood: Mood): void { this.mood = mood; this.avatar?.face.set(mood); }
   private mood: Mood = {};
+  /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
+  calm = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
@@ -408,6 +411,10 @@ export class Character {
 
   /** Length in seconds of a clip, 0 if unknown or not loaded yet. */
   duration(name: string): number { return this.animator?.duration(name) ?? 0; }
+
+  /** The dressed model with its skeleton, once it has loaded. */
+  get model(): THREE.Object3D | null { return this.avatar?.object ?? null; }
+  bone(name: string): THREE.Bone | null { return this.avatar?.bones.get(name) ?? null; }
 
   /** Parent an object to a bone (hand-held items, backpacks...). Survives outfit and body changes. */
   attach(obj: THREE.Object3D, where: AttachPoint): void {
