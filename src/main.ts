@@ -27,7 +27,8 @@ async function boot() {
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
     game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
-    onBack(() => {                // the phone's Back button closes the map or the menu
+    onBack(() => {                // the phone's Back button closes the television, the map or the menu
+      if (game.tv.isOpen) { game.tv.close(); return true; }
       if (game.atlas.isOpen) { game.atlas.close(); return true; }
       if (game.menu.isOpen) { game.menu.close(); return true; }
       return false;

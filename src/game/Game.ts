@@ -39,6 +39,7 @@ import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { Tv } from './tv/Tv';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
@@ -114,6 +115,7 @@ export class Game {
   readonly cave: Cave;
   private caveAir!: Emitter;
   readonly dining: Dining;
+  readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
@@ -344,9 +346,20 @@ export class Game {
         if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {});
       };
     }
+    {
+      let hadMouse = false;
+      this.tv = new Tv({
+        villas: this.villas, camera: this.camera, notify: (text) => this.hud.notify(text),
+        onOpen: () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); },
+        onClose: () => { this.player.frozen = false; if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+        volume: () => { const s = this.audio.settings; return s.muted ? 0 : s.master; },
+        duck: (level) => this.audio.engine.setDuck(level),
+        mobile: () => this.touch.mobile,
+      });
+    }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.tv.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -659,10 +672,10 @@ export class Game {
     this.frame++;
     const input = this.input;
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab')) { this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen) { this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen;
+    const paused = this.menu.isOpen || this.atlas.isOpen || this.tv.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -719,6 +732,7 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     this.build.update(dt, this.time);
@@ -772,7 +786,7 @@ export class Game {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
-    if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) this.post.render(dt);
+    if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) this.post.render(dt);
 
     if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }

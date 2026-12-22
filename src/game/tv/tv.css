@@ -1,0 +1,50 @@
+/* the televisions: list of stations, and the live picture laid over a set (src/game/tv) */
+.tv-list { position: fixed; left: 50%; top: 50%; z-index: 21; width: min(860px, 94vw); max-height: 88vh; display: flex; flex-direction: column; transform: translate(-50%, -48%) scale(0.95); padding: 18px 8px 14px 22px; border-radius: 22px; background: rgba(255, 252, 244, 0.98); color: var(--ink); box-shadow: 0 18px 50px rgba(10, 40, 60, 0.42); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 1.2, 0.4, 1), visibility 0s 0.2s; }
+.tv-list.show { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, -50%) scale(1); transition-delay: 0s; }
+.tv-head { display: flex; align-items: center; gap: 14px; padding: 0 14px 10px 0; }
+.tv-name { font-size: 23px; font-weight: 800; letter-spacing: 0.1em; }
+.tv-sub { flex: 1; font-size: 13px; color: #56707a; }
+.tv-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(23, 50, 61, 0.08); color: var(--ink); font-size: 23px; line-height: 1; cursor: pointer; }
+.tv-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 12px; touch-action: pan-y; }
+.tv-group { padding: 8px 0 6px; }
+.tv-cap { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 6px; }
+.tv-cap-name { font-size: 14.5px; font-weight: 800; letter-spacing: 0.06em; color: #12708c; }
+.tv-cap-note { font-size: 12.5px; color: #56707a; }
+.tv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 7px; }
+.tv-row { position: relative; display: block; min-height: 54px; padding: 8px 11px; border: 2px solid transparent; border-radius: 12px; background: rgba(23, 50, 61, 0.06); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tv-row.on { background: #fff; border-color: var(--coral); }
+.tv-row-name { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.tv-row-blurb { display: block; font-size: 12px; line-height: 1.4; color: #56707a; }
+.tv-tag { position: absolute; right: 9px; bottom: 8px; font-size: 11.5px; font-weight: 700; color: #12708c; }
+.tv-tag.lost { color: #a8452f; }
+.tv-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; padding: 10px 14px 0 0; }
+.tv-keys { font-size: 12.5px; color: #56707a; }
+.tv-off { margin-left: auto; padding: 9px 20px; border: 0; border-radius: 999px; background: rgba(23, 50, 61, 0.1); color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.touch .tv-keys { display: none; }
+.touch .tv-foot:not(:has(.tv-off:not([style*='none']))) { display: none; }
+
+.tv-stage { position: fixed; inset: 0; z-index: 20; display: none; }
+.tv-stage.show { display: block; }
+.tv-glass { position: absolute; overflow: hidden; }
+.tv-glass iframe { display: block; width: 100%; height: 100%; border: 0; background: #000; }
+/* beside the picture, never over it: the platforms ask for an uncovered player */
+.tv-rail { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; width: calc(min(150px, 15vw) - 24px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: center; color: #fff8ea; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.tv-title { font-size: 16px; font-weight: 800; line-height: 1.3; }
+.tv-from { font-size: 12.5px; }
+.tv-status { min-height: 34px; font-size: 12.5px; line-height: 1.35; }
+.tv-status.air::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff5a48; }
+.tv-btn { min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; background: rgba(255, 252, 244, 0.92); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.tv-btn.main { background: #c94a35; color: #fff; }
+.tv-list button:focus-visible, .tv-btn:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+html.tv-live #hud, html.tv-live #touch, html.tv-live #audio-ui { visibility: hidden; }
+
+@media (max-height: 480px) {
+  .tv-list { max-height: 96vh; padding: 9px 4px 8px 14px; }
+  .tv-head { padding-bottom: 5px; }
+  .tv-name { font-size: 18px; }
+  .tv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .tv-row { min-height: 48px; padding: 5px 9px; }
+  .tv-foot { padding-top: 5px; }
+  .tv-title { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .tv-list { transition: none; } }

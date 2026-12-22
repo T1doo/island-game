@@ -3,10 +3,8 @@ import { G } from '../render/globals';
 import type { World } from '../world/World';
 import { MaterialLibrary } from './materials';
 import { VILLAS, type VillaSite } from './sites';
-import { TV_CHANNELS, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
-
-/** Shown while a set is on: the films are CC BY, which asks for the credit where they are shown. */
-const TV_CREDITS = ['Big Buck Bunny © Blender Foundation · CC BY 3.0', 'Caminandes: Gran Dillama © Blender Foundation · CC BY 3.0', 'Sintel © Blender Foundation · CC BY 3.0'];
+import { stationById } from '../game/tv/stations';
+import { Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
 export interface VillaOffer { text: string; act: () => void; hint?: string }
@@ -52,6 +50,8 @@ export class Villas {
   readonly dress = new Map<string, (v: Villa) => Promise<void>>();
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
+  /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
+  onTv: (v: Villa, sc: Screen) => void = () => {};
 
   private started: Promise<void>;
 
@@ -258,9 +258,11 @@ export class Villas {
   }
 
   private tvOffer(v: Villa, sc: Screen): VillaOffer {
-    const last = v.tvChannel >= TV_CHANNELS.length;
-    const text = !sc.on ? '打开电视' : last ? '关掉电视' : `换台（${v.tvChannel}/${TV_CHANNELS.length}）`;
-    return { text, act: () => { v.pressTv(sc); this.onSound('tv'); }, hint: sc.on ? `正在播放：${TV_CREDITS[v.tvChannel - 1]}` : undefined };
+    const st = stationById(sc.station);
+    const text = !sc.on ? '打开电视' : sc.film ? '换台或关电视' : '继续看或换台';
+    // the films are CC BY, which asks for the credit where they are shown
+    const hint = !sc.on || !st ? undefined : sc.film ? `正在播放：${st.credit}` : `${st.name} · 直播，按 E 坐近了接着看`;
+    return { text, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
   private doorOffer(v: Villa, d: Door): VillaOffer {
