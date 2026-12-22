@@ -698,6 +698,8 @@ export class Game {
       this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); });
       this.play.guqin.attach(this.villas, this.interact);
       this.play.study.attach(this.villas, this.interact);
+      this.play.observatory.attach(this.villas);
+      this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -719,7 +721,7 @@ export class Game {
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
-        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, teaRows: () => this.tea.bushes, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
         newYear: NEW_YEAR.on,
       });

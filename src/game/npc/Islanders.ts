@@ -48,7 +48,9 @@ export interface IslandersHost {
   /** where people work in a building; null while its data are not there */
   /** the places at the boards of a building; null while its data are not there */
   boards: (building: string) => [Stool, Stool][] | null;
-  workplaces: (building: string) => { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null;
+  workplaces: (building: string) => { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[]; seat?: number }[] | null;
+  /** the rows on the tea hill */
+  teaRows: () => readonly { x: number; y: number; z: number; yaw: number }[];
 }
 
 const LIGHT = new THREE.Color();
@@ -95,6 +97,12 @@ export class Islanders {
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
     this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
+    // two places between the rows of tea, on the uphill side with the sea before her: the row nearest to a point on the hill
+    for (const [name, x, z, side] of [['tea:morning', 405.2, 119.1, 1], ['tea:afternoon', 377.1, 142.5, 1]] as const) {
+      const rows = host.teaRows(); if (!rows.length) break;
+      const b = rows.reduce((a, o) => (Math.hypot(o.x - x, o.z - z) < Math.hypot(a.x - x, a.z - z) ? o : a)), yaw = b.yaw + (side > 0 ? Math.PI : 0);
+      host.spots.named.set(name, { x: b.x - Math.sin(yaw) * 0.72, y: b.y, z: b.z - Math.cos(yaw) * 0.72, yaw });
+    }
     this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
     if (host.newYear) for (const n of this.all) n.plan(festiveDay(n.def.id, n.def.day) ?? n.def.day);
     this.order = [...this.all];
@@ -128,6 +136,8 @@ export class Islanders {
   private employ(): void {
     const named = this.host.spots.named;
     if (!named.has('grove:boardA')) { const all = this.host.boards('grove'), last = all?.[all.length - 1]; if (last) { named.set('grove:boardA', spotAt(last[0])); named.set('grove:boardB', spotAt(last[1])); } }
+    // 云婆婆 has more than one place in the tea house, and a visit to 青禾, so she is nobody's staff: they are simply places by name
+    for (const [house, last] of [['teahill', 'rest'], ['grove', 'guest']]) if (!named.has(`${house}:${last}`)) for (const w of this.host.workplaces(house) ?? []) named.set(`${house}:${w.role}`, { x: w.at.x, y: w.at.y, z: w.at.z, yaw: w.yaw, seat: w.seat });
     for (const n of this.all) {
       const post = n.def.post;
       if (!post || n.employed) continue;
