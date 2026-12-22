@@ -195,6 +195,11 @@ export class Islanders {
     this.say(n, text, long ? Math.max(long + 0.5, seconds ?? 0) : seconds);
     return long;
   }
+  /** Somebody at work says something to the player across the room, if they are there and near enough. */
+  callOver(id: string, line: string, within: number): void {
+    const n = this.all.find((q) => q.def.id === id);
+    if (n?.about && !n.talking && !n.asleep && this.toPlayer(n) < within) this.call(n, strip(line), 3);
+  }
   /** A page of the conversation with the player. Returns how long it takes, 0 if it is only written. */
   speak(n: Npc, line: string): number { return this.voices.say(n.def.id, line, this.mouth(n), 1, 0.45); }
   private mouth(n: Npc): () => THREE.Vector3 { return () => n.headAt(V); }

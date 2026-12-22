@@ -17,8 +17,9 @@ type P2 = [number, number];
 
 /** Half the width with its edging; paths that are not listed here are left as they are. */
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
-  cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
+  cliffs: { kind: 'stone', half: 1.08 }, shore: { kind: 'stone', half: 0.98 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
   pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
+  springs: { kind: 'stone', half: 0.94 },
   river: { kind: 'stone', half: 0.94 },        // last: it leaves `east` and ends on `pier`
 };
 /** Paths that end on the sand: from `from` on they are boards laid on it, along `line` to the deck they lead to (at the height `y`). */

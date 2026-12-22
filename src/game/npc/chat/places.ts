@@ -8,7 +8,7 @@ const ALIAS: Record<string, string[]> = {
   restaurant: ['餐厅', '吃饭', '饭店'], market: ['集市', '摊', '市场'], camp: ['营地', '篝火', '火堆'], lifeguard: ['救生'], swimPlatform: ['浮台'], ship: ['帆船'], pier: ['栈桥', '渔村', '码头'], surf: ['冲浪', '长浪滩', '浪花吧'], lodge: ['木屋'],
   lagoonDock: ['泻湖', '小码头'], lighthouse: ['灯塔'], islet: ['小岛', '藏宝'], clearing: ['空地', '野餐'], balloon: ['气球'], fork: ['岔口', '岔路'], pool: ['瀑布', '水潭'], riverBridge: ['廊桥'], waterMill: ['水车', '磨坊'],
   windmill: ['风车'], treeHouse: ['树屋'], wreck: ['沉船'], trailhead: ['登山', '爬山', '上山', '山脚'], pavilion: ['亭子', '半山'], bell: ['钟'], cave: ['山洞', '洞'], stoneHeads: ['石人', '石像'], climbing: ['攀岩', '北崖'],
-  watchtower: ['瞭望'], ropeBridge: ['索桥', '吊桥', '云索'], summit: ['山顶', '峰顶', '最高'], cliffs: ['风之崖', '观景亭'], stoneArch: ['拱门'], V1: ['湾景', '别墅'], V5: ['崖顶'],
+  watchtower: ['瞭望'], ropeBridge: ['索桥', '吊桥', '云索'], summit: ['山顶', '峰顶', '最高'], cliffs: ['风之崖', '观景亭'], basalt: ['石柱', '玄武岩', '潮池', '喷泉'], hotSpring: ['温泉', '泉眼', '温泉蛋', '山涧'], stoneArch: ['拱门'], V1: ['湾景', '别墅'], V5: ['崖顶'],
 };
 
 export function placeIn(text: string): (typeof PLACES)[number] | null {

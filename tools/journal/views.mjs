@@ -1,8 +1,8 @@
 /**
  * Where the pictures of the places are taken from. Each: [direction in degrees, distance, height of the camera, height looked at],
  * heights above the ground of the site. 0 degrees: the camera stands south of it (+Z), 90: east. `at` moves the middle, `y` gives the
- * height of the middle where the ground does not (bridges: 'deck', or a number: metres above the sea), `sea` counts from the sea floor,
- * `train` has the little train stand at that station.
+ * height of the middle where the ground does not (bridges: 'deck', or a number: metres above the sea), `sea` counts from the sea floor.
+ * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station.
  */
 export const VIEWS = {
   camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
@@ -11,10 +11,11 @@ export const VIEWS = {
   banyan: [118, 17, 3, 3.6], mushrooms: [110, 9, 3, 1], bambooGrove: [205, 27, 17, 0], balloon: [122, 25, 3.6, 8], fork: [188, 11, 7, 0.6], pool: [32, 27, 7, 3.4, { at: [7, -58] }], riverBridge: [58, 15, 3.6, 2], waterMill: [20, 13, 4.4, 2],
   windmill: [128, 27, 4, 7], treeHouse: [30, 11, 8.6, 7.4, { at: [335, 36] }], wreck: [52, 20, 4, 1.8], trailhead: [58, 11, 3, 1.8], pavilion: [120, 13, 3.4, 2.6], bell: [104, 8, 2.4, 1.9], cave: [226, 10.5, 2.6, 2], caveTide: [178, 13, 3, 2],
   cavePine: [196, 9, 3, 1.4], caveGully: [8, 11, 4, 1.2], caveEast: [18, 9.5, 2.6, 1.4], caveSky: [118, 10, 4, 1.4], stoneHeads: [120, 13, 2.6, 1.8], climbing: [152, 26, 4, 7], watchtower: [246, 22, 11, 8],
+  hotSpring: [68, 17, 3.4, 3.4, { at: [336, -204] }],
   raftDock: [98, 13, 3.6, 1.7], raftStage: [62, 13, 3.4, 1.5],
   perch: [311, 19, 5, 1.4, { y: 149.9 }], spring: [208, 24, 8, 2.2, { y: 84.95 }],
   stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
-  ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [284, 13, 4, 1.2],
+  ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [284, 13, 4, 1.2],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],
   'villa-V1': [8, 34, 8, 4], 'villa-V5': [300, 33, 8, 5], 'villa-V6': [20, 47, 10, 7], 'villa-V7': [166, 36, 7, 4], 'villa-V8': [12, 34, 7, 6],
   seaTemple: [40, 21, 6, 2.5, { sea: true }], seaArch: [20, 24, 7, 7, { sea: true }], blueHole: [30, 40, 100, 45, { sea: true }],
@@ -45,6 +46,7 @@ export async function view(id, spec) {
   const ground = o.sea ? w.terrainAt(s.x, s.z) : typeof o.y === 'number' ? o.y : Math.max(0, o.y === 'deck' ? w.groundAt(s.x, s.z, 400) : w.surfaceTerrainAt(s.x, s.z)), a = (deg * Math.PI) / 180, x = s.x + Math.sin(a) * dist, z = s.z + Math.cos(a) * dist;
   const y = Math.max(ground + up, (o.sea ? w.terrainAt(x, z) : w.surfaceTerrainAt(x, z)) + 1.5, o.sea ? -400 : 1.3);
   g.debugCam = [x, y, z, s.x, ground + look, s.z];
+  if (o.jet) g.play.blowhole.phase = o.jet;
   for (let i = 0; i < 4; i++) g.step(1 / 30);
   g.renderEnabled = true; g.step(1 / 30); g.renderEnabled = false;
   const c = window.__stage; c.width = 480; c.height = 360; const x2 = c.getContext('2d'); x2.imageSmoothingQuality = 'high'; x2.drawImage(g.canvas, 0, 0, 480, 360);

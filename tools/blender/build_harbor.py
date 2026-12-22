@@ -23,6 +23,7 @@ def emit(name, kind, lod, mb, **kw):
 
 from scenery_harbor import build_harbor  # noqa: E402
 from scenery_cave import build_cave  # noqa: E402
+from scenery_pots import build_pots  # noqa: E402
 from scenery_scope import build_scope  # noqa: E402
 from scenery_village import build_village  # noqa: E402
 from scenery_yard import build_yard  # noqa: E402
@@ -30,6 +31,7 @@ from scenery_yard import build_yard  # noqa: E402
 build_harbor(emit)
 build_village(emit)
 build_yard(emit)
+build_pots(emit)
 build_scope(emit)
 build_cave(emit)
 for name, tris in TOTAL.items():

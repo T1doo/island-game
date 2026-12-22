@@ -168,6 +168,17 @@
 冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
 
+### 浴室
+
+别墅、餐厅、咖啡馆、酒店、冲浪俱乐部、篝火木屋和足球馆里的浴室都能用，走近按 `E`（手机上点「互动」）：
+
+- 淋浴间：走进去、开水、冲澡，热气慢慢升起来，玻璃会起雾、挂水珠；再按 `E` 关水，或者按移动键直接出来
+- 浴缸：先放热水（边放边起泡沫），然后泡进去，`E` 捏一捏小黄鸭；出来以后水会自己放掉
+- 洗手台：洗洗手；马桶：坐一下、冲水
+- 衣服一直穿在身上；第一人称里手会真的去拧龙头
+
+代码在 `src/game/bath/`：`fittings.ts` 按家具名（`shower*`、`bathtub`、`vanity*`、`toilet`）在每栋房子里找到它们，水从哪里出、手放哪里都写在 `FORM`，和模型 `tools/villa/bath_items.py` 一一对应，改一边要改另一边；`Baths.ts` 是过程，`water.ts` 是水、雾、泡沫和水珠的着色器，`BathSound.ts` 是声音。新房子只要摆上这些家具就能用；淋浴间的入口在侧面（`shower`、`shower_s` 在 -x 一侧，`shower_w`、`shower_sw` 在 +x 一侧），不要让入口对着墙。
+
 ### 台球、桌上足球和飞镖
 
 酒店三层的游戏室里三样都能玩，湾景别墅和半山别墅的球台也是同一张。走近按 `E` 开始，再按 `E` 离开；每次开始都是重新摆好的一局，战绩会留着；对手由电脑来当，赢得越多它越认真。
@@ -181,7 +192,7 @@
 
 ### 象棋、国际象棋和五子棋
 
-林风阁楼上的棋桌（以后别处的棋桌也一样）走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
+林风阁楼上、长浪滩酒店、山茶咖啡馆的露台和篝火木屋都有棋桌，走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
 
 - 移动鼠标（或 `W A S D`）选棋子，点击拿起，亮起的点是能去的地方，再点击放下；点原处放回。`R` 悔棋，空格再下一局，按 `E` 起身
 - 手机上直接点棋子、点落点，五子棋点两下落子；另有「悔棋」按钮
@@ -404,6 +415,8 @@ python tools/blender/build_bay.py             # 月牙湾出生点：花拱门�
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
+python tools/blender/build_springs.py         # 东北坡的温泉台地“山涧温泉”：一层层钙华池、池水、暖溪 → springs.glb，并写回 src/world/springs/shape.json（池子的位置在同目录 plan.json；约 90 秒；做完用 squeeze.mjs 压缩）
+python tools/blender/build_spa.py             # 温泉边的更衣小亭、煮蛋摊、捞蛋网、接水竹槽、池沿小灯、毛巾和鸡蛋 → spa.glb（摆放在 src/world/springs/HotSprings.ts，能玩的在 src/game/play/HotSpring.ts；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
 python tools/blender/build_strand.py          # 沙滩上的物件：皮划艇、独木舟、气垫床、画架、柴堆和斧头、晾衣绳、图腾、求救火堆、海鸥、贝壳、潮水线上的漂流物 → strand.glb（摆放在 src/world/Strand.ts，能玩的在 src/game/beach/；做完用 squeeze.mjs 压缩）

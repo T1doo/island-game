@@ -103,6 +103,12 @@ export class Pals {
 
   of(a: Animal): Pal | null { return this.list.find((p) => p.a === a) ?? null; }
 
+  /** The one that is nearer to `p`, of those that came along. */
+  nearest(p: THREE.Vector3): PalId {
+    const [dog, cat] = this.list, far = (q: Pal) => Math.hypot(q.a.x - p.x, q.a.z - p.z) + (q.a.following ? 0 : 1000);
+    return far(cat) < far(dog) ? 'cat' : 'dog';
+  }
+
   /** All four feet on something. */
   grounded(p: Pal): boolean { return (p.mode === 'land' && !p.air) || (p.mode === 'seat' && p.u >= 1); }
 
@@ -294,7 +300,8 @@ export class Pals {
       // the dance is over, and the cat has not been watching, whatever it looked like
       if (!show && p.id === 'cat' && !water && this.rhythm.t > 10.5 && m.mood.sit > 0.8) { p.paw = this.time + 5; p.rest = 'sit'; p.next = null; p.nextAt = this.time + 9; m.play('wash', a.seed > 0.5 ? 1 : -1); p.done = 'wash'; }
     }
-    const wet = water || swimmer || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
+    const bathes = pl.state === 'pose' && this.depth(c.x, c.z, c.y) > 0.4;          // sits in a pool: they keep their distance, afloat if need be
+    const wet = water || swimmer || bathes || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
 
     if (up || sunk) {
       // it cannot come along: stays where it is, eyes on the player. A diver is waited for on the surface right above.
@@ -390,7 +397,7 @@ export class Pals {
       }
     }
     // off the player's toes, and off each other's
-    const room = info.r * a.scale + 0.30;
+    const room = bathes ? 0.95 : info.r * a.scale + 0.30;
     if (dp < room && Math.abs(dy) < 1 && !p.air && !pl.towed) { const k = (room - dp) * Math.min(1, dt * 8) / (dp || 0.01), nx = a.x - dx * k, nz = a.z - dz * k; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
     const o = this.list[p === this.list[0] ? 1 : 0].a, ex = a.x - o.x, ez = a.z - o.z, e = Math.hypot(ex, ez) || 0.01;
     if (o.following && e < 0.5 && Math.abs(o.y - a.y) < 0.6) { const nx = a.x + ex / e * (0.5 - e) * dt * 4, nz = a.z + ez / e * (0.5 - e) * dt * 4; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
