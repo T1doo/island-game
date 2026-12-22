@@ -15,7 +15,7 @@ import random
 import numpy as np
 from buildings import fringe
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rot_x, rot_y, rot_z, shade, tube, v3
-from scenery_beach import out
+from scenery_beach import out as write
 from skit import DARK, IRON, PAINT_WHITE, ROPE, WARM, WHITE, WOOD, WOOD_DARK, WOOD_PALE, lathe, post, rope, sheet, sphere, torus
 
 U, H, PITCH = 3.0, 2.8, 0.7
@@ -33,15 +33,9 @@ CLAY = hexc('#b8653f')
 LEAF, LEAF2 = hexc('#4f8a3c'), hexc('#7db04f')
 
 
-def mirrored(mb):
-    """The same mesh seen in a mirror (x → -x)."""
-    o = MB()
-    for i in range(len(mb.v)):
-        p, n = mb.v[i], mb.n[i]
-        o.add((-p[0], p[1], p[2]), (-n[0], n[1], n[2]), mb.c[i], mb.uv[i], mb.w[i], mb.g[i], mb.fix[i])
-    for f in mb.f:
-        o.f.append(tuple(reversed(f)))
-    return o
+def out(emit, name, **parts):
+    """Painted and plain parts open up in front of the player like the timber does (the suffix -cut, see dressMaterials.ts)."""
+    write(emit, name, **{k + '_cut' if k in ('solid', 'paint') else k: mb for k, mb in parts.items()})
 
 
 def prism(mb, x0, x1, yb0, yb1, y0, y1, z0, z1, col):
@@ -78,7 +72,12 @@ def floor(emit):
     for s in (-1, 1):
         box(p, v3(0, -0.097, s * (HALF - 0.03)), (HALF, 0.056, 0.029), BEAM)
         box(p, v3(s * (HALF - 0.03), -0.097, 0), (0.029, 0.056, HALF - 0.06), BEAM)
-    out(emit, 'bFloor', tri_planks=p)
+    s = MB()                                                     # whitewashed boards between the joists
+    for i, (a, b) in enumerate(zip((-1.41, -1.28, -0.62, 0.04, 0.7, 1.36), (-1.36, -0.7, -0.04, 0.62, 1.28, 1.41))):
+        for k in range(8):
+            z = -HALF + 0.06 + (k + 0.5) * (U - 0.12) / 8
+            box(s, v3((a + b) / 2, -0.046, z), ((b - a) / 2, 0.005, (U - 0.12) / 16 - 0.002), shade(CREAM, 0.94 + 0.03 * ((i + k) % 3)), ch=0)
+    out(emit, 'bFloor', tri_planks=p, solid=s)
 
 
 def posts(emit):
@@ -97,7 +96,7 @@ def posts(emit):
     p = MB()
     box(p, v3(0, (TOP + H - 0.01) / 2, 0), (HALF, (H - 0.01 - TOP) / 2, PLATE), BEAM, ch=0.012)
     for sx in (-1, 1):
-        box(p, v3(sx * (HALF - 0.29), TOP - 0.2, 0), (0.035, 0.3, 0.035), shade(BEAM, 1.1), M=rot_z(-sx * 0.785), ch=0.008)
+        box(p, v3(sx * (HALF - 0.29), TOP - 0.2, 0), (0.035, 0.3, 0.035), shade(BEAM, 1.1), M=rot_z(sx * 0.785), ch=0.008)
     out(emit, 'bBeam', tri_planks=p)
     # post of a railing
     p = MB()
@@ -395,7 +394,7 @@ def out_gables(emit, name, seed):
         box(t, v3(0, 0.03, 0.045), (HALF - 0.02, 0.045, 0.012), c, ch=0.006)
         if tag == 'M':                                   # a round vent with a wooden rim
             torus(t, (0, 0.52, 0.038), 0.15, 0.022, c, 18, 6, M=rot_x(math.pi / 2))
-            lathe(f.solid, [(0.0, 0.0), (0.15, 0.001)], 18, hexc('#2c241d'), at=(0, 0.52, 0.0375), M=rot_x(math.pi / 2))
+            lathe(f.solid, [(0.15, 0.0), (0.0, 0.0)], 18, hexc('#2c241d'), at=(0, 0.52, 0.0375), M=rot_x(math.pi / 2))
             for k in range(-2, 3):
                 hw = math.sqrt(max(0, 0.14 ** 2 - (k * 0.052) ** 2))
                 box(t, v3(0, 0.52 + k * 0.052, 0.046), (hw, 0.016, 0.004), c, M=rot_x(-0.5), ch=0)
@@ -493,7 +492,7 @@ class Roof:
             dz = (eave - 0.02 - z0) / n
             for i in range(n):
                 za, zb = z0 + i * dz, z0 + (i + 1) * dz - 0.004
-                slab(self.wood, xl(za), xr(za), za, xl(zb), xr(zb), zb, 0.001, 0.001, 0.024, shade(WARM, 0.8 + 0.12 * ((i * 7) % 3) / 2))
+                slab(self.solid, xl(za), xr(za), za, xl(zb), xr(zb), zb, 0.001, 0.001, 0.024, shade(CREAM, 1.7 + 0.1 * ((i * 7) % 3) / 2))      # (its under side is drawn at half the brightness)
 
     def rafter(self, x, z0, z1=EAVE - 0.06):
         a, b = on(x, z0, -0.05), on(x, z1, -0.05)
@@ -720,7 +719,7 @@ def table(emit):
     for x, z in ((-0.45, 0.2), (0.45, -0.2)):
         lathe(s, [(0.0, 0.0), (0.06, 0.002), (0.095, 0.014), (0.09, 0.016), (0.0, 0.008)], 16, LINEN, at=(x, y, z))
         lathe(s, [(0.024, 0.01), (0.036, 0.03), (0.042, 0.075), (0.038, 0.075), (0.03, 0.03), (0.0, 0.02)], 12, hexc('#c96f4a'), at=(x, y, z))
-        lathe(s, [(0.0, 0.062), (0.038, 0.063)], 12, hexc('#6b3f22'), at=(x, y, z))
+        lathe(s, [(0.038, 0.063), (0.0, 0.063)], 12, hexc('#6b3f22'), at=(x, y, z))
         torus(s, (x + 0.052, y + 0.045, z), 0.019, 0.0055, hexc('#c96f4a'), 10, 5, M=rot_x(math.pi / 2))
     out(emit, 'bTable', tri_planks=w, solid=s)
 
@@ -838,8 +837,8 @@ def dresser(emit):
         box(w, v3(x, 1.1, -0.16), (0.018, 0.27, 0.018), BEAM, ch=0.005)
     M = rot_x(math.pi / 2 - 0.08)
     torus(w, (0, 1.3, -0.15), 0.3, 0.024, shade(BEAM, 1.2), 28, 8, M=M)
-    lathe(s, [(0.0, 0.0), (0.29, 0.0)], 28, hexc('#cfe0e4'), at=(0, 1.3, -0.145), M=M, cols=[hexc('#e4eff0'), hexc('#a9c4cc')])
-    lathe(s, [(0.29, -0.012), (0.0, -0.012)], 28, shade(BEAM, 0.7), at=(0, 1.3, -0.15), M=M)
+    lathe(s, [(0.29, 0.0), (0.0, 0.0)], 28, hexc('#cfe0e4'), at=(0, 1.3, -0.145), M=M, cols=[hexc('#b4ccd3'), hexc('#eef6f6')])
+    lathe(s, [(0.0, -0.012), (0.29, -0.012)], 28, shade(BEAM, 0.7), at=(0, 1.3, -0.15), M=M)
     lathe(s, [(0.035, 0.0), (0.05, 0.05), (0.022, 0.11), (0.03, 0.14), (0.02, 0.14)], 12, hexc('#5c8fa0'), at=(-0.4, 0.832, 0.02))
     for i in range(7):
         a = i * 0.9
@@ -872,10 +871,10 @@ def kitchen(emit):
     tube(s, [v3(-0.5, 1.09, 0), v3(-0.455, 1.12, 0), v3(-0.44, 1.16, 0)], [0.016, 0.012, 0.009], 6, [hexc('#3f7f86')] * 3, [(0, 0)] * 3)
     tube(s, [v3(-0.65, 1.15, 0), v3(-0.62, 1.22, 0), v3(-0.54, 1.22, 0), v3(-0.51, 1.15, 0)], [0.007] * 4, 6, [WOOD_DARK] * 4, [(0, 0)] * 4)
     lathe(s, [(0.1, 0.0), (0.12, 0.02), (0.125, 0.09), (0.118, 0.09), (0.11, 0.02), (0.0, 0.015)], 16, IRON, at=(-0.36, 1.038, 0.0))
-    lathe(s, [(0.0, 0.07), (0.116, 0.071)], 16, hexc('#d98a3d'), at=(-0.36, 1.038, 0.0))
+    lathe(s, [(0.116, 0.071), (0.0, 0.071)], 16, hexc('#d98a3d'), at=(-0.36, 1.038, 0.0))
     # basin and jug
     lathe(s, [(0.1, 0.0), (0.17, 0.05), (0.2, 0.09), (0.19, 0.09), (0.15, 0.045), (0.0, 0.02)], 20, LINEN, at=(0.2, 0.91, 0.0))
-    lathe(s, [(0.0, 0.07), (0.176, 0.071)], 20, hexc('#7fc4cc'), at=(0.2, 0.91, 0.0))
+    lathe(s, [(0.176, 0.071), (0.0, 0.071)], 20, hexc('#7fc4cc'), at=(0.2, 0.91, 0.0))
     lathe(s, [(0.05, 0.0), (0.075, 0.05), (0.07, 0.13), (0.04, 0.18), (0.05, 0.22), (0.04, 0.22)], 14, hexc('#5c8fa0'), at=(0.5, 0.91, -0.1))
     torus(s, (0.57, 1.04, -0.1), 0.04, 0.008, hexc('#5c8fa0'), 12, 5, M=rot_x(math.pi / 2))
     box(w, v3(0.66, 0.92, 0.08), (0.14, 0.01, 0.1), shade(WARM, 0.9), M=rot_y(0.15), ch=0.004)      # board, bread and knife
