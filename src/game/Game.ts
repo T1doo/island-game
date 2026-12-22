@@ -220,6 +220,9 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; }
+    this.landmarks.lamps.push(...this.sites.lamps);
+    this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
@@ -411,7 +414,7 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, camYaw: () => this.rig.yaw, face: (yaw) => { this.faceTo = yaw + Math.PI; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw) => { this.faceTo = yaw + Math.PI; },
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
