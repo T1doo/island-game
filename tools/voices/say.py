@@ -7,7 +7,10 @@ every line is spoken in that voice, in the tone styles.json gives for it.
   python -m venv v && v/bin/pip install voxcpm faster-whisper pypinyin librosa soundfile   (torch for the CPU is enough)
   MODELS=<dir for the models> v/bin/python say.py design [person,…]    whoever has no voice in refs/ yet
   MODELS=… v/bin/python say.py speak [person,…] [--part 2/8]           whatever is not recorded yet
-  v/bin/python say.py join <dir> …                                     put the parts together
+                                              (--but <older lines.json>: nor being recorded elsewhere)
+  v/bin/python say.py join <dir> …                                     put the parts together; prints what is doubtful
+  MODELS=… v/bin/python say.py again <doubts.json>                     new takes of those
+  MODELS=… v/bin/python say.py count daliu,…                           the countdown of whoever leads it
 
 Every recording is written down again by a speech recogniser; what it does not understand is spoken anew. One second of
 speech takes about four on four cores that know bfloat16, about three times that on others: `.github/workflows/voices.yml`
@@ -103,6 +106,7 @@ class Ear:
         return s, heard
 
     def like(self, text, heard):
+        heard = re.sub('[0-9]', lambda m: '零一二三四五六七八九'[int(m[0])], heard.replace('10', '十'))      # a number may come back in figures
         sound = lambda s: [re.sub('^(zh|ch|sh)', lambda m: m[0][0], p) for p in self.py(re.sub(r'[^\u4e00-\u9fff]', '', s))]
         a, b = sound(text), sound(heard)
         return difflib.SequenceMatcher(None, a, b).ratio() if a else 1.0
@@ -130,11 +134,63 @@ def mp3(x, sr, path):
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af', 'highpass=f=70', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', f'{KBPS}k', path], input=x.astype('<f4').tobytes(), check=True)
 
 
-def speak(who, part=(1, 1), takes=4, minutes=1e9):
+def told(m, ear, w, t, tone, usual, takes, enough=None):
+    """The best of several takes: (score, what was heard, sound, seconds), its rate, and how many it took."""
+    words = t.strip('…—♪ ').replace('♪', ''); n = len(re.sub(r'[^\u4e00-\u9fff]', '', t)); best = None; enough = enough or (0.99 if n < 4 else 0.86)
+    for i, take in enumerate(takes):
+        # one that keeps going wrong is said more plainly
+        x, sr = generate(m, f'({tone if i < 2 else tone.split("，")[0]}){words}', 7 + 1000 * take, f'{HERE}/refs/{w}.flac')
+        x = trim(x, sr); sec = len(x) / sr
+        s, heard = ear.score(words, x, sr) if sec > 0.15 else (0, '')
+        if sec > 1.4 + n * 0.45 or sec < n * 0.09: s -= 0.3                      # drawn out, or swallowed
+        hz = pitch(x, sr); far = abs(np.log2(hz / usual)) if hz and usual else 0
+        s -= max(0, far - 0.45) * 0.5                                            # somebody else's voice
+        if best is None or s > best[0]: best = (s, heard, x, sec)
+        if best[0] >= enough: break
+    return best, sr, i + 1
+
+
+def again(path):
+    """The doubtful lines of a doubts.json, up to eight new takes each; the old one stays where none is better."""
+    tones = json.load(open(f'{HERE}/styles.json')); index = json.load(open(f'{OUT}/index.json')); left = []; list_ = json.load(open(path))
+    m = model(); ear = Ear(); usual = {w: pitch(*sf.read(f'{HERE}/refs/{w}.flac', dtype='float32')) for w in {j[0] for j in list_}}
+    for w, k, t, was, heard in list_:
+        best, sr, n = told(m, ear, w, t, tones.get(t, '自然，亲切'), usual[w], range(4, 12), 0.95)
+        if best[0] > was: mp3(level(best[2], sr, CAST[w].get('gain', 1)), sr, f'{OUT}/{w}/{k}.mp3'); index[w][k] = round(best[3], 2); json.dump(index, open(f'{OUT}/index.json', 'w'), separators=(',', ':'), sort_keys=True)
+        print(w, t, was, '->', round(float(best[0]), 2), best[1], 'takes', n, flush=True)
+        if max(best[0], was) < 0.86: left.append((w, k, t, round(float(max(best[0], was)), 2), best[1] if best[0] > was else heard))
+    json.dump(left, open(f'{WORK}/left.json', 'w'), ensure_ascii=False, indent=0); print('DONE, still doubtful:', len(left), flush=True)
+
+
+def count(who, takes=12):
+    """The countdown is called in one breath and cut between the numbers: a single syllable on its own comes out badly."""
+    numbers = '十九八七六五四三二一'; lines = json.load(open(f'{HERE}/lines.json')); index = json.load(open(f'{OUT}/index.json')); m = model(); ear = Ear()
+    for w in who:
+        names = {t: k for k, t in lines[w].items()}; keys = [names[c + '！'] for c in numbers]; best = None
+        for take in range(takes):
+            x, sr = generate(m, '(洪亮，兴奋，倒数，一个一个地喊)' + '！'.join(numbers) + '！', 7 + 1000 * take, f'{HERE}/refs/{w}.flac')
+            n = sr // 100; e = np.array([np.sqrt(np.mean(x[i:i + n] ** 2)) for i in range(0, len(x) - n, n)]); parts = []
+            # quiet for a tenth of a second parts two numbers; try stricter levels until there are ten
+            for cut in (0.02, 0.03, 0.05, 0.08, 0.12, 0.17):
+                runs = []; last = -99
+                for i in np.where(e > e.max() * cut)[0]:
+                    if i - last > 9: runs.append([i, i])
+                    runs[-1][1] = i; last = i
+                runs = [r for r in runs if r[1] - r[0] > 9]
+                if len(runs) == 10: parts = [x[max(0, a - 3) * n:(b + 6) * n] for a, b in runs]; break
+            s, heard = ear.score(numbers, x, sr); print(w, take, len(parts), round(s, 2), heard, flush=True)
+            if parts and (best is None or s > best[0]): best = (s, parts)
+            if best and best[0] >= 0.99: break
+        if not best: print(w, 'none could be parted', flush=True); continue
+        for k, p in zip(keys, best[1]): p = trim(p, sr); mp3(level(p, sr, CAST[w].get('gain', 1)), sr, f'{OUT}/{w}/{k}.mp3'); index.setdefault(w, {})[k] = round(len(p) / sr, 2)
+        json.dump(index, open(f'{OUT}/index.json', 'w'), separators=(',', ':'), sort_keys=True); print(w, 'counts', [index[w][k] for k in keys], flush=True)
+
+
+def speak(who, part=(1, 1), takes=4, minutes=1e9, but=None):
     lines = json.load(open(f'{HERE}/lines.json')); tones = json.load(open(f'{HERE}/styles.json')); began = time.time()
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}
     who = [w for w in who if os.path.exists(f'{HERE}/refs/{w}.flac')]
-    todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {})]
+    todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {}) and k not in (but or {}).get(w, {})]
     # everybody's lines dealt out like cards, long and short alike
     todo = sorted(todo, key=lambda j: (len(j[2]), j[0], j[1]))[part[0] - 1::part[1]]
     print(len(todo), 'lines to speak', flush=True)
@@ -143,26 +199,17 @@ def speak(who, part=(1, 1), takes=4, minutes=1e9):
     doubts = []
     for i, (w, k, t) in enumerate(todo):
         if time.time() - began > minutes * 60: print('time is up', flush=True); break
-        words = t.strip('…—♪ ').replace('♪', ''); n = len(re.sub(r'[^\u4e00-\u9fff]', '', t)); tone = tones.get(t, '自然，亲切'); best = None; t0 = time.time()
-        for take in range(takes):
-            # one that keeps going wrong is said more plainly
-            x, sr = generate(m, f'({tone if take < 2 else tone.split("，")[0]}){words}', 7 + 1000 * take, f'{HERE}/refs/{w}.flac')
-            x = trim(x, sr); sec = len(x) / sr
-            s, heard = ear.score(words, x, sr) if sec > 0.15 else (0, '')
-            if sec > 1.4 + n * 0.45 or sec < n * 0.09: s -= 0.3                      # drawn out, or swallowed
-            hz = pitch(x, sr); far = abs(np.log2(hz / usual[w])) if hz and usual[w] else 0
-            s -= max(0, far - 0.45) * 0.5                                            # somebody else's voice
-            if best is None or s > best[0]: best = (s, heard, x, sec)
-            if best[0] >= (0.99 if n < 4 else 0.86): break
-        else: doubts.append((w, k, t, round(float(best[0]), 2), best[1]))
+        t0 = time.time(); best, sr, n = told(m, ear, w, t, tones.get(t, '自然，亲切'), usual[w], range(takes))
+        if best[0] < (0.99 if len(re.sub(r'[^\u4e00-\u9fff]', '', t)) < 4 else 0.86): doubts.append((w, k, t, round(float(best[0]), 2), best[1]))
         mp3(level(best[2], sr, CAST[w].get('gain', 1)), sr, f'{OUT}/{w}/{k}.mp3'); index.setdefault(w, {})[k] = round(best[3], 2)
         json.dump(index, open(f'{OUT}/index.json', 'w'), separators=(',', ':'), sort_keys=True)
         json.dump(doubts, open(f'{OUT}/doubts.json', 'w'), ensure_ascii=False, indent=0)
-        print(f'{i + 1}/{len(todo)} {w} {t} {best[0]:.2f} {best[3]:.1f} s in {time.time() - t0:.0f}, takes {take + 1}', flush=True)
+        print(f'{i + 1}/{len(todo)} {w} {t} {best[0]:.2f} {best[3]:.1f} s in {time.time() - t0:.0f}, takes {n}', flush=True)
     print('DONE, doubtful:', len(doubts), flush=True)
 
 
 def join(parts):
+    os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}; doubts = []
     for p in parts:
         for w, mine in json.load(open(f'{p}/index.json')).items():
@@ -178,13 +225,18 @@ def join(parts):
     json.dump(index, open(f'{OUT}/index.json', 'w'), separators=(',', ':'), sort_keys=True)
     missing = sum(k not in index.get(w, {}) for w, v in lines.items() for k in v)
     print(sum(map(len, index.values())), 'recordings,', missing, 'missing, doubtful:'); print('\n'.join(map(str, doubts)))
+    json.dump(doubts, open(f'{WORK}/doubts.json', 'w'), ensure_ascii=False, indent=0)
 
 
 if __name__ == '__main__':
     args = sys.argv[1:]; part = (1, 1); minutes = 1e9
     if '--part' in args: i = args.index('--part'); part = tuple(map(int, args[i + 1].split('/'))); del args[i:i + 2]
     if '--minutes' in args: i = args.index('--minutes'); minutes = float(args[i + 1]); del args[i:i + 2]
+    but = None
+    if '--but' in args: i = args.index('--but'); but = json.load(open(args[i + 1])); del args[i:i + 2]
     who = args[1].split(',') if len(args) > 1 and args[0] != 'join' else list(CAST)
     if args[0] == 'design': design(who)
+    elif args[0] == 'count': count(who)
     elif args[0] == 'join': join(args[1:])
-    else: speak(who, part, minutes=minutes)
+    elif args[0] == 'again': os.makedirs(WORK, exist_ok=True); again(args[1])
+    else: speak(who, part, minutes=minutes, but=but)

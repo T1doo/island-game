@@ -58,7 +58,7 @@ export class Paving {
     for (const [a, b] of this.stretches) {
       for (let i = a; i < b; i++) {
         const p = S[i], q = S[i + 1], half = Math.max(p.half, q.half);
-        world.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, half - 0.03, undefined, undefined, this.lap(i), this.lap(i + 1));
+        world.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, half - 0.03, undefined, undefined, this.lap(i), this.lap(i + 1)).solid = true;
       }
       for (let i = a; i <= b; i++) world.keepClear(S[i].x, S[i].z, (S[i].half || 1) + 0.35);
     }

@@ -463,6 +463,16 @@ def write_tables(loops, shots, music):
         _, m = freesound(src)
         md.append(f"| {', '.join(sorted(set(uses)))} | {m['title']} | {m['user']} | [Freesound #{m['id']}]({m['url']}) | CC0 |")
     md.append(f'| sfx/step_sand, sfx/step_rock | Fantozzi\'s Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt]({FANTOZZI_PAGE}) | CC0 |')
+    # the residents' voices are made by tools/voices
+    md += ['', '## 岛民配音',
+           '',
+           '岛上所有人说的话都是 AI 合成的，没有真人录音，也没有模仿任何真实的人：每个人的声音由语音模型根据一句文字描述（年龄、音色、性格，见 `tools/voices/cast.json`）凭空设计出来，再用这个声音逐句说出台词。',
+           '',
+           '| 用在 | 模型 | 作者 | 来源 | 许可 |',
+           '| --- | --- | --- | --- | --- |',
+           '| voice/ | VoxCPM2 | OpenBMB（面壁智能与清华大学） | [openbmb/VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) | Apache 2.0 |',
+           '',
+           '录好的句子用 Whisper（OpenAI，MIT）听写一遍来核对；它只在制作时使用，不随游戏分发。']
     md += ['', '## 音乐', '',
            f'背景音乐全部出自 {MUSIC_AUTHOR}（[incompetech.com]({KM_PAGE})），以 [Creative Commons Attribution 4.0]({MUSIC_LICENSE[1]}) 许可使用。',
            '按许可要求署名如下；曲目经过统一响度、加淡入淡出，过长的剪短到四分钟。', '',

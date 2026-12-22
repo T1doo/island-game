@@ -3,6 +3,7 @@ import type { Player } from '../player/Player';
 import type { Contact } from '../player/Touch';
 import type { World } from '../world/World';
 import type { Offer } from './Interact';
+import type { Models } from './play/kit';
 
 const N = new THREE.Vector3(), T = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -169,24 +170,28 @@ export class BeachBall {
   }
 }
 
-interface Stack { x: number; y: number; z: number; group: THREE.Group; stones: THREE.Mesh[]; top: number; seed: number }
+interface Stack { x: number; y: number; z: number; group: THREE.Group; stones: THREE.Object3D[]; top: number; seed: number }
+
+/** The size of the slab a tower stands on. */
+const SLAB = 0.75;
+/** The river stones of a tower from the foot up (`cairnStone…` in tools/blender/stonework.py, the largest first): which one, and its size. */
+const PEBBLES: [number, number][] = [[0, 0.8], [1, 0.8], [2, 0.8], [3, 0.8], [4, 0.82], [5, 0.86], [4, 0.52], [5, 0.5]];
 
 /**
- * Little towers of beach stones the player can add to, one stone at a time. A full tower can be knocked over to
+ * Little towers of river stones on a flat slab that the player can add to, one stone at a time. A full tower can be knocked over to
  * start again.
  */
 export class StoneStacks {
-  static readonly FULL = 8;
+  static readonly FULL = PEBBLES.length;
   readonly group = new THREE.Group();
   onSound: (name: string, volume: number, rate: number) => void = () => {};
   onSay: (text: string) => void = () => {};
   private stacks: Stack[] = [];
   private pending: { at: number; stack: Stack } | null = null;
-  private fallen: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; floor: number }[] = [];
+  private fallen: { mesh: THREE.Object3D; vel: THREE.Vector3; life: number; floor: number }[] = [];
   private clock = 0;
-  private readonly mats = [0x8d8a82, 0x9a968c, 0x7c7a75, 0xa39c8e, 0x86827a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, flatShading: true }));
 
-  constructor(private world: World, near: [number, number][]) {
+  constructor(private world: World, private models: Models, near: [number, number][]) {
     near.forEach(([cx, cz], i) => {
       // the flattest open spot a few steps from the given point
       let best: [number, number] | null = null, flat = 0.9;
@@ -195,12 +200,15 @@ export class StoneStacks {
         if (s > flat && y > 0.7 && world.climbAt(x, z) - y < 0.05 && world.groundAt(x, z, y) - y < 0.05) { flat = s; best = [x, z]; }
       }
       if (!best) return;
-      const st: Stack = { x: best[0], y: world.terrainAt(best[0], best[1]) - 0.03, z: best[1], group: new THREE.Group(), stones: [], top: 0, seed: 77 + i * 131 };
+      const st: Stack = { x: best[0], y: world.terrainAt(best[0], best[1]) - 0.03, z: best[1], group: new THREE.Group(), stones: [], top: models.top('cairnBase') * SLAB - 0.05, seed: 77 + i * 131 };
       st.group.position.set(st.x, st.y, st.z);
+      const slab = models.spawn('cairnBase');
+      slab.scale.setScalar(SLAB); slab.position.y = -0.04; slab.rotation.y = i * 2.1;
+      st.group.add(slab);
       this.group.add(st.group);
       this.stacks.push(st);
       for (let k = 0; k < 3; k++) this.add(st);
-      world.addCollider(st.x, st.z, 0.32);
+      world.addCollider(st.x, st.z, 0.42);
     });
   }
 
@@ -212,9 +220,9 @@ export class StoneStacks {
     for (const st of this.stacks) {
       if (Math.hypot(st.x - p.x, st.z - p.z) > 1.35 || Math.abs(st.y - p.y) > 1.2) continue;
       const face = () => { player.yaw = Math.atan2(st.x - p.x, st.z - p.z); };
-      if (st.stones.length >= StoneStacks.FULL) return { text: '把石堆推倒重来', at: { x: st.x, y: st.y + 0.5, z: st.z }, act: () => { face(); player.gesture('push', 0.9); this.topple(st); } };
+      if (st.stones.length >= StoneStacks.FULL) return { text: '把石堆推倒重来', at: { x: st.x, y: st.y + st.top * 0.6, z: st.z }, act: () => { face(); player.gesture('push', 0.9); this.topple(st); } };
       return {
-        text: `往石堆上叠一块石头 · 已有 ${st.stones.length} 块`, at: { x: st.x, y: st.y + 0.12 + st.stones.length * 0.09, z: st.z }, act: () => {
+        text: `往石堆上叠一块石头 · 已有 ${st.stones.length} 块`, at: { x: st.x, y: st.y + st.top + 0.05, z: st.z }, act: () => {
           face();
           player.gesture('take', 0.95);
           this.pending = { at: this.clock + 0.5, stack: st };
@@ -250,23 +258,15 @@ export class StoneStacks {
     this.fallen = this.fallen.filter((f) => f.life > 0);
   }
 
-  /** One more stone on top: each a little smaller than the one under it, never quite centred. */
+  /** One more stone on top: each smaller than the one under it, never quite centred. */
   private add(st: Stack): void {
-    const k = st.stones.length, rnd = seeded(st.seed + k * 17);
-    const w = 0.3 * 0.84 ** k * (0.9 + rnd() * 0.2), h = (0.085 + rnd() * 0.035) * 0.93 ** k, d = w * (0.72 + rnd() * 0.22);
-    const geo = new THREE.IcosahedronGeometry(1, 1), pos = geo.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      // the same corner gets the same push wherever it is repeated, so the stone stays closed
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), j = 1 + 0.16 * Math.sin(x * 12.9 + y * 78.2 + z * 37.7 + st.seed + k);
-      pos.setXYZ(i, x * w * j, y * h * (y < 0 ? 0.8 : 1) * j, z * d * j);
-    }
-    geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, this.mats[Math.floor(rnd() * this.mats.length)]);
-    m.position.set((rnd() - 0.5) * w * 0.3, st.top + h * 0.8, (rnd() - 0.5) * w * 0.3);
-    m.rotation.set((rnd() - 0.5) * 0.12, rnd() * 6.28, (rnd() - 0.5) * 0.12);
-    m.castShadow = true; m.receiveShadow = true;
-    m.userData.h = h;
-    st.top += h * 1.62;
+    const k = st.stones.length, rnd = seeded(st.seed + k * 17), [n, size] = PEBBLES[k], name = `cairnStone${n}`;
+    const m = this.models.spawn(name), h = this.models.top(name) * size, off = 0.055 * size * 0.9 ** k;
+    m.position.set((rnd() - 0.5) * off, st.top - 0.004, (rnd() - 0.5) * off);
+    m.rotation.set((rnd() - 0.5) * 0.07, rnd() * 6.28, (rnd() - 0.5) * 0.07);
+    m.scale.setScalar(size);
+    m.userData.h = h * 0.97;
+    st.top += h * 0.97;
     st.group.add(m);
     st.stones.push(m);
   }
@@ -276,8 +276,8 @@ export class StoneStacks {
     const a = Math.random() * 6.28;
     while (st.stones.length > 2) {
       const m = st.stones.pop()!, i = st.stones.length;
-      st.top -= (m.userData.h as number) * 1.62;
-      this.fallen.push({ mesh: m, vel: new THREE.Vector3(Math.sin(a + i * 0.5) * (0.8 + i * 0.22), 0.6 + i * 0.12, Math.cos(a + i * 0.5) * (0.8 + i * 0.22)), life: 3.5, floor: 0.06 });
+      st.top -= m.userData.h as number;
+      this.fallen.push({ mesh: m, vel: new THREE.Vector3(Math.sin(a + i * 0.5) * (0.8 + i * 0.22), 0.6 + i * 0.12, Math.cos(a + i * 0.5) * (0.8 + i * 0.22)), life: 3.5, floor: 0.01 });
     }
     this.onSay('哗啦一声，石堆倒了');
   }

@@ -19,6 +19,14 @@ export default async ({ run }) => {
 
   for (const pl of PLACES) {
     if (only && !only.includes(pl.name)) continue;
+    // houses load in the background while one plays: what stands around this place is there before it is counted
+    await run(async (g, pl) => {
+      g.renderEnabled = false; g.debugCam = pl.cam ?? null;
+      if (pl.at) { g.player.teleport(...pl.at); g.rig.yaw = pl.yaw; g.rig.pitch = pl.pitch; g.rig.snap?.(); }
+      const end = performance.now() + 60000, waiting = () => (g.villas.villas ?? []).some((v) => !v.ready && Math.hypot(v.site.x - g.player.pos.x, v.site.z - g.player.pos.z) < 300);
+      do { g.step(1 / 60); await new Promise((r) => setTimeout(r, 50)); } while (waiting() && performance.now() < end);
+      if (waiting()) console.error('[audit] some houses near this place never finished loading');
+    }, pl);
     const r = await run((g, pl) => {
       const info = g.renderer.info; info.autoReset = false;
       g.debugCam = pl.cam ?? null;

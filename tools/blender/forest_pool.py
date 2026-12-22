@@ -120,20 +120,6 @@ def block(mb, c, half, turn, seed, flat=1.0, n=(30, 18), rough=0.16):
             mb.f.append((rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]))
 
 
-def jump_rock(emit):
-    """Origin in the middle of the level top; +Z towards the water, steps down behind it, the foot 6.5 m below."""
-    mb = MB()
-    block(mb, (0, -0.8, 0.0), (1.35, 0.8, 1.4), 0.1, 1, n=(40, 22), rough=0.13)
-    block(mb, (-0.15, -2.6, -0.15), (1.85, 1.45, 1.75), 0.5, 2, 0.5, rough=0.2)
-    block(mb, (0.25, -4.9, 0.1), (2.3, 1.9, 2.1), -0.3, 3, 0.4, rough=0.2)
-    block(mb, (1.75, -4.6, 0.9), (1.1, 1.25, 1.2), 0.7, 4, 0.5, (24, 14), 0.22)
-    block(mb, (-1.7, -4.3, 1.1), (0.95, 1.0, 1.0), 0.2, 5, 0.5, (24, 14), 0.22)
-    for k in range(5):
-        y = -0.4 * (k + 1)
-        block(mb, (0.12 * (-1) ** k, y - 0.7, -1.62 - 0.56 * k), (0.92 + 0.05 * (k % 2), 0.7, 0.62), 0.12 * (-1) ** k, 6 + k, n=(26, 14), rough=0.12)
-    emit('jumpRock', 'rock', 0, mb, custom_normals=False, sharp_angle=50)
-
-
 def creeper(emit, name, seed, half, length, strands):
     """Hangs down a wall behind it (the wall at -Z): origin at the top."""
     for lod in (0, 1):
@@ -161,6 +147,5 @@ def build_pool(emit):
     tree(emit)
     swing_rope(emit)
     deck(emit)
-    jump_rock(emit)
     creeper(emit, 'creeperA', 5, 1.7, 6.4, 13)
     creeper(emit, 'creeperB', 9, 1.1, 3.8, 9)
