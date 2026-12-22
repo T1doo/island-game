@@ -726,58 +726,6 @@ def welcome_arch(emit):
     out(emit, 'welcomeArch', tri_planks=planks, tri_thatch=thatch, solid=solid)
 
 
-def notice_board(emit):
-    """Board under a little roof. Face: 1.5 x 1.05 centred at y = 1.4, z = 0.05."""
-    planks, thatch = MB(), MB()
-    for sx in (-1, 1):
-        post(planks, sx * 0.92, 0, -0.5, 2.25, 0.065, DARK, 7)
-    box(planks, v3(0, 1.4, 0), (0.86, 0.6, 0.03), WARM)
-    box(planks, v3(0, 2.02, 0), (1.0, 0.04, 0.05), DARK)
-    pitch = math.radians(32)
-    for sgn in (1, -1):
-        box(thatch, v3(0, 2.42 - math.sin(pitch) * 0.24, sgn * math.cos(pitch) * 0.24), (1.2, 0.05, 0.28), shade(WHITE, 0.88), M=rot_x(sgn * pitch))
-    out(emit, 'noticeBoard', tri_planks=planks, tri_thatch=thatch)
-
-
-def sign_board(emit):
-    """A-frame board. Face: 0.56 x 0.8 centred at y = 0.55, leaning back 0.2 rad, z = 0.21."""
-    planks = MB()
-    for sgn in (1, -1):
-        M = rot_x(-sgn * 0.2)
-        box(planks, v3(0, 0.52, sgn * 0.1), (0.32, 0.52, 0.018), WARM, M=M)
-    out(emit, 'signBoard', tri_planks=planks)
-
-
-def log_bench(emit):
-    planks = MB()
-    cylinder(planks, v3(-0.95, 0.4, 0), v3(0.95, 0.4, 0), 0.2, 0.19, 9, shade(WARM, 0.85))
-    box(planks, v3(0, 0.47, 0), (0.95, 0.025, 0.19), WHITE, top_col=WHITE)
-    for sx in (-1, 1):
-        lathe(planks, [(0.17, -0.3), (0.16, 0.3)], 8, DARK, at=(sx * 0.6, 0, 0))
-    out(emit, 'logBench', tri_planks=planks)
-
-
-def woodpile(emit):
-    planks, solid = MB(), MB()
-    rng = random.Random(77)
-    for sx in (-1, 1):
-        post(planks, sx * 0.95, -0.3, -0.3, 1.3, 0.05, DARK, 6)
-        post(planks, sx * 0.95, 0.3, -0.3, 1.05, 0.05, DARK, 6)
-    box(planks, v3(0, 1.22, 0), (1.15, 0.03, 0.5), WARM, M=rot_x(0.36))
-    for row in range(5):
-        for i in range(7 - (row % 2)):
-            x = -0.78 + i * 0.26 + (0.13 if row % 2 else 0)
-            y = 0.11 + row * 0.2
-            c = shade(hexc('#7a5c44'), rng.uniform(0.85, 1.1))
-            cylinder(solid, v3(x, y, -0.28), v3(x, y, 0.28), 0.115, 0.115, 7, c)
-            cylinder(solid, v3(x, y, 0.281), v3(x, y, 0.283), 0.105, 0.0, 7, hexc('#d0b488'), cap=False)
-    lathe(solid, [(0.27, -0.2), (0.25, 0.42)], 9, hexc('#7a5c44'), at=(1.6, 0, 0.2), cap=True)
-    Ma = rot_z(-0.5)
-    cylinder(solid, v3(1.6, 0.42, 0.2), v3(1.6, 0.42, 0.2) + Ma @ v3(0, 0.75, 0), 0.02, 0.02, 5, WOOD_PALE)
-    box(solid, v3(1.6, 0.42, 0.2) + Ma @ v3(0.07, 0.08, 0), (0.1, 0.07, 0.015), IRON, M=Ma)
-    out(emit, 'woodpile', tri_planks=planks, solid=solid)
-
-
 # ------------------------------------------------------------------ the lighthouse
 def build_beach(emit):
     cabana(emit)
@@ -803,7 +751,3 @@ def build_beach(emit):
     beach_toys(emit)
     clothesline(emit)
     welcome_arch(emit)
-    notice_board(emit)
-    sign_board(emit)
-    log_bench(emit)
-    woodpile(emit)

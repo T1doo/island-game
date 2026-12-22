@@ -71,7 +71,7 @@ export class Play {
     this.instruments = new Instruments(ctx, spots.bells, spots.drums, spots.deckBells);
     this.huts = new Huts(ctx, spots.huts);
     this.fireworks = new Fireworks(ctx, spots.fireworks);
-    this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards);
+    this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards, spots.shrines);
     this.sundries.catchLine = () => this.fishing.summary();
     this.balloon = spots.balloon ? new Balloon(ctx, spots.balloon) : null;
     this.sights = new Sights(ctx, spots.mills, spots.wrecks);
