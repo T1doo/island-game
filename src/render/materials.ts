@@ -260,16 +260,17 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           float run = texture2D(uNoiseTex, vec2((vObjPos.x + vObjPos.z) * 0.42, vObjPos.y * 0.045)).r, blot = texture2D(uNoiseTex, vObjPos.xz * 0.11 + vObjPos.y * 0.13).g;
           diffuseColor.rgb *= mix(vec3(0.72, 0.69, 0.62), vec3(1.05), smoothstep(0.22, 0.62, run * 0.6 + blot * 0.5)) * (1.0 - 0.25 * smoothstep(1.6, 0.2, vObjPos.y) * blot);` : ''}
           ${o.kind === 'tri-stone' ? /* glsl */ `
-          // weather: broad stains, and moss that settles from the damp corners outwards, most of it under the trees
-          vec3 an = abs(n); vec2 sq = an.y > 0.6 ? vObjPos.xz : an.x > an.z ? vObjPos.zy : vObjPos.xy;
-          vec3 st = texture2D(uNoiseTex, vObjPos.xz * 0.07 + vObjPos.y * 0.05).rgb, fi = texture2D(uNoiseTex, sq * 0.61).rgb;
-          diffuseColor.rgb *= mix(0.8, 1.12, st.r * 0.6 + fi.r * 0.4);
-          float damp = texture2D(uAuxTex, vWPos2.xz / uWorldSize + 0.5).b * (1.0 - smoothstep(95.0, 135.0, vWPos2.y));
-          float moss = smoothstep(0.5, 0.74, st.g * 0.5 + fi.g * 0.5 + damp * 0.16 + 0.3 * (0.6 - vColor.g)) * (0.3 + 0.7 * damp) * smoothstep(1.8, 3.4, vWPos2.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.135, 0.035) * (0.6 + 0.9 * fi.b), moss * 0.85);
-          // lichen: pale rosettes on the dry sunny stones higher up
-          float lich = smoothstep(0.66, 0.74, texture2D(uNoiseTex, sq * 1.7).r) * smoothstep(0.5, 0.62, st.b) * (1.0 - damp);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.52, 0.42), lich * 0.45);` : ''}
+          // weather, laid on in the world so that no two posts are alike: broad stains, and moss that settles from the
+          // damp corners outwards, most of it under the trees
+          vec3 gn = normalize(vWNrm2), an = abs(gn), q = vWPos2; vec2 sq = an.y > 0.6 ? q.xz : an.x > an.z ? q.zy : q.xy;
+          vec3 st = texture2D(uNoiseTex, q.xz * 0.07 + q.y * 0.05).rgb, fi = texture2D(uNoiseTex, sq * 0.61).rgb, gr = texture2D(uNoiseTex, sq * 3.7).rgb;
+          diffuseColor.rgb *= mix(0.84, 1.12, st.r * 0.6 + fi.r * 0.4);
+          float damp = texture2D(uAuxTex, q.xz / uWorldSize + 0.5).b * (1.0 - smoothstep(95.0, 135.0, q.y));
+          float moss = smoothstep(0.52, 0.86, st.g * 0.42 + fi.g * 0.4 + gr.g * 0.22 + damp * 0.14 + 0.3 * (0.6 - vColor.g)) * (0.25 + 0.75 * damp) * (0.55 + 0.45 * gn.y) * smoothstep(1.8, 3.4, q.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.04) * (0.6 + 0.9 * gr.b), moss * 0.8);
+          // lichen: a pale bloom of small spots on the dry sunny stones higher up
+          float lich = smoothstep(0.56, 0.8, gr.r * 0.6 + fi.b * 0.4) * smoothstep(0.45, 0.7, st.b) * (1.0 - damp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.51, 0.42), lich * 0.28);` : ''}
         }`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);

@@ -12,8 +12,8 @@ HARD = dict(custom_normals=False, sharp_angle=38)
 S = (0.93, 0.92, 0.89)          # pale granite of the carved pieces
 S2 = (0.84, 0.84, 0.82)
 S3 = (0.72, 0.73, 0.72)
-TILE = (0.44, 0.47, 0.48)
-TILE_L = (0.52, 0.55, 0.55)
+TILE = (0.5, 0.55, 0.57)
+TILE_L = (0.62, 0.66, 0.67)
 IRON = hexc('#34312e')
 
 
@@ -234,10 +234,12 @@ def roof(st, tl):
     for sx in (-1, 1):                  # fish tails biting the ridge
         pts = [v3(sx * (R - 0.1), yr + 0.12, 0), v3(sx * (R + 0.09), yr + 0.17, 0), v3(sx * (R + 0.16), yr + 0.34, 0), v3(sx * (R + 0.06), yr + 0.5, 0), v3(sx * (R - 0.09), yr + 0.55, 0), v3(sx * (R - 0.13), yr + 0.47, 0)]
         tube(tl, pts, [0.13, 0.135, 0.105, 0.075, 0.045, 0.02], 8, [TILE_L] * 6, [(0, 0)] * 6, squash=[(1, 0.6)] * 6)
-        for k in range(4):
-            a = 0.5 + k * 0.42
-            q = v3(sx * (R + 0.02), yr + 0.32, 0) + v3(sx * math.cos(a) * 0.2, math.sin(a) * 0.2, 0)
-            tube(tl, [q, q + v3(sx * math.cos(a) * 0.09, math.sin(a) * 0.09, 0)], [0.028, 0.006], 5, [TILE_L] * 2, [(0, 0)] * 2)
+        # its fins: one scalloped blade along the back, a scroll for the eye
+        back = [(0.13, 0.12), (0.25, 0.17), (0.29, 0.27), (0.31, 0.37), (0.25, 0.44), (0.2, 0.54), (0.08, 0.57), (-0.02, 0.63), (-0.05, 0.52), (0.04, 0.45), (0.1, 0.34), (0.06, 0.2)]
+        fin = [(sx * (R - 0.02 + a), yr + b) for a, b in back]
+        prism(tl, fin[::-1] if sx < 0 else fin, -0.028, 0.028, TILE, 0.008)
+        for sz in (-1, 1):
+            scroll(tl, sx * (R + 0.06), yr + 0.24, sz * 0.082, 0.06, 1.5, sx, 0, 0.012, TILE_L, sz)
     # hip ridges, curling up over the corners, small beasts in a row on each
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -356,7 +358,43 @@ def inscribed(emit, name, seed, w, h, d):
     emit(name, 'tri-stone', 0, mb)
 
 
+def cairns(emit):
+    """Two marks that walkers leave: `cairnA` a cone of fitted field stones, 0.9 m; `cairnB` a mossy boulder with three pebbles balanced on it."""
+    rng = np.random.default_rng(5)
+    warm = [(0.8, 0.82, 0.83), (0.7, 0.73, 0.75), (0.86, 0.86, 0.84), (0.62, 0.66, 0.68), (0.76, 0.76, 0.75)]
+
+    def stone(mb, c, half, yaw, lean, seed, res=(16, 11), rnd=0.35):
+        h = v3(*half)
+        rn = min(half) * rnd
+        s = Stone(lambda p: smax(block(p, v3(0, 0, 0), h, rn), block(p @ rot_y(0.75), v3(0, 0, 0), v3(h[0] * 1.12, h[1] * 1.2, h[2] * 1.12), rn), 0.03), seed=seed, rough=0.16 * h[1], chip=0.05 * h[1], scale=0.9 / max(half))
+        m = s.skin((0, -h[1] * 0.25, 0), (0, h[1] * 0.25, 0), res[0], res[1], cap=0.36, col=warm[seed % 5], base=False)
+        mb.merge(m, M=rot_y(yaw) @ rot_z(lean), t=v3(*c))
+    a = MB()
+    seed, y = 0, 0.0
+    for n, ring, w, hh in ((7, 0.33, 0.145, 0.1), (3, 0.13, 0.16, 0.1), (6, 0.26, 0.135, 0.085), (5, 0.19, 0.13, 0.08), (4, 0.135, 0.105, 0.07), (3, 0.085, 0.09, 0.06)):
+        y += hh
+        off = rng.uniform(0, 6)
+        for k in range(n):
+            g = off + k / n * math.tau + rng.uniform(-0.1, 0.1)
+            f = rng.uniform(0.88, 1.12)
+            stone(a, (math.sin(g) * ring, y + rng.uniform(-0.008, 0.008), math.cos(g) * ring), (w * f, hh * 1.12, w * 0.95), g, rng.uniform(-0.09, 0.09), seed)
+            seed += 1
+        y += hh * (0.8 if n != 7 else -1)
+    stone(a, (0.01, y + 0.045, 0.0), (0.12, 0.05, 0.095), 0.6, 0.06, 41)
+    stone(a, (-0.005, y + 0.15, 0.0), (0.05, 0.065, 0.045), 1.4, -0.05, 43, rnd=0.8)
+    emit('cairnA', 'tri-stone', 0, a, custom_normals=False, sharp_angle=52)
+    b = MB()
+    stone(b, (0, 0.1, 0), (0.52, 0.27, 0.38), 0.3, 0.05, 60, (34, 20), 0.95)
+    y = 0.375
+    for k, (w, h, d) in enumerate(((0.21, 0.062, 0.16), (0.14, 0.05, 0.115), (0.075, 0.045, 0.062))):
+        y += h * 0.93
+        stone(b, (0.03 + 0.012 * k, y, -0.02 - 0.01 * k), (w, h, d), 0.7 * k + 0.4, 0.03 * (-1) ** k, 70 + k * 2, (18, 12), 0.98)
+        y += h * 0.93
+    emit('cairnB', 'tri-stone', 0, b, custom_normals=False, sharp_angle=60)
+
+
 def build_trail(emit):
+    cairns(emit)
     gate(emit)
     rail_post(emit)
     rail_chain(emit)

@@ -122,6 +122,16 @@ export class Landmarks {
     this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: w.terrainAt(x, z) + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
   }
 
+  /** A lamp post on the edge of the stone path at station `i`, level with it; false where there is no room. */
+  private stoneLamp(i: number, sd: number, r = 7.5): boolean {
+    const T = this.route.trail.side, at = T.stand(i, sd, 0.26, 0.24);
+    if (!at) return false;
+    T.take(at.x, at.z, 0.3);
+    this.put('lampPost', at.x, at.z, at.yaw, { y: at.y, solid: 'post', far: 320 }, 0.8);
+    this.lamps.push({ x: at.x + Math.sin(at.yaw) * 0.6, y: at.y + 2.55, z: at.z + Math.cos(at.yaw) * 0.6, r, color: WARM, floor: this.route.plan.stations[i].y });
+    return true;
+  }
+
   /** A string of lamps between two posts, 9 m along its own X. */
   private festoon(x: number, z: number, yaw: number): void {
     this.put('festoon', x, z, yaw, { far: 320 }, 0);
@@ -601,17 +611,12 @@ export class Landmarks {
    * carry the trail across, and one at the head of each side path.
    */
   private crossroads(): void {
-    const w = this.world, S = this.route.plan.stations, at = (x: number, z: number) => S.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
-    for (const [px, pz, sd] of [[-31.6, -9.4, 1], [-30, -14, -1], [-28.4, -19, 1]] as const) {       // beside the boards, on alternate sides, leaning over them
-      const s = at(px, pz), off = 1.75, x = s.x - s.dz * off * sd, z = s.z + s.dx * off * sd, yaw = Math.atan2(s.x - x, s.z - z);
-      const foot = Math.min(w.terrainAt(x, z), s.y);
-      this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y: Math.max(foot, s.y - 0.7) }, 0.8);
-      this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: Math.max(foot, s.y - 0.7) + 2.55, z: z + Math.cos(yaw) * 0.6, r: 8, color: WARM, floor: s.y });
-    }
+    const w = this.world, f = this.route.plan.fork;
+    for (const [k, sd] of [[-6, 1], [0, -1], [6, 1]] as const) this.stoneLamp(f + k, sd, 8) || this.stoneLamp(f + k, -sd, 8);
     for (const id of ['pool', 'east']) {                // and one at the beginning of each of the two paths
       const P = w.meta.paths.find((p) => p.id === id)?.pts;
       if (!P) continue;
-      const k = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 5), [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), sd = id === 'pool' ? 1 : -1;
+      const k = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 6.5), [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), sd = id === 'pool' ? 1 : -1;
       this.lamp(bx + (bz - az) / l * 1.7 * sd, bz - (bx - ax) / l * 1.7 * sd, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
     }
   }
@@ -620,20 +625,14 @@ export class Landmarks {
   private trailLamps(lanterns: { x: number; z: number }[]): void {
     const w = this.world, S = this.route.plan.stations;
     const taken = (x: number, z: number, r: number) => lanterns.some((l) => Math.hypot(l.x - x, l.z - z) < r) || this.items.some((i) => Math.hypot(i.x - x, i.z - z) < (i.asset === 'lampPost' ? r : 1.6));
-    // the way to the summit: one every 26 m or so on alternate sides, and one at the foot and head of every ladder and bridge
+    // the way to the summit: one every 22 m or so on alternate sides, closer where steps, boards and bridges begin
     let last = -100, side = 1;
     for (let i = 14; i < S.length - 6; i++) {
       const s = S[i];
-      if (s.kind !== 0) continue;
-      const edge = S[i + 2].kind !== 0 || S[i - 2].kind !== 0;
+      if (!s.half || Math.abs(i - this.route.plan.fork) < 14 || Math.abs(i - this.route.plan.gate) < 5) continue;
+      const edge = !S[i + 2].half || !S[i - 2].half;
       if (s.dist - last < (edge ? 9 : 22)) continue;
-      for (const sd of [side, -side]) {
-        const x = s.x - s.dz * 1.75 * sd, z = s.z + s.dx * 1.75 * sd, g = w.terrainAt(x, z);
-        if (Math.abs(g - s.y) > 0.75 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 7)) continue;
-        this.lamp(x, z, Math.atan2(s.x - x, s.z - z));
-        last = s.dist; side = -sd;
-        break;
-      }
+      for (const sd of [side, -side]) if (!taken(s.x - s.dz * 1.5 * sd, s.z + s.dx * 1.5 * sd, 7) && this.stoneLamp(i, sd)) { last = s.dist; side = -sd; break; }
     }
     // the other paths, more thinly
     for (const path of w.meta.paths) {

@@ -146,8 +146,8 @@ export interface Ladder extends Climbable {
 
 /**
  * The marked trail from the beach to the summit, built from the plan in routePlan.ts: plank roads and stairs where
- * the ground is too steep to walk, ladders up the short walls, a rope bridge over the gorge, and red-banded
- * waymarks all the way from the spawn point.
+ * the ground is too steep to walk, ladders up the short walls, a rope bridge over the gorge, and beside all
+ * of it what TrailSide sets out.
  */
 export class Route {
   readonly plan: RoutePlan;
@@ -200,6 +200,7 @@ export class Route {
       // a rail needs two posts: drop the odd one that stands alone
       for (let i = a + 1; i < b; i++) for (const bit of [1, 2]) if ((this.rails[i] & bit) && !(this.rails[i - 1] & bit) && !(this.rails[i + 1] & bit)) this.rails[i] &= ~bit;
     }
+    this.trail.rails(this.rails);
     // nothing grows on the trail, and rocks keep off the boards
     for (let i = 0; i < S.length; i++) if ((i < e || i > w) && !S[i].half) world.keepClear(S[i].x, S[i].z, S[i].kind === 0 ? 1.0 : 1.7);
 
@@ -295,7 +296,7 @@ export class Route {
       dressing.adopt(mesh, g.boundingSphere!.center.clone(), g.boundingSphere!.radius, far);
     };
 
-    this.trail.build(assets, dressing);
+    this.trail.build(assets, dressing, this.rails);
     // ---- plank roads and stairs
     for (const [a, b] of this.plan.runs) {
       const planks = new Batch(), ropes = new Batch();
@@ -311,7 +312,10 @@ export class Route {
           for (; acc < run; acc += spacing) {         // treads: level boards, closer together the steeper it gets
             const c = A.clone().lerp(B, acc / run);
             c.y -= 0.03;
-            planks.box(c, sd.clone().multiplyScalar(HALF_WIDTH - 0.03), V(0, 0.028, 0), dir.clone().multiplyScalar(Math.min(spacing, 0.36) / 2 - 0.012), (i + Math.round(acc * 10)) % 3 ? WARM : PALE);
+            // split planks: no two quite as long, as thick or as grey as their neighbours, two iron nail heads on each beam
+            const n = i * 7 + Math.round(acc * 10), odd = (k: number) => { const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }, tone = 0.78 + 0.27 * odd(1);
+            planks.box(c.clone().addScaledVector(sd, (odd(2) - 0.5) * 0.04).add(V(0, -0.006 + odd(3) * 0.006, 0)), sd.clone().multiplyScalar(HALF_WIDTH + 0.02 + odd(4) * 0.04), V(0, 0.034, 0), dir.clone().multiplyScalar(Math.min(spacing, 0.36) / 2 - 0.008), [tone, tone * 0.95, tone * (0.84 + 0.1 * odd(5))]);
+            for (const sg of [-1, 1]) for (const e of [-1, 1]) ropes.thin(() => ropes.box(c.clone().addScaledVector(sd, sg * (HALF_WIDTH - 0.16)).addScaledVector(dir, e * Math.min(spacing, 0.36) * 0.22).add(V(0, 0.034, 0)), sd.clone().multiplyScalar(0.012), V(0, 0.005, 0), dir.clone().multiplyScalar(0.012), [0.07, 0.06, 0.055]));
             const rise = spacing * slope;
             if (rise > 0.1) {                         // stairs: a riser closes the gap under the nose of each tread
               const up = q.y > p.y ? 1 : -1;
@@ -319,7 +323,7 @@ export class Route {
             }
           }
           acc -= run;
-          for (const sg of [-1, 1]) planks.beam(at(p, sg * (HALF_WIDTH - 0.16), -0.16), at(q, sg * (HALF_WIDTH - 0.16), -0.16), 0.08, 0.2, DARK);   // stringers
+          for (const sg of [-1, 1]) planks.beam(at(p, sg * (HALF_WIDTH - 0.16), -0.16), at(q, sg * (HALF_WIDTH - 0.16), -0.17), 0.11, 0.2, DARK);   // stringers
         }
         if (onBridge) continue;
         // posts every two metres: legs down to the ground where the boards hang over it, a rail where there is a drop
@@ -330,14 +334,21 @@ export class Route {
           const lone = !rail || !(this.rails[i - 1] & (1 << k)) || !(this.rails[i + 1] & (1 << k));     // first or last post of a rail
           if ((i - a) % 2 && i !== b && !(rail && lone)) { if (!rail) railPost[k] = null; continue; }
           const px = p.x - p.dz * L * sg, pz = p.z + p.dx * L * sg, gy = world.terrainAt(px, pz);
-          const top = V(px, p.y + (rail ? 1.02 : -0.04), pz);
+          const top = V(px, p.y + (rail ? 1.04 : -0.04), pz);
           const hang = p.y - gy > 8;                  // out over the gorge: no leg can reach, the boards rest on the rim
-          if (p.y - gy > 0.3 || rail) planks.pole(V(px, hang ? p.y - 0.45 : Math.min(gy - 0.35, p.y - 0.4), pz), top, 0.065, 0.055, 6, DARK);
+          if (p.y - gy > 0.3 || rail) planks.pole(V(px, hang ? p.y - 0.45 : Math.min(gy - 0.35, p.y - 0.4), pz), V(px, p.y - 0.06, pz), 0.085, 0.075, 8, DARK);
           if (p.y - gy > 0.3 && !hang) legs.push(V(px, gy, pz));
           const prev = railPost[k];
+          if (rail) {                                 // a squared post with a worn head, lashed to the leg under it
+            planks.box(V(px, p.y + 0.42, pz), V(p.dx * 0.055, 0, p.dz * 0.055), V(0, 0.68, 0), V(-p.dz * 0.055, 0, p.dx * 0.055), DARK);
+            planks.box(V(px, p.y + 1.125, pz), V(p.dx * 0.07, 0, p.dz * 0.07), V(0, 0.025, 0), V(-p.dz * 0.07, 0, p.dx * 0.07), WARM);
+            for (const y of [-0.02, 0.99]) for (let q = 0; q < 3; q++) ropes.thin(() => ropes.box(V(px, p.y + y + q * 0.022, pz), V(p.dx * 0.061, 0, p.dz * 0.061), V(0, 0.01, 0), V(-p.dz * 0.061, 0, p.dx * 0.061), ROPE));
+          }
           if (rail && prev && prev.distanceTo(top) < 3.2) {
-            planks.beam(prev.clone().add(V(0, -0.04, 0)), top.clone().add(V(0, -0.04, 0)), 0.06, 0.07, WARM);
-            ropes.pole(prev.clone().add(V(0, -0.5, 0)), top.clone().add(V(0, -0.5, 0)), 0.016, 0.016, 4, ROPE);
+            const line = (y: number, w: number, h: number, c: RGB) => planks.beam(prev.clone().add(V(0, y, 0)), top.clone().add(V(0, y, 0)), w, h, c);
+            line(-0.02, 0.09, 0.065, WARM); line(-0.42, 0.045, 0.07, PALE); line(-0.8, 0.045, 0.07, WARM);
+            const mid = prev.clone().lerp(top, 0.5);      // a short upright between the lower two
+            planks.beam(mid.clone().add(V(0, -0.8, 0)), mid.clone().add(V(0, -0.42, 0)), 0.045, 0.045, DARK);
           }
           railPost[k] = rail ? top : null;
         }
@@ -376,33 +387,13 @@ export class Route {
 
     this.buildBridge(assets, dressing, woodMat, woodDepth);
 
-    // ---- waymarks: a red-banded post every 26 metres on the open stretches, turn about left and right
-    let last = -100, flip = 1;
-    for (let i = 6; i < S.length - 3; i++) {
-      const p = S[i];
-      if (p.kind !== 0 || S[i - 2].kind !== 0 || S[i + 2].kind !== 0 || p.dist - last < 26) continue;
-      const x = p.x - p.dz * 1.35 * flip, z = p.z + p.dx * 1.35 * flip;
-      if (Math.abs(world.terrainAt(x, z) - p.y) > 0.6 || world.steepAt(x, z) < 0.8) continue;
-      dressing.place('trailPost', x, z, Math.atan2(p.dx, p.dz), { tint: 0xd9483b, solid: 'post', far: 130 });
-      last = p.dist; flip = -flip;
-    }
-    // the arch at the start of the trail, and the gate where the mountain path proper begins
+    // the arch at the start of the trail (the gate where the mountain path proper begins is TrailSide's)
     const s0 = S[5], yaw0 = Math.atan2(s0.dx, s0.dz);
     dressing.place('welcomeArch', s0.x, s0.z, yaw0, { far: 320 });
     for (const sg of [-1, 1]) world.addCollider(s0.x - s0.dz * 2.1 * sg, s0.z + s0.dx * 2.1 * sg, 0.16);
     const fwd = V(s0.dx, 0, s0.dz);
     dressing.label('望海峰登顶步道', s0.x - fwd.x * 0.06, s0.y + 2.5, s0.z - fwd.z * 0.06, yaw0 + Math.PI, 2.4, 0.56, { color: '#f6ecd4', sub: '沿红色路标一直走 · 全程约 1 公里' });
     dressing.label('月牙湾', s0.x + fwd.x * 0.06, s0.y + 2.5, s0.z + fwd.z * 0.06, yaw0, 2.4, 0.56, { color: '#f6ecd4' });
-    let gate = 0;
-    const th = find(world, 'summit');
-    for (let i = 0; i < S.length; i++) if (Math.hypot(S[i].x - th[0], S[i].z - th[1]) < Math.hypot(S[gate].x - th[0], S[gate].z - th[1])) gate = i;
-    while (gate > 10 && (S[gate].kind !== 0 || S[gate + 2].kind !== 0 || S[gate - 2].kind !== 0)) gate--;
-    const sg = S[gate], yawG = Math.atan2(sg.dx, sg.dz);
-    dressing.place('torii', sg.x, sg.z, yawG, { far: 320 });
-    for (const k of [-1, 1]) {
-      world.addCollider(sg.x - sg.dz * 1.6 * k, sg.z + sg.dx * 1.6 * k, 0.2);
-      dressing.place('stoneLantern', sg.x - sg.dz * 2.5 * k - sg.dx * 1.2, sg.z + sg.dx * 2.5 * k - sg.dz * 1.2, yawG, { solid: 'tall', far: 200 });
-    }
   }
 
   private buildBridge(assets: GameAssets, dressing: Dressing, woodMat: THREE.Material, woodDepth: THREE.Material): void {
@@ -531,7 +522,7 @@ export class Route {
       }
       if (best >= 0) {
         const s = S[best], bridge = best > e && best < w;
-        const off = (p.x - s.x) * -s.dz + (p.z - s.z) * s.dx - (bridge ? sideNow : 0), lim = bridge ? 0.42 : HALF_WIDTH - 0.22;
+        const off = (p.x - s.x) * -s.dz + (p.z - s.z) * s.dx - (bridge ? sideNow : 0), lim = bridge ? 0.42 : (s.half ? s.half - 0.17 : HALF_WIDTH) - 0.22;
         const bit = off > 0 ? 2 : 1;
         if ((this.rails[best] & bit) && Math.abs(off) > lim && Math.abs(off) < lim + 0.45) {
           const push = (lim - Math.abs(off)) * Math.sign(off);
@@ -574,9 +565,4 @@ export class Route {
     }
     return best;
   }
-}
-
-function find(world: World, id: string): [number, number] {
-  const p = world.meta.paths.find((q) => q.id === id)!.pts[0];
-  return [p[0], p[2]];
 }

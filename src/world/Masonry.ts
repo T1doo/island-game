@@ -81,6 +81,15 @@ export class Masonry {
     return g;
   }
 
+  /** Takes over the stones of another. */
+  absorb(m: Masonry): void {
+    const base = this.pos.length / 3;
+    for (const v of m.pos) this.pos.push(v);
+    for (const v of m.nrm) this.nrm.push(v);
+    for (const v of m.col) this.col.push(v);
+    for (const i of m.idx) this.idx.push(base + i);
+  }
+
   /** Every triangle, nine numbers each: what the masonry collides as. */
   solids(out: number[] = []): number[] {
     for (const i of this.idx) out.push(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]);

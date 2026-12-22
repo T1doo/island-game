@@ -25,6 +25,7 @@ export function applyTrail(assets: Pick<GameAssets, 'meta' | 'height' | 'splat' 
   plan = planRoute({ heightAt, steepAt }, pts('main'), pts('summit'));
   const S = plan.stations;
 
+  const before = h.slice();
   // a point that stands too high pulls down the three corners of its triangle, each by its share
   for (let pass = 0; pass < 6; pass++) for (let i = 0; i < S.length - 1; i++) {
     const a = S[i], b = S[i + 1];
@@ -39,6 +40,19 @@ export function applyTrail(assets: Pick<GameAssets, 'meta' | 'height' | 'splat' 
       h[p] -= wp * f; h[q] -= wq * f; h[r] -= wr * f;
     }
   }
+
+  // what is left standing beside a deep cut would be a thin blade of earth: the bank is laid back, a little less with every vertex
+  const dug = new Map<number, number>(), level = new Map<number, [number, number]>();
+  for (const s of S) if (s.half) { const a = Math.round((s.x + half) / cell), b = Math.round((s.z + half) / cell); for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const k = (b + j) * n + a + i, d = Math.hypot((a + i) * cell - half - s.x, (b + j) * cell - half - s.z), l = level.get(k); dug.set(k, before[k] - h[k]); if (!l || d < l[0]) level.set(k, [d, s.y]); } }
+  for (let pass = 0; pass < 3; pass++) {
+    const next: [number, number][] = [];
+    for (const [k, d] of dug) {
+      const m = Math.max(...[1, -1, n, -n].map((o) => dug.get(k + o) ?? 0)) * 0.62, r = [n + 1, n - 1, 1 - n, -1 - n].reduce((t, o) => Math.max(t, dug.get(k + o) ?? 0), 0) * 0.5;
+      if (Math.max(m, r) > d) next.push([k, Math.max(m, r)]);
+    }
+    for (const [k, d] of next) dug.set(k, d);
+  }
+  for (const [k, d] of dug) if (d > 0) h[k] = Math.min(h[k], Math.max(before[k] - d, level.get(k)![1] - 0.25));
 
   // bare earth only a hand's breadth beyond the kerb; other paths keep theirs where they join
   const m = assets.mapSize, px = size / m, sp = assets.splat, others: [number, number][] = [];

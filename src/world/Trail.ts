@@ -3,8 +3,10 @@ import type { GameAssets } from '../core/Assets';
 import { StaticBatch, type BatchItem } from '../render/StaticBatch';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { Dressing } from './Dressing';
+import { dressMaterial } from './dressMaterials';
 import { Masonry, type P3, type Tone } from './Masonry';
 import type { RoutePlan, Station } from './routePlan';
+import { TrailSide } from './TrailSide';
 import type { World } from './World';
 
 /** Slopes gentler than this are paved as a ramp, steeper ones have steps. */
@@ -28,7 +30,13 @@ interface Tread { d0: number; d1: number; y: number; rise: number }
 export class Trail {
   /** first and last station of every paved stretch */
   readonly stretches: [number, number][] = [];
+  /** what stands beside it */
+  readonly side: TrailSide;
   private seed = 77;
+  /** the first metres of the paths that leave it, laid in stone down (or up) to the ground they run on */
+  private spurs: { station: number; sd: number; at: P3[] }[] = [];
+  private posts: THREE.Matrix4[] = [];
+  private chains: THREE.Matrix4[] = [];
 
   constructor(private world: World, private plan: RoutePlan) {
     const S = plan.stations;
@@ -48,6 +56,67 @@ export class Trail {
       }
       for (let i = a; i <= b; i++) world.keepClear(S[i].x, S[i].z, (S[i].half || 1) + 0.35);
     }
+    for (const p of world.meta.paths) if (p.id !== 'main' && p.id !== 'summit') for (const pts of [p.pts, p.pts.slice().reverse()]) this.spur(pts.map((q) => [q[0], q[2]]));
+    this.side = new TrailSide(world, plan);
+  }
+
+  /** A path that begins on the trail: slabs from the kerb out to where the ground has come level with them. */
+  spur(line: [number, number][], whole = false): void {
+    const S = this.plan.stations, w = this.world;
+    let i = 0;
+    for (let k = 0; k < S.length; k++) if (Math.hypot(S[k].x - line[0][0], S[k].z - line[0][1]) < Math.hypot(S[i].x - line[0][0], S[i].z - line[0][1])) i = k;
+    const s = S[i];
+    if (!s.half || Math.hypot(s.x - line[0][0], s.z - line[0][1]) > 2.5 || line.length < 2) return;
+    const fine: P3[] = [];
+    let from = Infinity, walked = 0;
+    for (let k = 0; k + 1 < line.length && walked < 9; k++) {
+      const [ax, az] = line[k], [bx, bz] = line[k + 1], l = Math.hypot(bx - ax, bz - az) || 1;
+      for (let t = 0; t < l && walked < 9; t += 0.12, walked += 0.12) {
+        const x = ax + (bx - ax) * t / l, z = az + (bz - az) * t / l, off = Math.abs((x - s.x) * -s.dz + (z - s.z) * s.dx);
+        if (off < s.half - 0.04 && from === Infinity) continue;
+        if (from === Infinity) from = walked;
+        fine.push([x, w.terrainAt(x, z), z]);
+      }
+    }
+    if (fine.length < (whole ? 5 : 12)) return;
+    let n = whole ? fine.length - 1 : 10;
+    while (!whole && n < fine.length - 1 && (Math.abs(fine[n][1] + 0.04 - s.y) > 0.3 * n * 0.12)) n++;
+    if (n > 58) return;
+    const end = Math.max(fine[n][1] + 0.05, whole ? s.y - 0.18 : -Infinity), at = fine.slice(0, n + 1).map(([x, g, z], k): P3 => [x, Math.max(s.y + (end - s.y) * k / n, k > 2 ? g + 0.03 : -Infinity), z]);
+    const keep = at.filter((_, k) => k % 4 === 0 || k === n);
+    for (let k = 0; k + 1 < keep.length; k++) { const a = keep[k], b = keep[k + 1]; w.addDeck(a[0], a[2], a[1], b[0], b[2], b[1], 0.74, undefined, undefined, 0.1, 0.1); w.keepClear(b[0], b[2], 1.2); }
+    this.spurs.push({ station: i, sd: Math.sign((at[n][0] - s.x) * -s.dz + (at[n][2] - s.z) * s.dx) || 1, at: keep });
+  }
+
+  private laySpur(at: P3[]): BatchItem {
+    const m = new Masonry(), dir = (k: number) => { const a = at[Math.max(0, k - 1)], b = at[Math.min(at.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; };
+    const p = (k: number, l: number, f = 0): P3 => { const [dx, dz] = dir(k), q = at[k]; return [q[0] - dz * l + dx * f, q[1], q[2] + dx * l + dz * f]; };
+    for (let k = 0; k + 1 < at.length; k++) {
+      const c = (this.rnd() - 0.5) * 0.4, cuts = this.rnd() < 0.4 ? [-0.8, -0.27 + c * 0.4, 0.27 + c * 0.4, 0.8] : [-0.8, c, 0.8];
+      for (let q = 0; q + 1 < cuts.length; q++) m.slab([p(k, cuts[q] + 0.006, 0.006), p(k, cuts[q + 1] - 0.006, 0.006), p(k + 1, cuts[q + 1] - 0.006, -0.006), p(k + 1, cuts[q] + 0.006, -0.006)], q === 0 || q === cuts.length - 2 ? 0.8 : 0.1, this.tone(), 0.014, 0.45);
+    }
+    return { geometry: m.geometry(), matrix: new THREE.Matrix4(), far: DETAIL, shade: 30 };
+  }
+
+  /** Which paved stations need a railing: bit 0 on the left, bit 1 on the right. Where the ground drops away, and along steep flights. */
+  rails(out: Uint8Array): void {
+    const S = this.plan.stations, w = this.world;
+    for (const [a, b] of this.stretches) for (const k of [0, 1]) {
+      const sg = k ? 1 : -1, on: boolean[] = [];
+      for (let i = a; i <= b; i++) {
+        const s = S[i], h = s.half || 0.9, at = (l: number) => w.terrainAt(s.x - s.dz * l * sg, s.z + s.dx * l * sg);
+        const near = s.y - at(h + 0.6), wide = s.y - Math.min(at(h + 1.1), at(h + 1.8));
+        const slope = Math.abs(S[Math.min(b, i + 1)].y - S[Math.max(a, i - 1)].y) / ((Math.min(b, i + 1) - Math.max(a, i - 1)) || 1);
+        on.push(near > 0.95 || (wide > 1.5 && near > 0.4) || (slope > 0.62 && near > -0.35));
+      }
+      const fill = (what: boolean, len: number) => { for (let i = 0; i < on.length; i++) { if (on[i] === what) continue; let q = i; while (q + 1 < on.length && on[q + 1] !== what) q++; if (i > 0 && q < on.length - 1 && q - i + 1 < len || (!what && q - i + 1 < len)) for (let j = i; j <= q; j++) on[j] = what; i = q; } };
+      fill(true, 5); fill(false, 5);
+      on.forEach((v, i) => { if (v) out[a + i] |= 1 << k; });
+    }
+    for (const p of this.spurs) for (let i = Math.max(0, p.station - 5); i <= p.station + 5; i++) {
+      const s = S[i];
+      if (p.at.slice(0, 3).some((q) => Math.abs((q[0] - s.x) * s.dx + (q[2] - s.z) * s.dz) < 1.35)) out[i] &= ~(p.sd > 0 ? 2 : 1);
+    }
   }
 
   private lap(i: number): number {
@@ -63,12 +132,22 @@ export class Trail {
     return [Math.min(1, t[0] * k), Math.min(1, t[1] * k), Math.min(1, t[2] * k)];
   }
 
-  build(assets: GameAssets, dressing: Dressing): void {
+  build(assets: GameAssets, dressing: Dressing, rails: Uint8Array): void {
     const tex = assets.tex;
     const opts: FoliageOpts = { kind: 'tri-stone', windAmp: 0, barkTex: tex.stone_c, barkNormal: tex.stone_n, barkScale: 0.5, cutaway: false };
     const mat = makePropMaterial(opts), depth = makeDepthMaterial(opts);
-    const near: BatchItem[] = [], far = new Masonry(), walls = new Masonry();
-    for (const [a, b] of this.stretches) this.pave(a, b, near, far, walls);
+    const near: BatchItem[] = [], far = new Masonry(), walls = new Masonry(), guard: number[] = [];
+    for (const [a, b] of this.stretches) this.pave(a, b, near, far, walls, rails, guard);
+    for (const p of this.spurs) near.push(this.laySpur(p.at));
+    // footings of lamps and distance stones on the slope below the path
+    for (const p of this.side.piers) {
+      const m = new Masonry(), c = Math.cos(p.yaw), n = Math.sin(p.yaw), rim = (h: number, y: number): P3[] => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => [p.x + c * a * h + n * b * h, y, p.z - n * a * h + c * b * h]);
+      m.slab(rim(p.half + 0.03, p.y), 0.11, this.tone(1.05), 0.016, 0.7);
+      for (let y = p.y - 0.115; y > p.low; y -= 0.26) m.slab(rim(p.half - this.rnd() * 0.015, y), 0.25, this.tone(0.95), 0.02, 0.5);
+      near.push({ geometry: m.geometry(), matrix: new THREE.Matrix4(), far: DETAIL, shade: 30 });
+      const box = new Masonry(); box.slab(rim(p.half, p.y), p.y - p.low, [1, 1, 1], 0.001);
+      walls.absorb(box);
+    }
     const add = (items: BatchItem[], shadow: boolean) => {
       const m = new StaticBatch(items, mat, false, ['position', 'normal', 'color']);
       m.customDepthMaterial = depth; m.castShadow = shadow; m.receiveShadow = true;
@@ -77,12 +156,35 @@ export class Trail {
     add(near, true);
     add([{ geometry: far.geometry(), matrix: new THREE.Matrix4(), far: 1e6, shade: 0 }], false);
     dressing.solid('stonePath', walls.solids());
+    dressing.solid('stoneRail', guard);
+    this.railing(assets, dressing);
+    for (const i of this.side.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
+    dressing.adopt(this.side.carving.mesh(), new THREE.Vector3(), 1, 1e9);
     const verts = near.reduce((n, i) => n + i.geometry.getAttribute('position').count, 0), tris = near.reduce((n, i) => n + i.geometry.index!.count / 3, 0);
     if (import.meta.env.DEV) console.info(`[trail] ${this.stretches.length} stretches, ${near.length} sections, ${verts} vertices, ${tris} triangles, ribbon ${far.tris}`);
   }
 
+  /** Posts and hanging chains. The chain of the model is two metres long: every span stretches it and slants it to fit. */
+  private railing(assets: GameAssets, dressing: Dressing): void {
+    const lots: [string, THREE.Matrix4[], number, number][] = [['railPost', this.posts, 110, 26], ['railChain', this.chains, 55, 14]];
+    for (const [asset, at, far, shade] of lots) for (const part of assets.props.get(asset) ?? []) {
+      if (!at.length) continue;
+      const dm = dressMaterial(part, assets.tex), b = new StaticBatch(at.map((matrix) => ({ geometry: part.lods[0], matrix, far, shade })), dm.mat, false, ['position', 'normal', 'color', 'uv']);
+      if (dm.depth) b.customDepthMaterial = dm.depth;
+      b.castShadow = true; b.receiveShadow = true;
+      dressing.batch(b);
+    }
+    // from further off a chain is only a line
+    if (this.chains.length) {
+      const g = thinChain(), o: FoliageOpts = { kind: 'solid', windAmp: 0 }, b = new StaticBatch(this.chains.map((matrix) => ({ geometry: g, matrix, far: 110, shade: 0 })), makePropMaterial(o), false, ['position', 'normal', 'color']);
+      b.castShadow = false; b.speck = false;
+      dressing.batch(b);
+    }
+    if (import.meta.env.DEV) console.info(`[trail] ${this.posts.length} posts, ${this.chains.length} chains, ${this.side.items.length} things beside the path, ${this.side.piers.length} footings`);
+  }
+
   // ------------------------------------------------------------------ one stretch
-  private pave(ia: number, ib: number, near: BatchItem[], far: Masonry, walls: Masonry): void {
+  private pave(ia: number, ib: number, near: BatchItem[], far: Masonry, walls: Masonry, rails: Uint8Array, guard: number[]): void {
     const S = this.plan.stations, w = this.world, d0 = S[ia].dist, d1 = S[ib].dist;
     if (d1 - d0 < 0.5) return;
     let at = ia;
@@ -130,6 +232,7 @@ export class Trail {
     let last: number[] = [];
     const course = (a: number, b: number, yOf: (d: number) => number, drop: number, count: number, worn: number, foot: number) => {
       const inner = H((a + b) / 2) - KERB - JOINT, m = part((a + b) / 2);
+      count = Math.max(2, Math.round(count * inner / 0.85));
       let cuts: number[] = [];
       for (let tries = 0; tries < 6; tries++) {      // no joint runs on into the next course
         cuts = [];
@@ -208,9 +311,9 @@ export class Trail {
       while (d1 - d > 0.02) {
         let l = 0.75 + this.rnd() * 0.45;
         if (d1 - d - l < 0.45) l = d1 - d;
-        const a = d + 0.005, b = d + l - 0.005, mid = (a + b) / 2, j = 0.003, rim: P3[] = [];
+        const a = d + 0.005, b = d + l - 0.005, mid = (a + b) / 2, rim: P3[] = [];
         const o = (q: number, k: number) => pt(q, sd * (H(q) - KERB * k), kerbTop(q));
-        rim.push(o(a, 0), o(mid, 0), o(b, 0), o(b, 1), o(mid, 1), o(a, 1)); void j;
+        rim.push(o(a, 0), o(mid, 0), o(b, 0), o(b, 1), o(mid, 1), o(a, 1));
         part(mid).slab(rim, 0.3, this.tone(0.96), 0.018, 0.5);
         d += l;
       }
@@ -266,6 +369,50 @@ export class Trail {
       }
     }
 
+    // ---- railings: a post about every two metres on the kerb, from the first to the last station that needs one
+    for (const [bit, sd] of [[1, -1], [2, 1]] as const) for (let i = ia; i <= ib; i++) {
+      if (!(rails[i] & bit)) continue;
+      let k = i;
+      while (k < ib && rails[k + 1] & bit) k++;
+      const a = Math.max(S[i].dist, d0 + 0.12), b = Math.min(S[k].dist, d1 - 0.12), n = Math.max(1, Math.round((b - a) / 2));
+      i = k;
+      if (b - a < 1.2) continue;
+      let prev: P3 | null = null;
+      for (let q = 0; q <= n; q++) {
+        const d = a + (b - a) * q / n, p = pt(d, sd * (H(d) - KERB / 2 - 0.005), kerbTop(d) - 0.03), e = pt(d + 0.05, sd * (H(d) - KERB / 2), 0), f = pt(d - 0.05, sd * (H(d) - KERB / 2), 0);
+        this.posts.push(new THREE.Matrix4().makeRotationY(Math.atan2(-(e[2] - f[2]), e[0] - f[0])).setPosition(p[0], p[1], p[2]));
+        fence(guard, [p[0] - 0.08, p[1], p[2]], [p[0] + 0.08, p[1], p[2]], 0, 1.05, 0.08);
+        if (prev) {
+          const dx = p[0] - prev[0], dy = p[1] - prev[1], dz = p[2] - prev[2], l = Math.hypot(dx, dz);
+          this.chains.push(new THREE.Matrix4().set(dx / 2, 0, -dz / l, prev[0], dy / 2, 1, 0, prev[1], dz / 2, 0, dx / l, prev[2], 0, 0, 0, 1));
+          fence(guard, prev, p, 0.12, 0.92, 0.035);
+        }
+        prev = p;
+      }
+    }
+
     for (const p of parts) if (!p.empty) near.push({ geometry: p.geometry(), matrix: new THREE.Matrix4(), far: DETAIL, shade: 45 });
   }
+}
+
+/** An upright slab from a to b, between `lo` and `hi` above both, `r` thick to each side: what a railing collides as. */
+function fence(out: number[], a: P3, b: P3, lo: number, hi: number, r: number): void {
+  const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l * r, nz = (b[0] - a[0]) / l * r;
+  const c = [a, b].flatMap((p) => [[1, lo], [1, hi], [-1, hi], [-1, lo]].map(([s, y]) => [p[0] + nx * s, p[1] + y, p[2] + nz * s]));
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; for (const v of [i, j, j + 4, i, j + 4, i + 4]) out.push(...c[v]); }
+  for (const v of [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]) out.push(...c[v]);
+}
+
+/** Two plain hanging lines in the middle of the links of `railChain` (scenery_trail.py). */
+function thinChain(): THREE.BufferGeometry {
+  const pos: number[] = [], nrm: number[] = [], col: number[] = [], idx: number[] = [], R = 0.007, N = 6;
+  for (const [y0, sag] of [[0.78, 0.13], [0.42, 0.1]]) for (let i = 0; i <= N; i++) {
+    const t = i / N, x = 0.09 + 1.82 * t, y = y0 - sag * 4 * t * (1 - t), base = pos.length / 3;
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + Math.PI / 2, c = Math.cos(a), s = Math.sin(a); pos.push(x, y + s * R, c * R); nrm.push(0, s, c); col.push(0.04, 0.035, 0.03); }
+    if (i < N) for (let k = 0; k < 3; k++) { const j = (k + 1) % 3; idx.push(base + k, base + k + 3, base + j, base + j, base + k + 3, base + j + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
 }
