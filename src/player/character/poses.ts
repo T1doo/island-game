@@ -636,18 +636,6 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     out.push(rig.clip('dance_ripple', keys, { flow: true }));
   }
 
-  // shuffle: running on the spot, knees high, the standing foot sliding back
-  const pump = (s: number, fwd: boolean): Limb => fwd ? { upper: [0.22 * s, -0.62, 0.62], lower: [-0.12 * s, 0.55, 0.82], grip: 0.85 } : { upper: [0.28 * s, -0.72, -0.6], lower: [0.2 * s, -0.55, 0.62], grip: 0.85 };
-  const kneeUp: BodyPose = {
-    ...rig.stance({ dy: -0.04, pitch: 0.1, yaw: 0.22 }, { z: -0.08, heel: 0.35 }, { y: 0.5, z: 0.3, heel: 0.7 }),
-    spine: [0.1, -0.4, 0], head: [-0.06, 0.1, 0], armL: pump(1, true), armR: pump(-1, false),
-  };
-  const slide: BodyPose = {
-    ...rig.stance({ dy: -0.13, pitch: 0.12, yaw: 0.05 }, { z: -0.3, heel: 0.5 }, { z: 0.24 }),
-    spine: [0.1, -0.08, 0], head: [-0.08, 0.04, 0], armL: pump(1, true), armR: pump(-1, false),
-  };
-  dance('shuffle', 0.24, [kneeUp, slide, mirrorPose(kneeUp), mirrorPose(slide)], { flow: true });
-
   // seaweed: arms overhead, swaying from side to side with the forearms trailing behind
   const weed = (s: number, lag: number): BodyPose => ({
     ...sway(-s, 0.05), spine: [-0.04, 0, -0.22 * s], head: [-0.1, 0, -0.1 * s],
@@ -739,10 +727,11 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
  */
 export const TABLE = { top: 0.73, plate: 0.23, glass: [-0.2, 0.33] as [number, number] };
 
-/** Dances in the order the game cycles through them: clip name and the name shown to the player. */
-export const DANCES: { clip: string; name: string }[] = [
-  { clip: 'dance', name: '律动' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_ripple', name: '电流舞' },
-  { clip: 'dance_shuffle', name: '曳步舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
+/** Dances in the order the game cycles through them: clip name and the name shown to the player. `floor`: hands or back on the ground, not for everybody. */
+export const DANCES: { clip: string; name: string; floor?: boolean }[] = [
+  { clip: 'dance', name: '律动' }, { clip: 'dance_street', name: '街舞' }, { clip: 'dance_moon', name: '太空步' }, { clip: 'dance_robot', name: '机械舞' }, { clip: 'dance_break', name: '霹雳舞', floor: true },
+  { clip: 'dance_flare', name: '托马斯全旋', floor: true }, { clip: 'dance_shuffle', name: '鬼步舞' }, { clip: 'dance_kemu', name: '科目三' }, { clip: 'dance_floss', name: '甩手舞' },
+  { clip: 'dance_ripple', name: '电流舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */

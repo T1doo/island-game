@@ -13,8 +13,8 @@ export const CARTWHEEL = { length: 1.62, speed: (t: number): number => 2.05 * TH
 /** A roll over the shoulder, out of a run or a long fall. */
 export const ROLL = { length: 0.95, clip: 1.5, speed: (t: number): number => 5.4 * (1 - 0.45 * THREE.MathUtils.smoothstep(t, 0.35, 0.9)) };
 
-interface Hand { at: V3; bend?: V3; end: V3; palm?: V3; stick?: V3; grip?: number; point?: boolean; thumb?: boolean }
-interface Body { hips?: Hips; l?: Foot; r?: Foot; spine?: V3; head?: V3; shrug?: number; L?: Hand; R?: Hand; armL?: Limb; armR?: Limb; legL?: Limb; legR?: Limb }
+export interface Hand { at: V3; bend?: V3; end: V3; palm?: V3; stick?: V3; grip?: number; point?: boolean; thumb?: boolean }
+export interface Body { hips?: Hips; l?: Foot; r?: Foot; spine?: V3; head?: V3; shrug?: number; L?: Hand; R?: Hand; armL?: Limb; armR?: Limb; legL?: Limb; legR?: Limb }
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 /** Values along a line of [when, values], eased from one to the next without overshooting. */
@@ -24,11 +24,8 @@ function along(points: [number, number[]][], t: number): number[] {
   return a.map((v, q) => lerp(v, b[q], k));
 }
 
-export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] {
-  const out: THREE.AnimationClip[] = [], H = rig.pelvisHeight;
-  const sh = rig.at('upperarm_l'), SHOULDER = sh[1], hip = rig.at('thigh_l'), ANKLE = rig.at('foot_l')[1];
-  const dist = (a: string, b: string) => new THREE.Vector3(...rig.at(a)).distanceTo(new THREE.Vector3(...rig.at(b)));
-  const ARM = dist('upperarm_l', 'lowerarm_l') + dist('lowerarm_l', 'hand_l'), LEG = dist('thigh_l', 'calf_l') + dist('calf_l', 'foot_l'), TORSO = SHOULDER - H;
+/** Poses given by the hips, where the feet stand, how the back bends and where the hands are; what is left out stands at ease. */
+export function bodyMaker(rig: PoseRig): { rest: (s: number, o?: number, fwd?: number) => Limb; body: (b: Body) => BodyPose } {
   const rest = (s: number, o = 0.17, fwd = 0.18): Limb => ({ upper: [o * s, -1, -0.02], lower: [0.07 * s, -1, fwd], end: [0.02 * s, -1, fwd + 0.1], grip: 0.3 });
   const body = (b: Body): BodyPose => {
     const feet = rig.stance(b.hips ?? {}, b.l ?? {}, b.r ?? {});
@@ -42,6 +39,15 @@ export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[
     if (b.R) set('armR', b.R, -1);
     return rig.reach(pose, to);
   };
+  return { rest, body };
+}
+
+export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] {
+  const out: THREE.AnimationClip[] = [], H = rig.pelvisHeight;
+  const sh = rig.at('upperarm_l'), SHOULDER = sh[1], hip = rig.at('thigh_l'), ANKLE = rig.at('foot_l')[1];
+  const dist = (a: string, b: string) => new THREE.Vector3(...rig.at(a)).distanceTo(new THREE.Vector3(...rig.at(b)));
+  const ARM = dist('upperarm_l', 'lowerarm_l') + dist('lowerarm_l', 'hand_l'), LEG = dist('thigh_l', 'calf_l') + dist('calf_l', 'foot_l'), TORSO = SHOULDER - H;
+  const { rest, body } = bodyMaker(rig);
   const clip = (name: string, keys: [number, Body][], o: { flow?: boolean; loop?: boolean; hold?: number } = { flow: true }) => out.push(rig.clip(name, keys.map(([t, b]): Key => ({ t, pose: body(b) })), { loop: true, ...o }));
   const once = (name: string, keys: [number, Body][], o: { flow?: boolean; hold?: number } = {}) => clip(name, keys, { ...o, loop: false });
   /** A movement worked out moment by moment. */

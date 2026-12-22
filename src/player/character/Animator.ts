@@ -7,6 +7,7 @@ import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
+import { buildDanceClips } from './dances';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
@@ -109,7 +110,7 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
   const rig = new PoseRig(pristine, fist);
-  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...buildDanceClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
