@@ -10,7 +10,7 @@ const CORNERS: readonly [number, number, number][] = [
   [231, 257.6, 0], [271, 257.6, 70], [322, 268.4, 60], [357, 262, 48], [386, 231, 46], [391.5, 198.5, 80], [402.6, 165.5, 36], [432, 147, 44], [446.5, 121, 60], [454.5, 101, 40], [470, 86, 40], [505, 80.5, 0],
 ];
 /** Height of the top of the rails at some distances; between them it climbs evenly, and the bends are smoothed over `EASE` metres. */
-const GRADES: readonly [number, number][] = [[0, 2.4], [38, 2.4], [84, 5.0], [104, 5.2], [205, 9.3], [235, 9.3], [290, 6.7], [346, 3.45], [380, 3.45]];
+const GRADES: readonly [number, number][] = [[0, 2.4], [31, 2.4], [78, 5.6], [104, 5.8], [205, 9.3], [235, 9.3], [290, 6.7], [346, 3.45], [380, 3.45]];
 const EASE = 5, STEP = 0.5;
 
 /** Between the inner edges of the rails; how far the ballast, the ground and the top of a platform lie from the top of the rail. */
@@ -88,6 +88,6 @@ export const GATES: Record<StopId, [number, number]> = { hamlet: [-2.75, 1], tea
 export const TANK = { s: 20.85, off: 3.05 }, COAL = { s: 20.7, off: -2.5 };
 
 /** The timber trestle, and the two piers that stand on either bank of the river. */
-export const TRESTLE = { from: 58, to: 135, piers: [80.6, 92] as readonly [number, number] };
+export const TRESTLE = { from: 58, to: 135, piers: [80.6, 92] as readonly [number, number], /** no bent stands between these two: the path along the river goes through under the rails */ gate: [71.4, 80.6] as readonly [number, number] };
 /** The rails end here, at a buffer on either end. */
 export const ENDS: readonly [number, number] = [0.9, 374.2];

@@ -187,7 +187,7 @@ export class Railway {
     const ground = (p: THREE.Vector3) => w.terrainAt(p.x, p.z);
     // where the trestle stands: a bent every four metres or so, and the two piers beside the river
     const stands: number[] = [];
-    for (const [a, b] of [[T.from + 0.35, pa], [pb, T.to - 0.35]]) { const n = Math.round((b - a) / 4.1); for (let i = 0; i <= n; i++) stands.push(a + (b - a) * i / n); }
+    for (const [a, b] of [[T.from + 0.35, T.gate[0]], [pa, pa], [pb, T.to - 0.35]]) { const n = Math.round((b - a) / 4.1); for (let i = 0; i <= n; i++) stands.push(n ? a + (b - a) * i / n : a); }
     const lay = (t: Timber, far: number, solid: boolean) => {
       put(boards, t.planks.geometry(), far, 60);
       if (!t.plain.empty) put(small, t.plain.geometry(), NEAR * 1.4, 0);
@@ -226,12 +226,14 @@ export class Railway {
     }
     // bearers from stand to stand, two under each rail, and one under each walkway
     for (let i = 0; i + 1 < stands.length; i++) {
-      const a = stands[i], b = stands[i + 1], span = a === pa, t = new Timber(2300 + i), n = span ? 3 : 1, mid = span ? 0.3 : DEEP;
+      const a = stands[i], b = stands[i + 1], span = a === pa, t = new Timber(2300 + i), gate = a === T.gate[0], n = span ? 3 : gate ? 2 : 1, mid = span ? 0.3 : DEEP;
       for (let k = 0; k < n; k++) {
         const p = a + (b - a) * k / n, q = a + (b - a) * (k + 1) / n;
         for (const l of [-0.5, -0.28, 0.28, 0.5]) t.board(P(p - 0.08, l, under - mid / 2), P(q + 0.08, l, under - mid / 2), 0.17, mid - 0.01, undefined, true);
         for (const l of [-1.5, 1.5]) t.board(P(p - 0.05, l, under - 0.1), P(q + 0.05, l, under - 0.1), 0.1, 0.2, undefined, true);
       }
+      // over the path: struts take the long bearers in their middle, clear of anybody's head
+      if (gate) for (const l of [-0.39, 0.39]) for (const [p, d] of [[a, 1], [b - 0.42, -1]]) t.board(P(p + d * 0.08, l, under - 1.5), P(p + d * 1.35, l, under - DEEP + 0.03), 0.15, 0.15, undefined, true);
       lay(t, 520, false);
     }
     // planks to walk on beside the rails and between them; the railing: posts, a hand rail, a rope below
