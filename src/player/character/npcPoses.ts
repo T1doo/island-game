@@ -171,6 +171,21 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     L: { at: [0.24, H + 0.1, 0.32], bend: [0.85, -0.5, -0.2], end: [-0.2, -0.2, 0.95], palm: [0, -1, 0], grip: 0.6 },
   });
   clip('n_wok', [[0, wok(-0.2, 0.34, 0)], [0.35, wok(-0.1, 0.42, -0.02)], [0.7, wok(0.0, 0.4, 0.05)], [1.0, wok(-0.06, 0.32, 0.02)], [1.35, wok(-0.18, 0.4, -0.02)], [1.7, wok(-0.1, 0.44, 0.07)], [2.1, wok(-0.2, 0.34, 0)]]);
+  // ------------------------------------------------------------------ in the café
+  // pouring milk into a cup: high and thin, then low and swaying to draw with it, then a look at what came of it
+  const pour = (jx: number, up: number, tilt: number, look = 0): Body => ({
+    hips: { z: -0.03, pitch: 0.04, roll: 0.01 }, spine: [0.16 - 0.1 * look, 0.02, 0], head: [0.34 - 0.12 * look, -0.02, 0.05 + 0.12 * look],
+    L: { at: [0.045, H + 0.16 + 0.1 * look, 0.31], bend: [0.85, -0.5, -0.2], end: [-0.62, 0.05, 0.75], palm: [-0.75, 0.1, -0.55], grip: 0.5 },
+    R: { at: [-0.1 - 0.1 * tilt + jx - 0.05 * look, H + 0.325 + 0.055 * tilt + up - 0.165 * look, 0.275 + 0.02 * tilt], bend: [-0.95, -0.1, -0.2], end: [0.9, -0.12 - 0.95 * tilt, 0.42], palm: [0.4, -0.1, -0.9], grip: 0.8 },
+  });
+  clip('n_latte', [[0, pour(0, 0.03, 0)], [0.8, pour(0, 0.07, 0.75)], [2.0, pour(0.01, 0.08, 0.85)], [2.7, pour(0, 0.0, 0.85)], ...Array.from({ length: 9 }, (_, i): [number, Body] => [3.0 + i * 0.26, pour(i % 2 ? 0.022 : -0.022, 0.0 + 0.002 * i, 0.9)]), [5.5, pour(0.03, 0.04, 0.5)], [6.1, pour(0, 0.02, 0)], [7.1, pour(0, 0, 0, 1)], [8.6, pour(0, 0, 0, 1)], [9.6, pour(0, 0.03, 0)]]);
+  // kneading: both heels of the hands push the dough away, fold it back, a quarter turn
+  const TABLE = 0.985, knead = (push: number, up: number, turn = 0): Body => ({
+    hips: { z: -0.1 + 0.05 * push, pitch: 0.12 + 0.05 * push, dy: -0.012 }, l: { z: 0.1 }, r: { z: -0.08 }, spine: [0.26 + 0.08 * push, turn * 0.1, 0], head: [0.2, turn * 0.05, 0],
+    L: { at: [0.075 - 0.05 * turn, TABLE + 0.085 + up, 0.33 + 0.12 * push - 0.03 * turn], bend: [0.95, 0.1, -0.35], end: [-0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
+    R: { at: [-0.075 - 0.03 * turn, TABLE + 0.085 + up, 0.33 + 0.12 * push + 0.03 * turn], bend: [-0.95, 0.1, -0.35], end: [0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
+  });
+  clip('n_knead', [0, 1, 2, 3].flatMap((k): [number, Body][] => [[k * 1.4, knead(0, 0)], [k * 1.4 + 0.5, knead(1, -0.012)], [k * 1.4 + 0.75, knead(0.85, 0.0)], [k * 1.4 + 1.02, knead(-0.1, 0.045, k % 2 ? 1 : -1)]]).concat([[5.6, knead(0, 0)]]));
   // a tray on the left hand, the other arm behind the back
   const serve = (k: number, look = 0): Body => ({
     hips: { x: 0.01 * k, roll: 0.008 * k }, spine: [-0.02, look * 0.15, 0], head: [0.03, look, 0],

@@ -23,7 +23,11 @@ type Place =
   /** on both open hands, like a book */
   | { on: 'open' }
   /** on the lap of someone sitting down */
-  | { on: 'lap' };
+  | { on: 'lap' }
+  /** lies on a table in front of them, this far above the floor (metres in the world) and ahead */
+  | { on: 'table'; up: number; ahead: number }
+  /** from the lip of the jug into the cup, while the jug is tipped over it */
+  | { on: 'pour' };
 
 type V3 = [number, number, number];
 interface Thing { model: string; place: Place; /** too small to see from a distance */ small?: boolean }
@@ -61,6 +65,13 @@ export const THINGS = {
   glassCloth: { model: 'glassCloth', place: { on: 'fistR' }, small: true },
   shaker: { model: 'shaker', place: { on: 'both', low: 'r' }, small: true },
   turner: { model: 'turner', place: { on: 'fistR', turn: [Math.PI / 2 + 0.35, 0, 0] }, small: true },
+  cup: { model: 'cup', place: { on: 'fistL', at: [0.004, 0.041, 0.006] }, small: true },
+  milkJug: { model: 'milkJug', place: { on: 'fistR' }, small: true },
+  milkStream: { model: 'milkStream', place: { on: 'pour' }, small: true },
+  dough: { model: 'dough', place: { on: 'table', up: 0.905, ahead: 0.44 } },
+  fruitBasket: { model: 'fruitBasket', place: { on: 'fistR', level: true } },
+  ringBox: { model: 'ringBox', place: { on: 'palmL', level: true }, small: true },
+  hammer: { model: 'hammer', place: { on: 'fistR' }, small: true },
   book: { model: 'book', place: { on: 'open' }, small: true },
   binoculars: { model: 'binoculars', place: { on: 'head', at: [0, -0.031, 0.104], hands: { at: [-0.06, -0.006, 0.055], fingers: [0.3, 0.75, 0.6], thumb: [0.1, 0.6, -0.8] } }, small: true },
   camera: { model: 'camera', place: { on: 'head', at: [-0.018, -0.026, 0.133], hands: { at: [-0.074, -0.046, -0.022], fingers: [-0.12, 0.5, 0.86], thumb: [0.12, 0.86, -0.5] } }, small: true },
@@ -192,7 +203,7 @@ export class Wardrobe {
     for (const w of this.things.values()) {
       const p = w.place;
       if (w.obj.visible && p.on === 'head' && p.hands) this.handsTo(w.obj, p.hands);
-      if (!w.obj.visible || (p.on !== 'both' && p.on !== 'open' && p.on !== 'lap' && !((p.on === 'fistR' || p.on === 'palmL') && p.level))) continue;
+      if (!w.obj.visible || (p.on !== 'both' && p.on !== 'open' && p.on !== 'lap' && p.on !== 'table' && p.on !== 'pour' && !((p.on === 'fistR' || p.on === 'palmL') && p.level))) continue;
       if (!fresh) { model.updateWorldMatrix(true, true); fresh = true; }
       const inv = M2.copy(model.matrixWorld).invert();
       const grip = (s: 'l' | 'r', out: THREE.Vector3) => out.copy(fit.hands[s].grip).applyMatrix4(this.who.bone('hand_' + s)!.matrixWorld).applyMatrix4(inv);
@@ -213,6 +224,15 @@ export class Wardrobe {
         w.obj.matrix.makeBasis(X, Y, Z).setPosition(A.addScaledVector(Y, 0.02).addScaledVector(Z, 0.05));
       } else if (p.on === 'lap') {
         w.obj.matrix.makeTranslation(0, seatTop, -0.33 + 0.02);
+      } else if (p.on === 'pour') {
+        const jug = this.things.get('milkJug')!.obj, cup = this.things.get('cup')!.obj;
+        A.set(0, 0.058, 0.118).applyMatrix4(jug.matrixWorld); B.set(0, 0.024, 0).applyMatrix4(cup.matrixWorld);
+        const tipped = -X.set(0, 0, 1).transformDirection(jug.matrixWorld).y, k = model.getWorldScale(S).y;
+        const runs = tipped > 0.3 && Math.hypot(A.x - B.x, A.z - B.z) < 0.036 * k && A.y > B.y;
+        w.obj.matrix.makeScale(runs ? 1 : 0, runs ? (A.y - B.y) / k : 0, runs ? 1 : 0).setPosition(A.applyMatrix4(inv));
+      } else if (p.on === 'table') {
+        const k = 1 / (model.scale.y * this.who.root.scale.y);
+        w.obj.matrix.makeScale(k, k, k).setPosition(0, p.up * k, p.ahead * k);
       } else if (p.on === 'palmL') {            // stands on the hand
         const h = fit.hands.l, hand = this.who.bone('hand_l')!;
         A.copy(h.fingers).multiplyScalar(0.085).addScaledVector(h.palm, 0.022).applyMatrix4(hand.matrixWorld);

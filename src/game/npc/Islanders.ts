@@ -7,12 +7,13 @@ import type { Campfire } from '../Campfire';
 import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
-import { CHATTER } from './cast';
+import { CHATTER, fits, type Exchange } from './chatter';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
 import { PEOPLE } from './people';
 import type { Spots } from './Spots';
+import { Voices } from './Voices';
 
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
@@ -42,6 +43,7 @@ export class Islanders {
   readonly group = new THREE.Group();
   readonly all: Npc[];
   readonly synth: Synth;
+  readonly voices: Voices;
   readonly nav: Nav;
   readonly ready: Promise<void>;
   /** set by the game: start a conversation */
@@ -56,8 +58,9 @@ export class Islanders {
   private frame: NpcFrame;
   private time = 0;
   private hush = 6;
-  private chat: { lines: [Npc, string][]; at: number; left: number; pair: Npc[] } | null = null;
-  private chatted = new Map<unknown, number>();
+  private chat: { what: Exchange; people: Npc[]; at: number; left: number } | null = null;
+  /** when each exchange was last heard: the one that has rested longest comes next */
+  private chatted = new Map<Exchange, number>();
   private beats = new Map<Npc, { t: number; n: number }>();
   private order: Npc[];
 
@@ -65,6 +68,7 @@ export class Islanders {
     const { world, models } = host;
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
+    this.voices = new Voices(host.audio);
     this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
     this.order = [...this.all];
     for (const n of this.all) {
@@ -87,24 +91,27 @@ export class Islanders {
     for (const n of this.all) {
       const post = n.def.post;
       if (!post || n.employed) continue;
-      const w = this.host.workplaces(post.building)?.find((s) => s.role === post.role);
+      const w = this.host.workplaces(post.building)?.filter((s) => s.role === post.role)[post.n ?? 0];
       if (!w) continue;
-      this.host.spots.named.set(`${post.building}:${post.role}`, { x: w.at.x, y: w.at.y, z: w.at.z, yaw: w.yaw });
+      this.host.spots.named.set(`${post.building}:${post.role}${post.n ?? ''}`, { x: w.at.x + Math.sin(w.yaw) * (post.up ?? 0), y: w.at.y, z: w.at.z + Math.cos(w.yaw) * (post.up ?? 0), yaw: w.yaw });
       if (w.path && w.path.length > 1) n.round = w.path;
       n.employed = true;
     }
   }
-  private colleague(building: string, role: string): Npc | undefined { return this.all.find((n) => n.employed && n.def.post?.building === building && n.def.post.role === role); }
+  private colleague(building: string, role: string): Npc | undefined {
+    const all = this.all.filter((n) => n.employed && n.def.post?.building === building && n.def.post.role === role);
+    return all[Math.floor(Math.random() * all.length)];
+  }
 
   /** Something was ordered at a table: the kitchen or the bar calls it out, and the waiter comes over with the tray. Returns how many seconds that takes. */
   ordered(at: THREE.Vector3, building: string, dishes: { name: string; kind: 'food' | 'drink' }[]): number {
-    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']]] as const) {
+    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']], ['baker', 'food', ['%，刚出炉的！', '%一份，马上装盘。']], ['barista', 'drink', ['一杯%，稍等。', '%，这就做！']]] as const) {
       const n = this.colleague(building, role), d = dishes.find((x) => x.kind === kind);
-      if (n && d && !n.talking) this.say(n, pick([...lines]).replace('%', d.name), 3);
+      if (n && d && !n.talking) this.call(n, pick([...lines]).replace('%', d.name), 3);
     }
     const w = this.colleague(building, 'waiter');
     if (!w || w.talking || Math.abs(w.pos.y - at.y) > 2) return 0;
-    return w.bring(at, () => { this.say(w, pick(['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.babble(w, 6); this.met(w); });
+    return w.bring(at, () => { this.call(w, pick(building === 'cafe' ? ['您点的来啦，请慢用！', '久等了，小心烫！', '齐啦，趁热喝！'] : ['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.met(w); });
   }
 
   /** The player's houses changed. */
@@ -141,7 +148,12 @@ export class Islanders {
   }
 
   say(n: Npc, text: string, seconds = 1.6 + text.length * 0.16): void { this.says.set(n, { text, left: seconds }); }
-  hushAll(): void { this.says.clear(); this.endChat(); }
+  /** Say it aloud, too. */
+  call(n: Npc, text: string, seconds?: number, volume = 0.8): void { this.say(n, text, seconds); this.voices.say(n.def.id, text, this.mouth(n), volume); }
+  /** A line of the conversation with the player appears letter by letter. */
+  letter(n: Npc, line: string, i: number): void { this.voices.letter(n.def.id, line, i, n.headAt(V)); }
+  private mouth(n: Npc): () => THREE.Vector3 { return () => n.headAt(V); }
+  hushAll(): void { this.says.clear(); this.endChat(); this.voices.hush(); }
 
   update(dt: number): void {
     if (!this.isReady) return;
@@ -153,6 +165,8 @@ export class Islanders {
     f.playerHead.set(player.pos.x, player.pos.y + player.character.height * 0.92, player.pos.z);
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.synth.listen(player.pos.x, player.pos.y + 1.4, player.pos.z, this.host.camYaw());
+    this.voices.listen(player.pos.x, player.pos.y + 1.4, player.pos.z, this.host.camYaw());
+    this.voices.update(dt);
     this.nav.update(mobile ? 60 : 120);
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     for (const n of this.all) n.think(dt, f);
@@ -224,9 +238,8 @@ export class Islanders {
       const to = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
       if (Math.cos(to - n.yaw) < 0.1) continue;                 // has not seen them
       this.greeted.set(n, this.time);
-      this.say(n, this.greeting(n));
+      this.call(n, this.greeting(n));
       n.gesticulate('挥');
-      this.babble(n, 5);
       this.hush = 5;
       return true;
     }
@@ -241,56 +254,57 @@ export class Islanders {
     return strip(pick(now && Math.random() < 0.7 ? now : g.any));
   }
 
+  /** Two or three who stand together have a word with each other, for whoever comes by to overhear. */
   private gossip(): boolean {
-    if (Math.random() > 0.2) return false;
-    for (const c of [...CHATTER].sort(() => Math.random() - 0.5)) {
-      const pair = c.who.map((id) => this.byId(id)!), [a, b] = pair;
-      if ((this.chatted.get(c) ?? -1e9) > this.time - 400) continue;
-      if (pair.some((n) => !n.about || n.talking || n.asleep || n.mode !== 'stay' || this.toPlayer(n) > 13) || a.pos.distanceTo(b.pos) > 9) continue;
-      this.chatted.set(c, this.time);
-      this.chat = { lines: c.lines.map(([who, text]) => [this.byId(who)!, text]), at: -1, left: 0, pair };
-      return true;
+    if (Math.random() > 0.45) return false;
+    const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && n.mode === 'stay' && this.toPlayer(n) < 16;
+    let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
+    for (const what of CHATTER) {
+      if (!fits(what, h)) continue;
+      const people = what.who.map((id) => this.byId(id));
+      if (!people.every(free)) continue;
+      const all = people as Npc[];
+      if (all.some((n) => n.pos.distanceTo(all[0].pos) > 13.5) || all.every((n) => this.toPlayer(n) > 12)) continue;
+      // never heard counts as rested for ever; chance decides among those
+      const since = this.time - (this.chatted.get(what) ?? -1e5) + Math.random() * 60;
+      if (since > rest) { rest = since; best = { what, people: all }; }
     }
-    return false;
+    if (!best) return false;
+    this.chatted.set(best.what, this.time);
+    this.chat = { ...best, at: -1, left: 0 };
+    return true;
   }
 
   private goOn(dt: number): void {
     const c = this.chat!;
-    if (this.quiet || c.pair.some((n) => n.talking || !n.about || n.mode !== 'stay')) { this.endChat(); return; }
+    if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
     c.left -= dt;
     if (c.left > 0) return;
-    if (++c.at >= c.lines.length) { this.endChat(); return; }
-    const [n, text] = c.lines[c.at], other = c.pair.find((o) => o !== n)!;
-    c.left = 1.3 + text.length * 0.14;
-    this.say(n, text, c.left + 0.2);
-    this.babble(n, Math.min(9, text.length));
-    n.speaking = true; other.speaking = false;
-    n.lookAt = other.headAt(new THREE.Vector3()); other.lookAt = n.headAt(new THREE.Vector3());
+    if (++c.at >= c.what.lines.length) { this.endChat(); return; }
+    const { by, text: raw } = c.what.lines[c.at], n = c.people[by], text = strip(raw), mark = /^\[([^\]])\]/.exec(raw)?.[1];
+    // who is meant: the one who spoke before, or whoever answers
+    const other = c.people[c.what.lines[c.at - 1]?.by ?? c.what.lines[c.at + 1]?.by ?? (by ? 0 : 1)];
+    // long enough to be read twice at an easy pace
+    c.left = 1.5 + text.length * 0.19;
+    this.call(n, text, c.left + 0.1, 0.62);
+    if (mark) n.gesticulate(mark);
+    for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }
 
   private endChat(): void {
     if (!this.chat) return;
-    for (const n of this.chat.pair) { n.lookAt = null; if (!n.talking) n.speaking = false; }
-    this.chat = null; this.hush = 9;
+    for (const n of this.chat.people) { n.lookAt = null; if (!n.talking) n.speaking = false; }
+    this.chat = null; this.hush = 3.5 + Math.random() * 4;
   }
 
   private mutter(): boolean {
-    if (Math.random() > 0.035) return false;
+    if (Math.random() > 0.05) return false;
     const near = this.order.filter((n) => n.about && !n.talking && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
     if (!near.length) return false;
     const n = pick(near);
-    this.say(n, n.asleep ? 'Zzz……' : strip(pick(n.persona.mutter)));
+    if (n.asleep) this.say(n, 'Zzz……'); else this.call(n, strip(pick(n.persona.mutter)), undefined, 0.42);
     this.hush = 7;
     return true;
-  }
-
-  /** The sound of somebody saying a few words. */
-  private babble(n: Npc, syllables: number): void {
-    for (let i = 0; i < syllables; i++) setTimeout(() => this.voice(n), i * (95 + Math.random() * 50));
-  }
-  voice(n: Npc): void {
-    n.headAt(V);
-    this.synth.voice(V.x, V.y, V.z, n.def.voice * (0.9 + Math.random() * 0.22), 0.55);
   }
 
   private music(dt: number): void {
@@ -311,12 +325,13 @@ export class Islanders {
   overlay(show: boolean): void {
     this.bubbles.visible = show;
     if (!show || !this.isReady) return;
+    this.bubbles.begin();
     const cam = this.host.camera, w = window.innerWidth, h = window.innerHeight;
     for (const n of this.all) {
       const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
-      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > 18) { this.bubbles.hide(n.def.id); continue; }
+      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
       n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);
-      this.bubbles.place(n.def.id, H, cam, w, h, d < 7 && !this.quiet, said);
+      this.bubbles.place(n.def.id, H, cam, w, h, (d < 7 && !this.quiet) || !!said, said, d);
     }
   }
 }
