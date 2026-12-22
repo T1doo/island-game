@@ -1,13 +1,21 @@
 import * as THREE from 'three';
 import type { Player } from '../player/Player';
+import type { PropPart } from '../core/Assets';
 import type { World } from '../world/World';
 import type { Offer } from './Interact';
 
-interface Scope { x: number; y: number; z: number; yaw: number; pitch: number; tube: THREE.Object3D; name: string }
+interface Scope { x: number; y: number; z: number; yaw: number; pitch: number; turn: THREE.Object3D; tube: THREE.Object3D; group: THREE.Group; name: string }
 
-const BRASS = new THREE.MeshStandardMaterial({ color: 0xc09a45, metalness: 0.85, roughness: 0.32 });
-const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b4230, roughness: 0.85 });
-const DARK = new THREE.MeshStandardMaterial({ color: 0x1c2330, metalness: 0.4, roughness: 0.25 });
+/** Brass, varnished timber, stitched hide and glass in one: the uv of the models say how much of a metal and how rough (tools/blender/scenery_scope.py). */
+const STUFF = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1 });
+STUFF.name = 'telescope';
+STUFF.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vStuff;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvStuff = uv;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vStuff;')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vStuff.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vStuff.x;');
+};
+/** Height of the pivot, and how far out it is still drawn. */
+const PIVOT = 1.44, FAR = 160;
 
 /** The telescopes at the lookouts. */
 export class Places {
@@ -18,7 +26,7 @@ export class Places {
   private fresh = false;
   private mask: HTMLDivElement | null = null;
 
-  constructor(private world: World) {}
+  constructor(private world: World, private props: ReadonlyMap<string, PropPart[]>) {}
 
   get scoping(): boolean { return !!this.using; }
   /** What the hint line says at a telescope. */
@@ -44,6 +52,7 @@ export class Places {
    */
   view(dt: number, player: Player, camera: THREE.PerspectiveCamera, rig: { yaw: number; pitch: number }, fov: number): boolean {
     const t = this.using;
+    for (const o of this.scopes) o.group.visible = Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < FAR;
     if (t && this.fresh) { this.fresh = false; rig.yaw = t.yaw + Math.PI; rig.pitch = t.pitch; }      // start out looking the way it stands
     else if (t && player.state !== 'pose') { this.using = null; rig.pitch = 0.2; }
     this.zoom += ((this.using ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 7));
@@ -67,7 +76,7 @@ export class Places {
     // the rig looks from behind the player towards it: that direction is where the telescope points
     const pitch = THREE.MathUtils.clamp(rig.pitch, -0.7, 0.75), cp = Math.cos(pitch);
     const dx = -Math.sin(rig.yaw) * cp, dy = -Math.sin(pitch), dz = -Math.cos(rig.yaw) * cp;
-    t.tube.rotation.set(-Math.asin(dy), Math.atan2(dx, dz), 0, 'YXZ');
+    t.tube.rotation.set(-Math.asin(dy), t.turn.rotation.y = Math.atan2(dx, dz), 0, 'YXZ');
     const ex = t.x + dx * 0.62, ey = t.y + 1.44 + dy * 0.62, ez = t.z + dz * 0.62;       // just in front of the big lens
     camera.position.set(ex, ey, ez);
     camera.lookAt(ex + dx, ey + dy, ez + dz);
@@ -86,39 +95,21 @@ export class Places {
   /** `floor`: the height it stands at when that is a deck and not the ground. */
   telescope(x: number, z: number, yaw: number, pitch: number, name: string, floor?: number): void {
     const w = this.world, y = floor ?? w.terrainAt(x, z);
-    const g = new THREE.Group();
-    const leg = new THREE.CylinderGeometry(0.018, 0.026, 1.36, 7);
-    for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI * 2 / 3 + 0.5, m = new THREE.Mesh(leg, WOOD);
-      // from the head at 1.3 m down to a foot 0.42 m out
-      m.position.set(Math.sin(a) * 0.21, 0.65, Math.cos(a) * 0.21);
-      m.rotation.set(-Math.atan2(0.42, 1.3), a, 0, 'YXZ');
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), BRASS);
-      foot.position.set(Math.sin(a) * 0.42, 0.02, Math.cos(a) * 0.42);
-      g.add(m, foot);
-    }
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.1, 10), BRASS);
-    head.position.y = 1.31;
-    const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), BRASS);
-    yoke.position.y = 1.38;
-    // the tube: along its own +Z, pivoting at the yoke
-    const tube = new THREE.Group();
-    tube.position.y = 1.44;
-    const piece = (r0: number, r1: number, z0: number, z1: number, mat: THREE.Material) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, 14), mat);
-      m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2;
-      tube.add(m);
-    };
-    piece(0.045, 0.05, -0.2, 0.3, BRASS); piece(0.055, 0.06, 0.3, 0.52, BRASS); piece(0.062, 0.062, 0.5, 0.56, WOOD);
-    piece(0.034, 0.04, -0.42, -0.2, BRASS); piece(0.042, 0.042, -0.46, -0.42, DARK); piece(0.052, 0.052, 0.555, 0.565, DARK);
-    for (const zz of [-0.2, 0.3]) piece(0.054 + (zz > 0 ? 0.01 : 0), 0.054 + (zz > 0 ? 0.01 : 0), zz - 0.012, zz + 0.012, WOOD);
-    tube.rotation.set(pitch, yaw, 0, 'YXZ');
-    g.add(head, yoke, tube);
+    const g = new THREE.Group(), stand = this.piece('scopeStand'), turn = this.piece('scopeFork'), tube = this.piece('scopeTube');
+    stand.rotation.y = yaw;
+    tube.position.y = PIVOT;
+    turn.rotation.y = yaw; tube.rotation.set(pitch, yaw, 0, 'YXZ');
+    g.add(stand, turn, tube);
     g.position.set(x, y, z);
-    g.traverse((o) => { o.castShadow = true; });
     this.group.add(g);
     if (floor === undefined) w.addCollider(x, z, 0.28);
     else w.addBlock({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25, y0: y, y1: y + 1.4 });
-    this.scopes.push({ x, y, z, yaw, pitch, tube, name });
+    this.scopes.push({ x, y, z, yaw, pitch, turn, tube, group: g, name });
+  }
+
+  private piece(asset: string): THREE.Mesh {
+    const m = new THREE.Mesh(this.props.get(asset)![0].lods[0], STUFF);
+    m.castShadow = m.receiveShadow = true;
+    return m;
   }
 }

@@ -421,11 +421,12 @@ export class Game {
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.places = new Places(this.world);
+    this.places = new Places(this.world, assets.props);
     this.scene.add(this.places.group);
-    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
-    { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
-    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
+    { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
+      this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
+    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, 0.02, '灯塔', t.y + LIGHTHOUSE.gallery); }
     { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
       this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(t.y - 1.5, Math.hypot(dx, dz)), '石门岛', t.y); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
