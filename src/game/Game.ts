@@ -573,6 +573,7 @@ export class Game {
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
+    this.cave.keep.add(this.fauna.group);          // parrot, dog and cat come along underground
     this.interact.providers.push((pl) => this.fauna.offer(pl));
     void this.fauna.load();
     this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
