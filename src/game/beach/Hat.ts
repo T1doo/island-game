@@ -5,9 +5,8 @@ import { saveLook } from '../../player/character/looks';
 import { smooth, type PlayCtx } from '../play/kit';
 import { HermitCrab } from './HermitCrab';
 import { pawing, type Clods, type Digs } from './Sand';
-import type { BeachToy, Near } from './kit';
+import { bareSand, BEACH, type BeachToy, type Near } from './kit';
 
-const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸']);
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), S = new THREE.Vector3();
 const Q = new THREE.Quaternion(), R = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), E = new THREE.Euler();
 const WALKS = 'hat.walks';                      // how often it has led somewhere
@@ -96,9 +95,7 @@ export class Hats implements BeachToy {
 
   /** Bare dry sand with nothing on it. */
   private sand(x: number, z: number, r: number): boolean {
-    const w = this.ctx.world, y = w.terrainAt(x, z);
-    if (y < 0.4 || y > 4.5 || !BEACH.has(w.meta.zoneNames[w.zoneAt(x, z)] ?? '') || w.terrainSteepAt(x, z) < 0.93) return false;
-    return Math.abs(w.groundAt(x, z, y + 0.4) - y) < 0.02 && !w.blocked(x, z, r, y) && w.insideBuilt(x, z, r, y + 0.02, y + 0.3) <= 0;
+    return bareSand(this.ctx, x, z, r);
   }
 
   /** From the axes of the resting hat to the world: on the sand, tilted with it. */

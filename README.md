@@ -395,6 +395,7 @@ python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、�
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
+python tools/blender/build_strand.py          # 沙滩上的物件：皮划艇、独木舟、气垫床、画架、柴堆和斧头、晾衣绳、图腾、求救火堆、海鸥、贝壳、潮水线上的漂流物 → strand.glb（摆放在 src/world/Strand.ts，能玩的在 src/game/beach/；做完用 squeeze.mjs 压缩）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）

@@ -409,8 +409,8 @@ def goods(emit):
     out(emit, 'barrelTable', tri_planks=planks, solid=solid)
 
 
-def woodpile(emit):
-    """Split logs stacked under a shingled lean-to, a chopping block with an axe beside it at x = 1.6."""
+def woodpile(emit, axe=True):
+    """Split logs stacked under a shingled lean-to, a chopping block (0.426 high) with an axe in it at x = 1.6, z = 0.2."""
     planks, solid = MB(), MB()
     rng = random.Random(77)
     for sx in (-1, 1):
@@ -452,20 +452,21 @@ def woodpile(emit):
                 for s in (-1, 1):
                     lathe(solid, [(r, 0.0), (r * 0.9, 0.002), (r * 0.6, 0.003), (r * 0.56, 0.0035), (r * 0.3, 0.004), (0.0, 0.005)], 9, WHITE, at=(x, y, z + 0.3 * s), M=rot_x(s * math.pi / 2), cols=[shade(c, 0.8), hexc('#d8b98a'), hexc('#cfa974'), hexc('#a8855a'), hexc('#dcbf92'), hexc('#a8855a')])
     lathe(solid, [(0.31, -0.2), (0.27, 0.05), (0.255, 0.4), (0.24, 0.42), (0.16, 0.423), (0.155, 0.424), (0.0, 0.426)], 16, hexc('#7a5c44'), at=(1.6, 0, 0.2), cols=[hexc('#5a4433'), hexc('#6f5440'), hexc('#7f6049'), hexc('#cfa974'), hexc('#d8b98a'), hexc('#a8855a'), hexc('#dcbf92')])
-    Ma = rot_z(-0.6)
-    b = v3(1.56, 0.44, 0.2)
-    q = lambda x, y, z=0.0: b + Ma @ v3(x, y, z)
-    tube(solid, [q(0, 0.02), q(0.01, 0.25), q(-0.01, 0.5), q(0.02, 0.72), q(0.05, 0.78)], [0.019, 0.017, 0.016, 0.018, 0.022], 8, [WOOD_PALE] * 5, [(0, 0)] * 5, squash=[(1.3, 0.8)] * 5)
-    prof = [(-0.05, 0.035, 0.022), (0.03, 0.035, 0.022), (0.09, 0.05, 0.012), (0.14, 0.075, 0.002)]            # axe head: x, half height, half thickness
-    prev = None
-    for x, hy, hz in prof:
-        cs = [solid.add(q(x, 0.04 + sy * hy, sz * hz), Ma @ norm(v3(0.1, sy * 0.3, sz)), STEEL if x > 0.05 else IRON) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        if prev:
-            for k in range(4):
-                solid.quad(prev[k], cs[k], cs[(k + 1) % 4], prev[(k + 1) % 4])
-        else:
-            solid.quad(cs[0], cs[1], cs[2], cs[3])
-        prev = cs
+    if axe:
+        Ma = rot_z(-0.6)
+        b = v3(1.56, 0.44, 0.2)
+        q = lambda x, y, z=0.0: b + Ma @ v3(x, y, z)
+        tube(solid, [q(0, 0.02), q(0.01, 0.25), q(-0.01, 0.5), q(0.02, 0.72), q(0.05, 0.78)], [0.019, 0.017, 0.016, 0.018, 0.022], 8, [WOOD_PALE] * 5, [(0, 0)] * 5, squash=[(1.3, 0.8)] * 5)
+        prof = [(-0.05, 0.035, 0.022), (0.03, 0.035, 0.022), (0.09, 0.05, 0.012), (0.14, 0.075, 0.002)]            # axe head: x, half height, half thickness
+        prev = None
+        for x, hy, hz in prof:
+            cs = [solid.add(q(x, 0.04 + sy * hy, sz * hz), Ma @ norm(v3(0.1, sy * 0.3, sz)), STEEL if x > 0.05 else IRON) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if prev:
+                for k in range(4):
+                    solid.quad(prev[k], cs[k], cs[(k + 1) % 4], prev[(k + 1) % 4])
+            else:
+                solid.quad(cs[0], cs[1], cs[2], cs[3])
+            prev = cs
     for k in range(16):                                                   # chips on the ground
         a, d = rng.uniform(0, 6.28), rng.uniform(0.32, 0.62)
         box(solid, v3(1.6 + math.cos(a) * d, 0.012, 0.2 + math.sin(a) * d), (rng.uniform(0.02, 0.04), 0.005, 0.014), hexc('#d8b98a'), M=rot_y(rng.uniform(0, 3)), ch=0)
