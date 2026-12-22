@@ -41,6 +41,8 @@ export const PLACES = [
   { name: 'gate isle from the bay', at: [-18, 217], yaw: Math.PI, pitch: 0.1, cam: [5, 14, 470, 25, 18, 577] },
   { name: 'stone heads', at: [-33.4, -314.5], yaw: 0, pitch: 0.1 },
   { name: 'stone ring', at: [-336, -170], yaw: 2.8, pitch: 0.1 },
+  { name: 'hot springs', at: [357, -197, 4], yaw: 0, pitch: 0.1, cam: [357, 6.2, -196, 330, 10, -203] },
+  { name: 'hot springs source', at: [300, -196.5, 21.6], yaw: 0, pitch: 0.1, cam: [297, 24, -194.5, 330, 8, -206] },
   { name: 'high above', cam: [-420, 160, 420, 0, 30, 0] },
   { name: 'teaHill', at: [393, 172], yaw: 0, pitch: -0.05, cam: [396, 14, 178, 386, 19, 130] },
   { name: 'teaView', at: [387, 117.5, 24.8], yaw: 0, pitch: 0, cam: [386.6, 26.4, 117.4, 405, 20, 132] },
