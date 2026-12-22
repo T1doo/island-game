@@ -29,12 +29,19 @@ export default async ({ run }) => {
     }
     // the map of what keeps the rain out: drawn anew every few seconds, a small part in each frame
     { let calls = 0, tris = 0, parts = 0; const R = g.roofs; R.begin(g.player.pos); while (R.next) { info.reset(); R.go(); parts++; calls = Math.max(calls, info.render.calls); tris = Math.max(tris, info.render.triangles); } res.push(`rain map: ${parts} parts, at most ${calls} calls and ${(tris / 1e3).toFixed(0)} k triangles in a frame`); }
+    // however high one flies, the map must say the same about the ground below (it once took all of it for roofed over from 40 m up)
+    { const R = g.roofs, p = g.player.pos.clone(), map = (y) => { p.y = y; R.begin(p); while (R.next) R.go(); const t = R.targets[0], n = t.width, a = new Uint16Array(n * n * 4); g.renderer.readRenderTargetPixels(t, 0, 0, n, n, a); return a; };
+      const half = (u) => (u >> 15 ? -1 : 1) * ((u >> 10) & 31 ? 2 ** (((u >> 10) & 31) - 15) * (1 + (u & 1023) / 1024) : 2 ** -14 * ((u & 1023) / 1024));
+      const low = map(4), high = map(110); let built = 0, off = 0;
+      for (let i = 0; i < low.length; i += 4) { if (low[i + 3]) built++; if (!low[i + 3] !== !high[i + 3] || (low[i + 3] && Math.abs(half(low[i]) + 4 - half(high[i]) - 110) > 0.15)) off++; }
+      const ok = built > 100 && built < low.length / 4 * 0.8 && off < built * 0.02; bad += ok ? 0 : 1;
+      res.push(`rain map from 4 m and from 110 m up: ${built} built spots, ${off} differ${ok ? '' : '  <- WRONG'}`); }
     // script time of the weather's own parts
     g.sky.time = 14; g.weather.ask('storm', 1e9); g.weather.settle();
     const t0 = performance.now(), N = 600;
     for (let i = 0; i < N; i++) { g.weather.update(1 / 60, 14, 0.5); g.skyLights.update(1 / 60, g.weather, g.camera, g.player.pos, g.time, 0); g.rain.update(1 / 60, g.weather, g.camera.position, 0, 0); g.roofs.cover(g.player.pos.x, g.player.pos.y, g.player.pos.z); }
     res.push(`script: ${((performance.now() - t0) / N).toFixed(3)} ms a frame`);
-    res.push(bad ? 'FAIL  something was compiled or a light changed' : 'PASS  nothing compiled, no light changed');
+    res.push(bad ? 'FAIL  something was compiled, a light changed or the rain map is wrong' : 'PASS  nothing compiled, no light changed');
     return res;
   });
   for (const l of out) console.log(l);
