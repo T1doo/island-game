@@ -7,6 +7,8 @@ import type { World } from './World';
 
 /** 老栈桥 in its own coordinates (tools/blender/scenery_pier.py): it runs along +Z from the shore. */
 const PIER = { deck: 1.55, half: 1.75, back: -2.05, head: 46, front: 52.93, wide: 3.7, ladder: 2.2, lamp: 3.72 };
+/** The gear for catching crabs (tools/blender/scenery_pots.py), at the edge of the pier; from the pier's shore end. */
+const POTS = { x: 1.36, z: 30.6 };
 /** The fisherman's house: where it stands, the height of its floor, how far its front wall and its steps are from the middle. */
 export const FISH_HOUSE = { x: 244.6, z: 288, floor: 0.36, wall: 1.9, steps: 4.4 };
 /** 泻湖小码头 (tools/blender/scenery_lagoon.py): the shore end, the height of the deck, the middle of the round pavilion. */
@@ -40,6 +42,8 @@ export class Harbor {
     let bz = 312;
     while (bz < 335 && w.terrainAt(x - 5.6, bz - 1.6) > -0.62) bz += 1;
     landmarks.spots.boats.push({ x: x - 5.6, z: bz, yaw: Math.PI, tint: 0xe8a33a }, { x: x + 5.4, z: z + 41, yaw: 0.25, tint: 0xc8553d });
+
+    landmarks.spots.pots.push({ x: x + POTS.x, y: D, z: z + POTS.z });
 
     this.lagoon(sites, landmarks);
     this.yard(sites, landmarks);
@@ -95,6 +99,7 @@ export class Harbor {
     dressing.place('lagoonDock', LAGOON.x, LAGOON.z, 0, { y: 0, solid: 'mesh', far: 600 });
     const h = this.house, { x, z } = this.at;
     dressing.place('pier', x, z, 0, { y: 0, solid: 'mesh', far: 900 });
+    dressing.place('potDavit', x + POTS.x, z + POTS.z, 0, { y: PIER.deck, solid: 'mesh', far: 260 });
     dressing.place('netLoft', YARD.x, YARD.z, 0, { y: this.yardY, solid: 'mesh', far: 420 });
     for (const [rx, rz] of RACKS) dressing.place('fishRack', rx, rz, 0, { solid: 'mesh', far: 260 });
     dressing.place('fishHouse', h.x, h.z, 0, { y: h.y, solid: 'mesh', far: 500 });

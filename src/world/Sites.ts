@@ -178,9 +178,8 @@ export class Sites {
     // fishing hamlet at the landward end of the old pier
     const px = lm.pier.x, pz = lm.pier.z;
     this.put('stallFish', px - 9, pz - 17, 0.5, { solid: 'tall', tint: 0x2f8fa3, far: 300 }, 3.2);
-    // (nets, crab pots and the fish set out to dry: the yard in Harbor.ts)
+    // (nets, crab pots, floats and the fish set out to dry: the yard and the pier in Harbor.ts)
     for (let k = 0; k < 18; k++) this.rnd();          // what comes after keeps its place
-    this.put('buoys', px - 11.5, pz - 10, 1.3, { solid: 'low' }, 1.2);
     this.put('woodpile', px - 13, pz - 20, 0.2, { solid: 'low' }, 1.5);
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });

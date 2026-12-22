@@ -16,6 +16,7 @@ import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Chimes } from './Chimes';
+import { CrabPots } from './CrabPots';
 import { FishRack } from './FishRack';
 import { Callers } from './Callers';
 import { Fireworks } from './Fireworks';
@@ -80,7 +81,7 @@ export class Play {
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
-  readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly callers: Callers;
+  readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly pots: CrabPots; readonly callers: Callers;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
   readonly stones: Stones; readonly naps: Naps;
@@ -142,6 +143,7 @@ export class Play {
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);
+    this.pots = new CrabPots(ctx, spots.pots);
     this.callers = new Callers(ctx);
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
@@ -153,7 +155,7 @@ export class Play {
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
-    this.toys.push(this.racks, this.callers);
+    this.toys.push(this.racks, this.pots, this.callers);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     if (this.lighthouse) {
