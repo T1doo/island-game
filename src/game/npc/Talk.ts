@@ -3,12 +3,14 @@ import type { Player } from '../../player/Player';
 import { TalkPanel, type Chip } from '../../ui/TalkPanel';
 import type { World } from '../../world/World';
 import type { Offer } from '../Interact';
+import { callIt, type Fish, type Pantry } from '../Pantry';
 import { CAST, type Topic } from './cast';
 import { makeMind, nextLine, topicFor } from './chat/brains';
 import { PLACES, placeIn, wayTo } from './chat/places';
 import { LIMITS, type ChatTurn } from './chat/types';
 import { COMMON } from './common';
 import { holds, learn } from './facts';
+import { FAVOURITES, FISH_GIFT, GRILL, GRILL_NONE } from './fishtalk';
 import type { Islanders } from './Islanders';
 import { NEWS } from './news';
 import type { Npc } from './Npc';
@@ -18,11 +20,16 @@ export interface TalkHost {
   world: World; player: Player; npcs: Islanders; touch: boolean; persist: boolean;
   hour: () => number;
   /** what the player carries and could give away */
-  bag: { coconut: number; banana: number };
+  bag: Pantry;
   /** how often something has happened (the play store), for NEWS */
   happened: (what: string) => number;
   /** what can be had where the player stands (a drink at the stall) */
   service: () => Offer | null;
+  /** more that this person has to offer, put first */
+  extra?: (n: Npc) => Chip[];
+  /** fish on a grill, heard where they stand */
+  sizzle: (n: Npc) => void;
+  count: (what: string) => void;
   setGoal: (goal: Goal) => void;
   notify: (text: string) => void;
   /** give the mouse back to the page, and take it again afterwards */
@@ -49,6 +56,8 @@ export class Talk {
   private stop: AbortController | null = null;
   private goal: Goal | null = null;
   private places: Goal[] | null = null;
+  /** picking a fish: to give away, or for 阿贵's grill */
+  private fish: 'give' | 'grill' | null = null;
   private left = 0;
 
   constructor(private host: TalkHost) {
@@ -72,7 +81,7 @@ export class Talk {
     player.frozen = true;
     player.vel.set(0, 0, 0);
     this.host.release();
-    this.turns = []; this.goal = null; this.places = null;
+    this.turns = []; this.goal = null; this.places = null; this.fish = null;
     this.frame(n);
     this.panel.open(n.persona.name, n.persona.role);
     this.memory.met[id] = met + 1; this.save();
@@ -115,7 +124,7 @@ export class Talk {
   /** Something the player typed or tapped; anything may come. */
   private ask(text: string): void {
     const n = this.npc!;
-    this.places = null; this.goal = null;
+    this.places = null; this.fish = null; this.goal = null;
     this.turns.push({ from: 'player', text });
     if (this.turns.length > LIMITS.turns) this.turns.splice(0, this.turns.length - LIMITS.turns);
     // the way somewhere is known exactly, so it is never left to a model to guess
@@ -169,6 +178,13 @@ export class Talk {
       out.push({ kind: 'back', text: '聊点别的', act: () => { this.places = null; this.panel.offer(this.choices()); } });
       return out;
     }
+    if (this.fish) {
+      const grill = this.fish === 'grill', of = this.host.bag;
+      for (const f of of.best(grill ? of.raw : undefined).slice(0, 7)) out.push({ kind: 'do', text: `${callIt(f)}（${f.cm}厘米）`, act: () => { this.fish = null; if (grill) this.grill(f); else this.giveFish(f); } });
+      out.push({ kind: 'back', text: '算了，聊点别的', act: () => { this.fish = null; this.panel.offer(this.choices()); } });
+      return out;
+    }
+    out.push(...(this.host.extra?.(n) ?? []));
     if (this.goal) { const g = this.goal; out.push({ kind: 'way', text: '在地图上标出来', act: () => { this.host.setGoal(g); this.goal = null; this.host.notify(`已在地图上标出：${g.name}`); this.answer(COMMON.marked[0]); } }); }
     const serve = this.host.service();
     if (serve) out.push({ kind: 'do', text: serve.text, act: () => { this.end(true); serve.act(); } });
@@ -177,7 +193,33 @@ export class Talk {
     for (const t of [...fresh.sort((a, b) => news(b) - news(a)), ...old].slice(0, 4)) out.push({ kind: told.includes(t.id) ? 'told' : 'topic', text: t.q, act: () => this.ask(t.q) });
     out.push({ kind: 'way', text: '附近有什么好去处？', act: () => this.showPlaces() });
     for (const [what, word] of [['coconut', '椰子'], ['banana', '香蕉']] as const) if (this.host.bag[what] > 0) out.push({ kind: 'do', text: `送一个${word}`, act: () => this.give(what, word) });
+    if (this.host.bag.fish.length) out.push({ kind: 'do', text: '送一条鱼', act: () => this.pickFish('give') });
+    if (n.def.id === 'agui') out.push({ kind: 'do', text: '帮我烤条鱼吧', act: () => { if (this.host.bag.raw.length) this.pickFish('grill'); else { this.turns.push({ from: 'player', text: '帮我烤条鱼吧。' }); this.answer(GRILL_NONE); } } });
     return out;
+  }
+
+  private pickFish(what: 'give' | 'grill'): void { this.fish = what; this.panel.offer(this.choices()); }
+
+  private giveFish(f: Fish): void {
+    const n = this.npc!, loves = FAVOURITES[n.def.id];
+    if (!this.host.bag.take(f)) return;
+    this.memory.gifts++; this.save(); this.host.count('fish.given');
+    this.turns.push({ from: 'player', text: `（送出一条${callIt(f)}，${f.cm}厘米）这条鱼给你！` });
+    if (f.cook === 'burnt') this.answer(nextLine('fish.burnt', FISH_GIFT.burnt));
+    else if (loves?.fish.includes(f.id)) this.answer(f.cook ? loves.roasted : loves.lines[f.id]);
+    else if (f.cook) this.answer(nextLine('fish.roasted', FISH_GIFT.roasted));
+    else this.answer(f.cm >= 70 ? FISH_GIFT.big[0] : nextLine('fish.raw', FISH_GIFT.raw));
+  }
+
+  /** 阿贵 roasts it: it comes back golden, whatever its size. */
+  private grill(f: Fish): void {
+    const { bag } = this.host;
+    if (!bag.take(f)) return;
+    bag.put({ id: f.id, cm: f.cm, cook: 'perfect' });
+    this.turns.push({ from: 'player', text: `（递过一条${callIt(f)}，${f.cm}厘米）帮我烤条鱼吧。` });
+    this.host.sizzle(this.npc!); this.host.count('fish.grilled');
+    this.answer(GRILL[f.id] ?? GRILL.tilapia);
+    this.host.notify(`香烤${callIt(f)}放进了鱼篓`);
   }
 
   private showPlaces(): void {
