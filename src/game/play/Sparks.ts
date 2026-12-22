@@ -81,6 +81,8 @@ export class Sparks {
               vec4 mv = viewMatrix * vec4(p, 1.0);
             #endif
             gl_Position = projectionMatrix * mv;
+            // stars are drawn far larger than they are, to be seen from afar: close by they shrink to sparks
+            if (aLook.x > 0.15) grow *= mix(0.22, 1.0, smoothstep(3.0, 48.0, -mv.z));
             float px = aLook.x * grow * uScale / max(0.5, -mv.z);
             // what would be smaller than a pixel is drawn as a fainter pixel: it does not flicker
             float drawn = clamp(px, 1.6, 190.0);

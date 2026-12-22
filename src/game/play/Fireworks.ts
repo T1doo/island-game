@@ -16,7 +16,7 @@ const PALETTES: [number, number][] = [
 const GOLD = new THREE.Color(0xffb45a), WHITE = new THREE.Color(0xfff4dc);
 
 interface Rocket { x: number; y: number; z: number; fuse: number; go: () => void }
-interface Show { x: number; y: number; z: number; t: number; next: number; left: number }
+interface Show { x: number; y: number; z: number; t: number; next: number; left: number; yaw: number }
 interface Glow { x: number; y: number; z: number; r: number; g: number; b: number }
 
 /**
@@ -50,7 +50,7 @@ export class Fireworks implements Toy {
       return {
         text: '放烟花', act: () => {
           player.gesture('interact', 0.6);
-          this.shows.push({ x: s.x, y: y + 0.6, z: s.z, t: 0, next: 0.7, left: 7 });
+          this.shows.push({ x: s.x, y: y + 0.6, z: s.z, t: 0, next: 0.7, left: 7, yaw: this.ctx.camYaw() + Math.PI });
           this.ctx.audio.playAt('match', s.x, y + 0.5, s.z, 0.6, 2, 20);
           const h = this.ctx.hour();
           this.lit++;
@@ -67,8 +67,8 @@ export class Fireworks implements Toy {
     const rnd = this.rnd, k = 0.55, fall = 6, fuse = 1.15 + height * 0.011;
     // as fast as it takes to be that high when the fuse has burnt down
     const e = (1 - Math.exp(-k * fuse)) / k, vy = (height + (fall / k) * fuse) / e - fall / k, vx = lean[0] / e, vz = lean[1] / e;
-    const tail = Math.round(16 * this.rich), c = GOLD;
-    this.sparks.add({ x, y, z, vx, vy, vz, color: c, bright: 7, size: 0.7, span: fuse + 0.02, drag: k, fall, trail: tail, tail: 0.32 });
+    const tail = Math.round(44 * this.rich), c = GOLD;
+    this.sparks.add({ x, y, z, vx, vy, vz, color: c, bright: 7, size: 0.4, span: fuse + 0.02, drag: k, fall, trail: tail, tail: 0.3 });
     for (let i = 0, n = 46 * this.rich; i < n; i++) {               // embers left hanging along the way
       const t = (i + rnd()) / n * fuse, q = (1 - Math.exp(-k * t)) / k;
       this.sparks.add({ x: x + vx * q, y: y + (vy + fall / k) * q - (fall / k) * t, z: z + vz * q, vx: (rnd() - 0.5) * 2, vy: -1.5 - rnd() * 2, vz: (rnd() - 0.5) * 2, color: c, bright: 3.4, size: 0.4, span: 0.45 + rnd() * 0.5, wait: t, drag: 1.4, fall: 3, twinkle: 0.7 });
@@ -170,8 +170,9 @@ export class Fireworks implements Toy {
       s.t += dt;
       if (s.t < s.next) continue;
       s.next = s.t + 0.45 + rnd() * 0.9;
-      const a = rnd() * 6.28, lean = 3 + rnd() * 8;
-      this.launch(s.x + (rnd() - 0.5) * 0.4, s.y, s.z + (rnd() - 0.5) * 0.4, 38 + rnd() * 16, SHELLS[Math.floor(rnd() * SHELLS.length) % SHELLS.length], Math.floor(rnd() * PALETTES.length), 0.75 + rnd() * 0.35, [Math.cos(a) * lean, Math.sin(a) * lean]);
+      // they go up slanting, away from whoever lit them: overhead nobody would see them
+      const a = s.yaw + (rnd() - 0.5) * 0.9, lean = 34 + rnd() * 16;
+      this.launch(s.x + (rnd() - 0.5) * 0.4, s.y, s.z + (rnd() - 0.5) * 0.4, 32 + rnd() * 12, SHELLS[Math.floor(rnd() * SHELLS.length) % SHELLS.length], Math.floor(rnd() * PALETTES.length), 0.75 + rnd() * 0.35, [Math.sin(a) * lean, Math.cos(a) * lean]);
       if (--s.left <= 0) this.shows.splice(i, 1);
     }
     for (let i = this.rockets.length - 1; i >= 0; i--) {
