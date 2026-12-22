@@ -414,7 +414,7 @@ export class Islanders {
   private smallTalk(dt: number): void {
     const { player } = this.host;
     this.hush -= dt; this.watching -= dt;
-    for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
+    for (const [n, s] of this.says) { if (!this.voices.waits(n.def.id)) s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
     if (this.chat) this.goOn(dt);
     else if (!this.quiet && this.hush <= 0) {
       this.hush = 0.5;
@@ -478,6 +478,7 @@ export class Islanders {
   private goOn(dt: number): void {
     const c = this.chat!;
     if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
+    if (c.at >= 0 && this.voices.waits(c.what.who[c.what.lines[c.at].by])) return;
     c.left -= dt;
     if (c.left > 0) return;
     const to = c.what.lines[c.at + 1];
@@ -518,6 +519,8 @@ export class Islanders {
   /** `left`: 10 to 1, the seconds until the fireworks; 0: now; more than that: it will not be long. */
   count(left: number): void {
     const night = this.tonight;
+    // counting is on the second, so the files must be there beforehand
+    if (left > 10) for (const text of COUNT.lines) this.voices.prepare(night?.lead ?? COUNT.who, text);
     if (left > 10) { for (const [id, line] of Object.entries(night ? { [night.lead]: CALL } : SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
     this.endChat(); this.hush = left ? 3 : 14; this.watching = 2;       // no names in front of the numbers in the sky
     const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);

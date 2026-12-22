@@ -180,7 +180,9 @@
 
 背景音乐是 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)）的十一首曲子，以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用，这个许可要求署名：游戏里正在播放的曲名旁边会写上作者，完整署名在 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。曲目做过统一响度、淡入淡出，过长的剪短到四分钟。
 
-全部声音由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
+岛民说的话全部是 AI 合成的语音，由开源模型 [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2)（OpenBMB，Apache 2.0）用凭空设计的声音录成，没有真人录音，也不模仿任何真实的人；制作工具在 `tools/voices/`。
+
+音效、环境音和音乐由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
 
 ## 开源软件
 
