@@ -160,6 +160,27 @@ export class Synth {
     this.tone(a.ctx, a.out, a.t + 0.06, 132, 0.05, 1.1, 'sine', 92, 0.12);
     this.burst(a.ctx, a.out, a.t + 2.3, 0.07, 1.1, 'bandpass', 520, 0.9, 900);        // and in again
   }
+  /** A dolphin breathes: one quick burst of air. */
+  puff(x: number, y: number, z: number, strength = 1): void {
+    const a = this.at(x, y, z, 0.4 * strength, 9, 90);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.16, 'bandpass', 1500, 0.7, 2600);
+    this.burst(a.ctx, a.out, a.t + 0.03, 0.32, 0.36, 'bandpass', 2300, 0.6, 700);
+    this.burst(a.ctx, a.out, a.t + 0.42, 0.1, 0.2, 'bandpass', 900, 1.1, 1700);
+  }
+  /** Dolphins calling: a few whistles that bend up and over, and a rattle of clicks. */
+  chirp(x: number, y: number, z: number, strength = 1): void {
+    const a = this.at(x, y, z, 0.11 * strength, 12, 110);
+    if (!a) return;
+    let t = a.t;
+    for (let i = 0, n = 2 + ((Math.random() * 3) | 0); i < n; i++) {
+      const f = 2300 + Math.random() * 1500, d = 0.13 + Math.random() * 0.16;
+      this.tone(a.ctx, a.out, t, f, 0.5, d, 'sine', f * (1.45 + Math.random() * 0.5), 0.03);
+      this.tone(a.ctx, a.out, t + d * 0.72, f * 1.75, 0.34, d * 0.9, 'sine', f * 1.05, 0.02);
+      t += d * 1.7 + 0.03 + Math.random() * 0.12;
+    }
+    for (let i = 0; i < 9; i++) this.burst(a.ctx, a.out, t + i * (0.034 - i * 0.0016), 0.24, 0.012, 'bandpass', 3400, 3);
+  }
   /** Something heavy and flat comes down on the sea, far away. */
   slap(x: number, y: number, z: number): void {
     const a = this.at(x, y, z, 0.5, 150, 1300);

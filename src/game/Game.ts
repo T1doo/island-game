@@ -683,6 +683,20 @@ export class Game {
         },
         sound: (what, x, y, z) => this.play.synth[what](x, y, z),
       });
+      this.sea.company({
+        known: () => holds('bowRiders'), seen: () => learn('bowRiders'),
+        boat: () => {
+          const v = this.vehicles.riding, sail = this.sail.boats.on, ship = this.sail.ship;
+          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 3, high: 1.9, wide: 3.1, lead: 2.8 };
+          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 3, high: 1.45, wide: 2.5, lead: 2.2 };
+          if (ship.playerAboard) return { x: ship.pos.x, z: ship.pos.z, yaw: ship.yaw, speed: ship.speed, stem: 17, beam: 3, go: 5.5, many: 5, high: 2.9, wide: 1.8, lead: 3.6, flank: [-15, 14], size: 1.3 };
+          return null;
+        },
+        sound: (what, x, y, z, k) => {
+          if (what === 'splash') this.audio.playAt(k > 0.8 ? 'splash_mid' : 'splash_small', x, y, z, 0.5 * Math.min(1, k), 5, 70);
+          else this.play.synth[what === 'breath' ? 'puff' : 'chirp'](x, y, z, k);
+        },
+      });
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
