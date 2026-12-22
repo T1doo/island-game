@@ -28,7 +28,9 @@ const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
 export class Sites {
   private items: Item[] = [];
   private signs: Sign[] = [];
-  private rests: Rest[] = [];
+  readonly rests: Rest[] = [];
+  /** seats somebody else (an islander) sits on are not offered */
+  taken: (x: number, z: number) => boolean = () => false;
   private terraces: Terrace[] = [];
   private stairs: Stair[] = [];
   private seed = 20261214;
@@ -334,7 +336,7 @@ export class Sites {
     let best: Rest | null = null, near = 1e9;
     for (const r of this.rests) {
       const d = Math.hypot(r.x - p.x, r.z - p.z);
-      if (d < r.r && d < near && Math.abs(r.y - p.y) < 1.6) { best = r; near = d; }
+      if (d < r.r && d < near && Math.abs(r.y - p.y) < 1.6 && !this.taken(r.x, r.z)) { best = r; near = d; }
     }
     if (best) {
       const r = best;

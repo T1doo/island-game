@@ -43,6 +43,9 @@ import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
+import { Islanders } from './npc/Islanders';
+import { Spots } from './npc/Spots';
+import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
@@ -102,6 +105,9 @@ export class Game {
   readonly play: Play;
   /** the ball, the goalkeeper and the games in the football hall on the beach */
   readonly football: Football;
+  /** the people of the island */
+  readonly npcs: Islanders;
+  readonly talk: Talk;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
   /** the three-master, the small sailing boats, their jetty and the race */
@@ -171,7 +177,9 @@ export class Game {
       const sm = this.renderer.shadowMap, draw = sm.render;
       sm.render = (lights, scene, camera) => {
         this.vegetation.casters.visible = true;
+        this.npcs.shadow(true);
         draw.call(sm, lights, scene, camera);
+        this.npcs.shadow(false);
         this.vegetation.casters.visible = false;
       };
     }
@@ -197,6 +205,7 @@ export class Game {
     this.beaches = new Beaches(this.world);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
+    const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -217,6 +226,7 @@ export class Game {
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.route.fitLadders();
+    spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
@@ -360,7 +370,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -412,6 +422,23 @@ export class Game {
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
+      spots.resolve(this.campfire);
+      this.npcs = new Islanders({
+        world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
+        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+      });
+      this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
+      this.scene.add(this.npcs.group);
+      this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      let hadMouse = false;
+      this.talk = new Talk({
+        world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
+        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
+        release: () => { hadMouse = !!document.pointerLockElement; if (hadMouse) document.exitPointerLock(); },
+        capture: () => { if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+      });
+      this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
         world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
@@ -439,7 +466,7 @@ export class Game {
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
         onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'),
-        clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); },
+        clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
         kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
@@ -631,7 +658,7 @@ export class Game {
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
-    undo.push(this.sea.warm(), this.build.warm());
+    undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
     undo.push(this.fauna.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
@@ -678,10 +705,10 @@ export class Game {
     this.frame++;
     const input = this.input;
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab')) { this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (input.hit('Tab')) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
     if (!this.menu.isOpen && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen;
+    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -721,6 +748,9 @@ export class Game {
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     this.north.update(this.player);
+    this.npcs.quiet = paused;
+    this.npcs.update(dt);
+    this.talk.update(dt);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
@@ -745,10 +775,12 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    if (!this.portrait) this.talk.view(this.camera);
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     this.build.update(dt, this.time);
     const cam = this.camera.position;
+    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);

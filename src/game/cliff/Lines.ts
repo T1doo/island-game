@@ -185,7 +185,9 @@ export class Lines implements Toy {
     h.side += (across * (free ? 3.2 : 1.7) - h.side) * (1 - Math.exp(-dt * 5));
     h.x = THREE.MathUtils.clamp(h.x + h.side * dt, h.line.x - 5, h.line.x + 5);
     this.north.surface(h.x, h.y + 0.35, A);
-    const z = A.z - STANCE - h.off, ground = w.groundAt(h.x, z, h.y + 0.6);
+    let z = A.z - STANCE - h.off, ground = w.groundAt(h.x, z, h.y + 0.6);
+    // where the rock leans back the feet hang further out; one only lands where one can stand
+    for (let k = 0; k < 14 && h.y <= ground + 0.12 && w.terrainSteepAt(h.x, z) < 0.62; k++) { z -= 0.1; ground = w.groundAt(h.x, z, h.y + 0.6); }
     if (h.y <= ground + 0.12) {
       this.letGo();
       this.ctx.player.endPose(h.x, z - 0.3, w.groundAt(h.x, z - 0.3, h.y + 0.6));

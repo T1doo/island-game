@@ -3,6 +3,7 @@ import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
 import { mouthOf } from './face';
+import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
@@ -66,10 +67,46 @@ const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
 const GAITS: [string, number][] = [['walk', 1.45], ['jog', 3.5], ['sprint', 6.6]];
 
+/** The finished clips of each body: every character with that body plays the same set, so they are worked out once. */
+const CLIPS = new WeakMap<THREE.Object3D, Map<string, THREE.AnimationClip>>();
+
+function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object3D): Map<string, THREE.AnimationClip> {
+  const known = CLIPS.get(pristine);
+  if (known) return known;
+  const clips = new Map<string, THREE.AnimationClip>();
+  CLIPS.set(pristine, clips);
+  const k = pelvisHeight / lib.pelvisRest[2];
+  for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
+  const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
+  const rig = new PoseRig(pristine, fist);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
+  const open = new Map<string, THREE.Quaternion>();
+  pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
+  const q = new THREE.Quaternion();
+  for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
+    for (const t of clips.get(name)?.tracks ?? []) {
+      const rest = open.get(t.name.split('.')[0]);
+      if (!rest || !t.name.endsWith('.quaternion')) continue;
+      for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest, amount).toArray(t.values, i);
+    }
+  }
+  // they also lean into every run like a sprinter: bring the chest up and keep the eyes on the horizon
+  pristine.updateMatrixWorld(true);
+  for (const [name, up] of [['jog', 0.25], ['sprint', 0.13]] as const) for (const [bone, share] of [['spine_01', -0.45], ['spine_02', -0.55], ['Head', 0.6]] as const) {
+    const b = pristine.getObjectByName(bone), t = clips.get(name)?.tracks.find((x) => x.name === bone + '.quaternion');
+    if (!b || !t) continue;
+    // turned about the wearer's left-right axis, as the bone sees it
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(q).invert()), turn = new THREE.Quaternion().setFromAxisAngle(axis, up * share), k2 = new THREE.Quaternion();
+    for (let i = 0; i < t.values.length; i += 4) k2.fromArray(t.values, i).multiply(turn).toArray(t.values, i);
+  }
+  return clips;
+}
+
 /** Chooses, blends and plays clips on one model. */
 export class Animator {
   private mixer: THREE.AnimationMixer;
-  private clips = new Map<string, THREE.AnimationClip>();
+  private clips: Map<string, THREE.AnimationClip>;
   private actions = new Map<string, THREE.AnimationAction>();
   private weight = new Map<string, number>();
   private gaitPhase = 0;
@@ -98,32 +135,7 @@ export class Animator {
 
   constructor(private model: THREE.Object3D, lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object3D, private scale: number) {
     this.mixer = new THREE.AnimationMixer(model);
-    const k = pelvisHeight / lib.pelvisRest[2];
-    for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
-    const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
-    const rig = new PoseRig(pristine, fist);
-    for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
-    for (const c of footballClips(rig)) this.clips.set(c.name, c);
-    // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
-    const open = new Map<string, THREE.Quaternion>();
-    pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
-    const q = new THREE.Quaternion();
-    for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
-      for (const t of this.clips.get(name)?.tracks ?? []) {
-        const rest = open.get(t.name.split('.')[0]);
-        if (!rest || !t.name.endsWith('.quaternion')) continue;
-        for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest, amount).toArray(t.values, i);
-      }
-    }
-    // they also lean into every run like a sprinter: bring the chest up and keep the eyes on the horizon
-    pristine.updateMatrixWorld(true);
-    for (const [name, up] of [['jog', 0.25], ['sprint', 0.13]] as const) for (const [bone, share] of [['spine_01', -0.45], ['spine_02', -0.55], ['Head', 0.6]] as const) {
-      const b = pristine.getObjectByName(bone), t = this.clips.get(name)?.tracks.find((x) => x.name === bone + '.quaternion');
-      if (!b || !t) continue;
-      // turned about the wearer's left-right axis, as the bone sees it
-      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(q).invert()), turn = new THREE.Quaternion().setFromAxisAngle(axis, up * share), k2 = new THREE.Quaternion();
-      for (let i = 0; i < t.values.length; i += 4) k2.fromArray(t.values, i).multiply(turn).toArray(t.values, i);
-    }
+    this.clips = clipsFor(lib, pelvisHeight, pristine);
   }
 
   get danceName(): string { return DANCES[this.danceIndex].name; }
