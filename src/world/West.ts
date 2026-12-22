@@ -198,7 +198,7 @@ export const WEST_BENCHES = [
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
 /** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4), half its length along x (0)]. */
-const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4], [-341.5, 50, 1.8], [-205.5, -105.5, 1.8]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {

@@ -1,3 +1,4 @@
+import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
 import { NEW_YEAR } from '../game/festival';
 import { RAFT } from '../game/npc/newYear';
@@ -87,6 +88,10 @@ export class Landmarks {
     for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
     this.bay();
     this.camp();
+    for (const d of DRUMS_OUTDOORS) {
+      this.spots.drums.push(d);
+      if (d.y === undefined) { world.keepClear(d.x + Math.sin(d.yaw) * 0.5, d.z + Math.cos(d.yaw) * 0.5, 1.5); world.keepClear(d.x - Math.sin(d.yaw) * 0.9, d.z - Math.cos(d.yaw) * 0.9, 0.9); }
+    }
     this.clearing();
     this.rainforest();
     this.banyan();

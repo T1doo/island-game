@@ -1,3 +1,4 @@
+import { DRUMS_CAVE } from './play/drumSpots';
 import * as THREE from 'three';
 import { POIS } from '../world/plan';
 import { Emotes } from './Emotes';
@@ -542,6 +543,10 @@ export class Game {
       this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
+      const drums = this.play.instruments;
+      this.interact.deep.push((pl) => drums.offerDrums(pl, true));
+      this.scene.add(drums.below); this.cave.keep.add(drums.below);
+      for (const d of DRUMS_CAVE) this.cave.field.addSolid({ kind: 'rod', x: d.x, y: d.y!, z: d.z, r: 0.5, h: 0, to: [d.x, d.y! + 1, d.z] });
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
@@ -977,7 +982,7 @@ export class Game {
     this.build.control(paused ? null : input);
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
-    this.wheel.update(dt, hands);
+    this.wheel.update(hands);
     this.interact.update(hands, this.time, this.sky.time);
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
