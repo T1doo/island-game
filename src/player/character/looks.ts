@@ -8,8 +8,10 @@ export interface Look {
   hair: string;            // mesh name or 'none'
   hairColor: string;       // '#rrggbb'
   beard: boolean;          // male body only
+  moustache: boolean;      // male body only
   top: string;             // garment mesh name or 'none'
   topColor: string; topAccent: string; topPattern: string;
+  over: string; overColor: string;      // worn over the top: a vest, an apron
   bottom: string;
   bottomColor: string; bottomAccent: string; bottomPattern: string;
   swimColor: string;       // the swimwear worn under everything
@@ -39,21 +41,22 @@ export const EYE_COLORS: Option[] = [
 
 export const HAIR_STYLES: Option[] = [
   { id: 'Hair_SimpleParted', label: '清爽短发' }, { id: 'Hair_Long', label: '及肩长发' }, { id: 'Hair_Buns', label: '双丸子头' },
-  { id: 'Hair_Buzzed', label: '寸头' }, { id: 'none', label: '光头' },
+  { id: 'Hair_Pony', label: '马尾' }, { id: 'Hair_Bun', label: '低盘发' }, { id: 'Hair_Buzzed', label: '寸头' }, { id: 'none', label: '光头' },
 ];
 export const HAIR_COLORS = ['#2a1d17', '#4a2f22', '#6b4423', '#8c5a2b', '#b8823f', '#d9b36a', '#e8d9b0', '#a8a6a2', '#b5432f', '#d9648c', '#3f7fbf', '#3fa88f'];
 
 export const TOPS: Option[] = [
-  { id: 'none', label: '不穿' }, { id: 'Top_Tee', label: 'T恤' }, { id: 'Top_Tank', label: '背心' },
+  { id: 'none', label: '不穿' }, { id: 'Top_Tee', label: 'T恤' }, { id: 'Top_Shirt', label: '海岛衬衫' }, { id: 'Top_Tank', label: '背心' },
   { id: 'Top_Long', label: '长袖衫', bodies: ['male'] }, { id: 'Top_Crop', label: '露脐背心', bodies: ['female'] },
-  { id: 'Suit_Swim', label: '连体泳衣', bodies: ['female'] },
+  { id: 'Top_Dress', label: '连衣裙', bodies: ['female'] }, { id: 'Suit_Swim', label: '连体泳衣', bodies: ['female'] },
 ];
+export const OVERS: Option[] = [{ id: 'none', label: '不穿' }, { id: 'Over_Vest', label: '钓鱼马甲' }, { id: 'Over_Apron', label: '围裙' }];
 export const BOTTOMS: Option[] = [
   { id: 'none', label: '泳裤' }, { id: 'Bottom_Shorts', label: '短裤' }, { id: 'Bottom_Pants', label: '七分裤' },
   { id: 'Bottom_Skirt', label: '短裙', bodies: ['female'] },
 ];
 export const SHOES: Option[] = [{ id: 'none', label: '赤脚' }, { id: 'Shoes_Sandals', label: '凉拖' }];
-export const HATS: Option[] = [{ id: 'none', label: '不戴' }, { id: 'Hat_Straw', label: '草帽' }, { id: 'Hat_Bucket', label: '渔夫帽' }];
+export const HATS: Option[] = [{ id: 'none', label: '不戴' }, { id: 'Hat_Straw', label: '草帽' }, { id: 'Hat_Bucket', label: '渔夫帽' }, { id: 'Hat_Cap', label: '棒球帽' }];
 export const PATTERNS: Option[] = [
   { id: 'none', label: '纯色' }, { id: 'floral', label: '扶桑花' }, { id: 'palms', label: '棕榈叶' }, { id: 'stripes', label: '条纹' },
   { id: 'dots', label: '波点' }, { id: 'waves', label: '海浪' }, { id: 'check', label: '格子' },
@@ -63,7 +66,8 @@ export const CLOTH_COLORS = ['#f6f1e7', '#e8d9bd', '#f2c84b', '#f08a4b', '#e2574
 export interface Preset { id: string; name: string; blurb: string; look: Look }
 
 const base: Look = {
-  body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', beard: false,
+  body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', beard: false, moustache: false,
+  over: 'none', overColor: '#7a8f3c',
   top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#2f5f8f', topPattern: 'none',
   bottom: 'Bottom_Shorts', bottomColor: '#2f5f8f', bottomAccent: '#f6f1e7', bottomPattern: 'none',
   swimColor: '#2f5f8f', shoes: 'Shoes_Sandals', shoesColor: '#8a5a3a', hat: 'none', hatColor: '#e2574c',
@@ -86,6 +90,9 @@ const KEY = 'island.look.v1';
 
 const allowed = (list: Option[], id: string, body: BodyKind): boolean => list.some((o) => o.id === id && (!o.bodies || o.bodies.includes(body)));
 
+/** Wears a skirt or a dress: no apron or vest goes over it. */
+export const skirted = (l: Pick<Look, 'top' | 'bottom'>): boolean => l.top === 'Top_Dress' || l.bottom === 'Bottom_Skirt';
+
 /** Fill in missing fields and drop choices the body cannot wear. */
 export function normalizeLook(l: Partial<Look> | null | undefined): Look {
   const out: Look = { ...DEFAULT_LOOK, ...(l ?? {}) };
@@ -97,9 +104,11 @@ export function normalizeLook(l: Partial<Look> | null | undefined): Look {
   if (!allowed(BOTTOMS, out.bottom, out.body)) out.bottom = 'Bottom_Shorts';
   if (!allowed(SHOES, out.shoes, out.body)) out.shoes = 'none';
   if (!allowed(HATS, out.hat, out.body)) out.hat = 'none';
+  if (!allowed(OVERS, out.over, out.body)) out.over = 'none';
+  if (skirted(out)) out.over = 'none';
   if (!PATTERNS.some((p) => p.id === out.topPattern)) out.topPattern = 'none';
   if (!PATTERNS.some((p) => p.id === out.bottomPattern)) out.bottomPattern = 'none';
-  if (out.body === 'female') out.beard = false;
+  if (out.body === 'female') out.beard = out.moustache = false;
   return out;
 }
 

@@ -60,6 +60,8 @@ const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
 const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
+/** where in the walking cycle each foot comes down */
+const STRIKE = { L: 0.96, R: 0.46 };
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
@@ -89,9 +91,15 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
       for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).slerp(rest, amount).toArray(t.values, i);
     }
   }
-  // rising after take-off: the stretched pose at the end of the jump-start clip
-  const js = lib.clips.get('jumpStart');
-  if (js) clips.set('jumpUp', makeClip(js, k, 'jumpUp', js.duration * 0.62, js.duration * 0.62));
+  // they also lean into every run like a sprinter: bring the chest up and keep the eyes on the horizon
+  pristine.updateMatrixWorld(true);
+  for (const [name, up] of [['jog', 0.25], ['sprint', 0.13]] as const) for (const [bone, share] of [['spine_01', -0.45], ['spine_02', -0.55], ['Head', 0.6]] as const) {
+    const b = pristine.getObjectByName(bone), t = clips.get(name)?.tracks.find((x) => x.name === bone + '.quaternion');
+    if (!b || !t) continue;
+    // turned about the wearer's left-right axis, as the bone sees it
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(b.getWorldQuaternion(q).invert()), turn = new THREE.Quaternion().setFromAxisAngle(axis, up * share), k2 = new THREE.Quaternion();
+    for (let i = 0; i < t.values.length; i += 4) k2.fromArray(t.values, i).multiply(turn).toArray(t.values, i);
+  }
   return clips;
 }
 
@@ -113,6 +121,8 @@ export class Animator {
   stateTime = 0;
   private airTime = 0;
   private fallFor = 0;
+  /** in the air after a jump (not a fall), with this leg in front, and how much of it is a running leap */
+  private leapt = false; private lead: 'L' | 'R' = 'L'; private stride = 0;
   private held = 'idle';
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
@@ -194,9 +204,13 @@ export class Animator {
     }
     if (anim === 'jump' || anim === 'fall') this.airTime += dt;
     else {
-      // a real fall ends in a landing crouch; hops just blend out
-      if ((this.prev === 'fall' || this.prev === 'jump') && anim === 'idle' && this.airTime > 0.45) { this.playOnce('jumpLand', 1.5, 0.25); const a = this.actions.get('jumpLand'); if (a) a.time = 0.12; }
-      this.airTime = 0;
+      if (this.airTime > 0 && (this.prev === 'fall' || this.prev === 'jump')) {
+        // a real fall ends in a landing crouch, a hop in a give of the knees; a leap runs on over the leg that led it
+        if (anim === 'idle' && this.airTime > 1.0) { this.playOnce('jumpLand', 1.5, 0.25); const a = this.actions.get('jumpLand'); if (a) a.time = 0.12; }
+        else if (anim === 'idle' && this.airTime > 0.3) this.playOnce('landSoft', 1, 0.14);
+        else if (moving && this.leapt) this.gaitPhase = STRIKE[this.lead];
+      }
+      this.airTime = 0; this.leapt = false;
     }
 
     // sitting and lying down go through a proper movement, and so does getting up again
@@ -223,14 +237,19 @@ export class Animator {
       fade = 0.18;
     } else {
       const st = STATES[anim] ?? (this.clips.has(anim) ? { clip: anim } : STATES.idle);
-      const air = anim === 'jump' || anim === 'fall';
+      if (anim === 'jump' && this.prev !== 'jump') { this.leapt = true; this.lead = this.gaitPhase < 0.5 ? 'R' : 'L'; this.stride = THREE.MathUtils.smoothstep(speed, 1.6, 3.6); }
       const clip = anim === 'dance' ? DANCES[this.danceIndex].clip : st.clip;
-      // in the air the body is stretched while it still rises and gathers itself as it comes down
-      const up = air && this.clips.has('jumpUp') ? THREE.MathUtils.clamp(vy / 3.5, 0, 1) : 0;
-      const long = anim === 'fall' ? THREE.MathUtils.smoothstep(this.airTime, 0.75, 1.3) : 0;
-      want.set(clip, (1 - up) * (1 - long));
-      if (long > 0) want.set('flail', long);
-      if (up > 0) want.set('jumpUp', up);
+      if (anim === 'jump' || (anim === 'fall' && (this.leapt || vy < -1))) {
+        // stretched while it still rises, gathered at the top, reaching for the ground as it comes down; a very long way down it gropes about
+        const long = THREE.MathUtils.smoothstep(this.airTime, 0.95, 1.5), v = vy / 7.4;
+        const up = THREE.MathUtils.smoothstep(v, 0.2, 0.8), down = this.leapt ? THREE.MathUtils.smoothstep(-v, 0.1, 0.75) : 1, top = 1 - up - down;
+        for (const [part, w] of [['Up', up], ['Top', top], ['Down', down]] as const) {
+          if (w <= 0) continue;
+          if (this.stride < 1 || !this.leapt) want.set('hop' + part, w * (1 - long) * (this.leapt ? 1 - this.stride : 1));
+          if (this.stride > 0 && this.leapt) want.set('leap' + part + this.lead, w * (1 - long) * this.stride);
+        }
+        if (long > 0) want.set('flail', long);
+      } else want.set(clip, 1);
       fade = st.fade ?? 0.25;
       lift = st.lift ?? 0;
       const a = this.action(clip);

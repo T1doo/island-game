@@ -5,6 +5,7 @@ import { Face } from './face';
 import { SKIN_TONES, type BodyKind, type Look } from './looks';
 import { Sway } from './sway';
 import { softLight } from './shading';
+import { tuckInto } from './tuck';
 
 const SCALE: Record<BodyKind, number> = { male: 0.94, female: 0.935 };
 /** average colour of the source skin textures (sRGB 0-255), the tone every recolour is measured from */
@@ -13,6 +14,8 @@ const SKIN_BASE: Record<BodyKind, [number, number, number]> = { male: [167, 116,
 const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ metalness: 0, ...p });
 /** The normal maps have +Y up the picture, texture coordinates run down it (glTF). */
 const GL = (k: number) => new THREE.Vector2(k, -k);
+/** Cloth without the painted folds: it has folds of its own, or none. */
+const PLAIN = /Hat|Skirt|Apron/;
 const hex = (c: string) => new THREE.Color(c);
 const shade = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
 
@@ -51,6 +54,8 @@ export class Avatar {
   readonly footRest: THREE.Quaternion[] = [];
   /** how far the soles lift the feet off the ground, metres */
   footLift = 0;
+  /** half the width of what hangs round the hips, metres: hands at rest keep outside it */
+  girth = 0;
   readonly face: Face;
   readonly sway: Sway;
   private parts = new Map<string, THREE.Object3D>();
@@ -127,11 +132,11 @@ export class Avatar {
     const k = this.kind;
     if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
     else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), normalScale: GL(1), roughness: 0.18 });
-    else if (slot === 'Hair1' || slot === 'Hair2') { const n = slot === 'Hair1' ? 1 : 2; m = softLight(std({ map: tex(`hair${n}.webp`, true), normalMap: tex(`hair${n}_n.webp`, false), normalScale: GL(1), roughness: 0.58, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.45, rimPower: 2.5 }); }
-    else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex(/Hat|Skirt/.test(slot) ? 'cloth_n.webp' : slot.startsWith('Cloth_Bottom') ? 'fold_bottom_n.webp' : 'fold_top_n.webp', false, /Hat|Skirt/.test(slot) ? 5 : 1), roughness: 0.92, side: THREE.DoubleSide, normalScale: GL(/Skirt/.test(slot) ? 0.15 : /Hat|Swim/.test(slot) ? 0.45 : 1) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
+    else if (/^Hair\d/.test(slot)) { const file = slot === 'Hair3' ? 'strand' : slot.toLowerCase(), r = slot === 'Hair3' ? 1 : 0; m = softLight(std({ map: tex(file + '.webp', true, r), normalMap: tex(file + '_n.webp', false, r), normalScale: GL(1), roughness: 0.58, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.45, rimPower: 2.5 }); }
+    else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex(PLAIN.test(slot) ? 'cloth_n.webp' : slot.startsWith('Cloth_Bottom') ? 'fold_bottom_n.webp' : 'fold_top_n.webp', false, PLAIN.test(slot) ? 5 : 1), roughness: 0.92, side: THREE.DoubleSide, normalScale: GL(/Skirt/.test(slot) ? 0.15 : /Hat|Swim|Apron/.test(slot) ? 0.45 : /Over/.test(slot) ? 0.7 : 1) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
     else if (slot.startsWith('Trim')) m = softLight(std({ normalMap: tex('rib_n.webp', false, 2), roughness: 0.85, side: THREE.DoubleSide }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
     else if (slot === 'Straw') { const c = tex('straw.webp', true, 1).clone(); c.repeat.set(3, 1.6); c.needsUpdate = true; const n = tex('straw_n.webp', false, 1).clone(); n.repeat.set(3, 1.6); n.needsUpdate = true; m = std({ map: c, normalMap: n, roughness: 0.82, side: THREE.DoubleSide }); }
-    else if (slot === 'HatBand') m = std({ roughness: 0.75, normalMap: tex('rib_n.webp', false, 2) });
+    else if (slot === 'HatBand' || slot === 'HairBand') m = std({ roughness: 0.75, normalMap: tex('rib_n.webp', false, 2) });
     else if (slot === 'Frame') m = std({ color: 0x1c1a1a, roughness: 0.35 });
     else if (slot === 'Lens') m = std({ color: 0x0c1418, roughness: 0.08, metalness: 0.6 });
     else if (slot === 'Petal') m = std({ roughness: 0.6, side: THREE.DoubleSide });
@@ -144,6 +149,7 @@ export class Avatar {
     return m;
   }
 
+  private partMeshes(name: string): THREE.SkinnedMesh[] { const p = this.parts.get(name); return !p ? [] : (p as THREE.SkinnedMesh).isSkinnedMesh ? [p as THREE.SkinnedMesh] : (p.children as THREE.SkinnedMesh[]); }
   private show(name: string, on: boolean): void { const p = this.parts.get(name); if (p) p.visible = on; }
 
   /** Dress the model. Resolves once textures that need painting (skin tone, prints) are ready. */
@@ -152,12 +158,20 @@ export class Avatar {
     const g = this.meta.garments;
     const hat = look.hat !== 'none' && this.parts.has(look.hat) ? look.hat : null;
     const worn = new Set<string>();
-    for (const id of [look.top, look.bottom, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
+    // a dress is a bodice and a skirt, and nothing goes under it but the swimwear
+    const dress = look.top === 'Top_Dress' && this.parts.has('Dress_Skirt'), bottom = dress ? 'Dress_Skirt' : look.bottom;
+    for (const id of [look.top, bottom, look.over, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
     if (look.glasses) worn.add('Acc_Sunglasses');
     if (look.flower) worn.add('Acc_Flower');
     if (look.hair !== 'none') worn.add((hat || look.covered) && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
     if (look.beard) worn.add('Hair_Beard');
+    if (look.moustache) worn.add('Hair_Moustache');
     for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));
+
+    this.girth = (dress ? 0.235 : bottom === 'Bottom_Skirt' ? 0.235 : look.over === 'Over_Apron' ? (this.kind === 'female' ? 0.215 : 0.21) : this.kind === 'female' ? 0.185 : 0) * this.scale;
+    // a shirt goes inside a skirt
+    const band = bottom === 'Bottom_Skirt' ? this.partMeshes(bottom).find((m) => m.userData.slot.startsWith('Trim')) : undefined;
+    for (const m of this.partMeshes(look.top)) { const whole = (m.userData.whole ??= m.geometry) as THREE.BufferGeometry; m.geometry = band ? tuckInto(whole, band.geometry) : whole; }
 
     // skin under clothes is not drawn at all, so nothing can poke through when the body bends
     let bits = 0;
@@ -172,15 +186,20 @@ export class Avatar {
 
     // colours
     const hair = hex(look.hairColor).multiplyScalar(2);
-    for (const s of ['Hair1', 'Hair2']) this.mats.get(s)?.color.copy(hair);
+    for (const s of ['Hair1', 'Hair2', 'Hair3']) this.mats.get(s)?.color.copy(hair);
     const eyes = this.mats.get('Eyes'); if (eyes) eyes.map = tex(`eye_${look.eyes}.webp`, true);
     this.mats.get('HatBand')?.color.copy(hex(look.hatColor));
     this.mats.get('Cloth_Hat_Bucket')?.color.copy(hex(look.hatColor));
     this.mats.get('Trim_Hat_Bucket')?.color.copy(shade(look.hatColor, 0.72));
+    this.mats.get('Cloth_Hat_Cap')?.color.copy(hex(look.hatColor));
+    this.mats.get('Trim_Hat_Cap')?.color.copy(shade(look.hatColor, 0.8));
+    this.mats.get('HairBand')?.color.copy(hex(look.topAccent));
+    this.mats.get('Cloth_' + look.over)?.color.copy(hex(look.overColor));
+    this.mats.get('Trim_' + look.over)?.color.copy(shade(look.overColor, 0.62));
     this.mats.get('Petal')?.color.copy(hex(look.flowerColor));
     this.mats.get('Strap')?.color.copy(hex(look.shoesColor));
     const jobs: Promise<void>[] = [this.paintSkin(look)];
-    for (const [id, color, accent, pattern] of [[look.top, look.topColor, look.topAccent, look.topPattern], [look.bottom, look.bottomColor, look.bottomAccent, look.bottomPattern]]) {
+    for (const [id, color, accent, pattern] of [[look.top, look.topColor, look.topAccent, look.topPattern], dress ? [bottom, look.topColor, look.topAccent, look.topPattern] : [bottom, look.bottomColor, look.bottomAccent, look.bottomPattern]]) {
       if (!worn.has(id)) continue;
       this.mats.get('Trim_' + id)?.color.copy(hex(pattern === 'none' ? accent : color).multiplyScalar(pattern === 'none' ? 1 : 0.82));
       jobs.push(this.paintCloth(id, color, accent, pattern));

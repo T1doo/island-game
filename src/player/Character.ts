@@ -131,6 +131,7 @@ export class Character {
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
     this.carry(dt, anim, speed, vy, upright);
     this.plantFeet(dt, upright);
+    this.clearHips(dt, upright);
     this.avatar.sway.update(dt, this.root, this.turning, anim === 'walk' || anim === 'run' ? this.animator.gait : NaN, anim === 'swim' || anim === 'crawl' || anim === 'flutter' || anim === 'tread');
     this.avatar.face.update(dt, anim, this.animator.stateTime);
   }
@@ -180,6 +181,27 @@ export class Character {
     this.dip = THREE.MathUtils.clamp(this.dip + this.dipVel * Math.min(dt, 0.033), 0, 0.2);
     if (!upright) { this.dip = 0; this.dipVel = 0; }
   }
+
+  /** Hands hanging at the sides stay outside a skirt or an apron: the arms are held a little away from the body. */
+  private clearHips(dt: number, on: boolean): void {
+    const avatar = this.avatar!, pelvis = avatar.bones.get('pelvis')!;
+    if (!on || !avatar.girth) { this.spread[0] = this.spread[1] = 0; return; }
+    this.root.updateWorldMatrix(true, false); this.pivot.updateWorldMatrix(false, true);
+    const hips = this.root.worldToLocal(pelvis.getWorldPosition(A));
+    SIDES.forEach((side, i) => {
+      const upper = avatar.bones.get('upperarm_' + side)!, s = i ? -1 : 1;
+      this.hand(i ? 'R' : 'L', C); this.root.worldToLocal(C); this.root.worldToLocal(upper.getWorldPosition(B));
+      const low = THREE.MathUtils.smoothstep(hips.y + 0.06 - C.y, 0, 0.1), beside = 1 - THREE.MathUtils.smoothstep(Math.abs(C.z - hips.z), 0.12, 0.26);
+      const want = THREE.MathUtils.clamp((avatar.girth + 0.045 - s * (C.x - hips.x)) / Math.max(0.3, B.y - C.y), 0, 0.35) * low * beside;
+      this.spread[i] += (want - this.spread[i]) * (1 - Math.exp(-dt * 10));
+      if (this.spread[i] < 0.004) return;
+      this.touch(upper);
+      const e = this.root.matrixWorld.elements;
+      rotateWorld(upper, Q.setFromAxisAngle(FWD.set(e[8], e[9], e[10]).normalize(), s * this.spread[i]));
+      upper.updateWorldMatrix(false, true);
+    });
+  }
+  private spread = [0, 0];
 
   /**
    * Keep both feet on gently sloping ground: the hips sink until the downhill foot reaches the ground,
@@ -326,8 +348,16 @@ export class Character {
     hand.updateWorldMatrix(false, true);
   }
 
-  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces. Call after `update`. */
-  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe: THREE.Vector3, up: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
+  /** Where the ankle is, and the ball of the foot, in world space. */
+  ankle(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'foot_l' : 'foot_r', out); }
+  ball(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(side === 'L' ? 'ball_l' : 'ball_r', out); }
+  private bonePoint(name: string, out: THREE.Vector3): THREE.Vector3 {
+    const bone = this.avatar?.bones.get(name);
+    return bone ? bone.getWorldPosition(out) : out.copy(this.root.position);
+  }
+
+  /** Put a foot somewhere: `at` is the ankle in world space, `toe` the way the foot points and `up` the way its top faces (left out: it keeps its turn). Call after `update`. */
+  reachFoot(side: 'L' | 'R', at: THREE.Vector3, toe?: THREE.Vector3, up?: THREE.Vector3, weight = 1, bend?: THREE.Vector3): void {
     const a = this.avatar, b = a?.bones, s = side.toLowerCase();
     if (!a || !b || weight <= 0.001) return;
     const thigh = b.get('thigh_' + s)!, calf = b.get('calf_' + s)!, foot = b.get('foot_' + s)!;
@@ -335,9 +365,11 @@ export class Character {
     for (const bone of [thigh, calf, foot]) this.touch(bone);
     foot.getWorldQuaternion(FOOT);
     // the foot's rest axes (toe forward, top up) onto the ones asked for
-    V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
-    TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
-    FOOT.slerp(TILT, weight);
+    if (toe && up) {
+      V1.copy(toe).addScaledVector(up, -toe.dot(up)).normalize(); V2.crossVectors(up, V1);
+      TILT.setFromRotationMatrix(M4.makeBasis(V2, up, V1)).multiply(a.footRest[side === 'L' ? 0 : 1]);
+      FOOT.slerp(TILT, weight);
+    }
     foot.getWorldPosition(C);
     T.lerpVectors(C, at, weight);
     this.bendTo(thigh, calf, foot, T, bend);

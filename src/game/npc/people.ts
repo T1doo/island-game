@@ -90,29 +90,29 @@ export interface Person {
   post?: { building: string; role: string };
 }
 
-const plain = { topPattern: 'none', bottomPattern: 'none', glasses: false, flower: false, beard: false, hat: 'none' } as const;
+const plain = { topPattern: 'none', bottomPattern: 'none', glasses: false, flower: false, beard: false, moustache: false, over: 'none', hat: 'none' } as const;
 
 export const PEOPLE: Person[] = [
   {
     id: 'haishen', voice: 1.12,
-    look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Buns', hairColor: '#3a2a22', covered: true, top: 'Top_Tee', topColor: '#d9653f', topAccent: '#f6e2b8', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#5b4a3c', bottomAccent: '#3f3228', swimColor: '#5b4a3c', shoes: 'Shoes_Sandals', shoesColor: '#8a5a3a' },
+    look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Buns', hairColor: '#3a2a22', covered: true, top: 'Top_Tee', topColor: '#d9653f', topAccent: '#f6e2b8', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#5b4a3c', bottomAccent: '#3f3228', swimColor: '#5b4a3c', over: 'Over_Apron', overColor: '#f6e2b8', shoes: 'Shoes_Sandals', shoesColor: '#8a5a3a' },
     wear: [{ id: 'headscarf', tint: 0xf2c84b }],
     day: [{ h: 6.2, at: 'stall:fruit', do: 'shop' }, { h: 18.2, at: 'market:benchA', do: 'chatSit' }, { h: 21.2, at: 'home:hut', do: 'inside' }],
   },
   {
     id: 'agui', voice: 0.86,
-    look: { ...plain, body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#1d1512', beard: true, top: 'Top_Tank', topColor: '#f6f1e7', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#3d4a57', bottomAccent: '#2c3640', swimColor: '#22242b', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
+    look: { ...plain, body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#1d1512', beard: true, top: 'Top_Tank', topColor: '#f6f1e7', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#3d4a57', bottomAccent: '#2c3640', swimColor: '#22242b', over: 'Over_Apron', overColor: '#3c4650', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
     wear: [{ id: 'neckTowel', tint: 0x8fc6d8 }],
     day: [{ h: 8.3, at: 'stall:grill', do: 'grill' }, { h: 20.2, at: 'fire:1', do: 'chatSit' }, { h: 23, at: 'home:campTent', do: 'inside' }],
   },
   {
     id: 'tang', voice: 1.3,
-    look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Buns', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
+    look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
     day: [{ h: 7.6, at: 'stall:drinks', do: 'shop' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:hut', do: 'inside' }],
   },
   {
     id: 'dapeng', voice: 0.76,
-    look: { ...plain, body: 'male', skin: 4, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#2f5f8f', topAccent: '#f6f1e7', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#7a6a50', bottomAccent: '#5a4a38', swimColor: '#22242b', shoes: 'none' },
+    look: { ...plain, body: 'male', skin: 4, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#2f5f8f', topAccent: '#f6f1e7', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#7a6a50', bottomAccent: '#5a4a38', swimColor: '#22242b', over: 'Over_Apron', overColor: '#2f6f7e', shoes: 'none' },
     wear: [{ id: 'hatBamboo' }],
     day: [{ h: 6.6, at: 'stall:fish', do: 'shop' }, { h: 16.4, at: [30, 221], yaw: 0, do: 'fish' }, { h: 19.6, at: 'market:benchB', do: 'sit' }, { h: 21.8, at: 'home:campTent', do: 'inside' }],
   },
@@ -140,7 +140,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'linnainai', voice: 1.0,
-    look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#b9b6b1', top: 'Top_Tee', topColor: '#b9a7d6', topAccent: '#f6f1e7', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#6d6a86', bottomAccent: '#4f4c66', swimColor: '#6d6a86', shoes: 'Shoes_Sandals', shoesColor: '#5a4a5c' },
+    look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Bun', hairColor: '#a8a6a2', top: 'Top_Tee', topColor: '#b9a7d6', topAccent: '#f6f1e7', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#6d6a86', bottomAccent: '#4f4c66', swimColor: '#6d6a86', shoes: 'Shoes_Sandals', shoesColor: '#5a4a5c' },
     wear: [{ id: 'glassesRound' }],
     day: [{ h: 6.6, at: 'clearing:flowers', do: 'water' }, { h: 10.4, at: 'clearing:bench', do: 'read' }, { h: 15, at: 'clearing:well', do: 'water' }, { h: 17.2, at: 'clearing:bench', do: 'fan' }, { h: 20, at: 'home:mill', do: 'inside' }],
   },
@@ -152,7 +152,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'laoqiao', voice: 0.8,
-    look: { ...plain, body: 'male', skin: 2, eyes: 'blue', hair: 'Hair_SimpleParted', hairColor: '#c9c6c0', beard: true, top: 'Top_Long', topColor: '#c9764a', topAccent: '#7a4a2e', topPattern: 'check', bottom: 'Bottom_Pants', bottomColor: '#4a4238', bottomAccent: '#332c25', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#4a3426', hat: 'Hat_Bucket', hatColor: '#7a5a3c' },
+    look: { ...plain, body: 'male', skin: 2, eyes: 'blue', hair: 'Hair_SimpleParted', hairColor: '#c9c6c0', moustache: true, top: 'Top_Shirt', topColor: '#c9764a', topAccent: '#7a4a2e', topPattern: 'check', bottom: 'Bottom_Pants', bottomColor: '#4a4238', bottomAccent: '#332c25', swimColor: '#4a4a52', over: 'Over_Vest', overColor: '#6b4a30', shoes: 'Shoes_Sandals', shoesColor: '#4a3426', hat: 'Hat_Bucket', hatColor: '#7a5a3c' },
     wear: [{ id: 'neckTowel', tint: 0xd9534a }],
     day: [{ h: 6.4, at: 'balloon:a', do: 'look' }, { h: 12, at: 'clearing:picnic', do: 'fan' }, { h: 13.8, at: 'balloon:b', do: 'scan' }, { h: 18.4, at: 'clearing:bench2', do: 'chatSit' }, { h: 20.1, at: 'home:mill', do: 'inside' }],
   },
@@ -164,7 +164,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'miduo', voice: 1.2,
-    look: { ...plain, body: 'female', skin: 0, eyes: 'grey', hair: 'Hair_Long', hairColor: '#4a2f22', top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#4f86d9', topPattern: 'stripes', bottom: 'Bottom_Pants', bottomColor: '#5f7fa3', bottomAccent: '#45607d', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#c9a27a', hat: 'Hat_Straw', hatColor: '#4f86d9' },
+    look: { ...plain, body: 'female', skin: 0, eyes: 'grey', hair: 'Hair_Long', hairColor: '#4a2f22', top: 'Top_Shirt', topColor: '#f6f1e7', topAccent: '#4f86d9', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#5f7fa3', bottomAccent: '#45607d', swimColor: '#4f86d9', over: 'Over_Apron', overColor: '#8fb0c9', shoes: 'Shoes_Sandals', shoesColor: '#c9a27a', hat: 'Hat_Straw', hatColor: '#4f86d9' },
     day: [{ h: 6.4, at: 'lagoon:easel', do: 'paint' }, { h: 12, at: 'lagoon:bench', do: 'sit' }, { h: 13.6, at: 'lagoon:easel', do: 'paint' }, { h: 18.8, at: 'lagoon:shore', do: 'behind' }, { h: 21, at: 'home:lagoonTent', do: 'inside' }],
   },
   {
@@ -181,13 +181,13 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'shitou', voice: 0.74,
-    look: { ...plain, body: 'male', skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#6a7a4a', topAccent: '#4a5634', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#5a4a38', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', hat: 'Hat_Bucket', hatColor: '#6a7a4a' },
+    look: { ...plain, body: 'male', skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#6a7a4a', topAccent: '#4a5634', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#5a4a38', swimColor: '#4a4a52', over: 'Over_Vest', overColor: '#d9743a', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', hat: 'Hat_Bucket', hatColor: '#6a7a4a' },
     wear: [{ id: 'rucksack', tint: 0xd9743a }],
     day: [{ h: 5.6, at: 'trail:head', do: 'guide' }, { h: 11.6, at: 'trail:fork', do: 'guide' }, { h: 14.6, at: 'trail:head', do: 'guide' }, { h: 19.6, at: 'home:trailTent', do: 'inside' }],
   },
   {
     id: 'xiaolin', voice: 0.98,
-    look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
+    look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
     wear: [{ id: 'cameraStrap' }],
     day: [{ h: 8.2, at: [-6.6, 213], yaw: 0.35, do: 'photo' }, { h: 11.8, at: 'bay:picnicA', do: 'chatSit' }, { h: 14, at: [20.6, 202.8], yaw: 0.2, do: 'photo' }, { h: 16.8, at: [-84, 212.6], yaw: -0.25, do: 'photo' }, { h: 20.4, at: 'home:villa', do: 'inside' }],
   },
@@ -199,25 +199,25 @@ export const PEOPLE: Person[] = [
   // ---- the restaurant, open day and night
   {
     id: 'alan', voice: 1.16, post: { building: 'rest', role: 'host' },
-    look: { ...plain, body: 'female', skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Skirt', bottomColor: '#24505c', bottomAccent: '#d9b45a', swimColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b', flower: true, flowerColor: '#f6f1e7' },
+    look: { ...plain, body: 'female', skin: 2, eyes: 'brown', hair: 'Hair_Bun', hairColor: '#1d1512', top: 'Top_Shirt', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Pants', bottomColor: '#24505c', bottomAccent: '#d9b45a', swimColor: '#24505c', over: 'Over_Vest', overColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b', flower: true, flowerColor: '#f6f1e7' },
     wear: [{ id: 'bowTie', tint: 0x2f6f7e }],
     day: [{ h: 0, at: 'rest:host', do: 'host' }],
   },
   {
     id: 'aji', voice: 0.79, post: { building: 'rest', role: 'bartender' },
-    look: { ...plain, body: 'male', skin: 1, eyes: 'green', hair: 'Hair_SimpleParted', hairColor: '#3a2a22', beard: true, top: 'Top_Long', topColor: '#f6f1e7', topAccent: '#22242b', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#3a3d46', swimColor: '#22242b', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    look: { ...plain, body: 'male', skin: 1, eyes: 'green', hair: 'Hair_SimpleParted', hairColor: '#3a2a22', beard: true, top: 'Top_Shirt', topColor: '#f6f1e7', topAccent: '#22242b', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#3a3d46', swimColor: '#22242b', over: 'Over_Vest', overColor: '#2a2c33', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
     wear: [{ id: 'bowTie', tint: 0x8f2f38 }],
     day: [{ h: 0, at: 'rest:bartender', do: 'bar' }],
   },
   {
     id: 'fushu', voice: 0.66, post: { building: 'rest', role: 'cook' },
-    look: { ...plain, body: 'male', skin: 2, eyes: 'dark', hair: 'Hair_Buzzed', hairColor: '#8a8680', covered: true, top: 'Top_Long', topColor: '#fbfaf6', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#4a4a52', bottomAccent: '#33343a', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    look: { ...plain, body: 'male', skin: 2, eyes: 'dark', hair: 'Hair_Buzzed', hairColor: '#8a8680', covered: true, moustache: true, top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#4a4a52', bottomAccent: '#33343a', swimColor: '#4a4a52', over: 'Over_Apron', overColor: '#f6f1e7', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
     wear: [{ id: 'toque' }, { id: 'neckTowel', tint: 0xd9534a }],
     day: [{ h: 0, at: 'rest:cook', do: 'cook' }],
   },
   {
     id: 'ache', voice: 0.94, post: { building: 'rest', role: 'waiter' },
-    look: { ...plain, body: 'male', skin: 3, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Pants', bottomColor: '#24505c', bottomAccent: '#1b3d47', swimColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    look: { ...plain, body: 'male', skin: 3, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Shirt', topColor: '#f6f1e7', topAccent: '#2f6f7e', bottom: 'Bottom_Pants', bottomColor: '#24505c', bottomAccent: '#1b3d47', swimColor: '#24505c', over: 'Over_Apron', overColor: '#24505c', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
     wear: [{ id: 'bowTie', tint: 0x2f6f7e }],
     day: [{ h: 0, at: 'rest:waiter', do: 'serve' }],
   },

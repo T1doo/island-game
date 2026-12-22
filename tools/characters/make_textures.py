@@ -55,6 +55,24 @@ def hair():
         save(load(f'T_Hair_{i}_Normal.png'), f'hair{i}_n.webp', 88)
 
 
+def strands():
+    """Tileable strands of hair running up the picture, for the styles built by build_characters.py: colour in the tone of the hair above, and normals."""
+    n = 512
+    x = np.arange(n) / n
+    r = np.random.default_rng(11)
+    h = np.zeros((n, n), np.float32)
+    y = np.arange(n)[:, None] / n
+    for k, amp in ((3, 0.5), (5, 0.42), (9, 0.36), (17, 0.3), (31, 0.24), (53, 0.2), (89, 0.15), (131, 0.11)):
+        for _ in range(3):      # each wave wanders a little to the side on its way
+            wob = r.random() * 0.5 / k * np.sin(2 * np.pi * (y + r.random())) + r.random() * 0.25 / k * np.sin(2 * np.pi * (2 * y + r.random()))
+            h += amp / 3 * np.cos(2 * np.pi * (k * (x[None] + wob) + r.random()))
+    h = (h - h.min()) / (h.max() - h.min())
+    save(normal_from_height(h, 5.0), 'strand_n.webp', 88)
+    base = np.asarray(load('T_Hair_1_BaseColor.png').resize((64, 64))).reshape(-1, 3).astype(np.float32).mean(0)
+    tone = np.clip(base[None, None] * (0.72 + 0.5 * h[..., None] ** 1.2), 0, 255)
+    save(Image.fromarray(tone.astype(np.uint8)), 'strand.webp', 86)
+
+
 def eyes():
     src = load('T_Eye_Brown.png')
     save(load('T_Eye_Normal.png'), 'eye_n.webp', 90)
@@ -301,19 +319,31 @@ def patterns():
     pattern('floral', floral)
 
     def palms(d, s):
-        r_ = np.random.default_rng(23)
-        for _ in range(9):
-            x, y, L, ang = r_.random() * s, r_.random() * s, s * (0.2 + 0.1 * r_.random()), r_.random() * 6.28
-            def one(ox, oy, x=x, y=y, L=L, ang=ang):
-                ca, sa = math.cos(ang), math.sin(ang)
-                d.line([x + ox, y + oy, x + ox + ca * L, y + oy + sa * L], fill=255, width=max(2, int(s * 0.007)))
-                for i in range(1, 12):
-                    t = i / 12
-                    bx, by = x + ox + ca * L * t, y + oy + sa * L * t
-                    ll = L * 0.42 * math.sin(t * math.pi * 0.9 + 0.25)
+        """Palm fronds: a bent rib with long narrow leaflets swept towards the tip, big ones and small ones."""
+        r_ = np.random.default_rng(31)
+        spots, tries = [], 0
+        while len(spots) < 8 and tries < 6000:
+            tries += 1
+            L = s * (0.36 if len(spots) < 4 else 0.24)
+            x, y, ang = r_.random() * s, r_.random() * s, r_.random() * 6.28
+            gap = lambda a, b: min(abs(a - b), s - abs(a - b))
+            if all(math.hypot(gap(x, q[0]), gap(y, q[1])) > (L + q[2]) * 0.46 for q in spots):
+                spots.append((x, y, L, ang))
+        for x, y, L, ang in spots:
+            bend = 0.9 if r_.random() < 0.5 else -0.9
+            def one(ox, oy, x=x, y=y, L=L, ang=ang, bend=bend):
+                rib, a_ = [(x + ox - math.cos(ang) * L / 2, y + oy - math.sin(ang) * L / 2)], ang - bend / 2
+                n = 26
+                for i in range(n):
+                    a_ += bend / n
+                    rib.append((rib[-1][0] + math.cos(a_) * L / n, rib[-1][1] + math.sin(a_) * L / n))
+                d.line(rib, fill=255, width=max(2, int(s * 0.008)), joint='curve')
+                for i in range(4, n + 1, 2):
+                    t = i / n
+                    dir_ = math.atan2(rib[i][1] - rib[i - 1][1], rib[i][0] - rib[i - 1][0])
+                    ll = L * (0.12 + 0.36 * math.sin(math.pi * (0.12 + 0.8 * t)))
                     for sgn in (1, -1):
-                        a2 = ang + sgn * 1.0
-                        d.polygon(leaf_poly(bx, by, ll, a2, 0.13, 6), fill=255)
+                        d.polygon(leaf_poly(rib[i][0], rib[i][1], ll, dir_ + sgn * (1.05 - 0.6 * t), 0.075, 8), fill=255)
             wrapped(one, s)
     pattern('palms', palms)
 
@@ -342,5 +372,9 @@ def patterns():
 
 if __name__ == '__main__' and 'folds' in sys.argv:
     fold_maps()
+elif __name__ == '__main__' and 'patterns' in sys.argv:
+    patterns()
+elif __name__ == '__main__' and 'strands' in sys.argv:
+    strands()
 elif __name__ == '__main__':
-    skins(); hair(); eyes(); cloth(); fold_maps(); straw(); patterns()
+    skins(); hair(); strands(); eyes(); cloth(); fold_maps(); straw(); patterns()
