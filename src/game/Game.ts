@@ -49,6 +49,7 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
+import { settleLagoonHouse } from '../villa/lagoon';
 import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
@@ -365,6 +366,7 @@ export class Game {
 
     this.player = new Player(this.world);
     this.sea = new Sea(this.world, assets, this.player);
+    settleLagoonHouse(this.sea, this.ocean);
     this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
     this.scene.add(this.player.character.root, this.cave.group);
@@ -1339,9 +1341,11 @@ export class Game {
     G.uCamPos.value.copy(cam);
     lookFrom(eyes || own || this.photo.isOpen || (this.first.on && this.places.scoping), cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
-      G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
+      G.uUnderwater.value = G.uWet.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
-      G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }
+      G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0;
+      // a dry room on the sea floor: the water begins behind the glass, and nothing of it is on the lens
+      if (this.world.dryRoom(cam.x, cam.y, cam.z)?.sees) { G.uUnderwater.value = 1; G.uCamDepth.value = 0.01; } }
     const air = this.weather.air, shut = this.cave.depth;
     this.weather.update(dt, this.sky.time, this.sky.sunDir.y);
     G.uWind.value.y = (0.3 + 0.1 * Math.sin(this.time * 0.07)) * air.wind;
@@ -1388,7 +1392,7 @@ export class Game {
       deep: this.cave.depth,
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
-      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uWet.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
       air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });

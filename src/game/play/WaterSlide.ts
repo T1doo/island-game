@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
-import { SLIDE, SLIDE_BORE, SLIDE_TOP, slidePoint } from '../../world/Lake';
+import type { SlideLine } from '../../world/slides';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from './kit';
 import { Walkup } from './walkup';
 
-const LAST = SLIDE.length - 1.02;
 const P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), T2 = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAND = new THREE.Vector3(), BEND = new THREE.Vector3();
 
 /**
- * The bamboo water slide from the plateau into the forest lake. E at the gate sits down and lets go; bends carry the
+ * A water slide: the bamboo one from the plateau into the forest lake, the one from the roof of the lagoon house. E at the gate sits down and lets go; bends carry the
  * rider up the side of the half pipe, A and D lean into them, the jump key throws both arms up. It ends a hand above
  * the water, with a splash.
  */
@@ -20,19 +19,21 @@ export class WaterSlide implements Toy {
 
   private walk: Walkup;
 
-  constructor(private ctx: PlayCtx) { this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y)); }
+  private readonly last: number; private readonly end: number;
+
+  constructor(private ctx: PlayCtx, private line: SlideLine) { this.end = line.points.length - 1; this.last = this.end - 0.02; this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y)); }
 
   get busy(): boolean { return this.on; }
 
   offer(player: Player): Offer | null {
     const p = player.pos;
-    if (this.on || this.walk.busy || Math.hypot(p.x - SLIDE_TOP[0] - 0.9, p.z - SLIDE_TOP[1]) > 2 || Math.abs(p.y - SLIDE_TOP[3]) > 1.2) return null;
-    return { text: '坐水滑道', act: () => { if (player.state === 'ground') { this.frame(0.1); this.walk.start({ x: SLIDE[0][0] - T.x * 0.35, z: SLIDE[0][2] - T.z * 0.35, yaw: Math.atan2(T.x, T.z), y: SLIDE_TOP[3] }, () => this.start()); } } };
+    if (this.on || this.walk.busy || Math.hypot(p.x - this.line.gate[0], p.z - this.line.gate[1]) > this.line.gate[3] || Math.abs(p.y - this.line.gate[2]) > 1.2) return null;
+    return { text: '坐水滑道', act: () => { if (player.state === 'ground') { this.frame(0.1); this.walk.start({ x: this.line.points[0][0] - T.x * 0.35, z: this.line.points[0][2] - T.z * 0.35, yaw: Math.atan2(T.x, T.z), y: this.line.gate[2] }, () => this.start()); } } };
   }
 
   private start(): void {
     const pl = this.ctx.player;
-    slidePoint(0, P);
+    this.line.at(0, P);
     pl.startPose('lounge', { x: P.x, z: P.z, y: P.y, yaw: pl.yaw, lock: true });
     this.on = true; this.s = 0.12; this.v = 1.4; this.tilt = this.swing = this.arms = this.cheer = this.wash = 0;
     this.frame(this.s);
@@ -45,7 +46,7 @@ export class WaterSlide implements Toy {
 
   /** Point, direction, left and up of the half pipe at `s`. */
   private frame(s: number): void {
-    slidePoint(s, P); slidePoint(Math.max(0, s - 0.05), A); slidePoint(Math.min(SLIDE.length - 1, s + 0.05), B);
+    this.line.at(s, P); this.line.at(Math.max(0, s - 0.05), A); this.line.at(Math.min(this.end, s + 0.05), B);
     T.subVectors(B, A).normalize(); L.crossVectors(UP, T).normalize(); N.crossVectors(T, L).normalize();
   }
 
@@ -55,9 +56,9 @@ export class WaterSlide implements Toy {
     const pl = this.ctx.player;
     if (pl.state !== 'pose' || !pl.poseLock) { this.on = false; return; }
     // metres to a step of the parameter, and how sharply the pipe bends here
-    slidePoint(Math.max(0, this.s - 0.05), A); slidePoint(Math.min(SLIDE.length - 1, this.s + 0.05), B);
-    const unit = A.distanceTo(B) / (Math.min(SLIDE.length - 1, this.s + 0.05) - Math.max(0, this.s - 0.05));
-    this.frame(Math.min(LAST, this.s + 0.35)); T2.copy(T);
+    this.line.at(Math.max(0, this.s - 0.05), A); this.line.at(Math.min(this.end, this.s + 0.05), B);
+    const unit = A.distanceTo(B) / (Math.min(this.end, this.s + 0.05) - Math.max(0, this.s - 0.05));
+    this.frame(Math.min(this.last, this.s + 0.35)); T2.copy(T);
     this.frame(this.s);
     const bend = Math.asin(THREE.MathUtils.clamp(T.x * T2.z - T.z * T2.x, -1, 1)) / (0.35 * unit);       // > 0: to the right
     this.v = Math.min(10.5, Math.max(1.4, this.v + (9.8 * -T.y * 0.95 - 0.028 * this.v * this.v - 0.25) * dt));
@@ -71,7 +72,7 @@ export class WaterSlide implements Toy {
     this.arms += ((this.cheer > 0 ? 1 : 0) - this.arms) * (1 - Math.exp(-dt * 9));
     this.wash -= dt * this.v;
     if (this.wash < 0) { this.wash = 3.2; this.ctx.synth.swash(P.x, P.y, P.z, 0.25 + this.v * 0.05); }
-    if (this.s >= LAST) { this.splash(); return; }
+    if (this.s >= this.last) { this.splash(); return; }
     this.frame(this.s);
     this.place();
     // the camera swings round with the bends unless the rider looks somewhere
@@ -83,7 +84,7 @@ export class WaterSlide implements Toy {
     const pl = this.ctx.player, root = pl.character.root, a = this.tilt, c = Math.cos(a), s = Math.sin(a), h = pl.character.height;
     // up of the rider: from the skin of the pipe to its axis
     HAND.copy(N).multiplyScalar(c).addScaledVector(L, -s);
-    P.addScaledVector(N, SLIDE_BORE).addScaledVector(HAND, -SLIDE_BORE);
+    P.addScaledVector(N, this.line.bore).addScaledVector(HAND, -this.line.bore);
     const side = A.crossVectors(HAND, T).normalize();
     // the reclining pose holds the hips off the ground, as a deck chair does: take that out again
     P.addScaledVector(HAND, SEAT * h).addScaledVector(T, AHEAD * h);
@@ -100,7 +101,9 @@ export class WaterSlide implements Toy {
     const pl = this.ctx.player;
     this.on = false;
     pl.pos.addScaledVector(T, 0.4); pl.pos.y += 0.25;
-    pl.launch(T.x * this.v * 0.75, 1.6, T.z * this.v * 0.75);
+    const up = this.line.toss ?? 1.6, on = this.line.toss ? 1.15 : 0.75;
+    pl.launch(T.x * this.v * on, up, T.z * this.v * on);
+    if (this.line.toss) this.ctx.face(Math.atan2(T.x, T.z) + 2.6, 0.16);          // and a look back at the slide from the water
     this.ctx.store.add('waterSlide');
     this.ctx.audio.playAt('splash_big', pl.pos.x, pl.pos.y, pl.pos.z, 0.9, 6, 70);
   }
