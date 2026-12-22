@@ -13,6 +13,8 @@ export interface PlaceOptions {
   scale?: number;
   /** tipped forward by this angle after turning (things fixed to a rock face) */
   pitch?: number;
+  /** leaning to its side (after `pitch`) */
+  roll?: number;
   /** colour of the painted and cloth parts */
   tint?: THREE.ColorRepresentation;
   /**
@@ -73,7 +75,7 @@ export class Dressing {
     const scale = o.scale ?? 1;
     const y = (o.y ?? this.world.terrainAt(x, z)) - (o.sink ?? 0);
     const d = this.dummy;
-    d.position.set(x, y, z); d.rotation.set(o.pitch ?? 0, yaw, 0, 'YXZ'); d.scale.setScalar(scale); d.updateMatrix();
+    d.position.set(x, y, z); d.rotation.set(o.pitch ?? 0, yaw, o.roll ?? 0, 'YXZ'); d.scale.setScalar(scale); d.updateMatrix();
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
       if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => (o.kinds ? o.kinds.includes(p.kind) : !SOFT.test(p.key))));

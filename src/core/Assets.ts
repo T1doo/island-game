@@ -37,11 +37,11 @@ export interface WorldMeta {
 export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometry[]; src?: THREE.MeshStandardMaterial }
 
 /** Third-party scans processed by tools/assets/build_models.mjs. */
-const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
+const SCAN_PACKS = ['flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
-// trees.glb: the jungle's trees and bushes)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'isles', 'trail', 'harbor', 'summit'];
+// trees.glb: the jungle's trees and bushes; stones.glb: every natural and carved stone, build_stones.py)
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'isles', 'trail', 'harbor', 'summit', 'stones'];
 
 export interface GameAssets {
   meta: WorldMeta;
