@@ -22,6 +22,7 @@ import { Terrain } from '../world/Terrain';
 import { Dressing } from '../world/Dressing';
 import { Route } from '../world/Route';
 import { Sites } from '../world/Sites';
+import { TOWER_DECK } from '../world/Tower';
 import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
@@ -162,7 +163,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
-    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower);
     this.north = new NorthFace(this.world, this.route);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
@@ -216,6 +217,7 @@ export class Game {
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
+    { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
