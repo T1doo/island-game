@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BodyPose, Key, Limb, PoseRig, V3 } from './poses';
+import { mirrorPose, type BodyPose, type Key, type Limb, type PoseRig, type V3 } from './poses';
 
 /**
  * Standing about and moving through water: the idle stance with the things people do when nothing happens,
@@ -146,5 +146,28 @@ export function buildMoveClips(rig: PoseRig): THREE.AnimationClip[] {
     const run = (s: number): Limb => { const a = wave(u + (s > 0 ? 0.5 : 0)); return { upper: [0.18 * s, -1, 0.28 + 0.42 * a], lower: [0.05 * s, -1, -0.5 + 0.35 * a], end: [0.1 * s, -0.75, 0.6] }; };
     return { hips: { pitch: 0.14, dy: 0 }, spine: [0.08, 0.14 * wave(u), 0], head: [0.22, -0.08 * wave(u), 0], armL: turn(1), armR: turn(-1), legL: run(1), legR: run(-1) };
   }));
+
+  // ---- jumping: the body stretched on the way up, gathered at the top, reaching for the ground on the way down.
+  // Each is one held pose with a little life in it; Animator blends them by how fast the body rises or falls.
+  const held = (name: string, p: BodyPose, sway: BodyPose) => out.push(rig.clip(name, [{ t: 0, pose: p }, { t: 0.45, pose: { ...p, ...sway } }, { t: 0.9, pose: p }], { flow: true }));
+  const both = (l: Limb): { armL: Limb; armR: Limb } => { const r = mirrorPose({ armL: l }).armR!; return { armL: l, armR: r }; };
+  // from standing: both arms swing up, the knees come up under the body
+  held('hopUp', { hips: { pitch: 0.04 }, spine: [-0.1, 0, 0], head: [-0.14, 0, 0], ...both({ upper: [0.38, 0.3, 0.85], lower: [0.12, 0.8, 0.55], end: [0.1, 0.9, 0.3], grip: 0.12 }),
+    legL: { upper: [0.06, -1, -0.04], lower: [0.03, -1, -0.16], end: [0.03, -0.93, 0.32] }, legR: { upper: [-0.05, -1, 0.08], lower: [-0.03, -1, -0.22], end: [-0.03, -0.93, 0.3] } }, { spine: [-0.07, 0.03, 0] });
+  held('hopTop', { hips: { pitch: 0.16 }, spine: [0.12, 0.05, 0], head: [-0.06, 0, 0], armL: { upper: [0.9, -0.12, 0.3], lower: [0.55, 0.05, 0.75], end: [0.4, -0.1, 0.8], grip: 0.08 }, armR: { upper: [-0.88, -0.22, 0.38], lower: [-0.5, -0.05, 0.8], end: [-0.35, -0.15, 0.85], grip: 0.08 },
+    legL: { upper: [0.13, -0.68, 0.72], lower: [0.06, -0.88, -0.45], end: [0.05, -0.7, 0.68] }, legR: { upper: [-0.13, -0.84, 0.5], lower: [-0.06, -0.78, -0.6], end: [-0.05, -0.85, 0.45] } }, { spine: [0.14, 0.0, 0] });
+  held('hopDown', { hips: { pitch: 0.1 }, spine: [0.1, 0, 0], head: [0.12, 0, 0], armL: { upper: [0.88, 0.02, 0.12], lower: [0.7, -0.05, 0.6], end: [0.6, -0.2, 0.7], grip: 0.05 }, armR: { upper: [-0.88, -0.06, 0.2], lower: [-0.66, -0.1, 0.66], end: [-0.5, -0.25, 0.75], grip: 0.05 },
+    legL: { upper: [0.11, -0.95, 0.34], lower: [0.05, -1, -0.02], end: [0.06, -0.42, 0.92] }, legR: { upper: [-0.11, -0.97, 0.2], lower: [-0.05, -1, -0.12], end: [-0.06, -0.5, 0.88] } }, { spine: [0.13, 0.03, 0] });
+  // out of a run: a leap over the leading knee, the other leg trailing, arms against the legs. L and R: the leg that leads
+  const leap = (name: string, p: BodyPose, sway: BodyPose) => { held(name + 'L', p, sway); held(name + 'R', mirrorPose(p), mirrorPose({ ...p, ...sway })); };
+  leap('leapUp', { hips: { pitch: 0.06, yaw: -0.1 }, spine: [0.02, 0.26, 0], head: [-0.08, -0.14, 0], armR: { upper: [-0.22, -0.12, 0.95], lower: [0.12, 0.6, 0.75], end: [0.12, 0.7, 0.6], grip: 0.4 }, armL: { upper: [0.42, -0.6, -0.7], lower: [0.25, -0.85, 0.2], end: [0.1, -0.9, 0.3], grip: 0.4 },
+    legL: { upper: [0.07, -0.3, 0.95], lower: [0.03, -0.96, -0.24], end: [0.05, -0.55, 0.82] }, legR: { upper: [-0.05, -0.94, -0.34], lower: [-0.03, -0.86, -0.5], end: [-0.03, -0.93, -0.36] } }, { spine: [0.04, 0.22, 0] });
+  leap('leapTop', { hips: { pitch: 0.1, yaw: -0.08 }, spine: [0.08, 0.16, 0], head: [-0.06, -0.08, 0], armR: { upper: [-0.6, -0.1, 0.75], lower: [-0.1, 0.12, 0.98], end: [0.0, 0.0, 1], grip: 0.2 }, armL: { upper: [0.85, -0.2, -0.42], lower: [0.72, -0.35, 0.25], end: [0.55, -0.5, 0.4], grip: 0.2 },
+    legL: { upper: [0.08, -0.5, 0.86], lower: [0.04, -0.86, 0.3], end: [0.05, -0.25, 0.96] }, legR: { upper: [-0.08, -0.8, -0.58], lower: [-0.04, -0.42, -0.9], end: [-0.03, -0.55, -0.82] } }, { spine: [0.1, 0.1, 0] });
+  leap('leapDown', { hips: { pitch: 0.1, yaw: -0.03 }, spine: [0.12, 0.06, 0], head: [0.02, -0.03, 0], armR: { upper: [-0.55, -0.5, 0.55], lower: [-0.15, -0.1, 0.95], end: [-0.05, -0.2, 0.95], grip: 0.2 }, armL: { upper: [0.68, -0.62, -0.32], lower: [0.5, -0.6, 0.4], end: [0.35, -0.65, 0.5], grip: 0.2 },
+    legL: { upper: [0.07, -0.86, 0.5], lower: [0.04, -1, 0.06], end: [0.05, -0.2, 0.98] }, legR: { upper: [-0.08, -1, -0.12], lower: [-0.04, -0.62, -0.75], end: [-0.03, -0.8, -0.55] } }, { spine: [0.14, 0.0, 0] });
+  // down again on both feet: the knees give, the arms come down with it
+  const give = (dy: number, k: number): BodyPose => ({ ...rig.stance({ dy, pitch: 0.32 * k }, { z: 0.03, x: 0.02, out: 0.3 }, { z: -0.05, x: -0.02, out: 0.3 }), spine: [0.26 * k, 0, 0], head: [-0.22 * k, 0, 0], ...both({ upper: [0.45, -0.95, 0.1 + 0.35 * k], lower: [0.2, -0.8, 0.35 + 0.5 * k], end: [0.05, -0.85, 0.5], grip: 0.15 }) });
+  out.push(rig.clip('landSoft', [{ t: 0, pose: give(-0.06, 0.4) }, { t: 0.11, pose: give(-0.17, 1) }, { t: 0.42, pose: stand(-1, 0) }], { loop: false }));
   return out;
 }

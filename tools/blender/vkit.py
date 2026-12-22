@@ -15,6 +15,7 @@ PARTS = {}      # node name -> [(mesh, material name)]
 PIVOT = {}      # node name -> pivot in game space
 PALETTE = {}    # material name -> dict(color, metal, rough, emit, alpha)
 SHARP = {}      # node name -> angle (degrees) above which an edge stays hard
+DECALS = {}     # vehicle -> [{id, cols, rows, grid}]: painted signs, laid on the surface by the game (src/game/vehicles/decals.ts)
 
 
 def g2b(p):
@@ -175,6 +176,8 @@ def both(node, mat, make, **kw):
 # ------------------------------------------------------------------ primitives
 def box(size, at=(0, 0, 0), bevel=0.0, seg=2, M=None, fn=None):
     """Box with rounded edges. `fn` reshapes it (taper, shear) before the edges are rounded."""
+    if max(size) < 0.13 and seg == 2:
+        seg = 1             # small parts: one cut is round enough
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     xf(bm, s=size)
@@ -436,8 +439,143 @@ def helix(a, b, radius, turns, per_turn=12):
     return [a + d * (i / n) + (u * math.cos(math.tau * i / per_turn) + v * math.sin(math.tau * i / per_turn)) * radius for i in range(n + 1)]
 
 
+def seam(node, mat, points, r=0.0035, closed=False):
+    """A panel gap: a dark hairline half sunk into the surface along the given points."""
+    emit(node, mat, tube(points, r, 5, closed=closed), recalc=True)
+
+
+def bolts(node, mat, points, axis, r=0.008, h=0.006, seg=6):
+    """Bolt heads standing on a surface; `axis` is the outward direction, or a function of the point."""
+    for p in points:
+        a = Vector(axis(p) if callable(axis) else axis).normalized()
+        p = Vector(p)
+        emit(node, mat, cyl(r, r * 0.85, p - a * 0.002, p + a * h, seg))
+
+
+def decal(vehicle, name, fn, cols=2, rows=2, glow=False, on='', pivot=(0, 0, 0)):
+    """A painted sign. fn(u, v) gives the surface point for u 0..1 left to right and v 0..1 top to bottom as read.
+    `on`: the turning node that carries it, with its pivot."""
+    grid = []
+    for j in range(rows):
+        for i in range(cols):
+            grid += [round(float(c), 4) for c in Vector(fn(i / (cols - 1), j / (rows - 1))) - Vector(pivot)]
+    DECALS.setdefault(vehicle, []).append({'id': name, 'cols': cols, 'rows': rows, 'glow': glow, 'on': on, 'grid': grid})
+
+
+def flat(centre, right, down, w, h):
+    """For decal(): a flat sign round `centre`, `right` and `down` as seen by the reader."""
+    c, r, d = Vector(centre), Vector(right).normalized(), Vector(down).normalized()
+    return lambda u, v: c + r * (u - 0.5) * w + d * (v - 0.5) * h
+
+
+def bake_shade(objs, rays=40, reach=0.9):
+    """Store how much of the sky every vertex sees in the attribute _AO (1 open, 0 closed in). The parts of a vehicle
+    shade each other; turning parts (wheels, rotors, propellers) only shade themselves."""
+    from mathutils.bvhtree import BVHTree
+    rnd = np.random.default_rng(7)
+    u, v = (np.arange(rays) + 0.5) / rays, (np.arange(rays) * 0.618034) % 1.0
+    dirs = np.stack([np.sqrt(u) * np.cos(2 * np.pi * v), np.sqrt(u) * np.sin(2 * np.pi * v), np.sqrt(1 - u)], 1)      # cosine weighted
+    turning = ('wheel', 'rotor', 'tail', 'prop', 'far')
+    byv = {}
+    for ob, _ in objs:
+        byv.setdefault(ob.name.split('_')[0], []).append(ob)
+    for obs in byv.values():
+        soup = {}
+        for ob in obs:
+            me = ob.data
+            clear = {i for i, m in enumerate(me.materials) if 'glass' in m.name}
+            soup[ob.name] = ([v.co + ob.location for v in me.vertices], [tuple(p.vertices) for p in me.polygons if p.material_index not in clear])
+        fixed = [o for o in obs if not any(o.name.endswith(t) or f'_{t}_' in o.name for t in turning)]
+        for ob in obs:
+            verts, faces = [], []
+            alone = ob not in fixed
+            for src in ([ob] if alone else fixed):
+                n = len(verts)
+                verts += soup[src.name][0]
+                faces += [tuple(i + n for i in f) for f in soup[src.name][1]]
+            tree = BVHTree.FromPolygons(verts, faces)
+            me = ob.data
+            ao = np.ones(len(me.vertices), np.float32)
+            for v in me.vertices:
+                nrm = v.normal
+                if nrm.length < 0.5:
+                    continue
+                t = nrm.orthogonal().normalized()
+                b = nrm.cross(t)
+                o = v.co + ob.location + nrm * 0.004
+                a = rnd.random() * 6.2832
+                ca, sa = math.cos(a), math.sin(a)
+                hit = 0.0
+                for dx, dy, dz in dirs:
+                    d = t * (dx * ca - dy * sa) + b * (dx * sa + dy * ca) + nrm * dz
+                    h = tree.ray_cast(o, d, reach)
+                    if h[3] is not None:
+                        hit += 1.0 - 0.55 * (h[3] / reach)
+                ao[v.index] = max(0.0, 1.0 - hit / rays)
+            at = me.attributes.new('_AO', 'FLOAT', 'POINT')
+            at.data.foreach_set('value', ao)
+
+
+def build_far(name, nodes, target):
+    """One light mesh for looking at a vehicle from afar: every part bigger than a hand, thinned out to `target` triangles.
+    nodes: [(node, [(matrix, offset), …])]"""
+    bm = bmesh.new()
+    mats = []
+    for node, places in nodes:
+        for me, mat in PARTS[node]:
+            co = np.array([v.co for v in me.vertices])
+            if np.linalg.norm(co.max(0) - co.min(0)) < 0.13:
+                continue
+            names = mat if isinstance(mat, (list, tuple)) else [mat]
+            for m in names:
+                if m not in mats:
+                    mats.append(m)
+            for M, t in places:
+                n0, v0 = len(bm.faces), len(bm.verts)
+                bm.from_mesh(me)
+                bm.faces.ensure_lookup_table()
+                bm.verts.ensure_lookup_table()
+                for f in bm.faces[n0:]:
+                    f.material_index = mats.index(names[min(f.material_index, len(names) - 1)] if isinstance(mat, (list, tuple)) else mat)
+                    f.smooth = True
+                for v in bm.verts[v0:]:
+                    v.co = g2b(Matrix(M) @ v.co + Vector(t))
+    me = bpy.data.meshes.new(name)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    n = len(bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(material(m))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    dec = ob.modifiers.new('thin', 'DECIMATE')
+    dec.ratio = min(1.0, target / n)
+    thin = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    ob.modifiers.clear()
+    ob.data = thin
+    thin.name = name
+    thin.validate()
+    thin.set_sharp_from_angle(angle=math.radians(42))
+    mod = ob.modifiers.new('wn', 'WEIGHTED_NORMAL')
+    mod.keep_sharp = True
+    return ob, len(thin.polygons)
+
+
+def report(node, top=14):
+    """Which materials and part sizes cost the most triangles."""
+    n = {}
+    for me, mat in PARTS[node]:
+        t = sum(len(p.vertices) - 2 for p in me.polygons)
+        k = (mat if isinstance(mat, str) else 'mixed', t)
+        n[k] = n.get(k, 0) + 1
+    for (mat, t), c in sorted(n.items(), key=lambda q: -q[0][1] * q[1])[:top]:
+        print(f'    {t * c:7d}  {c:3d} x {t:5d}  {mat}')
+
+
 def reset_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    DECALS.clear()
     PARTS.clear()
     PIVOT.clear()
 
@@ -449,4 +587,4 @@ def export_glb(path, objects):
     bpy.context.view_layer.objects.active = objects[0]
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
                               export_normals=True, export_texcoords=False, export_materials='EXPORT',
-                              export_vertex_color='NONE', export_animations=False, export_apply=True)
+                              export_vertex_color='NONE', export_attributes=True, export_animations=False, export_apply=True)

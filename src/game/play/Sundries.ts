@@ -12,6 +12,13 @@ interface Well extends WellSpot { y: number; axle: THREE.Group; pail: THREE.Grou
 const AXLE = 1.75, HANG = 0.55, DEEP = 1.12, DOWN = 1.5, UP = 2.1, CRANK = 1.75;
 const WATER = ['打上来满满一桶井水，清凉透了', '井水甜甜的，洗把脸精神多了', '桶里映着一小片天空'];
 
+/** A wayside shrine: its altar is on the side it faces. */
+export interface ShrineSpot extends PointSpot { yaw: number }
+const LOTS = [
+  '上上签：云开见月。往高处走，今天的日落会很美', '上签：顺水行舟。去老栈桥放一竿，好事自己上钩', '中吉：柳暗花明。没走过的小路尽头藏着东西',
+  '上签：灯火可亲。天黑后去灯塔顶上坐一会儿', '中签：静水流深。在水边慢慢走，宝箱不会跑', '上上签：风正帆悬。带上滑翔伞，从望海峰出发',
+];
+
 const WISHES = ['愿望已经沉到井底：今天会有好天气', '硬币闪了一下：也许下一竿就是大鱼', '井水轻轻响了一声：山顶的风景在等你', '愿望收到了：去敲一下半山亭的钟吧', '扑通一声：今晚的烟花会很好看', '井里传来回声：有些宝箱藏在水边'];
 const GRILL = ['刚烤好的鱼，外焦里嫩', '撒了海盐的烤鱼，真香', '烤鱼还烫嘴，慢点吃'];
 const NEWS = [
@@ -34,6 +41,7 @@ export class Sundries implements Toy {
   private news = 0;
   private grills = 0;
   private draws = 0;
+  private lot = Math.floor(Math.random() * LOTS.length);
   private wells: Well[];
   /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
   onDrink: () => boolean = () => false;
@@ -44,7 +52,7 @@ export class Sundries implements Toy {
   /** set by the fishing: one line about the catch so far */
   catchLine: () => string = () => '';
 
-  constructor(private ctx: PlayCtx, private stalls: StallSpot[], wells: WellSpot[], private boards: PointSpot[]) {
+  constructor(private ctx: PlayCtx, private stalls: StallSpot[], wells: WellSpot[], private boards: PointSpot[], private shrines: ShrineSpot[] = []) {
     this.wells = wells.map((w) => {
       const axle = ctx.models.spawn('wellWindlass'), pail = ctx.models.spawn('wellPail'), rope = ctx.models.spawn('wellRope'), y = ctx.world.terrainAt(w.x, w.z);
       axle.position.set(w.x, y + AXLE, w.z); axle.rotation.y = w.yaw;
@@ -102,6 +110,17 @@ export class Sundries implements Toy {
           player.startPose('throw', { yaw: Math.atan2(w.x - p.x, w.z - p.z), duration: 1.1 });
           const y = this.ctx.world.terrainAt(w.x, w.z);
           setTimeout(() => { this.ctx.audio.playAt('splash_small', w.x, y, w.z, 0.5, 4, 30); this.ctx.synth.ding(w.x, y + 0.5, w.z, 1.5, 0.7); this.ctx.notify(WISHES[this.wishes++ % WISHES.length]); }, 650);
+        },
+      };
+    }
+    for (const s of this.shrines) {
+      const ax = s.x + Math.sin(s.yaw) * 1.15, az = s.z + Math.cos(s.yaw) * 1.15;
+      if (Math.hypot(ax - p.x, az - p.z) > 1.2) continue;
+      return {
+        text: '摇签筒，求一支签', act: () => {
+          player.startPose('interact', { yaw: Math.atan2(s.x - p.x, s.z - p.z), duration: 1.6 });
+          for (let k = 0; k < 6; k++) setTimeout(() => this.ctx.synth.clack(ax, p.y + 0.8, az, 1.5 + 0.2 * (k % 3), 0.35), 150 + k * 170);
+          setTimeout(() => this.ctx.notify(LOTS[this.lot++ % LOTS.length]), 1350);
         },
       };
     }
