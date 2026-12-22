@@ -58,6 +58,7 @@ async function boot() {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen
       splash.leave();
+      if (!params.has('auto') || params.has('fly')) game.arrive();
       if (!params.has('manual')) game.start();
       watchForLateUpdate();
       if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
