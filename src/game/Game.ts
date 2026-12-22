@@ -47,6 +47,7 @@ import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { RANGE_FLOORS } from '../world/Range';
+import { doorGarden } from './play/SmallDoor';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
@@ -391,7 +392,6 @@ export class Game {
     this.landmarks.peak.build(assets, this.dressing);
     this.isles.house.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
@@ -417,6 +417,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants)]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -1412,6 +1413,7 @@ export class Game {
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
+    if (this.play.door.close) this.rig.boom = 1.5 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.baths.update(dt, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);

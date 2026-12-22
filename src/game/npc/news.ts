@@ -32,4 +32,5 @@ export const NEWS: News[] = [
   { who: 'doudou', after: 'dig.tired', line: '[摇]我挖了好多好多天，地球那边还是没有到。|[笑]等我睡一觉，接着挖！' },
   { who: 'doudou', after: 'guest.seen', line: '[想]你的照片里，是不是多了点什么？|[摇]不是我！|[笑]……就算有一次是我吧。' },
   { who: 'shitou', after: 'heads.beat', line: '[想]那排石像，跟着你哼起来了吧？|[笑]最后一尊也冲我眨过一次眼。我没跟人说过。' },
+  { who: 'yuer', after: 'door.boots', line: '[想]萤菇谷最高的那朵蘑菇底下，有一扇小门。|[笑]门口还晾着一双靴子，比我的手指头还短！' },
 ];
