@@ -9,12 +9,14 @@ export class ParlourHud {
   private strip = document.createElement('div');
   private big = document.createElement('div');
   private power = document.createElement('div');
+  private words = document.createElement('div');
   private last = '';
+  private left = 0;
 
   constructor() {
-    this.strip.className = 'pl-strip'; this.big.className = 'pl-big'; this.power.className = 'pl-power';
+    this.strip.className = 'pl-strip'; this.big.className = 'pl-big'; this.power.className = 'pl-power'; this.words.className = 'pl-words';
     this.big.setAttribute('role', 'status');
-    document.getElementById('hud')?.append(this.strip, this.big, this.power);
+    document.getElementById('hud')?.append(this.strip, this.big, this.power, this.words);
   }
 
   /** `turn`: whose turn it is, 0 or 1 (-1: nobody's). The parts are HTML of our own making. */
@@ -38,5 +40,13 @@ export class ParlourHud {
     if (p !== null) this.power.style.setProperty('--p', `${(p * 100).toFixed(1)}%`);
   }
 
-  clear(): void { this.last = ''; this.strip.classList.remove('show'); this.charge(null); }
+  /** What the other player says, for so many seconds (see `tick`). */
+  word(name: string, text: string, seconds: number): void {
+    const b = document.createElement('b'); b.textContent = name;
+    this.words.replaceChildren(b, text);
+    this.words.classList.add('show'); this.left = seconds;
+  }
+  tick(dt: number): void { if (this.left > 0 && (this.left -= dt) <= 0) this.words.classList.remove('show'); }
+
+  clear(): void { this.left = 0; this.words.classList.remove('show'); this.last = ''; this.strip.classList.remove('show'); this.charge(null); }
 }

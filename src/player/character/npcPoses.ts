@@ -282,6 +282,14 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   clip('n_sitRest', [[0, onSeat({ spine: [0.03, 0, 0], head: [0.0, 0, 0], ...benchHands(0) })], [2.2, onSeat({ spine: [0.05, 0.02, 0], head: [0.02, 0.25, 0], ...benchHands(0) })], [4.2, onSeat({ spine: [0.03, 0.02, 0], head: [0, 0.28, 0], ...benchHands(0) })], [6.4, onSeat({ spine: [0.05, -0.02, 0], head: [0.02, -0.2, 0], ...benchHands(0) })], [8.6, onSeat({ spine: [0.03, 0, 0], head: [0.0, 0, 0], ...benchHands(0) })]]);
   clip('n_sitTalk', [[0, onSeat({ spine: [0.06, 0, 0], head: [0.03, 0, 0], ...benchHands(0.2) })], [0.5, onSeat({ spine: [0.1, 0.05, 0], head: [0.08, 0.02, 0.04], ...benchHands(1) })], [1.0, onSeat({ spine: [0.07, 0.02, 0], head: [0.03, 0, 0], ...benchHands(0.7) })], [1.6, onSeat({ spine: [0.11, -0.04, 0], head: [0.08, -0.02, -0.03], ...benchHands(1.05) })], [2.4, onSeat({ spine: [0.06, 0, 0], head: [0.03, 0, 0], ...benchHands(0.2) })]]);
 
+  // at a board: the chin on the left hand, the right one on the edge of the table; a nod when an idea comes, and another look
+  const ponder = (k: number, look = 0, nod = 0): Body => onSeat({
+    spine: [0.2 + 0.02 * k, 0.05, -0.04], head: [0.24 + nod, look, -0.08],
+    L: { at: [0.05, 1.045 - 0.05 * nod, 0.13], bend: [0.7, -0.9, 0.35], end: [-0.3, 0.92, -0.12], palm: [-0.35, 0.1, -0.93], grip: 0.5 },
+    R: { at: [-0.16, 0.83, 0.2], bend: [-0.85, -0.4, -0.3], end: [0.45, 0.0, 0.9], palm: [0, -1, 0], grip: 0.2 },
+  });
+  clip('n_ponder', [[0, ponder(0)], [2.2, ponder(1, 0.12)], [4.4, ponder(0, -0.1)], [6.2, ponder(1, -0.12)], [7.4, ponder(0.5, 0, 0.1)], [7.9, ponder(0.5, 0, 0.02)], [8.4, ponder(0.5, 0, 0.09)], [9.4, ponder(1, 0.05)], [11, ponder(0, 0.1)], [12.8, ponder(0)]]);
+
   // ------------------------------------------------------------------ squatting over something in the sand
   const dig = (rx: number, ry: number, rz: number, look: number): Body => ({
     hips: { y: 0.34, z: -0.22, pitch: 0.18 }, l: { x: 0.07, z: 0.06, out: 0.35 }, r: { x: -0.06, z: -0.03, out: 0.3, heel: 0.45 }, spine: [0.5, 0, 0], head: [0.05, look, 0],

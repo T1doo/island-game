@@ -8,6 +8,7 @@ import { QUEEN } from './chess/chess';
 import { from, promoted, to, type Move, type Position, type Side } from './chess/position';
 import { Thinker, position } from './chess/think';
 import { ParlourGame, tinted, type ParlourCtx } from './common';
+import { SEAT, STOOL, stools, type Moment, type Rival, type Stool } from './rival';
 
 export type BoardKind = 'xiangqi' | 'chess' | 'gomoku';
 
@@ -17,7 +18,7 @@ const FORM: Record<BoardKind, { files: number; ranks: number; step: number; edge
   chess: { files: 8, ranks: 8, step: 0.058, edge: 0.262, shade: 0.032, tall: 0.05 },
   gomoku: { files: SIZE, ranks: SIZE, step: 0.034, edge: 0.258, shade: 0.02, tall: 0.008 },
 };
-const TOP = 0.762, TABLE = 0.7605, STOOL = 0.76, SEAT = 0.45, BOWL = 0.325;
+const TOP = 0.762, TABLE = 0.7605, BOWL = 0.325;
 const NAMES: Record<BoardKind, [string, string]> = { xiangqi: ['红', '黑'], chess: ['白', '黑'], gomoku: ['黑', '白'] };
 const TITLE: Record<BoardKind, string> = { xiangqi: '中国象棋', chess: '国际象棋', gomoku: '五子棋' };
 /** how many levels the other side has */
@@ -31,7 +32,7 @@ const clamp = THREE.MathUtils.clamp, ease = (k: number): number => k * k * (3 - 
 interface Man {
   i: number; side: Side; kind: number; cell: number; tray: number;
   at: THREE.Vector3; yaw: number;
-  path: { from: THREE.Vector3; to: THREE.Vector3; yaw0: number; yaw1: number; t: number; time: number; arc: number; wait: number; hand: boolean } | null;
+  path: { from: THREE.Vector3; to: THREE.Vector3; yaw0: number; yaw1: number; t: number; time: number; arc: number; wait: number; hand: boolean; /** carried by the islander at this end of the table */ by: number } | null;
 }
 
 let ringMap: THREE.DataTexture | null = null, dotMap: THREE.DataTexture | null = null;
@@ -53,6 +54,7 @@ function mark(n: number, size: number, color: number, opacity: number, ring: boo
  * Chinese chess, chess and five in a row at a table, against the computer (furniture `xiangqi_table`, `xiangqi_stone`,
  * `chess_table`, `gomoku_table`). The player sits on the nearer stool with their own pieces before them, looks down on the
  * board, and takes each piece in hand: once to pick it up, once to set it down. The other side's pieces move by themselves.
+ * Opposite sits one of the islanders where there is one to ask (rival.ts), and moves them by hand; two of them also play each other.
  * Every game starts from the first position; whoever wins in a row meets an opponent that thinks further ahead.
  */
 export class BoardGame extends ParlourGame {
@@ -78,6 +80,14 @@ export class BoardGame extends ParlourGame {
   private thinker = new Thinker();
   private time = 0; private grip = 0; private hand = new THREE.Vector3(); private dirty = true;
   private taps: (() => void) | null = null; private finger = -1;
+  /** who sits opposite the player, how long since they were asked, and how long the player has been thinking */
+  private rival: Rival | null = null; private since = 0; private idle = 0;
+  /** 1: the picture is on the other player's face, not on the board; and for how much longer it should be */
+  private lift = 0; private meet = 0; private met = false;
+  private readonly places: [Stool, Stool];
+  /** two islanders at this table by themselves, front and back */
+  private pair: [Rival, Rival] | null = null; private look = 0; private pause = 0;
+  private arms = [1, -1].map((end) => ({ end, grip: 0, at: new THREE.Vector3() }));
 
   static async make(c: ParlourCtx, villa: Villa, item: { p: number[]; r: number }, kind: BoardKind): Promise<BoardGame> {
     const kit = await loadKit('games_kit'), names = kind === 'gomoku' ? ['go_a', 'go_b'] : ['a', 'b'].flatMap((t) => Array.from({ length: kind === 'chess' ? 6 : 7 }, (_, k) => `${kind === 'chess' ? 'chess' : 'xq'}_${k + 1}${t}`));
@@ -99,6 +109,7 @@ export class BoardGame extends ParlourGame {
     this.shades = blob(max, this.form.shade); this.shades.count = 0;
     for (let i = 0; i < max; i++) { this.batch.addInstance(this.shapes[0]); this.batch.setVisibleAt(i, false); }
     this.group.add(this.batch, this.shades, this.dots, this.last, this.aim, this.alarm);
+    this.places = stools(this.centre, this.yaw);
     this.tidy();
   }
 
@@ -179,32 +190,39 @@ export class BoardGame extends ParlourGame {
     this.dirty = true;
   }
 
-  private send(m: Man, at: THREE.Vector3, yaw: number, o: { time: number; arc: number; wait?: number; hand?: boolean }): void {
-    m.path = { from: m.at.clone(), to: at.clone(), yaw0: m.yaw, yaw1: yaw, t: 0, time: o.time, arc: o.arc, wait: o.wait ?? 0, hand: !!o.hand };
+  private send(m: Man, at: THREE.Vector3, yaw: number, o: { time: number; arc: number; wait?: number; hand?: boolean; by?: number }): void {
+    m.path = { from: m.at.clone(), to: at.clone(), yaw0: m.yaw, yaw1: yaw, t: 0, time: o.time, arc: o.arc, wait: o.wait ?? 0, hand: !!o.hand, by: o.by ?? 0 };
   }
 
   // ------------------------------------------------------------------ playing
   offer(at: THREE.Vector3): string | null {
     const p = this.local(at, V);
     if (Math.abs(p.y) > 0.6 || Math.hypot(p.x, Math.abs(p.z) - STOOL) > 0.75) return null;
+    if (this.places.every((s) => this.c.rivals.taken(s))) return null;
     return `下一盘${TITLE[this.kind]}`;
   }
 
   begin(): void {
     const p = this.c.player, h = p.character.height;
     this.seat = this.local(p.pos, V).z >= 0 ? 1 : -1;
+    if (this.c.rivals.taken(this.place(this.seat))) this.seat = this.seat > 0 ? -1 : 1;
+    this.unwatch();
+    this.rival = this.c.rivals.rival(this.villa.site.id, this.place(-this.seat)); this.since = 0; this.met = false; this.meet = this.rival ? 60 : 0; this.lift = 0;
     this.world(0, SEAT - 0.285 * h, this.seat * (STOOL - 0.2 * h), V);              // as Player.sitOn, but held until the player gets up
     p.startPose('chairTable', { x: V.x, z: V.z, y: V.y, yaw: this.yaw + (this.seat > 0 ? Math.PI : 0), lock: true });
     this.grip = 0; this.listen();
     this.fresh(0);
   }
 
+  private place(end: number): Stool { return this.places[end > 0 ? 0 : 1]; }
+  private get other(): string { return this.rival?.name ?? '对手'; }
+
   private fresh(me: Side): void {
     this.me = me; this.over = false; this.undone = 0; this.line = null; this.held = null; this.targets = [];
     this.reset();
     this.wait = 0.9;
     this.point(this.pos ? this.home() : 7 * SIZE + 7);
-    this.c.hud.say(`你执${NAMES[this.kind][me]}`, me ? '对手先走' : '你先走');
+    this.c.hud.say(`你执${NAMES[this.kind][me]}`, me ? `${this.other}先走` : '你先走');
     this.score();
   }
 
@@ -223,12 +241,12 @@ export class BoardGame extends ParlourGame {
   tidy(): void { this.me = 0; this.seat = 1; this.held = null; this.line = null; this.over = false; this.reset(); this.marks(); this.draw(); }
 
   start(): void { super.start(); if (this.active && this.c.player.state !== 'pose') { this.active = false; this.hush(); } }
-  stop(): void { this.hush(); this.held = null; this.targets = []; super.stop(); this.marks(); }
+  stop(): void { this.hush(); this.rival?.leave(); this.rival = null; this.held = null; this.targets = []; super.stop(); this.marks(); }
   private hush(): void { this.thinker.stop(); this.taps?.(); this.taps = null; this.finger = -1; }
 
   private score(): void {
     const n = this.pos ? this.pos.past.length : this.five.moves.length, [a, b] = NAMES[this.kind], me = this.me;
-    this.c.hud.score(`你 <b>${me ? b : a}</b>`, n ? `第 ${Math.floor(n / 2) + 1} 手` : TITLE[this.kind], `<b>${me ? a : b}</b> 对手`, this.over ? -1 : this.now === me ? 0 : 1);
+    this.c.hud.score(`你 <b>${me ? b : a}</b>`, n ? `第 ${Math.floor(n / 2) + 1} 手` : TITLE[this.kind], `<b>${me ? a : b}</b> ${this.other}`, this.over ? -1 : this.now === me ? 0 : 1);
   }
 
   /** The big button, the click, the space bar. */
@@ -270,9 +288,10 @@ export class BoardGame extends ParlourGame {
     man.cell = b;
     if (hit) hit.cell = -1;
     this.settle();
-    if (man.path) Object.assign(man.path, hand ? { time: 0.2, arc: 0.012, hand: true } : { time: 0.55 + man.at.distanceTo(man.path.to) * 0.6, arc: 0.07 });
-    for (const q of this.men) if (q.path && q !== man) q.path.wait = hand ? 0.05 : 0.3;
-    this.after();
+    const by = hand ? 0 : this.by(1 - p.turn);
+    if (man.path) Object.assign(man.path, hand ? { time: 0.2, arc: 0.012, hand: true } : { time: 0.55 + man.at.distanceTo(man.path.to) * 0.6, arc: 0.07, by, wait: by ? 0.42 : 0 });
+    for (const q of this.men) if (q.path && q !== man) q.path.wait = hand ? 0.05 : by ? 0.75 : 0.3;
+    this.after(!!hit);
   }
 
   private lay(c: number, hand: boolean): void {
@@ -280,13 +299,25 @@ export class BoardGame extends ParlourGame {
     this.five.play(c, side ? 2 : 1);
     this.settle();
     const man = this.men.find((m) => m.cell === c)!;
-    if (man.path) Object.assign(man.path, hand ? { time: 0.42, arc: 0.06, hand: true } : { time: 0.75, arc: 0.1 });
-    this.after();
+    if (man.path) Object.assign(man.path, hand ? { time: 0.42, arc: 0.06, hand: true } : { time: 0.75, arc: 0.1, by: this.by(side), wait: this.by(side) ? 0.42 : 0 });
+    this.after(false);
   }
 
-  private after(): void {
-    this.asked = false; this.answer = undefined; this.wait = 0.6 + Math.random() * 0.6;
+  /** Which islander moves this side's pieces: the end of the table where they sit, 0 when nobody does. */
+  private by(side: number): number {
+    const end = side === this.me ? this.seat : -this.seat, who = this.pair ? this.pair[end > 0 ? 0 : 1] : end === -this.seat ? this.rival : null;
+    return who?.there ? end : 0;
+  }
+  /** The other player says something about it. */
+  private word(what: Moment): void { const w = this.rival?.there ? this.rival.say(what) : null; if (w) this.c.hud.word(this.other, w.text, w.seconds); }
+
+  /** A move was made; `took`: and a piece with it. */
+  private after(took: boolean): void {
+    this.asked = false; this.answer = undefined; this.wait = 0.6 + Math.random() * 0.6; this.idle = 0;
     const p = this.pos;
+    if (this.pair) { this.passed(); this.marks(); return; }
+    const mine = this.now !== this.me;                                                  // the player has just moved
+    if (p && !p.end()) { if (p.checked(p.turn)) this.word(mine ? 'checked' : 'check'); else if (took && Math.random() < 0.7) this.word(mine ? 'lost' : 'take'); }
     if (p) {
       const e = p.end();
       if (e) this.finish(e.winner, e.why);
@@ -301,12 +332,13 @@ export class BoardGame extends ParlourGame {
   private finish(winner: Side | -1, why: string): void {
     const { hud, store, sound } = this.c, k = this.kind;
     this.over = true;
+    if (this.rival) { this.word(winner < 0 ? 'draw' : winner === this.me ? 'lose' : 'win'); this.meet = -2.2; }
     if (winner < 0) { hud.say('和棋', why.replace(/，?和棋$/, '')); return; }
     if (winner === this.me) {
       const n = store.add(`${k}.win`), row = this.undone ? store.get(`${k}.streak`) : store.add(`${k}.streak`);
       hud.say(`${why}，你赢了！`, row > 1 ? `连赢 ${row} 局 · 一共赢过 ${n} 局` : '下一局对手会更认真', '#ffe08a');
       this.world(0, 1.1, 0, V); [1, 1.26, 1.5, 2].forEach((q, i) => sound.ding(V.x, V.y, V.z, q, 0.8 - i * 0.1));
-    } else { store.set(`${k}.streak`, Math.max(0, Math.min(LEVELS[k] - 1, store.get(`${k}.streak`)) - 1)); hud.say('对手赢了', `${why} · 再来一局？`); }
+    } else { store.set(`${k}.streak`, Math.max(0, Math.min(LEVELS[k] - 1, store.get(`${k}.streak`)) - 1)); hud.say(`${this.other}赢了`, `${why} · 再来一局？`); }
   }
 
   /** May the player take back their last move and the answer to it? */
@@ -318,10 +350,12 @@ export class BoardGame extends ParlourGame {
     this.undone++;
     this.settle(); this.score(); this.marks();
     this.click(this.cursor, 0.9, 0.4);
+    this.word('undo');
   }
 
   private think(dt: number): void {
     if (this.over || this.now === this.me || this.moving) return;
+    if (this.rival && !this.rival.there && this.since < 16) return;                       // on the way
     this.wait -= dt;
     if (!this.pos) { if (this.wait <= 0) this.lay(this.five.choose(this.now ? 2 : 1, this.level), false); return; }
     if (!this.asked) { this.asked = true; this.thinker.ask(this.kind as 'chess' | 'xiangqi', this.pos.past, this.level, (m) => { this.answer = m; }); }
@@ -382,17 +416,92 @@ export class BoardGame extends ParlourGame {
     this.time += dt;
     if (input) this.steer(dt, input);
     if (!this.active) return;
+    this.company(dt);
     this.think(dt);
     this.walk(dt);
     this.arm(dt);
+    if (this.rival) this.reach(this.arms[this.seat > 0 ? 1 : 0], this.rival, dt);
     this.marks();
     this.draw();
     const s = this.seat, o = this.shot;
     this.world(0, TOP + 0.7, s * 0.4, o.at); this.world(0, TOP, s * 0.094, o.to);        // the prompt at the foot of the screen lies below the board
+    if (this.lift > 0 && this.rival) {                                                    // up to the face of whoever sits there
+      const k = ease(this.lift);
+      o.at.lerp(this.world(0, TOP + 0.5, s * 0.6, V), k); o.to.lerp(this.rival.head(W).lerp(this.world(0, TOP, 0, V), 0.22), k);
+    }
     o.fov = window.innerHeight < 500 ? 56 : 50; o.near = 0.05;                          // a phone's buttons and strips take more of the picture
   }
 
-  rest(dt: number, near: boolean): void { if (near && this.moving) { this.walk(dt); this.draw(); } }
+  /** The other player comes, sits down and says hello; now and then they have a word to say. */
+  private company(dt: number): void {
+    const r = this.rival;
+    this.since += dt; this.c.hud.tick(dt);
+    if (!r) return;
+    r.think(this.now !== this.me && !this.over, this.centre);
+    if (!this.met && r.there) { this.met = true; const w = r.say('hello'); if (w) this.c.hud.word(r.name, w.text, w.seconds); this.meet = Math.min(3, w?.seconds ?? 0); this.wait = Math.max(this.wait, 2.4); }
+    // the picture goes up to them while they come and greet, and again when the game is over
+    if (this.meet < 0) { if ((this.meet += dt) >= 0) this.meet = 4.5; } else this.meet = Math.max(0, this.meet - dt);
+    const up = this.meet > 0 && (this.over || (this.since < 8 && !this.held));
+    this.lift = clamp(this.lift + (up ? dt : -dt) / 0.8, 0, 1);
+    if (this.mine && (this.idle += dt) > 45) { this.idle = -60; this.word('slow'); }
+  }
+
+  /** The hand of an islander at the piece they are moving. */
+  private reach(a: { end: number; grip: number; at: THREE.Vector3 }, who: Rival, dt: number): void {
+    const man = this.men.find((m) => m.path?.by === a.end && m.path.wait < 0.42) ?? null, s = a.end;
+    a.grip = clamp(a.grip + (man ? dt / 0.36 : -dt / 0.45), 0, 1);
+    if (man) a.at.set(man.at.x + s * 0.042, man.at.y + this.form.tall + 0.066, man.at.z + s * 0.062);
+    who.hand(this.world(a.at.x, a.at.y, a.at.z, A), this.turn(-s, 0, s * 0.5, B), this.turn(-s * 0.3, -0.75, -s * 0.6, N), this.turn(s, -0.6, s * 0.3, W), ease(a.grip));
+  }
+
+  rest(dt: number, near: boolean): void {
+    if (near || this.pair) this.watch(dt, near);
+    if (near && this.moving) { this.walk(dt); this.draw(); }
+  }
+
+  // ------------------------------------------------------------------ two islanders by themselves
+  private unwatch(): void { if (!this.pair) return; for (const r of this.pair) { r.think(false, this.centre); r.leave(); } this.pair = null; this.thinker.stop(); }
+
+  /** While two of them sit here they play a game of their own, for whoever comes by; what they leave behind stays on the board. */
+  private watch(dt: number, near: boolean): void {
+    if ((this.look -= dt) <= 0) {
+      this.look = 1;
+      const two = near ? this.c.rivals.pair(this.places[0], this.places[1]) : null;
+      if (!two) this.unwatch();
+      else if (!this.pair) { this.pair = two; this.asked = false; this.answer = undefined; this.pause = 3; if (this.over) this.again(); }
+    }
+    const two = this.pair;
+    if (!two) return;
+    this.arms.forEach((a, i) => this.reach(a, two[i], dt));
+    if (this.moving) return;
+    this.pause -= dt;
+    if (this.over) { if (this.pause <= 0) this.again(); return; }
+    const who = two[this.now === this.me ? 0 : 1];
+    if (!who.there) return;
+    if (this.pos && !this.asked) { this.asked = true; this.thinker.ask(this.kind as 'chess' | 'xiangqi', this.pos.past, 1, (m) => { this.answer = m; }); }
+    if (this.pause > 0) return;
+    if (!this.pos) this.lay(this.five.choose(this.now ? 2 : 1, 1), false);
+    else if (this.answer) { const m = this.answer; this.answer = undefined; this.play(m, false); }
+  }
+  /** After a move of theirs: a word now and then, and the end of the game. */
+  private passed(): void {
+    const two = this.pair!, next = this.now === this.me ? 0 : 1, e = this.pos?.end(), n = this.pos ? this.pos.past.length : this.five.moves.length;
+    const five = this.pos ? null : this.five.five(this.five.moves[n - 1]);
+    // the opening goes quickly, after that they take their time
+    this.pause = n < 8 ? 2 + Math.random() * 3 : 4 + Math.random() * 9;
+    if (e || five || (!this.pos && this.five.full) || n > 160) {
+      const winner = e ? (e.winner < 0 ? -1 : e.winner === this.me ? 0 : 1) : five ? 1 - next : -1;
+      this.over = true; this.pause = 14;
+      if (winner < 0) two[0].say('draw'); else two[winner].say('win');
+    } else if (this.pos?.checked(this.pos.turn)) two[1 - next].say('check');
+  }
+  /** Everything back to its place, one after the other. */
+  private again(): void {
+    this.over = false; this.line = null; this.thinker.drop(); this.asked = false; this.answer = undefined; this.pause = 5;
+    this.pos?.reset(); this.five.clear();
+    this.settle();
+    this.men.forEach((m, i) => { if (m.path) { m.path.wait = i * 0.07; m.path.time = 0.6; } });
+  }
 
   private walk(dt: number): void {
     for (const m of this.men) {
@@ -469,7 +578,7 @@ export class BoardGame extends ParlourGame {
 
   hint(): string {
     if (this.over) return '空格 再下一局';
-    if (this.now !== this.me) return '对手在想…';
+    if (this.now !== this.me) return this.rival && !this.met ? `${this.other}正走过来…` : `${this.other}在想…`;
     if (!this.pos) return `你执${NAMES.gomoku[this.me]} · 移动鼠标选位置 · 点击落子 · R 悔棋`;
     return this.held ? '移动鼠标选落点 · 点击放下 · 点原处放回' : '移动鼠标选棋子 · 点击拿起 · R 悔棋';
   }

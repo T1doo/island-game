@@ -90,6 +90,7 @@ import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
 import { Parlour } from './parlour/Parlour';
+import { stools } from './parlour/rival';
 import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
@@ -656,7 +657,7 @@ export class Game {
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
-        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
         newYear: NEW_YEAR.on,
       });
@@ -763,7 +764,7 @@ export class Game {
       this.interact.providers.unshift(() => this.football.offer());
       this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
       this.parlour = new Parlour({
-        player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+        player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, rivals: this.npcs.boards, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
         first: () => this.first.on, fov: () => this.fov, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
       });
       this.interact.providers.unshift(() => this.parlour.offer());

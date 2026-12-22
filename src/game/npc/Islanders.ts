@@ -13,6 +13,8 @@ import { holds } from './facts';
 import { COMMON, ORDERS, SERVED } from './common';
 import { CALL, GATHER, HOME, HOORAY, NIGHTLY, TONIGHT, bayDay, nightOf, type Night } from './bayNight';
 import { COUNT, FESTIVE, FROM, HAPPY, SOON, TO, WISHES, festiveDay } from './newYear';
+import { Boards, spotAt } from './boards';
+import type { Stool } from '../parlour/rival';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
@@ -43,6 +45,8 @@ export interface IslandersHost {
   /** lamp light (colour times strength) at a place in a building */
   lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
   /** where people work in a building; null while its data are not there */
+  /** the places at the boards of a building; null while its data are not there */
+  boards: (building: string) => [Stool, Stool][] | null;
   workplaces: (building: string) => { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null;
 }
 
@@ -99,6 +103,7 @@ export class Islanders {
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
       n.onStep = (clip) => { if (clip === 'bellPullR') host.ring(n.pos, n.character, () => n.at('bellPullR')); };
     }
+    this.boards = new Boards({ all: this.all, playerHead: () => this.frame.playerHead, call: (n, line, quiet) => (quiet ? this.speak(n, line) : this.call(n, line)) });
     this.recital = new Recital({ synth: this.synth, persist: host.persist, call: (n, line) => this.call(n, line), done: () => host.happened('tune.back') });
     this.sitting = new Sitting({ easel: host.spots.easel, persist: host.persist, mobile: host.mobile, likeness: host.likeness, call: (n, line) => this.call(n, line), tell: (what) => host.happened(`portrait.${what}`) });
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z), this.sitting.easel);
@@ -107,6 +112,7 @@ export class Islanders {
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
   readonly recital: Recital;
+  readonly boards: Boards;
   readonly sitting: Sitting;
   private isReady = false;
   private asked = 0;
@@ -119,6 +125,8 @@ export class Islanders {
   // ---------------------------------------------------------------- people with a post in a building
   /** Put those who work in a building where its data say, as soon as those are there. */
   private employ(): void {
+    const named = this.host.spots.named;
+    if (!named.has('grove:boardA')) { const all = this.host.boards('grove'), last = all?.[all.length - 1]; if (last) { named.set('grove:boardA', spotAt(last[0])); named.set('grove:boardB', spotAt(last[1])); } }
     for (const n of this.all) {
       const post = n.def.post;
       if (!post || n.employed) continue;
@@ -231,6 +239,7 @@ export class Islanders {
     }
     this.tendFire();
     const free = !this.quiet && !this.chat, bard = this.byId('ayin'), painter = this.byId('miduo');
+    this.boards.update(dt);
     this.recital.update(dt, f.hour, bard, bard ? this.toPlayer(bard) : 1e9, free);
     this.sitting.update(dt, f.hour, painter, player, free);
     if (this.recital.busy) this.hush = Math.max(this.hush, 1);           // nobody talks over it
