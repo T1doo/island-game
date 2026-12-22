@@ -898,10 +898,11 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      requestAnimationFrame(loop);        // asked for first: an error in one frame must not be the end of all of them
+      // (the first frame's time can lie before the moment the game was started)
+      const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.05);
       this.last = now;
       this.step(dt, true);
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
