@@ -19,6 +19,7 @@ export const glowLevel = { value: 1 };
 /**
  * Materials for the set pieces of tools/blender/scenery_*.py and the scans of the `dressing` pack.
  * The part key picks the look:
+ *   leaf               twig cards of a plant, cut out of the picture in `leaves`
  *   solid, paint       baked vertex colours (paint also takes the placement's tint)
  *   canvas, cloth      double-sided cloth that moves in the wind (cloth takes the tint)
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
@@ -27,7 +28,8 @@ export const glowLevel = { value: 1 };
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
  * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
  */
-export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>): DressMaterial {
+/** `leaves`: the picture on the twig cards of a plant (the ordinary leaves when left out). */
+export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>, leaves = tex.leaves): DressMaterial {
   const key = part.key;
   if (part.src) {
     const o: FoliageOpts = { kind: `tex-${part.kind}` as FoliageOpts['kind'], src: part.src, windAmp: 0, tint: part.kind === 'leaf' ? 0xffffff : undefined };
@@ -61,6 +63,10 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     const palm = key === 'bark-palm';
     const o: FoliageOpts = kind === 'frond' ? { kind, windAmp: 0.6 } : key === 'bark-plain' ? { kind, windAmp: 0.6 }
       : { kind, windAmp: 0, barkTex: tex[palm ? 'bark_palm_c' : 'bark_jungle_c'], barkNormal: tex[palm ? 'bark_palm_n' : 'bark_jungle_n'], barkScale: palm ? 0.75 : 1.1 };
+    return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
+  }
+  if (kind === 'leaf') {
+    const o: FoliageOpts = { kind, windAmp: 0.8, map: leaves };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'rock') {

@@ -48,6 +48,8 @@ export const TYPES: Record<string, TypeDef> = {
   conch: { asset: 'conch', lod1At: 12, cullAt: 45, collider: 0, sink: 0.0, shadow: false, tint: 0.06, windAmp: 0 },
   // boulder outcrops on the steep faces: the same closed boulders as rockC, bedded to the waist in the slope
   cliff: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
+  // the same in the bank of the forest lake, which is steeper: bedded deeper
+  crag: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 110, cullAt: 320, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
   // the western rainforest (tools/blender/forest_plants.py, planted by West.ts)
   flameTree: { bark: 'jungle', atlas: 'blossom', asset: 'flameTree', foot: 0.6, lod1At: 90, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
@@ -78,7 +80,7 @@ const SQUARE = 16;
 /** Small plants keep casting shadows out to this distance even after they have switched to their far model. */
 const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
-const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5, flameTree: 1, goldTree: 0.8, violetTree: 0.9, pinkTree: 0.9, plumeria: 0.5, bambooA: 1, bambooB: 0.8, traveller: 0.6, treeFern: 0.4, treeFernB: 0.4, bougain: 0.5 };
+const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, crag: 1.6, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5, flameTree: 1, goldTree: 0.8, violetTree: 0.9, pinkTree: 0.9, plumeria: 0.5, bambooA: 1, bambooB: 0.8, traveller: 0.6, treeFern: 0.4, treeFernB: 0.4, bougain: 0.5 };
 
 /** Low growth that disappears under a floor that is built over it. */
 const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA', 'heliconia', 'bougain', 'bloomPoppy', 'bloomLavender', 'bloomDaisy', 'bloomCosmos', 'bloomSun']);
@@ -185,11 +187,11 @@ export class Vegetation {
             dummy.rotation.set(0, rot, 0);
             const ys = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2;
             dummy.scale.set(sc, sc * ys, sc);
-            if (type === 'cliff') {
+            if (type === 'cliff' || type === 'crag') {
               // boulder outcrop: leans with the slope and is bedded deep, so no side of it ever hangs in the air
               world.normalAt(x, z, normal);
-              const bs = sc * 0.85;
-              dummy.position.set(x - normal.x * 0.8 * bs, y - (0.75 + 1.3 * (1 - normal.y)) * bs, z - normal.z * 0.8 * bs);
+              const bs = sc * 0.85, into = type === 'crag' ? 1.55 : 0.8;
+              dummy.position.set(x - normal.x * into * bs, y - (0.75 + 1.3 * (1 - normal.y)) * bs, z - normal.z * into * bs);
               dummy.rotation.set(Math.atan2(normal.z, normal.y) * 0.45, rot, -Math.atan2(normal.x, normal.y) * 0.45, 'YXZ');
               dummy.scale.set(bs, bs * (0.85 + rand() * 0.4), bs);
             } else if (type === 'driftwood' || type === 'log' || type === 'branch' || type === 'conch' || isRock) {       // lie along the slope
@@ -367,7 +369,7 @@ export class Vegetation {
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
-        barkScale: def.bark === 'palm' ? 0.75 : 0.42,
+        barkScale: def.bark === 'palm' ? 0.75 : 0.42, seeThrough: part.kind !== 'rock',
       };
       m = { mat: makePropMaterial(opts), depth: makeDepthMaterial(opts) };
       if (part.lods[0].getAttribute('aPiece')) for (const mat of [m.mat, m.depth]) {

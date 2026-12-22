@@ -230,7 +230,7 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
-    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; }
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = s.tables; }
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
@@ -292,7 +292,7 @@ export class Game {
       this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
-    this.interact.poseHint = (pl) => this.places.hint(pl) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
+    this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => this.north.offer(pl));
@@ -319,6 +319,7 @@ export class Game {
     this.sea.bag = this.interact.bag;
     this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'undo', label: '悔棋', code: 'KeyR', show: () => this.play.gomoku.busy });
     this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
@@ -332,10 +333,10 @@ export class Game {
       // the same tools on a phone: each button presses the key the keyboard uses
       const inv = this.inventory, pl = this.player, t = this.touch;
       t.addButton({ id: 'use', label: '使用', code: 'KeyF', show: () => !this.build.active && !!inv.hand && (inv.hand === 'ropegun' ? this.gear.crosshair.show : pl.state === 'wall'), accent: () => inv.hand === 'piton' || this.gear.crosshair.ok });
-      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => !this.build.active && inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' && pl.state !== 'ride' });
+      t.addButton({ id: 'rope', label: () => (inv.hand === 'ropegun' ? '收起' : '绳枪'), code: 'Digit3', show: () => !this.build.active && inv.known('ropegun') && pl.state !== 'fly' && pl.state !== 'swim' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
-      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' });
+      t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -772,7 +773,7 @@ export class Game {
     const hands = paused || this.build.active ? null : input;
     this.interact.update(hands, this.time, this.sky.time);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -783,7 +784,7 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
@@ -810,7 +811,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -820,11 +821,11 @@ export class Game {
       if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
-    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -832,6 +833,7 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
+    if (!this.portrait) this.play.gomoku.view(this.camera);
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -857,19 +859,20 @@ export class Game {
     this.ocean.update(cam);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
-    this.water.update(dt, this.renderer.domElement.height);
+    this.water.update(dt, this.renderer.domElement.height, cam);
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping });
+    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
-    this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
+    this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
+    this.hud.tuckHelp(!!this.vehicles.riding || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,

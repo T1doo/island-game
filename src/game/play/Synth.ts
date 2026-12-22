@@ -67,19 +67,6 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
-  /** One syllable of somebody talking: a short hum with a vowel to it. No words, only the tune of a voice. */
-  voice(x: number, y: number, z: number, pitch: number, volume = 1): void {
-    const a = this.at(x, y, z, volume, 3, 16);
-    if (!a) return;
-    const { ctx, out, t } = a, f = 178 * pitch, o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createBiquadFilter(), len = 0.075;
-    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.93, t + len);
-    v.type = 'bandpass'; v.frequency.value = 520 + Math.random() * 760; v.Q.value = 0.9;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    o.connect(v); v.connect(g); g.connect(out);
-    o.start(t); o.stop(t + len + 0.03);
-    o.onended = () => { o.disconnect(); v.disconnect(); g.disconnect(); };
-  }
-
   /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
   strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
     const a = this.at(x, y, z, volume, 4, 38);
@@ -208,6 +195,18 @@ export class Synth {
       const t = a.t + i * (0.26 + 0.02 * i), f = base * (1 - 0.035 * i);
       this.tone(a.ctx, a.out, t, f * 0.82, 0.5, 0.2, 'triangle', f, 0.03);
       this.tone(a.ctx, a.out, t + 0.07, f * 2, 0.16, 0.14, 'sine', f * 1.5, 0.02);
+    }
+  }
+
+  /** A frog: three or four short croaks, the throat opening a little on each. */
+  croak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.13 * volume, 5, 60);
+    if (!a) return;
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) for (let q = 0; q < 4; q++) {
+      const t = a.t + i * 0.34 + q * 0.028;
+      this.tone(a.ctx, a.out, t, (290 + q * 26) * pitch, 0.42 * (0.6 + q * 0.13), 0.05, 'triangle', (250 + q * 26) * pitch);
+      this.tone(a.ctx, a.out, t, (860 + q * 60) * pitch, 0.12, 0.035, 'sine');
     }
   }
 

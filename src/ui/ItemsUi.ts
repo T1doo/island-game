@@ -152,7 +152,6 @@ export class ItemsUi {
 
     const toolBox = group(root, '道具', `找到 ${tools.filter((id) => inv.known(id)).length} / ${tools.length}`);
     grid(toolBox, tools);
-    toggle(row(toolBox, '飞行模式', '不用找宝箱，直接背上喷气背包。'), inv.freeFlight, (v) => inv.setFreeFlight(v), '飞行模式');
 
     const palBox = group(root, '伙伴', '选谁跟着你');
     for (const [id, name, with_, home] of COMPANIONS) {

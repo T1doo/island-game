@@ -19,6 +19,7 @@ MATS = {
     'deck': dict(acg='Planks035A', tile=2.6, tint=(1.0, 0.95, 0.9), rough=1.0),
     'concrete': dict(acg='Concrete034', tile=3.0, tint=(1.0, 1.0, 1.0), rough=1.0),
     'roof': dict(acg='RoofingTiles013A', tile=2.4, tint=(1.5, 1.5, 1.55), rough=1.0, size=512),
+    'shingle': dict(acg='RoofingTiles013A', tile=2.4, tint=(2.7, 1.95, 1.4), rough=1.0, share='roof'),      # weathered cedar
     'pool_tile': dict(acg='Tiles132A', tile=1.6, tint=(0.85, 1.0, 1.0), rough=0.5),
     'bath_tile': dict(acg='Tiles133A', tile=1.4, tint=(1.0, 1.0, 1.0), rough=0.6, size=512),
     'terrazzo': dict(acg='Terrazzo002', tile=1.6, tint=(1.05, 1.03, 1.0), rough=0.7),
