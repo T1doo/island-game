@@ -35,6 +35,7 @@ import { Lake } from './Lake';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
 import { Instruments } from './Instruments';
+import { HotSpring } from './HotSpring';
 import { PoolPlay } from './PoolPlay';
 import { Piano } from './Piano';
 import { NightShow } from './NightShow';
@@ -77,7 +78,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; readonly caps: BounceCaps;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; /** the terraces on the north-east slope */ readonly spring: HotSpring; readonly caps: BounceCaps;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly callers: Callers;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
@@ -132,6 +133,7 @@ export class Play {
     this.maze = new BambooMaze(ctx);
     this.archery = new Archery(ctx);
     this.pool = new PoolPlay(ctx);
+    this.spring = new HotSpring(ctx);
     this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
     this.beach = new Beach(ctx, beaches);
@@ -147,7 +149,7 @@ export class Play {
     this.piano = new Piano(ctx);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.callers);
     if (this.peak) this.toys.push(this.peak);

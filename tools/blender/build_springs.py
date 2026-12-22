@@ -86,7 +86,7 @@ def grid(a, x, z):
 class Basin:
     def __init__(self, o, seed, small=False):
         self.__dict__.update(o)
-        self.small, self.seed = small, seed
+        self.small, self.seed, self.mound = small, seed, False
         rng = np.random.default_rng(seed)
         self.k = [(2, 0.13), (3, 0.085), (5, 0.035)] if not small else [(2, 0.16), (3, 0.05)]
         self.ph = rng.uniform(0, 6.28, 6)
@@ -118,6 +118,8 @@ class Basin:
         folds = value(q)                                                                # the drapery sways as it hangs
         size = 1.0 if not self.small else 0.45
         # a big pool stands on what it has built, a shell only clings to the wall behind it and tapers away underneath
+        if self.mound:                                                                  # a low cone that has built itself up round a spout
+            return smax(e - 0.06 * step(-0.02, 0.12, d) - 1.15 * np.clip(d, 0, 1.4) ** 1.15 - 0.05 * folds * step(0.1, 0.5, d), (-d) * 0.95, 0.06) * 0.72
         out = 0.15 * size * step(-0.02, 0.2 * size, d) + (0.11 * np.clip(d, 0, 6) if not self.small else -1.75 * np.clip(d - 0.1, 0, 3) ** 1.05) + 0.13 * size * value(np.stack([s * 0.55 + self.off, d * 0.6, np.full_like(s, self.off)], 1)) * step(0.1, 0.6, d)
         cord = np.abs(np.sin(math.pi * s / (0.42 * size ** 0.5) + 2.2 * folds))
         out = out + 0.075 * size * (cord - 0.45) * step(0.02, 0.35 * size, d)
@@ -140,7 +142,7 @@ class Basin:
 BIG = [Basin(b, 100 + i) for i, b in enumerate(PLAN['basins'])]
 E = PLAN['egg']
 EGG = Basin({'id': 'egg', 'x': E['x'], 'z': E['z'], 'r': E['r'] + 0.2, 'y': E['y'], 'deep': 1.1, 'heat': 1.0}, 71, True)
-EGG.lip, EGG.n, EGG.bay = 0.17, 5, 0.3
+EGG.lip, EGG.n, EGG.bay, EGG.mound, EGG.reach = 0.17, 5, 0.3, True, 2.6
 
 
 def apart(x, z):
@@ -355,7 +357,7 @@ def dress(V):
         heat = np.where(m, np.maximum(heat, b.heat * step(1.6, 0.1, e)), heat)
     wet = np.maximum(wet, step(0.3, 0.75, streak + 0.5) * 0.45 * step(1.2, 0.3, d))
     big, mid, fine = fbm(V, 0.35, 3, 2.0), fbm(V, 1.3, 3, 8.0), fbm(V, 5.0, 2, 17.0)
-    white, cream, honey, rust, grey, moss, blue = (np.array(c) for c in ((0.90, 0.875, 0.82), (0.84, 0.75, 0.60), (0.87, 0.70, 0.46), (0.76, 0.46, 0.22), (0.62, 0.57, 0.47), (0.27, 0.29, 0.12), (0.86, 0.94, 0.93)))
+    white, cream, honey, rust, grey, moss, blue = (np.array(c) for c in ((0.90, 0.875, 0.82), (0.84, 0.75, 0.60), (0.87, 0.70, 0.46), (0.76, 0.46, 0.22), (0.62, 0.57, 0.47), (0.5, 0.49, 0.3), (0.86, 0.94, 0.93)))
     c = mixc(np.tile(white, (len(V), 1)), cream, np.clip(0.42 + 0.7 * big + 0.35 * mid, 0, 1))
     steep = 1 - np.clip(n[:, 1], 0, 1)
     c = mixc(c, honey, np.clip((streak * 1.25 + 0.3 * mid - 0.12) * steep, 0, 1) * 0.75)

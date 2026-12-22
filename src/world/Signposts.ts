@@ -37,7 +37,9 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'restaurant', at: [150, 219], arms: ['restaurant', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
   { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'bridge', at: [88, 21], arms: ['treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
-  { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, 'hotSpring', 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', 'hotel', { to: 'fork', name: '三岔口' }] },
+  { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, { to: 'surf', name: '长浪滩' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
 ];
 

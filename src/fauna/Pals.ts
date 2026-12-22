@@ -263,7 +263,8 @@ export class Pals {
     const dx = c.x - a.x, dz = c.z - a.z, dp = Math.hypot(dx, dz), dy = c.y - a.y, flat = Math.hypot(pl.vel.x, pl.vel.z);
     const swimmer = pl.state === 'swim', sunk = swimmer && pl.dive > 0.9, up = pl.state === 'wall' || pl.state === 'tree' || pl.state === 'zip' || pl.state === 'ride' || this.host.climbing() || !!pl.towed;
     let gx = a.x, gz = a.z, gy = a.y, speed = 0, trail = false;
-    const wet = water || swimmer || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
+    const bathes = pl.state === 'pose' && this.depth(c.x, c.z, c.y) > 0.4;          // sits in a pool: they keep their distance, afloat if need be
+    const wet = water || swimmer || bathes || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
 
     if (up || sunk) {
       // it cannot come along: stays where it is, eyes on the player. A diver is waited for on the surface right above.
@@ -359,7 +360,7 @@ export class Pals {
       }
     }
     // off the player's toes, and off each other's
-    const room = info.r * a.scale + 0.30;
+    const room = bathes ? 0.95 : info.r * a.scale + 0.30;
     if (dp < room && Math.abs(dy) < 1 && !p.air && !pl.towed) { const k = (room - dp) * Math.min(1, dt * 8) / (dp || 0.01), nx = a.x - dx * k, nz = a.z - dz * k; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
     const o = this.list[p === this.list[0] ? 1 : 0].a, ex = a.x - o.x, ez = a.z - o.z, e = Math.hypot(ex, ez) || 0.01;
     if (o.following && e < 0.5 && Math.abs(o.y - a.y) < 0.6) { const nx = a.x + ex / e * (0.5 - e) * dt * 4, nz = a.z + ez / e * (0.5 - e) * dt * 4; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }

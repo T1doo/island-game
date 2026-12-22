@@ -8,6 +8,8 @@ spaHut     the open hut to undress in: 4.4 m wide, 3 m deep, open towards +Z, fl
 eggStall   a low table under a little roof of its own: a basket for the raw eggs (they are placed by the game), salt, a sign board
 eggNet     a scoop of cord on a long bamboo handle: origin in the middle of its bag, the handle towards +Z and up
 egg        a hen's egg lying on its side; eggBlack one that has lain in the spring for too long; eggPeeled, eggBitten
+bathTowel  a small towel, folded, to lay on one's head
+netRest    a forked stick for the handle of the scoop: the fork is 0.72 above the origin and opens along X
 springSpout a hollowed log on two trestles that fills a wooden tub: for a rinse before one gets in
 """
 import math
@@ -348,7 +350,7 @@ def stall():
     for k in range(9):
         a, q = rng.uniform(0, math.tau), rng.uniform(0.01, 0.07)
         soft(solid, (0.42 + math.cos(a) * q, 0.774 + rng.uniform(0, 0.01), math.sin(a) * q), (0.014, 0.004, 0.011), hexc('#ecd2b2'), e=(0.8, 0.6), seg=(7, 4), M=rot_x(rng.uniform(-0.6, 0.6)) @ rot_y(a))
-    lantern(solid, glow, (0.56, 1.5, 0.3), 0.085, 0.24, 0.12)
+    lantern(solid, glow, (0.8, 1.5, 0.3), 0.085, 0.24, 0.12)
     emit('eggStall', 'tri-wood', 0, wood); emit('eggStall', 'solid', 0, solid); emit('eggStall', 'glow', 0, glow)
 
 
@@ -373,6 +375,27 @@ def net():
     for k in range(4):
         torus(solid, a + d * (0.012 + 0.008 * k), 0.0135, 0.0035, shade(ROPE, 0.8), 10, 4, M=np.column_stack([v3(1, 0, 0), d, np.cross(v3(1, 0, 0), d)]))
     emit('eggNet', 'solid-b', 0, wood); emit('eggNet', 'solid', 0, solid)
+
+
+def rest():
+    wood, solid = MB(), MB()
+    pole(wood, v3(0, -0.3, 0), v3(0.004, 0.61, 0), 0.02, OLD, 0.016, 9, 0.012, 3, 4)
+    for sx in (-1, 1):
+        tube(wood, [v3(0.004, 0.58, 0), v3(sx * 0.024, 0.66, 0), v3(sx * 0.048, 0.76, 0), v3(sx * 0.054, 0.81, 0)], [0.015, 0.014, 0.012, 0.011], 8, [shade(OLD, 1.0 + 0.1 * k) for k in range(4)], [Z0] * 4)
+    for k in range(4):
+        torus(solid, v3(0.004, 0.565 + 0.01 * k, 0), 0.019, 0.005, shade(ROPE, 0.85 + 0.1 * (k % 2)), 12, 4)
+    for k, a in enumerate((0.4, 2.3, 4.4)):                       # stones that hold it up
+        soft(solid, (math.cos(a) * 0.075, 0.01, math.sin(a) * 0.075), (0.062, 0.045, 0.05), shade((0.62, 0.58, 0.5), 0.9 + 0.08 * k), e=(0.9, 0.8), seg=(10, 6), M=rot_y(a))
+    emit('netRest', 'tri-wood', 0, wood); emit('netRest', 'solid', 0, solid)
+
+
+def towel():
+    cloth = MB()
+    for k in range(3):                                            # folded in three, a little askew
+        soft(cloth, (0.002 * k, 0.012 + 0.021 * k, 0.003 * (k % 2)), (0.088 - 0.002 * k, 0.0125, 0.062 - 0.002 * k), shade(hexc('#f7f4ec'), 0.97 + 0.03 * k), e=(0.3, 0.7), seg=(18, 6), M=rot_y(0.05 * (k - 1)))
+    for z in (-0.036, 0.036):
+        soft(cloth, (0.004, 0.0655, z), (0.084, 0.0016, 0.005), hexc('#7fb0c8'), e=(0.2, 0.8), seg=(10, 4), M=rot_y(0.05))
+    emit('bathTowel', 'solid-cloth', 0, cloth)
 
 
 def eggs():
@@ -434,16 +457,16 @@ def spout():
     pail(wood, solid, (0, 0.0, 0.66), 0.31, 0.44, rng, handle=False)
     # a flat stone under it and a stool and a scoop beside it
     lathe(solid, [(0.46, -0.2), (0.47, -0.03), (0.43, 0.0), (0.001, 0.004)], 11, (0.52, 0.5, 0.45), at=(0, -0.0, 0.66))
-    box(wood, v3(0.72, 0.25, 0.7), (0.19, 0.017, 0.12), shade(CEDAR, 1.02), ch=0.008)
+    box(wood, v3(0.86, 0.25, 1.12), (0.19, 0.017, 0.12), shade(CEDAR, 1.02), ch=0.008)
     for s in (-1, 1):
-        box(wood, v3(0.72 + s * 0.13, 0.115, 0.7), (0.014, 0.125, 0.1), shade(CEDAR, 0.9), ch=0.004)
+        box(wood, v3(0.86 + s * 0.13, 0.115, 1.12), (0.014, 0.125, 0.1), shade(CEDAR, 0.9), ch=0.004)
     pail(wood, solid, (0.12, 0.45, 0.66 + 0.02), 0.07, 0.075, rng, handle=False)
     cylinder(wood, v3(0.18, 0.5, 0.7), v3(0.5, 0.56, 0.84), 0.01, 0.009, 7, hexc('#dcc588'))
     cylinder(wood, v3(-0.32, 0.44, 0.68), v3(0.32, 0.44, 0.68), 0.013, 0.013, 7, shade(CEDAR, 0.9))
     emit('springSpout', 'tri-wood', 0, wood); emit('springSpout', 'solid', 0, solid)
 
 
-hut(); stall(); net(); eggs(); spout()
+hut(); stall(); net(); rest(); towel(); eggs(); spout()
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'spa.glb')
 export_glb(OUT, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(OUT) // 1024, 'KB')

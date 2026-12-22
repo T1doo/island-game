@@ -6,16 +6,18 @@ import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../../ren
 import { StaticBatch } from '../../render/StaticBatch';
 import { WET_GLSL } from '../../render/wet';
 import type { Dressing } from '../Dressing';
+import { Carving } from '../Carving';
 import type { LampSpot } from '../LampGlow';
 import { Masonry, type P3, type Tone } from '../Masonry';
 import { SPRAY_LIGHT } from '../Waterworks';
 import type { World } from '../World';
-import { BASINS, COURT, EGG_HOLE, LOOKOUT, shoreAt, springEdge } from './ground';
+import { BASINS, BENCHES, COURT, EGG_HOLE, fork, from, HUT, LOOKOUT, SCOOP, shoreAt, SPOUT, springEdge, STALL } from './ground';
 
 /** Metres from which the plainer model of the terraces is drawn, and beyond which there is nothing of them. */
 const NEAR = 62, GONE = 620;
 const CENTRE = new THREE.Vector3(322, 12, -204);
 const PUFFS = 150;
+const WARM: [number, number, number] = [0.85, 0.5, 0.28];
 
 /**
  * The travertine of the terraces. The model carries where water runs over it (uv.x) and where it lies under water (uv.y);
@@ -217,7 +219,10 @@ function steam(): THREE.Mesh {
 export class HotSprings {
   readonly group = new THREE.Group();
   readonly lamps: LampSpot[] = [];
+  private things: { asset: string; x: number; y: number; z: number; yaw: number; solid?: 'low' | 'tall' | 'mesh'; far: number }[] = [];
+  private words = new Carving();
   private near: THREE.Mesh; private shade: THREE.Mesh; private far: THREE.Mesh; private water: THREE.Mesh; private steam: THREE.Mesh;
+  private signs: THREE.Mesh[] = []; private tub: THREE.Mesh | null = null;
   private seed = 9107;
 
   constructor(private world: World, private assets: GameAssets) {
@@ -241,6 +246,38 @@ export class HotSprings {
       const r = b.r * 1.4 + 0.4;
       world.pools.push({ minX: b.x - r, maxX: b.x + r, minZ: b.z - r, maxZ: b.z + r, level: b.y, bottom: b.y - b.deep - 0.5, within: (x, z) => shoreAt(b, x, z) < 0.05 });
     }
+    this.furnish();
+  }
+
+  /** What people have put up here: the hut, the stall for the eggs, a tub under a hollowed log, benches, lanterns and the stone with the name. */
+  private furnish(): void {
+    const put = (asset: string, x: number, y: number, z: number, yaw: number, solid: 'low' | 'tall' | 'mesh' | undefined, far: number, clear: number): void => {
+      this.things.push({ asset, x, y, z, yaw, solid, far }); if (clear) this.world.keepClear(x, z, clear);
+    };
+    const lamp = (o: { x: number; z: number; yaw: number }, x: number, y: number, z: number, r: number, floor: number): void => { this.lamps.push({ ...from(o, x, z), y, r, color: WARM, halo: 0.6, floor }); };
+    put('spaHut', HUT.x, HUT.y, HUT.z, HUT.yaw, 'mesh', 420, 3.4);
+    for (const k of [-1, 1]) lamp(HUT, 2.3 * k, HUT.y + 2.33, 1.3, 5, HUT.y);
+    lamp(HUT, 0, HUT.y + 2.48, -0.1, 3.6, HUT.y + 0.36);
+    this.words.add({ text: '匾 暖泉小憩', ...from(HUT, 0, 1.409), y: HUT.y + 2.74, yaw: HUT.yaw });
+
+    put('eggStall', STALL.x, STALL.y, STALL.z, STALL.yaw, 'low', 200, 1.2);
+    lamp(STALL, 0.8, STALL.y + 1.5, 0.3, 3.4, STALL.y);
+    this.words.add({ text: '匾 温泉蛋', ...from(STALL, 0, -0.282), y: STALL.y + 1.5, yaw: STALL.yaw });
+    const f = fork(); put('netRest', f.x, f.y, f.z, SCOOP.yaw, undefined, 60, 0);
+
+    put('springSpout', SPOUT.x, SPOUT.y, SPOUT.z, SPOUT.yaw, 'low', 160, 1.4);
+    { const t = from(SPOUT, 0, 1.6); this.world.keepClear(t.x, t.z, 2.1); }
+    for (const b of BENCHES) put('stoneBench', b.x, b.y, b.z, b.yaw, 'low', 170, 0);
+    // two lanterns where the steps begin, one on the look-out
+    for (const [x, z, y] of [[COURT.x - 1.35, COURT.z + 2.4, COURT.y], [COURT.x - 2.65, COURT.z - 0.55, COURT.y], [299.1, -194.55, LOOKOUT.y]]) {
+      put('stoneLantern', x, y, z, 0.6, 'tall', 240, 0);
+      this.lamps.push({ x, y: y + 1, z, r: 5.5, color: WARM, halo: 0.6, floor: y });
+    }
+    // the stone with the name meets whoever comes along the coast
+    const x = 361.4, z = -196.9, yaw = Math.atan2(0.62, 0.78), y = this.world.terrainAt(x, z) - 0.14;
+    put('wordRockA', x, y, z, yaw, 'low', 260, 1.4);
+    this.words.add({ text: '山涧温泉', on: 'wordRockA', x, y, z, yaw, side: 0.08, up: 0.76 });
+    this.world.keepClear(x + Math.sin(yaw) * 1.5, z + Math.cos(yaw) * 1.5, 1.3);
   }
 
   build(dressing: Dressing): void {
@@ -249,6 +286,18 @@ export class HotSprings {
     for (let i = 0; i < index.count; i++) { const v = index.getX(i); tris[i * 3] = p.getX(v); tris[i * 3 + 1] = p.getY(v); tris[i * 3 + 2] = p.getZ(v); }
     dressing.solid('hotSprings', tris);
     this.places(dressing);
+    for (const t of this.things) dressing.place(t.asset, t.x, t.z, t.yaw, { y: t.y, solid: t.solid, far: t.far });
+    this.signs = this.words.meshes(this.assets);
+    // the water in the tub: as warm as the pool it comes from, frothing where the log pours into it
+    const tub = from(SPOUT, 0, 0.66), N = 24, pos = [tub.x, SPOUT.y + 0.4, tub.z], uv = [0.36, 0.7], col = [0.16, 0.85, 0.3], idx: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2;
+      pos.push(tub.x + Math.cos(a) * 0.3, SPOUT.y + 0.4, tub.z + Math.sin(a) * 0.3); uv.push(0.36, 1); col.push(0.16, 0.85, 0.3); idx.push(0, 1 + (i + 1) % N, 1 + i);
+    }
+    const disc = new THREE.BufferGeometry();
+    disc.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); disc.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); disc.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); disc.setIndex(idx);
+    this.tub = new THREE.Mesh(disc, this.water.material); this.tub.renderOrder = 8; this.tub.matrixAutoUpdate = false;
+    this.group.add(this.tub, ...this.signs);
   }
 
   private rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296; }
@@ -296,6 +345,8 @@ export class HotSprings {
     const d = cam.distanceTo(CENTRE), near = d < NEAR, on = d < GONE;
     this.near.visible = this.shade.visible = near;
     this.far.visible = !near && on;
+    for (const m of this.signs) m.visible = d < 90;
+    if (this.tub) this.tub.visible = d < 90;
     this.water.visible = on; this.steam.visible = d < 240;
   }
 }
