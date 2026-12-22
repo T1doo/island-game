@@ -434,6 +434,16 @@ export class Character {
     hand.updateWorldMatrix(false, true);
   }
 
+  /** Turn the face to the left (radians), on top of this frame's animation. */
+  turnHead(angle: number): void {
+    for (const [name, k] of [['neck_01', 0.4], ['Head', 0.6]] as const) {
+      const bone = this.avatar?.bones.get(name);
+      if (!bone) continue;
+      bone.updateWorldMatrix(true, false); this.touch(bone);
+      rotateWorld(bone, Q.setFromAxisAngle(UP, angle * k)); bone.updateWorldMatrix(false, true);
+    }
+  }
+
   /** Close a hand: 0 flat, 1 a fist, on top of this frame's animation. */
   fingers(side: 'L' | 'R', curl: number, weight = 1): void {
     const b = this.avatar?.bones, end = side === 'L' ? '_l' : '_r';

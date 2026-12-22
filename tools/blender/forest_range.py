@@ -24,7 +24,7 @@ def bow(emit):
     tube(mb, pts, [0.017, 0.022, 0.0185, 0.018, 0.0185, 0.022, 0.017], 12, [shade(WOOD, 1.0 + 0.08 * (i % 2)) for i in range(7)], [(0, 0)] * 7)
     for k in range(11):                         # leather round the grip
         torus(mb, (0, -0.05 + 0.01 * k, 0.004 + 0.0032 * abs(k - 5) * 0.35), 0.0185, 0.0052, shade(hexc('#8c3a2a'), 0.92 + 0.1 * (k % 2)), 12, 5)
-    box(mb, v3(-0.018, 0.066, 0.018), (0.012, 0.004, 0.012), HONEY, ch=0.002)          # the shelf the arrow lies on
+    box(mb, v3(0.018, 0.066, 0.018), (0.012, 0.004, 0.012), HONEY, ch=0.002)          # the shelf the arrow lies on
     for y in (-0.168, 0.168):
         for k in range(3):
             torus(mb, (0, y + 0.009 * (k - 1), 0.019), 0.0195, 0.0042, RED, 12, 5)
@@ -195,7 +195,7 @@ def bank(emit):
             y = 0.34 + 0.68 * row
             c = v3(x, y, rng.uniform(-0.03, 0.03))
             M = rot_y(rng.uniform(-0.03, 0.03))
-            col = mix(STRAW, STRAW2, rng.uniform(0.1, 0.45))
+            col = mix(shade(STRAW, 1.08), STRAW2, rng.uniform(0.0, 0.35))
             box(solid, c, (half, 0.335, 0.37), col, M=M, top_col=shade(col, 1.08), ch=0.05)
             for t in range(int(half * 74)):      # stalks standing out of the front and the top
                 px, top = rng.uniform(-half, half) * 0.96, rng.random() < 0.3
@@ -209,7 +209,7 @@ def bank(emit):
                     tube(solid, [c + M @ p for p in ring], [0.009] * 5, 5, [hexc('#8a4a2a')] * 5, [(0, 0)] * 5, cap=False)
     for s in (-0.9, 0.9):
         cane(solid, [v3(s, -0.4, -0.5), v3(s, 2.25, -0.42)], 0.04, HONEY, 8, 0.45)
-    emit('strawBank', 'solid', 0, solid, **HARD)
+    out(emit, 'strawBank', solid=solid)
 
 
 def shed(emit):
