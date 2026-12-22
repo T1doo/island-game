@@ -10,18 +10,21 @@ export const WAVES: [number, number, number, number][] = [
 ];
 const G = 9.81;
 export const SWASH_AMP = 0.07;
+/** Height of the swell, 1 on an ordinary day. The weather changes it slowly; the shader and the game read this one object. */
+export const SWELL = { value: 1 };
 
 /** Sea surface height (y) at world x,z. atten = local wave strength 0..1. */
 export function seaHeight(x: number, z: number, t: number, atten: number): number {
   let y = SWASH_AMP * Math.sin(t * 0.55 + x * 0.021 + z * 0.017);
   for (const [dx, dz, len, amp] of WAVES) {
     const k = (2 * Math.PI) / len, w = Math.sqrt(G * k);
-    y += amp * atten * Math.sin(k * (dx * x + dz * z) - w * t);
+    y += amp * SWELL.value * atten * Math.sin(k * (dx * x + dz * z) - w * t);
   }
   return y;
 }
 
 export const WAVES_GLSL = /* glsl */ `
+uniform float uSwell;
 #define WAVE_COUNT ${WAVES.length}
 const vec4 WAVES[WAVE_COUNT] = vec4[WAVE_COUNT](${WAVES.map((w) => `vec4(${w.map((v) => v.toFixed(4)).join(', ')})`).join(', ')});
 // returns displaced offset (xyz) and accumulates the analytic normal
@@ -33,7 +36,7 @@ vec3 gerstner(vec2 p, float t, float atten, out vec3 nrm) {
     float k = 6.28318 / w.z;
     float om = sqrt(9.81 * k);
     float ph = k * dot(w.xy, p) - om * t;
-    float a = w.w * atten;
+    float a = w.w * atten * uSwell;
     float s = sin(ph), c = cos(ph);
     d.y += a * s;
     d.xz -= w.xy * a * c * 0.55;      // horizontal bunching → sharper crests

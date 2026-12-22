@@ -1,3 +1,4 @@
+import { DRUMS_CAVE } from './play/drumSpots';
 import * as THREE from 'three';
 import { POIS } from '../world/plan';
 import { Emotes } from './Emotes';
@@ -16,6 +17,7 @@ import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { Roofs } from '../render/roofs';
 import { drawInSteps } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
@@ -29,6 +31,9 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { SkyLights } from '../world/sky/Lights';
+import { Rain } from '../world/sky/Rain';
+import { WEATHER_NAMES, Weather, type WeatherKind } from '../world/Weather';
 import { Terrain } from '../world/Terrain';
 import { Dressing } from '../world/Dressing';
 import { Route } from '../world/Route';
@@ -46,9 +51,15 @@ import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
+import { applyStreams } from '../world/Streams';
+import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
+import { BayGarden } from '../world/BayGarden';
+import { Dolphins } from '../sea/Dolphins';
+import { Arrival } from './Arrival';
+import { Swash } from '../world/Swash';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
@@ -107,6 +118,11 @@ export class Game {
   readonly camera: THREE.PerspectiveCamera;
   readonly world: World;
   readonly sky: Sky;
+  /** sun, rain, mist and the special nights: decided here, only read everywhere else */
+  readonly weather: Weather;
+  readonly skyLights: SkyLights;
+  readonly rain: Rain;
+  readonly roofs: Roofs;
   readonly terrain: Terrain;
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
@@ -128,6 +144,9 @@ export class Game {
   readonly hud: Hud;
   /** The big map (M). It also paints the minimap. */
   readonly atlas: Atlas;
+  /** the flight in from the sea at the start of a visit */
+  private readonly arrival = new Arrival();
+  private dolphins: Dolphins;
   private signs: BaySigns;
   readonly post: Post;
   readonly settings = new Settings();
@@ -239,6 +258,8 @@ export class Game {
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
+    applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
+    applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
     clearYards(this.world);
@@ -251,6 +272,7 @@ export class Game {
     G.uHeightN.value = this.world.n;
 
     this.sky = new Sky(this.scene, assets.tex.noise);
+    this.weather = new Weather(!params.has('fresh'));
     this.shadowCull = new ShadowCull(this.sky.sun);
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
@@ -261,6 +283,7 @@ export class Game {
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
+    const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -290,8 +313,13 @@ export class Game {
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     bay.build(this.dressing);
+    garden.build(this.dressing);
     this.signs.build(this.dressing);
     this.scene.add(this.signs.group);
+    this.dolphins = new Dolphins(assets);
+    this.dolphins.onSplash = (x, z, power) => this.audio.playAt('splash_small', x, 0, z, 0.5 * power, 12, 90, 0.75);
+    this.scene.add(this.dolphins.group);
+    this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
@@ -442,6 +470,7 @@ export class Game {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
       respawn: () => this.toStart(),
       setHour: (h) => { this.sky.time = h; },
+      weather: { now: () => WEATHER_NAMES[this.weather.kind], next: () => WEATHER_NAMES[this.weather.next()] },
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
     this.menu.touch = mobile;
@@ -539,12 +568,16 @@ export class Game {
       this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
+      const drums = this.play.instruments;
+      this.interact.deep.push((pl) => drums.offerDrums(pl, true));
+      this.scene.add(drums.below); this.cave.keep.add(drums.below);
+      for (const d of DRUMS_CAVE) this.cave.field.addSolid({ kind: 'rod', x: d.x, y: d.y!, z: d.z, r: 0.5, h: 0, to: [d.x, d.y! + 1, d.z] });
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
-        hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
@@ -701,8 +734,18 @@ export class Game {
       sound: (name) => this.audio.play(name, { volume: name === 'page' ? 0.4 : 0.25, rate: name === 'page' ? 1.1 : 1.5 }),
     });
     addSections(this.journal, this);
+    // rain, lightning, rainbow, shooting stars
+    this.rain = new Rain(mobile);
+    this.skyLights = new SkyLights(this.world);
+    this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
+    this.scene.add(this.rain.group, this.skyLights.group);
+    this.weather.onNight.push((what) => {
+      if (what && this.renderEnabled && this.weather.mode === 'auto') this.hud.notify(what === 'meteors' ? '今晚有流星雨，抬头看看' : '今晚的海浪在发光，去水边走走');
+    });
+    this.skyLights.onThunder = (far, at) => { this.audio.thunder(far, at); this.npcs?.thunder(Math.min(8, far / 343)); };
 
     // optional URL overrides (used for screenshots and debugging)
+    if (params.has('weather')) this.weather.ask(params.get('weather') as WeatherKind, 1e9);
     if (params.has('t')) this.sky.time = Number(params.get('t'));
     if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); this.rig.yaw = this.player.yaw = 0; this.rig.pitch = 0.2; }
     if (params.has('yaw')) this.rig.yaw = Number(params.get('yaw'));
@@ -737,7 +780,7 @@ export class Game {
         const poi = near && near.d < 24 ? near.p : null;
         return { poi: poi?.id ?? '', place: this.villas.zoneName(at) ?? poi?.name ?? zone, zone };
       },
-      weather: () => (this as unknown as { weather?: { kind?: string } }).weather?.kind,
+      weather: () => (this.weather.rainbow > 0.35 ? 'rainbow' : this.weather.happening || this.weather.kind),
       emote: (clip) => this.emotes.do(clip), canEmote: () => this.emotes.ready && !this.play.ride,
       sound: (name) => {
         const a = this.audio;
@@ -801,6 +844,7 @@ export class Game {
     if (this.camera.fov !== this.fov && !this.first.switching && !this.photo?.isOpen) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
     this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
     this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
+    this.weather.dayMinutes = d.dayMinutes; this.weather.mode = d.weather;
     if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
     // fixed quality levels pin resolution, plant density and shadow detail; "auto" lets the frame rate decide
     const dpr = Math.min(window.devicePixelRatio || 1, Number(this.params.get('dpr')) || 2), mobile = this.touch.mobile;
@@ -823,6 +867,7 @@ export class Game {
       this.detail = q.detail;
       this.grass.setDensity(q.detail);
       this.sea?.setDetail(q.detail);
+      this.rain?.setDetail(q.detail);
       if (this.fauna) this.fauna.detail = q.detail;
       this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
     }
@@ -873,6 +918,9 @@ export class Game {
     this.post.setSize(w, h, this.pixelRatio);
     if (this.photo?.isOpen) this.photo.layout();
   }
+
+  /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
+  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
 
   start(): void {
     if (this.running) return;
@@ -941,6 +989,7 @@ export class Game {
     });
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
+    await this.roofs.draw(this.player.pos);
     for (const t of this.grass.mesh.children) t.visible = true;
     this.post.warm();
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
@@ -1037,7 +1086,7 @@ export class Game {
     this.build.control(paused ? null : input);
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
-    this.wheel.update(dt, hands);
+    this.wheel.update(hands);
     this.interact.update(hands, this.time, this.sky.time);
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
@@ -1091,7 +1140,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -1124,6 +1173,7 @@ export class Game {
     this.slideView(dt);
     this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1136,17 +1186,23 @@ export class Game {
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
       G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }
-    G.uWind.value.y = 0.3 + 0.1 * Math.sin(this.time * 0.07);
-
-    this.sky.update(dt, this.player.pos);
+    const air = this.weather.air, shut = this.cave.depth;
+    this.weather.update(dt, this.sky.time, this.sky.sunDir.y);
+    G.uWind.value.y = (0.3 + 0.1 * Math.sin(this.time * 0.07)) * air.wind;
+    G.uSwell.value = air.swell;
+    this.skyLights.update(dt, this.weather, this.camera, this.player.pos, this.time, shut);
+    this.sky.update(dt, this.player.pos, air, this.weather.moon, this.skyLights.flash, shut);
+    // no rain in the cab of a car, seen from the driver's seat
+    this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
     this.props.update(this.time);
-    { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
+    { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
@@ -1155,12 +1211,13 @@ export class Game {
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
     this.sea.setViewport(this.viewHeight, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
+    this.fauna.rain = this.weather.pouring; this.play.butterflies.rain = air.rain > 0.1;
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
     this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
@@ -1174,6 +1231,7 @@ export class Game {
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
+      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
@@ -1181,6 +1239,7 @@ export class Game {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
+    if (this.renderEnabled) this.roofs.update(dt, this.player.pos, shut < 0.95 && (air.rain > 0 || this.weather.wet > 0));
     watchFrom(this.camera);
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {

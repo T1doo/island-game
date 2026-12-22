@@ -1,4 +1,4 @@
-import { clockOf, dateOf, partOfDay, type Photo } from '../../game/photo/Album';
+import { clockOf, dateOf, partOfDay, skyOf, type Photo } from '../../game/photo/Album';
 import { ART, SHEETS } from './art.gen';
 
 export type Style = 'card' | 'instant' | 'full';
@@ -109,7 +109,7 @@ export async function postcard(p: Photo, picture: ImageBitmap, style: Style, wor
   await Promise.all([document.fonts.load(`40px AtlasKai`, `${p.place}${words}海岛邮政`), document.fonts.ready]).catch(() => {});
   const c = document.createElement('canvas'), g = c.getContext('2d')!, iw = picture.width, ih = picture.height, tall = ih > iw * 1.05;
   g.imageSmoothingQuality = 'high';
-  const when = `${dateOf(p.at)} · ${partOfDay(p.hour)} ${clockOf(p.hour)}`;
+  const when = [dateOf(p.at), `${partOfDay(p.hour)} ${clockOf(p.hour)}`, skyOf(p)].filter(Boolean).join(' · ');
   if (style === 'instant') {
     const w = 1240, m = 78, pw = w - 2 * m, ph = Math.round(pw * (tall ? 1.18 : 1)), foot = 300;
     c.width = w; c.height = m + ph + foot;

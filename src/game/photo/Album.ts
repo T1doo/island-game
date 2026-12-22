@@ -105,6 +105,9 @@ export class Album {
 
 /** The part of the day in a word. */
 export const partOfDay = (h: number): string => (h < 4.8 ? '深夜' : h < 6.6 ? '清晨' : h < 11 ? '上午' : h < 13.2 ? '正午' : h < 16.6 ? '午后' : h < 19 ? '黄昏' : h < 23 ? '夜晚' : '深夜');
+/** What the sky was doing, if it is worth a word. */
+const SKY: Record<string, string> = { cloudy: '多云', shower: '阵雨', storm: '雷雨', mist: '晨雾', rainbow: '有彩虹', meteors: '流星雨', glow: '海浪发光' };
+export const skyOf = (p: { weather?: string }): string => SKY[p.weather ?? ''] ?? '';
 export const clockOf = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 export const dateOf = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
 /** 月牙湾 · 黄昏，和小林、小雅 */

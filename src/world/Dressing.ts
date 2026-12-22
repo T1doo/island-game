@@ -158,8 +158,9 @@ export class Dressing {
         const dm = this.material(q.asset, part);
         // the second set of uv holds the wind's grip, which only cloth and leaves need
         const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
+        // (creepers lie flat on their rock: a shadow of their own would not be seen)
         // some finely made things bring a plain shape that throws the shadow for all of them
-        const plain = part.key.endsWith('-shade'), cast = dm.shadow && (plain || !parts.some((p) => p.key.endsWith('-shade')));
+        const plain = part.key.endsWith('-shade'), cast = dm.shadow && !/^creeper/.test(q.asset) && (plain || !parts.some((p) => p.key.endsWith('-shade')));
         // finely made pieces bring a plainer model for the distance (tools/blender/squeeze.mjs)
         const swap = part.lods[2] ? FAR : Infinity;
         for (const [g, near, far] of [[part.lods[0], undefined, Math.min(q.far + 30, swap)], [part.lods[2], FAR, q.far + 30]] as const) {

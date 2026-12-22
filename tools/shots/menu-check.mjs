@@ -45,6 +45,11 @@ await inRow('一天有多长', '.seg button', 3); check('time stands still', (aw
 await inRow('一天有多长', '.seg button', 1);
 await inRow('现在想看', '.sky-pick', 3); check('jump to the night sky', Math.abs(await ev(() => window.__game.sky.time) - 22) < 0.2);
 await inRow('现在想看', '.sky-pick', 1); check('jump to noon', Math.abs(await ev(() => window.__game.sky.time) - 12) < 0.2);
+const sky = () => ev(() => [window.__game.weather.kind, window.__game.weather.mode, [...document.querySelectorAll('.menu-body .menu-row')].find((r) => r.textContent.includes('想看点别的')).querySelector('.menu-note').textContent]);
+await inRow('岛上的天气', '.seg button', 1); await step(); check('always fine', (await sky())[1] === 'clear' && (await S()).weather === 'clear');
+await inRow('想看点别的', '.menu-button'); check('another weather, at once', (await sky())[0] === 'shower' && (await sky())[2].includes('阵雨'), (await sky()).join(' '));
+await inRow('岛上的天气', '.seg button', 0); await step(); check('weather by itself again', (await sky())[1] === 'auto');
+await ev(() => { const w = window.__game.weather; w.ask('clear', 1); w.settle(); });
 await ev(() => { const g = window.__game; g.player.teleport(g.player.pos.x + 30, g.player.pos.z - 40); });
 const far = await ev(() => [window.__game.player.pos.x, window.__game.player.pos.z]);
 await inRow('卡住了？', '.menu-button'); const home = await ev(() => [window.__game.player.pos.x, window.__game.player.pos.z]);

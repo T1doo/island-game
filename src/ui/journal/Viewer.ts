@@ -1,5 +1,5 @@
 import { canShare, fileName, installer, save, saveWord, share, type Outcome } from '../../game/photo/save';
-import { clockOf, dateOf, partOfDay, type Album, type Photo } from '../../game/photo/Album';
+import { clockOf, dateOf, partOfDay, skyOf, type Album, type Photo } from '../../game/photo/Album';
 import { filterOf } from '../../render/Lens';
 import { postcard, STYLES, type Style } from './postcard';
 
@@ -101,7 +101,7 @@ export class Viewer {
     this.root.classList.remove('making'); this.picture.classList.remove('card');
     s.replaceChildren();
     this.put('h2', '', p.place);
-    this.put('p', 'pv-when', `${partOfDay(p.hour)} ${clockOf(p.hour)} · ${dateOf(p.at)}`);
+    this.put('p', 'pv-when', `${[`${partOfDay(p.hour)} ${clockOf(p.hour)}`, skyOf(p), dateOf(p.at)].filter(Boolean).join(' · ')}`);
     const bits = [p.who.length ? `照片里有${p.who.slice(0, 4).map((w) => w.name).join('、')}${p.who.length > 4 ? `等 ${p.who.length} 位` : ''}` : '', p.filter !== 'none' ? `滤镜：${filterOf(p.filter).name}` : ''].filter(Boolean);
     if (bits.length) this.put('p', 'pv-who', bits.join('　'));
     this.pen('写一句', '想记住什么？', p.note ?? '', (v) => { this.words = v; void this.album.write(p.id, v.trim()).catch(() => {}); });

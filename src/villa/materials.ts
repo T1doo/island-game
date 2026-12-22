@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { G } from '../render/globals';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -155,7 +156,7 @@ export class MaterialLibrary {
     const lm = mode === 'lm';
     m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}) };
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, light.uniforms);
+      Object.assign(sh.uniforms, light.uniforms, { uRain: G.uRain });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\n${lm ? 'vLmUv = uv1;' : /* glsl */ `{
@@ -169,10 +170,18 @@ export class MaterialLibrary {
           vVillaPos = ( uVillaInv * modelMatrix * vwp ).xyz;
         }`}`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+        .replace('#include <common>', `#include <common>\n${FRAG_PARS}\nuniform vec4 uRain;`)
         .replace('#include <roughnessmap_fragment>', /* glsl */ `float roughnessFactor = roughness;
           #if defined( USE_NORMALMAP ) && defined( VILLA_PACKED )
             roughnessFactor *= texture2D( normalMap, vNormalMapUv ).b;
+          #endif
+          #if defined( VILLA_LM ) && ! defined( VILLA_GLASS )
+            if ( uRain.y > 0.0 ) {      // terraces and roofs get wet: whatever the baked light says sees most of the sky
+              float vOut = texture2D( tVillaSky, vLmUv ).g;
+              float vWet = uRain.y * smoothstep( 0.42, 0.8, vOut * vOut );
+              diffuseColor.rgb *= 1.0 - 0.32 * vWet;
+              roughnessFactor = mix( roughnessFactor, 0.16, vWet * 0.75 );
+            }
           #endif`)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );\n\tmapN.xy *= normalScale;'))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= uLampOn * mix( 0.42, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );')
