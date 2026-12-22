@@ -46,6 +46,8 @@ export class Boats implements Toy {
   }
 
   get busy(): boolean { return !!this.on; }
+  /** the boat being rowed */
+  get ridden(): THREE.Object3D | null { return this.on?.mesh ?? null; }
   /** For tests: the boats and the one being rowed. */
   get list(): readonly Boat[] { return this.boats; }
 

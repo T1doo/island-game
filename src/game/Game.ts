@@ -34,6 +34,7 @@ import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
+import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
@@ -190,9 +191,11 @@ export class Game {
       };
     }
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     this.world = new World(assets);
+    clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
     G.uHeightTex.value = this.world.heightTex;
     G.uSplatTex.value = this.world.splatTex;
@@ -302,11 +305,12 @@ export class Game {
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
-    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances, this.cave.field);
     for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
+    this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
     this.interact.overlays.push((offer, hint) => {
       if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
@@ -321,6 +325,8 @@ export class Game {
       reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
       sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
+      along: (id) => (id === 'parrot' ? this.inventory.isWorn('parrot') : this.fauna.along(id)),
+      setAlong: (id, on) => { if (id === 'parrot') this.inventory.wear('parrot', on); else this.fauna.setAlong(id, on); },
     });
     {
       // the same tools on a phone: each button presses the key the keyboard uses
@@ -336,7 +342,7 @@ export class Game {
     }
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
-    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
@@ -558,6 +564,12 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+      carrier: () => {
+        const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
+        if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
+        return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
+      },
+      climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
     this.interact.providers.push((pl) => this.fauna.offer(pl));
