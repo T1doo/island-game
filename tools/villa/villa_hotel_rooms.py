@@ -388,8 +388,8 @@ def terrace(R, v):
     P('pool_ladder', -2.2, 0, 12.6, 0, o=1)
     P('daybed', -15.6, 0, 17.4, 90, o=1)
     P('towel_roll_basket', -14.2, 0, 21.0, o=1)
-    for x in (-10.2, -5.6):
-        P('sun_lounger_plain', x, 0, 10.6, 0, o=1)
+    for x in (-11.4, -5.6):                                                # a metre from the rim: swimmers climb out there
+        P('sun_lounger_plain', x, 0, 9.95, 0, o=1)
     P('plant_paradise', -17.9, 0, 10.2, o=1)
     # cabanas and tables on the deck
     y = 0.02
