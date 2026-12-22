@@ -1,3 +1,4 @@
+import type { OfferNow } from '../game/Interact';
 import * as THREE from 'three';
 import type { World } from '../world/World';
 import type { Dive } from './Dive';
@@ -218,7 +219,7 @@ export class Ruins {
   /** all four stones are lit */
   get open(): boolean { return this.lit === 15; }
 
-  offer(p: THREE.Vector3, time: number, offer: (text: string, fn: () => void) => void): void {
+  offer(p: THREE.Vector3, time: number, offer: OfferNow): void {
     const C = SEA_SITES.ruins;
     if (Math.hypot(p.x - C.x, p.z - C.z) > 18) return;
     this.stones.forEach((s, k) => {
@@ -230,11 +231,11 @@ export class Ruins {
         this.dive.puff(s.x, s.y + 2.4, s.z, 10);
         this.dive.onNotice(n < 4 ? `${NAMES[k]}符文亮了 · ${n} / 4` : '四块符文都亮了 · 石莲花正在打开');
         if (n === 4) { this.dive.onSound('whoosh', 0.8, 0.45); this.fauna.lure = { x: C.x, y: this.y0 + 4.2, z: C.z, from: time, until: time + 45, reach: 40, ring: 3.6 }; }
-      });
+      }, { x: s.x, y: Math.max(s.y + 0.6, Math.min(s.y + 2.6, p.y + 1)), z: s.z });
     });
     if (this.bloom > 0.95 && !this.dive.save.found.includes('seaPearl') && Math.hypot(p.x - C.x, p.z - C.z) < 3 && p.y < this.y0 + 6) offer('取下海神之珠', () => {
       this.dive.save.found.push('seaPearl'); this.dive.persist(); this.dive.puff(C.x, this.y0 + 2.6, C.z, 16); this.onPearl();
-    });
+    }, { x: C.x, y: this.y0 + 2.6, z: C.z });
   }
 
   /** Close the flower again (the treasure hunt starts over). */

@@ -224,10 +224,20 @@ export class Route {
       type: 'ladder', x: foot.x, z: foot.z, girth: 0.05, fruit: 0, regrowAt: 0, foot, head,
       baseY: foot.y, top: rise - 0.25, fixed: side ?? Math.atan2(foot.z - head.z, foot.x - head.x), speed: 2.3,
       exit: { x: exit.x, y: exit.y, z: exit.z },
-      trunkAt: (hh, out) => { out.copy(foot).lerp(head, THREE.MathUtils.clamp(hh / rise, 0, 1)); return 0.02; },
+      trunkAt: (hh, out) => { out.copy(foot).lerp(head, THREE.MathUtils.clamp(hh / rise, 0, 1 + 1.2 / rise)); return 0.02; },
     };
+    this.setRungs(l, 0.05, 0.3, 0.88, 1);
     this.ladders.push(l);
     return l;
+  }
+
+  /**
+   * Say where the rungs of a ladder are drawn, so that hands and feet find them: metres along it from the foot to the first
+   * one, from each to the next, and how far they and the rails go on above the head (`rail` null: there are none to hold).
+   */
+  setRungs(l: Ladder, first: number, step: number, proud: number, rail: number | null, wide = 0.27): void {
+    const rise = l.head.y - l.foot.y, len = l.head.distanceTo(l.foot), k = rise / len;
+    l.rungs = { first: first * k, step: step * k, last: (first + Math.floor((len + proud - first) / step + 1e-6) * step) * k, wide, rail: rail === null ? undefined : rise + rail * k };
   }
 
   /** Leave the hand rail out within `r` metres of (x, z), where something joins the trail. Call before `build`. */
@@ -387,13 +397,6 @@ export class Route {
 
     this.buildBridge(assets, dressing, woodMat, woodDepth);
 
-    // the arch at the start of the trail (the gate where the mountain path proper begins is TrailSide's)
-    const s0 = S[5], yaw0 = Math.atan2(s0.dx, s0.dz);
-    dressing.place('welcomeArch', s0.x, s0.z, yaw0, { far: 320 });
-    for (const sg of [-1, 1]) world.addCollider(s0.x - s0.dz * 2.1 * sg, s0.z + s0.dx * 2.1 * sg, 0.16);
-    const fwd = V(s0.dx, 0, s0.dz);
-    dressing.label('望海峰登顶步道', s0.x - fwd.x * 0.06, s0.y + 2.5, s0.z - fwd.z * 0.06, yaw0 + Math.PI, 2.4, 0.56, { color: '#f6ecd4', sub: '沿红色路标一直走 · 全程约 1 公里' });
-    dressing.label('月牙湾', s0.x + fwd.x * 0.06, s0.y + 2.5, s0.z + fwd.z * 0.06, yaw0, 2.4, 0.56, { color: '#f6ecd4' });
   }
 
   private buildBridge(assets: GameAssets, dressing: Dressing, woodMat: THREE.Material, woodDepth: THREE.Material): void {
