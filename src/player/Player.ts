@@ -390,7 +390,7 @@ export class Player {
       const prevX = p.x, prevZ = p.z;
       p.addScaledVector(this.vel, dt);
       this.bump(this.vel.y * dt);
-      if (p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
+      if (w.mayTouch(p)) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
       if (p.y > 460) { p.y = 460; this.vel.y = Math.min(0, this.vel.y); }
@@ -553,7 +553,7 @@ export class Player {
       const climbing = this.state === 'wall';
       let rockTop = -Infinity;
       // trunks have no top as far as collision goes: ignore them high in the air
-      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) rockTop = this.glide(dt, climbing);
+      if (this.state !== 'air' || w.mayTouch(p)) rockTop = this.glide(dt, climbing);
       else { p.x += this.vel.x * dt; p.z += this.vel.z * dt; }
       this.held = false;
       if (climbing) {
