@@ -227,7 +227,7 @@ export class Grass {
             if (Math.hypot(Math.max(0, Math.abs(x) - h), Math.max(0, Math.abs(z) - h)) > R * 0.49 + 0.5) continue;
             const wx = cx + x, wz = cz + z;
             let lo = Infinity, hi = -Infinity;
-            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const y = world.terrainAt(wx + a * h, wz + b * h); if (y < lo) lo = y; if (y > hi) hi = y; }
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const y = world.surfaceTerrainAt(wx + a * h, wz + b * h); if (y < lo) lo = y; if (y > hi) hi = y; }
             if (hi + padY < 0.7) continue;                       // nothing grows at the water's edge or under it
             _box.min.set(wx - h - 0.6, lo - padY, wz - h - 0.6);
             _box.max.set(wx + h + 0.6, hi + padY + 0.5, wz + h + 0.6);

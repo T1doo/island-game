@@ -8,6 +8,8 @@ import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
+import { lookFrom, pass, restWhenHidden } from '../render/passes';
+import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
@@ -77,6 +79,7 @@ export class Game {
   readonly route: Route;
   readonly sites: Sites;
   readonly dressing: Dressing;
+  private readonly shadowCull: ShadowCull;
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
@@ -176,6 +179,7 @@ export class Game {
       // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
       const sm = this.renderer.shadowMap, draw = sm.render;
       sm.render = (lights, scene, camera) => {
+        this.shadowCull.begin(camera, this.shadowEvery > 1);
         this.vegetation.casters.visible = true;
         this.npcs.shadow(true);
         draw.call(sm, lights, scene, camera);
@@ -195,6 +199,7 @@ export class Game {
     G.uHeightN.value = this.world.n;
 
     this.sky = new Sky(this.scene, assets.tex.noise);
+    this.shadowCull = new ShadowCull(this.sky.sun);
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
@@ -232,6 +237,9 @@ export class Game {
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
+    // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
+    for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
+    restWhenHidden(this.cave.group);
 
     this.player = new Player(this.world);
     this.sea = new Sea(this.world, assets, this.player);
@@ -830,7 +838,11 @@ export class Game {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
-    if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) this.post.render(dt);
+    lookFrom(this.camera);
+    if (this.renderEnabled && !this.touch.upright && (!this.atlas.covers || this.frame % 20 === 0)) {
+      pass.drawing = true;
+      try { this.post.render(dt); } finally { pass.drawing = false; }
+    }
 
     if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }

@@ -54,7 +54,7 @@ export class Terrain {
     const m = CHUNK / stride + 1;               // verts per side
     const skirt = 4 * (m - 1);
     const pos = new Float32Array((m * m + skirt * 2) * 3);
-    const nor = new Float32Array((m * m + skirt * 2) * 3);
+    const nor = new Int16Array((m * m + skirt * 2) * 4);            // (four 16-bit numbers: a third less memory than floats)
     const hAt = (i: number, j: number) => H[Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))];
     let p = 0;
     const put = (gi: number, gj: number, drop: number) => {
@@ -62,7 +62,8 @@ export class Terrain {
       pos[p] = -w.half + gi * w.cell; pos[p + 1] = h - drop; pos[p + 2] = -w.half + gj * w.cell;
       const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1), ny = 2 * w.cell;
       const l = Math.hypot(nx, ny, nz);
-      nor[p] = nx / l; nor[p + 1] = ny / l; nor[p + 2] = nz / l;
+      const k = p / 3 * 4, s = 32767 / l;
+      nor[k] = nx * s; nor[k + 1] = ny * s; nor[k + 2] = nz * s;
       p += 3;
     };
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) put(cx * CHUNK + i * stride, cz * CHUNK + j * stride, 0);
@@ -95,7 +96,7 @@ export class Terrain {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
     g.setIndex(index);
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;

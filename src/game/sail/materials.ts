@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PropPart } from '../../core/Assets';
 import { G } from '../../render/globals';
+import { joinShadows } from '../../render/joinShadows';
 
 /**
  * Materials for the ship, the sailing dinghies, the jetty and the buoys (public/models/sail.glb). The part's kind picks
@@ -212,6 +213,7 @@ export function buildModel(props: Map<string, PropPart[]>, mats: SailMaterials, 
     mesh.receiveShadow = !SHADOWLESS.has(p.kind);
     g.add(mesh);
   }
+  joinShadows(g);
   return g;
 }
 
@@ -251,5 +253,6 @@ export function joinModels(props: Map<string, PropPart[]>, mats: SailMaterials, 
     mesh.castShadow = cast && (kind === 'rope' || !FINE.has(kind)); mesh.receiveShadow = !SHADOWLESS.has(kind);
     g.add(mesh);
   }
+  joinShadows(g);
   return g;
 }

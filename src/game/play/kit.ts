@@ -3,6 +3,7 @@ import type { AudioSystem } from '../../audio';
 import type { GameAssets, PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
+import { joinShadows } from '../../render/joinShadows';
 import { dressMaterial, type DressMaterial } from '../../world/dressMaterials';
 import type { World } from '../../world/World';
 import type { Offer } from '../Interact';
@@ -81,12 +82,13 @@ export class Models {
       const im = new THREE.InstancedMesh(part.lods[0], dm.mat, 1);
       im.setMatrixAt(0, one); im.setColorAt(0, dm.tinted || all ? color : white);
       im.castShadow = dm.shadow; im.receiveShadow = true;
-      im.userData.tinted = dm.tinted;
+      im.userData.tinted = dm.tinted; im.userData.rigid = !part.src && /^(solid|paint|tri|rock)/.test(part.key);
       if (dm.depth) im.customDepthMaterial = dm.depth;
       // (culled like any other mesh: its one instance sits at the model's origin and the group carries the movement,
       // so the model's own bounds are right wherever it goes; left unculled, every toy on the island was drawn every frame)
       g.add(im);
     }
+    joinShadows(g);
     return g;
   }
 
