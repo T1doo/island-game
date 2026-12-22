@@ -186,7 +186,10 @@ export class Npc {
     const d = this.day;
     let k = d.length - 1;
     for (let i = 0; i < d.length; i++) if (hour >= d[i].h) k = i;
-    return hour < d[0].h ? d.length - 1 : k;
+    if (hour < d[0].h) k = d.length - 1;
+    // a place in a building that is not loaded yet: they stay at the stop before it until it is
+    for (let i = 0; i < d.length; i++) { const j = (k - i + d.length) % d.length, at = d[j].at; if (typeof at !== 'string' || this.spots.has(at)) return j; }
+    return k;
   }
 
   /** Is that stop where they already are, only with something else to do? */
