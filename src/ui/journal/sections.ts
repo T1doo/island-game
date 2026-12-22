@@ -2,7 +2,7 @@ import type { Game } from '../../game/Game';
 import { FINDS } from '../../game/beach/Sand';
 import { ITEMS } from '../../game/items/defs';
 import { CAST } from '../../game/npc/cast';
-import { FISH } from '../../game/play/Fishing';
+import { FISH } from '../../game/play/fishes';
 import { KINDS as ANIMALS, PARROTS } from '../../fauna/table';
 import { collectSites, KINDS } from '../atlas/sites';
 import type { Journal, Mark, Stamp } from './Journal';

@@ -17,7 +17,7 @@ import { Kind } from '/src/fauna/Kind.ts';
 import { KINDS } from '/src/fauna/table.ts';
 import { makeMover, DOUBLE_SIDED } from '/src/fauna/species.ts';
 import { FINDS } from '/src/game/beach/Sand.ts';
-import { FISH } from '/src/game/play/Fishing.ts';
+import { FISH } from '/src/game/play/fishes.ts';
 import * as held from '/src/game/held/index.ts';
 import { makeCoinPile } from '/src/game/items/models.ts';
 import { makePropMaterial } from '/src/render/materials.ts';
@@ -60,7 +60,7 @@ const tl = new THREE.TextureLoader(), tex = {}, props = new Map();
 const load = async (n, f, srgb) => { const t = await tl.loadAsync('/textures/' + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[n] = t; };
 await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'bark_palm', 'bark_jungle', 'wood', 'plaster'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
 for (const n of ['play', 'npc', 'shore', 'items']) registerParts(props, await loader.loadAsync(`/models/${n}.glb`), n === 'items', true);
-await held.loadHeld(loader, ['/models/held.glb', '/models/pals.glb', '/models/finds.glb']);
+await held.loadHeld(loader, ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb']);
 const models = new Models({ props, tex });
 
 // residents: head and shoulders, turned a little, a smile

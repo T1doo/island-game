@@ -98,7 +98,7 @@ export class Hud {
   }
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
-  update(dt: number, s: { clock: string; hour: number; weather: string; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
+  update(dt: number, s: { clock: string; hour: number; weather: string; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number; raw: number; cooked: number } }): void {
     // (the page is only touched when something changes: writing the same text again still costs a layout)
     const clock = s.clock + (s.fast ? ' ⏩' : '');
     if (clock !== this.clockText) { this.clockText = clock; this.clockEl.textContent = clock; }
@@ -124,7 +124,7 @@ export class Hud {
       if (s.prompt) { document.getElementById('hud-prompt-key')!.textContent = s.prompt.key; document.getElementById('hud-prompt-text')!.textContent = pt; }
       this.promptEl.classList.toggle('show', !!pt);
     }
-    const bag = (s.bag.coconut ? `<span class="key small">1</span>椰子 × ${s.bag.coconut}` : '') + (s.bag.coconut && s.bag.banana ? '　' : '') + (s.bag.banana ? `<span class="key small">2</span>香蕉 × ${s.bag.banana}` : '');
+    const b = s.bag, bag = [b.coconut && `<span class="key small">1</span>椰子 × ${b.coconut}`, b.banana && `<span class="key small">2</span>香蕉 × ${b.banana}`, b.cooked && `<span class="key small">5</span>烤鱼 × ${b.cooked}`, b.raw && `鱼 × ${b.raw}`].filter(Boolean).join('　');
     if (bag !== this.bagText) { this.bagText = bag; this.bagEl.innerHTML = bag; this.bagEl.classList.toggle('show', !!bag); }
     if (this.noticeTimer > 0) { this.noticeTimer -= dt; if (this.noticeTimer <= 0) this.noticeEl.classList.remove('show'); }
 

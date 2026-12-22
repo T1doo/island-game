@@ -4,7 +4,8 @@ export type ItemId =
   | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
   | 'keepWatch' | 'keepSpyglass' | 'keepLog' | 'keepBell' | 'keepWhistle' | 'keepLadle' | 'keepBottle' | 'keepCrystal' | 'keepLantern'
   | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower'
-  | 'hatExplorer' | 'featherBand' | 'goggles' | 'toothNecklace' | 'fins';
+  | 'hatExplorer' | 'featherBand' | 'goggles' | 'toothNecklace' | 'fins'
+  | 'hatDouli' | 'scarfIndigo' | 'glassesRound' | 'pinCamellia';
 
 /** Where a decoration is worn. One decoration per place. */
 export type WearSlot = 'head' | 'face' | 'ear' | 'neck' | 'shoulder';
@@ -72,8 +73,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     howTouch: '点右上角的小地图放大，红色的叉就是还没打开的宝箱。',
   },
   coin: {
-    id: 'coin', name: '金币', kind: 'coin',
-    blurb: '沉甸甸的旧金币，不知道是谁留在岛上的。',
+    id: 'coin', name: '老钱币', kind: 'coin',
+    blurb: '从沉船里散出来的旧金币。岛上没人收钱，不过货郎船的罗伯爱收集它。',
   },
   relicCompass: {
     id: 'relicCompass', name: '青铜罗盘', kind: 'relic',
@@ -162,6 +163,23 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     id: 'flower', name: '扶桑花', kind: 'wear', wear: 'ear',
     blurb: '一朵火红的扶桑花，别在耳边，整个人都有了海岛的味道。',
   },
+  // ---- from the merchant's boat (src/game/trade)
+  hatDouli: {
+    id: 'hatDouli', name: '竹编斗笠', kind: 'wear', wear: 'head', closed: true,
+    blurb: '细竹篾编的斗笠，刷过三遍桐油，太阳下能看见一圈一圈的光。罗伯说，戴上它就算半个跑船人。',
+  },
+  scarfIndigo: {
+    id: 'scarfIndigo', name: '蓝印花布巾', kind: 'wear', wear: 'neck',
+    blurb: '蓝靛染的花布，白花是用糯米浆一点一点印出来的。系在脖子上，擦汗、挡风都行。',
+  },
+  glassesRound: {
+    id: 'glassesRound', name: '小圆墨镜', kind: 'wear', wear: 'face',
+    blurb: '细银框的小圆墨镜，像老电影里的账房先生。戴上它，说什么都像很有道理。',
+  },
+  pinCamellia: {
+    id: 'pinCamellia', name: '山茶花簪', kind: 'wear', wear: 'ear',
+    blurb: '绒线绕成的一朵红山茶，配两片墨绿的叶子。海风再大，它也不谢。',
+  },
 };
 
 /** Order of the hotbar slots. */
@@ -171,7 +189,9 @@ export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'rel
 /** Keepsakes from the chests on land, in the order of their shelf. */
 export const KEEPSAKES: ItemId[] = ['keepWatch', 'keepSpyglass', 'keepLog', 'keepBell', 'keepWhistle', 'keepLadle', 'keepBottle', 'keepCrystal', 'keepLantern'];
 /** Decorations from the chests, in the order of their shelf. The parrot is not one of them: it is there from the start, with the other companions. */
-export const WEARABLES: ItemId[] = ['hatPirate', 'hatExplorer', 'crown', 'featherBand', 'shades', 'goggles', 'eyepatch', 'flower', 'lei', 'necklace', 'toothNecklace'];
+export const WEARABLES: ItemId[] = ['hatPirate', 'hatExplorer', 'crown', 'featherBand', 'shades', 'goggles', 'eyepatch', 'flower', 'lei', 'necklace', 'toothNecklace', 'hatDouli', 'scarfIndigo', 'glassesRound', 'pinCamellia'];
+/** Not in any chest: the merchant's boat has them. */
+export const TRADED: ItemId[] = ['hatDouli', 'scarfIndigo', 'glassesRound', 'pinCamellia'];
 
 /** The picture of an item: a render of its own model (tools/held/build.py icons), or a drawing where there is none. */
 export const icon = (id: ItemId, size = 48): string => ITEMS[id].icon

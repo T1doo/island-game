@@ -12,6 +12,8 @@ export interface KindInfo {
   shy: number; calm: number;
   /** comes for bananas and coconuts */
   greedy?: boolean;
+  /** eats fish and nothing else */
+  fish?: boolean;
   /** likes company: the first dog and the first cat are the player's own (Pals.ts) */
   loyal?: boolean;
   /** can be stroked: what the prompt says */
@@ -33,7 +35,7 @@ export interface KindInfo {
 
 export const KINDS: Record<string, KindInfo> = {
   dog: { name: '小柴', cap: 2, walk: 1.1, run: 6.2, r: 0.28, view: 90, shy: 0, calm: 0, loyal: true, greedy: true, pet: '摸摸小柴', day: { stand: 3, walk: 3, eat: 1, sit: 4, lie: 2 }, voice: ['dog', 0.5, 26], size: [1, 1], coats: [0xffffff] },
-  cat: { name: '小猫', cap: 6, walk: 0.7, run: 4.5, r: 0.16, view: 60, shy: 3.5, calm: 0, loyal: true, pet: '摸摸小猫', night: 'awake', day: { stand: 2, walk: 3, eat: 0, sit: 5, lie: 3 }, voice: ['cat', 0.35, 30], size: [0.92, 1.06], coats: [0xffffff, 0x9a9a9e, 0xf0d2a8] },
+  cat: { name: '小猫', cap: 6, walk: 0.7, run: 4.5, r: 0.16, view: 60, shy: 3.5, calm: 0, loyal: true, greedy: true, fish: true, pet: '摸摸小猫', night: 'awake', day: { stand: 2, walk: 3, eat: 0, sit: 5, lie: 3 }, voice: ['cat', 0.35, 30], size: [0.92, 1.06], coats: [0xffffff, 0x9a9a9e, 0xf0d2a8] },
   goat: { name: '山羊', cap: 14, walk: 0.9, run: 5.5, r: 0.36, view: 150, shy: 6, calm: 1.3, greedy: true, pet: '摸摸山羊', day: { stand: 3, walk: 3, eat: 6, lie: 1 }, voice: ['goat', 0.5, 16], size: [0.72, 1.05], coats: [0xffffff, 0xd8cfc4, 0x9c8a7c, 0xfff0dc] },
   pig: { name: '小猪', cap: 5, walk: 0.7, run: 3.8, r: 0.36, view: 110, shy: 3, calm: 0.9, greedy: true, pet: '挠挠猪背', day: { stand: 2, walk: 3, eat: 5, lie: 3 }, voice: ['pig', 0.5, 13], size: [0.85, 1.0], coats: [0xffffff, 0xf2d6c8] },
   piglet: { name: '猪宝宝', cap: 12, walk: 0.6, run: 2.8, r: 0.12, view: 55, shy: 3.5, calm: 0.7, greedy: true, pet: '摸摸猪宝宝', day: { stand: 2, walk: 5, eat: 4, lie: 1 }, voice: ['piglet', 0.4, 12], size: [0.95, 1.2], coats: [0xffffff, 0xf6dfd2] },
