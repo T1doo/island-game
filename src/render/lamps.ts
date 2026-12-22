@@ -65,7 +65,7 @@ vec3 lampLight(vec3 p, vec3 n) {
     if (w <= 0.0) continue;
     // soft: light also comes round a little from the sides, as it does from a frosted lantern
     float facing = clamp((dot(n, to) / max(d, 0.001) + 0.3) / 1.3, 0.0, 1.0);
-    sum += texelFetch(uLampData, at + ivec2(0, 1), 0).rgb * (w * w * facing * 34.0 / (4.0 + d * d));
+    sum += texelFetch(uLampData, at + ivec2(0, 1), 0).rgb * (w * w * facing * 40.0 / (10.0 + d * d));
   }
   return sum;
 }
