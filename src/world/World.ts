@@ -323,6 +323,12 @@ export class World {
     return false;
   }
 
+  /** The building whose floor carries the feet here (see Dressing for the names), or null. */
+  hullUnder(x: number, z: number, feetY: number): string | null {
+    for (const s of this.hulls) if (Math.hypot(s.x - x, s.z - z) < s.hull.radius * s.scale + 0.1 && hullFloor(s, x, z, feetY + 0.12) > feetY - 0.25) return s.name;
+    return null;
+  }
+
   /** The lowest thing over the head of a body whose feet are at `feetY`: the underside of a floor, beam, roof or slab. Infinity in the open. */
   ceilingAt(x: number, z: number, radius: number, feetY: number): number {
     const from = feetY + 1.2;
