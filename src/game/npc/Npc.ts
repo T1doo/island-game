@@ -8,7 +8,7 @@ import type { Nav, Route } from './Nav';
 import { ACTS, type Act, type ActId, type Person } from './people';
 import type { Spot } from './Spots';
 import { TRAY } from '../../player/character/npcPoses';
-import { THINGS, thingsOf, Wardrobe, type ThingId } from './wear';
+import { shownOf, THINGS, thingsOf, Wardrobe, type ThingId } from './wear';
 
 /** What an islander is told about the world every frame. */
 export interface NpcFrame {
@@ -25,17 +25,6 @@ export interface NpcFrame {
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const LAMP = new THREE.Color();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-
-/** Children are not small grown-ups: a bigger head, narrow shoulders, slighter arms and chest. */
-export function shape(who: Character, { head, slight }: Person): void {
-  const bone = (n: string) => who.bone(n)!;
-  if (slight) {
-    bone('spine_02').scale.set(slight, 1, slight);
-    for (const s of ['_l', '_r']) bone('clavicle' + s).scale.setScalar(slight * 0.97);
-    bone('neck_01').scale.set(1 / slight, 1, 1 / slight);
-  }
-  if (head) bone('Head').scale.setScalar(head);
-}
 
 /** Clips that belong to a conversation and are played at most once in a row. */
 export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
@@ -105,7 +94,6 @@ export class Npc {
       model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { this.skins.push(o); o.castShadow = false; } });
       this.far = farModel(model);
       model.add(this.far);
-      shape(this.character, def);
       this.apron = model.getObjectByName('Over_Apron') ?? null;
       if (!this.apron?.visible) this.apron = null;
       if (def.post) this.wire();
@@ -415,8 +403,8 @@ export class Npc {
   private hold(ids: readonly ThingId[]): void {
     if (ids === this.held) return;
     this.held = ids;
-    const worn = this.def.wear ?? [];
-    for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, ids.includes(id) || worn.some((w) => w.id === id));
+    const shown = shownOf(this.def, ids);
+    for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, shown.includes(id));
   }
 
   /** Play a gesture of the conversation (see GESTURES), if the hands are free. */

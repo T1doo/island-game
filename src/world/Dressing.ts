@@ -39,6 +39,7 @@ const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
+  'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
@@ -114,6 +115,9 @@ export class Dressing {
     this.group.add(holder);
     this.batches.push({ meshes: [holder], center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
   }
+
+  /** Collision for timber drawn in world coordinates: triangles from Batch.solids. */
+  solid(name: string, tris: number[]): void { this.world.addTimber(name, tris); }
 
   /** Add something built elsewhere (a run of stairs) so that it is hidden with distance like the rest. */
   adopt(obj: THREE.Object3D, center: THREE.Vector3, radius: number, far: number): void {
