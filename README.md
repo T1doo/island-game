@@ -135,10 +135,11 @@
 山体里的洞穴，七个洞口：半山腰的大洞口、北面海滩的潮音洞、东坡、松林、山涧、峰顶的天井，还有一个藏着没在地图上标。洞里有路牌、火把和四架梯子，进洞后有一只萤火虫跟着照路。
 
 - 路线、房间、水面、水晶和路牌都写在 `src/cave/plan.ts`；洞的形状是一个距离场（`field.ts`），烘焙和游戏里的碰撞、镜头用的是同一份。
-- 改了路线、形状或灯光后要重新烘焙，约 15 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
+- 改了路线、形状或灯光后要重新烘焙，约 35 秒，结果写进 `public/data/cave.dat`。需要一个装了 `meshoptimizer` 的目录：
   `ASSET_TOOLS=<目录> node --experimental-strip-types tools/cave/bake.mjs`
 - 烘焙后检查通道坡度、净高、洞口有没有破面：`node --experimental-strip-types tools/cave/check.mjs`
 - 手机端检查（先开 `npm run dev`）：`node tools/cave/touch.mjs`
+- 钟乳石、石柱、石幔、流石、水池、碎石、树根：每条洞道的特色和密度写在 `plan.ts` 的 `dress`，模型在 `forms.ts`，编号和哪些会挡人在 `formtable.ts`，摆放由烘焙决定（会避开走道、梯子、火把、路牌和 `clear` 里的宝箱位置；挡路会报警）。洞道两侧的壁龛是 `bays`，岩画在 `murals.ts`。往洞里放新东西时，把位置加进 `clear` 再烘焙一次。
 - 洞里的灯全部是烘焙好的，不用实时光源；会动的东西（瀑布、滴水、火星、微尘）在 `src/cave/fx.ts`，都在着色器里算。
 
 ## 岛上的居民
