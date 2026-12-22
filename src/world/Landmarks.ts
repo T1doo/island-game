@@ -117,9 +117,12 @@ export class Landmarks {
 
   /** A lamp post whose lantern hangs towards `yaw`. */
   private lamp(x: number, z: number, yaw: number, r = 7.5): void {
-    const w = this.world;
-    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320 }, 0.8);
-    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: w.terrainAt(x, z) + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
+    const w = this.world, g = w.terrainAt(x, z);
+    let y = g;                                          // on a slope the stone foot goes down to the low side
+    for (let a = 0; a < 8; a++) y = Math.min(y, w.terrainAt(x + Math.cos(a * Math.PI / 4) * 0.24, z + Math.sin(a * Math.PI / 4) * 0.24));
+    y = Math.max(y, g - 0.24);
+    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y }, 0.8);
+    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: y + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
   }
 
   /** A string of lamps between two posts, 9 m along its own X. */
@@ -619,6 +622,11 @@ export class Landmarks {
   // ------------------------------------------------------------------ lamp posts along the summit trail and the paths
   private trailLamps(lanterns: { x: number; z: number }[]): void {
     const w = this.world, S = this.route.plan.stations;
+    const onPath = (x: number, z: number) => w.meta.paths.some((p) => p.pts.some((q, i) => {
+      if (!i) return false;
+      const [ax, , az] = p.pts[i - 1], dx = q[0] - ax, dz = q[2] - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(ax + dx * t - x, az + dz * t - z) < 1.5;
+    }));
     const taken = (x: number, z: number, r: number) => lanterns.some((l) => Math.hypot(l.x - x, l.z - z) < r) || this.items.some((i) => Math.hypot(i.x - x, i.z - z) < (i.asset === 'lampPost' ? r : 1.6));
     // the way to the summit: one every 26 m or so on alternate sides, and one at the foot and head of every ladder and bridge
     let last = -100, side = 1;
@@ -647,7 +655,7 @@ export class Landmarks {
           next += 44;
           for (const k of [sd, -sd]) {
             const x = px - dz / len * 2 * k, z = pz + dx / len * 2 * k, g = w.terrainAt(x, z);
-            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || this.offTrail(x, z) < 12) continue;
+            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || onPath(x, z) || this.offTrail(x, z) < 12) continue;
             this.lamp(x, z, Math.atan2(px - x, pz - z));
             sd = -k;
             break;
