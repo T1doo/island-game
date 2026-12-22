@@ -88,7 +88,7 @@ outgoingLight += gGlow;
  * What is under a roof stays dry, unless `open` says that it always stands outside.
  */
 export function wetProp(fs: string, kind: string, foliage: boolean, open: boolean): string {
-  const drinks = { bark: 0.4, rock: 0.42, 'tex-rock': 0.42, 'tri-thatch': 0.42, 'tri-wood': 0.44, 'tri-planks': 0.44, 'tri-bamboo': 0.3, 'tri-plaster': 0.24, solid: 0.24, 'tex-solid': 0.28 }[kind] ?? 0.12;
+  const drinks = { bark: 0.4, rock: 0.42, 'tex-rock': 0.42, 'tri-thatch': 0.42, 'tri-wood': 0.44, 'tri-planks': 0.44, 'tri-bamboo': 0.3, 'tri-plaster': 0.24, 'tri-gravel': 0.4, solid: 0.24, 'tex-solid': 0.28 }[kind] ?? 0.12;
   return fs.replace('varying vec3 vWPos2;', `varying vec3 vWPos2; uniform vec4 uRain; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith;\n${WET_GLSL}\nfloat gDamp = 0.0;`)
     .replace('#include <lights_physical_fragment>', /* glsl */ `
       if (uRain.y > 0.0) {

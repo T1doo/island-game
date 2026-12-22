@@ -66,6 +66,8 @@ export class Npc {
   speaking = false;
   /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
+  /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
+  carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
   /** the right hand is at something: a piece on a board (boards.ts) */
   grasp: { at: THREE.Vector3; stick: THREE.Vector3; knuckles: THREE.Vector3; bend: THREE.Vector3; weight: number } | null = null;
   /** somebody to look at, besides the player */
@@ -417,6 +419,13 @@ export class Npc {
   // ---------------------------------------------------------------- every frame
   /** Move through the day. Cheap; runs for everybody. */
   think(dt: number, f: NpcFrame): void {
+    if (this.carried && this.stop >= 0) {
+      const c = this.carried;
+      if (!this.talking) this.yaw += wrapped(c.yaw - this.spot.yaw);
+      this.pos.copy(c.pos); this.approach.copy(c.pos); this.spot.yaw = c.yaw; this.spot.x = c.pos.x; this.spot.y = c.pos.y; this.spot.z = c.pos.z;
+      if (this.cue && !this.talking) this.yaw = c.yaw;
+      if (this.detail > 0) this.character.root.position.copy(c.pos);
+    }
     this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
     if (this.stop < 0) {
       const at = this.day[this.stopAt(f.hour)].at;
@@ -689,6 +698,7 @@ export class Npc {
     } else ch.slopeFwd = ch.slopeSide = 0;
     ch.update(step, anim, speed, 0);
     if (this.round && held.length && anim !== 'n_serve') this.balance();
+    if (this.carried?.hands && this.detail === 2) this.carried.hands(ch);
     if (this.detail === 2) {
       this.glance(step, f);
       if (this.grasp && seated) this.take(this.grasp);
@@ -751,5 +761,6 @@ export class Npc {
     this.yaw = turnTo(this.yaw, counter ? this.spot.yaw + off : yaw, 1 - Math.exp(-dt * 5));
   }
 }
+const wrapped = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const EMPTY: readonly ThingId[] = ['tray'], FULL: readonly ThingId[] = ['trayFull'];
 const NONE: readonly ThingId[] = [], STANDING = ['n_talkA', 'n_talkB'];

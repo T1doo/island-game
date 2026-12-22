@@ -38,7 +38,7 @@ const START: Record<string, { line: P2[]; deep: number }> = {
   pool: { line: [[-29.85, -14.5], [-27.4, -13.9], [-24.6, -15.2], [-21, -17]], deep: 17 },
 };
 /** Where a path that is built elsewhere leaves one of these: the edging stays open round (x, z), `r` metres to each side. */
-export const BRANCHES: { x: number; z: number; r: number }[] = [];
+export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }];      // to the station at 长浪滩
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
 /**
@@ -182,6 +182,22 @@ export function applyWays(assets: GameAssets): void {
     }
   }
   for (const w of ways) drawIn(assets, w.stations, [], w.kind === 'wood' ? 1.15 : 1.45);
+}
+
+/** A short paved way built with the others: through `pts`, its ends at the heights `ya` and `yb` or on the ground. It also joins the paths of the map. */
+export function layWay(assets: GameAssets, id: string, pts: [number, number][], ya: number | null, yb: number | null, half: number): void {
+  const at = groundOf(assets), flat = fine(pts);
+  let dist = 0;
+  const S: Station[] = flat.map((p, i) => {
+    const a = flat[Math.max(0, i - 1)], b = flat[Math.min(flat.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    if (i) dist += Math.hypot(p[0] - flat[i - 1][0], p[1] - flat[i - 1][1]);
+    return { x: p[0], z: p[1], y: 0, ground: at(p[0], p[1]), dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, dist, kind: 0, half };
+  });
+  grade(at, S, 0, S.length - 1, ya, yb, false);
+  ways.push({ id, kind: 'stone', stations: S, joints: [], mouths: [], boards: null });
+  digBed(assets, S, 0.1);
+  drawIn(assets, S, [], 1.45);
+  assets.meta.paths.push({ ...assets.meta.paths[0], id, pts: S.map((s) => [s.x, s.y, s.z]) as (typeof assets.meta.paths)[0]['pts'] });
 }
 
 /** One even grade over the ground between two stations; the ends keep the heights they are given. From
