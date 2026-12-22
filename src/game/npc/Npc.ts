@@ -86,6 +86,8 @@ export class Npc {
   private look = new THREE.Vector2(); private lookWeight = 0;
   private undo: { bone: THREE.Object3D; q: THREE.Quaternion }[] = [];
   private far: THREE.SkinnedMesh | null = null;
+  /** taken off to sit down: the knees would come through it */
+  private apron: THREE.Object3D | null = null;
   private skins: THREE.Object3D[] = [];
   private held: readonly ThingId[] | null = null;
   readonly ready: Promise<void>;
@@ -104,6 +106,8 @@ export class Npc {
       this.far = farModel(model);
       model.add(this.far);
       shape(this.character, def);
+      this.apron = model.getObjectByName('Over_Apron') ?? null;
+      if (!this.apron?.visible) this.apron = null;
       if (def.post) this.wire();
       this.hold([]);
       this.setDetail(2);
@@ -461,6 +465,7 @@ export class Npc {
     }
     this.anim = anim;
     this.hold(held);
+    if (this.apron) this.apron.visible = !(act.sit && (this.mode === 'stay' || this.mode === 'settle'));
     ch.calm = this.talking || !!this.lookAt || held.length > 0 || this.hatted;
     if (this.detail === 2) {
       // the face: the mouth moves while they speak, a smile for company, eyes shut when asleep
