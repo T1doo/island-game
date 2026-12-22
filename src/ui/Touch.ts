@@ -54,6 +54,7 @@ const ICON = {
   smile: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   eye: '<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="currentColor"/>',
+  camera: '<path d="M4.6 7.4h3L9.2 5h5.6l1.6 2.4h3a1.8 1.8 0 0 1 1.8 1.8v8a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8v-8a1.8 1.8 0 0 1 1.8-1.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.3" fill="none" stroke="currentColor" stroke-width="2"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18.3" r="0.9" fill="currentColor"/>',
 };
 const svg = (body: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -106,7 +107,7 @@ const REWRITE: [RegExp, string][] = [
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
   [/按 R 自己弹/g, '点「自己弹」'],
-  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
+  [/按 L 点亮提灯/g, '点「提灯」照路'], [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
   // from here on single phrases: they must come after the whole sentences above, which contain them
@@ -148,6 +149,8 @@ export class TouchControls {
   private viewEl: HTMLButtonElement;
   /** The eye button: change between third and first person. */
   onView: () => void = () => {};
+  /** The camera button beside it: take a photo. */
+  onCamera: () => void = () => {};
   private buttons: Btn[] = [];
   private stick = { id: -1, cx: 0, cy: 0 };
   private looks = new Map<number, { x: number; y: number }>();
@@ -182,6 +185,11 @@ export class TouchControls {
     this.viewEl.setAttribute('aria-label', '第一人称视角');
     this.viewEl.addEventListener('click', () => { this.buzz(); this.onView(); });
     root.append(this.viewEl);
+    const cam = document.createElement('button');
+    cam.type = 'button'; cam.className = 'tc-view tc-cam'; cam.innerHTML = svg(ICON.camera);
+    cam.setAttribute('aria-label', '拍照');
+    cam.addEventListener('click', () => { this.buzz(); this.onCamera(); });
+    root.append(cam);
 
     this.rotateEl = document.createElement('div');
     this.rotateEl.id = 'rotate';
