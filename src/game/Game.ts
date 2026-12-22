@@ -337,7 +337,6 @@ export class Game {
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
       this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
-    this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
     this.ball = new BeachBall(this.world, 57.5, 207.2);

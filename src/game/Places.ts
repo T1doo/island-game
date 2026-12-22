@@ -14,17 +14,10 @@ interface Scope { x: number; y: number; z: number; yaw: number; pitch: number; t
  * where the feet go (see Player.sitOn). Beds: yaw is where the head points.
  */
 const FURNITURE: Record<string, [number, number, number, number, Anim, string][]> = {
-  hut: [
-    [1.6, -1.83, 1.05, -Math.PI / 2, 'lie', '躺到床上'],
-    [-1.85, -1.25, 1.04, Math.PI, 'chair', '坐到桌边'],
-    [-0.95, -1.95, 1.04, -Math.PI / 2, 'chair', '坐到桌边'],
-    [2.05, 1.45, 1.04, -Math.PI / 2, 'chair', '坐在门廊的长凳上'],
-  ],
   pavilion: [
     [-0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'], [0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'],
     [-2.03, 0.2, 0.74, Math.PI / 2, 'chair', '坐在长凳上'], [2.03, 0.2, 0.74, -Math.PI / 2, 'chair', '坐在长凳上'],
   ],
-  beachBar: [-1.5, -0.5, 0.5, 1.5].map((x) => [x, 1.5, 0.72, Math.PI, 'chair', '坐上吧台凳'] as [number, number, number, number, Anim, string]),
 };
 
 const BRASS = new THREE.MeshStandardMaterial({ color: 0xc09a45, metalness: 0.85, roughness: 0.32 });
@@ -32,15 +25,12 @@ const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b4230, roughness: 0.85 }
 const DARK = new THREE.MeshStandardMaterial({ color: 0x1c2330, metalness: 0.4, roughness: 0.25 });
 
 /**
- * Things to do at places: sit on the stools, benches and beds inside the buildings, have a drink at the beach bar,
+ * Things to do at places: sit on the stools, benches and beds inside the buildings,
  * look through the telescopes at the lookouts.
  */
 export class Places {
   readonly group = new THREE.Group();
-  /** A drink was asked for at the bar. */
-  onDrink: () => boolean = () => false;
   private spots: Spot[] = [];
-  private bars: { x: number; y: number; z: number }[] = [];
   private scopes: Scope[] = [];
   private using: Scope | null = null;
   private zoom = 0;
@@ -50,8 +40,7 @@ export class Places {
 
   constructor(private world: World, buildings: { name: string; x: number; y: number; z: number }[]) {
     for (const b of buildings) {
-      for (const [x, z, h, yaw, pose, text] of FURNITURE[b.name] ?? []) this.spots.push({ x: b.x + x, y: b.y + h, z: b.z + z, yaw, pose, text, r: pose === 'lie' ? 1.25 : b.name === 'beachBar' ? 0.6 : 0.8 });
-      if (b.name === 'beachBar') this.bars.push(b);
+      for (const [x, z, h, yaw, pose, text] of FURNITURE[b.name] ?? []) this.spots.push({ x: b.x + x, y: b.y + h, z: b.z + z, yaw, pose, text, r: pose === 'lie' ? 1.25 : 0.8 });
       if (b.name === 'pavilion') {         // beside the deck, on the side with the widest view
         const [yaw, sky] = this.openView(b.x, b.z, b.y + 1.8);
         this.telescope(b.x + Math.sin(yaw) * 4.3, b.z + Math.cos(yaw) * 4.3, yaw, -0.03 - Math.atan(sky), '望海亭');      // trained just over the nearest skyline
@@ -76,11 +65,6 @@ export class Places {
       if (d < s.r && d < near && Math.abs(s.y - p.y) < 1.3) { seat = s; near = d; }
     }
     if (seat) { const s = seat; return { text: s.text, act: () => { if (s.pose === 'chair') player.sitOn(s.x, s.z, s.y, s.yaw); else player.startPose(s.pose, { x: s.x, z: s.z, y: s.y, yaw: s.yaw }); this.resting = s; } }; }
-    for (const b of this.bars) {
-      // standing at the counter, between or behind the stools
-      if (Math.abs(p.x - b.x) < 2.3 && p.z - b.z > 1.0 && p.z - b.z < 3.0 && Math.abs(p.y - b.y) < 1.2)
-        return { text: '来一杯椰子汁', act: () => { player.yaw = Math.PI; this.onDrink(); } };
-    }
     for (const t of this.scopes) {
       if (Math.hypot(t.x - p.x, t.z - p.z) > 1.5 || Math.abs(t.y - p.y) > 1.5) continue;
       return {

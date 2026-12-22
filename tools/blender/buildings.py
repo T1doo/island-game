@@ -1,4 +1,4 @@
-"""Island buildings: thatched stilt hut, fisherman's shed, lookout pavilion, beach bar.
+"""Island buildings: fisherman's shed, lookout pavilion.
 
 Every building is something you can walk into: a plank deck on joists, framed walls with real door and window
 openings, a layered thatch roof on rafters, stairs with treads you climb one by one, and furniture inside.
@@ -574,74 +574,6 @@ def bunting(site, p0, p1, sag=0.25, n=9):
 
 
 # ------------------------------------------------------------------ the buildings
-def hut(name, emit):
-    """Stilt hut at the camp: a room at the back, a covered porch in front, eight steps up from the grass."""
-    s = Site(11)
-    P = s.planks
-    hx, hz, F, wh = 2.7, 2.5, 0.6, 2.15
-    zr = 0.3                                    # wall between room and porch
-    xi, zi = hx - 0.08, hz - 0.08               # wall lines
-    plate = F + wh
-    # stilts and posts
-    for x in (-xi, 0.0, xi):
-        for z in (-zi, zr, zi):
-            full = x != 0.0
-            pole(P, v3(x, -1.4, z), v3(x, plate + 0.1 if full else F - 0.12, z), 0.1, DARK, 8)
-    for z in (-zi, zi):                         # cross bracing under the floor
-        beam(P, v3(-xi, -0.05, z), v3(0, F - 0.2, z), 0.05, 0.07, DARK)
-        beam(P, v3(xi, -0.05, z), v3(0, F - 0.2, z), 0.05, 0.07, DARK)
-    deck(s, -hx - 0.08, hx + 0.08, -hz - 0.08, hz + 0.12, F)
-    # walls of the room
-    wall(s, 'x', -zi, -xi, xi, F, plate, -1, [(-0.55, 0.55, F + 0.95, F + 1.8, 'window')])
-    wall(s, 'z', -xi, -zi, zr, F, plate, -1, [(-1.65, -0.75, F + 0.95, F + 1.8, 'window')])
-    wall(s, 'z', xi, -zi, zr, F, plate, 1, [(-1.65, -0.75, F + 0.95, F + 1.8, 'window')])
-    wall(s, 'x', zr, -xi, xi, F, plate, 1, [(-0.55, 0.55, F, F + 1.95, 'door'), (1.2, 2.05, F + 0.95, F + 1.8, 'window')])
-    # wall plates and tie beams
-    for z in (-zi, zr, zi):
-        box(P, v3(0, plate + 0.07, z), (hx + 0.3, 0.07, 0.07), DARK)
-    for x in (-xi, 0.0, xi):
-        box(P, v3(x, plate + 0.07, 0), (0.07, 0.07, hz + 0.3), DARK)
-    pitch = math.radians(38)
-    for x, face in ((-xi, -1), (xi, 1)):
-        gable_end(s, x, plate + 0.14, hz, pitch, face)
-    gable_roof(s, 0, plate + 0.2 + math.tan(pitch) * hz, 0, 2 * hx + 1.3, hz + 0.8, pitch, courses=7, wall_len=2 * hx)
-    # porch
-    railing(s, (-xi, zr + 0.1), (-xi, zi), F)
-    railing(s, (xi, zr + 0.1), (xi, zi), F)
-    railing(s, (-xi, zi), (-0.85, zi), F)
-    railing(s, (0.85, zi), (xi, zi), F)
-    for x in (-0.85, 0.85):
-        pole(P, v3(x, F, zi), v3(x, F + 0.98, zi), 0.05, DARK, 6)
-    stairs(s, 0, 1.5, hz + 0.12, F, 8)
-    bench(s, 1.75, 2.35, 0.75, 2.15, F, cushion=[CORAL, MUSTARD])
-    table(s, -1.9, 1.5, F, 0.6, 0.6, h=0.5)
-    cylinder(s.solid, v3(-1.9, F + 0.5, 1.5), v3(-1.9, F + 0.66, 1.5), 0.1, 0.13, 9, CLAY)             # plant pot on the porch table
-    for k in range(7):
-        a = k * math.tau / 7
-        tipp = v3(-1.9 + math.cos(a) * 0.3, F + 0.95 + 0.08 * math.sin(k * 2.1), 1.5 + math.sin(a) * 0.3)
-        nn = norm(v3(math.cos(a), 0.6, math.sin(a)))
-        side = norm(np.cross(UP, tipp - v3(-1.9, F + 0.66, 1.5))) * 0.07
-        base = v3(-1.9, F + 0.66, 1.5)
-        mid = (base + tipp) / 2 + UP * 0.1
-        for sgn in (1, -1):
-            col = hexc('#3f8f3a')
-            i0, i1, i2, i3 = s.solid.add(base, nn * sgn, col), s.solid.add(mid + side, nn * sgn, col), s.solid.add(tipp, nn * sgn, shade(col, 1.2)), s.solid.add(mid - side, nn * sgn, col)
-            (s.solid.quad(i0, i1, i2, i3) if sgn > 0 else s.solid.quad(i3, i2, i1, i0))
-    # inside
-    bed(s, 0.7, 2.5, -2.3, -1.35, F)
-    chest(s, -2.3, -0.35, F, w=0.45, d=0.8)
-    table(s, -1.85, -1.95, F, 1.15, 0.7)
-    fruit_bowl(s, -2.05, F + 0.72, -1.95)
-    candle(s, -1.5, F + 0.72, -2.1)
-    box(s.solid, v3(-1.6, F + 0.735, -1.75), (0.11, 0.015, 0.08), INDIGO, top_col=shade(INDIGO, 1.2))    # a book
-    stool(s, -1.85, -1.25, F)
-    stool(s, -0.95, -1.95, F)
-    shelf(s, 'z', -0.6, 0.15, -xi, F + 1.45, 0.22, 1)
-    rug(s, 0.0, -0.75, F, 1.9, 1.2)
-    s.emit(name, emit)
-    return s
-
-
 def shed(name, emit):
     """Fisherman's shed by the pier: boarded walls, a workbench and shelves inside, gear hung outside."""
     s = Site(12)
@@ -770,77 +702,8 @@ def pavilion(name, emit, r=2.4):
     return s
 
 
-def beach_bar(name, emit):
-    """Tiki bar on the sand: bamboo counter on three sides, bottles on the back shelves, stools, bunting, a thatch roof."""
-    s = Site(14)
-    P, B = s.planks, s.bamboo
-    hw, F = 2.1, 0.12
-    zf, zb = 0.75, -1.25                         # counter front, back wall
-    deck(s, -hw - 0.1, hw + 0.1, zb - 0.1, zf + 0.15, F)
-    # counter: front and two returns
-    box(B, v3(0, F + 0.5, zf), (hw, 0.5, 0.06), WHITE)
-    for sx in (-1, 1):
-        box(B, v3(sx * hw, F + 0.5, zf - 0.55), (0.06, 0.5, 0.55), shade(WHITE, 0.92))
-    for i in range(9):                           # bamboo canes across the front
-        x = -hw + 0.15 + i * (2 * hw - 0.3) / 8
-        pole(B, v3(x, F, zf + 0.07), v3(x, F + 1.0, zf + 0.07), 0.035, DIM, 6)
-    box(P, v3(0, F + 1.03, zf - 0.02), (hw + 0.2, 0.04, 0.3), WARM, top_col=WHITE)
-    for sx in (-1, 1):
-        box(P, v3(sx * hw, F + 1.03, zf - 0.6), (0.24, 0.04, 0.5), WARM, top_col=WHITE)
-    s.block(-hw - 0.2, hw + 0.2, zf - 0.3, zf + 0.3, -1.0, F + 1.07)
-    for sx in (-1, 1):
-        s.block(sx * hw - 0.24, sx * hw + 0.24, zf - 1.1, zf - 0.3, -1.0, F + 1.07)
-    # back wall with shelves
-    wall(s, 'x', zb, -hw, hw, F, F + 2.0, -1, [])
-    for yy in (0.85, 1.3, 1.72):
-        shelf(s, 'x', -hw + 0.25, hw - 0.25, zb, F + yy, 0.24, 1)
-    table(s, 0, zb + 0.45, F, 2 * hw - 0.9, 0.5, h=0.8)
-    for i, col in enumerate((hexc('#6b4a2a'), hexc('#6b4a2a'), hexc('#7aa53a'))):                         # coconuts and a lime bowl
-        ball(s.solid, v3(-1.2 + i * 0.3, F + 0.9, zb + 0.45), 0.1, col, rings=4, sides=7)
-    fruit_bowl(s, 0.9, F + 0.8, zb + 0.45)
-    # posts and roof
-    for sx in (-1, 1):
-        for z in (zb, zf):
-            pole(P, v3(sx * hw, -0.9, z), v3(sx * hw, F + 2.5, z), 0.085, DARK, 8)
-            s.block(sx * hw - 0.16, sx * hw + 0.16, z - 0.16, z + 0.16, -1.0, F + 2.5)
-        box(P, v3(sx * hw, F + 2.5, (zb + zf) / 2), (0.06, 0.07, (zf - zb) / 2 + 0.3), DARK)
-    for z in (zb, zf):
-        box(P, v3(0, F + 2.5, z), (hw + 0.3, 0.07, 0.06), DARK)
-    pitch = math.radians(30)
-    half = (zf - zb) / 2
-    for x, face in ((-hw, -1), (hw, 1)):
-        g = Site(0)
-        gable_end(g, x, F + 2.57, half, pitch, face)
-        s.bamboo.merge(g.bamboo, t=v3(0, 0, (zb + zf) / 2))
-        s.planks.merge(g.planks, t=v3(0, 0, (zb + zf) / 2))
-    gable_roof(s, 0, F + 2.63 + math.tan(pitch) * half, (zb + zf) / 2, 2 * hw + 1.3, half + 0.85, pitch, courses=5, wall_len=2 * hw)
-    bunting(s, v3(-hw - 0.3, F + 2.3, zf + 0.55), v3(hw + 0.3, F + 2.3, zf + 0.55), sag=0.3, n=11)
-    # stools on the sand, a surfboard against the side, a chalkboard
-    for k in range(4):
-        x = -1.5 + k * 1.0
-        stool(s, x, zf + 0.75, 0.0, h=0.72)
-    bx = hw + 0.42
-    brd = Site(0)
-    ball(brd.solid, v3(0, 0, 0), 0.26, CREAM, squash=(1.0, 3.9, 0.12), rings=8, sides=10)
-    ball(brd.solid, v3(0, 0, 0.012), 0.05, CORAL, squash=(1.0, 19.0, 0.4), rings=6, sides=6)
-    lean = math.radians(-14)
-    M = np.array([[math.cos(lean), -math.sin(lean), 0], [math.sin(lean), math.cos(lean), 0], [0, 0, 1]])
-    s.solid.merge(brd.solid, M=M, t=v3(bx, 1.02, zf - 0.6))
-    s.block(bx - 0.2, bx + 0.4, zf - 0.8, zf - 0.4, -1.0, 2.0)
-    cb = v3(-hw - 0.55, 0, zf + 0.5)             # chalkboard on an easel
-    for sx in (-1, 1):
-        pole(P, cb + v3(sx * 0.28, -0.1, 0.18), cb + v3(sx * 0.22, 1.25, -0.02), 0.022, DARK, 5)
-    pole(P, cb + v3(0, -0.1, -0.35), cb + v3(0, 1.2, -0.03), 0.022, DARK, 5)
-    obox(s.solid, cb + v3(0, 0.82, 0.04), v3(1, 0, 0), v3(0, -1, 0.16), (0.3, 0.012, 0.36), hexc('#26302c'))
-    for i, (w, col) in enumerate(((0.36, CREAM), (0.26, MUSTARD), (0.3, CREAM))):
-        obox(s.solid, cb + v3(-0.02, 0.98 - i * 0.14, 0.03 + i * 0.022), v3(1, 0, 0), v3(0, -1, 0.16), (w / 2, 0.016, 0.02), col)
-    s.block(cb[0] - 0.33, cb[0] + 0.33, cb[2] - 0.3, cb[2] + 0.25, -1.0, 1.2)
-    s.emit(name, emit)
-    return s
-
-
 def build_buildings(emit):
-    sites = {'hut': hut('hut', emit), 'shed': shed('shed', emit), 'pavilion': pavilion('pavilion', emit), 'beachBar': beach_bar('beachBar', emit)}
+    sites = {'shed': shed('shed', emit), 'pavilion': pavilion('pavilion', emit)}
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'world', 'buildings.gen.ts')
     data = {k: {'blocks': s.blocks, 'floors': s.floors} for k, s in sites.items()}
     with open(out, 'w', encoding='utf8') as f:

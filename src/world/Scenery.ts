@@ -8,7 +8,7 @@ import type { World } from './World';
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05 };
 
 /**
- * Buildings and scanned set pieces: thatched stilt hut at the camp, lookout pavilion on the cliffs, beach bar
+ * Buildings and scanned set pieces: lookout pavilion on the cliffs, beach bar
  * on the surf beach, shed by the pier (all of them walk-in, with stairs and furniture), plus barrels, crates,
  * lanterns and a cannon.
  * (Treasure chests are not scenery: see src/game/items/Chests.ts.)
@@ -24,16 +24,6 @@ export class Scenery {
   constructor(private world: World, private assets: GameAssets) {
     const lm = world.meta.landmarks;
 
-    // --- camp hut on stilts: a room and a porch you walk into, up the front steps
-    {
-      const x = lm.camp.x - 9, z = lm.camp.z - 8;
-      const y = this.building('hut', x, z, 2.8, 2.6);
-      this.spawn('lantern', x - 2.25, y + 0.6, z + 0.75, 0.6);
-      this.spawn('bucket', x + 1.2, y + 0.6, z + 2.05, 1.1);
-      this.prop('barrel', x + 3.7, z + 0.6, 0.4, 0.45);
-      this.prop('crate', x + 3.9, z - 0.9, 1.1, 0.5);
-    }
-
     // --- lookout pavilion on the windy cliffs, with an old cannon watching the sea
     {
       const x = lm.cliffs.x, z = lm.cliffs.z;
@@ -44,16 +34,6 @@ export class Scenery {
     }
 
     // --- tiki bar behind the surf beach
-    {
-      const x = lm.surf.x - 17, z = lm.surf.z - 9;
-      if (world.heightAt(x, z) > 0.9) {
-        const y = this.building('beachBar', x, z, 2.2, 1.4);
-        this.spawn('lantern', x + 1.35, y + 1.19, z + 0.72, 1.0);
-        this.prop('barrel', x - 3.4, z - 0.8, 2.0, 0.45);
-        this.prop('crate', x + 3.5, z - 1.4, 0.3, 0.5);
-      }
-    }
-
     // --- fisherman's shed at the foot of the pier, with cargo on the pier head
     {
       const p = lm.pier;

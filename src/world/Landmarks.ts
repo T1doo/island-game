@@ -41,10 +41,8 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
  * reach of the light], a wind chime [x, y, z], and the height of the floor below them.
  */
 const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
-  hut: { floor: 0.6, lamps: [[-1.7, 2.75, 2.42, 1.9], [1.7, 2.75, 2.42, 1.9], [0, 2.75, -2.1, 1.7]], chime: [-1.15, 2.75, 2.42] },
   shed: { floor: 0.2, lamps: [[-0.45, 2.25, 1.62, 2.0]] },
   pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
-  beachBar: { floor: 0.12, lamps: [[-1.3, 2.55, 0.75, 1.7], [0, 2.55, 0.75, 1.7], [1.3, 2.55, 0.75, 1.7]] },
 };
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
@@ -256,12 +254,13 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the camp behind the beach
   private camp(): void {
-    this.picnic(-71.5, 178.2, 0.9);
+    // the fire in its ring of stone, before the steps of 篝火木屋 (benches and paving belong to the house: tools/villa/villa_camp.py)
+    this.festoon(-68.8, 176.8, 1.35); this.festoon(-57.6, 174.6, 1.75);
+    this.spots.chimes.push({ x: -70.4, y: 7.5, z: 165.05, floor: 4.05 });
     this.put('crateStack', -49.2, 176.8, 0.8, { solid: 'tall' }, 1.2);
     this.put('potSet', -57.6, 178.4, 2.2, { solid: 'low' }, 0.9);
     this.put('sackPile', -50.6, 183.4, 0.2, { solid: 'low' }, 1);
-    this.spots.drums.push({ x: -66.4, z: 170.3, yaw: 0.85 });
-    this.lamp(-56.4, 166.6, 2.2);
+    this.spots.drums.push({ x: -69.9, z: 170.4, yaw: 1.05 });
     this.lamp(-77.5, 174.5, 1.4);
   }
 
@@ -407,19 +406,18 @@ export class Landmarks {
   // ------------------------------------------------------------------ the surf beach
   private surf(): void {
     this.world.keepClear(541, 74, 3.4);          // the board rack of src/game/surf
-    this.festoon(511, 79.5, Math.PI / 2 + 0.1);
-    this.spots.drums.push({ x: 513.6, z: 86.4, yaw: 1.3 });
-    this.picnic(515.5, 63.5, 1.2);
-    this.bench(519.5, 99.5, 1.45);
-    this.swing(524, 55, Math.PI / 2);
+    this.festoon(518.5, 79.6, 0.05);
+    this.festoon(518.5, 85.4, -0.05);
+    this.spots.drums.push({ x: 513.6, z: 87.6, yaw: 1.3 });
+    this.bench(519.5, 99.5, Math.PI / 2);
+    this.swing(525.5, 88.2, Math.PI / 2);
     this.put('fireworkCrate', 536.5, 84, 1.1, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 536.5, z: 84 });
-    this.put('crateStack', 503.4, 74.6, 0.2, { solid: 'tall' }, 1.2);
-    this.put('flowerPlanter', 509.6, 85.8, 0, { solid: 'low' }, 0.8);
-    this.put('flowerPlanter', 509.4, 76.4, 0, { solid: 'low' }, 0.8);
-    this.lamp(507.5, 68, 1.4);
+    this.put('flowerPlanter', 508.8, 73.2, 0, { solid: 'low' }, 0.8);
+    this.put('flowerPlanter', 507.2, 73.4, 0.5, { solid: 'low' }, 0.8);
+    this.lamp(506.2, 65.9, 1.4);
     this.lamp(508, 97, 1.7);
-    this.lamp(523, 79, -1.6);
+    this.lamp(524, 73.6, 0);
   }
 
   // ------------------------------------------------------------------ the lagoon landing

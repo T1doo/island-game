@@ -26,4 +26,18 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-18.4, -2.9, 18.4, 8], [-2.4, -8.4, 2.4, -2.8], [-19.2, 8, 19.2, 24.2], [2.8, 24, 9.2, 27.5]],
     pits: [[-13.3, 12.3, 1.3, 19.7, 1.6]], clear: [[-20, 25, 20, 48]], lamp: 0.72,
   },
+  {
+    // 冲浪小屋 with 浪花吧: a thatched surf house of three floors where the trail reaches the surf beach, looking east over the breakers
+    id: 'surf', name: '冲浪小屋', x: 510, z: 48, rot: 1, pad: 2.5, floor: 0.55,
+    flat: [-17, -7.4, 12, 10.6], blend: 5,
+    bare: [[-16, -7, 11.4, 12], [-17.2, -2, -15.8, 3], [-22, -2, -16.8, 3], [-24.2, -1.6, -21.4, 26.8]],
+    pits: [], clear: [[-14, 11, 11, 32], [-22, -2, -15, 9]], lamp: 0.8,
+  },
+  {
+    // 篝火木屋: an A-frame of three levels behind the camp, its glass gable looking over the fire to the bay; open cookhouse beside it
+    id: 'camp', name: '篝火木屋', x: -66, z: 158, rot: 0, pad: 3.45, floor: 0.6,
+    flat: [-8.8, -7.6, 14, 4], blend: 4, rounds: [[4, 17, 5.2, 2.62, 3.5]],
+    bare: [[-8, -7.2, 8, 8.7], [7.8, -1.2, 14, 8.7], [-2.6, 8.4, 2.6, 13], [-5, -9, -2.4, -6], [0, 13, 8, 21], [-1, 14.6, 9, 19.4]],
+    pits: [], clear: [[-8, 8, 14, 12], [-2, 12, 10, 22]], lamp: 0.8,
+  },
 ];

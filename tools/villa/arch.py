@@ -660,11 +660,13 @@ class Villa:
             self.col.box(a[0], y + max(0.0, q - 0.5) * pitch, a[1], a[2], y + (q + 0.25) * pitch + 0.05, a[3])
             q = m
 
-    def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6):
+    def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6,
+              lip=0.034, fringe=False, timber='teak', collide=True):
         """One plane of a shingled roof. `eave0`..`eave1` is its lower edge on the UNDERSIDE of the roof (points in space, same
         height), `into` the horizontal unit direction (x, z) it climbs in. `shape` is its outline as (along the eave,
         horizontal distance inwards) points, or `run` for a plain rectangle. The shingles lie in lapped courses that cast
-        real shadow lines; the underside is boarded. `rafters`: spacing of the timbers below, None for none."""
+        real shadow lines; the underside is boarded. `rafters`: spacing of the timbers below, None for none.
+        `lip` is how far a course stands over the one below; `fringe` ends every course in ragged stalks (see thatch.py)."""
         rnd = random.Random(seed)
         e0, e1 = np.array(eave0, float), np.array(eave1, float)
         L = np.linalg.norm(e1 - e0)
@@ -703,19 +705,33 @@ class Villa:
             band = clip(clip(list(shape), ra, True), rb, False)
             if len(band) < 3:
                 continue
-            lift = lambda r: 0.034 * (rb - r) / (rb - ra)                       # noqa: E731
+            lift = lambda r: lip * (rb - r) / (rb - ra)                       # noqa: E731
             vs = [P(u, r, thick + lift(r)) for u, r in band]
-            self.trim.poly(vs, mat, normal=tuple(n))
-            f, shift, row = self.trim.faces[-1], rnd.random(), rnd.randrange(16) / 16
-            lut = {tuple(float(c) for c in q): (u / t + shift, row + (r - ra) * k / t) for q, (u, r) in zip(vs, band)}
-            f[2] = [lut[q] for q in f[0]]
+            shift, row = rnd.random(), rnd.randrange(16) / 16
+
+            def put(pts, uv, normal):                                          # a face with its place in the texture: along the eave, up the slope
+                self.trim.poly(pts, mat, normal=tuple(normal))
+                f = self.trim.faces[-1]
+                lut = {tuple(float(c) for c in q): (u / t + shift, row + r / t) for q, (u, r) in zip(pts, uv)}
+                f[2] = [lut[q] for q in f[0]]
+            put(vs, [(u, (r - ra) * k) for u, r in band], n)
             low = sorted(u for u, r in band if r < ra + 1e-6)
-            if len(low) >= 2:                                                  # butt ends of the course
+            if len(low) >= 2 and fringe:                                       # stalks hang over the course below, or over the eave
+                w, q = low[-1] - low[0], max(1, round((low[-1] - low[0]) / 0.13))
+                drop = [(rnd.uniform(0.02, 0.1), rnd.uniform(-0.01, 0.04)) for _ in range(q + 1)]
+                for c in range(q):
+                    ua, ub = low[0] + w * c / q, low[0] + w * (c + 1) / q
+                    (da, ha), (db, hb) = drop[c], drop[c + 1]
+                    if j == 0:
+                        ha, hb = -0.1 - ha * 2, -0.1 - hb * 2
+                    put([P(ua, ra - da, ha if j == 0 else thick + ha), P(ub, ra - db, hb if j == 0 else thick + hb), P(ub, ra, thick + lip), P(ua, ra, thick + lip)],
+                        [(ua, -0.2), (ub, -0.2), (ub, 0), (ua, 0)], n - i)
+            elif len(low) >= 2:                                                # butt ends of the course
                 self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + 0.034), P(low[0], ra, thick + 0.034)], 'bronze', normal=tuple(-i))
         # collision: boxes that climb with the slope
         r = 0.0
-        while r < top - 0.05:
-            q = min(r + 0.55, top)
+        while collide and r < top - 0.05:
+            q = min(r + min(0.55, 0.42 / pitch), top)                # (steep roofs in finer steps: one walks close under them)
             us = [u for u, _ in clip(clip(list(shape), (r + q) / 2 - 0.02, True), (r + q) / 2 + 0.02, False)]
             if len(us) >= 2:
                 a, b = P(min(us), r), P(max(us), q)
@@ -729,7 +745,7 @@ class Villa:
                     if (u0 - u) * (u1 - u) < 0:
                         rs.append(r0 + (r1 - r0) * (u - u0) / (u1 - u0))
                 if len(rs) >= 2 and max(rs) - min(rs) > 0.5:
-                    self.beam(P(u, min(rs) + 0.04, -0.07), P(u, max(rs), -0.07), 0.08, 0.16, 'teak', up=tuple(n))
+                    self.beam(P(u, min(rs) + 0.04, -0.07), P(u, max(rs), -0.07), 0.08, 0.16, timber, up=tuple(n))
         return P
 
     def ridge(self, p0, p1, w=0.3, mat='shingle'):
@@ -830,7 +846,7 @@ class Villa:
         self.block(x - w / 2, y0, z - w / 2, x + w / 2, y1, z + w / 2, mat, skip='UD', lm=0.6, lod=lod)
 
     # ------------------------------------------------------------ stairs
-    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal', riser=None):
+    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal', riser=None, through=False):
         """Straight floating flight. It climbs from run0 (bottom) to run1 (top) along `axis`; lat0..lat1 is its width.
         `open_sides` lists the sides ('-' / '+' of the lateral axis) that get a glass balustrade; the others meet a wall.
         With `riser` (a material) the flight is masonry instead: tiled risers, plastered underside, iron railings."""
@@ -894,9 +910,9 @@ class Villa:
         else:
             self.col.ramp(min(ra, rb), lat0, max(ra, rb), lat1, y0 if ra < rb else y1, y1 if ra < rb else y0, 0)
         # nobody may walk in under the flight further than their head fits
-        q = L * 2.35 / (y1 - y0)
-        if q < L - 0.1:
-            r0, r1 = sorted((run0 + sgn * (q - 0.3), run0 + sgn * q))
+        head = L * 2.35 / (y1 - y0)
+        if head < L - 0.1:
+            r0, r1 = sorted((run0 + sgn * (head - 0.3), run0 + sgn * head))
             if axis == 'z':
                 self.col.box(lat0, y0, r0, lat1, y0 + 1.75, r1, cam=False)
             else:
@@ -923,10 +939,14 @@ class Villa:
                                 P(lat + dl, yb + rail_h + 0.03, run0 + sgn * q1), P(lat + dl, ya + rail_h + 0.03, run0 + sgn * q0)], 'teak',
                                normal=((dl, 0, 0) if axis == 'z' else (0, 0, dl)))
             gl, gh = (lat - 0.1, lat + 0.1)
-            if axis == 'z':
-                self.col.box(gl, y0, min(run0, run1), gh, y1 + rail_h, max(run0, run1), cam=False)
-            else:
-                self.col.box(min(run0, run1), y0, gl, max(run0, run1), y1 + rail_h, gh, cam=False)
+            split = run0 + sgn * head if through and head < L - 0.1 else run1             # `through`: one may walk across below the high end
+            for ra, rb, low in ((run0, split, y0), (split, run1, y0 + 1.95)):
+                if abs(rb - ra) < 1e-6:
+                    continue
+                if axis == 'z':
+                    self.col.box(gl, low, min(ra, rb), gh, y1 + rail_h, max(ra, rb), cam=False)
+                else:
+                    self.col.box(min(ra, rb), low, gl, max(ra, rb), y1 + rail_h, gh, cam=False)
 
     # ------------------------------------------------------------ pool
     def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None, coping='travertine'):

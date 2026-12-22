@@ -16,6 +16,10 @@ export function applyVillaPads(assets: GameAssets): void {
     const j0 = Math.max(0, Math.floor((s.z - reach + half) / cell)), j1 = Math.min(n - 1, Math.ceil((s.z + reach + half) / cell));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const [lx, lz] = toLocal(s, -half + i * cell, -half + j * cell);
+      for (const [cx, cz, r, level, blend] of s.rounds ?? []) {
+        const q = Math.hypot(lx - cx, lz - cz) - r;
+        if (q < blend) h[j * n + i] += (level - h[j * n + i]) * smooth(1 - Math.max(q, 0) / blend);
+      }
       const dx = Math.max(f[0] - lx, 0, lx - f[2]), dz = Math.max(f[1] - lz, 0, lz - f[3]), d = Math.hypot(dx, dz);
       if (d >= s.blend) continue;
       let target = s.pad;

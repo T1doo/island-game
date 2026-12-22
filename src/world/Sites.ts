@@ -159,6 +159,7 @@ export class Sites {
     // camp: a bench, a second tent and a wood store round the fire
     this.put('woodpile', -52.8, 175.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     this.tent(-52, 180.5, -2.2, 0xe6d3a4);
+    this.tent(-73.6, 180.2, 2.0, 0xc98a5a);
     // bathing platform off the beach
     {
       const x = -20, z = 262;
