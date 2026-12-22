@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { POIS } from '../world/plan';
+import { Emotes } from './Emotes';
+import { EmoteWheel } from '../ui/EmoteWheel';
+import { Moods, type Surroundings } from '../player/Moods';
 import { AudioSystem, type Emitter, type ShotName } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
@@ -72,6 +76,11 @@ import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+
+/** Places worth stopping at to breathe the sea air. */
+const VIEWS = POIS.filter((p) => p.kind === 'viewpoint' || p.kind === 'summit');
+/** Actions done standing: the camera stays at chest height instead of sinking as it does for sitting and lying. */
+const UPRIGHT = /^(wave|cheer|dance|n_|e_(?!hug|meditate|belly|pushup))/;
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -165,6 +174,8 @@ export class Game {
   debugCam: number[] | null = null;
   time = 0;
   frame = 0;
+  readonly emotes: Emotes; readonly wheel: EmoteWheel; readonly moods: Moods;
+  private around: Surroundings = { hour: 12, water: 0, fire: false, view: false, inside: false };
   private last = 0;
   private pixelRatio = 1;
   private maxPixelRatio: number;
@@ -275,6 +286,15 @@ export class Game {
     this.interact = new Interact(this.player, this.world, this.trees);
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
+    this.emotes = new Emotes({
+      player: this.player, dance: () => this.interact.dance(),
+      neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
+      toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
+    });
+    this.interact.emotes = this.emotes;
+    this.wheel = new EmoteWheel((clip) => this.emotes.do(clip), () => this.emotes.ready && !this.play.ride);
+    this.touch.setWheel(this.wheel);
+    this.moods = new Moods(this.player);
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
@@ -780,6 +800,19 @@ export class Game {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
 
+  /** What the player's body notices: water, fire, height, a view (see Moods). */
+  private feel(dt: number, free: boolean): void {
+    const p = this.player.pos;
+    if (this.frame % 6 === 0) {
+      const top = this.world.ceilingAt(p.x, p.z, 0.3, p.y), f = this.campfire;
+      Object.assign(this.around, {
+        hour: this.sky.time, water: this.world.waterAt(p.x, p.z, this.time, p.y) - p.y, inside: top < p.y + 7 || this.cave.under.active,
+        fire: f.lit && Math.hypot(p.x - f.at.x, p.z - f.at.z) < 3.4 && Math.abs(p.y - f.at.y) < 2, view: VIEWS.some((v) => Math.hypot(p.x - v.x, p.z - v.z) < 14),
+      });
+    }
+    this.moods.update(dt, this.around, free);
+  }
+
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
     this.time += dt;
@@ -801,12 +834,16 @@ export class Game {
     this.build.control(paused ? null : input);
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
+    this.wheel.update(dt, hands);
     this.interact.update(hands, this.time, this.sky.time);
+    this.emotes.update(dt);
+    this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
     this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
     this.rig.boom = 1;
@@ -845,7 +882,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);

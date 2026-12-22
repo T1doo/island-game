@@ -22,6 +22,8 @@ export class StaticBatch extends THREE.BatchedMesh {
   drawScale = 1;
   /** leave out copies that are only a dot in the distance (not for lamps) */
   speck = true;
+  /** plain shapes that only throw a shadow */
+  shadowOnly = false;
   private readonly spheres: Float32Array;     // x, y, z, r of each item
   private readonly fars: Float32Array;
   private readonly shades: Float32Array;
@@ -62,6 +64,7 @@ export class StaticBatch extends THREE.BatchedMesh {
   /** The renderer asks this before each pass; the answer also settles which copies that pass draws. */
   override intersectsFrustum(frustum: THREE.Frustum): boolean {
     const shadow = frustum === pass.shadow, S = this.spheres, cam = pass.eye, speck = this.speck ? pass.speck : 0, shown = this.shown, k = this.drawScale;
+    if (this.shadowOnly && !shadow) return false;
     let any = false;
     for (let i = 0, o = 0; i < shown.length; i++, o += 4) {
       const c = _s.center.set(S[o], S[o + 1], S[o + 2]), r = (_s.radius = S[o + 3]), d = c.distanceTo(cam) - r;

@@ -34,7 +34,7 @@ interface Queued { asset: string; m: THREE.Matrix4; tint: THREE.Color; far: numb
 interface Loose { obj: THREE.Object3D; center: THREE.Vector3; radius: number; far: number }
 
 /** parts that never collide: cloth, nets, lamps, and anything marked -deco */
-const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
+const SOFT = /^(canvas|cloth|net|glow|frond|leaf)|-deco$/;
 /** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
 const AS_DRAWN = new Set([
   'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
@@ -128,8 +128,8 @@ export class Dressing {
 
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
-    const def = TYPES[asset], atlas = part.src ? undefined : def?.atlas, leaf = atlas && part.kind === 'leaf';
-    if (atlas && part.key === 'bark' && !def.bark) part = { ...part, key: 'bark-plain' };
+    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
+    if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
     if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
@@ -137,7 +137,7 @@ export class Dressing {
   }
 
   build(): void {
-    const groups = new Map<string, { dm: DressMaterial; keep: string[] | null; items: BatchItem[] }>();
+    const groups = new Map<string, { dm: DressMaterial; keep: string[] | null; cast: boolean; plain: boolean; items: BatchItem[] }>();
     const tops = new Map<string, number>();
     for (const q of this.queue) {
       const parts = this.assets.props.get(q.asset)!;
@@ -153,17 +153,19 @@ export class Dressing {
         const g = part.lods[0], dm = this.material(q.asset, part);
         // the second set of uv holds the wind's grip, which only cloth and leaves need
         const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
-        const key = `${dm.mat.uuid}|${layoutOf(g, keep)}`;
+        // some finely made things bring a plain shape that throws the shadow for all of them
+        const plain = part.key.endsWith('-shade'), cast = dm.shadow && (plain || !parts.some((p) => p.key.endsWith('-shade')));
+        const key = `${dm.mat.uuid}|${layoutOf(g, keep)}|${cast}`;
         let to = groups.get(key);
-        if (!to) groups.set(key, to = { dm, keep, items: [] });
+        if (!to) groups.set(key, to = { dm, keep, cast, plain, items: [] });
         to.items.push({ geometry: g, matrix: q.m, tint: q.tint, far: q.far + 30, shade });
       }
     }
     this.queue = [];
-    for (const { dm, keep, items } of groups.values()) {
+    for (const { dm, keep, cast, plain, items } of groups.values()) {
       const b = new StaticBatch(items, dm.mat, dm.tinted, keep);
       b.speck = !(dm.mat as THREE.MeshBasicMaterial).isMeshBasicMaterial;        // lamps glow however far away
-      b.castShadow = dm.shadow; b.receiveShadow = true;
+      b.castShadow = cast; b.receiveShadow = true; b.shadowOnly = plain;
       if (dm.depth) b.customDepthMaterial = dm.depth;
       this.group.add(b);
       this.batches.push(b);
