@@ -1,5 +1,5 @@
 import './items.css';
-import { HOTBAR, ITEMS, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
+import { HOTBAR, ITEMS, RELICS, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
 import type { Inventory } from '../game/items/Inventory';
 import { button, group, row, toggle } from './Menu';
 
@@ -14,6 +14,8 @@ export interface BagActions {
   /** True when the game is played with on-screen controls. */
   touch: () => boolean;
   chests: () => { place: string; opened: boolean }[];
+  /** what was brought up from the sea: pearls and shells */
+  sea: () => { pearls: number; shells: number };
   reset(): void;
 }
 
@@ -110,7 +112,7 @@ export class ItemsUi {
     root.append(top);
 
     const tools: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'gloves', 'map'];
-    if (!this.picked) this.picked = [...tools, ...WEARABLES].find((id) => inv.known(id)) ?? tools[0];
+    if (!this.picked) this.picked = [...tools, ...WEARABLES, ...RELICS].find((id) => inv.known(id)) ?? tools[0];
     const tile = (id: ItemId) => {
       const def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id), on = this.picked === id;
       const b = el('button', 'bag-tile' + (known ? '' : ' locked') + (worn ? ' worn' : '') + (on ? ' on' : ''));
@@ -143,6 +145,10 @@ export class ItemsUi {
     const wearBox = group(root, '饰品', `找到 ${WEARABLES.filter((id) => inv.known(id)).length} / ${WEARABLES.length}`);
     grid(wearBox, WEARABLES);
 
+    const catchOf = this.actions.sea();
+    const seaBox = group(root, '海底收藏', `找到 ${RELICS.filter((id) => inv.known(id)).length} / ${RELICS.length} · 珍珠 ${catchOf.pearls} · 贝壳 ${catchOf.shells}`);
+    grid(seaBox, RELICS);
+
     // ---- the picked item, pinned to the bottom of the page while the shelves scroll
     {
       const id = this.picked, def = ITEMS[id], known = inv.known(id), worn = known && def.kind === 'wear' && inv.isWorn(id);
@@ -160,7 +166,7 @@ export class ItemsUi {
         const how = (touch && def.howTouch) || def.how;
         if (how) { text.append(el('div', 'bag-how', how)); card.classList.add('has-how'); }
       } else {
-        text.append(el('div', 'bag-desc', `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
+        text.append(el('div', 'bag-desc', def.kind === 'relic' ? (id === 'seaPearl' ? '海神殿在月牙湾外的礁盘边上，点亮四块石碑就能见到它。' : '它躺在海底的某个宝箱里。潜得深一点，留意闪光的地方。') : `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
       }
       card.append(ic, text);
       if (known && def.kind === 'wear') {
