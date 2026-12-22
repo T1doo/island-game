@@ -9,7 +9,7 @@ from kit import MB, UP, box, cylinder, hexc, mix, norm, rot_x, rot_y, rot_z, sha
 from scenery_beach import HARD, out
 from scenery_camp import BRASS, BRASS_D
 from scenery_props import bind
-from scenery_stone import Stone, ellipsoid, lying
+from scenery_stone import Stone, ellipsoid
 from scenery_tower import beam
 from skit import DARK, FLAME, IRON, PAINT_WHITE, RED, ROPE, WARM, WHITE, WOOD, WOOD_DARK, YELLOW, lathe, post, rope, sheet, sphere, torus
 

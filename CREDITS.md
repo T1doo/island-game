@@ -21,13 +21,10 @@
 
 ### Poly Haven 模型（[polyhaven.com](https://polyhaven.com/)，CC0）
 
-由 `tools/assets/build_models.mjs` 下载、减面、压缩后打包为 `public/models/rocks.glb`、`flora.glb`、`props2.glb`。
+由 `tools/assets/build_models.mjs` 下载、减面、压缩后打包为 `public/models/flora.glb`、`props2.glb`。
 
 | 素材 | 作者 | 用途 | 许可 |
 | --- | --- | --- | --- |
-| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 小、中、大号岩石，山坡上的半埋巨石 | CC0 |
-| [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | 中、大号岩石 | CC0 |
-| [Boulder 01](https://polyhaven.com/a/boulder_01) | Rico Cilliers | 巨石 | CC0 |
 | [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | 蕨类 | CC0 |
 | [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
 | [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
@@ -180,7 +177,9 @@
 
 背景音乐是 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)）的十一首曲子，以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用，这个许可要求署名：游戏里正在播放的曲名旁边会写上作者，完整署名在 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。曲目做过统一响度、淡入淡出，过长的剪短到四分钟。
 
-全部声音由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
+岛民说的话全部是 AI 合成的语音，由开源模型 [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2)（OpenBMB，Apache 2.0）用凭空设计的声音录成，没有真人录音，也不模仿任何真实的人；制作工具在 `tools/voices/`。
+
+音效、环境音和音乐由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
 
 ## 开源软件
 

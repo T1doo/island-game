@@ -7,10 +7,22 @@ import { smooth, type PlayCtx, type Toy } from './kit';
 
 /** How long a statue stays awake, and the five-note scale the row of them hums. */
 const AWAKE = 45, NOTES = [1, 1.122, 1.335, 1.498, 1.682, 2];
-/** The dolmen's seat (tools/blender/scenery_stone.py): its top, and how fast the hours pass for whoever sits there. */
+/** The dolmen's seat (tools/blender/stonework.py): its top, and how fast the hours pass for whoever sits there. */
 const SEAT = 0.34, HOURS = 0.9;
 
-interface Statue extends StoneSpot { eyes: THREE.Group; left: number; level: number; note: number }
+/** Joining in: how near somebody has to dance or drum (metres, and up or down), the bar in seconds (sixteen steps of a groove on the
+ * drums), when the first statue comes in and how long after it each of the others, and how long they go on by themselves. */
+const NEAR = 13, ABOVE = 9, BAR = 2, FIRST = 1.95, NEXT = 1, ON = 2.2;
+/** Where in the bar each of them hums, in the order in which they came in. */
+const PLACES = [0, 1, 0.5, 1.5, 0.75, 1.25];
+/** Of all the times after the first, how many they take part in. */
+const AGAIN = 0.5;
+/** Middle of the eyes above the foot of a statue, and the top of the lids, where they hang (stone_head, for the height of each model). */
+const LIDS: Record<string, number> = { stoneHeadA: 2.27 + 0.088, stoneHeadB: (2.27 + 0.088) * 2.7 / 3.4 };
+
+interface Statue extends StoneSpot { eyes: THREE.Group; left: number; level: number; note: number; lids: THREE.Group; shut: number; shutTo: number; place: number }
+/** Statues that hum along. `in`: how many have joined; `quiet`: for how long nobody has danced or drummed; `out`: how many have fallen silent; `end`: seconds since the last one did. */
+interface Band { t: number; who: Statue[]; in: number; quiet: number; out: number; end: number; blink: number }
 
 /**
  * The old stones. A statue that is touched hums its note and opens its eyes for a while; when the whole row is awake
@@ -23,6 +35,10 @@ export class Stones implements Toy {
   private signGeo: { g: THREE.BufferGeometry; n: number }[] = [];
   private sitting = 0;
   private song = -1;
+  private band: Band | null = null;
+  /** they are not in the mood until the player has been away */
+  private deaf = false;
+  private look = new THREE.Vector3();
 
   constructor(private ctx: PlayCtx, statues: StoneSpot[], ring: StoneSpot[], private dolmen: { x: number; z: number; yaw: number } | null) {
     const place = (s: StoneSpot, part: string): THREE.Group => {
@@ -31,8 +47,8 @@ export class Stones implements Toy {
       return g;
     };
     // from left to right as one looks at them, so that walking along the row plays the scale
-    this.statues = [...statues].sort((a, b) => a.x - b.x).map((s, i) => ({ ...s, eyes: place(s, 'Eyes'), left: 0, level: 0, note: NOTES[i % NOTES.length] }));
-    for (const s of this.statues) { s.eyes.visible = false; ctx.group.add(s.eyes); }
+    this.statues = [...statues].sort((a, b) => a.x - b.x).map((s, i) => ({ ...s, eyes: place(s, 'Eyes'), lids: place(s, 'Lids'), shut: 0, shutTo: 0, place: 0, left: 0, level: 0, note: NOTES[i % NOTES.length] }));
+    for (const s of this.statues) { s.eyes.visible = s.lids.visible = false; ctx.group.add(s.eyes, s.lids); }
     this.signs = new THREE.Group();
     for (const s of ring) this.signs.add(place(s, 'Sign'));
     this.signs.visible = false;
@@ -110,9 +126,90 @@ export class Stones implements Toy {
       if (was < last && this.song >= last) for (let k = 0; k < n; k += 2) this.hum(k);
       if (this.song > last + 6) this.song = -1;
     }
+    this.along(dt);
     const h = this.ctx.hour(), k = h > 12 ? smooth(18.5, 20, h) : 1 - smooth(4.6, 5.6, h);
     this.signs.visible = k > 0;
     if (k > 0) for (const s of this.signGeo) s.g.setDrawRange(0, Math.ceil(s.n * k / 6) * 6);
+  }
+
+  /**
+   * Somebody dances or drums before them: they hum along, one after another, with their eyes half shut. When it stops they
+   * fall silent one by one, the one the player can see best last of all; and that one blinks.
+   */
+  private along(dt: number): void {
+    const { player: pl, store } = this.ctx, p = pl.pos;
+    let near = 1e9;
+    for (const s of this.statues) if (Math.abs(s.y - p.y) < ABOVE) near = Math.min(near, Math.hypot(s.x - p.x, s.z - p.z));
+    if (near > 40) { this.deaf = false; if (!this.band) return; }
+    const music = near < NEAR && this.song < 0 && (pl.posing === 'dance' || pl.posing === 'drumming');
+    let b = this.band;
+    if (!b && music && !this.deaf) {
+      if (store.get('heads.beat') > 0 && Math.random() > AGAIN) { this.deaf = true; return; }
+      const far = (s: Statue) => Math.hypot(s.x - p.x, s.z - p.z);
+      b = this.band = { t: 0, who: [...this.statues].sort((a, c) => far(a) - far(c)), in: 0, quiet: 0, out: 0, end: 0, blink: -1 };
+    }
+    if (b) this.play(b, dt, music);
+    for (const s of this.statues) {
+      if (s.shut === s.shutTo && !s.lids.visible) continue;
+      const d = s.shutTo - s.shut, step = dt * (this.band && this.band.blink >= 0 ? 9 : 0.9);
+      s.shut = Math.abs(d) <= step ? s.shutTo : s.shut + Math.sign(d) * step;
+      s.lids.visible = s.shut > 0.02;
+      s.lids.scale.set(s.scale, s.scale * Math.max(0.02, s.shut), s.scale);               // they come down from above
+      s.lids.position.y = s.y + LIDS[s.asset] * s.scale * (1 - Math.max(0.02, s.shut));
+    }
+  }
+
+  private play(b: Band, dt: number, music: boolean): void {
+    const { synth, store } = this.ctx, was = b.t, voices = b.in - b.out;
+    b.t += dt;
+    if (b.blink >= 0) {
+      const s = b.who[b.in - 1];
+      b.blink += dt;
+      s.shutTo = b.blink < 0.19 ? 1 : 0;
+      if (b.blink > 0.6) this.band = null;
+      return;
+    }
+    if (!music) b.quiet += dt;
+    else {
+      b.quiet = b.end = 0;
+      // (it goes on after all: those who had stopped come in again)
+      if (b.out) { b.in -= b.out; b.who.push(...b.who.splice(0, b.out)); b.out = 0; b.t = FIRST + (b.in - 1) * NEXT; return; }
+    }
+    if (!b.out && b.quiet < ON) {
+      while (b.in < b.who.length && b.t >= FIRST + b.in * NEXT) { const s = b.who[b.in]; s.shutTo = 0.42; s.place = b.in++ % PLACES.length; }
+      if (b.quiet > 0.6 && b.in < 2) { for (const s of b.who) s.shutTo = 0; this.band = null; return; }      // over before it had begun
+    } else if (b.in - b.out > 1) {
+      if (!b.out) this.best(b);
+      while (b.out < b.in - 1 && b.quiet >= ON + (b.out + 1) * 0.55) b.who[b.out++].shutTo = 0;
+    } else {
+      // the last one, by itself: one long note, its eyes open, a silence; then it blinks at whoever is looking, or after a while at nobody
+      const s = b.who[b.in - 1], w = b.end;
+      b.end += dt;
+      if (w === 0) synth.hum(s.x, s.y + 2, s.z, s.note, 0.9, 2.8);
+      if (b.end > 2.2) s.shutTo = 0;
+      const seen = this.sees(s) > 0.8;
+      if (b.end > 4.4 && (seen || b.end > 12)) { b.blink = 0; if (seen) { store.add('heads.beat'); this.deaf = true; } }
+      return;
+    }
+    if (!voices) return;
+    for (let i = b.out; i < b.in; i++) {
+      const s = b.who[i], at = PLACES[s.place];
+      if (Math.floor((b.t - at) / BAR) > Math.floor((was - at) / BAR)) synth.hum(s.x, s.y + 2, s.z, s.note, 0.62, s.place % 2 ? 0.6 : 0.95);
+    }
+  }
+
+  /** The one that can be seen best goes to the end of the row. */
+  private best(b: Band): void {
+    let k = b.in - 1, most = -1e9;
+    for (let i = 0; i < b.in; i++) { const c = this.ctx.camera.position, v = this.sees(b.who[i]) - Math.hypot(b.who[i].x - c.x, b.who[i].z - c.z) * 0.03; if (v > most) { most = v; k = i; } }
+    const [s] = b.who.splice(k, 1);
+    b.who.splice(b.in - 1, 0, s);
+  }
+
+  /** How near the middle of the picture a statue's face is: 1 right in it, less than 0 behind the player or turned away. */
+  private sees(s: Statue): number {
+    const c = this.ctx.camera, dx = s.x - c.position.x, dy = s.y + 2 * s.scale - c.position.y, dz = s.z - c.position.z, l = Math.hypot(dx, dy, dz) || 1, v = c.getWorldDirection(this.look);
+    return -(dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw)) / l < 0.25 ? -1 : (dx * v.x + dy * v.y + dz * v.z) / l;
   }
 
   private hum(k: number): void { const s = this.statues[k]; this.ctx.synth.hum(s.x, s.y + 2, s.z, s.note, 0.8); }

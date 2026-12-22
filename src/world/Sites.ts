@@ -373,8 +373,9 @@ export class Sites {
       const from = at(0, 3.95), [tx, tz] = t.walk, dx = tx - from.x, dz = tz - from.z, n = Math.round(Math.hypot(dx, dz) / 0.72);
       for (let i = 0; i <= n; i++) {
         const k = i / n, wind = Math.sin(k * 5) * 0.35 + (i % 2 ? 0.13 : -0.13), l = Math.hypot(dx, dz), x = from.x + dx * k - dz / l * wind, z = from.z + dz * k + dx / l * wind, yaw = Math.atan2(dx, dz);
-        const lean = Math.atan2(w.terrainAt(x - Math.sin(yaw) * 0.3, z - Math.cos(yaw) * 0.3) - w.terrainAt(x + Math.sin(yaw) * 0.3, z + Math.cos(yaw) * 0.3), 0.6);
-        this.put(i % 2 ? 'stepStoneA' : 'stepStoneB', x, z, yaw, { pitch: lean, sink: 0.06, far: 110, scale: 0.92 + 0.16 * this.rnd() }, 0.9);
+        // flat in the ground, whichever way that falls
+        const fall = (ax: number, az: number) => Math.atan2(w.terrainAt(x - ax * 0.3, z - az * 0.3) - w.terrainAt(x + ax * 0.3, z + az * 0.3), 0.6), sy = Math.sin(yaw), cy = Math.cos(yaw);
+        this.put(i % 2 ? 'stepStoneA' : 'stepStoneB', x, z, yaw, { pitch: fall(sy, cy), roll: -fall(cy, -sy), sink: 0.06, far: 110, scale: 0.92 + 0.16 * this.rnd() }, 0.9);
         this.floors.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.26, maxZ: z + 0.26 });
       }
     }

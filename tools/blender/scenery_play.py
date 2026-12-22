@@ -165,35 +165,6 @@ def tackle(emit):
 
 
 # ------------------------------------------------------------------ cairn stones
-def cairn_stones(emit):
-    """Six flattish stones for stacking, largest first: `cairnStone0` … `cairnStone5`, origin on the underside.
-    `cairnBase` is the slab they are stacked on, with loose stones lying round it."""
-    sizes = [(0.3, 0.115), (0.25, 0.1), (0.21, 0.09), (0.17, 0.08), (0.135, 0.07), (0.105, 0.06)]
-    for i, (r, h) in enumerate(sizes):
-        rng = random.Random(500 + i)
-        mb = rock(rng, (1.0, 1.0, 1.0), subdiv=2, planes=5, amp=0.16, sink=9.0)
-        ys = [p[1] for p in mb.v]
-        lo, hi = min(ys), max(ys)
-        mb.v = [(p[0] * r, (p[1] - lo) / (hi - lo) * h * 2, p[2] * r) for p in mb.v]
-        emit(f'cairnStone{i}', 'rock', 0, mb, custom_normals=False, sharp_angle=50)
-    rng = random.Random(77)
-    base = rock(rng, (1.0, 1.0, 1.0), subdiv=3, planes=6, amp=0.14, sink=9.0)
-    ys = [p[1] for p in base.v]
-    lo, hi = min(ys), max(ys)
-    base.v = [(p[0] * 0.62, (p[1] - lo) / (hi - lo) * 0.42 - 0.2, p[2] * 0.55) for p in base.v]
-    base.v = [(p[0], min(p[1], 0.2), p[2]) for p in base.v]                   # a level top at y = 0.2
-    for k in range(7):
-        a = k * 0.9 + 0.3
-        d = 0.75 + 0.22 * rng.random()
-        s = rock(random.Random(600 + k), (1.0, 1.0, 1.0), subdiv=2, planes=5, amp=0.16, sink=9.0)
-        r = 0.1 + 0.09 * rng.random()
-        ys = [p[1] for p in s.v]
-        lo = min(ys)
-        s.v = [(p[0] * r + math.cos(a) * d, (p[1] - lo) * r * 0.55 - 0.03, p[2] * r + math.sin(a) * d) for p in s.v]
-        base.merge(s)
-    emit('cairnBase', 'rock', 0, base, custom_normals=False, sharp_angle=50)
-
-
 # ------------------------------------------------------------------ changing hut with a door that opens
 def cabana_open(emit):
     """Replaces scenery.glb's `cabana` with one whose door is a model of its own (`cabanaDoor`, origin on the hinge at
@@ -269,7 +240,6 @@ def build_play(emit):
     rowboat(emit)
     bell(emit)
     tackle(emit)
-    cairn_stones(emit)
     cabana_open(emit)
     build_camp_play(emit)
     bunting(emit)
