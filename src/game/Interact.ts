@@ -1,6 +1,7 @@
 import type { Input } from '../core/Input';
 import type { Emotes } from './Emotes';
 import type { Player } from '../player/Player';
+import { callIt, type Fish, type Pantry } from './Pantry';
 import type { Snacks } from './Snacks';
 import type { World } from '../world/World';
 import type { Tree, Trees } from './Trees';
@@ -23,7 +24,6 @@ export class Interact {
   prompt: Prompt | null = null;
   /** One line of guidance for the current activity, shown at the bottom of the screen. */
   hint = '';
-  readonly bag = { coconut: 0, banana: 0 };
   /**
    * For tools that work in any state (hanging on a piton, flying, gliding): each is called every frame and may `offer` an E action
    * ahead of the built-in ones, or replace the hint line. Things that only matter on foot belong in `providers`.
@@ -44,7 +44,7 @@ export class Interact {
   /** Plays out eating and drinking; set by the game. */
   snacks: Snacks | null = null;
 
-  constructor(private player: Player, private world: World, private trees: Trees) {}
+  constructor(private player: Player, private world: World, private trees: Trees, /** the food the player carries */ readonly bag: Pantry) {}
 
   update(input: Input | null, time: number, hour: number): void {
     const p = this.player, pos = p.pos;
@@ -103,6 +103,7 @@ export class Interact {
         else if (input.hit('KeyB')) this.emotes?.do('dance');
         else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut');
         else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana');
+        else if (input.hit('Digit5') || input.hit('Numpad5')) this.eatFish();
       } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
       else if (p.state === 'pose' && this.emotes?.ready) { if (input.hit('KeyZ')) this.emotes.key('KeyZ'); else if (input.hit('KeyX')) this.emotes.key('KeyX'); }     // again: another way of sitting or lying
     }
@@ -128,8 +129,17 @@ export class Interact {
   }
 
   // ---------------------------------------------------------------- snacks
+  /** One of the roasted fish in the basket, the best first; or the one asked for. */
+  eatFish(f?: Fish): void {
+    if (!this.snacks || this.snacks.busy) return;
+    const order = ['perfect', 'done', 'half', 'burnt'], one = f ?? [...this.bag.cooked].sort((a, b) => order.indexOf(a.cook!) - order.indexOf(b.cook!) || b.cm - a.cm)[0];
+    if (!one) { this.onSay(this.bag.fish.length ? '鱼还是生的：去营地的火堆烤一烤，或者交给阿贵' : '还没有烤鱼：先去水边钓一条'); return; }
+    if (this.player.state !== 'ground') { this.onSay('先站稳了再吃'); return; }
+    if (this.snacks.eatFish(one)) { this.bag.take(one); this.onNotice(`吃掉一条${callIt(one)}`); }
+  }
+
   /** Eat a banana, or knock a coconut open and drink it (see Snacks). */
-  private eat(what: 'coconut' | 'banana'): void {
+  eat(what: 'coconut' | 'banana'): void {
     if (!this.snacks || this.snacks.busy) return;
     if (this.bag[what] <= 0) { this.onSay(what === 'coconut' ? '还没有椰子：爬到椰子树顶去摘' : '还没有香蕉：去香蕉树下摘'); return; }
     if (this.snacks.eat(what)) this.bag[what]--;

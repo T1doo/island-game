@@ -51,7 +51,10 @@ import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
 import { TableCamera } from './dining/TableCamera';
 import { Tv } from './tv/Tv';
+import { Pantry } from './Pantry';
+import { Roast } from './Roast';
 import { Snacks } from './Snacks';
+import { PickCard } from '../ui/PickCard';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
@@ -115,6 +118,10 @@ export class Game {
   readonly trees: Trees;
   readonly interact: Interact;
   readonly snacks: Snacks;
+  /** fruit and fish the player carries */
+  readonly pantry: Pantry;
+  readonly pick: PickCard;
+  roast!: Roast;
   readonly places: Places;
   /** benches, lamps and the spots of everything that can be played with */
   readonly landmarks: Landmarks;
@@ -287,7 +294,8 @@ export class Game {
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
-    this.interact = new Interact(this.player, this.world, this.trees);
+    this.interact = new Interact(this.player, this.world, this.trees, this.pantry = new Pantry(!params.has('fresh')));
+    this.pick = new PickCard();
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
     this.emotes = new Emotes({
@@ -302,6 +310,7 @@ export class Game {
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
+    this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
@@ -353,9 +362,10 @@ export class Game {
       reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
       sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
+      eat: (what) => { this.menu.close(); if (typeof what === 'string') this.interact.eat(what); else this.interact.eatFish(what); },
       along: (id) => (id === 'parrot' ? this.inventory.isWorn('parrot') : this.fauna.along(id)),
       setAlong: (id, on) => { if (id === 'parrot') this.inventory.wear('parrot', on); else this.fauna.setAlong(id, on); },
-    });
+    }, this.pantry);
     {
       // the same tools on a phone: each button presses the key the keyboard uses
       const inv = this.inventory, pl = this.player, t = this.touch;
@@ -478,6 +488,14 @@ export class Game {
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.play.fishing.pantry = this.pantry;
+      this.roast = new Roast({
+        player: this.player, world: this.world, fire: this.campfire, pantry: this.pantry, card: this.pick, synth: this.play.synth, puffs: () => this.sail.puffs,
+        sound: (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate }), notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+        count: (what) => this.play.store.add(what), eat: (f) => { this.snacks.eatFish(f); },
+      });
+      this.interact.overlays.push((offer, hint) => this.roast.overlay(offer, hint));
+      this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : '放生'), code: 'KeyR', show: () => this.roast.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
       this.play.piano.attach(this.villas, this.interact);
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -499,7 +517,7 @@ export class Game {
       let hadMouse = false;
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.pantry, count: (what) => this.play.store.add(what), sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: () => { hadMouse = !!document.pointerLockElement; if (hadMouse) document.exitPointerLock(); },
         capture: () => { if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -608,7 +626,7 @@ export class Game {
 
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
-      world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
+      world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.pantry, count: (what) => this.play.store.add(what), persist: !params.has('fresh'),
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => this.parlour?.close,
@@ -768,6 +786,7 @@ export class Game {
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
     for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
+    guests.add(this.roast.stick);
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
@@ -847,6 +866,7 @@ export class Game {
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
     this.wheel.update(dt, hands);
+    this.pick.update(hands);
     this.interact.update(hands, this.time, this.sky.time);
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
@@ -875,6 +895,7 @@ export class Game {
     if (!this.parlour.busy) this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    this.roast.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
@@ -961,7 +982,7 @@ export class Game {
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
-      hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
+      hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });
     this.atlas.caveOnMini = this.cave.under.active;
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });

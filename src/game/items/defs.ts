@@ -72,8 +72,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     howTouch: '点右上角的小地图放大，红色的叉就是还没打开的宝箱。',
   },
   coin: {
-    id: 'coin', name: '金币', kind: 'coin',
-    blurb: '沉甸甸的旧金币，不知道是谁留在岛上的。',
+    id: 'coin', name: '老钱币', kind: 'coin',
+    blurb: '从沉船里散出来的旧金币。岛上没人收钱，不过货郎船的罗伯爱收集它。',
   },
   relicCompass: {
     id: 'relicCompass', name: '青铜罗盘', kind: 'relic',

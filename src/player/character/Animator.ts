@@ -16,7 +16,7 @@ export type Anim =
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
   | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
-  | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishMiss' | 'pitonDrive'
+  | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishKeep' | 'fishFree' | 'fishMiss' | 'roast' | 'roastTurn' | 'pitonDrive'
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
@@ -66,11 +66,11 @@ const STATES: Record<string, StateDef> = {
 };
 
 /** getting into and out of a pose from standing: the clip played in between */
-const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
-const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
+const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
+const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };

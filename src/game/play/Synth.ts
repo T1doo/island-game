@@ -183,6 +183,16 @@ export class Synth {
   }
 
 
+  /** A third of a second of fish skin over embers: a thin hiss with fat popping in it. `heat` 0 to 1, more for a drop in the fire. */
+  sizzle(x: number, y: number, z: number, heat: number): void {
+    const s = this.at(x, y, z, 0.5, 2, 16);
+    if (!s) return;
+    const { ctx, out, t } = s;
+    this.burst(ctx, out, t, 0.05 + 0.09 * heat, 0.5, 'bandpass', 5200 + Math.random() * 1500, 0.6, 4200);
+    this.burst(ctx, out, t + 0.05, 0.02 + 0.03 * heat, 0.42, 'highpass', 8200, 0.5);
+    for (let i = 0; i < 1 + heat * 4; i++) this.burst(ctx, out, t + Math.random() * 0.34, (0.06 + 0.2 * Math.random()) * heat, 0.012 + Math.random() * 0.02, 'bandpass', 1500 + Math.random() * 3800, 2.5);
+  }
+
   /** Water slapping a paddle and running off it (recorded strokes). */
   swash(x: number, y: number, z: number, volume = 1): void {
     this.audio.playAt('paddle', x, y, z, 0.6 * volume, 6, 90);
