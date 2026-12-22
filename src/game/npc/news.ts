@@ -19,4 +19,5 @@ export const NEWS: News[] = [
   { who: 'shitou', after: 'cave.answered', line: '[想]那天我在洞口歇脚，听见里头有拍子，一问一答。|[笑]我喊了它好几年，它可从没这么理过我。' },
   { who: 'laoqiao', after: 'glory.seen', line: '[笑]云上那个戴光圈的影子，你也看见啦？|[挥]我头一回看见，朝它挥了半天手，它也朝我挥。' },
   { who: 'shitou', after: 'glory.seen', line: '[想]有雾的早上，太阳在背后……你也看见了，对吧。|[笑]那个人就是你自己，光圈也是你的。' },
+  { who: 'doudou', after: 'dig.tired', line: '[摇]我挖了好多好多天，地球那边还是没有到。|[笑]等我睡一觉，接着挖！' },
 ];
