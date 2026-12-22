@@ -158,7 +158,7 @@ export class Sites {
     this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
-    // camp: a bench and a wood store round the fire
+    // camp: a wood store by the fire
     this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
     {
