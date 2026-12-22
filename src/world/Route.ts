@@ -3,7 +3,9 @@ import type { GameAssets } from '../core/Assets';
 import type { Climbable, Player } from '../player/Player';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { Dressing } from './Dressing';
-import { BRIDGE_SAG, HALF_WIDTH, planRoute, type RoutePlan, type Station } from './routePlan';
+import { BRIDGE_SAG, HALF_WIDTH, type RoutePlan, type Station } from './routePlan';
+import { Trail } from './Trail';
+import { trailPlan } from './trailGround';
 import type { World } from './World';
 
 type RGB = [number, number, number];
@@ -149,6 +151,7 @@ export interface Ladder extends Climbable {
  */
 export class Route {
   readonly plan: RoutePlan;
+  readonly trail: Trail;
   readonly ladders: Ladder[] = [];
   /** Sway of the rope bridge: first and second sideways mode, bounce, and the dip under the walker. */
   private swing = new THREE.Vector4(0, 0, 0, 0);
@@ -162,9 +165,8 @@ export class Route {
   private rails: Uint8Array;
 
   constructor(private world: World) {
-    const paths = world.meta.paths;
-    const find = (id: string) => paths.find((p) => p.id === id)!.pts;
-    this.plan = planRoute({ heightAt: (x, z) => world.terrainAt(x, z), steepAt: (x, z) => world.steepAt(x, z) }, find('main'), find('summit'));
+    this.plan = trailPlan();
+    this.trail = new Trail(world, this.plan);
     const S = this.plan.stations, [e, w] = this.plan.bridge;
     this.bridgeA.set(S[e].x, S[e].y, S[e].z); this.bridgeB.set(S[w].x, S[w].y, S[w].z);
     this.bridgeLen = Math.hypot(S[w].x - S[e].x, S[w].z - S[e].z);
@@ -199,7 +201,7 @@ export class Route {
       for (let i = a + 1; i < b; i++) for (const bit of [1, 2]) if ((this.rails[i] & bit) && !(this.rails[i - 1] & bit) && !(this.rails[i + 1] & bit)) this.rails[i] &= ~bit;
     }
     // nothing grows on the trail, and rocks keep off the boards
-    for (let i = 0; i < S.length; i++) if (i < e || i > w) world.keepClear(S[i].x, S[i].z, S[i].kind === 0 ? 1.0 : 1.7);
+    for (let i = 0; i < S.length; i++) if ((i < e || i > w) && !S[i].half) world.keepClear(S[i].x, S[i].z, S[i].kind === 0 ? 1.0 : 1.7);
 
     for (const l of this.plan.ladders) {
       const f = S[l.foot], h = S[l.head], up = l.head > l.foot;
@@ -293,6 +295,7 @@ export class Route {
       dressing.adopt(mesh, g.boundingSphere!.center.clone(), g.boundingSphere!.radius, far);
     };
 
+    this.trail.build(assets, dressing);
     // ---- plank roads and stairs
     for (const [a, b] of this.plan.runs) {
       const planks = new Batch(), ropes = new Batch();

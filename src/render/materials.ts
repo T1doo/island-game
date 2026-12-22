@@ -47,7 +47,7 @@ const WIND_VERTEX = /* glsl */ `
 `;
 
 export interface FoliageOpts {
-  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks' | 'tri-wood' | 'tri-plaster';
+  kind: 'leaf' | 'frond' | 'bark' | 'solid' | 'rock' | 'dark' | 'tex-rock' | 'tex-leaf' | 'tex-solid' | 'tri-thatch' | 'tri-bamboo' | 'tri-planks' | 'tri-wood' | 'tri-plaster' | 'tri-stone';
   /** textured source material (scanned assets) */
   src?: THREE.MeshStandardMaterial;
   /** colour multiplier used to sit scans into the island palette */
@@ -108,6 +108,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
   const bedded = o.kind === 'tex-rock' && !!o.terrainLayers;
   const plant = !!o.seeThrough, cutaway = plant || (o.cutaway ?? o.kind.startsWith('tri-'));
   if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
+  if (o.kind === 'tri-stone') Object.assign(uniforms, pickUniforms('uAuxTex', 'uWorldSize'));
   if (bedded) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: { value: o.terrainLayers }, uSkirt: { value: o.skirt ?? 0.3 } });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -128,6 +129,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
         vec3 gRockN;
         ${cutaway ? 'uniform vec3 uFocus;' : ''}
+        ${o.kind === 'tri-stone' ? 'uniform sampler2D uAuxTex; uniform float uWorldSize;' : ''}
         ${bedded ? 'uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
     if (bedded) {
       // A scanned boulder on the island is the same stone as the mountain it lies on: it keeps the scan's shape,
@@ -250,11 +252,22 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 c = texture2D(tBark, p.zy).rgb * w.x + texture2D(tBark, p.xz).rgb * w.y + texture2D(tBark, p.xy).rgb * w.z;
           vec2 tx = texture2D(tBarkN, p.zy).xy * 2.0 - 1.0, ty = texture2D(tBarkN, p.xz).xy * 2.0 - 1.0, tz = texture2D(tBarkN, p.xy).xy * 2.0 - 1.0;
           gRockN = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
-          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? 'vec3(4.0, 3.2, 2.05)' : o.kind === 'tri-plaster' ? 'vec3(1.3, 1.29, 1.26)' : o.kind === 'tri-planks' ? 'vec3(2.2, 1.9, 1.6)' : 'vec3(1.7, 1.6, 1.45)'};
+          diffuseColor.rgb *= c * ${o.kind === 'tri-thatch' ? 'vec3(4.0, 3.2, 2.05)' : o.kind === 'tri-plaster' ? 'vec3(1.3, 1.29, 1.26)' : o.kind === 'tri-stone' ? 'vec3(2.12, 2.02, 1.86)' : o.kind === 'tri-planks' ? 'vec3(2.2, 1.9, 1.6)' : 'vec3(1.7, 1.6, 1.45)'};
           ${o.kind === 'tri-plaster' ? /* glsl */ `
           // rain has run down it and the foot is damp
           float run = texture2D(uNoiseTex, vec2((vObjPos.x + vObjPos.z) * 0.42, vObjPos.y * 0.045)).r, blot = texture2D(uNoiseTex, vObjPos.xz * 0.11 + vObjPos.y * 0.13).g;
           diffuseColor.rgb *= mix(vec3(0.72, 0.69, 0.62), vec3(1.05), smoothstep(0.22, 0.62, run * 0.6 + blot * 0.5)) * (1.0 - 0.25 * smoothstep(1.6, 0.2, vObjPos.y) * blot);` : ''}
+          ${o.kind === 'tri-stone' ? /* glsl */ `
+          // weather: broad stains, and moss that settles from the damp corners outwards, most of it under the trees
+          vec3 an = abs(n); vec2 sq = an.y > 0.6 ? vObjPos.xz : an.x > an.z ? vObjPos.zy : vObjPos.xy;
+          vec3 st = texture2D(uNoiseTex, vObjPos.xz * 0.07 + vObjPos.y * 0.05).rgb, fi = texture2D(uNoiseTex, sq * 0.61).rgb;
+          diffuseColor.rgb *= mix(0.8, 1.12, st.r * 0.6 + fi.r * 0.4);
+          float damp = texture2D(uAuxTex, vWPos2.xz / uWorldSize + 0.5).b * (1.0 - smoothstep(95.0, 135.0, vWPos2.y));
+          float moss = smoothstep(0.5, 0.74, st.g * 0.5 + fi.g * 0.5 + damp * 0.16 + 0.3 * (0.6 - vColor.g)) * (0.3 + 0.7 * damp) * smoothstep(1.8, 3.4, vWPos2.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.135, 0.035) * (0.6 + 0.9 * fi.b), moss * 0.85);
+          // lichen: pale rosettes on the dry sunny stones higher up
+          float lich = smoothstep(0.66, 0.74, texture2D(uNoiseTex, sq * 1.7).r) * smoothstep(0.5, 0.62, st.b) * (1.0 - damp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.52, 0.42), lich * 0.45);` : ''}
         }`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.9);
