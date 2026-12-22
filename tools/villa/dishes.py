@@ -1215,7 +1215,7 @@ def d_tea():
     return d
 
 
-# ---------------------------------------------------------------------- the tea house (听松茶舍)
+# ---------------------------------------------------------------------- tea in the houses on the mountain
 def blossom(part, at, s=1.0, k=0):
     """A tiny osmanthus flower."""
     for i in range(4):

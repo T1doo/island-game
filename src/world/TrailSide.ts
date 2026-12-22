@@ -13,7 +13,7 @@ interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptio
 /** What is written on the boulders: from where to where along the way (metres), and the shape that fits the words. */
 const WORDS: [number, number, 'A' | 'B', CarvedText][] = [
   [62, 112, 'A', '听涛'], [165, 225, 'B', '幽径'], [270, 306, 'A', '登高望远'], [345, 392, 'B', '慢行'], [460, 508, 'A', '拾级而上'],
-  [596, 650, 'B', '观海'], [745, 830, 'A', '云深处'], [880, 940, 'A', '天高海阔'],
+  [612, 655, 'B', '观海'], [745, 830, 'A', '云深处'], [880, 940, 'A', '天高海阔'],
 ];
 /** The gate: half the distance between its pillars, and how high and how far out its writing goes (see `gate` in scenery_trail.py). */
 const GATE = { pillar: 1.76, plaque: [3.36, 0.13], couplet: [1.98, 0.207] } as const;
