@@ -23,6 +23,8 @@ export default async ({ shot, run }) => {
   // every shader has to exist before play starts (PMREM: the villas' reflections, made in the background)
   await steps(20);
   const shaders = () => run((g) => g.renderer.info.programs.filter((p) => !p.name.startsWith('PMREM')).map((p) => p.id + ' ' + p.name));
+  const light = await run((g) => g.vehicles.list.filter((v) => v.model.far.visible).map((v) => v.spot.id));
+  check('distant vehicles use their light mesh, near ones do not', light.includes('heli2') && light.includes('car2') && !light.includes('car1'), light.join(' '));
   let b, s, start = null;
 
   if (part('car')) {      // ---- car
