@@ -84,6 +84,9 @@ const VIEWS = POIS.filter((p) => p.kind === 'viewpoint' || p.kind === 'summit');
 /** Actions done standing: the camera stays at chest height instead of sinking as it does for sitting and lying. */
 const UPRIGHT = /^(wave|cheer|dance|n_|e_(?!hug|meditate|belly|pushup))/;
 
+/** Every visit starts here; `look` is the way the camera looks. */
+const START = { x: -17, z: 211, look: Math.PI + 0.12, pitch: 0.12 };
+
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -268,11 +271,11 @@ export class Game {
     this.sea = new Sea(this.world, assets, this.player);
     this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
-    this.player.teleport(sp.x, sp.z);
     this.scene.add(this.player.character.root, this.cave.group);
     this.cave.keep.add(this.player.character.root).add(this.sky.dome);
 
     this.rig = new CameraRig(this.camera, this.world);
+    this.toStart();
     this.input = new Input(canvas);
     this.hud = new Hud(assets);
     this.touch = new TouchControls(this.input, canvas, params);
@@ -391,7 +394,7 @@ export class Game {
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
-      respawn: () => { this.player.teleport(sp.x, sp.z); this.rig.snap(); },
+      respawn: () => this.toStart(),
       setHour: (h) => { this.sky.time = h; },
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
@@ -534,7 +537,7 @@ export class Game {
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
-        kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
+        kept: () => [[sp.x, sp.z, 5], [START.x, START.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
       this.play.butterflies.meet(this.vegetation.instances);
       this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
@@ -626,7 +629,7 @@ export class Game {
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
-    if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); }
+    if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); this.rig.yaw = this.player.yaw = 0; this.rig.pitch = 0.2; }
     if (params.has('yaw')) this.rig.yaw = Number(params.get('yaw'));
     if (params.has('pitch')) this.rig.pitch = Number(params.get('pitch'));
     if (params.has('dist')) this.rig.dist = Number(params.get('dist'));
@@ -637,6 +640,14 @@ export class Game {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** To the start of the journey: on the sand, looking out over the bay with the ship and the arch in view. */
+  private toStart(): void {
+    this.player.teleport(START.x, START.z);
+    this.rig.yaw = START.look; this.rig.pitch = START.pitch;
+    this.player.yaw = START.look + Math.PI;
+    this.rig.snap();
   }
 
   /** The field of view of whichever view is in use. */
