@@ -33,10 +33,13 @@ CARVED = {
     '望海峰': ('望海峰', 0.9, 1.86, 300, dict(tall=True, sign=True)),
     '海拔二百零一米': ('海拔二百零一米', 0.8, 0.15, 330, dict(font='kai')),
 }
-# the islands off the bay: a sheet of their own, drawn only when one of them is in sight
+# the islands off the bay and the hot springs: a sheet of their own, drawn only when one of them is in sight
 ISLES = {
     **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
+    # the hot springs: the stone at the forecourt, the hut, the stall for eggs
+    '山涧温泉': ('山涧温泉', 1.5, 0.62, 275, dict(sign=True)),
+    '匾 暖泉小憩': ('暖泉小憩', 1.16, 0.27, 300, dict(gilt=True)), '匾 温泉蛋': ('温泉蛋', 0.78, 0.22, 330, dict(gilt=True)),
 }
 DIGITS = '零一二三四五六七八九'
 
