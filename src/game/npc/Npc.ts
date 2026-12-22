@@ -506,6 +506,13 @@ export class Npc {
     this.wardrobe.setFar(!full);
   }
 
+  /** The whole person with empty hands for a single picture somewhere else; call what comes back to have them as they were. */
+  lend(): () => void {
+    const d = this.detail, held = this.held;
+    this.setDetail(2); this.hold([]);
+    return () => { this.setDetail(d < 0 ? 0 : d); if (held) this.hold(held); };
+  }
+
   /** Every part at once, light model included (for the warm-up pass). */
   showAll(on: boolean): void {
     this.detail = -1;
