@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import { uploadOnly, whenRestored } from './lost';
+import { pass } from './passes';
+
+export interface BatchItem {
+  geometry: THREE.BufferGeometry;
+  matrix: THREE.Matrix4;
+  /** colour multiplied in (only when the batch is made with `tinted`) */
+  tint?: THREE.Color;
+  /** not drawn beyond this many metres (from its surface) */
+  far: number;
+  /** throws no shadow beyond this many metres */
+  shade: number;
+}
+
+/**
+ * Many different models that stand still and share one material, drawn with a single call. Each copy is still left out
+ * by itself when it is out of view, too far away, or (in the shadow map) when its shadow cannot be seen.
+ */
+export class StaticBatch extends THREE.BatchedMesh {
+  /** multiplies every `far`: the draw distance setting */
+  drawScale = 1;
+  /** leave out copies that are only a dot in the distance (not for lamps) */
+  speck = true;
+  /** plain shapes that only throw a shadow */
+  shadowOnly = false;
+  private readonly spheres: Float32Array;     // x, y, z, r of each item
+  private readonly fars: Float32Array;
+  private readonly shades: Float32Array;
+  private readonly shown: Uint8Array;
+
+  /** `keep`: the attributes the material needs (all when null); every geometry must have the same ones (see `layoutOf`). */
+  constructor(items: BatchItem[], material: THREE.Material, tinted = false, keep: readonly string[] | null = null) {
+    const geos = [...new Set(items.map((i) => i.geometry))];
+    super(items.length, geos.reduce((n, g) => n + g.getAttribute('position').count, 0), geos.reduce((n, g) => n + (g.index?.count ?? 0), 0), material);
+    this.perObjectFrustumCulled = false; this.sortObjects = false;       // both are done here, for the view and the shadow map alike
+    const ids = new Map<THREE.BufferGeometry, number>();
+    for (const g of geos) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      ids.set(g, this.addGeometry(packed(g, keep)));
+    }
+    const n = items.length, s = new THREE.Sphere();
+    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1);
+    items.forEach((it, i) => {
+      this.addInstance(ids.get(it.geometry)!);
+      this.setMatrixAt(i, it.matrix);
+      if (tinted) this.setColorAt(i, it.tint ?? _white);
+      s.copy(it.geometry.boundingSphere!).applyMatrix4(it.matrix);
+      this.spheres.set([s.center.x, s.center.y, s.center.z, s.radius], i * 4);
+      this.fars[i] = it.far; this.shades[i] = it.shade;
+    });
+    this.computeBoundingSphere();
+    this.matrixAutoUpdate = false;
+    // the models it was made from stay in memory: no need for a second copy of them here
+    const room = [...Object.values(this.geometry.attributes), this.geometry.index!].map((a) => [a as THREE.BufferAttribute, a.array.length] as const);
+    whenRestored(() => {
+      for (const [a, n] of room) a.array = new (a.array.constructor as Float32ArrayConstructor)(n);
+      for (const [g, id] of ids) this.setGeometryAt(id, packed(g, keep));
+    });
+    for (const [a] of room) a.clearUpdateRanges();
+    uploadOnly(this.geometry, true);
+  }
+
+  /** The renderer asks this before each pass; the answer also settles which copies that pass draws. */
+  override intersectsFrustum(frustum: THREE.Frustum): boolean {
+    const shadow = frustum === pass.shadow, S = this.spheres, cam = pass.eye, speck = this.speck ? pass.speck : 0, shown = this.shown, k = this.drawScale;
+    if (this.shadowOnly && !shadow) return false;
+    let any = false;
+    for (let i = 0, o = 0; i < shown.length; i++, o += 4) {
+      const c = _s.center.set(S[o], S[o + 1], S[o + 2]), r = (_s.radius = S[o + 3]), d = c.distanceTo(cam) - r;
+      const see = d < this.fars[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
+      if (see) any = true;
+      if (see !== (shown[i] === 1)) { shown[i] = see ? 1 : 0; this.setVisibleAt(i, see); }
+    }
+    return any;
+  }
+}
+
+/** Names and sizes of a geometry's attributes: only equal ones can share a batch. */
+export function layoutOf(g: THREE.BufferGeometry, keep: readonly string[] | null = null): string {
+  return Object.entries(g.attributes).filter(([n]) => !keep || keep.includes(n)).map(([n, a]) => (n === 'normal' || n === 'color' ? n : `${n}${a.itemSize}`)).sort().join() + (g.index ? '|i' : '');
+}
+
+/** The same shape with its attributes in one common format, whatever the pack stored them in: normals and colours take 8 bytes each. */
+function packed(g: THREE.BufferGeometry, keep: readonly string[] | null): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  out.setIndex(g.index); out.boundingSphere = g.boundingSphere; out.boundingBox = g.boundingBox;
+  for (const [name, a] of Object.entries(g.attributes)) {
+    if (keep && !keep.includes(name)) continue;
+    const n = a.count;
+    let to: THREE.BufferAttribute;
+    if (name === 'normal') {
+      to = new THREE.BufferAttribute(new Int16Array(n * 4), 4, true);
+      for (let i = 0; i < n; i++) to.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i));
+    } else if (name === 'color') {
+      to = new THREE.BufferAttribute(new Uint16Array(n * 4), 4, true);
+      for (let i = 0; i < n; i++) to.setXYZW(i, a.getX(i), a.getY(i), a.getZ(i), a.itemSize > 3 ? a.getW(i) : 1);
+    } else if (a.array instanceof Float32Array && !(a as unknown as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) to = a as THREE.BufferAttribute;
+    else {
+      to = new THREE.BufferAttribute(new Float32Array(n * a.itemSize), a.itemSize);
+      for (let i = 0; i < n; i++) for (let c = 0; c < a.itemSize; c++) to.setComponent(i, c, a.getComponent(i, c));
+    }
+    out.setAttribute(name, to);
+  }
+  return out;
+}
+
+const _s = new THREE.Sphere(), _white = new THREE.Color(1, 1, 1);
