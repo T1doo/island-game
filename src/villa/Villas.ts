@@ -93,11 +93,11 @@ export class Villas {
   }
 
   /** Who works in a building and where they stand (world space, yaw as for people), or null until its data are there. */
-  staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null {
+  staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[]; seat?: number }[] | null {
     const v = this.villas.find((x) => x.site.id === id);
     if (!v?.data || !v.group.parent) return null;
     const base = v.group.position.y, at = (x: number, y: number, z: number) => { const [wx, wz] = toWorld(v.site, x, z); return new THREE.Vector3(wx, base + y, wz); };
-    return (v.data.staff ?? []).map((s) => ({ role: s.role, at: at(s.at[0], s.at[1], s.at[2]), yaw: s.r + v.site.rot * Math.PI / 2, path: s.path?.map(([x, z]) => at(x, s.at[1], z)) }));
+    return (v.data.staff ?? []).map((s) => ({ role: s.role, at: at(s.at[0], s.at[1], s.at[2]), yaw: s.r + v.site.rot * Math.PI / 2, path: s.path?.map(([x, z]) => at(x, s.at[1], z)), seat: s.seat === undefined ? undefined : base + s.seat }));
   }
 
   /**

@@ -282,6 +282,18 @@ export class Sites {
       this.route.trail.spur([[way.x, way.z], [fx, fz]], true);
       this.route.openRail(way.x, way.z, 2.2);
     }
+    // round the observatory 观星台: pines on the slope, azaleas in the court, slabs from the trail
+    {
+      const s = VILLAS.find((v) => v.id === 'star')!, y = s.pad + s.floor - 0.45, yaw = s.rot * Math.PI / 2;
+      for (const [lx, lz, k, red] of [[8.0, 5.6, 0.55, 1], [7.2, 5.75, 0.42, 0], [5.6, -5.0, 0.5, 0], [8.0, -5.0, 0.45, 1], [-8.6, 5.6, 0.55, 0], [-8.5, 0.6, 0.45, 1]] as const) { const [x, z] = toWorld(s, lx, lz); this.put(red ? 'azaleaRed' : 'azaleaPink', x, z, lx * 5, { y: y - 0.04, scale: k, far: 120 }, 0); }
+      for (const [lx, lz, turn, k, kind] of [[-11.9, 2.6, -1.2, 1.15, 'cliffPine'], [-12.2, -3.4, -2, 1.1, 'rockPine'], [11.6, 5.4, 0.9, 1.1, 'cliffPine'], [11.4, -7.6, 2.2, 0.95, 'rockPine'], [3.4, 9.4, 0.2, 1, 'cliffPine']] as const) {
+        const [x, z] = toWorld(s, lx, lz);
+        this.put(kind, x, z, yaw + turn, { y: w.terrainAt(x, z) - 0.15, scale: k, solid: 'post', far: 420 }, 1.6);
+      }
+      const [fx, fz] = toWorld(s, 14.7, -2), way = this.beside(fx, fz, 0);
+      this.route.trail.spur([[way.x, way.z], [fx, fz]], true);
+      this.route.openRail(way.x, way.z, 2.2);
+    }
     // the watchtower on the north-east shoulder: stairs up to a deck above the trees, joined to the trail by a gangway
     {
       const S = this.route.plan.stations, zc = -214.4;

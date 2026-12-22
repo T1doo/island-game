@@ -28,13 +28,14 @@ export const HAVENS: Haven[] = [
 ];
 
 /** Those who have a door or a counter of their own nearby go there instead: a named place (Spots.ts), and what they do at it. */
-export const OWN: Record<string, { at: string; do: 'inside' | 'shop' | 'mix' | 'grill'; within: number }> = {
+export const OWN: Record<string, { at: string; do: 'inside' | 'shop' | 'mix' | 'grill' | 'teaShop'; within: number }> = {
   haishen: { at: 'stall:fruit', do: 'shop', within: 60 }, agui: { at: 'stall:grill', do: 'grill', within: 40 }, tang: { at: 'stall:drinks', do: 'mix', within: 40 },
   dapeng: { at: 'stall:fish', do: 'shop', within: 60 }, qiuyi: { at: 'pier:stall', do: 'shop', within: 40 },
+  yunpopo: { at: 'teahill:master', do: 'teaShop', within: 75 },
   shitou: { at: 'home:trailTent', do: 'inside', within: 60 }, miduo: { at: 'home:lagoonTent', do: 'inside', within: 60 },
 };
 
 /** Places that have a roof already (beginnings of their names). */
-export const DRY = ['stall:', 'pavilion:', 'home:', 'pier:stall', 'pier:end', 'bell:rope', 'grove:'];
+export const DRY = ['stall:', 'pavilion:', 'home:', 'pier:stall', 'pier:end', 'bell:rope', 'grove:', 'teahill:master', 'teahill:rack'];
 /** Farther than this nobody runs for a roof: they are wet by then anyway. */
 export const REACH = 75;
