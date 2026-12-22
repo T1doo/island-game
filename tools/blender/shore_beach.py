@@ -559,9 +559,11 @@ def hull_surface(mb, L, beam, depth, sheer, keel, col, inner=False, n=36, m=14, 
     return pts
 
 
-def canoe(emit):
-    """Outrigger canoe 5.4 m long, painted hull with a cream band and an eye on the bow, thwarts, paddles, a lashed float."""
+def canoe(emit, loose=False):
+    """Outrigger canoe 5.4 m long, painted hull with a cream band and an eye on the bow, thwarts, paddles, a lashed float.
+    `loose`: ready to be paddled, with a slatted floor, and the paddle and the chocks as models of their own."""
     paint, solid, planks = MB(), MB(), MB()
+    oar, blocks = (MB(), MB()) if loose else (planks, planks)
     L = 5.4
     sheer = lambda t: 0.5 + 0.3 * abs(t) ** 3.2
     keel = lambda t: 0.02 + 0.34 * abs(t) ** 5
@@ -582,7 +584,7 @@ def canoe(emit):
             c = v3(s * 2.2, 0.47, z * 0.2)
     for x in (-1.5, -0.45, 0.6, 1.6):                           # thwarts
         w = 0.38 * (1 - abs(2 * x / L) ** 2.4) ** 0.75
-        box(planks, v3(x, 0.42, 0), (0.09, 0.014, w - 0.01), WHITE)
+        box(planks, v3(x, 0.42, 0), (0.09, 0.014, w - 0.022), WHITE)
     # outrigger on two curved arms (on the -Z side)
     fl = [v3(x, 0.1 + 0.16 * abs(x / 1.6) ** 4, -1.35) for x in np.linspace(-1.6, 1.6, 17)]
     tube(paint, fl, [0.03 + 0.07 * (1 - abs(x / 1.6) ** 3) for x in np.linspace(-1.6, 1.6, 17)], 10, [PAINT_WHITE] * 17, [(0, 0)] * 17)
@@ -601,11 +603,17 @@ def canoe(emit):
         torus(solid, v3(x + 0.03, 0.17, -1.35), 0.1, 0.012, ROPE, 14, 5, M=rot_z(math.pi / 2))
     # two paddles inside, a bailer, a coiled painter
     for k, (y, r) in enumerate(((0.47, 0.05), (0.49, -0.07))):
-        M = rot_y(r) @ rot_z(0.02)
-        o = v3(-0.1, y, 0.05 - 0.12 * k)
-        cylinder(planks, o + M @ v3(-0.75, 0, 0), o + M @ v3(0.42, 0, 0), 0.015, 0.015, 8, WHITE)
-        soft(planks, o + M @ v3(0.7, 0, 0), (0.3, 0.012, 0.085), WARM, e=(0.75, 0.6), seg=(18, 4), M=M)
-        cylinder(planks, o + M @ v3(-0.76, 0, -0.05), o + M @ v3(-0.76, 0, 0.05), 0.013, 0.013, 7, WARM)
+        if loose and k:
+            break
+        M = np.eye(3) if loose else rot_y(r) @ rot_z(0.02)
+        o = v3(0, 0, 0) if loose else v3(-0.1, y, 0.05 - 0.12 * k)      # by itself: along X, its blade at +X, the grip at x = -0.76
+        cylinder(oar, o + M @ v3(-0.75, 0, 0), o + M @ v3(0.42, 0, 0), 0.015, 0.015, 8, WHITE)
+        soft(oar, o + M @ v3(0.7, 0, 0), (0.3, 0.012, 0.085), WARM, e=(0.75, 0.6), seg=(18, 4), M=M)
+        cylinder(oar, o + M @ v3(-0.76, 0, -0.05), o + M @ v3(-0.76, 0, 0.05), 0.013, 0.013, 7, WARM)
+    if loose:                                                  # bottom boards above the bilge, so the sea is never seen inside
+        for x in np.linspace(-1.79, 1.79, 21):
+            w = 0.38 * (1 - abs(2 * x / L) ** 2.4) ** 0.75
+            box(planks, v3(x, 0.2 + 0.05 * abs(x / 2) ** 4, 0), (0.082, 0.009, w * 0.74), shade(WARM, 0.86 + 0.14 * ((x * 7.3) % 1)))
     coil(solid, v3(2.0, 0.45, 0), 0.12, 0.013, 4, ROPE, thick=0.02)
     for s in (-1, 1):                                          # eyes on the bow
         c = v3(2.13, 0.54, s * 0.222)
@@ -615,13 +623,17 @@ def canoe(emit):
     # chocks that keep it upright on the sand
     for x in (-1.3, 1.3):
         for s in (-1, 1):
-            box(planks, v3(x, 0.05, s * 0.27), (0.07, 0.1, 0.05), DARK, M=rot_x(-s * 0.5))
+            box(blocks, v3(x, 0.05, s * 0.27), (0.07, 0.1, 0.05), DARK, M=rot_x(-s * 0.5))
     out(emit, 'canoe', paint=paint, solid=solid, tri_planks=planks)
+    if loose:
+        out(emit, 'canoePaddle', tri_wood_whole=oar)
+        out(emit, 'canoeChocks', tri_planks=blocks)
 
 
-def kayak(emit):
-    """Sea kayak 4 m long: moulded hull, deck with two hatches, seat, bungee lines and a two-bladed paddle."""
+def kayak(emit, loose=False):
+    """Sea kayak 4 m long: moulded hull, deck with two hatches, seat, bungee lines and a two-bladed paddle (`loose`: a model of its own)."""
     paint, solid = MB(), MB()
+    oar = MB() if loose else solid
     L = 4.0
     sheer = lambda t: 0.27 + 0.13 * abs(t) ** 3
     keel = lambda t: 0.0 + 0.3 * abs(t) ** 4.5
@@ -668,13 +680,15 @@ def kayak(emit):
     for t in (-0.93, 0.93):
         p = P(t, 0)
         pipe(solid, [p + v3(-0.04, 0.0, 0), p + v3(-0.02, 0.06, 0), p + v3(0.02, 0.06, 0), p + v3(0.04, 0, 0)], 0.007, CORAL, 6, bend=0.02)
-    M = rot_y(0.42)
-    o = v3(0.35, 0.425, 0)
-    cylinder(solid, o + M @ v3(-0.85, 0, 0), o + M @ v3(0.85, 0, 0), 0.0155, 0.0155, 9, BLACK)
+    M = np.eye(3) if loose else rot_y(0.42)
+    o = v3(0, 0, 0) if loose else v3(0.35, 0.425, 0)
+    cylinder(oar, o + M @ v3(-0.85, 0, 0), o + M @ v3(0.85, 0, 0), 0.0155, 0.0155, 9, BLACK)
     for s in (-1, 1):
-        soft(solid, o + M @ v3(s * 1.06, 0, 0), (0.24, 0.012, 0.09), SUN, e=(0.7, 0.6), seg=(18, 4), M=M @ rot_x(0.5 * s + 0.3))
-        torus(solid, o + M @ v3(s * 0.8, 0, 0), 0.019, 0.006, CREAM, 12, 5, M=M @ rot_z(math.pi / 2))
+        soft(oar, o + M @ v3(s * 1.06, 0, 0), (0.24, 0.012, 0.09), SUN, e=(0.7, 0.6), seg=(18, 4), M=M @ rot_x(0.5 * s + 0.3))
+        torus(oar, o + M @ v3(s * 0.8, 0, 0), 0.019, 0.006, CREAM, 12, 5, M=M @ rot_z(math.pi / 2))
     out(emit, 'kayak', paint=paint, solid=solid)
+    if loose:
+        out(emit, 'kayakPaddle', solid=oar)
 
 
 def anchor(emit):
@@ -851,8 +865,8 @@ def tiki_parasol(emit):
     out(emit, 'tikiParasol', tri_planks=planks, tri_thatch=thatch, solid=solid)
 
 
-def clothesline(emit):
-    """Washing line between two forked poles: towels, a wetsuit, shorts, swimwear, each held by pegs."""
+def clothesline(emit, loose=False):
+    """Washing line between two forked poles: towels, a wetsuit, shorts, swimwear, each held by pegs. `loose`: the first towel is a model of its own (lineTowel)."""
     planks, solid, canvas = MB(), MB(), MB()
     for sx in (-1, 1):
         tube(planks, [v3(sx * 2.38, -0.5, 0), v3(sx * 2.34, 0.9, 0.02), v3(sx * 2.3, 1.95, 0)], [0.062, 0.055, 0.045], 9, [DARK, WARM, WARM], [(0, 0)] * 3)
@@ -872,7 +886,13 @@ def clothesline(emit):
         W = lambda u, v: v3(x + (2 * u - 1) * outline(v), Y(x + (2 * u - 1) * outline(v)) * (1 - v) + (Y(x) - h) * v + (0 if v else 0.004), 0.05 * math.sin(u * 7 + ph) * v + 0.014)
         sheet(canvas, W, nu, nv, col, wind=lambda u, v: (0.5 * v * v, ph), flat=True)
     st = lambda a, b, n: (lambda u, v: a if int(v * n) % 2 == 0 else b)
-    shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nv=18)
+    if loose:
+        rest, canvas = canvas, MB()
+        shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nu=11, nv=36)
+        out(emit, 'lineTowel', canvas=canvas)
+        canvas = rest
+    else:
+        shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nv=18)
     for x in (-2.03, -1.42): peg(x)
     shape(-0.86, lambda v: 0.32, 0.95, lambda u, v: SKY if 0.12 < v < 0.88 else CREAM, 0.7)
     for x in (-1.13, -0.6): peg(x)

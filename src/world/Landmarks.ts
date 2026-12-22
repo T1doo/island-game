@@ -632,11 +632,8 @@ export class Landmarks {
       this.put('shipwreck', x, z, yaw, { y: -0.5, solid: 'mesh', far: 700 }, 0);
       w.keepClear(x + s * 5, z + c * 5, 5);
       this.spots.wrecks.push({ x: x + s * 2.5 + c * 2.4, z: z + c * 2.5 - s * 2.4 });
-      this.put('crateStack', -283.5, -368.5, 0.9, { solid: 'tall' }, 1.1);
-      this.put('barrelTable', -300.5, -367.5, 0.3, { solid: 'tall' }, 1.0);
-      this.put('basketSet', -281.2, -366.9, 2.1, { solid: 'low' }, 0.9);
+      // (the castaway's camp in front of it is laid out in Beaches.ts)
       this.spots.fishing.push({ x: -304.5, z: -377.6, yaw: Math.PI, water: 'sea' });
-      this.bench(-296.5, -363.5, Math.PI + 0.2);
     }
     // ---- the covered bridge where the east path crosses the river, and the water mill upstream of it
     {
