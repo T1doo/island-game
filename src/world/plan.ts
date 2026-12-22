@@ -63,6 +63,7 @@ export const POIS: Poi[] = [
   { id: 'meadow', name: '花海草甸', kind: 'landmark', x: -344, z: 38, built: true, blurb: '雨林深处的一大片花海：荡秋千、野餐，站着别动，蝴蝶会停到肩上' },
   { id: 'forestLake', name: '林中湖', kind: 'water', x: -187, z: -89, built: true, blurb: '山崖下的荷花湖：撑竹筏看瀑布，坐水滑道冲进湖里，傍晚放荷花灯' },
   { id: 'banyan', name: '许愿大榕树', kind: 'landmark', x: -293, z: 86, built: true, blurb: '一棵树长成一片林：长绳秋千荡得老高，系条红丝带许个愿' },
+  { id: 'archery', name: '林间射箭场', kind: 'landmark', x: -226, z: -211, built: true, blurb: '拉弓射草靶、移动靶和葫芦，十支箭一轮，看看能拿多少分' },
   { id: 'bambooGrove', name: '竹林迷宫', kind: 'landmark', x: -225, z: 89, built: true, blurb: '竹墙围成的迷宫：找到中间的铜锣敲响它，墙角还躲着三只石熊猫' },
   { id: 'balloon', name: '热气球场', kind: 'viewpoint', x: -93.5, z: 89.5, built: true, blurb: '登上吊篮点火升空，可以飞遍全岛，在哪里降落都行' },
   { id: 'fork', name: '三岔口', kind: 'landmark', x: -30, z: -14, built: true, blurb: '去瀑布、东岸和登山口的岔路' },

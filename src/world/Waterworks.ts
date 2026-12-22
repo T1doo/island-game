@@ -3,6 +3,7 @@ import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
 import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
 import type { World } from './World';
+import type { CaveField } from '../cave/field';
 
 const FRESH_FRAG = /* glsl */ `
   ${GLSL_COMMON}
@@ -13,11 +14,24 @@ const FRESH_FRAG = /* glsl */ `
   varying vec3 vWPos;
   varying vec2 vUv;      // x: across (0..1), y: metres along
   varying float vFoamy;
+  #ifdef CUT
+    uniform vec4 uCut;     // x0, z0, x1, z1
+  #endif
+  #ifdef BED
+    varying float vBed;
+  #endif
   void main() {
+    #ifdef CUT
+      if (vWPos.x > uCut.x && vWPos.z > uCut.y && vWPos.x < uCut.z && vWPos.z < uCut.w) discard;
+    #endif
     vec3 toCam = uCamPos - vWPos;
     float dist = length(toCam);
     vec3 V = toCam / dist;
-    float ground = terrainHeight(vWPos.xz);
+    #ifdef BED
+      float ground = vBed;
+    #else
+      float ground = terrainHeight(vWPos.xz);
+    #endif
     float depth = max(vWPos.y - ground, 0.0);
     vec2 fuv = vec2(vUv.x * 2.2, vUv.y * 0.22);
     vec3 n1 = texture2D(tNormal, fuv * 0.9 + vec2(0.0, -uTime * 0.16 * uFlow)).xyz * 2.0 - 1.0;
@@ -70,7 +84,14 @@ const FRESH_VERT = /* glsl */ `
   varying vec3 vWPos;
   varying vec2 vUv;
   varying float vFoamy;
+  #ifdef BED
+    attribute float bed;
+    varying float vBed;
+  #endif
   void main() {
+    #ifdef BED
+      vBed = bed;
+    #endif
     vUv = uv; vFoamy = foamy;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWPos = wp.xyz;
@@ -88,7 +109,7 @@ export class Waterworks {
   /** where the forest fall lands (sound, spray on whoever stands there) */
   readonly lakeFall = new THREE.Vector3();
 
-  constructor(world: World, assets: GameAssets) {
+  constructor(world: World, assets: GameAssets, cave: CaveField) {
     const tex = assets.tex;
     const freshMat = (flow: number) => new THREE.ShaderMaterial({
       uniforms: { ...allUniforms(), tNormal: { value: tex.water_n }, tFoam: { value: tex.foam }, tNoise: { value: tex.noise }, uFlow: { value: flow } },
@@ -141,7 +162,7 @@ export class Waterworks {
     ribbon(world.meta.upper, 0.08, 0.7, 1.5, [0.45, 0.6]);   // wells up at the spring, quickens at the lip
 
     // still water: a disc with a few rings so it can carry per-vertex foam
-    const disc = (c: { x: number; z: number; level: number }, reach: number[], RINGS: number): THREE.BufferGeometry => {
+    const disc = (c: { x: number; z: number; level: number }, reach: number[], RINGS: number, cut?: THREE.Vector4): THREE.BufferGeometry => {
       const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [], SEGS = reach.length;
       for (let r = 0; r <= RINGS; r++) for (let s = 0; s < SEGS; s++) {
         const a = (s / SEGS) * Math.PI * 2, rad = (r / RINGS) * reach[s];
@@ -159,12 +180,17 @@ export class Waterworks {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('foamy', new THREE.Float32BufferAttribute(foamy, 1));
       g.setIndex(idx);
-      const m = new THREE.Mesh(g, freshMat(0.25));
+      const mat = freshMat(0.25);
+      if (cut) { mat.defines = { CUT: '' }; mat.uniforms.uCut = { value: cut }; }
+      const m = new THREE.Mesh(g, mat);
       m.renderOrder = 8;
       this.group.add(m);
       return g;
     };
     let poolGeo: THREE.BufferGeometry;
+    // Behind the fall the pool runs on into the cave. The ground of the island says nothing about the bed there, so this part
+    // of the surface carries its own: the lower of the shore and the floor of the passage.
+    const IN = new THREE.Vector4(15.5, -76.5, 26, -66);
     {
       const SEGS = 72, R = lm.pool.r + 6;
       // the surface is cut to the shore: it reaches just under the bank where the ground rises out of the water,
@@ -177,7 +203,15 @@ export class Waterworks {
         reach.push(rr);
       }
       const sm = reach.map((_, k) => Math.min(reach[k], (reach[(k + SEGS - 1) % SEGS] + reach[k] + reach[(k + 1) % SEGS]) / 3 + 0.4));
-      poolGeo = disc(lm.pool, sm, 8);
+      poolGeo = disc(lm.pool, sm, 8, IN);
+    }
+    const inlet = this.inlet(world, cave, IN, lm.pool.level);
+    {
+      const mat = freshMat(0.25);
+      mat.defines = { BED: '' };
+      const m = new THREE.Mesh(inlet, mat);
+      m.renderOrder = 8;
+      this.group.add(m);
     }
     // the lake in the forest, cut just under its bank
     const lakeGeo = disc({ ...LAKE_CENTRE, level: LAKE_LEVEL }, Array.from({ length: 96 }, (_, s) => {
@@ -199,7 +233,7 @@ export class Waterworks {
     const lip = brook[brook.length - 1][1];
 
     // waterfall: a sheet that leaves the lip and arcs into the pool
-    const pour = (f: Fall, water: THREE.BufferGeometry, landing: THREE.Vector3, churn: number, drops: number, spread: number): void => {
+    const pour = (f: Fall, waters: THREE.BufferGeometry[], landing: THREE.Vector3, churn: number, drops: number, spread: number): void => {
       const H = f.top - f.bottom;
       const SEG = 40, ACROSS = 8;
       const pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -223,7 +257,7 @@ export class Waterworks {
         rows.push([out, y]);
       }
       landing.set(f.x + f.dirX * (out + 0.3), f.bottom, f.z + f.dirZ * (out + 0.3));
-      {
+      for (const water of waters) {
         const pp = water.getAttribute('position'), fo = water.getAttribute('foamy') as THREE.BufferAttribute;
         for (let i = 0; i < pp.count; i++) fo.setX(i, Math.max(0, 1 - Math.hypot(pp.getX(i) - landing.x, pp.getZ(i) - landing.z) / churn));
       }
@@ -279,6 +313,8 @@ export class Waterworks {
             vec3 col = mix(glass, white, torn) * lightCol;
             col = mix(col, lightCol, smoothstep(0.85, 1.0, vUv.y) * 0.7);
             col = applyFog(col, distance(vWPos, uCamPos));
+            // where the sheet brushes the cliff it goes over into it instead of being cut along the rock's facets
+            alpha *= smoothstep(0.0, 0.35, groundGap(vWPos));
             gl_FragColor = vec4(col, alpha * 0.93);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -299,14 +335,25 @@ export class Waterworks {
         uniforms: { ...allUniforms(), uScale: { value: 600 } },
         transparent: true, depthWrite: false, fog: false,
         vertexShader: /* glsl */ `
-          attribute vec2 seed; varying float vA; uniform float uScale;
-          void main() { vA = seed.x; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = seed.y * uScale / max(1.0, -mv.z); }`,
+          attribute vec2 seed; varying float vA; varying vec3 vC; varying vec3 vX; varying vec3 vY; uniform float uScale;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+            gl_PointSize = seed.y * uScale / max(1.0, -mv.z);
+            // right in front of the lens a puff would be one flat pane
+            vA = seed.x * smoothstep(0.8, 4.0, -mv.z);
+            // the puff as it stands in the world: its middle, and its half width and height
+            float half_ = seed.y * 1.1 / projectionMatrix[1][1] * min(1.0, -mv.z);
+            vC = position; vX = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * half_; vY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * half_;
+          }`,
         fragmentShader: /* glsl */ `
           ${GLSL_COMMON}
-          varying float vA;
+          varying float vA; varying vec3 vC; varying vec3 vX; varying vec3 vY;
           void main() {
-            float d = length(gl_PointCoord - 0.5) * 2.0;
+            vec2 o = gl_PointCoord * 2.0 - 1.0;
+            float d = length(o);
             float a = smoothstep(1.0, 0.0, d); a *= a;
+            // thins out towards the rock, so the puffs are not cut off along its edges
+            a *= smoothstep(0.0, 1.1, groundGap(vC + vX * o.x - vY * o.y));
             vec3 col = uSunColor * 0.14 + uAmbient * 0.3;
             gl_FragColor = vec4(col, a * vA * 0.1);
             #include <tonemapping_fragment>
@@ -319,8 +366,45 @@ export class Waterworks {
       this.mists.push({ points, data, base: landing.clone(), dir: new THREE.Vector3(f.dirX, 0, f.dirZ), size: spread });
       this.group.add(points);
     };
-    pour(lm.fall, poolGeo, new THREE.Vector3(), 9, 260, 1);
-    pour({ ...FALL, top: lip, bottom: LAKE_LEVEL }, lakeGeo, this.lakeFall, 5, 90, 0.5);
+    pour(lm.fall, [poolGeo, inlet], new THREE.Vector3(), 9, 260, 1);
+    pour({ ...FALL, top: lip, bottom: LAKE_LEVEL }, [lakeGeo], this.lakeFall, 5, 90, 0.5);
+  }
+
+  /** The pool where it reaches in behind the fall: a fine net over the box `r`, with the bed at every corner. */
+  private inlet(world: World, cave: CaveField, r: THREE.Vector4, level: number): THREE.BufferGeometry {
+    const S = 0.35, nx = Math.ceil((r.z - r.x) / S), nz = Math.ceil((r.w - r.y) / S), W = nx + 1, bed = new Float32Array(W * (nz + 1)).fill(NaN);
+    const X = (i: number) => r.x + (r.z - r.x) * i / nx, Z = (j: number) => r.y + (r.w - r.y) * j / nz;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = X(i), z = Z(j), g = world.surfaceTerrainAt(x, z), f = cave.floorBelow(x, level + 1.2, z, 3);
+      if (g < level + 0.3) bed[j * W + i] = Number.isNaN(f) ? g : Math.min(g, f);
+      else if (!Number.isNaN(f)) bed[j * W + i] = f;
+    }
+    // inside the rock: as deep as the water beside it, so the surface runs into the wall instead of fading out before it
+    for (let pass = 0; pass < 4; pass++) {
+      const was = bed.slice();
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+        if (!Number.isNaN(was[j * W + i])) continue;
+        let sum = 0, n = 0;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const v = i + a < 0 || i + a > nx || j + b < 0 || j + b > nz ? NaN : was[(j + b) * W + i + a];
+          if (!Number.isNaN(v)) { sum += v; n++; }
+        }
+        if (n) bed[j * W + i] = sum / n;
+      }
+    }
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { pos.push(X(i), level, Z(j)); uv.push(X(i) * 0.16, Z(j) * 1.6); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
+      if (![a, b, c, d].some((k) => Number.isNaN(bed[k]))) idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('foamy', new THREE.BufferAttribute(new Float32Array(pos.length / 3), 1));
+    g.setAttribute('bed', new THREE.BufferAttribute(bed.map((v) => (Number.isNaN(v) ? level + 1 : v)), 1));
+    g.setIndex(idx);
+    return g;
   }
 
   update(dt: number, viewportH: number, cam: THREE.Vector3): void {

@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadHeld } from '../game/held';
 import { whenRestored } from '../render/lost';
-import { onPhone } from './phoneTextures';
+import { AS_STORED, onPhone } from './phoneTextures';
 import { parseCave, type CaveData } from '../cave/data';
 
 const BASE = import.meta.env.BASE_URL;
@@ -40,7 +40,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -175,7 +175,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
-    if (name.startsWith('blossom')) t.flipY = false;      // read with the uv of the models as glTF writes them
+    if (AS_STORED.test(name)) t.flipY = false;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   }), '贴图');
