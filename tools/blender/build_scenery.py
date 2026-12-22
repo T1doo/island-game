@@ -1,6 +1,7 @@
 """Builds the beach and mountain set pieces with headless Blender and exports public/models/scenery.glb,
 the remodelled palms, banana plant and camp as public/models/plants.glb (they override props.glb),
-and the things to play with and village furniture of scenery_play.py as public/models/play.glb.
+and the things to play with and village furniture of scenery_play.py as public/models/play.glb,
+and the surfing gear of scenery_surf.py as public/models/surf.glb.
 
 Run:  python tools/blender/build_scenery.py      (needs `pip install bpy numpy`)
 Object naming: <asset>__<kind>__lod0, kinds are listed in scenery_beach.py. Placement is in src/world/Dressing.ts.
@@ -44,11 +45,16 @@ from scenery_sights import build_sights  # noqa: E402
 
 build_sights(emit)
 PLAY = OBJECTS[N_PLANTS:]
+from scenery_surf import build_surf  # noqa: E402
+
+N_PLAY = len(OBJECTS)
+build_surf(emit)
+SURF = OBJECTS[N_PLAY:]
 PLANTS = PLANTS[:N_PLANTS - len(SCENERY)]
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 ONLY = [a for a in sys.argv[1:] if a.endswith('.glb')]          # e.g. `build_scenery.py play.glb` writes just that pack
-for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY)):
+for file, objs in (('scenery.glb', SCENERY), ('plants.glb', PLANTS), ('play.glb', PLAY), ('surf.glb', SURF)):
     if ONLY and file not in ONLY:
         continue
     path = os.path.join(OUT, file)

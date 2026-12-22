@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { dressMaterial, glowLevel, type DressMaterial } from './dressMaterials';
+import { buildHull, type Hull } from './Hull';
 import { buildShape, type SolidShape } from './Solids';
 import type { World } from './World';
 
@@ -10,8 +11,12 @@ export interface PlaceOptions {
   scale?: number;
   /** colour of the painted and cloth parts */
   tint?: THREE.ColorRepresentation;
-  /** how it collides: 'low' can be stepped on where it is low enough, 'tall' blocks everywhere it stands, 'post' is a thin pole */
-  solid?: 'low' | 'tall' | 'post';
+  /**
+   * how it collides: 'low' can be stepped on where it is low enough, 'tall' blocks everywhere it stands, 'post' is a
+   * thin pole. 'mesh' collides exactly as drawn, with floors, stairs, doorways, railings and ceilings (see Hull): the
+   * right choice for anything that can be entered, climbed or walked under.
+   */
+  solid?: 'low' | 'tall' | 'post' | 'mesh';
   /** metres pushed into the ground */
   sink?: number;
   /** which parts collide (default: everything but cloth, nets and lamps) */
@@ -27,6 +32,11 @@ const CELL = 72;
 const WHITE = new THREE.Color(1, 1, 1);
 /** parts that never collide: cloth, nets, lamps, and anything marked -deco */
 const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
+/** Models with an inside, a way up or a way under: these always collide as drawn, whatever `solid` says. */
+const AS_DRAWN = new Set([
+  'lifeguard', 'watchtower', 'hexPavilion', 'bellTower', 'cabana', 'stallFruit', 'stallDrinks', 'stallFish', 'surfShack', 'shrine', 'torii', 'welcomeArch',
+  'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
+]);
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /**
@@ -40,6 +50,7 @@ export class Dressing {
   private batches: Batch[] = [];
   private mats = new Map<string, DressMaterial>();
   private shapes = new Map<string, SolidShape | null>();
+  private hulls = new Map<string, Hull | null>();
   private dummy = new THREE.Object3D();
 
   constructor(private world: World, private assets: GameAssets) {}
@@ -54,7 +65,12 @@ export class Dressing {
     const d = this.dummy;
     d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(scale); d.updateMatrix();
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
-    if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
+    if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
+      if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => !SOFT.test(p.key)));
+      const hull = this.hulls.get(asset);
+      // walls marked -cut open up in front of the player by themselves: the camera may stay outside those
+      if (hull) this.world.addHull(asset, hull, x, y, z, yaw, scale, hull.radius * scale > 1 && !parts.some((p) => p.key.endsWith('-cut')));
+    } else if (o.solid === 'post') this.world.addCollider(x, z, 0.12 * scale);
     else if (o.solid) {
       const key = `${asset}:${o.solid}:${o.kinds ?? ''}`;
       if (!this.shapes.has(key)) {

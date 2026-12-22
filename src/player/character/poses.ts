@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACT_CUES } from './acts';
+import { surfClips } from './surfPoses';
 
 /**
  * Hand-authored poses for actions the animation library lacks (tree climbing, sunbathing, waving...).
@@ -639,6 +640,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     [2.24, turned(tuck, Q4)], [2.38, turned(tuck, 2 * Q4)], [2.52, turned(tuck, 3 * Q4)], [2.66, tuck], [2.85, star], [3.3, starB], [3.7, star], [4.0, swing(1)]] as [number, BodyPose][])
     .map(([t, pose]) => ({ t, pose })), { flow: true }));
 
+  out.push(...surfClips(rig));
   return out;
 }
 

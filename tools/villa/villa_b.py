@@ -43,6 +43,7 @@ def shell(v):
         v.block(-14.4 - k * 0.4, -4.0, 4.6, -14.0 - k * 0.4, F0 - 0.14 * (k + 1), 8.2, 'travertine', skip='D', lm=0.5)
     for (a, c, b, d) in ((-13.6, 4.4, -11.4, 5.2), (11.4, 4.4, 13.6, 5.2), (6.5, 11.2, 7.1, 16.0)):
         v.block(a, F0, c, b, F0 + 0.55, d, S, skip='D', lm=0.5, mats={'U': 'soil'})
+        v.planting(a, c, b, d, F0 + 0.55)
 
     # ------------------------------------------------------------ entrance porch (back, -z)
     v.slab(-10.4, -11.6, -4.6, -9.15, F0, 0.3, 'travertine', 'concrete', edge='travertine', lm_bottom=0, skip='D')
@@ -140,6 +141,15 @@ def shell(v):
         dict(at=8.0, w=0.9, head=2.3, kind='door', mat='walnut', hinge='a', swing=-1, label='浴室门'),
     ])
     v.wall(6, -9, 6, -2, F2, C2, INT, (P, 'marble_beige'))
+
+    # string courses over the floor edges, dressed corners
+    for F in (F1, F2):
+        v.band(-11.17, -9, 11.17, -9, F - 0.32, F + 0.05, -1)
+        v.band(-11, -9.17, -11, 3.99, F - 0.32, F + 0.05, -1)
+        v.band(11, -9.17, 11, 3.99, F - 0.32, F + 0.05, 1)
+    for (y0, y1) in ((F0 - 0.34, F1 - 0.32), (F1 + 0.05, F2 - 0.32), (F2 + 0.05, C2)):
+        v.quoin(-11, -9, y0, y1, -1, -1)
+        v.quoin(11, -9, y0, y1, 1, -1)
 
     # ------------------------------------------------------------ stairs: two flights side by side in a hall open to the roof
     v.stair(-10.84, -9.6, -2.2, -7.4, F0, F1, 20, axis='z', open_sides=('+',))
