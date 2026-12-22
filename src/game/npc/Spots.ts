@@ -4,6 +4,7 @@ import type { Landmarks } from '../../world/Landmarks';
 import type { Route } from '../../world/Route';
 import type { Sites } from '../../world/Sites';
 import { FISH_HOUSE } from '../../world/Harbor';
+import { byTree, ROPE as BATH_ROPE } from '../../world/Pool';
 import { TENTS } from '../../world/tents';
 import type { World } from '../../world/World';
 import { ringerPlace } from '../play/Instruments';
@@ -83,6 +84,8 @@ export class Spots {
     named.set('clearing:flowers', { x: c.x + 8.7, z: c.z + 6.7, yaw: 0.95 }); named.set('clearing:well', { x: c.x + 11.4, z: c.z - 0.9, yaw: 1.0 });
     if (L.balloon) { const b = L.balloon; named.set('balloon:a', { x: b.x + 3.3, z: b.z + 0.9, yaw: 1.3 }); named.set('balloon:b', { x: b.x + 1.2, z: b.z + 3.4, yaw: 0.3 }); }
     if (L.bells[0]) { const b = L.bells[0]; named.set('bell:front', { x: b.x + 0.6, z: b.z + 5.2, yaw: 0.2 }); named.set('bell:side', { x: b.x + 3.2, z: b.z + 2.2, yaw: 1.2 }); named.set('bell:rope', ringerPlace(b)); }
+    // at the rail of the bathing deck, looking over to the jumping rock
+    for (const [k, x, z] of [['a', 1.5, 3.32], ['b', 1.58, 2.74], ['c', 1.5, 2.12]] as const) named.set(`pool:${k}`, { ...byTree(x, z), y: BATH_ROPE.y + BATH_ROPE.deck, yaw: BATH_ROPE.yaw + 1.05 });
     named.set('pier:end', { x: m.pier.x - 1.15, z: m.pier.z + 44, yaw: -Math.PI / 2, y: m.pier.deck });
     named.set('pier:end2', { x: m.pier.x - 1.15, z: m.pier.z + 41.4, yaw: -Math.PI / 2, y: m.pier.deck });
     {

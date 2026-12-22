@@ -53,6 +53,8 @@ export const ACTS = {
   taichi: { ...STAND, steps: [{ a: 'n_taichi', t: 33.4 }] },
   scan: { ...STAND, steps: [{ a: 'n_akimbo', t: 8 }, { a: 'n_scan', t: 7 }, { a: 'n_binoculars', t: 12, hold: ['binoculars'] }, { a: 'n_swing', t: 4.8 }, { a: 'idle', t: 5 }] },
   look: { ...STAND, steps: [{ a: 'n_akimbo', t: 8 }, { a: 'n_scan', t: 7 }, { a: 'idle', t: 6 }] },
+  /** by the rail of the bathing deck at the plunge pool */
+  watchPool: { ...STAND, steps: [{ a: 'n_listen', t: 8 }, { a: 'n_akimbo', t: 6 }, { a: 'n_talkA', t: 5.2 }, { a: 'n_laugh', t: 1.8 }, { a: 'idle', t: 5 }] },
   guide: { listen: 'n_staff', talk: ['n_staff'], keep: ['staff'], carry: ['staff'], steps: [{ a: 'n_staff', t: 22, hold: ['staff'] }] },
   water: { ...STAND, carry: ['wateringCan'], steps: [{ a: 'water', t: 9, hold: ['wateringCan'] }, { a: 'n_smell', t: 7.6 }, { a: 'water', t: 7, hold: ['wateringCan'] }, { a: 'n_back', t: 6.2 }] },
   dig: { ...STAND, steps: [{ a: 'n_squat', t: 17 }, { a: 'cheer', t: 1.6 }, { a: 'n_squat', t: 13.6 }, { a: 'n_dust', t: 2.3 }, { a: 'n_akimbo', t: 3 }] },
@@ -179,18 +181,18 @@ export const PEOPLE: Person[] = [
     id: 'doudou', size: 0.7, runs: true,
     dances: ['dance_floss', 'dance_seaweed', 'dance_robot', 'dance_kemu'],
     look: { ...plain, body: 'male', child: true, skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
-    day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'sand:a', do: 'dig' }, { h: 15.6, at: 'sand:a', do: 'tag', path: TAG, pace: 2.7, halt: 3.4, rest: 12 }, { h: 17, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'pool:a', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:a', do: 'tag', path: TAG, pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
   },
   {
     id: 'yuer', size: 0.73, runs: true,
     look: { ...plain, body: 'male', child: true, skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Shorts', bottomColor: '#f2a65a', bottomAccent: '#f6f1e7', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
-    day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'sand:b', do: 'dig' }, { h: 15.6, at: 'sand:b', do: 'tag', path: [...TAG.slice(2), ...TAG.slice(0, 2)], pace: 2.7, halt: 3.4, rest: 12 }, { h: 17, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'pool:b', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:b', do: 'tag', path: [...TAG.slice(2), ...TAG.slice(0, 2)], pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:hut', do: 'inside' }],
   },
   {
     id: 'linnainai',
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Bun', hairColor: '#a8a6a2', top: 'Top_Tee', topColor: '#b9a7d6', topAccent: '#f6f1e7', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#6d6a86', bottomAccent: '#4f4c66', swimColor: '#6d6a86', shoes: 'Shoes_Sandals', shoesColor: '#5a4a5c' },
     wear: [{ id: 'glassesRound' }],
-    day: [{ h: 6.6, at: 'clearing:flowers', do: 'water' }, { h: 8.8, at: 'visit:fruit', do: 'chat' }, { h: 10.4, at: 'clearing:bench', do: 'read' }, { h: 11.7, at: 'grove:boardA', do: 'board' }, { h: 15, at: 'clearing:well', do: 'water' }, { h: 17.2, at: 'clearing:bench', do: 'fan' }, { h: 18.2, at: 'grove:boardA', do: 'board' }, { h: 20, at: 'home:mill', do: 'inside' }],
+    day: [{ h: 6.6, at: 'clearing:flowers', do: 'water' }, { h: 8.8, at: 'visit:fruit', do: 'chat' }, { h: 10.4, at: 'clearing:bench', do: 'read' }, { h: 11.7, at: 'grove:boardA', do: 'board' }, { h: 13.1, at: 'pool:c', do: 'watchPool', far: true }, { h: 15.7, at: 'clearing:well', do: 'water', far: true }, { h: 17.2, at: 'clearing:bench', do: 'fan' }, { h: 18.2, at: 'grove:boardA', do: 'board' }, { h: 20, at: 'home:mill', do: 'inside' }],
   },
   {
     id: 'laozhong',

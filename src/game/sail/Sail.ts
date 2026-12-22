@@ -7,7 +7,7 @@ import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import type { SailCtx } from './ctx';
 import { Dinghies } from './Dinghies';
-import { buildModel, SailMaterials } from './materials';
+import { buildModel, Many, SailMaterials } from './materials';
 import { Race } from './Race';
 import { Ship } from './Ship';
 import { Puffs } from '../vehicles/fx';
@@ -114,6 +114,7 @@ export class Sail {
     this.boats.after(dt, time);
     this.race.update(dt, time);
     this.puffs.setScale(viewHeight, cam.fov); this.puffs.update(dt);
+    Many.look();
     this.hud();
   }
 
