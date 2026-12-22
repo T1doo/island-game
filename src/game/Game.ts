@@ -31,6 +31,7 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
 import { WEATHER_NAMES, Weather, type WeatherKind } from '../world/Weather';
@@ -65,6 +66,7 @@ import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { holds, learn, openFacts } from './npc/facts';
 import { Fauna } from '../fauna/Fauna';
+import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
@@ -116,6 +118,7 @@ export class Game {
   /** sun, rain, mist and the special nights: decided here, only read everywhere else */
   readonly weather: Weather;
   readonly skyLights: SkyLights;
+  readonly glory: Glory;
   readonly rain: Rain;
   readonly roofs: Roofs;
   readonly terrain: Terrain;
@@ -701,11 +704,7 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
-      carrier: () => {
-        const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
-        if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
-        return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
-      },
+      carrier: () => this.carrier(),
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
@@ -718,7 +717,8 @@ export class Game {
     this.rain = new Rain(mobile);
     this.skyLights = new SkyLights(this.world);
     this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
-    this.scene.add(this.rain.group, this.skyLights.group);
+    this.glory = new Glory(this.world);
+    this.scene.add(this.rain.group, this.skyLights.group, this.glory.mesh);
     this.weather.onNight.push((what) => {
       if (what && this.renderEnabled && this.weather.mode === 'auto') this.hud.notify(what === 'meteors' ? '今晚有流星雨，抬头看看' : '今晚的海浪在发光，去水边走走');
     });
@@ -909,9 +909,32 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     await this.roofs.draw(this.player.pos);
+    this.castGlory([...this.vehicles.group.children, this.play.balloon?.basket]);
     for (const t of this.grass.mesh.children) t.visible = true;
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
     finally { for (const fn of undo) fn(); }
+  }
+
+  /** what carries the player at the moment */
+  private carrier(): Carrier | null {
+    const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
+    if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
+    return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
+  }
+
+  /** A misty morning for it? The first time surely, later on two in five. */
+  private gloryToday(): number {
+    const first = this.play.store.get('glory.day'), day = this.weather.day;
+    return !this.play.store.get('glory.seen') || day === first || (day * 7 + 3) % 5 < 2 ? 1 : 0;
+  }
+
+  /** The shadow on the cloud (see Glory): the player from head to foot, and whatever carries them. */
+  private castGlory(more: (THREE.Object3D | undefined)[] = []): void {
+    const c = this.player.character, headless = c.headless, shown = c.root.visible, on = this.carrier();
+    const [reach, show] = this.player.gliding ? [7.5, 0.52] : !on ? [2.3, 0.3] : on.kind === 'balloon' ? [19, 0.52] : on.kind === 'heli' ? [7, 0.44] : [4.5, 0.36];
+    c.headless = false; c.root.visible = true;
+    try { this.glory.draw(this.renderer, { things: [c.root, on?.object, ...more].filter((o): o is THREE.Object3D => !!o), reach, show }); }
+    finally { c.headless = headless; c.root.visible = shown; }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
@@ -1101,6 +1124,9 @@ export class Game {
     G.uSwell.value = air.swell;
     this.skyLights.update(dt, this.weather, this.camera, this.player.pos, this.time, shut);
     this.sky.update(dt, this.player.pos, air, this.weather.moon, this.skyLights.flash, shut);
+    if (this.glory.update(dt, this.chest.setY(this.player.pos.y + 1.55), this.sky.sunDir, this.camera, air.mist, this.gloryToday(), shut) && !this.play.store.get('glory.seen')) {
+      this.play.store.set('glory.seen', 1); this.play.store.set('glory.day', this.weather.day);
+    }
     // no rain in the cab of a car, seen from the driver's seat
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
@@ -1149,6 +1175,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     if (this.renderEnabled) this.roofs.update(dt, this.player.pos, shut < 0.95 && (air.rain > 0 || this.weather.wet > 0));
+    if (this.renderEnabled && this.glory.mesh.visible) this.castGlory();
     watchFrom(this.camera);
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
