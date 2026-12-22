@@ -6,8 +6,8 @@ from decor import leaf_blade, pot
 from kit import item, variant
 
 
-def camellia(k, p, r, mat='petal_pink', face=(0, 0, 1), spin=0.0):
-    """One open camellia: two rings of cupped petals round a golden heart, looking along `face`."""
+def camellia(k, p, r, mat='petal_pink', face=(0, 0, 1), spin=0.0, light=False):
+    """One open camellia: two rings of cupped petals round a golden heart, looking along `face` (`light`: a third fewer triangles)."""
     from mathutils import Vector
     f = Vector(face).normalized()
     u = f.cross(Vector((0.13, 1, 0.07))).normalized()
@@ -19,7 +19,7 @@ def camellia(k, p, r, mat='petal_pink', face=(0, 0, 1), spin=0.0):
             d = u * math.cos(a) + w * math.sin(a)
             s = f.cross(d)
             rows = []
-            for (out, wd, up) in ((0.0, 0.12, 0.0), (0.55, wide, 0.62), (0.86, wide * 0.86, 0.95), (1.0, wide * 0.36, 1.0)):
+            for (out, wd, up) in ((0.0, 0.12, 0.0), (0.62, wide, 0.72), (1.0, wide * 0.5, 1.0)) if light else ((0.0, 0.12, 0.0), (0.55, wide, 0.62), (0.86, wide * 0.86, 0.95), (1.0, wide * 0.36, 1.0)):
                 m = c + d * (reach * out * r)
                 rows.append([tuple(m + s * (-wd * r) + f * (lift * up * r)), tuple(m + f * (lift * up * 0.62 * r)), tuple(m + s * (wd * r) + f * (lift * up * r))])
             k.strip(rows, mat)
@@ -30,7 +30,7 @@ def camellia_crown(k, y, r, rnd, leaves=230, blooms=24, sy=0.9, mats=('petal_pin
     """Clipped crown of glossy leaves with flowers sitting in it: three layers of leaves that overlap like shingles, dark ones
     inside. (No dark ball behind them: it shows as a ball from close by.)"""
     from mathutils import Vector
-    for layer, (count, depth, size, wide, dark) in enumerate(((leaves, 0.86, 0.15, 0.085, 4), (leaves * 6 // 10, 0.68, 0.17, 0.115, 1), (leaves // 4, 0.42, 0.21, 0.15, 1))):
+    for layer, (count, depth, size, wide, dark) in enumerate(((leaves, 0.86, 0.15, 0.085, 4), (leaves * 4 // 10, 0.68, 0.19, 0.145, 1), (leaves // 6, 0.42, 0.24, 0.19, 1))):
         for i in range(count):
             t = (i + 0.5) / count
             el, a = math.asin(1 - 2 * t), i * 2.39996 + layer
@@ -41,12 +41,12 @@ def camellia_crown(k, y, r, rnd, leaves=230, blooms=24, sy=0.9, mats=('petal_pin
             L = size * rnd.uniform(0.8, 1.15)
             b = n * (r * depth * rnd.uniform(0.94, 1.05)) - d * (L * 0.4)
             tip = b + d * L + n * (L * rnd.uniform(0.1, 0.45))
-            leaf_blade(k, (x + b.x, y + b.y * sy, z + b.z), (x + tip.x, y + tip.y * sy, z + tip.z), wide, 'leaf_dark' if i % dark == 0 else 'leaf', sag=0.012, fold=0.22, n=3 if layer == 0 else 2, side=tuple(n))
+            leaf_blade(k, (x + b.x, y + b.y * sy, z + b.z), (x + tip.x, y + tip.y * sy, z + tip.z), wide, 'leaf_dark' if i % dark == 0 else 'leaf', sag=0.012, fold=0.22, n=2, side=tuple(n))
     for i in range(blooms):
         t = (i + 0.5) / blooms
         el, a = math.asin(0.96 - 1.7 * t), i * 2.39996 + 0.9
         n = (math.cos(el) * math.cos(a), math.sin(el), math.cos(el) * math.sin(a))
-        camellia(k, (x + n[0] * r * 1.03, y + n[1] * r * 1.03 * sy, z + n[2] * r * 1.03), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i)
+        camellia(k, (x + n[0] * r * 1.03, y + n[1] * r * 1.03 * sy, z + n[2] * r * 1.03), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i, light=True)
 
 
 @item('camellia_tree')
