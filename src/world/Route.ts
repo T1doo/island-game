@@ -536,7 +536,7 @@ export class Route {
 
     this.grabWait = Math.max(0, this.grabWait - dt);
     if (player.state === 'tree') this.grabWait = 0.8;
-    else if (player.state === 'ground' && player.autoClimb && this.grabWait <= 0 && !player.frozen) {
+    else if ((player.state === 'ground' || player.state === 'swim') && player.autoClimb && this.grabWait <= 0 && !player.frozen) {
       for (const l of this.ladders) {
         const dx = l.foot.x - p.x, dz = l.foot.z - p.z, d = Math.hypot(dx, dz);
         if (l.byHand || d > 0.75 || Math.abs(p.y - l.foot.y) > 0.7) continue;

@@ -30,11 +30,12 @@ export class Inventory {
     this.gifts();
   }
 
-  /** The parrot and the jetpack belong to the player from the first day. */
+  /** The parrot, the jetpack and the lantern belong to the player from the first day. */
   private gifts(): void {
     const d = this.data;
     if (d.items.parrot === undefined) { d.items.parrot = 1; d.worn.push('parrot'); }
     if (!d.items.jetpack) d.items.jetpack = 1;
+    if (!d.items.lantern) d.items.lantern = 1;
   }
 
   onChange(fn: () => void): void { this.listeners.push(fn); }
@@ -54,10 +55,10 @@ export class Inventory {
     this.commit();
   }
 
-  /** Use one up. Returns false when there is none. */
-  spend(id: ItemId): boolean {
-    if (this.count(id) <= 0) return false;
-    this.data.items[id] = this.count(id) - 1;
+  /** Use up `n`. Returns false when there are not enough. */
+  spend(id: ItemId, n = 1): boolean {
+    if (this.count(id) < n) return false;
+    this.data.items[id] = this.count(id) - n;
     this.commit();
     return true;
   }
@@ -94,7 +95,7 @@ export class Inventory {
   }
   removePiton(index: number): void { this.data.pitons.splice(index * 6, 6); this.commit(); }
 
-  /** Forget everything: chests close again and the bag is empty. The parrot and the jetpack stay. */
+  /** Forget everything: chests close again and the bag is empty. The parrot, the jetpack and the lantern stay. */
   reset(): void {
     this.data = EMPTY();
     this.gifts();

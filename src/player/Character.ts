@@ -193,7 +193,7 @@ export class Character {
     this.moved.length = 0;
     for (const g of this.grown) g.bone.position.copy(g.p);
     this.grown.length = 0;
-    this.animator.restless = !this.calm && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
+    this.animator.restless = !this.calm && !this.laden && !this.noHead && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.backwards = this.backwards; this.animator.style = this.style;
     if (this.wants) { this.animator.urge = this.wants; this.wants = ''; }
@@ -213,6 +213,8 @@ export class Character {
   private mood: Mood = {};
   /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
   calm = false;
+  /** Set: carries something that is placed in the world and not attached to the hand (the lantern). No stretching either. */
+  laden = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,

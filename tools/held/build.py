@@ -3,6 +3,8 @@
 Run:  python tools/held/build.py                 the whole pack (about ten minutes), then: node tools/held/pack.mjs
       python tools/held/build.py pals             what the dog and the cat wear and the eye patch (public/models/pals.glb), after: node tools/fauna/skins.mjs
       python tools/held/build.py finds            what lies in the later chests (public/models/finds.glb); its pictures: build.py icons hatExplorer ...
+      HELD_SIZE=1024 python tools/held/build.py lamp    the hand lantern (public/models/lamp.glb), seven minutes; its picture: build.py icons lantern
+      python tools/held/build.py catch            roasting stick, fish bones, what the trading boat sells to wear (public/models/catch.glb)
       python tools/held/build.py look banana rod  renders of single items to shots/held/ (seconds), nothing is written to public/
       python tools/held/build.py icons [id...]    the pictures for the hotbar, the bag and the found card, also collected by pack.mjs
 Needs `pip install bpy numpy`.
@@ -22,7 +24,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'AUTO'; sc.view_settings.view_transform = 'Standard'
 
-MODULES = tuple(os.environ.get('HELD_MODULES', 'food,tackle,fish,climb,air,wear,pals,finds').split(','))          # HELD_MODULES=food,wear,finds: only these, when working on a few things
+MODULES = tuple(os.environ.get('HELD_MODULES', 'food,tackle,fish,climb,air,wear,pals,finds,catch,lamp').split(','))          # HELD_MODULES=food,wear,finds: only these, when working on a few things
 for name in MODULES:
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + '.py')): __import__(name).build()
 
@@ -91,7 +93,9 @@ if args and args[0] == 'icons':
     ICONS = {'ropegun': ('ropegun', -2.2, 0.16, 1.0), 'piton': ('piton', 0.75, 0.35, 1.0), 'glider': ('glider', 0.35, -0.12, 1.12), 'jetpack': ('jetpack', 3.55, 0.12, 1.05), 'gloves': ('gloves', 0.0, 0.12, 1.12), 'map': ('map', 0.0, 0.85, 1.12), 'coin': ('coins3', 0.4, 0.42, 1.15), 'hatPirate': ('hatPirate', 0.35, 0.14, 1.15), 'crown': ('crown', 0.25, 0.22, 1.1), 'lei': ('lei', 0.0, 0.75, 1.1), 'necklace': ('necklace', 0.0, 0.55, 1.1), 'shades': ('shades', 0.4, 0.12, 1.2), 'flower': ('flower', 1.1, 0.1, 1.05), 'eyepatch': ('eyepatch', 0.5, 0.16, 1.15),
              'hatExplorer': ('hatExplorer', 0.45, 0.22, 1.1), 'featherBand': ('featherBand', 0.25, 0.14, 1.0), 'goggles': ('goggles', 0.40, 0.18, 1.1), 'toothNecklace': ('toothNecklace', 0.0, 0.55, 1.1), 'fins': ('fins', 0.0, 0.85, 1.1),
              'keepWatch': ('keepWatch', 0.15, 0.85, 1.0), 'keepLog': ('keepLog', 0.45, 0.70, 1.05), 'keepBottle': ('keepBottle', 0.25, 0.22, 1.0), 'keepCrystal': ('keepCrystal', 0.35, 0.28, 1.05), 'keepWhistle': ('keepWhistle', 0.2, 0.85, 1.05),
-             'keepBell': ('keepBell', 0.3, 0.16, 1.0), 'keepLadle': ('keepLadle', 0.15, 0.38, 1.0), 'keepSpyglass': ('keepSpyglass', 0.25, 0.30, 1.0), 'keepLantern': ('keepLantern', 0.35, 0.18, 1.0)}
+             'keepBell': ('keepBell', 0.3, 0.16, 1.0), 'keepLadle': ('keepLadle', 0.15, 0.38, 1.0), 'keepSpyglass': ('keepSpyglass', 0.25, 0.30, 1.0), 'keepLantern': ('keepLantern', 0.35, 0.18, 1.0), 'lantern': ('lantern', 0.42, 0.16, 1.0),
+             'hatDouli': ('hatDouli', 0.35, 0.24, 1.15), 'scarfIndigo': ('scarfIndigo', 0.35, 0.22, 1.1), 'glassesRound': ('glassesRound', 0.4, 0.14, 1.2), 'pinCamellia': ('pinCamellia', 1.1, 0.1, 1.1), 'coconut': ('coconut', 0.5, 0.3, 1.0), 'banana': ('banana', 0.6, 0.15, 1.1),
+             **{i.name: (i.name, 0.12, 0.10, 1.25) for i in ITEMS if i.name.startswith('fish_')}}
     os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True); from wear import coin_geo; pile = item('coins3', 'none'); coin = M.painted('coin', 'coin_h', 0.16, 0.0016, None, 1.0)
     for k in range(5): pile.add(coin_geo(), coin, T(0.0025 * math.sin(k * 3), 0.0032 + 0.0066 * k, 0.002 * math.cos(k * 5)) @ RY(k * 1.3))
     for k in range(2): pile.add(coin_geo(), coin, T(0.060 + 0.001 * k, 0.0032 + 0.0066 * k, 0.020) @ RY(k + 0.5))
@@ -100,6 +104,9 @@ if args and args[0] == 'icons':
         if args[1:] and k not in args[1:]: continue
         for o in list(sc.objects): bpy.data.objects.remove(o)
         it = next(i for i in ITEMS if i.name == name)
+        if name == 'lantern':          # lit, and behind real glass
+            from finds import _raw; g_ = it.kids[0]; g_.parts = [(g, _raw('lampglass', '#fff2d8', 0.03), d) for g, _, d in g_.parts]; F_ = it.dots[0][1]
+            it.add(sphere(1, 16, 14).at(S(0.0085, 0.0190, 0.0060)), _raw('flame', '#ffb23a', 0.4, False, 9.0), F_ @ T(0, -0.0010, 0)); it.add(sphere(1, 12, 10).at(S(0.0040, 0.0095, 0.0030)), _raw('flame_core', '#fff6c8', 0.4, False, 20.0), F_ @ T(0, -0.0070, 0))
         if name == 'glider':
             cloth = next(c for c in it.kids if c.name.endswith('canopy')); skin_ = M.painted('canopy', rough=0.7); cloth.parts = [(g, skin_, d) for g, _, d in cloth.parts]; L = json.loads(it.extras['lines'])
             for key in ('main', 'brakeL', 'brakeR'): q = np.array(L[key]).reshape(-1, 2, 3); [it.add(sweep(s_, 0.012, 5), M.plain('#f4efe2')) for s_ in q]
