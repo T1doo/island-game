@@ -347,7 +347,7 @@ def build_forest(emit):
         leaf, core, bark = MB(), MB(), MB()
         for (x, y, z, rx, ry, rz) in ((0, 0.95, 0, 1.0, 0.9, 1.0), (0.85, 0.6, 0.3, 0.75, 0.6, 0.75), (-0.7, 0.62, -0.5, 0.8, 0.62, 0.75), (0.1, 0.5, -0.95, 0.65, 0.5, 0.6), (-0.2, 0.55, 0.95, 0.7, 0.55, 0.65)):
             lobe(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.95 * (1 if lod == 0 else 1.6), int(24 * (rx * rx + ry * ry + rz * rz) / 0.9 * (1 if lod == 0 else 0.26)), hexc('#d8b0c4'), WHITE, [BOUGAIN], rng.random(), hexc('#3c4a22'), 0.55, lod, 0.45, 0.9)
-        emit('bougain', 'leaf', lod, leaf); emit('bougain', 'solid', lod, core)
+        emit('bougain', 'leaf', lod, leaf)
     bamboo(emit, 'bambooA', 81, 12, 0.85, 10.5)
     bamboo(emit, 'bambooB', 82, 9, 0.6, 8.2)
     tree_fern(emit, 'treeFern', 83, 2.9)
