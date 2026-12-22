@@ -8,3 +8,4 @@ __pycache__
 /tools/shots/tmp
 /.cache
 /tools/audio/.cache
+/tools/fauna/.cache
