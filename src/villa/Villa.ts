@@ -138,7 +138,7 @@ export class Villa {
   readonly screens: Screen[] = [];
   private video: HTMLVideoElement | null = null;
   private wasNight: boolean | null = null;
-  /** furniture indoors, one mesh per material: from further than 70 m the windows show nothing of it */
+  /** furniture indoors, one mesh per material (`indoors` in the site says from where on it is left out) */
   private readonly indoorThings: THREE.Mesh[] = [];
   /** the doors as they are drawn from afar */
   private farDoors: THREE.Mesh | null = null;
@@ -290,7 +290,14 @@ export class Villa {
     // from afar all its doors are one plain mesh (a house has twenty and more, three draw calls each)
     const plain = new THREE.Group();
     for (const d of this.doors) if (d.node) plain.add(d.node.clone());
-    plain.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.lib.flat((m.material as THREE.Material).name); });
+    const panes: THREE.Object3D[] = [];           // left out: painted flat they would be dark boards in a lit front at night
+    plain.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const name = (m.material as THREE.Material).name;
+      if (name.startsWith('glass') || name.startsWith('sheer')) panes.push(m); else m.material = this.lib.flat(name);
+    });
+    for (const p of panes) p.removeFromParent();
     this.farDoors = joinPlain(plain);
     if (this.farDoors) { this.farDoors.castShadow = this.farDoors.visible = false; root.add(this.farDoors); }
     // the shadow of the whole house is one mesh, and one for each door
@@ -587,7 +594,7 @@ export class Villa {
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && off < 130;
-    if (this.interior.visible) { const seen = off < 70; for (const m of this.indoorThings) m.visible = seen; }
+    if (this.interior.visible) { const seen = off < (s.indoors ?? 130); for (const m of this.indoorThings) m.visible = seen; }
     if (this.farDoors) {
       const far = off > 85;
       if (far !== this.farDoors.visible) { this.farDoors.visible = far; for (const d of this.doors) if (d.node) d.node.visible = !far; }
