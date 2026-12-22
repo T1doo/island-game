@@ -37,6 +37,8 @@ export interface PlayCtx {
   offShip?: (p: THREE.Vector3, r: number) => boolean;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
+  /** something is worn at the left ear */
+  earTaken?: () => boolean;
   /** a line said by an islander who is not to be seen, heard from `at` */
   whisper?: (who: string, line: string, at: () => { x: number; y: number; z: number }) => void;
 }
@@ -66,6 +68,14 @@ export class Models {
   get textures(): Record<string, THREE.Texture> { return this.assets.tex; }
 
   parts(name: string): PropPart[] { return this.assets.props.get(name) ?? []; }
+
+  /** A model made in code, painted corner by corner (sea/geo.ts), under a name of its own: it can then be spawned like those in the packs. */
+  add(name: string, make: () => THREE.BufferGeometry): void {
+    if (this.assets.props.has(name)) return;
+    const g = make();
+    g.deleteAttribute('aSway');
+    this.assets.props.set(name, [{ kind: 'solid', key: 'solid', lods: [g] }]);
+  }
 
   has(name: string): boolean { return this.assets.props.has(name); }
 
@@ -134,7 +144,7 @@ export class Models {
    * `count` copies of a model drawn together: set each part's `setMatrixAt` and they move as one batch. Batches that
    * stay put should call `computeBoundingSphere` afterwards and turn `frustumCulled` on. `tint` may be a colour for each copy.
    */
-  spawnMany(name: string, count: number, tint: THREE.ColorRepresentation | ((i: number) => THREE.ColorRepresentation) = 0xffffff): THREE.InstancedMesh[] {
+  spawnMany(name: string, count: number, tint: THREE.ColorRepresentation | ((i: number) => THREE.ColorRepresentation) = 0xffffff, plain = false): THREE.InstancedMesh[] {
     const out: THREE.InstancedMesh[] = [];
     const parts = this.assets.props.get(name);
     if (!parts) { console.warn('play: no model', name); return out; }
@@ -143,7 +153,7 @@ export class Models {
       const key = part.src ? `${name}:${part.key}` : part.key;
       let dm = this.mats.get(key);
       if (!dm) { dm = dressMaterial(part, this.assets.tex); this.mats.set(key, dm); }
-      const im = new THREE.InstancedMesh(part.lods[0], dm.mat, count);
+      const im = new THREE.InstancedMesh(plain ? part.lods[part.lods.length - 1] : part.lods[0], dm.mat, count);
       for (let i = 0; i < count; i++) { im.setMatrixAt(i, one); im.setColorAt(i, dm.tinted ? color.set(typeof tint === 'function' ? tint(i) : tint) : white); }
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.castShadow = dm.shadow; im.receiveShadow = true;

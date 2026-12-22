@@ -31,7 +31,7 @@ const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 for (const n of ['stone_c', 'stone_n']) await load(n, n + '.webp', n === 'stone_c');
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['trees', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['bay', false], ['trail', false], ['harbor', false], ['summit', false], ['dressing', true], ['props2', true], ['stones', false]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build' || n === 'harbor');
+for (const [n, scan] of [['props', false], ['plants', false], ['trees', false], ['scenery', false], ['play', false], ['surf', false], ['shore', false], ['build', false], ['npc', false], ['forest', false], ['bay', false], ['trail', false], ['harbor', false], ['summit', false], ['dressing', true], ['props2', true], ['stones', false], ['strand', false]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play' || n === 'surf' || n === 'shore' || n === 'build' || n === 'harbor' || n === 'strand');
 registerParts(props, await gl.loadAsync('/models/newyear.glb'), false);
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
@@ -67,7 +67,8 @@ const dist = Math.max((Math.abs(Math.cos(yaw)) * s.x + Math.abs(Math.sin(yaw)) *
 cam.position.set(c.x + Math.sin(yaw) * Math.cos(elev) * dist, c.y + Math.sin(elev) * dist, c.z + Math.cos(yaw) * Math.cos(elev) * dist);
 if (q.get('ty')) { const ty = +q.get('ty'), d = +(q.get('d') || 6); cam.position.set(c.x + Math.sin(yaw) * Math.cos(elev) * d, ty + Math.sin(elev) * d, c.z + Math.cos(yaw) * Math.cos(elev) * d); cam.lookAt(c.x, ty, c.z); }
 else cam.lookAt(c.x, c.y * 0.9, c.z);
-G.uCamPos.value.copy(cam.position); G.uTime.value = +(q.get('time') || 1.3);
+G.uCamPos.value.copy(cam.position); G.uClose.value = 30;       // nothing fades in front of this camera
+ G.uTime.value = +(q.get('time') || 1.3);
 renderer.render(scene, cam); renderer.render(scene, cam);
 window.__done = true;
 </script></body></html>

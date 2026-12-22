@@ -43,7 +43,7 @@ const SCAN_PACKS = ['flora', 'props2', 'items'];
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
 // trees.glb: the jungle's trees and bushes; stones.glb: every natural and carved stone, build_stones.py;
 // woodwork.glb: the timber things of the forests; springs.glb: the hot spring terraces, build_springs.py; spa.glb: the hut and the egg stall beside them, build_spa.py)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'woodwork', 'stones', 'springs', 'spa', 'teahouse'];
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'woodwork', 'stones', 'springs', 'spa', 'strand', 'teahouse'];
 
 export interface GameAssets {
   meta: WorldMeta;

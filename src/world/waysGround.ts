@@ -4,8 +4,8 @@ import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
 
 /**
- * The paths of the western rainforest and the one to the hot springs, laid out for building: field-stone paving with steps
- * where they climb, and a boardwalk round the lake. Planned on the loaded ground after `applyWest` and `applyTrail`, which is then cut for them
+ * All paths but the way to the summit, laid out for building: field-stone paving with steps where they climb, boards round
+ * the lake and over the sand of the beaches. Planned on the loaded ground after `applyWest` and `applyTrail`, which is then cut for them
  * (`applyWays`); ForestWays.ts builds what is planned here.
  */
 
@@ -13,16 +13,42 @@ import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
 export interface Joint { x: number; z: number; nx: number; nz: number }
 export interface Way { id: string; kind: 'stone' | 'wood'; stations: Station[]; joints: Joint[]; /** first and last station that carries boards */ boards: [number, number] | null; /** middle of the place where the way meets the path it leaves */ mouths: { x: number; z: number; r: number }[] }
 
+type P2 = [number, number];
+
 /** Half the width with its edging; paths that are not listed here are left as they are. */
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
-  cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 }, springs: { kind: 'stone', half: 0.94 },
+  cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
+  pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
+  springs: { kind: 'stone', half: 0.94 },
 };
+/** Paths that end on the sand: from `from` on they are boards laid on it, along `line` to the deck they lead to (at the height `y`). */
+const BEACH: Record<string, { from: P2; line: P2[]; y: number | null }> = {
+  pier: { from: [221.5, 255.6], line: [[234, 265.3], [244.5, 273.6], [250.4, 281.5], [252, 289], [252, 296.9]], y: 1.55 },
+  lagoon: { from: [-281, 218.4], line: [[-298, 224.6], [-311, 228.4], [-322, 229.2], [-329.5, 228.4], [-333.3, 230.2], [-334, 233.75]], y: 0.62 },
+  east: { from: [498.5, 68.2], line: [[504.5, 68.9], [510.5, 69.4]], y: null },
+};
+/**
+ * How two of them leave the landing at the fork (LANDING in routePlan.ts): side by side with room between, straight out over
+ * its edge, and up between the rocks. The first `deep` metres are cut further into the hump than a path usually is.
+ */
+const START: Record<string, { line: P2[]; deep: number }> = {
+  east: { line: [[-30.85, -11.3], [-28.5, -10.6], [-25.6, -10.1], [-22.4, -9.8]], deep: 17 },
+  pool: { line: [[-29.85, -14.5], [-27.4, -13.9], [-24.6, -15.2], [-21, -17]], deep: 17 },
+};
+/** Where a path that is built elsewhere leaves one of these: the edging stays open round (x, z), `r` metres to each side. */
+export const BRANCHES: { x: number; z: number; r: number }[] = [];
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
-/** The plank bridge over the brook (see `brook_bridge` in forest_lake.py), from its low end to its high end. */
-const BRIDGE = { way: 'lake', from: [-212.8, -96.66, 30.85], to: [-212.8, -101.34, 31.6] } as const;
-/** How far the way is cut into the ground, the steepest a flight gets, and how far a boardwalk stands over the ground. */
-const CUT = 0.3, STEEPEST = 0.8, OVER = 0.24;
+/**
+ * Bridges that carry a way, in the direction it runs: the plank bridge over the brook (`brook_bridge` in forest_lake.py) and
+ * the covered bridge over the river (`riverBridge` in scenery_sights.py).
+ */
+const BRIDGES: Record<string, { from: [number, number, number]; to: [number, number, number] }> = {
+  lake: { from: [-212.8, -96.66, 30.85], to: [-212.8, -101.34, 31.6] },
+  east: { from: [91.8, 19.2, 28], to: [112.2, 4.4, 29] },
+};
+/** How far the way is cut into the ground, the steepest a flight gets, and how far a boardwalk stands over the ground, in the forest and on the sand. */
+const CUT = 0.3, STEEPEST = 0.8, OVER = 0.24, LAID = 0.1;
 /** Width of the edging stones of a paved path (KERB in Paving.ts): where another one leaves, they are left out. */
 const EDGE = 0.18;
 
@@ -45,8 +71,6 @@ export interface Landing { x: number; z0: number; y0: number; z1: number; y1: nu
 let landing: Landing | null = null;
 export const lakeLanding = (): Landing | null => landing;
 export const forestWays = (): readonly Way[] => ways;
-
-type P2 = [number, number];
 
 /** A smooth line through the points, one point every metre. */
 function fine(p: P2[]): P2[] {
@@ -95,17 +119,24 @@ export function applyWays(assets: GameAssets): void {
     if (!pts) continue;
     if (id === 'cliffs') for (const more of GOES_ON) { const on = line(more); if (on) pts = [...pts, ...on.slice(Math.hypot(on[0][0] - pts[pts.length - 1][0], on[0][1] - pts[pts.length - 1][1]) < 2 ? 1 : 0)]; }
     if (id === 'cliffs') { const m = meet(pts[0][0], pts[0][1]); if (m && m.d > 4 && m.d < 30) pts = [[m.x, m.z], [m.x + (pts[0][0] - m.x) * 0.5, m.z + (pts[0][1] - m.z) * 0.5 - 0.6], ...pts]; }      // across the clearing to the trail
-    if (id === BRIDGE.way) {
-      const [ax, az] = BRIDGE.from, [bx, bz] = BRIDGE.to, near = (p: P2) => Math.min(Math.hypot(p[0] - ax, p[1] - az), Math.hypot(p[0] - bx, p[1] - bz), Math.hypot(p[0] - (ax + bx) / 2, p[1] - (az + bz) / 2)) < 2.6;
+    const over = BRIDGES[id], beach = BEACH[id], start = START[id];
+    if (start) { const [x, z] = start.line[start.line.length - 1], [fx, fz] = start.line[0]; pts = [...start.line, ...pts.filter((p) => Math.hypot(p[0] - fx, p[1] - fz) > Math.hypot(x - fx, z - fz) + 1.5)]; }
+    if (beach) {
+      const cut = pts.reduce((k, p, i) => Math.hypot(p[0] - beach.from[0], p[1] - beach.from[1]) < Math.hypot(pts![k][0] - beach.from[0], pts![k][1] - beach.from[1]) ? i : k, 0);
+      pts = [...pts.slice(0, cut), beach.from, ...beach.line];
+    }
+    if (over) {
+      const [ax, az] = over.from, [bx, bz] = over.to, l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+      const near = (p: P2) => { const t = Math.min(l, Math.max(0, (p[0] - ax) * ux + (p[1] - az) * uz)); return Math.hypot(ax + ux * t - p[0], az + uz * t - p[1]) < 2.6; };
       const first = pts.findIndex(near), rest = pts.filter((p) => !near(p));
-      rest.splice(first, 0, [ax, az + 1.4], [ax, az], [bx, bz], [bx, bz - 1.4]);
+      rest.splice(first, 0, [ax - ux * 1.4, az - uz * 1.4], [ax, az], [bx, bz], [bx + ux * 1.4, bz + uz * 1.4]);
       pts = rest;
     }
     // both ends run on to the middle of the path they belong to, square to it as far as that goes
     const joints: Joint[] = [], mouths: Way['mouths'] = [], ends: (Meeting | null)[] = [];
     for (const end of [0, 1]) {
       const p = end ? pts[pts.length - 1] : pts[0], q = end ? pts[pts.length - 2] : pts[1], m = meet(p[0], p[1]);
-      if (!m || m.d > 4) { ends.push(null); continue; }
+      if (!m || m.d > 4 || (end && beach)) { ends.push(null); continue; }
       const side = Math.sign((q[0] - m.x) * -m.dz + (q[1] - m.z) * m.dx) || 1, nx = -m.dz * side, nz = m.dx * side, off = m.half - (m.kerb ? -0.012 : EDGE - 0.012);
       joints.push({ x: m.x + nx * off, z: m.z + nz * off, nx, nz });
       mouths.push({ x: m.x + nx * m.half, z: m.z + nz * m.half, r: o.half / Math.max(0.45, Math.abs((q[0] - m.x) * nx + (q[1] - m.z) * nz) / (Math.hypot(q[0] - m.x, q[1] - m.z) || 1)) });
@@ -124,15 +155,16 @@ export function applyWays(assets: GameAssets): void {
       return { x: p[0], z: p[1], y: 0, ground: at(p[0], p[1]), dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, dist, kind: 0, half: o.half };
     });
     // where the bridge carries it there is nothing to build
-    const pieces: [number, number, number | null, number | null][] = [];
-    if (id === BRIDGE.way) {
-      const near = (p: readonly number[]) => S.reduce((k, s, i) => Math.hypot(s.x - p[0], s.z - p[1]) < Math.hypot(S[k].x - p[0], S[k].z - p[1]) ? i : k, 0), a = near(BRIDGE.from), b = near(BRIDGE.to);
-      for (const [i, p] of [[a, BRIDGE.from], [b, BRIDGE.to]] as const) { S[i].x = p[0]; S[i].z = p[1]; S[i].dx = 0; S[i].dz = -1; }
-      for (let i = a + 1; i < b; i++) { S[i].half = 0; S[i].kind = 3; S[i].y = BRIDGE.from[2] + (BRIDGE.to[2] - BRIDGE.from[2]) * (i - a) / (b - a); }
-      pieces.push([0, a, ends[0]?.y ?? null, BRIDGE.from[2]], [b, S.length - 1, BRIDGE.to[2], ends[1]?.y ?? null]);
-    } else pieces.push([0, S.length - 1, ends[0]?.y ?? null, ends[1]?.y ?? null]);
-    for (const [a, b, ya, yb] of pieces) grade(at, S, a, b, ya, yb, o.kind === 'wood');
-    ways.push({ id, kind: o.kind, stations: S, joints, mouths, boards: o.kind === 'wood' ? boards(S) : null });
+    const pieces: [number, number, number | null, number | null][] = [], last = ends[1]?.y ?? beach?.y ?? null;
+    if (over) {
+      const { from, to } = over, l = Math.hypot(to[0] - from[0], to[1] - from[1]), near = (p: readonly number[]) => S.reduce((k, s, i) => Math.hypot(s.x - p[0], s.z - p[1]) < Math.hypot(S[k].x - p[0], S[k].z - p[1]) ? i : k, 0), a = near(from), b = near(to);
+      for (const [i, p] of [[a, from], [b, to]] as const) { S[i].x = p[0]; S[i].z = p[1]; S[i].dx = (to[0] - from[0]) / l; S[i].dz = (to[1] - from[1]) / l; }
+      for (let i = a + 1; i < b; i++) { S[i].half = 0; S[i].kind = 3; S[i].y = from[2] + (to[2] - from[2]) * (i - a) / (b - a); }
+      pieces.push([0, a, ends[0]?.y ?? null, from[2]], [b, S.length - 1, to[2], last]);
+    } else pieces.push([0, S.length - 1, ends[0]?.y ?? null, last]);
+    const sand = beach ? S.reduce((k, s, i) => Math.hypot(s.x - beach.from[0], s.z - beach.from[1]) < Math.hypot(S[k].x - beach.from[0], S[k].z - beach.from[1]) ? i : k, 0) : Infinity;
+    for (const [a, b, ya, yb] of pieces) grade(at, S, a, b, ya, yb, o.kind === 'wood', sand, a === 0 && ends[0] ? ends[0].half : 0, start?.deep);
+    ways.push({ id, kind: o.kind, stations: S, joints, mouths, boards: o.kind === 'wood' ? boards(S) : beach ? [sand, S.length - 1] : null });
     digBed(assets, S, o.kind === 'wood' ? 0.2 : 0.1);
   }
   // from the lake walk down to the jetty
@@ -150,27 +182,31 @@ export function applyWays(assets: GameAssets): void {
   for (const w of ways) drawIn(assets, w.stations, [], w.kind === 'wood' ? 1.15 : 1.45);
 }
 
-/** One even grade over the ground between two stations; the ends keep the heights they are given. */
-function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean): void {
+/** One even grade over the ground between two stations; the ends keep the heights they are given. From
+ * station `sand` on it is boards that lie on the beach. `edge`: half the width of the place it leaves, over which it stays
+ * level; `deep`: so many metres from its beginning it may be cut deeper into the ground. */
+function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean, sand = Infinity, edge = 0, deep = 0): void {
   const n = b - a + 1, dist = (i: number) => S[a + i].dist, high: number[] = [];
+  const cut = (i: number) => (dist(i) < deep ? 1.1 : CUT), flat = edge > 1.5 ? edge + 0.35 : 0;
   let t: number[] = [];
   for (let i = 0; i < n; i++) {
     const s = S[a + i];
     let hi = -Infinity, mid = 0;
     for (const o of [-1, -0.5, 0, 0.5, 1]) { const y = at(s.x - s.dz * s.half * o, s.z + s.dx * s.half * o); hi = Math.max(hi, y); mid += y / 5; }
-    high.push(hi); t.push(wood ? hi + OVER : Math.max(mid + 0.05, hi - CUT));
+    high.push(hi); t.push(wood ? hi + OVER : a + i >= sand ? hi + LAID : Math.max(mid + 0.05 - (cut(i) - CUT), hi - cut(i)));
   }
   const even = (width: number) => { t = t.map((_, i) => { let v = 0, k = 0; for (let j = Math.max(0, i - 12); j <= Math.min(n - 1, i + 12); j++) { const q = Math.exp(-(((dist(j) - dist(i)) / width) ** 2) / 2); v += t[j] * q; k += q; } return v / k; }); };
   const bound = () => {
-    for (let i = 0; i < n; i++) t[i] = Math.max(t[i], high[i] - (wood ? 0.12 : CUT));
+    for (let i = 0; i < n; i++) t[i] = Math.max(t[i], high[i] - (wood ? 0.12 : a + i >= sand ? 0 : cut(i)));
     if (ya !== null) t[0] = ya;
     if (yb !== null) t[n - 1] = yb;
     for (let i = 1; i < n; i++) t[i] = Math.max(t[i], t[i - 1] - STEEPEST * (dist(i) - dist(i - 1)));
     for (let i = n - 2; i >= 0; i--) t[i] = Math.max(t[i], t[i + 1] - STEEPEST * (dist(i + 1) - dist(i)));
     if (ya !== null) t[0] = ya;
     if (yb !== null) t[n - 1] = yb;
+    if (ya !== null && flat) for (let i = 1; i < n && dist(i) - dist(0) < flat + 6; i++) { const d = dist(i) - dist(0); t[i] = d <= flat ? ya : Math.min(t[i], ya + STEEPEST * 1.12 * (d - flat)); }
     // the first two metres are level with what they come from
-    for (let k = 1; k <= 2 && k < n - 2; k++) { if (ya !== null) t[k] += (ya - t[k]) * (1 - k / 3); if (yb !== null) t[n - 1 - k] += (yb - t[n - 1 - k]) * (1 - k / 3); }
+    for (let k = 1; k <= 2 && k < n - 2; k++) { if (ya !== null && !flat) t[k] += (ya - t[k]) * (1 - k / 3); if (yb !== null) t[n - 1 - k] += (yb - t[n - 1 - k]) * (1 - k / 3); }
   };
   even(3); bound(); even(1.6); bound(); even(1); bound();
   for (let i = 0; i < n; i++) S[a + i].y = t[i];

@@ -9,7 +9,7 @@ import { Paving } from './Paving';
 import type { Station } from './routePlan';
 import { COURT, LOOKOUT } from './springs/ground';
 import { Timber, TimberKit, V } from './Timber';
-import { forestWays, lakeLanding, type Way } from './waysGround';
+import { BRANCHES, forestWays, lakeLanding, type Way } from './waysGround';
 import type { World } from './World';
 
 /** Boards of the lake walk: how deep one is, from one to the next, and beyond which distance only a strip stands for them. */
@@ -24,8 +24,8 @@ function capped(g: THREE.BufferGeometry): THREE.BufferGeometry {
 const BAY = 2, RAIL = 0.96;
 
 /**
- * The paths of the western rainforest as they are walked: flagstones with moss between them and field stones along the
- * edge, steps where they climb, and round the lake a boardwalk with a rope rail towards the water. Where they run and how
+ * The footpaths of the island as they are walked: flagstones with moss between them and field stones along the edge, steps
+ * where they climb, round the lake a boardwalk with a rope rail towards the water, and boards on the sand of the beaches. Where they run and how
  * high they lie is planned in waysGround.ts.
  */
 export class ForestWays {
@@ -38,7 +38,7 @@ export class ForestWays {
     all.forEach((way, n) => {
       const B = way.boards, S = way.stations.map((s, i): Station => B && i >= B[0] && i <= B[1] ? { ...s, half: 0, kind: 1 } : s);
       const paving = new Paving(world, S, true, 301 + n * 57, way.joints);
-      paving.gaps.push(...mouths.filter((m) => m.of !== way));
+      paving.gaps.push(...mouths.filter((m) => m.of !== way), ...BRANCHES);
       // the paved places by the springs lie open to the path
       if (way.id === 'springs') paving.gaps.push(...[COURT, LOOKOUT].map(({ x, z, r }) => ({ x, z, r: r - 0.15 })));
       this.stone.push({ paving, way, S });
@@ -51,16 +51,18 @@ export class ForestWays {
     const S = way.stations, w = this.world;
     for (let i = a; i < b; i++) { const p = S[i], q = S[i + 1]; w.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, p.half - 0.02, undefined, undefined, 0.3, 0.3).wood = true; }
     for (let i = a; i <= b; i++) w.keepClear(S[i].x, S[i].z, 1.35);
-    const L = lakeLanding();
+    const L = way.id === 'lakeside' ? lakeLanding() : null;
     if (L) { w.addDeck(L.x, L.z0, L.y0, L.x, L.z1, L.y1, L.half, undefined, undefined, 0.3, 0.3).wood = true; w.keepClear(L.x, (L.z0 + L.z1) / 2, 1.9); }
   }
 
   build(assets: GameAssets, dressing: Dressing): void {
     const tex = assets.tex, opts: FoliageOpts = { kind: 'tri-stone', windAmp: 0, barkTex: tex.stone_c, barkNormal: tex.stone_n, barkScale: 0.5, cutaway: false };
     const mat = makePropMaterial(opts), depth = makeDepthMaterial(opts), near: BatchItem[] = [], far = new Masonry(), walls = new Masonry(), guard: number[] = [];
-    for (const { paving, S } of this.stone) {
+    for (const { paving, way, S } of this.stone) {
       const rails = new Uint8Array(S.length);
       paving.rails(rails);
+      // none on the place it comes from
+      for (const j of way.joints) S.forEach((p, i) => { if (Math.hypot(p.x - j.x, p.z - j.z) < 6 && (p.x - j.x) * j.nx + (p.z - j.z) * j.nz < 0.3) rails[i] = 0; });
       paving.lay(near, far, walls, rails, guard);
       if (paving !== this.stone[0].paving) this.stone[0].paving.adoptRails(paving);
     }
@@ -74,13 +76,19 @@ export class ForestWays {
     dressing.solid('stonePath', walls.solids());
     dressing.solid('stoneRail', guard);
     this.stone[0]?.paving.railing(assets, dressing);
-    for (const { way } of this.stone) if (way.boards) this.boardwalk(way, way.boards, assets, dressing);
+    const kit = new TimberKit(assets), planks: BatchItem[] = [], thin: BatchItem[] = [], strip: BatchItem[] = [];
+    for (const { way } of this.stone) if (way.boards) this.boardwalk(way, way.boards, planks, thin, strip, dressing);
+    for (const [items, m, d, shadow] of [[planks, kit.planks, kit.depth.planks, true], [thin, kit.plain, kit.depth.plain, true], [strip, kit.planks, kit.depth.planks, false]] as const) {
+      const b = new StaticBatch(items, m, false, ['position', 'normal', 'color', 'uv']);
+      b.customDepthMaterial = d; b.castShadow = shadow; b.receiveShadow = true;
+      dressing.batch(b); this.meshes.push(b);
+    }
     if (import.meta.env.DEV) console.info(`[ways] ${near.length} sections, ${near.reduce((n, i) => n + i.geometry.getAttribute('position').count, 0)} vertices, ${near.reduce((n, i) => n + i.geometry.index!.count / 3, 0)} triangles, ribbon ${far.tris}`);
   }
 
   // ------------------------------------------------------------------ the boardwalk
-  private boardwalk(way: Way, [ia, ib]: [number, number], assets: GameAssets, dressing: Dressing): void {
-    const S = way.stations, w = this.world, kit = new TimberKit(assets), d0 = S[ia].dist, d1 = S[ib].dist;
+  private boardwalk(way: Way, [ia, ib]: [number, number], planks: BatchItem[], thin: BatchItem[], strip: BatchItem[], dressing: Dressing): void {
+    const S = way.stations, w = this.world, lake = way.id === 'lakeside', d0 = S[ia].dist, d1 = S[ib].dist;
     /** a point `d` metres along, `l` to the right, on the boards */
     const pt = (d: number, l = 0, up = 0): THREE.Vector3 => {
       let i = ia;
@@ -91,10 +99,10 @@ export class ForestWays {
       let dx = p.dx + (q.dx - p.dx) * u, dz = p.dz + (q.dz - p.dz) * u; const k = Math.hypot(dx, dz) || 1; dx /= k; dz /= k;
       return V(p.x + (q.x - p.x) * t - dz * l, p.y + (q.y - p.y) * u + up, p.z + (q.z - p.z) * t + dx * l);
     };
-    const H = S[ia].half, solids: number[] = [], planks: BatchItem[] = [], thin: BatchItem[] = [], strip: BatchItem[] = [];
+    const H = S[ia].half, solids: number[] = [];
     const bays = Math.round((d1 - d0) / BAY), bay = (d1 - d0) / bays, ground = (p: THREE.Vector3) => w.terrainAt(p.x, p.z);
     // a rope rail towards the water and wherever the ground falls away, a toe rail on the other side; none where one steps off to the jetty
-    const roped = (d: number, sd: number) => { const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
+    const roped = (d: number, sd: number) => { if (!lake) return false; const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
     const open = (d: number, sd: number) => { if (!roped(d, sd)) return false; const p = pt(d, sd * H); return Math.hypot(p.x - JETTY.x, p.z - JETTY.shore) < 4.4 && Math.abs(p.x - JETTY.x) < 1.25; };
     const sections = Math.max(1, Math.round((d1 - d0) / SECTION / bay * bay)), per = Math.ceil(bays / sections);
     for (let s = 0; s * per < bays; s++) {
@@ -141,7 +149,7 @@ export class ForestWays {
       strip.push({ geometry: low.planks.geometry(), matrix: M, near: FAR, far: 420, shade: 0 });
     }
     // steps down to the jetty: broad treads between two strings, a post with a rope on either side
-    const L = lakeLanding();
+    const L = lake ? lakeLanding() : null;
     if (L) {
       const t = new Timber(431), n = Math.max(2, Math.round((L.y0 - L.y1) / 0.19)), run = (L.z1 - L.z0) / n, rise = (L.y1 - L.y0) / n;
       for (let k = 0; k < n; k++) {
@@ -165,11 +173,6 @@ export class ForestWays {
       planks.push({ geometry: capped(t.planks.geometry()), matrix: new THREE.Matrix4(), far: FAR * 2, shade: 40 });
       thin.push({ geometry: capped(t.plain.geometry()), matrix: new THREE.Matrix4(), far: FAR, shade: 16 });
     }
-    for (const [items, mat, depth, shadow] of [[planks, kit.planks, kit.depth.planks, true], [thin, kit.plain, kit.depth.plain, true], [strip, kit.planks, kit.depth.planks, false]] as const) {
-      const m = new StaticBatch(items, mat, false, ['position', 'normal', 'color', 'uv']);
-      m.customDepthMaterial = depth; m.castShadow = shadow; m.receiveShadow = true;
-      dressing.batch(m); this.meshes.push(m);
-    }
-    dressing.solid('lakeWalk', solids);
+    if (solids.length) dressing.solid('lakeWalk', solids);
   }
 }

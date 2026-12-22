@@ -43,11 +43,12 @@ export class Viewer {
     else if (!typing && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); this.step(e.code === 'ArrowLeft' ? -1 : 1); }
   }
 
-  show(p: Photo): void {
+  /** `card`: straight to the postcard. */
+  show(p: Photo, card = false): void {
     this.isOpen = true;
     this.root.classList.add('open'); document.documentElement.classList.add('viewing');
     this.mode = 'photo';
-    void this.load(p);
+    void this.load(p).then(() => { if (card && this.isOpen && this.photo === p) this.toCard(); });
   }
   close(): void {
     if (!this.isOpen) return;

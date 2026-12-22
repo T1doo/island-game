@@ -5,6 +5,7 @@ import type { GameAssets } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { PlaySpots } from '../../world/Landmarks';
+import type { Strand } from '../../world/Strand';
 import type { World } from '../../world/World';
 import type { NorthFace } from '../../world/NorthFace';
 import type { BeachSpots } from '../../world/Beaches';
@@ -42,6 +43,7 @@ import { NightShow } from './NightShow';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Peak } from './Peak';
+import { FlowerGate } from './FlowerGate';
 import { Lookout } from './Lookout';
 import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
@@ -62,12 +64,16 @@ export interface PlayHost {
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
   freeMouse: () => void; takeMouse: () => void;
+  /** The picture just taken opens as a postcard to write on. */
+  postcard: () => void;
   /** played with fingers */
   touch: boolean;
   /** the glowing mushrooms of the rainforest, giants among them */
   mushrooms: Mushrooms;
   /** a line said by an islander who is not to be seen (Voices) */
   whisper: PlayCtx['whisper'];
+  /** something is worn at the left ear */
+  earTaken: () => boolean;
 }
 
 /**
@@ -97,20 +103,22 @@ export class Play {
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   readonly store: Store;
+  /** A book is open and has the keys: the game is paused. */
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
-  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace, beaches: BeachSpots) {
+  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace, beaches: BeachSpots, strand: Strand) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
     const ctx: PlayCtx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
-      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper,
+      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper, earTaken: host.earTaken,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
@@ -137,7 +145,7 @@ export class Play {
     this.spring = new HotSpring(ctx);
     this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
-    this.beach = new Beach(ctx, beaches);
+    this.beach = new Beach(ctx, beaches, strand, host);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);
@@ -145,7 +153,7 @@ export class Play {
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
-    this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
+    this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, spots.photos, host) : null;
     this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
@@ -161,6 +169,7 @@ export class Play {
       this.toys.push(this.lighthouse, far);
     }
     this.toys.push(this.beach, new Diggings(ctx, host.day));
+    if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
