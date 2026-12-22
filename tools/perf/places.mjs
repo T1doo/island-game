@@ -6,6 +6,8 @@ export const PLACES = [
   { name: 'bay from sea', at: [-20, 205], yaw: Math.PI, pitch: 0.2 },
   { name: 'market', at: [20, 212], yaw: 0.6, pitch: 0.15 },
   { name: 'camp', at: [-62, 185], yaw: 0.2, pitch: 0.15 },
+  { name: 'clearing', at: [-72, 108], yaw: 1.57, pitch: 0.1, cam: [-69, 14.2, 112, -95, 14, 106] },
+  { name: 'clearing upstairs', at: [-95, 106], yaw: 1.57, pitch: 0.1, cam: [-98, 16.4, 109, -93, 15.4, 104] },
   { name: 'jungle', at: [-60, -40], yaw: 1.2, pitch: 0.15 },
   { name: 'beach inland', at: [-250, 150], yaw: 0.6, pitch: 0.1 },
   { name: 'villa A', at: [-170, 214], yaw: 0, pitch: 0.15 },

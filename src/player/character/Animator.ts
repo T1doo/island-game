@@ -28,7 +28,17 @@ export type Anim =
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 /** Every finger bone (both bodies share the skeleton): its turn in a flat hand and in a fist. */
-export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion]>();
+export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]>();
+/** The library's fist is closed round a stick. With nothing in it, each joint goes this much further, but for the thumb. */
+const CLENCH = [1.18, 1.34, 1.12];
+function clench(name: string, open: THREE.Quaternion, shut: THREE.Quaternion): THREE.Quaternion {
+  const k = name.startsWith('thumb') ? 1 : CLENCH[+name.split('_')[1] - 1] ?? 1, d = open.clone().invert().multiply(shut);
+  if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+  const half = Math.acos(Math.min(1, d.w)), s = Math.sin(half);
+  if (s < 1e-4) return shut.clone();
+  const t = Math.sin(half * k) / s;
+  return open.clone().multiply(d.set(d.x * t, d.y * t, d.z * t, Math.cos(half * k)));
+}
 
 interface StateDef {
   clip: string;
@@ -114,7 +124,7 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
-  for (const [name, q] of open) { const shut = fist.get(name); if (shut) FINGERS.set(name, [q, shut.clone()]); }
+  for (const [name, q] of open) { const shut = fist.get(name); if (shut) FINGERS.set(name, [q, shut.clone(), clench(name, q, shut)]); }
   const q = new THREE.Quaternion();
   for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
     for (const t of clips.get(name)?.tracks ?? []) {
