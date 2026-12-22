@@ -60,6 +60,7 @@ export class Dining {
   /** seconds since the last bite of the meal; 0 while there is still something to eat or nothing was served */
   private finished = 0;
   private hadMeal = false;
+  private orders = 0;
   private justOpened = false;
 
   private card: HTMLElement;
@@ -94,6 +95,8 @@ export class Dining {
   }
 
   get menuOpen(): boolean { return this.isOpen; }
+  /** Names the meal standing in front of the seated player, null while there is none (TableCamera). */
+  get meal(): string | null { return this.spot && this.mealKey === this.spot.key && (this.food || this.drink) ? `${this.mealKey}#${this.orders}` : null; }
   /** True from the moment a bite or a sip starts until the hand is back on the table. */
   get busy(): boolean { return !!this.act; }
 
@@ -203,7 +206,7 @@ export class Dining {
     this.isOpen = true;
     this.justOpened = true;
     this.player.frozen = true;
-    this.onSound('rustle', 0.35, 1.1);
+    this.onSound('page', 0.5, 1);
     this.sync();
   }
 
@@ -232,6 +235,7 @@ export class Dining {
     this.closeMenu();
     if (!s || !picks.length) return;
     if (this.mealKey !== s.key || this.finished > 0) this.clear();
+    this.orders++;
     this.mealKey = s.key;
     this.finished = 0;
     this.hadMeal = true;
@@ -257,7 +261,7 @@ export class Dining {
     model.group.visible = true;
     const served: Served = { dish, model, left: dish.serves, home, age: 0 };
     if (dish.kind === 'food') this.food = served; else this.drink = served;
-    this.onSound('chime', 0.45, 1.25);
+    this.onSound('plate', 0.65, 1);
     this.onSay(`${dish.name}上桌了`);
   }
 

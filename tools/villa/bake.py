@@ -159,8 +159,21 @@ def denoise(a, rects, edge=0.22):
 
 
 def lightmaps(shell, lamps, size, samples, out_dir, vid, rects=None):
-    """Bakes both maps. Returns them as float arrays (row 0 = v 0) for the probe pass."""
+    """Bakes both maps. Returns them as float arrays (row 0 = v 0) for the probe pass.
+
+    Each finished map is kept in VILLA_TMP, so with BAKE_RESUME=1 a bake that was cut short goes on where it stopped.
+    Only resume when neither the building nor its furniture has changed since."""
     t0 = time.time()
+
+    def kept(kind, make):
+        path = os.path.join(os.environ.get('VILLA_TMP', '/tmp/villa'), f'{vid}_{kind}_{size}_{samples}.npy')
+        if os.environ.get('BAKE_RESUME') and os.path.exists(path):
+            print(f'  {kind} map taken from {path}')
+            return np.load(path)
+        a = make()
+        np.save(path + '.part.npy', a)
+        os.replace(path + '.part.npy', path)
+        return a
     img = bpy.data.images.new('villa_bake', size, size, float_buffer=True, alpha=False)
     lights = []
     for l in lamps:
@@ -174,13 +187,13 @@ def lightmaps(shell, lamps, size, samples, out_dir, vid, rects=None):
         o.hide_render = True
         lights.append(o)
     _world(1.0)
-    sky = _bake(shell, img, samples * 2)        # daylight through small windows is the noisy one, and the cheap one
+    sky = kept('sky', lambda: _bake(shell, img, samples * 2))        # daylight through small windows is the noisy one, and the cheap one
     print(f'  sky map {time.time() - t0:.0f}s, mean {sky.mean():.3f}')
     t1 = time.time()
     _world(0.0)
     for o in lights:
         o.hide_render = False
-    lamp = _bake(shell, img, samples)
+    lamp = kept('lamp', lambda: _bake(shell, img, samples))
     for o in lights:
         o.hide_render = True
     print(f'  lamp map {time.time() - t1:.0f}s, mean {lamp.mean():.3f}, p99 {np.percentile(lamp, 99):.2f}')

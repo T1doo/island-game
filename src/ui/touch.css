@@ -84,29 +84,16 @@ html.touch .prompt .key::before { content: '点'; font-size: 13px; }
 html.touch .notice { top: calc(var(--hud-top) + var(--hud-btn) + 26px); bottom: auto; width: max-content; max-width: min(50vw, 440px); border-radius: 18px; font-size: 14px; line-height: 1.4; text-align: center; transition: top 0.3s ease; }
 html.touch .toast.show + .notice { top: calc(13% + 88px); }
 html.touch .fps { right: auto; left: 50%; bottom: auto; top: 4px; transform: translateX(-50%); }
-html.touch .splash-inner { backdrop-filter: none; }
 html.touch.menu-open #audio-ui { display: none; }          /* the sound button sits where the menu and the map open */
-
-/* ---------- short screens: a phone held sideways ---------- */
-@media (max-height: 540px) {
-  .splash-inner { padding: 16px 36px 14px; border-radius: 22px; }
-  .splash-kicker { font-size: 11.5px; margin-bottom: 0; }
-  #splash h1 { font-size: 46px; line-height: 1.1; }
-  .splash-sub { margin: 2px 0 12px; font-size: 13.5px; }
-  .load-track { height: 6px; }
-  #load-label { margin-top: 6px; font-size: 12px; min-height: 16px; }
-  #start-btn { margin-top: 8px; padding: 10px 38px; font-size: 16px; }
-  .splash-keys { margin-top: 10px; font-size: 11.5px; }
-}
 
 /* ---------- "turn your phone" ---------- */
 @media (orientation: portrait) {
-  html.mobile #rotate { display: grid; position: fixed; inset: 0; z-index: 30; place-items: center; padding: 32px; text-align: center; background: linear-gradient(180deg, #8fd6ee 0%, #bfe9ef 40%, #f6e7c0 68%, #f2d9a4 100%); }
+  html.mobile #rotate { display: grid; position: fixed; inset: 0; z-index: 30; place-items: center; padding: 32px; text-align: center; color: #fff3dc; font-family: 'Splash Kai', var(--font); background: linear-gradient(180deg, rgba(70, 12, 62, 0.35), rgba(70, 12, 62, 0.1) 40%, rgba(48, 10, 44, 0.45)), url('/ui/splash/island-1600.webp') 42% 50% / cover #a4304f; }
 }
 .rotate-inner { max-width: 300px; }
-.rotate-phone svg { width: 92px; height: 92px; color: var(--sea); animation: rotate-hint 2.6s ease-in-out infinite; }
+.rotate-phone svg { width: 92px; height: 92px; color: #ffe2ad; animation: rotate-hint 2.6s ease-in-out infinite; }
 .rotate-title { margin-top: 14px; font-size: 24px; font-weight: 800; letter-spacing: 0.12em; }
-.rotate-sub { margin-top: 8px; font-size: 14px; line-height: 1.7; color: #3b5964; }
-.rotate-go { margin-top: 22px; padding: 13px 30px; border: 0; border-radius: 999px; background: var(--coral); color: #fff; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; box-shadow: 0 10px 24px rgba(240, 112, 90, 0.4); }
+.rotate-sub { margin-top: 8px; font-size: 14px; line-height: 1.7; text-shadow: 0 1px 8px rgba(56, 12, 40, 0.8); }
+.rotate-go { margin-top: 22px; padding: 13px 30px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #fffaf0, #ffdfa6); color: #38102f; font: inherit; font-size: 17px; letter-spacing: 0.1em; box-shadow: 0 10px 28px rgba(48, 8, 40, 0.5); }
 @keyframes rotate-hint { 0%, 18% { transform: rotate(0); } 50%, 84% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .rotate-phone svg { animation: none; transform: rotate(-90deg); } .tc-btn, .tc-stick { transition: none; } }

@@ -19,4 +19,11 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-12.4, -8.4, 12.4, 8], [-13.2, 8, 13.2, 17.4], [-16.8, -0.8, -12, 7.2], [-1.6, 17, 1.6, 46]],
     pits: [], clear: [[-14, 8, 14, 18], [-15, 17, 15, 45]], lamp: 0.72,
   },
+  {
+    // 长浪滩酒店: four storeys and a roof bar on the surf beach, looking east over the breakers; pool terrace in front
+    id: 'hotel', name: '长浪滩酒店', x: 492, z: 135, rot: 1, pad: 2.7, floor: 0.5,
+    flat: [-20, -9.6, 20, 25], blend: 8,
+    bare: [[-18.4, -2.9, 18.4, 8], [-2.4, -8.4, 2.4, -2.8], [-19.2, 8, 19.2, 24.2], [2.8, 24, 9.2, 27.5]],
+    pits: [[-13.3, 12.3, 1.3, 19.7, 1.6]], clear: [[-20, 25, 20, 48]], lamp: 0.72,
+  },
 ];

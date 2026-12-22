@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Animator, type Anim, type GaitStyle } from './character/Animator';
+import { Animator, FINGERS, type Anim, type GaitStyle } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
@@ -20,6 +20,8 @@ const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3
 const SIDES = ['l', 'r'] as const, IDENTITY = new THREE.Quaternion();
 const M4 = new THREE.Matrix4();
 /** The axes of a held thing in the hand bone: its x runs against the bone's x, its y along the thumb (bone z), its z along the fingers (bone y). */
+/** How much longer an arm may get in first person. */
+const STRETCH = 1.3;
 const GRIP_AXES = new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
 const Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion(), FOOT = new THREE.Quaternion(), TILT = new THREE.Quaternion();
 
@@ -157,6 +159,8 @@ export class Character {
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
+    for (const g of this.grown) g.bone.position.copy(g.p);
+    this.grown.length = 0;
     this.animator.restless = !this.calm && !this.attached.some((a) => a.where.startsWith('hand') && shows(a.obj));
     this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.backwards = this.backwards; this.animator.style = this.style;
@@ -417,6 +421,7 @@ export class Character {
     const scale = this.avatar!.scale;
     T.set((side === 'L' ? 1 : -1) * grip.off, grip.along, 0).multiplyScalar(-scale).applyQuaternion(FOOT).add(at);
     T.lerpVectors(C, T, w);
+    this.lengthen(side, T);
     this.bendTo(upper, lower, hand, T, o.bend);
     // the forearm takes half of the hand's turn, so the wrist is not wrung
     lower.getWorldPosition(B); hand.getWorldPosition(C); hand.getWorldQuaternion(BQ);
@@ -427,6 +432,55 @@ export class Character {
     hand.parent!.getWorldQuaternion(PQ);
     hand.quaternion.copy(PQ.invert()).multiply(FOOT);
     hand.updateWorldMatrix(false, true);
+  }
+
+  /** Close a hand: 0 flat, 1 a fist, on top of this frame's animation. */
+  fingers(side: 'L' | 'R', curl: number, weight = 1): void {
+    const b = this.avatar?.bones, end = side === 'L' ? '_l' : '_r';
+    if (!b) return;
+    for (const [name, [flat, shut]] of FINGERS) {
+      const bone = name.endsWith(end) ? b.get(name) : undefined;
+      if (bone) { this.touch(bone); bone.quaternion.slerp(Q.copy(flat).slerp(shut, curl), weight); }
+    }
+  }
+
+  /**
+   * First person: let an arm grow a little (up to a third) when what it reaches for is too far, instead of bringing the eyes
+   * down on top of it. From the inside nobody can tell; from outside it would show, so it does nothing there.
+   */
+  private lengthen(side: 'L' | 'R', at: THREE.Vector3): void {
+    if (!this.noHead) return;
+    const b = this.avatar?.bones, s = side.toLowerCase(), upper = b?.get('upperarm_' + s), lower = b?.get('lowerarm_' + s), hand = b?.get('hand_' + s);
+    if (!upper || !lower || !hand) return;
+    hand.updateWorldMatrix(true, false);
+    upper.getWorldPosition(A); lower.getWorldPosition(B); hand.getWorldPosition(C);
+    const k = THREE.MathUtils.clamp(A.distanceTo(at) / ((A.distanceTo(B) + B.distanceTo(C)) * 0.97), 1, STRETCH);
+    if (k < 1.001) return;
+    for (const bone of [lower, hand]) { this.grown.push({ bone, p: bone.position.clone() }); bone.position.multiplyScalar(k); }
+    lower.updateWorldMatrix(false, true);
+  }
+  private grown: { bone: THREE.Object3D; p: THREE.Vector3 }[] = [];
+
+  /** How far the back has to bow (radians, from `least` to `most`) for the palm of this arm to get to `at`. */
+  bowFor(side: 'L' | 'R', at: THREE.Vector3, least: number, most: number): number {
+    const b = this.avatar?.bones, s = side.toLowerCase();
+    const spine = b?.get('spine_01'), upper = b?.get('upperarm_' + s), lower = b?.get('lowerarm_' + s), hand = b?.get('hand_' + s);
+    if (!spine || !upper || !lower || !hand) return 0;
+    hand.updateWorldMatrix(true, false);
+    upper.getWorldPosition(A); lower.getWorldPosition(B); hand.getWorldPosition(C);
+    const long = (A.distanceTo(B) + B.distanceTo(C)) * (this.noHead ? STRETCH : 1) + 0.03;
+    spine.getWorldPosition(N); A.sub(N); B.copy(at).sub(N);
+    LEFT.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q));
+    for (let a = least; a < most; a += 0.06) if (C.copy(A).applyAxisAngle(LEFT, a).distanceTo(B) < long) return a;
+    return most;
+  }
+
+  /** Bow the back forward, on top of this frame's animation; the head stays up half as much. */
+  bow(angle: number): void {
+    const b = this.avatar?.bones, spine = b?.get('spine_01'), chest = b?.get('spine_02'), head = b?.get('Head');
+    if (!spine || !chest || !head) return;
+    LEFT.set(1, 0, 0).applyQuaternion(this.root.getWorldQuaternion(Q));
+    for (const [bone, k] of [[spine, 0.7], [chest, 0.3], [head, -0.4]] as const) { bone.updateWorldMatrix(true, false); this.touch(bone); rotateWorld(bone, Q.setFromAxisAngle(LEFT, angle * k)); bone.updateWorldMatrix(false, true); }
   }
 
   /** Where the ankle is, and the ball of the foot, in world space. */

@@ -163,6 +163,13 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
+    if (p.touch.looking) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
+      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
+      if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;
+      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, 1.15) - rig.pitch) * k;
+      this.guide = null;
+    }
     const g = this.guide;
     if (g) {
       g.t += dt;
@@ -205,7 +212,7 @@ export class FirstPerson {
   arms(dt: number): void {
     const p = this.player, c = p.character;
     if (!this.on) return;
-    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding, posture = upright ? 1 : 0;
+    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy, posture = upright ? 1 : 0;
     this.posture += (posture - this.posture) * (1 - Math.exp(-dt * 8));
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
     c.root.updateWorldMatrix(true, false);
@@ -231,7 +238,7 @@ export class FirstPerson {
   armed = false;
 
   private hands(dt: number): void {
-    const p = this.player, c = p.character, rig = this.rig, m = HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
+    const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
