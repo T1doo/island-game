@@ -165,6 +165,76 @@ class Geo:
         return ob
 
 
+def drop_buried(geo):
+    """Cuts away what two touching boxes hide between them (wall pieces around an opening, walls standing on walls).
+    Those faces lie in the same plane, look at each other and can never be seen, but at a grazing angle their edge
+    pixels show as dark hairlines along the joint. Call after `pack_lightmap`: the atlas keeps its layout, only the
+    corners of the cut faces move. Returns (faces removed, faces trimmed)."""
+    planes = {}
+    info = []
+    for i, f in enumerate(geo.faces):
+        v = np.array(f[0])
+        lo, hi = v.min(axis=0), v.max(axis=0)
+        flat = [a for a in range(3) if hi[a] - lo[a] < 1e-6]
+        ok = len(v) == 4 and len(flat) == 1 and all(min(abs(p[a] - lo[a]), abs(p[a] - hi[a])) < 1e-6 for p in v for a in range(3))
+        if not ok:
+            info.append(None)
+            continue
+        ax = flat[0]
+        sign = 1 if np.cross(v[1] - v[0], v[2] - v[0])[ax] > 0 else -1
+        a, b = [q for q in range(3) if q != ax]
+        info.append((ax, sign, a, b, [lo[a], lo[b], hi[a], hi[b]]))
+        planes.setdefault((ax, round(lo[ax], 4)), []).append(i)
+    keep, removed, trimmed = [], 0, 0
+    for i, f in enumerate(geo.faces):
+        if info[i] is None:
+            keep.append(f)
+            continue
+        ax, sign, a, b, r = info[i]
+        r0 = list(r)
+        r = list(r)
+        covers = [info[j][4] for j in planes[(ax, round(f[0][0][ax], 4))] if info[j][1] == -sign]
+        e, changed = 1e-5, True
+        while changed and r[2] - r[0] > e and r[3] - r[1] > e:
+            changed = False
+            for c in covers:
+                for p, q in ((0, 1), (1, 0)):              # p: the direction being shortened, q: covered from side to side
+                    if c[q] <= r[q] + e and c[q + 2] >= r[q + 2] - e:
+                        if c[p] <= r[p] + e and c[p + 2] > r[p] + e:
+                            r[p], changed = c[p + 2], True
+                        elif c[p + 2] >= r[p + 2] - e and c[p] < r[p + 2] - e:
+                            r[p + 2], changed = c[p], True
+        if r[2] - r[0] <= e or r[3] - r[1] <= e:
+            removed += 1
+            continue
+        if r != r0:
+            trimmed += 1
+            old = [tuple(p) for p in f[0]]
+
+            def moved(vals, t, u):
+                # bilinear over the rectangle, from its four corner values
+                out = np.zeros(2)
+                for p, val in zip(old, vals):
+                    wa = t if abs(p[a] - r0[2]) < 1e-6 else 1 - t
+                    wb = u if abs(p[b] - r0[3]) < 1e-6 else 1 - u
+                    out += wa * wb * np.array(val)
+                return tuple(out)
+            nv, nu, nl = [], [], []
+            for p in old:
+                q = list(p)
+                q[a] = r[2] if abs(p[a] - r0[2]) < 1e-6 else r[0]
+                q[b] = r[3] if abs(p[b] - r0[3]) < 1e-6 else r[1]
+                t, u = (q[a] - r0[0]) / (r0[2] - r0[0]), (q[b] - r0[1]) / (r0[3] - r0[1])
+                nv.append(tuple(q))
+                nu.append(moved(f[2], t, u))
+                if len(f) > 4:
+                    nl.append(moved(f[4], t, u))
+            f = [nv, f[1], nu, f[3]] + ([nl] if nl else [])
+        keep.append(f)
+    geo.faces = keep
+    return removed, trimmed
+
+
 def pack_lightmap(geo, size, pad=1):
     """Gives every face of `geo` its own rectangle in a size x size atlas, all at one texel density
     (scaled by the face's lightmap weight). Returns the density in texels per metre."""
