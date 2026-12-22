@@ -226,7 +226,7 @@ export class NorthFace {
   /** Iron rungs let into the rock from y0 to y1; the climber steps off onto whatever deck is at the top, or at `rim`. */
   private climb(x: number, y0: number, y1: number, rim?: THREE.Vector3): void {
     this.rungs.push({ x, y0, y1 });
-    const z = (h: number) => this.brow(x, h, 0.35) - 0.16, lean = Math.atan2(z(y1) - z(y0), y1 - y0);
+    const z = (h: number) => this.brow(x, h, 0.35) - 0.14;
     const foot = V(x, y0, z(y0)), head = V(x, y1, z(y1));
     let exit: THREE.Vector3;
     if (rim) exit = V(rim.x, rim.y + 0.05, rim.z + 0.5);
@@ -235,8 +235,7 @@ export class NorthFace {
       exit = V(side, y1 + 0.03, l ? l.z1 - 0.9 : z(y1) - 0.5);
     }
     const l = this.route.addLadder(foot, head, exit, -Math.PI / 2);
-    l.trunkAt = (h, out) => { out.set(x, y0 + h, z(y0 + h)); return 0.05; };
-    l.lean = lean;
+    l.trunkAt = (h, out) => { out.set(x, y0 + h, z(y0 + h)); return 0; };
     l.foot.z -= 0.75;                                              // taken hold of from the boards in front of it
     l.speed = 2.6;
     this.world.keepClear(x, (foot.z + head.z) / 2, 2.4);
@@ -253,7 +252,7 @@ export class NorthFace {
         this.tents.push(t);
         this.put('portaledge', t.x, t.z, Math.PI, { y: t.y, far: 420 }, 0);
         w.platforms.push({ minX: t.x - 1.3, maxX: t.x + 1.95, minZ: t.z - 0.8, maxZ: t.z + 0.9, y: t.y + 0.04 });
-        this.seats.push({ x: t.x, y: t.y + 0.12, z: t.z, yaw: Math.PI / 2, text: '钻进悬崖帐篷躺下', lie: true, r: 2.1 });
+        this.seats.push({ x: t.x, y: t.y + 0.12, z: t.z, yaw: -Math.PI / 2, text: '钻进悬崖帐篷躺下', lie: true, r: 2.1 });
         for (const [ax, az, bx, bz, nx, nz] of [[-1.3, -0.72, 1.3, -0.72, 0, 1], [-1.2, -0.8, -1.2, 0.9, 1, 0], [-1.3, 0.8, 1.3, 0.8, 0, -1]] as number[][]) this.rail(t.x + ax, t.z + az, t.y, t.x + bx, t.z + bz, t.y, nx, nz);
       }
     }
@@ -291,7 +290,7 @@ export class NorthFace {
     for (const dx of [-1.4, 0, 1.4]) {
       const x = (x0 + x1) / 2 + dx, zf = this.brow(x, 1.6, 0.4) - 0.5, foot = V(x, this.world.terrainAt(x, zf), zf);
       const head = V(x, y, l.z0 - 0.05), lad = this.route.addLadder(foot, head, V(x, y + 0.03, l.z0 + 0.75), -Math.PI / 2);
-      lad.lean = Math.atan2(head.z - foot.z, head.y - foot.y); lad.speed = 2.4;
+      lad.speed = 2.4;
       this.world.keepClear(x, foot.z, 1.6);
     }
   }
@@ -375,8 +374,7 @@ export class NorthFace {
     const w = this.world, z = (x: number, d: number) => this.brow(x, 2.0, 1.5) - d;
     // the gear shelter, open to the sea
     const hx = -31.5, hz = z(hx, 2.4);
-    this.put('climbShelter', hx, hz, Math.PI, { solid: 'low', far: 460 }, 4.2);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(hx + sx * 2.3, hz + sz * 1.35, 0.1);
+    this.put('climbShelter', hx, hz, Math.PI, { solid: 'mesh', far: 460 }, 4.2);
     this.seats.push({ x: hx - 1.0, y: w.terrainAt(hx, hz) + 0.46, z: hz + 0.55, yaw: Math.PI, text: '在装备棚里坐下' }, { x: hx + 0.1, y: w.terrainAt(hx, hz) + 0.46, z: hz + 0.55, yaw: Math.PI, text: '在装备棚里坐下' });
     this.lantern(V(hx, w.terrainAt(hx, hz) + 2.35, hz - 0.9), 6);
     this.put('crateStack', hx + 3.9, hz + 0.7, 0.3, { solid: 'tall' }, 1.2);
@@ -426,6 +424,10 @@ export class NorthFace {
   build(assets: GameAssets, dressing: Dressing): void {
     const kit = new TimberKit(assets);
     for (const i of this.items) if (dressing.has(i.asset)) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
+    // the title of the map board, and the names of the three lines under the sample holds
+    const b = this.board, face = (text: string, dx: number, y: number, w: number, h: number, color: string) => dressing.label(text, b.x - dx, b.y + y, b.z - 0.115, Math.PI, w, h, { color });
+    face('北崖攀岩场', 0, 2.09, 1.3, 0.13, '#fbf3df');
+    this.spots.lines.forEach((l, i) => face(l.name, -0.42 + i * 0.7, 0.72, 0.42, 0.12, '#fbf3df'));
     for (const s of this.signs) dressing.label(s.text, s.p.x, s.p.y, s.p.z, s.yaw, s.w, s.h, { color: s.color, bg: s.bg, sub: s.sub, tilt: s.tilt });
     this.drawScaffold(kit, dressing);
     this.walks.forEach((q, i) => this.drawWalk(q, i, kit, dressing));

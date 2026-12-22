@@ -44,13 +44,15 @@ export class Play {
   readonly lines: Lines; readonly basket: Basket;
   readonly store: Store;
   private toys: Toy[];
-  private synth: Synth;
+  readonly synth: Synth;
+  readonly models: Models;
 
   constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
+    this.models = new Models(host.assets);
     const ctx: PlayCtx = {
-      world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: new Models(host.assets), group: this.group,
+      world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
     };
     this.swings = new Swings(ctx, spots.swings);

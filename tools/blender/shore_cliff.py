@@ -146,9 +146,10 @@ def climb_shelter(emit):
             x = -X - 0.54 + (2 * X + 1.08) * (i + rng.random() * 0.6) / 74
             q = top((x + X + 0.55) / (2 * X + 1.1), 0.02)
             l = 0.16 + rng.random() * 0.12
-            a, b, c = (thatch.add(p, v3(0, 0.6, 0.8), shade(WHITE, s)) for p, s in ((q + v3(-0.045, 0.015, 0), 0.9), (q + v3(0.045, 0.015, 0), 0.9), (q + v3((rng.random() - 0.5) * 0.05, -l * 0.75, l * 0.45), 0.6)))
-            thatch.tri(a, c, b)
-            thatch.tri(a, b, c)
+            tuft = ((q + v3(-0.045, 0.015, 0), 0.9), (q + v3(0.045, 0.015, 0), 0.9), (q + v3((rng.random() - 0.5) * 0.05, -l * 0.75, l * 0.45), 0.6))
+            for s in (1, -1):
+                a, b, c = (thatch.add(p, v3(0, 0.6, 0.8 * s), shade(WHITE, t)) for p, t in tuft)
+                thatch.tri(a, c, b) if s > 0 else thatch.tri(a, b, c)
     # underside, so that one does not see the sky through it
     sheet(thatch, lambda u, v: v3(-X - 0.5 + (2 * X + 1.0) * u, slope(-Z - 0.55 + (2 * Z + 1.15) * v) + 0.045, -Z - 0.55 + (2 * Z + 1.15) * v), 8, 4, shade(WHITE, 0.5), flip=False)
     # back wall of upright boards to hang things on

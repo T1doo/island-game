@@ -37,6 +37,7 @@ import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Play } from './play/Play';
+import { Surf } from './surf/Surf';
 import { Landmarks } from '../world/Landmarks';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -82,6 +83,8 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the surf break off the east beach, and riding it */
+  readonly surf: Surf;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -170,6 +173,7 @@ export class Game {
     this.sites.build(assets, this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
+    this.route.fitLadders();
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
@@ -257,7 +261,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
+    this.rig.clip = (o, d, max) => this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
 
@@ -336,6 +340,20 @@ export class Game {
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+      let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
+      this.surf = new Surf({
+        world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), viewHeight: () => this.renderer.domElement.height,
+        sign: (text, x, y, z, yaw, w, h) => this.dressing.label(text, x, y, z, yaw, w, h, { color: '#fff6e2' }),
+        swingCam: (yaw, rate, dt) => {
+          if (this.input.lookX || this.input.lookY) looked = this.time;
+          if (this.time - looked < 1.6) return;
+          this.rig.yaw += Math.atan2(Math.sin(yaw - this.rig.yaw), Math.cos(yaw - this.rig.yaw)) * (1 - Math.exp(-dt * rate));
+        },
+      });
+      this.scene.add(this.surf.group);
+      this.interact.providers.push((pl) => this.surf.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.surf.overlay(offer, hint));
     }
     {
       // picking something up makes a little pop and shakes the leaves
@@ -535,12 +553,13 @@ export class Game {
     this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.player.state; t.ride = this.play.ride || this.surf.riding; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.play.update(dt, this.time, paused ? null : input);
+    this.surf.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
@@ -548,8 +567,8 @@ export class Game {
     this.north.update(this.player);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const ride = this.play.ride;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' ? 0.75 : 1.3;
+    const ride = this.play.ride || this.surf.riding;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
