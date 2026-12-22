@@ -88,8 +88,8 @@ await step(20); await frame(); await shot('dance');
 await tapEl('.tc-btn[data-id=primary]'); await step(15);
 check('primary button ends a pose', (await state()).state !== 'pose');
 
-// interact: stand next to a palm and tap the prompt button
-const tree = await page.evaluate(() => { const g = window.__game; const t = g.trees.nearest(g.player.pos.x, g.player.pos.z, 400, (k) => k.startsWith('palm')); if (!t) return null; const v = g.camera.position.clone(); t.trunkAt(0.75, v); return { x: v.x, z: v.z }; });
+// interact: stand next to a palm and tap the prompt button (from the start: the walking above may have led out into the bay)
+const tree = await page.evaluate(() => { const g = window.__game; const s = g.world.meta.landmarks.spawn, t = g.trees.nearest(s.x, s.z, 400, (k) => k.startsWith('palm')); if (!t) return null; const v = g.camera.position.clone(); t.trunkAt(0.75, v); return { x: v.x, z: v.z }; });
 if (tree) {
   // the player's own dog or cat may stand in front of the palm and ask to be petted: then from another side
   let s7;
