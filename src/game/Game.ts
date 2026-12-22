@@ -559,7 +559,7 @@ export class Game {
     const ride = this.play.ride;
     const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back; the same for a shot at goal
-    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : this.football.aiming ? 0.85 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : this.football.aiming ? 0.72 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);

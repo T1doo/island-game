@@ -142,7 +142,7 @@ export class Football {
   }
   get charging(): boolean { return this.hold >= 0; }
   /** The camera looks past the player's shoulder at the goal. */
-  get aiming(): boolean { return this.hold > TAP || !!this.pk || (!!this.strike && !this.strike.done); }
+  get aiming(): boolean { return this.owned || !!this.pk || !!this.tg || !!this.strike; }
 
   private toBall(): number { return Math.hypot(this.ball.pos.x - this.me.x, this.ball.pos.z - this.me.z); }
 

@@ -62,9 +62,9 @@ def art(geo, a, b, c, d, name, normal, crop=(0, 0, 1, 1)):
 def ground(v):
     v.slab(X0 - 0.15, ZN - 0.15, X1 + 0.15, ZS + 0.15, 0, 0.3, 'sport_floor', 'concrete', edge='stone', lm_bottom=0, skip='D')
     # deck towards the sea, two broad steps down to the sand
-    v.slab(X0 - 0.15, ZS + 0.15, X1 + 0.15, 16.4, 0, 0.3, 'deck', 'concrete', edge='teak', lm_top=0.7, lm_bottom=0, skip='D', lod='top')
+    v.slab(X0 - 0.15, ZS + 0.15, X1 + 0.15, 16.4, 0, 0.3, 'deck', 'concrete', edge='oak', lm_top=0.7, lm_bottom=0, skip='D', lod='top')
     for k in range(3):
-        v.block(-12.0, -3.0, 16.4 + k * 0.42, 12.0, -0.14 * (k + 1), 16.82 + k * 0.42, 'teak', skip='D', lm=0.35)
+        v.block(-12.0, -3.0, 16.4 + k * 0.42, 12.0, -0.14 * (k + 1), 16.82 + k * 0.42, 'deck', skip='D', lm=0.35)
     for (a, c, b, d) in ((X0 - 0.15, 16.1, X1 + 0.15, 16.4), (X0 - 0.15, ZS + 0.15, X0 + 0.15, 16.4), (X1 - 0.15, ZS + 0.15, X1 + 0.15, 16.4),
                          (X0 - 0.15, ZN - 0.15, X1 + 0.15, ZN + 0.15), (X0 - 0.15, ZN, X0 + 0.15, ZS + 0.15), (X1 - 0.15, ZN, X1 + 0.15, ZS + 0.15)):
         v.block(a, -3.0, c, b, -0.3, d, 'stone', skip='UD', lm=0.35, lod=True)
@@ -193,6 +193,7 @@ def nets(v):
         g.box(x - 0.02, top, PN - 0.1, x + 0.02, top + 0.04, PS + 0.1, 'steel')
         for (a, b, y) in ((PN - 0.1, GZ - GW / 2 - 0.1, BOARD), (GZ - GW / 2 - 0.1, GZ + GW / 2 + 0.1, GH + 0.1), (GZ + GW / 2 + 0.1, PS + 0.1, BOARD)):
             g.poly([(x, y, a), (x, y, b), (x, top, b), (x, top, a)], 'sheer_net')
+            v.col.box(x - 0.05, y, a, x + 0.05, top, b, True)          # nobody climbs over, and the camera stays on the player's side
     for side, z in (('N', PN - 0.06), ('S', PS + 0.06)):
         for k in range(7):
             x = -PX + k * 2 * PX / 6
@@ -203,8 +204,10 @@ def nets(v):
         cuts = [-PX - 0.1] + [c for gx in GATES[side] for c in (gx - GATE, gx + GATE)] + [PX + 0.1]
         for a, b in zip(cuts[::2], cuts[1::2]):
             g.poly([(a, BOARD, z), (b, BOARD, z), (b, top, z), (a, top, z)], 'sheer_net')
+            v.col.box(a, BOARD, z - 0.05, b, top, z + 0.05, True)
         for c in GATES[side]:
             g.poly([(c - GATE, 2.5, z), (c + GATE, 2.5, z), (c + GATE, top, z), (c - GATE, top, z)], 'sheer_net')
+            v.col.box(c - GATE, 2.5, z - 0.05, c + GATE, top, z + 0.05, True)
 
 
 # ---------------------------------------------------------------- walls
