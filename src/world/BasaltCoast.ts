@@ -13,7 +13,7 @@ import type { World } from './World';
 type C3 = [number, number, number];
 
 /** Beyond this the columns are plain prisms; the pavement is drawn in squares of this size. */
-const FAR = 46, TILE = 13;
+const FAR = 36, TILE = 13;
 /** Side of a square of collision, and of one of its columns. */
 const BLOCK = 8, CELL = 0.1;
 /** How far the sides go on below what hides them. */

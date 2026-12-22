@@ -34,6 +34,10 @@ const PER_POOL: Kind[][] = [
   ['anemoneGreen', 'urchin', 'nibble', 'starOrange', 'crab', 'whelk'],
   ['starPurple', 'nibble', 'anemoneRed', 'crab', 'starOrange', 'anemoneGreen', 'urchin'],
 ];
+/** What each is tinted with. */
+const COLOURS: Record<Exclude<Kind, 'nibble'>, [number, number, number]> = {
+  anemoneGreen: [0.28, 0.95, 0.3], anemoneRed: [1.2, 0.14, 0.16], starOrange: [1.0, 0.3, 0.06], starPurple: [0.42, 0.1, 0.5], urchin: [0.32, 0.12, 0.3], crab: [1, 1, 1], whelk: [0.95, 0.85, 0.72],
+};
 const FISHES = 6, SHOW = 55;
 /** Seconds until the hand is at the bottom, how long it stays, and until one is up again. */
 const DOWN = 0.95, STAY = 1.25, NIBBLE = 5.2, UP = 0.75;
@@ -78,6 +82,7 @@ export class TidePools implements Toy {
     const add = (key: string, geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMesh => {
       const im = new THREE.InstancedMesh(geo, mat, Math.max(1, count[key] ?? 1));
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.receiveShadow = true;
+      im.setColorAt(0, this.tint);        // (there from the start, or the first look at a pool would compile the shader anew)
       this.mesh.set(key, im); this.group.add(im);
       return im;
     };
@@ -90,17 +95,29 @@ export class TidePools implements Toy {
     this.swim = new THREE.InstancedMesh(fish(d), seaMaterial({ motion: 'fish', twoSided: true, sheen: 0.35, caustics: 0.8, skin: fishSkin(d) }), this.fry.length);
     addInstanceAnim(this.swim, (i) => [i * 1.7, 0.7, 6.283 / (d.len * 1.25), d.len * 0.1]);
     this.swim.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.swim.frustumCulled = false; this.group.add(this.swim);
-    const tint = new THREE.Color();
-    for (const g of this.guests) {
-      const key = mult(g.kind);
-      if (key === 'nibble') continue;
-      const c = { anemoneGreen: [0.28, 0.95, 0.3], anemoneRed: [1.2, 0.14, 0.16], starOrange: [1.0, 0.3, 0.06], starPurple: [0.42, 0.1, 0.5], urchin: [0.32, 0.12, 0.3], crab: [1, 1, 1], whelk: [0.95, 0.85, 0.72] }[g.kind as Exclude<Kind, 'nibble'>];
-      this.mesh.get(key)!.setColorAt(g.slot, tint.setRGB(c[0], c[1], c[2]).multiplyScalar(1.7));
-      this.put(g, 0);
-    }
     this.group.visible = false;
     ctx.group.add(this.group);
   }
+
+  /** Only the pools close by are drawn: their animals move to the front of each mesh. */
+  private arrange(cam: THREE.Vector3): void {
+    let near = 0;
+    tidePools.forEach((p, k) => { if (Math.hypot(cam.x - p.x, cam.y - p.level, cam.z - p.z) < p.r + (this.drawn >> k & 1 ? 19 : 16)) near |= 1 << k; });
+    if (near === this.drawn) return;
+    this.drawn = near;
+    const n: Record<string, number> = {};
+    for (const g of this.guests) {
+      const key = mult(g.kind), im = this.mesh.get(key);
+      g.slot = -1;
+      if (!im || !(near >> g.pool & 1)) continue;
+      g.slot = n[key] ?? 0; n[key] = g.slot + 1;
+      const c = COLOURS[g.kind as Exclude<Kind, 'nibble'>];
+      im.setColorAt(g.slot, this.tint.setRGB(c[0], c[1], c[2]).multiplyScalar(1.7)); im.instanceColor!.needsUpdate = true;
+      this.put(g, 0);
+    }
+    for (const [key, im] of this.mesh) im.count = n[key] ?? 0;
+  }
+  private drawn = -1; private tint = new THREE.Color();
 
   get busy(): boolean { return this.walk.busy || !!this.job; }
 
@@ -175,7 +192,7 @@ const fx = Math.sin(yaw), fz = Math.cos(yaw);
   /** One animal where and how it is now. */
   private put(g: Guest, time: number): void {
     const key = mult(g.kind), im = this.mesh.get(key), t = g.since, jolt = smooth(0, 0.12, t);
-    if (!im) return;
+    if (!im || g.slot < 0) return;
     let x = g.x, y = g.y, z = g.z, yaw = g.yaw, tilt = 0, sx = g.size, sy = g.size;
     if (key === 'anemone') {
       const shut = jolt * (1 - smooth(4.5, 9, t)), quick = 1 - 0.58 * shut;          // shut in a blink, open again at leisure
@@ -228,6 +245,7 @@ const fx = Math.sin(yaw), fz = Math.cos(yaw);
     this.group.visible = this.near;
     if (this.job) this.kneeling(dt);
     if (!this.near) return;
+    this.arrange(cam);
     const p = this.ctx.player.pos;
     for (const g of this.guests) {
       g.since += dt;
