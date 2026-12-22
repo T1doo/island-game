@@ -142,6 +142,8 @@ export class Player {
   readonly steer = new THREE.Vector2();
   /** Multiplies climbing speed on rock and trunks (climbing gloves). */
   climbBoost = 1;
+  /** Multiplies swimming speed, at the surface and below (fins). */
+  swimBoost = 1;
   /** The same for good holds under the hands (a bolted line on the climbing cliff). */
   holdBoost = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
@@ -595,7 +597,7 @@ export class Player {
 
       // ---- horizontal velocity
       let maxSpeed: number;
-      if (this.state === 'swim') maxSpeed = (sprint ? SWIM_FAST : SWIM) * this.swimFlat;
+      if (this.state === 'swim') maxSpeed = (sprint ? SWIM_FAST : SWIM) * this.swimBoost * this.swimFlat;
       else if (this.state === 'wall') {
         // constant speed along the rock: going straight up covers little ground on the map.
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
@@ -672,7 +674,7 @@ export class Player {
         wish = THREE.MathUtils.clamp(wish, -1, 1);
         this.swimFlat += (flat - this.swimFlat) * (1 - Math.exp(-dt * 6));
         const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
-        const want = under || wish < 0 ? wish * (sprint ? 3.8 : 2.6) : 2.2;        // a shallow duck bobs back up by itself
+        const want = under || wish < 0 ? wish * (sprint ? 3.8 : 2.6) * this.swimBoost : 2.2;        // a shallow duck bobs back up by itself
         this.diveVel += (want - this.diveVel) * (1 - Math.exp(-dt * 5));
         const before = this.dive;
         this.dive = THREE.MathUtils.clamp(this.dive - this.diveVel * dt, 0, maxDive);

@@ -193,6 +193,7 @@ export class Parrots {
     b.pos.copy(W); b.pos.y -= 0.006;
     b.yaw += wrap(p.yaw + (other ? -0.3 : 0.3) - b.yaw) * (1 - Math.exp(-dt * 14));
     for (let o: THREE.Object3D | null = seat.parent; o; o = o.parent) if (!o.visible) return false;      // the camera is inside the character
+    if (this.host.aside?.()) return false;
     return true;
   }
 

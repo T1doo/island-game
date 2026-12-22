@@ -381,6 +381,14 @@ export class Character {
     return out.set((side === 'L' ? 1 : -1) * at.off, at.along, 0).applyMatrix4(bone.matrixWorld);
   }
 
+  /** Where an arm begins, in world space. */
+  shoulder(side: 'L' | 'R', out: THREE.Vector3): THREE.Vector3 {
+    const bone = this.avatar?.bones.get(side === 'L' ? 'upperarm_l' : 'upperarm_r');
+    if (!bone) return this.root.localToWorld(out.set(side === 'L' ? 0.18 : -0.18, 0.8 * this.height, 0));
+    bone.updateWorldMatrix(true, false);
+    return out.setFromMatrixPosition(bone.matrixWorld);
+  }
+
   /** Which way a stick held in the fist points (`thumb`) and the way the fingers run, in world space. */
   handAxes(side: 'L' | 'R', thumb: THREE.Vector3, fingers: THREE.Vector3): void {
     const bone = this.avatar?.bones.get(side === 'L' ? 'hand_l' : 'hand_r');
@@ -432,6 +440,16 @@ export class Character {
     hand.parent!.getWorldQuaternion(PQ);
     hand.quaternion.copy(PQ.invert()).multiply(FOOT);
     hand.updateWorldMatrix(false, true);
+  }
+
+  /** Turn the face to the left (radians), on top of this frame's animation. */
+  turnHead(angle: number): void {
+    for (const [name, k] of [['neck_01', 0.4], ['Head', 0.6]] as const) {
+      const bone = this.avatar?.bones.get(name);
+      if (!bone) continue;
+      bone.updateWorldMatrix(true, false); this.touch(bone);
+      rotateWorld(bone, Q.setFromAxisAngle(UP, angle * k)); bone.updateWorldMatrix(false, true);
+    }
   }
 
   /** Close a hand: 0 flat, 1 a fist, on top of this frame's animation. */
