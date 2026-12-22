@@ -340,7 +340,7 @@ for (const isle of ISLES) {
   scatter('palm', 9000 * K, 1.7, 0.72, 1.02, (s) => s.y > 1.25 && s.y < 9 && s.st < 0.62 && s.path > 1.6 && s.rock < 0.4 && uneven(s.x, s.z, 1) < 0.7 && rnd() < (s.y < 5 ? 0.5 : 0.12));
   scatter('palmB', 5000 * K, 1.8, 0.7, 1, (s) => s.y > 1.4 && s.y < 14 && s.st < 0.66 && s.path > 1.7 && s.rock < 0.4 && uneven(s.x, s.z, 1) < 0.7 && rnd() < 0.12);
   scatter('treeA', 9000 * K, 2.7, 0.42, 0.66, (s) => s.y > 6 && s.y < 32 && s.st < 0.72 && s.path > 2.4 && soil(s) && uneven(s.x, s.z, 1) < 0.75 && rnd() < 0.3);
-  scatter('treeB', 6000 * K, 2.6, 0.42, 0.62, (s) => s.y > 5 && s.y < 26 && s.st < 0.72 && s.path > 2.4 && soil(s) && uneven(s.x, s.z, 1) < 0.75 && rnd() < 0.3);
+  scatter('treeA', 6000 * K, 2.6, 0.42, 0.62, (s) => s.y > 5 && s.y < 26 && s.st < 0.72 && s.path > 2.4 && soil(s) && uneven(s.x, s.z, 1) < 0.75 && rnd() < 0.3);
   scatter('rockC', 16000 * K, 3.2, 0.5, 0.95, (s) => s.y > 0.12 && s.y < 1.4 && s.sea < 5 && s.sand < 0.05 && s.st < 0.8 && rnd() < 0.22);         // fallen from the cliffs, washed by the sea
   scatter('rockB', 22000 * K, 1.5, 0.55, 1.25, (s) => s.y > 0.08 && s.y < 2.2 && s.st < 0.9 && s.path > 2 && (s.sand < 0.1 ? rnd() < 0.3 : rnd() < 0.03));
   scatter('rockB', 5000 * K, 1.8, 0.45, 0.9, (s) => s.y > 6 && s.st < 0.75 && s.path > 2 && s.st > 0.3 && rnd() < 0.12);
@@ -348,10 +348,7 @@ for (const isle of ISLES) {
   scatter('flowerBush', 9000 * K, 0.95, 0.5, 0.85, (s) => s.y > 2.1 && s.st < 0.85 && s.path > 1.4 && soil(s) && rnd() < 0.12);
   scatter('shrub', 16000 * K, 0.7, 0.6, 1.05, (s) => s.y > 2 && s.st < 1.05 && s.path > 1.2 && s.rock < 0.75 && rnd() < 0.2);
   scatter('fern', 26000 * K, 0.42, 0.6, 1.15, (s) => s.y > 2.4 && s.st < 1.1 && s.path > 0.95 && s.rock < 0.8 && rnd() < 0.34);
-  scatter('tropic', 9000 * K, 0.5, 0.7, 1.1, (s) => s.y > 2.2 && s.y < 15 && s.st < 0.7 && s.path > 1 && soil(s) && rnd() < 0.3);
-  scatter('rockA', 20000 * K, 0.5, 0.6, 1.5, (s) => s.y > 0.05 && s.st < 0.9 && s.path > 1 && (s.y < 2.4 ? s.sand < 0.6 : s.rock > 0.3) && rnd() < 0.2);
   scatter('flower', 14000 * K, 0.35, 0.8, 1.2, (s) => s.y > 2.2 && s.st < 0.7 && s.path > 0.85 && soil(s) && rnd() < 0.3);
-  scatter('weed', 14000 * K, 0.35, 0.8, 1.3, (s) => s.y > 1.9 && s.st < 0.8 && s.path > 0.8 && s.rock < 0.6 && rnd() < 0.3);
   scatter('driftwood', 1500 * K, 2, 0.8, 1.1, (s) => s.sand > 0.8 && s.y > 0.7 && s.y < 1.5 && s.path > 3 && rnd() < 0.12);
   scatter('conch', 2500 * K, 1, 0.9, 1.2, (s) => s.sand > 0.8 && s.y > 0.15 && s.y < 1.1 && rnd() < 0.15);
   // shade under the crowns: the lawn thins there and leaves lie on the ground
