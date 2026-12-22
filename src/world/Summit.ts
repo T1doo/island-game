@@ -158,7 +158,7 @@ export class Summit {
     };
     batch([...near, ...rail], true);
     batch([{ geometry: far.geometry(), matrix: one, far: 1e6, shade: 200 }], true);
-    dressing.solid('summitTerrace', solids);
+    dressing.solid('summitTerrace', solids, true);
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
     dressing.adopt(this.carving.mesh(), new THREE.Vector3(SUMMIT_DECK.x, SUMMIT_DECK.y + 3, SUMMIT_DECK.z), 10, 260);
   }

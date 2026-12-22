@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAKE_POOL } from './Lake';
 import type { GameAssets, WorldMeta } from '../core/Assets';
-import { hullAhead, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
+import { fillHull, hullAhead, hullColumn, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
@@ -53,6 +53,8 @@ export interface Deck {
   /** how far it reaches past a and past b, so that a bend between two decks leaves no gap */
   lapA: number; lapB: number;
   ux: number; uz: number; len: number; minX: number; maxX: number; minZ: number; maxZ: number;
+  /** masonry: solid down to the ground, not a slab with air under it */
+  solid?: boolean;
 }
 const DECK_LAP = 0.4;
 
@@ -470,7 +472,7 @@ export class World {
    * Timber drawn in world coordinates (scaffolds, plank roads, ladders): nine numbers for each triangle. It is cut into
    * tiles, so that a long road does not become one enormous grid.
    */
-  addTimber(name: string, tris: ArrayLike<number>): void {
+  addTimber(name: string, tris: ArrayLike<number>, masonry = false): void {
     const tiles = new Map<string, number[]>();
     for (let t = 0; t < tris.length; t += 9) {
       const i = Math.floor((tris[t] + tris[t + 3] + tris[t + 6]) / 3 / TILE), j = Math.floor((tris[t + 2] + tris[t + 5] + tris[t + 8]) / 3 / TILE);
@@ -480,10 +482,15 @@ export class World {
       const ox = (i + 0.5) * TILE, oz = (j + 0.5) * TILE;
       for (let k = 0; k < 9; k += 3) list.push(tris[t + k] - ox, tris[t + k + 1], tris[t + k + 2] - oz);
     }
+    const made: PlacedHull[] = [];
     for (const [key, list] of tiles) {
       const [i, j] = key.split(',').map(Number), hull = hullOf(list);
-      if (hull) this.addHull(name, hull, (i + 0.5) * TILE, 0, (j + 0.5) * TILE, 0, 1, false).boards = true;
+      if (hull) { const h = this.addHull(name, hull, (i + 0.5) * TILE, 0, (j + 0.5) * TILE, 0, 1, false); h.boards = true; made.push(h); }
     }
+    if (!masonry) return;
+    // the edge of the coping sticks out over the wall: what lies less than a hand's breadth in from the outline stays as drawn
+    const has = (x: number, z: number) => { for (const h of made) if (Math.abs(x - h.x) < TILE && Math.abs(z - h.z) < TILE && hullColumn(h, x, z) >= 0) return true; return false; };
+    for (const h of made) fillHull(h, (x, z) => { for (let a = 0; a < 8; a++) if (!has(x + Math.cos(a * Math.PI / 4) * 0.22, z + Math.sin(a * Math.PI / 4) * 0.22)) return false; return true; }, (x, z) => this.terrainAt(x, z) - 0.5);
   }
 
   /** Take a hull out of the world again (a piece of a house that was pulled down). */
@@ -542,7 +549,7 @@ export class World {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
       const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz, t = Math.min(1, Math.max(0, along / d.len));
       const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
-      if (y - SLAB >= y1 || y <= y0) continue;
+      if ((!d.solid && y - SLAB >= y1) || y <= y0) continue;
       const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
       worst = Math.max(worst, r - Math.max(Math.abs(across) - d.half, -d.lapA - along, along - d.len - d.lapB));
     }
@@ -585,6 +592,16 @@ export class World {
         if (t0 <= t1 && t0 < best) { best = t0; met.squared = true; met.door = false; met.cos = 1; met.sin = 0; }
       };
       for (const p of this.platforms) if (p.y - SLAB < y1 && p.y > y0) slab(p.minX, p.maxX, p.minZ, p.maxZ);
+      const decks = this.deckGrid.get(this.key(ox, oz));       // (listed a good metre beyond their edges)
+      if (decks) for (const d of decks) if (d.solid) {
+        const rx = ox - d.ax, rz = oz - d.az, along = rx * d.ux + rz * d.uz, across = rz * d.ux - rx * d.uz, da = dx * d.ux + dz * d.uz, dc = dz * d.ux - dx * d.uz;
+        let t0 = 0, t1 = best;
+        for (const [o, v, lo, hi] of [[along, da, -d.lapA, d.len + d.lapB], [across, dc, -d.half, d.half]]) {
+          if (Math.abs(v) < 1e-9) { if (o < lo || o > hi) t1 = -1; } else { const a = (lo - o) / v, b = (hi - o) / v; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }
+        }
+        if (t0 > t1 || t0 >= best || d.ya + (d.yb - d.ya) * Math.min(1, Math.max(0, (along + da * t0) / d.len)) <= y0) continue;
+        best = t0; met.squared = true; met.door = false; met.cos = d.ux; met.sin = -d.uz;
+      }
       this.near.clear();
       this.cells(ox, oz, ox + dx * max, oz + dz * max, 0, (key) => {
         const blocks = this.blockGrid.get(key), hulls = this.hullGrid.get(key);

@@ -52,7 +52,7 @@ export class Trail {
     for (const [a, b] of this.stretches) {
       for (let i = a; i < b; i++) {
         const p = S[i], q = S[i + 1], half = Math.max(p.half, q.half);
-        world.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, half - 0.03, undefined, undefined, this.lap(i), this.lap(i + 1));
+        world.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, half - 0.03, undefined, undefined, this.lap(i), this.lap(i + 1)).solid = true;
       }
       for (let i = a; i <= b; i++) world.keepClear(S[i].x, S[i].z, (S[i].half || 1) + 0.35);
     }
@@ -84,7 +84,7 @@ export class Trail {
     if (n > 58) return;
     const end = Math.max(fine[n][1] + 0.05, whole ? s.y - 0.18 : -Infinity), at = fine.slice(0, n + 1).map(([x, g, z], k): P3 => [x, Math.max(s.y + (end - s.y) * k / n, k > 2 ? g + 0.03 : -Infinity), z]);
     const keep = at.filter((_, k) => k % 4 === 0 || k === n);
-    for (let k = 0; k + 1 < keep.length; k++) { const a = keep[k], b = keep[k + 1]; w.addDeck(a[0], a[2], a[1], b[0], b[2], b[1], 0.74, undefined, undefined, 0.1, 0.1); w.keepClear(b[0], b[2], 1.2); }
+    for (let k = 0; k + 1 < keep.length; k++) { const a = keep[k], b = keep[k + 1]; w.addDeck(a[0], a[2], a[1], b[0], b[2], b[1], 0.74, undefined, undefined, 0.1, 0.1).solid = true; w.keepClear(b[0], b[2], 1.2); }
     this.spurs.push({ station: i, sd: Math.sign((at[n][0] - s.x) * -s.dz + (at[n][2] - s.z) * s.dx) || 1, at: keep });
   }
 
