@@ -6,7 +6,10 @@ import type { Sites } from '../../world/Sites';
 import type { World } from '../../world/World';
 
 /** A place in somebody's day. With `seat`, (x, z) is the middle of the seat and `seat` the height of its top. */
-export interface Spot { x: number; z: number; yaw: number; seat?: number; y?: number }
+export interface Spot { x: number; z: number; yaw: number; seat?: number; y?: number;
+  /** where to stand before taking it, when that is not simply in front (steps, a porch) */
+  from?: [number, number];
+}
 
 /**
  * The islanders' own bits of the island: tents where there was no roof for them, a stool by the fire, the easel by the lagoon,
@@ -93,6 +96,10 @@ export class Spots {
     named.set('home:lagoonTent', { x: -314.5 + Math.sin(-1.2) * 1.9, z: 234.5 + Math.cos(-1.2) * 1.9, yaw: -1.2 + Math.PI });
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
     { const x = m.surf.x - 38, z = m.surf.z + 11; named.set('home:surf', { x: x + Math.sin(1.45) * 2.9, z: z + Math.cos(1.45) * 2.9, yaw: 1.45 + Math.PI }); }
-    { const mill = L.mills.find((k) => k.kind === 'wind'); if (mill) named.set('home:mill', { x: mill.x + Math.sin(mill.yaw) * 4.7, z: mill.z + Math.cos(mill.yaw) * 4.7, yaw: mill.yaw + Math.PI }); }
+    {
+      // up the steps to the windmill's door
+      const mill = L.mills.find((k) => k.kind === 'wind');
+      if (mill) { const sx = Math.sin(mill.yaw), cz = Math.cos(mill.yaw), at = (d: number): [number, number] => [mill.x + sx * d, mill.z + cz * d]; const [x, z] = at(4.85); named.set('home:mill', { x, z, y: w.groundAt(x, z, w.terrainAt(x, z) + 0.8), yaw: mill.yaw + Math.PI, from: at(5.75) }); }
+    }
   }
 }

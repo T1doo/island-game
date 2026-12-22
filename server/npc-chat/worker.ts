@@ -57,7 +57,7 @@ export function config(env: Env): WireConfig | null {
 }
 
 export async function handle(req: Request, env: Env): Promise<Response> {
-  const origins = (env.NPC_ORIGINS ?? 'https://t1doo.github.io').split(',').map((s) => s.trim()).filter(Boolean), origin = req.headers.get('origin') ?? '';
+  const origins = (env.NPC_ORIGINS ?? 'https://t1doo.github.io,https://localhost').split(',').map((s) => s.trim()).filter(Boolean), origin = req.headers.get('origin') ?? '';
   const known = origins.includes('*') || origins.includes(origin);
   const cors: Record<string, string> = known ? { 'access-control-allow-origin': origins.includes('*') ? '*' : origin, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' } : { vary: 'origin' };
   const no = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: { ...cors, 'content-type': 'application/json' } });

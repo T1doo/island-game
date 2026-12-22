@@ -17,7 +17,7 @@
 | `NPC_API_KEY` | 服务商给的 key。只在后台设置 |
 | `NPC_MODEL` | 模型名，照服务商文档填写。必填 |
 | `NPC_BASE_URL` | 服务地址，带不带 `/v1` 都行。不填就是官方地址；用中转或其他兼容服务时填它们的地址 |
-| `NPC_ORIGINS` | 允许调用的网页地址，用逗号分开，默认 `https://t1doo.github.io`。安卓版要加上它自己的来源 |
+| `NPC_ORIGINS` | 允许调用的来源，用逗号分开，默认是网页版 `https://t1doo.github.io` 和安卓版 `https://localhost` |
 | `NPC_DAILY_LIMIT` | 所有人加起来每天最多回答多少次，默认 300 |
 | `NPC_VISITOR_LIMIT` | 每个访客每天最多多少次，默认 60 |
 | `NPC_MAX_TOKENS` | 每次回答的上限，默认 2048（会思考的模型，思考也算在内） |

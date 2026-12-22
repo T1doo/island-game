@@ -140,6 +140,7 @@ export class Npc {
 
   /** Where to stand before taking a place: right there if it is free, else in front of the seat or beside it. */
   private standBy(s: Spot): THREE.Vector3 {
+    if (s.from) { const [x, z] = s.from, y = this.world.terrainAt(x, z); return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z); }
     const front = s.seat === undefined ? 0 : 0.7, x = s.x + Math.sin(s.yaw) * front, z = s.z + Math.cos(s.yaw) * front, y = this.floor({ x, z, y: s.y ?? (s.seat !== undefined ? s.seat - 0.45 : undefined) });
     return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z);
   }
