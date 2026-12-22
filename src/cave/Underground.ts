@@ -34,8 +34,13 @@ export class Underground {
   /** Decide whether the player is underground. Call once a frame, before anything asks about the ground. */
   track(x: number, y: number, z: number): void {
     this.px = x; this.pz = z; this.refY = y;
+    this.active = this.covers(x, y, z);
+  }
+
+  /** Is a body with its feet here underground? */
+  covers(x: number, y: number, z: number): boolean {
     const body = y + 0.9;
-    this.active = this.field.sdf(x, body, z) < 0.25 && (body < this.surface(x, z) + 0.3 || this.holeAt(x, z));
+    return this.field.sdf(x, body, z) < 0.25 && (body < this.surface(x, z) + 0.3 || this.holeAt(x, z));
   }
 
   /**

@@ -85,6 +85,7 @@ const REWRITE: [RegExp, string][] = [
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
   [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
+  [/W 撑篙向前 · S 后退 · A D 转向 · Shift 用力撑 · 按 E 下筏/g, '摇杆前推撑篙 · 后拉倒退 · 左右转向 · 点「用力」加速 · 点「下筏」离开'], [/A D 往两边荡 · 空格 举起双手/g, '摇杆左右推，往两边荡 · 点「举手」'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
   [/W S 油门 · A D 转向 · 空格 手刹 · Shift 加速 · Q 喇叭 · L 车灯/g, '摇杆开车 · 按住「手刹」漂移 · 点「加速」跑得更快'],
@@ -95,6 +96,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
+  [/按 R 自己弹/g, '点「自己弹」'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
@@ -114,7 +116,7 @@ export function detectTouch(params: URLSearchParams): boolean {
   if (mobile) {
     document.documentElement.classList.add('mobile', 'touch');
     const keys = document.querySelector('.splash-keys');
-    if (keys) keys.textContent = '左手摇杆移动 · 右手滑动转视角 · 双指捏合拉远近';
+    if (keys) keys.innerHTML = '<span><b>左手</b>摇杆移动</span><span><b>右手</b>滑动转视角</span><span><b>双指</b>捏合拉远近</span>';
   }
   return mobile;
 }
@@ -191,13 +193,13 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', helm: '靠岸', gun: '开炮', sail: '下船' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', raft: '下筏', slide: '举手', helm: '靠岸', gun: '开炮', sail: '下船' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' ? 'hold' : 'tap'),
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'sail' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');

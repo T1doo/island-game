@@ -47,7 +47,7 @@ export class Talk {
     this.panel = new TalkPanel(host.touch, LIMITS.playerChars);
     if (host.persist) { try { this.memory = { ...this.memory, ...JSON.parse(localStorage.getItem(STORE) ?? '{}') }; } catch { /* starts afresh */ } }
     this.panel.onPage = (mark) => { if (mark) this.npc?.gesticulate(mark); };
-    this.panel.onLetter = () => { if (this.npc) host.npcs.voice(this.npc); };
+    this.panel.onLetter = (line, i) => { if (this.npc) host.npcs.letter(this.npc, line, i); };
     this.panel.onSay = (text) => this.ask(text);
     this.panel.onLeave = () => this.end();
     host.npcs.onTalk = (n) => this.start(n);
@@ -88,7 +88,7 @@ export class Talk {
     this.host.npcs.met(n);
     if (!quietly) {
       const line = nextLine(`${n.def.id}.bye`, n.persona.bye);
-      this.host.npcs.say(n, line.replace(/\[[^\]]\]/g, '').split('|')[0], 3.2);
+      this.host.npcs.call(n, line.replace(/\[[^\]]\]/g, '').split('|')[0], 3.2);
       n.gesticulate('挥');
     }
     this.left = 0.4;

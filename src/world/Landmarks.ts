@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
+import { JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
@@ -79,6 +80,7 @@ export class Landmarks {
     this.camp();
     this.clearing();
     this.rainforest();
+    this.lake();
     this.pier();
     this.surf();
     this.lagoon();
@@ -296,6 +298,21 @@ export class Landmarks {
     this.put('hammock', -259, 13.5, 0.7, { solid: 'mesh', tint: 0x2f9c8a, far: 220 }, 2.6);
     this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.66, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
     for (const [x, z] of [[-354, 27.5], [-326, 47.5]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
+  }
+
+  // ------------------------------------------------------------------ the lake in the forest
+  private lake(): void {
+    const w = this.world, D = JETTY.deck, pad = JETTY.pad;
+    this.put('lakeJetty', JETTY.x, JETTY.shore, 0, { y: LAKE_LEVEL, solid: 'mesh', far: 320 }, 2);
+    w.platforms.push({ minX: JETTY.x - JETTY.half, maxX: JETTY.x + JETTY.half, minZ: JETTY.end, maxZ: JETTY.shore + 0.4, y: D }, { ...pad, y: D });
+    this.lamps.push({ x: JETTY.x - 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 10.5, r: 3.4, color: WARM, floor: D }, { x: JETTY.x + 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 7.12, r: 3.4, color: WARM, floor: D });
+    // feet in the water, the fall straight ahead
+    this.seats.push({ x: pad.minX + 0.12, y: D, z: -79.4, yaw: -Math.PI / 2, text: '坐在栈台边' }, { x: -188.2, y: D, z: pad.minZ + 0.12, yaw: Math.PI, text: '坐在栈台边' });
+    this.put('brookBridge', -212.8, -99, 0, { y: 31.22, solid: 'mesh', far: 260 }, 2.6);
+    this.put('waterSlide', SLIDE[0][0], SLIDE[0][2], 0, { y: SLIDE[0][1], solid: 'mesh', far: 420 }, 0);
+    for (const [x, z, yaw] of LAKE_BENCHES) this.bench(x, z, yaw);
+    this.lamp(-186.6, -67.6, -2.6); this.lamp(-214.6, -112, 1.2);
+    this.spots.boards.push({ x: -192.6, z: -67.4 });
   }
 
   // ------------------------------------------------------------------ the fishing hamlet at the old pier

@@ -31,8 +31,8 @@ export class TalkPanel {
   isOpen = false;
   /** a page starts with this gesture mark ('' for none) */
   onPage: (mark: string) => void = () => {};
-  /** a syllable has appeared */
-  onLetter: () => void = () => {};
+  /** a character of this line has appeared */
+  onLetter: (line: string, i: number) => void = () => {};
   onSay: (text: string) => void = () => {};
   onLeave: () => void = () => {};
   private root = document.createElement('div');
@@ -137,7 +137,7 @@ export class TalkPanel {
       while (this.typed >= 1 && this.shown < line.length) { const c = line[this.shown++]; this.typed -= '。！？…'.includes(c) ? 5 : '，、；—'.includes(c) ? 2.6 : 1; }
       if (this.shown !== before) {
         this.words.textContent = line.slice(0, this.shown);
-        if (/[^\s，。！？、；…—～“”]/.test(line[this.shown - 1]) && this.shown % 2) this.onLetter();
+        this.onLetter(line, this.shown - 1);
       }
     }
     const read = this.settled && this.started === this.page && this.shown >= line.length, last = this.page >= this.pages.length - 1;

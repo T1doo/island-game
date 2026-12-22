@@ -37,9 +37,15 @@ export interface CavePlan {
   /** stretches of path left without torches, as [path id, from metre, to metre] */
   dark: [string, number, number][];
   signs: CaveSign[];
-  /** rooms where giant crystals stand, and stretches of path where mushrooms glow */
   /** the fall out of the roof into 镜湖 */
   fall: { x: number; z: number; level: number };
+  /** what grows and lies in each passage */
+  /** x, y, z of places kept free for something put there by other parts of the game */
+  clear: [number, number, number][];
+  /** the bays among the rooms */
+  bays: Room[];
+  dress: Dress[]; geodes: Geode[]; murals: Mural[];
+  /** rooms where giant crystals stand, and stretches of path where mushrooms glow */
   crystalRooms: { x: number; z: number; y: number; r: number; beams: number; clusters: number }[];
   fungi: { path: string; from: number; to: number; every: number; hue: number }[];
 }
@@ -73,6 +79,11 @@ function smooth(ctrl: Pt[], step = 3.2): Pt[] {
   out.push(ctrl[ctrl.length - 1]);
   return out;
 }
+
+/** How richly a stretch of a passage is dressed: groups of each sort per 10 m. */
+export interface Dress { path: string; from: number; to: number; hang: number; mite: number; column: number; straws: number; curtain: number; flow: number; pool: number; rock: number; rubble: number }
+export interface Geode { path: string; from: number; every: number; hue: number }
+export interface Mural { path: string; at: number; side: 1 | -1; picture: number; w: number }
 
 export function buildCavePlan(): CavePlan {
   const tubes: Tube[] = [], rooms: Room[] = [], solids: Solid[] = [], paths: CavePath[] = [];
@@ -194,6 +205,7 @@ export function buildCavePlan(): CavePlan {
     // glow-worms on the ceilings
     { kind: 'worms', x: -2, y: 49, z: -199, r: 13 }, { kind: 'worms', x: -15, y: 9.5, z: -354, r: 7 }, { kind: 'worms', x: -17, y: 43.6, z: -241, r: 5 },
     { kind: 'worms', x: -70, y: 68.6, z: -166, r: 5 }, { kind: 'worms', x: 30, y: 108, z: -256, r: 6 }, { kind: 'worms', x: 30, y: 110, z: -242, r: 7 },
+    { kind: 'worms', x: 21, y: 46, z: -99, r: 4.5 }, { kind: 'worms', x: 16.5, y: 46, z: -121, r: 4.5 }, { kind: 'worms', x: 7, y: 45, z: -141, r: 4.5 }, { kind: 'worms', x: -0.5, y: 43.8, z: -163, r: 4.5 }, { kind: 'worms', x: -20, y: 43.8, z: -275, r: 4.5 },
     // daylight down the shaft
     { kind: 'sky', x: 68, y: 176, z: -219, r: 2.3 },
   ];
@@ -210,7 +222,55 @@ export function buildCavePlan(): CavePlan {
   ];
   // the lake level is lit by crystals and glow-worms alone
   const dark: [string, number, number][] = [['river', 0, 1e4], ['fall', 55, 1e4], ['nook', 0, 1e4]];
-  return { tubes, rooms, solids, paths, mouths, places, ladders, waters, glows, dark, signs,
+  // ---------------------------------------------------------------- bays in the walls of the passages, where the dripstone has room; on the steep stairs they are raised ledges
+  const bays: Room[] = [];
+  for (const p of paths) {
+    if (['rift', 'landing', 'wellHead', 'nook'].includes(p.id)) continue;
+    let s = 0, next = 9, side = 1;
+    for (let i = 1; i < p.pts.length - 1; i++) {
+      const a = p.pts[i], b = p.pts[i - 1], c = p.pts[i + 1], run = Math.hypot(c.x - b.x, c.z - b.z) || 1, slope = Math.abs(c.y - b.y) / run;
+      s += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      if (s < next || a.r > 3.3 || a.r < 2.35 || a.h > 6 || (p.id === 'cloud' && a.y > 152)) continue;
+      for (const k of [side, -side]) {
+        const f = (n: number) => { const v = Math.sin(s * 12.9898 + i * 78.233 + n * 37.7) * 43758.5453; return v - Math.floor(v); };       // the same every time
+        const rx = 2.1 + f(1) * 1.1, rz = 2 + f(2) * 0.7, h = a.h * (0.95 + f(3) * 0.55), off = a.r + 0.7 + f(4) * 0.7, x = a.x + ((c.z - b.z) / run) * k * off, z = a.z - ((c.x - b.x) / run) * k * off, y = a.y + (slope > 0.2 ? 0.9 : 0.05), R = Math.max(rx, rz);
+        // clear of everything that is not this stretch of passage: other levels, halls, ladders, the open hillside
+        const apart = (d: number, y0: number, y1: number) => d > R + 2.6 || y - 3.2 > y1 || y + h + 3.2 < y0;
+        if (!tubes.every((t) => { const ex = t.bx - t.ax, ez = t.bz - t.az, u = Math.max(0, Math.min(1, ((x - t.ax) * ex + (z - t.az) * ez) / (ex * ex + ez * ez || 1))); return (Math.hypot(t.ax - a.x, t.ay - a.y, t.az - a.z) < 9 && Math.hypot(t.bx - a.x, t.by - a.y, t.bz - a.z) < 9 && !t.round) || apart(Math.hypot(t.ax + ex * u - x, t.az + ez * u - z) - Math.max(t.ra, t.rb), Math.min(t.ay, t.by), Math.max(t.ay + t.ha, t.by + t.hb)); })) continue;
+        if (![...rooms, ...bays].every((q) => apart(Math.hypot(q.x - x, q.z - z) - Math.max(q.rx, q.rz) + 1.6, q.y, q.y + q.h))) continue;
+        if (mouths.some((m) => Math.hypot(m.x - x, m.z - z) < 30) || ladders.some((l) => Math.hypot(l.top[0] - x, l.top[2] - z) < 9) || solids.some((q) => Math.hypot(q.x - x, q.z - z) < R + q.r + 1 && Math.abs(q.y - y) < 8)) continue;
+        bays.push({ x, y, z, rx, rz, h, yaw: Math.atan2(c.z - b.z, c.x - b.x) });
+        side = -k; next = s + 7 + f(5) * 7;
+        break;
+      }
+    }
+  }
+  rooms.push(...bays);
+  // what each passage is known for; amounts are per 10 m
+  const dress: Dress[] = [
+    { path: 'main', from: 0, to: 60, hang: 1.6, mite: 0.8, column: 0.7, straws: 0.3, curtain: 0.5, flow: 0.7, pool: 0, rock: 1.6, rubble: 1.2 },
+    { path: 'eastGallery', from: 8, to: 1e4, hang: 1.6, mite: 0.8, column: 0.3, straws: 0.4, curtain: 2.6, flow: 0.7, pool: 0.2, rock: 0.5, rubble: 0.5 },                 // 石幔廊
+    { path: 'rift', from: 0, to: 1e4, hang: 3, mite: 0.8, column: 0, straws: 1, curtain: 1, flow: 2, pool: 0.3, rock: 1.2, rubble: 1 },
+    { path: 'eastPassage', from: 8, to: 88, hang: 2, mite: 1.6, column: 2.6, straws: 0.4, curtain: 0.4, flow: 0.6, pool: 0.2, rock: 0.5, rubble: 0.6 },               // 石柱林
+    { path: 'eastPassage', from: 100, to: 185, hang: 2, mite: 0.8, column: 0.4, straws: 3.4, curtain: 0.3, flow: 0.5, pool: 1.1, rock: 0.4, rubble: 0.4 },             // 细管石和小水池
+    { path: 'eastPassage', from: 185, to: 1e4, hang: 1.2, mite: 0.5, column: 0.3, straws: 0.4, curtain: 0.3, flow: 0.6, pool: 0, rock: 1.4, rubble: 1.3 },
+    { path: 'nook', from: 0, to: 1e4, hang: 1.2, mite: 0.5, column: 0.3, straws: 0.8, curtain: 0.6, flow: 0.4, pool: 0, rock: 0.4, rubble: 0.4 },
+    { path: 'dragon', from: 10, to: 1e4, hang: 2.6, mite: 1, column: 0.5, straws: 0.7, curtain: 0.7, flow: 2, pool: 0, rock: 0.5, rubble: 0.6 },                         // 流石瀑
+    { path: 'fall', from: 14, to: 1e4, hang: 2.4, mite: 1, column: 0.4, straws: 1.6, curtain: 0.5, flow: 1, pool: 1.1, rock: 0.7, rubble: 0.6 },
+    { path: 'river', from: 0, to: 1e4, hang: 2.6, mite: 1.2, column: 0.6, straws: 2, curtain: 0.7, flow: 0.8, pool: 1.3, rock: 0.5, rubble: 0.4 },
+    { path: 'pavilion', from: 8, to: 1e4, hang: 2.2, mite: 1, column: 0.8, straws: 0.9, curtain: 1, flow: 1, pool: 0.5, rock: 0.9, rubble: 0.8 },
+    { path: 'thousand', from: 4, to: 1e4, hang: 3.2, mite: 1.4, column: 0.6, straws: 0.7, curtain: 0.9, flow: 0.8, pool: 0.1, rock: 0.6, rubble: 0.7 },
+    { path: 'gully', from: 6, to: 1e4, hang: 2.4, mite: 1.1, column: 0.9, straws: 0.4, curtain: 0.5, flow: 0.8, pool: 0, rock: 1.8, rubble: 1.6 },
+    { path: 'cloud', from: 4, to: 1e4, hang: 2.2, mite: 1, column: 0.7, straws: 1.4, curtain: 1.6, flow: 0.9, pool: 0, rock: 0.4, rubble: 0.4 },
+    { path: 'high', from: 4, to: 1e4, hang: 2.4, mite: 1.2, column: 1.5, straws: 0.8, curtain: 0.8, flow: 1.1, pool: 0.2, rock: 0.6, rubble: 0.6 },
+  ];
+  // pockets of small crystals in the walls of the long stairs
+  const geodes: Geode[] = [{ path: 'thousand', from: 26, every: 24, hue: 0.78 }, { path: 'cloud', from: 12, every: 19, hue: 0.11 }, { path: 'dragon', from: 40, every: 34, hue: 0.47 }, { path: 'high', from: 24, every: 36, hue: 0.92 }];
+  // old pictures on the rock: where on a path (metres along it), which wall, which picture
+  const murals: Mural[] = [{ path: 'main', at: 23, side: 1, picture: 0, w: 4.4 }, { path: 'pavilion', at: 62, side: -1, picture: 1, w: 3.6 }, { path: 'eastPassage', at: 58, side: 1, picture: 2, w: 4 }, { path: 'gully', at: 26, side: -1, picture: 3, w: 3.4 }];
+  // where a chest stands (src/game/items/Chests.ts): the ground there stays free
+  const clear: [number, number, number][] = [[-22.5, 39.5, -194.3], [111.6, 74.9, -296.2], [29.6, 98, -249.3], [-16.4, 40.3, -256.2]];
+  return { clear, tubes, rooms, solids, paths, mouths, places, ladders, waters, glows, dark, signs, bays, dress, geodes, murals,
     fall: { x: 1, z: -202.5, level: 39.02 },
     crystalRooms: [{ x: 122, z: -272, y: 76.5, r: 12, beams: 17, clusters: 34 }, { x: 114, z: -294, y: 75, r: 7.5, beams: 7, clusters: 16 }],
     fungi: [{ path: 'river', from: 12, to: 96, every: 4.5, hue: 0.46 }, { path: 'fall', from: 58, to: 134, every: 6, hue: 0.56 }, { path: 'pavilion', from: 58, to: 84, every: 3.5, hue: 0.42 }, { path: 'thousand', from: 70, to: 230, every: 17, hue: 0.72 }],

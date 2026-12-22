@@ -463,14 +463,18 @@ class Villa:
         return out
 
     def slab(self, x0, z0, x1, z1, top, thick, top_mat, bottom_mat='ceiling', edge='plaster', holes=(), lm_top=1.0, lm_bottom=0.7,
-             collide=True, skip='', tile=None, rot=None, lod=False):
-        """Horizontal slab (floor, ceiling, roof, terrace) with optional rectangular holes."""
+             collide=True, skip='', tile=None, rot=None, lod=False, shade=False):
+        """Horizontal slab (floor, ceiling, roof, terrace) with optional rectangular holes. `shade` for a roof over rooms."""
         for (a, c, b, d) in self._cells(x0, z0, x1, z1, holes):
             self.shell.box(a, top - thick, c, b, top, d, edge, skip, mats={'U': top_mat, 'D': bottom_mat}, lms={'U': lm_top, 'D': lm_bottom}, lm=0.6, tile=tile, rot=rot)
             if collide:
                 self.col.box(a, top - thick, c, b, top, d)
             if lod:
                 self.lod.box(a, top - thick, c, b, top, d, top_mat if lod == 'top' else edge)
+            if shade:
+                # shadows are drawn from faces turned away from the sun: with only the ceiling for that, a strip of sun gets
+                # in above the walls. This one lies out of sight just under the top of the slab
+                self.trim.poly([(a, top - 0.02, c), (b, top - 0.02, c), (b, top - 0.02, d), (a, top - 0.02, d)], 'bronze', normal=(0, -1, 0))
 
     def finish(self, x0, z0, x1, z1, top, mat, t=0.012, tile=None, rot=None, lm=1.0):
         """Thin floor finish laid on a slab (a different floor material in one room)."""

@@ -24,6 +24,7 @@ import decor  # noqa: E402,F401
 import dining  # noqa: E402,F401
 import furniture  # noqa: E402,F401
 import kit  # noqa: E402
+import piano  # noqa: E402,F401
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'villa')
@@ -77,7 +78,7 @@ def main():
     own = args[args.index('--own') + 1] if '--own' in args else None
     shared = set(kit.ITEMS)
     if own or '--sheet' in args:
-        for m in ([own] if own else ['foot', 'cafe']):
+        for m in ([own] if own else ['foot', 'cafe', 'hotel']):
             importlib.import_module(f'{m}_items')
     if '--sheet' in args:
         i = args.index('--sheet')

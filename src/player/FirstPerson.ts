@@ -14,15 +14,18 @@ export interface FirstPersonWorld {
 }
 
 /** Things that carry the player and turn with them aboard: the view turns along. (The ship does that by itself, see CameraRig.carry; in the balloon, at a gun and on an animal the body follows the view instead.) */
-const TURNS_WITH = new Set(['vehicle', 'boat', 'sail', 'glide', 'surf']);
+const TURNS_WITH = new Set(['vehicle', 'boat', 'raft', 'sail', 'glide', 'surf']);
 /** How much of its pitching and rolling reaches the eyes. */
-const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
+const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, raft: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
   sit: 0.12, lie: -0.12, lounge: 0.0, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, gunner: 0.02, throw: 0,
 };
 /** Poses in which the neck decides how far one can look round (radians to either side). */
 const NECK: Record<string, number> = { sit: 2, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, lounge: 1.5, kneel: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, steer: 2.2, steerL: 2.2, steerR: 2.2 };
+
+/** How far down one can look in it, where all there is below is one's own chest. */
+const DOWN: Record<string, number> = { lie: 0.75, lounge: 1.05, prone: 0.7 };
 
 /**
  * Where the hands go so that the eyes can see them. The clips are made to look right from outside, with the hands at the
@@ -50,6 +53,8 @@ const HANDS: Record<string, Hands> = {
 };
 /** How far the eyes keep back from what the hands hold on to. */
 const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
+/** Acrobatics (cartwheel, backflip, handstand): the head goes round or upside down, the view does not. The eyes stay over the feet and only sink and rise with the head, and the body is out of the picture until it is the right way up again. */
+const STEADY = new Set<string>([]);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
@@ -103,7 +108,7 @@ export class FirstPerson {
   /** Change the view. `soft` glides over from where the camera is now. */
   set(on: boolean, soft = true): void {
     if (on === this.on) return;
-    this.on = this.rig.inside = on; this.live = false; this.wheel = 0; this.guide = null;
+    this.on = this.rig.inside = on; this.live = this.dodging = false; this.wheel = 0; this.guide = null;
     if (soft) { this.blend = 0; this.from.copy(this.camera.position).sub(this.player.pos); this.fromQ.copy(this.camera.quaternion); this.fromFov = this.camera.fov; }
     this.player.character.headless = on;
     if (on) { this.wasState = ''; this.bodyYaw = this.player.yaw; if (this.free) this.faced = this.player.yaw; }
@@ -153,6 +158,13 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
+    if (p.touch.looking) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
+      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
+      if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;
+      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, 1.15) - rig.pitch) * k;
+      this.guide = null;
+    }
     const g = this.guide;
     if (g) {
       g.t += dt;
@@ -161,7 +173,7 @@ export class FirstPerson {
       if (g.pitch !== null) rig.pitch += (g.pitch - rig.pitch) * k;
       if (g.t > 4 / g.rate + 0.4) this.guide = null;
     }
-    rig.pitch = clamp(rig.pitch, -1.45, 1.38);
+    { const most = DOWN[p.anim] ?? 1.38; if (rig.pitch > most) rig.pitch = Math.max(most, Math.min(rig.pitch, 1.38) - dt * 3); if (rig.pitch < -1.45) rig.pitch = -1.45; }
     const reach = pose ? NECK[pose] : p.state === 'zip' ? 1.8 : undefined;
     if (reach !== undefined && this.ride !== 'balloon' && !g) {
       const off = wrap(rig.yaw - p.yaw - Math.PI);
@@ -195,27 +207,33 @@ export class FirstPerson {
   arms(dt: number): void {
     const p = this.player, c = p.character;
     if (!this.on) return;
-    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding, posture = upright ? 1 : 0;
+    const upright = (p.state === 'ground' || p.state === 'air') && !p.gliding && !p.touch.busy, posture = upright ? 1 : 0;
     this.posture += (posture - this.posture) * (1 - Math.exp(-dt * 8));
     if (this.posture > 0.02) c.straighten(0.8 * this.posture);
     c.root.updateWorldMatrix(true, false);
     c.neck(N); c.root.worldToLocal(N);
+    const steady = STEADY.has(p.anim);
+    if (steady) N.set(0, clamp(N.y, 0.4 * c.height, 0.86 * c.height), 0); else if (this.steady > 0) this.steady -= dt;
+    if (steady) this.steady = 0.25;
+    c.unseen = this.steady > 0;
     if (!this.live) { this.neck.copy(N); this.tilt.identity(); this.back = 0; this.live = true; }
     this.neck.lerp(N, 1 - Math.exp(-dt * (upright || p.state === 'wall' || p.state === 'tree' ? 7 : 10)));
     const m = upright ? this.motion : Math.max(this.motion, 0.5);
     H.copy(this.neck).lerp(N, m);
     if (upright) { H.x += (H.x * 0.35 - H.x) * this.posture; H.z += (0.0 - H.z) * this.posture; }      // over the feet: inside the space that walls keep free
+    if (this.steady > 0) { this.held.copy(H); return; }
     c.shift(V.subVectors(H, N));
     this.hands(dt);
   }
 
+  private steady = 0; private held = new THREE.Vector3();
   private at = new THREE.Vector3(); private by = new THREE.Vector3(1, 1, 1); private follow = 0; private flat = 0;
   private gun = 0;
   /** Set by the game: the rope gun is in the hand and ready. */
   armed = false;
 
   private hands(dt: number): void {
-    const p = this.player, c = p.character, rig = this.rig, m = HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
+    const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
@@ -256,7 +274,7 @@ export class FirstPerson {
     else if (this.spun) { this.spun = false; this.bodyYaw = p.yaw; this.turnTo('ahead', null, 5); }
     else if (this.carried && p.state === this.wasState) { rig.yaw += wrap(p.yaw - this.bodyYaw); this.bodyYaw = p.yaw; }       // within the same frame, or the dashboard shakes
     root.updateWorldMatrix(true, false);
-    c.neck(H);
+    if (this.steady > 0) root.localToWorld(H.copy(this.held)); else c.neck(H);
     // steps and small bumps are taken by the knees
     const foot = p.pos.y, walking = p.state === 'ground';
     if (!walking || !this.riseSet || Math.abs(foot - this.rise) > 0.6) this.rise = foot;
@@ -281,33 +299,85 @@ export class FirstPerson {
     { const bow = 0.11 * Math.max(0, Math.sin(rig.pitch)); V.x -= Math.sin(rig.yaw) * bow; V.z -= Math.cos(rig.yaw) * bow; }      // looking down, the neck bends forward, clear of the chest
     const eye = cam.position.copy(H).add(V);
     if (this.ride === 'surf' && p.anim !== 'paddle' && p.anim !== 'prone') { eye.x -= Math.sin(rig.yaw) * 0.1; eye.z -= Math.cos(rig.yaw) * 0.1; eye.y += 0.09; }       // side on to the way they look, the leading shoulder would be in it
-    if (p.anim === 'lie') eye.set(H.x - Math.sin(p.yaw) * 0.13, H.y + 0.25, H.z - Math.cos(p.yaw) * 0.13);       // on one's back the head lies beyond the neck, propped up enough to see over the chest
-    if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
-      const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.19;
-      if (d > max) { eye.x = p.pos.x + dx * max / d; eye.z = p.pos.z + dz * max / d; }
-      if (this.world.clip) {
-        O.set(p.pos.x, eye.y, p.pos.z); D.subVectors(eye, O);
-        const l = D.length();
-        if (l > 0.01) { const room = this.world.clip(O, D.multiplyScalar(1 / l), l + 0.1); if (room < l + 0.1) eye.copy(O).addScaledVector(D, Math.max(0, room - 0.1)); }
-      }
-    } else if (p.state === 'wall' || p.state === 'tree') {
+    if (p.state === 'wall' || p.state === 'tree') {
       // a little back from the rock, so that hands and holds are in focus and nothing is cut open
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       let back = p.state === 'wall' ? 0.1 : 0.04;
       for (let i = 0; i < 6 && p.state === 'wall' && this.world.climbAt(eye.x - fx * (back - 0.1), eye.z - fz * (back - 0.1)) > eye.y - 0.1; i++) back += 0.08;
       this.back += (back - this.back) * (1 - Math.exp(-dt * (back > this.back ? 20 : 4)));
       eye.x -= fx * this.back; eye.z -= fz * this.back; eye.y += this.back * 0.35;
-    } else {
+      if (p.state === 'tree' && p.tree) {      // looking down brings the head forward: round the trunk, not into it
+        const r = p.tree.trunkAt(eye.y - p.tree.baseY, O) + 0.17, out = (O.x - eye.x) * fx + (O.z - eye.z) * fz, aside = Math.abs((eye.x - O.x) * fz - (eye.z - O.z) * fx);
+        if (aside < r) { const push = Math.sqrt(r * r - aside * aside) - out; if (push > 0) { eye.x -= fx * push; eye.z -= fz * push; } }
+      }
+    } else if (p.state !== 'ground' && p.state !== 'air') {
       // sat or stood back from a wheel or a rope, with both hands on it in the picture; not when looking down at oneself
       const back = (AT_WHEEL[this.ride] ?? AT_WHEEL[p.anim] ?? 0) * (1 - smooth(rig.pitch, 0.3, 0.8));
       this.back += (back - this.back) * (1 - Math.exp(-dt * 6));
       if (this.back > 0.001) { V.set(0, 0, -this.back).applyQuaternion(root.getWorldQuaternion(Q)); eye.add(V); }
+    }
+    this.clearOfCollar(eye, dt);
+    if (p.state === 'ground' || p.state === 'air') {       // stay inside the space the body is allowed: never through a wall it leans against
+      const dx = eye.x - p.pos.x, dz = eye.z - p.pos.z, d = Math.hypot(dx, dz), max = 0.29;
+      if (d > max) { eye.x = p.pos.x + dx * max / d; eye.z = p.pos.z + dz * max / d; }
+      if (this.world.clip) {
+        O.set(p.pos.x, eye.y, p.pos.z); D.subVectors(eye, O);
+        const l = D.length();
+        if (l > 0.01) { const room = this.world.clip(O, D.multiplyScalar(1 / l), l + 0.1); if (room < l + 0.1) eye.copy(O).addScaledVector(D, Math.max(0, room - 0.1)); }
+      }
     }
     if (p.state === 'swim' || p.towed) {
       // never half in the water: clear of it while swimming on top, right under it when diving
       const wl = this.world.waterAt(eye.x, eye.z, time, eye.y);
       if (p.dive > 0.5) eye.y = Math.min(eye.y, wl - 0.14); else eye.y = Math.max(eye.y, wl + 0.17);
     }
+  }
+
+  /**
+   * Nobody sees down their own collar: the chin is in the way. With no head in the picture there is a hole there instead, so
+   * the eyes keep to where no line of sight goes into it, whatever the body lies or leans on, and never inside the chest.
+   */
+  private clearOfCollar(eye: THREE.Vector3, dt: number): void {
+    const c = this.player.character, cam = this.camera;
+    if (this.steady > 0 || !c.collar(COLLAR, UP, FRONT)) return;
+    D.subVectors(eye, COLLAR);
+    // over the chest rather than in it
+    const high = D.dot(UP), over = 1 - smooth(high, 0.0, 0.12), room = CHEST - D.dot(FRONT);
+    OUT.set(0, 0, 0);
+    if (over > 0 && room > 0) { OUT.addScaledVector(FRONT, room * over); D.add(OUT); }
+    if (high > 0 && this.opening(0)) {
+      // the shortest way to where the opening is out of the picture: where the picture's top points, ahead, or off the chest
+      let least = 0.7, best = false;
+      for (let w = 0; w < 3; w++) {
+        if (w === 2) V2.copy(FRONT); else V2.set(0, 1 - w, -w).applyQuaternion(cam.quaternion);
+        V2.addScaledVector(UP, -V2.dot(UP));
+        if (V2.lengthSq() < 0.08) continue;
+        V2.normalize();
+        let lo = 0, hi = 0.06;
+        while (hi < least && this.opening(hi)) { lo = hi; hi += 0.06; }
+        if (hi >= least) continue;
+        for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; if (this.opening(m)) lo = m; else hi = m; }
+        least = hi; AWAY.copy(V2); best = true;
+      }
+      if (best) OUT.addScaledVector(AWAY, least);
+    }
+    // the way there is gone smoothly; what matters is the body's own frame, which turns with whatever carries it
+    c.root.getWorldQuaternion(Q); OUT.applyQuaternion(Q2.copy(Q).invert());
+    if (this.dodging) this.dodge.lerp(OUT, 1 - Math.exp(-dt * 16)); else { this.dodge.copy(OUT); this.dodging = true; }
+    eye.add(OUT.copy(this.dodge).applyQuaternion(Q));
+  }
+  private dodge = new THREE.Vector3(); private dodging = false;
+
+  /** Would any of the opening be in the picture from `D` (seen from its middle) moved by `s` along `V2`? */
+  private opening(s: number): boolean {
+    const cam = this.camera, tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * 1.03, wide = tan * cam.aspect;
+    SIDE.crossVectors(UP, FRONT);
+    for (let i = 0; i < 9; i++) {
+      const a = i * Math.PI / 4, r = i < 8 ? HOLE : 0;
+      V.set(0, 0, 0).addScaledVector(FRONT, Math.cos(a) * r).addScaledVector(SIDE, Math.sin(a) * r).sub(D).addScaledVector(V2, -s).applyQuaternion(Q.copy(cam.quaternion).invert());
+      if (V.z < 0 && Math.abs(V.x) < -V.z * wide && Math.abs(V.y) < -V.z * tan) return true;
+    }
+    return false;
   }
 
   /** After either view has set the camera: glide over from the other one. */
@@ -332,4 +402,7 @@ export class FirstPerson {
 
 const N = new THREE.Vector3(), H = new THREE.Vector3(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3();
 const EYE = new THREE.Vector3(), STICK = new THREE.Vector3(), KNUCKLES = new THREE.Vector3(), BODY = new THREE.Quaternion(), INV = new THREE.Quaternion(), LOOK = new THREE.Quaternion(), TURN = new THREE.Quaternion();
+const COLLAR = new THREE.Vector3(), UP = new THREE.Vector3(), FRONT = new THREE.Vector3(), AWAY = new THREE.Vector3(), OUT = new THREE.Vector3(), SIDE = new THREE.Vector3();
+/** How far the opening of a collar reaches from the middle of the neck, and how far in front of the neck the eyes are clear of the chest. */
+const HOLE = 0.12, CHEST = 0.26;
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler();
