@@ -40,10 +40,10 @@ export class Input {
     });
     window.addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
-      if (e.button === 0 && this.locked) this.pressed.add('Mouse0');       // a click while looking around uses the tool in hand
+      if (e.button === 0 && this.locked) { this.pressed.add('Mouse0'); this.keys.add('Mouse0'); }       // a click while looking around uses the tool in hand
       if (e.button === 0 && !this.locked) { this.dragging = true; el.requestPointerLock?.()?.catch?.(() => {}); }
     });
-    window.addEventListener('mouseup', () => { this.dragging = false; });
+    window.addEventListener('mouseup', (e) => { this.dragging = false; if (e.button === 0) this.keys.delete('Mouse0'); });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; });
     window.addEventListener('mousemove', (e) => {
       if (this.locked || this.dragging) { this.lookX += e.movementX; this.lookY += e.movementY; }
