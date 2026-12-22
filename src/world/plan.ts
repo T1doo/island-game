@@ -49,6 +49,7 @@ export const POIS: Poi[] = [
   { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'restaurant', name: '望潮餐厅', kind: 'building', x: 150, z: 246, built: true, blurb: '海边的三层餐厅，坐到桌边按 E 点餐，楼顶有露台酒吧' },
   { id: 'cafe', name: '山茶咖啡馆', kind: 'building', x: 62, z: 130, built: true, blurb: '山坡上开满山茶花的三层咖啡馆，坐下按 E 点咖啡和甜点，二楼是书房' },
+  { id: 'hotel', name: '长浪滩酒店', kind: 'building', x: 492, z: 135, built: true, blurb: '冲浪沙滩上的四层酒店：客房、海景套房、早餐厅、泳池和楼顶酒吧，都能进去逛' },
   { id: 'swimPlatform', name: '海上浮台', kind: 'water', x: -20, z: 262, built: true, blurb: '海湾里的浮台，上面有一根鱼竿' },
   { id: 'ship', name: '远航号码头', kind: 'boat', x: 37.5, z: 310, built: true, blurb: '三桅大帆船停在栈桥尽头：上船敲钟环岛，也能亲自掌舵、爬桅杆、开炮；栈桥边有小帆船' },
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
