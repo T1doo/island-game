@@ -36,7 +36,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道',
 };
 
 /** Landmarks and places worth a visit. */
@@ -59,6 +59,8 @@ export const POIS: Poi[] = [
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },
   { id: 'plot', name: '造屋空地', kind: 'landmark', x: -105, z: 66, built: true, blurb: '自己动手盖房子的草地：木屋、门窗、屋顶和家具都能拼' },
+  { id: 'meadow', name: '花海草甸', kind: 'landmark', x: -344, z: 38, built: true, blurb: '雨林深处的一大片花海：荡秋千、野餐，站着别动，蝴蝶会停到肩上' },
+  { id: 'bambooGrove', name: '竹林', kind: 'landmark', x: -217, z: 107, built: true, blurb: '竹影里的小路，风一吹沙沙响' },
   { id: 'balloon', name: '热气球场', kind: 'viewpoint', x: -93.5, z: 89.5, built: true, blurb: '登上吊篮点火升空，可以飞遍全岛，在哪里降落都行' },
   { id: 'fork', name: '三岔口', kind: 'landmark', x: -30, z: -14, built: true, blurb: '去瀑布、东岸和登山口的岔路' },
   { id: 'pool', name: '瀑布潭', kind: 'water', x: 15, z: -55, built: true, blurb: '瀑布下的水潭，可以游泳' },
@@ -91,7 +93,7 @@ export const POIS: Poi[] = [
 
 /** Plots for villas: about 25 m across and level within 3 m. V6 stands in a metre of water, on stilts. */
 export const VILLA_SITES: (PlanPoint & { built?: boolean; blurb?: string })[] = [
-  { id: 'V1', name: '湾景别墅', x: -170, z: 197, built: true, blurb: '两层的海景别墅：挑高客厅、泳池露台、主卧套间，可以进去逛' },
+  { id: 'V1', name: '湾景别墅', x: -170, z: 197, built: true, blurb: '三层的海景别墅：木梁大坡顶的挑高客厅、泳池和凉亭、观海阁酒吧、屋顶花园热水池，可以进去逛' },
   { id: 'V2', name: '椰林别墅', x: 420, z: 230 },
   { id: 'V3', name: '雨林别墅', x: 250, z: 30 },
   { id: 'V4', name: '西林别墅', x: -200, z: -30 },

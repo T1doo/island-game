@@ -18,6 +18,7 @@ ITEMS = {}
 def item(name, **kw):
     """Register a kit item: `fn(k, **kw)` draws it into a K."""
     def deco(fn):
+        assert name not in ITEMS, f'two kit items are called {name}'
         ITEMS[name] = (fn, kw)
         return fn
     return deco

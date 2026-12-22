@@ -25,6 +25,12 @@ export class Underground {
   /** Where the passage has cut the open ground away: the surface there is air. */
   holeAt(x: number, z: number): boolean { return this.field.sdf(x, this.surface(x, z), z) < -0.1; }
 
+  /** The free length along a ray of no more than a few decimetres. */
+  free(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, max: number): number {
+    for (let t = 0; t < max; t += 0.04) if (this.field.sdf(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t) > -0.02) return t;
+    return max;
+  }
+
   /** Decide whether the player is underground. Call once a frame, before anything asks about the ground. */
   track(x: number, y: number, z: number): void {
     this.px = x; this.pz = z; this.refY = y;

@@ -140,6 +140,7 @@ export class Football {
     if (this.pk) return this.pk.phase === 'aim' && this.toBall() < 1.9;
     return this.owned || (this.toBall() < 1.2 && this.ball.pos.y < 1 && !this.ball.goal);
   }
+  get dribbling(): boolean { return this.owned; }
   get charging(): boolean { return this.hold >= 0; }
   /** The camera looks past the player's shoulder at the goal. */
   get aiming(): boolean { return this.owned || !!this.pk || !!this.tg || !!this.strike; }

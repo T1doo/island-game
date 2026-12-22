@@ -53,6 +53,8 @@ export class Balloon implements Toy {
   }
 
   get busy(): boolean { return this.riding; }
+  /** the balloon, while the player stands in its basket */
+  get ridden(): THREE.Object3D | null { return this.riding ? this.mesh : null; }
   /** where the balloon is, for the map and for tests */
   get position(): { x: number; y: number; z: number } { return { x: this.x, y: this.y, z: this.z }; }
 
