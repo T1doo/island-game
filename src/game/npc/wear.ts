@@ -283,7 +283,7 @@ export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; day: { do
   const out = [...(p.wear ?? [])];
   for (const s of p.day) {
     const act: Act = ACTS[s.do];
-    for (const id of [...(act.keep ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });
+    for (const id of [...(act.keep ?? []), ...(act.carry ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });
   }
   if (p.day.some((s) => s.do === 'serve')) out.push({ id: 'trayFull' });
   return out;

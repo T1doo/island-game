@@ -2,6 +2,7 @@
 
 Run:  python tools/held/build.py                 the whole pack (about ten minutes), then: node tools/held/pack.mjs
       python tools/held/build.py pals             what the dog and the cat wear and the eye patch (public/models/pals.glb), after: node tools/fauna/skins.mjs
+      python tools/held/build.py finds            what lies in the later chests (public/models/finds.glb); its pictures: build.py icons hatExplorer ...
       python tools/held/build.py look banana rod  renders of single items to shots/held/ (seconds), nothing is written to public/
       python tools/held/build.py icons [id...]    the pictures for the hotbar, the bag and the found card, also collected by pack.mjs
 Needs `pip install bpy numpy`.
@@ -21,7 +22,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'AUTO'; sc.view_settings.view_transform = 'Standard'
 
-MODULES = ('food', 'tackle', 'fish', 'climb', 'air', 'wear', 'pals')
+MODULES = tuple(os.environ.get('HELD_MODULES', 'food,tackle,fish,climb,air,wear,pals,finds').split(','))          # HELD_MODULES=food,wear,finds: only these, when working on a few things
 for name in MODULES:
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + '.py')): __import__(name).build()
 
@@ -87,7 +88,10 @@ if args and args[0] == 'icons':
     import json
     import mats as M
     SKY = ((0.55, 0.42, 0.28), (1.0, 0.97, 0.90), (0.92, 0.96, 1.0), 1.25)
-    ICONS = {'ropegun': ('ropegun', -2.2, 0.16, 1.0), 'piton': ('piton', 0.75, 0.35, 1.0), 'glider': ('glider', 0.35, -0.12, 1.12), 'jetpack': ('jetpack', 3.55, 0.12, 1.05), 'gloves': ('gloves', 0.0, 0.12, 1.12), 'map': ('map', 0.0, 0.85, 1.12), 'coin': ('coins3', 0.4, 0.42, 1.15), 'hatPirate': ('hatPirate', 0.35, 0.14, 1.15), 'crown': ('crown', 0.25, 0.22, 1.1), 'lei': ('lei', 0.0, 0.75, 1.1), 'necklace': ('necklace', 0.0, 0.55, 1.1), 'shades': ('shades', 0.4, 0.12, 1.2), 'flower': ('flower', 1.1, 0.1, 1.05), 'eyepatch': ('eyepatch', 0.5, 0.16, 1.15)}
+    ICONS = {'ropegun': ('ropegun', -2.2, 0.16, 1.0), 'piton': ('piton', 0.75, 0.35, 1.0), 'glider': ('glider', 0.35, -0.12, 1.12), 'jetpack': ('jetpack', 3.55, 0.12, 1.05), 'gloves': ('gloves', 0.0, 0.12, 1.12), 'map': ('map', 0.0, 0.85, 1.12), 'coin': ('coins3', 0.4, 0.42, 1.15), 'hatPirate': ('hatPirate', 0.35, 0.14, 1.15), 'crown': ('crown', 0.25, 0.22, 1.1), 'lei': ('lei', 0.0, 0.75, 1.1), 'necklace': ('necklace', 0.0, 0.55, 1.1), 'shades': ('shades', 0.4, 0.12, 1.2), 'flower': ('flower', 1.1, 0.1, 1.05), 'eyepatch': ('eyepatch', 0.5, 0.16, 1.15),
+             'hatExplorer': ('hatExplorer', 0.45, 0.22, 1.1), 'featherBand': ('featherBand', 0.25, 0.14, 1.0), 'goggles': ('goggles', 0.40, 0.18, 1.1), 'toothNecklace': ('toothNecklace', 0.0, 0.55, 1.1), 'fins': ('fins', 0.0, 0.85, 1.1),
+             'keepWatch': ('keepWatch', 0.15, 0.85, 1.0), 'keepLog': ('keepLog', 0.45, 0.70, 1.05), 'keepBottle': ('keepBottle', 0.25, 0.22, 1.0), 'keepCrystal': ('keepCrystal', 0.35, 0.28, 1.05), 'keepWhistle': ('keepWhistle', 0.2, 0.85, 1.05),
+             'keepBell': ('keepBell', 0.3, 0.16, 1.0), 'keepLadle': ('keepLadle', 0.15, 0.38, 1.0), 'keepSpyglass': ('keepSpyglass', 0.25, 0.30, 1.0), 'keepLantern': ('keepLantern', 0.35, 0.18, 1.0)}
     os.makedirs(os.path.join(OUT, 'icons'), exist_ok=True); from wear import coin_geo; pile = item('coins3', 'none'); coin = M.painted('coin', 'coin_h', 0.16, 0.0016, None, 1.0)
     for k in range(5): pile.add(coin_geo(), coin, T(0.0025 * math.sin(k * 3), 0.0032 + 0.0066 * k, 0.002 * math.cos(k * 5)) @ RY(k * 1.3))
     for k in range(2): pile.add(coin_geo(), coin, T(0.060 + 0.001 * k, 0.0032 + 0.0066 * k, 0.020) @ RY(k + 0.5))
