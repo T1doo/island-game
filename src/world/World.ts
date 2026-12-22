@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LAKE_POOL } from './Lake';
 import type { GameAssets, WorldMeta } from '../core/Assets';
 import { hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import { shapeTop, type SolidShape } from './Solids';
@@ -27,7 +28,7 @@ export interface Block {
 }
 
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
-export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
+export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number; /** the shape of the shore, where it is no rectangle */ within?: (x: number, z: number) => boolean }
 
 /** A hull in the world; `camera`: the camera boom stays out of it. */
 export type PlacedHull = HullInst & { name: string; camera: boolean; /** boards laid along a smooth walkway: see addTimber */ boards?: boolean };
@@ -115,7 +116,7 @@ export class World {
   readonly hulls: PlacedHull[] = [];
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
-  readonly pools: Pool[] = [];
+  readonly pools: Pool[] = [LAKE_POOL];
   /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
   builtOver: ((x: number, z: number) => boolean) | null = null;
   /** The cave, once it is built. While it is `active` the player is underground. */
@@ -379,7 +380,7 @@ export class World {
   waterAt(x: number, z: number, time: number, y?: number): number {
     if (y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
     if (this.under?.active) return this.under.waterAt(x, z);
-    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
+    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ && (!q.within || q.within(x, z))) return q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
