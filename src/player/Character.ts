@@ -239,6 +239,10 @@ export class Character {
   /** Length in seconds of a clip, 0 if unknown or not loaded yet. */
   duration(name: string): number { return this.animator?.duration(name) ?? 0; }
 
+  /** The dressed model with its skeleton, once it has loaded. */
+  get model(): THREE.Object3D | null { return this.avatar?.object ?? null; }
+  bone(name: string): THREE.Bone | null { return this.avatar?.bones.get(name) ?? null; }
+
   /** Parent an object to a bone (hand-held items, backpacks...). Survives outfit and body changes. */
   attach(obj: THREE.Object3D, where: AttachPoint): void {
     const bone = this.avatar?.bones.get(ATTACH[where]);

@@ -141,7 +141,7 @@ export class Avatar {
     for (const id of [look.top, look.bottom, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
     if (look.glasses) worn.add('Acc_Sunglasses');
     if (look.flower) worn.add('Acc_Flower');
-    if (look.hair !== 'none') worn.add(hat && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
+    if (look.hair !== 'none') worn.add((hat || look.covered) && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
     if (look.beard) worn.add('Hair_Beard');
     for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));
 

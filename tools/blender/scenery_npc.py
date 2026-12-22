@@ -104,9 +104,7 @@ def hats(emit):
         def tail(u, v, sx=sx):
             return v3(sx * (0.008 + 0.05 * v) + (u - 0.5) * (0.018 + 0.05 * v), -0.05 - 0.13 * v, -0.15 - 0.02 * math.sin(v * 3) - 0.006 * math.cos(u * 9))
         sheet(m, tail, 4, 6, lambda u, v: shade(PAINT_WHITE, 0.95 - 0.1 * v))
-    dots = MB()
-    dots.merge(m)
-    emit('headscarf', 'cloth', 0, _noveins(dots))
+    emit('headscarf', 'paint', 0, _two_sided(m))
 
     # visor cap for the beach
     m = MB()
@@ -117,7 +115,7 @@ def hats(emit):
         r = 1 + 0.75 * v * math.sin(a) ** 0.6
         return v3(math.cos(a) * 0.104 * (1 + 0.12 * v), 0.036 - 0.03 * v * math.sin(a) - 0.012 * abs(math.cos(a)) * v, math.sin(a) * 0.121 * r - 0.01)
     sheet(m, brim, 18, 5, lambda u, v: shade(PAINT_WHITE, 1.0 - 0.06 * (v > 0.9)))
-    emit('visor', 'cloth', 0, _noveins(m))
+    emit('visor', 'paint', 0, _two_sided(m))
 
     # round spectacles
     m = MB()
@@ -150,9 +148,13 @@ def hats(emit):
     emit('beardLong', 'solid', 0, m, **SOFT)
 
 
-def _noveins(mb):
-    mb.uv = [(-1.0, 0.0)] * len(mb.uv)
-    mb.w = [(0.0, 0.0)] * len(mb.w)
+def _two_sided(mb):
+    """Cloth that is worn is drawn like paint (the waving, camera-shy cloth of the awnings is not for people), so it needs its back drawn too."""
+    base, n = len(mb.v), len(mb.f)
+    for i in range(base):
+        mb.add(np.array(mb.v[i]) - np.array(mb.n[i]) * 0.0012, -np.array(mb.n[i]), shade(mb.c[i], 0.86))
+    for f in mb.f[:n]:
+        mb.f.append(tuple(base + k for k in reversed(f)))
     return mb
 
 
@@ -187,7 +189,7 @@ def neckwear(emit):
             z = 0.022 + 0.078 * min(1.0, v * 2.4) ** 0.7 + 0.022 * v + 0.004 * math.sin(u * 8)
             return v3(x, 0.052 - 0.36 * v + (0.012 * (1 - v)), z)
         sheet(m, end, 6, 12, lambda u, v: hexc('#c9c2b4') if 0.84 < v < 0.9 or 0.93 < v < 0.96 else shade(PAINT_WHITE, 0.96 + 0.04 * math.sin(u * 8)))
-    emit('neckTowel', 'cloth', 0, _noveins(m))
+    emit('neckTowel', 'paint', 0, _two_sided(m))
 
     # a whistle on a lanyard
     m = MB()
@@ -359,8 +361,8 @@ def easel(emit):
 def tools(emit):
     # besom of palm ribs: +Y is up the handle, the origin at the lower hand
     m = MB()
-    cylinder(m, v3(0, -0.72, 0), v3(0, 0.62, 0), 0.0135, 0.012, 9, hexc('#b08a56'))
-    for y in (-0.55, -0.2, 0.2, 0.5):
+    cylinder(m, v3(0, -0.72, 0), v3(0, 0.5, 0), 0.0135, 0.012, 9, hexc('#b08a56'))
+    for y in (-0.55, -0.2, 0.15, 0.42):
         torus(m, (0, y, 0), 0.0132, 0.0022, hexc('#8f6a3c'), 10, 4)
     rng = random.Random(3)
     for k in range(95):
@@ -446,7 +448,7 @@ def tools(emit):
         return v3(0.012 * math.sin(u * 5) * u, 0.7 - 0.2 * v + (v - 0.5) * -0.02 * 0 - (0.5 - v) * 0.2 * u * 0.9 - 0.02 * u, -0.012 - 0.3 * u)
     sheet(p, flag, 12, 5, lambda u, v: PAINT_WHITE if 0.38 < v < 0.62 else shade(PAINT_WHITE, 0.9))
     emit('staff', 'solid', 0, m, **SOFT)
-    emit('staff', 'cloth', 0, _noveins(p))
+    emit('staff', 'paint', 0, _two_sided(p))
 
     # watering can: hangs from the fist by its handle, spout towards +Z... held level by the game
     m = MB()
