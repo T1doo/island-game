@@ -29,7 +29,7 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', { to: 'pier', name: '老栈桥渔村' }] },
   { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'clearing', at: [-88, 90], arms: [{ to: 'trailhead', name: '登山口' }, 'windmill', 'banyan', { to: 'cliffs', name: '风之崖' }, { to: 'camp', name: '海滩营地' }] },
-  { id: 'fork', at: [-30, -14], arms: [{ to: 'summit', name: '望海峰' }, 'pool', { to: 'surf', name: '长浪滩' }, { to: 'spawn', name: '月牙湾' }] },
+  { id: 'fork', at: [-32, -17], fixed: true, arms: [{ to: 'summit', name: '望海峰' }, 'pool', { to: 'surf', name: '长浪滩' }, { to: 'spawn', name: '月牙湾' }] },
   { id: 'meadowTurn', at: [-176, 47], arms: ['bambooGrove', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
   { id: 'lakeTurn', at: [-248, -19], arms: ['forestLake', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'archery', 'clearing'] },
@@ -56,7 +56,7 @@ export class Signposts {
     lines.push(route.plan.stations.map((s) => [s.x, s.z]));        // the trail as it is really walked, in place of the baked one
     const starts = lines.map((l) => { const first = this.net.length; this.line(l); return first; });
     this.close(starts.flatMap((a, i) => [a, (starts[i + 1] ?? this.net.length) - 1]), (i) => starts.filter((a) => a <= i).length);
-    for (const j of JUNCTIONS) { const p = j.fixed ? { x: j.at[0], z: j.at[1] } : this.beside(...j.at); this.add(j.id, p.x, p.z, j.arms); }
+    for (const j of JUNCTIONS) { const p = j.fixed ? { x: j.at[0], z: j.at[1] } : this.beside(...j.at); this.add(j.id, p.x, p.z, j.arms); route.openRail(p.x, p.z, 2.6); }
   }
 
   /** A path becomes a string of points at most 2 m apart, tied to every other path it touches. */

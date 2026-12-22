@@ -8,6 +8,8 @@ export interface Exchange {
   who: string[];
   /** when it fits: from one hour to another (may run past midnight); always without it */
   from?: number; to?: number;
+  /** only once this is known (see facts.ts) */
+  when?: string;
   lines: { by: number; text: string }[];
 }
 
@@ -16,6 +18,8 @@ const HOURS = { any: undefined, am: [5, 11], noon: [11, 14], pm: [14, 18], eve: 
 const e = (who: string, when: keyof typeof HOURS, ...lines: string[]): Exchange => ({
   who: who.split(' '), from: HOURS[when]?.[0], to: HOURS[when]?.[1], lines: lines.map((l) => ({ by: +l[0] - 1, text: l.slice(1) })),
 });
+
+const after = (when: string, x: Exchange): Exchange => ({ ...x, when });
 
 export const CHATTER: Exchange[] = [
   // ---------------------------------------------------------------- the market
@@ -71,6 +75,9 @@ export const CHATTER: Exchange[] = [
   e('doudou yuer', 'eve', '1星星会不会掉进海里？', '2[点]会，掉进去就变成海星。', '1[心]真的吗！', '2[笑]我编的。'),
   e('doudou yuer', 'pm', '2今天捡了七个贝壳。', '1我捡了一个瓶盖！', '2那个不算贝壳。', '1它也有名字，叫小圆。'),
   e('doudou yuer', 'am', '1早上的沙子好凉啊！', '2太阳还没把它晒醒呢。', '1嘘——那我们轻轻挖。'),
+  after('whaleTold', e('daliu yuer', 'day', '2爸爸，说一遍，那是什么？', '1[点]是鲸鱼。', '2不是礁石？', '1[摇]不是礁石。', '2[笑]好，原谅你了。')),
+  after('whaleTold', e('daliu yuer', 'late', '1小鱼儿，该回家了。', '2再等一会儿，它可能会来。', '1[想]……那爸爸也等一会儿。')),
+  after('whaleTold', e('doudou yuer', 'any', '2豆豆，鲸鱼是真的！', '1[摊]我早就信你了呀。', '2那你上次笑什么？', '1[想]我在想，隧道得挖宽一点，让它也能过。')),
   e('daliu yuer', 'day', '1小鱼儿！防晒涂了没有！', '2涂了两遍，爸爸。', '1[点]好！再涂一遍！', '2[摊]……'),
   e('daliu yuer', 'day', '2爸爸，你也涂了吗？', '1[想]爸爸……皮厚。', '2[摇]规定就是规定。', '1[笑]是！长官！'),
   e('daliu doudou', 'day', '1豆豆！坑挖好了要填上！', '2这是隧道，不能填！', '1[想]那……放个路牌，别让人掉进去。', '2[点]收到！'),
@@ -115,6 +122,7 @@ export const CHATTER: Exchange[] = [
   e('chenbo qiuyi', 'eve', '1听见没有，栈桥在说话。', '2那是木板松了，明天我叫人修。', '1[摇]别修，修了它就不说了。'),
   e('chenbo dapeng', 'am', '1大鹏，鱼竿抬高点。', '2[点]嗯。', '1你爸当年，也总是抬不高。', '2……嗯。', '1[笑]钓得可不少。'),
   e('chenbo dapeng', 'am', '2陈伯，今天能有大的吗？', '1海知道，海不说。', '2[想]……那就等。'),
+  after('whale', e('chenbo dapeng', 'any', '2陈伯，昨晚听见一声响，像叹气。', '1[点]是鲸鱼换气。', '2[想]……那今天不下网了。', '1[笑]对，让它先走。')),
   e('chenbo dapeng', 'am', '2天亮了。', '1[点]嗯，这一亮啊，看了六十年。', '2不腻？', '1[笑]它也没嫌我腻。'),
 
   // ---------------------------------------------------------------- the hills

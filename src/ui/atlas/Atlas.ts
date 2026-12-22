@@ -81,6 +81,8 @@ export class Atlas {
   private chestKey = '';
   private chestCount = [0, 0];
   private seen = new Set<string>();
+  /** ids of the places the player has been to (see collectSites) */
+  get visited(): ReadonlySet<string> { return this.seen; }
   private goal: { id: string; name: string; x: number; z: number } | null = null;
   private cw = 0; private ch = 0; private dpr = 1;
   private view = { x: 0, z: 0, s: 1 };

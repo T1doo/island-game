@@ -1,6 +1,10 @@
+import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
+import { NEW_YEAR } from '../game/festival';
+import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
+import { POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
@@ -13,6 +17,7 @@ import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { TentSpot } from '../game/play/Naps';
 import type { BoardSpot } from '../game/play/Gomoku';
 import type { LookoutSpot } from '../game/play/Lookout';
+import type { PeakSpot } from '../game/play/Peak';
 import type { BellSpot, DeckBellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
 import type { StallSpot, WellSpot, ShrineSpot } from '../game/play/Sundries';
@@ -21,12 +26,13 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
-import { JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
-import { SUMMIT_DECK } from './summitGround';
+import { Summit } from './Summit';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -34,6 +40,8 @@ interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptio
 interface Seat { x: number; y: number; z: number; yaw: number; text: string; lie?: boolean }
 
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
+/** height of the raft's deck in its model */
+const FLOOR_OF_RAFT = 0.62;
 const WARM: [number, number, number] = [1, 0.66, 0.34];
 
 /**
@@ -41,18 +49,19 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
  * reach of the light], a wind chime [x, y, z], and the height of the floor below them.
  */
 const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
-  shed: { floor: 0.2, lamps: [[-0.45, 2.25, 1.62, 2.0]] },
   pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
 };
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
+/** New Year's nights: the raft in the bay (origin on the waterline) and the table with the sparklers */
+export interface FeastSpot { raft: { x: number; y: number; z: number; yaw: number; scale: number }; table: { x: number; y: number; z: number } }
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
-  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
+  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null; feast: FeastSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
-  lookout: LookoutSpot | null;
+  lookout: LookoutSpot | null; peak: PeakSpot | null;
 }
 
 /**
@@ -63,7 +72,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -73,12 +82,19 @@ export class Landmarks {
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
   private seed = 20261217;
+  /** the terrace and the pavilion on the summit */
+  readonly peak: Summit;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
   constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[], tower: { x: number; y: number; z: number }, lighthouse: LighthouseSpot) {
     for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
+    this.peak = new Summit(world);
     this.bay();
     this.camp();
+    for (const d of DRUMS_OUTDOORS) {
+      this.spots.drums.push(d);
+      if (d.y === undefined) { world.keepClear(d.x + Math.sin(d.yaw) * 0.5, d.z + Math.cos(d.yaw) * 0.5, 1.5); world.keepClear(d.x - Math.sin(d.yaw) * 0.9, d.z - Math.cos(d.yaw) * 0.9, 0.9); }
+    }
     this.clearing();
     this.rainforest();
     this.banyan();
@@ -99,6 +115,8 @@ export class Landmarks {
     this.lighthouse(lighthouse);
     this.crossroads();
     this.trailLamps(lanterns);
+    this.pool();
+    this.springs();
   }
 
   private rnd(): number {
@@ -115,12 +133,22 @@ export class Landmarks {
 
   /** A lamp post whose lantern hangs towards `yaw`. */
   private lamp(x: number, z: number, yaw: number, r = 7.5): void {
-    const w = this.world, g = w.terrainAt(x, z);
-    let y = g;                                          // on a slope the stone foot goes down to the low side
-    for (let a = 0; a < 8; a++) y = Math.min(y, w.terrainAt(x + Math.cos(a * Math.PI / 4) * 0.24, z + Math.sin(a * Math.PI / 4) * 0.24));
-    y = Math.max(y, g - 0.24);
-    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y }, 0.8);
+    const w = this.world, corners = [[0.22, 0.22], [-0.22, 0.22], [0.22, -0.22], [-0.22, -0.22]].map(([a, b]) => w.terrainAt(x + a, z + b));
+    // on a slope its stone foot goes down to the low side; where that is not enough it stands on a squared footing
+    const hi = Math.max(...corners), lo = Math.min(...corners), sloping = hi - lo > 0.26, y = sloping ? hi + 0.04 : Math.max(lo, w.terrainAt(x, z) - 0.24);
+    if (sloping) this.route.trail.side.piers.push({ x, z, y, low: lo - 0.5, yaw, half: 0.26 });
+    this.put('lampPost', x, z, yaw, { y, solid: 'post', far: 320 }, 0.8);
     this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: y + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
+  }
+
+  /** A lamp post on the edge of the stone path at station `i`, level with it; false where there is no room. */
+  private stoneLamp(i: number, sd: number, r = 7.5): boolean {
+    const T = this.route.trail.side, at = T.stand(i, sd, 0.26, 0.24);
+    if (!at) return false;
+    T.take(at.x, at.z, 0.3);
+    this.put('lampPost', at.x, at.z, at.yaw, { y: at.y, solid: 'post', far: 320 }, 0.8);
+    this.lamps.push({ x: at.x + Math.sin(at.yaw) * 0.6, y: at.y + 2.55, z: at.z + Math.cos(at.yaw) * 0.6, r, color: WARM, floor: this.route.plan.stations[i].y });
+    return true;
   }
 
   /** A string of lamps between two posts, 9 m along its own X. */
@@ -154,9 +182,9 @@ export class Landmarks {
     this.spots.boards.push({ x, z });
   }
 
-  private swing(x: number, z: number, yaw: number): void {
+  private swing(x: number, z: number, yaw: number, frame = 'swingFrame'): void {
     const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
-    this.put('swingFrame', x, z, yaw, { far: 320 }, 2.6);
+    this.put(frame, x, z, yaw, { far: 320 }, 2.6);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(x + c * 1.25 * sx + s * 1.15 * sz, z - s * 1.25 * sx + c * 1.15 * sz, 0.1);
     this.spots.swings.push({ x, z, yaw });
   }
@@ -237,7 +265,8 @@ export class Landmarks {
     this.lamp(-33.2, 189.2, 0.6);
     this.lamp(-53.4, 189.4, -0.6);
     // along the back of the beach
-    this.swing(-22.5, 200.5, 0);
+    this.swing(-31.4, 200.8, 0, 'flowerSwing');
+    for (const s of [-1, 1]) this.lamps.push({ x: -31.4 + s * 1.62, y: w.terrainAt(-31.4, 200.8) + 2.56, z: 200.8, r: 4.5, color: [0.36, 0.25, 0.14], halo: 0.7 });
     this.bench(-14.5, 199.6, 0.1);
     this.picnic(38, 204.6, 0.5);
     this.put('bunting', 56.4, 199.9, 0.03, { far: 260 }, 0);
@@ -247,9 +276,25 @@ export class Landmarks {
     this.lamp(70.5, 201, -1.2);
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
+    if (NEW_YEAR.on) this.feast();
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
+  }
+
+  /** New Year's nights: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
+  private feast(): void {
+    const w = this.world, raft = { ...RAFT, y: 0, yaw: Math.atan2(12 - RAFT.x, 218 - RAFT.z), scale: 1.35 }, table = { x: 17.6, z: 214.9, y: w.terrainAt(17.6, 214.9) };
+    const s = Math.sin(raft.yaw), c = Math.cos(raft.yaw), red: [number, number, number] = [1, 0.34, 0.16];
+    this.put('feastRaft', raft.x, raft.z, raft.yaw, { y: raft.y, scale: raft.scale, solid: 'mesh', far: 900 }, 0);
+    for (const k of [-4.1, 4.1]) this.lamps.push({ x: raft.x + (k * c + 0.55 * s) * raft.scale, y: 5.02 * raft.scale, z: raft.z + (0.55 * c - k * s) * raft.scale, r: 9, color: red, floor: FLOOR_OF_RAFT * raft.scale });
+    this.put('sparklerTable', table.x, table.z, 0.15, { solid: 'low' }, 1.2);
+    for (const [x, z] of [[0.6, 214.2], [0.9, 220.6], [6.2, 223], [6.4, 212.6], [19.8, 223.2], [20.8, 213], [26.4, 215], [26.6, 220.8]]) {
+      const yaw = Math.atan2(13 - x, 218 - z);
+      this.put('feastLantern', x, z, yaw, { solid: 'post', far: 420 }, 0.6);
+      this.lamps.push({ x: x + Math.sin(yaw) * 0.62, y: w.terrainAt(x, z) + 2.62, z: z + Math.cos(yaw) * 0.62, r: 6.5, color: red });
+    }
+    this.spots.feast = { raft, table };
   }
 
   // ------------------------------------------------------------------ the camp behind the beach
@@ -350,6 +395,41 @@ export class Landmarks {
     this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
   }
 
+  // ------------------------------------------------------------------ the plunge pool on the mountain
+  private springs(): void {
+    const w = this.world, brook = w.terrainAt(BROOK[0][0], BROOK[0][1]) + 0.3;
+    for (const [s, y, scale] of [[SPRING, SPRING.basin.level, 1], [BROOK_SPRING, brook, BROOK_SPRING.scale]] as const) {
+      this.put('springRocks', s.x, s.z, s.yaw, { y, scale, solid: 'mesh', far: 260 }, 0);
+      // ferns in the wet joints and over the capstone: [across, forward, height, size, turn]
+      const c = Math.cos(s.yaw), q = Math.sin(s.yaw);
+      ([[-1.0, 0.45, 0.35, 0.75, 0.4], [1.05, 0.55, 0.3, 0.8, -0.5], [-0.75, -0.1, 2.25, 0.9, 0.2], [0.85, -0.2, 2.2, 0.8, -0.3], [-2.5, 0.5, 0.2, 1.1, 0.7], [2.6, 0.6, 0.2, 1.05, -0.8], [0.1, -1.1, 2.3, 1.0, 3]] as const)
+        .forEach(([a, f, h, z, t], i) => this.put(['fernA', 'fernB', 'fernC', 'fernD'][i % 4], s.x + (c * a + q * f) * scale, s.z + (-q * a + c * f) * scale, s.yaw + t, { y: y + h * scale, scale: z * scale, pitch: h > 1 ? 0.35 : 0.15, far: 110 }, 0));
+    }
+  }
+
+  private pool(): void {
+    const w = this.world, rnd = () => this.rnd(), solid = { solid: 'mesh', far: 320 } as const;
+    this.put('poolTree', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 0.8);
+    this.put('poolTreeTie', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, far: 60 }, 0);
+    this.put('poolDeck', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 1);
+    this.put('jumpRock', ROCK.x, ROCK.z, ROCK.yaw, { y: ROCK.y, ...solid }, 1.6);
+    // creepers and ferns on the cliff: from the middle of the pool outwards until there is rock at that height
+    const wall = (a: number, y: number): number => { for (let d = 6; d < 34; d += 0.2) if (w.terrainAt(POOL.x + Math.sin(a) * d, POOL.z + Math.cos(a) * d) > y) return d; return 0; };
+    for (let k = 0; k < 130; k++) {
+      const a = Math.PI + (rnd() - 0.48) * 3.8, big = rnd() < 0.55, y = POOL_LEVEL + (big ? 6.5 + rnd() * 13 : 3 + rnd() * 11), top = wall(a, y), L = big ? 4.6 : 2.8;
+      const x = POOL.x + Math.sin(a) * top, z = POOL.z + Math.cos(a) * top, foot = wall(a, y - L);
+      if (!top || !foot || top - foot > L * 0.75 || poolRoom(x, z) < 0.6) continue;
+      // the way the rock faces
+      const e = 0.8, gx = w.terrainAt(x - e, z) - w.terrainAt(x + e, z), gz = w.terrainAt(x, z - e) - w.terrainAt(x, z + e), yaw = Math.atan2(gx, gz);
+      if (Math.hypot(gx, gz) < 1.8) continue;
+      if (k % 3) this.put(big ? 'creeperA' : 'creeperB', x + Math.sin(yaw) * 0.1, z + Math.cos(yaw) * 0.1, yaw, { y: y + 0.3, pitch: -Math.atan2(top - foot, L), scale: 0.85 + rnd() * 0.4, far: 240 }, 0);
+      else for (let q = 0; q < 3; q++) {
+        const b = a + (rnd() - 0.5) * 0.14, h = y + (rnd() - 0.5) * 2.4, d = wall(b, h);
+        if (d) this.put(['fernA', 'fernB', 'fernC', 'fernD'][q], POOL.x + Math.sin(b) * d, POOL.z + Math.cos(b) * d, yaw, { y: h - 0.05, pitch: 0.55, scale: 1 + rnd() * 0.7, far: 120 }, 0);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ the archery range
   private range(): void {
     const w = this.world, at = (ahead: number, right: number) => [STAND.x + ahead, STAND.z + right] as const, y = w.terrainAt(STAND.x, STAND.z), back = -Math.PI / 2;
@@ -381,7 +461,7 @@ export class Landmarks {
   // ------------------------------------------------------------------ the fishing hamlet at the old pier
   private pier(): void {
     const w = this.world;
-    this.put('crateStack', 247.4, 287.4, 0.3, { solid: 'tall' }, 1.2);
+    this.put('crateStack', 248.9, 287.2, 0.3, { solid: 'tall' }, 1.2);
     this.put('sackPile', 258.6, 290.4, 1.2, { solid: 'low' }, 1);
     this.put('potSet', 240.8, 284.6, 0.4, { solid: 'low' }, 0.9);
     this.put('basketSet', 245.6, 283.2, 2.1, { solid: 'low' }, 0.9);
@@ -396,11 +476,6 @@ export class Landmarks {
     this.lamp(255.6, 294.2, -0.9);
     this.lamp(246, 271, 0.5);
     this.lamp(270.5, 284, -1.2);
-    // rods along the pier (its deck is 1.55 m up), a boat in the lee of it
-    this.spots.fishing.push({ x: 253.1, z: 322, yaw: Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250.9, z: 336, yaw: -Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250, z: 349.8, yaw: 0, water: 'sea', y: 1.55 });
-    let bz = 312;
-    while (bz < 335 && w.terrainAt(246.4, bz - 1.6) > -0.62) bz += 1;
-    this.spots.boats.push({ x: 246.4, z: bz, yaw: Math.PI, tint: 0xe8a33a });
   }
 
   // ------------------------------------------------------------------ the surf beach
@@ -604,18 +679,18 @@ export class Landmarks {
    * carry the trail across, and one at the head of each side path.
    */
   private crossroads(): void {
-    const w = this.world, S = this.route.plan.stations, at = (x: number, z: number) => S.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
-    for (const [px, pz, sd] of [[-31.6, -9.4, 1], [-30, -14, -1], [-28.4, -19, 1]] as const) {       // beside the boards, on alternate sides, leaning over them
-      const s = at(px, pz), off = 1.75, x = s.x - s.dz * off * sd, z = s.z + s.dx * off * sd, yaw = Math.atan2(s.x - x, s.z - z);
-      const foot = Math.min(w.terrainAt(x, z), s.y);
-      this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y: Math.max(foot, s.y - 0.7) }, 0.8);
-      this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: Math.max(foot, s.y - 0.7) + 2.55, z: z + Math.cos(yaw) * 0.6, r: 8, color: WARM, floor: s.y });
-    }
+    const w = this.world, f = this.route.plan.fork;
+    for (const [k, sd] of [[-6, 1], [0, -1], [6, 1]] as const) this.stoneLamp(f + k, sd, 8) || this.stoneLamp(f + k, -sd, 8);
     for (const id of ['pool', 'east']) {                // and one at the beginning of each of the two paths
       const P = w.meta.paths.find((p) => p.id === id)?.pts;
       if (!P) continue;
-      const k = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 5), [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), sd = id === 'pool' ? 1 : -1;
-      this.lamp(bx + (bz - az) / l * 1.7 * sd, bz - (bx - ax) / l * 1.7 * sd, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
+      const first = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 6.5), side = id === 'pool' ? 1 : -1;
+      place: for (let k = first; k < first + 4 && k < P.length; k++) for (const sd of [side, -side]) {      // the first even spot, not out on the rock
+        const [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), x = bx + (bz - az) / l * 1.7 * sd, z = bz - (bx - ax) / l * 1.7 * sd;
+        if (w.terrainSteepAt(x, z) < 0.84 || Math.abs(w.terrainAt(x, z) - w.terrainAt(bx, bz)) > 0.7) continue;
+        this.lamp(x, z, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
+        break place;
+      }
     }
   }
 
@@ -628,20 +703,14 @@ export class Landmarks {
       return Math.hypot(ax + dx * t - x, az + dz * t - z) < 1.5;
     }));
     const taken = (x: number, z: number, r: number) => lanterns.some((l) => Math.hypot(l.x - x, l.z - z) < r) || this.items.some((i) => Math.hypot(i.x - x, i.z - z) < (i.asset === 'lampPost' ? r : 1.6));
-    // the way to the summit: one every 26 m or so on alternate sides, and one at the foot and head of every ladder and bridge
+    // the way to the summit: one every 22 m or so on alternate sides, closer where steps, boards and bridges begin
     let last = -100, side = 1;
     for (let i = 14; i < S.length - 6; i++) {
       const s = S[i];
-      if (s.kind !== 0) continue;
-      const edge = S[i + 2].kind !== 0 || S[i - 2].kind !== 0;
+      if (!s.half || Math.abs(i - this.route.plan.fork) < 14 || Math.abs(i - this.route.plan.gate) < 5) continue;
+      const edge = !S[i + 2].half || !S[i - 2].half;
       if (s.dist - last < (edge ? 9 : 22)) continue;
-      for (const sd of [side, -side]) {
-        const x = s.x - s.dz * 1.75 * sd, z = s.z + s.dx * 1.75 * sd, g = w.terrainAt(x, z);
-        if (Math.abs(g - s.y) > 0.75 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 7)) continue;
-        this.lamp(x, z, Math.atan2(s.x - x, s.z - z));
-        last = s.dist; side = -sd;
-        break;
-      }
+      for (const sd of [side, -side]) if (!taken(s.x - s.dz * 1.5 * sd, s.z + s.dx * 1.5 * sd, 7) && this.stoneLamp(i, sd)) { last = s.dist; side = -sd; break; }
     }
     // the other paths, more thinly
     for (const path of w.meta.paths) {
@@ -679,18 +748,12 @@ export class Landmarks {
     }
   }
 
-  /** The look-out deck on the highest rock (tools/blender/scenery_summit.py): benches, lamps, the guest book and the frame for pictures. */
+  /** The top of the island: see Summit.ts. */
   private summit(): void {
-    const { x, y, z } = SUMMIT_DECK;
-    this.put('summitDeck', x, z, 0, { y, solid: 'mesh', far: 700 }, 7.4);
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) this.seats.push({ x: x + 5.4, y: y + 0.46, z: z - 0.1 + k, yaw: -Math.PI / 2, text: '在凉棚下坐一会儿' });
-    for (const k of [-0.42, 0.42]) {
-      this.seats.push({ x: x - 4.7, y: y + 0.458, z: z - 0.9 + k, yaw: -Math.PI / 2, text: '坐下看海' });
-      this.seats.push({ x: x + 1.2 + k, y: y + 0.458, z: z - 3.75, yaw: Math.PI, text: '坐下看海' });
-    }
-    // four lamps on corner posts and one under the thatch
-    for (const [lx, ly, lz] of [[-3.92, 1.86, 4.4], [-5.84, 1.86, -2.55], [3.92, 1.86, -4.4], [3.92, 1.86, 4.4], [4.55, 1.94, -0.1]]) this.lamps.push({ x: x + lx, y: y + ly, z: z + lz, r: 5, color: WARM, floor: y });
-    this.spots.lookout = { book: { x: x - 4.75, y, z: z + 1.35, yaw: -Math.PI / 2 }, photo: { x: x - 3.1, y, z: z - 2.78, yaw: 0 } };
+    const p = this.peak;
+    this.seats.push(...p.seats);
+    this.lamps.push(...p.lamps);
+    this.spots.lookout = p.lookout; this.spots.peak = p.spot;
   }
 
   /** The lighthouse that Sites has set on the spit: its lamp, its horn and the lights on the stair. */
@@ -708,7 +771,6 @@ export class Landmarks {
     for (const s of this.spots.stalls) if (NAMES[s.kind]) dressing.label(NAMES[s.kind], s.x + Math.sin(s.yaw) * 0.69, w.terrainAt(s.x, s.z) + 2.52, s.z + Math.cos(s.yaw) * 0.69, s.yaw, 1.5, 0.36, { color: '#f6e7c1' });
     for (const n of this.names) dressing.label(n.text, n.x + Math.sin(n.yaw) * 0.06, n.y ?? w.terrainAt(n.x, n.z) + 1.4, n.z + Math.cos(n.yaw) * 0.06, n.yaw, n.w ?? 1.4, n.h ?? 0.95, n.y ? { color: '#f0d9a0' } : { color: '#3a2a1c', sub: n.sub });
     for (const b of this.spots.bells) dressing.label('听涛钟', b.x + Math.sin(b.yaw) * 1.02, b.y + 3.02, b.z + Math.cos(b.yaw) * 1.02, b.yaw, 0.82, 0.3, { color: '#e9c46a' });
-    { const f = SUMMIT_DECK; for (const s of [1, -1]) dressing.label('望海峰', f.x - 3.1, f.y + 2.68, f.z - 3.35 + 0.034 * s, s > 0 ? 0 : Math.PI, 1.9, 0.4, { color: '#fff1c9', sub: '海拔 201 米' }); }
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
   }
 

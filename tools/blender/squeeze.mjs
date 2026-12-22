@@ -21,14 +21,15 @@ await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(file);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
-const bay = path.basename(file) === 'bay.glb';             // large things: half a millimetre is fine enough there
-const steps = { POSITION: bay ? 2048 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
+const bay = /^(bay|isles)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
+const coarse = bay || path.basename(file) === 'summit.glb';   // (as is the pavilion on the summit)
+const steps = { POSITION: coarse ? 2048 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, step] of Object.entries(steps)) {
   const a = prim.getAttribute(name)?.getArray();
   if (a) for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * step) / step;
 }
 if (bay) farPieces(doc); else farPlants(doc);        // the bay is set out by hand (Dressing), which has no use for far plants
-await doc.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|COLOR_0)$/, quantizeNormal: bay ? 8 : 10, quantizeColor: bay ? 8 : 12 }));
+await doc.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|COLOR_0)$/, quantizeNormal: coarse ? 8 : 10, quantizeColor: coarse ? 8 : 12 }));
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await io.write(file, doc);
 console.log(`${path.basename(file)}: ${(before / 1024).toFixed(0)} KB -> ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
@@ -67,7 +68,7 @@ function farPieces(doc) {
     if (!from || lod !== 'lod0') continue;
     if (!/^(canvas|cloth|leaf|frond|bark)/.test(key) && from.getAttribute('TEXCOORD_1')) from.setAttribute('TEXCOORD_1', null);        // the wind's grip: only plants and cloth have it
     const count = from.getIndices().getCount();
-    if (!/^(trailGate|beachHut|mapBoard|bayGate)$/.test(asset) || /^(canvas|leaf|frond|glow)/.test(key) || count < 3600 || has.has(`${asset}__${key}__lod2`)) continue;
+    if (!/^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing)$/.test(asset) || /^(canvas|leaf|frond|glow)/.test(key) || count < 3600 || has.has(`${asset}__${key}__lod2`)) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.2 / 3) * 3, 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));

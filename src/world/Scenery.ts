@@ -8,8 +8,7 @@ import type { World } from './World';
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05 };
 
 /**
- * Buildings and scanned set pieces: lookout pavilion on the cliffs, beach bar
- * on the surf beach, shed by the pier (all of them walk-in, with stairs and furniture), plus barrels, crates,
+ * Buildings and scanned set pieces: lookout pavilion on the cliffs (walk-in, with stairs and furniture), plus barrels, crates,
  * lanterns and a cannon.
  * (Treasure chests are not scenery: see src/game/items/Chests.ts.)
  * Buildings are axis aligned (their textures are projected in object space) and face +Z, the sea side.
@@ -31,23 +30,6 @@ export class Scenery {
       this.spawn('lantern', x + 2.1, y + 0.3, z + 2.1, 2.2);
       this.prop('cannon', x - 7, z - 5, -2.2, 1.0);
       this.prop('barrel', x + 4.2, z + 1.5, 1.0, 0.45);
-    }
-
-    // --- tiki bar behind the surf beach
-    // --- fisherman's shed at the foot of the pier, with cargo on the pier head
-    {
-      const p = lm.pier;
-      const x = p.x - 6.5, z = p.z - 7;
-      this.building('shed', x, z, 2.0, 1.7);
-      this.prop('barrel', x + 2.9, z + 0.9, 0.7, 0.45);
-      this.prop('barrel', x + 3.5, z + 0.1, 2.1, 0.45);
-      this.prop('crate', x - 2.9, z - 0.6, 0.5, 0.5);
-      this.prop('bucket', x + 1.6, z + 2.6, 0.2, 0);
-      const ex = p.x, ez = p.z + p.len + 3.2;
-      this.spawn('barrel', ex - 2.2, p.deck, ez + 1.2, 0.3); world.addCollider(ex - 2.2, ez + 1.2, 0.45);
-      this.spawn('crate', ex + 2.1, p.deck, ez + 1.5, 1.2); world.addCollider(ex + 2.1, ez + 1.5, 0.5);
-      this.spawn('bucket', ex + 2.3, p.deck, ez - 0.6, 2.4);
-      this.spawn('lantern', ex - 2.6, p.deck, ez - 1.6, 0.9);
     }
 
   }

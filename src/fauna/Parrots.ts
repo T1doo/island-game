@@ -54,6 +54,11 @@ export class Parrots {
     this.pet = make('macaw', null); this.birds.push(this.pet);
   }
 
+  /** Everyone within `reach` of a point: kind, head, size. */
+  near(at: THREE.Vector3, reach: number, each: (kind: string, head: THREE.Vector3, r: number) => void): void {
+    for (const b of this.birds) if (b.mover && b.state !== 'gone' && b.pos.distanceToSquared(at) < reach * reach) each(b.kind.name, V.copy(b.mover.pose.place).setY(b.mover.pose.place.y + b.mover.eyes * b.mover.pose.scale), 0.22);
+  }
+
   // ------------------------------------------------------------------------------------------ places to sit
   private settle(r: Roost): void {
     r.made = true;
@@ -198,6 +203,8 @@ export class Parrots {
   }
 
   // ------------------------------------------------------------------------------------------ every frame
+  /** no flights in the rain */
+  rain = false;
   update(dt: number, time: number, camera: THREE.PerspectiveCamera, view: THREE.Frustum, hour: number, reach: number, zoom: number): void {
     this.time = time;
     const cam = camera.position, p = this.host.player, night = hour < 5.6 || hour > 19.8, far = Math.max(1, zoom) * reach;
@@ -213,7 +220,7 @@ export class Parrots {
       const d = Math.hypot(r.x - cam.x, r.z - cam.z);
       if (d > 330 * far) continue;
       if (!r.made) this.settle(r);
-      if (time > r.leave) { if (night) r.leave = time + 30; else this.flush(r, null, 4 + Math.floor(Math.random() * 5)); }
+      if (time > r.leave) { if (night || this.rain) r.leave = time + 30; else this.flush(r, null, 4 + Math.floor(Math.random() * 5)); }
     }
     for (const b of this.birds) {
       if (b.state === 'gone' || !b.kind.skel) continue;

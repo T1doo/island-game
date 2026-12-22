@@ -6,6 +6,9 @@
 export interface News { who: string; after: string; line: string }
 
 export const NEWS: News[] = [
+  { who: 'agui', after: 'roast.perfect', line: '[笑]听说你自己烤出了一条两面金黄的？|[点]行啊，往后咱们算半个同行。' },
+  { who: 'dapeng', after: 'fish.freed', line: '[点]我看见你把鱼放回去了。|小的放，大的留，海就不会空。你懂行。' },
+  { who: 'chenbo', after: 'trade.visits', line: '[想]滩头那条红帆船，你去瞧过了？|[笑]那个老罗，我年轻时在南边的港口就见过他。胡子比现在黑。' },
   { who: 'yuer', after: 'hat.walks', line: '[笑]你也看见了对不对？草帽自己会走路！|[摇]大人们还说是风吹的，我就知道不是！' },
   { who: 'daliu', after: 'hat.walks', line: '[想]那天我在塔上，看见你跟着一顶草帽走了老远。|[笑]放心，我谁也没告诉。' },
   { who: 'tang', after: 'tune.back', line: '[心]阿音昨晚弹了一首新的，说是从钢琴那边听来的。|[想]……是你吧？' },
@@ -13,4 +16,6 @@ export const NEWS: News[] = [
   { who: 'miduo', after: 'portrait.hung', line: '[笑]有你的那一张，苏茉要走了。|[点]挂在她的咖啡馆里，光很好。' },
   { who: 'sumo', after: 'portrait.hung', line: '[点]墙上那幅画，每天都有客人问，那个小小的人是谁。|[笑]我说，是熟客。' },
   { who: 'xiaoman', after: 'portrait.hung', line: '[笑]那张新画，我一眼就认出来了！|[指]站在水边的那个，是你！' },
+  { who: 'laoqiao', after: 'glory.seen', line: '[笑]云上那个戴光圈的影子，你也看见啦？|[挥]我头一回看见，朝它挥了半天手，它也朝我挥。' },
+  { who: 'shitou', after: 'glory.seen', line: '[想]有雾的早上，太阳在背后……你也看见了，对吧。|[笑]那个人就是你自己，光圈也是你的。' },
 ];

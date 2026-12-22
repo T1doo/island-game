@@ -1,4 +1,4 @@
-"""Camp and lookout gear: the wall tent one can walk into, the brass telescope, the fireworks crate, the hand drums, the
+"""Camp and lookout gear (the tent is in scenery_tent.py): the brass telescope, the fireworks crate, the hand drums, the
 waymark and the clinker rowing boat. The sizes the game relies on are given with each piece."""
 import math
 import random
@@ -27,149 +27,6 @@ def peg(planks, solid, a, p, r=0.007):
     cylinder(planks, p - UP * 0.35 - d * 0.12, head, 0.012, 0.022, 7, WOOD_PALE)
     s = a + (head - a) * 0.62
     beam(planks, s - norm(head - a) * 0.05, s + norm(head - a) * 0.05, 0.012, 0.012, WARM, 0)
-
-
-def wall_tent(emit):
-    """Canvas wall tent, door to +Z, on a plank floor at y = 0.16 (2.7 x 3.3 m). Ridge 2.62, walls 1.45. The canvas takes
-    the tint and is a skin of its own inside, so it collides as drawn: the door is 1.5 m wide. Camp bed along the left
-    wall (-X): its top is at y = 0.6, middle at (-0.88, -0.45), pillow at the back."""
-    skin, inner, planks, solid, glow, cloth = MB(), MB(), MB(), MB(), MB(), MB()
-    W, L, HR, HW = 1.35, 1.65, 2.62, 1.45
-    # floor: boards on bearers, a step in front
-    n = 16
-    for i in range(n):
-        x = -W - 0.06 + (2 * W + 0.12) * (i + 0.5) / n
-        box(planks, v3(x, FLOOR - 0.018, 0), (W * 1.02 / n - 0.003, 0.018, L + 0.12), shade(WARM, 0.88 + 0.16 * ((i * 7) % 5) / 4))
-    for z in (-1.4, 0, 1.4):
-        box(planks, v3(0, FLOOR - 0.09, z), (W + 0.04, 0.055, 0.05), DARK)
-    for sx in (-1, 1):
-        for z in (-1.4, 0, 1.4):
-            cylinder(planks, v3(sx * 1.2, -0.5, z), v3(sx * 1.2, FLOOR - 0.1, z), 0.06, 0.055, 9, DARK)
-        box(planks, v3(sx * (W + 0.07), FLOOR - 0.05, 0), (0.02, 0.06, L + 0.13), shade(WARM, 0.8))
-    for k in range(2):
-        box(planks, v3(0, 0.04, L + 0.28 + 0.13 * k), (0.62, 0.018, 0.06), shade(WARM, 0.95 + 0.06 * k))
-
-    # canvas: roof and wall in one sheet a side, hanging a little between ridge, eaves and floor
-    def side(sx, inset):
-        def P(u, v):
-            z = (-1 + 2 * u) * (L - inset)
-            belly = math.sin(math.pi * u)
-            pole = 0.5 + 0.5 * math.cos(u * math.tau * 3)                        # the cloth is pulled up where a guy rope holds it
-            if v < 0.58:
-                t = v / 0.58
-                x = t * (W + 0.05)
-                y = HR + (HW - HR) * t - 0.075 * math.sin(math.pi * t) * (0.55 + 0.45 * belly) - 0.03 * belly * (1 - t) - 0.025 * (1 - pole) * t * t
-            else:
-                t = (v - 0.58) / 0.42
-                x = W + 0.05 - 0.05 * t + 0.035 * math.sin(math.pi * t) * (1 - pole) + 0.012 * math.sin(u * 40) * t
-                y = HW - 0.025 * (1 - pole) * (1 - t) + (FLOOR - 0.04 - HW) * t
-            return v3(sx * (x - inset), y - inset * (1.1 if v < 0.58 else 0), z)
-        return P
-
-    def canvas(u, v):
-        seam = min(abs(u - k / 6) for k in range(7)) < 0.006
-        c = 0.98 - (0.1 if seam else 0) - (0.14 if v > 0.93 else 0) - (0.07 if 0.55 < v < 0.6 else 0)
-        return shade(PAINT_WHITE, c + 0.03 * math.sin(u * 23 + v * 9) * math.sin(v * 17))
-    for sx in (-1, 1):
-        sheet(skin, side(sx, 0.0), 48, 24, canvas, flip=sx < 0)
-        sheet(inner, side(sx, 0.022), 24, 16, lambda u, v: shade(CREAM, 0.94 - 0.12 * (1 - v)), flip=sx > 0)
-        # valance: a scalloped strip under the eaves
-        sheet(skin, lambda u, v, sx=sx: side(sx, -0.022)(u, 0.575) + v3(sx * 0.012 * v, -0.15 * v * (0.72 + 0.28 * abs(math.sin(u * math.pi * 11))), 0), 66, 2, shade(PAINT_WHITE, 0.86), flip=sx < 0)
-
-    def half(y):                                                              # half the tent's width at a height
-        return W + 0.03 if y < HW else (W + 0.05) * (HR - y) / (HR - HW)
-    # back wall, and in front two narrow panels with the door rolled aside
-    for mb, z, flip, col in ((skin, -L + 0.004, True, 0.9), (inner, -L + 0.03, False, 0.88)):
-        sheet(mb, lambda u, v, z=z: v3((2 * u - 1) * half(FLOOR + (HR - FLOOR) * v) * 0.995, FLOOR - 0.03 + (HR - FLOOR) * v, z - 0.02 * math.sin(math.pi * u) * math.sin(math.pi * v)), 16, 18,
-              (lambda u, v, col=col: shade(PAINT_WHITE if col > 0.89 else CREAM, col - (0.1 if abs(u - 0.5) < 0.03 else 0))), flip=flip)
-    D = 0.76
-    for mb, z, flip, col in ((skin, L - 0.004, False, 0.93), (inner, L - 0.03, True, 0.88)):
-        for sx in (-1, 1):
-            sheet(mb, lambda u, v, z=z, sx=sx: v3(sx * (D + (half(FLOOR + (2.16 - FLOOR) * v) - D) * u) if half(FLOOR + (2.16 - FLOOR) * v) > D else sx * half(FLOOR + (2.16 - FLOOR) * v),
-                                                    FLOOR - 0.03 + (2.16 - FLOOR + 0.03) * v, z), 6, 16, shade(PAINT_WHITE if col > 0.9 else CREAM, col), flip=flip if sx > 0 else not flip)
-        sheet(mb, lambda u, v, z=z: v3((2 * u - 1) * half(2.12 + (HR - 2.12) * v), 2.12 + (HR - 2.12) * v, z), 10, 5, shade(PAINT_WHITE if col > 0.9 else CREAM, col - 0.03), flip=flip)
-    for sx in (-1, 1):                                                        # the door flaps, rolled and tied with cord
-        pts = [v3(sx * (D + 0.05 + 0.02 * math.sin(t * 5)), FLOOR + 0.1 + 1.85 * t, L + 0.05) for t in np.linspace(0, 1, 9)]
-        tube(skin, pts, [0.05, 0.065, 0.06, 0.05, 0.062, 0.066, 0.052, 0.06, 0.05], 10, [shade(PAINT_WHITE, 0.82 + 0.1 * (i % 2)) for i in range(9)], [(0, 0)] * 9)
-        for t in (0.28, 0.66):
-            torus(solid, (sx * (D + 0.05), FLOOR + 0.1 + 1.85 * t, L + 0.05), 0.06, 0.012, RED, 12, 5)
-        rope(solid, v3(sx * (D + 0.05), FLOOR + 0.62, L + 0.11), v3(sx * (D + 0.06), FLOOR + 0.42, L + 0.12), 0, 0.007, 3, 4, RED)
-
-    # frame: ridge pole through the ends, uprights, eave poles
-    cylinder(planks, v3(0, HR - 0.05, -L - 0.12), v3(0, HR - 0.05, L + 1.35), 0.035, 0.032, 10, WARM)
-    for z in (-L + 0.09, L - 0.09):
-        cylinder(planks, v3(0, FLOOR, z - (0.0)), v3(0, HR - 0.07, z), 0.034, 0.03, 10, WARM) if z < 0 else None
-        for sx in (-1, 1):
-            cylinder(planks, v3(sx * (W - 0.04), FLOOR, z), v3(sx * (W - 0.04), HW - 0.05, z), 0.028, 0.026, 9, WARM)
-    for sx in (-1, 1):
-        cylinder(planks, v3(sx * (W - 0.035), HW - 0.05, -L + 0.02), v3(sx * (W - 0.035), HW - 0.05, L - 0.02), 0.026, 0.026, 9, WARM)
-        beam(planks, v3(sx * (W - 0.05), HW - 0.03, L - 0.09), v3(sx * 0.02, HR - 0.09, L - 0.09), 0.02, 0.025, WARM)
-
-    # porch: a canopy on two poles, striped along the edge
-    PZ, PH, PW = L + 1.35, 2.12, 1.3
-    def porch(u, v, off=0.0):
-        x = (2 * u - 1) * PW
-        ridge = (HR - 0.02) - 0.16 * v
-        y = ridge + (PH - 0.1 - ridge) * abs(2 * u - 1) ** 0.92 - 0.07 * math.sin(math.pi * v) * (1 - 0.4 * abs(2 * u - 1)) + 0.06 * v * abs(2 * u - 1)
-        return v3(x, y - off, L - 0.02 + (PZ - L + 0.02) * v)
-    sheet(cloth, porch, 26, 12, lambda u, v: shade(PAINT_WHITE, 0.97 - (0.12 if abs(v - 0.96) < 0.05 else 0)), flip=True)
-    sheet(cloth, lambda u, v: porch(u, 1.0) - UP * 0.17 * v * (0.7 + 0.3 * abs(math.sin(u * math.pi * 9))), 54, 2, lambda u, v: shade(PAINT_WHITE, 0.86))
-    for sx in (-1, 1):
-        cylinder(planks, v3(sx * PW, -0.35, PZ), v3(sx * PW, PH + 0.1, PZ), 0.03, 0.026, 9, WARM)
-        sphere(solid, v3(sx * PW, PH + 0.12, PZ), 0.034, BRASS, 8)
-        peg(planks, solid, v3(sx * PW, PH + 0.06, PZ), v3(sx * (PW + 0.85), 0.0, PZ + 0.75))
-        for z in (-L, -L / 3, L / 3, L):
-            peg(planks, solid, v3(sx * (W + 0.05), HW, z), v3(sx * (W + 1.0), 0.0, z * 1.08))
-    peg(planks, solid, v3(0, HR - 0.03, -L - 0.1), v3(0, 0, -L - 1.5))
-
-    # inside: camp bed with a striped blanket, chest, rug, hanging lantern
-    bx, bz = -0.88, -0.45
-    for z in (bz - 0.92, bz, bz + 0.92):
-        for s in (-1, 1):
-            beam(planks, v3(bx + s * 0.34, FLOOR, z - 0.0), v3(bx - s * 0.33, FLOOR + 0.37, z), 0.016, 0.016, WOOD_PALE)
-    for s in (-1, 1):
-        cylinder(planks, v3(bx + s * 0.35, FLOOR + 0.37, bz - 1.0), v3(bx + s * 0.35, FLOOR + 0.37, bz + 1.0), 0.02, 0.02, 9, WOOD_PALE)
-    def quilt(y, hw, z0, z1, puff, mb, col, nu=16, nv=30):
-        def P(u, v):
-            x = 2 * u - 1
-            e = max(0.0, 1 - abs(x) ** 6) ** 0.5
-            f = max(0.0, 1 - abs(2 * v - 1) ** 14) ** 0.5
-            return v3(bx + x * hw, y + puff * e * f + 0.008 * math.sin(v * 31 + x * 3) * e * f - 0.05 * (1 - e), z0 + (z1 - z0) * v)
-        sheet(mb, P, nu, nv, col, flip=False)
-    quilt(FLOOR + 0.37, 0.36, bz - 1.0, bz + 1.0, 0.075, solid, shade(CREAM, 0.95))
-    stripe = [hexc('#2f6f73'), hexc('#e9dfc6'), hexc('#c8553d'), hexc('#e9dfc6'), hexc('#dda63a'), hexc('#2f6f73')]
-    quilt(FLOOR + 0.385, 0.385, bz - 0.5, bz + 1.0, 0.085, solid, lambda u, v: stripe[int(v * 23.99) % 6], nv=48)
-    quilt(FLOOR + 0.42, 0.25, bz - 0.97, bz - 0.64, 0.1, solid, WHITE, 12, 10)
-    def rug(u, v):
-        d = max(abs(2 * u - 1), abs(2 * v - 1))
-        z = (int(u * 8) + int(v * 14)) % 2
-        return RED if d > 0.86 else CREAM if d > 0.76 else (hexc('#8e2f2a') if z else hexc('#b4493a'))
-    sheet(solid, lambda u, v: v3(0.18 + (2 * u - 1) * 0.5, FLOOR + 0.008, 0.25 + (2 * v - 1) * 0.95), 16, 28, rug, flat=True)
-    cx, cz = 0.92, -1.05                                                      # the chest, with a lantern, a mug and a book on it
-    box(planks, v3(cx, FLOOR + 0.2, cz), (0.27, 0.2, 0.42), shade(WARM, 0.75))
-    box(planks, v3(cx, FLOOR + 0.43, cz), (0.285, 0.03, 0.435), shade(WARM, 0.9))
-    for z in (-0.3, 0.3):
-        box(solid, v3(cx - 0.275, FLOOR + 0.23, cz + z), (0.006, 0.23, 0.02), IRON, ch=0)
-        box(solid, v3(cx, FLOOR + 0.464, cz + z), (0.28, 0.004, 0.02), IRON, ch=0)
-    box(solid, v3(cx - 0.285, FLOOR + 0.33, cz), (0.01, 0.05, 0.04), BRASS)
-    lathe(solid, [(0.03, 0.465), (0.034, 0.47), (0.036, 0.55), (0.031, 0.55), (0.028, 0.48)], 14, hexc('#d9e4e6'), at=(cx - 0.05, FLOOR, cz - 0.22))
-    torus(solid, (cx - 0.05, FLOOR + 0.51, cz - 0.265), 0.022, 0.005, hexc('#d9e4e6'), 12, 5, M=rot_y(math.pi / 2) @ rot_x(math.pi / 2))
-    box(solid, v3(cx + 0.02, FLOOR + 0.485, cz + 0.14), (0.09, 0.018, 0.125), hexc('#7b2f35'), M=rot_y(0.3))
-    box(solid, v3(cx + 0.02, FLOOR + 0.485, cz + 0.14), (0.086, 0.013, 0.129), CREAM, M=rot_y(0.3))
-    oil_lamp(solid, glow, v3(0, 1.72, 0.0))
-    rope(solid, v3(0, HR - 0.07, 0), v3(0, 2.07, 0), 0, 0.006, 3, 4)
-
-    # by the door: a rucksack, boots, a kettle on a crate, firewood basket
-    rucksack(solid, v3(1.02, 0, L + 0.5), rot_y(0.5) @ rot_x(-0.14))
-    boots(solid, v3(-0.98, 0.0, L + 0.35), 0.4)
-    box(planks, v3(-0.95, 0.17, L + 0.9), (0.24, 0.02, 0.19), WOOD_PALE)
-    for sx in (-1, 1):
-        box(planks, v3(-0.95 + sx * 0.2, 0.07, L + 0.9), (0.02, 0.08, 0.17), WOOD_PALE)
-    kettle(solid, v3(-0.98, 0.19, L + 0.9))
-    emit('tent', 'paint', 0, skin, custom_normals=True)
-    emit('tent', 'solid-in', 0, inner, custom_normals=True)
-    out(emit, 'tent', tri_planks=planks, solid=solid, cloth=cloth)
-    emit('tent', 'glow', 0, glow)
 
 
 def oil_lamp(solid, glow, c):
@@ -432,7 +289,6 @@ def rowboat_hull(cloth, solid, L):
 
 
 def build_camp(emit):
-    wall_tent(emit)
     spyglass(emit)
     trail_post(emit)
 

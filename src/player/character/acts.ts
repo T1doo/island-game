@@ -228,11 +228,32 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
       [0, fight(1, 0)], [0.32, rod(body({ z: -0.03, dy: -0.02, pitch: -0.04 }, [-0.08, -0.04, 0], [0.1, 0.05, 0]), up, upDir, { ...lineHand([0.14, H + 0.3, 0.38]), curl: 0.1 })],
       [W.grab, rod(body({ z: 0.01, dy: -0.02 }, [0.06, -0.06, 0], [0.12, 0.12, 0]), add(up, [0.02, 0.02, 0.04]), upDir, { ...lineHand([0.1, H + 0.46, 0.5]), curl: 0.25 })],
       [W.grab + 0.12, rod(body({ z: 0.01, dy: -0.02 }, [0.05, -0.05, 0], [0.12, 0.15, 0]), add(up, [0.02, 0, 0.03]), upDir, lineHand([0.11, H + 0.46, 0.49]))],
-      [W.grab + 0.55, proud(0, -0.05, 0.06)], [2.0, proud(0.03, 0, 0.02)], [2.5, proud(0.0, -0.1, 0.1)], [3.0, proud(0.03, 0.02, 0)], [ACT_CUES.fishShow.length, proud(0, -0.05, 0.05)],
+      [W.grab + 0.55, proud(0, -0.05, 0.06)], [2.0, proud(0.03, 0, 0.02)], [2.5, proud(0.0, -0.1, 0.1)], [3.0, proud(0.03, 0.02, 0)], [3.7, proud(0, -0.05, 0.05)], [4.6, proud(0.025, 0.03, 0.02)], [5.4, proud(0.0, -0.08, 0.08)], [ACT_CUES.fishShow.length, proud(0.02, 0, 0.02)],
     ]);
+    // ---- into the basket at the left: a look down, the arm out over it, and let go. Or a step forward and back into the water with it.
+    const over = (b: Partial<BodyPose>, at: V3, open = 0.92) => rod(b, side, sideDir, { ...lineHand(at), curl: open });
+    const lean = body({ x: 0.05, dy: -0.05, yaw: 0.2, roll: 0.03 }, [0.16, 0.32, -0.12], [0.3, 0.5, 0]), bow = body({ z: 0.05, dy: -0.06, yaw: 0.12 }, [0.3, 0.1, 0], [0.22, 0.12, 0]);
+    const P = ACT_CUES.fishKeep.at, Q = ACT_CUES.fishFree.at;
+    clip('fishKeep', [[0, proud(0.02, 0, 0.02)], [P.release - 0.14, over(lean, [0.52, H + 0.28, 0.24])], [P.release, over(lean, [0.62, H + 0.2, 0.18], 0.3)], [P.release + 0.25, over(lean, [0.6, H + 0.14, 0.18], 0.15)],
+      [ACT_CUES.fishKeep.length, f0]]);
+    clip('fishFree', [[0, proud(0.02, 0, 0.02)], [Q.release - 0.3, over(bow, [0.2, H + 0.02, 0.32])], [Q.release, over(bow, [0.16, H + 0.24, 0.62], 0.35)], [Q.release + 0.3, over(body({ z: 0.03, dy: -0.03, yaw: 0.05 }, [0.12, 0.05, 0], [0.12, 0.05, 0]), [0.18, H + 0.34, 0.52], 0.1)],
+      [ACT_CUES.fishFree.length, f0]]);
     // ---- gone: the shoulders drop, a shake of the head
     const sad = (turn: number) => rod(body({ dy: -0.025, z: 0.01 }, [0.16, 0, 0], [0.24, turn, 0]), add(hold, [0, -0.05, 0.02]), [0.02, 0.35, 0.93], 'crank');
     clip('fishMiss', [[0, f0], [0.3, rod(body({ dy: 0, z: -0.03 }, [-0.02, 0, 0], [0, 0, 0]), add(hold, [0, 0.1, -0.02]), [0.02, 0.8, 0.6], 'crank')], [0.6, sad(0)], [0.8, sad(0.28)], [1.05, sad(-0.28)], [1.28, sad(0.12)], [ACT_CUES.fishMiss.length, f0]]);
+  }
+
+  // ================================================================ sitting by the fire with a fish on a stick, held out over the embers with both hands
+  {
+    const legs: Partial<BodyPose> = { hips: { y: 0.105, pitch: -0.16 }, legL: { upper: [0.42, 0.42, 0.8], lower: [-0.3, -0.62, 0.42], end: [-0.1, 0.1, 0.98] }, legR: { upper: [-0.42, 0.42, 0.8], lower: [0.3, -0.62, 0.42], end: [0.1, 0.1, 0.98] } };
+    const hold = (dx: number, dy: number, look: V3, lean = 0, roll = 0): BodyPose => {
+      const at: V3 = [-0.14 + dx, 0.4 + dy, 0.3], d = unit([0.14 - dx * 0.4, 0.2 - dy * 0.5, 0.97]), k = unit(cross([1, 0, 0], d)), turn = (s: number): V3 => unit(add(k, [Math.sin(roll) * s, 0, 0]));
+      return pose({ ...legs, spine: [0.2 + lean, 0.02, 0], head: look }, { at: add(at, d, 0.3), stick: d, knuckles: unit(add(turn(-0.6), [-0.5, 0, 0])), bend: [0.8, -0.6, -0.1], curl: 0.9 },
+        { at, stick: d, knuckles: turn(1), bend: [-0.75, -0.6, -0.3], curl: 0.94 });
+    };
+    clip('roast', [[0, hold(0, 0, [0.12, 0, 0])], [1.5, hold(0.008, 0.012, [0.16, 0.03, 0], 0.02)], [3.1, hold(-0.006, 0, [0.02, 0.22, 0.03])], [4.4, hold(0, 0.014, [0.14, 0.02, 0], 0.03)], [6.2, hold(0.006, 0.004, [0.1, -0.12, -0.02])], [7.6, hold(0, 0, [0.12, 0, 0])]], true);
+    const T = ACT_CUES.roastTurn;
+    clip('roastTurn', [[0, hold(0, 0, [0.12, 0, 0])], [T.at.turn, hold(0.01, 0.07, [0.2, 0, 0], 0.04, -0.5)], [T.at.turn + 0.22, hold(0.01, 0.08, [0.22, 0, 0], 0.05, 0.7)], [T.at.turn + 0.42, hold(0, 0.03, [0.2, 0, 0], 0.03, 0.2)], [T.length, hold(0, 0, [0.14, 0, 0])]]);
   }
 
   // ================================================================ driving a piton: the left hand sets it, the right swings the hammer
@@ -378,8 +399,11 @@ export const ACT_CUES = {
   toss: { hand: 'handR', length: 0.95, at: { release: 0.46 } },
   fishCast: { hand: 'handR', length: 1.7, at: { release: 0.82 } },
   fishStrike: { hand: 'handR', length: 0.45, at: { hook: 0.16 } },
-  fishShow: { hand: 'handR', length: 3.5, at: { grab: 0.72 } },
+  fishShow: { hand: 'handR', length: 6.2, at: { grab: 0.72 } },
+  fishKeep: { hand: 'handR', length: 1.35, at: { release: 0.6 } },
+  fishFree: { hand: 'handR', length: 1.6, at: { release: 0.72 } },
   fishMiss: { hand: 'handR', length: 1.7, at: { drop: 0.6 } },
+  roastTurn: { hand: 'handR', length: 1.0, at: { turn: 0.26 } },
   pitonDrive: { hand: 'handR', length: 2.75, at: { hit1: 1.14, hit2: 1.54, hit3: 1.95, height: 1.72, depth: 0.075 } },
   glideOpen: { hand: 'handR', length: 1.2, at: { full: 0.55 } },
 } as const;

@@ -67,6 +67,9 @@ FS = {
     'ice_a': 380287, 'ice_b': 837694, 'ice_c': 751285, 'pour_a': 206016, 'match_a': 524306, 'harpoon': 468854, 'toyc': 186950, 'bag_a': 531499, 'equip': 518850,
     # engines: an idling jeep and a steady motor, an outboard at rest and at speed, a Bell helicopter in the hover
     'car_idle': 840649, 'car_run': 325810, 'boat_idle': 454201, 'boat_run': 394287, 'heli': 454051, 'horn': 436589, 'ignition': 386800,
+    # weather: rain in the open, on the leaves of a forest, on a roof heard from inside, the drip afterwards; thunder near and far
+    'rain_open': 812615, 'rain_wood': 615747, 'rain_shed': 752031, 'rain_after': 836411,
+    'th_a': 567945, 'th_b': 840628, 'th_c': 717907, 'th_d': 238743, 'th_e': 319568, 'th_f': 717845,
     # bells and other things that ring
     'bonsho': 397352, 'church_bell': 57070, 'ship_bell': 353233, 'windbell': 181974, 'chime_tube': 517661, 'gong': 127265, 'foghorn': 99630, 'arrow_hit': 321129,
 }
@@ -97,6 +100,10 @@ LOOPS = {
     'boat_idle':  ('boat_idle', 20.0, 7.0, 0.8, 1, 35, -20, -3),
     'boat_run':   ('boat_run', 0.2, 4.6, 0.5, 1, 35, -20, -3),
     'heli':       ('heli', 12.0, 8.0, 0.6, 1, 30, -20, -3),
+    'rain':        ('rain_open', 4, 24, 3.0, 2, 90, -24, -4),
+    'rain_leaves': ('rain_wood', 6, 26, 3.0, 2, 120, -24, -3),
+    'rain_roof':   ('rain_shed', 0.4, 13.5, 2.5, 2, 90, -24, -3),
+    'drips':       ('rain_after', 6, 24, 3.0, 2, 250, -30, -4),
 }
 
 # One-shots: name → list of (source, start s, length s) ; None start/length = whole file.
@@ -187,6 +194,8 @@ SHOTS = {
     'foghorn':    dict(cuts=[('foghorn', 0.03, 1.9), ('foghorn', 0.03, 7.2)], hp=60, peak=-3, fade=0.6),
     'arrow_hit':  dict(cuts=[('arrow_hit', 0.21, 0.8)], hp=70, peak=-4, fade=0.4),
     'bag':        dict(cuts=[('bag_a', 0.0, 0.6), ('equip', 0.0, 0.65)], hp=120, peak=-8, fade=0.15, fade_in=0.01),
+    'thunder':    dict(cuts=[('th_a', 0.9, 11.0), ('th_b', 0.0, 9.0), ('th_c', 0.0, 13.0)], hp=30, peak=-2, fade=3.0, fade_in=0.01),
+    'rumble':     dict(cuts=[('th_d', 9.6, 7.0), ('th_e', 7.0, 8.0), ('th_f', 45.4, 9.0), ('th_f', 77.0, 11.0)], hp=30, peak=-3, fade=3.0, fade_in=0.25),
 }
 
 # Music: cheerful island tunes (ukulele, steel drums, marimba) by day, laid-back ones after dark.

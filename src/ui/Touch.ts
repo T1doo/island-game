@@ -54,6 +54,7 @@ const ICON = {
   smile: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8.2 14.2c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   eye: '<path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="currentColor"/>',
+  camera: '<path d="M4.6 7.4h3L9.2 5h5.6l1.6 2.4h3a1.8 1.8 0 0 1 1.8 1.8v8a1.8 1.8 0 0 1-1.8 1.8H4.6a1.8 1.8 0 0 1-1.8-1.8v-8a1.8 1.8 0 0 1 1.8-1.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.3" fill="none" stroke="currentColor" stroke-width="2"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18.3" r="0.9" fill="currentColor"/>',
 };
 const svg = (body: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -74,7 +75,7 @@ const REWRITE: [RegExp, string][] = [
   [/按数字键选菜 · 按 E 下单/g, '点菜名选菜 · 点互动键下单'],
   [/空格 落垫时用力蹬 · W S 空翻 · A D 转身 · 按 E 下来/g, '落垫时点「用力蹬」 · 摇杆前后推是空翻、左右推转身 · 点互动键下来'],
   [/W 往前走 · A D 保持平衡 · 按 E 跳下/g, '摇杆前推往前走、左右推保持平衡 · 点「跳下」离开'],
-  [/A D 左右瞄准 · 空格 投圈 · 按 E 离开/g, '摇杆左右瞄准 · 点「投圈」 · 点互动键离开'], [/按住鼠标或空格拉弓，松开放箭/g, '滑动屏幕瞄准，按住「拉弓」，松开放箭'], [/空格 再射一轮/g, '点「拉弓」再射一轮'], [/空格 再来一局 · 按 E 离开/g, '点「投圈」再来一局 · 点互动键离开'],
+  [/A D 左右瞄准 · 空格 投圈 · 按 E 离开/g, '摇杆左右瞄准 · 点「投圈」 · 点互动键离开'], [/抓紧绳子 · 空格 松手跳进水里/g, '抓紧绳子 · 点「松手」跳进水里'], [/空格 抱膝跳/g, '点「抱膝」'], [/按住鼠标或空格拉弓，松开放箭/g, '滑动屏幕瞄准，按住「拉弓」，松开放箭'], [/空格 再射一轮/g, '点「拉弓」再射一轮'], [/空格 再来一局 · 按 E 离开/g, '点「投圈」再来一局 · 点互动键离开'],
   [/W S 用手划水 · A D 转向 · 按 E 下水/g, '摇杆前后用手划水、左右转向 · 点「下水」离开'], [/抱紧滑杆 · 空格 松手跳开/g, '抱紧滑杆 · 点「松手」跳开'],
   [/ · 再按 B 换一种舞/g, ' · 再点「动作」里的跳舞换一种'], [/ · 按 B 跟着跳舞/g, ' · 点「动作」跟着跳舞'],
   [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
@@ -85,6 +86,7 @@ const REWRITE: [RegExp, string][] = [
   [/：按 F 或鼠标左键放下.*$/g, '：滑动屏幕对准位置，点「放置」'], [/拆除：对准后按 F 或鼠标左键.*$/g, '拆除：滑动屏幕对准，点「拆掉」 · 「返回」继续放置'], [/正在盖… · Z 停下并撤销/g, '正在盖… · 点「撤销」停下'],
   [/在哪里都能按 K 盖房子/g, '在哪里都能点「动作」里的「盖房子」'],
   [/朝镜头看的方向游 · A D 转弯 · Shift 加速 · S 慢下来 · 按 E 松手/g, '滑屏定方向 · 摇杆转弯、后拉减速 · 「快游」加速'],
+  [/ · 按 R 放生/g, ' · 点「放生」放回水里'], [/ · 按 R 取下来吃 · 按移动键收进鱼篓/g, ' · 点「取下来」就吃 · 推摇杆收进鱼篓'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/移动鼠标选位置 · 点击落子 · R 悔棋/g, '点棋盘选位置 · 再点一下或点「落子」放下'], [/空格 再下一局/g, '点「落子」再下一局'],
   [/A D 换姿势 · 移动鼠标取景 · 空格 拍照/g, '摇杆左右换姿势 · 滑动屏幕取景 · 点「拍照」'],
@@ -105,7 +107,7 @@ const REWRITE: [RegExp, string][] = [
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
   [/按 R 自己弹/g, '点「自己弹」'],
-  [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
+  [/按 L 点亮提灯/g, '点「提灯」照路'], [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
   // from here on single phrases: they must come after the whole sentences above, which contain them
@@ -147,6 +149,8 @@ export class TouchControls {
   private viewEl: HTMLButtonElement;
   /** The eye button: change between third and first person. */
   onView: () => void = () => {};
+  /** The camera button beside it: take a photo. */
+  onCamera: () => void = () => {};
   private buttons: Btn[] = [];
   private stick = { id: -1, cx: 0, cy: 0 };
   private looks = new Map<number, { x: number; y: number }>();
@@ -181,6 +185,11 @@ export class TouchControls {
     this.viewEl.setAttribute('aria-label', '第一人称视角');
     this.viewEl.addEventListener('click', () => { this.buzz(); this.onView(); });
     root.append(this.viewEl);
+    const cam = document.createElement('button');
+    cam.type = 'button'; cam.className = 'tc-view tc-cam'; cam.innerHTML = svg(ICON.camera);
+    cam.setAttribute('aria-label', '拍照');
+    cam.addEventListener('click', () => { this.buzz(); this.onCamera(); });
+    root.append(cam);
 
     this.rotateEl = document.createElement('div');
     this.rotateEl.id = 'rotate';
@@ -197,7 +206,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', raft: '下筏', slide: '举手', archery: '拉弓', helm: '靠岸', gun: '开炮', sail: '下船' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', raft: '下筏', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
@@ -209,7 +218,7 @@ export class TouchControls {
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
     this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => (st() === 'ground' || this.ctx.emoting === true) && ride() !== 'build' }, 'c');
     this.add({ id: 'low', icon: ICON.dive, label: () => (this.ctx.low ? '起身' : '翻滚'), code: 'KeyC', show: () => st() === 'ground' && !ride() && !!(this.ctx.low || this.ctx.dashing) }, 'extra');
-    for (const [label, code] of [['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
+    for (const [label, code] of [['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2'], ['吃烤鱼', 'Digit5']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
     if (this.mobile) this.enable();

@@ -50,8 +50,8 @@ function mirrored<T extends THREE.MeshStandardMaterial>(m: T, more?: (sh: THREE.
 }
 
 export interface HeldMaterials {
-  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; pals: THREE.MeshStandardMaterial; finds: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
-  water: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; line: THREE.LineBasicMaterial;
+  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; pals: THREE.MeshStandardMaterial; finds: THREE.MeshStandardMaterial; catch: THREE.MeshStandardMaterial; lamp: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
+  water: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; line: THREE.LineBasicMaterial;
 }
 
 export function makeMaterials(sheet: (name: string) => THREE.MeshStandardMaterial): HeldMaterials {
@@ -75,10 +75,14 @@ export function makeMaterials(sheet: (name: string) => THREE.MeshStandardMateria
     // thin cloth: daylight shines through, so the underside is never dull
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.30;');
   };
+  const lamp = baked('lamp');
+  lamp.emissiveMap = lamp.map; lamp.emissive.set(0xffc489); lamp.emissiveIntensity = 0;
   return {
-    food: baked('food'), gear: baked('gear'), pals: baked('pals'), finds: baked('finds'), cloth,
+    food: baked('food'), gear: baked('gear'), pals: baked('pals'), finds: baked('finds'), catch: baked('catch'), lamp, cloth,
     water: mirrored(new THREE.MeshStandardMaterial({ name: 'held-water', color: 0xe6efe6, roughness: 0.06, transparent: true, opacity: 0.8 })),
     lens: mirrored(new THREE.MeshStandardMaterial({ name: 'held-lens', color: 0x141f27, roughness: 0.05, metalness: 0.35 })),
+    // the globe of the lantern; `glowLamp` lights it up from inside
+    glass: mirrored(new THREE.MeshStandardMaterial({ name: 'held-glass', color: 0xfff4e2, roughness: 0.05, transparent: true, opacity: 0.16, depthWrite: false, emissive: 0xff9a3c, emissiveIntensity: 0 })),
     line: new THREE.LineBasicMaterial({ name: 'held-line', color: 0x35424c, transparent: true, opacity: 0.8 }),
   };
 }
