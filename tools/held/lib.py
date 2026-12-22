@@ -86,6 +86,10 @@ class Geo:
             g.src = [list(reversed(q)) for q in self.src] if self.src else None
         return g
 
+    def flip(self):
+        turn = lambda q: [list(reversed(c)) if c else c for c in q] if q else None
+        return Geo(self.v, [tuple(reversed(q)) for q in self.f], turn(self.uv), turn(self.src), self.tint)
+
     def bend(self, fn):
         """Move every vertex: fn(points (N,3)) -> points."""
         return Geo(fn(self.v.copy()), self.f, self.uv, self.src, self.tint)
@@ -272,7 +276,7 @@ class Node:
         if parent: parent.kids.append(self)
 
     def add(self, g, mat, M=None, density=1.0):
-        self.parts.append((g if M is None else g.at(M), mat, density)); return self
+        self.parts.append((outward(g if M is None else g.at(M)), mat, density)); return self
 
     def child(self, name, M=None, mat=None):
         return Node(name, self, M, mat)
@@ -283,6 +287,14 @@ class Node:
 
 
 ITEMS = []
+
+
+def outward(g):
+    """Closed shapes that came out inside out are turned round. Open ones are left alone: some are meant to be seen from within."""
+    E = {(a, b) for f in g.f for a, b in zip(f, f[1:] + f[:1])}
+    if any((b, a) not in E for a, b in E): return g
+    p = g.v - g.v.mean(0); vol = sum(float(np.dot(p[f[0]], np.cross(p[f[i]], p[f[i + 1]]))) for f in g.f for i in range(1, len(f) - 1))
+    return g if vol >= 0 else g.flip()
 
 
 def item(name, atlas='gear', density=1.0, smooth_angle=38):

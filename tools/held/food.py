@@ -127,7 +127,7 @@ def coconut():
 
 def half_nut(name, seed, shift):
     """Half a coconut open towards +X: hairy outside, a dark shell line, a finger of white flesh, a hollow."""
-    it = item(name, 'food', 1.0); nu, nv = 44, 16; a = -np.arange(nu) * TAU / nu; q = np.random.default_rng(seed)
+    it = item(name, 'food', 1.0); nu, nv = 44, 16; a = np.arange(nu) * TAU / nu; q = np.random.default_rng(seed)
     ph = q.uniform(0, TAU, 5); amp = [0.0022, 0.0016, 0.0012, 0.001, 0.0008]; fr = [3, 7, 11, 17, 23]; jag = sum(am * np.sin(f * a + p) for am, f, p in zip(amp, fr, ph))
     th = np.linspace(math.pi, math.pi / 2, nv + 1)
     def shell(r, lip):
@@ -136,7 +136,7 @@ def half_nut(name, seed, shift):
             d = np.stack([np.full(nu, math.cos(t)), math.sin(t) * np.cos(a), math.sin(t) * np.sin(a)], 1); p = nut_shape(d) * (r / R); p[:, 0] += (jag + lip) * (k / nv) ** 6; rings.append(p)
         return rings
     o, s, f, h = shell(R, 0.0), shell(R - 0.0045, 0.0012), shell(R - 0.0075, 0.0002), shell(R - 0.0195, -0.0012)
-    it.add(grid([r[::-1] for r in o][::1]).at(np.eye(4)) if False else grid(o), M.husk())
+    it.add(grid(o), M.husk())
     it.add(grid([o[-1], (o[-1] + s[-1]) / 2 + v3(0.0008, 0, 0), s[-1]]), M.husk(deep=0.5)); it.add(grid([s[-1], f[-1]]), M.coco_shell())
     it.add(grid([f[-1], f[-1] * 0.985 + v3(0.0009, 0, 0), (f[-1] + h[-1]) / 2 + v3(0.0008, 0, 0), h[-1] * 1.01 + v3(0.0003, 0, 0)] + h[::-1][0:]), M.coco_flesh())
     fibres(it, 60, seed, half=True)

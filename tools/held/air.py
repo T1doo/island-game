@@ -20,7 +20,7 @@ def canopy_point(u, v, top, cell):
 def canopy():
     it = item('glider', 'gear', 1.0); c = it.child('glider__canopy', mat='cloth'); sub = 4; nu = CELLS * sub + 1; vs = np.concatenate([[0, 0.006, 0.02, 0.05, 0.10], np.linspace(0.17, 1, 13)]); cell = lambda i: math.sin(math.pi * (i % sub) / sub) ** 0.8
     for top in (True, False):
-        vv = [0.0] + list(vs[1:]) if top else [0.035 if True else 0] + [q for q in vs if q > 0.05]; V = []; f = []; uv = []
+        vv = list(vs) if top else [0.035] + [q for q in vs if q > 0.05]; V = []; f = []; uv = []
         for i in range(nu):
             for v in vv: V.append(canopy_point(i / (nu - 1) * 2 - 1, v, top, cell(i)))
         m = len(vv)
@@ -90,7 +90,6 @@ def harness():
     # seat board under the thighs (they point forwards when sitting), padded, curling up at the front and the sides
     def seat(p):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]; return np.stack([x * (1 + 0.10 * (z > 0) * z / 0.2), y + 0.035 * np.abs(x / 0.19) ** 3 + 0.03 * np.clip((-z - 0.05) / 0.12, 0, 1) ** 2 - 0.018 * np.clip((z - 0.10) / 0.1, 0, 1) ** 2, z], 1)
-    def pad(w, h, d, n=22): r = []; 
     def slab(w, h, d, bulge, n=40, m=16):
         rings = []; a = -np.arange(n) * TAU / n
         for z in np.linspace(-1, 1, m): k = (1 - abs(z) ** 5) ** 0.3; rings.append(np.stack([w * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.35 * (0.72 + 0.28 * k), h * (0.25 + 0.75 * k) * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.75 * (1 + bulge * np.cos(z * 9)), np.full(n, z * d)], 1))
@@ -124,7 +123,7 @@ def jetpack():
     for x, c in ((-0.013, '#ff5a3c'), (0.013, '#58d08a')): it.add(sphere(0.0050, 12, 8, 0.5), M.plain(c, 0.1), B @ T(x, 0.048, -0.0545) @ RX(-math.pi / 2), 1.4); it.add(torus(0.0056, 0.0014, 16, 6), M.steel(), B @ T(x, 0.048, -0.0545), 1.2)
     for s in (-1, 1):
         x = s * 0.118; Q = T(x, 0, zt); dome = [(0.071 * math.cos(a), 0.142 + 0.062 * math.sin(a)) for a in np.linspace(0, 1.40, 9)]; low = [(0.071 * math.cos(a), -0.172 - 0.045 * math.sin(a)) for a in np.linspace(1.25, 0, 8)]
-        it.add(lathe(low + [(0.071, -0.05), (0.071, 0.06)] + dome, 40), M.painted('tank', rough=0.2) if False else red, Q)
+        it.add(lathe(low + [(0.071, -0.05), (0.071, 0.06)] + dome, 40), red, Q)
         for y, h, m in ((0.092, 0.020, cream), (0.066, 0.007, cream), (-0.135, 0.012, cream)): it.add(lathe([(0.0708, y - h / 2 - 0.001), (0.0716, y - h / 2), (0.0716, y + h / 2), (0.0708, y + h / 2 + 0.001)], 40), m, Q)
         for y in (0.030, -0.095):            # clamp bands with their bolts
             it.add(lathe([(0.0712, y - 0.0085), (0.0738, y - 0.0075), (0.0738, y + 0.0075), (0.0712, y + 0.0085)], 40), M.steel('#9aa3aa', 0.3), Q); it.add(rbox(0.050, 0.016, 0.012, 0.003, 2), M.steel('#9aa3aa', 0.3), T(s * 0.062, y, zt + 0.030)); it.add(bolt(0.0052, 0.0042), M.steel(), Q @ T(0, y, -0.0735) @ RX(-math.pi / 2), 1.3)
@@ -141,7 +140,6 @@ def jetpack():
         it.dot('flame' + ('L' if s > 0 else 'R'), x + s * 0.005, -0.316, zt); fin = [(0.0, 0.020), (0.070, -0.035), (0.074, -0.066), (0.030, -0.060), (0.0, -0.075)]; it.add(plate(fin if s > 0 else [(-a, b) for a, b in fin[::-1]], 0.006, 0.0022), M.paint('#e8742c', 0.25, 0.9), T(x + s * 0.068, -0.085, zt)); it.add(plate([(a * 0.62 + 0.006, b * 0.62 - 0.012) for a, b in fin] if s > 0 else [(-a * 0.62 - 0.006, b * 0.62 - 0.012) for a, b in fin[::-1]], 0.0076, 0.0008), cream, T(x + s * 0.068, -0.085, zt))
         # shoulder straps laid over the body, down the chest and back under the arm
         P = over_shoulder('spine_03', s * 0.078, s * 0.112, 176, -38, 0.010, 30); it.add(strip(P, 0.048, 0.010, (0, 0, -1)), M.webbing('#2a333a', '#e8742c')); q = P[-1]; a0 = math.degrees(math.atan2(q[0], q[2])); R2 = round_('spine_03', q[1] + 0.006, -0.150, a0, s * 158, 0.006, 24); it.add(strip(R2, 0.026, 0.0036, (0, 0, 1)), M.webbing('#20262b', None)); it.add(rbox(0.054, 0.018, 0.011, 0.003, 2), M.steel(), T(*(q + v3(0, 0.004, 0.004))) @ RX(-0.15))
-        it.add(rbox(0.050, 0.034, 0.012, 0.004, 2), M.leather('#6b4226'), T(*(P[17] + v3(0, 0, 0.004))) @ RX(-0.35 - 0.0)) if False else None
     P = round_('spine_03', -0.030, -0.030, -27, 27, 0.019, 16); it.add(strip(P, 0.026, 0.0036, (0, 0, 1)), M.webbing('#20262b', None)); mid = P[8]; it.add(rbox(0.054, 0.036, 0.014, 0.005, 3), M.steel('#b9c0c5', 0.25), T(*(mid + v3(0, 0, 0.004)))); it.add(drum(0.0105, 0.006, 0.002, 22), M.anodised('#e8742c'), T(*(mid + v3(0, 0, 0.011))) @ RX(math.pi / 2))
     it.add(sweep(smooth([v3(-0.060, 0.115, back - 0.045), v3(-0.045, 0.150, back - 0.050), v3(0.045, 0.150, back - 0.050), v3(0.060, 0.115, back - 0.045)], 18), 0.0068, 12), M.steel('#8d969d', 0.3)); it.add(sweep([v3(x, 0.1515, back - 0.050) for x in np.linspace(-0.032, 0.032, 14)], 0.0098 + 0.0006 * np.cos(np.arange(14) * math.pi), 12), M.rubber('#23282c'))
 

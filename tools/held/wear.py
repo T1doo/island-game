@@ -84,7 +84,7 @@ def necklace():
     it = item('necklace', 'gear', 1.6, 50); at = lambda t: (lambda f: v3(math.sin(t) * (0.086 + 0.01 * f), 0.07 - 0.105 * f * f, math.cos(t) * 0.075 + 0.01 + 0.05 * f))(0.5 + 0.5 * math.cos(t)); P = np.array([at(t) for t in np.arange(110) * TAU / 110]); it.add(sweep(P, 0.0019, 7, closed=True), M.rope('#8a5a34', '#4a2c18', 420, 3, 0.0006))
     cow = lambda p: np.stack([p[:, 0], p[:, 1], p[:, 2] - 0.0014 * np.exp(-(p[:, 0] / 0.0012) ** 2) * (p[:, 2] > 0)], 1)
     for i, t in enumerate(np.array([0.27, 0.46, 0.65, 0.84, 1.03]).repeat(2) * np.tile([1, -1], 5)):
-        p = at(t); d = norm(at(t + 0.01) - p); o = norm(v3(math.sin(t) * 0.8, 0.10, 1.0)); x = norm(np.cross(np.cross(o, d), o)); B = basis(np.cross(d, o), d, o, p + o * 0.0024) if False else basis(x, np.cross(o, x), o, p + o * 0.0026); g = sphere(1, 18, 12).at(S(0.0060, 0.0090, 0.0044)).bend(cow); it.add(g.dye(lambda v: np.where(((np.abs(v[:, 0]) < 0.0011) & (v[:, 2] > 0.001))[:, None], (0.42, 0.26, 0.20), 1.0)), M.shell_('#fbf1dc', '#e0b98a', 5), B)
+        p = at(t); d = norm(at(t + 0.01) - p); o = norm(v3(math.sin(t) * 0.8, 0.10, 1.0)); x = norm(np.cross(np.cross(o, d), o)); B = basis(x, np.cross(o, x), o, p + o * 0.0026); g = sphere(1, 18, 12).at(S(0.0060, 0.0090, 0.0044)).bend(cow); it.add(g.dye(lambda v: np.where(((np.abs(v[:, 0]) < 0.0011) & (v[:, 2] > 0.001))[:, None], (0.42, 0.26, 0.20), 1.0)), M.shell_('#fbf1dc', '#e0b98a', 5), B)
         for e in (-1, 1): it.add(sphere(0.0027, 9, 7), M.wood('#6a3a1e', '#a8683a', 0.3), T(*at(t + e * 0.075)) , 0.8)
     # conch: a spiral that opens downwards
     p = at(0) + v3(0, -0.020, 0.008); C = T(*p) @ RX(0.12); turns = 3.6; m = 74; pts, rad = [], []

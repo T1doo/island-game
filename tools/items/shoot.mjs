@@ -9,7 +9,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setViewport({ width: +width, height: +height, deviceScaleFactor: 1 });
 page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text()); });
-page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+page.on('pageerror', (e) => { console.log('PAGEERROR', e.message); process.exit(1); });
 await page.goto(`${process.env.GAME_URL || 'http://localhost:5173/'}tools/items/preview.html?${query}`, { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction('window.__done === true', { timeout: 180000 });
 await page.screenshot({ path: `shots/${name}.png` });

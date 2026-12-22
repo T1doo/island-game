@@ -28,7 +28,7 @@ if (fs.existsSync(raw)) {
     return doc.createTexture(name).setMimeType('image/webp').setImage(await im.webp({ effort: 6, smartSubsample: true, ...opts }).toBuffer());
   };
   for (const m of root.listMaterials()) {
-    const n = m.getName(); m.setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(1).setRoughnessFactor(1);
+    const n = m.getName().replace(/\.\d+$/, ''); m.setName(n).setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(1).setRoughnessFactor(1);
     if (n === 'food' || n === 'gear') {
       const orm = await picture(`${n}_orm.png`, `${n}_orm`, 1024, { quality: 82 });
       m.setBaseColorTexture(await picture(`${n}_colour.png`, `${n}_colour`, 0, { quality: 88 })).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setNormalTexture(await picture(`${n}_normal.png`, `${n}_normal`, 1024, { quality: 88 }));
@@ -43,7 +43,7 @@ if (fs.existsSync(raw)) {
     for (let i = 0; i < a.length; i++) a[i] = Math.round(a[i] * k) / k;
     at.setArray(a);
   }
-  await doc.transform(dedup(), weld(), prune({ keepLeaves: true, keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
+  await doc.transform(dedup({ propertyTypes: ['Accessor', 'Mesh', 'Texture'] }), weld(), prune({ keepLeaves: true, keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   const file = path.join(ROOT, 'public/models/held.glb'); await io.write(file, doc);
   let tris = 0; for (const me of root.listMeshes()) for (const p of me.listPrimitives()) tris += p.getIndices().getCount() / 3;

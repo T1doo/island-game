@@ -35,6 +35,14 @@ export function lightHeld(renderer: THREE.WebGLRenderer): void {
   for (const m of [mats.food, mats.gear, mats.water, mats.lens]) m.envMap = mirror;
 }
 
+interface Bendable { mesh: THREE.Mesh; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; rest: Float32Array; restNor: Float32Array }
+
+/** Turn the normal of vertex `i` (index of its first number) from its rest direction by `t` about X. */
+function turn(b: Bendable, i: number, t: number): void {
+  const n = b.nor.array as Float32Array, y = b.restNor[i + 1], z = b.restNor[i + 2], c = Math.cos(t), s = Math.sin(t);
+  n[i + 1] = y * c - z * s; n[i + 2] = y * s + z * c;
+}
+
 /** A copy of one model. Copies share their geometry and materials. */
 export class Held extends THREE.Group {
   constructor(readonly model: string) {
@@ -65,10 +73,12 @@ export class Held extends THREE.Group {
   }
 
   /** Give one mesh its own vertices, so that it can be bent without bending every copy. */
-  protected own(name: string): { pos: THREE.BufferAttribute; rest: Float32Array; mesh: THREE.Mesh } {
-    const mesh = this.find(name) as THREE.Mesh, g = mesh.geometry.clone(), pos = new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').array), 3);
-    g.setAttribute('position', pos); mesh.geometry = g;
-    return { pos, rest: new Float32Array(pos.array), mesh };
+  protected own(name: string): Bendable {
+    const mesh = this.find(name) as THREE.Mesh, g = mesh.geometry.clone(), n = g.getAttribute('normal');
+    const pos = new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').array), 3), nor = new THREE.BufferAttribute(new Float32Array(n.count * 3), 3);
+    for (let i = 0; i < n.count; i++) nor.setXYZ(i, n.getX(i), n.getY(i), n.getZ(i));
+    g.setAttribute('position', pos); g.setAttribute('normal', nor); mesh.geometry = g;
+    return { mesh, pos, nor, rest: new Float32Array(pos.array), restNor: new Float32Array(nor.array) };
   }
 }
 
@@ -85,23 +95,24 @@ export class Rod extends Held {
     k = THREE.MathUtils.clamp(k, 0, 1);
     if (Math.abs(k - this.bend) < 0.002 && (k > 0 || this.bend === 0)) return;
     this.bend = k;
-    const { pos, rest } = this.blank, a = pos.array as Float32Array;
+    const { pos, nor, rest } = this.blank, a = pos.array as Float32Array;
     for (let i = 0; i < rest.length; i += 3) {
-      this.curve(rest[i + 1], rest[i + 2], k);
-      a[i + 1] = v.y; a[i + 2] = v.z;
+      const t = this.curve(rest[i + 1], rest[i + 2], k);
+      a[i + 1] = v.y; a[i + 2] = v.z; turn(this.blank, i, t);
     }
-    pos.needsUpdate = true;
+    pos.needsUpdate = nor.needsUpdate = true;
     this.curve(this.tipRest.y, this.tipRest.z, k);
     this.tipNode.position.set(this.tipRest.x, v.y, v.z);
   }
 
   /** Stiff at the butt, softer and softer towards the tip: the turn grows with the square of the distance from the grip. */
-  private curve(y: number, z: number, k: number): void {
+  private curve(y: number, z: number, k: number): number {
     const s = y - Rod.FROM;
-    if (s <= 0 || k === 0) { v.set(0, y, z); return; }
+    if (s <= 0 || k === 0) { v.set(0, y, z); return 0; }
     const u = s / Rod.LEN, t = 1.55 * k * u * u, t2 = t * t;
     // the integrals of cos and sin of that turn, as series
     v.set(0, Rod.FROM + s * (1 - t2 / 10 + t2 * t2 / 216) - z * Math.sin(t), s * (t / 3 - t * t2 / 42) + z * Math.cos(t));
+    return t;
   }
 
   /** Turn the crank to an angle: the rotor runs round five times as fast and the spool moves in and out. */
@@ -129,9 +140,9 @@ export class Banana extends Held {
       let cy = y < 0 ? y : 0, cz = 0;
       if (y > 0) for (let n = 0; n < 6; n++) { const q = u * (n + 0.5) / 6, g = Math.min(1, q * 5), w = first * g * g * (3 - 2 * g) + more * q; cy += Math.cos(w) * y / 6; cz += Math.sin(w) * y / 6; }
       a[j + 1] = cy - z * Math.sin(t); a[j + 2] = cz + z * Math.cos(t);
+      turn(s, j, t);
     }
-    s.pos.needsUpdate = true;
-    s.mesh.geometry.computeVertexNormals();
+    s.pos.needsUpdate = s.nor.needsUpdate = true;
   }
 
   /** How many of the three bites have been taken. */

@@ -41,9 +41,9 @@ function mirrored<T extends THREE.MeshStandardMaterial>(m: T, more?: (sh: THREE.
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uAmbient = G.uAmbient;
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uAmbient;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uAmbient;\nvec3 hourLight() { return mix(vec3(dot(uAmbient, vec3(0.3, 0.5, 0.2))), uAmbient, 0.2); }')
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance[^;]*;/, '')
-        .replace(/radiance \+= getIBLRadiance([^;]*);/g, 'radiance += getIBLRadiance$1 * uAmbient;'));
+        .replace(/radiance \+= getIBLRadiance([^;]*);/g, 'radiance += getIBLRadiance$1 * hourLight();'));
     more?.(sh);
   };
   return m;
