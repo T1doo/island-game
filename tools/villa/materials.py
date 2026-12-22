@@ -133,6 +133,17 @@ MATS = {
     'menu_cafe': dict(color=(1, 1, 1), rough=0.85, art=27),
     'stoneware': dict(color=(0.62, 0.59, 0.53), rough=0.3),
     'menu_bar': dict(color=(1, 1, 1), rough=0.85, art=28),
+    # ---- surf house, camp lodge, picnic pavilion
+    'thatch': dict(acg='ThatchedRoof001A', tile=1.5, tint=(1.95, 1.72, 1.28), rough=1.0),
+    'board_white': dict(acg='WoodSiding009', tile=1.9, tint=(1.03, 1.03, 1.02), rough=0.95, sat=0.12),
+    'board_teal': dict(acg='WoodSiding009', tile=1.9, tint=(0.2, 0.5, 0.54), rough=0.95, sat=0.12, share='board_white'),
+    'bamboo': dict(acg='Bamboo001A', tile=1.15, tint=(1.65, 1.18, 1.0), rough=0.8, sat=0.45),
+    'rope': dict(color=(0.62, 0.5, 0.33), rough=1.0),
+    'sign_surf': dict(color=(1, 1, 1), rough=0.7, art=29),
+    'sign_surfbar': dict(color=(1, 1, 1), rough=0.7, art=30),
+    'menu_surfbar': dict(color=(1, 1, 1), rough=0.85, art=31),
+    'sign_camp': dict(color=(1, 1, 1), rough=0.8, art=33),
+    'wave_chart': dict(color=(1, 1, 1), rough=0.85, art=32),
 }
 
 

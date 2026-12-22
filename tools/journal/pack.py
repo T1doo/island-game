@@ -1,8 +1,8 @@
 """Pack the pictures of shoot.mjs into the stamp sheets of the travel journal: python3 tools/journal/pack.py
 
-Writes public/journal/<sheet>.webp and src/ui/journal/art.gen.ts. Cut-outs are trimmed and set in the middle of a square cell
-(people stand on its lower edge); views fill a 4:3 cell. A picture that is not in raw is taken over from the sheet as it is,
-so one retaken place needs only its own picture."""
+Writes public/journal/<sheet>.webp and src/ui/journal/art.gen.ts. Pictures that are not in raw are taken over from the sheets as they
+are, except those of places that views.mjs no longer has: a new place needs only its own picture. Cut-outs are trimmed and set in the middle of a square cell
+(people stand on its lower edge); views fill a 4:3 cell."""
 import glob, os, re
 from PIL import Image, ImageEnhance, ImageStat
 
@@ -14,7 +14,6 @@ SHEETS = {                     # name: (prefix of the ids, cell, columns, room l
 }
 os.makedirs(OUT, exist_ok=True)
 sheets, art = [], []
-OLD = {m[1]: (m[2], int(m[3])) for m in re.finditer(r"'([\w-]+)': \['(\w+)', (\d+)\]", open('src/ui/journal/art.gen.ts').read())}
 
 
 def view(path, cell):
@@ -50,23 +49,34 @@ def thing(im, cell, rim):
     return tile
 
 
+def kept(name, cell, cols, fresh):
+    """The pictures already on this sheet, without those that were taken anew."""
+    if not os.path.exists(f'{OUT}/{name}.webp'):
+        return {}
+    ids = re.findall(rf"'([^']+)': \['{name}', (\d+)\]", before)
+    views = open('tools/journal/views.mjs').read()
+    old = Image.open(f'{OUT}/{name}.webp').convert('RGB' if name == 'places' else 'RGBA')
+    at = lambda i: (i % cols * cell[0], i // cols * cell[1])
+    return {k: old.crop((*at(int(i)), at(int(i))[0] + cell[0], at(int(i))[1] + cell[1])) for k, i in ids if k not in fresh and (name != 'places' or re.search(rf"\b{k}'?: \[", views))}
+
+
+before = open('src/ui/journal/art.gen.ts').read()
 for name, (prefix, cell, cols, rim) in SHEETS.items():
-    files = {os.path.basename(f)[:-4]: f for f in glob.glob(f'{RAW}/*.jpg' if prefix is None else f'{RAW}/*.png')}
-    files = {k: f for k, f in files.items() if prefix is None or k.startswith(prefix)}
-    was = Image.open(f'{OUT}/{name}.webp').copy() if os.path.exists(f'{OUT}/{name}.webp') else None
-    ids = sorted({*files, *(k for k, v in OLD.items() if v[0] == name)})
-    if not files:                  # nothing new here
-        art += [f"  '{k}': ['{name}', {OLD[k][1]}]," for k in ids]
-        sheets.append(f"  {name}: {{ cols: {cols}, rows: {was.height // cell[1]}, view: {'true' if prefix is None else 'false'} }},")
+    files = sorted(glob.glob(f'{RAW}/*.jpg' if prefix is None else f'{RAW}/*.png'))
+    files = [f for f in files if prefix is None or os.path.basename(f).startswith(prefix)]
+    fresh = {os.path.splitext(os.path.basename(f))[0]: f for f in files}
+    old = kept(name, cell, cols, fresh)
+    ids = sorted([*fresh, *old])
+    if not ids:
+        raise SystemExit(f'nothing for "{name}" in {RAW}: run tools/journal/shoot.mjs first')
+    if not fresh and len(old) == before.count(f"['{name}', "):          # nothing new: the sheet stays as it is
+        art += [f"  '{k}': ['{name}', {i}]," for i, k in enumerate(ids)]
+        sheets.append(f"  {name}: {{ cols: {cols}, rows: {-(-len(ids) // cols)}, view: {'true' if prefix is None else 'false'} }},")
         continue
     rows = -(-len(ids) // cols)
     sheet = Image.new('RGB' if prefix is None else 'RGBA', (cols * cell[0], rows * cell[1]))
     for i, k in enumerate(ids):
-        if k in files:
-            tile = view(files[k], cell) if prefix is None else (person if name == 'people' else thing)(Image.open(files[k]).convert('RGBA'), cell, rim)
-        else:
-            n = OLD[k][1]
-            tile = was.crop((n % cols * cell[0], n // cols * cell[1], (n % cols + 1) * cell[0], (n // cols + 1) * cell[1]))
+        tile = old[k] if k in old else view(fresh[k], cell) if prefix is None else (person if name == 'people' else thing)(Image.open(fresh[k]).convert('RGBA'), cell, rim)
         sheet.paste(tile, (i % cols * cell[0], i // cols * cell[1]))
         art.append(f"  '{k}': ['{name}', {i}],")
     sheet.save(f'{OUT}/{name}.webp', quality=80 if prefix is None else 86, method=6)

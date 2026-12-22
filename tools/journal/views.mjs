@@ -5,7 +5,7 @@
  */
 export const VIEWS = {
   camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
-  cafe: [0, 34, 7, 5], hotel: [62, 40, 9, 6], swimPlatform: [330, 10, 3, 0.4], ship: [305, 52, 9, 7], sailRace: [240, 15, 3, 1.2], pier: [312, 15, 3.6, 1.6, { at: [247.0, 286.6] }], surfShack: [70, 14, 2.8, 1.3],
+  cafe: [0, 34, 7, 5], hotel: [62, 40, 9, 6], swimPlatform: [330, 10, 3, 0.4], ship: [305, 52, 9, 7], sailRace: [240, 15, 3, 1.2], pier: [312, 15, 3.6, 1.6, { at: [247.0, 286.6] }], surf: [52, 34, 7, 5.5], lodge: [14, 27, 5, 4.2],
   lagoonDock: [20, 26, 7, 2], lighthouse: [312, 36, 5, 9], islet: [312, 13, 2.6, 2.6], clearing: [96, 14, 3.4, 2.2], plot: [185, 22, 4, 2], meadow: [240, 17, 3.6, 0.6], forestLake: [42, 19, 6, 0.6],
   banyan: [118, 17, 3, 3.6], mushrooms: [110, 9, 3, 1], bambooGrove: [205, 27, 17, 0], balloon: [122, 25, 3.6, 8], fork: [188, 11, 7, 0.6], pool: [0, 27, 8, 3], riverBridge: [58, 15, 3.6, 2], waterMill: [20, 13, 4.4, 2],
   windmill: [128, 27, 4, 7], treeHouse: [152, 19, 5, 5], wreck: [52, 20, 4, 1.8], trailhead: [58, 11, 3, 1.8], pavilion: [120, 13, 3.4, 2.6], bell: [104, 8, 2.4, 1.9], cave: [226, 10.5, 2.6, 2], caveTide: [178, 13, 3, 2],
@@ -29,6 +29,12 @@ export async function view(id, spec) {
   g.player.teleport(s.x + 6, s.z + 6);
   for (let i = 0; i < 40; i++) g.step(1 / 30);
   await new Promise((r) => setTimeout(r, 1500));
+  // houses load one after the other once somebody is near; a picture before that shows the plain far model
+  for (let i = 0, idle = 0; i < 200 && idle < 4; i++) {
+    g.step(1 / 30);
+    await new Promise((r) => setTimeout(r, 150));
+    idle = g.villas.villas.some((v) => v.loading) ? 0 : idle + 1;
+  }
   for (let i = 0; i < 10; i++) g.step(1 / 30);
   const ground = o.sea ? w.terrainAt(s.x, s.z) : Math.max(0, o.y === 'deck' ? w.groundAt(s.x, s.z, 400) : w.surfaceTerrainAt(s.x, s.z)), a = (deg * Math.PI) / 180, x = s.x + Math.sin(a) * dist, z = s.z + Math.cos(a) * dist;
   const y = Math.max(ground + up, (o.sea ? w.terrainAt(x, z) : w.surfaceTerrainAt(x, z)) + 1.5, o.sea ? -400 : 1.3);
