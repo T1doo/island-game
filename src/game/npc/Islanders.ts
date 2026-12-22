@@ -8,11 +8,12 @@ import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
-import { ORDERS, SERVED } from './common';
+import { COMMON, ORDERS, SERVED } from './common';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
 import { PEOPLE } from './people';
+import { REACTIONS } from './react';
 import type { Spots } from './Spots';
 import { Voices } from './Voices';
 
@@ -34,7 +35,7 @@ interface Speech { text: string; left: number }
 const CHORDS = [[392.0, 261.63, 329.63, 523.25], [440.0, 261.63, 329.63, 440.0], [440.0, 261.63, 349.23, 440.0], [392.0, 293.66, 392.0, 493.88]];
 /** which of the eighths of a bar are struck, and which way: down, down-up, up-down-up */
 const STRUM = [1, 0, 1, -1, 0, -1, 1, -1], EIGHTH = 0.288;
-const V = new THREE.Vector3(), H = new THREE.Vector3(), M = new THREE.Matrix4();
+const V = new THREE.Vector3(), H = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4();
 const strip = (line: string) => line.replace(/\[[^\]]\]/g, '').split('|')[0];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -180,6 +181,7 @@ export class Islanders {
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     for (const n of this.all) n.think(dt, f);
     this.bump(player);
+    this.react(player);
 
     // the nearest few in full, others simplified, nobody that is out of the picture
     this.order.sort((a, b) => a.distance - b.distance);
@@ -194,6 +196,7 @@ export class Islanders {
       }
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
+      if (n === this.five?.who) this.slap(n, player);
       if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
     }
     this.tendFire();
@@ -221,6 +224,70 @@ export class Islanders {
       V.set(n.pos.x + (dx / d) * r, player.pos.y, n.pos.z + (dz / d) * r);
       if (!this.host.world.blocked(V.x, V.z, 0.25, player.pos.y)) { player.pos.x = V.x; player.pos.z = V.z; }
     }
+  }
+
+  // ---------------------------------------------------------------- answering what the player does
+  private seen = 0;
+  /** what the player keeps doing and somebody joined in with */
+  private joined = '';
+  private five: { who: Npc; since: number; clapped: boolean } | null = null;
+
+  /** Whoever is near and has seen it answers a wave, claps for a somersault, dances along. */
+  private react(player: Player): void {
+    const going = player.posing ?? '', e = player.emote;
+    if (this.joined && going !== this.joined) { this.joined = ''; for (const n of this.all) n.enough(); }
+    if (this.five && this.time - this.five.since > 4) this.five = null;
+    let name = '';
+    if (e && e.at !== this.seen) { this.seen = e.at; name = e.name; }
+    else if (going === 'dance' && this.joined !== 'dance') name = 'dance';      // with its own key rather than from the wheel
+    if (!name || this.quiet) return;
+    if (name === 'e_highfive') { this.highFive(player); return; }
+    const what = REACTIONS[name];
+    if (!what) return;
+    if (what.along) this.joined = name;
+    const near = this.order.filter((n) => n.free && this.toPlayer(n) < what.near && this.notices(n, player)).sort((a, b) => this.toPlayer(a) - this.toPlayer(b)).slice(0, what.many);
+    if (near.some((n) => this.chat?.people.includes(n))) this.endChat();
+    near.forEach((n, i) => {
+      const clip = what.clips[i % what.clips.length], c = n.character;
+      if (clip === 'dance') for (let k = 0; k < 9 && c.danceName !== player.character.danceName; k++) c.nextDance();
+      n.respond(clip, what.along ? 90 : what.hold ?? 0, 0.35 + i * 0.3 + Math.random() * 0.35);
+      this.met(n);
+    });
+    // one of them has something to say, seated or not
+    const says = what.says && (near[0] ?? this.order.find((n) => n.about && !n.talking && !n.asleep && this.toPlayer(n) < what.near));
+    if (says && !this.chat) { this.call(says, strip(pick(COMMON[what.says!]))); this.hush = 4; }
+  }
+  /** In front of them, or too near to be missed. */
+  private notices(n: Npc, player: Player): boolean {
+    return this.toPlayer(n) < 3 || Math.cos(Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z) - n.yaw) > -0.2;
+  }
+
+  /** The nearest comes over and holds a hand up; whoever stands at a counter waves. */
+  private highFive(player: Player): void {
+    const n = this.order.filter((n) => n.free && this.toPlayer(n) < 3.4).sort((a, b) => this.toPlayer(a) - this.toPlayer(b))[0];
+    if (!n) return;
+    // face to face with the player, a little to the right hand's side: right palm meets right palm
+    const yaw = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z), far = 0.42 * (player.character.height + n.height) / 1.75, side = 0.24;
+    const at = new THREE.Vector3(player.pos.x + Math.sin(yaw) * far - Math.cos(yaw) * side, n.pos.y, player.pos.z + Math.cos(yaw) * far + Math.sin(yaw) * side);
+    this.met(n); if (this.chat?.people.includes(n)) this.endChat();
+    if (Math.abs(n.pos.y - player.pos.y) > 0.4 || !n.canMeet(at)) { n.respond('wave', 0, 0.3); return; }
+    n.respond('e_highfive', 1.35, 0.05, at);
+    this.five = { who: n, since: this.time, clapped: false };
+  }
+  /** Their palm follows the player's until the two have met. */
+  private slap(n: Npc, player: Player): void {
+    const t = n.offering, f = this.five!;
+    if (t === null || n.detail !== 2 || player.posing !== 'e_highfive') return;
+    const on = this.time - f.since, k = THREE.MathUtils.smoothstep(t, 0.15, 0.45) * (1 - THREE.MathUtils.smoothstep(on, 1.78, 2.0));
+    const me = player.character; me.hand('R', V, true); n.character.hand('R', H, true);
+    // the taller one comes down to the smaller; open palms wait a hand's breadth apart until the player's comes forward
+    const low = Math.min(V.y, H.y + 0.14), wait = 0.012 + 0.12 * (1 - THREE.MathUtils.smoothstep(on, 1.5, 1.66));
+    V.set((V.x + H.x) / 2, low, (V.z + H.z) / 2);
+    H.set(n.pos.x - player.pos.x, 0, n.pos.z - player.pos.z).normalize();
+    const gap = V.distanceTo(n.headAt(P));
+    me.reach('R', P.copy(V).addScaledVector(H, -wait / 2), { palm: true, weight: k });
+    n.character.reach('R', P.copy(V).addScaledVector(H, wait / 2), { palm: true, weight: k });
+    if (!f.clapped && on > 1.64 && gap < 1) { f.clapped = true; this.synth.clack(V.x, V.y, V.z, 0.7); this.call(n, strip(pick(COMMON.bravo))); }
   }
 
   // ---------------------------------------------------------------- greetings, mutterings, chatter

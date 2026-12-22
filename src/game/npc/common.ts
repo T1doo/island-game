@@ -19,6 +19,9 @@ export const COMMON = {
   there: ['[指]这会儿在那边呢。'],
   asleep: ['[想]这会儿应该回去歇着了。|明天天亮再去找吧。'],
   gift: ['[谢]给我的？太谢谢你了！|[笑]一看就很新鲜。', '[心]哎呀，还惦记着我呢！我最喜欢这个了。', '[谢]正好有点饿了，谢谢你！'],
+  // what they call to a player who does something in front of them (see react.ts)
+  bravo: ['好厉害！', '漂亮！再来一个！', '哇，这也行！'],
+  worry: ['哎，没事吧？', '别难过呀，吃点甜的就好了。'],
 } as const;
 
 /** Who they are, when asked. */

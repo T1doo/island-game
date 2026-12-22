@@ -330,6 +330,7 @@ export class Npc {
     this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
     if (this.stop < 0) { if (this.def.post && !this.employed) return; this.warp(f.hour); }
     if (this.talking) { this.pace = 0; return; }
+    if (this.answering(dt, f)) return;
     if (this.round) this.onRound(dt);
     const want = this.stopAt(f.hour);
     const unseen = !this.round && (this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2)));
@@ -457,6 +458,55 @@ export class Npc {
     this.gesture = { clip, left: Math.min(Math.max(t, 1.2), 3.4) };
   }
 
+  /** at a counter or a stove: they do not leave it or turn their back on it */
+  private get counter(): boolean { return this.mode === 'stay' && !!this.act.counter; }
+  /** answering something the player does: the clip, after a moment in which they notice it */
+  private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number } | null = null;
+  /** Free to answer the player with the hands? */
+  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !(this.mode === 'stay' && this.act.keep?.length); }
+  /** Could they come over to `at` for a moment? */
+  canMeet(at: THREE.Vector3): boolean { return this.free && this.mode === 'stay' && !this.counter && !this.round && this.nav.stand(at.x, at.z, this.pos.y) !== null && !this.nav.crosses(this.pos, at); }
+  /** Answer the player with `clip` after `after` seconds; `meet` is where to stand for it, if not right here. */
+  respond(clip: string, hold: number, after: number, meet: THREE.Vector3 | null = null): void {
+    this.answer = { clip, hold: hold || Math.max(this.character.duration(clip), 1.9), after, meet, going: 0 };
+  }
+  /** The player has stopped: so do they. */
+  enough(): void { if (!this.answer) return; if (this.answer.after > 0) this.answer = null; else this.gesture.left = Math.min(this.gesture.left, 0.4 + Math.random() * 0.8); }
+  /** seconds since the hand went up for a high five, null if it is not up */
+  get offering(): number | null { return this.answer?.meet && this.answer.after <= 0 && this.gesture.left > 0 ? this.answer.going : null; }
+
+  /** Returns true while the answer keeps them from what they were doing. */
+  private answering(dt: number, f: NpcFrame): boolean {
+    const a = this.answer;
+    if (!a) return false;
+    if (this.talking || this.mode === 'leave' || this.mode === 'settle') { this.answer = null; return false; }
+    if (a.after > 0) { a.after -= dt; return false; }
+    const to = Math.atan2(f.player.x - this.pos.x, f.player.z - this.pos.z);
+    if (this.counter) this.yaw = turnTo(this.yaw, this.spot.yaw + THREE.MathUtils.clamp(Math.atan2(Math.sin(to - this.spot.yaw), Math.cos(to - this.spot.yaw)), -0.6, 0.6), 1 - Math.exp(-dt * 7));
+    if (a.meet && a.going === 0) {               // a few quick steps over
+      V.subVectors(a.meet, this.pos).setY(0);
+      const left = V.length();
+      if (left > 0.04) {
+        this.pace = Math.min(2.4, Math.max(1.2, left * 3)); const k = Math.min(1, (this.pace * dt) / left);
+        this.pos.x += V.x * k; this.pos.z += V.z * k; this.pos.y += (this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.12) - this.pos.y) * (1 - Math.exp(-dt * 12));
+        this.yaw = turnTo(this.yaw, to, 1 - Math.exp(-dt * 9));
+        return true;
+      }
+    }
+    this.pace = 0;
+    if (!this.counter) this.yaw = turnTo(this.yaw, to, 1 - Math.exp(-dt * 8));
+    if (a.going === 0) this.gesture = { clip: a.clip, left: a.hold };
+    a.going += dt;
+    if (this.gesture.left <= 0 || a.going > a.hold + 0.5) {
+      this.answer = null;
+      if (a.meet) {                              // and back to where they were
+        this.glideFrom.copy(this.pos); if (this.lap) this.glideTo.copy(this.pos); else this.body(this.spot, this.glideTo);
+        this.glideYaw = this.yaw; this.glide = 0; if (!this.lap) this.mode = 'settle';
+      }
+    }
+    return true;
+  }
+
   /** Pose and place the body. Only for those that are drawn. */
   animate(dt: number, f: NpcFrame): void {
     this.due += dt;
@@ -469,7 +519,9 @@ export class Npc {
     let anim = 'idle', held: readonly ThingId[] = NONE, speed = 0;
     const seated = act.sit && this.mode === 'stay';
     if (this.gesture.left > 0) this.gesture.left -= step;
-    if (this.mode === 'walk' && !this.talking) {
+    const stepping = !!this.answer?.meet && this.answer.after <= 0 && this.answer.going === 0;
+    if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
+    else if (this.mode === 'walk' && !this.talking && !(this.answer && this.gesture.left > 0)) {
       speed = this.pace / (this.def.size ?? 1);
       anim = this.pace > 0.15 ? (this.def.runs ? 'run' : 'walk') : 'idle';
       held = this.round ? (this.laden ? FULL : EMPTY) : act.carry ?? NONE;
@@ -488,7 +540,8 @@ export class Npc {
         anim = list[k];
       }
       if (this.gesture.left > 0) { anim = this.gesture.clip; }
-    } else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
+    } else if (this.mode === 'walk') anim = this.gesture.clip;
+    else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];
       anim = this.gesture.left > 0 ? this.gesture.clip : s.a;
       held = this.mode === 'stay' && this.gesture.left <= 0 ? s.hold ?? NONE : NONE;
@@ -504,7 +557,7 @@ export class Npc {
     if (this.detail === 2) {
       // the face: the mouth moves while they speak, a smile for company, eyes shut when asleep
       this.warmth += ((this.talking ? 0.45 : this.lookWeight > 0.5 ? 0.3 : 0) - this.warmth) * (1 - Math.exp(-step * 3));
-      const laugh = anim === 'n_laugh' || anim === 'n_heart' || anim === 'wave';
+      const laugh = anim === 'n_laugh' || anim === 'n_heart' || anim === 'wave' || (!!this.answer && this.gesture.left > 0);
       ch.face(this.asleep ? { blink: 1 } : { talk: this.speaking ? 1 : 0, smile: laugh ? 0.9 : this.warmth });
     }
     ch.root.position.copy(this.pos);
@@ -563,7 +616,7 @@ export class Npc {
   /** Turn towards the player while they talk (whoever sits or stands at a counter only turns the head). */
   face(dt: number, at: THREE.Vector3): void {
     if (this.act.sit && this.mode === 'stay') return;
-    const yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z), counter = this.mode === 'stay' && (this.actId === 'shop' || this.actId === 'grill' || this.actId === 'bar' || this.actId === 'cook');
+    const yaw = Math.atan2(at.x - this.pos.x, at.z - this.pos.z), counter = this.counter;
     const limit = counter ? 0.5 : 4, off = THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw - this.spot.yaw), Math.cos(yaw - this.spot.yaw)), -limit, limit);
     this.yaw = turnTo(this.yaw, counter ? this.spot.yaw + off : yaw, 1 - Math.exp(-dt * 5));
   }

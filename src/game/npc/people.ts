@@ -15,6 +15,8 @@ export interface Act {
   listen?: string; talk?: string[]; keep?: ThingId[];
   /** what they carry on the way there, and from place to place while they are at it */
   carry?: ThingId[];
+  /** behind a counter or at a stove: they stay facing it */
+  counter?: boolean;
   /** gone inside: not to be seen or spoken to */
   inside?: boolean;
   /** asleep: can be seen but only murmurs */
@@ -24,7 +26,7 @@ export interface Act {
 }
 
 const STAND = { listen: 'idle', talk: ['n_talkA', 'n_talkB'] };
-const COUNTER = { listen: 'n_listen', talk: ['n_talkA', 'n_talkB'] };
+const COUNTER = { counter: true, listen: 'n_listen', talk: ['n_talkA', 'n_talkB'] };
 const SEAT = { sit: true, listen: 'n_sitRest', talk: ['n_sitTalk'] };
 
 export const ACTS = {
