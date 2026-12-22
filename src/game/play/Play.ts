@@ -44,6 +44,7 @@ import { NightShow } from './NightShow';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Peak } from './Peak';
+import { FlowerGate } from './FlowerGate';
 import { Lookout } from './Lookout';
 import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
@@ -65,6 +66,8 @@ export interface PlayHost {
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
   freeMouse: () => void; takeMouse: () => void;
+  /** The picture just taken opens as a postcard to write on. */
+  postcard: () => void;
   /** played with fingers */
   touch: boolean;
   /** the glowing mushrooms of the rainforest, giants among them */
@@ -73,6 +76,8 @@ export interface PlayHost {
   whisper: PlayCtx['whisper'];
   /** the shore of basalt columns */
   basalt: BasaltCoast;
+  /** something is worn at the left ear */
+  earTaken: () => boolean;
 }
 
 /**
@@ -119,7 +124,7 @@ export class Play {
     const ctx: PlayCtx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
-      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper,
+      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper, earTaken: host.earTaken,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
@@ -155,7 +160,7 @@ export class Play {
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
-    this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
+    this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, spots.photos, host) : null;
     this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
@@ -171,6 +176,7 @@ export class Play {
       this.toys.push(this.lighthouse, far);
     }
     this.toys.push(this.beach, new Diggings(ctx, host.day));
+    if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
