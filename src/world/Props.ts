@@ -39,11 +39,7 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    const sp = lm.spawn;          // (what stands on the beaches is laid out in Beaches.ts)
-    for (const [x, z, r] of [[sp.x - 5, sp.z - 13, 0.5], [-30, -14, 2.0], [lm.pier.x - 3, lm.pier.z - 12, -0.8], [lm.clearing.x + 10, lm.clearing.z + 14, 1.2]] as [number, number, number][]) {
-      this.place('signpost', x, z, r);
-      world.addCollider(x, z, 0.16);
-    }
+    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in BaySigns.ts)
 
     // starfish and shells along the sandy beaches
     this.scatterBeach('starfish', 110, 1);

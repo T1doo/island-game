@@ -911,6 +911,7 @@ export class Cave {
       const foot = new THREE.Vector3(...L.foot), head = new THREE.Vector3(...L.head), exit = new THREE.Vector3(...L.exit);
       const l = route.addLadder(foot, head, exit, L.side);
       l.byHand = L.id === 'well' || L.id === 'sky';      // these stand in the middle of a passage and of a hall
+      route.setRungs(l, 0.08, 0.3, 0.88, 1);                // (as `props.ladder` draws them)
       this.ladders.push(l);
       l.speed = head.y - foot.y > 20 ? 3.6 : 2.6;
       parts.push(props.ladder(foot, head, new THREE.Vector3(-Math.sin(l.fixed!), 0, Math.cos(l.fixed!))));

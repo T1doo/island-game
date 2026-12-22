@@ -50,7 +50,7 @@ export class Chimes implements Toy {
   private hit(i: number, k: number, force: number): void {
     const s = this.spots[i];
     this.speed[i * TUBES + k] += force * (Math.random() < 0.5 ? -1 : 1);
-    this.ctx.synth.ding(s.x, s.y - 0.4, s.z, 0.75 * NOTES[k], Math.min(1, force * 0.22));
+    this.ctx.synth.tube(s.x, s.y - 0.4, s.z, NOTES[k], Math.min(1, force * 0.22));
   }
 
   private place(i: number, time: number): void {

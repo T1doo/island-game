@@ -101,6 +101,13 @@ export const SHOTS = {
   bag: 2,
   horn: 1,
   ignition: 1,
+  temple_bell: 1,
+  ship_bell: 1,
+  windbell: 1,
+  chime_tube: 1,
+  gong: 1,
+  foghorn: 2,
+  arrow_hit: 1,
 } as const;
 
 /** music: file public/audio/music/<name>.mp3; mood says when it plays */

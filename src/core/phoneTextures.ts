@@ -8,6 +8,8 @@ import * as THREE from 'three';
 
 /** Data in the shape of a picture (noise, waves, baked light), where every pixel counts. */
 const EXACT = /\/(noise|foam|water_n|caustics)\.png|_(lamp|sky)\.webp|\/data\//;
+/** Read with the uv of the models as glTF writes them: never turned over on the way in, neither here nor by the graphics card. */
+export const AS_STORED = /(^|\/)(blossom|leaves2)\./;
 /** Pictures up to this size stay as they are. */
 const SMALL = 512;
 
@@ -38,7 +40,7 @@ export function halveTextures(): void {
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProgress, onError) {
     const t = new THREE.Texture<HTMLImageElement>();
     new THREE.ImageLoader(this.manager).setCrossOrigin(this.crossOrigin).setPath(this.path).load(url, (im) => {
-      void halved(im, url, t.flipY).then((h) => {
+      void halved(im, url, t.flipY && !AS_STORED.test(url)).then((h) => {
         if (h !== im) t.flipY = false;                 // (turned over already: a bitmap cannot be flipped on its way to the graphics card)
         t.image = h as HTMLImageElement; t.needsUpdate = true;
         onLoad?.(t);
