@@ -16,6 +16,8 @@ interface Pal {
   id: PalId; a: Animal; gear: Gear; mode: Mode; side: number;
   /** falling or jumping */
   vy: number; air: boolean;
+  /** the ground its feet were on last and where that was, how high the body is above it, and how far it is raised to keep nose and rump clear of the slope */
+  base: number; bx: number; bz: number; off: number; lift: number;
   /** the way it follows: straight to the player's side, or along the player's own footsteps from crumb number `crumb` on */
   crumb: number; clear: boolean; look: number;
   /** seconds it has been cut off from the player, and without getting any nearer */
@@ -61,6 +63,8 @@ export class Pals {
   readonly group = new THREE.Group();
   readonly list: Pal[] = [];
   private crumbs: Crumb[] = []; private count = 0;
+  /** the height of the footsteps where the animal in hand has just run along them, or null */
+  private hint: number | null = null;
   private time = 0;
   /** the player's way: free ground to the left and to the right, whether that is too little for a dog beside them, for how long they have stood still, which way they are heading */
   private way = { l: 2.1, r: 2.1, narrow: false, next: 0, still: 0, yaw: 0 };
@@ -72,7 +76,7 @@ export class Pals {
       const gear = new Gear(id, a.kind);
       this.group.add(gear.group);
       this.list.push({
-        id, a, gear, mode: 'land', side, vy: 0, air: false, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
+        id, a, gear, mode: 'land', side, vy: 0, air: false, base: 0, bx: 1e9, bz: 0, off: 0, lift: 0, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
         s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, soaked: false,
       });
@@ -93,7 +97,7 @@ export class Pals {
   // ------------------------------------------------------------------------------------------ ground
   /** Height of the ground a step further on, or null when it cannot go there. */
   private step(p: Pal, x: number, z: number, wet: boolean, firm = false): number | null {
-    const w = this.host.world, y = p.a.y;
+    const w = this.host.world, y = p.air ? p.base : p.a.y;
     let g = w.groundAt(x, z, y + 0.45);
     if (wet) { const float = w.waterAt(x, z, G.uTime.value, y + 0.6) - DRAFT[p.id]; if (float > g && Math.abs(float - y) < 1.2) g = float; }      // over deep water it floats
     if (g - y > 0.62 || y - g > (wet ? 1.3 : 0.55) || w.blocked(x, z, p.a.info.r * 0.6 * p.a.scale + 0.04, Math.max(g, y - 0.1))) return null;
@@ -134,11 +138,12 @@ export class Pals {
 
   /** Can it walk straight from where it is to this place? */
   private walkable(p: Pal, x: number, y: number, z: number, wet: boolean): boolean {
-    const a = p.a, d = Math.hypot(x - a.x, z - a.z), n = Math.ceil(d / 0.35), y0 = a.y;
+    const a = p.a, d = Math.hypot(x - a.x, z - a.z), n = Math.ceil(d / 0.35), y0 = a.y, air = p.air;
+    if (air) { a.y = p.base; p.air = false; }
     let ok = true;
     for (let i = 1; i <= n && ok; i++) { const g = this.step(p, a.x + (x - a.x) * i / n, a.z + (z - a.z) * i / n, wet); if (g === null) ok = false; else a.y = g; }
     ok &&= Math.abs(a.y - y) < 0.9 && (wet || !this.brink(p.id, x, z, a.y));
-    a.y = y0;
+    a.y = y0; p.air = air;
     return ok;
   }
 
@@ -159,6 +164,8 @@ export class Pals {
       if (Math.abs(g - at.y) > 0.3 || this.host.world.blocked(x, z, 0.15, g)) break;
       at.set(x, g, z);
     }
+    // where the player leapt the way runs on along the ground
+    else if (s === 'air') { const g = this.host.world.groundAt(at.x, at.z, at.y + 0.45); if (at.y - g < 1.6) at.y = g; }
     this.crumbs.push({ n: this.count++, x: at.x, y: at.y, z: at.z, deck, at: deck ? at.clone().applyMatrix4(deck.inverse) : null });
     if (this.crumbs.length > 130) this.crumbs.shift();
   }
@@ -192,6 +199,7 @@ export class Pals {
     const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want, carrier = this.host.carrier();
     for (const k of Object.keys(w) as (keyof typeof w)[]) w[k] = 0;
     m.look = null; m.v = 0; m.w = 0;
+    this.hint = null;
     if (p.deck) this.carry(p);
 
     const flying = pl.state === 'fly' || pl.gliding;
@@ -330,7 +338,13 @@ export class Pals {
     a.v += clamp(speed - a.v, -11 * dt, 7.5 * dt); if (a.v < 0.01) a.v = 0;
     if (a.v > 0) {
       const l = Math.min(a.v * dt, trail ? dist : 9), sx = trail ? tx / (dist || 1) : Math.sin(a.yaw), sz = trail ? tz / (dist || 1) : Math.cos(a.yaw), nx = a.x + sx * l, nz = a.z + sz * l;
-      if (trail) { a.x = nx; a.z = nz; this.feet(p, nx, nz, dt, a.y + (gy - a.y) * Math.min(1, l / Math.max(dist, 0.05))); }
+      if (trail) {
+        const from = p.air ? p.base : a.y, hint = from + (gy - from) * Math.min(1, l / Math.max(dist, 0.05)), up = world.groundAt(nx, nz, Math.max(from, hint) + 0.45) - a.y;
+        if (up > 0.4 && up < 2.6 && up > l * 2.5) {
+          // too high to run onto: jumps first and goes on once it is up there
+          if (!p.air) { p.air = true; p.vy = Math.sqrt(2 * GRAVITY * (up + 0.15)); }
+        } else { a.x = nx; a.z = nz; this.hint = hint; }
+      }
       else {
         const g = this.step(p, nx, nz, wet);
         if (g !== null) { a.x = nx; a.z = nz; a.stuck = Math.max(0, a.stuck - dt * 2); }
@@ -347,7 +361,6 @@ export class Pals {
     if (dp < room && Math.abs(dy) < 1 && !p.air && !pl.towed) { const k = (room - dp) * Math.min(1, dt * 8) / (dp || 0.01), nx = a.x - dx * k, nz = a.z - dz * k; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
     const o = this.list[p === this.list[0] ? 1 : 0].a, ex = a.x - o.x, ez = a.z - o.z, e = Math.hypot(ex, ez) || 0.01;
     if (o.following && e < 0.5 && Math.abs(o.y - a.y) < 0.6) { const nx = a.x + ex / e * (0.5 - e) * dt * 4, nz = a.z + ez / e * (0.5 - e) * dt * 4; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
-    void world;
     m.v = water ? 0 : a.v / a.scale;
   }
 
@@ -428,20 +441,39 @@ export class Pals {
     return true;
   }
 
-  /** Feet on the ground, or falling onto it. On the player's trail `hint` is the height the footsteps had here. */
+  /**
+   * Feet on the ground, or falling onto it. On the player's trail `hint` is the height the footsteps had here. On a slope
+   * they keep to the ground however fast it runs; only a step is smoothed, and always from above, so they never sink in.
+   */
   private feet(p: Pal, x: number, z: number, dt: number, hint: number | null): void {
-    const a = p.a;
-    let g = this.host.world.groundAt(x, z, Math.max(a.y, hint ?? -1e9) + 0.45);
+    const a = p.a, w = this.host.world, was = p.base + p.off;
+    let mx = x - p.bx, mz = z - p.bz, l = Math.hypot(mx, mz);
+    if (l > 1.5 || (!p.air && Math.abs(a.y - was) > 0.12)) { p.base = a.y; p.off = l = mx = mz = 0; }      // somebody has put it down here
+    let g = w.groundAt(x, z, Math.max(p.base, hint ?? -1e9) + 0.45);
     if (hint !== null && Math.abs(g - hint) > 0.9) g = hint;
-    if (!p.air && g > a.y + 0.3) { p.air = true; p.vy = Math.sqrt(2 * GRAVITY * (g - a.y + 0.14)); }
-    else if (!p.air && g < a.y - 0.32) { p.air = true; p.vy = 0.6; }
-    if (p.air) {
-      p.vy -= GRAVITY * dt; a.y += p.vy * dt;
-      if (p.vy <= 0 && a.y <= g) {
-        if (g - a.y > 0.3) p.vy = Math.sqrt(2 * GRAVITY * (g - a.y + 0.14));      // not high enough: once more
-        else { a.y = g; p.air = false; p.vy = 0; }
+    const rise = g - p.base;
+    p.base = g; p.bx = x; p.bz = z;
+    if (!p.air) {
+      if (Math.abs(rise) > l * 1.7 + 0.025) p.off = Math.max(0, p.off - rise);
+      p.off *= Math.exp(-dt * 13);
+      // a step up ahead: the body rises before the feet are there, or leaps when it is a high one
+      if (l > 0.005) {
+        const v = l / Math.max(dt, 1e-3), far = 0.14 + v * 0.05, at = (d: number) => w.groundAt(x + mx / l * d, z + mz / l * d, g + 0.45) - g, h = at(far);
+        if (h > 0.04 && h < 0.7) {
+          const m = at(far / 2) / h;
+          if (m < 0.25 || m > 0.75) {
+            if (h > 0.24 && v > 1.2) { p.air = true; p.vy = Math.max(Math.sqrt(2 * GRAVITY * (h + 0.08)), Math.min(5.5, h * v / far + GRAVITY * far / v / 2)); }
+            else p.off += Math.max(0, h - p.off) * ease(dt, 6 + v * 3);
+          }
+        }
       }
-    } else a.y += (g - a.y) * ease(dt, 16);
+      if (p.off > 0.34) { p.air = true; p.vy = 0.4; }
+      a.y = g + p.off;
+    } else {
+      p.vy -= GRAVITY * dt; a.y += p.vy * dt;
+      if (a.y <= g) { a.y = g; p.air = false; p.vy = 0; }
+      p.off = a.y - g;
+    }
   }
 
   /** Height, water and slope under it, and with that where the body goes. */
@@ -452,7 +484,7 @@ export class Pals {
       p.mode = 'swim'; p.soaked = p.id === 'dog'; p.air = false; p.vy = 0; p.down = level; a.v *= 0.5;
       this.host.sound('splash_small', a.x, level, a.z, 0.35);
     } else if (p.mode === 'swim' && deep < draft * 0.85) { p.mode = 'land'; a.y = Math.max(under, level - draft); }
-    let pitch = 0, roll = 0;
+    let pitch = 0, roll = 0, lift = 0;
     if (p.mode === 'swim') {
       p.down += (level - p.down) * ease(dt, 9);
       if (p.id === 'dog') { m.want.swim = 1; m.want.sit = m.want.lie = m.want.sleep = 0; a.y = p.down - draft; pitch = -0.2; roll = 0.04 * Math.sin(t * 2.1); }
@@ -464,18 +496,19 @@ export class Pals {
       }
       m.slope.pitch = pitch;
     } else {
-      if (!(a.v > 0 && p.crumb >= 0 && !p.clear)) this.feet(p, a.x, a.z, dt, null);
+      this.feet(p, a.x, a.z, dt, this.hint);
       if (p.air) m.want.fly = clamp(Math.abs(p.vy) * 0.3, 0.35, 0.8);
       else {
-        const half = a.info.r * a.scale, s = Math.sin(a.yaw) * half, c = Math.cos(a.yaw) * half, at = (x: number, z: number) => { const h = w.groundAt(x, z, a.y + 0.35); return Math.abs(h - a.y) > 0.36 ? a.y : h; };
-        pitch = clamp(-Math.atan2(at(a.x + s, a.z + c) - at(a.x - s, a.z - c), 2 * half), -0.65, 0.65); roll = clamp(Math.atan2(at(a.x + c * 0.6, a.z - s * 0.6) - at(a.x - c * 0.6, a.z + s * 0.6), 1.2 * half), -0.4, 0.4) * 0.8;
+        const half = a.info.r * a.scale, s = Math.sin(a.yaw) * half, c = Math.cos(a.yaw) * half, at = (x: number, z: number) => { const h = w.groundAt(x, z, a.y + 0.35); return Math.abs(h - p.base) > 0.5 ? p.base : h; }, fore = at(a.x + s, a.z + c), hind = at(a.x - s, a.z - c), tip = Math.sin(a.pitch) * half;
+        pitch = clamp(-Math.atan2(fore - hind, 2 * half), -0.85, 0.85);
+        lift = clamp(Math.max(fore - (a.y - tip), hind - (a.y + tip)), 0, 0.16); roll = clamp(Math.atan2(at(a.x + c * 0.6, a.z - s * 0.6) - at(a.x - c * 0.6, a.z + s * 0.6), 1.2 * half), -0.4, 0.4) * 0.8;
       }
       m.slope.pitch = 0;
     }
-    const k = ease(dt, p.mode === 'swim' ? 5 : 8); a.pitch += (pitch - a.pitch) * k; a.roll += (roll - a.roll) * k;
+    const k = ease(dt, p.mode === 'swim' ? 5 : 8 + a.v * 1.5); p.lift += (lift - p.lift) * ease(dt, 18); a.pitch += (pitch - a.pitch) * k; a.roll += (roll - a.roll) * k;
     m.pose.turn.setFromEuler(E.set(a.pitch, a.yaw, a.roll, 'YXZ'));
     if (p.mode === 'swim' && p.id === 'cat') m.pose.place.set(a.x, a.y, a.z).add(V.set(0, RING_FLOOR, CAT_IN_RING * a.scale).applyQuaternion(m.pose.turn));
-    else m.pose.place.set(a.x, a.y, a.z);
+    else m.pose.place.set(a.x, a.y + (p.mode === 'land' ? p.lift : 0), a.z);
   }
 
   // ------------------------------------------------------------------------------------------ coming back
@@ -495,7 +528,7 @@ export class Pals {
   /** Puts it down out of sight behind the player, on ground from which it can run up. */
   private appear(p: Pal, view: THREE.Frustum): boolean {
     const { player: pl, world } = this.host, a = p.a, c = pl.pos, wet = pl.state === 'swim', put = (x: number, y: number, z: number, crumb: number) => {
-      const near = Math.hypot(c.x - x, c.z - z);
+      const near = Math.hypot(c.x - x, c.z - z); this.hint = null;
       a.x = x; a.y = y; a.z = z; a.yaw = near > 0.2 ? Math.atan2(c.x - x, c.z - z) : pl.yaw; a.v = near > 3 ? a.info.run * 0.7 : 0; a.pitch = a.roll = 0; a.placed = true;
       p.mode = 'land'; p.crumb = crumb; p.clear = false; p.look = crumb >= 0 ? this.time + 0.3 : 0; p.lost = p.slow = 0; p.best = near; p.air = false; p.vy = 0; p.deck = null; p.idle = 0; a.stuck = 0;
       if (p.fresh) { p.fresh = false; a.v = 0; }
