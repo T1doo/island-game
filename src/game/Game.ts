@@ -65,6 +65,8 @@ import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
 import { ForestWays } from '../world/ForestWays';
+import { applyTeaHill, refineTeaHill } from '../world/teaGround';
+import { TeaHill } from '../world/TeaHill';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
 import { Isles } from '../world/isles/Isles';
@@ -163,6 +165,7 @@ export class Game {
   readonly vegetation: Vegetation;
   readonly route: Route;
   private ways: ForestWays;
+  readonly tea: TeaHill;
   readonly sites: Sites;
   readonly dressing: Dressing;
   private readonly shadowCull: ShadowCull;
@@ -322,6 +325,8 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
+    applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
+    refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -357,6 +362,7 @@ export class Game {
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
+    this.tea = new TeaHill(this.world, this.route, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -400,6 +406,7 @@ export class Game {
     harbor.build(this.dressing);
     this.railway.build(assets, this.dressing);
     wind.build(this.dressing);
+    this.tea.build(assets, this.dressing);
     this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
@@ -665,6 +672,7 @@ export class Game {
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
+        tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -677,9 +685,10 @@ export class Game {
         count: (what) => this.play.store.add(what), eat: (f) => { this.snacks.eatFish(f); },
       });
       this.interact.overlays.push((offer, hint) => this.roast.overlay(offer, hint));
-      this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : '放生'), code: 'KeyR', show: () => this.roast.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
+      this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : this.play.tea.canTake ? '起锅' : '放生'), code: 'KeyR', show: () => this.roast.canTake || this.play.tea.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
       this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
+      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); });
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
@@ -1389,6 +1398,7 @@ export class Game {
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
+    if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.baths.update(dt, this.player.frozen ? null : hands);
@@ -1416,6 +1426,7 @@ export class Game {
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
+    if (this.first.on && (this.player.gaze || this.player.touch.looking)) this.faceTo = null;      // the eyes are on something already
     if (this.faceTo !== null) {
       const turn = Math.atan2(Math.sin(this.faceTo - this.rig.yaw), Math.cos(this.faceTo - this.rig.yaw));
       this.rig.yaw += turn * (1 - Math.exp(-dt * 5));

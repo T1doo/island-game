@@ -71,7 +71,7 @@ export function applyRailway(assets: GameAssets): void {
   const at = (s: number, off: number): [number, number] => { const p = beside(s, off); return [p[0], p[2]]; };
   for (const p of STOPS) {
     const s = (p.from + p.to) / 2 + GATES[p.id][0], foot = p.side * p.out;
-    if (p.id === 'tea') layWay(assets, 'stationTea', [at(s, foot - 0.02), at(s, foot - 0.6), at(s, foot - 1.4), at(s, foot - 2.6)], railAt(s).y + PLATFORM - 0.01, null, 0.94);
-    else layWay(assets, p.id === 'surf' ? 'stationSurf' : 'stationHamlet', p.id === 'surf' ? [at(s, foot - 0.7), at(s, foot - 3), [493.4, 67.6]] : [at(s, foot + 0.7), at(s, foot + 3), [239.6, 269.2]], null, null, 0.9);
+    if (p.id === 'tea') continue;      // the way of the tea hill comes up to the gate itself (teaGround.ts)
+    layWay(assets, p.id === 'surf' ? 'stationSurf' : 'stationHamlet', p.id === 'surf' ? [at(s, foot - 0.7), at(s, foot - 3), [493.4, 67.6]] : [at(s, foot + 0.7), at(s, foot + 3), [239.6, 269.2]], null, null, 0.9);
   }
 }

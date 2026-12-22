@@ -75,7 +75,7 @@ export const lakeLanding = (): Landing | null => landing;
 export const forestWays = (): readonly Way[] => ways;
 
 /** A smooth line through the points, one point every metre. */
-function fine(p: P2[]): P2[] {
+export function fine(p: P2[]): P2[] {
   const dense: P2[] = [];
   for (let i = 0; i + 1 < p.length; i++) {
     const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
@@ -203,7 +203,7 @@ export function layWay(assets: GameAssets, id: string, pts: [number, number][], 
 /** One even grade over the ground between two stations; the ends keep the heights they are given. From
  * station `sand` on it is boards that lie on the beach. `edge`: half the width of the place it leaves, over which it stays
  * level; `deep`: so many metres from its beginning it may be cut deeper into the ground. */
-function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean, sand = Infinity, edge = 0, deep = 0): void {
+export function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean, sand = Infinity, edge = 0, deep = 0): void {
   const n = b - a + 1, dist = (i: number) => S[a + i].dist, high: number[] = [];
   const cut = (i: number) => (dist(i) < deep ? 1.1 : CUT), flat = edge > 1.5 ? edge + 0.35 : 0;
   let t: number[] = [];

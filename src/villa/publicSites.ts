@@ -55,6 +55,13 @@ export const PUBLIC_SITES: VillaSite[] = [
     pits: [], clear: [[-8, -8, 8, 20]], lamp: 0.8,
   },
   {
+    // 云岫茶舍: the tea house on top of the tea hill, looking over its terraces to the sea; roasting room in the west wing, a small pavilion among the rows
+    id: 'teahill', name: '云岫茶舍', x: 384, z: 118, rot: 0, pad: 19.9, floor: 0.5,
+    flat: [-13.4, -7.4, 9.6, 13], blend: 4,
+    bare: [[-12.6, -6.4, 8.2, 6.2], [-7.2, 6, 7.2, 13], [-13.4, 3.6, -8, 6.6], [29.6, -2, 35.2, 4]],
+    pits: [], clear: [[-14, -10, 10, -7], [-14, 2, -6, 12]], lamp: 0.75, daylight: 0.23,
+  },
+  {
     // 云汤山居: a hot spring above the north cliff. House of two storeys, an open pool between boulders under the rock and a
     // covered bath on posts over the slope; one comes in from the summit trail through a gate in a bamboo fence
     id: 'spring', name: '云汤山居', x: -42.3, z: -312.3, rot: 2, pad: 84.34, floor: 0.61,

@@ -41,6 +41,8 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'raftDock', at: [170, 87], arms: [{ to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'riverBridge', name: '溪谷廊桥' }] },
   { id: 'bridge', at: [88, 21], arms: [{ to: 'raftDock', name: '听竹渡' }, 'treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, { to: 'stationSurf', name: '小火车站' }, 'hotSpring', 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'teaTurn', at: [390, 45], arms: ['teaHouse', { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
+  { id: 'teaGate', at: [379, 132], arms: [{ text: '茶山梯田', sub: '采茶', towards: [386, 142], tint: GREEN }, { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse'] },
   { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', 'hotel', { to: 'fork', name: '三岔口' }] },
   { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, { to: 'surf', name: '长浪滩' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
