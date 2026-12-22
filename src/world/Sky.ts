@@ -20,6 +20,9 @@ const KEYS: Key[] = [
   { s: 1.0, zenith: 0x1668d6, horizon: 0xa8d8f6, glow: 0xffffff, sun: 0xfffaf0, sunI: 3.0, ambSky: 0xb8d9ff, ambGround: 0x9aa070, ambI: 2.2, cloud: 0xffffff, cloudShade: 0xb0bfd6, fog: 0xb9e0f5, fogD: 0.00038, stars: 0 },
 ];
 
+/** How much brighter the light of the sky falls on the land at dusk and dawn, on top of the palette. */
+const TWILIGHT = 1.6;
+
 const cA = new THREE.Color(), cB = new THREE.Color();
 function lerpHex(out: THREE.Color, a: number, b: number, t: number): THREE.Color {
   cA.setHex(a); cB.setHex(b);
@@ -189,6 +192,9 @@ export class Sky {
     lerpHex(this.hemi.groundColor, k0.ambGround, k1.ambGround, t);
     this.hemi.intensity = THREE.MathUtils.lerp(k0.ambI, k1.ambI, t);
     G.uAmbient.value.copy(this.hemi.color).convertSRGBToLinear().multiplyScalar(this.hemi.intensity);
+    // Between sunset and moonlight neither the sun nor the moon reaches the ground. The glowing sky still does: without
+    // this the land was darker at half past six than at midnight. It comes after uAmbient, so sea and sky keep their look.
+    this.hemi.intensity *= 1 + TWILIGHT * THREE.MathUtils.smoothstep(s, -0.5, -0.1) * (1 - THREE.MathUtils.smoothstep(s, -0.04, 0.24));
 
     if (G.uUnderwater.value > 0.5) {
       // the colour of the water itself; how dark it gets further down is the colour grade's business (render/Post.ts).
