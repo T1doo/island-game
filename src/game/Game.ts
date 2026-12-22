@@ -32,6 +32,7 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { guard, guardAll, trouble } from '../core/guard';
 import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
@@ -98,6 +99,7 @@ import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
+import { Mushrooms } from '../world/Mushrooms';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Lantern } from './items/Lantern';
@@ -179,6 +181,7 @@ export class Game {
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
+  readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
   /** the ball, the goalkeeper and the games in the football hall on the beach */
@@ -342,7 +345,9 @@ export class Game {
     harbor.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
+    this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
+    this.scene.add(this.mushrooms.group);
+    this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -589,7 +594,7 @@ export class Game {
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, persist: !params.has('fresh'),
-        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -824,6 +829,11 @@ export class Game {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+
+    // an error in one of these must not stop the others
+    guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
+    for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
+    guard('player.touch', this.player.touch);
   }
 
   /** The player's camera (O): what it needs from the rest of the game. */
@@ -1164,6 +1174,13 @@ export class Game {
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
+    try { this.advance(dt); } catch (e) { trouble('frame', e); this.input.endFrame(); }
+    try { this.draw(dt); } catch (e) { trouble('picture', e); }
+    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
+  }
+
+  /** Everything that happens in a frame. */
+  private advance(dt: number): void {
     this.time += dt;
     this.frame++;
     const input = this.input;
@@ -1320,6 +1337,7 @@ export class Game {
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
+    this.mushrooms.update(dt, this.sky.time, this.player.pos, 0.55 + 0.45 * this.detail, this.play.caps.boost);
     this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
@@ -1348,6 +1366,10 @@ export class Game {
       air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });
     input.endFrame();
+  }
+
+  private draw(dt: number): void {
+    const p = this.player.pos, air = this.weather.air, shut = this.cave.depth;
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame
     // on the lower quality levels the shadow map is redrawn every other frame
     const sm = this.renderer.shadowMap;
@@ -1362,8 +1384,6 @@ export class Game {
       try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
-
-    if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen && !this.photo.isOpen) this.adapt(); else this.perf.since = 0;
   }
 
   /**

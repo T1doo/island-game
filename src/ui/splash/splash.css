@@ -48,8 +48,7 @@
 
 .splash-act { position: absolute; left: 0; right: 0; top: calc(var(--h) * 0.665); height: clamp(48px, calc(var(--h) * 0.075), 76px); display: grid; place-items: center; }
 .splash-act > * { grid-area: 1 / 1; }
-.splash-load { width: min(360px, 60vw); transition: opacity 0.5s; }
-.splash-load, .splash-lines { pointer-events: none; }      /* faded out, the loading line still lies over the start button */
+.splash-load { width: min(360px, 60vw); transition: opacity 0.5s; pointer-events: none; } /* it lies over the start button once it has faded */
 #load-label { font-size: clamp(14px, calc(var(--h) * 0.0205), 20px); letter-spacing: 0.06em; text-shadow: 0 1px 8px rgba(56, 12, 40, 0.8); font-variant-numeric: tabular-nums; }
 .load-track { margin-top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 243, 220, 0.28); overflow: hidden; }
 #load-bar { height: 100%; border-radius: 4px; background: var(--light); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.5s ease; }
@@ -62,7 +61,8 @@
   opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity 0.6s ease 0.25s, transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) 0.25s, filter 0.2s;
 }
 #splash.ready #start-btn { opacity: 1; visibility: visible; transform: none; }
-#splash.ready:not(.failed) .splash-load { opacity: 0; }
+/* (it lies over the middle of the button: without this a tap there would hit the faded line of text) */
+#splash.ready:not(.failed) .splash-load { opacity: 0; pointer-events: none; }
 #splash.ready #start-btn:hover { filter: brightness(1.05) saturate(1.1); transform: translateY(-2px); transition-delay: 0s; }
 #splash.ready #start-btn:active { transform: translateY(1px); transition: transform 0.08s; }
 #start-btn:focus-visible { outline: 2px solid var(--light); outline-offset: 5px; }

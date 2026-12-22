@@ -216,6 +216,9 @@ export class Player {
     this.poseLock = false; this.state = 'ground'; this.vel.set(0, 0, 0);
   }
 
+  /** Asked on every landing, with the speed of it: how fast what lies underfoot throws the player up again (0: it does not). */
+  springy: ((speed: number) => number) | null = null;
+
   /** Leave a locked pose into the air with a velocity (jumping off a swing, out of the balloon's basket). */
   launch(vx: number, vy: number, vz: number): void {
     this.poseLock = false; this.state = 'air'; this.airTime = 0.2; this.noGrab = 0.4; this.tree = null;
@@ -810,8 +813,10 @@ export class Player {
         this.airTime += dt;
         if (p.y <= ground && this.vel.y <= 0) {
           const hard = this.vel.y < -11.5 && !this.gliding;          // from about three metres up: out of it over the shoulder, if there is somewhere to go
-          p.y = ground; this.vel.y = 0; this.state = 'ground';
-          if (hard && moving && !steep && water - p.y < 0.4) { const yaw = Math.atan2(this.move.x, this.move.z); this.startDash('roll', ROLL.length, yaw, ROLL.speed); }
+          const up = this.gliding ? 0 : this.springy?.(-this.vel.y) ?? 0;
+          p.y = ground; this.vel.y = up;
+          if (up > 0) this.airTime = 0; else this.state = 'ground';
+          if (!up && hard && moving && !steep && water - p.y < 0.4) { const yaw = Math.atan2(this.move.x, this.move.z); this.startDash('roll', ROLL.length, yaw, ROLL.speed); }
         }
       }
 
