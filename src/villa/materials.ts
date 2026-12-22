@@ -163,6 +163,9 @@ export class MaterialLibrary {
           #ifdef USE_INSTANCING
             vwp = instanceMatrix * vwp;
           #endif
+          #ifdef USE_BATCHING
+            vwp = batchingMatrix * vwp;
+          #endif
           vVillaPos = ( uVillaInv * modelMatrix * vwp ).xyz;
         }`}`);
       sh.fragmentShader = sh.fragmentShader

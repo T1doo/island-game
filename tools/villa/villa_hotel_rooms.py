@@ -314,7 +314,7 @@ def gallery(R):
 def games(R):
     P = R.P
     y = F2
-    P('pool_table', 1.0, y, 2.7)
+    P('billiard_table', 1.0, y, 2.7)
     P('pendant_linear', 1.0, C2, 2.7)
     P('rug_big', 1.0, y + 0.002, 2.7)
     P('sofa3_grey', 5.4, y, 4.9, -90)

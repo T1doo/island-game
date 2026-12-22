@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+
+/**
+ * The light of the lamp posts, lanterns and stalls. There are hundreds of them, so they are no real lights: a light that
+ * appears costs a recompile of every shader, and each one costs time on every pixel. Instead the island is divided into
+ * squares, each of which knows the few lamps that reach it, and the shaders of the ground, the plants and everything
+ * built ask for the light of just those. Away from lamps that is one look into a small table, by day not even that.
+ */
+export interface LampSource { x: number; y: number; z: number; /** how far its light reaches, straight through the air */ reach: number; color: [number, number, number] }
+
+/** Squares of 8 m over the 1600 m of the island and its water; the lamps of a square, strongest first. */
+const CELL = 8, CELLS = 200, HALF = CELL * CELLS / 2, PER = 4, ROW = 256;
+
+const table = (w: number, h: number, data = new Float32Array(w * h * 4)): THREE.DataTexture => {
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+};
+
+const LAMPS = {
+  uLampLevel: { value: 0 },
+  uLampCells: { value: table(1, 1) },
+  uLampData: { value: table(1, 1) },
+};
+
+/** 0 by day, 1 at night. */
+export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level; }
+
+/** Hand over all the lamps there are. Once, before the first picture. */
+export function setLamps(lamps: LampSource[]): void {
+  const cells = new Float32Array(CELLS * CELLS * 4), power = new Float32Array(CELLS * CELLS * 4), data = new Float32Array(ROW * 2 * Math.max(1, Math.ceil(lamps.length / ROW)) * 4);
+  lamps.forEach((l, n) => {
+    const row = Math.floor(n / ROW) * 2, a = (row * ROW + n % ROW) * 4, b = a + ROW * 4;
+    data.set([l.x, l.y, l.z, l.reach], a); data.set([...l.color, 0], b);
+    const at = (v: number) => Math.floor((v + HALF) / CELL);
+    for (let j = Math.max(0, at(l.z - l.reach)); j <= Math.min(CELLS - 1, at(l.z + l.reach)); j++) for (let i = Math.max(0, at(l.x - l.reach)); i <= Math.min(CELLS - 1, at(l.x + l.reach)); i++) {
+      // the nearest point of the square decides how much this lamp matters there
+      const x0 = i * CELL - HALF, z0 = j * CELL - HALF, dx = Math.max(x0 - l.x, 0, l.x - x0 - CELL), dz = Math.max(z0 - l.z, 0, l.z - z0 - CELL), d = Math.hypot(dx, dz);
+      if (d >= l.reach) continue;
+      let p = (1 - d / l.reach) * Math.max(...l.color), id = n + 1;
+      const k = (j * CELLS + i) * 4;
+      for (let s = 0; s < PER; s++) if (p > power[k + s]) { const q = power[k + s], o = cells[k + s]; power[k + s] = p; cells[k + s] = id; p = q; id = o; }
+    }
+  });
+  LAMPS.uLampCells.value = table(CELLS, CELLS, cells);
+  LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
+}
+
+const PARS = /* glsl */ `
+uniform float uLampLevel;
+uniform highp sampler2D uLampCells;
+uniform highp sampler2D uLampData;
+vec3 lampLight(vec3 p, vec3 n) {
+  vec3 sum = vec3(0.0);
+  ivec2 c = ivec2(floor((p.xz + ${HALF.toFixed(1)}) / ${CELL.toFixed(1)}));
+  if (c.x < 0 || c.y < 0 || c.x >= textureSize(uLampCells, 0).x || c.y >= textureSize(uLampCells, 0).y) return sum;
+  vec4 ids = texelFetch(uLampCells, c, 0);
+  for (int k = 0; k < ${PER}; k++) {
+    int id = int(ids[k] + 0.5) - 1;
+    if (id < 0) break;
+    ivec2 at = ivec2(id % ${ROW}, (id / ${ROW}) * 2);
+    vec4 l = texelFetch(uLampData, at, 0);
+    vec3 to = l.xyz - p;
+    float d = length(to), w = 1.0 - (d * d) / (l.w * l.w);
+    if (w <= 0.0) continue;
+    // soft: light also comes round a little from the sides, as it does from a frosted lantern
+    float facing = clamp((dot(n, to) / max(d, 0.001) + 0.3) / 1.3, 0.0, 1.0);
+    sum += texelFetch(uLampData, at + ivec2(0, 1), 0).rgb * (w * w * facing * 40.0 / (10.0 + d * d));
+  }
+  return sum;
+}
+`;
+const ADD = /* glsl */ `#include <lights_fragment_end>
+if (uLampLevel > 0.0) {
+  // where this is in the world, from where it is in front of the camera
+  vec3 lampAt = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+  reflectedLight.directDiffuse += diffuseColor.rgb * uLampLevel * lampLight(lampAt, transpose(mat3(viewMatrix)) * normal);
+}`;
+
+type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'fragmentShader'>;
+
+/** For a material with its own `onBeforeCompile` (built on a lit one of three.js): lets the lamps shine on it. Call it last. */
+export function lampLit(shader: Shader): void {
+  if (shader.uniforms.uLampLevel) return;
+  Object.assign(shader.uniforms, LAMPS);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_end>', ADD);
+}
+
+/** The same for a finished material that may or may not have one: characters, animals, things made elsewhere. */
+export function takeLampLight(mat: THREE.Material): void {
+  const m = mat as THREE.MeshStandardMaterial;
+  if (!(m.isMeshStandardMaterial || (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial)) return;
+  // a copy of a material takes over userData, but not onBeforeCompile
+  if (mat.userData.lampLit && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+  mat.userData.lampLit = true;
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey.call(mat);
+  mat.onBeforeCompile = (shader, renderer) => { before.call(mat, shader, renderer); lampLit(shader); };
+  mat.customProgramCacheKey = () => `${key}-lamps`;
+}

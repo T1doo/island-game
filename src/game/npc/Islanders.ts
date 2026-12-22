@@ -8,16 +8,20 @@ import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
+import { COMMON, ORDERS, SERVED } from './common';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
 import { PEOPLE } from './people';
+import { REACTIONS } from './react';
 import type { Spots } from './Spots';
 import { Voices } from './Voices';
 
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
+  /** ring the bell somebody stands at (see Instruments.ringBy) */
+  ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
   mobile: boolean; hour: () => number; camYaw: () => number;
   /** lamp light (colour times strength) at a place in a building */
   lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
@@ -31,7 +35,7 @@ interface Speech { text: string; left: number }
 const CHORDS = [[392.0, 261.63, 329.63, 523.25], [440.0, 261.63, 329.63, 440.0], [440.0, 261.63, 349.23, 440.0], [392.0, 293.66, 392.0, 493.88]];
 /** which of the eighths of a bar are struck, and which way: down, down-up, up-down-up */
 const STRUM = [1, 0, 1, -1, 0, -1, 1, -1], EIGHTH = 0.288;
-const V = new THREE.Vector3(), H = new THREE.Vector3(), M = new THREE.Matrix4();
+const V = new THREE.Vector3(), H = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4();
 const strip = (line: string) => line.replace(/\[[^\]]\]/g, '').split('|')[0];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -58,7 +62,7 @@ export class Islanders {
   private frame: NpcFrame;
   private time = 0;
   private hush = 6;
-  private chat: { what: Exchange; people: Npc[]; at: number; left: number } | null = null;
+  private chat: { what: Exchange; people: Npc[]; at: number; left: number; /** how long the next words may still be waited for */ patience: number } | null = null;
   /** when each exchange was last heard: the one that has rested longest comes next */
   private chatted = new Map<Exchange, number>();
   private beats = new Map<Npc, { t: number; n: number }>();
@@ -68,13 +72,14 @@ export class Islanders {
     const { world, models } = host;
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
-    this.voices = new Voices(host.audio);
+    this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
     this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
     this.order = [...this.all];
     for (const n of this.all) {
       this.group.add(n.character.root);
       n.seatTaken = (x, z) => host.player.state === 'pose' && Math.hypot(host.player.pos.x - x, host.player.pos.z - z) < 0.75;
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
+      n.onStep = (clip) => { if (clip === 'bellPullR') host.ring(n.pos, n.character, () => n.at('bellPullR')); };
     }
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z));
     this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
@@ -106,13 +111,13 @@ export class Islanders {
 
   /** Something was ordered at a table: the kitchen or the bar calls it out, and the waiter comes over with the tray. Returns how many seconds that takes. */
   ordered(at: THREE.Vector3, building: string, dishes: { name: string; kind: 'food' | 'drink' }[]): number {
-    for (const [role, kind, lines] of [['cook', 'food', ['好嘞，%一份！', '%，马上下锅！']], ['bartender', 'drink', ['%，这就来。', '一杯%，稍等。']], ['baker', 'food', ['%，刚出炉的！', '%一份，马上装盘。']], ['barista', 'drink', ['一杯%，稍等。', '%，这就做！']]] as const) {
+    for (const [role, { kind, lines }] of Object.entries(ORDERS)) {
       const n = this.colleague(building, role), d = dishes.find((x) => x.kind === kind);
-      if (n && d && !n.talking) this.call(n, pick([...lines]).replace('%', d.name), 3);
+      if (n && d && !n.talking) this.call(n, pick(lines).replace('%', d.name), 3);
     }
     const w = this.colleague(building, 'waiter');
     if (!w || w.talking || Math.abs(w.pos.y - at.y) > 2) return 0;
-    return w.bring(at, () => { this.call(w, pick(building === 'cafe' ? ['您点的来啦，请慢用！', '久等了，小心烫！', '齐啦，趁热喝！'] : ['菜齐啦，请慢用！', '久等了，趁热吃！', '您的菜来了，小心烫！']), 3); this.met(w); });
+    return w.bring(at, () => { this.call(w, pick(SERVED[building] ?? SERVED.other), 3); this.met(w); });
   }
 
   /** The player's houses changed. */
@@ -149,10 +154,14 @@ export class Islanders {
   }
 
   say(n: Npc, text: string, seconds = 1.6 + text.length * 0.16): void { this.says.set(n, { text, left: seconds }); }
-  /** Say it aloud, too. */
-  call(n: Npc, text: string, seconds?: number, volume = 0.8): void { this.say(n, text, seconds); this.voices.say(n.def.id, text, this.mouth(n), volume); }
-  /** A line of the conversation with the player appears letter by letter. */
-  letter(n: Npc, line: string, i: number): void { this.voices.letter(n.def.id, line, i, n.headAt(V)); }
+  /** Say it aloud, too; the bubble stays for as long as that takes. */
+  call(n: Npc, text: string, seconds?: number, volume = 0.9): number {
+    const long = this.voices.say(n.def.id, text, this.mouth(n), volume);
+    this.say(n, text, long ? Math.max(long + 0.5, seconds ?? 0) : seconds);
+    return long;
+  }
+  /** A page of the conversation with the player. Returns how long it takes, 0 if it is only written. */
+  speak(n: Npc, line: string): number { return this.voices.say(n.def.id, line, this.mouth(n), 1, 0.45); }
   private mouth(n: Npc): () => THREE.Vector3 { return () => n.headAt(V); }
   hushAll(): void { this.says.clear(); this.endChat(); this.voices.hush(); }
 
@@ -172,6 +181,7 @@ export class Islanders {
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     for (const n of this.all) n.think(dt, f);
     this.bump(player);
+    this.react(player);
 
     // the nearest few in full, others simplified, nobody that is out of the picture
     this.order.sort((a, b) => a.distance - b.distance);
@@ -186,6 +196,7 @@ export class Islanders {
       }
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
+      if (n === this.five?.who) this.slap(n, player);
       if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
     }
     this.tendFire();
@@ -213,6 +224,70 @@ export class Islanders {
       V.set(n.pos.x + (dx / d) * r, player.pos.y, n.pos.z + (dz / d) * r);
       if (!this.host.world.blocked(V.x, V.z, 0.25, player.pos.y)) { player.pos.x = V.x; player.pos.z = V.z; }
     }
+  }
+
+  // ---------------------------------------------------------------- answering what the player does
+  private seen = 0;
+  /** what the player keeps doing and somebody joined in with */
+  private joined = '';
+  private five: { who: Npc; since: number; clapped: boolean } | null = null;
+
+  /** Whoever is near and has seen it answers a wave, claps for a somersault, dances along. */
+  private react(player: Player): void {
+    const going = player.posing ?? '', e = player.emote;
+    if (this.joined && going !== this.joined) { this.joined = ''; for (const n of this.all) n.enough(); }
+    if (this.five && this.time - this.five.since > 4) this.five = null;
+    let name = '';
+    if (e && e.at !== this.seen) { this.seen = e.at; name = e.name; }
+    else if (going === 'dance' && this.joined !== 'dance') name = 'dance';      // with its own key rather than from the wheel
+    if (!name || this.quiet) return;
+    if (name === 'e_highfive') { this.highFive(player); return; }
+    const what = REACTIONS[name];
+    if (!what) return;
+    if (what.along) this.joined = name;
+    const near = this.order.filter((n) => n.free && this.toPlayer(n) < what.near && this.notices(n, player)).sort((a, b) => this.toPlayer(a) - this.toPlayer(b)).slice(0, what.many);
+    if (near.some((n) => this.chat?.people.includes(n))) this.endChat();
+    near.forEach((n, i) => {
+      const clip = what.clips[i % what.clips.length], c = n.character;
+      if (clip === 'dance') for (let k = 0; k < 9 && c.danceName !== player.character.danceName; k++) c.nextDance();
+      n.respond(clip, what.along ? 90 : what.hold ?? 0, 0.35 + i * 0.3 + Math.random() * 0.35);
+      this.met(n);
+    });
+    // one of them has something to say, seated or not
+    const says = what.says && (near[0] ?? this.order.find((n) => n.about && !n.talking && !n.asleep && this.toPlayer(n) < what.near));
+    if (says && !this.chat) { this.call(says, strip(pick(COMMON[what.says!]))); this.hush = 4; }
+  }
+  /** In front of them, or too near to be missed. */
+  private notices(n: Npc, player: Player): boolean {
+    return this.toPlayer(n) < 3 || Math.cos(Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z) - n.yaw) > -0.2;
+  }
+
+  /** The nearest comes over and holds a hand up; whoever stands at a counter waves. */
+  private highFive(player: Player): void {
+    const n = this.order.filter((n) => n.free && this.toPlayer(n) < 3.4).sort((a, b) => this.toPlayer(a) - this.toPlayer(b))[0];
+    if (!n) return;
+    // face to face with the player, a little to the right hand's side: right palm meets right palm
+    const yaw = Math.atan2(n.pos.x - player.pos.x, n.pos.z - player.pos.z), far = 0.42 * (player.character.height + n.height) / 1.75, side = 0.24;
+    const at = new THREE.Vector3(player.pos.x + Math.sin(yaw) * far - Math.cos(yaw) * side, n.pos.y, player.pos.z + Math.cos(yaw) * far + Math.sin(yaw) * side);
+    this.met(n); if (this.chat?.people.includes(n)) this.endChat();
+    if (Math.abs(n.pos.y - player.pos.y) > 0.4 || !n.canMeet(at)) { n.respond('wave', 0, 0.3); return; }
+    n.respond('e_highfive', 1.35, 0.05, at);
+    this.five = { who: n, since: this.time, clapped: false };
+  }
+  /** Their palm follows the player's until the two have met. */
+  private slap(n: Npc, player: Player): void {
+    const t = n.offering, f = this.five!;
+    if (t === null || n.detail !== 2 || player.posing !== 'e_highfive') return;
+    const on = this.time - f.since, k = THREE.MathUtils.smoothstep(t, 0.15, 0.45) * (1 - THREE.MathUtils.smoothstep(on, 1.78, 2.0));
+    const me = player.character; me.hand('R', V, true); n.character.hand('R', H, true);
+    // the taller one comes down to the smaller; open palms wait a hand's breadth apart until the player's comes forward
+    const low = Math.min(V.y, H.y + 0.14), wait = 0.012 + 0.12 * (1 - THREE.MathUtils.smoothstep(on, 1.5, 1.66));
+    V.set((V.x + H.x) / 2, low, (V.z + H.z) / 2);
+    H.set(n.pos.x - player.pos.x, 0, n.pos.z - player.pos.z).normalize();
+    const gap = V.distanceTo(n.headAt(P));
+    me.reach('R', P.copy(V).addScaledVector(H, -wait / 2), { palm: true, weight: k });
+    n.character.reach('R', P.copy(V).addScaledVector(H, wait / 2), { palm: true, weight: k });
+    if (!f.clapped && on > 1.64 && gap < 1) { f.clapped = true; this.synth.clack(V.x, V.y, V.z, 0.7); this.call(n, strip(pick(COMMON.bravo))); }
   }
 
   // ---------------------------------------------------------------- greetings, mutterings, chatter
@@ -272,7 +347,8 @@ export class Islanders {
     }
     if (!best) return false;
     this.chatted.set(best.what, this.time);
-    this.chat = { ...best, at: -1, left: 0 };
+    this.chat = { ...best, at: -1, left: 0, patience: 2 };
+    for (const l of best.what.lines) this.voices.prepare(best.what.who[l.by], l.text);
     return true;
   }
 
@@ -281,13 +357,16 @@ export class Islanders {
     if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
     c.left -= dt;
     if (c.left > 0) return;
+    const to = c.what.lines[c.at + 1];
+    if (to && (c.patience -= dt) > 0 && !this.voices.atHand(c.what.who[to.by], to.text)) return;
     if (++c.at >= c.what.lines.length) { this.endChat(); return; }
     const { by, text: raw } = c.what.lines[c.at], n = c.people[by], text = strip(raw), mark = /^\[([^\]])\]/.exec(raw)?.[1];
     // who is meant: the one who spoke before, or whoever answers
     const other = c.people[c.what.lines[c.at - 1]?.by ?? c.what.lines[c.at + 1]?.by ?? (by ? 0 : 1)];
-    // long enough to be read twice at an easy pace
-    c.left = 1.5 + text.length * 0.19;
-    this.call(n, text, c.left + 0.1, 0.62);
+    // as long as it takes to say, with a breath before the answer; if it is only written, long enough to be read twice
+    const long = this.call(n, text, 1.6 + text.length * 0.19, 0.8);
+    c.left = long ? long + 0.35 : 1.5 + text.length * 0.19;
+    c.patience = 1;
     if (mark) n.gesticulate(mark);
     for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }

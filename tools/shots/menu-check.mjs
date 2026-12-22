@@ -85,13 +85,13 @@ const pals = () => ev(() => ['parrot', 'dog', 'cat'].map((id) => (id === 'parrot
 for (const [n, want] of [[2, 'true,true,false'], [0, 'false,true,false'], [2, 'false,true,true'], [0, 'true,true,true']]) { await click('.menu-body .pal .switch', n); check('companion switch ' + n, (await pals()) === want, await pals()); }
 await click('.bag-tile:not(.blank)', 2);
 check('picking a tile shows its card', await ev(() => document.querySelector('.bag-detail .bag-name').textContent.includes('滑翔伞')));
-await click('.bag-tile:not(.blank)', 6);
+await click('.bag-tile:not(.blank)', 7);
 const before = (await inv()).worn.length;
 await click('.bag-detail .menu-button'); let w = await inv();
 check('wear from the card', w.worn.includes('hatPirate'), w.worn.join(','));
-await click('.bag-tile:not(.blank)', 6); w = await inv();
+await click('.bag-tile:not(.blank)', 7); w = await inv();
 check('second tap takes it off', !w.worn.includes('hatPirate') && w.worn.length === before, w.worn.join(','));
-await click('.bag-tile:not(.blank)', 8); await click('.bag-tile:not(.blank)', 8); w = await inv();
+await click('.bag-tile:not(.blank)', 11); await click('.bag-tile:not(.blank)', 11); w = await inv();
 check('second tap puts one on', w.worn.includes('shades'), w.worn.join(','));
 check('the jetpack is there from the start, with no switch for it', (await inv()).jet === true && await ev(() => { window.__rows(); return !document.querySelector('.menu-body [data-row="飞行模式"]'); }));
 await ev(() => window.__rows()); await click('.menu-body [data-row="从头再来"] .menu-button');

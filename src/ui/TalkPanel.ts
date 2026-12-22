@@ -2,6 +2,9 @@ import './talk.css';
 
 export interface Chip { text: string; act: () => void; kind?: 'topic' | 'told' | 'do' | 'way' | 'back' }
 
+/** How long a character stands before the next one, in beats. */
+const rest = (c: string): number => ('。！？…'.includes(c) ? 5 : '，、；—'.includes(c) ? 2.6 : 1);
+
 /** Pages of a speech: written lines have `|` between them, and what is too long for the box is cut at a full stop. */
 function pagesOf(text: string, room: number): string[] {
   const out: string[] = [];
@@ -29,10 +32,8 @@ function pagesOf(text: string, room: number): string[] {
  */
 export class TalkPanel {
   isOpen = false;
-  /** a page starts with this gesture mark ('' for none) */
-  onPage: (mark: string) => void = () => {};
-  /** a character of this line has appeared */
-  onLetter: (line: string, i: number) => void = () => {};
+  /** a page starts with this gesture mark ('' for none); may return how many seconds it takes to say, and the words keep pace with that */
+  onPage: (mark: string, line: string) => number = () => 0;
   onSay: (text: string) => void = () => {};
   onLeave: () => void = () => {};
   private root = document.createElement('div');
@@ -130,14 +131,13 @@ export class TalkPanel {
     if (!this.isOpen) return;
     const line = this.line, raw = this.pages[this.page] ?? '';
     // a mark may still be on its way: wait until it can be told from the words
-    if (raw && this.started !== this.page && (this.settled || raw.length > 3)) { this.started = this.page; this.onPage(/^\[([^\]])\]/.exec(raw)?.[1] ?? ''); }
+    if (raw && this.started !== this.page && (this.settled || raw.length > 3)) { this.started = this.page; this.pace(this.onPage(/^\[([^\]])\]/.exec(raw)?.[1] ?? '', line), line); }
     if (this.started === this.page && this.shown < line.length) {
-      this.typed += dt * 26;
+      this.typed += dt * this.speed;
       const before = this.shown;
-      while (this.typed >= 1 && this.shown < line.length) { const c = line[this.shown++]; this.typed -= '。！？…'.includes(c) ? 5 : '，、；—'.includes(c) ? 2.6 : 1; }
+      while (this.typed >= 1 && this.shown < line.length) { const c = line[this.shown++]; this.typed -= rest(c); }
       if (this.shown !== before) {
         this.words.textContent = line.slice(0, this.shown);
-        this.onLetter(line, this.shown - 1);
       }
     }
     const read = this.settled && this.started === this.page && this.shown >= line.length, last = this.page >= this.pages.length - 1;
@@ -145,6 +145,13 @@ export class TalkPanel {
     this.ripe = read ? this.ripe + dt : 0;
     if (read && last && this.whole && !this.offered) { this.offered = true; this.root.classList.remove('busy'); this.showChips(); }
   }
+  /** The words come a little ahead of the voice, so that nobody has to wait for them. */
+  private pace(seconds: number, line: string): void {
+    let beats = 0;
+    for (const c of line) beats += rest(c);
+    this.speed = seconds > 0 ? Math.min(40, beats / (seconds * 0.9)) : 26;
+  }
+  private speed = 26;
   /** Are words appearing right now? */
   get speaking(): boolean { return this.isOpen && this.started === this.page && this.shown < this.line.length; }
 
