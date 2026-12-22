@@ -311,19 +311,19 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     const B = BELL, hands = (d: number, lag: number): [Grip, Grip] => {
       const y = B.knot + bellRise(d), z = B.ahead - d, up: V3 = [0, Math.cos(lag), Math.sin(lag)];
       const at = (r: number): V3 => [B.side * U, (y - r * up[1]) * U, (z - r * up[2]) * U];
-      return [{ at: at(B.upper), stick: up, knuckles: [-0.35, 0, 1], bend: [0.75, -0.6, -0.3], curl: 0.88 }, { at: at(B.lower), stick: up, knuckles: [0.45, 0, 1], bend: [-0.55, -0.8, -0.1], curl: 0.88 }];
+      return [{ at: at(B.upper), stick: up, knuckles: [-0.35, 0, 1], bend: [0.75, -0.6, -0.3], curl: 0.88 }, { at: at(B.lower), stick: up, knuckles: [0.45, 0, 1], bend: [-0.75, -0.55, 0.55], curl: 0.88 }];
     };
     const ring = (h: Hips, l: Foot, r: Foot, spine: V3, head: V3, d: number, lag: number): BodyPose => pose({ ...rig.stance(h, l, r), spine, head }, ...hands(d, lag));
     const mid = (B.go + B.strike) / 2 + 0.03, easy = (z: number, look: number): BodyPose => ({ ...stand({ z, yaw: 0.05 }, { z: 0.06 + z, out: 0.2 }, { z: -0.08 + z * 0.4, out: 0.25 }), spine: [0.02, 0.05, 0], head: [look, 0.05, 0], armL: relaxed(1), armR: relaxed(-1) });
     const keys: [number, BodyPose][] = [
       [0, { ...stand(), spine: [0.02, 0, 0], head: [-0.1, 0.1, 0], armL: relaxed(1), armR: relaxed(-1) }],
-      [B.grab, ring({ dy: -0.01, z: 0.02, yaw: 0.26 }, { z: 0.08, out: 0.2 }, { z: -0.1, out: 0.3 }, [0.06, 0.28, 0], [-0.14, -0.36, 0], 0, 0.12)],
-      [0.7, ring({ dy: -0.045, z: -0.09, yaw: 0.24, pitch: -0.04 }, { z: 0.12, out: 0.2 }, { z: -0.24, y: 0.05, out: 0.45 }, [-0.02, 0.26, 0], [-0.04, -0.36, 0], bellLogAt(0.7), 0.45)],
-      [B.back, ring({ dy: -0.1, z: -0.22, yaw: 0.3, pitch: -0.1 }, { z: 0.14, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.28, 0], [0.04, -0.44, 0], B.drawn, 0.75)],
-      [B.go, ring({ dy: -0.115, z: -0.23, yaw: 0.3, pitch: -0.1 }, { z: 0.14, heel: 0.1, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.28, 0], [0.04, -0.44, 0], B.drawn, 0.76)],
-      [mid, ring({ dy: -0.08, z: 0.06, yaw: 0.1, pitch: 0.06 }, { z: 0.34, y: 0.09, out: 0.12 }, { z: -0.34, heel: 0.25, out: 0.4 }, [0.1, 0.12, 0], [-0.12, -0.12, 0], bellLogAt(mid), 0.7)],
-      [B.strike, ring({ dy: -0.12, z: 0.26, yaw: -0.02, pitch: 0.12 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }, [0.2, -0.02, 0], [-0.26, 0.05, 0], -B.reach, 0.5)],
-      [B.strike + 0.22, pose({ ...rig.stance({ dy: -0.12, z: 0.27, yaw: -0.02, pitch: 0.1 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }), spine: [0.16, 0, 0], head: [-0.3, 0.05, 0],
+      [B.grab, ring({ dy: -0.01, z: 0.02, yaw: 0.42 }, { z: 0.08, out: 0.2 }, { z: -0.1, out: 0.3 }, [0.06, 0.38, 0], [-0.14, -0.55, 0], 0, 0.12)],
+      [0.7, ring({ dy: -0.045, z: -0.09, yaw: 0.48, pitch: -0.04 }, { z: 0.12, out: 0.2 }, { z: -0.24, y: 0.05, out: 0.45 }, [-0.02, 0.4, 0], [-0.04, -0.62, 0], bellLogAt(0.7), 0.45)],
+      [B.back, ring({ dy: -0.1, z: -0.22, yaw: 0.52, pitch: -0.1 }, { z: 0.14, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.42, 0], [0.04, -0.68, 0], B.drawn, 0.75)],
+      [B.go, ring({ dy: -0.115, z: -0.23, yaw: 0.52, pitch: -0.1 }, { z: 0.14, heel: 0.1, out: 0.15 }, { z: -0.36, out: 0.55 }, [-0.1, 0.42, 0], [0.04, -0.68, 0], B.drawn, 0.76)],
+      [mid, ring({ dy: -0.08, z: 0.06, yaw: 0.42, pitch: 0.06 }, { z: 0.34, y: 0.09, out: 0.12 }, { z: -0.34, heel: 0.25, out: 0.4 }, [0.1, 0.36, 0], [-0.12, -0.52, 0], bellLogAt(mid), 0.7)],
+      [B.strike, ring({ dy: -0.12, z: 0.26, yaw: 0.3, pitch: 0.12 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }, [0.2, 0.28, 0], [-0.26, -0.42, 0], -B.reach, 0.5)],
+      [B.strike + 0.22, pose({ ...rig.stance({ dy: -0.12, z: 0.27, yaw: 0.2, pitch: 0.1 }, { z: 0.5, out: 0.12 }, { z: -0.32, heel: 0.6, out: 0.3 }), spine: [0.16, 0.18, 0], head: [-0.3, -0.25, 0],
         armL: { upper: [0.35, -0.5, 0.8], lower: [0.1, -0.2, 1], end: [0, -0.1, 1], grip: 0.15 }, armR: { upper: [-0.1, -0.65, 0.75], lower: [0.15, -0.35, 1], end: [0.1, -0.3, 1], grip: 0.15 } })],
       [2.3, { ...rig.stance({ dy: -0.05, z: 0.2, pitch: 0.04 }, { z: 0.34, y: 0.04, out: 0.15 }, { z: -0.2, heel: 0.2, out: 0.3 }), spine: [0.05, 0, 0], head: [-0.24, 0.02, 0], armL: relaxed(1), armR: relaxed(-1) }],
       [2.75, easy(0.05, -0.24)], [B.length, easy(0, -0.16)],

@@ -1,0 +1,263 @@
+import type { GameAssets } from '../core/Assets';
+
+/**
+ * The western rainforest, opened up: glades, two loop paths, groves of flowering trees, bamboo, a flower meadow.
+ * `applyWest` reworks the loaded data (heights, ground, canopy shade, plants, paths) before anything is built from it, so
+ * nothing has to be baked again. What stands in the glades is placed in Landmarks.rainforest().
+ * Coordinates are metres, +x east, +z south.
+ */
+
+export interface Glade { x: number; z: number; r: number; /** flowering trees round the rim */ trees: string[]; /** flowers in the grass */ blooms: string[]; /** share of the open ground that is in flower */ bloom: number }
+
+/** The four big openings, then small ones beside the paths and a few to be found off them. */
+export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { x: -191, z: -82, r: 30 }, BANYAN = { x: -284, z: 80, r: 22 }, MAZE = { x: -216, z: 106, r: 26 }, RANGE = { x: -210, z: -200, r: 30 };
+export const GLADES: Glade[] = [
+  { ...MEADOW, trees: ['flameTree', 'goldTree', 'violetTree', 'pinkTree'], blooms: ['bloomLavender', 'bloomPoppy', 'bloomDaisy', 'bloomCosmos', 'bloomSun'], bloom: 0.8 },
+  { ...LAKE, trees: ['pinkTree', 'plumeria', 'treeFern'], blooms: ['bloomDaisy', 'bloomCosmos'], bloom: 0.2 },
+  { ...BANYAN, trees: ['flameTree', 'traveller'], blooms: ['bloomPoppy', 'bloomDaisy'], bloom: 0.18 },
+  { ...RANGE, trees: ['goldTree', 'flameTree'], blooms: ['bloomDaisy', 'bloomPoppy', 'bloomLavender'], bloom: 0.3 },
+  { x: -252, z: -36, r: 10, trees: ['violetTree'], blooms: ['bloomLavender'], bloom: 0.45 },
+  { x: -170, z: 45, r: 9.5, trees: ['flameTree', 'plumeria'], blooms: ['bloomPoppy'], bloom: 0.35 },
+  { x: -326, z: -121, r: 11, trees: ['plumeria', 'pinkTree'], blooms: ['bloomCosmos'], bloom: 0.4 },
+  { x: -212, z: 64, r: 12, trees: ['pinkTree'], blooms: ['bloomCosmos', 'bloomDaisy'], bloom: 0.35 },
+  { x: -232, z: -141, r: 12, trees: ['goldTree'], blooms: ['bloomSun', 'bloomDaisy'], bloom: 0.4 },
+  { x: -254, z: 10, r: 11, trees: ['treeFern', 'traveller'], blooms: ['bloomDaisy'], bloom: 0.2 },
+  { x: -276, z: -173, r: 12, trees: ['pinkTree', 'violetTree'], blooms: ['bloomLavender', 'bloomCosmos'], bloom: 0.45 },
+  { x: -262, z: 124, r: 10.5, trees: ['flameTree'], blooms: ['bloomPoppy', 'bloomDaisy'], bloom: 0.4 },
+  { x: -314, z: -74, r: 10, trees: ['traveller', 'plumeria'], blooms: ['bloomDaisy'], bloom: 0.3 },
+  { x: -168, z: -157, r: 15, trees: ['goldTree', 'violetTree'], blooms: ['bloomDaisy', 'bloomLavender'], bloom: 0.45 },
+  { x: -156, z: -9, r: 13, trees: ['pinkTree', 'plumeria'], blooms: ['bloomCosmos'], bloom: 0.4 },
+  { x: -366, z: 92, r: 13, trees: ['flameTree', 'goldTree'], blooms: ['bloomSun', 'bloomPoppy'], bloom: 0.45 },
+  { x: -300, z: 148, r: 13, trees: ['violetTree', 'pinkTree'], blooms: ['bloomLavender', 'bloomDaisy'], bloom: 0.4 },
+  { x: -385, z: -6, r: 13, trees: ['goldTree'], blooms: ['bloomCosmos', 'bloomSun'], bloom: 0.4 },
+];
+
+/** New footpaths, as [x, z] every 4.5 m. Both start and end on the trail to the windy cliffs. */
+export const WEST_PATHS: { id: string; pts: [number, number][] }[] = [
+  { id: 'forest', pts: [[-177.5, 47], [-179.2, 51.2], [-180.5, 55.5], [-182.5, 59.6], [-185.2, 63.2], [-188, 66.7], [-190.8, 70.3], [-193.8, 73.7], [-197, 76.9], [-200.3, 80], [-203.9, 82.8], [-206.5, 86.3], [-207.4, 90.8], [-208.4, 95.2], [-210, 99.4], [-212.5, 103.2], [-215.8, 106.3], [-219.4, 109.1], [-223.5, 110.7], [-227.9, 109.7], [-231.7, 107.2], [-235, 104.1], [-238.6, 101.3], [-242.2, 98.7], [-245.6, 95.6], [-248.6, 92.2], [-252, 89.3], [-255.9, 87], [-260.2, 87.3], [-263.8, 89.9], [-268.2, 90.3], [-271.9, 87.8], [-274.9, 84.4], [-277.1, 80.5], [-278.6, 76.2], [-280.4, 72.1], [-282.6, 68.1], [-284.5, 64], [-286.7, 60], [-289.7, 56.6], [-293.3, 54], [-297.6, 52.6], [-302.1, 52.6], [-306.6, 53.1], [-311.1, 52.6], [-315.5, 51.6], [-319.8, 50.2], [-323.8, 48.1], [-327.4, 45.3], [-330.3, 41.8], [-332.2, 37.8], [-332.3, 33.3], [-331.5, 28.9], [-332.6, 24.5], [-335.1, 20.8], [-334, 16.6], [-332.2, 12.4], [-331.4, 8], [-331.6, 3.5], [-332.4, -1], [-331.3, -5.3], [-329.5, -9.5], [-327.5, -13.5], [-324.2, -16.5], [-320.1, -18.6], [-315.8, -19.7], [-311.2, -20.1], [-306.8, -20.6], [-302.5, -22.3], [-298.8, -24.7], [-295.6, -27.9], [-293.1, -31.8], [-290.8, -35.6], [-287.8, -39], [-284.5, -42.2], [-281.5, -45.5], [-278.3, -48.7], [-274.9, -51.7], [-271, -54]] },
+  { id: 'lake', pts: [[-248, -20], [-243.8, -21.7], [-239.6, -23.4], [-235.8, -25.8], [-233.1, -29.4], [-232.3, -33.9], [-232.7, -38.4], [-233.5, -42.8], [-234.2, -47.3], [-234.7, -51.8], [-233.4, -55.9], [-229.1, -57.1], [-224.8, -58.5], [-221.5, -61.5], [-218.9, -65.2], [-216.5, -69.1], [-214.5, -73.2], [-214.9, -77.5], [-218.1, -80.5], [-219.9, -83.3], [-218.1, -87.5], [-216.1, -91.6], [-214.1, -95.6], [-212.6, -99.9], [-212.1, -104.4], [-212.2, -108.9], [-213.1, -113.3], [-214.8, -117.5], [-216.8, -121.6], [-218.5, -125.8], [-219.3, -130.2], [-218.8, -134.7], [-218.2, -139.2], [-217.7, -143.7], [-216.7, -148.1], [-215.2, -152.4], [-214.3, -156.8], [-214, -161.3], [-213.7, -165.8], [-213.1, -170.3], [-212.8, -174.8], [-213.3, -179.3], [-214, -183.8], [-214.4, -188.3], [-216.8, -192.1], [-220, -195.3], [-223.6, -198], [-227.5, -200.2], [-231.9, -201.2], [-236.2, -200], [-239.6, -197], [-242.5, -193.5], [-245.4, -190.1], [-248.3, -186.6], [-251.8, -183.7], [-256, -182], [-260.1, -180.2], [-263.6, -177.3], [-266.8, -174.1], [-269.6, -170.5], [-272.5, -167], [-276.4, -164.8], [-280.7, -163.6], [-284.7, -161.4], [-288.1, -158.6], [-292.6, -158.7], [-297, -157.5], [-301.2, -155.9], [-305.3, -154], [-308.5, -151], [-309.3, -146.5], [-310.4, -142.2], [-313.6, -139], [-317.1, -136.2], [-321, -133.9], [-324, -131]] },
+];
+
+/** Where each flowering tree grows in the depth of the forest: [x, z, radius, kind]. */
+const GROVES: [number, number, number, string][] = [
+  [-196, 78, 30, 'pinkTree'], [-305, 12, 34, 'violetTree'], [-300, 62, 26, 'flameTree'], [-236, -96, 40, 'goldTree'], [-262, -184, 36, 'pinkTree'], [-296, -146, 30, 'violetTree'],
+  [-226, -14, 30, 'flameTree'], [-352, -30, 34, 'goldTree'], [-150, -60, 34, 'plumeria'], [-250, 146, 32, 'goldTree'], [-385, 60, 34, 'flameTree'], [-180, -186, 30, 'violetTree'],
+];
+/** Stands of bamboo: [x, z, radius]. */
+const BAMBOO: [number, number, number][] = [[-216, 106, 27], [-236, -68, 13], [-212, -118, 12], [-268, 98, 10], [-318, -36, 13], [-176, 118, 15]];
+
+/** Ground that stays as it is: villa plots, the windmill, the building plot, the helipad, the cave mouth. */
+const LEAVE: [number, number, number][] = [[-200, -30, 27], [-152, 85, 20], [-105, 66, 22], [-80, 95, 30], [-414, -180, 48], [-398, -140, 24], [-119.5, -126.5, 14], [-154, 197, 50]];
+
+/** 1 inside the reworked part of the forest, falling to 0 at its rim. */
+function region(x: number, z: number): number {
+  const d = Math.min(x + 428, -118 - x, z + 226, 172 - z);
+  let k = Math.min(1, Math.max(0, d / 26));
+  for (const [a, b, r] of LEAVE) k = Math.min(k, Math.max(0, Math.min(1, (Math.hypot(x - a, z - b) - r) / 8)));
+  return k;
+}
+
+/** A small repeatable random source. */
+function mulberry(seed: number): () => number {
+  let a = seed;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+const hash = (x: number, z: number, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+/** Smooth noise, 0..1, with patches about `size` metres across. */
+function noise(x: number, z: number, size: number, k = 0): number {
+  const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b);
+  return (hash(i, j, k) * (1 - s) + hash(i + 1, j, k) * s) * (1 - t) + (hash(i, j + 1, k) * (1 - s) + hash(i + 1, j + 1, k) * s) * t;
+}
+
+/** How far a point is outside a glade's edge (negative inside). The edge wanders in and out, so no glade is a circle. */
+export function gladeEdge(g: { x: number; z: number; r: number }, x: number, z: number): number {
+  const dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
+  return d - g.r * (1 + 0.13 * Math.sin(a * 3 + g.x) + 0.08 * Math.sin(a * 5 + g.z));
+}
+
+/** Distance to the nearest path, on a hash grid. */
+function pathField(paths: readonly { pts: readonly (readonly number[])[] }[]): (x: number, z: number) => number {
+  const C = 12, grid = new Map<number, number[]>(), key = (i: number, j: number) => (i + 200) * 1000 + j + 200;
+  for (const p of paths) for (let k = 1; k < p.pts.length; k++) {
+    const a = p.pts[k - 1], b = p.pts[k], n = a.length - 1, i0 = Math.floor(Math.min(a[0], b[0]) / C) - 1, i1 = Math.floor(Math.max(a[0], b[0]) / C) + 1;
+    for (let i = i0; i <= i1; i++) for (let j = Math.floor(Math.min(a[n], b[n]) / C) - 1; j <= Math.floor(Math.max(a[n], b[n]) / C) + 1; j++) {
+      const l = grid.get(key(i, j)); if (l) l.push(a[0], a[n], b[0], b[n]); else grid.set(key(i, j), [a[0], a[n], b[0], b[n]]);
+    }
+  }
+  return (x, z) => {
+    const l = grid.get(key(Math.floor(x / C), Math.floor(z / C)));
+    let d = 99;
+    if (l) for (let k = 0; k < l.length; k += 4) {
+      const dx = l[k + 2] - l[k], dz = l[k + 3] - l[k + 1], t = Math.min(1, Math.max(0, ((x - l[k]) * dx + (z - l[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+      d = Math.min(d, Math.hypot(l[k] + dx * t - x, l[k + 1] + dz * t - z));
+    }
+    return d;
+  };
+}
+
+/** How far each kind of plant keeps from a path and from the edge of a glade; kinds left out may grow in both. */
+const ROOM: Record<string, [number, number]> = {
+  treeA: [2.8, 2], treeB: [2.6, 2], treeC: [4.2, 5], sapling: [2, 0.5], banana: [2.2, 1], palm: [2.4, 2], palmB: [2.4, 2], bush: [1.9, 0], flowerBush: [1.8, -2], shrub: [1.7, -1],
+  fern: [1.1, -1.5], tropic: [1.1, -1.5], rockB: [2.6, -99], rockC: [5, 4], rockA: [1.5, -99], log: [2.2, -99], stump: [2, -99], branch: [1.2, 0], flower: [0.9, -99], weed: [0.9, -99],
+};
+/** Kinds with a trunk or a big crown, and the space they need round them. */
+const SPACE: Record<string, number> = { treeA: 3, treeB: 2.6, treeC: 5.2, palm: 2, palmB: 2, banana: 1.6, sapling: 1, rockB: 1.6, rockC: 4 };
+
+export function applyWest(assets: GameAssets): void {
+  shapePaths(assets);
+  paintGround(assets);
+  replant(assets);
+}
+
+/** Benches beside the paths and in the small glades: [x, z, yaw]. Landmarks puts them there. */
+export const WEST_BENCHES = [
+  [-329.6, 27, -1.6], [-341.5, 12, 1.35], [-256, -42, 0.7], [-331, -126, 0.8], [-267, 126.5, 1.9], [-318.5, -78, 0.9], [-280.5, -178, 0.6],
+  [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
+] as const;
+/** Level ground under what stands in the forest: [x, z, radius]. */
+const PADS = [...WEST_BENCHES.map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+
+/** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
+function shapePaths(assets: GameAssets): void {
+  const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height;
+  const at = (x: number, z: number) => {
+    const u = (x + half) / cell, v = (z + half) / cell, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+    return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + n] * (1 - a) + h[k + n + 1] * a) * b;
+  };
+  const near = new Map<number, [number, number]>();
+  for (const p of WEST_PATHS) {
+    const raw = p.pts.map(([x, z]) => at(x, z)), last = raw.length - 1;
+    // the ends stay at the height of the trail they join
+    const y = raw.map((v, i) => { if (i === 0 || i === last) return v; let s = 0, w = 0; for (let k = -2; k <= 2; k++) { const q = 3 - Math.abs(k); s += raw[Math.min(last, Math.max(0, i + k))] * q; w += q; } return s / w; });
+    for (let i = 1; i <= last; i++) {
+      const [ax, az] = p.pts[i - 1], [bx, bz] = p.pts[i], dx = bx - ax, dz = bz - az, R = 4.2;
+      for (let b = Math.floor((Math.min(az, bz) - R + half) / cell); b <= Math.ceil((Math.max(az, bz) + R + half) / cell); b++) for (let a = Math.floor((Math.min(ax, bx) - R + half) / cell); a <= Math.ceil((Math.max(ax, bx) + R + half) / cell); a++) {
+        const x = a * cell - half, z = b * cell - half, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(ax + dx * t - x, az + dz * t - z), k = b * n + a, had = near.get(k);
+        if (d < R && (!had || d < had[0])) near.set(k, [d, y[i - 1] + (y[i] - y[i - 1]) * t]);
+      }
+    }
+  }
+  for (const [k, [d, y]] of near) { const t = Math.min(1, Math.max(0, 1 - (d - 1.3) / 2.9)); h[k] += (y - h[k]) * t * t * (3 - 2 * t); }
+  const pads = PADS.map(([x, z, r]) => { let sum = 0; for (let a = 0; a < 12; a++) sum += at(x + Math.cos(a * Math.PI / 6) * r * 0.7, z + Math.sin(a * Math.PI / 6) * r * 0.7); return { x, z, r, y: sum / 12 }; });
+  for (const p of pads) for (let b = Math.floor((p.z - p.r - 3 + half) / cell); b <= (p.z + p.r + 3 + half) / cell; b++) for (let a = Math.floor((p.x - p.r - 3 + half) / cell); a <= (p.x + p.r + 3 + half) / cell; a++) {
+    const k = b * n + a, d = Math.hypot(a * cell - half - p.x, b * cell - half - p.z), way = Math.min(1, Math.max(0, ((near.get(k)?.[0] ?? 9) - 0.8) / 1));      // (the path itself stays as it is)
+    const t = Math.min(1, Math.max(0, 1 - (d - p.r) / 2.4)) * way;
+    h[k] += (p.y - h[k]) * t * t * (3 - 2 * t);
+  }
+  for (const p of WEST_PATHS) if (!assets.meta.paths.some((q) => q.id === p.id)) assets.meta.paths.push({ id: p.id, pts: p.pts.map(([x, z]) => [x, at(x, z), z]) });
+}
+
+/** Trodden earth along the paths; sunlight, and so grass instead of leaf litter, in the glades. */
+function paintGround(assets: GameAssets): void {
+  const m = assets.mapSize, half = assets.meta.size / 2, px = assets.meta.size / m, sp = assets.splat, aux = assets.aux, off = pathField(WEST_PATHS);
+  for (let b = Math.floor((-232 + half) / px); b < (180 + half) / px; b++) for (let a = Math.floor((-434 + half) / px); a < (-112 + half) / px; a++) {
+    const x = (a + 0.5) * px - half, z = (b + 0.5) * px - half, k = region(x, z), o = (b * m + a) * 4;
+    const d = off(x, z);
+    if (d < 3) { const w = Math.min(1, Math.max(0, 1.75 - d + (noise(x, z, 2.4, 3) - 0.5) * 0.9)); sp[o + 1] = Math.max(sp[o + 1], 235 * w); sp[o + 2] *= 1 - w; }
+    if (k <= 0) continue;
+    let shade = 0.55 + 0.35 * noise(x, z, 34, 1);
+    for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 12 && Math.abs(z - g.z) < g.r + 12) shade = Math.min(shade, Math.max(0.02, (gladeEdge(g, x, z) + 1) / 9));
+    shade = Math.min(shade, 0.25 + Math.min(1, d / 7) * 0.7);
+    aux[o + 2] *= 1 - k + k * shade;
+    if (shade < 0.4 && sp[o] < 60 && d > 2) sp[o + 1] *= 1 - k * (1 - shade / 0.4) * 0.8;          // grass closes over bare earth
+  }
+}
+
+/** Thins the forest, keeps the glades and paths open, and plants what makes the difference. */
+function replant(assets: GameAssets): void {
+  const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, meta = assets.meta;
+  const at = (x: number, z: number) => h[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
+  const flat = (x: number, z: number) => 1 / Math.hypot(1, (at(x + 1.6, z) - at(x - 1.6, z)) / (2 * cell), (at(x, z + 1.6) - at(x, z - 1.6)) / (2 * cell));
+  const off = pathField(meta.paths), rnd = mulberry(1729);
+  const edge = (x: number, z: number) => { let e = 99; for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 14 && Math.abs(z - g.z) < g.r + 14) e = Math.min(e, gladeEdge(g, x, z)); return e; };
+  const inMaze = (x: number, z: number) => Math.hypot(x - MAZE.x, z - MAZE.z) < MAZE.r + 2;
+
+  // an arch of flowers over the path where it enters the meadow and where it leaves
+  const lists: Record<string, number[]> = {}, arches: number[] = [];
+  for (const p of WEST_PATHS) for (let k = 1; k < p.pts.length; k++) {
+    const [ax, az] = p.pts[k - 1], [bx, bz] = p.pts[k];
+    if (gladeEdge(MEADOW, ax, az) > 0.5 !== gladeEdge(MEADOW, bx, bz) > 0.5) arches.push((ax + bx) / 2, (az + bz) / 2, Math.atan2(bx - ax, bz - az), 1);
+  }
+  const byArch = (x: number, z: number) => { for (let k = 0; k < arches.length; k += 4) if (Math.hypot(arches[k] - x, arches[k + 1] - z) < 4) return true; return false; };
+  const big = new Map<number, number[]>(), C = 8, key = (x: number, z: number) => Math.floor(x / C + 200) * 1000 + Math.floor(z / C + 200);
+  const claim = (x: number, z: number, r: number) => { const k = key(x, z), l = big.get(k); if (l) l.push(x, z, r); else big.set(k, [x, z, r]); };
+  const taken = (x: number, z: number, r: number) => {
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = big.get(key(x + a * C, z + b * C)); if (l) for (let q = 0; q < l.length; q += 3) if (Math.hypot(l[q] - x, l[q + 1] - z) < l[q + 2] + r) return true; }
+    return false;
+  };
+  // ---- what is there already
+  for (const [type, info] of Object.entries(meta.veg)) {
+    const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
+    for (let k = 0; k < info.count; k++) {
+      const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
+      if (q > 0 && room) {
+        if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
+        const dice = hash(x, z, 5);
+        // light and dense parts of the forest; the giants stay
+        if (type === 'treeA' || type === 'treeB') { if (dice < q * (0.3 + 0.55 * noise(x, z, 46, 2))) continue; }
+        else if (type === 'treeC') { if (dice < q * 0.22) continue; }
+        else if (type === 'banana' || type === 'bush') { if (dice < q * 0.3) continue; }
+        if (inMaze(x, z) && space && type !== 'treeC') continue;
+      }
+      list.push(x, z, assets.veg[start + k * 4 + 2], assets.veg[start + k * 4 + 3]);
+      if (space && x < -100 && x > -440) claim(x, z, space * 0.62);
+    }
+  }
+  const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
+  const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
+  const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || taken(x, z, gap)) return false;
+    plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
+    claim(x, z, gap);
+    return true;
+  };
+  // ---- flowering trees round the glades, close enough to be seen, and shrubs in the gaps
+  for (const g of GLADES) {
+    const round = Math.PI * 2 * (g.r + 3), steps = Math.round(round / 3.1);
+    for (let k = 0; k < steps; k++) {
+      const a = (k + rnd() * 0.7) / steps * Math.PI * 2, wob = 1 + 0.13 * Math.sin(a * 3 + g.x) + 0.08 * Math.sin(a * 5 + g.z), d = g.r * wob + 1.2 + rnd() * 3.4, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d;
+      const roll = rnd();
+      if (roll < 0.6) grow(g.trees[Math.floor(rnd() * g.trees.length)], x, z, 0.85, 1.2, 3.2);
+      else grow(roll < 0.75 ? 'bougain' : roll < 0.9 ? 'heliconia' : 'treeFern', x, z, 0.8, 1.25, 2.4);
+    }
+  }
+  // ---- groves deeper in, thickest in the middle
+  for (const [gx, gz, r, type] of GROVES) for (let k = 0; k < r * 1.5; k++) {
+    const a = rnd() * Math.PI * 2, d = r * Math.sqrt(rnd()) * (0.5 + 0.5 * rnd()), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
+    if (edge(x, z) > 2 && !inMaze(x, z)) grow(type, x, z, 0.85, 1.25, 3.2);
+  }
+  // ---- bamboo
+  for (const [gx, gz, r] of BAMBOO) for (let k = 0; k < r * r * 0.42; k++) {
+    const a = rnd() * Math.PI * 2, d = r * Math.sqrt(rnd()), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
+    if (edge(x, z) > 0.5) grow(rnd() < 0.6 ? 'bambooA' : 'bambooB', x, z, 0.85, 1.2, 2.6);
+  }
+  // ---- the undergrowth: tree ferns in the damp hollows, travellers' palms, heliconias and climbers along the paths
+  for (let k = 0; k < 2600; k++) {
+    const x = -428 + rnd() * 310, z = -226 + rnd() * 398, e = edge(x, z), p = off(x, z), damp = noise(x, z, 40, 7), roll = rnd();
+    if (e < 1 || inMaze(x, z)) continue;
+    if (p < 9) { if (roll < 0.5) grow('heliconia', x, z, 0.75, 1.2, 1.9); else if (roll < 0.62) grow('bougain', x, z, 0.7, 1.05, 2.4); else if (roll < 0.86) grow('treeFern', x, z, 0.8, 1.15, 2.4); else if (roll < 0.92) grow('traveller', x, z, 0.85, 1.1, 2.8); }
+    else if (damp > 0.55 && roll < 0.3) grow('treeFern', x, z, 0.8, 1.25, 2.4);
+    else if (roll < 0.05) grow('traveller', x, z, 0.85, 1.15, 2.8);
+    else if (roll < 0.14) grow('heliconia', x, z, 0.8, 1.2, 2);
+  }
+  // ---- flowers: long drifts of one kind in the meadow, small ones in the glades
+  for (const g of GLADES) {
+    const step = g.r > 35 ? 0.98 : 1.05, R = g.r * 1.2;
+    for (let i = -R; i < R; i += step) for (let j = -R; j < R; j += step) {
+      const x = g.x + i + rnd() * step, z = g.z + j + rnd() * step, e = gladeEdge(g, x, z), p = off(x, z);
+      if (e > -0.6 || p < 1.7 || flat(x, z) < 0.78 || taken(x, z, 0.35)) continue;
+      const patch = noise(x, z, 7.5, 11);
+      if (patch > g.bloom + (g.r > 35 ? 0.05 : 0.12)) continue;
+      const drift = (x * 0.62 + z * 0.78) / 6.4 + noise(x, z, 19, 13) * 2.6, kind = g.blooms[((Math.floor(drift) % g.blooms.length) + g.blooms.length) % g.blooms.length];
+      if (kind === 'bloomSun' && (rnd() < 0.5 || p < 2.6)) continue;
+      plant(kind, x, z, 0.82 + rnd() * 0.4);
+    }
+  }
+  lists.flowerArch = arches;
+  // ---- pack it the way the rest of the game reads it
+  const total = Object.values(lists).reduce((s, l) => s + l.length, 0), veg = new Float32Array(total), info: typeof meta.veg = {};
+  let o = 0;
+  for (const [type, l] of Object.entries(lists)) { veg.set(l, o); info[type] = { ...meta.veg[type], offset: o * 4, count: l.length / 4 }; o += l.length; }
+  assets.veg = veg; meta.veg = info;
+}

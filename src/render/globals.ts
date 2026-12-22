@@ -28,6 +28,8 @@ export const G = {
   uUnderwater: { value: 0 },
   /** metres of sea above the camera; 0 when the camera is not under the sea */
   uCamDepth: { value: 0 },
+  /** Things melt away when they stand right in front of the camera; in first person (3.5) they have to come that much closer first. */
+  uClose: { value: 1 },
   /** the player's chest: buildings open a see-through hole between the camera and this point */
   uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
 };

@@ -535,10 +535,10 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     wheelSet('helm', 0.49, 0.44, 0.18, 0.43, [0.05, 0.42]);
     // helicopter: right hand on the stick between the knees, left hand on the lever beside the seat, feet on the pedals
     const sticks: Hands = { r: at(-0.035, 0.6, 0.25), l: at(0.29, 0.39, 0.04), gripL: 1, gripR: 1 };
-    // standing at a ship's wheel (game/sail): its middle 1.1 m above the deck, the near rim 0.42 m ahead, hands on two of the
+    // standing at a ship's wheel (game/sail): its middle 1.1 m above the deck, the near rim 0.42 m ahead, hands high on the rim, at two of the
     // spokes; and bent over the breech of a gun, sighting along the barrel
     const steer = (turn: number, look: number, sway: number): BodyPose => {
-      const spoke = (s: number): V3 => { const a = 0.16 + s * turn; return at(s * Math.cos(a) * 0.55, 1.1 + Math.sin(a) * 0.55, 0.39); };
+      const spoke = (s: number): V3 => { const a = 0.62 + s * turn; return at(s * Math.cos(a) * 0.55, 1.1 + Math.sin(a) * 0.55, 0.39); };
       return rig.reach({
         ...rig.stance({ dy: -0.035, x: sway - turn * 0.05, roll: turn * 0.05 }, { x: 0.09, z: 0.06 }, { x: -0.09, z: -0.08 }), spine: [0.06, look * 0.3, -turn * 0.06], head: [-0.03, look, 0],
         armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.35, 0.3, 0.9], grip: 0.9 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.35, 0.3, 0.9], grip: 0.9 },
