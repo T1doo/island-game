@@ -291,10 +291,17 @@ const TRACKS: Record<string, Track> = {
   n_smell: [[0, {}], [1.9, { blink: 1, smile: 0.35 }], [3.6, { blink: 1, smile: 0.7 }], [4.4, { smile: 0.8 }], [7.6, { smile: 0.4 }]],
   n_hammer: [[0, { brow: -0.3 }], [3.3, { brow: -0.5 }], [4.0, { brow: 0.2 }], [5.2, { smile: 0.4 }]],
   n_propose: [[0, { brow: 0.3 }], [2.0, { blink: 0.8, pucker: 0.4 }], [2.8, { brow: 0.4 }], [4.0, { smile: 0.8, brow: 0.6, talk: 1 }], [6.6, { smile: 0.9, brow: 0.7, talk: 1 }], [7.3, { smile: -0.4, blink: 0.9, brow: 0.6 }], [8.9, { smile: -0.3, blink: 0.5, brow: 0.5 }], [10.4, { brow: 0.2 }]],
+  e_salute: [[0, { brow: 0.2 }], [1.5, { brow: 0.1 }], [2, { smile: 0.8 }]], e_thumbs: [[0, {}], [0.45, { smile: 1, brow: 0.5 }]], e_highfive: [[0, { smile: 0.6 }], [1.5, { smile: 0.8, brow: 0.4 }], [1.66, { smile: 1, jaw: 0.35, brow: 0.7 }]],
+  e_kiss: [[0, { smile: 0.4 }], [0.4, { pucker: 1, blink: 0.8 }], [0.85, { pucker: 1, blink: 0.6 }], [1.15, { smile: 0.9, brow: 0.4 }]], e_shrug: [[0, {}], [0.35, { smile: -0.35, brow: 0.9, pucker: 0.25 }], [1.3, { smile: -0.2, brow: 0.7 }], [1.7, { smile: 0.3 }]],
+  e_facepalm: [[0, { brow: 0.3 }], [0.4, { blink: 1, brow: -0.4, smile: -0.3 }], [2.0, { blink: 1, brow: -0.2 }], [2.5, { smile: 0.3 }]], e_surprise: [[0, { brow: 0.6 }], [0.14, { brow: 1, jaw: 0.75 }], [1.2, { brow: 0.9, jaw: 0.45 }], [1.75, { smile: 0.5 }]],
+  e_handstand: [[0, { brow: -0.3 }], [1.2, { brow: -0.5, jaw: 0.1 }]], e_cartwheel: [[0, { brow: -0.2 }], [0.4, { jaw: 0.2 }], [1.3, { smile: 1 }]], e_backflip: [[0, { brow: -0.4 }], [0.6, { jaw: 0.2 }], [1.3, { smile: 1, brow: 0.4 }]], roll: [[0, { brow: -0.4, blink: 0.3 }], [0.8, {}]],
+  e_dry: [[0, {}], [0.3, { blink: 1, pucker: 0.5 }], [1.2, { blink: 0.9 }], [1.5, { smile: 0.5 }]], e_breathe: [[0, {}], [0.9, { blink: 1, smile: 0.4 }], [2.1, { blink: 1, smile: 0.6 }], [2.5, { pucker: 0.6, blink: 0.9 }], [3.9, { blink: 1, smile: 0.5 }], [5, { smile: 0.8 }]],
   jump: [[0, { brow: 0.3 }]], fall: [[0, { brow: 0.6 }], [0.6, { brow: 1, jaw: 0.3 }]],
 };
 /** Lasting moods while a state goes on. */
 const STATE: Record<string, Mood> = {
+  e_clap: { smile: 0.9, brow: 0.35 }, e_beckon: { smile: 0.7, brow: 0.5 }, e_cry: { smile: -1, jaw: 0.35, blink: 0.75, brow: 0.9 }, e_stomp: { smile: -0.8, brow: -0.9, jaw: 0.08 }, e_pushup: { brow: -0.4, pucker: 0.35 }, e_jacks: { smile: 0.4, jaw: 0.2 }, e_yoga: { blink: 1, smile: 0.25 },
+  e_meditate: { blink: 1, smile: 0.25 }, e_hug: { smile: 0.25 }, e_belly: { smile: 0.55 }, e_pant: { jaw: 0.45, brow: 0.35 }, e_shiver: { brow: 0.6, smile: -0.35, chew: 0.5 }, e_warm: { smile: 0.55 }, e_wade: { brow: 0.15 },
   run: { jaw: 0.12 }, dance: { smile: 0.85, brow: 0.3 }, cheer: { smile: 1, jaw: 0.3, brow: 0.6 }, wave: { smile: 0.8, brow: 0.4 }, talk: { talk: 1 }, yes: { smile: 0.5 }, no: { brow: 0.4 },
   n_treat: { smile: 0.8, brow: 0.3 }, n_groove: { smile: 0.8 }, n_wipe: { blink: 0.4, brow: 0.3 }, n_measure: { brow: -0.4 },
   lie: { blink: 1, smile: 0.35 }, lounge: { blink: 1, smile: 0.35 }, sit: { smile: 0.25 }, glide: { smile: 0.4 }, glideOpen: { brow: 0.7, jaw: 0.2 }, glideDive: { brow: -0.2, smile: 0.5, jaw: 0.1 }, bar: { smile: 0.9, jaw: 0.4, brow: 0.5 },

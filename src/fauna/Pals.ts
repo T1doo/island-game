@@ -3,6 +3,7 @@ import { G } from '../render/globals';
 import type { Mover as Deck } from '../world/World';
 import { ACTS, pick, SPRING, type ActId } from './acts';
 import type { Animal, FaunaHost } from './Fauna';
+import { fromHand } from './touch';
 import { Gear, RING_FLOOR } from './gear';
 import { Drops } from './Hearts';
 import { SEATS } from './seats';
@@ -234,8 +235,8 @@ export class Pals {
 
   private held(p: Pal, dt: number): void {
     const a = p.a, w = a.mover!.want, pl = this.host.player;
-    if (a.plan === 'feed') { w.eat = 1; w.happy = 0.6; } else { w.pet = 1; w.happy = 1; }
-    this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); this.watch(p); a.v = 0; p.idle = 0; a.mover!.stop(); p.next = null; p.stay = null;
+    if (a.plan === 'feed') { w.eat = fromHand(a.id); w.happy = 0.6; } else { w.pet = 1; w.happy = 1; }
+    this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); this.watch(p); if (a.plan === 'petted') a.mover!.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); a.v = 0; p.idle = 0; a.mover!.stop(); p.next = null; p.stay = null;
     if (this.time > a.until) a.plan = 'stand';
   }
 

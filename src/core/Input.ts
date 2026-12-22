@@ -72,5 +72,8 @@ export class Input {
   /** Zoom by this many wheel notches (positive = further away). */
   addZoom(notches: number): void { this.wheel += notches; }
 
+  /** The rest of this frame sees no new key presses and no turning of the camera (a wheel or panel over the game took them). */
+  consume(): void { this.endFrame(); }
+
   endFrame(): void { this.pressed.clear(); this.lookX = 0; this.lookY = 0; this.wheel = 0; }
 }

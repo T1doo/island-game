@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { buildEmoteClips, ROLL } from './emotes';
 import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
@@ -20,8 +21,13 @@ export type Anim =
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush'
+  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
+
+/** Every finger bone (both bodies share the skeleton): its turn in a flat hand and in a fist. */
+export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion]>();
 
 interface StateDef {
   clip: string;
@@ -50,6 +56,8 @@ const STATES: Record<string, StateDef> = {
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
   bellPullL: { clip: 'bellPullL', fade: 0.2 }, bellPullR: { clip: 'bellPullR', fade: 0.2 }, drumming: { clip: 'drumming', fade: 0.25 }, cranking: { clip: 'cranking', fade: 0.25 }, ropeRing: { clip: 'ropeRing', fade: 0.15 }, brush: { clip: 'brush', fade: 0.12 },
+  e_clap: { clip: 'e_clap', fade: 0.16 }, e_cartwheel: { clip: 'e_cartwheel', fade: 0.06 }, e_backflip: { clip: 'e_backflip', fade: 0.08 }, e_handstand: { clip: 'e_handstand', fade: 0.1 }, e_surprise: { clip: 'e_surprise', fade: 0.05 }, e_pushup: { clip: 'e_pushup', fade: 0.2 },
+  e_belly: { clip: 'e_belly', fade: 0.45 }, e_hug: { clip: 'e_hug', fade: 0.4 }, e_meditate: { clip: 'e_meditate', fade: 0.4 }, roll: { clip: 'roll', fade: 0.07, rate: () => ROLL.clip / ROLL.length },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
   keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
@@ -57,11 +65,11 @@ const STATES: Record<string, StateDef> = {
 };
 
 /** getting into and out of a pose from standing: the clip played in between */
-const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
-const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
+const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
+const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush',
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
@@ -69,6 +77,10 @@ const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
 const GAITS: [string, number][] = [['walk', 1.45], ['jog', 3.5], ['sprint', 6.6]];
+
+/** Other ways of getting along, in place of those: clip and metres per cycle. */
+const STYLES: Record<string, [string, number]> = { wade: ['e_wade', 1.6], sneak: ['crouchWalk', 1.5] };
+export type GaitStyle = '' | 'wade' | 'sneak';
 
 /** The finished clips of each body: every character with that body plays the same set, so they are worked out once. */
 const CLIPS = new WeakMap<THREE.Object3D, Map<string, THREE.AnimationClip>>();
@@ -93,10 +105,11 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
   const rig = new PoseRig(pristine, fist);
-  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
+  for (const [name, q] of open) { const shut = fist.get(name); if (shut) FINGERS.set(name, [q, shut.clone()]); }
   const q = new THREE.Quaternion();
   for (const [name, amount] of [['walk', 0.72], ['jog', 0.5], ['sprint', 0.25], ['jumpLoop', 0.5], ['jumpStart', 0.5], ['jumpLand', 0.5]] as [string, number][]) {
     for (const t of clips.get(name)?.tracks ?? []) {
@@ -137,6 +150,11 @@ export class Animator {
   private fallFor = 0;
   /** in the air after a jump (not a fall), with this leg in front, and how much of it is a running leap */
   private leapt = false; private lead: 'L' | 'R' = 'L'; private stride = 0;
+  /** How it walks when not in the ordinary way. */
+  style: GaitStyle = '';
+  /** Something the body wants to do as soon as it stands still for a moment (shake off water, catch its breath). */
+  urge = '';
+  private stillFor = 0;
   private held = 'idle';
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
@@ -145,7 +163,7 @@ export class Animator {
   backwards = false;
   /** With a hat on, some of that would go through the brim. */
   hat = false;
-  private boredIn = 8 + Math.random() * 8; private lastFidget = '';
+  private boredIn = 8 + Math.random() * 8; private lastFidget = ''; private fidget = '';
   /** current vertical offset of the model for the playing state (metres, before scaling) */
   lift = 0;
 
@@ -210,12 +228,15 @@ export class Animator {
       if (this.once.left <= this.once.fade || (moving && this.once.name === 'jumpLand')) this.once = null;
     }
     // nothing to do for a while: stretch, look out to sea, draw in the sand
-    if (this.once && this.once.name.startsWith('idle') && anim !== 'idle') this.once = null;
+    if (this.once && this.fidget === this.once.name && anim !== 'idle') this.once = null;
+    this.stillFor = anim === 'idle' ? this.stillFor + dt : 0;
+    if (this.urge && this.stillFor > 0.45 && !this.once && this.restless) { this.fidget = this.clips.has(this.urge) ? this.urge : ''; if (this.fidget) this.playOnce(this.fidget, 1, 0.25); this.urge = ''; this.boredIn = 9 + Math.random() * 8; }
     if (anim !== 'idle' || this.once || !this.restless) this.boredIn = Math.max(this.boredIn, 7 + Math.random() * 7);
     else if ((this.boredIn -= dt) < 0) {
       const can = FIDGETS.filter((f) => f.clip !== this.lastFidget && !(f.bare && this.hat));
       this.lastFidget = can[Math.floor(Math.random() * can.length)].clip;
       this.boredIn = 9 + Math.random() * 12;
+      this.fidget = this.lastFidget;
       this.playOnce(this.lastFidget, 1, 0.3);
     }
     if (anim === 'jump' || anim === 'fall') this.airTime += dt;
@@ -245,10 +266,11 @@ export class Animator {
       while (i < GAITS.length - 2 && s > GAITS[i + 1][1]) i++;
       const [a, sa] = GAITS[i], [b, sb] = GAITS[i + 1];
       const u = THREE.MathUtils.clamp((s - sa) / (sb - sa), 0, 1);
-      want.set(a, 1 - u); want.set(b, u);
+      const style = this.style && this.clips.has(STYLES[this.style][0]) ? STYLES[this.style] : null;
+      if (style) want.set(style[0], 1); else { want.set(a, 1 - u); want.set(b, u); }
       const da = this.clips.get(a)!.duration, db = this.clips.get(b)!.duration;
-      const stride = sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
-      const minRate = 0.55 / (da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
+      const stride = style ? style[1] : sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
+      const minRate = 0.55 / (style ? 1.2 : da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
       this.gaitPhase = (this.gaitPhase + (this.backwards ? 1 - (dt * Math.max(s / stride, minRate)) % 1 : dt * Math.max(s / stride, minRate))) % 1;
       fade = 0.18;
     } else {
@@ -292,7 +314,7 @@ export class Animator {
       if (target === 0 && w < 0.004) { w = 0; a.stop(); }
       this.weight.set(name, w);
       a.setEffectiveWeight(w);
-      const gait = GAITS.find((g) => g[0] === name);
+      const gait = name === 'walk' || name === 'jog' || name === 'sprint' || name === 'e_wade' || name === 'crouchWalk';
       if (gait && w > 0) { a.timeScale = 0; a.time = this.gaitPhase * a.getClip().duration; }
     }
     this.mixer.update(dt);

@@ -308,7 +308,7 @@ export class Ship implements Mover {
     this.want = Math.max(this.want, 0.55);
     this.mode = 'leaving';
     this.path = this.curve(new THREE.Vector3(BERTH.x + 62, 0, BERTH.z + 58), 62 * DEG, 0.35, 0.9);
-    this.ctx.audio.play('whoosh', { volume: 0.5, rate: 0.6 });
+    this.ctx.audio.play('canvas', { volume: 0.7, rate: 0.75 });
   }
 
   /** Bring her home: from far away she is first put on the approach. */

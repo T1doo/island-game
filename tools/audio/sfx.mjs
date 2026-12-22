@@ -1,0 +1,170 @@
+// Sound effect check: every recorded effect loads and is heard, and the things that make a sound in the game
+// (tools, doors, fishing, drums, fireworks, the jetpack…) reach the recording meant for them. Engines follow the throttle. Run on a phone-sized
+// touch page as well, because the phone plays the same sounds.
+//   npm run dev   then   node tools/audio/sfx.mjs        (GAME_URL=http://localhost:4173/ for a built game)
+import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+const exe = fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/opt/pw-browsers/chromium';
+const URL0 = process.env.GAME_URL || 'http://localhost:5173/';
+const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', protocolTimeout: 600000, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  ' + info : ''}`); if (!ok) process.exitCode = 1; };
+const errors = [];
+async function open(viewport, query) {
+  const page = await browser.newPage();
+  await page.setViewport(viewport);
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+  page.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText ?? '')) errors.push('REQFAIL ' + r.url()); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+  await page.goto(`${URL0}?auto=1&manual=1&dpr=0.3&${query}`, { waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
+  await page.evaluate(() => {
+    const g = window.__game; g.renderEnabled = false; g.sky.timeScale = 0;
+    // the effects on their own: no music, no ambience
+    g.audio.setVolume('music', 0); g.audio.setVolume('ambience', 0);
+    window.__plays = [];
+    const orig = g.audio.engine.play.bind(g.audio.engine);
+    g.audio.engine.play = (n, o) => { window.__plays.push(n); orig(n, o); };
+  });
+  return page;
+}
+const step = (page, n) => page.evaluate((n) => { const g = window.__game; for (let i = 0; i < n; i++) g.step(1 / 30); }, n);
+/** loudest 125 ms of the output over the next `seconds`, in dB */
+const peak = async (page, seconds = 1.2) => {
+  let top = 0;
+  for (let i = 0; i < Math.round(seconds * 16); i++) { top = Math.max(top, await page.evaluate(() => window.__game.audio.engine.outputLevel())); await sleep(60); }
+  return 20 * Math.log10(top + 1e-6);
+};
+/** what was played while `run` ran (and for `wait` ms after it) */
+const played = async (page, run, wait = 0) => {
+  await page.evaluate((run) => { window.__plays.length = 0; new Function('g', run)(window.__game); }, run);
+  if (wait) await sleep(wait);
+  return page.evaluate(() => window.__plays.slice());
+};
+
+/** Gets into a vehicle, holds the throttle and reports how its engine recordings play: at rest, flat out, and after getting out. */
+async function drive(page, id, keys, idle, busy) {
+  await page.evaluate((id) => {
+    const g = window.__game, v = g.vehicles.list.find((o) => o.spot.id === id); window.__v = v; window.__plays.length = 0;
+    g.player.teleport(v.sim.x, v.sim.z + 2.2); for (let i = 0; i < 12; i++) g.step(1 / 30);
+    g.vehicles.enter(v);
+  }, id);
+  const run = async (frames) => { for (let n = 0; n < frames; n += 6) { await step(page, 6); await sleep(200); } };
+  const read = () => page.evaluate(() => { const s = window.__v.voice; return s ? { rates: s.layers.map((l) => l.src?.playbackRate.value ?? 0), gains: s.layers.map((l) => l.gain.gain.value), out: s.out.gain.value } : null; });
+  await run(idle);
+  const rest = await read(), start = await page.evaluate(() => window.__plays.slice());
+  await page.evaluate((keys) => { for (const k of keys) window.__game.input.keys.add(k); }, keys);
+  await run(busy);
+  const full = await read(), db = await peak(page, 0.8);
+  await page.evaluate(() => { const g = window.__game; g.input.keys.clear(); g.player.stopRide(-20, 2, 200, 0); g.vehicles.riding = null; g.player.teleport(-20, 200); });
+  for (let i = 0; i < 6; i++) { await step(page, 60); await sleep(150); }
+  return { rest, full, db, start, after: await read() };
+}
+const show = (v) => v && `rate ${v.rates.map((r) => r.toFixed(2)).join('/')} level ${v.gains.map((r) => r.toFixed(2)).join('/')}`;
+
+const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
+
+// ---- desktop
+{
+  const page = await open({ width: 640, height: 360, deviceScaleFactor: 1 }, '');
+  await step(page, 30); await sleep(500);
+  // how many takes each effect has, from the generated table (read from disk: a built game does not serve the source)
+  const source = fs.readFileSync(new URL('../../src/audio/sounds.gen.ts', import.meta.url), 'utf8');
+  const table = Object.fromEntries([...source.slice(source.indexOf('SHOTS')).split('}')[0].matchAll(/^\s+(\w+): (\d+),/gm)].map((m) => [m[1], +m[2]]));
+  // every take of every new effect: the file is there, decodes, and comes out of the speakers
+  const quiet = [];
+  for (const name of NEW) {
+    const takes = table[name];
+    check(`${name} is in the table`, takes > 0, `${takes} takes`);
+    let low = 0;
+    for (let v = 0; v < (takes || 1); v++) {
+      await page.evaluate((name, v) => window.__game.audio.play(name, { volume: 1, variant: v }), name, v);
+      await sleep(350);     // the first play only loads the sample
+      await page.evaluate((name, v) => window.__game.audio.play(name, { volume: 1, variant: v }), name, v);
+      const db = await peak(page, 0.6);
+      if (db < -45) low++;
+      quiet.push(`${name}${v + 1} ${db.toFixed(0)}`);
+    }
+    check(`${name} is heard`, low === 0, quiet.splice(0).join(', '));
+    await sleep(250);
+  }
+
+  // the playthings' sounds that are recordings now
+  const at = 'const p = g.player.pos, s = g.play.synth; s.listen(p.x, p.y + 1.6, p.z, 0);';
+  for (const [call, want] of [
+    ['s.creak(p.x + 1, p.y, p.z, 0.4, 1)', 'creak'], ['s.clack(p.x + 1, p.y, p.z, 1.5, 1)', 'clack'], ['s.swash(p.x + 1, p.y, p.z, 1)', 'paddle'],
+    ['s.gull(p.x + 5, p.y + 8, p.z, 1)', 'gull'], ['s.drum(p.x + 1, p.y, p.z, 0, 1); s.drum(p.x + 1, p.y, p.z, 1, 1); s.drum(p.x + 1, p.y, p.z, 2, 1)', 'drum,drum,drum'],
+    ['s.roar(p.x, p.y + 3, p.z, 1.15)', 'burner'], ['s.boom(p.x, p.y + 60, p.z, 1, true)', 'firework,crackle'], ['s.cannon(p.x + 20, p.y, p.z)', 'cannon'],
+  ]) {
+    const got = await played(page, `${at} ${call};`, 900);
+    check(`synth: ${call.split('(')[0].slice(2)}`, got.join(',') === want, got.join(','));
+  }
+  // tools and chests
+  for (const [name, want] of [['open', 'chest_open'], ['loot', 'treasure,bag'], ['piton', 'ting,ting'], ['fire', 'shot,whoosh'], ['hit', 'ting,knock'], ['glider', 'canvas,whoosh'], ['jet', 'match,whoosh']]) {
+    const got = await played(page, `g.gear.onSound('${name}');`, 300);
+    check(`gear: ${name}`, got.join(',') === want, got.join(','));
+  }
+  // houses
+  for (const [name, want] of [['switch', 'switch'], ['tv', 'switch'], ['door', 'door_open'], ['shut', 'door_shut'], ['slide', 'door_slide'], ['splash', 'splash_small']]) {
+    const got = await played(page, `g.villas.onSound('${name}');`, 100);
+    check(`villa: ${name}`, got.join(',') === want, got.join(','));
+  }
+  // the handbook and the map
+  let got = await played(page, 'g.menu.open();', 200);
+  check('handbook opens with a page turning', got.includes('page'), got.join(','));
+  await page.evaluate(() => window.__game.menu.close());
+  got = await played(page, 'g.atlas.toggle();', 200);
+  check('map opens with paper unfolding', got.includes('paper'), got.join(','));
+  await page.evaluate(() => window.__game.atlas.toggle());
+
+  // jetpack: the flame is heard while flying and stops on landing; the wind comes with speed
+  await page.evaluate(() => { const g = window.__game; g.player.teleport(-20, 200); });
+  await step(page, 20);
+  const before = await page.evaluate(() => ({ jet: window.__game.audio.scape.jet.level, rush: window.__game.audio.scape.rush.level }));
+  await page.evaluate(() => { const g = window.__game; g.player.startFlying(); });
+  for (let r = 0; r < 4; r++) { await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 15; i++) { g.player.vel.set(14, 2, 0); g.step(1 / 30); } }); await sleep(300); }
+  const flying = await page.evaluate(() => ({ state: window.__game.player.state, jet: window.__game.audio.scape.jet.level, rush: window.__game.audio.scape.rush.level }));
+  const loud = await peak(page, 0.8);
+  check('jetpack flame while flying', before.jet < 0.01 && flying.state === 'fly' && flying.jet > 0.25, `level ${before.jet.toFixed(2)} → ${flying.jet.toFixed(2)}, output ${loud.toFixed(0)} dB`);
+  check('wind past the ears at speed', before.rush < 0.01 && flying.rush > 0.1, `level ${before.rush.toFixed(2)} → ${flying.rush.toFixed(2)}`);
+  await page.evaluate(() => { const g = window.__game; g.player.stopFlying(); g.player.teleport(-20, 200); });
+  for (let r = 0; r < 4; r++) { await step(page, 30); await sleep(200); }
+  const after = await page.evaluate(() => ({ jet: window.__game.audio.scape.jet.level, rush: window.__game.audio.scape.rush.level }));
+  check('both stop on the ground', after.jet < 0.02 && after.rush < 0.02, `jet ${after.jet.toFixed(2)}, wind ${after.rush.toFixed(2)}`);
+  // engines: the recordings run, rise with the throttle, hand over from idle to running, and stop
+  for (const [id, keys, idle, busy] of [['car1', ['KeyW'], 30, 72], ['boat1', ['KeyW'], 30, 72], ['heli1', ['Space'], 12, 150]]) {
+    const r = await drive(page, id, keys, idle, busy), top = r.full?.rates.length - 1;
+    check(`${id}: engine follows the throttle`, !!r.rest && !!r.full && r.full.rates[top] > r.rest.rates[top] * 1.15 && r.full.out > r.rest.out && r.db > -40, `${show(r.rest)} → ${show(r.full)}, output ${r.db.toFixed(0)} dB`);
+    if (top > 0) { check(`${id}: idle hands over to running`, r.rest.gains[0] > r.rest.gains[1] && r.full.gains[1] > r.full.gains[0]); check(`${id}: starts with an ignition`, r.start.includes('ignition')); }
+    check(`${id}: quiet once left`, r.after === null || r.after.out < 0.01, r.after ? r.after.out.toFixed(3) : 'voice gone');
+  }
+  const horn = await played(page, "g.vehicles.sounds.horn('car');", 50);
+  check('car horn', horn.join(',') === 'horn', horn.join(','));
+  await page.close();
+}
+
+// ---- phone (touch, landscape): same sounds
+{
+  const page = await open({ width: 740, height: 360, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, 'touch');
+  await step(page, 30); await sleep(500);
+  check('phone mode', await page.evaluate(() => document.documentElement.classList.contains('touch')));
+  let low = [];
+  for (const name of ['chest_open', 'hammer', 'canvas', 'firework', 'drum', 'paddle', 'door_open', 'switch']) {
+    await page.evaluate((name) => window.__game.audio.play(name, { volume: 1, variant: 0 }), name);
+    await sleep(350);
+    await page.evaluate((name) => window.__game.audio.play(name, { volume: 1, variant: 0 }), name);
+    const db = await peak(page, 0.6);
+    if (db < -45) low.push(`${name} ${db.toFixed(0)}`);
+  }
+  check('phone: effects are heard', low.length === 0, low.join(', '));
+  const got = await played(page, "g.gear.onSound('open'); g.villas.onSound('door'); g.menu.open();", 300);
+  check('phone: chest, door and handbook sounds', ['chest_open', 'door_open', 'page'].every((n) => got.includes(n)), got.join(','));
+  await page.evaluate(() => window.__game.menu.close());
+  const car = await drive(page, 'car1', ['KeyW'], 30, 72);
+  check('phone: car engine follows the throttle', car.full?.rates[1] > car.rest?.rates[1] * 1.15 && car.db > -40, `${show(car.rest)} → ${show(car.full)}, output ${car.db.toFixed(0)} dB`);
+  await page.close();
+}
+
+check('no errors in the console', errors.length === 0, errors.slice(0, 5).join(' | '));
+await browser.close();

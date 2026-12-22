@@ -51,7 +51,7 @@ export class Coolers implements BeachToy {
     if (this.on < 0) return;
     const s = this.spots[this.on], pl = this.ctx.player;
     this.t += dt;
-    if (this.t > 0.55 && this.t - dt <= 0.55) { this.ctx.synth.clack(s.x, s.y + 0.3, s.z, 1.7, 0.6); this.ctx.synth.clack(s.x, s.y + 0.3, s.z, 2.1, 0.4); }      // ice
+    if (this.t > 0.55 && this.t - dt <= 0.55) this.ctx.audio.playAt('ice', s.x, s.y + 0.3, s.z, 0.6, 3, 25);      // ice
     if (this.t < 1.1 && pl.busy) {      // a hand goes in among the bottles
       const deep = smooth(0.25, 0.55, this.t) * (1 - smooth(0.75, 1.05, this.t));
       const w = smooth(0.05, 0.4, this.t) * (1 - smooth(0.75, 1.05, this.t)), who = pl.character, root = who.root;
@@ -157,7 +157,7 @@ export class Radios implements BeachToy {
       return {
         d: d * 0.6, text: !mine ? '打开收音机' : last ? '关掉收音机' : '换一首曲子', act: () => {
           player.gesture('interact', 0.7);
-          this.ctx.audio.playAt('click', s.x, s.y + 0.8, s.z, 0.6, 3, 25);
+          this.ctx.audio.playAt('switch', s.x, s.y + 0.8, s.z, 0.7, 3, 25);
           if (last) { this.on = -1; this.draw(i, 1); return; }
           if (mine) this.tune++; else { if (this.on >= 0) this.draw(this.on, 1); this.on = i; this.tune = 0; }
           this.barNo = 0; this.next = 0.25;
