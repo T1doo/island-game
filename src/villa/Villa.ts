@@ -6,7 +6,8 @@ import { G } from '../render/globals';
 import { joinPlain, joinShadows } from '../render/joinShadows';
 import { Leaf, turnLeaf } from '../world/Leaf';
 import type { Block, World } from '../world/World';
-import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
+import { gather, gatherWalls, weld } from './farHouse';
+import { FAR, LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
 
 const BASE = import.meta.env.BASE_URL;
@@ -17,9 +18,10 @@ export const LOADED = 420;
 
 interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string; hinge?: number[] }
 interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
-/** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body. `f`: the floor it stands on. */
+/** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body, 'cushion' where someone sits cross-legged on the floor. `f`: the floor it stands on. */
 export interface SeatData { k: string; p: number[]; r: number; label?: string; f?: number }
-interface PoolData { rect: number[]; level: number; floor: number }
+/** `look`: a garden pond (dark and green, unlit) or a hot spring (milky) instead of a swimming pool. */
+interface PoolData { rect: number[]; level: number; floor: number; look?: 'pond' | 'spring' }
 export interface TvData { p: number[]; r: number; w: number; h: number }
 interface ProbeData { min: number[]; size: number[]; cell: number[] }
 export interface VillaData {
@@ -146,6 +148,16 @@ export class Villa {
   private wasNight: boolean | null = null;
   /** furniture indoors, one mesh per material (`indoors` in the site says from where on it is left out) */
   private readonly indoorThings: THREE.Mesh[] = [];
+  /** the furniture as it is drawn from close by, and from across the beach (farHouse.ts) */
+  private readonly fine: THREE.Object3D[] = []; private readonly coarse: THREE.Mesh[] = [];
+  /** what is shown of the furniture at the moment */
+  private look: { coarse: boolean; indoors: boolean } | null = null;
+  /** the same for the walls, from further away still */
+  private readonly walls: THREE.Mesh[] = []; private farWalls: THREE.Mesh | null = null;
+  /** half the size of the house: distances count from its walls */
+  private readonly half: number;
+  /** all doors as they stand when shut, one mesh per material: drawn instead of the doors themselves until one is opened */
+  private readonly shutDoors: THREE.Mesh[] = []; private doorLook = '';
   /** the doors as they are drawn from afar */
   private farDoors: THREE.Mesh | null = null;
   private tvOn: THREE.MeshBasicMaterial | null = null;
@@ -153,7 +165,9 @@ export class Villa {
   private tvCard: THREE.MeshBasicMaterial | null = null;
 
   constructor(readonly site: VillaSite, private lib: MaterialLibrary, private world: World | null, private tex: VillaTextures) {
+    this.half = Math.hypot(site.flat[2] - site.flat[0], site.flat[3] - site.flat[1]) / 2;
     this.group.position.set(site.x, floorY(site), site.z);
+    if (site.daylight) this.light.uniforms.uSkyCurve.value.x = site.daylight;
     this.group.rotation.y = site.rot * Math.PI / 2;
     this.group.updateMatrixWorld(true);
     this.inv.copy(this.group.matrixWorld).invert();
@@ -210,12 +224,12 @@ export class Villa {
     });
     // stairs: a run of low steps, each one walkable
     for (const r of d.ramps) {
-      const [x0, z0, x1, z1, ya, yb, axis] = r;
+      const [x0, z0, x1, z1, ya, yb, axis, open] = r;          // `open`: a flight with another one below it, nowhere solid
       const n = Math.max(1, Math.ceil(Math.abs(yb - ya) / 0.15));
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n, top = ya + (yb - ya) * (ya < yb ? t1 : t0);
         // solid down to the floor where there is no headroom underneath, a thin tread higher up
-        const base = Math.min(ya, yb), bot = top - base < 2.1 ? base : top - 0.3;
+        const base = Math.min(ya, yb), bot = top - base < 2.1 && !open ? base : top - 0.3;
         const box = axis === 0 ? [x0 + (x1 - x0) * t0, bot, z0, x0 + (x1 - x0) * t1, top, z1] : [x0, bot, z0 + (z1 - z0) * t0, x1, top, z0 + (z1 - z0) * t1];
         w?.addBlock(this.worldBox(box));
       }
@@ -315,39 +329,86 @@ export class Villa {
     if (this.farDoors) { this.farDoors.castShadow = this.farDoors.visible = false; root.add(this.farDoors); }
     // the shadow of the whole house is one mesh, and one for each door
     const leaves = new Set(this.doors.flatMap((d) => (d.node ? [d.node] : [])));
+    const collect = (o: THREE.Object3D) => {
+      if (leaves.has(o) || o === this.farDoors) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.getAttribute('uv1') && !this.lib.special((m.material as THREE.Material).name)) this.walls.push(m);
+      o.children.forEach(collect);
+    };
+    collect(root);
+    const wallGeo = gatherWalls(root, this.walls.map((mesh) => ({ mesh, colour: this.lib.flat((mesh.material as THREE.Material).name).color })));
+    if (wallGeo) { this.farWalls = new THREE.Mesh(wallGeo, this.material(FAR, 'lm')); this.farWalls.receiveShadow = true; this.farWalls.visible = false; root.add(this.farWalls); }
     joinShadows(root, true, leaves);
     for (const n of leaves) joinShadows(n, true);
+    {
+      const byMat = new Map<string, Parameters<typeof weld>[0]>(), inv = root.matrixWorld.clone().invert();
+      for (const n of leaves) n.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || m.name === 'shadow') return;
+        const name = (m.material as THREE.Material).name, mix = this.lib.mix(name), key = mix?.name ?? name, list = byMat.get(key) ?? [];
+        byMat.set(key, list);
+        list.push({ geometry: m.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), finish: mix });
+      });
+      for (const [name, list] of byMat) {
+        const clear = name.startsWith('glass') || name.startsWith('sheer'), mesh = new THREE.Mesh(weld(list), this.material(name, 'probe'));
+        mesh.receiveShadow = !clear; if (clear) mesh.renderOrder = 2;
+        mesh.castShadow = !clear; mesh.visible = false;
+        this.shutDoors.push(mesh); root.add(mesh);
+      }
+    }
     // furniture: every placed piece is copied into one mesh per material (a few dozen draw calls for the whole house)
     const groups = new Map<string, THREE.BufferGeometry[]>();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const missing = new Set<string>();
+    const plainParts = new Map<string, Parameters<typeof weld>[0]>();
+    const missing = new Set<string>(), plainer: Record<'i' | 'o', Parameters<typeof gather>[0]> = { i: [], o: [] };
     for (const it of d.items) {
       const parts = own?.get(it.n) ?? kit.get(it.n);
       if (!parts) { missing.add(it.n); continue; }
       m4.compose(pos.set(it.p[0], it.p[1], it.p[2]), q.setFromAxisAngle(up, it.r), sc.setScalar(it.s));
       for (const part of parts) {
-        const g = part.geometry.clone().applyMatrix4(m4);
-        if (part.material === 'screen') { this.addScreen(g); continue; }
-        const key = `${it.o ? 'o' : 'i'}:${part.material}`;
+        if (part.material === 'screen') { this.addScreen(part.geometry.clone().applyMatrix4(m4)); continue; }
+        if (!this.lib.special(part.material)) plainer[it.o ? 'o' : 'i'].push({ geometry: part.geometry, matrix: m4.clone(), colour: this.lib.flat(part.material).color });
+        const mix = this.lib.mix(part.material);
+        if (mix) {
+          const key = `${it.o ? 'o' : 'i'}:${mix.name}`;
+          if (!plainParts.has(key)) plainParts.set(key, []);
+          plainParts.get(key)!.push({ geometry: part.geometry, matrix: m4.clone(), finish: mix });
+          continue;
+        }
+        const g = part.geometry.clone().applyMatrix4(m4), key = `${it.o ? 'o' : 'i'}:${part.material}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(g);
       }
     }
     if (missing.size) console.warn('villa kit: missing', [...missing].join(', '));
+    const furniture: [string, THREE.BufferGeometry | null][] = [...plainParts].map(([key, list]) => [key, weld(list)]);
     for (const [key, list] of groups) {
-      const name = key.slice(2), outdoor = key[0] === 'o';
-      const merged = list.length > 1 ? mergeGeometries(list, false) : list[0];
-      if (!merged) continue;
+      furniture.push([key, list.length > 1 ? mergeGeometries(list, false) : list[0]]);
       if (list.length > 1) for (const g of list) g.dispose();
+    }
+    for (const [key, merged] of furniture) {
+      const name = key.slice(2), outdoor = key[0] === 'o';
+      if (!merged) continue;
       const clear = name.startsWith('glass') || name.startsWith('sheer');
       const mesh = new THREE.Mesh(merged, this.material(name, 'kit'));
       // indoors the baked light already holds the furniture's shadows; on the terrace the sun draws them
       mesh.castShadow = outdoor && !clear; mesh.receiveShadow = !clear;
       if (clear) mesh.renderOrder = 2;
       if (!outdoor) this.indoorThings.push(mesh);
+      if (!this.lib.special(name)) this.fine.push(mesh);
       this.interior.add(mesh);
     }
+    const before = new Set(this.interior.children);
     joinShadows(this.interior, true);
+    for (const o of this.interior.children) if (!before.has(o)) this.fine.push(o);        // its shadow
+    for (const side of ['i', 'o'] as const) {
+      const g = await gather(plainer[side]);
+      if (!g) continue;
+      const mesh = new THREE.Mesh(g, this.material(FAR, 'kit'));
+      mesh.name = 'furniture-far'; mesh.castShadow = side === 'o'; mesh.receiveShadow = true; mesh.visible = false;
+      if (side === 'i') this.indoorThings.push(mesh);
+      this.coarse.push(mesh); this.interior.add(mesh);
+    }
     for (const p of d.pools) this.addWater(p);
     if (this.screens.length) {          // specks with the lit-screen materials: the warm-up pass compiles their shaders
       this.makeTv();
@@ -436,18 +497,20 @@ export class Villa {
 
   private addWater(p: PoolData): void {
     const [x0, z0, x1, z1] = p.rect;
+    const [tint, clear, lit] = p.look === 'pond' ? [[0.05, 0.15, 0.1], 0.72, 0] : p.look === 'spring' ? [[0.4, 0.62, 0.56], 0.86, 0.5] : [[0.1, 0.52, 0.6], 0.62, 1];
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: {
         uTime: G.uTime, uCamPos: G.uCamPos, uSunDir: G.uSunDir, uSunColor: G.uSunColor, uSkyZenith: G.uSkyZenith, uSkyHorizon: G.uSkyHorizon, uAmbient: G.uAmbient,
         uFogColor: G.uFogColor, uFogDensity: G.uFogDensity,
         tN: { value: this.tex.waterNormal }, tCaustics: { value: this.tex.caustics }, uDepth: { value: p.level - p.floor }, uLampOn: this.light.uniforms.uLampOn,
+        uTint: { value: new THREE.Vector3().fromArray(tint as number[]) }, uClear: { value: clear }, uLit: { value: lit },
       },
       vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
         uniform float uTime; uniform vec3 uCamPos; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon; uniform vec3 uAmbient;
         uniform vec3 uFogColor; uniform float uFogDensity;
-        uniform sampler2D tN; uniform sampler2D tCaustics; uniform float uDepth; uniform float uLampOn;
+        uniform sampler2D tN; uniform sampler2D tCaustics; uniform float uDepth; uniform float uLampOn; uniform vec3 uTint; uniform float uClear; uniform float uLit;
         varying vec3 vW;
         void main() {
           vec2 p = vW.xz;
@@ -464,12 +527,12 @@ export class Villa {
           // sunlight dancing on the bottom, seen through the surface
           vec2 q = p + v.xz / max(abs(v.y), 0.3) * uDepth * 0.55 + n.xz * 0.6;
           float c = texture2D(tCaustics, q * 0.42 + uTime * 0.021).r * texture2D(tCaustics, q * 0.33 - uTime * 0.017 + 0.37).r;
-          vec3 body = vec3(0.10, 0.52, 0.60) * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
+          vec3 body = uTint * (uAmbient * 0.55 + uSunColor * 0.22 * sun);
           body *= 0.75 + 3.2 * c * sun;
-          body += vec3(0.05, 0.42, 0.52) * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
+          body += mix(uTint, vec3(0.05, 0.42, 0.52), uLit) * uLit * uLampOn * (0.8 + 1.5 * c);          // underwater lights at night
           vec3 col = mix(body, sky, under ? 0.15 : fr);
           col += uSunColor * pow(max(dot(r, uSunDir), 0.0), 500.0) * 2.0;
-          float a = under ? 0.5 : mix(0.62, 0.98, fr);
+          float a = under ? 0.5 : mix(uClear, 0.98, fr);
           float fog = 1.0 - exp(-pow(distance(vW, uCamPos) * uFogDensity, 2.0));
           col = mix(col, uFogColor, fog);
           gl_FragColor = vec4(col, a);
@@ -643,10 +706,27 @@ export class Villa {
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && off < 130;
-    if (this.interior.visible) { const seen = off < (s.indoors ?? 130); for (const m of this.indoorThings) m.visible = seen; }
-    if (this.farDoors) {
-      const far = off > 85;
-      if (far !== this.farDoors.visible) { this.farDoors.visible = far; for (const d of this.doors) if (d.node) d.node.visible = !far; }
+    if (this.interior.visible) {
+      const was = this.look, indoors = off < (s.indoors ?? 130), coarse = this.coarse.length > 0 && off - this.half > (was?.coarse ? 42 : 45);      // (a little slack, so that it does not flicker on the border)
+      if (!was || was.coarse !== coarse || was.indoors !== indoors) {
+        this.look = { coarse, indoors };
+        for (const m of this.indoorThings) m.visible = indoors;
+        for (const m of coarse ? this.fine : this.coarse) m.visible = false;
+        for (const m of coarse ? this.coarse : this.fine) m.visible = indoors || !this.indoorThings.includes(m as THREE.Mesh);
+      }
+    }
+    if (this.farWalls && near) {
+      const far = off - this.half > 140;
+      if (far !== this.farWalls.visible) { this.farWalls.visible = far; for (const m of this.walls) m.visible = !far; }
+    }
+    if (near) {
+      const look = this.farDoors && off > 85 ? 'far' : this.doors.every((d) => !d.open && d.t === 0) ? 'shut' : 'own';
+      if (look !== this.doorLook) {
+        this.doorLook = look;
+        if (this.farDoors) this.farDoors.visible = look === 'far';
+        for (const m of this.shutDoors) m.visible = look === 'shut';
+        for (const d of this.doors) if (d.node) d.node.visible = look === 'own';
+      }
     }
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
     const night = hour < 6.2 || hour > 17.9;

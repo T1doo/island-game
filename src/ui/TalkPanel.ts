@@ -5,6 +5,11 @@ export interface Chip { text: string; act: () => void; kind?: 'topic' | 'told' |
 /** How long a character stands before the next one, in beats. */
 const rest = (c: string): number => ('。！？…'.includes(c) ? 5 : '，、；—'.includes(c) ? 2.6 : 1);
 
+/** How many seconds a page may be held back for its voice. */
+const WAIT = 0.9;
+/** The words of a page without its gesture mark. */
+const bare = (page: string): string => page.replace(/^\[[^\]]?\]?/, '');
+
 /** Pages of a speech: written lines have `|` between them, and what is too long for the box is cut at a full stop. */
 function pagesOf(text: string, room: number): string[] {
   const out: string[] = [];
@@ -34,6 +39,8 @@ export class TalkPanel {
   isOpen = false;
   /** a page starts with this gesture mark ('' for none); may return how many seconds it takes to say, and the words keep pace with that */
   onPage: (mark: string, line: string) => number = () => 0;
+  /** Can this page be said at once? Asked before it starts, and ahead of time for the one after it. */
+  ready: (line: string) => boolean = () => true;
   onSay: (text: string) => void = () => {};
   onLeave: () => void = () => {};
   private root = document.createElement('div');
@@ -50,6 +57,7 @@ export class TalkPanel {
   private pages: string[] = [];
   private typed = 0;
   private started = -1;
+  private waited = 0;
   private choices: Chip[] = [];
   private offered = false;
   private ripe = 0;
@@ -108,7 +116,7 @@ export class TalkPanel {
 
   /** Begin a new speech; its words follow through `more` and end with `done`. */
   begin(): void {
-    this.text = ''; this.whole = false; this.page = 0; this.shown = 0; this.typed = 0; this.started = -1; this.pages = []; this.offered = false;
+    this.text = ''; this.whole = false; this.page = 0; this.shown = 0; this.typed = 0; this.started = -1; this.waited = 0; this.pages = []; this.offered = false;
     this.words.textContent = ''; this.words.classList.add('waiting');
     this.next.classList.remove('on'); this.chips.replaceChildren(); this.root.classList.add('busy');
   }
@@ -125,13 +133,18 @@ export class TalkPanel {
   }
   /** Is this page's text all there? The last one keeps growing until the speech is done. */
   private get settled(): boolean { return this.whole || this.page < this.pages.length - 1; }
-  private get line(): string { return (this.pages[this.page] ?? '').replace(/^\[[^\]]?\]?/, ''); }
+  private get line(): string { return bare(this.pages[this.page] ?? ''); }
 
   update(dt: number): void {
     if (!this.isOpen) return;
     const line = this.line, raw = this.pages[this.page] ?? '';
     // a mark may still be on its way: wait until it can be told from the words
-    if (raw && this.started !== this.page && (this.settled || raw.length > 3)) { this.started = this.page; this.pace(this.onPage(/^\[([^\]])\]/.exec(raw)?.[1] ?? '', line), line); }
+    if (raw && this.started !== this.page && (this.settled || raw.length > 3) && (this.ready(line) || (this.waited += dt) > WAIT)) {
+      this.started = this.page; this.waited = 0;
+      this.pace(this.onPage(/^\[([^\]])\]/.exec(raw)?.[1] ?? '', line), line);
+      const after = this.pages[this.page + 1];
+      if (after && this.whole) this.ready(bare(after));
+    }
     if (this.started === this.page && this.shown < line.length) {
       this.typed += dt * this.speed;
       const before = this.shown;

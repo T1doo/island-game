@@ -45,7 +45,7 @@ await inRow('自动攀爬', '.switch');
 await inRow('一天有多长', '.seg button', 0); check('day length 10 minutes', (await S()).dayMinutes === 10);
 await inRow('一天有多长', '.seg button', 3); check('time stands still', (await S()).dayMinutes === 0);
 await inRow('一天有多长', '.seg button', 1);
-await inRow('现在想看', '.sky-pick', 3); check('jump to the night sky', Math.abs(await ev(() => window.__game.sky.time) - 22) < 0.2);
+await inRow('现在想看', '.sky-pick', 3); check('jump to the night sky', Math.abs(await ev(() => window.__game.sky.time) - 20.7) < 0.2);
 await inRow('现在想看', '.sky-pick', 1); check('jump to noon', Math.abs(await ev(() => window.__game.sky.time) - 12) < 0.2);
 const sky = () => ev(() => [window.__game.weather.kind, window.__game.weather.mode, [...document.querySelectorAll('.menu-body .menu-row')].find((r) => r.textContent.includes('想看点别的')).querySelector('.menu-note').textContent]);
 await inRow('岛上的天气', '.seg button', 1); await step(); check('always fine', (await sky())[1] === 'clear' && (await S()).weather === 'clear');

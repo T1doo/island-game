@@ -23,8 +23,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(file);
 refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
-const strand = path.basename(file) === 'strand.glb', bay = /^bay\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
-const coarse = bay || path.basename(file) === 'summit.glb';   // (as is the pavilion on the summit)
+const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
+const coarse = bay || /^(summit|stones)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit and the stones)
 const steps = { POSITION: coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, step] of Object.entries(steps)) {
   const a = prim.getAttribute(name)?.getArray();
@@ -73,7 +73,7 @@ function farPieces(doc) {
     if (has.has(`${asset}__${key}__lod2`) || /^(canvas|leaf|frond|glow)/.test(key)) continue;
     // what lies on the sand is small and seen by the dozen: a plain far model for every piece of it
     const small = strand && /^(shell[A-Z]|star|sand|urchin|wrack|drift)/.test(asset) && asset !== 'shellTable';
-    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing)$/).test(asset))) continue;
+    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck)$/).test(asset))) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * (small ? 0.09 : 0.2) / 3) * 3, small ? 0.06 : 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));
@@ -81,6 +81,15 @@ function farPieces(doc) {
     console.log(`  ${asset} ${key}: far model ${count / 3} -> ${less.length / 3} triangles`);
     const mesh = doc.createMesh(`${asset}__${key}__lod2`).addPrimitive(far);
     scene.addChild(doc.createNode(mesh.getName()).setMesh(mesh));
+    // the timber of a tree house throws the shadow for everything that stands on it (leaves and bark throw their own)
+    if (/^(treeHouse|treeDeck|poolDeck)$/.test(asset) && key === 'tri-wood') {
+      const [plain] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.14 / 3) * 3, 0.02, ['Prune']);
+      const shade = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(plain).setBuffer(buffer));
+      compactPrimitive(shade);
+      const own = doc.createMesh(`${asset}__solid-shade__lod0`).addPrimitive(shade);
+      scene.addChild(doc.createNode(own.getName()).setMesh(own));
+      console.log(`  ${asset} shade: ${plain.length / 3} triangles`);
+    }
   }
 }
 

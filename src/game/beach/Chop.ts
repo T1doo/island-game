@@ -19,7 +19,7 @@ const lerp = THREE.MathUtils.lerp;
 
 /** How the axe is held: height and distance of the hand in front of the feet, and how far the handle is tipped forward (radians from upright). */
 type Hold = [y: number, z: number, tip: number, bow: number];
-const READY: Hold = [0.98, 0.36, 0.72, 0.06], HIGH: Hold = [1.62, 0.14, -1.0, -0.12], OVER: Hold = [1.5, 0.42, 0.35, 0.06], DOWN: Hold = [0.62, 0.5, 1.6, 0.72];
+const READY: Hold = [0.98, 0.36, 0.72, 0.06], HIGH: Hold = [1.62, 0.14, -1.0, -0.12], OVER: Hold = [1.5, 0.42, 0.35, 0.06], DOWN: Hold = [0.8, 0.5, 1.88, 0.8];
 const blend = (a: Hold, b: Hold, k: number): Hold => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k)];
 
 interface Half { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; tip: number; spin: number; life: number }

@@ -11,6 +11,7 @@ const clamp = THREE.MathUtils.clamp, GOALS = 5;
 /** Table football: every rod of the player's side slides together, the one at the ball strikes. */
 export class Foosball extends ParlourGame {
   readonly ride = 'foos';
+  readonly leave = '离开球桌';
   private pitch = new Pitch();
   private foe = new Opponent(this.pitch, 1);
   private side: 0 | 1 = 0;

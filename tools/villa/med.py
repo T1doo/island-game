@@ -2,20 +2,30 @@
 import math
 import random
 
+from mathutils import Vector
+
 from kit import item, variant
 
 
 def _spray(k, rnd, p, n, s, bloom, leaf=0.4):
-    """A tuft of paper-thin bracts and leaves around a point."""
+    """A tuft of leaves and flowers around a point; a flower is three paper-thin pointed bracts that open like a cup."""
     from decor import leaf_blade
-    for i in range(n):
+    while n > 0:
         a, e = rnd.uniform(0, 6.28), rnd.uniform(-0.5, 1.2)
         L = rnd.uniform(0.6, 1.0) * s
-        d = (math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e))
-        q = (p[0] + d[0] * L * 0.35, p[1] + d[1] * L * 0.35, p[2] + d[2] * L * 0.35)
-        t = (p[0] + d[0] * L, p[1] + d[1] * L, p[2] + d[2] * L)
-        green = rnd.random() < leaf
-        leaf_blade(k, q, t, L * (0.55 if green else 0.75), rnd.choice(('leaf', 'leaf_dark')) if green else bloom, sag=L * 0.12, fold=0.25, n=2, side=(-math.sin(a), 0.2, math.cos(a)))
+        d = Vector((math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e)))
+        c = Vector(p)
+        if rnd.random() < leaf:
+            leaf_blade(k, c + d * L * 0.35, c + d * L, L * 0.45, rnd.choice(('leaf', 'leaf_dark')), sag=L * 0.12, fold=0.25, n=3, side=(-math.sin(a), 0.2, math.cos(a)))
+            n -= 1
+            continue
+        u = d.cross(Vector((0.3, 1, 0.1))).normalized()
+        w, foot, turn = d.cross(u), c + d * L * 0.6, rnd.uniform(0, 2.1)
+        for i in range(3):
+            t = turn + i * 2.094
+            out = u * math.cos(t) + w * math.sin(t)
+            leaf_blade(k, foot, foot + d * L * 0.34 + out * L * 0.4, L * 0.46, bloom, sag=-L * 0.05, fold=0.3, n=3, side=out.cross(d))
+        n -= 2.6
 
 
 @item('bougainvillea')
@@ -53,6 +63,9 @@ def bougainvillea_top(k, w=3.0, d=1.6, seed=5, bloom='petal_pink'):
         x, z = rnd.uniform(-w / 2, w / 2), rnd.uniform(-d / 2, d / 2)
         edge = abs(z) > d * 0.38
         _spray(k, rnd, (x, rnd.uniform(-0.35, 0.05) if edge else rnd.uniform(0.02, 0.16), z), 7, 0.15, bloom, 0.45)
+
+
+variant('bougainvillea_top_white', 'bougainvillea_top', seed=12, bloom='petal_white')
 
 
 @item('cypress_pot')

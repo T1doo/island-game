@@ -40,4 +40,18 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-8, -7.2, 8, 8.7], [7.8, -1.2, 14, 8.7], [-2.6, 8.4, 2.6, 13], [-5, -9, -2.4, -6], [0, 13, 8, 21], [-1, 14.6, 9, 19.4]],
     pits: [], clear: [[-8, 8, 14, 12], [-2, 12, 10, 22]], lamp: 0.8,
   },
+  {
+    // 栖云小筑: three storeys hung on the south cliff beside the summit trail, just before the rope bridge. All of it stands in
+    // the air on beams and posts, so the ground stays as it is; the porch lies level with the boards of the trail
+    id: 'perch', name: '栖云小筑', x: 96.9, z: -144.85, rot: 0, pad: 149.6, floor: 0.3,
+    flat: [0, 0, 0, 0], blend: 0, bare: [], pits: [], clear: [[-6, -5, 6, 6]], daylight: 0.22,
+    air: [[-5, -4.4, 3.95, 3.95, 0], [-3.95, -2.85, 3.95, 4.1, -3]],
+  },
+  {
+    // 林风阁: an open pavilion of two floors in the forest clearing, looking east over the lawn; a pergola leads to the trail
+    id: 'grove', name: '林风阁', x: -95, z: 106, rot: 1, pad: 11.2, floor: 0.45,
+    flat: [-6.9, -7, 6.9, 19.2], blend: 3.5,
+    bare: [[-6.4, -6.4, 6.4, 6.4], [-2, 6.4, 2, 7.4], [-7.4, -1.6, -6.4, 1.6], [-1.55, 7.3, 1.55, 20.8]],
+    pits: [], clear: [[-8, -8, 8, 20]], lamp: 0.8,
+  },
 ];

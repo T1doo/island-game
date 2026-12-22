@@ -25,7 +25,7 @@ ALBEDO = 0.6
 
 
 def see_through(names=('glass', 'glass_frost', 'sheer', 'sheer_net')):
-    """Glass lets the light through in the bake (no caustics needed)."""
+    """Glass lets the light through in the bake (no caustics needed), and so do shades that go all round their lamp."""
     for name in names:
         m = bpy.data.materials.get(name)
         if not m:
@@ -37,6 +37,8 @@ def see_through(names=('glass', 'glass_frost', 'sheer', 'sheer_net')):
         out = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'][0]
         tr = nt.nodes.new('ShaderNodeBsdfTransparent')
         tr.inputs[0].default_value = (0.92, 0.96, 0.96, 1) if name != 'sheer' else (0.6, 0.6, 0.58, 1)
+        if name.startswith('glow'):
+            tr.inputs[0].default_value = (1, 1, 1, 1)
         nt.links.new(tr.outputs[0], out.inputs[0])
 
 

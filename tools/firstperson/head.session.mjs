@@ -3,6 +3,7 @@
 // the camera is at the eyes, and has to be missing there.
 // node tools/shots/session.mjs tools/firstperson/head.session.mjs "fresh&nosound&nowarm&nohud&t=10"      ONLY=pool,car for a few; SIZE=320x180 is enough
 // SHOTS=1 also saves a picture of each with the handbook open (shots/head-*.png)
+// (places that get rebuilt now and then are looked up in the running game: see `find`)
 const PLACES = {
   walk: [-371.6, -197.9], talk: [6.1, 190.8, '聊聊'], bench: [-371.6, -197.9, '长凳'], bed: [-69.2, 166.4, '躺'], scope: [-369.7, -191.9, '望远镜'], gomoku: [-98.9, -121.7, '五子棋'],
   car: [534.7, 84.6, '越野车'], helicopter: [36.1, 214.3, '直升机'], swing: [524.1, 55.3, '秋千'], slide: [-212.8, -113.2, '滑道'], swim: [-40, 330],
@@ -24,6 +25,11 @@ export default async ({ page, run, shot }) => {
     };
     g.settings.set('autoClimb', true);
   });
+  Object.assign(PLACES, await run((g) => {
+    const rest = (word) => g.sites.rests.find((r) => r.text.includes(word)), at = (o, word, dx = 0) => o && [o.x + dx, o.z, word, o.y];
+    const found = { bench: at(rest('石凳'), '石凳'), bed: at(rest('小床'), '小床'), scope: at(g.places.scopes[0], '望远镜', 0.6), swing: at(g.play.swings.swings[0], '秋千'), gomoku: at(g.play.gomoku.spots[0], '五子棋', 0.9) };
+    return Object.fromEntries(Object.entries(found).filter(([, v]) => v));
+  }));
   const names = [...Object.keys(PLACES), 'pool', 'foos', 'darts', 'cartwheel', 'jetpack'].filter((n) => !only || only.includes(n)), bad = [];
   for (const name of names) for (const view of ['first', 'third']) {
     if (/pool|foos|darts/.test(name)) {      // they come with their building
@@ -37,8 +43,9 @@ export default async ({ page, run, shot }) => {
       const p = g.player; watch.bad = 0; watch.worst = '';
       g.settings.set('view', view);
       if (at) {
-        p.teleport(at[0], at[1]); sim(1.2);
-        if (at[2]) for (let k = 0; k < 14 && !g.interact.prompt?.text?.includes(at[2]); k++) { p.teleport(at[0] + Math.sin(k * 2.4) * 0.13 * k, at[1] + Math.cos(k * 2.4) * 0.13 * k); sim(0.3); }
+        const to = (x, z) => { p.teleport(x, z); if (at[3] !== undefined) p.pos.y = Math.max(p.pos.y, at[3]) + 0.05; };
+        to(at[0], at[1]); sim(1.2);
+        if (at[2]) for (let k = 0; k < 14 && !g.interact.prompt?.text?.includes(at[2]); k++) { to(at[0] + Math.sin(k * 2.4) * 0.13 * k, at[1] + Math.cos(k * 2.4) * 0.13 * k); sim(0.3); }
         if (at[2]) { if (!g.interact.prompt?.text?.includes(at[2])) return `no prompt "${at[2]}", but ${g.interact.prompt?.text}`; g.input.tap('KeyE'); }
       } else if (name === 'cartwheel') { p.teleport(-371.6, -197.9); sim(0.8); p.gesture('e_cartwheel', 1.2); sim(0.35); }
       else if (name === 'jetpack') { p.teleport(-40, 215); sim(0.5); p.startFlying(); }

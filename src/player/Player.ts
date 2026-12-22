@@ -167,14 +167,16 @@ export class Player {
   private readonly wedge = { x: 0, z: 0, t: 0 };        // held at the foot of a slope: since when, and where
   /** Since when, and from where, the player has been walking on the spot. */
   private readonly balk = { x: 0, y: 0, z: 0, t: 0 };
+  /** The same for somebody climbing rock, who shuffles about while a wall keeps them from getting on. */
+  private readonly stuck = { x: 0, y: 0, z: 0, t: 0 };
   private rockSeen = 1;         // seconds since a rock was last in the way
   private wallTime = 0;         // seconds of walking into a wall that could be climbed
 
   constructor(private world: World) { this.facade = new Facade(world, this.pos, () => this.character.height); }
 
   /** Take hold of the wall that somebody going (dx, dz) has before them. False when there is none to climb. */
-  private takeWall(dx: number, dz: number, near: number): boolean {
-    const h = this.facade.find(dx, dz, near);
+  private takeWall(dx: number, dz: number, near: number, off = false): boolean {
+    const h = this.facade.find(dx, dz, near, off);
     if (!h) return false;
     this.facade.take(h);
     this.state = 'wall'; this.vel.set(0, 0, 0); this.crouching = false; this.dive = 0; this.diveVel = 0; this.gliding = false;
@@ -215,6 +217,16 @@ export class Player {
     if (x !== undefined && z !== undefined) { this.pos.x = x; this.pos.z = z; }
     this.pos.y = y ?? this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
     this.poseLock = false; this.state = 'ground'; this.vel.set(0, 0, 0);
+  }
+
+  /** the pose being left was a seat */
+  private seated = false;
+  /** Whoever sat on an edge with nothing under the feet (a jetty, a bank) gets up on to what they sat on, not over the edge. */
+  private offEdge(): void {
+    const p = this.pos, h = this.character.height;
+    if (!this.seated || this.world.groundAt(p.x, p.z, p.y + 0.5) > p.y - 0.3) return;
+    const top = p.y + 0.285 * h, back = 0.2 * h + 0.3, x = p.x - Math.sin(this.yaw) * back, z = p.z - Math.cos(this.yaw) * back;
+    if (Math.abs(this.world.groundAt(x, z, top + 0.3) - top) < 0.2) p.set(x, top, z);
   }
 
   /** Asked on every landing, with the speed of it: how fast what lies underfoot throws the player up again (0: it does not). */
@@ -576,11 +588,11 @@ export class Player {
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
         this.poseExit -= dt;
-        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+        if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       } else if (done || (!this.poseLock && (moving || jump) && this.poseTime > 0.35)) {
-        this.poseExit = this.character.exitTime(this.poseAnim);
+        this.poseExit = this.character.exitTime(this.poseAnim); this.seated = this.poseAnim === 'chair';
         this.poseAnim = 'idle';
-        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+        if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
       if (this.state === 'pose') animSpeed = this.poseSpeed;
@@ -735,9 +747,17 @@ export class Player {
       // a wall somebody built, or the rock of the cave: walking on into it, jumping at it or swimming up to it takes hold
       this.wallTime = this.rockSeen < 0.1 ? 0 : b.t;
       if (slide) this.wedge.t += dt;
+      // somebody on the rock at the foot of a wall, or below one on it, goes on from the rock on to the wall
+      const s = this.stuck;
+      if (!climbing || !moving) { s.t = 0; s.x = p.x; s.y = p.y; s.z = p.z; }
+      else if ((s.t += dt) > 0.24) {
+        const slow = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z) < CLIMB * 0.35 * s.t;
+        s.t = 0; s.x = p.x; s.y = p.y; s.z = p.z;
+        if (slow && canGrab && this.takeWall(this.move.x, this.move.z, 0.8, true)) { this.anim = 'wall'; this.speed = 0; this.settle(dt, time, 0, 0, 0, 0, 0, 0, 0); return; }
+      }
       const grabs = this.grabbed && this.state === 'ground', at = grabs && !moving ? { x: Math.sin(this.yaw), z: Math.cos(this.yaw) } : this.move;
       if (canGrab && !this.dash && !this.gliding && (grabs || (moving && this.wallTime > (this.state === 'air' ? 0.06 : 0.26) && (this.state !== 'air' || this.airTime > 0.1)))) {
-        if (this.takeWall(at.x, at.z, 0.42)) { this.grabbed = false; this.anim = 'wall'; this.speed = 0; this.settle(dt, time, 0, 0, 0, 0, 0, 0, 0); return; }
+        if (this.takeWall(at.x, at.z, 0.42, climbing)) { this.grabbed = false; this.anim = 'wall'; this.speed = 0; this.settle(dt, time, 0, 0, 0, 0, 0, 0, 0); return; }
         if (b.t > 0.26) b.t = 0.16;        // nothing to hold: ask again in a moment
       }
       const r = Math.hypot(p.x, p.z);

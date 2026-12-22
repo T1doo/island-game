@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { sharedLayers } from '../sea/stone';
 import { thinCards } from './thinCards';
 import type { World } from './World';
 
@@ -407,7 +408,7 @@ export class Vegetation {
         // scanned parts keep the plain kind (rock, leaf, solid) for collision; their textured material is `tex-<kind>`
         kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: def.atlas ? this.assets.tex[def.atlas] : this.assets.tex.leaves, fadeFar: def.cullAt, fade: this.fadeFor(type, def), windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
-        terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
+        live: part.kind === 'rock' ? { ...sharedLayers, skirt: type === 'rockA' ? 0.12 : type === 'rockB' ? 0.26 : 0.42, small: type === 'rockA' } : undefined,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,
         barkScale: def.bark === 'palm' ? 0.75 : 0.42, seeThrough: part.kind !== 'rock', greens: part.kind === 'leaf' ? !part.src && !def.atlas : def.bark === 'jungle',
       };

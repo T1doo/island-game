@@ -477,6 +477,49 @@ def sign_camp(k, w, h):
 HANGING.add('sign_camp')
 
 
+@item('sign_grove', w=1.65, h=0.55)
+def sign_grove(k, w, h):
+    """Name board of a garden pavilion: gold brushwork on dark lacquer in a carved frame, leaning forward (origin in its middle, back at z 0)."""
+    with k.push(0, 0, 0.06, pitch=6):
+        k.box(-w / 2, -h / 2, -0.03, w / 2, h / 2, 0.01, 'charred')
+        for i in range(6):                                                            # (in pieces: the shade of the frame stays at its edge)
+            for j in range(3):
+                (u0, u1), (v0, v1) = (i / 6, (i + 1) / 6), (j / 3, (j + 1) / 3)
+                X, Y = (lambda u: (u - 0.5) * w), (lambda q: (q - 0.5) * h)
+                k.quad((X(u0), Y(v0), 0.012), (X(u1), Y(v0), 0.012), (X(u1), Y(v1), 0.012), (X(u0), Y(v1), 0.012), 'sign_grove', uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        for s in (-1, 1):                                                             # frame in two steps, its ends run past the corners
+            k.box(-w / 2 - 0.13, s * (h / 2 + 0.035) - 0.04, -0.035, w / 2 + 0.13, s * (h / 2 + 0.035) + 0.04, 0.03, 'walnut', r=0.008, seg=2)
+            k.box(-w / 2, s * (h / 2 - 0.006) - 0.008, -0.01, w / 2, s * (h / 2 - 0.006) + 0.008, 0.016, 'brass', r=0.003, seg=1)
+            k.box(s * (w / 2 + 0.035) - 0.04, -h / 2 - 0.12, -0.03, s * (w / 2 + 0.035) + 0.04, h / 2 + 0.12, 0.024, 'walnut', r=0.008, seg=2)
+            k.box(s * (w / 2 - 0.006) - 0.008, -h / 2, -0.01, s * (w / 2 - 0.006) + 0.008, h / 2, 0.016, 'brass', r=0.003, seg=1)
+            k.tube([(s * w * 0.36, h / 2 + 0.07, 0), (s * w * 0.36, h / 2 + 0.36, 0.02)], 0.009, 'black_metal', seg=6)
+    k.lamp(0, -0.1, 0.7, power=16, radius=0.2)
+
+
+def _couplet(k, half):
+    """One upright board of a pair, on the face of a post (origin at its foot, back at z 0)."""
+    w, h = 0.3, 1.5
+    k.box(-w / 2 - 0.012, -0.012, 0.0, w / 2 + 0.012, h + 0.012, 0.022, 'walnut', r=0.006, seg=2)
+    k.quad((-w / 2, 0, 0.0232), (w / 2, 0, 0.0232), (w / 2, h, 0.0232), (-w / 2, h, 0.0232), 'couplet_grove', uv=[(half, 0), (half + 0.5, 0), (half + 0.5, 1), (half, 1)])
+
+
+item('couplet_right')(lambda k: _couplet(k, 0.5))
+item('couplet_left')(lambda k: _couplet(k, 0.0))
+@item('stone_bench', w=1.5)
+def stone_bench(k, w):
+    """Garden bench: a thick slab with a rounded edge on two dressed blocks (faces +z)."""
+    k.box(-w / 2, 0.36, -0.21, w / 2, 0.45, 0.21, 'travertine', r=0.02, seg=3)
+    for s in (-1, 1):
+        k.box(s * w * 0.31 - 0.11, -0.12, -0.16, s * w * 0.31 + 0.11, 0.36, 0.16, 'fieldstone', r=0.015, seg=2)
+    for x in (-0.36, 0.36):
+        k.seat('chair', x, 0.452, 0.2, 0, '坐下歇一会儿')
+    k.col(-w / 2, 0, -0.21, w / 2, 0.45, 0.21)
+
+
+variant('planter_stone', 'planter_box', mat='fieldstone', seed=5)
+HANGING.update(('sign_grove', 'couplet_right', 'couplet_left'))
+
+
 @item('split_log_bench', w=1.9)
 def split_log_bench(k, w):
     """Bench of a split log on two stumps, with a rounded back rest (faces +z)."""

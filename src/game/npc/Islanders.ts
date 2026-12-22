@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ThingId } from './wear';
 import type { AudioSystem } from '../../audio';
 import type { Player } from '../../player/Player';
 import { Bubbles } from '../../ui/Bubbles';
@@ -414,7 +415,8 @@ export class Islanders {
   private smallTalk(dt: number): void {
     const { player } = this.host;
     this.hush -= dt; this.watching -= dt;
-    for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
+    if (this.marks) this.judging(dt);
+    for (const [n, s] of this.says) { if (!this.voices.waits(n.def.id)) s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
     if (this.chat) this.goOn(dt);
     else if (!this.quiet && this.hush <= 0) {
       this.hush = 0.5;
@@ -478,6 +480,7 @@ export class Islanders {
   private goOn(dt: number): void {
     const c = this.chat!;
     if (this.quiet || c.people.some((n) => n.talking || !n.about || n.mode !== 'stay') || c.people.every((n) => this.toPlayer(n) > 24)) { this.endChat(); return; }
+    if (c.at >= 0 && this.voices.waits(c.what.who[c.what.lines[c.at].by])) return;
     c.left -= dt;
     if (c.left > 0) return;
     const to = c.what.lines[c.at + 1];
@@ -518,6 +521,8 @@ export class Islanders {
   /** `left`: 10 to 1, the seconds until the fireworks; 0: now; more than that: it will not be long. */
   count(left: number): void {
     const night = this.tonight;
+    // counting is on the second, so the files must be there beforehand
+    if (left > 10) for (const text of COUNT.lines) this.voices.prepare(night?.lead ?? COUNT.who, text);
     if (left > 10) { for (const [id, line] of Object.entries(night ? { [night.lead]: CALL } : SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
     this.endChat(); this.hush = left ? 3 : 14; this.watching = 2;       // no names in front of the numbers in the sky
     const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
@@ -537,6 +542,29 @@ export class Islanders {
   private watching = 0;
   /** Everybody on the beach claps and cheers. */
   cheer(): void { this.crowd().forEach((n, i) => { if (n.free) n.respond(['cheer', 'e_clap', 'n_heart', 'cheer', 'n_laugh'][i % 5], 3 + (i % 3), Math.random() * 0.6); }); }
+
+  /** Those at the rail of the bathing deck have seen somebody go into the plunge pool: they shout, and hold up what it was worth once one looks their way. */
+  judge(how: 'tuck' | 'dive' | 'swing' | 'flop'): void {
+    const on = this.jury();
+    if (!on.length || this.quiet || this.marks || (this.judged && Math.random() > 0.7)) return;
+    this.judged = true; this.marks = { how, t: 0, called: false };
+  }
+  private judged = false;
+  private marks: { how: 'tuck' | 'dive' | 'swing' | 'flop'; t: number; called: boolean } | null = null;
+  private jury(): Npc[] { return this.all.filter((n) => n.owns('score10') && n.free && n.mode === 'stay' && n.pos.distanceTo(this.host.player.pos) < 24); }
+  private judging(dt: number): void {
+    const m = this.marks!, on = this.jury();
+    m.t += dt;
+    if (!on.length || m.t > 14) { this.marks = null; return; }
+    if (this.chat && on.some((n) => this.chat!.people.includes(n))) this.endChat();
+    if (!m.called && m.t > 1.2) { m.called = true; this.call(on.find((n) => n.def.id === 'doudou') ?? on[0], strip(pick(COMMON.bravo))); this.hush = 12; }
+    const c = this.host.camera, seen = V.copy(on[0].pos).setY(on[0].pos.y + 1.2).sub(c.position).normalize().dot(c.getWorldDirection(P)) > 0.6;
+    if (m.t < 1.5 || c.position.y < this.host.world.waterAt(c.position.x, c.position.z, 0) || (!seen && m.t < 9)) return;
+    const worth = { tuck: [10, 10, 10], dive: [9, 10, 9], swing: [9, 8, 9], flop: [2, 2, 2] }[m.how];
+    on.forEach((n, i) => n.respond('n_score', 6.6, 0.1 + i * 0.35 + Math.random() * 0.2, null, [`score${n.def.id === 'doudou' ? 10 : worth[i % 3]}` as ThingId]));
+    this.marks = null;
+    this.host.happened('pool.marks');
+  }
 
   private endChat(): void {
     if (!this.chat) return;

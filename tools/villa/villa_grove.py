@@ -1,4 +1,4 @@
-"""「林风阁」 in the forest clearing (+z looks east over the lawn to the trail).
+"""「林风阁」 in the forest clearing (site at x -95, z 106, turned once: +z looks east over the lawn to the trail).
 
 An open timber pavilion of two floors under double eaves, on a stone terrace:
   ground floor  cookhouse and long tables, open on all sides
@@ -8,6 +8,7 @@ In front a pergola in flower leads from the terrace to the trail.
 import math
 import random
 
+import paving
 from arch import Villa
 
 F0, F1 = 0.0, 3.55
@@ -18,9 +19,12 @@ TER = 6.3                                       # half width of the terrace
 EAVE, SKIRT = 6.35, 0.42                        # the lower roof: reach of its eaves, fall per metre
 Y1 = 2.62                                       # its underside at the eaves
 TOPY, TOPR, TOPP = 6.05, 5.3, 0.62              # the upper roof: underside at the eaves, reach, fall
-PERG = (8.2, 15.4)                              # the pergola, from .. to
+PERG = (8.2, 17.4)                              # the pergola, from .. to
 PROBE_BOUNDS = (-7.5, -0.8, -7.5, 7.5, 10.5, 16.5)
 STEP = 0.15
+# the way of the stone trail past the clearing, as src/world/Trail.ts lays it (middle line, in the building's own metres), and half its width
+TRAIL = [(106 - z, x + 95) for x, z in ((-79.01, 114.97), (-77.91, 113.29), (-76.91, 111.55), (-75.97, 109.73), (-75.11, 107.88), (-74.37, 106.05), (-73.75, 104.18), (-73.29, 102.22), (-72.98, 100.29), (-72.75, 98.31))]
+TRAIL_HALF = 1.12
 STAIR = (-4.62, -3.5, 3.1, -1.7)                # x0, x1, foot and head in z
 
 
@@ -98,7 +102,7 @@ def frame(v):
     v.slab(-q - 0.42, -q, q, q, F1, 0.28, 'wood_floor', 'larch_board', edge=L, holes=[hole], lm_top=1.0, lod='side', shade=True)
     for z in (-3.6, -1.8, 0.0, 1.8, 3.6):                                       # joists
         v.trim.box(x1 + 0.1 if zh - 0.2 < z < zf - 1.2 else -q - 0.3, C0 - 0.19, z - 0.07, q, C0, z + 0.07, L, skip='U')
-    v.stair(x0, x1, zf, zh, F0, F1, 21, axis='z', tread=L, open_sides=('+', '-'), through=True)
+    v.stair(x0, x1, zf, zh, F0, F1, 21, axis='z', tread=L, open_sides=('+', '-'), through=True, timber=L)
     lattice(v, x1 + 0.06, zh, x1 + 0.06, zf - 1.3, F1)
     lattice(v, x0 - 0.02, zf - 1.28, x1 + 0.06, zf - 1.28, F1)
     # railing between the upper posts
@@ -171,7 +175,7 @@ def pergola(v):
     L = 'larch'
     z0, z1 = PERG
     w, y = 1.55, -0.45
-    n = 4
+    n = 5
     for i in range(n):
         z = z0 + (z1 - z0) * i / (n - 1)
         for s in (-1, 1):
@@ -184,13 +188,13 @@ def pergola(v):
             v.beam((s * w, y + 2.2, z), (s * (w - 0.5), y + 2.84, z), 0.07, 0.08, L)
     for s in (-1, 1):
         v.beam((s * w, y + 2.73, z0 - 0.45), (s * w, y + 2.73, z1 + 0.45), 0.12, 0.2, L)
-    m = 19
+    m = 24
     for i in range(m):
         z = z0 - 0.35 + (z1 - z0 + 0.7) * i / (m - 1)
         v.beam((-w - 0.35, y + 3.05, z), (w + 0.35, y + 3.05, z), 0.045, 0.07, L)
     rnd = random.Random(6)
     z = TER + 1.12
-    while z < z1 + 1.6:                                                          # flagstones
+    while z < z1 + 3.4:                                                          # flagstones up to the kerb of the trail
         d = rnd.uniform(0.5, 0.72)
         x = -1.25
         while x < 1.2:
@@ -198,6 +202,6 @@ def pergola(v):
             if 1.25 - b < 0.3:
                 b = 1.25
             t = y + rnd.uniform(0.02, 0.035)
-            v.trim.box(x + 0.015, y - 0.05, z + 0.015, b - 0.015, t, z + d - 0.015, 'fieldstone', skip='D')
+            paving.flag(v, [(x + 0.015, z + d - 0.015), (b - 0.015, z + d - 0.015), (b - 0.015, z + 0.015), (x + 0.015, z + 0.015)], t, y - 0.06, 'fieldstone', TRAIL, TRAIL_HALF, (0, 0))
             x = b
         z += d

@@ -50,7 +50,7 @@ import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { settleLagoonHouse } from '../villa/lagoon';
-import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
+import { applyVillaPads, clearVillaPads, pavedGround } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
@@ -94,6 +94,7 @@ import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
+import { Models } from './play/kit';
 import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
@@ -121,6 +122,7 @@ import { Vehicles } from './vehicles/Vehicles';
 import { Album } from './photo/Album';
 import { Journal } from '../ui/journal/Journal';
 import { addSections } from '../ui/journal/sections';
+import { Guests } from './photo/Guests';
 import { PhotoMode, type Subject } from './photo/PhotoMode';
 import { lens as faunaLens } from '../fauna/motion';
 
@@ -232,7 +234,7 @@ export class Game {
   /** animals on land and in the air */
   readonly fauna: Fauna;
   /** the player's camera, and the photos taken with it */
-  readonly photo: PhotoMode; readonly album: Album;
+  readonly photo: PhotoMode; readonly album: Album; private guests!: Guests;
   /** the travel journal in the handbook; other systems add a chapter with `journal.add` */
   readonly journal: Journal;
   /** what the player hears while they compose a picture: nothing, so that the keys move the camera and not them */
@@ -350,7 +352,7 @@ export class Game {
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedRounds()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
@@ -446,7 +448,7 @@ export class Game {
       this.interact.providers.push((pl) => ball.offer(pl));
     }
     { const lm = this.world.meta.landmarks;
-      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+      this.stacks = new StoneStacks(this.world, new Models(assets), [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint() ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
@@ -627,6 +629,7 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
+        whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -669,6 +672,7 @@ export class Game {
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
+      this.play.pool.onEntry = (how) => this.npcs.judge(how);
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -873,6 +877,10 @@ export class Game {
   /** The player's camera (O): what it needs from the rest of the game. */
   private camcorder(canvas: HTMLElement, mobile: boolean): PhotoMode {
     let hadMouse = false;
+    this.guests = new Guests({
+      world: this.world, fauna: this.fauna, store: this.play.store, person: (id) => this.npcs.byId(id), hour: () => this.sky.time, time: () => this.time,
+      outdoors: () => !this.cave.under.active && this.player.state !== 'swim' && !this.villas.zoneName(this.player.pos),
+    });
     const page = document.documentElement.classList, kind = (id: string) => (id === 'dog' || id === 'cat' ? 'pet' : 'animal');
     const photo = new PhotoMode({
       world: this.world, player: this.player, camera: this.camera, renderer: this.renderer, post: this.post, album: this.album, mobile,
@@ -918,6 +926,7 @@ export class Game {
         if (hadMouse && !this.menu.isOpen && !this.touch.active) this.canvas.requestPointerLock?.()?.catch?.(() => {});
       },
       view: (p) => this.journal.viewer.show(p),
+      guests: this.guests,
     }, canvas);
     this.touch.addAction('拍照', 'KeyO');
     this.touch.onCamera = () => this.input.tap('KeyO');
@@ -1451,7 +1460,7 @@ export class Game {
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
+      try { this.photo.before(); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
     if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();
