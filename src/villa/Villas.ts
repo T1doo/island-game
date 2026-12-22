@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G } from '../render/globals';
 import type { World } from '../world/World';
 import { MaterialLibrary } from './materials';
-import { VILLAS, type VillaSite } from './sites';
+import { VILLAS, type VillaSite, toWorld } from './sites';
 import { stationById } from '../game/tv/stations';
 import { Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
@@ -58,6 +58,23 @@ export class Villas {
   constructor(private world: World | null, private tex: VillaTextures, private renderer: THREE.WebGLRenderer | null, private sites: VillaSite[] = VILLAS) {
     this.group.add(this.fill);
     this.started = this.init();
+  }
+
+  /** Lamp light at a place in one of the buildings (world space), for people who are lit through their materials: colour times strength into `out`. */
+  lampLight(id: string, at: THREE.Vector3, out: THREE.Color): THREE.Color {
+    const v = this.villas.find((x) => x.site.id === id);
+    if (!v?.ready) return out.setRGB(0, 0, 0);
+    const l = v.local(at, this.tmp);
+    l.y += 1.1;
+    return out.multiplyScalar(v.lampAt(l, out) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1));
+  }
+
+  /** Who works in a building and where they stand (world space, yaw as for people), or null until its data are there. */
+  staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null {
+    const v = this.villas.find((x) => x.site.id === id);
+    if (!v?.data || !v.group.parent) return null;
+    const base = v.group.position.y, at = (x: number, y: number, z: number) => { const [wx, wz] = toWorld(v.site, x, z); return new THREE.Vector3(wx, base + y, wz); };
+    return (v.data.staff ?? []).map((s) => ({ role: s.role, at: at(s.at[0], s.at[1], s.at[2]), yaw: s.r + v.site.rot * Math.PI / 2, path: s.path?.map(([x, z]) => at(x, s.at[1], z)) }));
   }
 
   /**

@@ -67,6 +67,31 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** One syllable of somebody talking: a short hum with a vowel to it. No words, only the tune of a voice. */
+  voice(x: number, y: number, z: number, pitch: number, volume = 1): void {
+    const a = this.at(x, y, z, volume, 3, 16);
+    if (!a) return;
+    const { ctx, out, t } = a, f = 178 * pitch, o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createBiquadFilter(), len = 0.075;
+    o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * 0.93, t + len);
+    v.type = 'bandpass'; v.frequency.value = 520 + Math.random() * 760; v.Q.value = 0.9;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(v); v.connect(g); g.connect(out);
+    o.start(t); o.stop(t + len + 0.03);
+    o.onended = () => { o.disconnect(); v.disconnect(); g.disconnect(); };
+  }
+
+  /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
+  strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
+    const a = this.at(x, y, z, volume, 4, 38);
+    if (!a) return;
+    chord.forEach((_, i) => {
+      const f = chord[up ? chord.length - 1 - i : i], t = a.t + i * (up ? 0.011 : 0.018);
+      this.tone(a.ctx, a.out, t, f, 0.12, 0.85, 'triangle', 0, 0.003);
+      this.tone(a.ctx, a.out, t, f * 2.003, 0.035, 0.4, 'sine', 0, 0.002);
+      this.burst(a.ctx, a.out, t, 0.018, 0.02, 'highpass', 2600);
+    });
+  }
+
   /** A big bronze bell: a deep hum under a cluster of partials that are not quite in tune, ringing for seconds. */
   bell(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     const a = this.at(x, y, z, 0.5 * volume, 14, 520);
@@ -97,6 +122,25 @@ export class Synth {
       });
       reeds[0].onended = () => { for (const o of reeds) o.disconnect(); lp.disconnect(); g.disconnect(); };
     }
+  }
+
+  /** A statue humming: a low voice with its mouth closed, swelling and dying away over four seconds. */
+  hum(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.5 * volume, 10, 260);
+    if (!a) return;
+    const { ctx, out, t } = a, f = 98 * pitch, len = 4.2, lp = ctx.createBiquadFilter(), g = ctx.createGain(), sway = ctx.createOscillator(), depth = ctx.createGain();
+    lp.type = 'lowpass'; lp.Q.value = 2.5; lp.frequency.setValueAtTime(240, t); lp.frequency.linearRampToValueAtTime(620, t + 1.3); lp.frequency.linearRampToValueAtTime(260, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.34, t + 0.7); g.gain.setValueAtTime(0.34, t + 1.9); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    sway.frequency.value = 4.6; depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(f * 0.012, t + 1.6);
+    sway.connect(depth); lp.connect(g); g.connect(out);
+    const voices = ([[1, 'sawtooth'], [1.004, 'sawtooth'], [0.5, 'triangle'], [1.5, 'sine']] as [number, OscillatorType][]).map(([mul, type]) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.setValueAtTime(f * mul * 0.97, t); o.frequency.linearRampToValueAtTime(f * mul, t + 0.5);
+      depth.connect(o.frequency); o.connect(lp); o.start(t); o.stop(t + len + 0.05);
+      return o;
+    });
+    sway.start(t); sway.stop(t + len + 0.05);
+    voices[0].onended = () => { for (const o of voices) o.disconnect(); sway.disconnect(); depth.disconnect(); lp.disconnect(); g.disconnect(); };
   }
 
   /** A small bell or wind chime. */

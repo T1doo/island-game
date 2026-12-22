@@ -79,7 +79,9 @@ class Villa:
                 op['_y0'] = sill
                 self._arch(op, along_x, c, a, b, head - rise, head, t, mats, lm, lod)
             self._fill(op, along_x, c, a, b, sill, head - rise, t)
-            if op.get('kind') == 'glass' and lod in ('-', '+') and sill > y0 + 0.2:
+            if op.get('vault') or op.get('round'):
+                self._vault(op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod)
+            elif op.get('kind') == 'glass' and lod in ('-', '+') and sill > y0 + 0.2:
                 self._window_trim(along_x, c, a, b, sill, head, ht, -1 if lod == '-' else 1, arched=bool(rise))
             cur = b
         solid(cur, s1, y0, y1)
@@ -166,6 +168,78 @@ class Villa:
             self._bx(T, along_x, p, q, ya, yb, *across(ht - 0.005, ht + 0.05), FRAME)
         self._bx(T, along_x, a - 0.05, b + 0.05, sill - 0.022, sill + 0.012, *across(-ht + 0.005, -ht - 0.035), 'oak')
         self._bx(T, along_x, a, b, sill, sill + 0.012, *across(-0.045, -ht), 'oak', skip='D')
+
+    def _vault(self, op, along_x, c, a, b, sill, head, ht, mats, cap, lm, tile, lod, n=9):
+        """Rounds off an opening: `vault=<rise>` curves its head, `round=True` makes the whole opening a circle (or an ellipse).
+        The corners are filled with wall, a slim frame follows the curve and dressed stones go round it outside."""
+        m, hw = (a + b) / 2, (b - a) / 2
+        full = bool(op.get('round'))
+        rise = (head - sill) / 2 if full else float(op['vault'])
+
+        def at(s, y, d):
+            return (s, y, d) if along_x else (d, y, s)
+
+        def curve(k, grow=0.0, up=1):                      # k from 0 (springing) to n (crown)
+            t = math.pi / 2 * k / n
+            return (hw + grow) * math.cos(t), up * (rise + grow) * math.sin(t)
+        for up in ((1, -1) if full else (1,)):
+            spring = head - rise if up > 0 else sill + rise
+            edge = head if up > 0 else sill
+            for sx in (-1, 1):
+                arc = [(m + sx * curve(k, up=up)[0], spring + curve(k, up=up)[1]) for k in range(n + 1)]
+                for side in (0, 1):                        # the corner between the curve and the square opening, both faces
+                    d = c + (ht if side else -ht)
+                    nrm = (0, 0, 1 if side else -1) if along_x else (1 if side else -1, 0, 0)
+                    self.shell.poly([at(m + sx * hw, edge, d)] + [at(s, y, d) for s, y in reversed(arc)], mats[side], lm=lm[side], tile=tile, normal=nrm)
+                self._bx(self.trim, along_x, *sorted((m + sx * hw, m + sx * hw * 0.45)), edge - 0.012, edge + 0.012, c - ht + 0.003, c + ht - 0.003, mats[0],
+                         skip='EWUD' if along_x else 'NSUD', mats={'N': mats[0], 'S': mats[1], 'W': mats[0], 'E': mats[1]})
+                for k in range(n):                         # reveal, then the frame that follows it
+                    (s0, y0), (s1, y1) = arc[k], arc[k + 1]
+                    into = at(2 * m - s0 - s1, 2 * spring - y0 - y1, 0.0)
+                    self.shell.poly([at(s0, y0, c - ht), at(s0, y0, c + ht), at(s1, y1, c + ht), at(s1, y1, c - ht)], cap, lm=0.35, normal=into)
+                    if op.get('kind') == 'glass':
+                        g = [curve(q, -0.055, up) for q in (k, k + 1)]
+                        i0, i1 = [(m + sx * q[0], spring + q[1]) for q in g]
+                        for side in (-1, 1):
+                            nrm = (0, 0, side) if along_x else (side, 0, 0)
+                            d = c + side * 0.045
+                            self.trim.poly([at(s0, y0, d), at(s1, y1, d), at(*i1, d), at(*i0, d)], FRAME, normal=nrm)
+                        self.trim.poly([at(*i0, c - 0.045), at(*i0, c + 0.045), at(*i1, c + 0.045), at(*i1, c - 0.045)], FRAME, normal=into)
+        if lod not in ('-', '+'):
+            return
+        out = -1 if lod == '-' else 1
+        f, w = c + out * ht, 0.15
+        T, stone = self.trim, 'travertine'
+
+        def stones(s0, y0, s1, y1, S0, Y0, S1, Y1, proud, mid):
+            """One wedge stone: inner edge (s0,y0)-(s1,y1), outer edge (S0,Y0)-(S1,Y1), standing `proud` of the wall."""
+            d = f + out * proud
+            nrm = (0, 0, out) if along_x else (out, 0, 0)
+            T.poly([at(s0, y0, d), at(s1, y1, d), at(S1, Y1, d), at(S0, Y0, d)], stone, normal=nrm)
+            for (p, q) in (((s0, y0), (s1, y1)), ((S0, Y0), (S1, Y1)), ((s0, y0), (S0, Y0)), ((s1, y1), (S1, Y1))):
+                away = ((p[0] + q[0]) / 2 - mid[0], (p[1] + q[1]) / 2 - mid[1])
+                T.poly([at(*p, f - out * 0.004), at(*q, f - out * 0.004), at(*q, d), at(*p, d)], stone, normal=at(away[0], away[1], 0.0))
+        for up in ((1, -1) if full else (1,)):
+            spring = head - rise if up > 0 else sill + rise
+            for sx in (-1, 1):
+                for k in range(n):
+                    e = 0.03 / n                            # open joints between the stones
+                    q = [curve(k + e, 0.0, up), curve(k + 1 - e, 0.0, up), curve(k + e, w, up), curve(k + 1 - e, w, up)]
+                    q = [(m + sx * u, spring + v) for u, v in q]
+                    mid = (sum(u for u, _ in q) / 4, sum(v for _, v in q) / 4)
+                    stones(*q[0], *q[1], *q[2], *q[3], 0.03, mid)
+        if not full:
+            spring = head - rise
+            for sx in (-1, 1):                              # jambs down to the sill, on a small impost
+                p, q = sorted((m + sx * hw, m + sx * (hw + w)))
+                y0 = max(sill, sill + (0.02 if sill > 0 else 0))
+                self._bx(T, along_x, p, q, y0, spring - 0.07, *sorted((f - out * 0.004, f + out * 0.03)), stone, rot=True)
+                self._bx(T, along_x, p - 0.02, q + 0.02, spring - 0.07, spring, *sorted((f - out * 0.004, f + out * 0.055)), stone)
+            y = head                                        # keystone
+            stones(m - 0.07, y - 0.012, m + 0.07, y - 0.012, m - 0.11, y + w + 0.07, m + 0.11, y + w + 0.07, 0.07, (m, y + w / 2))
+            if sill > 0.2 and op.get('kind') == 'glass':
+                self._bx(T, along_x, a - w - 0.03, b + w + 0.03, sill - 0.06, sill + 0.02, *sorted((c + out * 0.045, f + out * 0.08)), stone)
+                self._bx(T, along_x, a - 0.05, b + 0.05, sill - 0.022, sill + 0.012, *sorted((c - out * 0.045, c - out * (ht + 0.035))), 'oak')
 
     def band(self, x0, z0, x1, z1, y0, y1, out, t=0.3, mat='travertine'):
         """Stone string course over a floor edge, along an outside wall's line. `out` = -1 or 1: the outer side."""

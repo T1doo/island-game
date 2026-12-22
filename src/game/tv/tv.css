@@ -30,7 +30,7 @@
 /* beside the picture, never over it: the platforms ask for an uncovered player */
 .tv-rail { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; width: calc(min(150px, 15vw) - 24px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: center; color: #fff8ea; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 .tv-title { font-size: 16px; font-weight: 800; line-height: 1.3; }
-.tv-from { font-size: 12.5px; }
+.tv-from { font-size: 12px; white-space: nowrap; }
 .tv-status { min-height: 34px; font-size: 12.5px; line-height: 1.35; }
 .tv-status.air::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff5a48; }
 .tv-btn { min-height: 44px; padding: 0 6px; border: 0; border-radius: 14px; background: rgba(255, 252, 244, 0.92); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }

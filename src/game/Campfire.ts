@@ -28,10 +28,12 @@ export class Campfire {
   onChange: (lit: boolean) => void = () => {};
   private readonly light = new THREE.PointLight(0xff9440, 0, 18, 1.7);
   private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 }, uDay: { value: 1 } };
-  private readonly seats: { x: number; y: number; z: number }[] = [];
+  /** seats somebody else (an islander) sits on are not offered */
+  taken: (x: number, z: number) => boolean = () => false;
+  readonly seats: { x: number; y: number; z: number }[] = [];
   private igniteAt = -1;
 
-  constructor(private readonly at: { x: number; y: number; z: number }, yaw: number) {
+  constructor(readonly at: { x: number; y: number; z: number }, yaw: number) {
     this.group.position.set(at.x, at.y, at.z);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const [x, z] of LOG_SEATS) this.seats.push({ x: at.x + x * c + z * s, y: at.y + LOG_TOP, z: at.z - x * s + z * c });
@@ -51,7 +53,7 @@ export class Campfire {
       return { text: '把火熄灭', act: () => { player.startPose('kneel', { yaw: face, duration: 1.2 }); this.set(false); } };
     }
     for (const s of this.seats) {
-      if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25) {
+      if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25 && !this.taken(s.x, s.z)) {
         return { text: '坐到木头上', act: () => player.sitOn(s.x, s.z, s.y, Math.atan2(f.x - s.x, f.z - s.z)) };
       }
     }

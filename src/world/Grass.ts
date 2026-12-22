@@ -19,6 +19,7 @@ export class Grass {
   /** ground that is built over, as a map of squares half a metre wide that repeats around the camera */
   private bare = new THREE.DataTexture(new Uint8Array(BARE_N * BARE_N), BARE_N, BARE_N, THREE.RedFormat, THREE.UnsignedByteType);
   private bareRects: Rect[] = [];
+  private paved: Rect[] = [];
   private bareAt = new THREE.Vector2(1e9, 1e9);
 
   constructor() {
@@ -189,14 +190,17 @@ export class Grass {
   /** Ground without grass: the floors of houses that the player has built. */
   setBare(rects: Rect[]): void { this.bareRects = rects; this.bareAt.set(1e9, 1e9); }
 
+  /** Ground that never has grass: floors of the island's own tents and huts. */
+  pave(rects: Rect[]): void { this.paved = rects; this.bareAt.set(1e9, 1e9); }
+
   private paintBare(x: number, z: number): void {
     if (Math.abs(x - this.bareAt.x) < 12 && Math.abs(z - this.bareAt.y) < 12) return;
     const blank = this.bareAt.x > 1e8;
     this.bareAt.set(x, z);
-    if (!this.bareRects.length && !blank) return;
+    if (!this.bareRects.length && !this.paved.length && !blank) return;
     const data = this.bare.image.data as unknown as Uint8Array, half = BARE_N * BARE_M / 2;
     data.fill(0);
-    for (const r of this.bareRects) {
+    for (const r of [...this.paved, ...this.bareRects]) {
       if (r.minX > x + half || r.maxX < x - half || r.minZ > z + half || r.maxZ < z - half) continue;
       const wrap = (i: number) => ((i % BARE_N) + BARE_N) % BARE_N;
       for (let j = Math.round(r.minZ / BARE_M); j < Math.round(r.maxZ / BARE_M); j++) for (let i = Math.round(r.minX / BARE_M); i < Math.round(r.maxX / BARE_M); i++) {
