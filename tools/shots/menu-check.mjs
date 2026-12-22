@@ -79,7 +79,7 @@ check('key list is there', await ev(() => document.querySelectorAll('.menu-body 
 
 // ---- bag
 await click('.menu-tab[data-id=bag]');
-const inv = () => ev(() => { const i = window.__game.inventory; return { worn: [...i.worn], flight: i.freeFlight, gun: i.known('ropegun') }; });
+const inv = () => ev(() => { const i = window.__game.inventory; return { worn: [...i.worn], jet: i.has('jetpack'), gun: i.known('ropegun') }; });
 check('bag shows tools and decorations', await ev(() => document.querySelectorAll('.bag-tile:not(.blank):not(.locked)').length) >= 13);
 const pals = () => ev(() => ['parrot', 'dog', 'cat'].map((id) => (id === 'parrot' ? window.__game.inventory.isWorn('parrot') : window.__game.fauna.along(id))).join());
 for (const [n, want] of [[2, 'true,true,false'], [0, 'false,true,false'], [2, 'false,true,true'], [0, 'true,true,true']]) { await click('.menu-body .pal .switch', n); check('companion switch ' + n, (await pals()) === want, await pals()); }
@@ -93,14 +93,11 @@ await click('.bag-tile:not(.blank)', 6); w = await inv();
 check('second tap takes it off', !w.worn.includes('hatPirate') && w.worn.length === before, w.worn.join(','));
 await click('.bag-tile:not(.blank)', 8); await click('.bag-tile:not(.blank)', 8); w = await inv();
 check('second tap puts one on', w.worn.includes('shades'), w.worn.join(','));
-await ev(() => window.__rows()); await click('.menu-body [data-row="飞行模式"] .switch');
-check('flight mode on', (await inv()).flight === true);
-await ev(() => window.__rows()); await click('.menu-body [data-row="飞行模式"] .switch');
-check('flight mode off', (await inv()).flight === false);
+check('the jetpack is there from the start, with no switch for it', (await inv()).jet === true && await ev(() => { window.__rows(); return !document.querySelector('.menu-body [data-row="飞行模式"]'); }));
 await ev(() => window.__rows()); await click('.menu-body [data-row="从头再来"] .menu-button');
 check('starting over asks twice', (await inv()).gun === true && await ev(() => { window.__rows(); return document.querySelector('.menu-body [data-row="从头再来"] .menu-button').textContent === '再点一次确认'; }));
 await click('.menu-body [data-row="从头再来"] .menu-button');
-check('starting over empties the bag', (await inv()).gun === false && await ev(() => document.querySelectorAll('.bag-tile.locked').length) >= 12);
+check('starting over empties the bag but keeps the jetpack', (await inv()).gun === false && (await inv()).jet === true && await ev(() => document.querySelectorAll('.bag-tile.locked').length) >= 12);
 
 // ---- character
 await click('.menu-tab[data-id=character]');
