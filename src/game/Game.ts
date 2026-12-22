@@ -7,7 +7,7 @@ import { CameraRig } from '../player/CameraRig';
 import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
-import { G } from '../render/globals';
+import { G, lookFrom } from '../render/globals';
 import { Post } from '../render/Post';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -593,6 +593,7 @@ export class Game {
   }
 
   /** The field of view of whichever view is in use. */
+  private chest = new THREE.Vector3();
   private get fov(): number { return this.first.on ? this.settings.data.fovFirst : this.settings.data.fov; }
 
   private applySettings(d: SettingsData): void {
@@ -843,9 +844,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    // from outside, walls between the lens and the character open up; through the character's eyes nothing does, and things may come close
-    if (this.first.on) G.uFocus.value.copy(cam); else G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
-    G.uClose.value = this.first.on ? 3.5 : 1;
+    lookFrom(this.first.on, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep

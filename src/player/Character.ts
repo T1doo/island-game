@@ -81,6 +81,8 @@ export class Character {
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
   private noHead = false;
+  /** First person: leave the whole body out of the picture for now. */
+  set unseen(on: boolean) { if (this.avatar) this.avatar.unseen = on; }
   /** The middle between the eyes, measured from the head joint of the upright model: metres up and forward. */
   readonly eyes = new THREE.Vector2(0.075, 0.085);
   private fallSpeed = 0;
@@ -320,6 +322,17 @@ export class Character {
     if (!head) { this.root.localToWorld(out.set(0, 0.87 * this.height, 0)); return false; }
     head.updateWorldMatrix(true, false);
     out.setFromMatrixPosition(head.matrixWorld);
+    return true;
+  }
+
+  /** The opening of the collar: its middle, the way out of it along the neck, and the way the chest faces, in world space. */
+  collar(at: THREE.Vector3, up: THREE.Vector3, front: THREE.Vector3): boolean {
+    const b = this.avatar?.bones, neck = b?.get('neck_01'), chest = b?.get('spine_03'), l = b?.get('upperarm_l'), r = b?.get('upperarm_r');
+    if (!neck || !chest || !l || !r) return false;
+    neck.updateWorldMatrix(true, false); l.updateWorldMatrix(true, false); r.updateWorldMatrix(true, false);
+    at.setFromMatrixPosition(neck.matrixWorld);
+    up.copy(at).sub(A.setFromMatrixPosition(chest.matrixWorld)).normalize();
+    front.setFromMatrixPosition(l.matrixWorld).sub(A.setFromMatrixPosition(r.matrixWorld)).cross(up).normalize();
     return true;
   }
 
