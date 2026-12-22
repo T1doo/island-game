@@ -731,10 +731,11 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
 export const TABLE = { top: 0.73, plate: 0.23, glass: [-0.2, 0.33] as [number, number] };
 
 /** Dances in the order the game cycles through them: clip name and the name shown to the player. `floor`: hands or back on the ground, not for everybody. */
-export const DANCES: { clip: string; name: string; floor?: boolean }[] = [
-  { clip: 'dance', name: '律动' }, { clip: 'dance_street', name: '街舞' }, { clip: 'dance_moon', name: '太空步' }, { clip: 'dance_robot', name: '机械舞' }, { clip: 'dance_break', name: '霹雳舞', floor: true },
-  { clip: 'dance_flare', name: '托马斯全旋', floor: true }, { clip: 'dance_shuffle', name: '鬼步舞' }, { clip: 'dance_kemu', name: '科目三' }, { clip: 'dance_floss', name: '甩手舞' },
-  { clip: 'dance_ripple', name: '电流舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
+/** `beat`: seconds from one beat to the next, and when the first one falls (the body is at its lowest). */
+export const DANCES: { clip: string; name: string; floor?: boolean; beat: [number, number] }[] = [
+  { clip: 'dance', name: '律动', beat: [0.5, 0.255] }, { clip: 'dance_street', name: '街舞', beat: [0.4747, 0.176] }, { clip: 'dance_moon', name: '太空步', beat: [0.5188, 0.1] }, { clip: 'dance_robot', name: '机械舞', beat: [0.486, 0] }, { clip: 'dance_break', name: '霹雳舞', floor: true, beat: [0.5272, 0] },
+  { clip: 'dance_flare', name: '托马斯全旋', floor: true, beat: [0.701, 0.295] }, { clip: 'dance_shuffle', name: '鬼步舞', beat: [0.4113, 0.16] }, { clip: 'dance_kemu', name: '科目三', beat: [0.42, 0.202] }, { clip: 'dance_floss', name: '甩手舞', beat: [0.376, 0.09] },
+  { clip: 'dance_ripple', name: '电流舞', beat: [0.6125, 0] }, { clip: 'dance_disco', name: '迪斯科', beat: [0.5, 0.386] }, { clip: 'dance_hula', name: '草裙舞', beat: [0.5, 0.496] }, { clip: 'dance_seaweed', name: '海草舞', beat: [0.6, 0.316] }, { clip: 'dance_whirl', name: '旋风转', beat: [0.5, 0] },
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */
