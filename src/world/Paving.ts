@@ -329,15 +329,26 @@ export class Paving {
     if (this.closed) {
       const m = parts[sections - 1], h = H(d1), y = kerbTop(d1), [, e] = find(d1), n = Math.max(2, Math.round(h * 2 / 0.9)), at = (k: number) => -h + 2 * h * k / n;
       for (let k = 0; k < n; k++) m.slab([pt(d1, at(k) + 0.005, y), pt(d1, at(k + 1) - 0.005, y), pt(d1, at(k + 1) - 0.005, y), pt(d1, at(k) + 0.005, y)].map((p, q): P3 => { const f = q < 2 ? 0.02 : KERB; return [p[0] + e.dx * f, p[1], p[2] + e.dz * f]; }), 0.3, this.tone(0.96), 0.018, 0.5);
-      const out = KERB - 0.015, foot = (l: number) => { const p = pt(d1, l, 0); return below(p[0] + e.dx * (out + 0.06), p[2] + e.dz * (out + 0.06)); }, low = Math.min(...[-1, -0.5, 0, 0.5, 1].map((k) => foot(h * k)));
+      const out = KERB - 0.015, wide = h - 0.015, foot = (l: number) => { const p = pt(d1, l, 0); return below(p[0] + e.dx * (out + 0.06), p[2] + e.dz * (out + 0.06)); }, low = Math.min(...[-1, -0.5, 0, 0.5, 1].map((k) => foot(h * k)));
       const face = (l: number, v: number): P3 => { const p = pt(d1, l, v); return [p[0] + e.dx * out, v, p[2] + e.dz * out]; }, top = y - 0.26;
-      for (let c = Math.floor(low / COURSE) - 1; c * COURSE < top; c++) for (let l = -h - (c & 1) * 0.2; l < h - 0.01;) {
-        const w = 0.32 + this.rnd() * 0.36, a = Math.max(-h, l), b = Math.min(h, l + w), y0 = c * COURSE, y1 = Math.min(top, y0 + COURSE);
+      for (let c = Math.floor(low / COURSE) - 1; c * COURSE < top; c++) for (let l = -wide - (c & 1) * 0.2; l < wide - 0.01;) {
+        const w = 0.32 + this.rnd() * 0.36, a = Math.max(-wide, l), b = Math.min(wide, l + w), y0 = c * COURSE, y1 = Math.min(top, y0 + COURSE);
         l += w;
         if (b - a < 0.05 || y1 < Math.min(foot(a), foot(b)) - 0.12 || y1 - y0 < 0.02) continue;
         m.face(face(b - 0.007, y0 + 0.007), face(a + 0.007, y0 + 0.007), face(a + 0.007, y1 - 0.007), face(b - 0.007, y1 - 0.007), e.dx, e.dz, 0.02 + this.rnd() * 0.035, this.tone(0.9));
       }
-      for (const to of [m, walls]) to.quad(face(h, low - 0.3), face(-h, low - 0.3), face(-h, y), face(h, y), EARTH);
+      // the side walls stop at the last station: a stone in every course closes the corner
+      for (const sd of [-1, 1]) {
+        const edge = (f: number, v: number): P3 => { const p = pt(d1, sd * wide, v); return [p[0] + e.dx * f, v, p[2] + e.dz * f]; }, o = pt(d1, 0, 0), q = pt(d1, sd, 0), ox = q[0] - o[0], oz = q[2] - o[2];
+        for (let c = Math.floor(low / COURSE) - 1; c * COURSE < top; c++) {
+          const y0 = c * COURSE + 0.007, y1 = Math.min(top, (c + 1) * COURSE) - 0.007;
+          if (y1 - y0 < 0.01) continue;
+          const A = edge(0.004, y0), B = edge(out, y0), C = edge(out, y1), D = edge(0.004, y1);
+          if (sd > 0) m.face(A, B, C, D, ox, oz, 0.025 + this.rnd() * 0.02, this.tone(0.9)); else m.face(B, A, D, C, ox, oz, 0.025 + this.rnd() * 0.02, this.tone(0.9));
+        }
+        for (const to of [m, walls]) { const A = edge(-0.01, low - 0.3), B = edge(out, low - 0.3), C = edge(out, top), D = edge(-0.01, top); if (sd > 0) to.quad(A, B, C, D, EARTH); else to.quad(B, A, D, C, EARTH); }
+      }
+      for (const to of [m, walls]) to.quad(face(wide, low - 0.3), face(-wide, low - 0.3), face(-wide, top), face(wide, top), EARTH);
       const posts = Math.round(h), rail = (l: number): P3 => { const p = pt(d1, l, y - 0.03); return [p[0] + e.dx * KERB / 2, p[1], p[2] + e.dz * KERB / 2]; };
       for (let k = 0; k <= posts; k++) {
         const p = rail(-h + 0.09 + (2 * h - 0.18) * k / posts), q = k ? rail(-h + 0.09 + (2 * h - 0.18) * (k - 1) / posts) : null;
