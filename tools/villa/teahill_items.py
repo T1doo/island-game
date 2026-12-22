@@ -1,4 +1,4 @@
-"""Pieces for the tea house on the hill (their own download: tea_kit.glb).
+"""Pieces for the tea house on the hill (their own download: teahill_kit.glb).
 
 `python tools/villa/build_kit.py --own tea` writes them; see furniture.py for the conventions of an @item.
 What the player moves (kettle, lidded bowl, cups, the leaves in the wok) is drawn by src/game/play/Tea.ts, not here.

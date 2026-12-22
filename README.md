@@ -61,6 +61,7 @@
 - 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
 - 按 `E` 的互动都带一个接触点 `at`（`Offer.at`，把手、铃绳这类细东西加 `knob`），`src/player/Touch.ts` 会让手真的伸到那里，远一点就先走一步过去；不写 `at` 时手碰到提示所在的东西。双手的活用 `character.reach`，眼睛会自己看着手。
 - 梯子要把横档画在哪里告诉 `route.setRungs`（或 `Climbable.rungs`），手和脚就会落在横档上。`ctx.face(yaw, pitch, beside)` 里的 `beside` 只在第三人称里把镜头转到侧面。
+- 走、跑、跳、下落、落地时双手在哪里、手指怎么弯，还有脚步、落地、转头在画面里的轻重，都在 `src/player/Stride.ts`（`WALK`、`RUN`、`LEAP`、`FALL` 各写手在身后和身前两个位置）；设置里关掉起伏时眼睛不动，手照样摆。`character.fingers(side, curl, weight, loose)`：`curl` 0 是摊平，1 是握着棍子，2 是握紧的拳头，`loose` 让空手的手指自然地一根比一根弯。
 - 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
 - 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；从外面看永远是完整的人（一个个活动里打开手册再关上）：`SIZE=320x180 node tools/shots/session.mjs tools/firstperson/head.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 - 头画不画由 `first.through()` 每帧决定一次，只看镜头是不是在眼睛的位置；新玩法要用自己的镜头时直接移动镜头就行，不用管头。
@@ -310,7 +311,8 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - **每次合并前都要真的开始一次**：`GAME_URL=… node tools/perf/start.mjs`（手机加 `PHONE=1`，第一次来玩加 `NEW=1`）。它像玩家一样点“开始探索”，让浏览器自己一帧帧跑；别的脚本用 `auto=1&manual=1` 手动走帧，看不到只有真正开始时才会出的错。
 - 某个系统出错时，`src/core/guard.ts` 只停下那个系统，在控制台报告一次，其余照常运行；连续出错的会休息 5 秒再试。直接挂在 `Game` 上、每帧调用 `update` 等方法的新系统会自动受到保护。
 - 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
-- 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
+- 草（`src/world/Grass.ts`）切成小块，只画镜头里的。近处和远处各只画一次：草丛的位置存在一张小贴图里，每帧只告诉着色器哪些小块在镜头里；每块的草丛数必须相同，所以总数要是 8 的倍数的平方。
+- 船队的小东西（`src/game/sail/materials.ts` 的 `Many`）离镜头 70 米以外时，整件合并成一次绘制；小帆船近看要画 13 次。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
 - 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
@@ -420,7 +422,7 @@ python tools/characters/make_anims.py         # 动作包 → public/models/char
 node tools/characters/shoot_presets.mjs       # 岛民头像（需要先 npm run dev）
 ```
 
-别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。
+别墅（`tools/villa/`，需要 pip install bpy numpy pillow，以及上面那组 npm 工具）：墙体、楼板、楼梯和泳池写在 `villa_<名字>.py`，家具摆放写在 `villa_<名字>_rooms.py`，家具模型库是 `furniture.py` 和 `decor.py`。位置在 `src/villa/sites.ts`，地面在运行时整平，不需要重新烘焙地形。餐厅等公共建筑用同一套工具：建筑是 `villa_rest.py` 和 `villa_rest_rooms.py`，餐饮家具在 `dining.py`，招牌和菜单板由 `make_signs.py` 画出（`ATLAS_FONT_CACHE` 指向放着两种字体 ttf 的目录），位置在 `src/villa/publicSites.ts`；菜单在 `src/game/dining/menus.ts`（改菜名要同时改 `make_signs.py`），菜品和饮料的模型在 `dishes.py`（每道菜分成一口一口的几块，颜色和接触阴影都画在顶点上，走近餐厅时才加载）。山上的中式房子（栖云小筑 `villa_perch.py`、听松茶舍 `villa_tea.py`）另有一套构件 `cnstyle.py`（翘角瓦顶、花格窗、推拉门、栏杆、可以上下叠放的木楼梯、月洞门），家具在 `mount_items.py`（单独打包成 `mount_kit.glb`：`build_kit.py --own mount`），挂轴、屏风和匾额由 `make_mount_art.py` 画出。
 
 ```bash
 for a in $(python tools/villa/materials.py); do node tools/assets/fetch.mjs acg $a 1K-JPG; done   # 下载材质原图

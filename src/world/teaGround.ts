@@ -146,7 +146,7 @@ export function refineTeaHill(assets: GameAssets): void {
   const fine = assets.fine!, { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, fc = fine.cell, fn = fine.n, tile = fine.tile;
   const base = before!.slice();                                          // the old slope with what others have dug since
   for (let k = 0; k < base.length; k++) if (h[k] !== mine![k]) base[k] += h[k] - mine![k];
-  const old = groundOf({ meta: assets.meta, height: base }), now = groundOf(assets), house = VILLAS.find((v) => v.id === 'tea');
+  const old = groundOf({ meta: assets.meta, height: base }), now = groundOf(assets), house = VILLAS.find((v) => v.id === 'teahill');
   const squares: IsleSquare[] = [];
   for (let sz = 100; sz < 200; sz += tile) for (let sx = 300; sx < 500; sx += tile) squares.push({ x: sx, z: sz, h: new Float32Array(fn * fn) } as IsleSquare);
   const S = paths.flatMap((p) => p.stations.map((s, i): [Station, Station] | null => p.stations[i + 1] ? [s, p.stations[i + 1]] : null).filter((q) => q !== null));

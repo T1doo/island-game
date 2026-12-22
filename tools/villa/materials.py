@@ -47,6 +47,22 @@ MATS = {
     'palm_thatch': dict(acg='ThatchedRoof001A', tile=2.0, tint=(1.12, 1.0, 0.84), rough=1.0, sat=0.8),
     'palm_thatch_dark': dict(acg='ThatchedRoof001A', tile=2.0, tint=(0.62, 0.52, 0.4), rough=1.0, sat=0.8),     # the shaded ends of the courses
     'drift_board': dict(acg='Wood092', tile=1.6, tint=(1.42, 1.42, 1.4), rough=1.0, sat=0.3, boards=8),
+    # ---- the houses on the mountain (cnstyle.py): grey clay tiles, red-brown lacquered timber, the grey stone of the trail
+    'clay_grey': dict(acg='Concrete034', tile=0.9, tint=(0.4, 0.43, 0.46), rough=0.95, share='concrete'),
+    'clay_grey_d': dict(acg='Concrete034', tile=0.9, tint=(0.22, 0.235, 0.255), rough=1.0, share='concrete'),
+    'clay_grey_l': dict(acg='Concrete034', tile=0.9, tint=(0.5, 0.53, 0.56), rough=0.95, share='concrete'),
+    'rosewood': dict(acg='Wood067', tile=1.3, tint=(2.0, 1.36, 1.1), rough=0.75, rot=True, share='walnut'),
+    'rosewood_board': dict(acg='Wood092', tile=1.6, tint=(0.86, 0.5, 0.36), rough=0.95, sat=0.62, share='larch_board'),
+    'plank_old': dict(acg='Wood092', tile=1.6, tint=(0.98, 0.74, 0.54), rough=0.62, sat=0.62, share='larch_board'),
+    'stone_grey': dict(acg='Bricks075A', tile=2.6, tint=(0.82, 0.86, 0.88), rough=1.0, share='fieldstone'),
+    'flag_grey': dict(acg='Tiles139', tile=3.2, tint=(0.86, 0.9, 0.92), rough=0.9, share='floor_stone'),
+    'granite': dict(acg='Concrete034', tile=1.4, tint=(0.86, 0.87, 0.86), rough=1.0, share='concrete'),
+    'rock_pale': dict(acg='Concrete034', tile=0.8, tint=(0.66, 0.68, 0.67), rough=1.0, share='concrete'),
+    'silk_red': dict(color=(0.55, 0.035, 0.03), rough=0.6),
+    'glow_red': dict(color=(0.8, 0.09, 0.05), rough=0.6, emit=(0.62, 0.05, 0.02)),
+    'celadon': dict(color=(0.42, 0.6, 0.5), rough=0.18),
+    'moss': dict(color=(0.13, 0.2, 0.06), rough=1.0),
+    'mount_art': dict(color=(1, 1, 1), rough=0.9, art='mt_atlas'),      # scrolls, boards and screens, painted by make_mount_art.py
     # ---- soft goods
     'linen': dict(acg='Fabric062', tile=0.45, tint=(1.1, 1.07, 1.0), rough=1.0, size=512),
     'linen_white': dict(acg='Fabric045', tile=0.7, tint=(1.12, 1.11, 1.08), rough=1.0, size=512),
@@ -156,7 +172,7 @@ MATS = {
     'sign_grove': dict(color=(1, 1, 1), rough=0.6, art=34),
     'couplet_grove': dict(color=(1, 1, 1), rough=0.7, art=35),
     'wave_chart': dict(color=(1, 1, 1), rough=0.85, art=32),
-    # ---- the tea house (villa_tea.py): dark old timber, grey tiles, blue stone; signs and scrolls painted by make_tea_art.py
+    # ---- the tea house on the tea hill (villa_teahill.py): dark old timber, grey tiles, blue stone; signs and scrolls painted by make_tea_art.py
     'tea_timber': dict(acg='Wood092', tile=1.6, tint=(0.56, 0.37, 0.26), rough=0.82, share='larch'),
     'tea_board': dict(acg='Wood092', tile=1.6, tint=(0.74, 0.54, 0.39), rough=0.9, share='larch_board'),
     'tea_floor': dict(acg='WoodFloor052', tile=2.2, tint=(0.74, 0.58, 0.45), rough=0.7, share='wood_floor'),

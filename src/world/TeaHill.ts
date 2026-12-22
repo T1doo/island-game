@@ -19,7 +19,7 @@ const JOINT = 0.014, COPING = 0.42, LIP = 0.07, THICK = 0.17;
 const FIRST = 0.88, ROW = 1.34, HALF_ROW = 0.47, PIECE = 1.16;
 /** A gap to walk through, every so many degrees. */
 const LANE = 1.7, LANES = 24;
-/** The little pavilion on the fourth terrace (villa_tea.py) */
+/** The little pavilion on the fourth terrace (villa_teahill.py) */
 const PAVILION = { x: 416.4, z: 119, r: 3.7 };
 const WARM: [number, number, number] = [0.8, 0.5, 0.26];
 

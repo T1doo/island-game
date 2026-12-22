@@ -1,137 +1,128 @@
-"""「云岫茶舍」, furnishing. Coordinates as in villa_tea.py; `Room` comes from the restaurant.
+"""听松茶舍, furnishing. Coordinates as in villa_tea.py (x right, z towards the sunset, metres); yaw 0 = the item faces +z."""
+import math
 
-`P(name, x, y, z, yaw)`: yaw in degrees, 0 = the item's front faces the court (+z), 90 = the sea (+x), -90 = -x, 180 = north.
-"""
 from villa_rest_rooms import Room
-from villa_tea import BAYS, BAYZ, C0, COURT, CX, F1, GN, GS, GX, PAV, PS, PX, RS, RX, UB, UC, WN, WS, WX, Y2, ZM, ZN, ZS, h_upper, upp, low, WY, WR
+from villa_tea import C, C0, C1, F0, F1, PAV, POND
+
+BACK = -7.3                                     # face of the back wall
 
 
 def furnish(v):
+    import mount_items  # noqa: F401
     R = Room(v)
-    columns(R)
     hall(R)
-    roasting(R)
     upstairs(R)
-    outside(R)
+    balcony(R)
+    garden(R)
+    lanterns(R)
+    staff(R)
 
 
-def columns(R):
-    P, v = R.P, R.v
-    for x in BAYS:
-        for z in (ZN, ZS):
-            P('tea_post_core', x, 0, z, o=1)
-    for z in BAYZ[1:-1]:
-        for x in (-CX, CX):
-            P('tea_post_core', x, 0, z, o=1) if abs(z - ZM) > 1.6 else None
-    for (x, z) in v.gallery:
-        P('tea_post', x, 0, z, o=1)
-        yaw = (90 if x > 0 else -90) if abs(x) == GX and z not in (GN, GS) else 0 if z > 0 else 180
-        P('tea_bracket', x, 2.76, z, yaw, s=0.7, o=1)
-    for (x, z) in v.wing:
-        P('tea_post_wing', x, 0, z, o=1)
-    for (x, z) in v.balcony:
-        P('tea_post_up', x, F1, z, o=1)
-    for (x, y, z) in v.pavilion:
-        P('tea_post_pav', x, y, z, o=1)
-    x, y, z = PAV
-    P('eave_lantern', x, y + 3.0, z, o=1)
-    yb = h_upper(0, PS) - 0.19
-    for (x, z) in v.balcony:
-        P('tea_bracket', x, yb - 0.36, z, (90 if x > 0 else -90) if abs(x) == PX and z != PS else 0, s=0.75, o=1)
-    for x in (-RX, -1.13, 1.13, RX):
-        for z in (ZN, RS):
-            P('tea_post_room', x, F1, z, o=1)
-    for z in (-2.3, -0.4):
-        for x in (-RX, RX):
-            P('tea_post_room', x, F1, z, o=1)
+def table(R, x, z, y, kind='square_table', seats='NESW', stool='round_stool', off=0.67, menu='tea', h=0.76, half=0.47):
+    """A square table with stools on the named sides."""
+    R.P(kind, x, y, z)
+    for s in seats:
+        dx, dz, yaw = {'N': (0, -1, 0), 'S': (0, 1, 180), 'W': (-1, 0, 90), 'E': (1, 0, -90)}[s]
+        R.P(stool, x + dx * off, y, z + dz * off, yaw)
+    if menu:
+        R.top(x - half, z - half, x + half, z + half, y + h, menu)
 
 
 def hall(R):
-    P = R.P
-    zt = -1.86
-    P('tea_brew_table', 0, 0.012, zt, 0)
-    P('drum_stool_wood', 0, 0.012, zt - 0.62, 0)
-    for x in (-0.55, 0.55):
-        P('drum_stool_wood', x, 0.012, zt + 0.66, 180)
-    P('drum_stool_wood', 1.26, 0.012, zt, -90)
-    P('tea_scroll', 0, 1.98, ZN + 1.775, 0, s=0.86)
-    P('tea_couplet_l', -1.12, 1.95, ZN + 1.78, 0, s=0.8)
-    P('tea_couplet_r', 1.12, 1.95, ZN + 1.78, 0, s=0.8)
-    P('vase_branch', -1.95, 0.012, ZN + 1.72, 0)
-    P('incense_stand', 1.98, 0.012, ZN + 1.72, 0)
-    P('tea_cabinet', -4.15, 0.012, ZN + 0.16, 0)
-    P('tea_counter', -4.15, 0.012, -2.5, 0)
-    P('tea_scroll_words', -CX + 0.16, 1.85, -2.95, 90)
-    for s in (-1, 1):
-        P('square_table', s * 3.85, 0.012, 2.35, 0)
-        P('long_bench', s * 3.85, 0.012, 2.35 - 0.74, 0)
-        P('long_bench', s * 3.85, 0.012, 2.35 + 0.74, 180)
-        P('long_bench', s * 3.85 - 0.74, 0.012, 2.35, 90)
-        P('long_bench', s * 3.85 + 0.74, 0.012, 2.35, -90)
-        P('silk_lantern', s * 3.85, C0 - 0.1, 2.35)
-        P('silk_lantern', s * 2.3, C0 - 0.1, -0.6)
-    P('silk_lantern', -4.15, C0 - 0.1, -2.1)
-    P('camellia_tub', 5.6, 0.012, 3.35)
-    P('camellia_tub', -5.6, 0.012, 3.35, 120)
-
-
-def roasting(R):
-    P = R.P
-    P('tea_stove', -9.78, 0.012, WN + 0.68, 0)
-    P('tea_rack', -11.62, 0.012, WN + 0.68, 0)
-    P('tea_roll_table', -11.66, 0.012, ZM, 90)
-    P('tea_rack', -11.78, 0.012, 1.5, 90)
-    P('tea_basket', -7.0, 0.012, WN + 0.5, 30)
-    P('tea_basket_b', -7.55, 0.012, WN + 0.55, 100)
-    P('tea_basket_dry', -6.95, 0.012, 1.75, 40)
-    P('tea_hats', -CX - 0.15, 1.75, 1.72, -90, s=0.8)
-    y = WY + low(WR) - 0.24
-    P('silk_lantern', -10.85, y, ZM)
-    P('silk_lantern', -7.9, y, ZM)
+    P, y = R.P, F0
+    P('tea_wall', -2.75, y, BACK + 0.18)
+    P('tea_counter', -2.78, y, -5.55)
+    table(R, -3.1, -2.95, y)
+    table(R, 3.15, -3.35, y)
+    P('low_chest', 1.05, y, BACK + 0.22, 0)
+    P('flower_vase', 0.72, 0.76, BACK + 0.22)
+    P('book_pile', 1.35, 0.76, BACK + 0.22, 9)
+    P('scroll_poem', 1.05, 1.42, BACK, 0)
+    P('bonsai_stand', 4.42, y, -1.6, -90)
+    P('fern_pot', -4.42, y, -1.55)
+    for (x, z) in ((-3.1, -2.95), (3.15, -3.35)):
+        P('palace_lantern', x, C0, z)
+    P('palace_lantern', 0.0, C0, -2.1)
+    P('palace_lantern_s', -2.6, C0, -5.9)
+    P('switch', 1.45, 1.2, -1.32, 180)
+    P('sign_tea', 0.0, 2.52, 0.5, 0)
+    for x in (-4.6, 4.6):
+        P('red_lantern', x, 2.22, 0.42)
+    for x in (-2.9, 2.9):
+        P('red_lantern', x, 1.93, 0.42)
 
 
 def upstairs(R):
     P, y = R.P, F1
-    P('tea_brew_table', 2.75, y, -1.35, 90)                      # the host looks out over the sea
-    P('drum_stool_wood', 2.13, y, -1.35, 90)
-    for z in (-1.9, -0.8):
-        P('drum_stool_wood', 3.41, y, z, -90)
-    P('cushion_table', -2.6, y, 1.15, 0)
-    P('cushion_table', 1.75, y, 1.3, 0)
-    P('zither_table', -3.2, y, -1.35, -90)
-    P('drum_stool_wood', -2.78, y, -1.35, -90)
-    P('incense_stand', -4.15, y, -0.02, 90)
-    P('tea_scroll_words', -2.12, y + 1.75, ZN + 0.16, 0)
-    P('vase_branch', -4.15, y, ZN + 0.55)
-    P('camellia_tub', 4.15, y, ZN + 0.55)
-    top = Y2 + upp(UB) - 0.24
-    P('silk_lantern_long', 0, top, UC)
-    for (x, z) in ((-2.6, 1.15), (1.75, 1.3), (2.75, -1.35), (-3.0, -1.35)):
-        P('silk_lantern_low', x, h_upper(x, z) - 0.2, z)
+    # behind the round screen: low table before the round window
+    P('rush_mat', -2.55, y + 0.002, -4.7, 90)
+    P('tea_table_low', -2.55, y + 0.014, -4.7, 90)
+    P('floor_cushion', -2.55, y + 0.014, -5.75, 0)
+    P('floor_cushion_b', -2.55, y + 0.014, -3.65, 180)
+    P('floor_cushion_b', -3.32, y + 0.014, -4.7, 90)
+    R.top(-2.9, -5.3, -2.2, -4.1, y + 0.345, 'tea')
+    P('incense_table', -3.35, y, -6.95, 0)
+    P('scroll_wide', -2.55, y + 1.2, BACK, 0)
+    P('bonsai_stand', -3.5, y, -3.0, 90)
+    P('palace_lantern', -2.55, C1, -4.7)
+    # the other side: games table, books, a day bed by the garden window
+    P('square_table_bare', 1.0, y, -4.35)
+    for (dx, yaw) in ((-0.67, 90), (0.67, -90)):
+        P('round_stool', 1.0 + dx, y, -4.35, yaw)
+    P('game_board', 1.0, y + 0.761, -4.35)
+    P('kang_bed', 3.35, y, -4.4, -90)
+    P('tea_shelf', 3.55, y, -6.75, -90)
+    P('palace_lantern', 1.0, C1, -4.35)
+    P('switch', -0.85, y + 1.2, -2.72, 180)
 
 
-def outside(R):
-    P, y = R.P, -0.47
-    P('tea_sign', 0, F1 + 2.5, PS + 0.1, 0, s=0.86, o=1)
-    for s, n in ((-1, 'tea_couplet_l'), (1, 'tea_couplet_r')):
-        P(n, s * 1.24, 1.42, GS + 0.115, 0, o=1)
-    for x in (-5.0, -2.5, 2.5, 5.0):
-        P('eave_lantern', x, 2.98, GS - 0.5, o=1)
-    for z in (-3.2, 2.5):
-        P('eave_lantern', GX - 0.5, 2.98, z, o=1)
-    for x in (-4.9, 0, 4.9):
-        P('eave_lantern', x, 2.98, GN + 0.5, o=1)
-    for (x, z) in ((-4.0, PS - 0.45), (4.0, PS - 0.45), (PX - 0.45, -0.4), (-PX + 0.45, -0.4)):
-        P('eave_lantern', x, h_upper(x, z) - 0.12, z, o=1)
+def balcony(R):
+    P, y = R.P, F1
     for s in (-1, 1):
-        P('bamboo_blind', GX, 2.72, -0.3 + s * 2.8, 90, o=1)
-    P('lotus_jar', -3.4, y, 7.7, o=1)
-    P('stone_lantern', 2.75, y, 7.35, o=1)
-    P('stone_lantern', -2.3, y, 11.3, o=1)
-    P('tea_banner', 3.6, y, 11.2, o=1)
-    P('court_pine', -5.35, y, 9.7, 40, o=1)
-    P('stone_table', 4.9, y, 8.9, o=1)
-    for i, (dx, dz) in enumerate(((0, -0.86), (0.86, 0), (0, 0.86), (-0.86, 0))):
-        P('drum_stool_stone', 4.9 + dx, y, 8.9 + dz, (0, -90, 180, 90)[i], o=1)
-    P('tea_trestle', -12.0, y, 4.9, 0, o=1)
-    P('tea_trestle', -9.5, y, 5.6, 0, o=1)
+        x = s * 2.3
+        P('square_table_b', x, y, -1.62)
+        P('bamboo_chair', x - 0.82, y, -1.72, 22)
+        P('bamboo_chair', x + 0.82, y, -1.72, -22)
+        R.top(x - 0.43, -2.05, x + 0.43, -1.19, y + 0.76, 'tea')
+    for x in (-3.2, 3.2):
+        P('red_lantern', x, y + 2.28, -0.7)
+    P('fern_pot', 4.4, y, -1.0)
+    P('fern_pot', -4.4, y, -1.0)
+
+
+def garden(R):
+    P = R.P
+    cx, cz, q = PAV
+    y = C + 0.3
+    P('guzheng', cx, y, cz + 0.28, 0)
+    P('guzheng_stool', cx, y, cz - 0.42, 0)
+    P('incense_table', cx + 0.95, y, cz + 0.75, -90)
+    P('palace_lantern_s', cx, y + 2.6, cz)
+    w = C + 0.02 - 0.17
+    for (x, z, n) in ((5.6, 2.1, 'lotus'), (6.7, 2.6, 'lotus_b'), (9.9, 2.0, 'lotus'), (8.4, 1.9, 'lotus_b'), (5.6, 6.6, 'lotus_b'), (6.5, 3.6, 'lotus_b')):
+        P(n, x, w, z, (x * 77) % 360)
+    P('scholar_rock', 8.2, C, -1.7, 20)
+    P('scholar_rock_m', 9.3, C, -2.1, 100)
+    P('scholar_rock_s', 7.35, C, -1.35, 200)
+    P('scholar_rock_s', -5.2, C, 6.7, 60)
+    # a bamboo table on the court, out in the sun
+    P('square_table_b', -3.7, C, 4.3)
+    for (dx, dz, yaw) in ((-0.8, 0.0, 90), (0.0, -0.8, 0), (0.0, 0.8, 180)):
+        P('bamboo_chair', -3.7 + dx, C, 4.3 + dz, yaw)
+    R.top(-4.13, 3.87, -3.27, 4.73, C + 0.76, 'tea')
+
+
+def lanterns(R):
+    P = R.P
+    for (x, z) in ((-1.65, 7.4), (1.65, 7.4)):
+        P('floor_lantern', x, C, z)
+
+
+def staff(R):
+    """The tea master behind the counter and a waiter who goes round the tables."""
+    def post(role, x, y, z, yaw, path=None):
+        d = dict(role=role, at=[x, y, z], r=round(math.radians(yaw), 4))
+        if path:
+            d['path'] = [list(p) for p in path]
+        R.v.col.extra.setdefault('staff', []).append(d)
+    post('bartender', -2.78, 0, -6.3, 0)

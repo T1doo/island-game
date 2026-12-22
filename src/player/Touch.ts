@@ -68,6 +68,12 @@ export class Touch {
   /** One step up to the thing, when it is further away than an arm: the way to go and the seconds left. */
   step: { x: number; z: number; left: number } | null = null;
 
+  /** One step up to `near` metres from there, if the ground lets one. Before `start`. */
+  approach(x: number, z: number, near: number): void {
+    const p = this.player, dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz), way = d - near;
+    if (p.state === 'ground' && way > 0.06 && way < 1.4 && this.level(p.pos.x + dx / d * way, p.pos.z + dz / d * way)) this.step = { x: dx / d, z: dz / d, left: way / STEP + 0.05 };
+  }
+
   start(job: Errand): void {
     this.job = job; this.t = 0;
     for (const s of ['L', 'R'] as const) this.guide(s);
@@ -100,14 +106,16 @@ export class Touch {
       if (way > 0.06 && way < 1.4 && this.level(p.pos.x + x * way, p.pos.z + z * way)) { this.step = { x, z, left: way / STEP + 0.05 }; moves = true; }
       aim();
     }
-    const yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R');
-    this.start({ seconds: o.seconds ?? 0.75, glance: true, bow: p.state === 'swim' ? 0 : to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (_t: number, c: Contact) => {
+    const seconds = o.seconds ?? 0.75, yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R');
+    this.start({ seconds, glance: true, bow: p.state === 'swim' ? 0 : to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (t: number, c: Contact) => {
       if (moves) aim();
-      c.at.copy(to);
+      // the hand comes open, closes on what it takes or leans on what it lies against, and lets go before it leaves
+      const on = smooth(t, 0.2, 0.36) * (1 - smooth(t, seconds - 0.12, seconds + 0.04));
+      c.at.copy(to).addScaledVector(dir, o.knob ? 0 : 0.012 * on - 0.012);
       const low = dir.y < -0.75;          // from above the palm lies on it, else it is laid against it
       c.into.set(dir.x, low ? dir.y * 2 : 0, dir.z).normalize();
       c.fingers.set(dir.x * 0.4, low ? 0 : 1, dir.z * 0.4);
-      c.curl = o.knob ? 0.7 : 0.18;
+      c.curl = o.knob ? 0.16 + 0.6 * on : 0.3 - 0.18 * on;
     } });
     return true;
   }
@@ -152,8 +160,10 @@ export class Touch {
       if (w <= 0) continue;
       if (c.fist) THUMB.copy(c.into); else if (s === 'R') THUMB.crossVectors(c.fingers, c.into); else THUMB.crossVectors(c.into, c.fingers);
       ELBOW.set((s === 'L' ? 0.75 : -0.75), -0.7, -0.15).applyQuaternion(ch.root.quaternion);
-      ch.reach(s, c.at, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW, idle: true });      // (the eyes know already)
-      ch.fingers(s, c.curl, w);
+      // on the way there and back it goes over, not straight at it
+      ON.copy(c.at); ON.y += Math.sin(w * Math.PI) * 0.045;
+      ch.reach(s, ON, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW, idle: true });      // (the eyes know already)
+      ch.fingers(s, c.curl, w, c.fist || c.curl > 0.6 ? 0 : 0.6);
     }
   }
 }
@@ -164,4 +174,4 @@ const AHEAD = 0.85, FAR = 1.3;
 const NEAR = 0.8;
 export const STEP = 2.4;
 const contact = (): Contact => ({ at: new THREE.Vector3(), into: new THREE.Vector3(0, -1, 0), fingers: new THREE.Vector3(0, 0, 1), curl: 0.2, fist: false, weight: 1 });
-const THUMB = new THREE.Vector3(), ELBOW = new THREE.Vector3();
+const ON = new THREE.Vector3(), THUMB = new THREE.Vector3(), ELBOW = new THREE.Vector3();
