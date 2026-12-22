@@ -104,7 +104,7 @@ def blossom_tree(emit, name, seed, fork, trunk_r, lobes, size, density, lo, hi, 
                     limb(bark, rng, arm[3], c + v3(math.cos(a) * rx * 0.72, ry * rng.uniform(-0.25, 0.3), math.sin(a) * rz * 0.72), trunk_r * 0.2, trunk_r * 0.07, 5, bark_col, 0.3, 0.55, 0.08, 3, 0.05)
             cnt = int(density * (rx * rx + ry * ry + rz * rz) / (size * size) * (1.0 if lod == 0 else 0.24))
             lobe(leaf, core, rng, c, (rx, ry, rz), size * (1.0 if lod == 0 else 1.65), cnt, lo, hi, cells, phase, core_col, core_scale if lod == 0 else core_scale * 1.15, lod)
-        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf); emit(name, 'solid', lod, core)
+        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf)          # (the cores stay out: from below they showed as black balls)
 
 
 def ring(n, r, y, size, turn=0.0, wob=0.0, seed=1):
