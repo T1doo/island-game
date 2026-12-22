@@ -23,15 +23,25 @@
    },
    "Top_Tee": {
     "slot": "top",
-    "hideBit": 4
+    "hideBit": 5
    },
    "Top_Tank": {
     "slot": "top",
-    "hideBit": 3
+    "hideBit": 4
    },
    "Top_Long": {
     "slot": "top",
     "hideBit": 2
+   },
+   "Top_Shirt": {
+    "slot": "top",
+    "hideBit": 3
+   },
+   "Over_Vest": {
+    "slot": "over"
+   },
+   "Over_Apron": {
+    "slot": "over"
    },
    "Shoes_Sandals": {
     "slot": "shoes",
@@ -43,7 +53,9 @@
    "Hair_Buzzed",
    "Hair_Long",
    "Hair_Buns",
-   "Hair_Beard"
+   "Hair_Beard",
+   "Hair_Pony",
+   "Hair_Bun"
   ],
   "pelvis": 0.9490999579429626
  },
@@ -75,19 +87,37 @@
    },
    "Top_Tee": {
     "slot": "top",
-    "hideBit": 6
+    "hideBit": 9
    },
    "Top_Tank": {
     "slot": "top",
-    "hideBit": 5
+    "hideBit": 8
    },
    "Top_Crop": {
     "slot": "top",
-    "hideBit": 4
+    "hideBit": 5
    },
    "Suit_Swim": {
     "slot": "suit",
+    "hideBit": 4
+   },
+   "Top_Shirt": {
+    "slot": "top",
+    "hideBit": 7
+   },
+   "Top_Dress": {
+    "slot": "top",
+    "hideBit": 6
+   },
+   "Dress_Skirt": {
+    "slot": "part",
     "hideBit": 3
+   },
+   "Over_Vest": {
+    "slot": "over"
+   },
+   "Over_Apron": {
+    "slot": "over"
    },
    "Shoes_Sandals": {
     "slot": "shoes",
@@ -98,7 +128,9 @@
    "Hair_SimpleParted",
    "Hair_Buzzed",
    "Hair_Long",
-   "Hair_Buns"
+   "Hair_Buns",
+   "Hair_Pony",
+   "Hair_Bun"
   ],
   "pelvis": 0.9317998886108398
  }

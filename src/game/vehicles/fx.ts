@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../render/globals';
 
-const MAX = 320;
+const MAX = 520;
 
 /**
  * Soft round puffs for everything the vehicles throw up: dust behind the tyres, spray at the bow, the helicopter's
@@ -32,24 +32,32 @@ export class Puffs {
       vertexShader: /* glsl */ `
         attribute vec4 aColor; attribute float aSize;
         uniform float uScale;
-        varying vec4 vColor;
+        varying vec4 vColor; varying float vSeed;
         void main() {
-          vColor = aColor;
+          vColor = aColor; vSeed = fract(float(gl_VertexID) * 0.618034) * 40.0;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize > 0.0 ? min(aSize * uScale / max(0.3, -mv.z), 420.0) : 0.0;
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uSunColor; uniform vec3 uAmbient;
-        varying vec4 vColor;
+        varying vec4 vColor; varying float vSeed;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
         void main() {
           vec2 q = gl_PointCoord * 2.0 - 1.0;
           float d = dot(q, q);
           if (d > 1.0) discard;
-          float a = vColor.a * (1.0 - d) * (1.0 - d);
+          // no puff is a ball: dust billows, spray (told by its blue) breaks up into drops
+          float billow = noise(q * 1.7 + vSeed) * 0.6 + noise(q * 4.1 - vSeed) * 0.4;
+          float wet = step(0.98, vColor.b);
+          float drops = smoothstep(0.52, 0.8, noise(q * 8.0 + vSeed * 3.0) * 0.62 + billow * 0.5);
+          float soft = (1.0 - d) * (1.0 - d) * smoothstep(0.12, 0.62, billow + 0.25 * (1.0 - d));
+          float a = vColor.a * mix(soft, soft * 0.5 + drops * (1.0 - d) * 1.5, wet);
           // lit from above, a little darker underneath, so a cloud of them has some body
           vec3 light = uAmbient * 0.62 + uSunColor * (0.13 + 0.06 * clamp(-q.y, -1.0, 1.0));
-          gl_FragColor = vec4(vColor.rgb * light, a);
+          gl_FragColor = vec4(vColor.rgb * light, min(a, 1.0));
         }`,
       transparent: true, depthWrite: false,
     });
@@ -138,17 +146,23 @@ export class Wake {
           return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
         void main() {
           float across = abs(vWake.x), age = vWake.y;
-          // two foamy edges that drift apart, churned white water between them close behind the propellers
-          float n = noise(vAt * 1.7 + uTime * 0.2) * 0.55 + noise(vAt * 4.3 - uTime * 0.35) * 0.3 + noise(vAt * 11.0) * 0.15;
-          float edge = smoothstep(0.5, 0.84, across) * (1.0 - smoothstep(0.88, 1.0, across));
-          float core = (1.0 - smoothstep(0.0, 0.7, across)) * (1.0 - smoothstep(0.0, 0.5, age));
-          float broken = smoothstep(0.3 + age * 0.35, 0.58 + age * 0.3, n);
-          float fresh = 1.0 - smoothstep(0.0, 0.1, age);
-          float foam = max(edge * (0.3 + 0.7 * broken), core * mix(broken, 1.0, fresh));
-          foam = max(foam, 0.1 * (1.0 - across) * (1.0 - age));       // the smoothed water in between
-          float a = clamp(foam, 0.0, 1.0) * vWake.z * pow(1.0 - age, 1.5) * smoothstep(0.0, 0.02, age);
+          // two foamy edges that drift apart, churned white water between them close behind the propellers; the foam
+          // is a net of thin threads that tears open with age
+          vec2 q = vAt + 0.35 * vec2(noise(vAt * 1.3 + uTime * 0.25), noise(vAt * 1.3 - uTime * 0.22 + 7.0));
+          float n = noise(q * 1.9) * 0.5 + noise(q * 4.7 - uTime * 0.3) * 0.32 + noise(q * 12.0) * 0.18;
+          float net = 1.0 - abs(noise(q * 3.1 + 3.0) * 2.0 - 1.0), net2 = 1.0 - abs(noise(q * 7.3 - 5.0) * 2.0 - 1.0);
+          float lace = smoothstep(0.62 + age * 0.22, 0.97, max(net, net2 * 0.93)) * (0.55 + 0.45 * n);
+          float edge = smoothstep(0.42, 0.84, across) * (1.0 - smoothstep(0.9, 1.0, across));
+          float core = (1.0 - smoothstep(0.1, 0.78, across)) * (1.0 - smoothstep(0.05, 0.62, age));
+          float broken = smoothstep(0.36 + age * 0.34, 0.66 + age * 0.28, n);
+          float fresh = 1.0 - smoothstep(0.0, 0.13, age);
+          float foam = edge * (0.18 + 0.62 * broken + 0.45 * lace);
+          foam = max(foam, core * (0.12 + 0.7 * mix(broken, 0.75 + 0.25 * broken, fresh) + 0.5 * lace));
+          foam = max(foam, 0.09 * (1.0 - across) * (1.0 - age));       // the smoothed water in between
+          float a = clamp(foam, 0.0, 1.0) * vWake.z * pow(1.0 - age, 1.35) * smoothstep(0.0, 0.02, age);
+          float thick = 0.72 + 0.28 * smoothstep(0.35, 0.75, n);          // thin foam lets the blue through
           if (a < 0.004) discard;
-          gl_FragColor = vec4((uAmbient * 0.9 + uSunColor * 0.33) * vec3(0.93, 0.97, 1.0), min(1.0, a * 1.15));
+          gl_FragColor = vec4((uAmbient * 0.82 + uSunColor * 0.27) * mix(vec3(0.72, 0.9, 0.96), vec3(0.96, 0.98, 1.0), thick), min(0.96, a));
         }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
     });

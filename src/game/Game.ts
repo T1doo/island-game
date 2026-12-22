@@ -37,6 +37,7 @@ import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
+import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
@@ -153,6 +154,7 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    lightHeld(this.renderer);
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 1.5);
     this.pixelRatio = this.maxPixelRatio;
 
@@ -199,6 +201,7 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
     this.landmarks.furnish(scenery.placed);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
@@ -473,6 +476,7 @@ export class Game {
     this.scene.add(this.vehicles.group);
     this.vehicles.attach(this.interact);
     this.vehicles.addTouch(this.touch);
+    this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
 
