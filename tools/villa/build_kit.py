@@ -84,7 +84,7 @@ def main():
     own = args[args.index('--own') + 1] if '--own' in args else None
     shared = set(kit.ITEMS)
     if own or '--sheet' in args:
-        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount', 'spring', 'study', 'star', 'teahill']):
+        for m in ([own] if own else ['foot', 'cafe', 'hotel', 'shore', 'e', 'mount', 'spring', 'study', 'star', 'teahill', 'pottery']):
             importlib.import_module(f'{m}_items')
         shared |= getattr(sys.modules[f'{own}_items'], 'SHARED', set()) if own else set()
     if '--sheet' in args:
@@ -97,8 +97,8 @@ def main():
             used.update(it['n'] for it in json.load(open(os.path.join(OUT, fn))).get('items', []))
     names = [n for n in kit.ITEMS if n in used or '--all' in args or not used]
     if own:
-        # `LOOSE` in the module: pieces the game itself places and moves
-        names = getattr(sys.modules[f'{own}_items'], 'LOOSE', None) or [n for n in kit.ITEMS if n in used and n not in shared]
+        # `LOOSE` in the module: pieces the game itself places and moves, and nothing else; `ALSO`: such pieces beside those of the building
+        names = getattr(sys.modules[f'{own}_items'], 'LOOSE', None) or [n for n in kit.ITEMS if n not in shared and (n in used or n in getattr(sys.modules[f'{own}_items'], 'ALSO', ()))]
     objs = []
     tris = 0
     for name in names:

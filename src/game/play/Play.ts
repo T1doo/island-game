@@ -59,6 +59,7 @@ import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
 import type { TeaHost } from '../tea/common';
 import { TeaCraft } from '../tea/TeaCraft';
+import { PotteryCraft, type PotteryHost } from '../pottery/PotteryCraft';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
 import { Ziplines } from './Zipline';
@@ -87,6 +88,8 @@ export interface PlayHost {
   whisper: PlayCtx['whisper'];
   /** the tea hill and what working with its leaves needs */
   tea: TeaHost;
+  /** what the work in the pottery needs besides */
+  pottery: PotteryHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** something is worn at the left ear */
@@ -132,6 +135,8 @@ export class Play {
   readonly beach: Beach;
   /** picking, roasting and brewing tea; the zither of the tea house */
   readonly tea: TeaCraft;
+  /** clay, glaze and the dragon kiln of 溪山窑 */
+  readonly pottery: PotteryCraft;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
   get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open; }
@@ -202,7 +207,7 @@ export class Play {
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
-    this.toys.push(this.tea = new TeaCraft(ctx, host.tea));
+    this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
     if (this.lighthouse) {
       const far = new FarLamp(ctx, spots.lighthouse!);
       this.lighthouse.onHorn = () => far.heard();

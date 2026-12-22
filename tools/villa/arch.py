@@ -355,7 +355,7 @@ class Villa:
             slide = op.get('slide', {0: 1})
             pw = (b - a) / n
             self._frame(self.trim, along_x, a, b, y0, y1, c, fd=0.14, bottom=False)
-            self._bx(self.trim, along_x, a, b, y0, y0 + 0.012, c - 0.07, c + 0.07, 'steel')       # floor track
+            self._bx(self.trim, along_x, a, b, y0, y0 + 0.012, c - 0.07, c + 0.07, op.get('track', 'steel'))       # floor track
             for k in range(n):
                 pa, pb = a + pw * k, a + pw * (k + 1)
                 moving = k in slide

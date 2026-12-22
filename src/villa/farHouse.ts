@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clusters } from '../render/melt';
 
 /**
  * Light stand-ins for what a house is full of. From across a beach nobody sees the weave of a chair, but its windows must
@@ -20,31 +21,17 @@ const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3()
 export function lump(g: THREE.BufferGeometry): Lump {
   const known = lumps.get(g);
   if (known) return known;
-  const p = g.getAttribute('position'), a = g.getAttribute('normal'), c = g.getAttribute('color'), idx = g.index;
-  const at = new Map<number, number>(), of = new Uint32Array(p.count), spot: number[] = [], pos: number[] = [], nor: number[] = [], col: number[] = [], many: number[] = [];
+  const p = g.getAttribute('position'), a = g.getAttribute('normal'), c = g.getAttribute('color'), { of, first, index } = clusters(g, CELL), size = first.length;
+  const pos = new Float32Array(size * 3), nor = new Float32Array(size * 3), col = new Float32Array(size * 3), many = new Uint32Array(size);
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); n.fromBufferAttribute(a, i);
-    const x = Math.round(v.x / CELL) + 2048, y = Math.round(v.y / CELL) + 2048, z = Math.round(v.z / CELL) + 2048, cell = (x * 4096 + y) * 4096 + z;
-    // (the sides of a thin board stay apart, or their light would cancel out)
-    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z), side = ay >= ax && ay >= az ? (n.y > 0 ? 0 : 1) : ax >= az ? (n.x > 0 ? 2 : 3) : n.z > 0 ? 4 : 5;
-    const key = cell * 6 + side;
-    let k = at.get(key);
-    if (k === undefined) { k = many.length; at.set(key, k); spot.push(cell); pos.push(0, 0, 0); nor.push(0, 0, 0); col.push(0, 0, 0); many.push(0); }
-    of[i] = k; many[k]++;
+    const k = of[i];
+    v.fromBufferAttribute(p, i); n.fromBufferAttribute(a, i); many[k]++;
     pos[k * 3] += v.x; pos[k * 3 + 1] += v.y; pos[k * 3 + 2] += v.z;
     nor[k * 3] += n.x; nor[k * 3 + 1] += n.y; nor[k * 3 + 2] += n.z;
     col[k * 3] += c ? c.getX(i) : 1; col[k * 3 + 1] += c ? c.getY(i) : 1; col[k * 3 + 2] += c ? c.getZ(i) : 1;
   }
   many.forEach((m, k) => { for (let j = 0; j < 3; j++) { pos[k * 3 + j] /= m; col[k * 3 + j] /= m; } });
-  const index: number[] = [], seen = new Set<string>(), count = idx?.count ?? p.count;
-  for (let i = 0; i < count; i += 3) {
-    const t = [0, 1, 2].map((k) => of[idx ? idx.getX(i + k) : i + k]), s = t.map((k) => spot[k]);
-    if (s[0] === s[1] || s[1] === s[2] || s[0] === s[2]) continue;
-    const m = Math.min(t[0], t[1], t[2]), r = t.indexOf(m), key = `${m},${t[(r + 1) % 3]},${t[(r + 2) % 3]}`;
-    if (seen.has(key)) continue;
-    seen.add(key); index.push(...t);
-  }
-  const out = { pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), index: new Uint32Array(index) };
+  const out = { pos, nor, col, index: new Uint32Array(index) };
   lumps.set(g, out);
   return out;
 }
