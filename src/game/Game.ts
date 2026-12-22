@@ -33,6 +33,7 @@ import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
+import { applyYards, clearYards } from '../fauna/yards';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -184,8 +185,10 @@ export class Game {
       };
     }
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     this.world = new World(assets);
+    clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
     G.uHeightTex.value = this.world.heightTex;
     G.uSplatTex.value = this.world.splatTex;

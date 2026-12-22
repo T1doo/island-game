@@ -33,7 +33,7 @@ const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.leng
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
-await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb'); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
+await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb']); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);

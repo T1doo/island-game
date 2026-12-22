@@ -325,10 +325,10 @@ export class Fauna {
       if (seen || d < 14) a.kind.draw(a.mover.pose, d < (5 + size * 13) * reach * Math.max(1, zoom), a.coat);
       if (seen && d < 24 && !a.info.wades) this.contact.add(a.mover.pose, a.info.r);
       if (d < 40 && a.info.voice && this.time > a.voiceAt) { if (a.mover.mood.sleep < 0.5) this.cry(a); else a.voiceAt = this.time + 20; }
-      if (seen && !this.met.has(a.id) && Math.hypot(a.x - p.x, a.z - p.z) < 9 && Math.abs(a.y - p.y) < 4) this.meet(a.id, a.info.name);
+      if (seen && !this.met.has(a.id) && this.noticed(a.id, a.x, a.y, a.z, a.kind.mouth.y * a.scale, dt, camera)) { this.meet(a.id, a.info.name); this.greet(a); }
     }
     this.parrots.update(dt, this.time, camera, FR, hour, reach, zoom);
-    if (this.parrots.metNear) { const k = this.parrots.metNear; this.parrots.metNear = null; if (!this.met.has(k)) this.meet(k, k === 'macaw' ? '红金刚鹦鹉' : '蓝黄金刚鹦鹉'); }
+    if (this.parrots.metNear) { const { kind: k, at } = this.parrots.metNear; this.parrots.metNear = null; if (!this.met.has(k) && this.noticed(k, at.x, at.y, at.z, 0.45, dt, camera)) this.meet(k, k === 'macaw' ? '红金刚鹦鹉' : '蓝黄金刚鹦鹉'); }
     for (const k of this.kinds.values()) k.end();
     this.contact.end();
     this.hearts.update(dt);
@@ -346,6 +346,32 @@ export class Fauna {
     if (d < 40 && a.info.voice && this.time > a.voiceAt) { if (a.mover.mood.sleep < 0.5) this.cry(a); else a.voiceAt = this.time + 20; }
     if (this.welcome && this.time > 6 && d < 14) { this.welcome = false; this.save(); this.host.notify('鹦鹉、小柴和小猫会一直陪着你 · 在手册的“背包”里可以选谁跟着'); }
   }
+
+  /** For how long an animal of a kind not met yet has been in plain view, and when it was last. */
+  private sight = new Map<string, { for: number; at: number }>();
+
+  /**
+   * Has the player really seen it? It must stand well inside the picture for a moment, large enough to be made out, and with
+   * neither a wall, a trunk nor a bush in the way.
+   */
+  private noticed(kind: string, x: number, y: number, z: number, tall: number, dt: number, camera: THREE.PerspectiveCamera): boolean {
+    const w = this.host.world, c = camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z), h = tall * 0.7;
+    V.set(x, y + h, z).project(camera);
+    if (V.z > 1 || Math.abs(V.x) > 0.8 || Math.abs(V.y) > 0.8) return false;
+    if (tall / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) < clamp(tall * 0.09, 0.018, 0.05)) return false;
+    for (let s = 0.5; s < d - 0.3; s += 0.35) {
+      const k = s / d, px = c.x + (x - c.x) * k, py = c.y + (y + h - c.y) * k, pz = c.z + (z - c.z) * k;
+      if (w.blocked(px, pz, 0.02, py) || (py - w.heightAt(px, pz) < 1.5 && this.overgrown(px, pz, 0))) return false;
+    }
+    let q = this.sight.get(kind);
+    if (!q) this.sight.set(kind, q = { for: 0, at: 0 });
+    if (this.time - q.at > 0.5) q.for = 0;
+    q.at = this.time; q.for += dt;
+    return q.for > 0.7;
+  }
+
+  /** It looks up and calls, so that one sees which animal is meant. */
+  private greet(a: Animal): void { this.cry(a); this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.2, a.z, 3, 0.2); }
 
   private meet(id: string, name: string): void {
     this.met.add(id); this.save();

@@ -42,25 +42,25 @@ export const KINDS: Record<string, KindInfo> = {
   tortoise: { name: '陆龟', cap: 6, walk: 0.13, run: 0.16, r: 0.42, view: 100, shy: 0, calm: 0, greedy: true, pet: '摸摸龟壳', day: { stand: 3, walk: 5, eat: 4, lie: 2 }, size: [0.8, 1.1], coats: [0xffffff, 0xe6dcc8], turn: 0.25 },
   hen: { name: '母鸡', cap: 12, walk: 0.35, run: 2.4, r: 0.14, view: 60, shy: 3, calm: 0.8, greedy: true, pet: '摸摸母鸡', day: { stand: 2, walk: 4, eat: 7, sit: 1 }, voice: ['hen', 0.35, 11], size: [0.92, 1.05], coats: [0xffffff, 0xe8d8c8] },
   rooster: { name: '大公鸡', cap: 3, walk: 0.4, run: 2.6, r: 0.16, view: 70, shy: 2, calm: 0.7, greedy: true, day: { stand: 4, walk: 4, eat: 3 }, voice: ['rooster', 0.5, 70], size: [1, 1], coats: [0xffffff] },
-  chick: { name: '小鸡', cap: 14, walk: 0.3, run: 1.5, r: 0.06, view: 32, shy: 2, calm: 0.5, greedy: true, pet: '摸摸小鸡', day: { stand: 1, walk: 5, eat: 5, sit: 1 }, voice: ['chick', 0.3, 6], size: [0.95, 1.15], coats: [0xffffff], turn: 6 },
+  chick: { name: '小鸡', cap: 14, walk: 0.3, run: 1.5, r: 0.06, view: 32, shy: 2, calm: 0.5, greedy: true, pet: '摸摸小鸡', day: { stand: 1, walk: 5, eat: 5, sit: 1 }, voice: ['chick', 0.3, 6], size: [1.35, 1.6], coats: [0xffffff], turn: 6 },
   flamingo: { name: '火烈鸟', cap: 16, walk: 0.45, run: 2.0, r: 0.25, view: 230, shy: 11, calm: 4, wades: [0.05, 0.5], day: { stand: 3, walk: 3, eat: 6, oneLeg: 4 }, voice: ['flamingo', 0.4, 14], size: [0.9, 1.08], coats: [0xffffff, 0xffe2dc, 0xffd0c4], turn: 1.2 },
 };
 
-export interface Home { kind: string; n: number; x: number; z: number; /** how far they roam */ r: number }
+export interface Home { kind: string; n: number; x: number; z: number; /** how far they roam */ r: number; /** no worn ground here */ wild?: boolean }
 
 export const HOMES: Home[] = [
   // the beach where the game starts: a dog that wants to come along, a cat by the market
   { kind: 'dog', n: 1, x: -14, z: 196, r: 9 },
   { kind: 'cat', n: 1, x: 24, z: 192, r: 10 }, { kind: 'cat', n: 1, x: -66, z: 168, r: 9 }, { kind: 'cat', n: 2, x: 243, z: 284, r: 12 },
-  // hens around the windmill and in the fishing hamlet
-  { kind: 'hen', n: 4, x: -146, z: 94, r: 9 }, { kind: 'rooster', n: 1, x: -146, z: 94, r: 9 }, { kind: 'chick', n: 5, x: -144, z: 96, r: 4 },
+  // hens in front of the windmill, where the trees stand back, and in the fishing hamlet
+  { kind: 'hen', n: 4, x: -140.5, z: 80.5, r: 5.5 }, { kind: 'rooster', n: 1, x: -140, z: 80, r: 6 }, { kind: 'chick', n: 5, x: -139.5, z: 80, r: 3.5 },
   { kind: 'hen', n: 3, x: 262, z: 276, r: 8 }, { kind: 'rooster', n: 1, x: 262, z: 276, r: 8 }, { kind: 'chick', n: 4, x: 260, z: 278, r: 4 },
   // pigs with their young in the clearing and in the rain forest
   { kind: 'pig', n: 1, x: -108, z: 94, r: 9 }, { kind: 'piglet', n: 4, x: -107, z: 95, r: 6 },
   { kind: 'pig', n: 2, x: 122, z: 28, r: 12 }, { kind: 'piglet', n: 3, x: 121, z: 30, r: 7 },
   // goats where it is steep and windy
   { kind: 'goat', n: 5, x: -350, z: -172, r: 20 }, { kind: 'goat', n: 3, x: -30, z: -300, r: 14 }, { kind: 'goat', n: 3, x: -96, z: -100, r: 13 }, { kind: 'goat', n: 3, x: 140, z: -210, r: 12 },
-  { kind: 'rabbit', n: 4, x: -62, z: 112, r: 12 }, { kind: 'rabbit', n: 4, x: -166, z: 74, r: 12 }, { kind: 'rabbit', n: 4, x: -330, z: -150, r: 14 },
+  { kind: 'rabbit', n: 4, x: -62, z: 112, r: 12 }, { kind: 'rabbit', n: 4, x: -128, z: 74, r: 7 }, { kind: 'rabbit', n: 4, x: -330, z: -150, r: 14 },
   { kind: 'lizard', n: 2, x: -52, z: -50, r: 7 }, { kind: 'lizard', n: 2, x: -80, z: -232, r: 6 }, { kind: 'lizard', n: 2, x: -386, z: -206, r: 8 }, { kind: 'lizard', n: 2, x: 30, z: -40, r: 7 },
   { kind: 'tortoise', n: 2, x: -322, z: 236, r: 14 }, { kind: 'tortoise', n: 1, x: -428, z: 250, r: 9 }, { kind: 'tortoise', n: 1, x: 40, z: 182, r: 10 },
   { kind: 'flamingo', n: 8, x: -382, z: 358, r: 17 }, { kind: 'flamingo', n: 6, x: -300, z: 262, r: 15 },

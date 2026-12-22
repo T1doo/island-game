@@ -33,7 +33,7 @@ export class Parrots {
   private pet: Bird;
   /** a wild one that has been talked into riding along */
   private guest: Bird | null = null;
-  metNear: string | null = null;
+  metNear: { kind: string; at: THREE.Vector3 } | null = null;
   private time = 0;
 
   constructor(private host: FaunaHost, kinds: Map<string, Kind>, private hearts: Hearts) {
@@ -229,7 +229,7 @@ export class Parrots {
         if (dp < 7) { m.want.preen = m.want.sleep = 0; m.want.alert = 0.8; }
         const fright = (slow ? (treat || b.trust > 0 ? 0.55 : 1.5) : 5.5) * (1 - 0.6 * b.trust);
         if (dp < fright && b.roost) { this.call(b, 0.7); this.flush(b.roost, b, 3 + Math.floor(Math.random() * 3)); }
-        if (dp < 8 && slow && !this.metNear) this.metNear = b.kind.name;
+        if (dp < 8 && slow && !this.metNear) this.metNear = { kind: b.kind.name, at: b.pos };
       }
       if (time > b.callAt && d < 120) { if (m.mood.sleep < 0.3) this.call(b, b.state === 'fly' ? 0.6 : 0.4); else b.callAt = time + 20; }
       b.calling = Math.max(0, b.calling - dt); m.call = Math.sin(Math.min(1, b.calling / 0.7) * Math.PI);
