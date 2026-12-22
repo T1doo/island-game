@@ -143,6 +143,7 @@ def house(v):
     v.wall(0.2, ZB, 0.2, -2.7, F1, C1, INT, ('bath_tile', P), openings=[dict(at=-3.85, w=0.9, head=2.2, kind='door', mat='paint_teal', hinge='a', swing=1, label='洗手间门')])
     v.wall(XA, -2.7, 0.2, -2.7, F1, C1, INT, ('bath_tile', K))
     v.finish(XA + 0.16, ZB + 0.16, 0.1, -2.8, F1 + 0.012, 'terrazzo')
+    v.block(-1.0, F1 + 0.012, ZB + 0.15, 0.12, C1, ZB + 0.162, 'bath_tile', skip='DN', collide=False)      # tiles behind the shower
     v.balustrade(8.97, -2.2, 8.97, 2.66, F1)
     v.balustrade(8.97, 2.69, XB - 0.16, 2.69, F1)
     v.stair(ZB + 0.2, -3.74, 9.0, 4.4, F1, F2, 18, axis='x', tread=L, open_sides=('+',))

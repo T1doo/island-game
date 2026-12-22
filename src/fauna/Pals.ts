@@ -103,6 +103,12 @@ export class Pals {
 
   of(a: Animal): Pal | null { return this.list.find((p) => p.a === a) ?? null; }
 
+  /** The one that is nearer to `p`, of those that came along. */
+  nearest(p: THREE.Vector3): PalId {
+    const [dog, cat] = this.list, far = (q: Pal) => Math.hypot(q.a.x - p.x, q.a.z - p.z) + (q.a.following ? 0 : 1000);
+    return far(cat) < far(dog) ? 'cat' : 'dog';
+  }
+
   /** All four feet on something. */
   grounded(p: Pal): boolean { return (p.mode === 'land' && !p.air) || (p.mode === 'seat' && p.u >= 1); }
 

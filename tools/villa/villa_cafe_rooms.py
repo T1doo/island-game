@@ -200,7 +200,7 @@ def outside(R, v):
         P('string_lights', x, 3.58, 8.25, -90, o=1)
     # garden patio on the west side
     P('swing_seat', -14.4, 0, 0.35, 0, o=1)
-    R.bistro(-14.2, 5.7, 0)
+    P('xiangqi_stone', -14.2, 0, 5.4, o=1)
     P('camellia_bush', -16.0, 0, 6.4, o=1)
     P('camellia_bush', -16.0, 0, 0.1, o=1)
     P('camellia_tree', -12.6, 0, 0.0, o=1)
