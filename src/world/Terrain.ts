@@ -199,9 +199,8 @@ export class Terrain {
           float edgeN = (macro2.g - 0.5) * 0.3 + (fine.r - 0.5) * 0.16;
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
-          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06));
-          // (a sheer triangle of the sea floor is rock whatever the smoothed normal says, or sand would be smeared down it)
-          wRock = max(wRock, smoothstep(0.6, 0.45, triN.y) * subE);
+          // (under the sea the splat map already says so, with a soft edge)
+          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06) * (1.0 - subE));
           float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
           float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
@@ -314,7 +313,7 @@ export class Terrain {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
     };
-    mat.customProgramCacheKey = () => 'terrain-v7';
+    mat.customProgramCacheKey = () => 'terrain-v8';
     return mat;
   }
 

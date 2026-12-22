@@ -87,7 +87,7 @@ export function brainCoral(seed: number): THREE.BufferGeometry {
 
 /** Table coral: a wide plate on a short stem, edge turned up a little. */
 export function tableCoral(seed: number): THREE.BufferGeometry {
-  const b = new Builder(), r = cellRandom(seed, 5, 105), seg = 16, R = 0.8, ph = r() * 6, tilt = (r() - 0.5) * 0.3;
+  const b = new Builder(), r = cellRandom(seed, 5, 105), seg = 22, R = 0.8, ph = r() * 6, tilt = (r() - 0.5) * 0.3;
   b.tube([[0, -0.05, 0], [0.02, 0.18, 0], [0, 0.34, 0.02]], (t) => 0.1 + 0.1 * t * t, 6, (t) => grey(0.42 + 0.2 * t), undefined, 0, false);
   const rim = (a: number) => R * (1 + 0.13 * Math.sin(a * 3 + ph) + 0.07 * Math.sin(a * 7 + ph * 2));
   const rings = [0.0, 0.35, 0.7, 0.92, 1.0], top: number[][] = [], bot: number[][] = [];
@@ -95,7 +95,7 @@ export function tableCoral(seed: number): THREE.BufferGeometry {
     top.push([]); bot.push([]);
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * 6.283, rr = rim(a) * Math.max(q, 0.02), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      const y = 0.36 + 0.1 * q * q + x * tilt + 0.02 * Math.sin(a * 5 + ph);
+      const y = 0.36 + 0.1 * q * q + x * tilt + 0.02 * q * Math.sin(a * 5 + ph);
       top[j].push(b.vert([x, y, z], grey(0.74 + 0.3 * q), 0, 0));
       bot[j].push(b.vert([x * 0.96, y - 0.05 - 0.07 * (1 - q), z * 0.96], grey(0.3 + 0.12 * q), 0, 0));
     }
@@ -184,8 +184,10 @@ export function anemone(seed: number): THREE.BufferGeometry {
     for (let k = 0; k < count; k++) {
       const a = (k / count) * 6.283 + ringNo * 0.4 + r() * 0.2, len = 0.15 + r() * 0.09 + ringNo * 0.012, out = 0.25 + ringNo * 0.2 + r() * 0.15;
       const x = Math.cos(a) * rad, z = Math.sin(a) * rad, dx = Math.cos(a) * out, dz = Math.sin(a) * out, ph = r();
-      b.tube([[x, 0.12, z], [x + dx * len * 0.5, 0.12 + len * 0.55, z + dz * len * 0.5], [x + dx * len, 0.12 + len * (0.95 - out * 0.25), z + dz * len]],
-        (t) => 0.016 - 0.005 * t + (t > 0.9 ? 0.007 : 0), 4, (t) => (t > 0.8 ? [1.25, 1.2, 1.1] : grey(0.6 + 0.3 * t)), (t) => t, ph);
+      // a slim arm that ends in a pale round bulb
+      const at = (q: number): V3 => [x + dx * len * q, 0.12 + len * (1.15 * q - (0.2 + out * 0.25) * q * q), z + dz * len * q];
+      const R = [0.0125, 0.0105, 0.0085, 0.0115, 0.0125, 0.006];
+      b.tube([0, 0.4, 0.78, 0.88, 0.96, 1].map(at), (t) => R[Math.round(t * 5)], 5, (t) => (t > 0.5 ? [1.25, 1.2, 1.1] : grey(0.55 + 0.5 * t)), (t) => [0, 0.4, 0.78, 0.88, 0.96, 1][Math.round(t * 5)], ph);
     }
   }
   return b.build();
@@ -282,7 +284,7 @@ export function coralMound(seed: number): THREE.BufferGeometry {
   const b = new Builder(), r = cellRandom(seed, 14, 114), n = 3 + Math.floor(r() * 3);
   for (let k = 0; k < n; k++) {
     const a = r() * 6.28, d = k ? 0.12 + r() * 0.2 : 0, R = 0.16 + r() * 0.16, p = r() * 6;
-    b.blob([Math.cos(a) * d, R * 0.25, Math.sin(a) * d], [R, R * (0.55 + r() * 0.4), R], 12, (dd) => grey(0.55 + 0.55 * Math.max(0, dd[1])), (dd) => 1 + 0.12 * Math.sin(dd[0] * 6 + p) * Math.sin(dd[2] * 7 + p), 0, 0, -0.35);
+    b.blob([Math.cos(a) * d, R * 0.25, Math.sin(a) * d], [R, R * (0.55 + r() * 0.4), R], 12, (dd) => grey(0.55 + 0.55 * Math.max(0, dd[1])), (dd) => 1 + 0.13 * Math.sin(dd[0] * 5 + p) * Math.sin(dd[2] * 5.5 + p) + 0.06 * Math.sin(dd[1] * 7 + dd[0] * 4 + p), 0, 0, -0.35);
   }
   return b.build();
 }
@@ -293,7 +295,8 @@ export function fingerCoral(seed: number): THREE.BufferGeometry {
   for (let k = 0; k < n; k++) {
     const a = r() * 6.28, d = Math.sqrt(r()) * 0.22, h = 0.16 + r() * 0.22, lean = 0.3 + r() * 0.5;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    b.tube([[x, -0.03, z], [x + Math.cos(a) * h * lean * 0.3, h * 0.6, z + Math.sin(a) * h * lean * 0.3], [x + Math.cos(a) * h * lean * 0.6, h, z + Math.sin(a) * h * lean * 0.6]], (t) => 0.035 + 0.012 * Math.sin(Math.PI * t) - 0.012 * t, 5, (t) => grey(0.5 + 0.7 * t));
+    const Q = [0, 0.5, 0.84, 0.95, 1], R = [0.035, 0.045, 0.038, 0.027, 0.011];      // the last rings close in to a round tip
+    b.tube(Q.map((q): V3 => [x + Math.cos(a) * h * lean * 0.6 * q, -0.03 * (1 - q) + h * q, z + Math.sin(a) * h * lean * 0.6 * q]), (t) => R[Math.round(t * 4)], 6, (t) => grey(0.5 + 0.7 * t));
   }
   return b.build();
 }

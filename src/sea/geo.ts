@@ -132,6 +132,9 @@ export class Builder {
     g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.sway, 2));
     g.setIndex(this.idx);
     g.computeVertexNormals();
+    // where faces cancel out (the root of a flat fin) the normal has no length, and a shader that normalises it draws black dots
+    const nn = g.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < nn.count; i++) if (Math.hypot(nn.getX(i), nn.getY(i), nn.getZ(i)) < 0.5) nn.setXYZ(i, 0, 1, 0);
     g.computeBoundingSphere();
     return g;
   }

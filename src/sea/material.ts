@@ -141,8 +141,21 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
           float groove = abs(fract(n * 9.0) - 0.5) * 2.0;
           diffuseColor.rgb *= 0.5 + 0.62 * smoothstep(0.12, 0.6, groove);
         }` : o.pattern === 'pores' ? `{
-          float n = texture2D(uNoiseTex, vSeaObj.xz * 5.1 + vSeaObj.y * 3.7).r * 0.6 + texture2D(uNoiseTex, vSeaObj.zx * 13.0 + vSeaObj.y * 9.0).g * 0.4;
-          diffuseColor.rgb *= 0.8 + 0.3 * smoothstep(0.35, 0.6, n);
+          // broad patches of lighter and darker growth, and close up the polyps: rows of little cups with pale rims
+          vec3 mott = texture2D(uNoiseTex, vSeaPos.xz * 0.37 + vSeaPos.y * vec2(0.29, 0.41)).rgb;
+          diffuseColor.rgb *= 0.72 + 0.5 * mott.r;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34, 0.45, 0.21))) * vec3(1.06, 1.0, 0.88), 0.18 + 0.4 * smoothstep(0.42, 0.7, mott.b));
+          float close = 1.0 - smoothstep(7.0, 15.0, distance(vSeaPos, uCamPos));
+          if (close > 0.01) {
+            vec2 sp = vec2(vSeaObj.x + vSeaObj.y * 0.6, vSeaObj.z - vSeaObj.y * 0.7) * 24.0, ip = floor(sp), fp = fract(sp);
+            float d1 = 9.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+              vec2 g = vec2(float(i), float(j));
+              vec2 q = fract(sin(vec2(dot(ip + g, vec2(127.1, 311.7)), dot(ip + g, vec2(269.5, 183.3)))) * 43758.5453) * 0.6 + 0.2;
+              d1 = min(d1, length(g + q - fp));
+            }
+            diffuseColor.rgb *= mix(1.0, 0.62 + 0.62 * smoothstep(0.1, 0.42, d1) - 0.2 * smoothstep(0.5, 0.8, d1), close);
+          }
         }` : o.pattern === 'scutes' ? `{
           // plates with dark seams between them: the nearest and second nearest of scattered points
           vec2 sp = vSeaObj.xz * 7.5 + vSeaObj.y * 2.0, ip = floor(sp), fp = fract(sp);
@@ -157,7 +170,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         }` : ''}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         {
-          vec3 sN = normalize(vSeaNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+          vec3 sN = vSeaNormal / max(length(vSeaNormal), 1e-4) * (gl_FrontFacing ? 1.0 : -1.0);
           vec3 sV = normalize(uCamPos - vSeaPos);
           ${o.translucent ? `outgoingLight += diffuseColor.rgb * uSunColor * ${o.translucent.toFixed(2)} * 0.3 * clamp(dot(-sN, uSunDir) * 0.6 + 0.4, 0.0, 1.0);` : ''}
           ${o.sheen ? `{
