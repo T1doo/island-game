@@ -922,7 +922,7 @@ export class Pals {
   private morning(p: Pal, d: NonNullable<Pal['dawn']>, dt: number): boolean {
     const a = p.a, m = a.mover!, w = m.want, { player: pl } = this.host, dog = p.id === 'dog', lying = pl.state === 'pose';
     d.t += dt; if (!lying) d.up += dt;
-    const far = Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z), over = d.up > (dog ? 0.5 : 5.6) || (!lying && far > 4.5) || (pl.state !== 'pose' && pl.state !== 'ground');
+    const far = Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z), over = d.up > (dog ? 0.5 : 7.6) || (!lying && far > 4.5) || (pl.state !== 'pose' && pl.state !== 'ground');
     m.look = null; m.flat = true; a.v = 0; p.idle = 0; p.mode = 'seat'; p.u = 1;
     m.pose.place.set(a.x, a.y, a.z); m.pose.turn.setFromAxisAngle(UP, a.yaw); m.slope.pitch = 0;
     if (dog) {
@@ -930,9 +930,9 @@ export class Pals {
       if (d.t < 3.4 && lying) { w.lie = 1; w.sleep = d.t < 2.2 ? 1 : 0; if (!w.sleep) this.watch(p); }
       else if (d.t < 4.6 && lying) this.watch(p);
       else { w.sit = lying ? 1 : 0; w.happy = 1; this.watch(p); if (m.mood.lie < 0.1) this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); }
-    } else if (d.up < 1.6) { w.lie = w.sleep = w.curl = 1; }
-    else if (d.up < 2.6) { w.lie = 1; }
-    else if (!m.act && d.up < 4 && m.mood.lie < 0.15) m.play('stretch', 1);
+    } else if (d.up < 3.4) { w.lie = w.sleep = w.curl = 1; }
+    else if (d.up < 4.4) { w.lie = 1; }
+    else if (!m.act && d.up < 6 && m.mood.lie < 0.15) m.play('stretch', 1);
     if (!over || (m.mood.lie > 0.25 && far < 4.5)) return true;
     p.dawn = null; m.stop(); this.alight(p, false);
     return false;
