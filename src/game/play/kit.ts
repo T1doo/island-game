@@ -59,6 +59,9 @@ export class Models {
 
   constructor(private assets: GameAssets) {}
 
+  /** the shared textures, for materials of things modelled in code */
+  get textures(): Record<string, THREE.Texture> { return this.assets.tex; }
+
   parts(name: string): PropPart[] { return this.assets.props.get(name) ?? []; }
 
   has(name: string): boolean { return this.assets.props.has(name); }
