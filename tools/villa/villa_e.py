@@ -506,6 +506,9 @@ def sky_deck(v):
         v.block(a, F2, z0 + 0.3, b, y, z1 - 0.3, 'larch', skip='D', lm=0.6)
     v.shell.box(x0, F2 + 0.02, z0, x0 + 0.42, top - 0.38, z1, 'pool_tile', 'D', lm=0.8)
     v.col.box(x0, F2 + 0.02, z0, x0 + 0.42, top - 0.38, z1)
+    for z in (z0 + 0.45, (z0 + z1) / 2, z1 - 0.45):
+        v.seat('chair', x0 + 0.44, top - 0.38, z, 90, '泡热水池')
+        v.col.seats[-1]['f'] = round(F2 + 0.02, 3)
     # railings all round; the gate to the slide stays open
     v.balustrade(X0 + 0.0, ZF + 0.02, X1, ZF + 0.02, F2)
     v.balustrade(X1 + 0.02, ZB, X1 + 0.02, ZF, F2)

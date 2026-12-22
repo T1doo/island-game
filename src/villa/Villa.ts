@@ -692,7 +692,7 @@ export class Villa {
         if (d > reach) break;
         const [wx, wz] = toWorld(this.site, ex, ez), fy = this.group.position.y, g = w.groundAt(wx, wz, fy + p.level + 0.6);
         // a deck at about the height of the rim, with room to stand
-        if (g > fy + p.level - 0.1 && g < fy + p.level + 0.6 && !w.blocked(wx, wz, 0.3, g)) { out.set(ex, g - fy, ez); return true; }
+        if (g > fy + p.level - 0.1 && g < fy + p.level + 0.3 && !w.blocked(wx, wz, 0.3, g)) { out.set(ex, g - fy, ez); return true; }
       }
     }
     return false;

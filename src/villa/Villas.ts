@@ -22,7 +22,7 @@ interface InteractLike {
   overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[];
 }
 
-const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
+const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 泡花瓣浴: '泡着花瓣浴 · 按移动键起身', 泡热水池: '泡在热水里看海 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
 
 /** All villas: loading, lamps by time of day, doors, seats, camera clipping, and the sky reflected in their glass. */
 /** In the lounge pose the hips are 0.42 m above the origin and the underside of the body about 0.13 below them. */
