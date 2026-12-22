@@ -4,6 +4,7 @@ import type { Input } from '../../core/Input';
 import { saveLook } from '../../player/character/looks';
 import { CUES } from '../../player/Character';
 import { STEEP_ENTER, type Player } from '../../player/Player';
+import type { Contact } from '../../player/Touch';
 import type { World } from '../../world/World';
 import type { Tree, Trees } from '../Trees';
 import type { Chest, Chests } from './Chests';
@@ -142,8 +143,38 @@ export class Gear {
         p.gesture('interact', 0.9);
         this.chests.open(chest);
         this.onSound('open');
+        this.liftLid(chest);
       },
     };
+  }
+
+  /** Both hands under the edge of the lid: up it goes, the last bit by itself, and the right hand dips in for what is there. */
+  private liftLid(chest: Chest): void {
+    const p = this.player, { lid, root } = chest;
+    // (the chest's front is its +Z; its left is on the right of whoever stands before it)
+    const lift = (side: number, until: number) => (c: Contact): boolean => {
+      if (chest.open > until) return false;
+      lid.updateWorldMatrix(true, false);
+      lid.localToWorld(c.at.set(side * 0.2, -0.015, 0.53));
+      c.into.set(0, 1, -0.35).transformDirection(lid.matrixWorld); c.fingers.set(-side * 0.25, 0.35, -1).transformDirection(lid.matrixWorld);
+      c.curl = 0.42;
+      return true;
+    };
+    p.touch.approach(chest.x, chest.z, 0.92);
+    const left = lift(-1, 0.72), right = lift(1, 0.5);
+    p.touch.start({
+      seconds: 1.15, glance: true, bow: p.character.headless ? 0.4 : 0.8,
+      L: (_t, c) => left(c),
+      R: (t, c) => {
+        if (chest.t >= 0 && right(c)) return true;
+        const k = THREE.MathUtils.smoothstep(t, 0.5, 0.78), up = THREE.MathUtils.smoothstep(t, 0.86, 1.1);
+        root.updateWorldMatrix(true, false);
+        root.localToWorld(c.at.set(0.08, 0.62 - 0.2 * k + 0.25 * up, 0.12 + 0.2 * up));
+        c.into.set(0, -1, 0); c.fingers.set(0, -0.25, -1).transformDirection(root.matrixWorld);
+        c.curl = 0.2 + 0.5 * THREE.MathUtils.smoothstep(t, 0.76, 0.88);
+        return true;
+      },
+    });
   }
 
   /** Prompts and hints of the tools themselves (an `Interact` overlay). */

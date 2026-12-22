@@ -30,7 +30,7 @@ const FINISH: Record<string, THREE.MeshStandardMaterialParameters> = {
   liquid: { roughness: 0.14, transparent: true },
   glass: { roughness: 0.07, transparent: true, depthWrite: false, side: THREE.DoubleSide },
 };
-const GRIP: Record<string, number> = { sunset: 0.1, colada: 0.1, orange: 0.055, latte: 0.04, americano: 0.04, matcha: 0.04, tea: 0.034 };
+const GRIP: Record<string, number> = { sunset: 0.1, colada: 0.1, orange: 0.055, latte: 0.04, americano: 0.04, matcha: 0.04, tea: 0.034, gaiwan: 0.034 };
 
 /** The outline of a drink's own mesh, read back so that its surface always meets the glass as it sinks. */
 function sinking(drink: THREE.Object3D, float: THREE.Object3D | null): (k: number) => void {
