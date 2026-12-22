@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- Draws the cut-outs for the stamps of the travel journal on nothing: residents, animals, fish, what is dug up, a chest.
+     Used by tools/journal/shoot.mjs through the dev server; `?only=who-xiaolin,fish-koi` draws just those and shows them on the page. -->
+<html><body style="margin:0;background:#cfd8c8">
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { registerParts } from '/src/core/Assets.ts';
+import { Models } from '/src/game/play/kit.ts';
+import { Character } from '/src/player/Character.ts';
+import { PEOPLE } from '/src/game/npc/people.ts';
+import { CAST } from '/src/game/npc/cast.ts';
+import { shownOf, thingsOf, Wardrobe } from '/src/game/npc/wear.ts';
+import { ACTS } from '/src/game/npc/people.ts';
+import { Kind } from '/src/fauna/Kind.ts';
+import { KINDS } from '/src/fauna/table.ts';
+import { makeMover, DOUBLE_SIDED } from '/src/fauna/species.ts';
+import { FINDS } from '/src/game/beach/Sand.ts';
+import { FISH } from '/src/game/play/Fishing.ts';
+import * as held from '/src/game/held/index.ts';
+import { makeCoinPile } from '/src/game/items/models.ts';
+import { makePropMaterial } from '/src/render/materials.ts';
+import { G } from '/src/render/globals.ts';
+
+const q = new URLSearchParams(location.search), only = (q.get('only') || '').split(',').filter(Boolean), S = 512;
+const wanted = (id) => !only.length || only.includes(id);
+const out = (window.__out = {});
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(S, S); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+held.lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
+
+/** Light from the front left, soft from everywhere else: the same for every stamp. */
+function stage(mid, r) {
+  const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xd4e6ff, 0xb0a07c, 1.9));
+  const sun = new THREE.DirectionalLight(0xfff3e0, 2.9); sun.position.copy(mid).add(new THREE.Vector3(-2.2, 3.4, 4).multiplyScalar(r)); sun.target.position.copy(mid);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -r * 1.5, right: r * 1.5, top: r * 1.5, bottom: -r * 1.5, near: r * 0.5, far: r * 12 });
+  sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.006 * r; scene.add(sun, sun.target);
+  return scene;
+}
+function snap(id, scene, cam) {
+  G.uCamPos.value.copy(cam.position); renderer.render(scene, cam);
+  out[id] = renderer.domElement.toDataURL('image/png');
+  if (only.length) { const i = new Image(); i.src = out[id]; i.width = 300; document.body.append(i); }
+}
+/** Any object by itself, filling the picture. */
+function object(id, o, yaw, elev, prepare) {
+  const holder = new THREE.Group(); holder.add(o); holder.rotation.y = yaw; holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder), mid = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const scene = stage(mid, r); scene.add(holder); prepare?.(scene);
+  const cam = new THREE.PerspectiveCamera(20, 1, r * 0.1, r * 40); cam.position.set(mid.x, mid.y + r * 6 * Math.sin(elev), mid.z + r * 6 * Math.cos(elev)); cam.lookAt(mid);
+  snap(id, scene, cam);
+}
+
+const tl = new THREE.TextureLoader(), tex = {}, props = new Map();
+const load = async (n, f, srgb) => { const t = await tl.loadAsync('/textures/' + f); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[n] = t; };
+await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'bark_palm', 'bark_jungle', 'wood', 'plaster'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
+for (const n of ['play', 'npc', 'shore', 'items']) registerParts(props, await loader.loadAsync(`/models/${n}.glb`), n === 'items', true);
+await held.loadHeld(loader, ['/models/held.glb', '/models/pals.glb', '/models/finds.glb']);
+const models = new Models({ props, tex });
+
+// residents: head and shoulders, turned a little, a smile
+const POSE = { };
+for (const c of CAST) {
+  const id = `who-${c.id}`, p = PEOPLE.find((x) => x.id === c.id); if (!p || !wanted(id)) continue;
+  const ch = new Character(p.look, 512), w = new Wardrobe(ch, models, thingsOf(p)), size = p.size ?? 1; await ch.ready; await w.ready; await new Promise((r) => setTimeout(r, 250));
+  const worn = shownOf(p, ACTS[p.day[0].do].keep ?? []); for (const t of w.things.keys()) w.show(t, worn.includes(t));
+  ch.root.scale.setScalar(size); ch.root.rotation.y = 0.38;
+  ch.face?.({ smile: 0.75 });
+  for (let k = 0; k < 50; k++) ch.update(1 / 30, POSE[c.id] ?? 'idle', 0, 0);
+  ch.root.updateMatrixWorld(true); w.update(0.62);
+  const top = ch.root.getObjectByName('head') ?? null, head = new THREE.Vector3(0, p.child ? 1.2 : 1.55, 0); let bone = null; ch.root.traverse((o) => { if (o.isBone && /^head$/i.test(o.name)) bone = o; }); (bone ?? top)?.getWorldPosition(head);
+  const mid = new THREE.Vector3(head.x, head.y - 0.02 * size, head.z), scene = stage(mid, 1); scene.add(ch.root);
+  const cam = new THREE.PerspectiveCamera(20, 1, 0.1, 20), d = 2.15 * Math.max(0.86, size); cam.position.set(mid.x, mid.y + 0.06, mid.z + d); cam.lookAt(mid); snap(id, scene, cam);
+}
+
+// animals: a pose each that shows what they are
+const BEAST = { dog: { sit: 1 }, cat: { sit: 1 }, goat: { yaw: 0.95 }, pig: {}, piglet: {}, rabbit: { yaw: 1.05 }, lizard: { el: 0.42, yaw: 0.9 }, tortoise: { el: 0.2 }, hen: {}, rooster: {}, chick: { yaw: 0.7 }, flamingo: { yaw: 1.1 }, macaw: { yaw: 0.75 }, macaw_blue: { yaw: -0.75 } };
+for (const name of [...Object.keys(KINDS), 'macaw', 'macaw_blue']) {
+  const id = `animal-${name}`; if (!wanted(id)) continue;
+  const c = BEAST[name] ?? {}, k = new Kind(name, 2, { double: DOUBLE_SIDED.has(name) }); await k.load();
+  const m = makeMover(k.name, k.skel, k.mouth, 0.3); for (const n of ['sit', 'alert', 'happy']) m.want[n] = c[n] ?? 0;
+  m.look = new THREE.Vector3(Math.sin(c.yaw ?? 0.85), 0.35, Math.cos(c.yaw ?? 0.85)).multiplyScalar(4);
+  for (let i = 0; i < 260; i++) m.update(1 / 60);
+  k.begin(); k.draw(m.pose, true, new THREE.Color(1, 1, 1)); k.end();
+  k.near.geometry.computeBoundingBox(); const size = k.near.geometry.boundingBox.getSize(new THREE.Vector3()).length();
+  const pos = m.pose.place, mid = new THREE.Vector3(pos.x, name.startsWith('macaw') ? pos.y : pos.y + size * 0.3, pos.z), scene = stage(mid, size); scene.add(k.near, k.far);
+  const cam = new THREE.PerspectiveCamera(22, 1, size * 0.1, size * 30), y = c.yaw ?? 0.85, e = c.el ?? 0.14, d = size * 3.1; cam.position.set(mid.x + Math.sin(y) * Math.cos(e) * d, mid.y + Math.sin(e) * d, mid.z + Math.cos(y) * Math.cos(e) * d); cam.lookAt(mid);
+  scene.traverse((l) => { if (l.isDirectionalLight) l.position.copy(cam.position).add(new THREE.Vector3(-0.5, 1.4, 0.3).multiplyScalar(size * 2)); });
+  snap(id, scene, cam);
+}
+for (const f of Object.values(FISH).flat()) if (wanted(`fish-${f.id}`)) object(`fish-${f.id}`, held.fish(f.id), 0.28, 0.1);
+for (const f of FINDS) if (wanted(`dig-${f.id}`)) object(`dig-${f.id}`, models.spawn(f.model), 0.5, 0.42);
+if (wanted('chest')) {
+  const root = new THREE.Group(), lid = new THREE.Group(); lid.position.set(0, 0.4222, -0.2571); lid.rotation.x = -1.25;
+  for (const [name, to] of [['tchest', root], ['tchestLid', lid]]) for (const p of props.get(name)) { const m = new THREE.Mesh(p.lods[0], makePropMaterial({ kind: 'tex-solid', src: p.src, windAmp: 0 })); m.castShadow = m.receiveShadow = true; to.add(m); }
+  const pile = makeCoinPile(); pile.position.y = 0.3; root.add(lid, pile); object('chest', root, 0.5, 0.35);
+}
+window.__done = true;
+</script></body></html>
