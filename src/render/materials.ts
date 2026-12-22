@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lampLit } from './lamps';
+import { ROCK_TONE } from './rockTone';
 import { G, pickUniforms } from './globals';
 import { wetProp } from './wet';
 
@@ -143,7 +144,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         vec3 gRockN;
         ${cutaway ? 'uniform vec3 uFocus;' : ''}
         ${o.kind === 'tri-stone' ? 'uniform sampler2D uAuxTex; uniform float uWorldSize;' : ''}
-        ${bedded ? 'uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
+        ${bedded ? ROCK_TONE + ' uniform highp sampler2DArray tLayC; uniform float uSkirt; uniform sampler2D uHeightTex; uniform sampler2D uSplatTex; uniform sampler2D uAuxTex; uniform float uWorldSize; uniform float uHeightN;' : ''}`);
     if (bedded) {
       // A scanned boulder on the island is the same stone as the mountain it lies on: it keeps the scan's shape,
       // cracks and light-and-dark, but takes the terrain's rock colour, grows moss on its top where the terrain
@@ -156,11 +157,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec3 macro = texture2D(uNoiseTex, vWPos2.xz * 0.0031).rgb;
           vec3 macro2 = texture2D(uNoiseTex, vWPos2.xz * 0.021 + 0.37).rgb;
           vec3 fine = texture2D(uNoiseTex, vWPos2.xz * 0.19 + vWPos2.y * 0.07).rgb;
-          float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
-          float layer = mix(5.0, 6.0, summitF);
-          vec3 q = vWPos2 / mix(4.2, 3.4, summitF);
+          vec2 ob = vWPos2.xz + y * vec2(0.71, 0.53);
+          vec3 big = texture2D(uNoiseTex, ob * 0.0043 + 0.19).rgb, mid = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb;
+          float summitF = smoothstep(92.0, 150.0, y + (big.g - 0.5) * 60.0 + (mid.r - 0.5) * 30.0);
+          float layer = summitF > 0.5 ? 6.0 : 5.0;
+          vec3 q = vWPos2 / (summitF > 0.5 ? 7.5 : 4.2);
           vec3 tc = texture(tLayC, vec3(q.zy, layer)).rgb * w.x + texture(tLayC, vec3(q.xz, layer)).rgb * w.y + texture(tLayC, vec3(q.xy, layer)).rgb * w.z;
-          tc *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g) * 0.97;
+          tc = rockTone(tc, summitF, mid.b) * (0.78 + 0.42 * big.g) * 0.97;
           // the scan's own relief: its albedo against a blurred copy of itself
           float lum = dot(sampledDiffuseColor.rgb, vec3(0.3, 0.5, 0.2));
           float low = dot(textureLod(map, vMapUv, 5.0).rgb, vec3(0.3, 0.5, 0.2));
@@ -382,31 +385,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + gRockN * 0.4);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
-    if (o.kind === 'rock') {
-      fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-        {
-          vec3 n = normalize(vWNrm2);
-          vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
-          vec3 p = ${o.lime ? 'vWPos2.yyy * vec3(0.0, 0.05, 0.0) + vWPos2 * vec3(0.11, 0.0, 0.11)' : 'vWPos2 * 0.22'};
-          vec3 rc = texture2D(tRock, ${o.lime ? 'p.yz' : 'p.zy'}).rgb * w.x + texture2D(tRock, p.xz).rgb * w.y + texture2D(tRock, ${o.lime ? 'p.yx' : 'p.xy'}).rgb * w.z;
-          ${o.lime ? /* glsl */ `
-          vec3 fineC = texture2D(tRock, vWPos2.yz * vec2(0.17, 0.43)).rgb * w.x + texture2D(tRock, vWPos2.xz * 0.4).rgb * w.y + texture2D(tRock, vWPos2.yx * vec2(0.17, 0.43)).rgb * w.z;
-          float stain = dot(rc, vec3(0.34)) * 0.62 + dot(fineC, vec3(0.34)) * 0.38;
-          diffuseColor.rgb *= mix(vec3(1.0), rc / max(dot(rc, vec3(0.34)), 0.02), 0.25) * mix(0.42, 1.5, smoothstep(0.08, 0.42, stain));` : 'diffuseColor.rgb *= rc * 2.5;'}
-          vec3 rn = (texture2D(tRockN, ${o.lime ? 'p.yz' : 'p.zy'}).xyz * w.x + texture2D(tRockN, p.xz).xyz * w.y + texture2D(tRockN, ${o.lime ? 'p.yx' : 'p.xy'}).xyz * w.z) * 2.0 - 1.0;
-          gRockN = rn;
-        }`)
-        .replace('#include <normal_fragment_maps>', /* glsl */ `
-          { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
-            normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
-    }
     fs = wetProp(fs, o.kind, foliage, foliage || bedded || o.kind === 'bark');
     shader.fragmentShader = fs;
     // the light painted leaves send back is that of full daylight: under a lamp a bush would outshine the lawn around it
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop4-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop4-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded2' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 

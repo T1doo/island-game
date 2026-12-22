@@ -987,3 +987,5 @@ def build_kit(emit):
     floor(emit); posts(emit); stairs(emit); walls(emit); roofs(emit)
     for f in (bed, table, chair, armchair, shelf, dresser, kitchen, rug, lamp, plant, bench):
         f(emit)
+    from trade_items import build_trade
+    build_trade(emit, out)

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { sharedLayers } from '../sea/stone';
 
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05, 'tri-plaster': 0.45, 'tri-stone': 0.5 };
 
@@ -24,8 +25,9 @@ export const glowLevel = { value: 1 };
  *   canvas, cloth      double-sided cloth that moves in the wind (cloth takes the tint)
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
  *   glow               unlit lamp or flame
+ *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py)
  *   leaf-bloom         the same, cut out of the flowering twigs of blossom.webp
- *   rock-lime          pale fluted limestone (the islands off Crescent Bay)
+ *   rock-lime          pale fluted limestone
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
  * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
@@ -55,6 +57,12 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uGlow;');
     };
     return { mat, depth: null, shadow: false, tinted: false };
+  }
+  if (kind === 'art') {
+    const o: FoliageOpts = { kind: 'tex-solid', windAmp: 0, cutaway: true, tint: 0xffffff, src: new THREE.MeshStandardMaterial({ map: tex.art }) };
+    const mat = makePropMaterial(o) as THREE.MeshStandardMaterial;
+    mat.roughness = 0.42;
+    return { mat, depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'net') return { mat: netMaterial(key !== 'net-sq'), depth: null, shadow: false, tinted: false };
   if (kind === 'canvas' || kind === 'cloth') {

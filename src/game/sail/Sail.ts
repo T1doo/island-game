@@ -27,7 +27,8 @@ export class Sail {
   readonly boats: Dinghies;
   readonly race: Race;
   readonly mats = new SailMaterials();
-  private puffs = new Puffs();
+  /** smoke and spray; the campfire's roasting borrows it, too */
+  readonly puffs = new Puffs();
   private el: HTMLElement; private needle: SVGElement; private speedEl: HTMLElement; private barEl: HTMLElement; private barBox: HTMLElement; private stateEl: HTMLElement; private raceEl: HTMLElement;
   private shown = '';
   private ctx: SailCtx;

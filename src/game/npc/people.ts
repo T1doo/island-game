@@ -78,6 +78,9 @@ export const ACTS = {
   jog: { ...STAND, steps: [{ a: 'n_swing', t: 3.2 }, { a: 'n_wipe', t: 3.9 }] },
   /** the bell: Islanders has the log swing along (see `rings`) */
   ring: { ...STAND, steps: [{ a: 'bellPullR', t: 3.3 }, { a: 'n_behind', t: 7 }] },
+  /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
+  gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
+  vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
@@ -309,6 +312,13 @@ export const PEOPLE: Person[] = [
     look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8763f', top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#2f8fa3', topPattern: 'none', bottom: 'Bottom_Shorts', bottomColor: '#2c4a63', bottomAccent: '#c9a45a', swimColor: '#2f8fa3', over: 'Over_Apron', overColor: '#2f8fa3', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
     wear: [{ id: 'bowTie', tint: 0x2f8fa3 }],
     day: [{ h: 0, at: 'hotel:waiter', do: 'serve' }],
+  },
+  {
+    // the merchant: on the island only while his boat lies in Crescent Bay (see trade/Trader.ts, which also says where his stall is)
+    id: 'huolang', post: { building: 'boat', role: 'trader' },
+    look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8a6a2', beard: true, moustache: true, top: 'Top_Shirt', topColor: '#2f4f7f', topAccent: '#e8d9bd', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#6b5236', bottomAccent: '#c9a45a', swimColor: '#2f4f7f', shoes: 'Shoes_Sandals', shoesColor: '#5a3a22' },
+    wear: [{ id: 'hatBamboo' }],
+    day: [{ h: 0, at: 'boat:trader', do: 'shop' }],
   },
 ];
 
