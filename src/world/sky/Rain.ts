@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { G, GLSL_COMMON, WET_GLSL, allUniforms } from '../../render/globals';
+import { G, GLSL_COMMON, allUniforms } from '../../render/globals';
+import { WET_GLSL } from '../../render/wet';
 import type { Weather } from '../Weather';
 
 /** The air around the camera that is filled with drops, in metres; what leaves it on one side comes in on the other. */
-const NEAR = [32, 20, 32] as const, FAR = [104, 40, 104] as const, SPLASH = 26;
+const NEAR = [24, 14, 24] as const, FAR = [104, 40, 104] as const, SPLASH = 26;
 
 /** Where a drop at `w` ends: the ground, the sea, or the roof over that spot. `cover`: how much of it the leaves catch. */
 const LANDS = /* glsl */ `
@@ -72,8 +73,8 @@ export class Rain {
             ${far ? /* glsl */ `
             float wide = 3.4, len = 7.5;
             vA = smoothstep(9.0, 17.0, d) * (1.0 - smoothstep(38.0, 50.0, d)) * 0.34;` : /* glsl */ `
-            float wide = max(heavy ? 0.012 : 0.0075, d * 0.00115), len = (heavy ? 0.16 : 0.62) * (0.75 + 0.5 * aSeed.x);
-            vA = smoothstep(0.5, 1.7, d) * (1.0 - smoothstep(12.0, 15.8, d)) * (heavy ? 0.75 : 0.42);`}
+            float wide = max(heavy ? 0.013 : 0.009, d * 0.0017), len = (heavy ? 0.16 : 0.62) * (0.75 + 0.5 * aSeed.x);
+            vA = smoothstep(0.9, 3.4, d) * (1.0 - smoothstep(8.5, 11.8, d)) * (heavy ? 0.7 : 0.5);`}
             vec3 side = normalize(cross(uWay, uCamPos - w));
             vec3 p = w - uWay * position.y * len + side * position.x * wide;
             ${far ? 'p.y = max(p.y, land);' : ''}
@@ -83,7 +84,7 @@ export class Rain {
           }
         }`;
     };
-    make('rain', drops(mobile ? 1500 : 3400, 7), mobile ? 1500 : 3400, uniforms, falling(false), /* glsl */ `
+    make('rain', drops(mobile ? 2800 : 7600, 7), mobile ? 2800 : 7600, uniforms, falling(false), /* glsl */ `
       varying vec2 vQ; varying float vA; varying vec3 vL; varying float vS;
       void main() {
         float a = vA * smoothstep(0.0, 0.5, vQ.x) * smoothstep(1.0, 0.5, vQ.x) * 1.7 * smoothstep(0.0, 0.12, vQ.y) * smoothstep(1.0, 0.25, vQ.y);
@@ -100,7 +101,7 @@ export class Rain {
         a *= smoothstep(0.0, 0.2, vQ.x) * smoothstep(1.0, 0.8, vQ.x) * smoothstep(0.0, 0.2, vQ.y) * smoothstep(1.0, 0.6, vQ.y);
         gl_FragColor = vec4(vL * 1.1, a * vA);
       }`);
-    make('rain-splash', drops(mobile ? 320 : 800, 41), mobile ? 320 : 800, uniforms, /* glsl */ `
+    make('rain-splash', drops(mobile ? 550 : 1500, 41), mobile ? 550 : 1500, uniforms, /* glsl */ `
       ${common}
       varying vec2 vQ; varying float vA; varying vec3 vL; varying float vAge; varying float vS;
       void main() {
@@ -115,12 +116,12 @@ export class Rain {
         // (on the sea the water itself draws the rings)
         if (aSeed.w < uAmount.x * (1.0 - 0.72 * leaves(xz)) && (ground > 0.05 || w.y > 0.2) && d > max(0.5, uAmount.z)) {
           vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uCamPos - w));
-          float size = 0.1 + 0.07 * aSeed.y;
+          float size = 0.055 + 0.05 * aSeed.y;
           vec3 p = w + side * position.x * size * 1.5 + vec3(0.0, position.y * size, 0.0);
           p += normalize(uCamPos - w) * 0.05;
           ${light}
           vL = rainLight; vQ = vec2(position.x * 2.0, position.y);
-          vA = (1.0 - smoothstep(9.0, 12.5, d)) * 0.8;
+          vA = (1.0 - smoothstep(9.0, 12.5, d)) * 0.6;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }
       }`, /* glsl */ `
@@ -131,10 +132,10 @@ export class Rain {
         for (int i = 0; i < 5; i++) {
           float k = float(i) - 2.0, up = 0.55 + 0.4 * fract(sin(float(i) * 7.3 + vS * 31.0) * 91.7);
           vec2 c = vec2(k * 0.42 * (0.25 + vAge), 4.0 * vAge * (1.0 - vAge) * up);
-          a += smoothstep(0.11, 0.03, length((vQ - c) * vec2(0.75, 1.0)));
+          a += smoothstep(0.17, 0.02, length((vQ - c) * vec2(0.75, 1.0)));
         }
         a += smoothstep(0.1, 0.0, abs(vQ.y - 0.03)) * smoothstep(0.35 + 0.6 * vAge, 0.1, abs(vQ.x)) * (1.0 - vAge) * 0.7;
-        gl_FragColor = vec4(vL * 1.5, min(a, 1.0) * vA * (1.0 - vAge * vAge));
+        gl_FragColor = vec4(vL * 1.2, min(a, 1.0) * vA * (1.0 - vAge * vAge));
       }`);
     this.setDetail(1);
     this.group.matrixAutoUpdate = false;

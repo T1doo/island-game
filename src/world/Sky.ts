@@ -26,7 +26,7 @@ const KEYS: Key[] = [
 const TWILIGHT = 1.6;
 
 /** Under cloud the sky loses its colours: these take over (linear, by full daylight) as far as it is gloomy. */
-const GREY = { zenith: [0.24, 0.3, 0.385], horizon: [0.46, 0.52, 0.575], cloud: [0.58, 0.625, 0.68], shade: [0.2, 0.24, 0.3], fog: [0.43, 0.49, 0.54], amb: 0xb4c2d0, ground: 0x7c8478 } as const;
+const GREY = { zenith: [0.19, 0.24, 0.31], horizon: [0.35, 0.41, 0.46], cloud: [0.5, 0.545, 0.6], shade: [0.13, 0.16, 0.205], fog: [0.33, 0.385, 0.43], amb: 0xb4c2d0, ground: 0x7c8478 } as const;
 const cG = new THREE.Color();
 const grey = (out: THREE.Color, c: readonly number[], light: number, share: number) => out.lerp(cG.setRGB(c[0] * light, c[1] * light, c[2] * light), share);
 
@@ -141,7 +141,7 @@ export class Sky {
             float dens2 = cloudDensity(uv + toSun, t);
             float lit = clamp(0.55 + (dens - dens2) * 7.0, 0.0, 1.0);
             // a closed ceiling is lit from above: it is darkest where it is thickest, in long rolls
-            lit = mix(lit, clamp(1.28 - 1.3 * texture2D(uCloudTex, uv * 0.21 + vec2(t * 0.5, 0.0)).r - 0.55 * (dens - 0.5) + (dens - dens2) * 3.0, 0.0, 1.0), uSky.y);
+            lit = mix(lit, clamp(1.28 - 1.3 * texture2D(uCloudTex, uv * 0.21 + vec2(t * 0.5, 0.0)).r - 0.3 * (dens - 0.5) + (dens - dens2) * 1.3, 0.0, 1.0), uSky.y);
             vec3 cc = mix(uCloudShade, uCloudColor, lit);
             cc += vec3(0.62, 0.7, 1.0) * uFlash.w * (0.12 + pow(max(dot(d, uFlash.xyz), 0.0), 9.0) * (0.6 + 2.0 * dens2));
             float sunHalo = pow(max(sd, 0.0), 10.0);
@@ -213,8 +213,8 @@ export class Sky {
       grey(G.uCloudColor.value, GREY.cloud, light, share); grey(G.uCloudShade.value, GREY.shade, light, share);
       grey(G.uFogColor.value, GREY.fog, light, share);
       G.uStars.value *= 1 - share;
-      G.uFogDensity.value += 0.0002 * g + 0.0009 * air.rain + 0.0007 * air.storm;
-      this.sun.intensity *= 1 - 0.87 * g;
+      G.uFogDensity.value += 0.0002 * g + 0.0016 * air.rain + 0.0008 * air.storm;
+      this.sun.intensity *= 1 - 0.95 * Math.min(1, g * 1.35);
     }
     G.uSky.value.set(air ? air.cloud : 0, g, flash, moon);
     G.uSunColor.value.copy(this.sun.color).convertSRGBToLinear().multiplyScalar(this.sun.intensity);
@@ -224,7 +224,7 @@ export class Sky {
     this.hemi.intensity = THREE.MathUtils.lerp(k0.ambI, k1.ambI, t);
     if (air && g > 0) {
       this.hemi.color.lerp(cA.setHex(GREY.amb).multiplyScalar(1 - 0.62 * low), g * 0.75); this.hemi.groundColor.lerp(cA.setHex(GREY.ground).multiplyScalar(1 - 0.7 * low), g * 0.6);
-      this.hemi.intensity *= 1 - 0.1 * g - 0.2 * air.storm;
+      this.hemi.intensity *= 1 + 0.42 * g - 0.42 * air.storm;
     }
     G.uAmbient.value.copy(this.hemi.color).convertSRGBToLinear().multiplyScalar(this.hemi.intensity);
     // Between sunset and moonlight neither the sun nor the moon reaches the ground. The glowing sky still does: without
@@ -237,7 +237,7 @@ export class Sky {
     }
     {
       const m = (air ? air.mist : 0) * (1 - shut) * (G.uUnderwater.value > 0.5 ? 0 : 1), c = G.uSkyHorizon.value, y = (c.r * 0.3 + c.g * 0.55 + c.b * 0.15) * 0.98;
-      MIST[0] = 0.017 * m; MIST[3] = (MIST[3] + dt * 0.05) % (Math.PI * 200);
+      MIST[0] = 0.019 * m; MIST[3] = (MIST[3] + dt * 0.05) % (Math.PI * 200);
       MIST_COLOR[0] = c.r * 0.4 + y * 0.6; MIST_COLOR[1] = c.g * 0.4 + y * 0.6; MIST_COLOR[2] = c.b * 0.4 + y * 0.62;
       MIST_COLOR[3] = 0.75 * THREE.MathUtils.smoothstep(s, -0.05, 0.06) * (1 - THREE.MathUtils.smoothstep(s, 0.45, 0.8)) * (1 - g);
       MIST_SUN[0] = this.sunDir.x; MIST_SUN[1] = this.sunDir.y; MIST_SUN[2] = this.sunDir.z;

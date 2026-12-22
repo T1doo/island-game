@@ -18,7 +18,8 @@ const STRAY = 9, EVERY = 4;
  */
 export class Roofs {
   private readonly target: THREE.WebGLRenderTarget;
-  private readonly eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0.5, BASE + TOP);
+  /** (top and bottom are swapped, so that the picture's rows run the same way as z) */
+  private readonly eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, -SPAN / 2, SPAN / 2, 0.5, BASE + TOP);
   private readonly material: THREE.ShaderMaterial;
   private readonly floor = { value: 0 };
   private at = new THREE.Vector3(1e9, 0, 0);

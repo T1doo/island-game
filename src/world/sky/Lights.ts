@@ -54,7 +54,7 @@ export class SkyLights {
           float y = abs(vQ.y - 0.5) * 2.0, tail = pow(vQ.x, 2.2), thin = smoothstep(0.55 * tail + 0.06, 0.0, y);
           float head = smoothstep(0.06, 0.0, length(vec2(vQ.x - 0.965, (vQ.y - 0.5) * 0.09)));
           vec3 c = mix(vec3(0.25, 0.6, 1.0), vec3(1.0, 0.96, 0.86), tail);
-          gl_FragColor = vec4(c * (tail * thin * 1.5 + head * 5.0) * vB, 1.0);
+          gl_FragColor = vec4(c * (tail * thin * 1.5 + head * 3.2) * vB, 1.0);
         }`,
     }), N);
     this.stars.frustumCulled = false; this.stars.renderOrder = -900; this.stars.visible = false;
@@ -90,7 +90,7 @@ export class SkyLights {
           return c * smoothstep(0.0, 0.16, t) * smoothstep(1.0, 0.86, t);
         }
         void main() {
-          vec3 c = hues((vDeg - 40.1) / 2.6) * 0.5 + hues((53.6 - vDeg) / 3.4) * 0.13;
+          vec3 c = hues((vDeg - 40.1) / 2.6) * 0.5 + hues((53.6 - vDeg) / 3.4) * 0.09;
           // faint extra bows under the main one, and the brighter sky inside it
           c += hues(fract((vDeg - 37.9) / 1.1)) * 0.07 * smoothstep(37.9, 39.0, vDeg) * step(vDeg, 40.1);
           c += vec3(0.05) * smoothstep(30.0, 40.0, vDeg) * smoothstep(41.6, 40.2, vDeg);
@@ -144,7 +144,7 @@ export class SkyLights {
       x = eye.x + Math.sin(a) * far; z = eye.z + Math.cos(a) * far;
       if (Math.abs(x) > this.world.half * 0.95 || Math.abs(z) > this.world.half * 0.95 || this.world.surfaceTerrainAt(x, z) < -1 || yaw !== undefined) break;
     }
-    const m = this.bolts[Math.floor(Math.random() * this.bolts.length)], tall = 420 + far * 0.13;
+    const m = this.bolts[Math.floor(Math.random() * this.bolts.length)], tall = 420 + far * 0.09;
     for (const o of this.bolts) o.visible = o === m;
     m.position.set(x, Math.min(0, this.world.surfaceTerrainAt(x, z)), z); m.scale.set(tall * (Math.random() < 0.5 ? -1 : 1), tall, 1);
     m.rotation.y = Math.atan2(eye.x - x, eye.z - z); m.updateMatrixWorld();

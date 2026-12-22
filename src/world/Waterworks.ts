@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
-import { GLSL_COMMON, WET_GLSL, allUniforms } from '../render/globals';
+import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { WET_GLSL } from '../render/wet';
 import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
 import type { World } from './World';
 

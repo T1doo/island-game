@@ -8,7 +8,7 @@ import * as THREE from 'three';
  * x: thickness at the base (per metre, 0 = no mist), y: height of the base, z: how fast it thins upwards (per metre),
  * w: a slow clock that lets the banks drift.
  */
-export const MIST = new Float32Array([0, 2, 1 / 24, 0]);
+export const MIST = new Float32Array([0, 2, 1 / 32, 0]);
 /** Its colour (linear), and w: how much of it glows towards the sun. */
 export const MIST_COLOR = new Float32Array([0.7, 0.75, 0.8, 0]);
 /** Where the light comes from, and w: 1 when a sun ray in the mist is worth drawing. */

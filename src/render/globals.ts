@@ -126,31 +126,6 @@ vec3 applyFog(vec3 col, float dist) {
 }
 `;
 
-/**
- * Wet ground and wet things. `openAbove(p)`: 1 under the open sky, 0 under a roof (only known around the player;
- * further off everything counts as open). `rainRings(p)`: slope of the rings that drops draw on still water.
- */
-export const WET_GLSL = /* glsl */ `
-#ifndef ISLAND_WET
-#define ISLAND_WET
-uniform sampler2D uRoof;
-uniform vec4 uRoofBox;
-float openAbove(vec3 p) {
-  vec2 uv = (p.xz - uRoofBox.xy) / max(uRoofBox.z, 1.0);
-  if (uRoofBox.z < 1.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
-  return 1.0 - smoothstep(0.12, 0.3, texture2D(uRoof, uv).r + uRoofBox.w - p.y);
-}
-vec2 ringsAt(vec2 p, float t) {
-  vec2 cell = floor(p), f = fract(p) - 0.5;
-  float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453), age = fract(t + h), n = floor(t + h);
-  vec2 o = (fract(sin(vec2(dot(cell, vec2(269.5, 183.3)) + n * 7.7, dot(cell, vec2(113.5, 271.9)) + n * 3.1)) * 43758.5453) - 0.5) * 0.5;
-  vec2 q = f - o; float r = length(q), w = r - age * 0.36;
-  return q / max(r, 0.01) * sin(w * 62.0) * smoothstep(0.075, 0.0, abs(w)) * (1.0 - age) * (1.0 - age);
-}
-vec2 rainRings(vec2 p, float t) { return ringsAt(p * 2.6, t * 1.7) + ringsAt(p * 3.7 + 11.3, t * 2.1 + 0.4) + ringsAt(p * 5.3 + 4.7, t * 2.4 + 0.7) * 0.7; }
-#endif
-`;
-
 export const pickUniforms = (...names: (keyof typeof G)[]) => {
   const o: Record<string, THREE.IUniform> = {};
   for (const n of names) o[n] = G[n];

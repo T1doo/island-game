@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
-import { GLSL_COMMON, STIRS, WET_GLSL, allUniforms } from '../render/globals';
+import { GLSL_COMMON, STIRS, allUniforms } from '../render/globals';
+import { WET_GLSL } from '../render/wet';
 import { WAVES_GLSL } from './waves';
 
 /** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
