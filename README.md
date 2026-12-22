@@ -96,7 +96,7 @@
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
 - 电视：在房间里（坐在沙发上也行）按 `E` 打开节目单，用方向键、鼠标或手指选台。
   - **海岛台**是游戏自带的三部短片，不用网络，放着就能在屋里走动。
-  - **直播台**是真的电视台：中文台、国际台和风景台放的是各台在 YouTube 上的官方直播，国内台放的是各台在 B 站的官方直播间（有节目时才开播）。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
+  - **直播台**是真的电视台：排在最前面的是 B 站上的官方直播间：央视（CCTV-13 新闻频道全天都有，其他有节目时才开播）、各地卫视和国家地理的慢直播；后面的中文台、国际台和风景台放的是各台在 YouTube 上的官方直播。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
   - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
@@ -324,6 +324,7 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
