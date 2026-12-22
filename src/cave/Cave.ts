@@ -10,6 +10,9 @@ import type { CaveData } from './data';
 import { CaveField } from './field';
 import { buildCavePlan, type CavePlan } from './plan';
 import * as fx from './fx';
+import { Forms } from './forms';
+import { FORM, FORM_STRIDE, formSolids } from './formtable';
+import { PICTURES, paintMurals } from './murals';
 import * as props from './props';
 import { Underground } from './Underground';
 
@@ -29,14 +32,30 @@ vec3 lampLight(vec3 p, vec3 n, float open) {
   float ndl = max(dot(n, L * inversesqrt(d2 + 1e-4)), 0.0) * 0.8 + 0.2;
   return uLampColor * (w * w / (1.0 + d2 / 5.3)) * ndl * open;
 }
+uniform float uEyes;     // 1: used to the dark; 0: out in the daylight, where the lamplight inside is as good as black
 vec3 caveFog(vec3 col, vec3 p, float day) {
+  col *= mix(0.1 + 0.9 * smoothstep(0.12, 0.95, day), 1.0, uEyes);
   float d = distance(p, uCamPos) * 0.0135;
   return mix(col, vec3(0.003, 0.004, 0.007), (1.0 - exp(-d * d)) * (1.0 - 0.85 * day));
 }`;
 
 const ROCK_VERT = /* glsl */ `
-#ifdef SPIKE
-attribute vec4 aSpike;
+#ifdef FORM
+attribute vec2 aForm;       // what it is made of; how far along it is
+attribute vec4 aSpike;      // light, daylight
+attribute vec4 aSide;       // how much of it comes from +x, -x, +z, -z
+attribute float aTip;       // light at the tip against the foot
+varying vec3 vForm;
+#ifdef FLOW
+attribute vec4 aHug0; attribute vec4 aHug1; attribute vec4 aHug2;       // the wall behind it, see formtable.ts
+float hug(vec2 p) {
+  float x = clamp(p.x / 0.8, -1.0, 1.0) + 1.0, y = clamp(p.y, 0.0, 1.0) * 3.0;
+  vec3 r[4]; r[0] = aHug0.xyz; r[1] = vec3(aHug0.w, aHug1.xy); r[2] = vec3(aHug1.zw, aHug2.x); r[3] = aHug2.yzw;
+  int j = int(min(floor(y), 2.0));
+  vec3 q = mix(r[j], r[j + 1], smoothstep(0.0, 1.0, y - float(j)) * 0.5 + (y - float(j)) * 0.5);
+  return x < 1.0 ? mix(q.x, q.y, smoothstep(0.0, 1.0, x)) : mix(q.y, q.z, smoothstep(0.0, 1.0, x - 1.0));
+}
+#endif
 #else
 attribute vec4 aN;
 attribute vec4 aLight;
@@ -48,11 +67,20 @@ varying vec3 vLight;
 varying float vSky;
 varying float vAo;
 void main() {
-  #ifdef SPIKE
+  #ifdef FORM
     mat3 m = mat3(instanceMatrix);
-    vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    vN = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))));
-    vLight = aSpike.rgb; vSky = aSpike.a; vAo = 0.85;
+    vec3 at = position, nl = normal;
+    #ifdef FLOW
+      float deep = length(m[2]), o = hug(at.xy);
+      nl.xy += nl.z * vec2(hug(at.xy + vec2(0.08, 0.0)) - o, hug(at.xy + vec2(0.0, 0.05)) - o) / vec2(0.08, 0.05) / deep;
+      at.z -= o / deep;
+    #endif
+    vec4 w = modelMatrix * instanceMatrix * vec4(at, 1.0);
+    vN = normalize(m * (nl / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]))));
+    vec3 n2 = vN * vN;
+    float side = n2.x * (vN.x > 0.0 ? aSide.x : aSide.y) + n2.z * (vN.z > 0.0 ? aSide.z : aSide.w) + n2.y;
+    vLight = aSpike.rgb * side * 2.0 * mix(1.0, aTip, min(aForm.y, 1.0)) / (1.0 + aTip); vSky = aSpike.a; vAo = 0.85;
+    vForm = vec3(aForm, fract(dot(instanceMatrix[3].xz, vec2(0.371, 0.713))));
   #else
     vec4 w = modelMatrix * vec4(position, 1.0);
     vN = aN.xyz; vLight = aLight.rgb * aLight.rgb * 8.0; vSky = max(aN.w, 0.0); vAo = aAo;
@@ -72,11 +100,19 @@ varying vec3 vN;
 varying vec3 vLight;
 varying float vSky;
 varying float vAo;
+#ifdef FORM
+varying vec3 vForm;
+#endif
 const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
 void main() {
   #ifdef MOUTH
     // the passage runs on a little way past the mountainside: only what is under the ground is drawn
     if (vW.y > terrainHeight(vW.xz) + 0.14) discard;
+  #endif
+  #ifdef FORM
+    // what hangs right in front of the lens thins out
+    float lens = distance(vW, uCamPos);
+    if (lens < 0.9 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > (lens - 0.3) / 0.6) discard;
   #endif
   vec3 n = normalize(vN);
   vec3 bw = pow(abs(n), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
@@ -100,14 +136,63 @@ void main() {
   alb *= mix(vec3(0.95, 0.88, 0.8), vec3(1.02, 1.02, 1.06), high) * (0.74 + 0.5 * bed) * (0.74 + 0.5 * h);
   float seep = smoothstep(0.6, 0.85, texture2D(uNoiseTex, vec2((vW.x + vW.z) * 0.09, vW.y * 0.012)).g) * (1.0 - abs(n.y));
   alb = mix(alb, alb * vec3(1.25, 0.82, 0.5), seep * 0.55);
+  float wet = 0.0;
+  vec3 bump = wn * 1.25;
+  #ifdef FORM
+    if (vForm.x > 0.5 && vForm.x < 1.5) {
+      // lime: cream to honey, laid down in rings, with rust where iron came along; at the foot it goes over into the rock
+      #ifdef FLOW
+        float run = vW.y * 0.55;
+      #else
+        float run = vForm.y;
+      #endif
+      vec2 at = vec2(run * 0.62 + macro.b * 0.05, vForm.z), fin = vec2(run * 1.3 + macro.r * 0.08, vForm.z + 0.37);
+      float ring = texture2D(uNoiseTex, at).r, fine = texture2D(uNoiseTex, fin).g;
+      vec3 lime = mix(vec3(0.33, 0.215, 0.125), vec3(0.54, 0.42, 0.285), smoothstep(0.32, 0.68, ring));
+      lime = mix(lime, vec3(0.34, 0.14, 0.06), smoothstep(0.54, 0.74, fine) * 0.55 * (0.2 + vForm.z));
+      lime = mix(lime, vec3(0.56, 0.56, 0.53), high * 0.45);
+      float grime = texture2D(uNoiseTex, vW.xz * 0.21 + vW.y * 0.17).b;
+      #ifdef FLOW
+        // streaked downwards, as the water runs
+        float streak = texture2D(uNoiseTex, vec2((vW.x - vW.z) * 0.21 + macro.r * 0.05, vW.y * 0.03 + vForm.z)).g;
+        lime = mix(mix(vec3(0.27, 0.16, 0.085), vec3(0.6, 0.48, 0.33), smoothstep(0.34, 0.66, streak)), lime, 0.3);
+      #endif
+      lime *= 0.2 + 0.95 * h + 0.5 * grime;
+      #ifdef FLOW
+        alb = mix(alb, lime, smoothstep(0.12, 0.7, vForm.y + (h - 0.5) * 0.5 + (streak - 0.5) * 0.5));
+      #else
+        alb = mix(alb, lime, smoothstep(0.02, 0.3, vForm.y + (h - 0.5) * 0.2));
+      #endif
+      #ifdef FLOW
+        bump *= 0.8;
+      #else
+        bump = bump * 0.8 + vec3(0.0, (texture2D(uNoiseTex, fin + vec2(0.012, 0.0)).g - fine) * 1.6 + (texture2D(uNoiseTex, at + vec2(0.01, 0.0)).r - ring) * 2.2, 0.0);
+      #endif
+      wet = 0.5 + 0.5 * min(vForm.y, 1.0);
+    } else if (vForm.x > 2.5) { alb = mix(vec3(0.13, 0.085, 0.05), vec3(0.24, 0.17, 0.1), h); bump *= 0.5; }
+    else if (vForm.x < 0.5) alb *= 1.3;
+    else if (vForm.x > 1.5) {
+      // still water behind a rim of lime
+      vec2 rip = texture2D(uNoiseTex, vW.xz * 0.35 + uTime * 0.012).rg - texture2D(uNoiseTex, vW.xz * 0.31 - uTime * 0.01).gr;
+      alb = mix(vec3(0.03, 0.09, 0.09), vec3(0.09, 0.19, 0.17), h * 0.6); bump = vec3(rip.x, 0.0, rip.y) * 0.22; wet = 2.4;
+    }
+  #else
+    // lime that has run down the walls in veils
+    float veil = smoothstep(0.56, 0.76, texture2D(uNoiseTex, vec2((vW.x - vW.z) * 0.085, vW.y * 0.017 + 0.4)).b * 0.8 + 0.25 * macro.r) * (1.0 - smoothstep(0.35, 0.8, abs(n.y)));
+    alb = mix(alb, vec3(0.6, 0.5, 0.37) * (0.5 + 0.7 * h), veil * 0.42);
+    wet = veil * 0.6;
+    // puddles in the hollows of the floor
+    float pud = smoothstep(0.9, 0.97, n.y) * smoothstep(0.6, 0.67, texture2D(uNoiseTex, vW.xz * 0.043 + 0.17).r - h * 0.09);
+    alb = mix(alb, alb * vec3(0.34, 0.37, 0.38), pud); bump *= 1.0 - 0.94 * pud; wet = mix(wet, 2.4, pud);
+  #endif
   // green where daylight reaches
   float moss = smoothstep(0.1, 0.55, vSky) * smoothstep(0.46, 0.7, macro.b * 0.75 + texture2D(uNoiseTex, vW.xz * 0.11 + vW.y * 0.07).r * 0.4 + h * 0.2) * smoothstep(-0.3, 0.5, n.y);
   alb = mix(alb, vec3(0.1, 0.15, 0.05) * (0.6 + 0.8 * h), moss * 0.62);
-  vec3 N = normalize(n + wn * 1.25);
+  vec3 N = normalize(n + bump);
 
   // torches gutter: the baked light breathes a little, differently from place to place
   float fl = 0.93 + 0.07 * sin(uTime * 9.0 + vW.x * 0.37 + 1.7 * sin(uTime * 5.3 + vW.z * 0.41 + vW.y * 0.3));
-  vec3 baked = mix(vec3(dot(vLight, vec3(0.3, 0.5, 0.2))), vLight, uTune.y) * uTune.x;
+  vec3 baked = mix(vec3(dot(vLight, vec3(0.3, 0.5, 0.2))), vLight, uTune.y) * uTune.x * mix(0.18, 1.0, uEyes);
   alb *= uTune.z;
   vec3 light = baked * fl * (0.82 + 0.3 * h);
   light += uDayLight * vSky * (0.75 + 0.25 * N.y);
@@ -116,9 +201,50 @@ void main() {
   // damp rock glints in the lamp
   vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
   float spec = pow(max(dot(N, normalize(V + Ld)), 0.0), 34.0);
-  col += uLampColor * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed);
+  col += uLampColor * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed + wet * 1.6);
+  // and wet stone and water take on the light of the torches, most at a slant
+  float slant = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 4.0);
+  col += (baked * fl + uDayLight * vSky * 0.6) * wet * (0.012 + 0.16 * slant) * (0.5 + 0.9 * h);
   col = caveFog(col, vW, vSky);
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** An old picture, laid over the very triangles of the rock it was painted on. */
+const MURAL_VERT = /* glsl */ `
+attribute vec4 aN;
+attribute vec4 aLight;
+varying vec3 vW;
+varying vec3 vN;
+varying vec3 vLight;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vN = aN.xyz; vLight = aLight.rgb * aLight.rgb * 8.0; vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const MURAL_FRAG = /* glsl */ `
+${GLSL_COMMON}
+${LIT}
+uniform sampler2D tMural;
+uniform vec3 uAt;
+uniform vec4 uFace;      // direction into the passage (x, z), width, which picture
+varying vec3 vW;
+varying vec3 vN;
+varying vec3 vLight;
+void main() {
+  vec3 d = vW - uAt, n = normalize(vN);
+  vec2 uv = vec2(dot(d.xz, vec2(uFace.y, -uFace.x)) / uFace.z + 0.5, d.y / (uFace.z * 0.5) + 0.5);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || abs(dot(d.xz, uFace.xy)) > 1.6 || dot(n.xz, uFace.xy) < 0.2) discard;
+  vec4 ink = texture2D(tMural, vec2(uv.x, (uv.y + ${(PICTURES - 1).toFixed(1)} - uFace.w) / ${PICTURES.toFixed(1)}));
+  // flaked and faded, but still there
+  float wear = texture2D(uNoiseTex, vW.xy * 0.6 + vW.zy * 0.47).r * 0.6 + texture2D(uNoiseTex, vW.zy * 2.1 + vW.xy * 1.7).g * 0.4;
+  float a = ink.a * smoothstep(0.1, 0.42, wear) * 0.9;
+  if (a < 0.02) discard;
+  vec3 light = mix(vec3(dot(vLight, vec3(0.3, 0.5, 0.2))), vLight, uTune.y) * uTune.x * 1.25;
+  light += lampLight(vW, n, 1.0);
+  vec3 col = caveFog(ink.rgb / max(ink.a, 0.01) * light * uTune.z, vW, 0.0);
+  gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -197,7 +323,7 @@ export class Cave {
   entered = false;
   private readonly data: CaveData;
   private readonly chunks: { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number }[] = [];
-  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) } };
+  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 } };
   /** Balance of the lighting: baked light, saturation and albedo are in `uTune`; these are daylight (sun, sky), the lamp, and the light on the character. */
   readonly tune = { sun: 0.16, sky: 0.24, lamp: 2.4, body: 0.34, key: 0.6 };
   private readonly firefly: THREE.Sprite;
@@ -273,7 +399,8 @@ export class Cave {
       }
     }
 
-    this.buildSpikes(uniforms);
+    this.buildMurals();
+    this.buildForms(uniforms);
     this.buildTorches();
     this.buildSigns();
     this.buildCrystals();
@@ -294,9 +421,9 @@ export class Cave {
   }
 
   // ---------------------------------------------------------------- pieces
-  /** What stands in the cave besides the rock is solid too: giant crystals, the larger clusters, stalagmites. */
+  /** What stands in the cave besides the rock is solid too: giant crystals, the larger clusters, stalagmites, columns, boulders. */
   private addBodies(): void {
-    const { beams: B, crystals: C, spikes: S } = this.data;
+    const { beams: B, crystals: C, forms: F } = this.data;
     for (let i = 0; i < B.length; i += 9) {
       const len = B[i + 6] - B[i + 7] * 0.6;
       this.field.addSolid({ kind: 'rod', x: B[i], y: B[i + 1], z: B[i + 2], r: B[i + 7] * 0.96, h: 0, to: [B[i] + B[i + 3] * len, B[i + 1] + B[i + 4] * len, B[i + 2] + B[i + 5] * len] });
@@ -306,7 +433,7 @@ export class Cave {
       if (s < 0.4) continue;
       this.field.addSolid({ kind: 'rod', x: C[i], y: C[i + 1], z: C[i + 2], r: s * 0.34, h: 0, to: [C[i] + C[i + 5] * s * 0.95, C[i + 1] + C[i + 6] * s * 0.95, C[i + 2] + C[i + 7] * s * 0.95] });
     }
-    for (let i = 0; i < S.length; i += 9) if (S[i + 3] > 0.4) this.field.addSolid({ kind: 'cone', x: S[i], y: S[i + 1], z: S[i + 2], r: S[i + 4] * 1.1, h: S[i + 3] });
+    for (let i = 0; i < F.length; i += FORM_STRIDE) for (const solid of formSolids(F, i)) this.field.addSolid(solid);
   }
 
   /** Props built in place, with the cave's light at each corner worked out once. */
@@ -327,34 +454,32 @@ export class Cave {
     this.group.add(mesh);
   }
 
-  /** Stalactites and stalagmites, in 32 m blocks so that only those near the camera are drawn. */
-  private buildSpikes(uniforms: () => Record<string, THREE.IUniform>): void {
-    const S = this.data.spikes, n = S.length / 9;
-    if (!n) return;
-    const shapes = [props.dripstone(0.4), props.dripstone(2.1), props.dripstone(4.4)];
-    const mat = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { SPIKE: '', MOUTH: '' } });
-    const cells = new Map<string, number[]>();
-    for (let i = 0; i < n; i++) {
-      const o = i * 9, k = `${Math.floor(S[o] / 32)},${Math.floor(S[o + 1] / 32)},${Math.floor(S[o + 2] / 32)},${i % 3}`;
-      const list = cells.get(k);
-      if (list) list.push(i); else cells.set(k, [i]);
-    }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    for (const [k, list] of cells) {
-      const shape = shapes[+k.split(',')[3]], geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', shape.attributes.position); geo.setAttribute('normal', shape.attributes.normal); geo.setIndex(shape.index);
-      const mesh = new THREE.InstancedMesh(geo, mat, list.length), light = new Float32Array(list.length * 4);
-      list.forEach((i, at) => {
-        const o = i * 9, len = S[o + 3], r = S[o + 4];
-        e.set(len < 0 ? Math.PI : 0, i * 2.4, Math.sin(i * 12.9898) * 0.06);
-        m.compose(v.set(S[o], S[o + 1], S[o + 2]), q.setFromEuler(e), sc.set(r, Math.abs(len), r));
-        mesh.setMatrixAt(at, m);
-        light.set([S[o + 5], S[o + 6], S[o + 7], S[o + 8]], at * 4);
+  private forms!: Forms;
+  private buildForms(uniforms: () => Record<string, THREE.IUniform>): void {
+    const mat = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { FORM: '', MOUTH: '' } });
+    const flow = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { FORM: '', FLOW: '', MOUTH: '' } });
+    this.forms = new Forms(this.data.forms, this.data.hugs, mat, flow);
+    this.group.add(this.forms.group);
+  }
+
+  /** The old pictures: the pieces of rock they are on, drawn once more with the paint alone. */
+  private buildMurals(): void {
+    const M = this.data.murals, tex = paintMurals();
+    for (let i = 0; i < M.length; i += 7) {
+      const at = new THREE.Vector3(M[i], M[i + 1], M[i + 2]), w = M[i + 5];
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { ...allUniforms(), ...this.lampUniforms, tMural: { value: tex }, uAt: { value: at }, uFace: { value: new THREE.Vector4(M[i + 3], M[i + 4], w, M[i + 6]) } },
+        vertexShader: MURAL_VERT, fragmentShader: MURAL_FRAG, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
       });
-      geo.setAttribute('aSpike', new THREE.InstancedBufferAttribute(light, 4));
-      mesh.computeBoundingSphere();
-      this.group.add(mesh);
-      this.chunks.push({ mesh, centre: mesh.boundingSphere!.center.clone(), radius: mesh.boundingSphere!.radius - 48 });       // (gone sooner than the rock)
+      const box = new THREE.Box3().setFromCenterAndSize(at, new THREE.Vector3(w + 0.5, w * 0.5, w + 0.5)), piece = new THREE.Box3();
+      for (const c of [...this.chunks]) {
+        piece.setFromCenterAndSize(c.centre, new THREE.Vector3(16.5, 16.5, 16.5));
+        if (c.radius !== 14 || !piece.intersectsBox(box)) continue;
+        const mesh = new THREE.Mesh(c.mesh.geometry, mat);
+        mesh.matrixAutoUpdate = false; mesh.matrix.copy(c.mesh.matrix); mesh.visible = false; mesh.renderOrder = 1;
+        this.group.add(mesh);
+        this.chunks.push({ mesh, centre: at, radius: 40 - DRAW });
+      }
     }
   }
 
@@ -529,11 +654,11 @@ export class Cave {
     const { x, z } = this.plan.fall, top = new THREE.Vector3(x, f.ceilAbove(x, lake.level + 2, z) + 0.5, z);
     this.fallAt.set(x, lake.level + 0.5, z);
     this.group.add(fx.cascade(top, lake.level, 1.5, this.lampUniforms));
-    const S = this.data.spikes, drops: number[] = [], wet = ['drip', 'lake', 'tide', 'river'].map((id) => this.plan.places.find((p) => p.id === id)).filter((p) => !!p);
-    for (let i = 0; i < S.length && drops.length < 4 * 150; i += 9) {
-      if (S[i + 3] > -0.6 || !wet.some((p) => Math.hypot(p.x - S[i], p.z - S[i + 2]) < p.r && Math.abs(S[i + 1] - p.y) < 14)) continue;
-      const y = S[i + 1] + S[i + 3], floor = f.floorBelow(S[i], y - 0.15, S[i + 2], 30);
-      if (!Number.isNaN(floor) && y - floor > 1) drops.push(S[i], y, S[i + 2], Math.max(floor, this.under.levelAt(S[i], S[i + 2], floor)));
+    const F = this.data.forms, drops: number[] = [], wet = ['drip', 'lake', 'tide', 'river'].map((id) => this.plan.places.find((p) => p.id === id)).filter((p) => !!p);
+    for (let i = 0; i < F.length && drops.length < 4 * 170; i += FORM_STRIDE) {
+      if (!FORM.stalactite.includes(F[i]) || F[i + 7] < 0.7 || !wet.some((p) => Math.hypot(p.x - F[i + 1], p.z - F[i + 3]) < p.r && Math.abs(F[i + 2] - p.y) < 14)) continue;
+      const x = F[i + 1], z = F[i + 3], y = F[i + 2] - F[i + 7], floor = f.floorBelow(x, y - 0.15, z, 30);
+      if (!Number.isNaN(floor) && y - floor > 1) drops.push(x, y, z, Math.max(floor, this.under.levelAt(x, z, floor)));
     }
     if (drops.length) this.group.add(fx.drips(drops));
     this.dust = fx.motes(this.lampUniforms);
@@ -622,7 +747,7 @@ export class Cave {
         vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: /* glsl */ `
           uniform float uTime; uniform vec3 uCamPos; uniform sampler2D uNoiseTex; uniform sampler2D tWaterN;
-          uniform vec3 uLampPos; uniform vec3 uLampColor; uniform vec3 uFall;
+          uniform vec3 uLampPos; uniform vec3 uLampColor; uniform vec3 uFall; uniform float uEyes;
           varying vec3 vW;
           void main() {
             vec2 uv = vW.xz * 0.11;
@@ -654,7 +779,7 @@ export class Cave {
             vec3 col = mix(vec3(0.004, 0.03, 0.036), roof, 0.15 + 0.8 * fres) + uLampColor * spec * 0.22;
             col += vec3(0.25, 0.6, 0.6) * smoothstep(0.02, 0.12, length(ring)) * 0.05 + vec3(0.3, 0.62, 0.64) * (fall * (0.1 + 0.6 * fres) + foam * 0.55);
             col += uLampColor * 0.02 / (1.0 + d2 * 0.05);
-            gl_FragColor = vec4(col, mix(0.55, 0.96, fres));
+            gl_FragColor = vec4(col * mix(0.15, 1.0, uEyes), mix(0.55, 0.96, fres));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
@@ -841,13 +966,18 @@ export class Cave {
     const want = active ? THREE.MathUtils.smoothstep(near, 3, 24) : 0;
     this.depth += (want - this.depth) * (1 - Math.exp(-dt * 5));
     if (!active && this.depth < 0.01) this.depth = 0;
+    const eyes = this.lampUniforms.uEyes;
+    eyes.value += ((active ? THREE.MathUtils.smoothstep(near, 0.5, 8) : 0) - eyes.value) * (1 - Math.exp(-dt * 2.5));
 
     // rock: only what is near enough to be seen; nothing at all when the player is far from every mouth
     let camNear = Infinity;
     for (const m of this.mouths) camNear = Math.min(camNear, m.distanceTo(cam));
     const show = active || camNear < 150;
     this.group.visible = show;
-    if (show) for (const c of this.chunks) c.mesh.visible = c.centre.distanceTo(cam) < DRAW + c.radius;
+    if (show) {
+      for (const c of this.chunks) c.mesh.visible = c.centre.distanceTo(cam) < DRAW + c.radius;
+      this.forms.update(camera);
+    }
 
     // the firefly: at the shoulder, wandering a little
     this.lampOn += ((active ? 1 : 0) - this.lampOn) * (1 - Math.exp(-dt * 2.5));
