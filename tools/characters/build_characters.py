@@ -295,7 +295,7 @@ def cylinder_uv(bm, uv, parts, pos=None):
             break
 
 
-def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6, min_off=0.003, extra=None, hang=None, outside=(), seams=()):
+def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6, min_off=0.003, extra=None, hang=None, outside=(), seams=(), loose_below=None):
     ob = body.copy()
     ob.data = body.data.copy()
     ob.name = name
@@ -308,6 +308,14 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
     nl = bm.verts.layers.float_vector.new('n0')
     for v in bm.verts:
         v[nl] = v.normal
+    # a finer mesh along the edges, so collars, armholes and hems come out as clean curves
+    near = lambda p: any(abs(c.dist(p)) < 0.03 for c in cuts)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    long_ = [e for e in bm.edges if e.calc_length() > 0.013 and near((e.verts[0].co + e.verts[1].co) / 2)]
+    bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, smooth=0.35, use_grid_fill=True)
+    for v in bm.verts:
+        if V(v[nl]).length < 0.5:
+            v[nl] = v.normal
     for c in cuts:
         cut_field(bm, c.dist)
     # keep only the biggest connected piece (stray slivers from fingers etc.)
@@ -372,15 +380,37 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
         drape(bm.verts, **hang)
         for _ in range(2 if hang['alpha'] > 0 else 0):
             bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary and v.co.z < max(hang['z_top'], hang.get('bridge_top') or 0) + 0.03], factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=False)
-    for _ in range(4):      # even out the edges
-        moved = {}
-        for v in bm.verts:
-            if v.is_boundary:
-                nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
-                if len(nb) == 2:
-                    moved[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
+    # even out the edges and the lines where the bands begin
+    def on_line(e):
+        return e.is_boundary or (len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index)
+    chain = {}
+    for e in bm.edges:
+        if on_line(e):
+            for v in e.verts:
+                chain.setdefault(v, []).append(e.other_vert(v))
+    chain = {v: nb for v, nb in chain.items() if len(nb) == 2}
+    for _ in range(16):
+        moved = {v: v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25 for v, nb in chain.items()}
         for v, co in moved.items():
             v.co = co
+    # the band has the same width all the way round
+    for c in cuts:
+        if c.trim <= 0 or isinstance(c, Plane):
+            continue
+        edge = [v for v in chain if v.is_boundary and abs(c.dist(p0[v])) < 2e-3]
+        line = [v for v in chain if not v.is_boundary and abs(c.dist(p0[v]) - c.trim) < 2e-3]
+        for v in line:
+            if len(edge) < 3:
+                break
+            near_ = sorted(edge, key=lambda q: (q.co - v.co).length_squared)[:2]
+            ab = near_[1].co - near_[0].co
+            t = min(1.0, max(0.0, (v.co - near_[0].co).dot(ab) / max(1e-12, ab.length_squared)))
+            foot = near_[0].co + ab * t
+            d = v.co - foot
+            if d.length > 1e-5:
+                v.co = foot + d * (c.trim / d.length)
+    for _ in range(3):      # and the cloth next to it follows
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v not in chain and not v.is_boundary and any(e.other_vert(v) in chain for e in v.link_edges)], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     # straight cuts stay straight: flatten each hem, and the trim line next to it, back onto a plane,
     # and keep the cloth beside them in order so no face folds over
     for c in cuts:
@@ -409,7 +439,10 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
         n = V(v[nl]).normalized()
         v[nl] = n * max(0.004, (v.co - p0[v]).dot(n))      # how far out we went, for the hem lip
     # hem lip: turn the edge in towards the skin so the cloth reads as having thickness
-    ret = bmesh.ops.extrude_edge_only(bm, edges=[e for e in bm.edges if e.is_boundary])
+    rim_edges = [e for e in bm.edges if e.is_boundary]
+    ret = bmesh.ops.extrude_edge_only(bm, edges=rim_edges)
+    for e in rim_edges:      # a crisp fold, not a swollen one
+        e.smooth = False
     for g in ret['geom']:
         if isinstance(g, bmesh.types.BMVert):
             g.co -= V(g[nl]) * rim
@@ -424,7 +457,42 @@ def make_garment(body, arm, name, cuts, uv_parts, base=0.006, smooth=6, rim=0.6,
     bm.free()
     strip_layers(ob)
     set_materials(ob, ['Cloth_' + name, 'Trim_' + name])
+    if loose_below is not None:
+        calm_weights(ob, loose_below)
     return ob
+
+
+def calm_weights(ob, z):
+    """The loose part of a shirt hangs from the trunk: below `z` the two thighs share their pull on it smoothly, so the hem does not split between the legs."""
+    me = ob.data
+    n, names = len(me.vertices), [g.name for g in ob.vertex_groups]
+    W = np.zeros((n, len(names)))
+    for v in me.vertices:
+        for g in v.groups:
+            W[v.index, g.group] = g.weight
+    # vertices are doubled along sharp folds and never along seams here: neighbours by edge are enough
+    E = np.array([e.vertices[:] for e in me.edges])
+    src, dst = np.concatenate([E[:, 0], E[:, 1]]), np.concatenate([E[:, 1], E[:, 0]])
+    deg = np.maximum(1, np.bincount(src, minlength=n))[:, None]
+    m = np.array([smoothstep((z - v.co.z) / 0.1) for v in me.vertices])[:, None]
+    thighs, pelvis = [names.index('thigh_l'), names.index('thigh_r')], names.index('pelvis')
+    for _ in range(40):
+        acc = np.zeros_like(W)
+        np.add.at(acc, src, W[dst])
+        W += (acc / deg - W) * 0.6 * m
+    keep = 1 - 0.35 * m[:, 0]
+    for t in thighs:
+        W[:, pelvis] += W[:, t] * (1 - keep)
+        W[:, t] *= keep
+    order = np.argsort(-W, axis=1)[:, :4]
+    for g in list(ob.vertex_groups):
+        ob.vertex_groups.remove(g)
+    groups = [ob.vertex_groups.new(name=x) for x in names]
+    for i in range(n):
+        s = W[i, order[i]].sum() or 1.0
+        for gi in order[i]:
+            if W[i, gi] / s > 1e-3:
+                groups[gi].add([i], W[i, gi] / s, 'REPLACE')
 
 
 def hide_mask(body, cuts, margin=0.022):
@@ -734,9 +802,9 @@ def trunk_bvh(body):
     return BVHTree.FromPolygons([v.co for v in body.data.vertices], polys)
 
 
-def make_skirt(body, arm, name, z_top, z_hem, flare=0.075, base=0.006):
+def make_skirt(body, arm, name, z_top, z_hem, flare=0.052, base=0.006):
     """A flared skirt: a snug waistband, then rings around the hips that widen downwards."""
-    seg, rows = 40, 12
+    seg, rows = 96, 18
     bvh = trunk_bvh(body)
     cy = world_bone(arm, 'pelvis')[0].y
     # body radius per ring and direction, never tucking back in under the hips
@@ -752,7 +820,7 @@ def make_skirt(body, arm, name, z_top, z_hem, flare=0.075, base=0.006):
             hit = bvh.ray_cast(o + d * 0.6, -d, 0.6)
             r = (hit[0] - o).length if hit[0] is not None else 0.0
             row.append(max(r, prev[s]))
-        for _ in range(3):      # bridge hollows (between the legs, the small of the back)
+        for _ in range(16):      # bridge hollows (between the legs, the small of the back)
             row = [max(row[s], (row[s - 1] + row[(s + 1) % seg]) / 2) for s in range(seg)]
         prev = row
         radius.append(row)
@@ -766,8 +834,11 @@ def make_skirt(body, arm, name, z_top, z_hem, flare=0.075, base=0.006):
         for s in range(seg):
             a = 2 * math.pi * s / seg
             d = V((math.sin(a), -math.cos(a), 0))
-            folds = 1 + 0.16 * math.sin(a * 10 + 0.6) * t
-            v = bm.verts.new(V((0, cy, z)) + d * (radius[i][s] + base + 0.006 * smoothstep(t * 6) + flare * t ** 1.25 * folds))
+            # soft folds that open out from the waistband: rounded crests, narrower valleys, no two alike
+            ph = a * 11 + 0.9 * math.sin(a * 2 + 0.7) + 0.6 * math.sin(a * 3 + 2.1)
+            f_ = math.sin(ph) + 0.28 * math.sin(2 * ph + 0.9 + 0.5 * math.sin(a * 2))
+            deep = (0.0035 * smoothstep(t * 5) + 0.017 * t ** 1.1) * (1 + 0.25 * math.sin(a * 5 + 1.3))
+            v = bm.verts.new(V((0, cy, z - 0.006 * t * f_)) + d * (radius[i][s] + base + 0.007 * smoothstep(t * 6) + flare * t ** 1.1 + deep * f_ + deep * 0.6))
             ring.append(v)
             # the waistband rides on the pelvis; further down each side swings with its thigh
             k = smoothstep((t - 0.08) / 0.6) * 0.92
@@ -780,7 +851,7 @@ def make_skirt(body, arm, name, z_top, z_hem, flare=0.075, base=0.006):
             f.material_index = 1 if i == 0 else 0
             zs = [z_top + (z_hem - z_top) * (i / rows), z_top + (z_hem - z_top) * ((i + 1) / rows)]
             for l, (u, zz) in zip(f.loops, [(s / seg, zs[0]), (s / seg, zs[1]), ((s + 1) / seg, zs[1]), ((s + 1) / seg, zs[0])]):
-                l[uv].uv = (u, zz)
+                l[uv].uv = (u, zz - z_top)
     bm.verts.index_update()
     order = [(v.index, w) for v, w in wts]
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -952,14 +1023,17 @@ def build(kind):
     navel = P('spine_01').z + 0.03
     chest = P('spine_03').z
     crotch = hip.z - 0.085
-    torso_c = V((0, hip.y - 0.02, 0))
+    # the cloth texture has its folds where the garment has them: v counts up from the hem of a shirt, down from a waistband
+    tee_hem = hip.z - 0.035
+    torso_c = V((0, hip.y - 0.02, tee_hem))
+    seat_z = waist - 0.045
     Z, X = V((0, 0, 1)), V((1, 0, 0))
     # sleeves are unwrapped around the arm, everything else around the trunk; wide hips must not count as sleeves
     on_arm = lambda c: abs(c.x) >= sh.x + 0.03 and c.z > sh.z - 0.2 - (abs(c.x) - sh.x - 0.03) * 1.2
     torso_uv = lambda: (lambda c: not on_arm(c), torso_c, Z, V((0, -1, 0)), 1.0)
     sleeve_seams = [lambda p: p.x - (sh.x + 0.03), lambda p: -p.x - (sh.x + 0.03)]
-    sleeve_uv = [(lambda c: on_arm(c) and c.x > 0, V((0, sh.y, sh.z)), X, V((0, 0, 1)), 0.5), (lambda c: on_arm(c) and c.x < 0, V((0, sh.y, sh.z)), -X, V((0, 0, 1)), 0.5)]
-    leg_uv = [(lambda c: c.z < crotch and c.x >= 0, V((hip.x, hip.y, 0)), Z, V((0, -1, 0)), 0.5), (lambda c: c.z < crotch and c.x < 0, V((-hip.x, hip.y, 0)), Z, V((0, -1, 0)), 0.5)]
+    sleeve_uv = [(lambda c: on_arm(c) and c.x > 0, V((sh.x - 0.55, sh.y, sh.z)), X, V((0, 0, 1)), 0.5), (lambda c: on_arm(c) and c.x < 0, V((0.55 - sh.x, sh.y, sh.z)), -X, V((0, 0, 1)), 0.5)]
+    leg_uv = [(lambda c: c.z < crotch and c.x >= 0, V((hip.x, hip.y, seat_z)), Z, V((0, -1, 0)), 0.5), (lambda c: c.z < crotch and c.x < 0, V((-hip.x, hip.y, seat_z)), Z, V((0, -1, 0)), 0.5)]
     everything = (lambda c: True, torso_c, Z, V((0, -1, 0)), 1.0)
 
     neck_dir = (headb - neck).normalized()
@@ -1006,14 +1080,14 @@ def build(kind):
 
     short_hem = knee.z + (0.1 if not female else 0.24)
     loose = lambda p: 0.012 * smoothstep((crotch + 0.03 - p.z) / 0.12)
-    pelvis_uv = (lambda c: c.z >= crotch, torso_c, Z, V((0, -1, 0)), 1.0)
+    pelvis_uv = (lambda c: c.z >= crotch, V((0, hip.y - 0.02, seat_z)), Z, V((0, -1, 0)), 1.0)
     add('Bottom_Shorts', [top(waist - 0.045), hem(short_hem, flare=0.012, trim=0.012, reach=0.16)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=7, min_off=0.0045, extra=loose)
     add('Bottom_Pants', [top(waist - 0.045), hem(ankle.z + 0.2, flare=0.016, trim=0.03, reach=0.3)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=8, min_off=0.0045, extra=loose)
 
     bvh = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices for p in body.data.polygons])
     if female:
         skirt_top = waist + 0.025
-        garments.append(make_skirt(body, arm, 'Bottom_Skirt', skirt_top, knee.z + 0.2))
+        garments.append(make_skirt(body, arm, 'Bottom_Skirt', skirt_top, knee.z + 0.115))
         meta['Bottom_Skirt'] = {'slot': 'bottom'}
         masks['Bottom_Skirt'] = np.array([skirt_top - 0.02 > v.co.z > crotch + 0.03 and abs(v.co.x) < hip.x + 0.13 for v in body.data.vertices])
     def mesh_bvh(ob):
@@ -1022,11 +1096,10 @@ def build(kind):
 
 
     bicep = sh.x + (el.x - sh.x) * (0.6 if not female else 0.45)
-    tee_hem = hip.z - 0.035
     add('Top_Tee', collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(bicep, 0.012),
-        [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=loose_top, seams=sleeve_seams, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75 if not female else 0.7, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
+        [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=loose_top, seams=sleeve_seams, loose_below=navel + 0.02, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75 if not female else 0.7, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
     tank_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(tee_hem + 0.01, flare=0.008, reach=0.3)] + armholes(0.098 if not female else 0.082, inset=0.0 if not female else -0.012)
-    add('Top_Tank', tank_cuts, [everything], 'top', base=0.008, smooth=8, extra=lambda p: over(p) + drape_folds(p, 0.003), outside=under, hang=dict(centre=centre, z_top=armpit - 0.03, alpha=0.55 if not female else 0.5, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
+    add('Top_Tank', tank_cuts, [everything], 'top', base=0.008, smooth=8, extra=lambda p: over(p) + drape_folds(p, 0.003), loose_below=navel + 0.02, outside=under, hang=dict(centre=centre, z_top=armpit - 0.03, alpha=0.55 if not female else 0.5, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
     if female:
         crop_cuts = collar(0.04, drop=0.03, fwd=0.03) + [hem(navel + 0.085, flare=0.004, trim=0.014)] + armholes(0.082, inset=-0.012)
         add('Top_Crop', crop_cuts, [everything], 'top', base=0.006, smooth=6, outside=under, hang=dict(centre=centre, z_top=navel + 0.06, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
@@ -1034,7 +1107,7 @@ def build(kind):
         add('Suit_Swim', collar(0.045, drop=0.045, fwd=0.035, trim=0.01) + legs + armholes(0.085, inset=-0.012, trim=0.01), [everything], 'suit', base=0.0035, smooth=3, rim=0.9, min_off=0.002, hang=dict(centre=centre, z_top=armpit - 0.14, alpha=0.0, x_max=sh.x - 0.01, bridge_top=sh.z - 0.04))
     else:
         long_cuts = collar(0.014, drop=0.0, fwd=0.008) + [hem(tee_hem, flare=0.01, reach=0.3)] + sleeves(el.x + (wr.x - el.x) * 0.9, 0.006, trim=0.02)
-        add('Top_Long', long_cuts, [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=loose_top, seams=sleeve_seams, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
+        add('Top_Long', long_cuts, [torso_uv()] + sleeve_uv, 'top', base=0.009, smooth=9, extra=loose_top, seams=sleeve_seams, loose_below=navel + 0.02, outside=under, hang=dict(centre=centre, z_top=armpit - 0.02, alpha=0.75, x_max=sh.x - 0.01, bridge_top=sh.z - 0.02))
 
     sandals, lift = make_sandals(body, arm, bvh)
     meta['Shoes_Sandals'] = {'slot': 'shoes', 'lift': lift}

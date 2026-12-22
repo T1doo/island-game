@@ -62,6 +62,8 @@ const player = new Player(terrain);
 player.yaw = 0; player.teleport(0, 0, high);
 scene.add(player.character.root);
 await player.character.setLook({ ...(PRESETS.find((p) => p.id === who) ?? PRESETS[0]).look, ...(q.has('look') ? JSON.parse(q.get('look')) : {}) });
+let busy = false; THREE.DefaultLoadingManager.onStart = () => { busy = true; }; THREE.DefaultLoadingManager.onLoad = () => { busy = false; };
+const settle = async () => { do { await new Promise((r) => setTimeout(r, 150)); } while (busy); };
 const group = new THREE.Group(); scene.add(group);
 const audio = new Proxy({}, { get: () => () => {} });
 const snacks = new Snacks(player, terrain, group);
@@ -111,6 +113,7 @@ else if (LOOP.includes(act)) { keys.add('KeyW'); if (act === 'run') keys.add('Sh
 else { run(0.6); if (act !== 'idle') { if (q.has('gesture')) player.gesture(act, num('len', 2)); else player.startPose(act); } }
 
 // ---- pictures
+await settle();
 const look = new THREE.Vector3(), dir = new THREE.Vector3(), t0 = time, at = q.get('at') || 'body';
 const faces = (q.get('faces') || '').split(';').filter(Boolean);      // faces=jaw:1;smile:1,blink:1 asks for one expression per picture
 times.forEach((t, i) => {

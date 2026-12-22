@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { image, tex, type BodyAsset, type BodyMeta } from './assets';
 import { Face } from './face';
 import { SKIN_TONES, type BodyKind, type Look } from './looks';
+import { Sway } from './sway';
 import { softLight } from './shading';
 
 const SCALE: Record<BodyKind, number> = { male: 0.94, female: 0.935 };
@@ -10,6 +11,8 @@ const SCALE: Record<BodyKind, number> = { male: 0.94, female: 0.935 };
 const SKIN_BASE: Record<BodyKind, [number, number, number]> = { male: [167, 116, 80.6], female: [170.5, 119, 82.2] };
 
 const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ metalness: 0, ...p });
+/** The normal maps have +Y up the picture, texture coordinates run down it (glTF). */
+const GL = (k: number) => new THREE.Vector2(k, -k);
 const hex = (c: string) => new THREE.Color(c);
 const shade = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
 
@@ -27,6 +30,7 @@ export class Avatar {
   /** how far the soles lift the feet off the ground, metres */
   footLift = 0;
   readonly face: Face;
+  readonly sway: Sway;
   private parts = new Map<string, THREE.Object3D>();
   private body!: THREE.SkinnedMesh;
   private bodyIndex!: THREE.BufferAttribute;
@@ -80,6 +84,7 @@ export class Avatar {
     this.body.geometry = geo;
     this.mouthUv = src.userData.mouthUv ?? [];
     this.face = new Face(this.object);
+    this.sway = new Sway(this.object);
     const h = src.getAttribute('_hide');
     this.hide = new Uint32Array(h.count);
     for (let i = 0; i < h.count; i++) this.hide[i] = h.getX(i);
@@ -98,10 +103,10 @@ export class Avatar {
     let m = this.mats.get(key);
     if (m) return m;
     const k = this.kind;
-    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: new THREE.Vector2(0.7, 0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
-    else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), roughness: 0.18 });
-    else if (slot === 'Hair1' || slot === 'Hair2') { const n = slot === 'Hair1' ? 1 : 2; m = softLight(std({ map: tex(`hair${n}.webp`, true), normalMap: tex(`hair${n}_n.webp`, false), roughness: 0.5, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.7, rimPower: 2.5 }); }
-    else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex('cloth_n.webp', false, 5), roughness: 0.9, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.5, 0.5) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
+    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
+    else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), normalScale: GL(1), roughness: 0.18 });
+    else if (slot === 'Hair1' || slot === 'Hair2') { const n = slot === 'Hair1' ? 1 : 2; m = softLight(std({ map: tex(`hair${n}.webp`, true), normalMap: tex(`hair${n}_n.webp`, false), normalScale: GL(1), roughness: 0.58, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.45, rimPower: 2.5 }); }
+    else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex(/Hat|Skirt/.test(slot) ? 'cloth_n.webp' : slot.startsWith('Cloth_Bottom') ? 'fold_bottom_n.webp' : 'fold_top_n.webp', false, /Hat|Skirt/.test(slot) ? 5 : 1), roughness: 0.92, side: THREE.DoubleSide, normalScale: GL(/Skirt/.test(slot) ? 0.15 : /Hat|Swim/.test(slot) ? 0.45 : 1) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
     else if (slot.startsWith('Trim')) m = softLight(std({ normalMap: tex('rib_n.webp', false, 2), roughness: 0.85, side: THREE.DoubleSide }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
     else if (slot === 'Straw') { const c = tex('straw.webp', true, 1).clone(); c.repeat.set(3, 1.6); c.needsUpdate = true; const n = tex('straw_n.webp', false, 1).clone(); n.repeat.set(3, 1.6); n.needsUpdate = true; m = std({ map: c, normalMap: n, roughness: 0.82, side: THREE.DoubleSide }); }
     else if (slot === 'HatBand') m = std({ roughness: 0.75, normalMap: tex('rib_n.webp', false, 2) });
@@ -144,7 +149,7 @@ export class Avatar {
     this.footLift = (g[look.shoes]?.lift ?? 0) * this.scale;
 
     // colours
-    const hair = hex(look.hairColor).multiplyScalar(1.5);
+    const hair = hex(look.hairColor).multiplyScalar(2);
     for (const s of ['Hair1', 'Hair2']) this.mats.get(s)?.color.copy(hair);
     const eyes = this.mats.get('Eyes'); if (eyes) eyes.map = tex(`eye_${look.eyes}.webp`, true);
     this.mats.get('HatBand')?.color.copy(hex(look.hatColor));
@@ -240,5 +245,6 @@ export class Avatar {
     for (const e of this.clothTex.values()) e.tex.dispose();
     for (const m of this.mats.values()) m.dispose();
     this.body.geometry.dispose();
+    this.sway.dispose();
   }
 }

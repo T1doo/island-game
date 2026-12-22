@@ -66,6 +66,7 @@ export class Character {
   private slope = new THREE.Vector2();
   private lastYaw = 0;
   private pace = 0;
+  private turning = 0;
   private bank = 0;
   private lean = 0;
   private twist = 0;
@@ -129,6 +130,7 @@ export class Character {
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
     this.carry(dt, anim, speed, vy, upright);
     this.plantFeet(dt, upright);
+    this.avatar.sway.update(dt, this.root, this.turning, anim === 'walk' || anim === 'run' ? this.animator.gait : NaN, anim === 'swim' || anim === 'crawl' || anim === 'flutter' || anim === 'tread');
     this.avatar.face.update(dt, anim, this.animator.stateTime);
   }
 
@@ -146,6 +148,7 @@ export class Character {
     const turned = Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw));
     this.lastYaw = yaw;
     const rate = dt > 1e-4 ? THREE.MathUtils.clamp(turned / dt, -7, 7) : 0;
+    this.turning = rate;
     const pace = moving ? speed : 0;
     this.pace += (pace - this.pace) * (1 - Math.exp(-dt * 3.5));
     const k = 1 - Math.exp(-dt * 7);

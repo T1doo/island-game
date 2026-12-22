@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { addFaceShapes } from './face';
+import { addSwayShapes } from './sway';
 import type { BodyKind } from './looks';
 import { decodeAnims, type AnimLibrary } from './clips';
 
@@ -31,7 +32,7 @@ export function loadBody(kind: BodyKind): Promise<BodyAsset> {
   let p = bodies.get(kind);
   if (!p) {
     metaP ??= get('characters.json').then((r) => r.json());
-    p = Promise.all([new GLTFLoader().loadAsync(BASE + kind + '.glb'), metaP]).then(([gltf, meta]) => { addFaceShapes(gltf.scene); return { scene: gltf.scene, meta: meta[kind] }; });
+    p = Promise.all([new GLTFLoader().loadAsync(BASE + kind + '.glb'), metaP]).then(([gltf, meta]) => { addFaceShapes(gltf.scene); addSwayShapes(gltf.scene); return { scene: gltf.scene, meta: meta[kind] }; });
     bodies.set(kind, p);
   }
   return p;
