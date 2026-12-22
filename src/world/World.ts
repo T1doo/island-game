@@ -135,6 +135,8 @@ export class World {
   readonly dryRooms: (Block & { sees: boolean })[] = [];
   /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
   builtOver: ((x: number, z: number) => boolean) | null = null;
+  /** Set before the plants are placed: here no tall tree stands in the view of a house. */
+  opened: ((x: number, z: number) => boolean) | null = null;
   /** The cave, once it is built. While it is `active` the player is underground. */
   under: Under | null = null;
 

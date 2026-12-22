@@ -330,7 +330,7 @@ def blade(k, p, yaw, pitch, L, w, mat, sag=0.0):
     k.strip([[P(0, 0, 0), P(0, 0, 0), P(0, 0, 0)], [P(L * 0.35, -w / 2, w * 0.18), P(L * 0.35, 0, 0), P(L * 0.35, w / 2, w * 0.18)], [P(L * 0.7, -w * 0.36, w * 0.1), P(L * 0.7, 0, 0), P(L * 0.7, w * 0.36, w * 0.1)], [P(L, 0, 0), P(L, 0, 0), P(L, 0, 0)]], mat)
 
 
-@item('square_table')
+@item('hill_table')
 def square_table(k, s=0.9):
     """Table for eight: thick top with a frame, open apron, a pot and four cups on a tray, a plate of seeds."""
     h = 0.76
@@ -506,7 +506,7 @@ def tea_cabinet(k, w=3.4):
     k.col(-w / 2, 0, 0, w / 2, h, d, True)
 
 
-@item('tea_counter')
+@item('hill_counter')
 def tea_counter(k, w=2.1):
     """Counter with a steelyard, a bowl of leaves, paper packets and tins; guests stand in front (+z)."""
     h = 0.96

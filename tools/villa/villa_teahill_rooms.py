@@ -60,10 +60,10 @@ def hall(R):
     P('vase_branch', -1.95, 0.012, ZN + 1.72, 0)
     P('incense_stand', 1.98, 0.012, ZN + 1.72, 0)
     P('tea_cabinet', -4.15, 0.012, ZN + 0.16, 0)
-    P('tea_counter', -4.15, 0.012, -2.5, 0)
+    P('hill_counter', -4.15, 0.012, -2.5, 0)
     P('tea_scroll_words', -CX + 0.16, 1.85, -2.95, 90)
     for s in (-1, 1):
-        P('square_table', s * 3.85, 0.012, 2.35, 0)
+        P('hill_table', s * 3.85, 0.012, 2.35, 0)
         P('long_bench', s * 3.85, 0.012, 2.35 - 0.74, 0)
         P('long_bench', s * 3.85, 0.012, 2.35 + 0.74, 180)
         P('long_bench', s * 3.85 - 0.74, 0.012, 2.35, 90)

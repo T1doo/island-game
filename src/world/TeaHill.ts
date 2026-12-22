@@ -16,11 +16,13 @@ export interface Bush { x: number; y: number; z: number; yaw: number; terrace: n
 
 const JOINT = 0.014, COPING = 0.42, LIP = 0.07, THICK = 0.17;
 /** Distance of the first row from the wall behind it, from row to row, half the width of a row, length of one piece of it. */
-const FIRST = 0.88, ROW = 1.34, HALF_ROW = 0.47, PIECE = 1.16;
+const FIRST = 0.88, ROW = 1.27, HALF_ROW = 0.47, PIECE = 1.16;
 /** A gap to walk through, every so many degrees. */
 const LANE = 1.7, LANES = 24;
 /** The little pavilion on the fourth terrace (villa_teahill.py) */
 const PAVILION = { x: 416.4, z: 119, r: 3.7 };
+/** Seen from the house: from which degree to which one looks out to sea. */
+const VIEW = [-14, 74];
 const WARM: [number, number, number] = [0.8, 0.5, 0.26];
 
 /**
@@ -39,6 +41,8 @@ export class TeaHill {
     for (const [n, path] of teaPaths().entries()) this.stone.push({ path, paving: new Paving(world, path.stations, path.wild, 811 + n * 61, path.joints) });
     for (let deg = FROM - 6; deg <= TO + 6; deg += 2.4) for (let r = Math.min(15, ring(0, deg) - 1); r < ring(WALLS - 1, deg) + 2; r += 2.2) { const [x, z] = at(r, deg); world.keepClear(x, z, 2); }
     this.plant();
+    // the view from the house down to the sea: the giants of the forest stay out of it, of the smaller trees one in five is left
+    world.opened = (x, z) => { const [r, deg] = polar(x, z); return r > 20 && r < 118 && deg > VIEW[0] && deg < VIEW[1] && Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1) > 0.2; };
     this.light(landmarks);
     void route;
   }
@@ -59,15 +63,26 @@ export class TeaHill {
 
   // ------------------------------------------------------------------ the rows
   private plant(): void {
-    for (let k = 0; k < TOPS.length; k++) for (let row = 0; row < 6; row++) {
-      for (let deg = FROM + 1; deg < TO - 1;) {
-        const r = ring(k, deg) + FIRST + row * ROW, step = PIECE / r * 180 / Math.PI, mid = deg + step / 2, R = ring(k, mid) + FIRST + row * ROW;
-        deg += step;
-        if (R + HALF_ROW > ring(k + 1, mid) - WALK + 0.02 || this.lane(k, mid) < LANE / 2 + PIECE / 2) continue;
-        const [x, z] = at(R, mid);
-        if (this.fromPath(x, z) < 1.95 || Math.hypot(x - PAVILION.x, z - PAVILION.z) < PAVILION.r) continue;
-        const [ax, az] = at(ring(k, mid - step / 2) + FIRST + row * ROW, mid - step / 2), [bx, bz] = at(ring(k, mid + step / 2) + FIRST + row * ROW, mid + step / 2);
-        this.bushes.push({ x: (ax + bx) / 2, y: TOPS[k], z: (az + bz) / 2, yaw: Math.atan2(-(bz - az), bx - ax), terrace: k, flip: this.rnd() < 0.5 });
+    for (let k = 0; k < TOPS.length; k++) {
+      // a bed runs from gap to gap; it has as many rows as fit at its narrowest, spread over the whole width
+      const beds: number[][] = [[]];
+      for (let deg = FROM + 1; deg < TO - 1; deg += PIECE / ring(k, deg) * 180 / Math.PI) {
+        const [x, z] = at(ring(k, deg) + 2, deg);
+        if (this.lane(k, deg) < LANE / 2 + 0.1 || this.fromPath(x, z) < 1.7) { if (beds[beds.length - 1].length) beds.push([]); } else beds[beds.length - 1].push(deg);
+      }
+      const room = (deg: number) => ring(k + 1, deg) - WALK + 0.04 - HALF_ROW - ring(k, deg) - FIRST;
+      for (const bed of beds) {
+        if (bed.length < 2) continue;
+        const n = Math.floor(Math.max(0, Math.min(...bed.map(room))) / ROW) + 1, from = bed[0], end = bed[bed.length - 1];
+        for (let row = 0; row < n; row++) {
+          const radius = (deg: number) => ring(k, deg) + FIRST + (n > 1 ? row * Math.min(1.75, room(deg) / (n - 1)) : 0.2);
+          const pieces = Math.max(1, Math.round((end - from) * Math.PI / 180 * radius((from + end) / 2) / PIECE)), step = (end - from) / pieces;
+          for (let i = 0; i < pieces; i++) {
+            const d0 = from + step * i, [ax, az] = at(radius(d0), d0), [bx, bz] = at(radius(d0 + step), d0 + step), x = (ax + bx) / 2, z = (az + bz) / 2;
+            if (this.fromPath(x, z) < 1.95 || Math.hypot(x - PAVILION.x, z - PAVILION.z) < PAVILION.r) continue;
+            this.bushes.push({ x, y: TOPS[k], z, yaw: Math.atan2(-(bz - az), bx - ax), terrace: k, flip: this.rnd() < 0.5 });
+          }
+        }
       }
     }
   }
