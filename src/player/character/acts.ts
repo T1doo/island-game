@@ -339,6 +339,17 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     };
     clip('drumming', [[0, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)], [0.25, front(-0.075, 0.26, 0.2, H + 0.12, 0.36, 0.06)], [0.5, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)]], true);
     clip('cranking', [[0, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)], [0.75, front(-0.07, 0.12, -0.05, chest + 0.06, 0.36, 0.85)], [1.5, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)]], true);
+    // Bent low over a billiard cue, the left foot forward, the head up to look along it; the hands are laid on the cue by the code.
+    const low = (dy: number): BodyPose => rig.reach({ ...rig.stance({ dy: -0.1 + dy, z: -0.1, pitch: 0.62, yaw: -0.25 }, { x: 0.06, z: 0.3, out: 0.1 }, { x: -0.1, z: -0.26, out: 0.75 }), spine: [0.5, 0.12, 0], head: [-0.92, 0.12, 0],
+      armL: { upper: [0.2, -0.5, 0.8], lower: [-0.1, -0.2, 1], end: [0, -0.1, 1], palm: [0, -1, 0], grip: 0.12 }, armR: { upper: [-0.4, 0.2, -0.8], lower: [0.05, -1, 0.1], end: [0, -1, 0.1], grip: 0.8 } },
+      { armL: { at: [0.02, H - 0.02, 0.95], bend: [0.8, -0.6, -0.2] }, armR: { at: [-0.16, H + 0.02, 0.06], bend: [-0.5, 0.9, -0.5] } });
+    clip('cueAim', [[0, low(0)], [1.6, low(-0.006)], [3.2, low(0)]], true);
+    // At the football table: both hands on the grips, watching the ball.
+    clip('rodsHold', [[0, front(-0.05, 0.26, 0.2, H - 0.02, 0.4, 0.8)], [0.9, front(-0.062, 0.27, 0.22, H - 0.02, 0.4, 0.8)], [1.8, front(-0.05, 0.26, 0.2, H - 0.02, 0.4, 0.8)]], true);
+    // At the dart line: the right foot and shoulder forward, the arm up beside the eye.
+    const oche = (lean: number): BodyPose => pose({ ...rig.stance({ yaw: 0.5, pitch: 0.04 + lean, z: 0.03 }, { x: 0.07, z: -0.2, out: 0.7 }, { x: -0.02, z: 0.14, out: 0.15 }), spine: [0.05 + lean, 0.12, 0], head: [0, -0.5, 0], armL: relaxed(1) }, undefined,
+      { at: [-0.12, S[1] + 0.12, 0.3], stick: [0.3, 1, 0], knuckles: [0.6, 0.6, 0.5], bend: [-0.5, -0.8, 0.5], curl: 0.6 });
+    clip('dartAim', [[0, oche(0)], [1.4, oche(0.012)], [2.8, oche(0)]], true);
     // One hand up at a short rope or a hanging chime, the other at rest.
     const high = (sway: number, look: number): BodyPose => pose({ ...stand({ x: sway * 0.02 }), spine: [0.0, 0.08 + sway * 0.05, 0], head: [look, 0.05, 0], armL: relaxed(1) }, undefined,
       { at: [-0.06, S[1] + 0.14, 0.4], stick: [0, 1, 0.05], knuckles: [0.3, 0.15, 1], bend: [-0.7, -0.7, 0], curl: 0.86 });

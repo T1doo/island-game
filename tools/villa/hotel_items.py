@@ -2,8 +2,11 @@
 import math
 import random
 
+import bmesh
+
 from decor import leaf_blade
-from kit import item, variant
+from games_items import grid, wire_number
+from kit import HANGING, item, variant
 
 
 @item('shell_chandelier')
@@ -51,35 +54,6 @@ def wave_relief(k, w=4.4, h=1.7):
         k.strip([[(x, top(i), depth) for i, x in enumerate(xs)], [(x, top(i), depth - 0.02) for i, x in enumerate(xs)]], mat)
         k.tube([(x, top(i), depth) for i, x in enumerate(xs)], 0.006, 'brass', seg=4)
     k.ball(w * 0.28, h / 2 - 0.27, 0.04, 0.16, 'brass', seg=22, sz=0.12)
-
-
-@item('pool_table')
-def pool_table(k):
-    """Billiard table with balls racked for the break, two cues leaning in a stand at its end."""
-    w, d = 2.5, 1.35
-    k.box(-w / 2 + 0.12, 0.62, -d / 2 + 0.12, w / 2 - 0.12, 0.78, d / 2 - 0.12, 'teal_fabric')
-    k.box(-w / 2 + 0.06, 0.5, -d / 2 + 0.06, w / 2 - 0.06, 0.74, d / 2 - 0.06, 'walnut', r=0.01, seg=1)
-    for (x0, z0, x1, z1) in ((-w / 2, -d / 2, w / 2, -d / 2 + 0.12), (-w / 2, d / 2 - 0.12, w / 2, d / 2), (-w / 2, -d / 2 + 0.12, -w / 2 + 0.12, d / 2 - 0.12), (w / 2 - 0.12, -d / 2 + 0.12, w / 2, d / 2 - 0.12)):
-        k.box(x0, 0.7, z0, x1, 0.83, z1, 'walnut', r=0.012, seg=2)
-    for (x0, z0, x1, z1) in ((-w / 2 + 0.2, -d / 2 + 0.12, -0.08, -d / 2 + 0.16), (0.08, -d / 2 + 0.12, w / 2 - 0.2, -d / 2 + 0.16), (-w / 2 + 0.2, d / 2 - 0.16, -0.08, d / 2 - 0.12), (0.08, d / 2 - 0.16, w / 2 - 0.2, d / 2 - 0.12),
-                             (-w / 2 + 0.12, -d / 2 + 0.2, -w / 2 + 0.16, d / 2 - 0.2), (w / 2 - 0.16, -d / 2 + 0.2, w / 2 - 0.12, d / 2 - 0.2)):
-        k.box(x0, 0.775, z0, x1, 0.815, z1, 'teal_fabric', r=0.006, seg=1)
-    for x in (-w / 2 + 0.14, 0, w / 2 - 0.14):
-        for z in (-d / 2 + 0.13, d / 2 - 0.13):
-            k.cyl(x, 0.776, z, 0.058, 0.006, 'black', seg=16)
-            k.lathe([(0.058, 0.0), (0.066, 0.0), (0.066, 0.055), (0.058, 0.055)], 'brass', x=x, y=0.782, z=z, seg=16)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            k.lathe([(0.075, 0), (0.08, 0.03), (0.045, 0.09), (0.07, 0.3), (0.085, 0.42), (0.085, 0.52), (0, 0.52)], 'walnut', x=sx * (w / 2 - 0.25), z=sz * (d / 2 - 0.22), seg=16)
-    cols = ('food_orange', 'navy', 'food_berry', 'food_green', 'black', 'coral_fabric', 'teal_fabric', 'food_bread')
-    i = 0
-    for row in range(5):
-        for q in range(row + 1):
-            k.ball(0.5 + row * 0.05, 0.807, (q - row / 2) * 0.058, 0.0285, cols[(i * 3) % 8] if i != 4 else 'black', seg=12)
-            i += 1
-    k.ball(-0.62, 0.807, 0.05, 0.0285, 'ceramic', seg=12)
-    k.tube([(-0.7, 0.835, 0.06), (-2.0, 0.9, 0.36)], 0.008, 'oak', seg=8, r_end=0.014)
-    k.col(-w / 2, 0, -d / 2, w / 2, 0.83, d / 2)
 
 
 @item('canopy_bed')
@@ -312,54 +286,105 @@ def room_sign(k):
 
 @item('table_football')
 def table_football(k):
-    """Table football: eight chromed rods with wooden grips, twenty-two players in two colours, score beads, ball in the middle."""
-    L, W = 1.36, 0.74
-    k.box(-L / 2, 0.62, -W / 2, L / 2, 0.66, W / 2, 'walnut')
-    k.box(-L / 2 + 0.05, 0.66, -W / 2 + 0.04, L / 2 - 0.05, 0.7, W / 2 - 0.04, 'teal_fabric')
+    """The cabinet of a football table: beech walls on a walnut plinth, a green pitch with its lines, goals with nets, score
+    beads. The rods and the ball are moved by the game (games_items.py, src/game/parlour)."""
+    L, W, top = 1.36, 0.74, 0.92
+    k.box(-L / 2 + 0.01, 0.56, -W / 2 + 0.01, L / 2 - 0.01, 0.68, W / 2 - 0.01, 'walnut', r=0.008, seg=2)
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(p) for p in ((-L / 2 + 0.03, 0.7, -W / 2 + 0.03), (-L / 2 + 0.03, 0.7, W / 2 - 0.03), (L / 2 - 0.03, 0.7, W / 2 - 0.03), (L / 2 - 0.03, 0.7, -W / 2 + 0.03))])
+    grid(bm, 0.08)
+    k.emit(bm, 'pitch_green', flat=True)
+    rods = [-0.56 + i * 0.16 for i in range(8)]
     for s in (-1, 1):
-        k.box(-L / 2, 0.6, s * (W / 2 - 0.02) - 0.02, L / 2, 0.92, s * (W / 2 - 0.02) + 0.02, 'oak', r=0.006, seg=1)
-        for (a, b) in ((-W / 2 + 0.04, -0.11), (0.11, W / 2 - 0.04)):
-            k.box(s * (L / 2 - 0.02) - 0.02, 0.6, a, s * (L / 2 - 0.02) + 0.02, 0.92, b, 'oak')
-        k.box(s * (L / 2 - 0.02) - 0.02, 0.8, -0.11, s * (L / 2 - 0.02) + 0.02, 0.92, 0.11, 'oak')
-        k.box(s * (L / 2 - 0.02) - 0.02, 0.6, -0.11, s * (L / 2 - 0.02) + 0.02, 0.7, 0.11, 'oak')
-        k.box(s * (L / 2 + 0.03) - 0.04, 0.62, -0.13, s * (L / 2 + 0.03) + 0.04, 0.8, 0.13, 'black', r=0.01, seg=1)
-        for z in (-W / 2 + 0.07, W / 2 - 0.07):
-            k.box(s * (L / 2 - 0.08) - 0.045, 0.02, z - 0.045, s * (L / 2 - 0.08) + 0.045, 0.62, z + 0.045, 'walnut', r=0.008, seg=1)
-            k.cyl(s * (L / 2 - 0.08), 0, z, 0.03, 0.02, 'black_metal', seg=12)
-        k.box(s * (L / 2 - 0.08) - 0.02, 0.2, -W / 2 + 0.1, s * (L / 2 - 0.08) + 0.02, 0.28, W / 2 - 0.1, 'walnut')
-        for i in range(8):
-            k.ball(s * (0.2 + i * 0.03), 0.955, s * (W / 2 - 0.02), 0.012, 'coral_fabric' if s > 0 else 'navy', seg=8)
-        k.tube([(s * 0.16, 0.955, s * (W / 2 - 0.02)), (s * 0.46, 0.955, s * (W / 2 - 0.02))], 0.003, 'chrome', seg=5)
-        for x in (0.16, 0.46):
-            k.cyl(s * x, 0.92, s * (W / 2 - 0.02), 0.007, 0.042, 'brass', seg=8)
-    k.box(-0.004, 0.7, -W / 2 + 0.05, 0.004, 0.7015, W / 2 - 0.05, 'white')
-    k.tube([(math.cos(i * math.pi / 12) * 0.11, 0.701, math.sin(i * math.pi / 12) * 0.11) for i in range(25)], 0.003, 'white', seg=4, cap=False)
-    for i, (men, team) in enumerate(((1, 0), (2, 0), (3, 1), (5, 0), (5, 1), (3, 0), (2, 1), (1, 1))):
-        x = -L / 2 + 0.12 + i * (L - 0.24) / 7
-        s = 1 if team else -1
-        off = (0.03, -0.045, 0.02, 0.01)[i % 4]
-        k.tube([(x, 0.84, -W / 2 - 0.1 * (1 if s < 0 else 0.5) + off), (x, 0.84, W / 2 + 0.1 * (1 if s > 0 else 0.5) + off)], 0.007, 'chrome', seg=8)
-        k.tube([(x, 0.84, s * (W / 2 + 0.09) + off), (x, 0.84, s * (W / 2 + 0.2) + off)], 0.016, 'black', seg=10, r_end=0.013)
-        for q in range(men):
-            z = off + ((q - (men - 1) / 2) * (0.56 / men))
-            m = 'coral_fabric' if team else 'navy'
-            k.box(x - 0.012, 0.785, z - 0.017, x + 0.012, 0.866, z + 0.017, m, r=0.005, seg=1)
-            k.box(x - 0.008, 0.728, z - 0.012, x + 0.014, 0.79, z + 0.012, 'white', r=0.004, seg=1)
-            k.ball(x, 0.883, z, 0.015, 'oak', seg=8)
-    k.ball(0.03, 0.717, 0.06, 0.016, 'white', seg=10)
-    k.col(-L / 2, 0, -W / 2, L / 2, 0.92, W / 2)
+        z = s * (W / 2 - 0.02)
+        k.box(-L / 2, 0.6, z - 0.02, L / 2, top, z + 0.02, 'oak', r=0.007, seg=2)
+        k.box(-L / 2 - 0.004, 0.592, s * (W / 2) - 0.006, L / 2 + 0.004, 0.622, s * (W / 2) + 0.006, 'walnut', r=0.004, seg=2)
+        for x in rods:                                                   # chromed bearings on both faces of the wall
+            for f in (-1, 1):
+                k.cyl(x, 0.84, z + f * 0.02 + (0 if f > 0 else -0.006), 0.0185, 0.006, 'chrome', seg=20, axis='z', bev=0.002)
+                k.cyl(x, 0.84, z + f * 0.02 + (0.005 if f > 0 else -0.009), 0.0115, 0.004, 'rubber', seg=14, axis='z')
+                for a in range(3):
+                    k.ball(x + math.cos(a * 2.094 + 0.5) * 0.0148, 0.84 + math.sin(a * 2.094 + 0.5) * 0.0148, z + f * 0.026, 0.0016, 'steel', seg=6)
+        x = s * (L / 2 - 0.02)
+        for (a, b) in ((-W / 2 + 0.03, -0.11), (0.11, W / 2 - 0.03)):
+            k.box(x - 0.02, 0.6, a, x + 0.02, top, b, 'oak', r=0.004, seg=1)
+        k.box(x - 0.02, 0.79, -0.112, x + 0.02, top, 0.112, 'oak', r=0.004, seg=1)
+        k.box(x - 0.02, 0.6, -0.112, x + 0.02, 0.698, 0.112, 'oak')
+        k.tube([(s * (L / 2 - 0.042), 0.7, -0.112), (s * (L / 2 - 0.042), 0.792, -0.112), (s * (L / 2 - 0.042), 0.792, 0.112), (s * (L / 2 - 0.042), 0.7, 0.112)], 0.005, 'chrome', seg=8)
+        # the goal box behind it, black inside, a net of cords over the opening of its lid
+        gx0, gx1 = s * L / 2, s * (L / 2 + 0.085)
+        k.box(gx0, 0.6, -0.125, gx1, 0.695, 0.125, 'walnut', r=0.006, seg=1)
+        for zz in (-0.12, 0.12):
+            k.box(gx0, 0.69, zz - 0.006, gx1, 0.8, zz + 0.006, 'walnut', r=0.003, seg=1)
+        k.box(gx1 - s * 0.012, 0.69, -0.126, gx1, 0.8, 0.126, 'walnut', r=0.003, seg=1)
+        k.quad(*[(gx0 + s * 0.001 if i in (0, 3) else gx1 - s * 0.013, 0.6965, zz) for i, zz in ((0, -0.114), (1, -0.114), (2, 0.114), (3, 0.114))][::s], 'black')
+        for i in range(9):
+            zz = -0.108 + i * 0.027
+            k.tube([(gx0, 0.796, zz), (gx1 - s * 0.006, 0.796, zz)], 0.0011, 'linen', seg=4, cap=False)
+        for i in range(4):
+            xx = gx0 + (gx1 - gx0) * (0.12 + i * 0.24)
+            k.tube([(xx, 0.797, -0.115), (xx, 0.797, 0.115)], 0.0011, 'linen', seg=4, cap=False)
+        # legs, braced, on levelling feet
+        for zz in (-W / 2 + 0.075, W / 2 - 0.075):
+            xx = s * (L / 2 - 0.085)
+            k.box(xx - 0.042, 0.03, zz - 0.042, xx + 0.042, 0.58, zz + 0.042, 'walnut', r=0.01, seg=2)
+            k.cyl(xx, 0, zz, 0.034, 0.016, 'rubber', seg=18, bev=0.004)
+            k.cyl(xx, 0.014, zz, 0.012, 0.02, 'steel', seg=12)
+        k.box(s * (L / 2 - 0.085) - 0.018, 0.17, -W / 2 + 0.11, s * (L / 2 - 0.085) + 0.018, 0.24, W / 2 - 0.11, 'walnut', r=0.005, seg=1)
+        # score beads on a wire across each end
+        for q in (-0.13, 0.13):
+            k.cyl(x, top, q, 0.006, 0.032, 'brass', seg=12)
+            k.ball(x, top + 0.034, q, 0.0085, 'brass', seg=12)
+        k.tube([(x, top + 0.026, -0.13), (x, top + 0.026, 0.13)], 0.0022, 'chrome', seg=6)
+        for i in range(10):
+            k.lathe([(0.0024, -0.006), (0.009, -0.0045), (0.0102, 0.0), (0.009, 0.0045), (0.0024, 0.006)], 'paint_coral' if s > 0 else 'paint_teal', x=x, y=top + 0.026, z=-0.112 + i * 0.0125, seg=12, sx=1, sz=0.55)
+    # pitch markings
+    y, w = 0.7012, 0.0022
+
+    def line(x0, z0, x1, z1):
+        k.quad((x0, y, z0), (x0, y, z1), (x1, y, z1), (x1, y, z0), 'line_white')
+
+    def ring(cx, r, a0, a1, n):
+        for i in range(n):
+            a, b = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+            p = lambda t, q: (cx + math.cos(t) * q, y, math.sin(t) * q)
+            k.quad(p(a, r - w), p(b, r - w), p(b, r + w), p(a, r + w), 'line_white')
+    line(-w, -0.33, w, 0.33)
+    ring(0, 0.105, 0, 2 * math.pi, 40)
+    ring(0, 0.004, 0, 2 * math.pi, 12)
+    for s in (-1, 1):
+        for (d, h) in ((0.2, 0.2), (0.09, 0.14)):
+            x0 = s * (0.64 - d)
+            line(x0 - w, -h, x0 + w, h)
+            for q in (-h, h):
+                line(min(x0, s * 0.64), q - w, max(x0, s * 0.64), q + w)
+        a = math.acos(0.05 / 0.09)
+        ring(s * (0.64 - 0.15), 0.09, (math.pi if s > 0 else 0) - a, (math.pi if s > 0 else 0) + a, 14)
+    k.col(-L / 2 - 0.085, 0, -W / 2, L / 2 + 0.085, top, W / 2)
+
+
+HANGING.add('dartboard')
 
 
 @item('dartboard')
 def dartboard(k):
-    """Dartboard in an open walnut cabinet with three darts stuck in it (back on z = 0, origin at the bull)."""
-    k.box(-0.3, -0.3, 0, 0.3, 0.3, 0.02, 'black')
+    """Dartboard in an open walnut cabinet, its numbers bent from wire (back on z = 0, origin at the bull). The game throws the darts."""
+    def sheet(x0, x1, h, z, m):              # in small squares, so that only its edges lie in shadow
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new(p) for p in ((x0, -h, z), (x1, -h, z), (x1, h, z), (x0, h, z))])
+        grid(bm, 0.05, (0, 1))
+        k.emit(bm, m, flat=True)
+    sheet(-0.3, 0.3, 0.3, 0.02, 'cork')
     for s in (-1, 1):
-        k.box(s * 0.31 - 0.012, -0.32, 0, s * 0.31 + 0.012, 0.32, 0.1, 'walnut')
-        k.box(-0.322, s * 0.31 - 0.012, 0, 0.322, s * 0.31 + 0.012, 0.1, 'walnut')
+        k.box(s * 0.31 - 0.012, -0.32, 0, s * 0.31 + 0.012, 0.32, 0.1, 'oak')
+        k.box(-0.322, s * 0.31 - 0.012, 0, 0.322, s * 0.31 + 0.012, 0.1, 'oak')
         with k.push(s * 0.322, 0, 0.1, yaw=s * 24):
-            k.box(min(0, s * 0.3), -0.32, -0.008, max(0, s * 0.3), 0.32, 0.012, 'walnut', r=0.004, seg=1)
-            k.box(min(s * 0.03, s * 0.27), -0.28, 0.012, max(s * 0.03, s * 0.27), 0.28, 0.014, 'black')
+            k.box(min(0, s * 0.3), -0.32, -0.008, max(0, s * 0.3), 0.32, 0.012, 'oak', r=0.004, seg=1)
+            sheet(min(s * 0.025, s * 0.275), max(s * 0.025, s * 0.275), 0.29, 0.0126, 'slate')
+            for i, n in enumerate(('301', '241', '184', '99') if s < 0 else ('301', '256', '196', '137', '40')):          # the last game, in chalk
+                wire_number(k, n, s * 0.15 - 0.004 * (i % 3), 0.21 - i * 0.075, 0.0132, 0.042, 'line_white', 0.0016)
+                if i < (3 if s < 0 else 4):
+                    k.box(s * 0.15 - 0.05, 0.208 - i * 0.075, 0.0128, s * 0.15 + 0.045, 0.2105 - i * 0.075, 0.0138, 'line_white')
     zf = 0.052
 
     def ring(r0, r1, i, m):
@@ -370,25 +395,19 @@ def dartboard(k):
         k.cyl(0, 0, 0, 0.226, 0.03, 'black', seg=40)
     for i in range(20):
         d = i % 2
-        ring(0.016, 0.099, i, 'black' if d else 'linen')
-        ring(0.107, 0.162, i, 'black' if d else 'linen')
+        ring(0.016, 0.099, i, 'sisal_black' if d else 'paint_cream')
+        ring(0.107, 0.162, i, 'sisal_black' if d else 'paint_cream')
         for (a, b) in ((0.099, 0.107), (0.162, 0.17)):
-            ring(a, b, i, 'coral_fabric' if d else 'teal_fabric')
-        ring(0, 0.0065, i, 'coral_fabric')
-        ring(0.0065, 0.016, i, 'teal_fabric')
+            ring(a, b, i, 'paint_coral' if d else 'paint_teal')
+        ring(0, 0.0065, i, 'paint_coral')
+        ring(0.0065, 0.016, i, 'paint_teal')
         a = (i + 0.5) * math.pi / 10
         k.tube([(math.sin(a) * 0.016, math.cos(a) * 0.016, zf), (math.sin(a) * 0.17, math.cos(a) * 0.17, zf)], 0.0008, 'chrome', seg=3)
     for r in (0.016, 0.099, 0.107, 0.162, 0.17):
         k.tube([(math.sin(i * math.pi / 20) * r, math.cos(i * math.pi / 20) * r, zf) for i in range(41)], 0.0009, 'chrome', seg=3, cap=False)
-    for (x, y, m) in ((0.02, 0.105, 'coral_fabric'), (-0.012, 0.102, 'coral_fabric'), (0.06, -0.05, 'teal_fabric')):
-        k.tube([(x, y, zf - 0.01), (x + 0.004, y - 0.004, zf + 0.03)], 0.001, 'chrome', seg=5)
-        k.tube([(x + 0.004, y - 0.004, zf + 0.03), (x + 0.01, y - 0.01, zf + 0.085)], 0.0035, 'brass', seg=7)
-        k.tube([(x + 0.01, y - 0.01, zf + 0.085), (x + 0.015, y - 0.015, zf + 0.12)], 0.002, 'black', seg=5)
-        for (u, w) in ((0.014, 0), (0, 0.014)):
-            c = (x + 0.016, y - 0.016)
-            for f in (1, -1):
-                a, b = (c[0] - u * f, c[1] - w * f), (c[0] + u * f, c[1] + w * f)
-                k.quad((a[0], a[1], zf + 0.115), (b[0], b[1], zf + 0.115), (b[0], b[1], zf + 0.15), (a[0], a[1], zf + 0.15), m)
+    for i, n in enumerate((20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5)):
+        a = i * math.pi / 10
+        wire_number(k, str(n), math.sin(a) * 0.198, math.cos(a) * 0.198, zf + 0.002, 0.031, 'paint_cream', 0.0015)
 
 
 @item('vine_trellis', w=1.7, h=3.1)
