@@ -715,11 +715,11 @@ export class Game {
         sound: (what, x, y, z) => this.play.synth[what](x, y, z),
       });
       this.sea.company({
-        known: () => holds('bowRiders'), seen: () => learn('bowRiders'),
+        camera: this.camera, known: () => holds('bowMet'), seen: () => learn('bowMet'),
         boat: () => {
           const v = this.vehicles.riding, sail = this.sail.boats.on, ship = this.sail.ship;
-          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 3, high: 1.9, wide: 3.1, lead: 2.8 };
-          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 3, high: 1.45, wide: 2.5, lead: 2.2 };
+          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 5, high: 2, wide: 3.1, lead: 2.8, flank: [-6, 6.2], size: 1.2 };
+          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 5, high: 1.5, wide: 2.5, lead: 2.2, flank: [-3.5, 5], size: 1.1 };
           if (ship.playerAboard) return { x: ship.pos.x, z: ship.pos.z, yaw: ship.yaw, speed: ship.speed, stem: 17, beam: 3, go: 5.5, many: 5, high: 2.9, wide: 1.8, lead: 3.6, flank: [-15, 14], size: 1.3 };
           return null;
         },

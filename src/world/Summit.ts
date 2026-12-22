@@ -24,6 +24,13 @@ const DOOR = { x0: -2.3, x1: 0.1 };
 const LOCKS = { x: -1.12, z: -6.98, half: 2.0 };
 /** The pavilion 望海阁: its middle, the heights of its floors, and where its writing goes (tools/blender/scenery_summit.py). */
 const TOWER = { x: 5, z: -1, plinth: 0.5, upper: 4.4, half: 4.05 };
+/** The keeper's brass lamp upstairs in the pavilion, trained on the lighthouse, and the stool beside it (local metres; `yaw` is where the light goes). */
+const SIGNAL = { x: TOWER.x - 2.88, z: TOWER.z + 1.47, yaw: Math.atan2(-451, 555), stool: { x: TOWER.x - 3.1, z: TOWER.z + 0.25, yaw: Math.PI / 2 + 0.12 } };
+/** The same in the world: the middle of the lens, and the seat of the stool (see src/game/play/FarLamp.ts). */
+export const SIGNAL_LAMP = {
+  x: SUMMIT_DECK.x + SIGNAL.x + Math.sin(SIGNAL.yaw) * 0.2, y: SUMMIT_DECK.y + TOWER.upper + 1.36, z: SUMMIT_DECK.z + SIGNAL.z + Math.cos(SIGNAL.yaw) * 0.2, yaw: SIGNAL.yaw,
+  floor: SUMMIT_DECK.y + TOWER.upper, stool: { x: SUMMIT_DECK.x + SIGNAL.stool.x, y: SUMMIT_DECK.y + TOWER.upper + 0.46, z: SUMMIT_DECK.z + SIGNAL.stool.z, yaw: SIGNAL.stool.yaw },
+} as const;
 /** The round of stones in the middle of the court. */
 const ROSE = { x: -2.7, z: -0.8, r: 1.75 };
 const BED = { x: -4.05, z: -4.75, r: 0.95 };
@@ -131,6 +138,8 @@ export class Summit {
     }
     this.put('stoneTable', T.x - 1.0, T.z + 1.0, 0, { y: y + T.plinth, solid: 'mesh', far: 120 });
     this.tables.push({ x: cx - 1.0, z: cz + 1.0, y: y + T.plinth, yaw: 0, who: '海风' });
+    this.put('signalLamp', SIGNAL.x, SIGNAL.z, SIGNAL.yaw, { y: y + T.upper, solid: 'mesh', far: 90 });
+    this.put('signalStool', SIGNAL.stool.x, SIGNAL.stool.z, SIGNAL.stool.yaw, { y: y + T.upper, solid: 'mesh', far: 60 });
 
     // red lanterns: the four under the eaves are only seen, the light comes from the middle of both floors and from above the steps
     for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) this.lamps.push({ x: cx + a * 3.72, y: y + 3.05, z: cz + b * 3.72, r: 0, color: [1, 0.36, 0.18], halo: 0.7 });

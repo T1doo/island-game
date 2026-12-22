@@ -588,11 +588,11 @@ def azaleas(emit):
     for name, seed, cells, lo, hi in (('azaleaRed', 3, [BOUGAIN], (0.72, 0.5, 0.55), (1.0, 0.86, 0.9)), ('azaleaPink', 8, [PINK], (0.8, 0.62, 0.72), (1.0, 0.94, 0.98))):
         for lod in (0, 2):
             rng = random.Random(seed)
-            leaf, none = MB(), MB()
+            leaf = MB()
             for k, (x, y, z, r, h) in enumerate(((0, 0.24, 0, 0.42, 0.3), (0.34, 0.17, 0.16, 0.3, 0.22), (-0.3, 0.19, 0.2, 0.32, 0.24), (0.02, 0.17, -0.33, 0.32, 0.22), (-0.32, 0.14, -0.2, 0.24, 0.18))):
                 # small dark leaves inside, seen between the flowers
-                lobe(leaf, none, rng, v3(x, y - 0.02, z), (r * 0.78, h * 0.8, r * 0.78), 0.2 if lod == 0 else 0.36, 30 if lod == 0 else 7, (0.42, 0.5, 0.4), (0.66, 0.78, 0.58), [BAMBOO], rng.random(), None, 0, lod, up=0.5, under=0.4)
-                lobe(leaf, none, rng, v3(x, y, z), (r, h, r), 0.24 if lod == 0 else 0.42, 40 if lod == 0 else 10, lo, hi, cells, rng.random(), None, 0, lod, up=0.5, under=0.9)
+                lobe(leaf, rng, v3(x, y - 0.02, z), (r * 0.78, h * 0.8, r * 0.78), 0.2 if lod == 0 else 0.36, 30 if lod == 0 else 7, (0.42, 0.5, 0.4), (0.66, 0.78, 0.58), [BAMBOO], rng.random(), lod, up=0.5, under=0.4, fill=0)
+                lobe(leaf, rng, v3(x, y, z), (r, h, r), 0.24 if lod == 0 else 0.42, 40 if lod == 0 else 10, lo, hi, cells, rng.random(), lod, up=0.5, under=0.9, fill=0)
             emit(name, 'leaf-bloom', lod, leaf)
 
 
