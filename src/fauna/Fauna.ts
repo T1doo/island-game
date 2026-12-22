@@ -3,23 +3,26 @@ import type { Player } from '../player/Player';
 import type { World } from '../world/World';
 import type { Offer } from '../game/Interact';
 import type { Trees } from '../game/Trees';
+import { Contact } from './contact';
 import { Hearts } from './Hearts';
 import { Kind } from './Kind';
 import type { Mover } from './motion';
+import { Pals, type PalId } from './Pals';
 import { Parrots } from './Parrots';
+import type { Carrier } from './seats';
 import { DOUBLE_SIDED, makeMover } from './species';
 import { HOMES, KINDS, type KindInfo } from './table';
 
-type Plan = 'stand' | 'walk' | 'eat' | 'sit' | 'lie' | 'oneLeg' | 'flee' | 'follow' | 'beg' | 'feed' | 'petted';
+type Plan = 'stand' | 'walk' | 'eat' | 'sit' | 'lie' | 'oneLeg' | 'flee' | 'beg' | 'feed' | 'petted';
 
-interface Animal {
+export interface Animal {
   id: string; info: KindInfo; kind: Kind; mover: Mover | null;
   x: number; y: number; z: number; yaw: number; placed: boolean;
   home: { x: number; z: number; r: number };
   plan: Plan; until: number; gx: number; gz: number; v: number;
   scale: number; coat: THREE.Color; seed: number;
-  /** how much it trusts the player, 0..1; whether it follows; when it was last fed and stroked */
-  trust: number; following: boolean; fed: number; stroked: number; lost: number;
+  /** how much it trusts the player, 0..1; whether it is the player's own and comes along (Pals.ts); when it was last fed and stroked */
+  trust: number; following: boolean; fed: number; stroked: number;
   pitch: number; roll: number; stuck: number; voiceAt: number; near: number;
 }
 
@@ -31,8 +34,10 @@ export interface FaunaHost {
   bag: { banana: number; coconut: number };
   notify(text: string): void;
   sound(name: string, x: number, y: number, z: number, volume: number): void;
-  /** the place on the player's shoulder where a parrot sits, and whether the parrot from the chest is worn */
+  /** the place on the player's shoulder where a parrot sits, and whether the player's own parrot is with them */
   shoulder: THREE.Object3D; wearing(): boolean;
+  /** the car or boat the player is in, and whether they hang on a rope, a lift or a surfboard, where no dog can follow */
+  carrier(): Carrier | null; climbing(): boolean;
   persist: boolean;
 }
 
@@ -54,6 +59,9 @@ export class Fauna {
   readonly animals: Animal[] = [];
   readonly parrots: Parrots;
   readonly hearts = new Hearts();
+  private contact = new Contact();
+  /** the player's own dog and cat */
+  readonly pals: Pals;
   /** 0.4 … 1: graphics setting */
   detail = 1;
   private met = new Set<string>();
@@ -61,12 +69,14 @@ export class Fauna {
   /** the hand is on an animal until then */
   private handUntil = 0;
   private hour = 12;
+  /** the player has not been told yet who comes along */
+  private welcome: boolean;
 
   constructor(private host: FaunaHost) {
     for (const id of Object.keys(KINDS)) this.kinds.set(id, new Kind(id, KINDS[id].cap, { double: DOUBLE_SIDED.has(id) }));
     for (const id of ['macaw', 'macaw_blue']) this.kinds.set(id, new Kind(id, 14, { roughness: 0.62 }));
     for (const k of this.kinds.values()) this.group.add(k.near, k.far);
-    this.group.add(this.hearts.group);
+    this.group.add(this.hearts.group, this.contact.mesh);
     this.survey();
     let s = 1;
     for (const h of HOMES) for (let i = 0; i < h.n; i++) {
@@ -74,16 +84,24 @@ export class Fauna {
       this.animals.push({
         id: h.kind, info, kind: this.kinds.get(h.kind)!, mover: null, x: h.x + Math.cos(a) * d, y: 0, z: h.z + Math.sin(a) * d, yaw: seed * 40, placed: false, home: h,
         plan: 'stand', until: 0, gx: h.x, gz: h.z, v: 0, scale: info.size[0] + (info.size[1] - info.size[0]) * ((seed * 5.7) % 1), coat: new THREE.Color(info.coats[i % info.coats.length]), seed,
-        trust: 0, following: false, fed: -99, stroked: -99, lost: 0, pitch: 0, roll: 0, stuck: 0, voiceAt: rnd(3, 20), near: 1e9,
+        trust: 0, following: false, fed: -99, stroked: -99, pitch: 0, roll: 0, stuck: 0, voiceAt: rnd(3, 20), near: 1e9,
       });
     }
     this.parrots = new Parrots(host, this.kinds, this.hearts);
-    if (host.persist) try { const d = JSON.parse(localStorage.getItem(KEY) ?? '{}'); for (const m of d.met ?? []) this.met.add(m); if (d.dog) for (const a of this.animals) if (a.id === 'dog') a.trust = d.dog; } catch { /* nothing saved */ }
+    this.pals = new Pals(host, this.animals.find((a) => a.id === 'dog')!, this.animals.find((a) => a.id === 'cat')!);
+    this.group.add(this.pals.group);
+    let saved: { met?: string[]; dog?: number; with?: Partial<Record<PalId, boolean>> } = {};
+    if (host.persist) try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* nothing saved */ }
+    for (const m of saved.met ?? []) this.met.add(m);
+    // the three that belong to the player from the start need no introduction
+    for (const m of ['macaw', 'dog', 'cat']) this.met.add(m);
+    this.welcome = !saved.with;
+    for (const p of this.pals.list) { p.a.trust = 1; p.a.following = saved.with?.[p.id] ?? true; }
   }
 
   /** Fetches the models one after the other, behind the game. */
   async load(): Promise<void> {
-    for (const id of ['macaw', 'dog', 'macaw_blue', ...Object.keys(KINDS).filter((k) => k !== 'dog')]) await this.kinds.get(id)!.load().catch((e) => console.warn('[fauna]', id, e));
+    for (const id of ['macaw', 'dog', 'cat', 'macaw_blue', ...Object.keys(KINDS).filter((k) => k !== 'dog' && k !== 'cat')]) await this.kinds.get(id)!.load().catch((e) => console.warn('[fauna]', id, e));
   }
 
   /** Everything that has to be drawn once before play starts (Game.prewarm); returns what puts it back. */
@@ -95,7 +113,19 @@ export class Fauna {
 
   private save(): void {
     if (!this.host.persist) return;
-    try { localStorage.setItem(KEY, JSON.stringify({ met: [...this.met], dog: this.animals.find((a) => a.id === 'dog')?.trust ?? 0 })); } catch { /* private browsing */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ met: [...this.met], with: Object.fromEntries(this.pals.list.map((p) => [p.id, p.a.following])) })); } catch { /* private browsing */ }
+  }
+
+  // ------------------------------------------------------------------------------------------ the player's own
+  /** Do the player's dog and cat come along? */
+  along(id: PalId): boolean { return this.pals.list.find((p) => p.id === id)!.a.following; }
+
+  /** Called along, or sent home to its own corner of the island. */
+  setAlong(id: PalId, on: boolean): void {
+    const p = this.pals.list.find((q) => q.id === id)!;
+    if (p.a.following === on) return;
+    this.pals.join(p, on); this.save();
+    if (!on) p.gear.hide();
   }
 
   // ------------------------------------------------------------------------------------------ where it can go
@@ -127,7 +157,7 @@ export class Fauna {
     const w = this.host.world, h = w.terrainAt(x, z), wade = a.info.wades;
     if (wade) return -h > wade[0] - 0.5 && -h < wade[1] && !w.blocked(x, z, 0.3, Math.max(a.y, h));
     if (h < 0.35 || w.waterAt(x, z, 0) > h - 0.05) return false;
-    if (a.plan !== 'flee' && !a.following && this.overgrown(x, z, a.info.r * a.scale) && !(a.placed && this.overgrown(a.x, a.z, a.info.r * a.scale))) return false;
+    if (a.plan !== 'flee' && this.overgrown(x, z, a.info.r * a.scale) && !(a.placed && this.overgrown(a.x, a.z, a.info.r * a.scale))) return false;
     return w.steepAt(x, z) > (a.id === 'goat' ? 0.66 : a.id === 'lizard' ? 0.5 : 0.78) && !w.blocked(x, z, a.info.r * a.scale + 0.05, Math.max(a.y, h));
   }
 
@@ -169,7 +199,6 @@ export class Fauna {
   // ------------------------------------------------------------------------------------------ what it wants
   private choose(a: Animal): void {
     const t = this.time, d = a.info.day, night = this.hour < 5.4 || this.hour > 20.3;
-    if (a.following) { a.plan = 'follow'; a.until = t + 2; return; }
     if (night && a.info.night !== 'awake' && Math.random() < 0.94) { a.plan = d.oneLeg ? 'oneLeg' : d.lie || !d.sit ? 'lie' : 'sit'; a.until = t + rnd(20, 60); return; }
     // whoever has strayed goes home
     if (Math.hypot(a.x - a.home.x, a.z - a.home.z) > a.home.r * 1.3) { a.plan = 'walk'; a.gx = a.home.x; a.gz = a.home.z; a.until = t + 25; return; }
@@ -180,14 +209,14 @@ export class Fauna {
     if (a.plan === 'walk' && !this.goal(a, a.id === 'chick' ? 2.5 : a.id === 'rabbit' ? 4 : Math.min(9, a.home.r))) { a.plan = 'stand'; a.until = t + 2; }
   }
 
-  private think(a: Animal, dt: number): void {
+  private think(a: Animal): void {
     const { player: p, bag } = this.host, info = a.info, t = this.time, dx = p.pos.x - a.x, dz = p.pos.z - a.z, d = Math.hypot(dx, dz), level = Math.abs(p.pos.y - a.y) < 3;
     // afterwards it stays about for a while, in case there is more
-    if (a.plan === 'petted' || a.plan === 'feed') { if (t > a.until) { if (a.following) this.choose(a); else { a.plan = a.info.day.sit && a.id !== 'hen' ? 'sit' : 'stand'; a.until = t + 9; } } return; }
+    if (a.plan === 'petted' || a.plan === 'feed') { if (t > a.until) { a.plan = a.info.day.sit && a.id !== 'hen' ? 'sit' : 'stand'; a.until = t + 9; } return; }
     // fright: somebody running close by, or walking right up to it. Trust takes most of it away.
     const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) : 0;
     const food = !!info.greedy && level && (bag.banana > 0 || bag.coconut > 0) && t - a.fed > 25;
-    if (!a.following && d < Math.max(rush, food ? 0 : close, 0) && a.plan !== 'flee') {
+    if (d < Math.max(rush, food ? 0 : close, 0) && a.plan !== 'flee') {
       const away = Math.atan2(-dx, -dz), far = rush > close ? rnd(6, 11) * Math.min(1.4, info.run / 3) : rnd(1.5, 3);
       for (let i = 0; i < 9; i++) {
         const ang = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35, x = a.x + Math.sin(ang) * far, z = a.z + Math.cos(ang) * far;
@@ -197,11 +226,9 @@ export class Fauna {
       if (rush > close && info.voice && Math.random() < 0.6) this.cry(a);
       return;
     }
-    if (food && !a.following && a.plan !== 'flee' && a.plan !== 'beg' && d < 9 && d > 0.3) { a.plan = 'beg'; a.until = t + 12; return; }
+    if (food && a.plan !== 'flee' && a.plan !== 'beg' && d < 9 && d > 0.3) { a.plan = 'beg'; a.until = t + 12; return; }
     if (a.plan === 'beg' && (!food || d > 13)) { this.choose(a); return; }
-    if (a.following && a.plan !== 'follow') { a.plan = 'follow'; }
-    if (t > a.until) { if (a.plan === 'follow' && a.following) a.until = t + 5; else this.choose(a); }
-    void dt;
+    if (t > a.until) this.choose(a);
   }
 
   // ------------------------------------------------------------------------------------------ getting about
@@ -223,12 +250,6 @@ export class Fauna {
       case 'petted': watch(); w.pet = 1; w.happy = 1; if (info.day.sit && a.id !== 'cat') w.sit = 0.0; face = Math.atan2(dx, dz); break;
       case 'feed': w.eat = 1; w.happy = 0.6; face = Math.atan2(dx, dz); break;
       case 'beg': { const stop = reach + 0.75; if (dp > stop + 0.25 || (a.v > 0 && dp > stop)) { gx = p.pos.x; gz = p.pos.z; speed = Math.min(info.run, dp > 4 ? info.walk * 2 : info.walk * 1.4); } else { watch(); w.happy = 0.7; w.alert = 0.6; face = Math.atan2(dx, dz); } break; }
-      case 'follow': {
-        const back = 1.5, bx = p.pos.x - Math.sin(p.yaw + 0.7) * back, bz = p.pos.z - Math.cos(p.yaw + 0.7) * back, d = Math.hypot(bx - a.x, bz - a.z), slow = Math.hypot(p.vel.x, p.vel.z);
-        if (dp > 1.9 || (a.v > 0.05 && d > 0.45 && dp > 1.1)) { gx = bx; gz = bz; speed = clamp(Math.max(slow, d * 1.3), info.walk, info.run + 2.5); }
-        else { w.happy = dp < 2.5 && slow < 0.2 ? 0.6 : 0.2; watch(); if (slow < 0.2 && (p.state === 'pose' || Math.sin(t * 0.25 + a.seed) > -0.2)) w.sit = 1; if (p.state === 'pose' && (p.anim === 'lie' || p.anim === 'lounge')) { w.sit = 0; w.lie = 1; } }
-        break;
-      }
       default: if (dp < 9 && info.shy > 0) { watch(); w.alert = 0.7; } else if (dp < 5) watch();
     }
     // turn towards the goal and go
@@ -250,7 +271,7 @@ export class Fauna {
         // feel its way round: turn towards whichever side is free
         a.stuck += dt; a.v *= Math.exp(-dt * 6);
         for (const s of [0.6, -0.6, 1.3, -1.3, 2.2, -2.2]) { const y = a.yaw + s * (a.seed > 0.5 ? 1 : -1); if (this.stands(a, a.x + Math.sin(y) * ahead, a.z + Math.cos(y) * ahead)) { a.yaw += Math.sign(wrap(y - a.yaw)) * top * dt * 1.6; if (a.stuck > 0.4) { a.x += Math.sin(y) * Math.max(a.v, 0.3) * dt; a.z += Math.cos(y) * Math.max(a.v, 0.3) * dt; } break; } }
-        if (a.stuck > 1.2) { a.stuck = 0; a.v = 0; if (a.plan !== 'follow') { a.plan = 'stand'; a.until = t + 1.5; } }
+        if (a.stuck > 1.2) { a.stuck = 0; a.v = 0; a.plan = 'stand'; a.until = t + 1.5; }
       }
     }
     // keep off each other, and off the player's toes
@@ -285,44 +306,76 @@ export class Fauna {
     FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const zoom = 40 / camera.fov;      // through a telescope they are drawn further off
     for (const k of this.kinds.values()) k.begin();
+    this.contact.begin();
+    const under = !!this.host.world.under?.active;
+    this.pals.begin();
     for (const a of this.animals) {
       const d = a.near = Math.hypot(a.x - cam.x, a.y * (a.placed ? 1 : 0) - (a.placed ? cam.y : 0), a.z - cam.z);
-      if (a.following) this.keepUp(a, dt);
       if (!a.kind.skel || (d > a.info.view * reach * Math.max(1, zoom) * 1.1 && !a.following)) continue;
+      if (a.following) { this.accompany(a, dt, camera, reach, zoom); continue; }
+      // in the cave the world answers for the cave, so nobody up here takes a step meanwhile
+      if (under) { if (a.mover && a.placed && d < 40) { a.mover.v = a.mover.w = 0; a.mover.update(dt); a.kind.draw(a.mover.pose, d < 12, a.coat); } continue; }
       if (!a.placed && !this.place(a)) continue;
       a.mover ??= makeMover(a.id, a.kind.skel, a.kind.mouth, a.seed);
-      this.think(a, dt); this.go(a, dt); this.stance(a, dt);
+      this.think(a); this.go(a, dt); this.stance(a, dt);
       const size = a.kind.mouth.y * a.scale + 0.5;
       BALL.center.set(a.x, a.y + size * 0.4, a.z); BALL.radius = size;
       const seen = FR.intersectsSphere(BALL);
       if (seen || d < 14 || a.mover.want.sleep !== a.mover.mood.sleep && d < 30) a.mover.update(dt);
       if (seen || d < 14) a.kind.draw(a.mover.pose, d < (5 + size * 13) * reach * Math.max(1, zoom), a.coat);
+      if (seen && d < 24 && !a.info.wades) this.contact.add(a.mover.pose, a.info.r);
       if (d < 40 && a.info.voice && this.time > a.voiceAt) { if (a.mover.mood.sleep < 0.5) this.cry(a); else a.voiceAt = this.time + 20; }
-      if (seen && !this.met.has(a.id) && Math.hypot(a.x - p.x, a.z - p.z) < 9 && Math.abs(a.y - p.y) < 4) this.meet(a.id, a.info.name);
+      if (seen && !this.met.has(a.id) && this.noticed(a.id, a.x, a.y, a.z, a.kind.mouth.y * a.scale, dt, camera)) { this.meet(a.id, a.info.name); this.greet(a); }
     }
     this.parrots.update(dt, this.time, camera, FR, hour, reach, zoom);
-    if (this.parrots.metNear) { const k = this.parrots.metNear; this.parrots.metNear = null; if (!this.met.has(k)) this.meet(k, k === 'macaw' ? '红金刚鹦鹉' : '蓝黄金刚鹦鹉'); }
+    if (this.parrots.metNear) { const { kind: k, at } = this.parrots.metNear; this.parrots.metNear = null; if (!this.met.has(k) && this.noticed(k, at.x, at.y, at.z, 0.45, dt, camera)) this.meet(k, k === 'macaw' ? '红金刚鹦鹉' : '蓝黄金刚鹦鹉'); }
     for (const k of this.kinds.values()) k.end();
+    this.contact.end();
     this.hearts.update(dt);
   }
+
+  /** The player's own dog or cat, wherever the player is. */
+  private accompany(a: Animal, dt: number, camera: THREE.PerspectiveCamera, reach: number, zoom: number): void {
+    const p = this.pals.of(a)!, cam = camera.position;
+    if (!a.mover) { a.mover = makeMover(a.id, a.kind.skel!, a.kind.mouth, a.seed); p.lost = 9; }
+    this.pals.update(p, dt, this.time, FR, cam);
+    const d = Math.hypot(a.x - cam.x, a.y - cam.y, a.z - cam.z);
+    a.near = d;
+    if (d < 260 * reach) a.kind.draw(a.mover.pose, d < 16 * reach * Math.max(1, zoom), a.coat);
+    if (d < 24 && this.pals.grounded(p)) this.contact.add(a.mover.pose, a.info.r);
+    if (d < 40 && a.info.voice && this.time > a.voiceAt) { if (a.mover.mood.sleep < 0.5) this.cry(a); else a.voiceAt = this.time + 20; }
+    if (this.welcome && this.time > 6 && d < 14) { this.welcome = false; this.save(); this.host.notify('鹦鹉、小柴和小猫会一直陪着你 · 在手册的“背包”里可以选谁跟着'); }
+  }
+
+  /** For how long an animal of a kind not met yet has been in plain view, and when it was last. */
+  private sight = new Map<string, { for: number; at: number }>();
+
+  /**
+   * Has the player really seen it? It must stand well inside the picture for a moment, large enough to be made out, and with
+   * neither a wall, a trunk nor a bush in the way.
+   */
+  private noticed(kind: string, x: number, y: number, z: number, tall: number, dt: number, camera: THREE.PerspectiveCamera): boolean {
+    const w = this.host.world, c = camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z), h = tall * 0.7;
+    V.set(x, y + h, z).project(camera);
+    if (V.z > 1 || Math.abs(V.x) > 0.8 || Math.abs(V.y) > 0.8) return false;
+    if (tall / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) < clamp(tall * 0.09, 0.018, 0.05)) return false;
+    for (let s = 0.5; s < d - 0.3; s += 0.35) {
+      const k = s / d, px = c.x + (x - c.x) * k, py = c.y + (y + h - c.y) * k, pz = c.z + (z - c.z) * k;
+      if (w.blocked(px, pz, 0.02, py) || (py - w.heightAt(px, pz) < 1.5 && this.overgrown(px, pz, 0))) return false;
+    }
+    let q = this.sight.get(kind);
+    if (!q) this.sight.set(kind, q = { for: 0, at: 0 });
+    if (this.time - q.at > 0.5) q.for = 0;
+    q.at = this.time; q.for += dt;
+    return q.for > 0.7;
+  }
+
+  /** It looks up and calls, so that one sees which animal is meant. */
+  private greet(a: Animal): void { this.cry(a); this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.2, a.z, 3, 0.2); }
 
   private meet(id: string, name: string): void {
     this.met.add(id); this.save();
     this.host.notify(`遇见了${name} · 岛上的动物 ${this.met.size}/${this.kinds.size}`);
-  }
-
-  /** A friend that has fallen behind (a climb, a flight, a swim) turns up again behind the player's back. */
-  private keepUp(a: Animal, dt: number): void {
-    const p = this.host.player, d = Math.hypot(p.pos.x - a.x, p.pos.y - a.y, p.pos.z - a.z);
-    a.lost = d > 26 && p.state === 'ground' ? a.lost + dt : 0;
-    if (a.lost < 2.5) return;
-    for (let i = 0; i < 12; i++) {
-      const ang = p.yaw + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.22, x = p.pos.x + Math.sin(ang) * 12, z = p.pos.z + Math.cos(ang) * 12;
-      const y = a.y; a.y = this.host.world.heightAt(x, z);
-      if (this.stands(a, x, z) && Math.abs(a.y - p.pos.y) < 6) { a.x = x; a.z = z; a.yaw = ang + Math.PI; a.lost = 0; a.placed = true; return; }
-      a.y = y;
-    }
-    a.lost = 1.5;
   }
 
   // ------------------------------------------------------------------------------------------ the player's hand
@@ -333,7 +386,8 @@ export class Fauna {
       if (!a.mover || a.near > 40 || a.plan === 'flee') continue;
       const dx = a.x - pl.pos.x, dz = a.z - pl.pos.z, d = Math.hypot(dx, dz), front = d < 0.3 ? 1 : (dx * Math.sin(pl.yaw) + dz * Math.cos(pl.yaw)) / d;
       if (d > a.info.r * a.scale + 1.25 || Math.abs(a.y - pl.pos.y) > 1 || front < 0.1 || (!a.info.pet && !a.info.greedy)) continue;
-      const s = d - front * 0.6 + (a.following ? 0.5 : 0);
+      if (a.following && (front < 0.75 || d > a.info.r * a.scale + 1.0)) continue;          // the player's own sit close by all the time: only when they are looked at
+      const s = d - front * 0.6;
       if (s < score) { score = s; best = a; }
     }
     return best;
@@ -347,10 +401,8 @@ export class Fauna {
     if (!a) return null;
     const { bag } = this.host, t = this.time, what = bag.banana > 0 ? 'banana' : bag.coconut > 0 ? 'coconut' : null, name = a.info.name;
     if (a.info.greedy && what && t - a.fed > 25) return { text: `喂${name}${what === 'banana' ? '香蕉' : '椰子'}`, act: () => this.feed(a, what) };
-    if (a.info.loyal && t - a.stroked < 30 && t - a.stroked > 2 && a.trust > 0.2) {
-      return a.following ? { text: `让${name}回家`, act: () => { a.following = false; a.plan = 'stand'; a.until = t + 2; a.stroked = -99; this.host.notify(`${name}回去玩了，想它就再去找它`); } }
-        : { text: `叫${name}一起走`, act: () => { a.following = true; a.stroked = -99; a.plan = 'follow'; a.until = t + 5; this.cry(a); this.host.notify(`${name}跟着你走了 · 摸摸它就能让它回家`); } };
-    }
+    const pal = this.pals.of(a);
+    if (pal && !a.following && t - a.stroked < 30 && t - a.stroked > 2) return { text: `叫${name}一起走`, act: () => { this.setAlong(pal.id, true); a.stroked = -99; pal.lost = 0; this.cry(a); this.host.notify(`${name}跟着你走了`); } };
     if (!a.info.pet || (a.following && pl.speed > 0.5)) return null;
     return { text: a.info.pet, act: () => this.stroke(a) };
   }
@@ -363,12 +415,12 @@ export class Fauna {
   }
 
   private stroke(a: Animal): void {
-    const t = this.time, first = a.trust === 0;
+    const t = this.time, own = this.pals.of(a);
     a.plan = 'petted'; a.stroked = t; a.trust = Math.min(1, a.trust + 0.34);
     this.meetHand(a, 2.4);
     if (a.id === 'cat') this.host.sound('purr', a.x, a.y, a.z, 0.8); else this.cry(a);
     this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 4, a.info.r);
-    if (a.info.loyal && !a.following) this.host.notify(first ? `${a.info.name}喜欢你 · 再按一次可以叫它一起走` : `${a.info.name}蹭了蹭你`);
+    if (own && !a.following) this.host.notify(`${a.info.name}很想你 · 再按一次可以叫它一起走`); else if (a.info.loyal && !a.following) this.host.notify(`${a.info.name}蹭了蹭你`);
     this.save();
   }
 

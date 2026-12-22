@@ -2,7 +2,7 @@
 export type ItemId =
   | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'gloves' | 'map' | 'coin'
   | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
-  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'flower';
+  | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower';
 
 /** Where a decoration is worn. One decoration per place. */
 export type WearSlot = 'head' | 'face' | 'ear' | 'neck' | 'shoulder';
@@ -114,12 +114,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   parrot: {
     id: 'parrot', name: '金刚鹦鹉', kind: 'wear', wear: 'shoulder',
-    blurb: '一只爱站在肩膀上的红色鹦鹉。它好像知道宝藏在哪儿，就是不肯说。',
-    icon: `<path d="M17 40c-3-10-2-22 6-28 8-5 17 1 15 10-1 6-6 9-8 14l-4 6z" fill="#e2574c"/><path d="M22 26c4 2 8 7 7 14l-6 3c-3-5-4-11-1-17z" fill="#4f86d9"/><path d="M23 30c3 2 5 5 5 9" fill="none" stroke="#f2c84b" stroke-width="2.4" ${S}/><path d="M33 13c5 0 8 3 7 8-2-2-5-3-8-2z" fill="#f6f1e7"/><path d="M38 17c2 1 3 4 1 7-1-2-3-3-5-3z" fill="#22242b"/><circle cx="31" cy="15" r="1.8" fill="#22242b"/>`,
+    blurb: '一只爱站在肩膀上的红色鹦鹉，从上岛第一天就跟着你。它好像知道宝藏在哪儿，就是不肯说。',
   },
   shades: {
     id: 'shades', name: '飞行员墨镜', kind: 'wear', wear: 'face',
     blurb: '金色细框的墨镜。海上的太阳再晃眼，也挡不住你耍帅。',
+  },
+  eyepatch: {
+    id: 'eyepatch', name: '海盗眼罩', kind: 'wear', wear: 'face',
+    blurb: '黑皮缝的眼罩，中间钉着一枚小铜骷髅。老炮手瞄准的时候，就靠它少睁一只眼。',
   },
   flower: {
     id: 'flower', name: '扶桑花', kind: 'wear', wear: 'ear',
@@ -131,7 +134,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack'];
 /** Finds from the bottom of the sea, in the order of their shelf. */
 export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'relicCup', 'relicBottle', 'seaPearl'];
-export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'shades', 'flower', 'lei', 'necklace', 'parrot'];
+/** Decorations from the chests, in the order of their shelf. The parrot is not one of them: it is there from the start, with the other companions. */
+export const WEARABLES: ItemId[] = ['hatPirate', 'crown', 'shades', 'eyepatch', 'flower', 'lei', 'necklace'];
 
 /** The picture of an item: a render of its own model (tools/held/build.py icons), or a drawing where there is none. */
 export const icon = (id: ItemId, size = 48): string => ITEMS[id].icon

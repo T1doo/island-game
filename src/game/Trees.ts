@@ -91,7 +91,7 @@ export class Trees {
   constructor(private world: World, assets: GameAssets, types: Record<string, TypeDef>, private instances: Record<string, number[]>) {
     for (const [type, list] of Object.entries(instances)) {
       const def = types[type], parts = def && assets.props.get(def.asset);
-      if (!parts || def.collider <= 0) continue;
+      if (!parts || def.collider <= 0 || def.climb === false) continue;
       const prof = traceTrunk(parts);
       this.profiles.set(type, prof);
       if (!prof) continue;

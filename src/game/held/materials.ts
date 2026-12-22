@@ -50,7 +50,7 @@ function mirrored<T extends THREE.MeshStandardMaterial>(m: T, more?: (sh: THREE.
 }
 
 export interface HeldMaterials {
-  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
+  food: THREE.MeshStandardMaterial; gear: THREE.MeshStandardMaterial; pals: THREE.MeshStandardMaterial; cloth: THREE.MeshStandardMaterial;
   water: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; line: THREE.LineBasicMaterial;
 }
 
@@ -76,7 +76,7 @@ export function makeMaterials(sheet: (name: string) => THREE.MeshStandardMateria
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.30;');
   };
   return {
-    food: baked('food'), gear: baked('gear'), cloth,
+    food: baked('food'), gear: baked('gear'), pals: baked('pals'), cloth,
     water: mirrored(new THREE.MeshStandardMaterial({ name: 'held-water', color: 0xe6efe6, roughness: 0.06, transparent: true, opacity: 0.8 })),
     lens: mirrored(new THREE.MeshStandardMaterial({ name: 'held-lens', color: 0x141f27, roughness: 0.05, metalness: 0.35 })),
     line: new THREE.LineBasicMaterial({ name: 'held-line', color: 0x35424c, transparent: true, opacity: 0.8 }),

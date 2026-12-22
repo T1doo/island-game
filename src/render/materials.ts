@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, pickUniforms } from './globals';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -119,7 +119,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         vWNrm2 = normalize(mat3(modelMatrix) * mat3(OBJ_MATRIX) * objectNormal);`);
     let fs = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient;
+        uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uCamPos; uniform vec3 uAmbient; uniform float uClose;
         uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D uNoiseTex;
         uniform sampler2D tBark; uniform sampler2D tBarkN; uniform float uBarkScale;
         varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
@@ -178,7 +178,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     }
     fs = fs.replace('#include <clipping_planes_fragment>', /* glsl */ `#include <clipping_planes_fragment>
       {
-        float dCam = distance(vWPos2, uCamPos);
+        float dCam = distance(vWPos2, uCamPos) * uClose;
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
         ${cutaway ? /* glsl */ `

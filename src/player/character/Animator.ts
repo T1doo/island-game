@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
@@ -18,6 +19,7 @@ export type Anim =
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
+  | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
@@ -47,6 +49,7 @@ const STATES: Record<string, StateDef> = {
   paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
+  bellPullL: { clip: 'bellPullL', fade: 0.2 }, bellPullR: { clip: 'bellPullR', fade: 0.2 }, drumming: { clip: 'drumming', fade: 0.25 }, cranking: { clip: 'cranking', fade: 0.25 }, ropeRing: { clip: 'ropeRing', fade: 0.15 }, brush: { clip: 'brush', fade: 0.12 },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
   keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
@@ -58,7 +61,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen',
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
@@ -75,6 +78,17 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   if (known) return known;
   const clips = new Map<string, THREE.AnimationClip>();
   CLIPS.set(pristine, clips);
+  const grown = grownOf.get(pristine);
+  if (grown) {
+    // a child moves as the grown-up it was made from: the same turns of the bones, the hips lower and swinging less
+    for (const [name, c] of clipsFor(lib, grown.pelvis, grown.scene)) clips.set(name, new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+      if (t.name !== 'pelvis.position') return t;
+      const own = t.clone(), v = own.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = grown.to.x + (v[i] - grown.from.x) * grown.k; v[i + 1] = grown.to.y + (v[i + 1] - grown.from.y) * grown.k; v[i + 2] = grown.to.z + (v[i + 2] - grown.from.z) * grown.k; }
+      return own;
+    })));
+    return clips;
+  }
   const k = pelvisHeight / lib.pelvisRest[2];
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
@@ -127,6 +141,8 @@ export class Animator {
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
   restless = true;
+  /** Walk and run in reverse (first person: stepping back while looking ahead). */
+  backwards = false;
   /** With a hat on, some of that would go through the brim. */
   hat = false;
   private boredIn = 8 + Math.random() * 8; private lastFidget = '';
@@ -233,7 +249,7 @@ export class Animator {
       const da = this.clips.get(a)!.duration, db = this.clips.get(b)!.duration;
       const stride = sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
       const minRate = 0.55 / (da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
-      this.gaitPhase = (this.gaitPhase + dt * Math.max(s / stride, minRate)) % 1;
+      this.gaitPhase = (this.gaitPhase + (this.backwards ? 1 - (dt * Math.max(s / stride, minRate)) % 1 : dt * Math.max(s / stride, minRate))) % 1;
       fade = 0.18;
     } else {
       const st = STATES[anim] ?? (this.clips.has(anim) ? { clip: anim } : STATES.idle);

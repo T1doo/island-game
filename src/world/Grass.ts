@@ -19,6 +19,7 @@ export class Grass {
   /** ground that is built over, as a map of squares half a metre wide that repeats around the camera */
   private bare = new THREE.DataTexture(new Uint8Array(BARE_N * BARE_N), BARE_N, BARE_N, THREE.RedFormat, THREE.UnsignedByteType);
   private bareRects: Rect[] = [];
+  private paved: Rect[] = [];
   private bareAt = new THREE.Vector2(1e9, 1e9);
 
   constructor() {
@@ -80,7 +81,7 @@ export class Grass {
           ${GLSL_COMMON}
           attribute vec4 blade;
           attribute vec4 offset;
-          uniform float uRange, uWidth, uHeight;
+          uniform float uRange, uWidth, uHeight, uClose;
           uniform sampler2D uBare;
           varying vec3 vGrassCol;
           varying vec3 vGrassN;
@@ -114,7 +115,7 @@ export class Grass {
           keep *= step(0.7, ground) * step(texture2D(uBare, base / float(${BARE_N * BARE_M})).r, 0.5);
           float fade = 1.0 - smoothstep(uRange * 0.36, uRange * 0.49, dist);
           float hgt = (0.12 + 0.14 * offset.w) * (0.6 + 0.7 * patchN) * (0.8 + 0.4 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
-          hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos));
+          hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos) * uClose);
           // blades get broader with distance so the lawn keeps its cover with fewer of them
           float wid = uWidth * (0.6 + dist * 0.06) * (0.75 + 0.5 * rnd) * step(0.001, hgt);
           // wind: rolling gusts plus a fast flutter
@@ -189,14 +190,17 @@ export class Grass {
   /** Ground without grass: the floors of houses that the player has built. */
   setBare(rects: Rect[]): void { this.bareRects = rects; this.bareAt.set(1e9, 1e9); }
 
+  /** Ground that never has grass: floors of the island's own tents and huts. */
+  pave(rects: Rect[]): void { this.paved = rects; this.bareAt.set(1e9, 1e9); }
+
   private paintBare(x: number, z: number): void {
     if (Math.abs(x - this.bareAt.x) < 12 && Math.abs(z - this.bareAt.y) < 12) return;
     const blank = this.bareAt.x > 1e8;
     this.bareAt.set(x, z);
-    if (!this.bareRects.length && !blank) return;
+    if (!this.bareRects.length && !this.paved.length && !blank) return;
     const data = this.bare.image.data as unknown as Uint8Array, half = BARE_N * BARE_M / 2;
     data.fill(0);
-    for (const r of this.bareRects) {
+    for (const r of [...this.paved, ...this.bareRects]) {
       if (r.minX > x + half || r.maxX < x - half || r.minZ > z + half || r.maxZ < z - half) continue;
       const wrap = (i: number) => ((i % BARE_N) + BARE_N) % BARE_N;
       for (let j = Math.round(r.minZ / BARE_M); j < Math.round(r.maxZ / BARE_M); j++) for (let i = Math.round(r.minX / BARE_M); i < Math.round(r.maxX / BARE_M); i++) {

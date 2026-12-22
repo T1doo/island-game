@@ -38,7 +38,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -159,7 +159,7 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 29 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
+  const total = 30 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -168,13 +168,14 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
+    if (name.startsWith('blossom')) t.flipY = false;      // read with the uv of the models as glTF writes them
     t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   }), '贴图');
 
   const texNames: [string, boolean][] = [
     ['rock', true], ['rock_n', false],
-    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true],
+    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
     ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false],
@@ -182,7 +183,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const scansP = Promise.all(SCAN_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
-  const heldP = track(loadHeld(scanLoader, `${BASE}models/held.glb`), '物品');
+  const heldP = track(loadHeld(scanLoader, ['held', 'pals'].map((n) => `${BASE}models/${n}.glb`)), '物品');
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
   const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const caveP = track(fetchBuf('data/cave.dat').then(parseCave), '洞穴');

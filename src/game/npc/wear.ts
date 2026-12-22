@@ -13,7 +13,7 @@ import { ACTS, type Act, type ActId } from './people';
 
 /** Where a thing goes. `head`, `neck` and `chest` are places on a body standing in its rest pose. */
 type Place =
-  | { on: 'head' | 'neck' | 'chest'; at?: [number, number, number]; /** leaned back, radians */ tilt?: number }
+  | { on: 'head' | 'neck' | 'chest'; at?: [number, number, number]; /** leaned back, radians */ tilt?: number; /** both hands hold it there: where the right palm lies on the model (the left one mirrored), the way its fingers run and its thumb points */ hands?: { at: V3; fingers: V3; thumb: V3 } }
   /** in a closed fist: the model's +Y comes out on the thumb's side, its +Z points the way the knuckles do */
   | { on: 'fistR' | 'fistL'; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean }
   /** lying on the open left palm */
@@ -25,6 +25,7 @@ type Place =
   /** on the lap of someone sitting down */
   | { on: 'lap' };
 
+type V3 = [number, number, number];
 interface Thing { model: string; place: Place; /** too small to see from a distance */ small?: boolean }
 
 export const THINGS = {
@@ -61,8 +62,10 @@ export const THINGS = {
   shaker: { model: 'shaker', place: { on: 'both', low: 'r' }, small: true },
   turner: { model: 'turner', place: { on: 'fistR', turn: [Math.PI / 2 + 0.35, 0, 0] }, small: true },
   book: { model: 'book', place: { on: 'open' }, small: true },
-  binoculars: { model: 'binoculars', place: { on: 'head', at: [0, -0.03, 0.118] }, small: true },
-  camera: { model: 'camera', place: { on: 'head', at: [0, -0.03, 0.15] }, small: true },
+  binoculars: { model: 'binoculars', place: { on: 'head', at: [0, -0.031, 0.104], hands: { at: [-0.06, -0.006, 0.055], fingers: [0.3, 0.75, 0.6], thumb: [0.1, 0.6, -0.8] } }, small: true },
+  camera: { model: 'camera', place: { on: 'head', at: [-0.018, -0.026, 0.133], hands: { at: [-0.074, -0.046, -0.022], fingers: [-0.12, 0.5, 0.86], thumb: [0.12, 0.86, -0.5] } }, small: true },
+  /** its strap while it is up there: from the neck in two loose loops to the ends of the camera */
+  cameraStrapUp: { model: 'cameraStrap', place: { on: 'neck' }, small: true },
   /** the camera when nobody looks through it: on its strap, on the chest */
   cameraHung: { model: 'camera', place: { on: 'neck', at: [0, -0.255, 0.165] }, small: true },
 } satisfies Record<string, Thing>;
@@ -117,6 +120,7 @@ export class Wardrobe {
     for (const { id, tint } of items) {
       if (this.things.has(id)) continue;
       const t: Thing = THINGS[id], obj = models.spawn(t.model, tint ?? 0xffffff);
+      if (id === 'cameraStrapUp') raise(obj);
       obj.matrixAutoUpdate = false;
       this.things.set(id, { id, obj, place: t.place, shown: true });
     }
@@ -134,7 +138,9 @@ export class Wardrobe {
         M.compose(A.set(at[0], h.eye_z + 0.032 + at[1], -h.cy + at[2]), Q.setFromAxisAngle(X.set(1, 0, 0), -(p.tilt ?? 0)), S.setScalar(1));
         put(w, 'Head', M.premultiply(fit.toBone.get('Head')!));
       } else if (p.on === 'neck') {
+        // (a towel lies over the bib of an apron)
         M.makeTranslation(fit.neck.x + at[0], fit.neck.y + at[1], fit.neck.z + at[2]);
+        if (w.id === 'neckTowel' && this.who.look.over === 'Over_Apron') M.multiply(M2.makeRotationX(-0.13));
         put(w, 'spine_03', M.premultiply(fit.toBone.get('spine_03')!));
       } else if (p.on === 'chest') {
         Y.fromArray(UKE.neck).normalize(); Z.set(-0.12, 0.05, 1).addScaledVector(Y, -Y.dot(Z.set(-0.12, 0.05, 1))).normalize(); X.crossVectors(Y, Z);
@@ -168,6 +174,16 @@ export class Wardrobe {
   /** Leave out what cannot be seen from afar. */
   setFar(far: boolean): void { if (far !== this.far) { this.far = far; for (const w of this.things.values()) this.apply(w); } }
 
+  /** Both hands go to something that is held up to the eyes, wherever the head has turned it. */
+  private handsTo(obj: THREE.Object3D, h: { at: V3; fingers: V3; thumb: V3 }): void {
+    obj.updateWorldMatrix(true, false);
+    const yaw = this.who.root.rotation.y;
+    for (const side of ['R', 'L'] as const) {
+      const s = side === 'R' ? 1 : -1, dir = (v: V3, out: THREE.Vector3) => out.set(v[0] * s, v[1], v[2]).transformDirection(obj.matrixWorld);
+      this.who.reach(side, A.set(h.at[0] * s, h.at[1], h.at[2]).applyMatrix4(obj.matrixWorld), { knuckles: dir(h.fingers, B), stick: dir(h.thumb, X), palm: true, bend: Y.set(-0.75 * s * Math.cos(yaw), -1, 0.75 * s * Math.sin(yaw)) });
+    }
+  }
+
   /** Lay the things held in two hands where the hands are now. Call after the character has been posed. */
   update(seatTop: number): void {
     const fit = this.fit, model = this.who.model;
@@ -175,6 +191,7 @@ export class Wardrobe {
     let fresh = false;
     for (const w of this.things.values()) {
       const p = w.place;
+      if (w.obj.visible && p.on === 'head' && p.hands) this.handsTo(w.obj, p.hands);
       if (!w.obj.visible || (p.on !== 'both' && p.on !== 'open' && p.on !== 'lap' && !((p.on === 'fistR' || p.on === 'palmL') && p.level))) continue;
       if (!fresh) { model.updateWorldMatrix(true, true); fresh = true; }
       const inv = M2.copy(model.matrixWorld).invert();
@@ -211,6 +228,34 @@ export class Wardrobe {
       w.obj.matrixWorldNeedsUpdate = true;
     }
   }
+}
+
+/** The strap of the camera with its ends at the eye instead of on the chest: the same ribbon along another way. */
+let raised: THREE.BufferGeometry | null = null;
+function raise(strap: THREE.Object3D): void {
+  strap.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (!raised) {
+      const ways = [1, -1].map((s) => new THREE.CatmullRomCurve3([[s * 0.064 - 0.018, 0.208, 0.112], [s * 0.1 - 0.012, 0.12, 0.15], [s * 0.104, 0.0, 0.158], [s * 0.094, -0.03, 0.124], [s * 0.082, 0.01, 0.075], [s * 0.085, 0.055, 0.0], [s * 0.05, 0.062, -0.075], [0, 0.055, -0.098]].map((p) => new THREE.Vector3(...p))));
+      const parts = ways.map((w) => new THREE.TubeGeometry(w, 36, 0.0052, 6)), n = parts.reduce((k, g) => k + g.getAttribute('position').count, 0), src = m.geometry;
+      raised = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(src.attributes)) {
+        const out = new Float32Array(n * a.itemSize); let at = 0;
+        for (const g of parts) { const from = name === 'position' || name === 'normal' ? g.getAttribute(name) : null, c = g.getAttribute('position').count; for (let i = 0; i < c; i++, at++) for (let k = 0; k < a.itemSize; k++) out[at * a.itemSize + k] = from ? from.getComponent(i, k) : a.getComponent(0, k); }
+        raised.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+      }
+      const c0 = parts[0].getAttribute('position').count;
+      raised.setIndex([...parts[0].index!.array, ...Array.from(parts[1].index!.array, (i) => i + c0)]);
+    }
+    m.geometry = raised;
+  });
+}
+
+/** What is to be seen of all that while these things are in their hands: a camera at the eye does not hang on the chest as well. */
+export function shownOf(p: { wear?: { id: ThingId }[] }, held: readonly ThingId[]): ThingId[] {
+  const up = held.includes('camera');
+  return [...held, ...(p.wear ?? []).map((w) => w.id).filter((id) => !(up && (id === 'cameraHung' || id === 'cameraStrap')))];
 }
 
 /** Everything a person will need in the course of their day: what they always wear and what they work with. */
