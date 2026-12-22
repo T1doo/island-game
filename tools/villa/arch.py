@@ -7,6 +7,7 @@ A `Villa` holds the geometry groups that become one GLB plus the collision/gamep
   doors  - one object per moving leaf, origin on the hinge
 """
 import math
+import random
 
 import numpy as np
 
@@ -28,7 +29,7 @@ class Villa:
 
     # ------------------------------------------------------------ walls
     def wall(self, x0, z0, x1, z1, y0, y1, t=0.2, mats=('plaster', 'plaster'), openings=(), cap=None, lm=(1.0, 1.0),
-             open_top=False, collide=True, tile=None, lod=False):
+             open_top=False, collide=True, tile=None, lod=False, skirt=True):
         """Axis-aligned wall centred on its line. `mats` = (face on the -z or -x side, face on the +z or +x side).
         Openings: dict(at=<start along the wall>, w, sill=0, head=2.4, kind='open'|'glass'|'slider'|'door', ...)."""
         along_x = abs(z1 - z0) < 1e-6
@@ -52,21 +53,84 @@ class Villa:
                 else:
                     self.col.box(c - h, ya, a, c + h, yb, b)
 
+        def backing(m, ya, yb):
+            """Strip just under the surface behind a joint between two wall pieces. The pieces meet edge to edge with
+            different corner heights, and the renderer leaves hairline gaps there: they now show wall, not sky."""
+            if yb - ya < 0.02:
+                return
+            d = ht - 0.003
+            self._bx(self.trim, along_x, m - 0.012, m + 0.012, ya, yb, c - d, c + d, mats[0], tile=tile,
+                     skip='EWUD' if along_x else 'NSUD', mats={'N': mats[0], 'S': mats[1], 'W': mats[0], 'E': mats[1]})
+
         cur = s0
         for op in sorted(openings, key=lambda o: o['at']):
             a, b = op['at'], op['at'] + op['w']
             sill, head = y0 + op.get('sill', 0.0), min(y1, y0 + op.get('head', 2.4))
+            for m in (a, b):
+                if s0 + 0.012 < m < s1 - 0.012:
+                    backing(m, y0, sill)
+                    backing(m, head, y1)
             solid(cur, a, y0, y1)
             solid(a, b, y0, sill)
             solid(a, b, head, y1)
             self._fill(op, along_x, c, a, b, sill, head, t)
+            if op.get('kind') == 'glass' and lod in ('-', '+') and sill > y0 + 0.2:
+                self._window_trim(along_x, c, a, b, sill, head, ht, -1 if lod == '-' else 1)
             cur = b
         solid(cur, s1, y0, y1)
+        if skirt:
+            self._skirting(along_x, c, s0, s1, y0, ht, mats, lm, openings)
         if lod:
             if along_x:
                 self.lod.box(s0, y0, c - ht, s1, y1, c + ht, mats[0] if lod == '-' else mats[1])
             else:
                 self.lod.box(c - ht, y0, s0, c + ht, y1, s1, mats[0] if lod == '-' else mats[1])
+
+    def _skirting(self, along_x, c, s0, s1, y0, ht, mats, lm, openings, h=0.075, th=0.014):
+        """Walnut skirting board along the room sides of a plastered wall (room sides are the ones with full lightmap detail)."""
+        gaps = sorted((o['at'], o['at'] + o['w']) for o in openings if o.get('sill', 0.0) < 0.1)
+        for side in (0, 1):
+            if lm[side] < 1.0 or not mats[side].startswith('plaster'):
+                continue
+            f = c + (ht if side else -ht)
+            cur = s0
+            for a, b in gaps + [(s1, s1)]:
+                if a - cur > 0.03:
+                    self._bx(self.trim, along_x, cur, a, y0, y0 + h, min(f, f + (th if side else -th)), max(f, f + (th if side else -th)), 'walnut',
+                             rot=not along_x, skip='D' + (('N' if side else 'S') if along_x else ('W' if side else 'E')))
+                cur = max(cur, b)
+
+    def _window_trim(self, along_x, c, a, b, sill, head, ht, out):
+        """Window dressing: a stone sill with a drip nose and a slim bronze hood outside, a timber board inside."""
+        T = self.trim
+
+        def across(p, q):                    # p, q measured from the wall's centre line towards the outside
+            return (min(c + out * p, c + out * q), max(c + out * p, c + out * q))
+        self._bx(T, along_x, a, b, sill, sill + 0.02, *across(0.045, ht), 'travertine', skip='D')
+        self._bx(T, along_x, a - 0.07, b + 0.07, sill - 0.045, sill + 0.02, *across(ht - 0.005, ht + 0.06), 'travertine')
+        for (p, q, ya, yb) in ((a - 0.04, a, sill + 0.02, head), (b, b + 0.04, sill + 0.02, head), (a - 0.04, b + 0.04, head, head + 0.04)):
+            self._bx(T, along_x, p, q, ya, yb, *across(ht - 0.005, ht + 0.05), FRAME)
+        self._bx(T, along_x, a - 0.05, b + 0.05, sill - 0.022, sill + 0.012, *across(-ht + 0.005, -ht - 0.035), 'oak')
+        self._bx(T, along_x, a, b, sill, sill + 0.012, *across(-0.045, -ht), 'oak', skip='D')
+
+    def band(self, x0, z0, x1, z1, y0, y1, out, t=0.3, mat='travertine'):
+        """Stone string course over a floor edge, along an outside wall's line. `out` = -1 or 1: the outer side."""
+        along_x = abs(z1 - z0) < 1e-6
+        a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+        c = z0 if along_x else x0
+        f = c + out * t / 2
+        for (ya, yb, proud) in ((y0, y1 - 0.05, 0.02), (y1 - 0.05, y1, 0.05)):
+            self._bx(self.trim, along_x, a, b, ya, yb, min(f - out * t * 0.55, f + out * proud), max(f - out * t * 0.55, f + out * proud), mat, rot=not along_x)
+
+    def quoin(self, x, z, y0, y1, sx, sz, t=0.3, w=0.34, mat='travertine', course=0.42):
+        """Dressed corner stones where two outside walls meet at (x, z); sx, sz = -1 or 1 point outwards. Long and short in turn."""
+        n = max(1, round((y1 - y0) / course))
+        ox, oz = x + sx * (t / 2 + 0.018), z + sz * (t / 2 + 0.018)
+        for k in range(n):
+            ya, yb = y0 + (y1 - y0) * k / n + 0.004, y0 + (y1 - y0) * (k + 1) / n - 0.004
+            a, b = (w, w * 0.62) if k % 2 else (w * 0.62, w)
+            self.trim.box(min(ox, ox - sx * a), ya, min(oz, oz - sz * b), max(ox, ox - sx * a), yb, max(oz, oz - sz * b), mat)
+        self.trim.box(min(x, ox - sx * 0.006), y0, min(z, oz - sz * 0.006), max(x, ox - sx * 0.006), y1, max(z, oz - sz * 0.006), mat)
 
     # box helpers that work for either wall direction: (a..b along the wall, d0..d1 across it)
     @staticmethod
@@ -316,6 +380,14 @@ class Villa:
             self.col.ramp(lat0, min(ra, rb), lat1, max(ra, rb), y0 if ra < rb else y1, y1 if ra < rb else y0, 1)
         else:
             self.col.ramp(min(ra, rb), lat0, max(ra, rb), lat1, y0 if ra < rb else y1, y1 if ra < rb else y0, 0)
+        # nobody may walk in under the flight further than their head fits
+        q = L * 2.35 / (y1 - y0)
+        if q < L - 0.1:
+            r0, r1 = sorted((run0 + sgn * (q - 0.3), run0 + sgn * q))
+            if axis == 'z':
+                self.col.box(lat0, y0, r0, lat1, y0 + 1.75, r1, cam=False)
+            else:
+                self.col.box(r0, y0, lat0, r1, y0 + 1.75, lat1, cam=False)
         for side in open_sides:
             lat = lat0 + 0.03 if side == '-' else lat1 - 0.03
             s = r / g
@@ -336,8 +408,9 @@ class Villa:
                 self.col.box(min(run0, run1), y0, gl, max(run0, run1), y1 + rail_h, gh, cam=False)
 
     # ------------------------------------------------------------ pool
-    def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None):
-        """Tiled basin sunk below `top`. `steps` names the end with entry steps. Water itself is drawn by the game."""
+    def pool(self, x0, z0, x1, z1, top, depth=1.5, level=-0.1, steps='W', wall=0.3, spill=None, coping='travertine'):
+        """Tiled basin sunk below `top`. `steps` names the end with entry steps. Water itself is drawn by the game.
+        `coping` is the stone of the rim, laid in slabs over the basin walls with a small overhang."""
         f = top - depth
         S = self.shell
         S.box(x0, f - 0.3, z0, x1, f, z1, 'pool_tile', 'DNSEW')
@@ -372,7 +445,48 @@ class Villa:
                     box = (x0, f, z0 + a, x1, top - h, z0 + b)
                 self.trim.box(*box[:3], *box[3:], 'pool_tile', 'D')
                 self.col.box(*box[:3], *box[3:], cam=False)
+        if coping:
+            self._coping(x0, z0, x1, z1, top, wall, coping)
         self.col.pools.append(dict(rect=[x0, z0, x1, z1], level=round(top + level, 3), floor=round(f, 3), spill=spill))
+
+    def planting(self, x0, z0, x1, z1, top, mat='travertine', rim=0.11, seed=1):
+        """Finishes a stone planter whose soil lies at `top`: a capstone rim with a small overhang, filled with plants."""
+        T, o, h = self.trim, 0.025, 0.06
+        for (a, c, b, d) in ((x0 - o, z0 - o, x1 + o, z0 + rim), (x0 - o, z1 - rim, x1 + o, z1 + o), (x0 - o, z0 + rim, x0 + rim, z1 - rim), (x1 - rim, z0 + rim, x1 + o, z1 - rim)):
+            T.box(a, top - 0.012, c, b, top + h, d, mat, rot=(d - c) > (b - a))
+        rnd = random.Random(seed * 101 + int(x0 * 10))
+        L, W = x1 - x0 - 2 * rim, z1 - z0 - 2 * rim
+        turn = W > L
+        n, m = max(1, round(max(L, W) / 0.8)), max(1, round(min(L, W) / 0.5))
+        for i in range(n):
+            for j in range(m):
+                p, q = max(L, W) * ((i + 0.5) / n - 0.5), min(L, W) * ((j + 0.5) / m - 0.5)
+                x, z = (x0 + x1) / 2 + (q if turn else p), (z0 + z1) / 2 + (p if turn else q)
+                s = min(1.0, max(L, W) / n / 0.86, min(L, W) / m / 0.42)
+                self.put(('bed_grass', 'bed_grass_b', 'bed_grass_c')[(i + j) % 3], x, top + 0.005, z, (90 if turn else 0) + rnd.choice((0, 180)), s)
+
+    def _coping(self, x0, z0, x1, z1, top, wall, mat, nose=0.035, joint=0.005, length=0.9):
+        """Rim stones around a basin: a solid bed, then slabs with open joints and a softened inner edge."""
+        T = self.trim
+        out = wall + 0.02
+        up, bed = top + 0.022, top - 0.002
+        T.box(x0 - wall, top - 0.32, z1, x1 + wall, bed, z1 + wall, mat, 'D')
+        for (a, c, b, d) in ((x0 - wall, z0 - wall, x1 + wall, z0), (x0 - wall, z0, x0, z1), (x1, z0, x1 + wall, z1)):
+            T.box(a, top - 0.06, c, b, bed, d, mat, 'D')
+        for side in 'NSWE':
+            along_x = side in 'NS'
+            a, b = (x0 - out, x1 + out) if along_x else (z0, z1)
+            n = max(1, round((b - a) / length))
+            for k in range(n):
+                p, q = a + (b - a) * k / n + joint / 2, a + (b - a) * (k + 1) / n - joint / 2
+                edge = {'N': z0, 'S': z1, 'W': x0, 'E': x1}[side]
+                sgn = 1 if side in 'NW' else -1               # towards the water
+                back = edge - sgn * out
+                self._bx(T, along_x, p, q, top - 0.02, up, min(edge, back), max(edge, back), mat, rot=not along_x)
+                e2 = edge + sgn * nose
+                if along_x:                                    # the overhang stops short of the corners' neighbours
+                    p, q = max(p, x0), min(q, x1)
+                self._bx(T, along_x, p, q, top - 0.02, up - 0.008, min(edge, e2), max(edge, e2), mat, rot=not along_x)
 
     # ------------------------------------------------------------ gameplay data
     def lamp(self, x, y, z, power=60, color=(1.0, 0.82, 0.62), radius=0.12, spot=None):

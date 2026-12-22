@@ -5,13 +5,19 @@ import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { PlaySpots } from '../../world/Landmarks';
 import type { World } from '../../world/World';
+import type { NorthFace } from '../../world/NorthFace';
+import { Basket } from '../cliff/Basket';
+import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
 import { Boats } from './Boats';
 import { Fireworks } from './Fireworks';
 import { Fishing } from './Fishing';
+import { Gulls } from './Gulls';
 import { Huts } from './Huts';
 import { Instruments } from './Instruments';
+import { Sights } from './Sights';
+import { Ziplines } from './Zipline';
 import { Models, Store, type PlayCtx, type Toy } from './kit';
 import { Sundries } from './Sundries';
 import { Swings } from './Swings';
@@ -33,34 +39,44 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls;
+  /** the climbing cliff: the roped lines and the basket lift */
+  readonly lines: Lines; readonly basket: Basket;
   readonly store: Store;
   private toys: Toy[];
-  private synth: Synth;
+  readonly synth: Synth;
+  readonly models: Models;
 
-  constructor(private host: PlayHost, spots: PlaySpots) {
+  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
+    this.models = new Models(host.assets);
     const ctx: PlayCtx = {
-      world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: new Models(host.assets), group: this.group,
+      world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
     this.fishing = new Fishing(ctx, spots.fishing);
-    this.instruments = new Instruments(ctx, spots.bells, spots.drums);
+    this.instruments = new Instruments(ctx, spots.bells, spots.drums, spots.deckBells);
     this.huts = new Huts(ctx, spots.huts);
     this.fireworks = new Fireworks(ctx, spots.fireworks);
     this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards);
     this.sundries.catchLine = () => this.fishing.summary();
     this.balloon = spots.balloon ? new Balloon(ctx, spots.balloon) : null;
+    this.sights = new Sights(ctx, spots.mills, spots.wrecks);
+    this.ziplines = new Ziplines(ctx, spots.walks, [...spots.zips, north.spots.zip]);
+    this.lines = new Lines(ctx, north);
+    this.basket = new Basket(ctx, north.spots.lift);
+    this.gulls = new Gulls(ctx, spots.gulls);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket];
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing' or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket' or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : '';
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : '';
   }
 
   offer(player: Player, time: number): Offer | null {

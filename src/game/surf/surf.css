@@ -1,0 +1,10 @@
+.surf-card { position: absolute; left: 50%; top: 84px; transform: translate(-50%, -8px); display: flex; align-items: baseline; gap: 10px; padding: 6px 16px; border-radius: 999px; background: rgba(9, 44, 58, 0.55); color: #fff; opacity: 0; transition: opacity 0.25s, transform 0.25s; font-variant-numeric: tabular-nums; }
+.surf-card.show { opacity: 1; transform: translate(-50%, 0); }
+.surf-card b { font-size: 24px; line-height: 1.2; }
+.surf-card span { font-size: 13px; opacity: 0.85; }
+.surf-toast { position: absolute; left: 50%; top: 132px; transform: translate(-50%, 6px) scale(0.94); font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 2px 10px rgba(4, 40, 56, 0.75), 0 0 2px rgba(4, 40, 56, 0.9); opacity: 0; transition: opacity 0.18s, transform 0.18s; white-space: nowrap; }
+.surf-toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+html.touch .surf-card { top: 44px; padding: 3px 12px; }
+html.touch .surf-card b { font-size: 18px; }
+html.touch .surf-card span { font-size: 11px; }
+html.touch .surf-toast { top: 78px; font-size: 19px; }

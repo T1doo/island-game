@@ -33,6 +33,7 @@ async function boot() {
       return false;
     });
     await game.player.character.ready;
+    await game.vehicles.ready;
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play
       label.textContent = '正在布置别墅…';

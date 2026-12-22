@@ -86,6 +86,7 @@ def main():
     built = expand_items(v)
     density = core.pack_lightmap(v.shell, LM_SIZE)
     print(f'shell faces {len(v.shell.faces)}, trim {len(v.trim.faces)}, glass {len(v.glass.faces)}, doors {len(v.doors)}; lightmap {density:.1f} texels/m')
+    print('hidden faces: %d removed, %d trimmed' % core.drop_buried(v.shell))
     objs = {'shell': v.shell.to_object(), 'trim': v.trim.to_object(), 'glass': v.glass.to_object()}
     door_objs = [g.to_object() for g, _ in v.doors]
     print(f'geometry {time.time() - t0:.1f}s')
