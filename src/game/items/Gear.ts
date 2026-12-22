@@ -151,7 +151,7 @@ export class Gear {
 
   // ---------------------------------------------------------------- per frame
 
-  update(dt: number, input: Input | null, time: number, camera: THREE.Camera): void {
+  update(dt: number, input: Input | null, camera: THREE.Camera): void {
     const p = this.player, inv = this.inventory;
     const free = !!input && !p.frozen;
     if (free && input) {
@@ -197,9 +197,6 @@ export class Gear {
       if (this.tmp.lengthSq() > 1e-4) this.hook.quaternion.setFromUnitVectors(this.tmp2.set(0, 0, 1), this.tmp.normalize());
     }
 
-    if (this.driving) this.drive(dt);
-    if (this.hanging) this.rest(dt, time);
-
     // ---- glider and jetpack
     if (p.gliding && !this.wasGliding) this.onSound('glider');
     this.wasGliding = p.gliding;
@@ -210,6 +207,12 @@ export class Gear {
       this.rig.setJetpack(true, THREE.MathUtils.clamp(0.35 + up * 0.5 + p.speed / 40 + Math.max(0, p.vel.y) / 20, 0, 1));
     } else this.rig.setJetpack(flying, 0.4);
     if (flying !== this.wasFlying) { this.wasFlying = flying; if (flying) this.onSound('jet'); }
+  }
+
+  /** Once a frame after the player has moved: whatever has to meet the character's hands and feet in this very frame. */
+  follow(dt: number, time: number): void {
+    if (this.driving) this.drive(dt);
+    if (this.hanging) this.rest(dt, time);
     this.rig.update(dt, time);
   }
   private wasGliding = false;

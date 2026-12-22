@@ -527,7 +527,7 @@ export class Game {
     }
 
     this.interact.update(paused ? null : input, this.time, this.sky.time);
-    this.gear.update(dt, paused ? null : input, this.time, this.camera);
+    this.gear.update(dt, paused ? null : input, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.player.state; t.ride = this.play.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -535,6 +535,7 @@ export class Game {
     }
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
+    this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, paused ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);

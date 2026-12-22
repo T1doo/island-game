@@ -78,7 +78,7 @@ if (cliff || high) {
 let time = 0;
 const cam = new THREE.PerspectiveCamera(num('fov', 30), (W / cols) / (H / rows), 0.05, 200);
 const step = (dt = 1 / 60) => {
-  player.update(dt, input, camYaw, time); snacks.update(dt); fishing?.update(dt, time, input); gear?.update(dt, input, time, cam);
+  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input);
   hits.clear(); time += dt;
 };
 const run = (s) => { for (let i = Math.round(s * 60); i > 0; i--) step(); };
