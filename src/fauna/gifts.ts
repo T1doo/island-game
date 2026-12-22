@@ -26,12 +26,12 @@ function feather(): THREE.Mesh {
   const notch: [number, number, number][] = [[0.43, 1, 0.5], [0.62, -1, 0.62], [0.30, -1, 0.35]];
   for (let i = 0; i <= m; i++) {
     const s = i / m, z = len * (s - 0.5), bow = 0.020 * Math.sin(s * Math.PI) - 0.004, aside = 0.012 * s * s;
-    const tip = Math.sqrt(Math.max(0, 1 - ((Math.max(s, 0.8) - 0.8) / 0.2) ** 2)), full = smooth(0.03, 0.22, s) * tip;
+    const tip = Math.sqrt(Math.max(0, 1 - ((Math.max(s, 0.72) - 0.72) / 0.28) ** 2.4)), full = smooth(0.03, 0.22, s) * tip;
     for (let j = -k; j <= k; j++) {
       const u = j / k, wide = (u > 0 ? 0.0145 : 0.0215) * full;         // one vane is narrower than the other, as on a wing
       let cut = 1; for (const [a, sd, deep] of notch) if (u * sd > 0) cut = Math.min(cut, 1 - deep * Math.max(0, 1 - Math.abs(s - a) / 0.02));
       const x = u * wide * cut;
-      P.push(x + aside, bow - 5.5 * x * x + 0.0009 * Math.sin(s * 60 + u * 3) * Math.abs(u), z + Math.abs(x) * 0.5); U.push(0.5 + u * 0.5 * cut, s);
+      P.push(x + aside, bow - 5.5 * x * x + 0.0009 * Math.sin(s * 60 + u * 3) * Math.abs(u), z + Math.abs(x) * 0.5 * (1 - smooth(0.74, 0.97, s))); U.push(0.5 + u * 0.5 * cut, s);
       if (i < m && j < k) { const a = i * (2 * k + 1) + j + k, b = a + 2 * k + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     }
   }
@@ -45,27 +45,32 @@ function feather(): THREE.Mesh {
   return mesh;
 }
 
-/** A scallop, 9 cm across: ribs that run out from the hinge into a fluted rim, growth rings from cream to coral. */
+/** A scallop, 8 cm across: ribs that run out from the hinge into a fluted, round rim, growth rings from cream to coral. */
 function shell(): THREE.Mesh {
-  const nu = 144, nv = 36, P: number[] = [], C: number[] = [], I: number[] = [], ribs = 17, half = 1.18, col = new THREE.Color();
-  const rings = [0xfbeedd, 0xf6c9a4, 0xf3a183, 0xf8d9bd, 0xe9836b, 0xf5bd9b, 0xd96f5e].map((h) => new THREE.Color(h));
+  const nu = 160, nv = 44, P: number[] = [], C: number[] = [], I: number[] = [], ribs = 19, half = 1.16, D = 0.0430, R = 0.0408, col = new THREE.Color();
+  const cream = new THREE.Color(0xfff1dd), peach = new THREE.Color(0xf7b98f), coral = new THREE.Color(0xe2745c), inside = new THREE.Color(0xfbe3da);
   for (const skin of [0, 1]) for (let i = 0; i <= nu; i++) {
-    const a = i / nu * 2 - 1, phi = a * half, rib = Math.cos(a * ribs * Math.PI), edge = Math.pow(Math.max(0, 1 - Math.abs(a) ** 7), 0.35);
+    const a = i / nu * 2 - 1, phi = a * half, rib = Math.cos(a * ribs * Math.PI), rim = D * Math.cos(phi) + Math.sqrt(R * R - (D * Math.sin(phi)) ** 2);
     for (let j = 0; j <= nv; j++) {
-      const v = j / nv, r = 0.082 * v * (0.86 + 0.14 * edge) * (1 + 0.016 * rib * smooth(0.75, 1, v)), dome = 0.027 * Math.pow(Math.sin(Math.min(1, v * 0.96 + 0.04) * Math.PI), 0.62) * (1 - 0.55 * a * a) * (1 - 0.25 * v);
-      const y = dome + 0.0017 * rib * smooth(0.05, 0.6, v) * (1 - 0.3 * Math.abs(a)) + 0.0005 * Math.sin(v * 46) * v, thin = skin ? 0.0016 * (1 - smooth(0.93, 1, v)) : 0;
-      P.push(Math.sin(phi) * r * 0.98, y - thin, Math.cos(phi) * r - 0.040);
-      const t = Math.min(5.999, (v + 0.02 * Math.sin(a * 9) + 0.012 * rib) * 6), n = Math.max(0, Math.floor(t));
-      if (skin) col.set(0xfdf1e8).lerp(rings[2], 0.35 * smooth(0.6, 1, v)); else col.copy(rings[n]).lerp(rings[n + 1], smooth(0.35, 0.65, t - n)).multiplyScalar(0.90 + 0.10 * rib);
+      const v = j / nv, r = rim * v * (1 + 0.013 * rib * smooth(0.8, 1, v)), x = Math.sin(phi) * r, z = Math.cos(phi) * r, off = Math.min(1, Math.hypot(x / R, (z - D) / (R * 1.04)));
+      // highest a third of the way from the hinge, then round and down to the rim
+      const dome = 0.0215 * Math.pow(1 - off * off, 0.52) * (0.78 + 0.34 * (1 - z / 0.084)) + 0.0035 * (1 - v), groove = 0.0013 * rib * smooth(0.04, 0.5, v) * (0.35 + 0.65 * (1 - off ** 8)), ring = 0.00035 * Math.sin(v * v * 58) * v;
+      P.push(x, dome + groove + ring - skin * 0.0014 * (1 - smooth(0.95, 1, v)), z - D);
+      const t = v + 0.010 * rib + 0.008 * Math.sin(a * 7), band = 0.5 + 0.5 * Math.sin(t * 25 + 3.2 * t * t);
+      if (skin) col.copy(inside); else col.copy(cream).lerp(peach, smooth(0.10, 0.55, t) * (0.45 + 0.55 * band)).lerp(coral, smooth(0.35, 1.0, t) * (0.25 + 0.75 * band * band)).multiplyScalar(0.86 + 0.14 * smooth(-0.9, 0.5, rib));
       C.push(col.r, col.g, col.b);
       if (i < nu && j < nv) { const o = skin * (nu + 1) * (nv + 1), p = o + i * (nv + 1) + j, q = p + nv + 1; if (skin) I.push(p, q, p + 1, p + 1, q, q + 1); else I.push(p, p + 1, q, p + 1, q + 1, q); }
     }
   }
-  // the two ears at the hinge
+  // the two ears at the hinge, ribbed like the rest
   for (const s of [-1, 1]) for (const face of [0, 1]) {
-    const o = P.length / 3;
-    for (const [x, y, z] of [[0, 0.0065, -0.042], [0.021, 0.0035, -0.041], [0.0235, 0.0040, -0.028], [0.018, 0.0070, -0.024], [0, 0.0105, -0.030]]) { P.push(s * x, y - face * 0.0015, z); col.copy(rings[face ? 0 : 3]).multiplyScalar(0.94); C.push(col.r, col.g, col.b); }
-    for (let k = 1; k < 4; k++) if ((s > 0) === !face) I.push(o, o + k + 1, o + k); else I.push(o, o + k, o + k + 1);
+    const o = P.length / 3, n = 8;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= 6; j++) {
+      const u = i / n, v = j / 6, x = u * (0.0225 - 0.004 * v), z = -0.0022 + v * (0.0045 + 0.0135 * u);
+      P.push(s * x, 0.0052 + 0.0030 * (1 - u) * v + 0.0006 * Math.cos(v * 12) * u - face * 0.0013, z - D);
+      col.copy(cream).lerp(peach, 0.25 + 0.5 * (0.5 + 0.5 * Math.sin(u * 13))).multiplyScalar(face ? 0.95 : 1); C.push(col.r, col.g, col.b);
+      if (i < n && j < 6) { const p = o + i * 7 + j, q = p + 7; if ((s > 0) === !face) I.push(p, p + 1, q, p + 1, q + 1, q); else I.push(p, q, p + 1, p + 1, q, q + 1); }
+    }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }));
