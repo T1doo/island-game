@@ -187,6 +187,16 @@
 | sfx/rumble | 230405 Thunder DRY rolling distant low rumbles, roof, EM272s, Toronto 7am | TRP | [Freesound #717845](https://freesound.org/people/TRP/sounds/717845/) | CC0 |
 | sfx/step_sand, sfx/step_rock | Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | CC0 |
 
+## 岛民配音
+
+岛上所有人说的话都是 AI 合成的，没有真人录音，也没有模仿任何真实的人：每个人的声音由语音模型根据一句文字描述（年龄、音色、性格，见 `tools/voices/cast.json`）凭空设计出来，再用这个声音逐句说出台词。
+
+| 用在 | 模型 | 作者 | 来源 | 许可 |
+| --- | --- | --- | --- | --- |
+| voice/ | VoxCPM2 | OpenBMB（面壁智能与清华大学） | [openbmb/VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) | Apache 2.0 |
+
+录好的句子用 Whisper（OpenAI，MIT）听写一遍来核对；它只在制作时使用，不随游戏分发。
+
 ## 音乐
 
 背景音乐全部出自 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)），以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用。

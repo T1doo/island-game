@@ -8,7 +8,6 @@ import random
 import numpy as np
 from kit import MB, UP, box, cylinder, fnoise, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, out
-from scenery_stone import build_stone
 from skit import (DARK, IRON, PAINT_WHITE, RED, ROPE, WARM, WHITE, WOOD, WOOD_DARK, WOOD_PALE, YELLOW, cone, lashing, lathe, no_veins, post, rope, sheet,
                   shingle_roof, sphere, torus)
 
@@ -230,7 +229,6 @@ def bamboo(emit, name, seed, culms=7, height=7.0):
 
 def build_mountain(emit):
     hex_pavilion(emit)
-    build_stone(emit)
     torii(emit)
     bamboo(emit, 'bambooA', 71, 7, 7.5)
     bamboo(emit, 'bambooB', 72, 5, 5.5)

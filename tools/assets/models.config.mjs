@@ -5,20 +5,6 @@
 //   lods  triangle budget per LOD      sink  fraction of the height buried below the pivot
 //   tex   texture size (default 1024)   pivot [x, y, z] in the source model that becomes the origin (default: centre of the footprint)
 export const GROUPS = {
-  rocks: [
-    { src: 'rock_moss_set_01', pick: 'rock01$', as: 'rockS1', kind: 'tex-rock', fit: 1.0, lods: [260, 70], sink: 0.28 },
-    { src: 'rock_moss_set_01', pick: 'rock03$', as: 'rockS2', kind: 'tex-rock', fit: 1.0, lods: [260, 70], sink: 0.28 },
-    { src: 'rock_moss_set_01', pick: 'rock06$', as: 'rockS3', kind: 'tex-rock', fit: 1.0, lods: [260, 70], sink: 0.28 },
-    { src: 'rock_moss_set_01', pick: 'rock02$', as: 'rockM1', kind: 'tex-rock', fit: 2.6, lods: [900, 180], sink: 0.25 },
-    { src: 'rock_moss_set_01', pick: 'rock04$', as: 'rockM2', kind: 'tex-rock', fit: 2.6, lods: [900, 180], sink: 0.25 },
-    { src: 'rock_moss_set_02', pick: 'rock07$', as: 'rockM3', kind: 'tex-rock', fit: 2.6, lods: [900, 180], sink: 0.25 },
-    { src: 'rock_moss_set_02', pick: 'rock10$', as: 'rockM4', kind: 'tex-rock', fit: 2.6, lods: [900, 180], sink: 0.25 },
-    { src: 'rock_moss_set_01', pick: 'rock05$', as: 'rockL1', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
-    { src: 'rock_moss_set_02', pick: 'rock12$', as: 'rockL2', kind: 'tex-rock', fit: 6.5, lods: [2600, 500], sink: 0.22 },
-    { src: 'boulder_01', as: 'rockL3', kind: 'tex-rock', fit: 6.0, lods: [3000, 600], sink: 0.12 },
-    // Only closed meshes belong here. Cliff-face scans (rock_face_01, mountainside, …) are open shells: seen from the
-    // side or behind they are a crumpled sheet with ragged slivers, so they were dropped in favour of bedded boulders.
-  ],
   flora: [
     { src: 'fern_02', pick: 'fern_02_a$', as: 'fernA', fit: 1.5, lods: [800, 160], tex: 1024, texN: 512, arm: false, rough: 0.6 },
     { src: 'fern_02', pick: 'fern_02_b$', as: 'fernB', fit: 1.9, lods: [1100, 200], tex: 1024, texN: 512, arm: false, rough: 0.6 },

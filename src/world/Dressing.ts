@@ -45,6 +45,8 @@ const AS_DRAWN = new Set([
 ]);
 /** Metres from which the far model of a set piece is drawn, if it has one. */
 const FAR = 24;
+/** The same for things that are large and seen whole from further away. */
+const FAR_OF: Record<string, number> = { treeHouse: 75, treeDeck: 75 };
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */
@@ -78,7 +80,7 @@ export class Dressing {
     d.position.set(x, y, z); d.rotation.set(o.pitch ?? 0, yaw, o.roll ?? 0, 'YXZ'); d.scale.setScalar(scale); d.updateMatrix();
     this.queue.push({ asset, m: d.matrix.clone(), tint: new THREE.Color(o.tint ?? 0xffffff), far: o.far ?? 280 });
     if (o.solid === 'mesh' || AS_DRAWN.has(asset)) {
-      if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => (o.kinds ? o.kinds.includes(p.kind) : !SOFT.test(p.key))));
+      if (!this.hulls.has(asset)) this.hulls.set(asset, buildHull(parts, (p) => (o.kinds ? o.kinds.includes(p.kind) : !SOFT.test(p.key)) && !(asset in FAR_OF && p.key === 'solid-shade')));
       const hull = this.hulls.get(asset);
       // a sign on two posts and a slide on legs are no wall: the camera looks past it
       // walls marked -cut open up in front of the player by themselves: the camera may stay outside those
@@ -160,16 +162,17 @@ export class Dressing {
         return Math.max(t, b.max.y, 0.3 * (b.max.x - b.min.x), 0.3 * (b.max.z - b.min.z));
       }, 0));
       const shade = 60 * tops.get(q.asset)! * q.m.getMaxScaleOnAxis() + 20;
+      const living = parts.some((p) => p.key === 'bark');                     // a tree in it throws its own shadow, only what is built in it has a stand-in
       for (const part of parts) {
         const dm = this.material(q.asset, part);
         // the second set of uv holds the wind's grip, which only cloth and leaves need
         const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
         // (creepers lie flat on their rock: a shadow of their own would not be seen)
         // some finely made things bring a plain shape that throws the shadow for all of them
-        const plain = part.key.endsWith('-shade'), cast = dm.shadow && !/^creeper/.test(q.asset) && (plain || !parts.some((p) => p.key.endsWith('-shade')));
+        const plain = part.key.endsWith('-shade'), cast = dm.shadow && !/^creeper/.test(q.asset) && (plain || (living && /^(leaf|bark)$/.test(part.key)) || !parts.some((p) => p.key.endsWith('-shade')));
         // finely made pieces bring a plainer model for the distance (tools/blender/squeeze.mjs)
-        const swap = part.lods[2] ? FAR : Infinity;
-        for (const [g, near, far] of [[part.lods[0], undefined, Math.min(q.far + 30, swap)], [part.lods[2], FAR, q.far + 30]] as const) {
+        const turn = FAR_OF[q.asset] ?? FAR, swap = part.lods[2] ? turn : Infinity;
+        for (const [g, near, far] of [[part.lods[0], undefined, Math.min(q.far + 30, swap)], [part.lods[2], turn, q.far + 30]] as const) {
           if (!g) continue;
           const key = `${dm.mat.uuid}|${layoutOf(g, keep)}|${cast}`;
           let to = groups.get(key);

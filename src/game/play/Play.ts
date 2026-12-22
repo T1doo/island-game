@@ -28,6 +28,7 @@ import { Archery } from './Archery';
 import { BambooMaze } from './BambooMaze';
 import type { Mushrooms } from '../../world/Mushrooms';
 import { BounceCaps } from './BounceCaps';
+import { Cups } from './Cups';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
@@ -64,6 +65,8 @@ export interface PlayHost {
   touch: boolean;
   /** the glowing mushrooms of the rainforest, giants among them */
   mushrooms: Mushrooms;
+  /** a line said by an islander who is not to be seen (Voices) */
+  whisper: PlayCtx['whisper'];
 }
 
 /**
@@ -106,7 +109,7 @@ export class Play {
     const ctx: PlayCtx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
-      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store,
+      camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
@@ -156,6 +159,7 @@ export class Play {
       this.toys.push(this.lighthouse, far);
     }
     this.toys.push(this.beach, new Diggings(ctx, host.day));
+    if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
