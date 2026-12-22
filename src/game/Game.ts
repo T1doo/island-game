@@ -99,6 +99,7 @@ import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
+import { Slumber } from './play/Slumber';
 import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
@@ -208,6 +209,7 @@ export class Game {
   /** the three-master, the small sailing boats, their jetty and the race */
   readonly sail: Sail;
   /** the player's own houses */
+  readonly slumber: Slumber;
   readonly build: Build;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
@@ -732,10 +734,13 @@ export class Game {
           else this.play.synth[what === 'breath' ? 'puff' : 'chirp'](x, y, z, k);
         },
       });
+      this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
+      this.slumber.onDawn = () => this.fauna.dawn();
+      this.villas.onBed = () => this.slumber.lie('躺在床上');
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
-        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), synth: this.play.synth, owned: (k) => this.trade.has(k),
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time,
+        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: () => this.slumber.lie('躺在自己的床上'), synth: this.play.synth, owned: (k) => this.trade.has(k),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
@@ -745,7 +750,7 @@ export class Game {
       this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
       this.scene.add(this.build.group);
       this.interact.providers.unshift((pl) => this.build.offer(pl));
-      this.interact.overlays.push((offer, hint) => this.build.overlay(offer, hint));
+      this.interact.overlays.push((offer, hint) => this.slumber.overlay(offer, hint));
       const b = this.build, t = this.touch;
       t.addAction('盖房子', 'KeyK');
       t.addButton({ id: 'place', label: () => (b.isPulling ? '拆掉' : '放置'), code: 'KeyF', show: () => b.active, accent: () => b.ready }, 'b');
@@ -816,11 +821,12 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
-      carrier: () => this.carrier(),
+      told: (what) => this.play.store.get(what), shell: () => this.sea.dive.gift(), carrier: () => this.carrier(),
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
     this.cave.keep.add(this.fauna.group);          // parrot, dog and cat come along underground
+    this.interact.providers.unshift((pl) => this.fauna.gift(pl));
     this.interact.providers.push((pl) => this.fauna.offer(pl));
     void this.fauna.load();
     this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
@@ -1358,7 +1364,7 @@ export class Game {
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
-    this.build.update(dt, this.time);
+    this.slumber.update(dt); this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
