@@ -257,6 +257,27 @@ export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[
   });
   const wring = (k: number): Body => ({ hips: { dy: -0.02 }, spine: [0.2, 0.08, 0], head: [0.32, 0.05, 0.03], L: { at: [0.12, H + 0.1, 0.2], end: [-0.5, -0.4, 0.75], palm: [-0.7, 0, -0.5], grip: 0.85, bend: [1, -0.4, -0.2] }, R: { at: [-0.03, H + 0.1 - 0.015 * k, 0.215], end: [0.55, -0.35 + 0.4 * k, 0.7], palm: [0.6, -0.6 * k, -0.5], grip: 0.85, bend: [-1, -0.4 + 0.5 * k, -0.2] } });
   once('e_dry', [[0, {}], ...Array.from({ length: 9 }, (_, i): [number, Body] => [0.32 + i * 0.1, flick(i % 2 ? 1 : -1, i < 1 ? 0.5 : 1 - i * 0.05)]), [1.7, wring(0)], [2.0, wring(1)], [2.25, wring(0.2)], [2.6, wring(1)], [3.1, {}]], { flow: true });
+  // under the shower: the hair washed with both hands, one arm and then the other, the face turned up into the water
+  const stand = (k: number, sway = 0): Body => ({ hips: { dy: -0.02, x: 0.012 * sway }, l: { x: 0.03, out: 0.12 }, r: { x: -0.03, out: 0.12 }, spine: [-0.02 - 0.1 * k, 0, 0.02 * sway], head: [0.06 - 0.3 * k, 0.05 * sway, 0.04 * sway] });
+  const hair = (u: number): Body => { const b = { ...stand(0.15, 0.4 * u), shrug: 0.12 }; return { ...b, ...both((s) => { const at = onHead(b, [s * (0.125 + 0.012 * u * s), 0.075 + 0.028 * u * s, 0.0 - 0.03 * u * s]); return { at, bend: [1.0 * s, -0.12, 0.45], end: [-0.62 * s, 0.8, -0.22 - 0.2 * u * s], palm: [-0.8 * s, -0.55, 0], grip: 0.32 }; }) }; };
+  /** `q`: whose arm is held out (1 = the left one); `k`: how far up it the other hand has got */
+  const arm = (q: number, k: number): Body => {
+    const held: V3 = [0.17 * q, H + 0.33, 0.27], from: V3 = [0.2 * q, SHOULDER - 0.05, 0.075], at: V3 = [lerp(held[0], from[0], k) - 0.045 * q, lerp(held[1], from[1], k) + 0.055, lerp(held[2], from[2], k) + 0.055];
+    const out: Hand = { at: held, bend: [0.8 * q, -1, -0.1], end: [-0.1 * q, 0.85, 0.6], palm: [-0.3 * q, 0.55, -0.8], grip: 0.12 }, rubs: Hand = { at, bend: [-0.6 * q, -1, 0.25], end: [0.92 * q, 0.12, 0.12], palm: [0.1 * q, -0.75, -0.65], grip: 0.3 };
+    return { ...stand(0, 0.5 * q), head: [0.2, 0.22 * q, 0], ...(q > 0 ? { L: out, R: rubs } : { L: rubs, R: out }) };
+  };
+  const face = (k: number): Body => { const b = stand(0.75); return { ...b, ...both((s) => ({ at: onHead(b, [s * 0.06, -0.09 + 0.12 * k, 0.15 - 0.02 * k]), bend: [0.7 * s, -1, 0.15], end: [-0.12 * s, 0.95, -0.25], palm: [-0.05 * s, 0.1, -1], grip: 0.1 })) }; };
+  const bask = (u: number): Body => ({ ...stand(1, u), armL: rest(1, 0.22), armR: rest(-1, 0.22) });
+  clip('e_shower', [[0, bask(0)], [0.9, hair(0)], ...Array.from({ length: 16 }, (_, i): [number, Body] => [1.15 + i * 0.27, hair(i % 2 ? 1 : -1)]), [5.45, hair(0)],
+    [6.3, arm(1, 0)], [6.85, arm(1, 1)], [7.35, arm(1, 0.1)], [7.9, arm(1, 1)], [8.4, arm(1, 0)], [9.2, arm(-1, 0)], [9.75, arm(-1, 1)], [10.25, arm(-1, 0.1)], [10.8, arm(-1, 1)], [11.3, arm(-1, 0)],
+    [12.1, face(0)], [12.5, face(1)], [12.9, face(0)], [13.3, face(1)], [13.7, face(0.1)], [14.6, bask(1)], [16.0, bask(-1)], [17.2, bask(0)]]);
+  // in the bath: leaning back against the end of the tub, an arm along each rim, the knees just out of the water
+  const soak = (u: number): BodyPose => {
+    const b: BodyPose = { hips: { y: 0.42, pitch: -0.72 }, spine: [0.12 + 0.02 * u, 0, 0], head: [0.36 - 0.02 * u, 0.05 * u, 0.02 * u],
+      legL: { upper: [0.1, 0.66 + 0.02 * u, 0.75], lower: [-0.07, -0.76, 0.65], end: [0.02, 0.5, 0.85] }, legR: { upper: [-0.1, 0.52 - 0.02 * u, 0.85], lower: [0.07, -0.66, 0.75], end: [-0.02, 0.85, 0.55] } };
+    return rig.reach({ ...b, ...sides((s) => ({ upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.12 * s, -0.22, 1], palm: [-0.15 * s, -1, -0.1], grip: 0.2 })) }, { armL: { at: [0.405, 0.785, 0.09], bend: [0.9, 0.1, -0.5] }, armR: { at: [-0.405, 0.785, 0.09], bend: [-0.9, 0.1, -0.5] } });
+  };
+  out.push(rig.clip('e_soak', [{ t: 0, pose: soak(-1) }, { t: 2.6, pose: soak(1) }, { t: 5.2, pose: soak(-1) }], { flow: true, loop: true }));
   // out of breath: hands on the knees
   const puff = (k: number): Body => ({ hips: { dy: -0.15 + 0.01 * k, z: -0.15, pitch: 0.42 }, l: { x: 0.05, z: 0.02, out: 0.25 }, r: { x: -0.05, z: 0.02, out: 0.25 }, shrug: 0.12 * k, spine: [0.42 - 0.1 * k, 0, 0], head: [-0.38 - 0.1 * k, 0, 0], ...both((s) => ({ at: [0.185 * s, 0.6, 0.18], bend: [0.7 * s, 0.1, -0.7], end: [-0.25 * s, -0.75, 0.6], palm: [-0.1 * s, -0.55, -0.8], grip: 0.25 })) });
   once('e_pant', [[0, {}], [0.45, puff(0)], ...Array.from({ length: 10 }, (_, i): [number, Body] => [0.75 + i * 0.32, puff(i % 2 ? 0 : 1)]), [4.0, puff(0)], [4.6, { spine: [-0.08, 0, 0], head: [-0.1, 0, 0] }], [5.1, {}]], { flow: true });

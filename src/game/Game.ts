@@ -94,9 +94,11 @@ import { SELLER, STALL, STALL_LAMP, stallLamps, Trader } from './trade/Trader';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
+import { Baths } from './bath/Baths';
 import { Parlour } from './parlour/Parlour';
 import { stools } from './parlour/rival';
 import { Islanders } from './npc/Islanders';
+import { LATTE } from './npc/latte';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
@@ -213,6 +215,7 @@ export class Game {
   /** the ball, the goalkeeper and the games in the football hall on the beach */
   readonly football: Football;
   /** billiards, table football and darts inside the buildings */
+  readonly baths: Baths;
   readonly parlour: Parlour;
   /** the people of the island */
   readonly npcs: Islanders;
@@ -701,6 +704,7 @@ export class Game {
         newYear: NEW_YEAR.on,
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
+      this.dining.foam.host = { store: this.play.store, sitter: () => this.fauna.pals.nearest(this.player.pos), proud: () => this.npcs.callOver(LATTE.who, LATTE.line, 16) };
       this.scene.add(this.npcs.group);
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.pool.onEntry = (how) => this.npcs.judge(how);
@@ -810,6 +814,13 @@ export class Game {
         player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, rivals: this.npcs.boards, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
         first: () => this.first.on, fov: () => this.fov, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
       });
+      this.baths = new Baths({
+        player: pl, villas: this.villas, world: this.world, audio: this.audio, camera: this.camera, first: () => this.first.on, camYaw: () => this.rig.yaw, notify: (text) => this.hud.notify(text),
+        view: (yaw, pitch) => { this.faceTo = yaw; this.facePitch = pitch; },
+      });
+      this.scene.add(this.baths.group);
+      this.interact.providers.unshift((who) => this.baths.offer(who));
+      this.interact.overlays.unshift((offer, hint) => this.baths.overlay(offer, hint));
       this.interact.providers.unshift(() => this.parlour.offer());
       this.interact.overlays.unshift((offer, hint) => this.parlour.overlay(offer, hint));
       this.touch.addButton({ id: 'cuetip', label: () => this.parlour.tip, code: 'KeyR', show: () => !!this.parlour.tip });
@@ -1363,6 +1374,7 @@ export class Game {
     if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
+    this.baths.update(dt, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
     this.sail.after(dt, this.time, hands, this.camera, this.viewHeight);

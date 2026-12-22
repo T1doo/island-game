@@ -20,6 +20,7 @@ from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 import core  # noqa: E402
+import bath_items  # noqa: E402,F401
 import decor  # noqa: E402,F401
 import dining  # noqa: E402,F401
 import furniture  # noqa: E402,F401
