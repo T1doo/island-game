@@ -2,6 +2,7 @@
 <!-- Looks at the animals' movements without starting the game (dev server running):
      /tools/fauna/preview.html?cols=6&cells=<kind>,v=1,w=0,eat=1,t=2,n=6,dt=.1,yaw=1.2,el=.15,zoom=1,far=1;...
      v, w: speed and turning; any mood of Mood by name; t: seconds before the first picture; n, dt: pictures in a row.
+     &clear: no ground and no sky, for portraits (public/icons/items/{parrot,dog,cat}.webp).
      Also measures how far a foot slides while it is on the ground (window.__log). -->
 <script type="module">
 import * as THREE from 'three';
@@ -9,21 +10,21 @@ import { Kind } from '/src/fauna/Kind.ts';
 import { makeMover, DOUBLE_SIDED } from '/src/fauna/species.ts';
 const q = new URLSearchParams(location.search), cols = +(q.get('cols') || 6), log = [];
 const cells = q.get('cells').split(';').map((s) => { const [id, ...r] = s.split(','); return { id, ...Object.fromEntries(r.map((x) => { const [k, v] = x.split('='); return [k, +v]; })) }; });
-const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setPixelRatio(devicePixelRatio); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.setScissorTest(true); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 const total = cells.reduce((a, c) => a + (c.n || 1), 0), rows = Math.ceil(total / cols), cw = W / cols, ch = H / rows;
-const MOODS = ['sit', 'lie', 'sleep', 'eat', 'alert', 'happy', 'pet', 'oneLeg', 'fly', 'spread', 'glide', 'preen'];
+const MOODS = ['sit', 'lie', 'sleep', 'eat', 'alert', 'happy', 'pet', 'oneLeg', 'fly', 'swim', 'spread', 'glide', 'preen'];
 let at = 0;
 const kinds = {};
 for (const c of cells) {
   const k = kinds[c.id] ??= new Kind(c.id, 4, { double: DOUBLE_SIDED.has(c.id) }); await k.load();
-  const s = new THREE.Scene(); s.background = new THREE.Color(0xa9cbe0); s.add(new THREE.HemisphereLight(0xb8d9ff, 0x9aa070, 2.0));
+  const s = new THREE.Scene(); s.background = q.has('clear') ? null : new THREE.Color(0xa9cbe0); s.add(new THREE.HemisphereLight(0xb8d9ff, 0x9aa070, 2.0));
   const sun = new THREE.DirectionalLight(0xfffaf0, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); s.add(sun, sun.target); s.add(k.near, k.far);
   const m = makeMover(k.name, k.skel, k.mouth, c.seed ?? .3), pos = m.pose.place, size = Math.max(...[0, 1, 2].map((i) => { let a = 1e9, b = -1e9; const p = k.near.geometry.getAttribute('position'); if (i === 0 && c.id.startsWith('macaw') && !c.fly && !c.spread) return 0; for (let j = 0; j < p.count; j++) { const v = p.getComponent(j, i); a = Math.min(a, v); b = Math.max(b, v); } return b - a; }));
-  const flying = c.id.startsWith('macaw'); if (!flying) { const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9db07a })); g.receiveShadow = true; s.add(g); const grid = new THREE.GridHelper(200 * size / 5, 200, 0x55663f, 0x7f9360); grid.position.y = .0005; s.add(grid); }
+  const flying = c.id.startsWith('macaw'); if (!flying && !q.has('clear')) { const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9db07a })); g.receiveShadow = true; s.add(g); const grid = new THREE.GridHelper(200 * size / 5, 200, 0x55663f, 0x7f9360); grid.position.y = .0005; s.add(grid); }
   let yaw = 0; m.v = c.v ?? 0; m.w = c.w ?? 0; if (c.effort) m.effort = c.effort; if (c.climb) m.climb = c.climb; if (c.bank) m.bank = c.bank; if (c.call) m.call = c.call;
   const feet = k.skel.names.map((n, i) => /^(f4|h4|foot)_/.test(n) ? i : -1).filter((i) => i >= 0), was = feet.map(() => null); let slid = 0, seen = 0, ymin = 9;
-  const run = (dt) => { yaw += m.w * dt; pos.x += Math.sin(yaw) * m.v * dt; pos.z += Math.cos(yaw) * m.v * dt; m.pose.turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw); for (const n of MOODS) m.want[n] = c[n] ?? 0; if (c.lx !== undefined) m.look = new THREE.Vector3(c.lx, c.ly ?? 1, c.lz ?? 1).applyQuaternion(m.pose.turn).add(pos); m.update(dt);
+  const run = (dt) => { yaw += m.w * dt; pos.x += Math.sin(yaw) * m.v * dt; pos.z += Math.cos(yaw) * m.v * dt; m.pose.turn.setFromEuler(new THREE.Euler(c.tip ?? 0, yaw, 0, 'YXZ')); m.slope.pitch = c.tip ?? 0; for (const n of MOODS) m.want[n] = c[n] ?? 0; if (c.lx !== undefined) m.look = new THREE.Vector3(c.lx, c.ly ?? 1, c.lz ?? 1).applyQuaternion(m.pose.turn).add(pos); m.update(dt);
     feet.forEach((f, i) => { const w = m.pose.toWorld(m.pose.wp[f].clone()), low = w.y < k.skel.rest[f * 3 + 1] * 1.05 + .001; ymin = Math.min(ymin, w.y - k.skel.rest[f * 3 + 1]); if (low && was[i]) { slid += Math.hypot(w.x - was[i].x, w.z - was[i].z); seen += dt; } was[i] = low ? w : null; }); };
   for (let i = 0; i < (c.t ?? 2) * 60; i++) run(1 / 60);
   for (let n = 0; n < (c.n || 1); n++) {
