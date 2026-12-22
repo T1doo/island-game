@@ -107,6 +107,7 @@ import { Play } from './play/Play';
 import { Models } from './play/kit';
 import { Surf } from './surf/Surf';
 import { Train } from './rail/Train';
+import { Cable } from './cable/Cable';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
@@ -123,7 +124,9 @@ import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Heliport } from '../world/Heliport';
 import { applyRailway } from '../world/rail/ground';
+import { applyCable, cableFloors } from '../world/cable/ground';
 import { Railway } from '../world/rail/Railway';
+import { Cableway } from '../world/cable/Cableway';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -231,10 +234,14 @@ export class Game {
   readonly surf: Surf;
   /** the little steam train that runs over the tea hill */
   readonly train: Train;
+  /** the two cabins of the cable car */
+  readonly cable: Cable;
   /** the three-master, the small sailing boats, their jetty and the race */
   readonly sail: Sail;
   /** the little steam train from the hamlet to the surf beach */
   readonly railway: Railway;
+  /** stations, towers and ropes of the cable car from the palms by the sea up to the shelf below the watchtower */
+  readonly cableway: Cableway;
   /** the player's own houses */
   readonly slumber: Slumber;
   readonly towels: Towels;
@@ -330,6 +337,7 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
+    applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
@@ -371,6 +379,7 @@ export class Game {
     const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
+    this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -413,13 +422,14 @@ export class Game {
     harbor.build(this.dressing);
     heliport.build(this.dressing);
     this.railway.build(assets, this.dressing);
+    this.cableway.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants)]);
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -568,7 +578,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.train.clip(o, d, this.sail.clip(o, d, this.build.clipCamera(o, d, this.isles.house.clip(o, d, this.villas.clipCamera(o, d, max))))));
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.cable.clip(o, d, this.train.clip(o, d, this.sail.clip(o, d, this.build.clipCamera(o, d, this.isles.house.clip(o, d, this.villas.clipCamera(o, d, max)))))));
     this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
     this.first = new FirstPerson(this.player, this.rig, this.camera, {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
@@ -778,6 +788,9 @@ export class Game {
       });
       { const n = this.npcs.byId('qinjie'); if (n) n.carried = this.train.driver; this.train.driver.act = (clip) => { if (n && n.cue?.clip !== clip) n.cue = clip ? { clip } : null; }; }
       this.scene.add(this.train.group);
+      this.cable = new Cable({ world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, notify: (t) => this.hud.notify(t) });
+      this.scene.add(this.cable.group);
+      this.interact.providers.unshift((pl) => this.cable.offer(pl));
       this.interact.providers.unshift((pl) => this.train.offer(pl));
       this.interact.overlays.push((offer, hint) => this.train.overlay(offer, hint));
       this.touch.addButton({ id: 'whistle', label: '汽笛', code: 'KeyQ', mode: 'hold', show: () => this.train.inCab });
@@ -933,7 +946,7 @@ export class Game {
     // rain, lightning, rainbow, shooting stars
     this.rain = new Rain(mobile);
     this.skyLights = new SkyLights(this.world);
-    this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group, this.train.group]);
+    this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group, this.train.group, this.cable.group]);
     this.glory = new Glory(this.world);
     this.scene.add(this.rain.group, this.skyLights.group, this.glory.mesh);
     this.weather.onNight.push((what) => {
@@ -958,7 +971,7 @@ export class Game {
 
     // an error in one of these must not stop the others
     guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
-    for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, train: this.train, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
+    for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, train: this.train, cable: this.cable, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
     guard('player.touch', this.player.touch);
   }
 
@@ -1238,6 +1251,7 @@ export class Game {
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
+    if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
     return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : bamboo ? { kind: 'raft', object: bamboo } : null;
@@ -1389,6 +1403,7 @@ export class Game {
     this.rig.boom = 1;
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
     this.train.before(dt, hands);
+    this.cable.before(dt);
     this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
@@ -1427,6 +1442,7 @@ export class Game {
     this.surf.update(dt, this.time, hands);
     this.sail.after(dt, this.time, hands, this.camera, this.viewHeight);
     this.train.after(dt, this.camera.position, this.rig.yaw, this.viewHeight, this.camera.fov);
+    this.cable.after(dt, this.camera.position);
     this.trade.after(dt, this.time, input, this.camera.position);
     this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);

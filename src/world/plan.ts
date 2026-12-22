@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', railway: '茶山铁路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线',
 };
 
 /** Landmarks and places worth a visit. */
@@ -60,6 +60,8 @@ export const POIS: Poi[] = [
   { id: 'stationHamlet', name: '渔村站', kind: 'building', x: 240, z: 260.4, built: true, blurb: '小火车的起点：买票盖章、敲发车铃，给机车加水添煤，坐到茶山和长浪滩去' },
   { id: 'stationTea', name: '茶山站', kind: 'building', x: 393.6, z: 185, built: true, blurb: '半山腰的绿色小站，火车在这里喘口气，下车就能去看茶园' },
   { id: 'stationSurf', name: '长浪滩站', kind: 'building', x: 489.6, z: 80, built: true, blurb: '铁路的尽头正对大海：茅草顶的小站，下车就是冲浪沙滩' },
+  { id: 'cableLow', name: '听涛站', kind: 'building', x: 402, z: -104.5, built: true, blurb: '缆车的海边站，藏在长浪滩北边的椰林里：推动手柄，不到一分钟就上山' },
+  { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },

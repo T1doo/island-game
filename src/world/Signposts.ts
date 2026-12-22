@@ -43,8 +43,10 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, { to: 'stationSurf', name: '小火车站' }, 'hotSpring', 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'teaTurn', at: [390, 45], arms: ['teaHouse', { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'teaGate', at: [379, 132], arms: [{ text: '茶山梯田', sub: '采茶', towards: [386, 142], tint: GREEN }, { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse'] },
-  { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', 'hotel', { to: 'fork', name: '三岔口' }] },
+  { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', { to: 'cableLow', name: '缆车站' }, 'hotel', { to: 'fork', name: '三岔口' }] },
   { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, { to: 'surf', name: '长浪滩' }] },
+  { id: 'cableTurn', at: [441, -110], arms: [{ to: 'cableLow', name: '缆车 · 听涛站' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
+  { id: 'cableHill', at: [138.6, -183.6], arms: [{ to: 'cableTop', name: '缆车 · 揽云站' }, 'watchtower', { to: 'summit', name: '望海峰' }, { to: 'fork', name: '三岔口' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
 ];
 

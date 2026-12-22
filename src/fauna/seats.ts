@@ -13,6 +13,8 @@ export const SEATS = {
   train: { dog: [0, 0.72, 1.0, 0], cat: [0.72, 1.17, 0.75, 1.2] },
   /** on the tank of the tender, while the player is in the cab */
   tender: { dog: [0.02, 1.4, -0.82, 0], cat: [0.52, 1.54, -0.8, 0.3] },
+  /** a cabin of the cable car: the dog on the floor beside the door, the cat on a cushion */
+  cable: { dog: [0.62, 0, -0.72, 1.2], cat: [0.56, 0.475, 1.26, Math.PI] },
   /** the two cane chairs at the front */
   raft: { dog: [0.31, 0.47, 0.44, 0], cat: [-0.31, 0.47, 0.44, 0] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },
