@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Player } from '../../player/Player';
+import type { Contact } from '../../player/Touch';
 import { GIANT } from '../../world/West';
 import type { Offer } from '../Interact';
 import { mulberry, type PlayCtx, type Toy } from './kit';
@@ -16,7 +17,7 @@ const WORDS = [
 
 interface Slot { x: number; y: number; z: number; nx: number; nz: number; turn: number; long: number; tint: THREE.Color; on: number }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), H = new THREE.Vector3();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
 
 /** The cord between the banyan's pillars where people tie red ribbons and leave a wish. Ribbons tied by the player stay. */
 export class Wishes implements Toy {
@@ -68,8 +69,18 @@ export class Wishes implements Toy {
     const by = (s: Slot) => Math.hypot(s.x - p.x, s.z - p.z) + (s.on ? 50 : 0);
     const s = this.slots.reduce((a, b) => (by(b) < by(a) ? b : a)), yaw = Math.atan2(-s.nx, -s.nz);
     const off = 0.3 * pl.character.height / 1.7;
-    this.walk.start({ x: s.x + s.nx * off, z: s.z + s.nz * off, yaw }, () => { pl.startPose('idle', { yaw, lock: true }); this.tying = 0; this.at = s; s.on = 0; });
+    this.walk.start({ x: s.x + s.nx * off, z: s.z + s.nz * off, yaw }, () => { pl.startPose('idle', { yaw, lock: true }); this.tying = 0; this.at = s; s.on = 0; this.tie(s); });
     this.ctx.face(yaw);
+  }
+
+  /** Both hands go to the cord, pass round each other over the knot, and draw it tight. */
+  private tie(s: Slot): void {
+    const hand = (side: number) => (t: number, c: Contact) => {
+      const turn = Math.sin(Math.min(1, Math.max(0, (t - 0.7) / 1.1)) * Math.PI * 2) * 0.03, pull = 0.045 + 0.09 * THREE.MathUtils.smoothstep(t, 1.8, 2.1);
+      c.at.set(s.x + s.nz * side * pull + s.nx * 0.03, s.y - 0.03 + turn * side, s.z - s.nx * side * pull + s.nz * 0.03);
+      c.into.set(-s.nx - s.nz * side * 0.8, 0.1, -s.nz + s.nx * side * 0.8).normalize(); c.fingers.set(-s.nx * 0.4, 1, -s.nz * 0.4); c.curl = 0.62;
+    };
+    this.ctx.player.touch.start({ seconds: 2.5, L: hand(1), R: hand(-1), eyes: new THREE.Vector3(s.x, s.y - 0.06, s.z) });
   }
 
   update(dt: number, time: number): void {
@@ -81,13 +92,6 @@ export class Wishes implements Toy {
     if (this.tying < 0 || !s) return;
     if (pl.state !== 'pose') { s.on = 1; this.done(); return; }
     const was = this.tying, t = this.tying += dt;
-    const up = THREE.MathUtils.smoothstep(t, 0, 0.6) * (1 - THREE.MathUtils.smoothstep(t, 2.3, 2.8));
-    // both hands go to the cord, pass round each other over the knot, and draw it tight
-    const turn = Math.sin(Math.min(1, Math.max(0, (t - 0.7) / 1.1)) * Math.PI * 2) * 0.03, pull = 0.045 + 0.09 * THREE.MathUtils.smoothstep(t, 1.8, 2.1);
-    for (const side of [1, -1] as const) {
-      H.set(s.x + s.nz * side * pull + s.nx * 0.03, s.y - 0.03 + turn * side, s.z - s.nx * side * pull + s.nz * 0.03);
-      pl.character.reach(side > 0 ? 'L' : 'R', H, { weight: up });
-    }
     const on = THREE.MathUtils.smoothstep(t, 0.45, 0.8);
     s.on = on;
     if (was < 0.7 && t >= 0.7) this.ctx.audio.playAt('rustle', s.x, s.y, s.z, 0.35, 2, 14);

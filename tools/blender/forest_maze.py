@@ -64,7 +64,9 @@ def wall(emit, name, seed):
                     a[0], b[0] = b[0], a[0]
                 for s in (-1, 1):
                     cylinder(solid, a * (1, 1, s), b * (1, 1, s), 0.011, 0.011, 4, shade(ROPE, 0.95 - 0.1 * q), cap=False)
-    emit(name, 'solid-cut', 0, solid); emit(name, 'leaf', 0, leaf)
+    shade_ = MB()                                # never seen: throws the shadow of the whole wall for a dozen triangles
+    box(shade_, v3(0, 1.1, 0), (CELL / 2, 1.42, 0.03), (1, 1, 1), ch=0)
+    emit(name, 'solid-cut', 0, solid); emit(name, 'leaf', 0, leaf); emit(name, 'solid-shade', 0, shade_)
 
 
 def maze_post(emit):
@@ -74,6 +76,9 @@ def maze_post(emit):
     for y in (0.5, 1.95):
         tie(solid, v3(0, y, 0), UP, 0.096, 0.15)
     emit('mazePost', 'solid-cut', 0, solid, **HARD)
+    thin = MB()
+    cylinder(thin, v3(0, -0.2, 0), v3(0, 2.78, 0), 0.08, 0.08, 5, (1, 1, 1))
+    emit('mazePost', 'solid-shade', 0, thin)
 
 
 def gate(emit):

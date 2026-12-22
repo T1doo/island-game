@@ -76,6 +76,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
   const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut'), surface: tex.plaster_n };
   const mat = makePropMaterial(o) as THREE.MeshStandardMaterial;
   if (kind === 'paint') mat.roughness = 0.78;
+  if (key.endsWith('-shade')) mat.colorWrite = mat.depthWrite = false;      // a plain shape that throws the shadow of a finely made thing
   return { mat, depth: makeDepthMaterial(o), shadow: true, tinted: kind === 'paint' };
 }
 

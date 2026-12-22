@@ -67,14 +67,25 @@ export class BambooMaze implements Toy {
     const pl = this.ctx.player;
     if (pl.state !== 'ground') return;
     this.local(P.set(0.16, 0, 0.82));
-    this.walk.start({ x: P.x, z: P.z, yaw: GONG.yaw + Math.PI }, () => { pl.startPose('idle', { yaw: GONG.yaw + Math.PI, lock: true }); this.hit = 0; });
+    this.walk.start({ x: P.x, z: P.z, yaw: GONG.yaw + Math.PI }, () => { pl.startPose('idle', { yaw: GONG.yaw + Math.PI, lock: true }); this.hit = 0;
+      pl.touch.start({
+        seconds: 2.3, bow: 0.12, eyes: this.local(new THREE.Vector3(0, 1.28, 0)),
+        R: (t, c) => { this.follow(t); c.fist = true; c.curl = 1; c.at.copy(this.mallet.position); c.into.copy(D); c.fingers.set(-0.3, 0, -1).applyAxisAngle(Y, GONG.yaw); },
+      });
+    });
     this.ctx.face(GONG.yaw + Math.PI);
   }
 
   private greet(k: number): void {
     const pl = this.ctx.player, e = PANDAS[k];
     if (pl.state !== 'ground') return;
-    this.walk.start({ x: e.x + Math.sin(e.yaw) * 0.42, z: e.z + Math.cos(e.yaw) * 0.42, yaw: e.yaw + Math.PI }, () => { pl.startPose('idle', { yaw: e.yaw + Math.PI, lock: true }); this.pat = 0; this.panda = k; });
+    this.walk.start({ x: e.x + Math.sin(e.yaw) * 0.42, z: e.z + Math.cos(e.yaw) * 0.42, yaw: e.yaw + Math.PI }, () => { pl.startPose('idle', { yaw: e.yaw + Math.PI, lock: true }); this.pat = 0; this.panda = k;
+      const s = Math.sin(e.yaw), c = Math.cos(e.yaw);
+      pl.touch.start({
+        seconds: 2.1,
+        R: (t, h) => { const rub = Math.sin(t * 6.5) * 0.07; h.at.set(e.x - s * 0.4 + c * rub, this.y + 1.125 - rub * rub * 2, e.z - c * 0.4 - s * rub); h.into.set(0, -1, 0); h.fingers.set(-s, 0, -c); h.curl = 0.12; },
+      });
+    });
     this.ctx.face(e.yaw + Math.PI);
   }
 
@@ -121,15 +132,17 @@ export class BambooMaze implements Toy {
 
   private creak(): void { for (const g of MAZE_GATES) this.ctx.synth.creak(g.x, this.y + 1.2, g.z, 0.7, 0.9); }
 
-  private striking(dt: number): void {
-    const pl = this.ctx.player, p = pl.pos, was = this.hit, t = this.hit += dt;
+  /** The mallet at `t` seconds into the stroke; D is left pointing to its head. */
+  private follow(t: number): void {
     let k = 1;
     while (k < WAY.length - 1 && WAY[k][0] < t) k++;
     const [t0, p0, d0] = WAY[k - 1], [t1, p1, d1] = WAY[k], f = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1), s = t1 === STRIKE ? f * f : f * f * (3 - 2 * f);
     this.place(K.lerpVectors(p0, p1, s), D.lerpVectors(d0, d1, s).normalize());
+  }
+
+  private striking(dt: number): void {
+    const pl = this.ctx.player, p = pl.pos, was = this.hit, t = this.hit += dt;
     if (pl.state !== 'pose') { this.hit = -1; this.place(WAY[0][1], WAY[0][2]); return; }
-    const w = THREE.MathUtils.smoothstep(t, 0, 0.45) * (1 - THREE.MathUtils.smoothstep(t, 2.1, END));
-    pl.character.reach('R', P, { stick: D, knuckles: K.set(-0.3, 0, -1).applyAxisAngle(Y, GONG.yaw), weight: w });
     if (was < STRIKE && t >= STRIKE) {
       this.speed -= 0.85;
       this.ctx.synth.gong(GONG.x, this.y + 1.3, GONG.z);
@@ -152,11 +165,7 @@ export class BambooMaze implements Toy {
   private patting(dt: number): void {
     const pl = this.ctx.player, e = PANDAS[this.panda], was = this.pat, t = this.pat += dt;
     if (pl.state !== 'pose') { this.pat = -1; return; }
-    const w = THREE.MathUtils.smoothstep(t, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, 1.9, 2.4)), rub = Math.sin(t * 6.5) * 0.07;
-    const c = Math.cos(e.yaw), s = Math.sin(e.yaw), back = -0.45 + 0.05;
-    P.set(e.x + s * back + c * rub, this.y + 1.125 - rub * rub * 2, e.z + c * back - s * rub);
-    pl.character.reach('R', P, { palm: true, weight: w });
-    if (was < 0.6 && t >= 0.6) this.ctx.audio.playAt('step_rock', P.x, P.y, P.z, 0.15, 2, 10);
+    if (was < 0.6 && t >= 0.6) this.ctx.audio.playAt('step_rock', e.x, this.y + 1.1, e.z, 0.15, 2, 10);
     if (was < 1.5 && t >= 1.5) {
       const store = this.ctx.store, had = store.get('maze.pandas'), now = had | (1 << this.panda), n = [0, 1, 2].filter((k) => now & (1 << k)).length;
       if (now === had) this.ctx.notify('石熊猫抱着竹子，好像在笑');

@@ -159,7 +159,7 @@ export class Dressing {
         const dm = this.material(asset, part);
         const im = new THREE.InstancedMesh(part.lods[0], dm.mat, list.length);
         list.forEach((q, i) => { im.setMatrixAt(i, q.m); im.setColorAt(i, dm.tinted ? q.tint : WHITE); });
-        im.castShadow = dm.shadow; im.receiveShadow = true;
+        im.castShadow = dm.shadow && (part.key.endsWith('-shade') || !parts.some((p) => p.key.endsWith('-shade'))); im.receiveShadow = true;
         if (dm.depth) im.customDepthMaterial = dm.depth;
         im.computeBoundingSphere(); im.computeBoundingBox();
         box.union(im.boundingBox!);
