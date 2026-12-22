@@ -88,6 +88,8 @@ export class Character {
   /** Let the body do this by itself the next time it stands still (Moods). */
   urge(clip: string): void { this.wants = clip; }
   private wants = '';
+  /** In the middle of a stretch, a yawn or the like? */
+  get stirring(): boolean { return !!this.animator?.stirring; }
   /** First person: the head is not drawn (its shadow is). */
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
