@@ -54,6 +54,16 @@ export class Underground {
   floorAt(x: number, z: number): number { return this.ground(x, z, this.refY); }
   groundAt(x: number, z: number, feetY: number): number { return this.ground(x, z, feetY); }
 
+  /**
+   * How level the floor is (1 = flat, 0 = sheer). Of the slopes to either side the gentler counts, so the edge of a
+   * gallery or of the stone bridge is still firm ground to stand on, not a cliff to slide off.
+   */
+  steepAt(x: number, z: number): number {
+    const e = 0.7, c = this.floorAt(x, z);
+    const gx = Math.min(Math.abs(this.floorAt(x + e, z) - c), Math.abs(this.floorAt(x - e, z) - c)), gz = Math.min(Math.abs(this.floorAt(x, z + e) - c), Math.abs(this.floorAt(x, z - e) - c));
+    return e / Math.hypot(gx, e, gz);
+  }
+
   /** Rock at shoulder or shin height (but not the open air outside a mouth). */
   private wallAt(x: number, z: number, feetY: number, climbing: boolean): boolean {
     const f = this.field;
@@ -93,6 +103,14 @@ export class Underground {
       if (lx * lx + lz * lz < 1) return w.level;
     }
     return -Infinity;
+  }
+
+  /** Level of the water over a floor at a point, or -Infinity (wherever the player is). */
+  levelAt(x: number, z: number, floor: number): number {
+    const was = this.refY; this.refY = floor;
+    const l = this.waterAt(x, z);
+    this.refY = was;
+    return l;
   }
 
   /** True where a camera would be inside (or right against) the rock. */

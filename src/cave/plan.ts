@@ -27,6 +27,8 @@ export interface LadderDef { id: string; top: [number, number, number]; dir: [nu
 /** Standing water. `hidden`: the water is drawn by something else (the pool outside), the cave only needs to know it is there. */
 export interface CaveWater { id: string; x: number; z: number; level: number; rx: number; rz: number; yaw: number; hidden?: boolean }
 /** Something that gives light and is placed by hand (torches along the passages are placed by the bake). */
+/** A signpost where passages meet: each board names what lies along a passage, `way` = +1 on from here, -1 back. */
+export interface CaveSign { x: number; z: number; y: number; boards: { text: string; path: string; way: 1 | -1 }[] }
 export interface Glow { kind: 'crystal' | 'worms' | 'sky' | 'torch'; x: number; y: number; z: number; r: number; hue?: number }
 
 export interface CavePlan {
@@ -34,6 +36,12 @@ export interface CavePlan {
   paths: CavePath[]; mouths: Mouth[]; places: CavePlace[]; ladders: LadderDef[]; waters: CaveWater[]; glows: Glow[];
   /** stretches of path left without torches, as [path id, from metre, to metre] */
   dark: [string, number, number][];
+  signs: CaveSign[];
+  /** rooms where giant crystals stand, and stretches of path where mushrooms glow */
+  /** the fall out of the roof into 镜湖 */
+  fall: { x: number; z: number; level: number };
+  crystalRooms: { x: number; z: number; y: number; r: number; beams: number; clusters: number }[];
+  fungi: { path: string; from: number; to: number; every: number; hue: number }[];
 }
 
 const R0 = 2.5, H0 = 4.3;
@@ -90,9 +98,9 @@ export function buildCavePlan(): CavePlan {
   path('rift', '一线天', 2, [P(31, -270, 80.2, 3.6, 24), P(30.5, -260, 81, 4.3, 29), P(30, -248, 81.8, 4.4, 32), P(29.6, -238, 82.6, 4.2, 35), P(29.5, -230, 83, 3.6, 30)]);
   path('eastPassage', '东长廊', 2, [P(33, -262, 81.4, 3, 6), P(46, -268, 80), P(60, -276, 79), P(76, -272, 78), P(92, -262, 77.5), P(108, -266, 77), P(122, -272, 76.5),
     P(138, -266, 76), P(154, -256, 74), P(170, -252, 71), P(186, -256, 68), P(200, -258, 66.8), P(212, -256, 66.4, 2.4, 4), P(218.5, -250, 66.2, 2.3, 3.8), P(220.5, -243, 66.1, 2.2, 3.6), P(221, -236, 66.7, 2.1, 3.4)]);
-  room(122, -272, 76.5, 8, 7, 8, 0.4);                         // 晶洞
+  room(122, -272, 76.5, 10.5, 9, 10.5, 0.4);                         // 晶洞
   path('nook', '晶洞深处', 2, [P(122, -272, 76.5), P(119, -284, 75.5, 2.1, 3.4), P(114, -294, 75, 2.2, 3.6)]);
-  room(114, -294, 75, 5, 5, 5.5);
+  room(114, -294, 75, 6, 5.6, 6.5);
 
   // ---------------------------------------------------------------- level 1: the lake and what runs into it
   const LAKE = P(-4, -200, 38.6);
@@ -176,8 +184,8 @@ export function buildCavePlan(): CavePlan {
   ];
   const glows: Glow[] = [
     // crystals: 晶洞 and its nook, a few by the lake and along the dark river
-    { kind: 'crystal', x: 127, y: 77, z: -275, r: 1.1, hue: 0.52 }, { kind: 'crystal', x: 117.5, y: 77, z: -268, r: 0.9, hue: 0.78 }, { kind: 'crystal', x: 124, y: 77, z: -266.5, r: 0.8, hue: 0.5 },
-    { kind: 'crystal', x: 119, y: 77, z: -277.5, r: 1, hue: 0.6 }, { kind: 'crystal', x: 112, y: 75.4, z: -297.5, r: 1.3, hue: 0.8 }, { kind: 'crystal', x: 117, y: 75.4, z: -295.5, r: 0.9, hue: 0.52 },
+    { kind: 'crystal', x: 127, y: 77, z: -275, r: 1.1, hue: 0.52 }, { kind: 'crystal', x: 117.5, y: 77, z: -268, r: 0.9, hue: 0.73 }, { kind: 'crystal', x: 124, y: 77, z: -266.5, r: 0.8, hue: 0.5 },
+    { kind: 'crystal', x: 119, y: 77, z: -277.5, r: 1, hue: 0.6 }, { kind: 'crystal', x: 112, y: 75.4, z: -297.5, r: 1.3, hue: 0.72 }, { kind: 'crystal', x: 117, y: 75.4, z: -295.5, r: 0.9, hue: 0.52 },
     { kind: 'crystal', x: 110.5, y: 75.4, z: -292, r: 0.8, hue: 0.62 },
     { kind: 'crystal', x: -17, y: 39, z: -203, r: 1, hue: 0.5 }, { kind: 'crystal', x: 12, y: 39, z: -189, r: 1.2, hue: 0.54 }, { kind: 'crystal', x: 4, y: 39, z: -210, r: 0.9, hue: 0.46 },
     { kind: 'crystal', x: -8, y: 39, z: -189.5, r: 0.7, hue: 0.58 },
@@ -185,11 +193,26 @@ export function buildCavePlan(): CavePlan {
     { kind: 'crystal', x: 16, y: 43.6, z: -112, r: 0.6, hue: 0.5 }, { kind: 'crystal', x: 4, y: 41.8, z: -147, r: 0.6, hue: 0.55 },
     // glow-worms on the ceilings
     { kind: 'worms', x: -2, y: 49, z: -199, r: 13 }, { kind: 'worms', x: -15, y: 9.5, z: -354, r: 7 }, { kind: 'worms', x: -17, y: 43.6, z: -241, r: 5 },
-    { kind: 'worms', x: -70, y: 68.6, z: -166, r: 5 }, { kind: 'worms', x: 30, y: 108, z: -256, r: 6 },
+    { kind: 'worms', x: -70, y: 68.6, z: -166, r: 5 }, { kind: 'worms', x: 30, y: 108, z: -256, r: 6 }, { kind: 'worms', x: 30, y: 110, z: -242, r: 7 },
     // daylight down the shaft
     { kind: 'sky', x: 68, y: 176, z: -219, r: 2.3 },
   ];
+  // torches the passages do not get by themselves: up the walls of 一线天, by the ladder and the stone bridge
+  for (const [x, z, y] of [[30, -264, 90], [30, -257, 101], [29.7, -240, 101], [30, -251, 91.5], [29.5, -233, 92], [30.5, -262, 104]]) glows.push({ kind: 'torch', x, y, z, r: 1 });
+  const signs: CaveSign[] = [
+    { x: -34, z: -232, y: 72.8, boards: [{ text: '大洞口', path: 'main', way: -1 }, { text: '一线天 · 晶洞', path: 'eastGallery', way: 1 }, { text: '盘龙道 · 镜湖', path: 'dragon', way: 1 }] },
+    { x: -48, z: -206, y: 69, boards: [{ text: '听松洞口', path: 'pavilion', way: -1 }, { text: '回声大厅', path: 'dragon', way: -1 }, { text: '镜湖', path: 'dragon', way: 1 }] },
+    { x: -21.5, z: -195.3, y: 39.4, boards: [{ text: '回声大厅', path: 'dragon', way: -1 }, { text: '水帘洞 · 暗河', path: 'dragon', way: 1 }] },
+    { x: 31, z: -262, y: 81, boards: [{ text: '回声大厅', path: 'eastGallery', way: -1 }, { text: '晶洞 · 东坡', path: 'eastPassage', way: 1 }, { text: '千回梯 · 北岸', path: 'thousand', way: 1 }] },
+    { x: 122, z: -272, y: 76.5, boards: [{ text: '一线天', path: 'eastPassage', way: -1 }, { text: '东坡洞口', path: 'eastPassage', way: 1 }, { text: '晶洞深处', path: 'nook', way: 1 }] },
+    { x: 80, z: -210, y: 132, boards: [{ text: '溪谷洞口', path: 'gully', way: -1 }, { text: '天光厅 · 峰顶', path: 'cloud', way: 1 }, { text: '飞石桥', path: 'high', way: 1 }] },
+    { x: -22, z: -293.5, y: 41.1, boards: [{ text: '镜湖', path: 'river', way: -1 }, { text: '潮音洞 · 北岸', path: 'thousand', way: 1 }, { text: '一线天', path: 'thousand', way: -1 }] },
+  ];
   // the lake level is lit by crystals and glow-worms alone
   const dark: [string, number, number][] = [['river', 0, 1e4], ['fall', 55, 1e4], ['nook', 0, 1e4]];
-  return { tubes, rooms, solids, paths, mouths, places, ladders, waters, glows, dark };
+  return { tubes, rooms, solids, paths, mouths, places, ladders, waters, glows, dark, signs,
+    fall: { x: 1, z: -202.5, level: 39.02 },
+    crystalRooms: [{ x: 122, z: -272, y: 76.5, r: 12, beams: 17, clusters: 34 }, { x: 114, z: -294, y: 75, r: 7.5, beams: 7, clusters: 16 }],
+    fungi: [{ path: 'river', from: 12, to: 96, every: 4.5, hue: 0.46 }, { path: 'fall', from: 58, to: 134, every: 6, hue: 0.56 }, { path: 'pavilion', from: 58, to: 84, every: 3.5, hue: 0.42 }, { path: 'thousand', from: 70, to: 230, every: 17, hue: 0.72 }],
+  };
 }

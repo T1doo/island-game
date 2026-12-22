@@ -32,8 +32,9 @@ def out(emit, name, **parts):
 
 
 # ------------------------------------------------------------------ huts
-def cabana(emit):
-    """Striped changing hut. White boards are `solid`, every other board, the door and the roof take the tint."""
+def cabana(emit, door=True):
+    """Striped changing hut. White boards are `solid`, every other board, the door and the roof take the tint.
+    door=False leaves the doorway open (scenery_play.py hangs a door that swings in it)."""
     solid, paint, planks = MB(), MB(), MB()
     w, d, fl, wall, rise = 1.9, 1.9, 0.28, 2.05, 0.8
     hx, hz = w / 2, d / 2
@@ -55,10 +56,11 @@ def cabana(emit):
             box(tgt, v3(x, fl + wall / 2, hz - 0.03), (bw / 2 - 0.004, wall / 2, 0.03), PAINT_WHITE)
         for sx in (-1, 1):
             box(tgt, v3(sx * (hx - 0.03), fl + wall / 2, -hz + bw * (i + 0.5)), (0.03, wall / 2, bw / 2 - 0.004), shade(PAINT_WHITE, 0.93))
-    box(paint, v3(0, fl + (wall - 0.22) / 2, hz - 0.055), (2 * bw - 0.015, (wall - 0.22) / 2, 0.02), shade(PAINT_WHITE, 0.8))
-    for dy in (0.45, 1.25):
-        box(paint, v3(0, fl + dy, hz - 0.03), (2 * bw - 0.06, 0.3, 0.012), shade(PAINT_WHITE, 0.9))
-    sphere(solid, v3(0.27, fl + 0.95, hz - 0.0), 0.035, hexc('#d8b24a'), 6)
+    if door:
+        box(paint, v3(0, fl + (wall - 0.22) / 2, hz - 0.055), (2 * bw - 0.015, (wall - 0.22) / 2, 0.02), shade(PAINT_WHITE, 0.8))
+        for dy in (0.45, 1.25):
+            box(paint, v3(0, fl + dy, hz - 0.03), (2 * bw - 0.06, 0.3, 0.012), shade(PAINT_WHITE, 0.9))
+        sphere(solid, v3(0.27, fl + 0.95, hz - 0.0), 0.035, hexc('#d8b24a'), 6)
     for sz in (-1, 1):       # gable ends with a round vent
         z = sz * (hz - 0.03)
         n = v3(0, 0, sz)
@@ -80,7 +82,8 @@ def cabana(emit):
     cylinder(solid, v3(0.62, fl + 1.72, hz + 0.02), v3(0.62, fl + 1.72, hz + 0.16), 0.012, 0.012, 4, IRON)
     lathe(solid, [(0.035, fl + 1.5), (0.055, fl + 1.56), (0.055, fl + 1.66), (0.02, fl + 1.72)], 6, hexc('#ffe9a8'), at=(0.62, 0, hz + 0.16), cols=[IRON, hexc('#ffe9a8'), hexc('#ffe9a8'), IRON], cap=True)
     # number plate and a coat hook rail on the side
-    box(solid, v3(0, fl + wall - 0.33, hz + 0.0), (0.1, 0.075, 0.022), hexc('#2d4a5e'))
+    if door:
+        box(solid, v3(0, fl + wall - 0.33, hz + 0.0), (0.1, 0.075, 0.022), hexc('#2d4a5e'))
     box(solid, v3(hx + 0.0, fl + 1.35, 0.2), (0.022, 0.03, 0.4), PAINT_WHITE)
     for k in range(3):
         cylinder(solid, v3(hx + 0.02, fl + 1.35, -0.05 + k * 0.25), v3(hx + 0.09, fl + 1.38, -0.05 + k * 0.25), 0.01, 0.01, 4, IRON)

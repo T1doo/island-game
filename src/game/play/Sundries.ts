@@ -1,0 +1,76 @@
+import type { Player } from '../../player/Player';
+import type { Offer } from '../Interact';
+import type { PlayCtx, PointSpot, Toy } from './kit';
+
+export interface StallSpot { x: number; z: number; yaw: number; kind: 'fruit' | 'drinks' | 'fish' | 'grill' }
+
+const WISHES = ['愿望已经沉到井底：今天会有好天气', '硬币闪了一下：也许下一竿就是大鱼', '井水轻轻响了一声：山顶的风景在等你', '愿望收到了：去敲一下半山亭的钟吧', '扑通一声：今晚的烟花会很好看', '井里传来回声：有些宝箱藏在水边'];
+const GRILL = ['刚烤好的鱼，外焦里嫩', '撒了海盐的烤鱼，真香', '烤鱼还烫嘴，慢点吃'];
+const NEWS = [
+  '告示：林间空地新到一只热气球，登上吊篮就能看遍全岛',
+  '告示：老栈桥、泻湖和海上浮台边都立了鱼竿，随手就能钓',
+  '告示：月牙湾和栈桥边的小木船可以划出海，靠岸随意',
+  '告示：半山亭旁新挂了一口铜钟，路过请撞一下',
+  '告示：更衣小屋的门可以打开，里面有镜子能换装',
+  '告示：天黑以后，沙滩上的烟花箱欢迎自取',
+  '告示：路边的石堆可以接着往上叠，看谁叠得高',
+];
+
+/**
+ * Small things to do in the villages: take fruit or a drink at a stall, grilled fish from the grill, make a wish
+ * at the well, read the notice board.
+ */
+export class Sundries implements Toy {
+  private restock = new Map<StallSpot, number>();
+  private wishes = 0;
+  private news = 0;
+  private grills = 0;
+  /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
+  onDrink: () => boolean = () => false;
+  /** set by the game: fruit handed over */
+  onFruit: (what: 'coconut' | 'banana', n: number) => void = () => {};
+  /** set by the fishing: one line about the catch so far */
+  catchLine: () => string = () => '';
+
+  constructor(private ctx: PlayCtx, private stalls: StallSpot[], private wells: PointSpot[], private boards: PointSpot[]) {}
+
+  offer(player: Player, time: number): Offer | null {
+    const p = player.pos;
+    for (const s of this.stalls) {
+      // in front of the counter
+      const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), dx = p.x - s.x, dz = p.z - s.z;
+      const front = dx * fx + dz * fz, side = dx * fz - dz * fx;
+      if (front < 0.6 || front > 2.4 || Math.abs(side) > 1.5) continue;
+      const face = () => { player.yaw = s.yaw + Math.PI; };
+      if (s.kind === 'drinks') return { text: '来一杯椰子汁', act: () => { face(); this.onDrink(); } };
+      if (s.kind === 'fish') return { text: '看看今天的渔获', act: () => { face(); player.gesture('talk', 1.2); this.ctx.notify(this.catchLine() || '摊主说：栈桥尽头的鱼最大，浮漂一沉就提竿'); } };
+      const wait = (this.restock.get(s) ?? 0) - time;
+      if (wait > 0) return { text: s.kind === 'grill' ? '烤鱼还没熟' : '水果刚被拿完', act: () => this.ctx.notify(s.kind === 'grill' ? '再等一会儿，鱼还在烤' : '摊主正在补货，过一会儿再来') };
+      if (s.kind === 'grill') return { text: '尝一串烤鱼', act: () => { face(); player.gesture('eat', 2.4); this.restock.set(s, time + 25); this.ctx.audio.play('pop', { volume: 0.5 }); this.ctx.notify(GRILL[this.grills++ % GRILL.length]); } };
+      const coconut = Math.floor(time / 7) % 2 === 0;
+      return {
+        text: coconut ? '拿一个椰子' : '拿一串香蕉', act: () => {
+          face(); player.gesture('take', 0.9); this.restock.set(s, time + 18);
+          if (coconut) { this.onFruit('coconut', 1); this.ctx.notify('椰子 +1 · 按 1 敲开喝'); } else { this.onFruit('banana', 3); this.ctx.notify('香蕉 +3 · 按 2 吃掉'); }
+        },
+      };
+    }
+    for (const w of this.wells) {
+      if (Math.hypot(w.x - p.x, w.z - p.z) > 2.0) continue;
+      return {
+        text: '往井里投一枚硬币', act: () => {
+          player.startPose('throw', { yaw: Math.atan2(w.x - p.x, w.z - p.z), duration: 1.1 });
+          const y = this.ctx.world.terrainAt(w.x, w.z);
+          setTimeout(() => { this.ctx.audio.playAt('splash_small', w.x, y, w.z, 0.5, 4, 30); this.ctx.synth.ding(w.x, y + 0.5, w.z, 1.5, 0.7); this.ctx.notify(WISHES[this.wishes++ % WISHES.length]); }, 650);
+        },
+      };
+    }
+    for (const b of this.boards) {
+      if (Math.hypot(b.x - p.x, b.z - p.z) > 2.0) continue;
+      return { text: '看告示', act: () => { player.yaw = Math.atan2(b.x - p.x, b.z - p.z); this.ctx.notify(NEWS[this.news++ % NEWS.length]); } };
+    }
+    return null;
+  }
+
+  update(): void { /* nothing moves here */ }
+}

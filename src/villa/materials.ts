@@ -172,6 +172,9 @@ export class MaterialLibrary {
           #endif`)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );\n\tmapN.xy *= normalScale;'))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= uLampOn;')
+        // no point lights on the building: its lamps are in the baked light, and the one moving point light near a
+        // villa is the fill that lets those lamps reach the player (see Villas.fill)
+        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'))
         .replace('#include <lights_fragment_end>', `${LIGHT}\n#include <lights_fragment_end>`)
         .replace('#include <opaque_fragment>', /* glsl */ `#include <opaque_fragment>
           #ifdef VILLA_GLASS

@@ -3,12 +3,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import type { Dressing } from '../world/Dressing';
-import type { Route } from '../world/Route';
+import type { Ladder, Route } from '../world/Route';
 import type { Terrain } from '../world/Terrain';
 import type { World } from '../world/World';
 import type { CaveData } from './data';
 import { CaveField } from './field';
 import { buildCavePlan, type CavePlan } from './plan';
+import * as fx from './fx';
+import * as props from './props';
 import { Underground } from './Underground';
 
 const DRAW = 118;               // metres: rock further than this from the camera is lost in the dark and not drawn
@@ -121,6 +123,62 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Wooden and iron things in the cave: ladders, torch holders, signposts. Lit by the light found at each corner when they were built. */
+const PROP_VERT = /* glsl */ `
+#ifdef LETTERS
+varying vec2 vUv;
+#else
+attribute vec4 aStuff;
+varying vec4 vStuff;
+#endif
+attribute vec3 aLit;
+varying vec3 vW;
+varying vec3 vN;
+varying vec3 vLight;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz; vN = normal; vLight = aLit;
+  #ifdef LETTERS
+    vUv = uv;
+  #else
+    vStuff = aStuff;
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const PROP_FRAG = /* glsl */ `
+${GLSL_COMMON}
+${LIT}
+#ifdef LETTERS
+uniform sampler2D tText;
+varying vec2 vUv;
+#else
+varying vec4 vStuff;
+#endif
+varying vec3 vW;
+varying vec3 vN;
+varying vec3 vLight;
+void main() {
+  vec3 n = normalize(vN);
+  #ifdef LETTERS
+    float ink = texture2D(tText, vUv).a;
+    if (ink < 0.35) discard;
+    vec3 alb = vec3(0.82, 0.74, 0.56);
+  #else
+    // grain along the length of the piece is not known here: streaks from two slow noises read as weathered wood
+    float a = texture2D(uNoiseTex, vec2(vW.y * 0.21 + vW.x * 0.6, vW.z * 2.3 + vW.x * 1.9)).r;
+    float b = texture2D(uNoiseTex, vec2((vW.x + vW.z) * 3.1, vW.y * 0.9)).g;
+    vec3 alb = vStuff.rgb * mix(1.0, 0.45 + 0.75 * a + 0.45 * b, vStuff.a);
+  #endif
+  vec3 light = mix(vec3(dot(vLight, vec3(0.3, 0.5, 0.2))), vLight, uTune.y) * uTune.x + 0.012;
+  light += lampLight(vW, n, 1.0);
+  vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
+  float spec = pow(max(dot(n, normalize(V + Ld)), 0.0), 24.0) * clamp(1.0 - distance(uLampPos, vW) / 8.0, 0.0, 1.0);
+  vec3 col = alb * light + uLampColor * spec * 0.03;
+  gl_FragColor = vec4(caveFog(col, vW, 0.0), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
 function hsl(h: number, s: number, l: number): THREE.Color { return new THREE.Color().setHSL(h, s, l); }
 
 /**
@@ -160,6 +218,7 @@ export class Cave {
     const data = this.data = assets.cave;
     this.plan = buildCavePlan();
     this.field = new CaveField(this.plan.tubes, this.plan.rooms, this.plan.solids);
+    this.addBodies();
     this.under = new Underground(this.field, (x, z) => world.surfaceTerrainAt(x, z), this.plan.waters);
     world.under = this.under;
 
@@ -203,23 +262,6 @@ export class Cave {
       this.chunks.push({ mesh, centre, radius: 14 });
     }
 
-    this.buildSpikes(uniforms);
-    this.buildTorches();
-    this.buildCrystals();
-    this.buildWorms();
-    this.buildWater(assets);
-    this.buildBeam();
-
-    // the light the player is given inside: a firefly that keeps them company
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g2 = c.getContext('2d')!, gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,236,170,0.85)'); gr.addColorStop(0.5, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,170,60,0)');
-    g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    this.firefly = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.6, 2.2, 1.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    this.firefly.scale.setScalar(0.001);
-    this.group.add(this.firefly);
-
     // the cave's own lights, by 16 m cell, for lighting the player
     const L = data.lights;
     for (let i = 0; i < L.length; i += 8) {
@@ -230,59 +272,109 @@ export class Cave {
         list.push(i);
       }
     }
+
+    this.buildSpikes(uniforms);
+    this.buildTorches();
+    this.buildSigns();
+    this.buildCrystals();
+    this.buildWorms();
+    this.buildWater(assets);
+    this.buildBeam();
+    this.buildAir();
+
+    // the light the player is given inside: a firefly that keeps them company
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g2 = c.getContext('2d')!, gr = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,236,170,0.85)'); gr.addColorStop(0.5, 'rgba(255,190,90,0.22)'); gr.addColorStop(1, 'rgba(255,170,60,0)');
+    g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.firefly = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(2.6, 2.2, 1.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.firefly.scale.setScalar(0.001);
+    this.group.add(this.firefly);
   }
 
   // ---------------------------------------------------------------- pieces
+  /** What stands in the cave besides the rock is solid too: giant crystals, the larger clusters, stalagmites. */
+  private addBodies(): void {
+    const { beams: B, crystals: C, spikes: S } = this.data;
+    for (let i = 0; i < B.length; i += 9) {
+      const len = B[i + 6] - B[i + 7] * 0.6;
+      this.field.addSolid({ kind: 'rod', x: B[i], y: B[i + 1], z: B[i + 2], r: B[i + 7] * 0.96, h: 0, to: [B[i] + B[i + 3] * len, B[i + 1] + B[i + 4] * len, B[i + 2] + B[i + 5] * len] });
+    }
+    for (let i = 0; i < C.length; i += 8) {
+      const s = C[i + 3];
+      if (s < 0.4) continue;
+      this.field.addSolid({ kind: 'rod', x: C[i], y: C[i + 1], z: C[i + 2], r: s * 0.34, h: 0, to: [C[i] + C[i + 5] * s * 0.95, C[i + 1] + C[i + 6] * s * 0.95, C[i + 2] + C[i + 7] * s * 0.95] });
+    }
+    for (let i = 0; i < S.length; i += 9) if (S[i + 3] > 0.4) this.field.addSolid({ kind: 'cone', x: S[i], y: S[i + 1], z: S[i + 2], r: S[i + 4] * 1.1, h: S[i + 3] });
+  }
+
+  /** Props built in place, with the cave's light at each corner worked out once. */
+  private addProp(g: THREE.BufferGeometry, text?: THREE.Texture): void {
+    const pos = g.attributes.position, nor = g.attributes.normal, lit = new Float32Array(pos.count * 3), c = this.tmpC;
+    for (let i = 0; i < pos.count; i++) {
+      const nx = nor.getX(i), ny = nor.getY(i), nz = nor.getZ(i);
+      this.lightAt(pos.getX(i) + nx * 0.05, pos.getY(i) + ny * 0.05, pos.getZ(i) + nz * 0.05);
+      const ndl = 0.3 + 0.7 * Math.max(0, nx * this.keyDir.x + ny * this.keyDir.y + nz * this.keyDir.z);
+      c.copy(this.amb).sub(this.key).multiplyScalar(0.45);
+      lit[i * 3] = c.r + this.key.r * ndl; lit[i * 3 + 1] = c.g + this.key.g * ndl; lit[i * 3 + 2] = c.b + this.key.b * ndl;
+    }
+    g.setAttribute('aLit', new THREE.BufferAttribute(lit, 3));
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { ...allUniforms(), ...this.lampUniforms, ...(text ? { tText: { value: text } } : {}) }, vertexShader: PROP_VERT, fragmentShader: PROP_FRAG,
+      defines: text ? { LETTERS: '' } : {}, polygonOffset: !!text, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    }));
+    this.group.add(mesh);
+  }
+
+  /** Stalactites and stalagmites, in 32 m blocks so that only those near the camera are drawn. */
   private buildSpikes(uniforms: () => Record<string, THREE.IUniform>): void {
     const S = this.data.spikes, n = S.length / 9;
     if (!n) return;
-    const geo = new THREE.ConeGeometry(1, 1, 7, 3, true);
-    geo.translate(0, 0.5, 0);
-    // a little crooked, so they do not read as cones
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + 0.16 * Math.sin(a * 3 + y * 5) * (1 - y); p.setX(i, p.getX(i) * k + 0.1 * Math.sin(y * 4.2) * y); p.setZ(i, p.getZ(i) * k); }
-    geo.computeVertexNormals();
+    const shapes = [props.dripstone(0.4), props.dripstone(2.1), props.dripstone(4.4)];
     const mat = new THREE.ShaderMaterial({ uniforms: uniforms(), vertexShader: ROCK_VERT, fragmentShader: ROCK_FRAG, defines: { SPIKE: '', MOUTH: '' } });
-    const mesh = new THREE.InstancedMesh(geo, mat, n);
-    const light = new Float32Array(n * 4), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const cells = new Map<string, number[]>();
     for (let i = 0; i < n; i++) {
-      const o = i * 9, len = S[o + 3], r = S[o + 4];
-      e.set(len < 0 ? Math.PI : 0, i * 2.4, (Math.sin(i * 12.9898) * 0.5) * 0.12);
-      q.setFromEuler(e);
-      m.compose(v.set(S[o], S[o + 1], S[o + 2]), q, sc.set(r, Math.abs(len), r));
-      mesh.setMatrixAt(i, m);
-      light.set([S[o + 5], S[o + 6], S[o + 7], S[o + 8]], i * 4);
+      const o = i * 9, k = `${Math.floor(S[o] / 32)},${Math.floor(S[o + 1] / 32)},${Math.floor(S[o + 2] / 32)},${i % 3}`;
+      const list = cells.get(k);
+      if (list) list.push(i); else cells.set(k, [i]);
     }
-    geo.setAttribute('aSpike', new THREE.InstancedBufferAttribute(light, 4));
-    mesh.frustumCulled = false;
-    this.group.add(mesh);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const [k, list] of cells) {
+      const shape = shapes[+k.split(',')[3]], geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', shape.attributes.position); geo.setAttribute('normal', shape.attributes.normal); geo.setIndex(shape.index);
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length), light = new Float32Array(list.length * 4);
+      list.forEach((i, at) => {
+        const o = i * 9, len = S[o + 3], r = S[o + 4];
+        e.set(len < 0 ? Math.PI : 0, i * 2.4, Math.sin(i * 12.9898) * 0.06);
+        m.compose(v.set(S[o], S[o + 1], S[o + 2]), q.setFromEuler(e), sc.set(r, Math.abs(len), r));
+        mesh.setMatrixAt(at, m);
+        light.set([S[o + 5], S[o + 6], S[o + 7], S[o + 8]], at * 4);
+      });
+      geo.setAttribute('aSpike', new THREE.InstancedBufferAttribute(light, 4));
+      mesh.computeBoundingSphere();
+      this.group.add(mesh);
+      this.chunks.push({ mesh, centre: mesh.boundingSphere!.center.clone(), radius: mesh.boundingSphere!.radius - 48 });       // (gone sooner than the rock)
+    }
   }
 
   private buildTorches(): void {
     const T = this.data.torches, n = T.length / 5;
     if (!n) return;
-    // bracket: a stick leaning out from the wall with a cup of pitch on its end
-    const stick = new THREE.CylinderGeometry(0.028, 0.036, 0.62, 6); stick.translate(0, 0.31, 0);
-    const cup = new THREE.CylinderGeometry(0.075, 0.04, 0.13, 7); cup.translate(0, 0.64, 0);
-    const band = new THREE.CylinderGeometry(0.05, 0.05, 0.04, 7); band.translate(0, 0.5, 0);
-    const col = (g: THREE.BufferGeometry, r: number, gg: number, b: number) => { const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = r; a[i + 1] = gg; a[i + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const geo = mergeGeometries([col(stick, 0.2, 0.11, 0.05), col(cup, 0.09, 0.075, 0.065), col(band, 0.06, 0.055, 0.05)])!;
-    geo.rotateX(0.62);                                             // leaning along +z
-    const brackets = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    const model = props.torch(), holders: THREE.BufferGeometry[] = [];
     // flame and glow: two upright cards per torch
     const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, 0.5, 0);
     const fg = new THREE.InstancedBufferGeometry();
     fg.index = quad.index; fg.setAttribute('position', quad.attributes.position); fg.setAttribute('uv', quad.attributes.uv);
+    const tips: number[] = [];
     const base = new Float32Array(n * 2 * 3), info = new Float32Array(n * 2 * 4);
     for (let i = 0; i < n; i++) {
       const o = i * 5, nx = T[o + 3], nz = T[o + 4];
-      q.setFromAxisAngle(up, Math.atan2(nx, nz));
-      m.compose(v.set(T[o], T[o + 1], T[o + 2]), q, one);
-      brackets.setMatrixAt(i, m);
+      holders.push(model.clone().rotateY(Math.atan2(nx, nz)).translate(T[o] - nx * 0.05, T[o + 1], T[o + 2] - nz * 0.05));
       const fx = T[o] + nx * 0.4, fy = T[o + 1] + 0.56, fz = T[o + 2] + nz * 0.4, seed = (i * 0.618) % 1;
       base.set([fx, fy, fz, fx, fy + 0.12, fz], i * 6);
-      info.set([seed, 0.3, 0.62, 0, seed, 1.9, 1.9, 1], i * 8);
+      info.set([seed, 0.36, 0.66, 0, seed, 1.7, 1.7, 1], i * 8);
+      tips.push(fx, fy, fz);
     }
     fg.setAttribute('aBase', new THREE.InstancedBufferAttribute(base, 3));
     fg.setAttribute('aInfo', new THREE.InstancedBufferAttribute(info, 4));
@@ -311,93 +403,196 @@ export class Cave {
             float a = pow(max(1.0 - r, 0.0), 2.6) * (0.2 + 0.035 * sin(t * 6.0) + 0.02 * sin(t * 13.7));
             gl_FragColor = vec4(vec3(1.0, 0.52, 0.16) * 1.5, a);
           } else {
-            float n1 = texture2D(uNoiseTex, vec2(vUv.x * 0.3 + vSeed, vUv.y * 0.28 - t * 0.42)).r;
-            float n2 = texture2D(uNoiseTex, vec2(vUv.x * 0.7 + vSeed * 3.0, vUv.y * 0.6 - t * 0.8)).g;
-            float x = (vUv.x - 0.5) * 2.0 + (n1 - 0.5) * 0.9 * vUv.y;
-            float wd = mix(0.8, 0.05, pow(vUv.y, 0.75)) * (0.7 + 0.6 * n2);
-            float body = smoothstep(wd, wd * 0.3, abs(x)) * smoothstep(0.0, 0.1, vUv.y) * smoothstep(1.0, 0.5, vUv.y + (n1 - 0.5) * 0.6);
-            vec3 col = mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.7, 0.22), body);
-            col = mix(col, vec3(1.0, 0.93, 0.7), smoothstep(0.55, 1.0, body) * (1.0 - vUv.y));
-            gl_FragColor = vec4(col * 3.2, body);
+            // three tongues that lick upwards at their own pace, joined at the root
+            float y = vUv.y, heat = 0.0;
+            for (int k = 0; k < 3; k++) {
+              float fk = float(k), s = vSeed * 7.0 + fk * 0.37;
+              float sway = (texture2D(uNoiseTex, vec2(s, y * 0.22 - t * (0.3 + 0.07 * fk))).r - 0.5) * 1.5 * y;
+              float tall = 0.62 + 0.55 * texture2D(uNoiseTex, vec2(s + 0.5, t * 0.21)).g - 0.14 * fk;
+              float q = clamp(y / tall, 0.0, 1.0), x = (vUv.x - 0.5) * 2.0 + sway + (fk - 1.0) * 0.26 * smoothstep(0.0, 0.35, y);
+              float wd = 0.5 * sqrt(q + 0.03) * (1.0 - q) * 1.9 + 0.02;
+              heat = max(heat, smoothstep(wd, wd * 0.15, abs(x)) * (1.0 - q * q));
+            }
+            heat *= smoothstep(0.0, 0.07, y);
+            float core = smoothstep(0.45, 1.0, heat) * (1.0 - 0.75 * y);
+            vec3 col = mix(vec3(0.95, 0.13, 0.015), vec3(1.0, 0.42, 0.07), smoothstep(0.1, 0.55, heat));
+            col = mix(col, vec3(1.0, 0.8, 0.42), core) * (1.0 + 1.3 * core);
+            col += vec3(0.05, 0.12, 0.5) * smoothstep(0.16, 0.0, y) * heat;
+            gl_FragColor = vec4(col, smoothstep(0.02, 0.4, heat));
           }
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     }));
-    brackets.frustumCulled = false; flames.frustumCulled = false;
+    flames.frustumCulled = false;
     flames.renderOrder = 4;
-    this.group.add(brackets, flames);
+    this.group.add(flames, fx.embers(tips));
+    this.addProp(mergeGeometries(holders)!);
   }
 
+  /** Crystals large and small: dark and deep at the root, gathering light towards the tip, with veils and flaws inside. */
   private buildCrystals(): void {
-    const C = this.data.crystals, n = C.length / 5;
-    if (!n) return;
-    // a cluster of shards, each a six-sided spike
-    const shards: THREE.BufferGeometry[] = [];
-    let s = 7;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (let k = 0; k < 9; k++) {
-      const h = k === 0 ? 1.5 : 0.5 + rnd() * 0.9, g = new THREE.CylinderGeometry(0.02, 0.1 + rnd() * 0.07, h, 6, 1);
-      g.translate(0, h / 2, 0);
-      const tilt = k === 0 ? 0.1 : 0.25 + rnd() * 0.7, yaw = rnd() * 6.283;
-      g.rotateZ(tilt); g.rotateY(yaw);
-      g.translate(Math.cos(yaw) * 0.12 * (k ? 1 : 0), 0, -Math.sin(yaw) * 0.12 * (k ? 1 : 0));
-      shards.push(g.toNonIndexed());
-    }
-    const geo = mergeGeometries(shards)!;
-    geo.computeVertexNormals();
-    const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({
-      uniforms: { uTime: G.uTime, uCamPos: G.uCamPos },
+    const { crystals: C, beams: B, fungi: F } = this.data;
+    const crystal = new THREE.ShaderMaterial({
+      uniforms: { ...allUniforms(), ...this.lampUniforms },
       vertexShader: /* glsl */ `
-        varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH;
+        attribute float aH; attribute float aE;
+        varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH; varying float vE; varying vec3 vP;
         void main() {
-          vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; vH = position.y;
+          mat3 m = mat3(instanceMatrix);
+          vec4 w = instanceMatrix * vec4(position, 1.0);
+          vW = w.xyz; vN = normalize(m * (normal / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])))); vC = instanceColor; vH = aH; vE = aE;
+          vP = vec3(position.x * length(m[0]), position.y * length(m[1]), position.z * length(m[2]));
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime; uniform vec3 uCamPos;
-        varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH;
+        ${GLSL_COMMON}
+        ${LIT}
+        varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH; varying float vE; varying vec3 vP;
         void main() {
-          float f = 1.0 - abs(dot(normalize(vN), normalize(uCamPos - vW)));
-          float pulse = 0.85 + 0.15 * sin(uTime * 1.1 + vW.x * 1.7 + vW.z * 1.3);
-          vec3 col = vC * (0.55 + 1.9 * f * f + 0.9 * smoothstep(0.2, 1.3, vH)) * pulse + vec3(1.0) * pow(f, 6.0) * 0.5;
-          gl_FragColor = vec4(col, 1.0);
+          vec3 n = normalize(vN), v = normalize(uCamPos - vW);
+          float ndv = abs(dot(n, v)), rim = pow(1.0 - ndv, 3.0);
+          // look a little way into the stone: the same veils slide against each other as the eye moves
+          vec3 r = refract(-v, n, 0.65);
+          vec3 a = vP * 0.8 + r * 0.3, b = vP * 1.4 + r * 0.8;
+          float veil = texture2D(uNoiseTex, vec2(a.x * 0.42 + a.z * 0.31, a.y * 0.07)).r;
+          float deep = texture2D(uNoiseTex, vec2(b.z * 0.36 - b.x * 0.2 + 0.4, b.y * 0.045)).g;
+          float flaw = texture2D(uNoiseTex, vec2(b.y * 0.1 + b.x * 0.4, b.z * 0.45 + b.y * 0.06)).r;
+          float cracks = smoothstep(0.018, 0.0, abs(flaw - 0.52)) * smoothstep(0.45, 0.6, deep);
+          float pulse = 0.88 + 0.12 * sin(uTime * 0.7 + vW.x * 0.9 + vW.z * 0.7 - vH * 3.0);
+          // dark where it leaves the rock, clear and bright towards the point; every facet turns a different way to the light
+          float grow = smoothstep(0.0, 0.95, vH), facet = 0.5 + 0.5 * dot(n, normalize(vec3(0.35, 0.75, -0.5)));
+          float glow = (0.02 + 0.16 * grow + 0.8 * grow * smoothstep(0.42, 0.72, veil) * (0.4 + deep) + 0.4 * pow(vH, 4.0)) * mix(0.14, 1.5, facet * facet) * pulse;
+          vec3 tint = mix(vC, vC.gbr * 0.25 + vC * 0.9, 0.35 * deep), pale = mix(vC, vec3(1.0), 0.3);
+          vec3 col = tint * glow + pale * (cracks * 0.3 * grow + smoothstep(0.93, 1.0, abs(vE)) * (0.02 + 0.32 * grow) + rim * (0.06 + 0.4 * grow));
+          // the lamp shines on the faces and a little way into them
+          vec3 L = normalize(uLampPos - vW);
+          float reach = clamp(1.0 - distance(uLampPos, vW) / 11.0, 0.0, 1.0);
+          float glint = pow(max(dot(reflect(-L, n), v), 0.0), 40.0);
+          col += uLampColor * reach * (glint * 0.4 + 0.012 * (0.3 + veil) + 0.05 * max(dot(n, L), 0.0) * vC);
+          gl_FragColor = vec4(caveFog(col, vW, 0.0), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
-    }), n);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    for (let i = 0; i < n; i++) {
+    });
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), turn = new THREE.Quaternion(), v = new THREE.Vector3(), d = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, set: (i: number) => THREE.Color) => {
+      if (!n) return;
+      const mesh = new THREE.InstancedMesh(geo, mat, n);
+      for (let i = 0; i < n; i++) { const c = set(i); mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); }
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    };
+    const pose = (dx: number, dy: number, dz: number, spin: number) => q.setFromUnitVectors(up, d.set(dx, dy, dz).normalize()).multiply(turn.setFromAxisAngle(up, spin));
+    add(props.crystals(), crystal, C.length / 8, (i) => {
+      const o = i * 8;
+      m.compose(v.set(C[o], C[o + 1], C[o + 2]), pose(C[o + 5], C[o + 6], C[o + 7], i * 1.9), sc.setScalar(C[o + 3]));
+      return hsl(C[o + 4], 0.88, 0.5).multiplyScalar(1.15);
+    });
+    add(props.giantCrystal(), crystal, B.length / 9, (i) => {
+      const o = i * 9;
+      m.compose(v.set(B[o], B[o + 1], B[o + 2]), pose(B[o + 3], B[o + 4], B[o + 5], i * 2.3), sc.set(B[o + 7], B[o + 6], B[o + 7]));
+      return hsl(B[o + 8], 0.88, 0.47);
+    });
+    add(props.mushroom(), new THREE.ShaderMaterial({
+      uniforms: { ...allUniforms(), ...this.lampUniforms },
+      vertexShader: /* glsl */ `
+        attribute float aH; varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH;
+        void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(instanceMatrix) * normal); vC = instanceColor; vH = aH; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: /* glsl */ `
+        ${GLSL_COMMON}
+        ${LIT}
+        varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vH;
+        void main() {
+          vec3 n = normalize(vN), v = normalize(uCamPos - vW);
+          float gills = exp(-pow((vH - 0.52) * 7.0, 2.0)), top = smoothstep(0.7, 1.0, vH);
+          float breathe = 0.8 + 0.2 * sin(uTime * 0.8 + vW.x * 1.3 + vW.z * 1.7);
+          float spots = smoothstep(0.6, 0.72, texture2D(uNoiseTex, vW.xz * 1.9 + vW.y).r) * top;
+          vec3 skin = mix(vec3(0.55, 0.6, 0.56), vC * 0.45, top);
+          vec3 col = vC * breathe * (1.3 * gills + 0.12 * top + 0.08 + 0.8 * spots) + vC * pow(1.0 - abs(dot(n, v)), 2.0) * 0.5;
+          col += skin * lampLight(vW, n, 1.0) * 0.4;
+          gl_FragColor = vec4(caveFog(col, vW, 0.0), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }), F.length / 5, (i) => {
       const o = i * 5;
-      q.setFromEuler(e.set(0, i * 1.9, 0));
-      m.compose(v.set(C[o], C[o + 1], C[o + 2]), q, sc.setScalar(C[o + 3]));
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, hsl(C[o + 4], 0.8, 0.5).multiplyScalar(1.5));
-    }
-    mesh.frustumCulled = false;
-    this.group.add(mesh);
+      m.compose(v.set(F[o], F[o + 1], F[o + 2]), pose(Math.sin(i * 3.1) * 0.2, 1, Math.cos(i * 4.7) * 0.2, i * 1.7), sc.set(F[o + 3] * (0.85 + 0.35 * ((i * 0.618) % 1)), F[o + 3], F[o + 3] * (0.85 + 0.35 * ((i * 0.618) % 1))));
+      return hsl(F[o + 4], 0.85, 0.5);
+    });
   }
 
-  private wormMat: THREE.ShaderMaterial | null = null;
+  /** The fall into the lake, water dripping from the roof, dust in the lamplight. */
+  private buildAir(): void {
+    const f = this.field, lake = this.plan.waters.find((w) => w.id === 'lake')!;
+    // out of a hole in the roof, straight down into the middle of the lake: seen from every way in, and one can wade through it
+    const { x, z } = this.plan.fall, top = new THREE.Vector3(x, f.ceilAbove(x, lake.level + 2, z) + 0.5, z);
+    this.fallAt.set(x, lake.level + 0.5, z);
+    this.group.add(fx.cascade(top, lake.level, 1.5, this.lampUniforms));
+    const S = this.data.spikes, drops: number[] = [], wet = ['drip', 'lake', 'tide', 'river'].map((id) => this.plan.places.find((p) => p.id === id)).filter((p) => !!p);
+    for (let i = 0; i < S.length && drops.length < 4 * 150; i += 9) {
+      if (S[i + 3] > -0.6 || !wet.some((p) => Math.hypot(p.x - S[i], p.z - S[i + 2]) < p.r && Math.abs(S[i + 1] - p.y) < 14)) continue;
+      const y = S[i + 1] + S[i + 3], floor = f.floorBelow(S[i], y - 0.15, S[i + 2], 30);
+      if (!Number.isNaN(floor) && y - floor > 1) drops.push(S[i], y, S[i + 2], Math.max(floor, this.under.levelAt(S[i], S[i + 2], floor)));
+    }
+    if (drops.length) this.group.add(fx.drips(drops));
+    this.dust = fx.motes(this.lampUniforms);
+    this.group.add(this.dust);
+  }
+  /** Where the waterfall in 镜湖 lands (for its sound). */
+  readonly fallAt = new THREE.Vector3();
+  private dust: THREE.Points | null = null;
+
   private buildWorms(): void {
-    const W = this.data.worms, n = W.length / 3;
+    this.wormPoints(this.data.worms);
+    // and again upside down in still water, the way the lake would show them
+    for (const w of this.plan.waters) {
+      if (w.hidden) continue;
+      const W: number[] = [], c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+      for (let i = 0; i < this.data.worms.length; i += 3) {
+        const dx = this.data.worms[i] - w.x, dz = this.data.worms[i + 2] - w.z, y = this.data.worms[i + 1];
+        if (y > w.level && y < w.level + 22 && ((dx * c + dz * s) / w.rx) ** 2 + ((dz * c - dx * s) / w.rz) ** 2 < 1.3) W.push(this.data.worms[i], y, this.data.worms[i + 2]);
+      }
+      this.wormPoints(W, w);
+    }
+  }
+  private wormPoints(W: number[], mirror?: { x: number; z: number; level: number; rx: number; rz: number; yaw: number }): void {
+    const n = W.length / 3;
     if (!n) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(W), 3));
     const seed = new Float32Array(n);
     for (let i = 0; i < n; i++) seed[i] = (i * 0.7548) % 1;
     g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-    this.wormMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: G.uTime, uScale: { value: 600 } },
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: G.uTime, uScale: fx.pointScale, uCamPos: G.uCamPos, uNoiseTex: G.uNoiseTex, uPool: { value: new THREE.Vector4(mirror?.x, mirror?.z, mirror?.rx, mirror?.rz) }, uPoolAt: { value: new THREE.Vector2(mirror?.level, mirror?.yaw) } },
+      defines: mirror ? { MIRROR: '' } : {},
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         attribute float aSeed; uniform float uScale; uniform float uTime; varying float vA;
+        #ifdef MIRROR
+          uniform vec3 uCamPos; uniform sampler2D uNoiseTex; uniform vec4 uPool; uniform vec2 uPoolAt;
+        #endif
         void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec3 p = position; float shown = 1.0;
+          #ifdef MIRROR
+            // where the line from the eye to the mirror image goes through the water; the point is drawn there, so that what stands in front hides it
+            p.y = 2.0 * uPoolAt.x - p.y;
+            vec3 hit = mix(uCamPos, p, (uCamPos.y - uPoolAt.x) / max(uCamPos.y - p.y, 0.01));
+            vec2 sway = textureLod(uNoiseTex, hit.xz * 0.21 + uTime * 0.021, 0.0).rg - 0.5;
+            hit.xz += sway * vec2(0.5, 0.9) * clamp(distance(hit, uCamPos) * 0.12, 0.1, 1.0);
+            vec2 d = hit.xz - uPool.xy, e = vec2(d.x * cos(uPoolAt.y) + d.y * sin(uPoolAt.y), d.y * cos(uPoolAt.y) - d.x * sin(uPoolAt.y)) / uPool.zw;
+            vec3 eye = normalize(uCamPos - hit);
+            shown = step(dot(e, e), 1.0) * step(uPoolAt.x, uCamPos.y) * (0.4 + 0.6 * pow(1.0 - max(eye.y, 0.0), 2.0));
+            p = hit + vec3(0.0, 0.015, 0.0);
+          #endif
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          float size = (0.05 + 0.07 * aSeed) * uScale / max(-mv.z, 0.5);
-          vA = (0.55 + 0.45 * sin(uTime * (0.4 + aSeed * 0.9) + aSeed * 40.0)) * clamp(size / 1.6, 0.25, 1.0) * clamp(1.5 - (-mv.z) / 60.0, 0.0, 1.0);
+          #ifdef MIRROR
+            mv.z = min(mv.z, -distance(uCamPos, vec3(position.x, 2.0 * uPoolAt.x - position.y, position.z)));
+          #endif
+          float size = (0.06 + 0.09 * aSeed) * uScale / max(-mv.z, 0.5);
+          vA = (0.55 + 0.45 * sin(uTime * (0.4 + aSeed * 0.9) + aSeed * 40.0)) * clamp(size / 1.6, 0.25, 1.0) * clamp(1.5 - (-mv.z) / 60.0, 0.0, 1.0) * shown;
           gl_PointSize = max(size, 1.6);
         }`,
       fragmentShader: /* glsl */ `
@@ -405,12 +600,12 @@ export class Cave {
         void main() {
           float r = length(gl_PointCoord - 0.5) * 2.0;
           float a = pow(max(1.0 - r, 0.0), 1.6) * vA;
-          gl_FragColor = vec4(vec3(0.35, 1.0, 0.82) * 2.2, a);
+          gl_FragColor = vec4(vec3(0.2, 0.95, 1.0) * 3.4, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
     });
-    const pts = new THREE.Points(g, this.wormMat);
+    const pts = new THREE.Points(g, mat);
     pts.frustumCulled = false;
     pts.renderOrder = 3;
     this.group.add(pts);
@@ -422,28 +617,44 @@ export class Cave {
       const geo = new THREE.CircleGeometry(1, 40);
       geo.rotateX(-Math.PI / 2);
       const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-        uniforms: { ...this.lampUniforms, uTime: G.uTime, uCamPos: G.uCamPos, uNoiseTex: G.uNoiseTex, tWaterN: { value: assets.tex.water_n } },
+        uniforms: { ...this.lampUniforms, uTime: G.uTime, uCamPos: G.uCamPos, uNoiseTex: G.uNoiseTex, tWaterN: { value: assets.tex.water_n }, uFall: { value: w.id === 'lake' ? new THREE.Vector3(this.plan.fall.x, this.plan.fall.z, 1.5) : new THREE.Vector3(1e4, 1e4, 1) } },
         transparent: true, depthWrite: false,
         vertexShader: /* glsl */ `varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: /* glsl */ `
           uniform float uTime; uniform vec3 uCamPos; uniform sampler2D uNoiseTex; uniform sampler2D tWaterN;
-          uniform vec3 uLampPos; uniform vec3 uLampColor;
+          uniform vec3 uLampPos; uniform vec3 uLampColor; uniform vec3 uFall;
           varying vec3 vW;
           void main() {
             vec2 uv = vW.xz * 0.11;
             vec3 a = texture2D(tWaterN, uv + uTime * vec2(0.011, 0.007)).xyz * 2.0 - 1.0;
             vec3 b = texture2D(tWaterN, uv * 1.7 - uTime * vec2(0.008, 0.012)).xyz * 2.0 - 1.0;
-            vec3 N = normalize(vec3(a.x + b.x, 5.0, a.y + b.y));
+            // rings where drops fall
+            vec2 ring = vec2(0.0);
+            for (int k = 0; k < 2; k++) {
+              float size = k == 0 ? 3.4 : 5.1; vec2 g = vW.xz / size + float(k) * 0.37, id = floor(g);
+              float h = fract(sin(dot(id, vec2(12.99, 78.23))) * 43758.5), age = fract(uTime * (0.16 + 0.1 * h) + h * 7.0) * 2.2;
+              vec2 c = (fract(g) - 0.5 - (vec2(h, fract(h * 7.3)) - 0.5) * 0.4) * size; float d = length(c);
+              ring += (c / max(d, 0.05)) * sin((d - age * 0.9) * 17.0) * smoothstep(0.32, 0.0, abs(d - age * 0.9)) * max(1.0 - age, 0.0) * smoothstep(size * 0.3, size * 0.2, d) * 2.4;
+            }
+            vec3 N = normalize(vec3(a.x + b.x + ring.x, 5.0, a.y + b.y + ring.y));
             vec3 V = normalize(uCamPos - vW);
             float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
             // still black water: it shows the lamp, and the glow-worms on the roof like stars
             vec3 L = uLampPos - vW; float d2 = dot(L, L);
             float spec = pow(max(dot(N, normalize(normalize(L) + V)), 0.0), 260.0) / (1.0 + d2 * 0.05);
-            vec2 ruv = (vW.xz + N.xz * 2.5 + V.xz * 1.2) * 0.23;
-            float stars = smoothstep(0.8, 0.93, texture2D(uNoiseTex, ruv).r) * smoothstep(0.5, 0.8, texture2D(uNoiseTex, ruv * 0.13 + 0.4).g);
-            vec3 col = vec3(0.012, 0.05, 0.062) * (0.6 + 1.6 * fres) + vec3(0.3, 1.0, 0.82) * stars * (0.25 + 0.75 * fres) * 0.9 + uLampColor * spec * 0.22;
+            // the roof in the water: rock in the faint light of the glow-worms, taken where the reflected ray meets it
+            vec3 R = reflect(-V, N); vec2 at = vW.xz + R.xz * min(9.0 / max(R.y, 0.12), 26.0);
+            float rock = texture2D(uNoiseTex, at * 0.05).r * 0.6 + texture2D(uNoiseTex, at * 0.21).g * 0.4;
+            // the white column of the fall, broken up by the ripples
+            vec2 to = uFall.xy - vW.xz, way = normalize(R.xz + vec2(1e-4));
+            float side = abs(to.x * way.y - to.y * way.x), high = dot(to, way) * R.y / max(length(R.xz), 0.05);
+            float fall = smoothstep(uFall.z, uFall.z * 0.4, side + N.x * 6.0 * (0.5 - rock)) * step(0.0, dot(to, way)) * smoothstep(12.0, 8.0, high) * (0.5 + 0.7 * rock);
+            float foam = smoothstep(uFall.z * 2.1, uFall.z * 0.8, length(to * vec2(1.0, 1.3)) + (texture2D(uNoiseTex, vW.xz * 0.6 - normalize(to) * uTime * -0.12).r - 0.5) * 2.2);
+            vec3 roof = mix(vec3(0.004, 0.012, 0.011), vec3(0.05, 0.12, 0.085), smoothstep(0.3, 0.75, rock));
+            vec3 col = mix(vec3(0.004, 0.03, 0.036), roof, 0.15 + 0.8 * fres) + uLampColor * spec * 0.22;
+            col += vec3(0.25, 0.6, 0.6) * smoothstep(0.02, 0.12, length(ring)) * 0.05 + vec3(0.3, 0.62, 0.64) * (fall * (0.1 + 0.6 * fres) + foam * 0.55);
             col += uLampColor * 0.02 / (1.0 + d2 * 0.05);
-            gl_FragColor = vec4(col, mix(0.62, 0.95, fres));
+            gl_FragColor = vec4(col, mix(0.55, 0.96, fres));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
@@ -463,16 +674,16 @@ export class Cave {
     const floor = this.field.floorBelow(sky.x, hole.centre[1] - 12, sky.z, 60), top = hole.centre[1], h = top - floor;
     const geo = new THREE.CylinderGeometry(1.9, 3.1, h, 28, 1, true);
     this.beam = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-      uniforms: { uCamPos: G.uCamPos, uColor: { value: new THREE.Color() }, uTime: G.uTime, uNoiseTex: G.uNoiseTex },
+      uniforms: { uCamPos: G.uCamPos, uColor: { value: new THREE.Color() }, uTop: { value: top }, uTime: G.uTime, uNoiseTex: G.uNoiseTex },
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: /* glsl */ `varying vec3 vW; varying vec3 vN; varying float vY; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vY = uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uCamPos; uniform vec3 uColor; uniform float uTime; uniform sampler2D uNoiseTex;
+        uniform vec3 uCamPos; uniform vec3 uColor; uniform float uTime; uniform float uTop; uniform sampler2D uNoiseTex;
         varying vec3 vW; varying vec3 vN; varying float vY;
         void main() {
           float facing = abs(dot(normalize(vN), normalize(uCamPos - vW)));
           float dust = 0.7 + 0.6 * texture2D(uNoiseTex, vec2(atan(vN.z, vN.x) * 0.6, vW.y * 0.03 - uTime * 0.01)).r;
-          float a = pow(facing, 1.6) * (0.25 + 0.75 * vY) * smoothstep(0.0, 0.12, vY) * dust * 0.045;
+          float a = pow(facing, 1.6) * (0.25 + 0.75 * vY) * smoothstep(0.0, 0.12, vY) * smoothstep(1.0, 0.8, vY) * smoothstep(2.0, -4.0, uCamPos.y - uTop) * dust * 0.05;
           gl_FragColor = vec4(uColor, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -512,7 +723,7 @@ export class Cave {
         for (let k = 0; k < 3; k++) {
           const side = 3.3 + k * 1.5 + rnd() * 0.8, fwd = 0.5 - k * 1.3 + rnd() * 1.6;
           const x = m.x + sx * sg * side + ox * fwd, z = m.z + sz * sg * side + oz * fwd;
-          if (hole(x, z)) continue;
+          if (hole(x, z) || w.steepAt(x, z) < 0.8 || w.surfaceTerrainAt(x, z) > m.y + 2.5) continue;      // (on a cliff face it would hang in the air)
           const big = k === 2;
           this.rocks.push({ asset: big ? `rockL${1 + Math.floor(rnd() * 3)}` : `rockM${1 + Math.floor(rnd() * 4)}`, x, z, yaw: rnd() * 6.28, scale: big ? 0.75 + rnd() * 0.3 : 0.9 + rnd() * 0.6, sink: big ? 1.1 : 0.35 });
           w.keepClear(x, z, big ? 2.4 : 1.3);
@@ -535,34 +746,64 @@ export class Cave {
     for (const b of this.boards) {
       if (!dressing.has('noticeBoard')) break;
       dressing.place('noticeBoard', b.x, b.z, b.yaw, { solid: 'post', far: 160 });
-      dressing.label(b.text, b.x + Math.sin(b.yaw) * 0.06, this.world.surfaceTerrainAt(b.x, b.z) + 1.4, b.z + Math.cos(b.yaw) * 0.06, b.yaw, 1.4, 0.95, { color: '#3a2a1c', sub: b.sub });
+      dressing.label(b.text, b.x + Math.sin(b.yaw) * 0.06, this.world.surfaceTerrainAt(b.x, b.z) + 1.4, b.z + Math.cos(b.yaw) * 0.06, b.yaw, 1.4, 0.95, { color: '#f4ead2', sub: b.sub });
     }
   }
 
   /** Stand the ladders up and make them climbable. Call after the trail's own ladders are registered. */
   attach(route: Route, assets: GameAssets): void {
     const parts: THREE.BufferGeometry[] = [];
-    const pole = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
-      const d = b.clone().sub(a), len = d.length(), g = new THREE.CylinderGeometry(r, r, len, 6, 1);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-      parts.push(g);
-    };
     for (const L of this.data.ladders) {
       const foot = new THREE.Vector3(...L.foot), head = new THREE.Vector3(...L.head), exit = new THREE.Vector3(...L.exit);
       const l = route.addLadder(foot, head, exit, L.side);
+      l.byHand = L.id === 'well' || L.id === 'sky';      // these stand in the middle of a passage and of a hall
+      this.ladders.push(l);
       l.speed = head.y - foot.y > 20 ? 3.6 : 2.6;
-      const d = head.clone().sub(foot), len = d.length();
-      d.divideScalar(len);
-      const sd = new THREE.Vector3(-Math.sin(l.fixed!), 0, Math.cos(l.fixed!));
-      const a = foot.clone().addScaledVector(d, -0.3), b = head.clone().addScaledVector(d, 1.05);
-      for (const sg of [-1, 1]) pole(a.clone().addScaledVector(sd, sg * 0.27), b.clone().addScaledVector(sd, sg * 0.27), 0.042);
-      for (let s = 0.08; s < len + 0.9; s += 0.3) { const c = foot.clone().addScaledVector(d, s); pole(c.clone().addScaledVector(sd, -0.27), c.clone().addScaledVector(sd, 0.27), 0.022); }
+      parts.push(props.ladder(foot, head, new THREE.Vector3(-Math.sin(l.fixed!), 0, Math.cos(l.fixed!))));
     }
-    if (!parts.length) return;
-    const tex = assets.tex.planks_c;
-    const mesh = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.5, 0.42, 0.34) }));
-    this.group.add(mesh);
+    if (parts.length) this.addProp(mergeGeometries(parts)!);
+  }
+
+  /** Signposts where the passages meet, set against the wall that is farthest from any way on. */
+  readonly signsAt: { x: number; y: number; z: number; jx: number; jz: number }[] = [];
+  private buildSigns(): void {
+    const texts = [...new Set(this.plan.signs.flatMap((s) => s.boards.map((b) => b.text)))], posts: THREE.BufferGeometry[] = [], letters: THREE.BufferGeometry[] = [];
+    const cv = document.createElement('canvas'), H = 64;
+    cv.width = 300; cv.height = texts.length * H;
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    texts.forEach((t, i) => {
+      let size = 46;
+      const font = (px: number) => { g.font = `700 ${px}px "Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif`; };
+      font(size); size *= Math.min(1, 284 / g.measureText(t).width); font(size);
+      g.fillText(t, 150, (i + 0.53) * H);
+    });
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 8;
+    for (const s of this.plan.signs) {
+      const dirs = s.boards.map((b) => {
+        const pts = this.plan.paths.find((p) => p.id === b.path)!.pts;
+        let at = 0;
+        pts.forEach((p, i) => { const d = (p.x - s.x) ** 2 + (p.z - s.z) ** 2 + (p.y - s.y) ** 2, e = pts[at]; if (d < (e.x - s.x) ** 2 + (e.z - s.z) ** 2 + (e.y - s.y) ** 2) at = i; });
+        const to = pts[THREE.MathUtils.clamp(at + b.way * 3, 0, pts.length - 1)], l = Math.hypot(to.x - s.x, to.z - s.z) || 1;
+        return { x: (to.x - s.x) / l, z: (to.z - s.z) / l, row: texts.indexOf(b.text) };
+      });
+      let best = { score: -9, x: s.x, z: s.z };
+      for (let k = 0; k < 24; k++) {
+        const a = k * 0.2618, c = Math.cos(a), t = Math.sin(a), room = this.field.ray(s.x, s.y + 1.2, s.z, c, 0, t, 9, 0.05), d = Math.min(room - 0.85, 4.2);
+        if (d < 1.1) continue;
+        const f = this.field.floorBelow(s.x + c * d, s.y + 1.2, s.z + t * d, 4);
+        if (Number.isNaN(f) || Math.abs(f - s.y) > 0.9) continue;
+        const score = -Math.max(...dirs.map((q) => q.x * c + q.z * t)) + d * 0.08;
+        if (score > best.score) best = { score, x: s.x + c * d, z: s.z + t * d };
+      }
+      const y = this.field.floorBelow(best.x, s.y + 1.2, best.z, 4);
+      posts.push(props.signpost(best.x, y, best.z, dirs, texts.length, letters));
+      this.field.addSolid({ kind: 'rod', x: best.x, y, z: best.z, r: 0.1, h: 0, to: [best.x, y + 1.9, best.z] });
+      this.signsAt.push({ x: best.x, y, z: best.z, jx: s.x, jz: s.z });
+    }
+    this.addProp(mergeGeometries(posts)!);
+    this.addProp(mergeGeometries(letters)!, tex);
   }
 
   // ---------------------------------------------------------------- every frame
@@ -615,11 +856,12 @@ export class Cave {
     this.lampUniforms.uLampPos.value.copy(this.lamp);
     this.lampUniforms.uLampColor.value.copy(LAMP).multiplyScalar(lampI);
     this.firefly.position.copy(this.lamp);
-    this.firefly.scale.setScalar(Math.max(0.001, 0.34 * this.lampOn));
+    this.firefly.scale.setScalar(Math.max(0.001, 0.3 * this.lampOn * THREE.MathUtils.smoothstep(this.lamp.distanceTo(cam), 0.7, 2.6)));
+    if (this.dust) this.dust.visible = active;
     // daylight that reaches in at the mouths: what the sun and sky are giving right now
     this.lampUniforms.uDayLight.value.copy(G.uSunColor.value).multiplyScalar(this.tune.sun).add(this.tmpC.copy(G.uAmbient.value).multiplyScalar(this.tune.sky));
     if (this.beam) (this.beam.material as THREE.ShaderMaterial).uniforms.uColor.value.copy(G.uSunColor.value).multiplyScalar(0.9).add(this.tmpC.copy(G.uAmbient.value).multiplyScalar(0.25));
-    if (this.wormMat) this.wormMat.uniforms.uScale.value = viewportH / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    fx.pointScale.value = viewportH / (2 * Math.tan((camera.fov * Math.PI) / 360));
 
     // the character and whatever else uses the scene's lights: sun and sky give way to torchlight
     const d = this.depth;
@@ -659,6 +901,8 @@ export class Cave {
   }
   /** Things that stay drawn when the island is hidden (the player). */
   readonly keep = new Set<THREE.Object3D>();
+  /** The cave's ladders as the trail knows them, in the order of `CaveData.ladders`. */
+  readonly ladders: Ladder[] = [];
 
   /** Name of the part of the cave the player is in, or null out of doors. */
   zoneName(p: THREE.Vector3): string | null {

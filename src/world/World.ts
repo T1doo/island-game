@@ -55,6 +55,7 @@ export interface Under {
   blocked(x: number, z: number, radius: number, feetY: number): boolean;
   resolve(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing: boolean): void;
   waterAt(x: number, z: number): number;
+  steepAt(x: number, z: number): number;
 }
 
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
@@ -253,6 +254,7 @@ export class World {
 
   /** Slope of the bare heightfield, without rocks: 1 = flat, 0 = vertical. */
   terrainSteepAt(x: number, z: number): number {
+    if (this.under?.active) return this.under.steepAt(x, z);
     const e = 1.0;
     const dx = this.terrainAt(x + e, z) - this.terrainAt(x - e, z), dz = this.terrainAt(x, z + e) - this.terrainAt(x, z - e);
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
@@ -358,6 +360,7 @@ export class World {
 
   /** Like steepAt, on the climbing surface, measured over `e` metres each way. */
   climbSteepAt(x: number, z: number, e: number): number {
+    if (this.under?.active) return this.under.steepAt(x, z);
     const dx = this.climbAt(x + e, z) - this.climbAt(x - e, z), dz = this.climbAt(x, z + e) - this.climbAt(x, z - e);
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }

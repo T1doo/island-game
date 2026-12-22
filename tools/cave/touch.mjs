@@ -34,7 +34,7 @@ await touch('touchEnd', []);
 check('joystick walks into the cave', a.touch && !a.under && b.under && Math.hypot(b.x - a.x, b.z - a.z) > 8, `${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
 
 // the ladder to the balcony in the great hall: interact button, then the joystick climbs
-await page.evaluate(() => { const g = window.__game, l = g.route.ladders[g.route.ladders.length - g.cave.data.ladders.length]; g.player.teleport(l.foot.x, l.foot.z, l.foot.y); g.rig.snap(); });
+await page.evaluate(() => { const g = window.__game, l = g.cave.ladders[0]; g.player.teleport(l.foot.x, l.foot.z, l.foot.y); g.rig.snap(); });
 await step(10);
 const c = await state();
 check('ladder offers a prompt', c.prompt === '爬梯子', JSON.stringify(c));

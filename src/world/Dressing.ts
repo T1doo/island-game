@@ -80,7 +80,12 @@ export class Dressing {
     const fit = cv.width * 0.9 / g.measureText(text).width;
     if (fit < 1) { size *= fit; g.font = `700 ${size}px ${FONT}`; }
     g.fillText(text, cv.width / 2, cv.height * (o.sub ? 0.38 : 0.52));
-    if (o.sub) { g.font = `600 ${cv.height * 0.2}px ${FONT}`; g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
+    if (o.sub) {
+      let small = cv.height * 0.2;
+      g.font = `600 ${small}px ${FONT}`;
+      small *= Math.min(1, cv.width * 0.92 / g.measureText(o.sub).width);
+      g.font = `600 ${small}px ${FONT}`;
+      g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0 }));

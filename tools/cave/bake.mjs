@@ -72,6 +72,7 @@ function addTorch(x, y, z, nx, nz) {
       if (!Number.isNaN(f)) addTorch(x + Math.cos(a) * r, f + 2.3, z + Math.sin(a) * r, -Math.cos(a), -Math.sin(a));
     }
   };
+  for (const g of plan.glows) if (g.kind === 'torch') for (const s of [1, -1]) addTorch(g.x, g.y + (s > 0 ? 0 : 1.6), g.z, s, 0);
   ring(-34, -232, 72.8, 9, 6, 0.3); ring(-70, -166, 63, 3, 2, 1); ring(80, -210, 132, 3, 2, 0.5); ring(68, -219, 160, 4, 3, 0.8);
   ring(-15, -354, 2.6, 3, 3, 2); ring(30, -262, 81.4, 2, 1, 1.57); ring(30, -240, 82.5, 2, 1, 1.57);
 }
@@ -80,7 +81,7 @@ for (const g of plan.glows) {
   if (g.kind === 'crystal') {
     const f = field.floorBelow(g.x, g.y + 1.2, g.z, 6);
     if (Number.isNaN(f)) { console.warn('crystal in the rock', g); continue; }
-    crystals.push([g.x, f - 0.1, g.z, g.r, g.hue]);
+    crystals.push([g.x, f - 0.1, g.z, g.r, g.hue, 0, 1, 0]);
     const [r, gg, b] = hsl(g.hue, 0.75, 0.6);
     lights.push({ x: g.x, y: f + g.r * 0.9, z: g.z, r: r * 5.5 * g.r, g: gg * 5.5 * g.r, b: b * 5.5 * g.r, r0: 1.8, R: 13 });
   }
@@ -89,6 +90,81 @@ function hsl(h, s, l) {
   const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return [f(0), f(8), f(4)].map((v) => Math.pow(v, 2.2));
 }
+// 晶洞: prisms as long as a house is high, leaning out of the walls and the floor, and smaller clusters all over the rock
+const beams = [];             // x, y, z of the root, direction, length, radius, hue
+const near = (x, y, z, m) => { let d = 1e9; for (const p of plan.paths) for (const a of p.pts) if (Math.abs(a.x - x) < 9 && Math.abs(a.z - z) < 9 && y > a.y - 1 && y < a.y + 2.7) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d < m; };
+const Nn = { x: 0, y: 0, z: 0 };
+// the colour runs across the room, from sea green through blue to violet
+const roomHue = (c, x, z) => 0.505 + 0.235 * Math.min(1, Math.max(0, 0.5 + ((x - c.x) * 0.8 - (z - c.z) * 0.6) / (c.r * 1.7) + (rnd() - 0.5) * 0.22));
+for (const c of plan.crystalRooms) {
+  for (let k = 0, tries = 0; k < c.beams && tries < 4000; tries++) {
+    // a root on the rock, found by looking out from the middle of the room
+    const big = k < c.beams * 0.5, a = rnd() * 6.283, e = big ? -0.55 + rnd() * 0.75 : -0.5 + rnd() * 1.35, dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
+    const t = field.ray(c.x, c.y + 3, c.z, dx, dy, dz, 22, 0.02);
+    if (t > 20 || t > c.r + 2.5) continue;
+    const x = c.x + dx * t, y = c.y + 3 + dy * t, z = c.z + dz * t;
+    field.normal(x, y, z, Nn);
+    let ux = Nn.x + (rnd() - 0.5) * 1.1, uy = Nn.y * 0.7 + (big ? 0.35 + rnd() * 0.6 : (rnd() - 0.3) * 1.0), uz = Nn.z + (rnd() - 0.5) * 1.1;
+    const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l;
+    if (ux * Nn.x + uy * Nn.y + uz * Nn.z < 0.45) continue;
+    const len = Math.min((big ? 5.5 : 2) + rnd() * (big ? 4.5 : 2.2), field.ray(x + Nn.x * 0.3, y + Nn.y * 0.3, z + Nn.z * 0.3, ux, uy, uz, 12, 0.02) + 0.6), r = (0.17 + len * 0.055) * (0.85 + rnd() * 0.4);
+    if (len < 1.6) continue;
+    let bad = false;
+    for (let s = 0; s <= len && !bad; s += 0.4) bad = near(x + ux * s, y + uy * s, z + uz * s, 1.9 + r);
+    for (const b of beams) if (Math.hypot(b[0] - x, b[1] - y, b[2] - z) < 1.5) bad = true;
+    if (bad) continue;
+    const hue = roomHue(c, x, z);
+    beams.push([x - ux * 0.5, y - uy * 0.5, z - uz * 0.5, ux, uy, uz, len + 0.5, r, hue]); k++;
+    // a sheaf of shorter ones round its foot, so it grows out of the rock and not just sticks out of it
+    for (let j = 0, n = 3 + Math.floor(rnd() * 3), at = rnd() * 6.283; j < n; j++) {
+      const sx = Math.cos(at + j * 6.283 / n), sy = Math.sin(at + j * 6.283 / n);
+      let ex = -uz, ez = ux; const el = Math.hypot(ex, ez) || 1; ex /= el; ez /= el;
+      const fx = uy * ez, fy = uz * ex - ux * ez, fz = -uy * ex;      // u × e
+      const off = r * 1.25, px = x + (ex * sx + fx * sy) * off, py = y + fy * sy * off, pz = z + (ez * sx + fz * sy) * off, tilt = 0.25 + rnd() * 0.45;
+      let vx = ux + (ex * sx + fx * sy) * tilt, vy = uy + fy * sy * tilt, vz = uz + (ez * sx + fz * sy) * tilt; const vl = Math.hypot(vx, vy, vz); vx /= vl; vy /= vl; vz /= vl;
+      const l2 = Math.min(len * (0.16 + rnd() * 0.3), 3), r2 = r * (0.3 + rnd() * 0.3);
+      if (near(px, py, pz, 1.7) || near(px + vx * l2, py + vy * l2, pz + vz * l2, 1.7) || field.sdf(px - vx * 0.8, py - vy * 0.8, pz - vz * 0.8) < r2 * 0.6) continue;
+      beams.push([px - vx * 0.8, py - vy * 0.8, pz - vz * 0.8, vx, vy, vz, l2 + 0.8, r2, hue + (rnd() - 0.5) * 0.03]);
+    }
+    const [cr, cg, cb] = hsl(hue, 0.7, 0.62), s = len * 0.55, I = 1.1 + len * 0.42;
+    if (k % 2) lights.push({ x: x + ux * s, y: y + uy * s, z: z + uz * s, r: cr * I, g: cg * I, b: cb * I, r0: 2, R: 11 });
+    lights.push({ x: x + ux * 0.9 + Nn.x * 0.5, y: y + uy * 0.9 + Nn.y * 0.5, z: z + uz * 0.9 + Nn.z * 0.5, r: cr * 1.5, g: cg * 1.5, b: cb * 1.5, r0: 0.8, R: 5 });
+  }
+  for (let k = 0, tries = 0; k < c.clusters && tries < 4000; tries++) {
+    const a = rnd() * 6.283, e = -1.1 + rnd() * 2.2, dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
+    const t = field.ray(c.x, c.y + 2.5, c.z, dx, dy, dz, 22, 0.02);
+    if (t > c.r + 2.5) continue;
+    const x = c.x + dx * t, y = c.y + 2.5 + dy * t, z = c.z + dz * t, size = 0.28 + rnd() * rnd() * 1.0;
+    if (near(x, y, z, 1.5 + size)) continue;
+    field.normal(x, y, z, Nn);
+    crystals.push([x - Nn.x * 0.06, y - Nn.y * 0.06, z - Nn.z * 0.06, size, roomHue(c, x, z), Nn.x, Nn.y, Nn.z]); k++;
+  }
+}
+// mushrooms that glow, at the foot of the walls of the passages without torches
+const fungi = [];             // x, y, z, size, hue
+for (const F of plan.fungi) {
+  const pts = plan.paths.find((p) => p.id === F.path).pts;
+  let dist = 0, next = F.from, side = 1;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i - 1], c = pts[i + 1];
+    dist += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    if (dist < next || dist > F.to) continue;
+    next = dist + F.every * (0.7 + rnd() * 0.6); side = rnd() < 0.7 ? -side : side;
+    const l = Math.hypot(c.x - b.x, c.z - b.z) || 1, nx = ((c.z - b.z) / l) * side, nz = (-(c.x - b.x) / l) * side;
+    const d = field.ray(a.x, a.y + 0.45, a.z, nx, 0, nz, 9, 0.02);
+    if (d > 8.5 || d < 1.2) continue;
+    const cx = a.x + nx * (d - 0.25), cz = a.z + nz * (d - 0.25), hue = F.hue + (rnd() - 0.5) * 0.06, n = 5 + Math.floor(rnd() * 8);
+    let got = 0, cy = 0;
+    for (let k = 0; k < n; k++) {
+      const x = cx + (rnd() - 0.5) * 1.0 - nx * rnd() * 0.3, z = cz + (rnd() - 0.5) * 1.0 - nz * rnd() * 0.3;
+      const y = field.floorBelow(x, a.y + 1.1, z, 3);
+      if (Number.isNaN(y) || waterOver(x, y, z)) continue;
+      fungi.push([x, y - 0.02, z, 0.1 + rnd() * rnd() * 0.26, hue]); got++; cy = y;
+    }
+    if (got) { const [r, g, b2] = hsl(hue, 0.8, 0.55); lights.push({ x: cx - nx * 0.4, y: cy + 0.45, z: cz - nz * 0.4, r: r * 1.6, g: g * 1.6, b: b2 * 1.6, r0: 0.9, R: 6 }); }
+  }
+}
+function waterOver(x, y, z) { return plan.waters.some((w) => { const c = Math.cos(w.yaw), s = Math.sin(w.yaw), dx = x - w.x, dz = z - w.z; return y < w.level + 0.05 && ((dx * c + dz * s) / w.rx) ** 2 + ((dz * c - dx * s) / w.rz) ** 2 < 1; }); }
 // glow-worms: points of light on the ceiling
 const worms = [];
 for (const g of plan.glows) {
@@ -104,8 +180,10 @@ for (const g of plan.glows) {
     if (Number.isNaN(c)) continue;
     worms.push([x, c - 0.06, z]); got++;
   }
-  lights.push({ x: g.x, y: g.y - 1.5, z: g.z, r: 0.25 * g.r * 0.5, g: 1.1 * g.r * 0.5, b: 0.95 * g.r * 0.5, r0: g.r * 0.6, R: g.r * 2.6 });
+  lights.push({ x: g.x, y: g.y - 1.5, z: g.z, r: 0.06 * g.r * 0.5, g: 0.5 * g.r * 0.5, b: 0.62 * g.r * 0.5, r0: g.r * 0.6, R: g.r * 2.6 });
 }
+// the spray under the fall in 镜湖 catches the light
+lights.push({ x: plan.fall.x + 1, y: plan.fall.level + 1.6, z: plan.fall.z + 1, r: 1.6, g: 3.4, b: 3.6, r0: 1.6, R: 16 });
 // the lakes glow faintly from below
 for (const w of plan.waters) lights.push({ x: w.x, y: w.level + 0.6, z: w.z, r: 0.5, g: 1.9, b: 2.3, r0: 7, R: 30 });
 
@@ -138,6 +216,7 @@ for (const m of plan.mouths) {
   log(`mouth ${m.id}: hole ${(n / 16).toFixed(1)} m² at (${cx.toFixed(1)}, ${cy.toFixed(1)}, ${cz.toFixed(1)}), block ${nx}×${ny}×${nz}`);
 }
 for (const g of plan.glows) if (g.kind === 'sky') lights.push({ x: g.x, y: g.y, z: g.z, r: 1, g: 1, b: 1, r0: 11, R: 60, sky: true, w: 0.5 });
+log(`${beams.length} giant crystals, ${fungi.length} mushrooms`);
 log(`${torches.length} torches, ${crystals.length} crystals, ${worms.length} glow-worms, ${lights.length} lights`);
 
 // lights by 16 m cell
@@ -284,6 +363,11 @@ log(`${chunks.length} chunks, ${totalV} vertices, ${totalT} triangles (of ${rawT
 
 // ---------------------------------------------------------------- stalactites and small stalagmites (drawn as instances, not solid)
 const spikes = [];            // x, y, z, length (negative hangs), radius
+// no dripstone through a crystal
+const inCrystal = (x, y, z, len, r) => {
+  for (const b of beams) for (let s = 0; s <= b[6]; s += 0.3) if (Math.hypot(b[0] + b[3] * s - x, b[2] + b[5] * s - z) < b[7] + r + 0.12 && b[1] + b[4] * s > Math.min(y, y + len) - b[7] - 0.1 && b[1] + b[4] * s < Math.max(y, y + len) + b[7] + 0.1) return true;
+  return crystals.some((c) => Math.hypot(c[0] - x, c[1] - y, c[2] - z) < c[3] * 1.1 + r);
+};
 {
   const tryAt = (x, y, z, dense) => {
     if (field.sdf(x, y, z) > -0.4) return;
@@ -293,7 +377,7 @@ const spikes = [];            // x, y, z, length (negative hangs), radius
     const c = field.ceilAbove(x, y, z, 40);
     if (!Number.isNaN(c) && c - y > 1.2) {
       const len = (0.35 + rnd() * rnd() * 1.9) * Math.min(1, (c - y) / 3.2) * (0.7 + cluster);
-      if (c - len > y + 0.9 || len < 0.8) spikes.push([x, c + 0.12, z, -len, 0.07 + len * 0.085 + rnd() * 0.05]);
+      if ((c - len > y + 0.9 || len < 0.8) && !inCrystal(x, c, z, -len, 0.1 + len * 0.08)) spikes.push([x, c + 0.12, z, -len, 0.07 + len * 0.085 + rnd() * 0.05]);
     }
     if (rnd() < 0.3) {
       const f = field.floorBelow(x, y, z, 8);
@@ -305,7 +389,7 @@ const spikes = [];            // x, y, z, length (negative hangs), radius
       for (let a = 0; a < 6.28; a += 1.05) if (field.sdf(x + Math.cos(a) * 0.9, f + 0.8, z + Math.sin(a) * 0.9) > -0.1) wall = true;
       if (!wall) return;
       const len = 0.3 + rnd() * rnd() * 1.1;
-      spikes.push([x, f - 0.1, z, len, 0.09 + len * 0.13]);
+      if (!inCrystal(x, f, z, len, 0.09 + len * 0.13)) spikes.push([x, f - 0.1, z, len, 0.09 + len * 0.13]);
     }
   };
   for (const p of plan.paths) for (const a of p.pts) {
@@ -363,8 +447,9 @@ for (const L of plan.ladders) {
 
 // ---------------------------------------------------------------- write
 const head = {
-  version: 2, unit: UNIT, chunk: CHUNK,
+  version: 3, unit: UNIT, chunk: CHUNK,
   chunks: [], holes: [], torches: torches.flat().map((v) => +v.toFixed(3)), crystals: crystals.flat().map((v) => +v.toFixed(3)),
+  beams: beams.flat().map((v) => +v.toFixed(3)), fungi: fungi.flat().map((v) => +v.toFixed(3)),
   worms: worms.flat().map((v) => +v.toFixed(2)), spikes: spikes.flat().map((v) => +v.toFixed(3)), ladders,
   // what lights the air of the cave (not daylight): x, y, z, r, g, b, reach of full strength, reach
   lights: lights.filter((L) => !L.sky).flatMap((L) => [L.x, L.y, L.z, L.r, L.g, L.b, L.r0, L.R]).map((v) => +v.toFixed(2)),

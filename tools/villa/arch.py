@@ -185,8 +185,9 @@ class Villa:
         ang = 1.0 if (abs(nrm[0] - d[1]) < 1e-6 and abs(nrm[1] + d[0]) < 1e-6) else -1.0
         ci = self._cbox(along_x, a, b, y0, y1, c - MIN_COL / 2, c + MIN_COL / 2)
         mid = (a + b) / 2
+        # the hinge is written out as well: mesh compression moves a node's origin to the middle of its mesh
         self.doors.append((g, dict(type='swing', open=round(ang * op.get('angle', 1.5), 3), box=ci, at=[mid, c] if along_x else [c, mid], y=y0,
-                                   w=b - a, label=op.get('label', '门'))))
+                                   w=b - a, label=op.get('label', '门'), hinge=[round(hp, 3), round(c, 3)] if along_x else [round(c, 3), round(hp, 3)])))
 
     # ------------------------------------------------------------ slabs
     @staticmethod
@@ -357,6 +358,20 @@ class Villa:
                     box = (x0, f, z0, x1, top - h, z0 + w)
                 S.box(*box[:3], *box[3:], 'pool_tile', 'D', lm=0.8)
                 self.col.box(*box[:3], *box[3:])
+            # those four make one shallow sun shelf; three more steps lead from it down to the pool floor, so that a
+            # swimmer can walk out (each rise is well under the 0.5 m a walker can climb)
+            n = 4
+            for j in range(1, n):
+                h = depth * (j + 1) / 5
+                a, b = 0.42 * 4 + 0.4 * (j - 1), 0.42 * 4 + 0.4 * j
+                if steps == 'W':
+                    box = (x0 + a, f, z0, x0 + b, top - h, z0 + 2.6)
+                elif steps == 'E':
+                    box = (x1 - b, f, z0, x1 - a, top - h, z0 + 2.6)
+                else:
+                    box = (x0, f, z0 + a, x1, top - h, z0 + b)
+                self.trim.box(*box[:3], *box[3:], 'pool_tile', 'D')
+                self.col.box(*box[:3], *box[3:], cam=False)
         self.col.pools.append(dict(rect=[x0, z0, x1, z1], level=round(top + level, 3), floor=round(f, 3), spill=spill))
 
     # ------------------------------------------------------------ gameplay data

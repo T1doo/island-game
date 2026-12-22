@@ -22,8 +22,12 @@ export interface CaveData {
   holes: CaveHole[];
   /** x, y, z of the bracket on the wall, then the direction (x, z) it points into the passage */
   torches: number[];
-  /** x, y, z, size, hue */
+  /** clusters: x, y, z, size, hue, and the direction they grow in */
   crystals: number[];
+  /** giant crystals: x, y, z of the root, direction, length, radius, hue */
+  beams: number[];
+  /** glowing mushrooms: x, y, z, size, hue */
+  fungi: number[];
   /** x, y, z */
   worms: number[];
   /** x, y, z of the base, length (negative hangs from the roof), radius, light r g b, daylight */
@@ -38,7 +42,7 @@ interface Head {
   version: number; unit: number;
   chunks: { o: [number, number, number]; nv: number; ni: number; p: Slice; n: Slice; c: Slice; i: Slice }[];
   holes: (Omit<CaveHole, 'vol'> & { v: number })[];
-  torches: number[]; crystals: number[]; worms: number[]; spikes: number[]; ladders: CaveLadder[]; lights: number[];
+  torches: number[]; crystals: number[]; beams: number[]; fungi: number[]; worms: number[]; spikes: number[]; ladders: CaveLadder[]; lights: number[];
 }
 
 /** Unpack cave.dat: gzip round a small header, meshopt-coded vertex and index buffers, and the mouth blocks. */
@@ -50,7 +54,7 @@ export async function parseCave(file: ArrayBuffer): Promise<CaveData> {
   if (dv.getUint32(0, true) !== 0x45564143) throw new Error('cave.dat: 文件损坏');
   const jsonLen = dv.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jsonLen))) as Head;
-  if (head.version !== 2) throw new Error('cave.dat: 版本不符');
+  if (head.version !== 3) throw new Error('cave.dat: 版本不符');
   const base = 8 + jsonLen + ((4 - (jsonLen % 4)) % 4);
   await MeshoptDecoder.ready;
   const chunks: CaveChunk[] = head.chunks.map((c) => {
@@ -63,5 +67,5 @@ export async function parseCave(file: ArrayBuffer): Promise<CaveData> {
     return { origin: c.o, nv: c.nv, pos, nrm, col, idx };
   });
   const holes: CaveHole[] = head.holes.map((h) => ({ ...h, vol: new Uint8Array(buf.slice(base + h.v, base + h.v + h.n[0] * h.n[1] * h.n[2])) }));
-  return { unit: head.unit, chunks, holes, torches: head.torches, crystals: head.crystals, worms: head.worms, spikes: head.spikes, ladders: head.ladders, lights: head.lights };
+  return { unit: head.unit, chunks, holes, torches: head.torches, crystals: head.crystals, beams: head.beams, fungi: head.fungi, worms: head.worms, spikes: head.spikes, ladders: head.ladders, lights: head.lights };
 }

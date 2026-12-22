@@ -1,0 +1,404 @@
+import type { BalloonSpot } from '../game/play/Balloon';
+import type { BoatSpot } from '../game/play/Boats';
+import type { FishingSpot } from '../game/play/Fishing';
+import type { HutSpot } from '../game/play/Huts';
+import type { BellSpot, DrumSpot } from '../game/play/Instruments';
+import type { PointSpot } from '../game/play/kit';
+import type { StallSpot } from '../game/play/Sundries';
+import type { SwingSpot } from '../game/play/Swings';
+import type { Offer } from '../game/Interact';
+import type { Player } from '../player/Player';
+import type { Dressing, PlaceOptions } from './Dressing';
+import type { LampSpot } from './LampGlow';
+import type { Route } from './Route';
+import type { World } from './World';
+
+interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
+/** A seat: the middle of it, the height of its top and the way the sitter faces. */
+interface Seat { x: number; y: number; z: number; yaw: number; text: string }
+
+const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
+const WARM: [number, number, number] = [1, 0.66, 0.34];
+
+/** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
+export interface PlaySpots {
+  swings: SwingSpot[]; bells: BellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: PointSpot[]; boards: PointSpot[];
+  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
+}
+
+/**
+ * The second layer of hand-set places, on top of Sites: what makes the villages feel lived in (plank walks, strings
+ * of lamps, benches, wells, goods on the quay), the lamp posts along the trails, and everything that can be played
+ * with (swings, boats, fishing rods, the bell, drums, fireworks, the balloon). Like Sites it is worked out from the
+ * terrain in the constructor, before the plants, and placed in `build`.
+ */
+export class Landmarks {
+  readonly spots: PlaySpots = { swings: [], bells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null };
+  /** every lamp that should throw a pool of light at night */
+  readonly lamps: LampSpot[] = [];
+  private items: Item[] = [];
+  /** plank walks: [minX, maxX, minZ, maxZ, top] */
+  private walks: [number, number, number, number, number][] = [];
+  private seats: Seat[] = [];
+  private seed = 20261217;
+
+  /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well. */
+  constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[] = []) {
+    for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
+    this.bay();
+    this.camp();
+    this.clearing();
+    this.pier();
+    this.surf();
+    this.lagoon();
+    this.heights();
+    this.trailLamps(lanterns);
+  }
+
+  private rnd(): number {
+    let t = (this.seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  private put(asset: string, x: number, z: number, yaw = 0, o: PlaceOptions = {}, clear = 1.2): void {
+    this.items.push({ asset, x, z, yaw, o });
+    if (clear > 0) this.world.keepClear(x, z, clear);
+  }
+
+  /** A lamp post whose lantern hangs towards `yaw`. */
+  private lamp(x: number, z: number, yaw: number, r = 7.5): void {
+    const w = this.world;
+    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320 }, 0.8);
+    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: w.terrainAt(x, z) + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
+  }
+
+  /** A string of lamps between two posts, 9 m along its own X. */
+  private festoon(x: number, z: number, yaw: number): void {
+    this.put('festoon', x, z, yaw, { far: 320 }, 0);
+    const c = Math.cos(yaw), s = Math.sin(yaw), w = this.world;
+    for (const e of [-4.5, 4.5]) { w.addCollider(x + c * e, z - s * e, 0.1); w.keepClear(x + c * e, z - s * e, 0.8); }
+    this.lamps.push({ x, y: w.terrainAt(x, z) + 3.0, z, r: 7.5, color: [0.8, 0.56, 0.36], halo: 0 });
+  }
+
+  private bench(x: number, z: number, yaw: number): void {
+    this.put('bench', x, z, yaw, { solid: 'low' }, 1.3);
+    const c = Math.cos(yaw), s = Math.sin(yaw), y = this.world.terrainAt(x, z) + 0.46;
+    for (const e of [-0.42, 0.42]) this.seats.push({ x: x + c * e, y, z: z - s * e, yaw, text: '在长椅上坐下' });
+  }
+
+  private picnic(x: number, z: number, yaw: number): void {
+    this.put('picnicTable', x, z, yaw, { solid: 'low' }, 2.2);
+    const c = Math.cos(yaw), s = Math.sin(yaw), y = this.world.terrainAt(x, z) + 0.45;
+    // two places on each bench, facing the table
+    for (const side of [-1, 1]) for (const e of [-0.45, 0.45])
+      this.seats.push({ x: x + c * e + s * 0.78 * side, y, z: z - s * e + c * 0.78 * side, yaw: side > 0 ? yaw + Math.PI : yaw, text: '在野餐桌旁坐下' });
+  }
+
+  private swing(x: number, z: number, yaw: number): void {
+    const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
+    this.put('swingFrame', x, z, yaw, { far: 320 }, 2.6);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(x + c * 1.25 * sx + s * 1.15 * sz, z - s * 1.25 * sx + c * 1.15 * sz, 0.1);
+    this.spots.swings.push({ x, z, yaw });
+  }
+
+  /** The most level spot for a footprint of radius `r` within `search` metres, that `ok` accepts. */
+  private flat(cx: number, cz: number, search: number, r: number, ok: (x: number, z: number) => boolean = () => true): { x: number; z: number; top: number; low: number } {
+    const w = this.world;
+    let best = { x: cx, z: cz, top: w.terrainAt(cx, cz), low: w.terrainAt(cx, cz) }, cost = Infinity;
+    for (let x = cx - search; x <= cx + search; x += 1.5) for (let z = cz - search; z <= cz + search; z += 1.5) {
+      if (!ok(x, z)) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (let a = 0; a < 8; a++) for (const k of [0.5, 1]) {
+        const h = w.terrainAt(x + Math.cos(a * Math.PI / 4) * r * k, z + Math.sin(a * Math.PI / 4) * r * k);
+        lo = Math.min(lo, h); hi = Math.max(hi, h);
+      }
+      const c = hi - lo + Math.hypot(x - cx, z - cz) * 0.05;
+      if (c < cost) { cost = c; best = { x, z, top: hi, low: lo }; }
+    }
+    return best;
+  }
+
+  /** The height of what is underfoot: the ground, or the boards of a plank walk. */
+  surfaceAt = (x: number, z: number): number => {
+    for (const k of this.walks) if (x >= k[0] && x <= k[1] && z >= k[2] && z <= k[3]) return k[4];
+    return this.world.terrainAt(x, z);
+  };
+
+  /** Distance to the nearest path of the island (all of them, not only the summit trail). */
+  private offPaths(x: number, z: number): number {
+    let d = 1e9;
+    for (const path of this.world.meta.paths) {
+      const P = path.pts as [number, number][];
+      for (let i = 1; i < P.length; i++) {
+        const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az;
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z));
+      }
+    }
+    return d;
+  }
+
+  private offTrail(x: number, z: number): number {
+    let d = 1e9;
+    for (const s of this.route.plan.stations) d = Math.min(d, Math.hypot(s.x - x, s.z - z));
+    return d;
+  }
+
+  // ------------------------------------------------------------------ Crescent Bay: the market and the beach
+  private bay(): void {
+    const w = this.world;
+    // a plank walk in front of the stalls, strings of lamps over it
+    for (let i = 0; i < 8; i++) {
+      const x = -3 + i * 4, z = 197.3, y = w.terrainAt(x, z);
+      this.put('boardwalk', x, z, 0, { y: y - 0.02, far: 260 }, 2.4);
+      w.addBlock({ minX: x - 2, maxX: x + 2, minZ: z - 1.2, maxZ: z + 1.2, y0: y - 1, y1: y + 0.12 });
+      this.walks.push([x - 2, x + 2, z - 1.2, z + 1.2, y + 0.12]);
+    }
+    for (const x of [1.5, 10.5, 19.5]) this.festoon(x, 198.75, 0);
+    this.festoon(-1.5, 192.2, Math.PI / 2 - 0.25);
+    // one more stall: fish from the grill
+    this.put('grill', -4.2, 191.2, 0.3, { solid: 'tall', far: 260 }, 2);
+    this.spots.stalls.push({ x: 6, z: 190.5, yaw: 0.08, kind: 'fruit' }, { x: 12.4, z: 190.5, yaw: 0, kind: 'drinks' }, { x: 18.8, z: 190.5, yaw: -0.08, kind: 'fish' }, { x: -4.2, z: 191.2, yaw: 0.3, kind: 'grill' });
+    // goods between and beside the stalls
+    this.put('basketSet', 9.2, 189.9, 0.4, { solid: 'low' }, 1);
+    this.put('sackPile', 15.6, 189.9, -0.3, { solid: 'low' }, 1);
+    this.put('crateStack', 22.4, 191.6, 0.5, { solid: 'tall' }, 1.2);
+    this.put('potSet', 26.2, 193.2, 1.1, { solid: 'low' }, 1);
+    this.put('barrelTable', -1.4, 200.2, 0.2, { solid: 'low' }, 1.2);
+    this.put('barrelTable', 27.6, 200.6, 1.3, { solid: 'low' }, 1.2);
+    for (const [x, z] of [[-5.6, 195.7], [29.6, 196.0], [-5.6, 198.9], [29.6, 198.9]]) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
+    // benches looking out to sea, lamps at both ends of the walk
+    for (const [x, z, yaw] of [[4.2, 200.6, 0.06], [12.5, 200.9, 0], [20.8, 200.6, -0.06]]) this.bench(x, z, yaw);
+    this.lamp(-7.2, 197.3, Math.PI / 2);
+    this.lamp(31.2, 197.3, -Math.PI / 2);
+    this.spots.drums.push({ x: 26.6, z: 203.6, yaw: 2.6 });
+    this.spots.boards.push({ x: 12.6, z: 195.4 });
+    // the changing huts: square to the beach so their doors can open (Huts gives them walls and a door)
+    [-36, -39.6, -43.2, -46.8, -50.4].forEach((x, i) => {
+      const tint = STRIPES[(i + 1) % STRIPES.length], z = 186.6 + (i % 2) * 0.25;
+      this.put('cabana', x, z, 0, { tint, far: 300 }, 2.2);
+      this.spots.huts.push({ x, z, tint });
+    });
+    this.lamp(-33.2, 189.2, 0.6);
+    this.lamp(-53.4, 189.4, -0.6);
+    // along the back of the beach
+    this.swing(-22.5, 200.5, 0);
+    this.bench(-14.5, 199.6, 0.1);
+    this.picnic(38, 204.6, 0.5);
+    this.put('bunting', 56.4, 199.9, 0.03, { far: 260 }, 0);
+    this.put('bunting', 63.6, 199.9, -0.03, { far: 260 }, 0);
+    for (const x of [52.9, 60, 67.1]) w.addCollider(x, 199.9, 0.08);
+    this.lamp(49.5, 199.6, 1.2);
+    this.lamp(70.5, 201, -1.2);
+    this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
+    this.spots.fireworks.push({ x: 14.5, z: 212.2 });
+    // rowing boats lying in the shallows, and a rod on the bathing platform
+    this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
+    this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
+  }
+
+  // ------------------------------------------------------------------ the camp behind the beach
+  private camp(): void {
+    this.picnic(-71.5, 178.2, 0.9);
+    this.put('crateStack', -49.2, 176.8, 0.8, { solid: 'tall' }, 1.2);
+    this.put('potSet', -57.6, 178.4, 2.2, { solid: 'low' }, 0.9);
+    this.put('sackPile', -50.6, 183.4, 0.2, { solid: 'low' }, 1);
+    this.spots.drums.push({ x: -66.3, z: 171.2, yaw: 0.85 });
+    this.lamp(-56.4, 166.6, 2.2);
+    this.lamp(-77.5, 174.5, 1.4);
+  }
+
+  // ------------------------------------------------------------------ the forest clearing: balloon field and picnic ground
+  private clearing(): void {
+    const w = this.world, c = w.meta.landmarks.clearing;
+    // the balloon stands on a round deck on the west side, with room for the envelope
+    const b = this.flat(c.x - 13, c.z - 5, 5, 3.4, (x, z) => this.offTrail(x, z) > 9);
+    this.put('balloonPad', b.x, b.z, 0, { y: b.top - 0.05, solid: 'low', far: 400 }, 9);
+    w.addBlock({ minX: b.x - 2.3, maxX: b.x + 2.3, minZ: b.z - 2.3, maxZ: b.z + 2.3, y0: b.low - 1, y1: b.top + 0.2 });
+    this.spots.balloon = { x: b.x, z: b.z, yaw: 0.4, tint: 0xd9534a };
+    this.put('crateStack', b.x + 3.9, b.z + 2.6, 0.7, { solid: 'tall' }, 1.2);
+    this.put('sackPile', b.x + 4.4, b.z + 0.6, 1.9, { solid: 'low' }, 1);
+    this.put('bunting', b.x + 1, b.z - 5.6, 0.12, { far: 260 }, 0);
+    for (const e of [-3.5, 3.5]) w.addCollider(b.x + 1 + e, b.z - 5.6, 0.08);
+    // picnic ground under strings of lamps
+    this.picnic(c.x - 9, c.z + 11.5, 0.35);
+    this.picnic(c.x - 15.5, c.z + 15, -0.5);
+    this.festoon(c.x - 12, c.z + 8.6, 0.1);
+    this.festoon(c.x - 12.5, c.z + 18.4, -0.15);
+    this.put('grill', c.x - 20.5, c.z + 10.5, 1.6, { solid: 'tall', far: 260 }, 2);
+    this.spots.stalls.push({ x: c.x - 20.5, z: c.z + 10.5, yaw: 1.6, kind: 'grill' });
+    // a well, a swing, benches round the edge
+    this.put('well', c.x + 14.5, c.z - 4, 0.6, { solid: 'tall', far: 300 }, 2.2);
+    this.spots.wells.push({ x: c.x + 14.5, z: c.z - 4 });
+    this.swing(c.x + 17, c.z + 12, -1.9);
+    this.bench(c.x + 11.5, c.z + 3.4, -1.75);
+    this.bench(c.x + 2.5, c.z - 17, 0.15);
+    for (const [dx, dz] of [[9.4, 7.2], [12.2, -0.4], [-2.2, -12.5]]) this.put('flowerPlanter', c.x + dx, c.z + dz, this.rnd() * 6, { solid: 'low' }, 0.8);
+    this.spots.boards.push({ x: -69.8, z: 100.7 });
+    for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-4.5, 19.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 2.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
+  }
+
+  // ------------------------------------------------------------------ the fishing hamlet at the old pier
+  private pier(): void {
+    const w = this.world;
+    this.put('crateStack', 247.4, 287.4, 0.3, { solid: 'tall' }, 1.2);
+    this.put('sackPile', 258.6, 290.4, 1.2, { solid: 'low' }, 1);
+    this.put('potSet', 240.8, 284.6, 0.4, { solid: 'low' }, 0.9);
+    this.put('basketSet', 245.6, 283.2, 2.1, { solid: 'low' }, 0.9);
+    this.put('barrelTable', 262.8, 287.6, 0.5, { solid: 'low' }, 1.2);
+    this.bench(263.5, 279.6, 0.25);
+    this.put('grill', 231.5, 281, 0.15, { solid: 'tall', far: 260 }, 2);
+    this.spots.stalls.push({ x: 231.5, z: 281, yaw: 0.15, kind: 'grill' }, { x: 243, z: 282, yaw: 0, kind: 'fish' });
+    this.put('well', 265.5, 271.5, 0.3, { solid: 'tall', far: 300 }, 2.2);
+    this.spots.wells.push({ x: 265.5, z: 271.5 });
+    this.festoon(240, 277.6, 0.12);
+    this.lamp(248.4, 294.2, 0.9);
+    this.lamp(255.6, 294.2, -0.9);
+    this.lamp(246, 271, 0.5);
+    this.lamp(270.5, 284, -1.2);
+    // rods along the pier (its deck is 1.55 m up), a boat in the lee of it
+    this.spots.fishing.push({ x: 253.1, z: 322, yaw: Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250.9, z: 336, yaw: -Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250, z: 349.8, yaw: 0, water: 'sea', y: 1.55 });
+    let bz = 312;
+    while (bz < 335 && w.terrainAt(246.4, bz - 1.6) > -0.62) bz += 1;
+    this.spots.boats.push({ x: 246.4, z: bz, yaw: Math.PI, tint: 0xe8a33a });
+  }
+
+  // ------------------------------------------------------------------ the surf beach
+  private surf(): void {
+    this.festoon(511, 79.5, Math.PI / 2 + 0.1);
+    this.spots.drums.push({ x: 513.6, z: 86.4, yaw: 1.3 });
+    this.picnic(515.5, 63.5, 1.2);
+    this.bench(519.5, 99.5, 1.45);
+    this.swing(524, 55, Math.PI / 2);
+    this.put('fireworkCrate', 536.5, 84, 1.1, { solid: 'low' }, 1.2);
+    this.spots.fireworks.push({ x: 536.5, z: 84 });
+    this.put('crateStack', 503.4, 74.6, 0.2, { solid: 'tall' }, 1.2);
+    this.put('flowerPlanter', 509.6, 85.8, 0, { solid: 'low' }, 0.8);
+    this.put('flowerPlanter', 509.4, 76.4, 0, { solid: 'low' }, 0.8);
+    this.lamp(507.5, 68, 1.4);
+    this.lamp(508, 97, 1.7);
+    this.lamp(523, 79, -1.6);
+  }
+
+  // ------------------------------------------------------------------ the lagoon landing
+  private lagoon(): void {
+    this.spots.fishing.push({ x: -339.5, z: 244.3, yaw: 0, water: 'lagoon', y: 0.22 });
+    this.spots.boats.push({ x: -348.5, z: 251.5, yaw: 2.3, tint: 0x3f9a6b });
+    this.bench(-322.5, 231.5, -1.25);
+    this.picnic(-316.5, 226, 0.4);
+    this.lamp(-327.5, 235.2, -1.6);
+    this.put('crateStack', -333.2, 236.4, 1, { solid: 'tall' }, 1.1);
+    this.put('basketSet', -329.4, 233.6, 2.2, { solid: 'low' }, 0.9);
+  }
+
+  // ------------------------------------------------------------------ up the mountain: the bell, the pool, the cliffs
+  private heights(): void {
+    const w = this.world, lm = w.meta.landmarks;
+    // the bronze bell beside the half-way pavilion (Sites sets the pavilion on a terrace by the trail near here)
+    {
+      const S = this.route.plan.stations;
+      let near = S[0];
+      for (const s of S) if (Math.hypot(s.x + 99, s.z + 122) < Math.hypot(near.x + 99, near.z + 122)) near = s;
+      const b = this.flat(near.x, near.z, 17, 2.7, (x, z) => { const off = this.offTrail(x, z); return off > 4.6 && off < 13 && Math.hypot(x + 99, z + 122) > 10.5 && w.terrainSteepAt(x, z) > 0.8; });
+      const y = b.top - 0.12;
+      this.put('bellTower', b.x, b.z, 0, { y, far: 420 }, 4.2);
+      w.addBlock({ minX: b.x - 1.77, maxX: b.x + 1.77, minZ: b.z - 1.77, maxZ: b.z + 1.77, y0: b.low - 1.5, y1: y + 0.5 });
+      for (const sz of [-1, 1]) w.addBlock({ minX: b.x - 0.75, maxX: b.x + 0.75, minZ: b.z + (sz > 0 ? 1.77 : -2.36), maxZ: b.z + (sz > 0 ? 2.36 : -1.77), y0: b.low - 1.5, y1: y + 0.33 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(b.x + sx * 1.35, b.z + sz * 0.95, 0.16);
+      this.spots.bells.push({ x: b.x, y, z: b.z, yaw: 0 });
+      this.lamp(b.x + 0.3, b.z + 3.6, Math.PI);
+    }
+    // a rod on the bank of the mountain pool
+    {
+      const p = lm.pool;
+      for (const a of [2.2, 2.9, 1.5, 3.6, 0.8, 4.3, 5, 5.7, 0.1]) {
+        let d = 2;
+        while (d < p.r + 6 && w.terrainAt(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d) < p.level - 0.05) d += 0.4;
+        const x = p.x + Math.sin(a) * (d + 0.5), z = p.z + Math.cos(a) * (d + 0.5), g = w.terrainAt(x, z);
+        if (d >= p.r + 6 || g - p.level > 0.9 || w.terrainSteepAt(x, z) < 0.86 || p.level - w.terrainAt(p.x + Math.sin(a) * (d - 3.5), p.z + Math.cos(a) * (d - 3.5)) < 0.4) continue;
+        this.spots.fishing.push({ x, z, yaw: a + Math.PI, water: 'fresh' });
+        w.keepClear(x, z, 1.6);
+        break;
+      }
+    }
+    // a swing on the edge of the windy cliffs, facing out to sea: the most level spot with a drop in front of it
+    {
+      const c = lm.cliffs, out = Math.atan2(c.x, c.z), ox = Math.sin(out), oz = Math.cos(out);
+      let best: { x: number; z: number } | null = null, cost = Infinity;
+      for (let x = c.x - 32; x <= c.x + 32; x += 2) for (let z = c.z - 32; z <= c.z + 32; z += 2) {
+        const h = w.terrainAt(x, z);
+        if (h < 20 || Math.hypot(x - c.x, z - c.z) < 8 || this.offPaths(x, z) < 4.5 || w.terrainSteepAt(x, z) < 0.92) continue;
+        let lo = h, hi = h;
+        for (let a = 0; a < 8; a++) { const g = w.terrainAt(x + Math.cos(a * Math.PI / 4) * 2.2, z + Math.sin(a * Math.PI / 4) * 2.2); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+        if (hi - lo > 0.5) continue;
+        const drop = h - Math.min(w.terrainAt(x + ox * 12, z + oz * 12), w.terrainAt(x + ox * 20, z + oz * 20));
+        const k = (hi - lo) * 2 - Math.min(drop, 18) * 0.25 + Math.hypot(x - c.x, z - c.z) * 0.03;
+        if (k < cost) { cost = k; best = { x, z }; }
+      }
+      if (best) {
+        this.swing(best.x, best.z, out);
+        this.lamp(best.x - ox * 2.5 - oz * 3.4, best.z - oz * 2.5 + ox * 3.4, out + 1.2);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ lamp posts along the summit trail and the paths
+  private trailLamps(lanterns: { x: number; z: number }[]): void {
+    const w = this.world, S = this.route.plan.stations;
+    const taken = (x: number, z: number, r: number) => lanterns.some((l) => Math.hypot(l.x - x, l.z - z) < r) || this.items.some((i) => Math.hypot(i.x - x, i.z - z) < (i.asset === 'lampPost' ? r : 1.6));
+    // the way to the summit: one every 26 m or so on alternate sides, and one at the foot and head of every ladder and bridge
+    let last = -100, side = 1;
+    for (let i = 14; i < S.length - 6; i++) {
+      const s = S[i];
+      if (s.kind !== 0) continue;
+      const edge = S[i + 2].kind !== 0 || S[i - 2].kind !== 0;
+      if (s.dist - last < (edge ? 9 : 22)) continue;
+      for (const sd of [side, -side]) {
+        const x = s.x - s.dz * 1.75 * sd, z = s.z + s.dx * 1.75 * sd, g = w.terrainAt(x, z);
+        if (Math.abs(g - s.y) > 0.75 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 7)) continue;
+        this.lamp(x, z, Math.atan2(s.x - x, s.z - z));
+        last = s.dist; side = -sd;
+        break;
+      }
+    }
+    // the other paths, more thinly
+    for (const path of w.meta.paths) {
+      if (path.id === 'main' || path.id === 'summit') continue;
+      const P = path.pts as [number, number][];
+      let walked = 0, next = 20, sd = 1;
+      for (let i = 1; i < P.length; i++) {
+        const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, len = Math.hypot(dx, dz) || 1;
+        while (next < walked + len) {
+          const t = (next - walked) / len, px = ax + dx * t, pz = az + dz * t;
+          next += 44;
+          for (const k of [sd, -sd]) {
+            const x = px - dz / len * 2 * k, z = pz + dx / len * 2 * k, g = w.terrainAt(x, z);
+            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || this.offTrail(x, z) < 12) continue;
+            this.lamp(x, z, Math.atan2(px - x, pz - z));
+            sd = -k;
+            break;
+          }
+        }
+        walked += len;
+      }
+    }
+  }
+
+  build(dressing: Dressing): void {
+    for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
+  }
+
+  /** Benches and picnic tables: the E prompt to sit down. */
+  offer(player: Player): Offer | null {
+    const p = player.pos;
+    let best: Seat | null = null, near = 0.95;
+    for (const s of this.seats) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d < near && Math.abs(s.y - p.y) < 1.5) { best = s; near = d; }
+    }
+    const s = best;
+    return s && { text: s.text, act: () => player.sitOn(s.x, s.z, s.y, s.yaw) };
+  }
+}

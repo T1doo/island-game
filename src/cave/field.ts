@@ -18,7 +18,7 @@ export interface Room { x: number; y: number; z: number; rx: number; rz: number;
 
 /** Rock put back into the air: a stalagmite or stalactite (cone), a rock bridge or shelf (slab), a boulder (ball). */
 export interface Solid {
-  kind: 'cone' | 'slab' | 'ball';
+  kind: 'cone' | 'slab' | 'ball' | 'rod';
   x: number; y: number; z: number;
   /** cone: base radius; slab: half length along its span; ball: radius */
   r: number;
@@ -26,6 +26,8 @@ export interface Solid {
   h: number;
   /** slab: half width */
   w?: number;
+  /** rod: its other end (x, y, z is the first, r the radius) */
+  to?: [number, number, number];
   yaw?: number;
 }
 
@@ -62,8 +64,12 @@ export function noise2(x: number, z: number): number {
 
 /** How far the rock of the walls bulges in (+) or gives way (-), in metres. */
 export function wallNoise(x: number, y: number, z: number): number {
-  return (noise3(x * 0.19 + 3.1, y * 0.3 + 7.7, z * 0.19 + 1.3) - 0.5) * 1.05
-    + (noise3(x * 0.61 + 11.5, y * 0.8 + 2.9, z * 0.61 + 5.2) - 0.5) * 0.36;
+  const big = noise3(x * 0.19 + 3.1, y * 0.3 + 7.7, z * 0.19 + 1.3) - 0.5;
+  // beds of harder stone stand out as ledges: a slow way out, a quick way back in underneath, stronger in some places
+  let b = (y + big * 2.2 + x * 0.07 - z * 0.05) / 1.35; b -= Math.floor(b);
+  const ledge = (b < 0.62 ? b / 0.62 : (1 - b) / 0.38) - 0.5;
+  const strong = noise2(x * 0.09 + 21.3, z * 0.09 + 6.4);
+  return big * 1.05 + (noise3(x * 0.61 + 11.5, y * 0.8 + 2.9, z * 0.61 + 5.2) - 0.5) * 0.42 + ledge * 0.34 * strong;
 }
 /** Unevenness of the floor, in metres. Gentle: it is walked on. */
 export function floorNoise(x: number, z: number): number {
@@ -109,11 +115,21 @@ export class CaveField {
       add(this.nt + i, q.x - r, q.x + r, q.z - r, q.z + r);
       grow(q.x - r, q.x + r, q.y - 1.5, q.y + q.h + 1.5, q.z - r, q.z + r);
     });
-    solids.forEach((s, i) => {
+    this.register = (s, i) => {
+      if (s.to) {
+        const r = s.r + 1;
+        add(this.nt + this.nr + i, Math.min(s.x, s.to[0]) - r, Math.max(s.x, s.to[0]) + r, Math.min(s.z, s.to[2]) - r, Math.max(s.z, s.to[2]) + r);
+        return;
+      }
       const r = (s.kind === 'slab' ? Math.hypot(s.r, s.w ?? 1) : s.r) + 1;
       add(this.nt + this.nr + i, s.x - r, s.x + r, s.z - r, s.z + r);
-    });
+    };
+    solids.forEach(this.register);
   }
+
+  private readonly register: (s: Solid, index: number) => void;
+  /** Something more to bump into, added after the rock itself (crystals, posts, small stalagmites). */
+  addSolid(s: Solid): void { this.solids.push(s); this.register(s, this.solids.length - 1); }
 
   /** Distance to the rock: negative in the air. Bounded by FAR away from the passages. */
   sdf(x: number, y: number, z: number): number {
@@ -240,6 +256,11 @@ function ellipse(a: number, b: number, r: number, ry: number): number {
 /** Distance to one piece of added rock: negative inside it. */
 function solidSdf(s: Solid, x: number, y: number, z: number): number {
   const dx = x - s.x, dz = z - s.z;
+  if (s.to) {
+    const ex = s.to[0] - s.x, ey = s.to[1] - s.y, ez = s.to[2] - s.z, dy = y - s.y;
+    const t = Math.max(0, Math.min(1, (dx * ex + dy * ey + dz * ez) / (ex * ex + ey * ey + ez * ez)));
+    return Math.sqrt((dx - ex * t) ** 2 + (dy - ey * t) ** 2 + (dz - ez * t) ** 2) - s.r;
+  }
   if (s.kind === 'cone') {
     const up = s.h > 0 ? 1 : -1, H = Math.abs(s.h), a = (y - s.y) * up;      // metres from the base towards the tip
     const taper = a <= 0 ? 1 : a >= H ? 0 : 1 - a / H;
