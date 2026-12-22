@@ -7,8 +7,10 @@
 .rail-hud .rail-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f0c675, #fff3d6); transform-origin: 0 50%; }
 .rail-hud .rail-bar.fire i { background: linear-gradient(90deg, #ff6a2a, #ffc25a); }
 .rail-hud .rail-bar.off { display: none; }
-html.touch .rail-hud { top: 10px; font-size: 13px; padding: 5px 13px; gap: 9px; }
-html.touch .rail-hud .rail-bar b { width: 42px; }
+/* (between the name of the place and the round buttons at the top right) */
+html.touch .rail-hud { left: calc(50% - 46px); top: 10px; font-size: 13px; padding: 5px 12px; gap: 8px; }
+html.touch .rail-hud .rail-speed { min-width: 50px; }
+html.touch .rail-hud .rail-bar b { width: 36px; }
 .rail-ticket { position: absolute; left: 50%; top: 24%; width: min(400px, 78vw); transform: translate(-50%, 24px) rotate(-2deg) scale(0.94); opacity: 0; pointer-events: none; transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1); border-radius: 8px; box-shadow: 0 14px 36px rgba(10, 30, 40, 0.42); }
 .rail-ticket.show { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
 html.touch .rail-ticket { top: 14%; width: min(330px, 46vw); }

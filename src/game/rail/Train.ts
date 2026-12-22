@@ -554,7 +554,7 @@ export class Train {
     this.cord = ease(this.cord, this.tooting > 0 ? 1 : 0, 14, dt); P.cord.position.y = 2.62 - 0.12 * this.cord;
     this.bellVel += (-this.bellSwing * 70 - this.bellVel * 1.5) * dt; this.bellSwing = clamp(this.bellSwing + this.bellVel * dt, -0.8, 0.8); P.bell.rotation.x = this.bellSwing;
     P.coal.scale.y = 0.12 + 0.95 * this.coal; P.coal.visible = this.coal > 0.02;
-    const h = this.host.hour(), night = 1 - THREE.MathUtils.smoothstep(h, 5.6, 7.0) * (1 - THREE.MathUtils.smoothstep(h, 17.4, 18.8));
+    const h = this.host.hour(), night = this.night = 1 - THREE.MathUtils.smoothstep(h, 5.6, 7.0) * (1 - THREE.MathUtils.smoothstep(h, 17.4, 18.8));
     this.flare = ease(this.flare, 0, 1.1, dt);
     const flick = 0.85 + 0.15 * Math.sin(this.clock * 13) * Math.sin(this.clock * 7.3), glow = (0.35 + 0.65 * this.fire + this.flare * 0.5) * flick;
     setLight(m, night, this.door * glow * (0.55 + 0.6 * night), glow);
@@ -617,6 +617,7 @@ export class Train {
     if (this.blow && (this.hiss -= dt) < 0) { this.hiss = 0.5; w.out(0, 2.2, -0.36, V); this.sound.steam(V.x, V.y, V.z, 0.6, 0.8); }
   }
   private hiss = 0;
+  private night = 0;
 
   /** Smoke from the chimney, steam from whistle, valves and cylinders. */
   private vapour(dt: number, near: number): void {
@@ -629,11 +630,11 @@ export class Train {
       const dark = clamp(0.62 - this.flare * 0.32 - (this.feeding >= 0 ? 0.15 : 0) + r() * 0.12, 0.2, 0.8), hard = 0.6 + this.reg;
       // one beat's puffs leave one after the other and at different speeds, so they join up into a plume and are no string of balls
       const late = r() * 0.2, up = (1.4 + hard * 1.5) * (0.55 + r() * 0.75), big = 0.75 + r() * 0.7;
-      this.puffs.emit(V.x - fx * late * 0.65, V.y + up * late * 0.9, V.z - fz * late * 0.65, fx * 0.35 + (r() - 0.5) * 0.7, up, fz * 0.35 + (r() - 0.5) * 0.7, (0.4 + 0.16 * hard) * big, 0.8 + r() * 0.5, 2.6 + r() * 2.3, dark * 1.12, dark, dark * 0.8, 0.3 + 0.15 * hard, 1.1, -0.35);
+      this.puffs.emit(V.x - fx * late * 0.65, V.y + up * late * 0.9, V.z - fz * late * 0.65, fx * 0.35 + (r() - 0.5) * 0.7, up, fz * 0.35 + (r() - 0.5) * 0.7, (0.4 + 0.16 * hard) * big, 0.8 + r() * 0.5, 2.6 + r() * 2.3, dark * (1.12 + 0.5 * this.night), dark, dark * (0.8 - 0.45 * this.night), (0.3 + 0.15 * hard) * (1 - 0.45 * this.night), 1.1, -0.35);
     }
     const jet = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, alpha: number) => {
       w.out(x, y, z, V); D.set(vx, vy, vz).transformDirection(w.matrix); const s = Math.hypot(vx, vy, vz);
-      this.puffs.emit(V.x, V.y, V.z, D.x * s + fx, D.y * s, D.z * s + fz, size, 0.9, life, 1.05, 0.97, 0.82, alpha, 2.4, -0.4);
+      this.puffs.emit(V.x, V.y, V.z, D.x * s + fx, D.y * s, D.z * s + fz, size, 0.9, life, 1.05, 0.97 - 0.2 * this.night, 0.82 - 0.47 * this.night, alpha * (1 - 0.35 * this.night), 2.4, -0.4);
     };
     this.drops.steam += dt * 26 * thin;
     while (this.drops.steam >= 1) {
@@ -652,7 +653,7 @@ export class Train {
     for (const w of this.wagons) {
       if (Math.abs(w.i - this.aboard) > 1 && w.i) continue;
       const o = CO.copy(origin).applyMatrix4(w.inverse), d = CD.copy(dir).transformDirection(w.inverse);
-      for (const b of w.kind === 'loco' && this.aboard > 0 ? ENGINE : BLOCKS[w.kind]) {
+      for (const b of this.aboard > 0 && w.kind === 'loco' ? ENGINE : this.aboard > 1 && w.kind === 'tender' ? HEAP : BLOCKS[w.kind]) {
         if (!b.cam) continue;
         let t0 = 0, t1 = best;
         const s = (p: number, q: number, lo: number, hi: number) => {
@@ -683,4 +684,6 @@ export class Train {
 }
 /** The engine as one lump, for the camera of somebody in a carriage. */
 const ENGINE: Block[] = [{ minX: -1, maxX: 1, y0: 0.7, y1: 2.95, minZ: -2.3, maxZ: -0.5, cam: true }, { minX: -0.6, maxX: 0.6, y0: 0.6, y1: 2.8, minZ: -0.5, maxZ: 2.2, cam: true }] as Block[];
+// (and not on the coal, where half the picture would be tender)
+const HEAP: Block[] = [{ minX: -1, maxX: 1, y0: 0.6, y1: 2.0, minZ: -1.4, maxZ: 1.4, cam: true }] as Block[];
 const CO = new THREE.Vector3(), CD = new THREE.Vector3();
