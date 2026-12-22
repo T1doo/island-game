@@ -13,4 +13,5 @@ export const NEWS: News[] = [
   { who: 'miduo', after: 'portrait.hung', line: '[笑]有你的那一张，苏茉要走了。|[点]挂在她的咖啡馆里，光很好。' },
   { who: 'sumo', after: 'portrait.hung', line: '[点]墙上那幅画，每天都有客人问，那个小小的人是谁。|[笑]我说，是熟客。' },
   { who: 'xiaoman', after: 'portrait.hung', line: '[笑]那张新画，我一眼就认出来了！|[指]站在水边的那个，是你！' },
+  { who: 'shitou', after: 'cave.answered', line: '[想]那天我在洞口歇脚，听见里头有拍子，一问一答。|[笑]我喊了它好几年，它可从没这么理过我。' },
 ];
