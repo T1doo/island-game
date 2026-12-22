@@ -19,7 +19,7 @@ const TREE_CLIMB = 1.6;
 /** How far the body hangs from the front of a ladder: the hands and the balls of the feet of the climbing pose come this far forwards. */
 const LADDER = 0.27;
 
-export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | 'zip' | 'fly';
+export type MoveState = 'ground' | 'air' | 'swim' | 'wall' | 'tree' | 'pose' | 'zip' | 'fly' | 'ride';
 const ZIP_SPEED = 24, FLY = 14, FLY_FAST = 32;
 
 /** Something with a trunk that can be climbed. */
@@ -60,6 +60,8 @@ export class Player {
   lookPitch = 0;
   /** Set by the game when the air has run out: the swimmer heads for the surface whatever the keys say. */
   surfacing = false;
+  /** Held on to a sea animal: where the feet are, which way the body points, and how fast it goes. Set every frame by sea/Rides. */
+  towed: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; vx: number; vy: number; vz: number } | null = null;
   private diveVel = 0;
   /** metres per second the swimmer is rising (negative: going down) */
   swimRise = 0;
@@ -100,6 +102,7 @@ export class Player {
   /** Climbing over the edge at the top of a ladder: up past the edge first, then in over it (`t` runs 0 to 1, backwards on the way down). */
   private over: { t: number; dir: 1 | -1; x: number; y: number; z: number } | null = null;
   private poseAnim: Anim = 'sit';
+  private rideAnim: Anim = 'drive';
   private poseTime = 0;
   private poseDuration = 0;
   private poseExit = 0;
@@ -230,6 +233,27 @@ export class Player {
     this.state = 'air'; this.airTime = 0.2;
   }
 
+  /**
+   * Sit in a vehicle. From here until `stopRide` the vehicle owns where the player is and which way they face
+   * (it writes `pos`, `yaw` and the character's transform after every update, see game/vehicles); the player only holds `anim`.
+   */
+  startRide(anim: Anim): void {
+    this.state = 'ride'; this.rideAnim = anim;
+    this.tree = null; this.gliding = false; this.dive = 0; this.gestureTime = 0;
+    this.vel.set(0, 0, 0);
+  }
+
+  /** What the rider is doing with their hands (steering left, right…). */
+  setRideAnim(anim: Anim): void { this.rideAnim = anim; }
+
+  /** Get out of the vehicle at a point beside it. */
+  stopRide(x: number, y: number, z: number, yaw: number): void {
+    if (this.state !== 'ride') return;
+    this.pos.set(x, y, z); this.yaw = yaw; this.vel.set(0, 0, 0);
+    this.state = 'air'; this.airTime = 0; this.noGrab = 0.4;
+    this.lean = 0; this.tiltX = 0; this.tiltZ = 0; this.offset = 0;
+  }
+
   /** Open or close the paraglider. Opens only in mid-air. */
   setGliding(on: boolean): void { this.gliding = on && this.state === 'air'; }
 
@@ -278,6 +302,18 @@ export class Player {
 
   update(dt: number, input: Input, camYaw: number, time: number): void {
     const w = this.world, p = this.pos;
+    if (this.towed && this.state === 'swim') {
+      const t = this.towed, c = this.character;
+      p.set(t.x, t.y, t.z); this.vel.set(t.vx, 0, t.vz); this.speed = Math.hypot(t.vx, t.vz); this.yaw = t.yaw;
+      // the head is a body's length ahead of the feet: it is under water when that end is
+      this.dive = Math.max(0, w.waterAt(p.x, p.z, time) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
+      this.tiltX = Math.PI / 2 - t.pitch; this.tiltZ = 0; this.lean = 0; this.offset = 0; this.anim = 'glide';
+      c.slopeFwd = 0; c.slopeSide = 0;
+      c.root.position.copy(p); c.root.rotation.set(this.tiltX, t.yaw, 0);
+      c.update(dt, 'glide', 0, 0, time);
+      return;
+    }
+    this.towed = null;
     // ---- desired direction (camera relative)
     let ix = 0, iz = 0, sprint = false, jump = false, letGo = false;
     if (!this.frozen) {
@@ -312,7 +348,9 @@ export class Player {
     if (!this.gliding) this.glideTime = 0;
     this.steer.set(this.gliding ? ix : 0, this.gliding ? iz : 0);
     if (this.state !== 'pose') this.poseLock = false;
-    if (this.state === 'zip') {
+    if (this.state === 'ride') {
+      this.anim = this.rideAnim; this.speed = 0;
+    } else if (this.state === 'zip') {
       // reeled in along the rope: straight at the anchor, a little above the ground on the way
       const to = this.zipTo, d = this.tmp.subVectors(to, p).length();
       this.zipSpeed = Math.min(ZIP_SPEED, this.zipSpeed + 55 * dt);

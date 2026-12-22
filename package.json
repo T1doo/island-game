@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/app/manifest.mjs",
+    "android": "npm run build && cap sync android",
     "preview": "vite preview",
     "bake": "node tools/terrain/bake.mjs",
     "models": "python tools/blender/build_all.py",
@@ -17,6 +18,9 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "@types/three": "^0.187.0",
     "pngjs": "^7.0.0",
     "puppeteer-core": "^26.1.0",

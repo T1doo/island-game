@@ -1,0 +1,78 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { dressVehicle, type VehicleMaterials } from './materials';
+import { SPECS } from './specs.gen';
+
+export type VehicleKind = 'car' | 'heli' | 'boat';
+
+/** A vehicle put together from its nodes, with the moving parts picked out. */
+export interface VehicleModel {
+  kind: VehicleKind;
+  root: THREE.Group;
+  mats: VehicleMaterials;
+  /** car: front left, front right, rear left, rear right; each `spin` turns about X inside its `mount` (steering, suspension) */
+  wheels: { mount: THREE.Group; spin: THREE.Object3D; rest: THREE.Vector3 }[];
+  steer: THREE.Object3D | null;
+  rotor: THREE.Object3D | null;
+  tailRotor: THREE.Object3D | null;
+  /** blurred disc shown instead of the blades at speed */
+  disc: THREE.Mesh | null;
+  motors: THREE.Object3D[];
+  props: THREE.Object3D[];
+}
+
+let pack: Promise<THREE.Group> | null = null;
+/** The vehicle models (public/models/vehicles.glb), loaded once on first use. */
+export function loadVehiclePack(): Promise<THREE.Group> {
+  return pack ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/vehicles.glb`).then((g) => g.scene);
+}
+
+const STEER_AXIS = new THREE.Vector3();
+
+export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE.ColorRepresentation, paint2?: THREE.ColorRepresentation): VehicleModel {
+  const root = new THREE.Group();
+  root.name = kind;
+  const take = (name: string): THREE.Object3D => {
+    const src = pack.getObjectByName(name);
+    if (!src) throw new Error(`vehicles.glb has no node ${name}`);
+    return src.clone(true);
+  };
+  const m: VehicleModel = { kind, root, mats: { all: new Map(), lamps: [] }, wheels: [], steer: null, rotor: null, tailRotor: null, disc: null, motors: [], props: [] };
+  root.add(take(`${kind}_body`));
+  if (kind === 'car') {
+    const spec = SPECS.car;
+    spec.wheels.forEach(([x, y, z]) => {
+      const mount = new THREE.Group(), spin = take('car_wheel');
+      mount.position.set(x, y, z);
+      spin.position.set(0, 0, 0);
+      const side = new THREE.Group();          // the model's outer face is +X: turn it round for the right-hand side
+      if (x < 0) side.rotation.y = Math.PI;
+      side.add(spin); mount.add(side); root.add(mount);
+      m.wheels.push({ mount, spin, rest: mount.position.clone() });
+    });
+    m.steer = take('car_steer');
+    root.add(m.steer);
+  } else if (kind === 'heli') {
+    m.rotor = take('heli_rotor'); m.tailRotor = take('heli_tail');
+    root.add(m.rotor, m.tailRotor);
+  } else {
+    for (const s of ['l', 'r']) {
+      const motor = take(`boat_motor_${s}`), prop = take(`boat_prop_${s}`);
+      // the propeller hangs on its motor so it turns with it
+      prop.position.sub(motor.position);
+      motor.add(prop); root.add(motor);
+      m.motors.push(motor); m.props.push(prop);
+    }
+    m.steer = take('boat_steer');
+    root.add(m.steer);
+  }
+  m.mats = dressVehicle(root, paint, paint2);
+  return m;
+}
+
+/** Turn the steering wheel to `angle` radians about its column. */
+export function turnSteering(m: VehicleModel, angle: number): void {
+  if (!m.steer) return;
+  const a = m.kind === 'car' ? SPECS.car.steerAxis : SPECS.boat.steerAxis;
+  m.steer.quaternion.setFromAxisAngle(STEER_AXIS.set(a[0], a[1], a[2]), angle);
+}
