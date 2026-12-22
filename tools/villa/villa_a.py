@@ -45,6 +45,7 @@ def shell(v):
     # stone planters at the terrace corners and between pool and deck
     for (a, c, b, d) in ((-16.6, 10.6, -14.8, 13.4), (-16.6, 20.8, -13.0, 23.1), (12.6, 22.5, 16.6, 23.1), (2.9, 13.5, 3.7, 20.5), (-16.6, 7.4, -14.5, 8.2)):
         v.block(a, F0, c, b, F0 + 0.55, d, S, skip='D', lm=0.5, mats={'U': 'soil'})
+        v.planting(a, c, b, d, F0 + 0.55)
 
     # pergola over the deck
     for x in (5.0, 10.4, 15.8):
@@ -154,6 +155,15 @@ def shell(v):
     ])
     v.wall(-14, -9, -14, -1, F1, C1, EXT, (P, P), lm=(0.5, 1), lod='-', openings=[dict(at=-5.5, w=3.5, sill=0.9, head=2.5, kind='glass', panes=3)])
     v.wall(14, -9, 14, 7, F1, C1, EXT, (P, S), lm=(1, 0.5), lod='+', openings=[dict(at=1.0, w=3.0, sill=1.2, head=2.5, kind='glass', panes=2)])
+
+    # string courses over the floor edge, dressed corners
+    for (a, b) in ((-14.17, -8.0), (-2.0, 14.17)):
+        v.band(a, -9, b, -9, C0 - 0.02, F1 + 0.05, -1)
+    v.band(-14, -9.17, -14, -1.2, C0 - 0.02, F1 + 0.05, -1)
+    v.band(14, -9.17, 14, 7.15, C0 - 0.02, F1 + 0.05, 1)
+    for (y0, y1) in ((F0 - 0.34, C0 - 0.02), (F1 + 0.05, C1)):
+        v.quoin(-14, -9, y0, y1, -1, -1)
+        v.quoin(14, -9, y0, y1, 1, -1)
 
     # ------------------------------------------------------------ first floor, interior walls
     v.wall(-8, -9, -8, -1, F1, C1, INT, (P, T), tile=1.5, openings=[dict(at=-8.7, w=0.9, head=2.3, kind='door', mat='walnut', hinge='b', swing=-1, label='卧室门')])
