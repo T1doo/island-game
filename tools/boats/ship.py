@@ -6,7 +6,9 @@ Sails, flags, glass lights and everything that moves are separate assets or are 
 """
 import math
 import random
+import sys
 
+import gundeck
 import numpy as np
 from bkit import (UP, ball, beam, box, face, grid, hexc, lathe, line, mix, norm, quadpanel, ring, rot_x, rot_y, rot_z, shade, sweep, tube, v3)
 
@@ -1174,12 +1176,9 @@ def lower(P):
         for dz in (-0.85, 0, 0.85):
             box(P, 'wood', c + v3(sx * 0.82, 0.2, dz), (0.11, 0.2, 0.03), TEAK)
         P.solid(sx * 0.67, sx * 0.97, F, F + 0.455, c[2] - 1.1, c[2] + 1.1)
-    for z, a in ((3.5, 0), (4.4, 1), (4.9, 2)):
-        lathe(P, 'china', [(0.05, 0), (0.1, 0.012), (0.11, 0.02), (0.0, 0.012)], 14, IVORY, at=c + v3(0.2 * (-1) ** a, 0.75, z - 4.1))
-        lathe(P, 'wood', [(0.038, 0), (0.042, 0.1), (0.034, 0.1), (0.03, 0.02), (0, 0.02)], 10, OAK, at=c + v3(-0.12 * (-1) ** a, 0.75, z - 4.0))
     lantern(P, v3(0, 2.6, 4.1), 0.13, hang=0.45); LAMPS.append((0, 2.6, 4.1, 1.1))
     lantern(P, v3(0, 2.6, -1.0), 0.13, hang=0.45); LAMPS.append((0, 2.6, -1.0, 1.1))
-    lantern(P, v3(0, 2.6, 8.0), 0.13, hang=0.45); LAMPS.append((0, 2.6, 8.0, 0.8))
+    lantern(P, v3(0, 2.6, 8.0), 0.13, hang=0.45); LAMPS.append((0, 2.6, 8.0, 1.2))
     lantern(P, v3(1.4, 2.6, -6.3), 0.12, hang=0.45); LAMPS.append((1.4, 2.6, -6.3, 0.9))
     for x, z in HAMMOCKS:
         hammock(P, v3(x, F, z))
@@ -1191,8 +1190,6 @@ def lower(P):
     crate(P, v3(2.7, F, -6.6), (0.42, 0.34, 0.4)); crate(P, v3(2.75, F + 0.68, -6.55), (0.3, 0.24, 0.3), 0.3); crate(P, v3(2.95, F, -5.65), (0.34, 0.27, 0.34), 0.12)
     for k, (x, z) in enumerate(((1.75, -6.75), (1.6, -6.35))):
         sack(P, v3(x, F, z), 0.4 * k)
-    # stove
-    c = v3(-2.7, F, 6.2 - 0.2)
     chest(P, v3(2.9, F, 5.9), math.pi / 2)
     # shot racks by the guns
     for side in (1, -1):
@@ -1215,8 +1212,9 @@ def hammock(P, c):
             s = -1 + 2 * j / m
             row.append(c + v3(s * w, 0.78 + 0.62 * abs(t) ** 2.2 * 0.55 + 0.22 * s * s * (1 - abs(t) ** 2), t * 1.05))
         pts.append(row)
-    grid(P, 'cloth', pts, CANVAS)
-    grid(P, 'cloth', [[p + UP * 0.004 for p in r] for r in pts], CANVAS, flip=True)
+    # (the upper sheet looks up, the lower one down: the baked light goes by it)
+    grid(P, 'cloth', [[p + UP * 0.004 for p in r] for r in pts], CANVAS)
+    grid(P, 'cloth', pts, CANVAS, flip=True)
     box(P, 'cloth', c + v3(0, 0.98, 0.72), (0.2, 0.05, 0.13), IVORY, R=rot_x(-0.35), ch=0.045)
     for t in (-1, 1):
         end = c + v3(0, 1.95, t * 1.75)
@@ -1417,6 +1415,7 @@ def build(P):
     topsides(P)
     cabin(P)
     lower(P)
+    gundeck.build(P, sys.modules[__name__])
     guns(P)
     wheel(P)
     masts(P)

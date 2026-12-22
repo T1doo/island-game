@@ -192,3 +192,16 @@ export const TEAS: Record<TeaKind, TeaSort> = {
   rock: { name: '手炒岩茶', dry: [0.2, 0.15, 0.1], thin: 0xe5a855, strong: 0x8a3a12, best: 11, taste: ['火香先到，茶味还没出来', '焦糖、木头和石头的味道，满口都是', '像一口浓浓的山'] },
   burnt: { name: '炒焦的茶', dry: [0.09, 0.075, 0.06], thin: 0xb98a55, strong: 0x3f2413, best: 8, taste: ['有股锅巴味', '焦香焦香的，意外地还能喝', '苦！不过是自己炒的，喝完它'] },
 };
+
+/** A basket two thirds full, for somebody who has been picking all morning (npc/wear.ts). */
+export function filledBasket(): THREE.Group {
+  const g = new THREE.Group(), leaf = new THREE.MeshStandardMaterial({ name: 'tea-shoot', vertexColors: true, roughness: 0.62, side: THREE.DoubleSide }), n = 80;
+  const heap = new THREE.InstancedMesh(sprig(), leaf, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(0.9, 0.9, 0.9);
+  for (let i = 0; i < n; i++) {
+    const r = Math.sqrt((i * 0.618) % 1) * BASKET.r * 0.84, a = i * 2.4;
+    heap.setMatrixAt(i, m.compose(p.set(Math.cos(a) * r, BASKET.h * 0.78 + 0.03 * (1 - (r / BASKET.r) ** 2) + 0.012 * ((i * 0.37) % 1), Math.sin(a) * r), q.setFromEuler(e.set(0.85 + 0.7 * ((i * 0.73) % 1), i * 1.9, 0)), s));
+  }
+  heap.computeBoundingSphere();
+  g.add(new THREE.Mesh(basket(), new THREE.MeshStandardMaterial({ name: 'tea-basket', vertexColors: true, roughness: 0.8 })), heap);
+  return g;
+}

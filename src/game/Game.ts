@@ -48,6 +48,7 @@ import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
 import { RANGE_FLOORS } from '../world/Range';
+import { doorGarden } from './play/SmallDoor';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
@@ -273,6 +274,8 @@ export class Game {
   private aimShift = 0;
   /** where the camera is being swung round to (a game that needs aiming has begun), until it is there or the player looks around */
   private faceTo: number | null = null; private facePitch: number | null = null;
+  /** Swing the camera round behind someone who faces `yaw`, or `beside` them (radians). */
+  private faceAt = (yaw: number, pitch?: number, beside = 0): void => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; };
   private focus = new THREE.Vector3();
   private adaptive = true;
   private baseTimeScale = 1;
@@ -392,7 +395,6 @@ export class Game {
     this.landmarks.peak.build(assets, this.dressing);
     this.isles.house.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
@@ -418,6 +420,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants)]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -673,7 +676,7 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: this.faceAt,
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
@@ -698,6 +701,8 @@ export class Game {
       this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); });
       this.play.guqin.attach(this.villas, this.interact);
       this.play.study.attach(this.villas, this.interact);
+      this.play.observatory.attach(this.villas);
+      this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -719,7 +724,7 @@ export class Game {
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
-        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, teaRows: () => this.tea.bushes, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
         newYear: NEW_YEAR.on,
       });
@@ -755,12 +760,14 @@ export class Game {
       this.sail = new Sail({
         world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, props: assets.props, store: this.play.store,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, openMap: () => this.atlas.open(),
+        face: this.faceAt,
       });
       this.scene.add(this.sail.group);
       this.ocean.shipShape(SHIP_WATER);
       this.interact.providers.unshift((pl) => this.sail.offer(pl));
       this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
       this.play.offShip = (p, r) => this.sail.offShip(p, r);
+      this.villas.outsideLamp = (at, out) => this.sail.ship.lampAt(at, out);
       this.train = new Train({
         world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, first: () => this.first.on,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time,
@@ -1413,7 +1420,11 @@ export class Game {
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
+    const atDice = this.sail.ship.dice.close;
+    if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
+    if (this.play.maze.tea.close) this.rig.boom = 2.5 / this.rig.dist;
+    if (this.play.door.close) this.rig.boom = 1.5 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.baths.update(dt, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);

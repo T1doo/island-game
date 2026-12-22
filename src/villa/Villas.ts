@@ -64,6 +64,8 @@ export class Villas {
   onTv: (v: Villa, sc: Screen) => void = () => {};
   /** the player lies down in a bed */
   onBed: () => void = () => {};
+  /** Lamp light on the player in rooms that are no villa's (the ship below deck): its strength, its colour into `out`. */
+  outsideLamp: (at: THREE.Vector3, out: THREE.Color) => number = () => 0;
 
   /** While the loading screen is up only the houses in sight are loaded (see `warm`); the others wait until the opening flight is over. */
   hold = false;
@@ -91,11 +93,11 @@ export class Villas {
   }
 
   /** Who works in a building and where they stand (world space, yaw as for people), or null until its data are there. */
-  staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[] }[] | null {
+  staff(id: string): { role: string; at: THREE.Vector3; yaw: number; path?: THREE.Vector3[]; seat?: number }[] | null {
     const v = this.villas.find((x) => x.site.id === id);
     if (!v?.data || !v.group.parent) return null;
     const base = v.group.position.y, at = (x: number, y: number, z: number) => { const [wx, wz] = toWorld(v.site, x, z); return new THREE.Vector3(wx, base + y, wz); };
-    return (v.data.staff ?? []).map((s) => ({ role: s.role, at: at(s.at[0], s.at[1], s.at[2]), yaw: s.r + v.site.rot * Math.PI / 2, path: s.path?.map(([x, z]) => at(x, s.at[1], z)) }));
+    return (v.data.staff ?? []).map((s) => ({ role: s.role, at: at(s.at[0], s.at[1], s.at[2]), yaw: s.r + v.site.rot * Math.PI / 2, path: s.path?.map(([x, z]) => at(x, s.at[1], z)), seat: s.seat === undefined ? undefined : base + s.seat }));
   }
 
   /**
@@ -158,6 +160,7 @@ export class Villas {
         lamp = Math.min(2.2, v.lampAt(l, this.tint)) * v.light.uniforms.uLampOn.value * (v.site.fill ?? 1);
       }
     }
+    if (lamp === 0) lamp = this.outsideLamp(player, this.tint);
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
     // it levels off: right under the lamps a white shirt would burn out

@@ -312,7 +312,7 @@ def bolt(solid, p, n, r=0.035):
     cylinder(solid, np.array(p), np.array(p) + n * 0.026, r * 0.5, r * 0.45, 6, shade(IRON, 1.3))
 
 
-def coil_round(solid, c, r, turns, w=0.018, col=ROPE, M=None):
+def coil_round(solid, c, r, turns, w=0.018, col=ROPE, M=None, seg=18, sides=5):
     from skit import torus
     for k in range(turns):
-        torus(solid, np.array(c) + UP * (k - (turns - 1) / 2) * w * 1.75, r + 0.4 * w, w, shade(col, 0.86 + 0.12 * (k % 2)), 18, 5, M=M)
+        torus(solid, np.array(c) + UP * (k - (turns - 1) / 2) * w * 1.75, r + 0.4 * w, w, shade(col, 0.86 + 0.12 * (k % 2)), seg, sides, M=M)

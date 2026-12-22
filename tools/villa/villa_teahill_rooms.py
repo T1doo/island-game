@@ -2,6 +2,8 @@
 
 `P(name, x, y, z, yaw)`: yaw in degrees, 0 = the item's front faces the court (+z), 90 = the sea (+x), -90 = -x, 180 = north.
 """
+import math
+
 from villa_rest_rooms import Room
 from villa_teahill import BAYS, BAYZ, C0, COURT, CX, F1, GN, GS, GX, PAV, PS, PX, RS, RX, UB, UC, WN, WS, WX, Y2, ZM, ZN, ZS, h_upper, upp, low, WY, WR
 
@@ -13,6 +15,16 @@ def furnish(v):
     roasting(R)
     upstairs(R)
     outside(R)
+    staff(R)
+
+
+def staff(R):
+    """Where the tea master works: behind the counter, at the racks in the roasting room, and a stool in the court for the evening."""
+    def post(role, x, y, z, yaw, **more):
+        R.v.col.extra.setdefault('staff', []).append(dict(role=role, at=[x, y, z], r=round(math.radians(yaw), 4), **more))
+    post('master', -4.35, 0.012, -3.1, 0)
+    post('rack', -11.62, 0.012, WN + 1.45, 180)
+    post('rest', 4.17, -0.47, 8.9, 90, seat=-0.036)
 
 
 def columns(R):
