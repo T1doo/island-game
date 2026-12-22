@@ -58,7 +58,9 @@ async function boot() {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen
       splash.leave();
+      if (!params.has('auto') || params.has('fly')) game.arrive();
       if (!params.has('manual')) game.start();
+      void game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
       watchForLateUpdate();
       if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
         saveLook(game.player.character.look);

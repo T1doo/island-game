@@ -24,6 +24,8 @@ export class Campfire {
   lit = false;
   /** How high the fire burns, 0..1: follows `lit` over a couple of seconds. */
   level = 0;
+  /** Fat has dripped into it: the flames leap for a moment (set to 1, it dies down by itself). */
+  flare = 0;
   /** Called when the fire is lit (true) or put out (false). */
   onChange: (lit: boolean) => void = () => {};
   private readonly light = new THREE.PointLight(0xff9440, 0, 18, 1.7);
@@ -85,12 +87,13 @@ export class Campfire {
     const target = this.lit ? 1 - 0.55 * rain : 0;      // the rain beats it down, but it does not go out
     this.level += (target - this.level) * (1 - Math.exp(-dt * (this.lit ? 0.9 : 1.6)));
     if (!this.lit && this.level < 0.004) this.level = 0;
+    this.flare *= Math.exp(-dt * 3.2);
     const on = this.level > 0;
     this.group.children.forEach((o) => { if (o !== this.light) o.visible = on; });
-    this.uniforms.uTime.value = time; this.uniforms.uLevel.value = this.level; this.uniforms.uDay.value = day;
+    this.uniforms.uTime.value = time; this.uniforms.uLevel.value = this.level * (1 + 0.22 * this.flare); this.uniforms.uDay.value = day;
     // firelight: two slow swells and a fast flutter, stronger after dark when the eye is open to it
     const flick = 0.78 + 0.13 * Math.sin(time * 9.3) + 0.07 * Math.sin(time * 23.1 + 1.3) + 0.06 * Math.sin(time * 4.1 + 0.7);
-    this.light.intensity = this.level * flick * (26 - 10 * day);
+    this.light.intensity = this.level * (1 + 0.35 * this.flare) * flick * (26 - 10 * day);
     this.light.position.set(0.06 * Math.sin(time * 7.1), 0.85 + 0.05 * Math.sin(time * 11.3), 0.06 * Math.cos(time * 5.7));
   }
 
