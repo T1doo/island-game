@@ -387,15 +387,17 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   });
 
   // ---- at the top of the tree: legs gripping, both hands working overhead
-  const pickA: BodyPose = {
-    hips: { dy: -0.2, z: -0.07, pitch: 0.1 }, spine: [-0.06, 0, 0], head: [-0.55, 0, 0],
-    armL: { upper: [0.22, 0.9, 0.36], lower: [-0.16, 0.9, 0.4], grip: 0.3 },
-    armR: { upper: [-0.3, 0.82, 0.48], lower: [0.2, 0.86, 0.46], grip: 0.7 },
+  // (one hand steadies the fruit from below, the other reaches over it, closes, twists it off its stalk and brings it down)
+  const working = (up: number, turn: number, near: V3, far: V3, holdL: number, holdR: number): BodyPose => ({
+    hips: { dy: -0.2 + up * 0.02, z: -0.07, pitch: 0.1 }, spine: [-0.06 - up * 0.04, turn, 0], head: [-0.55, 0, 0],
+    armL: { upper: [0.26, 0.84 + up * 0.04, 0.44], lower: near, palm: [-0.8, 0.35, -0.2], grip: holdL },
+    armR: { upper: [-0.26, 0.84 + up * 0.08, 0.42 - up * 0.06], lower: far, palm: [0.75, -0.3 + turn * 3, -0.2], grip: holdR },
     legL: { upper: [0.62, -0.05, 0.78], lower: [-0.4, -0.88, 0.25], end: [-0.3, -0.5, 0.8] },
     legR: { upper: [-0.62, -0.05, 0.78], lower: [0.4, -0.88, 0.25], end: [0.3, -0.5, 0.8] },
-  };
-  const pickB: BodyPose = { ...pickA, spine: [-0.1, 0.06, 0], armL: { upper: [0.3, 0.82, 0.48], lower: [-0.2, 0.86, 0.46], grip: 0.7 }, armR: { upper: [-0.22, 0.9, 0.36], lower: [0.16, 0.9, 0.4], grip: 0.3 } };
-  loop('pick', 0.7, pickA, pickB);
+  });
+  const open = working(0.4, 0, [-0.18, 0.84, 0.5], [0.2, 0.88, 0.42], 0.28, 0.12), closed = working(0.9, 0.05, [-0.2, 0.84, 0.5], [0.26, 0.86, 0.42], 0.42, 0.62);
+  const twisted = working(0.5, -0.09, [-0.2, 0.8, 0.54], [0.3, 0.74, 0.58], 0.42, 0.66), down = working(-1, -0.05, [-0.24, 0.66, 0.7], [0.3, 0.56, 0.76], 0.4, 0.64);
+  out.push(rig.clip('pick', [{ t: 0, pose: open }, { t: 0.18, pose: closed }, { t: 0.36, pose: twisted }, { t: 0.56, pose: down }, { t: 0.8, pose: open }]));
 
   // ---- sitting on the ground, leaning back on the hands
   const sitA: BodyPose = {

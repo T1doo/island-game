@@ -11,12 +11,12 @@ interface RingOpts { range: number; count: number; blades: number; width: number
  * sits close to the camera; a sparser ring of broader blades carries the lawn into the distance.
  *
  * Each pool is cut into a grid of tiles, and `update` draws only the tiles the camera can see: most of the lawn
- * around the camera is behind it or off to the sides.
+ * around the camera is behind it or off to the sides. A pool is one draw call all the same: where its tufts stand is kept
+ * in a texture, every tile holds equally many, and the shader is told the numbers of the tiles that are in view.
  */
 export class Grass {
   readonly mesh = new THREE.Group();
   private rings: Ring[] = [];
-  private density = 1;
   /** ground that is built over, as a map of squares half a metre wide that repeats around the camera */
   private bare = new THREE.DataTexture(new Uint8Array(BARE_N * BARE_N), BARE_N, BARE_N, THREE.RedFormat, THREE.UnsignedByteType);
   private bareRects: Rect[] = [];
@@ -27,9 +27,10 @@ export class Grass {
     this.bare.wrapS = this.bare.wrapT = THREE.RepeatWrapping;
     this.bare.magFilter = this.bare.minFilter = THREE.NearestFilter;
     this.bare.needsUpdate = true;
-    this.addRing({ range: 30, count: 46000, blades: 9, width: 0.0105, height: 1.12, spread: 0.24, seed: 99, joint: true });
+    // (counts are squares of a multiple of TILES, so that every tile gets equally many)
+    this.addRing({ range: 30, count: 216 ** 2, blades: 9, width: 0.0105, height: 1.12, spread: 0.24, seed: 99, joint: true });
     // (a blade in the distance is a few pixels: one triangle each, and twice as many of them)
-    this.addRing({ range: 96, count: 62000, blades: 11, width: 0.024, height: 1.08, spread: 0.5, seed: 7, joint: false });
+    this.addRing({ range: 96, count: 248 ** 2, blades: 11, width: 0.024, height: 1.08, spread: 0.5, seed: 7, joint: false });
   }
 
   private addRing(o: RingOpts): void {
@@ -74,16 +75,24 @@ export class Grass {
       const tx = Math.min(TILES - 1, Math.floor(off[i * 4] / size)), tz = Math.min(TILES - 1, Math.floor(off[i * 4 + 1] / size));
       lists[tz * TILES + tx].push(off[i * 4], off[i * 4 + 1], off[i * 4 + 2], off[i * 4 + 3]);
     }
+    const per = Math.max(...lists.map((l) => l.length / 4)), rows = Math.ceil(per * lists.length / TUFTS_W);
+    const places = new Float32Array(TUFTS_W * rows * 4).fill(2);          // (a tuft that a tile is short of has 2 for its chance to grow: it never does)
+    lists.forEach((list, t) => places.set(list, t * per * 4));
+    const tufts = new THREE.DataTexture(places, TUFTS_W, rows, THREE.RGBAFormat, THREE.FloatType);
+    tufts.needsUpdate = true;
+    const ring: Ring = { range: o.range, size, per, tiles: { value: new Int32Array(TILES * TILES).map((_, t) => t) }, each: { value: per }, count: TILES * TILES, mesh: null!, geo: new THREE.InstancedBufferGeometry() };
 
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    const uniforms = { ...allUniforms(), uRange: { value: o.range }, uWidth: { value: o.width }, uHeight: { value: o.height }, uBare: { value: this.bare } };
+    const uniforms = { ...allUniforms(), uRange: { value: o.range }, uWidth: { value: o.width }, uHeight: { value: o.height }, uBare: { value: this.bare }, uTufts: { value: tufts }, uTiles: ring.tiles, uEach: ring.each };
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', /* glsl */ `#include <common>
           ${GLSL_COMMON}
           attribute vec4 blade;
-          attribute vec4 offset;
+          uniform highp sampler2D uTufts;
+          uniform int uTiles[${TILES * TILES}];
+          uniform int uEach;
           uniform float uRange, uWidth, uHeight, uClose;
           uniform sampler2D uBare;
           varying vec3 vGrassCol;
@@ -91,6 +100,8 @@ export class Grass {
           varying float vTip;`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', /* glsl */ `
+          int tuft = uTiles[gl_InstanceID / uEach] * ${per} + gl_InstanceID % uEach;
+          vec4 offset = texelFetch(uTufts, ivec2(tuft % ${TUFTS_W}, tuft / ${TUFTS_W}), 0);
           vec2 cell = mod(offset.xy - uCamPos.xz, uRange) - uRange * 0.5;
           vec2 wxz0 = uCamPos.xz + cell;
           float dist = length(cell);
@@ -167,32 +178,25 @@ export class Grass {
       lampLit(shader);
     };
     mat.userData.lampLit = true;
-    mat.customProgramCacheKey = () => 'grass-v7';
-    const ring: Ring = { range: o.range, size, tiles: [] };
-    lists.forEach((list, t) => {
-      if (!list.length) return;
-      const geo = new THREE.InstancedBufferGeometry();
-      geo.setAttribute('position', position);
-      geo.setAttribute('blade', blade);
-      geo.setIndex(index);
-      geo.setAttribute('offset', new THREE.InstancedBufferAttribute(new Float32Array(list), 4));
-      geo.instanceCount = list.length / 4;
-      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;          // `update` decides
-      mesh.receiveShadow = true;
-      mesh.castShadow = false;
-      mesh.matrixAutoUpdate = false;
-      this.mesh.add(mesh);
-      ring.tiles.push({ mesh, geo, total: list.length / 4, x: (t % TILES + 0.5) * size, z: (Math.floor(t / TILES) + 0.5) * size });
-    });
+    mat.customProgramCacheKey = () => `grass-v8-${per}`;
+    const geo = ring.geo;
+    geo.setAttribute('position', position);
+    geo.setAttribute('blade', blade);
+    geo.setIndex(index);
+    geo.instanceCount = ring.count * per;
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+    const mesh = ring.mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;          // `update` decides
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.matrixAutoUpdate = false;
+    this.mesh.add(mesh);
     this.rings.push(ring);
   }
 
   /** Draw only a fraction of the tufts (they are shuffled, so the lawn thins evenly). */
   setDensity(f: number): void {
-    this.density = f;
-    for (const r of this.rings) for (const t of r.tiles) t.geo.instanceCount = Math.max(1, Math.round(t.total * f));
+    for (const r of this.rings) { r.each.value = Math.max(1, Math.min(r.per, Math.round(r.per * f))); r.geo.instanceCount = r.count * r.each.value; }
   }
 
   /** Ground without grass: the floors of houses that the player has built. */
@@ -226,9 +230,10 @@ export class Grass {
     this.paintBare(cx, cz);
     for (const r of this.rings) {
       const R = r.range, half = R / 2, h = r.size / 2, edge = half - h - 0.01, padY = r.size * 0.25 + 0.6;
-      for (const t of r.tiles) {
+      r.count = 0;
+      for (let t = 0; t < TILES * TILES; t++) {
         // where the shader puts this tile: wrapped into the square around the camera
-        const rx = ((t.x - cx) % R + R) % R - half, rz = ((t.z - cz) % R + R) % R - half;
+        const rx = (((t % TILES + 0.5) * r.size - cx) % R + R) % R - half, rz = (((Math.floor(t / TILES) + 0.5) * r.size - cz) % R + R) % R - half;
         let visible = false;
         // a tile on the seam of the wrap shows on both sides of the square
         for (let ix = 0; ix < (Math.abs(rx) > edge ? 2 : 1) && !visible; ix++) {
@@ -246,17 +251,21 @@ export class Grass {
             visible = _frustum.intersectsBox(_box);
           }
         }
-        t.mesh.visible = visible;
+        if (visible) r.tiles.value[r.count++] = t;
       }
+      r.mesh.visible = r.count > 0;
+      r.geo.instanceCount = r.count * r.each.value;
     }
   }
 }
 
-interface Tile { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; total: number; x: number; z: number }
-interface Ring { range: number; size: number; tiles: Tile[] }
+/** `per`: tufts in a tile, of which the first `each` are drawn. `tiles`: numbers of the tiles in view, the first `count` of them. */
+interface Ring { range: number; size: number; per: number; tiles: { value: Int32Array }; each: { value: number }; count: number; mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry }
 interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
 /** The map of bare ground: squares a side, and the size of a square in metres. Together wider than the lawn (96 m). */
 const BARE_N = 256, BARE_M = 0.5;
 /** Tiles along each side of a pool. */
 const TILES = 8;
+/** Width of the texture that holds the places of the tufts. */
+const TUFTS_W = 256;
 const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _box = new THREE.Box3();

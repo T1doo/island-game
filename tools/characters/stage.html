@@ -39,7 +39,7 @@ const W = innerWidth, H = innerHeight, cols = num('cols', Math.min(6, times.leng
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true, alpha: q.has('icons') });
 renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.setScissorTest(true);
-await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb']); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
+await loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb', '/models/finds.glb', '/models/catch.glb', '/models/lamp.glb']); lightHeld(renderer); G.uAmbient.value.setRGB(0.43, 0.98, 2.2);
 const scene = new THREE.Scene(); if (q.has('icons')) document.body.style.background = 'none'; else scene.background = new THREE.Color(0x9fc4dc);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x9a8a6a, 1.7));
 const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -54,7 +54,7 @@ const terrain = new Proxy({
   heightAt: ground, terrainAt: ground, groundAt: ground, climbAt: ground, normalAt: nrm, terrainNormalAt: nrm, climbNormalAt: nrm,
   terrainSteepAt: (x, z) => nrm(x, z).y, steepAt: (x, z) => nrm(x, z).y, climbSteepAt: (x, z) => nrm(x, z).y,
   waterAt: (x, z) => (sea ? 0 : water && z > 0.7 ? -0.9 : -1e9), deckAt: () => -1e9, solidTopAt: () => -1e9, blocked: () => false, ceilingAt: () => Infinity,
-  resolveColliders() {}, resolveSolids: () => -Infinity,
+  resolveColliders() {}, resolveSolids: () => -Infinity, leaves: [],
 }, { get: (o, k) => o[k] ?? (() => 0) });
 const geo = new THREE.PlaneGeometry(40, 40, 1, 400).rotateX(-Math.PI / 2);
 for (let i = 0, p = geo.attributes.position; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
@@ -96,7 +96,7 @@ if (['bell', 'deckbell', 'drums', 'chime', 'well'].includes(act)) {
 if (cliff || high) {
   const inv = new Inventory(false);
   for (const [id, n] of [['piton', 8], ['glider', 1], ['jetpack', 1], ['ropegun', 1]]) inv.add(id, n);
-  gear = new Gear(player, terrain, { nearest: () => null }, { nearest: () => null, onLoot() {}, reset() {} }, inv);
+  gear = new Gear(player, terrain, { nearest: () => null }, { nearest: () => null, list: [], onLoot() {}, reset() {} }, inv);
   scene.add(gear.group);
 }
 let time = 0;
@@ -113,7 +113,7 @@ if (q.has('fp')) {
 }
 const step = (dt = 1 / 60) => {
   if (fp) { fp.ride = fishing?.busy ? 'fishing' : ''; fp.begin(dt, input, false); if (q.has('eyes')) fp.aim(); camYaw = fp.rig0.yaw; }
-  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); fp?.arms(dt); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input); toy?.update(dt, time, input); fp?.view(dt, time);
+  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); fp?.arms(dt); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input); toy?.update(dt, time, input); fp?.view(dt, time); fp?.through(false);
   hits.clear(); time += dt;
 };
 const run = (s) => { for (let i = Math.round(s * 60); i > 0; i--) step(); };
