@@ -36,7 +36,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', cliffTop: '崖顶小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -55,7 +55,7 @@ export const POIS: Poi[] = [
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
   { id: 'surfShack', name: '冲浪小屋', kind: 'building', x: 522, z: 62, built: true },
-  { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '泻湖边的小木筏码头，可以钓热带鱼、划小船' },
+  { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },
@@ -89,7 +89,7 @@ export const POIS: Poi[] = [
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
   { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
-  { id: 'cliffs', name: '风之崖观景亭', kind: 'viewpoint', x: -372, z: -196, built: true, blurb: '西北海崖上的观景亭' },
+  { id: 'cliffs', name: '风之崖观景亭', kind: 'viewpoint', x: -426, z: -225, built: true, blurb: '崖顶边上的观景台，屋顶像一对翅膀，正对大海和日落' },
   { id: 'seaTemple', name: '海神殿', kind: 'water', x: -76, z: 386, built: true, blurb: '沉在海底的石殿，水深十来米：点亮四块石碑，石莲花就会打开。潜下去看看' },
   { id: 'seaArch', name: '海底石拱门', kind: 'water', x: -40, z: 437, built: true, blurb: '海底断崖下爬满珊瑚的巨大石拱，常有蝠鲼游过，可以抓着它一起游' },
   { id: 'blueHole', name: '蓝洞', kind: 'water', x: -196, z: 392, built: true, blurb: '海湾里一口深四十多米的蓝洞，洞底藏着宝箱，气泡泉能换气' },
@@ -117,7 +117,7 @@ export const CHEST_SPOTS: PlanPoint[] = [
   { id: 'watchtower', name: '瞭望塔', x: 146, z: -220 },
   { id: 'ropeBridge', name: '云索桥西端', x: 45.4, z: -153.2 },
   { id: 'summit', name: '望海峰顶', x: 50, z: -199 },
-  { id: 'cliffs', name: '风之崖', x: -376, z: -199 },
+  { id: 'cliffs', name: '风之崖', x: -418, z: -226 },
   { id: 'pierEnd', name: '栈桥尽头', x: 252, z: 347 },
   { id: 'surfShack', name: '冲浪小屋后', x: 526, z: 58 },
   { id: 'riverBridge', name: '木桥下', x: 100, z: 16 },
