@@ -46,7 +46,7 @@ const AS_DRAWN = new Set([
 /** Metres from which the far model of a set piece is drawn, if it has one. */
 const FAR = 24;
 /** The same for things that are large and seen whole from further away. */
-const FAR_OF: Record<string, number> = { treeHouse: 75, treeDeck: 75, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60 };
+const FAR_OF: Record<string, number> = { treeHouse: 75, treeDeck: 75, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60, watchtower: 60, climbShelter: 45 };
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */
