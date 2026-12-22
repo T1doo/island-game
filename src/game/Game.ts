@@ -1329,7 +1329,8 @@ export class Game {
     this.slideView(dt);
     this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
-    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
+    if (this.first.on) this.arrival.cut();
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);

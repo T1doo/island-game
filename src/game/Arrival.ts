@@ -40,6 +40,9 @@ export class Arrival {
 
   private readonly skip = (): void => { if (this.t > 0 && !this.over) this.over = 1; };
 
+  /** No flight after all: the player looks through their own eyes now. */
+  cut(): void { if (this.t >= 0) this.end(); }
+
   private end(): void {
     this.t = -1;
     document.body.classList.remove('arriving');
