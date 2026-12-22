@@ -9,6 +9,7 @@ import numpy as np
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, out
 from scenery_props import bind
+from scenery_pier import fish_house, pier
 from scenery_tent import tent
 from scenery_tower import beam
 from skit import DARK, IRON, PAINT_WHITE, ROPE, STONE, WARM, WHITE, lathe, rope, sheet, sphere, torus
@@ -72,3 +73,5 @@ def step_stones(emit):
 def build_harbor(emit):
     step_stones(emit)
     tent(emit)
+    pier(emit)
+    fish_house(emit)

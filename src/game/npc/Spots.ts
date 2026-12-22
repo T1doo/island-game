@@ -3,6 +3,7 @@ import type { Dressing } from '../../world/Dressing';
 import type { Landmarks } from '../../world/Landmarks';
 import type { Route } from '../../world/Route';
 import type { Sites } from '../../world/Sites';
+import { FISH_HOUSE } from '../../world/Harbor';
 import { TENTS } from '../../world/tents';
 import type { World } from '../../world/World';
 import { ringerPlace } from '../play/Instruments';
@@ -102,7 +103,7 @@ export class Spots {
       const s = Math.sin(t.yaw), c = Math.cos(t.yaw);
       named.set(`home:${t.id}Tent`, { x: t.x + s * 1.9, z: t.z + c * 1.9, y: w.terrainAt(t.x, t.z) + 0.18, yaw: t.yaw + Math.PI, from: [t.x + s * 4.1, t.z + c * 4.1] });
     }
-    named.set('home:shed', { x: m.pier.x - 6.5, z: m.pier.z - 4.6, yaw: Math.PI });
+    { const h = FISH_HOUSE; named.set('home:shed', { x: h.x, z: h.z + h.wall + 0.5, y: w.groundAt(h.x, h.z + h.wall + 0.5, w.terrainAt(h.x, h.z) + 0.9), yaw: Math.PI, from: [h.x, h.z + h.steps] }); }
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
     { const x = m.surf.x - 38.5, z = m.surf.z + 11, yaw = Math.PI / 2 - 0.1; named.set('home:surf', { x: x + Math.sin(yaw) * 4.2, z: z + Math.cos(yaw) * 4.2, yaw: yaw + Math.PI }); }
     {
