@@ -37,6 +37,7 @@ import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
+import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
@@ -153,6 +154,7 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    lightHeld(this.renderer);
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 1.5);
     this.pixelRatio = this.maxPixelRatio;
 
