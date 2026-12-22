@@ -13,9 +13,10 @@ import { Darts } from './Darts';
 import { Foosball } from './Foosball';
 import { ParlourHud } from './ParlourHud';
 import { ParlourSound } from './ParlourSound';
+import type { RivalHost } from './rival';
 
 export interface ParlourHost {
-  player: Player; camera: THREE.PerspectiveCamera; audio: AudioSystem; villas: Villas; store: Store;
+  player: Player; camera: THREE.PerspectiveCamera; audio: AudioSystem; villas: Villas; store: Store; rivals: RivalHost;
   notify: (text: string) => void; first: () => boolean; fov: () => number; camYaw: () => number;
   /** turn the camera rig (or the eyes) this way, for when it takes over again */
   look: (yaw: number, pitch: number) => void;
@@ -37,8 +38,8 @@ export class Parlour {
   private took = false;
 
   constructor(private host: ParlourHost) {
-    const { player, camera, store, notify, first, fov, villas } = host;
-    this.ctx = { player, camera, store, notify, first, fov, sound: new ParlourSound(host.audio), hud: new ParlourHud(), clip: (o, d, m) => villas.clipCamera(o, d, m) };
+    const { player, camera, store, notify, first, fov, villas, rivals } = host;
+    this.ctx = { player, camera, store, notify, first, fov, rivals, sound: new ParlourSound(host.audio), hud: new ParlourHud(), clip: (o, d, m) => villas.clipCamera(o, d, m) };
     villas.dressers.push((v) => this.furnish(v));
   }
 
