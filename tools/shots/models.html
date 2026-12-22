@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Development page for looking at set pieces outside the game, with their real materials. Open it through the dev server:
        /tools/shots/models.html?assets=cabana:ff6f91,lifeguard,stallFruit&yaw=0.6&elev=0.25
-     assets: names from scenery.glb / play.glb / dressing.glb / props.glb, optional :rrggbb tint and :lift in metres. Other parameters: gap, yaw, elev, zoom, hour (night when > 19), ty + d (look at height ty from distance d). -->
+     assets: names from scenery.glb / play.glb / npc.glb / dressing.glb / props.glb, optional :rrggbb tint and :lift in metres. Other parameters: gap, yaw, elev, zoom, hour (night when > 19), ty + d (look at height ty from distance d). -->
 <html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
 <script type="module">
 import * as THREE from 'three';
@@ -29,7 +29,7 @@ await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', 
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play');
+for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['npc', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play');
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
 const gap = +(q.get('gap') || 0.8);

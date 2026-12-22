@@ -68,7 +68,8 @@ export class Character {
   private airFor = 0;
   private fallSpeed = 0;
 
-  constructor(look?: Partial<Look>) {
+  /** `skinSize`: resolution of the painted skin (see Avatar); left out for the player. */
+  constructor(look?: Partial<Look>, private skinSize?: number) {
     this.root.rotation.order = 'YXZ';
     this.root.add(this.pivot);
     this.look = look ? normalizeLook(look) : loadLook();
@@ -88,7 +89,7 @@ export class Character {
     const gen = ++this.generation;
     const [asset, lib] = await Promise.all([loadBody(look.body), loadAnims()]);
     if (gen !== this.generation) return;
-    const avatar = new Avatar(asset, look.body);
+    const avatar = new Avatar(asset, look.body, this.skinSize);
     await avatar.applyLook(this.look.body === look.body ? this.look : look);
     if (gen !== this.generation) { avatar.dispose(); return; }
     const animator = new Animator(avatar.object, lib, asset.meta.pelvis, asset.scene, avatar.scale);

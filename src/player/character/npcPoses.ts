@@ -1,0 +1,283 @@
+import * as THREE from 'three';
+import type { BodyPose, Foot, Hips, Key, Limb, PoseRig, V3 } from './poses';
+
+/**
+ * What the islanders do with their day: sweeping, strumming, painting, mending nets, tai chi, keeping shop, and the
+ * gestures that go with a conversation. Built like the clips in poses.ts; every name starts with `n_`.
+ *
+ * Things held in both hands (a broom, a rod) are laid through the two palms by the game (see npc/wear.ts), so the hands here
+ * only have to be in the right places. A ukulele hangs on the chest, and the hands follow the chest.
+ */
+
+/** Where the ukulele sits on the chest of a body in its rest pose: middle of the sound box, and the way its neck points. */
+export const UKE = { at: [-0.07, 1.1, 0.205] as V3, neck: [0.93, 0.33, 0.12] as V3 };
+/** Height of the shop counters the sellers lean on, for a body in its own (unscaled) size. */
+const COUNTER = 1.05;
+
+interface Hand { at: V3; bend?: V3; end: V3; palm?: V3; grip?: number; point?: boolean }
+interface Body { hips?: Hips; l?: Foot; r?: Foot; spine?: V3; head?: V3; L?: Hand; R?: Hand; armL?: Limb; armR?: Limb }
+
+export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
+  const out: THREE.AnimationClip[] = [];
+  const H = rig.pelvisHeight;
+  const rest = (s: number, out = 0.17, fwd = 0.18): Limb => ({ upper: [out * s, -1, -0.02], lower: [0.07 * s, -1, fwd], end: [0.02 * s, -1, fwd + 0.1], grip: 0.3 });
+  /** hand hanging at the wrist, knuckles forward */
+  const body = (b: Body): BodyPose => {
+    const pose: BodyPose = { ...rig.stance(b.hips ?? {}, b.l ?? {}, b.r ?? {}), spine: b.spine ?? [0.01, 0, 0], head: b.head ?? [0.02, 0, 0], armL: b.armL ?? rest(1), armR: b.armR ?? rest(-1) };
+    const to: Parameters<PoseRig['reach']>[1] = {};
+    const set = (key: 'armL' | 'armR', h: Hand, s: number) => {
+      pose[key] = { upper: [0, -1, 0], lower: [0, -1, 0], end: h.end, palm: h.palm, grip: h.grip ?? 0.3, point: h.point };
+      to[key] = { at: h.at, bend: h.bend ?? [0.75 * s, -0.7, -0.35] };
+    };
+    if (b.L) set('armL', b.L, 1);
+    if (b.R) set('armR', b.R, -1);
+    return rig.reach(pose, to);
+  };
+  const clip = (name: string, keys: [number, Body][], o: { flow?: boolean; loop?: boolean; hold?: number } = { flow: true }) =>
+    out.push(rig.clip(name, keys.map(([t, b]): Key => ({ t, pose: body(b) })), { loop: true, ...o }));
+
+  /** Sitting on a seat: the same hips and feet as the library's chair pose, which is what Player.sitOn is made for. */
+  const SEAT = { hips: { y: 0.575, z: -0.33, pitch: -0.06 } as Hips, l: { x: 0.05, out: 0.2 } as Foot, r: { x: -0.05, out: 0.2 } as Foot };
+
+  /** A point fixed to the chest in the rest pose, where it is once hips and spine have moved. */
+  const chest = (b: Body, p: V3, off: V3 = [0, 0, 0]): V3 => {
+    const e = (v: V3 | undefined, k = 1) => new THREE.Quaternion().setFromEuler(new THREE.Euler((v?.[0] ?? 0) * k, (v?.[1] ?? 0) * k, (v?.[2] ?? 0) * k, 'YXZ'));
+    const h = b.hips ?? {};
+    let f = e([h.pitch ?? 0, h.yaw ?? 0, h.roll ?? 0]);
+    const at = new THREE.Vector3(h.x ?? 0, h.y ?? H + (h.dy ?? 0), h.z ?? 0);
+    let from = 'pelvis';
+    for (const bone of ['spine_01', 'spine_02', 'spine_03']) {
+      at.add(new THREE.Vector3(...rig.at(bone)).sub(new THREE.Vector3(...rig.at(from))).applyQuaternion(f));
+      f = f.clone().multiply(e(b.spine, 1 / 3)); from = bone;
+    }
+    const v = new THREE.Vector3(p[0] + off[0], p[1] + off[1], p[2] + off[2]).sub(new THREE.Vector3(...rig.at('spine_03'))).applyQuaternion(f).add(at);
+    return [v.x, v.y, v.z];
+  };
+
+  // ------------------------------------------------------------------ standing about
+  // hands folded in front, listening
+  const fold = (k: number): Body => ({
+    hips: { roll: 0.015, x: 0.012 }, spine: [0.02 + 0.012 * k, 0, 0], head: [0.05, 0.03 * k, 0.03],
+    L: { at: [0.06, H + 0.09, 0.2], end: [-0.9, -0.35, 0.2], palm: [0, 0.1, -1], grip: 0.45 }, R: { at: [-0.05, H + 0.1, 0.235], end: [0.9, -0.35, 0.1], palm: [0, 0.1, -1], grip: 0.45 },
+  });
+  clip('n_listen', [[0, fold(0)], [1.7, fold(1)], [3.4, fold(0)], [5.1, fold(-1)], [6.8, fold(0)]]);
+  // hands clasped behind the back, rocking a little: how old men look at the sea
+  const behind = (k: number, look = 0): Body => ({
+    hips: { dy: 0, z: 0.01 * k }, spine: [0.1 + 0.01 * k, 0.03 * look, 0], head: [-0.06, look, 0],
+    L: { at: [0.06, H + 0.02, -0.19], bend: [0.9, -0.1, -0.5], end: [-0.8, -0.6, -0.1], palm: [0, 0, -1], grip: 0.4 }, R: { at: [-0.03, H + 0.05, -0.215], bend: [-0.9, -0.1, -0.5], end: [0.8, -0.6, -0.05], palm: [0, 0, -1], grip: 0.4 },
+  });
+  clip('n_behind', [[0, behind(0)], [2, behind(1)], [3.6, behind(0, 0.3)], [5.6, behind(1, 0.32)], [7.4, behind(0, -0.2)], [9.2, behind(1, -0.15)], [10.8, behind(0)]]);
+  // one hand on the hip
+  const akimbo = (k: number, look = 0): Body => ({
+    hips: { roll: -0.045, x: -0.03 }, l: { x: 0.03 }, spine: [0.0, 0.05, 0.05 + 0.01 * k], head: [0.02, look, -0.03],
+    L: { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 }, armR: rest(-1, 0.2, 0.2),
+  });
+  clip('n_akimbo', [[0, akimbo(0)], [2.2, akimbo(1)], [4.4, akimbo(0, 0.28)], [6.2, akimbo(1, 0.25)], [8, akimbo(0)]]);
+  // a hand over the eyes, scanning the water
+  const scan = (yaw: number): Body => ({
+    spine: [-0.02, yaw * 0.4, 0], head: [0.0, yaw * 0.6, 0],
+    R: { at: [-0.13 + yaw * 0.12, H + 0.72, 0.15], bend: [-0.8, -0.35, 0.25], end: [0.88, 0.22, 0.3], palm: [0, -0.75, -0.4], grip: 0.05 }, armL: rest(1, 0.22),
+  });
+  clip('n_scan', [[0, scan(-0.35)], [1.2, scan(-0.42)], [3.4, scan(0.35)], [4.6, scan(0.42)], [6.8, scan(-0.35)]]);
+  const glass = (yaw: number): Body => ({
+    spine: [-0.03, yaw * 0.6, 0], head: [0.02, yaw * 0.4, 0],
+    L: { at: chest({ spine: [-0.03, yaw * 0.6, 0] }, [0.075, H + 0.66, 0.2]), bend: [0.8, -0.6, 0], end: [-0.25, 0.95, 0.15], palm: [-1, 0, -0.1], grip: 0.6 },
+    R: { at: chest({ spine: [-0.03, yaw * 0.6, 0] }, [-0.075, H + 0.66, 0.2]), bend: [-0.8, -0.6, 0], end: [0.25, 0.95, 0.15], palm: [1, 0, -0.1], grip: 0.6 },
+  });
+  clip('n_binoculars', [[0, glass(-0.45)], [2.5, glass(-0.5)], [6, glass(0.45)], [8, glass(0.5)], [12, glass(-0.45)]]);
+
+  // ------------------------------------------------------------------ talking
+  const palmUp = (s: number, x: number, y: number, z: number): Hand => ({ at: [x * s, H + y, z], end: [0.35 * s, 0.12, 1], palm: [0.1 * s, 1, 0.1], grip: 0.12 });
+  const lean = (k: number, yaw = 0): Pick<Body, 'spine' | 'head'> => ({ spine: [0.03 + 0.05 * k, yaw * 0.5, 0], head: [0.04 + 0.05 * k, yaw * 0.5, 0.05 * k] });
+  // the right hand turns a thought over
+  clip('n_talkA', [
+    [0, { ...lean(0), R: palmUp(-1, 0.2, 0.14, 0.26) }], [0.5, { ...lean(1, 0.08), R: palmUp(-1, 0.27, 0.27, 0.34) }], [0.95, { ...lean(0.4, 0.05), R: palmUp(-1, 0.24, 0.18, 0.33) }],
+    [1.4, { ...lean(1, -0.05), R: palmUp(-1, 0.32, 0.28, 0.32) }], [2.0, { ...lean(0.3), R: palmUp(-1, 0.24, 0.17, 0.29) }], [2.6, { ...lean(0), R: palmUp(-1, 0.2, 0.14, 0.26) }],
+  ]);
+  // both hands open: "that is how it is"
+  clip('n_talkB', [
+    [0, { ...lean(0), L: palmUp(1, 0.17, 0.12, 0.26), R: palmUp(-1, 0.17, 0.12, 0.26) }], [0.55, { ...lean(0.8), L: palmUp(1, 0.34, 0.26, 0.28), R: palmUp(-1, 0.34, 0.26, 0.28) }],
+    [1.2, { ...lean(0.5, 0.08), L: palmUp(1, 0.31, 0.21, 0.3), R: palmUp(-1, 0.31, 0.21, 0.3) }], [1.8, { ...lean(0.9, -0.06), L: palmUp(1, 0.25, 0.26, 0.34), R: palmUp(-1, 0.2, 0.16, 0.3) }],
+    [2.8, { ...lean(0), L: palmUp(1, 0.17, 0.12, 0.26), R: palmUp(-1, 0.17, 0.12, 0.26) }],
+  ]);
+  // a hand to the heart
+  const heart = (k: number): Body => ({ hips: { roll: 0.02 }, spine: [0.02 + 0.05 * k, 0, 0.02 * k], head: [0.03 + 0.1 * k, 0, 0.08 * k], R: { at: [0.0, H + 0.36, 0.2 - 0.015 * k], end: [0.92, 0.32, 0.12], palm: [0, 0, -1], grip: 0.08 } });
+  clip('n_heart', [[0, heart(0.3)], [0.5, heart(1)], [1.5, heart(0.8)], [2.1, heart(1)], [2.6, heart(0.3)]]);
+  // chin in hand
+  const think = (k: number): Body => ({
+    hips: { roll: 0.03 }, spine: [0.04, 0.03 * k, 0.02], head: [0.1 - 0.05 * k, 0.12 * k, 0.1],
+    L: { at: [-0.08, H + 0.2, 0.22], end: [-0.95, 0.05, -0.05], palm: [0, -0.2, -1], grip: 0.35 }, R: { at: [-0.05, H + 0.55, 0.17], bend: [-0.45, -1, 0.35], end: [0.3, 0.9, -0.1], palm: [0.4, 0.1, -0.9], grip: 0.55 },
+  });
+  clip('n_think', [[0, think(0)], [1.6, think(1)], [3.2, think(-0.6)], [4.6, think(0)]]);
+  // pointing the way
+  const pointing = (k: number): Body => ({
+    spine: [-0.02, -0.28 - 0.05 * k, 0], head: [-0.02, 0.18 + 0.2 * k, 0],
+    R: { at: [-0.42, H + 0.5 + 0.02 * k, 0.4], bend: [-0.5, -1, 0], end: [-0.6, 0.12, 0.8], palm: [0.6, -0.5, 0.5], grip: 0.9, point: true }, armL: rest(1, 0.2),
+  });
+  clip('n_point', [[0, pointing(0)], [0.5, pointing(0.2)], [1.2, pointing(1)], [1.9, pointing(0.1)], [2.6, pointing(0)]]);
+  // laughing: shoulders shaking, a hand on the belly
+  const laugh = (k: number, b: number): Body => ({
+    hips: { dy: -0.015 - 0.012 * b }, spine: [-0.06 - 0.05 * k + 0.05 * b, 0, 0], head: [-0.16 - 0.08 * k + 0.05 * b, 0.05, 0.05],
+    L: { at: [0.03, H + 0.17 + 0.01 * b, 0.19], end: [-0.95, 0.1, 0.05], palm: [0, 0, -1], grip: 0.1 }, armR: rest(-1, 0.24, 0.3),
+  });
+  clip('n_laugh', [[0, laugh(0, 0)], [0.2, laugh(1, 1)], [0.4, laugh(1, 0)], [0.6, laugh(1, 1)], [0.8, laugh(1, 0)], [1.0, laugh(0.9, 1)], [1.2, laugh(0.8, 0)], [1.45, laugh(0.4, 0.7)], [1.8, laugh(0, 0)]]);
+  // thanks: palms together, a small bow
+  const bow = (k: number): Body => ({
+    hips: { pitch: 0.12 * k, z: -0.04 * k }, spine: [0.3 * k, 0, 0], head: [0.2 * k, 0, 0],
+    L: { at: chest({ hips: { pitch: 0.12 * k, z: -0.04 * k }, spine: [0.3 * k, 0, 0] }, [0.035, H + 0.27, 0.27]), end: [-0.1, 0.95, 0.12], palm: [-1, 0, 0], grip: 0 },
+    R: { at: chest({ hips: { pitch: 0.12 * k, z: -0.04 * k }, spine: [0.3 * k, 0, 0] }, [-0.035, H + 0.27, 0.27]), end: [0.1, 0.95, 0.12], palm: [1, 0, 0], grip: 0 },
+  });
+  clip('n_bow', [[0, bow(0)], [0.45, bow(1)], [0.95, bow(1)], [1.5, bow(0)]]);
+
+  // ------------------------------------------------------------------ keeping shop
+  const counter = (k: number, look: number): Body => ({
+    hips: { z: -0.05, pitch: 0.08, x: 0.03 * k }, l: { z: -0.02 }, r: { z: -0.06 }, spine: [0.12, look * 0.2, 0], head: [-0.12, look, 0],
+    L: { at: [0.3, COUNTER, 0.3], bend: [0.8, -0.1, -0.6], end: [-0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 }, R: { at: [-0.3, COUNTER, 0.3], bend: [-0.8, -0.1, -0.6], end: [0.3, -0.12, 0.95], palm: [0, -1, 0], grip: 0.12 },
+  });
+  clip('n_counter', [[0, counter(0, 0)], [2, counter(1, 0.1)], [4, counter(0, 0.4)], [5.6, counter(-1, 0.38)], [7.4, counter(0, -0.35)], [9, counter(1, -0.3)], [10.4, counter(0, 0)]]);
+  // putting the goods in order
+  const pick = (s: number, x: number, up: number): Hand => ({ at: [x, COUNTER + 0.05 + up, 0.36], bend: [0.8 * s, -0.4, -0.4], end: [-0.12 * s, -0.55, 0.85], palm: [0, -0.8, -0.5], grip: 0.4 });
+  const arrange = (xl: number, ul: number, xr: number, ur: number, yaw: number): Body => ({ hips: { z: -0.06, pitch: 0.1, x: yaw * 0.12 }, spine: [0.2, yaw, 0], head: [0.22, yaw * 0.6, 0], L: pick(1, xl, ul), R: pick(-1, xr, ur) });
+  clip('n_arrange', [[0, arrange(0.24, 0.02, -0.2, 0.02, 0)], [0.6, arrange(0.3, 0.14, -0.2, 0.0, 0.12)], [1.2, arrange(0.4, 0.02, -0.14, 0.12, 0.2)], [1.9, arrange(0.26, 0.1, -0.3, 0.14, 0)], [2.6, arrange(0.2, 0.0, -0.42, 0.02, -0.2)], [3.3, arrange(0.16, 0.12, -0.32, 0.12, -0.1)], [4, arrange(0.24, 0.02, -0.2, 0.02, 0)]]);
+  // at the grill: turning skewers with the tongs, the other hand fanning the coals
+  const grill = (rx: number, ry: number, roll: number, ly: number): Body => ({
+    hips: { z: -0.05, pitch: 0.06 }, l: { x: 0.03 }, r: { x: -0.03 }, spine: [0.14, -0.06, 0], head: [0.24, -0.04, 0],
+    R: { at: [rx, H + 0.13 + ry, 0.36], bend: [-0.85, -0.4, -0.3], end: [0.12, -0.35, 0.92], palm: [0.75, -0.3 + roll, 0], grip: 0.85 },
+    L: { at: [0.27, H + 0.12 + ly, 0.33], bend: [0.85, -0.5, -0.2], end: [-0.45, 0.0, 0.9], palm: [-0.4, -0.7, 0], grip: 0.85 },
+  });
+  clip('n_grill', [[0, grill(-0.2, 0, 0, 0)], [0.35, grill(-0.18, 0.06, 0.4, 0.08)], [0.7, grill(-0.16, 0.0, 0.9, -0.02)], [1.05, grill(-0.1, 0.0, 0.2, 0.08)], [1.4, grill(-0.02, 0.06, 0.4, -0.02)], [1.75, grill(0, 0.0, 0.9, 0.08)], [2.1, grill(-0.08, 0.05, 0.2, -0.02)], [2.45, grill(-0.16, 0.03, 0.0, 0.08)], [2.8, grill(-0.2, 0, 0, 0)]]);
+
+  // ------------------------------------------------------------------ sweeping: the broom runs from the upper (left) hand through the lower (right) one to the ground
+  const sweep = (s: number, up: number): Body => {
+    const hips: Hips = { yaw: 0.16 * s, x: 0.03 * s, pitch: 0.06, dy: -0.03, z: -0.04 };
+    return {
+      hips, l: { x: 0.06, z: 0.1 }, r: { x: -0.05, z: -0.06 }, spine: [0.16, 0.2 * s, 0], head: [0.24, -0.1 * s, 0],
+      L: { at: [0.1 + 0.03 * s, H + 0.4 + 0.02 * up, 0.24], bend: [0.9, -0.35, -0.1], end: [-0.75, 0.1, 0.5], palm: [0.1, -0.5, -0.8], grip: 0.95 },
+      R: { at: [-0.03 + 0.17 * s, H + 0.03 + 0.04 * up, 0.42], bend: [-0.85, -0.3, -0.45], end: [0.55, -0.3, 0.75], palm: [0.6, 0.35, -0.5], grip: 0.95 },
+    };
+  };
+  clip('n_sweep', [[0, sweep(1, 0)], [0.55, sweep(-0.2, 0)], [0.95, sweep(-1, 0.6)], [1.3, sweep(-0.4, 1)], [1.7, sweep(0.8, 0.8)], [2.0, sweep(1, 0)]]);
+
+  // ------------------------------------------------------------------ ukulele
+  const strum = (name: string, seat: boolean) => {
+    const beat = 0.36, keys: [number, Body][] = [];
+    const neck = new THREE.Vector3(...UKE.neck).normalize();
+    // four bars of two beats; the left hand moves along the neck between them
+    const fret = [0.26, 0.3, 0.235, 0.28];
+    for (let i = 0; i <= 16; i++) {
+      const j = i % 16, bar = j >> 2, down = j % 2 === 0, sway = Math.sin((j / 16) * Math.PI * 2);
+      const tap = down ? 0 : 0.3;
+      const base: Body = seat ? { hips: { ...SEAT.hips, x: 0.012 * sway }, l: SEAT.l, r: { ...SEAT.r, heel: 0 } } : { hips: { x: 0.03 * sway, roll: 0.03 * sway, dy: -0.012 * tap }, l: { x: 0.03 }, r: { x: -0.03, heel: tap * 0.5 } };
+      base.spine = [(seat ? 0.1 : 0.03), 0.05 * sway, 0.035 * sway]; base.head = [0.12 - 0.05 * (j % 4 === 0 ? 1 : 0), 0.22 + 0.08 * sway, 0.07 * sway];
+      const f = fret[bar];
+      const l = chest(base, UKE.at, [neck.x * f, neck.y * f - 0.045, neck.z * f + 0.03]);
+      const r = chest(base, UKE.at, [-0.135, 0.075 + (down ? 0.035 : -0.035), 0.075]);
+      base.L = { at: l, bend: [0.7, -0.9, 0.1], end: [-0.35, 0.75, 0.35], palm: [-0.45, 0.5, -0.5], grip: 0.6 };
+      base.R = { at: r, bend: [-0.9, -0.35, -0.25], end: [0.86, down ? -0.2 : -0.5, 0.08], palm: [0.05, -0.1, -1], grip: 0.42 };
+      keys.push([i * beat / 2 * 1.6, base]);
+    }
+    clip(name, keys);
+  };
+  strum('n_strum', false);
+  strum('n_strumSit', true);
+
+  // ------------------------------------------------------------------ painting at an easel half a metre in front
+  const paint = (x: number, y: number, z: number, back: number, look: number): Body => ({
+    hips: { z: -0.03 * back, x: -0.02 * back }, l: { x: 0.03, z: 0.07 }, r: { x: -0.03, z: -0.05 }, spine: [0.05 - 0.12 * back, -0.05, 0], head: [0.05 - 0.05 * back, look, 0.1 * back],
+    L: { at: [0.23, H + 0.17, 0.23], bend: [0.7, -0.8, -0.3], end: [-0.4, 0.05, 0.95], palm: [0.05, 1, -0.05], grip: 0.35 },
+    R: { at: [x, H + y, z], bend: [-0.8, -0.65, -0.1], end: [0.2, 0.25, 0.95], palm: [0.85, -0.45, 0], grip: 0.72 },
+  });
+  clip('n_paint', [
+    [0, paint(-0.12, 0.42, 0.42, 0, 0)], [0.5, paint(-0.02, 0.45, 0.43, 0, 0.03)], [1.0, paint(-0.14, 0.4, 0.42, 0, 0)], [1.5, paint(-0.02, 0.38, 0.43, 0, 0.03)], [2.1, paint(-0.1, 0.33, 0.42, 0, 0)],
+    [2.9, paint(0.08, 0.24, 0.3, 0.1, 0.22)], [3.5, paint(0.1, 0.22, 0.31, 0.1, 0.24)], [4.4, paint(-0.22, 0.25, 0.3, 1, -0.06)], [5.8, paint(-0.22, 0.26, 0.3, 1, 0.08)], [6.7, paint(-0.06, 0.5, 0.43, 0, 0)],
+    [7.2, paint(-0.04, 0.42, 0.44, 0, 0)], [7.7, paint(-0.09, 0.5, 0.43, 0, 0)], [8.3, paint(-0.12, 0.42, 0.42, 0, 0)],
+  ]);
+
+  // ------------------------------------------------------------------ on a seat
+  const onSeat = (b: Body): Body => ({ hips: SEAT.hips, l: SEAT.l, r: SEAT.r, ...b });
+  // mending a net on the knees: the right hand draws the needle through and up
+  const mend = (rx: number, ry: number, rz: number, nod: number): Body => onSeat({
+    spine: [0.24, 0, 0], head: [0.32 + nod, 0, 0],
+    L: { at: [0.1, 0.83, 0.12], bend: [0.9, -0.2, -0.3], end: [-0.6, -0.1, 0.75], palm: [-0.2, -0.5, -0.7], grip: 0.6 }, R: { at: [rx, ry, rz], bend: [-0.9, -0.2, -0.3], end: [0.55, 0.05, 0.8], palm: [0.6, -0.5, -0.4], grip: 0.7 },
+  });
+  clip('n_mend', [[0, mend(0, 0.82, 0.14, 0)], [0.5, mend(0.04, 0.8, 0.17, 0.04)], [1.2, mend(-0.24, 1.02, 0.14, -0.05)], [1.6, mend(-0.22, 1.0, 0.13, -0.04)], [2.2, mend(-0.05, 0.86, 0.12, 0)], [2.8, mend(0, 0.82, 0.14, 0)]]);
+  // a rod held over the water, sitting and standing
+  const angler = (seat: boolean, lift: number, look: number): Body => {
+    const y = seat ? 0.75 : H + 0.02;
+    return {
+      ...(seat ? SEAT : { hips: { roll: 0.02 }, l: { x: 0.03, z: 0.08 }, r: { x: -0.03, z: -0.05 } }), spine: [0.06 - 0.12 * lift, 0, 0], head: [0.05 - 0.1 * lift, look, 0],
+      R: { at: [-0.13, y + 0.02 - 0.02 * lift, (seat ? -0.03 : 0.2)], bend: [-0.8, -0.3, -0.7], end: [0.35, 0.1, 0.9], palm: [0.85, 0.2, -0.3], grip: 0.95 },
+      L: { at: [-0.03, y + 0.17 + 0.09 * lift, (seat ? 0.17 : 0.41) - 0.04 * lift], bend: [0.85, -0.55, 0], end: [-0.55, 0.25, 0.75], palm: [-0.4, 0.75, -0.3], grip: 0.95 },
+    };
+  };
+  for (const [name, seat] of [['n_fish', false], ['n_fishSit', true]] as [string, boolean][])
+    clip(name, [[0, angler(seat, 0, 0)], [2.4, angler(seat, 0.12, 0.05)], [4.8, angler(seat, 0, 0.25)], [6.2, angler(seat, 0.05, 0.22)], [7.0, angler(seat, 0.9, 0)], [7.5, angler(seat, 0.7, 0)], [8.6, angler(seat, 0, 0)], [11, angler(seat, 0, 0)]]);
+  // fanning oneself with a palm-leaf fan
+  const fan = (k: number, look = 0): Body => onSeat({
+    spine: [-0.06, 0.02, 0], head: [-0.02, look, 0.04],
+    R: { at: [-0.17, 1.0 + 0.015 * k, 0.03], bend: [-0.7, -0.9, -0.2], end: [0.35 + 0.45 * k, 0.85, 0.1], palm: [0.2, 0.0, -0.95], grip: 0.85 },
+    L: { at: [0.14, 0.7, 0.08], bend: [0.8, -0.2, -0.5], end: [-0.15, -0.25, 0.95], palm: [0, -1, 0], grip: 0.15 },
+  });
+  clip('n_fanSit', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i): [number, Body] => [i * 0.42, fan(i % 2, 0.3 * Math.sin((i / 12) * Math.PI * 2))]));
+  // reading
+  const read = (k: number, page = 0): Body => onSeat({
+    spine: [0.14, 0, 0], head: [0.34 + 0.02 * k, 0.05 * k, 0],
+    L: { at: [0.12, 0.93, 0.13], bend: [0.75, -0.7, -0.3], end: [-0.3, 0.35, 0.85], palm: [-0.35, 0.8, -0.35], grip: 0.2 },
+    R: { at: [-0.12 + 0.13 * page, 0.93 + 0.07 * page, 0.13], bend: [-0.75, -0.7, -0.3], end: [0.3, 0.35, 0.85], palm: [0.35, 0.8, -0.35], grip: 0.2 + 0.3 * page },
+  });
+  clip('n_read', [[0, read(-1)], [2.2, read(1)], [4.4, read(-1)], [6.6, read(1)], [7.2, read(0, 0.6)], [7.6, read(-1, 1)], [8.1, read(-1)]]);
+  // talking and listening on a bench
+  const benchHands = (k: number): Pick<Body, 'L' | 'R'> => ({
+    L: { at: [0.13, 0.7, 0.08], bend: [0.8, -0.2, -0.5], end: [-0.2, -0.22, 0.95], palm: [0, -1, 0], grip: 0.18 },
+    R: k > 0 ? { at: [-0.22 - 0.05 * k, 0.72 + 0.27 * k, 0.1 + 0.07 * k], end: [-0.3, 0.15, 1], palm: [0, 1, 0.1], grip: 0.12 } : { at: [-0.13, 0.7, 0.08], bend: [-0.8, -0.2, -0.5], end: [0.2, -0.22, 0.95], palm: [0, -1, 0], grip: 0.18 },
+  });
+  clip('n_sitRest', [[0, onSeat({ spine: [0.03, 0, 0], head: [0.0, 0, 0], ...benchHands(0) })], [2.2, onSeat({ spine: [0.05, 0.02, 0], head: [0.02, 0.25, 0], ...benchHands(0) })], [4.2, onSeat({ spine: [0.03, 0.02, 0], head: [0, 0.28, 0], ...benchHands(0) })], [6.4, onSeat({ spine: [0.05, -0.02, 0], head: [0.02, -0.2, 0], ...benchHands(0) })], [8.6, onSeat({ spine: [0.03, 0, 0], head: [0.0, 0, 0], ...benchHands(0) })]]);
+  clip('n_sitTalk', [[0, onSeat({ spine: [0.06, 0, 0], head: [0.03, 0, 0], ...benchHands(0.2) })], [0.5, onSeat({ spine: [0.1, 0.05, 0], head: [0.08, 0.02, 0.04], ...benchHands(1) })], [1.0, onSeat({ spine: [0.07, 0.02, 0], head: [0.03, 0, 0], ...benchHands(0.7) })], [1.6, onSeat({ spine: [0.11, -0.04, 0], head: [0.08, -0.02, -0.03], ...benchHands(1.05) })], [2.4, onSeat({ spine: [0.06, 0, 0], head: [0.03, 0, 0], ...benchHands(0.2) })]]);
+
+  // ------------------------------------------------------------------ squatting over something in the sand
+  const dig = (rx: number, ry: number, rz: number, look: number): Body => ({
+    hips: { y: 0.34, z: -0.22, pitch: 0.18 }, l: { x: 0.07, z: 0.06, out: 0.35 }, r: { x: -0.06, z: -0.03, out: 0.3, heel: 0.45 }, spine: [0.5, 0, 0], head: [0.05, look, 0],
+    L: { at: [0.16, 0.42, 0.22], bend: [0.9, 0, -0.4], end: [-0.4, -0.45, 0.75], palm: [-0.3, -0.8, -0.3], grip: 0.3 }, R: { at: [rx, ry, rz], bend: [-0.9, 0.05, -0.4], end: [0.1, -0.8, 0.55], palm: [0.3, -0.2, -0.9], grip: 0.5 },
+  });
+  clip('n_squat', [[0, dig(-0.08, 0.2, 0.42, 0)], [0.4, dig(-0.02, 0.13, 0.48, 0)], [0.8, dig(-0.14, 0.17, 0.4, 0)], [1.2, dig(-0.04, 0.13, 0.46, 0.03)], [1.8, dig(-0.1, 0.42, 0.34, 0.1)], [2.8, dig(-0.08, 0.44, 0.33, -0.05)], [3.4, dig(-0.08, 0.2, 0.42, 0)]]);
+
+  // ------------------------------------------------------------------ taking pictures, and being in them
+  const photo = (yaw: number, k: number): Body => ({
+    hips: { dy: -0.02 * k }, l: { x: 0.05 }, r: { x: -0.05 }, spine: [0.02, yaw, 0.03 * k], head: [0.04, 0.02, 0.04 * k],
+    L: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [0.085, H + 0.6, 0.34]), bend: [0.7, -0.8, 0], end: [-0.3, 0.75, 0.5], palm: [-0.8, 0, -0.5], grip: 0.55 },
+    R: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [-0.085, H + 0.6, 0.34]), bend: [-0.7, -0.8, 0], end: [0.3, 0.75, 0.5], palm: [0.8, 0, -0.5], grip: 0.55 },
+  });
+  clip('n_photo', [[0, photo(-0.1, 0)], [1.4, photo(0.05, 1)], [2.6, photo(0.06, 0.8)], [4.2, photo(-0.12, 0)], [5.4, photo(-0.1, 0)]]);
+  const vee = (k: number): Body => ({
+    hips: { roll: 0.06, x: 0.03 }, l: { x: 0.02 }, r: { x: 0.02, heel: 0.35, knee: [0.35, 0, 1] }, spine: [-0.03, 0.05, -0.07 - 0.02 * k], head: [0.0, -0.03, 0.14 + 0.03 * k],
+    R: { at: [-0.2, H + 0.56 + 0.01 * k, 0.17], bend: [-0.6, -1, 0], end: [-0.12, 1, 0.08], palm: [0.05, 0, 1], grip: 0.15 }, L: { at: [0.19, H + 0.08, 0.0], bend: [1, 0, -0.4], end: [-0.7, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
+  });
+  clip('n_vee', [[0, vee(0)], [0.8, vee(1)], [1.6, vee(0)], [2.4, vee(-1)], [3.2, vee(0)]]);
+  // a stick or a guide's flag held upright at the side
+  const staff = (k: number, look: number): Body => ({
+    hips: { roll: -0.02, x: -0.02 }, spine: [0.02 + 0.008 * k, -0.04, 0], head: [0.02, look, 0], armL: rest(1),
+    R: { at: [-0.33, H + 0.22, 0.24], bend: [-0.7, -1, -0.1], end: [0.35, 0.15, 0.9], palm: [0.9, 0.05, -0.2], grip: 0.95 },
+  });
+  clip('n_staff', [[0, staff(0, 0)], [2.2, staff(1, 0.05)], [4.4, staff(0, 0.35)], [6.2, staff(1, 0.3)], [8, staff(0, -0.25)], [9.6, staff(1, -0.2)], [11, staff(0, 0)]]);
+
+  // ------------------------------------------------------------------ tai chi: one slow round, the feet planted, the weight going from leg to leg
+  {
+    const open = (s: number, at: V3, end: V3, palm: V3): Hand => ({ at: [at[0] * s, H + at[1], at[2]], bend: [0.75 * s, -0.75, -0.15], end: [end[0] * s, end[1], end[2]], palm: [palm[0] * s, palm[1], palm[2]], grip: 0.08 });
+    const wide = { l: { x: 0.16, out: 0.25 }, r: { x: -0.16, out: 0.25 } };
+    const p = (hips: Hips, spine: V3, head: V3, L: Hand, R: Hand, feet: { l: Foot; r: Foot } = wide): Body => ({ hips, spine, head, L, R, ...feet });
+    const down: V3 = [0, -1, 0];
+    const ready = p({ dy: -0.1 }, [0, 0, 0], [0.03, 0, 0], open(1, [0.24, 0.02, 0.2], [0, -0.2, 1], down), open(-1, [0.24, 0.02, 0.2], [0, -0.2, 1], down));
+    const raise = p({ dy: -0.07 }, [-0.02, 0, 0], [0, 0, 0], open(1, [0.2, 0.46, 0.42], [0, 0.0, 1], down), open(-1, [0.2, 0.46, 0.42], [0, 0.0, 1], down));
+    const press = p({ dy: -0.2 }, [0.02, 0, 0], [0.04, 0, 0], open(1, [0.22, 0.1, 0.3], [0, 0.3, 1], down), open(-1, [0.22, 0.1, 0.3], [0, 0.3, 1], down));
+    const cloud = (s: number): Body => p({ dy: -0.2, x: 0.13 * s, yaw: 0.22 * s }, [0, 0.35 * s, 0], [0, 0.18 * s, 0],
+      s > 0 ? { at: [0.3, H + 0.47, 0.34], end: [-0.45, 0.65, 0.45], palm: [-0.6, 0, -0.75], grip: 0.08 } : { at: [-0.12, H + 0.06, 0.32], end: [-0.9, 0.1, 0.3], palm: [0, 1, -0.2], grip: 0.08 },
+      s > 0 ? { at: [0.12, H + 0.06, 0.32], end: [0.9, 0.1, 0.3], palm: [0, 1, -0.2], grip: 0.08 } : { at: [-0.3, H + 0.47, 0.34], end: [0.45, 0.65, 0.45], palm: [0.6, 0, -0.75], grip: 0.08 });
+    const crane = p({ dy: -0.12, x: -0.12 }, [-0.02, 0.1, 0], [-0.04, 0.12, 0], open(1, [0.3, 0.0, 0.16], [0, -0.1, 1], down), { at: [-0.24, H + 0.76, 0.24], bend: [-1, -0.2, 0.1], end: [0.35, 0.85, 0.25], palm: [0.3, 0.1, 1], grip: 0.05 }, { l: { x: 0.06, z: 0.2, heel: 0.5 }, r: { x: -0.16, out: 0.3 } });
+    const push = (s: number): Body => p({ dy: -0.19, z: 0.1, yaw: -0.15 * s }, [0.04, -0.3 * s, 0], [0, 0.4 * s, 0],
+      s > 0 ? { at: [0.2, H + 0.4, 0.5], bend: [0.7, -0.9, 0], end: [0, 0.95, 0.25], palm: [-0.1, 0.15, 1], grip: 0.05 } : { at: [0.3, H + 0.02, 0.1], end: [0, -0.1, 1], palm: down, grip: 0.08 },
+      s > 0 ? { at: [-0.3, H + 0.02, 0.1], end: [0, -0.1, 1], palm: down, grip: 0.08 } : { at: [-0.2, H + 0.4, 0.5], bend: [-0.7, -0.9, 0], end: [0, 0.95, 0.25], palm: [0.1, 0.15, 1], grip: 0.05 },
+      s > 0 ? { l: { x: 0.1, z: 0.3 }, r: { x: -0.12, z: -0.14, out: 0.55 } } : { l: { x: 0.12, z: -0.14, out: 0.55 }, r: { x: -0.1, z: 0.3 } });
+    clip('n_taichi', [[0, ready], [2.4, raise], [4.6, press], [7.4, cloud(1)], [10.4, cloud(-1)], [13.4, cloud(1)], [16.2, cloud(-1)], [19, crane], [22.4, push(1)], [25, press], [28, push(-1)], [30.8, press], [33.4, ready]]);
+  }
+  return out;
+}
