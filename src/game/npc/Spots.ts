@@ -94,7 +94,8 @@ export class Spots {
         for (const s of S) if (Math.hypot(s.x - x, s.z - z) < Math.hypot(b.x - x, b.z - z)) b = s;
         return { x: b.x - b.dz * off, z: b.z + b.dx * off, yaw: Math.atan2(-b.dx, -b.dz) };
       };
-      named.set('trail:head', near(-55, -52, 1.7));
+      const h = this.route.plan.stations[this.route.plan.gate - 4];      // on the forecourt of the gate, out of the way
+      named.set('trail:head', { ...near(h.x, h.z, 1.3), y: h.y });
       named.set('trail:fork', { x: -27.6, z: -12.2, yaw: 0.4 });
     }
     // doors: they go in and are gone until morning

@@ -10,6 +10,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import io.github.t1doo.island.photos.PhotosPlugin;
 import io.github.t1doo.island.update.LiveUpdate;
 import io.github.t1doo.island.update.LiveUpdatePlugin;
 
@@ -25,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         LiveUpdate.prepareLaunch(this);          // pick the newest copy of the game before the page loads
         registerPlugin(LiveUpdatePlugin.class);
+        registerPlugin(PhotosPlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
