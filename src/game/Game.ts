@@ -36,6 +36,8 @@ import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Islanders } from './npc/Islanders';
+import { Spots } from './npc/Spots';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
 import { Landmarks } from '../world/Landmarks';
@@ -83,6 +85,8 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the people of the island */
+  readonly npcs: Islanders;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
   readonly ball: BeachBall;
@@ -138,7 +142,9 @@ export class Game {
       const sm = this.renderer.shadowMap, draw = sm.render;
       sm.render = (lights, scene, camera) => {
         this.vegetation.casters.visible = true;
+        this.npcs.shadow(true);
         draw.call(sm, lights, scene, camera);
+        this.npcs.shadow(false);
         this.vegetation.casters.visible = false;
       };
     }
@@ -160,6 +166,7 @@ export class Game {
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns);
     this.north = new NorthFace(this.world, this.route);
+    const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
@@ -174,6 +181,7 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.route.fitLadders();
+    spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps], this.landmarks.surfaceAt);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
@@ -341,6 +349,14 @@ export class Game {
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
+      spots.resolve(this.campfire);
+      this.npcs = new Islanders({
+        world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots,
+        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw,
+      });
+      this.scene.add(this.npcs.group);
+      this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
         world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
@@ -495,6 +511,7 @@ export class Game {
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm());
+    undo.push(this.npcs.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -567,6 +584,7 @@ export class Game {
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     this.north.update(this.player);
+    this.npcs.update(dt);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding;
@@ -587,6 +605,7 @@ export class Game {
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
+    this.npcs.overlay(!paused && !this.portrait);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);

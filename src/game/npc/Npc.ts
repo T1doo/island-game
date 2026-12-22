@@ -103,6 +103,11 @@ export class Npc {
   /** can be walked up to and spoken to */
   get about(): boolean { return !this.hidden && (this.mode === 'stay' || this.mode === 'walk'); }
 
+  /** set by the manager: does the player sit on this seat? */
+  seatTaken: (x: number, z: number) => boolean = () => false;
+  /** Is this seat theirs at the moment? */
+  holds(x: number, z: number): boolean { return this.spot.seat !== undefined && this.mode !== 'leave' && !this.hidden && Math.hypot(this.spot.x - x, this.spot.z - z) < 0.45 && Math.hypot(this.pos.x - x, this.pos.z - z) < 3; }
+
   // ---------------------------------------------------------------- the day
   private stopAt(hour: number): number {
     const d = this.def.day;
@@ -213,7 +218,11 @@ export class Npc {
     }
     if (unseen && Math.hypot(this.approach.x - f.eye.x, this.approach.z - f.eye.z) > 120) { this.warp(f.hour); return; }
     const goal = r.points[this.leg];
-    if (!goal) { this.begin(); return; }
+    if (!goal) {
+      if (this.spot.seat !== undefined && this.seatTaken(this.spot.x, this.spot.z)) this.pace = 0;      // the player got there first: wait
+      else this.begin();
+      return;
+    }
     V.subVectors(goal, this.pos).setY(0);
     // the player in the way: stop for a moment, then go round
     W.subVectors(f.player, this.pos);
@@ -240,7 +249,7 @@ export class Npc {
     // feet on the ground: exactly when somebody is near enough to see it, along the path otherwise
     if (this.distance < 70) { const g = this.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.12); this.pos.y += (g - this.pos.y) * (1 - Math.exp(-dt * 12)); }
     else this.pos.y += (goal.y - this.pos.y) * Math.min(1, move / Math.max(left, 0.01));
-    if (left - move < 0.12) { this.leg++; if (this.leg >= r.points.length) this.begin(); }
+    if (left - move < 0.12) { this.leg++; }
   }
 
   /** Arrived in front of the place: take it. */
@@ -258,11 +267,19 @@ export class Npc {
     const full = d === 2;
     this.character.root.visible = d > 0;
     if (d === 0) return;
-    const look = this.character;
     for (const o of this.skins) o.layers.set(full ? 0 : 31);
     if (this.far) this.far.visible = !full;
     this.wardrobe.setFar(!full);
-    void look;
+  }
+
+  /** Every part at once, light model included (for the warm-up pass). */
+  showAll(on: boolean): void {
+    this.detail = -1;
+    this.setDetail(2);
+    if (this.far) this.far.visible = on;
+    for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, true);
+    this.held = null;
+    if (!on) this.hold([]);
   }
 
   /** The light model also throws the shadow of the full one; it only exists while the shadow map is drawn. */
