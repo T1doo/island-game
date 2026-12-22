@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets, WorldMeta } from '../core/Assets';
 import { hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
+import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
 
@@ -280,6 +281,8 @@ export class World {
 
   /** Solid things that move: ships. Their blocks are in their own space and are tested there (see Mover). */
   readonly movers: Mover[] = [];
+  /** the doors of the houses, solid where they are drawn at the moment */
+  readonly leaves = new Set<Leaf>();
   private mp = new THREE.Vector3();
 
   /** The ship whose hull (seen from above) covers this point, with the feet somewhere between keel and mast top; or null. */
@@ -497,7 +500,7 @@ export class World {
     const H = World.HASH;
     for (let a = Math.floor(minX / H); a <= Math.floor(maxX / H); a++) for (let c = Math.floor(minZ / H); c <= Math.floor(maxZ / H); c++) {
       const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
-      if (list) for (const b of list) if (b.maxX > minX && b.minX < maxX && b.maxZ > minZ && b.minZ < maxZ && b.y1 > y0 && b.y0 < y1) return true;
+      if (list) for (const b of list) if (!b.off && b.maxX > minX && b.minX < maxX && b.maxZ > minZ && b.minZ < maxZ && b.y1 > y0 && b.y0 < y1) return true;
     }
     return false;
   }
@@ -660,7 +663,25 @@ export class World {
     if (this.under?.active) return this.under.blocked(x, z, radius, feetY);
     const R = World.RING;
     for (let k = 0; k < R.length; k += 2) if (this.wallAt(x + R[k] * radius, z + R[k + 1] * radius, feetY)) return true;
-    return this.touchHulls(x, z, radius, feetY);
+    return this.touchHulls(x, z, radius, feetY) || this.atLeaf(x, z, radius * 0.85, feetY);
+  }
+
+  private leafSpot = { x: 0, z: 0 };
+  /** Does a body standing here touch a door? `but`: not counting this one. */
+  atLeaf(x: number, z: number, radius: number, feetY: number, but?: Leaf): boolean {
+    for (const l of this.leaves) {
+      if (l === but || !l.level(feetY) || Math.abs(x - l.ax) > 3 || Math.abs(z - l.az) > 3) continue;
+      this.leafSpot.x = x; this.leafSpot.z = z;
+      if (l.push(this.leafSpot, radius)) return true;
+    }
+    return false;
+  }
+
+  /** Can a door nudge somebody to this spot? */
+  roomBeside(x: number, z: number, radius: number, feetY: number, door: Leaf): boolean {
+    const R = World.RING;
+    for (let k = 0; k < R.length; k += 2) if (this.wallAt(x + R[k] * radius, z + R[k + 1] * radius, feetY)) return false;
+    return !this.touchHulls(x, z, radius, feetY) && !this.atLeaf(x, z, radius, feetY, door) && this.groundAt(x, z, feetY) > feetY - 0.6;
   }
 
   private touch = { x: 0, z: 0, depth: 0 };
@@ -721,6 +742,15 @@ export class World {
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
     if (this.under?.active) { this.rockHit = -Infinity; this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
+    let beside = false;
+    for (const l of this.leaves) if (Math.abs(pos.x - l.ax) < 3 && Math.abs(pos.z - l.az) < 3 && l.level(feetY) && l.push(pos, radius)) beside = true;
+    const rock = this.resolveFixed(pos, radius, feetY, prevX, prevZ, climbing);
+    // between a door and a wall: stay where one was, rather than being squeezed through either
+    if (beside && this.atLeaf(pos.x, pos.z, radius - 0.03, feetY) && !this.atLeaf(prevX, prevZ, radius - 0.03, feetY)) { pos.x = prevX; pos.z = prevZ; }
+    return rock;
+  }
+
+  private resolveFixed(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing: boolean): number {
     if (!climbing) this.resolveHulls(pos, radius, feetY, prevX, prevZ);         // a climber's body is kept out of them by Player.clear
     this.rockHit = -Infinity;
     if (!this.solidGrid.size && !this.blockGrid.size && !this.movers.length) return -Infinity;

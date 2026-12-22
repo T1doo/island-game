@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
+import { Walkup } from './walkup';
 import { smooth, type PlayCtx, type PointSpot, type Toy } from './kit';
 
 export interface StallSpot { x: number; z: number; yaw: number; kind: 'fruit' | 'drinks' | 'fish' | 'grill' }
@@ -9,7 +10,9 @@ export interface StallSpot { x: number; z: number; yaw: number; kind: 'fruit' | 
 export interface WellSpot extends PointSpot { yaw: number }
 interface Well extends WellSpot { y: number; axle: THREE.Group; pail: THREE.Group; rope: THREE.Group; t: number; splashed: boolean; turn: number }
 /** Heights in the well's own space (tools/blender/scenery_market.py): the axle, the pail at rest and at the bottom; how long it goes down and up. */
-const AXLE = 1.75, HANG = 0.55, DEEP = 1.12, DOWN = 1.5, UP = 2.1, CRANK = 1.75;
+const AXLE = 1.4, HANG = 0.3, DEEP = 0.77, DOWN = 1.5, UP = 2.1, CRANK = 1.75;
+/** the crank's handle: how far out along the axle, how far from it, and how far from the axle the one who turns it stands */
+const HANDLE = 1.335, THROW = 0.28, STAND = 0.44;
 const WATER = ['打上来满满一桶井水，清凉透了', '井水甜甜的，洗把脸精神多了', '桶里映着一小片天空'];
 
 /** A wayside shrine: its altar is on the side it faces. */
@@ -43,6 +46,8 @@ export class Sundries implements Toy {
   private draws = 0;
   private lot = Math.floor(Math.random() * LOTS.length);
   private wells: Well[];
+  private walk: Walkup;
+  private at = new THREE.Vector3(); private stick = new THREE.Vector3(); private fingers = new THREE.Vector3();
   /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
   onDrink: () => boolean = () => false;
   /** set by the game: a grilled skewer was handed over, eat it */
@@ -53,6 +58,7 @@ export class Sundries implements Toy {
   catchLine: () => string = () => '';
 
   constructor(private ctx: PlayCtx, private stalls: StallSpot[], wells: WellSpot[], private boards: PointSpot[], private shrines: ShrineSpot[] = []) {
+    this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     this.wells = wells.map((w) => {
       const axle = ctx.models.spawn('wellWindlass'), pail = ctx.models.spawn('wellPail'), rope = ctx.models.spawn('wellRope'), y = ctx.world.terrainAt(w.x, w.z);
       axle.position.set(w.x, y + AXLE, w.z); axle.rotation.y = w.yaw;
@@ -100,8 +106,12 @@ export class Sundries implements Toy {
       const cx = w.x + Math.cos(w.yaw) * CRANK, cz = w.z - Math.sin(w.yaw) * CRANK;
       if (Math.hypot(cx - p.x, cz - p.z) < 0.9) return {
         text: '摇辘轳打水', act: () => {
-          player.startPose('interact', { yaw: Math.atan2(w.x - p.x, w.z - p.z), duration: DOWN + UP });
-          w.t = 0; w.splashed = false;
+          // beside the crank, on the side of the axle the player is on, facing across it
+          const c = Math.cos(w.yaw), s = Math.sin(w.yaw), side = (p.x - w.x) * s + (p.z - w.z) * c < 0 ? -1 : 1, z = side * STAND, yaw = w.yaw + (side > 0 ? Math.PI : 0);
+          this.walk.start({ x: w.x + HANDLE * c + z * s, z: w.z - HANDLE * s + z * c, yaw }, () => {
+            player.startPose('cranking', { y: player.pos.y, yaw, duration: DOWN + UP });
+            w.t = 0; w.splashed = false;
+          });
         },
       };
       if (d > 2.0) continue;
@@ -131,12 +141,31 @@ export class Sundries implements Toy {
     return null;
   }
 
+  /** Both hands on the handle of the crank, wherever the axle has turned it. */
+  private crank(w: Well): void {
+    const pl = this.ctx.player;
+    if (pl.posing !== 'cranking') return;
+    const weight = smooth(0, 0.25, w.t) * (1 - smooth(DOWN + UP - 0.25, DOWN + UP, w.t));
+    if (weight <= 0) return;
+    const c = Math.cos(w.yaw), s = Math.sin(w.yaw), a = w.axle.rotation.x, y = -THROW * Math.cos(a), z = -THROW * Math.sin(a);
+    const left = Math.sin(pl.yaw) * -s + Math.cos(pl.yaw) * -c > 0 ? -1 : 1;             // the player's left along the axle
+    this.fingers.set(Math.sin(pl.yaw), 0.15, Math.cos(pl.yaw));
+    for (const side of ['L', 'R'] as const) {
+      const k = side === 'L' ? 1 : -1, x = HANDLE + left * k * 0.045;
+      this.at.set(w.x + x * c + z * s, w.y + AXLE + y, w.z - x * s + z * c);
+      this.stick.set(c, 0, -s).multiplyScalar(-left * k);                                   // thumbs together, knuckles away
+      pl.character.reach(side, this.at, { stick: this.stick, knuckles: this.fingers, weight });
+    }
+  }
+
   update(dt: number): void {
+    this.walk.update(dt);
     for (const w of this.wells) {
       if (w.t < 0) continue;
       w.t += dt;
       const k = w.t < DOWN ? smooth(0, DOWN, w.t) : 1 - smooth(DOWN + 0.25, DOWN + UP, w.t);
       this.hang(w, k);
+      this.crank(w);
       const step = Math.floor(w.t / 0.42);
       if (step !== w.turn) { w.turn = step; this.ctx.synth.creak(w.x, w.y + AXLE, w.z, 0.7 + 0.12 * (step & 1), 0.6); }
       if (!w.splashed && w.t > DOWN - 0.15) { w.splashed = true; this.ctx.audio.playAt('splash_small', w.x, w.y, w.z, 0.6, 4, 30); }

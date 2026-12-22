@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { World } from './World';
 
 /** A lamp: where its flame is, how far its light reaches on the ground, its colour, how strong the halo round the flame is (0: none),
- * and the height of the floor it lights when that is up in a building. */
-export interface LampSpot { x: number; y: number; z: number; r?: number; color?: [number, number, number]; halo?: number; floor?: number }
+ * and the height of the floor it lights when that is up in a building. `flat`: the light lies exactly at that height and evenly (a table top). */
+export interface LampSpot { x: number; y: number; z: number; r?: number; color?: [number, number, number]; halo?: number; floor?: number; flat?: boolean }
 
 const RINGS = [0.14, 0.3, 0.48, 0.66, 0.83, 1], SEG = 16;
 
@@ -31,9 +31,9 @@ export class LampGlow {
       const height = Math.max(0.5, l.y - (l.floor ?? world.terrainAt(l.x, l.z))), gain = Math.min(1, 2.6 / height) ** 0.5;
       const set = (i: number, x: number, z: number, f: number) => {
         const k = (base + i) * 3;
-        pos[k] = x; pos[k + 1] = (l.floor ?? surface(x, z)) + 0.06 + 0.05 * f; pos[k + 2] = z;
+        pos[k] = x; pos[k + 1] = (l.floor ?? surface(x, z)) + (l.flat ? 0.001 : 0.06 + 0.05 * f); pos[k + 2] = z;
         col[k] = c[0] * gain; col[k + 1] = c[1] * gain; col[k + 2] = c[2] * gain;
-        fade[base + i] = f;
+        fade[base + i] = l.flat ? Math.min(0.9, f * 3) : f;
       };
       set(0, l.x, l.z, 1);
       RINGS.forEach((t, ring) => {

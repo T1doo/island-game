@@ -176,6 +176,7 @@ export class GearRig {
       if (at.rot) obj.rotation.set(...at.rot);
       if (at.scale) obj.scale.setScalar(at.scale);
       obj.visible = false;
+      if (ITEMS[id].wear === 'head') obj.userData.hat = true;
       this.mount(at.where).slot.add(obj);
       this.worn.set(id, obj);
     }

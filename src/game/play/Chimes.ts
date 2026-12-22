@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from './kit';
+import { Walkup } from './walkup';
 
 /** A bamboo wind chime on its hook at (x, y, z), over a floor at the given height. */
 export interface ChimeSpot { x: number; y: number; z: number; floor: number }
 
-const TUBES = 6, RING = 0.11, DROP = 0.22;
+const TUBES = 6, RING = 0.11, DROP = 0.22, NEAR = 0.5;
 /** a five-note scale: whatever order the wind picks, it sounds well */
 const NOTES = [1, 1.125, 1.25, 1.5, 1.667, 2];
 
@@ -16,9 +17,11 @@ export class Chimes implements Toy {
   private rings: THREE.InstancedMesh[];
   private swing: Float32Array; private speed: Float32Array;
   private wait: number[]; private strum: number[];
+  private walk: Walkup;
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private p = new THREE.Vector3(); private one = new THREE.Vector3(1, 1, 1);
 
   constructor(private ctx: PlayCtx, private spots: ChimeSpot[]) {
+    this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     const n = spots.length;
     this.tubes = n ? ctx.models.spawnMany('chimeTube', n * TUBES) : [];
     this.rings = n ? ctx.models.spawnMany('windChime', n) : [];
@@ -33,7 +36,13 @@ export class Chimes implements Toy {
     for (let i = 0; i < this.spots.length; i++) {
       const s = this.spots[i];
       if (Math.hypot(s.x - p.x, s.z - p.z) > 1.15 || Math.abs(p.y - s.floor) > 0.8 || this.strum[i] >= 0) continue;
-      return { text: '拨响风铃', act: () => { player.startPose('interact', { yaw: Math.atan2(s.x - p.x, s.z - p.z), duration: 0.9 }); this.strum[i] = 0; } };
+      return {
+        text: '拨响风铃', act: () => {
+          const d = Math.hypot(s.x - p.x, s.z - p.z), yaw = d > 0.05 ? Math.atan2(s.x - p.x, s.z - p.z) : player.yaw;
+          const x = s.x - Math.sin(yaw) * NEAR, z = s.z - Math.cos(yaw) * NEAR, near = this.ctx.world.blocked(x, z, 0.28, s.floor) ? { x: p.x, z: p.z } : { x, z };
+          this.walk.start({ ...near, yaw }, () => { player.startPose('brush', { y: player.pos.y, yaw, duration: 1.35 }); this.strum[i] = 0; });
+        },
+      };
     }
     return null;
   }
@@ -57,6 +66,7 @@ export class Chimes implements Toy {
   }
 
   update(dt: number, time: number): void {
+    this.walk.update(dt);
     const cam = this.ctx.camera.position;
     let near = false;
     for (let i = 0; i < this.spots.length; i++) {
@@ -70,6 +80,12 @@ export class Chimes implements Toy {
       if (this.strum[i] >= 0) {
         const from = Math.floor(Math.max(0, this.strum[i] - 0.3) / 0.085), to = Math.floor(Math.max(0, (this.strum[i] += dt) - 0.3) / 0.085);
         for (let k = from; k < Math.min(to, TUBES); k++) this.hit(i, k, 3.4);
+        // the open hand runs along the canes from one side to the other
+        const pl = this.ctx.player, t = this.strum[i], w = THREE.MathUtils.smoothstep(t, 0.05, 0.28) * (1 - THREE.MathUtils.smoothstep(t, 0.85, 1.1));
+        if (pl.posing === 'brush' && w > 0) {
+          const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), u = THREE.MathUtils.smoothstep(t, 0.24, 0.86) * 2 - 1, x = u * (RING + 0.09), z = -RING - 0.03;
+          pl.character.reach('R', this.p.set(s.x + fz * x + fx * z, Math.min(s.y - DROP - 0.3, s.floor + 1.85), s.z - fx * x + fz * z), { palm: true, weight: w });
+        }
         if (this.strum[i] > 1.6) this.strum[i] = -1;
       }
       for (let k = i * TUBES; k < (i + 1) * TUBES; k++) {

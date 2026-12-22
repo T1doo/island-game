@@ -2,19 +2,28 @@ import * as THREE from 'three';
 import type { GameAssets, Landmarks } from '../../core/Assets';
 import { makeDepthMaterial, makePropMaterial } from '../../render/materials';
 import type { World } from '../../world/World';
+import { VILLAS, floorY, toWorld } from '../../villa/sites';
 import type { ItemId } from './defs';
 import type { Inventory } from './Inventory';
 import { glowTexture, makeCoinPile } from './models';
 
 export type Loot = [ItemId, number];
 
+/** Where a chest stands. Without `y` it sits on the terrain and leans with it; with `y` it stands on a floor at that height. */
 interface Spot { x: number; z: number; y?: number; yaw: number }
+/** The inside of the mountain, as far as a chest needs it (src/cave/field.ts). */
+export interface CaveGround {
+  floorBelow(x: number, y: number, z: number, maxDrop?: number): number;
+  addSolid(s: { kind: 'rod'; x: number; y: number; z: number; r: number; h: number; to: [number, number, number] }): void;
+}
 interface ChestDef {
   id: string;
   /** Where it is, for the bag page. */
   place: string;
   loot: Loot[];
-  at(world: World, lm: Landmarks): Spot;
+  /** Inside 回声洞: no beam of light through the mountain, and the cave's own collision. */
+  deep?: boolean;
+  at(world: World, lm: Landmarks, cave: CaveGround | null): Spot;
 }
 
 /** Room a chest needs from the middle of a plant or rock, per vegetation type, at scale 1 (types that are not listed can be stood on). */
@@ -71,6 +80,23 @@ function seabed(w: World, x: number, z: number, r: number, fx: number, fz: numbe
   return { x: bx, z: bz, yaw: facing(bx, bz, fx, fz) };
 }
 
+/** A chest on a floor of something built (deck, storey, roof): the floor nearest to height `near`. */
+const onFloor = (w: World, x: number, z: number, near: number, yaw: number): Spot => ({ x, z, y: w.groundAt(x, z, near + 0.45), yaw });
+/**
+ * A chest in one of the big buildings (src/villa/sites.ts), in the building's own coordinates: metres from its centre,
+ * x right, z towards the front, `up` above the entrance floor, `yaw` 0 = facing the front.
+ * (Their floors are loaded after the chests are made, so the height comes from the site and not from the world.)
+ */
+function inBuilding(id: string, lx: number, lz: number, up: number, yaw: number): Spot {
+  const site = VILLAS.find((v) => v.id === id)!, [x, z] = toWorld(site, lx, lz);
+  return { x, z, y: floorY(site) + up, yaw: yaw + site.rot * Math.PI / 2 };
+}
+/** A chest on the floor of the cave under (x, y, z). */
+function inCave(cave: CaveGround | null, x: number, y: number, z: number, yaw: number): Spot {
+  const f = cave ? cave.floorBelow(x, y + 1.2, z, 6) : y;
+  return { x, z, y: Number.isFinite(f) ? f : y, yaw };   // no floor found: stand where the map said
+}
+
 /** Yaw that turns the front of a chest (+Z) towards a point. */
 const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 /** Yaw that turns the front of a chest downhill, the way one would walk up to it. */
@@ -103,7 +129,7 @@ const CHESTS: ChestDef[] = [
     at: (w, lm) => { const [x, z] = settle(w, lm.pool.x - 11, lm.pool.z + 15.5, 1.5); return { x, z, yaw: facing(x, z, lm.pool.x, lm.pool.z) }; } },
   { id: 'fall', place: '瀑布旁高处的山肩上', loot: [['gloves', 1], ['coin', 20]],
     at: (w, lm) => { const f = lm.fall, [x, z] = settle(w, f.x + f.dirX * 3.9 + f.dirZ * 17.9, f.z + f.dirZ * 3.9 - f.dirX * 17.9, 3); return { x, z, yaw: facing(x, z, f.x, f.z) }; } },
-  { id: 'cave', place: '回声洞的洞口', loot: [['jetpack', 1], ['coin', 25]],
+  { id: 'cave', place: '回声洞的洞口', loot: [['piton', 10], ['coin', 40]],
     at: (w, lm) => { const c = lm.cave, [x, z] = settle(w, c.x + c.dirX * 4 + c.dirZ * 3.5, c.z + c.dirZ * 4 - c.dirX * 3.5, 1); return { x, z, yaw: Math.atan2(c.dirX, c.dirZ) + 0.5 }; } },
   { id: 'cliffs', place: '风之崖的老炮旁', loot: [['eyepatch', 1], ['coin', 15]],
     at: (w, lm) => { const [x, z] = settle(w, lm.cliffs.x - 5, lm.cliffs.z - 8, 2); return { x, z, yaw: facing(x, z, lm.cliffs.x, lm.cliffs.z) }; } },
@@ -128,6 +154,51 @@ const CHESTS: ChestDef[] = [
     at: (w) => { const [x, z] = settle(w, -300, -352, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   { id: 'ship', place: '远航号码头的尽头', loot: [['coin', 30]],
     at: () => ({ x: 34.7, z: 309.2, y: 1.5, yaw: 0.2 }) },
+  // ---- second batch: what has been built since, and corners of the island that had no reason for a visit yet
+  { id: 'lighthouse', place: '灯塔底层守塔人的屋里', loot: [['coin', 30]],
+    at: (w) => onFloor(w, -396.3, 351.3, 2, 1.08) },
+  { id: 'towerTop', place: '瞭望塔的塔顶', loot: [['coin', 30]],
+    at: (w) => onFloor(w, 152.8, -216.05, 128, -0.85) },
+  { id: 'treeHouse', place: '林中树屋的小屋里', loot: [['coin', 20]],
+    at: (w) => onFloor(w, 334.6, 34.78, 23.5, 0.25) },
+  { id: 'wreck', place: '沉船湾老商船的甲板上', loot: [['coin', 30]],
+    at: (w) => onFloor(w, -295.5, -383.8, 3, 0.6) },
+  { id: 'windmill', place: '风车小丘的磨坊脚下', loot: [['coin', 15]],
+    at: (w) => onFloor(w, -153.9, 82.6, 15.4, 0.9) },
+  { id: 'raft', place: '海湾里的浮台上', loot: [['coin', 15]],
+    at: (w) => onFloor(w, -20.3, 261.7, 1, 0.6) },
+  { id: 'northLedge', place: '北崖营地上方的岩台', loot: [['coin', 30]],
+    at: (w) => onFloor(w, -34.6, -358.0, 40.2, Math.PI) },
+  { id: 'northRoute', place: '北崖攀岩路线的终点平台', loot: [['piton', 8], ['coin', 40]],
+    at: (w) => onFloor(w, 38.9, -357.7, 34, Math.PI) },
+  { id: 'caveLake', place: '回声洞深处的镜湖边', loot: [['coin', 30]], deep: true,
+    at: (_w, _lm, cave) => inCave(cave, -22.5, 39.6, -194.3, Math.PI) },
+  { id: 'caveCrystal', place: '回声洞的晶洞最深处', loot: [['coin', 30]], deep: true,
+    at: (_w, _lm, cave) => inCave(cave, 111.6, 75, -296.2, 0.64) },
+  { id: 'caveBridge', place: '回声洞一线天的飞石桥上', loot: [['piton', 6], ['coin', 40]], deep: true,
+    at: (_w, _lm, cave) => inCave(cave, 29.6, 98, -249.3, 0) },
+  { id: 'caveWell', place: '回声洞的深井井底', loot: [['coin', 40]], deep: true,
+    at: (_w, _lm, cave) => inCave(cave, -16.4, 40.4, -256.2, Math.PI / 2) },
+  { id: 'restRoof', place: '望潮餐厅的楼顶露台', loot: [['coin', 20]],
+    at: () => inBuilding('rest', -7.15, -1.4, 11.5, Math.PI / 2) },
+  { id: 'football', place: '海风足球馆的二楼', loot: [['coin', 20]],
+    at: () => inBuilding('foot', -14.2, -11.6, 3.9, 0) },
+  { id: 'villaBay', place: '湾景别墅的屋顶', loot: [['coin', 30]],
+    at: () => inBuilding('a', 9, -4, 7.4, 0) },
+  { id: 'villaCliff', place: '崖顶别墅的三楼', loot: [['coin', 30]],
+    at: () => inBuilding('b', -7.4, -4.6, 7.2, Math.PI / 2) },
+  { id: 'villaCabin', place: '悬崖小屋的最下面一层', loot: [['coin', 40]],
+    at: () => inBuilding('c', -3.5, 18.5, -3.3, Math.PI) },
+  { id: 'arch', place: '风之崖石拱门旁的巨石顶上', loot: [['piton', 6], ['coin', 40]],
+    at: (w) => onFloor(w, -397.5, -222, 56, 0.5) },
+  { id: 'caveEast', place: '东坡洞口外的山肩上', loot: [['piton', 6], ['coin', 25]],
+    at: (w) => { const [x, z] = settle(w, 219, -238, 2); return { x, z, yaw: facing(x, z, 220.5, -244) + Math.PI }; } },
+  { id: 'palms', place: '岛东南角的椰林沙滩', loot: [['coin', 20]],
+    at: (w) => { const [x, z] = settle(w, 432, 238, 5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'west', place: '岛最西边的小沙滩', loot: [['coin', 20]],
+    at: (w) => { const [x, z] = settle(w, -480, -60, 5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'jungle', place: '东边雨林深处的大树下', loot: [['coin', 20]],
+    at: (w) => { const [x, z] = settle(w, 300, 150, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   // on the sea floor (see src/sea): each beside something worth the dive
   { id: 'seaTemple', place: '海神殿倒下的石柱旁', loot: [['relicPlate', 1], ['coin', 20]], at: (w) => seabed(w, -62, 393, 3, -76, 386) },
   { id: 'seaHole', place: '蓝洞的洞底', loot: [['relicJade', 1], ['coin', 30]], at: (w) => seabed(w, -199, 388, 6, -196, 392) },
@@ -163,7 +234,7 @@ export class Chests {
   private burst: { sprite: THREE.Sprite; vel: THREE.Vector3; life: number }[] = [];
   private glowMat: THREE.SpriteMaterial;
 
-  constructor(private world: World, assets: GameAssets, private inventory: Inventory, veg: Record<string, number[]> = {}) {
+  constructor(private world: World, assets: GameAssets, private inventory: Inventory, veg: Record<string, number[]> = {}, cave: CaveGround | null = null) {
     obstacles = new Obstacles(world, veg);
     const body = assets.props.get('tchest'), lidParts = assets.props.get('tchestLid');
     this.glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd76a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
@@ -180,7 +251,7 @@ export class Chests {
       }
     };
     for (const def of CHESTS) {
-      const s = def.at(world, world.meta.landmarks);
+      const s = def.at(world, world.meta.landmarks, cave);
       // on a slope the chest leans with the ground (up to 14 degrees) and is dug in a little for the rest, so no corner hangs in the air
       const root = new THREE.Group();
       let y = s.y ?? 0;
@@ -213,7 +284,10 @@ export class Chests {
       shaft.quaternion.copy(root.quaternion).invert();                 // the light shaft stays upright
       root.add(shaft);
       this.group.add(root);
-      world.addCollider(s.x, s.z, 0.52);
+      // a chest on the ground is a plain round obstacle; one on a floor needs a height, or it would also stop whoever walks underneath
+      if (def.deep) cave?.addSolid({ kind: 'rod', x: s.x, y, z: s.z, r: 0.5, h: 0, to: [s.x, y + 0.55, s.z] });
+      else if (s.y === undefined) world.addCollider(s.x, s.z, 0.52);
+      else world.addBlock({ minX: s.x - 0.4, maxX: s.x + 0.4, minZ: s.z - 0.4, maxZ: s.z + 0.4, y0: y - 0.1, y1: y + 0.56 });
       const opened = inventory.isOpened(def.id);
       const chest: Chest = { def, x: s.x, y, z: s.z, yaw: s.yaw, opened, open: opened ? 1 : 0, t: -1, given: opened, root, lid, pile, twinkles, shaft };
       this.pose(chest);
@@ -283,7 +357,7 @@ export class Chests {
         sp.scale.setScalar((0.1 + 0.16 * r2) * s * (1 + d * 0.035));
         (sp.material as THREE.SpriteMaterial).opacity = s;
       });
-      const shaft = showShafts && !c.opened && c.t < 0 && d < 260;
+      const shaft = showShafts && !c.def.deep && !c.opened && c.t < 0 && d < 260;
       c.shaft.visible = shaft;
       if (shaft) (c.shaft.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 0.5 * THREE.MathUtils.smoothstep(d, 6, 30) * (1 - THREE.MathUtils.smoothstep(d, 180, 260)) * (0.85 + 0.15 * Math.sin(time * 1.7 + c.x));
     }
