@@ -84,7 +84,18 @@ export class Hud {
   }
   setHelp(open: boolean): void { this.help.classList.toggle('collapsed', !open); }
 
-  toggleHelp(): void { this.help.classList.toggle('collapsed'); }
+  toggleHelp(): void {
+    if (this.help.classList.contains('tucked')) this.help.classList.remove('tucked', 'collapsed');
+    else this.help.classList.toggle('collapsed');
+  }
+
+  private tucked = false;
+  /** Folds the list of keys away while something with keys of its own goes on (driving, a talk, a match); H still opens it. */
+  tuckHelp(on: boolean): void {
+    if (on === this.tucked) return;
+    this.tucked = on;
+    this.help.classList.toggle('tucked', on);
+  }
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
   update(dt: number, s: { clock: string; hour: number; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
