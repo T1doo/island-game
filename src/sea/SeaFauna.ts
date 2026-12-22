@@ -325,7 +325,7 @@ export class SeaFauna {
         sp.n++;
       }
     }
-    for (const id in this.swimmers) { const s = this.swimmers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.mesh.instanceMatrix.needsUpdate = true; s.mesh.geometry.getAttribute('aInst').needsUpdate = true; }
+    for (const id in this.swimmers) { const s = this.swimmers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0 && (underwater || !id.startsWith('jelly')); if (s.n) { s.mesh.instanceMatrix.needsUpdate = true; s.mesh.geometry.getAttribute('aInst').needsUpdate = true; }
       if (s.far) { s.far.count = s.nf; s.far.visible = s.nf > 0; if (s.nf) { s.far.instanceMatrix.needsUpdate = true; s.far.geometry.getAttribute('aInst').needsUpdate = true; } } }
     for (const id in this.crawlers) { const s = this.crawlers[id]; s.mesh.count = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.mesh.instanceMatrix.needsUpdate = true; s.inst.needsUpdate = true; } }
     this.rides.length = this.rideCount;
