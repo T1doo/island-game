@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
+import { buildActClips } from './acts';
+import { mouthOf } from './face';
 import { buildPoseClips, DANCES, PoseRig } from './poses';
 
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
 export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
-  | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
-  | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
+  | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
+  | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
+  | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
+  | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishMiss' | 'pitonDrive'
+  | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
+  | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 interface StateDef {
@@ -31,7 +37,11 @@ const STATES: Record<string, StateDef> = {
   chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
   throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
   push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
-  zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, aim: { clip: 'aim', fade: 0.1 },
+  zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.6 }, glideDive: { clip: 'glideDive', fade: 0.7 }, glideBrake: { clip: 'glideBrake', fade: 0.55 }, glideLand: { clip: 'glideLand', fade: 0.5 }, glideOpen: { clip: 'glideOpen', fade: 0.12 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, bar: { clip: 'bar', fade: 0.15 }, aim: { clip: 'aim', fade: 0.1 },
+  drive: { clip: 'drive', fade: 0.3 }, driveL: { clip: 'driveL', fade: 0.3 }, driveR: { clip: 'driveR', fade: 0.3 }, pilot: { clip: 'pilot', fade: 0.35 },
+  helm: { clip: 'helm', fade: 0.3 }, helmL: { clip: 'helmL', fade: 0.3 }, helmR: { clip: 'helmR', fade: 0.3 },
+  paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },
+  surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
@@ -44,7 +54,8 @@ const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
+const RESTART = new Set(['lunge', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen',
+  'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
 
 /** walking gaits: clip, the speed it was animated for (m/s at full size) */
@@ -77,7 +88,7 @@ export class Animator {
     for (const raw of lib.clips.values()) this.clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
     const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
     const rig = new PoseRig(pristine, fist);
-    for (const c of buildPoseClips(rig)) this.clips.set(c.name, c);
+    for (const c of [...buildPoseClips(rig), ...buildActClips(rig, mouthOf(pristine))]) this.clips.set(c.name, c);
     for (const c of footballClips(rig)) if (!this.clips.has(c.name)) this.clips.set(c.name, c);
     // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
     const open = new Map<string, THREE.Quaternion>();

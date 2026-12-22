@@ -126,6 +126,27 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.3, seconds * 0.8, 'highpass', 2600, 0.4);
   }
 
+
+  /** Water slapping a paddle and running off it. */
+  swash(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.3 * volume, 6, 90);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.45, 'bandpass', 620 + Math.random() * 200, 0.8, 300);
+    this.burst(a.ctx, a.out, a.t + 0.12, 0.22, 0.6, 'highpass', 2600, 0.5);
+  }
+
+  /** A gull calling: a few falling mews, each a little lower than the one before. */
+  gull(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.16 * volume, 30, 260);
+    if (!a) return;
+    const n = 2 + Math.floor(Math.random() * 4), base = 1500 + Math.random() * 350;
+    for (let i = 0; i < n; i++) {
+      const t = a.t + i * (0.26 + 0.02 * i), f = base * (1 - 0.035 * i);
+      this.tone(a.ctx, a.out, t, f * 0.82, 0.5, 0.2, 'triangle', f, 0.03);
+      this.tone(a.ctx, a.out, t + 0.07, f * 2, 0.16, 0.14, 'sine', f * 1.5, 0.02);
+    }
+  }
+
   /** Wood on wood, a creak: a door, a swing, an oar in its rowlock. */
   creak(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     const a = this.at(x, y, z, 0.2 * volume, 3, 40);
