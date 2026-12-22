@@ -5,6 +5,7 @@ src/game/parlour, not placed by a building: they go into games_kit.glb (python t
 The sizes in POOL and FOOS are those of src/game/parlour/pool.ts and foos.ts: change them together.
 """
 import math
+import os
 
 import bpy  # noqa: F401  (before bmesh, which it brings along)
 import bmesh
@@ -279,3 +280,340 @@ def wire_number(k, text, cx, cy, z, h, mat='chrome', r=0.0011):
     for i, ch in enumerate(text):
         for line in STROKES[ch]:
             k.tube([(cx + (i * 2.9 - width / 2 + x) * s, cy + (y - 2) * s, z) for x, y in line], r, mat, seg=5)
+
+
+# ---------------------------------------------------------------- chess, Chinese chess, five in a row
+# The boards as src/game/parlour/BoardGame.ts plays on them: distance of the lines (or of the middles of the squares),
+# the height of the board, and how far the stools stand from the middle. Change them together.
+BOARDS = dict(top=0.762, xiangqi=0.056, chess=0.058, gomoku=0.034, stool=0.76, seat=0.45, bowl=0.325)
+PIECE = dict(xiangqi=1.19, chess=1.16, gomoku=1.17)                        # how much larger the pieces are than drawn below
+XIANGQI = ('帥仕相傌俥炮兵', '將士象馬車砲卒')
+LOOSE += [f'xq_{n}{t}' for t in 'ab' for n in range(1, 8)] + [f'chess_{n}{t}' for t in 'ab' for n in range(1, 7)] + ['go_a', 'go_b']
+_FONTS = {}
+
+
+def glyph(k, text, x, y, z, size, mat, turn=0.0, font='LXGWWenKaiTC-Bold.ttf', deep=0.0):
+    """Written characters lying flat (read from +z), middle at (x, z); `deep` gives them sides that reach down."""
+    path = os.path.join(os.environ.get('ATLAS_FONT_CACHE', '/tmp/fonts'), font)
+    if path not in _FONTS:
+        _FONTS[path] = bpy.data.fonts.load(path)
+    cu = bpy.data.curves.new('glyph', 'FONT')
+    cu.body, cu.font, cu.size, cu.resolution_u, cu.align_x = text, _FONTS[path], size, 2, 'CENTER'
+    ob = bpy.data.objects.new('glyph', cu)
+    bpy.context.scene.collection.objects.link(ob)
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    ys = [v.co.y for v in bm.verts]
+    mid, xs = (min(ys) + max(ys)) / 2, [v.co.x for v in bm.verts]
+    cx = (min(xs) + max(xs)) / 2
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    for v in bm.verts:
+        a, b = v.co.x - cx, -(v.co.y - mid)
+        v.co = (x + a * c + b * s, y, z - a * s + b * c)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    for f in bm.faces:
+        if f.normal.y < 0:
+            f.normal_flip()
+    k.emit(bm, mat, flat=True)
+
+
+def _line(k, x0, z0, x1, z1, y, w=0.0011, mat='ink_black'):
+    """A line cut into a board: a flat strip between two points."""
+    d = math.hypot(x1 - x0, z1 - z0)
+    ux, uz = (x1 - x0) / d, (z1 - z0) / d
+    px, pz = -uz * w / 2, ux * w / 2
+    a, b, c, e = (x0 + px, y, z0 + pz), (x1 + px, y, z1 + pz), (x1 - px, y, z1 - pz), (x0 - px, y, z0 - pz)
+    k.quad(a, b, c, e, mat)
+
+
+def _board(k, hx, hz, y, mat, rim=None, step=0.045):
+    """A flat board let into the table top, cut up so that its shading has somewhere to live."""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(p) for p in ((-hx, y, hz), (hx, y, hz), (hx, y, -hz), (-hx, y, -hz))])
+    grid(bm, step)
+    k.emit(bm, mat, flat=True)
+    if rim:
+        for (x0, z0, x1, z1) in ((-hx, hz, hx, hz), (hx, hz, hx, -hz), (hx, -hz, -hx, -hz), (-hx, -hz, -hx, hz)):
+            _line(k, x0, z0, x1, z1, y + 0.0003, 0.005, rim)
+
+
+def _xiangqi_lines(k, y, ink='ink_black', w=0.0012):
+    s = BOARDS['xiangqi']
+    X, Z = 4 * s, 4.5 * s
+    for i in range(10):
+        z = (i - 4.5) * s
+        _line(k, -X, z, X, z, y, w, ink)
+    for i in range(9):
+        x = (i - 4) * s
+        if i in (0, 8):
+            _line(k, x, -Z, x, Z, y, w, ink)
+        else:
+            _line(k, x, -Z, x, -s / 2, y, w, ink)
+            _line(k, x, s / 2, x, Z, y, w, ink)
+    for d in (-1, 1):                                                       # the two palaces
+        _line(k, -s, d * Z, s, d * (Z - 2 * s), y, w, ink)
+        _line(k, s, d * Z, -s, d * (Z - 2 * s), y, w, ink)
+    b = 0.0085
+    for (x0, x1, z0, z1) in ((-X - b, X + b, Z + b, Z + b), (-X - b, X + b, -Z - b, -Z - b), (-X - b, -X - b, -Z - b, Z + b), (X + b, X + b, -Z - b, Z + b)):
+        _line(k, x0, z0, x1, z1, y, 0.0028, ink)
+    marks = [(f, r) for r in (3, 6) for f in (0, 2, 4, 6, 8)] + [(f, r) for r in (2, 7) for f in (1, 7)]
+    for (f, r) in marks:                                                     # corners round the places of soldiers and cannons
+        x, z = (f - 4) * s, (r - 4.5) * s
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                if abs(x + sx * 0.004) > X:
+                    continue
+                q, l = 0.0038, 0.0095
+                _line(k, x + sx * q, z + sz * q, x + sx * (q + l), z + sz * q, y, w, ink)
+                _line(k, x + sx * q, z + sz * q, x + sx * q, z + sz * (q + l), y, w, ink)
+    for (t, x, a) in (('楚', -2.6, 0), ('河', -1.5, 0), ('漢', 2.6, 180), ('界', 1.5, 180)):
+        glyph(k, t, x * s, y + 0.0001, 0, 0.043, ink, turn=a)
+
+
+def _ming_table(k, wood, half=0.4, top=0.76):
+    """Square table with a waist, a scalloped apron and legs that end in a scroll."""
+    h = half
+    k.box(-h, top - 0.03, -h, h, top, h, wood, r=0.007, seg=2)
+    k.box(-h + 0.03, top - 0.052, -h + 0.03, h - 0.03, top - 0.028, h - 0.03, wood)
+    for (dx, dz) in ((0, 1), (1, 0), (0, -1), (-1, 0)):                      # apron: its lower edge swings up in the middle
+        q = h - 0.02
+        rows = [[], []]
+        for i in range(25):
+            t = -1 + i / 12
+            drop = 0.062 + 0.03 * max(0.0, (abs(t) - 0.55) / 0.45) ** 1.5 + 0.007 * math.cos(t * math.pi * 3) * (abs(t) < 0.52)
+            a = t * (q - 0.012)
+            for row, y in ((rows[0], top - 0.029), (rows[1], top - 0.052 - drop)):
+                row.append((dx * q + dz * a, y, dz * q - dx * a))
+        k.strip([rows[1], rows[0]], wood)
+        inner = [[(p[0] - dx * 0.018, p[1], p[2] - dz * 0.018) for p in row] for row in rows]
+        k.strip(inner, wood)
+        k.strip([inner[1], rows[1]], wood)
+        for s in (-1, 1):                                                    # a stretcher that rises in two steps
+            a0, a1, a2 = s * (h - 0.07), s * 0.17, s * 0.1
+            P = lambda a, y: (dx * (h - 0.05) + dz * a, y, dz * (h - 0.05) - dx * a)      # noqa: E731
+            k.tube([P(a0, 0.52), P(a1, 0.52), P(a2, 0.57), P(0, 0.57)], 0.0105, wood, seg=8, cap=False)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            for (y0, y1, w0, w1, o0, o1) in ((0.012, 0.05, 0.03, 0.021, 0.006, 0.0), (0.05, 0.62, 0.021, 0.026, 0.0, 0.0), (0.62, top - 0.05, 0.026, 0.034, 0.0, 0.004)):
+                rows = []
+                for (y, w, o) in ((y0, w0, o0), (y1, w1, o1)):
+                    cx, cz = sx * (h - 0.05 + o), sz * (h - 0.05 + o)
+                    c = 0.35
+                    rows.append([(cx + a * w, y, cz + b * w) for a, b in ((-1 + c, -1), (1 - c, -1), (1, -1 + c), (1, 1 - c), (1 - c, 1), (-1 + c, 1), (-1, 1 - c), (-1, -1 + c), (-1 + c, -1))])
+                k.strip([r[::-1] for r in rows], wood)
+            k.ball(sx * (h - 0.04), 0.024, sz * (h - 0.04), 0.03, wood, sy=0.8, seg=14)
+    k.col(-h, 0, -h, h, top, h)
+
+
+def _drum_stool(k, z, wood, seat, x=0.0):
+    """Round stool: a drum of bowed staves with rings of studs, and a cushion."""
+    k.lathe([(0.15, 0.0), (0.158, 0.012), (0.158, 0.03), (0.15, 0.04)], wood, x=x, z=z, seg=28)
+    k.lathe([(0.152, 0.385), (0.162, 0.397), (0.162, 0.415), (0.15, 0.422)], wood, x=x, z=z, seg=28)
+    for i in range(8):
+        a = i * math.tau / 8 + 0.2
+        c, s = math.cos(a), math.sin(a)
+        k.tube([(x + c * r, y, z + s * r) for r, y in ((0.143, 0.03), (0.178, 0.12), (0.19, 0.21), (0.178, 0.3), (0.145, 0.395))], 0.0125, wood, seg=8)
+    k.lathe([(0.169, 0.198), (0.178, 0.2), (0.178, 0.22), (0.169, 0.222)], wood, x=x, z=z, seg=28)
+    for y in (0.021, 0.406):
+        for i in range(20):
+            a = i * math.tau / 20
+            k.ball(x + math.cos(a) * 0.16, y, z + math.sin(a) * 0.16, 0.0042, 'brass', seg=6)
+    k.lathe([(0.145, 0.42), (0.162, 0.427), (0.164, 0.44), (0.15, 0.4495), (0.09, 0.4535), (0.0, 0.4545)], seat, x=x, z=z, seg=28)
+    k.lathe([(0.1625, 0.429), (0.1655, 0.4335), (0.1625, 0.438)], 'ink_black' if seat == 'felt_red' else wood, x=x, z=z, seg=28, close=False)
+    k.col(x - 0.16, 0, z - 0.16, x + 0.16, 0.45, z + 0.16)
+
+
+@item('xiangqi_table')
+def xiangqi_table(k):
+    """Chinese chess: a waisted table with the board let into its top, two drum stools."""
+    _ming_table(k, 'walnut')
+    y = 0.7612
+    _board(k, 0.25, 0.278, y, 'boxwood', rim='brass')
+    _xiangqi_lines(k, BOARDS['top'] - 0.0004)
+    for z in (-1, 1):
+        _drum_stool(k, z * BOARDS['stool'], 'walnut', 'felt_red')
+
+
+@item('xiangqi_stone')
+def xiangqi_stone(k):
+    """The same game out of doors: a round granite table on a ribbed foot, four stone drums."""
+    S = 'concrete'
+    k.lathe([(0.3, 0.0), (0.3, 0.05), (0.27, 0.065), (0.2, 0.12), (0.15, 0.24), (0.145, 0.42), (0.19, 0.56), (0.3, 0.65), (0.44, 0.682), (0.5, 0.69), (0.512, 0.705), (0.512, 0.742), (0.5, 0.758), (0.482, 0.7605)], S, seg=44, close=False)
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((math.cos(a) * 0.482, 0.7605, -math.sin(a) * 0.482)) for a in (i * math.tau / 44 for i in range(44))])
+    grid(bm, 0.05)
+    k.emit(bm, S, flat=True)
+    for i in range(10):
+        a = i * math.tau / 10
+        k.tube([(math.cos(a) * r, y, math.sin(a) * r) for r, y in ((0.262, 0.075), (0.165, 0.2), (0.146, 0.33), (0.168, 0.5), (0.285, 0.645))], 0.021, S, seg=8)
+    k.lathe([(0.511, 0.717), (0.518, 0.7235), (0.511, 0.73)], S, seg=44, close=False)
+    _board(k, 0.25, 0.278, 0.7612, 'travertine')
+    _xiangqi_lines(k, BOARDS['top'] - 0.0004, w=0.0016)
+    for i in range(4):
+        x, z = (0, BOARDS['stool'], 0, -BOARDS['stool'])[i], (BOARDS['stool'], 0, -BOARDS['stool'], 0)[i]
+        k.lathe([(0.145, 0.0), (0.155, 0.02), (0.158, 0.05), (0.176, 0.12), (0.186, 0.2), (0.186, 0.25), (0.176, 0.33), (0.158, 0.4), (0.155, 0.43), (0.145, 0.444), (0.12, 0.45), (0.0, 0.4515)], S, x=x, z=z, seg=30)
+        for (y, r) in ((0.06, 0.16), (0.39, 0.161)):
+            k.lathe([(r - 0.002, y - 0.006), (r + 0.005, y), (r - 0.002, y + 0.006)], S, x=x, z=z, seg=30, close=False)
+            for j in range(16):
+                a = j * math.tau / 16
+                k.ball(x + math.cos(a) * (r + 0.004), y + (0.018 if y < 0.2 else -0.018), z + math.sin(a) * (r + 0.004), 0.0068, S, seg=6)
+        k.col(x - 0.16, 0, z - 0.16, x + 0.16, 0.45, z + 0.16)
+    k.col(-0.42, 0, -0.42, 0.42, 0.76, 0.42)
+
+
+@item('chess_table')
+def chess_table(k):
+    """Chess: a square walnut top with a moulded edge on a turned pillar with three scrolled feet; two leather stools."""
+    W = 'walnut'
+    h = 0.4
+    k.box(-h, 0.734, -h, h, 0.76, h, W, r=0.009, seg=3)
+    k.box(-h + 0.022, 0.716, -h + 0.022, h - 0.022, 0.736, h - 0.022, W, r=0.006, seg=2)
+    k.box(-h + 0.09, 0.672, -h + 0.09, h - 0.09, 0.718, h - 0.09, W, r=0.008, seg=2)
+    k.lathe([(0.05, 0.2), (0.07, 0.21), (0.074, 0.24), (0.052, 0.262), (0.036, 0.28), (0.046, 0.3), (0.062, 0.36), (0.064, 0.41), (0.05, 0.48), (0.034, 0.54), (0.032, 0.58), (0.05, 0.6), (0.052, 0.615), (0.036, 0.63), (0.05, 0.65), (0.12, 0.674)], W, seg=28)
+    k.lathe([(0.0655, 0.383), (0.0668, 0.387), (0.0655, 0.391)], 'brass', seg=28, close=False)
+    k.lathe([(0.0, 0.16), (0.03, 0.163), (0.046, 0.18), (0.05, 0.2)], W, seg=28)
+    for i in range(4):                                                       # feet: an S from the pillar to the floor
+        a = i * math.pi / 2 + math.pi / 4
+        c, s = math.cos(a), math.sin(a)
+        k.tube([(c * r, y, s * r) for r, y in ((0.045, 0.25), (0.1, 0.262), (0.16, 0.235), (0.215, 0.165), (0.262, 0.085), (0.315, 0.045), (0.365, 0.038))], 0.026, W, seg=10, r_end=0.017)
+        k.ball(c * 0.368, 0.036, s * 0.368, 0.026, W, seg=12)
+        k.cyl(c * 0.368, 0.0, s * 0.368, 0.013, 0.012, 'brass', seg=12)
+    s = BOARDS['chess']
+    y = 0.7614
+    for i in range(8):
+        for j in range(8):
+            x, z = (i - 4) * s, (j - 4) * s
+            k.quad((x, y, z + s), (x + s, y, z + s), (x + s, y, z), (x, y, z), 'oak' if (i + j) % 2 else 'maple')      # a1 (near, left) is dark
+    e = 4 * s
+    for (x0, z0, x1, z1) in ((-e, e, e, e), (e, e, e, -e), (e, -e, -e, -e), (-e, -e, -e, e)):
+        _line(k, x0 * 1.016, z0 * 1.016, x1 * 1.016, z1 * 1.016, y + 0.0003, 0.0036, 'brass')
+        _line(k, x0 * 1.13, z0 * 1.13, x1 * 1.13, z1 * 1.13, 0.7604, 0.0016, 'brass')
+    for z in (-1, 1):
+        zc = z * BOARDS['stool']
+        k.lathe([(0.165, 0.395), (0.172, 0.4), (0.172, 0.412), (0.165, 0.418)], W, z=zc, seg=32)
+        k.lathe([(0.163, 0.417), (0.174, 0.427), (0.172, 0.442), (0.15, 0.452), (0.07, 0.4555), (0.0, 0.4545)], 'leather_tan', z=zc, seg=32)
+        k.ball(0, 0.4545, zc, 0.009, 'leather_tan', sy=0.4, seg=10)
+        for i in range(24):
+            a = i * math.tau / 24
+            k.ball(math.cos(a) * 0.1722, 0.4185, zc + math.sin(a) * 0.1722, 0.0036, 'brass', seg=6)
+        for i in range(4):
+            a = i * math.pi / 2 + math.pi / 4
+            c, s2 = math.cos(a), math.sin(a)
+            k.tube([(c * 0.135, 0.4, zc + s2 * 0.135), (c * 0.145, 0.3, zc + s2 * 0.145), (c * 0.165, 0.0, zc + s2 * 0.165)], 0.0165, W, seg=10, r_end=0.011)
+            b = a + math.pi / 2
+            k.tube([(c * 0.152, 0.17, zc + s2 * 0.152), (math.cos(b) * 0.152, 0.17, zc + math.sin(b) * 0.152)], 0.0075, 'brass', seg=8)
+        k.col(-0.16, 0, zc - 0.16, 0.16, 0.45, zc + 0.16)
+    k.col(-h, 0, -h, h, 0.76, h)
+
+
+@item('gomoku_table')
+def gomoku_table(k):
+    """Five in a row (or go on a small board): the waisted table in pale oak, two turned bowls of stones."""
+    _ming_table(k, 'oak')
+    s = BOARDS['gomoku']
+    _board(k, 0.258, 0.258, 0.7612, 'boxwood', rim='brass')
+    y, h = BOARDS['top'] - 0.0004, 7 * s
+    for i in range(15):
+        t, w = -h + i * s, 0.0018 if i in (0, 14) else 0.0009
+        _line(k, t, -h, t, h, y, w)
+        _line(k, -h, t, h, t, y, w)
+    for (a, b) in ((0, 0), (4, 4), (4, -4), (-4, 4), (-4, -4)):
+        k.lathe([(0.0032, 0.0), (0.0, 0.0003)], 'ink_black', x=a * s, z=b * s, y=y, seg=12, close=False)
+    for (sx, mat) in ((-1, 'ink_black'), (1, 'ceramic')):
+        x = sx * BOARDS['bowl']
+        k.lathe([(0.03, 0.0), (0.042, 0.004), (0.054, 0.02), (0.055, 0.035), (0.047, 0.05), (0.044, 0.05), (0.05, 0.034), (0.047, 0.02), (0.0, 0.012)], 'walnut', x=x, y=0.7605, seg=28, close=False)
+        for q in range(24):
+            a, r = q * 2.4, 0.037 * math.sqrt((q + 0.5) / 24)
+            k.lathe([(0.0, 0.0), (0.009, 0.0008), (0.0122, 0.0034), (0.009, 0.006), (0.0, 0.0072)], mat, x=x + math.cos(a) * r, z=math.sin(a) * r, y=0.7605 + 0.036 + 0.007 * (1 - r / 0.037) + 0.002 * (q % 3), seg=12, close=False)
+    for z in (-1, 1):
+        _drum_stool(k, z * BOARDS['stool'], 'oak', 'teal_fabric')
+
+
+# ---- the pieces, each standing on y = 0 with its front towards +z
+def _xiangqi_piece(k, n, side):
+    r, h = 0.0205, 0.0125
+    k.lathe([(0.0, 0.0), (r - 0.0022, 0.0), (r - 0.0004, 0.0018), (r, h * 0.5), (r - 0.0004, h - 0.0018), (r - 0.0022, h), (r - 0.0042, h), (r - 0.0047, h - 0.0005), (0.0, h - 0.0005)], 'maple', seg=32, close=False)
+    ink = 'ink_black' if side else 'ink_red'
+    k.lathe([(r - 0.0051, h - 0.0004), (r - 0.0047, h - 0.0001), (r - 0.0043, h - 0.0001), (r - 0.0041, h + 0.0001)], ink, seg=32, close=False)
+    glyph(k, XIANGQI[side][n - 1], 0, h - 0.0002, 0, 0.0245, ink)
+
+
+def _knight(k, mat):
+    """A horse's head: rings of points laid along its neck and down its nose, a comb of hair, ears, eyes."""
+    #        middle (y, z)      half height across the way, half width, lean of the ring (degrees from level)
+    ring = [((0.0225, -0.0008), 0.0128, 0.0118, 0), ((0.029, -0.0024), 0.0122, 0.0102, -6), ((0.037, -0.0042), 0.0122, 0.0086, -6), ((0.0455, -0.0044), 0.0124, 0.0076, 10), ((0.053, -0.0018), 0.0118, 0.0072, 38),
+            ((0.0563, 0.0034), 0.0106, 0.0068, 66), ((0.0548, 0.0092), 0.0088, 0.0061, 92), ((0.0508, 0.0146), 0.007, 0.0052, 108), ((0.0468, 0.0186), 0.0062, 0.0049, 116), ((0.044, 0.0208), 0.0046, 0.004, 120)]
+    rows = []
+    for ((y, z), hh, w, lean) in ring:
+        a = math.radians(lean)
+        uy, uz = -math.sin(a), math.cos(a)                                   # across the way, in the plane of the head: from the mane to the throat
+        rows.append([(math.cos(t) * w * (1 - 0.18 * max(0, math.sin(t))), y + uy * math.sin(t) * hh, z + uz * math.sin(t) * hh) for t in (i * math.tau / 20 for i in range(21))])
+    k.strip([r[::-1] for r in rows], mat)
+    y, z = ring[-1][0]
+    k.ball(0, y + 0.0006, z - 0.0006, 0.0043, mat, seg=12, sx=0.95, sy=1.0)
+    for s in (-1, 1):
+        k.tube([(s * 0.0036, 0.0622, -0.0016), (s * 0.0045, 0.0672, -0.0024), (s * 0.0042, 0.0712, -0.0016)], 0.0026, mat, seg=8, r_end=0.0006)
+        k.ball(s * 0.0059, 0.0545, 0.0072, 0.0017, 'brass', seg=8)
+        k.ball(s * 0.0036, 0.0462, 0.0212, 0.001, 'ink_black', seg=6)
+        k.tube([(s * 0.0044, 0.0432, 0.0165), (s * 0.0036, 0.0415, 0.0205)], 0.0007, 'ink_black', seg=5)
+    for i in range(9):                                                       # the mane, lock by lock from the poll to the withers
+        t = i / 8
+        yy, zz = 0.0645 - 0.036 * t - 0.002 * t * t, -0.0088 - 0.0086 * math.sin(min(1, t * 1.35) * math.pi * 0.62)
+        k.ball(0, yy, zz, 0.0046, mat, seg=10, sx=0.5, sy=0.95, sz=0.8)
+
+
+def _chess_piece(k, n, side):
+    m = 'ebony' if side else 'maple'
+    f = (0, 0.82, 0.96, 0.96, 0.96, 1.08, 1.12)[n]                           # pawns stand on the smallest foot, the king on the largest
+    foot = [(0.0, 0.0008), (0.0158, 0.0008), (0.0168, 0.002), (0.0168, 0.0052), (0.0156, 0.0068), (0.0148, 0.0074), (0.0152, 0.0088), (0.0142, 0.0108), (0.0118, 0.0124)]
+    k.lathe([(0.0, 0.0), (0.0152 * f, 0.0), (0.0154 * f, 0.0009), (0.0, 0.0009)], 'baize', seg=24, close=False)
+    foot = [(r * f, y * f) for r, y in foot]
+    go = lambda pts, seg=30: k.lathe(foot + pts, m, seg=seg, close=False)      # noqa: E731
+    if n == 1:
+        go([(0.0072, 0.0165), (0.0054, 0.0225), (0.005, 0.0272), (0.0056, 0.0288), (0.0094, 0.0298), (0.0096, 0.0308), (0.0058, 0.0318)] + [(0.0082 * math.sin(a), 0.0385 - 0.0082 * math.cos(a)) for a in (0.75, 1.1, 1.57, 2.0, 2.45, 2.85, math.pi)])
+    elif n == 2:
+        go([(0.0118, 0.0135), (0.0112, 0.0165), (0.0124, 0.0185), (0.0134, 0.0202), (0.0134, 0.0218), (0.0118, 0.0228), (0.0, 0.0229)])
+        _knight(k, m)
+    elif n == 3:
+        go([(0.0086, 0.0175), (0.0064, 0.0255), (0.0056, 0.034), (0.0058, 0.0385), (0.0098, 0.04), (0.01, 0.0412), (0.0064, 0.0425), (0.0066, 0.0438), (0.0084, 0.0465), (0.0092, 0.0505), (0.0084, 0.0555), (0.0056, 0.061), (0.0026, 0.0645), (0.0018, 0.0652), (0.0029, 0.067), (0.0026, 0.0688), (0.0, 0.0698)])
+        k.box(-0.0004, 0.0525, 0.0032, 0.0016, 0.0625, 0.0088, 'ink_black')      # the cut in the mitre
+    elif n == 4:
+        go([(0.0106, 0.016), (0.0092, 0.0245), (0.0088, 0.0335), (0.0092, 0.0355), (0.0122, 0.0375), (0.0126, 0.039), (0.0126, 0.0425), (0.0092, 0.0425), (0.009, 0.0432), (0.0, 0.0432)])
+        for i in range(6):
+            a0, a1 = (i + 0.12) * math.tau / 6, (i + 0.88) * math.tau / 6
+            ps = [a0 + (a1 - a0) * q / 5 for q in range(6)]
+            P = lambda a, r, y: (math.cos(a) * r, y, math.sin(a) * r)      # noqa: E731
+            k.strip([[P(a, 0.0126, 0.0424) for a in ps[::-1]], [P(a, 0.0126, 0.0484) for a in ps[::-1]], [P(a, 0.0092, 0.0484) for a in ps[::-1]], [P(a, 0.0092, 0.0424) for a in ps[::-1]]], m, flat=True)
+            for a, q in ((a0, 1), (a1, -1)):
+                pts = [P(a, 0.0092, 0.0424), P(a, 0.0126, 0.0424), P(a, 0.0126, 0.0484), P(a, 0.0092, 0.0484)]
+                k.quad(*(pts if q < 0 else pts[::-1]), m)
+    elif n == 5:
+        go([(0.0098, 0.019), (0.0072, 0.03), (0.006, 0.043), (0.0062, 0.0492), (0.0108, 0.0508), (0.0112, 0.0522), (0.0072, 0.0538), (0.0068, 0.0556), (0.0078, 0.0585), (0.0096, 0.065), (0.0112, 0.0706), (0.0094, 0.0706), (0.0068, 0.0716), (0.0, 0.0736)])
+        for i in range(9):
+            a = i * math.tau / 9
+            k.ball(math.cos(a) * 0.0102, 0.0712, math.sin(a) * 0.0102, 0.0021, m, seg=8)
+        k.ball(0, 0.0758, 0, 0.0033, m, seg=12)
+    else:
+        go([(0.0104, 0.02), (0.0078, 0.032), (0.0064, 0.047), (0.0066, 0.0538), (0.0114, 0.0555), (0.0118, 0.057), (0.0076, 0.0586), (0.0072, 0.0605), (0.0084, 0.0645), (0.0106, 0.0725), (0.0112, 0.0748), (0.0104, 0.0762), (0.006, 0.0785), (0.0026, 0.0796), (0.0, 0.0797)])
+        k.box(-0.0016, 0.0788, -0.0013, 0.0016, 0.0925, 0.0013, m, r=0.0005, seg=1)
+        k.box(-0.0048, 0.0848, -0.0013, 0.0048, 0.088, 0.0013, m, r=0.0005, seg=1)
+
+
+def _stone(k, _n, side):
+    k.lathe([(0.0, 0.0), (0.0085, 0.0007), (0.0122, 0.0024), (0.0132, 0.0038), (0.0122, 0.0052), (0.0085, 0.0069), (0.004, 0.0075), (0.0, 0.0076)], 'ceramic' if side else 'ink_black', seg=24, close=False)
+
+
+def _scaled(k, game, draw, n, side):
+    with k.push(s=PIECE[game]):
+        draw(k, n, side)
+
+
+for _side, _t in enumerate('ab'):
+    for _n in range(1, 8):
+        item(f'xq_{_n}{_t}')(lambda k, n=_n, side=_side: _scaled(k, 'xiangqi', _xiangqi_piece, n, side))
+    for _n in range(1, 7):
+        item(f'chess_{_n}{_t}')(lambda k, n=_n, side=_side: _scaled(k, 'chess', _chess_piece, n, side))
+    item(f'go_{_t}')(lambda k, side=_side: _scaled(k, 'gomoku', _stone, 0, side))
