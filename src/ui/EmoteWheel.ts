@@ -13,7 +13,7 @@ const sector = (i: number, r0: number, r1: number, gap: number): string => {
 };
 
 /**
- * The action wheel: eight actions in a ring, four pages of them, each with a small picture of the character doing it
+ * The action wheel: eight actions in a ring, five pages of them, each with a small picture of the character doing it
  * (public/ui/emotes.webp, made by tools/characters/emote-icons.mjs). Keyboard: V opens it
  * and V closes it; point with the mouse and click, or press 1 to 8; the mouse wheel or Q and E turn the page. Phone: the
  * 动作 button opens it, a tap picks. Choosing something closes it.

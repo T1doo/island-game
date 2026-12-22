@@ -213,55 +213,6 @@ def fish(solid, c, length, col, M=None, belly=None):
     sphere(solid, pts[1] + M @ v3(0, 0.02, 0.028) * (length / 0.5), 0.011 * length / 0.5, hexc('#111111'), 4)
 
 
-def surf_shack(emit):
-    """Surf shop: open front with a counter and a propped-up shutter, deck in front, sign on the roof edge."""
-    solid, planks, thatch, tinted = MB(), MB(), MB(), MB()
-    w, d, fl, wall = 4.4, 3.0, 0.22, 2.25
-    hx, hz = w / 2, d / 2
-    for x in (-hx + 0.1, 0, hx - 0.1):
-        for z in (-hz + 0.1, hz - 0.1, hz + 1.3):
-            post(planks, x, z, -0.7, fl, 0.08, DARK)
-    box(planks, v3(0, fl - 0.05, 0.7), (hx + 0.1, 0.05, hz + 0.8), WARM, top_col=WHITE)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            post(planks, sx * (hx - 0.08), sz * (hz - 0.08), fl, fl + wall + 0.1, 0.09, DARK)
-    y0, y1 = fl, fl + wall
-    wc = PAINT_WHITE
-    boards(tinted, (-hx + 0.08, -hz + 0.08), (hx - 0.08, -hz + 0.08), y0, y1, 20, shade(wc, 0.95), seed=2)
-    for sx in (-1, 1):
-        boards(tinted, (sx * (hx - 0.08), -hz + 0.08), (sx * (hx - 0.08), hz - 0.08), y0, y1, 14, shade(wc, 0.92), seed=3 + sx)
-        boards(tinted, (sx * (hx - 0.08), hz - 0.08), (sx * (hx - 1.0), hz - 0.08), y0, y1, 4, wc, seed=5 + sx)
-        box(solid, v3(sx * (hx - 1.0), fl + wall / 2, hz - 0.06), (0.05, wall / 2, 0.05), PAINT_WHITE)
-    boards(tinted, (-hx + 1.0, hz - 0.08), (hx - 1.0, hz - 0.08), y0, fl + 1.0, 11, wc, seed=9)
-    box(tinted, v3(0, fl + wall - 0.12, hz - 0.08), (hx - 1.0, 0.12, 0.03), wc)
-    box(solid, v3(0, fl + wall - 0.26, hz - 0.05), (hx - 0.95, 0.03, 0.05), PAINT_WHITE)
-    box(planks, v3(0, fl + 1.03, hz + 0.05), (hx - 0.95, 0.04, 0.24), WARM, top_col=WHITE)                # counter
-    box(solid, v3(0, fl + 1.5, hz - 0.5), (hx - 1.02, 0.5, 0.02), hexc('#1f2a30'))                        # dark inside
-    Ms = rot_x(-1.05)                                                                                      # shutter propped open
-    box(tinted, v3(0, fl + wall - 0.22, hz - 0.04) + Ms @ v3(0, -0.52, 0), (hx - 1.02, 0.52, 0.03), shade(PAINT_WHITE, 0.9), M=Ms)
-    for k in range(3):
-        box(solid, v3(0, fl + wall - 0.22, hz - 0.04) + Ms @ v3((k - 1) * (hx - 1.1), -0.52, 0.035), (0.04, 0.52, 0.012), PAINT_WHITE, M=Ms)
-    for sx in (-1, 1):
-        cylinder(planks, v3(sx * (hx - 1.2), fl + 1.07, hz + 0.25), v3(sx * (hx - 1.2), fl + wall - 0.22 - 0.5, hz + 0.86), 0.025, 0.025, 5, DARK)
-    # lean-to thatch roof: high at the front
-    pitch = math.radians(14)
-    for k in range(3):
-        wl = (d / 2 + 0.75) * (1 - 0.26 * k)
-        box(thatch, v3(0, fl + wall + 0.42 + 0.07 * k - math.sin(pitch) * ((d / 2 + 0.75) - wl), 0.35 + ((d / 2 + 0.75) - wl) * math.cos(pitch)), (hx + 0.5 - 0.05 * k, 0.07, wl), shade(WHITE, 0.82 + 0.09 * k), M=rot_x(-pitch))
-    for sx in (-1, 1):
-        box(planks, v3(sx * (hx - 0.08), fl + wall + 0.16, 0), (0.06, 0.06, hz + 0.3), DARK)
-    # roof sign: label plane at z = hz + 0.83, y = fl + wall + 0.95, 2.7 x 0.62
-    box(planks, v3(0, fl + wall + 0.95, hz + 0.8), (1.45, 0.36, 0.025), WARM)
-    for sx in (-1, 1):
-        post(planks, sx * 1.2, hz + 0.76, fl + wall + 0.3, fl + wall + 0.7, 0.035, DARK, 5)
-    # boards leaning on the left wall, fins and wax on the counter
-    for bi, (col, stripe, z) in enumerate(((hexc('#ffd447'), hexc('#ff7a3d'), -0.6), (hexc('#f2678c'), hexc('#fff1d6'), 0.1), (hexc('#42c2c9'), WHITE, 0.75))):
-        board(solid, v3(-hx - 0.28, 0.1, z), col, stripe, rot_z(-0.16) @ rot_y(math.pi / 2), 2.1 + 0.15 * bi)
-    for k in range(3):
-        box(solid, v3(-0.6 + k * 0.5, fl + 1.11, hz + 0.1), (0.07, 0.035, 0.05), [PAINT_WHITE, YELLOW, TEAL][k])
-    out(emit, 'surfShack', solid=solid, tri_planks=planks, tri_thatch=thatch, paint=tinted)
-
-
 def board(mb, base, col, stripe, M, length=2.2, width=0.27):
     """Surfboard standing on its tail at `base`: a thin closed shell."""
     base = np.array(base, dtype=float)
@@ -707,7 +658,6 @@ def clothesline(emit):
 def build_beach(emit):
     cabana(emit)
     lifeguard(emit)
-    surf_shack(emit)
     board_rack(emit)
     canoe(emit)
     sailboat(emit)

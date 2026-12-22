@@ -65,7 +65,7 @@ export default async ({ page, shot, run }) => {
   const ids = (await run((g) => g.chests.list.map((c) => c.def.id))).filter((id, i) => (only ? only.includes(id) : i % n === k));
   for (const id of ids) {
     try {
-      if (/^(villa|rest|football|lighthouse)/.test(id)) { await run((g, id) => { const c = g.chests.list.find((q) => q.def.id === id); g.player.teleport(c.x + Math.sin(c.yaw) * 1.6, c.z + Math.cos(c.yaw) * 1.6, c.y + 0.3); }, id); for (let k = 0; k < 24; k++) { await run(() => sim(0.4)); await new Promise((r) => setTimeout(r, 350)); } }
+      if (/^(villa|rest|football|lighthouse|camp|surf)/.test(id)) { await run((g, id) => { const c = g.chests.list.find((q) => q.def.id === id); g.player.teleport(c.x + Math.sin(c.yaw) * 1.6, c.z + Math.cos(c.yaw) * 1.6, c.y + 0.3); }, id); for (let k = 0; k < 24; k++) { await run(() => sim(0.4)); await new Promise((r) => setTimeout(r, 350)); } }
       const r = await run((g, id) => {
         const c = g.chests.list.find((q) => q.def.id === id); g.debugCam = null; c.opened = true; c.open = 1; g.chests.pose(c);
         const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); g.player.teleport(c.x + fx * 1.6, c.z + fz * 1.6, c.y + 0.3); window.C = c;

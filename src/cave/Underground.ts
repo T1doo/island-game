@@ -124,6 +124,34 @@ export class Underground {
     return l;
   }
 
+  /** Rock at a point: not the open air above ground at a mouth. */
+  private rock(x: number, y: number, z: number): number {
+    const d = this.field.sdf(x, y, z);
+    return d > -0.02 && y > this.surface(x, z) ? -0.02 - (y - this.surface(x, z)) : d;
+  }
+
+  /** The free way along a level ray before the rock stands in it at some height between y0 and y1. */
+  ahead(x: number, z: number, dx: number, dz: number, max: number, y0: number, y1: number): number {
+    const n = Math.max(1, Math.ceil((y1 - y0) / 0.32));
+    let best = max;
+    for (let k = 0; k <= n; k++) {
+      const y = y0 + (y1 - y0) * k / n;
+      for (let t = 0, i = 0; t < best && i < 40; i++) {
+        const d = this.rock(x + dx * t, y, z + dz * t);
+        if (d > -0.03) { best = t; break; }
+        t += Math.max(0.03, -d * 0.7);
+      }
+      if (y1 - y0 < 0.1) break;
+    }
+    return best;
+  }
+
+  roomFor(x: number, z: number, r: number, y0: number, y1: number): boolean {
+    const from = y0 + Math.min(r, (y1 - y0) / 2), n = Math.max(1, Math.ceil((y1 - from) / 0.3));
+    for (let k = 0; k <= n; k++) if (this.rock(x, from + (y1 - from) * k / n, z) > -r * 0.8) return false;
+    return true;
+  }
+
   airAt(x: number, y: number, z: number): number { return -this.field.sdf(x, y, z); }
   floorUnder(x: number, y: number, z: number): number { const f = this.field.floorBelow(x, y, z, 60); return Number.isNaN(f) ? -Infinity : f; }
 
@@ -131,7 +159,7 @@ export class Underground {
   underRoof(pos: { x: number; y: number; z: number }, height = 1.75): boolean {
     if (!this.active) return false;
     let moved = false;
-    for (let i = 0; i < 24 && this.field.sdf(pos.x, pos.y + height, pos.z) > 0 && pos.y + height < this.surface(pos.x, pos.z); i++) { pos.y -= 0.05; moved = true; }
+    for (let i = 0; i < 24 && this.field.sdf(pos.x, pos.y + 0.7, pos.z) < 0 && this.field.sdf(pos.x, pos.y + height, pos.z) > 0 && pos.y + height < this.surface(pos.x, pos.z); i++) { pos.y -= 0.05; moved = true; }
     return moved;
   }
 }
