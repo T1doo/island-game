@@ -135,6 +135,7 @@ export class Grass {
           tip = mix(tip, vec3(0.36, 0.4, 0.09), sunny * 0.6);
           tip = mix(tip, vec3(0.42, 0.4, 0.14), step(0.9, rnd) * 0.55);            // a few dry blades
           tip *= 0.82 + 0.36 * fract(rnd * 7.31);
+          tip = mix(tip, tip * vec3(0.78, 0.86, 0.8), uRain.y); root *= 1.0 - 0.3 * uRain.y;      // rain makes a lawn deeper green
           vGrassCol = mix(root, tip, smoothstep(0.0, 0.85, t)) * (0.78 + 0.42 * macro);
           vTip = t;
         `)
@@ -159,7 +160,7 @@ export class Grass {
           }
           #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'grass-v5';
+    mat.customProgramCacheKey = () => 'grass-v6';
     const ring: Ring = { range: o.range, size, tiles: [] };
     lists.forEach((list, t) => {
       if (!list.length) return;

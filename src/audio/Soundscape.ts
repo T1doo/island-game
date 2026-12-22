@@ -366,6 +366,8 @@ export class Soundscape {
     this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rate * rand(0.96, 1.04), variant });
   }
 
+  thunder(_far: number, _x: number, _z: number): void {}
+
   // ------------------------------------------------------------------ the player's own sounds
   /** Footstep on a named surface. volume 0..1 scales the default level. */
   footstep(surface: Surface, volume = 1, rate = 1): void {

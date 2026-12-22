@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { SWELL } from '../world/waves';
+import { MIST, MIST_COLOR, MIST_GLSL, MIST_SUN } from './mist';
+
+/** How many stirred places the sea remembers. */
+export const STIRS = 10;
 
 /** Uniforms shared by every custom shader. Objects are shared by reference. */
 export const G = {
@@ -30,6 +35,23 @@ export const G = {
   uCamDepth: { value: 0 },
   /** Things melt away when they stand right in front of the camera. Set by `lookFrom`, see there. */
   uClose: { value: 1 },
+  // ---- the weather (written by world/Weather.ts and what belongs to it; everything is 0 on a clear day)
+  /** low mist, shared with three.js's own materials: see mist.ts */
+  uMist: { value: MIST }, uMistColor: { value: MIST_COLOR }, uMistSun: { value: MIST_SUN },
+  /** x: how much more of the sky the clouds cover (0..1), y: how grey and dim the day is (0..1), z: a flash of lightning, w: how much of the moon is lit (-1 new .. 0 full .. 1 new) */
+  uSky: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** x: rain falling right now, y: how wet the island is, z: size of the puddles, w: light of the sea at night */
+  uRain: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** where the last lightning stood: direction from the camera, w: strength of its light on the clouds there */
+  uFlash: { value: new THREE.Vector4(0, 0.2, 1, 0) },
+  /** the swell: 1 = an ordinary day. The game reads the same object (see waves.ts) */
+  uSwell: SWELL,
+  /** the highest built thing over every spot around the player (metres above uRoofBox.w): what the rain falls on. See render/roofs.ts */
+  uRoof: { value: null as THREE.Texture | null },
+  /** west and north edge of that map, its size, and the height it counts from */
+  uRoofBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** the last places where something stirred the glowing sea: x, z, age in seconds, strength */
+  uStir: { value: new Float32Array(STIRS * 4) },
   /** the player's chest: buildings open a see-through hole between the camera and this point */
   uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
 };
@@ -71,6 +93,9 @@ uniform sampler2D uNoiseTex;
 uniform float uWorldSize;
 uniform float uHeightN;
 uniform float uCamDepth;
+uniform vec4 uSky;
+uniform vec4 uRain;
+uniform vec4 uFlash;
 
 // Sunlight left at height y under the sea: water takes the red first, then the green. What the colour grade
 // already takes away for the camera's own depth (render/Post.ts) is left out here, so nothing is darkened twice.
@@ -89,13 +114,41 @@ vec3 skyGradient(vec3 d) {
   vec3 c = mix(uSkyHorizon, uSkyZenith, 1.0 - pow(1.0 - h, 3.2));
   float sd = clamp(dot(d, uSunDisc), 0.0, 1.0);
   float low = 1.0 - smoothstep(0.0, 0.45, uSunDisc.y);
-  c += uSkyGlow * (pow(sd, 5.0) * (0.16 + 0.3 * low) + pow(sd, 48.0) * 0.4) * (1.0 - 0.6 * h) * smoothstep(-0.3, 0.02, uSunDisc.y);
+  c += uSkyGlow * (pow(sd, 5.0) * (0.16 + 0.3 * low) + pow(sd, 48.0) * 0.4) * (1.0 - 0.6 * h) * smoothstep(-0.3, 0.02, uSunDisc.y) * (1.0 - 0.94 * uSky.y);
   return c;
 }
+${MIST_GLSL}
+// fog by distance, then the low mist in front of a point of the world
+vec3 applyMist(vec3 col, vec3 at) { return uMist.x > 0.0 ? misty(col, uCamPos, at - uCamPos) : col; }
 vec3 applyFog(vec3 col, float dist) {
   float f = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
   return mix(col, uFogColor, f);
 }
+`;
+
+/**
+ * Wet ground and wet things. `openAbove(p)`: 1 under the open sky, 0 under a roof (only known around the player;
+ * further off everything counts as open). `rainRings(p)`: slope of the rings that drops draw on still water.
+ */
+export const WET_GLSL = /* glsl */ `
+#ifndef ISLAND_WET
+#define ISLAND_WET
+uniform sampler2D uRoof;
+uniform vec4 uRoofBox;
+float openAbove(vec3 p) {
+  vec2 uv = (p.xz - uRoofBox.xy) / max(uRoofBox.z, 1.0);
+  if (uRoofBox.z < 1.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
+  return 1.0 - smoothstep(0.12, 0.3, texture2D(uRoof, uv).r + uRoofBox.w - p.y);
+}
+vec2 ringsAt(vec2 p, float t) {
+  vec2 cell = floor(p), f = fract(p) - 0.5;
+  float h = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453), age = fract(t + h), n = floor(t + h);
+  vec2 o = (fract(sin(vec2(dot(cell, vec2(269.5, 183.3)) + n * 7.7, dot(cell, vec2(113.5, 271.9)) + n * 3.1)) * 43758.5453) - 0.5) * 0.5;
+  vec2 q = f - o; float r = length(q), w = r - age * 0.36;
+  return q / max(r, 0.01) * sin(w * 62.0) * smoothstep(0.075, 0.0, abs(w)) * (1.0 - age) * (1.0 - age);
+}
+vec2 rainRings(vec2 p, float t) { return ringsAt(p * 2.6, t * 1.7) + ringsAt(p * 3.7 + 11.3, t * 2.1 + 0.4) + ringsAt(p * 5.3 + 4.7, t * 2.4 + 0.7) * 0.7; }
+#endif
 `;
 
 export const pickUniforms = (...names: (keyof typeof G)[]) => {

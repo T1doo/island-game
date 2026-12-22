@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { MIST, MIST_COLOR, MIST_SUN } from '../render/mist';
+import type { Air } from './Weather';
 
 interface Key {
   s: number;           // sin(sun elevation)
@@ -22,6 +24,11 @@ const KEYS: Key[] = [
 
 /** How much brighter the light of the sky falls on the land at dusk and dawn, on top of the palette. */
 const TWILIGHT = 1.6;
+
+/** Under cloud the sky loses its colours: these take over (linear, by full daylight) as far as it is gloomy. */
+const GREY = { zenith: [0.24, 0.3, 0.385], horizon: [0.46, 0.52, 0.575], cloud: [0.58, 0.625, 0.68], shade: [0.2, 0.24, 0.3], fog: [0.43, 0.49, 0.54], amb: 0xb4c2d0, ground: 0x7c8478 } as const;
+const cG = new THREE.Color();
+const grey = (out: THREE.Color, c: readonly number[], light: number, share: number) => out.lerp(cG.setRGB(c[0] * light, c[1] * light, c[2] * light), share);
 
 const cA = new THREE.Color(), cB = new THREE.Color();
 function lerpHex(out: THREE.Color, a: number, b: number, t: number): THREE.Color {
@@ -104,35 +111,47 @@ export class Sky {
             col += vec3(0.12, 0.14, 0.22) * band * uStars * texture2D(uCloudTex, d.xz * 1.5 + d.y).g * 0.6;
           }
 
-          // sun disc
+          // sun disc (behind clouds it is gone)
+          float open = 1.0 - uSky.y;
           float sd = dot(d, uSunDisc);
           float disc = smoothstep(0.99935, 0.99965, sd);
-          col += vec3(1.0, 0.93, 0.78) * disc * 14.0 * smoothstep(-0.06, 0.02, uSunDisc.y);
+          col += vec3(1.0, 0.93, 0.78) * disc * 14.0 * smoothstep(-0.06, 0.02, uSunDisc.y) * open * open * open;
           // moon
           float md = dot(d, uMoonDir);
           float moon = smoothstep(0.99955, 0.99975, md);
           vec3 mc = vec3(0.92, 0.95, 1.0) * (0.75 + 0.25 * texture2D(uCloudTex, d.xy * 9.0).g);
-          col = mix(col, mc * 1.5, moon * smoothstep(-0.02, 0.06, uMoonDir.y) * (0.25 + 0.75 * uStars));
-          col += vec3(0.35, 0.45, 0.7) * pow(max(md, 0.0), 220.0) * 0.5 * uStars;
+          float moonLit = 0.5 - 0.5 * cos(uSky.w * 6.28318);
+          if (moon > 0.0) {      // a ball lit from the side: new, half, full and back
+            vec3 mr = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)), mu = cross(uMoonDir, mr);
+            vec2 mp = vec2(dot(d, mr), dot(d, mu)) / 0.0262;
+            float mz = sqrt(max(1.0 - dot(mp, mp), 0.0));
+            mc *= 0.035 + 0.965 * smoothstep(-0.05, 0.16, -mp.x * sin(uSky.w * 6.28318) - mz * cos(uSky.w * 6.28318));
+          }
+          col = mix(col, mc * 1.5, moon * smoothstep(-0.02, 0.06, uMoonDir.y) * (0.25 + 0.75 * uStars) * open);
+          col += vec3(0.35, 0.45, 0.7) * pow(max(md, 0.0), 220.0) * 0.5 * uStars * (0.15 + 0.85 * moonLit) * open;
 
           // clouds on a virtual plane
           if (d.y > 0.012) {
             vec2 uv = d.xz / (d.y + 0.16) * 0.11;
             float t = uTime * 0.0035;
             float dens = cloudDensity(uv, t);
-            float cover = smoothstep(0.50, 0.72, dens);
+            float cover = smoothstep(0.50 - 0.42 * uSky.x, 0.72 - 0.34 * uSky.x, dens);
             // light the side facing the sun: sample density slightly toward the sun
             vec2 toSun = normalize(uSunDisc.xz + 1e-4) * 0.012;
             float dens2 = cloudDensity(uv + toSun, t);
             float lit = clamp(0.55 + (dens - dens2) * 7.0, 0.0, 1.0);
+            // a closed ceiling is lit from above: it is darkest where it is thickest, in long rolls
+            lit = mix(lit, clamp(1.28 - 1.3 * texture2D(uCloudTex, uv * 0.21 + vec2(t * 0.5, 0.0)).r - 0.55 * (dens - 0.5) + (dens - dens2) * 3.0, 0.0, 1.0), uSky.y);
             vec3 cc = mix(uCloudShade, uCloudColor, lit);
+            cc += vec3(0.62, 0.7, 1.0) * uFlash.w * (0.12 + pow(max(dot(d, uFlash.xyz), 0.0), 9.0) * (0.6 + 2.0 * dens2));
             float sunHalo = pow(max(sd, 0.0), 10.0);
-            cc += uSkyGlow * sunHalo * 0.5 * (1.0 - cover * 0.5);
+            cc += uSkyGlow * sunHalo * 0.5 * (1.0 - cover * 0.5) * open;
             float fade = smoothstep(0.012, 0.16, d.y);
             col = mix(col, cc, cover * fade * 0.93);
           }
           // soften the horizon into the fog colour
           col = mix(col, uFogColor, max(smoothstep(0.06, -0.02, d.y) * 0.9, step(0.02, uFogDensity)));      // (under water there is only water)
+          if (uMist.x > 0.0) col = misty(col, uCamPos, d * 5000.0);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -150,7 +169,8 @@ export class Sky {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  update(dt: number, focus: THREE.Vector3): void {
+  /** `air`: the weather, `moon`: its phase (0.5 = full), `flash`: lightning, `shut` 0..1: how far inside the mountain the camera is. */
+  update(dt: number, focus: THREE.Vector3, air: Air | null = null, moon = 0.5, flash = 0, shut = 0): void {
     this.time = (this.time + (dt * this.timeScale * 24) / this.dayLength) % 24;
     // sun path: rises in the east (+x), culminates towards the south (+z)
     const a = ((this.time - 6) / 24) * Math.PI * 2;
@@ -176,7 +196,7 @@ export class Sky {
 
     const sunI = THREE.MathUtils.lerp(k0.sunI, k1.sunI, t);
     const moonUp = G.uMoonDir.value.y > 0.02;
-    const moonI = (1 - THREE.MathUtils.smoothstep(s, -0.12, -0.02)) * (moonUp ? 1.1 : 0);
+    const moonI = (1 - THREE.MathUtils.smoothstep(s, -0.12, -0.02)) * (moonUp ? 1.1 : 0) * (0.9 - 0.1 * Math.cos(moon * Math.PI * 2));
     if (sunI > 0.02 || s > -0.02) {
       lerpHex(this.sun.color, k0.sun, k1.sun, t);
       this.sun.intensity = sunI;
@@ -186,15 +206,42 @@ export class Sky {
       this.sun.intensity = moonI;
       G.uSunDir.value.copy(G.uMoonDir.value);
     }
+    const g = air ? air.gloom : 0, low = 1 - THREE.MathUtils.smoothstep(s, -0.14, 0.3), light = (1 - 0.955 * low) * (air ? 1 - 0.42 * air.storm : 1);
+    if (air && g > 0) {
+      const share = Math.min(1, g * 1.08);
+      grey(G.uSkyZenith.value, GREY.zenith, light, share); grey(G.uSkyHorizon.value, GREY.horizon, light, share);
+      grey(G.uCloudColor.value, GREY.cloud, light, share); grey(G.uCloudShade.value, GREY.shade, light, share);
+      grey(G.uFogColor.value, GREY.fog, light, share);
+      G.uStars.value *= 1 - share;
+      G.uFogDensity.value += 0.0002 * g + 0.0009 * air.rain + 0.0007 * air.storm;
+      this.sun.intensity *= 1 - 0.87 * g;
+    }
+    G.uSky.value.set(air ? air.cloud : 0, g, flash, moon);
     G.uSunColor.value.copy(this.sun.color).convertSRGBToLinear().multiplyScalar(this.sun.intensity);
 
     lerpHex(this.hemi.color, k0.ambSky, k1.ambSky, t);
     lerpHex(this.hemi.groundColor, k0.ambGround, k1.ambGround, t);
     this.hemi.intensity = THREE.MathUtils.lerp(k0.ambI, k1.ambI, t);
+    if (air && g > 0) {
+      this.hemi.color.lerp(cA.setHex(GREY.amb).multiplyScalar(1 - 0.62 * low), g * 0.75); this.hemi.groundColor.lerp(cA.setHex(GREY.ground).multiplyScalar(1 - 0.7 * low), g * 0.6);
+      this.hemi.intensity *= 1 - 0.1 * g - 0.2 * air.storm;
+    }
     G.uAmbient.value.copy(this.hemi.color).convertSRGBToLinear().multiplyScalar(this.hemi.intensity);
     // Between sunset and moonlight neither the sun nor the moon reaches the ground. The glowing sky still does: without
     // this the land was darker at half past six than at midnight. It comes after uAmbient, so sea and sky keep their look.
     this.hemi.intensity *= 1 + TWILIGHT * THREE.MathUtils.smoothstep(s, -0.5, -0.1) * (1 - THREE.MathUtils.smoothstep(s, -0.04, 0.24));
+
+    if (flash > 0) {      // lightning lights up the whole sky for a moment, and the land from above
+      this.hemi.intensity *= 1 + 1.7 * flash; this.hemi.color.lerp(cA.setHex(0xc8d4ff), Math.min(0.7, flash));
+      for (const c of [G.uSkyZenith.value, G.uSkyHorizon.value, G.uFogColor.value, G.uCloudShade.value]) { c.r += 0.085 * flash; c.g += 0.1 * flash; c.b += 0.15 * flash; }
+    }
+    {
+      const m = (air ? air.mist : 0) * (1 - shut) * (G.uUnderwater.value > 0.5 ? 0 : 1), c = G.uSkyHorizon.value, y = (c.r * 0.3 + c.g * 0.55 + c.b * 0.15) * 0.98;
+      MIST[0] = 0.017 * m; MIST[3] = (MIST[3] + dt * 0.05) % (Math.PI * 200);
+      MIST_COLOR[0] = c.r * 0.4 + y * 0.6; MIST_COLOR[1] = c.g * 0.4 + y * 0.6; MIST_COLOR[2] = c.b * 0.4 + y * 0.62;
+      MIST_COLOR[3] = 0.75 * THREE.MathUtils.smoothstep(s, -0.05, 0.06) * (1 - THREE.MathUtils.smoothstep(s, 0.45, 0.8)) * (1 - g);
+      MIST_SUN[0] = this.sunDir.x; MIST_SUN[1] = this.sunDir.y; MIST_SUN[2] = this.sunDir.z;
+    }
 
     if (G.uUnderwater.value > 0.5) {
       // the colour of the water itself; how dark it gets further down is the colour grade's business (render/Post.ts).

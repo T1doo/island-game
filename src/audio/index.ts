@@ -54,6 +54,9 @@ export class AudioSystem {
   addEmitter(loop: LoopName, x: number, y: number, z: number, opts?: EmitterOpts): Emitter { return this.scape.addEmitter(loop, x, y, z, opts); }
   removeEmitter(e: Emitter): void { this.scape.removeEmitter(e); }
 
+  /** Lightning struck `far` metres away: the thunder takes its time to arrive, and rolls when it comes from afar. */
+  thunder(far: number, at: THREE.Vector3): void { this.scape.thunder(far, at.x, at.z); }
+
   // ---- volume (0..1 slider positions), saved in the browser
   get settings(): Readonly<AudioSettings> { return this.engine.settings; }
   getVolume(bus: Bus): number { return this.engine.getVolume(bus); }

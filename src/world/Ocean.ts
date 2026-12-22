@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
-import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { GLSL_COMMON, STIRS, WET_GLSL, allUniforms } from '../render/globals';
 import { WAVES_GLSL } from './waves';
 
 /** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
@@ -70,6 +70,8 @@ export class Ocean {
         }`,
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
+        ${WET_GLSL}
+        uniform vec4 uStir[${STIRS}];
         uniform sampler2D tNormal;
         uniform sampler2D tFoam;
         uniform vec3 uShallow;
@@ -117,6 +119,11 @@ export class Ocean {
           vec3 n3 = texture2D(tNormal, uv * 0.011 + uTime * vec2(-0.004, 0.006)).xyz * 2.0 - 1.0;
           float detail = (0.25 + 0.75 * smoothstep(0.0, 0.5, vAtten + 0.15)) / (1.0 + dist * 0.004);
           vec3 N = normalize(vNrm + vec3(n1.x + n2.x * 0.6, 0.0, n1.y + n2.y * 0.6) * 0.28 * detail + vec3(n3.x, 0.0, n3.y) * 0.1);
+          if (uRain.x > 0.02) {      // drops: rings close by, a rough skin further out
+            float near = smoothstep(34.0, 14.0, dist) * min(uRain.x * 1.5, 1.0);
+            if (near > 0.0) { vec2 rr = rainRings(vWPos.xz, uTime); N = normalize(N + vec3(rr.x, 0.0, rr.y) * 0.3 * near); }
+            N = normalize(N + vec3(n2.y - n1.x, 0.0, n1.y - n2.x) * 0.1 * uRain.x);
+          }
           bool under = !gl_FrontFacing;
           if (under) N = -N;
 
@@ -176,6 +183,22 @@ export class Ocean {
           vec3 foamCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.55) * vec3(1.0);
           col = mix(col, foamCol, foam * 0.92);
           alpha = max(alpha, foam * smoothstep(0.0, 0.05, depth) * 0.95);
+          if (uRain.w > 0.0) {
+            // tiny lives in the water flash blue wherever something stirs it: breaking waves, the shore, whoever swims
+            float grain = texture2D(uNoiseTex, uv * 0.37 + uTime * 0.013).r * 0.55 + texture2D(uNoiseTex, uv * 1.13 - uTime * 0.021).g * 0.55;
+            float spark = smoothstep(0.55, 0.8, grain);
+            float stir = foam * (0.45 + 0.8 * spark) + smoothstep(0.2, 0.75, vCrest) * vAtten * (0.07 + 0.4 * spark) + lines * 0.5 * smoothstep(0.35, 0.7, fpat);
+            stir += lap * 0.4 * (0.3 + spark);
+            if (dist < 90.0) for (int i = 0; i < ${STIRS}; i++) {
+              vec4 q = uStir[i];
+              if (q.w <= 0.0) continue;
+              float r = distance(uv, q.xy), ring = q.z * 0.9;
+              stir += q.w * exp(-q.z * 0.75) * (smoothstep(0.9 + q.z * 0.9, 0.1, r) * (0.35 + 1.1 * spark) + smoothstep(0.35, 0.0, abs(r - ring)) * 0.4);
+            }
+            vec3 blue = mix(vec3(0.01, 0.16, 0.75), vec3(0.12, 0.85, 1.25), smoothstep(0.1, 1.2, stir));
+            col += blue * stir * uRain.w * inMap;
+            alpha = max(alpha, clamp(stir, 0.0, 1.0) * smoothstep(0.0, 0.05, depth) * uRain.w * 0.9);
+          }
 
           if (under) {
             // seen from below: bright window overhead, dark total reflection at grazing angles
@@ -196,7 +219,7 @@ export class Ocean {
             col = applyFog(col, dist * 0.8);
             alpha = 1.0;
           } else {
-            col = applyFog(col, dist);
+            col = applyMist(applyFog(col, dist), vWPos);
           }
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>

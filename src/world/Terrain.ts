@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
-import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { G, GLSL_COMMON, WET_GLSL, allUniforms } from '../render/globals';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
 import type { World } from './World';
 
@@ -139,6 +139,8 @@ export class Terrain {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', /* glsl */ `#include <common>
           ${GLSL_COMMON}
+          ${WET_GLSL}
+          float gPool = 0.0; float gShine = 0.0;
           uniform highp sampler2DArray tLayC;
           uniform highp sampler2DArray tLayN;
           uniform sampler2D tCaustics;
@@ -153,6 +155,7 @@ export class Terrain {
           vec3 gTerrainN;
           float gWet;
           float gRough;
+          vec3 gGlow;
 
           // layer order matches tools/assets/pack_terrain.mjs
           const float L_SAND = 0.0, L_RIPPLE = 1.0, L_GRASS = 2.0, L_LITTER = 3.0, L_DIRT = 4.0, L_CLIFF = 5.0, L_SUMMIT = 6.0, L_MOSS = 7.0, L_PEBBLE = 8.0;
@@ -353,6 +356,31 @@ export class Terrain {
           diffuseColor.rgb = albedo;
           gTerrainN = vec3(nb.x, 0.0, nb.y) * 0.85 + rockWN * rockB * 1.7;
           gRough = mix(gRough, 0.22, gWet * sandy * 0.85 * (1.0 - sub));
+          if (uRain.y > 0.0 && y > 0.05) {
+            // rain: what drinks water turns dark, stone and leaves only shine, and the hollows of paths and flat ground fill up
+            float open = openAbove(vWPos) * (1.0 - gWet);
+            float wet = uRain.y * open, drinks = clamp(wSandAll * 0.9 + wDirt + wLitter * 0.7 + rockB * 0.62 + pebB * 0.6 + wGrass * 0.3, 0.0, 1.0);
+            // it dries in patches
+            wet *= smoothstep(0.0, 0.35, wet * 1.35 - macro2.g * 0.35);
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.565, 0.6), drinks * wet);
+            gRough = mix(gRough, 0.5, wet * 0.75);
+            float hollow = macro2.r * 0.62 + fine.b * 0.2 + macro.g * 0.18 - nb.x * nb.y * 0.2;
+            float holds = clamp(wDirt * 1.25 + wPebble * 0.8 + wLitter * 0.45 + wGrass * 0.25 + wSandAll * 0.35, 0.0, 1.0) * smoothstep(0.975, 0.995, wn.y);
+            gPool = smoothstep(0.0, 0.045, hollow - mix(0.86, 0.56, uRain.z * holds)) * step(0.001, uRain.z) * open * smoothstep(0.02, 0.2, holds);
+            gPool *= 1.0 - smoothstep(60.0, 110.0, camDist);
+            diffuseColor.rgb *= 1.0 - 0.5 * gPool;
+            gTerrainN *= 1.0 - gPool;
+            if (gPool > 0.0 && uRain.x > 0.02 && camDist < 26.0) { vec2 rr = rainRings(vWPos.xz, uTime) * smoothstep(26.0, 12.0, camDist) * min(uRain.x * 1.6, 1.0) * gPool; gTerrainN += vec3(rr.x, 0.0, rr.y) * 0.22; }
+            gRough = mix(gRough, 0.07, gPool);
+            gShine = max(gPool, wet * (0.3 + 0.25 * drinks));
+          }
+          // the last of a wave leaves sparks behind in the sand on a glowing night
+          gGlow = vec3(0.0);
+          if (uRain.w > 0.0 && y < 0.95) {
+            float edge = smoothstep(waterline + 0.5, waterline + 0.08, y) * smoothstep(waterline - 0.7, waterline - 0.05, y);
+            float spark = smoothstep(0.62, 0.8, texture2D(uNoiseTex, vWPos.xz * 0.83 + uTime * 0.004).r * 0.6 + fine.g * 0.5);
+            gGlow = vec3(0.03, 0.5, 1.0) * edge * (0.05 + spark * 0.8) * uRain.w;
+          }
           ${hole ? 'if (gMouth > 0.5) { diffuseColor.rgb = vec3(0.014, 0.010, 0.007); gRough = 1.0; }' : ''}
         `)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -360,9 +388,18 @@ export class Terrain {
           {
             vec3 wN = normalize(normalize(vWNormal) + gTerrainN);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
-          }`);
+          }`)
+        .replace('#include <opaque_fragment>', /* glsl */ `
+          if (gShine > 0.0) {      // wet ground mirrors the sky at a low angle, a puddle clearly so
+            vec3 wV = normalize(uCamPos - vWPos), wN2 = normalize(mix(normalize(vWNormal), vec3(0.0, 1.0, 0.0), gPool) + gTerrainN * 0.6);
+            float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(wN2, wV), 0.0, 1.0), 5.0);
+            vec3 rf = reflect(-wV, wN2); rf.y = abs(rf.y);
+            outgoingLight += skyGradient(rf) * fr * gShine * mix(0.35, 0.95, gPool) * (1.0 - 0.6 * texture2D(uAuxTex, mapUv(vWPos.xz)).b);
+          }
+          outgoingLight += gGlow;
+          #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v10-hole' : 'terrain-v10');
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v11-hole' : 'terrain-v11');
     return mat;
   }
 

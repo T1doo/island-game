@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { G, pickUniforms } from './globals';
+import { G, WET_GLSL, pickUniforms } from './globals';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -342,9 +342,28 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
+    // Rain. Wood, cloth, plaster and stone drink it and turn darker, leaves only shine; what is under a roof stays dry.
+    const drinks = { bark: 0.4, rock: 0.42, 'tex-rock': 0.42, 'tri-thatch': 0.42, 'tri-wood': 0.44, 'tri-planks': 0.44, 'tri-bamboo': 0.3, 'tri-plaster': 0.24, solid: 0.24, 'tex-solid': 0.28 }[o.kind as string] ?? 0.12;
+    fs = fs.replace('varying vec3 vWPos2;', `varying vec3 vWPos2; uniform vec4 uRain; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith;\n${WET_GLSL}\nfloat gDamp = 0.0;`)
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        if (uRain.y > 0.0) {
+          float up = clamp(normalize(vWNrm2).y, 0.0, 1.0);
+          gDamp = uRain.y * ${foliage || bedded || o.kind === 'bark' ? '1.0' : 'openAbove(vWPos2)'} * step(0.0, vWPos2.y);
+          diffuseColor.rgb *= 1.0 - ${drinks.toFixed(2)} * gDamp * (0.45 + 0.55 * up);
+          roughnessFactor = mix(roughnessFactor, ${foliage ? '0.34' : '0.36'}, gDamp * (0.35 + 0.5 * up));
+          gDamp *= up;
+        }
+        #include <lights_physical_fragment>`)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        if (gDamp > 0.0) {      // a film of water shows a little of the sky
+          vec3 wV = normalize(uCamPos - vWPos2);
+          float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(normalize(vWNrm2), wV), 0.0, 1.0), 4.0);
+          outgoingLight += mix(uSkyHorizon, uSkyZenith, 0.5) * fr * gDamp * ${foliage ? '0.1' : '0.4'};
+        }
+        #include <opaque_fragment>`);
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
+  mat.customProgramCacheKey = () => `prop2-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
   return mat;
 }
 
