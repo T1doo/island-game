@@ -50,6 +50,8 @@ export class Villas {
   warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
   /** By site id: called once when that building is loaded, to put the game's own moving parts into it. */
   readonly dress = new Map<string, (v: Villa) => Promise<void>>();
+  /** The same for things that any building may have (the games of game/parlour). */
+  readonly dressers: ((v: Villa) => Promise<void>)[] = [];
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
@@ -101,7 +103,7 @@ export class Villas {
         this.villas.push(v);
         this.group.add(v.group);
         v.warmer = (o) => this.warmer ? this.warmer(o) : Promise.resolve();
-        v.dress = (self) => this.dress.get(s.id)?.(self) ?? Promise.resolve();
+        v.dress = async (self) => { await this.dress.get(s.id)?.(self); for (const add of this.dressers) await add(self).catch((e) => console.warn('villa', s.id, e)); };
         v.baseJob = v.loadBase().catch((e) => console.warn('villa', s.id, e));
       }
     } catch (e) { console.warn('villas', e); }
