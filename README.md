@@ -87,6 +87,8 @@
 
 岛西北的风之崖顶上是三层的「崖顶别墅」（沿去风之崖的小路走到观海亭，再往西 40 米）：一层是大客厅、餐厅、厨房、影音室和客房，二层三间卧室加家庭起居室，三层是空中酒廊（吧台、钢琴）和主卧套间；每层都有面海的阳台，屋前的无边泳池直接架在悬崖边上。
 
+四座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
+
 登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
 - 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
@@ -215,7 +217,20 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 - `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
 - 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
 - 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
-- 应用图标由 `node tools/icons/build.mjs` 从 `tools/icons/icon.svg` 生成。
+- 应用图标、启动底色和启动画面是同一套傍晚的画面，见下面“启动画面”。底色写在 `android/app/src/main/res/values/ic_launcher_background.xml`、`capacitor.config.json`、`manifest.webmanifest` 和 `index.html`，要改一起改。
+
+## 启动画面
+
+画面是游戏自己拍的：傍晚从海上看海岛，远航号单独抠出来，随着加载进度从太阳前面驶向码头。`index.html` 里已经有主画面、标题和第一行文字，脚本还没到就能看见；`src/ui/splash/Splash.ts` 管进度、轮换的地点介绍和开始按钮；`sea.worker.ts` 在后台线程里让海面起伏、云慢慢飘，所以页面忙着加载时也不卡（没有显卡时自动不开，保持静止画面）。其余动画只用 `transform` 和 `opacity`。
+
+```bash
+node tools/splash/shoot.mjs            # 从游戏里拍原图 → shots/splash/（需要先 npm run dev，约 1 分钟）
+python3 tools/splash/build.py          # 调色、抠船、遮罩、标题、字体、应用图标（需要 pillow numpy fonttools brotli）
+python3 tools/splash/build.py font     # 改了启动画面上的文字后，只重做字体子集
+node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕下的样子 → shots/
+```
+
+新增地点后，可以在 `Splash.ts` 的 `LINES` 里加一句。
 
 ## 流畅度
 
