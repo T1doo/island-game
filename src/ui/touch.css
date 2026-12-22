@@ -49,10 +49,7 @@ html.touch #touch.paused * { pointer-events: none !important; }
 .tc-btn.accent.down { background: #ff9a86; }
 .tc-btn.gone { opacity: 0; transform: scale(0.6); pointer-events: none; }
 
-.tc-emotes { position: absolute; right: var(--tc-r); bottom: calc(var(--tc-b) + var(--tc-u) * 3.05 + 6px); display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; max-width: min(64vw, 330px); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s; }
-.tc-emotes.open { opacity: 1; visibility: visible; transform: none; }
 .tc-emote { padding: 10px 16px; border: 0; border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-family: var(--font); font-size: 15px; font-weight: 700; box-shadow: 0 6px 18px rgba(10, 40, 60, 0.3); pointer-events: none; touch-action: none; }
-.tc-emotes.open .tc-emote { pointer-events: auto; }
 .tc-emote:active { background: #fff; color: var(--sea); }
 
 /* ---------- HUD on a phone ---------- */
@@ -99,4 +96,4 @@ html.touch.menu-open #audio-ui { display: none; }          /* the sound button s
 .rotate-sub { margin-top: 8px; font-size: 14px; line-height: 1.7; text-shadow: 0 1px 8px rgba(56, 12, 40, 0.8); }
 .rotate-go { margin-top: 22px; padding: 13px 30px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #fffaf0, #ffdfa6); color: #38102f; font: inherit; font-size: 17px; letter-spacing: 0.1em; box-shadow: 0 10px 28px rgba(48, 8, 40, 0.5); }
 @keyframes rotate-hint { 0%, 18% { transform: rotate(0); } 50%, 84% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
-@media (prefers-reduced-motion: reduce) { .rotate-phone svg { animation: none; transform: rotate(-90deg); } .tc-btn, .tc-emotes, .tc-stick { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rotate-phone svg { animation: none; transform: rotate(-90deg); } .tc-btn, .tc-stick { transition: none; } }

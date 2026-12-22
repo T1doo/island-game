@@ -82,6 +82,23 @@ const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
 const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, crag: 1.6, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5, flameTree: 1, goldTree: 0.8, violetTree: 0.9, pinkTree: 0.9, plumeria: 0.5, bambooA: 1, bambooB: 0.8, traveller: 0.6, treeFern: 0.4, treeFernB: 0.4, bougain: 0.5 };
 
+/** Moves a giant whose buttress roots would lie across a path straight back from it, until its middle is `room` metres away. */
+function offThePaths(paths: { pts: number[][] }[], x: number, z: number, room: number): [number, number] {
+  for (let pass = 0; pass < 3; pass++) {        // more than once: at a fork the next path may be close as well
+    let near = room, nx = 0, nz = 0;
+    for (const p of paths) for (let i = 1; i < p.pts.length; i++) {
+      const [ax, , az] = p.pts[i - 1], bx = p.pts[i][0], bz = p.pts[i][2];
+      if (Math.min(ax, bx) - room > x || Math.max(ax, bx) + room < x || Math.min(az, bz) - room > z || Math.max(az, bz) + room < z) continue;
+      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const ox = x - ax - dx * t, oz = z - az - dz * t, d = Math.hypot(ox, oz);
+      if (d < near) { near = d; nx = d > 0.01 ? ox / d : -dz / (Math.hypot(dx, dz) || 1); nz = d > 0.01 ? oz / d : dx / (Math.hypot(dx, dz) || 1); }
+    }
+    if (near >= room) break;
+    x += nx * (room - near + 0.05); z += nz * (room - near + 0.05);
+  }
+  return [x, z];
+}
+
 /** Low growth that disappears under a floor that is built over it. */
 const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA', 'heliconia', 'bougain', 'bloomPoppy', 'bloomLavender', 'bloomDaisy', 'bloomCosmos', 'bloomSun']);
 
@@ -101,7 +118,9 @@ interface Batch {
   /** low plants without a trunk: a house may be built over them (see clearUnder) */
   low: boolean;
 }
-interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
+/** Sixty-four squares in one: most of the island is out of view, and is passed over a block at a time. */
+interface Block { sphere: THREE.Sphere; seen: boolean; lit: boolean }
+interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number; block: Block }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
 
 export class Vegetation {
   readonly group = new THREE.Group();
@@ -116,6 +135,7 @@ export class Vegetation {
   uploads = 0;
   private batches: Batch[] = [];
   private squares: Square[] = [];
+  private blocks: Block[] = [];
   private sortedAt = new THREE.Vector3(1e9, 0, 0);
   private fades = new Map<string, THREE.IUniform<number>>();
   private thin = new Map<THREE.BufferGeometry, THREE.BufferGeometry | null>();
@@ -137,14 +157,15 @@ export class Vegetation {
       if (!TYPES[type]) continue;
       const start = info.offset / 4;
       for (let k = 0; k < info.count; k++) {
-        const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1];
+        const scale = assets.veg[start + k * 4 + 3];
+        const [x, z] = type === 'treeC' ? offThePaths(assets.meta.paths, assets.veg[start + k * 4], assets.veg[start + k * 4 + 1], 1.1 + 2.3 * scale) : [assets.veg[start + k * 4], assets.veg[start + k * 4 + 1]];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
         if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
         const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
         if (!buckets.has(key)) buckets.set(key, new Map());
         const m = buckets.get(key)!;
         if (!m.has(type)) m.set(type, []);
-        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], assets.veg[start + k * 4 + 3]);
+        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], scale);
       }
     }
     const dummy = new THREE.Object3D();
@@ -304,10 +325,15 @@ export class Vegetation {
       if (def.shadow && !(def.plainShade && lod1)) batch.shadow.push(set(0, true));
       if (def.shadow && lod1) batch.shadow.push(set(1, true));
     }
-    for (const sq of squares.values()) {
-      const b = sq.box;
-      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0 });
+    const blocks = new Map<string, { block: Block; box: THREE.Box3 }>();
+    for (const [at, sq] of squares) {
+      const b = sq.box, key = `${(at >> 10) >> 3},${(at & 1023) >> 3}`;
+      let to = blocks.get(key);
+      if (!to) blocks.set(key, to = { block: { sphere: new THREE.Sphere(), seen: true, lit: true }, box: new THREE.Box3() });
+      to.box.union(b);
+      this.squares.push({ box: b, sphere: b.getBoundingSphere(new THREE.Sphere()), groups: Int32Array.from(sq.groups), d: 0, block: to.block });
     }
+    for (const { block, box: b } of blocks.values()) { b.getBoundingSphere(block.sphere); this.blocks.push(block); }
     // tall things first into the shadow map: what stands under a canopy is then rejected by the depth test
     // before its leaves are looked up
     const top = (o: THREE.Object3D) => (o as THREE.Mesh).geometry.boundingBox?.max.y ?? 0;
@@ -410,10 +436,16 @@ export class Vegetation {
       for (const q of this.squares) q.d = q.box.distanceToPoint(cam);
       this.squares.sort((p, q) => p.d - q.d);
     }
+    for (const b of this.blocks) {
+      const c = b.sphere.center, r = b.sphere.radius, dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
+      b.seen = _frustum.intersectsSphere(b.sphere);
+      b.lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+    }
     for (const q of this.squares) {
+      if (!q.block.seen && !q.block.lit) continue;
       const c = q.sphere.center, r = q.sphere.radius;
       const dx = c.x - f.x, dy = c.y - f.y, dz = c.z - f.z;
-      let lit = shadows && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
+      let lit = q.block.lit && Math.abs(dx * e[0] + dy * e[1] + dz * e[2]) < reach + r && Math.abs(dx * e[4] + dy * e[5] + dz * e[6]) < reach + r;
       if (lit) {
         // … and only if its shadow can fall where the camera looks: the square swept away from the sun must touch the view
         const t = Math.min(110, (q.box.max.y - q.box.min.y + 12) / Math.max(e[9], 0.2));       // how far along the light its shadow can reach
@@ -423,7 +455,7 @@ export class Vegetation {
           if (n.x * c.x + n.y * c.y + n.z * c.z + pl.constant < -r && n.x * sx + n.y * sy + n.z * sz + pl.constant < -r) { lit = false; break; }
         }
       }
-      const seen = _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
+      const seen = q.block.seen && _frustum.intersectsSphere(q.sphere) && _frustum.intersectsBox(q.box);
       if (!seen && !lit) continue;
       const d = q.box.distanceToPoint(cam);
       const g = q.groups;

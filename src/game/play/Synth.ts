@@ -95,6 +95,31 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.5, 0.09, 'bandpass', 700, 0.8);                        // the knock of the log
   }
 
+  /** A bronze gong: the soft thud of the mallet, then a low hum with a shimmer that swells after the stroke and dies away slowly. */
+  gong(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.5 * volume, 12, 380);
+    if (!a) return;
+    for (const [f, level, decay] of [[92, 0.9, 6.5], [93.1, 0.5, 6], [139, 0.45, 5], [187, 0.4, 4.4], [248, 0.3, 3.6], [331, 0.2, 2.8]]) this.tone(a.ctx, a.out, a.t, f, level * 0.34, decay, 'sine');
+    for (const [f, level, late] of [[437, 0.13, 0.09], [563, 0.1, 0.13], [712, 0.075, 0.18], [951, 0.05, 0.22]]) this.tone(a.ctx, a.out, a.t + late, f, level * 0.34, 2.6, 'sine');
+    this.burst(a.ctx, a.out, a.t, 0.4, 0.12, 'lowpass', 420, 0.7);
+  }
+
+  /** A bowstring let go. */
+  twang(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.42 * volume, 4, 45);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 164, 0.5, 0.22, 'triangle', 118); this.tone(a.ctx, a.out, a.t, 331, 0.16, 0.1, 'triangle', 240);
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.05, 'bandpass', 1500, 0.8);
+  }
+
+  /** An arrow going into straw. */
+  thunk(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.6 * volume, 9, 90);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, 150, 0.7, 0.1, 'sine', 70);
+    this.burst(a.ctx, a.out, a.t, 0.8, 0.07, 'lowpass', 900, 0.8);
+  }
+
   /** The fog horn: three long low blasts, two reeds a little apart, heard over half the island. */
   horn(x: number, y: number, z: number): void {
     const a = this.at(x, y, z, 0.42, 22, 900);

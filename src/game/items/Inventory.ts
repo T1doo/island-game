@@ -30,12 +30,11 @@ export class Inventory {
     this.gifts();
   }
 
-  /** The parrot and the jetpack belong to the player from the first day. Whoever opened the parrot's old chest gets what lies there now. */
+  /** The parrot and the jetpack belong to the player from the first day. */
   private gifts(): void {
     const d = this.data;
     if (d.items.parrot === undefined) { d.items.parrot = 1; d.worn.push('parrot'); }
     if (!d.items.jetpack) d.items.jetpack = 1;
-    if (d.opened.includes('cliffs') && d.items.eyepatch === undefined) d.items.eyepatch = 1;
   }
 
   onChange(fn: () => void): void { this.listeners.push(fn); }

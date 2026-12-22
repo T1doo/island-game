@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { G } from '../render/globals';
+import { joinPlain, joinShadows } from '../render/joinShadows';
 import { Leaf, turnLeaf } from '../world/Leaf';
 import type { Block, World } from '../world/World';
 import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
@@ -163,8 +164,8 @@ export class Villa {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.material = this.lib.flat((m.material as THREE.Material).name); m.castShadow = true; m.receiveShadow = true; }
     });
-    this.lod = lod.scene;
-    this.group.add(lod.scene);
+    this.lod = joinPlain(lod.scene) ?? lod.scene;
+    this.group.add(this.lod);
     this.registerCollision();
   }
 
@@ -218,6 +219,9 @@ export class Villa {
   add(...objects: THREE.Object3D[]): void { this.interior.add(...objects); }
 
   /** One of the villa materials, lit by this building's lamps: 'probe' for plain meshes, 'kit' for ones with vertex colours. */
+  /** What a material is made of, for joining small parts into one mesh (game/parlour). */
+  spec(name: string): { color: number[]; rough: number; metal?: number; tex?: string; alpha?: number } | undefined { return this.lib.specs[name]; }
+
   material(name: string, mode: 'lm' | 'probe' | 'kit'): THREE.Material {
     const key = `${mode}:${name}`;
     let m = this.mats.get(key);
@@ -274,6 +278,10 @@ export class Villa {
       door.node = node;
       if (node) door.home.copy(node.position);
     }
+    // the shadow of the whole house is one mesh, and one for each door
+    const leaves = new Set(this.doors.flatMap((d) => (d.node ? [d.node] : [])));
+    joinShadows(root, true, leaves);
+    for (const n of leaves) joinShadows(n, true);
     // furniture: every placed piece is copied into one mesh per material (a few dozen draw calls for the whole house)
     const groups = new Map<string, THREE.BufferGeometry[]>();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);

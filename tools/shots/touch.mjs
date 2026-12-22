@@ -80,7 +80,7 @@ check('pinch zooms out', s5.dist > s4.dist + 0.5, `dist ${s4.dist} -> ${s5.dist}
 // emote list
 await tapEl('.tc-btn[data-id=emote]');
 await step(2); await frame(); await shot('emotes');
-{ const [x, y] = await centre('.tc-emote:nth-child(4)'); await touch('touchStart', [[x, y, 7]]); await touch('touchEnd', []); }
+for (const sel of ['.ew-turn:last-child', '.ew-turn:last-child', '.ew-item']) { const [x, y] = await centre(sel); await touch('touchStart', [[x, y, 7]]); await touch('touchEnd', []); }      // two pages on, the first of the ring
 await step(8);
 let s6 = await state();
 check('emote list dances', s6.state === 'pose' && s6.anim === 'dance', `${s6.state} ${s6.anim}`);
@@ -89,11 +89,16 @@ await tapEl('.tc-btn[data-id=primary]'); await step(15);
 check('primary button ends a pose', (await state()).state !== 'pose');
 
 // interact: stand next to a palm and tap the prompt button
-const tree = await page.evaluate(() => { const g = window.__game; const t = g.trees.nearest(g.player.pos.x, g.player.pos.z, 400, (k) => k.startsWith('palm')); if (!t) return null; const v = g.camera.position.clone(); t.trunkAt(0.75, v); return { x: v.x, z: v.z }; });
+const tree = await page.evaluate((s0) => { const g = window.__game; const near = (x, z) => g.trees.nearest(x, z, 400, (k) => k.startsWith('palm')), t = near(g.player.pos.x, g.player.pos.z) ?? near(s0.x, s0.z); if (!t) return null; const v = g.camera.position.clone(); t.trunkAt(0.75, v); return { x: v.x, z: v.z }; }, s0);
 if (tree) {
-  await page.evaluate((t) => { const g = window.__game; g.player.teleport(t.x + 0.55, t.z); g.rig.snap(); }, tree);
-  await step(4);
-  let s7 = await state();
+  // the player's own dog or cat may stand in front of the palm and ask to be petted: then from another side
+  let s7;
+  for (let k = 0; k < 6; k++) {
+    await page.evaluate((t, a) => { const g = window.__game; g.player.teleport(t.x + 0.55 * Math.cos(a), t.z + 0.55 * Math.sin(a)); g.rig.snap(); }, tree, k * 1.05);
+    await step(4);
+    s7 = await state();
+    if (/爬/.test(s7.prompt)) break;
+  }
   check('prompt appears at a palm', !!s7.prompt, s7.prompt);
   await frame(); await shot('prompt');
   await tapEl('.tc-btn[data-id=interact]'); await step(5);

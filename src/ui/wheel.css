@@ -1,0 +1,29 @@
+/* The action wheel (EmoteWheel.ts): paper sectors round a hub, a small picture of the character in each. */
+#emote-wheel { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; font-family: var(--font); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; transition: opacity 0.14s ease, visibility 0.14s; background: radial-gradient(circle at center, rgba(8, 36, 50, 0.34), rgba(8, 36, 50, 0) 62%); }
+#emote-wheel.open { opacity: 1; visibility: visible; pointer-events: auto; }
+.ew-ring { position: relative; width: min(74vh, 560px, 92vw); aspect-ratio: 1; transform: scale(0.94); transition: transform 0.16s ease-out; }
+#emote-wheel.open .ew-ring { transform: none; }
+.ew-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 6px 16px rgba(8, 36, 50, 0.32)); }
+.ew-ring path { fill: rgba(255, 252, 244, 0.93); transition: fill 0.1s ease, transform 0.12s ease-out; }
+.ew-ring path.on { fill: #ffe7ad; transform: scale(1.03); }
+.ew-item { position: absolute; width: 23%; padding: 0; border: 0; background: none; color: inherit; font: inherit; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; cursor: pointer; touch-action: manipulation; }
+.ew-item i { width: 84%; aspect-ratio: 1; margin-bottom: -1%; background: url('/ui/emotes.webp') 0 0 / 800% 400% no-repeat; transition: transform 0.12s ease-out; }
+.ew-item.on i { transform: scale(1.12); }
+.ew-item span { font-size: clamp(12px, 2vh, 15px); font-weight: 700; white-space: nowrap; line-height: 1.2; }
+.ew-item kbd { position: absolute; top: 2%; left: 4%; font: 600 11px var(--font); opacity: 0.45; }
+.ew-hub { position: absolute; left: 50%; top: 50%; width: 37%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(255, 252, 244, 0.96); display: flex; align-items: center; justify-content: space-between; text-align: center; box-shadow: 0 4px 14px rgba(8, 36, 50, 0.22); }
+.ew-hub > div { flex: 1; min-width: 0; }
+.ew-hub b { display: block; font-size: clamp(11px, 1.8vh, 13px); font-weight: 600; color: var(--sea); }
+.ew-hub em { display: block; margin: 3px 0 7px; font-style: normal; font-size: clamp(14px, 2.6vh, 19px); font-weight: 800; white-space: nowrap; }
+.ew-hub p { margin: 0; display: flex; justify-content: center; gap: 6px; }
+.ew-hub u { width: 7px; height: 7px; border-radius: 50%; background: rgba(23, 50, 61, 0.2); text-decoration: none; }
+.ew-hub u.on { background: var(--coral); }
+.ew-turn { align-self: stretch; width: 27%; padding: 0 0 4px; border: 0; background: none; color: var(--sea); font: 700 clamp(24px, 5vh, 34px) / 1 var(--font); cursor: pointer; touch-action: manipulation; }
+.ew-turn:active { color: var(--coral); }
+.ew-tip { position: absolute; bottom: 5vh; padding: 7px 16px; border-radius: 999px; background: var(--paper); font-size: 13.5px; font-weight: 600; }
+.ew-tip kbd { font: inherit; color: var(--sea); }
+.sticky .ew-tip, .ew-extra { display: none; }
+html.touch .ew-item kbd { display: none; }
+html.touch .ew-ring { width: min(93vh, 480px); }
+html.touch .sticky .ew-extra { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { #emote-wheel, #emote-wheel * { transition: none !important; } }

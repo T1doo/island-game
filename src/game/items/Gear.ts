@@ -67,6 +67,7 @@ export class Gear {
     this.group.add(this.rope.mesh, this.pitonRope.mesh, this.pitonRope2.mesh, this.hook, this.rig.jetLight, this.spare, this.hammer);
     player.onZipEnd = (arrived) => this.zipEnded(arrived);
     chests.onLoot = (c) => this.loot(c);
+    this.catchUp();
     inventory.onChange(() => this.sync());
     this.sync();
   }
@@ -77,6 +78,7 @@ export class Gear {
     this.rig.setWorn(inv.worn);
     this.rig.setHand(inv.hand);
     p.climbBoost = inv.has('gloves') ? 1.5 : 1;
+    p.swimBoost = inv.has('fins') ? 1.4 : 1;
     const saved = inv.pitons;
     if (saved.length / 6 !== this.pitons.length) {
       for (const pt of this.pitons) pt.mesh.removeFromParent();
@@ -87,8 +89,20 @@ export class Gear {
     const head = inv.wornIn('head');
     if (head && head !== this.lastHead && p.character.look.hat !== 'none') { void p.character.setLook({ hat: 'none' }); saveLook(p.character.look); }
     this.lastHead = head;
+    // under a hat with a closed crown the hair lies flat
+    const covered = !!head && !!ITEMS[head].closed;
+    if (!!p.character.look.covered !== covered || !!p.character.look.pinned !== covered) void p.character.setLook({ covered, pinned: covered });
   }
   private lastHead: ItemId | null = null;
+
+  /** Chests that were opened before a find was put into them hand it out now. */
+  private catchUp(): void {
+    const inv = this.inventory;
+    for (const c of this.chests.list) if (c.opened) for (const [id] of c.def.loot) if (id !== 'coin' && !inv.known(id)) { inv.add(id, 1); this.late.push(id); }
+  }
+  /** What `catchUp` gave, for a message once the game is running. */
+  private late: ItemId[] = [];
+  private lateT = 4;
 
   private addPitonMesh(pos: THREE.Vector3, normal: THREE.Vector3): Piton {
     const mesh = makePiton();
@@ -153,6 +167,10 @@ export class Gear {
   update(dt: number, input: Input | null, camera: THREE.Camera): void {
     const p = this.player, inv = this.inventory;
     const free = !!input && !p.frozen;
+    if (free && this.late.length && (this.lateT -= dt) < 0) {
+      this.onNotice(`以前打开过的宝箱里又多了${this.late.length > 3 ? ` ${this.late.length} 件新东西` : this.late.map((id) => ITEMS[id].name).join('、')}，已经放进背包`);
+      this.late.length = 0;
+    }
     if (free && input) {
       if (input.hit('Digit3') || input.hit('Numpad3')) this.pick('ropegun');
       if (input.hit('Digit4') || input.hit('Numpad4')) this.pick('piton');

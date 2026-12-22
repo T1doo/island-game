@@ -1,5 +1,5 @@
 // Sound effect check: every recorded effect loads and is heard, and the things that make a sound in the game
-// (tools, doors, fishing, drums, fireworks, the jetpack…) reach the recording meant for them. Run on a phone-sized
+// (tools, doors, fishing, drums, fireworks, the jetpack…) reach the recording meant for them. Engines follow the throttle. Run on a phone-sized
 // touch page as well, because the phone plays the same sounds.
 //   npm run dev   then   node tools/audio/sfx.mjs        (GAME_URL=http://localhost:4173/ for a built game)
 import puppeteer from 'puppeteer-core';
@@ -43,7 +43,27 @@ const played = async (page, run, wait = 0) => {
   return page.evaluate(() => window.__plays.slice());
 };
 
-const NEW = ['creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
+/** Gets into a vehicle, holds the throttle and reports how its engine recordings play: at rest, flat out, and after getting out. */
+async function drive(page, id, keys, idle, busy) {
+  await page.evaluate((id) => {
+    const g = window.__game, v = g.vehicles.list.find((o) => o.spot.id === id); window.__v = v; window.__plays.length = 0;
+    g.player.teleport(v.sim.x, v.sim.z + 2.2); for (let i = 0; i < 12; i++) g.step(1 / 30);
+    g.vehicles.enter(v);
+  }, id);
+  const run = async (frames) => { for (let n = 0; n < frames; n += 6) { await step(page, 6); await sleep(200); } };
+  const read = () => page.evaluate(() => { const s = window.__v.voice; return s ? { rates: s.layers.map((l) => l.src?.playbackRate.value ?? 0), gains: s.layers.map((l) => l.gain.gain.value), out: s.out.gain.value } : null; });
+  await run(idle);
+  const rest = await read(), start = await page.evaluate(() => window.__plays.slice());
+  await page.evaluate((keys) => { for (const k of keys) window.__game.input.keys.add(k); }, keys);
+  await run(busy);
+  const full = await read(), db = await peak(page, 0.8);
+  await page.evaluate(() => { const g = window.__game; g.input.keys.clear(); g.player.stopRide(-20, 2, 200, 0); g.vehicles.riding = null; g.player.teleport(-20, 200); });
+  for (let i = 0; i < 6; i++) { await step(page, 60); await sleep(150); }
+  return { rest, full, db, start, after: await read() };
+}
+const show = (v) => v && `rate ${v.rates.map((r) => r.toFixed(2)).join('/')} level ${v.gains.map((r) => r.toFixed(2)).join('/')}`;
+
+const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
 
 // ---- desktop
 {
@@ -112,6 +132,15 @@ const NEW = ['creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'tre
   for (let r = 0; r < 4; r++) { await step(page, 30); await sleep(200); }
   const after = await page.evaluate(() => ({ jet: window.__game.audio.scape.jet.level, rush: window.__game.audio.scape.rush.level }));
   check('both stop on the ground', after.jet < 0.02 && after.rush < 0.02, `jet ${after.jet.toFixed(2)}, wind ${after.rush.toFixed(2)}`);
+  // engines: the recordings run, rise with the throttle, hand over from idle to running, and stop
+  for (const [id, keys, idle, busy] of [['car1', ['KeyW'], 30, 72], ['boat1', ['KeyW'], 30, 72], ['heli1', ['Space'], 12, 150]]) {
+    const r = await drive(page, id, keys, idle, busy), top = r.full?.rates.length - 1;
+    check(`${id}: engine follows the throttle`, !!r.rest && !!r.full && r.full.rates[top] > r.rest.rates[top] * 1.15 && r.full.out > r.rest.out && r.db > -40, `${show(r.rest)} → ${show(r.full)}, output ${r.db.toFixed(0)} dB`);
+    if (top > 0) { check(`${id}: idle hands over to running`, r.rest.gains[0] > r.rest.gains[1] && r.full.gains[1] > r.full.gains[0]); check(`${id}: starts with an ignition`, r.start.includes('ignition')); }
+    check(`${id}: quiet once left`, r.after === null || r.after.out < 0.01, r.after ? r.after.out.toFixed(3) : 'voice gone');
+  }
+  const horn = await played(page, "g.vehicles.sounds.horn('car');", 50);
+  check('car horn', horn.join(',') === 'horn', horn.join(','));
   await page.close();
 }
 
@@ -131,6 +160,9 @@ const NEW = ['creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'tre
   check('phone: effects are heard', low.length === 0, low.join(', '));
   const got = await played(page, "g.gear.onSound('open'); g.villas.onSound('door'); g.menu.open();", 300);
   check('phone: chest, door and handbook sounds', ['chest_open', 'door_open', 'page'].every((n) => got.includes(n)), got.join(','));
+  await page.evaluate(() => window.__game.menu.close());
+  const car = await drive(page, 'car1', ['KeyW'], 30, 72);
+  check('phone: car engine follows the throttle', car.full?.rates[1] > car.rest?.rates[1] * 1.15 && car.db > -40, `${show(car.rest)} → ${show(car.full)}, output ${car.db.toFixed(0)} dB`);
   await page.close();
 }
 

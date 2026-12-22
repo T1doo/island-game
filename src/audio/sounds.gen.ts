@@ -17,6 +17,11 @@ export const LOOPS = {
   cave: 28,
   swim: 15,
   jet: 5.2,
+  car_idle: 3.8,
+  car_run: 3.0,
+  boat_idle: 7.0,
+  boat_run: 4.6,
+  heli: 8.0,
 } as const;
 
 /** one-shots: files public/audio/sfx/<name>_<1..n>.mp3, value = number of variations */
@@ -94,6 +99,8 @@ export const SHOTS = {
   match: 1,
   shot: 2,
   bag: 2,
+  horn: 1,
+  ignition: 1,
 } as const;
 
 /** music: file public/audio/music/<name>.mp3; mood says when it plays */

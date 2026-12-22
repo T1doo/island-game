@@ -22,6 +22,11 @@
 | amb/cave | Dripping water | Electroviolence | [Freesound #234554](https://freesound.org/people/Electroviolence/sounds/234554/) | CC0 |
 | amb/swim | G54-26-Person Swimming.wav | craigsmith | [Freesound #438845](https://freesound.org/people/craigsmith/sounds/438845/) | CC0 |
 | amb/jet, sfx/burner | Burner Gas Flame Sound (24Bit/48kHz) | neilraouf | [Freesound #435643](https://freesound.org/people/neilraouf/sounds/435643/) | CC0 |
+| amb/car_idle | djeep_idle.wav | Mihacappy | [Freesound #840649](https://freesound.org/people/Mihacappy/sounds/840649/) | CC0 |
+| amb/car_run | Motor Loop 2.wav | soundjoao | [Freesound #325810](https://freesound.org/people/soundjoao/sounds/325810/) | CC0 |
+| amb/boat_idle | speed boat outboard motors low gear bubbling gurgling bassy2.flac | kyles | [Freesound #454201](https://freesound.org/people/kyles/sounds/454201/) | CC0 |
+| amb/boat_run | Speedboat Loop.wav | morganpurkis | [Freesound #394287](https://freesound.org/people/morganpurkis/sounds/394287/) | CC0 |
+| amb/heli | helicopter Bell maybe on board or nearby flying or hovering nice blades.flac | kyles | [Freesound #454051](https://freesound.org/people/kyles/sounds/454051/) | CC0 |
 | sfx/step_grass | Hiking Boot Footsteps on Grass | Fission9 | [Freesound #521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 |
 | sfx/step_wood | Hiking Boot Footsteps on Wooden Planks | Fission9 | [Freesound #521589](https://freesound.org/people/Fission9/sounds/521589/) | CC0 |
 | sfx/step_water | Splashing Footsteps Shallow Water | ChristopherJngs | [Freesound #861369](https://freesound.org/people/ChristopherJngs/sounds/861369/) | CC0 |
@@ -158,6 +163,8 @@
 | sfx/match | Match strike | Bertsz | [Freesound #524306](https://freesound.org/people/Bertsz/sounds/524306/) | CC0 |
 | sfx/shot | 29_Disparo_Arpon.wav | ChristianAnd | [Freesound #468854](https://freesound.org/people/ChristianAnd/sounds/468854/) | CC0 |
 | sfx/shot | toy_cannon_shot.wav | ReadeOnly | [Freesound #186950](https://freesound.org/people/ReadeOnly/sounds/186950/) | CC0 |
+| sfx/horn | JM_TRANSPORT_EXT_Horn 01a - Car_Short_Mini Countryman.wav | Julien_Matthey | [Freesound #436589](https://freesound.org/people/Julien_Matthey/sounds/436589/) | CC0 |
+| sfx/ignition | engine_start.wav | RichieMcMullen | [Freesound #386800](https://freesound.org/people/RichieMcMullen/sounds/386800/) | CC0 |
 | sfx/bag | Open Bag Sound | Rickplayer | [Freesound #531499](https://freesound.org/people/Rickplayer/sounds/531499/) | CC0 |
 | sfx/bag | Item Equip | mrickey13 | [Freesound #518850](https://freesound.org/people/mrickey13/sounds/518850/) | CC0 |
 | sfx/step_sand, sfx/step_rock | Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | CC0 |

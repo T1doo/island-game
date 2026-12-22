@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PropPart } from '../../core/Assets';
+import { halved } from '../../core/phoneTextures';
 import { G } from '../../render/globals';
+import { joinShadows } from '../../render/joinShadows';
 
 /**
  * Materials for the ship, the sailing dinghies, the jetty and the buoys (public/models/sail.glb). The part's kind picks
@@ -94,7 +96,7 @@ export class SailMaterials {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = 8;
       tex.repeat.setScalar(1 / TEX[name].size);
-      this.loads.push(new THREE.ImageLoader().loadAsync(`${this.base}villa/mat/${id}.webp`).then((im) => { tex.image = im; tex.needsUpdate = true; })
+      this.loads.push(new THREE.ImageLoader().loadAsync(`${this.base}villa/mat/${id}.webp`).then((im) => halved(im, id, true)).then((im) => { if (im instanceof ImageBitmap) tex.flipY = false; tex.image = im; tex.needsUpdate = true; })
         .catch((e) => console.warn('sail: texture', id, e)));
       this.tex.set(id, tex);
       t = tex;
@@ -212,6 +214,7 @@ export function buildModel(props: Map<string, PropPart[]>, mats: SailMaterials, 
     mesh.receiveShadow = !SHADOWLESS.has(p.kind);
     g.add(mesh);
   }
+  joinShadows(g);
   return g;
 }
 
@@ -251,5 +254,6 @@ export function joinModels(props: Map<string, PropPart[]>, mats: SailMaterials, 
     mesh.castShadow = cast && (kind === 'rope' || !FINE.has(kind)); mesh.receiveShadow = !SHADOWLESS.has(kind);
     g.add(mesh);
   }
+  joinShadows(g);
   return g;
 }

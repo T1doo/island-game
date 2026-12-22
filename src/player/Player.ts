@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
 import { Character, CUES, type Anim } from './Character';
+import { ROLL } from './character/emotes';
 import { Grasp } from './character/grasp';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
+const SNEAK = 1.8;
 const WALK = 4.6, SPRINT = 8.0, SWIM = 2.7, SWIM_FAST = 4.3;
 const CLIMB = 2.1;            // metres per second along a rock face
 const SCALE = 3.0;            // metres per second straight up the side of a boulder
@@ -140,6 +142,8 @@ export class Player {
   readonly steer = new THREE.Vector2();
   /** Multiplies climbing speed on rock and trunks (climbing gloves). */
   climbBoost = 1;
+  /** Multiplies swimming speed, at the surface and below (fins). */
+  swimBoost = 1;
   /** The same for good holds under the hands (a bolted line on the climbing cliff). */
   holdBoost = 1;
   /** Called when a rope pull ends: true when the player reached the anchor, false when they let go on the way. */
@@ -208,8 +212,21 @@ export class Player {
   readonly touch = new Touch(this);
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
+  /** What the player last did for the others to see, and when (seconds of `performance.now`): residents and animals may answer it. */
+  emote: { name: string; at: number } | null = null;
+
+  /** Creeping along, bent low: slower, and quieter to animals. */
+  crouching = false;
+  private wading = false;
+  private dash: { anim: Anim; t: number; length: number; yaw: number; speed: (t: number) => number } | null = null;
+  /** A movement that carries the body along by itself (a roll, a cartwheel): `yaw` is the way it goes, `speed` how fast at each moment. */
+  startDash(anim: Anim, length: number, yaw: number, speed: (t: number) => number): void {
+    if (this.state !== 'ground') return;
+    this.crouching = false; this.dash = { anim, t: 0, length, yaw, speed };
+  }
+
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
-  get busy(): boolean { return this.gestureTime > 0; }
+  get busy(): boolean { return this.gestureTime > 0 || !!this.dash; }
 
   startClimb(tree: Climbable): void {
     this.tree = tree;
@@ -395,7 +412,14 @@ export class Player {
     let wantLean = 0, animSpeed = 0, wantOffset = 0, slopeF = 0, slopeS = 0, tiltX = 0, tiltZ = 0;
     this.gestureTime = Math.max(0, this.gestureTime - dt);
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; letGo = false; this.move.set(0, 0, 0); }
+    if (this.dash && (this.state !== 'ground' || (this.dash.t += dt) >= this.dash.length)) this.dash = null;
+    if (this.dash) { this.move.set(Math.sin(this.dash.yaw), 0, Math.cos(this.dash.yaw)); jump = false; letGo = false; }
     let moving = this.move.lengthSq() > 0.001;
+    if (this.state === 'ground' && letGo) {        // C on foot: at a run a roll, otherwise down low and up again
+      if (sprint && this.speed > 5 && moving) this.startDash('roll', ROLL.length, Math.atan2(this.move.x, this.move.z), ROLL.speed);
+      else this.crouching = !this.crouching;
+    }
+    if (this.crouching && (this.state !== 'ground' || (sprint && moving) || jump)) { this.crouching = false; jump = false; }
     this.lungeWait = Math.max(0, this.lungeWait - dt);
     if (this.state !== 'wall' && this.state !== 'tree') this.lunge = 0;
     // the jump key on a rock face or a trunk: push off with the legs and catch hold again higher up, still facing it
@@ -404,7 +428,7 @@ export class Player {
     const lunging = this.lunge > 0, burst = lunging ? 1 + 3.4 * (this.lunge / LUNGE) : 1;
     this.lunge = Math.max(0, this.lunge - dt);
     // a joystick pushed part of the way walks slower; keys always count as a full push
-    const push = this.autoMove ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
+    const push = this.autoMove || this.dash ? 1 : THREE.MathUtils.clamp(this.move.length(), 0.35, 1);
     if (moving) this.move.normalize();
     const wasSliding = this.sliding;
     this.sliding = false;
@@ -573,7 +597,7 @@ export class Player {
 
       // ---- horizontal velocity
       let maxSpeed: number;
-      if (this.state === 'swim') maxSpeed = (sprint ? SWIM_FAST : SWIM) * this.swimFlat;
+      if (this.state === 'swim') maxSpeed = (sprint ? SWIM_FAST : SWIM) * this.swimBoost * this.swimFlat;
       else if (this.state === 'wall') {
         // constant speed along the rock: going straight up covers little ground on the map.
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
@@ -581,9 +605,9 @@ export class Player {
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
         maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
-        maxSpeed = sprint ? SPRINT : WALK;
-        const wade = THREE.MathUtils.clamp((water - p.y) / 1.2, 0, 1);
-        maxSpeed *= 1 - 0.5 * wade;
+        maxSpeed = this.dash ? this.dash.speed(this.dash.t) : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
+        this.wading = moving && water - p.y > (this.wading ? 0.24 : 0.3);
+        maxSpeed *= 1 - 0.58 * THREE.MathUtils.smoothstep(water - p.y, 0.15, 0.95);
         if (onTerrain && moving) {     // slow down when heading uphill
           const uphill = -(this.move.x * this.normal.x + this.move.z * this.normal.z);
           if (uphill > 0) maxSpeed *= 1 - THREE.MathUtils.clamp((uphill - 0.25) * 1.1, 0, 0.65);
@@ -650,7 +674,7 @@ export class Player {
         wish = THREE.MathUtils.clamp(wish, -1, 1);
         this.swimFlat += (flat - this.swimFlat) * (1 - Math.exp(-dt * 6));
         const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
-        const want = under || wish < 0 ? wish * (sprint ? 3.8 : 2.6) : 2.2;        // a shallow duck bobs back up by itself
+        const want = under || wish < 0 ? wish * (sprint ? 3.8 : 2.6) * this.swimBoost : 2.2;        // a shallow duck bobs back up by itself
         this.diveVel += (want - this.diveVel) * (1 - Math.exp(-dt * 5));
         const before = this.dive;
         this.dive = THREE.MathUtils.clamp(this.dive - this.diveVel * dt, 0, maxDive);
@@ -703,7 +727,11 @@ export class Player {
         p.y += this.vel.y * dt;
         this.bump(this.vel.y * dt);
         this.airTime += dt;
-        if (p.y <= ground && this.vel.y <= 0) { p.y = ground; this.vel.y = 0; this.state = 'ground'; }
+        if (p.y <= ground && this.vel.y <= 0) {
+          const hard = this.vel.y < -11.5 && !this.gliding;          // from about three metres up: out of it over the shoulder, if there is somewhere to go
+          p.y = ground; this.vel.y = 0; this.state = 'ground';
+          if (hard && moving && !steep && water - p.y < 0.4) { const yaw = Math.atan2(this.move.x, this.move.z); this.startDash('roll', ROLL.length, yaw, ROLL.speed); }
+        }
       }
 
       // ---- facing + animation
@@ -740,7 +768,8 @@ export class Player {
         if (this.gestureTime > 0) this.anim = this.gestureAnim;       // both hands busy: driving a piton
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
-        if (this.look !== null && !this.gliding) this.yaw = this.look;
+        if (this.look !== null && !this.gliding && !this.dash) this.yaw = this.look;
+        else if (this.dash) { if (this.dash.anim === 'roll') turn(this.dash.yaw, 20); }
         else if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') {
           const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
@@ -756,8 +785,9 @@ export class Player {
         }
         else if (this.state === 'air' && (this.airTime > 0.1 || this.vel.y > 3)) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
+        else if (this.dash) this.anim = this.dash.anim;
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
-        else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
+        else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : this.crouching ? 'crouch' : 'idle';
         animSpeed = this.state === 'swim' && this.dive > 0.5 ? Math.hypot(this.speed, this.swimRise) : this.speed;
         if (this.state === 'ground' && !this.sliding) {
           // how the ground rises under the feet, in the character's own frame, so the legs can follow it
@@ -782,6 +812,7 @@ export class Player {
     this.slopeS += (THREE.MathUtils.clamp(slopeS, -1.3, 1.3) - this.slopeS) * (1 - Math.exp(-dt * 14));
     const c = this.character;
     c.slopeFwd = this.slopeF; c.slopeSide = this.slopeS;
+    c.style = this.state !== 'ground' ? '' : this.wading ? 'wade' : this.crouching ? 'sneak' : '';
     this.step(dt);
     // hanging on a rock face: lie along it, a hand's width off the surface
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);

@@ -3,6 +3,7 @@ import type { AudioSystem } from '../../audio';
 import type { GameAssets, PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
+import { joinShadows, splitShadows } from '../../render/joinShadows';
 import { dressMaterial, type DressMaterial } from '../../world/dressMaterials';
 import type { World } from '../../world/World';
 import type { Offer } from '../Interact';
@@ -28,7 +29,7 @@ export interface PlayCtx {
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
   /** swing the camera round behind someone who faces `yaw` (it gives way as soon as the player looks around) */
-  face: (yaw: number) => void;
+  face: (yaw: number, pitch?: number) => void;
   /** height of the picture in pixels (for points that are sized by hand) */
   viewHeight: () => number;
   /** push a point out of the side of the big ship, wherever it is */
@@ -83,12 +84,13 @@ export class Models {
       const im = new THREE.InstancedMesh(part.lods[0], dm.mat, 1);
       im.setMatrixAt(0, one); im.setColorAt(0, dm.tinted || all ? color : white);
       im.castShadow = dm.shadow; im.receiveShadow = true;
-      im.userData.tinted = dm.tinted;
+      im.userData.tinted = dm.tinted; im.userData.rigid = !part.src && /^(solid|paint|tri|rock)/.test(part.key);
       if (dm.depth) im.customDepthMaterial = dm.depth;
       // (culled like any other mesh: its one instance sits at the model's origin and the group carries the movement,
       // so the model's own bounds are right wherever it goes; left unculled, every toy on the island was drawn every frame)
       g.add(im);
     }
+    joinShadows(g);
     return g;
   }
 
@@ -98,6 +100,7 @@ export class Models {
    */
   detach(g: THREE.Group, pick: (min: THREE.Vector3, max: THREE.Vector3) => boolean): THREE.Group {
     const out = new THREE.Group(), min = new THREE.Vector3(), max = new THREE.Vector3(), v = new THREE.Vector3();
+    splitShadows(g);
     for (const c of [...g.children]) {
       const im = c as THREE.InstancedMesh, geo = im.geometry, pos = geo.attributes.position, index = geo.index, n = index ? index.count : pos.count;
       const stay: number[] = [], go: number[] = [];
@@ -117,6 +120,7 @@ export class Models {
       out.add(twin);
       if (stay.length) im.geometry = part(stay); else g.remove(im);
     }
+    joinShadows(g); joinShadows(out);
     return out;
   }
 

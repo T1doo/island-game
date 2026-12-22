@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { POIS } from '../world/plan';
+import { Emotes } from './Emotes';
+import { EmoteWheel } from '../ui/EmoteWheel';
+import { Moods, type Surroundings } from '../player/Moods';
 import { AudioSystem, type Emitter, type ShotName } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
@@ -8,7 +12,11 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
+import { watchContext, whenRestored } from '../render/lost';
+import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
 import { Hud } from '../ui/Hud';
@@ -37,6 +45,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
+import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
@@ -48,6 +57,7 @@ import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
+import { Parlour } from './parlour/Parlour';
 import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
@@ -64,11 +74,20 @@ import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
+import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+
+/** Places worth stopping at to breathe the sea air. */
+const VIEWS = POIS.filter((p) => p.kind === 'viewpoint' || p.kind === 'summit');
+/** Actions done standing: the camera stays at chest height instead of sinking as it does for sitting and lying. */
+const UPRIGHT = /^(wave|cheer|dance|n_|e_(?!hug|meditate|belly|pushup))/;
+
+/** Every visit starts here; `look` is the way the camera looks. */
+const START = { x: -17, z: 211, look: Math.PI + 0.12, pitch: 0.12 };
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -82,6 +101,7 @@ export class Game {
   readonly route: Route;
   readonly sites: Sites;
   readonly dressing: Dressing;
+  private readonly shadowCull: ShadowCull;
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
@@ -112,6 +132,8 @@ export class Game {
   readonly play: Play;
   /** the ball, the goalkeeper and the games in the football hall on the beach */
   readonly football: Football;
+  /** billiards, table football and darts inside the buildings */
+  readonly parlour: Parlour;
   /** the people of the island */
   readonly npcs: Islanders;
   readonly talk: Talk;
@@ -146,7 +168,7 @@ export class Game {
   private viewShift = 0;
   private aimShift = 0;
   /** where the camera is being swung round to (a game that needs aiming has begun), until it is there or the player looks around */
-  private faceTo: number | null = null;
+  private faceTo: number | null = null; private facePitch: number | null = null;
   private focus = new THREE.Vector3();
   private adaptive = true;
   private baseTimeScale = 1;
@@ -161,6 +183,8 @@ export class Game {
   debugCam: number[] | null = null;
   time = 0;
   frame = 0;
+  readonly emotes: Emotes; readonly wheel: EmoteWheel; readonly moods: Moods;
+  private around: Surroundings = { hour: 12, water: 0, fire: false, view: false, inside: false };
   private last = 0;
   private pixelRatio = 1;
   private maxPixelRatio: number;
@@ -177,26 +201,19 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    watchContext(canvas);
     lightHeld(this.renderer);
     this.maxPixelRatio = Math.min(window.devicePixelRatio || 1, Number(params.get('dpr')) || 1.5);
     this.pixelRatio = this.maxPixelRatio;
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.2, 9000);
-    {
-      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
-      const sm = this.renderer.shadowMap, draw = sm.render;
-      sm.render = (lights, scene, camera) => {
-        this.vegetation.casters.visible = true;
-        this.npcs.shadow(true);
-        draw.call(sm, lights, scene, camera);
-        this.npcs.shadow(false);
-        this.vegetation.casters.visible = false;
-      };
-    }
+    this.wrapShadowMap();
+    whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
+    applySummit(assets);         // thin needles of rock are worn off the mountain
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -208,6 +225,7 @@ export class Game {
     G.uHeightN.value = this.world.n;
 
     this.sky = new Sky(this.scene, assets.tex.noise);
+    this.shadowCull = new ShadowCull(this.sky.sun);
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
@@ -243,21 +261,24 @@ export class Game {
     this.beaches.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()], this.landmarks.surfaceAt);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
+    // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
+    for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
+    restWhenHidden(this.cave.group);
 
     this.player = new Player(this.world);
     this.sea = new Sea(this.world, assets, this.player);
     this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
-    this.player.teleport(sp.x, sp.z);
     this.scene.add(this.player.character.root, this.cave.group);
     this.cave.keep.add(this.player.character.root).add(this.sky.dome);
 
     this.rig = new CameraRig(this.camera, this.world);
+    this.toStart();
     this.input = new Input(canvas);
     this.hud = new Hud(assets);
     this.touch = new TouchControls(this.input, canvas, params);
@@ -275,6 +296,15 @@ export class Game {
     this.interact = new Interact(this.player, this.world, this.trees);
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
+    this.emotes = new Emotes({
+      player: this.player, dance: () => this.interact.dance(),
+      neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
+      toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
+    });
+    this.interact.emotes = this.emotes;
+    this.wheel = new EmoteWheel((clip) => this.emotes.do(clip), () => this.emotes.ready && !this.play.ride);
+    this.touch.setWheel(this.wheel);
+    this.moods = new Moods(this.player);
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
@@ -283,6 +313,11 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
+      const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
+      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
+      this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
+    }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
@@ -346,7 +381,7 @@ export class Game {
     }
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
-    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
+    if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
@@ -367,7 +402,7 @@ export class Game {
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
-      respawn: () => { this.player.teleport(sp.x, sp.z); this.rig.snap(); },
+      respawn: () => this.toStart(),
       setHour: (h) => { this.sky.time = h; },
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
@@ -407,7 +442,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.play.lookout?.open) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -450,8 +485,9 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw) => { this.faceTo = yaw + Math.PI; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch) => { this.faceTo = yaw + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.play.piano.attach(this.villas, this.interact);
@@ -467,17 +503,16 @@ export class Game {
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
-      let hadMouse = false;
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
         hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
-        release: () => { hadMouse = !!document.pointerLockElement; if (hadMouse) document.exitPointerLock(); },
-        capture: () => { if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+        release: this.freeMouse, capture: this.takeMouse,
       });
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
@@ -510,7 +545,7 @@ export class Game {
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
-        kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
+        kept: () => [[sp.x, sp.z, 5], [START.x, START.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
       this.play.butterflies.meet(this.vegetation.instances);
       this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
@@ -535,6 +570,13 @@ export class Game {
       });
       this.interact.providers.unshift(() => this.football.offer());
       this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
+      this.parlour = new Parlour({
+        player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+        first: () => this.first.on, fov: () => this.fov, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+      });
+      this.interact.providers.unshift(() => this.parlour.offer());
+      this.interact.overlays.unshift((offer, hint) => this.parlour.overlay(offer, hint));
+      this.touch.addButton({ id: 'cuetip', label: () => this.parlour.tip, code: 'KeyR', show: () => !!this.parlour.tip });
       this.touch.addButton({ id: 'shoot', label: () => (this.football.charging ? '松开' : '射门'), code: 'KeyF', mode: 'hold', drag: true, show: () => this.football.playing && !inv.hand && !this.build.active, accent: () => this.football.inReach });
     }
     {
@@ -579,7 +621,7 @@ export class Game {
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
-      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => this.parlour?.close,
       carrier: () => {
         const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
         if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
@@ -595,7 +637,7 @@ export class Game {
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
-    if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); }
+    if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); this.rig.yaw = this.player.yaw = 0; this.rig.pitch = 0.2; }
     if (params.has('yaw')) this.rig.yaw = Number(params.get('yaw'));
     if (params.has('pitch')) this.rig.pitch = Number(params.get('pitch'));
     if (params.has('dist')) this.rig.dist = Number(params.get('dist'));
@@ -606,6 +648,14 @@ export class Game {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** To the start of the journey: on the sand, looking out over the bay with the ship and the arch in view. */
+  private toStart(): void {
+    this.player.teleport(START.x, START.z);
+    this.rig.yaw = START.look; this.rig.pitch = START.pitch;
+    this.player.yaw = START.look + Math.PI;
+    this.rig.snap();
   }
 
   /** The field of view of whichever view is in use. */
@@ -710,6 +760,27 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** The lamps along the trails shine on people, animals, boats and loose things as well; the villas have their own light baked in. Before anything is drawn. */
+  lightUp(): void {
+    const indoors = new Set<THREE.Object3D>();
+    this.villas.group.traverse((o) => { indoors.add(o); });
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !indoors.has(o)) for (const x of Array.isArray(m) ? m : [m]) takeLampLight(x); });
+  }
+
+  /** What has to happen around the drawing of the shadow map. */
+  private wrapShadowMap(): void {
+    const sm = this.renderer.shadowMap, draw = sm.render;
+    sm.render = (lights, scene, camera) => {
+      this.shadowCull.begin(camera, this.shadowEvery > 1);
+      // the plants' shadow casters are a set of their own, drawn only into the shadow map (see Vegetation.casters)
+      this.vegetation.casters.visible = true;
+      this.npcs.shadow(true);
+      draw.call(sm, lights, scene, camera);
+      this.npcs.shadow(false);
+      this.vegetation.casters.visible = false;
+    };
+  }
+
   /**
    * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
@@ -724,6 +795,7 @@ export class Game {
     for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
+    this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
     undo.push(this.fauna.warm());
@@ -761,9 +833,37 @@ export class Game {
     } finally { for (const fn of undo) fn(); }
   }
 
+  /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
+  private snapshot(): void {
+    const own = this.pixelRatio, el = this.renderer.domElement;
+    const want = Math.min(3, Math.max(own, 1000 / Math.max(1, el.clientHeight || window.innerHeight)));
+    if (want > own * 1.1) { this.pixelRatio = want; this.resize(); }
+    this.post.render(0);
+    this.play.lookout!.take(el);
+    if (this.pixelRatio !== own) { this.pixelRatio = own; this.resize(); this.post.render(0); }
+  }
+
+  /** Let go of the mouse for a panel with things to click, and take it back when the panel closes. */
+  private hadMouse = false;
+  private freeMouse = (): void => { this.hadMouse = !!document.pointerLockElement; if (this.hadMouse) document.exitPointerLock(); };
+  private takeMouse = (): void => { if (this.hadMouse && !this.touch.active) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
+
   /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
   warm(obj: THREE.Object3D): Promise<void> {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
+  }
+
+  /** What the player's body notices: water, fire, height, a view (see Moods). */
+  private feel(dt: number, free: boolean): void {
+    const p = this.player.pos;
+    if (this.frame % 6 === 0) {
+      const top = this.world.ceilingAt(p.x, p.z, 0.3, p.y), f = this.campfire;
+      Object.assign(this.around, {
+        hour: this.sky.time, water: this.world.waterAt(p.x, p.z, this.time, p.y) - p.y, inside: top < p.y + 7 || this.cave.under.active,
+        fire: f.lit && Math.hypot(p.x - f.at.x, p.z - f.at.z) < 3.4 && Math.abs(p.y - f.at.y) < 2, view: VIEWS.some((v) => Math.hypot(p.x - v.x, p.z - v.z) < 14),
+      });
+    }
+    this.moods.update(dt, this.around, free);
   }
 
   /** Advance and render one frame. Exposed so tests can step deterministically. */
@@ -772,10 +872,10 @@ export class Game {
     this.frame++;
     const input = this.input;
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab') && !this.tv.isOpen) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && !this.tv.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen && !this.play.lookout?.open) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && !this.play.lookout?.open && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen;
+    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || !!this.play.lookout?.open;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -787,12 +887,16 @@ export class Game {
     this.build.control(paused ? null : input);
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
+    this.wheel.update(dt, hands);
     this.interact.update(hands, this.time, this.sky.time);
+    this.emotes.update(dt);
+    this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.ride = this.build.active ? 'build' : this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
     this.rig.boom = 1;
@@ -800,7 +904,7 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused || this.play.gomoku.busy ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
@@ -809,12 +913,16 @@ export class Game {
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
     this.player.touch.bow(dt);
-    this.first.arms(dt);
+    // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
+    const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
+    if (!seen && !this.parlour.busy) this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
+    this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
     this.sail.after(dt, this.time, hands, this.camera, this.renderer.domElement.height);
     this.sail.keepDry(this.ocean, this.camera.position);
@@ -831,23 +939,26 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
-    this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     if (this.faceTo !== null) {
       const turn = Math.atan2(Math.sin(this.faceTo - this.rig.yaw), Math.cos(this.faceTo - this.rig.yaw));
       this.rig.yaw += turn * (1 - Math.exp(-dt * 5));
-      if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
+      const tip = this.facePitch === null ? 0 : this.facePitch - this.rig.pitch;
+      this.rig.pitch += tip * (1 - Math.exp(-dt * 5));
+      if (Math.abs(turn) + Math.abs(tip) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     if (this.first.on) this.tableCam.reset(this.dining.meal);
-    else if (!paused && !this.play.gomoku.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
-    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy ? null : input, this.focus, eye, diving, this.time);
+    else if (!paused && !this.play.gomoku.busy && !posing && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
+    if (this.first.on && !this.first.switching && !this.parlour.filming) this.player.character.headless = !seen;
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -855,7 +966,8 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
-    if (!this.portrait) this.play.gomoku.view(this.camera);
+    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
+    if (!this.portrait) this.parlour.view();
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -866,7 +978,7 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom(this.first.on, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom((this.first.on && !seen) || this.parlour.filming, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -883,7 +995,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');
@@ -892,7 +1004,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
@@ -914,7 +1026,12 @@ export class Game {
     const sm = this.renderer.shadowMap;
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
-    if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) this.post.render(dt);
+    watchFrom(this.camera);
+    if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
+      pass.drawing = true;
+      try { this.post.render(dt); } finally { pass.drawing = false; }
+    }
+    if (this.play.lookout?.due) this.snapshot();
 
     if (adaptive && this.adaptive && !this.atlas.isOpen && !this.menu.isOpen) this.adapt(); else this.perf.since = 0;
   }
