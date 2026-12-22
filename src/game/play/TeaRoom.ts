@@ -130,7 +130,7 @@ export class TeaRoom implements Toy {
     for (const q of SEATS) { this.world(q.x, 0, q.z, V); const l = Math.hypot(V.x - p.x, V.z - p.z); if (l < near) { near = l; best = q; } }
     if (!best) return null;
     const q = best;
-    return { text: q.text, at: null, act: () => { this.world(q.x, q.top, q.z, V); player.sitOn(V.x, V.z, V.y, this.spot.yaw + q.yaw); } };
+    return { text: q.text, at: null, act: () => { this.world(q.x, q.top, q.z, V); player.sitOn(V.x, V.z, V.y, this.spot.yaw + q.yaw); this.ctx.face(this.spot.yaw + q.yaw, q.kind === 'window' ? 0.08 : 0.3, q.kind === 'window' ? 0 : 0.8); } };
   }
 
   private seat(): Seat | null {
@@ -160,7 +160,6 @@ export class TeaRoom implements Toy {
 
   // ---------------------------------------------------------------- the zither
   private play(): void {
-    if (!this.song) this.ctx.face(this.ctx.player.yaw, 0.32, 0.8);
     this.song = this.upcoming; this.no++;
     this.t = -0.9; this.next = 0;
   }
@@ -231,7 +230,6 @@ export class TeaRoom implements Toy {
   private pour(): void {
     if (this.act || !this.at) return;
     this.act = { kind: 'pour', t: 0, heard: false };
-    this.ctx.face(this.ctx.player.yaw, 0.3, 0.7);
   }
 
   private sip(): void {

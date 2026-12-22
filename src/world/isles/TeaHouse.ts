@@ -51,6 +51,18 @@ export class TeaHouse {
     this.items.push({ asset, ...onTop(x, z), yaw: TOP.yaw + yaw, o: { y: TOP.y, ...o } });
   }
 
+  /** For the camera: how far a ray from inside the room gets before it meets a wall or the beams, at most `max`. */
+  clip(o: THREE.Vector3, d: THREE.Vector3, max: number): number {
+    const s = this.spot, c = Math.cos(s.yaw), n = Math.sin(s.yaw), dx = o.x - s.x, dz = o.z - s.z;
+    if (dx * dx + dz * dz > 16) return max;
+    let free = max;
+    for (const [at, way, lo, hi] of [[dx * c - dz * n, d.x * c - d.z * n, -2.6, 2.6], [dx * n + dz * c, d.x * n + d.z * c, -1.95, 1.9], [o.y - s.y, d.y, 0, 2.75]]) {
+      if (at < lo || at > hi) return max;
+      if (Math.abs(way) > 1e-4) free = Math.min(free, ((way > 0 ? hi : lo) - at) / way);
+    }
+    return free;
+  }
+
   build(assets: GameAssets, dressing: Dressing): void {
     const tex = assets.tex, solids: number[] = [], t = this.terrace, one = new THREE.Matrix4();
     const opts: FoliageOpts = { kind: 'tri-stone', windAmp: 0, barkTex: tex.stone_c, barkNormal: tex.stone_n, barkScale: 0.5, cutaway: false };
