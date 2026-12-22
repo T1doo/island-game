@@ -187,33 +187,6 @@ def tableware(k, n=3, L=2.0, d=0.7):
 
 
 # ================================================================ bathroom
-@item('vanity', w=1.3)
-def vanity(k, w=1.3, wood='walnut', top='marble', basins=1):
-    """Wall-hung vanity (centre origin, back at -d/2) with vessel basins and wall taps."""
-    d = 0.5
-    k.box(-w / 2, 0.42, -d / 2, w / 2, 0.8, d / 2 - 0.02, wood, r=0.006)
-    n = max(2, basins * 2)
-    for c in range(n):
-        x0 = -w / 2 + c * w / n
-        k.box(x0 + 0.004, 0.43, d / 2 - 0.022, x0 + w / n - 0.004, 0.79, d / 2, wood, r=0.004)
-        handle(k, x0 + w / n / 2, 0.75, d / 2, w=0.18)
-    k.box(-w / 2 - 0.01, 0.8, -d / 2, w / 2 + 0.01, 0.84, d / 2 + 0.01, top, r=0.005)
-    k.box(-w / 2 + 0.08, 0.16, -d / 2 + 0.04, w / 2 - 0.08, 0.18, d / 2 - 0.06, wood, r=0.004)          # towel shelf
-    k.box(-w / 2 + 0.14, 0.18, -0.14, -w / 2 + 0.5, 0.3, 0.14, 'linen_white', r=0.03, seg=2)
-    for b in range(basins):
-        x = (b - (basins - 1) / 2) * (w / basins)
-        k.lathe([(0.1, 0.84), (0.19, 0.87), (0.21, 0.96), (0.2, 0.965), (0.17, 0.89), (0.03, 0.86), (0, 0.86)], 'ceramic', x=x, z=0.02, seg=28)
-        k.tube([(x, 1.08, -d / 2), (x, 1.08, -0.1), (x, 1.05, -0.08)], 0.011, 'brass', seg=8)
-        for sx in (-1, 1):
-            k.cyl(x + sx * 0.1, 1.08, -d / 2, 0.016, 0.04, 'brass', seg=10, axis='z')
-        k.cyl(x + 0.27, 0.84, 0.1, 0.028, 0.12, 'glass_frost', seg=12)
-    k.col(-w / 2, 0, -d / 2, w / 2, 0.86, d / 2)
-
-
-variant('vanity_double', 'vanity', w=2.0, basins=2, top='marble_beige')
-variant('vanity_oak', 'vanity', w=1.1, wood='oak', top='terrazzo')
-
-
 @item('mirror', w=0.9, h=1.1)
 def mirror(k, w=0.9, h=1.1, frame='brass', glow=True):
     """Framed wall mirror with a soft halo (back on z = 0, origin at its centre)."""
@@ -228,57 +201,6 @@ def mirror(k, w=0.9, h=1.1, frame='brass', glow=True):
 variant('mirror_wide', 'mirror', w=1.9, h=1.0)
 variant('mirror_tall', 'mirror', w=0.7, h=1.8, frame='black_metal', glow=False)
 variant('mirror_hall', 'mirror', w=1.1, h=1.1, frame='black_metal', glow=False)
-
-
-@item('toilet')
-def toilet(k):
-    """Wall-hung toilet with a flush plate (back on z = -0.3)."""
-    k.lathe([(0.1, 0.2), (0.17, 0.24), (0.19, 0.38), (0.185, 0.41), (0.16, 0.41), (0.13, 0.3), (0, 0.27)], 'ceramic', z=0.02, seg=24, sz=1.35)
-    k.box(-0.17, 0.2, -0.3, 0.17, 0.41, -0.1, 'ceramic', r=0.03)
-    k.lathe([(0.185, 0.41), (0.19, 0.425), (0.17, 0.435), (0, 0.435)], 'white', z=0.02, seg=24, sz=1.35)
-    k.box(-0.13, 0.95, -0.3, 0.13, 1.11, -0.285, 'steel', r=0.004)
-    k.cyl(-0.3, 0.62, -0.3, 0.012, 0.09, 'brass', seg=8, axis='z')
-    k.cyl(-0.36, 0.56, -0.2, 0.055, 0.11, 'paper', seg=14, axis='x')
-    k.col(-0.2, 0, -0.3, 0.2, 0.6, 0.3)
-
-
-@item('bathtub')
-def bathtub(k):
-    """Freestanding oval soaking tub with a floor-standing brass filler."""
-    k.lathe([(0.3, 0), (0.36, 0.02), (0.4, 0.3), (0.43, 0.56), (0.42, 0.58), (0.39, 0.56), (0.35, 0.2), (0.28, 0.12), (0, 0.1)], 'ceramic', seg=36, sz=2.1)
-    k.lathe([(0.37, 0.42), (0, 0.42)], 'glass', seg=28, sz=2.1, close=False)
-    k.tube([(0.56, 0, -0.5), (0.56, 0.86, -0.5), (0.5, 0.92, -0.5), (0.36, 0.92, -0.5), (0.34, 0.86, -0.5)], 0.014, 'brass', seg=10)
-    k.cyl(0.56, 0, -0.5, 0.045, 0.012, 'brass', seg=14)
-    k.tube([(0.56, 0.7, -0.5), (0.62, 0.7, -0.5), (0.62, 0.5, -0.5)], 0.007, 'brass', seg=6)
-    k.box(-0.3, 0.57, 0.5, 0.3, 0.595, 0.64, 'teak', r=0.006)                     # bath tray
-    k.cyl(-0.18, 0.595, 0.57, 0.03, 0.09, 'glow', seg=12)
-    k.cyl(0.12, 0.595, 0.57, 0.04, 0.02, 'ceramic', seg=12)
-    k.seat('lounge', 0, 0.12, -0.25, 0, '泡个澡')
-    k.col(-0.45, 0, -0.9, 0.45, 0.6, 0.9)
-
-
-@item('shower', w=1.5, d=1.1)
-def shower(k, w=1.5, d=1.1, door='E'):
-    """Walk-in shower in a corner: tray, fixed glass screen on +z, rain head and controls on the back wall (-z)."""
-    k.box(-w / 2, 0, -d / 2, w / 2, 0.03, d / 2, 'terrazzo', r=0.004)
-    k.box(-0.3, 0.03, -0.05, 0.3, 0.034, 0.05, 'steel', flat=True)
-    k.box(-w / 2, 0.03, d / 2 - 0.012, w / 2, 2.15, d / 2, 'glass', flat=True)
-    k.box(-w / 2, 2.15, d / 2 - 0.02, w / 2, 2.17, d / 2 + 0.008, 'brass')
-    sx = 1 if door == 'W' else -1
-    k.box(sx * w / 2 - 0.012 * (1 if sx > 0 else 0), 0.03, -d / 2, sx * w / 2 + 0.012 * (1 if sx < 0 else 0), 2.15, d / 2 - 0.5, 'glass', flat=True)
-    k.tube([(0, 2.2, -d / 2), (0, 2.2, -d / 2 + 0.42), (0, 2.15, -d / 2 + 0.42)], 0.012, 'brass', seg=8)
-    k.cyl(0, 2.13, -d / 2 + 0.42, 0.15, 0.015, 'brass', seg=24)
-    k.cyl(0, 1.15, -d / 2, 0.05, 0.03, 'brass', seg=14, axis='z')
-    k.tube([(0.2, 1.05, -d / 2 + 0.02), (0.2, 1.9, -d / 2 + 0.02)], 0.009, 'brass', seg=8)
-    k.cyl(0.2, 1.7, -d / 2 + 0.03, 0.022, 0.16, 'brass', seg=10, r2=0.03)
-    k.box(-w / 2 + 0.1, 1.0, -d / 2, -w / 2 + 0.5, 1.02, -d / 2 + 0.12, 'marble', r=0.003)           # ledge
-    for i, m in enumerate(('ceramic', 'bronze', 'glass_frost')):
-        k.cyl(-w / 2 + 0.17 + i * 0.1, 1.02, -d / 2 + 0.06, 0.03, 0.14 + (i % 2) * 0.04, m, seg=10, bev=0.005)
-    k.col(-w / 2, 0, d / 2 - 0.15, w / 2, 2.1, d / 2 + 0.15)
-    k.col(sx * w / 2 - 0.15, 0, -d / 2, sx * w / 2 + 0.15, 2.1, d / 2 - 0.5)
-
-
-variant('shower_w', 'shower', door='W')
 
 
 @item('towel_rail')

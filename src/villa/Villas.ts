@@ -22,7 +22,7 @@ interface InteractLike {
   overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[];
 }
 
-const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 泡花瓣浴: '泡着花瓣浴 · 按移动键起身', 泡热水池: '泡在热水里看海 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
+const RESTS: Record<string, string> = { 泡花瓣浴: '泡着花瓣浴 · 按移动键起身', 泡热水池: '泡在热水里看海 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
 
 /** How far from the picture the television's remote works, metres: a console stands under most sets, so people stop 0.8 to 1.2 m away. */
 const TV_REACH = 1.5;
@@ -56,6 +56,8 @@ export class Villas {
   readonly dress = new Map<string, (v: Villa) => Promise<void>>();
   /** The same for things that any building may have (the games of game/parlour). */
   readonly dressers: ((v: Villa) => Promise<void>)[] = [];
+  /** Seats, by what they say, that another part of the game looks after (the bathtubs: src/game/bath). */
+  readonly elsewhere = new Set<string>();
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
@@ -249,6 +251,7 @@ export class Villas {
         consider(ahead ? dist - 0.9 : dist, this.doorOffer(v, d, player));
       }
       for (const s of seated ? [] : v.data.seats) {
+        if (s.label && this.elsewhere.has(s.label)) continue;
         const dy = l.y - s.p[1];
         if (dy < -1.0 || dy > 0.8) continue;
         const dist = Math.hypot(l.x - s.p[0], l.z - s.p[2]);

@@ -23,7 +23,7 @@ export type Anim =
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
-  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
@@ -69,6 +69,7 @@ const STATES: Record<string, StateDef> = {
   cueAim: { clip: 'cueAim', fade: 0.3 }, rodsHold: { clip: 'rodsHold', fade: 0.25 }, dartAim: { clip: 'dartAim', fade: 0.25 },
   bellPullL: { clip: 'bellPullL', fade: 0.2 }, bellPullR: { clip: 'bellPullR', fade: 0.2 }, drumming: { clip: 'drumming', fade: 0.25 }, cranking: { clip: 'cranking', fade: 0.25 }, ropeRing: { clip: 'ropeRing', fade: 0.15 }, brush: { clip: 'brush', fade: 0.12 },
   e_clap: { clip: 'e_clap', fade: 0.16 }, e_cartwheel: { clip: 'e_cartwheel', fade: 0.06 }, e_backflip: { clip: 'e_backflip', fade: 0.08 }, e_handstand: { clip: 'e_handstand', fade: 0.1 }, e_surprise: { clip: 'e_surprise', fade: 0.05 }, e_pushup: { clip: 'e_pushup', fade: 0.2 },
+  e_shower: { clip: 'e_shower', fade: 0.5 }, e_soak: { clip: 'e_soak', fade: 0.5 },
   e_belly: { clip: 'e_belly', fade: 0.45 }, e_hug: { clip: 'e_hug', fade: 0.4 }, e_meditate: { clip: 'e_meditate', fade: 0.4 }, roll: { clip: 'roll', fade: 0.07, rate: () => ROLL.clip / ROLL.length },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
