@@ -13,6 +13,9 @@ on:
       minutes:
         description: 'stop after this many minutes and keep what is done'
         default: '320'
+      but:
+        description: 'leave out the lines of this commit (another run is speaking them)'
+        default: ''
 
 permissions:
   contents: read
@@ -39,7 +42,10 @@ jobs:
       - run: pip install -q voxcpm faster-whisper pypinyin librosa soundfile
       - run: mkdir -p "$OUT" && if [ -d public/audio/voice ]; then cp public/audio/voice/index.json "$OUT/"; fi
       - run: lscpu | grep 'Model name'; free -g
-      - run: python tools/voices/say.py speak --part "$PART" --minutes "$MINUTES"
+      - run: if [ -n "$BUT" ]; then git fetch -q --depth 1 origin "$BUT" && git show FETCH_HEAD:tools/voices/lines.json > /tmp/but.json; else echo '{}' > /tmp/but.json; fi
+        env:
+          BUT: ${{ inputs.but }}
+      - run: python tools/voices/say.py speak --part "$PART" --minutes "$MINUTES" --but /tmp/but.json
         env:
           PART: ${{ matrix.part }}
           MINUTES: ${{ inputs.minutes }}
