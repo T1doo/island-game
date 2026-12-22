@@ -139,6 +139,8 @@ export class Animator {
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
   restless = true;
+  /** Walk and run in reverse (first person: stepping back while looking ahead). */
+  backwards = false;
   /** With a hat on, some of that would go through the brim. */
   hat = false;
   private boredIn = 8 + Math.random() * 8; private lastFidget = '';
@@ -245,7 +247,7 @@ export class Animator {
       const da = this.clips.get(a)!.duration, db = this.clips.get(b)!.duration;
       const stride = sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
       const minRate = 0.55 / (da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
-      this.gaitPhase = (this.gaitPhase + dt * Math.max(s / stride, minRate)) % 1;
+      this.gaitPhase = (this.gaitPhase + (this.backwards ? 1 - (dt * Math.max(s / stride, minRate)) % 1 : dt * Math.max(s / stride, minRate))) % 1;
       fade = 0.18;
     } else {
       const st = STATES[anim] ?? (this.clips.has(anim) ? { clip: anim } : STATES.idle);

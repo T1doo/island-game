@@ -56,8 +56,10 @@ html.touch #touch.paused * { pointer-events: none !important; }
 .tc-emote:active { background: #fff; color: var(--sea); }
 
 /* ---------- HUD on a phone ---------- */
-.tc-fs { position: absolute; top: var(--hud-top); right: calc(var(--tc-r) + var(--hud-map) + 10px + (var(--hud-btn) + 8px) * 2); width: var(--hud-btn); height: var(--hud-btn); padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(10, 40, 60, 0.18); display: grid; place-items: center; pointer-events: auto; }
-.tc-fs svg { width: 19px; height: 19px; }
+.tc-fs, .tc-view { position: absolute; top: var(--hud-top); right: calc(var(--tc-r) + var(--hud-map) + 10px + (var(--hud-btn) + 8px) * 2); width: var(--hud-btn); height: var(--hud-btn); padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(10, 40, 60, 0.18); display: grid; place-items: center; pointer-events: auto; }
+.tc-fs svg, .tc-view svg { width: 19px; height: 19px; }
+#touch .tc-fs { right: calc(var(--tc-r) + var(--hud-map) + 10px + (var(--hud-btn) + 8px) * 3); }
+.tc-view.on { background: var(--sea, #1f8a96); color: #fff; }
 html.touch .help, html.touch .chip.bag .key { display: none; }
 html.touch .hud-top-left { left: var(--tc-l); top: var(--hud-top); gap: 7px; }
 html.touch .chip { padding: 5px 12px; font-size: 13.5px; gap: 6px; }

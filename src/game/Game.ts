@@ -4,6 +4,7 @@ import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
 import { CameraRig } from '../player/CameraRig';
+import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
@@ -33,6 +34,7 @@ import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
+import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -83,6 +85,8 @@ export class Game {
   readonly water: Waterworks;
   readonly props: Props;
   readonly player: Player;
+  /** The view through the character's own eyes, in place of the rig's while it is on. */
+  readonly first: FirstPerson;
   readonly rig: CameraRig;
   readonly input: Input;
   readonly hud: Hud;
@@ -187,6 +191,7 @@ export class Game {
     }
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
+    applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     this.world = new World(assets);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
     G.uHeightTex.value = this.world.heightTex;
@@ -336,6 +341,12 @@ export class Game {
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
     this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
+    this.first = new FirstPerson(this.player, this.rig, this.camera, {
+      waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
+      clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
+    });
+    this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
+    this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
     // ordering and eating at the tables of the restaurant, the café and the bars
@@ -487,6 +498,8 @@ export class Game {
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
         kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
+      this.play.butterflies.meet(this.vegetation.instances);
+      this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
       this.scene.add(this.build.group);
       this.interact.providers.unshift((pl) => this.build.offer(pl));
       this.interact.overlays.push((offer, hint) => this.build.overlay(offer, hint));
@@ -566,13 +579,19 @@ export class Game {
     this.resize();
   }
 
+  /** The field of view of whichever view is in use. */
+  private get fov(): number { return this.first.on ? this.settings.data.fovFirst : this.settings.data.fov; }
+
   private applySettings(d: SettingsData): void {
     this.rig.sensitivity = d.sensitivity;
     this.rig.invertY = d.invertY;
     this.player.autoClimb = d.autoClimb;
     this.hud.showFps = d.showFps;
     this.hud.setHelp(d.showHelp);
-    if (this.camera.fov !== d.fov) { this.camera.fov = d.fov; this.camera.updateProjectionMatrix(); }
+    this.first.fov = d.fovFirst; this.first.motion = d.headMotion ? 0.35 : 0;
+    this.first.set(d.view === 'first' && !this.portrait, this.running && !this.menu.isOpen);
+    this.touch.setView(d.view === 'first');
+    if (this.camera.fov !== this.fov && !this.first.switching) { this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
     this.baseTimeScale = d.dayMinutes > 0 && !this.frozenTime ? 1 : 0;
     this.sky.dayLength = Math.max(1, d.dayMinutes) * 60;
     if (this.sky.timeScale <= 1) this.sky.timeScale = this.baseTimeScale;
@@ -614,6 +633,8 @@ export class Game {
     if (on === this.portrait) return;
     this.portrait = on;
     this.menu.el.classList.toggle('docked', on);
+    this.first.set(this.settings.data.view === 'first' && !on, false);       // nobody can look at their own face
+    this.camera.fov = this.fov; this.camera.updateProjectionMatrix();
     if (!on) this.rig.snap();
   }
 
@@ -728,6 +749,7 @@ export class Game {
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
+      if (input.hit('KeyP') && !this.places.scoping) this.settings.set('view', this.settings.data.view === 'first' ? 'third' : 'first');
       if (input.hit('KeyT') && !this.build.active) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
 
@@ -745,13 +767,18 @@ export class Game {
     }
     this.rig.boom = 1;
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
+    this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
+    this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
+    this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
+    this.first.begin(dt, paused ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
     if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
-    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.settings.data.fov, this.renderer.domElement.height);
+    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
+    this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
@@ -780,17 +807,18 @@ export class Game {
       if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
-    this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
+    if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
+    this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.debugCam ? 0.2 : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
-    if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -801,7 +829,9 @@ export class Game {
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
+    // from outside, walls between the lens and the character open up; through the character's eyes nothing does, and things may come close
+    if (this.first.on) G.uFocus.value.copy(cam); else G.uFocus.value.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z);
+    G.uClose.value = this.first.on ? 3.5 : 1;
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
@@ -818,7 +848,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
+    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
