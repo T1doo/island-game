@@ -12,7 +12,7 @@ export const DRUMS_OUTDOORS: DrumSpot[] = [
   { x: -205.5, z: -105.5, yaw: 0.84 },      // above the forest lake (levelled as well)
   { x: 54.6, z: -196.5, yaw: 0, y: 200.3 },  // terrace of the summit, looking over the bay
   { x: -375.5, z: -191.5, yaw: 2.48 },      // lookout over the north-west cliffs
-  { x: -33.4, z: -312.7, yaw: -0.1 },       // before the stone heads of the north shoulder (levelled as well)
+  { x: -3, z: -311.5, yaw: 3.0 },        // beside the stone heads of the north shoulder (levelled as well)
   { x: -395, z: 368, yaw: 0.6 },            // beach below the lighthouse
   { x: -326, z: 223, yaw: 2.21 },           // lagoon
   { x: 241.5, z: 268, yaw: 3.51 },          // fishing village

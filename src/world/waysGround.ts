@@ -4,7 +4,7 @@ import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
 
 /**
- * All paths but the way to the summit, laid out for building: field-stone paving with steps where they climb, boards round
+ * All paths but the way to the summit, the one along the river included, laid out for building: field-stone paving with steps where they climb, boards round
  * the lake and over the sand of the beaches. Planned on the loaded ground after `applyWest` and `applyTrail`, which is then cut for them
  * (`applyWays`); ForestWays.ts builds what is planned here.
  */
@@ -20,12 +20,14 @@ const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
   cliffs: { kind: 'stone', half: 1.08 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
   pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
   springs: { kind: 'stone', half: 0.94 },
+  river: { kind: 'stone', half: 0.94 },        // last: it leaves `east` and ends on `pier`
 };
 /** Paths that end on the sand: from `from` on they are boards laid on it, along `line` to the deck they lead to (at the height `y`). */
-const BEACH: Record<string, { from: P2; line: P2[]; y: number | null }> = {
+const BEACH: Record<string, { from: P2; line: P2[]; y: number | null; /** ends on another path, not at a deck */ meets?: boolean }> = {
   pier: { from: [221.5, 255.6], line: [[234, 265.3], [244.5, 273.6], [250.4, 281.5], [252, 289], [252, 296.9]], y: 1.55 },
   lagoon: { from: [-281, 218.4], line: [[-298, 224.6], [-311, 228.4], [-322, 229.2], [-329.5, 228.4], [-333.3, 230.2], [-334, 233.75]], y: 0.62 },
   east: { from: [498.5, 68.2], line: [[504.5, 68.9], [510.5, 69.4]], y: null },
+  river: { from: [306, 288.6], line: [[299, 285.2], [290, 281.4], [281, 279.2], [271, 278.1], [262, 277.8], [254.5, 278.3], [249, 279.6]], y: null, meets: true },
 };
 /**
  * How two of them leave the landing at the fork (LANDING in routePlan.ts): side by side with room between, straight out over
@@ -95,19 +97,19 @@ function fine(p: P2[]): P2[] {
 }
 
 interface Meeting { x: number; z: number; y: number; dx: number; dz: number; half: number; d: number; kerb: boolean }
-/** The nearest point in the middle of what is planned already. */
+/** The nearest point in the middle of what is planned already. `kerb`: it goes on to the very edge (no edging to leave out). */
 function meet(x: number, z: number): Meeting | null {
   let best: Meeting | null = null;
-  const look = (S: readonly Station[], kerb: boolean) => {
+  const look = (S: readonly Station[], kerb: (i: number) => boolean) => {
     for (let i = 0; i + 1 < S.length; i++) {
       const a = S[i], b = S[i + 1];
       if (!a.half || !b.half) continue;
       const vx = b.x - a.x, vz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1))), px = a.x + vx * t, pz = a.z + vz * t, d = Math.hypot(px - x, pz - z);
-      if (!best || d < best.d) best = { x: px, z: pz, y: a.y + (b.y - a.y) * t, dx: a.dx, dz: a.dz, half: a.half, d, kerb };
+      if (!best || d < best.d) best = { x: px, z: pz, y: a.y + (b.y - a.y) * t, dx: a.dx, dz: a.dz, half: a.half, d, kerb: kerb(i) };
     }
   };
-  look(trailPlan().stations, true);
-  for (const w of ways) look(w.stations, w.kind === 'wood');
+  look(trailPlan().stations, () => true);
+  for (const w of ways) look(w.stations, (i) => !!w.boards && i >= w.boards[0] && i < w.boards[1]);
   return best;
 }
 
@@ -136,7 +138,7 @@ export function applyWays(assets: GameAssets): void {
     const joints: Joint[] = [], mouths: Way['mouths'] = [], ends: (Meeting | null)[] = [];
     for (const end of [0, 1]) {
       const p = end ? pts[pts.length - 1] : pts[0], q = end ? pts[pts.length - 2] : pts[1], m = meet(p[0], p[1]);
-      if (!m || m.d > 4 || (end && beach)) { ends.push(null); continue; }
+      if (!m || m.d > 4 || (end && beach && !beach.meets)) { ends.push(null); continue; }
       const side = Math.sign((q[0] - m.x) * -m.dz + (q[1] - m.z) * m.dx) || 1, nx = -m.dz * side, nz = m.dx * side, off = m.half - (m.kerb ? -0.012 : EDGE - 0.012);
       joints.push({ x: m.x + nx * off, z: m.z + nz * off, nx, nz });
       mouths.push({ x: m.x + nx * m.half, z: m.z + nz * m.half, r: o.half / Math.max(0.45, Math.abs((q[0] - m.x) * nx + (q[1] - m.z) * nz) / (Math.hypot(q[0] - m.x, q[1] - m.z) || 1)) });

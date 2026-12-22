@@ -57,6 +57,7 @@ export class Puffs {
           float a = vColor.a * mix(soft, soft * 0.5 + drops * (1.0 - d) * 1.5, wet);
           // lit from above, a little darker underneath, so a cloud of them has some body
           vec3 light = uAmbient * 0.62 + uSunColor * (0.13 + 0.06 * clamp(-q.y, -1.0, 1.0));
+          light = mix(light, vec3(dot(light, vec3(0.3, 0.55, 0.15))), wet * 0.75);       // (white water stays white by night)
           gl_FragColor = vec4(vColor.rgb * light, min(a, 1.0));
         }`,
       transparent: true, depthWrite: false,

@@ -25,9 +25,12 @@ import type { PointSpot } from '../game/play/kit';
 import type { StallSpot, WellSpot, ShrineSpot } from '../game/play/Sundries';
 import type { SwingSpot } from '../game/play/Swings';
 import * as THREE from 'three';
+import type { GameAssets } from '../core/Assets';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
+import { Carving } from './Carving';
+import { BELLS, bellFoot, DOCK, DOCK_AT, ROCKS, STAGE, STAGE_AT, TRUNK } from './RiverTrip';
 import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
 import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
@@ -73,6 +76,7 @@ export class Landmarks {
   private items: Item[] = [];
   /** plank walks: [minX, maxX, minZ, maxZ, top] */
   private walks: [number, number, number, number, number][] = [];
+  readonly riverNames = new Carving();
   readonly seats: Seat[] = [];
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
@@ -112,6 +116,7 @@ export class Landmarks {
     this.trailLamps(lanterns);
     this.pool();
     this.springs();
+    this.river();
   }
 
   private rnd(): number {
@@ -432,6 +437,30 @@ export class Landmarks {
     }
   }
 
+  // ------------------------------------------------------------------ the raft trip down the river
+  private river(): void {
+    const w = this.world, R = w.river, solid = { solid: 'mesh', far: 320 } as const;
+    for (const [asset, D, A, text] of [['raftLanding', DOCK, DOCK_AT, '听竹渡'], ['raftStage', STAGE, STAGE_AT, '潮音渡']] as const) {
+      const p = R.beside(D.s, D.off), yaw = p.yaw + Math.PI / 2, c = Math.cos(yaw), s = Math.sin(yaw), on = (x: number, z: number) => ({ x: p.x + c * x + s * z, z: p.z - s * x + c * z });
+      this.put(asset, p.x, p.z, yaw, { y: p.y, ...solid }, 0);
+      for (const x of [-D.x + 1, 0, D.x - 1]) for (const z of [-2.4, 0]) { const q = on(x, z); w.keepClear(q.x, q.z, 1.9); }
+      for (const [x, z] of A.bench) this.seats.push({ ...on(x, z), y: p.y + A.sit, yaw: D === DOCK ? yaw : yaw - Math.PI / 2, text: '坐下看水' });
+      for (const [x, y, z, r, halo] of A.lamps) this.lamps.push({ ...on(x, z), y: p.y + y, r, color: WARM, halo, floor: p.y + D.top });
+      const [x, y, z] = A.name;
+      this.riverNames.add({ text, ...on(x, z), y: p.y + y, yaw });
+      if (D === STAGE) this.riverNames.add({ text, ...on(x, z - 0.05), y: p.y + y, yaw: yaw + Math.PI });          // (read from the shore as well)
+    }
+    ROCKS.forEach(([s, off, r], i) => {
+      const p = R.beside(s, off), kind = r > 1.15 ? ['rockM1', 'rockM3', 'rockM4'][i % 3] : ['rockM2', 'rockM4', 'rockM1', 'rockM3'][i % 4];
+      this.put(kind, p.x, p.z, i * 2.4, { y: p.y - 0.18, scale: r / 1.15, solid: 'mesh', far: 260 }, r + 0.4);
+    });
+    for (const [s, side] of BELLS) {
+      const half = R.at(s).half, p = R.beside(s, side * bellFoot(half));
+      this.put('bellPole', p.x, p.z, p.yaw + side * Math.PI / 2, { y: p.y, solid: 'post', far: 180 }, 1.2);
+    }
+    { const p = R.beside(TRUNK.s, 0); this.put('riverTrunk', p.x, p.z, p.yaw + Math.PI, { y: p.y, ...solid }, 0); for (const o of [-6, -4.6, 4.6, 6]) { const q = R.beside(TRUNK.s, o); w.keepClear(q.x, q.z, 1.8); } }
+  }
+
   // ------------------------------------------------------------------ the archery range
   private range(): void {
     const w = this.world, at = (ahead: number, right: number) => [STAND.x + ahead, STAND.z + right] as const, y = w.terrainAt(STAND.x, STAND.z), back = -Math.PI / 2;
@@ -750,12 +779,13 @@ export class Landmarks {
     for (const [deg, y] of LIGHTHOUSE.stairLamps) { const [x, z] = at(deg, 2.05); this.lamps.push({ x, y: t.y + y, z, r: 0.01, color: WARM, halo: 0.7 }); }
   }
 
-  build(dressing: Dressing): void {
+  build(assets: GameAssets, dressing: Dressing): void {
     const w = this.world, NAMES = { fruit: '鲜果铺', drinks: '椰风冰饮', fish: '海味鲜', grill: '' };
     for (const s of this.spots.stalls) if (NAMES[s.kind]) dressing.label(NAMES[s.kind], s.x + Math.sin(s.yaw) * 0.69, w.terrainAt(s.x, s.z) + 2.52, s.z + Math.cos(s.yaw) * 0.69, s.yaw, 1.5, 0.36, { color: '#f6e7c1' });
     for (const n of this.names) dressing.label(n.text, n.x + Math.sin(n.yaw) * 0.06, n.y ?? w.terrainAt(n.x, n.z) + 1.4, n.z + Math.cos(n.yaw) * 0.06, n.yaw, n.w ?? 1.4, n.h ?? 0.95, n.y ? { color: '#f0d9a0' } : { color: '#3a2a1c', sub: n.sub });
     for (const b of this.spots.bells) dressing.label('听涛钟', b.x + Math.sin(b.yaw) * 1.02, b.y + 3.02, b.z + Math.cos(b.yaw) * 1.02, b.yaw, 0.82, 0.3, { color: '#e9c46a' });
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
+    { const p = this.world.river.at(150); for (const m of this.riverNames.meshes(assets)) dressing.adopt(m, new THREE.Vector3(p.x, p.y, p.z), 150, 120); }
   }
 
   /** Benches and picnic tables: the E prompt to sit down. */

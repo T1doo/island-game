@@ -58,10 +58,12 @@ MATS = {
     'flag_grey': dict(acg='Tiles139', tile=3.2, tint=(0.86, 0.9, 0.92), rough=0.9, share='floor_stone'),
     'granite': dict(acg='Concrete034', tile=1.4, tint=(0.86, 0.87, 0.86), rough=1.0, share='concrete'),
     'rock_pale': dict(acg='Concrete034', tile=0.8, tint=(0.66, 0.68, 0.67), rough=1.0, share='concrete'),
+    'rock_dark': dict(acg='Rock030', tile=1.1, tint=(0.8, 0.8, 0.78), rough=1.0, sat=0.4, size=512),
     'silk_red': dict(color=(0.55, 0.035, 0.03), rough=0.6),
     'glow_red': dict(color=(0.8, 0.09, 0.05), rough=0.6, emit=(0.62, 0.05, 0.02)),
     'celadon': dict(color=(0.42, 0.6, 0.5), rough=0.18),
     'moss': dict(color=(0.13, 0.2, 0.06), rough=1.0),
+    'moss_soft': dict(acg='Moss002', tile=0.7, tint=(0.72, 0.74, 0.66), rough=1.0, sat=0.75, size=256),
     'mount_art': dict(color=(1, 1, 1), rough=0.9, art='mt_atlas'),      # scrolls, boards and screens, painted by make_mount_art.py
     # ---- soft goods
     'linen': dict(acg='Fabric062', tile=0.45, tint=(1.1, 1.07, 1.0), rough=1.0, size=512),
