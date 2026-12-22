@@ -22,8 +22,12 @@ def emit(name, kind, lod, mb, **kw):
 
 
 from scenery_harbor import build_harbor  # noqa: E402
+from scenery_village import build_village  # noqa: E402
+from scenery_yard import build_yard  # noqa: E402
 
 build_harbor(emit)
+build_village(emit)
+build_yard(emit)
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 export_glb(OUT, OBJECTS)

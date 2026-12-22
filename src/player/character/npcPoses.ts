@@ -87,6 +87,7 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     R: { at: chest({ spine: [-0.03, yaw * 0.6, 0] }, [-0.075, H + 0.66, 0.2]), bend: [-0.8, -0.6, 0], end: [0.25, 0.95, 0.15], palm: [1, 0, -0.1], grip: 0.6 },
   });
   clip('n_binoculars', [[0, glass(-0.45)], [2.5, glass(-0.5)], [6, glass(0.45)], [8, glass(0.5)], [12, glass(-0.45)]]);
+  clip('n_glass', [[0, glass(0)], [2, glass(0.03)], [4, glass(0)]]);              // held on one thing
 
   // ------------------------------------------------------------------ talking
   const palmUp = (s: number, x: number, y: number, z: number): Hand => ({ at: [x * s, H + y, z], end: [0.35 * s, 0.12, 1], palm: [0.1 * s, 1, 0.1], grip: 0.12 });
