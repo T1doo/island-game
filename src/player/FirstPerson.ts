@@ -43,7 +43,6 @@ const HANDS: Record<string, Hands> = {
   pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: { at: [0, 0.12, 0.44], by: [0.85, 0.45, 0.7], follow: 0.4 }, eat: EATING, wave: { at: [-0.02, -0.05, 0.44], by: [0.7, 0.6, 0.6], follow: 0.8 }, cheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, dance: { at: [0, 0.16, 0.28], by: [0.85, 0.6, 0.7], follow: 0.5 },
   fishIdle: FISHING, fishCast: FISHING, fishStrike: FISHING, fishFight: FISHING, fishShow: FISHING, fishMiss: FISHING,
   kneel: { at: [0, 0.19, 0.52], by: [0.6, 0.72, 0.9], follow: 0.5 },
-  wall: { at: [0, 0, 0.03], by: [0.8, 1, 1], follow: 0 }, lunge: { at: [0, 0, 0.03], by: [0.8, 1, 1], follow: 0 },
   glide: WING, glideOpen: WING, glideDive: WING, glideBrake: WING, glideLand: WING,
   swim: STROKE, crawl: STROKE, tread: { at: [0, 0.06, 0.16], by: [0.7, 0.8, 1], follow: 0.45 },
   flutter: { at: [0, -0.12, 0.5], by: [0.35, 0.6, 0.15], follow: 0.85, flat: true },
@@ -180,7 +179,7 @@ export class FirstPerson {
       if (was === 'pose' && !known) return;             // one movement of the same activity after another
       if (was === 'pose' && (/^(fish|steer)/.test(pose) && /^(fish|steer)/.test(this.wasPose) || /^chair/.test(pose) && /^chair./.test(this.wasPose))) return;
       this.turnTo(ahead, this.ride === 'boat' ? 0.3 : POSE_PITCH[pose] ?? null, 4.5);
-    } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.28), 3.5);       // up the rock, not into it
+    } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.16), 3.5);       // up the rock, not into it
     else if (p.state === 'tree') this.turnTo(ahead, Math.min(this.rig.pitch, -0.4), 4);
     else if (p.state === 'ride') this.turnTo(ahead, 0.1, 5);
     else if (p.state === 'zip') this.turnTo(ahead, null, 6);
