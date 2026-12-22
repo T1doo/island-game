@@ -110,6 +110,7 @@ import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
 import { Slumber } from './play/Slumber';
+import { Towels } from './play/Towels';
 import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
@@ -119,6 +120,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { Heliport } from '../world/Heliport';
 import { applyRailway } from '../world/rail/ground';
 import { Railway } from '../world/rail/Railway';
 import { Signposts } from '../world/Signposts';
@@ -234,6 +236,7 @@ export class Game {
   readonly railway: Railway;
   /** the player's own houses */
   readonly slumber: Slumber;
+  readonly towels: Towels;
   readonly build: Build;
   readonly ball: BeachBall;
   private balls: BeachBall[];
@@ -362,6 +365,7 @@ export class Game {
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -405,6 +409,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    heliport.build(this.dressing);
     this.railway.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
@@ -805,7 +810,8 @@ export class Game {
         },
       });
       this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
-      this.slumber.onDawn = () => this.fauna.dawn();
+      this.towels = new Towels({ player: this.player, camera: this.camera, store: this.play.store, villas: this.villas });
+      this.slumber.onDawn = () => { this.fauna.dawn(); this.towels.dawn(); };
       this.villas.onBed = () => this.slumber.lie('躺在床上');
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
@@ -1463,7 +1469,7 @@ export class Game {
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
-    this.slumber.update(dt); this.build.update(dt, this.time);
+    this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);

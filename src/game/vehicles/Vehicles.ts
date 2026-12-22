@@ -11,10 +11,11 @@ import type { World } from '../../world/World';
 import type { Interact } from '../Interact';
 import type { Canopy } from './canopy';
 import { Puffs, rotorDisc, Wake } from './fx';
-import { buildVehicle, loadVehiclePack, setFar, turnSteering, type VehicleKind, type VehicleModel } from './models';
+import { buildVehicle, loadVehiclePack, setFar, setShadow, turnSteering, type VehicleKind, type VehicleModel } from './models';
 import { BoatSim, CarSim, HeliSim, type Controls, type Sim } from './sim';
 import { EngineVoice, VehicleSounds } from './sound';
 import { SPECS } from './specs.gen';
+import { HELIPADS, PAD_R } from '../../world/Heliport';
 
 /** Where a vehicle is kept. Vehicle heading 0 looks along +Z (south); +X is its left. */
 export interface Spot {
@@ -23,16 +24,16 @@ export interface Spot {
   paint?: string; paint2?: string;
 }
 
+const pad = (i: number) => ({ x: HELIPADS[i].x, z: HELIPADS[i].z, yaw: HELIPADS[i].yaw });
 export const SPOTS: Spot[] = [
   { id: 'car1', kind: 'car', name: '越野车', place: '月牙湾沙滩', x: 2, z: 209.5, yaw: -Math.PI / 2 },
   { id: 'car2', kind: 'car', name: '越野车', place: '长浪滩', x: 532, z: 84, yaw: 0.5, paint: '#1f86e0' },
-  { id: 'heli1', kind: 'heli', name: '直升机', place: '月牙湾停机坪', x: 36, z: 214, yaw: Math.PI * 0.75 },
-  { id: 'heli2', kind: 'heli', name: '直升机', place: '崖顶别墅旁的停机坪', x: -398, z: -140, yaw: -Math.PI * 0.6, paint: '#f4b400', paint2: '#1d2126' },
+  { id: 'heli1', kind: 'heli', name: '直升机', place: '月牙湾停机坪', ...pad(0) },
+  { id: 'heli2', kind: 'heli', name: '直升机', place: '崖顶别墅旁的停机坪', ...pad(1), paint: '#f4b400', paint2: '#1d2126' },
   { id: 'boat1', kind: 'boat', name: '快艇', place: '老栈桥', x: 247.1, z: 329, yaw: -0.14 },
   { id: 'boat2', kind: 'boat', name: '快艇', place: '月牙湾', x: 14, z: 252, yaw: Math.PI / 2, paint: '#c8372d' },
 ];
 
-const PAD_R = 5.6;
 /** from here on the light meshes are shown (metres, at the ordinary field of view) */
 const FAR = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 26 : 45;
 const WORD: Record<VehicleKind, { drive: string; leave: string }> = {
@@ -86,7 +87,6 @@ export class Vehicles {
   onNotice: (text: string) => void = () => {};
   private puffs = new Puffs();
   private sounds: VehicleSounds;
-  private pads: { x: number; z: number; y: number; sock: THREE.Object3D; lamps: THREE.MeshStandardMaterial }[] = [];
   private lookIdle = 0;
   /** just got in: bring the camera round behind once */
   private swing = false;
@@ -108,7 +108,6 @@ export class Vehicles {
     this.sounds = new VehicleSounds(audio);
     this.group.add(this.puffs.points);
     for (const spot of SPOTS) {
-      if (spot.kind === 'heli') this.buildPad(spot);
       const sim = spot.kind === 'car' ? new CarSim(world) : spot.kind === 'boat' ? new BoatSim(world) : new HeliSim(world);
       sim.place(spot.x, spot.z, spot.yaw);
       this.list.push({ spot, kind: spot.kind, sim, model: null, engine: 0, lights: false, lightsSet: false, beams: [], voice: null, wake: null, owed: 0, asleep: false });
@@ -148,70 +147,6 @@ export class Vehicles {
   setShips(offShip: (p: THREE.Vector3, r: number) => boolean): void { for (const v of this.list) if (v.kind === 'boat') (v.sim as BoatSim).offShip = offShip; }
 
   setCanopy(canopy: Canopy): void { for (const v of this.list) if (v.sim instanceof HeliSim) v.sim.canopy = canopy; }
-
-  // ------------------------------------------------------------------------------------------ landing pads
-  private buildPad(spot: Spot): void {
-    const w = this.world;
-    let top = -Infinity, low = Infinity, lowA = 0;
-    for (let a = 0; a < 24; a++) for (const r of [0, 2, 4, PAD_R]) {
-      const h = w.terrainAt(spot.x + Math.cos(a / 24 * 6.2832) * r, spot.z + Math.sin(a / 24 * 6.2832) * r);
-      top = Math.max(top, h);
-      if (r === PAD_R && h < low) { low = h; lowA = a / 24 * 6.2832; }
-    }
-    top += 0.14;
-    const pad = new THREE.Group();
-    pad.position.set(spot.x, top, spot.z);
-    const depth = top - low + 1.2;
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x9c9a94, roughness: 0.95 });
-    const side = new THREE.Mesh(new THREE.CylinderGeometry(PAD_R, PAD_R + 0.25, depth, 40, 1, true), concrete);
-    side.position.y = -depth / 2;
-    const deck = new THREE.Mesh(new THREE.CircleGeometry(PAD_R, 48), new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.9 }));
-    deck.rotation.x = -Math.PI / 2; deck.rotation.z = spot.yaw;
-    side.receiveShadow = deck.receiveShadow = true; side.castShadow = true;
-    pad.add(side, deck);
-    // lamps round the rim: dim by day, green at night
-    const lampMat = new THREE.MeshStandardMaterial({ color: 0x1c3a2a, emissive: 0x39ff9a, emissiveIntensity: 0, roughness: 0.4 });
-    const lampGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.1, 10);
-    for (let k = 0; k < 10; k++) {
-      const lamp = new THREE.Mesh(lampGeo, lampMat);
-      lamp.position.set(Math.cos(k / 10 * 6.2832) * (PAD_R - 0.28), 0.05, Math.sin(k / 10 * 6.2832) * (PAD_R - 0.28));
-      pad.add(lamp);
-    }
-    // a wind sock on a pole at the edge, away from the ramp
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.5, metalness: 0.4 }));
-    const pa = lowA + Math.PI * 0.72;
-    pole.position.set(Math.cos(pa) * (PAD_R - 0.5), 2.1, Math.sin(pa) * (PAD_R - 0.5));
-    pole.castShadow = true;
-    const sock = new THREE.Group();
-    const sockGeo = new THREE.CylinderGeometry(0.11, 0.3, 1.7, 14, 5, true);
-    sockGeo.rotateX(Math.PI / 2); sockGeo.translate(0, 0, 0.85);       // the wide mouth at the pole, the tail downwind
-    const col = new Float32Array(sockGeo.attributes.position.count * 3), sp = sockGeo.attributes.position;
-    for (let i = 0; i < sp.count; i++) { const band = Math.floor(sp.getZ(i) / 0.3401) % 2 === 0; col.set(band ? [0.95, 0.32, 0.08] : [0.96, 0.96, 0.94], i * 3); }
-    sockGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const sockMesh = new THREE.Mesh(sockGeo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }));
-    sockMesh.castShadow = true;
-    sock.add(sockMesh);
-    sock.rotation.order = 'YXZ';
-    sock.position.set(pole.position.x, 4.1, pole.position.z);
-    pad.add(pole, sock);
-    // a ramp down the low side, so the pad can be walked onto from the beach
-    const rise = top - low, len = Math.max(1.6, rise * 2.6), half = 1.25;
-    const dx = Math.cos(lowA), dz = Math.sin(lowA);
-    const ax = spot.x + dx * (PAD_R - 0.4), az = spot.z + dz * (PAD_R - 0.4), bx = spot.x + dx * (PAD_R + len), bz = spot.z + dz * (PAD_R + len);
-    const by = w.terrainAt(bx, bz) - 0.05;
-    w.addDeck(ax, az, top, bx, bz, by, half);
-    const L = Math.hypot(len + 0.4, top - by), ramp = new THREE.Mesh(new THREE.BoxGeometry(L, 0.5, half * 2), concrete);
-    ramp.position.set((ax + bx) / 2 - spot.x, (top + by) / 2 - top - 0.25, (az + bz) / 2 - spot.z);
-    ramp.rotation.order = 'YZX'; ramp.rotation.y = -lowA; ramp.rotation.z = -Math.atan2(top - by, len + 0.4);
-    ramp.receiveShadow = true;
-    pad.add(ramp);
-    this.group.add(pad);
-    // walkable top: a few rectangles that fill the circle
-    for (const [hx, hz] of [[PAD_R * 0.98, PAD_R * 0.2], [PAD_R * 0.83, PAD_R * 0.55], [PAD_R * 0.55, PAD_R * 0.83], [PAD_R * 0.2, PAD_R * 0.98]]) {
-      w.platforms.push({ minX: spot.x - hx, maxX: spot.x + hx, minZ: spot.z - hz, maxZ: spot.z + hz, y: top });
-    }
-    this.pads.push({ x: spot.x, z: spot.z, y: top, sock, lamps: lampMat });
-  }
 
   // ------------------------------------------------------------------------------------------ getting in and out
   /** Hook the E prompts into the game. */
@@ -388,6 +323,7 @@ export class Vehicles {
       m.root.visible = dist < (v.kind === 'heli' ? 900 : 520);
       const seen = dist * Math.tan(camera.fov * 0.00873) / 0.466;           // a telescope brings it nearer
       setFar(m, !mine && seen > (m.far.visible ? FAR - 4 : FAR));      // a little slack, so it does not flicker at the border
+      setShadow(m, !mine && !m.far.visible && seen > (m.shade.visible ? 11 : 13));
       if (v.lights && !mine && !v.lightsSet && !night) v.lights = false;
       this.lamps(v, mine);
       this.effects(v, dt, time, dist);
@@ -395,12 +331,6 @@ export class Vehicles {
     }
     this.puffs.setScale(viewHeight, camera.fov);
     this.puffs.update(dt);
-    for (const pad of this.pads) {
-      pad.lamps.emissiveIntensity = night ? 2.2 : 0;
-      const wind = G.uWind.value;
-      pad.sock.rotation.y = Math.atan2(wind.x, wind.z) + Math.sin(time * 0.7 + pad.x) * 0.18;
-      pad.sock.rotation.x = 0.5 - Math.min(0.42, wind.y) + Math.sin(time * 2.3 + pad.z) * 0.05;
-    }
     if (!r) this.shove();
 
     // the camera: a longer boom, swinging round behind once the mouse has been left alone for a moment
@@ -586,33 +516,6 @@ export class Vehicles {
 }
 
 // ------------------------------------------------------------------------------------------------ helpers
-let padTex: THREE.CanvasTexture | null = null;
-/** The landing pad's paint: dark surface, white ring, a big H. Shared by all pads. */
-function padTexture(): THREE.CanvasTexture {
-  if (padTex) return padTex;
-  const c = document.createElement('canvas'), n = c.width = c.height = 512, g = c.getContext('2d')!;
-  g.fillStyle = '#5b5f62'; g.fillRect(0, 0, n, n);
-  // worn concrete: speckles and a few darker patches
-  for (let i = 0; i < 5200; i++) {
-    const v = 70 + Math.random() * 60;
-    g.fillStyle = `rgba(${v},${v + 3},${v + 5},${0.1 + Math.random() * 0.14})`;
-    g.fillRect(Math.random() * n, Math.random() * n, 1 + Math.random() * 3, 1 + Math.random() * 3);
-  }
-  g.strokeStyle = '#f3c614'; g.lineWidth = 12;
-  g.beginPath(); g.arc(n / 2, n / 2, n * 0.468, 0, 6.2832); g.stroke();
-  g.strokeStyle = '#f4f4ef'; g.lineWidth = 15;
-  g.beginPath(); g.arc(n / 2, n / 2, n * 0.33, 0, 6.2832); g.stroke();
-  g.fillStyle = '#f4f4ef';
-  const hw = n * 0.035, hh = n * 0.2, gap = n * 0.115;
-  g.fillRect(n / 2 - gap - hw, n / 2 - hh, hw * 2, hh * 2);
-  g.fillRect(n / 2 + gap - hw, n / 2 - hh, hw * 2, hh * 2);
-  g.fillRect(n / 2 - gap, n / 2 - hw, gap * 2, hw * 2);
-  padTex = new THREE.CanvasTexture(c);
-  padTex.colorSpace = THREE.SRGBColorSpace;
-  padTex.anisotropy = 4;
-  return padTex;
-}
-
 let beamMat: THREE.ShaderMaterial | null = null;
 /** The glow in the air in front of a lamp (a soft cone; it lights nothing, it only shows where the lamp points). */
 function lampBeam(length: number, radius: number): THREE.Mesh {
