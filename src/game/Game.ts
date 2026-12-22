@@ -365,7 +365,7 @@ export class Game {
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
-    this.landmarks.build(this.dressing);
+    this.landmarks.build(assets, this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -1168,9 +1168,9 @@ export class Game {
 
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
-    const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
+    const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
-    return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
+    return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : bamboo ? { kind: 'raft', object: bamboo } : null;
   }
 
   /** A misty morning for it? The first time surely, later on two in five. */
@@ -1365,7 +1365,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);

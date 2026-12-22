@@ -99,6 +99,7 @@ export class ForestWays {
     const H = S[ia].half, solids: number[] = [];
     const bays = Math.round((d1 - d0) / BAY), bay = (d1 - d0) / bays, ground = (p: THREE.Vector3) => w.terrainAt(p.x, p.z);
     // a rope rail towards the water and wherever the ground falls away, a toe rail on the other side; none where one steps off to the jetty
+    const mouths = forestWays().filter((o) => o !== way).flatMap((o) => o.mouths);
     const roped = (d: number, sd: number) => { if (!lake) return false; const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
     const open = (d: number, sd: number) => { if (!roped(d, sd)) return false; const p = pt(d, sd * H); return Math.hypot(p.x - JETTY.x, p.z - JETTY.shore) < 4.4 && Math.abs(p.x - JETTY.x) < 1.25; };
     const sections = Math.max(1, Math.round((d1 - d0) / SECTION / bay * bay)), per = Math.ceil(bays / sections);
@@ -118,7 +119,9 @@ export class ForestWays {
           if (foot.y > ground(foot) - 0.05) t.log(V(foot.x, ground(foot) - 0.45, foot.z), foot, 0.075);
           const rope = roped(p + bay / 2, sd), here = open(p + bay / 2, sd);
           if (here) continue;
-          if (!rope) {      // a pole lying along the edge
+          if (!rope) {      // a pole lying along the edge, but not across the mouth of another path
+            const m = pt(p + bay / 2, sd * H);
+            if (mouths.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < o.r + bay / 2 - 0.1)) continue;
             t.pole(pt(p + 0.04, sd * (H - 0.08), 0.075), pt(q - 0.04, sd * (H - 0.08), 0.075), 0.042);
             for (const e of [0.25, bay - 0.25]) { const c = pt(p + e, sd * (H - 0.05), 0.02); t.log(V(c.x, c.y - 0.03, c.z), c, 0.03); t.lash(pt(p + e, sd * (H - 0.05), 0.075), pt(p + e + 0.1, sd * (H - 0.05), 0).sub(pt(p + e, sd * (H - 0.05), 0)), 0.05, 0.07); }
             continue;

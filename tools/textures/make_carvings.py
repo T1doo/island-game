@@ -37,6 +37,8 @@ CARVED = {
 # the islands off the bay: a sheet of their own, drawn only when one of them is in sight
 ISLES = {
     **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
+    # and the two landings of the river raft
+    '听竹渡': ('听竹渡', 0.94, 0.25, 300, dict(font='kai')), '潮音渡': ('潮音渡', 0.94, 0.25, 300, dict(font='kai')),
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
     '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
     **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
