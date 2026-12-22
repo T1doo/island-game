@@ -13,7 +13,7 @@ import { G } from './globals';
  * Everything that reads the scene image passes it through this first.
  */
 // (written as comparisons: a value that is not a number fails every comparison, and some phone drivers have no working isnan)
-const SANE = /* glsl */ `vec3 sane(vec3 c) { return (c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0) ? min(c, vec3(24.0)) : vec3(0.0); }`;
+const SANE = /* glsl */ `vec3 sane(vec3 c) { return vec3(c.r > 0.0 ? min(c.r, 24.0) : 0.0, c.g > 0.0 ? min(c.g, 24.0) : 0.0, c.b > 0.0 ? min(c.b, 24.0) : 0.0); }`;
 
 const AX_X = new THREE.Vector3(1, 0, 0), AX_Z = new THREE.Vector3(0, 0, 1), SUN_U = new THREE.Vector3(), SUN_V = new THREE.Vector3(), VIEW = new THREE.Matrix4();
 
