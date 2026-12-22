@@ -1,0 +1,89 @@
+/* the study 听松书屋: writing desk, books, guqin (src/ui/study, src/game/play/Study.ts) */
+.st-desk { position: fixed; inset: 0; z-index: 60; display: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(12px, 2.6vw, 40px); padding: 14px max(18px, env(safe-area-inset-right)) 34px max(18px, env(safe-area-inset-left)); color: #f3e8d2; font-family: var(--font); user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+  background: radial-gradient(120% 90% at 50% 40%, rgba(74, 44, 28, 0.9), rgba(30, 17, 12, 0.96)); }
+.st-desk.open { display: grid; animation: st-in 0.25s ease; }
+@keyframes st-in { from { opacity: 0; } }
+.st-sheet { position: relative; width: min(76vh, 50vw); aspect-ratio: 1; border-radius: 3px; box-shadow: 0 0 0 16px #6d6a5c, 0 0 0 17px rgba(0, 0, 0, 0.3), 0 26px 60px rgba(0, 0, 0, 0.5); cursor: none; touch-action: none; }
+.st-sheet.stamping { cursor: crosshair; }
+.st-sheet > * { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.st-paper { border-radius: 3px; }
+.st-ink, .st-seal { mix-blend-mode: multiply; }
+.st-grid svg, .st-under svg { width: 100%; height: 100%; display: block; }
+.st-grid path { fill: none; stroke: #b9473a; stroke-width: 0.35; opacity: 0.55; }
+.st-grid .d { stroke-dasharray: 1.4 1.1; stroke-width: 0.22; opacity: 0.42; }
+.st-under path { fill: #b4483a; opacity: 0.2; }
+.st-seal.pressed { animation: st-press 0.22s ease-out; }
+@keyframes st-press { from { transform: scale(1.05); opacity: 0; } }
+.st-brush { position: fixed; left: 0; top: 0; width: 46px; height: 253px; margin: 0 0 0 -23px; transform-origin: 23px 0; pointer-events: none; opacity: 0; filter: drop-shadow(6px 10px 7px rgba(0, 0, 0, 0.35)); }
+.st-brush svg { width: 100%; height: 100%; }
+.st-side { display: flex; flex-direction: column; gap: 10px; max-height: 88vh; min-width: 0; }
+.st-side:first-child { justify-self: end; }
+.st-tools { justify-self: start; width: 154px; }
+.st-side h3 { margin: 0 0 2px; font-size: 15px; font-weight: 700; letter-spacing: 0.14em; color: #e2c48d; }
+.st-chars { display: grid; grid-template-columns: repeat(4, minmax(38px, 54px)); gap: 7px; overflow-y: auto; touch-action: pan-y; padding: 2px; scrollbar-width: none; }
+.st-char { aspect-ratio: 1; padding: 0; border: 1px solid rgba(226, 196, 141, 0.28); border-radius: 6px; background: rgba(246, 236, 214, 0.08); color: inherit; font: inherit; cursor: pointer; }
+.st-char.free { grid-column: 1 / -1; aspect-ratio: auto; height: 36px; font-size: 14px; letter-spacing: 0.2em; }
+.st-char svg { width: 100%; height: 100%; display: block; }
+.st-char path { fill: #f3e8d2; }
+.st-char.on { background: #f3ecdc; border-color: #f3ecdc; color: #3a261b; }
+.st-char.on path { fill: #231d1c; }
+.st-char:focus-visible, .st-btn:focus-visible { outline: 2px solid #ffd991; outline-offset: 2px; }
+.st-btn { height: 40px; border: 1px solid rgba(226, 196, 141, 0.3); border-radius: 8px; background: rgba(246, 236, 214, 0.1); color: inherit; font: 600 14.5px var(--font); letter-spacing: 0.08em; cursor: pointer; }
+.st-btn[hidden] { display: none; }
+.st-btn:disabled { opacity: 0.38; cursor: default; }
+.st-btn.on { background: #b3261c; border-color: #b3261c; color: #fff; }
+.st-btn.main:not(:disabled) { background: #e2c48d; border-color: #e2c48d; color: #3a261b; }
+.st-btn.quiet { background: none; }
+.st-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.st-size { height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 0 0 5px; font-size: 12.5px; }
+.st-size i { border-radius: 50%; background: currentColor; margin: auto; }
+.st-size.on { background: #f3ecdc; border-color: #f3ecdc; color: #231d1c; }
+.st-note { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; font-size: 13px; opacity: 0.72; }
+@media (max-height: 520px) {
+  .st-desk { padding-top: 12px; padding-bottom: 12px; gap: 26px; }
+  .st-sheet { width: min(90vh, 46vw); box-shadow: 0 0 0 7px #6d6a5c, 0 12px 30px rgba(0, 0, 0, 0.5); }
+  .st-side { max-height: 94vh; gap: 6px; }
+  .st-side h3 { display: none; }
+  .st-chars { grid-template-columns: repeat(4, minmax(34px, 42px)); gap: 5px; }
+  .st-btn { height: min(38px, 10.6vh); font-size: 13.5px; }
+  .st-size { height: 44px; }
+  .st-note { display: none; }
+}
+
+/* the book of poems */
+.pb { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; color: #f3e8d2; font-family: var(--font); background: rgba(24, 14, 10, 0.72); user-select: none; -webkit-user-select: none; touch-action: none; }
+.pb.open { display: flex; animation: st-in 0.25s ease; }
+.pb-book { position: relative; display: flex; height: min(74vh, 620px); aspect-ratio: 1.46; max-width: 94vw; padding: 9px 11px; border-radius: 5px; background: #27405a; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); cursor: pointer; }
+.pb-fold { width: 2px; background: rgba(92, 66, 36, 0.35); box-shadow: 0 0 22px 12px rgba(92, 66, 36, 0.24); z-index: 1; }
+.pb-page { position: relative; flex: 1; min-width: 0; background: #f4ecd9; color: #2a211c; font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Noto Serif CJK SC', 'Songti SC', serif; overflow: hidden; }
+.pb-page::before { content: ''; position: absolute; inset: 5% 5.5% 11%; border: 1.5px solid #a4483b; outline: 0.5px solid #a4483b; outline-offset: 2.5px; pointer-events: none; }
+.pb-text { position: absolute; inset: 8.5% 9% 27%; display: flex; flex-direction: row-reverse; align-items: flex-start; }
+.pb-text i { display: block; width: 1em; height: 1.14em; line-height: 1.14; font-style: normal; text-align: center; }
+.pb-text .dot { transform: translate(0.34em, -0.42em); height: 0.62em; }
+.pb-title { font-size: 1.24em; font-weight: 700; margin-left: 0.3em; }
+.pb-line { margin-right: 0.5em; }
+.pb-by { font-size: 0.72em; margin: 5em 0.9em 0 0.4em; color: #8a3a30; }
+.pb-say { position: absolute; left: 9%; right: 9%; bottom: 13%; font-size: min(2.2vh, 17px); line-height: 1.55; color: #6b5240; border-top: 1px solid rgba(164, 72, 59, 0.45); padding-top: 0.5em; }
+.pb-no { position: absolute; bottom: 3.6%; left: 0; right: 0; text-align: center; font-size: min(1.9vh, 14px); color: #a4483b; }
+.pb-page.from-left { animation: pb-l 0.32s ease-out; } .pb-page.from-right { animation: pb-r 0.32s ease-out; }
+@keyframes pb-l { from { transform: translateX(-7%); opacity: 0; } } @keyframes pb-r { from { transform: translateX(7%); opacity: 0; } }
+.pb-foot { display: flex; align-items: center; gap: 12px; }
+.pb-foot .st-btn { padding: 0 20px; }
+.pb-count { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.pb-tip { font-size: 13px; opacity: 0.65; }
+@media (max-height: 520px) { .pb { gap: 8px; padding: 8px; } .pb-book { height: 80vh; } .pb-say { font-size: 2.9vh; } .pb-foot .st-btn { height: 32px; } }
+
+/* the strings on the screen for playing the guqin (src/game/play/Guqin.ts), in the frame of the piano's keys */
+.piano.qin { background: linear-gradient(#3b1c14, #1d0d09); }
+.qin-board { position: relative; display: flex; flex-direction: column; height: 208px; padding: 13px 0 3px; border-radius: 10px 20px 20px 10px; background: linear-gradient(rgba(255, 220, 170, 0.09), transparent 30%), linear-gradient(90deg, #2a120c, #47211a 45%, #351710); box-shadow: inset 0 0 0 1px rgba(255, 220, 170, 0.14); touch-action: none; cursor: pointer; overflow: hidden; }
+.qin-string { position: relative; flex: 1; }
+.qin-string::before { content: ''; position: absolute; left: 1.2%; right: 3.4%; top: calc(50% - var(--thick) / 2); height: var(--thick); border-radius: 2px; background: linear-gradient(#fff6e0, #cdb890); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.45); }
+.qin-string.on::before { animation: qin-ring 0.9s ease-out; }
+@keyframes qin-ring { 0% { transform: translateY(3px) scaleY(1.7); } 12% { transform: translateY(-3px) scaleY(2.1); } 24% { transform: translateY(2.4px) scaleY(1.9); } 38% { transform: translateY(-1.8px) scaleY(1.6); } 54% { transform: translateY(1.1px) scaleY(1.4); } 72% { transform: translateY(-0.6px) scaleY(1.2); } 100% { transform: none; } }
+.qin-string span { position: absolute; right: 1.1%; top: 50%; transform: translateY(-50%); font: 700 12px var(--font); color: #f2cf8d; pointer-events: none; }
+.qin-hui { position: absolute; top: 6px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #cfe3df 45%, #9fb8b0); pointer-events: none; }
+.qin-hui.big { width: 10px; height: 10px; margin-left: -5px; top: 4px; }
+.qin-open { position: absolute; left: 84%; top: 0; bottom: 0; right: 0; border-left: 1px dashed rgba(242, 207, 141, 0.4); padding: 3px 0 0 6px; font-size: 11px; color: #f2cf8d; opacity: 0.8; pointer-events: none; }
+.piano-octave.qin-bell { width: auto; padding: 0 16px; font-size: 13.5px; line-height: 30px; }
+.qin-bell.on { background: #e2c48d; color: #3a1c14; }
+.touch .qin-board { height: min(48vh, 208px); }

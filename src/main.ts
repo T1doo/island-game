@@ -42,6 +42,7 @@ async function boot() {
     await game.player.character.ready;
     await game.npcs.ready;
     await game.vehicles.ready;
+    await game.train.ready;
     const merchant = game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play

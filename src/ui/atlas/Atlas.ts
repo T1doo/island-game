@@ -2,7 +2,7 @@ import './atlas.css';
 import type { GameAssets } from '../../core/Assets';
 import type { World } from '../../world/World';
 import { AtlasPainter, PAPER, REGION, ROSE } from './paint';
-import { KINDS, REGIONS, collectSites, collectTrails, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
+import { KINDS, REGIONS, collectSites, collectTrails, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
 
 /** A treasure chest as the atlas needs it. Unopened chests are drawn as "?". */
 export interface AtlasChest {
@@ -517,6 +517,10 @@ export class Atlas {
         g.setLineDash([(w * 2.6) / s, (w * 2.1) / s]); g.lineCap = 'butt';
         g.globalAlpha = faded ? 0.35 : 1;
         g.strokeStyle = t.color; g.lineWidth = w / s;
+        if (t.id === RAILWAY) {          // sleepers first, the rails over them
+          g.setLineDash([(w * 0.7) / s, (w * 2) / s]); g.lineWidth = (w * 3) / s; g.stroke(path);
+          g.setLineDash([]); g.lineWidth = (w * 0.85) / s;
+        }
       }
       g.stroke(path);
       g.globalAlpha = 1;
@@ -872,7 +876,7 @@ export class Atlas {
     const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} 公里` : `${Math.round(m / 10) * 10} 米`);
     this.legendEl.innerHTML = `
       <div class="al-h">路线<small>点一下看全程</small></div>
-      <div class="al-trails">${this.trails.map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
+      <div class="al-trails">${this.trails.filter((t) => t.name !== '小路').map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
       ${this.ladders.length ? '<div class="al-note"><svg viewBox="0 0 14 22" aria-hidden="true"><rect x="1" y="1" width="12" height="20" fill="#fbf4e0" stroke="#43291a" stroke-width="1.2"/><path d="M4.500 3v16M9.500 3v16M4.500 6.500h5M4.500 11h5M4.500 15.500h5" stroke="#8a5a2b" stroke-width="1.400" fill="none"/></svg><span>登顶步道上的梯子</span></div>' : ''}
       ${this.caveLines.length ? `<div class="al-note"><svg class="wide" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="rgba(250,243,222,.9)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="${CAVE_INK[2]}" stroke-width="2.2" stroke-dasharray="0.01 4.4" stroke-linecap="round" fill="none"/></svg><span>回声洞的地下通道（放大可见）</span></div>` : ''}
       <div class="al-h">地点<small>实心 = 去过了</small></div>

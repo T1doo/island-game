@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', railway: '茶山铁路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -57,6 +57,9 @@ export const POIS: Poi[] = [
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
   { id: 'surf', name: '冲浪小屋', kind: 'building', x: 510, z: 48, built: true, blurb: '长浪滩上的三层茅草顶木屋：楼下卖板、修板，楼上看浪，旁边就是浪花吧' },
+  { id: 'stationHamlet', name: '渔村站', kind: 'building', x: 240, z: 260.4, built: true, blurb: '小火车的起点：买票盖章、敲发车铃，给机车加水添煤，坐到茶山和长浪滩去' },
+  { id: 'stationTea', name: '茶山站', kind: 'building', x: 393.6, z: 185, built: true, blurb: '半山腰的绿色小站，火车在这里喘口气，下车就能去看茶园' },
+  { id: 'stationSurf', name: '长浪滩站', kind: 'building', x: 489.6, z: 80, built: true, blurb: '铁路的尽头正对大海：茅草顶的小站，下车就是冲浪沙滩' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
@@ -94,6 +97,7 @@ export const POIS: Poi[] = [
   { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: true, blurb: '北坡上一排望向大海的石像' },
   { id: 'climbing', name: '北崖攀岩场', kind: 'landmark', x: 8, z: -375, built: true, blurb: '竹脚手架、栈道和三条岩点路线直上崖顶，坐吊篮上去，乘滑索下来' },
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
+  { id: 'study', name: '听松书屋', kind: 'building', x: -69, z: -123.5, built: true, blurb: '半山腰的两层书屋：穿过月洞门，提笔写一幅字挂上墙，到水亭里弹一曲古琴，或坐在二楼竹椅上看日落' },
   { id: 'spring', name: '云汤山居', kind: 'building', x: -42.3, z: -312.3, built: true, blurb: '北崖上的温泉小院：换好浴衣，泡进石头间冒着热气的露天池，或悬在山坡上的汤亭里，对着大海' },
   { id: 'perch', name: '栖云小筑', kind: 'building', x: 96.9, z: -145, built: true, blurb: '云索桥东头悬在崖壁外的三层小楼：盘腿喝茶，圆窗前静坐，楼下泡木桶浴看海' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },

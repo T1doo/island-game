@@ -19,6 +19,9 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const fs = await import('node:fs');
 const before = fs.statSync(src).size;
 const doc = await io.read(src);
+// positions to an eighth of a millimetre: the low bytes of the floats become zero and pack well
+for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), v = a.getArray(); for (let i = 0; i < v.length; i++) v[i] = Math.round(v[i] * 8192) / 8192; a.setArray(v); }
+for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const a = p.getAttribute('_AO'); if (!a) continue; const v = a.getArray(); for (let i = 0; i < v.length; i++) v[i] = Math.round(v[i] * 64) / 64; a.setArray(v); }
 await doc.transform(
   dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }), weld(), prune({ keepAttributes: true, keepLeaves: true, propertyTypes: [PropertyType.ACCESSOR, PropertyType.BUFFER] }),
   reorder({ encoder: MeshoptEncoder }),

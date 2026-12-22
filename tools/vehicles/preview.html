@@ -30,8 +30,27 @@ scene.add(sun);
 const water = kind === 'boat';
 const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: water ? 0x2f9fb5 : 0xd9c79a, roughness: water ? 0.3 : 1, transparent: water, opacity: water ? 0.8 : 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-const pack = await loadVehiclePack();
-const model = buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
+if (kind === 'train') {      // ?kind=train&car=loco|tender|coach|obs  (all of them without `car`), z = shift along it, angle = wheels, fire, night
+  const T = await import('/src/game/rail/model.ts');
+  const { SPEC } = await import('/src/game/rail/spec.gen.ts');
+  const t = T.buildTrain(await T.loadTrain()), one = q.get('car'), M = new THREE.Matrix4(), night = q.has('night');
+  window.__train = t; scene.add(t.root);
+  let z = 0, k = 0;
+  const shift = +(q.get('z') || 0);
+  for (const c of t.cars) {
+    const h = T.HALF[c.kind]; if (c.kind !== 'loco') z -= h;
+    const at = one === c.kind ? -shift : one ? 1e4 : z - shift + 6.5;
+    c.root.position.z = at; z -= h + SPEC.gap;
+    if (q.has('far')) { c.near.visible = false; c.far.visible = true; }
+    for (const a of T.AXLES[c.kind].z) t.axles.setMatrixAt(k++, M.makeTranslation(0, SPEC.axle, at + a));
+    if (c.kind === 'loco') T.moveRods(t, +(q.get('angle') || 0.6), M.makeTranslation(0, 0, at));
+  }
+  if (q.has('door')) t.parts.door.rotation.y = +q.get('door');
+  T.setLight(t, night ? 1 : 0, q.has('door') ? 1 : 0, 1);
+  if (night) { sun.intensity = 0.15; scene.children[0].intensity = 0.25; scene.background = new THREE.Color(0x0a1626); }
+}
+const pack = kind === 'train' ? null : await loadVehiclePack();
+const model = kind === 'train' ? { root: new THREE.Group(), mats: { lamps: [] }, wheels: [] } : buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
 scene.add(model.root);
 if (q.has('steer')) { turnSteering(model, +q.get('steer')); for (const w of model.wheels.slice(0, 2)) w.mount.rotation.y = +q.get('steer') * 0.25; }
 if (q.has('night')) for (const l of model.mats.lamps) l.emissiveIntensity = l.userData.glow;
@@ -48,8 +67,10 @@ if (q.has('driver')) {
 }
 views.forEach(([yaw, elev], i) => {
   const cam = new THREE.PerspectiveCamera(fov, (W / cols) / (H / rows), 0.05, 100);
-  cam.position.set(Math.sin(yaw) * Math.cos(elev) * dist, cy + Math.sin(elev) * dist, Math.cos(yaw) * Math.cos(elev) * dist);
-  cam.lookAt(0, cy, 0);
+  // eye=x,y,z,tx,ty,tz,fov;… one for each view
+  if (q.has('eye')) { const a = q.get('eye').split(';')[i].split(',').map(Number); cam.position.set(a[0], a[1], a[2]); cam.lookAt(a[3], a[4], a[5]); cam.fov = a[6] || fov; cam.updateProjectionMatrix(); }
+  else cam.position.set(Math.sin(yaw) * Math.cos(elev) * dist, cy + Math.sin(elev) * dist, Math.cos(yaw) * Math.cos(elev) * dist);
+  if (!q.has('eye')) cam.lookAt(0, cy, 0);
   const cw = W / cols, ch = H / rows, cx = (i % cols) * cw, cyy = H - (Math.floor(i / cols) + 1) * ch;
   renderer.setViewport(cx, cyy, cw, ch); renderer.setScissor(cx, cyy, cw, ch);
   renderer.render(scene, cam);
