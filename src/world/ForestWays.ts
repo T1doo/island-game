@@ -7,6 +7,7 @@ import { JETTY, lakeEdge } from './Lake';
 import { Masonry } from './Masonry';
 import { Paving } from './Paving';
 import type { Station } from './routePlan';
+import { COURT, LOOKOUT } from './springs/ground';
 import { Timber, TimberKit, V } from './Timber';
 import { forestWays, lakeLanding, type Way } from './waysGround';
 import type { World } from './World';
@@ -38,6 +39,8 @@ export class ForestWays {
       const B = way.boards, S = way.stations.map((s, i): Station => B && i >= B[0] && i <= B[1] ? { ...s, half: 0, kind: 1 } : s);
       const paving = new Paving(world, S, true, 301 + n * 57, way.joints);
       paving.gaps.push(...mouths.filter((m) => m.of !== way));
+      // the paved places by the springs lie open to the path
+      if (way.id === 'springs') paving.gaps.push(...[COURT, LOOKOUT].map(({ x, z, r }) => ({ x, z, r: r - 0.15 })));
       this.stone.push({ paving, way, S });
       if (B) this.walkway(way, B);
     });

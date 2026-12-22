@@ -11,7 +11,7 @@ import type { LampSpot } from '../LampGlow';
 import { Masonry, type P3, type Tone } from '../Masonry';
 import { SPRAY_LIGHT } from '../Waterworks';
 import type { World } from '../World';
-import { BASINS, BENCHES, COURT, EGG_HOLE, fork, from, HUT, LOOKOUT, SCOOP, shoreAt, SPOUT, springEdge, STALL } from './ground';
+import { BASINS, BENCHES, COURT, EGG_HOLE, fork, from, HUT, LOOKOUT, RIM_LIGHTS, SCOOP, shoreAt, SPOUT, springEdge, STALL } from './ground';
 
 /** Metres from which the plainer model of the terraces is drawn, and beyond which there is nothing of them. */
 const NEAR = 62, GONE = 620;
@@ -125,7 +125,7 @@ function hotWater(tex: GameAssets['tex']): THREE.ShaderMaterial {
         if (dot(N, V) < 0.0) N = -N;
         vec3 light = uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.3;
         light = mix(light, vec3(dot(light, vec3(0.3, 0.55, 0.15))) * vec3(0.88, 1.03, 1.08), 0.7 - 0.7 * uDay);
-        vec3 lamps = uLampLevel > 0.0 ? uLampLevel * lampLight(vWPos, vec3(0.0, 1.0, 0.0)) * 0.32 : vec3(0.0);
+        vec3 lamps = uLampLevel > 0.0 ? uLampLevel * lampLight(vWPos, vec3(0.0, 1.0, 0.0)) * 0.6 : vec3(0.0);
         // ---- the body
         float through = depth / max(0.4, abs(V.y));
         vec3 shallow = vec3(0.62, 0.86, 0.83), milky = mix(vec3(0.33, 0.72, 0.75), vec3(0.2, 0.62, 0.76), heat), deep = mix(vec3(0.12, 0.5, 0.58), vec3(0.015, 0.2, 0.46), smoothstep(0.82, 1.0, heat));
@@ -269,9 +269,14 @@ export class HotSprings {
     { const t = from(SPOUT, 0, 1.6); this.world.keepClear(t.x, t.z, 2.1); }
     for (const b of BENCHES) put('stoneBench', b.x, b.y, b.z, b.yaw, 'low', 170, 0);
     // two lanterns where the steps begin, one on the look-out
-    for (const [x, z, y] of [[COURT.x - 1.35, COURT.z + 2.4, COURT.y], [COURT.x - 2.65, COURT.z - 0.55, COURT.y], [299.1, -194.55, LOOKOUT.y]]) {
+    for (const [x, z, y] of [[COURT.x - 2.0, COURT.z + 4.1, COURT.y], [COURT.x - 3.1, COURT.z + 0.75, COURT.y], [299.1, -194.55, LOOKOUT.y]]) {
       put('stoneLantern', x, y, z, 0.6, 'tall', 240, 0);
       this.lamps.push({ x, y: y + 1, z, r: 5.5, color: WARM, halo: 0.6, floor: y });
+    }
+    // small ones on the rims of the pools, so that the terraces glow after dark
+    for (const l of RIM_LIGHTS) {
+      put('poolLight', l.x, l.y, l.z, l.yaw, undefined, 150, 0);
+      this.lamps.push({ x: l.x, y: l.y + 0.42, z: l.z, r: 4.6, color: WARM, halo: 0.32, floor: l.y });
     }
     // the stone with the name meets whoever comes along the coast
     const x = 361.4, z = -196.9, yaw = Math.atan2(0.62, 0.78), y = this.world.terrainAt(x, z) - 0.14;

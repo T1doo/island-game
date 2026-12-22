@@ -69,6 +69,12 @@ export function shoreAt(b: Pick<Basin, 'id' | 'x' | 'z'>, x: number, z: number):
   const s = SHORE[b.id], dx = x - b.x, dz = z - b.z, a = Math.atan2(dz, dx) / (2 * Math.PI) * s.length, i = Math.floor(a), t = a - i, n = s.length;
   return Math.hypot(dx, dz) - (s[((i % n) + n) % n] * (1 - t) + s[(((i + 1) % n) + n) % n] * t);
 }
+/** The small lanterns on the rims: which pool, and the way from its middle (0 is down the slope, positive towards the steps). */
+const ON_RIM: readonly [string, number][] = [['b1', 1.3], ['b3', 0.9], ['b4', -0.7], ['b5', 1.2], ['b7', 0.1], ['b8', 1.1], ['b9', -1.2], ['b10', 0.3], ['b11', 1.2], ['b12', -1.1], ['b13', 0.9], ['b14', -0.9], ['b15', 0.6], ['b16', -1.2], ['b16', 0.35]];
+export const RIM_LIGHTS = ON_RIM.map(([id, a]) => {
+  const b = BASINS.find((q) => q.id === id)!, n = SHORE[id].length, t = ((a / (2 * Math.PI)) % 1 + 1) % 1 * n, i = Math.floor(t), r = SHORE[id][i % n] * (1 - t + i) + SHORE[id][(i + 1) % n] * (t - i) + 0.17;
+  return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r, y: b.y + 0.045, yaw: Math.PI / 2 - a };
+});
 /** Distance from the nearest pool's shore, metres. */
 export function springEdge(x: number, z: number): number {
   let d = 99;

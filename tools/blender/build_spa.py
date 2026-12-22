@@ -466,7 +466,32 @@ def spout():
     emit('springSpout', 'tri-wood', 0, wood); emit('springSpout', 'solid', 0, solid)
 
 
-hut(); stall(); net(); rest(); towel(); eggs(); spout()
+# ------------------------------------------------------------------ a small standing lantern for the rims of the pools
+def pool_light():
+    wood, solid, glow = MB(), MB(), MB()
+    lathe(solid, [(0.15, -0.09), (0.155, -0.02), (0.135, 0.008), (0.001, 0.012)], 9, (0.5, 0.49, 0.45), at=(0, 0, 0))
+    a = 0.078
+    for x in (-a, a):
+        for z in (-a, a):
+            box(wood, v3(x, 0.175, z), (0.0085, 0.17, 0.0085), shade(CEDAR, 0.95), ch=0.002)
+    for y in (0.045, 0.31):
+        for q in (-a, a):
+            box(wood, v3(0, y, q), (a, 0.008, 0.0065), shade(CEDAR, 1.02), ch=0.002)
+            box(wood, v3(q, y, 0), (0.0065, 0.008, a), shade(CEDAR, 1.02), ch=0.002)
+    for q in (-a, a):                                       # one thin bar down the middle of each side, one across
+        box(wood, v3(0, 0.178, q * 1.02), (0.0032, 0.13, 0.0032), shade(CEDAR, 0.9), ch=0.001)
+        box(wood, v3(q * 1.02, 0.178, 0), (0.0032, 0.13, 0.0032), shade(CEDAR, 0.9), ch=0.001)
+        box(wood, v3(0, 0.225, q * 1.02), (a, 0.0032, 0.0032), shade(CEDAR, 0.9), ch=0.001)
+        box(wood, v3(q * 1.02, 0.225, 0), (0.0032, 0.0032, a), shade(CEDAR, 0.9), ch=0.001)
+    box(glow, v3(0, 0.178, 0), (a * 0.94, 0.128, a * 0.94), PAPER, ch=0.003)
+    # a flat lid with a grip
+    box(wood, v3(0, 0.352, 0), (a * 1.42, 0.009, a * 1.42), shade(CEDAR, 1.08), ch=0.004)
+    box(wood, v3(0, 0.366, 0), (a * 0.9, 0.007, a * 0.9), shade(CEDAR, 0.98), ch=0.003)
+    torus(solid, v3(0, 0.392, 0), 0.02, 0.0035, (0.16, 0.14, 0.12), 12, 5)
+    emit('poolLight', 'tri-wood', 0, wood); emit('poolLight', 'solid', 0, solid); emit('poolLight', 'glow', 0, glow)
+
+
+hut(); stall(); pool_light(); net(); rest(); towel(); eggs(); spout()
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'spa.glb')
 export_glb(OUT, OBJECTS)
 print('exported', len(OBJECTS), 'objects', os.path.getsize(OUT) // 1024, 'KB')
