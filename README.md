@@ -71,7 +71,7 @@
 - **手账**：手册里的“手账”页。去过的地方、认识的人、动物、鱼、海里和沙里的发现、宝箱、最好成绩各是一章；没见过的只有剪影。照片墙里点开一张可以写一句话、存到设备、做成明信片。山顶木框拍的照片也会贴进来。
 - 手账只读各系统自己的存档，从不改写；它自己只记每张邮票第一次出现的日子（`island.journal.v1`）。照片在 IndexedDB（`src/game/photo/Album.ts`），不占 localStorage。安卓应用里由外壳的 `Photos` 插件存进相册（`src/game/photo/save.ts`）。
 - 给手账加一章：`game.journal.add({ id, title, icon, say, stamps, marks })`，现有的七章都在 `src/ui/journal/sections.ts`。
-- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
+- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`（`raw` 里没有的图沿用拼图上原来的，所以只拍新的就行）。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
 - 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"`（旧存档、拍照、重开游戏）。
 
 ## 大船和小帆船
@@ -145,6 +145,10 @@
 - 餐厅大厅、露天座和包间是餐厅菜单，吧台、高脚桌和屋顶是酒水单。按移动键随时起身。
 
 餐厅西边的山坡上是三层的「山茶咖啡馆」（从去老栈桥的小路拐上花园石阶）：一层是咖啡长吧台和拱窗大厅，二层是围着中庭的书房，三层是茶室，每层都有露台，楼顶是花园和秋千椅。点餐和餐厅一样，菜单是咖啡、茶和甜点。源码在 `tools/villa/villa_cafe.py`、`villa_cafe_rooms.py`，只有它用的家具在 `cafe_items.py`。
+
+长浪滩上还有三层茅草顶的「冲浪小屋」，旁边连着圆顶的「浪花吧」：楼下卖板、修板，外面的木平台上能冲脚、晾板，二楼是客厅和看浪的阳台，顶层是阁楼。吧台前坐下按 `E` 点椰子和鸡尾酒，用的是酒吧那份菜单。
+
+海滩营地后面是「篝火木屋」：一座三角大木屋，石砌壁炉从客厅一直通到屋顶，二层是卧室和挑空走廊，三层阁楼的床正对着天窗。东侧是带柴火炉的户外厨房和长桌，门前的石板圈里是营火和半圈木长椅。
 
 冲浪沙滩上是四层的「长浪滩酒店」，大门朝海：一层是挑空大堂、前台、早餐厅和海岛小店，二、三层各有四间带阳台的客房，三层中间是游戏室（台球、桌上足球、飞镖），四层是两间海景套房和观景酒廊，屋顶是酒吧和凉棚，门前是泳池和沙滩躺椅。早餐厅和屋顶酒吧都能点餐。源码在 `tools/villa/villa_hotel.py`、`villa_hotel_rooms.py`、`hotel_items.py`。
 - 手机上：点「互动」坐下和打开菜单，直接点菜名，再点「下单」。
@@ -285,7 +289,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 
 ## 流畅度
 
-画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
+画质默认是“自动”：帧率不到 50 就一级一级往下调，够 57 再往回升。顺序按开销排：先降阴影贴图的精度（一帧里最贵的一块，影子略软一点最不容易看出来），再缩短草木画成完整模型的距离，最后才降清晰度。升不上去的档位隔一阵才再试，间隔越来越长，上次稳定的档位会记住。快慢按两秒里中间那一帧算（`src/render/pace.ts`），所以载入时偶尔停一下不会降画质；开场十几秒里只有一直很慢才降，也不往回升。阶梯在 `src/game/Game.ts` 的 `qualityLadder`。
 
 几条要守的规矩：
 
@@ -300,10 +304,10 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
 - 人物、洞穴这类整棵隐藏的东西用 `restWhenHidden(根节点)`，隐藏时不再逐个更新里面的节点。
 - 模型包写好后跑一遍 `node tools/blender/squeeze.mjs public/models/某某.glb`，体积只剩三分之一左右，植物还会顺手得到更省的远处模型。
-- 手机上超过 512 的贴图载入时自动减半（`src/core/phoneTextures.ts`），不用另做一套。
+- 手机上超过 512 的贴图载入时自动减半，房子里墙面、地板、布料的凹凸贴图减到 256（`src/core/phoneTextures.ts`），不用另做一套。
 - 手机切到后台时系统可能收走显存。画面自己会恢复；自己写进显存的东西（算出来的贴图、包过一层的 `shadowMap`）要用 `whenRestored(...)`（`src/render/lost.ts`）登记怎么重做。
 
-每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。下载不超过 90 MB（音乐除外），手机上贴图共 350 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
+每个地方的预算（一帧，默认画质，含影子；用 `audit.session.mjs` 量）：绘制调用不超过 750，三角形不超过 700 万，其中新加的一处场景自己占的不超过 60 次调用、40 万三角形。开始前的下载不超过 90 MB（音乐除外；按 GitHub Pages 压缩后算，加 `DIST=dist` 会一起算出来），手机上贴图共 400 MB，单张不超过 1024，全新的一块内容下载不超过 2 MB。
 
 测量工具（开着 `npm run dev`，没有显卡也能用）：
 
@@ -313,7 +317,7 @@ node tools/shots/session.mjs tools/perf/breakdown.session.mjs "fresh&nosound&pos
 node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60,-40&yaw=1.2&pitch=0.15&dpr=1" # 逐项关掉，看每部分占一帧多少
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
 SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
-PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
+PHONE=1 DIST=dist GAME_URL=http://localhost:4174/ node tools/perf/load.mjs      # 载入要多久、下载多少、贴图和模型占多少内存
 GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```

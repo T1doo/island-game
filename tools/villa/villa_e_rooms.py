@@ -166,7 +166,7 @@ def great_room(P):
     P('dining_chair', 4.92, 0, 2.15, -90)
     P('basket_pendant', 2.5, C0, 2.15, 0, 0.9)
     P('basket_pendant', 3.9, C0, 2.15, 0, 0.9)
-    P('piano', 3.5, 0, -0.75, -100)
+    P('piano', 2.6, 0, -0.75, -100)
     P('plant_paradise', 5.4, 0, 4.4)
     P('downlight_soft', 5.2, C0, 0.6)
     P('downlight_soft', 1.2, C0, -1.4)

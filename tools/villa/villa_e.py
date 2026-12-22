@@ -81,7 +81,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
     """Palm thatch over the rectangle of its eaves, whose underside lies at height y: thick lapped courses with a ragged hem.
     All four `hips`: a hipped roof; a single one: a lean-to climbing away from that side."""
     W, Dp = x1 - x0, z1 - z0
-    kw = dict(mat='thatch', under=K, course=0.52, thick=thick, step=0.085, butt='thatch_dark', wood=L, rafters=rafters)
+    kw = dict(mat='palm_thatch', under=K, course=0.52, thick=thick, lip=0.085, butt='palm_thatch_dark', timber=L, rafters=rafters)
     rnd = random.Random(seed)
     planes = dict(S=((x0, y, z1), (x1, y, z1), (0, -1), W, Dp), N=((x1, y, z0), (x0, y, z0), (0, 1), W, Dp), E=((x1, y, z1), (x1, y, z0), (-1, 0), Dp, W), W=((x0, y, z0), (x0, y, z1), (1, 0), Dp, W))
     k = math.sqrt(1 + pitch * pitch)
@@ -95,7 +95,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
         at = v.slope(a, b, into, pitch, shape, seed=seed + j, **kw)
         # the hem: a dark face, then straw hanging over it
         n = (-into[0], 0, -into[1])
-        v.trim.poly([at(0, 0), at(ln, 0), at(ln, 0, thick + 0.085), at(0, 0, thick + 0.085)], 'thatch_dark', normal=n)
+        v.trim.poly([at(0, 0), at(ln, 0), at(ln, 0, thick + 0.085), at(0, 0, thick + 0.085)], 'palm_thatch_dark', normal=n)
         for out, up, w0, w1, h0, h1 in ((-0.012, 0.75, 0.06, 0.13, 0.34, 0.52), (-0.035, 0.95, 0.05, 0.12, 0.26, 0.5)):      # two layers of loose straw
             u = 0.0
             while u < ln - 0.03:
@@ -103,7 +103,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
                 q0, q1 = at(u, out, thick * up), at(min(ln, u + w * 1.5), out, thick * up)
                 h, m = rnd.uniform(h0, h1), rnd.uniform(-0.1, 1.1)
                 tip = tuple(q0[i] + (q1[i] - q0[i]) * m + (n[i] * 0.05 if i != 1 else -h) for i in range(3))
-                v.trim.poly([q0, q1, tip], 'thatch', normal=n)
+                v.trim.poly([q0, q1, tip], 'palm_thatch', normal=n)
                 u += w
         # every course ends ragged as well: tufts that lie over the one below
         top = max(r for _, r in shape)
@@ -116,13 +116,13 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
                 w = rnd.uniform(0.12, 0.3)
                 h, m = rnd.uniform(0.08, 0.26), rnd.uniform(0.1, 0.9)
                 w2 = min(end, u + w * 1.2)
-                v.trim.poly([at(u, r + 0.01, thick + 0.088), at(w2, r + 0.01, thick + 0.088), at(u + (w2 - u) * m, r - h, thick + 0.075)], 'thatch', normal=flat)
+                v.trim.poly([at(u, r + 0.01, thick + 0.088), at(w2, r + 0.01, thick + 0.088), at(u + (w2 - u) * m, r - h, thick + 0.075)], 'palm_thatch', normal=flat)
                 u += w
         v.fascia(a, b, h=0.2, mat=L)
         if len(hips) == 1:                                   # open ends of a lean-to: the thickness of the straw
             for e, s in ((0, -1), (ln, 1)):
                 d = tuple(s * (b[i] - a[i]) / ln for i in range(3))
-                v.trim.poly([at(e, 0), at(e, run), at(e, run, thick + 0.085), at(e, 0, thick + 0.085)], 'thatch', normal=d)
+                v.trim.poly([at(e, 0), at(e, run), at(e, run, thick + 0.085), at(e, 0, thick + 0.085)], 'palm_thatch', normal=d)
     if len(hips) != 4:
         return
     t = min(W, Dp) / 2
@@ -144,12 +144,12 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
                 v.beam([a[0], a[1] + top + dy + 0.03, a[2]], [b[0], b[1] + top + dy, b[2]], w, h, m)
     for (cx, cz, r) in ends:
         v.beam((cx, y - 0.1, cz), (r[0], r[1] - 0.1, r[2]), 0.13, 0.22, L)
-        roll((cx, y, cz), r, 0.16, 'thatch')
+        roll((cx, y, cz), r, 0.16, 'palm_thatch')
     if math.dist(ra, rb) > 0.02:
         v.beam((ra[0], ra[1] - 0.14, ra[2]), (rb[0], rb[1] - 0.14, rb[2]), 0.15, 0.26, L)
     if ridge:
         dx, dz = (0.35, 0) if W >= Dp else (0, 0.35)
-        roll((ra[0] - dx, ra[1], ra[2] - dz), (rb[0] + dx, rb[1], rb[2] + dz), 0.24, 'thatch')
+        roll((ra[0] - dx, ra[1], ra[2] - dz), (rb[0] + dx, rb[1], rb[2] + dz), 0.24, 'palm_thatch')
         for i in range(max(2, round(math.dist(ra, rb) / 0.8)) + 1):          # crossed sticks that pin the ridge
             f = i / max(2, round(math.dist(ra, rb) / 0.8))
             c = [ra[j] + (rb[j] - ra[j]) * f for j in range(3)]
