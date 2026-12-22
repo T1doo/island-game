@@ -62,7 +62,7 @@ export class Sights implements Toy {
     for (const w of this.wrecks) {
       if (Math.hypot(w.x - p.x, w.z - p.z) > 2.4) continue;
       return {
-        text: '翻找沉船的船舱', at: { x: w.x, y: p.y + 0.6, z: w.z },
+        text: '翻找沉船的船舱', at: { x: w.x, y: p.y + 0.3, z: w.z },
         act: () => {
           const page = this.ctx.store.get('wreck.page');
           player.gesture('take', 1.0);

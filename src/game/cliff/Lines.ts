@@ -53,7 +53,7 @@ export class Lines implements Toy {
     if (p.z > -300) return null;
     for (const b of this.bells) {
       const l = b.line;
-      if (this.near(p, l.bell, 1.15)) return { text: '敲响登顶铃', at: { x: l.bell.x, y: l.bell.y + 1.45, z: l.bell.z }, knob: true, act: () => this.ring(b) };
+      if (this.near(p, l.bell, 1.15)) return { text: '敲响登顶铃', at: this.cord(l.bell, p), knob: true, act: () => this.ring(b) };
       if (this.near(p, l.stand, REACH)) return { text: `系好安全绳，沿${l.name}速降`, act: () => this.lower(l) };
       if (this.near(p, l.foot, REACH) && this.roped?.line !== l) {
         const best = this.best(l);
@@ -61,6 +61,12 @@ export class Lines implements Toy {
       }
     }
     return null;
+  }
+
+  /** The near side of the bell's rim, as far off its middle as the bell swings. */
+  private cord(bell: THREE.Vector3, p: THREE.Vector3): { x: number; y: number; z: number } {
+    const dx = p.x - bell.x, dz = p.z - bell.z, d = Math.hypot(dx, dz) || 1, r = Math.min(d, 0.3) / d;
+    return { x: bell.x + dx * r, y: bell.y + 1.42, z: bell.z + dz * r };
   }
 
   private start(line: ClimbLine): void {

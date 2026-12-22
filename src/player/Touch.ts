@@ -87,7 +87,7 @@ export class Touch {
       dir.subVectors(to, from);
       const far = Math.min(dir.length(), FAR);
       dir.normalize();
-      const free = this.feel(from, dir, far + 0.02);
+      const free = on && o.knob ? far : this.feel(from, dir, far + 0.02);
       to.copy(from).addScaledVector(dir, Math.min(free, far));
       return free < far;
     };
@@ -96,7 +96,7 @@ export class Touch {
     if (on && p.state === 'ground') {      // further away than an arm: a step up to it
       const whole = dir.copy(typeof on === 'function' ? (on(to), to) : to.set(on.x, on.y, on.z)).sub(from).length(), flat = Math.hypot(dir.x, dir.z);
       dir.divideScalar(whole);
-      const way = Math.min(this.feel(from, dir, whole + 0.02), whole) * flat / whole - NEAR, x = dir.x * whole / flat, z = dir.z * whole / flat;
+      const way = Math.min(o.knob ? whole : this.feel(from, dir, whole + 0.02), whole) * flat / whole - NEAR, x = dir.x * whole / flat, z = dir.z * whole / flat;
       if (way > 0.06 && way < 1.4 && this.level(p.pos.x + x * way, p.pos.z + z * way)) { this.step = { x, z, left: way / STEP + 0.05 }; moves = true; }
       aim();
     }

@@ -144,9 +144,9 @@ export class Lighthouse implements Toy {
     if (r > 4.2) return null;
     const up = p.y - c.y;
     if (Math.abs(up - LIGHTHOUSE.gallery) < 0.6) {
-      const [hx, hz] = this.spot(LIGHTHOUSE.horn, 2.95);
+      const [hx, hz] = this.spot(LIGHTHOUSE.horn, 2.95), horn = this.spot(LIGHTHOUSE.horn, 3.4);
       if (r > 2.1 && Math.hypot(p.x - hx, p.z - hz) < 1 && this.blowing <= 0) return {
-        text: '拉响雾号', knob: true, act: () => {
+        text: '拉响雾号', knob: true, at: { x: horn[0], y: c.y + LIGHTHOUSE.gallery + 1.12, z: horn[1] }, act: () => {
           player.startPose('interact', { yaw: this.at.yaw + LIGHTHOUSE.horn * DEG, duration: 1.4 });
           this.blowing = 4.6;
           const [mx, mz] = this.spot(LIGHTHOUSE.horn, 3.9);
