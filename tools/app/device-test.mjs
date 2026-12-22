@@ -5,7 +5,7 @@
 //
 // Usage: npm run android && (cd android && ./gradlew assembleDebug) && node tools/app/device-test.mjs
 // Needs Node 24 (built-in WebSocket) and adb on the PATH or in $ANDROID_HOME/platform-tools.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -51,7 +51,7 @@ const page = readFileSync(join(dist, 'index.html'), 'utf8');
 const NEWER = own.build + 1000, BROKEN = own.build + 2000;
 const sites = {
   newer: makeSite('newer', NEWER, page.replace('<head>', '<head>\n    <meta name="device-test" content="newer" />')),
-  // a build whose page never runs the game, so it never reports that it started
+  // a build whose page never runs the game, so it never reports that it loaded
   broken: makeSite('broken', BROKEN, '<!doctype html><html><head><meta name="device-test" content="broken" /></head><body>broken build</body></html>'),
 };
 let serving = sites.newer;
@@ -103,6 +103,28 @@ function send(method, params, timeout) {
 }
 const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
+// While the game loads: its status line, the app's memory, and this machine's memory (an emulator keeps the pictures
+// and shapes meant for the graphics chip in its own process here, so it can run out while the "phone" has plenty).
+const run = (bin, args) => new Promise((res) => execFile(bin, args, { timeout: 15000, maxBuffer: 16 << 20 }, (err, out) => res(err ? '' : out.toString().trim())));
+function watchLoading() {
+  let busy = false, last = '';
+  const look = async () => {
+    if (busy) return;
+    busy = true;
+    const label = await js(`document.getElementById('load-label')?.textContent`, 4000).catch(() => 'page busy');
+    const [mem, emulator, app] = await Promise.all([
+      run('free', ['-m']), run('ps', ['-C', 'qemu-system-x86_64-headless,qemu-system-x86_64,qemu-system-x86', '-o', 'rss=']),
+      run(adbBin, ['shell', `dumpsys meminfo ${APP} | grep "TOTAL PSS"; for p in $(pgrep -f webview.*sandboxed); do grep VmRSS /proc/$p/status; done; grep MemAvailable /proc/meminfo`]),
+    ]);
+    const line = `${label} | this machine free: ${mem.split('\n')[1]?.split(/\s+/)[6] ?? '?'} MB, emulator: ${emulator ? Math.round(emulator.split('\n').reduce((a, v) => a + +v, 0) / 1024) + ' MB' : 'not running'} | app: ${app.replace(/\s+/g, ' ') || 'no answer'}`;
+    if (line !== last) log('  loading:', line);
+    last = line;
+    busy = false;
+  };
+  const timer = setInterval(look, 10000);
+  look();
+  return () => clearInterval(timer);
+}
 async function until(expression, seconds, what) {
   // by the clock: while the page is busy every question takes its full five seconds
   for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -111,7 +133,11 @@ async function until(expression, seconds, what) {
   }
   throw new Error('waited too long for ' + what);
 }
-const marker = () => js(`document.querySelector('meta[name=device-test]')?.content ?? ''`);
+// (asked only once the page is there: right after a start it may still be blank, which would look like no marker)
+const marker = async () => {
+  await until(`document.readyState !== 'loading' && !!document.body?.textContent.trim()`, 90, 'the page to open');
+  return js(`document.querySelector('meta[name=device-test]')?.content ?? ''`);
+};
 const start = () => { sh(`am start -n ${APP}/.MainActivity`); };
 const restart = async () => { ws?.close(); sh(`am force-stop ${APP}`); await sleep(1500); start(); await sleep(2500); await connect(); };
 
@@ -123,6 +149,7 @@ try {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   log('WebView on the device:', sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
   sh('settings put secure immersive_mode_confirmations confirmed');   // no "viewing full screen" card over the pictures
+  sh('settings put global hide_error_dialogs 1');                     // nor "Quickstep isn't responding", which takes the Back key
   sh('logcat -c');
   start();
   await connect();
@@ -139,7 +166,8 @@ try {
   check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load');
+  const watched = watchLoading();
+  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load').finally(watched);
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
@@ -156,6 +184,30 @@ try {
   await until(`__game.renderEnabled === false`, 240, 'drawing to be switched off');
   check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
+
+  // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
+  const photo = (method, name, data) => js(`(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d'); g.fillStyle = '#e8804a'; g.fillRect(0, 0, 320, 180);
+    const data = ${data ? JSON.stringify(data) : "c.toDataURL('image/jpeg', 0.9).split(',')[1]"};
+    try { return JSON.stringify(await Capacitor.nativePromise('Photos', '${method}', { name: ${JSON.stringify(name)}, data })); } catch (e) { return 'refused: ' + e.message; }
+  })()`);
+  check('the page can tell that this app saves photos', await js(`Capacitor.PluginHeaders.some((p) => p.name === 'Photos')`));
+  const gallery = () => sh('content query --uri content://media/external/images/media --projection _display_name:relative_path:is_pending:_size');
+  const savedPhoto = await photo('save', '海岛-20261222-153012.jpg');
+  const rows = gallery();
+  check('photo saved to the gallery', savedPhoto === '{"saved":true}' && /_display_name=海岛-20261222-153012\.jpg, relative_path=Pictures\/海岛\/, is_pending=0, _size=[1-9]/.test(rows), savedPhoto + ' | ' + rows);
+  const refused = await photo('save', 'x.jpg', 'bm90IGEgcGljdHVyZQ==');
+  check('something that is not a picture is refused, nothing is left behind', refused === 'refused: 照片数据不完整' && gallery() === rows, refused);
+  const shared = await photo('share', '海岛-分享.jpg');
+  await sleep(4000);
+  const front = sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"');
+  check('share sheet opens', shared === '{"opened":true}' && /chooser|resolver/i.test(front), shared + ' | ' + front);
+  screen('2d-share');
+  sh('input keyevent 4');
+  const top = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" || true');
+  for (let i = 0; i < 30 && !top().includes(APP); i++) await sleep(1000);      // a slow emulator takes its time
+  check('back in the game after the share sheet', top().includes(APP), top());
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
   requests.length = 0;
@@ -188,7 +240,7 @@ try {
   await shot('4-broken');
   let runs = 0;
   for (; runs < 5 && await marker() === 'broken'; runs++) await restart();
-  check('went back after the broken build failed to start twice', await marker() === '' && runs === 2, `restarts: ${runs}`);
+  check('went back after the broken build failed to load three times', await marker() === '' && runs === 3, `restarts: ${runs}`);
   await until(`!!document.querySelector('.app-version')`, 120, 'the version line after going back');
   const back = await native('info');
   check('back on the installer copy', back.build === own.build && back.downloaded === false, JSON.stringify(back));
@@ -202,6 +254,8 @@ try {
   try { log('last status line:', await js(`document.getElementById('load-label')?.textContent + ' | visible: ' + document.visibilityState`, 20000)); } catch (e) { log('the page does not answer:', e.message); }
   try { log(sh(`dumpsys meminfo ${APP} | grep -E "TOTAL PSS|TOTAL:|Native Heap|GL mtrack|Unknown" | head -8`)); log(sh('free -m | head -2')); } catch { /* no device */ }
 } finally {
+  // a crash or a kill for lack of memory shows here, not in the page
+  try { log('processes that died:\n' + sh(`logcat -d | grep -iE "has died|exited due to signal|Fatal signal|lowmemorykiller|OutOfMemory|onRenderProcessGone" | grep -iE "island|webview|sandboxed|OutOfMemory" | tail -12 || true`)); } catch { /* no device */ }
   try { writeFileSync(join(shots, 'device-logcat.txt'), sh('logcat -d -s Capacitor:* LiveUpdate:* chromium:* AndroidRuntime:* Capacitor/Console:*')); } catch { /* no device */ }
   ws?.close();
   server.close();
