@@ -271,7 +271,7 @@ const TRACKS: Record<string, Track> = {
 const STATE: Record<string, Mood> = {
   run: { jaw: 0.12 }, dance: { smile: 0.85, brow: 0.3 }, cheer: { smile: 1, jaw: 0.3, brow: 0.6 }, wave: { smile: 0.8, brow: 0.4 }, talk: { talk: 1 }, yes: { smile: 0.5 }, no: { brow: 0.4 },
   lie: { blink: 1, smile: 0.35 }, lounge: { blink: 1, smile: 0.35 }, sit: { smile: 0.25 }, glide: { smile: 0.4 }, glideOpen: { brow: 0.7, jaw: 0.2 }, glideDive: { brow: -0.2, smile: 0.5, jaw: 0.1 }, bar: { smile: 0.9, jaw: 0.4, brow: 0.5 },
-  fishFight: { brow: -0.5, smile: 0.2, jaw: 0.08 }, wall: { brow: -0.25 }, climb: { brow: -0.2 }, surf: { smile: 0.4 }, surfAir: { smile: 0.8, jaw: 0.3 }, swim: { pucker: 0.25 }, fly: { smile: 0.4 }, zip: { brow: 0.6, jaw: 0.25 },
+  fishFight: { brow: -0.5, smile: 0.2, jaw: 0.08 }, wall: { brow: -0.25 }, climb: { brow: -0.2 }, surf: { smile: 0.4 }, surfAir: { smile: 0.8, jaw: 0.3 }, swim: { pucker: 0.25 }, crawl: { jaw: 0.08 }, flutter: { pucker: 0.3 }, fly: { smile: 0.4 }, zip: { brow: 0.6, jaw: 0.25 },
 };
 const KEYS = ['smile', 'talk', 'blink', 'jaw', 'pucker', 'brow', 'chew'] as const;
 

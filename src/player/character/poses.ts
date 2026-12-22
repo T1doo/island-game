@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACT_CUES } from './acts';
+import { standing } from './moves';
 import { surfClips } from './surfPoses';
 
 /**
@@ -320,18 +321,6 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const out: THREE.AnimationClip[] = [];
   const loop = (name: string, period: number, a: BodyPose, b: BodyPose) => out.push(rig.clip(name, [{ t: 0, pose: a }, { t: period / 2, pose: b }, { t: period, pose: a }]));
 
-  // ---- standing at ease: weight on one leg, slow breathing, a glance around now and then
-  const arm = (s: number, out = 0.15, fwd = 0.16): Limb => ({ upper: [out * s, -1, -0.03], lower: [0.06 * s, -1, fwd], end: [0.02 * s, -1, fwd + 0.12], grip: 0.32 });
-  const idleA: BodyPose = {
-    hips: { roll: 0.02, yaw: 0.03 }, spine: [0.015, -0.02, -0.02], head: [0.02, -0.02, 0.0],
-    armL: arm(1), armR: arm(-1, 0.17, 0.2),
-    legL: { upper: [0.085, -1, 0.0], lower: [0.035, -1, -0.03], end: [0.2, -0.02, 1] }, legR: { upper: [-0.07, -1, 0.045], lower: [-0.03, -1, -0.075], end: [-0.26, -0.02, 1] },
-  };
-  const idleB: BodyPose = { ...idleA, spine: [-0.012, -0.02, -0.02], head: [0.035, -0.02, 0.0], armL: arm(1, 0.165, 0.15), armR: arm(-1, 0.185, 0.19) };
-  const idleC: BodyPose = { ...idleA, spine: [0.012, 0.03, -0.015], head: [0.0, 0.2, 0.01] };
-  const idleD: BodyPose = { ...idleB, spine: [-0.012, 0.0, -0.02], head: [0.03, 0.06, 0.0] };
-  out.push(rig.clip('idle', [idleA, idleB, idleA, idleB, idleC, idleD, idleA, idleB, idleA].map((pose, i) => ({ t: i * 1.9, pose }))));
-
   // ---- climbing: every hand and foot stays on its hold while the body rises past it, then reaches for the next one.
   // One limb moves at a time (right hand, left foot, left hand, right foot), so wherever the climber stops is a real climbing pose.
   // The surface is `wall` metres in front of the feet origin (the game holds the character 0.2 m off rock and trunks).
@@ -522,7 +511,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     ...rig.stance({ y: 0.2, z: -0.16, pitch: 0.1 }, { z: 0.12 }, { z: 0.12 }), spine: [0.35, 0, 0], head: [-0.1, 0, 0],
     armL: { upper: [0.4, -0.8, -0.3], lower: [0.1, -0.95, -0.2], end: [0.4, -0.5, -0.75], grip: 0 }, armR: { upper: [-0.4, -0.8, -0.3], lower: [-0.1, -0.95, -0.2], end: [-0.4, -0.5, -0.75], grip: 0 },
   };
-  const stand: BodyPose = { ...idleA };
+  const stand = standing(rig, -1, 0);
   const sitUpright: BodyPose = { ...sitA, hips: { y: 0.105, pitch: -0.12 }, spine: [0.42, 0, 0], armL: { upper: [0.3, -0.75, 0.55], lower: [0.1, -0.3, 0.95], grip: 0.2 }, armR: { upper: [-0.3, -0.75, 0.55], lower: [-0.1, -0.3, 0.95], grip: 0.2 } };
   const propped: BodyPose = {
     ...lieA, hips: { y: 0.1, pitch: -0.95 }, spine: [0.25, 0, 0], head: [0.3, 0, 0],

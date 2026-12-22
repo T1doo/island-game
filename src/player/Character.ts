@@ -122,6 +122,8 @@ export class Character {
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
+    this.animator.restless = !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
+    this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
