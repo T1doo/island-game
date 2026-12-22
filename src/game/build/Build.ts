@@ -566,7 +566,7 @@ export class Build {
     for (const p of this.plan.pieces) {
       if (p.k !== 'door' || Math.abs(p.y - y) > 0.9) continue;
       const d = Math.hypot(mid(p.i) + DIR[p.s][0] * U / 2 - x, mid(p.j) + DIR[p.s][1] * U / 2 - z);
-      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
+      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', at: this.view.handle(p, player.pos), knob: true, act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
     }
     for (const t of this.plan.items) {
       const def = ITEMS[t.k];
@@ -585,11 +585,11 @@ export class Build {
       case 'chair': return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
       case 'armchair': return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
       case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.bed = t; } };
-      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
+      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', at: { x: t.x, y: t.y + 1.15, z: t.z }, act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
       case 'dresser': return { text: '照镜子换装', act: () => this.ctx.onMirror() };
       case 'kitchen': return { text: '倒一杯果汁', act: () => this.ctx.onDrink() };
-      case 'shelf': return { text: '翻翻书', act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
-      case 'plant': return { text: '浇浇水', act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
+      case 'shelf': return { text: '翻翻书', at: { x: t.x, y: t.y + 1.3, z: t.z }, act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
+      case 'plant': return { text: '浇浇水', at: { x: t.x, y: t.y + 0.55, z: t.z }, act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
       default: return this.curios.use(t, player);
     }
   }

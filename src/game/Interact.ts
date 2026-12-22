@@ -2,13 +2,27 @@ import type { Input } from '../core/Input';
 import type { Emotes } from './Emotes';
 import type { Player } from '../player/Player';
 import { callIt, type Fish, type Pantry } from './Pantry';
+import type { Hold } from '../player/Touch';
 import type { Snacks } from './Snacks';
 import type { World } from '../world/World';
 import type { Tree, Trees } from './Trees';
 
 export interface Prompt { key: string; text: string }
 /** Something the world offers the player right here: the E prompt, what it does, and optionally a line of guidance. */
-export interface Offer { text: string; act: () => void; hint?: string }
+export interface Offer {
+  text: string; act: () => void; hint?: string;
+  /**
+   * What the hand goes to when it is done (a handle, a switch, a lid; a function when it moves). Left out: whatever stands within
+   * reach ahead, unless the action moves the player's hands itself. null: nothing is touched (talking).
+   */
+  at?: Hold | null;
+  /** the hand closes round it: a handle, a rope, a cup */
+  knob?: boolean;
+}
+/** How an overlay offers something: `at` as in `Offer` (left out: nothing is touched). */
+export type OfferNow = (text: string, fn: () => void, at?: Hold) => void;
+/** Clips that reach for something without knowing where it is. */
+const REACHING = new Set(['interact', 'push', 'take', 'wave', 'pick']);
 export type OfferProvider = (player: Player, time: number) => Offer | null;
 
 /** Kept as a second name for OfferProvider. */
@@ -28,7 +42,7 @@ export class Interact {
    * For tools that work in any state (hanging on a piton, flying, gliding): each is called every frame and may `offer` an E action
    * ahead of the built-in ones, or replace the hint line. Things that only matter on foot belong in `providers`.
    */
-  readonly overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[] = [];
+  readonly overlays: ((offer: OfferNow, hint: (text: string) => void) => void)[] = [];
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
   /** Called with a short message that is not a pick-up (finished a snack…). */
@@ -48,8 +62,8 @@ export class Interact {
 
   update(input: Input | null, time: number, hour: number): void {
     const p = this.player, pos = p.pos;
-    let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null;
-    const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
+    let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null, chosen: Offer | null = null;
+    const offer: OfferNow = (text, fn, at) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; if (at) chosen = { text, act: fn, at }; } };
     this.trees.update(time);
     let override = '';
     for (const overlay of this.overlays) overlay(offer, (text) => { override = text; });
@@ -84,19 +98,20 @@ export class Interact {
         for (const provide of deep ? this.deep : this.providers) {
           const o = provide(p, time);
           if (!o) continue;
+          if (!prompt) chosen = o;
           offer(o.text, o.act);
           if (o.hint && !hint) hint = o.hint;
         }
         const tree = deep ? null : this.trees.nearest(pos.x, pos.z, 0.75, (t) => t !== 'banana');
         if (tree && tree.top > 1.5) offer(tree.type.startsWith('palm') ? '爬椰子树' : '爬树', () => p.startClimb(tree));
         const banana = deep ? null : this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');
-        if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time));
+        if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time), banana.bunch ?? undefined);
         else if (banana && !hint) hint = '这株的香蕉摘完了，过一会儿还会再长';
       }
     }
 
     if (input && !p.frozen && !p.busy) {
-      if (act && input.hit('KeyE')) (act as () => void)();
+      if (act && input.hit('KeyE')) this.carryOut(act, chosen);
       else if (p.state === 'ground' && !p.sliding) {
         if (input.hit('KeyZ')) this.emotes?.key('KeyZ');
         else if (input.hit('KeyX')) this.emotes?.key('KeyX');
@@ -109,6 +124,15 @@ export class Interact {
     }
     if (this.snacks?.busy) hint = '';
     this.prompt = prompt; this.hint = override || hint;
+  }
+
+  /** Does it, with a hand on the thing it is done to. */
+  private carryOut(act: () => void, o: Offer | null): void {
+    const p = this.player, was = p.state;
+    act();
+    if (!o || o.at === null || p.touch.busy || (was !== 'ground' && was !== 'swim')) return;
+    const clip = p.state === 'pose' ? p.posing ?? '' : p.busy ? p.gestured : '';
+    if (p.state !== 'pose' ? clip === '' || REACHING.has(clip) || o.at : p.state === 'pose' && REACHING.has(clip)) p.touch.press(o.at ?? null, { knob: o.knob, seconds: clip ? 0.8 : 0.7 });
   }
 
   /** Sitting, lying, dancing and the rest (the action wheel does the same ones). */
@@ -124,7 +148,7 @@ export class Interact {
     if (!this.trees.pick(t, time)) return;
     const n = what === 'banana' ? 3 : 1;      // a hand of bananas is three to eat
     this.bag[what] += n;
-    this.player.gesture(what === 'coconut' ? 'pick' : 'wave', what === 'coconut' ? 0.8 : 0.7);
+    this.player.gesture(what === 'coconut' ? 'pick' : 'interact', what === 'coconut' ? 0.8 : 0.7);
     this.onNotice(what === 'coconut' ? '椰子 +1 · 按 1 敲开喝' : `香蕉 +${n} · 按 2 吃掉`);
   }
 

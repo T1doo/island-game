@@ -41,22 +41,22 @@ export class Curios {
   constructor(private ctx: BuildCtx, private view: HouseView, private changed: () => void) {}
 
   use(t: Item, player: Player): Offer | null {
-    const { audio, notify, synth } = this.ctx, line = (a: string[]) => a[this.said++ % a.length];
+    const { audio, notify, synth } = this.ctx, line = (a: string[]) => a[this.said++ % a.length], up = (h: number) => ({ x: t.x, y: t.y + h, z: t.z });
     switch (t.k) {
       case 'rocker': return { text: '坐上摇椅', act: () => this.sit(t, player) };
-      case 'shipLamp': return { text: t.on === false ? '点亮船灯' : '熄掉船灯', act: () => { player.gesture('interact', 0.7); t.on = t.on === false; this.changed(); audio.play('switch', { volume: 0.5, rate: 0.8 }); } };
-      case 'globe': return { text: '转一转地球仪', act: () => {
+      case 'shipLamp': return { text: t.on === false ? '点亮船灯' : '熄掉船灯', at: up(1), act: () => { player.gesture('interact', 0.7); t.on = t.on === false; this.changed(); audio.play('switch', { volume: 0.5, rate: 0.8 }); } };
+      case 'globe': return { text: '转一转地球仪', at: up(0.8), act: () => {
         player.gesture('interact', 0.7);
         const s = this.spins.get(t) ?? { at: 0, v: 0 };
         s.v = Math.min(14, s.v + 7); this.spins.set(t, s);
         synth.creak(t.x, t.y + 0.8, t.z, 1.6, 0.35);
       } };
-      case 'teaTable': return { text: '泡一壶茶', act: () => { player.gesture('pick', 0.9); audio.play('pour', { volume: 0.6 }); synth.ding(t.x, t.y + 0.5, t.z, 1.5, 0.12); notify(line(TEA)); } };
-      case 'vase': return { text: '看看花瓶', act: () => { player.gesture('interact', 0.7); notify(line(VASE)); } };
-      case 'shipModel': return { text: '看看帆船模型', act: () => { player.gesture('interact', 0.7); notify(line(SHIP)); } };
+      case 'teaTable': return { text: '泡一壶茶', at: up(0.5), act: () => { player.gesture('pick', 0.9); audio.play('pour', { volume: 0.6 }); synth.ding(t.x, t.y + 0.5, t.z, 1.5, 0.12); notify(line(TEA)); } };
+      case 'vase': return { text: '看看花瓶', at: up(0.6), act: () => { player.gesture('interact', 0.7); notify(line(VASE)); } };
+      case 'shipModel': return { text: '看看帆船模型', at: up(0.72), act: () => { player.gesture('interact', 0.7); notify(line(SHIP)); } };
       case 'gramophone': {
         const r = this.record?.t === t ? this.record : null, last = r?.n === RECORDS.length - 1;
-        return { text: !r ? '放一张唱片' : last ? '把唱针抬起来' : '换一张唱片', act: () => {
+        return { text: !r ? '放一张唱片' : last ? '把唱针抬起来' : '换一张唱片', at: up(0.85), act: () => {
           player.gesture('interact', 0.8);
           audio.playAt('switch', t.x, t.y + 0.8, t.z, 0.5, 3, 25);
           if (last) { this.record = null; return; }

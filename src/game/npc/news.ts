@@ -9,6 +9,8 @@ export const NEWS: News[] = [
   { who: 'agui', after: 'roast.perfect', line: '[笑]听说你自己烤出了一条两面金黄的？|[点]行啊，往后咱们算半个同行。' },
   { who: 'dapeng', after: 'fish.freed', line: '[点]我看见你把鱼放回去了。|小的放，大的留，海就不会空。你懂行。' },
   { who: 'chenbo', after: 'trade.visits', line: '[想]滩头那条红帆船，你去瞧过了？|[笑]那个老罗，我年轻时在南边的港口就见过他。胡子比现在黑。' },
+  { who: 'yuer', after: 'hat.walks', line: '[笑]你也看见了对不对？草帽自己会走路！|[摇]大人们还说是风吹的，我就知道不是！' },
+  { who: 'daliu', after: 'hat.walks', line: '[想]那天我在塔上，看见你跟着一顶草帽走了老远。|[笑]放心，我谁也没告诉。' },
   { who: 'tang', after: 'tune.back', line: '[心]阿音昨晚弹了一首新的，说是从钢琴那边听来的。|[想]……是你吧？' },
   { who: 'ayin', after: 'tune.back', line: '[笑]你那段曲子，我夜里哼了好久。|[点]第二段，等你来写。' },
   { who: 'miduo', after: 'portrait.hung', line: '[笑]有你的那一张，苏茉要走了。|[点]挂在她的咖啡馆里，光很好。' },

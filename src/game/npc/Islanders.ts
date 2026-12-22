@@ -160,8 +160,8 @@ export class Islanders {
     }
     if (!best) return null;
     const n = best;
-    if (n.asleep) return { text: `${n.persona.name}睡着了`, act: () => this.say(n, 'Zzz……', 3) };
-    return { text: `和${n.persona.name}聊聊`, act: () => this.onTalk(n) };
+    if (n.asleep) return { text: `${n.persona.name}睡着了`, at: null, act: () => this.say(n, 'Zzz……', 3) };
+    return { text: `和${n.persona.name}聊聊`, at: null, act: () => this.onTalk(n) };
   }
 
   say(n: Npc, text: string, seconds = 1.6 + text.length * 0.16): void { this.says.set(n, { text, left: seconds }); }

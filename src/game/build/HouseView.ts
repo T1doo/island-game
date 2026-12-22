@@ -1,3 +1,4 @@
+import type { Hold } from '../../player/Touch';
 import * as THREE from 'three';
 import { buildHull, hullAt, type Hull } from '../../world/Hull';
 import { Leaf, turnLeaf } from '../../world/Leaf';
@@ -158,6 +159,9 @@ export class HouseView {
     const x = mid(p.i) + DIR[p.s][0] * U / 2 + hx * c + hz * s, z = mid(p.j) + DIR[p.s][1] * U / 2 - hx * s + hz * c;
     return { x, y: p.y, z, yaw: yaw + SWING * at };
   }
+
+  /** The handle of a door, wherever it swings. */
+  handle(p: Piece, from: THREE.Vector3): Hold | undefined { return this.leaves.get(p)?.leaf.handle(from, p.y + 1.0); }
 
   toggleDoor(p: Piece): void {
     p.open = !p.open;

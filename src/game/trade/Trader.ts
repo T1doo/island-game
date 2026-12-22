@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { AudioSystem } from '../../audio';
+import { takeLampLight } from '../../render/lamps';
 import { registerParts, type PropPart } from '../../core/Assets';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { joinShadows } from '../../render/joinShadows';
 import { goodName, TradeUi } from '../../ui/TradeUi';
-import type { Block } from '../../world/World';
+import type { LampSpot } from '../../world/LampGlow';
+import type { Block, World } from '../../world/World';
 import type { TradeKind } from '../build/catalog';
 import type { Offer } from '../Interact';
 import type { Inventory } from '../items/Inventory';
@@ -27,6 +29,8 @@ export interface TraderHost extends JunkCtx {
   merchant: () => Npc | undefined;
   /** gets a loaded model ready to be shown without a stall */
   warm: (o: THREE.Object3D) => Promise<void>;
+  /** the paper lantern at the stall, lit while he is here */
+  lantern: (on: boolean) => void;
   release: () => void; capture: () => void;
   persist: boolean;
 }
@@ -34,6 +38,9 @@ export interface TraderHost extends JunkCtx {
 /** The stall on the sand, the man behind it, and the bell that calls the boat. Yaw 180 degrees: all of it faces the beach. */
 export const STALL = { x: 20, z: 221.4, yaw: Math.PI };
 export const SELLER = new THREE.Vector3(STALL.x, 0, STALL.z + 0.86);
+/** The paper lantern that hangs from the hat pole beside the table. */
+export const STALL_LAMP = 'stall';
+export const stallLamp = (world: World): LampSpot => ({ id: STALL_LAMP, x: STALL.x - 1.38, y: world.terrainAt(STALL.x - 1.38, STALL.z + 0.3) + 1.12, z: STALL.z + 0.3, r: 5.5, color: [1.25, 0.72, 0.34], halo: 0.7 });
 const BELL = { x: 24.6, z: 220.8, yaw: Math.PI };
 /** Seconds: first visit of a day's play, how long she stays at least, and until she comes again (about two days on the island). */
 const FIRST = 240, STAY = 200, AGAIN = 2400;
@@ -76,7 +83,10 @@ export class Trader {
     post.position.set(BELL.x, w.terrainAt(BELL.x, BELL.z), BELL.z); post.rotation.y = BELL.yaw;
     bell.position.set(0, 2.07, 0);
     post.add(bell, this.board());
-    for (const o of [boat.root, stall, post]) joinShadows(o);
+    for (const o of [boat.root, stall, post]) {
+      joinShadows(o);
+      o.traverse((m) => { const a = (m as THREE.Mesh).material; if (a) for (const x of Array.isArray(a) ? a : [a]) takeLampLight(x); });
+    }
     // everything is drawn once where nobody sees it: the boat first shows herself far out at sea
     await host.warm(stall); await host.warm(post); await host.warm(boat.root); await host.warm(boat.wakeMesh);
     host.group.add(boat.root, boat.wakeMesh, stall, post);
@@ -144,7 +154,7 @@ export class Trader {
   offer(player: Player): Offer | null {
     if (!this.boat || Math.hypot(player.pos.x - BELL.x, player.pos.z - BELL.z) > 1.7 || this.swingV > 3) return null;
     const away = this.boat.mode === 'away';
-    return { text: away ? '敲钟，叫货郎船来' : '敲一敲铜钟', act: () => {
+    return { text: away ? '敲钟，叫货郎船来' : '敲一敲铜钟', at: { x: BELL.x, y: this.host.world.terrainAt(BELL.x, BELL.z) + 1.36, z: BELL.z }, knob: true, act: () => {
       player.gesture('interact', 0.8);
       this.chimes = 3; this.chimeIn = 0.35;
       if (away) this.later.push({ at: this.clock + 2.4, fn: () => this.call() });
@@ -165,12 +175,14 @@ export class Trader {
   private open(): void {
     const n = this.host.merchant();
     for (const b of this.blocks) b.off = false;
+    this.host.lantern(true);
     if (n) n.away = false;
     if (!this.data.here) { this.data.here = true; this.host.store.add('trade.visits'); this.save(); }
   }
   private pack(): void {
     const n = this.host.merchant();
     for (const b of this.blocks) b.off = true;
+    this.host.lantern(false);
     if (n) n.away = true;
     this.data.here = false; this.data.wait = AGAIN; this.save();
   }

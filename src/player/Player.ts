@@ -1,10 +1,10 @@
-import { Touch } from './Touch';
+import { STEP, Touch } from './Touch';
 import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
 import { Character, CUES, type Anim } from './Character';
 import { ROLL } from './character/emotes';
-import { Grasp } from './character/grasp';
+import { Grasp, type Rungs } from './character/grasp';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -32,10 +32,14 @@ export interface Climbable {
   baseY: number;
   /** Highest point the player's feet can reach above baseY. */
   top: number;
+  /** how high the feet get in first person, where the eyes should stay under the leaves */
+  readonly below?: number;
   /** Writes the trunk centre at `h` metres above the base into `out` and returns the trunk radius there. */
   trunkAt(h: number, out: THREE.Vector3): number;
   /** A ladder: the climber stays on this side (angle in the XZ plane, 0 = +X) instead of moving round the trunk. */
   fixed?: number;
+  /** A ladder's rungs, so that hands and feet find them. */
+  rungs?: Rungs;
   /** Where the climber steps off at the top (a landing). Without it the top is a dead end, as on a tree. */
   exit?: { x: number; y: number; z: number };
   /** Climbing speed in metres per second (default: tree speed). */
@@ -60,6 +64,8 @@ export class Player {
   state: MoveState = 'ground';
   anim: Anim = 'idle';
   dive = 0;                // metres below the surface while swimming
+  /** Something small before one's feet worth watching: in first person the eyes stay on it until the player looks elsewhere. Whoever sets it clears it. */
+  gaze: THREE.Vector3 | null = null;
   /** The camera's pitch (positive = looking down), set by the game: under water the swimmer goes where the camera looks. */
   lookPitch = 0;
   /**
@@ -214,6 +220,8 @@ export class Player {
   readonly touch = new Touch(this);
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
+  get gestured(): Anim { return this.gestureAnim; }
+
   /** What the player last did for the others to see, and when (seconds of `performance.now`): residents and animals may answer it. */
   emote: { name: string; at: number } | null = null;
 
@@ -304,7 +312,9 @@ export class Player {
   grab(): void { this.grabbed = true; this.noGrab = 0; this.flatTime = 0; }
 
   /** True when the player's feet are as high as the tree allows. */
-  get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.tree.top - 0.12; }
+  get atTreeTop(): boolean { return this.state === 'tree' && !!this.tree && this.treeH > this.highest(this.tree) - 0.12; }
+  /** As far up as one climbs: through the climber's own eyes a little less, with the crown overhead and not around them. */
+  private highest(t: Climbable): number { return this.character.headless ? t.below ?? t.top : t.top; }
 
   /**
    * Move along the ground plane with the present velocity, keeping out of everything solid. Fast moves are cut into
@@ -416,6 +426,10 @@ export class Player {
     if (this.gestureTime > 0) { ix = 0; iz = 0; jump = false; letGo = false; this.move.set(0, 0, 0); }
     if (this.dash && (this.state !== 'ground' || (this.dash.t += dt) >= this.dash.length)) this.dash = null;
     if (this.dash) { this.move.set(Math.sin(this.dash.yaw), 0, Math.cos(this.dash.yaw)); jump = false; letGo = false; }
+    // a step up to what a hand is being put on
+    const step = this.touch.step;
+    if (step && (this.state !== 'ground' || this.dash || this.move.lengthSq() > 0.001 || (step.left -= dt) < 0)) this.touch.step = null;
+    else if (step) this.move.set(step.x, 0, step.z);
     let moving = this.move.lengthSq() > 0.001;
     if (this.state === 'ground' && letGo) {        // C on foot: at a run a roll, otherwise down low and up again
       if (sprint && this.speed > 5 && moving) this.startDash('roll', ROLL.length, Math.atan2(this.move.x, this.move.z), ROLL.speed);
@@ -540,7 +554,7 @@ export class Player {
       wantLean = this.ladderLean(t);
       if (lunging) iz = 1;
       if (t.fixed !== undefined) this.treeAng = t.fixed;      // (a ship's ladder turns with the ship)
-      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, t.top);
+      this.treeH = THREE.MathUtils.clamp(this.treeH + iz * (t.speed ?? TREE_CLIMB) * this.climbBoost * burst * dt, 0.1, Math.max(this.highest(t), this.treeH - dt * 1.5));
       let r = t.trunkAt(this.treeH + (t.fixed === undefined ? 0.75 : 0), this.tmp);
       if (ix === 0 || t.fixed !== undefined) this.treeDir = 0;
       else {
@@ -555,7 +569,7 @@ export class Player {
       p.set(cx + Math.cos(this.treeAng) * off, t.baseY + this.treeH, cz + Math.sin(this.treeAng) * off);
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
       this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
-      animSpeed = this.treeH > 0.11 && this.treeH < t.top - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
+      animSpeed = this.treeH > 0.11 && this.treeH < this.highest(t) - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
       this.speed = 0;
       if (letGo) {           // let go: drop straight down, still facing the trunk, starting clear of the bark
         p.x = cx + Math.cos(this.treeAng) * (r + RADIUS + 0.15); p.z = cz + Math.sin(this.treeAng) * (r + RADIUS + 0.15);
@@ -607,7 +621,7 @@ export class Player {
         const slope = Math.abs(rise) > REACH ? 0 : rise / 0.3;
         maxSpeed = CLIMB * this.climbBoost * this.holdBoost * Math.max(0.12, 1 / Math.hypot(1, slope)) * (lunging ? burst : sprint ? 1.35 : 1);
       } else {
-        maxSpeed = this.dash ? this.dash.speed(this.dash.t) : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
+        maxSpeed = this.dash ? this.dash.speed(this.dash.t) : this.touch.step ? STEP : sprint ? SPRINT : this.crouching ? SNEAK : WALK;
         this.wading = moving && water - p.y > (this.wading ? 0.24 : 0.3);
         maxSpeed *= 1 - 0.58 * THREE.MathUtils.smoothstep(water - p.y, 0.15, 0.95);
         if (onTerrain && moving) {     // slow down when heading uphill
@@ -788,7 +802,7 @@ export class Player {
         else if (this.state === 'air' && (this.airTime > 0.1 || this.vel.y > 3)) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.dash) this.anim = this.dash.anim;
-        else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
+        else if (this.gestureTime > 0 && this.state === 'ground' && !this.touch.step) this.anim = this.gestureAnim;
         else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : this.crouching ? 'crouch' : 'idle';
         animSpeed = this.state === 'swim' && this.dive > 0.5 ? Math.hypot(this.speed, this.swimRise) : this.speed;
         if (this.state === 'ground' && !this.sliding) {
@@ -820,10 +834,13 @@ export class Player {
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
     c.root.rotation.set(this.lean + this.tiltX + (this.state === 'pose' ? this.poseRock : 0), this.yaw, this.tiltZ);
+    const rungs = this.state === 'tree' && this.anim !== 'pick' ? this.tree?.rungs : undefined;
+    c.climbAt(rungs ? this.treeH / Grasp.stride(rungs) : null);
     c.update(dt, this.anim, animSpeed, this.vel.y, time);
-    // hands and feet on the bark or the rock itself (a ladder's rungs are where the clip expects them)
+    // hands and feet on the bark or the rock itself or round the rungs of a ladder
     const t = this.state === 'tree' && !this.over ? this.tree : null;
     if (t && t.fixed === undefined) this.grasp.trunk(c, (y, o) => t.trunkAt(y - t.baseY, o), this.treeAng, this.anim === 'climb', dt);
+    else if (rungs && this.tree) this.grasp.ladder(c, (h, o) => this.tree!.trunkAt(h, o), rungs, this.treeH, this.treeAng, c.hips, animSpeed !== 0, this.over ? 1 - THREE.MathUtils.smoothstep(this.over.t, 0.2, 0.55) : 1, dt);
     else if (this.state === 'wall') this.grasp.rock(c, w, this.out, this.anim === 'wall', dt);
     else this.grasp.off();
   }
