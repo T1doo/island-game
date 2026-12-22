@@ -197,6 +197,11 @@ export class Avatar {
     return m;
   }
 
+  /** The meshes of one part (a hat, a pair of glasses), whether it is worn or not. */
+  meshesOf(name: string): THREE.SkinnedMesh[] { return this.partMeshes(name); }
+  /** The skin, for its skeleton. */
+  get skinMesh(): THREE.SkinnedMesh { return this.body; }
+
   private partMeshes(name: string): THREE.SkinnedMesh[] { const p = this.parts.get(name); return !p ? [] : (p as THREE.SkinnedMesh).isSkinnedMesh ? [p as THREE.SkinnedMesh] : (p.children as THREE.SkinnedMesh[]); }
   private show(name: string, on: boolean): void { const p = this.parts.get(name); if (p) p.visible = on; }
 

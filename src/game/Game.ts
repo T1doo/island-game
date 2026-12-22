@@ -16,6 +16,7 @@ import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
+import { drawInSteps } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -45,6 +46,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
+import { applyBay, Bay } from '../world/Bay';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -168,7 +170,7 @@ export class Game {
   private viewShift = 0;
   private aimShift = 0;
   /** where the camera is being swung round to (a game that needs aiming has begun), until it is there or the player looks around */
-  private faceTo: number | null = null;
+  private faceTo: number | null = null; private facePitch: number | null = null;
   private focus = new THREE.Vector3();
   private adaptive = true;
   private baseTimeScale = 1;
@@ -197,7 +199,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -210,6 +212,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -234,6 +237,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
+    const bay = new Bay(this.world, this.beaches, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -242,7 +246,7 @@ export class Game {
     this.vegetation = new Vegetation(this.world, assets);
     registerVegetationSolids(this.world, assets, VEG_TYPES, this.vegetation.instances, this.vegetation.tilts);
     this.grass = new Grass();
-    this.water = new Waterworks(this.world, assets);
+    this.water = new Waterworks(this.world, assets, this.cave.field);
     this.props = new Props(this.world, assets);
     const scenery = new Scenery(this.world, assets);          // buildings and scanned set pieces
     this.scene.add(scenery.group);
@@ -259,6 +263,7 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
+    bay.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
@@ -487,7 +492,7 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
@@ -504,15 +509,18 @@ export class Game {
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
-        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
+        hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
+      this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.interact.bag, happened: (what) => this.play.store.get(what), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
@@ -784,13 +792,13 @@ export class Game {
   }
 
   /**
-   * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
+   * Draw everything there is once, in small steps (render/prewarm.ts), so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
    * the first time something appears: a tool, an effect, a building on the far side of the island.
    * Lights keep their state, because the number of lights is part of every lit shader. For the same reason a light
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
-  prewarm(): void {
+  async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -816,23 +824,8 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     for (const t of this.grass.mesh.children) t.visible = true;
-    try {
-      this.post.render(0);
-      // Shadows share one depth shader per kind of object (plain, skinned, instanced…), compiled again for each face
-      // side it happens to meet. Which combinations exist would depend on the order things were drawn in, so every
-      // shadow caster is drawn once more with each side.
-      const casters = new Set<THREE.Material>();
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material;
-        if (o.castShadow && m) for (const x of Array.isArray(m) ? m : [m]) casters.add(x);
-      });
-      const was = new Map([...casters].map((m) => [m, m.shadowSide]));
-      undo.push(() => { for (const [m, side] of was) m.shadowSide = side; });
-      for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
-        for (const m of casters) m.shadowSide = side;
-        this.post.render(0);
-      }
-    } finally { for (const fn of undo) fn(); }
+    try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
+    finally { for (const fn of undo) fn(); }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
@@ -854,6 +847,35 @@ export class Game {
   warm(obj: THREE.Object3D): Promise<void> {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
+
+  /**
+   * The player alone, as they are at this moment, seen from a little way off: `turn` beside the way they face, `metres` high.
+   * Drawn by the scene's own lights and programs (a layer of its own leaves everything else out), so nothing is compiled for it.
+   */
+  readonly likeness = async (turn: number, w: number, h: number, metres: number): Promise<Uint8Array> => {
+    const r = this.renderer, p = this.player, body = p.character, L = 29, far = 9, yaw = p.yaw + turn, on: THREE.Object3D[] = [];
+    this.shot ??= new THREE.WebGLRenderTarget(w, h);
+    const target = this.shot, cam = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(metres / 2 / far)), w / h, 1, 20);
+    cam.position.set(p.pos.x + Math.sin(yaw) * far, p.pos.y + metres * 0.46 + 0.7, p.pos.z + Math.cos(yaw) * far);
+    cam.lookAt(p.pos.x, p.pos.y + metres * 0.46, p.pos.z);
+    cam.updateMatrixWorld(); cam.layers.set(L);
+    this.scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(L); on.push(o); } });
+    body.root.traverse((o) => { if (o.layers.isEnabled(0)) { o.layers.enable(L); on.push(o); } });
+    const headless = body.headless, shown = body.root.visible, shadows = r.shadowMap.autoUpdate, clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), back = this.scene.background;
+    body.headless = false; body.root.visible = true; r.shadowMap.autoUpdate = false; this.scene.background = null;
+    try {
+      r.setRenderTarget(target); r.setClearColor(0, 0); r.clear();
+      r.render(this.scene, cam);
+    } finally {
+      r.setRenderTarget(null); r.setClearColor(clear, alpha);
+      body.headless = headless; body.root.visible = shown; r.shadowMap.autoUpdate = shadows; this.scene.background = back;
+      for (const o of on) o.layers.disable(L);
+    }
+    const px = new Uint8Array(w * h * 4);
+    await r.readRenderTargetPixelsAsync(target, 0, 0, w, h, px);
+    return px;
+  };
+  private shot: THREE.WebGLRenderTarget | null = null;
 
   /** What the player's body notices: water, fire, height, a view (see Moods). */
   private feel(dt: number, free: boolean): void {
@@ -923,6 +945,7 @@ export class Game {
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
@@ -941,14 +964,16 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
-    this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     if (this.faceTo !== null) {
       const turn = Math.atan2(Math.sin(this.faceTo - this.rig.yaw), Math.cos(this.faceTo - this.rig.yaw));
       this.rig.yaw += turn * (1 - Math.exp(-dt * 5));
-      if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
+      const tip = this.facePitch === null ? 0 : this.facePitch - this.rig.pitch;
+      this.rig.pitch += tip * (1 - Math.exp(-dt * 5));
+      if (Math.abs(turn) + Math.abs(tip) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     if (this.first.on) this.tableCam.reset(this.dining.meal);
@@ -995,7 +1020,7 @@ export class Game {
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position, this.player.state === 'ground' || this.player.state === 'air');

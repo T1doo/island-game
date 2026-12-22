@@ -1,3 +1,4 @@
+import { RANGE_PAD, rangeEdge } from './Range';
 import { MAZE_AT, MAZE_IN, MAZE_OUT, mazeEdge } from './Maze';
 import type { GameAssets } from '../core/Assets';
 import { BROOK, FALL, JETTY, LAKE_BENCHES, LAKE_CENTRE, LAKE_LEVEL, SLIDE, SLIDE_TOP, lakeEdge } from './Lake';
@@ -196,8 +197,8 @@ export const WEST_BENCHES = [
   [-329.6, 27, -1.6], [-341.5, 12, 1.35], [-256, -42, 0.7], [-331, -126, 0.8], [-267, 126.5, 1.9], [-318.5, -78, 0.9], [-280.5, -178, 0.6],
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
-/** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4)]. */
-const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+/** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4), half its length along x (0)]. */
+const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {
@@ -220,9 +221,9 @@ function shapePaths(assets: GameAssets): void {
     }
   }
   for (const [k, [d, y]] of near) { const t = Math.min(1, Math.max(0, 1 - (d - 1.3) / 2.9)); h[k] += (y - h[k]) * t * t * (3 - 2 * t); }
-  const pads = PADS.map(([x, z, r, soft = 2.4]) => { let sum = 0; for (let a = 0; a < 12; a++) sum += at(x + Math.cos(a * Math.PI / 6) * r * 0.7, z + Math.sin(a * Math.PI / 6) * r * 0.7); return { x, z, r, soft, y: sum / 12 }; });
-  for (const p of pads) for (let b = Math.floor((p.z - p.r - p.soft - 1 + half) / cell); b <= (p.z + p.r + p.soft + 1 + half) / cell; b++) for (let a = Math.floor((p.x - p.r - p.soft - 1 + half) / cell); a <= (p.x + p.r + p.soft + 1 + half) / cell; a++) {
-    const k = b * n + a, d = Math.hypot(a * cell - half - p.x, b * cell - half - p.z), way = Math.min(1, Math.max(0, ((near.get(k)?.[0] ?? 9) - 0.8) / 1));      // (the path itself stays as it is)
+  const pads = PADS.map(([x, z, r, soft = 2.4, half = 0]) => { let sum = 0; for (let a = 0; a < 12; a++) sum += at(x + Math.cos(a * Math.PI / 6) * (r * 0.7 + half), z + Math.sin(a * Math.PI / 6) * r * 0.7); return { x, z, r, soft, long: half, y: sum / 12 }; });
+  for (const p of pads) for (let b = Math.floor((p.z - p.r - p.soft - 1 + half) / cell); b <= (p.z + p.r + p.soft + 1 + half) / cell; b++) for (let a = Math.floor((p.x - p.long - p.r - p.soft - 1 + half) / cell); a <= (p.x + p.long + p.r + p.soft + 1 + half) / cell; a++) {
+    const k = b * n + a, d = Math.hypot(Math.max(0, Math.abs(a * cell - half - p.x) - p.long), b * cell - half - p.z), way = Math.min(1, Math.max(0, ((near.get(k)?.[0] ?? 9) - 0.8) / 1));      // (the path itself stays as it is)
     const t = Math.min(1, Math.max(0, 1 - (d - p.r) / p.soft)) * way;
     h[k] += (p.y - h[k]) * t * t * (3 - 2 * t);
   }
@@ -275,6 +276,7 @@ function replant(assets: GameAssets): void {
   /** In the maze, or with a stem so near that the plant would lean over its walls. */
   const inMaze = (x: number, z: number, gap: number) => mazeEdge(x, z) < 0.7 + gap || mazeWay(x, z) < 1.6 + gap * 0.7;
   /** Under the giant banyan: nothing with a trunk reaches into its crown, nothing but low ferns stands by its roots. */
+  const lane = (x: number, z: number, gap: number) => rangeEdge(x, z) < 0.4 + gap;
   const giant = (x: number, z: number, gap: number) => Math.hypot(x - GIANT.x, z - GIANT.z) < (gap > 1.2 ? 13.5 + gap : 9);
   /** In the lake or the brook, or (for what has a trunk) in the way of the water slide. */
   const wet = (x: number, z: number, gap: number) => Math.abs(x - LAKE.x) < 48 && Math.abs(z - LAKE.z) < 40
@@ -298,7 +300,7 @@ function replant(assets: GameAssets): void {
     const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
     for (let k = 0; k < info.count; k++) {
       const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
-      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8)) continue;
+      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8) || lane(x, z, space ?? 0)) continue;
       if (q > 0 && room) {
         if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
         const dice = hash(x, z, 5);
@@ -315,7 +317,7 @@ function replant(assets: GameAssets): void {
   const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
   const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
   const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
-    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || inMaze(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || inMaze(x, z, gap) || lane(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
     plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
     claim(x, z, gap);
     return true;
@@ -379,7 +381,7 @@ function replant(assets: GameAssets): void {
     const step = g.r > 35 ? 0.98 : 1.05, R = g.r * 1.2;
     for (let i = -R; i < R; i += step) for (let j = -R; j < R; j += step) {
       const x = g.x + i + rnd() * step, z = g.z + j + rnd() * step, e = gladeEdge(g, x, z), p = off(x, z);
-      if (e > -0.6 || p < 1.7 || flat(x, z) < 0.78 || wet(x, z, 0.4) || taken(x, z, 0.35)) continue;
+      if (e > -0.6 || p < 1.7 || flat(x, z) < 0.78 || wet(x, z, 0.4) || taken(x, z, 0.35) || rangeEdge(x, z) < -2.6) continue;
       const patch = noise(x, z, 7.5, 11);
       if (patch > g.bloom + (g.r > 35 ? 0.05 : 0.12)) continue;
       const drift = (x * 0.62 + z * 0.78) / 6.4 + noise(x, z, 19, 13) * 2.6, kind = g.blooms[((Math.floor(drift) % g.blooms.length) + g.blooms.length) % g.blooms.length];

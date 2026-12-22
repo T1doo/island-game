@@ -165,6 +165,7 @@ export class Animator {
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
   restless = true;
+  get stirring(): boolean { return !!this.once; }
   /** Walk and run in reverse (first person: stepping back while looking ahead). */
   backwards = false;
   /** With a hat on, some of that would go through the brim. */

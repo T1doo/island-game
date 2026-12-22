@@ -169,10 +169,10 @@ export class FirstPerson {
     }
     // what hands are put on is glanced at, whoever puts them there (not at the wheel or the oars, nor for long when the player would rather look about)
     if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) this.aside = 1.5; else this.aside -= dt;
-    const at = p.character.workingAt(D), work = at && !this.ride && this.aside <= 0 && !p.touch.busy && (p.state === 'pose' || p.busy);
+    const at = p.character.workingAt(D), work = at && !this.ride && this.aside <= 0 && !p.gaze && !p.touch.busy && (p.state === 'pose' || p.busy);
     if (work) this.workAt.lerp(D, this.working ? 1 - Math.exp(-dt * 4) : 1);
     this.working = work;
-    if (work || (p.touch.looking && p.touch.glance)) {
+    if (work || (p.touch.looking && p.touch.glance && !p.gaze)) {
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; this.glanced.set(0, 0); }
       const to = V.copy(work ? this.workAt : p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * (work ? 5 : 9));
       // (what is right under the eyes, or behind them as they bend over it, gives no way to turn: then straight ahead)
@@ -186,11 +186,12 @@ export class FirstPerson {
       const k = 1 - Math.exp(-dt * 7);
       rig.yaw -= this.glanced.x * k; rig.pitch -= this.glanced.y * k; this.glanced.multiplyScalar(1 - k);
     }
-    if (p.touch.looking && !p.touch.glance) {      // the hands are on something: so are the eyes, until the player looks elsewhere
-      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) p.touch.looking = false;
-      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
+    if ((p.touch.looking && !p.touch.glance) || p.gaze) {      // the hands are on something: so are the eyes, until the player looks elsewhere
+      const at = p.gaze ?? p.touch.look;
+      if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; p.gaze = null; }
+      const to = V.copy(at).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 6);
       if (flat > 0.08) rig.yaw += wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw) * k;
-      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, 1.15) - rig.pitch) * k;
+      rig.pitch += (clamp(Math.atan2(-to.y, flat), -0.8, p.gaze ? 1.32 : 1.15) - rig.pitch) * k;
       this.guide = null;
     }
     const g = this.guide;

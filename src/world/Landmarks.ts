@@ -1,5 +1,6 @@
 import type { BalloonSpot } from '../game/play/Balloon';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
+import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
@@ -84,6 +85,7 @@ export class Landmarks {
     this.rainforest();
     this.banyan();
     this.maze();
+    this.range();
     this.lake();
     this.pier();
     this.surf();
@@ -343,6 +345,19 @@ export class Landmarks {
     for (const e of MAZE_PLAN.ends) if (!PANDAS.includes(e)) this.lamp(e.x - Math.sin(e.yaw) * 0.85, e.z - Math.cos(e.yaw) * 0.85, e.yaw, 4.5);
     for (const e of PANDAS) for (const m of ['pandaBlock', 'stonePanda']) this.put(m, e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
     this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
+  }
+
+  // ------------------------------------------------------------------ the archery range
+  private range(): void {
+    const w = this.world, at = (ahead: number, right: number) => [STAND.x + ahead, STAND.z + right] as const, y = w.terrainAt(STAND.x, STAND.z), back = -Math.PI / 2;
+    this.put('archeryShed', SHED.x, SHED.z, SHED.yaw, { y, solid: 'mesh', far: 260 }, 3.4);
+    w.platforms.push({ minX: SHED.x - 1.3, maxX: SHED.x + 1.3, minZ: SHED.z - 2.5, maxZ: SHED.z + 2.5, y: y + 0.16 });
+    for (const b of BUTTS) this.put('strawButt', ...at(b.ahead, b.right), back, { solid: 'mesh', far: 220 }, 1);
+    this.put('slideRail', ...at(RAIL.ahead, RAIL.right), back, { solid: 'mesh', far: 220 }, 0);
+    this.put('gourdFrame', ...at(GOURDS.ahead, GOURDS.right), back, { solid: 'mesh', far: 220 }, 0);
+    for (const r of BANK.rights) this.put('strawBank', ...at(BANK.ahead, r), back, { solid: 'mesh', far: 260 }, 1.6);
+    this.lamp(SHED.x + 1.2, SHED.z - 3.2, 0.8, 6); this.lamp(SHED.x + 1.2, SHED.z + 3.2, Math.PI - 0.8, 6);
+    this.sign(-229.5, -203.6, '林间射箭场', '在棚子前按提示拿弓');
   }
 
   // ------------------------------------------------------------------ the lake in the forest

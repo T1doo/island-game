@@ -216,7 +216,7 @@ export class Instruments implements Toy {
       b.speed = (b.at - before) / Math.max(dt, 1e-3);
       if (b.t >= BELL.strike) {
         b.struck = true; b.swaySpeed = 0.85; b.rings++; b.quiet = 2.6; b.speed = 0.5;
-        this.ctx.synth.bell(b.x, b.y + 2, b.z);
+        this.ctx.synth.temple(b.x, b.y + 2, b.z);
         if (b.rings === 1 && !other) this.ctx.notify('钟声传遍了整座岛');
       }
     } else {

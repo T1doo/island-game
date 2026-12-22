@@ -39,8 +39,10 @@
 
 - 按 P、滚轮一直拉近、手机点右上角的眼睛按钮，或者在手册的“画面”页里换；第一人称视野和走路时的起伏也在那里调。
 - 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
+- 按 `E` 的互动都带一个接触点 `at`（`Offer.at`，把手、铃绳这类细东西加 `knob`），`src/player/Touch.ts` 会让手真的伸到那里，远一点就先走一步过去；不写 `at` 时手碰到提示所在的东西。双手的活用 `character.reach`，眼睛会自己看着手。
+- 梯子要把横档画在哪里告诉 `route.setRungs`（或 `Climbable.rungs`），手和脚就会落在横档上。`ctx.face(yaw, pitch, beside)` 里的 `beside` 只在第三人称里把镜头转到侧面。
 - 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
-- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
+- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；所有动作一个个做一遍，看有没有挡住眼睛、手不见了：`node tools/shots/session.mjs tools/firstperson/poses.session.mjs "fresh&nosound&nowarm&nohud&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
 
 ## 大船和小帆船
 
@@ -96,7 +98,7 @@
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
 - 电视：在房间里（坐在沙发上也行）按 `E` 打开节目单，用方向键、鼠标或手指选台。
   - **海岛台**是游戏自带的三部短片，不用网络，放着就能在屋里走动。
-  - **直播台**是真的电视台：中文台、国际台和风景台放的是各台在 YouTube 上的官方直播，国内台放的是各台在 B 站的官方直播间（有节目时才开播）。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
+  - **直播台**是真的电视台：排在最前面的是 B 站上的官方直播间：央视（CCTV-13 新闻频道全天都有，其他有节目时才开播）、各地卫视和国家地理的慢直播；后面的中文台、国际台和风景台放的是各台在 YouTube 上的官方直播。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
   - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
@@ -256,6 +258,7 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 - 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
 - 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
+- 载入的最后一步“预热画面”（`src/render/prewarm.ts`）把所有东西分成小份各画一次，份的大小跟着机器的快慢走，页面一直活着。不要在它前后加一口气画完全部的步骤。
 - 游玩中才加载的模型，显示前先 `await game.warm(模型)`（后台编译着色器、逐帧上传贴图），否则出现的那一帧会卡住。
 - 摆在原地不动的小东西一律交给 `Dressing`：同一种材质的几百件合成一批画（`src/render/StaticBatch.ts`），每件仍按自己的距离和视野单独决定画不画。会动的东西用 `joinShadows(根节点)`（`src/render/joinShadows.ts`），把许多零件的影子并成一次绘制。
 - 影子只画能落进画面的（`src/render/shadowCull.ts`），小到看不清的东西不画（`src/render/passes.ts`）。
@@ -324,6 +327,7 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```

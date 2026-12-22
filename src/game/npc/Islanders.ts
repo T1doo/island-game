@@ -13,6 +13,8 @@ import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
 import { PEOPLE } from './people';
+import { Recital } from './recital';
+import { Sitting, type Likeness } from './sitting';
 import { REACTIONS } from './react';
 import type { Spots } from './Spots';
 import { Voices } from './Voices';
@@ -22,6 +24,11 @@ export interface IslandersHost {
   campfire: Campfire;
   /** ring the bell somebody stands at (see Instruments.ringBy) */
   ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
+  /** keep things from visit to visit? */
+  persist: boolean;
+  likeness: Likeness;
+  /** something others may talk about later (see news.ts) */
+  happened: (what: string) => void;
   mobile: boolean; hour: () => number; camYaw: () => number;
   /** lamp light (colour times strength) at a place in a building */
   lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
@@ -81,10 +88,14 @@ export class Islanders {
       this.bubbles.add(n.def.id, n.persona.name, n.persona.role);
       n.onStep = (clip) => { if (clip === 'bellPullR') host.ring(n.pos, n.character, () => n.at('bellPullR')); };
     }
-    hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z));
+    this.recital = new Recital({ synth: this.synth, persist: host.persist, call: (n, line) => this.call(n, line), done: () => host.happened('tune.back') });
+    this.sitting = new Sitting({ easel: host.spots.easel, persist: host.persist, mobile: host.mobile, likeness: host.likeness, call: (n, line) => this.call(n, line), tell: (what) => host.happened(`portrait.${what}`) });
+    hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z), this.sitting.easel);
     this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
+  readonly recital: Recital;
+  readonly sitting: Sitting;
   private isReady = false;
   private asked = 0;
 
@@ -200,6 +211,10 @@ export class Islanders {
       if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
     }
     this.tendFire();
+    const free = !this.quiet && !this.chat, bard = this.byId('ayin'), painter = this.byId('miduo');
+    this.recital.update(dt, f.hour, bard, bard ? this.toPlayer(bard) : 1e9, free);
+    this.sitting.update(dt, f.hour, painter, player, free);
+    if (this.recital.busy) this.hush = Math.max(this.hush, 1);           // nobody talks over it
     this.smallTalk(dt);
     this.music(dt);
   }
@@ -310,7 +325,7 @@ export class Islanders {
     for (const n of this.order) {
       if (n.distance > 16) break;
       const d = this.toPlayer(n);
-      if (!n.about || n.talking || n.asleep || d > 5.5 || d < 1 || (this.greeted.get(n) ?? -1e9) > this.time - 170) continue;
+      if (!n.about || n.talking || n.asleep || n.cue || d > 5.5 || d < 1 || (this.greeted.get(n) ?? -1e9) > this.time - 170) continue;
       const to = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
       if (Math.cos(to - n.yaw) < 0.1) continue;                 // has not seen them
       this.greeted.set(n, this.time);
@@ -333,7 +348,7 @@ export class Islanders {
   /** Two or three who stand together have a word with each other, for whoever comes by to overhear. */
   private gossip(): boolean {
     if (Math.random() > 0.45) return false;
-    const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && n.mode === 'stay' && this.toPlayer(n) < 16;
+    const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
     for (const what of CHATTER) {
       if (!fits(what, h)) continue;
@@ -379,7 +394,7 @@ export class Islanders {
 
   private mutter(): boolean {
     if (Math.random() > 0.05) return false;
-    const near = this.order.filter((n) => n.about && !n.talking && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
+    const near = this.order.filter((n) => n.about && !n.talking && !n.cue && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
     if (!near.length) return false;
     const n = pick(near);
     if (n.asleep) this.say(n, 'Zzz……'); else this.call(n, strip(pick(n.persona.mutter)), undefined, 0.42);
