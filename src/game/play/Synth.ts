@@ -74,16 +74,53 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
-  /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side. */
-  strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false): void {
+  /** nylon strings at four pitches, plucked once (Karplus and Strong's string), and how high each really sounds */
+  private nylon: { buffer: AudioBuffer; hz: number }[] | null = null;
+  /** Make the strings before they are needed; a few milliseconds. */
+  private strings(ctx: AudioContext): { buffer: AudioBuffer; hz: number }[] {
+    if (this.nylon) return this.nylon;
+    const sr = ctx.sampleRate;
+    return this.nylon = [262, 392, 587, 880].map((want) => {
+      const n = Math.round(sr / want - 0.5), hz = sr / (n + 0.5), len = Math.floor(sr * 1.7), buffer = ctx.createBuffer(1, len, sr), d = buffer.getChannelData(0), fall = 10 ** (-3 / (hz * 1.9));
+      // the pluck: the string drawn aside a fifth of the way along, its corner rounded by the finger, with a trace of roughness
+      let mean = 0;
+      for (let i = 0; i < n; i++) {
+        const u = i / n, drawn = u < 0.2 ? u / 0.2 : (1 - u) / 0.8, edge = u < 0.2 ? 1 : -0.25;
+        d[i] = drawn - 0.5 + edge * 0.35 + 0.12 * (Math.sin((i + 1) * 91.7 * want) * 43758.5453 % 1);
+      }
+      for (let pass = 0; pass < 3; pass++) for (let i = 0, was = d[n - 1]; i < n; i++) { const is = d[i]; d[i] = (is + was) / 2; was = is; }
+      for (let i = 0; i < n; i++) mean += d[i] / n;
+      for (let i = 0; i < n; i++) d[i] -= mean;
+      for (let i = n; i < len; i++) d[i] = fall * 0.5 * (d[i - n] + (i > n ? d[i - n - 1] : 0));
+      let sum = 0;
+      const first = Math.floor(sr * 0.12);
+      for (let i = 0; i < first; i++) sum += d[i] * d[i];
+      const k = 0.062 / Math.sqrt(sum / first);
+      for (let i = 0; i < len; i++) d[i] *= k * Math.min(1, i / (sr * 0.0012)) * Math.min(1, (len - i) / (sr * 0.2));
+      return { buffer, hz };
+    });
+  }
+  private string(ctx: AudioContext, out: AudioNode, t: number, freq: number, level: number): void {
+    const all = this.strings(ctx), s = all.reduce((a, b) => (Math.abs(Math.log(b.hz / freq)) < Math.abs(Math.log(a.hz / freq)) ? b : a)), src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = s.buffer; src.playbackRate.value = freq / s.hz; g.gain.value = level;
+    src.connect(g); g.connect(out); src.start(t);
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+  }
+
+  /** A chord across the four nylon strings of a ukulele, a string at a time; `up` strums from the high side, `slow` lets every string be heard by itself. */
+  strum(x: number, y: number, z: number, chord: readonly number[], volume = 1, up = false, delay = 0, slow = 1): void {
     const a = this.at(x, y, z, volume, 4, 38);
     if (!a) return;
     chord.forEach((_, i) => {
-      const f = chord[up ? chord.length - 1 - i : i], t = a.t + i * (up ? 0.011 : 0.018);
-      this.tone(a.ctx, a.out, t, f, 0.12, 0.85, 'triangle', 0, 0.003);
-      this.tone(a.ctx, a.out, t, f * 2.003, 0.035, 0.4, 'sine', 0, 0.002);
-      this.burst(a.ctx, a.out, t, 0.018, 0.02, 'highpass', 2600);
+      const t = a.t + delay + i * (up ? 0.011 : 0.018) * slow;
+      this.string(a.ctx, a.out, t, chord[up ? chord.length - 1 - i : i], 1);
+      this.burst(a.ctx, a.out, t, 0.012, 0.02, 'highpass', 2600);
     });
+  }
+  /** One string of it. */
+  pluck(x: number, y: number, z: number, freq: number, volume = 1, delay = 0): void {
+    const a = this.at(x, y, z, volume, 4, 38);
+    if (a) { this.string(a.ctx, a.out, a.t + delay, freq, 1.7); this.burst(a.ctx, a.out, a.t + delay, 0.01, 0.02, 'highpass', 2600); }
   }
 
   /** The great bell in the bell house, struck with its log (a Japanese temple bell, recorded): a clear stroke, then a long ring over half the island. */

@@ -72,6 +72,9 @@ export class Piano implements Toy {
   private next = 0;
   /** keys that are down: seconds left (Infinity: until let go) */
   private down = new Map<number, number>();
+  /** what was played by oneself since sitting down to it, and who would like to know */
+  private take: { t: number; key: number }[] = [];
+  onOwn: (notes: readonly { t: number; key: number }[]) => void = () => {};
   /** how far each key is pressed, 0..1 */
   private press = new Float32Array(HIGH - LOW + 1);
   private tracks: Record<'L' | 'R', Touch[]> = { L: [], R: [] };
@@ -189,7 +192,7 @@ export class Piano implements Toy {
   // ---------------------------------------------------------------- playing by oneself
   private startOwn(): void {
     this.stop(); this.sound.prepare();
-    this.own = true; this.clock = 0; this.tracks = { L: [], R: [] };
+    this.own = true; this.clock = 0; this.take = []; this.tracks = { L: [], R: [] };
     this.look();
     this.panel ??= this.makePanel();
     this.panel.classList.add('show');
@@ -198,6 +201,7 @@ export class Piano implements Toy {
   private stopOwn(): void {
     if (!this.own) return;
     this.own = false;
+    this.onOwn(this.take); this.take = [];
     for (const key of [...this.down.keys()]) this.lift(key);
     this.letters.clear(); this.fingers.clear(); this.tracks = { L: [], R: [] };
     this.panel?.classList.remove('show');
@@ -206,6 +210,8 @@ export class Piano implements Toy {
   private strike(key: number): void {
     if (key < LOW || key > HIGH) return;
     this.sound.strike(key, 0.72, Infinity);
+    this.take.push({ t: this.clock, key });
+    if (this.take.length > 400) this.take.splice(0, 200);
     this.down.set(key, Infinity);
     this.tiles.get(key - this.first)?.classList.add('on');
     // the nearer hand takes it, unless the arms would cross

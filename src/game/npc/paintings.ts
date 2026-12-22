@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
-/** A seascape in short, thick strokes: the lagoon as the painter by it sees it. `mood` 0 is a bright morning, 1 an evening. */
-export function seascape(mood: 0 | 1, w = 512, h = 380): THREE.CanvasTexture {
+/** A seascape in short, thick strokes: the lagoon as the painter by it sees it. `mood` 0 is a bright morning, 1 an evening; `fine`: pixels to a unit. */
+export function seascape(mood: 0 | 1, w = 512, h = 380, fine = 1): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = w; c.height = h;
+  c.width = w * fine; c.height = h * fine;
   const g = c.getContext('2d')!;
+  g.scale(fine, fine);
   let seed = 7 + mood * 31;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const mix = (a: string, b: string, t: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), Math.min(1, Math.max(0, t))).getHexString();
@@ -55,9 +56,9 @@ export function seascape(mood: 0 | 1, w = 512, h = 380): THREE.CanvasTexture {
 }
 
 /** The pictures on the easel and leaning against it (the models have blank canvases, see tools/blender/scenery_npc.py). */
-export function hangPictures(group: THREE.Group, easel: { x: number; z: number; yaw: number }, at: (x: number, z: number) => number): void {
+export function hangPictures(group: THREE.Group, easel: { x: number; z: number; yaw: number }, at: (x: number, z: number) => number, onEasel: THREE.Texture): void {
   const picture = (mood: 0 | 1, w: number, h: number, x: number, z: number, yaw: number, cy: number, cz: number, lean: number) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: seascape(mood), roughness: 0.75 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: mood ? seascape(mood) : onEasel, roughness: 0.75 }));
     const holder = new THREE.Group();
     m.position.set(0, cy, cz); m.rotation.x = -lean;
     holder.position.set(x, at(x, z), z); holder.rotation.y = yaw;
