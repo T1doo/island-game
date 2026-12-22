@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { type Hull, hullOf } from '../Hull';
+import type { BoatSpot } from '../../game/play/Boats';
+import type { FishingSpot } from '../../game/play/Fishing';
 import type { SolidShape } from '../Solids';
 import type { Arm } from '../Signposts';
 import type { Trail } from '../Trail';
 import type { World } from '../World';
+import { TeaHouse } from './TeaHouse';
 import type { IsleArch, IsleData } from './data';
 
 /** What an arm of a signpost is painted that points to the water (see Signposts.ts). */
@@ -26,8 +29,11 @@ export class Isles {
   /** The islands by id (gate, horns, skerry): their footpaths, and the places on them. */
   readonly at: Record<string, Pick<IsleData, 'paths' | 'spots'>> = {};
 
-  /** The terrace on the summit of the big island: its middle, and the way it runs. */
-  readonly terrace = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** The terrace on the summit of the big island and what stands on it. */
+  house!: TeaHouse;
+  /** The boat landing: rowing boats lie beside its head, and there is room to cast a line from its end. */
+  readonly boats: BoatSpot[] = [];
+  readonly fishing: FishingSpot[] = [];
   /** Signposts to set up: where, at what height, and their arms. */
   readonly signs: { id: string; x: number; y: number; z: number; arms: Arm[] }[] = [];
 
@@ -51,11 +57,14 @@ export class Isles {
   /** The footpaths in stone, with railings, carved boulders, lanterns, benches and places for the signposts. Before the plants. */
   lay(trail: Trail): void {
     const ways = this.assets.isles.ways, side = trail.side, w = this.world, way = (id: string) => ways.find((p) => p.id === id)!;
-    const main = way('main'), top = way('top'), S = main.stations, T = top.stations, fork = main.places.landing, home = w.meta.landmarks.spawn;
+    const main = way('main'), top = way('top'), S = main.stations, T = top.stations, pier = way('pier'), Q = pier.stations, fork = main.places.landing, home = w.meta.landmarks.spawn;
     for (const o of ways) {
       const joins = o === main ? [[T[0].x, T[0].z, 2.3]] : [];
-      trail.annex(o.stations, o.ground, o.bridge, joins, o === top);
+      if (o !== pier) trail.annex(o.stations, o.ground, o.bridge, joins);
     }
+    // the landing stands on the bed of the sea; both sides of its head are open to the boats
+    const head = Q[pier.places.head], a = { x: head.x - head.dz * 3, z: head.z + head.dx * 3 }, b = { x: head.x + head.dz * 3, z: head.z - head.dx * 3 };
+    trail.annex(Q, (x, z) => w.surfaceTerrainAt(x, z), null, [[a.x, a.z, 4.1], [b.x, b.z, 4.1]], true);
     /** a point beside station `i`: `l` metres to the right of it, `f` metres on */
     const at = (P: typeof S, i: number, l: number, f = 0): { x: number; y: number; z: number } => { const s = P[i]; return { x: s.x - s.dz * l + s.dx * f, y: s.y, z: s.z + s.dx * l + s.dz * f }; };
     const facing = (s: { dx: number; dz: number }): number => Math.atan2(-s.dx, -s.dz);
@@ -73,11 +82,12 @@ export class Isles {
       const p = side.stand(i, sd, 0.62, 0.42, false, S);
       if (p && Math.cos(p.yaw - Math.atan2(home.x - p.x, home.z - p.z)) > 0.3) { side.bench(p.x, Math.max(p.y, w.terrainAt(p.x, p.z)) - 0.02, p.z, p.yaw); done = true; }
     }
-    // the terrace on the summit
-    const c = T[top.places.terrace], bay = Math.atan2(home.x - c.x, home.z - c.z), t = this.terrace;
-    t.x = c.x; t.y = c.y; t.z = c.z; t.yaw = bay;
-    side.bench(c.x - Math.sin(bay) * 1.25, c.y, c.z - Math.cos(bay) * 1.25, bay);
-    { const p = at(T, top.places.terrace, 0, -2.2), k = T[top.places.terrace - 2]; side.lantern(p.x - k.dz * 1.3, c.y, p.z + k.dx * 1.3, facing(k)); }
+    // the head of the landing: a lantern for whoever comes in at dusk, boats on both sides
+    const turned = Math.atan2(head.dx, head.dz), last = Q.length - 1;
+    for (const k of [-1, 1]) { const p = at(Q, last, k * (Q[last].half - 0.45), -0.45); side.lantern(p.x, p.y, p.z, turned); }
+    for (const [k, tint] of [[-1, 0xd9534a], [1, 0x2f8fa3]] as const) { const p = at(Q, pier.places.head, k * (head.half + 1.15), -0.6); this.boats.push({ x: p.x, z: p.z, yaw: turned + (k > 0 ? 0.06 : Math.PI - 0.05), tint }); }
+    { const p = at(Q, last, 0, -0.62); this.fishing.push({ x: p.x, z: p.z, y: p.y, yaw: turned, water: 'sea' }); }
+    this.house = new TeaHouse(w, side);
     // the horned island, and the reef with its palms
     const H = way('horn').stations;
     side.boulder(H, 0, 9, 'A', '双角岛');

@@ -12,6 +12,7 @@ SIL OFL 1.1. Only pictures of the letters go into the game. To write something n
 this, and use its name with `Carving.add`.
 """
 import json, os, tempfile, urllib.request
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
@@ -26,7 +27,7 @@ SIZE, SS = 1024, 3                                                       # every
 rng = np.random.default_rng(20261222)
 
 # name: (text, width, height in metres, pixels to the metre, look)
-#   tall: written downwards; sign: a line of small writing and a seal at the end; font; gilt: a lacquered board with gold letters
+#   tall: written downwards; ink: brushed on paper; sign: a line of small writing and a seal at the end; font; gilt: a lacquered board with gold letters
 CARVED = {
     **{t: (t, 1.36 if len(t) < 3 else 1.5, 0.84 if len(t) < 3 else 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('听涛', '登高望远', '拾级而上', '云深处', '天高海阔')},
     **{t: (t, 0.88, 1.46, 270, dict(tall=True, sign=True)) for t in ('幽径', '慢行', '观海')},
@@ -37,6 +38,9 @@ CARVED = {
 ISLES = {
     **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
+    '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
+    **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
+    '听潮': ('听潮', 0.42, 0.88, 300, dict(tall=True, sign=True, ink=True)),
 }
 DIGITS = '零一二三四五六七八九'
 
@@ -210,6 +214,13 @@ def board(mask, seed):
     return np.where(m[..., None], gold, lacquer), np.ones((H, W), np.float32), n
 
 
+def ink(mask):
+    """Black ink on paper: no relief, thinner where the brush ran dry."""
+    c = np.zeros((*mask.shape, 3), np.float32) + hexc('#1b1a1c')
+    n = np.zeros((*mask.shape, 3), np.float32); n[..., 2] = 1
+    return c, mask * (0.94 - 0.16 * np.clip(noise(*mask.shape, 22, 5), 0, 1)), n
+
+
 def atlas(items, name):
     """The tallest pieces first, each as high up as it fits."""
     boxes = sorted(((k, int(round(v[1] * v[3])), int(round(v[2] * v[3]))) for k, v in items.items()), key=lambda b: (-b[2], -b[1]))
@@ -228,7 +239,7 @@ def atlas(items, name):
     for n, (k, (x, y, w, h)) in enumerate(place.items()):
         text, mw, mh, _, o = items[k]
         mask = layout(text, w * SS, h * SS, o.get('tall', False), o.get('sign', False), o.get('font', 'xing'), o.get('gilt', False))
-        c, a, nn = board(mask, 100 * n) if o.get('gilt') else cut(mask, 100 * n + 1, name == 'boards' or not o.get('sign'))
+        c, a, nn = ink(mask) if o.get('ink') else board(mask, 100 * n) if o.get('gilt') else cut(mask, 100 * n + 1, name == 'boards' or not o.get('sign'))
         al = shrink(a)
         # colours weighted by what is seen of them, so that no fringe is left round the letters
         cc = shrink(c * a[..., None]) / np.maximum(al, 1e-4)[..., None]
@@ -250,6 +261,10 @@ def atlas(items, name):
 
 
 if __name__ == '__main__':
-    r = {'carved': atlas(CARVED, 'carved'), 'boards': atlas(BOARDS, 'boards'), 'isles': atlas(ISLES, 'isles')}
-    with open(os.path.join(ROOT, 'src', 'world', 'carvings.json'), 'w', encoding='utf-8') as f:
+    where, only = os.path.join(ROOT, 'src', 'world', 'carvings.json'), sys.argv[1:]              # names of sheets: only those are made anew
+    r = json.load(open(where, encoding='utf-8')) if only else {}
+    for name, items in (('carved', CARVED), ('boards', BOARDS), ('isles', ISLES)):
+        if not only or name in only:
+            r[name] = atlas(items, name)
+    with open(where, 'w', encoding='utf-8') as f:
         f.write('{\n' + ',\n'.join(f'  "{s}": {{\n' + ',\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v)}' for k, v in q.items()) + '\n  }' for s, q in r.items()) + '\n}\n')
