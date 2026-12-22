@@ -51,7 +51,7 @@ export class Raft implements Toy {
   private board(): void {
     const pl = this.ctx.player;
     if (pl.state === 'swim') { pl.state = 'ground'; pl.dive = 0; }
-    pl.startPose('idle', { x: this.pos.x, z: this.pos.z, y: this.pos.y + DECK, yaw: this.yaw, lock: true });
+    pl.startPose('steer', { x: this.pos.x, z: this.pos.z, y: this.pos.y + DECK, yaw: this.yaw, lock: true });
     if (pl.state !== 'pose') return;
     this.on = true; this.stroke = 1.99;
     this.ctx.face(this.yaw);
@@ -158,10 +158,11 @@ export class Raft implements Toy {
     const t = this.stroke, side = this.side, depth = Math.min(REACH, this.ctx.world.waterAt(this.pos.x, this.pos.z, 0) - this.ctx.world.terrainAt(this.pos.x, this.pos.z));
     // where its foot is, in the raft's own space: planted ahead, passed, lifted and swung forward
     const down = t < 1, u = down ? t : t - 1, ease = u * u * (3 - 2 * u), z = down ? 0.75 - 2.1 * ease : -1.35 + 2.1 * ease, lift = down ? 0 : Math.sin(u * Math.PI) * 0.5;
-    FOOT.set(side * 0.86, -depth + lift, z);
-    HOLD.set(side * 0.36, 1.22 + DECK - 0.1 * pressing, STAND_Z + 0.34 - 0.1 * pressing + (down ? -0.08 : 0.04));
+    HOLD.set(side * 0.5, 1.22 + DECK - 0.1 * pressing, STAND_Z + 0.34 - 0.1 * pressing + (down ? -0.08 : 0.04));
+    FOOT.set(side * (0.5 + 0.31 * (HOLD.y + depth - lift)), -depth + lift, z);        // leaning out past the edge of the raft
     DIR.subVectors(HOLD, FOOT).normalize();
-    FOOT.copy(HOLD).addScaledVector(DIR, -Math.min(POLE - 0.75, HOLD.distanceTo(FOOT)));
+    const below = Math.min(POLE - 0.75, HOLD.distanceTo(FOOT));
+    FOOT.copy(HOLD).addScaledVector(DIR, -below);
     this.pole.position.copy(FOOT).applyQuaternion(this.mesh.quaternion).add(this.pos);
     DIR.applyQuaternion(this.mesh.quaternion);
     this.pole.quaternion.copy(Q.setFromUnitVectors(UP, DIR));

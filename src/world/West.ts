@@ -290,7 +290,7 @@ function replant(assets: GameAssets): void {
   const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
   const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
   const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
-    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || taken(x, z, gap)) return false;
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
     plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
     claim(x, z, gap);
     return true;

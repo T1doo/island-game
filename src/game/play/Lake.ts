@@ -5,6 +5,7 @@ import { FALL, JETTY, LAKE_CENTRE, LAKE_LEVEL, RAFT, SLIDE, lakeEdge } from '../
 import type { Offer } from '../Interact';
 import { mulberry, type PlayCtx, type Toy } from './kit';
 import { Raft } from './Raft';
+import { Walkup } from './walkup';
 import { WaterSlide } from './WaterSlide';
 
 /** What grows in the water; `r` is the reach of the leaf, for keeping apart and for being pushed. */
@@ -28,10 +29,11 @@ class LotusField implements Toy {
   private kinds: THREE.InstancedMesh[][]; private frogMesh: THREE.InstancedMesh[]; private lightMesh: THREE.InstancedMesh[];
   private rnd = mulberry(8080); private group = new THREE.Group();
   /** seconds into kneeling down with a lantern, or -1 */
-  private kneel = -1; private croak = 6; private idle = 0;
+  private kneel = -1; private walk: Walkup; private croak = 6; private idle = 0;
 
   constructor(private ctx: PlayCtx, private raft: Raft) {
     this.plantOut();
+    this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     this.kinds = PLANTS.map((k, i) => ctx.models.spawnMany(k.asset, Math.max(1, this.plants.filter((p) => p.kind === i).length)));
     this.frogMesh = ctx.models.spawnMany('frog', FROGS); this.lightMesh = ctx.models.spawnMany('lotusLantern', LANTERNS);
     for (const m of [...this.kinds.flat(), ...this.frogMesh, ...this.lightMesh]) this.group.add(m);
@@ -71,15 +73,14 @@ class LotusField implements Toy {
 
   offer(player: Player): Offer | null {
     const p = player.pos;
-    if (this.kneel >= 0 || Math.hypot(p.x - JETTY.x + 0.9, p.z - JETTY.pad.minZ - 0.6) > 1.5 || Math.abs(p.y - JETTY.deck) > 0.6) return null;
+    if (this.kneel >= 0 || this.walk.busy || Math.hypot(p.x - JETTY.x + 0.9, p.z - JETTY.pad.minZ - 0.6) > 1.5 || Math.abs(p.y - JETTY.deck) > 0.6) return null;
     return { text: '放一盏荷花灯', act: () => this.setOut() };
   }
 
   private setOut(): void {
     const pl = this.ctx.player;
-    pl.startPose('kneel', { x: JETTY.x - 0.35, z: JETTY.pad.minZ + 0.42, y: JETTY.deck, yaw: Math.PI, lock: true });
-    if (pl.state !== 'pose') return;
-    this.kneel = 0;
+    if (pl.state !== 'ground') return;
+    this.walk.start({ x: JETTY.x - 0.35, z: JETTY.pad.minZ + 0.42, yaw: Math.PI, y: JETTY.deck }, () => { pl.startPose('kneel', { y: JETTY.deck, yaw: Math.PI, lock: true }); this.kneel = 0; });
     const live = this.lights.filter((l) => !l.going);
     if (live.length >= LANTERNS - 3) live[0].going = true;
     if (this.lights.length >= LANTERNS) this.lights.shift();
@@ -89,6 +90,7 @@ class LotusField implements Toy {
   update(dt: number, time: number, input: Input | null): void {
     const cam = this.ctx.camera.position, far = Math.hypot(cam.x - LAKE_CENTRE.x, cam.z - LAKE_CENTRE.z);
     this.group.visible = far < FAR;
+    this.walk.update(dt);
     if (this.kneel >= 0) this.kneeling(dt);
     // from afar the field stands still: a few updates a second are plenty
     this.idle += dt;

@@ -4,6 +4,7 @@ import type { Player } from '../../player/Player';
 import { SLIDE, SLIDE_BORE, SLIDE_TOP, slidePoint } from '../../world/Lake';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from './kit';
+import { Walkup } from './walkup';
 
 const LAST = SLIDE.length - 1.02;
 const P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), T2 = new THREE.Vector3(), L = new THREE.Vector3(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), HAND = new THREE.Vector3(), BEND = new THREE.Vector3();
@@ -17,14 +18,16 @@ export class WaterSlide implements Toy {
   private on = false;
   private s = 0; private v = 0; private tilt = 0; private swing = 0; private arms = 0; private cheer = 0; private wash = 0; private looked = 0;
 
-  constructor(private ctx: PlayCtx) {}
+  private walk: Walkup;
+
+  constructor(private ctx: PlayCtx) { this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y)); }
 
   get busy(): boolean { return this.on; }
 
   offer(player: Player): Offer | null {
     const p = player.pos;
-    if (this.on || Math.hypot(p.x - SLIDE_TOP[0] - 0.9, p.z - SLIDE_TOP[1]) > 2 || Math.abs(p.y - SLIDE_TOP[3]) > 1.2) return null;
-    return { text: '坐水滑道', act: () => this.start() };
+    if (this.on || this.walk.busy || Math.hypot(p.x - SLIDE_TOP[0] - 0.9, p.z - SLIDE_TOP[1]) > 2 || Math.abs(p.y - SLIDE_TOP[3]) > 1.2) return null;
+    return { text: '坐水滑道', act: () => { if (player.state === 'ground') { this.frame(0.1); this.walk.start({ x: SLIDE[0][0] - T.x * 0.35, z: SLIDE[0][2] - T.z * 0.35, yaw: Math.atan2(T.x, T.z), y: SLIDE_TOP[3] }, () => this.start()); } } };
   }
 
   private start(): void {
@@ -47,6 +50,7 @@ export class WaterSlide implements Toy {
   }
 
   update(dt: number, _time: number, input: Input | null): void {
+    this.walk.update(dt);
     if (!this.on) return;
     const pl = this.ctx.player;
     if (pl.state !== 'pose' || !pl.poseLock) { this.on = false; return; }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { mulberry, type PlayCtx, type Toy } from './kit';
 
-const COUNT = 96, EXTRA = 32, REACH = 24;
+const COUNT = 190, EXTRA = 32, REACH = 24;
 
 /** A firefly: where it hangs about, and the rhythm of its light. */
 interface Fly { x: number; y: number; z: number; seed: number; beat: number; on: number }
@@ -64,7 +64,7 @@ export class Fireflies implements Toy {
     this.scale.value = this.ctx.viewHeight() / (2 * Math.tan(THREE.MathUtils.degToRad(this.ctx.camera.fov) / 2));
     const { pos, col, size } = this;
     // a few of them look for a new place each frame when the camera has left them behind
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 12; k++) {
       const f = this.flies[this.next = (this.next + 1) % COUNT];
       if (Math.hypot(f.x - cam.x, f.z - cam.z) < REACH && f.y > -90 && Math.abs(f.y - cam.y) < 22) continue;
       const a = this.rnd() * 6.283, d = REACH * Math.sqrt(0.02 + 0.96 * this.rnd()), x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d;
@@ -77,7 +77,7 @@ export class Fireflies implements Toy {
       pos[k] = f.x + 0.9 * Math.sin(t * f.beat + s) + 0.35 * Math.sin(t * 2.3 + s * 3); pos[k + 1] = f.y + 0.28 * Math.sin(t * 1.7 + s * 2); pos[k + 2] = f.z + 0.9 * Math.cos(t * 0.9 * f.beat + s * 1.7);
       const glow = f.on * night * Math.max(0, Math.sin(time * f.beat + s * 5)) ** 2;
       col[k] = 0.72 * glow; col[k + 1] = 1.0 * glow; col[k + 2] = 0.22 * glow;
-      size[i] = glow > 0.01 ? 0.34 : 0;
+      size[i] = glow > 0.01 ? 0.42 : 0;
     });
     let n = COUNT;
     this.flames((x, y, z, strength) => {

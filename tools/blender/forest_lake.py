@@ -348,8 +348,7 @@ def jetty(emit):
         box(wood, v3(x + d * 0.2, Y + 2.02, z), (0.2, 0.026, 0.026), DARK, M=rot_z(d * 0.75))
         rope(solid, v3(x + d * 0.6, Y + 2.17, z), v3(x + d * 0.6, Y + 2.0, z), 0, 0.007, 2, 5)
         paper(solid, glow, v3(x + d * 0.6, Y + 1.83, z), 0.14)
-    # rope rail along the side away from the raft, a coil, a basket of lotus lanterns at the edge
-    rope(solid, v3(-2.8, Y + 0.3, -L - 0.12), v3(-2.8, Y + 0.3, -L - 3.5), 0.12, 0.022, 14, 7)
+    # a coil of rope, a basket of lotus lanterns at the edge
     for k in range(4):
         torus(solid, (2.35, Y + 0.02 + k * 0.032, -L - 3.1), 0.2 - 0.012 * k, 0.018, shade(ROPE, 0.9 + 0.08 * (k % 2)), 18, 6)
     lathe(solid, [(0.25, 0.0), (0.33, 0.12), (0.36, 0.24), (0.34, 0.25), (0.28, 0.05)], 18, hexc('#b08a52'), at=(-1.5, Y, -L - 3.1), cols=[shade(hexc('#b08a52'), f) for f in (0.75, 1.0, 1.1, 0.95, 0.55)])
