@@ -36,8 +36,16 @@ const FRESH_VERT = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
 
+/** Light on white water. The sky of the night is deep blue; foam lit by it alone would glow like a neon tube, so it loses most of its colour. */
+const SPRAY_LIGHT = /* glsl */ `
+  vec3 sprayLight(float sun) {
+    vec3 l = uSunColor * 0.16 * sun + uAmbient * 0.3;
+    return mix(l, vec3(dot(l, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 1.0, 1.12), 0.9 - 0.65 * uDay);
+  }`;
+
 const FRESH_FRAG = /* glsl */ `
   ${GLSL_COMMON}
+  ${SPRAY_LIGHT}
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
   uniform sampler2D tNoise;
@@ -91,6 +99,7 @@ const FRESH_FRAG = /* glsl */ `
     float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
     float fres = 0.025 + 0.975 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
     vec3 lightCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.27) * (1.0 - 0.45 * shade);
+    lightCol = mix(lightCol, vec3(dot(lightCol, vec3(0.3, 0.55, 0.15))) * vec3(0.85, 1.05, 1.1), 0.7 - 0.7 * uDay);
     // ---- the body: clear as glass over the shallows, a green that deepens with the way the eye goes through it
     float through = depth / max(0.35, abs(V.y));
     float a1 = 1.0 - exp(-through * 0.42), a2 = 1.0 - exp(-through * 0.15);
@@ -127,7 +136,7 @@ const FRESH_FRAG = /* glsl */ `
       float cells = mix(f0, f1, abs(1.0 - 2.0 * p0));
       white = max(white, smoothstep(0.95 - 0.95 * reach, 1.3 - 0.95 * reach, cells) * smoothstep(0.03, 0.2, reach));
     }
-    vec3 lit = uSunColor * 0.16 * (1.0 - 0.5 * shade * (1.0 - air)) + uAmbient * 0.3;
+    vec3 lit = sprayLight(1.0 - 0.5 * shade * (1.0 - air));
     // the strands are round: bright on top, blue-green in the folds between them
     vec3 spray = lit * mix(vec3(0.42, 0.7, 0.74), vec3(0.97, 1.0, 1.0), smoothstep(0.42, 0.8, strand + 0.06 * F + lanes * 0.3));
     float solid = mix(smoothstep(0.0, 0.07, depth), 1.0, air);
@@ -482,7 +491,8 @@ export class Waterworks {
           vS = seed.w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uSunColor; uniform vec3 uAmbient; varying float vA; varying float vS;
+        uniform vec3 uSunColor; uniform vec3 uAmbient; uniform float uDay; varying float vA; varying float vS;
+        ${SPRAY_LIGHT}
         void main() {
           vec2 o = gl_PointCoord * 2.0 - 1.0;
           // a handful of drops of different sizes
@@ -492,7 +502,7 @@ export class Waterworks {
             a += smoothstep(1.0, 0.25, length(o - vec2(cos(w), sin(w * 1.7)) * 0.68) / (0.13 + 0.17 * fract(vS * 13.0 + k * 0.37)));
           }
           a = min(1.0, a) * 0.85 + 0.12 * smoothstep(1.0, 0.0, length(o));
-          gl_FragColor = vec4(uSunColor * 0.14 + uAmbient * 0.27, a * vA * 0.6);
+          gl_FragColor = vec4(sprayLight(0.9), a * vA * 0.6);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -525,14 +535,15 @@ export class Waterworks {
         }`,
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
-        varying float vA; varying vec3 vC; varying vec3 vX; varying vec3 vY;
+        ${SPRAY_LIGHT}
+          varying float vA; varying vec3 vC; varying vec3 vX; varying vec3 vY;
         void main() {
           vec2 o = gl_PointCoord * 2.0 - 1.0;
           float d = length(o);
           float a = smoothstep(1.0, 0.0, d); a *= a;
           // thins out towards the rock, so the puffs are not cut off along its edges
           a *= smoothstep(0.0, 1.1, groundGap(vC + vX * o.x - vY * o.y));
-          vec3 col = uSunColor * 0.14 + uAmbient * 0.3; col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.55);
+          vec3 col = sprayLight(0.9); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.5);
           gl_FragColor = vec4(col, a * vA * 0.055);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

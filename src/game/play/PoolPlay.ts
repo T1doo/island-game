@@ -3,17 +3,18 @@ import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { POOL, POOL_LEVEL, ROCK, ROPE } from '../../world/Pool';
 import type { Offer } from '../Interact';
+import { G as SHARED, GLSL_COMMON, allUniforms, throughEyes } from '../../render/globals';
 import { seat, smooth, type PlayCtx, type Toy } from './kit';
 import { Walkup } from './walkup';
 
-const G = 9.8, FAR = 130, DROPS = 70;
+const G = 9.8, FAR = 130, DROPS = 150;
 /** The rope waits and starts at this angle, back from hanging straight. */
 const BACK = -0.734;
 /** Height of the fists above the feet in the hanging pose, in body heights. */
 const REACH = 1.1;
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), AHEAD = new THREE.Vector3(), SIDE = new THREE.Vector3();
-const DOWN = new THREE.Vector3(0, -1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), WAY = new THREE.Vector3();
 
 /**
  * The plunge pool under the waterfall: a rope on the leaning tree to swing out on and let go, and a rock to dive from
@@ -29,7 +30,7 @@ export class PoolPlay implements Toy {
   // ---- the dive: seconds, where the body's middle is, its speed, how far it has turned, whether it is curled up
   private t = 0; private mid = new THREE.Vector3(); private vel = new THREE.Vector3(); private turn = 0; private tuck = 0; private curled = false; private under = 0;
   // ---- splashes
-  private drops: THREE.InstancedMesh; private ring: THREE.Mesh; private ringMat: THREE.MeshLambertMaterial;
+  private drops: THREE.InstancedMesh; private ring: THREE.Mesh; private readonly age = { value: 9 };
   private fly: { p: THREE.Vector3; v: THREE.Vector3; r: number }[] = []; private burst = 99; private wide = 1; private falling = 0;
 
   constructor(private ctx: PlayCtx) {
@@ -38,10 +39,25 @@ export class PoolPlay implements Toy {
     this.rope.position.set(ROPE.x + s * ROPE.knot.z, ROPE.y + ROPE.knot.y, ROPE.z + c * ROPE.knot.z);
     this.rest.set(ROPE.x + ROPE.peg.x * c + ROPE.peg.z * s, ROPE.y + ROPE.peg.y, ROPE.z - ROPE.peg.x * s + ROPE.peg.z * c).sub(this.rope.position).normalize();
     this.hang.copy(this.rest);
-    this.drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xeefaff, transparent: true, opacity: 0.8 }), DROPS);
+    this.drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0xeefaff, transparent: true, opacity: 0.62 }), DROPS);
     this.drops.frustumCulled = false; this.drops.count = 0;
-    this.ringMat = new THREE.MeshLambertMaterial({ color: 0xf4fdff, transparent: true, opacity: 0, depthWrite: false });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 40).rotateX(-Math.PI / 2), this.ringMat);
+    // rings of foam running outwards, broken up like all foam here
+    this.ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: { ...allUniforms(), uAge: this.age }, transparent: true, depthWrite: false, fog: false,
+      vertexShader: 'varying vec2 vP; varying vec3 vW; void main() { vP = uv * 2.0 - 1.0; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: /* glsl */ `
+        ${GLSL_COMMON}
+        uniform float uAge; varying vec2 vP; varying vec3 vW;
+        void main() {
+          float r = length(vP), n = texture2D(uNoiseTex, vW.xz * 0.31).r * 0.6 + texture2D(uNoiseTex, vW.xz * 0.93 + 0.3).g * 0.4;
+          float a = smoothstep(0.16, 0.0, abs(r - 0.82 + (n - 0.5) * 0.16)) + 0.6 * smoothstep(0.11, 0.0, abs(r - 0.52 + (n - 0.5) * 0.14));
+          a += smoothstep(0.7, 0.0, r) * exp(-uAge * 1.6) * 0.9;                 // the white patch where one went in
+          a *= smoothstep(0.3, 0.62, n + 0.3 * exp(-uAge * 2.0)) * exp(-uAge * 1.5) * smoothstep(2.4, 1.6, uAge) * smoothstep(1.0, 0.9, r);
+          gl_FragColor = vec4(uSunColor * 0.15 + uAmbient * 0.28, clamp(a, 0.0, 0.9));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    }));
     this.ring.renderOrder = 10;
     for (let i = 0; i < DROPS; i++) this.fly.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0 });
     this.group.add(this.rope, this.drops, this.ring);
@@ -105,10 +121,10 @@ export class PoolPlay implements Toy {
     this.aim();
     // the hands stay at their place on the rope, the body follows a little late
     A.copy(this.hang).multiplyScalar(ROPE.hold).add(K);
-    const lean = this.angle * smooth(BACK, -0.25, this.angle) * 0.75, up = REACH * h;
+    const lean = this.angle * smooth(BACK, -0.25, this.angle) * 0.75, up = (throughEyes ? 0.97 : REACH) * h, back = throughEyes ? 0.38 : 0.16, by = throughEyes ? 0.13 : 0;      // seen through the eyes the rope stays an arm's length off, a little to one side
     AHEAD.set(s, 0, c);
     if (this.grip >= 1) {
-      seat(pl, A.x - AHEAD.x * (up * Math.sin(-lean) + 0.16), A.y - up * Math.cos(lean), A.z - AHEAD.z * (up * Math.sin(-lean) + 0.16), ROPE.yaw, -lean);
+      seat(pl, A.x - AHEAD.x * (up * Math.sin(-lean) + back) + AHEAD.z * by, A.y - up * Math.cos(lean), A.z - AHEAD.z * (up * Math.sin(-lean) + back) - AHEAD.x * by, ROPE.yaw, -lean);
     }
     const w = smooth(0.2, 0.9, this.grip), ch = pl.character;
     for (const [side, d] of [['L', -0.055], ['R', 0.055]] as const) {
@@ -193,23 +209,25 @@ export class PoolPlay implements Toy {
       const a = Math.random() * Math.PI * 2, out = (0.5 + Math.random() * 1.7) * size;
       d.p.set(x + Math.cos(a) * 0.3 * size, POOL_LEVEL, z + Math.sin(a) * 0.3 * size);
       d.v.set(Math.cos(a) * out, (2.2 + Math.random() * 3.4) * Math.sqrt(size), Math.sin(a) * out);
-      d.r = (0.025 + Math.random() * 0.055) * Math.sqrt(size);
+      d.r = (0.011 + Math.random() ** 2 * 0.034) * Math.sqrt(size);
     }
     this.ctx.audio.playAt(size > 1 ? 'splash_big' : 'splash_mid', x, POOL_LEVEL, z, 0.55 + 0.3 * size, 6, 70);
   }
 
   private spray(dt: number): void {
-    if (this.burst > 2.4) { this.drops.count = 0; this.ringMat.opacity = 0; return; }
+    if (this.burst > 2.4) { this.drops.count = 0; this.age.value = 9; return; }
     this.burst += dt;
     let n = 0;
     for (const d of this.fly) {
       d.v.y -= G * dt; d.p.addScaledVector(d.v, dt);
       if (d.p.y < POOL_LEVEL - 0.05) continue;
-      S.setScalar(d.r); this.drops.setMatrixAt(n++, M.compose(d.p, Q.identity(), S));
+      // drawn out along their way; right before the lens they would be as big as eggs
+      const v = d.v.length(), q = d.r * Math.min(1, 0.08 + d.p.distanceTo(SHARED.uCamPos.value) * 0.18);
+      S.set(q, q * (1.2 + 0.35 * v), q); this.drops.setMatrixAt(n++, M.compose(d.p, Q.setFromUnitVectors(UP, WAY.copy(d.v).multiplyScalar(1 / (v || 1))), S));
     }
     this.drops.count = n; this.drops.instanceMatrix.needsUpdate = true;
-    this.ring.scale.setScalar(this.wide * (0.4 + 2.6 * (1 - Math.exp(-this.burst * 1.5))));
-    this.ringMat.opacity = 0.55 * Math.exp(-this.burst * 1.7) * smooth(2.4, 1.6, this.burst);
+    this.ring.scale.setScalar(this.wide * (0.7 + 2.9 * (1 - Math.exp(-this.burst * 1.5))));
+    this.age.value = this.burst;
   }
 
   update(dt: number, time: number, input: Input | null): void {
