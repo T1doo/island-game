@@ -17,7 +17,7 @@ const DETAIL = 120;
 const SECTION = 12;
 
 /** Granite as it is quarried for paths like this: mostly blue-grey, some warmer, some paler. */
-const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66, 0.67], [0.84, 0.78, 0.69], [0.76, 0.74, 0.68], [0.56, 0.59, 0.59], [0.88, 0.85, 0.79], [0.7, 0.68, 0.62]];
+export const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66, 0.67], [0.84, 0.78, 0.69], [0.76, 0.74, 0.68], [0.56, 0.59, 0.59], [0.88, 0.85, 0.79], [0.7, 0.68, 0.62]];
 
 /** One level tread of a flight: from `d0` to `d1` metres along the way, at the height `y`. */
 interface Tread { d0: number; d1: number; y: number; rise: number }

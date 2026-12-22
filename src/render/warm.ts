@@ -22,15 +22,16 @@ export function texturesOf(obj: THREE.Object3D): Set<THREE.Texture> {
  * loaded on approach. Shown cold, such a model stops the game for as long as all of that takes in one frame.)
  *
  * `target` is the render target the scene is drawn into (Post.composer.renderTarget1): it decides the shader
- * variant, so compiling against the screen instead would compile the wrong ones.
+ * variant, so compiling against the screen instead would compile the wrong ones. `more`: pictures that only the shaders
+ * know of (uniforms added in onBeforeCompile), which cannot be found from the materials.
  */
-export async function warmObject(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, obj: THREE.Object3D, target: THREE.WebGLRenderTarget | null): Promise<void> {
+export async function warmObject(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, obj: THREE.Object3D, target: THREE.WebGLRenderTarget | null, more: THREE.Texture[] = []): Promise<void> {
   const was = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
   let compiled: Promise<unknown>;
   try { compiled = renderer.compileAsync(obj, camera, scene); } finally { renderer.setRenderTarget(was); }
   await compiled;
-  for (const t of texturesOf(obj)) {
+  for (const t of new Set([...texturesOf(obj), ...more])) {
     renderer.initTexture(t);
     await new Promise((r) => requestAnimationFrame(r));
   }

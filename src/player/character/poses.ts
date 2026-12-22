@@ -66,7 +66,7 @@ const STANDING_LEG = (s: number): Limb => ({ upper: [0.03 * s, -1, 0.02], lower:
 
 export class PoseRig {
   private bones = new Map<string, RestBone>();
-  private order: string[] = [];
+  private order: string[] = []; private large: string[] = [];
   readonly pelvisHeight: number;
 
   /** @param model the untouched model in its bind pose  @param fist finger rotations of a closed hand */
@@ -82,6 +82,7 @@ export class PoseRig {
       this.bones.set(o.name, { name: o.name, parent, localQ: o.quaternion.clone(), worldQ, worldP });
       this.order.push(o.name);
     });
+    this.large = this.order.filter((n) => !/^(index|middle|ring|pinky|thumb)_/.test(n));
     this.pelvisHeight = this.bones.get('pelvis')!.worldP.y;
   }
 
@@ -90,7 +91,7 @@ export class PoseRig {
   }
 
   /** Bone rotations (local) and pelvis position (local to the root bone) for a pose. */
-  solve(pose: BodyPose): { quats: Map<string, THREE.Quaternion>; pelvis: THREE.Vector3 } {
+  solve(pose: BodyPose, order = this.order): { quats: Map<string, THREE.Quaternion>; pelvis: THREE.Vector3 } {
     const F = new Map<string, THREE.Quaternion>();        // character-space rotation of each bone away from its rest orientation
     const local = new Map<string, THREE.Quaternion>();    // finger overrides
     const h = pose.hips ?? {};
@@ -149,7 +150,7 @@ export class PoseRig {
     limb(fHips, ['thigh_r', 'calf_r', 'foot_r'], 'ball_r', pose.legR ?? STANDING_LEG(-1), Z.clone().negate(), 'r');
 
     const world = new Map<string, THREE.Quaternion>(), quats = new Map<string, THREE.Quaternion>();
-    for (const name of this.order) {
+    for (const name of order) {
       const r = this.bones.get(name)!;
       const pw = r.parent ? world.get(r.parent)! : new THREE.Quaternion();
       const ov = local.get(name);
@@ -168,10 +169,10 @@ export class PoseRig {
     return { quats, pelvis };
   }
 
-  /** Where the joints are and how they are turned in a pose, in character space. */
-  frames(pose: BodyPose): Map<string, { p: THREE.Vector3; q: THREE.Quaternion }> {
-    const { quats, pelvis } = this.solve(pose), out = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
-    for (const name of this.order) {
+  /** Where the joints are and how they are turned in a pose, in character space. `large`: without the fingers, which is quicker. */
+  frames(pose: BodyPose, large = false): Map<string, { p: THREE.Vector3; q: THREE.Quaternion }> {
+    const order = large ? this.large : this.order, { quats, pelvis } = this.solve(pose, order), out = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
+    for (const name of order) {
       const r = this.bones.get(name)!, up = r.parent ? out.get(r.parent)! : null, rp = r.parent ? this.bones.get(r.parent)! : null;
       const local = name === 'pelvis' ? pelvis.clone() : rp ? r.worldP.clone().sub(rp.worldP).applyQuaternion(rp.worldQ.clone().invert()) : r.worldP.clone();
       out.set(name, { p: up ? local.applyQuaternion(up.q).add(up.p) : local, q: up ? up.q.clone().multiply(quats.get(name)!) : quats.get(name)!.clone() });
@@ -636,18 +637,6 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     out.push(rig.clip('dance_ripple', keys, { flow: true }));
   }
 
-  // shuffle: running on the spot, knees high, the standing foot sliding back
-  const pump = (s: number, fwd: boolean): Limb => fwd ? { upper: [0.22 * s, -0.62, 0.62], lower: [-0.12 * s, 0.55, 0.82], grip: 0.85 } : { upper: [0.28 * s, -0.72, -0.6], lower: [0.2 * s, -0.55, 0.62], grip: 0.85 };
-  const kneeUp: BodyPose = {
-    ...rig.stance({ dy: -0.04, pitch: 0.1, yaw: 0.22 }, { z: -0.08, heel: 0.35 }, { y: 0.5, z: 0.3, heel: 0.7 }),
-    spine: [0.1, -0.4, 0], head: [-0.06, 0.1, 0], armL: pump(1, true), armR: pump(-1, false),
-  };
-  const slide: BodyPose = {
-    ...rig.stance({ dy: -0.13, pitch: 0.12, yaw: 0.05 }, { z: -0.3, heel: 0.5 }, { z: 0.24 }),
-    spine: [0.1, -0.08, 0], head: [-0.08, 0.04, 0], armL: pump(1, true), armR: pump(-1, false),
-  };
-  dance('shuffle', 0.24, [kneeUp, slide, mirrorPose(kneeUp), mirrorPose(slide)], { flow: true });
-
   // seaweed: arms overhead, swaying from side to side with the forearms trailing behind
   const weed = (s: number, lag: number): BodyPose => ({
     ...sway(-s, 0.05), spine: [-0.04, 0, -0.22 * s], head: [-0.1, 0, -0.1 * s],
@@ -739,10 +728,11 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
  */
 export const TABLE = { top: 0.73, plate: 0.23, glass: [-0.2, 0.33] as [number, number] };
 
-/** Dances in the order the game cycles through them: clip name and the name shown to the player. */
-export const DANCES: { clip: string; name: string }[] = [
-  { clip: 'dance', name: '律动' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_ripple', name: '电流舞' },
-  { clip: 'dance_shuffle', name: '曳步舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
+/** Dances in the order the game cycles through them: clip name and the name shown to the player. `floor`: hands or back on the ground, not for everybody. */
+export const DANCES: { clip: string; name: string; floor?: boolean }[] = [
+  { clip: 'dance', name: '律动' }, { clip: 'dance_street', name: '街舞' }, { clip: 'dance_moon', name: '太空步' }, { clip: 'dance_robot', name: '机械舞' }, { clip: 'dance_break', name: '霹雳舞', floor: true },
+  { clip: 'dance_flare', name: '托马斯全旋', floor: true }, { clip: 'dance_shuffle', name: '鬼步舞' }, { clip: 'dance_kemu', name: '科目三' }, { clip: 'dance_floss', name: '甩手舞' },
+  { clip: 'dance_ripple', name: '电流舞' }, { clip: 'dance_disco', name: '迪斯科' }, { clip: 'dance_hula', name: '草裙舞' }, { clip: 'dance_seaweed', name: '海草舞' }, { clip: 'dance_whirl', name: '旋风转' },
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */

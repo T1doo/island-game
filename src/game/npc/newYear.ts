@@ -13,7 +13,7 @@ export const FROM = 20.2, TO = 1.6;
 export const RAFT = { x: -2, z: 257 };
 
 /** their place on the sand, and what they do there until midnight */
-const PLACES: Record<string, [x: number, z: number, before: ActId]> = {
+export const PLACES: Record<string, [x: number, z: number, before: ActId]> = {
   haishen: [9.2, 218.6, 'behind'], doudou: [10.6, 219.6, 'dance'], yuer: [11.7, 219.9, 'pose'], linnainai: [7.7, 218.2, 'host'],
   agui: [14.4, 217.6, 'chat'], dapeng: [15.8, 218.1, 'stand'], tang: [18.6, 217.9, 'dance'], ayin: [20.1, 217.2, 'strum'],
   chenbo: [5.2, 217.9, 'behind'], qiuyi: [3.8, 217.4, 'stand'], laoqiao: [12.9, 216.6, 'check'], alang: [22.2, 218.6, 'look'],
