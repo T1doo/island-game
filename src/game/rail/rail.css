@@ -1,0 +1,15 @@
+/* The little train: speed, steam and the next station while aboard; the ticket from the counter. */
+.rail-hud { position: absolute; left: 50%; top: 16px; transform: translate(-50%, -8px); display: inline-flex; align-items: center; gap: 12px; padding: 7px 18px; border-radius: 999px; background: rgba(8, 44, 66, 0.62); color: #eafaff; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 4px 16px rgba(4, 30, 48, 0.3), inset 0 0 0 1px rgba(190, 240, 255, 0.22); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity 0.35s ease, transform 0.35s ease; }
+.rail-hud.show { opacity: 1; transform: translate(-50%, 0); }
+.rail-hud .rail-speed { min-width: 64px; text-align: right; }
+.rail-hud .rail-bar { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.rail-hud .rail-bar b { display: block; width: 62px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.rail-hud .rail-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f0c675, #fff3d6); transform-origin: 0 50%; }
+.rail-hud .rail-bar.fire i { background: linear-gradient(90deg, #ff6a2a, #ffc25a); }
+.rail-hud .rail-bar.off { display: none; }
+html.touch .rail-hud { top: 10px; font-size: 13px; padding: 5px 13px; gap: 9px; }
+html.touch .rail-hud .rail-bar b { width: 42px; }
+.rail-ticket { position: absolute; left: 50%; top: 24%; width: min(400px, 78vw); transform: translate(-50%, 24px) rotate(-2deg) scale(0.94); opacity: 0; pointer-events: none; transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1); border-radius: 8px; box-shadow: 0 14px 36px rgba(10, 30, 40, 0.42); }
+.rail-ticket.show { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
+html.touch .rail-ticket { top: 14%; width: min(330px, 46vw); }
+@media (prefers-reduced-motion: reduce) { .rail-hud, .rail-ticket { transition: none; } }

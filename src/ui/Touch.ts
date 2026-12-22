@@ -80,6 +80,7 @@ const REWRITE: [RegExp, string][] = [
   [/ · 再按 B 换一种舞/g, ' · 再点「动作」里的跳舞换一种'], [/ · 按 B 跟着跳舞/g, ' · 点「动作」跟着跳舞'],
   [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
   [/W 升帆 · S 收帆 · A D 转舵 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点互动键放开船舵'],
+  [/W 开大汽门 · S 关小 · 空格 刹车 · R 换前进后退 · Q 汽笛 · 按 E 交还司机/g, '摇杆前推开大汽门 · 后拉关小 · 按住「刹车」 · 点「后退」「前进」换向 · 点互动键交还司机'],
   [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
   [/移动鼠标瞄准 · 空格 开炮 · 按 E 离开火炮/g, '滑动屏幕瞄准 · 点「开炮」 · 点互动键离开火炮'],
   [/W 拉帆前进 · S 减速倒退 · A D 转舵 · Shift 压舷加速 · 按 E 下船/g, '摇杆前推拉帆 · 后拉减速倒退 · 左右转舵 · 点「压舷」加速 · 点互动键下船'],
@@ -207,11 +208,11 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', raft: '下筏', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', pole: '松手', sand: '稍等', raft: '下筏', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
-      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
+      code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || ride() === 'footplate' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
     }, 'primary');
     this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
