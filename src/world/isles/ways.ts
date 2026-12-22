@@ -3,7 +3,7 @@ import type { Station } from '../routePlan';
 import type { FineGround } from './ground';
 import type { IsleArch } from './data';
 
-/** A footpath of the islands as it is laid in stone (Trail.lay). */
+/** A footpath of the islands as it is laid in stone (Trail.annex). */
 export interface IsleWay {
   isle: string; id: string;
   stations: Station[];

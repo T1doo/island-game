@@ -35,6 +35,7 @@ export class TrailSide {
     this.words();
     this.miles();
     this.benches();
+    this.promises();
   }
 
   private put(asset: string, x: number, z: number, yaw: number, o: PlaceOptions, clear: number): void {
@@ -141,6 +142,25 @@ export class TrailSide {
       const s = S[i], tx = Math.sin(at.yaw) * 0.55 - s.dx * 0.85, tz = Math.cos(at.yaw) * 0.55 - s.dz * 0.85, yaw = Math.atan2(tx, tz);
       this.put('mileStone', at.x, at.z, yaw, { y: at.y, solid: 'low', far: 150 }, 0.45);
       this.carving.add({ text: `里程 ${left}` as CarvedText, x: at.x + Math.sin(yaw) * 0.068, y: at.y + 0.55, z: at.z + Math.cos(yaw) * 0.068, yaw });
+    }
+  }
+
+  // ------------------------------------------------------------------ three small stones that keep one's spirits up
+  private promises(): void {
+    const S = this.plan.stations, L = this.plan.length, size = 0.44;
+    for (const [text, dist, reach, back] of [['快到了', 232, 30, null], ['真的快到了', 712, 40, null], ['这次没骗你', L - 5, 34, '辛苦啦']] as const) {
+      let at: Stand | null = null, i = 0;
+      // the nearest free place, one side after the other
+      for (const k of S.map((_, n) => n).slice(4, -1).filter((n) => Math.abs(S[n].dist - dist) < reach).sort((p, q) => Math.abs(S[p].dist - dist) - Math.abs(S[q].dist - dist))) {
+        at = this.stand(k, 1, 0.5, 0.42) ?? this.stand(k, -1, 0.5, 0.42);
+        if (at) { i = k; break; }
+      }
+      if (!at) { if (import.meta.env.DEV) console.info('[trail] no place for', text); continue; }
+      const { x, z, yaw: side } = at, y = at.y - 0.05, d = S[i];
+      const yaw = Math.atan2(Math.sin(side) * 0.6 - d.dx * 0.8, Math.cos(side) * 0.6 - d.dz * 0.8), where = { on: 'wordRockA', x, y, z, scale: size };
+      this.put('wordRockA', x, z, yaw, { y, solid: 'low', far: 130, scale: size }, 0.6);
+      this.carving.add({ text, ...where, yaw, side: -0.035, up: 0.34 });
+      if (back) this.carving.add({ text: back, ...where, yaw: yaw + Math.PI, back: true, up: 0.38 });
     }
   }
 

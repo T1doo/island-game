@@ -54,7 +54,7 @@ export class Isles {
     const main = way('main'), top = way('top'), S = main.stations, T = top.stations, fork = main.places.landing, home = w.meta.landmarks.spawn;
     for (const o of ways) {
       const joins = o === main ? [[T[0].x, T[0].z, 2.3]] : [];
-      trail.lay(o.stations, o.ground, o.bridge, joins, o === top);
+      trail.annex(o.stations, o.ground, o.bridge, joins, o === top);
     }
     /** a point beside station `i`: `l` metres to the right of it, `f` metres on */
     const at = (P: typeof S, i: number, l: number, f = 0): { x: number; y: number; z: number } => { const s = P[i]; return { x: s.x - s.dz * l + s.dx * f, y: s.y, z: s.z + s.dx * l + s.dz * f }; };

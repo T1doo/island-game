@@ -61,6 +61,8 @@ import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
+import { applyWays } from '../world/waysGround';
+import { ForestWays } from '../world/ForestWays';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
 import { Isles } from '../world/isles/Isles';
@@ -145,6 +147,7 @@ export class Game {
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
   readonly route: Route;
+  private ways: ForestWays;
   readonly sites: Sites;
   readonly dressing: Dressing;
   private readonly shadowCull: ShadowCull;
@@ -290,6 +293,7 @@ export class Game {
     applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
+    applyWays(assets);           // the beds of the paths through the western rainforest
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -309,6 +313,7 @@ export class Game {
     this.isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.isles.lay(this.route.trail);                        // its paths in the same stone
+    this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
@@ -335,6 +340,7 @@ export class Game {
     this.scene.add(scenery.group);
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
+    this.ways.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);

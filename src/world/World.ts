@@ -54,6 +54,8 @@ export interface Deck {
   /** how far it reaches past a and past b, so that a bend between two decks leaves no gap */
   lapA: number; lapB: number;
   ux: number; uz: number; len: number; minX: number; maxX: number; minZ: number; maxZ: number;
+  /** boards, not stone: what a footstep on it sounds like */
+  wood?: boolean;
 }
 const DECK_LAP = 0.4;
 
@@ -270,6 +272,7 @@ export class World {
   /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
   deckAt(x: number, z: number, feetY: number): number {
     let top = -Infinity;
+    this.onBoards = false;
     const list = this.under?.active ? undefined : this.deckGrid.get(this.key(x, z));
     if (list) for (const d of list) {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
@@ -279,10 +282,13 @@ export class World {
       const across = rz * d.ux - rx * d.uz - (d.side ? d.side(t) : 0);
       if (across > d.half || across < -d.half) continue;
       const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);
-      if (feetY > y - 0.75 && y > top) top = y;
+      if (feetY > y - 0.75 && y > top) { top = y; this.onBoards = !!d.wood; }
     }
     return top;
   }
+
+  /** Is the walkway that `deckAt` found last one of boards? */
+  onBoards = false;
 
   addDeck(ax: number, az: number, ya: number, bx: number, bz: number, yb: number, half: number, lift?: (t: number) => number, side?: (t: number) => number, lapA = DECK_LAP, lapB = DECK_LAP): Deck {
     const len = Math.hypot(bx - ax, bz - az) || 1e-3, pad = half + Math.max(lapA, lapB) + 0.5;
