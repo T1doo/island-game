@@ -54,7 +54,7 @@ def lobby(P):
     P('foot_trophies', w, 0.012, -7.75, 90)
     P('foot_vending', 15.75, 0.012, n + 0.42, 0)
     P('bench_cushion', 13.6, 0.012, s - 0.32, 180)
-    P('plant_palm', 15.9, 0.012, s - 0.45)
+    P('plant_fig', 15.9, 0.012, s - 0.45)
     P('plant_fig_small', 14.75, 0.012, n + 0.4)
     for x in (10.2, 13.0, 15.4):
         for z in (-11.2, -8.3):
@@ -98,7 +98,7 @@ def galleries(P):
     P('sideboard_walnut', 13.6, y, ZN + 0.16, 0)
     P('bottles', 13.2, y + 0.8, ZN + 0.4)
     P('kettle_set', 14.0, y + 0.8, ZN + 0.4)
-    P('plant_palm_big', 15.65, y, ZN + 0.85)
+    P('plant_paradise', 15.65, y, ZN + 0.85)
     P('plant_fig', 9.0, y, ZN + 0.95)
     P('floor_lamp_tripod', 15.5, y, -10.8)
     # west: table football
@@ -118,7 +118,7 @@ def galleries(P):
 
 def outside(P):
     P('foot_statue', X1 + 1.0, 0, -7.05, 90, o=1)
-    P('plant_palm_big', X1 + 0.75, 0, -12.0, 0, o=1)
+    P('plant_fig', X1 + 0.75, 0, -12.0, 0, o=1)
     for z in (-11.75, -7.85):
         P('sconce', X1 + 0.155, 2.1, z, 90, o=1)
     for x in (-15.6, -13.9, 13.9, 15.6):
