@@ -16,7 +16,7 @@ export type Anim =
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
   | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
-  | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishMiss' | 'pitonDrive'
+  | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishKeep' | 'fishFree' | 'fishMiss' | 'roast' | 'roastTurn' | 'pitonDrive'
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
@@ -65,12 +65,15 @@ const STATES: Record<string, StateDef> = {
   keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
+/** Everything a body can be asked to do besides walking (tools/firstperson/poses.session.mjs goes through all of them). */
+export const ANIMS = Object.keys(STATES);
+
 /** getting into and out of a pose from standing: the clip played in between */
-const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
-const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
+const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
+const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishMiss', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
+const RESTART = new Set(['lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
@@ -143,6 +146,8 @@ export class Animator {
   get gait(): number { return this.gaitPhase; }
   /** Where the climbing cycle is, 0..1: one reach of the hands at 0 and one at 0.5. */
   get climbCycle(): number { return this.climbPhase; }
+  /** On a ladder the cycle is where the climber is on it, not how long they have climbed (see `Grasp.ladder`). */
+  climbAt: number | null = null;
   private once: { name: string; left: number; fade: number } | null = null;
   private prev = 'idle';
   /** Seconds since the current state began. */
@@ -230,7 +235,7 @@ export class Animator {
       if (this.once.left <= this.once.fade || (moving && this.once.name === 'jumpLand')) this.once = null;
     }
     // nothing to do for a while: stretch, look out to sea, draw in the sand
-    if (this.once && this.fidget === this.once.name && anim !== 'idle') this.once = null;
+    if (this.once && this.fidget === this.once.name && (anim !== 'idle' || !this.restless)) this.once = null;
     this.stillFor = anim === 'idle' ? this.stillFor + dt : 0;
     if (this.urge && this.stillFor > 0.45 && !this.once && this.restless) { this.fidget = this.clips.has(this.urge) ? this.urge : ''; if (this.fidget) this.playOnce(this.fidget, 1, 0.25); this.urge = ''; this.boredIn = 9 + Math.random() * 8; }
     if (anim !== 'idle' || this.once || !this.restless) this.boredIn = Math.max(this.boredIn, 7 + Math.random() * 7);
@@ -294,7 +299,7 @@ export class Animator {
       lift = st.lift ?? 0;
       const a = this.action(clip);
       if (a) {
-        if (st.phase) { this.climbPhase = (((this.climbPhase + (dt * speed) / st.phase) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
+        if (st.phase) { this.climbPhase = ((((this.climbAt ?? this.climbPhase + (dt * speed) / st.phase)) % 1) + 1) % 1; a.timeScale = 0; a.time = this.climbPhase * a.getClip().duration; }
         else a.timeScale = st.rate ? st.rate(speed) : 1;
       }
     }

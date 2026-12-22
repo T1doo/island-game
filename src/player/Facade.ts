@@ -164,11 +164,11 @@ export class Facade {
       const x = p.x - nx * s, z = p.z - nz * s, f = w.groundAt(x, z, p.y + PULL - 0.1);
       if (f < p.y + 0.12 && !(f > p.y - 0.4 && this.front(p.x, p.z, nx, nz, p.y + 0.3, p.y + 0.9) < s)) continue;
       if (f > p.y + PULL + 0.35 || w.blocked(x, z, 0.3, f) || w.ceilingAt(x, z, 0.24, f) < f + 1.72 || !w.roomFor(x, z, 0.24, f + 0.5, f + 1.6)) continue;
-      // the lowest height at which the body gets across, bent low
+      // the lowest height at which the body gets across, half upright
       for (let top = Math.max(f, p.y + 0.1); top < p.y + PULL + 0.36; top += 0.1) {
         let free = true;
-        for (let u = -0.05; u < s && free; u += 0.12) free = w.roomFor(p.x - nx * u, p.z - nz * u, 0.17, Math.max(top + 0.06, u > s - 0.3 ? f + 0.45 : 0), top + 1.25);
-        if (free && w.roomFor(p.x + nx * BACK, p.z + nz * BACK, BODY, p.y + 0.12, top + 1.3)) return { at: p.clone().set(x, f, z), top };
+        for (let u = -0.05; u < s && free; u += 0.12) free = w.roomFor(p.x - nx * u, p.z - nz * u, 0.17, Math.max(top + 0.06, u > s - 0.3 ? f + 0.45 : 0), top + 1.5);
+        if (free && w.roomFor(p.x + nx * BACK, p.z + nz * BACK, BODY, p.y + 0.12, top + 1.5)) return { at: p.clone().set(x, f, z), top };
         if (!w.roomFor(p.x + nx * BACK, p.z + nz * BACK, BODY, p.y + 0.12, top + H * 0.6)) break;
       }
     }

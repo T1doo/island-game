@@ -22,7 +22,7 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, n
 scene.add(sun, sun.target); sun.target.position.set(0, 6, 0); sun.position.y += 6;
 G.uSunDir.value.copy(sun.position).normalize(); G.uSunDisc.value.copy(G.uSunDir.value);
 const props = new Map();
-registerParts(props, await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/sail.glb'), false);
+registerParts(props, await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/models/${q.get('pack') || 'sail'}.glb`), false);
 const mats = new SailMaterials('/');
 const root = new THREE.Group(); scene.add(root);
 const put = (name, x = 0, y = 0, z = 0, ry = 0) => { const g = buildModel(props, mats, name, true, '#' + (q.get('tint') || 'd9553f')); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
@@ -35,7 +35,7 @@ if (!q.get('asset')) {
   for (const s of [1, -1]) { for (const z of [-5.4, -2.2, 1, 4.2, 7.4]) gun(s * (SHIP_HALF[Math.round(z) + 19] - 1.15), 0.9, z, s); for (const z of [3.4, 7]) gun(s * (SHIP_HALF[Math.round(z) + 19] - 1.2), 3.3, z, s); }
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x2f8fa3, roughness: 0.4, transparent: true, opacity: 0.8 }));
   sea.rotation.x = -Math.PI / 2; if (!q.get('dry')) scene.add(sea);
-} else { let x = 0; for (const n of q.get('asset').split(',')) { put(n, x); x += +(q.get('gap') || 3); } }
+} else { let x = 0; for (const n of q.get('asset').split(',')) { put(n, x, n === 'junk_sail' ? 2.2 : 0, n === 'junk_sail' ? 1.28 : 0); x += +(q.get('gap') || 3); } }
 await mats.ready();
 const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 500);
 renderer.shadowMap.needsUpdate = true;

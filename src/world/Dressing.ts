@@ -41,6 +41,8 @@ const AS_DRAWN = new Set([
   'stoneArch', 'dolmen', 'well', 'swingFrame', 'noticeBoard', 'netRack', 'fishRack', 'boardRack', 'clothesline', 'grill', 'lighthouse',
   'tent', 'stoneHeadA', 'stoneHeadB', 'monolithA', 'monolithB', 'monolithC', 'monolithD',
 ]);
+/** Metres from which the far model of a set piece is drawn, if it has one. */
+const FAR = 24;
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /**
@@ -126,6 +128,9 @@ export class Dressing {
     this.loose.push({ obj, center, radius, far });
   }
 
+  /** A batch made elsewhere (the stone path), drawn and hidden with the others. */
+  batch(b: StaticBatch): void { this.group.add(b); this.batches.push(b); }
+
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
     const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind.startsWith('leaf');
@@ -150,15 +155,21 @@ export class Dressing {
       }, 0));
       const shade = 60 * tops.get(q.asset)! * q.m.getMaxScaleOnAxis() + 20;
       for (const part of parts) {
-        const g = part.lods[0], dm = this.material(q.asset, part);
+        const dm = this.material(q.asset, part);
         // the second set of uv holds the wind's grip, which only cloth and leaves need
         const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
+        // (creepers lie flat on their rock: a shadow of their own would not be seen)
         // some finely made things bring a plain shape that throws the shadow for all of them
-        const plain = part.key.endsWith('-shade'), cast = dm.shadow && (plain || !parts.some((p) => p.key.endsWith('-shade')));
-        const key = `${dm.mat.uuid}|${layoutOf(g, keep)}|${cast}`;
-        let to = groups.get(key);
-        if (!to) groups.set(key, to = { dm, keep, cast, plain, items: [] });
-        to.items.push({ geometry: g, matrix: q.m, tint: q.tint, far: q.far + 30, shade });
+        const plain = part.key.endsWith('-shade'), cast = dm.shadow && !/^creeper/.test(q.asset) && (plain || !parts.some((p) => p.key.endsWith('-shade')));
+        // finely made pieces bring a plainer model for the distance (tools/blender/squeeze.mjs)
+        const swap = part.lods[2] ? FAR : Infinity;
+        for (const [g, near, far] of [[part.lods[0], undefined, Math.min(q.far + 30, swap)], [part.lods[2], FAR, q.far + 30]] as const) {
+          if (!g) continue;
+          const key = `${dm.mat.uuid}|${layoutOf(g, keep)}|${cast}`;
+          let to = groups.get(key);
+          if (!to) groups.set(key, to = { dm, keep, cast, plain, items: [] });
+          to.items.push({ geometry: g, matrix: q.m, tint: q.tint, near, far, shade });
+        }
       }
     }
     this.queue = [];

@@ -29,11 +29,11 @@ const SEEN = 24;
  */
 export class Parlour {
   readonly games: ParlourGame[] = [];
+  private left: ParlourGame | null = null;
   private on: ParlourGame | null = null;
   private eyes = new Eyes();
   private ctx: ParlourCtx;
-  private headless = false; private took = false;
-  private at = new THREE.Vector3();
+  private took = false;
 
   constructor(private host: ParlourHost) {
     const { player, camera, store, notify, first, fov, villas } = host;
@@ -68,6 +68,7 @@ export class Parlour {
   }
 
   private start(g: ParlourGame): void {
+    if (this.left === g) this.tidy();
     g.start();
     if (g.active) this.on = g;
   }
@@ -79,11 +80,14 @@ export class Parlour {
     hint(g.hint());
   }
 
+  /** Once the picture is back with the player, the table they left is laid out for the next game. */
+  private tidy(): void { this.left?.tidy(); this.left = null; }
+
   private stop(): void {
     const g = this.on;
     if (!g) return;
     const s = g.view, dx = s.to.x - s.at.x, dz = s.to.z - s.at.z;
-    g.stop(); this.on = null;
+    g.stop(); this.on = null; this.left = g;
     this.host.look(Math.atan2(-dx, -dz), 0.2);
     this.host.player.yaw = Math.atan2(dx, dz);
   }
@@ -91,7 +95,7 @@ export class Parlour {
   update(dt: number, input: Input | null): void {
     const cam = this.host.camera.position, g = this.on;
     this.ctx.sound.listen(cam.x, cam.y, cam.z, this.host.camYaw());
-    if (g && this.host.player.state !== 'pose') { g.active = false; g.stop(); this.on = null; }          // carried off by something else
+    if (g && this.host.player.state !== 'pose') { g.active = false; g.stop(); this.on = null; this.left = g; }          // carried off by something else
     if (this.on) this.on.update(dt, input);
     for (const o of this.games) {
       const near = o === this.on || o.centre.distanceToSquared(cam) < SEEN * SEEN;
@@ -99,26 +103,19 @@ export class Parlour {
       if (o !== this.on) o.rest(dt, near);
     }
     this.eyes.update(dt, this.on ? this.on.view : null);
+    if (this.left && !this.eyes.on) this.tidy();
   }
 
   /** Once a frame after the camera rig. */
   view(): void {
-    const { camera, player, first, fov } = this.host, ch = player.character;
+    const { camera, fov } = this.host;
     if (!this.eyes.on) {
-      if (this.took) { this.took = this.headless = false; ch.headless = first(); camera.near = 0.05; camera.fov = fov(); camera.updateProjectionMatrix(); }
+      if (this.took) { this.took = false; camera.near = 0.05; camera.fov = fov(); camera.updateProjectionMatrix(); }
       return;
     }
     this.eyes.apply(camera, fov());
-    // the head is in the way only where the camera is inside it
-    ch.neck(this.at); this.at.y += 0.12;
-    const hide = this.at.distanceTo(camera.position) < 0.42;
-    if (ch.headless !== hide) ch.headless = hide;
-    this.headless = hide;
     this.took = true;
   }
-
-  /** the camera is at the player's own eyes: the bird on the shoulder would fill the picture */
-  get close(): boolean { return this.headless; }
 
   /** Where the picture begins. */
   get near(): number { return this.host.camera.near; }

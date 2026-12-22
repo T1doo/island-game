@@ -116,6 +116,7 @@ export class World {
   private static readonly HASH = 8;
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
+  private readonly deckGrid = new Map<number, Deck[]>();
   private readonly blockGrid = new Map<number, Block[]>();
   private readonly hullGrid = new Map<number, PlacedHull[]>();
   /** every hull registered with addHull; `camera`: the boom stays out of it */
@@ -261,8 +262,8 @@ export class World {
   /** Height of the highest walkway that feet at `feetY` can stand on here, or -Infinity. */
   deckAt(x: number, z: number, feetY: number): number {
     let top = -Infinity;
-    if (this.under?.active) return top;
-    for (const d of this.decks) {
+    const list = this.under?.active ? undefined : this.deckGrid.get(this.key(x, z));
+    if (list) for (const d of list) {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
       const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz;
       if (along < -d.lapA || along > d.len + d.lapB) continue;
@@ -282,6 +283,11 @@ export class World {
       minX: Math.min(ax, bx) - pad, maxX: Math.max(ax, bx) + pad, minZ: Math.min(az, bz) - pad, maxZ: Math.max(az, bz) + pad,
     };
     this.decks.push(d);
+    const H = World.HASH;
+    for (let a = Math.floor((d.minX - 1) / H); a <= Math.floor((d.maxX + 1) / H); a++) for (let b = Math.floor((d.minZ - 1) / H); b <= Math.floor((d.maxZ + 1) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512), list = this.deckGrid.get(key);
+      if (list) list.push(d); else this.deckGrid.set(key, [d]);
+    }
     return d;
   }
 
@@ -531,7 +537,8 @@ export class World {
       if (d > worst) worst = d;
     };
     for (const p of this.platforms) if (p.y - SLAB < y1 && p.y > y0) box(p.minX, p.maxX, p.minZ, p.maxZ);
-    for (const d of this.decks) {
+    const decks = this.deckGrid.get(this.key(x, z));
+    if (decks) for (const d of decks) {
       if (x < d.minX || x > d.maxX || z < d.minZ || z > d.maxZ) continue;
       const rx = x - d.ax, rz = z - d.az, along = rx * d.ux + rz * d.uz, t = Math.min(1, Math.max(0, along / d.len));
       const y = d.ya + (d.yb - d.ya) * t + (d.lift ? d.lift(t) : 0);

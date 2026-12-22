@@ -9,6 +9,8 @@ export interface MenuActions {
   resume(): void;
   respawn(): void;
   setHour(h: number): void;
+  /** the sky: what it is like now, and a button for something else */
+  weather: { now(): string; next(): string };
   /** Present on devices that can go full screen from a button. */
   fullscreen?: { isOn(): boolean; toggle(): void };
 }
@@ -304,6 +306,12 @@ export class Menu {
     }
     hours.append(g);
 
+    const sky = group(c, '天气');
+    segmented<SettingsData['weather']>(row(sky, '岛上的天气', '“自动”大多是晴天，偶尔下一场两三分钟的雨，傍晚多半会放晴。'), [['auto', '自动'], ['clear', '总是晴天']], d.weather, (v) => this.settings.set('weather', v));
+    const now = (k: string) => `现在：${k}。换了以后天色慢慢变，过几分钟再接着自动。`;
+    const other = row(sky, '想看点别的', now(this.actions.weather.now()));
+    button(other, '换个天气', () => { const k = this.actions.weather.next(), note = other.parentElement!.querySelector('.menu-note, small, p'); if (note) note.textContent = now(k); });
+
     const help = group(c, '遇到麻烦');
     button(row(help, '卡住了？', '把小人送回月牙湾的沙滩。'), '回到出生点', () => this.actions.respawn());
   }
@@ -350,10 +358,10 @@ export class Menu {
       [['W', 'A', 'S', 'D'], '移动'], [['Shift'], '奔跑 / 快游'], [['空格'], '跳跃 / 攀爬时上蹬'], [['C'], '蹲下慢走，再按起身 / 奔跑时翻滚 / 攀爬松手 / 下潜'],
     ]);
     keyList(group(c, '互动和动作', '出现提示时按 E：开宝箱、爬树、摘果子、坐下'), [
-      [['E'], '互动'], [['B'], '跳舞，再按换一种'], [['Z'], '坐下，再按换坐姿'], [['X'], '躺下，再按趴下'], [['V'], '挥手；按住打开动作轮盘，移动鼠标选，滚轮换页'], [['1'], '喝椰汁'], [['2'], '吃香蕉'],
+      [['E'], '互动'], [['B'], '跳舞，再按换一种'], [['Z'], '坐下，再按换坐姿'], [['X'], '躺下，再按趴下'], [['V'], '打开动作轮盘，再按关上；移动鼠标选，点一下就做，滚轮换页'], [['1'], '喝椰汁'], [['2'], '吃香蕉'],
     ]);
     keyList(group(c, '道具'), [
-      [['3'], '绳索枪'], [['4'], '岩钉'], [['F', '左键'], '使用手里的道具'], [['G'], '空中开滑翔伞'], [['J'], '喷气背包起降'],
+      [['3'], '绳索枪'], [['4'], '岩钉'], [['F', '左键'], '使用手里的道具'], [['G'], '空中开滑翔伞'], [['J'], '喷气背包起降'], [['L'], '点亮 / 收起提灯'],
     ]);
     keyList(group(c, '开车、开船、开直升机', '走到旁边按 E 上去，停稳后再按 E 下来'), [
       [['W', 'S'], '油门 / 倒退'], [['A', 'D'], '转向'], [['Shift'], '加速'], [['空格'], '手刹 / 直升机上升'], [['C'], '直升机下降'], [['Q'], '喇叭 / 汽笛'], [['L'], '车灯'],

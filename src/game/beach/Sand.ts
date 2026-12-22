@@ -147,7 +147,7 @@ export class Castles implements BeachToy {
 
 interface Find { id: string; model: string; name: string; weight: number; size: number }
 const FINDS: Find[] = [
-  { id: 'coins', model: 'findCoins', name: '一袋旧金币', weight: 22, size: 1.5 }, { id: 'bottle', model: 'findBottle', name: '漂流瓶', weight: 22, size: 1.5 },
+  { id: 'coins', model: 'findCoins', name: '一袋旧钱币', weight: 22, size: 1.5 }, { id: 'bottle', model: 'findBottle', name: '漂流瓶', weight: 22, size: 1.5 },
   { id: 'conch', model: 'findConch', name: '大海螺', weight: 20, size: 1.5 }, { id: 'compass', model: 'findCompass', name: '黄铜罗盘', weight: 14, size: 1.7 },
   { id: 'boot', model: 'findBoot', name: '一只旧靴子', weight: 15, size: 1.2 }, { id: 'pearl', model: 'findPearl', name: '珍珠贝', weight: 9, size: 1.7 },
 ];

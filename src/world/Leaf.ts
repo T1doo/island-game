@@ -14,6 +14,12 @@ export class Leaf {
   /** Is a body with its feet at this height beside the leaf (and not on the floor above or below)? */
   level(feetY: number): boolean { return feetY < this.y1 && feetY + 1.7 > this.y0; }
 
+  /** Where a hand takes hold of it: near the free end (`slides`: near the end closer to `from`), following the leaf as it moves. */
+  handle(from: { x: number; z: number }, y: number, slides = false): (out: { set(x: number, y: number, z: number): unknown }) => void {
+    const near = slides && Math.hypot(this.ax - from.x, this.az - from.z) < Math.hypot(this.bx - from.x, this.bz - from.z), k = near ? 0.1 : 0.9;
+    return (out) => { out.set(this.ax + (this.bx - this.ax) * k, y, this.az + (this.bz - this.az) * k); };
+  }
+
   /** Moves a round body out of the leaf. True when it was touching. */
   push(p: { x: number; z: number }, radius: number): boolean {
     const dx = this.bx - this.ax, dz = this.bz - this.az, l2 = dx * dx + dz * dz || 1e-6;

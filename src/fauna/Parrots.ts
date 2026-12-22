@@ -153,7 +153,7 @@ export class Parrots {
     const other = b === this.guest && this.host.wearing();          // the player's own has the right shoulder, a guest takes the left one
     if (seat.parent) seat.parent.matrixWorldNeedsUpdate = true;      // its matrix is set by hand, so three would leave it where it was last drawn
     seat.localToWorld(W.set(other ? 0.37 : 0, 0, 0));
-    const along = p.state === 'fly' || p.state === 'zip' || p.gliding, over = p.state === 'swim', away = along || over;
+    const along = p.state === 'fly' || p.state === 'zip' || p.posing === 'bar' || p.gliding, over = p.state === 'swim', away = along || over;
     if (away && b.state !== 'along') { if (b.state === 'shoulder') { b.pos.copy(W); b.yaw = p.yaw; b.v = 1; b.vy = 1.5; } b.state = 'along'; }
     if (b.state === 'along') {
       if (!away) { b.state = 'come'; }
@@ -198,6 +198,8 @@ export class Parrots {
   }
 
   // ------------------------------------------------------------------------------------------ every frame
+  /** no flights in the rain */
+  rain = false;
   update(dt: number, time: number, camera: THREE.PerspectiveCamera, view: THREE.Frustum, hour: number, reach: number, zoom: number): void {
     this.time = time;
     const cam = camera.position, p = this.host.player, night = hour < 5.6 || hour > 19.8, far = Math.max(1, zoom) * reach;
@@ -213,7 +215,7 @@ export class Parrots {
       const d = Math.hypot(r.x - cam.x, r.z - cam.z);
       if (d > 330 * far) continue;
       if (!r.made) this.settle(r);
-      if (time > r.leave) { if (night) r.leave = time + 30; else this.flush(r, null, 4 + Math.floor(Math.random() * 5)); }
+      if (time > r.leave) { if (night || this.rain) r.leave = time + 30; else this.flush(r, null, 4 + Math.floor(Math.random() * 5)); }
     }
     for (const b of this.birds) {
       if (b.state === 'gone' || !b.kind.skel) continue;

@@ -3,13 +3,10 @@ import type { GameAssets } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import { buildShape, type SolidShape } from './Solids';
 import type { World } from './World';
-import { seaHeight } from './waves';
 
-/** One-off set pieces: pier, boat, cave portal, camp, beach furniture, signposts, beach decorations. */
+/** One-off set pieces: camp, summit cairn, beach decorations. */
 export class Props {
   readonly group = new THREE.Group();
-  private boat: THREE.Group | null = null;
-  private boatHome = new THREE.Vector3();
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
   private shapes = new Map<string, SolidShape | null>();
   /** Beach loungers the player can lie on. */
@@ -20,16 +17,6 @@ export class Props {
     const lm = world.meta.landmarks;
     this.campfire = { x: lm.camp.x, y: world.heightAt(lm.camp.x, lm.camp.z), z: lm.camp.z };
 
-    // pier (model runs along +Z from the shore, deck at y = 1.55)
-    const pier = this.spawn('pier', lm.pier.x, 0, lm.pier.z, 0);
-    if (pier) {
-      const hw = lm.pier.width / 2 + 0.15;
-      world.platforms.push({ minX: lm.pier.x - hw, maxX: lm.pier.x + hw, minZ: lm.pier.z - 2.2, maxZ: lm.pier.z + lm.pier.len + 0.2, y: lm.pier.deck });
-      world.platforms.push({ minX: lm.pier.x - 3.3, maxX: lm.pier.x + 3.3, minZ: lm.pier.z + lm.pier.len, maxZ: lm.pier.z + lm.pier.len + 5.6, y: lm.pier.deck });
-    }
-    this.boat = this.spawn('boat', lm.pier.x + 5.2, 0, lm.pier.z + lm.pier.len - 7, 1.3);
-    if (this.boat) this.boatHome.copy(this.boat.position);
-
     // (the mouth of 回声洞 is a real opening now: see src/cave)
 
     // cairn and pennant on the very top of the peak
@@ -39,11 +26,7 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    const sp = lm.spawn;          // (what stands on the beaches is laid out in Beaches.ts)
-    for (const [x, z, r] of [[sp.x - 5, sp.z - 13, 0.5], [-30, -14, 2.0], [lm.pier.x - 3, lm.pier.z - 12, -0.8], [lm.clearing.x + 10, lm.clearing.z + 14, 1.2]] as [number, number, number][]) {
-      this.place('signpost', x, z, r);
-      world.addCollider(x, z, 0.16);
-    }
+    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in Signposts.ts and BaySigns.ts)
 
     // starfish and shells along the sandy beaches
     this.scatterBeach('starfish', 110, 1);
@@ -129,17 +112,6 @@ export class Props {
       im.receiveShadow = true; im.castShadow = false;
       im.frustumCulled = false;
       this.group.add(im);
-    }
-  }
-
-  update(time: number): void {
-    if (this.boat) {
-      const h = this.boatHome, w = this.world;
-      const at = (x: number, z: number) => seaHeight(x, z, time, w.waveAtten(x, z));
-      const y = at(h.x, h.z);
-      this.boat.position.set(h.x + Math.sin(time * 0.31) * 0.25, y + 0.02, h.z + Math.cos(time * 0.23) * 0.2);
-      const fx = Math.sin(1.3), fz = Math.cos(1.3);
-      this.boat.rotation.set((at(h.x - fz, h.z + fx) - at(h.x + fz, h.z - fx)) * 0.22, 1.3 + Math.sin(time * 0.17) * 0.08, (at(h.x + fx * 1.6, h.z + fz * 1.6) - at(h.x - fx * 1.6, h.z - fz * 1.6)) * 0.2, 'YXZ');
     }
   }
 }

@@ -1,3 +1,4 @@
+import type { Hold } from '../../player/Touch';
 import * as THREE from 'three';
 import { buildHull, hullAt, type Hull } from '../../world/Hull';
 import { Leaf, turnLeaf } from '../../world/Leaf';
@@ -20,7 +21,7 @@ const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
 /** Not worth a collision shape, or lying flat. */
 const NO_HULL = /^(bRug|bVerge|bRidge)/;
 /** The camera passes these by (not the posts: without them there is a slit at the end of every wall). */
-const THIN = /^(bRail|bNewel|bStilt|bBeam|bSteps|bStairs|bDoor$|bBed|bTable|bChair|bArmchair|bDresser|bKitchen|bLamp|bPlant|bShelf)/;
+const THIN = /^(bRail|bNewel|bStilt|bBeam|bSteps|bStairs|bDoor$|bBed|bTable|bChair|bArmchair|bDresser|bKitchen|bLamp|bPlant|bShelf|bVase|bShipLamp|bGlobe|bTeaTable|bRocker|bShipModel|bGramophone)/;
 
 interface Batch { meshes: THREE.InstancedMesh[]; cap: number; n: number; indoor: boolean }
 /** How a door hangs: turned about its hinges by `at` (0 shut, 1 open). */
@@ -28,6 +29,8 @@ interface Hung { p: Piece; at: number; hull: PlacedHull | null; shown: boolean; 
 export const HINGE = -0.565, SWING = 1.75;
 /** the leaf of scenery_build.py */
 const WIDE = 1.147, TALL = 2;
+
+const STIR = new THREE.Matrix4();
 
 /** Draws the houses in batches (one per model, made once for the largest house there can be) and keeps their collision. */
 export class HouseView {
@@ -41,11 +44,14 @@ export class HouseView {
   private leaves = new Map<Piece, Hung>();
   private born = new Map<Piece | Item, number>();
   private moving = 0;
+  private time = 0;
   private filledAt = new THREE.Vector3(1e9, 0, 0);
   private glowLevel = { value: 0 };
   private pools: THREE.InstancedMesh;
   private lampAttr: THREE.InstancedBufferAttribute;
   private toWarm: string[] = [];
+  /** which copy in its batch a piece of furniture is */
+  private slots = new Map<Item, number>();
 
   constructor(private world: World, private models: Models) {
     for (const name of [...FRAME, ...FINISHED, ...ROOFED, ...FURNITURE]) {
@@ -154,6 +160,9 @@ export class HouseView {
     return { x, y: p.y, z, yaw: yaw + SWING * at };
   }
 
+  /** The handle of a door, wherever it swings. */
+  handle(p: Piece, from: THREE.Vector3): Hold | undefined { return this.leaves.get(p)?.leaf.handle(from, p.y + 1.0); }
+
   toggleDoor(p: Piece): void {
     p.open = !p.open;
     const l = this.leaves.get(p);
@@ -164,12 +173,14 @@ export class HouseView {
   private fill(time: number): void {
     const cam = this.filledAt, white = new THREE.Color(1, 1, 1), tint = new THREE.Color(), m = new THREE.Matrix4(), off = new THREE.Color(0.22, 0.2, 0.19);
     for (const b of this.batches.values()) b.n = 0;
+    this.slots.clear();
     const add = (name: string, x: number, y: number, z: number, yaw: number, color: number, of: Piece | Item | null, near: number) => {
       const b = this.batches.get(name);
       if (!b || b.n >= b.cap || Math.hypot(x - cam.x, z - cam.z) > near) return;
       const age = of ? time - (this.born.get(of) ?? -9) : 9, e = age < 0.32 ? 1 - age / 0.32 : 0;       // it comes down the last bit and settles
       m.makeRotationY(yaw).setPosition(x, y + 0.55 * e * e, z);
       const dark = !!of && 'on' in of && of.on === false;
+      if (of && 'a' in of) this.slots.set(of, b.n);
       tint.setHex(color);
       for (const im of b.meshes) {
         im.setMatrixAt(b.n, m);
@@ -188,12 +199,21 @@ export class HouseView {
     }
   }
 
+  /** Moves a piece of furniture, or only its parts of one kind, by `by` in its own space, until the next time it is asked. */
+  stir(t: Item, by: THREE.Matrix4, key?: string): void {
+    const n = this.slots.get(t), b = this.batches.get(ITEMS[t.k].model);
+    if (n === undefined || !b || this.time < (this.born.get(t) ?? -9) + 0.35) return;
+    const m = STIR.makeRotationY(t.a).setPosition(t.x, t.y, t.z).multiply(by);
+    for (const im of b.meshes) if (!key || im.userData.key === key) { im.setMatrixAt(n, m); im.instanceMatrix.addUpdateRange(n * 16, 16); im.instanceMatrix.needsUpdate = true; }
+  }
+
   private lightPools(plan: Plan): void {
     let n = 0;
     const m = new THREE.Matrix4(), e = new THREE.Euler(), size = new THREE.Vector3();
     for (const t of plan.items) {
-      if (t.k !== 'lamp' || t.on === false) continue;
-      const lx = t.x + Math.cos(t.a) * 0.27, lz = t.z - Math.sin(t.a) * 0.27, i = cellOf(t.x), j = cellOf(t.z);
+      const light = ITEMS[t.k].light;
+      if (!light || t.on === false) continue;
+      const lx = t.x + Math.cos(t.a) * light[0], lz = t.z - Math.sin(t.a) * light[0], i = cellOf(t.x), j = cellOf(t.z);
       if (!plan.floor(i, j, t.y)) continue;
       const lit: [number, number][] = [[i, j]];
       for (let s = 0; s < 4; s++) { const a = i + DIR[s][0], b = j + DIR[s][1]; if (plan.floor(a, b, t.y) && !plan.wall(i, j, s, t.y)) lit.push([a, b]); }
@@ -203,7 +223,7 @@ export class HouseView {
           if (n >= this.lampAttr.count) return;
           e.set(ny ? -ny * Math.PI / 2 : 0, ny ? 0 : Math.atan2(nx, nz), 0);
           this.pools.setMatrixAt(n, m.makeRotationFromEuler(e).setPosition(x, y, z).scale(size.set(w, h, 1)));
-          this.lampAttr.setXYZW(n++, lx, t.y + 1.3, lz, hole);
+          this.lampAttr.setXYZW(n++, lx, t.y + light[1], lz, hole);
         };
         lay(mid(a), t.y + 0.012, mid(b), 0, 1, 0, U, U);
         if (plan.floor(a, b, t.y + H)) lay(mid(a), t.y + H - 0.158, mid(b), 0, -1, 0, U, U);
@@ -214,6 +234,7 @@ export class HouseView {
   }
 
   update(dt: number, time: number, cam: THREE.Vector3, hour: number, player: Player): void {
+    this.time = time;
     const night = THREE.MathUtils.clamp(Math.max((hour - 17.2) / 1.2, (6.8 - hour) / 1.0), 0, 1);
     this.glowLevel.value = night * 0.6;
     this.pools.visible = this.pools.count > 0 && night > 0.004;

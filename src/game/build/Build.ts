@@ -6,9 +6,11 @@ import { hullTouch } from '../../world/Hull';
 import type { PlacedHull, World } from '../../world/World';
 import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
+import type { Synth } from '../play/Synth';
 import { BLUEPRINTS, lay } from './blueprints';
 import { BuildUi, pickLabel } from './BuildUi';
-import { H, ITEMS, PIECES, RISE, ROOF_LOOKS, TABS, U, WALL_LOOKS, type ItemKind, type Kind, type Look } from './catalog';
+import { H, ITEMS, PIECES, RISE, ROOF_LOOKS, TABS, TRADE_KINDS, U, WALL_LOOKS, type ItemKind, type Kind, type Look, type TradeKind } from './catalog';
+import { Curios } from './Curios';
 import type { Crowns } from './Crowns';
 import { HouseSave, settle } from './Save';
 import { Ghost, Ground, HouseView, LEGS, MAX_ITEMS, MAX_PIECES } from './HouseView';
@@ -22,6 +24,9 @@ export interface BuildCtx {
   hour: () => number;
   /** the mirror and the kitchen use what the rest of the island uses */
   onMirror: () => void; onDrink: () => void;
+  /** the merchant's furniture: what has been traded for */
+  owned: (k: TradeKind) => boolean;
+  synth: Synth;
   /** Ground that is built over loses its grass and low plants. */
   clear: (floors: Rect[], plants: Rect[]) => void;
   hud: HTMLElement;
@@ -86,12 +91,14 @@ export class Build {
   private sleeping = 0;
   private dir = new THREE.Vector3();
   private page = 0;
+  private curios: Curios;
 
   constructor(private ctx: BuildCtx) {
     this.saved = new HouseSave(ctx.persist, ctx.notify);
     this.plan = this.saved.load();
     this.view = new HouseView(ctx.world, ctx.models);
     this.ghost = new Ghost(ctx.models);
+    this.curios = new Curios(ctx, this.view, () => this.refresh(false, true));
     this.ground = new Ground(ctx.world, PLOT, ctx.crowns, ctx.kept);
     const moved = settle(this.plan, this.ground, LEGS);
     this.saved.follow((plan) => { this.queue = null; this.undoList.length = 0; this.plan = plan; this.refresh(true, false); });
@@ -121,9 +128,13 @@ export class Build {
   start(): void {
     if (this.active || this.ctx.player.state !== 'ground') return;
     this.active = true; this.pulling = false; this.turn = 0;
+    this.ui.lock((k) => this.shut(k));
     this.ui.show(true);
     this.ctx.audio.play('pop', { volume: 0.5 });
   }
+
+  /** Is this something of the merchant's that has not been traded for? */
+  private shut(k: string): boolean { return (TRADE_KINDS as string[]).includes(k) && !this.ctx.owned(k as TradeKind); }
 
   stop(): void {
     if (!this.active) return;
@@ -188,6 +199,7 @@ export class Build {
     }
     if (this.bed && player.posing !== 'lie') this.bed = null;
     this.view.update(dt, time, camera.position, this.ctx.hour(), this.ctx.player);
+    this.curios.update(dt, this.plan.items);
     if (this.active || this.plan.pieces.length) this.view.warmHull();
     if (!this.active) return;
     this.ui.set(this.tab, this.picks[this.tab], this.pulling ? [] : this.lookList, this.look, this.pulling);
@@ -374,7 +386,8 @@ export class Build {
     }
     const item: Item = { k, x: at.x, y: at.y, z: at.z, a, l: this.look, on: true };
     let why = at.why;
-    if (this.plan.items.length >= MAX_ITEMS) why = '家具已经用到上限了，先收掉一些';
+    if (this.shut(k)) why = '这件要用老钱币和货郎船换';
+    else if (this.plan.items.length >= MAX_ITEMS) why = '家具已经用到上限了，先收掉一些';
     else if (!why && k !== 'rug' && this.stoodIn({ name: def.model, x: at.x, y: at.y, z: at.z, yaw: a })) why = '你站在这里了，退开一点';
     return { why, ghost: [{ name: def.model, x: at.x, y: at.y, z: at.z, yaw: a }], act: () => {
       this.commit({ add: [], del: [], addItems: [item], delItems: [] });
@@ -553,7 +566,7 @@ export class Build {
     for (const p of this.plan.pieces) {
       if (p.k !== 'door' || Math.abs(p.y - y) > 0.9) continue;
       const d = Math.hypot(mid(p.i) + DIR[p.s][0] * U / 2 - x, mid(p.j) + DIR[p.s][1] * U / 2 - z);
-      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
+      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', at: this.view.handle(p, player.pos), knob: true, act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
     }
     for (const t of this.plan.items) {
       const def = ITEMS[t.k];
@@ -572,12 +585,12 @@ export class Build {
       case 'chair': return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
       case 'armchair': return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
       case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.bed = t; } };
-      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
+      case 'lamp': return { text: t.on === false ? '开灯' : '关灯', at: { x: t.x, y: t.y + 1.15, z: t.z }, act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
       case 'dresser': return { text: '照镜子换装', act: () => this.ctx.onMirror() };
       case 'kitchen': return { text: '倒一杯果汁', act: () => this.ctx.onDrink() };
-      case 'shelf': return { text: '翻翻书', act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
-      case 'plant': return { text: '浇浇水', act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
-      default: return null;
+      case 'shelf': return { text: '翻翻书', at: { x: t.x, y: t.y + 1.3, z: t.z }, act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
+      case 'plant': return { text: '浇浇水', at: { x: t.x, y: t.y + 0.55, z: t.z }, act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
+      default: return this.curios.use(t, player);
     }
   }
 

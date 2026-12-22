@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, GLSL_COMMON } from '../render/globals';
+import { OLD_SUMMIT } from '../render/rockTone';
 import { Builder, type RGB, type V3 } from './geo';
 import { sharedCaustics } from './material';
 import { fbm, noise2 } from './noise';
@@ -37,7 +38,7 @@ export function stoneMaterial(natural: boolean): THREE.MeshLambertMaterial {
           vec3 a = texture(tLayN, vec3(q.zy, ROCK)).rgb, b = texture(tLayN, vec3(q.xz, ROCK)).rgb, d = texture(tLayN, vec3(q.xy, ROCK)).rgb;
           float h = a.z * w.x + b.z * w.y + d.z * w.z;
           gBump = vec3(0.0, a.y * 2.0 - 1.0, a.x * 2.0 - 1.0) * w.x + vec3(b.x * 2.0 - 1.0, 0.0, b.y * 2.0 - 1.0) * w.y + vec3(d.x * 2.0 - 1.0, d.y * 2.0 - 1.0, 0.0) * w.z;
-          ${natural ? 'c *= vec3(1.3, 1.22, 1.1) * (0.6 + 0.62 * h);' : 'c = mix(vec3(dot(c, vec3(0.33))), c, 0.45) * vec3(2.15, 2.05, 1.8) * (0.7 + 0.45 * h);'}
+          ${natural ? 'c *= vec3(1.3, 1.22, 1.1) * (0.6 + 0.62 * h);' : `c *= ${OLD_SUMMIT}; c = mix(vec3(dot(c, vec3(0.33))), c, 0.45) * vec3(2.15, 2.05, 1.8) * (0.7 + 0.45 * h);`}
           vec2 o = vSt.xz + vSt.y * vec2(0.71, 0.53);
           vec3 n1 = texture2D(uNoiseTex, o * 0.043 + 0.2).rgb, n2 = texture2D(uNoiseTex, o * 0.31 + 0.6).rgb;
           // a carpet of algae and fine sand on what faces up, pink crusts and dark stains lower down

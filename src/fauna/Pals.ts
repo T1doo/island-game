@@ -235,7 +235,7 @@ export class Pals {
 
   private held(p: Pal, dt: number): void {
     const a = p.a, w = a.mover!.want, pl = this.host.player;
-    if (a.plan === 'feed') { w.eat = fromHand(a.id); w.happy = 0.6; } else { w.pet = 1; w.happy = 1; }
+    if (a.plan === 'feed') { w.eat = a.info.fish ? 1 : fromHand(a.id); w.happy = 0.6; } else { w.pet = 1; w.happy = 1; }
     this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); this.watch(p); if (a.plan === 'petted') a.mover!.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); a.v = 0; p.idle = 0; a.mover!.stop(); p.next = null; p.stay = null;
     if (this.time > a.until) a.plan = 'stand';
   }
@@ -514,7 +514,7 @@ export class Pals {
     for (const d of p.fresh ? [1.7, 2.1, 2.6, 1.3] : [9, 7, 5.2, 3.8, 2.6, 1.8, 1.2]) for (let i = 0; i < 9; i++) {
       const ang = pl.yaw + (p.fresh ? p.side * -(0.9 + i * 0.3) : Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35 * p.side), x = c.x + Math.sin(ang) * d, z = c.z + Math.cos(ang) * d;
       if (o.following && Math.hypot(o.x - x, o.z - z) < 0.6) continue;
-      a.x = x; a.z = z; a.y = wet ? c.y + 0.6 : world.groundAt(x, z, c.y + 0.6);
+      a.x = x; a.z = z; a.y = wet ? c.y + 0.6 : world.groundAt(x, z, c.y + (pl.state === 'pose' ? 0.35 : 0.6));      // (beside someone who sits: on the floor, not on the table)
       if (Math.abs(a.y - c.y) > 1.6 || this.step(p, x, z, wet, true) === null || !this.walkable(p, c.x, wet ? a.y : c.y, c.z, wet)) continue;
       if (d < 3 || !this.seen(view, x, a.y, z)) return put(x, a.y, z, -1);
       spare ??= [x, a.y, z];

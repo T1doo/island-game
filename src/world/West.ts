@@ -1,3 +1,4 @@
+import { POOL, POOL_LEVEL, poolRoom } from './Pool';
 import { RANGE_PAD, rangeEdge } from './Range';
 import { MAZE_AT, MAZE_IN, MAZE_OUT, mazeEdge } from './Maze';
 import type { GameAssets } from '../core/Assets';
@@ -198,7 +199,7 @@ export const WEST_BENCHES = [
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
 /** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4), half its length along x (0)]. */
-const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], RANGE_PAD, ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4], [-341.5, 50, 1.8], [-205.5, -105.5, 1.8]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {
@@ -300,7 +301,7 @@ function replant(assets: GameAssets): void {
     const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
     for (let k = 0; k < info.count; k++) {
       const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
-      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8) || lane(x, z, space ?? 0)) continue;
+      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8) || lane(x, z, space ?? 0) || (Math.abs(x - POOL.x) < 30 && poolRoom(x, z) < (space ?? 0))) continue;
       if (q > 0 && room) {
         if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
         const dice = hash(x, z, 5);
@@ -375,6 +376,26 @@ function replant(assets: GameAssets): void {
     const a = rnd() * Math.PI * 2, d = 13 + rnd() * 20, x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d, e = lakeEdge(x, z), clump = noise(x, z, 6, 29), west = x < -196 && z < -84;
     if (e < 0.25 || e > (west ? 11 : 4) || busy(x, z) || (!west && clump > 0.5) || slideAt(x, z)[0] < 1.1 || brookAt(x, z)[0] < 1.4 || byFall(x, z) < 2.2 || Math.hypot(x - SLIDE_TOP[0], z - SLIDE_TOP[1]) < 2.6) continue;
     plant(rnd() < 0.62 ? 'fern' : 'tropic', x, z, 0.7 + rnd() * 0.55);
+  }
+  // ---- round the plunge pool on the mountain: outcrops in the cliff, wet stones at the water's edge, ferns in the spray
+  {
+    const crags: number[] = [], stones: number[] = [];
+    const apart = (l: number[], x: number, z: number) => { let d = 99; for (let q = 0; q < l.length; q += 3) d = Math.min(d, Math.hypot(l[q] - x, l[q + 1] - z) - l[q + 2]); return d; };
+    for (let k = 0; k < 4200; k++) {
+      const x = POOL.x - 25 + rnd() * 50, z = POOL.z - 21 + rnd() * 42, d = at(x, z) - POOL_LEVEL, f = flat(x, z), room = poolRoom(x, z);
+      if (room < 0.4 || d > 16 || (x > 22 && z > -40)) continue;
+      if (f < 0.6 && d > 0.6) { if (crags.length < 72 && apart(crags, x, z) > 2.6 && rnd() < 0.5) { crags.push(x, z, 0); plant('crag', x, z, 0.42 + rnd() * 0.42); } }
+      if (d > -0.95 && d < 0.55 && noise(x, z, 5, 31) < 0.56) {
+        const big = rnd() < 0.34, r = big ? 1.25 : 0.5;
+        if (apart(stones, x, z) > r && room > r) { stones.push(x, z, r); plant(big ? 'rockB' : 'rockA', x, z, big ? 0.42 + rnd() * 0.45 : 0.65 + rnd() * 0.7); }
+      } else if (d > 0.25 && d < 5 && f > 0.62 && noise(x, z, 5, 37) < 0.55) {
+        const roll = rnd();
+        if (roll < 0.5) plant('fern', x, z, 0.75 + rnd() * 0.6);
+        else if (roll < 0.72) plant('tropic', x, z, 0.7 + rnd() * 0.5);
+        else if (roll < 0.8 && room > 1.2 && !taken(x, z, 1.6)) { plant(rnd() < 0.6 ? 'treeFern' : 'treeFernB', x, z, 0.75 + rnd() * 0.4); claim(x, z, 1.6); }
+        else if (roll < 0.86 && room > 0.8 && !taken(x, z, 0.8)) { plant('heliconia', x, z, 0.8 + rnd() * 0.35); claim(x, z, 0.8); }
+      }
+    }
   }
   // ---- flowers: long drifts of one kind in the meadow, small ones in the glades
   for (const g of GLADES) {

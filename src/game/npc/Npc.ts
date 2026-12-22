@@ -6,7 +6,8 @@ import type { Models } from '../play/kit';
 import { personaOf, type Persona } from './cast';
 import { farModel } from './farModel';
 import type { Nav, Route } from './Nav';
-import { ACTS, type Act, type ActId, type Person } from './people';
+import { ACTS, type Act, type ActId, type Person, type Stop } from './people';
+import { DRY } from './shelter';
 import type { Spot } from './Spots';
 import { TRAY } from '../../player/character/npcPoses';
 import { shownOf, THINGS, thingsOf, Wardrobe, type ThingId } from './wear';
@@ -21,14 +22,20 @@ export interface NpcFrame {
   playerHead: THREE.Vector3;
   /** can this place be seen by the camera? */
   sees: (p: THREE.Vector3, r: number) => boolean;
+  /** it rains so hard that everybody looks for a roof */
+  pouring?: boolean;
+  /** a dry place for somebody, if there is one near enough */
+  haven?: (n: Npc) => { spot: Spot; act: ActId } | null;
 }
 
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const LAMP = new THREE.Color();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
+const inside = (id: ActId): boolean => !!(ACTS[id] as Act).inside;
+
 /** Clips that belong to a conversation and are played at most once in a row. */
-export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
+export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no', 跳: 'cheer' };
 
 /**
  * One islander: follows the day in people.ts from place to place, does there what they do, and stops for a chat.
@@ -44,6 +51,8 @@ export class Npc {
   detail = 0;
   distance = 1e9;
   hidden = false;
+  /** Not on the island at the moment (the merchant at sea); set by whoever knows. */
+  away = false;
   mode: 'stay' | 'walk' | 'settle' | 'leave' = 'stay';
   /** someone with a post: their building is there and they can be in it */
   employed = false;
@@ -84,7 +93,8 @@ export class Npc {
   private held: readonly ThingId[] | null = null;
   readonly ready: Promise<void>;
 
-  constructor(readonly def: Person, private world: World, private nav: Nav, private spots: Map<string, Spot>, models: Models, skin: number) {
+  constructor(readonly def: Person, private world: World, private nav: Nav, private spots: Map<string, Spot>, models: Models, skin: number, day: readonly Stop[] | null = null) {
+    this.day = day ?? def.day;
     this.persona = personaOf(def.id)!;
     this.character = new Character(def.look, skin);
     this.wardrobe = new Wardrobe(this.character, models, thingsOf(def));
@@ -156,15 +166,23 @@ export class Npc {
   holds(x: number, z: number): boolean { return this.spot.seat !== undefined && this.mode !== 'leave' && !this.hidden && Math.hypot(this.spot.x - x, this.spot.z - z) < 0.45 && Math.hypot(this.pos.x - x, this.pos.z - z) < 3; }
 
   // ---------------------------------------------------------------- the day
+  /** the stops of their day: their own, or on New Year's nights those of newYear.ts */
+  private readonly day: readonly Stop[];
   private stopAt(hour: number): number {
-    const d = this.def.day;
+    const d = this.day;
     let k = d.length - 1;
     for (let i = 0; i < d.length; i++) if (hour >= d[i].h) k = i;
     return hour < d[0].h ? d.length - 1 : k;
   }
 
+  /** Is that stop where they already are, only with something else to do? */
+  private samePlace(i: number): boolean {
+    const a = this.day[this.stop], b = this.day[i], same = typeof a.at === 'string' ? a.at === b.at : typeof b.at !== 'string' && a.at[0] === b.at[0] && a.at[1] === b.at[1];
+    return same && (a.yaw ?? 0) === (b.yaw ?? 0) && !a.path && !b.path && !inside(a.do) && !inside(b.do);
+  }
+
   private spotOf(i: number): Spot {
-    const s = this.def.day[i];
+    const s = this.day[i];
     if (typeof s.at !== 'string') return { x: s.at[0], z: s.at[1], yaw: s.yaw ?? 0 };
     const known = this.spots.get(s.at);
     if (!known) { console.warn('[npc] no place called', s.at); return { x: this.pos.x, z: this.pos.z, yaw: 0 }; }
@@ -191,9 +209,10 @@ export class Npc {
 
   /** Be where the day has them at this hour, at once. */
   warp(hour: number): void {
+    if (this.refuge) { this.spot = { ...this.refuge }; this.actId = this.nextAct; this.approach.copy(this.standBy(this.spot)); this.arrive(); return; }
     this.stop = this.stopAt(hour);
     this.spot = this.spotOf(this.stop);
-    this.actId = this.def.day[this.stop].do;
+    this.actId = this.day[this.stop].do;
     this.approach.copy(this.standBy(this.spot));
     this.arrive();
   }
@@ -220,7 +239,7 @@ export class Npc {
   private lap: { points: [number, number][]; next: number; halt: number; gone: number; held: number } | null = null;
   /** Along Stop.path. Returns true while they are on the move. */
   private pacing(dt: number, f: NpcFrame): boolean {
-    const l = this.lap, s = this.def.day[this.stop];
+    const l = this.lap, s = this.day[this.stop];
     if (!l || this.lookAt || this.gesture.left > 0) { this.pace = 0; return false; }
     if (l.halt > 0) { l.halt -= dt; this.pace = 0; return false; }
     const [x, z] = l.points[l.next], w = this.world;
@@ -255,15 +274,15 @@ export class Npc {
     this.yaw = this.spot.yaw;
     this.mode = 'stay'; this.route = null; this.pace = 0;
     this.hidden = !!this.act.inside;
-    const d = this.def.day[this.stop];
-    this.lap = d?.path && !this.round ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
+    const d = this.day[this.stop];
+    this.lap = d?.path && !this.round && !this.refuge ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
     this.step = Math.floor(Math.random() * this.act.steps.length); this.stepFor = this.act.steps[this.step].t * Math.random();
   }
 
-  private leaveFor(i: number): void {
+  private leaveFor(i: number): void { this.stop = i; this.go(this.spotOf(i), this.day[i].do); }
+  private go(to: Spot, act: ActId): void {
     const from = this.approach.clone();
-    this.stop = i;
-    this.spot = this.spotOf(i);
+    this.spot = to;
     const next = this.standBy(this.spot);
     this.route = this.nav.find(from, next);
     this.leg = 0;
@@ -271,7 +290,38 @@ export class Npc {
     // get up and step clear of the seat (or out of the door) first
     this.glideFrom.copy(this.pos); this.glideTo.copy(from); this.glide = 0; this.glideYaw = this.yaw;
     this.mode = 'leave';
-    this.nextAct = this.def.day[i].do;
+    this.nextAct = act;
+  }
+
+  // ---------------------------------------------------------------- rain
+  /** the dry place they have gone to, or are on the way to */
+  refuge: Spot | null = null;
+  private dawdle = 2;
+  /** out in the rain, with nothing over them */
+  get soaked(): boolean { const at = this.day[this.stop]?.at; return !this.def.post && !this.refuge && !this.hidden && !this.act.inside && !(typeof at === 'string' && DRY.some((d) => at.startsWith(d)) && this.mode === 'stay'); }
+
+  /** Off to a roof when it pours, and back to the day's business a little after it has stopped. True while the day has to wait. */
+  private weather(dt: number, f: NpcFrame, unseen: boolean): boolean {
+    if (this.refuge) {
+      if (f.pouring) this.dawdle = 3 + Math.random() * 16;
+      else if (this.mode === 'stay' && (this.dawdle -= dt) < 0) {
+        this.refuge = null; this.hidden = false;
+        const want = this.stopAt(f.hour);
+        if (unseen) this.warp(f.hour); else this.leaveFor(want !== this.stop && this.day[want].far ? this.stop : want);
+        this.dawdle = 1 + Math.random() * 4;
+      }
+      return !!this.refuge;
+    }
+    // (sitting down or getting up is finished first)
+    if (!f.pouring || !this.soaked || this.cue || (this.mode !== 'stay' && this.mode !== 'walk') || (this.dawdle -= dt) > 0) return false;
+    this.dawdle = 6;
+    const to = f.haven?.(this);
+    if (!to) return false;
+    this.refuge = to.spot;
+    if (unseen) { this.nextAct = to.act; this.warp(f.hour); }
+    else if (this.mode === 'stay') this.go({ ...to.spot }, to.act);
+    else { this.spot = { ...to.spot }; this.approach.copy(this.standBy(this.spot)); this.nextAct = to.act; this.reroute(); }
+    return true;
   }
   private nextAct: ActId = 'stand';
 
@@ -338,13 +388,13 @@ export class Npc {
     if (this.talking || this.cue) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.round) this.onRound(dt);
-    const want = this.stopAt(f.hour);
     const unseen = !this.round && (this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2)));
+    const want = !this.def.post && this.weather(dt, f, unseen) ? this.stop : this.stopAt(f.hour);
     if (want !== this.stop && this.mode === 'stay') {
       const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
       // nobody is watching either end: just be there
       if (unseen && there > 120) { this.warp(f.hour); return; }
-      if (this.def.day[want].far) {
+      if (this.day[want].far) {
         if ((unseen || this.hidden) && (there > 60 || !f.sees(V.set(to.x, to.y ?? this.world.terrainAt(to.x, to.z), to.z), 3))) this.warp(f.hour);
         return;
       }
@@ -397,7 +447,7 @@ export class Npc {
       if (!inWay && this.wait > 0) this.wait = Math.max(0, this.wait - dt * 0.4);
       const want = inWay ? (across > 0 ? -0.75 : 0.75) : 0;
       this.side += (want - this.side) * (1 - Math.exp(-dt * 2.2));
-      this.pace += ((this.def.runs ? 2.7 : this.errand ? 1.75 : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
+      this.pace += ((this.def.runs ? 2.7 : this.errand ? 1.75 : this.refuge && f.pouring ? (this.persona.age > 60 ? 1.7 : 2.5) : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
     }
     const left = V.length(), move = Math.min(left, this.pace * dt);
     this.yaw = turnTo(this.yaw, dir, 1 - Math.exp(-dt * 7));
@@ -420,7 +470,7 @@ export class Npc {
   private begin(): void {
     this.body(this.spot, this.glideTo);
     this.glideFrom.copy(this.pos); this.glideYaw = this.yaw; this.glide = 0; this.side = 0;
-    this.actId = this.def.day[this.stop].do;
+    this.actId = this.refuge ? this.nextAct : this.day[this.stop].do;
     this.mode = 'settle';
   }
 
@@ -529,7 +579,7 @@ export class Npc {
     if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
     else if (this.mode === 'walk' && !this.talking && !(this.answer && this.gesture.left > 0)) {
       speed = this.pace / (this.def.size ?? 1);
-      anim = this.pace > 0.15 ? (this.def.runs ? 'run' : 'walk') : 'idle';
+      anim = this.pace > 0.15 ? (this.def.runs || this.pace > 2 ? 'run' : 'walk') : 'idle';
       held = this.round ? (this.laden ? FULL : EMPTY) : act.carry ?? NONE;
     } else if (this.lap && this.pace > 0.05 && this.mode === 'stay' && !this.talking && !this.lookAt) {
       speed = this.pace / (this.def.size ?? 1);
