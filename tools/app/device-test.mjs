@@ -185,6 +185,21 @@ try {
   check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
+  // TEMPORARY: why is the skin black here
+  try {
+    const say = async (name, code) => { try { log('SKIN', name, JSON.stringify(await js(`(async () => { const P = __game.player.character, A = P.avatar ?? Object.values(P).find((v) => v && v.skinTex); const B = A.body, M = B.material; const face = A.face; ${code} })()`))); } catch (e) { log('SKIN', name, 'error', e.message); } };
+    const snap = async (name) => { await js(`(() => { const g = __game; g.renderEnabled = true; g.step(0.016); g.renderEnabled = false; })()`, 180000); await shot('skin-' + name); };
+    await say('facts', `const c = A.skinCanvas, d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 8, 8).data; return { size: c.width, mid: [...d.slice(0, 4)], ver: A.skinTex.version, morph: B.morphTargetInfluences, tex: __game.renderer.capabilities.maxTextureSize, vert: B.geometry.attributes.position.count, rough: M.roughnessMap?.image?.width, normal: M.normalMap?.image?.width, attrs: Object.keys(B.geometry.attributes) };`);
+    await say('readback', `const r = __game.renderer, gl = r.getContext(), out = {}; for (const [k, t] of [['map', M.map], ['normal', M.normalMap], ['rough', M.roughnessMap]]) { const p = r.properties.get(t).__webglTexture; if (!p) { out[k] = 'none'; continue; } const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); const lv = []; for (const level of [0, 3, 6]) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p, level); const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER); const px = new Uint8Array(4); const at = (t.image.width >> level) >> 1; if (st === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(at, at, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); lv.push([st === gl.FRAMEBUFFER_COMPLETE, ...px]); } gl.deleteFramebuffer(f); out[k] = lv; } r.resetState(); return out;`);
+    await say('programs', `return { err: M.version, diag: __game.renderer.info.programs.filter((p) => p.diagnostics).map((p) => [p.name, JSON.stringify(p.diagnostics).slice(0, 300)]) };`);
+    await say('stop', `__game.setPortraitMode(true); return 1;`); await snap('0-asis');
+    await say('no-morph', `window.__u = B.geometry.morphAttributes; B.geometry.morphAttributes = {}; M.needsUpdate = true; return 1;`); await snap('1-nomorph');
+    await say('morph-back', `B.geometry.morphAttributes = window.__u; M.needsUpdate = true; window.__m = M.map; M.map = null; M.needsUpdate = true; return 1;`); await snap('2-nomap');
+    await say('map-back', `M.map = window.__m; window.__n = M.normalMap; M.normalMap = null; M.needsUpdate = true; return 1;`); await snap('3-nonormal');
+    await say('normal-back', `M.normalMap = window.__n; window.__r = M.roughnessMap; M.roughnessMap = null; M.needsUpdate = true; return 1;`); await snap('4-norough');
+    await say('again', `M.roughnessMap = window.__r; M.map.needsUpdate = true; M.needsUpdate = true; return 1;`); await snap('5-reupload');
+  } catch (e) { log('SKIN failed', e.message); }
+  server.close(); ws?.close(); process.exit(1);
   // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
   const photo = (method, name, data) => js(`(async () => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180;
