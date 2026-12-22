@@ -13,6 +13,7 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { NEW_YEAR } from './festival';
 import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
@@ -580,7 +581,11 @@ export class Game {
       const drums = this.play.instruments;
       this.interact.deep.push((pl) => drums.offerDrums(pl, true));
       this.scene.add(drums.below); this.cave.keep.add(drums.below);
-      for (const d of DRUMS_CAVE) this.cave.field.addSolid({ kind: 'rod', x: d.x, y: d.y!, z: d.z, r: 0.5, h: 0, to: [d.x, d.y! + 1, d.z] });
+      // one post for each drum, set a little forward: the drummer stands half a metre behind and must not be lifted onto them
+      for (const d of DRUMS_CAVE) for (const side of [-0.48, 0, 0.52]) {
+        const x = d.x + Math.cos(d.yaw) * side + Math.sin(d.yaw) * 0.2, z = d.z - Math.sin(d.yaw) * side + Math.cos(d.yaw) * 0.2;
+        this.cave.field.addSolid({ kind: 'rod', x, y: d.y! + 0.15, z, r: 0.2, h: 0, to: [x, d.y! + 0.8, z] });
+      }
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
@@ -588,9 +593,11 @@ export class Game {
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
         weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
+        newYear: NEW_YEAR.on,
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      if (this.play.newYear) { this.play.newYear.npcs = this.npcs; this.play.newYear.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -1078,6 +1085,7 @@ export class Game {
     this.north.update(this.player);
     this.npcs.quiet = paused;
     this.npcs.update(dt);
+    this.play.newYear?.after(dt, this.time);
     this.talk.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
