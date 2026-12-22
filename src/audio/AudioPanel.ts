@@ -2,7 +2,7 @@ import './audio.css';
 import type { Bus } from './AudioEngine';
 import type { AudioSystem } from './index';
 
-const ROWS: [Bus, string][] = [['master', '总音量'], ['music', '音乐'], ['ambience', '环境'], ['sfx', '音效']];
+const ROWS: [Bus, string][] = [['master', '总音量'], ['music', '音乐'], ['ambience', '环境'], ['sfx', '音效'], ['voice', '说话声']];
 
 const ICON = `
   <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>
@@ -46,13 +46,18 @@ export class AudioPanel {
       const bus = input.dataset.bus as Bus;
       this.inputs.set(bus, { input, out: input.parentElement!.querySelector('output')! });
       input.addEventListener('input', () => { audio.unlock(); if (audio.settings.muted) audio.setMuted(false); audio.setVolume(bus, Number(input.value) / 100); });
-      input.addEventListener('change', () => { if (bus !== 'music') audio.play('pop', { volume: 0.5, bus: bus === 'ambience' ? 'ambience' : 'sfx' }); });
+      input.addEventListener('change', () => { if (bus !== 'music') audio.play('pop', { volume: 0.5, bus: bus === 'ambience' || bus === 'voice' ? bus : 'sfx' }); });
     }
     root.querySelector('.audio-mute')!.addEventListener('click', () => { audio.unlock(); audio.toggleMute(); });
     const skip = root.querySelector<HTMLButtonElement>('.audio-skip')!;
     skip.addEventListener('click', () => { audio.unlock(); audio.skipTrack(); });
     const name = root.querySelector<HTMLElement>('.audio-track .name')!;
-    const showTrack = (title: string) => { name.textContent = title ? `♪ ${title}` : '♪ 音乐稍后响起'; };
+    const showTrack = (playing: string) => {
+      // title on one line, composer under it: the credit the music's licence asks for stays readable
+      const [title, by] = playing.split(' · ');
+      name.textContent = title ? `♪ ${title}` : '♪ 音乐稍后响起';
+      if (by) { const small = document.createElement('small'); small.textContent = by; name.appendChild(small); }
+    };
     audio.music.onTrack(showTrack);
     showTrack(audio.music.nowPlaying);
 

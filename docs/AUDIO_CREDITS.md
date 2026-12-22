@@ -1,6 +1,6 @@
 # 音频素材来源
 
-游戏里的全部声音都来自 CC0（公共领域）素材，由 `tools/audio/build_audio.py` 下载、剪辑、做成无缝循环并统一响度。
+音效和环境音都来自 CC0（公共领域）素材，音乐是署名许可（CC BY 4.0）的曲子，由 `tools/audio/build_audio.py` 下载、剪辑、做成无缝循环并统一响度。
 
 ## 音效与环境音
 
@@ -106,10 +106,33 @@
 
 ## 音乐
 
-| 曲目 | 作者 | 来源 | 许可 |
-| --- | --- | --- | --- |
-| Sunset Plains | Yoiyami | [OpenGameArt](https://opengameart.org/content/sunset-plains) | CC0 |
-| Meadow Thoughts | Écrivain | [OpenGameArt](https://opengameart.org/content/meadow-thoughts) | CC0 |
-| Seaside Village | KarateStudios | [OpenGameArt](https://opengameart.org/content/seaside-village) | CC0 |
-| Another August | cynicmusic (The Cynic Project) | [OpenGameArt](https://opengameart.org/content/another-august) | CC0 |
-| Midnight Sands | Tsorthan Grove | [OpenGameArt](https://opengameart.org/content/midnight-sands) | CC0 |
+背景音乐全部出自 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)），以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用。
+按许可要求署名如下；曲目经过统一响度、加淡入淡出，过长的剪短到四分钟。
+
+| 曲目 | 作者 | 什么时候播 | 来源 | 许可 |
+| --- | --- | --- | --- | --- |
+| Island Meet and Greet | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Carefree | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Life of Riley | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Rainbows | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Chee Zee Beach | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Glitter Blast | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Beachfront Celebration | Kevin MacLeod | 白天 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Moonlight Beach | Kevin MacLeod | 傍晚和夜里 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Tiki Bar Mixer | Kevin MacLeod | 傍晚和夜里 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Bossa Antigua | Kevin MacLeod | 傍晚和夜里 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Somewhere Sunny | Kevin MacLeod | 傍晚和夜里 | [incompetech.com](https://incompetech.com/music/royalty-free/music.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+署名原文：
+
+- "Island Meet and Greet" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Carefree" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Life of Riley" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Rainbows" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Chee Zee Beach" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Glitter Blast" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Beachfront Celebration" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Moonlight Beach" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Tiki Bar Mixer" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Bossa Antigua" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- "Somewhere Sunny" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
