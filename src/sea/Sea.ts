@@ -3,7 +3,13 @@ import type { GameAssets } from '../core/Assets';
 import { G } from '../render/globals';
 import type { Player } from '../player/Player';
 import type { World } from '../world/World';
+import type { Input } from '../core/Input';
 import { Dive } from './Dive';
+import { Crumbs } from './Crumbs';
+import { Rides } from './Rides';
+import { Ruins } from './Ruins';
+import { Vents } from './Vents';
+import { sharedLayers } from './stone';
 import { sharedCaustics } from './material';
 import { SeaFauna } from './SeaFauna';
 import { SeaFlora } from './SeaFlora';
@@ -18,15 +24,25 @@ export class Sea {
   readonly flora: SeaFlora;
   readonly fauna: SeaFauna;
   readonly dive: Dive;
+  readonly ruins: Ruins;
+  readonly vents: Vents;
+  readonly rides: Rides;
+  private crumbs = new Crumbs();
+  /** the fruit in the bag; bananas feed fish */
+  bag: { banana: number } = { banana: 0 };
   /** 0 = sand, 1 = reef rock (for tests and placement) */
   readonly rockAt = seaRockAt;
 
-  constructor(private world: World, assets: GameAssets) {
+  constructor(private world: World, assets: GameAssets, private player: Player) {
     sharedCaustics.value = assets.tex.caustics;
     this.flora = new SeaFlora(world);
     this.fauna = new SeaFauna(world, assets, this.flora);
     this.dive = new Dive(world, this.flora);
-    this.group.add(this.flora.group, this.fauna.group, this.dive.group);
+    sharedLayers.color.value = assets.terrain.color; sharedLayers.normal.value = assets.terrain.normal;
+    this.ruins = new Ruins(world, this.flora, this.fauna, this.dive);
+    this.vents = new Vents(world);
+    this.rides = new Rides(world, this.fauna, player);
+    this.group.add(this.flora.group, this.fauna.group, this.dive.group, this.ruins.group, this.vents.group, this.crumbs.mesh);
   }
 
   /** 0.4 … 1 from the graphics setting: how much is placed and how many animals are about. */
@@ -45,10 +61,42 @@ export class Sea {
     return () => { for (const [m, n, v] of was) { m.count = n; m.visible = v; } };
   }
 
+  /** The size of bubbles and specks follows the height of the picture. */
+  setViewport(heightPx: number, fovDeg: number): void { this.vents.setScale(this.dive.setViewport(heightPx, fovDeg)); }
+
+  /** What E does under water, ahead of everything else. */
+  offers(offer: (text: string, fn: () => void) => void, hint: (text: string) => void, time: number): void {
+    this.rides.offer(offer, hint);
+    if (this.player.towed) return;
+    if (this.player.state === 'swim') this.ruins.offer(this.player.pos, time, offer);
+    this.dive.offer(this.player, time, offer);
+  }
+
+  /** There is a banana to share and somebody to share it with. */
+  get canFeed(): boolean { return this.player.state === 'swim' && this.player.dive > 0.3 && !this.player.towed && this.bag.banana > 0; }
+
+  /** Before the player moves: the animal that carries them, and food for the fish. */
+  steer(dt: number, input: Input | null, camYaw: number, camPitch: number, time: number): void {
+    this.rides.step(dt, input, camYaw, camPitch, time);
+    if (input && (input.hit('Digit2') || input.hit('Numpad2')) && this.player.state === 'swim' && this.player.dive > 0.3 && !this.player.towed) {
+      const p = this.player;
+      if (this.bag.banana <= 0) { this.dive.onNotice('包里没有香蕉了 · 香蕉树上可以摘'); return; }
+      this.bag.banana--;
+      const x = p.pos.x + Math.sin(p.yaw) * 1.5, z = p.pos.z + Math.cos(p.yaw) * 1.5, y = p.pos.y + 1.1;
+      this.crumbs.scatter(x, y, z, time);
+      this.fauna.lure = { x, y, z, from: time, until: time + 16, reach: 26, ring: 1.25 };
+      this.dive.onSound('bubbles', 0.3, 1.4); this.dive.onNotice('撒了一把香蕉碎 · 小鱼围过来了');
+    }
+  }
+
   update(dt: number, time: number, cam: THREE.Vector3, player: Player): void {
     const underwater = G.uUnderwater.value > 0.5 && G.uCamDepth.value > 0;
     this.flora.update(cam, underwater, time);
     this.fauna.update(time, cam, underwater, player.pos);
+    this.ruins.update(dt, time, cam, underwater);
+    this.vents.update(cam, underwater);
+    this.crumbs.update(time);
+    this.dive.fed = player.state === 'swim' && this.vents.inside(player.pos);
     this.dive.update(dt, time, cam, player, underwater);
   }
 }
