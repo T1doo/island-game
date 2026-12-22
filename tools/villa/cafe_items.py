@@ -46,7 +46,7 @@ def camellia_crown(k, y, r, rnd, leaves=230, blooms=24, sy=0.9, mats=('petal_pin
         t = (i + 0.5) / blooms
         el, a = math.asin(0.96 - 1.7 * t), i * 2.39996 + 0.9
         n = (math.cos(el) * math.cos(a), math.sin(el), math.cos(el) * math.sin(a))
-        camellia(k, (x + n[0] * r * 1.03, y + n[1] * r * 1.03 * sy, z + n[2] * r * 1.03), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i, light=True)
+        camellia(k, (x + n[0] * r * 0.93, y + n[1] * r * 0.93 * sy, z + n[2] * r * 0.93), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i, light=True)
 
 
 @item('camellia_tree')
