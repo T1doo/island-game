@@ -6,6 +6,8 @@ import { CAST } from '../../src/game/npc/cast';
 import { CHATTER } from '../../src/game/npc/chatter';
 import { COMMON, intro, ORDERS, SERVED } from '../../src/game/npc/common';
 import { FAVOURITES, FISH_GIFT, GRILL, GRILL_NONE } from '../../src/game/npc/fishtalk';
+import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
+import { STAY, THERE } from '../../src/game/npc/sitting';
 import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
@@ -19,6 +21,8 @@ for (const line of [...Object.values(GRILL), GRILL_NONE]) add('agui', line);
 for (const [who, f] of Object.entries(FAVOURITES)) for (const line of [...Object.values(f.lines), f.roasted]) add(who, line);
 for (const x of CHATTER) for (const l of x.lines) add(x.who[l.by], l.text);
 for (const x of NEWS) add(x.who, x.line);
+for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
+for (const l of [STAY, THERE]) add('miduo', l);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
 for (const p of PEOPLE) {

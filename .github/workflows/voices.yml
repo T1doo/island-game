@@ -1,0 +1,56 @@
+name: Record the islanders' voices
+
+# Speaks every line that has no recording yet (tools/voices/say.py) on several machines at once and leaves the parts as
+# artifacts; `say.py join` puts them into public/audio/voice. Started by hand only, after lines were written or changed
+# and `node tools/voices/lines.mjs` was run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: 'which parts to speak, as a JSON list, e.g. ["1/6","2/6"]'
+        default: '["1/6","2/6","3/6","4/6","5/6","6/6"]'
+      minutes:
+        description: 'stop after this many minutes and keep what is done'
+        default: '320'
+
+permissions:
+  contents: read
+
+jobs:
+  speak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    env:
+      MODELS: /tmp/voices
+      OUT: /tmp/said
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q voxcpm faster-whisper pypinyin librosa soundfile
+      - run: mkdir -p "$OUT" && if [ -d public/audio/voice ]; then cp public/audio/voice/index.json "$OUT/"; fi
+      - run: lscpu | grep 'Model name'; free -g
+      - run: python tools/voices/say.py speak --part "$PART" --minutes "$MINUTES"
+        env:
+          PART: ${{ matrix.part }}
+          MINUTES: ${{ inputs.minutes }}
+      - id: name
+        if: always()
+        run: echo "n=${PART/\//-of-}" >> "$GITHUB_OUTPUT"
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voices-${{ steps.name.outputs.n }}
+          path: /tmp/said
+          retention-days: 14

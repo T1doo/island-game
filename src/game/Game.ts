@@ -45,6 +45,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
+import { applyBay, Bay } from '../world/Bay';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -57,6 +58,7 @@ import { Pantry } from './Pantry';
 import { Roast } from './Roast';
 import { Snacks } from './Snacks';
 import { PickCard } from '../ui/PickCard';
+import { SELLER, STALL, Trader } from './trade/Trader';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
@@ -126,6 +128,7 @@ export class Game {
   /** fruit and fish the player carries */
   readonly pantry: Pantry;
   readonly pick: PickCard;
+  readonly trade: Trader;
   roast!: Roast;
   readonly places: Places;
   /** benches, lamps and the spots of everything that can be played with */
@@ -217,6 +220,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
+    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -241,6 +245,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
+    const bay = new Bay(this.world, this.beaches, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -266,6 +271,7 @@ export class Game {
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
+    bay.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
@@ -370,7 +376,7 @@ export class Game {
     this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
-      reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
+      reset: () => { this.inventory.reset(); this.trade.reset(); this.gear.reset(); this.sea.ruins.reset(); },
       sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
       eat: (what) => { this.menu.close(); if (typeof what === 'string') this.interact.eat(what); else this.interact.eatFish(what); },
@@ -452,7 +458,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.play.lookout?.open) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.play.lookout?.open && !this.trade.ui.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -520,15 +526,18 @@ export class Game {
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
-        mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => this.villas.staff(id), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
+        hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
+      this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
+      this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => (n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do', text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
@@ -556,10 +565,17 @@ export class Game {
       this.interact.providers.unshift((pl) => this.sail.offer(pl));
       this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
       this.play.offShip = (p, r) => this.sail.offShip(p, r);
+      this.trade = new Trader({
+        world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, mats: this.sail.mats, puffs: this.sail.puffs,
+        inventory: this.inventory, store: this.play.store, group: this.sail.group, notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, flowing: () => this.sky.timeScale > 0,
+        merchant: () => this.npcs.byId('huolang'), warm: (o) => this.warm(o), release: this.freeMouse, capture: this.takeMouse, persist: !params.has('fresh'),
+      });
+      { const n = this.npcs.byId('huolang'); if (n) n.away = true; }
+      this.interact.providers.unshift((pl) => this.trade.offer(pl));
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time, setHour: (h) => { this.sky.time = h; },
-        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'),
+        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), synth: this.play.synth, owned: (k) => this.trade.has(k),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
@@ -872,6 +888,35 @@ export class Game {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
 
+  /**
+   * The player alone, as they are at this moment, seen from a little way off: `turn` beside the way they face, `metres` high.
+   * Drawn by the scene's own lights and programs (a layer of its own leaves everything else out), so nothing is compiled for it.
+   */
+  readonly likeness = async (turn: number, w: number, h: number, metres: number): Promise<Uint8Array> => {
+    const r = this.renderer, p = this.player, body = p.character, L = 29, far = 9, yaw = p.yaw + turn, on: THREE.Object3D[] = [];
+    this.shot ??= new THREE.WebGLRenderTarget(w, h);
+    const target = this.shot, cam = new THREE.PerspectiveCamera(2 * THREE.MathUtils.radToDeg(Math.atan(metres / 2 / far)), w / h, 1, 20);
+    cam.position.set(p.pos.x + Math.sin(yaw) * far, p.pos.y + metres * 0.46 + 0.7, p.pos.z + Math.cos(yaw) * far);
+    cam.lookAt(p.pos.x, p.pos.y + metres * 0.46, p.pos.z);
+    cam.updateMatrixWorld(); cam.layers.set(L);
+    this.scene.traverse((o) => { if ((o as THREE.Light).isLight) { o.layers.enable(L); on.push(o); } });
+    body.root.traverse((o) => { if (o.layers.isEnabled(0)) { o.layers.enable(L); on.push(o); } });
+    const headless = body.headless, shown = body.root.visible, shadows = r.shadowMap.autoUpdate, clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), back = this.scene.background;
+    body.headless = false; body.root.visible = true; r.shadowMap.autoUpdate = false; this.scene.background = null;
+    try {
+      r.setRenderTarget(target); r.setClearColor(0, 0); r.clear();
+      r.render(this.scene, cam);
+    } finally {
+      r.setRenderTarget(null); r.setClearColor(clear, alpha);
+      body.headless = headless; body.root.visible = shown; r.shadowMap.autoUpdate = shadows; this.scene.background = back;
+      for (const o of on) o.layers.disable(L);
+    }
+    const px = new Uint8Array(w * h * 4);
+    await r.readRenderTargetPixelsAsync(target, 0, 0, w, h, px);
+    return px;
+  };
+  private shot: THREE.WebGLRenderTarget | null = null;
+
   /** What the player's body notices: water, fire, height, a view (see Moods). */
   private feel(dt: number, free: boolean): void {
     const p = this.player.pos;
@@ -891,10 +936,11 @@ export class Game {
     this.frame++;
     const input = this.input;
     const inMenu = this.menu.isOpen;
+    if (this.trade.ui.isOpen && (input.take('Tab') || input.take('KeyM'))) this.trade.ui.close();
     if (input.hit('Tab') && !this.tv.isOpen && !this.play.lookout?.open) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
     if (!this.menu.isOpen && !this.tv.isOpen && !this.play.lookout?.open && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || !!this.play.lookout?.open;
+    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || !!this.play.lookout?.open || this.trade.ui.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -921,6 +967,7 @@ export class Game {
     }
     this.rig.boom = 1;
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
+    this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
@@ -946,6 +993,7 @@ export class Game {
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
     this.sail.after(dt, this.time, hands, this.camera, this.renderer.domElement.height);
+    this.trade.after(dt, this.time, input, this.camera.position);
     this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
     this.dining.update(dt, paused ? null : input);

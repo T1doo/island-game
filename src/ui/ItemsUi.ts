@@ -1,5 +1,5 @@
 import './items.css';
-import { HOTBAR, ITEMS, KEEPSAKES, RELICS, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
+import { HOTBAR, ITEMS, KEEPSAKES, RELICS, TRADED, WEARABLES, icon, type ItemId, type WearSlot } from '../game/items/defs';
 import type { Inventory } from '../game/items/Inventory';
 import { callIt, ROOM, type Fish, type Pantry } from '../game/Pantry';
 import { FIRE_MAX } from '../game/play/fishes';
@@ -198,7 +198,7 @@ export class ItemsUi {
         const how = (touch && def.howTouch) || def.how;
         if (how) { text.append(el('div', 'bag-how', how)); card.classList.add('has-how'); }
       } else {
-        text.append(el('div', 'bag-desc', RELICS.includes(id) ? (id === 'seaPearl' ? '海神殿在月牙湾外的礁盘边上，点亮四块石碑就能见到它。' : '它躺在海底的某个宝箱里。潜得深一点，留意闪光的地方。') : `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
+        text.append(el('div', 'bag-desc', TRADED.includes(id) ? '红帆的货郎船上有。带着老钱币去滩头找罗伯，或者敲敲岸边的铜钟叫船来。' : RELICS.includes(id) ? (id === 'seaPearl' ? '海神殿在月牙湾外的礁盘边上，点亮四块石碑就能见到它。' : '它躺在海底的某个宝箱里。潜得深一点，留意闪光的地方。') : `岛上的某个宝箱里有它。${inv.has('map') ? (touch ? '点小地图' : '按 M ') + '打开大地图，红色的叉就是还没打开的宝箱。' : '多往高处、岸边和小屋里找找。'}`));
       }
       card.append(ic, text);
       if (known && def.kind === 'wear') {

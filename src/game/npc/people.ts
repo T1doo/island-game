@@ -308,5 +308,12 @@ export const PEOPLE: Person[] = [
     wear: [{ id: 'bowTie', tint: 0x2f8fa3 }],
     day: [{ h: 0, at: 'hotel:waiter', do: 'serve' }],
   },
+  {
+    // the merchant: on the island only while his boat lies in Crescent Bay (see trade/Trader.ts, which also says where his stall is)
+    id: 'huolang', post: { building: 'boat', role: 'trader' },
+    look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8a6a2', beard: true, moustache: true, top: 'Top_Shirt', topColor: '#2f4f7f', topAccent: '#e8d9bd', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#6b5236', bottomAccent: '#c9a45a', swimColor: '#2f4f7f', shoes: 'Shoes_Sandals', shoesColor: '#5a3a22' },
+    wear: [{ id: 'hatBamboo' }],
+    day: [{ h: 0, at: 'boat:trader', do: 'shop' }],
+  },
 ];
 
