@@ -265,7 +265,7 @@ export class Beaches {
     this.sandKit(-73.3, 210.8, -0.5);
     this.put('beachBall', -76.6, 210, 0, { far: 120 }, 0);
     // friends by the start, and somebody who watches the slackline
-    this.towels(16.4, 211, -0.15, PINK, SUN);
+    this.towels(7.6, 210.2, -0.1, PINK, SUN);
     this.towels(65.6, 215, -0.2, LEAF);
     this.put('towelBasket', -30.7, 205.4, 0.3, { solid: 'low', tint: CORAL, far: 90 }, 0.6);
     this.put('towelBasket', 13.2, 205.2, 0, { solid: 'low', tint: SKY, far: 90 }, 0.6);
@@ -365,11 +365,11 @@ export class Beaches {
     this.put('castawayTent', -303.4, -363.6, N + 0.25, { solid: 'low', far: 260 }, 2.6);
     { const [x, z] = this.at(-303.4, -363.6, N + 0.25, 0, -0.3); this.rest(x, z, 0.33 + this.world.terrainAt(-303.4, -363.6) - this.world.terrainAt(x, z), N + 0.25 - Math.PI / 2, 'lie', '躺到海员的床上', 1.5); }
     this.put('castawayPost', -300.6, -365.2, N, { solid: 'post', far: 140 }, 0.6);
-    this.put('castawayTable', -297.6, -366.6, N + 0.1, { solid: 'low', far: 200 }, 1.4);
+    this.put('castawayTable', -297.6, -366.6, N + 0.1, { y: this.world.terrainAt(-297.6, -366.6) - 0.05, solid: 'low', far: 200 }, 1.4);
     this.log(-297.4, -364.9, N + 0.05);
     this.put('signalFire', -288.6, -365.4, 0.4, { solid: 'low', far: 320 }, 1.8);
     this.put('crateStack', -306.6, -365.2, 0.5, { solid: 'low', far: 200, scale: 0.8 }, 1.1);
-    this.spots.logbook = { x: -297.9, y: this.world.terrainAt(-297.6, -366.6) + 0.525, z: -366.55, yaw: 0.1 };
+    this.spots.logbook = { x: -297.9, y: this.world.terrainAt(-297.6, -366.6) + 0.475, z: -366.55, yaw: 0.1 };
   }
 
   // ------------------------------------------------------------------ the rocky islands off the bay (see isles/)

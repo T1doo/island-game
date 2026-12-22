@@ -40,12 +40,13 @@ export class Strand {
     const line = this.tideLine(), items: { asset: string; m: THREE.Matrix4; find: boolean }[] = [];
     const near = new Map<number, [number, number][]>(), key = (x: number, z: number) => Math.floor(x / 20) * 4096 + Math.floor(z / 20);
     for (const [x, z] of line) {
-      const gap = 8.5 + 7 * this.noise(x * 0.021, z * 0.021), home = x > HOME.x0 && x < HOME.x1 && z > HOME.z0 && z < HOME.z1;
+      // the weed lies in long bands, with bare stretches between them
+      const band = this.noise(x * 0.021, z * 0.021), thick = band > 0.42, gap = thick ? 2.3 : 6.5 + 6 * band, home = x > HOME.x0 && x < HOME.x1 && z > HOME.z0 && z < HOME.z1;
       let free = true;
       for (let a = -1; a <= 1 && free; a++) for (let b = -1; b <= 1 && free; b++) for (const [u, v] of near.get(key(x + a * 20, z + b * 20)) ?? []) if (Math.hypot(u - x, v - z) < gap) { free = false; break; }
       if (!free) continue;
       const k = key(x, z); if (!near.has(k)) near.set(k, []); near.get(k)!.push([x, z]);
-      this.heap(x, z, home, items, dressing);
+      this.heap(x, z, home, thick, items, dressing);
     }
     this.build(items);
   }
@@ -83,9 +84,9 @@ export class Strand {
   }
 
   /** One of the places where the sea has left something. */
-  private heap(x: number, z: number, home: boolean, items: { asset: string; m: THREE.Matrix4; find: boolean }[], dressing: Dressing): void {
+  private heap(x: number, z: number, home: boolean, thick: boolean, items: { asset: string; m: THREE.Matrix4; find: boolean }[], dressing: Dressing): void {
     const w = this.world, n = w.terrainNormalAt(x, z, new THREE.Vector3()), l = Math.hypot(n.x, n.z) || 1, sx = n.x / l, sz = n.z / l;      // towards the water
-    const ax = -sz, az = sx, along = Math.atan2(-az, ax), r = this.rnd, what = r(), R3 = () => (r() + r() + r()) / 1.5 - 1;
+    const ax = -sz, az = sx, along = Math.atan2(-az, ax), r = this.rnd, what = thick ? 0.06 + r() * 1.5 : r(), R3 = () => (r() + r() + r()) / 1.5 - 1;
     const lay = (asset: string, a: number, s: number, yaw: number, scale: number, sink = 0, find = true) => {
       const px = x + ax * a + sx * s, pz = z + az * a + sz * s;
       if (!this.bare(px, pz, 0.12) || w.terrainAt(px, pz) < 0.24) return;
@@ -100,6 +101,7 @@ export class Strand {
       const mix = [this.pick(SHELLS), this.pick(SHELLS), this.pick(SHELLS)];
       for (let i = 0; i < count; i++) lay(mix[Math.floor(r() * r() * 3)], a0 + R3() * wide, s0 + R3() * deep, r() * Math.PI * 2, 0.72 + r() * 0.5, r() < 0.4 ? 0.012 * r() : 0);
     };
+    if (thick && what > 0.75) { weed((r() - 0.5) * 0.6, (r() - 0.5) * 0.5, 0.7 + r() * 0.5); if (!home && what > 1.3) shells(1 + Math.floor(r() * 3), 0, 0.2, 1, 0.35); return; }
     if (home) { if (what < 0.5) weed(0, 0, 0.8 + r() * 0.3); return; }
     if (what < 0.12) {                                                 // a branch, weed caught in it, shells in its lee
       const asset = DRIFT[Math.floor(r() * 3)], yaw = along + (r() - 0.5) * 0.9, up = -1.6 - r() * 2, px = x + sx * up, pz = z + sz * up;
