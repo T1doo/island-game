@@ -32,7 +32,7 @@ def palette():
     define('train_dark', '#0c0c0d', metal=0.1, rough=0.85)
     define('train_brass', '#d9a441', metal=1.0, rough=0.2)
     define('train_copper', '#b5653a', metal=1.0, rough=0.28)
-    define('train_steel', '#a7a39c', metal=0.6, rough=0.48)
+    define('train_steel', '#96928b', metal=0.25, rough=0.45)
     define('train_teak', '#a9713f', metal=0.0, rough=0.5)
     define('train_oak', '#c99a62', metal=0.0, rough=0.55)
     define('train_cream', '#f4e8cf', metal=0.0, rough=0.4)
@@ -237,7 +237,7 @@ def cab(N):
         emit(N, 'train_oak', box_between((x - 0.0665, F - 0.02, z1), (x + 0.0665, F, z0), 0.003))
     # front wall with two round windows: built from strips round the boiler
     def wall(z, d):
-        hole, ww = 0.19, 0.02
+        hole, ww = 0.215, 0.02
         for s in (-1, 1):
             cx, cy = s * 0.61, 2.26
             n = 24
@@ -262,14 +262,19 @@ def cab(N):
     zi = z0 - 0.028
     for s in (-1, 1):
         cx, cy, n = s * 0.61, 2.26, 24
-        ring, edge = [], []
-        for k in range(n):
-            a = math.tau * k / n; ca, sa = math.cos(a), math.sin(a)
-            m = min(0.23 / max(1e-6, abs(ca)), 0.28 / max(1e-6, abs(sa)))
-            edge.append((cx + ca * m, cy + sa * m, zi)); ring.append((cx + ca * 0.2, cy + sa * 0.2, zi))
-        emit(N, 'train_cream', loft([edge, ring], False, False), center=(cx, cy, 9))
-        emit(N, 'train_cream', box_between((min(s * 0.38, s * (W - 0.024)), F, zi - 0.002), (max(s * 0.38, s * (W - 0.024)), 1.985, zi + 0.004), 0.001))
-    emit(N, 'train_cream', box_between((-W + 0.024, 2.535, zi - 0.002), (W - 0.024, top + 0.02, zi + 0.004), 0.001)); emit(N, 'train_cream', box_between((-0.385, 1.7, zi - 0.002), (0.385, 2.54, zi + 0.004), 0.001))
+        turn = [math.tau * k / n for k in range(n)]
+        for corner in (math.atan2(0.285, 0.235), math.pi - math.atan2(0.285, 0.235), math.pi + math.atan2(0.285, 0.235), math.tau - math.atan2(0.285, 0.235)):
+            turn[min(range(n), key=lambda k: abs(turn[k] - corner))] = corner
+        rows = []
+        for t in (0.0, 0.5, 1.0):
+            row = []
+            for a in turn:
+                ca, sa = math.cos(a), math.sin(a); m = min(0.235 / max(1e-6, abs(ca)), 0.285 / max(1e-6, abs(sa))); q = m + (0.22 - m) * t
+                row.append((cx + ca * q, cy + sa * q, zi - 0.002))
+            rows.append(row)
+        emit(N, 'train_cream', loft(rows, False, False), center=(cx, cy, 9))
+        emit(N, 'train_cream', box_between((min(s * 0.373, s * (W - 0.024)), F, zi - 0.002), (max(s * 0.373, s * (W - 0.024)), 1.973, zi + 0.004), 0.001))
+    emit(N, 'train_cream', box_between((-W + 0.024, 2.547, zi - 0.002), (W - 0.024, top + 0.02, zi + 0.004), 0.001)); emit(N, 'train_cream', box_between((-0.373, 1.7, zi - 0.002), (0.373, 2.545, zi + 0.004), 0.001))
     for s in (-1, 1):
         X = s * W
         lo, hi = min(X, X - s * 0.022), max(X, X - s * 0.022)

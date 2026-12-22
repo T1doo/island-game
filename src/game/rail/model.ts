@@ -124,11 +124,17 @@ function signs(cars: Car[]): void {
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ name: 'train-signs', map, transparent: true, depthWrite: false, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** a sheet on the side `s` (1 left, -1 right) at x, y, z, w wide, h tall, showing the box u, v, uw, vh of the canvas */
-  const put = (car: Car, list: [number, number, number, number, number, number[]][]): void => {
+  const put = (car: Car, list: [number, number, number, number, number, number[]][], inside: [number, number, number, number, number, number[]][] = []): void => {
     const pos: number[] = [], uv: number[] = [], nor: number[] = [], index: number[] = [];
     for (const [x, y, z, w, h, [u, v, uw, vh]] of list) for (const s of [1, -1]) {
       const n = pos.length / 3;
       for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(s * x, y + (j * h) / 2, z - (s * i * w) / 2); uv.push((u + (uw * (i + 1)) / 2) / W, 1 - (v + (vh * (1 - j)) / 2) / H); nor.push(s, 0, 0); }
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    // (on a wall across the vehicle, read by whoever looks ahead)
+    for (const [x, y, z, w, h, [u, v, uw, vh]] of inside) {
+      const n = pos.length / 3;
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(x - (i * w) / 2, y + (j * h) / 2, z); uv.push((u + (uw * (i + 1)) / 2) / W, 1 - (v + (vh * (1 - j)) / 2) / H); nor.push(0, 0, -1); }
       index.push(n, n + 1, n + 2, n, n + 2, n + 3);
     }
     const g = new THREE.BufferGeometry();
@@ -136,7 +142,7 @@ function signs(cars: Car[]): void {
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true; mesh.name = 'train-sign'; car.near.add(mesh);
   };
-  put(cars[0], [[0.8875, 1.3, -0.98, 0.56, 0.135, [0, 4, 512, 124]]]);
+  put(cars[0], [[0.8875, 1.3, -0.98, 0.56, 0.135, [0, 4, 512, 124]]], [[0, 2.36, -0.654, 0.7, 0.0915, [30, 136, 964, 126]]]);
   const y = C + 0.65, num = C + 0.18;
   put(cars[2], [[0.974, y, 0.89, 1.62, 0.21, [30, 136, 964, 126]], [0.974, y, -0.89, 1.62, 0.21, [30, 136, 964, 126]], [0.974, num, 1.34, 0.2, 0.2, [576, 4, 128, 124]]]);
   put(cars[3], [[0.974, y, 0.83, 1.62, 0.21, [30, 136, 964, 126]], [0.974, num, 0.355, 0.2, 0.2, [716, 4, 128, 124]]]);

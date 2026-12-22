@@ -35,12 +35,12 @@ const CRUISE = 6.4, TOP = 9.2;
 /** Seconds at a station before she goes on. */
 const WAIT = 38;
 /** Where one stands in the cab for the work there, in the space of the engine. */
-const AT = { drive: [-0.42, -1.3], fire: [0.05, -1.72], whistle: [0.45, -1.32] } as const;
+const AT = { drive: [-0.54, -1.3], fire: [0.05, -1.72], whistle: [0.45, -1.32] } as const;
 const V = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** The driver's places in the cab: at the handles, across from the player who drives, out of the way of the shovel. */
-const PLACE = [-0.5, -1.26], OTHER = [0.52, -1.16], ASIDE = [-0.6, -1.16], BASE = new THREE.Vector3();
+const PLACE = [-0.54, -1.28], OTHER = [0.52, -1.16], ASIDE = [-0.6, -1.16], BASE = new THREE.Vector3(), S = new THREE.Vector3();
 
 /** One vehicle as something solid that moves. */
 class Wagon implements Mover {
@@ -109,7 +109,7 @@ export class Train {
   readonly gauges: Gauges;
   /** the driver's place in the cab, for whoever plays the part: feet, turn and what he is at */
   readonly driver: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null; act: (clip: string | null) => void } = { pos: new THREE.Vector3(), yaw: 0, hands: null, act: () => {} };
-  private post = new THREE.Vector2(-0.5, -1.26);
+  private post = new THREE.Vector2(-0.54, -1.28);
 
   constructor(private host: TrainHost) {
     const { world, models } = host;
@@ -418,8 +418,9 @@ export class Train {
       if (hit) return;
       const n = railNear(x, z, 3 + r);
       if (!n || Math.abs(n.off) > 1.02 + r) return;
-      const d = (n.s - front) * dir;
-      if (d > -0.9 && d < reach + r && Math.abs(y - railAt(n.s).y) < 1.6) hit = true;
+      const d = (n.s - front) * dir, up = y - railAt(n.s).y;
+      if (up > 0.2 && Math.abs(n.off) > 1.05) return;       // on the edge of a platform one is out of the way
+      if (d > -0.9 && d < reach + r && Math.abs(up) < 1.6) hit = true;
     };
     if (this.aboard < 0 && pl.state !== 'fly') test(pl.pos.x, pl.pos.y, pl.pos.z, 0.3);
     this.host.others(test);
@@ -464,7 +465,7 @@ export class Train {
     else { const p = beside(TANK.s, -1.36), r = railAt(TANK.s); BASE.set(p[0], this.host.world.groundAt(p[0], p[2], r.y), p[2]); yaw = Math.atan2(-r.dz, r.dx); }
     BASE.x -= Math.sin(yaw) * t.step; BASE.z -= Math.cos(yaw) * t.step;
     seat(pl, BASE.x, BASE.y, BASE.z, yaw + t.yaw, 0, 0);
-    if (this.host.first()) this.host.rig.pitch = ease(this.host.rig.pitch, t.load && t.lift > 0.1 ? 0.35 : 0.62, 4, dt);
+    if (this.host.first()) this.host.rig.pitch = ease(this.host.rig.pitch, cab && j.t > 1.45 && j.t < 2.4 ? 0.98 : t.load && t.lift > 0.1 ? 0.35 : 0.62, 6, dt);
     this.swing(pl.character, BASE, yaw, t);
     if (t.load && !j.took) { j.took = true; this.host.audio.playAt('step_gravel', V.x, V.y, V.z, 0.5, 4, 40); this.coal = clamp(this.coal + (cab ? -0.035 : 0), 0, 1); }
     if (j.took && !t.load && !j.fed) {
@@ -493,7 +494,9 @@ export class Train {
     m.lump.visible = t.load;
     const side = W.set(-fz, 0, fx);      // to the right of the one who shovels
     ch.reach('R', V, { stick: X.copy(side).negate(), knuckles: D }); ch.fingers('R', 0.88);
-    ch.reach('L', V.addScaledVector(D, 0.26), { stick: D, knuckles: Y.copy(side).addScaledVector(UP, 0.35).normalize() }); ch.fingers('L', 0.88);
+    // the left hand slides along the shaft as far down as the arm goes
+    const l = ch.bone('upperarm_l')!.getWorldPosition(S).sub(V), along = l.dot(D), arm = 0.29 * ch.height, k = along + Math.sqrt(Math.max(0, arm * arm - l.lengthSq() + along * along));
+    ch.reach('L', V.addScaledVector(D, clamp(k, 0.13, 0.28)), { stick: D, knuckles: Y.copy(side).addScaledVector(UP, 0.35).normalize() }); ch.fingers('L', 0.88);
   }
   private flare = 0;
   private endJob(): void { this.job = null; if (this.model) this.model.shovel.visible = false; }
@@ -604,7 +607,7 @@ export class Train {
         const work = clamp(this.reg * 0.9 + 0.12, 0, 1), sharp = clamp(v / 7, 0, 1);
         w.out(0, 2.75, 1.64, V); this.sound.chuff(V.x, V.y, V.z, work * (1 - 0.35 * sharp), sharp);
       }
-      this.drops.smoke += this.reg > 0.05 ? 2.2 : 0.5;
+      this.drops.smoke += this.reg > 0.05 ? 3.4 : 0.6;
     }
     if (near < 60) for (const q of this.wagons) {      // rails are 6 m long: each bogie knocks over the joint
       const j = Math.floor((this.nose - BEHIND[q.i]) / 6);
@@ -624,11 +627,11 @@ export class Train {
       if (r() > thin) continue;
       w.out((r() - 0.5) * 0.1, 2.74, 1.64 + (r() - 0.5) * 0.1, V);
       const dark = clamp(0.62 - this.flare * 0.32 - (this.feeding >= 0 ? 0.15 : 0) + r() * 0.12, 0.2, 0.8), hard = 0.6 + this.reg;
-      this.puffs.emit(V.x, V.y, V.z, fx * 0.35 + (r() - 0.5) * 0.3, 1.4 + hard * 1.5, fz * 0.35 + (r() - 0.5) * 0.3, 0.34 + 0.12 * hard, 0.75, 2.6 + r() * 1.6, dark, dark, dark * 1.02, 0.3 + 0.14 * hard, 1.1, -0.35);
+      this.puffs.emit(V.x, V.y, V.z, fx * 0.35 + (r() - 0.5) * 0.3, 1.4 + hard * 1.5, fz * 0.35 + (r() - 0.5) * 0.3, 0.42 + 0.16 * hard, 0.95, 2.8 + r() * 1.9, dark * 1.12, dark, dark * 0.8, 0.36 + 0.16 * hard, 1.1, -0.35);
     }
     const jet = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, alpha: number) => {
       w.out(x, y, z, V); D.set(vx, vy, vz).transformDirection(w.matrix); const s = Math.hypot(vx, vy, vz);
-      this.puffs.emit(V.x, V.y, V.z, D.x * s + fx, D.y * s, D.z * s + fz, size, 0.9, life, 0.95, 0.96, 0.97, alpha, 2.4, -0.4);
+      this.puffs.emit(V.x, V.y, V.z, D.x * s + fx, D.y * s, D.z * s + fz, size, 0.9, life, 1.05, 0.97, 0.82, alpha, 2.4, -0.4);
     };
     this.drops.steam += dt * 26 * thin;
     while (this.drops.steam >= 1) {
@@ -645,9 +648,9 @@ export class Train {
     if (this.aboard < 0) return max;
     let best = this.aboard === 0 ? Math.min(max, 3.3) : max;      // in the cab: over the tender, never behind the roof of the first carriage
     for (const w of this.wagons) {
-      if (Math.abs(w.i - this.aboard) > 1) continue;
+      if (Math.abs(w.i - this.aboard) > 1 && w.i) continue;
       const o = CO.copy(origin).applyMatrix4(w.inverse), d = CD.copy(dir).transformDirection(w.inverse);
-      for (const b of BLOCKS[w.kind]) {
+      for (const b of w.kind === 'loco' && this.aboard > 0 ? ENGINE : BLOCKS[w.kind]) {
         if (!b.cam) continue;
         let t0 = 0, t1 = best;
         const s = (p: number, q: number, lo: number, hi: number) => {
@@ -676,4 +679,6 @@ export class Train {
     return this.mode === 'stand' ? `${STOPS[this.goal].name}站 · ${Math.max(1, Math.ceil(this.wait))} 秒后开` : `下一站 ${STOPS[this.goal].name}`;
   }
 }
+/** The engine as one lump, for the camera of somebody in a carriage. */
+const ENGINE: Block[] = [{ minX: -1, maxX: 1, y0: 0.7, y1: 2.95, minZ: -2.3, maxZ: -0.5, cam: true }, { minX: -0.6, maxX: 0.6, y0: 0.6, y1: 2.8, minZ: -0.5, maxZ: 2.2, cam: true }] as Block[];
 const CO = new THREE.Vector3(), CD = new THREE.Vector3();
