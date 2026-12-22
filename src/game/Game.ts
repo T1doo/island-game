@@ -201,6 +201,7 @@ export class Game {
     this.route.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
+    if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
     this.landmarks.furnish(scenery.placed);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
@@ -475,6 +476,7 @@ export class Game {
     this.scene.add(this.vehicles.group);
     this.vehicles.attach(this.interact);
     this.vehicles.addTouch(this.touch);
+    this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
 
