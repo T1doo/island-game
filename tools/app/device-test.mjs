@@ -120,6 +120,7 @@ try {
   adb('install', '-r', APK);
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   log('WebView on the device:', sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
+  sh('settings put secure immersive_mode_confirmations confirmed');   // no "viewing full screen" card over the pictures
   sh('logcat -c');
   start();
   await connect();
@@ -130,6 +131,10 @@ try {
   const first = await native('info');
   check('shows the build packed in the installer', first.build === own.build && first.downloaded === false, JSON.stringify(first));
   await shot('1-loading');
+  // the page must fill the screen up to and under the camera cut-out, and be told how much to keep its buttons clear of
+  const inset = JSON.parse(await js(`(() => { const e = document.createElement('div'); e.style.cssText = 'position:fixed;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)'; document.body.append(e); const c = getComputedStyle(e); const v = [parseFloat(c.paddingLeft), parseFloat(c.paddingRight)]; e.remove(); return JSON.stringify(v); })()`));
+  const cutout = /DisplayCutout\{insets=Rect\((?!0, 0 - 0, 0\))/.test(sh('dumpsys window displays'));
+  check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
   const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load');
@@ -138,6 +143,9 @@ try {
   await js(`document.getElementById('start-btn').click()`);
   await sleep(25000);                                 // software drawing: give it time for a few frames
   await shot('2b-playing');
+  await js(`window.__appBack()`);                     // Back closes the character page of the first visit
+  await sleep(20000);
+  await shot('2c-playing');
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay
