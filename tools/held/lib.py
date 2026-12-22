@@ -273,6 +273,7 @@ class Node:
     def __init__(self, name, parent=None, M=None, mat=None):
         self.name, self.parent, self.M = name, parent, np.eye(4) if M is None else M
         self.parts, self.kids, self.dots, self.only, self.extras = [], [], [], mat, {}
+        self.apart = 0.0          # metres this part is moved away while the shading is baked, for parts that come off in the game
         if parent: parent.kids.append(self)
 
     def add(self, g, mat, M=None, density=1.0):

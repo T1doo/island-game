@@ -38,7 +38,7 @@ def ban_dye(p):
 
 
 def banana():
-    it = item('banana', 'food', 1.5)
+    it = item('banana', 'food', 2.0)
     skin = it.child('banana__skin')
     ts = np.concatenate([np.linspace(0, 0.18, 9), np.linspace(0.22, SPLIT, 12)])
     skin.add(grid(ban_rings(ts, 30), cap0=True).dye(ban_dye), M.banana_skin())
@@ -48,7 +48,7 @@ def banana():
     # the fruit in three bites: each top carries the marks of the teeth
     cuts = [SPLIT - 0.1, 0.70, 0.85, 0.985]
     for i in range(3):
-        a, b = cuts[i], cuts[i + 1]; n = 26; f = it.child(f'banana__flesh{i}')
+        a, b = cuts[i], cuts[i + 1]; n = 26; f = it.child(f'banana__flesh{i}'); f.apart = 1.0 + i
         rr = ban_rings(np.linspace(a - (0.03 if i else 0), b, 12), n, scale=0.86, soft=0.7, grow=-0.0006)
         if i < 2:
             top = rr[-1]; c = top.mean(0); ang = np.arange(n) * TAU / n; cap = []
@@ -70,7 +70,7 @@ def banana():
         outr = ban_rings(ts, n, a0=a0 - 0.012, a1=a1 + 0.012, closed=False); inr = ban_rings(ts, n, a0=a0 - 0.012, a1=a1 + 0.012, closed=False, grow=-0.0021)
         p0 = ban_rings([SPLIT], 2, a0=am, a1=am + 0.01, closed=False)[0][0]; out = norm(v3(math.cos(am), 0, -math.sin(am) * -1 * -1))
         zc = ban_c(SPLIT); out = norm(v3(p0[0] - zc[0], 0, p0[2] - zc[2])); F = basis(np.cross(v3(0, 1, 0), out), v3(0, 1, 0), out, p0); inv = np.linalg.inv(F)
-        s = it.child(f'banana__peel{i}', F); jag = np.sin(np.linspace(0, 1, n) * 11 + i) * 0.0009; outr[0] = outr[0] + 0; ring = []
+        s = it.child(f'banana__peel{i}', F); s.apart = -1.0 - i; jag = np.sin(np.linspace(0, 1, n) * 11 + i) * 0.0009; outr[0] = outr[0] + 0; ring = []
         ga, gb = grid(outr, closed_u=False).dye(ban_dye), grid([r[::-1] for r in inr], closed_u=False)
         rims = [grid([[r[0], q[0]] for r, q in zip(inr, outr)], closed_u=False), grid([[q[-1], r[-1]] for r, q in zip(inr, outr)], closed_u=False), grid([outr[-1], (outr[-1] + inr[-1]) / 2, inr[-1]], closed_u=False).dye((0.16, 0.12, 0.08))]
         s.add(ga, M.banana_skin(), inv); s.add(gb, M.banana_skin(True), inv)

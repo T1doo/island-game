@@ -31,7 +31,7 @@ def realise(node, atlas, density, angle, out, parent=None):
     if not node.parts: sc.collection.objects.link(ob)
     else:
         bpy.context.view_layer.objects.active = ob; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle), keep_sharp_edges=False)
-    ob.name = node.name; ob['only'] = node.only or ''; ob['atlas'] = atlas
+    ob.name = node.name; ob['only'] = node.only or ''; ob['atlas'] = atlas; ob['apart'] = node.apart
     for k, v in node.extras.items(): ob[k] = v
     if parent: ob.parent = parent
     ob.matrix_local = blender_matrix(node.M); out.append(ob)
@@ -102,9 +102,31 @@ if args and args[0] == 'icons':
     sys.exit()
 
 # ---------------------------------------------------------------- bake: every item of an atlas unwrapped into one sheet, then colour, roughness and metal, normals, occlusion
-SPP = int(os.environ.get('HELD_SPP', 24)); only = args[0].split(',') if args else ('food', 'gear'); sc.render.bake.margin = max(2, SIZE // 340); sc.render.bake.margin_type = 'EXTEND'
+SPP = int(os.environ.get('HELD_SPP', 24)); only = args[0].split(',') if args else ('food', 'gear'); sc.render.bake.margin = 0
 if not sc.world: sc.world = bpy.data.worlds.new('W')
 sc.world.light_settings.distance = 0.12; from PIL import Image  # noqa: E402
+
+
+
+def uv_area(obs):
+    t = 0.0
+    for o in obs:
+        me = o.data; uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['atlas'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+        for p in me.polygons: q = uv[p.loop_start:p.loop_start + p.loop_total]; t += abs(np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1])) / 2
+    return t
+
+
+
+def spread(p, covered):
+    """Grow every chart into the empty space round it. Blender's own margin writes over the neighbours when several objects share a picture."""
+    p, c = p.copy(), covered.copy()
+    for _ in range(24):
+        for ax, d in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            q = np.roll(c, d, ax) & ~c; p[q] = np.roll(p, d, ax)[q]; c = c | q
+    return p
+
+
+GAP = float(os.environ.get('HELD_GAP', 4))          # texels between two charts: too few and neighbours show as coloured seams on things seen from afar
 
 
 def say(*a): print('BAKE', round(time.time() - T0, 1), *a, flush=True)
@@ -119,7 +141,8 @@ for atlas in only:
     bpy.ops.object.select_all(action='DESELECT')
     for o in A: o.select_set(True); o.hide_render = False; o.data.uv_layers['atlas'].active = True
     bpy.context.view_layer.objects.active = A[0]; before = sum(p.area for o in A for p in o.data.polygons)
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=2.2 / 2048, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); say(atlas, len(A), 'meshes packed,', round(before, 2), 'square metres')
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=GAP / 2048, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT'); say(atlas, len(A), 'meshes packed,', round(before, 2), 'square metres,', round(2048 * math.sqrt(uv_area(A) / before)), 'texels a metre')
+    if os.environ.get('HELD_PACK'): continue
     mats = {s.material for o in A for s in o.material_slots}
     def bake(kind, name, src, spp, normal=False):
         im = bpy.data.images.new(f'{atlas}_{name}', SIZE, SIZE, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; sc.cycles.samples = spp
@@ -127,7 +150,13 @@ for atlas in only:
             t = m.node_tree; n = t.nodes['BAKE']; n.image = im; t.nodes.active = n
             t.links.new(t.nodes[src].outputs[0], t.nodes['OUT'].inputs[0])
         bpy.ops.object.bake(type=kind, use_clear=True); p = np.empty(SIZE * SIZE * 4, np.float32); im.pixels.foreach_get(p); bpy.data.images.remove(im); say(atlas, name); return p.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
-    col = bake('EMIT', 'colour', 'E_COL', SPP); orm = bake('EMIT', 'orm', 'E_ORM', SPP); nor = bake('NORMAL', 'normal', 'P', SPP); ao = bake('AO', 'ao', 'P', SPP * 2)[..., :1]
+    col = bake('EMIT', 'colour', 'E_COL', SPP); orm = bake('EMIT', 'orm', 'E_ORM', SPP); nor = bake('NORMAL', 'normal', 'P', max(1, SPP // 2)) 
+    for o in A:          # parts that come away in the game are lit as if they already had
+        if o.get('apart'): o.location.x += o['apart']
+    ao = bake('AO', 'ao', 'P', SPP * 2)[..., :1]
+    for o in A:
+        if o.get('apart'): o.location.x -= o['apart']
+    covered = orm.max(-1) > 0; say(atlas, f'{covered.mean():.0%} of the picture used'); col, orm, nor, ao = (spread(q, covered) for q in (col, orm, nor, ao))
     ao = np.clip(ao, 0, 1); orm[..., :1] = ao; col = np.clip(col * (0.70 + 0.30 * ao), 0, 1); col = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.maximum(col, 1e-6) ** (1 / 2.4) - 0.055)
     for name, p in (('colour', col), ('orm', orm), ('normal', nor)): Image.fromarray((p.clip(0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, f'{atlas}_{name}.png'))
     for o in rest: o.hide_render = False
@@ -140,7 +169,7 @@ for o in ALL:
     if kind:
         if kind not in plain: plain[kind] = bpy.data.materials.new(kind); plain[kind].use_nodes = True
         me = o.data; me.materials.clear(); me.materials.append(plain[kind]); me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), np.int32)); me.uv_layers.remove(me.uv_layers['src']); me.attributes.remove(me.attributes['tint'])
-    for k in ('only', 'atlas'):
+    for k in ('only', 'atlas', 'apart'):
         if k in o: del o[k]
 from air import canopy_picture  # noqa: E402
 Image.fromarray((canopy_picture() * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, 'cloth_colour.png'))
