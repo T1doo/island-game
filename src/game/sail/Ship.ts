@@ -219,7 +219,7 @@ export class Ship implements Mover {
     lie(2.45, MAIN + 0.6, -11.3, 0, '躺到船长床上');
     for (const x of [-1.62, 0, 1.62]) chair(x, QUARTER + 0.5, -18.0, 0, '坐在船尾长椅上');
     for (const x of [-0.82, 0.82]) for (const z of [3.4, 4.8]) chair(x, LOWER + 0.455, z, x > 0 ? -Math.PI / 2 : Math.PI / 2, '坐到水手桌边', 0.7);
-    for (const x of [-2.75, -1.1, 1.1, 2.75]) lie(x, LOWER + 0.8, 8.0, 0, '躺进吊床', 0.95);
+    for (const x of [-2.75, -1.1, 1.1, 2.75]) lie(x, LOWER + 0.8, 8.0, 0, '躺进吊床', 1.6);
   }
 
   // ------------------------------------------------------------------ what can be done here
@@ -234,7 +234,8 @@ export class Ship implements Mover {
       if (q < 1 && q < d) { d = q; best = s; }
     }
     const gun = this.guns.offer(l);
-    if (gun && gun.d < d) return gun.offer;
+    if (gun && !best) return gun.offer;
+    if (gun && gun.d + 0.3 < d) return gun.offer;      // (guns stand close to the hammocks and the mess table)
     return best && { text: best.text, act: () => best.act(player) };
   }
 
@@ -401,7 +402,7 @@ export class Ship implements Mover {
   /** Along the prepared track: off the jetty, or alongside it. */
   private follow(dt: number): void {
     const p = this.path!, out = this.mode === 'leaving';
-    const left = (1 - p.t) * p.len, top = out ? 1.2 + p.t * 7 : clamp(0.35 + left * 0.085, 0.35, 8.5);
+    const left = (1 - p.t) * p.len, top = out ? 1.2 + p.t * 7 : clamp(0.7 + left * 0.1, 0.7, 8.5);
     this.speed = ease(this.speed, top, out ? 0.5 : 1.1, dt);
     p.t = Math.min(1, p.t + (this.speed * dt) / p.len);
     const at = hermite(p, p.t, new THREE.Vector3());
@@ -516,7 +517,7 @@ export class Ship implements Mover {
     const moored = this.mode === 'moored';
     this.gangUp = clamp(this.gangUp + (moored ? -dt : dt) * 0.7, 0, 1);
     { const g = this.gangUp * this.gangUp * (3 - 2 * this.gangUp), rise = Math.atan2(1.95 + this.pos.y * 0.9, GANG.len);
-      this.gangway.position.set(GANG.x, GANG.y + 0.02 + g * 0.05, GANG.z);
+      this.gangway.position.set(GANG.x, GANG.y + 0.02 + g * 0.05, GANG.z + g * 2.4);      // (laid down clear of the barrels)
       this.gangway.rotation.set(Math.atan2(1.95, GANG.len) - rise * (1 - g) - Math.sin(g * Math.PI) * 0.35, -g * Math.PI / 2, 0); }
     this.gangDeck.half = this.gangUp < 0.05 ? 0.55 : -1;
 
