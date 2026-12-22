@@ -168,7 +168,11 @@
 
 ## 音频素材
 
-全部音效、环境音和音乐都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)，由 `tools/audio/build_audio.py` 剪辑处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。CC0 不要求署名，这里列出是为了感谢各位作者。
+音效和环境音都是 CC0（公共领域）素材，来自 [Freesound](https://freesound.org/) 和 [OpenGameArt](https://opengameart.org/)。CC0 不要求署名，这里列出是为了感谢各位作者。
+
+背景音乐是 Kevin MacLeod（[incompetech.com](https://incompetech.com/music/royalty-free/music.html)）的十一首曲子，以 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用，这个许可要求署名：游戏里正在播放的曲名旁边会写上作者，完整署名在 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。曲目做过统一响度、淡入淡出，过长的剪短到四分钟。
+
+全部声音由 `tools/audio/build_audio.py` 下载并处理。逐条的名称、作者和链接见 [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md)。
 
 ## 开源软件
 
