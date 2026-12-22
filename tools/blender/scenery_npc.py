@@ -603,6 +603,128 @@ def service(emit):
     emit('turner', 'solid', 0, m, **SOFT)
 
 
+# ------------------------------------------------------------------ in the café
+def cafe(emit):
+    cream, coffee, foam, glaze = hexc('#f4efe4'), hexc('#6b3f22'), hexc('#f3e3c8'), hexc('#a83c3e')
+
+    # a wide cup held round its body: glazed outside, a heart of milk on the coffee
+    m = MB()
+    lathe(m, [(0.001, -0.034), (0.021, -0.034), (0.022, -0.03), (0.034, -0.016), (0.0425, 0.006), (0.0455, 0.03), (0.0462, 0.0345), (0.0442, 0.035), (0.0425, 0.03), (0.0405, 0.022)], 40, glaze)
+    torus(m, (0, 0.0342, 0), 0.0452, 0.0016, cream, 40, 6)
+    torus(m, (0, -0.0325, 0), 0.0215, 0.0016, cream, 28, 5)
+    ids, seg, rings = [], 44, 11
+    for a in range(rings + 1):
+        row = []
+        for b in range(seg):
+            r, t = 0.0418 * a / rings, math.tau * b / seg
+            x, z = math.cos(t) * r / 0.026, math.sin(t) * r / 0.026 + 0.12
+            heart = (x * x + z * z - 1) ** 3 - x * x * z ** 3
+            ring = 0.0405 < r + 0.0035
+            col = foam if heart < 0 or ring else mix(coffee, foam, 0.12 + 0.1 * (heart < 0.35))
+            row.append(m.add(v3(math.cos(t) * r, 0.0235, math.sin(t) * r), v3(0, 1, 0), col))
+        ids.append(row)
+    for a in range(rings):
+        for b in range(seg):
+            m.quad(ids[a][b], ids[a][(b + 1) % seg], ids[a + 1][(b + 1) % seg], ids[a + 1][b])
+    tube(m, [v3(0.041, 0.02, 0), v3(0.06, 0.022, 0), v3(0.068, 0.008, 0), v3(0.058, -0.009, 0), v3(0.037, -0.01, 0)], [0.0042, 0.0046, 0.0046, 0.0044, 0.004], 9, [glaze] * 5, [(0, 0)] * 5)
+    emit('cup', 'solid', 0, m, **SOFT)
+
+    # steel milk jug, its handle in the fist: the belly in front of the knuckles, the lip furthest out
+    m = MB()
+    lathe(m, [(0.001, -0.052), (0.038, -0.052), (0.0405, -0.048), (0.0415, -0.025), (0.036, 0.012), (0.0315, 0.034), (0.0335, 0.052), (0.035, 0.056), (0.0335, 0.0555), (0.03, 0.036), (0.034, 0.012)], 40, shade(STEEL, 1.2))
+    lathe(m, [(0.0345, 0.008), (0.001, 0.0085)], 30, foam)
+
+    def lip(p):
+        r = math.hypot(p[0], p[2])
+        k = max(0.0, p[2] / max(r, 1e-6)) ** 9 * max(0.0, (p[1] - 0.02) / 0.036)
+        return v3(p[0], p[1] + 0.006 * k, p[2] + 0.022 * k + 0.062)
+    bent(m, lip)
+    tube(m, [v3(0, 0.044, 0.032), v3(0, 0.05, 0.012), v3(0, 0.036, -0.001), v3(0, 0.0, -0.002), v3(0, -0.028, 0.004), v3(0, -0.036, 0.022)], [0.0046, 0.0052, 0.0056, 0.0056, 0.0052, 0.0044], 10, [shade(STEEL, 1.08)] * 6, [(0, 0)] * 6)
+    emit('milkJug', 'solid', 0, m, **HARD)
+
+    # the milk on its way from the lip to the cup: one unit long from its top, stretched by the game
+    m = MB()
+    tube(m, [v3(0, 0, 0), v3(0, -0.25, 0), v3(0, -0.6, 0), v3(0, -1, 0)], [0.0052, 0.0036, 0.003, 0.0034], 10, [cream] * 4, [(0, 0)] * 4)
+    emit('milkStream', 'solid', 0, m, **SOFT)
+
+    # on the baker's table: a floured patch, the dough, two rounds waiting, a rolling pin. Origin on the table top
+    m = MB()
+    rnd, dough, flour = random.Random(5), hexc('#efdcb4'), hexc('#fbf7ee')
+    seg = 40
+    mid = m.add(v3(0, 0.0016, 0), v3(0, 1, 0), flour)
+    edge = [m.add(v3(math.cos(math.tau * b / seg) * 0.25 * (r := 0.86 + 0.14 * rnd.random()), 0.0012, math.sin(math.tau * b / seg) * 0.16 * r), v3(0, 1, 0), shade(flour, 0.97)) for b in range(seg)]
+    for b in range(seg):
+        m.f.append((mid, edge[(b + 1) % seg], edge[b]))
+    def lump(x, z, rx, ry, rz, seed, folds):
+        def f(u, v):
+            a, h = u * math.tau, (1 - v) * math.pi / 2
+            w = 1 + 0.045 * math.sin(a * folds + seed) * math.sin(h * 2) + 0.03 * math.sin(a * 2 + seed * 2)
+            return v3(x + math.cos(a) * math.cos(h) ** 0.75 * rx * w, max(0.001, math.sin(h) ** 0.85 * ry * (1 + 0.06 * math.sin(a * folds + 1))), z + math.sin(a) * math.cos(h) ** 0.75 * rz * w)
+        sheet(m, f, 40, 14, lambda u, v: mix(dough, flour, 0.25 + 0.25 * math.sin(u * 41 + v * 13) ** 2), flip=True)
+    lump(0, 0.0, 0.125, 0.062, 0.085, 0.4, 3)
+    lump(0.27, 0.05, 0.05, 0.045, 0.05, 1.9, 2)
+    lump(0.29, -0.07, 0.05, 0.045, 0.048, 3.1, 2)
+    pin = rot_y(1.42)
+    def at(p):
+        q = pin @ np.array(p)
+        return v3(0.02 + q[0], 0.026 + q[1], 0.2 + q[2])
+    tube(m, [at((0, 0, -0.12)), at((0, 0, -0.118)), at((0, 0, 0.0)), at((0, 0, 0.118)), at((0, 0, 0.12))], [0.02, 0.0245, 0.025, 0.0245, 0.02], 18, [WOOD_PALE] * 5, [(0, 0)] * 5)
+    for sx in (-1, 1):
+        tube(m, [at((0, 0, sx * 0.12)), at((0, 0, sx * 0.135)), at((0, 0, sx * 0.165)), at((0, 0, sx * 0.185))], [0.008, 0.012, 0.0135, 0.007], 12, [WOOD] * 4, [(0, 0)] * 4)
+    emit('dough', 'solid', 0, m, **SOFT)
+
+
+# ------------------------------------------------------------------ carried about on small errands
+def errands(emit):
+    # a round basket of fruit hanging from the hand: the origin at the top of its handle
+    m = MB()
+    top, bottom, rows, seg = -0.235, -0.36, 9, 44
+    def rim(t):
+        return 0.105 + 0.035 * t ** 0.8
+    for k in range(rows):
+        t = k / (rows - 1)
+        y, r = bottom + (top - bottom) * t, rim(t)
+        pts = [v3(math.cos(math.tau * b / seg) * (r + 0.0045 * (1 if (b + k) % 2 else -1)), y, math.sin(math.tau * b / seg) * (r + 0.0045 * (1 if (b + k) % 2 else -1))) for b in range(seg + 1)]
+        tube(m, pts, [0.0078] * (seg + 1), 6, [shade(STRAW if k % 3 else STRAW_D, 0.94 + 0.08 * (b % 2)) for b in range(seg + 1)], [(0, 0)] * (seg + 1), cap=False)
+    lathe(m, [(0.001, bottom + 0.004), (0.104, bottom + 0.004), (0.104, bottom - 0.006), (0.001, bottom - 0.006)], 30, shade(STRAW_D, 0.8))
+    for turn in (0.0, 0.035):
+        pts = [v3(math.cos(a) * 0.142 * (1 if abs(math.cos(a)) > 0.02 else 1), top + 0.232 * math.sin(a) ** 0.8 if math.sin(a) > 0 else top, 0.009 * math.sin(a * 6 + turn * 90)) for a in [math.pi * i / 22 for i in range(23)]]
+        tube(m, pts, [0.0062] * 23, 7, [STRAW_D if turn else STRAW] * 23, [(0, 0)] * 23)
+    torus(m, (0, top + 0.004, 0), rim(1) + 0.002, 0.0105, STRAW_D, 44, 7)
+    fruit = [((-0.055, 0.02), 0.043, '#e2703a'), ((0.045, 0.055), 0.041, '#d8433b'), ((0.005, -0.06), 0.044, '#e9a03a'), ((0.075, -0.03), 0.036, '#8fb04a'), ((-0.03, 0.082), 0.034, '#d8433b')]
+    for (x, z), r, col in fruit:
+        c = hexc(col)
+        sphere(m, v3(x, top + 0.008, z), r, c, 18, squash=(1, 0.92, 1))
+        tube(m, [v3(x, top + 0.008 + r * 0.86, z), v3(x + 0.003, top + 0.02 + r * 0.95, z + 0.002)], [0.0022, 0.0018], 6, [WOOD_DARK] * 2, [(0, 0)] * 2)
+    for k in range(4):                                                         # a hand of bananas on top
+        a = -0.5 + 0.3 * k
+        pts = [v3(-0.075 + 0.045 * k * 0.6 + 0.03 * math.sin(u * 2.4), top + 0.05 + 0.035 * math.sin(u * math.pi), -0.055 + 0.15 * u + 0.012 * k) for u in (0, 0.2, 0.45, 0.7, 0.92, 1.0)]
+        tube(m, pts, [0.005, 0.014, 0.0175, 0.0165, 0.009, 0.004], 9, [hexc('#7d8a3a'), YELLOW, YELLOW, YELLOW, YELLOW, WOOD_DARK], [(0, 0)] * 6)
+    emit('fruitBasket', 'solid', 0, m, **SOFT)
+
+    # a small box of dark velvet, open, with a ring that catches the light; lies on the open hand
+    m = MB()
+    velvet, inside, gold = hexc('#27364f'), hexc('#efe6da'), hexc('#e3b64e')
+    box(m, v3(0, 0.014, 0), (0.026, 0.013, 0.026), velvet)
+    box(m, v3(0, 0.0268, 0), (0.0225, 0.0012, 0.0225), inside)
+    lid = MB()
+    box(lid, v3(0, 0.011, 0.026), (0.026, 0.0105, 0.026), velvet)
+    box(lid, v3(0, 0.0, 0.026), (0.0225, 0.0012, 0.0225), inside)
+    m.merge(lid, rot_x(-1.95), v3(0, 0.029, -0.0265))
+    torus(m, (0, 0.0365, 0), 0.0088, 0.0015, gold, 28, 8, M=rot_x(math.pi / 2))
+    sphere(m, v3(0, 0.0478, 0), 0.0042, hexc('#f4fbff'), 8, squash=(1, 0.8, 1))
+    torus(m, (0, 0.0462, 0), 0.0032, 0.0009, gold, 12, 5)
+    emit('ringBox', 'solid', 0, m, **HARD)
+
+    # a claw hammer: +Y along the handle to the head, which strikes towards the knuckles
+    m = MB()
+    tube(m, [v3(0, -0.085, 0), v3(0, -0.07, 0), v3(0, 0.0, 0), v3(0, 0.08, 0), v3(0, 0.2, 0)], [0.012, 0.0155, 0.0135, 0.0115, 0.0105], 14, [WOOD_DARK, WOOD, WOOD, WOOD_PALE, WOOD_PALE], [(0, 0)] * 5)
+    tube(m, [v3(0, 0.205, -0.012), v3(0, 0.205, 0.022), v3(0, 0.205, 0.04), v3(0, 0.205, 0.043), v3(0, 0.205, 0.062), v3(0, 0.205, 0.066)], [0.014, 0.0135, 0.0125, 0.0165, 0.0168, 0.0145], 16, [IRON, IRON, IRON, STEEL, STEEL, STEEL], [(0, 0)] * 6)
+    for sx in (-1, 1):
+        tube(m, [v3(sx * 0.004, 0.206, -0.008), v3(sx * 0.009, 0.209, -0.035), v3(sx * 0.0135, 0.2, -0.062), v3(sx * 0.0165, 0.182, -0.08)], [0.0125, 0.0095, 0.0068, 0.003], 9, [IRON] * 4, [(0, 0)] * 4)
+    emit('hammer', 'solid', 0, m, **SOFT)
+
+
 def build_npc(emit):
     hats(emit)
     neckwear(emit)
@@ -610,3 +732,5 @@ def build_npc(emit):
     easel(emit)
     tools(emit)
     service(emit)
+    cafe(emit)
+    errands(emit)

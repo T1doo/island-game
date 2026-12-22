@@ -4,6 +4,7 @@ import { dressMaterial, glowLevel, type DressMaterial } from './dressMaterials';
 import { layoutOf, StaticBatch, type BatchItem } from '../render/StaticBatch';
 import { buildHull, type Hull } from './Hull';
 import { buildShape, type SolidShape } from './Solids';
+import { TYPES } from './Vegetation';
 import type { World } from './World';
 
 export interface PlaceOptions {
@@ -125,10 +126,13 @@ export class Dressing {
     this.loose.push({ obj, center, radius, far });
   }
 
-  private material(part: PropPart): DressMaterial {
-    const key = part.src ? `${part.kind}:${part.src.uuid}` : part.key;       // (scans of one pack share their photographs)
+  private material(asset: string, part: PropPart): DressMaterial {
+    // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
+    const def = TYPES[asset], atlas = part.src ? undefined : def?.atlas, leaf = atlas && part.kind === 'leaf';
+    if (atlas && part.key === 'bark' && !def.bark) part = { ...part, key: 'bark-plain' };
+    const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
-    if (!m) { m = dressMaterial(part, this.assets.tex); this.mats.set(key, m); }
+    if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
     return m;
   }
 
@@ -146,10 +150,10 @@ export class Dressing {
       }, 0));
       const shade = 60 * tops.get(q.asset)! * q.m.getMaxScaleOnAxis() + 20;
       for (const part of parts) {
-        const g = part.lods[0], dm = this.material(part);
+        const g = part.lods[0], dm = this.material(q.asset, part);
         // the second set of uv holds the wind's grip, which only cloth and leaves need
-        const keep = part.src || /^(canvas|cloth|frond|bark)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
-        const key = `${part.src ? `${part.kind}:${part.src.uuid}` : part.key}|${layoutOf(g, keep)}`;
+        const keep = part.src || /^(canvas|cloth|frond|bark|leaf)/.test(part.key) ? null : ['position', 'normal', 'color', 'uv'];
+        const key = `${dm.mat.uuid}|${layoutOf(g, keep)}`;
         let to = groups.get(key);
         if (!to) groups.set(key, to = { dm, keep, items: [] });
         to.items.push({ geometry: g, matrix: q.m, tint: q.tint, far: q.far + 30, shade });

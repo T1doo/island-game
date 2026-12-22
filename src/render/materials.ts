@@ -70,6 +70,8 @@ export interface FoliageOpts {
   skirt?: number;
   /** roofs and walls: dither a hole open wherever they hide the player from the camera (default for the tri- kinds) */
   cutaway?: boolean;
+  /** plants: the same, but only as wide as the player, and from head to foot */
+  seeThrough?: boolean;
 }
 
 const NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
@@ -103,7 +105,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? o.surface ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
   const bedded = o.kind === 'tex-rock' && !!o.terrainLayers;
-  const cutaway = o.cutaway ?? o.kind.startsWith('tri-');
+  const plant = !!o.seeThrough, cutaway = plant || (o.cutaway ?? o.kind.startsWith('tri-'));
   if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
   if (bedded) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: { value: o.terrainLayers }, uSkirt: { value: o.skirt ?? 0.3 } });
   mat.onBeforeCompile = (shader) => {
@@ -186,8 +188,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         vec3 toF = uFocus - uCamPos; float lf = max(length(toF), 0.001); vec3 fdir = toF / lf;
         vec3 rel = vWPos2 - uCamPos; float along = dot(rel, fdir);
         // (only above the player's waist: the floor and the stairs they stand on stay whole)
-        if (along > 0.0 && along < lf - 0.3 && vWPos2.y > uFocus.y - 0.45) {
-          float rad = max(0.12, 1.7 * along / lf);
+        if (along > 0.0 && along < lf - 0.3${plant ? '' : ' && vWPos2.y > uFocus.y - 0.45'}) {
+          float rad = max(${plant ? '0.2, 1.25' : '0.12, 1.7'} * along / lf);
           if (ign < 1.0 - smoothstep(rad * 0.62, rad, length(rel - fdir * along))) discard;
         }` : ''}
       }`);
@@ -342,7 +344,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     }
     shader.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${cutaway ? '-cut' : ''}`;
+  mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
   return mat;
 }
 

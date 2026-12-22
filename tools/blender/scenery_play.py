@@ -13,6 +13,7 @@ import numpy as np
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, SAND, awning, cabana, crate_of, fish, hull_sheet, out
 from scenery_camp import build_camp_play, rowboat_hull
+from scenery_finery import build_finery_play
 from scenery_market import build_market
 from scenery_props import build_props
 from skit import (BLUE, DARK, FLAME, IRON, PAINT_WHITE, RED, ROPE, STONE, TEAL, WARM, WHITE, WOOD, WOOD_DARK, WOOD_OLD, WOOD_PALE, YELLOW, cone,
@@ -229,102 +230,6 @@ def cabana_open(emit):
     emit('cabanaDoor', 'solid', 0, knob)
 
 
-# ------------------------------------------------------------------ hot-air balloon
-def balloon(emit):
-    """Hot-air balloon. `balloon`: basket floor at y = 0.12 (1.5 m square inside, rim at 1.15), burner at 2.3,
-    envelope from 3.4 to 16.6 m, widest (r = 5.6) at 11.4. Coloured gores are `paint`, the others cream.
-    `balloonFlame` is the burner's flame (shown while it climbs). `balloonPad`: the round launch deck (top at y = 0.25)."""
-    paint, cream, solid, wick, glow = MB(), MB(), MB(), MB(), MB()
-    R, y0, y1 = 5.6, 3.4, 16.6
-
-    def prof(v):                                                              # radius and height along a gore, mouth to crown
-        a = v * math.pi
-        r = R * math.sin(a) ** 0.9 * (0.62 + 0.38 * v) if 0 < v < 1 else 0.0
-        r = max(r, 0.78 * (1 - v) ** 6)
-        y = y0 + (y1 - y0) * (1 - math.cos(a * 0.94 + 0.19)) / (1 - math.cos(math.pi * 0.94 + 0.19) + 1e-9) * 1.0
-        return r, y
-    ys = [prof(v)[1] for v in (0.0, 1.0)]
-    gores, nv = 16, 18
-    for j in range(gores):
-        tgt = paint if j % 2 == 0 else cream
-
-        def P(u, v, j=j):
-            r, y = prof(v)
-            y = y0 + (y - ys[0]) / (ys[1] - ys[0]) * (y1 - y0)
-            a = (j + u) * math.tau / gores
-            bulge = 1 + 0.035 * math.sin(math.pi * u) * math.sin(math.pi * v)      # each gore puffs out between its seams
-            return v3(math.cos(a) * r * bulge, y, math.sin(a) * r * bulge)
-        band = lambda u, v, j=j: (shade(PAINT_WHITE, 0.74) if 0.3 < v < 0.36 or 0.62 < v < 0.66 else PAINT_WHITE) if j % 2 == 0 else (shade(CREAM, 0.95) if 0.3 < v < 0.36 or 0.62 < v < 0.66 else CREAM)
-        sheet(tgt, P, 3, nv, band)
-    lathe(solid, [(0.8, y0 - 0.02), (0.78, y0 + 0.5)], 16, shade(WOOD_DARK, 0.8))                 # mouth ring (scoop)
-    lathe(solid, [(0.5, y1 - 0.25), (0.0, y1 + 0.02)], 12, RED, cap=False)                        # crown cap
-    # basket of wicker with a padded rim, on runners
-    hb = 0.78
-    lathe(wick, [(1.0, 0.1), (1.1, 0.6), (1.13, 1.15)], 4, WHITE, cols=[shade(WHITE, 0.72), shade(WHITE, 0.9), WHITE], M=rot_y(math.pi / 4))
-    lathe(wick, [(1.07, 1.15), (0.98, 0.6), (0.9, 0.14), (0.0, 0.12)], 4, shade(WHITE, 0.6), cols=[shade(WHITE, 0.8), shade(WHITE, 0.6), shade(WHITE, 0.5), shade(WHITE, 0.62)], M=rot_y(math.pi / 4))
-    rim = 1.13 * math.cos(math.pi / 4)
-    for k in range(4):
-        a = k * math.pi / 2
-        M = rot_y(a)
-        cylinder(solid, M @ v3(-rim - 0.02, 1.17, rim + 0.01), M @ v3(rim + 0.02, 1.17, rim + 0.01), 0.055, 0.055, 7, hexc('#7a4a34'))
-        cylinder(solid, M @ v3(rim, 0.1, rim), M @ v3(rim * 0.9, 2.35, rim * 0.9) * np.array([0.62, 1, 0.62]), 0.03, 0.025, 5, hexc('#c9c2b0'))          # burner frame uprights
-        for t in (0.3, 0.72):                                                # woven bands
-            y = 0.1 + 1.05 * t
-            rr = (1.0 + 0.13 * t) * math.cos(math.pi / 4) + 0.012
-            box(wick, M @ v3(0, y, rr), (rr, 0.035, 0.012), shade(WHITE, 0.78), M=M)
-        rope(solid, M @ v3(rim * 0.56, 2.35, rim * 0.56), M @ v3(0.56, y0 + 0.02, 0.56), 0.0, 0.016, 2, 4)
-        rope(solid, M @ v3(rim * 0.56, 2.35, rim * 0.56), M @ v3(0.79, y0 + 0.02, 0.0), 0.0, 0.012, 2, 4)
-        # a sandbag over the side
-        sphere(solid, M @ v3(0.35, 0.72, rim + 0.2), 0.15, hexc('#d6c7a0'), 7, squash=(0.9, 1.25, 0.8))
-        cylinder(solid, M @ v3(0.35, 0.9, rim + 0.2), M @ v3(0.35, 1.16, rim + 0.06), 0.012, 0.012, 4, ROPE)
-    for sx in (-1, 1):
-        box(solid, v3(sx * 0.55, 0.05, 0), (0.05, 0.05, 0.95), WOOD_DARK)
-    torus(solid, (0, 2.35, 0), 0.62, 0.03, hexc('#c9c2b0'), 12, 5)
-    for sx in (-1, 1):                                                        # twin burners
-        lathe(solid, [(0.1, 2.32), (0.13, 2.4), (0.13, 2.62), (0.1, 2.66)], 9, IRON, at=(sx * 0.2, 0, 0), cols=[IRON, hexc('#8f9499'), hexc('#8f9499'), IRON])
-        cylinder(solid, v3(sx * 0.2, 2.35, 0), v3(sx * 0.6, 2.35, 0), 0.02, 0.02, 4, IRON)
-        lathe(glow, [(0.11, 2.66), (0.2, 2.95), (0.16, 3.45), (0.03, 4.3)], 8, FLAME, at=(sx * 0.2, 0, 0), cols=[hexc('#7fb8ff'), hexc('#ffd66b'), hexc('#ffb347'), hexc('#ff7a1a')], cap=True)
-    lathe(solid, [(0.16, 0.14), (0.17, 0.75), (0.1, 0.82)], 8, hexc('#b5483b'), at=(-0.62, 0, -0.62), cap=True)       # gas bottle
-    emit('balloon', 'paint', 0, paint)
-    emit('balloon', 'solid-b', 0, cream)
-    emit('balloon', 'solid', 0, solid, **HARD)
-    emit('balloon', 'tri-bamboo', 0, wick, **HARD)
-    emit('balloonFlame', 'glow', 0, glow)
-
-    planks, solid2, rk = MB(), MB(), MB()
-    lathe(planks, [(3.3, -0.6), (3.3, 0.19), (3.2, 0.25), (0.0, 0.25)], 20, WARM, cols=[DARK, shade(WARM, 0.8), WHITE, WHITE])
-    for k in range(13):                                                       # deck boards drawn as dark seams
-        x = -3.0 + k * 0.5
-        hw = math.sqrt(max(0.0, 3.18 ** 2 - x * x))
-        box(planks, v3(x, 0.252, 0), (0.012, 0.003, hw), shade(WARM, 0.45))
-    for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4
-        post(planks, math.cos(a) * 2.75, math.sin(a) * 2.75, 0.2, 0.75, 0.07, DARK, 7)
-        torus(solid2, (math.cos(a) * 2.75, 0.6, math.sin(a) * 2.75), 0.09, 0.02, IRON, 8, 4)
-        torus(solid2, (math.cos(a) * 2.55, 0.3, math.sin(a) * 2.55), 0.16, 0.04, ROPE, 10, 5)
-    for sz in (-1, 1):                                                        # two steps up on the +Z side
-        pass
-    box(planks, v3(0, 0.06, 3.5), (0.8, 0.065, 0.22), WARM, top_col=WHITE)
-    out(emit, 'balloonPad', tri_planks=planks, solid=solid2)
-
-
-# ------------------------------------------------------------------ village furniture
-def festoon(emit):
-    """A string of coloured lamps between two posts 9 m apart (along X), 3.5 m high. Lights up at night."""
-    planks, solid, glow = MB(), MB(), MB()
-    for sx in (-1, 1):
-        post(planks, sx * 4.5, 0, -0.6, 3.6, 0.06, DARK, 7, 0.045)
-    pts = rope(solid, v3(-4.5, 3.5, 0), v3(4.5, 3.5, 0), 0.55, 0.008, 14, 3, col=hexc('#2a2622'))
-    n = 13
-    for i in range(n):
-        t = (i + 0.5) / n
-        p = v3(-4.5 + 9 * t, 3.5 - 0.55 * 4 * t * (1 - t), 0)
-        cylinder(solid, p, p - UP * 0.07, 0.016, 0.02, 5, hexc('#2a2622'))
-        c = BULBS[i % len(BULBS)]
-        sphere(glow, p - UP * 0.13, 0.062, c, 7, squash=(1, 1.2, 1))
-    out(emit, 'festoon', tri_planks=planks, solid=solid, glow=glow)
-
-
 def bunting(emit):
     """A line of little flags between two posts 7 m apart."""
     planks, solid, canvas = MB(), MB(), MB()
@@ -344,25 +249,6 @@ def bunting(emit):
         ids = [canvas.add(a, nrm, c, (-1, 0), (0.02, ph)), canvas.add(b, nrm, c, (-1, 0), (0.02, ph)), canvas.add(tip, nrm, shade(c, 0.9), (-1, 0), (0.3, ph))]
         canvas.tri(*ids)
     out(emit, 'bunting', tri_planks=planks, solid=solid, canvas=canvas)
-
-
-def lamp_post(emit):
-    """Timber post with a bracket and a hanging lantern that glows at night; 3.1 m."""
-    planks, solid, glow = MB(), MB(), MB()
-    post(planks, 0, 0, -0.6, 3.1, 0.075, DARK, 8, 0.06)
-    lathe(planks, [(0.13, 0.0), (0.1, 0.3), (0.08, 0.34)], 8, shade(WARM, 0.75))
-    cylinder(planks, v3(0, 2.85, 0), v3(0, 2.95, 0.62), 0.03, 0.025, 5, DARK)
-    cylinder(planks, v3(0, 2.4, 0), v3(0, 2.9, 0.45), 0.022, 0.02, 5, DARK)
-    lashing(solid, v3(0, 2.85, 0), 0.08, ROPE, 0.1)
-    c = v3(0, 2.55, 0.6)
-    cylinder(solid, v3(0, 2.94, 0.6), c + UP * 0.17, 0.006, 0.006, 3, IRON)
-    lathe(solid, [(0.12, 0.13), (0.03, 0.2)], 6, IRON, at=tuple(c), cap=True)
-    lathe(solid, [(0.02, -0.17), (0.1, -0.13)], 6, IRON, at=tuple(c))
-    for k in range(6):
-        a = k * math.tau / 6
-        cylinder(solid, c + v3(math.cos(a) * 0.1, -0.13, math.sin(a) * 0.1), c + v3(math.cos(a) * 0.1, 0.13, math.sin(a) * 0.1), 0.007, 0.007, 3, IRON, cap=False)
-    lathe(glow, [(0.05, -0.13), (0.09, -0.06), (0.09, 0.07), (0.05, 0.13)], 6, hexc('#ffe2a0'), at=tuple(c), cols=[hexc('#ffc86b'), hexc('#fff0c0'), hexc('#fff0c0'), hexc('#ffc86b')], cap=True)
-    out(emit, 'lampPost', tri_planks=planks, solid=solid, glow=glow)
 
 
 def boardwalk(emit):
@@ -386,10 +272,8 @@ def build_play(emit):
     cairn_stones(emit)
     cabana_open(emit)
     build_camp_play(emit)
-    balloon(emit)
-    festoon(emit)
     bunting(emit)
-    lamp_post(emit)
     boardwalk(emit)
+    build_finery_play(emit)
     build_market(emit)
     build_props(emit)

@@ -50,6 +50,15 @@ export const VILLAS: VillaSite[] = [
     air: [[-5.6, 8.7, 5.6, 20.6, -3.3], [-6.2, 15, 6.2, 17.4, 0]],
   },
   {
+    // a white house of four levels let into the slope above the bay: the garden level and its pool lie a storey below the hall
+    id: 'd', name: '半山别墅', x: -54, z: -90, rot: 0, pad: 77.5, floor: 0.45,
+    flat: [-13.5, -15.5, 15, 20], blend: 4,
+    bare: [[-13, -16.5, 13, 20], [12, 2, 15.2, 20]],
+    pits: [[-10.9, -10.9, 10.9, 5, 4.05], [-13.2, 3.4, 14.3, 25, 4.05], [-8.6, 11.6, 5, 17.6, 5.7], [6, 13.6, 9.8, 17.4, 5.2]],
+    clear: [[-14, 19, 15, 46], [-20, 46, 24, 72], [14, -6, 27, 46], [-13, -21, 13, -14]],
+    air: [[-10, -9, 10, 8.6, -3.6]],
+  },
+  {
     // the indoor football hall at the west end of the bay: main door towards the camp, glass wall and deck to the sea
     id: 'foot', name: '海风足球馆', x: -118, z: 192, rot: 0, pad: 2.4, floor: 0.3,
     flat: [-18.5, -15, 22, 18.5], blend: 8,

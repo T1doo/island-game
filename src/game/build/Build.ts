@@ -187,7 +187,7 @@ export class Build {
       if (this.sleeping <= 0) this.ctx.notify('天亮了，睡得真好');
     }
     if (this.bed && player.posing !== 'lie') this.bed = null;
-    this.view.update(dt, time, camera.position, this.ctx.hour());
+    this.view.update(dt, time, camera.position, this.ctx.hour(), this.ctx.player);
     if (this.active || this.plan.pieces.length) this.view.warmHull();
     if (!this.active) return;
     this.ui.set(this.tab, this.picks[this.tab], this.pulling ? [] : this.lookList, this.look, this.pulling);

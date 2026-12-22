@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { G } from '../render/globals';
 import { joinPlain, joinShadows } from '../render/joinShadows';
+import { Leaf, turnLeaf } from '../world/Leaf';
 import type { Block, World } from '../world/World';
 import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
@@ -33,7 +34,7 @@ export interface VillaData {
   staff?: { role: string; at: number[]; r: number; path?: number[][] }[];
 }
 
-export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; /** the leaf where it stands when open, so nobody walks through it */ leaf?: Block | null; open: boolean; t: number; home: THREE.Vector3 }
+export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; /** the leaf itself, solid wherever it is drawn */ leaf?: Leaf; /** which way it swings: 1 as built, -1 the other way */ swing: number; /** the way through it, in the world */ through: [number, number]; open: boolean; t: number; home: THREE.Vector3 }
 
 /** One part of a furniture-kit model. */
 export interface KitPart { geometry: THREE.BufferGeometry; material: string }
@@ -184,9 +185,14 @@ export class Villa {
       w?.addBlock(block);
       const dd = doorBox.get(i);
       if (dd) {
-        const door: Door = { data: dd, node: null, block, open: false, t: 0, home: new THREE.Vector3() };
+        const door: Door = { data: dd, node: null, block, open: false, t: 0, swing: 1, through: [0, 1], home: new THREE.Vector3() };
         this.doors.push(door);
-        door.leaf = this.openLeaf(dd);
+        if (this.world) {
+          const y = this.group.position.y + dd.y;
+          door.leaf = new Leaf(y, y + 2); this.layLeaf(door, 0);
+          { const f = door.leaf, x = f.bx - f.ax, z = f.bz - f.az, l = Math.hypot(x, z) || 1; door.through = [-z / l, x / l]; }
+          this.world.leaves.add(door.leaf);
+        }
         this.doorBoxOf.set(b, door);
       }
       if (b[6] & 1) this.camBoxes.push(b);
@@ -501,28 +507,51 @@ export class Villa {
   /** Master volume for the televisions, 0..1. */
   volume = 1;
 
-  toggleDoor(door: Door): void {
+  /** `from`: who opens it (world space). A door swings away from them, if there is room on the other side. */
+  toggleDoor(door: Door, from?: THREE.Vector3): void {
     door.open = !door.open;
     if (door.open && door.block) door.block.off = true;
-    if (!door.open && door.leaf) door.leaf.off = true;
+    if (door.open && door.t === 0 && from && door.data.type === 'swing') door.swing = this.swingAway(door, from);
   }
 
-  /** Collision for a swing door standing open: a slab along the leaf, on the side away from the doorway. */
-  private openLeaf(d: DoorData): Block | null {
-    const h = d.hinge;
-    if (!h || d.type !== 'swing' || !d.open || !this.world) return null;
-    // the leaf turns about its hinge; close enough to a right angle to be a box along one axis
-    const ox = 2 * (d.at[0] - h[0]), oz = 2 * (d.at[1] - h[1]), c = Math.cos(d.open), n = Math.sin(d.open);
-    const ex = h[0] + ox * c + oz * n, ez = h[1] - ox * n + oz * c, w = Math.max(Math.hypot(ox, oz), 0.01);
-    const bx = -ox / w, bz = -oz / w, back = 0.25;          // away from the doorway: the way stays as wide as it looks
-    const xs = [h[0], ex, h[0] + bx * back, h[0] - bx * 0.05], zs = [h[1], ez, h[1] + bz * back, h[1] - bz * 0.05];
-    const block = this.worldBox([Math.min(...xs), d.y, Math.min(...zs), Math.max(...xs), d.y + 2, Math.max(...zs), 0]);
-    block.off = true;
-    return this.world.addBlock(block);
+  private swingAway(door: Door, from: THREE.Vector3): number {
+    const d = door.data, h = d.hinge, w = this.world, f = door.leaf;
+    if (!h || !w || !f) return 1;
+    // which side is the open leaf on, and which side is the person?
+    const l = this.local(from, this.tmp), ox = d.at[0] - h[0], oz = d.at[1] - h[1], side = (l.x - h[0]) * -oz + (l.z - h[1]) * ox;
+    if (side * (d.open ?? 1.5) > 0) return 1;           // it already opens away from them
+    const y = this.group.position.y + d.y + 0.02;
+    let free = true;
+    door.swing = -1;
+    for (const t of [0.35, 0.5, 0.65, 0.8, 1]) {
+      this.layLeaf(door, t);
+      for (let k = 0.35; k <= 1 && free; k += 0.13) {
+        const x = f.ax + (f.bx - f.ax) * k, z = f.az + (f.bz - f.az) * k;
+        free = !w.blockIn(x - 0.04, x + 0.04, z - 0.04, z + 0.04, y + 0.05, y + 1.95) && !w.atLeaf(x, z, 0.04, y, f) && Math.abs(w.groundAt(x, z, y) - y) < 0.12;
+      }
+    }
+    door.swing = 1;
+    this.layLeaf(door, 0);
+    return free ? -1 : 1;
+  }
+
+  /** Puts the solid leaf of a door where the drawn one is, `t` of the way from shut (0) to open (1). */
+  private layLeaf(door: Door, t: number): void {
+    const d = door.data, e = t * t * (3 - 2 * t), h = d.hinge;
+    let ax: number, az: number, bx: number, bz: number;
+    if (d.type === 'swing' && h) {
+      const ox = 2 * (d.at[0] - h[0]), oz = 2 * (d.at[1] - h[1]), turn = (d.open ?? 1.5) * e * door.swing, k = Math.cos(turn), m = Math.sin(turn);
+      ax = h[0]; az = h[1]; bx = ax + ox * k + oz * m; bz = az - ox * m + oz * k;
+    } else {
+      const sx = d.slide?.[0] ?? 0, sz = d.slide?.[1] ?? 0, l = Math.hypot(sx, sz) || 1, x = d.at[0] + sx * e, z = d.at[1] + sz * e;
+      ax = x - (sx / l) * d.w / 2; az = z - (sz / l) * d.w / 2; bx = x + (sx / l) * d.w / 2; bz = z + (sz / l) * d.w / 2;
+    }
+    const a = toWorld(this.site, ax, az), b = toWorld(this.site, bx, bz);
+    door.leaf!.set(a[0], a[1], b[0], b[1]);
   }
 
   /** Lamp level 0..1 for the hour of day (or the player's choice at a switch). */
-  update(dt: number, player: THREE.Vector3, hour: number, time = 0): void {
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true): void {
     this.time = time;
     const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z);
     if (!this.ready && dist < 420) void this.loadFull();
@@ -546,13 +575,15 @@ export class Villa {
     this.updateTv(player);
     for (const d of this.doors) {
       const target = d.open ? 1 : 0;
-      // the leaf becomes solid where it comes to rest, once nobody is standing there
-      const rest = d.open ? d.leaf : d.block;
+      // the whole doorway becomes solid again once the door is shut and nobody stands in it
+      const rest = !d.open && d.t === 0 ? d.block : null;
       if (rest?.off && !(player.x > rest.minX - 0.32 && player.x < rest.maxX + 0.32 && player.z > rest.minZ - 0.32 && player.z < rest.maxZ + 0.32 && player.y < rest.y1 && player.y > rest.y0 - 1.7)) rest.off = false;
       if (d.t === target || !d.node) continue;
-      d.t = THREE.MathUtils.clamp(d.t + Math.sign(target - d.t) * dt * 1.6, 0, 1);
+      const reach = d.data.type === 'swing' ? Math.abs(d.data.open ?? 1.5) * d.data.w : Math.hypot(d.data.slide?.[0] ?? 0, d.data.slide?.[1] ?? 0);
+      if (d.leaf) { const f = d.leaf; d.t = turnLeaf(f, d.t, target, dt * 1.6, reach, (t) => this.layLeaf(d, t), player, 0.3, loose ? (x, z) => this.world!.roomBeside(x, z, 0.28, player.y, f) : undefined, d.data.type === 'swing' ? d.through : undefined); }
+      else d.t = THREE.MathUtils.clamp(d.t + Math.sign(target - d.t) * dt * 1.6, 0, 1);
       const e = d.t * d.t * (3 - 2 * d.t);
-      if (d.data.type === 'swing') d.node.rotation.y = (d.data.open ?? 1.5) * e;
+      if (d.data.type === 'swing') d.node.rotation.y = (d.data.open ?? 1.5) * e * d.swing;
       else d.node.position.set(d.home.x + (d.data.slide?.[0] ?? 0) * e, d.home.y, d.home.z + (d.data.slide?.[1] ?? 0) * e);
     }
   }

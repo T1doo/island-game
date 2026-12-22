@@ -168,6 +168,39 @@ def bundles(mb, rng, top, along, down, nrm, run, courses, half, thick=0.15, tint
             x += w
 
 
+def bonnet(mb, rng, prof, courses, thick=0.12, tint=WHITE):
+    """Straw laid bundle by bundle round a roof that is round in plan. `prof`: (radius, height) from the eave to the top."""
+    P = [np.array(p, float) for p in prof]
+    ln = [0.0]
+    for a, b in zip(P, P[1:]):
+        ln.append(ln[-1] + float(np.linalg.norm(b - a)))
+
+    def at(s):                                     # s: distance along the profile above the eave
+        s = min(max(s, 0.0), ln[-1])
+        k = max(i for i in range(len(P) - 1) if ln[i] <= s + 1e-9)
+        return P[k] + (P[k + 1] - P[k]) * (s - ln[k]) / (ln[k + 1] - ln[k])
+    clen = ln[-1] / courses
+    for k in range(courses):
+        lo, hi = at(k * clen), at((k + 1.5) * clen)
+        n = max(7, int(math.tau * lo[0] / 0.33))
+        off = rng.random()
+        for i in range(n):
+            a = (i + off + rng.uniform(-0.05, 0.05)) * math.tau / n
+            o, along = v3(math.cos(a), 0, math.sin(a)), v3(-math.sin(a), 0, math.cos(a))
+            foot, head = o * lo[0] + UP * lo[1], o * hi[0] + UP * hi[1]
+            down = norm(foot - head)
+            nrm = norm(np.cross(along, down)) * (1 if np.dot(np.cross(along, down), o + UP) > 0 else -1)
+            foot = foot + nrm * thick * 0.6 + down * rng.uniform(-0.02, 0.03)
+            L = float(np.linalg.norm(foot - head))
+            ez = norm(foot - head)
+            nn = norm(np.cross(along, ez)) * (1 if np.dot(np.cross(along, ez), o + UP) > 0 else -1)
+            w, th = math.tau * lo[0] / n * 0.53 + 0.01, thick * rng.uniform(0.95, 1.07)
+            col = shade(tint, 0.84 + 0.16 * k / max(1, courses - 1) + rng.uniform(-0.05, 0.05))
+            obox(mb, (foot + head) / 2 + nn * th * 0.5, along, ez, (w, th / 2, L / 2), col)
+            edge = foot + nn * th * 0.5
+            fringe(mb, rng, edge - along * w, edge + along * w, ez, nn, th, col, step=0.06, long=1.0 if k == 0 else 0.75, both=k == 0)
+
+
 def gable_roof(site, cx, ridge_y, cz, length, half_span, pitch, courses=7, tint=WHITE, wall_len=None):
     """Thatched gable roof, ridge along X, on rafters and purlins, with a bound ridge roll and crossed ridge poles."""
     rng = site.rng

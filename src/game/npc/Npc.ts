@@ -280,7 +280,7 @@ export class Npc {
       done();
     }
     this.pause -= dt;
-    if (this.pause > 0 || this.gesture.left > 0) return;
+    if (this.pause > 0 || this.gesture.left > 0 || this.lookAt) return;
     const r = this.round!, at = this.stops[this.stops.length - 1];
     let k = at;
     while (k === at) k = Math.floor(Math.random() * r.length);
@@ -301,6 +301,10 @@ export class Npc {
       const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
       // nobody is watching either end: just be there
       if (unseen && there > 120) { this.warp(f.hour); return; }
+      if (this.def.day[want].far) {
+        if ((unseen || this.hidden) && (there > 60 || !f.sees(V.set(to.x, to.y ?? this.world.terrainAt(to.x, to.z), to.z), 3))) this.warp(f.hour);
+        return;
+      }
       this.hidden = false;
       this.leaveFor(want);
     }
