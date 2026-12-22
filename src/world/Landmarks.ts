@@ -323,6 +323,8 @@ export class Landmarks {
     this.picnic(-349, 52, 0.5);
     this.festoon(-349, 55.4, 0.5);
     this.sign(-313.5, 48.8, '花海草甸', '东 竹林 · 南 林中湖 · 北 许愿大榕树');
+    // where the glowing trail to the giant mushrooms leaves the path
+    this.sign(-309, -17.6, '萤菇谷', '跟着蘑菇走 · 天黑后更好看');
     // the pink glade on the way to the bamboo
     this.picnic(-216, 62.5, -0.4);
     this.festoon(-216.5, 66.5, -0.4);
