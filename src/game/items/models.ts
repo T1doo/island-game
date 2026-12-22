@@ -156,6 +156,16 @@ export function makePiton(): THREE.Group {
   return g;
 }
 
+/** Wall hammer. Origin in the middle of the grip, handle along +Y, the striking face looks along +Z 0.2 m up. */
+export function makeHammer(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.3, 8), M.strap, 0, 0.07, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.03, 0.036, 0.07), M.steel, 0, 0.2, 0.005));
+  const face = mesh(new THREE.CylinderGeometry(0.019, 0.017, 0.03, 10), M.steel, 0, 0.2, 0.05); face.rotation.x = Math.PI / 2; g.add(face);
+  const pick = mesh(new THREE.ConeGeometry(0.016, 0.09, 4), M.steel, 0, 0.197, -0.07); pick.rotation.x = -Math.PI / 2 - 0.15; g.add(pick);
+  return g;
+}
+
 // ------------------------------------------------------------------------------------------ glider
 
 /** Paraglider wing. The pilot hangs at the origin; the canopy arches about 3.3 m overhead. */
@@ -209,7 +219,14 @@ export function makeGlider(): THREE.Group {
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
   g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a4650, transparent: true, opacity: 0.75 })));
-  for (const s of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.46, 6), M.strap, s * 0.37, 0.64, 0.04));   // risers down to the hands
+  // the risers run down to the front of the harness
+  for (const s of [-1, 1]) {
+    const top = new THREE.Vector3(s * 0.37, 0.86, 0.04), low = new THREE.Vector3(s * 0.15, -0.06, 0.13), d = top.clone().sub(low);
+    const riser = mesh(new THREE.CylinderGeometry(0.011, 0.011, d.length(), 6), M.strap);
+    riser.position.copy(low).addScaledVector(d, 0.5); riser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    g.add(riser);
+  }
+  g.add(rot(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), M.strap, 0, -0.06, 0.13), 0, 0, Math.PI / 2));
   return g;
 }
 

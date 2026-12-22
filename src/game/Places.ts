@@ -154,8 +154,9 @@ export class Places {
     return [best, low];
   }
 
-  private telescope(x: number, z: number, yaw: number, pitch: number, name: string): void {
-    const w = this.world, y = w.terrainAt(x, z);
+  /** `floor`: the height it stands at when that is a deck and not the ground. */
+  telescope(x: number, z: number, yaw: number, pitch: number, name: string, floor?: number): void {
+    const w = this.world, y = floor ?? w.terrainAt(x, z);
     const g = new THREE.Group();
     const leg = new THREE.CylinderGeometry(0.018, 0.026, 1.36, 7);
     for (let i = 0; i < 3; i++) {
@@ -187,7 +188,8 @@ export class Places {
     g.position.set(x, y, z);
     g.traverse((o) => { o.castShadow = true; });
     this.group.add(g);
-    w.addCollider(x, z, 0.28);
+    if (floor === undefined) w.addCollider(x, z, 0.28);
+    else w.addBlock({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25, y0: y, y1: y + 1.4 });
     this.scopes.push({ x, y, z, yaw, pitch, tube, name });
   }
 }

@@ -66,10 +66,14 @@ export const POIS: Poi[] = [
   { id: 'bell', name: '古钟亭', kind: 'landmark', x: -84, z: -141, built: true, blurb: '山路边的铜钟，撞一下，钟声传遍全岛' },
   { id: 'cave', name: '回声洞', kind: 'cave', x: -78, z: -240, built: true, blurb: '山腰西北面的岩洞' },
   { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: true, blurb: '北坡上一排望向大海的石像' },
-  { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 152, z: -215.5, built: true, blurb: '东北山肩上的木瞭望塔' },
+  { id: 'climbing', name: '北崖攀岩场', kind: 'landmark', x: 8, z: -375, built: true, blurb: '竹脚手架、栈道和三条岩点路线直上崖顶，坐吊篮上去，乘滑索下来' },
+  { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
   { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
   { id: 'cliffs', name: '风之崖观景亭', kind: 'viewpoint', x: -372, z: -196, built: true, blurb: '西北海崖上的观景亭' },
+  { id: 'seaTemple', name: '海神殿', kind: 'water', x: -76, z: 386, built: true, blurb: '沉在海底的石殿，水深十来米：点亮四块石碑，石莲花就会打开。潜下去看看' },
+  { id: 'seaArch', name: '海底石拱门', kind: 'water', x: -40, z: 437, built: true, blurb: '海底断崖下爬满珊瑚的巨大石拱，常有蝠鲼游过，可以抓着它一起游' },
+  { id: 'blueHole', name: '蓝洞', kind: 'water', x: -196, z: 392, built: true, blurb: '海湾里一口深四十多米的蓝洞，洞底藏着宝箱，气泡泉能换气' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 
