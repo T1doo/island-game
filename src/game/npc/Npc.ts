@@ -696,7 +696,7 @@ export class Npc {
 
   /** The right hand at a piece on the table: the back comes forward as far as the arm is too short. */
   private take(g: NonNullable<Npc['grasp']>): void {
-    const ch = this.character, w = g.weight, far = Math.hypot(g.at.x - this.pos.x, g.at.z - this.pos.z), lean = THREE.MathUtils.clamp((far - 0.42) * 1.25, 0, 0.62) * w;
+    const ch = this.character, w = g.weight, far = Math.hypot(g.at.x - this.pos.x, g.at.z - this.pos.z), lean = THREE.MathUtils.clamp((far - 0.38) * 1.7, 0, 0.85) * w;
     if (lean > 0.01) for (const bone of ['spine_01', 'spine_02', 'spine_03']) this.turn(bone, 0, -lean / 3, 1);
     if (lean > 0.01) this.turn('Head', 0, lean * 0.45, 1);
     ch.reach('R', g.at, { stick: g.stick, knuckles: g.knuckles, bend: g.bend, weight: w });

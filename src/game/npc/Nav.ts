@@ -60,6 +60,12 @@ export class Nav {
     return g;
   }
 
+  /** Is the ground there just out of reach for one stride, as on a flight of steps? */
+  private flight(x: number, z: number, y: number): boolean {
+    const up = Math.abs(this.world.groundAt(x, z, y + 0.35) - y);
+    return up > STEP && up < CELL * Math.SQRT2 * STAIRS;
+  }
+
   /** The nearest free place to (x, z) at about the height `y`, for spots that turned out to be taken. */
   free(x: number, z: number, y: number, reach = 3): THREE.Vector3 | null {
     for (let r = 0; r <= reach; r += 0.25) {
@@ -88,17 +94,18 @@ export class Nav {
   /** Ask for a way. The answer fills itself in over the next frames (see `update`). Ways between the same two places are remembered. */
   find(from: THREE.Vector3, to: THREE.Vector3): Route {
     const route: Route = { points: [], done: false, failed: false };
-    const key = `${from.x.toFixed(1)},${from.z.toFixed(1)}>${to.x.toFixed(1)},${to.z.toFixed(1)}`, known = this.kept.get(key);
+    const key = `${from.x.toFixed(1)},${from.y.toFixed(0)},${from.z.toFixed(1)}>${to.x.toFixed(1)},${to.y.toFixed(0)},${to.z.toFixed(1)}`, known = this.kept.get(key);
     if (known) { route.points = known; route.done = true; return route; }
     const start: Node = { i: Math.round(from.x / CELL), j: Math.round(from.z / CELL), y: from.y, g: 0, f: 0, from: null, closed: false };
-    const seen = new Map<number, Node>([[this.id(start.i, start.j), start]]);
+    const seen = new Map<number, Node>([[this.id(start.i, start.j, start.y), start]]);
     this.queue.push({ route, to: to.clone(), heap: [start], seen, left: 120000, goalI: Math.round(to.x / CELL), goalJ: Math.round(to.z / CELL) });
     route.points = [from.clone()];
     (route as Route & { key?: string }).key = key;
     return route;
   }
 
-  private id(i: number, j: number): number { return (i + 4096) * 8192 + (j + 4096); }
+  /** A place is known by its cell and its storey: rooms lie above one another. */
+  private id(i: number, j: number, y: number): number { return ((i + 4096) * 8192 + (j + 4096)) * 256 + Math.max(0, Math.min(255, Math.floor(y / 2) + 20)); }
 
   /** Work on the oldest search for about `steps` places. */
   update(steps: number): void {
@@ -113,10 +120,16 @@ export class Nav {
       if (Math.abs(n.i - s.goalI) <= 1 && Math.abs(n.j - s.goalJ) <= 1 && Math.abs(n.y - s.to.y) < 0.8) { this.finish(s.route, n, s.to); this.queue.shift(); return; }
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         if (!di && !dj) continue;
-        const i = n.i + di, j = n.j + dj, id = this.id(i, j), old = seen.get(id);
-        if (old?.closed) continue;
-        const y = this.stand(i * CELL, j * CELL, n.y, RADIUS, di && dj ? CELL * Math.SQRT2 : CELL);
+        const i = n.i + di, j = n.j + dj, known = seen.get(this.id(i, j, n.y));
+        if (known?.closed && Math.abs(known.y - n.y) < 1) continue;                  // most of them, without looking at the ground again
+        let y = this.stand(i * CELL, j * CELL, n.y, RADIUS, di && dj ? CELL * Math.SQRT2 : CELL);
+        if (y === null && this.flight(i * CELL, j * CELL, n.y)) {                     // up or down the stairs of a house: in two strides
+          const half = this.stand((n.i + i) / 2 * CELL, (n.j + j) / 2 * CELL, n.y);
+          if (half !== null) y = this.stand(i * CELL, j * CELL, half);
+        }
         if (y === null || (this.built(i * CELL, j * CELL, RADIUS) && !this.built(n.i * CELL, n.j * CELL, RADIUS))) continue;
+        const id = this.id(i, j, y), old = seen.get(id);
+        if (old?.closed) continue;
         const len = di && dj ? Math.SQRT2 : 1, g = n.g + len * CELL + Math.abs(y - n.y) * 1.2;
         if (old && old.g <= g) continue;
         const f = g + Math.hypot(i - s.goalI, j - s.goalJ) * CELL * 1.25;
