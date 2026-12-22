@@ -1,6 +1,6 @@
 // Plays the televisions: list, keys, a live station, leaving, a film, no network, a blocked platform.
 // node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"        (phone: PHONE=1)
-// Needs a network that reaches YouTube. Shots: shots/tv-*.png
+// Needs a network that reaches YouTube and bilibili. Shots: shots/tv-*.png
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export default async ({ page, run, shot }) => {
   const phone = !!process.env.PHONE, tag = phone ? 'tv-phone' : 'tv';
@@ -67,9 +67,9 @@ export default async ({ page, run, shot }) => {
 
   await press('换台'); await step(2); s = await state();
   check('changing stations stops the stream and shows the list', s.open && s.frames === 0);
-  await press('中国教育电视台'); await step(30); s = await until((x) => x.status === '直播中' || x.notice, 20000);
-  console.log('     bilibili:', JSON.stringify(s));
-  await draw(); await wait(1500); await shot(`${tag}-bili`);
+  await press('CCTV-13 新闻频道'); await step(30); s = await until((x) => x.status === '直播中' || x.notice, 20000);
+  check('the first station, on bilibili, plays', s.status === '直播中' && s.frames === 1, JSON.stringify(s));
+  await draw(); await wait(5000); await shot(`${tag}-bili`);
   if (s.open) await press('离开');
   await step(30); s = await state();
   check('leaving gives the game back', !s.open && !s.frozen && s.frames === 0 && s.near === 0 && !s.menu, JSON.stringify(s));
