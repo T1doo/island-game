@@ -42,7 +42,7 @@ export interface VillaData {
   /** tables one can eat at: [x0, z0, x1, z1, height of the top, menu, 1 if the top is round] (see src/game/dining) */
   tables?: (number | string)[][];
   /** where people who work here stand (local spot on the floor, facing), and a round they can walk [x, z] without bumping into anything */
-  staff?: { role: string; at: number[]; r: number; path?: number[][] }[];
+  staff?: { role: string; at: number[]; r: number; path?: number[][]; /** height of what they sit on */ seat?: number }[];
   /** a dragon kiln (src/game/pottery): the holes wood is thrown into, and the top of its chimney */
   kiln?: { holes: number[][]; smoke: number[] };
 }

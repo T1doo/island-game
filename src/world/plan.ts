@@ -100,6 +100,7 @@ export const POIS: Poi[] = [
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
   { id: 'study', name: '听松书屋', kind: 'building', x: -69, z: -123.5, built: true, blurb: '半山腰的两层书屋：穿过月洞门，提笔写一幅字挂上墙，到水亭里弹一曲古琴，或坐在二楼竹椅上看日落' },
   { id: 'spring', name: '云汤山居', kind: 'building', x: -42.3, z: -312.3, built: true, blurb: '北崖上的温泉小院：换好浴衣，泡进石头间冒着热气的露天池，或悬在山坡上的汤亭里，对着大海' },
+  { id: 'star', name: '观星台', kind: 'building', x: 142.5, z: -281, built: true, blurb: '北崖上的观星台：铜绿色圆顶里有一架大望远镜，天黑后来找月亮、土星和银河，院子里的浑天仪可以拨动' },
   { id: 'perch', name: '栖云小筑', kind: 'building', x: 96.9, z: -145, built: true, blurb: '云索桥东头悬在崖壁外的三层小楼：盘腿喝茶，圆窗前静坐，楼下泡木桶浴看海' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
   { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
