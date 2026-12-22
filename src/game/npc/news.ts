@@ -20,6 +20,7 @@ export const NEWS: News[] = [
   { who: 'laoqiao', after: 'glory.seen', line: '[笑]云上那个戴光圈的影子，你也看见啦？|[挥]我头一回看见，朝它挥了半天手，它也朝我挥。' },
   { who: 'shitou', after: 'glory.seen', line: '[想]有雾的早上，太阳在背后……你也看见了，对吧。|[笑]那个人就是你自己，光圈也是你的。' },
   { who: 'sumo', after: 'foam.perfect', line: '[笑]阿哲为了那杯拿铁，练了整整一个星期。|[想]头几天，我还以为他在画土豆。' },
+  { who: 'muqing', after: 'towels.met', line: '[笑]听说您床上也来了位客人？|[想]可我问遍了客房部，谁都说不是自己叠的。' },
   { who: 'doudou', after: 'cups.pass', line: '[摇]总部？什么总部？我什么都不知道。|[笑]……口令正确！' },
   { who: 'chenbo', after: 'lamp.answered', line: '[想]那天夜里，雾号响了三声长的。|我推开窗，山顶上有盏灯，也亮了三下。|[点]是老守灯人。他还在看着呢。' },
   { who: 'shitou', after: 'lamp.answered', line: '[想]望海阁楼上那盏铜灯，天天有人擦。|[笑]我从来没碰见过是谁。你碰见过没有？' },
