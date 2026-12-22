@@ -26,22 +26,27 @@ def camellia(k, p, r, mat='petal_pink', face=(0, 0, 1), spin=0.0):
     k.ball(c.x + f.x * 0.2 * r, c.y + f.y * 0.2 * r, c.z + f.z * 0.2 * r, 0.2 * r, 'food_orange', seg=5)
 
 
-def camellia_crown(k, y, r, rnd, leaves=150, blooms=24, sy=0.9, mats=('petal_pink',), x=0.0, z=0.0):
-    """Clipped ball of glossy leaves with flowers sitting in it."""
-    k.ball(x, y, z, r * 0.82, 'leaf_dark', sy=sy, seg=10)
-    for i in range(leaves):
-        t = (i + 0.5) / leaves
-        el, a = math.asin(1 - 2 * t), i * 2.39996
-        n = (math.cos(el) * math.cos(a), math.sin(el), math.cos(el) * math.sin(a))
-        b = tuple(q * r * 0.8 for q in n)
-        s = rnd.uniform(0.75, 1.1)
-        tip = (b[0] + (n[0] * 0.55 - n[2] * 0.6) * 0.13 * s, b[1] + (n[1] * 0.55 + rnd.uniform(-0.2, 0.7)) * 0.13 * s, b[2] + (n[2] * 0.55 + n[0] * 0.6) * 0.13 * s)
-        leaf_blade(k, (x + b[0], y + b[1] * sy, z + b[2]), (x + tip[0], y + tip[1] * sy, z + tip[2]), 0.07, 'leaf' if i % 3 else 'leaf_dark', sag=0.012, fold=0.3, n=2, side=n)
+def camellia_crown(k, y, r, rnd, leaves=230, blooms=24, sy=0.9, mats=('petal_pink',), x=0.0, z=0.0):
+    """Clipped crown of glossy leaves with flowers sitting in it: three layers of leaves that overlap like shingles, dark ones
+    inside. (No dark ball behind them: it shows as a ball from close by.)"""
+    from mathutils import Vector
+    for layer, (count, depth, size, wide, dark) in enumerate(((leaves, 0.86, 0.15, 0.085, 4), (leaves * 6 // 10, 0.68, 0.17, 0.115, 1), (leaves // 4, 0.42, 0.21, 0.15, 1))):
+        for i in range(count):
+            t = (i + 0.5) / count
+            el, a = math.asin(1 - 2 * t), i * 2.39996 + layer
+            n = Vector((math.cos(el) * math.cos(a), math.sin(el), math.cos(el) * math.sin(a)))
+            along = n.cross(Vector((0.13, 1, 0.07))).normalized()            # across the crown, then turned: mostly upwards, some down
+            q = rnd.gauss(1.57, 0.8) if rnd.random() < 0.75 else rnd.uniform(0, 6.28)
+            d = (along * math.cos(q) + along.cross(n) * -math.sin(q)).normalized()
+            L = size * rnd.uniform(0.8, 1.15)
+            b = n * (r * depth * rnd.uniform(0.94, 1.05)) - d * (L * 0.4)
+            tip = b + d * L + n * (L * rnd.uniform(0.1, 0.45))
+            leaf_blade(k, (x + b.x, y + b.y * sy, z + b.z), (x + tip.x, y + tip.y * sy, z + tip.z), wide, 'leaf_dark' if i % dark == 0 else 'leaf', sag=0.012, fold=0.22, n=3 if layer == 0 else 2, side=tuple(n))
     for i in range(blooms):
         t = (i + 0.5) / blooms
         el, a = math.asin(0.96 - 1.7 * t), i * 2.39996 + 0.9
         n = (math.cos(el) * math.cos(a), math.sin(el), math.cos(el) * math.sin(a))
-        camellia(k, (x + n[0] * r * 0.97, y + n[1] * r * 0.97 * sy, z + n[2] * r * 0.97), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i)
+        camellia(k, (x + n[0] * r * 1.03, y + n[1] * r * 1.03 * sy, z + n[2] * r * 1.03), rnd.uniform(0.066, 0.088), mats[i % len(mats)], n, i)
 
 
 @item('camellia_tree')
@@ -68,7 +73,7 @@ def camellia_bush(k, seed=4, mats=('petal_pink', 'petal_pink', 'petal_white')):
     """Low rounded camellia in a terracotta tub."""
     rnd = random.Random(seed)
     pot(k, 0.27, 0.36, 'terracotta')
-    camellia_crown(k, 0.66, 0.42, rnd, leaves=130, blooms=22, sy=0.82, mats=mats)
+    camellia_crown(k, 0.66, 0.42, rnd, leaves=220, blooms=22, sy=0.82, mats=mats)
     k.col(-0.3, 0, -0.3, 0.3, 0.9, 0.3)
 
 

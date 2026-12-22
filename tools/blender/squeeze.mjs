@@ -7,6 +7,7 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { refuseBalls } from '../assets/crown_balls.mjs';
 
 const require = createRequire(import.meta.url);
 const need = (m) => { try { return require(m); } catch { return require(path.join(process.env.ASSET_TOOLS || '.', 'node_modules', m)); } };
@@ -20,6 +21,7 @@ const before = fs.statSync(file).size;
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(file);
+refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
 const bay = /^(bay|isles)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
 const coarse = bay || path.basename(file) === 'summit.glb';   // (as is the pavilion on the summit)

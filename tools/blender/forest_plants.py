@@ -9,7 +9,6 @@ import random
 import numpy as np
 from kit import MB, UP, cylinder, fnoise, hexc, mix, norm, rot_axis, shade, tube, v3
 from scenery_plants import banana_leaf, palm_frond
-from skit import sphere
 
 FLAME, GOLD, VIOLET, PINK, FEATHER, BAMBOO, FRANGIPANI, VINE, BOUGAIN = range(9)
 WHITE = (1.0, 1.0, 1.0)
@@ -35,11 +34,28 @@ def card(leaf, root, stem, face, size, col, cell, wind, flip, rows, cup, d, tip=
         prev = cur
 
 
-def lobe(leaf, core, rng, c, radii, size, count, lo, hi, cells, phase, core_col, core_scale, lod, up=0.25, under=0.6):
-    """A crown lobe of overlapping twig cards that lean outwards like shingles, round a dark core."""
+def filling(c, r3, count, phase):
+    """Where the twigs inside a crown grow, as (root, stem, face, height in the crown, random 0..1, random 0..1): they lie across
+    its middle, so that no hole goes right through it. Never put a dark ball there instead: it shows as a ball from close by."""
+    rng = random.Random(int(phase * 1e6))                    # its own dice: the outer twigs stay where they are
+    for k in range(count):
+        a, q = k * 2.39996 + rng.uniform(-0.4, 0.4), 0.62 * math.sqrt((k + 0.5) / count)
+        y = rng.uniform(-0.35, 0.3)
+        out = v3(math.cos(a), 0, math.sin(a))
+        stem = norm(rot_axis(UP, rng.uniform(-1.3, 1.3)) @ out + UP * rng.uniform(-0.35, 0.35))
+        face = norm(UP + out * 0.35 - stem * float(np.dot(UP + out * 0.35, stem)))
+        yield c + v3(math.cos(a) * r3[0] * q, r3[1] * y, math.sin(a) * r3[2] * q), stem, face, 0.5 + y * 0.5, rng.random(), rng.random()
+
+
+def lobe(leaf, rng, c, radii, size, count, lo, hi, cells, phase, lod, up=0.25, under=0.6, fill=0.3):
+    """A crown lobe of overlapping twig cards that lean outwards like shingles, with shaded ones (`fill` of the count) inside."""
     r3 = np.array(radii, dtype=float)
-    if core_scale:
-        sphere(core, c, 1.0, shade(core_col, 0.75), 8 if lod == 0 else 6, wind=(0.3, phase), squash=tuple(r3 * core_scale), col_top=core_col)
+    for root, stem, face, h, a, b in filling(c, r3, max(3, round(count * fill)), phase):
+        before, s = len(leaf.n), size * (1.0 + 0.3 * a)
+        card(leaf, root - stem * s * 0.5, stem, face, s, shade(mix(lo, hi, 0.3 * b), 0.62 + 0.14 * a), cells[int(b * len(cells))], (0.35, phase), a < 0.5, 2, 0.14, UP)
+        n = norm(UP * 0.8 + (root - c) / r3 * 0.5)
+        for i in range(before, len(leaf.n)):
+            leaf.n[i] = tuple(float(q) for q in n)
     for k in range(count):
         y = 1 - 2 * (k + 0.5) / count
         if y < -0.55 and rng.random() < under:
@@ -75,11 +91,11 @@ def limb(bark, rng, a, b, r0, r1, sides, col, w0, w1, bend, segs, sag=0.0):
     return pts
 
 
-def blossom_tree(emit, name, seed, fork, trunk_r, lobes, size, density, lo, hi, cells, bark_col, core_col, core_scale=0.55, stems=1, twigs=3, sag=0.1):
+def blossom_tree(emit, name, seed, fork, trunk_r, lobes, size, density, lo, hi, cells, bark_col, stems=1, twigs=3, sag=0.1):
     """fork: height where the trunk divides; lobes: (x, y, z, rx, ry, rz), y in metres."""
     for lod in (0, 1):
         rng = random.Random(seed)
-        bark, leaf, core = MB(), MB(), MB()
+        bark, leaf = MB(), MB()
         sides, n = (10, 7) if lod == 0 else (5, 3)
         tops = []
         for q in range(stems):
@@ -103,8 +119,8 @@ def blossom_tree(emit, name, seed, fork, trunk_r, lobes, size, density, lo, hi, 
                     a = k * math.tau / twigs + rng.uniform(-0.5, 0.5)
                     limb(bark, rng, arm[3], c + v3(math.cos(a) * rx * 0.72, ry * rng.uniform(-0.25, 0.3), math.sin(a) * rz * 0.72), trunk_r * 0.2, trunk_r * 0.07, 5, bark_col, 0.3, 0.55, 0.08, 3, 0.05)
             cnt = int(density * (rx * rx + ry * ry + rz * rz) / (size * size) * (1.0 if lod == 0 else 0.24))
-            lobe(leaf, core, rng, c, (rx, ry, rz), size * (1.0 if lod == 0 else 1.65), cnt, lo, hi, cells, phase, core_col, core_scale if lod == 0 else core_scale * 1.15, lod)
-        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf)          # (the cores stay out: from below they showed as black balls)
+            lobe(leaf, rng, c, (rx, ry, rz), size * (1.0 if lod == 0 else 1.65), cnt, lo, hi, cells, phase, lod)
+        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf)
 
 
 def ring(n, r, y, size, turn=0.0, wob=0.0, seed=1):
@@ -337,16 +353,16 @@ def flower_arch(emit):
 
 
 def build_forest(emit):
-    blossom_tree(emit, 'flameTree', 71, 2.7, 0.36, [(0, 6.3, 0, 2.7, 1.15, 2.7)] + ring(6, 3.7, 5.6, (2.2, 0.85), 0.3, 0.12, 3), 1.9, 25, hexc('#e8ccc0'), WHITE, [FLAME, FLAME, FLAME, FEATHER], hexc('#8d8172'), hexc('#4a2a16'), 0.42, sag=0.16)
-    blossom_tree(emit, 'goldTree', 72, 3.4, 0.27, [(0, 8.3, 0, 2.3, 1.8, 2.3)] + ring(5, 2.5, 6.7, (1.8, 1.4), 0.9, 0.14, 5), 1.7, 25, hexc('#f2e2b8'), WHITE, [GOLD], hexc('#84786a'), hexc('#b98a22'), 0.5)
-    blossom_tree(emit, 'violetTree', 73, 3.6, 0.3, [(0, 9.2, 0, 2.6, 1.7, 2.6)] + ring(6, 3.3, 7.6, (2.0, 1.25), 0.2, 0.15, 7), 1.8, 24, hexc('#b9aede'), WHITE, [VIOLET, VIOLET, VIOLET, FEATHER], hexc('#7b7064'), hexc('#3d3566'), 0.45)
-    blossom_tree(emit, 'pinkTree', 74, 1.7, 0.25, [(0, 5.4, 0, 2.3, 1.5, 2.3)] + ring(6, 2.7, 4.3, (1.75, 1.15), 0.5, 0.16, 9), 1.55, 25, hexc('#e2b4c0'), WHITE, [PINK], hexc('#6d5750'), hexc('#8c5a62'), 0.48, stems=2, sag=0.12)
-    blossom_tree(emit, 'plumeria', 75, 1.1, 0.2, [(0, 3.5, 0, 1.15, 0.7, 1.15)] + ring(5, 1.35, 2.9, (0.95, 0.6), 0.1, 0.12, 11), 1.1, 24, hexc('#d6d8c4'), WHITE, [FRANGIPANI], hexc('#9b9384'), hexc('#4a6a36'), 0.35, sag=0.0)
+    blossom_tree(emit, 'flameTree', 71, 2.7, 0.36, [(0, 6.3, 0, 2.7, 1.15, 2.7)] + ring(6, 3.7, 5.6, (2.2, 0.85), 0.3, 0.12, 3), 1.9, 25, hexc('#e8ccc0'), WHITE, [FLAME, FLAME, FLAME, FEATHER], hexc('#8d8172'), sag=0.16)
+    blossom_tree(emit, 'goldTree', 72, 3.4, 0.27, [(0, 8.3, 0, 2.3, 1.8, 2.3)] + ring(5, 2.5, 6.7, (1.8, 1.4), 0.9, 0.14, 5), 1.7, 25, hexc('#f2e2b8'), WHITE, [GOLD], hexc('#84786a'))
+    blossom_tree(emit, 'violetTree', 73, 3.6, 0.3, [(0, 9.2, 0, 2.6, 1.7, 2.6)] + ring(6, 3.3, 7.6, (2.0, 1.25), 0.2, 0.15, 7), 1.8, 24, hexc('#b9aede'), WHITE, [VIOLET, VIOLET, VIOLET, FEATHER], hexc('#7b7064'))
+    blossom_tree(emit, 'pinkTree', 74, 1.7, 0.25, [(0, 5.4, 0, 2.3, 1.5, 2.3)] + ring(6, 2.7, 4.3, (1.75, 1.15), 0.5, 0.16, 9), 1.55, 25, hexc('#e2b4c0'), WHITE, [PINK], hexc('#6d5750'), stems=2, sag=0.12)
+    blossom_tree(emit, 'plumeria', 75, 1.1, 0.2, [(0, 3.5, 0, 1.15, 0.7, 1.15)] + ring(5, 1.35, 2.9, (0.95, 0.6), 0.1, 0.12, 11), 1.1, 24, hexc('#d6d8c4'), WHITE, [FRANGIPANI], hexc('#9b9384'), sag=0.0)
     for lod in (0, 1):
         rng = random.Random(76)
-        leaf, core, bark = MB(), MB(), MB()
+        leaf = MB()
         for (x, y, z, rx, ry, rz) in ((0, 0.95, 0, 1.0, 0.9, 1.0), (0.85, 0.6, 0.3, 0.75, 0.6, 0.75), (-0.7, 0.62, -0.5, 0.8, 0.62, 0.75), (0.1, 0.5, -0.95, 0.65, 0.5, 0.6), (-0.2, 0.55, 0.95, 0.7, 0.55, 0.65)):
-            lobe(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.95 * (1 if lod == 0 else 1.6), int(24 * (rx * rx + ry * ry + rz * rz) / 0.9 * (1 if lod == 0 else 0.26)), hexc('#d8b0c4'), WHITE, [BOUGAIN], rng.random(), hexc('#3c4a22'), 0.55, lod, 0.45, 0.9)
+            lobe(leaf, rng, v3(x, y, z), (rx, ry, rz), 0.95 * (1 if lod == 0 else 1.6), int(24 * (rx * rx + ry * ry + rz * rz) / 0.9 * (1 if lod == 0 else 0.26)), hexc('#d8b0c4'), WHITE, [BOUGAIN], rng.random(), lod, 0.45, 0.9)
         emit('bougain', 'leaf', lod, leaf)
     bamboo(emit, 'bambooA', 81, 12, 0.85, 10.5)
     bamboo(emit, 'bambooB', 82, 9, 0.6, 8.2)
