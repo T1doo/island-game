@@ -95,7 +95,7 @@ export class Spots {
     named.set('home:trailTent', { x: -59.8 + Math.sin(0.5) * 1.9, z: -45.6 + Math.cos(0.5) * 1.9, yaw: 0.5 + Math.PI });
     named.set('home:lagoonTent', { x: -314.5 + Math.sin(-1.2) * 1.9, z: 234.5 + Math.cos(-1.2) * 1.9, yaw: -1.2 + Math.PI });
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
-    { const x = m.surf.x - 38, z = m.surf.z + 11; named.set('home:surf', { x: x + Math.sin(1.45) * 2.9, z: z + Math.cos(1.45) * 2.9, yaw: 1.45 + Math.PI }); }
+    { const x = m.surf.x - 38.5, z = m.surf.z + 11, yaw = Math.PI / 2 - 0.1; named.set('home:surf', { x: x + Math.sin(yaw) * 4.2, z: z + Math.cos(yaw) * 4.2, yaw: yaw + Math.PI }); }
     {
       // up the steps to the windmill's door
       const mill = L.mills.find((k) => k.kind === 'wind');
