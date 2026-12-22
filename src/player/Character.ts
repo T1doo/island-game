@@ -87,6 +87,8 @@ export class Character {
   /** Let the body do this by itself the next time it stands still (Moods). */
   urge(clip: string): void { this.wants = clip; }
   private wants = '';
+  /** In the middle of a stretch, a yawn or the like? */
+  get stirring(): boolean { return !!this.animator?.stirring; }
   /** First person: the head is not drawn (its shadow is). */
   get headless(): boolean { return this.noHead; }
   set headless(on: boolean) { this.noHead = on; if (this.avatar) { this.avatar.headless = on; if (on) this.avatar.hideHeadwear(); } }
@@ -440,6 +442,16 @@ export class Character {
     hand.parent!.getWorldQuaternion(PQ);
     hand.quaternion.copy(PQ.invert()).multiply(FOOT);
     hand.updateWorldMatrix(false, true);
+  }
+
+  /** Turn the face to the left (radians), on top of this frame's animation. */
+  turnHead(angle: number): void {
+    for (const [name, k] of [['neck_01', 0.4], ['Head', 0.6]] as const) {
+      const bone = this.avatar?.bones.get(name);
+      if (!bone) continue;
+      bone.updateWorldMatrix(true, false); this.touch(bone);
+      rotateWorld(bone, Q.setFromAxisAngle(UP, angle * k)); bone.updateWorldMatrix(false, true);
+    }
   }
 
   /** Close a hand: 0 flat, 1 a fist, on top of this frame's animation. */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampLit } from '../render/lamps';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
@@ -212,9 +213,9 @@ export class Terrain {
         .replace('#include <map_fragment>', /* glsl */ `
           #ifdef CAVE_HOLE
           {
-            // a cave mouth: nothing is drawn where the ground lies inside the passage (a tenth of a metre in)
+            // a cave mouth: nothing is drawn where the ground lies inside the passage (some centimetres in)
             vec3 hq = (vWPos - uHoleOrigin) / uHoleSize;
-            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) {
+            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4785) {
               // Far off, the passage behind the mouth is not drawn: there the opening is filled with its darkness instead
               // of being left open to the sky behind the island. It changes over grain by grain.
               float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -286,10 +287,17 @@ export class Terrain {
           if (W[6] > TH) {
             float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
             float h;
-            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
+            // the rock is laid askew by slow noise, or its tile shows as a grid on the big bare faces
+            float strat = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z * 0.6) * 0.0047 + macro.r * 0.1, y * 0.031 + macro2.g * 0.12)).g;
+            // (from a coarse level of the noise: its small details would curl the grain of the stone up close)
+            vec3 askew = (textureLod(uNoiseTex, vWPos.xz * 0.0047, 4.0).rgb - 0.5 + (textureLod(uNoiseTex, vec2(vWPos.x - vWPos.z, y) * 0.0061, 4.0).gbr - 0.5)) * vec3(9.0, 6.0, 9.0) * (1.0 - subE);
+            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos + askew, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
             Nn[6].z = h;
             // warm brown cliffs low down, pale grey towards the summit
             C[6] *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g);
+            // beds of paler and rustier stone, and grey weathering in patches
+            C[6] *= mix(vec3(1.0), mix(vec3(0.74, 0.68, 0.62), vec3(1.2, 1.17, 1.1), smoothstep(0.3, 0.68, strat)), 0.8 * (1.0 - subE));
+            C[6] = mix(C[6], vec3(dot(C[6], vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.03), smoothstep(0.42, 0.66, macro2.g * 0.6 + macro.b * 0.4) * 0.55 * summitF);
             // crevices darker, ledges lighter
             C[6] *= 0.72 + 0.5 * h;
             // moss on flatter rock and in the shade of the lowlands
@@ -367,8 +375,10 @@ export class Terrain {
         .replace('#include <opaque_fragment>', /* glsl */ `
           ${WET_GROUND_LIGHT}
           #include <opaque_fragment>`);
+      lampLit(shader);
     };
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v11-hole' : 'terrain-v11');
+    mat.userData.lampLit = true;
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v13-hole' : 'terrain-v13');
     return mat;
   }
 
