@@ -175,9 +175,9 @@ export class Landmarks {
     this.spots.boards.push({ x, z });
   }
 
-  private swing(x: number, z: number, yaw: number): void {
+  private swing(x: number, z: number, yaw: number, frame = 'swingFrame'): void {
     const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
-    this.put('swingFrame', x, z, yaw, { far: 320 }, 2.6);
+    this.put(frame, x, z, yaw, { far: 320 }, 2.6);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(x + c * 1.25 * sx + s * 1.15 * sz, z - s * 1.25 * sx + c * 1.15 * sz, 0.1);
     this.spots.swings.push({ x, z, yaw });
   }
@@ -258,7 +258,8 @@ export class Landmarks {
     this.lamp(-33.2, 189.2, 0.6);
     this.lamp(-53.4, 189.4, -0.6);
     // along the back of the beach
-    this.swing(-22.5, 200.5, 0);
+    this.swing(-31.4, 200.8, 0, 'flowerSwing');
+    for (const s of [-1, 1]) this.lamps.push({ x: -31.4 + s * 1.62, y: w.terrainAt(-31.4, 200.8) + 2.56, z: 200.8, r: 4.5, color: [0.36, 0.25, 0.14], halo: 0.7 });
     this.bench(-14.5, 199.6, 0.1);
     this.picnic(38, 204.6, 0.5);
     this.put('bunting', 56.4, 199.9, 0.03, { far: 260 }, 0);

@@ -56,6 +56,10 @@ import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
+import { BayGarden } from '../world/BayGarden';
+import { Dolphins } from '../sea/Dolphins';
+import { Arrival } from './Arrival';
+import { Swash } from '../world/Swash';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
@@ -135,6 +139,9 @@ export class Game {
   readonly hud: Hud;
   /** The big map (M). It also paints the minimap. */
   readonly atlas: Atlas;
+  /** the flight in from the sea at the start of a visit */
+  private readonly arrival = new Arrival();
+  private dolphins: Dolphins;
   private signs: BaySigns;
   readonly post: Post;
   readonly settings = new Settings();
@@ -265,6 +272,7 @@ export class Game {
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
+    const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -294,8 +302,13 @@ export class Game {
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     bay.build(this.dressing);
+    garden.build(this.dressing);
     this.signs.build(this.dressing);
     this.scene.add(this.signs.group);
+    this.dolphins = new Dolphins(assets);
+    this.dolphins.onSplash = (x, z, power) => this.audio.playAt('splash_small', x, 0, z, 0.5 * power, 12, 90, 0.75);
+    this.scene.add(this.dolphins.group);
+    this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
@@ -825,6 +838,9 @@ export class Game {
     this.post.setSize(w, h, this.pixelRatio);
   }
 
+  /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
+  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
+
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -1066,6 +1082,7 @@ export class Game {
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1089,6 +1106,7 @@ export class Game {
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height, cam);
