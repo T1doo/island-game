@@ -19,6 +19,28 @@ const PLAIN = /Hat|Skirt|Apron/;
 const hex = (c: string) => new THREE.Color(c);
 const shade = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k);
 
+/** The source skin (colour, and the mask of the swimwear painted on it) as pixels, once per body and size. */
+const skins = new Map<string, Promise<{ base: Uint8ClampedArray; mask: Uint8ClampedArray }>>();
+function skinSource(kind: BodyKind, n: number): Promise<{ base: Uint8ClampedArray; mask: Uint8ClampedArray }> {
+  const key = `${kind}|${n}`;
+  let p = skins.get(key);
+  if (!p) {
+    p = Promise.all([image(`skin_${kind}.webp`), image(`skin_${kind}_r.webp`)]).then(([base, mask]) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(base, 0, 0, n, n);
+      const b = ctx.getImageData(0, 0, n, n).data;
+      ctx.drawImage(mask, 0, 0, n, n);
+      const md = ctx.getImageData(0, 0, n, n).data, m = new Uint8ClampedArray(n * n);
+      for (let i = 0; i < m.length; i++) m[i] = md[i * 4];
+      return { base: b, mask: m };
+    });
+    skins.set(key, p);
+  }
+  return p;
+}
+
 /** One dressed, rigged character model. Looks can be swapped at any time without rebuilding the skeleton. */
 export class Avatar {
   readonly object: THREE.Object3D;
@@ -44,17 +66,17 @@ export class Avatar {
   private mats = new Map<string, THREE.MeshStandardMaterial>();
   private skinCanvas = document.createElement('canvas');
   private skinTex: THREE.CanvasTexture;
-  private skinSrc: { base: Uint8ClampedArray; mask: Uint8ClampedArray } | null = null;
   private clothTex = new Map<string, { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }>();
   private applied = 0;
 
-  constructor(asset: BodyAsset, readonly kind: BodyKind) {
+  /** `skinSize`: edge of the painted skin texture in pixels; people who are only met in passing make do with less. */
+  constructor(asset: BodyAsset, readonly kind: BodyKind, private skinSize = 1024) {
     this.meta = asset.meta;
     this.scale = SCALE[kind];
     this.height = asset.meta.height * this.scale;
     this.object = cloneSkinned(asset.scene);
     this.object.scale.setScalar(this.scale);
-    this.skinCanvas.width = this.skinCanvas.height = 1024;
+    this.skinCanvas.width = this.skinCanvas.height = skinSize;
     this.skinTex = new THREE.CanvasTexture(this.skinCanvas);
     this.skinTex.flipY = false; this.skinTex.colorSpace = THREE.SRGBColorSpace; this.skinTex.anisotropy = 4;
 
@@ -141,7 +163,7 @@ export class Avatar {
     for (const id of [look.top, bottom, look.over, look.shoes, hat]) if (id && id !== 'none' && this.parts.has(id)) worn.add(id);
     if (look.glasses) worn.add('Acc_Sunglasses');
     if (look.flower) worn.add('Acc_Flower');
-    if (look.hair !== 'none') worn.add(hat && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
+    if (look.hair !== 'none') worn.add((hat || look.covered) && this.parts.has(look.hair + '_Hat') ? look.hair + '_Hat' : look.hair);
     if (look.beard) worn.add('Hair_Beard');
     if (look.moustache) worn.add('Hair_Moustache');
     for (const name of this.parts.keys()) this.show(name, name === 'Body' || name === 'Eyes' || name === 'Brows' || worn.has(name));
@@ -188,19 +210,8 @@ export class Avatar {
 
   /** Recolour the skin texture to the chosen tone and paint the swimwear in its colour. */
   private async paintSkin(look: Look): Promise<void> {
-    if (!this.skinSrc) {
-      const [base, mask] = await Promise.all([image(`skin_${this.kind}.webp`), image(`skin_${this.kind}_r.webp`)]);
-      const n = 1024, c = document.createElement('canvas');
-      c.width = c.height = n;
-      const ctx = c.getContext('2d', { willReadFrequently: true })!;
-      ctx.drawImage(base, 0, 0, n, n);
-      const b = ctx.getImageData(0, 0, n, n).data;
-      ctx.drawImage(mask, 0, 0, n, n);
-      const md = ctx.getImageData(0, 0, n, n).data, m = new Uint8ClampedArray(n * n);
-      for (let i = 0; i < m.length; i++) m[i] = md[i * 4];
-      this.skinSrc = { base: b, mask: m };
-    }
-    const { base, mask } = this.skinSrc;
+    const n = this.skinSize;
+    const { base, mask } = await skinSource(this.kind, n);
     const tone = SKIN_TONES[look.skin].color, ref = SKIN_BASE[this.kind];
     const swim = hex(look.swimColor).convertLinearToSRGB();
     const sw = [swim.r * 255, swim.g * 255, swim.b * 255];
@@ -209,7 +220,7 @@ export class Avatar {
     const gamma = lum > 1 ? 0.88 : 1.0;
     const lut = [0, 1, 2].map((ch) => { const t = new Float32Array(256); for (let v = 0; v < 256; v++) t[v] = tone[ch] * Math.pow(v / ref[ch], gamma); return t; });
     const ctx = this.skinCanvas.getContext('2d')!;
-    const out = ctx.createImageData(1024, 1024), o = out.data;
+    const out = ctx.createImageData(n, n), o = out.data;
     for (let i = 0, p = 0; i < mask.length; i++, p += 4) {
       const m = mask[i] / 255;
       let r = lut[0][base[p]], g = lut[1][base[p + 1]], b = lut[2][base[p + 2]];
