@@ -5,7 +5,7 @@ import { buildShape, type SolidShape } from './Solids';
 import type { World } from './World';
 import { seaHeight } from './waves';
 
-/** One-off set pieces: pier, boat, cave portal, camp, beach furniture, signposts, beach decorations. */
+/** One-off set pieces: pier, boat, cave portal, camp, beach decorations. */
 export class Props {
   readonly group = new THREE.Group();
   private boat: THREE.Group | null = null;
@@ -39,7 +39,7 @@ export class Props {
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);
 
-    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in BaySigns.ts)
+    // (what stands on the beaches is laid out in Beaches.ts and Bay.ts, the signposts in Signposts.ts and BaySigns.ts)
 
     // starfish and shells along the sandy beaches
     this.scatterBeach('starfish', 110, 1);
