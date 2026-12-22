@@ -24,6 +24,7 @@ export const glowLevel = { value: 1 };
  *   canvas, cloth      double-sided cloth that moves in the wind (cloth takes the tint)
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
  *   glow               unlit lamp or flame
+ *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py)
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
  * paint-cut) makes walls and roofs open a see-through hole wherever they hide the player from the camera.
@@ -53,6 +54,12 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= uGlow;');
     };
     return { mat, depth: null, shadow: false, tinted: false };
+  }
+  if (kind === 'art') {
+    const o: FoliageOpts = { kind: 'tex-solid', windAmp: 0, cutaway: true, tint: 0xffffff, src: new THREE.MeshStandardMaterial({ map: tex.art }) };
+    const mat = makePropMaterial(o) as THREE.MeshStandardMaterial;
+    mat.roughness = 0.42;
+    return { mat, depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'net') return { mat: netMaterial(key !== 'net-sq'), depth: null, shadow: false, tinted: false };
   if (kind === 'canvas' || kind === 'cloth') {

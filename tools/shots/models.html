@@ -26,6 +26,7 @@ const tl = new THREE.TextureLoader();
 const tex = {};
 const load = (n, f, srgb) => tl.loadAsync('/textures/' + f).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; tex[n] = t; });
 await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)])]);
+await load('art', 'art.webp', true); tex.art.flipY = false; tex.art.needsUpdate = true;
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });

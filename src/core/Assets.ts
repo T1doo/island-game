@@ -175,14 +175,14 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
     t.anisotropy = 8;
-    if (name.startsWith('blossom')) t.flipY = false;      // read with the uv of the models as glTF writes them
+    if (/^(blossom|art)/.test(name)) t.flipY = false;      // read with the uv of the models as glTF writes them
     t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   }), '贴图');
 
   const texNames: [string, boolean][] = [
     ['rock', true], ['rock_n', false],
-    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true],
+    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true], ['art.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
     ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false],
