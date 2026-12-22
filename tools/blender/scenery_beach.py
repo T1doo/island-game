@@ -213,72 +213,6 @@ def fish(solid, c, length, col, M=None, belly=None):
     sphere(solid, pts[1] + M @ v3(0, 0.02, 0.028) * (length / 0.5), 0.011 * length / 0.5, hexc('#111111'), 4)
 
 
-def stall(emit, name, kind):
-    """Market stall: bamboo-fronted counter, striped awning, goods on the counter. kind: fruit | fish | drinks."""
-    rng = random.Random(hash(kind) % 1000 + 7)
-    solid, planks, bamboo, canvas, cloth = MB(), MB(), MB(), MB(), MB()
-    w = 2.6
-    box(bamboo, v3(0, 0.45, 0.55), (w / 2, 0.45, 0.05), WHITE)
-    for sx in (-1, 1):
-        box(bamboo, v3(sx * w / 2, 0.45, 0.0), (0.05, 0.45, 0.6), shade(WHITE, 0.92))
-    box(planks, v3(0, 0.94, 0.05), (w / 2 + 0.12, 0.04, 0.68), WARM, top_col=WHITE)
-    box(planks, v3(0, 0.45, -0.2), (w / 2 - 0.1, 0.03, 0.4), shade(WARM, 0.8))           # shelf under the counter
-    for sx in (-1, 1):
-        post(planks, sx * (w / 2 + 0.02), 0.62, -0.5, 2.2, 0.06, DARK)
-        post(planks, sx * (w / 2 + 0.02), -0.62, -0.5, 2.62, 0.06, DARK)
-        cylinder(planks, v3(sx * (w / 2 + 0.02), 2.6, -0.62), v3(sx * (w / 2 + 0.02), 2.18, 0.62), 0.04, 0.04, 5, DARK)
-    for (y, z) in ((2.62, -0.62), (2.2, 0.62)):
-        box(planks, v3(0, y, z), (w / 2 + 0.2, 0.04, 0.04), DARK)
-    awning(canvas, cloth, -w / 2 - 0.25, w / 2 + 0.25, (2.68, -0.8), (2.2, 0.95))
-    # sign plank above the front beam (label plane sits at z = 0.685, y = 2.52, 1.5 x 0.36)
-    box(planks, v3(0, 2.52, 0.66), (0.8, 0.2, 0.02), WARM)
-    if kind == 'fruit':
-        crate_of(solid, planks, (-0.85, 0.98, 0.2), (0.34, 0.2, 0.25), [hexc('#f28c28'), hexc('#f5a33a')], rng, tilt=0.25)
-        crate_of(solid, planks, (-0.05, 0.98, 0.2), (0.34, 0.2, 0.25), [hexc('#d93a3a'), hexc('#e8c23a'), hexc('#b83232')], rng, tilt=0.25)
-        crate_of(solid, planks, (0.8, 0.98, 0.2), (0.36, 0.22, 0.25), [hexc('#7a5a3c'), hexc('#6b4d34')], rng, tilt=0.25, r=0.11)
-        crate_of(solid, planks, (-0.5, 0.98, -0.3), (0.3, 0.16, 0.2), [hexc('#7fb53a'), hexc('#93c447')], rng)
-        for (x, z) in ((0.35, -0.35), (0.62, -0.28)):            # pineapples
-            lathe(solid, [(0.05, 0.98), (0.1, 1.05), (0.105, 1.18), (0.07, 1.27)], 7, hexc('#d9a441'), at=(x, 0, z), cols=[hexc('#b8862f'), hexc('#d9a441'), hexc('#e0b04a'), hexc('#b8a03a')], cap=True)
-            for k in range(6):
-                a = k * math.tau / 6
-                cone(solid, v3(x, 1.26, z), v3(x + math.cos(a) * 0.09, 1.44, z + math.sin(a) * 0.09), 0.025, 4, hexc('#4f8a3a'), hexc('#7fb04a'))
-        for x in (-0.9, -0.3, 0.45, 1.0):
-            cylinder(solid, v3(x, 2.2, 0.6), v3(x, 2.02, 0.6), 0.008, 0.008, 3, ROPE)
-            banana_hand(solid, v3(x, 2.02, 0.6), rng, 6, 1.0)
-    elif kind == 'fish':
-        Mt = rot_x(0.3)
-        box(solid, v3(0, 1.06, 0.15), (1.1, 0.05, 0.42), hexc('#dff0f5'), M=Mt, top_col=hexc('#f4fbfd'))       # crushed ice
-        box(planks, v3(0, 1.0, 0.15), (1.16, 0.03, 0.46), WARM, M=Mt)
-        cols = [hexc('#8fa6b5'), hexc('#c9d3d8'), hexc('#d86a4a'), hexc('#5f8fb0'), hexc('#e3b54a')]
-        for i in range(9):
-            x = -0.92 + (i % 5) * 0.44 + (0.2 if i >= 5 else 0)
-            z = 0.36 if i < 5 else -0.02
-            c = v3(0, 1.06, 0.15) + Mt @ v3(x, 0.085, z - 0.15)
-            fish(solid, c, rng.uniform(0.34, 0.46), cols[i % 5], M=Mt @ rot_y(rng.uniform(-0.25, 0.25)) @ rot_x(math.pi / 2))
-        for x in (-0.8, -0.2, 0.5, 1.0):                           # dried fish hung from the beam
-            cylinder(solid, v3(x, 2.2, 0.6), v3(x, 2.0, 0.6), 0.006, 0.006, 3, ROPE)
-            fish(solid, v3(x, 1.8, 0.6), 0.4, hexc('#b89a6a'), M=rot_z(math.pi / 2))
-        lathe(solid, [(0.16, 0.98), (0.2, 1.12), (0.21, 1.2)], 9, hexc('#7d99a6'), at=(1.0, 0, -0.35))            # bucket
-        torus(solid, (1.0, 1.2, -0.35), 0.21, 0.012, IRON, 10, 4)
-    else:
-        for i in range(5):                                          # coconuts with a straw and a paper umbrella
-            x = -0.95 + i * 0.36
-            sphere(solid, v3(x, 1.08, 0.3), 0.105, hexc('#7fa64a') if i % 2 else hexc('#7a5a3c'), 7, squash=(1, 0.92, 1))
-            cylinder(solid, v3(x + 0.02, 1.15, 0.3), v3(x + 0.07, 1.33, 0.33), 0.008, 0.008, 4, PAINT_WHITE)
-            if i % 2 == 0:
-                cone(solid, v3(x - 0.04, 1.27, 0.28), v3(x - 0.04, 1.33, 0.28), 0.08, 7, [RED, YELLOW, TEAL][i % 3], PAINT_WHITE)
-                cylinder(solid, v3(x - 0.04, 1.15, 0.28), v3(x - 0.04, 1.3, 0.28), 0.004, 0.004, 3, WOOD_PALE)
-        for i in range(6):                                          # bottles on the back shelf
-            x = -0.9 + i * 0.3
-            col = [hexc('#e8743b'), hexc('#d94a6a'), hexc('#f2c94c'), hexc('#58b368'), hexc('#3fb8c4'), hexc('#b86bd6')][i]
-            lathe(solid, [(0.045, 0.98), (0.05, 1.0), (0.05, 1.16), (0.018, 1.23), (0.018, 1.3)], 7, col, at=(x, 0, -0.42), cols=[col, col, col, shade(col, 1.1), hexc('#e8e2d2')], cap=True)
-        box(planks, v3(0.9, 1.05, 0.15), (0.2, 0.07, 0.16), WARM)
-        for k in range(3):
-            sphere(solid, v3(0.8 + k * 0.1, 1.17, 0.15), 0.05, [hexc('#f28c28'), hexc('#e8c23a'), hexc('#7fb53a')][k], 6)
-        crate_of(solid, planks, (0.3, 0.02, 1.0), (0.3, 0.26, 0.24), [hexc('#7fa64a'), hexc('#6f9a44')], rng, r=0.11)
-    out(emit, name, solid=solid, tri_planks=planks, tri_bamboo=bamboo, canvas=canvas, cloth=cloth)
-
-
 def surf_shack(emit):
     """Surf shop: open front with a counter and a propped-up shutter, deck in front, sign on the roof edge."""
     solid, planks, thatch, tinted = MB(), MB(), MB(), MB()
@@ -848,9 +782,6 @@ def woodpile(emit):
 def build_beach(emit):
     cabana(emit)
     lifeguard(emit)
-    stall(emit, 'stallFruit', 'fruit')
-    stall(emit, 'stallFish', 'fish')
-    stall(emit, 'stallDrinks', 'drinks')
     surf_shack(emit)
     board_rack(emit)
     canoe(emit)

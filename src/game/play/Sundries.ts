@@ -1,8 +1,16 @@
+import * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
-import type { PlayCtx, PointSpot, Toy } from './kit';
+import { smooth, type PlayCtx, type PointSpot, type Toy } from './kit';
 
 export interface StallSpot { x: number; z: number; yaw: number; kind: 'fruit' | 'drinks' | 'fish' | 'grill' }
+
+/** A well: `yaw` turns its windlass, whose crank is on the +X side. */
+export interface WellSpot extends PointSpot { yaw: number }
+interface Well extends WellSpot { y: number; axle: THREE.Group; pail: THREE.Group; rope: THREE.Group; t: number; splashed: boolean; turn: number }
+/** Heights in the well's own space (tools/blender/scenery_market.py): the axle, the pail at rest and at the bottom; how long it goes down and up. */
+const AXLE = 1.75, HANG = 0.55, DEEP = 1.12, DOWN = 1.5, UP = 2.1, CRANK = 1.75;
+const WATER = ['打上来满满一桶井水，清凉透了', '井水甜甜的，洗把脸精神多了', '桶里映着一小片天空'];
 
 const WISHES = ['愿望已经沉到井底：今天会有好天气', '硬币闪了一下：也许下一竿就是大鱼', '井水轻轻响了一声：山顶的风景在等你', '愿望收到了：去敲一下半山亭的钟吧', '扑通一声：今晚的烟花会很好看', '井里传来回声：有些宝箱藏在水边'];
 const GRILL = ['刚烤好的鱼，外焦里嫩', '撒了海盐的烤鱼，真香', '烤鱼还烫嘴，慢点吃'];
@@ -25,6 +33,8 @@ export class Sundries implements Toy {
   private wishes = 0;
   private news = 0;
   private grills = 0;
+  private draws = 0;
+  private wells: Well[];
   /** set by the game: a drink was asked for (plays the same drinking as the beach bar) */
   onDrink: () => boolean = () => false;
   /** set by the game: a grilled skewer was handed over, eat it */
@@ -34,7 +44,25 @@ export class Sundries implements Toy {
   /** set by the fishing: one line about the catch so far */
   catchLine: () => string = () => '';
 
-  constructor(private ctx: PlayCtx, private stalls: StallSpot[], private wells: PointSpot[], private boards: PointSpot[]) {}
+  constructor(private ctx: PlayCtx, private stalls: StallSpot[], wells: WellSpot[], private boards: PointSpot[]) {
+    this.wells = wells.map((w) => {
+      const axle = ctx.models.spawn('wellWindlass'), pail = ctx.models.spawn('wellPail'), rope = ctx.models.spawn('wellRope'), y = ctx.world.terrainAt(w.x, w.z);
+      axle.position.set(w.x, y + AXLE, w.z); axle.rotation.y = w.yaw;
+      rope.position.copy(axle.position); pail.rotation.y = w.yaw + 0.4;
+      ctx.group.add(axle, pail, rope);
+      const well: Well = { ...w, y, axle, pail, rope, t: -1, splashed: false, turn: 0 };
+      this.hang(well, 0);
+      return well;
+    });
+  }
+
+  /** `k`: how far the pail is let down, 0..1. The axle turns with the rope it pays out. */
+  private hang(w: Well, k: number): void {
+    const len = HANG + (DEEP - HANG) * k;
+    w.rope.scale.y = len;
+    w.pail.position.set(w.x, w.y + AXLE - len, w.z);
+    w.axle.rotation.set(k * 6.2, w.yaw, 0, 'YXZ');
+  }
 
   offer(player: Player, time: number): Offer | null {
     const p = player.pos;
@@ -58,7 +86,17 @@ export class Sundries implements Toy {
       };
     }
     for (const w of this.wells) {
-      if (Math.hypot(w.x - p.x, w.z - p.z) > 2.0) continue;
+      const d = Math.hypot(w.x - p.x, w.z - p.z);
+      if (d > 2.4 || w.t >= 0) continue;
+      // at the crank: draw water; anywhere else round the rim: a wish
+      const cx = w.x + Math.cos(w.yaw) * CRANK, cz = w.z - Math.sin(w.yaw) * CRANK;
+      if (Math.hypot(cx - p.x, cz - p.z) < 0.9) return {
+        text: '摇辘轳打水', act: () => {
+          player.startPose('interact', { yaw: Math.atan2(w.x - p.x, w.z - p.z), duration: DOWN + UP });
+          w.t = 0; w.splashed = false;
+        },
+      };
+      if (d > 2.0) continue;
       return {
         text: '往井里投一枚硬币', act: () => {
           player.startPose('throw', { yaw: Math.atan2(w.x - p.x, w.z - p.z), duration: 1.1 });
@@ -74,5 +112,16 @@ export class Sundries implements Toy {
     return null;
   }
 
-  update(): void { /* nothing moves here */ }
+  update(dt: number): void {
+    for (const w of this.wells) {
+      if (w.t < 0) continue;
+      w.t += dt;
+      const k = w.t < DOWN ? smooth(0, DOWN, w.t) : 1 - smooth(DOWN + 0.25, DOWN + UP, w.t);
+      this.hang(w, k);
+      const step = Math.floor(w.t / 0.42);
+      if (step !== w.turn) { w.turn = step; this.ctx.synth.creak(w.x, w.y + AXLE, w.z, 0.7 + 0.12 * (step & 1), 0.6); }
+      if (!w.splashed && w.t > DOWN - 0.15) { w.splashed = true; this.ctx.audio.playAt('splash_small', w.x, w.y, w.z, 0.6, 4, 30); }
+      if (w.t > DOWN + UP) { w.t = -1; this.hang(w, 0); this.ctx.notify(WATER[this.draws++ % WATER.length]); }
+    }
+  }
 }
