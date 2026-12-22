@@ -97,7 +97,7 @@ export const POIS: Poi[] = [
   { id: 'seaTemple', name: '海神殿', kind: 'water', x: -76, z: 386, built: true, blurb: '沉在海底的石殿，水深十来米：点亮四块石碑，石莲花就会打开。潜下去看看' },
   { id: 'seaArch', name: '海底石拱门', kind: 'water', x: -40, z: 437, built: true, blurb: '海底断崖下爬满珊瑚的巨大石拱，常有蝠鲼游过，可以抓着它一起游' },
   { id: 'blueHole', name: '蓝洞', kind: 'water', x: -196, z: 392, built: true, blurb: '海湾里一口深四十多米的蓝洞，洞底藏着宝箱，气泡泉能换气' },
-  { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到五十多米高的山顶看整个海湾，还能从海蚀拱门顶上走过去' },
+  { id: 'gateIsle', name: '石门岛', kind: 'landmark', x: 42, z: 556, built: true, blurb: '海湾外的岩石岛：在月牙沙滩上岸，沿小路爬到山顶的听潮轩弹琴喝茶，隔着圆窗看整个海湾；海蚀拱门顶上也能走过去，石码头边停着划艇' },
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },

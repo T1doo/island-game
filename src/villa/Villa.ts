@@ -6,14 +6,14 @@ import { G } from '../render/globals';
 import { joinPlain, joinShadows } from '../render/joinShadows';
 import { Leaf, turnLeaf } from '../world/Leaf';
 import type { Block, World } from '../world/World';
-import { gather, gatherWalls, weld } from './farHouse';
-import { FAR, LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
+import { gather, gatherWalls, joinFar, weld } from './farHouse';
+import { FAR, FAR_HOUSE, LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
 import { makeSpout, makeSteam } from './steam';
 
 const BASE = import.meta.env.BASE_URL;
 /** Metres from the player within which a house is drawn in full; beyond it is a plain far model. */
-export const SHOWN = 300;
+export const SHOWN = 230;
 /** Within this distance it is loaded. */
 export const LOADED = 420;
 
@@ -134,6 +134,8 @@ export class Villa {
   lampsWanted: boolean | null = null;
   ready = false;
   private lod: THREE.Object3D | null = null;
+  /** what stands on the terraces of the far model, for the distances at which the house is drawn in full but without its furniture */
+  private yard: THREE.Mesh | null = null;
   private full: THREE.Group | null = null;
   private interior = new THREE.Group();
   private mats = new Map<string, THREE.Material>();
@@ -188,11 +190,22 @@ export class Villa {
     ]);
     this.data = json;
     this.light.inSea = json.sea !== undefined;
-    lod.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) { m.material = this.lib.flat((m.material as THREE.Material).name); m.castShadow = true; m.receiveShadow = true; }
-    });
-    this.lod = joinPlain(lod.scene) ?? lod.scene;
+    const house = lod.scene.getObjectByName('far') as THREE.Mesh | undefined, yard = lod.scene.getObjectByName('yard') as THREE.Mesh | undefined;
+    if (house) {
+      const parts = yard ? [house, yard] : [house], geo = joinFar(parts), mat = this.lib.make(FAR_HOUSE, 'far', this.light);
+      this.lod = new THREE.Mesh(geo, mat);
+      if (yard) {                      // the same buffers, only the end of them
+        const end = new THREE.BufferGeometry(), n = yard.geometry.index!.count;
+        for (const [k, a] of Object.entries(geo.attributes)) end.setAttribute(k, a);
+        end.setIndex(geo.index); end.setDrawRange(geo.index!.count - n, n);
+        end.boundingSphere = geo.boundingSphere;
+        this.yard = new THREE.Mesh(end, mat); this.yard.visible = false; this.yard.receiveShadow = true;
+        this.group.add(this.yard);
+      }
+    } else {                           // a house whose far model was made before tools/villa/far.py
+      lod.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.lib.flat((m.material as THREE.Material).name); });
+      this.lod = joinPlain(lod.scene) ?? lod.scene;
+    }
     this.group.add(this.lod);
     this.registerCollision();
   }
@@ -711,6 +724,7 @@ export class Villa {
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && off < 130;
+    if (this.yard) this.yard.visible = near && !this.interior.visible;
     if (this.interior.visible) {
       const was = this.look, indoors = off < (s.indoors ?? 130), coarse = this.coarse.length > 0 && off - this.half > (was?.coarse ? 42 : 45);      // (a little slack, so that it does not flicker on the border)
       if (!was || was.coarse !== coarse || was.indoors !== indoors) {

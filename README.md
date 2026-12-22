@@ -392,6 +392,7 @@ node tools/assets/crown_balls.mjs             # 检查所有模型包：树冠�
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
+python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
@@ -434,9 +435,12 @@ python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/d
 node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
+python tools/villa/far.py a                  # 只重做远景模型 → /tmp/villa/a_lod.glb（build_villa.py 最后会自动做；换了光照贴图、材质或摆设以后单独跑，再用 pack.mjs 压缩）
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
 VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud&freeze&pos=-404,190"   # 哪些座位、开关、门口走不到（需要 npm run dev）
 ```
+
+远景模型（`<名字>_lod.glb`）由 `far.py` 从做好的房子自动生成，不用手工搭：保留从外面看得见的墙、窗框、栏杆和屋顶，每扇窗画成透过它看到的房间颜色，颜色和烘焙好的灯光存在顶点里，露台上的家具和泳池水面是单独的一块。一座大约 6 千个三角形、120 KB、一次绘制。人离开房子 230 米（`src/villa/Villa.ts` 的 `SHOWN`）以外，或者完整模型还没下载好时显示它。新建筑只要用 `build_villa.py` 生成就会有；屋顶如果不是用 `arch.py` 里的 `barrel_roof` 或 `slope` 做的，可以往 `v.roofs` 里加上屋面的平面，省掉一片片瓦。
 
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
 

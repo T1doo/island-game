@@ -1,3 +1,4 @@
+import { fromTop, offTop, TOP } from './top';
 import type { GameAssets } from '../../core/Assets';
 import type { IsleSquare } from './data';
 import { planWays } from './ways';
@@ -85,6 +86,12 @@ export function applyIsles(assets: GameAssets): void {
       if (d < (near.get(key) ?? 5)) near.set(key, d);
     }
     for (const [key, d] of near) { const o = key * 4; if (d < 0.2) { if (sp[o] < 128) sp[o + 1] = Math.max(sp[o + 1], 235); } else if (d > 1) sp[o + 1] *= 0.4; }
+  }
+  // ---- under the terrace on the summit: bare rock, and the needle is gone from the coarse grid too, or grass would stand in the air
+  {
+    const c = Math.ceil(9 / px), p0 = Math.floor((TOP.x + half) / px), q0 = Math.floor((TOP.z + half) / px), g = Math.ceil(9 / cell), i0 = Math.round((TOP.x + half) / cell), j0 = Math.round((TOP.z + half) / cell);
+    for (let q = q0 - c; q <= q0 + c; q++) for (let p = p0 - c; p <= p0 + c; p++) if (offTop(...fromTop((p + 0.5) * px - half, (q + 0.5) * px - half)) < 1.2) { const o = (q * m + p) * 4; sp[o] = sp[o + 1] = 0; sp[o + 2] = 255; }
+    for (let j = j0 - g; j <= j0 + g; j++) for (let i = i0 - g; i <= i0 + g; i++) if (offTop(...fromTop(i * cell - half, j * cell - half)) < 1.5) H[j * n + i] = Math.min(H[j * n + i], TOP.y - 0.2);
   }
   // The water's edge is drawn from the coarse grid: there it takes the lowest ground nearby, so that the sea always reaches
   // the rock and is cut off by it, instead of ending in a gap before it.
