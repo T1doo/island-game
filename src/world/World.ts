@@ -107,6 +107,8 @@ export class World {
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
+  /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
+  builtOver: ((x: number, z: number) => boolean) | null = null;
   /** The cave, once it is built. While it is `active` the player is underground. */
   under: Under | null = null;
 
