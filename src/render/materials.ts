@@ -387,14 +387,16 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           float above = (y - h0) * gny, bare = max(smoothstep(0.3, 0.7, sp.b) * (1.0 - sandW), smoothstep(0.84, 0.74, gny));
           float drift = above / uSkirt + (h - 0.6) * 0.8 + (fine.r - 0.5) * 0.9 + (mid.b - 0.5) * 0.5 - max(n.y, 0.0) * 0.4 + sandW * 0.15;
           float soiled = (1.0 - smoothstep(0.2, 0.34, drift)) * (1.0 - bare) * step(-0.4, y);
-          vec3 soil = mix(mix(vec3(0.085, 0.13, 0.035), vec3(0.17, 0.125, 0.078), smoothstep(0.42, 0.8, sp.g + ax.b * 0.4)), texture(tLayC, vec3(p.xz / 2.6, 0.0)).rgb * vec3(1.98, 1.86, 1.66), sandW) * (0.75 + 0.4 * fine.b);
+          vec2 lie = w.y > 0.5 ? p.xz : w.x > w.z ? p.zy : p.xy;
+          vec3 turf = texture(tLayC, vec3(lie / 1.7, 7.0)).rgb * vec3(0.62, 0.74, 0.5), dirt = texture(tLayC, vec3(lie / 1.7, 4.0)).rgb * 0.8;
+          vec3 soil = mix(mix(turf, dirt, smoothstep(0.42, 0.8, sp.g + ax.b * 0.4 + (fine.g - 0.5) * 0.6)), texture(tLayC, vec3(p.xz / 2.6, 0.0)).rgb * vec3(1.98, 1.86, 1.66), sandW) * (0.75 + 0.4 * fine.b);
           c *= mix(0.55, 1.0, smoothstep(0.0, uSkirt * 1.6, above));         // (the foot stands in its own shade)
           // the sea leaves a dark, slippery band with a pale line of salt over it; streams keep their stones dark
           float wash = y + (fine.b - 0.5) * 0.7 + (h - 0.6) * 0.4, wet = max(1.0 - smoothstep(0.35, 1.0, wash), smoothstep(0.2, 0.8, 1.0 - ax.a + (fine.r - 0.5) * 0.4) * (1.0 - smoothstep(0.3, 1.1, above + (h - 0.6) * 0.6)));
           c *= 1.0 + 0.25 * smoothstep(0.85, 1.25, wash) * (1.0 - smoothstep(1.3, 2.1, wash));
           c *= mix(vec3(1.0), vec3(0.52, 0.56, 0.48), wet);
           c = mix(c, soil, soiled * 0.92);
-          gRockN *= 1.0 - 0.8 * soiled;
+          gRockN *= 1.0 - 0.45 * soiled;
           gLiveRough = mix(0.88, 0.32, wet * (1.0 - soiled));
           diffuseColor.rgb = c * 1.12;
         }`)
