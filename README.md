@@ -120,7 +120,9 @@
 
 岛西北的风之崖顶上是三层的「崖顶别墅」（沿去风之崖的小路走到观海亭，再往西 40 米）：一层是大客厅、餐厅、厨房、影音室和客房，二层三间卧室加家庭起居室，三层是空中酒廊（吧台、钢琴）和主卧套间；每层都有面海的阳台，屋前的无边泳池直接架在悬崖边上。
 
-四座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
+西边泻湖里立着「泻湖水上屋」（沿湾景别墅前的沙滩一直往西，上木栈道）：高脚柱撑起的茅草大屋，从海底到天台一共五层。最底下是玻璃拱顶的海底厅，躺在床上看鱼和珊瑚；往上是酒窖、挑高客厅（地上有一块看得见海水的玻璃）、餐厅和厨房，二层是书廊和主卧套间，天台是茅草顶下的酒吧、秋千床、热水池，还有一条水滑梯直接滑进泻湖。旁边的客房楼上是水疗室，甲板上有泳池、吊在水面上的网床和下海的台阶。
+
+五座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
 
 登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
@@ -373,6 +375,7 @@ python tools/blender/build_trail.py           # 登山步道旁的石牌坊、�
 python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
+python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED 或 BOARDS）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
 
@@ -412,6 +415,7 @@ node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
+VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud&freeze&pos=-404,190"   # 哪些座位、开关、门口走不到（需要 npm run dev）
 ```
 
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：

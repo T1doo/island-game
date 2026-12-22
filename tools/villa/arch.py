@@ -661,12 +661,13 @@ class Villa:
             q = m
 
     def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6,
-              lip=0.034, fringe=False, timber='teak', collide=True):
+              lip=0.034, fringe=False, butt='bronze', timber='teak', collide=True):
         """One plane of a shingled roof. `eave0`..`eave1` is its lower edge on the UNDERSIDE of the roof (points in space, same
         height), `into` the horizontal unit direction (x, z) it climbs in. `shape` is its outline as (along the eave,
         horizontal distance inwards) points, or `run` for a plain rectangle. The shingles lie in lapped courses that cast
         real shadow lines; the underside is boarded. `rafters`: spacing of the timbers below, None for none.
-        `lip` is how far a course stands over the one below; `fringe` ends every course in ragged stalks (see thatch.py)."""
+        `lip` is how far a course stands over the one below; `fringe` ends every course in ragged stalks (see thatch.py);
+        otherwise they end in a face of `butt`."""
         rnd = random.Random(seed)
         e0, e1 = np.array(eave0, float), np.array(eave1, float)
         L = np.linalg.norm(e1 - e0)
@@ -727,7 +728,7 @@ class Villa:
                     put([P(ua, ra - da, ha if j == 0 else thick + ha), P(ub, ra - db, hb if j == 0 else thick + hb), P(ub, ra, thick + lip), P(ua, ra, thick + lip)],
                         [(ua, -0.2), (ub, -0.2), (ub, 0), (ua, 0)], n - i)
             elif len(low) >= 2:                                                # butt ends of the course
-                self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + 0.034), P(low[0], ra, thick + 0.034)], 'bronze', normal=tuple(-i))
+                self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + lip), P(low[0], ra, thick + lip)], butt, normal=tuple(-i))
         # collision: boxes that climb with the slope
         r = 0.0
         while collide and r < top - 0.05:

@@ -1,122 +1,98 @@
 import * as THREE from 'three';
+import type { GameAssets } from '../core/Assets';
+import RECTS from './carvings.json';
 
-const BASE = import.meta.env.BASE_URL, SIZE = 1024;
-const KAI = '"TrailKai", "Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", serif';
+type Sheet = keyof typeof RECTS;
+export type CarvedText = keyof (typeof RECTS)['carved'] | keyof (typeof RECTS)['boards'];
 
 export interface Inscription {
-  /** the lines of writing; `tall`: one column each, read downwards, the first on the right */
-  lines: string[]; tall?: boolean;
-  /** how large each line is against the first (1 when left out) */
-  sizes?: number[];
-  /** middle of the stone's face, `w` × `h` metres, looking along +Z before `yaw` */
-  x: number; y: number; z: number; yaw: number; w: number; h: number;
-  /** 'cut': letters cut into the stone and painted red; 'gilt': gold on a dark lacquered board */
-  style: 'cut' | 'gilt';
-  /** pixels to the metre */
-  fine?: number;
+  /** what it says: a name in carvings.json. New writing is made by tools/textures/make_carvings.py */
+  text: CarvedText;
+  /** middle of the writing, which looks along +Z before `yaw` */
+  x: number; y: number; z: number; yaw: number;
+  /** the model whose front the writing is cut into: `x, y, z` is then where that model stands, and `side` and `up` say where on its front the writing goes */
+  on?: string; side?: number; up?: number;
+  /** the model stands there smaller, or it is its back that is written on (`yaw` is then the way the back looks) */
+  scale?: number; back?: boolean;
+}
+
+const SIZE = 1024, SHEETS: Sheet[] = ['carved', 'boards'], CELL = 0.1;
+const materials = new WeakMap<THREE.Texture, THREE.MeshStandardMaterial>();
+
+function material(tex: THREE.Texture, relief: THREE.Texture, sheet: Sheet): THREE.MeshStandardMaterial {
+  let m = materials.get(tex);
+  if (!m) {
+    tex.anisotropy = relief.anisotropy = 8;
+    m = new THREE.MeshStandardMaterial({ map: tex, normalMap: relief, transparent: true, depthWrite: false, roughness: sheet === 'carved' ? 0.92 : 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    materials.set(tex, m);
+  }
+  return m;
 }
 
 /**
- * Writing cut into stone all along the trail. Every inscription shares one picture and one mesh, so all of them
- * together cost a single draw call. The letters are drawn once more when the brush font has arrived.
+ * Writing cut into stone or set on boards, all along the trail and on the summit. The letters are pictures with relief
+ * (public/textures/carved_*, boards_*), laid over the stone like a transfer: all of one sheet are a single draw call.
  */
 export class Carving {
   private list: Inscription[] = [];
   add(i: Inscription): void { this.list.push(i); }
 
-  mesh(): THREE.Mesh {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = SIZE;
-    const g = cv.getContext('2d')!;
-    // equal inscriptions (both faces of the gate) share their piece of the picture
-    const pieces = new Map<string, { i: Inscription; x: number; y: number; w: number; h: number }>();
-    const key = (i: Inscription) => `${i.lines.join('|')}:${i.w}:${i.h}:${i.style}`;
-    const sorted = [...this.list].sort((a, b) => b.h * (b.fine ?? 260) - a.h * (a.fine ?? 260));
-    let x = 0, y = 0, row = 0;
-    for (const i of sorted) {
-      if (pieces.has(key(i))) continue;
-      const k = i.fine ?? 260, w = Math.ceil(i.w * k), h = Math.ceil(i.h * k);
-      if (x + w + 2 > SIZE) { x = 0; y += row + 2; row = 0; }
-      if (y + h > SIZE) { console.warn('carving: no room for', i.lines); continue; }
-      pieces.set(key(i), { i, x, y, w, h });
-      x += w + 2; row = Math.max(row, h);
-    }
-    const draw = () => { g.clearRect(0, 0, SIZE, SIZE); for (const p of pieces.values()) this.write(g, p.i, p.x, p.y, p.w, p.h); };
-    draw();
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const font = new FontFace('TrailKai', `url(${BASE}fonts/atlas-kai.woff2)`);
-    void font.load().then((f) => { document.fonts.add(f); draw(); tex.needsUpdate = true; }, () => { /* the letters stay as the system writes them */ });
-
-    const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
-    for (const i of this.list) {
-      const p = pieces.get(key(i));
-      if (!p) continue;
-      const c = Math.cos(i.yaw), s = Math.sin(i.yaw), base = pos.length / 3;
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        pos.push(i.x + c * a * i.w / 2, i.y + b * i.h / 2, i.z - s * a * i.w / 2);
-        nrm.push(s, 0, c);
-        uv.push((p.x + (a + 1) / 2 * p.w) / SIZE, 1 - (p.y + (1 - b) / 2 * p.h) / SIZE);
+  meshes(assets: GameAssets): THREE.Mesh[] {
+    return SHEETS.flatMap((sheet) => {
+      const rects = RECTS[sheet] as Record<string, number[]>, own = this.list.filter((i) => i.text in rects);
+      if (!own.length) return [];
+      const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
+      for (const i of own) {
+        const [px, py, pw, ph, w, h] = rects[i.text], c = Math.cos(i.yaw), s = Math.sin(i.yaw), base = pos.length / 3;
+        // over uneven stone the writing bends with the surface
+        const cell = CELL * (i.scale ?? 1) * (i.back ? 0.6 : 1), nx = i.on ? Math.ceil(w / cell) : 1, ny = i.on ? Math.ceil(h / cell) : 1, sx = i.side ?? 0, sy = i.up ?? 0;
+        const front = i.on ? surface(assets, i.on, (i.scale ?? 1) * (i.back ? -1 : 1), i.scale ?? 1, sx - w / 2, sy - h / 2, w / nx, h / ny, nx + 1, ny + 1) : null;
+        for (let b = 0; b <= ny; b++) for (let a = 0; a <= nx; a++) {
+          const lx = sx + (a / nx - 0.5) * w, ly = sy + (b / ny - 0.5) * h, lz = front ? front[b * (nx + 1) + a] + (i.back ? 0.01 : 0.004) : 0;
+          pos.push(i.x + c * lx + s * lz, i.y + ly, i.z - s * lx + c * lz);
+          nrm.push(s, 0, c);
+          uv.push((px + a / nx * pw) / SIZE, 1 - (py + (1 - b / ny) * ph) / SIZE);
+        }
+        for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
+          const k = base + b * (nx + 1) + a;
+          idx.push(k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1);
+        }
       }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.07, transparent: true, depthWrite: false, roughness: 0.8, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false;
-    return m;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, material(assets.tex[`${sheet}_c`], assets.tex[`${sheet}_n`], sheet));
+      m.receiveShadow = true; m.matrixAutoUpdate = false;
+      return [m];
+    });
   }
+}
 
-  private write(g: CanvasRenderingContext2D, i: Inscription, x: number, y: number, w: number, h: number): void {
-    g.save();
-    g.beginPath(); g.rect(x, y, w, h); g.clip();
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (i.style === 'gilt') {
-      const s = g.createLinearGradient(0, y, 0, y + h);
-      s.addColorStop(0, '#10201f'); s.addColorStop(0.5, '#1b302d'); s.addColorStop(1, '#0e1b1a');
-      g.fillStyle = s; g.fillRect(x, y, w, h);
-      g.strokeStyle = '#a5843f'; g.lineWidth = Math.max(2, Math.min(w, h) * 0.018);
-      const m = Math.min(w, h) * 0.07; g.strokeRect(x + m, y + m, w - 2 * m, h - 2 * m);
-    }
-    const glyph = (text: string, cx: number, cy: number, size: number) => {
-      g.font = `700 ${size}px ${KAI}`;
-      const d = Math.max(1, size * 0.022);
-      if (i.style === 'cut') {
-        g.fillStyle = 'rgba(255,246,228,0.6)'; g.fillText(text, cx + d, cy + d);      // the lit lower edge
-        g.fillStyle = 'rgba(40,14,8,0.95)'; g.fillText(text, cx - d * 0.7, cy - d * 0.7);      // the shaded upper one
-        g.fillStyle = '#a8251b'; g.fillText(text, cx, cy);
-      } else {
-        g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillText(text, cx + d, cy + d * 1.4);
-        const s = g.createLinearGradient(0, cy - size / 2, 0, cy + size / 2);
-        s.addColorStop(0, '#f7dc92'); s.addColorStop(1, '#c08e36');
-        g.fillStyle = s; g.fillText(text, cx, cy);
+/** How far the front of a model, `turn` times as wide and deep (negative: turned round) and `size` times as high, stands out at the points of a grid (its first corner at `x0, y0`). A point beside the model gets the depth of its nearest neighbour in the row. */
+function surface(assets: GameAssets, asset: string, turn: number, size: number, x0: number, y0: number, dx: number, dy: number, nx: number, ny: number): Float32Array {
+  const out = new Float32Array(nx * ny).fill(-Infinity), P = [0, 1, 2].map(() => new THREE.Vector3()), grow = new THREE.Vector3(turn, size, turn);
+  for (const part of assets.props.get(asset) ?? []) {
+    const g = part.lods[0], p = g.getAttribute('position'), index = g.index;
+    for (let t = 0, n = index ? index.count : p.count; t < n; t += 3) {
+      for (let k = 0; k < 3; k++) P[k].fromBufferAttribute(p, index ? index.getX(t + k) : t + k).multiply(grow);
+      const [a, b, c] = P, d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      if (Math.abs(d) < 1e-9) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - x0) / dx)), i1 = Math.min(nx - 1, Math.floor((Math.max(a.x, b.x, c.x) - x0) / dx));
+      const j0 = Math.max(0, Math.ceil((Math.min(a.y, b.y, c.y) - y0) / dy)), j1 = Math.min(ny - 1, Math.floor((Math.max(a.y, b.y, c.y) - y0) / dy));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = x0 + i * dx, y = y0 + j * dy, u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / d, v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / d;
+        if (u > -1e-4 && v > -1e-4 && u + v < 1.0001) out[j * nx + i] = Math.max(out[j * nx + i], u * a.z + v * b.z + (1 - u - v) * c.z);
       }
-    };
-    const f = i.lines.map((_, k) => i.sizes?.[k] ?? 1);
-    if (i.tall) {
-      const total = f.reduce((a, b) => a + b, 0), pad = i.style === 'gilt' ? 0.86 : 0.96;
-      let at = x + w;
-      i.lines.forEach((line, k) => {
-        const cw = w * f[k] / total, n = [...line].length, size = Math.min(cw * 0.86, h * pad / n);
-        const step = Math.min(size * 1.16, h * pad / n), top = y + h / 2 - step * (n - 1) / 2;
-        [...line].forEach((ch, j) => glyph(ch, at - cw / 2, top + step * j, size));
-        at -= cw;
-      });
-    } else {
-      const total = f.reduce((a, b) => a + b, 0);
-      let at = y + h * 0.02;
-      i.lines.forEach((line, k) => {
-        const lh = h * 0.96 * f[k] / total;
-        let size = lh * 0.86;
-        g.font = `700 ${size}px ${KAI}`;
-        size *= Math.min(1, w * (i.style === 'gilt' ? 0.8 : 0.96) / g.measureText(line).width);
-        glyph(line, x + w / 2, at + lh / 2, size);
-        at += lh;
-      });
     }
-    g.restore();
   }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (out[j * nx + i] > -Infinity) continue;
+    for (let r = 1; r < nx; r++) {
+      const z = Math.max(i - r >= 0 ? out[j * nx + i - r] : -Infinity, i + r < nx ? out[j * nx + i + r] : -Infinity);
+      if (z > -Infinity) { out[j * nx + i] = z; break; }
+    }
+  }
+  return out;
 }
