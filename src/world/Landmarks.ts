@@ -62,7 +62,9 @@ export class Landmarks {
   private items: Item[] = [];
   /** plank walks: [minX, maxX, minZ, maxZ, top] */
   private walks: [number, number, number, number, number][] = [];
-  private seats: Seat[] = [];
+  readonly seats: Seat[] = [];
+  /** seats somebody else (an islander) sits on are not offered */
+  taken: (x: number, z: number) => boolean = () => false;
   private seed = 20261217;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
@@ -569,7 +571,7 @@ export class Landmarks {
     let best: Seat | null = null, near = 0.95;
     for (const s of this.seats) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < near && Math.abs(s.y - p.y) < 1.5) { best = s; near = d; }
+      if (d < near && Math.abs(s.y - p.y) < 1.5 && !this.taken(s.x, s.z)) { best = s; near = d; }
     }
     const s = best;
     return s && { text: s.text, act: () => player.sitOn(s.x, s.z, s.y, s.yaw) };

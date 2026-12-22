@@ -39,7 +39,7 @@ export class Stones implements Toy {
     const seen = new Set<THREE.BufferGeometry>();
     this.signs.traverse((o) => {
       const g = (o as THREE.Mesh).geometry;
-      if (g && !seen.has(g)) { seen.add(g); this.signGeo.push({ g, n: g.index ? g.index.count : g.attributes.position.count }); }
+      if (g && !seen.has(g)) { seen.add(g); this.signGeo.push({ g, n: inOrder(g) }); }
     });
     ctx.group.add(this.signs);
   }
@@ -116,4 +116,17 @@ export class Stones implements Toy {
   }
 
   private hum(k: number): void { const s = this.statues[k]; this.ctx.synth.hum(s.x, s.y + 2, s.z, s.note, 0.8); }
+}
+
+/** Sort the triangles of a sign the way its lines were drawn (uv: how far along the line, and one less the number of the line), so that a growing draw range draws them again. */
+function inOrder(g: THREE.BufferGeometry): number {
+  const uv = g.attributes.uv, ix = g.index;
+  if (!uv || !ix) return ix ? ix.count : g.attributes.position.count;
+  const tris: [number, number, number, number][] = [];
+  for (let i = 0; i < ix.count; i += 3) {
+    const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2);
+    tris.push([a, b, c, Math.round(1 - uv.getY(a)) * 10 + (uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3]);
+  }
+  tris.sort((p, q) => p[3] - q[3]).forEach(([a, b, c], i) => { ix.setX(i * 3, a); ix.setX(i * 3 + 1, b); ix.setX(i * 3 + 2, c); });
+  return ix.count;
 }

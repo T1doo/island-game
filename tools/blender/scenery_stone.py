@@ -125,7 +125,7 @@ class Stone:
                 mb.quad(i * nu + j, i * nu + j1, (i + 1) * nu + j1, (i + 1) * nu + j)
         return mb
 
-    def ribbon(self, mb, path, w, col, lift=0.008, depth=3.0):
+    def ribbon(self, mb, path, w, col, lift=0.008, depth=3.0, t0=0.0):
         """A painted line on the side facing +Z: `path` in x, y, laid on to the weathered surface."""
         P = np.array([(x, y, 0.0) for x, y in path])
         T = np.gradient(P, axis=0)
@@ -139,7 +139,7 @@ class Stone:
             n = normals(self.sdf, p)
             q, _ = self.push(p, n)
             side.append((q + n * lift, n))
-        ids = [[mb.add(q[i], n[i], col) for i in range(len(P))] for q, n in side]
+        ids = [[mb.add(q[i], n[i], col, (i / (len(P) - 1), t0)) for i in range(len(P))] for q, n in side]     # uv: how far along, and which line
         for i in range(len(P) - 1):
             mb.quad(ids[0][i], ids[0][i + 1], ids[1][i + 1], ids[1][i])
 
@@ -278,9 +278,9 @@ def standing_stones(emit):
         st = Stone(moved(slab_sdf(size, seed), (0, size[1] * 0.78, 0)), seed, rough=0.06, chip=0.016, scale=1.1)
         rk = st.skin((0, -size[1] * 0.2, 0), (0, size[1] * 1.6, 0), 52, 74, cap=0.18, far=1.9)
         sign, glow = MB(), MB()
-        for path in GLYPHS[name]():
+        for k, path in enumerate(GLYPHS[name]()):
             st.ribbon(sign, path, 0.021, (0.27, 0.25, 0.22), 0.016)
-            st.ribbon(glow, path, 0.016, hexc('#7ff5dc'), 0.022)
+            st.ribbon(glow, path, 0.016, hexc('#7ff5dc'), 0.022, t0=float(k))
         M = rot_z(lean)
         whole = tilt(rk, M)
         emit(name, 'rock', 0, whole, custom_normals=False, sharp_angle=52)

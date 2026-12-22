@@ -27,12 +27,14 @@ async function boot() {
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
     game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
-    onBack(() => {                // the phone's Back button closes the map or the menu
+    onBack(() => {                // the phone's Back button closes the map, the menu or a conversation
+      if (game.talk.isOpen) { game.talk.end(); return true; }
       if (game.atlas.isOpen) { game.atlas.close(); return true; }
       if (game.menu.isOpen) { game.menu.close(); return true; }
       return false;
     });
     await game.player.character.ready;
+    await game.npcs.ready;
     await game.vehicles.ready;
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play

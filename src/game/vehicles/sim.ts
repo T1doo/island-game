@@ -205,6 +205,26 @@ export class BoatSim extends Sim {
     this.prev = { x, z, yaw };
   }
 
+  /** Pushes a point out of a big ship's side and says whether it had to (set by the manager). */
+  offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
+
+  /** Slide along a ship instead of going through it: bow, middle and stern are kept off its side. */
+  private alongside(fx: number, fz: number): void {
+    if (!this.offShip) return;
+    for (const s of [2.5, 0, -2.5]) {
+      P0.set(this.x + fx * s, this.y, this.z + fz * s);
+      const ox = P0.x, oz = P0.z;
+      let n = 0;
+      while (n < 12 && this.offShip(P0, 1.15)) n++;
+      if (!n) continue;
+      const dx = P0.x - ox, dz = P0.z - oz, d = Math.hypot(dx, dz) || 1, into = (this.vx * dx + this.vz * dz) / d;
+      this.x += dx; this.z += dz;
+      if (into < 0) { this.vx -= (dx / d) * into * 1.25; this.vz -= (dz / d) * into * 1.25; this.bump = Math.max(this.bump, -into * 0.7); }
+      // the end that touches is turned away
+      this.yawRate += clamp((fz * dx - fx * dz) * Math.sign(s), -0.2, 0.2);
+    }
+  }
+
   private depth(x: number, z: number): number {
     const water = this.world.waterAt(x, z, 0);
     return water === -Infinity ? -1 : water - this.world.terrainAt(x, z);
@@ -231,6 +251,7 @@ export class BoatSim extends Sim {
     const px = this.x, pz = this.z, pyaw = this.yaw - this.yawRate * dt;
     this.x += this.vx * dt; this.z += this.vz * dt;
     this.collide(1.7, 1.05, this.y - 0.2, this.prev);
+    this.alongside(fx, fz);
     this.bound();
     // the shore, and the pier's deck overhead
     let deck = false;

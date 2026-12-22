@@ -109,7 +109,27 @@ export class Plan {
     return false;
   }
 
-  /** Why this piece cannot go here as far as the rest of the house is concerned; null when it can. `ignore`: a piece that it replaces. */
+  /** Storeys of one house, and of houses wall to wall, share their heights: otherwise walls and roofs of the two run through each other. */
+  private uneven(p: Piece): boolean {
+    const level = (r: Piece) => (isRoof(r.k) && this.lifted(r) ? r.y - RISE : r.y), y = level(p);
+    return this.pieces.some((q) => {
+      if ((q.k !== 'floor' && !isRoof(q.k)) || Math.abs(q.i - p.i) > 1 || Math.abs(q.j - p.j) > 1) return false;
+      const d = Math.abs(level(q) - y) / H;
+      return Math.abs(d - Math.round(d)) * H > 0.03;
+    });
+  }
+
+  /** Steps that lead down over this cell from a floor at a height where they would meet one at `y`. */
+  private stepsOver(i: number, j: number, y: number): boolean {
+    for (const t of this.steps.values()) {
+      const [a, b] = DIR[t.s];
+      if (t.i + a === i && t.j + b === j && y < t.y + H - 0.05) return true;
+      if (t.i + 2 * a === i && t.j + 2 * b === j && y < t.y - 0.5) return true;      // the last treads reach into the next cell
+    }
+    return false;
+  }
+
+  /** Why this piece cannot go here as far as the rest of the house is concerned; null when it can. */
   clash(p: Piece): string | null {
     if (p.k === 'floor') {
       if (this.floor(p.i, p.j, p.y)) return '这里已经有地板了';
@@ -117,14 +137,16 @@ export class Plan {
       if (this.roofs.get(`${p.i},${p.j}`)?.some((r) => p.y > r.y - H + 0.3 && p.y < r.y + RISE + 0.3)) return '这里已经有屋顶了';
       for (const f of this.pieces) if (f.k === 'floor' && f.i === p.i && f.j === p.j && Math.abs(f.y - p.y) < H - 0.05) return '和旁边的地板高度对不上';
       for (let s = 0; s < 4; s++) { const r = this.roof(p.i + DIR[s][0], p.j + DIR[s][1], p.y); if (r && !p.ground && isEave(r, (s + 2) % 4)) return '会撞到旁边的屋檐'; }
+      if (this.stepsOver(p.i, p.j, p.y)) return '这里是台阶，要留空';
       if (!this.holds(p)) return '下面需要墙或地板撑着';
-      return null;
+      return this.uneven(p) ? '和旁边的房子高度对不上，隔开一格再盖' : null;
     }
     if (onEdge(p.k)) {
       const n = DIR[p.s];
       if (!this.storey(p.i, p.j, p.y) && !this.storey(p.i + n[0], p.j + n[1], p.y)) return '要先铺地板';
       if (this.steps.get(edgeKey(p.i, p.j, p.s, p.y)) && p.k !== 'door') return '台阶上面只能装门';
       if (isWall(p.k)) for (const [i, j, d] of [[p.i, p.j, p.s], [p.i + n[0], p.j + n[1], (p.s + 2) % 4]]) { const r = this.roof(i, j, p.y); if (r && isEave(r, d)) return '会撞到旁边的屋檐'; }
+      if (p.k === 'door' && (this.stair(p.i, p.j, p.y) || this.stair(p.i + n[0], p.j + n[1], p.y))) return '楼梯挡着，这里开不了门';
       const old = this.edge(p.i, p.j, p.s, p.y);
       return old && old.k === p.k && old.l === p.l ? '这里已经有了' : null;
     }
@@ -134,13 +156,21 @@ export class Plan {
       if (this.floor(p.i + n[0], p.j + n[1], p.y)) return '台阶外面不能有地板';
       const e = this.edge(p.i, p.j, p.s, p.y);
       if (e && e.k !== 'door') return '这里有墙或栏杆挡着';
-      return this.steps.get(edgeKey(p.i, p.j, p.s, p.y)) ? '这里已经有台阶了' : null;
+      if (this.steps.get(edgeKey(p.i, p.j, p.s, p.y))) return '这里已经有台阶了';
+      for (const t of this.steps.values()) if (t.i + DIR[t.s][0] === p.i + n[0] && t.j + DIR[t.s][1] === p.j + n[1]) return '会和旁边的台阶撞在一起';
+      return this.pieces.some((q) => q.k === 'floor' && q.y < p.y - 0.5 && q.i === p.i + 2 * n[0] && q.j === p.j + 2 * n[1]) ? '台阶前面有东西挡着' : null;
     }
     if (p.k === 'stairs') {
       if (!this.floor(p.i, p.j, p.y)) return '楼梯要放在地板上';
       if (this.stair(p.i, p.j, p.y)) return '这里已经有楼梯了';
       if (this.roof(p.i, p.j, p.y + H)) return '上面有屋顶，楼梯出不去';
       if (this.wall(p.i, p.j, (p.s + 2) % 4, p.y)) return '楼梯口对着墙了，按旋转换个方向';
+      for (let s = 0; s < 4; s++) {
+        if (this.edge(p.i, p.j, s, p.y)?.k === 'door') return '会挡住旁边的门';
+        const r = this.roof(p.i + DIR[s][0], p.j + DIR[s][1], p.y + H);
+        if (r && s === p.s) return '上面有屋顶，楼梯出不去';
+        if (r && isEave(r, (s + 2) % 4)) return '会撞到旁边的屋檐';
+      }
       return null;
     }
     // roofs
@@ -149,12 +179,13 @@ export class Plan {
     if (this.roofs.get(`${p.i},${p.j}`)?.some((r) => Math.abs(r.y - p.y) < H - 0.05)) return '这里已经有屋顶了';
     for (const f of this.pieces) if (f.k === 'floor' && f.i === p.i && f.j === p.j && f.y > p.y - H + 0.3 && f.y < p.y + RISE + 0.3) return '和楼板撞在一起了';
     for (let s = 0; s < 4; s++) {
-      const i = p.i + DIR[s][0], j = p.j + DIR[s][1], o = this.roof(i, j, p.y), low = isEave(p, s);
+      const i = p.i + DIR[s][0], j = p.j + DIR[s][1], o = this.roof(i, j, p.y), low = isEave(p, s), t = this.stair(i, j, p.y - H);
+      if (t && (low || t.s === (s + 2) % 4)) return '楼梯口旁边要留空';
       if (low && (this.floor(i, j, p.y) || o || this.wall(p.i, p.j, s, p.y))) return '屋檐这边要空着，按旋转换个方向';
       if (o && isEave(o, (s + 2) % 4)) return '会撞到旁边的屋檐';
     }
     if (!this.holds(p)) return '下面需要墙或地板撑着';
-    return null;
+    return this.uneven(p) ? '和旁边的房子高度对不上，隔开一格再盖' : null;
   }
 
   /** Pieces that nothing holds any longer. Takes them out of the plan and returns them. */
@@ -275,17 +306,15 @@ export class Plan {
     };
   }
 
-  static parse(text: string | null): Plan {
-    const plan = new Plan();
+  /** Reads a save; null when the text is damaged. Nothing that was built is ever thrown out here, whatever the rules say by now. */
+  static parse(text: string): Plan | null {
     try {
-      const o = JSON.parse(text ?? 'null') as { v: number; p: number[][]; d: number[][] } | null;
-      if (!o || o.v !== 1) return plan;
-      const ok = (a: number[]) => Array.isArray(a) && a.length === 7 && a.every((n) => Number.isFinite(n));
-      plan.pieces = o.p.filter((a) => ok(a) && KINDS[a[0]]).map((a) => ({ k: KINDS[a[0]], i: a[1], j: a[2], s: a[3] & 3, y: a[4], l: a[5], open: !!(a[6] & 1), ground: !!(a[6] & 2) }));
-      plan.items = o.d.filter((a) => ok(a) && ITEM_KINDS[a[0]]).map((a) => ({ k: ITEM_KINDS[a[0]], x: a[1], y: a[2], z: a[3], a: a[4], l: a[5], on: a[6] !== 0 }));
-    } catch { /* a damaged save: start with an empty plot */ }
-    plan.index();
-    plan.prune();
-    return plan;
+      const o = JSON.parse(text) as { v: number; p: number[][]; d: number[][] } | null;
+      if (!o || o.v !== 1 || !Array.isArray(o.p) || !Array.isArray(o.d)) return null;
+      const ok = (a: number[]) => Array.isArray(a) && a.length >= 7 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 1e4), whole = (n: number) => Number.isInteger(n);
+      const pieces = o.p.filter((a) => ok(a) && KINDS[a[0]] && whole(a[1]) && whole(a[2])).map((a): Piece => ({ k: KINDS[a[0]], i: a[1], j: a[2], s: a[3] & 3, y: a[4], l: Math.abs(a[5] | 0), open: !!(a[6] & 1), ground: !!(a[6] & 2) }));
+      const items = o.d.filter((a) => ok(a) && ITEM_KINDS[a[0]]).map((a): Item => ({ k: ITEM_KINDS[a[0]], x: a[1], y: a[2], z: a[3], a: a[4], l: Math.abs(a[5] | 0), on: a[6] !== 0 }));
+      return new Plan(pieces, items);
+    } catch { return null; }
   }
 }
