@@ -38,27 +38,14 @@ export function lashing(at: THREE.Vector3, axis: THREE.Vector3, r: number): THRE
   });
 }
 
-/** Torch in an iron holder on a wall at the origin, leaning out along +z; the flame sits at (0, 0.56, 0.4). */
-export function torch(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [], v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const lean = 0.62, at = (d: number) => v(0, Math.cos(lean) * d, Math.sin(lean) * d);
-  // back plate with two nail heads, and the arm that carries the ring
-  parts.push(part(new THREE.BoxGeometry(0.1, 0.34, 0.025).translate(0, 0.09, 0), IRON));
-  for (const y of [-0.04, 0.22]) parts.push(part(new THREE.SphereGeometry(0.017, 6, 4).translate(0, y, 0.016), IRON));
-  parts.push(bar(v(0, 0.2, 0), v(0, 0.255, 0.155), 0.013, IRON, 6), bar(v(0, 0.0, 0), at(0.1), 0.013, IRON, 6));
-  const ring = (d: number, r: number, t: number) => part(new THREE.TorusGeometry(r, t, 5, 12).rotateX(Math.PI / 2 + lean).translate(0, Math.cos(lean) * d, Math.sin(lean) * d), IRON);
-  parts.push(ring(0.31, 0.046, 0.011), ring(0.1, 0.04, 0.011));
-  // shaft, wound cloth, basket
-  parts.push(bar(at(-0.02), at(0.56), 0.026, OLD_WOOD, 8, 0.034));
-  const wrap = new THREE.LatheGeometry([[0.034, 0], [0.052, 0.02], [0.05, 0.045], [0.06, 0.06], [0.057, 0.09], [0.065, 0.105], [0.06, 0.135], [0.045, 0.16], [0, 0.168]].map(([x, y]) => new THREE.Vector2(x, y)), 9);
-  parts.push(part(wrap.translate(0, 0.5, 0).rotateX(lean), CLOTH));
-  parts.push(ring(0.52, 0.062, 0.009), ring(0.62, 0.088, 0.01));
-  const e1 = v(1, 0, 0), e2 = v(0, -Math.sin(lean), Math.cos(lean));
-  for (let k = 0; k < 6; k++) {
-    const c = Math.cos(k * 1.0472), s = Math.sin(k * 1.0472), p = (d: number, r: number) => at(d).addScaledVector(e1, c * r).addScaledVector(e2, s * r);
-    parts.push(bar(p(0.45, 0.036), p(0.62, 0.088), 0.0075, IRON, 4), bar(p(0.62, 0.088), p(0.7, 0.098), 0.0075, IRON, 4, 0.002));
-  }
-  return mergeGeometries(parts)!;
+/** One of the models of tools/blender/scenery_cave.py, made ready for the cave's light: its uv say how much grain a corner has. */
+export function model(assets: { props: ReadonlyMap<string, { lods: THREE.BufferGeometry[] }[]> }, name: string): THREE.BufferGeometry {
+  const src = assets.props.get(name)![0].lods[0], g = src.index ? src.toNonIndexed() : src, p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, uv = g.attributes.uv, N = p.count;
+  const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), a = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) { pos.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); nor.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3); a.set([c.getX(i), c.getY(i), c.getZ(i), uv.getX(i)], i * 4); }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('aStuff', new THREE.BufferAttribute(a, 4));
+  return out;
 }
 
 /** Ladder from foot to head: squared poles that run on above the edge, round rungs, each joint lashed with rope. */
@@ -79,32 +66,24 @@ export function ladder(foot: THREE.Vector3, head: THREE.Vector3, side: THREE.Vec
   return mergeGeometries(parts)!;
 }
 
-/** Signpost: a stake wedged in stones, with a pointed board per direction. Boards' faces go to `text` for lettering. */
-export function signpost(x: number, y: number, z: number, dirs: { x: number; z: number; row: number }[], rows: number, text: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [], top = 1.15 + dirs.length * 0.27;
-  parts.push(bar(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(0.015, top, 0.01), 0.062, WOOD, 9, 0.05));
-  parts.push(part(new THREE.ConeGeometry(0.055, 0.08, 9).translate(0.015, top + 0.04, 0.01), OLD_WOOD));
-  const STONE: Stuff = { r: 0.2, g: 0.18, b: 0.16, grain: 0.3 };
-  for (let k = 0; k < 7; k++) {
-    const a = k * 0.9 + x, r = 0.15 + 0.05 * Math.sin(k * 5), g = new THREE.DodecahedronGeometry(0.1 + 0.035 * Math.sin(k * 3.7 + z), 0);
-    parts.push(part(g.scale(1.2, 0.8, 1).rotateY(k * 1.3).translate(Math.cos(a) * r, 0.02, Math.sin(a) * r), STONE));
-  }
-  const W = 1.14, H = 0.215, T = 0.035;
-  const outline = new THREE.Shape([[-0.2, -H / 2], [W - 0.32, -H / 2], [W - 0.2, 0], [W - 0.32, H / 2], [-0.2, H / 2], [-0.16, 0.02]].map(([a, b]) => new THREE.Vector2(a, b)));
+/** Signpost: the post (`cavePost`), and an arm (`caveArm`) per direction below its cap. Boards' faces go to `text` for lettering. */
+export function signpost(post: THREE.BufferGeometry, arm: THREE.BufferGeometry, x: number, y: number, z: number, dirs: { x: number; z: number; row: number }[], rows: number, text: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  let ax = 0, az = 0;
   dirs.forEach((d, i) => {
-    const h = top - 0.17 - i * 0.27, yaw = Math.atan2(-d.z, d.x), tilt = Math.sin(i * 4.1 + x) * 0.025;
-    const place = (g: THREE.BufferGeometry) => g.rotateZ(tilt).rotateY(yaw).translate(0, h, 0);
-    const board = new THREE.ExtrudeGeometry(outline, { depth: T, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
-    // the board is nailed to the side of the stake
-    parts.push(part(place(board.translate(0, 0, 0.055)), i % 2 ? OLD_WOOD : WOOD));
-    parts.push(part(place(new THREE.SphereGeometry(0.014, 6, 4).translate(0, 0.05, 0.1)), IRON), part(place(new THREE.SphereGeometry(0.014, 6, 4).translate(0, -0.05, 0.1)), IRON));
+    const yaw = Math.atan2(-d.z, d.x);
+    ax += d.x; az += d.z;
+    const place = (g: THREE.BufferGeometry) => g.rotateY(yaw).translate(0, 1.76 - i * 0.255, 0);
+    parts.push(place(arm.clone()));
     for (const back of [false, true]) {
       const q = new THREE.PlaneGeometry(0.76, 0.162), uv = q.attributes.uv;
       for (let n = 0; n < 4; n++) uv.setY(n, 1 - (d.row + 1 - uv.getY(n)) / rows);
       if (back) q.rotateY(Math.PI);
-      text.push(place(q.translate(0.46, 0, back ? 0.044 : 0.101)).translate(x, y, z));
+      text.push(place(q.translate(0.6, 0, back ? -0.0235 : 0.0235)).translate(x, y, z));
     }
   });
+  // the old lamp hangs on the side no arm points to
+  parts.push(post.clone().rotateY(Math.atan2(ax, az)));
   return mergeGeometries(parts)!.translate(x, y, z);
 }
 

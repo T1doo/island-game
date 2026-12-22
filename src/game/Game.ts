@@ -420,7 +420,7 @@ export class Game {
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.places = new Places(this.world);
+    this.places = new Places(this.world, assets.props);
     this.scene.add(this.places.group);
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
