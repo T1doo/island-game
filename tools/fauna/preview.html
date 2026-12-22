@@ -1,0 +1,41 @@
+<!doctype html><html><body style="margin:0;background:#a9cbe0"><canvas id="c" style="display:block"></canvas><div id="l" style="position:absolute;inset:0;font:12px monospace"></div>
+<!-- Looks at the animals' movements without starting the game (dev server running):
+     /tools/fauna/preview.html?cols=6&cells=<kind>,v=1,w=0,eat=1,t=2,n=6,dt=.1,yaw=1.2,el=.15,zoom=1,far=1;...
+     v, w: speed and turning; any mood of Mood by name; t: seconds before the first picture; n, dt: pictures in a row.
+     Also measures how far a foot slides while it is on the ground (window.__log). -->
+<script type="module">
+import * as THREE from 'three';
+import { Kind } from '/src/fauna/Kind.ts';
+import { makeMover, DOUBLE_SIDED } from '/src/fauna/species.ts';
+const q = new URLSearchParams(location.search), cols = +(q.get('cols') || 6), log = [];
+const cells = q.get('cells').split(';').map((s) => { const [id, ...r] = s.split(','); return { id, ...Object.fromEntries(r.map((x) => { const [k, v] = x.split('='); return [k, +v]; })) }; });
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .92; r.setScissorTest(true); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const total = cells.reduce((a, c) => a + (c.n || 1), 0), rows = Math.ceil(total / cols), cw = W / cols, ch = H / rows;
+const MOODS = ['sit', 'lie', 'sleep', 'eat', 'alert', 'happy', 'pet', 'oneLeg', 'fly', 'spread', 'glide', 'preen'];
+let at = 0;
+const kinds = {};
+for (const c of cells) {
+  const k = kinds[c.id] ??= new Kind(c.id, 4, { double: DOUBLE_SIDED.has(c.id) }); await k.load();
+  const s = new THREE.Scene(); s.background = new THREE.Color(0xa9cbe0); s.add(new THREE.HemisphereLight(0xb8d9ff, 0x9aa070, 2.0));
+  const sun = new THREE.DirectionalLight(0xfffaf0, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); s.add(sun, sun.target); s.add(k.near, k.far);
+  const m = makeMover(k.name, k.skel, k.mouth, c.seed ?? .3), pos = m.pose.place, size = Math.max(...[0, 1, 2].map((i) => { let a = 1e9, b = -1e9; const p = k.near.geometry.getAttribute('position'); if (i === 0 && c.id.startsWith('macaw') && !c.fly && !c.spread) return 0; for (let j = 0; j < p.count; j++) { const v = p.getComponent(j, i); a = Math.min(a, v); b = Math.max(b, v); } return b - a; }));
+  const flying = c.id.startsWith('macaw'); if (!flying) { const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9db07a })); g.receiveShadow = true; s.add(g); const grid = new THREE.GridHelper(200 * size / 5, 200, 0x55663f, 0x7f9360); grid.position.y = .0005; s.add(grid); }
+  let yaw = 0; m.v = c.v ?? 0; m.w = c.w ?? 0; if (c.effort) m.effort = c.effort; if (c.climb) m.climb = c.climb; if (c.bank) m.bank = c.bank; if (c.call) m.call = c.call;
+  const feet = k.skel.names.map((n, i) => /^(f4|h4|foot)_/.test(n) ? i : -1).filter((i) => i >= 0), was = feet.map(() => null); let slid = 0, seen = 0, ymin = 9;
+  const run = (dt) => { yaw += m.w * dt; pos.x += Math.sin(yaw) * m.v * dt; pos.z += Math.cos(yaw) * m.v * dt; m.pose.turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw); for (const n of MOODS) m.want[n] = c[n] ?? 0; if (c.lx !== undefined) m.look = new THREE.Vector3(c.lx, c.ly ?? 1, c.lz ?? 1).applyQuaternion(m.pose.turn).add(pos); m.update(dt);
+    feet.forEach((f, i) => { const w = m.pose.toWorld(m.pose.wp[f].clone()), low = w.y < k.skel.rest[f * 3 + 1] * 1.05 + .001; ymin = Math.min(ymin, w.y - k.skel.rest[f * 3 + 1]); if (low && was[i]) { slid += Math.hypot(w.x - was[i].x, w.z - was[i].z); seen += dt; } was[i] = low ? w : null; }); };
+  for (let i = 0; i < (c.t ?? 2) * 60; i++) run(1 / 60);
+  for (let n = 0; n < (c.n || 1); n++) {
+    if (n) for (let i = 0; i < Math.max(1, Math.round((c.dt ?? .1) * 120)); i++) run(1 / 120);
+    k.begin(); k.draw(m.pose, !c.far, new THREE.Color(1, 1, 1)); k.end();
+    const R = size * .62 / (c.zoom ?? 1), cam = new THREE.PerspectiveCamera(26, cw / ch, R * .02, 200), d = R / Math.sin(13 * Math.PI / 180), y = (c.yaw ?? 1.2) + yaw, e = c.el ?? .12;
+    const mid = new THREE.Vector3(pos.x, flying ? pos.y + (c.cy ?? .1) : pos.y + (c.cy ?? Math.min(size * .42, 9)), pos.z).add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(c.cz ?? 0)); cam.position.set(mid.x + Math.sin(y) * Math.cos(e) * d, mid.y + Math.sin(e) * d, mid.z + Math.cos(y) * Math.cos(e) * d); cam.lookAt(mid);
+    sun.position.copy(mid).add(new THREE.Vector3(1.5, 4, 2).multiplyScalar(size)); sun.target.position.copy(mid); const S = sun.shadow.camera; S.left = S.bottom = -size * 1.2; S.right = S.top = size * 1.2; S.near = size * .1; S.far = size * 12; S.updateProjectionMatrix(); sun.shadow.normalBias = .004 * size;
+    const x = (at % cols) * cw, py = Math.floor(at / cols) * ch; r.setViewport(x, H - py - ch, cw, ch); r.setScissor(x, H - py - ch, cw, ch); r.render(s, cam); at++;
+    const D = document.createElement('div'); D.style = `position:absolute;left:${x + 4}px;top:${py + 3}px`; D.textContent = c.id + ' ' + Object.entries(c).filter(([k]) => !['id', 'n', 'dt', 't', 'yaw', 'el', 'zoom', 'cy', 'cz'].includes(k)).map(([k, v]) => k + '=' + v).join(' ') + (c.n ? ' #' + n : ''); if (!q.has('plain')) document.getElementById('l').append(D);
+  }
+  if (feet.length) log.push(`${c.id} v=${c.v ?? 0}: ground contact slides ${(slid / Math.max(seen, .01)).toFixed(3)} m/s, lowest ${(ymin * 1000).toFixed(1)} mm`);
+}
+window.__log = log; window.__done = true;
+</script></body></html>
