@@ -10,6 +10,10 @@ import { LAMP_RANGE, MaterialLibrary, VillaLight } from './materials';
 import { floorY, toWorld, type VillaSite } from './sites';
 
 const BASE = import.meta.env.BASE_URL;
+/** Metres from the player within which a house is drawn in full; beyond it is a plain far model. */
+export const SHOWN = 300;
+/** Within this distance it is loaded. */
+export const LOADED = 420;
 
 interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string; hinge?: number[] }
 interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
@@ -238,14 +242,18 @@ export class Villa {
 
   /** The real building. Called once the player comes near. */
   loadFull(): Promise<void> {
-    this.fullJob ??= (this.baseJob ?? Promise.resolve()).then(() => this.buildFull());
+    if (!this.fullJob) {
+      this.loading = true;
+      this.fullJob = (this.baseJob ?? Promise.resolve()).then(() => this.buildFull()).finally(() => { this.loading = false; });
+    }
     return this.fullJob;
   }
+  loading = false;
   private fullJob: Promise<void> | null = null;
   /** No loading on approach for now: the game is still being got ready. */
   hold = false;
   /** Prepares a freshly built model for drawing without a stall (Game.warm); set by the manager. */
-  warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
+  warmer: ((obj: THREE.Object3D, more?: THREE.Texture[]) => Promise<void>) | null = null;
   /** Lets the game add its own moving parts (see `add`) before the building is prepared for drawing. */
   dress: ((v: Villa) => Promise<void>) | null = null;
   /** Set by whoever starts `loadBase`, so that `loadFull` can wait for it. */
@@ -351,7 +359,9 @@ export class Villa {
     this.full.visible = false;
     this.group.add(root);
     // compiled and uploaded in the background while still hidden: shown cold, the house would stop the game for a second
-    if (this.warmer) await this.warmer(this.group).catch(() => {});
+    // the baked light sits in the shaders and not in the materials, so its pictures are named here
+    const u = this.light.uniforms;
+    if (this.warmer) await this.warmer(this.group, [u.tVillaSky, u.tVillaLamp, u.tProbeUp, u.tProbeDown].map((x) => x.value)).catch(() => {});
     this.ready = true;
   }
 
@@ -589,8 +599,8 @@ export class Villa {
   update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true, eye: THREE.Vector3 = player): void {
     this.time = time;
     const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z), off = Math.hypot(eye.x - s.x, eye.z - s.z);
-    if (!this.ready && dist < 420 && !this.hold) void this.loadFull();
-    const near = this.ready && dist < 300;
+    if (!this.ready && dist < LOADED && !this.hold) void this.loadFull();
+    const near = this.ready && dist < SHOWN;
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && off < 130;
