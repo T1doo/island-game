@@ -18,6 +18,8 @@ export interface Station {
   dx: number; dz: number; dist: number;
   /** 0 on the ground, 1 on boards, 2 hanging on a ladder between two landings, 3 on the rope bridge */
   kind: 0 | 1 | 2 | 3;
+  /** paved with stone (kind 0; see layStone): half the width of the path with its kerbs. 0 where there is no paving. */
+  half: number;
 }
 
 export interface LadderPlan { foot: number; head: number }      // station indices, foot is the lower end
@@ -28,12 +30,16 @@ export interface RoutePlan {
   ladders: LadderPlan[];
   /** station indices of the two bridge heads */
   bridge: [number, number];
+  /** station under the stone gate at the trailhead, and the middle of the landing where three ways meet */
+  gate: number; fork: number;
   length: number;
 }
 
 export const STEP_LEN = 1.0;          // metres between stations
 export const HALF_WIDTH = 0.8;        // of the boards
 export const BRIDGE_SAG = 1.3;
+/** Where the paths to the pool and to the east coast leave the trail. */
+export const FORK: [number, number] = [-30, -14];
 
 /** The last part of the way is not on the baked trail: along a ledge to the east rim of the gorge, across, and up the ridge. */
 export const APPROACH: [number, number][] = [[112, -155], [106.5, -151.6], [103, -150.4], [99, -150], [95, -150], [91, -150], [87, -150.4]];
@@ -72,7 +78,7 @@ function section(g: Ground, line: [number, number][], out: Station[], dist0: num
     const l = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1;
     if (i > 0) dist += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]);
     const y = g.heightAt(p[0], p[1]);
-    out.push({ x: p[0], z: p[1], y, ground: y, dx: (q[0] - o[0]) / l, dz: (q[1] - o[1]) / l, dist, kind: 0 });
+    out.push({ x: p[0], z: p[1], y, ground: y, dx: (q[0] - o[0]) / l, dz: (q[1] - o[1]) / l, dist, kind: 0, half: 0 });
   });
   // which stations need boards: too steep to walk at the centre or half a metre to either side
   const n = out.length;
@@ -132,6 +138,77 @@ function clearGround(g: Ground, S: Station[], fixed: Set<number>): void {
   }
 }
 
+/** The paving begins behind the gate on the beach. */
+export const FIRST_STONE = 6;
+/** Half the width of the paving with its kerbs: on the broad way through the lowland, and on the mountain. */
+const BROAD = 1.12, NARROW = 0.95;
+/** Two level places, wider than the way: the forecourt of the gate, and the landing where the paths to the pool and the east coast leave. */
+const FORECOURT = 2.35, LANDING = 2.05;
+interface Place { from: number; to: number; half: number; y: number }
+/** The steepest a flight of stone steps gets, how deep the way is cut into the slope, and the tallest wall that carries it. */
+const STEEPEST = 1.05, CUT = 0.6, WALL = 5;
+
+/**
+ * Turns the way into a stone path: one even grade through the hollows and over the humps, cut into the slope where it
+ * stands in the way (applyTrail does the digging) and carried by a wall where it falls away. Boards are left only where
+ * no wall could stand, ladders only where no steps could climb.
+ */
+function layStone(g: Ground, S: Station[], ladders: LadderPlan[], e: number, w: number, gate: number, fork: number): void {
+  const keep = ladders.filter((l) => Math.abs(S[l.head].y - S[l.foot].y) > 10);
+  ladders.length = 0; ladders.push(...keep);
+  const cuts = keep.map((l) => [Math.min(l.foot, l.head), Math.max(l.foot, l.head)]).sort((a, b) => a[0] - b[0]);
+  cuts.push([e, w]); cuts.sort((a, b) => a[0] - b[0]);
+  let trailhead = 0;
+  while (S[trailhead].dist < 300) trailhead++;
+  const mean = (a: number, b: number) => { let y = 0; for (let i = a; i <= b; i++) y += S[i].ground / (b - a + 1); return y; };
+  const places: Place[] = [{ from: gate - 8, to: gate + 1, half: FORECOURT, y: mean(gate - 6, gate + 1) + 0.12 }, { from: fork - 3, to: fork + 2, half: LANDING, y: mean(fork - 2, fork + 1) + 0.12 }];
+  const halfAt = (i: number) => {
+    let h = NARROW + (BROAD - NARROW) * Math.min(1, Math.max(0, (trailhead - i) / 20));
+    for (const p of places) { const out = Math.max(p.from - i, i - p.to, 0), t = Math.max(0, 1 - out / 3); h += (p.half - h) * t * t * (3 - 2 * t); }
+    return h;
+  };
+  let from = FIRST_STONE;
+  for (const [a, b] of [...cuts, [S.length - 1, S.length - 1]]) {
+    if (a > from) grade(from, a, from === FIRST_STONE ? null : S[from].y, S[a].y);
+    from = b;
+  }
+
+  function grade(a: number, b: number, ya: number | null, yb: number): void {
+    const n = b - a + 1, dist = (i: number) => S[a + i].dist, high: number[] = [], low: number[] = [], base: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = S[a + i], h = Math.min(BROAD, halfAt(a + i));      // where the way widens into a place the slope is dug away, however deep
+      let hi = -Infinity, mid = 0, m = 0;
+      for (const o of [-1, -0.5, 0, 0.5, 1]) for (const t of [-0.4, 0, 0.4]) { const y = g.heightAt(s.x - s.dz * h * o + s.dx * t, s.z + s.dx * h * o + s.dz * t); hi = Math.max(hi, y); if (Math.abs(o) < 0.6) { mid += y; m++; } }
+      high.push(hi); base.push(Math.max(mid / m, hi - CUT) + 0.05);
+      low.push(Math.min(...[-1, 1].map((k) => g.heightAt(s.x - s.dz * (h + 0.25) * k, s.z + s.dx * (h + 0.25) * k))));
+    }
+    let t = base.slice();
+    const even = (width: number) => { t = t.map((_, i) => { let v = 0, k = 0; for (let j = Math.max(0, i - 9); j <= Math.min(n - 1, i + 9); j++) { const q = Math.exp(-(((dist(j) - dist(i)) / width) ** 2) / 2); v += t[j] * q; k += q; } return v / k; }); };
+    const level = () => { for (const p of places) for (let i = Math.max(0, p.from - a); i <= Math.min(n - 1, p.to - a); i++) t[i] = p.y; };
+    const bound = () => {
+      for (let i = 0; i < n; i++) t[i] = Math.max(t[i], high[i] - CUT);
+      level();
+      if (ya !== null) t[0] = ya;
+      t[n - 1] = yb;
+      for (let i = 1; i < n; i++) t[i] = Math.max(t[i], t[i - 1] - STEEPEST * (dist(i) - dist(i - 1)));
+      for (let i = n - 2; i >= 0; i--) t[i] = Math.max(t[i], t[i + 1] - STEEPEST * (dist(i + 1) - dist(i)));
+      if (ya !== null) t[0] = ya;
+      t[n - 1] = yb;
+    };
+    even(2.4); bound(); even(1.2); bound(); even(0.8); bound();
+    // boards where a wall would have to be taller than a wall can be; never a short piece of one between two of the other
+    const wood = t.map((y, i) => y - low[i] > WALL);
+    const close = (what: boolean, len: number) => { for (let i = 0; i < n; i++) { if (wood[i] === what) continue; let k = i; while (k + 1 < n && wood[k + 1] !== what) k++; if (i > 0 && k < n - 1 && k - i + 1 < len) for (let q = i; q <= k; q++) wood[q] = what; i = k; } };
+    close(true, 5); close(false, 4);
+    if (b === e) { let k = n - 1; while (k > 0 && !wood[k - 1] && n - k < 8) k--; if (wood[k - 1]) for (; k < n; k++) wood[k] = true; }      // boards right up to the bridge, not a scrap of paving
+    for (let i = 0; i < n; i++) {
+      const s = S[a + i];
+      if (a + i === e || a + i === w) { s.kind = 1; continue; }      // the bridge heads stay as they are
+      s.y = t[i]; s.kind = wood[i] ? 1 : 0; s.half = wood[i] ? 0 : halfAt(a + i);
+    }
+  }
+}
+
 export function planRoute(g: Ground, main: number[][], summit: number[][]): RoutePlan {
   const pts: [number, number][] = [];
   for (const p of main) pts.push([p[0], p[2]]);
@@ -155,7 +232,7 @@ export function planRoute(g: Ground, main: number[][], summit: number[][]): Rout
   const bx = (BRIDGE_WEST[0] - BRIDGE_EAST[0]) / span, bz = (BRIDGE_WEST[1] - BRIDGE_EAST[1]) / span;
   for (let i = 1; i <= nb; i++) {
     const t = i / nb, x = BRIDGE_EAST[0] + (BRIDGE_WEST[0] - BRIDGE_EAST[0]) * t, z = BRIDGE_EAST[1] + (BRIDGE_WEST[1] - BRIDGE_EAST[1]) * t;
-    stations.push({ x, z, y: ye + (yw - ye) * t - BRIDGE_SAG * 4 * t * (1 - t), ground: g.heightAt(x, z), dx: bx, dz: bz, dist: dist + span * t, kind: i < nb ? 3 : 1 });
+    stations.push({ x, z, y: ye + (yw - ye) * t - BRIDGE_SAG * 4 * t * (1 - t), ground: g.heightAt(x, z), dx: bx, dz: bz, dist: dist + span * t, kind: i < nb ? 3 : 1, half: 0 });
   }
   dist += span;
   const w = stations.length - 1;
@@ -191,6 +268,10 @@ export function planRoute(g: Ground, main: number[][], summit: number[][]): Rout
     i = k - 1;
   }
 
+  const near = (x: number, z: number) => stations.reduce((b, s, i) => (Math.hypot(s.x - x, s.z - z) < Math.hypot(stations[b].x - x, stations[b].z - z) ? i : b), 0);
+  const gate = near(summit[0][0], summit[0][2]) - 3, fork = near(FORK[0], FORK[1]);
+  layStone(g, stations, ladders, e, w, gate, fork);
+
   const runs: [number, number][] = [];
   for (let i = 0; i < stations.length; i++) {
     if (stations[i].kind !== 1 && stations[i].kind !== 3) continue;
@@ -199,5 +280,5 @@ export function planRoute(g: Ground, main: number[][], summit: number[][]): Rout
     if (k > i) runs.push([i, k]);
     i = k;
   }
-  return { stations, runs, ladders, bridge: [e, w], length: dist };
+  return { stations, runs, ladders, bridge: [e, w], gate, fork, length: dist };
 }
