@@ -79,6 +79,8 @@ export class Rain {
             vec3 p = w - uWay * position.y * len + side * position.x * wide;
             ${far ? 'p.y = max(p.y, land);' : ''}
             ${light}
+            // through a telescope the drops close by are far out of focus: hardly more than a haze
+            vA *= 1.0 - ${far ? '0.6' : '1.0'} * smoothstep(4.0, 9.0, projectionMatrix[1][1]);
             vL = rainLight; vQ = vec2(position.x + 0.5, position.y);
             gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           }
