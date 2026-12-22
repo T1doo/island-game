@@ -205,7 +205,7 @@ def banyan(emit):
             for k in range(5):
                 o = v3(math.cos(k * 1.26), 0, math.sin(k * 1.26))
                 cylinder(solid, p - UP * 0.3 + o * 0.004, p - UP * 0.4 + o * 0.012, 0.004, 0.002, 4, hexc('#c93f3a'))
-    emit('banyan', 'bark', 0, bark); emit('banyan', 'bark-deco', 0, thin); emit('banyan', 'leaf', 0, leaf); emit('banyan', 'solid-deco', 0, core)
+    emit('banyan', 'bark', 0, bark); emit('banyan', 'bark-deco', 0, thin); emit('banyan', 'leaf', 0, leaf)          # (the cores stay out: from below they showed as black balls)
     out(emit, 'banyanTrim', tri_planks=planks, solid=solid, glow=glow)
 
 

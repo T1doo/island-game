@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lampLit } from '../render/lamps';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { ROCK_TONE } from '../render/rockTone';
 import { putBack, uploadOnly, whenRestored } from '../render/lost';
 import { WET_GLSL, WET_GROUND, WET_GROUND_LIGHT } from '../render/wet';
 import type { World } from './World';
@@ -69,7 +70,17 @@ export class Terrain {
     const put = (gi: number, gj: number, drop: number) => {
       const h = hAt(gi, gj);
       pos[p] = -w.half + gi * w.cell; pos[p + 1] = h - drop; pos[p + 2] = -w.half + gj * w.cell;
-      const nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1), ny = 2 * w.cell;
+      let nx = hAt(gi - 1, gj) - hAt(gi + 1, gj), nz = hAt(gi, gj - 1) - hAt(gi, gj + 1);
+      const ny = 2 * w.cell, steep = Math.min(1, Math.max(0, Math.hypot(nx, nz) / ny - 1.6));
+      if (steep > 0) {
+        // a wall that runs askew to the grid goes up in steps, and lit step by step it was striped from top to bottom: take in the neighbours
+        let sx = 0, sz = 0;
+        for (let k = -2; k <= 2; k++) {
+          const f = (3 - Math.abs(k)) / 9;
+          sx += f * (hAt(gi - 2, gj + k) - hAt(gi + 2, gj + k)) / 2; sz += f * (hAt(gi + k, gj - 2) - hAt(gi + k, gj + 2)) / 2;
+        }
+        nx += (sx - nx) * steep; nz += (sz - nz) * steep;
+      }
       const l = Math.hypot(nx, ny, nz);
       const k = p / 3 * 4, s = 32767 / l;
       nor[k] = nx * s; nor[k + 1] = ny * s; nor[k + 2] = nz * s;
@@ -158,7 +169,8 @@ export class Terrain {
           float gRough;
 
           // layer order matches tools/assets/pack_terrain.mjs
-          const float L_SAND = 0.0, L_RIPPLE = 1.0, L_GRASS = 2.0, L_LITTER = 3.0, L_DIRT = 4.0, L_CLIFF = 5.0, L_SUMMIT = 6.0, L_MOSS = 7.0, L_PEBBLE = 8.0;
+          const float L_SAND = 0.0, L_RIPPLE = 1.0, L_GRASS = 2.0, L_LITTER = 3.0, L_DIRT = 4.0, L_CLIFF = 5.0, L_SUMMIT = 6.0, L_MOSS = 7.0, L_PEBBLE = 8.0, L_CRAG = 9.0;
+          ${ROCK_TONE}
 
           float gNearW;
           // one layer, flat (xz) mapping; near tile blends into a larger far tile to hide repetition.  c.a / n.z = height
@@ -209,6 +221,24 @@ export class Terrain {
                 wn += vec3(tn.x, tn.y, 0.0) * w.z * pw; h += t.z * w.z * pw;
               }
             }
+          }
+          // the layer of whole cliffs, at one size; only the two faces that count most
+          void cragTri(vec3 p, vec3 nrm, float tile, out vec3 c, out vec3 wn, out float h) {
+            vec3 w = pow(abs(nrm), vec3(4.0)); w = max(w - 0.06, 0.0); w /= (w.x + w.y + w.z);
+            vec3 q = p / tile; vec3 dx = dFdx(q), dy = dFdy(q);
+            c = vec3(0.0); wn = vec3(0.0); h = 0.0;
+            if (w.x > 0.0) {
+              vec3 t = textureGrad(tLayN, vec3(q.zy, L_CRAG), dx.zy, dy.zy).rgb; vec2 tn = t.xy * 2.0 - 1.0;
+              c += textureGrad(tLayC, vec3(q.zy, L_CRAG), dx.zy, dy.zy).rgb * w.x; wn += vec3(0.0, tn.y, tn.x) * w.x; h += t.z * w.x;
+            }
+            if (w.y > 0.0) {
+              vec3 t = textureGrad(tLayN, vec3(q.xz, L_CRAG), dx.xz, dy.xz).rgb; vec2 tn = t.xy * 2.0 - 1.0;
+              c += textureGrad(tLayC, vec3(q.xz, L_CRAG), dx.xz, dy.xz).rgb * w.y; wn += vec3(tn.x, 0.0, tn.y) * w.y; h += t.z * w.y;
+            }
+            if (w.z > 0.0) {
+              vec3 t = textureGrad(tLayN, vec3(q.xy, L_CRAG), dx.xy, dy.xy).rgb; vec2 tn = t.xy * 2.0 - 1.0;
+              c += textureGrad(tLayC, vec3(q.xy, L_CRAG), dx.xy, dy.xy).rgb * w.z; wn += vec3(tn.x, tn.y, 0.0) * w.z; h += t.z * w.z;
+            }
           }`)
         .replace('#include <map_fragment>', /* glsl */ `
           #ifdef CAVE_HOLE
@@ -239,10 +269,11 @@ export class Terrain {
           // there the rock is mapped by the true face of each triangle, or its texture runs down the wall in streaks
           vec3 triN = wn;
           float subE = smoothstep(-0.6, -2.6, y);
-          if (subE > 0.0) {
+          {
             vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
             if (fn.y < 0.0) fn = -fn;
-            triN = normalize(mix(wn, fn, subE));
+            // (the walls of the gorge do the same: there wherever the two disagree)
+            triN = normalize(mix(wn, fn, max(subE, smoothstep(0.08, 0.3, wn.y - fn.y))));
           }
 
           // ---- layer weights from the baked splat map
@@ -252,7 +283,7 @@ export class Terrain {
           float wRock = smoothstep(0.3, 0.7, sp.b + edgeN);
           // anything too steep to walk on is bare rock, so climbing faces read at a glance (see STEEP_ENTER in Player.ts)
           // (under the sea the splat map already says so, with a soft edge)
-          wRock = max(wRock, smoothstep(0.79, 0.71, wn.y + edgeN * 0.06) * (1.0 - subE));
+          wRock = max(wRock, smoothstep(0.8, 0.7, wn.y + edgeN * 0.17) * (1.0 - subE));
           float wSandAll = smoothstep(0.3, 0.7, sp.r + edgeN * 0.6) * (1.0 - wRock);
           float pathW = smoothstep(0.42, 0.8, sp.g + edgeN * 0.7);
           float wDirt = pathW * (1.0 - wRock) * (1.0 - wSandAll);
@@ -291,32 +322,39 @@ export class Terrain {
           if (W[4] > TH) { layerFlat(L_DIRT, vWPos.xz, 3.1, C[4], Nn[4]); C[4] *= mix(vec3(1.18, 1.05, 0.92), vec3(0.8, 0.78, 0.74), shadeF * 0.8); }
           if (W[5] > TH) { layerFlat(L_PEBBLE, vWPos.xz, 2.9, C[5], Nn[5]); C[5] *= vec3(1.05, 1.02, 0.98); }
           if (W[6] > TH) {
-            float summitF = step(0.5, smoothstep(92.0, 150.0, y + (macro.g - 0.5) * 60.0 + (macro2.r - 0.5) * 22.0));
-            float h;
+            // (noise looked up at a slant: seen from above only, it ran down every wall in stripes)
+            vec2 ob = vWPos.xz + y * vec2(0.71, 0.53);
+            vec3 big = texture2D(uNoiseTex, ob * 0.0043 + 0.19).rgb, mid = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb;
+            float summitF = smoothstep(92.0, 150.0, y + (big.g - 0.5) * 60.0 + (mid.r - 0.5) * 30.0);
+            float h, hb;
             // the rock is laid askew by slow noise, or its tile shows as a grid on the big bare faces
-            float strat = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z * 0.6) * 0.0047 + macro.r * 0.1, y * 0.031 + macro2.g * 0.12)).g;
+            float strat = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z * 0.6) * 0.0047 + big.r * 0.1, y * 0.031 + mid.g * 0.12)).g;
             // (from a coarse level of the noise: its small details would curl the grain of the stone up close)
             vec3 askew = (textureLod(uNoiseTex, vWPos.xz * 0.0047, 4.0).rgb - 0.5 + (textureLod(uNoiseTex, vec2(vWPos.x - vWPos.z, y) * 0.0061, 4.0).gbr - 0.5)) * vec3(9.0, 6.0, 9.0) * (1.0 - subE);
-            layerTri(mix(L_CLIFF, L_SUMMIT, summitF), vWPos + askew, triN, mix(4.2, 3.4, summitF), C[6], rockWN, h);
+            layerTri(summitF > 0.5 ? L_SUMMIT : L_CLIFF, vWPos + askew, triN, summitF > 0.5 ? 7.5 : 4.2, C[6], rockWN, h);
+            // the build of the whole cliff, blocks and ledges metres across, laid over the grain of the stone
+            vec3 cb, nB; float dry = 1.0 - subE;
+            cragTri(vWPos + askew * 1.6, triN, 34.0, cb, nB, hb);
+            rockWN = rockWN * 0.8 + nB * 0.85 * dry;
             Nn[6].z = h;
-            // warm brown cliffs low down, pale grey towards the summit
-            C[6] *= mix(vec3(0.95, 0.9, 0.84), vec3(1.0, 1.04, 1.12), summitF) * (0.78 + 0.42 * macro.g);
+            C[6] = mix(C[6], rockTone(C[6], summitF, mid.b), dry) * (0.78 + 0.42 * big.g);
             // beds of paler and rustier stone, and grey weathering in patches
-            C[6] *= mix(vec3(1.0), mix(vec3(0.74, 0.68, 0.62), vec3(1.2, 1.17, 1.1), smoothstep(0.3, 0.68, strat)), 0.8 * (1.0 - subE));
-            C[6] = mix(C[6], vec3(dot(C[6], vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.03), smoothstep(0.42, 0.66, macro2.g * 0.6 + macro.b * 0.4) * 0.55 * summitF);
+            C[6] *= mix(vec3(1.0), mix(vec3(0.72, 0.68, 0.64), vec3(1.2, 1.17, 1.1), smoothstep(0.3, 0.68, strat)), 0.8 * dry);
+            C[6] = mix(C[6], vec3(dot(C[6], vec3(0.3, 0.55, 0.15))) * vec3(0.96, 1.0, 1.03), smoothstep(0.42, 0.66, mid.g * 0.6 + big.b * 0.4) * 0.55 * summitF);
             // crevices darker, ledges lighter
             C[6] *= 0.72 + 0.5 * h;
+            C[6] *= mix(1.0, clamp(dot(cb, vec3(0.3, 0.55, 0.15)) / CRAG_LUM, 0.3, 1.5) * (0.55 + 0.75 * hb), 0.85 * dry);
             // moss on flatter rock and in the shade of the lowlands
-            float mossW = smoothstep(0.55, 0.9, wn.y + (macro2.r - 0.5) * 0.5 + shadeF * 0.25) * (1.0 - smoothstep(70.0, 120.0, y)) * step(0.6, y);
-            mossW *= smoothstep(0.25, 0.6, h + macro2.g * 0.5);
+            float mossW = smoothstep(0.55, 0.9, wn.y + (mid.r - 0.5) * 0.5 + shadeF * 0.25) * (1.0 - smoothstep(70.0, 120.0, y)) * step(0.6, y);
+            mossW *= smoothstep(0.25, 0.6, h + mid.g * 0.5);
             if (mossW > 0.01) {
               vec3 mc, mn; layerFlat(L_MOSS, vWPos.xz, 3.0, mc, mn);
               C[6] = mix(C[6], mc * vec3(0.8, 0.95, 0.7), mossW * 0.85);
             }
             // hanging moss and fern streaks down shaded lowland cliffs
-            float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, y * 0.005)).r + macro2.g * 0.25 - 0.1);
+            float hang = smoothstep(0.42, 0.7, texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.03, y * 0.005)).r + mid.g * 0.25 - 0.1);
             hang *= (1.0 - smoothstep(70.0, 125.0, y)) * step(0.5, y) * (0.45 + 0.55 * shadeF) * smoothstep(0.1, 0.45, wn.y + 0.25);
-            C[6] = mix(C[6], vec3(0.11, 0.19, 0.05) * (0.7 + 0.6 * macro.g), hang * 0.45);
+            C[6] = mix(C[6], vec3(0.11, 0.19, 0.05) * (0.7 + 0.6 * big.g), hang * 0.45);
           }
 
           // ---- height blend: the layer that sticks up highest wins near transitions
@@ -388,7 +426,7 @@ export class Terrain {
       lampLit(shader);
     };
     mat.userData.lampLit = true;
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v13-hole' : 'terrain-v13');
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v14-hole' : 'terrain-v14');
     return mat;
   }
 

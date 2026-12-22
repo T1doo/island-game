@@ -92,11 +92,13 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
+import { Lantern } from './items/Lantern';
 import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
@@ -195,6 +197,7 @@ export class Game {
   readonly inventory: Inventory;
   readonly chests: Chests;
   readonly gear: Gear;
+  readonly lantern: Lantern;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   readonly cave: Cave;
@@ -296,6 +299,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -331,6 +335,7 @@ export class Game {
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
+    harbor.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
@@ -415,6 +420,10 @@ export class Game {
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
+    this.interact.overlays.push((offer) => {                  // out of the water: a ladder that reaches below the surface
+      const near = this.player.state === 'swim' ? this.route.ladderNear(this.player) : null;
+      if (near && !near.top) offer('爬上梯子', () => this.route.grab(this.player, near.ladder));
+    });
     this.interact.overlays.push((offer) => { if (!this.player.frozen) this.echo?.offer(offer); });
 
     // treasure chests and what is in them
@@ -422,7 +431,9 @@ export class Game {
     this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances, this.cave.field);
     for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
-    this.scene.add(this.chests.group, this.gear.group);
+    this.lantern = new Lantern(this.player, this.world, !params.has('fresh'));
+    this.scene.add(this.chests.group, this.gear.group, this.lantern.group);
+    this.cave.keep.add(this.lantern.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
@@ -452,10 +463,15 @@ export class Game {
       t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
+      t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
     }
+    this.lantern.onSwitch = (on) => {
+      this.audio.play(on ? 'match' : 'click', { volume: on ? 0.4 : 0.35, rate: on ? 1.25 : 0.8 });
+      setTimeout(() => this.audio.play('ting', { volume: 0.12, rate: 0.7 }), on ? 160 : 60);
+    };
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
@@ -572,6 +588,7 @@ export class Game {
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.lantern.boat = () => this.play.boats.ridden;
       this.play.fishing.pantry = this.pantry;
       this.roast = new Roast({
         player: this.player, world: this.world, fire: this.campfire, pantry: this.pantry, card: this.pick, synth: this.play.synth, puffs: () => this.sail.puffs,
@@ -970,6 +987,18 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** How dark it is where the player walks: at night, or underground. */
+  private get dark(): number { return Math.max(this.lampGlow.night, this.cave.depth); }
+
+  /** L lights the lantern on foot (in a vehicle it is the headlights), and the first time it is dark somebody says so. */
+  private lightKey(dt: number, hands: Input | null): void {
+    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.lookout?.busy && !this.parlour.busy;
+    if (free && hands!.hit('KeyL')) l.toggle();
+    if (this.lampHint > 0 && free && !l.used && this.dark > 0.75 && (this.lampHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('天黑了 · 按 L 点亮提灯'));
+  }
+  /** Seconds in the dark until the lantern is mentioned to a player who has never used it. */
+  private lampHint = 6;
+
   /** The lamps along the trails shine on people, animals, boats and loose things as well; the villas have their own light baked in. Before anything is drawn. */
   lightUp(): void {
     const indoors = new Set<THREE.Object3D>();
@@ -1129,6 +1158,7 @@ export class Game {
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
     this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
+    this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
@@ -1140,6 +1170,7 @@ export class Game {
     this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
+    this.first.lamp = this.lantern.hold;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
     this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
@@ -1155,6 +1186,7 @@ export class Game {
     this.sea.rides.hold();
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
+    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy);
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);
@@ -1235,17 +1267,16 @@ export class Game {
     this.sky.update(dt, this.player.pos, air, this.weather.moon, this.skyLights.flash, shut);
     // no rain in the cab of a car, seen from the driver's seat
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
-    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight);
+    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
     this.ocean.update(cam);
     this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
-    this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);

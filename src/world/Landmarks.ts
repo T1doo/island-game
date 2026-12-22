@@ -49,7 +49,6 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
  */
 const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
   hut: { floor: 0.6, lamps: [[-1.7, 2.75, 2.42, 1.9], [1.7, 2.75, 2.42, 1.9], [0, 2.75, -2.1, 1.7]], chime: [-1.15, 2.75, 2.42] },
-  shed: { floor: 0.2, lamps: [[-0.45, 2.25, 1.62, 2.0]] },
   pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
   beachBar: { floor: 0.12, lamps: [[-1.3, 2.55, 0.75, 1.7], [0, 2.55, 0.75, 1.7], [1.3, 2.55, 0.75, 1.7]] },
 };
@@ -459,7 +458,7 @@ export class Landmarks {
   // ------------------------------------------------------------------ the fishing hamlet at the old pier
   private pier(): void {
     const w = this.world;
-    this.put('crateStack', 247.4, 287.4, 0.3, { solid: 'tall' }, 1.2);
+    this.put('crateStack', 248.9, 287.2, 0.3, { solid: 'tall' }, 1.2);
     this.put('sackPile', 258.6, 290.4, 1.2, { solid: 'low' }, 1);
     this.put('potSet', 240.8, 284.6, 0.4, { solid: 'low' }, 0.9);
     this.put('basketSet', 245.6, 283.2, 2.1, { solid: 'low' }, 0.9);
@@ -474,11 +473,6 @@ export class Landmarks {
     this.lamp(255.6, 294.2, -0.9);
     this.lamp(246, 271, 0.5);
     this.lamp(270.5, 284, -1.2);
-    // rods along the pier (its deck is 1.55 m up), a boat in the lee of it
-    this.spots.fishing.push({ x: 253.1, z: 322, yaw: Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250.9, z: 336, yaw: -Math.PI / 2, water: 'sea', y: 1.55 }, { x: 250, z: 349.8, yaw: 0, water: 'sea', y: 1.55 });
-    let bz = 312;
-    while (bz < 335 && w.terrainAt(246.4, bz - 1.6) > -0.62) bz += 1;
-    this.spots.boats.push({ x: 246.4, z: bz, yaw: Math.PI, tint: 0xe8a33a });
   }
 
   // ------------------------------------------------------------------ the surf beach

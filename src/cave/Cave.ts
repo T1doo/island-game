@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
+import { OLD_SUMMIT, ROCK_TONE } from '../render/rockTone';
 import type { Dressing } from '../world/Dressing';
 import type { Ladder, Route } from '../world/Route';
 import type { Terrain } from '../world/Terrain';
@@ -24,6 +25,7 @@ const LAMP = new THREE.Color(1.0, 0.8, 0.46);
 const LIT = /* glsl */ `
 uniform vec3 uLampPos;
 uniform vec3 uLampColor;
+uniform float uGlint;    // how much of the lamp's light the damp floor throws back
 uniform vec3 uDayLight;
 uniform vec3 uTune;      // strength of the baked light; how much colour it keeps; albedo
 /** The light the player carries: falls off with distance, gone by 15 m. */
@@ -130,6 +132,7 @@ varying vec2 vGlow;
 // noise drawn out downwards, for what has run down a wall, whichever way the wall faces
 vec4 runs(vec3 bw, float across, float down, float shift) { return mix(texture2D(uNoiseTex, vec2(vW.x * across, vW.y * down + shift)), texture2D(uNoiseTex, vec2(vW.z * across + 0.37, vW.y * down + shift)), smoothstep(0.35, 0.65, bw.x / (bw.x + bw.z + 1e-4))); }
 const float L_CLIFF = 5.0, L_SUMMIT = 6.0, L_PEBBLE = 8.0;
+${ROCK_TONE}
 void main() {
   #ifdef MOUTH
     // the passage runs on a little way past the mountainside: only what is under the ground is drawn, and a little more, so
@@ -148,6 +151,7 @@ void main() {
   // pale limestone high in the mountain, warm brown rock lower down
   float high = smoothstep(96.0, 128.0, vW.y + (macro.g - 0.5) * 24.0);
   float layer = mix(L_CLIFF, L_SUMMIT, step(0.5, high));
+  vec3 old = layer > 5.5 ? ${OLD_SUMMIT} : vec3(1.0);
   #if defined(FORM) && !defined(FLOW)
     float stone = step(vForm.x, 0.5);
     vec3 q = vW / mix(3.7, 1.45, stone) + stone * vForm.z * 7.0;
@@ -155,18 +159,19 @@ void main() {
     vec3 q = vW / 3.7;
   #endif
   vec3 alb = vec3(0.0), wn = vec3(0.0); float h = 0.0;
-  if (bw.x > 0.02) { vec3 t = texture(tLayN, vec3(q.zy, layer)).rgb; alb += texture(tLayC, vec3(q.zy, layer)).rgb * bw.x; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(0.0, tn.y, tn.x) * bw.x; h += t.z * bw.x; }
-  if (bw.z > 0.02) { vec3 t = texture(tLayN, vec3(q.xy, layer)).rgb; alb += texture(tLayC, vec3(q.xy, layer)).rgb * bw.z; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, tn.y, 0.0) * bw.z; h += t.z * bw.z; }
+  if (bw.x > 0.02) { vec3 t = texture(tLayN, vec3(q.zy, layer)).rgb; alb += texture(tLayC, vec3(q.zy, layer)).rgb * old * bw.x; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(0.0, tn.y, tn.x) * bw.x; h += t.z * bw.x; }
+  if (bw.z > 0.02) { vec3 t = texture(tLayN, vec3(q.xy, layer)).rgb; alb += texture(tLayC, vec3(q.xy, layer)).rgb * old * bw.z; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, tn.y, 0.0) * bw.z; h += t.z * bw.z; }
   if (bw.y > 0.02) {
     // what is walked on is gravel and grit, the roof is rock
     float gravel = smoothstep(0.72, 0.9, n.y);
     #if defined(FORM) && !defined(FLOW)
       gravel *= 1.0 - stone;
     #endif
-    vec3 t = texture(tLayN, vec3(q.xz, layer)).rgb; vec3 c = texture(tLayC, vec3(q.xz, layer)).rgb;
+    vec3 t = texture(tLayN, vec3(q.xz, layer)).rgb; vec3 c = texture(tLayC, vec3(q.xz, layer)).rgb * old;
     if (gravel > 0.01) { vec2 uv = vW.xz / 2.6; t = mix(t, texture(tLayN, vec3(uv, L_PEBBLE)).rgb, gravel); c = mix(c, texture(tLayC, vec3(uv, L_PEBBLE)).rgb * vec3(0.8, 0.74, 0.68), gravel); }
     alb += c * bw.y; vec2 tn = t.xy * 2.0 - 1.0; wn += vec3(tn.x, 0.0, tn.y) * bw.y; h += t.z * bw.y;
   }
+  vec3 raw = alb / old;
   // beds of different stone, a hand's width to a metre thick, and rusty seeps down the walls
   float bed = texture2D(uNoiseTex, vec2(vW.y * 0.057 + macro.r * 0.12, 0.31 + macro.b * 0.02)).r;
   alb *= mix(vec3(0.95, 0.88, 0.8), vec3(1.02, 1.02, 1.06), high) * (0.74 + 0.5 * bed) * (0.74 + 0.5 * h);
@@ -175,7 +180,7 @@ void main() {
   #ifdef MOUTH
     // at the rim the rock is as bleached as the mountainside it goes over into
     float rim = smoothstep(-1.5, 0.0, gap);
-    alb = mix(alb, alb * vec3(1.5, 1.42, 1.2), rim);
+    alb = mix(alb, rockTone(raw, high, macro.b) * (0.72 + 0.5 * h), rim);
   #endif
   float wet = 0.0;
   vec3 bump = wn * 1.25;
@@ -267,7 +272,7 @@ void main() {
   // damp rock glints in the lamp
   vec3 V = normalize(uCamPos - vW), Ld = normalize(uLampPos - vW);
   float spec = pow(max(dot(N, normalize(V + Ld)), 0.0), 34.0);
-  col += uLampColor * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed + wet * 1.6);
+  col += uLampColor * uGlint * spec * 0.05 * clamp(1.0 - distance(uLampPos, vW) / 9.0, 0.0, 1.0) * (0.3 + bed + wet * 1.6);
   // and wet stone and water take on the light of the torches, most at a slant
   float slant = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 4.0);
   col += (baked * fl + uDayLight * vSky * 0.6) * wet * (0.012 + 0.16 * slant) * (0.5 + 0.9 * h);
@@ -389,7 +394,7 @@ export class Cave {
   entered = false;
   private readonly data: CaveData;
   private readonly chunks: { mesh: THREE.Mesh; centre: THREE.Vector3; radius: number }[] = [];
-  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 }, ...wakeUniforms() };
+  private readonly lampUniforms = { uLampPos: { value: new THREE.Vector3(0, -1e4, 0) }, uLampColor: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: 1 }, uDayLight: { value: new THREE.Color(1, 1, 1) }, uTune: { value: new THREE.Vector3(0.34, 0.8, 0.85) }, uEyes: { value: 0 }, ...wakeUniforms() };
   /** Balance of the lighting: baked light, saturation and albedo are in `uTune`; these are daylight (sun, sky), the lamp, and the light on the character. */
   readonly tune = { sun: 0.16, sky: 0.24, lamp: 2.4, body: 0.34, key: 0.6 };
   private readonly firefly: THREE.Sprite;
@@ -1050,7 +1055,7 @@ export class Cave {
    * Draw distance, the player's lamp, and the light on everything that is not rock (the character, what they carry).
    * Call after the sky has set the sun for this frame: inside, the sun and sky light are swapped for the cave's.
    */
-  update(dt: number, time: number, player: { pos: THREE.Vector3; yaw: number }, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, scene: THREE.Scene, viewportH: number): void {
+  update(dt: number, time: number, player: { pos: THREE.Vector3; yaw: number }, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, scene: THREE.Scene, viewportH: number, lantern?: { level: number; flame: THREE.Vector3 }): void {
     const p = player.pos, cam = camera.position, active = this.under.active;
     let near = Infinity;
     for (const m of this.mouths) near = Math.min(near, m.distanceTo(p));
@@ -1080,6 +1085,11 @@ export class Cave {
     const lampI = this.tune.lamp * this.lampOn * (0.92 + 0.08 * Math.sin(time * 7.1));
     this.lampUniforms.uLampPos.value.copy(this.lamp);
     this.lampUniforms.uLampColor.value.copy(LAMP).multiplyScalar(lampI);
+    this.lampUniforms.uGlint.value = 1 - 0.7 * (lantern?.level ?? 0);
+    if (lantern && lantern.level > 0) {      // the player's lantern outshines the firefly
+      this.lampUniforms.uLampPos.value.lerp(lantern.flame, lantern.level);
+      this.lampUniforms.uLampColor.value.multiplyScalar(1 + 1.8 * lantern.level);
+    }
     this.firefly.position.copy(this.lamp);
     this.firefly.scale.setScalar(Math.max(0.001, 0.3 * this.lampOn * THREE.MathUtils.smoothstep(this.lamp.distanceTo(cam), 0.7, 2.6)));
     if (this.dust) this.dust.visible = active;

@@ -31,6 +31,7 @@
 - **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
 - **滑翔伞**（`G`）：在空中打开，`W` 俯冲、`S` 拉起、`A` `D` 转向
 - **喷气背包**（`J`）：起飞和降落，`W A S D` 飞行，空格上升，`C` 下降，`Shift` 加速。一开局就背在身上，不用找
+- **提灯**（`L`）：天黑或者进洞时点亮，照亮脚下、草木、动物和人。走路时提在左手，要用两只手的时候挂到腰上，坐下就放在身边，划船时放在船头。也是一开局就有
 - **登山手套、脚蹼**：找到就自动生效，一个让攀爬更快，一个让游泳和潜水更快
 - **饰品、收藏品、老钱币**：船长帽、探险帽、王冠、羽毛头冠、墨镜、护目镜、海盗眼罩、花环和两条项链可以在“背包”里穿戴；怀表、航海日志、瓶中船等 9 件岛上收藏品摆在背包的架子上。宝箱里后来添的东西，会补发给已经打开过它的人
 
@@ -172,6 +173,7 @@
 | F 或鼠标左键 | 使用手里的道具 |
 | G | 空中打开或收起滑翔伞 |
 | J | 喷气背包起飞 / 降落 |
+| L | 点亮 / 收起提灯；在车船和直升机上是车灯 |
 | C | 游泳时下潜；飞行时下降 |
 | M | 大地图（再按一次或 Esc 关闭；点右上角的小地图也能打开） |
 | T | 加快时间 |
@@ -344,7 +346,7 @@ tools/
 public/
   data/      烘焙出的地形数据
   models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
-  textures/  贴图，terrain/ 下是 9 层地表材质
+  textures/  贴图，terrain/ 下是 10 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
 ```
@@ -357,9 +359,9 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_isles.py           # 月牙湾外的石岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification，之后跑 squeeze.mjs）；岩石和主岛山体同一套贴图，颜色在 src/render/rockTone.ts
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
-python tools/blender/build_isles.py           # 月牙湾外的石山小岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
@@ -370,7 +372,7 @@ python tools/audio/build_audio.py             # 声音 → public/audio/（需�
 
 ```bash
 npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
-node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
+node tools/assets/pack_terrain.mjs            # 10 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
@@ -419,6 +421,7 @@ node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
 ```
 HELD_SPP=8 python tools/held/build.py          # 造型 + 烘焙两张 2048 贴图 → /tmp/held（约 10 分钟；HELD_SIZE=512 HELD_SPP=1 是一分多钟的草稿）
 python tools/held/build.py finds                                # 后来的宝箱里的帽子、护目镜和项链 → finds.glb（约 8 分钟）；Blender 读不了压缩过的角色模型时，用 HELD_BODIES 指向未压缩的副本
+HELD_SIZE=1024 python tools/held/build.py lamp                  # 提灯 → lamp.glb（约 7 分钟）
 node tools/fauna/skins.mjs && python tools/held/build.py pals   # 小柴和小猫的项圈、喷气背包、游泳圈和海盗眼罩 → pals.glb
 python tools/held/build.py icons               # 背包图标
 node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
