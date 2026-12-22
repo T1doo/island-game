@@ -335,7 +335,7 @@ tools/
 public/
   data/      烘焙出的地形数据
   models/    props.glb（脚本生成）、rocks.glb / flora.glb / props2.glb（扫描素材）；characters/ 下是角色模型、贴图、动作包和岛民头像
-  textures/  贴图，terrain/ 下是 9 层地表材质
+  textures/  贴图，terrain/ 下是 10 层地表材质
   audio/     环境循环（amb）、音效（sfx）、音乐（music）
 docs/DESIGN.md   设计方案
 ```
@@ -348,9 +348,9 @@ docs/DESIGN.md   设计方案
 npm run bake                                  # 地形与植被分布 → public/data/
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
+python tools/blender/build_isles.py           # 月牙湾外的石岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification，之后跑 squeeze.mjs）；岩石和主岛山体同一套贴图，颜色在 src/render/rockTone.ts
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、步道大门、更衣小屋、地图牌、指路牌、木板小路、花坛、小船 → bay.glb（摆放在 src/world/Bay.ts 和 BayGarden.ts，牌子上的字和去向在 BaySigns.ts；全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
-python tools/blender/build_isles.py           # 月牙湾外的石山小岛 → isles.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
@@ -361,7 +361,7 @@ python tools/audio/build_audio.py             # 声音 → public/audio/（需�
 
 ```bash
 npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
-node tools/assets/pack_terrain.mjs            # 9 层地表材质 → public/textures/terrain/
+node tools/assets/pack_terrain.mjs            # 10 层地表材质 → public/textures/terrain/
 node tools/assets/pack_textures.mjs           # 树皮、茅草、竹子、木板 → public/textures/
 node tools/assets/build_models.mjs            # 扫描模型（配置见 models.config.mjs）→ public/models/rocks|flora|props2.glb
 node tools/assets/build_models.mjs items      # 宝箱（箱体和箱盖分开，箱盖以合页为原点）→ public/models/items.glb
