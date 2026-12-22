@@ -158,8 +158,6 @@ export class Sites {
     // the rest of what stands on the sand is laid out in Beaches.ts
     this.put('hammock', -86, 203, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
     this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
-    this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
-    this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a wood store by the fire
     this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
@@ -187,8 +185,7 @@ export class Sites {
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
 
-    // lagoon: buoys by the landing (see Harbor.ts), the lighthouse on the tip of the spit
-    this.put('buoys', -326.5, 242, 0.2, { solid: 'low' }, 1.2);
+    // lagoon: the landing is in Harbor.ts; the lighthouse on the tip of the spit
     {
       const { x, y, z, yaw } = this.lighthouse;
       this.terrace(x, z, 5.4, y, w.terrainAt(x, z) - 0.6, [0, 1], 2.6, { inner: 2.9, quay: true });

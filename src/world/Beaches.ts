@@ -6,7 +6,8 @@ import type { World } from './World';
 export interface RestSpot { x: number; y: number; z: number; yaw: number; pose: 'chair' | 'lie' | 'lounge' | 'sit'; text: string; r: number }
 export interface Spot { x: number; y: number; z: number; yaw: number }
 export interface ParasolSpot extends Spot { tint: number; open: boolean }
-export interface CastleSpot extends Spot { pitch: number }
+/** `stage`: how many of its four parts stand already */
+export interface CastleSpot extends Spot { pitch: number; stage?: number }
 export interface SlackSpot { ax: number; az: number; bx: number; bz: number; y: number }
 export interface TowerSpot extends Spot { deck: number }
 
@@ -21,6 +22,10 @@ export interface BeachSpots {
   /** the collector's table, the easels for whoever wants to paint, the diary of the castaway */
   tables: Spot[]; easels: Spot[]; logbook: Spot;
   craft: CraftSpot[];
+  /** woodpiles with a chopping block, carved posts, washing lines, and what the castaway left */
+  blocks: Spot[]; totems: Spot[]; lines: Spot[]; post: Spot; beacon: Spot;
+  /** open crates of oranges */
+  fruit: Spot[];
 }
 
 interface Queued { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -40,7 +45,7 @@ export class Beaches {
   private labels: { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; tilt?: number; sub?: string } }[] = [];
 
   constructor(private world: World) {
-    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 }, tables: [], easels: [], logbook: { x: 0, y: 0, z: 0, yaw: 0 }, craft: [] };
+    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 }, tables: [], easels: [], logbook: { x: 0, y: 0, z: 0, yaw: 0 }, craft: [], blocks: [], totems: [], lines: [], fruit: [], post: { x: 0, y: 0, z: 0, yaw: 0 }, beacon: { x: 0, y: 0, z: 0, yaw: 0 } };
     this.crescentBay();
     this.surfBeach();
     this.quietShores();
@@ -269,16 +274,15 @@ export class Beaches {
     this.craft('canoe', 88.8, 230.6, -0.2, 0xb8452f);
     // somewhere to build a castle, one that is finished, and crosses that mark where to dig
     this.castle(-31.5, 213.4);
-    this.put('sandcastle', 26.2, 212.6, -0.2, { scale: 0.75, pitch: this.lean(26.2, 212.6, -0.2), far: 150 }, 1.2);
-    this.sandKit(27.5, 211.6, 0.6);
+    this.castle(26.2, 212.6, 4);
+    this.sandKit(28.2, 211.2, 0.6);
     for (const [x, z] of [[-88, 208.6], [-70.5, 213.6], [42.8, 208.4], [50.2, 215.4], [93, 207.5]]) this.dig(x, z);
     // a family has spread itself out: a picnic in the shade, two towels, a castle that is not quite finished
     this.blanket(-71.5, 205.4, 0.25, CORAL);
     this.parasol(-73, 203.6, SUN);
     this.towels(-77.4, 206.2, 0.14, SKY, CORAL);
-    this.put('sandcastle', -74.6, 211.4, 0.3, { scale: 0.6, pitch: this.lean(-74.6, 211.4, 0.3), far: 130 }, 1);
-    this.sandKit(-73.3, 210.8, -0.5);
-    this.put('beachBall', -76.6, 210, 0, { far: 120 }, 0);
+    this.castle(-74.6, 211.4, 2);
+    this.sandKit(-72.6, 210.6, -0.5);
     // friends by the start, and somebody who watches the slackline
     this.towels(7.6, 210.2, -0.1, PINK, SUN);
     this.towels(65.6, 215, -0.2, LEAF);
@@ -290,11 +294,24 @@ export class Beaches {
     // the collector's table looks out to sea, and so does the easel beside it
     this.shellTable(-49.2, 212.4, Math.PI + 0.12);
     this.easel(-39.4, 212.6, Math.PI - 0.12);
+    // things of the market and the camp (Sites.ts, Landmarks.ts) that can be used as well: posts to slap, wood to chop, kegs and crates to sit on
+    this.spots.totems.push(this.spot(1.2, 189.6, 0.2), this.spot(23.8, 189.8, -0.25));
+    const { x: px, z: pz } = this.world.meta.landmarks.pier;
+    this.spots.blocks.push(this.spot(-52.1, 174.4, Math.PI + 0.45), this.spot(px - 13, pz - 20, 0.2), this.spot(-89.9, 123.3, 0.5));
+    for (const [x, z, yaw] of [[-1.4, 200.2, 0.2], [27.6, 200.6, 1.3]]) for (const k of [0, 1]) {      // the two stumps at each keg
+      const a = k * Math.PI + 0.4, [sx, sz] = this.at(x, z, yaw, Math.cos(a) * 0.85, Math.sin(a) * 0.85);
+      this.spots.rests.push({ x: sx, y: this.world.terrainAt(x, z) + 0.472, z: sz, yaw: Math.atan2(x - sx, z - sz), pose: 'chair', text: '坐到木墩上', r: 0.95 });
+    }
+    for (const [x, z, yaw, k] of [[22.4, 191.6, 0.5, 1], [-49.2, 176.8, 0.8, 1], [-337.2, 233.4, 1, 1], [248.9, 287.2, 0.3, 1], [-306.6, -365.2, 0.5, 0.8]]) {
+      const [fx, fz] = this.at(x, z, yaw, 0.95 * k, -0.3 * k);
+      this.spots.fruit.push({ x: fx, y: this.world.terrainAt(x, z) + 0.36 * k, z: fz, yaw });
+    }
     this.torch(-26.6, 203.4); this.torch(-13.4, 203.4);
     // hammocks under the palms, the washing line
     this.hammock(-78, 190, 0.3, SKY);
     this.hammock(44, 188.5, -0.2, CORAL);
     this.put('clothesline', -66, 182.5, 1.2, { solid: 'mesh', far: 220 }, 2.8);
+    this.spots.lines.push(this.spot(-66, 182.5, 1.2));
     // the flamingo and the doughnut that bob in the shallows can be ridden
     this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 237, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 6, y: 0, z: 237, yaw: -0.8, tint: 0xffffff });
   }
@@ -306,9 +323,11 @@ export class Beaches {
     return y;
   }
 
-  private castle(x: number, z: number): void {
+  private spot(x: number, z: number, yaw: number): Spot { return { x, y: this.world.terrainAt(x, z), z, yaw }; }
+
+  private castle(x: number, z: number, stage = 0): void {
     this.world.keepClear(x, z, 2);
-    this.spots.castles.push({ x, y: this.world.terrainAt(x, z), z, yaw: 0.15, pitch: this.lean(x, z, 0.15, 1) });
+    this.spots.castles.push({ x, y: this.world.terrainAt(x, z), z, yaw: 0.15, pitch: this.lean(x, z, 0.15, 1), stage });
   }
 
   // ------------------------------------------------------------------ the surf beach: the sea is to the east
@@ -316,9 +335,8 @@ export class Beaches {
     const E = Math.PI / 2, lm = this.world.meta.landmarks.surf, w = this.world;
     // 冲浪小屋 and 浪花吧 (src/villa/publicSites.ts, world x 504..522, z 36..64) stand south of the boardwalk that runs along
     // z 69.5..72 from the end of the trail to the rack at the water; the sand before them stays open
-    this.put('boardRack', 526.5, 75.6, 1.3, { solid: 'mesh', far: 260 }, 2.2);
-    this.put('surfboards', 531.4, 75.2, E, { solid: 'post', far: 260 }, 1.4);
     this.put('tikiTotemA', 511.4, 73.7, 1.5, { solid: 'post', far: 280 }, 1);
+    this.spots.totems.push(this.spot(511.4, 73.7, 1.5));
     this.shower(516.4, 74.2, E);
     this.tiki(513.2, 68.4, 1.4); this.tiki(520.2, 74.4, 0.3);
     // a sitting circle under strings of lamps, looking out to sea
@@ -339,9 +357,9 @@ export class Beaches {
     this.kiteRack(531, 122.5, E);
     this.slackline(519, 13, 519, 22.5);
     this.castle(541.5, 41.5);
-    this.put('sandcastle', 542, 103.5, E, { scale: 0.7, pitch: this.lean(542, 103.5, E), far: 140 }, 1);
+    this.castle(541.6, 103.2, 4);
     for (const [x, z] of [[537, 97.5], [530.5, 21], [539, 113.5], [524.5, 85.8]]) this.dig(x, z);
-    this.sandKit(542.4, 104.8, E + 0.4); this.sandKit(540.2, 42.6, E);
+    this.sandKit(542.6, 105.4, E + 0.4); this.sandKit(540.2, 42.6, E);
     // two who have come out of the water between their waves, and one with a book
     this.towels(537.4, 50.4, E, SKY, CORAL);
     this.towels(537.6, 111, E, SUN);
@@ -380,9 +398,11 @@ export class Beaches {
     this.put('castawayTent', -303.4, -363.6, N + 0.25, { solid: 'low', far: 260 }, 2.6);
     { const [x, z] = this.at(-303.4, -363.6, N + 0.25, 0, -0.3); this.rest(x, z, 0.33 + this.world.terrainAt(-303.4, -363.6) - this.world.terrainAt(x, z), N + 0.25 - Math.PI / 2, 'lie', '躺到海员的床上', 1.5); }
     this.put('castawayPost', -300.6, -365.2, N, { solid: 'post', far: 140 }, 0.6);
+    this.spots.post = this.spot(-300.6, -365.2, N);
     this.put('castawayTable', -297.6, -366.6, N + 0.1, { y: this.world.terrainAt(-297.6, -366.6) - 0.05, solid: 'low', far: 200 }, 1.4);
     this.log(-297.4, -364.9, N + 0.05);
     this.put('signalFire', -288.6, -365.4, 0.4, { solid: 'low', far: 320 }, 1.8);
+    this.spots.beacon = this.spot(-288.6, -365.4, 0.4);
     this.put('crateStack', -306.6, -365.2, 0.5, { solid: 'low', far: 200, scale: 0.8 }, 1.1);
     this.spots.logbook = { x: -297.9, y: this.world.terrainAt(-297.6, -366.6) + 0.475, z: -366.55, yaw: 0.1 };
   }

@@ -93,6 +93,8 @@ export class Play {
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   readonly store: Store;
+  /** A book is open and has the keys: the game is paused. */
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
@@ -132,7 +134,7 @@ export class Play {
     this.pool = new PoolPlay(ctx);
     this.caps = new BounceCaps(ctx, host.mushrooms);
     this.fireflies.flames = (add) => this.lake.lotus.shine(add);
-    this.beach = new Beach(ctx, beaches, strand);
+    this.beach = new Beach(ctx, beaches, strand, host);
     this.lighthouse = spots.lighthouse ? new Lighthouse(ctx, spots.lighthouse) : null;
     this.chimes = new Chimes(ctx, spots.chimes);
     this.racks = new FishRack(ctx, spots.racks);

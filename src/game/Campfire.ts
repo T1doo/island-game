@@ -35,12 +35,14 @@ export class Campfire {
   readonly seats: { x: number; y: number; z: number }[] = [];
   private igniteAt = -1;
 
-  constructor(readonly at: { x: number; y: number; z: number }, yaw: number) {
+  /** `lamp`: false for a fire that casts no light of its own (every real light costs something in every shader). */
+  constructor(readonly at: { x: number; y: number; z: number }, yaw: number, lamp = true) {
     this.group.position.set(at.x, at.y, at.z);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const [x, z] of LOG_SEATS) this.seats.push({ x: at.x + x * c + z * s, y: at.y + LOG_TOP, z: at.z - x * s + z * c });
     this.light.position.set(0, 0.85, 0);
-    this.group.add(this.light, this.flames(), this.embers(), this.smoke(), this.bed());
+    if (lamp) this.group.add(this.light);
+    this.group.add(this.flames(), this.embers(), this.smoke(), this.bed());
     this.group.traverse((o) => { o.frustumCulled = false; });
     this.group.children.forEach((o) => { if (o !== this.light) o.visible = false; });
   }

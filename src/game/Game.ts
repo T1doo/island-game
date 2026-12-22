@@ -210,6 +210,7 @@ export class Game {
   /** the player's own houses */
   readonly build: Build;
   readonly ball: BeachBall;
+  private balls: BeachBall[];
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
   readonly inventory: Inventory;
@@ -437,10 +438,13 @@ export class Game {
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
     this.ball = new BeachBall(this.world, 57.5, 207.2);
-    this.scene.add(this.ball.mesh);
-    this.ball.store = { get: (k) => this.play.store.get(k), set: (k, v) => this.play.store.set(k, v) };
-    this.ball.onSay = (text) => this.hud.notify(text);
-    this.interact.providers.push((pl) => this.ball.offer(pl));
+    this.balls = [this.ball, new BeachBall(this.world, -76.4, 209.8)];          // the second one belongs to the family on the picnic blanket
+    for (const ball of this.balls) {
+      this.scene.add(ball.mesh);
+      ball.store = { get: (k) => this.play.store.get(k), set: (k, v) => this.play.store.set(k, v) };
+      ball.onSay = (text) => this.hud.notify(text);
+      this.interact.providers.push((pl) => ball.offer(pl));
+    }
     { const lm = this.world.meta.landmarks;
       this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
@@ -577,7 +581,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open && !this.trade.ui.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.trade.ui.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -706,7 +710,7 @@ export class Game {
       openFacts(!params.has('fresh'));
       this.sea.lookOut({
         hour: () => this.sky.time, camera: this.camera, known: () => holds('whale'), seen: () => learn('whale'),
-        watching: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.lookout?.open && !this.tv.covers && !this.cave.under.active,
+        watching: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.reading && !this.tv.covers && !this.cave.under.active,
         lookout: () => {
           const p = this.player.pos, ship = this.sail.ship, lh = this.sites.lighthouse, self = this.first.on || Math.hypot(this.camera.position.x - p.x, this.camera.position.z - p.z) < 1.2 ? [] : [{ x: p.x, z: p.z, r: 0.5 }];
           if (ship.playerAboard) return { posts: self, near: 120, far: 230, size: 1.5, vx: Math.sin(ship.yaw) * ship.speed, vz: Math.cos(ship.yaw) * ship.speed };
@@ -795,7 +799,7 @@ export class Game {
       this.dining.onSay = notice;
       this.dining.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
-      this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
+      for (const ball of this.balls) ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
     }
 
     // things to drive: cars, helicopters, speedboats
@@ -1234,10 +1238,10 @@ export class Game {
     this.journal.update(dt);
     const inMenu = this.menu.isOpen;
     if (this.trade.ui.isOpen && (input.take('Tab') || input.take('KeyM'))) this.trade.ui.close();
-    if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.lookout?.open && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen && !this.play.reading) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen || !!this.play.lookout?.open || this.trade.ui.isOpen;
+    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen || this.play.reading || this.trade.ui.isOpen;
     if (this.photo.isOpen && this.menu.isOpen) this.photo.close();
     if (this.photo.isOpen) { if (!covered) this.photo.control(input); } else if (!covered && input.hit('KeyO')) { if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); }
     // while a picture is composed the island goes on, but the keys are the camera's
@@ -1304,7 +1308,7 @@ export class Game {
     this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
     this.dining.update(dt, paused ? null : input);
-    this.ball.update(dt, this.time, this.player);
+    for (const ball of this.balls) ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     this.north.update(this.player);

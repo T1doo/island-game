@@ -626,7 +626,7 @@ def canoe(emit, loose=False):
             box(blocks, v3(x, 0.05, s * 0.27), (0.07, 0.1, 0.05), DARK, M=rot_x(-s * 0.5))
     out(emit, 'canoe', paint=paint, solid=solid, tri_planks=planks)
     if loose:
-        out(emit, 'canoePaddle', tri_planks=oar)
+        out(emit, 'canoePaddle', tri_wood_whole=oar)
         out(emit, 'canoeChocks', tri_planks=blocks)
 
 
@@ -865,8 +865,8 @@ def tiki_parasol(emit):
     out(emit, 'tikiParasol', tri_planks=planks, tri_thatch=thatch, solid=solid)
 
 
-def clothesline(emit):
-    """Washing line between two forked poles: towels, a wetsuit, shorts, swimwear, each held by pegs."""
+def clothesline(emit, loose=False):
+    """Washing line between two forked poles: towels, a wetsuit, shorts, swimwear, each held by pegs. `loose`: the first towel is a model of its own (lineTowel)."""
     planks, solid, canvas = MB(), MB(), MB()
     for sx in (-1, 1):
         tube(planks, [v3(sx * 2.38, -0.5, 0), v3(sx * 2.34, 0.9, 0.02), v3(sx * 2.3, 1.95, 0)], [0.062, 0.055, 0.045], 9, [DARK, WARM, WARM], [(0, 0)] * 3)
@@ -886,7 +886,13 @@ def clothesline(emit):
         W = lambda u, v: v3(x + (2 * u - 1) * outline(v), Y(x + (2 * u - 1) * outline(v)) * (1 - v) + (Y(x) - h) * v + (0 if v else 0.004), 0.05 * math.sin(u * 7 + ph) * v + 0.014)
         sheet(canvas, W, nu, nv, col, wind=lambda u, v: (0.5 * v * v, ph), flat=True)
     st = lambda a, b, n: (lambda u, v: a if int(v * n) % 2 == 0 else b)
-    shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nv=18)
+    if loose:
+        rest, canvas = canvas, MB()
+        shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nu=11, nv=36)
+        out(emit, 'lineTowel', canvas=canvas)
+        canvas = rest
+    else:
+        shape(-1.72, lambda v: 0.36, 1.05, st(CORAL, CREAM, 9), 0.2, nv=18)
     for x in (-2.03, -1.42): peg(x)
     shape(-0.86, lambda v: 0.32, 0.95, lambda u, v: SKY if 0.12 < v < 0.88 else CREAM, 0.7)
     for x in (-1.13, -0.6): peg(x)

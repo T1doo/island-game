@@ -649,6 +649,71 @@ def besom(emit):
 
 
 # ------------------------------------------------------------------ the castaway's camp by the wreck
+def firewood(emit):
+    """`axe`: held at the middle of its grip, the handle along +Y with the head 0.5 up and the edge towards +Z. `logRound`: a piece of trunk standing on
+    end, 0.3 high. `logHalf`: one half of it, bark towards +X, the split face in the plane x = 0."""
+    w, solid = MB(), MB()
+    pts = [v3(0, y, z) for y, z in ((-0.23, -0.012), (-0.19, 0.004), (-0.05, 0.006), (0.15, -0.004), (0.36, 0.002), (0.545, 0.0))]
+    tube(w, pts, [0.021, 0.0165, 0.0145, 0.0145, 0.016, 0.0165], 14, [WARM] * 6, [(0, 0)] * 6, squash=[(0.78, 1.3)] * 6)
+    prof = [(-0.055, 0.03, 0.02), (-0.045, 0.036, 0.023), (0.02, 0.034, 0.023), (0.05, 0.036, 0.0185), (0.09, 0.05, 0.012), (0.12, 0.064, 0.0065), (0.137, 0.072, 0.0008)]
+    n, rows = 9, []
+    for z, h, t in prof:                                        # the head: a ring of points round the section, thinning to the edge
+        c = hexc('#4a5158') if z < 0.1 else hexc('#c9d0d4')
+        ring = [(t, -h + 2 * h * i / (n - 1), 1) for i in range(n)] + [(-t, h - 2 * h * i / (n - 1), -1) for i in range(n)]
+        rows.append([solid.add(v3(x, 0.5 + y - 0.012 * (z > 0.1) * 0, z - 0.012 * (y / h) ** 2 * (z > 0.08)), norm(v3(s, 0, 0.12)), c) for x, y, s in ring])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(2 * n):
+            solid.quad(a[i], a[(i + 1) % (2 * n)], b[(i + 1) % (2 * n)], b[i])
+    box(solid, v3(0, 0.5, -0.056), (0.0195, 0.03, 0.004), hexc('#3d444a'), ch=0.003)
+    box(solid, v3(0, 0.547, 0), (0.004, 0.003, 0.016), hexc('#7d858b'), ch=0)
+    out(emit, 'axe', tri_wood_whole=w, solid=solid)
+
+    BARK, SAP, HEART = hexc('#75583f'), hexc('#d9b98a'), hexc('#b98d5c')
+    rad = lambda a: 0.098 * (1 + 0.05 * math.sin(3 * a + 1) + 0.03 * math.sin(7 * a))
+
+    def bark(mb, a0, a1, n):
+        sheet(mb, lambda u, v: (lambda a: v3(math.cos(a) * rad(a), 0.3 * v, math.sin(a) * rad(a)))(a0 + (a1 - a0) * u), n, 7,
+              lambda u, v: shade(BARK, 0.72 + 0.5 * fnoise(v3(math.cos(a0 + (a1 - a0) * u) * 5, v * 1.6, math.sin(a0 + (a1 - a0) * u) * 5) * 2.4, 1.0, 3)))
+
+    def ends(mb, a0, a1, n):
+        for y, up in ((0.0, -1), (0.3, 1)):
+            c = mb.add(v3(0, y, 0), v3(0, up, 0), HEART)
+            prev = None
+            for k in range(8):
+                f = (k + 1) / 8
+                col = BARK if k == 7 else shade(mix(HEART, SAP, min(1, f * 1.3)), 0.86 if k % 2 else 1.05)
+                row = [mb.add(v3(math.cos(a) * rad(a) * f, y, math.sin(a) * rad(a) * f), v3(0, up, 0), col) for a in np.linspace(a0, a1, n + 1)]
+                for i in range(n):
+                    if prev:
+                        q = (prev[i], row[i], row[i + 1], prev[i + 1])
+                        mb.quad(*(q if up < 0 else q[::-1]))
+                    else:
+                        t = (c, row[i], row[i + 1])
+                        mb.tri(*(t if up < 0 else t[::-1]))
+                prev = row
+    s = MB(); bark(s, 0, math.tau, 40); ends(s, 0, math.tau, 40)
+    out(emit, 'logRound', solid=s)
+    s = MB(); bark(s, -math.pi / 2, math.pi / 2, 22); ends(s, -math.pi / 2, math.pi / 2, 22)
+    split = lambda u, v: v3(0.004 * math.sin(v * 9 + 3 * math.sin(u * 5)) * math.sin(math.pi * u), 0.3 * v, (2 * u - 1) * rad(math.pi / 2))
+    sheet(s, split, 14, 20, lambda u, v: shade(mix(HEART, SAP, min(1, abs(2 * u - 1) * 1.5)), 0.9 + 0.22 * fnoise(v3(u * 26, v * 1.5, 2), 1.0, 2)), flip=True)
+    out(emit, 'logHalf', solid=s)
+
+    # an orange, and what is left of it after a bite: rind below, the segments looking up (+Y)
+    PEEL, PITH, FLESH = hexc('#f0851f'), hexc('#f6e3bd'), hexc('#f7a02c')
+    r = 0.043
+    pore = lambda p: 1 + 0.012 * fnoise(p * 9, 1.0, 2) - 0.05 * math.exp(-((p[0] ** 2 + p[2] ** 2) / 0.012)) * (p[1] > 0)
+    s = MB(); soft(s, v3(0, 0, 0), (r, r * 0.95, r), PEEL, e=(1, 1), seg=(28, 18), bulge=pore)
+    cylinder(s, v3(0, r * 0.88, 0), v3(0.001, r * 0.99, 0), 0.0035, 0.003, 7, hexc('#5a7a35'))
+    out(emit, 'orange', solid=s)
+    s = MB()
+    lathe(s, [(0.0, -r * 0.95), (r * 0.4, -r * 0.88), (r * 0.72, -r * 0.67), (r * 0.93, -r * 0.35), (r, 0.0), (r * 0.99, 0.004), (r * 0.9, 0.003)], 30, PEEL, cols=[PEEL] * 5 + [PITH] * 2)
+    disc(s, v3(0, 0.0025, 0), r * 0.91, PITH, 30, n=UP)
+    for k in range(9):
+        a0, a1 = math.tau * k / 9 + 0.05, math.tau * (k + 1) / 9 - 0.05
+        sheet(s, lambda u, v, a0=a0, a1=a1: (lambda a, q: v3(math.cos(a) * q, 0.0035 + 0.004 * math.sin(math.pi * u) * math.sin(math.pi * min(1, v * 1.1)), math.sin(a) * q))(a0 + (a1 - a0) * (0.5 + (u - 0.5) * (0.35 + 0.65 * v)), r * (0.1 + 0.76 * v)), 6, 5, lambda u, v: shade(FLESH, 0.86 + 0.2 * v), flip=True)
+    out(emit, 'orangeHalf', solid=s)
+
+
 def castaway(emit):
     """`castawayTent`: a lean-to of ship's timber under a patched sail, with a bed of palm leaves (0.34 high, along X) and a sea chest beside it.
     `castawayPost`: the days, cut into a post. `signalFire`: driftwood stacked for a beacon. `castawayTable`: a hatch cover on two kegs."""
@@ -869,4 +934,5 @@ def build_gear(emit):
     reading(emit)
     besom(emit)
     castaway(emit)
+    firewood(emit)
     gull(emit)
