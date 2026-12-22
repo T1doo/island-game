@@ -120,7 +120,8 @@ export class Kind {
   private findMouth(geo: THREE.BufferGeometry, skel: Skeleton): void {
     const p = geo.getAttribute('position'), j = geo.getAttribute('skinIndex'), w = geo.getAttribute('skinWeight'), head = skel.at('head');
     this.mouth.set(0, 0, -1e9);
-    for (let i = 0; i < p.count; i++) if (j.getX(i) === head && w.getX(i) > 0.9 && Math.abs(p.getX(i)) < 0.05 && p.getZ(i) > this.mouth.z) this.mouth.set(0, p.getY(i), p.getZ(i));
+    // (where the jaw has joints of its own, as on the dog, no point of the lips belongs to the head alone)
+    for (let sure = 0.9; sure > 0.4 && this.mouth.z < -1e8; sure -= 0.2) for (let i = 0; i < p.count; i++) if (j.getX(i) === head && w.getX(i) > sure && Math.abs(p.getX(i)) < 0.05 && p.getZ(i) > this.mouth.z) this.mouth.set(0, p.getY(i), p.getZ(i));
   }
 
   begin(): void { this.nNear = this.nFar = 0; }

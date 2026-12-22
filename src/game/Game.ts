@@ -792,6 +792,7 @@ export class Game {
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
+    this.player.touch.bow(dt);
     this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
@@ -808,6 +809,7 @@ export class Game {
     this.npcs.quiet = paused;
     this.npcs.update(dt);
     this.talk.update(dt);
+    this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;

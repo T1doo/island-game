@@ -30,6 +30,8 @@ const clamp = THREE.MathUtils.clamp, wrap = (a: number) => Math.atan2(Math.sin(a
 export class Parrots {
   private roosts: Roost[] = []; private birds: Bird[] = [];
   /** the player's own, there from the start */
+  /** The player holds out a hand to a bird. */
+  onHand: (bird: THREE.Vector3, seconds: number, banana: boolean) => void = () => {};
   private pet: Bird;
   /** a wild one that has been talked into riding along */
   private guest: Bird | null = null;
@@ -263,13 +265,13 @@ export class Parrots {
     }
     if (!best) return null;
     const b = best, { bag, notify } = this.host, t = this.time;
-    const face = (s: number) => { pl.yaw = Math.atan2(b.pos.x - pl.pos.x, b.pos.z - pl.pos.z); pl.gesture(b.pos.y - pl.pos.y > 0.7 ? 'interact' : 'kneel', s); };
+    const face = (s: number, banana = false) => this.onHand(b.pos, s, banana);
     if (b.trust > 0 && !this.guest) {
       return { text: '请鹦鹉站到肩上', act: () => { face(0.9); this.guest = b; b.scale = 0.86; if (b.perch) { b.perch.taken = null; b.perch = null; } b.state = 'come'; b.v = 0.6; b.vy = 1.5; this.call(b); notify('鹦鹉跳上了你的肩膀 · 挥挥手（V）它就飞走'); } };
     }
     if (bag.banana > 0 && t - b.fed > 10) return { text: '喂鹦鹉香蕉', act: () => {
       if (bag.banana <= 0) return;
-      bag.banana--; b.fed = t; b.trust = Math.min(1, b.trust + 0.5); b.plan = 'eat'; b.until = t + 4; face(1.6);
+      bag.banana--; b.fed = t; b.trust = Math.min(1, b.trust + 0.5); b.plan = 'eat'; b.until = t + 4; face(2.2, true);
       this.hearts.burst(b.pos.x, b.pos.y + 0.42, b.pos.z, 4, 0.12); this.host.sound('munch', b.pos.x, b.pos.y, b.pos.z, 0.4); notify('鹦鹉吃得很开心，愿意跟你走了');
     } };
     return null;

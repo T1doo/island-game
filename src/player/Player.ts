@@ -1,3 +1,4 @@
+import { Touch } from './Touch';
 import * as THREE from 'three';
 import type { Input } from '../core/Input';
 import type { World } from '../world/World';
@@ -202,6 +203,9 @@ export class Player {
   poseSpeed = 0;
   /** The pose being held, or null. */
   get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
+
+  /** The hands on real things. */
+  readonly touch = new Touch(this);
 
   /** Play a short animation on top of the current state (picking fruit while holding on to a tree). */
   gesture(anim: Anim, seconds: number): void { this.gestureAnim = anim; this.gestureTime = seconds; }
