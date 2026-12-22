@@ -92,7 +92,7 @@ def main():
         table[name] = e
     for name, e in table.items():          # average colour of the texture, for far-away stand-ins
         if 'tex' in e:
-            e['avg'] = avgs.get(e['tex']) or old.get(name, {}).get('avg') or [0.7, 0.7, 0.7]
+            e['avg'] = avgs.get(e['tex']) or old.get(e['tex'], {}).get('avg') or old.get(name, {}).get('avg') or [0.7, 0.7, 0.7]
     with open(os.path.join(OUT, 'materials.json'), 'w') as f:
         json.dump(table, f, separators=(',', ':'))
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))

@@ -97,7 +97,7 @@ export class Spots {
       named.set('trail:fork', { x: -27.6, z: -12.2, yaw: 0.4 });
     }
     // doors: they go in and are gone until morning
-    named.set('home:hut', { x: m.camp.x - 9, z: m.camp.z - 9.2, y: w.terrainAt(m.camp.x - 9, m.camp.z - 9.2) + 0.7, yaw: Math.PI });
+    named.set('home:hut', { x: -69.65, z: 151.2, y: 4.05, yaw: 0 });                         // the lodge's back door
     // the tents: over the veranda and in at the door
     for (const t of TENTS) {
       const s = Math.sin(t.yaw), c = Math.cos(t.yaw);
@@ -105,7 +105,7 @@ export class Spots {
     }
     { const h = FISH_HOUSE; named.set('home:shed', { x: h.x, z: h.z + h.wall + 0.5, y: w.groundAt(h.x, h.z + h.wall + 0.5, w.terrainAt(h.x, h.z) + 0.9), yaw: Math.PI, from: [h.x, h.z + h.steps] }); }
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
-    { const x = m.surf.x - 38.5, z = m.surf.z + 11, yaw = Math.PI / 2 - 0.1; named.set('home:surf', { x: x + Math.sin(yaw) * 4.2, z: z + Math.cos(yaw) * 4.2, yaw: yaw + Math.PI }); }
+    named.set('home:surf', { x: 503.2, z: 47.3, yaw: Math.PI / 2 });                      // the surf house's back door
     {
       // up the steps to the windmill's door
       const mill = L.mills.find((k) => k.kind === 'wind');

@@ -42,18 +42,20 @@ async function boot() {
     await game.player.character.ready;
     await game.npcs.ready;
     await game.vehicles.ready;
+    const merchant = game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play
       splash.progress(0.93, '正在布置别墅…');
-      await game.villas.warm(game.player.pos);        // the nearest villa is drawn in the warm-up pass too
+      // what the opening flight sees is all there before it begins: the houses round the bay and the merchant's boat
+      await Promise.all([game.villas.warm(game.player.pos), Promise.race([merchant, new Promise((r) => setTimeout(r, 25000))])]);
       splash.progress(0.95, '正在预热画面…');
       await new Promise((r) => setTimeout(r, 40));
       // one ordinary frame first, not drawn yet: fog, lights and attachments settle into their playing state
       game.villas.hold = true; game.renderEnabled = false;
       game.step(0.016);
       game.renderEnabled = true;
-      await game.prewarm((f) => splash.progress(0.95 + 0.05 * f, '正在预热画面…'));
-      game.villas.hold = false;
+      await game.prewarm((f) => splash.progress(0.95 + 0.04 * f, '正在预热画面…'));
+      await game.rehearse((f) => splash.progress(0.99 + 0.01 * f, '正在预热画面…'));
     }
     game.step(0.016);             // the real first frame
     (window as unknown as { __game: Game }).__game = game;      // for the console and the test scripts, once it is ready
@@ -61,9 +63,9 @@ async function boot() {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen
       splash.leave();
+      game.villas.hold = false;         // the houses farther off may come now, or after the flight (arrive)
       if (!params.has('auto') || params.has('fly')) game.arrive();
       if (!params.has('manual')) game.start();
-      void game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
       watchForLateUpdate();
       if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
         saveLook(game.player.character.look);
