@@ -63,7 +63,10 @@ export class Facade {
     for (let up = 0.15; up < 1.3; up += 0.15) { if (!this.fits(x, z, nx, nz, y + up)) return false; if (this.holds(x, z, nx, nz, y + up)) return true;
       // or the wall stands further in up there, and one can move in to it over the ledge
       const d = this.front(x, z, nx, nz, y + up + 0.15, y + up + 1.7, 0.12);
-      if (d < 1 && this.fits(x - nx * (d - STAND), z - nz * (d - STAND), nx, nz, y + up) && this.holds(x - nx * (d - STAND), z - nz * (d - STAND), nx, nz, y + up)) return true;
+      if (d >= 1 || !this.holds(x - nx * (d - STAND), z - nz * (d - STAND), nx, nz, y + up)) continue;
+      let free = true;
+      for (let s = d - STAND; s > 0 && free; s -= 0.12) free = this.fits(x - nx * s, z - nz * s, nx, nz, y + up) && this.fits(x - nx * s, z - nz * s, nx, nz, y + up + 0.15);
+      if (free) return true;
     }
     return false;
   }
@@ -326,7 +329,7 @@ export class Facade {
       const mx = nx + (ax - nx) * b, mz = nz + (az - nz) * b, l = Math.hypot(mx, mz) || 1;
       if (this.fits(p.x, p.z, mx / l, mz / l, p.y)) { nx = this.nx = mx / l; nz = this.nz = mz / l; }
       const gap = this.front(p.x, p.z, nx, nz, p.y + 0.15, p.y + H + 0.05, 0.2, OUT + 1) - STAND, ahead = k.up > 0.2 ? 0.15 : k.up < -0.2 ? -0.15 : 0;
-      if (gap < -0.005) { const o = Math.min(-gap, SHIFT * dt); if (this.fits(p.x + nx * o, p.z + nz * o, nx, nz, p.y)) { p.x += nx * o; p.z += nz * o; } }
+      if (gap < -0.005) { const o = Math.min(-gap, SHIFT * dt); if (this.fits(p.x + nx * o, p.z + nz * o, nx, nz, p.y) && this.holds(p.x + nx * o, p.z + nz * o, nx, nz, p.y)) { p.x += nx * o; p.z += nz * o; } }
       else if (gap > 0.01 && gap < OUT + 0.5) {
         const o = Math.min(gap, SHIFT * dt);
         if (this.fits(p.x - nx * o, p.z - nz * o, nx, nz, p.y) && this.fits(p.x - nx * o, p.z - nz * o, nx, nz, p.y + ahead)) { p.x -= nx * o; p.z -= nz * o; }
