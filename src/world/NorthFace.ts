@@ -39,7 +39,7 @@ export interface NorthSpots {
 /** The sea is to the north: outwards from the rock is -z everywhere on this coast. */
 const OUT = V(0, 0, -1), ACROSS = V(1, 0, 0), UP = V(0, 1, 0);
 const LIFT = 2.5, LIFTS = 8, BAY = 2.4, SX = 4.6, SW = BAY * 3;      // the scaffold: storey height, storeys, bay, west edge, width
-const HALF = 0.72;
+const HALF = 0.72, REACH = 4;           // half the width of a road, and the longest board from its middle to the rock
 const FLAGS: RGB[] = [[0.78, 0.13, 0.09], [0.95, 0.6, 0.1], [0.92, 0.9, 0.82], [0.08, 0.46, 0.52], [0.16, 0.32, 0.66]];
 const LAMP: [number, number, number] = [1, 0.62, 0.3];
 
@@ -112,6 +112,12 @@ export class NorthFace {
     for (let d = -r; d <= r + 1e-3; d += 0.3) z = Math.min(z, this.face(x + d, y));
     return z;
   }
+  /** How far it is from a point on a road to the rock, going level along (dx, dz). */
+  private toRock(x: number, y: number, z: number, dx: number, dz: number): number {
+    let d = 0;
+    for (let i = 0; i < 3; i++) d = Math.min(REACH, Math.max(0, (this.face(x + dx * d, y) - z) / dz));
+    return d;
+  }
   /** The first spot above the wall where one can stand. */
   private rimAt(x: number): THREE.Vector3 {
     let z = this.face(x, 45);
@@ -141,12 +147,13 @@ export class NorthFace {
     for (let k = 0; k <= LIFTS; k++) {
       const s = S[k];
       if (k) {
-        w.platforms.push({ minX: x0 - 0.15, maxX: x1 + 0.15, minZ: s.z0, maxZ: s.z1 + 0.6, y: s.y });
+        let back = s.z1;                                             // the floor runs on until it meets the rock, wherever that is
+        for (let x = x0 - 0.2; x <= x1 + 0.2; x += 0.2) back = Math.max(back, this.face(x, s.y) + 0.3);
+        w.platforms.push({ minX: x0 - 0.15, maxX: x1 + 0.15, minZ: s.z0, maxZ: back, y: s.y });
         const below = S[k - 1];
         this.rail(x0 - 0.1, s.z0 + 0.06, s.y, x1 + 0.1, s.z0 + 0.06, s.y, 0, 1);
-        this.rail(x1 + 0.1, s.z0, s.y, x1 + 0.1, s.z1, s.y, -1, 0);
-        if (k < LIFTS) this.rail(x0 - 0.1, s.z0, s.y, x0 - 0.1, s.z1, s.y, 1, 0);
-        this.rail(x0, s.z1 - 0.05, s.y, x1, s.z1 - 0.05, s.y, 0, -1);
+        this.rail(x1 + 0.1, s.z0, s.y, x1 + 0.1, back, s.y, -1, 0);
+        if (k < LIFTS) this.rail(x0 - 0.1, s.z0, s.y, x0 - 0.1, back, s.y, 1, 0);
       }
       if (k < LIFTS) {
         const up = S[k + 1], fz = up.z0 - 0.5, fy = k ? s.y : w.terrainAt(s.ladder, fz);
@@ -177,15 +184,30 @@ export class NorthFace {
     for (let pass = 0; pass < 14; pass++) z = z.map((v, i) => Math.min(need[i], (z[Math.max(0, i - 1)] + 2 * v + z[Math.min(n, i + 1)]) / 4));
     const pts = z.map((v, i) => V(xa + (xb - xa) * i / n, ya + (yb - ya) * i / n, v));
     this.walks.push({ pts, half: HALF });
+    // at a bend, and at a slanting end, the way to the rock fans out: one more piece of floor across every joint
+    pts.forEach((p, i) => {
+      const o = this.seaward(pts, i), d = this.toRock(p.x, p.y, p.z, -o.x, -o.z) + 0.25;
+      w.addDeck(p.x, p.z, p.y, p.x - o.x * d, p.z - o.z * d, p.y, 0.8, undefined, undefined, 0, 0);
+    });
     for (let i = 0; i < n; i++) {
       const p = pts[i], q = pts[i + 1], l = Math.hypot(q.x - p.x, q.z - p.z), dx = (q.x - p.x) / l, dz = (q.z - p.z) / l;
-      w.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, HALF + 0.08, undefined, undefined, 0.45, 0.45);
       const s = dx > 0 ? 1 : -1, ox = dz * s, oz = -dx * s;       // towards the sea
+      // the boards run on to the rock, so that one can walk right up to it and take hold
+      let more = 0;
+      for (let k = 0; k <= 6; k++) more = Math.max(more, this.toRock(p.x + (q.x - p.x) * k / 6, p.y + (q.y - p.y) * k / 6, p.z + (q.z - p.z) * k / 6, -ox, -oz) - HALF + 0.25);
+      w.addDeck(p.x, p.z, p.y, q.x, q.z, q.y, HALF + 0.08 + more / 2, undefined, () => s * more / 2, 0.45, 0.45);
       this.rail(p.x + ox * HALF, p.z + oz * HALF, p.y, q.x + ox * HALF, q.z + oz * HALF, q.y, -ox, -oz);
-      this.rail(p.x - ox * (HALF - 0.02), p.z - oz * (HALF - 0.02), p.y, q.x - ox * (HALF - 0.02), q.z - oz * (HALF - 0.02), q.y, ox, oz);
       w.keepClear(p.x, p.z + 0.6, 2);
       if (i % 6 === 3) this.lantern(V(p.x + ox * (HALF - 0.04), p.y + 1.62, p.z + oz * (HALF - 0.04)), 3.2);
     }
+  }
+
+  /** Level and square to a road at one of its points, towards the sea. The ends are square to what they join. */
+  private seaward(pts: THREE.Vector3[], i: number): THREE.Vector3 {
+    if (i <= 0 || i >= pts.length - 1) return V(0, 0, -1);
+    const a = pts[i - 1], b = pts[i + 1], d = V(b.x - a.x, 0, b.z - a.z).normalize();
+    if (d.x < 0) d.negate();
+    return V(d.z, 0, -d.x);
   }
 
   private landing(x0: number, x1: number, y: number, open: { west?: boolean; east?: boolean }): Landing {
@@ -209,17 +231,16 @@ export class NorthFace {
 
   /** Where a road narrower than the landing arrives, the rest of that side gets a rail of its own. */
   private closeCorners(): void {
-    const side = (x: number, y: number, z0: number, z1: number, nx: number): void => {
+    const side = (x: number, y: number, z0: number, nx: number): void => {
       let end: THREE.Vector3 | null = null;
       for (const w of this.walks) for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) if (Math.abs(p.x - x) < 0.6 && Math.abs(p.y - y) < 0.4) end = p;
       if (!end) return;
-      const a = end.z - HALF - 0.04, b = end.z + HALF + 0.04;
+      const a = end.z - HALF - 0.04;
       if (a - z0 > 0.15) { this.rail(x, z0, y, x, a, y, nx, 0); this.corners.push({ x, y, a: z0, b: a }); }
-      if (z1 - b > 0.15) { this.rail(x, b, y, x, z1, y, nx, 0); this.corners.push({ x, y, a: b, b: z1 }); }
     };
-    for (const l of this.landings) { if (l.west) side(l.x0, l.y, l.z0, l.z1, 1); if (l.east) side(l.x1, l.y, l.z0, l.z1, -1); }
+    for (const l of this.landings) { if (l.west) side(l.x0, l.y, l.z0, 1); if (l.east) side(l.x1, l.y, l.z0, -1); }
     const top = this.storeys[LIFTS];
-    side(SX - 0.1, top.y, top.z0, top.z1, 1);
+    side(SX - 0.1, top.y, top.z0, 1);
   }
   private corners: { x: number; y: number; a: number; b: number }[] = [];
 
@@ -253,7 +274,10 @@ export class NorthFace {
         this.put('portaledge', t.x, t.z, Math.PI, { y: t.y, far: 420 }, 0);
         w.platforms.push({ minX: t.x - 1.3, maxX: t.x + 1.95, minZ: t.z - 0.8, maxZ: t.z + 0.9, y: t.y + 0.04 });
         this.seats.push({ x: t.x, y: t.y + 0.12, z: t.z, yaw: -Math.PI / 2, text: '钻进悬崖帐篷躺下', lie: true, r: 2.1 });
-        for (const [ax, az, bx, bz, nx, nz] of [[-1.3, -0.72, 1.3, -0.72, 0, 1], [-1.2, -0.8, -1.2, 0.9, 1, 0], [-1.3, 0.8, 1.3, 0.8, 0, -1]] as number[][]) this.rail(t.x + ax, t.z + az, t.y, t.x + bx, t.z + bz, t.y, nx, nz);
+        for (const [ax, az, bx, bz, nx, nz] of [[-1.3, -0.72, 1.3, -0.72, 0, 1], [-1.2, -0.8, -1.2, 0.9, 1, 0], [-1.3, 0.8, 1.2, 0.8, 0, -1]] as number[][]) this.rail(t.x + ax, t.z + az, t.y, t.x + bx, t.z + bz, t.y, nx, nz);
+        // between the tent and the rock the road ends at a rail
+        const ex = p.x - 0.03, ez = this.face(ex, p.y) + 0.2;
+        this.rail(ex, t.z + 0.9, p.y, ex, ez, p.y, 1, 0); this.corners.push({ x: ex, y: p.y, a: t.z + 0.9, b: ez });
       }
     }
     for (const [n, dx] of [[0, 4.1], [2, 2.7], [3, 1.3]] as [number, number][]) {
@@ -495,6 +519,12 @@ export class NorthFace {
         t.board(V(x0 - 0.2 + j(), s.y - 0.022, z), V(cut - 0.006, s.y - 0.022, z), depth / n - 0.014, 0.042);
         t.board(V(cut + 0.006, s.y - 0.022, z), V(x0 + SW + 0.2 + j(), s.y - 0.022, z), depth / n - 0.014, 0.042);
       }
+      // short pieces fitted between the last board and the rock
+      for (let x = x0 - 0.2, w0 = 0; x < x0 + SW + 0.15; x += w0) {
+        w0 = Math.min(0.2 + t.rnd() * 0.12, x0 + SW + 0.2 - x);
+        const end = Math.min(this.face(x, s.y), this.face(x + w0 / 2, s.y), this.face(x + w0, s.y)) + 0.03;
+        if (end - z1 > 0.03) t.board(V(x + w0 / 2, s.y - 0.026, z1 + 0.004), V(x + w0 / 2, s.y - 0.026, end), w0 - 0.012, 0.042);
+      }
       // rails with a gap where the ladder comes up, and toe boards
       const gap = prev.ladder;
       for (const [a, b] of [[x0 - 0.2, gap - 0.5], [gap + 0.5, x0 + SW + 0.2]]) if (b - a > 0.3) {
@@ -502,7 +532,7 @@ export class NorthFace {
         t.board(V(a, s.y + 0.09, z0 + 0.02), V(b, s.y + 0.09, z0 + 0.02), 0.15, 0.022, OUT);
       }
       for (const g of [gap - 0.5, gap + 0.5]) if (g > x0 && g < x0 + SW) t.pole(V(g, s.y - 0.2, z0 - 0.02), V(g, s.y + 1.1, z0 - 0.02), 0.038);
-      for (const x of k < LIFTS ? [x0 - 0.12, x0 + SW + 0.12] : [x0 + SW + 0.12]) for (const h of [1.02, 0.55]) t.pole(V(x, s.y + h, z0 - 0.15), V(x, s.y + h, z1 + 0.2), 0.034);
+      for (const x of k < LIFTS ? [x0 - 0.12, x0 + SW + 0.12] : [x0 + SW + 0.12]) for (const h of [1.02, 0.55]) t.pole(V(x, s.y + h, z0 - 0.15), V(x, s.y + h, this.face(x, s.y + h) + 0.1), 0.034);
     }
     for (let k = 0; k < LIFTS; k++) {
       const s = S[k], up = S[k + 1], fz = up.z0 - 0.5;
@@ -530,22 +560,24 @@ export class NorthFace {
 
   private drawWalk(q: Walk, index: number, kit: TimberKit, dressing: Dressing): void {
     const t = new Timber(11 + index), P = q.pts, H = q.half;
-    const side = (i: number) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], d = V(b.x - a.x, 0, b.z - a.z).normalize(); if (d.x < 0) d.negate(); return V(d.z, 0, -d.x); };   // towards the sea
-    let acc = 0.08, last: THREE.Vector3 | null = null;
+    const side = (i: number) => this.seaward(P, i);
+    let last: THREE.Vector3 | null = null;
     for (let i = 0; i < P.length; i++) {
       const p = P[i], out = side(i), edge = p.clone().addScaledVector(out, H - 0.03);
       if (i < P.length - 1) {
-        const n = P[i + 1], len = p.distanceTo(n), dir = n.clone().sub(p).divideScalar(len), across = V(dir.z, 0, -dir.x).normalize();
-        if (across.z > 0) across.negate();
-        for (; acc < len; acc += 0.225) {
-          const c = p.clone().addScaledVector(dir, acc); c.y -= 0.024;
-          const j = (t.rnd() - 0.5) * 0.14;
-          const inner = c.clone().addScaledVector(across, -H - 0.02), gap = this.face(inner.x, c.y) - inner.z;
-          if (gap > 0.02) inner.addScaledVector(across, -Math.min(0.95, gap - 0.01));          // cut to the rock
-          t.board(c.clone().addScaledVector(across, H + 0.04 + j), inner, 0.205, 0.046, V().crossVectors(across, dir).multiplyScalar(across.x * dir.z - across.z * dir.x > 0 ? 1 : -1).setY(1).normalize());
+        const n = P[i + 1], next = side(i + 1), len = p.distanceTo(n), dir = n.clone().sub(p).divideScalar(len), count = Math.round(len / 0.222);
+        // the boards turn with the road like the treads of a winding stair, each cut to the rock
+        const lay = (t: number) => {
+          const c = p.clone().lerp(n, t), o = out.clone().lerp(next, t).normalize(); c.y -= 0.024;
+          return { sea: c.clone().addScaledVector(o, H + 0.04), rock: c.clone().addScaledVector(o, -Math.max(H + 0.02, this.toRock(c.x, c.y, c.z, -o.x, -o.z) + 0.02)), o };
+        };
+        for (let k = 0; k < count; k++) {
+          const { sea, rock, o } = lay((k + 0.5) / count), a = lay(k / count), b = lay((k + 1) / count), up = V().crossVectors(dir, o);
+          const w = V().addVectors(b.sea, b.rock).sub(a.sea).sub(a.rock).multiplyScalar(0.5).dot(dir) * Math.abs(o.x * dir.z - o.z * dir.x) / Math.hypot(dir.x, dir.z);
+          t.board(sea.addScaledVector(o, (t.rnd() - 0.5) * 0.14), rock, w - 0.014, 0.046, up.y < 0 ? up.negate() : up);
         }
-        acc -= len;
-        for (const o of [H - 0.16, -H + 0.2]) t.log(p.clone().addScaledVector(out, o).add(V(0, -0.13, 0)), n.clone().addScaledVector(side(i + 1), o).add(V(0, -0.13, 0)), 0.06);
+        const wide = Math.min(this.toRock(p.x, p.y, p.z, -out.x, -out.z), this.toRock(n.x, n.y, n.z, -side(i + 1).x, -side(i + 1).z));
+        for (const o of wide > H + 0.5 ? [H - 0.16, -H + 0.2, 0.15 - wide] : [H - 0.16, -H + 0.2]) t.log(p.clone().addScaledVector(out, o).add(V(0, -0.13, 0)), n.clone().addScaledVector(side(i + 1), o).add(V(0, -0.13, 0)), 0.06);
       }
       // a beam let into the rock, propped from below, and a post on its end
       const inner = V(p.x - out.x * (H + 0.1), p.y - 0.22, 0); inner.z = this.face(inner.x, inner.y) + 0.35;

@@ -428,8 +428,20 @@ def tower_flag(emit):
     """Beach warning flag, origin at the hoist's lower corner; cloth takes the tint. A white disc says what it is from afar."""
     cloth, canvas, solid = MB(), MB(), MB()
     w, h = 0.95, 0.6
-    P = lambda u, v: v3(0.03 + w * u, h * v, 0.05 * math.sin(u * 6.0) * u)
-    sheet(cloth, P, 14, 7, lambda u, v: shade(PAINT_WHITE, 1.02), wind=lambda u, v: (0.15 + 0.75 * u, 0.3))
+    # it streams out from the mast in three folds, drooping at the fly, with a hem and a white disc that carries a wave
+    P = lambda u, v: v3(0.03 + w * u * (1 - 0.06 * u), h * v * (1 - 0.1 * u) + 0.03 * u - 0.09 * u * u + 0.02 * math.sin(u * 8 + v * 2) * u, 0.13 * math.sin(u * 7.2 + v * 1.1) * (0.25 + 0.75 * u) * min(1, u * 4))
+    fold = lambda u, v: 0.9 + 0.16 * math.cos(u * 7.2 + v * 1.1)
+    sway = lambda u, v: (0.15 + 0.75 * u, 0.3)
+    sheet(cloth, P, 22, 9, lambda u, v: shade(PAINT_WHITE, fold(u, v) * (0.72 if v < 0.06 or v > 0.94 or u > 0.96 else 1.0)), wind=sway)
+
+    def patch(cu, cv, ru, rv, col, off, n=24):
+        for side in (1, -1):
+            sheet(canvas, lambda a, r: P(cu + ru * r * math.cos(a * math.tau), cv + rv * r * math.sin(a * math.tau)) + v3(0, 0, side * off), n, 3,
+                  lambda a, r: shade(col, fold(cu + ru * r * math.cos(a * math.tau), cv)), wind=lambda a, r: sway(cu + ru * r * math.cos(a * math.tau), 0), flip=side < 0)
+    patch(0.47, 0.5, 0.2, 0.33, PAINT_WHITE, 0.006)
+    for k in range(2):
+        for side in (1, -1):
+            sheet(canvas, lambda u, v, k=k: P(0.33 + 0.28 * u, 0.56 - 0.17 * k + 0.05 * math.sin(u * math.tau * 1.5) + 0.055 * (v - 0.5)) + v3(0, 0, side * 0.011), 16, 1, lambda u, v: NAVY, wind=lambda u, v: sway(0.33 + 0.28 * u, 0), flip=side < 0)
     for s in (0.0, 1.0):
         sphere(solid, P(0, s), 0.018, SUN, 8)
     tube(canvas, [P(0, 0), P(0, 0.5), P(0, 1)], [0.012] * 3, 6, [CREAM] * 3, [(0.15, 0.3)] * 3)

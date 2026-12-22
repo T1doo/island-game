@@ -661,6 +661,10 @@ def digging(emit):
         a = rng.random() * math.tau
         soft(hole, v3(math.cos(a) * rng.uniform(0.6, 0.95), 0.03, math.sin(a) * rng.uniform(0.6, 0.95)), (0.05, 0.03, 0.045), SAND_WET, e=(1, 1), seg=(8, 4))
     out(emit, 'digHole', solid=hole)
+    clod = MB()                                                 # a lump of damp sand, for whatever flies off a spade
+    for c, r in (((0, 0, 0), 0.03), ((0.024, 0.008, 0.01), 0.02), ((-0.018, 0.012, -0.014), 0.022)):
+        soft(clod, v3(*c), (r, r * 0.8, r), SAND_WET, e=(0.9, 0.9), seg=(8, 5))
+    out(emit, 'sandClod', solid=clod)
     sp, so = MB(), MB()                                         # spade standing in the sand, blade down, origin at the sand
     cylinder(sp, v3(0, 0.12, 0), v3(0, 0.92, 0), 0.017, 0.016, 10, WARM)
     pipe(so, [v3(0, 0.9, 0), v3(-0.055, 0.97, 0), v3(-0.055, 1.03, 0)], 0.01, STEEL, 7); pipe(so, [v3(0, 0.9, 0), v3(0.055, 0.97, 0), v3(0.055, 1.03, 0)], 0.01, STEEL, 7)

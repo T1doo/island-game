@@ -159,7 +159,7 @@ export class Player {
     this.state = 'pose'; this.tree = null;
     this.poseAnim = anim; this.poseTime = 0; this.poseDuration = o.duration ?? 0; this.poseExit = 0;
     this.poseAlign = o.align ?? 0;
-    this.poseLock = !!o.lock;
+    this.poseLock = !!o.lock; this.poseSpeed = 0;
   }
 
   /** Leave a pose at once, standing at (x, z) when given (stepping out of a boat, off a swing). */
@@ -189,6 +189,8 @@ export class Player {
 
   /** Change the pose that is being held without leaving it (casting while fishing, eating at a table). */
   poseSwap(anim: Anim): void { if (this.state === 'pose' && this.poseExit <= 0) this.poseAnim = anim; }
+  /** Walking pace shown while a pose is held (balancing along a line): the ride moves the body, the legs keep up with it. */
+  poseSpeed = 0;
   /** The pose being held, or null. */
   get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
 
@@ -418,6 +420,7 @@ export class Player {
         if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
+      if (this.state === 'pose') animSpeed = this.poseSpeed;
       this.speed = 0;
       if (this.state === 'pose' && this.poseAlign > 0) {     // lie along the slope instead of sinking into it
         w.normalAt(p.x, p.z, this.normal);

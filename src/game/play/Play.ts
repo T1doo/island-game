@@ -6,6 +6,8 @@ import type { Player } from '../../player/Player';
 import type { PlaySpots } from '../../world/Landmarks';
 import type { World } from '../../world/World';
 import type { NorthFace } from '../../world/NorthFace';
+import type { BeachSpots } from '../../world/Beaches';
+import { Beach } from '../beach/Beach';
 import { Basket } from '../cliff/Basket';
 import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
@@ -25,7 +27,7 @@ import { Synth } from './Synth';
 
 export interface PlayHost {
   world: World; player: Player; input: Input; audio: AudioSystem; assets: GameAssets; camera: THREE.PerspectiveCamera;
-  notify: (text: string) => void; hour: () => number; camYaw: () => number; viewHeight: () => number;
+  notify: (text: string) => void; hour: () => number; camYaw: () => number; face: (yaw: number) => void; viewHeight: () => number;
   /** false: records are kept for this visit only (the `fresh` test parameter) */
   persist: boolean;
 }
@@ -42,18 +44,20 @@ export class Play {
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls;
   /** the climbing cliff: the roped lines and the basket lift */
   readonly lines: Lines; readonly basket: Basket;
+  /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
+  readonly beach: Beach;
   readonly store: Store;
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
 
-  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace) {
+  constructor(private host: PlayHost, spots: PlaySpots, north: NorthFace, beaches: BeachSpots) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
     const ctx: PlayCtx = {
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
-      camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
+      camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store,
     };
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
@@ -69,14 +73,15 @@ export class Play {
     this.lines = new Lines(ctx, north);
     this.basket = new Basket(ctx, north.spots.lift);
     this.gulls = new Gulls(ctx, spots.gulls);
+    this.beach = new Beach(ctx, beaches);
     // the order is the order they are asked for an E prompt
-    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket];
+    this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.lines, this.basket, this.beach];
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket' or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : '';
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

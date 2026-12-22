@@ -93,8 +93,8 @@ export class Beaches {
 
   private beanBag(x: number, z: number, yaw: number, tint: number): void {
     this.put('beanBag', x, z, yaw, { solid: 'low', tint, far: 130 }, 0.9);
-    const [px, pz] = this.at(x, z, yaw, 0, 0.05);
-    this.rest(px, pz, 0.36, yaw, 'chair', '窝进懒人沙发');
+    const [px, pz] = this.at(x, z, yaw, 0, -0.12);
+    this.rest(px, pz, 0.33, yaw, 'chair', '窝进懒人沙发');
   }
 
   private towel(x: number, z: number, yaw: number, tint: number, kind = 'towel'): void {
@@ -164,7 +164,6 @@ export class Beaches {
     const w = this.world;
     // the line of loungers on both sides of the starting point, all looking out to sea
     this.pair(-7.5, 207.6, 0.06, CORAL, true);
-    this.pair(1.5, 208.4, -0.04, SUN);
     this.pair(9, 207.4, -0.1, SKY, true);
     this.pair(-33.5, 207.4, 0.1, SKY, true);
     this.pair(-42, 206.8, 0.16, CORAL);
@@ -174,15 +173,15 @@ export class Beaches {
     this.put('driftArch', -20, 212.6, 0, { solid: 'mesh', far: 260 }, 2);
     this.log(-27.2, 211.2, 0.35);
     // bean bags round the radio
-    this.radio(32.2, 207.6, 0.3);
-    this.beanBag(30.6, 208.6, 1.9, CORAL);
-    this.beanBag(33.8, 208.9, -1.6, SKY);
-    this.beanBag(31.4, 210.2, 2.8, SUN);
-    this.torch(29.2, 206.2); this.torch(35.2, 206.6);
+    this.radio(26.8, 205.8, 0.3);
+    this.beanBag(25.2, 206.8, 1.9, CORAL);
+    this.beanBag(28.4, 207.1, -1.6, SKY);
+    this.beanBag(26, 208.4, 2.8, SUN);
+    this.torch(23.8, 204.6); this.torch(29.8, 204.8);
     this.tiki(32, 194, 0.6); this.tiki(38.5, 197.5, 2.2); this.tiki(31.5, 200.5, 4);
     // the lifeguard tower: stairs to the sea, one can walk in; its flag, pole and whistle belong to src/game/beach/Tower.ts
     {
-      const x = -60, z = 209, y = Math.max(w.terrainAt(x, z), w.terrainAt(x, z - 2));
+      const x = -60, z = 209, y = Math.min(w.terrainAt(x + 1.2, z + 5.3) + 0.24, w.terrainAt(x - 1.8, z + 2.1), w.terrainAt(x + 1.8, z + 2.1));      // by its front feet and the foot of the stairs, so that nothing hangs over the sand
       this.put('lifeguard', x, z, 0, { y, solid: 'mesh', far: 420 }, 3.4);
       w.keepClear(x + 1.2, z + 4, 2);
       const deck = y + 2.4;
@@ -208,6 +207,7 @@ export class Beaches {
     this.put('ringBoard', 45.5, 212.4, 0, { pitch: this.lean(45.5, 212.4, 0), solid: 'low', far: 160 }, 1);
     this.put('ringStand', 46.6, 208.4, 0, { solid: 'post', far: 120 }, 1);
     this.spots.rings.push({ x: 45.5, y: w.terrainAt(45.5, 212.4), z: 212.4, yaw: 0 });
+    for (const [x, z, r] of [[56, 212, 4], [64, 197.5, 4], [70, 200, 5], [79, 199.5, 5], [84, 203, 4], [66, 211.5, 4], [50, 208.5, 4]]) w.keepClear(x, z, r);
     // kites fly from the open sand at the east end, among the boats
     this.kiteRack(88, 203.4, -0.15);
     this.put('canoe', 85.5, 219, 0.25, { solid: 'low', tint: 0xb8452f, far: 320 }, 3);
@@ -219,7 +219,7 @@ export class Beaches {
     this.castle(-31.5, 213.4);
     this.put('sandcastle', 26.2, 212.6, -0.2, { scale: 0.75, pitch: this.lean(26.2, 212.6, -0.2), far: 150 }, 1.2);
     this.put('sandcastle', -79, 212.2, 0.3, { scale: 0.6, pitch: this.lean(-79, 212.2, 0.3), far: 130 }, 1);
-    for (const [x, z] of [[-88, 208.6], [-70.5, 213.6], [39.5, 210.8], [50.2, 215.4], [93, 207.5]]) this.dig(x, z);
+    for (const [x, z] of [[-88, 208.6], [-70.5, 213.6], [42.8, 208.4], [50.2, 215.4], [93, 207.5]]) this.dig(x, z);
     // towels, a picnic, things that float
     this.blanket(-71.5, 205.4, 0.25, CORAL);
     this.parasol(-73, 203.6, SUN);
@@ -239,7 +239,7 @@ export class Beaches {
     this.put('boardRack', -57.5, 190, 0.35, { solid: 'mesh', far: 260 }, 2.2);
     this.put('clothesline', -66, 182.5, 1.2, { solid: 'mesh', far: 220 }, 2.8);
     // the flamingo and the doughnut that bob in the shallows can be ridden
-    this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 232.5, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 18, y: 0, z: 233.5, yaw: -0.8, tint: 0xffffff });
+    this.spots.floats.push({ kind: 'flamingo', x: -13, y: 0, z: 237, yaw: 0.5, tint: 0xffffff }, { kind: 'flamingo', x: 20, y: 0, z: 236, yaw: -0.8, tint: 0xffffff });
   }
 
   /** Highest ground under a round thing. */
