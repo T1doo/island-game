@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Animator, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, preloadCharacters as preload } from './character/assets';
-import { mouthOf } from './character/face';
+import { mouthOf, type Mood } from './character/face';
 import { FIST, fistRotation, twistAngle } from './character/poses';
 import { PALM } from './character/acts';
 import { loadLook, normalizeLook, type Look } from './character/looks';
@@ -66,6 +66,7 @@ export class Character {
   private slope = new THREE.Vector2();
   private lastYaw = 0;
   private pace = 0;
+  private turning = 0;
   private bank = 0;
   private lean = 0;
   private twist = 0;
@@ -103,6 +104,7 @@ export class Character {
     for (let i = 0; i < 20; i++) animator.update(0.05, this.last.anim, this.last.speed, 0);     // settle into the current pose before showing
     if (this.avatar) { this.pivot.remove(this.avatar.object); this.avatar.dispose(); }
     this.avatar = avatar; this.animator = animator;
+    avatar.face.set(this.mood);
     this.height = avatar.height;
     {
       // the lips in the head bone's own frame, from the untouched model
@@ -122,12 +124,22 @@ export class Character {
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
     this.moved.length = 0;
+    this.animator.restless = !this.calm && !this.attached.some((a) => a.obj.visible && a.where.startsWith('hand'));
+    this.animator.hat = !!this.look.hat && this.look.hat !== 'none';
     this.animator.update(dt, anim, speed, vy);
     this.pivot.position.y = this.avatar.footLift + this.animator.lift * this.avatar.scale;
     const upright = anim === 'idle' || anim === 'walk' || anim === 'run';
     this.carry(dt, anim, speed, vy, upright);
     this.plantFeet(dt, upright);
+    this.avatar.sway.update(dt, this.root, this.turning, anim === 'walk' || anim === 'run' ? this.animator.gait : NaN, anim === 'swim' || anim === 'crawl' || anim === 'flutter' || anim === 'tread');
+    this.avatar.face.update(dt, anim, this.animator.stateTime);
   }
+
+  /** Ask the face for an expression (smile, talk, blink…, each 0 to 1); what is left out it does by itself. */
+  face(mood: Mood): void { this.mood = mood; this.avatar?.face.set(mood); }
+  private mood: Mood = {};
+  /** Set: stands still without stretching or looking about (in a conversation, or with something in its hands). */
+  calm = false;
 
   /**
    * The weight of the body in motion, on top of the clips: banking into a turn, leaning into a start and back into a stop,
@@ -139,6 +151,7 @@ export class Character {
     const turned = Math.atan2(Math.sin(yaw - this.lastYaw), Math.cos(yaw - this.lastYaw));
     this.lastYaw = yaw;
     const rate = dt > 1e-4 ? THREE.MathUtils.clamp(turned / dt, -7, 7) : 0;
+    this.turning = rate;
     const pace = moving ? speed : 0;
     this.pace += (pace - this.pace) * (1 - Math.exp(-dt * 3.5));
     const k = 1 - Math.exp(-dt * 7);

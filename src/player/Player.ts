@@ -665,7 +665,7 @@ export class Player {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') {
           const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
-          this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? 'swim' : 'tread';
+          this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? (!sprint ? 'swim' : under ? 'flutter' : 'crawl') : 'tread';
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }

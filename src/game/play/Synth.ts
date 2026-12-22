@@ -104,6 +104,26 @@ export class Synth {
     this.burst(a.ctx, a.out, a.t, 0.5, 0.09, 'bandpass', 700, 0.8);                        // the knock of the log
   }
 
+  /** The fog horn: three long low blasts, two reeds a little apart, heard over half the island. */
+  horn(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.42, 22, 900);
+    if (!a) return;
+    const { ctx, out } = a;
+    for (let k = 0; k < 3; k++) {
+      const t = a.t + 0.35 + k * 1.45, len = k === 2 ? 1.9 : 1.05, lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(180, t); lp.frequency.linearRampToValueAtTime(620, t + 0.18); lp.frequency.linearRampToValueAtTime(260, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.12); g.gain.setValueAtTime(0.5, t + len - 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      lp.connect(g); g.connect(out);
+      const reeds = [73.4, 74.1, 110.3].map((f) => {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.96, t); o.frequency.linearRampToValueAtTime(f, t + 0.15);
+        o.connect(lp); o.start(t); o.stop(t + len + 0.05);
+        return o;
+      });
+      reeds[0].onended = () => { for (const o of reeds) o.disconnect(); lp.disconnect(); g.disconnect(); };
+    }
+  }
+
   /** A small bell or wind chime. */
   ding(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     const a = this.at(x, y, z, 0.3 * volume, 5, 90);

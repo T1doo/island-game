@@ -7,7 +7,7 @@ import { farModel } from './farModel';
 import type { Nav, Route } from './Nav';
 import { ACTS, type Act, type ActId, type Person } from './people';
 import type { Spot } from './Spots';
-import { thingsOf, Wardrobe, type ThingId } from './wear';
+import { THINGS, thingsOf, Wardrobe, type ThingId } from './wear';
 
 /** What an islander is told about the world every frame. */
 export interface NpcFrame {
@@ -77,6 +77,8 @@ export class Npc {
   private due = 0;
   private gesture = { clip: '', left: 0 };
   private talkStep = 0;
+  private warmth = 0;
+  private hatted: boolean;
   private look = new THREE.Vector2(); private lookWeight = 0;
   private undo: { bone: THREE.Object3D; q: THREE.Quaternion }[] = [];
   private far: THREE.SkinnedMesh | null = null;
@@ -89,6 +91,7 @@ export class Npc {
     this.character = new Character(def.look, skin);
     this.wardrobe = new Wardrobe(this.character, models, thingsOf(def));
     this.character.root.scale.setScalar(def.size ?? 1);
+    this.hatted = (def.wear ?? []).some((w) => THINGS[w.id].place.on === 'head');
     this.character.root.visible = false;
     this.ready = this.wardrobe.ready.then(() => {
       const model = this.character.model!;
@@ -349,6 +352,13 @@ export class Npc {
     }
     this.anim = anim;
     this.hold(held);
+    ch.calm = this.talking || !!this.lookAt || held.length > 0 || this.hatted;
+    if (this.detail === 2) {
+      // the face: the mouth moves while they speak, a smile for company, eyes shut when asleep
+      this.warmth += ((this.talking ? 0.45 : this.lookWeight > 0.5 ? 0.3 : 0) - this.warmth) * (1 - Math.exp(-step * 3));
+      const laugh = anim === 'n_laugh' || anim === 'n_heart' || anim === 'wave';
+      ch.face(this.asleep ? { blink: 1 } : { talk: this.speaking ? 1 : 0, smile: laugh ? 0.9 : this.warmth });
+    }
     ch.root.position.copy(this.pos);
     ch.root.rotation.set(0, this.yaw, 0);
     if (this.detail === 2 && this.distance < 14 && !seated && (anim === 'walk' || anim === 'run' || anim === 'idle')) {
