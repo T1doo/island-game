@@ -288,6 +288,30 @@ def bath(emit):
     emit('poolDeck', 'canvas', 0, no_veins(cloth)); emit('poolDeck', 'solid-deco', 0, bloom)
 
 
+def scores(emit):
+    """`score2`, `score8`, `score9`, `score10`: a painted board on a stick, held in the right fist: origin in the fist, +Y up the
+    stick, the figure towards +Z."""
+    arc = lambda x, y, rx, ry, a, b, n=14: [(x + rx * math.cos(a + (b - a) * i / n), y + ry * math.sin(a + (b - a) * i / n)) for i in range(n + 1)]
+    FIG = {'0': [arc(0, 0, 0.034, 0.055, 0.4, 0.4 + math.tau, 22)], '1': [[(-0.02, 0.032), (0.004, 0.055), (0.004, -0.055)], [(-0.018, -0.055), (0.026, -0.055)]],
+           '2': [arc(0, 0.024, 0.032, 0.031, 2.9, -0.7) + [(-0.034, -0.055), (0.036, -0.053)]],
+           '8': [arc(0, 0.028, 0.026, 0.027, 0.3, 0.3 + math.tau, 18), arc(0, -0.027, 0.033, 0.029, 0.3, 0.3 + math.tau, 18)],
+           '9': [arc(0, 0.022, 0.03, 0.032, 0, math.tau, 18), [(0.03, 0.022), (0.026, -0.015), (0.012, -0.055)]]}
+    for text, col in (('2', '#3a6ea5'), ('8', '#3f8f6a'), ('9', '#d9862f'), ('10', '#d8402f')):
+        wood, solid = MB(), MB()
+        pole(wood, v3(0, -0.09, 0), v3(0, 0.36, -0.004), 0.0105, PEELED, 0.009, 8, 0.002, 1, 3)
+        box(wood, v3(0, 0.29, 0.008), (0.15, 0.118, 0.005), (0.62, 0.5, 0.36), ch=0.004)
+        box(solid, v3(0, 0.29, 0.0125), (0.138, 0.106, 0.0022), hexc('#f7f0de'), ch=0.0015)
+        for i, ch in enumerate(text):
+            x = (i - (len(text) - 1) / 2) * 0.095
+            for line in FIG[ch]:
+                pts = [v3(x + a * 1.28, 0.29 + b * 1.28, 0.0152) for a, b in line]
+                tube(solid, pts, [0.0105] * len(pts), 6, [hexc(col)] * len(pts), [(0, 0)] * len(pts), squash=[(1, 1)] * len(pts))
+        for x in (-0.12, 0.12):                           # nail heads
+            sphere(solid, v3(x, 0.375, 0.015), 0.0035, IRON, 6)
+        emit(f'score{text}', 'solid', 0, solid, **HARD); emit(f'score{text}', 'tri-wood', 0, wood, **HARD)
+
+
 def build_pool_deck(emit):
+    scores(emit)
     tree(emit)
     bath(emit)

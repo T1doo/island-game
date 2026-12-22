@@ -410,7 +410,7 @@ export class Landmarks {
     for (const [x, y, z] of BATH.bench) this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '坐下看瀑布' });
     for (const [x, y, z] of BATH.brim) this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '坐到水边，把脚伸进水里' });
     { const [x, y, z] = BATH.mat; this.seats.push({ ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw, text: '躺到浴巾上', lie: true }); }
-    for (const [x, y, z, r, floor] of BATH.lamps) this.lamps.push({ ...byTree(x, z), y: ROPE.y + y, r, color: WARM, halo: 0.55, floor: ROPE.y + floor });
+    for (const [x, y, z, r, floor, halo] of BATH.lamps) this.lamps.push({ ...byTree(x, z), y: ROPE.y + y, r, color: WARM, halo, floor: ROPE.y + floor });
     { const [x, y, z] = BATH.name; this.route.trail.side.carving.add({ text: '听瀑台', ...byTree(x, z), y: ROPE.y + y, yaw: ROPE.yaw }); }
     this.put('jumpRock', ROCK.x, ROCK.z, ROCK.yaw, { y: ROCK.y, ...solid }, 1.6);
     // creepers and ferns on the cliff: from the middle of the pool outwards until there is rock at that height

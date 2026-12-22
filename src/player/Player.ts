@@ -219,6 +219,14 @@ export class Player {
     this.poseLock = false; this.state = 'ground'; this.vel.set(0, 0, 0);
   }
 
+  /** Whoever sat on an edge with nothing under the feet (a jetty, a bank) gets up on to what they sat on, not over the edge. */
+  private offEdge(): void {
+    const p = this.pos, h = this.character.height;
+    if (this.poseAnim !== 'chair' || this.world.groundAt(p.x, p.z, p.y + 0.5) > p.y - 0.3) return;
+    const top = p.y + 0.285 * h, back = 0.2 * h + 0.3, x = p.x - Math.sin(this.yaw) * back, z = p.z - Math.cos(this.yaw) * back;
+    if (Math.abs(this.world.groundAt(x, z, top + 0.3) - top) < 0.2) p.set(x, top, z);
+  }
+
   /** Asked on every landing, with the speed of it: how fast what lies underfoot throws the player up again (0: it does not). */
   springy: ((speed: number) => number) | null = null;
 
@@ -578,11 +586,11 @@ export class Player {
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
         this.poseExit -= dt;
-        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+        if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       } else if (done || (!this.poseLock && (moving || jump) && this.poseTime > 0.35)) {
         this.poseExit = this.character.exitTime(this.poseAnim);
         this.poseAnim = 'idle';
-        if (this.poseExit <= 0) { this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
+        if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
       this.anim = this.state === 'pose' ? this.poseAnim : 'idle';
       if (this.state === 'pose') animSpeed = this.poseSpeed;

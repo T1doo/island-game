@@ -12,12 +12,12 @@ export const ROPE = {
 } as const;
 /**
  * The bathing deck about the foot of the tree, in the tree's space (as in tools/blender/wood_pool.py): height of the lower
- * deck, where one sits (x, height, z), lies, and what gives light (x, height, z, radius, height of the floor under it).
+ * deck, where one sits (x, height, z), lies, and what gives light (x, height, z, radius, height of the floor under it, halo).
  */
 export const BATH = {
   low: -1.25, stairs: { x: -3.7, z: 4.9 },
   bench: [[-0.05, 0.9, 0.38], [0.68, 0.9, 0.38], [1.4, 0.9, 0.38]], brim: [[-3.75, -1.28, 8.08], [-2.95, -1.28, 8.08]], mat: [-2.2, -1.13, 7.1],
-  lamps: [[0.665, 2.67, 0.72, 1.7, 0.45], [-1.585, 0.01, 8.115, 1.6, -1.25]], name: [0.665, 2.54, 1.515],
+  lamps: [[0.665, 2.67, 0.72, 2.2, 0.45, 0.55], [0.665, 2.75, 2.0, 1.3, 0.45, 0], [-1.585, 0.01, 8.115, 1.6, -1.25, 0.55]], name: [0.665, 2.54, 1.515],
 } as const;
 /** A place of the tree's space in the world. */
 export const byTree = (x: number, z: number): { x: number; z: number } => ({ x: ROPE.x + x * Math.cos(ROPE.yaw) + z * Math.sin(ROPE.yaw), z: ROPE.z - x * Math.sin(ROPE.yaw) + z * Math.cos(ROPE.yaw) });
