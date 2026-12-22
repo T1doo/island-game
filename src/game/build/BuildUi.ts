@@ -6,6 +6,10 @@ import { BLUEPRINTS } from './blueprints';
 export const ICONS: Pick[] = TABS.flatMap((t) => t.picks);
 const COLUMNS = 6;
 
+/** Where a picture lies on the sheet, as a background position. */
+const cell = (i: number): string => `${(i % COLUMNS) * 100 / (COLUMNS - 1)}% ${Math.floor(i / COLUMNS) * 100 / (Math.ceil(ICONS.length / COLUMNS) - 1)}%`;
+export const spriteAt = (kind: string): string => cell(ICONS.findIndex((p) => p.type === 'item' && p.kind === kind));
+
 export const pickLabel = (p: Pick): string => (p.type === 'piece' ? PIECES[p.kind].label : p.type === 'item' ? ITEMS[p.kind].label : BLUEPRINTS.find((b) => b.id === p.id)!.label);
 
 /** The builder's palette: tabs, the pieces of the open tab, the finish, and one line that says what is wrong. */
@@ -19,6 +23,7 @@ export class BuildUi {
   private looksEl: HTMLElement;
   private sayEl: HTMLElement;
   private shown = '';
+  private cells: { kind: string; el: HTMLElement }[] = [];
   private said = '';
 
   constructor(parent: HTMLElement) {
@@ -37,8 +42,9 @@ export class BuildUi {
       strip.className = 'bd-strip';
       t.picks.forEach((p, k) => {
         const c = this.button('bd-pick', '', () => this.onPick(k)), i = at++;
-        c.innerHTML = `<i style="background-position:${(i % COLUMNS) * 100 / (COLUMNS - 1)}% ${Math.floor(i / COLUMNS) * 100 / (Math.ceil(ICONS.length / COLUMNS) - 1)}%"></i><span>${pickLabel(p)}</span>`;
+        c.innerHTML = `<i style="background-position:${cell(i)}"></i><span>${pickLabel(p)}</span>`;
         strip.append(c);
+        if (p.type === 'item') this.cells.push({ kind: p.kind, el: c });
       });
       this.strips.push(strip); strips.append(strip);
     });
@@ -53,6 +59,9 @@ export class BuildUi {
   }
 
   show(on: boolean): void { this.el.classList.toggle('show', on); document.documentElement.classList.toggle('building', on); }
+
+  /** Dim what cannot be used yet. */
+  lock(shut: (kind: string) => boolean): void { for (const c of this.cells) c.el.classList.toggle('shut', shut(c.kind)); }
 
   /** Bring the palette up to date. Does nothing when it already is. */
   set(tab: number, pick: number, looks: Look[], look: number, pulling: boolean): void {

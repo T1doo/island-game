@@ -49,6 +49,8 @@ export class Npc {
   detail = 0;
   distance = 1e9;
   hidden = false;
+  /** Not on the island at the moment (the merchant at sea); set by whoever knows. */
+  away = false;
   mode: 'stay' | 'walk' | 'settle' | 'leave' = 'stay';
   /** someone with a post: their building is there and they can be in it */
   employed = false;
