@@ -27,6 +27,8 @@ export interface VillaSite {
   fill?: number;
   /** how bright the lamps are compared with how they were baked (default 1) */
   lamp?: number;
+  /** how far daylight reaches into the rooms: the exponent on what the bake saw of the sky (0.36 if not given, smaller is brighter). For rooms of dark timber. */
+  daylight?: number;
   /** Furniture indoors is drawn up to this many metres (130 if not given). Only for a house whose windows show little of it, by day and at night. */
   indoors?: number;
 }
