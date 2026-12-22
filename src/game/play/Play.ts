@@ -1,3 +1,4 @@
+import { DRUMS_CAVE, DRUMS_INDOORS } from './drumSpots';
 import * as THREE from 'three';
 import type { AudioSystem } from '../../audio';
 import type { GameAssets } from '../../core/Assets';
@@ -90,7 +91,7 @@ export class Play {
     this.swings = new Swings(ctx, spots.swings);
     this.boats = new Boats(ctx, spots.boats);
     this.fishing = new Fishing(ctx, spots.fishing);
-    this.instruments = new Instruments(ctx, spots.bells, spots.drums, spots.deckBells);
+    this.instruments = new Instruments(ctx, spots.bells, [...spots.drums, ...DRUMS_INDOORS], spots.deckBells, DRUMS_CAVE);
     this.huts = new Huts(ctx, spots.huts);
     this.fireworks = new Fireworks(ctx, spots.fireworks);
     this.sundries = new Sundries(ctx, spots.stalls, spots.wells, spots.boards, spots.shrines);
