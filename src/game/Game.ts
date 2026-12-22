@@ -191,10 +191,10 @@ export class Game {
     this.dressing.build();
     this.scene.add(this.dressing.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
-    this.sea = new Sea(this.world, assets);
-    this.scene.add(this.sea.group);
 
     this.player = new Player(this.world);
+    this.sea = new Sea(this.world, assets, this.player);
+    this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
     this.player.teleport(sp.x, sp.z);
     this.scene.add(this.player.character.root, this.cave.group);
@@ -249,15 +249,23 @@ export class Game {
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
     this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances);
+    for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
     this.scene.add(this.chests.group, this.gear.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
-    this.interact.overlays.push((offer) => this.sea.dive.offer(this.player, this.time, offer));
+    this.interact.overlays.push((offer, hint) => {
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      this.sea.offers(offer, hint, this.time);
+    });
+    this.sea.bag = this.interact.bag;
+    this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
       chests: () => this.chests.list.map((c) => ({ place: c.def.place, opened: c.opened })),
-      reset: () => { this.inventory.reset(); this.gear.reset(); },
+      reset: () => { this.inventory.reset(); this.gear.reset(); this.sea.ruins.reset(); },
+      sea: () => this.sea.dive.save,
       touch: () => this.touch.active,
     });
     {
@@ -384,7 +392,8 @@ export class Game {
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
       this.interact.onSay = notice;
       this.sea.dive.onNotice = notice;
-      this.sea.dive.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
+      this.sea.rides.onNotice = notice;
+      this.sea.dive.onSound = this.sea.rides.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
@@ -590,6 +599,7 @@ export class Game {
       this.touch.update();
     }
     this.player.lookPitch = this.rig.pitch;
+    this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, input, this.rig.yaw, this.time);
     if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
@@ -647,7 +657,7 @@ export class Game {
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
-    this.sea.dive.setViewport(this.renderer.domElement.height, this.camera.fov);
+    this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
 
     const deepZone = this.cave.zoneName(p);
