@@ -60,6 +60,7 @@ export class Dining {
   /** seconds since the last bite of the meal; 0 while there is still something to eat or nothing was served */
   private finished = 0;
   private hadMeal = false;
+  private orders = 0;
   private justOpened = false;
 
   private card: HTMLElement;
@@ -94,6 +95,8 @@ export class Dining {
   }
 
   get menuOpen(): boolean { return this.isOpen; }
+  /** Names the meal standing in front of the seated player, null while there is none (TableCamera). */
+  get meal(): string | null { return this.spot && this.mealKey === this.spot.key && (this.food || this.drink) ? `${this.mealKey}#${this.orders}` : null; }
   /** True from the moment a bite or a sip starts until the hand is back on the table. */
   get busy(): boolean { return !!this.act; }
 
@@ -232,6 +235,7 @@ export class Dining {
     this.closeMenu();
     if (!s || !picks.length) return;
     if (this.mealKey !== s.key || this.finished > 0) this.clear();
+    this.orders++;
     this.mealKey = s.key;
     this.finished = 0;
     this.hadMeal = true;

@@ -4,6 +4,7 @@ import type { World } from '../world/World';
 import type { Offer } from '../game/Interact';
 import type { Trees } from '../game/Trees';
 import { Contact } from './contact';
+import { pick } from './acts';
 import { Hearts } from './Hearts';
 import { Kind } from './Kind';
 import type { Mover } from './motion';
@@ -297,6 +298,14 @@ export class Fauna {
     m.pose.place.set(a.x, a.y, a.z); m.pose.turn.copy(Q.setFromEuler(E.set(a.pitch, a.yaw, a.roll, 'YXZ'))); m.pose.scale = a.scale;
   }
 
+  /** Those who live here on their own wash and scratch themselves too. */
+  private fidget(a: Animal): void {
+    const m = a.mover!, base = a.plan === 'sit' || a.plan === 'lie' ? a.plan : null;
+    if (!base || a.v > 0) { m.stop(); return; }
+    if (m.act || m.mood[base] < 0.93 || m.want.sleep || Math.random() > 0.004) return;
+    const act = pick(a.id as 'dog' | 'cat', null, false, base); if (act) m.play(act, Math.random() < 0.5 ? -1 : 1);
+  }
+
   private cry(a: Animal): void { const v = a.info.voice; if (v) { this.host.sound(v[0], a.x, a.y + 0.4, a.z, v[1]); a.voiceAt = this.time + v[2] * rnd(0.6, 1.7); } }
 
   // ------------------------------------------------------------------------------------------ every frame
@@ -308,7 +317,7 @@ export class Fauna {
     for (const k of this.kinds.values()) k.begin();
     this.contact.begin();
     const under = !!this.host.world.under?.active;
-    this.pals.begin();
+    this.pals.begin(dt);
     for (const a of this.animals) {
       const d = a.near = Math.hypot(a.x - cam.x, a.y * (a.placed ? 1 : 0) - (a.placed ? cam.y : 0), a.z - cam.z);
       if (!a.kind.skel || (d > a.info.view * reach * Math.max(1, zoom) * 1.1 && !a.following)) continue;
@@ -318,6 +327,7 @@ export class Fauna {
       if (!a.placed && !this.place(a)) continue;
       a.mover ??= makeMover(a.id, a.kind.skel, a.kind.mouth, a.seed);
       this.think(a); this.go(a, dt); this.stance(a, dt);
+      if (a.id === 'dog' || a.id === 'cat') this.fidget(a);
       const size = a.kind.mouth.y * a.scale + 0.5;
       BALL.center.set(a.x, a.y + size * 0.4, a.z); BALL.radius = size;
       const seen = FR.intersectsSphere(BALL);

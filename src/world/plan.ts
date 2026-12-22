@@ -36,7 +36,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -49,6 +49,7 @@ export const POIS: Poi[] = [
   { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'restaurant', name: '望潮餐厅', kind: 'building', x: 150, z: 246, built: true, blurb: '海边的三层餐厅，坐到桌边按 E 点餐，楼顶有露台酒吧' },
   { id: 'cafe', name: '山茶咖啡馆', kind: 'building', x: 62, z: 130, built: true, blurb: '山坡上开满山茶花的三层咖啡馆，坐下按 E 点咖啡和甜点，二楼是书房' },
+  { id: 'hotel', name: '长浪滩酒店', kind: 'building', x: 492, z: 135, built: true, blurb: '冲浪沙滩上的四层酒店：客房、海景套房、早餐厅、泳池和楼顶酒吧，都能进去逛' },
   { id: 'swimPlatform', name: '海上浮台', kind: 'water', x: -20, z: 262, built: true, blurb: '海湾里的浮台，上面有一根鱼竿' },
   { id: 'ship', name: '远航号码头', kind: 'boat', x: 37.5, z: 310, built: true, blurb: '三桅大帆船停在栈桥尽头：上船敲钟环岛，也能亲自掌舵、爬桅杆、开炮；栈桥边有小帆船' },
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
@@ -60,6 +61,7 @@ export const POIS: Poi[] = [
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },
   { id: 'plot', name: '造屋空地', kind: 'landmark', x: -105, z: 66, built: true, blurb: '自己动手盖房子的草地：木屋、门窗、屋顶和家具都能拼' },
   { id: 'meadow', name: '花海草甸', kind: 'landmark', x: -344, z: 38, built: true, blurb: '雨林深处的一大片花海：荡秋千、野餐，站着别动，蝴蝶会停到肩上' },
+  { id: 'forestLake', name: '林中湖', kind: 'water', x: -187, z: -89, built: true, blurb: '山崖下的荷花湖：撑竹筏看瀑布，坐水滑道冲进湖里，傍晚放荷花灯' },
   { id: 'bambooGrove', name: '竹林', kind: 'landmark', x: -217, z: 107, built: true, blurb: '竹影里的小路，风一吹沙沙响' },
   { id: 'balloon', name: '热气球场', kind: 'viewpoint', x: -93.5, z: 89.5, built: true, blurb: '登上吊篮点火升空，可以飞遍全岛，在哪里降落都行' },
   { id: 'fork', name: '三岔口', kind: 'landmark', x: -30, z: -14, built: true, blurb: '去瀑布、东岸和登山口的岔路' },
