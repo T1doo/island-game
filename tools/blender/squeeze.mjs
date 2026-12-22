@@ -21,7 +21,7 @@ await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const doc = await io.read(file);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
-const strand = path.basename(file) === 'strand.glb', bay = /^(bay|isles)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
+const strand = path.basename(file) === 'strand.glb', bay = /^bay\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
 const coarse = bay || path.basename(file) === 'summit.glb';   // (as is the pavilion on the summit)
 const steps = { POSITION: coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, step] of Object.entries(steps)) {

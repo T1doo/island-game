@@ -40,6 +40,7 @@ export class Beaches {
     this.surfBeach();
     this.quietShores();
     this.castaway();
+    this.outerIsles();
   }
 
   // ------------------------------------------------------------------ building blocks
@@ -369,6 +370,16 @@ export class Beaches {
     this.put('signalFire', -288.6, -365.4, 0.4, { solid: 'low', far: 320 }, 1.8);
     this.put('crateStack', -306.6, -365.2, 0.5, { solid: 'low', far: 200, scale: 0.8 }, 1.1);
     this.spots.logbook = { x: -297.9, y: this.world.terrainAt(-297.6, -366.6) + 0.525, z: -366.55, yaw: 0.1 };
+  }
+
+  // ------------------------------------------------------------------ the rocky islands off the bay (see isles/)
+  private outerIsles(): void {
+    const N = Math.PI;      // facing the bay
+    this.hammock(56.5, 541.6, 0.25, CORAL);
+    this.log(28.6, 535.4, N + 0.25);
+    this.dig(62.5, 537.4); this.dig(20.6, 538.6);
+    this.log(-94.6, 521.6, N - 0.3); this.dig(-109, 520.4);
+    this.tiki(212.4, 527.4, 0.4); this.dig(219.5, 526.6);
   }
 
   // ------------------------------------------------------------------

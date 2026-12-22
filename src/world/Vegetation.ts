@@ -156,6 +156,13 @@ export class Vegetation {
 
   constructor(private world: World, private assets: GameAssets) {
     const buckets = new Map<string, Map<string, number[]>>(); // cellKey → type → [x,z,rot,scale...]
+    const bucket = (type: string, x: number, z: number, rot: number, scale: number) => {
+      const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+      if (!buckets.has(key)) buckets.set(key, new Map());
+      const m = buckets.get(key)!;
+      if (!m.has(type)) m.set(type, []);
+      m.get(type)!.push(x, z, rot, scale);
+    };
     for (const [type, info] of Object.entries(assets.meta.veg)) {
       if (!TYPES[type]) continue;
       const start = info.offset / 4;
@@ -164,12 +171,12 @@ export class Vegetation {
         const [x, z] = type === 'treeC' ? offThePaths(assets.meta.paths, assets.veg[start + k * 4], assets.veg[start + k * 4 + 1], 1.1 + 2.3 * scale) : [assets.veg[start + k * 4], assets.veg[start + k * 4 + 1]];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
         if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
-        const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-        if (!buckets.has(key)) buckets.set(key, new Map());
-        const m = buckets.get(key)!;
-        if (!m.has(type)) m.set(type, []);
-        m.get(type)!.push(x, z, assets.veg[start + k * 4 + 2], scale);
+        bucket(type, x, z, assets.veg[start + k * 4 + 2], scale);
       }
+    }
+    // the islands off the bay come last: their squares hold nothing else, so every plant of the big island keeps its dice
+    for (const [type, list] of Object.entries(assets.isles.veg)) if (TYPES[type]) for (let k = 0; k < list.length; k += 4) {
+      if (!world.isClear(list[k], list[k + 1], CLEAR_MARGIN[type] ?? 0)) bucket(type, list[k], list[k + 1], list[k + 2], list[k + 3]);
     }
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();

@@ -5,6 +5,8 @@ import { loadHeld } from '../game/held';
 import { whenRestored } from '../render/lost';
 import { AS_STORED, onPhone } from './phoneTextures';
 import { parseCave, type CaveData } from '../cave/data';
+import { parseIsles, type Isles } from '../world/isles/data';
+import type { FineGround } from '../world/isles/ground';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -40,7 +42,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
 // trees.glb: the jungle's trees and bushes)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'isles', 'trail', 'harbor', 'summit', 'newyear', 'strand'];
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'strand'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -54,6 +56,10 @@ export interface GameAssets {
   mapImage: HTMLImageElement;
   /** 回声洞: rock, lights and mouths (tools/cave/bake.mjs) */
   cave: CaveData;
+  /** the islands off Crescent Bay (tools/terrain/isles.mjs) */
+  isles: Isles;
+  /** set by applyIsles: their ground on a finer grid, and grid points where the water shaders are given a lower ground */
+  fine?: FineGround; waterline?: Map<number, number>;
 }
 
 async function fetchBuf(url: string): Promise<ArrayBuffer> {
@@ -167,7 +173,7 @@ export function registerParts(props: Map<string, PropPart[]>, g: GLTF, scan: boo
 
 export async function loadAssets(onProgress: (f: number, label: string) => void): Promise<GameAssets> {
   let done = 0;
-  const total = 32 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
+  const total = 35 + TERRAIN_LAYERS.length * 2 + SCAN_PACKS.length + MODEL_PACKS.length;
   const tick = (label: string) => { done++; onProgress(Math.min(1, done / total), label); };
   const track = <T>(p: Promise<T>, label: string): Promise<T> => p.then((v) => { tick(label); return v; });
 
@@ -186,7 +192,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
     ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true], ['art.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
-    ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false], ['stone_c.webp', true], ['stone_n.webp', false], ['carved_c.webp', true], ['carved_n.webp', false], ['boards_c.webp', true], ['boards_n.webp', false],
+    ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false], ['stone_c.webp', true], ['stone_n.webp', false], ['carved_c.webp', true], ['carved_n.webp', false], ['boards_c.webp', true], ['boards_n.webp', false], ['isles_c.webp', true], ['isles_n.webp', false],
   ];
 
   const scanLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -195,6 +201,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   const terrainP = Promise.all([loadLayerArray('_c', true, () => tick('地表')), loadLayerArray('_n', false, () => tick('地表'))]);
   const gltfsP = Promise.all(MODEL_PACKS.map((n) => track(scanLoader.loadAsync(`${BASE}models/${n}.glb`), '模型')));
   const caveP = track(fetchBuf('data/cave.dat').then(parseCave), '洞穴');
+  const islesP = track(loadImage('data/isles.png').then((im) => parseIsles(imageData(im))), '小岛');
   const [metaBuf, heightBuf, splatIm, auxIm, zonesBuf, vegBuf, mapImage, ...texList] = await Promise.all([
     track(fetchBuf('data/world.json'), '世界数据'),
     track(fetchBuf('data/height.bin'), '地形'),
@@ -226,6 +233,6 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
   tick('完成');
   return {
     meta, terrain: { color: terrainColor, normal: terrainNormal }, height, splat: imageData(splatIm), aux: imageData(auxIm), mapSize: splatIm.width,
-    zones: new Uint8Array(zonesBuf), veg: new Float32Array(vegBuf), tex, props, mapImage, cave: await caveP,
+    zones: new Uint8Array(zonesBuf), veg: new Float32Array(vegBuf), tex, props, mapImage, cave: await caveP, isles: await islesP,
   };
 }
