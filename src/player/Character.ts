@@ -416,6 +416,7 @@ export class Character {
     T.set((side === 'L' ? 1 : -1) * grip.off, grip.along, 0).multiplyScalar(-scale).applyQuaternion(FOOT).add(at);
     T.lerpVectors(C, T, w);
     this.lengthen(side, T);
+    if (w > 0.5) { this.busyHand.copy(T); this.busyFor = 2; }
     this.bendTo(upper, lower, hand, T, o.bend);
     // the forearm takes half of the hand's turn, so the wrist is not wrung
     lower.getWorldPosition(B); hand.getWorldPosition(C); hand.getWorldQuaternion(BQ);
@@ -453,6 +454,9 @@ export class Character {
     for (const bone of [lower, hand]) { this.grown.push({ bone, p: bone.position.clone() }); bone.position.multiplyScalar(k); }
     lower.updateWorldMatrix(false, true);
   }
+  /** Where a hand was last put on something (first person looks there), and for how many frames that is still true. */
+  readonly busyHand = new THREE.Vector3();
+  busyFor = 0;
   private grown: { bone: THREE.Object3D; p: THREE.Vector3 }[] = [];
 
   /** How far the back has to bow (radians, from `least` to `most`) for the palm of this arm to get to `at`. */

@@ -60,9 +60,9 @@ const STEADY = new Set<string>([]);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
-const LOOK_AT: Record<string, number> = { bellPullL: 0.4, bellPullR: 0.4, drumming: 0.85, cranking: 0.45, ropeRing: -0.05, brush: -0.1, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
+const LOOK_AT: Record<string, number> = { bellPullL: 0.55, bellPullR: 0.55, drumming: 0.85, cranking: 0.8, ropeRing: -0.05, brush: -0.45, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
 /** Movements whose hands are off to one side: how far the eyes turn from straight ahead (radians, positive to the left). */
-const LOOK_ASIDE: Record<string, number> = { bellPullL: 0.5, bellPullR: -0.5 };
+const LOOK_ASIDE: Record<string, number> = { bellPullL: 0.72, bellPullR: -0.72 };
 
 /**
  * The view through the character's own eyes. The body stays in the picture (arms, legs, whatever is held, all moving
@@ -94,6 +94,7 @@ export class FirstPerson {
   private faced = 0;
   private wasState = ''; private wasPose = ''; private wasAnim = '';
   private guide: { yaw: number | 'ahead' | null; pitch: number | null; t: number; rate: number } | null = null;
+  private aside = 0; private working = false; private workAt = new THREE.Vector3();
   private glanced = new THREE.Vector2();     // how far a glance at the hand has turned the eyes
   private neck = new THREE.Vector3();        // where the head sits, in the body's own frame, smoothed
   private live = false;
@@ -161,11 +162,17 @@ export class FirstPerson {
       rig.yaw -= input.lookX * 0.0024 * s;
       rig.pitch += input.lookY * 0.0022 * s * (rig.invertY ? -1 : 1);
     }
-    if (p.touch.looking && p.touch.glance) {
+    // what hands are put on is glanced at, whoever puts them there (not at the wheel or the oars, nor for long when the player would rather look about)
+    if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) this.aside = 1.5; else this.aside -= dt;
+    const c = p.character, work = c.busyFor > 0 && !this.ride && this.aside <= 0 && !p.touch.busy && (p.state === 'pose' || p.busy);
+    if (c.busyFor > 0) c.busyFor--;
+    if (work) this.workAt.lerp(c.busyHand, this.working ? 1 - Math.exp(-dt * 4) : 1);
+    this.working = work;
+    if (work || (p.touch.looking && p.touch.glance)) {
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) { p.touch.looking = false; this.glanced.set(0, 0); }
-      const to = V.copy(p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * 9);
+      const to = V.copy(work ? this.workAt : p.touch.look).sub(this.camera.position), flat = Math.hypot(to.x, to.z), k = 1 - Math.exp(-dt * (work ? 5 : 9));
       if (flat > 0.08 && !this.free) { const a = beyond(wrap(Math.atan2(to.x, to.z) + Math.PI - rig.yaw), 0.4) * k; rig.yaw += a; this.glanced.x += a; }
-      const a = beyond(clamp(Math.atan2(-to.y, flat), -0.8, 1.1) - rig.pitch, 0.3) * k;
+      const a = beyond(clamp(Math.atan2(-to.y, flat), -0.8, 1.1) - rig.pitch, work ? 0.14 : 0.3) * k;
       rig.pitch += a; this.glanced.y += a; this.guide = null;
     } else if (this.glanced.lengthSq() > 1e-6) {      // and back to where they were
       if (input && Math.abs(input.lookX) + Math.abs(input.lookY) > 1.5) this.glanced.set(0, 0);
@@ -247,7 +254,7 @@ export class FirstPerson {
   armed = false;
 
   private hands(dt: number): void {
-    const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
+    const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy || p.towed ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ? 1 : 0) - this.flat) * k;
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
@@ -275,7 +282,7 @@ export class FirstPerson {
         STICK.applyQuaternion(INV); KNUCKLES.applyQuaternion(INV);
         if (this.flat > 0.01) { STICK.lerp(D.set(s === 'L' ? -1 : 1, 0.1, 0), this.flat).normalize(); KNUCKLES.lerp(D.set(s === 'L' ? 0.12 : -0.12, 0, 1), this.flat).normalize(); }
         STICK.applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.applyQuaternion(TURN).applyQuaternion(BODY);
-        c.reach(s, V, { stick: STICK, knuckles: KNUCKLES });
+        { const n = c.busyFor; c.reach(s, V, { stick: STICK, knuckles: KNUCKLES }); c.busyFor = n; }      // (this is not work)
       }
     }
     if (this.gun >= 0.01) {
@@ -283,6 +290,7 @@ export class FirstPerson {
       V.set(GUN[0] + Math.sin(a) * 0.014 * pace, GUN[1] + Math.cos(a * 2) * 0.012 * pace - 0.02 * pace, GUN[2]).applyQuaternion(LOOK).applyQuaternion(BODY).add(EYE);
       STICK.set(0, 1, 0).applyQuaternion(LOOK).applyQuaternion(BODY); KNUCKLES.set(0.03, 0, 1).applyQuaternion(LOOK).applyQuaternion(BODY);
       c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY) });
+      c.busyFor = 0;
     }
   }
 

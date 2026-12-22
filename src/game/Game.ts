@@ -316,7 +316,7 @@ export class Game {
     this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
     this.interact.overlays.push((offer, hint) => {
-      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act, c.at ?? undefined); }
       this.sea.offers(offer, hint, this.time);
     });
     this.sea.bag = this.interact.bag;
@@ -811,6 +811,7 @@ export class Game {
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
     this.player.touch.bow(dt);
     this.first.arms(dt);
+    this.sea.rides.hold();
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;

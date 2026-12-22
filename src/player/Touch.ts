@@ -88,7 +88,7 @@ export class Touch {
     };
     if (!aim() && !on) return false;
     const yaw = Math.atan2(dir.x, dir.z), side = o.side ?? (Math.sin(yaw - p.yaw) > 0.45 ? 'L' : 'R'), moves = typeof on === 'function';
-    this.start({ seconds: o.seconds ?? 0.75, glance: true, bow: to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (_t: number, c: Contact) => {
+    this.start({ seconds: o.seconds ?? 0.75, glance: true, bow: p.state === 'swim' ? 0 : to.y < p.pos.y + 0.75 ? 0.8 : p.character.headless ? 0.35 : 0.6, [side]: (_t: number, c: Contact) => {
       if (moves) aim();
       c.at.copy(to);
       const low = dir.y < -0.75;          // from above the palm lies on it, else it is laid against it
@@ -140,6 +140,7 @@ export class Touch {
       ELBOW.set((s === 'L' ? 0.75 : -0.75), -0.7, -0.15).applyQuaternion(ch.root.quaternion);
       ch.reach(s, c.at, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW });
       ch.fingers(s, c.curl, w);
+      ch.busyFor = 0;      // (the eyes know already)
     }
   }
 }

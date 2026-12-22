@@ -17,6 +17,8 @@ export interface Offer {
   /** the hand closes round it: a handle, a rope, a cup */
   knob?: boolean;
 }
+/** How an overlay offers something: `at` as in `Offer` (left out: nothing is touched). */
+export type OfferNow = (text: string, fn: () => void, at?: Hold) => void;
 /** Clips that reach for something without knowing where it is. */
 const REACHING = new Set(['interact', 'push', 'take', 'wave', 'pick']);
 export type OfferProvider = (player: Player, time: number) => Offer | null;
@@ -39,7 +41,7 @@ export class Interact {
    * For tools that work in any state (hanging on a piton, flying, gliding): each is called every frame and may `offer` an E action
    * ahead of the built-in ones, or replace the hint line. Things that only matter on foot belong in `providers`.
    */
-  readonly overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[] = [];
+  readonly overlays: ((offer: OfferNow, hint: (text: string) => void) => void)[] = [];
   /** Called with a short message when something is picked up. */
   onNotice: (text: string) => void = () => {};
   /** Called with a short message that is not a pick-up (finished a snack…). */
@@ -60,7 +62,7 @@ export class Interact {
   update(input: Input | null, time: number, hour: number): void {
     const p = this.player, pos = p.pos;
     let prompt: Prompt | null = null, hint = '', act: (() => void) | null = null, chosen: Offer | null = null;
-    const offer = (text: string, fn: () => void) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; } };
+    const offer: OfferNow = (text, fn, at) => { if (!prompt) { prompt = { key: 'E', text }; act = fn; if (at) chosen = { text, act: fn, at }; } };
     this.trees.update(time);
     let override = '';
     for (const overlay of this.overlays) overlay(offer, (text) => { override = text; });
@@ -126,9 +128,9 @@ export class Interact {
   private carryOut(act: () => void, o: Offer | null): void {
     const p = this.player, was = p.state;
     act();
-    if (!o || o.at === null || p.touch.busy || was !== 'ground') return;
+    if (!o || o.at === null || p.touch.busy || (was !== 'ground' && was !== 'swim')) return;
     const clip = p.state === 'pose' ? p.posing ?? '' : p.busy ? p.gestured : '';
-    if (p.state === 'ground' ? clip === '' || REACHING.has(clip) || o.at : p.state === 'pose' && REACHING.has(clip)) p.touch.press(o.at ?? null, { knob: o.knob, seconds: clip ? 0.8 : 0.7 });
+    if (p.state !== 'pose' ? clip === '' || REACHING.has(clip) || o.at : p.state === 'pose' && REACHING.has(clip)) p.touch.press(o.at ?? null, { knob: o.knob, seconds: clip ? 0.8 : 0.7 });
   }
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
