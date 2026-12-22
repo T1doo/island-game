@@ -75,6 +75,8 @@ export const ACTS = {
   bake: { ...COUNTER, keep: ['dough'], steps: [{ a: 'n_knead', t: 16.8, hold: ['dough'] }, { a: 'n_arrange', t: 8.2, hold: ['dough'] }, { a: 'n_knead', t: 11.2, hold: ['dough'] }, { a: 'n_counter', t: 6, hold: ['dough'] }] },
   /** the balloon: is the sky any good, and the envelope still in one piece? */
   check: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 8 }, { a: 'n_wipe', t: 3.9 }, { a: 'n_scan', t: 6.8 }, { a: 'n_back', t: 6.2 }] },
+  /** 秦姐 at the regulator of the little train (rail/Train.ts moves her and lays her hands on it) */
+  engine: { ...COUNTER, steps: [{ a: 'footplate', t: 30 }] },
   /** loosening up in the morning */
   warm: { ...STAND, steps: [{ a: 'n_stretch', t: 8.2 }, { a: 'n_swing', t: 8 }, { a: 'n_squats', t: 10 }, { a: 'n_akimbo', t: 4 }, { a: 'n_swing', t: 4.8 }] },
   wake: { ...STAND, steps: [{ a: 'n_yawn', t: 4.2 }, { a: 'n_stretch', t: 8.2 }, { a: 'idle', t: 4 }] },
@@ -365,6 +367,13 @@ export const PEOPLE: Person[] = [
     look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8a6a2', beard: true, moustache: true, top: 'Top_Shirt', topColor: '#2f4f7f', topAccent: '#e8d9bd', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#6b5236', bottomAccent: '#c9a45a', swimColor: '#2f4f7f', shoes: 'Shoes_Sandals', shoesColor: '#5a3a22' },
     wear: [{ id: 'hatBamboo' }],
     day: [{ h: 0, at: 'boat:trader', do: 'shop' }],
+  },
+  {
+    // the driver of the little steam train: wherever the engine is, so is she (see rail/Train.ts)
+    id: 'qinjie', post: { building: 'train', role: 'driver' },
+    look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Bun', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#e9e2d0', topAccent: '#2c4a63', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#2c4a63', bottomAccent: '#c9a45a', swimColor: '#2c4a63', over: 'Over_Vest', overColor: '#2f4660', hat: 'Hat_Cap', hatColor: '#22344a', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
+    wear: [{ id: 'neckTowel', tint: 0xc2352b }],
+    day: [{ h: 0, at: 'train:driver', do: 'engine' }],
   },
 ];
 

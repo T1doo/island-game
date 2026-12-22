@@ -768,3 +768,50 @@ def scroll_wide(k):
 
 
 HANGING.add('scroll_wide')
+
+
+# ================================================================ books
+def _books(k, x, y, z, n, rnd, w=0.19, d=0.27, cased=True, yaw=0.0):
+    """Thread-bound books lying on each other, the lowest ones in a cloth case; the cut edges look to +z. Gives the height."""
+    with k.push(x, y, z, yaw=yaw):
+        h = 0.0
+        if cased:                                                            # four volumes in their case with bone pegs
+            t = rnd.uniform(0.062, 0.078)
+            m = 'navy' if rnd.random() < 0.7 else 'sage_fabric'
+            k.box(-w / 2, 0, -d / 2, w / 2, t, d / 2 - 0.004, m, r=0.004, seg=1)
+            k.box(-w / 2 + 0.006, 0.007, d / 2 - 0.006, w / 2 - 0.006, t - 0.007, d / 2, 'paper', flat=True)
+            k.box(-w / 2 + 0.02, t, -d / 2 + 0.03, -w / 2 + 0.055, t + 0.0008, d / 2 - 0.05, 'paper', flat=True)
+            h = t + 0.001
+        for _ in range(n):
+            t, a = rnd.uniform(0.011, 0.018), rnd.uniform(-0.012, 0.012)
+            k.box(-w / 2 + a, h, -d / 2, w / 2 + a - 0.004, h + t, d / 2 - 0.008 + a, 'navy' if rnd.random() < 0.55 else 'sand_fabric', flat=True)
+            k.box(-w / 2 + a + 0.003, h + 0.002, d / 2 - 0.009 + a, w / 2 + a - 0.007, h + t - 0.002, d / 2 - 0.006 + a, 'paper', flat=True)
+            h += t
+        return h
+
+
+@item('book_case', w=1.24)
+def book_case(k, w=1.24, h=1.5, d=0.34, seed=8):
+    """A smaller open case for the room upstairs (back at -z)."""
+    rnd, q, b = random.Random(seed), w / 2, d / 2
+    k.box(-q, 0.06, -b, q, h, -b + 0.016, B)
+    k.box(-q - 0.025, h - 0.03, -b, q + 0.025, h + 0.01, b + 0.025, W, r=0.007)
+    for x in (-q, q - 0.032):
+        k.box(x, 0, -b, x + 0.032, h, b, W, r=0.004, seg=1)
+    for j, y in enumerate((0.12, 0.5, 0.84, 1.17)):
+        k.box(-q, y - 0.024, -b, q, y, b - 0.006, W, r=0.004, seg=1)
+        x = -q + 0.045
+        while x + 0.2 < q - 0.03:
+            if rnd.random() < 0.14:
+                x += 0.12
+                continue
+            y1 = y
+            for c in range(rnd.choice((1, 2, 3))):
+                if y1 - y > 0.17:
+                    break
+                y1 += _books(k, x + 0.1, y1, rnd.uniform(-0.01, 0.014), rnd.randint(0, 2), rnd, yaw=rnd.uniform(-2, 2))
+            x += 0.207
+    with k.push(0.3, h + 0.01, 0.0):
+        k.lathe([(0.04, 0), (0.07, 0.05), (0.06, 0.13), (0.025, 0.18), (0.034, 0.21), (0.027, 0.21), (0, 0.17)], 'celadon', seg=20)
+    _books(k, -0.3, h + 0.01, 0, 2, rnd, yaw=8)
+    k.col(-q, 0, -b, q, h, b)

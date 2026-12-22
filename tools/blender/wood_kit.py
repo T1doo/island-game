@@ -120,8 +120,8 @@ def crown(leaf, bark, lobes, arms, seed, size=2.5, clumps=9, per=10, floor=10.6,
     leafage(leaf, sprays, lo, hi, dark, 3 if lod == 0 else 2, cc, np.array([reach, max(l[1] + l[4] for l in lobes) - cc[1] + 0.5, reach]))
 
 
-def vine(leaf, rng, pts, r=0.012, n=20, size=0.07, bloom=None, droop=0.6):
-    """A thin runner through `pts` with leaves on both sides and now and then a flower."""
+def vine(leaf, rng, pts, r=0.012, n=20, size=0.07, bloom=None, droop=0.6, broad=False):
+    """A thin runner through `pts` with leaves on both sides and now and then a flower. broad: heart-shaped leaves of a gourd."""
     P, _ = smooth([np.array(p, float) for p in pts], [r] * len(pts), 3)
     tube(leaf, P, [r * (1 - 0.6 * i / len(P)) for i in range(len(P))], 4, [hexc('#5a5a34')] * len(P), [Z0] * len(P))
     for k in range(n):
@@ -142,6 +142,19 @@ def vine(leaf, rng, pts, r=0.012, n=20, size=0.07, bloom=None, droop=0.6):
                 leaf.quad(*[leaf.add(leaf.v[i_], -d, shade(col, 0.8)) for i_ in ids])
             continue
         g, s = shade(mix(hexc('#4f8a34'), hexc('#8ab84e'), rng.random()), rng.uniform(0.8, 1.1)), size * rng.uniform(0.75, 1.3)
+        if broad:                                    # a folded heart on its stalk, the tip hanging
+            o = c + d * s * 0.3
+            tube(leaf, [c, o], [0.0045, 0.0035], 3, [hexc('#7a9a4a')] * 2, [Z0] * 2, cap=False)
+            rib = [o, o + d * s * 0.42 + up * s * 0.05, o + d * s * 0.8 - UP * s * droop * 0.12, o + d * s * 1.12 - UP * s * droop * 0.34]
+            rim = [(-0.2, 0.26, 0.05), (0.12, 0.52, 0.1), (0.5, 0.47, 0.06), (0.82, 0.24, -0.04 * droop)]
+            for sg in (1, -1):
+                nn = norm(up * sg + UP * 0.25 * sg)
+                mid = [leaf.add(q, nn, shade(g, 0.84 + 0.05 * i)) for i, q in enumerate(rib)]
+                for e in (1, -1):
+                    out = [leaf.add(o + d * s * a + side * s * b * e + up * s * h - UP * s * droop * 0.1 * a, norm(nn + side * e * 0.25 * sg), shade(g, 1.0 + 0.1 * (i % 2))) for i, (a, b, h) in enumerate(rim)]
+                    for t in ((mid[0], out[0], out[1]), (mid[0], out[1], mid[1]), (mid[1], out[1], out[2]), (mid[1], out[2], mid[2]), (mid[2], out[2], out[3]), (mid[2], out[3], mid[3])):
+                        leaf.tri(*(t if sg * e > 0 else t[::-1]))
+            continue
         for sg in (1, -1):
             nn = norm(up * sg + UP * 0.3 * sg)
             ids = [leaf.add(c, nn, shade(g, 0.75)), leaf.add(c + d * s * 0.5 + side * s * 0.36 + up * s * 0.08, nn, g), leaf.add(c + d * s * 1.15 - UP * s * droop * 0.4, nn, shade(g, 1.12)), leaf.add(c + d * s * 0.5 - side * s * 0.36 + up * s * 0.08, nn, g)]
@@ -299,7 +312,7 @@ def bolt(solid, p, n, r=0.035):
     cylinder(solid, np.array(p), np.array(p) + n * 0.026, r * 0.5, r * 0.45, 6, shade(IRON, 1.3))
 
 
-def coil_round(solid, c, r, turns, w=0.018, col=ROPE, M=None):
+def coil_round(solid, c, r, turns, w=0.018, col=ROPE, M=None, seg=18, sides=5):
     from skit import torus
     for k in range(turns):
-        torus(solid, np.array(c) + UP * (k - (turns - 1) / 2) * w * 1.75, r + 0.4 * w, w, shade(col, 0.86 + 0.12 * (k % 2)), 18, 5, M=M)
+        torus(solid, np.array(c) + UP * (k - (turns - 1) / 2) * w * 1.75, r + 0.4 * w, w, shade(col, 0.86 + 0.12 * (k % 2)), seg, sides, M=M)

@@ -23,6 +23,7 @@ export const NEWS: News[] = [
   { who: 'yunpopo', after: 'tea.made.burnt', line: '[笑]昨天谁把我的锅炒出烟来了？是你吧！|[点]没事，再来一锅，手快一点。' },
   { who: 'yunpopo', after: 'tea.made.green', line: '[点]你炒的那锅绿茶，我偷偷尝了一口。|[笑]鲜！这双手，可以留下来给我帮忙了。' },
   { who: 'qinghe', after: 'tea.made.green', line: '[笑]云婆婆说，山上来了个会炒茶的。|[点]她可是很少夸人的。' },
+  { who: 'muqing', after: 'towels.met', line: '[笑]听说您床上也来了位客人？|[想]可我问遍了客房部，谁都说不是自己叠的。' },
   { who: 'doudou', after: 'cups.pass', line: '[摇]总部？什么总部？我什么都不知道。|[笑]……口令正确！' },
   { who: 'chenbo', after: 'lamp.answered', line: '[想]那天夜里，雾号响了三声长的。|我推开窗，山顶上有盏灯，也亮了三下。|[点]是老守灯人。他还在看着呢。' },
   { who: 'shitou', after: 'lamp.answered', line: '[想]望海阁楼上那盏铜灯，天天有人擦。|[笑]我从来没碰见过是谁。你碰见过没有？' },

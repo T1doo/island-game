@@ -1,7 +1,7 @@
 /**
  * 林中湖, the lake in the western rainforest: its shape, and where everything round it stands. The ground is carved to
  * this in West.ts, the water is drawn in Waterworks.ts, the models are placed in Landmarks.ts and brought to life in
- * game/play/Lake.ts. The slide's line is repeated in tools/blender/forest_lake.py: change both.
+ * game/play/Lake.ts. The slide's line is repeated in tools/blender/wood_lake.py: change both.
  * Coordinates are metres, +x east, +z south.
  */
 export const LAKE_LEVEL = 21.5;
@@ -46,3 +46,6 @@ export function slidePoint(s: number, out: { x: number; y: number; z: number }):
 }
 /** Inner radius of its half pipe. */
 export const SLIDE_BORE = 0.52;
+
+/** The level direction in which it leaves its house. */
+export const SLIDE_WAY = (() => { const a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 }; slidePoint(0, a); slidePoint(1 / 6, b); const l = Math.hypot(b.x - a.x, b.z - a.z); return { x: (b.x - a.x) / l, z: (b.z - a.z) / l }; })();

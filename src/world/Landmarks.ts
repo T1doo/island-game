@@ -2,7 +2,7 @@ import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
 import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
-import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
+import { BANK, BUTTS, FLOOR, GOURDS, PAVE, RAIL, SHED, STAND } from './Range';
 import { BATH, byTree, POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
@@ -14,6 +14,7 @@ import type { FishingSpot } from '../game/play/Fishing';
 import type { HutSpot } from '../game/play/Huts';
 import type { ChimeSpot } from '../game/play/Chimes';
 import type { PotSpot } from '../game/play/CrabPots';
+import type { PadSpot } from '../game/play/Helipads';
 import type { RackSpot } from '../game/play/FishRack';
 import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { TentSpot } from '../game/play/Naps';
@@ -32,7 +33,7 @@ import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
 import { Carving } from './Carving';
 import { BELLS, bellFoot, DOCK, DOCK_AT, ROCKS, STAGE, STAGE_AT, TRUNK } from './RiverTrip';
-import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE, SLIDE_WAY } from './Lake';
 import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
@@ -58,7 +59,7 @@ export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null; feast: FeastSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
-  chimes: ChimeSpot[]; racks: RackSpot[]; pots: PotSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
+  chimes: ChimeSpot[]; racks: RackSpot[]; pots: PotSpot[]; pads: PadSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
   lookout: LookoutSpot | null; /** beside things worth a picture, but for the summit's stone */ photos: PhotoSpot[]; gate: GateSpot | null; peak: PeakSpot | null; cups: CupSpot | null; tea: TeaSpot | null;
 }
@@ -71,7 +72,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { racks: [], pots: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, photos: [], gate: null, feast: null, peak: null, cups: null, tea: null };
+  readonly spots: PlaySpots = { racks: [], pots: [], pads: [], swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, photos: [], gate: null, feast: null, peak: null, cups: null, tea: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -466,11 +467,16 @@ export class Landmarks {
   private range(): void {
     const w = this.world, at = (ahead: number, right: number) => [STAND.x + ahead, STAND.z + right] as const, y = w.terrainAt(STAND.x, STAND.z), back = -Math.PI / 2;
     this.put('archeryShed', SHED.x, SHED.z, SHED.yaw, { y, solid: 'mesh', far: 260 }, 3.4);
-    w.platforms.push({ minX: SHED.x - 1.3, maxX: SHED.x + 1.3, minZ: SHED.z - 2.5, maxZ: SHED.z + 2.5, y: y + 0.16 });
+    w.platforms.push({ minX: SHED.x - 1.46, maxX: SHED.x + 1.46, minZ: SHED.z - 2.66, maxZ: SHED.z + 2.66, y: y + FLOOR }, { minX: SHED.x + 1.46, maxX: SHED.x + 2.86, minZ: SHED.z - 1.9, maxZ: SHED.z + 1.9, y: y + PAVE });
+    w.keepClear(STAND.x - 0.1, STAND.z - 1, 1.2); w.keepClear(STAND.x - 0.1, STAND.z + 1, 1.2);
+    this.route.trail.side.carving.add({ text: '百步穿杨', x: SHED.x + 1.354, y: y + 2.3, z: SHED.z, yaw: SHED.yaw });
+    for (const x of [-1.93, -1.45]) this.seats.push({ x: SHED.x - 0.68, y: y + FLOOR + 0.45, z: SHED.z - x, yaw: SHED.yaw, text: '坐下看射箭' });
+    this.lamps.push({ x: SHED.x + 0.1, y: y + 2.22, z: SHED.z, r: 4.2, color: WARM, halo: 0.5, floor: y + FLOOR });
     for (const b of BUTTS) this.put('strawButt', ...at(b.ahead, b.right), back, { solid: 'mesh', far: 220 }, 1);
     this.put('slideRail', ...at(RAIL.ahead, RAIL.right), back, { solid: 'mesh', far: 220 }, 0);
     this.put('gourdFrame', ...at(GOURDS.ahead, GOURDS.right), back, { solid: 'mesh', far: 220 }, 0);
-    for (const r of BANK.rights) this.put('strawBank', ...at(BANK.ahead, r), back, { solid: 'mesh', far: 260 }, 1.6);
+    this.put('strawBank', ...at(BANK.ahead, BANK.right), back, { solid: 'mesh', far: 300 }, 0);
+    for (let r = -6; r <= 8.4; r += 1.8) w.keepClear(...at(BANK.ahead, r), 1.7);
     this.lamp(SHED.x + 1.2, SHED.z - 3.2, 0.8, 6); this.lamp(SHED.x + 1.2, SHED.z + 3.2, Math.PI - 0.8, 6);
     this.sign(-229.5, -203.6, '林间射箭场', '在棚子前按提示拿弓');
   }
@@ -483,6 +489,9 @@ export class Landmarks {
     this.lamps.push({ x: JETTY.x - 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 10.5, r: 3.4, color: WARM, floor: D }, { x: JETTY.x + 2.2, y: LAKE_LEVEL + 2.38, z: JETTY.shore - 7.12, r: 3.4, color: WARM, floor: D });
     // feet in the water, the fall straight ahead
     this.seats.push({ x: pad.minX + 0.12, y: D, z: -79.4, yaw: -Math.PI / 2, text: '坐在栈台边' }, { x: -188.2, y: D, z: pad.minZ + 0.12, yaw: Math.PI, text: '坐在栈台边' });
+    const carving = this.route.trail.side.carving, [ax, ay, az] = SLIDE[0], along = Math.atan2(SLIDE_WAY.x, SLIDE_WAY.z);
+    carving.add({ text: '映月渡', x: JETTY.x, y: LAKE_LEVEL + 2.99, z: JETTY.shore - 0.41, yaw: 0 });
+    carving.add({ text: '飞花滑道', x: ax - SLIDE_WAY.x * 2.707, y: ay + 2.26, z: az - SLIDE_WAY.z * 2.707, yaw: along + Math.PI });
     this.put('brookBridge', -212.8, -99, 0, { y: 31.22, solid: 'mesh', far: 260 }, 2.6);
     this.put('waterSlide', SLIDE[0][0], SLIDE[0][2], 0, { y: SLIDE[0][1], solid: 'mesh', far: 420 }, 0);
     for (const [x, z, yaw] of LAKE_BENCHES) this.bench(x, z, yaw);
