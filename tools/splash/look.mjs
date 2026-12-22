@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core';
 const prefix = process.argv[2] || 'splash';
 const only = process.env.ONLY?.split(',');
-const SIZES = { desk: [1600, 900, false, 1], phone: [844, 390, true, 2], tablet: [1024, 768, true, 1], wide: [1720, 720, false, 1], small: [640, 360, true, 2], upright: [390, 844, true, 1] };
+const SIZES = { desk: [1600, 900, false, +(process.env.DPR || 1)], phone: [844, 390, true, 2], tablet: [1024, 768, true, 1], wide: [1720, 720, false, 1], small: [640, 360, true, 2], upright: [390, 844, true, 1] };
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars'] });
 for (const [name, [w, h, touch, dpr]] of Object.entries(SIZES)) {
   if (only && !only.includes(name)) continue;
