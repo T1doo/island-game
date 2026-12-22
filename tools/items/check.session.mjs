@@ -20,15 +20,18 @@ export default async ({ page, shot, run }) => {
   if (ONLY.includes('eat')) {
     await go(X, Z);
     for (const [what, t] of [['banana', 1.9], ['coconut', 3.6], ['juice', 1.4], ['skewer', 1.4]]) {
-      console.log(what, await run((g, w) => g.snacks.eat(w), what)); await see(what, t, 1.5, 1.25, 0.35, 0.1); await see(what + '-after', 6, 2.6);
+      console.log(what, await run((g, w) => g.snacks.eat(w), what)); await see(what, t, 1.5, 1.25, 0.35, 0.1); await run((g) => { g.renderEnabled = false; for (let i = 0; i < 400; i++) g.step(1 / 30); });
     }
   }
   if (ONLY.includes('fish')) {
     await run((g) => { const s = g.play.fishing.spots[0]; g.player.teleport(s.x, s.z, s.y); g.rig.snap?.(); });
     await see('stand', 0.3, 3, 0.6, 0.6, 0.8); await key('KeyE'); await see('cast', 3, 3.4, 1.2, 0.9);
-    // hold up one after another of what can be caught
-    for (const id of ['tuna', 'grouper', 'koi', 'junkBoot']) {
-      const ok = await run((g, id) => { const f = g.play.fishing; return f.testCatch ? f.testCatch(id) : null; }, id); if (ok === null) break; await see('catch-' + id, 1.2, 2, 1.2, 0.5, 0.1);
+    for (let k = 0; k < 3; k++) {          // strikes at every bite and holds up what comes out
+      const what = await run((g) => {
+        const f = g.play.fishing; g.renderEnabled = false;
+        const until = (ok) => { for (let i = 0; i < 1500 && !ok(); i++) { if (f.phase === 'bite') f.wantStrike = true; g.step(1 / 30); } };
+        until(() => f.phase !== 'show'); until(() => f.phase === 'show' && f.t > 0.9); g.renderEnabled = true; return f.caught?.text;
+      }); console.log(what); await see('catch-' + k, 0.3, 2, 1.25, 0.45, 0.1);
     }
   }
   if (ONLY.includes('air')) {
@@ -40,7 +43,8 @@ export default async ({ page, shot, run }) => {
     for (const w of [['hatPirate', 'shades', 'necklace'], ['crown', 'flower', 'lei']]) { await run((g, w) => { for (const i of w) g.inventory.wear(i, true); }, w); await see('wear-' + w[0], 0.6, 1.4, 1.5, 0.4, 0.05); }
   }
   if (ONLY.includes('bag')) {
-    const chest = await run((g) => { const c = g.chests.list?.[0] ?? null; return c && { x: c.x, z: c.z }; }); console.log('chest', JSON.stringify(chest));
+    const chest = await run((g) => { const c = g.chests.list?.[0] ?? null; return c && { x: c.x, z: c.z }; }); 
+    if (chest) { await run((g, c) => { const p = g.player; p.teleport(c.x + 0.2, c.z + 1.3); p.yaw = Math.PI; g.rig.snap?.(); }, chest); await see('chest-shut', 0.3, 2.2, 0.4, Math.PI - 0.5, 0.9); await key('KeyE'); await see('chest', 1.6, 2.2, 0.4, Math.PI - 0.5, 0.9); }
     await run((g) => { g.renderEnabled = true; g.step(1 / 60); g.menu.open?.('bag'); }); await new Promise((r) => setTimeout(r, 1200)); await shot(`${TAG}-bag`);
   }
   console.log(`programs ${base} at the start, ${last} at the end`);
