@@ -126,10 +126,7 @@ def deck(R):
     P = R.P
     P('sign_camp', 0, 3.75, 7.32, s=1.1)
     P('hammock_net', -5.6, 0, 7.35, o=1)
-    P('outdoor_chair', 4.2, 0, 6.5, 8, o=1)
-    P('outdoor_chair', 5.9, 0, 6.5, -8, o=1)
-    P('side_table_wood', 5.05, 0, 6.5, o=1)
-    P('lantern', 5.05, 0.46, 6.5, o=1)
+    P('gomoku_table', 5.05, 0, 6.75, o=1)
     P('planter_box', -3.7, 0, ZF + 0.42, o=1)
     P('planter_box', 3.7, 0, ZF + 0.42, o=1)
     for s in (-1, 1):

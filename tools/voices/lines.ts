@@ -11,6 +11,7 @@ import { FAVOURITES, FISH_GIFT, GRILL, GRILL_NONE } from '../../src/game/npc/fis
 import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
 import { STAY, THERE } from '../../src/game/npc/sitting';
 import { ASK, CUPS_WHO, RIGHT, TASKS, WAITING } from '../../src/game/npc/cups';
+import { LATTE } from '../../src/game/npc/latte';
 import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
 import { SKY_LINES } from '../../src/game/npc/weatherLines';
@@ -34,6 +35,7 @@ for (const x of NEWS) add(x.who, x.line);
 for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);
 for (const l of [ASK, WAITING, RIGHT, ...TASKS]) add(CUPS_WHO, l);
+add(LATTE.who, LATTE.line);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'] };
 for (const p of PEOPLE) {

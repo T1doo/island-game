@@ -91,6 +91,7 @@ import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
 import { Parlour } from './parlour/Parlour';
 import { Islanders } from './npc/Islanders';
+import { LATTE } from './npc/latte';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
@@ -661,6 +662,7 @@ export class Game {
         newYear: NEW_YEAR.on,
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
+      this.dining.foam.host = { store: this.play.store, sitter: () => this.fauna.pals.nearest(this.player.pos), proud: () => this.npcs.callOver(LATTE.who, LATTE.line, 16) };
       this.scene.add(this.npcs.group);
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);

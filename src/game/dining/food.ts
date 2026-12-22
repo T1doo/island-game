@@ -17,6 +17,8 @@ export interface FoodModel {
   /** food: the morsel that goes to the mouth, on its fork or spoon (handle towards -z); nothing to hold for finger food */
   bite: THREE.Object3D | null;
   tool: THREE.Object3D | null;
+  /** drinks: something lies on the surface of it, sinks with it and shrinks with the cup (Foam) */
+  floats: ((o: THREE.Object3D) => void) | null;
   /** drinks: where the hand takes hold, above the table */
   grip: number;
 }
@@ -63,7 +65,7 @@ function sinking(drink: THREE.Object3D, float: THREE.Object3D | null): (k: numbe
   radius[0] = Math.max(radius[0], radius[1] * 0.96);
   const R = (y: number) => { const t = THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1) * N, i = Math.min(N - 1, Math.floor(t)); return radius[i] + (radius[i + 1] - radius[i]) * (t - i); };
   let low = 0;
-  if (float) low = new THREE.Box3().setFromObject(float).min.y;
+  if (float?.children.length) low = new THREE.Box3().setFromObject(float).min.y; else if (float) low = y1;
   let now = 1;
   return (k) => {
     if (k === now) return;
@@ -84,6 +86,9 @@ function sinking(drink: THREE.Object3D, float: THREE.Object3D | null): (k: numbe
     }
   };
 }
+
+/** drinks with a surface to draw on */
+const SURFACE = new Set(['latte']);
 
 let job: Promise<Map<string, FoodModel>> | null = null;
 /** Every dish by its id in menus.ts, loaded once, when someone first comes near a place that serves food. */
@@ -113,15 +118,17 @@ export function loadDishes(): Promise<Map<string, FoodModel>> {
       if (base) group.add(base);
       const portions = [...p.keys()].filter((k) => /^p\d+$/.test(k)).sort((a, b) => +a.slice(1) - +b.slice(1)).map((k) => p.get(k)!);
       if (portions.length) group.add(...portions);
-      const model: FoodModel = { group, portions, held: null, level: null, bite: p.get('bite') ?? null, tool: p.get('tool') ?? null, grip: GRIP[id] ?? 0.062 };
+      const model: FoodModel = { group, portions, held: null, level: null, bite: p.get('bite') ?? null, tool: p.get('tool') ?? null, floats: null, grip: GRIP[id] ?? 0.062 };
       if (drink) {
-        const wrap = new THREE.Group(), raft = float ? new THREE.Group().add(float) : null;
+        const wrap = new THREE.Group(), raft = float || SURFACE.has(id) ? new THREE.Group() : null;
+        if (float) raft!.add(float);
         wrap.add(drink);
         model.held = new THREE.Group();
         model.held.add(p.get('held')!, wrap);
         if (raft) model.held.add(raft);
         group.add(model.held);
         model.level = sinking(wrap, raft);
+        if (raft && !float) model.floats = (o) => { raft.add(o); };
       }
       if (model.bite) model.bite = new THREE.Group().add(model.bite);          // the packing left a scale on the part itself
       if (model.tool) model.tool = new THREE.Group().add(model.tool);
