@@ -18,12 +18,14 @@ const TINY = 0.3;                               // size of a hat for a crab
 
 /** Where the hat is that the player took off. */
 type Rest = 'head' | 'sand' | 'lap' | 'crab' | 'left';
-type Phase = 'none' | 'wait' | 'come' | 'peek' | 'lead' | 'show' | 'ready' | 'digging' | 'gift' | 'bye' | 'fright';
+type Phase = 'none' | 'wait' | 'come' | 'peek' | 'lead' | 'show' | 'ready' | 'digging' | 'gift' | 'dance' | 'put' | 'bye' | 'fright';
+/** What it is up to: the first time it wants its own small hat dug out; after that a find, a dance, or a turn round whoever lies there. */
+type Act = 'gift' | 'find' | 'dance' | 'round';
 
 /**
- * Lying down, the player puts the hat beside the head on the sand, or on the lap where there is no sand. And some hats
- * do not stay where they were put: something lives under this one. It walks off, stands still as soon as it is
- * caught at it, and leads whoever follows to a place where digging pays.
+ * Lying down, the player puts the hat beside the head on the sand, or on the lap where there is no sand. On the sand a
+ * hermit crab comes for it at once, every time: it walks off with the hat, stands still as soon as it is caught at it, and
+ * leads whoever follows to a place where digging pays, or dances there. Whoever stays lying gets the hat carried back.
  */
 export class Hats implements BeachToy {
   private hat: LooseHat | null = null;           // the player's own
@@ -45,11 +47,14 @@ export class Hats implements BeachToy {
   private goal = new THREE.Vector3();
   private burst = 0; private going = false; private still = 0; private near_ = 0; private dash = 0; private lost = 0; private ticks = 0; private scratch = 0;
   private slip = new THREE.Vector3(); private slipFrom = new THREE.Matrix4();
-  private wasLying = false; private again = 0;
+  private wasLying = false;
   private hole: THREE.Group;
   private prints: THREE.InstancedMesh; private printed = 0; private lastPrint = new THREE.Vector3();
-  private first = false;
-  private tries = 0;
+  private first = false; private act: Act = 'gift'; private wears = false;
+  private bare = false;                          // its cover has been taken, and it goes on without
+  private way: THREE.Vector3[] = [];             // where it still goes after this
+  private met = false;                           // it has come for whoever lies there now
+  private pace = 1; private twice = true;        // how it feels today
 
   constructor(private ctx: PlayCtx, private digs: Digs, private clods: Clods) {
     this.crab = new HermitCrab(ctx);
@@ -80,7 +85,7 @@ export class Hats implements BeachToy {
   /** Free dry sand beside the head for something `r` wide, or null. */
   private beside(head: THREE.Vector3, yaw: number, r: number): boolean {
     const w = this.ctx.world, lx = Math.cos(yaw), lz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    for (const f of [0.02, 0.25, -0.2]) for (const s of [0.74, -0.74, 0.92, -0.92, 1.15, -1.15]) {
+    for (const f of [0.02, 0.25, -0.2, 0.6, 0.95]) for (const s of [0.74, -0.74, 0.92, -0.92, 1.15, -1.15]) {
       const x = head.x + lx * s + fx * f, z = head.z + lz * s + fz * f;
       if (!this.sand(x, z, r) || Math.abs(w.terrainAt(x, z) - head.y) > 0.95) continue;
       this.spot.set(x, w.terrainAt(x, z), z);
@@ -145,7 +150,9 @@ export class Hats implements BeachToy {
     if (!hat) return;
     if (ch.hatName !== this.hatOf) { this.drop(); if (this.phase !== 'none') this.leave(); return; }      // dressed anew meanwhile
     if (this.rest === 'head') { hat.obj.visible = false; return; }
-    if (!lying && !this.back && (this.rest === 'sand' || this.rest === 'lap')) this.fetch();
+    if (!lying && !this.back && (this.rest === 'sand' || this.rest === 'lap')) {
+      if (this.rest === 'sand' && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 3) this.rest = 'left'; else this.fetch();      // too far to reach from here
+    }
     if (this.rest === 'left' && !this.back && !this.reach.then && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 28) this.fetch();
     this.move = Math.min(1, this.move + dt / (this.back ? 0.55 : 0.95));
     const k = this.back ? smooth(0.1, 1, this.move) : smooth(0.35, 1, this.move);
@@ -179,16 +186,32 @@ export class Hats implements BeachToy {
 
   // ---------------------------------------------------------------- what lives under it
   /** The hat on the crab: the player's, or the one that belongs to nobody. */
-  private get cover(): LooseHat | null { return this.first ? (this.rest === 'crab' || this.rest === 'left' ? this.hat : this.old) : null; }
+  private get cover(): LooseHat | null { return this.bare ? null : this.rest === 'crab' || this.rest === 'left' ? this.hat : this.first ? this.old : null; }
 
   private begin(own: boolean): boolean {
-    const n = this.ctx.store.get(WALKS), pl = this.ctx.player;
-    this.first = n < 1;
-    if (!this.first && (this.again > 0 || Math.random() > 0.4)) { this.again = Math.max(this.again, 60); return false; }
-    const p = own && this.first ? this.spot : pl.pos;
-    if (!this.findGoal(p)) return false;
-    this.t = this.first ? 11 + this.tries * 14 : 12 + Math.random() * 20;
-    this.phase = 'wait';
+    const pl = this.ctx.player, p = own ? this.spot : pl.pos;
+    this.first = this.ctx.store.get(WALKS) < 1; this.wears = !this.first; this.bare = false; this.way = [];
+    this.pace = this.first ? 1 : 0.85 + Math.random() * 0.6; this.twice = this.first || Math.random() < 0.3;
+    const before = this.act, acts: Act[] = this.first ? ['gift'] : Math.random() < 0.5 ? ['find', 'round', 'dance'] : Math.random() < 0.5 ? ['round', 'dance', 'find'] : ['dance', 'find', 'round'];
+    if (!this.first && acts[0] === before) acts.push(acts.shift()!);      // never the same twice in a row
+    for (const act of acts) {
+      if (act === 'round' ? !own || !this.lap() : !this.findGoal(p)) continue;
+      this.act = act; this.t = own ? 1.2 : 1.6; this.phase = 'wait';
+      return true;
+    }
+    return false;
+  }
+
+  /** A way round whoever lies there and back to where the hat was. */
+  private lap(): boolean {
+    const w = this.ctx.world, c = this.ctx.player.pos, a0 = Math.atan2(this.spot.x - c.x, this.spot.z - c.z), dir = Math.random() < 0.5 ? 1 : -1, way: THREE.Vector3[] = [];
+    let x0 = this.spot.x, z0 = this.spot.z;
+    for (let k = 1; k <= 8; k++) {
+      const a = a0 + dir * k * Math.PI * 2 / 8, r = 1.75 + 0.25 * Math.sin(k * 2.1), x = k < 8 ? c.x + Math.sin(a) * r : this.spot.x, z = k < 8 ? c.z + Math.cos(a) * r : this.spot.z;
+      if (!this.open(x0, z0, x, z)) return false;
+      way.push(new THREE.Vector3(x, w.terrainAt(x, z), z)); x0 = x; z0 = z;
+    }
+    this.goal.copy(way.shift()!); this.way = way;
     return true;
   }
 
@@ -202,7 +225,7 @@ export class Hats implements BeachToy {
   private findGoal(p: THREE.Vector3): boolean {
     const pl = this.ctx.player, own = p !== pl.pos, side = own ? Math.sign((p.x - pl.pos.x) * Math.cos(pl.yaw) - (p.z - pl.pos.z) * Math.sin(pl.yaw)) : 0;
     const w = this.ctx.world, start = Math.random() * Math.PI * 2;
-    for (const [near, far] of [[15, 22], [9, 15], [5.5, 9]]) for (let k = 0; k < 26; k++) {
+    for (const [near, far] of [[8, 14], [5.5, 9], [3, 5.5]]) for (let k = 0; k < 26; k++) {
       const a = start + k * 2.4, d = near + (far - near) * ((k * 0.618) % 1), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (own && side * (Math.sin(a) * Math.cos(pl.yaw) - Math.cos(a) * Math.sin(pl.yaw)) < 0.12) continue;      // not over the legs of whoever lies there
       if (w.isClear(x, z, 0.6) || !this.sand(x, z, 0.9) || !this.open(p.x, p.z, x, z)) continue;
@@ -287,7 +310,7 @@ export class Hats implements BeachToy {
     if (!h) return;
     this.arc(h, this.slipFrom, this.onSand(this.slip, this.yaw + 0.6), k, 0.1);
     if (k < 1) return;
-    if (h === this.hat) { this.rest = 'left'; this.spot.copy(this.slip); } else this.oldLies = true;
+    if (h === this.hat) { this.rest = 'left'; this.spot.copy(this.slip); this.turn = this.yaw + 0.6; } else this.oldLies = true;
   }
 
   private walkOff(dt: number, d: number): void {
@@ -299,17 +322,20 @@ export class Hats implements BeachToy {
     let speed = 0;
     if (this.dash) speed = 1.5;
     else if (this.still > 0) speed = 0;
-    else if (lying) { this.burst -= dt; if (this.burst < 0) { this.going = !this.going; this.burst = this.going ? 1.1 + Math.random() * 1.3 : 0.5 + Math.random() * 0.8; } speed = this.going ? 0.34 : 0; }
+    else if (lying) { this.burst -= dt; if (this.burst < 0) { this.going = !this.going; this.burst = this.going ? 1.1 + Math.random() * 1.3 : 0.5 + Math.random() * 0.8; } speed = this.going ? 0.5 * this.pace : 0; }
     else if (d > 9) { speed = 0; this.turnTo(dt, pl.pos.x, pl.pos.z, 2); }                       // it waits, and looks back
-    else speed = d < 4 ? 0.95 : 0.62;
+    else speed = (d < 4 ? 0.95 : 0.62) * this.pace;
     const hides = this.still > 0;
     this.lift += ((hides ? 0 : speed ? RISE : RISE * (0.35 + 0.25 * Math.sin(this.time * 2.3))) - this.lift) * (1 - Math.exp(-dt * (hides ? 24 : 7)));
     this.tilt += ((speed > 1 ? 0.1 : !hides && !speed ? 0.16 : 0) - this.tilt) * (1 - Math.exp(-dt * 7));
     p.hide += ((hides ? 1 : 0) - p.hide) * (1 - Math.exp(-dt * 14));
+    p.wave += ((this.bare && !speed && !hides && !lying && d > 3 ? 1 : 0) - p.wave) * (1 - Math.exp(-dt * 6));      // come on!
     this.lost = d > 40 ? this.lost + dt : 0;
     if (this.lost > 3) { this.leave(); return; }
     if (!speed) { this.crab.update(dt, this.time, 0); return; }
-    if (this.go(dt, this.goal, speed)) { this.phase = 'show'; this.t = 0; }
+    if (!this.go(dt, this.goal, speed)) return;
+    const next = this.way.shift();
+    if (next) this.goal.copy(next); else { this.phase = this.act === 'round' ? 'put' : 'show'; this.t = 0; }
   }
 
   /** Off towards the water, and into the sand. */
@@ -327,7 +353,7 @@ export class Hats implements BeachToy {
     if (this.reach.then || player.state !== 'ground') return null;
     const p = player.pos, d = Math.hypot(p.x - this.at.x, p.z - this.at.z);
     if (this.phase === 'ready') { const g = Math.hypot(p.x - this.goal.x, p.z - this.goal.z); if (g < 1.5) return { d: g * 0.5, text: '用手挖挖看', act: () => this.kneel(player) }; }
-    if (this.phase === 'lead' && !this.wasLying && this.first && d < 1.3) return { d, text: this.rest === 'crab' ? '拿回草帽' : '掀开草帽看看', act: () => this.caught(player) };
+    if (this.phase === 'lead' && !this.wasLying && this.cover && d < 1.3) return { d, text: this.rest === 'crab' ? '拿回草帽' : '掀开草帽看看', act: () => this.caught(player) };
     if (this.rest === 'left' && !this.back && Math.hypot(p.x - this.spot.x, p.z - this.spot.z) < 1.35) return { d: 0.9, text: '捡起帽子戴上', act: () => this.stoop(player, this.spot, () => this.fetch()) };
     if (this.oldLies && this.old && Math.hypot(p.x - this.old.obj.position.x, p.z - this.old.obj.position.z) < 1.35 && !player.character.hatName) return { d: 0.95, text: '捡起草帽戴上', act: () => this.stoop(player, this.old!.obj.position, () => {
       // from now on it is the player's
@@ -347,7 +373,6 @@ export class Hats implements BeachToy {
     this.still = 3; this.near_ = 0; this.dash = 0;
     this.stoop(player, this.at, () => {
       if (this.phase !== 'lead') return;
-      this.tries = Math.min(3, this.tries + 1); this.again = 45;
       if (this.rest === 'crab') this.fetch(); else this.reveal();
       this.phase = 'fright'; this.t = 0; this.crab.pose.hide = 1;
     });
@@ -386,14 +411,18 @@ export class Hats implements BeachToy {
     this.time = time;
     const pl = this.ctx.player, ch = pl.character, how = pl.posing, lying = how === 'lie' || how === 'lounge';
     if (!this.built) this.build();
-    this.again = Math.max(0, this.again - dt);
-    if (lying && !this.wasLying && this.rest === 'head' && this.phase !== 'digging') {
-      if (ch.hatName) this.takeOff(pl.yaw);
-      const where = this.rest as Rest;
-      if (this.built && this.phase === 'none' && where !== 'lap' && !pl.poseLock) {
-        const p = pl.pos, w = this.ctx.world, low = Math.abs(p.y - w.terrainAt(p.x, p.z)) < 0.6;
-        if (low && BEACH.has(w.meta.zoneNames[w.zoneAt(p.x, p.z)] ?? '')) this.begin(where === 'sand');
-      }
+    if (lying && !this.wasLying && this.phase !== 'digging') {
+      if (this.rest === 'head' && ch.hatName) this.takeOff(pl.yaw);
+      this.met = false;
+      if (this.bare || this.phase === 'ready' || this.phase === 'gift' || this.phase === 'dance') this.bye();      // enough of that, there is a hat to carry
+    }
+    // once every time somebody lies down on the sand
+    if (lying && !this.met && this.phase === 'bye') this.t = 13;
+    if (lying && !this.met && this.built && this.phase === 'none' && !pl.poseLock) {
+      this.met = true;
+      const p = pl.pos, w = this.ctx.world, low = Math.abs(p.y - w.terrainAt(p.x, p.z)) < 0.6;
+      if (this.rest === 'left' && !this.back) this.rest = 'sand';                                    // it still lies where it was last carried to
+      if (low && BEACH.has(w.meta.zoneNames[w.zoneAt(p.x, p.z)] ?? '')) this.begin(this.rest === 'sand');
     }
     if (!lying && this.wasLying && this.phase !== 'none') {
       if (this.phase === 'wait') this.phase = 'none';
@@ -411,20 +440,20 @@ export class Hats implements BeachToy {
 
   private live(dt: number, time: number): void {
     if (this.phase === 'none') return;
-    const pl = this.ctx.player, w = this.ctx.world, crab = this.crab, p = crab.pose, d = Math.hypot(pl.pos.x - this.at.x, pl.pos.z - this.at.z);
+    const pl = this.ctx.player, w = this.ctx.world, crab = this.crab, p = crab.pose, lying = this.wasLying, d = Math.hypot(pl.pos.x - this.at.x, pl.pos.z - this.at.z);
     const soft = (v: number, to: number, rate: number) => v + (to - v) * (1 - Math.exp(-dt * rate));
     this.t += this.phase === 'wait' ? -dt : dt;
     switch (this.phase) {
       case 'wait': {
         if (this.t > 0) return;
-        const own = this.first && this.rest === 'sand';
+        const own = this.rest === 'sand';
         if (own) { this.at.copy(this.spot); this.yaw = this.turn; }
         else if (!this.arrive()) { this.phase = 'none'; return; }
         this.phase = own ? 'peek' : 'come'; this.t = 0; this.burrow = own ? 0 : 1; this.lift = this.tilt = 0; this.printed = 0; this.prints.count = 0; this.near_ = this.dash = this.still = this.lost = 0;
         Object.assign(p, { hide: 1, wave: 0, dig: 0, look: 0 });
         if (own) this.rest = 'crab';
         crab.group.visible = true; this.oldLies = false; this.hole.visible = false;
-        if (this.small) this.small.obj.visible = !this.first;
+        if (this.small && this.small.obj.parent !== crab.crown) crab.crown.add(this.small.obj);
         return;
       }
       case 'come': {                               // out of the sand, and up to the player
@@ -436,16 +465,17 @@ export class Hats implements BeachToy {
         this.lift = soft(this.lift, RISE, 7); p.hide = soft(p.hide, 0, 6);
         this.burst -= dt; if (this.burst < 0) { this.going = !this.going; this.burst = this.going ? 1.4 : 0.5; }
         if (!this.going) crab.update(dt, time, 0);
-        else if (this.go(dt, this.slip, 0.42)) { this.phase = 'peek'; this.t = 0; }
+        else if (this.go(dt, this.slip, 0.75)) { this.phase = 'peek'; this.t = 0; }
         break;
       }
       case 'peek': {                               // the brim comes up, two eyes look out, down again; then it dares
-        const up = Math.max(smooth(0, 0.25, this.t) - smooth(0.5, 0.62, this.t), smooth(1.5, 1.9, this.t) - smooth(3.5, 3.62, this.t));
+        // (most days it has no time for looking about twice)
+        const q = this.twice ? this.t : this.t + 1.5, up = Math.max(smooth(0, 0.25, q) - smooth(0.5, 0.62, q), smooth(1.5, 1.9, q) - smooth(2.7, 2.82, q));
         if (this.t < 0.7 && this.t - dt <= 0) this.ctx.audio.playAt('step_sand', this.at.x, this.at.y, this.at.z, 0.35, 1.5, 12, 1.6);
-        this.lift = 0.034 * up; this.tilt = 0.2 * up; p.hide = 1 - up; p.look = 0.9 * Math.sin((this.t - 1.6) * 2.6) * up;
+        this.lift = 0.034 * up; this.tilt = 0.2 * up; p.hide = 1 - up; p.look = 0.9 * Math.sin((q - 1.6) * 3.6) * up;
         this.turnTo(dt, pl.pos.x, pl.pos.z, 3);
         crab.update(dt, time, 0);
-        if (this.t > 4.3 || this.still > 0) { this.phase = 'lead'; p.look = 0; this.burst = 0; this.going = false; }
+        if (q > 3.1 || this.still > 0) { this.phase = 'lead'; p.look = 0; this.burst = 0; this.going = false; }
         break;
       }
       case 'lead': this.walkOff(dt, d); if ((this.phase as Phase) === 'none') return; break;
@@ -455,15 +485,21 @@ export class Hats implements BeachToy {
           // it waits under the hat until somebody has come
           this.lift = soft(this.lift, RISE * (0.5 + 0.4 * Math.sin(time * 3)), 6); p.hide = soft(p.hide, 0.2, 6); this.turnTo(dt, pl.pos.x, pl.pos.z, 3); crab.update(dt, time, 0);
           if (d > 40) { this.leave(); return; }
+          if (this.t > 14 && this.wasLying) {        // nobody comes: then the hat goes back to where it was
+            if (this.rest === 'crab' && this.open(this.at.x, this.at.z, this.spot.x, this.spot.z)) { this.act = 'round'; this.goal.copy(this.spot); this.phase = 'lead'; this.burst = 0; this.going = true; }
+            else if (this.rest === 'crab') { this.leave(); return; } else { this.bare = true; this.bye(); }
+            break;
+          }
           if (d < 5.5 && !this.wasLying && this.t > 0.5) { this.burst = 1; this.t = 0.05; this.reveal(); this.ctx.audio.playAt('canvas', this.at.x, this.at.y, this.at.z, 0.25, 2, 18, 1.8); }
           break;
         }
         const slid = smooth(0, 0.7, this.t);
-        if (this.first && (this.rest === 'crab' || !this.oldLies)) this.slide(slid);
+        if (this.rest === 'crab' || !this.oldLies) this.slide(slid);
         p.hide = soft(p.hide, 0, 8); this.lift = 0;
         p.wave = smooth(0.8, 1.2, this.t) - smooth(2.9, 3.3, this.t);
         this.turnTo(dt, pl.pos.x, pl.pos.z, 5);
         crab.update(dt, time, 0);
+        if (this.t > 2.2 && this.act === 'dance') { this.phase = 'dance'; this.t = 0; this.homeYaw = this.yaw; break; }
         if (this.t > 3.4) { this.phase = 'ready'; this.t = 0; this.scratch = 0; this.hole.visible = true; this.slip.set(this.at.x - Math.sin(this.yaw) * 0.3, 0, this.at.z - Math.cos(this.yaw) * 0.3); }
         break;
       }
@@ -489,7 +525,7 @@ export class Hats implements BeachToy {
         pawing(pl, time, smooth(0, 0.4, this.t) * (1 - smooth(DIG - 0.35, DIG, this.t)));
         if (this.t < DIG) break;
         pl.endPose();
-        this.ctx.store.add(WALKS); this.tries = 0; this.again = 420;
+        this.ctx.store.add(WALKS);
         this.phase = 'gift'; this.t = 0;
         if (this.first && this.small) {
           this.small.obj.visible = true; this.small.obj.removeFromParent(); this.ctx.group.add(this.small.obj);
@@ -512,7 +548,7 @@ export class Hats implements BeachToy {
           s.obj.quaternion.setFromAxisAngle(UP, this.t * 2).slerp(Q, over); s.obj.scale.setScalar(TINY * (1 + 0.5 * up * (1 - over)));
           p.look = 0; this.turnTo(dt, this.goal.x, this.goal.z, 6);
         } else if (this.first && s.obj.parent !== crab.crown) {
-          crab.crown.add(s.obj); s.obj.position.set(0, 0, 0); s.obj.quaternion.identity(); s.obj.scale.setScalar(TINY);
+          this.wears = true; crab.crown.add(s.obj); s.obj.position.set(0, 0, 0); s.obj.quaternion.identity(); s.obj.scale.setScalar(TINY);
           this.ctx.audio.playAt('pop', this.at.x, this.at.y, this.at.z, 0.35, 2, 18, 1.5);
         }
         if (glad > 0 && this.t < (this.first ? 5.4 : 2.6)) this.yaw += dt * 5.2 * Math.sin(Math.PI * Math.min(1, (this.t - (this.first ? 3.2 : 0.8)) / 1.6)) * (this.t < (this.first ? 4.8 : 2.4) ? 1 : 0);
@@ -522,14 +558,38 @@ export class Hats implements BeachToy {
         if (this.t > (this.first ? 7.6 : 5)) this.bye();
         break;
       }
+      case 'dance': {                              // both claws up: three steps this way, three steps that way, and a twirl
+        const beat = this.t * 7.5, side = Math.floor(this.t / 1.7) % 2 ? -1 : 1, twirl = this.t % 3.4 > 2.8;
+        p.wave = soft(p.wave, 1, 6) * smooth(6.8, 6.3, this.t); p.hide = 0; p.look = 0.5 * Math.sin(beat);
+        if (twirl) this.yaw += dt * Math.PI * 2 / 0.6;
+        else this.turnTo(dt, pl.pos.x, pl.pos.z, 7);
+        const step = twirl ? 0 : 0.16 * dt * Math.max(0, Math.sin(beat)) * 2, x = this.at.x + Math.cos(this.homeYaw) * side * step, z = this.at.z - Math.sin(this.homeYaw) * side * step;
+        this.at.set(x, w.terrainAt(x, z), z); crab.update(dt, time, step);
+        this.ticks -= dt;
+        if (this.ticks < 0) { this.ticks = Math.PI * 2 / 7.5; this.ctx.audio.playAt('step_sand', x, this.at.y, z, 0.22, 2, 16, 1.7); }
+        if (this.t > 6.8) { p.wave = 0; this.ctx.store.add(WALKS); this.bye(); }
+        break;
+      }
+      case 'put': {                                // round once: the hat goes down again, and what carried it into the sand below
+        this.lift = soft(this.lift, 0, 9); this.tilt = soft(this.tilt, 0, 9); p.hide = soft(p.hide, 1, 9); crab.update(dt, time, 0);
+        if (this.t < 0.7) break;
+        this.lift = this.tilt = 0;
+        if (this.rest === 'crab') { this.spot.copy(this.at); this.turn = this.yaw; this.rest = lying ? 'sand' : 'left'; this.move = 1; }
+        if (!this.first) this.ctx.store.add(WALKS);
+        this.phase = 'bye'; this.t = 13;
+        break;
+      }
       case 'fright': {                             // under the open sky all of a sudden
         if (this.rest !== 'crab' && this.first && this.old && !this.hat) { if (!this.oldLies) this.slide(smooth(0, 0.6, this.t)); }
         p.hide = this.t < 1.5 ? 1 : soft(p.hide, 0, 7); this.lift = 0;
         crab.update(dt, time, 0);
-        if (this.t > 2) this.bye();
+        // it has not come all this way for a hat: it pulls itself together and shows the way without one
+        if (this.t > 2.4 && this.act === 'round') this.bye();
+        else if (this.t > 2.4) { this.bare = true; this.phase = 'lead'; this.t = 0; this.near_ = this.still = this.lost = 0; this.dash = 1.3; }
         break;
       }
       case 'bye': {
+        p.wave = soft(p.wave, 0, 6); p.dig = soft(p.dig, 0, 8);
         if (this.burrow > 0 || this.go(dt, this.goal, 0.8) || this.t > 12) {
           if (!this.burrow) this.clods.burst(A.copy(this.at), B.set(0, 1, 0), 6, 0.9);
           this.burrow = Math.min(1, this.burrow + dt / 1.2); p.hide = this.burrow; crab.update(dt, time, 0);
@@ -541,9 +601,10 @@ export class Hats implements BeachToy {
     // ---- where all this is
     w.terrainNormalAt(this.at.x, this.at.z, N);
     Q.setFromUnitVectors(UP, N).multiply(R.setFromAxisAngle(UP, this.yaw));
-    const hop = this.phase === 'gift' && p.wave > 0.4 ? 0.03 * Math.abs(Math.sin(time * 9)) : 0;
+    const hop = (this.phase === 'gift' || this.phase === 'dance') && p.wave > 0.4 ? 0.03 * Math.abs(Math.sin(time * 9)) : 0;
     crab.group.position.set(this.at.x, this.at.y + hop - 0.13 * this.burrow, this.at.z); crab.group.quaternion.copy(Q);
-    const h = this.cover, carried = this.phase === 'come' || this.phase === 'peek' || this.phase === 'lead' || (this.phase === 'show' && this.burst === 0);
+    const h = this.cover, carried = this.phase === 'come' || this.phase === 'peek' || this.phase === 'lead' || this.phase === 'put' || (this.phase === 'show' && this.burst === 0);
+    if (this.small && this.small.obj.parent === crab.crown) this.small.obj.visible = this.wears && !(h && carried);      // under a big hat there is no room for the small one
     if (h && carried && !this.back) {
       const jog = this.lift * 0.12 * Math.sin(time * 19);
       this.place(h, this.onSand(this.at, this.yaw, this.lift + jog - (this.burrow > 0 ? 0.16 * this.burrow : 0), this.tilt));
