@@ -484,7 +484,6 @@ export class Gear {
 
   private toggleJetpack(): void {
     const p = this.player;
-    if (!this.inventory.has('jetpack')) { this.onNotice('还没有找到喷气背包。也可以按 Tab，在“背包”里打开飞行模式'); return; }
     if (p.state === 'fly') { p.stopFlying(); return; }
     if (p.state === 'zip' || this.phase === 'fly') return;
     if (this.world.under?.active) { this.onNotice('洞里太窄，飞不起来'); return; }
