@@ -15,6 +15,37 @@ const STRAY = 9, EVERY = 4;
 /** So many members of a group are drawn in one frame. */
 const AT_ONCE = 4;
 
+/** Draws anything (skinned, instanced, batched) as nothing but its height above `floor`. */
+export function heightMaterial(floor: THREE.IUniform<number>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    name: 'roofs', side: THREE.DoubleSide, uniforms: { uFloor: floor },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <batching_pars_vertex>
+      #include <morphtarget_pars_vertex>
+      #include <skinning_pars_vertex>
+      varying float vY;
+      void main() {
+        #include <batching_vertex>
+        #include <morphinstance_vertex>
+        #include <skinbase_vertex>
+        #include <begin_vertex>
+        #include <morphtarget_vertex>
+        #include <skinning_vertex>
+        #include <project_vertex>
+        vec4 w = vec4(transformed, 1.0);
+        #ifdef USE_BATCHING
+          w = batchingMatrix * w;
+        #endif
+        #ifdef USE_INSTANCING
+          w = instanceMatrix * w;
+        #endif
+        vY = (modelMatrix * w).y;
+      }`,
+    fragmentShader: 'uniform float uFloor; varying float vY; void main() { gl_FragColor = vec4(vY - uFloor, 0.0, 0.0, 1.0); }',
+  });
+}
+
 /**
  * What the rain falls on: the highest built thing over every spot around the player, drawn from straight above into a small
  * picture of heights. Drops end there, things under it stay dry, and it needs no list of roofs: whatever is drawn keeps the
@@ -44,33 +75,7 @@ export class Roofs {
     this.targets = [0, 1].map(() => new THREE.WebGLRenderTarget(PIXELS, PIXELS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }));
     for (const t of this.targets) t.texture.name = 'roofs';
     this.eye.up.set(0, 0, -1);
-    this.material = new THREE.ShaderMaterial({
-      name: 'roofs', side: THREE.DoubleSide, uniforms: { uFloor: this.floor },
-      vertexShader: /* glsl */ `
-        #include <common>
-        #include <batching_pars_vertex>
-        #include <morphtarget_pars_vertex>
-        #include <skinning_pars_vertex>
-        varying float vY;
-        void main() {
-          #include <batching_vertex>
-          #include <morphinstance_vertex>
-          #include <skinbase_vertex>
-          #include <begin_vertex>
-          #include <morphtarget_vertex>
-          #include <skinning_vertex>
-          #include <project_vertex>
-          vec4 w = vec4(transformed, 1.0);
-          #ifdef USE_BATCHING
-            w = batchingMatrix * w;
-          #endif
-          #ifdef USE_INSTANCING
-            w = instanceMatrix * w;
-          #endif
-          vY = (modelMatrix * w).y;
-        }`,
-      fragmentShader: 'uniform float uFloor; varying float vY; void main() { gl_FragColor = vec4(vY - uFloor, 0.0, 0.0, 1.0); }',
-    });
+    this.material = heightMaterial(this.floor);
     this.stage.overrideMaterial = this.material;
     this.stage.matrixWorldAutoUpdate = false;
     G.uRoof.value = this.targets[0].texture;

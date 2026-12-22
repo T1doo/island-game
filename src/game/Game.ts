@@ -32,6 +32,7 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
 import { WEATHER_NAMES, Weather, type WeatherKind } from '../world/Weather';
@@ -66,6 +67,7 @@ import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { holds, learn, openFacts } from './npc/facts';
 import { Fauna } from '../fauna/Fauna';
+import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
@@ -92,11 +94,13 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
+import { Lantern } from './items/Lantern';
 import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
@@ -121,6 +125,7 @@ export class Game {
   /** sun, rain, mist and the special nights: decided here, only read everywhere else */
   readonly weather: Weather;
   readonly skyLights: SkyLights;
+  readonly glory: Glory;
   readonly rain: Rain;
   readonly roofs: Roofs;
   readonly terrain: Terrain;
@@ -190,6 +195,7 @@ export class Game {
   readonly inventory: Inventory;
   readonly chests: Chests;
   readonly gear: Gear;
+  readonly lantern: Lantern;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   readonly cave: Cave;
@@ -285,6 +291,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -303,7 +310,8 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
-    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = s.tables; }
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
+    this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
@@ -320,6 +328,7 @@ export class Game {
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
+    harbor.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
@@ -376,10 +385,10 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
-    {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
-      const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
-      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
-      this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
+    {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
+      const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
+      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
+      this.places.telescope(d.x - 5.4, d.z - 2.75, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
@@ -390,7 +399,7 @@ export class Game {
     this.ball.onSay = (text) => this.hud.notify(text);
     this.interact.providers.push((pl) => this.ball.offer(pl));
     { const lm = this.world.meta.landmarks;
-      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
@@ -404,6 +413,10 @@ export class Game {
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
+    this.interact.overlays.push((offer) => {                  // out of the water: a ladder that reaches below the surface
+      const near = this.player.state === 'swim' ? this.route.ladderNear(this.player) : null;
+      if (near && !near.top) offer('爬上梯子', () => this.route.grab(this.player, near.ladder));
+    });
     this.interact.overlays.push((offer) => { if (!this.player.frozen) this.echo?.offer(offer); });
 
     // treasure chests and what is in them
@@ -411,7 +424,9 @@ export class Game {
     this.chests = new Chests(this.world, assets, this.inventory, this.vegetation.instances, this.cave.field);
     for (const c of this.chests.list) if (c.y < -3) this.sea.flora.keepBare(c.x, c.z, 1.2);
     this.gear = new Gear(this.player, this.world, this.trees, this.chests, this.inventory);
-    this.scene.add(this.chests.group, this.gear.group);
+    this.lantern = new Lantern(this.player, this.world, !params.has('fresh'));
+    this.scene.add(this.chests.group, this.gear.group, this.lantern.group);
+    this.cave.keep.add(this.lantern.group);
     this.interact.providers.push(() => this.gear.chestOffer());
     this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
@@ -441,10 +456,15 @@ export class Game {
       t.addButton({ id: 'piton', label: () => `岩钉${inv.count('piton')}`, code: 'Digit4', show: () => inv.known('piton') && pl.state === 'wall' });
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
+      t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
     }
+    this.lantern.onSwitch = (on) => {
+      this.audio.play(on ? 'match' : 'click', { volume: on ? 0.4 : 0.35, rate: on ? 1.25 : 0.8 });
+      setTimeout(() => this.audio.play('ting', { volume: 0.12, rate: 0.7 }), on ? 160 : 60);
+    };
     this.gear.onNotice = (text) => this.hud.notify(text);
     this.gear.onFound = (id, n) => this.itemsUi.found(id, n);
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'shades', 'eyepatch', 'flower', 'hatExplorer', 'featherBand', 'goggles', 'toothNecklace', 'fins', ...KEEPSAKES] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
@@ -561,6 +581,7 @@ export class Game {
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.lantern.boat = () => this.play.boats.ridden;
       this.play.fishing.pantry = this.pantry;
       this.roast = new Roast({
         player: this.player, world: this.world, fire: this.campfire, pantry: this.pantry, card: this.pick, synth: this.play.synth, puffs: () => this.sail.puffs,
@@ -735,11 +756,7 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
-      carrier: () => {
-        const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
-        if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
-        return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
-      },
+      carrier: () => this.carrier(),
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
@@ -752,7 +769,8 @@ export class Game {
     this.rain = new Rain(mobile);
     this.skyLights = new SkyLights(this.world);
     this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
-    this.scene.add(this.rain.group, this.skyLights.group);
+    this.glory = new Glory(this.world);
+    this.scene.add(this.rain.group, this.skyLights.group, this.glory.mesh);
     this.weather.onNight.push((what) => {
       if (what && this.renderEnabled && this.weather.mode === 'auto') this.hud.notify(what === 'meteors' ? '今晚有流星雨，抬头看看' : '今晚的海浪在发光，去水边走走');
     });
@@ -881,13 +899,26 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      requestAnimationFrame(loop);        // asked for first: an error in one frame must not be the end of all of them
+      // (the first frame's time can lie before the moment the game was started)
+      const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.05);
       this.last = now;
       this.step(dt, true);
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
+
+  /** How dark it is where the player walks: at night, or underground. */
+  private get dark(): number { return Math.max(this.lampGlow.night, this.cave.depth); }
+
+  /** L lights the lantern on foot (in a vehicle it is the headlights), and the first time it is dark somebody says so. */
+  private lightKey(dt: number, hands: Input | null): void {
+    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.lookout?.busy && !this.parlour.busy;
+    if (free && hands!.hit('KeyL')) l.toggle();
+    if (this.lampHint > 0 && free && !l.used && this.dark > 0.75 && (this.lampHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('天黑了 · 按 L 点亮提灯'));
+  }
+  /** Seconds in the dark until the lantern is mentioned to a player who has never used it. */
+  private lampHint = 6;
 
   /** The lamps along the trails shine on people, animals, boats and loose things as well; the villas have their own light baked in. Before anything is drawn. */
   lightUp(): void {
@@ -944,9 +975,32 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     await this.roofs.draw(this.player.pos);
+    this.castGlory([...this.vehicles.group.children, this.play.balloon?.basket]);
     for (const t of this.grass.mesh.children) t.visible = true;
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
     finally { for (const fn of undo) fn(); }
+  }
+
+  /** what carries the player at the moment */
+  private carrier(): Carrier | null {
+    const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
+    if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
+    return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
+  }
+
+  /** A misty morning for it? The first time surely, later on two in five. */
+  private gloryToday(): number {
+    const first = this.play.store.get('glory.day'), day = this.weather.day;
+    return !this.play.store.get('glory.seen') || day === first || (day * 7 + 3) % 5 < 2 ? 1 : 0;
+  }
+
+  /** The shadow on the cloud (see Glory): the player from head to foot, and whatever carries them. */
+  private castGlory(more: (THREE.Object3D | undefined)[] = []): void {
+    const c = this.player.character, headless = c.headless, shown = c.root.visible, on = this.carrier();
+    const [reach, show] = this.player.gliding ? [7.5, 0.52] : !on ? [2.3, 0.3] : on.kind === 'balloon' ? [19, 0.52] : on.kind === 'heli' ? [7, 0.44] : [4.5, 0.36];
+    c.headless = false; c.root.visible = true;
+    try { this.glory.draw(this.renderer, { things: [c.root, on?.object, ...more].filter((o): o is THREE.Object3D => !!o), reach, show }); }
+    finally { c.headless = headless; c.root.visible = shown; }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
@@ -1040,6 +1094,7 @@ export class Game {
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
     this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
+    this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
@@ -1051,6 +1106,7 @@ export class Game {
     this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
+    this.first.lamp = this.lantern.hold;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
     this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
@@ -1065,6 +1121,7 @@ export class Game {
     if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
     this.gear.follow(dt, this.time);
+    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy);
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);
@@ -1142,19 +1199,21 @@ export class Game {
     G.uSwell.value = air.swell;
     this.skyLights.update(dt, this.weather, this.camera, this.player.pos, this.time, shut);
     this.sky.update(dt, this.player.pos, air, this.weather.moon, this.skyLights.flash, shut);
+    if (this.glory.update(dt, this.chest.setY(this.player.pos.y + 1.55), this.sky.sunDir, this.camera, air.mist, this.gloryToday(), shut) && !this.play.store.get('glory.seen')) {
+      this.play.store.set('glory.seen', 1); this.play.store.set('glory.day', this.weather.day);
+    }
     // no rain in the cab of a car, seen from the driver's seat
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
-    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height);
+    this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.renderer.domElement.height, this.lantern);
     this.terrain.update(cam);
     this.ocean.update(cam);
     this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.renderer.domElement.height, cam);
-    this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
@@ -1190,6 +1249,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     if (this.renderEnabled) this.roofs.update(dt, this.player.pos, shut < 0.95 && (air.rain > 0 || this.weather.wet > 0));
+    if (this.renderEnabled && this.glory.mesh.visible) this.castGlory();
     watchFrom(this.camera);
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {

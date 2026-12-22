@@ -6,7 +6,7 @@ import type { World } from './World';
 
 /**
  * What one sees from the starting point in Crescent Bay: the flower gate and two palms leaning out over the sand frame
- * the picture, creepers in flower, lilies and shells lie at one's feet, and limestone islands stand out at sea.
+ * the picture, creepers in flower, lilies and shells lie at one's feet, and rocky islands of the mountain's own stone stand out at sea.
  * Models: tools/blender/build_bay.py.
  *
  * `rocks`: the stone columns of the model at the waterline, as x, z, radius in its own axes. `gap`: where the sea has broken
@@ -54,7 +54,9 @@ export function applyBay(assets: GameAssets): void {
       let y = -1.1 - 0.075 * Math.min(d, 26) - 9 * step(20, 46, d) - 42 * step(38, 90, d);
       if (rock < 1) y += 5.5 * step(1, -3.5, rock) * (1 - gap);          // inside the stone, out of sight: the map shows land here
       y -= 1.6 * gap * step(12, 0, rock);
-      y = Math.max(y, 1.5 - 0.17 * Math.max(0, sand + 3 + w * 0.8) - (sand > 9 ? (sand - 9) * 0.4 : 0));
+      // the beach: a waterline that wanders in and out, sand rising gently from it to a low dune against the rock
+      const out = sand - 4.4 + w * 1.5 + 1.1 * Math.sin(x * 0.47 + z * 0.29) + 0.7 * Math.sin(z * 0.71 - x * 0.35);
+      y = Math.max(y, out < 0 ? 2.7 * (1 - Math.exp(out * 0.055)) + 0.12 * Math.sin(x * 0.9 + z * 0.4) * step(0, -5, out) : -0.13 * out - (out > 7 ? (out - 7) * 0.4 : 0));
       const k = b * n + a;
       if (y > h[k]) h[k] = y;
     }
@@ -81,7 +83,7 @@ export class Bay {
   constructor(private world: World, beaches: Beaches, landmarks: Landmarks) {
     const w = world, E = Math.PI / 2;
     for (const i of ISLES) {
-      this.put(i.asset, i.x, i.z, i.yaw, { y: 0, solid: 'mesh', kinds: ['rock-lime'], far: 2400 });
+      this.put(i.asset, i.x, i.z, i.yaw, { y: 0, solid: 'mesh', kinds: ['rock-crag'], far: 2400 });
       const c = Math.cos(i.yaw), s = Math.sin(i.yaw);
       i.palms.forEach(([lx, lz, turn], k) => {
         const x = i.x + c * lx + s * lz, z = i.z - s * lx + c * lz;
