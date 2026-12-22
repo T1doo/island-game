@@ -149,7 +149,8 @@ export class Villas {
     }
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
-    const want = lamp * (night ? 5.5 : 1.6);
+    // it levels off: right under the lamps a white shirt would burn out
+    const want = night ? 4 * lamp / (lamp + 0.5) : lamp * 1.6;
     f.intensity += (want - f.intensity) * (1 - Math.exp(-dt * 6));
     if (f.intensity < 0.01) f.intensity = 0;
     if (lamp > 0) f.color.lerp(this.tint, 1 - Math.exp(-dt * 6));
