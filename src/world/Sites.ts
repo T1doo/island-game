@@ -288,22 +288,19 @@ export class Sites {
     this.rests.push({ x: -88.8, y: w.terrainAt(-88.8, 116.2) + 0.495, z: 116.2, yaw: 2.05, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     // the stone heads of the north shoulder look out to sea
     {
-      let n = 0;
-      for (let tries = 0; n < 6 && tries < 600; tries++) {
-        const x = -20 + (this.rnd() - 0.5) * 34, z = -306 + (this.rnd() - 0.5) * 22;
-        if (this.offTrail(x, z) < 3 || w.steepAt(x, z) < 0.8) continue;
-        if (w.steepAt(x, z - 2) < 0.8 || Math.abs(w.terrainAt(x, z - 2) - w.terrainAt(x, z)) > 0.9) continue;      // room to stand before it
-        if (this.items.some((i) => i.asset.startsWith('stoneHead') && Math.hypot(i.x - x, i.z - z) < 5)) continue;
-        const asset = n % 2 ? 'stoneHeadB' : 'stoneHeadA', yaw = Math.PI + (this.rnd() - 0.5) * 0.5, scale = 0.9 + this.rnd() * 0.5;
+      const row: [number, number, number, number][] = [
+        [-28.8, -298.7, 2.94, 1.09], [-21.5, -320.3, 3.38, 0.98], [-27.5, -316, 3.25, 1.01], [-19.4, -314.9, 3.15, 1.2], [-14.5, -320.4, 3.25, 0.95], [-12.6, -307.3, 2.99, 1.13]];
+      row.forEach(([x, z, yaw, scale], k) => {
+        const asset = k % 2 ? 'stoneHeadB' : 'stoneHeadA';
         this.put(asset, x, z, yaw, { solid: 'mesh', scale, sink: 0.25, far: 420 }, 2);
         for (const d of [0, 4, 8.5]) w.keepClear(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, d ? 4 : 5);      // open ground before them: they look at the sea
         this.statues.push({ asset, x, y: w.terrainAt(x, z) - 0.25, z, yaw, scale });
-        n++;
-      }
-      // beside them a stone table on a small terrace, for whoever dares to play against them
+      });
+      this.seed = 1139254196900;          // what comes after keeps its place
+      // beside them, level with the trail, a stone table on a small terrace over the sea, for whoever dares to play against them
       {
         const t = STONE_GAME, top = t.top;
-        this.terrace(t.x, t.z, t.half, top, t.low, this.towardsTrail(t.x, t.z));
+        this.terrace(t.x, t.z, t.half, top, t.low, [0, 1], 0, { inner: 0, rail: true });
         this.put('stoneTable', t.x, t.z, 0, { y: top, solid: 'mesh' }, 0);
         this.tables.push({ x: t.x, y: top, z: t.z, yaw: 0, who: '石像' });
         this.tableLight(t.x, top, t.z);

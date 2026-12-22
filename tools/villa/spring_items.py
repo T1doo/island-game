@@ -51,7 +51,7 @@ def spring_rock(k, seed=1, w=1.1, h=0.75, d=0.85, moss=True):
         bmesh.ops.delete(green, geom=[f for f in green.faces if grows(f.calc_center_median()) + (f.normal.y - 0.8) * 1.6 < 0.0], context='FACES')
         for v in green.verts:                                                # its rim goes down into the stone
             v.co += v.normal * (-0.006 if v.is_boundary else 0.01 + 0.014 * abs(mn.noise(v.co * 11)))
-        k.emit(green, 'moss', flat=False)
+        k.emit(green, 'moss_soft', flat=False)
     else:
         k.emit(bm, 'rock_dark', flat=False)
     k.col(-w * 0.42, 0, -d * 0.42, w * 0.42, h * 0.82, d * 0.42)
