@@ -393,13 +393,7 @@ export class Route {
       dressing.place('trailPost', x, z, Math.atan2(p.dx, p.dz), { tint: 0xd9483b, solid: 'post', far: 130 });
       last = p.dist; flip = -flip;
     }
-    // the arch at the start of the trail, and the gate where the mountain path proper begins
-    const s0 = S[5], yaw0 = Math.atan2(s0.dx, s0.dz);
-    dressing.place('welcomeArch', s0.x, s0.z, yaw0, { far: 320 });
-    for (const sg of [-1, 1]) world.addCollider(s0.x - s0.dz * 2.1 * sg, s0.z + s0.dx * 2.1 * sg, 0.16);
-    const fwd = V(s0.dx, 0, s0.dz);
-    dressing.label('望海峰登顶步道', s0.x - fwd.x * 0.06, s0.y + 2.5, s0.z - fwd.z * 0.06, yaw0 + Math.PI, 2.4, 0.56, { color: '#f6ecd4', sub: '沿红色路标一直走 · 全程约 1 公里' });
-    dressing.label('月牙湾', s0.x + fwd.x * 0.06, s0.y + 2.5, s0.z + fwd.z * 0.06, yaw0, 2.4, 0.56, { color: '#f6ecd4' });
+    // the gate where the mountain path proper begins (the one at the start of the trail: BaySigns.ts)
     let gate = 0;
     const th = find(world, 'summit');
     for (let i = 0; i < S.length; i++) if (Math.hypot(S[i].x - th[0], S[i].z - th[1]) < Math.hypot(S[gate].x - th[0], S[gate].z - th[1])) gate = i;

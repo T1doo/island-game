@@ -47,6 +47,7 @@ import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
 import { applyBay, Bay } from '../world/Bay';
+import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -116,6 +117,7 @@ export class Game {
   readonly hud: Hud;
   /** The big map (M). It also paints the minimap. */
   readonly atlas: Atlas;
+  private signs: BaySigns;
   readonly post: Post;
   readonly settings = new Settings();
   readonly menu: Menu;
@@ -238,6 +240,7 @@ export class Game {
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
+    this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -264,6 +267,8 @@ export class Game {
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     bay.build(this.dressing);
+    this.signs.build(this.dressing);
+    this.scene.add(this.signs.group);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
@@ -338,6 +343,7 @@ export class Game {
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
+    this.interact.providers.push((pl) => this.signs.offer(pl.pos));
     this.interact.providers.push((pl) => this.north.offer(pl));
     const ladders = (pl: Player) => {
       const near = this.route.ladderNear(pl);
@@ -420,6 +426,7 @@ export class Game {
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
     this.atlas.setRoute(this.route.plan);
     this.atlas.setCave(this.cave.plan.paths);
+    this.signs.attach(this.atlas);
     // chests: opened ones always, the others once the treasure map has been found
     this.atlas.chestSource = () => {
       const all = this.inventory.has('map');
@@ -1036,6 +1043,7 @@ export class Game {
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
     this.atlas.caveOnMini = this.cave.under.active;
+    this.signs.update(dt);
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
