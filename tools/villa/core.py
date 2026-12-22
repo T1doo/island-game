@@ -49,9 +49,12 @@ def get_mat(name):
     tint = spec.get('tint', spec.get('color', (1, 1, 1)))
     bsdf.inputs['Roughness'].default_value = spec.get('rough', 0.8)
     bsdf.inputs['Metallic'].default_value = spec.get('metal', 0.0)
-    if 'acg' in spec or 'file' in spec:
+    if 'acg' in spec or 'file' in spec or 'game' in spec:
         tex = nt.nodes.new('ShaderNodeTexImage')
-        path = acg_file(spec['acg'], 'Color') if 'acg' in spec else spec['file']
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public')
+        path = acg_file(spec['acg'], 'Color') if 'acg' in spec else spec['file'] if 'file' in spec else os.path.join(root, 'textures', spec['game'] + '_c.webp')
+        if not os.path.exists(path):          # the downloads are not here: the packed picture has nearly the same colours
+            path = os.path.join(root, 'villa', 'mat', spec.get('share', name) + '_c.webp')
         tex.image = bpy.data.images.load(path, check_existing=True)
         uvn = nt.nodes.new('ShaderNodeUVMap')        # always the tiling set, also while the lightmap set is active for a bake
         uvn.uv_map = 'UVMap'
