@@ -35,6 +35,7 @@ import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
+import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { Dining } from './dining/Dining';
 import { Snacks } from './Snacks';
@@ -106,6 +107,8 @@ export class Game {
   readonly vehicles: Vehicles;
   /** life under the sea, and diving */
   readonly sea: Sea;
+  /** animals on land and in the air */
+  readonly fauna: Fauna;
   private portrait = false;
   /** How far the picture is pushed left (px) so the open handbook does not cover the character. */
   private viewShift = 0;
@@ -424,6 +427,17 @@ export class Game {
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
 
+    // animals on land and in the air; their prompts come last
+    this.fauna = new Fauna({
+      world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
+      notify: (text) => this.hud.notify(this.touch.rewrite(text)),
+      sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible,
+    });
+    this.scene.add(this.fauna.group);
+    this.interact.providers.push((pl) => this.fauna.offer(pl));
+    void this.fauna.load();
+
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
     if (params.has('pos')) { const [x, z] = params.get('pos')!.split(',').map(Number); this.player.teleport(x, z); }
@@ -470,6 +484,7 @@ export class Game {
       this.detail = q.detail;
       this.grass.setDensity(q.detail);
       this.sea?.setDetail(q.detail);
+      if (this.fauna) this.fauna.detail = q.detail;
       this.vegetation.drawDistanceScale = 0.55 + 0.45 * q.detail;
     }
     const sh = this.sky.sun.shadow;
@@ -547,6 +562,7 @@ export class Game {
     this.scene.add(guests);
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm());
+    undo.push(this.fauna.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -672,6 +688,7 @@ export class Game {
     this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
     this.sea.setViewport(this.renderer.domElement.height, this.camera.fov);
     this.sea.update(dt, this.time, cam, this.player);
+    this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
     this.hud.update(dt, {
