@@ -38,6 +38,8 @@ import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
+import { Sail } from './sail/Sail';
+import { SHIP_HALF } from './sail/ship.gen';
 import { Landmarks } from '../world/Landmarks';
 import { LampGlow } from '../world/LampGlow';
 import { Chests } from './items/Chests';
@@ -82,6 +84,8 @@ export class Game {
   readonly play: Play;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
+  /** the three-master, the small sailing boats, their jetty and the race */
+  readonly sail: Sail;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -255,7 +259,7 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max));
+    this.rig.clip = (o, d, max) => this.sail.clip(o, d, this.world.clipBoom(o, d, this.villas.clipCamera(o, d, max)));
     this.villas.attach(this.interact, this.player);
     this.villas.warmer = (o) => this.warm(o);
 
@@ -348,6 +352,15 @@ export class Game {
       this.scene.add(this.surf.group);
       this.interact.providers.push((pl) => this.surf.offer(pl));
       this.interact.overlays.push((offer, hint) => this.surf.overlay(offer, hint));
+      this.sail = new Sail({
+        world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, props: assets.props, store: this.play.store,
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, openMap: () => this.atlas.open(),
+      });
+      this.scene.add(this.sail.group);
+      this.ocean.shipShape(SHIP_HALF);
+      this.interact.providers.unshift((pl) => this.sail.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
+      this.play.offShip = (p, r) => this.sail.offShip(p, r);
     }
     {
       // picking something up makes a little pop and shakes the leaves
@@ -547,21 +560,25 @@ export class Game {
     this.gear.update(dt, paused ? null : input, this.time, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.player.state; t.ride = this.play.ride || this.surf.riding; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.state = this.player.state; t.ride = this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
       this.touch.update();
     }
+    this.rig.boom = 1;
+    this.sail.before(dt, this.time, paused ? null : input);        // ships move first and carry whoever is aboard
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.play.update(dt, this.time, paused ? null : input);
     this.surf.update(dt, this.time, paused ? null : input);
+    this.sail.after(dt, this.time, paused ? null : input, this.camera, this.renderer.domElement.height);
+    this.sail.keepDry(this.ocean, this.camera.position);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
-    const ride = this.play.ride || this.surf.riding;
-    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'surf' ? 0.75 : 1.3;
+    const ride = this.play.ride || this.surf.riding || this.sail.ride;
+    const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'surf' && ride !== 'helm' && ride !== 'gun' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);

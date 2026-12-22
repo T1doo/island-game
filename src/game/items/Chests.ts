@@ -114,6 +114,8 @@ const CHESTS: ChestDef[] = [
     at: (w) => { const [x, z] = settle(w, 100, 19.5, 2.5); return { x, z, yaw: facing(x, z, 100, 13) + Math.PI }; } },
   { id: 'cove', place: '岛北边没人去的小海湾', loot: [['coin', 35]],
     at: (w) => { const [x, z] = settle(w, -300, -352, 5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'ship', place: '远航号码头的尽头', loot: [['coin', 30]],
+    at: () => ({ x: 34.7, z: 309.2, y: 1.5, yaw: 0.2 }) },
 ];
 
 export interface Chest {

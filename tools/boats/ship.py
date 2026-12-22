@@ -542,6 +542,7 @@ def walls_solid(P):
         z = z1
     P.solid(-3.5, 3.5, 1.2, 7.0, -19.6, -18.35, 1)        # stern wall
     P.solid(-0.12, 0.12, -2.6, 1.4, -17.6, -15.4)
+    P.solid(-4.35, 4.35, MAIN - 0.22, MAIN, -18.7, CABIN_Z, 1)   # the cabin's floor
 
 
 def stairs(P, x0, x1, z0, z1, y0, y1, n, rail=0, tread=None, open_=True):
@@ -553,7 +554,8 @@ def stairs(P, x0, x1, z0, z1, y0, y1, n, rail=0, tread=None, open_=True):
         if i < n - 1:
             box(P, 'wood', v3((x0 + x1) / 2, y - 0.025, (a + b) / 2 + 0.0), (abs(x1 - x0) / 2, 0.025, abs(dz) / 2 + 0.03), OAK)
             box(P, 'brass', v3((x0 + x1) / 2, y - 0.012, a - math.copysign(0.03, dz)), (abs(x1 - x0) / 2 - 0.08, 0.015, 0.012), BRASS, ch=0.004)
-        P.solid(x0, x1, y - 0.24, y, a, b)
+        # (half steps for the feet: a body wide enough to touch the step after next must not take it for a wall)
+        P.solid(x0, x1, y - dy - 0.1, y - dy / 2, a, (a + b) / 2); P.solid(x0, x1, y - dy / 2 - 0.1, y, (a + b) / 2, b)
     for x in (x0, x1):
         beam(P, 'wood', v3(x, y0 + 0.05, z0), v3(x, y1 - 0.08, z1), 0.03, 0.15, TEAK)
     for x, on in ((x0, rail in (-1, 2)), (x1, rail in (1, 2))):

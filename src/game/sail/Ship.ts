@@ -99,6 +99,7 @@ export class Ship implements Mover {
     for (const y of this.yards) y.userData.pivot = y.position.z - 0.55;
     this.flag = this.makeFlag(); this.root.add(this.flag);
     this.root.add(this.makeName());
+    this.wake.mesh.renderOrder = 11;       // after the sea, which would paint over it
     ctx.group.add(this.root, this.wake.mesh);
 
     for (const [x0, x1, y0, y1, z0, z1, cam] of SHIP_BLOCKS) {
@@ -191,6 +192,7 @@ export class Ship implements Mover {
       return self.toWorld(foot[0] + (head[0] - foot[0]) * t - side * inboard, y, foot[2] + (head[2] - foot[2]) * t, out);
     };
     return {
+      type: 'ladder', gone: 0, fruit: 0,
       get baseY() { return self.toWorld(foot[0], MAIN, foot[2], q).y; },
       top,
       trunkAt: (h, out) => { point(h, out); return 0.06; },
@@ -266,7 +268,7 @@ export class Ship implements Mover {
     this.helming = true;
     if (this.mode === 'cruise' || this.mode === 'adrift') this.mode = 'manual';
     this.ctx.rig.yaw = this.yaw + Math.PI;
-    this.ctx.rig.pitch = 0.2;
+    this.ctx.rig.pitch = 0.3;
   }
 
   leaveWheel(): void {
@@ -369,6 +371,7 @@ export class Ship implements Mover {
     }
     this.sail += clamp(this.want - this.sail, -dt * 0.16, dt * 0.14);
 
+    if (this.mode === 'leaving' && this.path && this.path.t > 0.42 && Math.abs(steer) > 0.3) { this.path = null; this.mode = 'manual'; this.want = Math.max(this.want, 0.8); }      // clear of the jetty: she is yours
     if (this.path) { this.follow(dt); steer = clamp(this.turn * 6, -1, 1); }
     else if (this.mode === 'cruise') steer = this.pilot();
     if (this.mode === 'moored') { this.want = this.helming ? this.want : 0; this.speed = ease(this.speed, 0, 1, dt); }
@@ -400,7 +403,6 @@ export class Ship implements Mover {
     const p = this.path!, out = this.mode === 'leaving';
     const left = (1 - p.t) * p.len, top = out ? 1.2 + p.t * 7 : clamp(0.35 + left * 0.085, 0.35, 8.5);
     this.speed = ease(this.speed, top, out ? 0.5 : 1.1, dt);
-    const old = V.copy(this.pos).setY(0).clone();
     p.t = Math.min(1, p.t + (this.speed * dt) / p.len);
     const at = hermite(p, p.t, new THREE.Vector3());
     this.pos.x = at.x; this.pos.z = at.z;
@@ -411,10 +413,9 @@ export class Ship implements Mover {
     if (!out && p.t > 0.86) want = BERTH.yaw;
     const before = this.yaw;
     this.yaw += clamp(wrap(want - this.yaw) * 1.2, -0.16, 0.16) * dt;
-    if (out && p.t < 0.45) this.pos.z += 0;
     this.turn = wrap(this.yaw - before) / Math.max(dt, 1e-4);
     if (!out) this.want = Math.min(this.want, clamp((left - 30) / 120, 0, 1));
-    if (old.distanceTo(this.pos) < 0 || p.t < 1) return;
+    if (p.t < 1) return;
     this.path = null;
     if (out) {
       if (this.cruiseAfter || !this.helming) this.startCruise(); else this.mode = 'manual';
@@ -496,7 +497,7 @@ export class Ship implements Mover {
       const h = pl.character.height;
       this.toWorld(0, QUARTER + 0.06, WHEEL_Z - 0.42 - 0.22 * h, V);
       seat(pl, V.x, V.y, V.z, this.yaw, this.pitch, this.roll);
-      this.ctx.rig.boom = 2.1;
+      this.ctx.rig.boom = 4.2;         // the whole ship in the picture
     }
     // the sea has no way in: a diver who comes up under her is moved clear of the hull, a swimmer is pushed off her side
     if (pl.state === 'swim') {

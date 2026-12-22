@@ -41,12 +41,15 @@ export class Play {
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
+  /** set by the game: pushes a small boat out of the big ship's side */
+  offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
   constructor(private host: PlayHost, spots: PlaySpots) {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
     const ctx: PlayCtx = {
+      offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, camYaw: host.camYaw, viewHeight: host.viewHeight, store: this.store,
     };
