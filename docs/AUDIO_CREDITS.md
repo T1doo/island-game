@@ -65,6 +65,32 @@
 | sfx/gull | Seagulls_short.wav | Lydmakeren | [Freesound #510917](https://freesound.org/people/Lydmakeren/sounds/510917/) | CC0 |
 | sfx/gull | sea gulls.wav | Snapper4298 | [Freesound #166703](https://freesound.org/people/Snapper4298/sounds/166703/) | CC0 |
 | sfx/gull | seagull 2.wav | Snapper4298 | [Freesound #166707](https://freesound.org/people/Snapper4298/sounds/166707/) | CC0 |
+| sfx/macaw | Macaw Squawks | loganzsound | [Freesound #875522](https://freesound.org/people/loganzsound/sounds/875522/) | CC0 |
+| sfx/macaw | Parrots - Blue-and-Gold Macaw, Squawk | TheKingOfGeeks360 | [Freesound #879960](https://freesound.org/people/TheKingOfGeeks360/sounds/879960/) | CC0 |
+| sfx/goat | Single Goat Bleating 2x | Kinoton | [Freesound #581240](https://freesound.org/people/Kinoton/sounds/581240/) | CC0 |
+| sfx/goat | Nigerian Dwarf Buck Goat | satoristudios3 | [Freesound #677220](https://freesound.org/people/satoristudios3/sounds/677220/) | CC0 |
+| sfx/goat | goat.mp3 | saha213131 | [Freesound #683259](https://freesound.org/people/saha213131/sounds/683259/) | CC0 |
+| sfx/goat | goat2.mp3 | saha213131 | [Freesound #691476](https://freesound.org/people/saha213131/sounds/691476/) | CC0 |
+| sfx/pig | Pig Grunt | qubodup | [Freesound #442907](https://freesound.org/people/qubodup/sounds/442907/) | CC0 |
+| sfx/pig | Pig Oink | qubodup | [Freesound #442906](https://freesound.org/people/qubodup/sounds/442906/) | CC0 |
+| sfx/pig | Pig Sound | qubodup | [Freesound #442905](https://freesound.org/people/qubodup/sounds/442905/) | CC0 |
+| sfx/pig, sfx/piglet | Pig - Multiple Snorts 2 (2 pigs) - 96kHz.wav | JarredGibb | [Freesound #233183](https://freesound.org/people/JarredGibb/sounds/233183/) | CC0 |
+| sfx/piglet | Pig Squeak | qubodup | [Freesound #442904](https://freesound.org/people/qubodup/sounds/442904/) | CC0 |
+| sfx/cat | Cute Kitten Meow | Breviceps | [Freesound #448084](https://freesound.org/people/Breviceps/sounds/448084/) | CC0 |
+| sfx/cat | cat meow | tuberatanka | [Freesound #110011](https://freesound.org/people/tuberatanka/sounds/110011/) | CC0 |
+| sfx/cat | Cat meow | TRNGLE | [Freesound #362652](https://freesound.org/people/TRNGLE/sounds/362652/) | CC0 |
+| sfx/cat | Cat Meowing | lextrack | [Freesound #333916](https://freesound.org/people/lextrack/sounds/333916/) | CC0 |
+| sfx/purr | Cat Purr / gato ronroneando | yetcop | [Freesound #252645](https://freesound.org/people/yetcop/sounds/252645/) | CC0 |
+| sfx/dog | LBS_FX DOG Small Alert Bark001.wav | LittleBigSounds | [Freesound #163459](https://freesound.org/people/LittleBigSounds/sounds/163459/) | CC0 |
+| sfx/dog | Small dog bark | giddster | [Freesound #484297](https://freesound.org/people/giddster/sounds/484297/) | CC0 |
+| sfx/hen | Chicken | D4XX | [Freesound #607245](https://freesound.org/people/D4XX/sounds/607245/) | CC0 |
+| sfx/hen | chicken sound - clucking.wav | chanyatenn | [Freesound #424076](https://freesound.org/people/chanyatenn/sounds/424076/) | CC0 |
+| sfx/rooster | Rooster Crow 1 | BenjaminNelan | [Freesound #435508](https://freesound.org/people/BenjaminNelan/sounds/435508/) | CC0 |
+| sfx/rooster | Rooster - Crow 2 - 96kHz.wav | JarredGibb | [Freesound #233160](https://freesound.org/people/JarredGibb/sounds/233160/) | CC0 |
+| sfx/chick | Baby Chicks Chirping, Rustling, and Pecking | YostPeter | [Freesound #468451](https://freesound.org/people/YostPeter/sounds/468451/) | CC0 |
+| sfx/flamingo | Flamingos | Breviceps | [Freesound #535778](https://freesound.org/people/Breviceps/sounds/535778/) | CC0 |
+| sfx/flap | wings2.wav | Godowan | [Freesound #240469](https://freesound.org/people/Godowan/sounds/240469/) | CC0 |
+| sfx/flap | wings.wav | Godowan | [Freesound #240476](https://freesound.org/people/Godowan/sounds/240476/) | CC0 |
 | sfx/owl | Owl Hoot | Breviceps | [Freesound #465697](https://freesound.org/people/Breviceps/sounds/465697/) | CC0 |
 | sfx/splash_big | SPLASH.wav | petenice | [Freesound #9508](https://freesound.org/people/petenice/sounds/9508/) | CC0 |
 | sfx/splash_mid | Large Splash | roboroo | [Freesound #436792](https://freesound.org/people/roboroo/sounds/436792/) | CC0 |

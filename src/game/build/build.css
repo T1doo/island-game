@@ -1,0 +1,38 @@
+/* The builder's palette. On a desktop it sits at the bottom, on a phone at the top between the clock and the map. */
+.builder { position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 14px); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; visibility: hidden; transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s; pointer-events: none; }
+.builder.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.bd-panel { padding: 8px 10px 10px; border-radius: 22px; background: var(--paper); color: var(--ink); box-shadow: 0 14px 34px rgba(10, 40, 60, 0.28); pointer-events: auto; }
+.bd-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 32px; }
+.bd-tabs { display: flex; gap: 2px; }
+.bd-tab { padding: 5px 13px; border: 0; border-radius: 999px; background: none; color: rgba(23, 50, 61, 0.72); font: 700 14px/1.4 var(--font); cursor: pointer; white-space: nowrap; }
+.bd-tab.on { background: var(--ink); color: #fff8ea; }
+.bd-looks { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.bd-looks span { min-width: 5.2em; padding-left: 2px; }
+.bd-look { width: 19px; height: 19px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(135deg, var(--c) 58%, var(--d) 58%); box-shadow: 0 0 0 1px rgba(23, 50, 61, 0.25); cursor: pointer; }
+.bd-look.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.bd-strip { display: none; gap: 6px; padding-top: 8px; }
+.bd-strip.on { display: flex; justify-content: center; }
+.bd-pick { width: 78px; padding: 4px 2px 6px; border: 0; border-radius: 14px; background: rgba(23, 50, 61, 0.07); color: inherit; font: 700 12.5px/1.2 var(--font); cursor: pointer; }
+.bd-pick i { display: block; width: 58px; height: 58px; margin: 0 auto 2px; background: var(--bd-icons) 0 0 / 600% auto no-repeat; }
+.bd-pick.on { background: #fff; box-shadow: 0 0 0 2.5px var(--sea), 0 6px 16px rgba(10, 40, 60, 0.18); }
+.builder.pulling .bd-pick.on { box-shadow: 0 0 0 1px rgba(23, 50, 61, 0.2); }
+.bd-say { padding: 6px 16px; border-radius: 999px; background: rgba(176, 52, 40, 0.92); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transition: opacity 0.12s; white-space: nowrap; }
+.bd-say.show { opacity: 1; }
+.bd-night { position: fixed; inset: 0; z-index: 5; background: #050b14; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
+.bd-night.on { opacity: 1; }
+html.building #hud .hint { bottom: 178px; }
+html.building #hud .hotbar, html.building #hud .help { display: none; }
+
+html.touch .builder { bottom: auto; top: var(--hud-top); transform: translate(-50%, -10px); flex-direction: column-reverse; gap: 6px; left: 46%; }
+html.touch .builder.show { transform: translate(-50%, 0); }
+html.touch .bd-panel { padding: 4px 6px 6px; border-radius: 16px; max-width: 50vw; }
+html.touch .bd-top { gap: 8px; min-height: 26px; }
+html.touch .bd-tab { padding: 4px 9px; font-size: 12.5px; }
+html.touch .bd-strip { padding-top: 4px; gap: 4px; overflow-x: auto; justify-content: safe center; touch-action: pan-x; scrollbar-width: none; }
+html.touch .bd-pick { flex: 0 0 auto; width: 54px; padding: 2px 1px 4px; border-radius: 11px; font-size: 10.5px; touch-action: pan-x; }
+html.touch .bd-pick i { width: 36px; height: 36px; }
+html.touch .bd-look { width: 20px; height: 20px; }
+html.touch .bd-looks { gap: 5px; }
+html.touch .bd-looks span { display: none; }
+html.touch .bd-say { font-size: 12.5px; padding: 4px 12px; }
+html.touch.building #hud .hint { bottom: var(--tc-b); }

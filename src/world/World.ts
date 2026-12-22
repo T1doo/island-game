@@ -29,6 +29,9 @@ export interface Block {
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
 export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
 
+/** A hull in the world; `camera`: the camera boom stays out of it. */
+export type PlacedHull = HullInst & { name: string; camera: boolean };
+
 /** Body height used against the underside of blocks (door lintels, beams). */
 const HEAD = 1.7;
 /** A hull's walls come out a little thicker than drawn (see Hull.CELL): take that off the body so that doorways keep their width. */
@@ -83,9 +86,9 @@ export class World {
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
   private readonly blockGrid = new Map<number, Block[]>();
-  private readonly hullGrid = new Map<number, HullInst[]>();
+  private readonly hullGrid = new Map<number, PlacedHull[]>();
   /** every hull registered with addHull; `camera`: the boom stays out of it */
-  readonly hulls: (HullInst & { name: string; camera: boolean })[] = [];
+  readonly hulls: PlacedHull[] = [];
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
@@ -247,9 +250,10 @@ export class World {
     }
   }
 
-  isClear(x: number, z: number, margin = 0): boolean {
+  /** `except`: a circle [x, z, r] that does not count. */
+  isClear(x: number, z: number, margin = 0, except?: readonly number[]): boolean {
     const list = this.clearGrid.get(this.key(x, z));
-    if (list) for (let k = 0; k < list.length; k += 3) if (Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
+    if (list) for (let k = 0; k < list.length; k += 3) if (!(except && except[0] === list[k] && except[1] === list[k + 1] && except[2] === list[k + 2]) && Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
     return false;
   }
 
@@ -330,7 +334,7 @@ export class World {
   }
 
   /** Register a model whose collision is its own drawn shape (see Hull): walls, posts, floors, stairs and ceilings. */
-  addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): void {
+  addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): PlacedHull {
     const inst = { name, hull, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), scale, camera };
     this.hulls.push(inst);
     const H = World.HASH, r = hull.radius * scale + 0.4;
@@ -340,12 +344,37 @@ export class World {
       if (!list) { list = []; this.hullGrid.set(key, list); }
       list.push(inst);
     }
+    return inst;
   }
 
-  /** Is this point inside the drawn shape of a building? */
-  hullAt(x: number, y: number, z: number): boolean {
+  /** Take a hull out of the world again (a piece of a house that was pulled down). */
+  removeHull(inst: PlacedHull): void {
+    const at = this.hulls.indexOf(inst);
+    if (at < 0) return;
+    this.hulls.splice(at, 1);
+    const H = World.HASH, r = inst.hull.radius * inst.scale + 0.4;
+    for (let a = Math.floor((inst.x - r) / H); a <= Math.floor((inst.x + r) / H); a++) for (let b = Math.floor((inst.z - r) / H); b <= Math.floor((inst.z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512), list = this.hullGrid.get(key), k = list ? list.indexOf(inst) : -1;
+      if (!list || k < 0) continue;
+      list.splice(k, 1);
+      if (!list.length) this.hullGrid.delete(key);
+    }
+  }
+
+  /** The hull that this point is inside of, or null; `accept` can leave some out. */
+  hullAt(x: number, y: number, z: number, accept?: (hull: PlacedHull) => boolean): PlacedHull | null {
     const hulls = this.hullGrid.get(this.key(x, z));
-    if (hulls) for (const s of hulls) if (hullAt(s, x, y, z)) return true;
+    if (hulls) for (const s of hulls) if ((!accept || accept(s)) && hullAt(s, x, y, z)) return s;
+    return null;
+  }
+
+  /** Does a solid block (a floor, a wall or a piece of furniture made by hand) reach into this box? */
+  blockIn(minX: number, maxX: number, minZ: number, maxZ: number, y0: number, y1: number): boolean {
+    const H = World.HASH;
+    for (let a = Math.floor(minX / H); a <= Math.floor(maxX / H); a++) for (let c = Math.floor(minZ / H); c <= Math.floor(maxZ / H); c++) {
+      const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
+      if (list) for (const b of list) if (b.maxX > minX && b.minX < maxX && b.maxZ > minZ && b.minZ < maxZ && b.y1 > y0 && b.y0 < y1) return true;
+    }
     return false;
   }
 

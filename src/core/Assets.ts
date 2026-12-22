@@ -37,7 +37,7 @@ const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp)
 /** Later packs override models of the same name in earlier ones (plants.glb remodels the palms of props.glb). */
-const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore'];
+const MODEL_PACKS = ['props', 'plants', 'scenery', 'play', 'surf', 'shore', 'build'];
 
 export interface GameAssets {
   meta: WorldMeta;
