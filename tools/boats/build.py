@@ -40,6 +40,8 @@ with open(os.path.join(ROOT, 'src', 'game', 'sail', 'ship.gen.ts'), 'w') as f:
     f.write('export const SHIP_YARDS: Record<string, readonly [number, number, number]> = ' + json.dumps({k: [ship.MASTS[m][0] + 0.55, y, h] for k, (m, y, h) in ship.YARDS.items()}) + ';\n')
     f.write('/** Half breadth of the hull at deck height every metre from z = -19 to 19. */\n')
     f.write('export const SHIP_HALF: readonly number[] = ' + json.dumps([r(max(ship.half_z(z, 3.3), ship.half_z(z, 1.0))) if -18.4 < z < 18 else 0 for z in range(-19, 20)]) + ';\n')
+    f.write('/** Half breadth at the waterline, every metre from z = -19 to 19. */\n')
+    f.write('export const SHIP_WATER: readonly number[] = ' + json.dumps([r(ship.half_z(z, 0.05)) if -18.4 < z < 18 else 0 for z in range(-19, 20)]) + ';\n')
     f.write('/** Shrouds of the main mast that can be climbed: foot and head, by side (1 port, -1 starboard). */\n')
     f.write('export const SHIP_SHROUDS = ' + json.dumps({str(k): v for k, v in P.shroud.items()}) + ' as Record<string, number[][]>;\n')
 print(len(blocks), 'blocks')

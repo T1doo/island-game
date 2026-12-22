@@ -197,11 +197,11 @@ export class Dinghies {
       this.ctx.rig.boom = 1.35;
       this.wakeOf = b;
       if ((this.sprayIn -= dt * (0.5 + b.speed)) < 0 && b.speed > 2.2) {
-        this.sprayIn = 0.6;
+        this.sprayIn = 0.22;
         const p = b.speed / TOP, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
         for (const s of [1, -1]) {
-          const x = b.x + fx * 1.7 + fz * s * 0.45, z = b.z + fz * 1.7 - fx * s * 0.45, y = w.waterAt(x, z, time), r = Math.random();
-          puffs.emit(x, (y < -1e8 ? 0 : y) + 0.05, z, fz * s * (0.8 + p) + fx * b.speed * 0.6, 0.5 + p * 1.5 * r, -fx * s * (0.8 + p) + fz * b.speed * 0.6, 0.22, 0.8, 0.5 + r * 0.35, 0.94, 0.98, 1, 0.4 * p, 1.4, 4);
+          const r = Math.random(), q = 1.2 + Math.random() * 0.9, x = b.x + fx * q + fz * s * 0.45, z = b.z + fz * q - fx * s * 0.45, y = w.waterAt(x, z, time);
+          puffs.emit(x, (y < -1e8 ? 0 : y) + 0.05, z, fz * s * (0.8 + p) + fx * b.speed * 0.6, 0.5 + p * 1.5 * r, -fx * s * (0.8 + p) + fz * b.speed * 0.6, 0.07 + r * 0.12, 0.45, 0.35 + r * 0.35, 0.94, 0.98, 1, 0.6 * p, 1.4, 4);
         }
         if (Math.random() < 0.05) synth.swash(b.x, b.y, b.z, 0.5 + 0.5 * p);
         if (Math.random() < 0.03) synth.creak(b.x, b.y + 1, b.z, 0.9, 0.35);

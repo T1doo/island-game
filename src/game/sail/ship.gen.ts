@@ -485,5 +485,7 @@ export const SHIP_BLOCKS: readonly (readonly number[])[] = [[-4.302,4.302,3.08,3
 export const SHIP_YARDS: Record<string, readonly [number, number, number]> = {"main1": [1.55, 12.9, 7.4], "main2": [1.55, 19.6, 5.7], "main3": [1.55, 24.3, 4.0], "fore1": [12.05, 12.1, 6.7], "fore2": [12.05, 17.5, 5.1], "fore3": [12.05, 21.3, 3.6], "mizzen2": [-9.649999999999999, 16.4, 4.2]};
 /** Half breadth of the hull at deck height every metre from z = -19 to 19. */
 export const SHIP_HALF: readonly number[] = [0, 3.369, 3.503, 3.626, 3.739, 3.841, 3.933, 4.015, 4.088, 4.152, 4.208, 4.332, 4.456, 4.522, 4.55, 4.57, 4.583, 4.592, 4.596, 4.597, 4.597, 4.597, 4.594, 4.582, 4.552, 4.475, 4.348, 4.175, 4.053, 3.906, 3.724, 3.501, 3.233, 2.911, 2.525, 2.058, 1.479, 0, 0];
+/** Half breadth at the waterline, every metre from z = -19 to 19. */
+export const SHIP_WATER: readonly number[] = [0, 0.331, 0.331, 0.388, 0.686, 1.166, 1.746, 2.35, 2.919, 3.41, 3.793, 4.077, 4.264, 4.353, 4.381, 4.4, 4.413, 4.422, 4.426, 4.426, 4.426, 4.426, 4.423, 4.412, 4.382, 4.293, 4.144, 3.942, 3.688, 3.381, 3.033, 2.651, 2.245, 1.817, 1.362, 0.845, 0.044, 0, 0];
 /** Shrouds of the main mast that can be climbed: foot and head, by side (1 port, -1 starboard). */
 export const SHIP_SHROUDS = {"1": [[4.588602564821577, 3.840001520677577, 0.0], [0.42, 15.65, 0.66]], "-1": [[-4.588602564821577, 3.840001520677577, 0.0], [-0.42, 15.65, 0.66]]} as Record<string, number[][]>;

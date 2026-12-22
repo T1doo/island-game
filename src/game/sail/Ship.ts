@@ -540,15 +540,15 @@ export class Ship implements Mover {
     this.root.visible = d < 1700;
     // bow wave, wake, the noises of a wooden ship under way
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), power = clamp((this.speed - 0.8) / 7, 0, 1);
-    this.wake.update(time, this.pos.x - fx * 17, this.pos.z - fz * 17, fz, -fx, power, (x, z) => { const h = world.waterAt(x, z, time); return h < -1e8 ? 0 : h; });
+    this.wake.update(time, this.pos.x - fx * 17, this.pos.z - fz * 17, fz * 1.7, -fx * 1.7, power * 0.85, (x, z) => { const h = world.waterAt(x, z, time); return h < -1e8 ? 0 : h; });
     this.sprayIn -= dt * (0.4 + this.speed);
     if (this.sprayIn < 0 && power > 0.1 && d < 320) {
-      this.sprayIn = 0.55;
+      this.sprayIn = 0.2;
       for (const side of [1, -1]) {
         const z = 12.5 + this.rnd() * 3.4, h = 1.0 + (16.6 - z) * 0.42;
         this.toWorld(side * h, 0, z, V); const y = world.waterAt(V.x, V.z, time);
         const out = 1.4 + this.rnd() * 1.6 + power * 1.4;
-        puffs.emit(V.x, (y < -1e8 ? 0 : y) + 0.1, V.z, fz * side * out + fx * this.speed * 0.5, 0.9 + power * 2.4 * this.rnd(), -fx * side * out + fz * this.speed * 0.5, 0.5, 1.5, 0.9 + this.rnd() * 0.5, 0.93, 0.97, 1, 0.34 * power + 0.08, 1.3, 3.4);
+        puffs.emit(V.x, (y < -1e8 ? 0 : y) + 0.1, V.z, fz * side * out + fx * this.speed * 0.5, 0.9 + power * 2.4 * this.rnd(), -fx * side * out + fz * this.speed * 0.5, 0.18 + this.rnd() * 0.3, 0.7 + this.rnd() * 0.6, 0.6 + this.rnd() * 0.6, 0.93, 0.97, 1, 0.5 * power, 1.3, 4.4);
       }
     }
     if (d < 60 && (this.creakIn -= dt * (0.4 + power)) < 0) {

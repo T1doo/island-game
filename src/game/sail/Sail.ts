@@ -1,6 +1,7 @@
 import './sail.css';
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
+import type { LampSpot } from '../../world/LampGlow';
 import type { Ocean } from '../../world/Ocean';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
@@ -14,6 +15,9 @@ import { Puffs } from '../vehicles/fx';
 /** The jetty: a ramp up from the sand, then level bays out to deep water, and a broad head where the ship lies. */
 export const JETTY = { x: 37.5, foot: 224.5, level: 230.4, y: 1.5, bays: 13, bay: 6, headLen: 5.4, headHalf: 6 };
 
+const LAMPS = [1, 4, 7, 10].map((i) => ({ side: i % 2 ? 1 : -1, z: JETTY.level + i * JETTY.bay }));
+/** The lamps on the jetty, for the glow every lamp on the island has at night (see LampGlow). */
+export const jettyLamps = (): LampSpot[] => LAMPS.map((l) => ({ x: JETTY.x + l.side * 0.66, y: JETTY.y + 2.1, z: l.z, r: 2.3, floor: JETTY.y }));
 const M = new THREE.Matrix4();
 
 /** Everything under sail: the three-master and her jetty, the small boats, the buoys and the race. */
@@ -65,7 +69,7 @@ export class Sail {
     };
     many('jetty_bay', spots);
     const end = J.level + J.bays * J.bay;
-    many('jetty_lamp', [1, 4, 7, 10].map((i) => { const side = i % 2 ? 1 : -1; return new THREE.Matrix4().makeRotationY(side > 0 ? 0 : Math.PI).setPosition(J.x + side * 1.12, J.y, J.level + i * J.bay); }));
+    many('jetty_lamp', LAMPS.map((l) => new THREE.Matrix4().makeRotationY(l.side > 0 ? Math.PI : 0).setPosition(J.x + l.side * 1.12, J.y, l.z)));
     const head = buildModel(props, this.mats, 'jetty_head');
     head.position.set(J.x, J.y, end);
     this.group.add(head);
@@ -134,6 +138,7 @@ export class Sail {
   /** Tell the sea where it must not be drawn: in the ship, and in the two small boats nearest the camera. */
   keepDry(sea: Ocean, cam: THREE.Vector3): void {
     sea.dry(0, this.ship.inverse);
+    sea.shipSpeed.value = THREE.MathUtils.clamp((this.ship.speed - 0.4) / 8, 0, 1);
     let a: THREE.Group | null = null, b: THREE.Group | null = null, da = 90, db = 90;
     for (const q of this.boats.boats) {
       const d = Math.hypot(q.x - cam.x, q.z - cam.z);
