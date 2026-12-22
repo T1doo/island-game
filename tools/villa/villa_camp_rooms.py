@@ -99,12 +99,13 @@ def gallery(R):
     P('downlight_soft', -2.4, C1, -5.2)
     P('switch', 1.5 - WALL, y + 1.2, -2.35, -90)
     # bathroom
-    P('shower', 2.4, y + 0.012, -2.6, 0)
+    P('shower_sw', 2.15, y + 0.012, -2.6, 0)
     P('vanity_oak', 2.35, y + 0.012, -0.3 - WALL - 0.25, 180)
     P('mirror', 2.35, y + 1.5, -0.3 - WALL, 180)
-    P('toilet', 4.05, y + 0.012, -1.75, -90)
-    P('towel_roll_basket', 3.9, y + 0.012, -0.75)
-    P('bath_mat', 2.4, y + 0.014, -1.65)
+    P('toilet', 3.4, y + 0.012, -0.3 - WALL - 0.3, 180)                          # against the upright wall, not under the slope
+    P('bathtub', 3.92, y + 0.012, -2.27, 0, s=0.92)                              # under the roof window
+    P('towel_roll_basket', 4.25, y + 0.012, -0.72)
+    P('bath_mat', 3.1, y + 0.014, -2.05, 90)
     P('downlight', 2.4, C1, -1.5)
 
 

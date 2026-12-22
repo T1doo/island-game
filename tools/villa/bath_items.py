@@ -192,6 +192,16 @@ def bathtub(k):
 
 
 # ================================================================ shower
+def shelf(k, bx, W):
+    k.box(bx, 1.0, W, bx + 0.4, 1.016, W + 0.115, 'marble', r=0.003)
+    k.tube([(bx + 0.006, 1.05, W), (bx + 0.006, 1.05, W + 0.108), (bx + 0.394, 1.05, W + 0.108), (bx + 0.394, 1.05, W)], 0.0035, BRASS, seg=6)
+    for i, (m, h) in enumerate((('ceramic', 0.15), ('bronze', 0.17), ('glass_frost', 0.13))):
+        x = bx + 0.06 + i * 0.09
+        k.lathe([(0, 1.016), (0.027, 1.016), (0.029, 1.02), (0.029, 1.016 + h * 0.76), (0.022, 1.016 + h * 0.86), (0.011, 1.016 + h * 0.9), (0.011, 1.016 + h), (0, 1.016 + h)], m, x=x, z=W + 0.055, seg=20)
+        k.box(x - 0.012, 1.016 + h, W + 0.047, x + 0.02, 1.024 + h, W + 0.063, BRASS, r=0.002)
+    k.ball(bx + 0.335, 1.048, W + 0.056, 0.034, 'sand_fabric', sy=0.9, seg=14)
+
+
 @item('shower', w=1.5, d=1.1)
 def shower(k, w=1.5, d=1.1, door='E'):
     """Walk-in shower in a corner: tray with a slot drain, glass screens in brass, rain head, thermostat with a hand shower on a rail (back wall at -z)."""
@@ -243,16 +253,13 @@ def shower(k, w=1.5, d=1.1, door='E'):
         k.lathe([(0, 0.012), (0.03, 0.01), (0.047, 0.002), (0.048, -0.006), (0.043, -0.01), (0, -0.01)], BRASS, seg=24)
     k.tube([(hx + 0.006 - t * 0.27 * (3 * t - 2 * t * t) ** 1.0 * 0.96, 1.63 - math.sin(t * math.pi) ** 0.8 * 0.88 - t * 0.53, W + 0.082 - t * 0.03) for t in (i / 26 for i in range(27))], 0.0062, 'steel', seg=8)
     # shelf with bottles and a sponge; squeegee on its hook
-    bx = -w / 2 + 0.12
-    k.box(bx, 1.0, W, bx + 0.4, 1.016, W + 0.115, 'marble', r=0.003)
-    k.tube([(bx + 0.006, 1.05, W), (bx + 0.006, 1.05, W + 0.108), (bx + 0.394, 1.05, W + 0.108), (bx + 0.394, 1.05, W)], 0.0035, BRASS, seg=6)
-    for i, (m, h) in enumerate((('ceramic', 0.15), ('bronze', 0.17), ('glass_frost', 0.13))):
-        x = bx + 0.06 + i * 0.09
-        k.lathe([(0, 1.016), (0.027, 1.016), (0.029, 1.02), (0.029, 1.016 + h * 0.76), (0.022, 1.016 + h * 0.86), (0.011, 1.016 + h * 0.9), (0.011, 1.016 + h), (0, 1.016 + h)], m, x=x, z=W + 0.055, seg=20)
-        k.box(x - 0.012, 1.016 + h, W + 0.047, x + 0.02, 1.024 + h, W + 0.063, BRASS, r=0.002)
-    k.ball(bx + 0.335, 1.048, W + 0.056, 0.034, 'sand_fabric', sy=0.9, seg=14)
+    bx = -w / 2 + (0.12 if w > 1.3 else 0.04)
+    with k.push(0, 0 if w > 1.3 else -0.17, 0):                            # in a narrow one it hangs below the taps
+        shelf(k, bx, W)
     k.col(-w / 2, 0, d / 2 - 0.15, w / 2, 2.1, d / 2 + 0.15)
     k.col(sx * w / 2 - 0.15, 0, -d / 2, sx * w / 2 + 0.15, 2.1, d / 2 - 0.5)
 
 
 variant('shower_w', 'shower', door='W')
+variant('shower_s', 'shower', w=1.1, d=1.0)
+variant('shower_sw', 'shower', w=1.1, d=1.0, door='W')

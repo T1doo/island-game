@@ -11,7 +11,7 @@ export class Synth {
   /** where the listener is and which way is right: set once a frame */
   private ear = { x: 0, y: 0, z: 0, rx: 1, rz: 0 };
 
-  constructor(private audio: AudioSystem) {}
+  constructor(protected audio: AudioSystem) {}
 
   listen(x: number, y: number, z: number, camYaw: number): void {
     // the camera looks along (-sin yaw, -cos yaw); its right is (cos yaw, -sin yaw)
@@ -43,6 +43,9 @@ export class Synth {
 
   /** how far a place is from the listener, in metres */
   protected far(x: number, y: number, z: number): number { return Math.hypot(x - this.ear.x, y - this.ear.y, z - this.ear.z); }
+
+  /** -1 (left) .. 1 (right), for a sound that goes on and is steered by whoever made it */
+  protected side(x: number, z: number): number { const e = this.ear, d = Math.hypot(x - e.x, z - e.z); return d < 0.01 ? 0 : ((x - e.x) * e.rx + (z - e.z) * e.rz) / d * Math.min(1, d / 6) * 0.8; }
 
   protected noise(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuf) {

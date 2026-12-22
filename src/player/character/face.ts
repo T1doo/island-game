@@ -303,6 +303,7 @@ const TRACKS: Record<string, Track> = {
 };
 /** Lasting moods while a state goes on. */
 const STATE: Record<string, Mood> = {
+  e_shower: { blink: 1, smile: 0.35 }, e_soak: { blink: 0.55, smile: 0.6 },
   e_clap: { smile: 0.9, brow: 0.35 }, e_beckon: { smile: 0.7, brow: 0.5 }, e_cry: { smile: -1, jaw: 0.35, blink: 0.75, brow: 0.9 }, e_stomp: { smile: -0.8, brow: -0.9, jaw: 0.08 }, e_pushup: { brow: -0.4, pucker: 0.35 }, e_jacks: { smile: 0.4, jaw: 0.2 }, e_yoga: { blink: 1, smile: 0.25 },
   e_meditate: { blink: 1, smile: 0.25 }, e_hug: { smile: 0.25 }, e_belly: { smile: 0.55 }, e_pant: { jaw: 0.45, brow: 0.35 }, e_shiver: { brow: 0.6, smile: -0.35, chew: 0.5 }, e_warm: { smile: 0.55 }, roast: { smile: 0.4 }, e_wade: { brow: 0.15 },
   run: { jaw: 0.12 }, dance: { smile: 0.85, brow: 0.3 }, cheer: { smile: 1, jaw: 0.3, brow: 0.6 }, wave: { smile: 0.8, brow: 0.4 }, talk: { talk: 1 }, yes: { smile: 0.5 }, no: { brow: 0.4 },

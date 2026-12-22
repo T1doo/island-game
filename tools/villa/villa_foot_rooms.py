@@ -78,6 +78,8 @@ def changing(P):
     P('vanity_double', -12.7, y, s - 0.25, 180)
     P('mirror_wide', -12.7, 1.62, s, 180)
     P('laundry_basket', -11.2, y, s - 0.35)
+    P('shower', w + 0.763, y, s - 0.563, 180)
+    P('bath_mat', w + 1.85, y + 0.002, s - 0.95, 90)
     P('plant_snake', -8.55, y, n + 0.45)
     for x in (-14.4, -11.8, -9.3):
         for z in (-11.4, -8.4):

@@ -241,6 +241,9 @@ def walls(v):
     v.lod.box(X0 + 0.3, 0, ZS - 0.1, X1 - 0.3, EAVE, ZS, 'glass')
     # ---- gables: the arched top of the end walls is glazed
     gables(v)
+    # tiles round the shower in the corner of the changing room
+    v.block(X0 + 0.15, 0.012, ZB - 0.095, X0 + 1.68, 2.5, ZB - 0.083, 'bath_tile', skip='DS', collide=False)
+    v.block(X0 + 0.15, 0.012, ZB - 1.24, X0 + 0.162, 2.5, ZB - 0.095, 'bath_tile', skip='DW', collide=False)
     # ---- lobby (east) and changing room (west)
     v.wall(BX, ZN, BX, ZB, 0, C0, INT, (P, 'plaster_warm'), lm=(0.1, 0.9))
     v.wall(-BX, ZN, -BX, ZB, 0, C0, INT, ('paint_cream', P), lm=(0.9, 0.1))

@@ -41,6 +41,8 @@ export function preloadCharacters(): Promise<void> { return preload([loadLook().
 const shows = (o: THREE.Object3D): boolean => o.visible && ((o as THREE.Mesh).isMesh || o.children.some(shows));
 
 /** Movements that turn the body upside down or roll it over the ground. */
+/** Lying down, under the shower and in the bath nobody keeps a hat on. */
+const BARE = new Set<string>(['lie', 'lounge', 'e_shower', 'e_soak']);
 const TUMBLING = new Set<string>(['dance_break', 'dance_flare', 'e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 
 /**
@@ -195,7 +197,7 @@ export class Character {
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;
     if (!this.animator || !this.avatar) return;
-    { const off = anim === 'lie' || anim === 'lounge' || this.hatOff; const flat = off && this.hatNear; if (off !== this.bare || flat !== this.flat) { this.flat = flat; this.setBare(off); } }
+    { const off = BARE.has(anim) || this.hatOff; const flat = off && this.hatNear; if (off !== this.bare || flat !== this.flat) { this.flat = flat; this.setBare(off); } }
     // take back last frame's leg corrections first: the mixer only rewrites a bone when its animated value changes,
     // so anything left on a bone that holds still would pile up frame after frame
     for (let i = this.moved.length - 1; i >= 0; i--) this.moved[i].bone.quaternion.copy(this.moved[i].q);
