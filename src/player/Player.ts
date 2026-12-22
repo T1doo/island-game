@@ -388,7 +388,7 @@ export class Player {
       const t = this.towed, c = this.character;
       p.set(t.x, t.y, t.z); this.vel.set(t.vx, 0, t.vz); this.speed = Math.hypot(t.vx, t.vz); this.yaw = t.yaw;
       // the head is a body's length ahead of the feet: it is under water when that end is
-      this.dive = Math.max(0, w.waterAt(p.x, p.z, time) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
+      this.dive = Math.max(0, w.waterAt(p.x, p.z, time, t.y, false) - 0.78 - (t.y + Math.sin(t.pitch) * 1.2)); this.diveVel = 0; this.swimRise = t.vy;
       this.tiltX = Math.PI / 2 - t.pitch; this.tiltZ = 0; this.lean = 0; this.offset = 0; this.anim = 'glide';
       c.slopeFwd = 0; c.slopeSide = 0;
       c.root.position.copy(p); c.root.rotation.set(this.tiltX, t.yaw, 0);
@@ -658,7 +658,7 @@ export class Player {
 
       // ---- vertical
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
-      const water2 = w.waterAt(p.x, p.z, time, this.state === 'swim' ? undefined : p.y);
+      const water2 = w.waterAt(p.x, p.z, time, p.y, this.state !== 'swim');
       if (this.state === 'swim') {
         // Diving. At the surface the dive key takes the swimmer under; once under, they stay at their depth:
         // the dive key goes down, the jump key up, and swimming forwards follows the camera up or down.

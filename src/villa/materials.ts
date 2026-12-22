@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { G } from '../render/globals';
+import { sharedCaustics } from '../sea/material';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -43,6 +45,8 @@ export class VillaLight {
     /** x: gamma applied to the sky visibility (below 1 opens up the interiors), y: gain */
     uSkyCurve: { value: new THREE.Vector2(0.36, 1.6) },
   };
+  /** The house stands in the sea: what lies below its surface is lit through the water. */
+  inSea = false;
 }
 
 const FRAG_PARS = /* glsl */ `
@@ -54,6 +58,9 @@ uniform float uLampOn; uniform vec2 uSkyCurve;
   varying vec2 vLmUv;
 #else
   varying vec3 vVillaPos;
+#endif
+#ifdef VILLA_SEA
+  uniform float uTime; uniform vec3 uSunDir; uniform sampler2D tCaustics;
 #endif
 `;
 
@@ -83,6 +90,20 @@ const LIGHT = /* glsl */ `
   #endif
   float vDeep = 1.0 - smoothstep( 0.0, 0.9, vOpen.g );
   vDay = mix( vDay, dot( vDay, vec3( 0.3, 0.55, 0.15 ) ) * vec3( 1.1, 1.0, 0.86 ), vDeep * 0.85 );
+  #ifdef VILLA_SEA
+    // below the surface daylight is blue, and the waves overhead throw a moving net of light through the glass
+    vec3 wSea = cameraPosition - ( vec4( vViewPosition, 0.0 ) * viewMatrix ).xyz;
+    float seaD = max( - wSea.y, 0.0 );
+    vec3 seaT = exp( - seaD * vec3( 0.075, 0.018, 0.008 ) ) * mix( vec3( 1.0 ), vec3( 0.6, 0.95, 1.06 ), smoothstep( 0.0, 1.2, seaD ) );
+    vec2 cuv = ( wSea.xz + uSunDir.xz / max( uSunDir.y, 0.3 ) * seaD ) * 0.16;
+    float net = pow( texture2D( tCaustics, cuv + uTime * vec2( 0.021, 0.013 ) ).r * texture2D( tCaustics, cuv * 1.3 - uTime * vec2( 0.017, - 0.019 ) ).g, 0.8 ) * smoothstep( 0.1, 0.9, seaD );
+    reflectedLight.directDiffuse *= seaT * ( 1.0 + 3.0 * net * smoothstep( 0.1, 0.9, seaD ) - 0.35 * smoothstep( 0.1, 0.9, seaD ) );
+    reflectedLight.directSpecular *= seaT;
+    vDay *= seaT * ( 1.0 + 1.4 * net * smoothstep( 0.05, 0.5, vOpen.g ) );
+    #if defined( RE_IndirectSpecular )
+      radiance *= seaT * mix( 1.0, 0.3, smoothstep( 0.0, 0.8, seaD ) );
+    #endif
+  #endif
   irradiance = vDay * vSkyL + vLampL;
   iblIrradiance = vec3( 0.0 );
   #if defined( RE_IndirectSpecular )
@@ -153,9 +174,10 @@ export class MaterialLibrary {
     if (spec.emit) { m.emissive = new THREE.Color(spec.emit[0], spec.emit[1], spec.emit[2]); m.emissiveIntensity = 2.3; }
     if ((spec.metal ?? 0) > 0.3 || spec.rough < 0.45 || glass) { m.envMap = this.env; m.envMapIntensity = glass ? 1.3 : 1; this.glossy.push(m); }
     const lm = mode === 'lm';
-    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}) };
+    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(light.inSea ? { VILLA_SEA: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}) };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, light.uniforms);
+      if (light.inSea) Object.assign(sh.uniforms, { uTime: G.uTime, uSunDir: G.uSunDir, tCaustics: sharedCaustics });
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
         .replace('#include <project_vertex>', `#include <project_vertex>\n${lm ? 'vLmUv = uv1;' : /* glsl */ `{
@@ -186,7 +208,7 @@ export class MaterialLibrary {
             gl_FragColor.a = clamp( diffuseColor.a + dot( reflectedLight.indirectSpecular + reflectedLight.directSpecular, vec3( 0.4 ) ), 0.0, 0.96 );
           #endif`);
     };
-    m.customProgramCacheKey = () => `villa-${mode}-${glass ? 'g' : ''}${spec.tex ? 't' : ''}`;
+    m.customProgramCacheKey = () => `villa-${mode}-${light.inSea ? 's' : ''}${glass ? 'g' : ''}${spec.tex ? 't' : ''}`;
     return m;
   }
 

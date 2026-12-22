@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
-import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
+import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, lakeEdge } from './Lake';
+import { LAGOON_SLIDE } from '../villa/lagoon';
+import { LAKE_SLIDE } from './slides';
 import type { World } from './World';
 
 const FRESH_FRAG = /* glsl */ `
@@ -192,10 +194,12 @@ export class Waterworks {
     for (let i = 0; i + 1 < brook.length; i++) for (let q = 0; q < 4; q++) fine.push(brook[i].map((v, k) => v + (brook[i + 1][k] - v) * q / 4));
     fine.push(brook[brook.length - 1]);
     ribbon(fine, 0, 0.45, 1.2, [0.35, 0.3]);
-    // and a skin of it running down the bamboo slide
-    const flume: number[][] = [], q = { x: 0, y: 0, z: 0 };
-    for (let s = 0; s <= SLIDE.length - 1.02; s += 0.125) { slidePoint(s, q); flume.push([q.x, q.y, q.z, 0.6]); }
-    ribbon(flume, 0.055, 0, 3.2, [0.6, 0.6], false);
+    // and a skin of it running down the water slides
+    for (const line of [LAKE_SLIDE, LAGOON_SLIDE]) {
+      const flume: number[][] = [], q = { x: 0, y: 0, z: 0 };
+      for (let s = 0; s <= line.points.length - 1.02; s += 0.125) { line.at(s, q); flume.push([q.x, q.y, q.z, 0.6]); }
+      ribbon(flume, 0.055, 0, 3.2, [0.6, 0.6], false);
+    }
     const lip = brook[brook.length - 1][1];
 
     // waterfall: a sheet that leaves the lip and arcs into the pool

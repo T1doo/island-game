@@ -49,8 +49,8 @@ def build():
     v.col.extra['indoor'] = [[X0, ZB, X1, ZF, F0 - 0.5, F2 - 0.5], [EX0, EZ0, EX1, EZ1, F0 - 0.5, 6.6], [X0, ZB, 1.0, ZM, B1 - 0.5, F0 - 0.5],
                              [X0, ZB, SX, ZM, B2 - 0.5, B1 - 0.5], [XH - HW, ZM, XH + HW, Z1H, B2 - 0.5, B1 - 0.5]]
     # rooms below the surface of the sea [x0, y0, z0, x1, y1, z1]: no water inside; from the last two one looks out into it
-    v.col.extra['dry'] = [[X0 - 0.15, B1 - 0.4, ZB - 0.15, 1.15, F0 + 2.0, ZM + 0.15], [X0 - 0.15, B2 - 0.4, ZB - 0.15, SX + 0.15, B1 - 0.3, ZM + 0.15],
-                          [XH - HW - 0.2, B2 - 0.4, ZM - 0.2, XH + HW + 0.2, B2 + HH + 0.25, Z1H + 0.2]]
+    v.col.extra['dry'] = [[X0 - 0.15, B1 - 0.4, ZB - 0.15, 1.15, F0 + 2.0, ZM + 0.15], [X0 - 0.15, B2 - 0.4, ZB - 0.15, SX + 0.15, B1 - 0.3, ZM + 0.15, 1],
+                          [XH - HW - 0.2, B2 - 0.4, ZM - 0.2, XH + HW + 0.2, B2 + HH + 0.25, Z1H + 0.2, 1]]
     v.col.extra['sea'] = SEA
     v.col.extra['kit'] = 'e_kit'
     return v
@@ -82,7 +82,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
     """Palm thatch over the rectangle of its eaves, whose underside lies at height y: thick lapped courses with a ragged hem.
     All four `hips`: a hipped roof; a single one: a lean-to climbing away from that side."""
     W, Dp = x1 - x0, z1 - z0
-    kw = dict(mat='thatch', under=K, course=0.52, thick=thick, step=0.085, butt='thatch', wood=L, rafters=rafters)
+    kw = dict(mat='thatch', under=K, course=0.52, thick=thick, step=0.085, butt='bronze', wood=L, rafters=rafters)
     rnd = random.Random(seed)
     planes = dict(S=((x0, y, z1), (x1, y, z1), (0, -1), W, Dp), N=((x1, y, z0), (x0, y, z0), (0, 1), W, Dp), E=((x1, y, z1), (x1, y, z0), (-1, 0), Dp, W), W=((x0, y, z0), (x0, y, z1), (1, 0), Dp, W))
     k = math.sqrt(1 + pitch * pitch)
@@ -97,15 +97,28 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
         # the hem: a dark face, then straw hanging over it
         n = (-into[0], 0, -into[1])
         v.trim.poly([at(0, 0), at(ln, 0), at(ln, 0, thick + 0.085), at(0, 0, thick + 0.085)], 'thatch', normal=n)
-        u = 0.0
-        while u < ln - 0.05:
-            w = rnd.uniform(0.09, 0.2)
-            q0, q1 = at(u, -0.012, thick * 0.75), at(min(ln, u + w * 1.25), -0.012, thick * 0.75)
-            h = rnd.uniform(0.3, 0.46)
-            m = rnd.uniform(0.25, 0.75)
-            tip = tuple(q0[i] + (q1[i] - q0[i]) * m + (n[i] * 0.05 if i != 1 else -h) for i in range(3))
-            v.trim.poly([q0, q1, tip], 'thatch', normal=n)
-            u += w
+        for out, up, w0, w1, h0, h1 in ((-0.012, 0.75, 0.06, 0.13, 0.34, 0.52), (-0.035, 0.95, 0.05, 0.12, 0.26, 0.5)):      # two layers of loose straw
+            u = 0.0
+            while u < ln - 0.03:
+                w = rnd.uniform(w0, w1)
+                q0, q1 = at(u, out, thick * up), at(min(ln, u + w * 1.5), out, thick * up)
+                h, m = rnd.uniform(h0, h1), rnd.uniform(-0.1, 1.1)
+                tip = tuple(q0[i] + (q1[i] - q0[i]) * m + (n[i] * 0.05 if i != 1 else -h) for i in range(3))
+                v.trim.poly([q0, q1, tip], 'thatch', normal=n)
+                u += w
+        # every course ends ragged as well: tufts that lie over the one below
+        top = max(r for _, r in shape)
+        courses = max(1, round(top * k / kw['course']))
+        flat = (-into[0] * pitch / k, 1 / k, -into[1] * pitch / k)
+        for c in range(1, courses):
+            r = top * c / courses
+            u, end = (r, ln - r) if len(hips) == 4 else (0.0, ln)
+            while u < end - 0.05:
+                w = rnd.uniform(0.12, 0.3)
+                h, m = rnd.uniform(0.08, 0.26), rnd.uniform(0.1, 0.9)
+                w2 = min(end, u + w * 1.2)
+                v.trim.poly([at(u, r + 0.01, thick + 0.088), at(w2, r + 0.01, thick + 0.088), at(u + (w2 - u) * m, r - h, thick + 0.075)], 'thatch', normal=flat)
+                u += w
         v.fascia(a, b, h=0.2, mat=L)
         if len(hips) == 1:                                   # open ends of a lean-to: the thickness of the straw
             for e, s in ((0, -1), (ln, 1)):
@@ -146,7 +159,7 @@ def thatch(v, x0, z0, x1, z1, y, pitch, hips='NSEW', rafters=0.9, seed=1, thick=
                 v.beam((c[0] - o * (s if W < Dp else 1), c[1] + top - 0.02, c[2] - q * (s if W >= Dp else 1)), (c[0] + o * (s if W < Dp else 1) * 0.3, c[1] + top + 0.42, c[2] + q * (s if W >= Dp else 1) * 0.3), 0.045, 0.045, L)
 
 
-def vault_line(hw, h, n=16, foot=0.35):
+def vault_line(hw, h, n=24, foot=0.35):
     """Cross-section of the glass vaults: upright at the foot, round above. From (-hw, foot) over (0, h) to (hw, foot)."""
     out = []
     for k in range(n + 1):
@@ -169,8 +182,9 @@ def vault(v, xc, hw, h, z0, z1, bay=2.17):
         z = z0 + (z1 - z0) * k / n
         for (xa, ya), (xb, yb) in zip(line, line[1:]):
             up = ((xa + xb) / 2 - mid[0], (ya + yb) / 2 - mid[1], 0)
-            v.beam((xa, ya, z), (xb, yb, z), 0.1, 0.16, 'white', up=up, caps=False)
-    for i in (0, 4, 8, 12, 16):
+            ex, ey = (xb - xa) * 0.09, (yb - ya) * 0.09       # a little over the joint, so that no slit opens on the outside of the bend
+            v.beam((xa - ex, ya - ey, z), (xb + ex, yb + ey, z), 0.1, 0.16, 'white', up=up, caps=False)
+    for i in (0, 6, 12, 18, 24):
         x, y = line[i]
         v.beam((x, y, z0), (x, y, z1), 0.06, 0.1, 'white', up=(x - mid[0], y - mid[1] + 0.001, 0), caps=False)
     for s in (-1, 1):                                        # kerb with a strip of light along its foot
@@ -218,7 +232,7 @@ def under_sea(v):
     # floors
     v.slab(XH - HW - 0.24, Z0H, XH + HW + 0.24, Z1H + 0.24, B2, 0.35, 'wood_floor', 'concrete', edge=T, lm_bottom=0, lm_top=1.0, skip='D')
     v.slab(XT - TW - 0.24, ZM + 0.15, XT + TW + 0.24, Z0H, B2, 0.35, 'marble_beige', 'concrete', edge=T, lm_bottom=0, skip='D')
-    v.block(XH - HW - 0.5, B2 - 0.8, Z0H - 0.3, XH + HW + 0.5, B2 - 0.35, Z1H + 0.5, S, skip='UD', lm=0.3)
+    v.block(XH - HW - 0.5, B2 - 1.6, Z0H - 0.3, XH + HW + 0.5, B2 - 0.35, Z1H + 0.5, S, skip='UD', lm=0.3)
     vault(v, XT, TW, TH, ZM + 0.15, Z0H - 0.12, bay=1.75)
     vault(v, XH, HW, HH, Z0H + 0.12, Z1H)
     arch_wall(v, Z0H, (TW, TH), (HW, HH), T, K)
@@ -241,7 +255,7 @@ def core_walls(v):
     """The stone core: stairs down to the hall, the cellar half-way."""
     zc = ZM
     v.slab(X0 - 0.15, ZB - 0.15, SX + 0.15, zc + 0.15, B2, 0.35, 'marble_beige', 'concrete', edge=S, lm_bottom=0, skip='D')
-    v.block(X0 - 0.4, B2 - 0.8, ZB - 0.4, SX + 0.4, B2 - 0.35, zc + 0.4, S, skip='UD', lm=0.3)
+    v.block(X0 - 0.4, B2 - 1.6, ZB - 0.4, SX + 0.4, B2 - 0.35, zc + 0.4, S, skip='UD', lm=0.3)
     # shaft, lower half: a long window beside the passage
     v.wall(X0, ZB, X0, zc, B2, B1 - 0.3, EXT, (S, P), lm=(0.4, 1), openings=[dict(at=-8.6, w=5.4, sill=0.5, head=2.7, kind='glass', panes=3)])
     v.wall(SX, ZB, SX, zc, B2, B1 - 0.3, EXT, (P, S), lm=(1, 0.4))
@@ -568,7 +582,7 @@ def pavilion(v):
             v.trim.box(x + s * 0.02 - 0.18, F0, z + sz * 0.02 - 0.18, x + s * 0.02 + 0.18, top, z + sz * 0.02 + 0.18, L)
     for z in (-6.2, -2.5, 1.2):                              # tie beams under the roof
         v.trim.box(EX0, top - 0.05, z - 0.08, EX1, top + 0.18, z + 0.08, L)
-        v.trim.box(12.94, top + 0.18, z - 0.06, 13.06, top + (3.0 if z == -2.5 else 2.5), z + 0.06, L)
+        v.trim.box(12.94, top + 0.18, z - 0.06, 13.06, top + (3.0 if z == -2.5 else 1.66), z + 0.06, L)
     # stairs outside, from the deck to the terrace
     v.stair(17.35, 18.65, -2.6, 2.6, F0, F1, 20, axis='z', tread='deck', open_sides=('-', '+'), spine=L)
     v.slab(EX1 + 0.15, 2.6, 19.0, EZ1 + 0.15, F1, 0.2, 'deck', L, edge=L, lm_top=0.6)
@@ -646,8 +660,8 @@ def flume(v):
     for k, bottom in ((9, 0.0), (20, None), (31, None), (42, None), (52, None)):     # trestles
         _, o, c, up, lf = rings[k]
         low = [c[i] - up[i] * (BORE + 0.09) for i in range(3)]
-        y = -3.9
-        feet = [(low[0] + lf[0] * s * (0.62 + 0.05 * (low[1] - y)), y, low[2] + lf[2] * s * (0.62 + 0.05 * (low[1] - y))) for s in (-1, 1)]
+        y = -8.4
+        feet = [(low[0] + lf[0] * s * (0.62 + 0.04 * (low[1] - y)), y, low[2] + lf[2] * s * (0.62 + 0.04 * (low[1] - y))) for s in (-1, 1)]
         heads = [tuple(c[i] + lf[i] * s * 0.62 - up[i] * 0.2 for i in range(3)) for s in (-1, 1)]
         for h, f in zip(heads, feet):
             v.beam(h, f, 0.13, 0.13, L, up=(0.3, 0, 1))

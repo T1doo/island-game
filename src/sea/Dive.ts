@@ -241,7 +241,7 @@ export class Dive {
       if (this.bData[i * 2] === 0) continue;
       const y = this.bPos[i * 3 + 1] + this.bVel[i * 2] * dt;
       this.bVel[i * 2 + 1] += dt;
-      if (y > this.world.waterAt(this.bPos[i * 3], this.bPos[i * 3 + 2], time) - 0.06 || this.bVel[i * 2 + 1] > 9) { this.bData[i * 2] = 0; this.bPos[i * 3 + 1] = -999; continue; }
+      if (y > this.world.waterAt(this.bPos[i * 3], this.bPos[i * 3 + 2], time, y, false) - 0.06 || this.bVel[i * 2 + 1] > 9) { this.bData[i * 2] = 0; this.bPos[i * 3 + 1] = -999; continue; }
       this.bPos[i * 3 + 1] = y; this.bData[i * 2] *= 1 + dt * 0.05;      // they swell a little as the pressure drops
       alive = true;
     }

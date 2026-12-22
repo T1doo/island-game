@@ -69,6 +69,7 @@ export const VILLAS: VillaSite[] = [
     bare: [], pits: [],
     clear: [[-5, -46, 1, -12]],
     bowl: [-13.5, -12.5, -1.5, 20.5, 4.4, 8],
+    air: [[-12, -12, 19, 15, -7.4], [-12, 15, -2, 19, -7.4]],
   },
   {
     // the indoor football hall at the west end of the bay: main door towards the camp, glass wall and deck to the sea

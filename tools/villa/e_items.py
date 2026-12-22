@@ -12,7 +12,14 @@ def stilt(k, h=4.2, seed=3):
     k.lathe([(0.17, -h), (0.165, -h * 0.5), (0.155, -0.3), (0.155, 0.0)], 'larch', seg=12)
     k.lathe([(0.17, -0.42), (0.17, -0.3)], 'black_metal', seg=12, close=False)
     sea = -1.6
-    k.lathe([(0.172, sea - 1.1), (0.185, sea - 0.6), (0.182, sea - 0.1), (0.162, sea + 0.12)], 'leaf_dark', seg=12, close=False)
+    k.lathe([(0.168, sea - 0.75), (0.18, sea - 0.5), (0.178, sea - 0.12), (0.158, sea + 0.1)], 'tide_weed', seg=12, close=False)
+    for i in range(20):                                      # strands of weed hang down from the band
+        a, w, h = i * 0.314 + rnd.uniform(-0.12, 0.12), rnd.uniform(0.03, 0.06), rnd.uniform(0.25, 0.75)
+        rows = []
+        for y, r, f in ((-0.35, 0.183, 1.0), (-0.6 - h * 0.45, 0.2, 0.8), (-0.62 - h, 0.185, 0.15)):
+            c, sn = math.cos(a), math.sin(a)
+            rows.append([(c * r - sn * w * f * e, sea + y, sn * r + c * w * f * e) for e in (-1, 1)])
+        k.strip(rows, 'tide_weed')
     for _ in range(26):
         a, y = rnd.uniform(0, 6.283), sea + rnd.uniform(-0.75, 0.1)
         r = rnd.uniform(0.012, 0.028)
@@ -152,7 +159,7 @@ def sofa_curve(k, r=2.1, fabric='linen', arc=112):
         for i in range(n + 1):
             a = math.radians(-arc / 2 + arc * i / n)
             rows.append([(math.sin(a) * q, y, cz - math.cos(a) * q) for q, y in cs])
-        k.strip(rows, mat)
+        k.strip([row[::-1] for row in rows], mat)
         for e, i in ((-1, 0), (1, n)):
             pts = rows[i]
             c = tuple(sum(p[j] for p in pts) / len(pts) for j in range(3))

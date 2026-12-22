@@ -19,20 +19,20 @@ const AX_X = new THREE.Vector3(1, 0, 0), AX_Z = new THREE.Vector3(0, 0, 1), SUN_
 
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uTime: G.uTime, uUnderwater: G.uUnderwater, uCamDepth: G.uCamDepth, uLook: { value: new THREE.Vector3(0, 0, 1) },
+    tDiffuse: { value: null }, uTime: G.uTime, uWet: G.uWet, uCamDepth: G.uCamDepth, uLook: { value: new THREE.Vector3(0, 0, 1) },
     uSunU: { value: new THREE.Vector3(1, 0, 0) }, uSunV: { value: new THREE.Vector3(0, 0, 1) }, uSunView: { value: new THREE.Vector3(0, 1, 0) }, uProj: { value: new THREE.Vector2(1, 1) }, uDay: G.uDay,
     uSaturation: { value: 1.12 }, uContrast: { value: 1.04 }, uVignette: { value: 0.32 }, uWarmth: { value: 0.015 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uUnderwater; uniform float uCamDepth; uniform vec3 uLook;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uWet; uniform float uCamDepth; uniform vec3 uLook;
     uniform vec3 uSunU; uniform vec3 uSunV; uniform vec3 uSunView; uniform vec2 uProj; uniform float uDay;
     uniform float uSaturation; uniform float uContrast; uniform float uVignette; uniform float uWarmth;
     varying vec2 vUv;
     ${SANE}
     void main() {
       vec2 uv = vUv;
-      if (uUnderwater > 0.5) {
+      if (uWet > 0.5) {
         uv += vec2(sin(uv.y * 26.0 + uTime * 2.2), cos(uv.x * 22.0 + uTime * 1.9)) * 0.0016;
       }
       vec3 c = sane(texture2D(tDiffuse, uv).rgb);
@@ -40,7 +40,7 @@ const GradeShader = {
       c = mix(vec3(l), c, uSaturation);
       c = (c - 0.18) * uContrast + 0.18;
       c *= vec3(1.0 + uWarmth, 1.0, 1.0 - uWarmth);
-      if (uUnderwater > 0.5) {
+      if (uWet > 0.5) {
         // Under the sea: the deeper the camera, the less light is left, red going first (the same numbers as
         // seaLight in render/globals.ts). Looking down it is darker, looking up towards the surface brighter.
         vec3 left = exp(-uCamDepth * vec3(0.052, 0.016, 0.0085));
@@ -99,7 +99,7 @@ export class Post {
     // which way the camera looks, for the light falling off downwards under water
     const cam = this.camera as THREE.PerspectiveCamera, e = cam.matrixWorld.elements;
     GradeShader.uniforms.uLook.value.set(-e[9], 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov ?? 55) / 2) * e[5], 0);
-    if (G.uUnderwater.value > 0.5) {
+    if (G.uWet.value > 0.5) {
       // the sun's direction as the camera sees it, with two fixed directions across it (for the light shafts)
       const sun = G.uSunDir.value, u = GradeShader.uniforms, ax = Math.abs(sun.x) < Math.abs(sun.z) ? AX_X : AX_Z;
       cam.updateMatrixWorld(); VIEW.copy(cam.matrixWorld).invert();

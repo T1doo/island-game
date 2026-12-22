@@ -70,6 +70,11 @@ export class SeaFauna {
   tamed: { kind: string; key: string; pos: THREE.Vector3; dir: THREE.Vector3; held: boolean; scale: number; seed: number; beat: number; home: { x: number; y: number; z: number } | null } | null = null;
   /** something that draws small fish together for a while: food in the water, the opened flower */
   lure: { x: number; y: number; z: number; from: number; until: number; reach: number; ring: number } | null = null;
+  /** the bottom raised where a building stands on it: fish swim over it and not through it (where it comes out of the water there are none) */
+  roofAt: ((x: number, z: number) => number) | null = null;
+  /** groups that live at a chosen spot, besides the ones that settle by themselves. Fill before the first frame. */
+  readonly homes: { kind: string; x: number; y: number; z: number }[] = [];
+  private bottom(x: number, z: number): number { const g = this.world.terrainAt(x, z); return this.roofAt ? Math.max(g, this.roofAt(x, z)) : g; }
   private rideCount = 0;
   private eye = new THREE.Vector3();
 
@@ -177,6 +182,7 @@ export class SeaFauna {
         else if (u < 0.36) add('sergeant', x, -d + 1.5, z);
       }
     }
+    for (const q of this.homes) if (Math.floor(q.x / CELL) === cx && Math.floor(q.z / CELL) === cz) add(q.kind, q.x, q.y, q.z);
     // clownfish keep to their anemones
     for (const a of this.flora.anemonesIn(cx, cz)) add('clown', a.x, a.y + 0.3 * a.scale + 0.12, a.z);
     // the blue hole has its own jellyfish, glowing in the dark below
@@ -236,7 +242,7 @@ export class SeaFauna {
           cy += Math.sin(th * 2 + g.seed) * bob; vy = Math.cos(th * 2 + g.seed) * bob * 2 * om;
         }
         // keep the whole group between the bottom and the surface
-        const floor = w.terrainAt(cx, cz) + sp.len * 0.5 + 0.35 + sp.spread[1] * 0.5;
+        const floor = this.bottom(cx, cz) + sp.len * 0.5 + 0.35 + sp.spread[1] * 0.5;
         if (cy < floor) cy = floor;
         const roof = -0.5 - sp.len * 0.3;
         if (cy > roof) cy = roof;
@@ -267,7 +273,8 @@ export class SeaFauna {
             const dx = x - diver.x, dy = y - (diver.y + 0.6), dz = z - diver.z, dd = Math.hypot(dx, dy, dz);
             if (dd < sp.shy && dd > 1e-3) { const push = (sp.shy - dd) * 0.9 / dd; x += dx * push; y += dy * push * 0.6; z += dz * push; fx += dx * push * 2; fz += dz * push * 2; }
           }
-          const ground = w.terrainAt(x, z) + sp.len * 0.35 + 0.12;
+          const ground = this.bottom(x, z) + sp.len * 0.35 + 0.12;
+          if (ground > 0.2) continue;                                // a wall: it has gone round the corner
           if (y < ground) y = ground;
           if (y > roof) y = roof;
           let fl = Math.hypot(fx, fy, fz);

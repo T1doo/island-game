@@ -86,6 +86,7 @@ MATS = {
     'baize': dict(color=(0.04, 0.22, 0.15), rough=1.0),
     'pitch_green': dict(color=(0.1, 0.42, 0.2), rough=0.9),
     'slate': dict(color=(0.1, 0.13, 0.12), rough=0.9),
+    'tide_weed': dict(color=(0.13, 0.17, 0.07), rough=0.75, double=True),
     'cork': dict(color=(0.42, 0.27, 0.15), rough=0.95),
     'sisal_black': dict(color=(0.045, 0.045, 0.05), rough=0.95),
     'lemon': dict(color=(0.95, 0.72, 0.1), rough=0.5),
