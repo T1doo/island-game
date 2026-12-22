@@ -36,6 +36,7 @@ import { Interact } from './Interact';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
+import { Football } from './football/Football';
 import { Play } from './play/Play';
 import { Landmarks } from '../world/Landmarks';
 import { LampGlow } from '../world/LampGlow';
@@ -79,6 +80,8 @@ export class Game {
   readonly lampGlow: LampGlow;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
   readonly play: Play;
+  /** the ball, the goalkeeper and the games in the football hall on the beach */
+  readonly football: Football;
   readonly ball: BeachBall;
   readonly stacks: StoneStacks;
   readonly campfire: Campfire;
@@ -332,6 +335,17 @@ export class Game {
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
     }
     {
+      const pl = this.player, inv = this.inventory;
+      this.football = new Football({
+        world: this.world, player: pl, audio: this.audio, camera: this.camera, villas: this.villas, store: this.play.store,
+        hour: () => this.sky.time, clock: () => this.sky.clock, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+        putAway: () => { if (inv.hand) inv.setHand(null); }, touch: () => this.touch.active,
+      });
+      this.interact.providers.unshift(() => this.football.offer());
+      this.interact.overlays.push((_offer, hint) => this.football.overlay(hint));
+      this.touch.addButton({ id: 'shoot', label: () => (this.football.charging ? '松开' : '射门'), code: 'KeyF', mode: 'hold', drag: true, show: () => this.football.playing && !inv.hand, accent: () => this.football.inReach });
+    }
+    {
       // picking something up makes a little pop and shakes the leaves
       const notice = this.interact.onNotice;
       this.interact.onNotice = (text) => { notice(text); this.audio.play('pop', { volume: 0.6 }); this.audio.play('rustle', { volume: 0.3, variant: 1 }); };
@@ -535,6 +549,7 @@ export class Game {
     this.player.lookPitch = this.rig.pitch;
     this.player.update(dt, input, this.rig.yaw, this.time);
     this.play.update(dt, this.time, paused ? null : input);
+    this.football.update(dt, this.time, paused || this.player.frozen ? null : input);
     this.snacks.update(dt);
     this.ball.update(dt, this.time, this.player);
     this.stacks.update(dt);
@@ -543,8 +558,8 @@ export class Game {
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride;
     const eye = st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' ? 0.75 : 1.3;
-    // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
-    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
+    // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back; the same for a shot at goal
+    this.aimShift += ((this.inventory.hand === 'ropegun' && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : this.football.aiming ? 0.85 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);

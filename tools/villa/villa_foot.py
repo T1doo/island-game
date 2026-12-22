@@ -101,7 +101,7 @@ def lines(g, y=0.027, w=0.08):
     bar(-PX, PS - 0.1 - w, PX, PS - 0.1)
     bar(-w / 2, PN + 0.1 + w, w / 2, PS - 0.1 - w)
     arc(0, GZ, 2.5, 0, 2 * math.pi, 48)
-    arc(0, GZ, 0.06, 0, 2 * math.pi, 10)
+    arc(0, GZ, 0.04, 0, 2 * math.pi, 28)
     for s in (-1, 1):
         a, b = sorted((s * PX, s * (PX - w)))
         bar(a, PN + 0.1 + w, b, PS - 0.1 - w)
@@ -112,7 +112,7 @@ def lines(g, y=0.027, w=0.08):
         a, b = sorted((s * (PX - w - r) - w / 2, s * (PX - w - r) + w / 2))
         bar(a, GZ - h, b, GZ + h)
         for d in (6.0, 9.0):                # penalty spots
-            arc(s * (PX - d), GZ, 0.06, 0, 2 * math.pi, 10)
+            arc(s * (PX - d), GZ, 0.04, 0, 2 * math.pi, 28)
 
 
 def boards(v):

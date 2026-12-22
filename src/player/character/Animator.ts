@@ -10,7 +10,7 @@ export type Anim =
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
   | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
   | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
-  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
+  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
 
 interface StateDef {
   clip: string;
@@ -34,7 +34,8 @@ const STATES: Record<string, StateDef> = {
   zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, aim: { clip: 'aim', fade: 0.1 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
   kick: { clip: 'kick', fade: 0.06 }, kickPass: { clip: 'kickPass', fade: 0.06 }, goalCheer: { clip: 'goalCheer', fade: 0.12 },
-  keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
+  keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
+  keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
   keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
@@ -197,7 +198,7 @@ export class Animator {
     this.prev = anim;
     this.lift += (lift - this.lift) * (1 - Math.exp(-dt * 5));
 
-    const k = 1 - Math.exp(-dt / Math.max(0.03, fade) * 3);
+    const k = fade === 0 ? 1 : 1 - Math.exp(-dt / Math.max(0.03, fade) * 3);
     for (const name of new Set([...want.keys(), ...this.actions.keys()])) {
       const a = this.action(name);
       if (!a) continue;

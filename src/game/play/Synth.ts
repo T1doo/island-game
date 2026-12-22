@@ -37,7 +37,7 @@ export class Synth {
     return { ctx, out: g, t: ctx.currentTime + 0.01, d };
   }
 
-  private noise(ctx: AudioContext): AudioBuffer {
+  protected noise(ctx: AudioContext): AudioBuffer {
     if (!this.noiseBuf) {
       const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

@@ -76,8 +76,8 @@ MATS = {
     'art8': dict(color=(1, 1, 1), rough=0.85, art=8),
     'books': dict(color=(1, 1, 1), rough=0.8, art=5),
     # ---- football hall (villa_foot.py, foot_items.py; pictures painted by make_foot_art.py)
-    'turf': dict(acg='Grass005', tile=1.7, tint=(0.95, 1.12, 0.78), rough=1.0),
-    'turf_b': dict(acg='Grass005', tile=1.7, tint=(0.7, 0.9, 0.58), rough=1.0, share='turf'),
+    'turf': dict(acg='Grass005', tile=1.7, tint=(1.3, 1.34, 1.1), rough=1.0),
+    'turf_b': dict(acg='Grass005', tile=1.7, tint=(1.02, 1.12, 0.86), rough=1.0, share='turf'),
     'sport_floor': dict(acg='Rubber004', tile=1.8, tint=(1.35, 3.0, 2.9), rough=0.95, size=512),
     'sport_floor_sand': dict(acg='Rubber004', tile=1.8, tint=(5.6, 4.6, 3.1), rough=0.95, share='sport_floor'),
     'line_white': dict(color=(0.9, 0.92, 0.9), rough=0.9),
