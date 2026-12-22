@@ -6,7 +6,7 @@ import type { World } from './World';
 /** 风之崖观景亭 (tools/blender/scenery_wind.py): the middle of its deck and the height of the boards. It looks west, over the cliffs to the sea. */
 export const WIND_LOOKOUT = { x: -426, z: -225, yaw: -Math.PI / 2, y: 51.05 };
 /** The deck in the model's coordinates, and where its telescope stands. */
-const DECK = { half: 3.8, back: -3.4, front: 5.2 }, SCOPE = [-2.7, 4.1] as const;
+const DECK = { half: 3.8, back: -3.4, front: 5.2 }, SCOPE = [-0.5, 4.2] as const;
 
 /** The lookout at the edge of the windy cliffs. Made before the plants, so that they leave the view open. */
 export class WindLookout {

@@ -16,6 +16,7 @@ export const PLACES = [
   { name: 'cafe', at: [62, 150], yaw: 0, pitch: 0.1 },
   { name: 'pier hamlet', at: [245, 285], yaw: 0.4, pitch: 0.15 },
   { name: 'lagoon', at: [-334, 240], yaw: 1.5, pitch: 0.1 },
+  { name: 'wind lookout', at: [-408, -226], yaw: -1.57, pitch: 0.05 },
   { name: 'cliff villa', at: [-396, -180], yaw: 1.57, pitch: 0.1 },
   { name: 'north cliff', at: [-300, -350], yaw: 3.0, pitch: 0.0 },
   { name: 'cave', at: [-10, -204, 38.7], yaw: -2.2, pitch: 0.12 },
