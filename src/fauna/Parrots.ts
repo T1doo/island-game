@@ -33,6 +33,8 @@ export class Parrots {
   private pet: Bird;
   /** a wild one that has been talked into riding along */
   private guest: Bird | null = null;
+  /** a parrot rides with the player, or is on its way */
+  get riding(): boolean { return !!this.guest; }
   metNear: string | null = null;
   private time = 0;
 

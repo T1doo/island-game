@@ -276,8 +276,8 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   // ------------------------------------------------------------------ taking pictures, and being in them
   const photo = (yaw: number, k: number): Body => ({
     hips: { dy: -0.02 * k }, l: { x: 0.05 }, r: { x: -0.05 }, spine: [0.02, yaw, 0.03 * k], head: [0.04, 0.02, 0.04 * k],
-    L: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [0.085, H + 0.6, 0.34]), bend: [0.7, -0.8, 0], end: [-0.3, 0.75, 0.5], palm: [-0.8, 0, -0.5], grip: 0.55 },
-    R: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [-0.085, H + 0.6, 0.34]), bend: [-0.7, -0.8, 0], end: [0.3, 0.75, 0.5], palm: [0.8, 0, -0.5], grip: 0.55 },
+    L: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [0.085, H + 0.6, 0.34]), bend: [0.7, -0.8, 0], end: [-0.3, 0.75, 0.5], palm: [-0.8, 0, -0.5], grip: 0.42 },
+    R: { at: chest({ hips: { dy: -0.02 * k }, spine: [0.02, yaw, 0.03 * k] }, [-0.085, H + 0.6, 0.34]), bend: [-0.7, -0.8, 0], end: [0.3, 0.75, 0.5], palm: [0.8, 0, -0.5], grip: 0.42 },
   });
   clip('n_photo', [[0, photo(-0.1, 0)], [1.4, photo(0.05, 1)], [2.6, photo(0.06, 0.8)], [4.2, photo(-0.12, 0)], [5.4, photo(-0.1, 0)]]);
   const vee = (k: number): Body => ({

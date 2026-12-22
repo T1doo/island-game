@@ -419,7 +419,7 @@ export class Vehicles {
         const want = s.yaw + Math.PI, d = Math.atan2(Math.sin(want - rig.yaw), Math.cos(want - rig.yaw));
         rig.yaw += d * (1 - Math.exp(-dt * (this.swing ? 5 : 2.4)));
         if (this.swing && Math.abs(d) < 0.05) this.swing = false;
-        const pitch = r.kind === 'heli' ? 0.3 : 0.2;
+        const pitch = rig.inside ? 0.06 : r.kind === 'heli' ? 0.3 : 0.2;
         if (moving) rig.pitch += (pitch - rig.pitch) * (1 - Math.exp(-dt * 0.5));
       }
       kick = THREE.MathUtils.smoothstep(s.speed, 14, 38) * 9;

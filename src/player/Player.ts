@@ -59,6 +59,13 @@ export class Player {
   dive = 0;                // metres below the surface while swimming
   /** The camera's pitch (positive = looking down), set by the game: under water the swimmer goes where the camera looks. */
   lookPitch = 0;
+  /**
+   * First person: the way the eyes look (0 = +Z). On foot, in the air, swimming and flying the body faces it whatever way it
+   * moves; the legs step sideways and backwards. Null in third person, where the body turns to where it is going.
+   */
+  look: number | null = null;
+  private feet = 0;             // first person: the way the feet point
+  private stepping = false;     // …and whether they are being moved round to follow the look
   /** Set by the game when the air has run out: the swimmer heads for the surface whatever the keys say. */
   surfacing = false;
   /** Held on to a sea animal: where the feet are, which way the body points, and how fast it goes. Set every frame by sea/Rides. */
@@ -289,12 +296,62 @@ export class Player {
       p.x += this.vel.x * dt / n; p.z += this.vel.z * dt / n;
       w.resolveColliders(p, RADIUS);
       rockTop = Math.max(rockTop, w.resolveSolids(p, RADIUS, p.y, px, pz, climbing));
+      if (this.state === 'ground' && this.lowHead(p.x, p.z)) {      // the ground rises under a deck: no further than the head allows
+        const nx = p.x, nz = p.z;
+        if (!this.lowHead(nx, pz)) p.z = pz; else if (!this.lowHead(px, nz)) p.x = px; else { p.x = px; p.z = pz; }
+      }
     }
     if (this.state === 'ground' && dist > 1e-5) {
       const got = ((p.x - sx) * this.vel.x + (p.z - sz) * this.vel.z) / (dist * dist / dt);      // share of the way made good
       if (got < 0.9) { this.vel.x = (p.x - sx) / dt; this.vel.z = (p.z - sz) / dt; const l = Math.hypot(this.vel.x, this.vel.z), top = dist / dt; if (l > top) { this.vel.x *= top / l; this.vel.z *= top / l; } }
     }
     return rockTop;
+  }
+
+  /**
+   * How deep a climber's body, feet at the given place, is inside anything built. The body lies along the rock (`lean`)
+   * a little way off it (`offset`), so it is tested in slices from the shins to the hands above the head. What reaches
+   * its middle counts more than what touches hands or feet: going on through a floor gets worse and worse, both ways.
+   */
+  private climberInside(x: number, y: number, z: number): number {
+    const w = this.world, H = this.character.height, sl = Math.sin(this.lean), cl = Math.cos(this.lean), step = 0.17;
+    const fx = Math.sin(this.yaw) * sl, fz = Math.cos(this.yaw) * sl, o = this.offset;
+    let sum = 0;
+    for (let t = 0.14; t < 1.14 * H; t += step) {
+      const mid = 0.1 + Math.min(t, 1.14 * H - t);
+      const cy = y + this.out.y * o + cl * t, h = Math.max(0.05, cl * step / 2);
+      sum += mid * w.insideBuilt(x + this.out.x * o + fx * t, z + this.out.z * o + fz * t, 0.26, cy - h, cy + h);
+    }
+    return sum;
+  }
+
+  /**
+   * After a climber's step: the body must not end up deeper in boards, posts, rails or walls than it was. If it would,
+   * keep the part of the step that goes along the rock, or else the part up or down it, or stay. Someone who is
+   * already stuck in something can always move out of it.
+   */
+  private clear(prevX: number, prevY: number, prevZ: number): void {
+    const p = this.pos, w = this.world, now = this.climberInside(p.x, p.y, p.z);
+    if (now < 0.02) return;
+    const was = this.climberInside(prevX, prevY, prevZ);
+    if (now <= was + 0.001) return;
+    const dx = p.x - prevX, dy = p.y - prevY, dz = p.z - prevZ, n = this.normal, nl = Math.hypot(n.x, n.z);
+    if (nl > 0.05) {
+      const u = (dx * n.x + dz * n.z) / nl, ux = n.x / nl * u, uz = n.z / nl * u, from = w.climbAt(prevX, prevZ);
+      for (const [mx, mz] of [[dx - ux, dz - uz], [ux, uz]]) {
+        const l = Math.hypot(mx, mz);
+        if (l < 1e-4) continue;
+        const x = prevX + mx, z = prevZ + mz, y = prevY + THREE.MathUtils.clamp(w.climbAt(x, z) - from, -Math.abs(dy) - l, Math.abs(dy) + l);
+        if (this.climberInside(x, y, z) <= was + 0.001) { p.set(x, y, z); return; }
+      }
+    }
+    p.set(prevX, prevY, prevZ); this.lunge = 0;
+  }
+
+  /** Would a step up on to the ground here put the head into something overhead? */
+  private lowHead(x: number, z: number): boolean {
+    const w = this.world, y = w.groundAt(x, z, this.pos.y);
+    return y > this.pos.y + 0.005 && w.ceilingAt(x, z, RADIUS * 0.8, y) < y + 1.7;
   }
 
   /** On the way up in the air: stop under whatever is overhead instead of putting the head through it. */
@@ -390,7 +447,7 @@ export class Player {
       const prevX = p.x, prevZ = p.z;
       p.addScaledVector(this.vel, dt);
       this.bump(this.vel.y * dt);
-      if (p.y < w.heightAt(p.x, p.z) + 16) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
+      if (w.mayTouch(p)) { w.resolveColliders(p, RADIUS); w.resolveSolids(p, RADIUS, p.y, prevX, prevZ); }       // trunks only matter near the ground
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
       if (p.y > 460) { p.y = 460; this.vel.y = Math.min(0, this.vel.y); }
@@ -403,12 +460,17 @@ export class Player {
         if (rise < 0) { this.state = 'air'; this.airTime = 0.2; }                                           // drop into the water
         else { p.y = water + 0.35; this.vel.y = Math.max(0, this.vel.y); }
       }
-      if (this.speed > 1.5) {
+      if (this.look !== null) {
+        const a = Math.atan2(this.vel.x, this.vel.z) - this.look, part = this.speed / FLY_FAST;
+        this.yaw = this.look;
+        tiltZ = THREE.MathUtils.clamp(-Math.sin(a) * part, -0.4, 0.4);
+        wantLean = THREE.MathUtils.clamp(Math.cos(a) * part, -0.25, 1) * 1.05;
+      } else if (this.speed > 1.5) {
         const want = Math.atan2(this.vel.x, this.vel.z), dy = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
         this.yaw += dy * (1 - Math.exp(-dt * 6));
         tiltZ = THREE.MathUtils.clamp(-dy * 1.2, -0.5, 0.5);
       }
-      wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
+      if (this.look === null) wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
       this.anim = 'fly'; animSpeed = this.speed;
     } else if (this.state === 'pose') {
       this.poseTime += dt;
@@ -486,7 +548,7 @@ export class Player {
 
       if (wall0) w.climbNormalAt(p.x, p.z, this.normal); else w.terrainNormalAt(p.x, p.z, this.normal);
       const grounded = this.state === 'ground' || this.state === 'wall';
-      const onTerrain = grounded && ground - w.terrainAt(p.x, p.z) < 0.05 && w.deckAt(p.x, p.z, ground + 0.3) < ground - 0.3;     // rock poking through boards is still the boards
+      const onTerrain = grounded && ground - w.terrainAt(p.x, p.z) < 0.05 && w.floorAt(p.x, p.z, ground + 0.3) < ground - 0.3;     // rock poking through boards is still the boards
       const steep = onTerrain && w.terrainSteepAt(p.x, p.z) < (wall0 || wasSliding ? STEEP_EXIT : STEEP_ENTER);
       // rock: keep climbing while holding the side of a boulder or standing on rock that is steep itself;
       // start climbing after walking into a rock for a moment
@@ -549,11 +611,11 @@ export class Player {
       }
 
       // ---- integrate horizontally, collide, stay in the world
-      const prevX = p.x, prevZ = p.z;
+      const prevX = p.x, prevY = p.y, prevZ = p.z;
       const climbing = this.state === 'wall';
       let rockTop = -Infinity;
       // trunks have no top as far as collision goes: ignore them high in the air
-      if (this.state !== 'air' || p.y < w.heightAt(p.x, p.z) + 16) rockTop = this.glide(dt, climbing);
+      if (this.state !== 'air' || w.mayTouch(p)) rockTop = this.glide(dt, climbing);
       else { p.x += this.vel.x * dt; p.z += this.vel.z * dt; }
       this.held = false;
       if (climbing) {
@@ -619,6 +681,12 @@ export class Player {
           }
           if (this.hanging) this.rockHold = 0.6;
           this.vel.y = 0;
+          this.clear(prevX, prevY, prevZ);
+          // boards under the feet, coming down on to them or stepping across from beside them: stand on them
+          const floor = w.floorAt(p.x, p.z, p.y);
+          if (floor > w.climbAt(p.x, p.z) - 0.03 && p.y < floor + 0.06 && p.y > floor - 0.4) {
+            p.y = floor; this.state = 'ground'; this.hanging = false; this.held = false; this.rockHold = 0; this.pushTime = 0; this.lunge = 0;
+          }
         }
       } else if (this.state === 'ground') {
         if (jump && !slide) { this.vel.y = JUMP_V; this.state = 'air'; this.airTime = 0; }
@@ -668,10 +736,12 @@ export class Player {
         if (this.gestureTime > 0) this.anim = this.gestureAnim;       // both hands busy: driving a piton
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
-        if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
+        if (this.look !== null && !this.gliding) this.yaw = this.look;
+        else if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
         if (this.state === 'swim') {
           const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
           this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? (!sprint ? 'swim' : under ? 'flutter' : 'crawl') : 'tread';
+          if (this.look !== null && this.anim === 'swim' && Math.cos(Math.atan2(this.vel.x, this.vel.z) - this.look) < -0.3) this.anim = 'tread';      // backing away
           // nose down on the way down, up on the way up
           if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
         }
@@ -697,12 +767,18 @@ export class Player {
     }
 
     const kb = 1 - Math.exp(-dt * 8);
+    const lean0 = this.lean;
     this.lean += (wantLean - this.lean) * kb;
     this.offset += (wantOffset - this.offset) * (wantOffset > this.offset ? 1 - Math.exp(-dt * 22) : kb);
+    if (this.state === 'wall' && this.lean > lean0) {          // do not lie down into boards either
+      const now = this.climberInside(p.x, p.y, p.z), lean1 = this.lean;
+      if (now > 0.02) { this.lean = lean0; if (this.climberInside(p.x, p.y, p.z) >= now) this.lean = lean1; }
+    }
     this.slopeF += (THREE.MathUtils.clamp(slopeF, -1.3, 1.3) - this.slopeF) * (1 - Math.exp(-dt * 14));
     this.slopeS += (THREE.MathUtils.clamp(slopeS, -1.3, 1.3) - this.slopeS) * (1 - Math.exp(-dt * 14));
     const c = this.character;
     c.slopeFwd = this.slopeF; c.slopeSide = this.slopeS;
+    this.step(dt);
     // hanging on a rock face: lie along it, a hand's width off the surface
     c.root.position.set(p.x + this.out.x * this.offset, p.y + this.out.y * this.offset, p.z + this.out.z * this.offset);
     this.tiltX += (tiltX - this.tiltX) * kb; this.tiltZ += (tiltZ - this.tiltZ) * kb;
@@ -713,5 +789,34 @@ export class Player {
     if (t && t.fixed === undefined) this.grasp.trunk(c, (y, o) => t.trunkAt(y - t.baseY, o), this.treeAng, this.anim === 'climb', dt);
     else if (this.state === 'wall') this.grasp.rock(c, w, this.out, this.anim === 'wall', dt);
     else this.grasp.off();
+  }
+
+  /**
+   * First person: the legs under a body that always faces the look. They turn up to 55 degrees towards the way it moves,
+   * walk in reverse when that is behind, and on the spot stay where they stand until the look has turned well past them.
+   */
+  private step(dt: number): void {
+    const c = this.character, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (this.look === null || (this.state !== 'ground' && this.state !== 'air') || this.gliding) {
+      this.feet = this.yaw; c.backwards = false;
+      c.heading += -c.heading * (1 - Math.exp(-dt * 12));
+      if (Math.abs(c.heading) < 0.002) c.heading = 0;
+      return;
+    }
+    let want = 0;
+    if (this.speed > 0.35 && !this.busy) {
+      let a = wrap(Math.atan2(this.vel.x, this.vel.z) - this.yaw);
+      // (a little past the side before the gait turns round, so a sidestep does not flicker between the two)
+      if (Math.abs(a) > (c.backwards ? 1.5 : 1.9)) { c.backwards = true; a = wrap(a + Math.PI); } else c.backwards = false;
+      want = THREE.MathUtils.clamp(a, -0.95, 0.95);
+      this.stepping = true;
+      c.heading += (want - c.heading) * (1 - Math.exp(-dt * 10));
+    } else {
+      c.backwards = false;
+      const off = wrap(this.feet - this.yaw);
+      if (Math.abs(off) > 0.75) this.stepping = true; else if (Math.abs(off) < 0.06) this.stepping = false;
+      c.heading = THREE.MathUtils.clamp(this.stepping ? off * Math.exp(-dt * 9) : off, -1.1, 1.1);
+    }
+    this.feet = this.yaw + c.heading;
   }
 }

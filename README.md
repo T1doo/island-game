@@ -34,6 +34,13 @@
 
 手机上摇杆控制方向，右下角的大按钮换成手刹、上升或汽笛，旁边是加速、下降、喇叭和车灯。代码在 `src/game/vehicles/`，模型用 `python tools/blender/build_vehicles.py` 生成，再用 `node tools/vehicles/pack.mjs` 压缩；检查：`node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"` 和 `node tools/vehicles/phone.mjs`。
 
+## 第一人称
+
+- 按 P、滚轮一直拉近、手机点右上角的眼睛按钮，或者在手册的“画面”页里换；第一人称视野和走路时的起伏也在那里调。
+- 代码在 `src/player/FirstPerson.ts`：镜头放在小人的眼睛上，身体和手里的东西都是真的那一套，只有头不画（影子里还有）。`HANDS` 表把每个动作的手挪到看得见的地方，新动作的手看不见时在这里加一行；`POSE_PITCH`、`LOOK_AT` 是动作开始时眼睛看哪里，`NECK` 是坐着躺着时脖子能转多远。
+- 单独看一个动作：`/tools/characters/stage.html?act=fish&fp=1&times=0.3-12:9&cols=3`。
+- 检查：`node tools/shots/session.mjs tools/firstperson/check.session.mjs "fresh&nosound&give&nowarm&t=10"`；手机的眼睛按钮在 `tools/shots/touch.mjs` 里。
+
 ## 大船和小帆船
 
 出发点往东走几十米，沙滩上伸出一座长木码头「远航号码头」（地图上有标记），尽头停着三桅帆船**远航号**，两边系着七条小帆船。
@@ -76,7 +83,10 @@
 
 - 走到门前按 `E` 开门、关门，玻璃推拉门也一样；楼梯可以直接走上二楼。
 - 沙发、椅子、吧凳、琴凳可以坐，床、躺椅、浴缸可以躺，都是走近按 `E`。
-- 电视：在房间里（坐在沙发上也行）按 `E` 打开，再按换台，三个频道播完一轮后关掉。
+- 电视：在房间里（坐在沙发上也行）按 `E` 打开节目单，用方向键、鼠标或手指选台。
+  - **海岛台**是游戏自带的三部短片，不用网络，放着就能在屋里走动。
+  - **直播台**是真的电视台：中文台、国际台和风景台放的是各台在 YouTube 上的官方直播，国内台放的是各台在 B 站的官方直播间（有节目时才开播）。选了台才开始下载。镜头会走到电视跟前，直播正好贴在屏幕上；点“离开”就停。收不到时会说明原因，换成海岛台。
+  - 台的名单在 `src/game/tv/stations.ts`，只收电视台自己的频道和直播间，用平台自己的嵌入播放器，不转播、不抓信号。`node tools/tv/check.mjs` 逐台检查现在能不能放（YouTube 的直播编号偶尔会换）；`node tools/shots/session.mjs tools/tv/play.session.mjs "nosound&freeze&t=10&fresh"` 把整个流程走一遍，前面加 `PHONE=1` 测手机版。
 - 天黑后灯会自己亮；墙上的开关可以手动开灯、关灯。
 - 泳池可以游泳。
 
@@ -99,7 +109,8 @@
 | Shift | 奔跑（水里是快游） |
 | 空格 | 跳跃 |
 | 鼠标 | 转动视角（点击画面锁定鼠标，Esc 释放） |
-| 滚轮 | 镜头远近 |
+| 滚轮 | 镜头远近，一直拉近就进入第一人称 |
+| P | 第一人称 / 第三人称（手机上是右上角的眼睛按钮） |
 | E | 互动：开宝箱、爬树、摘果子、坐下 |
 | 3 / 4 | 拿出或收起绳索枪 / 岩钉 |
 | F 或鼠标左键 | 使用手里的道具 |
