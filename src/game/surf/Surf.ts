@@ -158,7 +158,7 @@ export class Surf {
       else if (p.x < LINEUP.x - 12) hint(`W 划水 · A D 转向 · Shift 快划 · 浪区在两个浮标旁，还有 ${Math.round(LINEUP.x - p.x)} 米`);
       else if (p.x > LINEUP.x + 30) hint('W 划水 · A D 转向 · 划过头了，往岸边回一点');
       else hint(`在这里等浪 · 下一个浪还有 ${this.eta > 30 ? '一会儿' : `${Math.round(this.eta)} 秒`}`);
-    } else if (this.mode === 'stand') hint('A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下钻浪管 · 空格 跳起，空中按 A D 转体');
+    } else if (this.mode === 'stand') hint('A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下等浪管 · 空格 跳起，空中按 A D 转体');
     else if (this.mode === 'foam') hint('被白浪推着走 · A D 转向 · 一直冲到沙滩上');
     else if (this.mode === 'air') hint('A D 转体 · 落水前把板头摆正');
     else if (this.mode === 'carry') hint('');
@@ -389,27 +389,31 @@ export class Surf {
       if (want * phi > 0) want *= clamp(1 - (Math.abs(phi) - 1.45) / 0.35, 0, 1);      // along the crest is as far as a held key turns: no shooting off the back by accident
     }
     else {
-      const line = THREE.MathUtils.degToRad(clamp(56 + 15 * (o.s - 2.3) + (o.b < -2 ? 14 : 0), 8, 96));
+      const line = THREE.MathUtils.degToRad(clamp(56 + 15 * (o.s - 2.3) + (o.b < -2 ? 14 : 0) - (tuck && o.b < 0.2 ? 14 : 0), 8, 96));
       want = clamp(angle(SHORE + r.side * line - this.yaw) * 2.6, -1.5, 1.5);
     }
     this.turn += (want - this.turn) * ease(6, dt);
     this.yaw += this.turn * dt;
     // ---- gravity down the face against the drag of the water
     let a = -9.8 * this.slope(this.yaw) * 0.95 - 0.066 * this.speed * Math.abs(this.speed) + 0.35;
-    if (sy > 0.1) a += 2.1 * sy; else if (sy < -0.1) a -= 3.2 * -sy;
+    if (tuck) {
+      // crouched: hang back for the lip to come over, stay under it as long as it lets you (it closes in after a few seconds)
+      const pace = Math.hypot(this.wave.speed, BREAK.peel) + clamp((o.b - 0.95 - 0.1 * r.tubeNow) * 3, -3, 3);
+      a += clamp((pace - this.speed) * 6, -10, 5);
+    } else if (sy > 0.1) a += 2.1 * sy; else if (sy < -0.1) a -= this.speed > 4.4 ? 3.2 * -sy : 0;
     else {
       // hands off: as fast as the break itself peels along, a little slower when far ahead of it
       const pace = Math.hypot(this.wave.speed, BREAK.peel) + clamp((o.b + 0.6) * 1.4, -2, 0.3);
       if (this.speed > pace) a += Math.max(-3, (pace - this.speed) * 2);
     }
-    if (tuck) a += 0.9;
-    if (o.b > -0.5 && o.b < 0.8 && o.s > 0) a += 2.2;          // the pocket sucks the board along
+    if (!tuck && o.b > -0.5 && o.b < 1 && o.s > 0) a += 2.2;          // the pocket sucks the board along
     if (o.s < 0.6 && o.s > -1.6) a += 1.5;                     // and the crest hands a late rider down the face
     this.speed = clamp(this.speed + a * dt, 1.2, 13);
     let vx = Math.sin(this.yaw) * this.speed;
     const vz = Math.cos(this.yaw) * this.speed;
     // the wave carries what sits on its face; a board turned along it is held up by its rail
-    if (Math.abs(sx) < 0.12 && o.s < 1.6) vx -= (1.6 - o.s) * 1.1;
+    const pocket = o.b > -0.7 && o.b < 1.1;      // here the face is steep: a slow board slides down it, under the lip, instead of hanging on the crest
+    if (Math.abs(sx) < 0.12 && o.s < 2) vx -= (2 - o.s) * (pocket ? 3 : 0.9);
     p.x += vx * dt; p.z += vz * dt;
     this.vx = vx; this.vz = vz;
     r.dist += this.speed * dt;
@@ -429,7 +433,9 @@ export class Surf {
 
     const anim: Anim = tuck || inTube ? 'surfTuck' : this.turn < -0.9 ? 'surfToe' : this.turn > 0.9 ? 'surfHeel' : 'surf';
     this.pose(anim);
-    this.h.swingCam(this.yaw + Math.PI + 0.36 * angle(SHORE - this.yaw - Math.PI), 1.8, dt);
+    // in the tube the view comes round to the beach side, or the lip would hide the rider
+    const camAt = (inTube || (tuck && o.b > -0.2)) ? SHORE - r.side * 0.85 : this.yaw + Math.PI + 0.36 * angle(SHORE - this.yaw - Math.PI);
+    this.h.swingCam(camAt, inTube ? 2.6 : 1.8, dt);
 
     // ---- the ways a ride goes on or ends
     if (input?.hit('Space')) { this.jump(); return; }

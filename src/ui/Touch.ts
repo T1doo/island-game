@@ -59,7 +59,7 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
-  [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下钻浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 前推加速 · 后拉减速 · 按住「蹲下」钻浪管 · 点「跳跃」，空中左右推转体'],
+  [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下等浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 按住「蹲下」等浪管 · 「跳跃」后左右推转体'],
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
   [/A D 转体/g, '摇杆左右推转体'], [/A D 转向/g, '摇杆左右转向'], [/A D 是转弯/g, '摇杆左右是转弯'],
   [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],

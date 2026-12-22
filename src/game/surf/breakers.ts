@@ -415,7 +415,7 @@ class Spray {
       uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uPx: { value: 700 } },
       transparent: true, depthWrite: false,
       vertexShader: `attribute vec2 aInfo; uniform float uPx; varying float vA;
-        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aInfo.y; gl_PointSize = aInfo.y <= 0.001 ? 0.0 : clamp(aInfo.x * uPx / max(0.3, -mv.z), 1.0, 220.0); gl_Position = projectionMatrix * mv; }`,
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aInfo.y * smoothstep(0.8, 4.5, -mv.z); gl_PointSize = aInfo.y <= 0.001 ? 0.0 : clamp(aInfo.x * uPx / max(0.3, -mv.z), 1.0, 220.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform vec3 uColor; varying float vA;
         void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.1, 1.0, d)) * vA; if (a < 0.004) discard; gl_FragColor = vec4(uColor, a);
         #include <tonemapping_fragment>
