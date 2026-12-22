@@ -9,6 +9,8 @@ export interface MenuActions {
   resume(): void;
   respawn(): void;
   setHour(h: number): void;
+  /** the sky: what it is like now, and a button for something else */
+  weather: { now(): string; next(): string };
   /** Present on devices that can go full screen from a button. */
   fullscreen?: { isOn(): boolean; toggle(): void };
 }
@@ -303,6 +305,12 @@ export class Menu {
       g.append(b);
     }
     hours.append(g);
+
+    const sky = group(c, '天气');
+    segmented<SettingsData['weather']>(row(sky, '岛上的天气', '“自动”大多是晴天，偶尔下一场两三分钟的雨，傍晚多半会放晴。'), [['auto', '自动'], ['clear', '总是晴天']], d.weather, (v) => this.settings.set('weather', v));
+    const now = (k: string) => `现在：${k}。换了以后天色慢慢变，过几分钟再接着自动。`;
+    const other = row(sky, '想看点别的', now(this.actions.weather.now()));
+    button(other, '换个天气', () => { const k = this.actions.weather.next(), note = other.parentElement!.querySelector('.menu-note, small, p'); if (note) note.textContent = now(k); });
 
     const help = group(c, '遇到麻烦');
     button(row(help, '卡住了？', '把小人送回月牙湾的沙滩。'), '回到出生点', () => this.actions.respawn());

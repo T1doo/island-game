@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { World } from '../../world/World';
+import { SWELL } from '../../world/waves';
 
 /**
  * The surf break off 长浪滩: waves that rise out of the swell, stand up, throw a lip, peel away from the peak in both
@@ -36,7 +37,7 @@ export function waveAt(slot: number, t: number, out: Wave = { id: 0, age: 0, x: 
   out.speed = BREAK.speed + (BREAK.rush / BREAK.rushFade) * Math.exp(-age / BREAK.rushFade);
   out.peakZ = BREAK.z + 15 * Math.sin(id * 2.4);
   // sets: every third wave or so is a big one
-  out.height = age < 0 || age > BREAK.life ? 0 : BREAK.height * (0.86 + 0.2 * Math.sin(id * 1.9 + 0.6)) * sm(0, 8, age) * (1 - sm(BREAK.life - 6.5, BREAK.life, age));
+  out.height = age < 0 || age > BREAK.life ? 0 : BREAK.height * (1 + (SWELL.value - 1) * 0.55) * (0.86 + 0.2 * Math.sin(id * 1.9 + 0.6)) * sm(0, 8, age) * (1 - sm(BREAK.life - 6.5, BREAK.life, age));
   return out;
 }
 
@@ -374,6 +375,8 @@ const FRAG = (g: { common: string; waves: string }): string => /* glsl */ `
     foamCol *= 0.62 + 0.42 * smoothstep(0.0, 0.6, puff);
     col = mix(col, foamCol, foam * 0.95);
 
+    if (uRain.w > 0.0) col += mix(vec3(0.01, 0.16, 0.75), vec3(0.12, 0.85, 1.25), foam) * (foam * (0.35 + 0.7 * smoothstep(0.4, 0.8, fpat)) + 0.12 * thin * front) * uRain.w;
+
     // ---- edges melt into the sea around them
     float alpha = 0.97;
     float lift = smoothstep(0.02, 0.3, h * max(amp, 0.0));
@@ -390,7 +393,7 @@ const FRAG = (g: { common: string; waves: string }): string => /* glsl */ `
     }
     alpha *= smoothstep(0.0, 0.12, depth);
     if (alpha < 0.02) discard;
-    col = applyFog(col, dist);
+    col = applyMist(applyFog(col, dist), vWPos);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

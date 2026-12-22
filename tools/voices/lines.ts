@@ -10,6 +10,7 @@ import { AFTER, AGAIN, HEARD } from '../../src/game/npc/recital';
 import { STAY, THERE } from '../../src/game/npc/sitting';
 import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
+import { SKY_LINES } from '../../src/game/npc/weatherLines';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
 import { MENUS } from '../../src/game/dining/menus';
 
@@ -21,6 +22,7 @@ for (const x of [...CHATTER, ...FESTIVE]) for (const l of x.lines) add(x.who[l.b
 for (const [id, w] of Object.entries(WISHES)) for (const line of [w.before, w.after, HAPPY]) add(id, line);
 for (const [id, line] of Object.entries(SOON)) add(id, line);
 for (const line of COUNT.lines) add(COUNT.who, line);
+for (const l of Object.values(SKY_LINES).flat()) add(l.who, l.text);
 for (const x of NEWS) add(x.who, x.line);
 for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);

@@ -81,6 +81,10 @@ export class Fauna {
   /** the hand is on an animal until then */
   private handUntil = 0;
   private hour = 12;
+  /** set by the game: it rains hard. Who does not like water stands under the nearest tree until it is over. */
+  rain = false;
+  private wasRain = false;
+  private trunks: { x: number; z: number; r: number }[] = [];
   /** the player has not been told yet who comes along */
   private welcome: boolean;
 
@@ -149,6 +153,8 @@ export class Fauna {
   /** Remembers the undergrowth round the homes, so that nobody spends the day inside a bush. */
   private survey(): void {
     for (const [name, list] of Object.entries(this.host.plants)) {
+      const trunk = /^tree[ABC]$/.test(name) ? 1.0 : /^palmB?$/.test(name) ? 0.5 : 0;
+      if (trunk) for (let i = 0; i < list.length; i += 6) if (HOMES.some((h) => Math.hypot(h.x - list[i], h.z - list[i + 2]) < h.r + 14)) this.trunks.push({ x: list[i], z: list[i + 2], r: trunk * list[i + 4] });
       const wide = THICKET.find(([r]) => r.test(name))?.[1];
       if (!wide) continue;
       for (let i = 0; i < list.length; i += 6) {
@@ -214,6 +220,11 @@ export class Fauna {
   private choose(a: Animal): void {
     const t = this.time, d = a.info.day, night = this.hour < 5.4 || this.hour > 20.3;
     if (night && a.info.night !== 'awake' && Math.random() < 0.94) { a.plan = d.oneLeg ? 'oneLeg' : d.lie || !d.sit ? 'lie' : 'sit'; a.until = t + rnd(20, 60); return; }
+    if (this.rain && !a.info.wades) {
+      const k = this.lee(a);
+      if (k === 'there') { a.plan = d.lie && Math.random() < 0.4 ? 'lie' : d.sit ? 'sit' : 'stand'; a.until = t + rnd(8, 20); return; }
+      if (k) { a.plan = 'walk'; a.until = t + 14; return; }
+    }
     // whoever has strayed goes home
     if (Math.hypot(a.x - a.home.x, a.z - a.home.z) > a.home.r * 1.3) { a.plan = 'walk'; a.gx = a.home.x; a.gz = a.home.z; a.until = t + 25; return; }
     let u = Math.random() * Object.values(d).reduce((s, n) => s + n, 0);
@@ -221,6 +232,20 @@ export class Fauna {
     const quick = a.id === 'chick' || a.id === 'hen' || a.id === 'piglet' || a.id === 'rooster';
     a.until = t + (a.plan === 'walk' ? 20 : a.plan === 'stand' ? rnd(2, 6) : a.plan === 'eat' ? rnd(4, 12) : a.plan === 'oneLeg' || a.plan === 'lie' ? rnd(15, 40) : rnd(7, 18)) * (quick ? 0.45 : 1);
     if (a.plan === 'walk' && !this.goal(a, a.id === 'chick' ? 2.5 : a.id === 'rabbit' ? 4 : Math.min(9, a.home.r))) { a.plan = 'stand'; a.until = t + 2; }
+  }
+
+  /** The way to the nearest tree: its lee side becomes the goal. 'there' when it stands under one, null when none is near. */
+  private lee(a: Animal): 'there' | 'go' | null {
+    let best: { x: number; z: number; r: number } | null = null, near = 26;
+    for (const k of this.trunks) { const d = Math.hypot(k.x - a.x, k.z - a.z) - k.r; if (d < near) { near = d; best = k; } }
+    if (!best) return null;
+    if (near < 1.7 + a.info.r * a.scale) return 'there';
+    const back = Math.atan2(a.x - best.x, a.z - best.z), far = best.r + a.info.r * a.scale + 0.7;
+    for (let i = 0; i < 9; i++) {
+      const g = back + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, x = best.x + Math.sin(g) * far, z = best.z + Math.cos(g) * far;
+      if (this.stands(a, x, z)) { a.gx = x; a.gz = z; return 'go'; }
+    }
+    return null;
   }
 
   private think(a: Animal): void {
@@ -255,7 +280,7 @@ export class Fauna {
     const eyes = V.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
     const watch = () => { (m.look ??= new THREE.Vector3()).copy(eyes); };
     switch (a.plan) {
-      case 'walk': speed = info.walk; break;
+      case 'walk': speed = this.rain && !info.wades ? Math.max(info.walk, info.run * 0.55) : info.walk; break;
       case 'flee': speed = a.v; w.alert = 1; break;
       case 'eat': w.eat = 1; if (Math.sin(t * 0.6 + a.seed * 20) > 0.93) speed = 0; break;
       case 'sit': w.sit = 1; if (dp < 7) watch(); break;
@@ -324,6 +349,8 @@ export class Fauna {
   // ------------------------------------------------------------------------------------------ every frame
   update(dt: number, camera: THREE.PerspectiveCamera, hour: number): void {
     this.time += dt; this.hour = hour;
+    if (this.rain && !this.wasRain) for (const a of this.animals) if (!a.info.wades && !a.following && a.plan !== 'petted' && a.plan !== 'feed') a.until = Math.min(a.until, this.time + rnd(0.3, 4));
+    this.wasRain = this.rain; this.parrots.rain = this.rain;
     this.walk.update(dt);
     if (this.food && !this.host.player.touch.busy) this.drop();
     const cam = camera.position, reach = 0.55 + 0.45 * this.detail, p = this.host.player.pos;
