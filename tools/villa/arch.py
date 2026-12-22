@@ -28,6 +28,7 @@ class Villa:
         self.col = Col()
         self.lod = Geo('lod')          # big boxes only: the outline of the house, for the quick look at a plan (see far.py for the far model)
         self.roofs = []                # tiled and thatched roof planes: (corners, the first two along the eave; material)
+        self.ridges = []               # the caps over the lines where they meet: (from, to, width, material)
 
     # ------------------------------------------------------------ walls
     def wall(self, x0, z0, x1, z1, y0, y1, t=0.2, mats=('plaster', 'plaster'), openings=(), cap=None, lm=(1.0, 1.0),
@@ -616,6 +617,7 @@ class Villa:
             L = np.linalg.norm(p1 - p0)
             if L < 0.1:
                 return
+            self.ridges.append((p0, p1, 0.27, CLAY))
             d = (p1 - p0) / L
             s = np.cross((0, 1, 0), d)
             s /= np.linalg.norm(s)
@@ -757,6 +759,7 @@ class Villa:
         a, b = np.array(p0, float) + [0, 0.26, 0], np.array(p1, float) + [0, 0.26, 0]
         if a[1] > b[1]:
             a, b = b, a
+        self.ridges.append((a, b, w, mat))
         n = max(1, round(np.linalg.norm(b - a) / 0.32))
         for i in range(n):                                         # lapped like the courses: the lower end of each cap lies on the one below
             q0, q1 = a + (b - a) * (i / n), a + (b - a) * ((i + 1.12) / n if i < n - 1 else 1)

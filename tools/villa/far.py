@@ -30,10 +30,11 @@ import core  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'villa')
-MAX_TRIS = 4600          # the house
-YARD_TRIS = 1300         # what stands on its terraces
+MAX_TRIS = 5000          # the house
+YARD_TRIS = 1000         # what stands on its terraces
 STEP = 3.4               # longest edge between two samples of the light, metres
-PANE = 1.1               # the same for windows
+PANE = 1.5               # the same for windows
+AIRY = ('curtain', 'pendant', 'chandelier', 'string', 'canopy', 'net', 'plant', 'hanging', 'shower')       # mostly air: a box in their place would hide the room
 GLASS = ('glass', 'glass_frost')
 SKY = np.array([0.42, 0.55, 0.68])                     # colour of the sky seen straight through a house
 
@@ -104,7 +105,7 @@ class Light:
 
 
 class Face:
-    __slots__ = ('p', 'n', 'mat', 'lm', 'kind', 'area', 'seen', 'tint')
+    __slots__ = ('p', 'n', 'mat', 'lm', 'kind', 'area', 'seen', 'tint', 'inner')
 
     def __init__(self, pts, mat, kind, lm=None, tint=None):
         self.p = np.array(pts, float)
@@ -115,6 +116,8 @@ class Face:
             c += np.cross(self.p[i] - self.p[0], self.p[i + 1] - self.p[0])
         ln = np.linalg.norm(c)
         self.area = ln / 2
+        lo, hi = self.p.min(axis=0), self.p.max(axis=0)
+        self.inner = lo + np.minimum(0.25, (hi - lo) * 0.3), hi - np.minimum(0.25, (hi - lo) * 0.3)      # the face without its rim
         self.n = c / ln if ln > 1e-12 else np.array([0, 1.0, 0])
 
 
@@ -213,7 +216,7 @@ def split(f, step):
         for j in range(nv):
             uv = [(i / nu, j / nv), ((i + 1) / nu, j / nv), ((i + 1) / nu, (j + 1) / nv), (i / nu, (j + 1) / nv)]
             g = Face([at(f.p, *q) for q in uv], f.mat, f.kind, None if f.lm is None else [at(f.lm, *q) for q in uv])
-            g.seen = f.seen
+            g.seen, g.inner = f.seen, f.inner
             out.append(g)
     return out
 
@@ -239,7 +242,7 @@ def furniture(v, built):
                 w += a
             sizes[it['n']] = (p.min(axis=0), p.max(axis=0), tint / w)
         lo, hi, tint = sizes[it['n']]
-        if it.get('o') or np.linalg.norm(hi - lo) < 0.7:
+        if it.get('o') or any(w in it['n'] for w in AIRY) or np.linalg.norm(hi - lo) < 0.7:
             continue
         lo, hi = lo + (hi - lo) * 0.06, hi - (hi - lo) * 0.06
         g = core.Geo('box')
@@ -268,6 +271,7 @@ def yard(v, built, budget):
             chosen.append(n)
             count += names[n]
     total = sum(math.sqrt(size[n]) * names[n] for n in chosen) or 1
+    spent = 0
     for n in chosen:
         ob = built[n].to_object()
         want = max(8, min(150, budget * math.sqrt(size[n]) / total))
@@ -280,7 +284,15 @@ def yard(v, built, budget):
         me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         me.calc_loop_triangles()
         names_of = [s.name.split('.')[0] for s in ob.data.materials]
-        plain[n] = [([(me.vertices[i].co.x, me.vertices[i].co.z, -me.vertices[i].co.y) for i in t.vertices], names_of[t.material_index]) for t in me.loop_triangles]
+        found = [([(me.vertices[i].co.x, me.vertices[i].co.z, -me.vertices[i].co.y) for i in t.vertices], names_of[t.material_index]) for t in me.loop_triangles]
+        plain[n] = []
+        for group in sorted(pieces(found), key=lambda g: -sum(Face(*f, 'yard').area for f in g)):      # its large parts, as many as fit
+            if not plain[n] or len(plain[n]) + len(group) <= want * 1.2:
+                plain[n] += group
+        spent += len(plain[n]) * names[n]
+        if spent > budget:
+            spent -= len(plain[n]) * names[n]
+            del plain[n]
         bpy.data.objects.remove(ob)
     for it in todo:
         cs, sn = math.cos(it['r']), math.sin(it['r'])
@@ -316,6 +328,10 @@ def build(name, v, built, path):
             c = f.p.mean(axis=0)
             return any(-0.3 < (c - o) @ n < 0.3 and (c > lo).all() and (c < hi).all() and (f.mat in mats or abs(f.n @ n) > 0.99 and f.kind == 'trim') for o, n, lo, hi in planes)
         faces = [f for f in faces if f.kind == 'shell' or not tile(f)]
+        caps = core.Geo('caps')
+        for a, b, w, mat in v.ridges:
+            v.beam(np.array(a) + [0, 0.04, 0], np.array(b) + [0, 0.04, 0], w, 0.09, mat, geo=caps)
+        faces += [Face(f[0], f[1], 'roof', tint=np.full(4, 0.8)) for f in caps.faces]
     faces += roofs
 
     # what a ray meets behind a window
@@ -348,7 +364,7 @@ def build(name, v, built, path):
         return colour(f.mat), light.at_uv(f.lm[0] + (f.lm[1] - f.lm[0]) * a + (f.lm[2] - f.lm[0]) * b) ** 2
 
     # windows: which side is the room, and what does it look like
-    look = directions(26, 3) * [1, 0.45, 1]
+    look = directions(44, 3) * [1, 0.45, 1] - [0, 0.22, 0]          # a little downwards: one sees the floor of a room before its ceiling
     look /= np.linalg.norm(look, axis=1)[:, None]
 
     def through(p, n):
@@ -359,7 +375,7 @@ def build(name, v, built, path):
             d, k = (-d, k) if k > 0 else (d, -k)
             if k < 0.25:
                 continue
-            hit, _, i, dist = room.ray_cast(Vector(p - n * 0.02), Vector(d))
+            hit, _, i, dist = room.ray_cast(Vector(p - n * 0.12), Vector(d))                    # from behind its frame
             w += k
             if hit is None:
                 free += k
@@ -373,12 +389,30 @@ def build(name, v, built, path):
         c /= w
         return c, lamp / w / np.maximum(c, 0.02), sky / w / max(c.mean(), 0.02), free / w
 
+    whole = list(verts), list(polys)
+    for f in panes:
+        whole[1].append(tuple(range(len(whole[0]), len(whole[0]) + len(f.p))))
+        whole[0].extend(Vector(q) for q in f.p)
+    whole = BVHTree.FromPolygons(*whole)
+
+    def balustrade(f):
+        """Nothing stands on it: one can reach across its upper edge."""
+        lo, hi = f.p.min(axis=0), f.p.max(axis=0)
+        if hi[1] - lo[1] > 1.5 or abs(f.n[1]) > 0.5:
+            return False
+        for up in (0.14, 0.3):
+            o = np.array([(lo[0] + hi[0]) / 2 + (hi[0] - lo[0]) * 0.03, hi[1] + up, (lo[2] + hi[2]) / 2 + (hi[2] - lo[2]) * 0.03])
+            if whole.ray_cast(Vector(o - f.n * 0.25), Vector(f.n), 0.5)[0] is not None:
+                return False
+        return True
+
     windows = []
     for f in panes:
         c = f.p.mean(axis=0)
-        sides = [through(c, n) for n in (f.n, -f.n)]
-        if min(sides[0][3], sides[1][3]) > 0.4:                    # a balustrade, or a screen one looks past
+        if balustrade(f) or min(through(c, n)[3] for n in (f.n, -f.n)) > 0.5:         # (or a screen one looks past)
             continue
+        if len(f.p) == 4:                                          # it reaches behind its frame, so that no light shows between the two
+            f = Face([c + (p - c) + 0.06 * np.sign(np.round(p - c, 3)) * (np.abs(f.n) < 0.5) for p in f.p], f.mat, 'glass')
         for g in (f, Face(f.p[::-1], f.mat, 'glass')):
             windows.append(g)
 
@@ -406,12 +440,34 @@ def build(name, v, built, path):
         f.seen = seen(f)
         if f.seen > 0.012:
             kept.append(f)
+    # of a bar only the two sides that show most: from afar it is a line
+    bars = {}
+    for f in kept:
+        if len(f.p) == 4 and f.kind in ('trim', 'door'):
+            a, b = f.p[1] - f.p[0], f.p[2] - f.p[1]
+            la, lb = np.linalg.norm(a), np.linalg.norm(b)
+            if min(la, lb) < 0.17 and max(la, lb) > 4 * min(la, lb):
+                d = np.abs(a / la if la > lb else b / lb).round(1)
+                bars.setdefault((*d, *(f.p.mean(axis=0) / 0.2).round()), []).append(f)
+    drop = {id(f) for group in bars.values() for f in sorted(group, key=lambda f: -f.area * f.seen * (4 if f.seen >= max(g.seen for g in group) else 1))[2:]}
+    kept = [f for f in kept if id(f) not in drop]
     parts = []
     for f in kept:
         parts += split(f, PANE if f.kind == 'glass' else STEP)
 
     # the ones that show most
-    parts.sort(key=lambda f: -f.area * min(f.seen, 0.5) * (4 if f.kind == 'glass' else 3 if f.kind == 'roof' else 1))
+    def size(f):
+        """Area, but a bar counts as at least 16 cm wide: it is the lines that make a front."""
+        if len(f.p) == 4 and f.kind in ('trim', 'door'):
+            a, b = sorted((np.linalg.norm(f.p[1] - f.p[0]), np.linalg.norm(f.p[2] - f.p[1])))
+            return max(a, 0.16) * b
+        return f.area
+
+    def weight(f):
+        if f.kind in ('glass', 'roof'):
+            return 4
+        return 1 if f.kind == 'shell' else (2 if f.kind == 'door' else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
+    parts.sort(key=lambda f: -(size(f) ** 0.85) * min(f.seen, 0.5) * weight(f))
     tris, chosen = 0, []
     for f in parts:
         tris += len(f.p) - 2
@@ -420,6 +476,12 @@ def build(name, v, built, path):
             break
         chosen.append(f)
     things = yard(v, built, YARD_TRIS)
+    if os.environ.get('FAR_STATS'):
+        import collections
+        n = collections.Counter()
+        for i, f in enumerate(parts):
+            n[f.kind, f.mat, i < len(chosen)] += len(f.p) - 2
+        print('  '.join(f'{k}/{m}{"" if c else " LEFT OUT"} {t}' for (k, m, c), t in n.most_common(36)))
 
     pos, nor, col, lit_, index = [], [], [], [], []
     start = 0
@@ -430,7 +492,7 @@ def build(name, v, built, path):
         for j, p in enumerate(f.p):
             q = p + (c - p) * min(0.3, 0.14 / max(np.linalg.norm(c - p), 1e-6))
             if f.kind == 'glass':
-                tint, lamp, sky, _ = through(p + (c - p) * 0.35, f.n)
+                tint, lamp, sky, _ = through(np.clip(p, *f.inner), f.n)
                 l = np.sqrt(np.clip(np.array([*lamp, sky]), 0, 1))
             else:
                 tint = colour(f.mat) * (1 if f.tint is None else f.tint[j])
