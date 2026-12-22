@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { fish, fishScale, foodMaterial, Held } from './index';
 
 /** Bites out of a fish: x and y of the middle and the radius, in fish lengths (mouth 0, tail -1). A radius of 0: none. */
-const BITES = 3;
+export const BITES = 4;
 
 /**
  * A fish over the fire and on its way into the mouth: each flank browns by itself, and bites come out of the back until the

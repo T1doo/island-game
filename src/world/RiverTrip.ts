@@ -41,7 +41,7 @@ export function riverPath(river: River, upper: readonly number[][]): P2[] {
   for (const [s, off] of [[251, 8.8], [258, 8.6], [265, 8.0], [271.5, 7.3], [277, 6.6]]) beside(s, off);
   const soft = out.map((p, i): P2 => i < 3 || i > out.length - 4 ? p : [(out[i - 1][0] + 2 * p[0] + out[i + 1][0]) / 4, (out[i - 1][1] + 2 * p[1] + out[i + 1][1]) / 4]);
   const e = soft[soft.length - 1];
-  return [...soft, [e[0] - 1.6, e[1] + 3], [e[0] - 6, e[1] + 3.1], [306, 288.6], [299, 285], [290, 280.6], [281, 277.4], [271, 275.8], [262, 275.2], [254, 275.4], [248.6, 277]];
+  return [...soft, [e[0] - 1.6, e[1] + 3], [e[0] - 6, e[1] + 3.1], [306, 288.6], [299, 285.2], [290, 281.4], [281, 279.2], [271, 278.1], [262, 277.8], [254.5, 278.3], [249, 279.6]];
 }
 /** Level ground behind the stages: x, z, radius, height. */
 export function riverPads(river: River): [number, number, number, number][] {
