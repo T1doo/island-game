@@ -32,8 +32,10 @@ export interface CaveData {
   worms: number[];
   /** dripstone, pools, rubble and roots: FORM_STRIDE numbers each, see formtable.ts */
   forms: number[];
-  /** how the wall behind each flow of stone runs: HUG numbers each, see formtable.ts */
-  hugs: number[];
+  /** how the wall behind each flow of stone runs (millimetres), and the light on it (as in `col`, then daylight): see SKIN in formtable.ts */
+  skins: { depth: Int16Array; light: Uint8Array };
+  /** how the ground runs under each rock and heap of rubble, in the order of `forms`: its rise per metre along x and along z */
+  leans: number[];
   /** old pictures: x, y, z on the wall, direction (x, z) into the passage, width, which */
   murals: number[];
   ladders: CaveLadder[];
@@ -46,7 +48,7 @@ interface Head {
   version: number; unit: number;
   chunks: { o: [number, number, number]; nv: number; ni: number; p: Slice; n: Slice; c: Slice; i: Slice }[];
   holes: (Omit<CaveHole, 'vol'> & { v: number })[];
-  torches: number[]; crystals: number[]; beams: number[]; fungi: number[]; worms: number[]; forms: number[]; hugs: number[]; murals: number[]; ladders: CaveLadder[]; lights: number[];
+  torches: number[]; crystals: number[]; beams: number[]; fungi: number[]; worms: number[]; forms: number[]; leans: number[]; skins: { n: number; d: number; l: number }; murals: number[]; ladders: CaveLadder[]; lights: number[];
 }
 
 /** Unpack cave.dat: gzip round a small header, meshopt-coded vertex and index buffers, and the mouth blocks. */
@@ -58,7 +60,7 @@ export async function parseCave(file: ArrayBuffer): Promise<CaveData> {
   if (dv.getUint32(0, true) !== 0x45564143) throw new Error('cave.dat: 文件损坏');
   const jsonLen = dv.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jsonLen))) as Head;
-  if (head.version !== 4) throw new Error('cave.dat: 版本不符');
+  if (head.version !== 5) throw new Error('cave.dat: 版本不符');
   const base = 8 + jsonLen + ((4 - (jsonLen % 4)) % 4);
   await MeshoptDecoder.ready;
   const chunks: CaveChunk[] = head.chunks.map((c) => {
@@ -71,5 +73,6 @@ export async function parseCave(file: ArrayBuffer): Promise<CaveData> {
     return { origin: c.o, nv: c.nv, pos, nrm, col, idx };
   });
   const holes: CaveHole[] = head.holes.map((h) => ({ ...h, vol: new Uint8Array(buf.slice(base + h.v, base + h.v + h.n[0] * h.n[1] * h.n[2])) }));
-  return { unit: head.unit, chunks, holes, torches: head.torches, crystals: head.crystals, beams: head.beams, fungi: head.fungi, worms: head.worms, forms: head.forms, hugs: head.hugs, murals: head.murals, ladders: head.ladders, lights: head.lights };
+  const cells = head.skins.n, skins = { depth: new Int16Array(buf.slice(base + head.skins.d, base + head.skins.d + cells * 2)), light: new Uint8Array(buf.slice(base + head.skins.l, base + head.skins.l + cells * 4)) };
+  return { unit: head.unit, chunks, holes, torches: head.torches, crystals: head.crystals, beams: head.beams, fungi: head.fungi, worms: head.worms, forms: head.forms, leans: head.leans, skins, murals: head.murals, ladders: head.ladders, lights: head.lights };
 }

@@ -1,6 +1,10 @@
+import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
+import { NEW_YEAR } from '../game/festival';
+import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
+import { POOL, POOL_LEVEL, poolRoom, ROCK, ROPE } from './Pool';
 import { GIANT, WEST_BENCHES, WEST_PATHS } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
@@ -22,7 +26,8 @@ import * as THREE from 'three';
 import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
-import { JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { BROOK, BROOK_SPRING, JETTY, LAKE_BENCHES, LAKE_LEVEL, SLIDE } from './Lake';
+import { SPRING } from './Streams';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
@@ -35,6 +40,8 @@ interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptio
 interface Seat { x: number; y: number; z: number; yaw: number; text: string; lie?: boolean }
 
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
+/** height of the raft's deck in its model */
+const FLOOR_OF_RAFT = 0.62;
 const WARM: [number, number, number] = [1, 0.66, 0.34];
 
 /**
@@ -49,9 +56,11 @@ const EAVES: Record<string, { floor: number; lamps: [number, number, number, num
 };
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
+/** New Year's nights: the raft in the bay (origin on the waterline) and the table with the sparklers */
+export interface FeastSpot { raft: { x: number; y: number; z: number; yaw: number; scale: number }; table: { x: number; y: number; z: number } }
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
-  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
+  fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null; feast: FeastSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
@@ -66,7 +75,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, peak: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -85,6 +94,10 @@ export class Landmarks {
     this.peak = new Summit(world);
     this.bay();
     this.camp();
+    for (const d of DRUMS_OUTDOORS) {
+      this.spots.drums.push(d);
+      if (d.y === undefined) { world.keepClear(d.x + Math.sin(d.yaw) * 0.5, d.z + Math.cos(d.yaw) * 0.5, 1.5); world.keepClear(d.x - Math.sin(d.yaw) * 0.9, d.z - Math.cos(d.yaw) * 0.9, 0.9); }
+    }
     this.clearing();
     this.rainforest();
     this.banyan();
@@ -105,6 +118,8 @@ export class Landmarks {
     this.lighthouse(lighthouse);
     this.crossroads();
     this.trailLamps(lanterns);
+    this.pool();
+    this.springs();
   }
 
   private rnd(): number {
@@ -170,9 +185,9 @@ export class Landmarks {
     this.spots.boards.push({ x, z });
   }
 
-  private swing(x: number, z: number, yaw: number): void {
+  private swing(x: number, z: number, yaw: number, frame = 'swingFrame'): void {
     const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
-    this.put('swingFrame', x, z, yaw, { far: 320 }, 2.6);
+    this.put(frame, x, z, yaw, { far: 320 }, 2.6);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) w.addCollider(x + c * 1.25 * sx + s * 1.15 * sz, z - s * 1.25 * sx + c * 1.15 * sz, 0.1);
     this.spots.swings.push({ x, z, yaw });
   }
@@ -253,7 +268,8 @@ export class Landmarks {
     this.lamp(-33.2, 189.2, 0.6);
     this.lamp(-53.4, 189.4, -0.6);
     // along the back of the beach
-    this.swing(-22.5, 200.5, 0);
+    this.swing(-31.4, 200.8, 0, 'flowerSwing');
+    for (const s of [-1, 1]) this.lamps.push({ x: -31.4 + s * 1.62, y: w.terrainAt(-31.4, 200.8) + 2.56, z: 200.8, r: 4.5, color: [0.36, 0.25, 0.14], halo: 0.7 });
     this.bench(-14.5, 199.6, 0.1);
     this.picnic(38, 204.6, 0.5);
     this.put('bunting', 56.4, 199.9, 0.03, { far: 260 }, 0);
@@ -263,9 +279,25 @@ export class Landmarks {
     this.lamp(70.5, 201, -1.2);
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
+    if (NEW_YEAR.on) this.feast();
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
+  }
+
+  /** New Year's nights: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
+  private feast(): void {
+    const w = this.world, raft = { ...RAFT, y: 0, yaw: Math.atan2(12 - RAFT.x, 218 - RAFT.z), scale: 1.35 }, table = { x: 17.6, z: 214.9, y: w.terrainAt(17.6, 214.9) };
+    const s = Math.sin(raft.yaw), c = Math.cos(raft.yaw), red: [number, number, number] = [1, 0.34, 0.16];
+    this.put('feastRaft', raft.x, raft.z, raft.yaw, { y: raft.y, scale: raft.scale, solid: 'mesh', far: 900 }, 0);
+    for (const k of [-4.1, 4.1]) this.lamps.push({ x: raft.x + (k * c + 0.55 * s) * raft.scale, y: 5.02 * raft.scale, z: raft.z + (0.55 * c - k * s) * raft.scale, r: 9, color: red, floor: FLOOR_OF_RAFT * raft.scale });
+    this.put('sparklerTable', table.x, table.z, 0.15, { solid: 'low' }, 1.2);
+    for (const [x, z] of [[0.6, 214.2], [0.9, 220.6], [6.2, 223], [6.4, 212.6], [19.8, 223.2], [20.8, 213], [26.4, 215], [26.6, 220.8]]) {
+      const yaw = Math.atan2(13 - x, 218 - z);
+      this.put('feastLantern', x, z, yaw, { solid: 'post', far: 420 }, 0.6);
+      this.lamps.push({ x: x + Math.sin(yaw) * 0.62, y: w.terrainAt(x, z) + 2.62, z: z + Math.cos(yaw) * 0.62, r: 6.5, color: red });
+    }
+    this.spots.feast = { raft, table };
   }
 
   // ------------------------------------------------------------------ the camp behind the beach
@@ -363,6 +395,41 @@ export class Landmarks {
     for (const e of MAZE_PLAN.ends) if (!PANDAS.includes(e)) this.lamp(e.x - Math.sin(e.yaw) * 0.85, e.z - Math.cos(e.yaw) * 0.85, e.yaw, 4.5);
     for (const e of PANDAS) for (const m of ['pandaBlock', 'stonePanda']) this.put(m, e.x - Math.sin(e.yaw) * 0.45, e.z - Math.cos(e.yaw) * 0.45, e.yaw, { y, solid: 'mesh', far: 90 }, 0);
     this.sign(-241.2, 96.6, '竹林迷宫', '找到铜锣，敲响它');
+  }
+
+  // ------------------------------------------------------------------ the plunge pool on the mountain
+  private springs(): void {
+    const w = this.world, brook = w.terrainAt(BROOK[0][0], BROOK[0][1]) + 0.3;
+    for (const [s, y, scale] of [[SPRING, SPRING.basin.level, 1], [BROOK_SPRING, brook, BROOK_SPRING.scale]] as const) {
+      this.put('springRocks', s.x, s.z, s.yaw, { y, scale, solid: 'mesh', far: 260 }, 0);
+      // ferns in the wet joints and over the capstone: [across, forward, height, size, turn]
+      const c = Math.cos(s.yaw), q = Math.sin(s.yaw);
+      ([[-1.0, 0.45, 0.35, 0.75, 0.4], [1.05, 0.55, 0.3, 0.8, -0.5], [-0.75, -0.1, 2.25, 0.9, 0.2], [0.85, -0.2, 2.2, 0.8, -0.3], [-2.5, 0.5, 0.2, 1.1, 0.7], [2.6, 0.6, 0.2, 1.05, -0.8], [0.1, -1.1, 2.3, 1.0, 3]] as const)
+        .forEach(([a, f, h, z, t], i) => this.put(['fernA', 'fernB', 'fernC', 'fernD'][i % 4], s.x + (c * a + q * f) * scale, s.z + (-q * a + c * f) * scale, s.yaw + t, { y: y + h * scale, scale: z * scale, pitch: h > 1 ? 0.35 : 0.15, far: 110 }, 0));
+    }
+  }
+
+  private pool(): void {
+    const w = this.world, rnd = () => this.rnd(), solid = { solid: 'mesh', far: 320 } as const;
+    this.put('poolTree', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 0.8);
+    this.put('poolTreeTie', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, far: 60 }, 0);
+    this.put('poolDeck', ROPE.x, ROPE.z, ROPE.yaw, { y: ROPE.y, ...solid }, 1);
+    this.put('jumpRock', ROCK.x, ROCK.z, ROCK.yaw, { y: ROCK.y, ...solid }, 1.6);
+    // creepers and ferns on the cliff: from the middle of the pool outwards until there is rock at that height
+    const wall = (a: number, y: number): number => { for (let d = 6; d < 34; d += 0.2) if (w.terrainAt(POOL.x + Math.sin(a) * d, POOL.z + Math.cos(a) * d) > y) return d; return 0; };
+    for (let k = 0; k < 130; k++) {
+      const a = Math.PI + (rnd() - 0.48) * 3.8, big = rnd() < 0.55, y = POOL_LEVEL + (big ? 6.5 + rnd() * 13 : 3 + rnd() * 11), top = wall(a, y), L = big ? 4.6 : 2.8;
+      const x = POOL.x + Math.sin(a) * top, z = POOL.z + Math.cos(a) * top, foot = wall(a, y - L);
+      if (!top || !foot || top - foot > L * 0.75 || poolRoom(x, z) < 0.6) continue;
+      // the way the rock faces
+      const e = 0.8, gx = w.terrainAt(x - e, z) - w.terrainAt(x + e, z), gz = w.terrainAt(x, z - e) - w.terrainAt(x, z + e), yaw = Math.atan2(gx, gz);
+      if (Math.hypot(gx, gz) < 1.8) continue;
+      if (k % 3) this.put(big ? 'creeperA' : 'creeperB', x + Math.sin(yaw) * 0.1, z + Math.cos(yaw) * 0.1, yaw, { y: y + 0.3, pitch: -Math.atan2(top - foot, L), scale: 0.85 + rnd() * 0.4, far: 240 }, 0);
+      else for (let q = 0; q < 3; q++) {
+        const b = a + (rnd() - 0.5) * 0.14, h = y + (rnd() - 0.5) * 2.4, d = wall(b, h);
+        if (d) this.put(['fernA', 'fernB', 'fernC', 'fernD'][q], POOL.x + Math.sin(b) * d, POOL.z + Math.cos(b) * d, yaw, { y: h - 0.05, pitch: 0.55, scale: 1 + rnd() * 0.7, far: 120 }, 0);
+      }
+    }
   }
 
   // ------------------------------------------------------------------ the archery range

@@ -285,6 +285,9 @@ const TRACKS: Record<string, Track> = {
   pitonDrive: [[0, {}], [1.05, { brow: -0.5 }], [1.14, { brow: -0.7, blink: 0.6 }], [1.3, { brow: -0.4 }], [1.54, { brow: -0.7, blink: 0.6 }], [1.7, { brow: -0.4 }], [1.95, { brow: -0.7, blink: 0.7 }], [2.3, { smile: 0.3 }]],
   fishStrike: [[0, { brow: 0.8 }], [0.45, { brow: -0.2, jaw: 0.15 }]],
   fishShow: [[0, { jaw: 0.2 }], [0.9, { smile: 0.6, brow: 0.6 }], [1.4, { smile: 1, jaw: 0.12, brow: 0.5 }], [3.2, { smile: 0.9 }]],
+  fishKeep: [[0, { smile: 0.9 }], [1.35, { smile: 0.4 }]],
+  fishFree: [[0, { smile: 0.6 }], [0.8, { smile: 0.8, brow: 0.4 }], [1.6, { smile: 0.5 }]],
+  roastTurn: [[0, { smile: 0.3 }], [0.4, { brow: 0.5, jaw: 0.12 }], [1, { smile: 0.5 }]],
   fishMiss: [[0, { brow: 0.7, jaw: 0.25 }], [0.6, { smile: -0.5, blink: 0.35, brow: 0.5 }], [1.7, {}]],
   n_yawn: [[0, {}], [0.8, { jaw: 0.3, brow: 0.3 }], [1.6, { jaw: 0.95, blink: 1, brow: 0.7 }], [2.6, { jaw: 0.9, blink: 1, brow: 0.6 }], [3.2, { jaw: 0.1, blink: 0.5 }], [3.8, {}]],
   n_stretch: [[0, {}], [1.6, { blink: 0.9, brow: 0.4 }], [6.4, { blink: 0.9, smile: 0.5 }], [7.4, { smile: 0.6 }]],
@@ -301,7 +304,7 @@ const TRACKS: Record<string, Track> = {
 /** Lasting moods while a state goes on. */
 const STATE: Record<string, Mood> = {
   e_clap: { smile: 0.9, brow: 0.35 }, e_beckon: { smile: 0.7, brow: 0.5 }, e_cry: { smile: -1, jaw: 0.35, blink: 0.75, brow: 0.9 }, e_stomp: { smile: -0.8, brow: -0.9, jaw: 0.08 }, e_pushup: { brow: -0.4, pucker: 0.35 }, e_jacks: { smile: 0.4, jaw: 0.2 }, e_yoga: { blink: 1, smile: 0.25 },
-  e_meditate: { blink: 1, smile: 0.25 }, e_hug: { smile: 0.25 }, e_belly: { smile: 0.55 }, e_pant: { jaw: 0.45, brow: 0.35 }, e_shiver: { brow: 0.6, smile: -0.35, chew: 0.5 }, e_warm: { smile: 0.55 }, e_wade: { brow: 0.15 },
+  e_meditate: { blink: 1, smile: 0.25 }, e_hug: { smile: 0.25 }, e_belly: { smile: 0.55 }, e_pant: { jaw: 0.45, brow: 0.35 }, e_shiver: { brow: 0.6, smile: -0.35, chew: 0.5 }, e_warm: { smile: 0.55 }, roast: { smile: 0.4 }, e_wade: { brow: 0.15 },
   run: { jaw: 0.12 }, dance: { smile: 0.85, brow: 0.3 }, cheer: { smile: 1, jaw: 0.3, brow: 0.6 }, wave: { smile: 0.8, brow: 0.4 }, talk: { talk: 1 }, yes: { smile: 0.5 }, no: { brow: 0.4 },
   n_treat: { smile: 0.8, brow: 0.3 }, n_groove: { smile: 0.8 }, n_wipe: { blink: 0.4, brow: 0.3 }, n_measure: { brow: -0.4 },
   lie: { blink: 1, smile: 0.35 }, lounge: { blink: 1, smile: 0.35 }, sit: { smile: 0.25 }, glide: { smile: 0.4 }, glideOpen: { brow: 0.7, jaw: 0.2 }, glideDive: { brow: -0.2, smile: 0.5, jaw: 0.1 }, bar: { smile: 0.9, jaw: 0.4, brow: 0.5 },

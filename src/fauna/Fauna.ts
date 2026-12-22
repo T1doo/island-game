@@ -13,6 +13,8 @@ import { Parrots } from './Parrots';
 import type { Carrier } from './seats';
 import type { Pose } from './Pose';
 import * as held from '../game/held';
+import { CookedFish } from '../game/held/cooked';
+import { COOKED_LOOK, type Pantry } from '../game/Pantry';
 import { Walkup } from '../game/play/walkup';
 import { DOUBLE_SIDED, makeMover } from './species';
 import { coatOf, offerTo, scratch, stroke, type Coat, fromHand } from './touch';
@@ -36,8 +38,9 @@ export interface FaunaHost {
   world: World; player: Player; trees: Trees;
   /** where the plants stand: x, y, z, turn, scale, stretch for each, by kind (Vegetation.instances) */
   plants: Record<string, number[]>;
-  bag: { banana: number; coconut: number };
+  bag: Pantry;
   notify(text: string): void;
+  count(what: string): void;
   sound(name: string, x: number, y: number, z: number, volume: number): void;
   /** the place on the player's shoulder where a parrot sits, and whether the player's own parrot is with them */
   shoulder: THREE.Object3D; wearing(): boolean; /** its keeper's eyes are the camera just now */ aside?(): boolean;
@@ -81,6 +84,10 @@ export class Fauna {
   /** the hand is on an animal until then */
   private handUntil = 0;
   private hour = 12;
+  /** set by the game: it rains hard. Who does not like water stands under the nearest tree until it is over. */
+  rain = false;
+  private wasRain = false;
+  private trunks: { x: number; z: number; r: number }[] = [];
   /** the player has not been told yet who comes along */
   private welcome: boolean;
 
@@ -89,7 +96,8 @@ export class Fauna {
     for (const id of Object.keys(KINDS)) this.kinds.set(id, new Kind(id, KINDS[id].cap, { double: DOUBLE_SIDED.has(id) }));
     for (const id of ['macaw', 'macaw_blue']) this.kinds.set(id, new Kind(id, 14, { roughness: 0.62 }));
     for (const k of this.kinds.values()) this.group.add(k.near, k.far);
-    this.group.add(this.hearts.group, this.contact.mesh);
+    this.dish.visible = false;
+    this.group.add(this.hearts.group, this.contact.mesh, this.dish);
     this.survey();
     let s = 1;
     for (const h of HOMES) for (let i = 0; i < h.n; i++) {
@@ -149,6 +157,8 @@ export class Fauna {
   /** Remembers the undergrowth round the homes, so that nobody spends the day inside a bush. */
   private survey(): void {
     for (const [name, list] of Object.entries(this.host.plants)) {
+      const trunk = /^tree[ABC]$/.test(name) ? 1.0 : /^palmB?$/.test(name) ? 0.5 : 0;
+      if (trunk) for (let i = 0; i < list.length; i += 6) if (HOMES.some((h) => Math.hypot(h.x - list[i], h.z - list[i + 2]) < h.r + 14)) this.trunks.push({ x: list[i], z: list[i + 2], r: trunk * list[i + 4] });
       const wide = THICKET.find(([r]) => r.test(name))?.[1];
       if (!wide) continue;
       for (let i = 0; i < list.length; i += 6) {
@@ -214,6 +224,11 @@ export class Fauna {
   private choose(a: Animal): void {
     const t = this.time, d = a.info.day, night = this.hour < 5.4 || this.hour > 20.3;
     if (night && a.info.night !== 'awake' && Math.random() < 0.94) { a.plan = d.oneLeg ? 'oneLeg' : d.lie || !d.sit ? 'lie' : 'sit'; a.until = t + rnd(20, 60); return; }
+    if (this.rain && !a.info.wades) {
+      const k = this.lee(a);
+      if (k === 'there') { a.plan = d.lie && Math.random() < 0.4 ? 'lie' : d.sit ? 'sit' : 'stand'; a.until = t + rnd(8, 20); return; }
+      if (k) { a.plan = 'walk'; a.until = t + 14; return; }
+    }
     // whoever has strayed goes home
     if (Math.hypot(a.x - a.home.x, a.z - a.home.z) > a.home.r * 1.3) { a.plan = 'walk'; a.gx = a.home.x; a.gz = a.home.z; a.until = t + 25; return; }
     let u = Math.random() * Object.values(d).reduce((s, n) => s + n, 0);
@@ -223,13 +238,27 @@ export class Fauna {
     if (a.plan === 'walk' && !this.goal(a, a.id === 'chick' ? 2.5 : a.id === 'rabbit' ? 4 : Math.min(9, a.home.r))) { a.plan = 'stand'; a.until = t + 2; }
   }
 
+  /** The way to the nearest tree: its lee side becomes the goal. 'there' when it stands under one, null when none is near. */
+  private lee(a: Animal): 'there' | 'go' | null {
+    let best: { x: number; z: number; r: number } | null = null, near = 26;
+    for (const k of this.trunks) { const d = Math.hypot(k.x - a.x, k.z - a.z) - k.r; if (d < near) { near = d; best = k; } }
+    if (!best) return null;
+    if (near < 1.7 + a.info.r * a.scale) return 'there';
+    const back = Math.atan2(a.x - best.x, a.z - best.z), far = best.r + a.info.r * a.scale + 0.7;
+    for (let i = 0; i < 9; i++) {
+      const g = back + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, x = best.x + Math.sin(g) * far, z = best.z + Math.cos(g) * far;
+      if (this.stands(a, x, z)) { a.gx = x; a.gz = z; return 'go'; }
+    }
+    return null;
+  }
+
   private think(a: Animal): void {
     const { player: p, bag } = this.host, info = a.info, t = this.time, dx = p.pos.x - a.x, dz = p.pos.z - a.z, d = Math.hypot(dx, dz), level = Math.abs(p.pos.y - a.y) < 3;
     // afterwards it stays about for a while, in case there is more
     if (a.plan === 'petted' || a.plan === 'feed') { if (t > a.until) { a.plan = a.info.day.sit && a.id !== 'hen' ? 'sit' : 'stand'; a.until = t + 9; } return; }
     // fright: somebody running close by, or walking right up to it. Trust takes most of it away.
     const rush = level && p.speed > 5.2 ? info.shy * (1 - a.trust) : 0, close = level && p.speed > 0.4 ? info.calm * (1 - a.trust) * (p.crouching ? 0.35 : 1) : 0;
-    const food = !!info.greedy && level && (bag.banana > 0 || bag.coconut > 0) && t - a.fed > 25;
+    const food = !!info.greedy && level && (info.fish ? bag.fish.length : bag.banana > 0 || bag.coconut > 0) && t - a.fed > 25;
     if (d < Math.max(rush, food ? 0 : close, 0) && a.plan !== 'flee') {
       const away = Math.atan2(-dx, -dz), far = rush > close ? rnd(6, 11) * Math.min(1.4, info.run / 3) : rnd(1.5, 3);
       for (let i = 0; i < 9; i++) {
@@ -255,14 +284,14 @@ export class Fauna {
     const eyes = V.set(p.pos.x, p.pos.y + 1.5, p.pos.z);
     const watch = () => { (m.look ??= new THREE.Vector3()).copy(eyes); };
     switch (a.plan) {
-      case 'walk': speed = info.walk; break;
+      case 'walk': speed = this.rain && !info.wades ? Math.max(info.walk, info.run * 0.55) : info.walk; break;
       case 'flee': speed = a.v; w.alert = 1; break;
       case 'eat': w.eat = 1; if (Math.sin(t * 0.6 + a.seed * 20) > 0.93) speed = 0; break;
       case 'sit': w.sit = 1; if (dp < 7) watch(); break;
       case 'lie': w.lie = 1; w.sleep = this.hour < 5.4 || this.hour > 20.3 ? (dp < 3 && p.speed > 2 ? 0.2 : 1) : Math.sin(t * 0.05 + a.seed * 30) > 0.3 ? 1 : 0; break;
       case 'oneLeg': w.oneLeg = 1; w.sleep = this.hour < 5.4 || this.hour > 20.3 || Math.sin(t * 0.06 + a.seed * 30) > 0.2 ? 1 : 0; break;
       case 'petted': watch(); m.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); w.pet = 1; w.happy = 1; if (info.day.sit && a.id !== 'cat') w.sit = 0.0; face = Math.atan2(dx, dz); break;
-      case 'feed': w.eat = fromHand(a.id); w.happy = 0.6; face = Math.atan2(dx, dz); break;
+      case 'feed': w.eat = a.info.fish ? 1 : fromHand(a.id); w.happy = 0.6; face = Math.atan2(dx, dz); break;
       case 'beg': { const stop = reach + 0.75; if (dp > stop + 0.25 || (a.v > 0 && dp > stop)) { gx = p.pos.x; gz = p.pos.z; speed = Math.min(info.run, dp > 4 ? info.walk * 2 : info.walk * 1.4); } else { watch(); w.happy = 0.7; w.alert = 0.6; face = Math.atan2(dx, dz); } break; }
       default: if (dp < 9 && info.shy > 0) { watch(); w.alert = 0.7; } else if (dp < 5) watch();
     }
@@ -324,8 +353,11 @@ export class Fauna {
   // ------------------------------------------------------------------------------------------ every frame
   update(dt: number, camera: THREE.PerspectiveCamera, hour: number): void {
     this.time += dt; this.hour = hour;
+    if (this.rain && !this.wasRain) for (const a of this.animals) if (!a.info.wades && !a.following && a.plan !== 'petted' && a.plan !== 'feed') a.until = Math.min(a.until, this.time + rnd(0.3, 4));
+    this.wasRain = this.rain; this.parrots.rain = this.rain;
     this.walk.update(dt);
     if (this.food && !this.host.player.touch.busy) this.drop();
+    if (this.dish.visible) this.supper();
     const cam = camera.position, reach = 0.55 + 0.45 * this.detail, p = this.host.player.pos;
     FR.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const zoom = 40 / camera.fov;      // through a telescope they are drawn further off
@@ -425,7 +457,8 @@ export class Fauna {
     const a = this.atHand(pl);
     if (!a) return null;
     const { bag } = this.host, t = this.time, what = bag.banana > 0 ? 'banana' : bag.coconut > 0 ? 'coconut' : null, name = a.info.name;
-    if (a.info.greedy && what && t - a.fed > 25) return { text: `喂${name}${what === 'banana' ? '香蕉' : '椰子'}`, act: () => this.feed(a, what) };
+    if (a.info.greedy && !a.info.fish && what && t - a.fed > 25) return { text: `喂${name}${what === 'banana' ? '香蕉' : '椰子'}`, act: () => this.feed(a, what) };
+    if (a.info.fish && bag.fish.length && t - a.fed > 25 && t > this.dishUntil) return { text: `给${name}一条鱼`, act: () => this.feedFish(a) };
     const pal = this.pals.of(a);
     if (pal && !a.following && t - a.stroked < 30 && t - a.stroked > 2) return { text: `叫${name}一起走`, act: () => { this.setAlong(pal.id, true); a.stroked = -99; pal.lost = 0; this.cry(a); this.host.notify(`${name}跟着你走了`); } };
     if (!a.info.pet || (a.following && pl.speed > 0.5)) return null;
@@ -493,6 +526,54 @@ export class Fauna {
     this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 4, a.info.r);
     if (own && !a.following) this.host.notify(`${a.info.name}很想你 · 再按一次可以叫它一起走`); else if (a.info.loyal && !a.following) this.host.notify(`${a.info.name}蹭了蹭你`);
     this.save();
+  }
+
+  // ---- a fish for the cat: laid on the ground, eaten down to the bones, which lie there for a little while
+  private dish = new CookedFish();
+  private dishUntil = -1;
+  private diner: { a: Animal; from: number; cook: [number, number]; bites: number } | null = null;
+
+  private feedFish(a: Animal): void {
+    const { bag, notify } = this.host;
+    // the smallest one, and rather a raw one: the cat does not mind, the player might
+    const f = [...bag.fish].sort((p, q) => +!!p.cook - +!!q.cook || p.cm - q.cm)[0];
+    if (!f || !bag.take(f)) return;
+    a.fed = this.time; a.trust = 1; a.plan = 'feed'; this.dishUntil = this.time + 20;
+    this.meetHand(a, 1.7, true, (_coat, pose) => {
+      const p = this.host.player, cook: [number, number] = f.cook ? COOKED_LOOK[f.cook] : [0, 0], start = this.time;
+      const ahead = pose.toWorld(pose.point(a.kind.skel!.at('head'), a.kind.mouth, V)).sub(p.pos).setY(0).length(), dir = Math.atan2(a.x - p.pos.x, a.z - p.pos.z);
+      this.dish.setFish(f.id, f.cm); this.dish.setCook(...cook);
+      // across in front of its paws, on its side, with the middle where the mouth comes down
+      const x = p.pos.x + Math.sin(dir) * (ahead + 0.035), z = p.pos.z + Math.cos(dir) * (ahead + 0.035), y = this.host.world.groundAt(x, z, a.y + 0.5), half = this.dish.length / 2;
+      this.dish.rotation.set(-Math.PI / 2, dir, 0, 'YXZ');
+      const rest = new THREE.Vector3(x + Math.cos(dir) * half, y + 0.022 + this.dish.length * 0.04, z - Math.sin(dir) * half);
+      this.dish.position.copy(rest).setY(rest.y + 0.3); this.dish.visible = true;
+      a.until = start + 7.5; this.diner = { a, from: start + 1.1, cook, bites: 0 }; this.dishUntil = start + 14;
+      p.touch.start({ seconds: 1.4, bow: p.character.headless ? 0.45 : 0.85, back: KNEEL, R: (s, h) => {
+        if (p.state !== 'pose') { this.dish.position.copy(rest); return false; }
+        const k = Math.min(1, s / 0.75), low = k * k * (3 - 2 * k);
+        this.dish.position.copy(rest).setY(rest.y + 0.3 * (1 - low));
+        h.at.set(x, this.dish.position.y + 0.035 + (s > 0.85 ? (s - 0.85) * 0.5 : 0), z); h.into.set(0, -1, 0); h.fingers.set(Math.sin(dir), 0, Math.cos(dir)); h.curl = s > 0.85 ? 0.15 : 0.5;
+        return;
+      } });
+    });
+    this.host.count('fish.given');
+    notify(`${a.info.name}闻到鱼味了`);
+    this.save();
+  }
+
+  /** Bite by bite; whatever is left goes when nobody needs it any more. */
+  private supper(): void {
+    const d = this.diner, t = this.time;
+    if (t > this.dishUntil) { this.dish.visible = false; this.diner = null; return; }
+    if (!d) return;
+    const n = Math.floor((t - d.from) / 1.25);
+    if (n <= d.bites || n > 4) return;
+    d.bites = n;
+    const { a } = d, l = this.dish.length;
+    if (n < 4) this.dish.bite(n - 1, l * [0.5, 0.34, 0.66][n - 1], n % 2 ? 0.05 : -0.05, l * 0.13);
+    else { this.dish.picked(); this.diner = null; this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 5, a.info.r); this.host.sound('purr', a.x, a.y, a.z, 0.8); return; }
+    this.host.sound('munch', a.x, a.y + 0.1, a.z, 0.4);
   }
 
   private feed(a: Animal, what: 'banana' | 'coconut'): void {

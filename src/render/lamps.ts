@@ -21,10 +21,15 @@ const LAMPS = {
   uLampLevel: { value: 0 },
   uLampCells: { value: table(1, 1) },
   uLampData: { value: table(1, 1) },
+  uBurst: { value: new THREE.Color(0, 0, 0) },
+  uBurstAt: { value: new THREE.Vector3() },
 };
 
 /** 0 by day, 1 at night. */
 export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level; }
+
+/** The light of fireworks: one colour from one place high up, for everything the lamps shine on. Black: none. */
+export function flash(x: number, y: number, z: number, r: number, g: number, b: number): void { LAMPS.uBurst.value.setRGB(r, g, b); LAMPS.uBurstAt.value.set(x, y, z); }
 
 /** Hand over all the lamps there are. Once, before the first picture. */
 export function setLamps(lamps: LampSource[]): void {
@@ -48,8 +53,16 @@ export function setLamps(lamps: LampSource[]): void {
   LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
 }
 
+/** Put one lamp out or light it (a stall that is not always there). `n`: its place in the list given to setLamps. */
+export function switchLamp(n: number, color: readonly [number, number, number]): void {
+  const t = LAMPS.uLampData.value, a = ((Math.floor(n / ROW) * 2 + 1) * ROW + n % ROW) * 4;
+  (t.image.data as Float32Array).set(color, a); t.needsUpdate = true;
+}
+
 const PARS = /* glsl */ `
 uniform float uLampLevel;
+uniform vec3 uBurst;
+uniform vec3 uBurstAt;
 uniform highp sampler2D uLampCells;
 uniform highp sampler2D uLampData;
 vec3 lampLight(vec3 p, vec3 n) {
@@ -74,10 +87,12 @@ vec3 lampLight(vec3 p, vec3 n) {
 }
 `;
 const ADD = /* glsl */ `#include <lights_fragment_end>
-if (uLampLevel > 0.0) {
+if (uLampLevel > 0.0 || uBurst.r + uBurst.g + uBurst.b > 0.0) {
   // where this is in the world, from where it is in front of the camera
   vec3 lampAt = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
-  reflectedLight.directDiffuse += diffuseColor.rgb * uLampLevel * lampLight(lampAt, transpose(mat3(viewMatrix)) * normal);
+  vec3 lampN = transpose(mat3(viewMatrix)) * normal, up = uBurstAt - lampAt;
+  if (uLampLevel > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * uLampLevel * lampLight(lampAt, lampN);
+  reflectedLight.directDiffuse += diffuseColor.rgb * uBurst * (0.3 + 0.7 * max(0.0, dot(lampN, normalize(up)))) / (1.0 + dot(up, up) / 14000.0);
 }`;
 
 type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'fragmentShader'>;

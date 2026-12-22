@@ -7,7 +7,7 @@ import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
 import { Splash } from './ui/splash/Splash';
-import { onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
+import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
@@ -58,7 +58,9 @@ async function boot() {
       if (!params.has('nosound')) game.audio.unlock();   // browsers only allow sound after a click
       if (game.touch.mobile && !params.has('auto')) void game.touch.enterFullscreen();   // same for full screen
       splash.leave();
+      if (!params.has('auto') || params.has('fly')) game.arrive();
       if (!params.has('manual')) game.start();
+      void game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
       watchForLateUpdate();
       if (!hasSavedLook() && !params.has('auto')) {      // first visit: choose who to be
         saveLook(game.player.character.look);
@@ -66,6 +68,7 @@ async function boot() {
       }
     };
     splash.ready(begin);
+    confirmBuild();               // Android app only: this build loads, keep it
     if (params.has('auto')) begin();
   } catch (err) {
     console.error(err);

@@ -77,10 +77,11 @@ export class Echo {
 
   /** Off every wall that is far enough away to be heard apart from the sound itself, and once more out of the passages. */
   private throwBack(x: number, y: number, z: number, s: Stroke, softly: boolean): void {
-    const F = this.cave.field, walls: { d: number; x: number; y: number; z: number }[] = [];
+    // listened for from above the sound: drums are solid, and a ray that begins inside them gets nowhere
+    const F = this.cave.field, from = y + 1, walls: { d: number; x: number; y: number; z: number }[] = [];
     for (let i = 0; i < 8; i++) {
-      const a = i * 0.7854 + 0.3, up = i % 2 ? 0.35 : 0.08, l = Math.hypot(1, up), dx = Math.cos(a) / l, dy = up / l, dz = Math.sin(a) / l, d = F.ray(x, y, z, dx, dy, dz, 45, 0.05);
-      if (d > 4) walls.push({ d, x: x + dx * d, y: y + dy * d, z: z + dz * d });
+      const a = i * 0.7854 + 0.3, up = i % 2 ? 0.35 : 0.08, l = Math.hypot(1, up), dx = Math.cos(a) / l, dy = up / l, dz = Math.sin(a) / l, d = F.ray(x, from, z, dx, dy, dz, 45, 0.05);
+      if (d > 4) walls.push({ d, x: x + dx * d, y: from + dy * d, z: z + dz * d });
     }
     walls.sort((a, b) => a.d - b.d);
     // two that come back almost together are heard as one

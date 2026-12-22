@@ -2,26 +2,33 @@ import * as THREE from 'three';
 import type { AudioSystem } from '../../audio';
 import type { Player } from '../../player/Player';
 import { Bubbles } from '../../ui/Bubbles';
+import type { Weather } from '../../world/Weather';
 import type { World } from '../../world/World';
 import type { Campfire } from '../Campfire';
 import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
+import { holds } from './facts';
 import { COMMON, ORDERS, SERVED } from './common';
+import { COUNT, FESTIVE, FROM, HAPPY, SOON, TO, WISHES, festiveDay } from './newYear';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
-import { PEOPLE } from './people';
+import { PEOPLE, type ActId } from './people';
 import { Recital } from './recital';
 import { Sitting, type Likeness } from './sitting';
 import { REACTIONS } from './react';
-import type { Spots } from './Spots';
+import { HAVENS, OWN, REACH } from './shelter';
+import type { Spot, Spots } from './Spots';
 import { Voices } from './Voices';
+import { SKY_LINES, type Occasion } from './weatherLines';
 
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
+  /** one of the New Year's nights: they come to the beach (newYear.ts) */
+  newYear: boolean;
   /** ring the bell somebody stands at (see Instruments.ringBy) */
   ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
   /** keep things from visit to visit? */
@@ -29,7 +36,7 @@ export interface IslandersHost {
   likeness: Likeness;
   /** something others may talk about later (see news.ts) */
   happened: (what: string) => void;
-  mobile: boolean; hour: () => number; camYaw: () => number;
+  mobile: boolean; weather: Weather; hour: () => number; camYaw: () => number;
   /** lamp light (colour times strength) at a place in a building */
   lampLight: (building: string, at: THREE.Vector3, out: THREE.Color) => THREE.Color;
   /** where people work in a building; null while its data are not there */
@@ -80,7 +87,7 @@ export class Islanders {
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
     this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
-    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
+    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512, host.newYear ? festiveDay(p.id, p.day) : null));
     this.order = [...this.all];
     for (const n of this.all) {
       this.group.add(n.character.root);
@@ -91,7 +98,8 @@ export class Islanders {
     this.recital = new Recital({ synth: this.synth, persist: host.persist, call: (n, line) => this.call(n, line), done: () => host.happened('tune.back') });
     this.sitting = new Sitting({ easel: host.spots.easel, persist: host.persist, mobile: host.mobile, likeness: host.likeness, call: (n, line) => this.call(n, line), tell: (what) => host.happened(`portrait.${what}`) });
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z), this.sitting.easel);
-    this.frame = { hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
+    host.weather.onTurn.push((kind) => { if (kind === 'shower' || kind === 'storm') this.wasRaining = true; });
+    this.frame = { haven: (n) => this.haven(n), hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
   readonly recital: Recital;
@@ -190,7 +198,8 @@ export class Islanders {
     this.voices.update(dt);
     this.nav.update(mobile ? 60 : 120);
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
-    for (const n of this.all) n.think(dt, f);
+    f.pouring = this.host.weather.pouring;
+    for (const n of this.all) if (n.away) { n.hidden = true; n.distance = 1e9; } else { if (n.distance === 1e9) n.hidden = false; n.think(dt, f); }
     this.bump(player);
     this.react(player);
 
@@ -305,15 +314,67 @@ export class Islanders {
     if (!f.clapped && on > 1.64 && gap < 1) { f.clapped = true; this.synth.clack(V.x, V.y, V.z, 0.7); this.call(n, strip(pick(COMMON.bravo))); }
   }
 
+  // ---------------------------------------------------------------- the weather
+  /** A dry place for somebody who stands in the rain: their own counter or tent, else the nearest roof with room. */
+  private haven(n: Npc): { spot: Spot; act: ActId } | null {
+    const own = OWN[n.def.id], home = own && this.host.spots.named.get(own.at), p = n.pos;
+    if (home && Math.hypot(home.x - p.x, home.z - p.z) < own.within) return { spot: { ...home }, act: own.do };
+    let best: { spot: Spot; act: ActId } | null = null, near = REACH;
+    for (const { mid, places } of HAVENS) for (const [x, z] of places) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d >= near || this.all.some((o) => o.refuge && Math.hypot(o.refuge.x - x, o.refuge.z - z) < 0.4)) continue;
+      near = d; best = { spot: { x, z, yaw: Math.atan2(x - mid[0], z - mid[1]) }, act: 'shelter' };
+    }
+    return best;
+  }
+
+  private wasRaining = false;
+  /** what has been said today, so that nobody repeats it: person, occasion, day */
+  private told = new Set<string>();
+  private skyRest = 0;
+  /** Somebody near the player says something about the sky, when there is something to say. */
+  private sky(): boolean {
+    const w = this.host.weather, h = this.host.hour();
+    if (this.time < this.skyRest) return false;
+    let what: Occasion | null = null, often = 1, loud = 0.8;
+    if (this.time > this.boom) { this.boom = 1e9; what = 'thunder'; }
+    else if (w.rain > 0.1) what = w.pouring && Math.random() < 0.55 ? 'shelter' : 'rain';
+    else if (w.rainbow > 0.35) what = 'rainbow';
+    else if (this.wasRaining && w.wet > 0.4) what = 'after';
+    else if (w.happening) what = w.happening;
+    else if (w.air.mist > 0.6) { what = 'mist'; often = 0.4; }
+    else if (h > 6 && h < 19 && w.tonight === 'meteors') { what = 'meteorsTonight'; often = 0.5; }
+    else if (h > 6 && w.tomorrow.night === 'meteors') { what = 'meteorsTomorrow'; often = 0.5; }
+    else if (h > 12 && h < 19 && w.tonight === 'glow') { what = 'glowTonight'; often = 0.4; }
+    if (w.wet < 0.1 && w.rain === 0) this.wasRaining = false;
+    if (what === 'shelter') loud = 0.7;
+    if (!what || Math.random() > often) return false;
+    const line = SKY_LINES[what].filter(({ who }) => {
+      const n = this.byId(who);
+      if (!n || !n.about || n.talking || n.asleep || n.cue || this.says.has(n) || this.told.has(`${who} ${what} ${w.day}`) || this.toPlayer(n) > 14) return false;
+      return what === 'rain' ? n.soaked || n.mode === 'walk' : what === 'shelter' ? n.mode === 'stay' && !n.soaked : true;
+    });
+    if (!line.length) { this.skyRest = this.time + 1; return false; }
+    const { who, text } = pick(line), n = this.byId(who)!, mark = /^\[([^\]])\]/.exec(text)?.[1];
+    this.told.add(`${who} ${what} ${w.day}`);
+    this.call(n, strip(text), undefined, loud);
+    if (mark && n.mode === 'stay') n.gesticulate(mark);
+    this.hush = what === 'rain' ? 1.2 : 4; this.skyRest = this.time + (what === 'rain' ? 1.5 : what === 'mist' || /To(morrow|night)$/.test(what) ? 25 : 12);
+    return true;
+  }
+  /** Lightning struck close by: somebody says something once the thunder is there. */
+  thunder(delay: number): void { this.boom = this.time + delay + 0.5; }
+  private boom = 1e9;
+
   // ---------------------------------------------------------------- greetings, mutterings, chatter
   private smallTalk(dt: number): void {
     const { player } = this.host;
-    this.hush -= dt;
+    this.hush -= dt; this.watching -= dt;
     for (const [n, s] of this.says) { s.left -= dt; if (s.left <= 0 || n.hidden) this.says.delete(n); }
     if (this.chat) this.goOn(dt);
     else if (!this.quiet && this.hush <= 0) {
       this.hush = 0.5;
-      this.greet(player) || this.gossip() || this.mutter();
+      this.sky() || this.greet(player) || this.gossip() || this.mutter();
     }
   }
 
@@ -341,8 +402,10 @@ export class Islanders {
 
   /** A greeting that fits the hour. */
   greeting(n: Npc): string {
-    const h = this.host.hour(), g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
-    return strip(pick(now && Math.random() < 0.7 ? now : g.any));
+    const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined;
+    if (wish && (h < TO || h >= FROM)) return strip(h < TO ? wish.after : wish.before);
+    const g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
+    return strip(pick(now && !this.host.weather.pouring && Math.random() < 0.7 ? now : g.any));
   }
 
   /** Two or three who stand together have a word with each other, for whoever comes by to overhear. */
@@ -350,8 +413,8 @@ export class Islanders {
     if (Math.random() > 0.45) return false;
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
-    for (const what of CHATTER) {
-      if (!fits(what, h)) continue;
+    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : CHATTER) {
+      if (!fits(what, h) || !holds(what.when)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
       const all = people as Npc[];
@@ -386,6 +449,29 @@ export class Islanders {
     for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }
 
+  // ---------------------------------------------------------------- New Year's nights (play/NewYear.ts keeps the time)
+  /** Those who have come to the beach and stand there. */
+  private crowd(): Npc[] { return this.all.filter((n) => WISHES[n.def.id] && n.mode === 'stay' && !n.hidden && !n.talking); }
+  /** `left`: 10 to 1, the seconds until midnight; 0: midnight; more than that: it will not be long. */
+  count(left: number): void {
+    if (left > 10) { for (const [id, line] of Object.entries(SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
+    this.endChat(); this.hush = left ? 3 : 14;
+    const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
+    if (left) {
+      const text = COUNT.lines[10 - left], who = this.byId(COUNT.who);
+      if (who && near.includes(who)) this.call(who, text, 0.85);
+      for (const n of near) if (n !== who) this.say(n, text, 0.8);
+    } else {
+      near.forEach((n, i) => { if (i < 3) this.call(n, HAPPY, 3); else this.say(n, HAPPY, 3); });
+      this.cheer();
+    }
+  }
+  /** The sky is what counts now: nobody talks and no names hang in front of it for so many seconds. */
+  watch(seconds: number): void { this.watching = seconds; this.hush = Math.max(this.hush, seconds); }
+  private watching = 0;
+  /** Everybody on the beach claps and cheers. */
+  cheer(): void { this.crowd().forEach((n, i) => { if (n.free) n.respond(['cheer', 'e_clap', 'n_heart', 'cheer', 'n_laugh'][i % 5], 3 + (i % 3), Math.random() * 0.6); }); }
+
   private endChat(): void {
     if (!this.chat) return;
     for (const n of this.chat.people) { n.lookAt = null; if (!n.talking) n.speaking = false; }
@@ -393,7 +479,7 @@ export class Islanders {
   }
 
   private mutter(): boolean {
-    if (Math.random() > 0.05) return false;
+    if (Math.random() > 0.05 || this.host.weather.pouring) return false;
     const near = this.order.filter((n) => n.about && !n.talking && !n.cue && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
     if (!near.length) return false;
     const n = pick(near);
@@ -425,9 +511,9 @@ export class Islanders {
     // those who speak first, then the nearest: whoever comes later gives way
     for (const n of [...this.order].sort((a, b) => +this.says.has(b) - +this.says.has(a))) {
       const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
-      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
+      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet || this.watching > 0) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
       n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);
-      this.bubbles.place(n.def.id, H, cam, w, h, (d < 7 && !this.quiet) || !!said, said, d);
+      this.bubbles.place(n.def.id, H, cam, w, h, (d < 7 && !this.quiet && this.watching <= 0) || !!said, said, d);
     }
   }
 }
