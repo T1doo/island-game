@@ -286,38 +286,6 @@ def winch_drum(emit):
     out(emit, 'winchDrum', solid=solid, tri_planks=planks)
 
 
-def boulders(emit):
-    """Two boulders to climb on with bolted holds: (a) wide and low, (b) a leaning tooth."""
-    for name, seed, size, cols in (('boulderA', 11, (1.9, 1.75, 1.5), HOLDS[:2]), ('boulderB', 23, (1.45, 2.1, 1.5), HOLDS[1:])):
-        rng = random.Random(seed)
-        r = rock(rng, size, subdiv=4, planes=9, amp=0.2, base_col=(0.6, 0.52, 0.43), sink=0.32)
-        ymin = min(v[1] for v in r.v)
-        body, solid = MB(), MB()
-        body.merge(r, t=v3(0, -ymin - 0.1, 0))
-        V = np.array(body.v)
-        F = [f for f in body.f]
-        cen = np.array([V[list(f)].mean(axis=0) for f in F])
-        nor = np.array([norm(np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]])) for f in F])
-        for c, ang in zip(cols, (0.35, 2.4)):
-            for k in range(9):                                  # holds from knee height to the top, a hand apart
-                y = 0.35 + k * 0.27
-                a = ang + 0.32 * math.sin(k * 2.1 + ang)
-                d = v3(math.sin(a), 0, math.cos(a))
-                best, bi = -9.0, -1
-                for i in range(len(F)):
-                    if abs(cen[i][1] - y) < 0.12:
-                        q = float(np.dot(norm(v3(cen[i][0], 0, cen[i][2])), d))
-                        if q > best:
-                            best, bi = q, i
-                if bi < 0:
-                    continue
-                p, n = cen[bi], nor[bi]
-                if n[1] > 0.8:
-                    continue
-                hold(solid, ['jug', 'sloper', 'pinch', 'crimp'][k % 4], c, p, n, rng.random() * 0.6 - 0.3, 0.9)
-        out(emit, name, rock=body, solid=solid)
-
-
 def basis(n, turn=0.0):
     """Matrix that takes +Z to n and keeps +Y up, then turns about n."""
     n = norm(n)
@@ -501,5 +469,5 @@ def cliff_basket(emit):
 
 
 def build_cliff(emit):
-    for f in (portaledge, climb_shelter, rope_coils, climb_board, winch_drum, boulders, hold_set, rope_line, crash_pad, storm_lantern, bucket, summit_bell, cliff_basket):
+    for f in (portaledge, climb_shelter, rope_coils, climb_board, winch_drum, hold_set, rope_line, crash_pad, storm_lantern, bucket, summit_bell, cliff_basket):
         f(emit)

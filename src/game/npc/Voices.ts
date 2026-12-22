@@ -69,19 +69,24 @@ export class Voices {
   }
   /** Who is speaking, if anybody. */
   get speaker(): string | null { return this.now?.who ?? null; }
+  /** Has somebody the word whose file has not come yet? */
+  waits(who: string): boolean { return this.now?.who === who && !this.now.node && this.now.asked > 0 && this.now.asked < PATIENCE; }
 
   update(dt: number): void {
     this.clock += dt;
     const s = this.now;
     if (!s) return;
-    if (!s.node) { s.asked += dt; if (s.asked < PATIENCE) this.begin(s); }
+    if (!s.node && this.audio.engine.ctx?.state === 'running') {
+      s.asked += dt;
+      if (s.asked < PATIENCE) { this.begin(s); if (!s.node) return; }         // on its way: their time has not begun yet
+    }
     if (s.node) { const near = this.route(s.at(), s.volume); if (near > 0) this.audio.duck(1 - (1 - s.duck) * near, 0.9); }
     if ((s.left -= dt) <= 0) this.now = null;
   }
 
   private begin(s: Speech): void {
     const engine = this.audio.engine, ctx = engine.ctx, buffer = this.fetch(s.who, s.key)?.buffer;
-    if (!ctx || ctx.state !== 'running' || !buffer || s.asked >= buffer.duration) return;
+    if (!ctx || ctx.state !== 'running' || !buffer) return;
     const near = this.route(s.at(), s.volume, true);
     if (!this.out) return;
     const node = ctx.createBufferSource(), way = this.out.in;
@@ -89,9 +94,7 @@ export class Voices {
     node.connect(way);
     const nodes = this.out;
     node.onended = () => { node.disconnect(); if (this.out !== nodes) { nodes.in.disconnect(); nodes.dull.disconnect(); nodes.pan?.disconnect(); } };
-    // a file that came late starts where the line has got to in the meantime, unless that is only a moment
-    node.start(0, s.asked > 0.35 ? s.asked : 0);
-    if (s.asked <= 0.35) s.left += s.asked;
+    node.start();
     s.node = node;
     if (near > 0) this.audio.duck(1 - (1 - s.duck) * near, 0.9);
   }

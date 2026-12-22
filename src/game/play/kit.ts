@@ -37,6 +37,8 @@ export interface PlayCtx {
   offShip?: (p: THREE.Vector3, r: number) => boolean;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
+  /** a line said by an islander who is not to be seen, heard from `at` */
+  whisper?: (who: string, line: string, at: () => { x: number; y: number; z: number }) => void;
 }
 
 /** One kind of plaything (all the swings, all the boats…). */
