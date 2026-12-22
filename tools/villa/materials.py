@@ -67,6 +67,8 @@ MATS = {
     'black_metal': dict(color=(0.03, 0.03, 0.035), rough=0.45, metal=0.6),
     'bronze': dict(color=(0.16, 0.13, 0.11), rough=0.5, metal=0.7),
     'black': dict(color=(0.02, 0.02, 0.022), rough=0.35),
+    'lacquer': dict(color=(0.012, 0.011, 0.012), rough=0.12),
+    'felt_red': dict(color=(0.24, 0.018, 0.03), rough=1.0),
     'rubber': dict(color=(0.05, 0.05, 0.05), rough=0.9),
     'glass': dict(color=(0.72, 0.88, 0.9), rough=0.04, alpha=0.16),
     'glass_frost': dict(color=(0.9, 0.95, 0.95), rough=0.5, alpha=0.5),

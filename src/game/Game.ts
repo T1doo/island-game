@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { POIS } from '../world/plan';
+import { Emotes } from './Emotes';
+import { EmoteWheel } from '../ui/EmoteWheel';
+import { Moods, type Surroundings } from '../player/Moods';
 import { AudioSystem, type Emitter, type ShotName } from '../audio';
 import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
@@ -70,6 +74,11 @@ import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+
+/** Places worth stopping at to breathe the sea air. */
+const VIEWS = POIS.filter((p) => p.kind === 'viewpoint' || p.kind === 'summit');
+/** Actions done standing: the camera stays at chest height instead of sinking as it does for sitting and lying. */
+const UPRIGHT = /^(wave|cheer|dance|n_|e_(?!hug|meditate|belly|pushup))/;
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -164,6 +173,8 @@ export class Game {
   debugCam: number[] | null = null;
   time = 0;
   frame = 0;
+  readonly emotes: Emotes; readonly wheel: EmoteWheel; readonly moods: Moods;
+  private around: Surroundings = { hour: 12, water: 0, fire: false, view: false, inside: false };
   private last = 0;
   private pixelRatio = 1;
   private maxPixelRatio: number;
@@ -278,6 +289,15 @@ export class Game {
     this.interact = new Interact(this.player, this.world, this.trees);
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
+    this.emotes = new Emotes({
+      player: this.player, dance: () => this.interact.dance(),
+      neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
+      toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
+    });
+    this.interact.emotes = this.emotes;
+    this.wheel = new EmoteWheel((clip) => this.emotes.do(clip), () => this.emotes.ready && !this.play.ride);
+    this.touch.setWheel(this.wheel);
+    this.moods = new Moods(this.player);
     this.interact.onNotice = (text) => this.hud.notify(text);
     this.campfire = new Campfire(this.props.campfire, 0.4);
     this.scene.add(this.campfire.group);
@@ -375,7 +395,7 @@ export class Game {
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
     this.menu.touch = mobile;
-    this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); };
+    this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); this.audio.play('page', { volume: 0.45 }); };
     this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
     this.hud.onGear = () => this.menu.open();
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
@@ -390,7 +410,7 @@ export class Game {
     this.hud.onMap = () => { if (!this.menu.isOpen) this.atlas.open(); };
     {
       let hadMouse = false;
-      this.atlas.onOpen = () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); };
+      this.atlas.onOpen = () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); this.audio.play('paper', { volume: 0.5 }); };
       this.atlas.onClose = () => {
         if (this.menu.isOpen) return;
         this.player.frozen = false;
@@ -433,19 +453,21 @@ export class Game {
       crackle.active = false;
       this.campfire.onChange = (lit) => {
         crackle.active = lit;
-        if (lit) { this.audio.play('whoosh', { volume: 0.55, rate: 1.25 }); this.audio.play('click', { volume: 0.5, rate: 1.6 }); this.hud.notify('火生起来了'); }
-        else { this.audio.play('whoosh', { volume: 0.45, rate: 0.6 }); this.hud.notify('火熄了'); }
+        // it also lights itself at dusk: heard from where it is, and only worth a word when the player is there
+        const from = (name: ShotName, volume: number, rate: number) => this.audio.playAt(name, f.x, f.y + 0.4, f.z, volume, 4, 35, rate);
+        if (lit) { from('match', 0.7, 1); setTimeout(() => from('whoosh', 0.4, 1.1), 450); } else from('whoosh', 0.45, 0.6);
+        if (Math.hypot(this.player.pos.x - f.x, this.player.pos.z - f.z) < 20) this.hud.notify(lit ? '火生起来了' : '火熄了');
       };
     }
     this.gear.onSound = (name) => {
       const a = this.audio;
-      if (name === 'fire') { a.play('whoosh', { volume: 0.5, rate: 1.7 }); a.play('click', { volume: 0.7 }); }
-      else if (name === 'hit') a.play('click', { volume: 0.9, rate: 0.7 });
-      else if (name === 'piton') { a.play('click', { volume: 1, rate: 1.3 }); setTimeout(() => a.play('click', { volume: 0.9, rate: 1.45 }), 170); }
-      else if (name === 'glider') a.play('whoosh', { volume: 0.6, rate: 0.8 });
-      else if (name === 'jet') a.play('whoosh', { volume: 0.8, rate: 0.55 });
-      else if (name === 'open') a.play('click', { volume: 0.8, rate: 0.8 });
-      else if (name === 'loot') { a.play('chime', { volume: 0.8 }); a.play('pop', { volume: 0.5 }); }
+      if (name === 'fire') { a.play('shot', { volume: 0.8 }); a.play('whoosh', { volume: 0.35, rate: 1.7 }); }
+      else if (name === 'hit') { a.play('ting', { volume: 0.55, rate: 0.8 }); a.play('knock', { volume: 0.5, rate: 0.8 }); }
+      else if (name === 'piton') { a.play('ting', { volume: 0.7, rate: 1.0 }); setTimeout(() => a.play('ting', { volume: 0.75, rate: 1.12 }), 170); }
+      else if (name === 'glider') { a.play('canvas', { volume: 0.75 }); a.play('whoosh', { volume: 0.3, rate: 0.8 }); }
+      else if (name === 'jet') { a.play('match', { volume: 0.5, rate: 1.3 }); a.play('whoosh', { volume: 0.6, rate: 0.55 }); }
+      else if (name === 'open') { a.play('chest_open', { volume: 0.8 }); }
+      else if (name === 'loot') { a.play('treasure', { volume: 0.6 }); a.play('bag', { volume: 0.45 }); }
     };
     {
       // everything that can be played with (see src/game/play)
@@ -455,6 +477,8 @@ export class Game {
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.play.piano.attach(this.villas, this.interact);
+      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
@@ -554,7 +578,15 @@ export class Game {
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
-      this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
+      this.villas.onSound = (name) => {
+        const a = this.audio;
+        if (name === 'splash') a.play('splash_small', { volume: 0.55, rate: 0.9 });
+        else if (name === 'switch' || name === 'tv') a.play('switch', { volume: 0.6, rate: name === 'tv' ? 0.85 : 1 });
+        else if (name === 'slide') a.play('door_slide', { volume: 0.45 });
+        else if (name === 'shut') a.play('door_shut', { volume: 0.4 });
+        else if (name === 'door') a.play('door_open', { volume: 0.4 });
+        else a.play('knock', { volume: 0.3, rate: 0.85 });
+      };
       this.snacks.onSound = this.interact.onSound;
       this.dining.onSay = notice;
       this.dining.onSound = this.interact.onSound;
@@ -764,6 +796,19 @@ export class Game {
     return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
   }
 
+  /** What the player's body notices: water, fire, height, a view (see Moods). */
+  private feel(dt: number, free: boolean): void {
+    const p = this.player.pos;
+    if (this.frame % 6 === 0) {
+      const top = this.world.ceilingAt(p.x, p.z, 0.3, p.y), f = this.campfire;
+      Object.assign(this.around, {
+        hour: this.sky.time, water: this.world.waterAt(p.x, p.z, this.time, p.y) - p.y, inside: top < p.y + 7 || this.cave.under.active,
+        fire: f.lit && Math.hypot(p.x - f.at.x, p.z - f.at.z) < 3.4 && Math.abs(p.y - f.at.y) < 2, view: VIEWS.some((v) => Math.hypot(p.x - v.x, p.z - v.z) < 14),
+      });
+    }
+    this.moods.update(dt, this.around, free);
+  }
+
   /** Advance and render one frame. Exposed so tests can step deterministically. */
   step(dt: number, adaptive = false): void {
     this.time += dt;
@@ -785,12 +830,16 @@ export class Game {
     this.build.control(paused ? null : input);
     // the builder has the keys to itself, except for walking and jumping
     const hands = paused || this.build.active ? null : input;
+    this.wheel.update(dt, hands);
     this.interact.update(hands, this.time, this.sky.time);
+    this.emotes.update(dt);
+    this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
     this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.parlour.busy ? null : hands, this.camera);
     if (this.touch.active) {
       const t = this.touch.ctx;
       t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = paused;
+      t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
     this.rig.boom = 1;
@@ -806,9 +855,12 @@ export class Game {
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
+    this.player.touch.bow(dt);
     if (!this.parlour.busy) this.first.arms(dt);
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    const atPiano = this.play.piano.close;
+    if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);
     this.surf.update(dt, this.time, hands);
@@ -823,10 +875,11 @@ export class Game {
     this.npcs.quiet = paused;
     this.npcs.update(dt);
     this.talk.update(dt);
+    this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -902,6 +955,7 @@ export class Game {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
+      jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame

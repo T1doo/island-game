@@ -1,5 +1,6 @@
 import './touch.css';
 import type { Input } from '../core/Input';
+import type { EmoteWheel } from './EmoteWheel';
 import { isApp } from '../app/AppShell';
 
 export type TouchMode = 'tap' | 'hold' | 'toggle';
@@ -39,6 +40,8 @@ export interface TouchContext {
   ride?: string;
   /** What the big button says during a game that names its own moves. */
   main?: string;
+  /** In the middle of an action from the wheel (another one can be chosen), creeping, running fast enough to roll. */
+  emoting?: boolean; low?: boolean; dashing?: boolean;
 }
 
 interface Btn { spec: TouchButtonSpec; el: HTMLButtonElement; labelEl: HTMLElement; iconEl: HTMLElement; icon: string; slot: 'primary' | 'a' | 'b' | 'c' | 'extra'; pointer: number; heldCode: string; on: boolean; label: string; shown: boolean; pos: number }
@@ -73,7 +76,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 往前走 · A D 保持平衡 · 按 E 跳下/g, '摇杆前推往前走、左右推保持平衡 · 点「跳下」离开'],
   [/A D 左右瞄准 · 空格 投圈 · 按 E 离开/g, '摇杆左右瞄准 · 点「投圈」 · 点互动键离开'], [/空格 再来一局 · 按 E 离开/g, '点「投圈」再来一局 · 点互动键离开'],
   [/W S 用手划水 · A D 转向 · 按 E 下水/g, '摇杆前后用手划水、左右转向 · 点「下水」离开'], [/抱紧滑杆 · 空格 松手跳开/g, '抱紧滑杆 · 点「松手」跳开'],
-  [/ · 按 B 跟着跳舞/g, ' · 点「动作」跟着跳舞'],
+  [/ · 再按 B 换一种舞/g, ' · 再点「动作」里的跳舞换一种'], [/ · 按 B 跟着跳舞/g, ' · 点「动作」跟着跳舞'],
   [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
   [/W 升帆 · S 收帆 · A D 转舵 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点互动键放开船舵'],
   [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
@@ -100,6 +103,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
+  [/按 R 自己弹/g, '点「自己弹」'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
@@ -119,7 +123,7 @@ export function detectTouch(params: URLSearchParams): boolean {
   if (mobile) {
     document.documentElement.classList.add('mobile', 'touch');
     const keys = document.querySelector('.splash-keys');
-    if (keys) keys.textContent = '左手摇杆移动 · 右手滑动转视角 · 双指捏合拉远近';
+    if (keys) keys.innerHTML = '<span><b>左手</b>摇杆移动</span><span><b>右手</b>滑动转视角</span><span><b>双指</b>捏合拉远近</span>';
   }
   return mobile;
 }
@@ -138,7 +142,6 @@ export class TouchControls {
   private root: HTMLElement;
   private pad: HTMLElement;
   private stickEl: HTMLElement; private knobEl: HTMLElement;
-  private emoteEl: HTMLElement;
   private rotateEl: HTMLElement;
   private viewEl: HTMLButtonElement;
   /** The eye button: change between third and first person. */
@@ -148,7 +151,6 @@ export class TouchControls {
   private looks = new Map<number, { x: number; y: number }>();
   private pinch = 0;
   private wasPaused = false;
-  private emoteOpen = false;
   private unit = 56;
 
   constructor(private input: Input, private canvas: HTMLCanvasElement, params: URLSearchParams) {
@@ -157,12 +159,10 @@ export class TouchControls {
     root.id = 'touch';
     root.innerHTML = `
       <div class="tc-stick"><div class="tc-knob"></div></div>
-      <div class="tc-pad"></div>
-      <div class="tc-emotes" role="menu"></div>`;
+      <div class="tc-pad"></div>`;
     this.stickEl = root.querySelector('.tc-stick')!;
     this.knobEl = root.querySelector('.tc-knob')!;
     this.pad = root.querySelector('.tc-pad')!;
-    this.emoteEl = root.querySelector('.tc-emotes')!;
     document.body.insertBefore(root, document.getElementById('hud'));
 
     if (this.canFullscreen) {
@@ -206,8 +206,9 @@ export class TouchControls {
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');
-    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => st() === 'ground' && ride() !== 'build' }, 'c');
-    for (const [label, code] of [['坐下', 'KeyZ'], ['躺下', 'KeyX'], ['挥手', 'KeyV'], ['跳舞', 'KeyB'], ['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
+    this.add({ id: 'emote', icon: ICON.smile, label: '动作', code: '', show: () => (st() === 'ground' || this.ctx.emoting === true) && ride() !== 'build' }, 'c');
+    this.add({ id: 'low', icon: ICON.dive, label: () => (this.ctx.low ? '起身' : '翻滚'), code: 'KeyC', show: () => st() === 'ground' && !ride() && !!(this.ctx.low || this.ctx.dashing) }, 'extra');
+    for (const [label, code] of [['喝椰子', 'Digit1'], ['吃香蕉', 'Digit2']]) this.addAction(label, code);
 
     // the first finger on the screen switches the controls on, also on laptops with a touch screen
     if (this.mobile) this.enable();
@@ -220,13 +221,13 @@ export class TouchControls {
   /** Add a button to the outer ring of the cluster, or to the big place of the interact button (`b`, for when that one is hidden). See `TouchButtonSpec`. */
   addButton(spec: TouchButtonSpec, slot: 'extra' | 'b' = 'extra'): void { this.add(spec, slot); }
 
-  /** Add an entry to the 动作 (emote) list: choosing it presses `code` once. */
+  /** The action wheel, which the 动作 button opens. */
+  wheel: EmoteWheel | null = null;
+  private extras: [string, string][] = [];
+  setWheel(w: EmoteWheel): void { this.wheel = w; for (const [label, code] of this.extras) this.addAction(label, code); }
+  /** Add an entry beside the wheel that 动作 opens: choosing it presses `code` once. */
   addAction(label: string, code: string): void {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'tc-emote'; b.textContent = label;
-    b.setAttribute('role', 'menuitem');
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.input.tap(code); this.setEmotes(false); this.buzz(); });
-    this.emoteEl.append(b);
+    if (this.wheel) this.wheel.addExtra(label, () => { this.input.tap(code); this.buzz(); }); else this.extras.push([label, code]);
   }
 
   private add(spec: TouchButtonSpec, slot: Btn['slot']): void {
@@ -264,7 +265,7 @@ export class TouchControls {
 
   private press(b: Btn): void {
     this.buzz();
-    if (b.spec.id === 'emote') { this.setEmotes(!this.emoteOpen); return; }
+    if (b.spec.id === 'emote') { this.setEmotes(!this.wheel?.isOpen); return; }
     this.setEmotes(false);
     const code = val(b.spec.code), mode = val(b.spec.mode ?? 'tap');
     b.el.classList.add('down');
@@ -295,10 +296,8 @@ export class TouchControls {
   }
 
   private setEmotes(open: boolean): void {
-    if (open === this.emoteOpen) return;
-    this.emoteOpen = open;
-    this.emoteEl.classList.toggle('open', open);
-    this.buttons.find((b) => b.spec.id === 'emote')?.el.classList.toggle('on', open);
+    if (!this.wheel || open === this.wheel.isOpen) return;
+    if (open) this.wheel.open(true); else this.wheel.close();
   }
 
   private buzz(): void { try { navigator.vibrate?.(8); } catch { /* not allowed here: no feedback */ } }

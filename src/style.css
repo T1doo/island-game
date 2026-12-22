@@ -10,35 +10,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d3f5c; fon
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
 
-/* ---------- splash ---------- */
-#splash {
-  position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
-  background: linear-gradient(180deg, #8fd6ee 0%, #bfe9ef 38%, #f6e7c0 62%, #f2d9a4 100%);
-  transition: opacity 0.9s ease, visibility 0.9s;
-}
-#splash.hidden { opacity: 0; visibility: hidden; }
-#splash::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 46%; height: 20%;
-  background: linear-gradient(180deg, #2aa7c4, #56d0cf 70%, rgba(255, 255, 255, 0.85));
-  clip-path: polygon(0 18%, 12% 10%, 25% 16%, 40% 6%, 55% 14%, 70% 5%, 85% 13%, 100% 8%, 100% 100%, 0 100%);
-  opacity: 0.9;
-}
-.splash-inner { position: relative; text-align: center; padding: 40px 56px; border-radius: 28px; background: var(--paper); backdrop-filter: blur(8px); box-shadow: 0 24px 60px rgba(20, 70, 90, 0.25); max-width: 92vw; }
-.splash-kicker { letter-spacing: 0.32em; font-size: 13px; color: var(--sea); margin-bottom: 4px; }
-#splash h1 { margin: 0; font-size: 84px; letter-spacing: 0.18em; padding-left: 0.18em; font-weight: 800; color: var(--ink); line-height: 1.15; }
-.splash-sub { margin: 6px 0 26px; font-size: 16px; color: #3b5964; }
-.load-track { width: 320px; max-width: 70vw; height: 8px; margin: 0 auto; border-radius: 8px; background: rgba(23, 50, 61, 0.12); overflow: hidden; }
-#load-bar { width: 0; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #35c7c0, #1c8fb0); transition: width 0.25s ease; }
-#load-label { margin-top: 10px; font-size: 13px; color: #55737d; min-height: 18px; }
-#start-btn {
-  margin-top: 18px; padding: 14px 44px; font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0.2em; color: #fff;
-  background: var(--coral); border: 0; border-radius: 999px; cursor: pointer; opacity: 0.35; transition: transform 0.15s ease, opacity 0.3s, box-shadow 0.2s;
-}
-#start-btn.ready { opacity: 1; box-shadow: 0 10px 24px rgba(240, 112, 90, 0.4); }
-#start-btn.ready:hover { transform: translateY(-2px) scale(1.03); }
-#start-btn:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
-.splash-keys { margin-top: 20px; font-size: 12.5px; color: #6c868f; letter-spacing: 0.04em; }
-
 /* ---------- hud ---------- */
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--paper); font-size: 15px; font-weight: 600; box-shadow: 0 4px 14px rgba(10, 40, 60, 0.18); font-variant-numeric: tabular-nums; }
 .hud-top-left { position: absolute; left: 18px; top: 16px; display: flex; gap: 10px; }
@@ -83,4 +54,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d3f5c; fon
 /* the handbook (pause menu) is styled in ui/menu.css */
 .key.wide { padding: 0 8px; }
 @media (prefers-reduced-motion: reduce) { .prompt, .gear { transition: none; } .notice.show { animation-duration: 0.01s; animation-fill-mode: none; opacity: 1; } }
-@media (max-width: 720px) { #splash h1 { font-size: 56px; } .help { display: none; } .minimap { width: 112px; height: 112px; } .gear { right: 142px; } }
+@media (max-width: 720px) { .help { display: none; } .minimap { width: 112px; height: 112px; } .gear { right: 142px; } }
