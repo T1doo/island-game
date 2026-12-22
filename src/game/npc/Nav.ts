@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { World } from '../../world/World';
 
 const CELL = 0.5, RADIUS = 0.3, STEP = 0.42;
+/** How steep a flight of laid steps (a deck) may climb, rise over run. */
+const STAIRS = 1.12;
 
 /** Ground covered by something the player built. */
 export interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -44,9 +46,11 @@ export class Nav {
   }
 
   /** Height to stand at, or null where a person cannot (or should not) stand, coming from a place of height `y`. */
-  stand(x: number, z: number, y: number, radius = RADIUS): number | null {
-    const w = this.world, g = w.groundAt(x, z, y + 0.05);
-    if (Math.abs(g - y) > STEP) return null;
+  stand(x: number, z: number, y: number, radius = RADIUS, run = 0): number | null {
+    const w = this.world, reach = run * STAIRS;
+    let g = w.groundAt(x, z, y + 0.05);
+    if (reach > STEP) { const s = w.deckAt(x, z, y + 0.05); if (s > g && s - y < reach) g = s; }
+    if (Math.abs(g - y) > STEP && !(Math.abs(g - y) < reach && Math.abs(w.deckAt(x, z, g + 0.05) - g) < 0.02)) return null;
     if (g < 0.35 && g < w.waterAt(x, z, 0) + 0.12) return null;
     if (g - w.terrainAt(x, z) < 0.05 && w.terrainSteepAt(x, z) < 0.76) return null;
     if (w.blocked(x, z, radius, g)) return null;
@@ -111,7 +115,7 @@ export class Nav {
         if (!di && !dj) continue;
         const i = n.i + di, j = n.j + dj, id = this.id(i, j), old = seen.get(id);
         if (old?.closed) continue;
-        const y = this.stand(i * CELL, j * CELL, n.y);
+        const y = this.stand(i * CELL, j * CELL, n.y, RADIUS, di && dj ? CELL * Math.SQRT2 : CELL);
         if (y === null || (this.built(i * CELL, j * CELL, RADIUS) && !this.built(n.i * CELL, n.j * CELL, RADIUS))) continue;
         const len = di && dj ? Math.SQRT2 : 1, g = n.g + len * CELL + Math.abs(y - n.y) * 1.2;
         if (old && old.g <= g) continue;

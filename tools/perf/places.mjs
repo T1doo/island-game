@@ -21,5 +21,8 @@ export const PLACES = [
   { name: 'cave', at: [-10, -204, 38.7], yaw: -2.2, pitch: 0.12 },
   { name: 'summit', at: [50, -199], yaw: 3.6, pitch: 0.3 },
   { name: 'surf beach', at: [522, 70], yaw: 1.6, pitch: 0.15 },
+  { name: 'trail gate', at: [-39.4, -48.9, 51.4], yaw: 1.22, pitch: 0.1 },
+  { name: 'trail fork', at: [-33.2, -5.8, 41.0], yaw: -0.43, pitch: 0.1 },
+  { name: 'trail lowland', at: [-80.8, 117.4, 11.0], yaw: -0.64, pitch: 0.1 },
   { name: 'high above', cam: [-420, 160, 420, 0, 30, 0] },
 ];

@@ -220,6 +220,9 @@ export class Sites {
       // open sides (+Z / -Z of the model) towards the trail, and steps up from that side
       const e = this.towardsTrail(s.x, s.z), yaw = Math.atan2(e[0], e[1]);
       this.terrace(s.x, s.z, 4.6, top, s.low, e);
+      const foot = this.stairs[this.stairs.length - 1], way = this.beside(foot.x, foot.z, 0);      // slabs from the path to the lowest step
+      this.route.trail.spur([[way.x, way.z], [foot.x + e[0] * 0.1, foot.z + e[1] * 0.1]], true);
+      this.route.openRail(foot.x, foot.z, 3);
       this.put('hexPavilion', s.x, s.z, yaw, { y: top, solid: 'low', kinds: ['rock'], far: 480 }, 0);
       for (let k = 0; k < 6; k++) w.addCollider(s.x + Math.cos(k * Math.PI / 3 + yaw) * 2.6, s.z - Math.sin(k * Math.PI / 3 + yaw) * 2.6, 0.2);
       this.signs.push({ text: '半山亭', x: s.x + Math.sin(yaw) * 2.45, y: top + 3.28, z: s.z + Math.cos(yaw) * 2.45, yaw, w: 1.2, h: 0.44, o: { color: '#e9c46a' } });
@@ -317,19 +320,26 @@ export class Sites {
         this.lamps.push({ x: x + Math.sin(yaw) * 0.55, y: h + 1.35, z: z + Math.cos(yaw) * 0.55, r: 3.5, color: [0.85, 0.4, 0.22], halo: 0.5 });
       }
     }
-    // along the trail: stone lanterns, cairns at the bends, bamboo groves in the lower forest
-    let lastLamp = 300, lastGrove = -200, lastCairn = 0, side = 1;
-    for (let i = 330; i < S.length - 40; i++) {
+    // along the trail: stone lanterns on the kerb's level, two or three cairns up on the bare mountain, bamboo groves in the lower forest
+    const T = this.route.trail.side;
+    this.lamps.push(...T.lamps);
+    this.rests.push(...T.seats.map((t) => ({ ...t, pose: 'chair' as const, text: '坐在石凳上歇歇脚', r: 0.9 })));
+    let lastLamp = 300, lastGrove = -200, lastCairn = 420, side = 1;
+    for (let i = this.route.plan.gate + 12; i < S.length - 40; i++) {
       const s = S[i];
-      if (s.kind !== 0) continue;
-      const x = s.x - s.dz * 1.9 * side, z = s.z + s.dx * 1.9 * side;
-      const ok = Math.abs(w.terrainAt(x, z) - s.y) < 0.7 && w.steepAt(x, z) > 0.85;
-      if (ok && s.dist - lastLamp > 58 && S[i - 3].kind === 0 && S[i + 3].kind === 0) {
-        this.put('stoneLantern', x, z, Math.atan2(s.x - x, s.z - z), { solid: 'tall', far: 220 }, 0.8);
-        lastLamp = s.dist; side = -side;
-      } else if (ok && s.dist - lastCairn > 95 && s.dist - lastLamp > 20) {
-        this.put(this.rnd() < 0.5 ? 'cairnA' : 'cairnB', x, z, this.rnd() * 6, { solid: 'low', far: 160 }, 0.7);
-        lastCairn = s.dist;
+      if (!s.half) continue;
+      if (s.dist - lastLamp > 58) {
+        const at = T.stand(i, side, 0.3, 0.3) ?? T.stand(i, -side, 0.3, 0.3);
+        if (at) {
+          this.put('stoneLantern', at.x, at.z, at.yaw, { y: at.y, solid: 'tall', far: 220 }, 0.8);
+          this.lamps.push({ x: at.x, y: at.y + 1.0, z: at.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6, floor: s.y });
+          T.take(at.x, at.z, 0.4);
+          lastLamp = s.dist; side = -side;
+        }
+      }
+      if (s.dist - lastCairn > 190 && s.dist - lastLamp > 14) {
+        const at = T.stand(i, side, 0.75, 0.5, false) ?? T.stand(i, -side, 0.75, 0.5, false);
+        if (at) { this.put(lastCairn > 421 && s.dist < 800 ? 'cairnB' : 'cairnA', at.x, at.z, s.dist, { y: at.y - 0.05, solid: 'low', far: 160 }, 0.7); T.take(at.x, at.z, 0.6); lastCairn = s.dist; }
       }
       if (s.y < 120 && s.dist - lastGrove > 120) {
         const gx = s.x - s.dz * 7 * side, gz = s.z + s.dx * 7 * side;

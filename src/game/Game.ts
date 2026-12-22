@@ -42,11 +42,13 @@ import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
+import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
+import { applyTrail } from '../world/trailGround';
 import { applyBay, Bay } from '../world/Bay';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
@@ -110,6 +112,8 @@ export class Game {
   readonly grass: Grass;
   private detail = 1;
   readonly water: Waterworks;
+  /** what comes back in the cave, and what answers */
+  private echo!: Echo;
   readonly props: Props;
   readonly player: Player;
   /** The view through the character's own eyes, in place of the rig's while it is on. */
@@ -224,6 +228,7 @@ export class Game {
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyTents(assets);          // level ground under the tents
+    applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -359,6 +364,7 @@ export class Game {
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
+    this.interact.overlays.push((offer) => { if (!this.player.frozen) this.echo?.offer(offer); });
 
     // treasure chests and what is in them
     this.inventory = new Inventory(!params.has('fresh'));
@@ -512,6 +518,7 @@ export class Game {
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
+      this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
       this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
@@ -646,7 +653,7 @@ export class Game {
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.interact.bag, persist: !params.has('fresh'),
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
-      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => this.parlour?.close,
+      shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
       carrier: () => {
         const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
         if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
@@ -952,12 +959,12 @@ export class Game {
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.renderer.domElement.height);
     this.player.touch.bow(dt);
-    // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
-    if (!seen && !this.parlour.busy) this.first.arms(dt);
+    if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
+    this.echo.update(dt);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
@@ -995,7 +1002,6 @@ export class Game {
     else if (!paused && !this.play.gomoku.busy && !posing && !this.parlour.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
     if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy || posing || this.parlour.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
-    if (this.first.on && !this.first.switching && !this.parlour.filming) this.player.character.headless = !seen;
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
     const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
@@ -1013,12 +1019,13 @@ export class Game {
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     this.build.update(dt, this.time);
-    const cam = this.camera.position;
+    const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
+    const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
-    lookFrom((this.first.on && !seen) || this.parlour.filming, cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
+    lookFrom(eyes || own || (this.first.on && this.places.scoping), cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
       G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
