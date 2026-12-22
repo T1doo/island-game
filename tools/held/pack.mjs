@@ -1,5 +1,6 @@
 // Second half of the held-item pack: puts the baked sheets on the exported meshes, shrinks both and writes
 //   public/models/held.glb            everything held, eaten, caught or worn
+//   public/models/pals.glb            what the player's dog and cat wear, and the eye patch (build.py pals)
 //   public/icons/items/<id>.webp      pictures for the hotbar, the bag and the found card
 // Run after tools/held/build.py:  node tools/held/pack.mjs   (HELD_OUT: where build.py wrote, default /tmp/held)
 // Needs `npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp`, or ASSET_TOOLS=<folder with them>.
@@ -19,8 +20,9 @@ const OUT = process.env.HELD_OUT ?? '/tmp/held', ROOT = path.resolve(import.meta
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 
-const raw = path.join(OUT, 'raw_food_gear.glb');
-if (fs.existsSync(raw)) {
+for (const [from, to] of [['raw_food_gear', 'held'], ['raw_pals', 'pals']]) {
+  const raw = path.join(OUT, `${from}.glb`);
+  if (!fs.existsSync(raw)) continue;
   const doc = await io.read(raw), root = doc.getRoot();
   doc.createExtension(EXTTextureWebP).setRequired(true);
   const picture = async (file, name, size, opts) => {
@@ -29,7 +31,7 @@ if (fs.existsSync(raw)) {
   };
   for (const m of root.listMaterials()) {
     const n = m.getName().replace(/\.\d+$/, ''); m.setName(n).setBaseColorFactor([1, 1, 1, 1]).setMetallicFactor(1).setRoughnessFactor(1);
-    if (n === 'food' || n === 'gear') {
+    if (n === 'food' || n === 'gear' || n === 'pals') {
       const orm = await picture(`${n}_orm.png`, `${n}_orm`, 1024, { quality: 82 });
       m.setBaseColorTexture(await picture(`${n}_colour.png`, `${n}_colour`, 0, { quality: 88 })).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setNormalTexture(await picture(`${n}_normal.png`, `${n}_normal`, 1024, { quality: 88 }));
     } else if (n === 'cloth') m.setBaseColorTexture(await picture('cloth_colour.png', 'cloth_colour', 0, { quality: 86 })).setMetallicFactor(0).setRoughnessFactor(0.75);
@@ -45,9 +47,9 @@ if (fs.existsSync(raw)) {
   }
   await doc.transform(dedup({ propertyTypes: ['Accessor', 'Mesh', 'Texture'] }), weld(), prune({ keepLeaves: true, keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ pattern: /^(NORMAL|TEXCOORD_0)$/, quantizeNormal: 10, quantizeTexcoord: 14 }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  const file = path.join(ROOT, 'public/models/held.glb'); await io.write(file, doc);
+  const file = path.join(ROOT, `public/models/${to}.glb`); await io.write(file, doc);
   let tris = 0; for (const me of root.listMeshes()) for (const p of me.listPrimitives()) tris += p.getIndices().getCount() / 3;
-  console.log('held.glb', (fs.statSync(file).size / 1e6).toFixed(2), 'MB,', tris, 'triangles;', root.listTextures().map((t) => `${t.getName()} ${(t.getImage().length / 1e3).toFixed(0)}k`).join(', '), root.listExtensionsUsed().map((e) => e.extensionName).join(' '));
+  console.log(`${to}.glb`, (fs.statSync(file).size / 1e6).toFixed(2), 'MB,', tris, 'triangles;', root.listTextures().map((t) => `${t.getName()} ${(t.getImage().length / 1e3).toFixed(0)}k`).join(', '), root.listExtensionsUsed().map((e) => e.extensionName).join(' '));
 }
 
 const icons = path.join(OUT, 'icons'), to = path.join(ROOT, 'public/icons/items');

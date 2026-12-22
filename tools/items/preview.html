@@ -3,7 +3,7 @@
        /tools/items/preview.html?cells=kai|idle|hatPirate,parrot|gun;xia|fly|crown,lei|jet&cols=2
      Each cell is preset|animation|decorations|extras (gun, jet, glider) |yaw. Other parameters: cols, dist, cy, fov, elev, t.
      item=<name> shows a model on its own instead: hook, piton, coins, glider, jetpack or any decoration.
-     held=rod,banana,fish_koi shows any models of held.glb side by side, each filling its cell; bend, peel, bites, brake (0..1) move the parts. -->
+     held=rod,banana,fish_koi shows any models of held.glb and pals.glb side by side, each filling its cell; bend, peel, bites, brake (0..1) move the parts. -->
 <html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
 <script type="module">
 import * as THREE from 'three';
@@ -15,7 +15,7 @@ import * as held from '/src/game/held/index.ts';
 import { G } from '/src/render/globals.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-await held.loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), '/models/held.glb');
+await held.loadHeld(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), ['/models/held.glb', '/models/pals.glb']);
 const q = new URLSearchParams(location.search);
 const cells = (q.get('cells') || 'kai|idle|hatPirate|gun').split(';').map((s) => s.split('|'));
 const cols = +(q.get('cols') || cells.length), rows = Math.ceil(cells.length / cols);

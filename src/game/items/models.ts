@@ -108,13 +108,11 @@ export const makeGlider = (): held.Glider => held.make('glider');
 
 export interface Jetpack { group: THREE.Group; flames: THREE.Mesh[]; light: THREE.PointLight }
 
-/** Twin-tank jetpack worn on the back. Laid out round the upper spine bone, +Z is the wearer's front. */
-export function makeJetpack(): Jetpack {
-  const g = held.make('jetpack');
-  const flames: THREE.Mesh[] = [];
-  const flameMat = new THREE.ShaderMaterial({
+/** A jet of fire along -Y of a cone: `uPower` 0 … 1 is how hard it burns. */
+export function flameMaterial(glow = 1.15): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uPower: { value: 0 }, uTime: { value: 0 } },
+    uniforms: { uPower: { value: 0 }, uTime: { value: 0 }, uGlow: { value: glow } },
     vertexShader: /* glsl */ `
       uniform float uPower; uniform float uTime; varying float vV;
       void main() {
@@ -126,15 +124,22 @@ export function makeJetpack(): Jetpack {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uPower; varying float vV;
+      uniform float uPower; uniform float uGlow; varying float vV;
       void main() {
         float k = 1.0 - vV;
         vec3 c = mix(vec3(1.0, 0.95, 0.75), vec3(1.0, 0.45, 0.08), smoothstep(0.0, 0.55, k));
         c = mix(c, vec3(0.25, 0.45, 1.0), smoothstep(0.0, 0.12, 0.12 - k) * 0.6);
         float a = (1.0 - k) * (1.0 - k) * (0.35 + 0.65 * uPower);
-        gl_FragColor = vec4(c * a * 1.15, a);
+        gl_FragColor = vec4(c * a * uGlow, a);
       }`,
   });
+}
+
+/** Twin-tank jetpack worn on the back. Laid out round the upper spine bone, +Z is the wearer's front. */
+export function makeJetpack(): Jetpack {
+  const g = held.make('jetpack');
+  const flames: THREE.Mesh[] = [];
+  const flameMat = flameMaterial();
   for (const side of ['flameL', 'flameR']) {
     const geo = new THREE.ConeGeometry(0.05, 0.42, 16, 5, true);
     geo.translate(0, -0.2, 0);
