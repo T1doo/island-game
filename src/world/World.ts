@@ -60,6 +60,8 @@ const DECK_LAP = 0.4;
  */
 export interface Under {
   active: boolean;
+  /** Is a body with its feet here underground? */
+  covers(x: number, y: number, z: number): boolean;
   floorAt(x: number, z: number): number;
   groundAt(x: number, z: number, feetY: number): number;
   blocked(x: number, z: number, radius: number, feetY: number): boolean;
