@@ -28,7 +28,7 @@ const LAMP = new THREE.Color();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 /** Clips that belong to a conversation and are played at most once in a row. */
-export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
+export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no', 跳: 'cheer' };
 
 /**
  * One islander: follows the day in people.ts from place to place, does there what they do, and stops for a chat.
