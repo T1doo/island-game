@@ -33,7 +33,7 @@ export class Targets {
       let mats = faces.get(points);
       if (!mats) { const m = new THREE.MeshStandardMaterial({ map: face(points), roughness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.28 }); m.emissiveMap = m.map; mats = [rim, m, rim]; faces.set(points, mats); }
       const g = new THREE.Group(), top = GH - y;                                   // hangs from the crossbar: the group turns about it
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.035, 40).rotateY(Math.PI / 2).rotateZ(-Math.PI / 2), mats);        // face towards the pitch (+x), figures upright
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.035, 40).rotateY(Math.PI).rotateZ(-Math.PI / 2), mats);        // face towards the pitch (+x), figures upright
       disc.position.y = -top;
       g.add(disc);
       for (const s of [-1, 1]) { const len = Math.max(0.02, top - r * 0.75), cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, len, 6), cordMat); cord.position.set(0, -len / 2, s * r * 0.62); g.add(cord); }
