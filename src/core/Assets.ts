@@ -40,8 +40,9 @@ export interface PropPart { kind: string; key: string; lods: THREE.BufferGeometr
 const SCAN_PACKS = ['rocks', 'flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
-// trees.glb: the jungle's trees and bushes); newyear.glb is only fetched on New Year's nights
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', ...(NEW_YEAR.on ? ['newyear'] : [])];
+// trees.glb: the jungle's trees and bushes)
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor'];
+if (NEW_YEAR.on) MODEL_PACKS.push('newyear');       // the raft, the lanterns and the sparklers, only fetched on those nights
 
 export interface GameAssets {
   meta: WorldMeta;
