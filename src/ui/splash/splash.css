@@ -49,6 +49,7 @@
 .splash-act { position: absolute; left: 0; right: 0; top: calc(var(--h) * 0.665); height: clamp(48px, calc(var(--h) * 0.075), 76px); display: grid; place-items: center; }
 .splash-act > * { grid-area: 1 / 1; }
 .splash-load { width: min(360px, 60vw); transition: opacity 0.5s; }
+.splash-load, .splash-lines { pointer-events: none; }      /* faded out, the loading line still lies over the start button */
 #load-label { font-size: clamp(14px, calc(var(--h) * 0.0205), 20px); letter-spacing: 0.06em; text-shadow: 0 1px 8px rgba(56, 12, 40, 0.8); font-variant-numeric: tabular-nums; }
 .load-track { margin-top: 12px; height: 4px; border-radius: 4px; background: rgba(255, 243, 220, 0.28); overflow: hidden; }
 #load-bar { height: 100%; border-radius: 4px; background: var(--light); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.5s ease; }
