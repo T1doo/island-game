@@ -357,13 +357,13 @@ export class Soundscape {
 
   private readonly listener = { px: 0, py: 0, pz: 0, cx: 0, cz: 0, rx: 1, rz: 0 };
   /** Play a one-shot at a place in the world: quieter, duller and panned by where it is. */
-  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60, rate = 1, variant?: number): void {
+  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60, rate = 1, variant?: number, tuned = false): void {
     const l = this.listener;
     const d = Math.hypot(x - l.px, y - l.py, z - l.pz);
     if (d >= max) return;
     const gain = volume * (ref / (ref + Math.max(0, d - ref))) * (1 - sstep(max * 0.65, max, d));
     const ex = x - l.cx, ez = z - l.cz, el = Math.hypot(ex, ez) || 1;
-    this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rate * rand(0.96, 1.04), variant });
+    this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: tuned ? rate : rate * rand(0.96, 1.04), variant });
   }
 
   // ------------------------------------------------------------------ the player's own sounds

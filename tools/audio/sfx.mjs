@@ -9,6 +9,8 @@ const URL0 = process.env.GAME_URL || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ executablePath: exe, headless: 'new', protocolTimeout: 600000, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  ' + info : ''}`); if (!ok) process.exitCode = 1; };
+// PART=takes|play|phone runs one part; they do not depend on each other and can run side by side
+const part = (name) => !process.env.PART || process.env.PART === name;
 const errors = [];
 async function open(viewport, query) {
   const page = await browser.newPage();
@@ -17,7 +19,7 @@ async function open(viewport, query) {
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
   page.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText ?? '')) errors.push('REQFAIL ' + r.url()); });
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`${URL0}?auto=1&manual=1&dpr=0.3&${query}`, { waitUntil: 'load', timeout: 120000 });
+  await page.goto(`${URL0}?auto=1&manual=1&dpr=0.3&fresh&nowarm&${query}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
   await page.evaluate(() => {
     const g = window.__game; g.renderEnabled = false; g.sky.timeScale = 0;
@@ -63,10 +65,10 @@ async function drive(page, id, keys, idle, busy) {
 }
 const show = (v) => v && `rate ${v.rates.map((r) => r.toFixed(2)).join('/')} level ${v.gains.map((r) => r.toFixed(2)).join('/')}`;
 
-const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
+const NEW = ['temple_bell', 'ship_bell', 'windbell', 'chime_tube', 'gong', 'foghorn', 'arrow_hit', 'horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
 
 // ---- desktop
-{
+if (part('takes') || part('play')) {
   const page = await open({ width: 640, height: 360, deviceScaleFactor: 1 }, '');
   await step(page, 30); await sleep(500);
   // how many takes each effect has, from the generated table (read from disk: a built game does not serve the source)
@@ -74,7 +76,7 @@ const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide'
   const table = Object.fromEntries([...source.slice(source.indexOf('SHOTS')).split('}')[0].matchAll(/^\s+(\w+): (\d+),/gm)].map((m) => [m[1], +m[2]]));
   // every take of every new effect: the file is there, decodes, and comes out of the speakers
   const quiet = [];
-  for (const name of NEW) {
+  for (const name of part('takes') ? NEW : []) {
     const takes = table[name];
     check(`${name} is in the table`, takes > 0, `${takes} takes`);
     let low = 0;
@@ -90,16 +92,34 @@ const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide'
     await sleep(250);
   }
 
+  if (part('play')) {
   // the playthings' sounds that are recordings now
   const at = 'const p = g.player.pos, s = g.play.synth; s.listen(p.x, p.y + 1.6, p.z, 0);';
   for (const [call, want] of [
     ['s.creak(p.x + 1, p.y, p.z, 0.4, 1)', 'creak'], ['s.clack(p.x + 1, p.y, p.z, 1.5, 1)', 'clack'], ['s.swash(p.x + 1, p.y, p.z, 1)', 'paddle'],
     ['s.gull(p.x + 5, p.y + 8, p.z, 1)', 'gull'], ['s.drum(p.x + 1, p.y, p.z, 0, 1); s.drum(p.x + 1, p.y, p.z, 1, 1); s.drum(p.x + 1, p.y, p.z, 2, 1)', 'drum,drum,drum'],
+    ['s.temple(p.x + 2, p.y + 2, p.z)', 'temple_bell'], ['s.bell(p.x + 2, p.y + 2, p.z, 1.15, 1)', 'ship_bell'], ['s.ding(p.x + 1, p.y, p.z, 1.26, 1)', 'windbell'], ['s.tube(p.x + 1, p.y, p.z, 1.5, 1)', 'chime_tube'],
+    ['s.gong(p.x + 2, p.y, p.z)', 'gong'], ['s.thunk(p.x + 2, p.y, p.z)', 'arrow_hit'],
     ['s.roar(p.x, p.y + 3, p.z, 1.15)', 'burner'], ['s.boom(p.x, p.y + 60, p.z, 1, true)', 'firework,crackle'], ['s.cannon(p.x + 20, p.y, p.z)', 'cannon'],
   ]) {
     const got = await played(page, `${at} ${call};`, 900);
     check(`synth: ${call.split('(')[0].slice(2)}`, got.join(',') === want, got.join(','));
   }
+  // the great bell: its log is really swung, and the stroke is followed by a ring that still carries seconds later,
+  // also above 350 Hz, which is about all a phone's speaker can play
+  const rang = await page.evaluate(async () => {
+    const g = window.__game, ins = g.play.instruments, b = ins.bells[0], e = g.audio.engine, an = e.analyser, f = new Float32Array(an.frequencyBinCount), hz = e.ctx.sampleRate / an.fftSize, high = [];
+    g.player.teleport(b.x + 2.5, b.z + 1); for (let i = 0; i < 20; i++) g.step(1 / 30);
+    window.__plays.length = 0;
+    ins.ringBy({ x: b.x, y: b.y, z: b.z }, g.player.character, () => true);
+    for (let i = 0; i < 200 && !window.__plays.includes('temple_bell'); i++) { g.step(1 / 30); await new Promise((r) => setTimeout(r, 5)); }
+    const t0 = performance.now(), smooth = an.smoothingTimeConstant; an.smoothingTimeConstant = 0;
+    while (performance.now() - t0 < 4000) { await new Promise((r) => setTimeout(r, 100)); an.getFloatFrequencyData(f); let s = 0; for (let i = Math.ceil(350 / hz); i < f.length; i++) s += 10 ** (f[i] / 10); high.push(10 * Math.log10(s + 1e-12)); }
+    an.smoothingTimeConstant = smooth;
+    const avg = (a, b2) => high.slice(a, b2).reduce((x, y) => x + y, 0) / (b2 - a);
+    return { played: window.__plays.includes('temple_bell'), stroke: Math.max(...high.slice(0, 5)), late: avg(18, 26) };
+  });
+  check('the great bell rings when its log strikes', rang.played && rang.stroke > -38 && rang.late > rang.stroke - 26, `above 350 Hz: stroke ${rang.stroke.toFixed(0)} dB, two seconds later ${rang.late.toFixed(0)} dB`);
   // tools and chests
   for (const [name, want] of [['open', 'chest_open'], ['loot', 'treasure,bag'], ['piton', 'ting,ting'], ['fire', 'shot,whoosh'], ['hit', 'ting,knock'], ['glider', 'canvas,whoosh'], ['jet', 'match,whoosh']]) {
     const got = await played(page, `g.gear.onSound('${name}');`, 300);
@@ -141,16 +161,17 @@ const NEW = ['horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide'
   }
   const horn = await played(page, "g.vehicles.sounds.horn('car');", 50);
   check('car horn', horn.join(',') === 'horn', horn.join(','));
+  }
   await page.close();
 }
 
 // ---- phone (touch, landscape): same sounds
-{
+if (part('phone')) {
   const page = await open({ width: 740, height: 360, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, 'touch');
   await step(page, 30); await sleep(500);
   check('phone mode', await page.evaluate(() => document.documentElement.classList.contains('touch')));
   let low = [];
-  for (const name of ['chest_open', 'hammer', 'canvas', 'firework', 'drum', 'paddle', 'door_open', 'switch']) {
+  for (const name of ['temple_bell', 'ship_bell', 'windbell', 'gong', 'chest_open', 'hammer', 'canvas', 'firework', 'drum', 'paddle', 'door_open', 'switch']) {
     await page.evaluate((name) => window.__game.audio.play(name, { volume: 1, variant: 0 }), name);
     await sleep(350);
     await page.evaluate((name) => window.__game.audio.play(name, { volume: 1, variant: 0 }), name);
