@@ -475,6 +475,7 @@ export class Game {
     this.scene.add(this.vehicles.group);
     this.vehicles.attach(this.interact);
     this.vehicles.addTouch(this.touch);
+    this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => this.vehicles.sites();
 
