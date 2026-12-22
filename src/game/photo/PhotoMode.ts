@@ -7,6 +7,7 @@ import type { Post } from '../../render/Post';
 import type { World } from '../../world/World';
 import type { Album, Photo, PhotoInfo } from './Album';
 import { CameraUi } from './CameraUi';
+import type { Shot } from './Guests';
 
 /** Somebody or something that can be in a picture. */
 export interface Subject { id: string; kind: 'me' | 'person' | 'pet' | 'animal'; name: string; head: THREE.Vector3; r: number; /** can strike a pose */ pose?: () => void }
@@ -33,6 +34,8 @@ export interface PhotoHost {
   /** put the picture back to the size of the window */
   resize(): void;
   opened(): void; closed(): void;
+  /** around the drawing of a photo, but not of the window */
+  guests?: { enter(shot: Shot): void; leave(): void };
   /** open the photo that was just taken */
   view(p: Photo): void;
 }
@@ -444,6 +447,13 @@ export class PhotoMode {
   private samplesDue = false;
   private samples = document.createElement('canvas');
 
+  /** Just before the picture is drawn. */
+  before(): void {
+    if (!this.taking) return;
+    const cam = this.host.camera.position;
+    this.host.guests?.enter({ camera: this.host.camera, faces: this.people().filter((s) => s.head.distanceTo(cam) < (s.kind === 'me' || s.kind === 'person' ? 9 : 3.5)).map((s) => s.head), clear: (to, max) => this.reach(cam, new THREE.Vector3().subVectors(to, cam).normalize(), max) });
+  }
+
   /** After the frame has been drawn, while it is still in the canvas. */
   shutter(): void {
     if (!this.isOpen) return;
@@ -467,6 +477,7 @@ export class PhotoMode {
   private async take(): Promise<void> {
     const { renderer, post, camera, mobile, album } = this.host, { full, small } = this.copy(renderer.domElement), w = full.width, h = full.height;
     this.taking = false; this.height = 0;
+    this.host.guests?.leave();
     this.host.resize(); this.offset(false); camera.updateMatrixWorld();
     post.lens.part = 1; post.lens.samples = mobile ? 44 : 84;
     post.render(0);                      // the window shows a whole picture again before the browser gets to look

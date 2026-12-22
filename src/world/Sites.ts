@@ -11,6 +11,8 @@ import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './T
 import { TENTS } from './tents';
 import type { World } from './World';
 
+/** The bathing platform in the bay: its middle, half its width, the height of its deck. */
+export const SWIM_RAFT = { x: -20, z: 262, half: 2, deck: 0.9 };
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
 /** A carved stone standing at (x, y, z). */
 export interface StoneSpot { asset: string; x: number; y: number; z: number; yaw: number; scale: number }
@@ -162,13 +164,13 @@ export class Sites {
     this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
     {
-      const x = -20, z = 262;
+      const { x, z } = SWIM_RAFT;
       this.put('swimPlatform', x, z, 0, { y: 0.05, far: 420 }, 0);
       w.platforms.push({ minX: x - 2, maxX: x + 2, minZ: z - 2, maxZ: z + 2, y: 0.9 });
       w.platforms.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z + 2, maxZ: z + 4.2, y: 0.9 });        // diving board
-      w.platforms.push({ minX: x - 3.0, maxX: x - 2, minZ: z - 0.7, maxZ: z + 0.7, y: 0.3 });            // ladder rungs as steps
-      w.platforms.push({ minX: x - 3.6, maxX: x - 3.0, minZ: z - 0.7, maxZ: z + 0.7, y: -0.35 });
-      this.put('swimRing', x + 1.2, z - 1.1, 0.4, { y: 0.92, tint: 0xd9534a }, 0);
+      const V = (a: number, b: number, c: number) => new THREE.Vector3(a, b, c);
+      this.route.setRungs(this.route.addLadder(V(x - 2.3, -1.35, z), V(x - 2.16, 0.9, z), V(x - 1.35, 0.95, z), Math.PI), 0.41, 0.34, 0, 0.72);
+      this.put('swimRing', x + 0.3, z - 1.3, 0.4, { y: 0.92, tint: 0xd9534a }, 0);
     }
   }
 
@@ -178,11 +180,8 @@ export class Sites {
     // fishing hamlet at the landward end of the old pier
     const px = lm.pier.x, pz = lm.pier.z;
     this.put('stallFish', px - 9, pz - 17, 0.5, { solid: 'tall', tint: 0x2f8fa3, far: 300 }, 3.2);
-    this.put('netRack', px + 8, pz - 16, -0.4, { solid: 'post' }, 2.4);
-    this.put('netRack', px + 13, pz - 13.5, 0.3, { solid: 'post' }, 2.4);
-    this.put('fishRack', px - 15, pz - 13, 0.9, { solid: 'post' }, 2);
-    this.put('fishRack', px + 5, pz - 21, 0.1, { solid: 'post' }, 2);
-    for (let k = 0; k < 6; k++) this.put('crabPot', px + 4 + this.rnd() * 5, pz - 12 - this.rnd() * 4, this.rnd() * 6, { solid: 'low' }, 0.5);
+    // (nets, crab pots and the fish set out to dry: the yard in Harbor.ts)
+    for (let k = 0; k < 18; k++) this.rnd();          // what comes after keeps its place
     this.put('buoys', px - 11.5, pz - 10, 1.3, { solid: 'low' }, 1.2);
     this.put('woodpile', px - 13, pz - 20, 0.2, { solid: 'low' }, 1.5);
     this.put('logBench', px + 1.5, pz - 24, 3.14, { solid: 'low' }, 1.5);
@@ -201,7 +200,7 @@ export class Sites {
       const p = this.beside(-78, 100, 3.2);
       this.put('noticeBoard', p.x, p.z, p.yaw, { solid: 'post', far: 160 }, 1.4);
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
-      this.signs.push({ text: '林间空地', x: p.x + fx * 0.06, y: w.terrainAt(p.x, p.z) + 1.4, z: p.z + fz * 0.06, yaw: p.yaw, w: 1.4, h: 0.95, o: { color: '#3a2a1c', sub: '北 望海峰 · 西 风之崖 · 东 长浪滩' } });
+      this.signs.push({ text: '林间空地', x: p.x + fx * 0.06, y: w.terrainAt(p.x, p.z) + 1.4, z: p.z + fz * 0.06, yaw: p.yaw, w: 1.4, h: 0.95, o: { color: '#f4ead2', sub: '北 望海峰 · 西 风之崖 · 东 长浪滩' } });
     }
   }
 
