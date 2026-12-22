@@ -15,21 +15,25 @@ import { G } from './globals';
 // (written as comparisons: a value that is not a number fails every comparison, and some phone drivers have no working isnan)
 const SANE = /* glsl */ `vec3 sane(vec3 c) { return vec3(c.r > 0.0 ? min(c.r, 24.0) : 0.0, c.g > 0.0 ? min(c.g, 24.0) : 0.0, c.b > 0.0 ? min(c.b, 24.0) : 0.0); }`;
 
+const AX_X = new THREE.Vector3(1, 0, 0), AX_Z = new THREE.Vector3(0, 0, 1), SUN_U = new THREE.Vector3(), SUN_V = new THREE.Vector3(), VIEW = new THREE.Matrix4();
+
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uTime: G.uTime, uUnderwater: G.uUnderwater,
+    tDiffuse: { value: null }, uTime: G.uTime, uUnderwater: G.uUnderwater, uCamDepth: G.uCamDepth, uLook: { value: new THREE.Vector3(0, 0, 1) },
+    uSunU: { value: new THREE.Vector3(1, 0, 0) }, uSunV: { value: new THREE.Vector3(0, 0, 1) }, uSunView: { value: new THREE.Vector3(0, 1, 0) }, uProj: { value: new THREE.Vector2(1, 1) }, uDay: G.uDay,
     uSaturation: { value: 1.12 }, uContrast: { value: 1.04 }, uVignette: { value: 0.32 }, uWarmth: { value: 0.015 },
   },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uUnderwater;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uUnderwater; uniform float uCamDepth; uniform vec3 uLook;
+    uniform vec3 uSunU; uniform vec3 uSunV; uniform vec3 uSunView; uniform vec2 uProj; uniform float uDay;
     uniform float uSaturation; uniform float uContrast; uniform float uVignette; uniform float uWarmth;
     varying vec2 vUv;
     ${SANE}
     void main() {
       vec2 uv = vUv;
       if (uUnderwater > 0.5) {
-        uv += vec2(sin(uv.y * 26.0 + uTime * 2.2), cos(uv.x * 22.0 + uTime * 1.9)) * 0.0028;
+        uv += vec2(sin(uv.y * 26.0 + uTime * 2.2), cos(uv.x * 22.0 + uTime * 1.9)) * 0.0016;
       }
       vec3 c = sane(texture2D(tDiffuse, uv).rgb);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -37,7 +41,21 @@ const GradeShader = {
       c = (c - 0.18) * uContrast + 0.18;
       c *= vec3(1.0 + uWarmth, 1.0, 1.0 - uWarmth);
       if (uUnderwater > 0.5) {
-        c = mix(c, c * vec3(0.35, 0.8, 0.95) + vec3(0.0, 0.03, 0.05), 0.75);
+        // Under the sea: the deeper the camera, the less light is left, red going first (the same numbers as
+        // seaLight in render/globals.ts). Looking down it is darker, looking up towards the surface brighter.
+        vec3 left = exp(-uCamDepth * vec3(0.052, 0.016, 0.0085));
+        float upward = clamp(uLook.x + (vUv.y - 0.5) * uLook.y, -1.0, 1.0);
+        c *= left * vec3(0.74, 0.93, 1.0) * (1.0 + 0.3 * upward);
+        c += vec3(0.0, 0.012, 0.02) * left;
+        // Shafts of sunlight. Each is a sheet of light that holds the sun's direction, so on the screen they fan out
+        // from where the sun is; the angle around that direction says which sheet a pixel looks along.
+        vec3 ray = normalize(vec3((vUv - 0.5) * uProj, -1.0));
+        float su = dot(ray, uSunU), sv = dot(ray, uSunV), ang = atan(sv, su);
+        float sh = (0.5 + 0.5 * sin(ang * 23.0 + uTime * 0.31 + 2.0 * sin(ang * 7.0 - uTime * 0.17)))
+          * (0.55 + 0.45 * sin(ang * 61.0 + uTime * 0.53 + 1.7 * sin(ang * 13.0 + uTime * 0.21)));
+        float lit = smoothstep(0.05, 0.5, length(vec2(su, sv))) * uDay * exp(-uCamDepth * 0.05)
+          * clamp(0.3 + 0.8 * upward + 0.45 * dot(ray, uSunView), 0.0, 1.3);
+        c += vec3(0.5, 0.93, 1.0) * sh * sh * lit * 0.14;
       }
       vec2 q = vUv - 0.5;
       c *= 1.0 - uVignette * smoothstep(0.25, 0.95, dot(q, q) * 2.2);
@@ -50,7 +68,7 @@ export class Post {
   readonly bloom: UnrealBloomPass;
 
   /** `samples` is the multisampling of the scene pass: 4 on computers, fewer on phones. */
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples = 4) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.Camera, samples = 4) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
     this.composer = new EffectComposer(renderer, target);
@@ -67,7 +85,8 @@ export class Post {
       m.needsUpdate = true;
     }
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new ShaderPass(GradeShader));
+    // as a material, so that the shared uniforms stay shared (a plain shader object would be copied, and the copies never change)
+    this.composer.addPass(new ShaderPass(new THREE.ShaderMaterial({ name: 'grade', uniforms: GradeShader.uniforms, vertexShader: GradeShader.vertexShader, fragmentShader: GradeShader.fragmentShader })));
     this.composer.addPass(new OutputPass());
   }
 
@@ -76,5 +95,19 @@ export class Post {
     this.composer.setSize(w, h);
   }
 
-  render(dt: number): void { this.composer.render(dt); }
+  render(dt: number): void {
+    // which way the camera looks, for the light falling off downwards under water
+    const cam = this.camera as THREE.PerspectiveCamera, e = cam.matrixWorld.elements;
+    GradeShader.uniforms.uLook.value.set(-e[9], 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov ?? 55) / 2) * e[5], 0);
+    if (G.uUnderwater.value > 0.5) {
+      // the sun's direction as the camera sees it, with two fixed directions across it (for the light shafts)
+      const sun = G.uSunDir.value, u = GradeShader.uniforms, ax = Math.abs(sun.x) < Math.abs(sun.z) ? AX_X : AX_Z;
+      cam.updateMatrixWorld(); VIEW.copy(cam.matrixWorld).invert();
+      SUN_U.crossVectors(sun, ax).normalize(); SUN_V.crossVectors(sun, SUN_U);
+      u.uSunU.value.copy(SUN_U).transformDirection(VIEW); u.uSunV.value.copy(SUN_V).transformDirection(VIEW); u.uSunView.value.copy(sun).transformDirection(VIEW);
+      const t = Math.tan(THREE.MathUtils.degToRad(cam.fov ?? 55) / 2);
+      u.uProj.value.set(2 * t * cam.aspect, 2 * t);
+    }
+    this.composer.render(dt);
+  }
 }

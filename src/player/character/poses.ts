@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfClips } from './surfPoses';
 
 /**
  * Hand-authored poses for actions the animation library lacks (tree climbing, sunbathing, waving...).
@@ -403,6 +404,16 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const zipB: BodyPose = { ...zipA, legL: { upper: [0.1, -0.93, 0.2], lower: [0.03, -0.8, -0.6], end: [0, -0.85, 0.45] }, legR: { upper: [-0.08, -0.96, -0.16], lower: [-0.03, -0.76, -0.65], end: [0, -0.85, 0.45] } };
   loop('zip', 0.9, zipA, zipB);
 
+  // ---- hanging from the bar of a zip line: both arms straight up, knees a little forward, the legs swinging
+  const barArm = (s: number): Limb => ({ upper: [0.07 * s, 0.98, 0.1], lower: [-0.02 * s, 1, 0.02], grip: 1, palm: [0, 0, 1] });
+  const barA: BodyPose = {
+    hips: { pitch: -0.1 }, spine: [0.06, 0, 0], head: [-0.16, 0, 0], armL: barArm(1), armR: barArm(-1),
+    legL: { upper: [0.07, -0.9, 0.44], lower: [0.03, -0.9, -0.42], end: [0, -0.8, 0.6] },
+    legR: { upper: [-0.07, -0.96, 0.26], lower: [-0.03, -0.84, -0.54], end: [0, -0.8, 0.6] },
+  };
+  const barB: BodyPose = { ...barA, spine: [0.08, 0.04, 0], legL: { upper: [0.07, -0.96, 0.28], lower: [0.03, -0.85, -0.52], end: [0, -0.8, 0.6] }, legR: { upper: [-0.07, -0.9, 0.42], lower: [-0.03, -0.9, -0.44], end: [0, -0.8, 0.6] } };
+  loop('bar', 2.6, barA, barB);
+
   // ---- aiming the rope gun
   const aimA: BodyPose = {
     hips: { yaw: 0.18 }, spine: [-0.04, 0.2, 0], head: [-0.12, -0.3, 0],
@@ -674,6 +685,7 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
       [1.14, make({ nod: 0.0, lean: 0.02, R: lips })], [1.5, make({ nod: -0.3, lean: -0.05, R: tipped })], [1.78, make({ nod: -0.32, lean: -0.05, R: tipped })], [2.06, make({ nod: 0.05, R: lift })],
       [2.42, make({ nod: 0.16, turn: -0.1, R: gripG })], [2.62, make({ nod: 0.1, turn: -0.06, R: reachG })], [2.9, rest]]);
   }
+  out.push(...surfClips(rig));
   return out;
 }
 
