@@ -1,5 +1,5 @@
 """Builds what stands round the starting point in Crescent Bay, and exports public/models/bay.glb.
-The islands out at sea have their own pack, see build_isles.py.
+The islands out at sea are ground, see tools/terrain/isles.mjs.
 
 Run:  python tools/blender/build_bay.py      (needs `pip install bpy numpy`)
       with a file and names behind it, only those models go into that file (to look at them)
@@ -24,6 +24,7 @@ def emit(name, kind, lod, mb, **kw):
     TOTAL.setdefault(name, []).append(f'{kind} {mb.tris()}')
 
 
+from bay_dig import build_dig  # noqa: E402
 from bay_dolphin import dolphin  # noqa: E402
 from bay_garden import build_garden  # noqa: E402
 from bay_gate import trail_gate  # noqa: E402
@@ -39,6 +40,7 @@ finger_post(emit)
 arm(emit)
 build_garden(emit)
 dolphin(emit)
+build_dig(emit)
 for name, parts in TOTAL.items():
     print(f'  {name}: {", ".join(parts)}')
 export_glb(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'bay.glb'), OBJECTS)

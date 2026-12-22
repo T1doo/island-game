@@ -5,10 +5,10 @@ The writing on the stones and boards of the trail and the summit, cut and painte
   python tools/textures/make_carvings.py
 
 writes public/textures/carved_c.webp, carved_n.webp (letters cut into rock), boards_c.webp, boards_n.webp (boards,
-couplets, distance stones) and src/world/carvings.json (where each inscription lies in them, and how large it is).
+couplets, distance stones), isles_c.webp, isles_n.webp (the rocks of the islands off the bay) and src/world/carvings.json (where each inscription lies in them, and how large it is).
 
 Running script (Zhi Mang Xing) for the rocks, brush kaishu (Ma Shan Zheng) for whatever is hung or set in rows, both
-SIL OFL 1.1. Only pictures of the letters go into the game. To write something new: add it to CARVED or BOARDS, run
+SIL OFL 1.1. Only pictures of the letters go into the game. To write something new: add it to CARVED, BOARDS or ISLES, run
 this, and use its name with `Carving.add`.
 """
 import json, os, tempfile, urllib.request
@@ -33,6 +33,11 @@ CARVED = {
     '望海峰': ('望海峰', 0.9, 1.86, 300, dict(tall=True, sign=True)),
     '海拔二百零一米': ('海拔二百零一米', 0.8, 0.15, 330, dict(font='kai')),
 }
+# the islands off the bay: a sheet of their own, drawn only when one of them is in sight
+ISLES = {
+    **{t: (t, 1.5, 0.7 if len(t) < 4 else 0.62, 275, dict(sign=True)) for t in ('石门岛', '双角岛', '椰影礁')},
+    '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
+}
 DIGITS = '零一二三四五六七八九'
 
 
@@ -48,6 +53,7 @@ BOARDS = {
     '匾 更上一层楼': ('更上一层楼', 1.0, 0.24, 300, dict(gilt=True)),
     **{t: (t, 0.25, 1.75, 270, dict(gilt=True, tall=True)) for t in ('天接沧溟浮日月', '楼临绝顶纳烟霞', '登高始觉千帆小', '望远方知四海宽')},
     **{t: (t, 0.27, 2.0, 250, dict(tall=True, font='kai')) for t in ('一径石阶通碧落', '四围海色入青山', '归路松风随步远', '满湾渔火照人还')},
+    '快到了': ('快到了', 0.62, 0.25, 330, {}), '真的快到了': ('真的快到了', 0.68, 0.2, 330, {}), '这次没骗你': ('这次没骗你', 0.68, 0.2, 330, {}), '辛苦啦': ('辛苦啦', 0.52, 0.22, 330, {}),
     **{f'里程 {n}': (('望海峰', metres(n) + '米'), 0.36, 0.56, 270, dict(tall=True, font='kai')) for n in range(100, 1500, 100)},
 }
 
@@ -217,7 +223,7 @@ def atlas(items, name):
         place[k] = (*spot, w, h)
     y = max(b + d for _, b, _, d in place.values())
     C = np.zeros((SIZE, SIZE, 3), np.float32); A = np.zeros((SIZE, SIZE), np.float32); N = np.zeros((SIZE, SIZE, 3), np.float32); N[..., 2] = 1
-    C[:] = hexc('#6b2a20') if name == 'carved' else hexc('#22322f')
+    C[:] = hexc('#22322f') if name == 'boards' else hexc('#6b2a20')
     rects = {}
     for n, (k, (x, y, w, h)) in enumerate(place.items()):
         text, mw, mh, _, o = items[k]
@@ -244,6 +250,6 @@ def atlas(items, name):
 
 
 if __name__ == '__main__':
-    r = {'carved': atlas(CARVED, 'carved'), 'boards': atlas(BOARDS, 'boards')}
+    r = {'carved': atlas(CARVED, 'carved'), 'boards': atlas(BOARDS, 'boards'), 'isles': atlas(ISLES, 'isles')}
     with open(os.path.join(ROOT, 'src', 'world', 'carvings.json'), 'w', encoding='utf-8') as f:
         f.write('{\n' + ',\n'.join(f'  "{s}": {{\n' + ',\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v)}' for k, v in q.items()) + '\n  }' for s, q in r.items()) + '\n}\n')

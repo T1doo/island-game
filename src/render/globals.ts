@@ -30,7 +30,10 @@ export const G = {
   uNoiseTex: { value: null as THREE.Texture | null },
   uWorldSize: { value: 1600 },
   uHeightN: { value: 1025 },
+  /** 1: the camera looks through water (fog, sea floor, the surface seen from below) */
   uUnderwater: { value: 0 },
+  /** 1: the camera is in the water itself. 0 with uUnderwater 1: it looks out into the sea from a dry room behind glass */
+  uWet: { value: 0 },
   /** metres of sea above the camera; 0 when the camera is not under the sea */
   uCamDepth: { value: 0 },
   /** Things melt away when they stand right in front of the camera. Set by `lookFrom`, see there. */

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export type P3 = [number, number, number];
 export type Tone = [number, number, number];
+/** A stone's colour with moss on it. */
+export const greened = (t: Tone, m: number): Tone => [t[0] + (0.21 - t[0]) * m, t[1] + (0.3 - t[1]) * m, t[2] + (0.085 - t[2]) * m];
 
 /**
  * Collects dressed stones into one geometry: slabs with worn edges, sloping kerbs, the faces of walls. Every stone is
@@ -48,6 +50,22 @@ export class Masonry {
       const j = (i + 1) % n;
       this.idx.push(inner[i], outer[i], outer[j], inner[i], outer[j], inner[j], outer[i], low[i], low[j], outer[i], low[j], outer[j]);
     }
+  }
+
+  /** A flagstone lying among others: its top and a worn rim going down into the joint. `rim` in either order, `moss`: how green it is at a point, 0..1. */
+  flag(rim: P3[], tone: Tone, worn = 0.02, drop = 0.035, moss: (p: P3) => number = () => 0): void {
+    const n = rim.length, mid: P3 = [0, 0, 0];
+    let area = 0;
+    for (let i = 0; i < n; i++) { const a = rim[i], b = rim[(i + 1) % n]; area += a[0] * b[2] - b[0] * a[2]; mid[0] += a[0] / n; mid[1] += a[1] / n; mid[2] += a[2] / n; }
+    const pts = area < 0 ? rim : rim.slice().reverse(), top: number[] = [], low: number[] = [];
+    for (const p of pts) {
+      const x = p[0] - mid[0], z = p[2] - mid[2], l = Math.hypot(x, z) || 1, k = Math.min(worn / l, 0.4);
+      const m = moss(p);
+      top.push(this.put([p[0] - x * k, p[1] - (p[1] - mid[1]) * k, p[2] - z * k], x / l * 0.16, 1, z / l * 0.16, greened(tone, m), 1));
+      low.push(this.put([p[0], p[1] - drop, p[2]], x / l, 0.75, z / l, greened(tone, 0.45 + 0.55 * m), 0.5));
+    }
+    for (let i = 1; i < n - 1; i++) this.idx.push(top[0], top[i], top[i + 1]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.idx.push(top[i], low[i], low[j], top[i], low[j], top[j]); }
   }
 
   /** A stone in a wall: its four corners (from below left, against the clock, seen from outside) and the way out of the wall. It bulges by `proud`. */
