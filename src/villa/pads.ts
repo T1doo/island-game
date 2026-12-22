@@ -40,10 +40,11 @@ export function applyVillaPads(assets: GameAssets): void {
 export function clearVillaPads(world: World): void {
   const step = 4, r = 3.6;
   for (const s of VILLAS) {
-    const f = s.flat;
-    for (let lx = f[0] + 1; lx <= f[2] - 1 + 0.01; lx += step) for (let lz = f[1] + 1; lz <= f[3] - 1 + 0.01; lz += step) {
-      const [x, z] = toWorld(s, Math.min(lx, f[2] - 1), Math.min(lz, f[3] - 1));
-      world.keepClear(x, z, r);
+    for (const f of [s.flat, ...(s.clear ?? [])]) {
+      for (let lx = f[0] + 1; lx <= f[2] - 1 + 0.01; lx += step) for (let lz = f[1] + 1; lz <= f[3] - 1 + 0.01; lz += step) {
+        const [x, z] = toWorld(s, Math.min(lx, f[2] - 1), Math.min(lz, f[3] - 1));
+        world.keepClear(x, z, r);
+      }
     }
   }
 }

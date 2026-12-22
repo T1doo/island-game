@@ -248,6 +248,7 @@ export class Game {
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => this.villas.clipCamera(o, d, max);
     this.villas.attach(this.interact, this.player);
+    this.villas.warmer = (o) => this.warm(o);
 
     this.menu = new Menu(this.settings, {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -333,7 +334,7 @@ export class Game {
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
-      this.villas.onSound = (name) => this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
+      this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
       this.snacks.onSound = this.interact.onSound;
       this.stacks.onSound = this.interact.onSound;
       this.ball.onSound = (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume);
@@ -576,7 +577,7 @@ export class Game {
     this.itemsUi.update(dt, { ...this.gear.crosshair, crosshair: this.gear.crosshair.show, gliding: this.player.gliding, flying: this.player.state === 'fly', visible: !paused });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail);
     this.lampGlow.update(this.sky.time, this.renderer.domElement.height, this.camera.fov);
-    this.villas.update(dt, p, this.sky.time, this.time);
+    this.villas.update(dt, p, this.sky.time, this.time, this.camera.position);
 
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, zone: this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], x: p.x, z: p.z,

@@ -29,6 +29,9 @@ async function boot() {
     await game.vehicles.ready;
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play
+      label.textContent = '正在布置别墅…';
+      bar.style.width = '93%';
+      await game.villas.warm(game.player.pos);        // the nearest villa is drawn in the warm-up pass too
       label.textContent = '正在预热画面…';
       bar.style.width = '95%';
       await new Promise((r) => setTimeout(r, 40));
