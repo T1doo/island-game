@@ -181,7 +181,7 @@ export class Sites {
     // camp: a bench, a second tent and a wood store round the fire
     this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
     this.put('tent', -52, 180.5, -2.2, { solid: 'tall', tint: 0xc9b98a, far: 260 }, 2.6);
-    // bathing platform off the beach and a dinghy at anchor
+    // bathing platform off the beach
     {
       const x = -20, z = 262;
       this.put('swimPlatform', x, z, 0, { y: 0.05, far: 420 }, 0);
@@ -191,10 +191,6 @@ export class Sites {
       w.platforms.push({ minX: x - 3.6, maxX: x - 3.0, minZ: z - 0.7, maxZ: z + 0.7, y: -0.35 });
       this.put('swimRing', x + 1.2, z - 1.1, 0.4, { y: 0.92, tint: 0xd9534a }, 0);
     }
-    this.put('sailboat', 70, 335, 2.5, { y: 0.02, tint: 0xf3ead6, far: 900 }, 0);
-    w.addCollider(70, 335, 1.3);
-    this.put('sailboat', -150, 318, 0.6, { y: 0.02, tint: 0xd9534a, far: 900 }, 0);
-    w.addCollider(-150, 318, 1.3);
   }
 
   // ------------------------------------------------------------------ pier, surf beach, lagoon, clearing
@@ -217,8 +213,6 @@ export class Sites {
     this.rests.push({ x: px + 1.5, y: w.terrainAt(px + 1.5, pz - 24) + 0.495, z: pz - 24, yaw: 0, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     this.put('tikiTorch', px - 2.2, pz - 9, 0, { solid: 'post', far: 200 }, 0.6);
     this.put('tikiTorch', px + 2.2, pz - 9, 1, { solid: 'post', far: 200 }, 0.6);
-    this.put('sailboat', px + 26, pz + 38, 4.1, { y: 0.02, tint: 0xe8a33a, far: 900 }, 0);
-    w.addCollider(px + 26, pz + 38, 1.3);
 
     // surf beach: the board shop, racks of boards and a place to lie in the shade
     const sx = lm.surf.x, sz = lm.surf.z;

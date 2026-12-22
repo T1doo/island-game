@@ -30,6 +30,18 @@ MATS = {
     'teak': dict(acg='Wood026', tile=1.3, tint=(1.0, 0.92, 0.82), rough=0.9, rot=True),
     'walnut': dict(acg='Wood067', tile=1.3, tint=(1.15, 1.1, 1.05), rough=0.9, rot=True),
     'oak': dict(acg='Wood049', tile=1.2, tint=(1.3, 1.16, 0.98), rough=0.95, rot=True),
+    # ---- the cliff cabin: larch boards and beams, charred siding, rough fieldstone (`stack`: a 2:1 texture laid twice)
+    'larch': dict(acg='Wood092', tile=1.6, tint=(1.22, 1.17, 1.08), rough=0.95, sat=0.62),
+    'larch_board': dict(acg='Wood092', tile=1.6, tint=(1.22, 1.17, 1.08), rough=0.95, sat=0.62, boards=11),   # the same wood as tongue-and-groove boards
+    'charred': dict(acg='WoodSiding001', tile=1.7, tint=(2.5, 2.25, 2.1), rough=1.0, sat=0.6),
+    'fieldstone': dict(acg='Bricks075A', tile=2.6, tint=(1.12, 1.08, 1.04), rough=1.0, sat=0.75, stack=True),
+    'sheepskin': dict(acg='Carpet014', tile=0.35, tint=(1.35, 1.32, 1.25), rough=1.0, share='carpet'),
+    'ember': dict(color=(0.25, 0.08, 0.03), rough=0.9, emit=(1.6, 0.45, 0.08)),
+    # ---- the hillside villa: white render, barrel tiles (one of the 8 x 8 cells per tile), painted wall tiles
+    'limewash': dict(acg='Plaster001', tile=3.0, tint=(1.05, 1.03, 0.99), rough=1.0, share='plaster'),
+    'clay_roof': dict(acg='RoofingTiles006', tile=2.0, tint=(1.32, 1.26, 1.18), rough=1.0, sat=0.8),
+    'azulejo': dict(acg='Tiles101', tile=0.8, tint=(0.98, 0.98, 0.96), rough=0.6, sat=0.8),
+    'checker': dict(acg='Tiles074', tile=2.4, tint=(1.1, 1.08, 1.05), rough=0.7, sat=0.7),
     # ---- soft goods
     'linen': dict(acg='Fabric062', tile=0.45, tint=(1.1, 1.07, 1.0), rough=1.0, size=512),
     'linen_white': dict(acg='Fabric045', tile=0.7, tint=(1.12, 1.11, 1.08), rough=1.0, size=512),
@@ -65,6 +77,9 @@ MATS = {
     'petal_white': dict(color=(0.9, 0.87, 0.8), rough=0.6, double=True),
     'leaf_silver': dict(color=(0.34, 0.45, 0.34), rough=0.65, double=True),
     'soil': dict(color=(0.12, 0.09, 0.07), rough=1.0),
+    'baize': dict(color=(0.04, 0.22, 0.15), rough=1.0),
+    'lemon': dict(color=(0.95, 0.72, 0.1), rough=0.5),
+    'water_still': dict(color=(0.55, 0.78, 0.8), rough=0.08, alpha=0.45),
     'terracotta': dict(color=(0.72, 0.4, 0.26), rough=0.85),
     'paper': dict(color=(0.93, 0.9, 0.84), rough=0.9),
     'glow': dict(color=(1.0, 0.95, 0.86), rough=0.6, emit=(1.0, 0.78, 0.5)),          # lamp shades and bulbs: lit when the lamps are on
