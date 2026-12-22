@@ -1,4 +1,5 @@
 import type { GameAssets } from '../../core/Assets';
+import { BROOK, FALL, LAKE_CENTRE, lakeEdge } from '../../world/Lake';
 import { PAPER, REGION, ROSE, Wash, type ChartInput, type ChartLines } from './wash';
 
 export { PAPER, REGION, ROSE };
@@ -158,12 +159,23 @@ export class AtlasPainter {
         }
       }
     };
-    stream(meta.upper); stream(meta.river);
+    stream(meta.upper); stream(meta.river); stream(BROOK.map(([x, z, w]) => [x, 0, z, w]));
     const pool = meta.landmarks.pool, fall = meta.landmarks.fall;
     g.fillStyle = '#9fd6e4'; g.strokeStyle = 'rgba(44, 104, 136, 0.9)'; g.lineWidth = 0.8;
     g.beginPath(); g.arc(pool.x, pool.z, pool.r, 0, Math.PI * 2); g.fill(); g.stroke();
     g.strokeStyle = 'rgba(44, 104, 136, 0.45)'; g.lineWidth = 0.45;
     for (const r of [0.72, 0.45]) { g.beginPath(); g.arc(pool.x + 1, pool.z - 1.5, pool.r * r, 0.4, Math.PI * 1.6); g.stroke(); }
+    // the lake in the western forest
+    g.fillStyle = '#9fd6e4'; g.lineWidth = 0.8; g.strokeStyle = 'rgba(44, 104, 136, 0.9)';
+    const shore = (k: number) => {
+      g.beginPath();
+      for (let s = 0; s <= 72; s++) { const a = s / 72 * Math.PI * 2; let d = 6; while (d < 26 && lakeEdge(LAKE_CENTRE.x + Math.cos(a) * d, LAKE_CENTRE.z + Math.sin(a) * d) < 0) d += 0.25; g.lineTo(LAKE_CENTRE.x + Math.cos(a) * d * k, LAKE_CENTRE.z + Math.sin(a) * d * k); }
+    };
+    shore(1); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(44, 104, 136, 0.4)'; g.lineWidth = 0.45;
+    for (const k of [0.74, 0.46]) { shore(k); g.stroke(); }
+    g.strokeStyle = '#ffffff'; g.lineWidth = 0.9;
+    for (const s of [-1.1, 0, 1.1]) { g.beginPath(); g.moveTo(FALL.x - FALL.dirZ * s - FALL.dirX * 1.5, FALL.z + FALL.dirX * s - FALL.dirZ * 1.5); g.lineTo(FALL.x - FALL.dirZ * s + FALL.dirX * 3, FALL.z + FALL.dirX * s + FALL.dirZ * 3); g.stroke(); }
     // the fall itself: white streaks down the cliff, seen from above
     g.strokeStyle = '#ffffff'; g.lineWidth = 1.1;
     for (let s = -1; s <= 1; s++) {
