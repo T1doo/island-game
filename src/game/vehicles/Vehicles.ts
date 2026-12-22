@@ -9,6 +9,7 @@ import { G } from '../../render/globals';
 import type { TouchControls } from '../../ui/Touch';
 import type { World } from '../../world/World';
 import type { Interact } from '../Interact';
+import type { Canopy } from './canopy';
 import { Puffs, rotorDisc, Wake } from './fx';
 import { buildVehicle, loadVehiclePack, turnSteering, type VehicleKind, type VehicleModel } from './models';
 import { BoatSim, CarSim, HeliSim, type Controls, type Sim } from './sim';
@@ -23,10 +24,10 @@ export interface Spot {
 }
 
 export const SPOTS: Spot[] = [
-  { id: 'car1', kind: 'car', name: '越野车', place: '月牙湾沙滩', x: 4, z: 199, yaw: Math.PI / 2 },
+  { id: 'car1', kind: 'car', name: '越野车', place: '月牙湾沙滩', x: 2, z: 209.5, yaw: -Math.PI / 2 },
   { id: 'car2', kind: 'car', name: '越野车', place: '长浪滩', x: 532, z: 84, yaw: 0.5, paint: '#1f86e0' },
   { id: 'heli1', kind: 'heli', name: '直升机', place: '月牙湾停机坪', x: 36, z: 214, yaw: Math.PI * 0.75 },
-  { id: 'heli2', kind: 'heli', name: '直升机', place: '西崖停机坪', x: -332, z: -200, yaw: -Math.PI * 0.6, paint: '#f4b400', paint2: '#1d2126' },
+  { id: 'heli2', kind: 'heli', name: '直升机', place: '崖顶别墅旁的停机坪', x: -398, z: -140, yaw: -Math.PI * 0.6, paint: '#f4b400', paint2: '#1d2126' },
   { id: 'boat1', kind: 'boat', name: '快艇', place: '老栈桥', x: 247.1, z: 329, yaw: -0.14 },
   { id: 'boat2', kind: 'boat', name: '快艇', place: '月牙湾', x: 14, z: 252, yaw: Math.PI / 2, paint: '#c8372d' },
 ];
@@ -140,6 +141,9 @@ export class Vehicles {
     hud.append(g);
   }
 
+  /** Tell the helicopters where the tree tops are. */
+  setCanopy(canopy: Canopy): void { for (const v of this.list) if (v.sim instanceof HeliSim) v.sim.canopy = canopy; }
+
   // ------------------------------------------------------------------------------------------ landing pads
   private buildPad(spot: Spot): void {
     const w = this.world;
@@ -237,11 +241,11 @@ export class Vehicles {
     });
   }
 
-  /** Phone buttons for what the keyboard does while driving. */
+  /** Phone buttons for what the keyboard does while driving (the big button is set in Touch.ts: handbrake, climb, boat horn). */
   addTouch(touch: TouchControls): void {
     const kind = () => this.riding?.kind;
     touch.addButton({ id: 'veh-down', label: '下降', code: 'KeyC', mode: 'hold', show: () => kind() === 'heli' });
-    touch.addButton({ id: 'veh-horn', label: () => (kind() === 'boat' ? '汽笛' : '喇叭'), code: 'KeyQ', show: () => kind() === 'car' || kind() === 'boat' });
+    touch.addButton({ id: 'veh-horn', label: '喇叭', code: 'KeyQ', show: () => kind() === 'car' });
     touch.addButton({ id: 'veh-lamp', label: () => (this.riding?.lights ? '关灯' : '开灯'), code: 'KeyL', show: () => !!this.riding });
   }
 

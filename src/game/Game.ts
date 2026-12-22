@@ -42,6 +42,7 @@ import { Gear } from './items/Gear';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
+import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
 
 export class Game {
@@ -342,6 +343,7 @@ export class Game {
 
     // things to drive: cars, helicopters, speedboats
     this.vehicles = new Vehicles(this.world, this.player, this.audio.engine);
+    this.vehicles.setCanopy(new Canopy(assets, VEG_TYPES, this.vegetation.instances));
     this.scene.add(this.vehicles.group);
     this.vehicles.attach(this.interact);
     this.vehicles.addTouch(this.touch);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { World } from '../../world/World';
+import type { Canopy } from './canopy';
 import { SPECS } from './specs.gen';
 
 /** What the driver asks for this frame. */
@@ -281,6 +282,8 @@ export class HeliSim extends Sim {
   yawRate = 0;
   /** metres above whatever is underneath (ground or water) */
   clearance = 0;
+  /** tree tops: flying fast it rises over them by itself, and it does not sink into them from above */
+  canopy: Canopy | null = null;
   /** true when the surface underneath is water */
   overWater = false;
   private prev = { x: 0, z: 0, yaw: 0 };
@@ -336,7 +339,21 @@ export class HeliSim extends Sim {
     this.vx = fx * vf + fz * vl; this.vz = fz * vf - fx * vl;
     this.vy += (up * (c?.boost ? 11 : 7) * power - this.vy) * exp(dt, 2.6);
     if (power < 1) this.vy -= (1 - power) * 9 * dt;                // nobody flying it: it comes down
+    let crowns = -Infinity;
+    if (this.canopy) {
+      crowns = this.canopy.at(this.x, this.z) + 1.5;
+      const pace = Math.hypot(this.vx, this.vz);
+      if (pace > 6 && power > 0.9) for (let t = 0; t <= 2.4; t += 0.2) {
+        const over = Math.max(this.canopy.at(this.x + this.vx * t, this.z + this.vz * t) + 3.5, w.heightAt(this.x + this.vx * t, this.z + this.vz * t) + 2.5) - this.y;
+        if (over > 0) this.vy = Math.max(this.vy, Math.min(24, over / Math.max(0.35, t)));
+      }
+    }
+    const above = this.y;
     this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt;
+    if (above >= crowns - 0.5 && this.y < crowns && power > 0.9) {
+      this.y = Math.max(this.y, Math.min(above, crowns)); this.vy = Math.max(0, this.vy);
+      if (up < 0) this.stuck = '下面是树林，找块空地再降落';
+    }
     if (this.y < w.heightAt(this.x, this.z) + 15) this.collide(1.3, 1.25, this.y, this.prev);
     this.bound();
     if (this.y > 480) { this.y = 480; this.vy = Math.min(0, this.vy); }

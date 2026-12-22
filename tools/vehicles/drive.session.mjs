@@ -1,10 +1,12 @@
 // Vehicle checks on the desktop: getting in, driving, flying, getting out, the map, and that nothing compiles shaders in play.
-// Usage (dev server running): node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"
+// Usage (dev server running): [PART=car|heli|boat|map] node tools/shots/session.mjs tools/vehicles/drive.session.mjs "nosound&freeze&t=10&fresh"
+// Without PART everything runs in one page; the parts do not depend on each other and can run side by side.
+const part = (name) => !process.env.PART || process.env.PART === name;
 export default async ({ shot, run }) => {
   const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  ' + info : ''}`); if (!ok) process.exitCode = 1; };
   const keys = (add = [], del = []) => run((g, add, del) => { for (const k of add) g.input.keys.add(k); for (const k of del) g.input.keys.delete(k); }, add, del);
   const steps = (n, render = true) => run((g, n, render) => { g.renderEnabled = false; for (let i = 0; i < n; i++) g.step(1 / 30); g.renderEnabled = true; if (render) { g.step(1 / 30); g.step(1 / 30); } }, n, render);
-  const sim = () => run((g) => { const v = g.vehicles.riding, s = v && v.sim, p = g.player; return { riding: v ? v.spot.id : '', state: p.state, px: p.pos.x, py: p.pos.y, pz: p.pos.z, x: s?.x, y: s?.y, z: s?.z, v: s?.forward, speed: s?.speed, landed: s?.landed, rotor: s?.rotor, clearance: s?.clearance, aground: s?.aground, prompt: g.interact.prompt?.text ?? '', hint: g.interact.hint, programs: g.renderer.info.programs.length, anim: p.anim }; });
+  const sim = () => run((g) => { const v = g.vehicles.riding, s = v && v.sim, p = g.player; return { riding: v ? v.spot.id : '', state: p.state, px: p.pos.x, py: p.pos.y, pz: p.pos.z, x: s?.x, y: s?.y, z: s?.z, v: s?.forward, speed: s?.speed, landed: s?.landed, rotor: s?.rotor, clearance: s?.clearance, aground: s?.aground, prompt: g.interact.prompt?.text ?? '', hint: g.interact.hint, anim: p.anim }; });
   const board = async (id, dx, dz, y) => {
     await run((g, id, dx, dz, y) => { const s = g.vehicles.list.find((o) => o.spot.id === id).sim; g.debugCam = null; g.player.teleport(s.x + dx, s.z + dz, y ?? undefined); g.rig.snap(); }, id, dx, dz, y ?? null);
     await steps(12, false);
@@ -18,12 +20,17 @@ export default async ({ shot, run }) => {
   const info = await run((g) => ({ n: g.vehicles.list.filter((v) => v.model).length, sites: g.vehicles.sites().length }));
   check('six vehicles are in the world', info.n === 6 && info.sites === 6, JSON.stringify(info));
 
-  // ---- car
-  let b = await board('car1', 0, 2.2);
-  let s = await sim();
+  // every shader has to exist before play starts (PMREM: the villas' reflections, made in the background)
+  await steps(20);
+  const shaders = () => run((g) => g.renderer.info.programs.filter((p) => !p.name.startsWith('PMREM')).map((p) => p.id + ' ' + p.name));
+  let b, s, start = null;
+
+  if (part('car')) {      // ---- car
+  b = await board('car1', 0, 2.2);
+  s = await sim();
   check('E beside the car gets in', b.prompt === '开越野车' && s.riding === 'car1' && s.state === 'ride', `prompt "${b.prompt}" state ${s.state}`);
   await shot('vehicles-car-seated');
-  const start = await sim();          // counted from here: other things near the bay finish loading on the first frames
+  start = await shaders();
   await keys(['KeyW']); await steps(80);
   s = await sim();
   check('the car drives', s.v > 9, `${(s.v * 3.6).toFixed(0)} km/h after 2.7 s`);
@@ -35,11 +42,13 @@ export default async ({ shot, run }) => {
   const car = { x: s.x, z: s.z };
   s = await leave();
   check('E gets out beside the car', s.state === 'ground' && s.riding === '' && Math.hypot(s.px - car.x, s.pz - car.z) < 3.2, `state ${s.state}, ${Math.hypot(s.px - car.x, s.pz - car.z).toFixed(2)} m from the car`);
+  }
 
-  // ---- helicopter
+  if (part('heli')) {      // ---- helicopter
   b = await board('heli1', 2.3, 0.4, 3);
   s = await sim();
   check('E beside the helicopter gets in', b.prompt === '开直升机' && s.riding === 'heli1', `prompt "${b.prompt}"`);
+  start ??= await shaders();
   await steps(70, false);
   await keys(['Space']); await steps(150);
   s = await sim();
@@ -47,6 +56,11 @@ export default async ({ shot, run }) => {
   await keys(['KeyW', 'ShiftLeft'], ['Space']); await steps(120);
   s = await sim();
   check('and flies forward', s.v > 25, `${(s.v * 3.6).toFixed(0)} km/h`);
+  // skim the forest: start low and check that it stays above the leaves
+  await run((g) => { const s = g.vehicles.riding.sim; s.x = 0; s.z = 150; s.y = 16; s.yaw = Math.PI; });
+  await steps(60, false);
+  const low = await run((g) => { const s = g.vehicles.riding.sim; let m = 99; g.renderEnabled = false; for (let i = 0; i < 90; i++) { g.step(1 / 30); m = Math.min(m, s.y - s.canopy.at(s.x, s.z)); } g.renderEnabled = true; g.step(1 / 30); g.step(1 / 30); return m; });
+  check('it rises over the tree tops by itself', low > 0, `never closer than ${low.toFixed(1)} m`);
   await shot('vehicles-heli-flying');
   // come back and set down on the pad
   await run((g) => { const v = g.vehicles.riding, s = v.sim; s.x = v.spot.x; s.z = v.spot.z; s.y = 12; s.vx = s.vy = s.vz = 0; g.input.keys.clear(); g.input.keys.add('KeyC'); });
@@ -55,11 +69,13 @@ export default async ({ shot, run }) => {
   check('it lands on the pad', s.landed === true && s.prompt === '下飞机', `landed ${s.landed} y ${s.y?.toFixed(2)} prompt "${s.prompt}"`);
   s = await leave();
   check('E gets out of the helicopter', s.state === 'ground' && s.riding === '', `state ${s.state} y ${s.py.toFixed(2)}`);
+  }
 
-  // ---- boat
+  if (part('boat')) {      // ---- boat
   b = await board('boat1', 3.4, 0, 1.6);
   s = await sim();
   check('E on the pier boards the boat', b.prompt === '开快艇' && s.riding === 'boat1', `prompt "${b.prompt}" from state ${b.state}`);
+  start ??= await shaders();
   await keys(['KeyW', 'ShiftLeft']); await steps(210);
   s = await sim();
   check('the boat gets on the plane', s.v > 14 && !s.aground, `${(s.v * 1.944).toFixed(0)} knots`);
@@ -80,14 +96,18 @@ export default async ({ shot, run }) => {
   await run((g) => { g.input.keys.clear(); g.vehicles.leave(); const v = g.vehicles.list.find((o) => o.spot.id === 'boat2'); g.vehicles.home(v); });
   await steps(10, false);
 
-  const end = await sim();
-  check('no shader was compiled during any of it', end.programs === start.programs, `${start.programs} -> ${end.programs} programs`);
+  }
+  if (start) {
+    const fresh = (await shaders()).filter((p) => !start.includes(p));
+    check('no shader was compiled while driving', fresh.length === 0, fresh.join(', '));
+  }
 
-  // ---- map
+  if (part('map')) {      // ---- map
   await run((g) => { g.player.teleport(20, 205); g.atlas.open(); });
   await steps(20);
   await new Promise((r) => setTimeout(r, 900));
   await run((g) => { g.step(1 / 30); });
   await shot('vehicles-map');
   await run((g) => g.atlas.close());
+  }
 };
