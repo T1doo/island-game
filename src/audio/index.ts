@@ -19,6 +19,8 @@ export type { AudioFrame, AudioSettings, Bus, Emitter, EmitterOpts, PlayOpts, Su
  *   audio.playFootstep('wood')                          // a step on a surface (see Surface in Ground.ts)
  *   const fire = audio.addEmitter('fire', x, y, z, { ref: 2.5, max: 30 }); fire.active = lit;
  *   audio.setVolume('music', 0.4); audio.getVolume('sfx'); audio.toggleMute(); audio.onChange(cb)
+ *   audio.engine.output('voice')                        // where speech goes: its own slider (说话声)
+ *   audio.duck(0.5, 1.5)                                // …and call this per syllable so the music makes room
  */
 export class AudioSystem {
   readonly engine = new AudioEngine();
@@ -38,7 +40,9 @@ export class AudioSystem {
   update(dt: number, frame: AudioFrame): void {
     if (!this.engine.ctx) return;
     this.scape.update(dt, frame);
-    this.music.update(dt, frame.hour < 5.4 || frame.hour > 19);
+    this.engine.updateDuck();
+    // the laid-back set takes over from sunset to first light
+    this.music.update(dt, frame.hour < 5.6 || frame.hour > 18.4);
   }
 
   // ---- hooks for the rest of the game
@@ -57,4 +61,6 @@ export class AudioSystem {
   toggleMute(): boolean { return this.engine.toggleMute(); }
   onChange(cb: (s: AudioSettings) => void): () => void { return this.engine.onChange(cb); }
   skipTrack(): void { this.music.skip(); }
+  /** Pull the music down while someone speaks: to `depth` of its level until `hold` seconds after the latest call. */
+  duck(depth = 0.5, hold = 1.5): void { this.engine.duck(depth, hold); }
 }

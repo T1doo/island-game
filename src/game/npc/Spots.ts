@@ -19,12 +19,14 @@ export class Spots {
   readonly named = new Map<string, Spot>();
   /** where the painter's things stand, for the pictures on them */
   readonly easel = { x: -324.6, z: 238.6, yaw: 0 };
+  /** the painter's tent: on the open sand, clear of the lagoon path */
+  private readonly lagoonTent = { x: -303.4, z: 236.2, yaw: -1.2 };
   private items: { asset: string; x: number; z: number; yaw: number; tint?: number; solid?: 'low' | 'tall' | 'post' }[] = [];
 
   constructor(private world: World, private route: Route, private landmarks: Landmarks, private sites: Sites) {
     const lm = world.meta.landmarks;
     this.put('tent', -59.8, -45.6, 0.5, 2.6, 'tall', 0xd9743a);
-    this.put('tent', -314.5, 234.5, -1.2, 2.6, 'tall', 0x7fa7c9);
+    this.put('tent', this.lagoonTent.x, this.lagoonTent.z, this.lagoonTent.yaw, 2.6, 'tall', 0x7fa7c9);
     this.put('rushStool', lm.camp.x + 1.15, lm.camp.z - 2.15, 0.4, 0, 'low');
     this.put('sandToys', -28.1, 209.3, 0.5, 0);
     // the easel faces its painter, who looks past it over the lagoon
@@ -93,7 +95,8 @@ export class Spots {
     named.set('home:campTent', { x: -52 + Math.sin(-2.2) * 1.9, z: 180.5 + Math.cos(-2.2) * 1.9, yaw: -2.2 + Math.PI });
     named.set('home:shed', { x: m.pier.x - 6.5, z: m.pier.z - 4.6, yaw: Math.PI });
     named.set('home:trailTent', { x: -59.8 + Math.sin(0.5) * 1.9, z: -45.6 + Math.cos(0.5) * 1.9, yaw: 0.5 + Math.PI });
-    named.set('home:lagoonTent', { x: -314.5 + Math.sin(-1.2) * 1.9, z: 234.5 + Math.cos(-1.2) * 1.9, yaw: -1.2 + Math.PI });
+    const lt = this.lagoonTent;
+    named.set('home:lagoonTent', { x: lt.x + Math.sin(lt.yaw) * 1.9, z: lt.z + Math.cos(lt.yaw) * 1.9, yaw: lt.yaw + Math.PI });
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
     { const x = m.surf.x - 38.5, z = m.surf.z + 11, yaw = Math.PI / 2 - 0.1; named.set('home:surf', { x: x + Math.sin(yaw) * 4.2, z: z + Math.cos(yaw) * 4.2, yaw: yaw + Math.PI }); }
     {
