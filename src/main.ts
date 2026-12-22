@@ -7,7 +7,7 @@ import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
 import { Splash } from './ui/splash/Splash';
-import { onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
+import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
@@ -67,6 +67,7 @@ async function boot() {
       }
     };
     splash.ready(begin);
+    confirmBuild();               // Android app only: this build loads, keep it
     if (params.has('auto')) begin();
   } catch (err) {
     console.error(err);
