@@ -95,6 +95,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
+  [/按 R 自己弹/g, '点「自己弹」'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
@@ -114,7 +115,7 @@ export function detectTouch(params: URLSearchParams): boolean {
   if (mobile) {
     document.documentElement.classList.add('mobile', 'touch');
     const keys = document.querySelector('.splash-keys');
-    if (keys) keys.textContent = '左手摇杆移动 · 右手滑动转视角 · 双指捏合拉远近';
+    if (keys) keys.innerHTML = '<span><b>左手</b>摇杆移动</span><span><b>右手</b>滑动转视角</span><span><b>双指</b>捏合拉远近</span>';
   }
   return mobile;
 }

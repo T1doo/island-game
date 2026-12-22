@@ -21,6 +21,7 @@
 | amb/fire | fire small campfire crackling short +air tone.flac | kyles | [Freesound #637523](https://freesound.org/people/kyles/sounds/637523/) | CC0 |
 | amb/cave | Dripping water | Electroviolence | [Freesound #234554](https://freesound.org/people/Electroviolence/sounds/234554/) | CC0 |
 | amb/swim | G54-26-Person Swimming.wav | craigsmith | [Freesound #438845](https://freesound.org/people/craigsmith/sounds/438845/) | CC0 |
+| amb/jet, sfx/burner | Burner Gas Flame Sound (24Bit/48kHz) | neilraouf | [Freesound #435643](https://freesound.org/people/neilraouf/sounds/435643/) | CC0 |
 | sfx/step_grass | Hiking Boot Footsteps on Grass | Fission9 | [Freesound #521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 |
 | sfx/step_wood | Hiking Boot Footsteps on Wooden Planks | Fission9 | [Freesound #521589](https://freesound.org/people/Fission9/sounds/521589/) | CC0 |
 | sfx/step_water | Splashing Footsteps Shallow Water | ChristopherJngs | [Freesound #861369](https://freesound.org/people/ChristopherJngs/sounds/861369/) | CC0 |
@@ -102,6 +103,63 @@
 | sfx/pop | Pop in sfx | Sadiquecat | [Freesound #824189](https://freesound.org/people/Sadiquecat/sounds/824189/) | CC0 |
 | sfx/click | Soft UI Button Click | Jummit | [Freesound #528561](https://freesound.org/people/Jummit/sounds/528561/) | CC0 |
 | sfx/chime | UI Modal Open Chime | Qvantor | [Freesound #878249](https://freesound.org/people/Qvantor/sounds/878249/) | CC0 |
+| sfx/creak | Wood Creak Single V1 | Rudmer_Rotteveel | [Freesound #502505](https://freesound.org/people/Rudmer_Rotteveel/sounds/502505/) | CC0 |
+| sfx/creak | Wood Creak Single V2 | Rudmer_Rotteveel | [Freesound #502504](https://freesound.org/people/Rudmer_Rotteveel/sounds/502504/) | CC0 |
+| sfx/creak | Wood Creak Single V3 | Rudmer_Rotteveel | [Freesound #502511](https://freesound.org/people/Rudmer_Rotteveel/sounds/502511/) | CC0 |
+| sfx/creak | Wooden Creak | Mafon2 | [Freesound #377552](https://freesound.org/people/Mafon2/sounds/377552/) | CC0 |
+| sfx/door_open | Door - Creak.wav | JarredGibb | [Freesound #219499](https://freesound.org/people/JarredGibb/sounds/219499/) | CC0 |
+| sfx/door_open | Door - Creak 02.wav | JarredGibb | [Freesound #219492](https://freesound.org/people/JarredGibb/sounds/219492/) | CC0 |
+| sfx/door_shut | door_close | wjtaylor | [Freesound #266682](https://freesound.org/people/wjtaylor/sounds/266682/) | CC0 |
+| sfx/door_slide | Sliding Doors | SwagMuffinPlus | [Freesound #176146](https://freesound.org/people/SwagMuffinPlus/sounds/176146/) | CC0 |
+| sfx/chest_open | Treasure Chest Open | steprock | [Freesound #771164](https://freesound.org/people/steprock/sounds/771164/) | CC0 |
+| sfx/chest_open | Wooden Chest Open.wav | The_Frisbee_of_Peace | [Freesound #573654](https://freesound.org/people/The_Frisbee_of_Peace/sounds/573654/) | CC0 |
+| sfx/treasure | Short Success Sound Glockenspiel Treasure Video Game.mp3 | FunWithSound | [Freesound #456965](https://freesound.org/people/FunWithSound/sounds/456965/) | CC0 |
+| sfx/hammer | Hammer on Wood | L.i.Z.e.L.l.E_+ | [Freesound #707864](https://freesound.org/people/L.i.Z.e.L.l.E_+/sounds/707864/) | CC0 |
+| sfx/hammer | hammering or knocking sound | deraj | [Freesound #202231](https://freesound.org/people/deraj/sounds/202231/) | CC0 |
+| sfx/ting | Anvil Hit 2 | michorvath | [Freesound #270588](https://freesound.org/people/michorvath/sounds/270588/) | CC0 |
+| sfx/ting | Anvil Hit 1 | michorvath | [Freesound #270589](https://freesound.org/people/michorvath/sounds/270589/) | CC0 |
+| sfx/switch | Light Switch Turn Off Sound | ChrisTutorials | [Freesound #440499](https://freesound.org/people/ChrisTutorials/sounds/440499/) | CC0 |
+| sfx/switch | Flicking a Switch | njjjjjjjjjjjjjjjjjjjjjjjj | [Freesound #566176](https://freesound.org/people/njjjjjjjjjjjjjjjjjjjjjjjj/sounds/566176/) | CC0 |
+| sfx/switch | Switch Flip #1 | IanStarGem | [Freesound #278205](https://freesound.org/people/IanStarGem/sounds/278205/) | CC0 |
+| sfx/reel | reeling.wav | BranndyBottle | [Freesound #464701](https://freesound.org/people/BranndyBottle/sounds/464701/) | CC0 |
+| sfx/reel | Old fishing reel fast rewinding fishing line | AudioPapkin | [Freesound #716635](https://freesound.org/people/AudioPapkin/sounds/716635/) | CC0 |
+| sfx/cast | Casting Fishing Rod for Game Fishing SFX | el_boss | [Freesound #853287](https://freesound.org/people/el_boss/sounds/853287/) | CC0 |
+| sfx/page | Page Turn 01 | LilMati | [Freesound #397548](https://freesound.org/people/LilMati/sounds/397548/) | CC0 |
+| sfx/page | PageTurn.wav | yatoimtop | [Freesound #346835](https://freesound.org/people/yatoimtop/sounds/346835/) | CC0 |
+| sfx/page | Page Turn 02 | LilMati | [Freesound #397549](https://freesound.org/people/LilMati/sounds/397549/) | CC0 |
+| sfx/paper | Unfold a map | Breviceps | [Freesound #447931](https://freesound.org/people/Breviceps/sounds/447931/) | CC0 |
+| sfx/cutlery | plate with cutlery.wav | hinzebeat | [Freesound #275585](https://freesound.org/people/hinzebeat/sounds/275585/) | CC0 |
+| sfx/cutlery | spoon and fork clanking on plate | Disarmenemyships | [Freesound #847653](https://freesound.org/people/Disarmenemyships/sounds/847653/) | CC0 |
+| sfx/cutlery | Cutlery-014.wav | kretopi | [Freesound #406447](https://freesound.org/people/kretopi/sounds/406447/) | CC0 |
+| sfx/plate | Set Plate Down.wav | Kane53126 | [Freesound #257939](https://freesound.org/people/Kane53126/sounds/257939/) | CC0 |
+| sfx/plate | 09-PlatoPuestoSobreMesa.wav | Caap | [Freesound #427120](https://freesound.org/people/Caap/sounds/427120/) | CC0 |
+| sfx/canvas | Parachute Opening 2 Options | 2create | [Freesound #620310](https://freesound.org/people/2create/sounds/620310/) | CC0 |
+| sfx/canvas | Paracaídas.wav | sbaneat | [Freesound #393056](https://freesound.org/people/sbaneat/sounds/393056/) | CC0 |
+| sfx/cannon | cannon.mp3 | Kneeling | [Freesound #448002](https://freesound.org/people/Kneeling/sounds/448002/) | CC0 |
+| sfx/firework | fireworks exploding 1.wav | soundmary | [Freesound #117616](https://freesound.org/people/soundmary/sounds/117616/) | CC0 |
+| sfx/firework | firework_single.wav | zihengc | [Freesound #335983](https://freesound.org/people/zihengc/sounds/335983/) | CC0 |
+| sfx/crackle | Firework Cluster | j1987 | [Freesound #140717](https://freesound.org/people/j1987/sounds/140717/) | CC0 |
+| sfx/crackle | Firework 2 | steffcaffrey | [Freesound #445237](https://freesound.org/people/steffcaffrey/sounds/445237/) | CC0 |
+| sfx/drum | Djembe Bass.wav | PanPiper5 | [Freesound #659911](https://freesound.org/people/PanPiper5/sounds/659911/) | CC0 |
+| sfx/drum | Bongo2.wav | menegass | [Freesound #99752](https://freesound.org/people/menegass/sounds/99752/) | CC0 |
+| sfx/drum | Bongo1.wav | menegass | [Freesound #99751](https://freesound.org/people/menegass/sounds/99751/) | CC0 |
+| sfx/paddle | Water Swish | dslrguide | [Freesound #321489](https://freesound.org/people/dslrguide/sounds/321489/) | CC0 |
+| sfx/paddle | water swish | miacx | [Freesound #611289](https://freesound.org/people/miacx/sounds/611289/) | CC0 |
+| sfx/paddle | Slosh A.wav | samuelcable | [Freesound #393494](https://freesound.org/people/samuelcable/sounds/393494/) | CC0 |
+| sfx/paddle | R23-38-Oar Splash.wav | craigsmith | [Freesound #480840](https://freesound.org/people/craigsmith/sounds/480840/) | CC0 |
+| sfx/clack | Wood block hit | thomasjaunism | [Freesound #218460](https://freesound.org/people/thomasjaunism/sounds/218460/) | CC0 |
+| sfx/clack | wood block.wav | calaudio | [Freesound #53403](https://freesound.org/people/calaudio/sounds/53403/) | CC0 |
+| sfx/clack | wood block | thomasjaunism | [Freesound #218461](https://freesound.org/people/thomasjaunism/sounds/218461/) | CC0 |
+| sfx/clack | wood hit | Ian_G | [Freesound #547414](https://freesound.org/people/Ian_G/sounds/547414/) | CC0 |
+| sfx/ice | Ice Cubes Glass Shake 05.wav | Glitchedtones | [Freesound #380287](https://freesound.org/people/Glitchedtones/sounds/380287/) | CC0 |
+| sfx/ice | Ice cube falling in glass 5 | Valerie-Vivegnis | [Freesound #837694](https://freesound.org/people/Valerie-Vivegnis/sounds/837694/) | CC0 |
+| sfx/ice | Ice on water Cup | danpc5 | [Freesound #751285](https://freesound.org/people/danpc5/sounds/751285/) | CC0 |
+| sfx/pour | Liquid Fill Glass | Ezcah | [Freesound #206016](https://freesound.org/people/Ezcah/sounds/206016/) | CC0 |
+| sfx/match | Match strike | Bertsz | [Freesound #524306](https://freesound.org/people/Bertsz/sounds/524306/) | CC0 |
+| sfx/shot | 29_Disparo_Arpon.wav | ChristianAnd | [Freesound #468854](https://freesound.org/people/ChristianAnd/sounds/468854/) | CC0 |
+| sfx/shot | toy_cannon_shot.wav | ReadeOnly | [Freesound #186950](https://freesound.org/people/ReadeOnly/sounds/186950/) | CC0 |
+| sfx/bag | Open Bag Sound | Rickplayer | [Freesound #531499](https://freesound.org/people/Rickplayer/sounds/531499/) | CC0 |
+| sfx/bag | Item Equip | mrickey13 | [Freesound #518850](https://freesound.org/people/mrickey13/sounds/518850/) | CC0 |
 | sfx/step_sand, sfx/step_rock | Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | CC0 |
 
 ## 音乐
@@ -136,3 +194,4 @@
 - "Tiki Bar Mixer" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - "Bossa Antigua" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - "Somewhere Sunny" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
+- 钢琴（sfx/piano.mp3）：Salamander Grand Piano, Alexander Holm. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://tonejs.github.io/audio/salamander/ ，剪短、转单声道、调平响度；`tools/audio/build_piano.py`）

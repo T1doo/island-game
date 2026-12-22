@@ -156,7 +156,7 @@ def banyan(emit):
                     p = foot + (top - foot) * t + bow * math.sin(t * math.pi) + pol(q * 1.9 + a + wind * t, (apart * (0.7 + 0.4 * thick) + 0.4 * g) * (1 - fork), 0)
                     pts.append(p + along * ((q % 3 - 1) * 0.42 + 0.1 * math.sin(q * 3)) * fork ** 1.6)
                     rad.append(g * (1 + 0.45 * math.exp(-t * 18) + 0.14 * math.sin(t * 15 + q)) * (1 - 0.3 * fork))
-                root(pts, rad, mix(BARK, PALE, 0.1 + rng.random() * 0.8), 7)
+                root(pts, rad, mix(BARK, PALE, 0.1 + rng.random() * 0.8), 5)
     # curtains of thin roots that have not reached the ground
     for a, r, h, swing, path in mid:
         for k in range(26):

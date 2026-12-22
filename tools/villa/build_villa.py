@@ -26,6 +26,7 @@ def expand_items(v):
     import dining  # noqa: F401
     import furniture  # noqa: F401
     import kit
+    import piano  # noqa: F401
     built = {}
     c = v.col
     tvs, switches = [], []
