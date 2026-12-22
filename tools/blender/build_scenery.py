@@ -35,6 +35,9 @@ from scenery_mountain import build_mountain  # noqa: E402
 from scenery_plants import build_plants  # noqa: E402
 
 build_mountain(emit)
+from scenery_tower import build_tower  # noqa: E402
+
+build_tower(emit)
 SCENERY = list(OBJECTS)
 build_plants(emit)
 PLANTS = OBJECTS[len(SCENERY):]

@@ -9,7 +9,7 @@ import { kelpPatch, seaRockAt } from './seabed';
 export const CELL = 32;
 
 interface KindDef {
-  geos: (() => THREE.BufferGeometry)[];
+  geos: ((fine: boolean) => THREE.BufferGeometry)[];
   mat: SeaMaterialOptions;
   /** most instances drawn at once, per variant */
   cap: number;
@@ -26,7 +26,11 @@ interface KindDef {
   gain?: number;
 }
 
-const four = (f: (seed: number) => THREE.BufferGeometry, n = 3) => Array.from({ length: n }, (_, k) => () => f(k + 1));
+const four = (f: (seed: number, fine: boolean) => THREE.BufferGeometry, n = 3) => Array.from({ length: n }, (_, k) => (fine: boolean) => f(k + 1, fine));
+/** Kinds whose model is the same near and far. */
+const ONE_MODEL = new Set(['seagrass', 'kelp']);
+/** Closer than this (metres) the fine models are used; the lists are sorted out again whenever the camera has moved a few metres. */
+const FINE = 12, STEP = 2.5;
 const KINDS = {
   seagrass: { geos: four(M.seagrass, 2), mat: { motion: 'plant', twoSided: true, translucent: 0.6 }, cap: 7000, far: 40, scale: [0.9, 1.9], tints: [0xffffff, 0xe8ffd0, 0xd8f0b0, 0xfff6c0], lean: 0.3, sink: 0.02 },
   kelp: { geos: four(M.kelp, 2), mat: { motion: 'kelp', twoSided: true, translucent: 1 }, cap: 420, far: 80, scale: [0.55, 1.25], tints: [0xffffff, 0xf0ffd0, 0xffe8b0], lean: 0, sink: 0.05 },
@@ -40,11 +44,11 @@ const KINDS = {
   fan: { geos: four(M.seaFan), mat: { motion: 'plant', twoSided: true, translucent: 0.5 }, cap: 420, far: 60, scale: [0.9, 2.2], tints: [0xa050d0, 0xf06038, 0xe83a58, 0xf2b030, 0xf0e6d0], lean: 0.75, sink: 0.02, gain: 1.2 },
   whips: { geos: four(M.seaWhips), mat: { motion: 'tentacle' }, cap: 380, far: 50, scale: [0.9, 1.9], tints: [0xe84838, 0xf28a30, 0xf2e8d8, 0xd858a8, 0xf0d040], lean: 0.6, sink: 0.02, gain: 1.2 },
   anemone: { geos: four(M.anemone, 2), mat: { motion: 'tentacle' }, cap: 90, far: 40, scale: [1.0, 1.7], tints: [0xf2e2c2, 0xe6a8c8, 0xb8e8b0, 0xd8b8f0], lean: 0.8, sink: 0.01, gain: 1.15 },
-  starfish: { geos: [M.starfish], mat: { pattern: 'pores' }, cap: 260, far: 34, scale: [0.8, 1.7], tints: [0xf07030, 0xe03838, 0x3858d8, 0xf0b838, 0xb058c8], lean: 1, sink: 0.004, gain: 1.15 },
-  urchin: { geos: [() => M.urchin(1)], mat: {}, cap: 260, far: 34, scale: [0.9, 1.6], tints: [0x3a2a48, 0x2a2a34, 0x5a2a3a], lean: 1, sink: 0.01 },
-  clam: { geos: [M.giantClam], mat: { motion: 'clam', twoSided: true, sheen: 0.5 }, cap: 70, far: 44, scale: [0.9, 1.5], tints: [0xffffff, 0xf0ffe0, 0xffe8f8], lean: 0.8, sink: 0.07, shadow: true },
-  scallop: { geos: [M.scallop], mat: { twoSided: true, sheen: 0.6 }, cap: 200, far: 30, scale: [0.9, 1.5], tints: [0xf6d8c8, 0xf2a890, 0xf6f0e0, 0xe8b860, 0xd898c8], lean: 1, sink: 0.004, gain: 1.2 },
-  spiral: { geos: [M.spiralShell], mat: { sheen: 0.6 }, cap: 200, far: 30, scale: [0.9, 1.6], tints: [0xf2e6d2, 0xe8c090, 0xf0b0a0, 0xc8d8e8], lean: 1, sink: 0.01, gain: 1.2 },
+  starfish: { geos: four(M.starfish, 1), mat: { pattern: 'pores' }, cap: 260, far: 34, scale: [0.8, 1.7], tints: [0xf07030, 0xe03838, 0x3858d8, 0xf0b838, 0xb058c8], lean: 1, sink: 0.004, gain: 1.15 },
+  urchin: { geos: four(M.urchin, 1), mat: {}, cap: 260, far: 34, scale: [0.9, 1.6], tints: [0x3a2a48, 0x2a2a34, 0x5a2a3a], lean: 1, sink: 0.01 },
+  clam: { geos: four(M.giantClam, 1), mat: { motion: 'clam', twoSided: true, sheen: 0.5 }, cap: 70, far: 44, scale: [0.9, 1.5], tints: [0xffffff, 0xf0ffe0, 0xffe8f8], lean: 0.8, sink: 0.07, shadow: true },
+  scallop: { geos: four(M.scallop, 1), mat: { twoSided: true, sheen: 0.6 }, cap: 200, far: 30, scale: [0.9, 1.5], tints: [0xf6d8c8, 0xf2a890, 0xf6f0e0, 0xe8b860, 0xd898c8], lean: 1, sink: 0.004, gain: 1.2 },
+  spiral: { geos: four(M.spiralShell, 1), mat: { sheen: 0.6 }, cap: 200, far: 30, scale: [0.9, 1.6], tints: [0xf2e6d2, 0xe8c090, 0xf0b0a0, 0xc8d8e8], lean: 1, sink: 0.01, gain: 1.2 },
 } satisfies Record<string, KindDef>;
 export type FloraKind = keyof typeof KINDS;
 const ORDER = Object.keys(KINDS) as FloraKind[];
@@ -60,7 +64,7 @@ interface CellData {
   empty: boolean;
 }
 
-interface Batch { mesh: THREE.InstancedMesh; kind: FloraKind; variant: number; def: KindDef }
+interface Batch { mesh: THREE.InstancedMesh; /** the detailed model, for the ones close by */ fine: THREE.InstancedMesh | null; kind: FloraKind; variant: number; def: KindDef }
 
 /**
  * Sea grass, kelp, corals, sponges and the small things lying about on the bottom. Where each one stands is worked
@@ -76,6 +80,7 @@ export class SeaFlora {
   private queue: [number, number][] = [];
   private at = '';
   private dirty = true;
+  private last = new THREE.Vector3(1e9, 0, 0);
   private active: CellData[] = [];
   /** ids of shells that were picked up and pearls that were taken, with the time they come back */
   private taken = new Map<string, number>();
@@ -87,14 +92,18 @@ export class SeaFlora {
       const def: KindDef = KINDS[kind];
       const mat = seaMaterial(def.mat);
       def.geos.forEach((make, variant) => {
-        const mesh = new THREE.InstancedMesh(make(), mat, def.cap);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(def.cap * 3), 3);
-        if (def.mat.motion === 'clam') mesh.geometry.setAttribute('aInst', new THREE.InstancedBufferAttribute(new Float32Array(def.cap * 4).fill(1), 4));
-        mesh.count = 0; mesh.frustumCulled = false;
-        mesh.castShadow = !!def.shadow; mesh.receiveShadow = true;
-        mesh.name = `sea-${kind}-${variant}`;
-        this.group.add(mesh);
-        this.batches.push({ mesh, kind, variant, def });
+        const build = (fine: boolean, cap: number) => {
+          const mesh = new THREE.InstancedMesh(make(fine), mat, cap);
+          mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+          if (def.mat.motion === 'clam') mesh.geometry.setAttribute('aInst', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4).fill(1), 4));
+          mesh.count = 0; mesh.frustumCulled = false;
+          mesh.castShadow = !!def.shadow; mesh.receiveShadow = true;
+          mesh.name = `sea-${kind}-${variant}${fine ? '-fine' : ''}`;
+          this.group.add(mesh);
+          return mesh;
+        };
+        const mesh = build(false, def.cap), fine = ONE_MODEL.has(kind) ? null : build(true, Math.min(def.cap, 90));
+        this.batches.push({ mesh, fine, kind, variant, def });
       });
     }
   }
@@ -120,6 +129,13 @@ export class SeaFlora {
   /** The anemones of one cell (worked out now if nobody has been near yet). */
   anemonesIn(cx: number, cz: number): Placed[] { return this.cell(cx, cz, true)!.anemones; }
 
+  private fixed: { kind: FloraKind; p: [number, number, number]; n: [number, number, number]; scale: number }[] = [];
+  private bare: [number, number, number][] = [];
+  /** Something growing at a chosen spot, on a surface that faces `n` (the ruins, the arch). Call before the first frame. */
+  fix(kind: FloraKind, p: [number, number, number], n: [number, number, number], scale: number): void { this.fixed.push({ kind, p, n, scale }); }
+  /** Keep a round patch of the bottom free of what grows by itself. */
+  keepBare(x: number, z: number, r: number): void { this.bare.push([x, z, r]); }
+
   private takenKey = (p: Placed) => `${p.kind}:${p.id}`;
   isTaken(p: Placed): boolean { return this.taken.has(this.takenKey(p)); }
   /** Pick a shell up, or take a clam's pearl: it is gone until `until` (game time in seconds). */
@@ -134,15 +150,17 @@ export class SeaFlora {
     if (!wet || Math.hypot(x0 + CELL / 2, z0 + CELL / 2) > 830) return data;
     const r = cellRandom(cx, cz, 900);
     let serial = 0;
-    const put = (kind: FloraKind, x: number, z: number, opts: { scale?: number; yaw?: number; lean?: number } = {}) => {
+    const put = (kind: FloraKind, x: number, z: number, opts: { scale?: number; yaw?: number; lean?: number; at?: [number, number, number]; n?: [number, number, number] } = {}) => {
       const def: KindDef = KINDS[kind], variant = Math.floor(r() * def.geos.length), key = `${kind}:${variant}`;
       let list = data.lists.get(key);
       if (!list) { list = { m: [], c: [], ids: [] }; data.lists.set(key, list); }
-      const y = w.terrainAt(x, z) - def.sink, sc = opts.scale ?? def.scale[0] + (def.scale[1] - def.scale[0]) * r() * r();
+      const y = opts.at ? opts.at[1] - def.sink : w.terrainAt(x, z) - def.sink, sc = opts.scale ?? def.scale[0] + (def.scale[1] - def.scale[0]) * r() * r();
       w.terrainNormalAt(x, z, this.n);
       const lean = opts.lean ?? def.lean;
       this.euler.set(Math.atan2(this.n.z, this.n.y) * lean, opts.yaw ?? r() * Math.PI * 2, -Math.atan2(this.n.x, this.n.y) * lean);
-      this.mat4.compose(this.v.set(x, y, z), this.quat.setFromEuler(this.euler), this.s.set(sc, sc * (0.85 + 0.3 * r()), sc));
+      this.quat.setFromEuler(this.euler);
+      if (opts.n) this.quat.setFromUnitVectors(UP, this.v.set(...opts.n)).multiply(TURN.setFromAxisAngle(UP, r() * 6.283));
+      this.mat4.compose(this.v.set(x, y, z), this.quat, this.s.set(sc, sc * (0.85 + 0.3 * r()), sc));
       for (let k = 0; k < 16; k++) list.m.push(this.mat4.elements[k]);
       const g = (def.gain ?? 1) * (0.82 + 0.3 * r());
       this.col.setHex(def.tints[Math.floor(r() * def.tints.length)]);
@@ -153,12 +171,15 @@ export class SeaFlora {
       return { kind, variant, x, y, z, scale: sc, id } as Placed;
     };
 
+    const bare = this.bare.filter((q) => Math.abs(q[0] - x0 - CELL / 2) < CELL + q[2] && Math.abs(q[1] - z0 - CELL / 2) < CELL + q[2]);
+    const isBare = (x: number, z: number) => bare.some((q) => Math.hypot(x - q[0], z - q[1]) < q[2]);
+    for (const f of this.fixed) if (Math.floor(f.p[0] / CELL) === cx && Math.floor(f.p[2] / CELL) === cz) put(f.kind, f.p[0], f.p[2], { at: f.p, n: f.n, scale: f.scale });
     // ---- reef and open bottom: one candidate every 1.7 m
     const STEP = 1.45, N = Math.floor(CELL / STEP);
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
       const x = x0 + (a + r()) * STEP, z = z0 + (b + r()) * STEP, u = r(), pick = r();
       const d = -w.terrainAt(x, z);
-      if (d < 1.2 || Math.hypot(x, z) > 800) continue;
+      if (d < 1.2 || Math.hypot(x, z) > 800 || isBare(x, z)) continue;
       const rock = seaRockAt(x, z), flat = w.terrainSteepAt(x, z);
       if (rock > 0.4) {
         // corals crowd together in gardens and leave bare rock between them
@@ -208,7 +229,7 @@ export class SeaFlora {
     for (let a = 0; a < GN; a++) for (let b = 0; b < GN; b++) {
       const x = x0 + (a + r()) * G, z = z0 + (b + r()) * G, u = r();
       const meadow = smoothstep(-0.12, 0.2, fbm(x / 38 + 9, z / 38 - 4, 2, 401)) * smoothstep(-0.45, 0.05, noise2(x / 5, z / 5, 402));
-      if (u > meadow) continue;
+      if (u > meadow || isBare(x, z)) continue;
       const d = -w.terrainAt(x, z);
       if (d < 1.4 || d > 9.5 || seaRockAt(x, z) > 0.3 || w.terrainSteepAt(x, z) < 0.85) continue;
       put('seagrass', x, z);
@@ -235,8 +256,10 @@ export class SeaFlora {
     // new cells are worked out a couple per frame, so swimming into new water never stalls
     for (let k = 0; k < 2 && this.queue.length; k++) { const [a, b] = this.queue.pop()!; this.cell(a, b, true); this.dirty = true; }
     for (const [key, until] of this.taken) if (time > until) { this.taken.delete(key); this.dirty = true; }
+    if (reach > 0 && cam.distanceToSquared(this.last) > STEP * STEP) this.dirty = true;
     if (!this.dirty) return;
-    this.dirty = false;
+    this.dirty = false; this.last.copy(cam);
+    const fineAt = this.density < 0.7 ? FINE * 0.6 : FINE;
     this.active.length = 0;
     const span = Math.ceil(reach / CELL);
     for (let a = -span; a <= span && reach > 0; a++) for (let b = -span; b <= span; b++) {
@@ -247,32 +270,41 @@ export class SeaFlora {
     this.active.sort((p, q) => dist(p) - dist(q));
     const thin = Math.min(1, this.density);
     for (const bt of this.batches) {
-      const key = `${bt.kind}:${bt.variant}`, m = bt.mesh.instanceMatrix.array as Float32Array, col = bt.mesh.instanceColor!.array as Float32Array;
-      const instAttr = bt.kind === 'clam' ? bt.mesh.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute : null, inst = instAttr ? instAttr.array as Float32Array : null;
-      if (instAttr) instAttr.needsUpdate = true;
-      let n = 0;
+      const key = `${bt.kind}:${bt.variant}`, lo = this.open(bt.mesh, bt.kind), hi = bt.fine && this.open(bt.fine, bt.kind);
       for (const c of this.active) {
-        if (dist(c) > Math.min(bt.def.far, reach) + CELL * 0.72) break;
+        const away = dist(c);
+        if (away > Math.min(bt.def.far, reach) + CELL * 0.72) break;
         const list = c.lists.get(key);
         if (!list) continue;
-        const count = list.ids.length;
-        for (let i = 0; i < count && n < bt.def.cap; i++) {
+        const count = list.ids.length, mixed = hi !== null && away < fineAt + CELL * 0.72, src = list.m;
+        for (let i = 0; i < count; i++) {
           // thinning for slower machines drops the same instances every time
           if (thin < 1 && ((list.ids[i] * 0.6180339887) % 1) > thin && bt.kind !== 'clam') continue;
           const gone = this.taken.size > 0 && this.taken.has(`${bt.kind}:${list.ids[i]}`);
           if (gone && bt.kind !== 'clam') continue;
-          if (inst) inst[n * 4 + 1] = gone ? 0 : 1;        // a clam whose pearl was taken stays shut
-          for (let k = 0; k < 16; k++) m[n * 16 + k] = list.m[i * 16 + k];
-          col[n * 3] = list.c[i * 3]; col[n * 3 + 1] = list.c[i * 3 + 1]; col[n * 3 + 2] = list.c[i * 3 + 2];
-          n++;
+          const o = i * 16, near = mixed && hi.n < hi.cap && Math.hypot(src[o + 12] - cam.x, src[o + 13] - cam.y, src[o + 14] - cam.z) < fineAt, to = near ? hi : lo, n = to.n;
+          if (n >= to.cap) continue;
+          if (to.inst) to.inst[n * 4 + 1] = gone ? 0 : 1;        // a clam whose pearl was taken stays shut
+          for (let k = 0; k < 16; k++) to.m[n * 16 + k] = src[o + k];
+          to.col[n * 3] = list.c[i * 3]; to.col[n * 3 + 1] = list.c[i * 3 + 1]; to.col[n * 3 + 2] = list.c[i * 3 + 2];
+          to.n++;
         }
       }
-      bt.mesh.count = n;
-      bt.mesh.visible = n > 0;
-      bt.mesh.instanceMatrix.needsUpdate = true; bt.mesh.instanceColor!.needsUpdate = true;
+      this.close(lo); if (hi) this.close(hi);
     }
   }
 
+  private open(mesh: THREE.InstancedMesh, kind: FloraKind) {
+    const at = kind === 'clam' ? mesh.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute : null;
+    return { mesh, n: 0, cap: mesh.instanceMatrix.count, m: mesh.instanceMatrix.array as Float32Array, col: mesh.instanceColor!.array as Float32Array, at, inst: at ? at.array as Float32Array : null };
+  }
+  private close(b: ReturnType<SeaFlora['open']>): void {
+    const upload = (a: THREE.BufferAttribute, size: number) => { a.clearUpdateRanges(); if (b.n) { a.addUpdateRange(0, b.n * size); a.needsUpdate = true; } };
+    b.mesh.count = b.n; b.mesh.visible = b.n > 0;
+    upload(b.mesh.instanceMatrix, 16); upload(b.mesh.instanceColor!, 3); if (b.at) upload(b.at, 4);
+  }
+
   /** Instances drawn right now, for the frame-rate notes. */
-  get drawn(): number { return this.batches.reduce((s, b) => s + b.mesh.count, 0); }
+  get drawn(): number { return this.batches.reduce((s, b) => s + b.mesh.count + (b.fine?.count ?? 0), 0); }
 }
+const UP = new THREE.Vector3(0, 1, 0), TURN = new THREE.Quaternion();

@@ -129,7 +129,7 @@ export class Sky {
             col = mix(col, cc, cover * fade * 0.93);
           }
           // soften the horizon into the fog colour
-          col = mix(col, uFogColor, smoothstep(0.06, -0.02, d.y) * 0.9);
+          col = mix(col, uFogColor, max(smoothstep(0.06, -0.02, d.y) * 0.9, step(0.02, uFogDensity)));      // (under water there is only water)
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
