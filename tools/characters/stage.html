@@ -79,6 +79,18 @@ let fishing = null, gear = null, camYaw = Math.PI;
 if (water) {
   fishing = new Fishing({ world: terrain, player, input, audio, group, notify() {}, store: new Store('x', false) }, [{ x: 0, z: 0, yaw: 0, water: 'sea' }]);
 }
+// bell, deckbell, drums, chime, well: the plaything itself, with side=<which side of it the player starts on>
+let toy = null;
+if (['bell', 'deckbell', 'drums', 'chime', 'well'].includes(act)) {
+  const { registerParts } = await import('/src/core/Assets.ts'), { Models } = await import('/src/game/play/kit.ts');
+  const props = new Map(), loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+  for (const f of ['play', 'scenery']) registerParts(props, await loader.loadAsync(`/models/${f}.glb`), false);
+  const ctx = { world: terrain, player, input, audio, synth: audio, models: new Models({ props, tex: {} }), group, notify() {}, camera: { position: new THREE.Vector3() } };
+  const { Instruments } = await import('/src/game/play/Instruments.ts'), { Chimes } = await import('/src/game/play/Chimes.ts'), { Sundries } = await import('/src/game/play/Sundries.ts');
+  toy = act === 'bell' ? new Instruments(ctx, [{ x: 0, y: -0.5, z: 0, yaw: num('turn', 0) }], []) : act === 'deckbell' ? new Instruments(ctx, [], [], [{ x: 0, y: 2.34, z: 0, floor: 0 }])
+    : act === 'drums' ? new Instruments(ctx, [], [{ x: 0, z: 0, yaw: num('turn', 0) }]) : act === 'chime' ? new Chimes(ctx, [{ x: 0, y: num('hook', 2.2), z: 0, floor: 0 }]) : new Sundries(ctx, [], [{ x: 0, z: 0, yaw: num('turn', 0) }], []);
+  if (act === 'well') group.add(ctx.models.spawn('well'));
+}
 if (cliff || high) {
   const inv = new Inventory(false);
   for (const [id, n] of [['piton', 8], ['glider', 1], ['jetpack', 1], ['ropegun', 1]]) inv.add(id, n);
@@ -99,7 +111,7 @@ if (q.has('fp')) {
 }
 const step = (dt = 1 / 60) => {
   if (fp) { fp.ride = fishing?.busy ? 'fishing' : ''; fp.begin(dt, input, false); if (q.has('eyes')) fp.aim(); camYaw = fp.rig0.yaw; }
-  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); fp?.arms(dt); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input); fp?.view(dt, time);
+  gear?.update(dt, input, cam); player.update(dt, input, camYaw, time); fp?.arms(dt); gear?.follow(dt, time); snacks.update(dt); fishing?.update(dt, time, input); toy?.update(dt, time, input); fp?.view(dt, time);
   hits.clear(); time += dt;
 };
 const run = (s) => { for (let i = Math.round(s * 60); i > 0; i--) step(); };
@@ -114,6 +126,9 @@ else if (act === 'fish') {
   Math.random = () => 0.5;
   const strike = num('strike', 8.2);
   plan.push([strike, () => fishing.overlay((_t, fn) => fn(), () => {})]);
+} else if (toy) {
+  const s = num('side', 1); player.teleport(...{ bell: [1.6, 0.7 * s], deckbell: [0.3, 0.8 * s], drums: [0.2, -1 * s], chime: [0.1, -0.55 * s], well: [1.7, 0.7 * s] }[act], 0);
+  run(0.4); toy.offer(player, 0).act(); while (['walk', 'idle'].includes(player.anim) && time < 5) step();
 } else if (act === 'tree') {     // tr=<radius> tb=<lean>
   const r = num('tr', 0.17), lean = num('tb', 0), trunk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 12, 32).translate(0, 6, 0), new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 1 }));
   trunk.position.set(0, 0, 1); trunk.rotation.x = Math.atan(lean); trunk.castShadow = trunk.receiveShadow = true; scene.add(trunk);
