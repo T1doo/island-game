@@ -57,6 +57,9 @@ const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
 const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5 };
 
+/** Low growth that disappears under a floor that is built over it. */
+const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA']);
+
 /** The plants of one model that the bake put in one 100 m cell, as the placement loop made them. */
 interface Raw { type: string; name: string; key: string; def: TypeDef; parts: PropPart[]; matrices: Float32Array; colors: Float32Array; first: number; count: number }
 /** One level of detail of one model, either for the view or for the shadow map: its meshes share one set of instance buffers. */
@@ -70,6 +73,8 @@ interface DrawSet {
 interface Batch {
   def: TypeDef; matrices: Float32Array; colors: Float32Array; fruit: Float32Array | null; starts: number[];
   view: DrawSet[]; shadow: DrawSet[]; dirty: boolean; fade: THREE.IUniform<number>;
+  /** low plants without a trunk: a house may be built over them (see clearUnder) */
+  low: boolean;
 }
 interface Square { box: THREE.Box3; sphere: THREE.Sphere; groups: Int32Array; d: number }   // groups: [batch, group, batch, group, …]; d: distance at the last sort
 
@@ -214,7 +219,7 @@ export class Vegetation {
       const fruity = parts.some((part) => part.lods[0].getAttribute('aPiece'));
       const batch: Batch = {
         def, matrices: new Float32Array(total * 16), colors: new Float32Array(total * 3), fruit: fruity ? new Float32Array(total).fill(1) : null,
-        starts: [], view: [], shadow: [], dirty: true, fade: this.fadeFor(list[0].type, def),
+        starts: [], view: [], shadow: [], dirty: true, fade: this.fadeFor(list[0].type, def), low: LOW.has(list[0].type),
       };
       const index = this.batches.push(batch) - 1;
       const slots = fruity ? (this.fruitSlots[key] ??= []) : null;
@@ -300,6 +305,31 @@ export class Vegetation {
   setFruit(name: string, index: number, share: number): void {
     const slot = this.fruitSlots[name]?.[index];
     if (slot && slot.batch.fruit) { slot.batch.fruit[slot.at] = share; slot.batch.dirty = true; }
+  }
+
+  private cleared: { batch: Batch; at: number; m: Float32Array }[] = [];
+
+  /** Take the low plants off these rectangles; whatever an earlier call took away and is no longer covered comes back. */
+  clearUnder(rects: { minX: number; maxX: number; minZ: number; maxZ: number }[]): void {
+    for (const c of this.cleared) { c.batch.matrices.set(c.m, c.at * 16); c.batch.dirty = true; }
+    this.cleared.length = 0;
+    if (!rects.length) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const r of rects) { x0 = Math.min(x0, r.minX); x1 = Math.max(x1, r.maxX); z0 = Math.min(z0, r.minZ); z1 = Math.max(z1, r.maxZ); }
+    for (const sq of this.squares) {
+      if (sq.box.max.x < x0 || sq.box.min.x > x1 || sq.box.max.z < z0 || sq.box.min.z > z1) continue;
+      for (let g = 0; g < sq.groups.length; g += 2) {
+        const batch = this.batches[sq.groups[g]], k = sq.groups[g + 1];
+        if (!batch.low) continue;
+        for (let at = batch.starts[k]; at < batch.starts[k + 1]; at++) {
+          const o = at * 16, x = batch.matrices[o + 12], z = batch.matrices[o + 14];
+          if (!rects.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ)) continue;
+          this.cleared.push({ batch, at, m: batch.matrices.slice(o, o + 16) });
+          batch.matrices.fill(0, o, o + 12);
+          batch.dirty = true;
+        }
+      }
+    }
   }
 
   private materialFor(type: string, def: TypeDef, part: PropPart) {

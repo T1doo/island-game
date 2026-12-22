@@ -29,6 +29,9 @@ export interface Block {
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
 export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number }
 
+/** A hull in the world; `camera`: the camera boom stays out of it. */
+export type PlacedHull = HullInst & { name: string; camera: boolean };
+
 /** Body height used against the underside of blocks (door lintels, beams). */
 const HEAD = 1.7;
 /** A hull's walls come out a little thicker than drawn (see Hull.CELL): take that off the body so that doorways keep their width. */
@@ -61,6 +64,21 @@ export interface Under {
   steepAt(x: number, z: number): number;
 }
 
+/** A solid thing that moves (a ship): boxes in its own space, carried by `matrix`. */
+export interface Mover {
+  /** own space to world, and back. Kept up to date by the owner. */
+  readonly matrix: THREE.Matrix4;
+  readonly inverse: THREE.Matrix4;
+  /** nothing of it lies further than this from its origin, seen from above */
+  readonly radius: number;
+  /** the boxes near a point of its own space */
+  near(x: number, z: number): readonly Block[];
+  /** a point of its own space that lies over the hull, between the keel and the mast tops */
+  covers(p: THREE.Vector3): boolean;
+  /** a covered point where feet and cameras stay dry although the sea stands around the hull */
+  dry(p: THREE.Vector3): boolean;
+}
+
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
 export class World {
   readonly meta: WorldMeta;
@@ -83,9 +101,9 @@ export class World {
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
   private readonly blockGrid = new Map<number, Block[]>();
-  private readonly hullGrid = new Map<number, HullInst[]>();
+  private readonly hullGrid = new Map<number, PlacedHull[]>();
   /** every hull registered with addHull; `camera`: the boom stays out of it */
-  readonly hulls: (HullInst & { name: string; camera: boolean })[] = [];
+  readonly hulls: PlacedHull[] = [];
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
@@ -204,6 +222,7 @@ export class World {
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
     }
+    if (this.movers.length) g = Math.max(g, this.moverGround(x, z, feetY));
     const hulls = this.hullGrid.get(this.key(x, z));
     if (hulls) for (const s of hulls) { const top = hullFloor(s, x, z, feetY + STEP); if (top > g) g = top; }
     return g;
@@ -236,6 +255,43 @@ export class World {
     return d;
   }
 
+  /** Solid things that move: ships. Their blocks are in their own space and are tested there (see Mover). */
+  readonly movers: Mover[] = [];
+  private mp = new THREE.Vector3();
+
+  /** The ship whose hull (seen from above) covers this point, with the feet somewhere between keel and mast top; or null. */
+  aboard(x: number, y: number, z: number): Mover | null {
+    for (const m of this.movers) {
+      const dx = x - m.matrix.elements[12], dz = z - m.matrix.elements[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      if (m.covers(this.mp.set(x, y, z).applyMatrix4(m.inverse))) return m;
+    }
+    return null;
+  }
+
+  private moverGround(x: number, z: number, feetY: number): number {
+    let g = -Infinity;
+    for (const m of this.movers) {
+      const e = m.matrix.elements, dx = x - e[12], dz = z - e[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse);
+      let top = -Infinity;
+      for (const b of m.near(q.x, q.z)) if (!b.off && b.y1 > top && q.y > b.y1 - STEP && q.x >= b.minX && q.x <= b.maxX && q.z >= b.minZ && q.z <= b.maxZ) top = b.y1;
+      if (top > -Infinity) g = Math.max(g, feetY + (top - q.y) / Math.max(0.5, e[5]));      // straight up or down from the feet to a slightly tilted deck
+    }
+    return g;
+  }
+
+  private moverWall(x: number, z: number, feetY: number): boolean {
+    for (const m of this.movers) {
+      const dx = x - m.matrix.elements[12], dz = z - m.matrix.elements[14];
+      if (dx * dx + dz * dz > m.radius * m.radius) continue;
+      const q = this.mp.set(x, feetY, z).applyMatrix4(m.inverse);
+      for (const b of m.near(q.x, q.z)) if (!b.off && b.y1 > q.y + STEP && b.y0 < q.y + HEAD && q.x >= b.minX && q.x <= b.maxX && q.z >= b.minZ && q.z <= b.maxZ) return true;
+    }
+    return false;
+  }
+
   /** Keep a circle free of plants and rocks. Call before the vegetation is placed. */
   keepClear(x: number, z: number, r: number): void {
     const H = World.HASH;
@@ -247,9 +303,10 @@ export class World {
     }
   }
 
-  isClear(x: number, z: number, margin = 0): boolean {
+  /** `except`: a circle [x, z, r] that does not count. */
+  isClear(x: number, z: number, margin = 0, except?: readonly number[]): boolean {
     const list = this.clearGrid.get(this.key(x, z));
-    if (list) for (let k = 0; k < list.length; k += 3) if (Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
+    if (list) for (let k = 0; k < list.length; k += 3) if (!(except && except[0] === list[k] && except[1] === list[k + 1] && except[2] === list[k + 2]) && Math.hypot(x - list[k], z - list[k + 1]) < list[k + 2] + margin) return true;
     return false;
   }
 
@@ -268,8 +325,12 @@ export class World {
     return (2 * e) / Math.hypot(dx, 2 * e, dz);
   }
 
-  /** Water surface height at a point, or -Infinity when there is no water body there. */
-  waterAt(x: number, z: number, time: number): number {
+  /**
+   * Water surface height at a point, or -Infinity when there is no water body there. With `y` given, the answer is for
+   * something at that height: inside a ship's hull and on its decks there is no water.
+   */
+  waterAt(x: number, z: number, time: number, y?: number): number {
+    if (y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
     if (this.under?.active) return this.under.waterAt(x, z);
     for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ) return q.level;
     const pool = this.meta.landmarks.pool;
@@ -330,7 +391,7 @@ export class World {
   }
 
   /** Register a model whose collision is its own drawn shape (see Hull): walls, posts, floors, stairs and ceilings. */
-  addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): void {
+  addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): PlacedHull {
     const inst = { name, hull, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), scale, camera };
     this.hulls.push(inst);
     const H = World.HASH, r = hull.radius * scale + 0.4;
@@ -340,12 +401,37 @@ export class World {
       if (!list) { list = []; this.hullGrid.set(key, list); }
       list.push(inst);
     }
+    return inst;
   }
 
-  /** Is this point inside the drawn shape of a building? */
-  hullAt(x: number, y: number, z: number): boolean {
+  /** Take a hull out of the world again (a piece of a house that was pulled down). */
+  removeHull(inst: PlacedHull): void {
+    const at = this.hulls.indexOf(inst);
+    if (at < 0) return;
+    this.hulls.splice(at, 1);
+    const H = World.HASH, r = inst.hull.radius * inst.scale + 0.4;
+    for (let a = Math.floor((inst.x - r) / H); a <= Math.floor((inst.x + r) / H); a++) for (let b = Math.floor((inst.z - r) / H); b <= Math.floor((inst.z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512), list = this.hullGrid.get(key), k = list ? list.indexOf(inst) : -1;
+      if (!list || k < 0) continue;
+      list.splice(k, 1);
+      if (!list.length) this.hullGrid.delete(key);
+    }
+  }
+
+  /** The hull that this point is inside of, or null; `accept` can leave some out. */
+  hullAt(x: number, y: number, z: number, accept?: (hull: PlacedHull) => boolean): PlacedHull | null {
     const hulls = this.hullGrid.get(this.key(x, z));
-    if (hulls) for (const s of hulls) if (hullAt(s, x, y, z)) return true;
+    if (hulls) for (const s of hulls) if ((!accept || accept(s)) && hullAt(s, x, y, z)) return s;
+    return null;
+  }
+
+  /** Does a solid block (a floor, a wall or a piece of furniture made by hand) reach into this box? */
+  blockIn(minX: number, maxX: number, minZ: number, maxZ: number, y0: number, y1: number): boolean {
+    const H = World.HASH;
+    for (let a = Math.floor(minX / H); a <= Math.floor(maxX / H); a++) for (let c = Math.floor(minZ / H); c <= Math.floor(maxZ / H); c++) {
+      const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
+      if (list) for (const b of list) if (b.maxX > minX && b.minX < maxX && b.maxZ > minZ && b.minZ < maxZ && b.y1 > y0 && b.y0 < y1) return true;
+    }
     return false;
   }
 
@@ -476,6 +562,7 @@ export class World {
   private rockHit = -Infinity;
 
   private wallAt(x: number, z: number, feetY: number, climbing = false): boolean {
+    if (this.movers.length && this.moverWall(x, z, feetY)) return true;
     const blocks = this.blockGrid.get(this.key(x, z));
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > feetY + STEP && b.y0 < feetY + HEAD && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return true;
@@ -502,7 +589,7 @@ export class World {
     if (this.under?.active) { this.rockHit = -Infinity; this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
     this.resolveHulls(pos, radius, feetY, prevX, prevZ);
     this.rockHit = -Infinity;
-    if (!this.solidGrid.size && !this.blockGrid.size) return -Infinity;
+    if (!this.solidGrid.size && !this.blockGrid.size && !this.movers.length) return -Infinity;
     const R = World.RING;
     for (let iter = 0; iter < 14; iter++) {
       let px = 0, pz = 0, hit = false;

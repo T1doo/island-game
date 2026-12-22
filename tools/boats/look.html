@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Development page: the sail pack with its real materials, outside the game. Used by tools/boats/look.mjs. -->
+<html><body style="margin:0;background:#9fc4dc"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { registerParts } from '/src/core/Assets.ts';
+import { G } from '/src/render/globals.ts';
+import { SailMaterials, buildModel, lampLight } from '/src/game/sail/materials.ts';
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fc4dc);
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0xb09a72, 1.3));
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.0); sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+const [sx, sy, sz] = (q.get('sun') || '12,18,9').split(',').map(Number);
+sun.position.set(sx, sy, sz).normalize().multiplyScalar(60);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 130 });
+scene.add(sun, sun.target); sun.target.position.set(0, 6, 0); sun.position.y += 6;
+G.uSunDir.value.copy(sun.position).normalize(); G.uSunDisc.value.copy(G.uSunDir.value);
+const props = new Map();
+registerParts(props, await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/sail.glb'), false);
+const mats = new SailMaterials('/');
+const root = new THREE.Group(); scene.add(root);
+const put = (name, x = 0, y = 0, z = 0, ry = 0) => { const g = buildModel(props, mats, name, true, '#' + (q.get('tint') || 'd9553f')); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g; };
+if (!q.get('asset')) {
+  for (const n of ['ship_hull', 'ship_fine', 'ship_in', 'ship_rig', 'ship_rudder']) put(n);
+  put('ship_wheel', 0, 7.0, -12.6); put('ship_bell', 0, 7.5, -7.58); put('ship_boom', 0, 0, -10.2);
+  const { SHIP_YARDS, SHIP_HALF } = await import('/src/game/sail/ship.gen.ts');
+  for (const [n, [z, y]] of Object.entries(SHIP_YARDS)) put('ship_yard_' + n, 0, y, z);
+  const gun = (x, y, z, s) => { put('ship_carriage', x, y, z, s * Math.PI / 2); put('ship_barrel', x, y + 0.62, z, s * Math.PI / 2); };
+  for (const s of [1, -1]) { for (const z of [-5.4, -2.2, 1, 4.2, 7.4]) gun(s * (SHIP_HALF[Math.round(z) + 19] - 1.15), 0.9, z, s); for (const z of [3.4, 7]) gun(s * (SHIP_HALF[Math.round(z) + 19] - 1.2), 3.3, z, s); }
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x2f8fa3, roughness: 0.4, transparent: true, opacity: 0.8 }));
+  sea.rotation.x = -Math.PI / 2; if (!q.get('dry')) scene.add(sea);
+} else { let x = 0; for (const n of q.get('asset').split(',')) { put(n, x); x += +(q.get('gap') || 3); } }
+await mats.ready();
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 500);
+renderer.shadowMap.needsUpdate = true;
+window.__view = (c, t, fov) => {
+  cam.position.set(...c); cam.lookAt(...t); cam.fov = fov; cam.updateProjectionMatrix(); G.uCamPos.value.copy(cam.position);
+  renderer.render(scene, cam); return renderer.domElement.toDataURL('image/jpeg', 0.92);
+};
+window.__done = true;
+</script></body></html>
