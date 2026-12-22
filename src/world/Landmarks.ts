@@ -117,9 +117,12 @@ export class Landmarks {
 
   /** A lamp post whose lantern hangs towards `yaw`. */
   private lamp(x: number, z: number, yaw: number, r = 7.5): void {
-    const w = this.world;
-    this.put('lampPost', x, z, yaw, { solid: 'post', far: 320 }, 0.8);
-    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: w.terrainAt(x, z) + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
+    const w = this.world, corners = [[0.22, 0.22], [-0.22, 0.22], [0.22, -0.22], [-0.22, -0.22]].map(([a, b]) => w.terrainAt(x + a, z + b));
+    // on a slope the post stands on a squared footing that reaches down to the lowest corner
+    const hi = Math.max(...corners), lo = Math.min(...corners), sloping = hi - lo > 0.14, y = sloping ? hi + 0.04 : w.terrainAt(x, z);
+    if (sloping) this.route.trail.side.piers.push({ x, z, y, low: lo - 0.5, yaw, half: 0.26 });
+    this.put('lampPost', x, z, yaw, { y, solid: 'post', far: 320 }, 0.8);
+    this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: y + 2.55, z: z + Math.cos(yaw) * 0.6, r, color: WARM });
   }
 
   /** A lamp post on the edge of the stone path at station `i`, level with it; false where there is no room. */
@@ -618,8 +621,13 @@ export class Landmarks {
     for (const id of ['pool', 'east']) {                // and one at the beginning of each of the two paths
       const P = w.meta.paths.find((p) => p.id === id)?.pts;
       if (!P) continue;
-      const k = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 6.5), [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), sd = id === 'pool' ? 1 : -1;
-      this.lamp(bx + (bz - az) / l * 1.7 * sd, bz - (bx - ax) / l * 1.7 * sd, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
+      const first = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 6.5), side = id === 'pool' ? 1 : -1;
+      place: for (let k = first; k < first + 4 && k < P.length; k++) for (const sd of [side, -side]) {      // the first even spot, not out on the rock
+        const [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), x = bx + (bz - az) / l * 1.7 * sd, z = bz - (bx - ax) / l * 1.7 * sd;
+        if (w.terrainSteepAt(x, z) < 0.84 || Math.abs(w.terrainAt(x, z) - w.terrainAt(bx, bz)) > 0.7) continue;
+        this.lamp(x, z, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
+        break place;
+      }
     }
   }
 

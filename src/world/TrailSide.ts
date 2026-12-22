@@ -2,6 +2,7 @@ import type { PlaceOptions } from './Dressing';
 import { Carving } from './Carving';
 import type { RoutePlan } from './routePlan';
 import type { World } from './World';
+import type { LampSpot } from './LampGlow';
 
 /** A place to stand something beside the path: level with the path, on a stone footing where the ground falls away. */
 export interface Stand { x: number; y: number; z: number; /** facing the path */ yaw: number }
@@ -25,6 +26,7 @@ export class TrailSide {
   readonly items: Item[] = [];
   readonly piers: Pier[] = [];
   readonly seats: { x: number; y: number; z: number; yaw: number }[] = [];
+  readonly lamps: LampSpot[] = [];
   readonly carving = new Carving();
   private used: { x: number; z: number; r: number }[] = [];
 
@@ -69,6 +71,14 @@ export class TrailSide {
   private gate(): void {
     const s = this.plan.stations[this.plan.gate], yaw = Math.atan2(s.dx, s.dz), rx = -s.dz, rz = s.dx;
     this.put('trailGate', s.x, s.z, yaw, { y: s.y - 0.02, solid: 'mesh', far: 460 }, 3);
+    // two lanterns on the edge of the forecourt, and the light they throw up at the name
+    const f = this.plan.stations[this.plan.gate - 3];
+    for (const k of [-1, 1]) {
+      const l = (f.half - 0.48) * k, x = f.x - f.dz * l, z = f.z + f.dx * l;
+      this.put('stoneLantern', x, z, yaw, { y: f.y, solid: 'tall', far: 240 }, 0.4);
+      this.lamps.push({ x, y: f.y + 1.0, z, r: 5.5, color: [0.85, 0.5, 0.28], halo: 0.6, floor: f.y });
+    }
+    for (const k of [-1, 1]) this.lamps.push({ x: s.x + s.dx * k * 1.5, y: s.y + 2.6, z: s.z + s.dz * k * 1.5, r: 3.6, color: [0.8, 0.56, 0.36], halo: 0, floor: s.y });
     const c = this.carving, [py, pz, pw, ph] = GATE.plaque, [cy, cz, cw, ch] = GATE.couplet;
     // both faces: from below the name of the peak, from above a word for the way home
     for (const [k, name, right, left] of [[-1, '望海峰', '一径石阶通碧落', '四围海色入青山'], [1, '月牙湾', '归路松风随步远', '满湾渔火照人还']] as const) {

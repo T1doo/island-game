@@ -322,6 +322,7 @@ export class Sites {
     }
     // along the trail: stone lanterns on the kerb's level, two or three cairns up on the bare mountain, bamboo groves in the lower forest
     const T = this.route.trail.side;
+    this.lamps.push(...T.lamps);
     this.rests.push(...T.seats.map((t) => ({ ...t, pose: 'chair' as const, text: '坐在石凳上歇歇脚', r: 0.9 })));
     let lastLamp = 300, lastGrove = -200, lastCairn = 420, side = 1;
     for (let i = this.route.plan.gate + 12; i < S.length - 40; i++) {
