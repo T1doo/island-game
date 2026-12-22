@@ -23,6 +23,8 @@ export interface PlayCtx {
   notify: (text: string) => void;
   /** hour of the day, 0..24 */
   hour: () => number;
+  /** let this many hours pass at once (sleeping, sitting in the stone ring) */
+  hurry: (hours: number) => void;
   /** which way the camera looks from (the rig's yaw) */
   camYaw: () => number;
   /** swing the camera round behind someone who faces `yaw` (it gives way as soon as the player looks around) */
