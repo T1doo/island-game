@@ -9,6 +9,7 @@ import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
 import { CHATTER, fits, type Exchange } from './chatter';
 import { COMMON, ORDERS, SERVED } from './common';
+import { COUNT, FESTIVE, FROM, HAPPY, SOON, TO, WISHES, festiveDay } from './newYear';
 import { Nav, type Rect } from './Nav';
 import { Npc, type NpcFrame } from './Npc';
 import { hangPictures } from './paintings';
@@ -20,6 +21,8 @@ import { Voices } from './Voices';
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
+  /** one of the New Year's nights: they come to the beach (newYear.ts) */
+  newYear: boolean;
   /** ring the bell somebody stands at (see Instruments.ringBy) */
   ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
   mobile: boolean; hour: () => number; camYaw: () => number;
@@ -73,7 +76,7 @@ export class Islanders {
     this.nav = new Nav(world);
     this.synth = new Synth(host.audio);
     this.voices = new Voices(host.audio, host.mobile ? 20 : 48);
-    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512));
+    this.all = PEOPLE.map((p) => new Npc(p, world, this.nav, host.spots.named, models, host.mobile ? 256 : 512, host.newYear ? festiveDay(p.id, p.day) : null));
     this.order = [...this.all];
     for (const n of this.all) {
       this.group.add(n.character.root);
@@ -326,7 +329,9 @@ export class Islanders {
 
   /** A greeting that fits the hour. */
   greeting(n: Npc): string {
-    const h = this.host.hour(), g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
+    const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined;
+    if (wish && (h < TO || h >= FROM)) return strip(h < TO ? wish.after : wish.before);
+    const g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
     return strip(pick(now && Math.random() < 0.7 ? now : g.any));
   }
 
@@ -335,7 +340,7 @@ export class Islanders {
     if (Math.random() > 0.45) return false;
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
-    for (const what of CHATTER) {
+    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER] : CHATTER) {
       if (!fits(what, h)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
@@ -370,6 +375,26 @@ export class Islanders {
     if (mark) n.gesticulate(mark);
     for (const o of c.people) { o.speaking = o === n; o.lookAt = (o === n ? (other === n ? c.people.find((x) => x !== n)! : other) : n).headAt(new THREE.Vector3()); }
   }
+
+  // ---------------------------------------------------------------- New Year's nights (play/NewYear.ts keeps the time)
+  /** Those who have come to the beach and stand there. */
+  private crowd(): Npc[] { return this.all.filter((n) => WISHES[n.def.id] && n.mode === 'stay' && !n.hidden && !n.talking); }
+  /** `left`: 10 to 1, the seconds until midnight; 0: midnight; more than that: it will not be long. */
+  count(left: number): void {
+    if (left > 10) { for (const [id, line] of Object.entries(SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
+    this.endChat(); this.hush = left ? 3 : 14;
+    const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
+    if (left) {
+      const text = COUNT.lines[10 - left], who = this.byId(COUNT.who);
+      if (who && near.includes(who)) this.call(who, text, 0.85);
+      for (const n of near) if (n !== who) this.say(n, text, 0.8);
+    } else {
+      near.forEach((n, i) => { if (i < 3) this.call(n, HAPPY, 3); else this.say(n, HAPPY, 3); });
+      this.cheer();
+    }
+  }
+  /** Everybody on the beach claps and cheers. */
+  cheer(): void { this.crowd().forEach((n, i) => { if (n.free) n.respond(['cheer', 'e_clap', 'n_heart', 'cheer', 'n_laugh'][i % 5], 3 + (i % 3), Math.random() * 0.6); }); }
 
   private endChat(): void {
     if (!this.chat) return;

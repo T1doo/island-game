@@ -78,6 +78,9 @@ export const ACTS = {
   jog: { ...STAND, steps: [{ a: 'n_swing', t: 3.2 }, { a: 'n_wipe', t: 3.9 }] },
   /** the bell: Islanders has the log swing along (see `rings`) */
   ring: { ...STAND, steps: [{ a: 'bellPullR', t: 3.3 }, { a: 'n_behind', t: 7 }] },
+  /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
+  gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
+  vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
