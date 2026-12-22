@@ -11,7 +11,6 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import './host-watch.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const APK = process.argv[2] || join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
