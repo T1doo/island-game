@@ -100,7 +100,7 @@ def lighthouse(emit):
                         col = hexc('#c9392c') if red else PAINT_WHITE
                         col = shade(col, 0.97 + 0.03 * math.sin(((i + di) % SEG) * 1.7 + (j + dj) * 1.3) - (0.1 if j + dj == 0 else 0))
                     else:
-                        col = shade(hexc('#e9e2d2'), 0.97)
+                        col = shade(hexc('#e9e2d2'), 0.97) if j >= 2 else hexc('#7fa39b')     # a painted dado round the ground floor
                     ids.append(shell.add(at(a, R(y) - r_, y), n, col))
                 shell.quad(*(ids if sg > 0 else ids[::-1]))
     for (i, j) in holes:                                          # reveals where a hole meets the wall
@@ -167,13 +167,13 @@ def lighthouse(emit):
         cylinder(solid, at(a0 + TURN / 2, WELL, y - 0.03), at(a0 + TURN / 2, WELL, y + 0.93), 0.012, 0.012, 5, IRON, cap=False)
         beam(wood, at(a0 - 0.01, WELL, y + 0.93 - rise / 2), at(a0 + TURN + 0.01, WELL, y + 0.93 + rise / 2), 0.032, 0.025, shade(WARM, 0.9))
         # a rope along the wall as the outer handrail
-        if k % 4 == 0 and k < N - 4:
-            r2 = rin - 0.09
-            p, q = at(a0, r2, y + 0.85), at(a0 + 4 * TURN, r2 - 0.0, y + 0.85 + 4 * rise)
-            m = at(a0 + 2 * TURN, r2 + 0.02, y + 0.82 + 2 * rise)
-            for u, w_ in ((p, m), (m, q)):
-                cylinder(solid, u, w_, 0.016, 0.016, 5, ROPE, cap=False)
-            sphere(solid, p, 0.035, GOLD, 6)
+        if k < N - 5:
+            hr = lambda kk: at(A0 + kk * TURN, R(F + rise * (kk + 1) + 0.9) - WALL - 0.075, F + rise * (kk + 1) + 0.88 - 0.035 * math.sin((kk % 4) / 4 * math.pi))
+            cylinder(solid, hr(k), hr(k + 1), 0.018, 0.018, 6, ROPE, cap=False)
+            if k % 4 == 0:                                        # an eye bolt every fourth step, the rope sags between them
+                p = hr(k)
+                sphere(solid, p, 0.034, GOLD, 7)
+                beam(solid, p, at(a0, R(p[1]) - WALL + 0.02, p[1]), 0.01, 0.01, GOLD, ch=0)
     sphere(solid, at(A0, WELL, F + 1.02), 0.06, GOLD, 8)
     box(solid, at(A0, WELL, F + 0.5), (0.03, 0.5, 0.03), IRON)
     # lamps on the wall beside the stair
@@ -243,21 +243,35 @@ def lighthouse(emit):
             box(solid, c + UP * y, (w, 0.014, 0.014), GREEN, M=MM, ch=0)
     torus(solid, (0, TOP, 0), rg, 0.07, GREEN, M20 * 2, 6)
     # gallery on brackets
-    lathe(solid, [(R(G - 0.75) - 0.02, G - 0.75), (R(G) + 0.12, G - 0.42), (R(G) + 0.45, G - 0.22), (3.05, G - 0.17), (3.12, G - 0.12), (3.12, G - 0.02), (3.05, G), (ri, G)], SEG, PAINT_WHITE,
+    lathe(solid, [(R(G - 0.75) - 0.02, G - 0.75), (R(G) + 0.12, G - 0.42), (R(G) + 0.7, G - 0.22), (3.45, G - 0.17), (3.52, G - 0.12), (3.52, G - 0.02), (3.45, G), (ri, G)], SEG, PAINT_WHITE,
           cols=[shade(PAINT_WHITE, f) for f in (0.85, 0.88, 0.8, 0.8, 0.95, 1.0, 0.98, 0.94)])
     for k in range(16):
         a = math.tau * (k + 0.5) / 16
         MM = rot_y(a)
-        for (r_, y, hy, hz) in ((R(G) + 0.12, G - 0.5, 0.24, 0.13), (R(G) + 0.42, G - 0.29, 0.11, 0.3)):
+        for (r_, y, hy, hz) in ((R(G) + 0.12, G - 0.5, 0.24, 0.13), (R(G) + 0.55, G - 0.29, 0.11, 0.46)):
             box(solid, at(a, r_, y), (0.055, hy, hz), shade(PAINT_WHITE, 0.95), M=MM)
     for k in range(40):
         a = math.tau * k / 40
         big = k % 5 == 0
-        cylinder(solid, at(a, 2.98, G), at(a, 2.98, G + 1.05), 0.024 if big else 0.011, 0.02 if big else 0.011, 6 if big else 4, IRON)
+        cylinder(solid, at(a, 3.38, G), at(a, 3.38, G + 1.05), 0.024 if big else 0.011, 0.02 if big else 0.011, 6 if big else 4, IRON)
         if big:
-            sphere(solid, at(a, 2.98, G + 1.1), 0.05, GOLD, 7)
+            sphere(solid, at(a, 3.38, G + 1.1), 0.05, GOLD, 7)
     for y, r_ in ((G + 1.05, 0.028), (G + 0.58, 0.014), (G + 0.1, 0.014)):
-        torus(solid, (0, y, 0), 2.98, r_, IRON, 40, 5)
+        torus(solid, (0, y, 0), 3.38, r_, IRON, 40, 5)
+    # the fog horn on the gallery rail, over the door: a brass trumpet on an iron stand, its tank beside it, a pull chain
+    cylinder(solid, v3(0, G, 3.2), v3(0, G + 1.2, 3.2), 0.035, 0.03, 8, IRON)
+    lathe(solid, [(0.13, G), (0.12, G + 0.03), (0.04, G + 0.06)], 12, IRON, at=(0, 0, 3.2))
+    prof = [(0.05, -0.3), (0.055, 0.0), (0.065, 0.3), (0.09, 0.55), (0.15, 0.75), (0.25, 0.88), (0.27, 0.9), (0.24, 0.885), (0.13, 0.74), (0.06, 0.5), (0.0, 0.3)]
+    tr = MB()
+    lathe(tr, prof, 18, GOLD, cols=[GOLD] * 7 + [shade(GOLD, f) for f in (0.7, 0.5, 0.3, 0.2)], cap=False)
+    solid.merge(tr, M=rot_x(math.pi / 2), t=v3(0, G + 1.27, 3.2))
+    tr = MB()
+    lathe(tr, [(0.0, -0.26), (0.1, -0.22), (0.13, -0.14), (0.13, 0.14), (0.1, 0.22), (0.0, 0.26)], 14, hexc('#a8352a'))
+    solid.merge(tr, M=rot_z(math.pi / 2), t=v3(0, G + 0.72, 3.2))
+    beam(solid, v3(0, G + 0.85, 3.2), v3(0, G + 1.25, 2.92), 0.014, 0.014, GOLD, ch=0)
+    for k in range(9):
+        torus(solid, v3(0, G + 1.2 - 0.045 * k, 2.92), 0.02, 0.005, GOLD, 7, 4, M=rot_x(math.pi / 2) if k % 2 else rot_z(math.pi / 2))
+    sphere(solid, v3(0, G + 0.78, 2.92), 0.035, RED, 8)
     # ---- roof: a ribbed copper-red cap with a ventilator, vane and lightning rod
     lathe(solid, [(rg - 0.1, TOP - 0.04), (2.42, TOP - 0.02), (2.45, TOP + 0.06), (2.3, TOP + 0.16), (1.85, TOP + 0.62), (1.1, TOP + 1.1), (0.4, TOP + 1.42), (0.28, TOP + 1.5)], SEG, RED,
           cols=[shade(RED, f) for f in (0.5, 0.7, 0.85, 1.0, 1.0, 1.04, 1.06, 1.0)])

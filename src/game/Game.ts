@@ -4,6 +4,7 @@ import type { GameAssets } from '../core/Assets';
 import { Input } from '../core/Input';
 import { Settings, type SettingsData } from '../core/Settings';
 import { CameraRig } from '../player/CameraRig';
+import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G } from '../render/globals';
 import { Post } from '../render/Post';
@@ -163,7 +164,7 @@ export class Game {
     this.ocean = new Ocean(assets);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
-    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower);
+    this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
@@ -177,6 +178,7 @@ export class Game {
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
     this.sites.build(assets, this.dressing);
+    this.landmarks.furnish(scenery.placed);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
     this.route.fitLadders();
@@ -218,6 +220,7 @@ export class Game {
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
+    { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
