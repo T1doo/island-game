@@ -62,6 +62,11 @@ export interface Under {
   resolve(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing: boolean): void;
   waterAt(x: number, z: number): number;
   steepAt(x: number, z: number): number;
+  /** How far a point is inside the air of a passage (negative: in the rock, or nowhere near one), wherever the player is. */
+  airAt(x: number, y: number, z: number): number;
+  /** Floor of the passage under a point in its air. */
+  floorUnder(x: number, y: number, z: number): number;
+  levelAt(x: number, z: number, floor: number): number;
 }
 
 /** CPU-side view of the baked island: heights, zones, water, colliders. */
@@ -445,6 +450,30 @@ export class World {
   /** Terrain or rock surface, whichever is higher. Used to keep the camera out of both. */
   surfaceAt(x: number, z: number): number {
     return Math.max(this.heightAt(x, z), this.solidTopAt(x, z, true));
+  }
+
+  // ---- for the camera. It can be on the other side of a cave mouth from the player, so it asks about its own place.
+  /** Run a question against the island as it is outside, even while the player is underground. */
+  private outside<T>(ask: () => T): T {
+    const u = this.under;
+    if (!u?.active) return ask();
+    u.active = false;
+    try { return ask(); } finally { u.active = true; }
+  }
+  /** Room round a camera at a point: metres to the rock of a passage it is in, or above the open ground; below 0 it is in the ground. */
+  lensRoom(x: number, y: number, z: number): number {
+    const air = this.under ? this.under.airAt(x, y, z) : -1;
+    return air > 1.5 ? air : Math.max(air, y - this.outside(() => this.surfaceAt(x, z)));
+  }
+  /** The ground a camera at a point must stay above: the floor of the passage it is in, or the open ground. */
+  lensFloor(x: number, y: number, z: number): number {
+    if (this.under && this.under.airAt(x, y, z) > 0.1) return this.under.floorUnder(x, y, z);
+    return this.outside(() => this.surfaceAt(x, z));
+  }
+  /** Level of the water at a camera, or -Infinity. */
+  lensWater(x: number, y: number, z: number, time: number): number {
+    if (this.under && this.under.airAt(x, y, z) > 0.1 && y < this.surfaceTerrainAt(x, z)) return this.under.levelAt(x, z, y);
+    return this.outside(() => this.waterAt(x, z, time));
   }
 
   /** What a climber holds on to: terrain or the top of a rock, log or root, whichever is higher. Trunks and posts do not count. */
