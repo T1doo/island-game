@@ -455,6 +455,8 @@ export class Islanders {
   private crowd(): Npc[] { return this.all.filter((n) => WISHES[n.def.id] && n.mode === 'stay' && !n.hidden && !n.talking); }
   /** `left`: 10 to 1, the seconds until midnight; 0: midnight; more than that: it will not be long. */
   count(left: number): void {
+    // counting is on the second, so the files must be there beforehand
+    if (left > 10) for (const text of COUNT.lines) this.voices.prepare(COUNT.who, text);
     if (left > 10) { for (const [id, line] of Object.entries(SOON)) { const n = this.byId(id); if (n && this.crowd().includes(n)) { this.call(n, strip(line)); n.gesticulate(line[1]); } } this.hush = 12; return; }
     this.endChat(); this.hush = left ? 3 : 14;
     const all = this.crowd(), near = all.filter((n) => this.toPlayer(n) < 30);
