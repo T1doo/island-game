@@ -458,7 +458,7 @@ def build(name, v, built, path):
             continue
         if len(f.p) == 4:                                          # it reaches behind its frame, so that no light shows between the two
             f = Face([c + (p - c) + 0.06 * np.sign(np.round(p - c, 3)) * (np.abs(f.n) < 0.5) for p in f.p], f.mat, 'glass')
-        for g in (Face(f.p - f.n * 0.05, f.mat, 'glass'), Face((f.p + f.n * 0.05)[::-1], f.mat, 'glass')):      # a little back, or it flickers through its bars
+        for g in (f, Face(f.p[::-1], f.mat, 'glass')):
             windows.append(g)
 
     # what can be seen from outside
@@ -514,7 +514,8 @@ def build(name, v, built, path):
         if f.kind in ('glass', 'roof'):
             return 4
         return 3 if f.kind == 'shell' else (3 if any((f.p >= lo).all() and (f.p <= hi).all() for lo, hi in frames) else 1) + 5 * max(0.0, 0.6 - float(np.sqrt(colour(f.mat).mean())))        # dark frames and rails draw the lines of a house
-    parts.sort(key=lambda f: -(size(f) ** 0.85) * min(f.seen, 0.5) * weight(f))
+    # every window stays: without one, one looks right through the house
+    parts.sort(key=lambda f: (f.kind != 'glass', -(size(f) ** 0.85) * min(f.seen, 0.5) * weight(f)))
     tris, chosen = 0, []
     for f in parts:
         tris += len(f.p) - 2
@@ -554,7 +555,7 @@ def build(name, v, built, path):
                 g = colour.glow(f.mat)
                 if g is not None:
                     l = np.array([*np.sqrt(np.clip(g, 0, 1)), l[3]])
-            pos.append(p)
+            pos.append(p - f.n * 0.05 if f.kind == 'glass' else p)          # glass a little back, or it flickers through its bars
             nor.append(f.n)
             col.append([*np.sqrt(np.clip(tint, 0, 1)), {'glass': 1.0, 'pool': 0.6}.get(f.kind, 0.0)])
             lit_.append(np.clip(l, 0, 1))

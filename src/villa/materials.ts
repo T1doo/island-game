@@ -113,6 +113,7 @@ const LIGHT = /* glsl */ `
   #ifdef VILLA_FAR
     // a window of the far model shows the room behind it: little sun falls into that picture, and the sky mirrors in it
     reflectedLight.directDiffuse *= 1.0 - 0.7 * vColor.a;
+    reflectedLight.directSpecular *= vColor.a;      // a sheen of the sun on everything would turn the dark frames and eaves grey
   #endif
   irradiance = vDay * vSkyL + vLampL;
   iblIrradiance = vec3( 0.0 );
