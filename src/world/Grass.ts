@@ -16,8 +16,15 @@ export class Grass {
   readonly mesh = new THREE.Group();
   private rings: Ring[] = [];
   private density = 1;
+  /** ground that is built over, as a map of squares half a metre wide that repeats around the camera */
+  private bare = new THREE.DataTexture(new Uint8Array(BARE_N * BARE_N), BARE_N, BARE_N, THREE.RedFormat, THREE.UnsignedByteType);
+  private bareRects: Rect[] = [];
+  private bareAt = new THREE.Vector2(1e9, 1e9);
 
   constructor() {
+    this.bare.wrapS = this.bare.wrapT = THREE.RepeatWrapping;
+    this.bare.magFilter = this.bare.minFilter = THREE.NearestFilter;
+    this.bare.needsUpdate = true;
     this.addRing({ range: 30, count: 46000, blades: 8, width: 0.017, height: 1.0, spread: 0.2, seed: 99 });
     this.addRing({ range: 96, count: 62000, blades: 6, width: 0.03, height: 1.12, spread: 0.42, seed: 7 });
   }
@@ -65,7 +72,7 @@ export class Grass {
     }
 
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-    const uniforms = { ...allUniforms(), uRange: { value: o.range }, uWidth: { value: o.width }, uHeight: { value: o.height } };
+    const uniforms = { ...allUniforms(), uRange: { value: o.range }, uWidth: { value: o.width }, uHeight: { value: o.height }, uBare: { value: this.bare } };
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
@@ -74,6 +81,7 @@ export class Grass {
           attribute vec4 blade;
           attribute vec4 offset;
           uniform float uRange, uWidth, uHeight;
+          uniform sampler2D uBare;
           varying vec3 vGrassCol;
           varying vec3 vGrassN;
           varying float vTip;`)
@@ -103,7 +111,7 @@ export class Grass {
           float flatness = 1.0 - smoothstep(1.7, 2.25, length(vec2(gx, gz)));
           // density: thinner under the canopy and where the ground is not grass
           float keep = step(offset.z, smoothstep(0.3, 0.75, grassW) * (1.0 - ax.b * 0.6) * (0.5 + 0.95 * patchN) * flatness);
-          keep *= step(0.7, ground);
+          keep *= step(0.7, ground) * step(texture2D(uBare, base / float(${BARE_N * BARE_M})).r, 0.5);
           float fade = 1.0 - smoothstep(uRange * 0.36, uRange * 0.49, dist);
           float hgt = (0.12 + 0.14 * offset.w) * (0.6 + 0.7 * patchN) * (0.8 + 0.4 * clump) * (1.0 - ax.b * 0.45) * position.z * uHeight * keep * fade;
           hgt *= smoothstep(0.5, 1.8, distance(vec3(base.x, ground + 0.2, base.y), uCamPos));
@@ -150,7 +158,7 @@ export class Grass {
           }
           #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'grass-v4';
+    mat.customProgramCacheKey = () => 'grass-v5';
     const ring: Ring = { range: o.range, size, tiles: [] };
     lists.forEach((list, t) => {
       if (!list.length) return;
@@ -178,11 +186,32 @@ export class Grass {
     for (const r of this.rings) for (const t of r.tiles) t.geo.instanceCount = Math.max(1, Math.round(t.total * f));
   }
 
+  /** Ground without grass: the floors of houses that the player has built. */
+  setBare(rects: Rect[]): void { this.bareRects = rects; this.bareAt.set(1e9, 1e9); }
+
+  private paintBare(x: number, z: number): void {
+    if (Math.abs(x - this.bareAt.x) < 12 && Math.abs(z - this.bareAt.y) < 12) return;
+    const blank = this.bareAt.x > 1e8;
+    this.bareAt.set(x, z);
+    if (!this.bareRects.length && !blank) return;
+    const data = this.bare.image.data as unknown as Uint8Array, half = BARE_N * BARE_M / 2;
+    data.fill(0);
+    for (const r of this.bareRects) {
+      if (r.minX > x + half || r.maxX < x - half || r.minZ > z + half || r.maxZ < z - half) continue;
+      const wrap = (i: number) => ((i % BARE_N) + BARE_N) % BARE_N;
+      for (let j = Math.round(r.minZ / BARE_M); j < Math.round(r.maxZ / BARE_M); j++) for (let i = Math.round(r.minX / BARE_M); i < Math.round(r.maxX / BARE_M); i++) {
+        if (Math.abs((i + 0.5) * BARE_M - x) < half && Math.abs((j + 0.5) * BARE_M - z) < half) data[wrap(j) * BARE_N + wrap(i)] = 255;
+      }
+    }
+    this.bare.needsUpdate = true;
+  }
+
   /** Show the tiles that are in view. The camera must be where the shaders' uCamPos says it is. */
   update(camera: THREE.Camera, world: World): void {
     camera.updateMatrixWorld();
     _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const cx = camera.matrixWorld.elements[12], cz = camera.matrixWorld.elements[14];
+    this.paintBare(cx, cz);
     for (const r of this.rings) {
       const R = r.range, half = R / 2, h = r.size / 2, edge = half - h - 0.01, padY = r.size * 0.25 + 0.6;
       for (const t of r.tiles) {
@@ -213,6 +242,9 @@ export class Grass {
 
 interface Tile { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; total: number; x: number; z: number }
 interface Ring { range: number; size: number; tiles: Tile[] }
+interface Rect { minX: number; maxX: number; minZ: number; maxZ: number }
+/** The map of bare ground: squares a side, and the size of a square in metres. Together wider than the lawn (96 m). */
+const BARE_N = 256, BARE_M = 0.5;
 /** Tiles along each side of a pool. */
 const TILES = 8;
 const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _box = new THREE.Box3();

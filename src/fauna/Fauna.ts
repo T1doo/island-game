@@ -142,6 +142,20 @@ export class Fauna {
     return false;
   }
 
+  /** A house goes up on these pieces of ground: whoever is standing there steps out beside it. */
+  makeRoom(rects: { minX: number; maxX: number; minZ: number; maxZ: number }[]): void {
+    const under = (x: number, z: number) => rects.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+    for (const a of this.animals) {
+      if (!a.placed || !under(a.x, a.z)) continue;
+      for (let i = 1; i < 160; i++) {
+        const x = a.x + Math.cos(i * 2.4) * i * 0.12, z = a.z + Math.sin(i * 2.4) * i * 0.12;
+        if (under(x, z) || !this.stands(a, x, z)) continue;
+        a.x = x; a.z = z; a.y = this.host.world.heightAt(x, z); a.plan = 'stand'; a.until = this.time + 2;
+        break;
+      }
+    }
+  }
+
   private goal(a: Animal, far: number): boolean {
     for (let i = 0; i < 8; i++) {
       const ang = Math.random() * 6.283, d = rnd(0.25, 1) * far;

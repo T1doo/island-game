@@ -55,6 +55,7 @@ export const POIS: Poi[] = [
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },
+  { id: 'plot', name: '造屋空地', kind: 'landmark', x: -105, z: 66, built: true, blurb: '自己动手盖房子的草地：木屋、门窗、屋顶和家具都能拼' },
   { id: 'balloon', name: '热气球场', kind: 'viewpoint', x: -93.5, z: 89.5, built: true, blurb: '登上吊篮点火升空，可以飞遍全岛，在哪里降落都行' },
   { id: 'fork', name: '三岔口', kind: 'landmark', x: -30, z: -14, built: true, blurb: '去瀑布、东岸和登山口的岔路' },
   { id: 'pool', name: '瀑布潭', kind: 'water', x: 15, z: -55, built: true, blurb: '瀑布下的水潭，可以游泳' },
