@@ -151,7 +151,7 @@ export class Sites {
     // the changing huts west of the trail arch are set out in Landmarks.ts: their doors open
     // the rest of what stands on the sand is laid out in Beaches.ts
     this.put('hammock', -86, 203, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
-    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.6, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire

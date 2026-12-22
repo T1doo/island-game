@@ -69,6 +69,11 @@ export class Avatar {
   private skinTex: THREE.CanvasTexture;
   private clothTex = new Map<string, { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }>();
   private applied = 0;
+  /** First person: nothing above the neck is drawn (it still throws its shadow). */
+  headless = false;
+  private headVertex!: Uint8Array;
+  private neckEnd = 0;        // the body's triangles are sorted: up to here everything but the head
+  private hooked = new WeakSet<THREE.Object3D>();
   private child: boolean;
 
   /** `skinSize`: edge of the painted skin texture in pixels; people who are only met in passing make do with less. */
@@ -119,7 +124,28 @@ export class Avatar {
     this.hide = new Uint32Array(h.count);
     for (let i = 0; i < h.count; i++) this.hide[i] = h.getX(i);
     for (const m of this.meshes()) m.material = this.material(m.userData.slot, m.userData.part);
+    // which part of the skin belongs to the head and the neck
+    const top = new Set(['Head', 'neck_01'].map((n) => this.body.skeleton.bones.findIndex((b) => b.name === n))), si = src.getAttribute('skinIndex'), sw = src.getAttribute('skinWeight');
+    this.headVertex = new Uint8Array(si.count);
+    for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (top.has(si.getComponent(i, k))) w += sw.getComponent(i, k); this.headVertex[i] = w > 0.5 ? 1 : 0; }
+    this.hideable(this.body, () => this.neckEnd);
+    for (const [name, part] of this.parts) if (/^(Eyes|Brows|Hair|Hat|Acc)/.test(name)) part.traverse((o) => this.hideable(o));
   }
+
+  /**
+   * Leave a mesh out of the picture while `headless`, but not out of the shadow map: its drawn range shrinks to `keep`
+   * just for the moment it is drawn, so no material, shader or shared geometry changes.
+   */
+  private hideable(o: THREE.Object3D, keep: () => number = () => 0): void {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || this.hooked.has(m)) return;
+    this.hooked.add(m);
+    m.onBeforeRender = () => { if (this.headless) m.geometry.setDrawRange(0, keep()); };
+    m.onAfterRender = () => { if (this.headless) m.geometry.setDrawRange(0, Infinity); };
+  }
+
+  /** Teeth, hats, glasses: whatever hangs on the head bone by now goes with the head. */
+  hideHeadwear(): void { this.bones.get('Head')?.traverse((o) => this.hideable(o)); }
 
   private *meshes(): Generator<THREE.SkinnedMesh> {
     for (const part of this.parts.values()) {
@@ -179,11 +205,13 @@ export class Avatar {
     // skin under clothes is not drawn at all, so nothing can poke through when the body bends
     let bits = 0;
     for (const id of worn) { const b = g[id]?.hideBit; if (b !== undefined) bits |= 1 << b; }
-    const src = this.bodyIndex, kept: number[] = [];
+    const src = this.bodyIndex, kept: number[] = [], top: number[] = [], up = this.headVertex;
     for (let i = 0; i < src.count; i += 3) {
       const a = src.getX(i), b = src.getX(i + 1), c = src.getX(i + 2);
-      if (!((this.hide[a] & bits) && (this.hide[b] & bits) && (this.hide[c] & bits))) kept.push(a, b, c);
+      if (!((this.hide[a] & bits) && (this.hide[b] & bits) && (this.hide[c] & bits))) (up[a] || up[b] || up[c] ? top : kept).push(a, b, c);
     }
+    this.neckEnd = kept.length;
+    for (const i of top) kept.push(i);
     this.body.geometry.setIndex(kept);
     this.footLift = (g[look.shoes]?.lift ?? 0) * this.scale;
 

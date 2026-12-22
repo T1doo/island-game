@@ -34,6 +34,8 @@ export class Parrots {
   /** a wild one that has been talked into riding along */
   private guest: Bird | null = null;
   metNear: { kind: string; at: THREE.Vector3 } | null = null;
+  /** a parrot rides with the player, or is on its way */
+  get riding(): boolean { return !!this.guest; }
   private time = 0;
 
   constructor(private host: FaunaHost, kinds: Map<string, Kind>, private hearts: Hearts) {

@@ -3,7 +3,10 @@ import { PAPER, REGION, ROSE, Wash, type ChartInput, type ChartLines } from './w
 
 export { PAPER, REGION, ROSE };
 
-const TREE_R: Record<string, number> = { treeA: 4.4, treeB: 3.9, treeC: 5.8, palm: 3.3, palmB: 3.1 };
+const TREE_R: Record<string, number> = { treeA: 4.4, treeB: 3.9, treeC: 5.8, palm: 3.3, palmB: 3.1, flameTree: 4.6, goldTree: 3.6, violetTree: 4, pinkTree: 3.6, bambooA: 2.6, bambooB: 2.1 };
+/** Crowns that are not plain green: the trees in blossom, and bamboo. */
+const TREE_TINT: Record<string, [number, number, number]> = { flameTree: [214, 98, 52], goldTree: [232, 186, 58], violetTree: [150, 118, 196], pinkTree: [228, 146, 176], bambooA: [150, 184, 78], bambooB: [162, 192, 88] };
+const TINTS = Object.keys(TREE_TINT);
 const STRIP = 24;
 
 /**
@@ -27,7 +30,7 @@ export class AtlasPainter {
   /** Set when there is no worker: the wash is then done here, in slices. */
   private local: Wash | null = null;
   private input: ChartInput;
-  private trees: number[] = [];       // x, z, r, kind (0 broadleaf, 1 palm), shade
+  private trees: number[] = [];       // x, z, r, kind (0 broadleaf, 1 palm, 2 + index in TINTS), shade
   private treeAt = 0;
   private seed = 7;
 
@@ -95,7 +98,7 @@ export class AtlasPainter {
       for (let k = 0; k < info.count; k++) {
         const x = veg[start + k * 4], z = veg[start + k * 4 + 1], s = veg[start + k * 4 + 3];
         if (x < REGION.x0 || x > x1 || z < REGION.z0 || z > z1) continue;
-        list.push([x, z, r * s, type.startsWith('palm') ? 1 : 0, this.rand()]);
+        list.push([x, z, r * s, type.startsWith('palm') ? 1 : TREE_TINT[type] ? 2 + TINTS.indexOf(type) : 0, this.rand()]);
       }
     }
     list.sort((a, b) => a[1] - b[1]);          // north first, so each crown overlaps the one behind it
@@ -207,7 +210,7 @@ export class AtlasPainter {
     g.lineCap = 'round';
     const end = Math.min(t.length, this.treeAt + count * 5);
     for (let k = this.treeAt; k < end; k += 5) {
-      const x = t[k], z = t[k + 1], r = t[k + 2], palm = t[k + 3] === 1, v = t[k + 4];
+      const x = t[k], z = t[k + 1], r = t[k + 2], palm = t[k + 3] === 1, v = t[k + 4], tint = t[k + 3] > 1 ? TREE_TINT[TINTS[t[k + 3] - 2]] : null;
       if (palm) {
         // coconut palm from above: a star of fronds
         const fronds = 7, a0 = v * 6.28;
@@ -224,11 +227,12 @@ export class AtlasPainter {
       } else {
         g.fillStyle = 'rgba(34, 62, 50, 0.24)';
         g.beginPath(); g.arc(x + r * 0.24, z + r * 0.3, r, 0, 6.283); g.fill();
-        g.fillStyle = `rgb(${(88 + v * 34) | 0}, ${(150 + v * 26) | 0}, ${(86 + v * 20) | 0})`;
+        const [cr, cg, cb] = tint ?? [88, 150, 86];
+        g.fillStyle = `rgb(${(cr + v * (tint ? 18 : 34)) | 0}, ${(cg + v * (tint ? 18 : 26)) | 0}, ${(cb + v * 20) | 0})`;
         g.beginPath(); g.arc(x, z, r, 0, 6.283); g.fill();
-        g.fillStyle = 'rgba(196, 224, 142, 0.42)';
+        g.fillStyle = tint ? 'rgba(255, 246, 214, 0.34)' : 'rgba(196, 224, 142, 0.42)';
         g.beginPath(); g.arc(x - r * 0.26, z - r * 0.28, r * 0.56, 0, 6.283); g.fill();
-        g.strokeStyle = 'rgba(36, 76, 52, 0.5)'; g.lineWidth = 0.32;
+        g.strokeStyle = tint ? 'rgba(84, 56, 52, 0.45)' : 'rgba(36, 76, 52, 0.5)'; g.lineWidth = 0.32;
         g.beginPath(); g.arc(x, z, r, -0.5, 2.3); g.stroke();
       }
     }
