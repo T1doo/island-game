@@ -18,7 +18,7 @@ export function systemPrompt(req: ChatRequest): string {
   const p = personaOf(req.npc)!;
   const others = CAST.filter((o) => o.id !== p.id).map((o) => `${o.name}（${o.role}）`).join('、');
   const ways = PLACES.map((q) => { const w = wayTo(req, q); return w.metres < 25 ? `${q.name}：就在这里` : `${q.name}：${w.text}${q.blurb ? `，${q.blurb}` : ''}`; }).join('\n');
-  const samples = [...p.topics.slice(0, 5).map((t) => `游客：${t.q}\n${p.name}：${plain(t.a[0])}`), `${p.name}：${plain(p.greet.any[0])}`].join('\n');
+  const samples = [...p.topics.filter((t) => !t.when).slice(0, 5).map((t) => `游客：${t.q}\n${p.name}：${plain(t.a[0])}`), `${p.name}：${plain(p.greet.any[0])}`].join('\n');
   return `你在一个休闲海岛游戏里扮演岛上的居民“${p.name}”，正和一位来岛上玩的游客面对面聊天。
 
 # 你是谁
