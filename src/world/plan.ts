@@ -60,6 +60,7 @@ export const POIS: Poi[] = [
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },
+  { id: 'grove', name: '林风阁', kind: 'building', x: -95, z: 106, built: true, blurb: '林间空地上的两层木阁：楼下是柴火厨房和长桌，楼上能下象棋、国际象棋和五子棋，门前的花架一直通到步道' },
   { id: 'plot', name: '造屋空地', kind: 'landmark', x: -105, z: 66, built: true, blurb: '自己动手盖房子的草地：木屋、门窗、屋顶和家具都能拼' },
   { id: 'meadow', name: '花海草甸', kind: 'landmark', x: -344, z: 38, built: true, blurb: '雨林深处的一大片花海：荡秋千、野餐，站着别动，蝴蝶会停到肩上' },
   { id: 'forestLake', name: '林中湖', kind: 'water', x: -187, z: -89, built: true, blurb: '山崖下的荷花湖：撑竹筏看瀑布，坐水滑道冲进湖里，傍晚放荷花灯' },

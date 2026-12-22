@@ -49,7 +49,7 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
-import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
+import { applyVillaPads, clearVillaPads, pavedGround } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
@@ -334,7 +334,7 @@ export class Game {
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedRounds()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);

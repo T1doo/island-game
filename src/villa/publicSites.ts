@@ -40,4 +40,11 @@ export const PUBLIC_SITES: VillaSite[] = [
     bare: [[-8, -7.2, 8, 8.7], [7.8, -1.2, 14, 8.7], [-2.6, 8.4, 2.6, 13], [-5, -9, -2.4, -6], [0, 13, 8, 21], [-1, 14.6, 9, 19.4]],
     pits: [], clear: [[-8, 8, 14, 12], [-2, 12, 10, 22]], lamp: 0.8,
   },
+  {
+    // 林风阁: an open pavilion of two floors in the forest clearing, looking east over the lawn; a pergola leads to the trail
+    id: 'grove', name: '林风阁', x: -95, z: 106, rot: 1, pad: 11.2, floor: 0.45,
+    flat: [-6.9, -7, 6.9, 19.2], blend: 3.5,
+    bare: [[-6.4, -6.4, 6.4, 6.4], [-2, 6.4, 2, 7.4], [-7.4, -1.6, -6.4, 1.6], [-1.55, 7.3, 1.55, 20.8]],
+    pits: [], clear: [[-8, -8, 8, 20]], lamp: 0.8,
+  },
 ];

@@ -846,10 +846,11 @@ class Villa:
         self.block(x - w / 2, y0, z - w / 2, x + w / 2, y1, z + w / 2, mat, skip='UD', lm=0.6, lod=lod)
 
     # ------------------------------------------------------------ stairs
-    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal', riser=None, through=False):
+    def stair(self, lat0, lat1, run0, run1, y0, y1, n, axis='z', tread='teak', open_sides=('-', '+'), rail_h=1.0, spine='black_metal', riser=None, through=False, timber=None):
         """Straight floating flight. It climbs from run0 (bottom) to run1 (top) along `axis`; lat0..lat1 is its width.
         `open_sides` lists the sides ('-' / '+' of the lateral axis) that get a glass balustrade; the others meet a wall.
-        With `riser` (a material) the flight is masonry instead: tiled risers, plastered underside, iron railings."""
+        With `riser` (a material) the flight is masonry instead: tiled risers, plastered underside, iron railings.
+        With `timber` (a material) it is joinery: boards beside the treads carry them, with turned-down risers, balusters and a rail of the same wood."""
         sgn = 1 if run1 > run0 else -1
         L = abs(run1 - run0)
         r = (y1 - y0) / n
@@ -892,8 +893,14 @@ class Villa:
             q0 = deep / slope
             self.shell.poly([P(lat0 + 0.02, y0, run0 + sgn * q0), P(lat1 - 0.02, y0, run0 + sgn * q0), P(lat1 - 0.02, under(L), run0 + sgn * L), P(lat0 + 0.02, under(L), run0 + sgn * L)],
                             'plaster', lm=0.7, normal=(0, -1, 0))
+        if timber:
+            for k in range(1, n):                                    # risers a little behind the edge of each tread
+                bx(self.trim, lat0 + 0.05, lat1 - 0.05, y0 + (k - 1) * r, y0 + k * r - th, *sorted((run0 + sgn * ((k - 1) * g + 0.01), run0 + sgn * ((k - 1) * g + 0.03))), timber)
+            up = (0, 1, 0)
+            for lat in (lat0 + 0.035, lat1 - 0.035):
+                self.beam(P(lat, y0 + r * 0.42, run0 - sgn * 0.02), P(lat, y1 - r * 0.58, run1 - sgn * 0.02), 0.055, 0.3, timber, up=up)
         # two slim steel stringers under the treads
-        for lc in () if riser else (lat0 + (lat1 - lat0) * 0.25, lat0 + (lat1 - lat0) * 0.75):
+        for lc in () if riser or timber else (lat0 + (lat1 - lat0) * 0.25, lat0 + (lat1 - lat0) * 0.75):
             la, lb = lc - 0.04, lc + 0.04
             pts = [(-g * 0.2, y0), (L - g * 0.4, y1 - r - th), (L, y1 - r - th), (L, y1 - r - th - 0.22), (g * 0.5, y0)]
             # side faces
@@ -929,14 +936,22 @@ class Villa:
                         bx(self.trim, lat - 0.009, lat + 0.009, y0 + k * r - 0.01, y0 + r + q * s + rail_h, run0 + sgn * q - 0.009, run0 + sgn * q + 0.009, 'black_metal')
                 for (qe, ye) in ((0.02, y0), (L - 0.06, y1 - r)):         # newels
                     bx(self.trim, lat - 0.028, lat + 0.028, ye, ye + r + rail_h + 0.12, run0 + sgn * qe - 0.028, run0 + sgn * qe + 0.028, 'black_metal')
+            elif timber:
+                for k in range(1, n):
+                    q = (k - 0.5) * g
+                    bx(self.trim, lat - 0.016, lat + 0.016, y0 + k * r - 0.01, y0 + r + q * s + rail_h - 0.02, run0 + sgn * q - 0.016, run0 + sgn * q + 0.016, timber)
+                for (qe, ye) in ((-0.04, y0), (L - 0.03, y1 - r)):         # newels with a cap
+                    a, top = run0 + sgn * qe, y0 + r + qe * s + rail_h + 0.14
+                    bx(self.trim, lat - 0.05, lat + 0.05, ye, top, a - 0.05, a + 0.05, timber)
+                    bx(self.trim, lat - 0.065, lat + 0.065, top, top + 0.03, a - 0.065, a + 0.065, timber)
             else:
                 self.glass.poly([P(lat, ya + 0.02, run0 + sgn * q0), P(lat, yb + 0.02, run0 + sgn * q1), P(lat, yb + rail_h, run0 + sgn * q1), P(lat, ya + rail_h, run0 + sgn * q0)], 'glass')
             hw = 0.03
             self.trim.poly([P(lat - hw, ya + rail_h + 0.03, run0 + sgn * q0), P(lat + hw, ya + rail_h + 0.03, run0 + sgn * q0),
-                            P(lat + hw, yb + rail_h + 0.03, run0 + sgn * q1), P(lat - hw, yb + rail_h + 0.03, run0 + sgn * q1)], 'teak', normal=(0, 1, 0))
+                            P(lat + hw, yb + rail_h + 0.03, run0 + sgn * q1), P(lat - hw, yb + rail_h + 0.03, run0 + sgn * q1)], timber or 'teak', normal=(0, 1, 0))
             for dl in (-hw, hw):
                 self.trim.poly([P(lat + dl, ya + rail_h - 0.015, run0 + sgn * q0), P(lat + dl, yb + rail_h - 0.015, run0 + sgn * q1),
-                                P(lat + dl, yb + rail_h + 0.03, run0 + sgn * q1), P(lat + dl, ya + rail_h + 0.03, run0 + sgn * q0)], 'teak',
+                                P(lat + dl, yb + rail_h + 0.03, run0 + sgn * q1), P(lat + dl, ya + rail_h + 0.03, run0 + sgn * q0)], timber or 'teak',
                                normal=((dl, 0, 0) if axis == 'z' else (0, 0, dl)))
             gl, gh = (lat - 0.1, lat + 0.1)
             split = run0 + sgn * head if through and head < L - 0.1 else run1             # `through`: one may walk across below the high end

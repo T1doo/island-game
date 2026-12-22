@@ -58,12 +58,16 @@ export function clearVillaPads(world: World): void {
   }
 }
 
-/** The paved round places as strips from west to east, for the grass to keep off. */
-export function pavedRounds(): { minX: number; maxX: number; minZ: number; maxZ: number }[] {
+/** Terraces and walks (`bare`) and round yards (as strips from west to east) for the grass to keep off, to the quarter metre: the splat map alone is too coarse for a walk. */
+export function pavedGround(): { minX: number; maxX: number; minZ: number; maxZ: number }[] {
   const out: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [], step = 0.25;
   for (const s of VILLAS) for (const [cx, cz, , , , r] of s.rounds ?? []) {
     const [x, z] = toWorld(s, cx, cz);
     for (let d = -r; d < r; d += step) { const m = d + step / 2, w = Math.sqrt(Math.max(0, r * r - m * m)); out.push({ minX: x - w, maxX: x + w, minZ: z + d, maxZ: z + d + step }); }
+  }
+  for (const s of VILLAS) for (const [x0, z0, x1, z1] of s.bare) {
+    const [ax, az] = toWorld(s, x0, z0), [bx, bz] = toWorld(s, x1, z1);
+    out.push({ minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz) });
   }
   return out;
 }
