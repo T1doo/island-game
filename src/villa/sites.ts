@@ -15,6 +15,8 @@ export interface VillaSite {
   bare: number[][];
   /** sunk parts of the pad (pool basins): local [x0, z0, x1, z1, depth below the pad] */
   pits: number[][];
+  /** a hollow in the sea floor with sloping sides and coral growing round it: local [x0, z0, x1, z1, depth below the pad, width of the slope] */
+  bowl?: [number, number, number, number, number, number];
   /** more ground kept free of trees and bushes (an open view from the terrace), local [x0, z0, x1, z1] */
   clear?: number[][];
   /** floors that hang in the air or lie below the entrance: local [x0, z0, x1, z1, y] (nothing is done to the ground there) */
@@ -52,11 +54,21 @@ export const VILLAS: VillaSite[] = [
   {
     // a white house of four levels let into the slope above the bay: the garden level and its pool lie a storey below the hall
     id: 'd', name: '半山别墅', x: -54, z: -90, rot: 0, pad: 77.5, floor: 0.45,
-    flat: [-13.5, -15.5, 15, 20], blend: 4,
+    flat: [-16.5, -15.5, 15, 20], blend: 4,
     bare: [[-13, -16.5, 13, 20], [12, 2, 15.2, 20]],
-    pits: [[-10.9, -10.9, 10.9, 5, 4.05], [-13.2, 3.4, 14.3, 25, 4.05], [-8.6, 11.6, 5, 17.6, 5.7], [6, 13.6, 9.8, 17.4, 5.2]],
+    pits: [[-10.9, -10.9, 10.9, 5, 4.05], [-13.2, 3.4, 14.3, 25, 4.05], [-8.6, 11.6, 5, 17.6, 5.7], [6, 13.6, 9.8, 17.4, 5.2],
+      // west of the garden the ground steps down with the hill instead of standing up beside the terrace
+      [-21, 5, -13.2, 25, 0.8], [-21, 6.5, -13.2, 25, 1.8], [-21, 8, -13.2, 25, 2.8], [-21, 9.5, -13.2, 25, 3.7], [-21, 11, -13.2, 25, 4.5], [-21, 12.5, -13.2, 25, 5.2], [-21, 14, -13.2, 25, 5.8], [-21, 15.5, -13.2, 25, 6.3], [-21, 17.5, -13.2, 25, 6.8]],
     clear: [[-14, 19, 15, 46], [-20, 46, 24, 72], [14, -6, 27, 46], [-13, -21, 13, -14]],
     air: [[-10, -9, 10, 8.6, -3.6]],
+  },
+  {
+    // on stilts in the lagoon: the deck stands 1.9 m above the sea, and a glass hall lies on the bottom in front of it
+    id: 'e', name: '泻湖水上屋', x: -402, z: 212, rot: 0, pad: -1.8, floor: 3.7,
+    flat: [-12, -12, 19, 15], blend: 9,
+    bare: [], pits: [],
+    clear: [[-5, -46, 1, -12]],
+    bowl: [-13.5, -12.5, -1.5, 20.5, 4.4, 8],
   },
   {
     // the indoor football hall at the west end of the bay: main door towards the camp, glass wall and deck to the sea

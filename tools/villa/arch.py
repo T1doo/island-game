@@ -660,11 +660,12 @@ class Villa:
             self.col.box(a[0], y + max(0.0, q - 0.5) * pitch, a[1], a[2], y + (q + 0.25) * pitch + 0.05, a[3])
             q = m
 
-    def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6):
+    def slope(self, eave0, eave1, into, pitch, shape=None, run=None, thick=0.24, mat='shingle', under='slat', course=0.3, rafters=None, seed=1, lm=0.6, step=0.034, butt='bronze', wood='teak'):
         """One plane of a shingled roof. `eave0`..`eave1` is its lower edge on the UNDERSIDE of the roof (points in space, same
         height), `into` the horizontal unit direction (x, z) it climbs in. `shape` is its outline as (along the eave,
         horizontal distance inwards) points, or `run` for a plain rectangle. The shingles lie in lapped courses that cast
-        real shadow lines; the underside is boarded. `rafters`: spacing of the timbers below, None for none."""
+        real shadow lines (`step` high, their ends of `butt`); the underside is boarded. `rafters`: spacing of the timbers
+        below, None for none."""
         rnd = random.Random(seed)
         e0, e1 = np.array(eave0, float), np.array(eave1, float)
         L = np.linalg.norm(e1 - e0)
@@ -703,7 +704,7 @@ class Villa:
             band = clip(clip(list(shape), ra, True), rb, False)
             if len(band) < 3:
                 continue
-            lift = lambda r: 0.034 * (rb - r) / (rb - ra)                       # noqa: E731
+            lift = lambda r: step * (rb - r) / (rb - ra)                       # noqa: E731
             vs = [P(u, r, thick + lift(r)) for u, r in band]
             self.trim.poly(vs, mat, normal=tuple(n))
             f, shift, row = self.trim.faces[-1], rnd.random(), rnd.randrange(16) / 16
@@ -711,7 +712,7 @@ class Villa:
             f[2] = [lut[q] for q in f[0]]
             low = sorted(u for u, r in band if r < ra + 1e-6)
             if len(low) >= 2:                                                  # butt ends of the course
-                self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + 0.034), P(low[0], ra, thick + 0.034)], 'bronze', normal=tuple(-i))
+                self.trim.poly([P(low[0], ra, thick), P(low[-1], ra, thick), P(low[-1], ra, thick + step), P(low[0], ra, thick + step)], butt, normal=tuple(-i))
         # collision: boxes that climb with the slope
         r = 0.0
         while r < top - 0.05:
@@ -729,7 +730,7 @@ class Villa:
                     if (u0 - u) * (u1 - u) < 0:
                         rs.append(r0 + (r1 - r0) * (u - u0) / (u1 - u0))
                 if len(rs) >= 2 and max(rs) - min(rs) > 0.5:
-                    self.beam(P(u, min(rs) + 0.04, -0.07), P(u, max(rs), -0.07), 0.08, 0.16, 'teak', up=tuple(n))
+                    self.beam(P(u, min(rs) + 0.04, -0.07), P(u, max(rs), -0.07), 0.08, 0.16, wood, up=tuple(n))
         return P
 
     def ridge(self, p0, p1, w=0.3, mat='shingle'):
