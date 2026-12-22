@@ -26,6 +26,8 @@ export const G = {
   uWorldSize: { value: 1600 },
   uHeightN: { value: 1025 },
   uUnderwater: { value: 0 },
+  /** metres of sea above the camera; 0 when the camera is not under the sea */
+  uCamDepth: { value: 0 },
   /** the player's chest: buildings open a see-through hole between the camera and this point */
   uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
 };
@@ -52,6 +54,12 @@ uniform sampler2D uAuxTex;
 uniform sampler2D uNoiseTex;
 uniform float uWorldSize;
 uniform float uHeightN;
+uniform float uCamDepth;
+
+// Sunlight left at height y under the sea: water takes the red first, then the green. What the colour grade
+// already takes away for the camera's own depth (render/Post.ts) is left out here, so nothing is darkened twice.
+const vec3 SEA_ABSORB = vec3(0.052, 0.016, 0.0085);
+vec3 seaLight(float y) { return exp(-clamp(max(-y, 0.0) - uCamDepth, -12.0, 90.0) * SEA_ABSORB); }
 
 vec2 mapUv(vec2 xz) { return xz / uWorldSize + 0.5; }
 float terrainHeight(vec2 xz) {

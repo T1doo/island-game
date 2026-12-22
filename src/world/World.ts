@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameAssets, WorldMeta } from '../core/Assets';
+import { hullAt, hullCeiling, hullFloor, hullTouch, type Hull, type HullInst } from './Hull';
 import { shapeTop, type SolidShape } from './Solids';
 import { seaHeight } from './waves';
 
@@ -30,6 +31,8 @@ export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; 
 
 /** Body height used against the underside of blocks (door lintels, beams). */
 const HEAD = 1.7;
+/** A hull's walls come out a little thicker than drawn (see Hull.CELL): take that off the body so that doorways keep their width. */
+const HULL_SLIM = 0.03;
 
 /**
  * A sloping walkway (stairs, plank road, one span of a bridge): a strip from a to b, `half` wide to each side,
@@ -80,6 +83,9 @@ export class World {
   private static readonly RING = [1, 0, 0.707, 0.707, 0, 1, -0.707, 0.707, -1, 0, -0.707, -0.707, 0, -1, 0.707, -0.707, 0, 0];
   private readonly solidGrid = new Map<number, SolidInst[]>();
   private readonly blockGrid = new Map<number, Block[]>();
+  private readonly hullGrid = new Map<number, HullInst[]>();
+  /** every hull registered with addHull; `camera`: the boom stays out of it */
+  readonly hulls: (HullInst & { name: string; camera: boolean })[] = [];
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [];
@@ -198,6 +204,8 @@ export class World {
     if (blocks) for (const b of blocks) {
       if (!b.off && b.y1 > g && feetY > b.y1 - STEP && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) g = b.y1;
     }
+    const hulls = this.hullGrid.get(this.key(x, z));
+    if (hulls) for (const s of hulls) { const top = hullFloor(s, x, z, feetY + STEP); if (top > g) g = top; }
     return g;
   }
 
@@ -269,8 +277,14 @@ export class World {
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
     const ground = this.terrainAt(x, z);      // the sea runs around and under rocks
     if (ground > 1.5) return -Infinity;
-    return seaHeight(x, z, time, this.waveAtten(x, z, ground));
+    return seaHeight(x, z, time, this.waveAtten(x, z, ground)) + (time === 0 ? 0 : this.breakers(x, z, time));      // time 0: asked how deep the still water is
   }
+
+  /** Extra height of waves that are not part of the swell: the surf break puts its breakers here, and everything afloat rides them. */
+  breakers: (x: number, z: number, time: number) => number = () => 0;
+
+  /** The sea without those breakers. */
+  seaAt(x: number, z: number, time: number): number { return seaHeight(x, z, time, this.waveAtten(x, z)); }
 
   waveAtten(x: number, z: number, ground = this.terrainAt(x, z)): number {
     const depth = -ground;
@@ -314,6 +328,65 @@ export class World {
     }
     return b;
   }
+
+  /** Register a model whose collision is its own drawn shape (see Hull): walls, posts, floors, stairs and ceilings. */
+  addHull(name: string, hull: Hull, x: number, y: number, z: number, rot: number, scale = 1, camera = true): void {
+    const inst = { name, hull, x, y, z, cos: Math.cos(rot), sin: Math.sin(rot), scale, camera };
+    this.hulls.push(inst);
+    const H = World.HASH, r = hull.radius * scale + 0.4;
+    for (let a = Math.floor((x - r) / H); a <= Math.floor((x + r) / H); a++) for (let b = Math.floor((z - r) / H); b <= Math.floor((z + r) / H); b++) {
+      const key = (a + 512) * 2048 + (b + 512);
+      let list = this.hullGrid.get(key);
+      if (!list) { list = []; this.hullGrid.set(key, list); }
+      list.push(inst);
+    }
+  }
+
+  /** Is this point inside the drawn shape of a building? */
+  hullAt(x: number, y: number, z: number): boolean {
+    const hulls = this.hullGrid.get(this.key(x, z));
+    if (hulls) for (const s of hulls) if (hullAt(s, x, y, z)) return true;
+    return false;
+  }
+
+  /** The lowest thing over the head of a body whose feet are at `feetY`: the underside of a floor, beam, roof or slab. Infinity in the open. */
+  ceilingAt(x: number, z: number, radius: number, feetY: number): number {
+    const from = feetY + 1.2;
+    let low = Infinity;
+    const blocks = this.blockGrid.get(this.key(x, z));
+    if (blocks) for (const b of blocks) {
+      if (!b.off && b.y0 >= from && b.y0 < low && x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) low = b.y0;
+    }
+    const hulls = this.hullGrid.get(this.key(x, z));
+    if (hulls) for (const s of hulls) low = Math.min(low, hullCeiling(s, x, z, radius, from));
+    return low;
+  }
+
+  /**
+   * Free length for the camera boom, at most `max`. Only something broad counts (a wall, a roof): the boom must be
+   * stopped left, right, above and below its middle as well, so a post, a rail or a lamp never pulls the camera in.
+   */
+  clipBoom(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
+    const near = this.boomList;
+    near.length = 0;
+    const mx = o.x + dir.x * max / 2, mz = o.z + dir.z * max / 2;
+    for (const s of this.hulls) if (s.camera && Math.hypot(s.x - mx, s.z - mz) < max / 2 + s.hull.radius * s.scale + 0.3) near.push(s);
+    if (!near.length) return max;
+    const STEP_D = 0.06, SIDE = 0.24, flat = Math.hypot(dir.x, dir.z) || 1, rx = -dir.z / flat, rz = dir.x / flat;
+    // up, at right angles to the boom
+    const ux = -dir.x / flat * dir.y, uy = flat, uz = -dir.z / flat * dir.y;
+    const full = (d: number, a: number, b: number) => {
+      const x = o.x + dir.x * d + rx * a + ux * b, y = o.y + dir.y * d + uy * b, z = o.z + dir.z * d + rz * a + uz * b;
+      for (const s of near) if (hullAt(s, x, y, z)) return true;
+      return false;
+    };
+    const wide = (d: number, a: number, b: number) => { for (let e = -0.42; e <= 0.42; e += STEP_D) if (d + e > 0 && full(d + e, a, b)) return true; return false; };
+    for (let d = 0.12; d < max; d += STEP_D) {
+      if (full(d, 0, 0) && wide(d, SIDE, 0) && wide(d, -SIDE, 0) && wide(d, 0, SIDE) && wide(d, 0, -SIDE)) return d;
+    }
+    return max;
+  }
+  private boomList: HullInst[] = [];
 
   private topOf(s: SolidInst, x: number, z: number): number {
     const dx = (x - s.x) * s.inv, dz = (z - s.z) * s.inv;
@@ -370,7 +443,28 @@ export class World {
     if (this.under?.active) return this.under.blocked(x, z, radius, feetY);
     const R = World.RING;
     for (let k = 0; k < R.length; k += 2) if (this.wallAt(x + R[k] * radius, z + R[k + 1] * radius, feetY)) return true;
-    return false;
+    return this.touchHulls(x, z, radius, feetY);
+  }
+
+  private touch = { x: 0, z: 0, depth: 0 };
+  /** Does a body standing here touch a hull? The deepest contact is left in `touch`. */
+  private touchHulls(x: number, z: number, radius: number, feetY: number): boolean {
+    const hulls = this.hullGrid.get(this.key(x, z));
+    if (!hulls) return false;
+    const t = { x: 0, z: 0, depth: 0 }, best = this.touch;
+    best.depth = 0;
+    for (const s of hulls) if (hullTouch(s, x, z, radius - HULL_SLIM, feetY + STEP, feetY + HEAD, t) && t.depth > best.depth) { best.x = t.x; best.z = t.z; best.depth = t.depth; }
+    return best.depth > 0;
+  }
+
+  /** Keep a body out of the hulls: pushed out of the deepest contact, a few times over for corners, else back where it came from. */
+  private resolveHulls(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number): void {
+    if (!this.hullGrid.has(this.key(pos.x, pos.z))) return;
+    for (let k = 0; k < 6; k++) {
+      if (!this.touchHulls(pos.x, pos.z, radius, feetY) || this.touch.depth < 0.002) return;
+      pos.x += this.touch.x * this.touch.depth; pos.z += this.touch.z * this.touch.depth;
+    }
+    if (this.touchHulls(pos.x, pos.z, radius, feetY) && this.touch.depth > 0.01 && !this.touchHulls(prevX, prevZ, radius, feetY)) { pos.x = prevX; pos.z = prevZ; }
   }
 
   private rockHit = -Infinity;
@@ -399,8 +493,9 @@ export class World {
    * Returns the top of the highest rock that stopped it, or -Infinity.
    */
   resolveSolids(pos: THREE.Vector3, radius: number, feetY: number, prevX: number, prevZ: number, climbing = false): number {
+    if (this.under?.active) { this.rockHit = -Infinity; this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
+    this.resolveHulls(pos, radius, feetY, prevX, prevZ);
     this.rockHit = -Infinity;
-    if (this.under?.active) { this.under.resolve(pos, radius, feetY, prevX, prevZ, climbing); return -Infinity; }
     if (!this.solidGrid.size && !this.blockGrid.size) return -Infinity;
     const R = World.RING;
     for (let iter = 0; iter < 14; iter++) {

@@ -27,7 +27,12 @@ def lathe(mb, profile, sides, col, at=(0, 0, 0), cols=None, cap=False, wind=(0.0
     c0 = np.array(at, dtype=float)
     n = len(profile)
     rings = []
+    from kit import grain_offset
+    ga, gl = grain_offset(c0 + v3(0, profile[0][1], 0))
+    run = 0.0
     for i, (r, y) in enumerate(profile):
+        if i:
+            run += math.hypot(r - profile[i - 1][0], y - profile[i - 1][1])
         a_, b_ = profile[max(0, i - 1)], profile[min(n - 1, i + 1)]
         dr, dy = b_[0] - a_[0], b_[1] - a_[1]
         l = math.hypot(dr, dy) or 1.0
@@ -40,7 +45,7 @@ def lathe(mb, profile, sides, col, at=(0, 0, 0), cols=None, cap=False, wind=(0.0
             nn = v3(nr * math.cos(a), ny, nr * math.sin(a))
             if M is not None:
                 p = M @ p; nn = M @ nn
-            ring.append(mb.add(c0 + p, nn, cc, uv, wind))
+            ring.append(mb.add(c0 + p, nn, cc, uv, wind, (ga + math.pi * r * (1 - abs(2 * j / sides - 1)), gl + run)))
         rings.append(ring)
     for i in range(n - 1):
         for j in range(sides):
@@ -102,6 +107,10 @@ def sheet(mb, P, nu, nv, col, uv=None, wind=None, flip=False, flat=False):
     """Grid surface. P(u, v) → point for u, v in 0..1; col(u, v), uv(u, v), wind(u, v) are optional callables.
     flat: every quad gets its own corners and one colour (taken at its centre), for crisp stripes."""
     e = 1e-3
+    from kit import grain_offset
+    P0 = np.array(P(0, 0), dtype=float)
+    ga, gl = grain_offset(P0)
+    long_u = np.linalg.norm(np.array(P(1, 0), dtype=float) - P0) > np.linalg.norm(np.array(P(0, 1), dtype=float) - P0)
 
     def vert(u, v, cu, cv):
         p = np.array(P(u, v), dtype=float)
@@ -111,7 +120,9 @@ def sheet(mb, P, nu, nv, col, uv=None, wind=None, flip=False, flat=False):
         if flip:
             n = -n
         c = col(cu, cv) if callable(col) else col
-        return mb.add(p, n, c, uv(u, v) if uv else (-1.0, 0.0), wind(u, v) if wind else (0.0, 0.0))
+        du_, dv_ = float(np.linalg.norm(p - np.array(P(0, v), dtype=float))), float(np.linalg.norm(p - np.array(P(u, 0), dtype=float)))
+        g = (ga + dv_, gl + du_) if long_u else (ga + du_, gl + dv_)
+        return mb.add(p, n, c, uv(u, v) if uv else (-1.0, 0.0), wind(u, v) if wind else (0.0, 0.0), g)
 
     def face(a, b, c, d):
         if flip:

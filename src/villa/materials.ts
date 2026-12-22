@@ -73,6 +73,7 @@ const LIGHT = /* glsl */ `
   vec3 vOpen = vSkyL * vSkyL;
   vSkyL = min( pow( vOpen + 0.012, vec3( uSkyCurve.x ) ) * uSkyCurve.y, vec3( 1.0 ) );
   vLampL = vLampL * vLampL * ${(LAMP_RANGE * Math.PI).toFixed(3)} * uLampOn;
+  vLampL /= 1.0 + 0.3 * max( vLampL.r, max( vLampL.g, vLampL.b ) );     // walls right beside a lamp stay short of white
   // daylight indoors: the colour of the sky overhead whichever way the surface faces (the baked visibility already
   // knows where the light comes from), warmed where it only arrives after bouncing off floors and walls
   vec3 vDay = getAmbientLightIrradiance( ambientLightColor );
@@ -149,7 +150,7 @@ export class MaterialLibrary {
       m.normalMap = this.texture(`mat/${spec.tex}_n.webp`, false);
     }
     if (spec.art) m.map = this.texture(`mat/art${spec.art}.webp`, true);
-    if (spec.emit) { m.emissive = new THREE.Color(spec.emit[0], spec.emit[1], spec.emit[2]); m.emissiveIntensity = 5; }
+    if (spec.emit) { m.emissive = new THREE.Color(spec.emit[0], spec.emit[1], spec.emit[2]); m.emissiveIntensity = 2.3; }
     if ((spec.metal ?? 0) > 0.3 || spec.rough < 0.45 || glass) { m.envMap = this.env; m.envMapIntensity = glass ? 1.3 : 1; this.glossy.push(m); }
     const lm = mode === 'lm';
     m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}) };
@@ -171,7 +172,7 @@ export class MaterialLibrary {
             roughnessFactor *= texture2D( normalMap, vNormalMapUv ).b;
           #endif`)
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );\n\tmapN.xy *= normalScale;'))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= uLampOn;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= uLampOn * mix( 0.42, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );')
         // no point lights on the building: its lamps are in the baked light, and the one moving point light near a
         // villa is the fill that lets those lamps reach the player (see Villas.fill)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'))
