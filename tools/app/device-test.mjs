@@ -149,6 +149,7 @@ try {
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   log('WebView on the device:', sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
   sh('settings put secure immersive_mode_confirmations confirmed');   // no "viewing full screen" card over the pictures
+  sh('settings put global hide_error_dialogs 1');                     // nor "Quickstep isn't responding", which takes the Back key
   sh('logcat -c');
   start();
   await connect();
