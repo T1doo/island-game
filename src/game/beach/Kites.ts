@@ -62,7 +62,7 @@ export class Kites implements BeachToy {
     this.chain.forEach((c, i) => { c.p.copy(this.kite.position).y -= 0.4 + i * 0.1; c.q.copy(c.p); });
     this.last.copy(p);
     this.show(true);
-    this.ctx.audio.playAt('rustle', p.x, p.y + 1, p.z, 0.6, 4, 30);
+    this.ctx.audio.playAt('canvas', p.x, p.y + 1, p.z, 0.4, 4, 30, 1.4);
     this.ctx.notify('迎着风跑起来，风筝会飞得更高');
   }
 

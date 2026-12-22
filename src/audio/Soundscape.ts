@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
+import { BROOK, FALL, LAKE_LEVEL, lakeEdge } from '../world/Lake';
 import { AudioEngine, LoopVoice } from './AudioEngine';
 import { Ground, P_BUSH, P_FERN, P_GRASS, P_TWIG, type GroundProbe, type Surface } from './Ground';
 import { SHOTS, type LoopName, type ShotName } from './sounds.gen';
@@ -31,6 +32,10 @@ export interface AudioFrame {
   sliding?: boolean;
   /** 0 outside, 1 well inside the cave */
   deep?: number;
+  /** the jetpack's thrust, 0 (off) to 1 */
+  jet?: number;
+  /** hanging under the open glider */
+  glide?: boolean;
 }
 
 export interface EmitterOpts {
@@ -67,7 +72,7 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 /** static mix level of each layer, tuned against each other */
 const TRIM: Record<LoopName, number> = {
   shore: 0.4, lap: 0.28, surf: 0.34, wind_trees: 0.34, wind_high: 0.2, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
-  waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55,
+  waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55, jet: 0.62,
 };
 
 const STEP: Record<Surface, ShotName> = {
@@ -89,6 +94,8 @@ const SHORE_N = 256;
 export class Soundscape {
   private readonly bed: Record<'shore' | 'lap' | 'surf' | 'wind_trees' | 'wind_high' | 'jungle' | 'birds' | 'crickets' | 'frogs' | 'underwater', LoopVoice>;
   private readonly swim: LoopVoice;
+  /** the jetpack's flame, and the air rushing past under a glider or in a long fall */
+  private readonly jet: LoopVoice; private readonly rush: LoopVoice;
   private readonly emitters: Emitter[] = [];
   private readonly river: Emitter;
   private readonly riverPts: number[][];
@@ -121,13 +128,16 @@ export class Soundscape {
       jungle: v('jungle', 2.0), birds: v('birds', 2.0), crickets: v('crickets', 2.5), frogs: v('frogs', 2.5), underwater: v('underwater', 0.15),
     };
     this.swim = new LoopVoice(engine, 'swim', TRIM.swim, 0.25, 'sfx');
+    this.jet = new LoopVoice(engine, 'jet', TRIM.jet, 0.14, 'sfx');
+    this.rush = new LoopVoice(engine, 'wind_high', 0.5, 0.45, 'sfx', true);
     this.aux = assets.aux; this.splat = assets.splat; this.mapSize = assets.mapSize;
     this.buildShoreField();
 
     const lm = world.meta.landmarks;
     this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
     this.caveMouth = this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
-    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? [])];
+    this.addEmitter('waterfall', FALL.x + 1, LAKE_LEVEL + 3, FALL.z + 0.4, { ref: 5, max: 95, volume: 0.62, rolloff: 0.8, muffle: true });
+    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? []), ...BROOK.map(([x, z]) => [x, world.terrainAt(x, z) + 0.3, z])];
     this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
     this.river.active = this.riverPts.length > 0;
   }
@@ -309,9 +319,9 @@ export class Soundscape {
     this.bed.jungle.gain = forest ** 0.85 * day * (1 + 0.3 * dawn) * alt * land;
     this.bed.birds.gain = (0.2 + 0.5 * Math.min(1, forest * 1.6)) * day * (1 + 0.45 * dawn) * alt * land * (1 - 0.45 * edge);
     this.bed.crickets.gain = night * (0.28 + 0.6 * this.green) * land * (1 - 0.5 * sstep(120, 195, p.y)) * (1 - 0.35 * edge);
-    const poolD = Math.hypot(p.x - lm.pool.x, p.z - lm.pool.z) - lm.pool.r;
+    const poolD = Math.hypot(p.x - lm.pool.x, p.z - lm.pool.z) - lm.pool.r, lakeD = Math.max(0, lakeEdge(p.x, p.z));
     const riverD = Math.hypot(p.x - this.river.x, p.y - this.river.y, p.z - this.river.z);
-    const fresh = Math.max(1 - sstep(5, 75, poolD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
+    const fresh = Math.max(1 - sstep(5, 75, poolD), 1 - sstep(5, 70, lakeD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
     this.bed.frogs.gain = night * fresh * land;
 
     // ---- under water
@@ -346,13 +356,13 @@ export class Soundscape {
 
   private readonly listener = { px: 0, py: 0, pz: 0, cx: 0, cz: 0, rx: 1, rz: 0 };
   /** Play a one-shot at a place in the world: quieter, duller and panned by where it is. */
-  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60): void {
+  playAt(name: ShotName, x: number, y: number, z: number, volume = 1, ref = 4, max = 60, rate = 1, variant?: number): void {
     const l = this.listener;
     const d = Math.hypot(x - l.px, y - l.py, z - l.pz);
     if (d >= max) return;
     const gain = volume * (ref / (ref + Math.max(0, d - ref))) * (1 - sstep(max * 0.65, max, d));
     const ex = x - l.cx, ez = z - l.cz, el = Math.hypot(ex, ez) || 1;
-    this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rand(0.96, 1.04) });
+    this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rate * rand(0.96, 1.04), variant });
   }
 
   // ------------------------------------------------------------------ the player's own sounds
@@ -513,6 +523,13 @@ export class Soundscape {
     // strokes and kicks while swimming, calmer when treading water, quiet when submerged
     this.swim.gain = state === 'swim' ? (0.14 + 0.86 * clamp(f.speed / 4.3, 0, 1)) * (f.dive > 0.5 ? 0.35 : 1) + 0.05 * rough : 0;
     this.swim.update(dt);
+    // the jetpack roars with its thrust; gliding, flying and long falls bring the wind past the ears
+    this.jet.gain = f.jet ? 0.45 + 0.55 * clamp(f.jet, 0, 1) : 0;
+    this.jet.update(dt);
+    const airborne = f.glide || !!f.jet || (state === 'air' && this.airTime > 0.7);
+    const through = airborne ? clamp((Math.hypot(f.vel.x, f.vel.y, f.vel.z) - 5) / 17, 0, 1) : 0;
+    this.rush.gain = through * (f.glide ? 0.75 : 0.55); this.rush.cutoff = 900 + 5200 * through;
+    this.rush.update(dt);
 
     this.airTime = state === 'air' ? this.airTime + dt : 0;
     this.prevState = state; this.prevVy = f.vel.y; this.prevDive = f.dive;

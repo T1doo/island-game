@@ -42,6 +42,7 @@ import { Fauna } from '../fauna/Fauna';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { TableCamera } from './dining/TableCamera';
 import { Tv } from './tv/Tv';
 import { Snacks } from './Snacks';
 import { Places } from './Places';
@@ -131,6 +132,8 @@ export class Game {
   readonly cave: Cave;
   private caveAir!: Emitter;
   readonly dining: Dining;
+  private tableCam = new TableCamera();
+  private tableEye = new THREE.Vector3();
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
@@ -369,7 +372,7 @@ export class Game {
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
     this.menu.touch = mobile;
-    this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); };
+    this.menu.onOpen = () => { this.player.frozen = true; if (document.pointerLockElement) document.exitPointerLock(); this.audio.play('page', { volume: 0.45 }); };
     this.menu.onClose = () => { this.player.frozen = false; this.setPortraitMode(false); };
     this.hud.onGear = () => this.menu.open();
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
@@ -384,7 +387,7 @@ export class Game {
     this.hud.onMap = () => { if (!this.menu.isOpen) this.atlas.open(); };
     {
       let hadMouse = false;
-      this.atlas.onOpen = () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); };
+      this.atlas.onOpen = () => { hadMouse = !!document.pointerLockElement; this.player.frozen = true; if (hadMouse) document.exitPointerLock(); this.audio.play('paper', { volume: 0.5 }); };
       this.atlas.onClose = () => {
         if (this.menu.isOpen) return;
         this.player.frozen = false;
@@ -427,19 +430,21 @@ export class Game {
       crackle.active = false;
       this.campfire.onChange = (lit) => {
         crackle.active = lit;
-        if (lit) { this.audio.play('whoosh', { volume: 0.55, rate: 1.25 }); this.audio.play('click', { volume: 0.5, rate: 1.6 }); this.hud.notify('火生起来了'); }
-        else { this.audio.play('whoosh', { volume: 0.45, rate: 0.6 }); this.hud.notify('火熄了'); }
+        // it also lights itself at dusk: heard from where it is, and only worth a word when the player is there
+        const from = (name: ShotName, volume: number, rate: number) => this.audio.playAt(name, f.x, f.y + 0.4, f.z, volume, 4, 35, rate);
+        if (lit) { from('match', 0.7, 1); setTimeout(() => from('whoosh', 0.4, 1.1), 450); } else from('whoosh', 0.45, 0.6);
+        if (Math.hypot(this.player.pos.x - f.x, this.player.pos.z - f.z) < 20) this.hud.notify(lit ? '火生起来了' : '火熄了');
       };
     }
     this.gear.onSound = (name) => {
       const a = this.audio;
-      if (name === 'fire') { a.play('whoosh', { volume: 0.5, rate: 1.7 }); a.play('click', { volume: 0.7 }); }
-      else if (name === 'hit') a.play('click', { volume: 0.9, rate: 0.7 });
-      else if (name === 'piton') { a.play('click', { volume: 1, rate: 1.3 }); setTimeout(() => a.play('click', { volume: 0.9, rate: 1.45 }), 170); }
-      else if (name === 'glider') a.play('whoosh', { volume: 0.6, rate: 0.8 });
-      else if (name === 'jet') a.play('whoosh', { volume: 0.8, rate: 0.55 });
-      else if (name === 'open') a.play('click', { volume: 0.8, rate: 0.8 });
-      else if (name === 'loot') { a.play('chime', { volume: 0.8 }); a.play('pop', { volume: 0.5 }); }
+      if (name === 'fire') { a.play('shot', { volume: 0.8 }); a.play('whoosh', { volume: 0.35, rate: 1.7 }); }
+      else if (name === 'hit') { a.play('ting', { volume: 0.55, rate: 0.8 }); a.play('knock', { volume: 0.5, rate: 0.8 }); }
+      else if (name === 'piton') { a.play('ting', { volume: 0.7, rate: 1.0 }); setTimeout(() => a.play('ting', { volume: 0.75, rate: 1.12 }), 170); }
+      else if (name === 'glider') { a.play('canvas', { volume: 0.75 }); a.play('whoosh', { volume: 0.3, rate: 0.8 }); }
+      else if (name === 'jet') { a.play('match', { volume: 0.5, rate: 1.3 }); a.play('whoosh', { volume: 0.6, rate: 0.55 }); }
+      else if (name === 'open') { a.play('chest_open', { volume: 0.8 }); }
+      else if (name === 'loot') { a.play('treasure', { volume: 0.6 }); a.play('bag', { volume: 0.45 }); }
     };
     {
       // everything that can be played with (see src/game/play)
@@ -541,7 +546,15 @@ export class Game {
       this.snacks.onSay = notice;
       this.stacks.onSay = notice;
       this.interact.onSound = (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate });
-      this.villas.onSound = (name) => name === 'splash' ? this.audio.play('splash_small', { volume: 0.55, rate: 0.9 }) : this.audio.play((name === 'switch' || name === 'tv' ? 'click' : 'knock') as ShotName, { volume: name === 'switch' || name === 'tv' ? 0.5 : 0.3, rate: name === 'slide' ? 0.6 : 0.85 });
+      this.villas.onSound = (name) => {
+        const a = this.audio;
+        if (name === 'splash') a.play('splash_small', { volume: 0.55, rate: 0.9 });
+        else if (name === 'switch' || name === 'tv') a.play('switch', { volume: 0.6, rate: name === 'tv' ? 0.85 : 1 });
+        else if (name === 'slide') a.play('door_slide', { volume: 0.45 });
+        else if (name === 'shut') a.play('door_shut', { volume: 0.4 });
+        else if (name === 'door') a.play('door_open', { volume: 0.4 });
+        else a.play('knock', { volume: 0.3, rate: 0.85 });
+      };
       this.snacks.onSound = this.interact.onSound;
       this.dining.onSay = notice;
       this.dining.onSound = this.interact.onSound;
@@ -573,6 +586,7 @@ export class Game {
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
+    this.cave.keep.add(this.fauna.group);          // parrot, dog and cat come along underground
     this.interact.providers.push((pl) => this.fauna.offer(pl));
     void this.fauna.load();
     this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
@@ -813,7 +827,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride;
-    const eye = driving ? driving.eye : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'helm' && ride !== 'gun' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += (((this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -823,6 +837,8 @@ export class Game {
       if (Math.abs(turn) < 0.01 || input.lookX || input.lookY) this.faceTo = null;
     }
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
+    if (this.first.on) this.tableCam.reset(this.dining.meal);
+    else if (!paused && !this.play.gomoku.busy) this.tableCam.update(dt, input, this.rig, this.dining.meal, this.tableEye.set(p.x, p.y + 1.2, p.z), this.player.yaw);
     if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused || this.play.gomoku.busy ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
@@ -859,7 +875,7 @@ export class Game {
     this.ocean.update(cam);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
-    this.water.update(dt, this.renderer.domElement.height);
+    this.water.update(dt, this.renderer.domElement.height, cam);
     this.props.update(this.time);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
@@ -886,6 +902,7 @@ export class Game {
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
+      jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame

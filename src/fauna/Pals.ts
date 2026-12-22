@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { G } from '../render/globals';
 import type { Mover as Deck } from '../world/World';
+import { ACTS, pick, SPRING, type ActId } from './acts';
 import type { Animal, FaunaHost } from './Fauna';
 import { fromHand } from './touch';
 import { Gear, RING_FLOOR } from './gear';
+import { Drops } from './Hearts';
 import { SEATS } from './seats';
 
 export type PalId = 'dog' | 'cat';
@@ -25,6 +27,14 @@ interface Pal {
   turnRate: number; down: number; wet: boolean; tilt: THREE.Quaternion;
   /** it has not been shown to the player yet */
   fresh: boolean;
+  /** where it likes to run just now, metres to the player's side and behind; where it is drawn to; until when */
+  s: number; b: number; ws: number; wb: number; change: number;
+  /** where it waits while the player stands still, seen from the player (who may stand on a ship under sail) */
+  stay: THREE.Vector3 | null; strolls: boolean;
+  /** what it does while it waits: the position it keeps, what comes next and when, what it did last, how long it sniffs about */
+  rest: 'stand' | 'sit' | 'lie'; next: ActId | null; nextAt: number; done: ActId | null; sniff: number;
+  /** wet from swimming */
+  soaked: boolean;
 }
 /** A footstep of the player's. On a ship it is kept in the ship's own space (`at`) and sails along with her. */
 interface Crumb { n: number; x: number; y: number; z: number; deck: Deck | null; at: THREE.Vector3 | null }
@@ -36,6 +46,10 @@ const DRAFT: Record<PalId, number> = { dog: 0.335, cat: 0.14 };
 const GRAVITY = 13;
 /** m/s: they can always keep up with a running player */
 const TOP = 10.5;
+/** how much ground it wants under and around its feet */
+const PADS: Record<PalId, number> = { dog: 0.26, cat: 0.2 };
+const RIM = [1, 0, 0.5, 0.866, -0.5, 0.866, -1, 0, -0.5, -0.866, 0.5, -0.866];
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /**
  * The player's own dog and cat. They come along wherever the player goes: on foot (when the straight way is barred they
@@ -48,14 +62,19 @@ export class Pals {
   readonly list: Pal[] = [];
   private crumbs: Crumb[] = []; private count = 0;
   private time = 0;
+  /** the player's way: free ground to the left and to the right, whether that is too little for a dog beside them, for how long they have stood still, which way they are heading */
+  private way = { l: 2.1, r: 2.1, narrow: false, next: 0, still: 0, yaw: 0 };
+  readonly drops = new Drops();
 
   constructor(private host: FaunaHost, dog: Animal, cat: Animal) {
+    this.group.add(this.drops.group);
     for (const [id, a, side] of [['dog', dog, -1], ['cat', cat, 1]] as const) {
       const gear = new Gear(id, a.kind);
       this.group.add(gear.group);
       this.list.push({
         id, a, gear, mode: 'land', side, vy: 0, air: false, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
+        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, soaked: false,
       });
     }
   }
@@ -73,13 +92,42 @@ export class Pals {
 
   // ------------------------------------------------------------------------------------------ ground
   /** Height of the ground a step further on, or null when it cannot go there. */
-  private step(p: Pal, x: number, z: number, wet: boolean): number | null {
+  private step(p: Pal, x: number, z: number, wet: boolean, firm = false): number | null {
     const w = this.host.world, y = p.a.y;
     let g = w.groundAt(x, z, y + 0.45);
     if (wet) { const float = w.waterAt(x, z, G.uTime.value, y + 0.6) - DRAFT[p.id]; if (float > g && Math.abs(float - y) < 1.2) g = float; }      // over deep water it floats
-    if (g - y > 0.62 || y - g > 1.3 || w.blocked(x, z, p.a.info.r * 0.6 * p.a.scale + 0.04, Math.max(g, y - 0.1))) return null;
+    if (g - y > 0.62 || y - g > (wet ? 1.3 : 0.55) || w.blocked(x, z, p.a.info.r * 0.6 * p.a.scale + 0.04, Math.max(g, y - 0.1))) return null;
     if (!wet && this.depth(x, z, g) > DRAFT[p.id]) return null;
+    // never nearer to an edge than it is already
+    if (!wet) { const n = this.brink(p.id, x, z, g); if (n && (firm || n > this.brink(p.id, p.a.x, p.a.z, y))) return null; }
     return g;
+  }
+
+  /** How much of the ground round a place falls away: 0 on firm ground, up to 6. `W` points away from the drop. */
+  private brink(id: PalId, x: number, z: number, g: number): number {
+    const w = this.host.world, k = PADS[id]; let n = 0; W.set(0, 0, 0);
+    for (let i = 0; i < 12; i += 2) if (g - w.groundAt(x + RIM[i] * k, z + RIM[i + 1] * k, g + 0.45) > 0.55) { n++; W.x -= RIM[i]; W.z -= RIM[i + 1]; }
+    return n;
+  }
+
+  /** How much room there is beside the player for somebody to run there. */
+  private survey(dt: number): void {
+    const { player: p, world: w } = this.host, y = this.way, c = p.pos, flat = Math.hypot(p.vel.x, p.vel.z);
+    y.still = flat < 0.25 ? y.still + dt : 0; y.yaw += wrap(p.yaw - y.yaw) * ease(dt, 3.5);
+    if (p.state !== 'ground') { if (p.state !== 'air') { y.l = y.r = 2.1; y.narrow = false; } return; }
+    if (this.time < y.next) return;
+    y.next = this.time + 0.1;
+    const reach = (dir: number) => {
+      let h = c.y;
+      for (let d = 0.3; d < 2.2; d += 0.3) {
+        const x = c.x + Math.cos(p.yaw) * dir * d, z = c.z - Math.sin(p.yaw) * dir * d, g = w.groundAt(x, z, h + 0.45);
+        if (Math.abs(g - h) > 0.42 || w.blocked(x, z, 0.1, g)) return d - 0.3;
+        h = g;
+      }
+      return 2.1;
+    };
+    y.l = reach(1); y.r = reach(-1);
+    y.narrow = y.l + y.r < (y.narrow ? 2.0 : 1.55);
   }
 
   private depth(x: number, z: number, ground: number): number { return this.host.world.waterAt(x, z, G.uTime.value, ground + 0.3) - ground; }
@@ -89,7 +137,7 @@ export class Pals {
     const a = p.a, d = Math.hypot(x - a.x, z - a.z), n = Math.ceil(d / 0.35), y0 = a.y;
     let ok = true;
     for (let i = 1; i <= n && ok; i++) { const g = this.step(p, a.x + (x - a.x) * i / n, a.z + (z - a.z) * i / n, wet); if (g === null) ok = false; else a.y = g; }
-    ok &&= Math.abs(a.y - y) < 0.9;
+    ok &&= Math.abs(a.y - y) < 0.9 && (wet || !this.brink(p.id, x, z, a.y));
     a.y = y0;
     return ok;
   }
@@ -103,29 +151,44 @@ export class Pals {
       if (d < 0.45 && dy < 0.6) return;
       if (d > 3 || dy > 2.4) this.crumbs.length = 0;
     }
-    const deck = this.host.world.aboard(p.pos.x, p.pos.y + 0.4, p.pos.z);
-    this.crumbs.push({ n: this.count++, x: p.pos.x, y: p.pos.y, z: p.pos.z, deck, at: deck ? p.pos.clone().applyMatrix4(deck.inverse) : null });
+    const deck = this.host.world.aboard(p.pos.x, p.pos.y + 0.4, p.pos.z), at = V.copy(p.pos);
+    // where the player walked along an edge the way is kept a little further in
+    if (s === 'ground') for (let i = 0; i < 4 && this.brink('dog', at.x, at.z, at.y); i++) {
+      const l = Math.hypot(W.x, W.z); if (l < 0.5) break;
+      const x = at.x + W.x / l * 0.08, z = at.z + W.z / l * 0.08, g = this.host.world.groundAt(x, z, at.y + 0.4);
+      if (Math.abs(g - at.y) > 0.3 || this.host.world.blocked(x, z, 0.15, g)) break;
+      at.set(x, g, z);
+    }
+    this.crumbs.push({ n: this.count++, x: at.x, y: at.y, z: at.z, deck, at: deck ? at.clone().applyMatrix4(deck.inverse) : null });
     if (this.crumbs.length > 130) this.crumbs.shift();
   }
 
-  /** The latest footstep close to an animal, or -1. */
-  private pickUp(p: Pal): number {
+  /** The latest footstep that an animal can get to from where it is, or -1. */
+  private pickUp(p: Pal, wet: boolean): number {
     const a = p.a;
-    let near: Crumb | null = null, d = 7;
+    let near: Crumb | null = null, d = 1.1, tries = 9, skip = 0;
     for (let i = this.crumbs.length - 1; i >= 0; i--) {
       const c = this.crumbs[i], e = Math.hypot(c.x - a.x, c.z - a.z);
       if (Math.abs(c.y - a.y) > 1.1) continue;
-      if (e < 1.5) return c.n;
+      if (e < 0.6) return c.n;
       if (e < d) { d = e; near = c; }
+      if (e < 7.5 && tries > 0 && --skip < 0) { skip = e < 1.6 ? 0 : 2; tries--; if (this.walkable(p, c.x, c.y, c.z, wet)) return c.n; }
     }
-    // off the track: over to the nearest footstep, if the way there is free
-    return near && this.walkable(p, near.x, near.y, near.z, p.mode === 'swim') ? near.n : -1;
+    return near ? near.n : -1;
   }
 
   // ------------------------------------------------------------------------------------------ every frame
   /** `view`: what the camera sees. Returns after posing the animal; the caller draws it. */
   update(p: Pal, dt: number, time: number, view: THREE.Frustum, cam: THREE.Vector3): void {
-    if (p === this.list[0]) this.time = time;
+    this.time = time;
+    // at a mouth of the cave the player can be inside and the animal still outside, or the other way round: it asks about the ground where it is itself
+    const under = this.host.world.under, inside = under?.active, { a: { x, y, z } } = p, { pos } = this.host.player;
+    if (under) under.active = under.covers(x, y, z) || (under.active && Math.hypot(pos.x - x, pos.z - z) < 10);
+    this.live(p, dt, time, view, cam);
+    if (under) under.active = inside!;
+  }
+
+  private live(p: Pal, dt: number, time: number, view: THREE.Frustum, cam: THREE.Vector3): void {
     const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want, carrier = this.host.carrier();
     for (const k of Object.keys(w) as (keyof typeof w)[]) w[k] = 0;
     m.look = null; m.v = 0; m.w = 0;
@@ -144,6 +207,7 @@ export class Pals {
       else { this.follow(p, dt); this.rejoin(p, dt, view); }
       this.settle(p, dt);
     }
+    if (p.mode !== 'land' && p.mode !== 'seat') m.stop();
     const lookFar = cam.distanceTo(V.set(a.x, a.y, a.z));
     m.pose.scale = a.scale;
     m.update(dt);
@@ -155,7 +219,8 @@ export class Pals {
   }
 
   /** Once a frame, before the animals. */
-  begin(): void {
+  begin(dt: number): void {
+    this.time += dt; this.survey(dt); this.drops.update(dt);
     for (const c of this.crumbs) if (c.deck) { V.copy(c.at!).applyMatrix4(c.deck.matrix); c.x = V.x; c.y = V.y; c.z = V.z; }
     this.track();
   }
@@ -171,7 +236,7 @@ export class Pals {
   private held(p: Pal, dt: number): void {
     const a = p.a, w = a.mover!.want, pl = this.host.player;
     if (a.plan === 'feed') { w.eat = fromHand(a.id); w.happy = 0.6; } else { w.pet = 1; w.happy = 1; }
-    this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); this.watch(p); if (a.plan === 'petted') a.mover!.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); a.v = 0; p.idle = 0;
+    this.face(p, dt, Math.atan2(pl.pos.x - a.x, pl.pos.z - a.z)); this.watch(p); if (a.plan === 'petted') a.mover!.look!.y = a.y + Math.max(a.kind.mouth.y * a.scale + 0.1, 0.72); a.v = 0; p.idle = 0; a.mover!.stop(); p.next = null; p.stay = null;
     if (this.time > a.until) a.plan = 'stand';
   }
 
@@ -188,52 +253,71 @@ export class Pals {
     const dx = c.x - a.x, dz = c.z - a.z, dp = Math.hypot(dx, dz), dy = c.y - a.y, flat = Math.hypot(pl.vel.x, pl.vel.z);
     const swimmer = pl.state === 'swim', sunk = swimmer && pl.dive > 0.9, up = pl.state === 'wall' || pl.state === 'tree' || pl.state === 'zip' || pl.state === 'ride' || this.host.climbing() || !!pl.towed;
     let gx = a.x, gz = a.z, gy = a.y, speed = 0, trail = false;
-    const wet = water || swimmer;
+    const wet = water || swimmer || (pl.state === 'ground' && this.depth(c.x, c.z, c.y) > 0.06);
 
     if (up || sunk) {
       // it cannot come along: stays where it is, eyes on the player. A diver is waited for on the surface right above.
       if (sunk && water && dp > 5) { gx = c.x; gz = c.z; speed = clamp(dp * 0.5, 0.8, 3.2); }
       p.idle = 0;
     } else {
-      // a place beside the player, a little behind
-      const near = p.id === 'dog' ? 1.35 : 1.25, back = swimmer ? 0.5 : p.id === 'dog' ? 0.75 : 0.95, s = p.side * near, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
-      let sx = c.x + fz * s - fx * back, sz = c.z - fx * s - fz * back;
-      const level = Math.abs(dy + (swimmer ? 0.8 : 0)) < 1.3;
+      const way = this.way, still = way.still > 0.3, other = this.list[p === this.list[0] ? 1 : 0], level = Math.abs(dy + (swimmer ? 0.8 : 0)) < 1.3, cy = swimmer ? a.y : c.y;
+      // where there is no room beside the player they go one behind the other
+      const file = way.narrow && !water && !swimmer, od = Math.hypot(c.x - other.a.x, c.z - other.a.z), second = other.a.following && other.mode === 'land' && Math.abs(other.a.y - a.y) < 2.5 && (Math.abs(od - dp) < 0.5 ? p.id === 'cat' : od < dp);
+      if (!still) { p.stay = null; this.roam(p, other, dt); }
+      let sx: number, sz: number;
+      if (still) { p.stay ??= this.place(p, other, cy, wet); sx = c.x + p.stay.x; sz = c.z + p.stay.z; }
+      else {
+        let s = clamp(p.s, 0.25 - way.r, way.l - 0.25), b = p.b;
+        if (Math.abs(s) < 0.85) b = Math.max(b, 1.0);
+        if (swimmer) { s = Math.sign(p.s || 1) * Math.max(Math.abs(p.s), 1.2); b = clamp(p.b, -0.2, 1.3); }
+        const fx = Math.sin(way.yaw), fz = Math.cos(way.yaw);
+        sx = c.x + fz * s - fx * b; sz = c.z - fx * s - fz * b;
+      }
+      const lead = file && !still && dp < 3.4 && level ? this.lead(p, second ? 2.6 : 1.8) : null;
       if (this.time > p.look) {
         p.look = this.time + 0.16 + a.seed * 0.05;
-        p.clear = dp < 9 && level && (this.walkable(p, sx, swimmer ? a.y : c.y, sz, wet) || (p.crumb = -1, this.walkable(p, c.x - dx / (dp || 1) * 1.1, swimmer ? a.y : c.y, c.z - dz / (dp || 1) * 1.1, wet)));
-        if (p.clear) p.crumb = -1; else if (p.crumb < 0 || dp < 3) p.crumb = this.pickUp(p);
+        p.clear = !file && dp < 9 && level && (this.walkable(p, sx, cy, sz, wet) || (p.crumb = -1, this.walkable(p, c.x - dx / (dp || 1) * 1.1, cy, c.z - dz / (dp || 1) * 1.1, wet)));
+        if (p.clear) p.crumb = -1; else if (p.crumb < 0 || dp < 3) p.crumb = this.pickUp(p, wet);
       }
       if (!p.clear && dp < 9 && level) { sx = c.x - dx / (dp || 1) * 1.2; sz = c.z - dz / (dp || 1) * 1.2; }
       const rest = a.v < 0.05 ? (p.id === 'dog' ? 2.2 : 2.5) : 1.55, ds = Math.hypot(sx - a.x, sz - a.z);
-      if (p.clear || (water && swimmer)) {
-        if (dp > rest || (a.v > 0.05 && ds > 0.4 && dp > 0.9) || (swimmer && ds > 0.8)) { gx = sx; gz = sz; speed = clamp(flat * 0.9 + ds * 1.3, water ? 0.5 : info.walk, water ? 5.4 : TOP); }
-      } else if (p.crumb >= 0 && dp + Math.abs(dy) * 0.6 > 1.5) {
-        // along the player's footsteps
+      if (lead) {
+        // the player has turned round and comes towards it: on ahead, back the way they came
+        if (lead !== 'wait') { gx = lead.x; gz = lead.z; gy = lead.y; trail = true; speed = clamp(flat + (Math.hypot(gx - a.x, gz - a.z) - 0.2) * 1.5, 0, TOP); }
+      } else if (still && p.stay && dp < 3.2 && level && !swimmer && !water && (file || p.clear)) {
+        if (!file && ds > (a.v > 0.05 ? 0.15 : 0.45)) { gx = sx; gz = sz; speed = p.strolls ? info.walk * 0.9 : clamp(ds * 1.6, info.walk, 4); }
+      } else if (p.clear || (water && swimmer)) {
+        if (dp > rest || (!still && ds > 0.8) || (a.v > 0.05 && ds > 0.4 && dp > 0.9) || (swimmer && ds > 0.8)) { gx = sx; gz = sz; speed = clamp(flat * 0.9 + ds * 1.3, water ? 0.5 : info.walk, water ? 5.4 : TOP); }
+      } else if (p.crumb >= 0) {
+        // along the player's footsteps, one behind the other
         const first = this.crumbs[0]?.n ?? 0;
         let i = p.crumb - first;
         if (i < 0) p.crumb = -1;
         else {
           while (i < this.crumbs.length - 1 && Math.hypot(this.crumbs[i].x - a.x, this.crumbs[i].z - a.z) < 0.35) i++;
-          const q = this.crumbs[i]; p.crumb = q.n; gx = q.x; gz = q.z; gy = q.y; trail = true;
-          speed = clamp(flat * 0.8 + (this.crumbs.length - i) * 0.45 * 0.9, info.walk * 1.4, TOP);
+          const q = this.crumbs[i], left = Math.max(dp + Math.abs(dy) * 0.6, (this.crumbs.length - 1 - i) * 0.46 + Math.hypot(q.x - a.x, q.z - a.z)), gap = second ? 2.2 : 1.25;
+          p.crumb = q.n;
+          if (left > gap + (a.v > 0.05 ? 0.05 : 0.5)) { gx = q.x; gz = q.z; gy = q.y; trail = true; speed = clamp(flat + (left - gap) * 1.6, 0.4, TOP); }
         }
       }
     }
     if (water) speed = Math.min(speed, 5.4);
 
-    // ---- moods while it waits
+    // ---- while it waits
     if (speed === 0) {
       const slow = flat < 0.2, pose = pl.state === 'pose';
       p.idle = slow && !up && !sunk ? p.idle + dt : 0;
       if (dp < 9 || up) this.watch(p);
-      w.happy = dp < 2.6 && slow ? (p.id === 'dog' ? 0.6 : 0.25) : 0.15;
+      w.happy = dp < 2.6 && slow ? (p.id === 'dog' ? 0.5 : 0.2) : 0.15;
       if (pl.anim === 'dance' || pl.anim === 'cheer') w.happy = 1;
-      const liesDown = pose && (pl.anim === 'lie' || pl.anim === 'lounge') || p.idle > (p.id === 'dog' ? 34 : 22);
-      if (!water) { if (liesDown) { w.lie = 1; if (p.idle > 60) { w.sleep = 1; m.look = null; } } else if (p.idle > 1.2 + a.seed * 2 || up || pose) w.sit = 1; }
-      if (!up && dp > 0.7 && dp < 6 && !liesDown && !water && w.sit) this.face(p, dt, Math.atan2(dx, dz));
-    } else p.idle = 0;
-    if ((m.mood.sit > 0.4 || m.mood.lie > 0.4) && !water && !p.air) speed = Math.min(speed, 0.0);          // up on its feet first
+      if (water) m.stop();
+      else {
+        const liesDown = pose && (pl.anim === 'lie' || pl.anim === 'lounge');
+        if (up) { w.sit = 1; m.stop(); p.next = null; } else this.pass(p, dt, dp, liesDown);
+        if (!up && dp > 0.7 && dp < 6 && w.sit && (!m.act || ACTS[m.act].base === 'sit')) this.face(p, dt, Math.atan2(dx, dz));
+      }
+    } else { if (!p.strolls) p.idle = 0; m.stop(); p.next = null; p.rest = 'stand'; p.nextAt = Math.max(p.nextAt, this.time + rnd(0.8, 3)); }
+    if ((m.mood.sit > 0.4 || m.mood.lie > 0.4 || Math.abs(m.over) > 0.3) && !water && !p.air) speed = Math.min(speed, 0.0);          // up on its feet first
 
     // ---- the way there
     const tx = gx - a.x, tz = gz - a.z, dist = Math.hypot(tx, tz), top = a.v > 2 ? 7 : 4.5;
@@ -254,7 +338,7 @@ export class Pals {
           // feels its way round
           a.stuck += dt; a.v *= Math.exp(-dt * 5);
           for (const s of [0.5, -0.5, 1.1, -1.1, 1.7, -1.7]) { const y = a.yaw + s * p.side; if (this.step(p, a.x + Math.sin(y) * 0.3, a.z + Math.cos(y) * 0.3, wet) !== null) { a.yaw += Math.sign(wrap(y - a.yaw)) * 5 * dt; if (a.stuck > 0.25) { a.x += Math.sin(y) * 0.8 * dt; a.z += Math.cos(y) * 0.8 * dt; } break; } }
-          if (a.stuck > 0.6) { a.stuck = 0; p.clear = false; p.look = this.time + 0.8; p.crumb = this.pickUp(p); }
+          if (a.stuck > 0.6) { a.stuck = 0; p.clear = false; p.look = this.time + 0.8; p.crumb = this.pickUp(p, wet); }
         }
       }
     }
@@ -265,6 +349,83 @@ export class Pals {
     if (o.following && e < 0.5 && Math.abs(o.y - a.y) < 0.6) { const nx = a.x + ex / e * (0.5 - e) * dt * 4, nz = a.z + ez / e * (0.5 - e) * dt * 4; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
     void world;
     m.v = water ? 0 : a.v / a.scale;
+  }
+
+  /** Where it runs beside a walking player: now on this side, now on that, behind or ahead, never for long. */
+  private roam(p: Pal, o: Pal, dt: number): void {
+    const dog = p.id === 'dog';
+    if (this.time > p.change) {
+      p.change = this.time + rnd(2.4, 6.5);
+      for (let i = 0; i < 8; i++) {
+        const ahead = Math.random() < (dog ? 0.32 : 0.1), side = Math.random() < 0.5 ? -1 : 1;
+        p.wb = ahead ? -rnd(0.7, dog ? 2.6 : 1.2) : rnd(-0.2, dog ? 2.3 : 3.0); p.ws = side * (p.wb < 1 ? rnd(1.05, 2.0) : rnd(0, 1.9));
+        if (!o.a.following || Math.hypot(p.ws - o.ws, p.wb - o.wb) > 1.1) break;
+      }
+    }
+    // from one side to the other it passes behind the player
+    const over = p.ws * p.s < 0 || Math.abs(p.ws) < 0.85, tb = over || Math.abs(p.s) < 0.85 ? Math.max(1.0, p.wb) : p.wb, ts = over && p.b < 0.95 ? p.s : p.ws, k = dt * 1.3;
+    p.s += clamp(ts - p.s, -k, k); p.b += clamp(tb - p.b, -k, k);
+  }
+
+  /** Where it waits near a player who has stopped: about where it has come to, not on the other one's place. */
+  private place(p: Pal, o: Pal, y: number, wet: boolean, from?: number, far?: number): THREE.Vector3 {
+    const a = p.a, c = this.host.player.pos, d = Math.hypot(a.x - c.x, a.z - c.z), r = far ?? clamp(d, 1.15, 1.6 + a.seed * 0.5), at = from ?? Math.atan2(a.x - c.x, a.z - c.z);
+    p.strolls = false;
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) {
+      const x = c.x + Math.sin(at + turn) * r, z = c.z + Math.cos(at + turn) * r, ox = o.stay ? c.x + o.stay.x : o.a.x, oz = o.stay ? c.z + o.stay.z : o.a.z;
+      if (o.a.following && Math.hypot(ox - x, oz - z) < 0.85) continue;
+      if (this.walkable(p, x, y, z, wet)) return new THREE.Vector3(x - c.x, 0, z - c.z);
+    }
+    return new THREE.Vector3(a.x - c.x, 0, a.z - c.z);
+  }
+
+  /** On a narrow way with the player coming towards it: the footstep to go on to, 'wait' while they are far enough, or null. */
+  private lead(p: Pal, gap: number): Crumb | 'wait' | null {
+    const { pos: c, vel } = this.host.player, a = p.a, v = Math.hypot(vel.x, vel.z), ex = a.x - c.x, ez = a.z - c.z, d = Math.hypot(ex, ez);
+    if (v < 0.3 || ex * vel.x + ez * vel.z < 0.45 * d * v) return null;
+    if (d > gap) return 'wait';
+    let best: Crumb | null = null, e = 1e9;
+    for (const q of this.crumbs) {
+      const x = q.x - c.x, z = q.z - c.z, l = Math.hypot(x, z);
+      if (l < d || l > gap + 1.2 || x * vel.x + z * vel.z < 0.5 * l * v || Math.abs(q.y - a.y) > 0.6) continue;
+      const k = Math.abs(l - gap - 0.4) + Math.hypot(q.x - a.x, q.z - a.z) * 0.3;
+      if (k < e) { e = k; best = q; }
+    }
+    return best;
+  }
+
+  /** Passing the time: sits down, washes, stretches, chases its tail, strolls a few steps; in the end it lies down and falls asleep. */
+  private pass(p: Pal, dt: number, dp: number, tired: boolean): void {
+    const a = p.a, m = a.mover!, w = m.want, k = m.mood, late = tired || p.idle > (p.id === 'dog' ? 60 : 46), t = this.time, flatHere = Math.abs(a.pitch) < 0.22 && Math.abs(a.roll) < 0.22;
+    if (late && !m.act && p.next === null) p.rest = 'lie';
+    else if (p.rest === 'stand' && p.idle > 1.4 + a.seed * 2 && !m.act && !p.next && t > p.sniff) p.rest = 'sit';
+    if (m.act) {
+      if (m.act === 'chase') { const u = clamp(Math.min(m.actT / 0.4, (3.0 - m.actT) / 0.5), 0, 1), r = 5.2 * u * m.actSide; a.yaw += r * dt; m.w = r; }
+      else if (m.act === 'pounce' && m.actT > SPRING) {
+        if (m.actT - dt <= SPRING && !p.air) { p.air = true; p.vy = 2.2; }
+        if (p.air) { const x = a.x + Math.sin(a.yaw) * 2.4 * dt, z = a.z + Math.cos(a.yaw) * 2.4 * dt; if (this.step(p, x, z, false, true) !== null) { a.x = x; a.z = z; p.stay?.set(x - this.host.player.pos.x, 0, z - this.host.player.pos.z); } }
+      } else if (m.act === 'shake' && p.soaked) { if (m.actT > 0.2 && m.actT < 1.2) this.drops.fling(a.x, a.y + 0.3 * a.scale, a.z, a.yaw, Math.random() < dt * 45 ? 3 : 1); else if (m.actT >= 1.2) p.soaked = false; }
+    } else if (p.next) {
+      // into position first
+      const ready = p.rest === 'sit' ? k.sit > 0.93 : p.rest === 'lie' ? k.lie > 0.93 : k.sit < 0.06 && k.lie < 0.06 && k.eat < 0.1;
+      if (ready) { m.play(p.next, Math.random() < 0.5 ? -1 : 1); p.done = p.next; p.next = null; p.nextAt = t + ACTS[p.done].long + (late ? rnd(8, 16) : rnd(2.5, 7)); }
+    } else if (p.soaked && p.idle > 0.25) { p.next = 'shake'; p.rest = 'stand'; }
+    else if (t > p.nextAt && p.idle > 1.6 && !(late && p.idle > 85)) {
+      const busy = this.list.find((o) => o !== p)!.a, room = flatHere && !this.way.narrow && dp > 0.95 && this.open(p, 0.65) && (!busy.following || Math.hypot(busy.x - a.x, busy.z - a.z) > 1);
+      if (!late && !this.way.narrow && Math.random() < 0.22) {
+        const at = this.place(p, this.list.find((o) => o !== p)!, this.host.player.pos.y, false, Math.atan2(a.x - this.host.player.pos.x, a.z - this.host.player.pos.z) + rnd(0.5, 1.5) * (Math.random() < 0.5 ? -1 : 1), rnd(1.2, 2.4));
+        p.stay = at; p.strolls = true; p.sniff = t + rnd(3.5, 6); p.rest = 'stand'; p.nextAt = t + rnd(6, 10);
+      } else if (flatHere || !late) { p.next = pick(p.id, p.done, room, late || !flatHere ? (late ? 'lie' : 'sit') : undefined); if (p.next) p.rest = ACTS[p.next].base; }
+    }
+    if (p.rest === 'stand' && t < p.sniff && !m.act) { w.eat = 0.9; m.look = null; }
+    if (p.rest === 'sit') w.sit = 1;
+    if (p.rest === 'lie') { w.lie = 1; if (late && p.idle > (tired ? 25 : 85)) { w.sleep = 1; m.look = null; } }
+  }
+
+  /** Level ground all round it. */
+  private open(p: Pal, r: number): boolean {
+    for (let i = 0; i < 12; i += 2) { const g = this.step(p, p.a.x + RIM[i] * r, p.a.z + RIM[i + 1] * r, false, true); if (g === null || Math.abs(g - p.a.y) > 0.18) return false; }
+    return true;
   }
 
   /** Feet on the ground, or falling onto it. On the player's trail `hint` is the height the footsteps had here. */
@@ -288,7 +449,7 @@ export class Pals {
     const a = p.a, w = this.host.world, m = a.mover!, t = G.uTime.value, draft = DRAFT[p.id];
     const under = w.groundAt(a.x, a.z, a.y + 0.45), level = w.waterAt(a.x, a.z, t, a.y + 0.3), deep = level - under;
     if (p.mode === 'land' && deep > draft && a.y < level - draft * 0.6) {
-      p.mode = 'swim'; p.air = false; p.vy = 0; p.down = level; a.v *= 0.5;
+      p.mode = 'swim'; p.soaked = p.id === 'dog'; p.air = false; p.vy = 0; p.down = level; a.v *= 0.5;
       this.host.sound('splash_small', a.x, level, a.z, 0.35);
     } else if (p.mode === 'swim' && deep < draft * 0.85) { p.mode = 'land'; a.y = Math.max(under, level - draft); }
     let pitch = 0, roll = 0;
@@ -354,7 +515,7 @@ export class Pals {
       const ang = pl.yaw + (p.fresh ? p.side * -(0.9 + i * 0.3) : Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35 * p.side), x = c.x + Math.sin(ang) * d, z = c.z + Math.cos(ang) * d;
       if (o.following && Math.hypot(o.x - x, o.z - z) < 0.6) continue;
       a.x = x; a.z = z; a.y = wet ? c.y + 0.6 : world.groundAt(x, z, c.y + 0.6);
-      if (Math.abs(a.y - c.y) > 1.6 || this.step(p, x, z, wet) === null || !this.walkable(p, c.x, wet ? a.y : c.y, c.z, wet)) continue;
+      if (Math.abs(a.y - c.y) > 1.6 || this.step(p, x, z, wet, true) === null || !this.walkable(p, c.x, wet ? a.y : c.y, c.z, wet)) continue;
       if (d < 3 || !this.seen(view, x, a.y, z)) return put(x, a.y, z, -1);
       spare ??= [x, a.y, z];
     }
@@ -416,7 +577,7 @@ export class Pals {
   }
 
   // ------------------------------------------------------------------------------------------ on board
-  private board(p: Pal): void { p.mode = 'seat'; p.from.set(p.a.x, p.a.y, p.a.z); p.u = p.from.distanceTo(this.host.player.pos) > 14 ? 1 : 0; p.tilt.copy(p.a.mover!.pose.turn); p.a.plan = 'stand'; p.crumb = -1; }
+  private board(p: Pal): void { p.mode = 'seat'; p.from.set(p.a.x, p.a.y, p.a.z); p.u = p.from.distanceTo(this.host.player.pos) > 14 ? 1 : 0; p.tilt.copy(p.a.mover!.pose.turn); p.a.plan = 'stand'; p.crumb = -1; p.next = null; p.nextAt = this.time + rnd(4, 9); }
 
   private sit(p: Pal, dt: number, c: NonNullable<ReturnType<FaunaHost['carrier']>>): void {
     const a = p.a, m = a.mover!, s = SEATS[c.kind][p.id];
@@ -426,7 +587,9 @@ export class Pals {
     p.to.set(s[0], s[1], s[2]).applyMatrix4(c.object.matrixWorld);
     Q.multiply(QS.setFromAxisAngle(UP, s[3]));
     this.arc(p, Q, 0.9);
-    if (p.u >= 1) { m.want.sit = 1; m.want.happy = p.id === 'dog' ? 0.7 : 0.1; m.want.alert = 0.3; }
+    if (p.u >= 1) { m.want.sit = 1; m.want.happy = p.id === 'dog' ? 0.7 : 0.1; m.want.alert = 0.3;
+      if (!m.act && this.time > p.nextAt && m.mood.sit > 0.93) { const act = pick(p.id, p.done, false, 'sit'); if (act) { m.play(act, Math.random() < 0.5 ? -1 : 1); p.done = act; p.nextAt = this.time + ACTS[act].long + rnd(6, 14); } }
+    }
     V.set(0, 0, 1).applyQuaternion(Q); a.yaw = Math.atan2(V.x, V.z); a.v = 0; a.pitch = a.roll = 0; p.vy = 0;
   }
 
