@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { G } from './globals';
+import { FilterPass, LensPass } from './Lens';
 
 /**
  * One pixel can come out of a material as "not a number" or brighter than the frame buffer can hold (a mirror-like
@@ -70,19 +71,28 @@ const GradeShader = {
     }`,
 };
 
+const BLOOM = 0.22;
+
 export class Post {
   readonly composer: EffectComposer;
   readonly bloom: UnrealBloomPass;
+  /** The player's camera: a lens with a plane of focus (in place of the scene pass) and colour filters. Off outside it. */
+  readonly lens: LensPass;
+  readonly filter = new FilterPass();
+  private plain: RenderPass;
   /** Part of the picture (x0, y0, x1, y1 from the lower left, 0..1) where the scene's alpha counts: see `Tv.place`. Empty when x1 < x0. */
   readonly hole: THREE.Vector4 = GradeShader.uniforms.uHole.value;
 
   /** `samples` is the multisampling of the scene pass: 4 on computers, fewer on phones. */
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, private camera: THREE.Camera, samples = 4) {
+  constructor(renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, samples = 4) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
     this.composer = new EffectComposer(renderer, target);
-    this.composer.addPass(new RenderPass(scene, camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.7, 0.92);
+    this.plain = new RenderPass(scene, camera);
+    this.lens = new LensPass(scene, camera, samples);
+    this.composer.addPass(this.plain);
+    this.composer.addPass(this.lens);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), BLOOM, 0.7, 0.92);
     {
       // the bloom starts from a copy of the bright parts of the image: keep broken pixels out of it
       const m = this.bloom.materialHighPassFilter;
@@ -103,6 +113,22 @@ export class Post {
     // as a material, so that the shared uniforms stay shared (a plain shader object would be copied, and the copies never change)
     this.composer.addPass(new ShaderPass(new THREE.ShaderMaterial({ name: 'grade', uniforms: GradeShader.uniforms, vertexShader: GradeShader.vertexShader, fragmentShader: GradeShader.fragmentShader })));
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.filter);
+  }
+
+  /** Switch the camera's lens and filter on or off. */
+  shoot(lens: boolean, filter: boolean): void {
+    this.lens.enabled = lens; this.plain.enabled = !lens;
+    this.filter.enabled = filter;
+    this.bloom.strength = filter ? this.filter.glow : BLOOM;
+  }
+
+  /** Compile what only the camera uses, behind the splash: an empty scene goes through both passes once. */
+  warm(): void {
+    const was = this.scene.visible;
+    this.scene.visible = false;
+    this.shoot(true, true);
+    try { this.composer.render(0); } finally { this.shoot(false, false); this.lens.release(); this.scene.visible = was; }
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
@@ -112,7 +138,7 @@ export class Post {
 
   render(dt: number): void {
     // which way the camera looks, for the light falling off downwards under water
-    const cam = this.camera as THREE.PerspectiveCamera, e = cam.matrixWorld.elements;
+    const cam = this.camera, e = cam.matrixWorld.elements;
     GradeShader.uniforms.uLook.value.set(-e[9], 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov ?? 55) / 2) * e[5], 0);
     if (G.uUnderwater.value > 0.5) {
       // the sun's direction as the camera sees it, with two fixed directions across it (for the light shafts)

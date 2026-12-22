@@ -74,6 +74,16 @@ export class Synth {
     s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); };
   }
 
+  /** The shutter of the player's camera: the mirror goes up, the curtain runs, the mirror falls back. */
+  shutter(): void {
+    const e = this.ear, s = this.at(e.x, e.y, e.z, 0.5, 2, 6);
+    if (!s) return;
+    const { ctx, out, t } = s;
+    this.burst(ctx, out, t, 0.5, 0.035, 'bandpass', 2600, 1.1); this.tone(ctx, out, t, 210, 0.22, 0.05, 'triangle', 120);
+    this.burst(ctx, out, t + 0.03, 0.22, 0.05, 'highpass', 4200, 0.6);
+    this.burst(ctx, out, t + 0.095, 0.42, 0.045, 'bandpass', 1700, 0.9); this.tone(ctx, out, t + 0.095, 160, 0.2, 0.06, 'triangle', 90);
+  }
+
   /** nylon strings at four pitches, plucked once (Karplus and Strong's string), and how high each really sounds */
   private nylon: { buffer: AudioBuffer; hz: number }[] | null = null;
   /** Make the strings before they are needed; a few milliseconds. */
