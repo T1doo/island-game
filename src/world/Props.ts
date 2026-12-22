@@ -19,9 +19,6 @@ export class Props {
 
     // (the mouth of 回声洞 is a real opening now: see src/cave)
 
-    // cairn and pennant on the very top of the peak
-    this.place('summitMarker', lm.summit.x + 0.6, lm.summit.z + 0.4, 0.8, 1.15, 'tall');
-
     // camp
     this.place('campfire', lm.camp.x, lm.camp.z, 0.4, 1, 'low');
     world.addCollider(lm.camp.x, lm.camp.z, 0.7);

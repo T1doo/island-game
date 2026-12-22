@@ -17,6 +17,7 @@ import { LIGHTHOUSE, type LighthouseSpot } from '../game/play/Lighthouse';
 import type { TentSpot } from '../game/play/Naps';
 import type { BoardSpot } from '../game/play/Gomoku';
 import type { LookoutSpot } from '../game/play/Lookout';
+import type { PeakSpot } from '../game/play/Peak';
 import type { BellSpot, DeckBellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
 import type { StallSpot, WellSpot, ShrineSpot } from '../game/play/Sundries';
@@ -31,7 +32,7 @@ import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
 import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
-import { SUMMIT_DECK } from './summitGround';
+import { Summit } from './Summit';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -62,7 +63,7 @@ export interface PlaySpots {
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
   chimes: ChimeSpot[]; lighthouse: LighthouseSpot | null; shrines: ShrineSpot[];
   statues: StoneSpot[]; ring: StoneSpot[]; dolmen: { x: number; z: number; yaw: number } | null; tents: TentSpot[]; tables: BoardSpot[];
-  lookout: LookoutSpot | null;
+  lookout: LookoutSpot | null; peak: PeakSpot | null;
 }
 
 /**
@@ -73,7 +74,7 @@ export interface PlaySpots {
  */
 export class Landmarks {
   private names: { x: number; z: number; yaw: number; text: string; sub: string; y?: number; w?: number; h?: number }[] = [];
-  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [], chimes: [], lighthouse: null, shrines: [], statues: [], ring: [], dolmen: null, tents: [], tables: [], lookout: null, feast: null, peak: null };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -83,10 +84,13 @@ export class Landmarks {
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
   private seed = 20261217;
+  /** the terrace and the pavilion on the summit */
+  readonly peak: Summit;
 
   /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
   constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[], tower: { x: number; y: number; z: number }, lighthouse: LighthouseSpot) {
     for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
+    this.peak = new Summit(world);
     this.bay();
     this.camp();
     for (const d of DRUMS_OUTDOORS) {
@@ -746,18 +750,12 @@ export class Landmarks {
     }
   }
 
-  /** The look-out deck on the highest rock (tools/blender/scenery_summit.py): benches, lamps, the guest book and the frame for pictures. */
+  /** The top of the island: see Summit.ts. */
   private summit(): void {
-    const { x, y, z } = SUMMIT_DECK;
-    this.put('summitDeck', x, z, 0, { y, solid: 'mesh', far: 700 }, 7.4);
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) this.seats.push({ x: x + 5.4, y: y + 0.46, z: z - 0.1 + k, yaw: -Math.PI / 2, text: '在凉棚下坐一会儿' });
-    for (const k of [-0.42, 0.42]) {
-      this.seats.push({ x: x - 4.7, y: y + 0.458, z: z - 0.9 + k, yaw: -Math.PI / 2, text: '坐下看海' });
-      this.seats.push({ x: x + 1.2 + k, y: y + 0.458, z: z - 3.75, yaw: Math.PI, text: '坐下看海' });
-    }
-    // four lamps on corner posts and one under the thatch
-    for (const [lx, ly, lz] of [[-3.92, 1.86, 4.4], [-5.84, 1.86, -2.55], [3.92, 1.86, -4.4], [3.92, 1.86, 4.4], [4.55, 1.94, -0.1]]) this.lamps.push({ x: x + lx, y: y + ly, z: z + lz, r: 5, color: WARM, floor: y });
-    this.spots.lookout = { book: { x: x - 4.75, y, z: z + 1.35, yaw: -Math.PI / 2 }, photo: { x: x - 3.1, y, z: z - 2.78, yaw: 0 } };
+    const p = this.peak;
+    this.seats.push(...p.seats);
+    this.lamps.push(...p.lamps);
+    this.spots.lookout = p.lookout; this.spots.peak = p.spot;
   }
 
   /** The lighthouse that Sites has set on the spit: its lamp, its horn and the lights on the stair. */
@@ -775,7 +773,6 @@ export class Landmarks {
     for (const s of this.spots.stalls) if (NAMES[s.kind]) dressing.label(NAMES[s.kind], s.x + Math.sin(s.yaw) * 0.69, w.terrainAt(s.x, s.z) + 2.52, s.z + Math.cos(s.yaw) * 0.69, s.yaw, 1.5, 0.36, { color: '#f6e7c1' });
     for (const n of this.names) dressing.label(n.text, n.x + Math.sin(n.yaw) * 0.06, n.y ?? w.terrainAt(n.x, n.z) + 1.4, n.z + Math.cos(n.yaw) * 0.06, n.yaw, n.w ?? 1.4, n.h ?? 0.95, n.y ? { color: '#f0d9a0' } : { color: '#3a2a1c', sub: n.sub });
     for (const b of this.spots.bells) dressing.label('听涛钟', b.x + Math.sin(b.yaw) * 1.02, b.y + 3.02, b.z + Math.cos(b.yaw) * 1.02, b.yaw, 0.82, 0.3, { color: '#e9c46a' });
-    { const f = SUMMIT_DECK; for (const s of [1, -1]) dressing.label('望海峰', f.x - 3.1, f.y + 2.68, f.z - 3.35 + 0.034 * s, s > 0 ? 0 : Math.PI, 1.9, 0.4, { color: '#fff1c9', sub: '海拔 201 米' }); }
     for (const i of this.items) dressing.place(i.asset, i.x, i.z, i.yaw, i.o);
   }
 

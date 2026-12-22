@@ -32,6 +32,7 @@ import { Ocean } from '../world/Ocean';
 import { Props } from '../world/Props';
 import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
+import { Glory } from '../world/sky/Glory';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
 import { WEATHER_NAMES, Weather, type WeatherKind } from '../world/Weather';
@@ -66,6 +67,7 @@ import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
 import { holds, learn, openFacts } from './npc/facts';
 import { Fauna } from '../fauna/Fauna';
+import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
@@ -128,6 +130,7 @@ export class Game {
   /** sun, rain, mist and the special nights: decided here, only read everywhere else */
   readonly weather: Weather;
   readonly skyLights: SkyLights;
+  readonly glory: Glory;
   readonly rain: Rain;
   readonly roofs: Roofs;
   readonly terrain: Terrain;
@@ -318,7 +321,8 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
-    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = s.tables; }
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
+    this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
@@ -392,10 +396,10 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
-    {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
-      const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
-      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
-      this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
+    {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
+      const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
+      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
+      this.places.telescope(d.x - 5.4, d.z - 2.75, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
@@ -406,7 +410,7 @@ export class Game {
     this.ball.onSay = (text) => this.hud.notify(text);
     this.interact.providers.push((pl) => this.ball.offer(pl));
     { const lm = this.world.meta.landmarks;
-      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
@@ -763,11 +767,7 @@ export class Game {
       notify: (text) => this.hud.notify(this.touch.rewrite(text)),
       sound: (name, x, y, z, volume) => this.audio.playAt(name as ShotName, x, y, z, volume, 5, 70),
       shoulder: this.gear.rig.shoulder, wearing: () => this.gear.rig.shoulder.visible, aside: () => !!this.parlour?.filming && this.player.character.headless,
-      carrier: () => {
-        const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
-        if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
-        return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
-      },
+      carrier: () => this.carrier(),
       climbing: () => !!this.surf.riding || ['zip', 'rappel', 'basket'].includes(this.play.ride),
     });
     this.scene.add(this.fauna.group);
@@ -789,7 +789,8 @@ export class Game {
     this.rain = new Rain(mobile);
     this.skyLights = new SkyLights(this.world);
     this.roofs = new Roofs(this.renderer, () => [scenery.group, this.dressing.group, this.villas.group, this.places.group, this.props.group, this.sail.group, this.build.group, this.vehicles.group]);
-    this.scene.add(this.rain.group, this.skyLights.group);
+    this.glory = new Glory(this.world);
+    this.scene.add(this.rain.group, this.skyLights.group, this.glory.mesh);
     this.weather.onNight.push((what) => {
       if (what && this.renderEnabled && this.weather.mode === 'auto') this.hud.notify(what === 'meteors' ? '今晚有流星雨，抬头看看' : '今晚的海浪在发光，去水边走走');
     });
@@ -979,10 +980,11 @@ export class Game {
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      requestAnimationFrame(loop);        // asked for first: an error in one frame must not be the end of all of them
+      // (the first frame's time can lie before the moment the game was started)
+      const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.05);
       this.last = now;
       this.step(dt, true);
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
@@ -1054,10 +1056,33 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     await this.roofs.draw(this.player.pos);
+    this.castGlory([...this.vehicles.group.children, this.play.balloon?.basket]);
     for (const t of this.grass.mesh.children) t.visible = true;
     this.post.warm();
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
     finally { for (const fn of undo) fn(); }
+  }
+
+  /** what carries the player at the moment */
+  private carrier(): Carrier | null {
+    const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden;
+    if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
+    return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
+  }
+
+  /** A misty morning for it? The first time surely, later on two in five. */
+  private gloryToday(): number {
+    const first = this.play.store.get('glory.day'), day = this.weather.day;
+    return !this.play.store.get('glory.seen') || day === first || (day * 7 + 3) % 5 < 2 ? 1 : 0;
+  }
+
+  /** The shadow on the cloud (see Glory): the player from head to foot, and whatever carries them. */
+  private castGlory(more: (THREE.Object3D | undefined)[] = []): void {
+    const c = this.player.character, headless = c.headless, shown = c.root.visible, on = this.carrier();
+    const [reach, show] = this.player.gliding ? [7.5, 0.52] : !on ? [2.3, 0.3] : on.kind === 'balloon' ? [19, 0.52] : on.kind === 'heli' ? [7, 0.44] : [4.5, 0.36];
+    c.headless = false; c.root.visible = true;
+    try { this.glory.draw(this.renderer, { things: [c.root, on?.object, ...more].filter((o): o is THREE.Object3D => !!o), reach, show }); }
+    finally { c.headless = headless; c.root.visible = shown; }
   }
 
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
@@ -1265,6 +1290,9 @@ export class Game {
     G.uSwell.value = air.swell;
     this.skyLights.update(dt, this.weather, this.camera, this.player.pos, this.time, shut);
     this.sky.update(dt, this.player.pos, air, this.weather.moon, this.skyLights.flash, shut);
+    if (this.glory.update(dt, this.chest.setY(this.player.pos.y + 1.55), this.sky.sunDir, this.camera, air.mist, this.gloryToday(), shut) && !this.play.store.get('glory.seen')) {
+      this.play.store.set('glory.seen', 1); this.play.store.set('glory.day', this.weather.day);
+    }
     // no rain in the cab of a car, seen from the driver's seat
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
@@ -1312,6 +1340,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     if (this.renderEnabled) this.roofs.update(dt, this.player.pos, shut < 0.95 && (air.rain > 0 || this.weather.wet > 0));
+    if (this.renderEnabled && this.glory.mesh.visible) this.castGlory();
     watchFrom(this.camera);
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
