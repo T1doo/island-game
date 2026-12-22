@@ -45,6 +45,9 @@ const AS_DRAWN = new Set([
 const FAR = 24;
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
+/** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */
+const HEWN = new Set(['lighthouse', 'hexPavilion', 'torii', 'stoneTable']);
+
 /**
  * Places the set pieces of scenery.glb and dressing.glb (huts, bridges' towers, lanterns, signs…).
  * Pieces are queued with `place`, then `build` puts everything on the island that has the same material into one batch,
@@ -134,10 +137,11 @@ export class Dressing {
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
     const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind.startsWith('leaf');
+    if (part.key === 'rock' && HEWN.has(asset)) part = { ...part, key: 'tri-stone-hewn', kind: 'tri-stone' };
     if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
-    if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); }
+    if (!m) { m = dressMaterial(part, this.assets.tex, leaf ? this.assets.tex[atlas] : undefined); this.mats.set(key, m); if (key === 'tri-stone-hewn') (m.mat as THREE.MeshStandardMaterial).color.setScalar(1.4); }
     return m;
   }
 

@@ -1,70 +1,31 @@
 import * as THREE from 'three';
-import type { Anim } from '../player/character/Animator';
 import type { Player } from '../player/Player';
 import type { World } from '../world/World';
 import type { Offer } from './Interact';
 
-/** Somewhere to sit or lie: where the body goes, which way it faces, and the prompt. */
-interface Spot { x: number; y: number; z: number; yaw: number; pose: Anim; text: string; r: number }
 interface Scope { x: number; y: number; z: number; yaw: number; pitch: number; tube: THREE.Object3D; name: string }
-
-/**
- * Furniture of tools/blender/buildings.py, in each building's own space (origin on its ground line, never turned):
- * [x, z, height of the seat's top, the way the sitter faces (0 = +Z), pose, prompt]: the middle of the seat, not
- * where the feet go (see Player.sitOn). Beds: yaw is where the head points.
- */
-const FURNITURE: Record<string, [number, number, number, number, Anim, string][]> = {
-  pavilion: [
-    [-0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'], [0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'],
-    [-2.03, 0.2, 0.74, Math.PI / 2, 'chair', '坐在长凳上'], [2.03, 0.2, 0.74, -Math.PI / 2, 'chair', '坐在长凳上'],
-  ],
-};
 
 const BRASS = new THREE.MeshStandardMaterial({ color: 0xc09a45, metalness: 0.85, roughness: 0.32 });
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x5b4230, roughness: 0.85 });
 const DARK = new THREE.MeshStandardMaterial({ color: 0x1c2330, metalness: 0.4, roughness: 0.25 });
 
-/**
- * Things to do at places: sit on the stools, benches and beds inside the buildings,
- * look through the telescopes at the lookouts.
- */
+/** The telescopes at the lookouts. */
 export class Places {
   readonly group = new THREE.Group();
-  private spots: Spot[] = [];
   private scopes: Scope[] = [];
   private using: Scope | null = null;
   private zoom = 0;
   private fresh = false;
-  private resting: Spot | null = null;
   private mask: HTMLDivElement | null = null;
 
-  constructor(private world: World, buildings: { name: string; x: number; y: number; z: number }[]) {
-    for (const b of buildings) {
-      for (const [x, z, h, yaw, pose, text] of FURNITURE[b.name] ?? []) this.spots.push({ x: b.x + x, y: b.y + h, z: b.z + z, yaw, pose, text, r: pose === 'lie' ? 1.25 : 0.8 });
-      if (b.name === 'pavilion') {         // beside the deck, on the side with the widest view
-        const [yaw, sky] = this.openView(b.x, b.z, b.y + 1.8);
-        this.telescope(b.x + Math.sin(yaw) * 4.3, b.z + Math.cos(yaw) * 4.3, yaw, -0.03 - Math.atan(sky), '望海亭');      // trained just over the nearest skyline
-      }
-    }
-  }
+  constructor(private world: World) {}
 
   get scoping(): boolean { return !!this.using; }
-  /** What the hint line says while resting on something here, or at a telescope. */
-  hint(player: Player): string | null {
-    if (this.using) return `${this.using.name}的望远镜 · 转动鼠标眺望 · 按移动键离开`;
-    const s = this.resting;
-    if (!s || player.state !== 'pose' || Math.hypot(player.pos.x - s.x, player.pos.z - s.z) > 0.6) { this.resting = null; return null; }
-    return s.pose === 'lie' ? '躺在床上歇一会儿 · 按移动键起身' : '坐一会儿 · 按移动键起身';
-  }
+  /** What the hint line says at a telescope. */
+  hint(): string | null { return this.using ? `${this.using.name}的望远镜 · 转动鼠标眺望 · 按移动键离开` : null; }
 
   offer(player: Player): Offer | null {
     const p = player.pos;
-    let seat: Spot | null = null, near = 1e9;
-    for (const s of this.spots) {
-      const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < s.r && d < near && Math.abs(s.y - p.y) < 1.3) { seat = s; near = d; }
-    }
-    if (seat) { const s = seat; return { text: s.text, act: () => { if (s.pose === 'chair') player.sitOn(s.x, s.z, s.y, s.yaw); else player.startPose(s.pose, { x: s.x, z: s.z, y: s.y, yaw: s.yaw }); this.resting = s; } }; }
     for (const t of this.scopes) {
       if (Math.hypot(t.x - p.x, t.z - p.z) > 1.5 || Math.abs(t.y - p.y) > 1.5) continue;
       return {
@@ -114,18 +75,6 @@ export class Places {
   get steady(): number { return this.using ? 0.2 : 1; }
 
   // ---------------------------------------------------------------- telescope
-  /** The compass direction with the lowest skyline, seen from a point (where a lookout's view is widest), and that skyline's slope. */
-  private openView(x: number, z: number, eye: number): [number, number] {
-    let best = 0, low = 1e9;
-    for (let a = 0; a < 24; a++) {
-      const yaw = a * Math.PI / 12, sx = Math.sin(yaw), sz = Math.cos(yaw);
-      let sky = -1e9;
-      for (let d = 6; d < 900; d *= 1.2) sky = Math.max(sky, (Math.max(0, this.world.terrainAt(x + sx * d, z + sz * d)) - eye) / d);
-      if (sky < low) { low = sky; best = yaw; }
-    }
-    return [best, low];
-  }
-
   /** `floor`: the height it stands at when that is a deck and not the ground. */
   telescope(x: number, z: number, yaw: number, pitch: number, name: string, floor?: number): void {
     const w = this.world, y = floor ?? w.terrainAt(x, z);

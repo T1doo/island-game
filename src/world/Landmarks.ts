@@ -1,6 +1,5 @@
 import { DRUMS_OUTDOORS } from '../game/play/drumSpots';
 import type { BalloonSpot } from '../game/play/Balloon';
-import { NEW_YEAR } from '../game/festival';
 import { RAFT } from '../game/npc/newYear';
 import { CELL, MAZE_AT, MAZE_IN, MAZE_OUT, MAZE_PLAN, PANDAS, THICK, WALL } from './Maze';
 import { BANK, BUTTS, GOURDS, RAIL, SHED, STAND } from './Range';
@@ -44,16 +43,8 @@ const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
 const FLOOR_OF_RAFT = 0.62;
 const WARM: [number, number, number] = [1, 0.66, 0.34];
 
-/**
- * What hangs under the eaves of a building, in its own space (tools/blender/buildings.py): lamps [x, y of the hook, z,
- * reach of the light], a wind chime [x, y, z], and the height of the floor below them.
- */
-const EAVES: Record<string, { floor: number; lamps: [number, number, number, number][]; chime?: [number, number, number] }> = {
-  pavilion: { floor: 0.3, lamps: [[-1.4, 2.72, 2.4, 2], [1.4, 2.72, 2.4, 2], [-1.2, 2.72, -2.4, 2], [1.2, 2.72, -2.4, 2]], chime: [-2.4, 2.72, 0.9] },
-};
-
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
-/** New Year's nights: the raft in the bay (origin on the waterline) and the table with the sparklers */
+/** The evening fireworks: the raft in the bay (origin on the waterline) and the table with the sparklers */
 export interface FeastSpot { raft: { x: number; y: number; z: number; yaw: number; scale: number }; table: { x: number; y: number; z: number } }
 export interface PlaySpots {
   swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: WellSpot[]; boards: PointSpot[];
@@ -276,13 +267,13 @@ export class Landmarks {
     this.lamp(70.5, 201, -1.2);
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
-    if (NEW_YEAR.on) this.feast();
+    this.feast();
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });
   }
 
-  /** New Year's nights: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
+  /** For the fireworks in the evening: the raft with the countdown out in the bay, and on the sand a ring of red lanterns and a table with sparklers. */
   private feast(): void {
     const w = this.world, raft = { ...RAFT, y: 0, yaw: Math.atan2(12 - RAFT.x, 218 - RAFT.z), scale: 1.35 }, table = { x: 17.6, z: 214.9, y: w.terrainAt(17.6, 214.9) };
     const s = Math.sin(raft.yaw), c = Math.cos(raft.yaw), red: [number, number, number] = [1, 0.34, 0.16];
@@ -499,12 +490,10 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the lagoon landing
   private lagoon(): void {
-    this.spots.fishing.push({ x: -339.5, z: 244.3, yaw: 0, water: 'lagoon', y: 0.22 });
-    this.spots.boats.push({ x: -348.5, z: 251.5, yaw: 2.3, tint: 0x3f9a6b });
     this.bench(-322.5, 231.5, -1.25);
     this.picnic(-316.5, 226, 0.4);
     this.lamp(-327.5, 235.2, -1.6);
-    this.put('crateStack', -333.2, 236.4, 1, { solid: 'tall' }, 1.1);
+    this.put('crateStack', -337.2, 233.4, 1, { solid: 'tall' }, 1.1);
     this.put('basketSet', -329.4, 233.6, 2.2, { solid: 'low' }, 0.9);
   }
 
@@ -734,19 +723,6 @@ export class Landmarks {
         }
         walked += len;
       }
-    }
-  }
-
-  /** Lanterns and wind chimes under the eaves of the buildings that Scenery has set up; `placed` says where they stand. Call before `build`. */
-  furnish(placed: { name: string; x: number; y: number; z: number }[]): void {
-    for (const b of placed) {
-      const f = EAVES[b.name];
-      if (!f) continue;
-      for (const [x, y, z, r] of f.lamps) {
-        this.items.push({ asset: 'hangLamp', x: b.x + x, z: b.z + z, yaw: x, o: { y: b.y + y, far: 160 } });
-        this.lamps.push({ x: b.x + x, y: b.y + y - 0.39, z: b.z + z, r, color: WARM, halo: 0.75, floor: b.y + f.floor });
-      }
-      if (f.chime) this.spots.chimes.push({ x: b.x + f.chime[0], y: b.y + f.chime[1], z: b.z + f.chime[2], floor: b.y + f.floor });
     }
   }
 

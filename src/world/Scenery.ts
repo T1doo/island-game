@@ -1,62 +1,23 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
-import { BUILDINGS } from './buildings.gen';
-import { buildHull } from './Hull';
 import type { World } from './World';
 
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05 };
 
 /**
- * Buildings and scanned set pieces: lookout pavilion on the cliffs (walk-in, with stairs and furniture), plus barrels, crates,
- * lanterns and a cannon.
+ * The old cannon on the windy cliffs.
  * (Treasure chests are not scenery: see src/game/items/Chests.ts.)
- * Buildings are axis aligned (their textures are projected in object space) and face +Z, the sea side.
  */
 export class Scenery {
   readonly group = new THREE.Group();
   private mats = new Map<string, { mat: THREE.Material; depth: THREE.MeshDepthMaterial }>();
 
-  /** Every building stood by `building`: its name in buildings.gen.ts and where its origin is (for sitting on its furniture). */
-  readonly placed: { name: string; x: number; y: number; z: number }[] = [];
-
   constructor(private world: World, private assets: GameAssets) {
     const lm = world.meta.landmarks;
 
-    // --- lookout pavilion on the windy cliffs, with an old cannon watching the sea
-    {
-      const x = lm.cliffs.x, z = lm.cliffs.z;
-      const y = this.building('pavilion', x, z, 2.7, 2.7);
-      this.spawn('lantern', x + 2.1, y + 0.3, z + 2.1, 2.2);
-      this.prop('cannon', x - 7, z - 5, -2.2, 1.0);
-      this.prop('barrel', x + 4.2, z + 1.5, 1.0, 0.45);
-    }
-
-  }
-
-  /**
-   * Stand a building from tools/blender/buildings.py on the highest ground under its footprint and make it solid:
-   * its floors, stair treads, walls and furniture are registered as blocks (see World.addBlock), its floors also as
-   * wooden platforms for the footstep sounds. Returns the height of the building's ground line.
-   */
-  private building(name: string, x: number, z: number, hx: number, hz: number): number {
-    const y = this.flatY(x, z, hx, hz);
-    this.placed.push({ name, x, y, z });
-    this.spawn(name, x, y, z);
-    const def = BUILDINGS[name], parts = this.assets.props.get(name), hull = parts && buildHull(parts, () => true);
-    if (hull) this.world.addHull(name, hull, x, y, z, 0);          // everything as drawn: roof, beams, rails, frames
-    if (def) {
-      for (const b of def.blocks) this.world.addBlock({ minX: x + b[0], maxX: x + b[1], minZ: z + b[2], maxZ: z + b[3], y0: y + b[4], y1: y + b[5] });
-      for (const f of def.floors) this.world.platforms.push({ minX: x + f[0], maxX: x + f[1], minZ: z + f[2], maxZ: z + f[3], y: y + f[4] });
-    }
-    return y;
-  }
-
-  /** Highest ground under a rectangular footprint, so floors never dip below the terrain. */
-  private flatY(x: number, z: number, hx: number, hz: number): number {
-    let y = -1e9;
-    for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) y = Math.max(y, this.world.heightAt(x + sx * hx, z + sz * hz));
-    return y;
+    // --- an old cannon on the windy cliffs, watching the sea (the lookout itself: WindLookout.ts)
+    this.prop('cannon', lm.cliffs.x - 7, lm.cliffs.z - 5, -2.2, 1.0);
   }
 
   private materialFor(kind: string, key: string, src?: THREE.MeshStandardMaterial) {
