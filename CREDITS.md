@@ -3,7 +3,7 @@
 ## 美术素材
 
 游戏里的画面由两部分组成：本仓库脚本生成的原创内容，以及下面逐项登记的第三方免费素材。
-第三方素材全部是 **CC0（公共领域）** 许可，可以自由使用、修改和再分发，不要求署名；这里仍然列出作者表示感谢。
+第三方素材大多是 **CC0（公共领域）** 许可，可以自由使用、修改和再分发，不要求署名，这里仍然列出作者表示感谢。例外是“动物”一节的模型和别墅电视里的短片，它们是 CC BY 许可，使用时必须保留署名。
 
 ### 本仓库原创（程序化生成）
 
@@ -13,6 +13,7 @@
 | 椰树、阔叶树、香蕉树、灌木丛的造型，茅草屋、观景亭、沙滩吧台、码头小屋，栈桥、小船、山洞口、篝火、躺椅、遮阳伞、冲浪板、路牌等 | `tools/blender/build_all.py`、`tools/blender/buildings.py` 用 Blender Python 脚本生成（表面材质用下面的实拍贴图） |
 | 水面法线、泡沫、噪声、焦散等贴图 | `tools/textures/make_textures.py` 用 numpy 程序化生成 |
 | 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声、喇叭由程序实时合成（`src/game/vehicles/sound.ts`） |
+| 金刚鹦鹉（红色、蓝黄两种） | `tools/fauna/macaw.py` 用 Blender Python 脚本逐片羽毛生成 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
 | 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
 | 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
@@ -129,7 +130,26 @@
 
 原始素材不放进仓库，用 `python tools/characters/fetch_sources.py` 下载到 `tools/characters/.cache`。
 
-以后引入新的外部素材，只使用 CC0 或同等宽松许可的素材，并在这里逐项登记名称、作者、链接和许可。
+以后引入新的外部素材，优先使用 CC0，其次是 CC BY 这样允许修改和再分发的许可，并在这里逐项登记名称、作者、链接和许可。
+
+### 动物（CC BY 4.0，需要署名）
+
+下面的模型来自 Sketchfab，经 Objaverse 数据集下载，许可都是 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。用在游戏里之前做过改动：减面、调整大小和朝向、调色、重新绑定骨骼；动作由 `src/fauna/` 的代码生成，没有使用原来的动画。金刚鹦鹉是 `tools/fauna/macaw.py` 生成的原创模型。
+
+| 游戏里 | 原模型 | 作者 | 许可 |
+| --- | --- | --- | --- |
+| 山羊 | [Goat](https://sketchfab.com/3d-models/goat-2624ac2ce2364930ba2d5f70eb7aa1ea) | hendrikReyneke | CC BY 4.0 |
+| 小猪 | [Pig](https://sketchfab.com/3d-models/pig-83358848ab0b4b7c8cbbe9d6b0860468) | 模型和贴图 Amelia Mika，骨骼 Nicole Harris | CC BY 4.0 |
+| 猪宝宝 | [Piglet](https://sketchfab.com/3d-models/piglet-8343f141936f4c799ed980a3c7c3ae27) | grs | CC BY 4.0 |
+| 小猫 | [3d modelling my cat: Fripouille](https://sketchfab.com/3d-models/3d-modelling-my-cat-fripouille-0ab14bf98e754f8d90fe1bf1c84ca66c) | guillaume bolis | CC BY 4.0 |
+| 小柴 | [Animated Dog, Shiba Inu](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474) | quander | CC BY 4.0 |
+| 兔子 | [Rabbit Rigged](https://sketchfab.com/3d-models/rabbit-rigged-e7213589744d436b9d96e2dbb31198a5) | FourthGreen | CC BY 4.0 |
+| 小鸡 | [Animated Chick](https://sketchfab.com/3d-models/animated-chick-8fffaef7902c4823834dd783a99c4316) | FourthGreen | CC BY 4.0 |
+| 楔齿蜥 | [Lizard](https://sketchfab.com/3d-models/lizard-2405fa5c4338474ebb646a21aaf81f2d) | Froggreen | CC BY 4.0 |
+| 陆龟 | [Benjamin Dawe's SCNC 2022 Tortoise](https://sketchfab.com/3d-models/benjamin-dawes-scnc-2022-tortoise-eb9f74b41ddb49f9bb9977a3d72f68c9) | shelby1casey2 | CC BY 4.0 |
+| 火烈鸟 | [Flamingo](https://sketchfab.com/3d-models/flamingo-b363f8f4f7394ddb9d5b3a337f2f7fc7) | muppe5 | CC BY 4.0 |
+| 大公鸡 | [2017 Year of the Rooster](https://sketchfab.com/3d-models/2017-year-of-the-rooster-b811f79494b048cbb91b17a7387b0dce) | Sarath K | CC BY 4.0 |
+| 母鸡 | [chicken](https://sketchfab.com/3d-models/chicken-fef7c1969ee2420ea0e1481c3b4e6ec0) | polyplant3d | CC BY 4.0 |
 
 ## 字体
 

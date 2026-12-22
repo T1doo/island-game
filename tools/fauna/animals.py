@@ -57,9 +57,6 @@ ANIMALS = {
     'tortoise': dict(uid='eb9f74b4', load=dict(rest=True), place=dict(length=1.15), tris=(6400, 900), size=1024, tint=(0.95, 0.80, 0.58), joints=dict(
         hips=(0, .27, -.20), chest=(0, .27, .08), neck=(0, .34, .20), head=(0, .51, .44), tail1=(0, .24, -.44),
         **both(f1=(.105, .23, .19), f2=(.110, .235, .30), f4=(.120, .045, .36), h1=(.120, .20, -.38), h2=(.125, .20, -.50), h4=(.125, .045, -.50)))),
-    'gull': dict(uid='dd79fddb', place=dict(height=.40), tris=(4600, 700), size=512, joints=dict(
-        body=(0, .195, .00), neck=(0, .275, .085), head=(0, .345, .105), tail=(0, .150, -.090),
-        **both(leg=(.030, .130, .030), shin=(.030, .070, .028), foot=(.030, .018, .030), fold=(.066, .235, .090)))),
     'flamingo': dict(uid='b363f8f4', place=dict(height=1.30, shift=(-.030, 0, 0)), tris=(6200, 1000), size=1024, fix='flamingo', crumbs=.3, joints=dict(
         body=(0, .80, -.08), neck=(0, .765, .165), neck2=(0, .900, .245), neck3=(0, 1.07, .185), head=(0, 1.215, .235), tail=(0, .72, -.28),
         **both(leg=(.073, .665, -.050), shin=(.073, .345, -.055), foot=(.073, .040, -.050)))),

@@ -16,7 +16,6 @@ const crawl: Record<string, CrawlSpec> = {
   tortoise: { stride: 0.24, lift: 0.07, wave: 0.02, tail: 0.3, down: [1.0, 0.8], walk: true },
 };
 const walk: Record<string, WalkerSpec> = {
-  gull: { stride: [1.5, 1.4], lift: 0.35, down: [0.75, 1.1, 0.3], nod: 0.10, peck: true, rest: [0.5, -1.9], crouch: 0.75 },
   flamingo: { stride: [0.9, 0.9], lift: 0.22, down: [0.5, 1.7, 0.35], curl: [0.0, 0.1], dip: 0.16, nod: 0.10, rest: [1.0, -2.3], crouch: 0.3 },
   rooster: { stride: [1.6, 1.3], lift: 0.4, down: [0.75, 1.15, 0.2], nod: 0.22, peck: true, rest: [0.5, -1.9], crouch: 0.6 },
   hen: { stride: [1.7, 1.3], lift: 0.4, down: [0.75, 1.15, 0.2], nod: 0.24, peck: true, rest: [0.5, -1.9], crouch: 0.8 },
