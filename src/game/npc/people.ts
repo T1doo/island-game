@@ -71,6 +71,8 @@ export interface Person {
   /** size of a child; grown-ups are 1 */
   size?: number;
   head?: number;
+  /** width of a child's chest, shoulders and arms against a grown-up's */
+  slight?: number;
   look: Partial<Look>;
   /** always worn */
   wear?: { id: ThingId; tint?: number }[];
@@ -120,13 +122,13 @@ export const PEOPLE: Person[] = [
     day: [{ h: 5.8, at: 'pier:stall', do: 'shop' }, { h: 12, at: [252.4, 288.6], yaw: 0.3, do: 'sweep' }, { h: 14.2, at: 'pier:stall', do: 'shop' }, { h: 17.4, at: [258, 283.4], yaw: -0.6, do: 'sweep' }, { h: 19.6, at: 'pier:bench2', do: 'chatSit' }, { h: 21, at: 'home:shed', do: 'inside' }],
   },
   {
-    id: 'doudou', voice: 1.75, size: 0.68, head: 1.2, runs: true,
+    id: 'doudou', voice: 1.75, size: 0.66, head: 1.36, slight: 0.8, runs: true,
     look: { ...plain, body: 'male', skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
     day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
   },
   {
-    id: 'yuer', voice: 1.85, size: 0.71, head: 1.18, runs: true,
-    look: { ...plain, body: 'female', skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Suit_Swim', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#39a6a3', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
+    id: 'yuer', voice: 1.85, size: 0.69, head: 1.34, slight: 0.78, runs: true,
+    look: { ...plain, body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Shorts', bottomColor: '#f2a65a', bottomAccent: '#f6f1e7', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
     day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:hut', do: 'inside' }],
   },
   {

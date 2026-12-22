@@ -33,7 +33,7 @@ export class Campfire {
   readonly seats: { x: number; y: number; z: number }[] = [];
   private igniteAt = -1;
 
-  constructor(private readonly at: { x: number; y: number; z: number }, yaw: number) {
+  constructor(readonly at: { x: number; y: number; z: number }, yaw: number) {
     this.group.position.set(at.x, at.y, at.z);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const [x, z] of LOG_SEATS) this.seats.push({ x: at.x + x * c + z * s, y: at.y + LOG_TOP, z: at.z - x * s + z * c });

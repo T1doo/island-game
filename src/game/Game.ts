@@ -38,6 +38,7 @@ import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
+import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
 import { Surf } from './surf/Surf';
 import { Landmarks } from '../world/Landmarks';
@@ -87,6 +88,7 @@ export class Game {
   readonly play: Play;
   /** the people of the island */
   readonly npcs: Islanders;
+  readonly talk: Talk;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
   readonly ball: BeachBall;
@@ -303,7 +305,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -351,11 +353,19 @@ export class Game {
       this.interact.overlays.push((offer, hint) => this.play.overlay(offer, hint));
       spots.resolve(this.campfire);
       this.npcs = new Islanders({
-        world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots,
+        world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, hour: () => this.sky.time, camYaw: () => this.rig.yaw,
       });
       this.scene.add(this.npcs.group);
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      let hadMouse = false;
+      this.talk = new Talk({
+        world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
+        hour: () => this.sky.time, bag: this.interact.bag, service: () => this.play.sundries.offer(this.player, this.time),
+        setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
+        release: () => { hadMouse = !!document.pointerLockElement; if (hadMouse) document.exitPointerLock(); },
+        capture: () => { if (hadMouse && !this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
+      });
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
@@ -557,10 +567,10 @@ export class Game {
     this.frame++;
     const input = this.input;
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab')) { this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (input.hit('Tab')) { this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
     if (!this.menu.isOpen && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const paused = this.menu.isOpen || this.atlas.isOpen;
+    const paused = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen;
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
@@ -584,7 +594,9 @@ export class Game {
     this.stacks.update(dt);
     this.route.update(dt, this.player, this.time);
     this.north.update(this.player);
+    this.npcs.quiet = paused;
     this.npcs.update(dt);
+    this.talk.update(dt);
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding;
@@ -602,10 +614,11 @@ export class Game {
       this.camera.lookAt(p.x - fz * side, p.y + 0.85, p.z + fx * side);
     }
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.settings.data.fov);
+    if (!this.portrait) this.talk.view(this.camera);
     this.slideView(dt);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     const cam = this.camera.position;
-    this.npcs.overlay(!paused && !this.portrait);
+    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);

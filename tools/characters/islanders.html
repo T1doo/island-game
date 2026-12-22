@@ -12,6 +12,7 @@ import { registerParts } from '/src/core/Assets.ts';
 import { Models } from '/src/game/play/kit.ts';
 import { Character } from '/src/player/Character.ts';
 import { ACTS, PEOPLE } from '/src/game/npc/people.ts';
+import { shape } from '/src/game/npc/Npc.ts';
 import { thingsOf, Wardrobe } from '/src/game/npc/wear.ts';
 import { farModel } from '/src/game/npc/farModel.ts';
 import { G } from '/src/render/globals.ts';
@@ -44,7 +45,7 @@ await Promise.all(list.map((l) => l.w.ready));
 await new Promise((r) => setTimeout(r, 900));
 let i = 0;
 for (const l of list) {
-  const head = l.ch.bone('Head'); if (l.p.head) head.scale.setScalar(l.p.head);
+  const head = l.ch.bone('Head'); shape(l.ch, l.p);
   for (const id of l.w.things.keys()) l.w.show(id, l.hold.includes(id));
   for (let k = 0; k < l.secs * 30; k++) l.ch.update(1 / 30, l.anim, 0, 0);
   l.ch.root.updateMatrixWorld(true); l.w.update(0.62);

@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "bake": "node tools/terrain/bake.mjs",
     "models": "python tools/blender/build_all.py",
-    "audio": "python tools/audio/build_audio.py"
+    "audio": "python tools/audio/build_audio.py",
+    "chat:build": "vite build --config server/npc-chat/vite.config.ts",
+    "chat:test": "node tools/chat/test.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

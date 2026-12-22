@@ -3,6 +3,7 @@ import type { AudioSystem } from '../../audio';
 import type { Player } from '../../player/Player';
 import { Bubbles } from '../../ui/Bubbles';
 import type { World } from '../../world/World';
+import type { Campfire } from '../Campfire';
 import type { Offer } from '../Interact';
 import type { Models } from '../play/kit';
 import { Synth } from '../play/Synth';
@@ -15,6 +16,7 @@ import type { Spots } from './Spots';
 
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
+  campfire: Campfire;
   mobile: boolean; hour: () => number; camYaw: () => number;
 }
 
@@ -89,12 +91,13 @@ export class Islanders {
   /** Somebody to talk to in front of the player. */
   offer(player: Player): Offer | null {
     if (!this.isReady || player.state !== 'ground') return null;
-    let best: Npc | null = null, near = 2.5;
+    let best: Npc | null = null, near = 9;
     for (const n of this.all) {
       if (!n.about || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
       const dx = n.pos.x - player.pos.x, dz = n.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.yaw), Math.cos(Math.atan2(dx, dz) - player.yaw)));
-      if (d < near && (off < 1.15 || d < 0.9)) { near = d; best = n; }
+      // of two people side by side, the one the player looks at
+      if (d < 2.5 && (off < 1.15 || d < 0.9) && d + off < near) { near = d + off; best = n; }
     }
     if (!best) return null;
     const n = best;
@@ -133,9 +136,20 @@ export class Islanders {
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
     }
+    this.tendFire();
     this.smallTalk(dt);
     this.music(dt);
   }
+
+  /** Whoever gets to the camp first in the evening lights the fire, once; the last to leave puts it out. */
+  private tendFire(): void {
+    const fire = this.host.campfire, h = this.host.hour(), evening = h > 18 || h < 4;
+    if (!evening) { if (this.fire === 'ours') fire.set(false); this.fire = ''; return; }
+    const there = this.all.some((n) => n.mode === 'stay' && !n.hidden && Math.hypot(n.pos.x - fire.at.x, n.pos.z - fire.at.z) < 4.5);
+    if (there && !this.fire) { this.fire = fire.lit ? 'theirs' : 'ours'; fire.set(true); }
+    else if (!there && this.fire === 'ours' && h < 18.2) { fire.set(false); this.fire = 'out'; }
+  }
+  private fire: '' | 'ours' | 'theirs' | 'out' = '';
 
   /** People are not walked through. */
   private bump(player: Player): void {
@@ -262,9 +276,9 @@ export class Islanders {
     const cam = this.host.camera, w = window.innerWidth, h = window.innerHeight;
     for (const n of this.all) {
       const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
-      if (n.hidden || n.detail === 0 || n.talking || (d > 7 && !said) || d > 18) { this.bubbles.hide(n.def.id); continue; }
+      if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > 18) { this.bubbles.hide(n.def.id); continue; }
       n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);
-      this.bubbles.place(n.def.id, H, cam, w, h, d < 7, said);
+      this.bubbles.place(n.def.id, H, cam, w, h, d < 7 && !this.quiet, said);
     }
   }
 }

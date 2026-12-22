@@ -24,6 +24,17 @@ export interface NpcFrame {
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
+/** Children are not small grown-ups: a bigger head, narrow shoulders, slighter arms and chest. */
+export function shape(who: Character, { head, slight }: Person): void {
+  const bone = (n: string) => who.bone(n)!;
+  if (slight) {
+    bone('spine_02').scale.set(slight, 1, slight);
+    for (const s of ['_l', '_r']) bone('clavicle' + s).scale.setScalar(slight * 0.97);
+    bone('neck_01').scale.set(1 / slight, 1, 1 / slight);
+  }
+  if (head) bone('Head').scale.setScalar(head);
+}
+
 /** Clips that belong to a conversation and are played at most once in a row. */
 export const GESTURES: Record<string, string> = { 笑: 'n_laugh', 指: 'n_point', 想: 'n_think', 谢: 'n_bow', 心: 'n_heart', 挥: 'wave', 摊: 'n_talkB', 点: 'yes', 摇: 'no' };
 
@@ -84,7 +95,7 @@ export class Npc {
       model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) { this.skins.push(o); o.castShadow = false; } });
       this.far = farModel(model);
       model.add(this.far);
-      if (def.head) this.character.bone('Head')!.scale.setScalar(def.head);
+      shape(this.character, def);
       this.hold([]);
       this.setDetail(2);
       this.setDetail(0);
