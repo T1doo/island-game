@@ -127,6 +127,14 @@ export class Synth {
   }
 
 
+  /** Water slapping a paddle and running off it. */
+  swash(x: number, y: number, z: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.3 * volume, 6, 90);
+    if (!a) return;
+    this.burst(a.ctx, a.out, a.t, 0.5, 0.45, 'bandpass', 620 + Math.random() * 200, 0.8, 300);
+    this.burst(a.ctx, a.out, a.t + 0.12, 0.22, 0.6, 'highpass', 2600, 0.5);
+  }
+
   /** A gull calling: a few falling mews, each a little lower than the one before. */
   gull(x: number, y: number, z: number, volume = 1): void {
     const a = this.at(x, y, z, 0.16 * volume, 30, 260);

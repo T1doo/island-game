@@ -41,6 +41,7 @@ export class Ziplines implements Toy {
     }
     if (units.length) for (const m of ctx.models.spawnMany('ropeWalk', units.length)) {
       units.forEach((u, i) => m.setMatrixAt(i, u));
+      m.computeBoundingSphere(); m.frustumCulled = true;
       ctx.group.add(m);
     }
     // ---- zip lines: the cable in short straight pieces, and the bar that runs on it
@@ -59,7 +60,7 @@ export class Ziplines implements Toy {
       }
       this.placeHandle(z);
     });
-    for (const m of cables) { m.castShadow = false; ctx.group.add(m); }
+    for (const m of cables) { m.castShadow = false; m.computeBoundingSphere(); m.frustumCulled = true; ctx.group.add(m); }
     ctx.player.character.attach(this.hands[0], 'handL');
     ctx.player.character.attach(this.hands[1], 'handR');
   }

@@ -355,30 +355,34 @@ export class Landmarks {
     const w = this.world, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     // ---- the windmill on the knoll west of the clearing, sails towards the paths
     {
-      const b = this.flat(-152, 85, 5, 3.4), x = b.x, z = b.z, yaw = 2.05, s = Math.sin(yaw), c = Math.cos(yaw);
-      const at = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
+      const f = 1.35, b = this.flat(-152, 85, 5, 4), x = b.x, z = b.z, yaw = 2.05, s = Math.sin(yaw), c = Math.cos(yaw);
+      // `at`: a place in the model (scaled with it); `by`: metres from the middle of the mill
+      const by = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
+      const at = (lx: number, lz: number) => by(lx * f, lz * f);
       const y = w.terrainAt(...at(0, 3.6)) - 0.05;
-      this.put('windmill', x, z, yaw, { y, far: 900 }, 7.5);
-      w.addCollider(x, z, 2.85);
-      { const [px, pz] = at(0, -5.4); w.addCollider(px, pz, 0.22); w.keepClear(px, pz, 2.2); }
-      for (const lx of [-4.2, 0, 4.2]) { const [px, pz] = at(lx, 3.2); w.keepClear(px, pz, 4.6); }       // room for the sails to turn
-      { const [px, pz] = at(1.25, 2.88); this.lamps.push({ x: px, y: y + 2.72, z: pz, r: 5.5, color: WARM }); }
-      this.spots.mills.push({ x, y, z, yaw });
+      this.put('windmill', x, z, yaw, { y, scale: f, far: 1200 }, 10);
+      w.addCollider(x, z, 2.85 * f);
+      { const [px, pz] = at(0, -5.4); w.addCollider(px, pz, 0.28); w.keepClear(px, pz, 3); }
+      for (const lx of [-8, 0, 8]) for (const lz of [6, 12]) { const [px, pz] = by(lx, lz); w.keepClear(px, pz, 6.5); }      // room for the sails to turn
+      for (const lz of [18, 24]) { const [px, pz] = by(0, lz); w.keepClear(px, pz, 5); }                                 // and a ride cut to the path, so that it is seen
+      { const [px, pz] = at(1.25, 2.88); this.lamps.push({ x: px, y: y + 2.72 * f, z: pz, r: 6, color: WARM }); }
+      this.spots.mills.push({ kind: 'wind', x, y, z, yaw, scale: f });
       // a place to sit and look at it, and the miller's things
-      { const [px, pz] = at(5.2, 7.2); this.picnic(px, pz, yaw + 0.5); }
-      { const [px, pz] = at(-5.6, 6.4); this.bench(px, pz, yaw + Math.PI - 0.5); }
-      { const [px, pz] = at(-3.9, 1.6); this.put('sackPile', px, pz, yaw + 0.8, { solid: 'low' }, 1.1); }
-      { const [px, pz] = at(4.0, 0.4); this.put('crateStack', px, pz, yaw - 0.4, { solid: 'tall' }, 1.1); }
-      { const [px, pz] = at(-1.9, 3.5); this.put('flowerPlanter', px, pz, yaw, { solid: 'low' }, 0.7); }
-      { const [px, pz] = at(2.6, 9.5); this.lamp(px, pz, yaw + Math.PI); }
-      { const [px, pz] = at(1.5, 17.5); this.lamp(px, pz, yaw + 1.2); }
+      { const [px, pz] = by(6.5, 10.2); this.picnic(px, pz, yaw + 0.5); }
+      { const [px, pz] = by(-6.8, 9.6); this.bench(px, pz, yaw + Math.PI - 0.5); }
+      { const [px, pz] = by(-5.4, 2.4); this.put('sackPile', px, pz, yaw + 0.8, { solid: 'low' }, 1.1); }
+      { const [px, pz] = by(5.5, 0.8); this.put('crateStack', px, pz, yaw - 0.4, { solid: 'tall' }, 1.1); }
+      { const [px, pz] = by(-2.7, 4.7); this.put('flowerPlanter', px, pz, yaw, { solid: 'low' }, 0.7); }
+      { const [px, pz] = by(3.2, 13); this.lamp(px, pz, yaw + Math.PI); }
+      { const [px, pz] = by(1.5, 21); this.lamp(px, pz, yaw + 1.2); }
     }
     // ---- the tree house in the rain forest by the east path: up the ladder, over the rope walk, down the zip line
     {
       const hx = 335, hz = 36, lx = hx + 13, lz = hz;                       // the house and its look-out (both unturned)
       const y = w.terrainAt(hx, hz + 2.95) + 0.02, T = y + 6;
-      this.put('treeHouse', hx, hz, 0, { y, far: 520 }, 4.6);
-      this.put('treeDeck', lx, lz, 0, { y, far: 520 }, 3.4);
+      this.put('treeHouse', hx, hz, 0, { y, far: 520 }, 7.5);
+      this.put('treeDeck', lx, lz, 0, { y, far: 520 }, 6);
+      w.keepClear(hx, hz + 9, 5);                                             // a glade in front of the ladder
       w.platforms.push({ minX: hx - 2.4, maxX: hx + 2.4, minZ: hz - 2.4, maxZ: hz + 2.4, y: T });
       w.platforms.push({ minX: lx - 1.6, maxX: lx + 1.6, minZ: lz - 1.6, maxZ: lz + 1.6, y: T });
       this.walks.push([hx - 2.4, hx + 2.4, hz - 2.4, hz + 2.4, T]);
@@ -401,7 +405,7 @@ export class Landmarks {
       const sag = 0.38;
       w.addDeck(hx + 2.4, hz, T, lx - 1.6, lz, T, 0.5, (t) => -sag * 4 * t * (1 - t));
       this.spots.walks.push({ ax: hx + 2.4, ay: T, az: hz, bx: lx - 1.6, by: T, bz: lz, sag });
-      for (let k = 0; k <= 4; k++) w.keepClear(hx + 2.4 + k * 2.25, hz, 2.4);
+      for (let k = 0; k <= 4; k++) w.keepClear(hx + 2.4 + k * 2.25, hz, 4.5);
       // the bench in the hut, and its lantern
       for (const e of [-0.6, 0.6]) this.seats.push({ x: hx + e, y: T + 0.45, z: hz - 1.9, yaw: 0, text: '在树屋里坐下' });
       this.lamps.push({ x: hx, y: T + 2.48, z: hz - 0.9, r: 1.4, color: WARM, halo: 0.7 });
@@ -409,7 +413,7 @@ export class Landmarks {
       const ax = lx + 1.45, len = 64, ex = ax + len, ez = lz, eg = w.terrainAt(ex, ez);
       this.put('zipPost', ex, ez, -Math.PI / 2, { y: eg, solid: 'post', far: 520 }, 2.6);
       this.spots.zips.push({ ax, ay: y + 8.4, az: lz, bx: ex, by: eg + 2.6, bz: ez, board: { x: lx + 0.95, y: T, z: lz } });
-      for (let k = 1; k < 16; k++) w.keepClear(ax + len * k / 16, lz, 3.2);
+      for (let k = 1; k < 16; k++) w.keepClear(ax + len * k / 16, lz, 5);
       this.lamp(hx + 1.9, hz + 4.6, -2.4);
       this.lamp(ex - 2.2, ez + 2.6, 2.4);
       this.put('crateStack', hx - 3.6, hz + 3.4, 0.7, { solid: 'tall' }, 1.1);
@@ -427,6 +431,41 @@ export class Landmarks {
       this.put('basketSet', -281.2, -366.9, 2.1, { solid: 'low' }, 0.9);
       this.spots.fishing.push({ x: -304.5, z: -377.6, yaw: Math.PI, water: 'sea' });
       this.bench(-296.5, -363.5, Math.PI + 0.2);
+    }
+    // ---- the covered bridge where the east path crosses the river, and the water mill upstream of it
+    {
+      const L = 25.2, ax = 91.8, az = 19.2, yaw = Math.atan2(19.2 - 4.4, 112.2 - 91.8), ux = Math.cos(yaw), uz = -Math.sin(yaw), y = 28.0;
+      const rise = (t: number) => t + 0.8 * 4 * t * (1 - t);                    // `deck` in tools/blender/scenery_sights.py
+      const at = (d: number, off = 0): [number, number] => [ax + ux * d - uz * off, az + uz * d + ux * off];
+      this.put('riverBridge', ax, az, yaw, { y, far: 620 }, 0);
+      w.addDeck(...at(-0.3), y, ...at(L + 0.3), y + 1, 1.12, (t) => rise(t) - t);
+      for (let d = 0; d <= L; d += 2.1) w.keepClear(...at(d), 4.6);
+      for (const d of [0.35, L - 0.35]) for (const sd of [-1, 1]) {
+        w.addCollider(...at(d, sd * 1.5), 0.4);
+        const [px, pz] = at(d, sd * 1.5);
+        this.lamps.push({ x: px, y: y + rise(d / L) + 0.93, z: pz, r: 4.5, color: WARM });
+      }
+      // seats under the roof, facing the other side
+      for (const e of [-2.0, 0, 2.0]) for (const sd of [-1, 1]) {
+        const [px, pz] = at(L / 2 + e, sd * 0.92);
+        this.seats.push({ x: px, y: y + rise(0.5) + 0.47, z: pz, yaw: sd > 0 ? yaw + Math.PI : yaw, text: '在廊桥的长凳上坐下' });
+      }
+    }
+    {
+      // the wheel hangs in the river where it runs straight, its axle square to the stream
+      const gx = 90.8, gz = 9.75, level = 26.5, yaw = -0.336, s = Math.sin(yaw), c = Math.cos(yaw);
+      const x = gx - s * 2.75, z = gz - c * 2.75, y = level + 2.1 - 0.42 + 1.35;
+      const at = (lx: number, lz: number): [number, number] => [x + c * lx + s * lz, z - s * lx + c * lz];
+      this.put('waterMill', x, z, yaw, { y, solid: 'tall', far: 620 }, 5.5);
+      w.keepClear(gx, gz, 5);
+      { const [px, pz] = at(0, -4.5); w.keepClear(px, pz, 4.5); }
+      w.addCollider(gx, gz, 1.5);
+      // the porch: boards laid square to the mill
+      w.addDeck(...at(-2.0, -2.55), y, ...at(2.4, -2.55), y, 0.85, undefined, undefined, 0, 0);
+      w.addDeck(...at(-0.7, -5.2), w.terrainAt(...at(-0.7, -5.2)), ...at(-0.7, -3.3), y, 0.75, undefined, undefined, 0.2, 0.2);
+      { const [px, pz] = at(-0.05, -2.03); this.lamps.push({ x: px, y: y + 1.82, z: pz, r: 4.5, color: WARM }); }
+      this.spots.mills.push({ kind: 'water', x, y, z, yaw });
+      { const [px, pz] = at(5.2, -4.6); this.bench(px, pz, yaw + 0.5); }
     }
     // ---- gulls over the beaches, the pier and the wreck
     this.spots.gulls.push({ x: -5, y: 17, z: 268, r: 40, n: 7 }, { x: 252, y: 15, z: 326, r: 30, n: 6 }, { x: -292, y: 13, z: -388, r: 26, n: 6 },

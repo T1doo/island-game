@@ -76,7 +76,10 @@ export class Models {
     return g;
   }
 
-  /** `count` copies of a model drawn together: set each part's `setMatrixAt` (see `place`) and they move as one batch. */
+  /**
+   * `count` copies of a model drawn together: set each part's `setMatrixAt` and they move as one batch. Batches that
+   * stay put should call `computeBoundingSphere` afterwards and turn `frustumCulled` on.
+   */
   spawnMany(name: string, count: number, tint: THREE.ColorRepresentation = 0xffffff): THREE.InstancedMesh[] {
     const out: THREE.InstancedMesh[] = [];
     const parts = this.assets.props.get(name);
