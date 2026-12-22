@@ -15,6 +15,8 @@ import { bubbles, duck, LIT, mist, pool, rain, rings, steam, stream } from './wa
 export interface BathHost {
   player: Player; villas: Villas; world: World; audio: AudioSystem; camera: THREE.PerspectiveCamera;
   first: () => boolean; camYaw: () => number; notify: (text: string) => void;
+  /** brings the camera round to this side of the player (seen from above, like `camYaw`) */
+  view: (yaw: number, pitch: number) => void;
 }
 
 const { clamp, smoothstep } = THREE.MathUtils;
@@ -158,6 +160,20 @@ export class Baths {
     this.on = null;
   }
 
+  /** The camera comes round to where one sees best from: the first of these angles off the front of `f` with nothing in the way, or the freest. */
+  private view(f: Fitting, height: number, pitch: number, angles: number[]): void {
+    if (this.host.first()) return;
+    const v = f.villa, a = v.local(f.out(0, height, f.kind === 'shower' ? FORM.shower.out - f.d / 2 : -0.4, V), new THREE.Vector3());
+    let best = f.yaw + angles[0], room = 0;
+    for (const off of angles) {
+      const yaw = f.yaw + off;
+      let d = 0;
+      for (const far of [1.2, 1.8, 2.4, 3]) { V.set(f.at.x + Math.sin(yaw) * far, f.at.y + height + 0.3, f.at.z + Math.cos(yaw) * far); if (!v.sees(a, v.local(V, W))) break; d = far; }
+      if (d > room + 0.1) { room = d; best = yaw; }
+    }
+    this.host.view(best, pitch);
+  }
+
   private enterShower(f: Fitting, x: number, z: number): void {
     const s = f.side, w = f.w / 2, d = f.d / 2, y = FORM.shower.tray, way: [number, number, number][] = [];
     if (Math.abs(x) > w || Math.abs(z) > d) {
@@ -171,6 +187,7 @@ export class Baths {
       const p = this.host.player;
       p.startPose('idle', { y: p.pos.y, yaw: p.yaw, lock: true });
       this.knob(f, 1);
+      this.view(f, 1.3, 0.16, [1.05, 0.85, 1.25, 1.5, 0.5].map((a) => a * f.side));
     });
   }
 
@@ -212,6 +229,7 @@ export class Baths {
     if (this.draining) { this.draining = false; this.filling = true; }
     p.startPose('e_soak', { x: at.x, y: at.y - DROP * k, z: at.z, yaw: f.yaw, lock: true });
     this.sound.slosh(at.x, at.y + 0.4, at.z);
+    this.view(f, 0.8, 0.34, [-0.7, 0.7, -1.2, 1.2, 0, -1.8, 1.8]);
   }
 
   /** The hand nearest to the duck takes it and squeezes it twice. */

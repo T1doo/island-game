@@ -782,6 +782,7 @@ export class Game {
       });
       this.baths = new Baths({
         player: pl, villas: this.villas, world: this.world, audio: this.audio, camera: this.camera, first: () => this.first.on, camYaw: () => this.rig.yaw, notify: (text) => this.hud.notify(text),
+        view: (yaw, pitch) => { this.faceTo = yaw; this.facePitch = pitch; },
       });
       this.scene.add(this.baths.group);
       this.interact.providers.unshift((who) => this.baths.offer(who));
