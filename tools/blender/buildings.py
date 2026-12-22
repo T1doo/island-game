@@ -4,7 +4,7 @@ Every building is something you can walk into: a plank deck on joists, framed wa
 openings, a layered thatch roof on rafters, stairs with treads you climb one by one, and furniture inside.
 
 Geometry only; the surfaces are textured at runtime with tiling photographed materials (kinds `tri-thatch`,
-`tri-bamboo`, `tri-planks`, projected from three sides in object space), so vertex colours here are just tints:
+`tri-bamboo`, `tri-wood`, projected from three sides in object space), so vertex colours here are just tints:
 white keeps the texture as is, grey darkens it. Cloth, glass and painted things use the plain `solid` kind.
 All buildings are axis aligned, front towards +Z, origin on the ground at the centre.
 
@@ -57,7 +57,7 @@ class Site:
         self.block(x0, x1, z0, z1, -3.0, y)
 
     def emit(self, name, emit):
-        emit(name, 'tri-planks', 0, self.planks, custom_normals=False, sharp_angle=40)
+        emit(name, 'tri-wood', 0, self.planks, custom_normals=False, sharp_angle=40)
         emit(name, 'tri-bamboo', 0, self.bamboo, custom_normals=False, sharp_angle=40)
         emit(name, 'tri-thatch', 0, self.thatch, custom_normals=False, sharp_angle=40)
         emit(name, 'solid', 0, self.solid, custom_normals=False, sharp_angle=40)
@@ -104,7 +104,7 @@ def ball(mb, c, r, col, squash=(1.0, 1.0, 1.0), rings=5, sides=8):
 
 
 # ------------------------------------------------------------------ thatch
-def fringe(mb, rng, p0, p1, down, nrm, thick, tint, step=0.12):
+def fringe(mb, rng, p0, p1, down, nrm, thick, tint, step=0.12, long=1.0, both=True):
     """Ragged ends of the straw hanging past a course's lower edge, from p0 to p1: flat tapering blades, two-sided."""
     p0, p1 = np.array(p0, dtype=float), np.array(p1, dtype=float)
     L = float(np.linalg.norm(p1 - p0))
@@ -114,19 +114,19 @@ def fringe(mb, rng, p0, p1, down, nrm, thick, tint, step=0.12):
     n = max(1, int(L / step))
     for i in range(n):
         u = (i + 0.5 + rng.uniform(-0.3, 0.3)) / n
-        tl = rng.uniform(0.1, 0.3)
-        droop = rng.uniform(0.0, 0.5)
+        tl = rng.uniform(0.08, 0.28) * long
+        droop = rng.uniform(0.0, 0.5) if both else rng.uniform(-0.02, 0.16)
         ez = norm(down * math.cos(droop) - nrm * math.sin(droop))
-        w = rng.uniform(0.035, 0.075)
-        base = p0 + along * (u * L) - ez * 0.06 - nrm * thick * rng.uniform(0.0, 0.5)
+        w = rng.uniform(0.02, 0.05)
+        base = p0 + along * (u * L) - ez * 0.06 + nrm * thick * (rng.uniform(-0.5, 0.35) if both else rng.uniform(0.1, 0.5))
         tip = base + ez * (tl + 0.06)
         up = norm(np.cross(along, ez))
         if float(np.dot(up, nrm)) < 0:
             up = -up
-        col = shade(tint, rng.uniform(0.68, 1.0))
+        col = shade(tint, rng.uniform(0.72, 1.05))
         quad = [base - along * w, base + along * w, tip + along * w * 0.45, tip - along * w * 0.45]
         flip = float(np.dot(np.cross(quad[1] - quad[0], quad[2] - quad[0]), up)) < 0
-        for nn, c2, rev in ((up, col, flip), (-up, shade(col, 0.6), not flip)):
+        for nn, c2, rev in ((up, col, flip), (-up, shade(col, 0.6), not flip))[:2 if both else 1]:
             ids = [mb.add(q, nn, c2) for q in quad]
             mb.quad(*(ids[::-1] if rev else ids))
 
@@ -138,18 +138,34 @@ def thatch_plane(mb, rng, top_mid, along, down, length, run, courses, thick=0.15
     if nrm[1] < 0:
         nrm = -nrm
     clen = run / courses
+    bundles(mb, rng, np.array(top_mid, dtype=float), along, down, nrm, run, courses, lambda s_: length / 2, thick, tint)
+
+
+def bundles(mb, rng, top, along, down, nrm, run, courses, half, thick=0.15, tint=WHITE):
+    """Straw laid on a slope in courses, bundle by bundle: each a little thicker, longer and further out than its
+    neighbour. `half(s)`: half the width of the slope at the distance s below its upper edge."""
+    clen = run / courses
     for k in range(courses):                       # k = 0 is the eave
         s1 = run - k * clen
-        s0 = max(-0.03, s1 - clen * 1.4)
-        L = s1 - s0
-        tilt = math.atan2(thick * 0.8, L)
-        ez = norm(down * math.cos(tilt) + nrm * math.sin(tilt))
-        ll = length + rng.uniform(-0.08, 0.08)
-        c = np.array(top_mid, dtype=float) + down * ((s0 + s1) / 2) + nrm * (thick * 0.5 + math.sin(tilt) * L * 0.5)
-        col = shade(tint, 0.86 + 0.14 * (k / max(1, courses - 1)) + rng.uniform(-0.04, 0.04))
-        obox(mb, c, along, ez, (ll / 2, thick / 2, L / 2), col)
-        edge = c + ez * (L / 2)
-        fringe(mb, rng, edge - along * (ll / 2), edge + along * (ll / 2), ez, nrm, thick, col)
+        s0 = max(-0.03, s1 - clen * 1.45)
+        hw = half(s0 * 0.35 + s1 * 0.65) + rng.uniform(-0.02, 0.02)
+        tone = 0.86 + 0.14 * (k / max(1, courses - 1))
+        x = -hw
+        while x < hw - 0.02:
+            w = min(rng.uniform(0.24, 0.42), hw - x)
+            if hw - x - w < 0.14:
+                w = hw - x
+            th = thick * rng.uniform(0.95, 1.07)
+            e = s1 + rng.uniform(-0.022, 0.025)
+            L = e - s0
+            tilt = math.atan2(thick * 0.8, L)
+            ez = norm(down * math.cos(tilt) + nrm * math.sin(tilt))
+            c = top + along * (x + w / 2) + down * ((s0 + e) / 2) + nrm * (th * 0.5 + math.sin(tilt) * L * 0.5 + rng.uniform(-0.006, 0.006))
+            col = shade(tint, tone + rng.uniform(-0.05, 0.05))
+            obox(mb, c, along, ez, (w / 2 + 0.012, th / 2, L / 2), col)
+            edge = c + ez * (L / 2)
+            fringe(mb, rng, edge - along * (w / 2), edge + along * (w / 2), ez, nrm, th, col, step=0.06 if k == 0 else 0.05, long=1.0 if k == 0 else 0.75, both=k == 0)
+            x += w
 
 
 def gable_roof(site, cx, ridge_y, cz, length, half_span, pitch, courses=7, tint=WHITE, wall_len=None):
@@ -171,24 +187,32 @@ def gable_roof(site, cx, ridge_y, cz, length, half_span, pitch, courses=7, tint=
             c = ridge + down * (run * f) - nrm * 0.14
             box(site.planks, c, (length / 2 - 0.25, 0.03, 0.035), DARK)
     box(site.planks, ridge - UP * 0.16, (length / 2 - 0.2, 0.07, 0.06), DARK)          # ridge beam
-    cylinder(site.thatch, v3(cx - length / 2 - 0.06, ridge_y + 0.15, cz), v3(cx + length / 2 + 0.06, ridge_y + 0.15, cz), 0.2, 0.2, 8, shade(tint, 0.8))
+    x = cx - length / 2 - 0.06
+    while x < cx + length / 2 + 0.05:
+        w = min(rng.uniform(0.35, 0.6), cx + length / 2 + 0.06 - x)
+        r0 = rng.uniform(0.185, 0.215)
+        cylinder(site.thatch, v3(x, ridge_y + 0.15, cz), v3(x + w + 0.02, ridge_y + 0.15 + rng.uniform(-0.01, 0.01), cz), r0, r0 * rng.uniform(0.95, 1.03), 10, shade(tint, rng.uniform(0.76, 0.9)))
+        x += w
     m = max(3, int(round(length / 1.3)) + 1)
     for i in range(m):
         x = cx - length / 2 + 0.22 + (length - 0.44) * i / (m - 1)
-        cylinder(site.bamboo, v3(x - 0.05, ridge_y + 0.15, cz), v3(x + 0.05, ridge_y + 0.15, cz), 0.225, 0.225, 8, DIM)          # bindings
+        cylinder(site.bamboo, v3(x - 0.05, ridge_y + 0.15, cz), v3(x + 0.05, ridge_y + 0.15, cz), 0.222, 0.222, 10, DIM)          # bindings
         for sgn in (1, -1):                         # scissor poles holding the ridge down
             pole(site.planks, v3(x, ridge_y - 0.3, cz - sgn * 0.5), v3(x, ridge_y + 0.62, cz + sgn * 0.3), 0.03, DARK, 5)
 
 
 # ------------------------------------------------------------------ carpentry
-def deck(site, x0, x1, z0, z1, y, bw=0.2, solid=True):
+def deck(site, x0, x1, z0, z1, y, bw=0.17, solid=True):
     """Plank floor with its top at y: boards along X on joists, a rim beam all round."""
     rng = site.rng
     n = max(1, int(round((z1 - z0) / bw)))
     w = (z1 - z0) / n
     for i in range(n):
         f = rng.uniform(0.8, 1.0)
-        box(site.planks, v3((x0 + x1) / 2 + rng.uniform(-0.03, 0.03), y - 0.025, z0 + (i + 0.5) * w), ((x1 - x0) / 2, 0.025, w / 2 - 0.007), shade(WARM, f), top_col=shade(WHITE, f))
+        cuts = [x0, x1] if x1 - x0 < 2.6 else [x0, x0 + (x1 - x0) * rng.uniform(0.28, 0.72), x1]
+        for a, b in zip(cuts, cuts[1:]):
+            f = rng.uniform(0.8, 1.02)
+            box(site.planks, v3((a + b) / 2, y - 0.025 + rng.uniform(-0.002, 0.002), z0 + (i + 0.5) * w), ((b - a) / 2 - 0.004, 0.025, w / 2 - 0.006), shade(WARM, f), top_col=shade(WHITE, f))
     m = max(2, int(round((x1 - x0) / 0.9)) + 1)
     for i in range(m):
         x = x0 + 0.12 + (x1 - x0 - 0.24) * i / (m - 1)
@@ -257,15 +281,35 @@ def wall(site, axis, fixed, a0, a1, y0, y1, face, openings=(), infill='bamboo', 
             return
         box(mb, pt((u0 + u1) / 2, (ya + yb) / 2, (t0 + t1) / 2), (hu, hy, ht) if axis == 'x' else (ht, hy, hu), col)
 
+    rng = site.rng
+
+    def panel(u0, u1, ya, yb):
+        """Infill between u0 and u1: standing canes with their joints, or upright boards."""
+        if u1 - u0 <= 0.01 or yb - ya <= 0.01:
+            return
+        n = max(1, round((u1 - u0) / (0.085 if infill == 'bamboo' else 0.19)))
+        w = (u1 - u0) / n
+        for i in range(n):
+            u, g = u0 + (i + 0.5) * w, rng.uniform(0.84, 1.08)
+            if infill != 'bamboo':
+                pbox(I, u - w / 2 + 0.003, u + w / 2 - 0.003, ya, yb, -0.022 + rng.uniform(-0.004, 0.004), 0.022 + rng.uniform(-0.004, 0.006), shade(WHITE, g))
+                continue
+            t = rng.uniform(-0.006, 0.006)
+            cylinder(I, pt(u, ya, t), pt(u, yb, t), w * 0.52, w * rng.uniform(0.48, 0.52), 6, shade(WHITE, g), cap=False)
+            y = ya + rng.uniform(0.1, 0.4)
+            while y < yb - 0.05:                    # the joints of the cane
+                cylinder(I, pt(u, y - 0.012, t), pt(u, y + 0.012, t), w * 0.58, w * 0.58, 6, shade(DIM, g), cap=False)
+                y += rng.uniform(0.36, 0.5)
+
     ops = sorted(openings)
     # panels
     u = a0
     for (ua, ub, ya, yb, kind) in ops:
-        pbox(I, u, ua, y0, y1, -0.025, 0.025, WHITE)
-        pbox(I, ua, ub, y0, ya, -0.025, 0.025, WHITE)
-        pbox(I, ua, ub, yb, y1, -0.025, 0.025, WHITE)
+        panel(u, ua, y0, y1)
+        panel(ua, ub, y0, ya)
+        panel(ua, ub, yb, y1)
         u = ub
-    pbox(I, u, a1, y0, y1, -0.025, 0.025, WHITE)
+    panel(u, a1, y0, y1)
     if infill != 'bamboo':                          # boarded wall: cover strips over the joints
         k = int((a1 - a0) / 0.28)
         for i in range(1, k):
@@ -667,28 +711,20 @@ def pavilion(name, emit, r=2.4):
     rug(s, 0, -0.15, F, 2.2, 1.5, base=TEAL, stripe=CREAM)
     # roof: four slopes in five tiers, each tier's edge frayed, on hip rafters
     apex_y, eave_y, over = F + 4.75, F + 2.5, 1.0
-    tiers = 5
     rng = s.rng
-    for k in range(tiers):
-        t0, t1 = k / tiers, min(1.0, (k + 1) / tiers + 0.07)
-        y0, y1 = eave_y + (apex_y - eave_y) * t0 + 0.1 * (k > 0), eave_y + (apex_y - eave_y) * t1
-        e0, e1 = (r + over) * (1 - t0) + 0.06 * (k > 0), (r + over) * (1 - t1)
-        col = shade(WHITE, 0.78 + 0.05 * k)
-        for i in range(4):
-            a0, a1 = math.pi / 4 + i * math.pi / 2, math.pi / 4 + (i + 1) * math.pi / 2
-            c0, s0, c1, s1 = math.cos(a0) * 1.4142, math.sin(a0) * 1.4142, math.cos(a1) * 1.4142, math.sin(a1) * 1.4142
-            am = (a0 + a1) / 2
-            nrm = norm(v3(math.cos(am), 1.0, math.sin(am)))
-            lo0, lo1 = v3(c0 * e0, y0 - 0.1, s0 * e0), v3(c1 * e0, y0 - 0.1, s1 * e0)
-            hi0, hi1 = v3(c0 * e1, y1, s0 * e1), v3(c1 * e1, y1, s1 * e1)
-            T.quad(T.add(lo0, nrm, col), T.add(hi0, nrm, col), T.add(hi1, nrm, col), T.add(lo1, nrm, col))
-            und = shade(col, 0.5)
-            d = v3(0, 0.16, 0)
-            T.quad(T.add(lo0 - d, -nrm, und), T.add(lo1 - d, -nrm, und), T.add(hi1 - d * 0.4, -nrm, und), T.add(hi0 - d * 0.4, -nrm, und))
-            out = norm(v3(math.cos(am), 0, math.sin(am)))
-            T.quad(T.add(lo0, out, col), T.add(lo1, out, col), T.add(lo1 - d, out, shade(col, 0.8)), T.add(lo0 - d, out, shade(col, 0.8)))       # thick edge
-            down = norm(v3(math.cos(am) * (e0 - e1), -(y1 - y0 + 0.1), math.sin(am) * (e0 - e1)))
-            fringe(T, rng, lo0 - d * 0.5, lo1 - d * 0.5, down, nrm, 0.15, col)
+    E = r + over
+    slope = math.hypot(E, apex_y - eave_y)
+    for i in range(4):
+        am = i * math.pi / 2
+        o = v3(math.cos(am), 0, math.sin(am))
+        down = norm(o * E - UP * (apex_y - eave_y))
+        nrm = norm(o * (apex_y - eave_y) + UP * E)
+        bundles(T, rng, v3(0, apex_y, 0), v3(-math.sin(am), 0, math.cos(am)), down, nrm, slope, 8, lambda s_: max(0.12, E * s_ / slope), 0.15)
+        d = norm(o + v3(-math.sin(am), 0, math.cos(am)))            # the hip between this slope and the next
+        for k in range(8):
+            q0, q1 = k / 8, (k + 1.12) / 8
+            at = lambda q: d * (E * 1.4142 * q) + UP * (apex_y - (apex_y - eave_y) * q + 0.13)
+            cylinder(T, at(q0), at(min(1.03, q1)), 0.15, 0.19, 10, shade(WHITE, rng.uniform(0.76, 0.92)))
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
         pole(P, v3(math.cos(a) * 1.4142 * (r + over - 0.15), eave_y - 0.2, math.sin(a) * 1.4142 * (r + over - 0.15)), v3(0, apex_y - 0.25, 0), 0.055, DARK, 6)
