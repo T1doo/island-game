@@ -132,6 +132,8 @@ import { applyRailway } from '../world/rail/ground';
 import { applyCable, cableFloors } from '../world/cable/ground';
 import { Railway } from '../world/rail/Railway';
 import { Cableway } from '../world/cable/Cableway';
+import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
+import { Mangrove } from '../world/mangrove/Mangrove';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -343,11 +345,13 @@ export class Game {
     applyTrail(assets);          // the bed of the stone path up the mountain
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
+    applyMangrove(assets);       // the channels between the mangroves on the north-east shore
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
+    refineMangrove(assets);      // the banks of the channels finer
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -386,6 +390,7 @@ export class Game {
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
+    const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -430,6 +435,7 @@ export class Game {
     heliport.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
+    mangrove.build(this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
@@ -493,6 +499,7 @@ export class Game {
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
     this.places = new Places(this.world, assets.props);
     this.scene.add(this.places.group);
+    mangrove.look(this.places);
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
     { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
       this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
