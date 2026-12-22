@@ -1,4 +1,5 @@
 import './summit.css';
+import { holds } from '../game/npc/facts';
 import { ARTS, NOTES, type Art, type Note } from '../game/play/guestNotes';
 
 const KEY = 'island.guestbook.v1', MOST = 40, PHOTOS = 6, PER_PAGE = 3;
@@ -9,6 +10,8 @@ interface Saved { notes: Mine[]; photos: string[] }
 type Leaf = { kind: 'notes'; notes: Note[] } | { kind: 'photos'; photos: string[] } | { kind: 'write' };
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+/** What the residents have written so far. */
+const written = (): Note[] => NOTES.filter((n) => holds(n.once));
 const drawing = (art: Art): string => `<svg class="gb-art" viewBox="0 0 40 28" aria-hidden="true"><path d="${ARTS[art]}"/></svg>`;
 
 /**
@@ -81,7 +84,7 @@ export class GuestBook {
   }
 
   private lay(): void {
-    const mine: Note[] = this.saved.notes.map((n) => ({ by: n.by, when: n.when, text: n.text, art: n.art, ink: '#1f5f86' })), all = [...NOTES, ...mine];
+    const mine: Note[] = this.saved.notes.map((n) => ({ by: n.by, when: n.when, text: n.text, art: n.art, ink: '#1f5f86' })), all = [...written(), ...mine];
     this.leaves = [];
     for (let i = 0; i < all.length; i += PER_PAGE) this.leaves.push({ kind: 'notes', notes: all.slice(i, i + PER_PAGE) });
     for (let i = 0; i < this.saved.photos.length; i += 2) this.leaves.push({ kind: 'photos', photos: this.saved.photos.slice(i, i + 2) });
@@ -170,7 +173,7 @@ export class GuestBook {
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.lay();
     // to the page it is on now
-    this.at = Math.floor(Math.floor((NOTES.length + this.saved.notes.length - 1) / PER_PAGE) / 2);
+    this.at = Math.floor(Math.floor((written().length + this.saved.notes.length - 1) / PER_PAGE) / 2);
     this.draw(-1); this.onPage();
     const fresh = [...this.root.querySelectorAll('.gb-note')].filter((d) => d.querySelector('.gb-by')?.textContent?.startsWith('我 ·')).pop();
     fresh?.classList.add('fresh');

@@ -3,7 +3,7 @@
  * dialogue, and the chat server (server/npc-chat) reads the same file to tell a language model who it is playing.
  *
  * In a line, `|` starts a new page of the speech bubble, and a mark at the start of a page picks the gesture:
- * [笑] [指] [想] [谢] [心] [挥] [摊] [点] [摇]. Lines without a mark get an ordinary talking gesture.
+ * [笑] [指] [想] [谢] [心] [挥] [摊] [点] [摇] [跳]. Lines without a mark get an ordinary talking gesture.
  */
 
 export interface Topic {
@@ -13,6 +13,8 @@ export interface Topic {
   a: string[];
   /** words that lead here when the player types freely */
   k: string[];
+  /** only there once this is known (see facts.ts), and what becomes known by talking about it */
+  when?: string; tells?: string;
 }
 
 export interface Persona {
@@ -37,6 +39,8 @@ export interface Persona {
 }
 
 const t = (id: string, q: string, k: string, ...a: string[]): Topic => ({ id, q, k: k.split(' '), a });
+/** A topic that comes up only after something has happened. */
+const after = (when: string, topic: Topic, tells?: string): Topic => ({ ...topic, when, tells });
 
 export const CAST: Persona[] = [
   {
@@ -129,6 +133,7 @@ export const CAST: Persona[] = [
     },
     topics: [
       t('story', '讲讲您出海的故事吧。', '故事 出海 水手 远洋 年轻 以前 船', '[想]有一年在大洋中间，三天没有风，海平得像块玻璃。|夜里星星全落在水里，分不清哪边是天。|[心]一船人谁都不敢大声说话，怕把它吵碎了。', '[笑]我见过一条鲸，跟船并排游了一整夜。|船长说它在认亲。我看它是觉得我们唱歌难听，想听清楚点。'),
+      after('whale', t('whale', '您在海上见过鲸鱼吗？', '鲸鱼 鲸 大鱼', '[点]见过。它走它的，船走船的，谁也不打扰谁。|[心]夜里听见它换气，一船人就都不说话了。')),
       t('wreck', '那艘沉船是怎么回事？', '沉船 残骸 商船 航海日志', '[想]西北边那艘？比我爷爷还老。雾天走错了水道，搁在礁上。|[点]人都上了岸。船舱里还留着本航海日志，你有心就去翻翻。'),
       t('patience', '钓鱼不会无聊吗？', '钓鱼 无聊 等 耐心', '[笑]我又不是在等鱼。|[想]我是在等自己安静下来。鱼嘛，是顺便的。'),
       t('net', '这张网要补多久？', '网 补网 修', '[点]补好这个洞，那个洞又破了。|[笑]跟过日子一个样。手里有活儿，心里就不慌。'),
@@ -190,6 +195,9 @@ export const CAST: Persona[] = [
       t('swim', '你游泳很厉害？', '游泳 潜水 游', '[点]我能一口气游到浮台。爸爸说十岁以前只能游到浮台。|[想]浮台上有根鱼竿，不过我不钓鱼，我跟它们是一伙的。'),
       t('dad', '大刘是你爸爸？', '大刘 爸爸 救生员', '[笑]对呀。他吹哨子可响了，在家吃饭也那么大声说话。'),
       t('doudou', '豆豆的隧道能挖通吗？', '豆豆 隧道 挖通', '[摇]不能。海底下还有地。我查过书的。|[想]但是他很高兴，所以先不告诉他。'),
+      after('!whale', t('whale', '这片海里有鲸鱼吗？', '鲸鱼 鲸 大鱼', '[点]有。我在山顶看见的，太阳快下山的时候。|它先喷水，再翻个身，最后把尾巴举起来。|[摊]大人都说那是礁石。')),
+      after('whale', t('whaleSeen', '我也看见你说的鲸鱼了！', '鲸鱼 鲸 看见 看到 喷水 尾巴', '[跳]真的吗？！你也看见了？！|[跳]它喷水了对不对！还把尾巴举起来了对不对！|[心]……我就知道不是礁石。|[笑]谢谢你告诉我。我现在就要去告诉爸爸！'), 'whaleTold'),
+      after('whaleTold', t('whaleNow', '那只鲸鱼现在在哪儿呢？', '鲸鱼 鲸 现在 哪儿 回来', '[想]书上说，它们一年要游半个地球。|[点]但是它会回来的。它知道这里有人在看它。')),
     ],
     small: ['[想]有个叔叔躺在沙滩上睡着了，他的草帽自己走掉了！|[摊]大人们说是风吹的。可那天没有风呀。', '[想]这个书上没有写。', '[摇]不对不对，应该不是那样的。', '[点]我记下来了，回头问爸爸。'],
     bye: ['[挥]再见，路上看着点螃蟹。', '[挥]捡到好看的贝壳要拿给我看哦。'],
@@ -304,6 +312,7 @@ export const CAST: Persona[] = [
       t('safe', '下海要注意什么？', '安全 注意 下海 游泳 危险 溺水', '[点]三条！一，先热身；二，看着点气，潜水别贪深；三，累了就浮着，别慌。|[笑]记住了？记住了就去玩吧！'),
       t('platform', '那个浮台能上去吗？', '浮台 平台 跳水', '[指]能！游过去，从西边的踏板上去，还有块跳板。|[点]跳之前看看底下有没有人！'),
       t('yuer', '小鱼儿说您嗓门特别大。', '小鱼儿 女儿 孩子', '[笑]哈哈哈！那是职业习惯！|[心]她游得比我都快了。每回她往浮台游，我这望远镜就没敢放下来过。'),
+      after('whaleTold', t('whale', '小鱼儿跟您说鲸鱼的事了吗？', '鲸鱼 鲸 礁石', '[摊]说了！我跟她讲了两年，那是礁石。|[心]我给她道了歉，她罚我把望远镜擦三遍。|[笑]擦完一看，嘿，还真想再等等它。')),
       t('tower', '救生塔可以爬吗？', '救生塔 塔 爬', '[点]梯子在朝海那一面，上去看看可以，不许在上头打闹。|视野好得很，整个海湾一眼看完。'),
     ],
     small: ['[点]收到！不过这个不归我管。', '[想]这个情况，我得请示一下我闺女。', '[笑]问得好！我也不知道！'],
