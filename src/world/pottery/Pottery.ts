@@ -59,7 +59,7 @@ export class Pottery {
     add([{ geometry: far.geometry(), matrix: new THREE.Matrix4(), far: 1e6, shade: 0 }], false);
     dressing.solid('stonePath', sides.solids());
     dressing.solid('stoneRail', guard);
-    dressing.solid('stonePath', solids, true);
+    dressing.solid('stonePath', solids);                                 // as drawn, not filled down to the ground: one can wade and swim under the arch
     paving.railing(assets, dressing);
     for (const l of this.posts) dressing.place('lampPost', l.x, l.z, l.yaw, { y: l.y - 0.05, solid: 'post', far: 320 });
   }
