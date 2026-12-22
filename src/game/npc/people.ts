@@ -87,7 +87,7 @@ export interface Person {
   /** hurries instead of strolling */
   runs?: boolean;
   /** works in a building and never leaves it: which one, and as what (the building's own data say where that is) */
-  post?: { building: string; role: string; /** which of several with the same job, from 0 */ n?: number; /** this much closer to the counter than the building says (metres) */ up?: number };
+  post?: { building: string; role: string; /** which of several with the same job, from 0 */ n?: number; /** this much closer to the counter than the building says (metres), and to their left */ up?: number; side?: number };
 }
 
 const plain = { topPattern: 'none', bottomPattern: 'none', glasses: false, flower: false, beard: false, moustache: false, over: 'none', hat: 'none' } as const;
@@ -234,7 +234,7 @@ export const PEOPLE: Person[] = [
     day: [{ h: 0, at: 'cafe:barista1', do: 'latte' }],
   },
   {
-    id: 'maishu', post: { building: 'cafe', role: 'baker', up: 0.38 },
+    id: 'maishu', post: { building: 'cafe', role: 'baker', up: 0.52, side: 0.47 },
     look: { ...plain, body: 'male', skin: 1, eyes: 'hazel', hair: 'Hair_Buzzed', hairColor: '#7a5a40', covered: true, moustache: true, beard: true, top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#c98a4a', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#6a5c44', swimColor: '#8a7a5c', over: 'Over_Apron', overColor: '#e0b070', shoes: 'Shoes_Sandals', shoesColor: '#5a4030' },
     wear: [{ id: 'toque' }],
     day: [{ h: 0, at: 'cafe:baker', do: 'bake' }],

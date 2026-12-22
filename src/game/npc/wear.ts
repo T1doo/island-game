@@ -68,7 +68,7 @@ export const THINGS = {
   cup: { model: 'cup', place: { on: 'fistL', at: [0.004, 0.041, 0.006] }, small: true },
   milkJug: { model: 'milkJug', place: { on: 'fistR' }, small: true },
   milkStream: { model: 'milkStream', place: { on: 'pour' }, small: true },
-  dough: { model: 'dough', place: { on: 'table', up: 0.905, ahead: 0.44 } },
+  dough: { model: 'dough', place: { on: 'table', up: 0.905, ahead: 0.49 } },
   fruitBasket: { model: 'fruitBasket', place: { on: 'fistR', level: true } },
   ringBox: { model: 'ringBox', place: { on: 'palmL', level: true }, small: true },
   hammer: { model: 'hammer', place: { on: 'fistR' }, small: true },

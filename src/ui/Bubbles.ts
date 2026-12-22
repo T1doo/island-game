@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './bubbles.css';
 
-interface Bubble { el: HTMLDivElement; name: HTMLDivElement; text: HTMLDivElement; said: string; shown: boolean; words: boolean; near: boolean; w: number; h: number; dx: number }
+interface Bubble { el: HTMLDivElement; name: HTMLDivElement; text: HTMLDivElement; said: string; shown: boolean; words: boolean; near: boolean; tag: number; w: number; h: number; dx: number }
 const V = new THREE.Vector3();
 /** Space kept to the edges of the picture, and between a name and the bubble over it. */
 const EDGE = 10, LIFT = 28;
@@ -25,7 +25,7 @@ export class Bubbles {
     const b = document.createElement('b'), i = document.createElement('i');
     b.textContent = name; i.textContent = role;
     n.append(b, i); el.append(t, n); this.root.append(el);
-    this.all.set(id, { el, name: n, text: t, said: '', shown: false, words: false, near: false, w: 0, h: 0, dx: NaN });
+    this.all.set(id, { el, name: n, text: t, said: '', shown: false, words: false, near: false, tag: 0, w: 0, h: 0, dx: NaN });
   }
 
   /** Before the first `place` of a frame. */
@@ -39,6 +39,13 @@ export class Bubbles {
     const on = (named || !!said) && V.z < 1 && V.z > -1 && Math.abs(V.x) < (said ? 1.25 : 1.05) && V.y > -1.15 && V.y < (said ? 1.6 : 1.15);
     if (on !== b.shown) { b.shown = on; b.el.classList.toggle('on', on); }
     if (!on) return;
+    if (named) {
+      // a name gives way to whatever has been placed before it
+      b.tag ||= b.name.offsetWidth;
+      const px = (V.x + 1) * 0.5 * w, py = (1 - V.y) * 0.5 * h, l = px - b.tag / 2, r = px + b.tag / 2;
+      if (!said && this.taken.some((o) => l < o.r && r > o.l && py - 24 < o.b && py > o.t)) named = false;
+      else this.taken.push({ l, r, t: py - 24, b: py });
+    }
     if (named !== b.near) { b.near = named; b.name.classList.toggle('on', named); }
     if (!!said !== b.words) { b.words = !!said; b.text.classList.toggle('on', b.words); b.el.style.zIndex = b.words ? '1' : ''; }
     if (said && said !== b.said) { b.said = said; b.text.textContent = said; b.w = b.text.offsetWidth; b.h = b.text.offsetHeight; }
@@ -49,7 +56,7 @@ export class Bubbles {
       dx = Math.min(w - half, Math.max(half, x)) - x;
       y = Math.min(h - EDGE, Math.max(b.h + LIFT + EDGE, y));
       const l = x + dx - b.w / 2, r = l + b.w;
-      for (const o of this.taken) if (l < o.r && r > o.l && y - LIFT - b.h < o.b && y - LIFT > o.t) y = Math.max(b.h + LIFT + EDGE, o.t + LIFT - 6);
+      for (const o of this.taken) if (o.b < y - 1 && l < o.r && r > o.l && y - LIFT - b.h < o.b && y - LIFT > o.t) y = Math.max(b.h + LIFT + EDGE, o.t + LIFT - 6);
       this.taken.push({ l, r, t: y - LIFT - b.h, b: y - LIFT });
       if (Math.abs(dx - b.dx) > 0.5 || b.dx !== b.dx) { b.dx = dx; b.text.style.setProperty('--dx', `${dx.toFixed(0)}px`); }
     }

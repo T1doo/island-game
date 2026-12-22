@@ -93,7 +93,8 @@ export class Islanders {
       if (!post || n.employed) continue;
       const w = this.host.workplaces(post.building)?.filter((s) => s.role === post.role)[post.n ?? 0];
       if (!w) continue;
-      this.host.spots.named.set(`${post.building}:${post.role}${post.n ?? ''}`, { x: w.at.x + Math.sin(w.yaw) * (post.up ?? 0), y: w.at.y, z: w.at.z + Math.cos(w.yaw) * (post.up ?? 0), yaw: w.yaw });
+      const { up = 0, side = 0 } = post, sin = Math.sin(w.yaw), cos = Math.cos(w.yaw);
+      this.host.spots.named.set(`${post.building}:${post.role}${post.n ?? ''}`, { x: w.at.x + sin * up + cos * side, y: w.at.y, z: w.at.z + cos * up - sin * side, yaw: w.yaw });
       if (w.path && w.path.length > 1) n.round = w.path;
       n.employed = true;
     }
@@ -327,7 +328,8 @@ export class Islanders {
     if (!show || !this.isReady) return;
     this.bubbles.begin();
     const cam = this.host.camera, w = window.innerWidth, h = window.innerHeight;
-    for (const n of this.all) {
+    // those who speak first, then the nearest: whoever comes later gives way
+    for (const n of [...this.order].sort((a, b) => +this.says.has(b) - +this.says.has(a))) {
       const said = this.says.get(n)?.text ?? null, d = this.toPlayer(n);
       if (n.hidden || n.detail === 0 || n.talking || ((d > 7 || this.quiet) && !said) || d > (this.chat?.people.includes(n) ? 24 : 18)) { this.bubbles.hide(n.def.id); continue; }
       n.headAt(H); H.y += 0.3 * (n.def.size ?? 1) + (n.def.wear?.length ? 0.08 : 0);

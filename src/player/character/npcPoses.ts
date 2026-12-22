@@ -182,8 +182,8 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   // kneading: both heels of the hands push the dough away, fold it back, a quarter turn
   const TABLE = 0.985, knead = (push: number, up: number, turn = 0): Body => ({
     hips: { z: -0.1 + 0.05 * push, pitch: 0.12 + 0.05 * push, dy: -0.012 }, l: { z: 0.1 }, r: { z: -0.08 }, spine: [0.26 + 0.08 * push, turn * 0.1, 0], head: [0.2, turn * 0.05, 0],
-    L: { at: [0.075 - 0.05 * turn, TABLE + 0.085 + up, 0.33 + 0.12 * push - 0.03 * turn], bend: [0.95, 0.1, -0.35], end: [-0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
-    R: { at: [-0.075 - 0.03 * turn, TABLE + 0.085 + up, 0.33 + 0.12 * push + 0.03 * turn], bend: [-0.95, 0.1, -0.35], end: [0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
+    L: { at: [0.075 - 0.05 * turn, TABLE + 0.085 + up, 0.375 + 0.12 * push - 0.03 * turn], bend: [0.95, 0.1, -0.35], end: [-0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
+    R: { at: [-0.075 - 0.03 * turn, TABLE + 0.085 + up, 0.375 + 0.12 * push + 0.03 * turn], bend: [-0.95, 0.1, -0.35], end: [0.42, -0.42 - 0.2 * push, 0.8], palm: [0, -1, -0.15], grip: 0.22 + 0.3 * up * 8 },
   });
   clip('n_knead', [0, 1, 2, 3].flatMap((k): [number, Body][] => [[k * 1.4, knead(0, 0)], [k * 1.4 + 0.5, knead(1, -0.012)], [k * 1.4 + 0.75, knead(0.85, 0.0)], [k * 1.4 + 1.02, knead(-0.1, 0.045, k % 2 ? 1 : -1)]]).concat([[5.6, knead(0, 0)]]));
   // a tray on the left hand, the other arm behind the back

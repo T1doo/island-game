@@ -150,7 +150,7 @@ export class Voices {
 
   /** The way out for the one who speaks: placed anew with every syllable. Null when it cannot be heard. */
   private route(p: { x: number; y: number; z: number }, volume: number): { ctx: AudioContext; out: AudioNode; near: number } | null {
-    const engine = this.audio.engine, ctx = engine.ctx, bus = (engine.output('voice' as 'sfx') ?? engine.output('sfx'));
+    const engine = this.audio.engine, ctx = engine.ctx, bus = engine.output('voice');
     if (!ctx || !bus) return null;
     const e = this.ear, d = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z);
     if (d >= FAR) return null;
@@ -174,7 +174,7 @@ export class Voices {
     const len = (1 / tone.pace) * (heat > 0 ? 0.92 : 1) * (trails ? 1.6 : end ? 1.3 : 1) * (0.92 + 0.16 * Math.random());
     const r = this.route(p, volume * (1 + 0.3 * heat));
     if (r) {
-      (this.audio as { duck?: (depth: number, hold: number) => void }).duck?.(1 - (1 - duck) * r.near, 1.2);
+      this.audio.duck(1 - (1 - duck) * r.near, 1.2);
       voice(r.ctx, r.out, r.ctx.currentTime + 0.012, len, tone, line, i, heat, end, asks, this.source(r.ctx), this.hiss(r.ctx));
     }
     return len;
@@ -265,4 +265,4 @@ export function voice(ctx: BaseAudioContext, out: AudioNode, t: number, len: num
   o.start(t); o.stop(t + len + hang + 0.02);
   o.onended = () => { for (const n of nodes) n.disconnect(); };
 }
-const LOUD = 0.085;
+const LOUD = 0.13;
