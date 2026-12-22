@@ -28,6 +28,20 @@ export class Batch {
   private static readonly NORMALS: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   get empty(): boolean { return this.idx.length === 0; }
 
+  private soft: number[] = [];
+  /** What `draw` adds is only to be looked at (a thin rope, the rings of a bamboo pole): it does not collide. */
+  thin(draw: () => void): void { this.soft.push(this.idx.length); draw(); this.soft.push(this.idx.length); }
+  /** The triangles that collide, nine numbers each, added to `out`. */
+  solids(out: number[] = []): number[] {
+    for (let i = 0, k = 0; i < this.idx.length; i++) {
+      while (k < this.soft.length && i >= this.soft[k + 1]) k += 2;
+      if (k < this.soft.length && i >= this.soft[k]) { i = this.soft[k + 1] - 1; continue; }
+      const v = this.idx[i] * 3;
+      out.push(this.pos[v], this.pos[v + 1], this.pos[v + 2]);
+    }
+    return out;
+  }
+
   /** Box from its centre and three half-extent vectors. span0 / span1 apply to the -ez / +ez ends. */
   box(c: THREE.Vector3, ex: THREE.Vector3, ey: THREE.Vector3, ez: THREE.Vector3, col: RGB, span0 = 0, span1 = span0): void {
     const nx = ex.clone().normalize(), ny = ey.clone().normalize(), nz = ez.clone().normalize();
@@ -235,7 +249,7 @@ export class Route {
         p.copy(l.foot).lerp(l.head, h / (l.head.y - l.foot.y));
         let out = -1;
         for (const side of [-0.24, -0.12, 0, 0.12, 0.24]) for (let d = 0.8; d > -0.5 && d > out; d -= 0.02) {
-          if (this.world.hullAt(p.x + ox * d - oz * side, l.foot.y + h, p.z + oz * d + ox * side)) { out = d; break; }
+          if (this.world.hullAt(p.x + ox * d - oz * side, l.foot.y + h, p.z + oz * d + ox * side, (s) => !s.boards)) { out = d; break; }
         }
         if (out > -0.5) found.push([h, out]);
       }
@@ -333,6 +347,7 @@ export class Route {
         }
       }
       add(planks, woodMat, woodDepth, 340); add(ropes, ropeMat, ropeDepth, 120);
+      dressing.solid('plankRoad', planks.solids());
     }
 
     // ---- ladders: two rails and a rung every thirty centimetres, standing a metre proud of the landing
@@ -353,6 +368,7 @@ export class Route {
         for (const sg of [-1, 1]) b.pole(c.clone().addScaledVector(sd, sg * 0.27), c.clone().addScaledVector(sd, sg * 0.27).addScaledVector(back, 1.4), 0.03, 0.03, 5, DARK);
       }
       add(b, woodMat, woodDepth, 340);
+      dressing.solid('trailLadder', b.solids());
     }
 
     this.buildBridge(assets, dressing, woodMat, woodDepth);
@@ -529,7 +545,9 @@ export class Route {
         if (l.byHand || d > 0.75 || Math.abs(p.y - l.foot.y) > 0.7) continue;
         const hx = l.head.x - l.foot.x, hz = l.head.z - l.foot.z, hl = Math.hypot(hx, hz) || 1;
         // walking on towards the head of the ladder
-        const go = player.wish;
+        const go = player.wish, ox = Math.cos(l.fixed!), oz = Math.sin(l.fixed!);
+        // or pushing against its back: the rungs are in the way there, so the climber swings round to the front
+        if (d < 0.7 && go.x * ox + go.z * oz > 0.8 && dx * ox + dz * oz > 0 && Math.abs(dx * oz - dz * ox) < 0.35) { this.grab(player, l); break; }
         if (go.x * (-Math.cos(l.fixed!)) + go.z * (-Math.sin(l.fixed!)) > 0.8 || (hl > 0.5 && (go.x * hx + go.z * hz) / hl > 0.8)) { this.grab(player, l); break; }
       }
     }

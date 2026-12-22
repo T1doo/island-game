@@ -4,6 +4,7 @@ import { image, tex, type BodyAsset, type BodyMeta } from './assets';
 import { Face } from './face';
 import { SKIN_TONES, type BodyKind, type Look } from './looks';
 import { Sway } from './sway';
+import { childFace, softSkin } from './childSkin';
 import { softLight } from './shading';
 import { tuckInto } from './tuck';
 
@@ -68,11 +69,18 @@ export class Avatar {
   private skinTex: THREE.CanvasTexture;
   private clothTex = new Map<string, { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture }>();
   private applied = 0;
+  /** First person: nothing above the neck is drawn (it still throws its shadow). */
+  headless = false;
+  private headVertex!: Uint8Array;
+  private neckEnd = 0;        // the body's triangles are sorted: up to here everything but the head
+  private hooked = new WeakSet<THREE.Object3D>();
+  private child: boolean;
 
   /** `skinSize`: edge of the painted skin texture in pixels; people who are only met in passing make do with less. */
   constructor(asset: BodyAsset, readonly kind: BodyKind, private skinSize = 1024) {
     this.meta = asset.meta;
     this.scale = SCALE[kind];
+    this.child = !!asset.meta.child;
     this.height = asset.meta.height * this.scale;
     this.object = cloneSkinned(asset.scene);
     this.object.scale.setScalar(this.scale);
@@ -116,7 +124,28 @@ export class Avatar {
     this.hide = new Uint32Array(h.count);
     for (let i = 0; i < h.count; i++) this.hide[i] = h.getX(i);
     for (const m of this.meshes()) m.material = this.material(m.userData.slot, m.userData.part);
+    // which part of the skin belongs to the head and the neck
+    const top = new Set(['Head', 'neck_01'].map((n) => this.body.skeleton.bones.findIndex((b) => b.name === n))), si = src.getAttribute('skinIndex'), sw = src.getAttribute('skinWeight');
+    this.headVertex = new Uint8Array(si.count);
+    for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (top.has(si.getComponent(i, k))) w += sw.getComponent(i, k); this.headVertex[i] = w > 0.5 ? 1 : 0; }
+    this.hideable(this.body, () => this.neckEnd);
+    for (const [name, part] of this.parts) if (/^(Eyes|Brows|Hair|Hat|Acc)/.test(name)) part.traverse((o) => this.hideable(o));
   }
+
+  /**
+   * Leave a mesh out of the picture while `headless`, but not out of the shadow map: its drawn range shrinks to `keep`
+   * just for the moment it is drawn, so no material, shader or shared geometry changes.
+   */
+  private hideable(o: THREE.Object3D, keep: () => number = () => 0): void {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || this.hooked.has(m)) return;
+    this.hooked.add(m);
+    m.onBeforeRender = () => { if (this.headless) m.geometry.setDrawRange(0, keep()); };
+    m.onAfterRender = () => { if (this.headless) m.geometry.setDrawRange(0, Infinity); };
+  }
+
+  /** Teeth, hats, glasses: whatever hangs on the head bone by now goes with the head. */
+  hideHeadwear(): void { this.bones.get('Head')?.traverse((o) => this.hideable(o)); }
 
   private *meshes(): Generator<THREE.SkinnedMesh> {
     for (const part of this.parts.values()) {
@@ -130,7 +159,7 @@ export class Avatar {
     let m = this.mats.get(key);
     if (m) return m;
     const k = this.kind;
-    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
+    if (slot === 'Skin') m = softLight(std({ map: this.skinTex, normalMap: tex(`skin_${k}_n.webp`, false), roughnessMap: tex(`skin_${k}_r.webp`, false), roughness: 0.86, normalScale: GL(this.child ? 0.12 : 0.7) }), { wrap: 0.45, scatter: 0xf27650, rim: 0.4, rimPower: 3 });
     else if (slot === 'Eyes') m = std({ map: tex('eye_brown.webp', true), normalMap: tex('eye_n.webp', false), normalScale: GL(1), roughness: 0.18 });
     else if (/^Hair\d/.test(slot)) { const file = slot === 'Hair3' ? 'strand' : slot.toLowerCase(), r = slot === 'Hair3' ? 1 : 0; m = softLight(std({ map: tex(file + '.webp', true, r), normalMap: tex(file + '_n.webp', false, r), normalScale: GL(1), roughness: 0.58, side: THREE.DoubleSide }), { wrap: 0.35, scatter: 0xb09a80, rim: 0.45, rimPower: 2.5 }); }
     else if (slot.startsWith('Cloth')) m = softLight(std({ normalMap: tex(PLAIN.test(slot) ? 'cloth_n.webp' : slot.startsWith('Cloth_Bottom') ? 'fold_bottom_n.webp' : 'fold_top_n.webp', false, PLAIN.test(slot) ? 5 : 1), roughness: 0.92, side: THREE.DoubleSide, normalScale: GL(/Skirt/.test(slot) ? 0.15 : /Hat|Swim|Apron/.test(slot) ? 0.45 : /Over/.test(slot) ? 0.7 : 1) }), { wrap: 0.3, scatter: 0xb8b4ac, rim: 0.3, rimPower: 2.5 });
@@ -176,11 +205,13 @@ export class Avatar {
     // skin under clothes is not drawn at all, so nothing can poke through when the body bends
     let bits = 0;
     for (const id of worn) { const b = g[id]?.hideBit; if (b !== undefined) bits |= 1 << b; }
-    const src = this.bodyIndex, kept: number[] = [];
+    const src = this.bodyIndex, kept: number[] = [], top: number[] = [], up = this.headVertex;
     for (let i = 0; i < src.count; i += 3) {
       const a = src.getX(i), b = src.getX(i + 1), c = src.getX(i + 2);
-      if (!((this.hide[a] & bits) && (this.hide[b] & bits) && (this.hide[c] & bits))) kept.push(a, b, c);
+      if (!((this.hide[a] & bits) && (this.hide[b] & bits) && (this.hide[c] & bits))) (up[a] || up[b] || up[c] ? top : kept).push(a, b, c);
     }
+    this.neckEnd = kept.length;
+    for (const i of top) kept.push(i);
     this.body.geometry.setIndex(kept);
     this.footLift = (g[look.shoes]?.lift ?? 0) * this.scale;
 
@@ -211,7 +242,8 @@ export class Avatar {
   /** Recolour the skin texture to the chosen tone and paint the swimwear in its colour. */
   private async paintSkin(look: Look): Promise<void> {
     const n = this.skinSize;
-    const { base, mask } = await skinSource(this.kind, n);
+    const { base: painted, mask } = await skinSource(this.kind, n);
+    const base = this.child ? softSkin(painted, SKIN_BASE[this.kind], n) : painted;
     const tone = SKIN_TONES[look.skin].color, ref = SKIN_BASE[this.kind];
     const swim = hex(look.swimColor).convertLinearToSRGB();
     const sw = [swim.r * 255, swim.g * 255, swim.b * 255];
@@ -231,10 +263,11 @@ export class Avatar {
       o[p] = r; o[p + 1] = g; o[p + 2] = b; o[p + 3] = 255;
     }
     ctx.putImageData(out, 0, 0);
+    if (this.child) childFace(ctx, n);
     // the inside of the mouth: a little wider than its triangles, so no skin shows at their edges
     const uv = this.mouthUv;
-    ctx.fillStyle = ctx.strokeStyle = '#4a1518'; ctx.lineWidth = 3;
-    for (let i = 0; i < uv.length; i += 6) { ctx.beginPath(); for (let k = 0; k < 6; k += 2) ctx.lineTo(uv[i + k] * 1024, uv[i + k + 1] * 1024); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = ctx.strokeStyle = '#4a1518'; ctx.lineWidth = 3 * n / 1024;
+    for (let i = 0; i < uv.length; i += 6) { ctx.beginPath(); for (let k = 0; k < 6; k += 2) ctx.lineTo(uv[i + k] * n, uv[i + k + 1] * n); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     this.skinTex.needsUpdate = true;
   }
 

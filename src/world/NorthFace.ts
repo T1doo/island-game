@@ -570,7 +570,7 @@ export class NorthFace {
   }
 
   private drawWalk(q: Walk, index: number, kit: TimberKit, dressing: Dressing): void {
-    const t = new Timber(11 + index), P = q.pts, H = q.half;
+    const t = new Timber(11 + index), chain = new Timber(21 + index), P = q.pts, H = q.half;
     const side = (i: number) => this.seaward(P, i);
     let last: THREE.Vector3 | null = null;
     for (let i = 0; i < P.length; i++) {
@@ -604,7 +604,7 @@ export class NorthFace {
       // a chain along the rock to hold on to
       if (i % 2 === 0 && i + 2 < P.length) {
         const a = V(p.x, p.y + 1.15, this.face(p.x, p.y + 1.15) - 0.1), n = P[i + 2], b = V(n.x, n.y + 1.15, this.face(n.x, n.y + 1.15) - 0.1);
-        t.iron(a, a.clone().add(V(0, 0, 0.2)), 0.02); t.rope(a, b, 0.16, 0.014, [0.09, 0.09, 0.1]);
+        chain.iron(a, a.clone().add(V(0, 0, 0.2)), 0.02); chain.rope(a, b, 0.16, 0.014, [0.09, 0.09, 0.1]);
       }
       if (i % 6 === 3) {              // lantern bracket on a taller post
         const l = edge.clone();
@@ -612,6 +612,7 @@ export class NorthFace {
       }
     }
     t.finish(kit, dressing, 560);
+    chain.finish(kit, dressing, 560, false);                       // the chain hangs close to the rock and stops nobody
   }
 
   private drawLanding(l: Landing, index: number, kit: TimberKit, dressing: Dressing): void {
@@ -668,7 +669,7 @@ export class NorthFace {
         if (last) t.rope(last, p, 0.05, 0.012, [0.2, 0.2, 0.22]);
         last = p;
       }
-      t.finish(kit, dressing, 460);
+      t.finish(kit, dressing, 460, false);
     });
   }
 

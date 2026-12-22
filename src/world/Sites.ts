@@ -4,11 +4,14 @@ import type { Offer } from '../game/Interact';
 import type { Player } from '../player/Player';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import type { Dressing, PlaceOptions } from './Dressing';
+import type { LampSpot } from './LampGlow';
 import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
+/** A carved stone standing at (x, y, z). */
+export interface StoneSpot { asset: string; x: number; y: number; z: number; yaw: number; scale: number }
 /** Somewhere to rest. For 'chair', (x, z) is the middle of the seat and y the height of its top. */
 interface Rest { x: number; y: number; z: number; yaw: number; pose: 'sit' | 'lie' | 'chair'; text: string; r: number }
 interface Sign { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; bg?: string; tilt?: number; sub?: string } }
@@ -31,14 +34,22 @@ export class Sites {
   readonly rests: Rest[] = [];
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
+  /** the long-faced statues, the ring of standing stones with the dolmen in its middle, and the tents: play/Stones.ts and play/Naps.ts wake them */
+  readonly statues: StoneSpot[] = [];
+  readonly stones: StoneSpot[] = [];
+  dolmen: { x: number; z: number; yaw: number } | null = null;
+  /** lamps of the shrine and the tents (the stone lanterns are in `lanterns`), and floors on which no grass grows */
+  readonly lamps: LampSpot[] = [];
+  readonly floors: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  readonly tents: { x: number; y: number; z: number; yaw: number }[] = [];
   private terraces: Terrace[] = [];
   private stairs: Stair[] = [];
   private seed = 20261214;
   /** the middle of the watchtower's foot platform */
   tower = { x: 0, y: 0, z: 0 };
-  /** the lighthouse on the lagoon spit: the top of its terrace and the way its door faces */
   /** the wayside shrine, when a level spot was found for it */
   shrine: { x: number; z: number; yaw: number } | null = null;
+  /** the lighthouse on the lagoon spit: the top of its terrace and the way its door faces */
   lighthouse = { x: -395, y: 0.85, z: 352, yaw: 0.6 };
 
   constructor(private world: World, private route: Route) {
@@ -140,12 +151,12 @@ export class Sites {
     // the changing huts west of the trail arch are set out in Landmarks.ts: their doors open
     // the rest of what stands on the sand is laid out in Beaches.ts
     this.put('hammock', -86, 203, 1.2, { solid: 'mesh', tint: 0xe8a33a, far: 200 }, 2.4);
-    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.6, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
+    this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
     // camp: a bench, a second tent and a wood store round the fire
     this.put('woodpile', -54.5, 170.5, 0.7, { solid: 'low' }, 1.5);
-    this.put('tent', -52, 180.5, -2.2, { solid: 'tall', tint: 0xc9b98a, far: 260 }, 2.6);
+    this.tent(-52, 180.5, -2.2, 0xe6d3a4);
     // bathing platform off the beach
     {
       const x = -20, z = 262;
@@ -227,20 +238,24 @@ export class Sites {
       w.keepClear(x, z, 9);
       this.route.openRail(x + TOWER_GANGWAY.x, z + TOWER_GANGWAY.z, 1.6);
       this.rests.push({ x: x + 2.35, y: y + TOWER_DECK + 0.45, z: z - 2.0, yaw: -Math.PI / 2, pose: 'chair', text: '坐下歇歇脚', r: 1.1 });
-      const camp = this.level(152, -206.5, 8, 2.4);
-      if (camp.range < 1.3) {
-        this.put('tent', camp.x, camp.z, Math.atan2(x - camp.x, z - camp.z), { solid: 'tall', tint: 0x8a9a6a, far: 260 }, 2.6);
-        this.put('woodpile', camp.x + 2.6, camp.z + 1.2, 1, { solid: 'low' }, 1.2);
-      }
     }
+    // a tent at the edge of the forest clearing, looking across it
+    this.tent(-94, 120, 2.05, 0xa9b886);
+    this.put('woodpile', -90.4, 121.8, 0.5, { solid: 'low' }, 1.2);
+    this.put('logBench', -88.8, 116.2, 2.05, { solid: 'low' }, 1.5);
+    this.rests.push({ x: -88.8, y: w.terrainAt(-88.8, 116.2) + 0.495, z: 116.2, yaw: 2.05, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     // the stone heads of the north shoulder look out to sea
     {
       let n = 0;
-      for (let tries = 0; n < 6 && tries < 80; tries++) {
+      for (let tries = 0; n < 6 && tries < 600; tries++) {
         const x = -20 + (this.rnd() - 0.5) * 34, z = -306 + (this.rnd() - 0.5) * 22;
         if (this.offTrail(x, z) < 3 || w.steepAt(x, z) < 0.8) continue;
+        if (w.steepAt(x, z - 2) < 0.8 || Math.abs(w.terrainAt(x, z - 2) - w.terrainAt(x, z)) > 0.9) continue;      // room to stand before it
         if (this.items.some((i) => i.asset.startsWith('stoneHead') && Math.hypot(i.x - x, i.z - z) < 5)) continue;
-        this.put(n % 2 ? 'stoneHeadB' : 'stoneHeadA', x, z, Math.PI + (this.rnd() - 0.5) * 0.5, { solid: 'tall', scale: 0.9 + this.rnd() * 0.5, sink: 0.25, far: 420 }, 2);
+        const asset = n % 2 ? 'stoneHeadB' : 'stoneHeadA', yaw = Math.PI + (this.rnd() - 0.5) * 0.5, scale = 0.9 + this.rnd() * 0.5;
+        this.put(asset, x, z, yaw, { solid: 'mesh', scale, sink: 0.25, far: 420 }, 2);
+        for (const d of [0, 4, 8.5]) w.keepClear(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, d ? 4 : 5);      // open ground before them: they look at the sea
+        this.statues.push({ asset, x, y: w.terrainAt(x, z) - 0.25, z, yaw, scale });
         n++;
       }
       const t = this.level(-12, -306, 14, 1.8);
@@ -255,11 +270,17 @@ export class Sites {
       const c = this.level(-338, -176, 10, 6);
       for (let k = 0; k < 7; k++) {
         const a = k / 7 * Math.PI * 2 + 0.3, x = c.x + Math.cos(a) * 5.2, z = c.z + Math.sin(a) * 5.2;
-        this.put(['monolithA', 'monolithB', 'monolithC', 'monolithD'][k % 4], x, z, this.rnd() * 6, { solid: 'tall', sink: 0.3, scale: 0.9 + this.rnd() * 0.4, far: 420 }, 1.5);
+        // the signs cut into them look to the middle of the ring
+        const asset = ['monolithA', 'monolithB', 'monolithC', 'monolithD'][k % 4], yaw = Math.atan2(c.x - x, c.z - z) + (this.rnd() - 0.5) * 0.3, scale = 0.9 + this.rnd() * 0.4;
+        this.put(asset, x, z, yaw, { solid: 'mesh', sink: 0.3, scale, far: 420 }, 1.5);
+        this.stones.push({ asset, x, y: w.terrainAt(x, z) - 0.3, z, yaw, scale });
       }
-      this.put('dolmen', c.x, c.z, 0.4, { solid: 'tall', far: 420 }, 2.5);
+      this.put('dolmen', c.x, c.z, 0.4, { solid: 'mesh', far: 420 }, 2.5);
+      w.keepClear(c.x, c.z, 13);
+      this.dolmen = { x: c.x, z: c.z, yaw: 0.4 };
       const a = this.level(-398, -222, 10, 5);
       this.put('stoneArch', a.x, a.z, 0.9, { solid: 'tall', sink: 0.5, far: 600 }, 6);
+      for (const d of [-9, 9]) w.keepClear(a.x + Math.sin(0.9) * d, a.z + Math.cos(0.9) * d, 6);
     }
     // a wayside shrine below the cave, and a scope on the summit
     {
@@ -272,7 +293,7 @@ export class Sites {
         if (!flat || Math.abs(q.y - h) > 0.6 || w.isClear(x, z, 1) || S.some((o) => Math.hypot(o.x - x, o.z - z) < 2.6)) continue;
         this.shrine = { x, z, yaw };
         this.put('shrine', x, z, yaw, { y: h - 0.03, solid: 'tall', far: 260 }, 2);
-        this.lanterns.push({ x: x + Math.sin(yaw) * 0.45, z: z + Math.cos(yaw) * 0.45 });
+        this.lamps.push({ x: x + Math.sin(yaw) * 0.55, y: h + 1.35, z: z + Math.cos(yaw) * 0.55, r: 3.5, color: [0.85, 0.4, 0.22], halo: 0.5 });
       }
       const top = S[S.length - 1], q = this.level(top.x - 2, top.z - 1, 4, 0.8);
       this.put('spyglass', q.x, q.z, Math.PI * 0.75, { solid: 'post' }, 0.5);
@@ -327,6 +348,22 @@ export class Sites {
       mesh.castShadow = true; mesh.receiveShadow = true; mesh.customDepthMaterial = makeDepthMaterial(opts);
       mesh.frustumCulled = false;
       dressing.adopt(mesh, V(0, 0, 0), 1, 1e9);
+    }
+  }
+
+  /** A wall tent on its plank floor, level with the highest ground under it; the door looks along `yaw`. */
+  private tent(x: number, z: number, yaw: number, tint: number): void {
+    const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
+    let y = -1e9;
+    for (const a of [-1.4, 0, 1.4]) for (const b of [-1.8, 0, 1.8, 2.3]) y = Math.max(y, w.terrainAt(x + c * a + s * b, z - s * a + c * b));
+    y -= 0.04;
+    this.put('tent', x, z, yaw, { y, solid: 'mesh', tint, far: 320 }, 4);
+    this.tents.push({ x, y, z, yaw });
+    this.lamps.push({ x, y: y + 1.86, z, r: 2.4, color: [0.85, 0.52, 0.28], halo: 0.45, floor: y + 0.17 });
+    // no grass through the floor: squares along it, as it lies askew to the map
+    for (let a = -1.2; a <= 1.21; a += 0.4) for (let b = -1.6; b <= 2.01; b += 0.4) {
+      const px = x + c * a + s * b, pz = z - s * a + c * b;
+      this.floors.push({ minX: px - 0.3, maxX: px + 0.3, minZ: pz - 0.3, maxZ: pz + 0.3 });
     }
   }
 

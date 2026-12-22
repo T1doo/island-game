@@ -8,6 +8,9 @@ export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; 
 interface Swing { x: number; y: number; z: number; yaw: number; len: number; pivotY: number; arm: THREE.Group; angle: number; speed: number; phase: number; creaked: number }
 
 const G = 9.8;
+/** Half the distance between the ropes, in the model's own units. */
+const HALF = 0.3;
+const AT = new THREE.Vector3(), UP = new THREE.Vector3(), OUT = new THREE.Vector3(), BEND = new THREE.Vector3();
 
 /**
  * Swings: sit down with E and the swing starts to move; W (or pushing the stick forward) pumps it higher, S slows it,
@@ -99,5 +102,14 @@ export class Swings implements Toy {
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), sn = Math.sin(s.angle), cs = Math.cos(s.angle);
     const out = -ly * sn + lz * cs, up = ly * cs + lz * sn;
     seat(pl, s.x + fx * out, s.pivotY + up, s.z + fz * out, s.yaw, -s.angle);
+    // both hands round the ropes, at the height of the chest
+    s.arm.updateWorldMatrix(true, false);
+    const k = s.arm.scale.x;
+    for (const side of ['L', 'R'] as const) {
+      const x = (side === 'L' ? 1 : -1) * HALF;
+      s.arm.localToWorld(AT.set(x, (-s.len + 0.37 * h) / k, 0));
+      UP.set(0, 1, 0).applyQuaternion(s.arm.quaternion);
+      pl.character.reach(side, AT, { stick: UP, knuckles: OUT.set(side === 'L' ? 0.35 : -0.35, 0, 1).applyQuaternion(s.arm.quaternion), bend: BEND.set(side === 'L' ? 0.5 : -0.5, -1, -0.5).applyQuaternion(s.arm.quaternion) });
+    }
   }
 }

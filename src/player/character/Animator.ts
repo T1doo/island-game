@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
 import { buildActClips } from './acts';
+import { grownOf } from './child';
 import { mouthOf } from './face';
 import { buildNpcClips } from './npcPoses';
 import { buildMoveClips, FIDGETS } from './moves';
@@ -75,6 +76,17 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   if (known) return known;
   const clips = new Map<string, THREE.AnimationClip>();
   CLIPS.set(pristine, clips);
+  const grown = grownOf.get(pristine);
+  if (grown) {
+    // a child moves as the grown-up it was made from: the same turns of the bones, the hips lower and swinging less
+    for (const [name, c] of clipsFor(lib, grown.pelvis, grown.scene)) clips.set(name, new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => {
+      if (t.name !== 'pelvis.position') return t;
+      const own = t.clone(), v = own.values;
+      for (let i = 0; i < v.length; i += 3) { v[i] = grown.to.x + (v[i] - grown.from.x) * grown.k; v[i + 1] = grown.to.y + (v[i + 1] - grown.from.y) * grown.k; v[i + 2] = grown.to.z + (v[i + 2] - grown.from.z) * grown.k; }
+      return own;
+    })));
+    return clips;
+  }
   const k = pelvisHeight / lib.pelvisRest[2];
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
@@ -127,6 +139,8 @@ export class Animator {
   private danceIndex = 0;
   /** Whether the character may stretch, look about and so on while it stands: false with something in its hands. */
   restless = true;
+  /** Walk and run in reverse (first person: stepping back while looking ahead). */
+  backwards = false;
   /** With a hat on, some of that would go through the brim. */
   hat = false;
   private boredIn = 8 + Math.random() * 8; private lastFidget = '';
@@ -233,7 +247,7 @@ export class Animator {
       const da = this.clips.get(a)!.duration, db = this.clips.get(b)!.duration;
       const stride = sa * da * (1 - u) + sb * db * u;                 // metres per cycle at this blend
       const minRate = 0.55 / (da * (1 - u) + db * u);                 // never slower than about half speed, even when pushing uphill
-      this.gaitPhase = (this.gaitPhase + dt * Math.max(s / stride, minRate)) % 1;
+      this.gaitPhase = (this.gaitPhase + (this.backwards ? 1 - (dt * Math.max(s / stride, minRate)) % 1 : dt * Math.max(s / stride, minRate))) % 1;
       fade = 0.18;
     } else {
       const st = STATES[anim] ?? (this.clips.has(anim) ? { clip: anim } : STATES.idle);
