@@ -10,12 +10,17 @@ export interface CastleSpot extends Spot { pitch: number }
 export interface SlackSpot { ax: number; az: number; bx: number; bz: number; y: number }
 export interface TowerSpot extends Spot { deck: number }
 
+/** Something that floats and can be taken into the water (src/game/beach/Craft.ts). `yaw`: where its bow or its foot end points; `out`: which way and
+ *  how far it is drawn off its rack first; `hidden`: one of those that hang on a rack, seen by itself only once it is taken. */
+export interface CraftSpot extends Spot { kind: 'kayak' | 'canoe' | 'bed' | 'ring'; tint: number; pitch: number; roll?: number; out?: [number, number]; reach?: number; bare?: boolean; hidden?: boolean }
+
 /** Where the playthings of src/game/beach stand. */
 export interface BeachSpots {
   rests: RestSpot[]; parasols: ParasolSpot[]; coolers: (Spot & { tint: number })[]; showers: Spot[]; trampolines: Spot[]; slacklines: SlackSpot[];
   rings: Spot[]; castles: CastleSpot[]; digs: Spot[]; kites: Spot[]; radios: Spot[]; floats: (Spot & { kind: string; tint: number })[]; tower: TowerSpot;
   /** the collector's table, the easels for whoever wants to paint, the diary of the castaway */
   tables: Spot[]; easels: Spot[]; logbook: Spot;
+  craft: CraftSpot[];
 }
 
 interface Queued { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -35,7 +40,7 @@ export class Beaches {
   private labels: { text: string; x: number; y: number; z: number; yaw: number; w: number; h: number; o: { color?: string; tilt?: number; sub?: string } }[] = [];
 
   constructor(private world: World) {
-    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 }, tables: [], easels: [], logbook: { x: 0, y: 0, z: 0, yaw: 0 } };
+    this.spots = { rests: [], parasols: [], coolers: [], showers: [], trampolines: [], slacklines: [], rings: [], castles: [], digs: [], kites: [], radios: [], floats: [], tower: { x: -60, y: 0, z: 209, yaw: 0, deck: 0 }, tables: [], easels: [], logbook: { x: 0, y: 0, z: 0, yaw: 0 }, craft: [] };
     this.crescentBay();
     this.surfBeach();
     this.quietShores();
@@ -122,10 +127,20 @@ export class Beaches {
     const y = this.world.terrainAt(x, z);
     this.put('boatRack', x, z, yaw, { y, solid: 'low', far: 260 }, 2.8);
     const [kx, kz] = this.at(x, z, yaw, 0, -0.06);
-    tints.forEach((tint, i) => this.put('kayak', kx, kz, yaw + (i ? Math.PI : 0), { y: y + (i ? 1.075 : 0.435), scale: 0.95, solid: i ? undefined : 'low', tint, far: 260 }, 0));
+    tints.forEach((tint, i) => this.spots.craft.push({ kind: 'kayak', x: kx, y: y + (i ? 1.075 : 0.435), z: kz, yaw: yaw + (i ? -1 : 1) * Math.PI / 2, tint, pitch: 0, out: [yaw, 1.7], reach: 1.7, bare: true }));
   }
 
-  private floatRack(x: number, z: number, yaw: number): void { this.put('floatRack', x, z, yaw, { solid: 'low', far: 240 }, 1.6); }
+  private floatRack(x: number, z: number, yaw: number): void {
+    this.put('floatRack', x, z, yaw, { solid: 'low', far: 240 }, 1.6);
+    for (const [kind, lx, tint] of [['ring', 0.5, 0xffffff], ['bed', -0.5, SKY]] as const) { const [px, pz] = this.at(x, z, yaw, lx, 0.3); this.spots.craft.push({ kind, x: px, y: this.world.terrainAt(x, z), z: pz, yaw, tint, pitch: 0, reach: 1.1, hidden: true }); }
+  }
+
+  /** A boat, an air bed or a swim ring left on the sand, its bow along `yaw`. */
+  private craft(kind: CraftSpot['kind'], x: number, z: number, yaw: number, tint: number): void {
+    if (kind === 'canoe') this.put('canoeChocks', x, z, yaw - Math.PI / 2, { far: 90 }, 3);
+    else this.world.keepClear(x, z, kind === 'kayak' ? 2 : 1);
+    this.spots.craft.push({ kind, x, y: this.world.terrainAt(x, z) + 0.01, z, yaw, tint, pitch: this.lean(x, z, yaw, kind === 'canoe' ? 1.6 : kind === 'kayak' ? 1.2 : 0.8) });
+  }
 
   private shellTable(x: number, z: number, yaw: number): void {
     const y = this.level(x, z, 0.7);
@@ -249,9 +264,9 @@ export class Beaches {
     // kites fly from the open sand at the east end
     this.kiteRack(88, 203.4, -0.15);
     // the boats: a rack with paddles and vests, one kayak taken down to the water, the canoe on its anchor
-    this.boatRack(83.2, 215.4, -0.05, [CORAL, SUN]);
-    this.put('kayak', 79.4, 219.4, 1.45, { solid: 'low', tint: 0x2f8fa3, far: 260, pitch: 0 }, 2);
-    this.put('canoe', 88.6, 219.4, 1.2, { solid: 'low', tint: 0xb8452f, far: 320 }, 3);
+    this.boatRack(83.2, 226.6, -0.05, [CORAL, SUN]);
+    this.craft('kayak', 78.6, 231.6, 0.12, 0x2f8fa3);
+    this.craft('canoe', 88.8, 230.6, -0.2, 0xb8452f);
     // somewhere to build a castle, one that is finished, and crosses that mark where to dig
     this.castle(-31.5, 213.4);
     this.put('sandcastle', 26.2, 212.6, -0.2, { scale: 0.75, pitch: this.lean(26.2, 212.6, -0.2), far: 150 }, 1.2);
@@ -271,7 +286,7 @@ export class Beaches {
     this.put('towelBasket', 13.2, 205.2, 0, { solid: 'low', tint: SKY, far: 90 }, 0.6);
     // rings, air beds and masks are lent from the rack on the way from the changing huts to the water; one bed is out
     this.floatRack(-53.8, 200.4, 0.2);
-    this.put('airBed', -44.8, 210.2, 0.5, { pitch: this.lean(-44.8, 210.2, 0.5), tint: SUN, far: 130 }, 1);
+    this.craft('bed', -44.8, 210.2, 0.5, SUN);
     // the collector's table looks out to sea, and so does the easel beside it
     this.shellTable(-49.2, 212.4, Math.PI + 0.12);
     this.easel(-39.4, 212.6, Math.PI - 0.12);
@@ -345,8 +360,8 @@ export class Beaches {
     this.torch(-314, 234.4); this.torch(-320.5, 236.7);
     this.towels(-305.6, 243, -0.3, SUN);
     this.dig(-312.5, 236.2);
-    this.put('canoe', -337.6, 231.4, 2.2, { solid: 'low', tint: 0x2f8fa3, far: 320 }, 3);
-    this.put('kayak', -326.4, 240.4, 2.3, { solid: 'low', tint: SUN, far: 260 }, 2);
+    this.craft('canoe', -337.6, 231.4, 0.63, 0x2f8fa3);
+    this.craft('kayak', -326.4, 240.4, 0.73, SUN);
     // east of the pier
     this.pair(277.5, 292.5, 0.05, CORAL, true);
     this.blanket(284.6, 291.6, 0, SKY);
@@ -355,8 +370,8 @@ export class Beaches {
     this.castle(280.4, 299.6); this.sandKit(281.9, 298.6, 0.3);
     this.dig(287, 297.5); this.dig(228.5, 288.4);
     this.torch(273.4, 289.4); this.torch(281, 288.6);
-    this.put('canoe', 238, 292.4, 1.9, { solid: 'low', tint: 0x3f9a6b, far: 320 }, 3);
-    this.put('canoe', 266, 297.6, 1.3, { solid: 'low', tint: SUN, far: 320 }, 3);
+    this.craft('canoe', 238, 292.4, 0.33, 0x3f9a6b);
+    this.craft('canoe', 266, 297.6, -0.27, SUN);
   }
 
   // ------------------------------------------------------------------ the cove of the wreck: somebody lived here until the sail came

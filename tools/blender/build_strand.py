@@ -27,6 +27,9 @@ from strand_shells import build_shells  # noqa: E402
 build_shells(emit)
 from strand_gear import build_gear  # noqa: E402
 build_gear(emit)
+from shore_beach import canoe, kayak  # noqa: E402
+canoe(emit, loose=True)
+kayak(emit, loose=True)
 for name, tris in TOTAL.items():
     print(f'  {name}: {tris} tris')
 path = '/tmp/strand.glb' if ONLY else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'strand.glb')

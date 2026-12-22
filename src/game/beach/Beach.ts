@@ -5,6 +5,7 @@ import type { Strand } from '../../world/Strand';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from '../play/kit';
 import { Coolers, Radios, Showers } from './Comforts';
+import { Craft } from './Craft';
 import { Floats } from './Floats';
 import { Hats } from './Hat';
 import type { BeachToy, Near } from './kit';
@@ -26,6 +27,7 @@ export class Beach implements Toy {
   readonly kites: Kites;
   readonly hats: Hats;
   readonly shells: Shells;
+  readonly craft: Craft;
   private toys: BeachToy[];
   private clods: Clods;
 
@@ -36,10 +38,11 @@ export class Beach implements Toy {
     const digs = new Digs(ctx, spots.digs, this.clods);
     this.hats = new Hats(ctx, digs, this.clods);
     this.shells = new Shells(ctx, strand, spots.tables[0]);
+    this.craft = new Craft(ctx, spots.craft);
     this.toys = [
       new Trampoline(ctx, spots.trampolines), new Slacklines(ctx, spots.slacklines), new RingToss(ctx, spots.rings), new Tower(ctx, spots.tower), new Floats(ctx, spots.floats),
       new Castles(ctx, spots.castles, this.clods), digs, this.hats, this.kites, this.coolers, new Showers(ctx, spots.showers), new Radios(ctx, spots.radios),
-      new Parasols(ctx, spots.parasols), new Rests(spots.rests), this.shells,
+      new Parasols(ctx, spots.parasols), new Rests(spots.rests), this.shells, this.craft,
     ];
   }
 
