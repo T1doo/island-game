@@ -347,7 +347,7 @@ export class Game {
     this.interact.providers.push((pl) => this.north.offer(pl));
     const ladders = (pl: Player) => {
       const near = this.route.ladderNear(pl);
-      return near && { text: near.top ? '爬下梯子' : '爬梯子', act: () => this.route.grab(pl, near.ladder, near.top) };
+      return near && { text: near.top ? '爬下梯子' : '爬梯子', at: null, act: () => this.route.grab(pl, near.ladder, near.top) };
     };
     this.interact.providers.push(ladders);
     this.interact.deep.push(ladders);
@@ -362,7 +362,7 @@ export class Game {
     this.interact.deep.push(() => this.gear.chestOffer());
     this.interact.overlays.push((offer, hint) => this.gear.offers(offer, hint));
     this.interact.overlays.push((offer, hint) => {
-      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act); }
+      if (this.player.state === 'swim' && !this.player.towed) { const c = this.gear.chestOffer(); if (c) offer(c.text, c.act, c.at ?? undefined); }
       this.sea.offers(offer, hint, this.time);
     });
     this.sea.bag = this.interact.bag;
@@ -401,6 +401,8 @@ export class Game {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
       clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
     });
+    this.player.touch.level = (x, z) => Math.abs(this.world.groundAt(x, z, this.player.pos.y) - this.player.pos.y) < 0.35;
+    this.player.touch.feel = (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max));
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
@@ -497,7 +499,7 @@ export class Game {
       // everything that can be played with (see src/game/play)
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
-        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch) => { this.faceTo = yaw + Math.PI; this.facePitch = pitch ?? null; },
+        notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.renderer.domElement.height, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active,
       }, this.landmarks.spots, this.north, this.beaches.spots);
@@ -945,6 +947,7 @@ export class Game {
     // through the lens of a picture or a conversation the player is seen from outside, whichever view is chosen
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
     if (!seen && !this.parlour.busy) this.first.arms(dt);
+    this.sea.rides.hold();
     this.gear.follow(dt, this.time);
     this.play.update(dt, this.time, hands);
     const atPiano = this.play.piano.close;

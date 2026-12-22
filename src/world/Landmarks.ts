@@ -531,7 +531,8 @@ export class Landmarks {
       this.put('treeHouse', hx, hz, 0, { y, solid: 'mesh', far: 520 }, 7.5);
       this.put('treeDeck', lx, lz, 0, { y, solid: 'mesh', far: 520 }, 6);
       w.keepClear(hx, hz + 9, 5);                                             // a glade in front of the ladder
-      this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
+      const up = this.route.addLadder(V(hx, y, hz + 2.95), V(hx, T, hz + 2.42), V(hx, T + 0.05, hz + 1.7));
+      up.rungs = { first: 6.6 / 18.5, step: 6.6 / 18.5, last: 17 * 6.6 / 18.5, wide: 0.3, rail: 7 };      // (as in tools/blender/scenery_sights.py)
       // the rope walk between them
       const sag = 0.38;
       w.addDeck(hx + 2.4, hz, T, lx - 1.6, lz, T, 0.5, (t) => -sag * 4 * t * (1 - t));
