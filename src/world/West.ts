@@ -1,3 +1,4 @@
+import { MAZE_AT, MAZE_IN, MAZE_OUT, mazeEdge } from './Maze';
 import type { GameAssets } from '../core/Assets';
 import { BROOK, FALL, JETTY, LAKE_BENCHES, LAKE_CENTRE, LAKE_LEVEL, SLIDE, SLIDE_TOP, lakeEdge } from './Lake';
 
@@ -11,7 +12,7 @@ import { BROOK, FALL, JETTY, LAKE_BENCHES, LAKE_CENTRE, LAKE_LEVEL, SLIDE, SLIDE
 export interface Glade { x: number; z: number; r: number; /** flowering trees round the rim */ trees: string[]; /** flowers in the grass */ blooms: string[]; /** share of the open ground that is in flower */ bloom: number }
 
 /** The four big openings, then small ones beside the paths and a few to be found off them. */
-export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { ...LAKE_CENTRE, r: 25 }, BANYAN = { x: -284, z: 80, r: 22 }, MAZE = { x: -225, z: 89, r: 17 }, RANGE = { x: -210, z: -200, r: 30 };
+export const MEADOW = { x: -338, z: 34, r: 38 }, LAKE = { ...LAKE_CENTRE, r: 25 }, BANYAN = { x: -284, z: 80, r: 22 }, RANGE = { x: -210, z: -200, r: 30 };
 export const GLADES: Glade[] = [
   { ...MEADOW, trees: ['flameTree', 'goldTree', 'violetTree', 'pinkTree'], blooms: ['bloomLavender', 'bloomPoppy', 'bloomDaisy', 'bloomCosmos', 'bloomSun'], bloom: 0.8 },
   { ...LAKE, trees: ['pinkTree', 'plumeria', 'treeFern'], blooms: ['bloomDaisy', 'bloomCosmos'], bloom: 0.42 },
@@ -138,6 +139,11 @@ const lineDist = (pts: readonly (readonly number[])[], ix: number, iz: number) =
 /** Distance to the brook, and to the ground under the water slide. */
 const brookAt = lineDist(BROOK, 0, 1), slideAt = lineDist(SLIDE, 0, 2);
 const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Distance to the few steps from the path to the maze's way in, and from its way out back to the path. */
+const mazeWay = (() => {
+  const a = lineDist([[MAZE_IN.x, MAZE_IN.z], [-235, 104.4]], 0, 1), b = lineDist([[MAZE_OUT.x, MAZE_OUT.z], [-206.8, 91]], 0, 1);
+  return (x: number, z: number) => Math.min(a(x, z)[0], b(x, z)[0]);
+})();
 
 /**
  * The lake in the hollow: its bed, gentle banks on three sides, and on the west side the plateau drawn out to a cliff
@@ -191,7 +197,7 @@ export const WEST_BENCHES = [
   [-237, -146, 0.8], [-164, -161, -0.7], [-152, -13, -0.8], [-370, 96, 2.4], [-304, 152, 2.5], [-389, -10, 0.8],
 ] as const;
 /** Level ground under what stands in the forest: [x, z, radius, width of the slope round it (2.4)]. */
-const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
+const PADS: (readonly number[])[] = [[GIANT.x, GIANT.z, 10, 7], [MAZE_AT.x, MAZE_AT.z, 16.6, 4], ...[...WEST_BENCHES, ...LAKE_BENCHES].map(([x, z]) => [x, z, 1.7]), [-357, 22, 2.8], [-349, 52, 2.4], [-216, 62.5, 2.4], [-259, 13.5, 2.4]];
 
 /** Adds the paths to the island's own and levels the ground across them, so that they lie in the slope and not on it. */
 function shapePaths(assets: GameAssets): void {
@@ -244,6 +250,12 @@ function paintGround(assets: GameAssets): void {
       sp[o + 1] = Math.max(sp[o + 1], 215 * w); sp[o + 2] *= 1 - w;
       if (w > 0.4) continue;
     }
+    const q = mazeEdge(x, z);
+    if (q < 9) {            // the floor of the maze, and the few steps from the path to its way in and from its way out
+      const w = Math.max(1 - step(0.1, 0.9, q + (noise(x, z, 2.2, 31) - 0.5) * 0.8), 1 - step(0.8, 1.7, mazeWay(x, z) + (noise(x, z, 2, 33) - 0.5) * 0.7));
+      sp[o + 1] = Math.max(sp[o + 1], (205 + 30 * noise(x, z, 3, 35)) * w); sp[o + 2] *= 1 - w; sp[o] *= 1 - w;
+      if (w > 0.3) { aux[o + 2] *= 1 - 0.6 * k; continue; }
+    }
     if (k <= 0) continue;
     let shade = 0.55 + 0.35 * noise(x, z, 34, 1);
     for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 12 && Math.abs(z - g.z) < g.r + 12) shade = Math.min(shade, Math.max(0.02, (gladeEdge(g, x, z) + 1) / 9));
@@ -260,7 +272,8 @@ function replant(assets: GameAssets): void {
   const flat = (x: number, z: number) => 1 / Math.hypot(1, (at(x + 1.6, z) - at(x - 1.6, z)) / (2 * cell), (at(x, z + 1.6) - at(x, z - 1.6)) / (2 * cell));
   const off = pathField(meta.paths), rnd = mulberry(1729);
   const edge = (x: number, z: number) => { let e = 99; for (const g of GLADES) if (Math.abs(x - g.x) < g.r + 14 && Math.abs(z - g.z) < g.r + 14) e = Math.min(e, gladeEdge(g, x, z)); return e; };
-  const inMaze = (x: number, z: number) => Math.hypot(x - MAZE.x, z - MAZE.z) < MAZE.r + 2;
+  /** In the maze, or with a stem so near that the plant would lean over its walls. */
+  const inMaze = (x: number, z: number, gap: number) => mazeEdge(x, z) < 0.7 + gap || mazeWay(x, z) < 1.6 + gap * 0.7;
   /** Under the giant banyan: nothing with a trunk reaches into its crown, nothing but low ferns stands by its roots. */
   const giant = (x: number, z: number, gap: number) => Math.hypot(x - GIANT.x, z - GIANT.z) < (gap > 1.2 ? 13.5 + gap : 9);
   /** In the lake or the brook, or (for what has a trunk) in the way of the water slide. */
@@ -285,7 +298,7 @@ function replant(assets: GameAssets): void {
     const list: number[] = lists[type] = [], start = info.offset / 4, room = ROOM[type], space = SPACE[type];
     for (let k = 0; k < info.count; k++) {
       const x = assets.veg[start + k * 4], z = assets.veg[start + k * 4 + 1], q = region(x, z);
-      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0)) continue;
+      if (wet(x, z, space ?? 0) || giant(x, z, space ?? 0) || inMaze(x, z, (space ?? 0) * 0.8)) continue;
       if (q > 0 && room) {
         if (off(x, z) < room[0] || edge(x, z) < room[1] || byArch(x, z)) continue;
         const dice = hash(x, z, 5);
@@ -293,7 +306,7 @@ function replant(assets: GameAssets): void {
         if (type === 'treeA' || type === 'treeB') { if (dice < q * (0.3 + 0.55 * noise(x, z, 46, 2))) continue; }
         else if (type === 'treeC') { if (dice < q * 0.22) continue; }
         else if (type === 'banana' || type === 'bush') { if (dice < q * 0.3) continue; }
-        if (inMaze(x, z) && space && type !== 'treeC') continue;
+        
       }
       list.push(x, z, assets.veg[start + k * 4 + 2], assets.veg[start + k * 4 + 3]);
       if (space && x < -100 && x > -440) claim(x, z, space * 0.62);
@@ -302,7 +315,7 @@ function replant(assets: GameAssets): void {
   const plant = (type: string, x: number, z: number, scale: number) => (lists[type] ??= []).push(x, z, rnd() * Math.PI * 2, scale);
   const HALF: Record<string, number> = { flameTree: 3.1, goldTree: 2.6, violetTree: 2.9, pinkTree: 2.5, plumeria: 1.6, treeFern: 1.5, treeFernB: 1.3, traveller: 1.6, bambooA: 1.3, bambooB: 1.0, heliconia: 0.7, bougain: 1.1 };
   const grow = (type: string, x: number, z: number, lo: number, hi: number, path: number, gap = HALF[type]) => {
-    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
+    if (region(x, z) < 0.35 || off(x, z) < path || byArch(x, z) || flat(x, z) < 0.8 || at(x, z) < 1.5 || wet(x, z, gap) || giant(x, z, gap) || inMaze(x, z, gap) || taken(x, z, gap) || (type.startsWith('bamboo') && slideAt(x, z)[0] < 4.8)) return false;
     plant(type === 'treeFern' && rnd() < 0.35 ? 'treeFernB' : type, x, z, lo + rnd() * (hi - lo));
     claim(x, z, gap);
     return true;
@@ -320,7 +333,7 @@ function replant(assets: GameAssets): void {
   // ---- groves deeper in, thickest in the middle
   for (const [gx, gz, r, type] of GROVES) for (let k = 0; k < r * 1.5; k++) {
     const a = rnd() * Math.PI * 2, d = r * Math.sqrt(rnd()) * (0.5 + 0.5 * rnd()), x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
-    if (edge(x, z) > 2 && !inMaze(x, z)) grow(type, x, z, 0.85, 1.25, 3.2);
+    if (edge(x, z) > 2) grow(type, x, z, 0.85, 1.25, 3.2);
   }
   // ---- bamboo
   for (const [gx, gz, r] of BAMBOO) for (let k = 0; k < r * r * 0.42; k++) {
@@ -330,7 +343,7 @@ function replant(assets: GameAssets): void {
   // ---- the undergrowth: tree ferns in the damp hollows, travellers' palms, heliconias and climbers along the paths
   for (let k = 0; k < 2600; k++) {
     const x = -428 + rnd() * 310, z = -226 + rnd() * 398, e = edge(x, z), p = off(x, z), damp = noise(x, z, 40, 7), roll = rnd();
-    if (e < 1 || inMaze(x, z)) continue;
+    if (e < 1) continue;
     if (p < 9) { if (roll < 0.5) grow('heliconia', x, z, 0.75, 1.2, 1.9); else if (roll < 0.62) grow('bougain', x, z, 0.7, 1.05, 2.4); else if (roll < 0.86) grow('treeFern', x, z, 0.8, 1.15, 2.4); else if (roll < 0.92) grow('traveller', x, z, 0.85, 1.1, 2.8); }
     else if (damp > 0.55 && roll < 0.3) grow('treeFern', x, z, 0.8, 1.25, 2.4);
     else if (roll < 0.05) grow('traveller', x, z, 0.85, 1.15, 2.8);

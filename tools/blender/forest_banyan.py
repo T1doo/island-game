@@ -224,8 +224,8 @@ def swing_seat(emit):
     for sx in (-1, 1):
         box(p, v3(sx * 0.27, -DROP - 0.034, 0), (0.028, 0.014, 0.17), DARK)
         for i in range(2):
-            pts = [v3(sx * 0.32 + 0.009 * math.cos(t * 100 + i * math.pi), -0.28 - (DROP - 0.28) * t, 0.009 * math.sin(t * 100 + i * math.pi)) for t in np.linspace(0, 1, 104)]
-            tube(s, pts, [0.0115] * 104, 4, [shade(ROPE, 0.86 + 0.15 * i)] * 104, [(0, 0)] * 104, cap=False)
+            pts = [v3(sx * 0.32 + 0.009 * math.cos(t * 62 + i * math.pi), -0.28 - (DROP - 0.28) * t, 0.009 * math.sin(t * 62 + i * math.pi)) for t in np.linspace(0, 1, 66)]
+            tube(s, pts, [0.0115] * 66, 4, [shade(ROPE, 0.86 + 0.15 * i)] * 66, [(0, 0)] * 66, cap=False)
         for k in range(4):
             torus(s, (sx * 0.32 + 0.027 * (k - 1.5), 0, 0), 0.29, 0.0135, shade(ROPE, 0.88 + 0.05 * k), 16, 5, M=rot_z(math.pi / 2))
         sphere(s, v3(sx * 0.32, -DROP - 0.065, 0), 0.034, shade(ROPE, 0.85), 8)
