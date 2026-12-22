@@ -229,12 +229,17 @@ export class Villa {
     return m;
   }
 
+  /** For a picture on one of its walls that is drawn in the game, lit like the others. */
+  picture(map: THREE.Texture): THREE.Material { const m = this.lib.make('art7', 'probe', this.light) as THREE.MeshStandardMaterial; m.map = map; return m; }
+
   /** The real building. Called once the player comes near. */
   loadFull(): Promise<void> {
     this.fullJob ??= (this.baseJob ?? Promise.resolve()).then(() => this.buildFull());
     return this.fullJob;
   }
   private fullJob: Promise<void> | null = null;
+  /** No loading on approach for now: the game is still being got ready. */
+  hold = false;
   /** Prepares a freshly built model for drawing without a stall (Game.warm); set by the manager. */
   warmer: ((obj: THREE.Object3D) => Promise<void>) | null = null;
   /** Lets the game add its own moving parts (see `add`) before the building is prepared for drawing. */
@@ -557,7 +562,7 @@ export class Villa {
   update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true): void {
     this.time = time;
     const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z);
-    if (!this.ready && dist < 420) void this.loadFull();
+    if (!this.ready && dist < 420 && !this.hold) void this.loadFull();
     const near = this.ready && dist < 300;
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
