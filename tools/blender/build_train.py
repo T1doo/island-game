@@ -26,7 +26,7 @@ objs.append(build_far('train_obs_far', [('train_obs', HERE), ('train_axle', at(r
 if '--fast' not in sys.argv:
     bodies = {'loco': ('train_loco', 'train_door', 'train_regulator', 'train_reverser', 'train_brake', 'train_fire'), 'tender': ('train_tender', 'train_coal'), 'coach': ('train_coach',), 'obs': ('train_obs',)}
     for names in list(bodies.values()) + [(o.name,) for o, _ in objs if not any(o.name in b for b in bodies.values())]:
-        bake_shade([(o, t) for o, t in objs if o.name in names])       # every vehicle by itself: they all stand in the origin
+        bake_shade([(o, t) for o, t in objs if o.name in names], panels=True)       # every vehicle by itself: they all stand in the origin
 for ob, tris in objs:
     print(f'  {ob.name}: {tris} tris, {len(ob.data.materials)} materials')
 path = os.path.join(ROOT, 'public', 'models', 'train.glb')

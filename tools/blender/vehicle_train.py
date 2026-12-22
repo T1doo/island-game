@@ -275,6 +275,7 @@ def cab(N):
         emit(N, 'train_cream', loft(rows, False, False), center=(cx, cy, 9))
         emit(N, 'train_cream', box_between((min(s * 0.373, s * (W - 0.024)), F, zi - 0.002), (max(s * 0.373, s * (W - 0.024)), 1.973, zi + 0.004), 0.001))
     emit(N, 'train_cream', box_between((-W + 0.024, 2.547, zi - 0.002), (W - 0.024, top + 0.02, zi + 0.004), 0.001)); emit(N, 'train_cream', box_between((-0.373, 1.7, zi - 0.002), (0.373, 2.545, zi + 0.004), 0.001))
+    emit(N, 'train_cream', plate([(x, y - 0.012) for x, y in arch(W, 0.26, top, 28)[1:-1] if y - 0.012 > top + 0.024], zi - 0.002, zi + 0.004, plane='xy'))
     for s in (-1, 1):
         X = s * W
         lo, hi = min(X, X - s * 0.022), max(X, X - s * 0.022)
@@ -415,6 +416,7 @@ def tender():
     out = [(-W, 0.8), (-W, 1.34), (-W - 0.05, 1.42), (-W - 0.05, 1.45), (-W + 0.025, 1.45), (-W + 0.025, 1.12), (W - 0.025, 1.12), (W - 0.025, 1.45), (W + 0.05, 1.45), (W + 0.05, 1.42), (W, 1.34), (W, 0.8)]
     emit(N, 'train_paint', plate(out, -L + 0.06, L - 0.04, 0.004, plane='xy'))
     emit(N, 'train_paint', box_between((-W, 0.8, -L + 0.04), (W, 1.44, -L + 0.07), 0.004)); emit(N, 'train_paint', box_between((-W + 0.02, 1.12, -0.62), (W - 0.02, 1.52, -0.6), 0.004))
+    emit(N, 'train_black', box_between((-W + 0.03, 1.118, -0.598), (W - 0.03, 1.126, L - 0.045), 0.0))       # (sooty where the coal lies)
     # the front: coal doors
     emit(N, 'train_paint', box_between((-W + 0.02, 0.8, L - 0.07), (W - 0.02, 1.13, L - 0.045), 0.004))
     for s in (-1, 1):

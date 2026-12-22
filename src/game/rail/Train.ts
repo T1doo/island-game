@@ -607,7 +607,7 @@ export class Train {
         const work = clamp(this.reg * 0.9 + 0.12, 0, 1), sharp = clamp(v / 7, 0, 1);
         w.out(0, 2.75, 1.64, V); this.sound.chuff(V.x, V.y, V.z, work * (1 - 0.35 * sharp), sharp);
       }
-      this.drops.smoke += this.reg > 0.05 ? 3.4 : 0.6;
+      this.drops.smoke += this.reg > 0.05 ? 4.5 : 0.6;
     }
     if (near < 60) for (const q of this.wagons) {      // rails are 6 m long: each bogie knocks over the joint
       const j = Math.floor((this.nose - BEHIND[q.i]) / 6);
@@ -627,7 +627,9 @@ export class Train {
       if (r() > thin) continue;
       w.out((r() - 0.5) * 0.1, 2.74, 1.64 + (r() - 0.5) * 0.1, V);
       const dark = clamp(0.62 - this.flare * 0.32 - (this.feeding >= 0 ? 0.15 : 0) + r() * 0.12, 0.2, 0.8), hard = 0.6 + this.reg;
-      this.puffs.emit(V.x, V.y, V.z, fx * 0.35 + (r() - 0.5) * 0.3, 1.4 + hard * 1.5, fz * 0.35 + (r() - 0.5) * 0.3, 0.42 + 0.16 * hard, 0.95, 2.8 + r() * 1.9, dark * 1.12, dark, dark * 0.8, 0.36 + 0.16 * hard, 1.1, -0.35);
+      // one beat's puffs leave one after the other and at different speeds, so they join up into a plume and are no string of balls
+      const late = r() * 0.2, up = (1.4 + hard * 1.5) * (0.55 + r() * 0.75), big = 0.75 + r() * 0.7;
+      this.puffs.emit(V.x - fx * late * 0.65, V.y + up * late * 0.9, V.z - fz * late * 0.65, fx * 0.35 + (r() - 0.5) * 0.7, up, fz * 0.35 + (r() - 0.5) * 0.7, (0.4 + 0.16 * hard) * big, 0.8 + r() * 0.5, 2.6 + r() * 2.3, dark * 1.12, dark, dark * 0.8, 0.3 + 0.15 * hard, 1.1, -0.35);
     }
     const jet = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, alpha: number) => {
       w.out(x, y, z, V); D.set(vx, vy, vz).transformDirection(w.matrix); const s = Math.hypot(vx, vy, vz);
