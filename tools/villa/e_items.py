@@ -2,7 +2,7 @@
 import math
 import random
 
-from kit import item, variant
+from kit import HANGING, item, variant
 
 
 @item('stilt', h=4.2)
@@ -360,3 +360,47 @@ def paddle_board(k):
     for y in (0.9, 1.7):
         k.box(-0.85, y, 0.0, 0.9, y + 0.06, 0.05, 'teak', r=0.008)
     k.col(-0.75, 0, 0, 0.85, 2.4, 0.3)
+
+
+# ---------------------------------------------------------------- the water slide
+# lowest line of the half pipe in villa space, top to bottom; src/villa/lagoon.ts rides down the same points
+SLIDE = [(-8.0, 7.42, 3.4), (-9.6, 7.2, 3.4), (-13.0, 6.1, 3.2), (-16.6, 4.7, 5.2), (-18.4, 3.4, 9.4), (-17.0, 2.1, 13.4), (-14.6, 0.7, 16.2), (-14.0, -0.7, 19.6), (-14.4, -1.25, 22.4), (-14.6, -1.36, 24.0)]
+BORE = 0.52
+
+
+def slide_ring(f, n=14, r=BORE):
+    """Cross-section of the slide at the fraction f of its length: n + 1 points from rim to rim, centre, up, left."""
+    def cr(s):
+        i = max(0, min(len(SLIDE) - 2, int(s)))
+        t = s - i
+        p = [SLIDE[max(0, i - 1)], SLIDE[i], SLIDE[i + 1], SLIDE[min(len(SLIDE) - 1, i + 2)]]
+        return [0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t ** 3) for k in range(3)]
+    s = (len(SLIDE) - 1) * f
+    p, a, b = cr(s), cr(max(0, s - 0.05)), cr(min(len(SLIDE) - 1, s + 0.05))
+    d = [b[i] - a[i] for i in range(3)]
+    m = math.sqrt(sum(q * q for q in d))
+    d = [q / m for q in d]
+    ln = math.hypot(d[0], d[2])
+    lf = (d[2] / ln, 0.0, -d[0] / ln)
+    up = (d[1] * lf[2] - d[2] * lf[1], d[2] * lf[0] - d[0] * lf[2], d[0] * lf[1] - d[1] * lf[0])
+    c = [p[i] + up[i] * BORE for i in range(3)]
+    ring = [tuple(c[i] + lf[i] * math.sin(t) * r - up[i] * math.cos(t) * r for i in range(3)) for t in (-1.75 + 3.5 * j / n for j in range(n + 1))]
+    return ring, c, up, lf
+
+
+@item('slide_pipe')
+def slide_pipe(k):
+    """White half pipe with a teal back and rolled rims, flanged where its lengths are bolted together. Stands at the origin of the house."""
+    n = 96
+    inner = [slide_ring(i / n)[0] for i in range(n + 1)]
+    outer = [slide_ring(i / n, r=BORE + 0.045)[0] for i in range(n + 1)]
+    k.strip([row[::-1] for row in inner], 'white')
+    k.strip(outer, 'paint_teal')
+    for j in (0, -1):
+        k.tube([tuple((a[q] + b[q]) / 2 for q in range(3)) for a, b in zip((r[j] for r in inner), (r[j] for r in outer))], 0.048, 'paint_teal', seg=8)
+    for i in range(6, n, 12):                                # flanges
+        rows = [slide_ring((i + e) / n, r=BORE + h)[0] for e, h in ((-0.12, 0.04), (-0.12, 0.085), (0.12, 0.085), (0.12, 0.04))]
+        k.strip(rows, 'paint_teal')
+
+
+HANGING.add('slide_pipe')

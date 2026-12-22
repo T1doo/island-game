@@ -386,6 +386,7 @@ node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
+VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud&freeze&pos=-404,190"   # 哪些座位、开关、门口走不到（需要 npm run dev）
 ```
 
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：

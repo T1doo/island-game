@@ -11,6 +11,7 @@ import math
 import random
 
 from arch import Villa
+from e_items import BORE, slide_ring
 
 B2, B1, F0, F1, F2 = -7.2, -3.6, 0.0, 3.6, 7.2
 SEA = -1.9
@@ -27,8 +28,6 @@ PROBE_BOUNDS = (-12.5, -7.6, -13.0, 19.5, 15.0, 21.0)
 D, L, K, P, S, T = 'drift_board', 'larch', 'larch_board', 'plaster', 'fieldstone', 'travertine'
 
 # The water slide: the lowest line of its half pipe, from the sky deck into the lagoon. Repeated in src/villa/lagoon.ts.
-SLIDE = [(-8.0, 7.42, 3.4), (-9.6, 7.2, 3.4), (-13.0, 6.1, 3.2), (-16.6, 4.7, 5.2), (-18.4, 3.4, 9.4), (-17.0, 2.1, 13.4), (-14.6, 0.7, 16.2), (-14.0, -0.7, 19.6), (-14.4, -1.25, 22.4), (-14.6, -1.36, 24.0)]
-BORE = 0.52
 
 
 def build():
@@ -623,45 +622,15 @@ def roofs(v):
 
 
 def flume(v):
-    """The water slide: a white half pipe with a teal back, on timber trestles."""
-    def cr(s):
-        i = max(0, min(len(SLIDE) - 2, int(s)))
-        t = s - i
-        p = [SLIDE[max(0, i - 1)], SLIDE[i], SLIDE[i + 1], SLIDE[min(len(SLIDE) - 1, i + 2)]]
-        return [0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t ** 3) for k in range(3)]
-    n = 60
-    N = 10
-    rings = []
-    for k in range(n + 1):
-        s = (len(SLIDE) - 1) * k / n
-        p, a, b = cr(s), cr(max(0, s - 0.05)), cr(min(len(SLIDE) - 1, s + 0.05))
-        d = [b[i] - a[i] for i in range(3)]
-        m = math.sqrt(sum(q * q for q in d))
-        d = [q / m for q in d]
-        ln = math.hypot(d[0], d[2])
-        lf = (d[2] / ln, 0.0, -d[0] / ln)                    # to the left
-        up = (d[1] * lf[2] - d[2] * lf[1], d[2] * lf[0] - d[0] * lf[2], d[0] * lf[1] - d[1] * lf[0])
-        c = [p[i] + up[i] * BORE for i in range(3)]
-
-        def ring(r, extra=0.0):
-            out = []
-            for j in range(N + 1):
-                t = -1.75 + 3.5 * j / N
-                out.append(tuple(c[i] + lf[i] * math.sin(t) * r - up[i] * math.cos(t) * r for i in range(3)))
-            return out
-        rings.append((ring(BORE), ring(BORE + 0.045), c, up, lf))
-    for (i0, o0, c0, _, _), (i1, o1, c1, _, _) in zip(rings, rings[1:]):
-        for j in range(N):
-            m = [(i0[j][q] + i1[j + 1][q]) / 2 for q in range(3)]
-            nrm = tuple((c0[q] + c1[q]) / 2 - m[q] for q in range(3))
-            v.trim.poly([i0[j], i0[j + 1], i1[j + 1], i1[j]], 'white', normal=nrm)
-            v.trim.poly([o0[j], o0[j + 1], o1[j + 1], o1[j]], 'paint_teal', normal=tuple(-q for q in nrm))
-            if j in (0, 5):
-                v.lod.poly([o0[j], o0[j + 5], o1[j + 5], o1[j]], 'white', normal=tuple(-q for q in nrm))
-        for j in (0, N):                                     # rolled rims
-            v.beam(i0[j], i1[j], 0.09, 0.07, 'paint_teal', caps=False)
-    for k, bottom in ((9, 0.0), (20, None), (31, None), (42, None), (52, None)):     # trestles
-        _, o, c, up, lf = rings[k]
+    """The water slide on timber trestles. The pipe itself is a kit item (`slide_pipe` in e_items.py), so that it is smooth."""
+    v.put('slide_pipe', 0, 0, 0, o=1)
+    for k in range(0, 60, 3):                                # from far away: a plain gutter
+        (a0, _, _, _), (a1, _, _, _) = slide_ring(k / 60, 2), slide_ring((k + 3) / 60, 2)
+        for j in (0, 1):
+            m = [(a0[j][q] + a1[j + 1][q]) / 2 for q in range(3)]
+            v.lod.poly([a0[j], a0[j + 1], a1[j + 1], a1[j]], 'white', normal=(m[0] - (a0[0][0] + a0[2][0]) / 2, -1.0, m[2] - (a0[0][2] + a0[2][2]) / 2))
+    for k in (9, 20, 31, 42, 52):                            # trestles
+        _, c, up, lf = slide_ring(k / 60)
         low = [c[i] - up[i] * (BORE + 0.09) for i in range(3)]
         y = -8.4
         feet = [(low[0] + lf[0] * s * (0.62 + 0.04 * (low[1] - y)), y, low[2] + lf[2] * s * (0.62 + 0.04 * (low[1] - y))) for s in (-1, 1)]
