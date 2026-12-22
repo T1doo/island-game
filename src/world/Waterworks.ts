@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
 import { WET_GLSL } from '../render/wet';
-import { BROOK, BROOK_SPRING, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
+import { BROOK, BROOK_SPRING, FALL, LAKE_CENTRE, LAKE_LEVEL, lakeEdge } from './Lake';
+import { LAGOON_SLIDE } from '../villa/lagoon';
+import { LAKE_SLIDE } from './slides';
 import { SPRING, resample, soften } from './Streams';
 import type { World } from './World';
 import type { CaveField } from '../cave/field';
@@ -242,12 +244,12 @@ export class Waterworks {
     this.strands(FALL, small.rows, [[-0.45, 0.55, 0.22, 0], [0.5, 0.5, 0.26, 0.04], [0.98, 0.3, 0.05, 0.1]]);
     this.seep(SPRING, SPRING.basin.level + 0.06, 1);
     this.seep(BROOK_SPRING, brook[0][1], BROOK_SPRING.scale);
-    // a skin of it running down the bamboo slide
-    {
+    // a skin of it running down the water slides
+    for (const line of [LAKE_SLIDE, LAGOON_SLIDE]) {
       const rows: Row[] = [], q = { x: 0, y: 0, z: 0 }, e = { x: 0, y: 0, z: 0 };
       let time = 0;
-      for (let s = 0; s <= SLIDE.length - 1.02; s += 0.125) {
-        slidePoint(s, q); slidePoint(Math.min(SLIDE.length - 1.001, s + 0.05), e);
+      for (let s = 0; s <= line.points.length - 1.02; s += 0.125) {
+        line.at(s, q); line.at(Math.min(line.points.length - 1.001, s + 0.05), e);
         const l = Math.hypot(e.x - q.x, e.y - q.y, e.z - q.z) || 1, last = rows[rows.length - 1];
         if (last) time += Math.hypot(q.x - last.x, q.y + 0.055 - last.y, q.z - last.z) / 3.2;
         rows.push({ x: q.x, y: q.y + 0.055, z: q.z, half: 0.3, dx: (e.x - q.x) / l, dy: (e.y - q.y) / l, dz: (e.z - q.z) / l, time, foam: 0.62, air: 0, fade: 1 });

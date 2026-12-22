@@ -156,7 +156,7 @@ export class Ground {
       return out;
     }
     // ---- wading
-    const water = w.aboard(x, feetY, z) ? -Infinity : this.waterAt(x, z, time);
+    const water = w.aboard(x, feetY, z) || w.dryRoom(x, feetY + 0.1, z) ? -Infinity : this.waterAt(x, z, time);
     out.depth = Math.max(0, water - feetY);
     const stream = out.depth > 0 && water > this.world.waterAt(x, z, time);
     // ankle-deep in the stream the stones of its bed are still what is heard
