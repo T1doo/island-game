@@ -92,7 +92,10 @@ function inBuilding(id: string, lx: number, lz: number, up: number, yaw: number)
   return { x, z, y: floorY(site) + up, yaw: yaw + site.rot * Math.PI / 2 };
 }
 /** A chest on the floor of the cave under (x, y, z). */
-const inCave = (cave: CaveGround | null, x: number, y: number, z: number, yaw: number): Spot => ({ x, z, y: cave ? cave.floorBelow(x, y + 1.2, z, 6) : y, yaw });
+function inCave(cave: CaveGround | null, x: number, y: number, z: number, yaw: number): Spot {
+  const f = cave ? cave.floorBelow(x, y + 1.2, z, 6) : y;
+  return { x, z, y: Number.isFinite(f) ? f : y, yaw };   // no floor found: stand where the map said
+}
 
 /** Yaw that turns the front of a chest (+Z) towards a point. */
 const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
@@ -166,13 +169,13 @@ const CHESTS: ChestDef[] = [
     at: (w) => onFloor(w, -21.4, 260.6, 1, 0.6) },
   { id: 'northLedge', place: '北崖营地上方的岩台', loot: [['coin', 30]],
     at: (w) => onFloor(w, -34.6, -358.0, 40.2, Math.PI) },
-  { id: 'northRoute', place: '北崖攀岩路线的终点平台', loot: [['coin', 40]],
+  { id: 'northRoute', place: '北崖攀岩路线的终点平台', loot: [['piton', 8], ['coin', 40]],
     at: (w) => onFloor(w, 38.9, -357.7, 34, Math.PI) },
   { id: 'caveLake', place: '回声洞深处的镜湖边', loot: [['coin', 30]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, -22.5, 39.6, -194.3, Math.PI) },
   { id: 'caveCrystal', place: '回声洞的晶洞最深处', loot: [['coin', 30]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, 111.6, 75, -296.2, 0.64) },
-  { id: 'caveBridge', place: '回声洞一线天的飞石桥上', loot: [['coin', 40]], deep: true,
+  { id: 'caveBridge', place: '回声洞一线天的飞石桥上', loot: [['piton', 6], ['coin', 40]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, 29.6, 98, -249.3, 0) },
   { id: 'caveWell', place: '回声洞的深井井底', loot: [['coin', 40]], deep: true,
     at: (_w, _lm, cave) => inCave(cave, -16.4, 40.4, -256.2, Math.PI / 2) },
@@ -186,9 +189,9 @@ const CHESTS: ChestDef[] = [
     at: () => inBuilding('b', -7.4, -4.6, 7.2, Math.PI / 2) },
   { id: 'villaCabin', place: '悬崖小屋的最下面一层', loot: [['coin', 40]],
     at: () => inBuilding('c', -3.5, 18.5, -3.3, Math.PI) },
-  { id: 'arch', place: '风之崖石拱门的顶上', loot: [['coin', 40]],
+  { id: 'arch', place: '风之崖石拱门旁的巨石顶上', loot: [['piton', 6], ['coin', 40]],
     at: (w) => onFloor(w, -397.5, -222, 56, 0.5) },
-  { id: 'caveEast', place: '东坡洞口外的山肩上', loot: [['coin', 25]],
+  { id: 'caveEast', place: '东坡洞口外的山肩上', loot: [['piton', 6], ['coin', 25]],
     at: (w) => { const [x, z] = settle(w, 219, -238, 2); return { x, z, yaw: facing(x, z, 220.5, -244) + Math.PI }; } },
   { id: 'palms', place: '岛东南角的椰林沙滩', loot: [['coin', 20]],
     at: (w) => { const [x, z] = settle(w, 432, 238, 5); return { x, z, yaw: downhill(w, x, z) }; } },
