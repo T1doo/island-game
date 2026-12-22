@@ -60,11 +60,13 @@ export class CameraRig {
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const dx = Math.sin(this.yaw) * cp, dy = sp, dz = Math.cos(this.yaw) * cp;
     let allowed = hit >= 0 ? Math.max(0.3, hit - this.dist / STEPS) : this.dist;
+    let walled = false;
     if (this.clip) {      // indoors: stop a little short of whatever the boom would pass through
       const free = this.clip(this.target, this.dir.set(dx, dy, dz), allowed + 0.35);
-      if (free < allowed + 0.35) allowed = Math.max(0.25, free - 0.35);
+      if (free < allowed + 0.35) { allowed = Math.max(0.25, free - 0.35); walled = true; }
     }
-    this.curDist += (allowed - this.curDist) * (1 - Math.exp(-dt * (allowed < this.curDist ? 18 : 3.5)));
+    // a wall between the lens and the player: in at once, or the picture passes through it on the way
+    this.curDist += (allowed - this.curDist) * (allowed < this.curDist ? (walled ? 1 : 1 - Math.exp(-dt * 18)) : 1 - Math.exp(-dt * 3.5));
     const c = this.camera.position;
     c.set(this.target.x + dx * this.curDist, this.target.y + dy * this.curDist, this.target.z + dz * this.curDist);
     const g = this.world.surfaceAt(c.x, c.z) + 0.3;
