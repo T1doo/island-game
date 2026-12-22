@@ -1,8 +1,9 @@
 """Pack the pictures of shoot.mjs into the stamp sheets of the travel journal: python3 tools/journal/pack.py
 
 Writes public/journal/<sheet>.webp and src/ui/journal/art.gen.ts. Cut-outs are trimmed and set in the middle of a square cell
-(people stand on its lower edge); views fill a 4:3 cell."""
-import glob, os
+(people stand on its lower edge); views fill a 4:3 cell. A picture that is not in raw is taken over from the sheet as it is,
+so one retaken place needs only its own picture."""
+import glob, os, re
 from PIL import Image, ImageEnhance, ImageStat
 
 RAW, OUT = 'tools/journal/raw', 'public/journal'
@@ -13,6 +14,7 @@ SHEETS = {                     # name: (prefix of the ids, cell, columns, room l
 }
 os.makedirs(OUT, exist_ok=True)
 sheets, art = [], []
+OLD = {m[1]: (m[2], int(m[3])) for m in re.finditer(r"'([\w-]+)': \['(\w+)', (\d+)\]", open('src/ui/journal/art.gen.ts').read())}
 
 
 def view(path, cell):
@@ -49,19 +51,26 @@ def thing(im, cell, rim):
 
 
 for name, (prefix, cell, cols, rim) in SHEETS.items():
-    files = sorted(glob.glob(f'{RAW}/*.jpg' if prefix is None else f'{RAW}/*.png'))
-    files = [f for f in files if prefix is None or os.path.basename(f).startswith(prefix)]
-    if not files:
-        raise SystemExit(f'nothing for "{name}" in {RAW}: run tools/journal/shoot.mjs first')
-    rows = -(-len(files) // cols)
+    files = {os.path.basename(f)[:-4]: f for f in glob.glob(f'{RAW}/*.jpg' if prefix is None else f'{RAW}/*.png')}
+    files = {k: f for k, f in files.items() if prefix is None or k.startswith(prefix)}
+    was = Image.open(f'{OUT}/{name}.webp').copy() if os.path.exists(f'{OUT}/{name}.webp') else None
+    ids = sorted({*files, *(k for k, v in OLD.items() if v[0] == name)})
+    if not files:                  # nothing new here
+        art += [f"  '{k}': ['{name}', {OLD[k][1]}]," for k in ids]
+        sheets.append(f"  {name}: {{ cols: {cols}, rows: {was.height // cell[1]}, view: {'true' if prefix is None else 'false'} }},")
+        continue
+    rows = -(-len(ids) // cols)
     sheet = Image.new('RGB' if prefix is None else 'RGBA', (cols * cell[0], rows * cell[1]))
-    for i, f in enumerate(files):
-        im = Image.open(f)
-        tile = view(f, cell) if prefix is None else (person if name == 'people' else thing)(im.convert('RGBA'), cell, rim)
+    for i, k in enumerate(ids):
+        if k in files:
+            tile = view(files[k], cell) if prefix is None else (person if name == 'people' else thing)(Image.open(files[k]).convert('RGBA'), cell, rim)
+        else:
+            n = OLD[k][1]
+            tile = was.crop((n % cols * cell[0], n // cols * cell[1], (n % cols + 1) * cell[0], (n // cols + 1) * cell[1]))
         sheet.paste(tile, (i % cols * cell[0], i // cols * cell[1]))
-        art.append(f"  '{os.path.splitext(os.path.basename(f))[0]}': ['{name}', {i}],")
+        art.append(f"  '{k}': ['{name}', {i}],")
     sheet.save(f'{OUT}/{name}.webp', quality=80 if prefix is None else 86, method=6)
-    print(name, len(files), sheet.size, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
+    print(name, len(ids), sheet.size, os.path.getsize(f'{OUT}/{name}.webp') // 1024, 'KB')
     sheets.append(f"  {name}: {{ cols: {cols}, rows: {rows}, view: {'true' if prefix is None else 'false'} }},")
 
 with open('src/ui/journal/art.gen.ts', 'w') as f:
