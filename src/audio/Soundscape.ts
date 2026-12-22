@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
+import { BROOK, FALL, LAKE_LEVEL, lakeEdge } from '../world/Lake';
 import { AudioEngine, LoopVoice } from './AudioEngine';
 import { Ground, P_BUSH, P_FERN, P_GRASS, P_TWIG, type GroundProbe, type Surface } from './Ground';
 import { SHOTS, type LoopName, type ShotName } from './sounds.gen';
@@ -127,7 +128,8 @@ export class Soundscape {
     const lm = world.meta.landmarks;
     this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
     this.caveMouth = this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
-    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? [])];
+    this.addEmitter('waterfall', FALL.x + 1, LAKE_LEVEL + 3, FALL.z + 0.4, { ref: 5, max: 95, volume: 0.62, rolloff: 0.8, muffle: true });
+    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? []), ...BROOK.map(([x, z]) => [x, world.terrainAt(x, z) + 0.3, z])];
     this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
     this.river.active = this.riverPts.length > 0;
   }
@@ -309,9 +311,9 @@ export class Soundscape {
     this.bed.jungle.gain = forest ** 0.85 * day * (1 + 0.3 * dawn) * alt * land;
     this.bed.birds.gain = (0.2 + 0.5 * Math.min(1, forest * 1.6)) * day * (1 + 0.45 * dawn) * alt * land * (1 - 0.45 * edge);
     this.bed.crickets.gain = night * (0.28 + 0.6 * this.green) * land * (1 - 0.5 * sstep(120, 195, p.y)) * (1 - 0.35 * edge);
-    const poolD = Math.hypot(p.x - lm.pool.x, p.z - lm.pool.z) - lm.pool.r;
+    const poolD = Math.hypot(p.x - lm.pool.x, p.z - lm.pool.z) - lm.pool.r, lakeD = Math.max(0, lakeEdge(p.x, p.z));
     const riverD = Math.hypot(p.x - this.river.x, p.y - this.river.y, p.z - this.river.z);
-    const fresh = Math.max(1 - sstep(5, 75, poolD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
+    const fresh = Math.max(1 - sstep(5, 75, poolD), 1 - sstep(5, 70, lakeD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
     this.bed.frogs.gain = night * fresh * land;
 
     // ---- under water

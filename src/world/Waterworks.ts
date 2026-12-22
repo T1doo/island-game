@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
 import type { World } from './World';
 
 const FRESH_FRAG = /* glsl */ `
@@ -76,12 +77,16 @@ const FRESH_VERT = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
 
-/** River ribbon, waterfall pool, the waterfall sheet and its mist. */
+interface Fall { x: number; z: number; dirX: number; dirZ: number; top: number; bottom: number; width: number }
+/** Spray that rises where a fall lands. */
+interface Mist { points: THREE.Points; data: Float32Array; base: THREE.Vector3; dir: THREE.Vector3; size: number }
+
+/** River, pool and waterfall on the mountain, and the brook, the fall and the lake in the western forest. */
 export class Waterworks {
   readonly group = new THREE.Group();
-  private mist: THREE.Points;
-  private mistData: Float32Array;
-  private impact = new THREE.Vector3();
+  private mists: Mist[] = [];
+  /** where the forest fall lands (sound, spray on whoever stands there) */
+  readonly lakeFall = new THREE.Vector3();
 
   constructor(world: World, assets: GameAssets) {
     const tex = assets.tex;
@@ -91,7 +96,7 @@ export class Waterworks {
     });
     const lm = world.meta.landmarks;
 
-    const ribbon = (pts: number[][], lift: number, extra: number, flow: number, foamEnds: [number, number]) => {
+    const ribbon = (pts: number[][], lift: number, extra: number, flow: number, foamEnds: [number, number], draped = true) => {
       const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [];
       let along = 0, carried = 0;
       const ACROSS = 6;
@@ -108,7 +113,7 @@ export class Waterworks {
         const slope = Math.max(0, (a[1] - b[1]) / l);
         carried = Math.max(Math.min(1, Math.max(0, slope - 0.05) * 3), carried - step * 0.3);
         // on a chute the water is a skin sliding over the rock, so it is draped on the ground itself
-        const chute = Math.min(1, Math.max(0, (slope - 0.15) / 0.25));
+        const chute = !draped ? 0 : Math.min(1, Math.max(0, (slope - 0.15) / 0.25));
         const hw = half - 0.35 * chute;
         for (let k = 0; k <= ACROSS; k++) {
           const s = k / ACROSS * 2 - 1, x = p[0] - tz * hw * s, z = p[2] + tx * hw * s;
@@ -135,28 +140,15 @@ export class Waterworks {
     ribbon(river, 0.05, 1.2, 1, [0.5, 0]);       // wide enough to run under the banks; churned where it leaves the pool
     ribbon(world.meta.upper, 0.08, 0.7, 1.5, [0.45, 0.6]);   // wells up at the spring, quickens at the lip
 
-    // pool: a disc with a few rings so it can carry per-vertex foam
-    let poolGeo: THREE.BufferGeometry;
-    {
-      const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [];
-      const RINGS = 8, SEGS = 72, R = lm.pool.r + 6;
-      const fx = lm.fall.x + lm.fall.dirX * 2.5, fz = lm.fall.z + lm.fall.dirZ * 2.5;
-      // the surface is cut to the shore: it reaches just under the bank where the ground rises out of the water,
-      // and stops at the rim where the outlet opens, so no edge of it ever hangs in the air
-      const reach: number[] = [];
-      for (let s = 0; s < SEGS; s++) {
-        const a = (s / SEGS) * Math.PI * 2;
-        let rr = lm.pool.r + 1.0;
-        for (let d = 4; d <= R; d += 0.5) if (world.terrainAt(lm.pool.x + Math.cos(a) * d, lm.pool.z + Math.sin(a) * d) > lm.pool.level + 0.05) { rr = Math.min(R, d + 0.9); break; }
-        reach.push(rr);
-      }
-      const sm = reach.map((_, k) => Math.min(reach[k], (reach[(k + SEGS - 1) % SEGS] + reach[k] + reach[(k + 1) % SEGS]) / 3 + 0.4));
+    // still water: a disc with a few rings so it can carry per-vertex foam
+    const disc = (c: { x: number; z: number; level: number }, reach: number[], RINGS: number): THREE.BufferGeometry => {
+      const pos: number[] = [], uv: number[] = [], foamy: number[] = [], idx: number[] = [], SEGS = reach.length;
       for (let r = 0; r <= RINGS; r++) for (let s = 0; s < SEGS; s++) {
-        const a = (s / SEGS) * Math.PI * 2, rad = (r / RINGS) * sm[s];
-        const x = lm.pool.x + Math.cos(a) * rad, z = lm.pool.z + Math.sin(a) * rad;
-        pos.push(x, lm.pool.level, z);
+        const a = (s / SEGS) * Math.PI * 2, rad = (r / RINGS) * reach[s];
+        const x = c.x + Math.cos(a) * rad, z = c.z + Math.sin(a) * rad;
+        pos.push(x, c.level, z);
         uv.push(x * 0.16, z * 1.6);
-        foamy.push(Math.max(0, 1 - Math.hypot(x - fx, z - fz) / 9));
+        foamy.push(0);
       }
       for (let r = 0; r < RINGS; r++) for (let s = 0; s < SEGS; s++) {
         const a = r * SEGS + s, b = r * SEGS + ((s + 1) % SEGS), c = a + SEGS, d = b + SEGS;
@@ -167,15 +159,48 @@ export class Waterworks {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('foamy', new THREE.Float32BufferAttribute(foamy, 1));
       g.setIndex(idx);
-      poolGeo = g;
       const m = new THREE.Mesh(g, freshMat(0.25));
       m.renderOrder = 8;
       this.group.add(m);
+      return g;
+    };
+    let poolGeo: THREE.BufferGeometry;
+    {
+      const SEGS = 72, R = lm.pool.r + 6;
+      // the surface is cut to the shore: it reaches just under the bank where the ground rises out of the water,
+      // and stops at the rim where the outlet opens, so no edge of it ever hangs in the air
+      const reach: number[] = [];
+      for (let s = 0; s < SEGS; s++) {
+        const a = (s / SEGS) * Math.PI * 2;
+        let rr = lm.pool.r + 1.0;
+        for (let d = 4; d <= R; d += 0.5) if (world.terrainAt(lm.pool.x + Math.cos(a) * d, lm.pool.z + Math.sin(a) * d) > lm.pool.level + 0.05) { rr = Math.min(R, d + 0.9); break; }
+        reach.push(rr);
+      }
+      const sm = reach.map((_, k) => Math.min(reach[k], (reach[(k + SEGS - 1) % SEGS] + reach[k] + reach[(k + 1) % SEGS]) / 3 + 0.4));
+      poolGeo = disc(lm.pool, sm, 8);
     }
+    // the lake in the forest, cut just under its bank
+    const lakeGeo = disc({ ...LAKE_CENTRE, level: LAKE_LEVEL }, Array.from({ length: 96 }, (_, s) => {
+      const a = (s / 96) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
+      for (let d = 8; d < 26; d += 0.25) if (lakeEdge(LAKE_CENTRE.x + c * d, LAKE_CENTRE.z + q * d) > 0.7) return d;
+      return 26;
+    }), 10);
+    // the brook: it lies a little under its banks and gathers speed towards the edge
+    const brook = BROOK.map(([x, z, w]) => [x, world.terrainAt(x, z) + 0.3, z, w]);
+    for (let i = 1; i < brook.length; i++) brook[i][1] = Math.min(brook[i][1], brook[i - 1][1] - 0.02);
+    const fine: number[][] = [];
+    for (let i = 0; i + 1 < brook.length; i++) for (let q = 0; q < 4; q++) fine.push(brook[i].map((v, k) => v + (brook[i + 1][k] - v) * q / 4));
+    fine.push(brook[brook.length - 1]);
+    ribbon(fine, 0, 0.45, 1.2, [0.35, 0.3]);
+    // and a skin of it running down the bamboo slide
+    const flume: number[][] = [], q = { x: 0, y: 0, z: 0 };
+    for (let s = 0; s <= SLIDE.length - 1.02; s += 0.125) { slidePoint(s, q); flume.push([q.x, q.y, q.z, 0.6]); }
+    ribbon(flume, 0.055, 0, 3.2, [0.6, 0.6], false);
+    const lip = brook[brook.length - 1][1];
 
     // waterfall: a sheet that leaves the lip and arcs into the pool
-    {
-      const f = lm.fall, H = f.top - f.bottom;
+    const pour = (f: Fall, water: THREE.BufferGeometry, landing: THREE.Vector3, churn: number, drops: number, spread: number): void => {
+      const H = f.top - f.bottom;
       const SEG = 40, ACROSS = 8;
       const pos: number[] = [], uv: number[] = [], idx: number[] = [];
       const sx = -f.dirZ, sz = f.dirX;
@@ -197,10 +222,10 @@ export class Waterworks {
         out = Math.max(out, clear(y) + 0.5, d0 + 2.4 * Math.sqrt(t));
         rows.push([out, y]);
       }
-      this.impact.set(f.x + f.dirX * (out + 0.3), f.bottom, f.z + f.dirZ * (out + 0.3));
+      landing.set(f.x + f.dirX * (out + 0.3), f.bottom, f.z + f.dirZ * (out + 0.3));
       {
-        const pp = poolGeo.getAttribute('position'), fo = poolGeo.getAttribute('foamy') as THREE.BufferAttribute;
-        for (let i = 0; i < pp.count; i++) fo.setX(i, Math.max(0, 1 - Math.hypot(pp.getX(i) - this.impact.x, pp.getZ(i) - this.impact.z) / 9));
+        const pp = water.getAttribute('position'), fo = water.getAttribute('foamy') as THREE.BufferAttribute;
+        for (let i = 0; i < pp.count; i++) fo.setX(i, Math.max(0, 1 - Math.hypot(pp.getX(i) - landing.x, pp.getZ(i) - landing.z) / churn));
       }
       rows.forEach(([o, y], i) => {
         const t = i === 0 ? -0.06 : Math.max(0, i - 1) / SEG;     // the run-up to the lip is the stream still
@@ -264,10 +289,9 @@ export class Waterworks {
       this.group.add(m);
 
       // mist
-      const COUNT = 260;
-      this.mistData = new Float32Array(COUNT * 4);
+      const COUNT = drops, data = new Float32Array(COUNT * 4);
       const mp = new Float32Array(COUNT * 3), ms = new Float32Array(COUNT * 2);
-      for (let i = 0; i < COUNT; i++) { this.mistData[i * 4] = Math.random(); this.mistData[i * 4 + 1] = Math.random() * Math.PI * 2; this.mistData[i * 4 + 2] = 0.4 + Math.random(); this.mistData[i * 4 + 3] = Math.random(); }
+      for (let i = 0; i < COUNT; i++) { data[i * 4] = Math.random(); data[i * 4 + 1] = Math.random() * Math.PI * 2; data[i * 4 + 2] = 0.4 + Math.random(); data[i * 4 + 3] = Math.random(); }
       const mg = new THREE.BufferGeometry();
       mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
       mg.setAttribute('seed', new THREE.BufferAttribute(ms, 2));
@@ -289,28 +313,35 @@ export class Waterworks {
             #include <colorspace_fragment>
           }`,
       });
-      this.mist = new THREE.Points(mg, mm);
-      this.mist.frustumCulled = false;
-      this.mist.renderOrder = 11;
-      this.mist.userData.base = this.impact.clone();
-      this.mist.userData.dir = new THREE.Vector3(f.dirX, 0, f.dirZ);
-      this.group.add(this.mist);
+      const points = new THREE.Points(mg, mm);
+      points.frustumCulled = false;
+      points.renderOrder = 11;
+      this.mists.push({ points, data, base: landing.clone(), dir: new THREE.Vector3(f.dirX, 0, f.dirZ), size: spread });
+      this.group.add(points);
+    };
+    pour(lm.fall, poolGeo, new THREE.Vector3(), 9, 260, 1);
+    pour({ ...FALL, top: lip, bottom: LAKE_LEVEL }, lakeGeo, this.lakeFall, 5, 90, 0.5);
+  }
+
+  update(dt: number, viewportH: number, cam: THREE.Vector3): void {
+    for (const m of this.mists) {
+      m.points.visible = m.base.distanceTo(cam) < 260;
+      if (m.points.visible) this.drift(m, dt, viewportH);
     }
   }
 
-  update(dt: number, viewportH: number): void {
-    const pos = this.mist.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const seed = this.mist.geometry.getAttribute('seed') as THREE.BufferAttribute;
-    const base = this.mist.userData.base as THREE.Vector3, dir = this.mist.userData.dir as THREE.Vector3;
-    (this.mist.material as THREE.ShaderMaterial).uniforms.uScale.value = viewportH * 1.1;
-    const d = this.mistData;
+  private drift(m: Mist, dt: number, viewportH: number): void {
+    const pos = m.points.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const seed = m.points.geometry.getAttribute('seed') as THREE.BufferAttribute;
+    const { base, dir, data: d, size } = m;
+    (m.points.material as THREE.ShaderMaterial).uniforms.uScale.value = viewportH * 1.1;
     for (let i = 0; i < d.length / 4; i++) {
       d[i * 4] += dt * 0.22 * d[i * 4 + 2];
       if (d[i * 4] > 1) { d[i * 4] -= 1; d[i * 4 + 1] = Math.random() * Math.PI * 2; d[i * 4 + 3] = Math.random(); }
       // spray is thrown out low across the water and only then drifts up and thins
-      const life = d[i * 4], a = d[i * 4 + 1], q = d[i * 4 + 3], r = 0.6 + Math.sqrt(life) * 8.5 * (0.35 + q);
-      pos.setXYZ(i, base.x + Math.cos(a) * r + dir.x * life * 3, base.y + 0.15 + life * life * (1.2 + q * 5.5) + Math.sqrt(life) * 0.5, base.z + Math.sin(a) * r + dir.z * life * 3);
-      seed.setXY(i, Math.sin(life * Math.PI) * (0.55 + 0.45 * q), 1.6 + life * 4.5);
+      const life = d[i * 4], a = d[i * 4 + 1], q = d[i * 4 + 3], r = (0.6 + Math.sqrt(life) * 8.5 * (0.35 + q)) * size;
+      pos.setXYZ(i, base.x + Math.cos(a) * r + dir.x * life * 3 * size, base.y + 0.15 + (life * life * (1.2 + q * 5.5) + Math.sqrt(life) * 0.5) * size, base.z + Math.sin(a) * r + dir.z * life * 3 * size);
+      seed.setXY(i, Math.sin(life * Math.PI) * (0.55 + 0.45 * q), (1.6 + life * 4.5) * (0.4 + 0.6 * size));
     }
     pos.needsUpdate = true; seed.needsUpdate = true;
   }

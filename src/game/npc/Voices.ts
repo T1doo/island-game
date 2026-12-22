@@ -150,6 +150,7 @@ export class Voices {
 
   /** The way out for the one who speaks: placed anew with every syllable. Null when it cannot be heard. */
   private route(p: { x: number; y: number; z: number }, volume: number): { ctx: AudioContext; out: AudioNode; near: number } | null {
+    if (SILENT) return null;
     const engine = this.audio.engine, ctx = engine.ctx, bus = engine.output('voice');
     if (!ctx || !bus) return null;
     const e = this.ear, d = Math.hypot(p.x - e.x, p.y - e.y, p.z - e.z);
@@ -184,6 +185,8 @@ export class Voices {
   private hiss(ctx: BaseAudioContext): AudioBuffer { return this.noise ??= hiss(ctx); }
 }
 
+/** Tido did not like these voices (they sound like aliens): nobody is heard until every line has been recorded in a natural voice. */
+const SILENT: boolean = true;
 /** Full volume within CLOSE metres, silent from FAR. */
 const CLOSE = 2.6, FAR = 14;
 
