@@ -75,7 +75,7 @@ export const VILLA_SITES: (PlanPoint & { built?: boolean; blurb?: string })[] = 
   { id: 'V2', name: '椰林别墅', x: 420, z: 230 },
   { id: 'V3', name: '雨林别墅', x: 250, z: 30 },
   { id: 'V4', name: '西林别墅', x: -200, z: -30 },
-  { id: 'V5', name: '崖顶别墅', x: -410, z: -180 },
+  { id: 'V5', name: '崖顶别墅', x: -414, z: -180, built: true, blurb: '三层的崖顶别墅：影音室、空中酒廊、悬崖边的无边泳池，可以进去逛' },
   { id: 'V6', name: '泻湖水上屋', x: -405, z: 205 },
 ];
 

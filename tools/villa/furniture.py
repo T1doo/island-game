@@ -60,7 +60,7 @@ def sofa(k, w=2.5, d=0.98, fabric='linen', pillows=(), seats=None, arms=(True, T
         a = x0 + i * sw
         k.box(a + 0.008, 0.29, -d / 2 + 0.2, a + sw - 0.008, 0.46, d / 2 + 0.01, fabric, r=0.055, seg=3)          # seat cushion
         k.pillow(a + sw / 2, 0.66, -d / 2 + 0.3, sw - 0.04, 0.46, 0.2, fabric, pitch=-12, plump=0.45)            # back cushion
-        k.seat('chair', a + sw / 2, 0, 0.12, 0)
+        k.seat('chair', a + sw / 2, 0.46, d / 2 + 0.01, 0)
     for i, pm in enumerate(pillows):
         px = x0 + 0.24 + (x1 - x0 - 0.48) * (i / max(1, len(pillows) - 1) if len(pillows) > 1 else 0.5) + rnd.uniform(-0.05, 0.05)
         k.pillow(px, 0.66, -d / 2 + 0.44, 0.44, 0.44, 0.15, pm, yaw=rnd.uniform(-14, 14), pitch=-20, roll=rnd.uniform(-6, 6), plump=0.25)
@@ -85,7 +85,7 @@ def chaise(k, w=1.0, d=1.75, fabric='linen', wood='oak'):
     k.pillow(0, 0.66, -d / 2 + 0.3, w - 0.06, 0.46, 0.2, fabric, pitch=-12, plump=0.45)
     k.pillow(0.1, 0.52, 0.1, 0.5, 0.34, 0.12, 'sand_fabric', yaw=20, pitch=-78, plump=0.3)
     k.box(-hw + 0.1, 0.462, 0.35, hw - 0.1, 0.5, 0.8, 'teal_fabric', r=0.015)                 # folded throw
-    k.seat('lounge', 0, 0.1, 0.25, 0, '躺到贵妃榻上')
+    k.seat('lounge', 0, 0.46, -0.22, 0, '躺到贵妃榻上')
     k.col(-hw, 0, -d / 2, hw, 0.75, d / 2)
 
 
@@ -105,7 +105,7 @@ def armchair(k, fabric='sand_fabric', wood='walnut', pillow='teal_fabric'):
         k.box(-hw + 0.04, 0.0, -0.1, hw - 0.04, 0.46, -0.075, wood, r=0.01)
     if pillow:
         k.pillow(0.04, 0.6, -0.1, 0.4, 0.4, 0.13, pillow, yaw=8, pitch=-22, plump=0.25)
-    k.seat('chair', 0, 0, 0.1, 0)
+    k.seat('chair', 0, 0.43, d / 2 - 0.02, 0)
     k.col(-hw, 0, -d / 2, hw, 0.7, d / 2)
 
 
@@ -132,9 +132,9 @@ def lounge_chair(k, leather='leather_black', wood='walnut'):
         for sx in (-1, 1):
             k.box(sx * 0.43 - 0.045, 0.44, -0.22, sx * 0.43 + 0.045, 0.52, 0.22, leather, r=0.035, seg=3)
             k.box(sx * 0.43 - 0.015, 0.33, -0.2, sx * 0.43 + 0.015, 0.45, 0.2, wood, r=0.006)
-        k.seat('chair', 0, 0, 0.14, 0)
+        k.seat('chair', 0, 0.5, 0.34, 0)
         k.col(-0.45, 0, -0.5, 0.45, 0.7, 0.4)
-    with k.push(0, 0, 0.72):
+    with k.push(0, 0, 0.84):
         for a in range(4):
             ang = a * math.pi / 2 + 0.78
             k.tube([(0, 0.15, 0), (math.cos(ang) * 0.24, 0.03, math.sin(ang) * 0.24)], 0.016, 'chrome', seg=8)
@@ -163,7 +163,7 @@ def bench(k, w=1.3, d=0.38, wood='teak', cushion=None):
     sled(k, w - 0.16, d - 0.06, 0.4, 'black_metal')
     if cushion:
         k.box(-w / 2 + 0.02, 0.45, -d / 2 + 0.02, w / 2 - 0.02, 0.51, d / 2 - 0.02, cushion, r=0.025, seg=3)
-    k.seat('chair', 0, 0.04, 0.02, 0)
+    k.seat('chair', 0, 0.51 if cushion else 0.45, d / 2, 0)
     k.col(-w / 2, 0, -d / 2, w / 2, 0.6, d / 2)
 
 
@@ -178,7 +178,7 @@ def dining_chair(k, fabric='linen', wood='walnut'):
     with k.push(0, 0.47, -0.2, pitch=-9):
         k.box(-0.23, 0, -0.035, 0.23, 0.4, 0.035, fabric, r=0.035, seg=3)
         k.box(-0.24, 0.02, -0.05, 0.24, 0.36, -0.03, wood, r=0.01)
-    k.seat('chair', 0, 0.02, 0.03, 0)
+    k.seat('chair', 0, 0.5, 0.25, 0)
     k.col(-0.24, 0, -0.25, 0.24, 0.62, 0.25)
 
 
@@ -198,7 +198,7 @@ def bar_stool(k, leather='leather_tan'):
     k.lathe([(0.18, 0.73), (0.195, 0.75), (0.19, 0.79), (0.12, 0.805), (0, 0.808)], leather, seg=24)
     with k.push(0, 0.78, -0.17, pitch=-6):
         k.box(-0.16, 0, -0.012, 0.16, 0.16, 0.012, 'walnut', r=0.01)
-    k.seat('chair', 0, 0.28, 0.0, 0)
+    k.seat('chair', 0, 0.808, 0.17, 0)
     k.col(-0.2, 0, -0.2, 0.2, 0.8, 0.2)
 
 
@@ -216,7 +216,7 @@ def office_chair(k, leather='leather_cream'):
     for sx in (-1, 1):
         k.tube([(sx * 0.25, 0.44, 0.1), (sx * 0.29, 0.44, 0.1), (sx * 0.29, 0.64, 0.08), (sx * 0.29, 0.64, -0.16)], 0.012, 'chrome', seg=8)
         k.box(sx * 0.29 - 0.025, 0.645, -0.14, sx * 0.29 + 0.025, 0.665, 0.1, 'black', r=0.008)
-    k.seat('chair', 0, 0.03, 0.04, 0)
+    k.seat('chair', 0, 0.5, 0.24, 0)
     k.col(-0.28, 0, -0.26, 0.28, 0.7, 0.26)
 
 
@@ -238,7 +238,7 @@ def outdoor_chair(k, fabric='linen_white'):
         k.box(-hw + 0.07, y, -d / 2 + 0.01, hw - 0.07, y + 0.07, -d / 2 + 0.035, 'teak')
     k.box(-hw + 0.08, 0.27, -d / 2 + 0.1, hw - 0.08, 0.42, d / 2 - 0.01, fabric, r=0.055, seg=3)
     k.pillow(0, 0.6, -d / 2 + 0.17, w - 0.2, 0.44, 0.18, fabric, pitch=-12, plump=0.45)
-    k.seat('chair', 0, 0, 0.1, 0)
+    k.seat('chair', 0, 0.42, d / 2 - 0.01, 0)
     k.col(-hw, 0, -d / 2, hw, 0.7, d / 2)
 
 
@@ -262,7 +262,7 @@ def sun_lounger(k, fabric='linen_white', towel='teal_fabric'):
         k.pillow(0, 0.14, -0.52, 0.42, 0.26, 0.09, fabric, pitch=90, plump=0.4)
     if towel:
         k.box(-hw + 0.06, 0.34, 0.3, hw - 0.06, 0.352, 0.95, towel, r=0.005)
-    k.seat('lounge', 0, 0.0, -0.05, 0)
+    k.seat('lounge', 0, 0.34, -0.12, 0)
     k.col(-hw, 0, -L / 2, hw, 0.6, L / 2)
 
 
@@ -659,5 +659,5 @@ def daybed(k, fabric='linen_white'):
     for a in range(-3, 4):
         ang = math.pi * 1.5 + a * 0.36
         k.pillow(math.cos(ang) * 0.72, 0.72, math.sin(ang) * 0.72, 0.5, 0.42, 0.16, ['sand_fabric', 'teal_fabric', 'linen_white', 'navy'][a % 4], yaw=-math.degrees(ang) - 90, pitch=-25, plump=0.3)
-    k.seat('lounge', 0, 0.26, 0.2, 0, '躺到圆床上')
+    k.seat('lounge', 0, 0.5, -0.1, 0, '躺到圆床上')
     k.col(-1.05, 0, -1.05, 1.05, 0.6, 1.05)
