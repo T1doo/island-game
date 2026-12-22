@@ -32,7 +32,7 @@ export class Foam {
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 4;
     const g = new THREE.CircleGeometry(RADIUS, 48).rotateX(-Math.PI / 2).translate(0, TOP + 0.0004, 0);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: this.map, roughness: 0.3 }));
+    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: this.map, color: 0xdcdcdc, roughness: 0.38 }));
     this.mesh.name = 'foam';
     paintFoam(this.canvas.getContext('2d')!, 'dog', 0, 1);          // so that the first cup finds everything on the graphics card
   }
