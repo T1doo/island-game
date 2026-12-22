@@ -301,6 +301,7 @@ node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
 SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
 PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
+GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```
 

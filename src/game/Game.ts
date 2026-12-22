@@ -1184,7 +1184,7 @@ export class Game {
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
-    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait);
+    this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.arrival.on);
 
     G.uTime.value = this.time;
     G.uCamPos.value.copy(cam);
