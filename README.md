@@ -435,9 +435,12 @@ python tools/villa/dishes.py                  # 菜品和饮料 → /tmp/villa/d
 node tools/villa/pack.mjs /tmp/villa/dishes.glb public/villa/dishes.glb small
 python tools/villa/build_kit.py               # 家具模型库（只含用到的家具）→ /tmp/villa/kit.glb
 for f in a a_lod kit; do node tools/villa/pack.mjs /tmp/villa/$f.glb public/villa/$f.glb; done    # 压缩
+python tools/villa/far.py a                  # 只重做远景模型 → /tmp/villa/a_lod.glb（build_villa.py 最后会自动做；换了光照贴图、材质或摆设以后单独跑，再用 pack.mjs 压缩）
 node tools/villa/shoot.mjs shots living=-3,1.7,7,-12,1.6,2@20L   # 截图检查（页面是 /tools/villa/preview.html，参数说明在文件开头）
 VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud&freeze&pos=-404,190"   # 哪些座位、开关、门口走不到（需要 npm run dev）
 ```
+
+远景模型（`<名字>_lod.glb`）由 `far.py` 从做好的房子自动生成，不用手工搭：保留从外面看得见的墙、窗框、栏杆和屋顶，每扇窗画成透过它看到的房间颜色，颜色和烘焙好的灯光存在顶点里，露台上的家具和泳池水面是单独的一块。一座大约 6 千个三角形、120 KB、一次绘制。人离开房子 230 米（`src/villa/Villa.ts` 的 `SHOWN`）以外，或者完整模型还没下载好时显示它。新建筑只要用 `build_villa.py` 生成就会有；屋顶如果不是用 `arch.py` 里的 `barrel_roof` 或 `slope` 做的，可以往 `v.roofs` 里加上屋面的平面，省掉一片片瓦。
 
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
 
