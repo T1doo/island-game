@@ -17,7 +17,7 @@ export const LOADED = 420;
 
 interface DoorData { node: string; type: 'swing' | 'slide'; open?: number; slide?: number[]; box: number; at: number[]; y: number; w: number; label: string; hinge?: number[] }
 interface ItemData { n: string; p: number[]; r: number; s: number; o?: number }
-/** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body. `f`: the floor it stands on. */
+/** `p`: for 'chair' the middle of the seat's front edge at the height of its top, for 'lounge' where the hips rest, for 'lie' the middle of the body, 'cushion' where someone sits cross-legged on the floor. `f`: the floor it stands on. */
 export interface SeatData { k: string; p: number[]; r: number; label?: string; f?: number }
 interface PoolData { rect: number[]; level: number; floor: number }
 export interface TvData { p: number[]; r: number; w: number; h: number }
@@ -210,12 +210,12 @@ export class Villa {
     });
     // stairs: a run of low steps, each one walkable
     for (const r of d.ramps) {
-      const [x0, z0, x1, z1, ya, yb, axis] = r;
+      const [x0, z0, x1, z1, ya, yb, axis, open] = r;          // `open`: a flight with another one below it, nowhere solid
       const n = Math.max(1, Math.ceil(Math.abs(yb - ya) / 0.15));
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n, top = ya + (yb - ya) * (ya < yb ? t1 : t0);
         // solid down to the floor where there is no headroom underneath, a thin tread higher up
-        const base = Math.min(ya, yb), bot = top - base < 2.1 ? base : top - 0.3;
+        const base = Math.min(ya, yb), bot = top - base < 2.1 && !open ? base : top - 0.3;
         const box = axis === 0 ? [x0 + (x1 - x0) * t0, bot, z0, x0 + (x1 - x0) * t1, top, z1] : [x0, bot, z0 + (z1 - z0) * t0, x1, top, z0 + (z1 - z0) * t1];
         w?.addBlock(this.worldBox(box));
       }

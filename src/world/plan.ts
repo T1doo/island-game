@@ -88,6 +88,7 @@ export const POIS: Poi[] = [
   { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: true, blurb: '北坡上一排望向大海的石像' },
   { id: 'climbing', name: '北崖攀岩场', kind: 'landmark', x: 8, z: -375, built: true, blurb: '竹脚手架、栈道和三条岩点路线直上崖顶，坐吊篮上去，乘滑索下来' },
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
+  { id: 'perch', name: '栖云小筑', kind: 'building', x: 96.9, z: -145, built: true, blurb: '云索桥东头悬在崖壁外的三层小楼：盘腿喝茶，圆窗前静坐，楼下泡木桶浴看海' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
   { id: 'summit', name: '望海峰顶', kind: 'summit', x: 48, z: -197, built: true, blurb: '全岛最高点，海拔 201 米' },
   { id: 'cliffs', name: '风之崖观景亭', kind: 'viewpoint', x: -426, z: -225, built: true, blurb: '崖顶边上的观景台，屋顶像一对翅膀，正对大海和日落' },
