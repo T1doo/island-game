@@ -62,6 +62,7 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/按数字键选菜 · 按 E 下单/g, '点菜名选菜 · 点互动键下单'],
   [/W 升帆 · S 收帆 · A D 转舵 · 空格 自动靠岸 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点「靠岸」自动靠岸 · 点互动键放开船舵'],
   [/W 升帆 · S 收帆 · A D 转舵 · 按 E 放开船舵/g, '摇杆前推升帆 · 后拉收帆 · 左右转舵 · 点互动键放开船舵'],
   [/W 升帆离港 · 按 E 放开船舵/g, '摇杆前推升帆离港 · 点互动键放开船舵'], [/W 升帆 · 按 E 放开船舵/g, '摇杆前推升帆 · 点互动键放开船舵'],
