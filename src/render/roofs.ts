@@ -7,6 +7,8 @@ import { whenRestored } from './lost';
 const SPAN = 76, PIXELS = 256;
 /** Heights are kept relative to the player, from `BASE` below them. */
 const BASE = 40, TOP = 90;
+/** Where `cover` looks, around somebody. */
+const AROUND = [[0, 0], [0.7, 0.2], [-0.7, -0.2], [0.2, -0.7], [-0.2, 0.7], [1.6, 1.1], [-1.6, -1.1], [1.1, -1.6], [-1.1, 1.6]];
 /** Drawn again when the player has gone this far from its middle, and now and then for things that move. */
 const STRAY = 9, EVERY = 4;
 
@@ -25,6 +27,10 @@ export class Roofs {
   private at = new THREE.Vector3(1e9, 0, 0);
   private age = 0;
   private stale = true;
+  /** the same picture for the game's own use, a moment later: half floats, one row after the other */
+  private readonly pixels = new Uint16Array(PIXELS * PIXELS * 4);
+  private box = { x: 0, z: 0, floor: 0 };
+  private known = false; private reading = false;
 
   /** `built`: the groups of the scene that hold buildings, furniture and vehicles. Everything else is not looked at. */
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private built: () => (THREE.Object3D | undefined)[]) {
@@ -64,7 +70,7 @@ export class Roofs {
 
   /** `needed`: is anything wet or falling? Call right before the frame is drawn. */
   update(dt: number, p: THREE.Vector3, needed: boolean): void {
-    if (!needed) { this.stale = true; return; }
+    if (!needed) { this.stale = true; this.known = false; return; }
     this.age += dt;
     if (!this.stale && this.age < EVERY && Math.hypot(p.x - this.at.x, p.z - this.at.z) < STRAY && Math.abs(p.y - this.at.y) < 14) return;
     this.draw(p);
@@ -96,5 +102,25 @@ export class Roofs {
       for (const o of hidden) o.visible = true;
     }
     G.uRoofBox.value.set(x - SPAN / 2, z - SPAN / 2, SPAN, p.y - BASE);
+    if (!this.reading) {
+      this.reading = true;
+      const box = { x: x - SPAN / 2, z: z - SPAN / 2, floor: p.y - BASE };
+      r.readRenderTargetPixelsAsync(this.target, 0, 0, PIXELS, PIXELS, this.pixels).then(() => { this.box = box; this.known = true; }, () => { /* this device cannot: nobody is under a roof then */ }).finally(() => { this.reading = false; });
+    }
+  }
+
+  /** Height of the highest built thing over a spot near the player, or null where there is none (or while nothing is wet). */
+  over(x: number, z: number): number | null {
+    const i = Math.floor((x - this.box.x) / SPAN * PIXELS), j = Math.floor((z - this.box.z) / SPAN * PIXELS);
+    if (!this.known || i < 0 || j < 0 || i >= PIXELS || j >= PIXELS) return null;
+    const v = THREE.DataUtils.fromHalfFloat(this.pixels[(j * PIXELS + i) * 4]);
+    return v > 0 ? v + this.box.floor : null;
+  }
+
+  /** 0..1: how much of the sky over somebody at (x, y, z) is kept out by a roof. */
+  cover(x: number, y: number, z: number): number {
+    let n = 0;
+    for (const [a, b] of AROUND) { const h = this.over(x + a, z + b); if (h !== null && h > y + 1.5) n++; }
+    return n / AROUND.length;
   }
 }

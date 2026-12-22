@@ -30,7 +30,7 @@ import { Scenery } from '../world/Scenery';
 import { Sky } from '../world/Sky';
 import { SkyLights } from '../world/sky/Lights';
 import { Rain } from '../world/sky/Rain';
-import { Weather, type WeatherKind } from '../world/Weather';
+import { WEATHER_NAMES, Weather, type WeatherKind } from '../world/Weather';
 import { Terrain } from '../world/Terrain';
 import { Dressing } from '../world/Dressing';
 import { Route } from '../world/Route';
@@ -406,6 +406,7 @@ export class Game {
       resume: () => { this.menu.close(); if (!this.touch.active) canvas.requestPointerLock?.()?.catch?.(() => {}); },
       respawn: () => this.toStart(),
       setHour: (h) => { this.sky.time = h; },
+      weather: { now: () => WEATHER_NAMES[this.weather.kind], next: () => WEATHER_NAMES[this.weather.next()] },
       fullscreen: this.touch.canFullscreen ? { isOn: () => this.touch.isFullscreen, toggle: () => this.touch.toggleFullscreen() } : undefined,
     });
     this.menu.touch = mobile;
@@ -996,7 +997,7 @@ export class Game {
     const deepZone = this.cave.zoneName(p);
     this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride));
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: this.interact.bag,
     });
@@ -1009,6 +1010,7 @@ export class Game {
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
+      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });
     input.endFrame();
     // nothing to see behind the "turn your phone" card, and under the open map the world only needs an occasional frame

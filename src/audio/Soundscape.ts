@@ -34,6 +34,10 @@ export interface AudioFrame {
   deep?: number;
   /** the jetpack's thrust, 0 (off) to 1 */
   jet?: number;
+  /** the weather (world/Weather.ts): rain and storm 0..1, how wet the island is, wind and swell with 1 for an ordinary day */
+  air?: { rain: number; storm: number; wet: number; wind: number; swell: number };
+  /** 0 under the open sky, 1 with a roof overhead */
+  cover?: number;
   /** hanging under the open glider */
   glide?: boolean;
 }
@@ -73,7 +77,9 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const TRIM: Record<LoopName, number> = {
   shore: 0.4, lap: 0.28, surf: 0.34, wind_trees: 0.34, wind_high: 0.2, jungle: 0.5, birds: 0.52, crickets: 0.34, frogs: 0.3,
   waterfall: 1.0, river: 0.62, underwater: 0.7, fire: 0.7, cave: 0.8, swim: 0.55, jet: 0.62,
-  car_idle: 1, car_run: 1, boat_idle: 1, boat_run: 1, heli: 1,      // levelled in src/game/vehicles/sound.ts
+  car_idle: 1, car_run: 1, boat_idle: 1, boat_run: 1, heli: 1,
+  rain: 0.5, rain_leaves: 0.55, rain_roof: 0.42, drips: 0.5,
+  // levelled in src/game/vehicles/sound.ts
 };
 
 const STEP: Record<Surface, ShotName> = {
@@ -93,7 +99,7 @@ const SHORE_N = 256;
  * the time of day, the waterfall and river, and the player's own footsteps and splashes.
  */
 export class Soundscape {
-  private readonly bed: Record<'shore' | 'lap' | 'surf' | 'wind_trees' | 'wind_high' | 'jungle' | 'birds' | 'crickets' | 'frogs' | 'underwater', LoopVoice>;
+  private readonly bed: Record<'shore' | 'lap' | 'surf' | 'wind_trees' | 'wind_high' | 'jungle' | 'birds' | 'crickets' | 'frogs' | 'underwater' | 'rain' | 'rain_leaves' | 'rain_roof' | 'drips', LoopVoice>;
   private readonly swim: LoopVoice;
   /** the jetpack's flame, and the air rushing past under a glider or in a long fall */
   private readonly jet: LoopVoice; private readonly rush: LoopVoice;
@@ -127,6 +133,7 @@ export class Soundscape {
     this.bed = {
       shore: v('shore', 1.2), lap: v('lap', 0.8), surf: v('surf', 1.4), wind_trees: v('wind_trees', 1.5), wind_high: new LoopVoice(engine, 'wind_high', TRIM.wind_high, 1.5, 'ambience', true),
       jungle: v('jungle', 2.0), birds: v('birds', 2.0), crickets: v('crickets', 2.5), frogs: v('frogs', 2.5), underwater: v('underwater', 0.15),
+      rain: new LoopVoice(engine, 'rain', TRIM.rain, 1.0, 'ambience', true), rain_leaves: v('rain_leaves', 1.2), rain_roof: v('rain_roof', 0.7), drips: v('drips', 2.5),
     };
     this.swim = new LoopVoice(engine, 'swim', TRIM.swim, 0.25, 'sfx');
     this.jet = new LoopVoice(engine, 'jet', TRIM.jet, 0.14, 'sfx');
@@ -250,7 +257,7 @@ export class Soundscape {
     if (!this.started) {
       this.started = true;
       // everything short is fetched up front (about 1 MB), so the first step on a new surface is not silent
-      engine.preload(Object.keys(SHOTS) as ShotName[]);
+      engine.preload((Object.keys(SHOTS) as ShotName[]).filter((n) => n !== 'thunder' && n !== 'rumble'));      // (thunder takes its time anyway)
       this.prevState = f.state;
     }
     const w = this.world, p = f.pos, lm = w.meta.landmarks;
@@ -325,6 +332,23 @@ export class Soundscape {
     const fresh = Math.max(1 - sstep(5, 75, poolD), 1 - sstep(5, 70, lakeD), this.river.active ? 1 - sstep(4, 50, riverD) : 0);
     this.bed.frogs.gain = night * fresh * land;
 
+    // ---- the weather
+    const air = f.air, rain = air ? sstep(0, 0.9, air.rain) : 0;
+    this.cover += (clamp(f.cover ?? 0, 0, 1) - this.cover) * (1 - Math.exp(-dt / 0.5));
+    const cover = this.cover, dry = 1 - 0.8 * rain;
+    if (air) {
+      // birds and crickets fall silent, frogs love it
+      this.bed.jungle.gain *= dry; this.bed.birds.gain *= dry; this.bed.crickets.gain *= dry;
+      this.bed.frogs.gain = Math.min(1, this.bed.frogs.gain + 0.35 * fresh * land * air.wet * (1 - rain));
+      this.bed.wind_trees.gain *= 0.55 + 0.45 * air.wind; this.bed.wind_high.gain *= 0.6 + 0.4 * air.wind;
+      this.bed.surf.gain *= air.swell; this.bed.shore.gain *= 0.5 + 0.5 * air.swell;
+    }
+    this.bed.rain.gain = rain * (0.55 + 0.45 * (air?.storm ?? 0)) * (1 - 0.45 * forest) * (1 - 0.6 * cover);
+    this.bed.rain.cutoff = 16000 * (1400 / 16000) ** cover;
+    this.bed.rain_leaves.gain = rain * forest * (1 - 0.65 * cover);
+    this.bed.rain_roof.gain = rain * cover * (0.6 + 0.4 * (air?.storm ?? 0));
+    this.bed.drips.gain = air ? sstep(0.1, 0.7, air.wet) * (1 - rain) * Math.max(forest, 0.25 * cover) : 0;
+
     // ---- under water
     engine.setUnderwater(f.underwater);
     this.bed.underwater.gain = f.underwater;
@@ -347,7 +371,8 @@ export class Soundscape {
     }
 
     this.foley(dt, f, rough);
-    if (deep < 0.3) this.wildlife(dt, day, night, sd, forest, inSea, alt);
+    this.shut = deep;
+    if (deep < 0.3 && rain < 0.4) this.wildlife(dt, day, night, sd, forest, inSea, alt);
 
     const dbg = this.debug;
     for (const [k, v] of Object.entries(this.bed)) dbg[k] = v.level;
@@ -366,7 +391,18 @@ export class Soundscape {
     this.engine.play(name, { volume: gain, pan: ((ex * l.rx + ez * l.rz) / el) * sstep(ref * 0.5, ref * 3, d) * 0.8, lowpass: 18000 * (2500 / 18000) ** sstep(ref * 2, max, d), rate: rate * rand(0.96, 1.04), variant });
   }
 
-  thunder(_far: number, _x: number, _z: number): void {}
+  private cover = 0; private shut = 0;
+
+  /** Thunder from lightning `far` metres away over (x, z): sharp and soon when it is near, late, low and long from afar. */
+  thunder(far: number, x: number, z: number): void {
+    const l = this.listener, near = far < 1500, ex = x - l.cx, ez = z - l.cz, el = Math.hypot(ex, ez) || 1;
+    const inside = Math.max(this.cover * 0.55, this.shut);
+    this.engine.play(near ? 'thunder' : 'rumble', {
+      delay: Math.min(8, far / 343), bus: 'ambience', pan: ((ex * l.rx + ez * l.rz) / el) * 0.45, rate: rand(0.92, 1.04) - (near ? 0 : 0.06),
+      volume: (near ? 0.75 - 0.25 * (far - 600) / 900 : 0.6 - 0.25 * sstep(1500, 3400, far)) * (1 - 0.55 * inside),
+      lowpass: (near ? 9000 : 4200) * (500 / 9000) ** inside,
+    });
+  }
 
   // ------------------------------------------------------------------ the player's own sounds
   /** Footstep on a named surface. volume 0..1 scales the default level. */
