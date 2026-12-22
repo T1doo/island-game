@@ -53,7 +53,6 @@ export class BaySigns {
   private gate: { x: number; y: number; z: number; yaw: number };
   private atlas: Atlas | null = null;
   private painted = false;
-  private since = 0;
 
   /** Before the plants, so that they keep off. */
   constructor(private world: World, route: Route, lamps: LampSpot[], small: boolean) {
@@ -188,11 +187,8 @@ export class BaySigns {
     this.chartMap.needsUpdate = true;
   }
 
-  update(dt: number): void {
-    if (this.painted || !this.atlas || (this.since += dt) < 0.5) return;
-    this.since = 0;
-    if (this.atlas.painted) this.draw();
-  }
+  /** The chart of the M map is painted in the background: taken over as soon as it is there, which is still behind the splash. */
+  update(): void { if (!this.painted && this.atlas?.painted) this.draw(); }
 
   offer(p: THREE.Vector3): Offer | null {
     const dx = p.x - BOARD.x, dz = p.z - BOARD.z, s = Math.sin(BOARD.yaw), c = Math.cos(BOARD.yaw), side = dx * c - dz * s, ahead = dx * s + dz * c;
