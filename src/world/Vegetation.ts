@@ -9,12 +9,16 @@ export interface TypeDef {
   variants?: string[];        // models picked at random per instance; each also gets its own TYPES entry for collision
   tint2?: number;             // material colour multiplier (scanned assets)
   bark?: 'jungle' | 'palm';   // photographed bark for the trunk
+  atlas?: 'blossom';          // picture of its twig cards when it is not the ordinary one (leaves2)
+  climb?: false;              // has a trunk, but not one to climb
   foot?: number;              // radius of the root flare in metres at scale 1 (see the footing rule in the placement loop)
   lod1At: number;        // distance where LOD1 takes over (0 = no LOD1)
   cullAt: number;        // distance where the cell is hidden (0 = never)
   collider: number;      // trunk radius at scale 1 (0 = walk-through)
   sink: number;          // metres pushed into the ground
   shadow: boolean;
+  /** its shadow is always cast by the simple far model: for plants whose near model is all fine detail */
+  plainShade?: true;
   tint: number;          // per-instance colour variation
   windAmp: number;
   yScale?: [number, number];
@@ -45,6 +49,25 @@ export const TYPES: Record<string, TypeDef> = {
   // boulder outcrops on the steep faces: the same closed boulders as rockC, bedded to the waist in the slope
   cliff: { asset: 'rockL1', variants: ['rockL1', 'rockL2', 'rockL3'], lod1At: 150, cullAt: 0, collider: 2.6, sink: 0, shadow: true, tint: 0.1, windAmp: 0 },
   driftwood: { asset: 'driftwood', lod1At: 0, cullAt: 170, collider: 0, sink: 0.03, shadow: true, tint: 0.1, windAmp: 0 },
+  // the western rainforest (tools/blender/forest_plants.py, planted by West.ts)
+  flameTree: { bark: 'jungle', atlas: 'blossom', asset: 'flameTree', foot: 0.6, lod1At: 90, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
+  goldTree: { bark: 'jungle', atlas: 'blossom', asset: 'goldTree', foot: 0.45, lod1At: 90, cullAt: 0, collider: 0.3, sink: 0.12, shadow: true, tint: 0.07, windAmp: 0.8 },
+  violetTree: { bark: 'jungle', atlas: 'blossom', asset: 'violetTree', foot: 0.5, lod1At: 90, cullAt: 0, collider: 0.34, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
+  pinkTree: { bark: 'jungle', atlas: 'blossom', asset: 'pinkTree', foot: 0.5, lod1At: 80, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.07, windAmp: 0.8, climb: false },
+  plumeria: { bark: 'jungle', atlas: 'blossom', asset: 'plumeria', foot: 0.3, lod1At: 60, cullAt: 0, collider: 0.25, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.6, climb: false },
+  bougain: { atlas: 'blossom', asset: 'bougain', lod1At: 45, cullAt: 230, collider: 0, sink: 0.1, shadow: true, plainShade: true, tint: 0.14, windAmp: 0.35 },
+  bambooA: { atlas: 'blossom', asset: 'bambooA', lod1At: 42, cullAt: 0, collider: 0.9, sink: 0.05, shadow: true, plainShade: true, tint: 0.12, windAmp: 1, climb: false },
+  bambooB: { atlas: 'blossom', asset: 'bambooB', lod1At: 42, cullAt: 0, collider: 0.65, sink: 0.05, shadow: true, plainShade: true, tint: 0.14, windAmp: 1, climb: false },
+  treeFern: { asset: 'treeFern', lod1At: 45, cullAt: 280, collider: 0.22, sink: 0.05, shadow: true, plainShade: true, tint: 0.14, windAmp: 0.6, climb: false },
+  treeFernB: { asset: 'treeFernB', lod1At: 45, cullAt: 260, collider: 0.22, sink: 0.05, shadow: true, plainShade: true, tint: 0.14, windAmp: 0.6, climb: false },
+  traveller: { asset: 'traveller', lod1At: 60, cullAt: 330, collider: 0.25, sink: 0.05, shadow: true, plainShade: true, tint: 0.1, windAmp: 0.6, climb: false },
+  heliconia: { asset: 'heliconia', lod1At: 32, cullAt: 150, collider: 0, sink: 0.02, shadow: false, tint: 0.12, windAmp: 0.5 },
+  bloomPoppy: { asset: 'bloomPoppy', lod1At: 20, cullAt: 150, collider: 0, sink: 0, shadow: false, tint: 0.1, windAmp: 0.8 },
+  bloomLavender: { asset: 'bloomLavender', lod1At: 20, cullAt: 150, collider: 0, sink: 0, shadow: false, tint: 0.1, windAmp: 0.8 },
+  bloomDaisy: { asset: 'bloomDaisy', lod1At: 20, cullAt: 140, collider: 0, sink: 0, shadow: false, tint: 0.1, windAmp: 0.8 },
+  bloomCosmos: { asset: 'bloomCosmos', lod1At: 20, cullAt: 150, collider: 0, sink: 0, shadow: false, tint: 0.1, windAmp: 0.8 },
+  bloomSun: { asset: 'bloomSun', lod1At: 20, cullAt: 190, collider: 0, sink: 0, shadow: false, tint: 0.1, windAmp: 0.8 },
+  flowerArch: { atlas: 'blossom', asset: 'flowerArch', lod1At: 60, cullAt: 300, collider: 0.1, sink: 0, shadow: true, tint: 0, windAmp: 0.3, climb: false },
 };
 // every variant is also a type of its own, so collision shapes and interactions can look it up by name
 for (const def of Object.values(TYPES)) for (const v of def.variants ?? []) if (!TYPES[v]) TYPES[v] = { ...def, asset: v, variants: undefined };
@@ -55,10 +78,10 @@ const SQUARE = 16;
 /** Small plants keep casting shadows out to this distance even after they have switched to their far model. */
 const SHADOW_NEAR = 90;
 /** Big things keep further away from cleared ground (World.keepClear): their footprint is wider than their origin. */
-const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5 };
+const CLEAR_MARGIN: Record<string, number> = { rockB: 1.2, rockC: 3, cliff: 3, treeC: 1.6, treeA: 0.6, treeB: 0.6, palm: 0.3, palmB: 0.3, log: 1, stump: 0.5, flameTree: 1, goldTree: 0.8, violetTree: 0.9, pinkTree: 0.9, plumeria: 0.5, bambooA: 1, bambooB: 0.8, traveller: 0.6, treeFern: 0.4, treeFernB: 0.4, bougain: 0.5 };
 
 /** Low growth that disappears under a floor that is built over it. */
-const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA']);
+const LOW = new Set(['bush', 'flowerBush', 'fern', 'tropic', 'shrub', 'flower', 'weed', 'branch', 'conch', 'rockA', 'heliconia', 'bougain', 'bloomPoppy', 'bloomLavender', 'bloomDaisy', 'bloomCosmos', 'bloomSun']);
 
 /** The plants of one model that the bake put in one 100 m cell, as the placement loop made them. */
 interface Raw { type: string; name: string; key: string; def: TypeDef; parts: PropPart[]; matrices: Float32Array; colors: Float32Array; first: number; count: number }
@@ -276,7 +299,8 @@ export class Vegetation {
       };
       batch.view.push(set(0, false));
       if (def.lod1At > 0 && lod1) batch.view.push(set(1, false));
-      if (def.shadow) { batch.shadow.push(set(0, true)); if (lod1) batch.shadow.push(set(1, true)); }
+      if (def.shadow && !(def.plainShade && lod1)) batch.shadow.push(set(0, true));
+      if (def.shadow && lod1) batch.shadow.push(set(1, true));
     }
     for (const sq of squares.values()) {
       const b = sq.box;
@@ -339,7 +363,7 @@ export class Vegetation {
     if (!m) {
       const opts: FoliageOpts = {
         // scanned parts keep the plain kind (rock, leaf, solid) for collision; their textured material is `tex-<kind>`
-        kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: this.assets.tex.leaves, fadeFar: def.cullAt, fade: this.fadeFor(type, def), windAmp: def.windAmp,
+        kind: (part.src ? `tex-${part.kind}` : part.kind) as FoliageOpts['kind'], map: def.atlas ? this.assets.tex[def.atlas] : this.assets.tex.leaves, fadeFar: def.cullAt, fade: this.fadeFor(type, def), windAmp: def.windAmp,
         rockTex: this.assets.tex.rock, rockNormal: this.assets.tex.rock_n, src: part.src, tint: def.tint2,
         terrainLayers: part.kind === 'rock' ? this.assets.terrain.color : undefined, skirt: type === 'rockA' ? 0.14 : type === 'rockB' ? 0.3 : 0.5,
         barkTex: def.bark ? this.assets.tex[`bark_${def.bark}_c`] : undefined, barkNormal: def.bark ? this.assets.tex[`bark_${def.bark}_n`] : undefined,

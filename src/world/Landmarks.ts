@@ -1,4 +1,5 @@
 import type { BalloonSpot } from '../game/play/Balloon';
+import { WEST_BENCHES } from './West';
 import type { BoatSpot } from '../game/play/Boats';
 import type { GullSpot } from '../game/play/Gulls';
 import type { MillSpot } from '../game/play/Sights';
@@ -24,7 +25,7 @@ import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
 /** A seat: the middle of it, the height of its top and the way the sitter faces. */
-interface Seat { x: number; y: number; z: number; yaw: number; text: string }
+interface Seat { x: number; y: number; z: number; yaw: number; text: string; lie?: boolean }
 
 const STRIPES = [0xd9534a, 0x2f8fa3, 0xe8a33a, 0x3f9a6b, 0xd96a8c];
 const WARM: [number, number, number] = [1, 0.66, 0.34];
@@ -73,6 +74,7 @@ export class Landmarks {
     this.bay();
     this.camp();
     this.clearing();
+    this.rainforest();
     this.pier();
     this.surf();
     this.lagoon();
@@ -162,7 +164,7 @@ export class Landmarks {
   private offPaths(x: number, z: number): number {
     let d = 1e9;
     for (const path of this.world.meta.paths) {
-      const P = path.pts as [number, number][];
+      const P = path.pts.map((p) => [p[0], p[2]]);
       for (let i = 1; i < P.length; i++) {
         const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az;
         const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -270,6 +272,24 @@ export class Landmarks {
     for (const [dx, dz] of [[9.4, 7.2], [12.2, -0.4], [-2.2, -12.5]]) this.put('flowerPlanter', c.x + dx, c.z + dz, this.rnd() * 6, { solid: 'low' }, 0.8);
     this.spots.boards.push({ x: -69.8, z: 100.7 });
     for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-4.5, 19.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 2.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
+  }
+
+  // ------------------------------------------------------------------ the glades of the western rainforest (see West.ts)
+  private rainforest(): void {
+    const w = this.world;
+    // the flower meadow: a swing with the whole of it in view, a picnic table under lamps, benches by the path
+    this.swing(-357, 22, 1.2);
+    this.picnic(-349, 52, 0.5);
+    this.festoon(-349, 55.4, 0.5);
+    this.spots.boards.push({ x: -313.5, z: 48.8 });
+    // the pink glade on the way to the bamboo
+    this.picnic(-216, 62.5, -0.4);
+    this.festoon(-216.5, 66.5, -0.4);
+    // small glades: somewhere to sit in each
+    for (const [x, z, yaw] of WEST_BENCHES) this.bench(x, z, yaw);
+    this.put('hammock', -259, 13.5, 0.7, { solid: 'mesh', tint: 0x2f9c8a, far: 220 }, 2.6);
+    this.seats.push({ x: -259, y: w.terrainAt(-259, 13.5) + 0.66, z: 13.5, yaw: 0.7 + Math.PI / 2, text: '躺到吊床上', lie: true });
+    for (const [x, z] of [[-354, 27.5], [-326, 47.5]] as const) this.put('flowerPlanter', x, z, this.rnd() * 6, { solid: 'low' }, 0.8);
   }
 
   // ------------------------------------------------------------------ the fishing hamlet at the old pier
@@ -515,7 +535,7 @@ export class Landmarks {
     // the other paths, more thinly
     for (const path of w.meta.paths) {
       if (path.id === 'main' || path.id === 'summit') continue;
-      const P = path.pts as [number, number][];
+      const P = path.pts.map((p) => [p[0], p[2]]);
       let walked = 0, next = 20, sd = 1;
       for (let i = 1; i < P.length; i++) {
         const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, len = Math.hypot(dx, dz) || 1;
@@ -568,12 +588,12 @@ export class Landmarks {
   /** Benches and picnic tables: the E prompt to sit down. */
   offer(player: Player): Offer | null {
     const p = player.pos;
-    let best: Seat | null = null, near = 0.95;
+    let best: Seat | null = null, near = 1.15;
     for (const s of this.seats) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < near && Math.abs(s.y - p.y) < 1.5 && !this.taken(s.x, s.z)) { best = s; near = d; }
+      if (d < near + (s.lie ? 0.45 : 0) && Math.abs(s.y - p.y) < 1.5 && !this.taken(s.x, s.z)) { best = s; near = d; }
     }
     const s = best;
-    return s && { text: s.text, act: () => player.sitOn(s.x, s.z, s.y, s.yaw) };
+    return s && { text: s.text, act: () => (s.lie ? player.startPose('lie', { x: s.x, z: s.z, y: s.y, yaw: s.yaw }) : player.sitOn(s.x, s.z, s.y, s.yaw)) };
   }
 }

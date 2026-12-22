@@ -34,6 +34,7 @@ import { tagFruit } from './Fruit';
 import { applyVillaPads, clearVillaPads } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Villas } from '../villa/Villas';
+import { applyWest } from '../world/West';
 import { applySeabed } from '../sea/seabed';
 import { Sea } from '../sea/Sea';
 import { Fauna } from '../fauna/Fauna';
@@ -190,6 +191,7 @@ export class Game {
     }
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
+    applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     this.world = new World(assets);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
     G.uHeightTex.value = this.world.heightTex;
@@ -496,6 +498,8 @@ export class Game {
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
         kept: () => [[sp.x, sp.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
+      this.play.butterflies.meet(this.vegetation.instances);
+      this.play.butterflies.perch = () => (this.gear.rig.shoulder.visible || this.fauna?.parrots.riding ? null : this.gear.rig.shoulder);
       this.scene.add(this.build.group);
       this.interact.providers.unshift((pl) => this.build.offer(pl));
       this.interact.overlays.push((offer, hint) => this.build.overlay(offer, hint));
