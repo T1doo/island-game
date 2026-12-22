@@ -95,7 +95,7 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     const low: V3 = [-0.08, chest - 0.06, 0.29], up: V3 = unit([0.1, 1, 0.1]), into: V3 = unit([0.25, 0.88, -0.4]);
     const body = (nod: number, lean: number, turn = 0): Partial<BodyPose> => ({ ...legs, spine: [0.03 + lean, 0, 0], head: [nod, turn, 0] });
     const rest = (nod: number, d = 0): BodyPose => pose(body(nod, 0), undefined, stick(add(low, [0, d, 0]), up));
-    const eat = (nod: number, lean: number, len: number, off: number): BodyPose => { const b = body(nod, lean, 0.05), m = mouth(b); return pose(b, undefined, stick(add(add(m, into, -len), [0, -0.01, off]), into)); };
+    const eat = (nod: number, lean: number, len: number, off: number): BodyPose => { const b = body(nod, lean, 0.05), m = mouth(b); return pose(b, undefined, stick(add(add(m, into, -len * U), [0, -0.012, off]), into)); };
     const N = ACT_CUES.nibble.at, keys: [number, BodyPose][] = [[0, rest(0.15)]];
     [[N.bite1, 0.2], [N.bite2, 0.16]].forEach(([t, len]) => {
       keys.push([t - 0.16, eat(0.06, 0.04, len, 0.05)], [t, eat(0.12, 0.08, len, 0.022)], [t + 0.1, eat(0.2, 0.07, len, 0.022)], [t + 0.24, eat(-0.02, 0.0, len, 0.1)],
@@ -150,8 +150,8 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     const Q = ACT_CUES.sip.at;
     const straw = (nod: number, lean: number, w: number): BodyPose => {
       const b: Partial<BodyPose> = { ...rig.stance({ dy: -0.01 }, wide, wideR), spine: [0.05 + lean, 0, 0], head: [nod, 0, 0] };
-      const m = mouth(b), c = mix(add(belly, [0, 0.06, 0]), add(m, [0, -0.2, 0.055]), w);
-      return pose(b, ...cradle(c, [0, 1, 0], [0, 0, 1], 0.08, 0.02));
+      const m = mouth(b), c = mix(add(belly, [0, 0.06, 0]), add(m, [0, -0.2 * U - 0.004, 0.055 * U]), w);
+      return pose(b, ...cradle(c, [0, 1, 0], [0, 0, 1], 0.08 * U, 0.02 * U));
     };
     clip('sip', [[0, straw(0.2, 0, 0)], [0.4, straw(0.22, 0.03, 0.75)], [Q.lips, straw(0.32, 0.08, 1)], [Q.lips + 0.5, straw(0.36, 0.09, 1)], [Q.lips + 1.0, straw(0.33, 0.08, 1)], [Q.done, straw(0.36, 0.09, 1)],
       [Q.done + 0.3, straw(0.02, -0.02, 0.5)], [Q.done + 0.6, straw(-0.08, -0.04, 0.3)], [ACT_CUES.sip.length, straw(0.05, 0.02, 0.1)]]);

@@ -235,6 +235,9 @@ export class Character {
     });
   }
 
+  /** Size of the model against its own units: what is keyed at 1 in a clip is this many metres. */
+  get scale(): number { return this.avatar?.scale ?? 0.94; }
+
   /** Remember a bone's animated rotation before changing it, so that the next frame starts from it again. */
   private touch(bone: THREE.Object3D): void {
     this.moved.push({ bone, q: (this.spare[this.moved.length] ??= new THREE.Quaternion()).copy(bone.quaternion) });

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import { saveLook } from '../../player/character/looks';
+import { CUES } from '../../player/Character';
 import { STEEP_ENTER, type Player } from '../../player/Player';
 import type { World } from '../../world/World';
 import type { Tree, Trees } from '../Trees';
 import type { Chest, Chests } from './Chests';
 import { ITEMS, type ItemId } from './defs';
 import type { Inventory } from './Inventory';
-import { makeHook, makePiton, Rope } from './models';
+import { makeHammer, makeHook, makePiton, Rope } from './models';
 import { GearRig } from './Rig';
 
 const RANGE = 48;            // how far the rope gun reaches, metres from the player
@@ -16,6 +17,12 @@ const HOOK_SPEED = 120;
 
 interface Target { point: THREE.Vector3; feet: THREE.Vector3; dist: number; kind: 'rock' | 'ground' | 'piton' | 'tree'; tree?: Tree; ok: boolean }
 interface Piton { pos: THREE.Vector3; normal: THREE.Vector3; mesh: THREE.Group }
+/** A piton on its way into the rock. `off` is where the rock really is, against where the clip expects it. */
+interface Driving { t: number; pos: THREE.Vector3; normal: THREE.Vector3; off: THREE.Vector3; hits: number }
+const smooth = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const M4 = new THREE.Matrix4();
+/** The way up along a rock face with this normal. */
+const upAlong = (n: THREE.Vector3, out: THREE.Vector3) => { out.set(0, 1, 0).addScaledVector(n, -n.y); return out.lengthSq() < 1e-4 ? out.set(0, 0, -1).addScaledVector(n, n.z).normalize() : out.normalize(); };
 type Offer = (text: string, fn: () => void) => void;
 
 /**
@@ -40,7 +47,12 @@ export class Gear {
   private shot: Target | null = null;
   private target: Target | null = null;
   private pitons: Piton[] = [];
-  private pitonRope = new Rope(0.011);
+  private pitonRope = new Rope(0.011); private pitonRope2 = new Rope(0.011);      // piton to fist, fist to harness
+  private spare = new THREE.Group();          // the piton in the left hand, then being hammered in
+  private hammer = makeHammer();
+  private driving: Driving | null = null;
+  private hangT = 0;
+  private back = new THREE.Vector3();         // where to stand on the rock again after a rest
   private hanging: Piton | null = null;
   private wasFlying = false;
   private tmp = new THREE.Vector3(); private tmp2 = new THREE.Vector3(); private n = new THREE.Vector3();
@@ -49,7 +61,10 @@ export class Gear {
   constructor(private player: Player, private world: World, private trees: Trees, private chests: Chests, readonly inventory: Inventory) {
     this.rig = new GearRig(player.character);
     this.hook.visible = false;
-    this.group.add(this.rope.mesh, this.pitonRope.mesh, this.hook, this.rig.jetLight);
+    // in the hand the piton points the way the thumb does: its own way into the rock is -Z
+    const inHand = makePiton(); inHand.scale.setScalar(1.5); inHand.rotation.x = Math.PI / 2;
+    this.spare.add(inHand); this.spare.visible = this.hammer.visible = false;
+    this.group.add(this.rope.mesh, this.pitonRope.mesh, this.pitonRope2.mesh, this.hook, this.rig.jetLight, this.spare, this.hammer);
     player.onZipEnd = (arrived) => this.zipEnded(arrived);
     chests.onLoot = (c) => this.loot(c);
     inventory.onChange(() => this.sync());
@@ -79,7 +94,9 @@ export class Gear {
     const mesh = makePiton();
     mesh.scale.setScalar(1.5);
     mesh.position.copy(pos);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    // out of the rock, the carabiner hanging down
+    const up = upAlong(normal, new THREE.Vector3());
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, normal), up, normal));
     this.group.add(mesh);
     const piton = { pos, normal, mesh };
     this.pitons.push(piton);
@@ -118,7 +135,8 @@ export class Gear {
   /** Prompts and hints of the tools themselves (an `Interact` overlay). */
   offers(offer: Offer, hint: (text: string) => void): void {
     const p = this.player;
-    if (p.state === 'wall') {
+    if (this.driving) hint('正在钉岩钉…');
+    else if (p.state === 'wall') {
       const near = this.nearPiton(1.9);
       if (near) offer('挂在岩钉上休息', () => this.hang(near));
       else if (this.inventory.hand === 'piton' && this.inventory.count('piton') > 0) hint('攀爬中 · 按 F 或鼠标左键钉入岩钉 · 空格 向上蹬 · C 松手');
@@ -179,21 +197,13 @@ export class Gear {
       if (this.tmp.lengthSq() > 1e-4) this.hook.quaternion.setFromUnitVectors(this.tmp2.set(0, 0, 1), this.tmp.normalize());
     }
 
-    // ---- resting on a piton
-    if (this.hanging) {
-      if (p.state !== 'pose') {
-        this.hanging = null; this.pitonRope.hide();
-        if (p.state === 'ground') p.grab();                    // back onto the rock, not sliding off it
-      } else {
-        this.tmp.set(p.pos.x - Math.sin(p.yaw) * 0.02, p.pos.y + 0.78, p.pos.z - Math.cos(p.yaw) * 0.02);
-        this.pitonRope.set(this.tmp2.copy(this.hanging.pos).addScaledVector(this.hanging.normal, 0.09).setY(this.hanging.pos.y - 0.1), this.tmp, 0);
-      }
-    }
+    if (this.driving) this.drive(dt);
+    if (this.hanging) this.rest(dt, time);
 
     // ---- glider and jetpack
     if (p.gliding && !this.wasGliding) this.onSound('glider');
     this.wasGliding = p.gliding;
-    this.rig.setGlider(p.gliding);
+    this.rig.setGlider(p.gliding, p.glideTime, p.steer);
     const flying = p.state === 'fly';
     if (flying && input) {
       const up = input.down('Space') ? 1 : 0;
@@ -323,28 +333,109 @@ export class Gear {
     return best;
   }
 
+  /** Start hammering a piton in at arm's reach. The clip `pitonDrive` does the work; `drive` moves the piton and the hammer. */
   private placePiton(): void {
-    const p = this.player, w = this.world, inv = this.inventory;
+    const p = this.player, inv = this.inventory, cue = CUES.pitonDrive.at;
+    if (this.driving) return;
     if (inv.count('piton') <= 0) { this.onNotice('岩钉用完了。宝箱里还有，挂在岩钉上按 R 也能收回来'); return; }
     if (this.nearPiton(2.4)) { this.onNotice('这里已经有一枚岩钉了'); return; }
-    w.normalAt(p.pos.x, p.pos.z, this.n);
-    // at arm's reach above the feet, measured along the face
-    const nl = Math.hypot(this.n.x, this.n.z) || 1, up = 1.5 * this.n.y;
-    const x = p.pos.x - (this.n.x / nl) * up, z = p.pos.z - (this.n.z / nl) * up;
-    const pos = new THREE.Vector3(x, w.heightAt(x, z), z), normal = w.normalAt(x, z, new THREE.Vector3());
-    inv.spend('piton');
-    inv.addPiton(pos.x, pos.y, pos.z, normal.x, normal.y, normal.z);       // sync() builds the mesh
-    this.onSound('piton');
-    this.onNotice(`钉好了 · 岩钉还剩 ${inv.count('piton')} 枚 · 按 E 可以挂上去休息`);
+    // where the clip puts it, a little above the head and 0.2 m in front of the feet, and the rock that is really there
+    const c = p.character, k = c.scale, root = c.root;
+    root.updateWorldMatrix(true, false);
+    const want = root.localToWorld(new THREE.Vector3(0, cue.height * k, 0.2 * k)), into = new THREE.Vector3(0, 0, 1).applyQuaternion(root.quaternion);
+    const pos = this.rockAlong(want, into, 0.5, 0.6);
+    if (!pos) { this.onNotice('这里的岩石钉不进去，换个地方试试'); return; }
+    const normal = this.world.climbNormalAt(pos.x, pos.z, new THREE.Vector3());
+    this.driving = { t: 0, pos, normal, off: new THREE.Vector3().subVectors(pos, want).clampLength(0, 0.28), hits: 0 };
+    p.gesture('pitonDrive', CUES.pitonDrive.length);
   }
 
+  /** The rock's surface on a line through `at` along `dir`, from `before` metres in front of it to `after` behind; null when there is none. */
+  private rockAlong(at: THREE.Vector3, dir: THREE.Vector3, before: number, after: number): THREE.Vector3 | null {
+    const w = this.world, q = new THREE.Vector3(), inside = (s: number) => { q.copy(at).addScaledVector(dir, s); return w.climbAt(q.x, q.z) > q.y; };
+    if (inside(-before)) return null;
+    for (let s = -before + 0.05; s <= after; s += 0.05) if (inside(s)) {
+      let a = s - 0.05, b = s;
+      for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (inside(m)) b = m; else a = m; }
+      return q.copy(at).addScaledVector(dir, b).clone();
+    }
+    return null;
+  }
+
+  private drive(dt: number): void {
+    const d = this.driving!, p = this.player, c = p.character, cue = CUES.pitonDrive.at, inv = this.inventory;
+    d.t += dt;
+    const t = d.t, done = t > CUES.pitonDrive.length;
+    if (p.state !== 'wall' || done) {
+      this.driving = null; this.spare.visible = this.hammer.visible = false;
+      for (const o of [this.spare, this.hammer]) { c.detach(o); this.group.add(o); }
+      return;
+    }
+    // the hands follow the real rock
+    const near = (a: number, b: number, e: number, f: number) => smooth((t - a) / (b - a)) * (1 - smooth((t - e) / (f - e)));
+    c.reach('L', c.hand('L', this.tmp).addScaledVector(d.off, near(0.3, 0.5, 2.5, 2.7)));
+    c.reach('R', c.hand('R', this.tmp).addScaledVector(d.off, near(0.8, 1.1, 2.0, 2.2)));
+    // from the belt to the rock in the left hand, then it stays there and goes in blow by blow
+    if (t > 0.26 && t < 0.56) { if (!this.spare.visible) { c.grip(this.spare, 'handL', this.tmp.set(0, 0.055, 0)); this.spare.visible = true; } }
+    else if (t >= 0.56 && d.hits < 3) {
+      if (this.spare.parent !== this.group) { c.detach(this.spare); this.group.add(this.spare); this.spare.scale.setScalar(1); }
+      const out = cue.depth * [1, 0.66, 0.33][d.hits];
+      this.spare.position.copy(d.pos).addScaledVector(d.normal, out);
+      const up = upAlong(d.normal, this.tmp2), into = this.n.copy(d.normal).negate();
+      this.spare.quaternion.setFromRotationMatrix(M4.makeBasis(this.dir.crossVectors(into, up), into, up));
+    }
+    if (t > 0.8 && !this.hammer.visible) { c.grip(this.hammer, 'handR'); this.hammer.visible = true; }
+    if (t > cue.hit3 + 0.36 && this.hammer.visible) this.hammer.visible = false;
+    const blows = [cue.hit1, cue.hit2, cue.hit3];
+    if (d.hits < 3 && t >= blows[d.hits]) {
+      d.hits++;
+      this.onSound('piton');
+      if (d.hits === 3) {
+        this.spare.visible = false;
+        inv.spend('piton');
+        inv.addPiton(d.pos.x, d.pos.y, d.pos.z, d.normal.x, d.normal.y, d.normal.z);       // sync() builds the mesh
+        this.onNotice(`钉好了 · 岩钉还剩 ${inv.count('piton')} 枚 · 按 E 可以挂上去休息`);
+      }
+    }
+  }
+
+  /** Sit back in the harness under a piton: the hips hang free of the rock, the feet stand against it. */
   private hang(piton: Piton): void {
-    const p = this.player, n = piton.normal, nl = Math.hypot(n.x, n.z) || 1;
-    const feet = this.below(piton.pos, n, 1.3);
-    // sit back off the rock, feet against it
-    const x = feet.x + (n.x / nl) * 0.42, z = feet.z + (n.z / nl) * 0.42;
-    this.hanging = piton;
-    p.startPose('hang', { x, z, y: feet.y + 0.12, yaw: Math.atan2(-n.x, -n.z) });
+    const p = this.player, n = piton.normal, nl = Math.hypot(n.x, n.z) || 1, ox = n.x / nl, oz = n.z / nl;
+    const hips = 0.93 * p.character.scale, y = piton.pos.y - 0.95;
+    // the rock at the height of the hips, straight out from the piton
+    let s = 0;
+    while (s < 3 && this.world.climbAt(piton.pos.x + ox * s, piton.pos.z + oz * s) > y) s += 0.04;
+    s += 0.56;
+    this.back.copy(this.below(piton.pos, n, 1.3));
+    this.hanging = piton; this.hangT = 0;
+    p.startPose('hang', { x: piton.pos.x + ox * s, z: piton.pos.z + oz * s, y: y - hips, yaw: Math.atan2(-ox, -oz) });
+  }
+
+  private rest(dt: number, time: number): void {
+    const p = this.player, c = p.character, piton = this.hanging!;
+    if (p.state !== 'pose') {
+      this.hanging = null; this.pitonRope.hide(); this.pitonRope2.hide();
+      if (p.state === 'ground') { p.teleport(this.back.x, this.back.z); p.grab(); }                    // back onto the rock, not sliding off it
+      return;
+    }
+    this.hangT += dt;
+    // a slow swing on the rope, and both soles on the rock wherever it is
+    const w = smooth((this.hangT - 0.1) / 0.5), fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    c.root.rotation.z += 0.035 * Math.sin(time * 1.1) * w;
+    c.root.updateWorldMatrix(true, true);
+    for (const side of ['L', 'R'] as const) {
+      const s = side === 'L' ? 1 : -1, k = c.scale, at = this.tmp.set(p.pos.x + fz * s * 0.15, p.pos.y + (side === 'L' ? 0.72 : 0.56) * k, p.pos.z - fx * s * 0.15);
+      const wall = this.rockAlong(at, this.dir.set(fx, 0, fz), 0, 1.0);
+      if (!wall) continue;
+      const n = this.world.climbNormalAt(wall.x, wall.z, this.n);
+      upAlong(n, this.tmp2);
+      c.reachFoot(side, wall.addScaledVector(n, 0.09).addScaledVector(this.tmp2, -0.05), this.tmp2.clone().addScaledVector(this.dir.set(fz * s, 0, -fx * s), 0.25).normalize(), n.clone(), w);
+    }
+    // the rope: from the piton through the right fist to the harness
+    const ring = this.tmp2.copy(piton.pos).addScaledVector(piton.normal, 0.09).setY(piton.pos.y - 0.1), fist = c.hand('R', new THREE.Vector3());
+    this.pitonRope.set(ring, fist, 0.0);
+    this.pitonRope2.set(fist, c.root.localToWorld(this.tmp.set(0, 1.0 * c.scale, 0.12)), 0.01);
   }
 
   private takePiton(piton: Piton): void {
@@ -354,10 +445,9 @@ export class Gear {
     this.pitons.splice(i, 1);
     this.inventory.removePiton(i);
     this.inventory.add('piton', 1);
-    this.hanging = null; this.pitonRope.hide();
+    this.hanging = null; this.pitonRope.hide(); this.pitonRope2.hide();
     const p = this.player;
-    // back on the rock where the feet were
-    p.teleport(p.pos.x - (piton.normal.x) * 0.42, p.pos.z - (piton.normal.z) * 0.42);
+    p.teleport(this.back.x, this.back.z);
     p.grab();
     this.onSound('piton');
     this.onNotice(`收回了岩钉 · 现在有 ${this.inventory.count('piton')} 枚`);
@@ -380,7 +470,7 @@ export class Gear {
     if (!this.inventory.has('jetpack')) { this.onNotice('还没有找到喷气背包。也可以按 Tab，在“背包”里打开飞行模式'); return; }
     if (p.state === 'fly') { p.stopFlying(); return; }
     if (p.state === 'zip' || this.phase === 'fly') return;
-    this.hanging = null; this.pitonRope.hide();
+    this.hanging = null; this.pitonRope.hide(); this.pitonRope2.hide();
     p.startFlying();
   }
 

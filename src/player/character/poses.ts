@@ -639,4 +639,4 @@ export const DANCES: { clip: string; name: string }[] = [
 ];
 
 /** The moments that matter in the clips that handle things, in seconds from the start of the clip (see acts.ts), and the hand that holds the item. */
-export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; at: Record<string, number> }> = { ...ACT_CUES };
+export const CUES: Record<string, { hand: 'handL' | 'handR'; length: number; pull?: number; at: Record<string, number> }> = { ...ACT_CUES };

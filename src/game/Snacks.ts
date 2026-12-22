@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import type { Anim } from '../player/character/Animator';
 import type { Player } from '../player/Player';
 import { CUES } from '../player/Character';
+import { NUT_R, PALM } from '../player/character/acts';
 import type { World } from '../world/World';
 
-type Food = 'coconut' | 'banana' | 'juice';       // juice: a half shell handed over ready to drink (the beach bar)
+/** juice: a young coconut with a straw from the bar; skewer: grilled fish on a stick from the market */
+type Food = 'coconut' | 'banana' | 'juice' | 'skewer';
 type Hand = 'handR' | 'handL';
 
 const V = () => new THREE.Vector3();
+const A = V(), B = V(), T = V(), FL = V(), FR = V(), M = new THREE.Matrix4();
+const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
 const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const pickOne = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -38,25 +42,17 @@ function bananaPart(t0: number, t1: number, a0: number, a1: number, scale: numbe
   return g;
 }
 
-/** How far the half shell is tipped through the drink clip: seconds into it, 0 to 1. */
-const TIP: [number, number][] = [[0, 0], [0.4, 0], [0.66, 0.15], [1.0, 0.6], [1.25, 0.85], [1.5, 1], [1.76, 1], [1.95, 0], [2.2, 0]];
-
 interface Banana { group: THREE.Group; strips: THREE.Object3D[]; flesh: THREE.Mesh[] }
 interface Loose { obj: THREE.Object3D; vel: THREE.Vector3; spin: number; life: number }
 interface Step { at: number; fn: () => void }
-
-/** How each thing sits in the hand that holds it: metres off the palm, metres along the fingers, and its turn there. */
-export const GRIP: Record<string, { off: number; along: number; side: number; rot: [number, number, number] }> = {
-  banana: { off: 0.035, along: 0.085, side: 0.005, rot: [Math.PI / 2, 0, 0] },
-  peel: { off: 0.035, along: 0.085, side: 0, rot: [Math.PI / 2, 0, 0] },
-  nut: { off: 0.078, along: 0.08, side: 0, rot: [0, 0, 0] },
-  half: { off: 0.07, along: 0.08, side: 0, rot: [0, Math.PI, 0] },       // the round side in the palm
-};
+/** Something on its way into a hand: where it was in that hand's frame as it changed over, and where it belongs. */
+interface Pass { obj: THREE.Object3D; t: number; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion }
 
 /**
  * Eating and drinking, played out step by step on the character's own clips: the banana is peeled strip by strip and
- * gets shorter with every bite, the coconut is knocked on the knee until it splits, then tipped back and drunk, and
- * what is left over is thrown away. Just for the fun of it: there are no hunger stats.
+ * gets shorter with every bite, the coconut is knocked open on the ground, then tipped back and drunk, and what is left
+ * over is thrown away. Whatever is in both hands is placed from the two palms every frame, so it never leaves them.
+ * Just for the fun of it: there are no hunger stats.
  */
 export class Snacks {
   onSay: (text: string) => void = () => {};
@@ -66,11 +62,14 @@ export class Snacks {
   private nut: THREE.Object3D | null = null;
   private cup: { group: THREE.Group; water: THREE.Mesh } | null = null;
   private lid: THREE.Object3D | null = null;
+  private drink: THREE.Group | null = null;
+  private skewer: { group: THREE.Group; bits: THREE.Object3D[] } | null = null;
   private loose: Loose[] = [];
   private pour: [number, number] | null = null;      // when the water starts and stops going down
   private peels: number[] = [];          // when each strip of peel starts to come down
-  private sip: { t0: number; ref: THREE.Quaternion | null } | null = null;      // drinking: when the clip started, and the head's turn as it began
-  private readonly marks = { head: new THREE.Object3D(), palmL: new THREE.Object3D(), palmR: new THREE.Object3D() };
+  private both: THREE.Object3D | null = null;        // what lies between the two palms
+  private brought = 0;                               // 0 to 1 while the hands come together around it
+  private passing: Pass | null = null;
 
   constructor(private player: Player, private world: World, private scene: THREE.Object3D) {}
 
@@ -81,70 +80,81 @@ export class Snacks {
     if (this.meal) return false;
     const c = this.player.character, steps: Step[] = [];
     const len = (name: string) => c.duration(name) || CUES[name].length;
-    const sound = (at: number, name: string, volume: number, rate = 1) => steps.push({ at, fn: () => this.onSound(name, volume, rate * (0.95 + Math.random() * 0.1)) });
+    const on = (at: number, fn: () => void) => steps.push({ at, fn });
+    const sound = (at: number, name: string, volume: number, rate = 1) => on(at, () => this.onSound(name, volume, rate * (0.95 + Math.random() * 0.1)));
     // the clips run as the player's gesture one after another: each starts from its first frame as the one before ends
-    const play = (at: number, name: string) => { const n = len(name); steps.push({ at: Math.max(0, at - 0.03), fn: () => this.player.gesture(name as Anim, n + 0.2) }); return at + n; };
+    const play = (at: number, name: string) => { const n = len(name); on(Math.max(0, at - 0.03), () => this.player.gesture(name as Anim, n + 0.2)); return at + n; };
+    const say = (at: number, lines: string[]) => on(at, () => this.onSay(pickOne(lines)));
+    const munch = (at: number, bit: () => void) => on(at, () => { bit(); this.onSound('munch', 0.8, 0.95 + Math.random() * 0.1); });
     let t = 0;
-    this.peels = []; this.sip = null; this.pour = null;
+    this.peels = []; this.pour = null; this.passing = null;
     if (what === 'banana') {
       const b = this.bananaItem();
       b.strips.forEach((s) => { s.rotation.x = 0; (s.userData.curl as THREE.Object3D).rotation.x = 0; });
       b.flesh.forEach((f) => { f.visible = true; });
-      this.hold(b.group, 'handL', 'banana');
-      // peel: three pulls, one strip each
+      // out of the pocket, peeled with three pulls, one strip each
+      this.take(b.group, 'handL');
       const peel = CUES.peel.at;
       for (const at of [peel.pull1, peel.pull2, peel.pull3]) { this.peels.push(at); sound(at + 0.05, 'rustle', 0.3, 1.6); }
       t = play(0, 'peel');
       // three bites: each takes a piece off the top, then two chews
-      for (let i = 0; i < 3; i++) {
+      ['bite', 'bite2', 'bite3'].forEach((name, i) => {
         const at = CUES.bite.at;
-        steps.push({ at: t + at.bite, fn: () => { b.flesh[b.flesh.length - 1 - i].visible = false; this.onSound('munch', 0.8, 0.95 + Math.random() * 0.1); } });
+        munch(t + at.bite + 0.04, () => { b.flesh[b.flesh.length - 1 - i].visible = false; });
         sound(t + at.chew1, 'munch', 0.4, 1.1); sound(t + at.chew2, 'munch', 0.32, 1.18);
-        t = play(t, 'bite');
-      }
-      steps.push({ at: t - 0.02, fn: () => this.hold(b.group, 'handR', 'peel') });
-      steps.push({ at: t + CUES.toss.at.release, fn: () => { this.fling(b.group); this.onSound('whoosh', 0.25, 1.4); } });
-      steps.push({ at: t + 0.2, fn: () => this.onSay(pickOne(['香蕉真甜', '软软糯糯，好吃', '吃完一根香蕉'])) });
+        t = play(t, name);
+      });
+      on(t + 0.1, () => this.pass(b.group, 'handR'));
+      on(t + CUES.toss.at.release, () => { this.fling(b.group); this.onSound('whoosh', 0.25, 1.4); });
+      say(t + 0.2, ['香蕉真甜', '软软糯糯，好吃', '吃完一根香蕉']);
+      t = play(t, 'toss');
+    } else if (what === 'skewer') {
+      const k = this.skewerItem(), at = CUES.nibble.at;
+      k.bits.forEach((o) => { o.visible = true; });
+      this.take(k.group, 'handR');
+      [at.bite1, at.bite2].forEach((bite, i) => {
+        munch(bite + 0.05, () => { k.bits[k.bits.length - 1 - i].visible = false; });
+        sound(bite + 0.5, 'munch', 0.4, 1.1); sound(bite + 0.8, 'munch', 0.32, 1.18);
+      });
+      t = play(0, 'nibble');
+      on(t + CUES.toss.at.release, () => { this.fling(k.group); this.onSound('whoosh', 0.25, 1.4); });
       t = play(t, 'toss');
     } else if (what === 'juice') {
-      const cup = this.cupItem(); cup.water.scale.setScalar(1); cup.water.visible = true;
-      const d = CUES.drink.at;
-      steps.push({ at: 0, fn: () => this.cradle(0) });
-      this.pour = [d.lips, d.tipped + 0.2];
-      for (const u of [0.12, 0.42, 0.72, 1.0]) sound(d.lips + u * (d.tipped + 0.15 - d.lips), 'gulp', 0.55);
-      steps.push({ at: d.breath - 0.1, fn: () => this.onSay(pickOne(['冰镇椰子汁，透心凉', '再来一杯也不嫌多', '吧台的椰子汁真不错'])) });
-      t = play(0, 'drink');
-      steps.push({ at: t - 0.03, fn: () => { this.sip = null; this.scene.remove(cup.group); } });
+      const d = CUES.sip.at;
+      this.cradle(this.drinkItem());
+      for (const u of [0.15, 0.5, 0.85]) sound(d.lips + u * (d.done - d.lips), 'gulp', 0.5);
+      say(d.done + 0.3, ['冰镇椰子汁，透心凉', '再来一杯也不嫌多', '吧台的椰子汁真不错']);
+      t = play(0, 'sip');
+      t = play(t, 'sip');
+      for (const u of [0.15, 0.5, 0.85]) sound(t - len('sip') + d.lips + u * (d.done - d.lips), 'gulp', 0.5);
+      t -= 0.9;
     } else {
-      const nut = this.nutItem();
-      this.hold(nut, 'handR', 'nut');
-      // two knocks on the knee: the second one splits it, and the half that comes off drops to the ground
-      const hit = CUES.crack.at.impact;
-      steps.push({ at: hit, fn: () => { this.onSound('knock', 0.85, 1); this.onSound('crack', 0.28, 1.2); } });
-      t = play(0, 'crack');
-      steps.push({
-        at: t + hit, fn: () => {
-          this.onSound('knock', 0.6, 1.2); this.onSound('crack', 0.9, 0.85);
-          c.detach(nut);
-          const cup = this.cupItem(); cup.water.scale.setScalar(1); cup.water.visible = true;
-          this.hold(cup.group, 'handR', 'half');
-          const lid = this.lidItem();
-          this.scene.add(lid); cup.group.getWorldPosition(lid.position); lid.scale.setScalar(1); lid.rotation.set(0, Math.random() * 6, Math.PI);
-          this.loose = this.loose.filter((l) => l.obj !== lid);
-          this.loose.push({ obj: lid, vel: this.aim(0.9, 1.6, 0.5), spin: 7, life: 3.2 });
-        },
+      const nut = this.nutItem(), at = CUES.crack.at;
+      this.cradle(nut);
+      // squat down, two knocks on the ground: the second one cracks it, and the top half falls away as the hands part it
+      on(at.hit1, () => { this.onSound('knock', 0.85, 1); this.onSound('crack', 0.28, 1.2); });
+      on(at.hit2, () => { this.onSound('knock', 0.75, 1.15); this.onSound('crack', 0.7, 0.95); });
+      on(at.split, () => {
+        this.onSound('crack', 0.9, 0.85);
+        const cup = this.cupItem(); cup.water.scale.setScalar(1); cup.water.visible = true;
+        const lid = this.lidItem();
+        nut.updateWorldMatrix(true, false);
+        nut.getWorldPosition(lid.position); nut.getWorldQuaternion(lid.quaternion);
+        lid.quaternion.multiply(HALF_TURN); lid.scale.setScalar(1);
+        this.scene.add(lid);
+        this.loose = this.loose.filter((l) => l.obj !== lid);
+        this.loose.push({ obj: lid, vel: this.aim(0.5, 1.5, 1.1), spin: 6, life: 3.2 });
+        this.scene.remove(nut);
+        this.cradle(cup.group);
       });
-      t = play(t, 'crack');
-      // both hands lift the half that is left to the lips
+      t = play(0, 'crack');
       const d = CUES.drink.at;
-      const t0 = t;
-      steps.push({ at: t0 - 0.02, fn: () => this.cradle(t0) });
-      this.pour = [t + d.lips, t + d.tipped + 0.2];
-      for (const u of [0.12, 0.42, 0.72, 1.0]) sound(t + d.lips + u * (d.tipped + 0.15 - d.lips), 'gulp', 0.55);
-      steps.push({ at: t + d.breath - 0.1, fn: () => this.onSay(pickOne(['椰子汁清甜解渴', '咕咚咕咚，真凉快', '喝完一个椰子'])) });
+      this.pour = [t + d.lips, t + d.tipped + 0.35];
+      for (const u of [0.12, 0.42, 0.72, 1.0]) sound(t + d.lips + u * (d.tipped + 0.3 - d.lips), 'gulp', 0.55);
+      say(t + d.breath - 0.1, ['椰子汁清甜解渴', '咕咚咕咚，真凉快', '喝完一个椰子']);
       t = play(t, 'drink');
-      steps.push({ at: t - 0.03, fn: () => { this.sip = null; if (this.cup) { this.cup.water.visible = false; this.hold(this.cup.group, 'handR', 'half'); } } });
-      steps.push({ at: t + CUES.toss.at.release, fn: () => { if (this.cup) this.fling(this.cup.group); this.onSound('whoosh', 0.25, 1.2); } });
+      on(t + 0.06, () => { this.cupItem().water.visible = false; this.pass(this.cupItem().group, 'handR', true); });
+      on(t + CUES.toss.at.release, () => { this.fling(this.cupItem().group); this.onSound('whoosh', 0.25, 1.2); });
       t = play(t, 'toss');
     }
     steps.sort((a, b) => a.at - b.at);
@@ -162,78 +172,85 @@ export class Snacks {
     while (m.steps.length && m.steps[0].at <= m.t) m.steps.shift()!.fn();
     const t = m.t;
     if (this.banana) this.peels.forEach((at, i) => {
-      const fold = this.banana!.strips[i], k = ease((t - at) / 0.22);
+      const fold = this.banana!.strips[i], k = ease((t - at) / CUES.peel.pull!);
       fold.rotation.x = 1.75 * k; (fold.userData.curl as THREE.Object3D).rotation.x = 0.95 * k;
     });
     if (this.pour && this.cup) this.cup.water.scale.setScalar(Math.max(0.04, 1 - 0.96 * ease((t - this.pour[0]) / (this.pour[1] - this.pour[0]))));
-    if (this.sip && this.cup) this.carry(this.cup.group, t - this.sip.t0);
+    if (this.passing) {
+      const g = this.passing, k = ease((g.t += dt) / 0.16);
+      g.obj.position.lerpVectors(g.p0, g.p1, k); g.obj.quaternion.slerpQuaternions(g.q0, g.q1, k);
+      if (k >= 1) this.passing = null;
+    }
+    this.brought = Math.min(1, m.t / 0.5);
+    if (this.both) this.between(this.both);
     m.t += dt;
     if (m.t >= m.end) this.stop();
   }
 
   private stop(): void {
-    const c = this.player.character;
-    for (const o of [this.banana?.group, this.nut, this.cup?.group, this.lid]) if (o && o.parent && o.parent !== this.scene) c.detach(o);
-    if (this.sip && this.cup) this.scene.remove(this.cup.group);
-    for (const m of Object.values(this.marks)) c.detach(m);
-    this.sip = null;
+    const c = this.player.character, inAir = new Set(this.loose.map((l) => l.obj));
+    for (const o of this.warm()) if (o.parent && !inAir.has(o)) { c.detach(o); this.scene.remove(o); }
+    this.both = null; this.passing = null;
     if (this.meal && this.meal.t < this.meal.end - 0.05) this.player.gesture('idle', 0);
     this.meal = null;
   }
 
   // ---------------------------------------------------------------- things held
-  private hold(obj: THREE.Object3D, hand: Hand, grip: string): void {
-    const c = this.player.character, g = GRIP[grip];
-    c.detach(obj);
+  /** Into one fist: see `Character.grip` for how things sit in it. */
+  private take(obj: THREE.Object3D, hand: Hand): void {
+    this.drop(obj);
+    this.player.character.grip(obj, hand);
+  }
+
+  /** Into both hands: from here on it is placed between the palms every frame. */
+  private cradle(obj: THREE.Object3D): void {
+    this.drop(obj);
+    this.scene.add(obj);
+    obj.scale.setScalar(1);
+    this.both = obj;
+  }
+
+  private drop(obj: THREE.Object3D): void {
+    this.player.character.detach(obj);
     this.loose = this.loose.filter((l) => l.obj !== obj);
-    c.attach(obj, hand);
-    // bones carry the scale of the rig: keep the item at its real size
-    // (hand bones: fingers along +Y, palm facing -X on the right hand and +X on the left)
-    const s = V().set(1, 1, 1);
-    obj.parent?.getWorldScale(s);
-    const k = 1 / (s.x || 1), side = hand === 'handR' ? -1 : 1;
-    obj.scale.setScalar(k);
-    obj.position.set(side * g.off * k, g.along * k, g.side * k);
-    obj.rotation.set(g.rot[0], side * g.rot[1], side * g.rot[2]);
+    if (this.both === obj) this.both = null;
   }
 
-  /** Both hands take the half shell: from here until the drink is over it is placed by `carry`, not by one hand. */
-  private cradle(t0: number): void {
-    const c = this.player.character, cup = this.cup;
-    if (!cup) return;
-    c.detach(cup.group);
-    this.scene.add(cup.group);
-    cup.group.scale.setScalar(1);
-    const m = this.marks;
-    c.attach(m.head, 'head'); c.attach(m.palmL, 'handL'); c.attach(m.palmR, 'handR');
-    const s = V().set(1, 1, 1);
-    m.palmL.parent?.getWorldScale(s);
-    const k = 1 / (s.x || 1);
-    m.palmL.position.set(0.035 * k, 0.085 * k, 0); m.palmR.position.set(-0.035 * k, 0.085 * k, 0);
-    this.sip = { t0, ref: null };
-  }
-
-  /**
-   * The half shell during the drink, `u` seconds into the clip: between the palms on the way up and down, and at the
-   * mouth its near rim rests on the lips while it tips towards the face, following the head as it goes back.
-   */
-  private carry(cup: THREE.Object3D, u: number): void {
-    const p = this.player, c = p.character, m = this.marks, sip = this.sip!;
+  /** Between the palms. The clips lay them on either side of it: its +X is the way its top faces, its +Y the way away from the body. */
+  private between(obj: THREE.Object3D): void {
+    const c = this.player.character;
     c.root.updateWorldMatrix(true, true);
-    const H = c.height / 1.7, R = 0.085;
-    const fwd = V().set(Math.sin(p.yaw), 0, Math.cos(p.yaw)), up = V().set(0, 1, 0);
-    const hands = m.palmL.getWorldPosition(V()).add(m.palmR.getWorldPosition(V())).multiplyScalar(0.5);
-    // how far the head has gone back since the shell came up
-    const headQ = m.head.getWorldQuaternion(new THREE.Quaternion()), lean = new THREE.Quaternion();
-    if (u >= 0.4) { sip.ref ??= headQ.clone().invert(); lean.multiplyQuaternions(headQ, sip.ref); }
-    let tip = 0;
-    for (let i = 1; i < TIP.length; i++) if (u <= TIP[i][0] || i === TIP.length - 1) { tip = THREE.MathUtils.lerp(TIP[i - 1][1], TIP[i][1], THREE.MathUtils.clamp((u - TIP[i - 1][0]) / (TIP[i][0] - TIP[i - 1][0]), 0, 1)); break; }
-    const a = 1.08 * tip, at = ease((u - 0.42) / 0.24) * (1 - ease((u - 1.76) / 0.19));
-    const open = V().copy(up).multiplyScalar(Math.cos(a)).addScaledVector(fwd, -Math.sin(a)).applyQuaternion(lean);      // the way the shell opens
-    const far = V().copy(up).multiplyScalar(Math.sin(a)).addScaledVector(fwd, Math.cos(a)).applyQuaternion(lean);        // from the near rim to the far one
-    const lips = m.head.getWorldPosition(V()).add(V().copy(fwd).multiplyScalar(0.112 * H).addScaledVector(up, 0.036 * H).applyQuaternion(lean));
-    cup.position.copy(lips).addScaledVector(far, R * 0.86).lerp(hands, 1 - at);
-    cup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(open, far, V().crossVectors(open, far)));
+    c.hand('L', A, true); c.hand('R', B, true);
+    c.handAxes('L', T, FL); c.handAxes('R', T, FR);
+    const left = T.subVectors(A, B).normalize(), far = FL.add(FR), k = ease(this.brought);
+    if (k < 1) {
+      // the arms are still on their way up from the sides: it comes up level in front of the belly
+      const fwd = this.aim(0, 0, 1);
+      A.addScaledVector(fwd, 0.5 * (1 - k)); far.multiplyScalar(0.5 * k).addScaledVector(fwd, 1 - k);
+    }
+    far.addScaledVector(left, -far.dot(left)).normalize();
+    const open = FR.crossVectors(far, left);
+    obj.position.addVectors(A, B).multiplyScalar(0.5).addScaledVector(open, obj === this.nut ? 0.012 : obj === this.drink ? 0.02 : 0.03);
+    obj.quaternion.setFromRotationMatrix(M.makeBasis(open, far, left));
+  }
+
+  /** From wherever it is now into another hand, without a jump: into the fist, or lying in the open palm. */
+  private pass(obj: THREE.Object3D, hand: Hand, inPalm = false): void {
+    obj.updateWorldMatrix(true, false);
+    const c = this.player.character, p = obj.getWorldPosition(V()), q = obj.getWorldQuaternion(new THREE.Quaternion());
+    this.take(obj, hand);
+    const bone = obj.parent;
+    if (!bone) return;
+    if (inPalm) {
+      const s = hand === 'handL' ? 1 : -1;
+      obj.position.set(s * (PALM.off + NUT_R * obj.scale.x), PALM.along, 0);
+      obj.quaternion.setFromAxisAngle(T.set(0, 1, 0), s > 0 ? 0 : Math.PI);          // the hollow side away from the palm
+    }
+    const p1 = obj.position.clone(), q1 = obj.quaternion.clone();
+    obj.position.copy(bone.worldToLocal(p));
+    obj.quaternion.copy(bone.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+    this.passing = { obj, t: 0, p0: obj.position.clone(), q0: obj.quaternion.clone(), p1, q1 };
+    c.root.updateWorldMatrix(true, true);
   }
 
   /** A velocity in the character's own frame: metres per second to its right, up and forwards. */
@@ -247,6 +264,7 @@ export class Snacks {
     if (!obj.parent || obj.parent === this.scene) return;
     obj.updateWorldMatrix(true, false);
     const pos = obj.getWorldPosition(V()), q = obj.getWorldQuaternion(new THREE.Quaternion());
+    this.passing = null;
     this.player.character.detach(obj);
     this.scene.add(obj);
     obj.position.copy(pos); obj.quaternion.copy(q); obj.scale.setScalar(1);
@@ -271,7 +289,7 @@ export class Snacks {
   }
 
   /** Everything that is held while eating, built now, so that `Game.prewarm` can draw it once behind the loading screen. */
-  warm(): THREE.Object3D[] { return [this.bananaItem().group, this.nutItem(), this.cupItem().group, this.lidItem()]; }
+  warm(): THREE.Object3D[] { return [this.bananaItem().group, this.nutItem(), this.cupItem().group, this.lidItem(), this.drinkItem(), this.skewerItem().group]; }
 
   private bananaItem(): Banana {
     if (this.banana) return this.banana;
@@ -341,6 +359,39 @@ export class Snacks {
     water.rotation.y = Math.PI / 2; water.position.x = -0.012;
     group.add(water);
     return (this.cup = { group, water });
+  }
+
+  /** A young coconut with its top cut off and a straw: the top faces +X, the straw leans back to the drinker (-Y). */
+  private drinkItem(): THREE.Group {
+    if (this.drink) return this.drink;
+    const g = new THREE.Group(), body = new THREE.Group();
+    const green = new THREE.MeshStandardMaterial({ color: 0x7fa24a, roughness: 0.6 }), white = new THREE.MeshStandardMaterial({ color: 0xf6f1de, roughness: 0.7 });
+    const profile = [[0.001, -0.085], [0.04, -0.08], [0.066, -0.05], [0.079, -0.012], [0.078, 0.02], [0.066, 0.045], [0.044, 0.062]].map(([x, y]) => new THREE.Vector2(x, y));
+    const top = [[0.044, 0.062], [0.034, 0.063], [0.03, 0.05], [0.001, 0.046]].map(([x, y]) => new THREE.Vector2(x, y));
+    body.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 24), green), new THREE.Mesh(new THREE.LatheGeometry(top, 24), white));
+    const straw = new THREE.CatmullRomCurve3([V().set(0, 0.04, 0.012), V().set(0, 0.13, -0.012), V().set(0, 0.165, -0.026), V().set(0, 0.2, -0.055)]);
+    body.add(new THREE.Mesh(new THREE.TubeGeometry(straw, 16, 0.0042, 8), new THREE.MeshStandardMaterial({ color: 0xe86a5a, roughness: 0.45 })));
+    // drawn standing up with the drinker at -Z: lay it into the axes of `between`
+    body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().set(0, 0, 1), V().set(1, 0, 0), V().set(0, 1, 0)));
+    g.add(body);
+    g.traverse((o) => { o.castShadow = true; });
+    return (this.drink = g);
+  }
+
+  /** Grilled fish on a bamboo stick, held by the lower end. The upper two pieces go with the two bites. */
+  private skewerItem(): { group: THREE.Group; bits: THREE.Object3D[] } {
+    if (this.skewer) return this.skewer;
+    const group = new THREE.Group(), bits: THREE.Object3D[] = [];
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.34, 6), new THREE.MeshStandardMaterial({ color: 0xd8b67a, roughness: 0.8 }));
+    stick.position.y = 0.08; group.add(stick);
+    const meat = new THREE.MeshStandardMaterial({ color: 0xb8763a, roughness: 0.6 }), char = new THREE.MeshStandardMaterial({ color: 0x7a4522, roughness: 0.7 });
+    [0.085, 0.125, 0.165, 0.205].forEach((y, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.021, 14, 10), i % 2 ? char : meat);
+      m.scale.set(1.15, 0.92, 0.75); m.position.y = y; group.add(m);
+      if (i >= 2) bits.push(m);
+    });
+    group.traverse((o) => { o.castShadow = true; });
+    return (this.skewer = { group, bits });
   }
 
   private lidItem(): THREE.Object3D { return (this.lid ??= this.half()); }

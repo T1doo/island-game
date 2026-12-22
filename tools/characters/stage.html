@@ -87,7 +87,7 @@ const press = (k) => { hits.add(k); };
 // ---- acts: what happens before the clock starts, and the things to do at set times after that
 const LOOP = ['walk', 'run'];
 const plan = [];           // [seconds, fn]
-if (['banana', 'coconut', 'juice'].includes(act)) { run(0.5); snacks.eat(act); }
+if (['banana', 'coconut', 'juice', 'skewer'].includes(act)) { run(0.5); snacks.eat(act); }
 else if (act === 'fish') {
   run(0.5); fishing.offer(player).act();
   Math.random = () => 0.5;
