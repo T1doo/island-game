@@ -121,6 +121,12 @@ export class Terrain {
     const hAt = (i: number, j: number) => (i >= 0 && j >= 0 && i < n && j < n ? q.h[j * n + i] : this.world.surfaceTerrainAt(q.x + i * d, q.z + j * d));
     return gridGeometry((n - 1) / stride, stride * 0.35 + 0.5, cache, (i, j, pos, nor, v, drop) => {
       const a = i * stride, b = j * stride;
+      if (drop > 0) {      // where the edge runs up a cliff, the square next door, drawn finer or coarser, may lie metres lower: reach down to the lowest it can be
+        const reach = Math.max(8, stride * 2), alongX = b === 0 || b === n - 1, alongZ = a === 0 || a === n - 1;
+        let low = Infinity;
+        for (let k = -reach; k <= reach; k++) { if (alongX) low = Math.min(low, hAt(a + k, b)); if (alongZ) low = Math.min(low, hAt(a, b + k)); }
+        drop = Math.max(drop, hAt(a, b) - low + 0.4);
+      }
       pos[v * 3] = q.x + a * d; pos[v * 3 + 1] = hAt(a, b) - drop; pos[v * 3 + 2] = q.z + b * d;
       // on steep faces the slope is taken over a metre and a half: point by point, every little rill would be a stripe of light
       let nx = hAt(a - stride, b) - hAt(a + stride, b), nz = hAt(a, b - stride) - hAt(a, b + stride), ny = 2 * e;

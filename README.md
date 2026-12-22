@@ -165,6 +165,8 @@
 - 飞镖（301）：移动鼠标瞄准，按住左键稳住手，圈最小的时候松开；从 301 往下扣，正好扣到 0 获胜，扣过头这一轮不算
 - 手机上滑动屏幕瞄准或推杆，大按钮蓄力、踢球、出镖，台球多一个杆法按钮
 
+代码在 `src/game/parlour/`：`pool.ts`、`foos.ts`、`board.ts` 是物理和规则（不依赖画面，可以单独跑），`Billiards.ts`、`Foosball.ts`、`Darts.ts` 是画面和操作，`Parlour.ts` 按家具名（`billiard_table`、`table_football`、`dartboard`）给每栋建筑配上游戏，新建筑摆上家具就能玩。会动的零件在 `tools/villa/games_items.py`，用 `build_kit.py --own games` 打包成 `games_kit.glb`。
+
 ### 象棋、国际象棋和五子棋
 
 林风阁楼上的棋桌（以后别处的棋桌也一样）走到凳子边按 `E` 坐下，每次都从开局摆好的样子开始，你先走，再来一局时换对方先走。
@@ -175,8 +177,6 @@
 - 赢了，下一局对手会想得更深；输了会放松一点。悔过棋的那一局不算连赢
 
 规则和棋手在 `src/game/parlour/chess/`（不依赖画面，对手在 Web Worker 里想，最多两秒），画面和操作在 `BoardGame.ts`。摆上家具 `xiangqi_table`、`xiangqi_stone`（户外石桌）、`chess_table`、`gomoku_table` 就能玩；棋盘尺寸在 `tools/villa/games_items.py` 的 `BOARDS` 和 `BoardGame.ts` 的 `FORM` 里，要一起改。
-
-代码在 `src/game/parlour/`：`pool.ts`、`foos.ts`、`board.ts` 是物理和规则（不依赖画面，可以单独跑），`Billiards.ts`、`Foosball.ts`、`Darts.ts` 是画面和操作，`Parlour.ts` 按家具名（`billiard_table`、`table_football`、`dartboard`）给每栋建筑配上游戏，新建筑摆上家具就能玩。会动的零件在 `tools/villa/games_items.py`，用 `build_kit.py --own games` 打包成 `games_kit.glb`。
 
 
 

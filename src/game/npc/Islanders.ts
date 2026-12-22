@@ -25,6 +25,8 @@ import type { Spot, Spots } from './Spots';
 import { Voices } from './Voices';
 import { SKY_LINES, type Occasion } from './weatherLines';
 
+/** seconds left for the wave after somebody has looked back into the telescope */
+const WAVE = 3.2;
 export interface IslandersHost {
   world: World; player: Player; models: Models; audio: AudioSystem; camera: THREE.PerspectiveCamera; spots: Spots;
   campfire: Campfire;
@@ -212,14 +214,16 @@ export class Islanders {
     // the nearest few in full, others simplified, nobody that is out of the picture
     this.order.sort((a, b) => a.distance - b.distance);
     let full = mobile ? 4 : 7;
-    const reach = mobile ? 15 : 24, far = mobile ? 110 : 170;
+    const reach = mobile ? 15 : 24, far = mobile ? 110 : 170, lens = camera.fov < 20 ? 40 / camera.fov : 1;       // a telescope brings them nearer
+    this.spied(dt, lens > 1);
     for (const n of this.order) {
       let d = 0;
-      if (!n.hidden && n.distance < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
+      if (!n.hidden && n.distance / lens < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
         d = 1;
         // a little further out before somebody who is drawn in full loses it again
-        if (full > 0 && n.distance < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }
+        if (full > 0 && n.distance / lens < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }
       }
+      if (n === this.glass.who && !n.hidden) d = 2;
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
       if (n === this.five?.who) this.slap(n, player);
@@ -261,6 +265,31 @@ export class Islanders {
   /** what the player keeps doing and somebody joined in with */
   private joined = '';
   private five: { who: Npc; since: number; clapped: boolean } | null = null;
+
+  /** Somebody with binoculars of their own notices the telescope that rests on them: they look back, straight into it, and wave. */
+  private spied(dt: number, scope: boolean): void {
+    const g = this.glass;
+    if (!scope) { g.stare = 0; g.luck = -1; g.who = null; this.sharp = null; return; }
+    if (g.who) {
+      const was = g.left; g.left -= dt;
+      if (was > WAVE && g.left <= WAVE) g.who.respond('wave', 0, 0.1);
+      if (g.left < 0) { g.who = null; this.sharp = null; }
+      return;
+    }
+    if (g.luck < 0) g.luck = Math.random();
+    if (g.met && g.luck > 0.35) return;                         // the first time for certain, now and then after that
+    const c = this.host.camera, to = c.getWorldDirection(P);
+    const n = this.all.find((o) => o.owns('binoculars') && o.free && o.distance > 30 && V.copy(o.pos).setY(o.pos.y + 1.4).sub(c.position).normalize().dot(to) > 0.9994);
+    g.stare = n ? g.stare + dt : 0;
+    if (!n || g.stare < 0.7) return;
+    n.respond('n_glass', 5.2, 0.8, null, ['binoculars']);
+    g.who = n; g.left = WAVE + 6; g.met = true; g.luck = 1;
+    this.sharp = n.pos;
+    this.host.happened('glass.back');
+  }
+  /** whom the telescope is brought to bear on, for as long as they look back */
+  sharp: THREE.Vector3 | null = null;
+  private glass: { stare: number; luck: number; left: number; met: boolean; who: Npc | null } = { stare: 0, luck: -1, left: 0, met: false, who: null };
 
   /** Whoever is near and has seen it answers a wave, claps for a somersault, dances along. */
   private react(player: Player): void {
