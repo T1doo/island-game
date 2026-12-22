@@ -332,8 +332,12 @@ export class Game {
     if (params.has('give')) for (const id of ['ropegun', 'glider', 'jetpack', 'gloves', 'map', 'hatPirate', 'crown', 'lei', 'necklace', 'parrot', 'shades', 'flower'] as const) { this.inventory.add(id, 1); if (id === 'ropegun') this.inventory.add('piton', 8); }
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
-    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.world.clipBoom(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max)))));
-    this.first = new FirstPerson(this.player, this.rig, this.camera, { waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z), clip: (o, d, max) => this.rig.clip?.(o, d, max) ?? max });
+    this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.sail.clip(o, d, this.build.clipCamera(o, d, this.villas.clipCamera(o, d, max))));
+    this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
+    this.first = new FirstPerson(this.player, this.rig, this.camera, {
+      waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
+      clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.clipCamera(o, d, max) : this.rig.clip!(o, d, max)),
+    });
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
@@ -785,8 +789,10 @@ export class Game {
     this.rig.sensitivity = this.settings.data.sensitivity * this.places.steady;
     if (this.first.on) this.first.view(dt, this.time); else this.rig.update(dt, paused ? null : input, this.focus, eye, diving, this.time);
     this.first.settle(dt, this.fov);
-    // the camera slides in when it is pressed against the ground (looking up): hide the body before it fills the view
-    this.player.character.root.visible = ((this.first.on || this.rig.distance > 0.95) && !this.places.scoping) || this.portrait || !!this.debugCam;
+    // with the eye at a telescope the body would stand in the picture
+    this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
+    const near = this.portrait || this.places.scoping || this.debugCam ? 0.2 : this.first.on ? this.first.near : this.rig.near;
+    if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
       this.camera.position.set(p.x + fx * 3.1 - fz * side, p.y + 1.25, p.z + fz * 3.1 + fx * side);

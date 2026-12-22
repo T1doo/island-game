@@ -68,6 +68,8 @@ export class FirstPerson {
   on = false;
   /** Field of view in degrees. */
   fov = 68;
+  /** Where the picture begins: the hands come close. */
+  readonly near = 0.05;
   /** 0 = the picture stays still, 1 = it moves with the head as it really does. */
   motion = 0.35;
   /** Asked for with the wheel, a pinch or the key; the game stores the choice and calls `set`. */
@@ -103,8 +105,6 @@ export class FirstPerson {
     this.on = this.rig.inside = on; this.live = false; this.wheel = 0; this.guide = null;
     if (soft) { this.blend = 0; this.from.copy(this.camera.position).sub(this.player.pos); this.fromQ.copy(this.camera.quaternion); this.fromFov = this.camera.fov; }
     this.player.character.headless = on;
-    this.camera.near = on ? 0.05 : 0.2;
-    this.camera.updateProjectionMatrix();
     if (on) { this.wasState = ''; this.bodyYaw = this.player.yaw; if (this.free) this.faced = this.player.yaw; }
     else { this.player.look = null; if (this.rig.dist < 3.4) this.rig.dist = 3.4; this.rig.snap(); }
   }

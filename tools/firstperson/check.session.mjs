@@ -57,7 +57,7 @@ export default async ({ page, run, shot }) => {
   // wheel out and in again
   await run((g) => { g.input.addZoom(1); sim(0.05); g.input.addZoom(1); sim(0.7); });
   const out = await look();
-  check('wheel back leaves first person', !out.on && out.view === 'third' && out.near === 0.2 && !out.headless && out.fov === 55, JSON.stringify(out));
+  check('wheel back leaves first person', !out.on && out.view === 'third' && !out.headless && out.fov === 55, JSON.stringify(out));
   await run((g) => { for (let i = 0; i < 14; i++) { g.input.addZoom(-1); sim(0.04); } sim(0.7); });
   check('wheel all the way in enters it', (await look()).on);
   check('kept for the next visit', await page.evaluate(() => JSON.parse(localStorage.getItem('island.settings.v1')).view === 'first'));
