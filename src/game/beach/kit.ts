@@ -77,3 +77,11 @@ export function local(x: number, z: number, yaw: number, lx: number, lz: number)
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return [x + c * lx + s * lz, z - s * lx + c * lz];
 }
+
+export const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸']);
+/** Bare dry sand of a beach, with nothing on it within `r` metres. */
+export function bareSand(ctx: PlayCtx, x: number, z: number, r: number): boolean {
+  const w = ctx.world, y = w.terrainAt(x, z);
+  if (y < 0.4 || y > 4.5 || !BEACH.has(w.meta.zoneNames[w.zoneAt(x, z)] ?? '') || w.terrainSteepAt(x, z) < 0.93) return false;
+  return Math.abs(w.groundAt(x, z, y + 0.4) - y) < 0.02 && !w.blocked(x, z, r, y) && w.insideBuilt(x, z, r, y + 0.02, y + 0.3) <= 0;
+}

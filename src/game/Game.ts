@@ -631,6 +631,8 @@ export class Game {
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
       this.play.fishing.pantry = this.pantry;
+      this.play.beach.gull.meal = () => ({ eating: this.snacks.tempting, share: this.snacks.share() });
+      this.play.beach.easels.keep = (picture) => { void this.photo.keep(picture); };
       this.roast = new Roast({
         player: this.player, world: this.world, fire: this.campfire, pantry: this.pantry, card: this.pick, synth: this.play.synth, puffs: () => this.sail.puffs,
         sound: (name, volume, rate) => this.audio.play(name as ShotName, { volume, rate }), notify: (text) => this.hud.notify(this.touch.rewrite(text)),
@@ -1169,6 +1171,19 @@ export class Game {
     if (this.pixelRatio !== own) { this.pixelRatio = own; this.resize(); this.post.render(0); }
   }
 
+  /** What somebody at an easel has before them: one frame through their eyes, without them in it, and then the screen's own again. */
+  private sketch(): void {
+    const { easels } = this.play.beach, w = easels.wish!, cam = this.camera, at = cam.position.clone(), turn = cam.quaternion.clone(), { fov } = cam, body = this.player.character.root, tools = easels.tools;
+    cam.position.set(w.x, w.y, w.z); cam.rotation.set(-0.035, w.yaw + Math.PI, 0, 'YXZ'); cam.fov = 48; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const seen = body.visible; body.visible = tools.visible = false;
+    pass.drawing = true;
+    try { this.post.render(0); easels.take(this.renderer.domElement); } finally {
+      pass.drawing = false; body.visible = seen; tools.visible = true;
+      cam.position.copy(at); cam.quaternion.copy(turn); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    }
+    this.post.render(0);
+  }
+
   /** Let go of the mouse for a panel with things to click, and take it back when the panel closes. */
   private hadMouse = false;
   private freeMouse = (): void => { this.hadMouse = !!document.pointerLockElement; if (this.hadMouse) document.exitPointerLock(); };
@@ -1439,6 +1454,7 @@ export class Game {
       try { this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
+    if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();
   }
 
   /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */

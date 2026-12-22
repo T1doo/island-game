@@ -129,11 +129,15 @@ export class Washing implements BeachToy {
 const lerp = THREE.MathUtils.lerp;
 
 /** The open crates among the stacked ones hold oranges for whoever passes. */
-const BITES = [1.75, 2.85, 3.9], EATEN = 4.5, HELD = 0.95;      // (the hand comes back out of the crate by itself until then)
+const BITES = [1.75, 2.85, 3.9], EATEN = 4.5, GRIP = 0.45, HELD = 1.2;      // taken hold of, and up before the chest
 export class Oranges implements BeachToy {
   private whole: THREE.Group; private half: THREE.Group;
-  private at = -1;                     // seconds since one was taken, -1: none in the hand
-  
+  private t = -1;                      // seconds since one was taken, -1: none in the hand
+  private crate = new THREE.Vector3();
+  /** the middle of the fruit, and the way from the palm into it */
+  private at = new THREE.Vector3(); private into = new THREE.Vector3();
+  private eyes = new THREE.Vector3();
+
   constructor(private ctx: PlayCtx, private spots: Spot[]) {
     this.whole = ctx.models.spawn('orange'); this.half = ctx.models.spawn('orangeHalf');
     this.whole.visible = this.half.visible = false;
@@ -141,37 +145,61 @@ export class Oranges implements BeachToy {
   }
 
   near(player: Player): Near | null {
-    if (this.at >= 0) return null;
+    if (this.t >= 0) return null;
     const p = player.pos;
     for (const s of this.spots) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < 1.35 && Math.abs(p.y - s.y) < 1.2) return { d, text: '拿个橙子吃', at: { x: s.x, y: s.y + 0.06, z: s.z }, knob: true, act: () => { this.at = 0; } };
+      if (d < 1.35 && Math.abs(p.y - s.y) < 1.2) return { d, text: '拿个橙子吃', at: null, act: () => this.take(player, s) };
     }
     return null;
   }
 
+  private take(player: Player, s: Spot): void {
+    const p = player.pos, d = Math.hypot(p.x - s.x, p.z - s.z) || 1;
+    this.t = 0;
+    this.crate.set(s.x + (p.x - s.x) / d * 0.1, s.y + 0.05, s.z + (p.z - s.z) / d * 0.1);      // one from the near side
+    this.path(0); this.eyes.copy(this.crate);
+    player.touch.start({
+      seconds: EATEN - 0.3, bow: 0.95, eyes: this.eyes,
+      R: (_t, c) => {
+        if (this.t < 0) return false;
+        c.at.copy(this.at).addScaledVector(this.into, -0.034); c.into.copy(this.into);
+        c.fingers.set(0.55, 0.25, 0.8).transformDirection(player.character.root.matrixWorld);
+        c.curl = 0.25 + 0.4 * smooth(GRIP - 0.15, GRIP + 0.05, this.t);
+      },
+    });
+  }
+
+  /** Where the fruit is `t` seconds after the hand went out: in the crate, before the chest, and three times at the mouth. Returns how near the mouth it is. */
+  private path(t: number): number {
+    const ch = this.ctx.player.character, root = ch.root;
+    root.updateWorldMatrix(true, false);
+    const lips = ch.mouth(B).addScaledVector(C.set(-0.1, -0.12, 1).transformDirection(root.matrixWorld), 0.045);
+    const near = Math.max(...BITES.map((b) => smooth(b - 0.42, b - 0.06, t) * (1 - smooth(b + 0.1, b + 0.45, t)))), up = smooth(GRIP, HELD, t);
+    root.localToWorld(A.set(-0.15, 1.14, 0.34).multiplyScalar(ch.height / 1.7));
+    this.eyes.lerpVectors(this.crate, D.copy(A).addScaledVector(UP, 0.06), up);
+    A.lerp(lips, near);
+    this.at.lerpVectors(this.crate, A, up);
+    // from above into the crate; then the hand turns under it, and at the mouth it is behind it
+    this.into.set(-0.5 * Math.sin(Math.PI * up), -Math.cos(Math.PI * up * 0.9), 0.35 * Math.sin(Math.PI * up)).transformDirection(root.matrixWorld);
+    return near;
+  }
+
   update(dt: number): void {
-    if (this.at < 0) return;
-    const pl = this.ctx.player, ch = pl.character, was = this.at, t = this.at += dt;
-    if (t > EATEN || (pl.state !== 'ground' && pl.state !== 'pose')) { this.at = -1; this.whole.visible = this.half.visible = false; return; }
-    if (t < 0.36) return;              // the hand is still on its way into the crate
-    const eaten = BITES.filter((b) => t > b).length, sides = ch.root.matrixWorld;
-    ch.root.updateWorldMatrix(true, false);
-    // up from the crate, then to the mouth three times
-    const low = ch.root.localToWorld(A.set(-0.17, 1.12, 0.33).multiplyScalar(ch.height / 1.7)).clone(), lips = ch.mouth(new THREE.Vector3()).addScaledVector(C.set(-0.12, -0.12, 1).transformDirection(sides), 0.045);
-    const near = Math.max(...BITES.map((b) => smooth(b - 0.42, b - 0.06, t) * (1 - smooth(b + 0.1, b + 0.45, t)))), at = low.lerp(lips, near);
-    const palm = ch.bone('hand_r')?.localToWorld(A.set(0, 0, 0)), up0 = smooth(HELD - 0.12, HELD + 0.35, t);
-    if (palm && up0 < 1) { A.copy(palm); ch.bone('middle_01_r')?.getWorldPosition(C); at.lerpVectors(C.lerp(A, 0.2).addScaledVector(UP, -0.045), at.clone(), up0); }      // it goes with the hand
-    const fade = up0 * (1 - smooth(BITES[2] + 0.15, EATEN, t));
-    // the fruit sits between the palm and the lips
-    const up = B.subVectors(lips, at).normalize().lerp(UP, 1 - near).normalize(), hand = D.copy(at).addScaledVector(up, -0.028);
-    ch.reach('R', hand, { stick: C.set(1, 0.45, 0.1).transformDirection(sides), knuckles: up.clone().addScaledVector(A.set(0, 0, 1).transformDirection(sides), 0.7 - near), weight: fade, bend: A.set(-0.8, -1, 0).transformDirection(sides) });
-    ch.fingers('R', 0.62, fade);
-    const one = eaten === 0 ? this.whole : this.half;
-    this.whole.visible = eaten === 0; this.half.visible = eaten === 1 || eaten === 2;
+    if (this.t < 0) return;
+    const pl = this.ctx.player, was = this.t, t = this.t += dt;
+    if (t > EATEN || (pl.state !== 'ground' && pl.state !== 'pose')) { this.t = -1; this.whole.visible = this.half.visible = false; return; }
+    this.path(t);
+    const eaten = BITES.filter((b) => t > b).length, at = this.at, one = eaten === 0 ? this.whole : this.half;
+    this.whole.visible = eaten === 0 && t > GRIP - 0.12; this.half.visible = eaten === 1 || eaten === 2;
+    // the cut side looks at whoever eats it
+    const up = B.copy(this.into).lerp(C.set(0, 0.5, -0.85).transformDirection(pl.character.root.matrixWorld), 0.55).normalize();
     one.position.copy(at); one.quaternion.setFromUnitVectors(UP, up); one.scale.set(1, eaten === 2 ? 0.8 : 1, eaten === 2 ? 0.62 : 1);
     BITES.forEach((b, i) => { if (was <= b && t > b) { this.ctx.audio.playAt('munch', at.x, at.y, at.z, 0.7, 2, 20, 1.05); this.ctx.synth.later(0.35, () => this.ctx.audio.playAt('munch', at.x, at.y, at.z, 0.35, 2, 20, 1.15)); if (i === 2) this.ctx.store.add('oranges'); } });
   }
+
+  /** an orange is on its way to the mouth */
+  get eating(): boolean { return this.t > HELD; }
 }
 
 const NOTCHED = 47, MOST = 40;         // days already cut into the post, and how many more there is room for
@@ -202,8 +230,8 @@ export class Camp implements BeachToy {
     this.book.onOpen = host.freeMouse; this.book.onClose = host.takeMouse;
     this.book.onPage = () => ctx.audio.play('click', { rate: 0.7, volume: 0.5 });
     const b = spots.beacon;
-    this.fire = new Campfire({ x: b.x, y: b.y + 0.05, z: b.z }, 0, false);
-    this.fire.group.scale.setScalar(1.75);
+    this.fire = new Campfire({ x: b.x, y: b.y + 0.05, z: b.z }, 0, false, 3.4);
+    this.fire.group.scale.setScalar(2.1);
     ctx.group.add(this.fire.group);
     this.cuts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0062, 0.068, 0.009), new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 1 }), MOST);
     this.cuts.castShadow = false; this.cuts.receiveShadow = true;

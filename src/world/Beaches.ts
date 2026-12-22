@@ -290,10 +290,10 @@ export class Beaches {
     this.put('towelBasket', 13.2, 205.2, 0, { solid: 'low', tint: SKY, far: 90 }, 0.6);
     // rings, air beds and masks are lent from the rack on the way from the changing huts to the water; one bed is out
     this.floatRack(-53.8, 200.4, 0.2);
-    this.craft('bed', -44.8, 210.2, 0.5, SUN);
+    this.craft('bed', -46.6, 209.4, 0.5, SUN);
     // the collector's table looks out to sea, and so does the easel beside it
     this.shellTable(-49.2, 212.4, Math.PI + 0.12);
-    this.easel(-39.4, 212.6, Math.PI - 0.12);
+    this.easel(-43.2, 213.4, Math.PI - 0.08);
     // things of the market and the camp (Sites.ts, Landmarks.ts) that can be used as well: posts to slap, wood to chop, kegs and crates to sit on
     this.spots.totems.push(this.spot(1.2, 189.6, 0.2), this.spot(23.8, 189.8, -0.25));
     const { x: px, z: pz } = this.world.meta.landmarks.pier;

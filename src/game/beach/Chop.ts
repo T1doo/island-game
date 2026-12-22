@@ -142,7 +142,7 @@ export class Chop implements BeachToy {
       const f = 1 - this.fetch / FETCH, up = smooth(0.25, 0.75, f), [gx, gz] = local(b.x, b.z, pl.yaw, 0.44, -0.4);
       left = smooth(0.25, 0, f) + smooth(0.85, 1, f);
       this.round.visible = f > 0.2;
-      this.round.position.set(lerp(gx, b.x, up), lerp(this.y + 0.16, b.y, up) + 0.2 * Math.sin(Math.PI * up), lerp(gz, b.z, up));
+      this.round.position.set(lerp(gx, b.x, up), lerp(this.y + 0.34, b.y, up) + 0.2 * Math.sin(Math.PI * up), lerp(gz, b.z, up));
       this.round.rotation.set(0, this.count * 1.7 + pl.yaw, 0);
       if (f > 0.75 && this.fetch + dt > FETCH * 0.25) this.ctx.audio.playAt('knock', b.x, b.y, b.z, 0.35, 4, 30, 1);
     } else if (this.t < HIT) { this.round.visible = true; this.round.position.set(b.x, b.y, b.z); this.round.rotation.set(0, this.count * 1.7 + pl.yaw, 0); }

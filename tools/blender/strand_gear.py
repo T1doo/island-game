@@ -908,6 +908,76 @@ def gull(emit):
         out(emit, name, solid=w)
 
 
+def gull_standing(emit):
+    """The same gull on its feet. `gullStand`: body with folded wings, origin between the hips, 0.118 m above the soles, facing +Z.
+    `gullHead`: neck and head on their pivot at the foot of the neck (0, 0.062, 0.088). `gullLeg`: one leg with its foot, origin at the hip.
+    `morsel`: a torn-off bite of something, to be tinted."""
+    white, grey, dgrey, black, yellow, pink = hexc('#faf8f2'), hexc('#a4aeb6'), hexc('#7e8a94'), hexc('#26282c'), hexc('#f0b02e'), hexc('#e2a48e')
+    b = MB()
+    line = [(-0.185, 0.012, 0.010), (-0.16, 0.013, 0.021), (-0.125, 0.012, 0.036), (-0.08, 0.010, 0.050), (-0.03, 0.011, 0.060), (0.02, 0.020, 0.0635), (0.06, 0.036, 0.059), (0.088, 0.054, 0.049), (0.105, 0.070, 0.038), (0.111, 0.084, 0.028)]
+    tube(b, [v3(0, y, z) for z, y, _ in line], [r for *_, r in line], 18, lambda i, j: white, [(0, 0)] * len(line), start_normal=UP, squash=[(1.0, 0.94)] * len(line))
+    zs, ys, rs = [[q[k] for q in line] for k in range(3)]
+
+    def around(s, u, v, off):                                   # the wing lies round the flank: u from the shoulder to the tip, v from the back down
+        z = 0.078 - 0.325 * u
+        y, r = float(np.interp(z, zs, ys)), max(float(np.interp(z, zs, rs)), 0.02 if z > -0.2 else 0.012)
+        if z < -0.16:
+            y += (-0.16 - z) * 0.16
+        top, low = 1.32 - 0.1 * u, -0.42 + 0.95 * max(0.0, u - 0.25) ** 1.1 + (0.5 * (1 - u / 0.09) ** 2 if u < 0.09 else 0)
+        a = top + (low - top) * v
+        return v3(s * (r + 0.006 + off) * math.cos(a), y + (r + 0.004 + off) * math.sin(a), z)
+
+    def tint(u, v):
+        if u > 0.66 + 0.1 * v:                                  # the black hand with its white spots
+            return white if (int(v * 5) + int(u * 26)) % 7 == 0 and u > 0.8 else black
+        if v > 0.8 and u > 0.12 or 0.6 + 0.1 * v < u:
+            return shade(white, 0.98)                           # white edge of the arm quills
+        quill = (v * 7 + u * 2.2) % 1.0
+        return shade(mix(grey, dgrey, 0.2 * v), 0.88 if quill < 0.14 else 1.0 + 0.05 * quill)
+    for s in (-1, 1):
+        sheet(b, lambda u, v: around(s, u, v, 0.0035 * math.sin(math.pi * min(1, v * 1.15))), 34, 14, tint, flip=s < 0)
+        sheet(b, lambda u, v: around(s, u, v, -0.003), 20, 6, lambda u, v: black if u > 0.68 else shade(white, 0.9), flip=s > 0)
+        lathe(b, [(0.004, -0.03), (0.011, -0.022), (0.02, -0.002), (0.024, 0.02)], 10, shade(white, 0.97), at=(s * 0.026, 0.0, 0.004))        # feathered thigh
+    for k in range(9):                                          # tail quills
+        a = (k - 4) * 0.075
+        d, q = v3(math.sin(a), -0.04, -math.cos(a)), v3(math.cos(a), 0, math.sin(a)) * 0.0115
+        o = v3(math.sin(a) * 0.04, 0.007 - 0.0006 * abs(k - 4), -0.14)
+        for up in (1, -1):
+            row = [[b.add(o + d * 0.12 * t + q * wd * m + UP * 0.001 * up, UP * up, shade(white, sh), (-1, 0)) for m in (-1, 1)] for t, wd, sh in ((0, 0.8, 0.94), (0.8, 1.15, 0.98), (1.0, 0.5, 1.0))]
+            for A, B in zip(row, row[1:]):
+                f = (A[0], A[1], B[1], B[0])
+                b.quad(*(f if up < 0 else f[::-1]))
+    out(emit, 'gullStand', solid=b)
+
+    h = MB()
+    neck = [(-0.022, -0.012, 0.043), (0.004, 0.001, 0.040), (0.028, 0.009, 0.034), (0.050, 0.013, 0.0305), (0.070, 0.017, 0.0325), (0.086, 0.021, 0.034), (0.101, 0.024, 0.029), (0.111, 0.026, 0.018), (0.1145, 0.027, 0.006)]
+    tube(h, [v3(0, y, z) for y, z, _ in neck], [r for *_, r in neck], 16, lambda i, j: white, [(0, 0)] * len(neck), start_normal=v3(0, 0, 1), squash=[(1.0, 0.94)] * 4 + [(1.12, 0.92)] * 5)
+    tube(h, [v3(0, 0.082, 0.030), v3(0, 0.0815, 0.048), v3(0, 0.079, 0.060), v3(0, 0.077, 0.066)], [0.030, 0.0235, 0.0155, 0.011], 14, [white] * 4, [(0, 0)] * 4, squash=[(1, 0.95), (0.95, 0.92), (0.9, 0.9), (0.85, 0.85)], start_normal=UP)
+    tube(h, [v3(0, 0.0795, 0.058), v3(0, 0.079, 0.082), v3(0, 0.0762, 0.104), v3(0, 0.0678, 0.1155)], [0.0125, 0.0098, 0.0078, 0.0022], 10, [yellow, yellow, yellow, shade(yellow, 0.85)], [(0, 0)] * 4, squash=[(0.95, 0.66), (0.9, 0.6), (0.85, 0.55), (0.8, 0.5)], start_normal=UP)
+    tube(h, [v3(0, 0.0695, 0.058), v3(0, 0.0675, 0.082), v3(0, 0.067, 0.100)], [0.0068, 0.0058, 0.0016], 8, [shade(yellow, 0.9), RED, shade(yellow, 0.9)], [(0, 0)] * 3)
+    for s in (-1, 1):
+        sphere(h, v3(s * 0.0258, 0.0905, 0.0415), 0.0072, RED, 10, squash=(0.42, 1, 1)); sphere(h, v3(s * 0.0268, 0.0905, 0.0418), 0.0063, yellow, 10, squash=(0.5, 1, 1)); sphere(h, v3(s * 0.0286, 0.0905, 0.042), 0.0036, black, 8, squash=(0.6, 1, 1))
+    out(emit, 'gullHead', solid=h)
+
+    g = MB()
+    tube(g, [v3(0, -0.012, 0.001), v3(0, -0.05, -0.006), v3(0, -0.056, -0.0065), v3(0, -0.108, 0.002)], [0.0056, 0.0044, 0.0054, 0.0042], 8, [pink] * 4, [(0, 0)] * 4)
+    toes = [v3(-0.021, -0.1165, 0.034), v3(0, -0.1165, 0.042), v3(0.021, -0.1165, 0.034)]
+    for t in toes:
+        tube(g, [v3(0, -0.109, 0.002), v3(*(t * v3(0.55, 1, 0.55) + v3(0, 0.0015, 0))), t], [0.0044, 0.0032, 0.0018], 6, [pink, pink, shade(pink, 0.6)], [(0, 0)] * 3)
+    tube(g, [v3(0, -0.11, 0), v3(0, -0.1155, -0.011)], [0.003, 0.0014], 5, [pink, shade(pink, 0.6)], [(0, 0)] * 2)
+    for p, q in zip(toes, toes[1:]):                            # the web between them
+        for up in (1, -1):
+            m = (p + q) / 2 * v3(1, 1, 0.86)
+            i = [g.add(w + UP * 0.0006 * up, UP * up, shade(pink, sh), (-1, 0)) for w, sh in ((v3(0, -0.113, 0.004), 0.95), (p, 0.88), (m, 0.82), (q, 0.88))]
+            for T in ((i[0], i[1], i[2]), (i[0], i[2], i[3])):
+                g.tri(*(T if up > 0 else T[::-1]))
+    out(emit, 'gullLeg', solid=g)
+
+    c = MB()
+    sheet(c, lambda u, v: v3(math.cos(u * math.tau) * math.sin(v * math.pi), math.cos(v * math.pi), math.sin(u * math.tau) * math.sin(v * math.pi)) * (0.0125 + 0.004 * fnoise(v3(math.cos(u * math.tau), v * 3, math.sin(u * math.tau)) * 1.7, 1.0, 2)), 14, 9, lambda u, v: v3(1, 1, 1))
+    out(emit, 'morsel', solid=c)
+
+
 def feather(b, white, black):
     """The gull's tail: twelve quills in a shallow fan."""
     for k in range(9):
@@ -936,3 +1006,4 @@ def build_gear(emit):
     castaway(emit)
     firewood(emit)
     gull(emit)
+    gull_standing(emit)

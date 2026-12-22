@@ -29,14 +29,15 @@ export class Campfire {
   /** Called when the fire is lit (true) or put out (false). */
   onChange: (lit: boolean) => void = () => {};
   private readonly light = new THREE.PointLight(0xff9440, 0, 18, 1.7);
-  private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 }, uDay: { value: 1 } };
+  private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 }, uDay: { value: 1 }, uThick: { value: 1 } };
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
   readonly seats: { x: number; y: number; z: number }[] = [];
   private igniteAt = -1;
 
-  /** `lamp`: false for a fire that casts no light of its own (every real light costs something in every shader). */
-  constructor(readonly at: { x: number; y: number; z: number }, yaw: number, lamp = true) {
+  /** `lamp`: false for a fire that casts no light of its own (every real light costs something in every shader); `thick`: how much smoke it gives. */
+  constructor(readonly at: { x: number; y: number; z: number }, yaw: number, lamp = true, thick = 1) {
+    this.uniforms.uThick.value = thick;
     this.group.position.set(at.x, at.y, at.z);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const [x, z] of LOG_SEATS) this.seats.push({ x: at.x + x * c + z * s, y: at.y + LOG_TOP, z: at.z - x * s + z * c });
@@ -192,7 +193,7 @@ export class Campfire {
 
   /** Thin smoke: soft puffs that rise, spread and drift off. */
   private smoke(): THREE.Points {
-    const n = 16, pos = new Float32Array(n * 3), seed = new Float32Array(n * 3);
+    const n = Math.round(16 * this.uniforms.uThick.value), pos = new Float32Array(n * 3), seed = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { seed[i * 3] = Math.random(); seed[i * 3 + 1] = (i + Math.random() * 0.6) / n; seed[i * 3 + 2] = Math.random(); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -200,7 +201,7 @@ export class Campfire {
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `
-        attribute vec3 aSeed; uniform float uTime; uniform float uLevel; varying float vA; varying float vLife;
+        attribute vec3 aSeed; uniform float uTime; uniform float uLevel; uniform float uThick; varying float vA; varying float vLife;
         void main() {
           float life = fract(uTime * 0.085 + aSeed.y);
           vLife = life;
@@ -208,14 +209,14 @@ export class Campfire {
           vec3 p = vec3((aSeed.x - 0.5) * 0.3 + life * life * 2.6 + sin(uTime * 0.6 + aSeed.z * 6.0) * 0.25 * life, h, (aSeed.z - 0.5) * 0.3 + life * 0.9 * (aSeed.x - 0.3));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           vA = smoothstep(0.0, 0.12, life) * (1.0 - life) * (1.0 - life) * uLevel;
-          gl_PointSize = min(240.0, (0.7 + life * 2.6) * 620.0 / max(1.0, -mv.z));
+          gl_PointSize = min(200.0 + 40.0 * uThick, (0.7 + life * 2.6) * sqrt(uThick) * 620.0 / max(1.0, -mv.z));
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uDay; varying float vA; varying float vLife;
+        uniform float uDay; uniform float uThick; varying float vA; varying float vLife;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
-          float a = smoothstep(1.0, 0.0, d); a *= a * vA * 0.2;
+          float a = smoothstep(1.0, 0.0, d); a *= a * vA * 0.2 * sqrt(uThick);
           if (a < 0.004) discard;
           // grey in daylight; after dark only the underside catches the fire
           vec3 col = mix(vec3(0.16, 0.12, 0.1) + vec3(0.5, 0.2, 0.05) * (1.0 - vLife) * (1.0 - vLife), vec3(0.62, 0.61, 0.6), uDay);
