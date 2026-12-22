@@ -1,6 +1,7 @@
 /* Only inside the Android app (html.app, set by AppShell.ts). */
 .app-version { font-size: 11.5px; letter-spacing: 0.04em; opacity: 0.75; }
 .app-skip { display: block; margin: 12px auto 0; padding: 8px 20px; border: 0; border-radius: 999px; background: rgba(255, 243, 220, 0.2); box-shadow: inset 0 0 0 1px rgba(255, 243, 220, 0.5); color: #fff3dc; font: inherit; font-size: 14px; }
+.splash-act:has(.asking) + .splash-lines { visibility: hidden; }
 .app-installer { display: block; margin-bottom: 5px; font-size: 13px; color: #ffd08a; text-decoration: underline; text-underline-offset: 3px; }
 .app-pill { position: fixed; z-index: 40; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 9px 18px; border: 0; border-radius: 999px; background: var(--coral); color: #fff; font: inherit; font-size: 14px; font-weight: 700; box-shadow: 0 8px 20px rgba(240, 112, 90, 0.4); transition: opacity 0.8s; }
 .app-pill.gone { opacity: 0; pointer-events: none; }

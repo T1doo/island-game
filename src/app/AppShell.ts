@@ -71,13 +71,15 @@ export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress
   const gate = new Promise<void>((r) => { proceed = r; });
   const skip = document.createElement('button');
   skip.type = 'button'; skip.className = 'app-skip'; skip.textContent = '先玩，稍后再更新';
-  skip.addEventListener('click', () => { waiting = false; skip.remove(); proceed(); });
+  // the button stands where the lines about the island are, so those step aside while it is there
+  const offer = (on: boolean) => { below?.classList.toggle('asking', on); if (on) below?.append(skip); else skip.remove(); };
+  skip.addEventListener('click', () => { waiting = false; offer(false); proceed(); });
 
   bridge!.addListener('LiveUpdate', 'found', ((e: { size: number }) => {
     found = true;
     if (!waiting) return;
     screen.say(`发现新版本，正在准备（${mb(e.size)} MB）…`);
-    below?.append(skip);
+    offer(true);
   }) as (data: never) => void);
   bridge!.addListener('LiveUpdate', 'progress', ((e: { done: number; total: number }) => {
     if (!waiting) return;
@@ -94,15 +96,15 @@ export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress
     if (!waiting) { laterReady?.(); pendingRestart = true; return; }
     screen.say('更新好了，正在进入新版本…');
     screen.progress(1);
-    skip.remove();
+    offer(false);
     const done = await call<{ applied: boolean }>('apply');
     if (done.applied) return new Promise<void>(() => {});   // the app reloads the page: hold the loading screen
   }).catch((err) => {
     console.warn('app: update check failed', err);          // offline or the site is unreachable: play what is here
-  }).then(() => { waiting = false; skip.remove(); proceed(); });
+  }).then(() => { waiting = false; offer(false); proceed(); });
 
   await gate;
-  screen.progress(0);
+  screen.progress(0, '正在加载…');
 }
 
 let pendingRestart = false;
