@@ -113,6 +113,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { Heliport } from '../world/Heliport';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -345,6 +346,7 @@ export class Game {
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const heliport = new Heliport(this.world, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -386,6 +388,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    heliport.build(this.dressing);
     wind.build(this.dressing);
     this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
