@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Animator, FINGERS, type Anim } from './character/Animator';
+import { ANIMS, Animator, FINGERS, type Anim } from './character/Animator';
 import { Avatar } from './character/Avatar';
 import { loadAnims, loadBody, loadChild, preloadCharacters as preload } from './character/assets';
 import { eyesOf, mouthOf, type Mood } from './character/face';
@@ -142,6 +142,9 @@ export class Character {
     this.attached = []; this.pending = [];
     for (const a of again) this.attach(a.obj, a.where);
   }
+
+  /** The names of all it can be asked to do. */
+  get anims(): string[] { return ANIMS; }
 
   update(dt: number, anim: Anim | string, speed: number, vy: number, _time?: number): void {
     this.last.anim = anim; this.last.speed = speed;

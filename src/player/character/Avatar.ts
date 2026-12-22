@@ -44,6 +44,8 @@ function skinSource(kind: BodyKind, n: number): Promise<{ base: Uint8ClampedArra
 
 /** How much of their light the player's own clothes keep in first person. */
 const OWN_CLOTH = 0.62;
+/** First person: nothing of the inside of the own clothes is drawn within this distance, for when a raised shoulder comes round the eyes. */
+const LINING = 0.36;
 
 /** One dressed, rigged character model. Looks can be swapped at any time without rebuilding the skeleton. */
 export class Avatar {
@@ -155,7 +157,7 @@ export class Avatar {
     if (this.hooked.has(m)) return;
     this.hooked.add(m);
     let was = 1;
-    m.onBeforeRender = () => { if (this.headless && this.unseen) m.geometry.setDrawRange(0, 0); was = this.headless ? OWN_CLOTH : 1; (m.material as THREE.MeshStandardMaterial).color.multiplyScalar(was); };
+    m.onBeforeRender = () => { if (this.headless && this.unseen) m.geometry.setDrawRange(0, 0); was = this.headless ? OWN_CLOTH : 1; (m.material as THREE.MeshStandardMaterial).color.multiplyScalar(was); const inside = m.material as THREE.Material; if (inside.userData.inside) inside.userData.inside.value = this.headless ? LINING : 0; };
     m.onAfterRender = () => { (m.material as THREE.MeshStandardMaterial).color.multiplyScalar(1 / was); m.geometry.setDrawRange(0, Infinity); };
   }
 

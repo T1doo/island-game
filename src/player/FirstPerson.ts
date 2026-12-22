@@ -32,7 +32,7 @@ const DOWN: Record<string, number> = { lie: 0.75, lounge: 1.05, prone: 0.7 };
 /**
  * Where the hands go so that the eyes can see them. The clips are made to look right from outside, with the hands at the
  * chest, the mouth or above the head: all just out of sight for the one who does it. Each entry moves the fists as measured from the
- * eyes (left, up, forward, metres): what was at `d` comes to `at + by * d`. `follow` is how much of the look they go along with; `flat` turns the hands palm down with the fingers pointing ahead.
+ * eyes (left, up, forward, metres): what was at `d` comes to `at + by * d`, and never leaves the picture by its lower edge or its sides. `follow` is how much of the look they go along with; `flat` turns the hands palm down with the fingers pointing ahead.
  */
 interface Hands { at: [number, number, number]; by: [number, number, number]; follow: number; flat?: boolean }
 const AS_IS: Hands = { at: [0, 0, 0], by: [1, 1, 1], follow: 0 };
@@ -45,7 +45,7 @@ const STROKE: Hands = { at: [0, 0.1, 0.16], by: [0.8, 0.72, 1], follow: 0.45 };
 const HANDS: Record<string, Hands> = {
   run: { at: [0, 0.14, 0.1], by: [0.95, 0.95, 1.05], follow: 0.15 },
   peel: EATING, bite: EATING, bite2: EATING, bite3: EATING, nibble: EATING, crack: DOING, drink: EATING, sip: SIPPING, toss: DOING, chairEat: EATING, chairSip: EATING,
-  pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: { at: [0, 0.12, 0.44], by: [0.85, 0.45, 0.7], follow: 0.4 }, eat: EATING, wave: { at: [-0.02, -0.05, 0.44], by: [0.7, 0.6, 0.6], follow: 0.8 }, cheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, dance: { at: [0, 0.16, 0.28], by: [0.85, 0.6, 0.7], follow: 0.5 },
+  pick: DOING, harvest: DOING, take: DOING, interact: DOING, push: DOING, throw: { at: [0, 0.12, 0.44], by: [0.85, 0.45, 0.7], follow: 0.4 }, eat: EATING, wave: { at: [-0.02, -0.05, 0.44], by: [0.7, 0.6, 0.6], follow: 0.8 }, cheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, goalCheer: { at: [0, -0.1, 0.42], by: [0.75, 0.6, 0.7], follow: 0.6 }, dance: { at: [0, 0.16, 0.28], by: [0.85, 0.6, 0.7], follow: 0.5 },
   fishIdle: FISHING, fishCast: FISHING, fishStrike: FISHING, fishFight: FISHING, fishShow: FISHING, fishMiss: FISHING,
   kneel: { at: [0, 0.19, 0.52], by: [0.6, 0.72, 0.9], follow: 0.5 },
   glide: WING, glideOpen: WING, glideDive: WING, glideBrake: WING, glideLand: WING,
@@ -263,9 +263,14 @@ export class FirstPerson {
     EYE.add(V.set(0, c.eyes.x, c.eyes.y).applyQuaternion(LOOK).applyQuaternion(BODY));
     INV.copy(BODY).invert();
     if (moved >= 1e-4) {
+      // (not for the big strokes of swimming and flying, and not when looking away from what one does)
+      const seen = (p.state === 'ground' || p.state === 'pose') && !p.gliding && p.anim !== 'run' && p.anim !== 'walk' ? smooth(rig.pitch, -0.9, -0.4) * (1 - smooth(Math.abs(side), 0.3, 0.8)) * (1 - this.flat) : 0;
       TURN.setFromEuler(E.set(down * this.follow, side * this.follow, 0, 'YXZ'));
       for (const s of ['L', 'R'] as const) {
-        c.hand(s, V).sub(EYE).applyQuaternion(INV).multiply(this.by).add(this.at).applyQuaternion(TURN).applyQuaternion(BODY).add(EYE);
+        const up = c.hand(s, V).sub(EYE).applyQuaternion(INV).y;       // (a hand that hangs at the side has nothing to do and stays there)
+        V.multiply(this.by).add(this.at).applyQuaternion(TURN);
+        if (seen > 0.01 && up > -0.68) this.intoView(V, seen * smooth(up, -0.68, -0.5));
+        V.applyQuaternion(BODY).add(EYE);
         c.handAxes(s, STICK, KNUCKLES);
         STICK.applyQuaternion(INV); KNUCKLES.applyQuaternion(INV);
         if (this.flat > 0.01) { STICK.lerp(D.set(s === 'L' ? -1 : 1, 0.1, 0), this.flat).normalize(); KNUCKLES.lerp(D.set(s === 'L' ? 0.12 : -0.12, 0, 1), this.flat).normalize(); }
@@ -279,6 +284,14 @@ export class FirstPerson {
       STICK.set(0, 1, 0).applyQuaternion(LOOK).applyQuaternion(BODY); KNUCKLES.set(0.03, 0, 1).applyQuaternion(LOOK).applyQuaternion(BODY);
       c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY) });
     }
+  }
+
+  /** A hand (from the eyes, in the body's frame) that is just out of the picture comes to its edge: by `w` of the way. */
+  private intoView(at: THREE.Vector3, w: number): void {
+    D.copy(at).applyQuaternion(BACK.copy(LOOK).invert());
+    const z = Math.max(D.z, 0.32), t = Math.tan(this.fov * Math.PI / 360), low = -t * z * 0.86, wide = t * this.camera.aspect * z * 0.72;
+    D.set(clamp(D.x, -wide, wide), Math.max(D.y, low), z).applyQuaternion(LOOK);
+    at.lerp(D, w);
   }
 
   /** Instead of the camera rig: put the camera at the eyes. After everything that carries the player has moved. */
@@ -415,7 +428,7 @@ export class FirstPerson {
 }
 
 const N = new THREE.Vector3(), H = new THREE.Vector3(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), O = new THREE.Vector3(), D = new THREE.Vector3();
-const EYE = new THREE.Vector3(), STICK = new THREE.Vector3(), KNUCKLES = new THREE.Vector3(), BODY = new THREE.Quaternion(), INV = new THREE.Quaternion(), LOOK = new THREE.Quaternion(), TURN = new THREE.Quaternion();
+const EYE = new THREE.Vector3(), STICK = new THREE.Vector3(), KNUCKLES = new THREE.Vector3(), BODY = new THREE.Quaternion(), INV = new THREE.Quaternion(), LOOK = new THREE.Quaternion(), BACK = new THREE.Quaternion(), TURN = new THREE.Quaternion();
 const COLLAR = new THREE.Vector3(), UP = new THREE.Vector3(), FRONT = new THREE.Vector3(), AWAY = new THREE.Vector3(), OUT = new THREE.Vector3(), SIDE = new THREE.Vector3();
 /** How far the opening of a collar reaches from the middle of the neck, and how far in front of the neck the eyes are clear of the chest. */
 const HOLE = 0.12, CHEST = 0.26;

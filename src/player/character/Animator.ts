@@ -59,6 +59,9 @@ const STATES: Record<string, StateDef> = {
   keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
 };
 
+/** Everything a body can be asked to do besides walking (tools/firstperson/poses.session.mjs goes through all of them). */
+export const ANIMS = Object.keys(STATES);
+
 /** getting into and out of a pose from standing: the clip played in between */
 const ENTER: Record<string, string> = { sit: 'sitDown', lie: 'lieDown' };
 const EXIT: Record<string, string> = { sit: 'sitUp', lie: 'lieUp' };
