@@ -674,7 +674,7 @@ export class Player {
           const drop = p.y - ground;
           this.anim = this.glideTime < CUES.glideOpen.length ? 'glideOpen' : drop < 5 && water2 < ground ? 'glideLand' : iz > 0.3 ? 'glideDive' : iz < -0.3 ? 'glideBrake' : 'glide';
         }
-        else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
+        else if (this.state === 'air' && (this.airTime > 0.1 || this.vel.y > 3)) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
         else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
