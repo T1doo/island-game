@@ -1,7 +1,7 @@
 // The pictures on the stamps of the travel journal, taken from the game itself.
 //   npx vite --port 5173 &   then   node tools/journal/shoot.mjs [cutouts|views] [id,id…]   and   python3 tools/journal/pack.py
-// Pictures land in tools/journal/raw (not in the repository). A new site, resident, animal, fish or find needs a new run for its own id only,
-// as long as raw still holds the others; without raw, run everything (about ten minutes without a graphics card).
+// Pictures land in tools/journal/raw (not in the repository). A new site, resident, animal, fish or find and a place that was rebuilt, needs
+// a run for its own id only: pack.py keeps the other pictures. Everything takes about ten minutes without a graphics card.
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { VIEWS, view } from './views.mjs';

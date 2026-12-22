@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
+import { Keepsake } from '../npc/keepsake';
 import { smooth, type PlayCtx, type Toy } from './kit';
 
 interface Place { x: number; y: number; z: number }
@@ -28,6 +30,7 @@ export class Peak implements Toy {
   private hung = 0;
   /** seconds since the last one was hung: it still swings */
   private swing = 99;
+  private friend: THREE.Group; private since = new Keepsake<number>('', false);
   private key: THREE.Group;
   private fly = -1;
   private from = new THREE.Vector3(); private go = new THREE.Vector3();
@@ -50,12 +53,31 @@ export class Peak implements Toy {
     for (const im of this.locks) { im.count = 0; ctx.group.add(im); im.frustumCulled = true; im.boundingSphere = new THREE.Sphere(new THREE.Vector3(a.x, a.y + 0.7, a.z), 2.4); }
     this.hung = ctx.store.get('peakLocks');
     this.lay();
+    // the day after the first lock somebody has hung a small one beside it, with a paw for a name
+    this.friend = this.pawLock();
+    ctx.group.add(this.friend);
+    this.friend.visible = this.hung > 0;                   // hung on an earlier visit: that was yesterday
     this.key = ctx.models.spawn('loveLock', 0xe9b63c);
     this.key.visible = false; this.key.scale.setScalar(0.6);
     ctx.group.add(this.key);
   }
 
   private get full(): number { return Math.min(this.hung, this.slots.length); }
+
+  private pawLock(): THREE.Group {
+    const g = this.ctx.models.spawn('loveLock', 0xf4f1e8), { p, turn } = this.slots[0], a = this.at.locks, side = 0.052;
+    g.position.set(p.x + Math.cos(a.yaw) * side + Math.sin(a.yaw) * 0.012, p.y + 0.003, p.z - Math.sin(a.yaw) * side + Math.cos(a.yaw) * 0.012);
+    g.rotation.set(0, turn * 0.5, -0.12); g.scale.setScalar(0.62);
+    const box = new THREE.Box3();
+    for (const o of g.children) { const q = (o as THREE.Mesh).geometry; q.computeBoundingBox(); box.union(q.boundingBox!); }
+    const w = box.max.x - box.min.x, pads: [number, number, number, number][] = [[0, -0.1, 0.17, 0.14], [-0.23, 0.07, 0.07, 0.09], [-0.085, 0.19, 0.075, 0.1], [0.085, 0.19, 0.075, 0.1], [0.23, 0.07, 0.07, 0.09]];
+    const paw = mergeGeometries(pads.map(([x, y, rx, ry]) => new THREE.CircleGeometry(1, 14).scale(rx * w, ry * w, 1).translate(x * w, y * w, 0)));
+    const m = new THREE.Mesh(paw, new THREE.MeshStandardMaterial({ color: 0x5a3a2c, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.position.set((box.min.x + box.max.x) / 2, box.min.y + (box.max.y - box.min.y) * 0.36, box.max.z + 0.0006);
+    m.receiveShadow = true;
+    g.add(m);
+    return g;
+  }
 
   private lay(): void {
     const n = this.full, last = (this.hung - 1) % this.slots.length;
@@ -85,6 +107,7 @@ export class Peak implements Toy {
     if (player.state !== 'pose') return;
     this.ctx.face(yaw, 0.12, 0.3);
     this.hung = this.ctx.store.add('peakLocks');
+    if (this.hung === 1) this.since.keep(1);
     this.swing = 0; this.lay();
     this.ctx.synth.clack(slot.x, slot.y, slot.z, 1.8, 0.9);
     this.ctx.notify(this.hung === 1 ? WORDS[0] : `${WORDS[(this.hung - 1) % WORDS.length]}（第 ${this.hung} 把）`);
@@ -107,6 +130,9 @@ export class Peak implements Toy {
   }
 
   update(dt: number, _time: number, _input: Input | null): void {
+    this.since.update(this.ctx.hour());
+    // never while anybody is there to see it
+    if (!this.friend.visible && this.since.ripe && this.hung > 0 && this.ctx.player.pos.distanceToSquared(this.friend.position) > 900) this.friend.visible = true;
     if (this.swing < 4) { this.swing += dt; this.lay(); }
     if (this.fly >= 0) {
       this.fly += dt;

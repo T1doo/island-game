@@ -17,9 +17,11 @@ const BOOK = [
   '值班日志：「雾大的夜里先拉雾号，三长。灯油每晚加满，天亮再熄灯。」',
   '值班日志：「西边沙嘴外头有暗礁。灯转一圈，船上的人就知道该往哪边绕。」',
   '值班日志：「北边小湾里那条破船又被浪推高了些。船舱里也许还有东西，改天去看看。」',
-  '值班日志：「晴夜里从长廊往东望，瞭望塔顶的小灯像一颗低低的星。」',
+  '值班日志：「晴夜里从长廊往东望，山顶上有一盏小灯，像一颗低低的星。」',
   '值班日志最后一页：「我要去山上住一阵。灯交给你了，开关就在大透镜底下。」',
 ];
+/** A line in the same hand that was not there before: it turns up once the far lamp has answered (FarLamp.ts). */
+const REPLY = '值班日志，添了新的一行，墨还没干透：「三长，收到。灯守得很好。」';
 
 /**
  * The lighthouse on the lagoon spit. At dusk its lens starts to turn and two beams sweep over the sea; whoever climbs
@@ -39,6 +41,8 @@ export class Lighthouse implements Toy {
   private speed = 0;
   /** seconds left of the horn's call */
   private blowing = 0;
+  /** the horn has been pulled */
+  onHorn: (() => void) | null = null;
 
   constructor(private ctx: PlayCtx, private at: LighthouseSpot) {
     const y = at.y + LIGHTHOUSE.lens;
@@ -148,9 +152,10 @@ export class Lighthouse implements Toy {
       if (r > 2.1 && Math.hypot(p.x - hx, p.z - hz) < 1 && this.blowing <= 0) return {
         text: '拉响雾号', knob: true, at: { x: horn[0], y: c.y + LIGHTHOUSE.gallery + 1.12, z: horn[1] }, act: () => {
           player.startPose('interact', { yaw: this.at.yaw + LIGHTHOUSE.horn * DEG, duration: 1.4 });
-          this.blowing = 4.6;
+          this.blowing = 5.6;
           const [mx, mz] = this.spot(LIGHTHOUSE.horn, 3.9);
           this.ctx.synth.horn(mx, c.y + LIGHTHOUSE.gallery + 1.3, mz);
+          this.onHorn?.();
           if (this.ctx.store.add('lighthouse.horn') === 1) this.ctx.notify('低沉的雾号声，海上的船都听得见');
         },
       };
@@ -167,10 +172,12 @@ export class Lighthouse implements Toy {
     const [bx, bz] = this.spot(LIGHTHOUSE.desk, 1.65);
     if (Math.abs(up - LIGHTHOUSE.floor) < 0.4 && Math.hypot(p.x - bx, p.z - bz) < 0.9) return {
       text: '翻看值班日志', act: () => {
-        const page = this.ctx.store.get('lighthouse.book');
-        this.ctx.store.set('lighthouse.book', (page + 1) % BOOK.length);
+        const s = this.ctx.store, answered = s.get('lamp.answered') > 0, pages = answered ? [...BOOK, REPLY] : BOOK, fresh = answered && !s.get('lighthouse.reply');
+        const page = fresh ? BOOK.length : s.get('lighthouse.book') % pages.length;
+        s.set('lighthouse.book', (page + 1) % pages.length);
+        if (fresh) s.set('lighthouse.reply', 1);
         player.startPose('interact', { yaw: this.at.yaw + LIGHTHOUSE.desk * DEG, duration: 1.2 });
-        this.ctx.notify(BOOK[page % BOOK.length]);
+        this.ctx.notify(pages[page]);
       },
     };
     return null;

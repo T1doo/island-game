@@ -19,7 +19,7 @@ import { Post } from '../render/Post';
 import { watchContext, whenRestored } from '../render/lost';
 import { pass, restWhenHidden, watchFrom } from '../render/passes';
 import { Roofs } from '../render/roofs';
-import { drawInSteps } from '../render/prewarm';
+import { drawInSteps, settled } from '../render/prewarm';
 import { ShadowCull } from '../render/shadowCull';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -49,6 +49,7 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
+import { settleLagoonHouse } from '../villa/lagoon';
 import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
@@ -60,7 +61,11 @@ import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
-import { applyBay, Bay } from '../world/Bay';
+import { applyWays } from '../world/waysGround';
+import { ForestWays } from '../world/ForestWays';
+import { Bay } from '../world/Bay';
+import { applyIsles } from '../world/isles/ground';
+import { Isles } from '../world/isles/Isles';
 import { BayGarden } from '../world/BayGarden';
 import { Dolphins } from '../sea/Dolphins';
 import { Arrival } from './Arrival';
@@ -142,6 +147,7 @@ export class Game {
   readonly ocean: Ocean;
   readonly vegetation: Vegetation;
   readonly route: Route;
+  private ways: ForestWays;
   readonly sites: Sites;
   readonly dressing: Dressing;
   private readonly shadowCull: ShadowCull;
@@ -181,6 +187,7 @@ export class Game {
   readonly north: NorthFace;
   /** what is laid out on the sand of the beaches */
   readonly beaches: Beaches;
+  readonly isles: Isles;
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly lampGlow: LampGlow;
@@ -243,6 +250,8 @@ export class Game {
   running = false;
   /** Tests switch drawing off to advance the simulation quickly. */
   renderEnabled = true;
+  /** The warm-up pass (`prewarm`) is still to come. */
+  private unwarmed = false;
   /** free camera override for screenshots: [x, y, z, targetX, targetY, targetZ] */
   debugCam: number[] | null = null;
   time = 0;
@@ -275,7 +284,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
-    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
+    applyIsles(assets);          // the islands off Crescent Bay rise out of it
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -284,6 +293,7 @@ export class Game {
     applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
+    applyWays(assets);           // the beds of the paths through the western rainforest
     this.world = new World(assets);
     clearYards(this.world);
     clearVillaPads(this.world);  // and no baked plants or rocks on them
@@ -300,7 +310,10 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
+    this.isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
+    this.isles.lay(this.route.trail);                        // its paths in the same stone
+    this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     this.north = new NorthFace(this.world, this.route);
@@ -309,6 +322,7 @@ export class Game {
     const garden = new BayGarden(this.world, this.beaches, this.route);
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
+    for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -326,6 +340,7 @@ export class Game {
     this.scene.add(scenery.group);
     this.dressing = new Dressing(this.world, assets);
     this.route.build(assets, this.dressing);
+    this.ways.build(assets, this.dressing);
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
@@ -356,6 +371,7 @@ export class Game {
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
+    this.scene.add(this.isles.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
     // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
     for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
@@ -363,6 +379,7 @@ export class Game {
 
     this.player = new Player(this.world);
     this.sea = new Sea(this.world, assets, this.player);
+    settleLagoonHouse(this.sea, this.ocean);
     this.scene.add(this.sea.group);
     const sp = this.world.meta.landmarks.spawn;
     this.scene.add(this.player.character.root, this.cave.group);
@@ -407,6 +424,8 @@ export class Game {
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
+      this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(t.y - 1.5, Math.hypot(dx, dz)), '石门岛', t.y); }
     {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
       const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
@@ -502,7 +521,8 @@ export class Game {
     this.first.onToggle = (on) => this.settings.set('view', on ? 'first' : 'third');
     this.touch.onView = () => this.input.tap('KeyP');
     this.villas.attach(this.interact, this.player);
-    this.villas.warmer = (o) => this.warm(o);
+    this.unwarmed = !params.has('nowarm');
+    this.villas.warmer = (o, more) => this.warm(o, more);
     // ordering and eating at the tables of the restaurant, the café and the bars
     this.dining = new Dining(this.player, this.villas, this.scene);
     this.dining.warmer = (o) => this.warm(o);
@@ -598,7 +618,7 @@ export class Game {
       this.play = new Play({
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
-        viewHeight: () => this.viewHeight, persist: !params.has('fresh'),
+        viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
@@ -694,11 +714,11 @@ export class Game {
         sound: (what, x, y, z) => this.play.synth[what](x, y, z),
       });
       this.sea.company({
-        known: () => holds('bowRiders'), seen: () => learn('bowRiders'),
+        camera: this.camera, known: () => holds('bowMet'), seen: () => learn('bowMet'),
         boat: () => {
           const v = this.vehicles.riding, sail = this.sail.boats.on, ship = this.sail.ship;
-          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 3, high: 1.9, wide: 3.1, lead: 2.8 };
-          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 3, high: 1.45, wide: 2.5, lead: 2.2 };
+          if (v?.kind === 'boat') return { x: v.sim.x, z: v.sim.z, yaw: v.sim.yaw, speed: v.sim.forward, stem: 3.3, beam: 1.15, go: 12, many: 5, high: 2, wide: 3.1, lead: 2.8, flank: [-6, 6.2], size: 1.2 };
+          if (sail) return { x: sail.x, z: sail.z, yaw: sail.yaw, speed: sail.speed, stem: 2.2, beam: 0.85, go: 4.6, many: 5, high: 1.5, wide: 2.5, lead: 2.2, flank: [-3.5, 5], size: 1.1 };
           if (ship.playerAboard) return { x: ship.pos.x, z: ship.pos.z, yaw: ship.yaw, speed: ship.speed, stem: 17, beam: 3, go: 5.5, many: 5, high: 2.9, wide: 1.8, lead: 3.6, flank: [-15, 14], size: 1.3 };
           return null;
         },
@@ -1001,7 +1021,23 @@ export class Game {
   }
 
   /** Fly in from the sea. Only from the start on the beach: with `?pos=` or `?cam=` one is somewhere else on purpose. */
-  arrive(): void { if (!this.first.on && !['pos', 'cam'].some((k) => this.params.has(k))) this.arrival.play(); }
+  arrive(): void {
+    if (!this.flies) return;
+    this.villas.hold = true;                  // the houses farther off are loaded once it has landed
+    this.arrival.play(() => { this.villas.hold = false; });
+  }
+  private get flies(): boolean { return this.arrival.wanted && !this.first.on && !['pos', 'cam'].some((k) => this.params.has(k)); }
+
+  /**
+   * Draws a few pictures from along the opening flight while the splash is still up, so that whatever comes into being
+   * the first time something is seen from there (grass, far models, shadows) does so before the flight and not in it.
+   */
+  async rehearse(progress: (f: number) => void = () => {}): Promise<void> {
+    if (!this.flies) return;
+    try {
+      for (let i = 0; i <= 7; i++) { this.arrival.still = i / 7; this.step(0.016); progress(i / 7); await settled(this.renderer); }
+    } finally { this.arrival.still = -1; }
+  }
 
   start(): void {
     if (this.running) return;
@@ -1059,6 +1095,7 @@ export class Game {
    * must never be shown or hidden during play (dim it to 0 instead): that rebuilds every shader in the game.
    */
   async prewarm(progress: (f: number) => void = () => {}): Promise<void> {
+    this.unwarmed = false;
     const undo: (() => void)[] = [];
     // things that only enter the scene when they are used
     const guests = new THREE.Group();
@@ -1131,8 +1168,9 @@ export class Game {
   private takeMouse = (): void => { if (this.hadMouse && !this.touch.active) this.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 
   /** Prepare a model that was loaded during play, so that showing it does not stall the game (see render/warm.ts). */
-  warm(obj: THREE.Object3D): Promise<void> {
-    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1);
+  warm(obj: THREE.Object3D, more?: THREE.Texture[]): Promise<void> {
+    if (this.unwarmed) return Promise.resolve();        // the warm-up pass is still to come and takes care of it
+    return warmObject(this.renderer, this.scene, this.camera, obj, this.post.composer.renderTarget1, more);
   }
 
   /**
@@ -1307,7 +1345,8 @@ export class Game {
     this.slideView(dt);
     this.photo.view(dt, covered ? this.idle : input);
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
-    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait || this.first.on);
+    if (this.first.on) this.arrival.cut();
+    this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
@@ -1317,9 +1356,11 @@ export class Game {
     G.uCamPos.value.copy(cam);
     lookFrom(eyes || own || this.photo.isOpen || (this.first.on && this.places.scoping), cam, this.chest.set(this.player.pos.x, this.player.pos.y + 1.0, this.player.pos.z));
     { const wl = this.world.waterAt(cam.x, cam.z, this.time, cam.y);
-      G.uUnderwater.value = cam.y < wl - 0.02 ? 1 : 0;
+      G.uUnderwater.value = G.uWet.value = cam.y < wl - 0.02 ? 1 : 0;
       // depth counts in the sea only: the waterfall pool and the swimming pools have no dark deep
-      G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0; }
+      G.uCamDepth.value = G.uUnderwater.value && wl < 2 ? wl - cam.y : 0;
+      // a dry room on the sea floor: the water begins behind the glass, and nothing of it is on the lens
+      if (this.world.dryRoom(cam.x, cam.y, cam.z)?.sees) { G.uUnderwater.value = 1; G.uCamDepth.value = 0.01; } }
     const air = this.weather.air, shut = this.cave.depth;
     this.weather.update(dt, this.sky.time, this.sky.sunDir.y);
     G.uWind.value.y = (0.3 + 0.1 * Math.sin(this.time * 0.07)) * air.wind;
@@ -1359,14 +1400,14 @@ export class Game {
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });
     this.atlas.caveOnMini = this.cave.under.active;
-    this.signs.update(dt);
+    this.signs.update();
     this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
       deep: this.cave.depth,
       pos: p, vel: this.player.vel, state: this.player.state, speed: this.player.speed, dive: this.player.dive,
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
-      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uUnderwater.value, sliding: this.player.sliding,
+      camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uWet.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
       air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
     });
