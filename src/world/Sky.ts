@@ -191,8 +191,12 @@ export class Sky {
     G.uAmbient.value.copy(this.hemi.color).convertSRGBToLinear().multiplyScalar(this.hemi.intensity);
 
     if (G.uUnderwater.value > 0.5) {
-      this.fog.color.setRGB(0.03, 0.27, 0.36).multiplyScalar(0.25 + 0.75 * G.uDay.value);
-      this.fog.density = 0.055;
+      // the colour of the water itself; how dark it gets further down is the colour grade's business (render/Post.ts).
+      // Custom shaders fog with the shared uniforms, standard materials with the scene's fog: both get the water.
+      G.uFogColor.value.setRGB(0.035, 0.33, 0.47).multiplyScalar(0.22 + 0.78 * G.uDay.value);
+      G.uFogDensity.value = 0.03;
+      this.fog.color.copy(G.uFogColor.value);
+      this.fog.density = G.uFogDensity.value;
     } else {
       this.fog.color.copy(G.uFogColor.value);
       this.fog.density = G.uFogDensity.value;

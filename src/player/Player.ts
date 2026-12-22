@@ -54,6 +54,14 @@ export class Player {
   state: MoveState = 'ground';
   anim: Anim = 'idle';
   dive = 0;                // metres below the surface while swimming
+  /** The camera's pitch (positive = looking down), set by the game: under water the swimmer goes where the camera looks. */
+  lookPitch = 0;
+  /** Set by the game when the air has run out: the swimmer heads for the surface whatever the keys say. */
+  surfacing = false;
+  private diveVel = 0;
+  /** metres per second the swimmer is rising (negative: going down) */
+  swimRise = 0;
+  private swimFlat = 1;        // share of the swimming speed that goes forwards rather than up or down
   speed = 0;
   /** Grab steep rock and climb it as soon as the player walks onto it (settings). When off, E grabs. */
   autoClimb = true;
@@ -374,7 +382,7 @@ export class Player {
 
       // ---- state transitions
       if (this.state !== 'swim' && depth > 1.25 && p.y < water - 0.95) { this.state = 'swim'; this.vel.y *= 0.3; this.dive = Math.max(0, water - 1.15 - p.y); }
-      else if (this.state === 'swim' && depth < 1.0) { this.state = 'ground'; this.dive = 0; }
+      else if (this.state === 'swim' && depth < 1.0) { this.state = 'ground'; this.dive = 0; this.diveVel = 0; }
 
       if (wall0) w.climbNormalAt(p.x, p.z, this.normal); else w.terrainNormalAt(p.x, p.z, this.normal);
       const grounded = this.state === 'ground' || this.state === 'wall';
@@ -399,7 +407,7 @@ export class Player {
 
       // ---- horizontal velocity
       let maxSpeed: number;
-      if (this.state === 'swim') maxSpeed = sprint ? SWIM_FAST : SWIM;
+      if (this.state === 'swim') maxSpeed = (sprint ? SWIM_FAST : SWIM) * this.swimFlat;
       else if (this.state === 'wall') {
         // constant speed along the rock: going straight up covers little ground on the map.
         // A side too high to step on does not count: the climber walks up to it and scales it on the spot.
@@ -462,14 +470,33 @@ export class Player {
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
       const water2 = w.waterAt(p.x, p.z, time);
       if (this.state === 'swim') {
-        const diving = !this.frozen && input.down('KeyC');
+        // Diving. At the surface the dive key takes the swimmer under; once under, they stay at their depth:
+        // the dive key goes down, the jump key up, and swimming forwards follows the camera up or down.
+        const under = this.dive > 0.5;
+        let wish = this.frozen ? 0 : (input.down('Space') ? 1 : 0) - (input.down('KeyC') ? 1 : 0);
+        let flat = 1;
+        if (under && !this.frozen && !this.autoMove && iz !== 0) {
+          const lp = this.lookPitch, a = THREE.MathUtils.clamp(Math.sign(lp) * Math.max(0, Math.abs(lp) - 0.2) * 1.3, -1.25, 1.25);
+          wish -= iz * Math.sin(a);
+          flat = Math.max(0.3, Math.cos(a));
+        }
+        if (this.surfacing) wish = 1;
+        wish = THREE.MathUtils.clamp(wish, -1, 1);
+        this.swimFlat += (flat - this.swimFlat) * (1 - Math.exp(-dt * 6));
         const maxDive = Math.max(0, water2 - 1.2 - (ground + 0.25));
-        this.dive = THREE.MathUtils.clamp(this.dive + (diving ? 2.6 : -2.2) * dt, 0, Math.min(6, maxDive));
-        const targetOffset = moving ? 0.78 : 1.15;
+        const want = under || wish < 0 ? wish * (sprint ? 3.8 : 2.6) : 2.2;        // a shallow duck bobs back up by itself
+        this.diveVel += (want - this.diveVel) * (1 - Math.exp(-dt * 5));
+        const before = this.dive;
+        this.dive = THREE.MathUtils.clamp(this.dive - this.diveVel * dt, 0, maxDive);
+        if (this.dive === 0 || this.dive === maxDive) this.diveVel = 0;
+        const targetOffset = moving || this.dive > 1.5 ? 0.78 : 1.15;
         this.floatOffset += (targetOffset - this.floatOffset) * (1 - Math.exp(-dt * 4));
-        const targetY = water2 - this.floatOffset - this.dive;
+        // deep down the waves overhead no longer lift the swimmer (the sea's mean level is 0; pools do not move)
+        const calm = Math.abs(water2) < 2 ? water2 * (1 - THREE.MathUtils.smoothstep(this.dive, 0.8, 3.5)) : water2;
+        const targetY = calm - this.floatOffset - this.dive;
         p.y += (targetY - p.y) * (1 - Math.exp(-dt * 7));
         this.vel.y = 0;
+        this.swimRise = (before - this.dive) / Math.max(dt, 1e-4);
         if (p.y < ground) p.y = ground;
         this.airTime = 0;
       } else if (this.state === 'wall') {
@@ -540,13 +567,18 @@ export class Player {
         animSpeed = moving && (this.held || !this.hanging || this.speed > 0.3) ? (lunging ? 3.6 : sprint ? 2.2 : 1.6) : 0;
       } else {
         if (moving && this.speed > 0.2 && !this.gliding) turn(Math.atan2(this.vel.x, this.vel.z), this.state === 'swim' ? 5 : 12);
-        if (this.state === 'swim') this.anim = this.speed > 0.5 ? 'swim' : 'tread';
+        if (this.state === 'swim') {
+          const under = this.dive > 0.5, rise = under ? this.swimRise : 0;
+          this.anim = this.speed > 0.5 || Math.abs(rise) > 0.6 ? 'swim' : 'tread';
+          // nose down on the way down, up on the way up
+          if (under) tiltX = -Math.atan2(rise, Math.max(this.speed, 1.2)) * 0.85;
+        }
         else if (this.state === 'air' && this.gliding) this.anim = 'glide';
         else if (this.state === 'air' && this.airTime > 0.1) this.anim = this.vel.y > 0 ? 'jump' : 'fall';
         else if (this.sliding) this.anim = 'fall';
         else if (this.gestureTime > 0 && this.state === 'ground') this.anim = this.gestureAnim;
         else this.anim = this.speed > 0.35 ? (this.speed > 5.6 ? 'run' : 'walk') : 'idle';
-        animSpeed = this.speed;
+        animSpeed = this.state === 'swim' && this.dive > 0.5 ? Math.hypot(this.speed, this.swimRise) : this.speed;
         if (this.state === 'ground' && !this.sliding) {
           // how the ground rises under the feet, in the character's own frame, so the legs can follow it
           const fx2 = Math.sin(this.yaw), fz2 = Math.cos(this.yaw), e = 0.22;
