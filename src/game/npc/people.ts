@@ -46,6 +46,10 @@ export const ACTS = {
   board: { sit: true, listen: 'chairTable', talk: ['n_sitTalk'], steps: [{ a: 'n_ponder', t: 12.8 }, { a: 'chairTable', t: 7 }] },
   /** 青禾 among her tables: a cup polished, an eye on the boards, a look at the weather over the lawn */
   tea: { ...STAND, steps: [{ a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_behind', t: 9 }, { a: 'n_think', t: 4.6 }, { a: 'n_listen', t: 8 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_polish', t: 9.9, hold: ['cup', 'glassCloth'] }, { a: 'n_stretch', t: 8.2 }] },
+  /** 云婆婆 between her rows, the basket at her hip; and at the bamboo trays, turning what she has picked */
+  pick: { ...STAND, keep: ['teaBasket'], carry: ['teaBasket'], steps: [{ a: 'n_pick', t: 24, hold: ['teaBasket'] }, { a: 'n_wipe', t: 3.9, hold: ['teaBasket'] }, { a: 'n_pick', t: 16, hold: ['teaBasket'] }, { a: 'n_scan', t: 6.8, hold: ['teaBasket'] }, { a: 'n_pick', t: 20, hold: ['teaBasket'] }, { a: 'n_back', t: 6.2, hold: ['teaBasket'] }] },
+  wither: { ...COUNTER, steps: [{ a: 'n_arrange', t: 12.3 }, { a: 'n_smell', t: 7.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_akimbo', t: 5 }, { a: 'n_arrange', t: 12.3 }, { a: 'n_think', t: 4.6 }] },
+  teaShop: { ...COUNTER, steps: [{ a: 'n_counter', t: 9 }, { a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_arrange', t: 8.2 }, { a: 'n_listen', t: 7 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }] },
   doze: { ...SEAT, asleep: true, steps: [{ a: 'chair', t: 30 }] },
   paint: { listen: 'n_listen', talk: ['n_talkA', 'n_talkB'], steps: [{ a: 'n_paint', t: 24.9, hold: ['brush', 'palette'] }, { a: 'n_measure', t: 6.6, hold: ['brush', 'palette'] }, { a: 'n_paint', t: 16.6, hold: ['brush', 'palette'] }, { a: 'n_think', t: 5 }] },
   strum: { listen: 'idle', talk: ['n_talkA', 'n_heart'], music: true, steps: [{ a: 'n_strum', t: 40 }, { a: 'idle', t: 4 }] },
@@ -341,6 +345,13 @@ export const PEOPLE: Person[] = [
     look: { ...plain, body: 'male', skin: 5, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#6a6660', covered: true, beard: true, moustache: true, top: 'Top_Shirt', topColor: '#2f8f7a', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#2f8f7a', shoes: 'Shoes_Sandals', shoesColor: '#5a3a22' },
     wear: [{ id: 'hatBamboo' }],
     day: [{ h: 0, at: 'surf:bartender', do: 'beachBar' }],
+  },
+  // ---- the tea hill: picks in the cool of the day, dries and sells at noon, sits in the court when the lanterns are lit
+  {
+    id: 'yunpopo',
+    look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Bun', hairColor: '#c9c5be', covered: true, top: 'Top_Shirt', topColor: '#3d5a80', topAccent: '#e8dcc0', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#38404a', bottomAccent: '#2a2f36', swimColor: '#3d5a80', shoes: 'Shoes_Sandals', shoesColor: '#4a3a2c' },
+    wear: [{ id: 'headscarf', tint: 0xb8453a }],
+    day: [{ h: 5.6, at: 'tea:morning', do: 'pick' }, { h: 9.6, at: 'teahill:rack', do: 'wither' }, { h: 11.2, at: 'teahill:master', do: 'teaShop' }, { h: 12.2, at: 'grove:guest', do: 'chat', far: true }, { h: 13.8, at: 'teahill:master', do: 'teaShop', far: true }, { h: 15.4, at: 'tea:afternoon', do: 'pick' }, { h: 17.6, at: 'teahill:master', do: 'teaShop' }, { h: 19.4, at: 'teahill:rest', do: 'fan' }, { h: 22, at: 'teahill:master', do: 'inside' }],
   },
   // ---- the pavilion in the clearing: she comes over to whichever board the player sits down at
   {

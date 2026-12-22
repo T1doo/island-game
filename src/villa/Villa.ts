@@ -42,7 +42,7 @@ export interface VillaData {
   /** tables one can eat at: [x0, z0, x1, z1, height of the top, menu, 1 if the top is round] (see src/game/dining) */
   tables?: (number | string)[][];
   /** where people who work here stand (local spot on the floor, facing), and a round they can walk [x, z] without bumping into anything */
-  staff?: { role: string; at: number[]; r: number; path?: number[][] }[];
+  staff?: { role: string; at: number[]; r: number; path?: number[][]; /** height of what they sit on */ seat?: number }[];
 }
 
 export interface Door { data: DoorData; node: THREE.Object3D | null; block: Block | null; /** the leaf itself, solid wherever it is drawn */ leaf?: Leaf; /** which way it swings: 1 as built, -1 the other way */ swing: number; /** the way through it, in the world */ through: [number, number]; open: boolean; t: number; home: THREE.Vector3 }
