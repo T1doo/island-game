@@ -328,7 +328,7 @@ export class Game {
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
     const garden = new BayGarden(this.world, this.beaches, this.route);
-    this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
+    this.signs = new BaySigns(this.world, this.route, this.landmarks, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
     this.landmarks.spots.boats.push(...this.isles.boats); this.landmarks.spots.fishing.push(...this.isles.fishing); this.landmarks.spots.tea = this.isles.house.spot;
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
@@ -635,6 +635,8 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
+        postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
+        earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
@@ -1179,6 +1181,8 @@ export class Game {
     finally { c.headless = headless; c.root.visible = shown; }
   }
 
+  /** the picture taken last is in the album */
+  private kept: Promise<void> = Promise.resolve();
   /** Draw the picture that is being taken once more, sharp enough to keep even where the game runs on few pixels, and hand it over. */
   private snapshot(): void {
     const own = this.pixelRatio, el = this.renderer.domElement;
@@ -1186,7 +1190,7 @@ export class Game {
     if (want > own * 1.1) { this.pixelRatio = want; this.resize(); }
     this.post.render(0);
     this.play.lookout!.take(el);
-    void this.photo.keep(el);
+    this.kept = this.photo.keep(el);
     if (this.pixelRatio !== own) { this.pixelRatio = own; this.resize(); this.post.render(0); }
   }
 

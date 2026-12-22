@@ -11,7 +11,7 @@ type Rest = (bone: string) => THREE.Vector3 | null;
  * own axes (+X left, +Y up, +Z forward, metres) around the bone's position in the rest pose, whatever way the
  * bone itself happens to point, and follow the bone from then on. Survives body and outfit changes.
  */
-class Mount {
+export class Mount {
   readonly slot = new THREE.Group();
   private bone: THREE.Object3D | null = null;
 

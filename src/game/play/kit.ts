@@ -37,6 +37,8 @@ export interface PlayCtx {
   offShip?: (p: THREE.Vector3, r: number) => boolean;
   /** numbers that should survive a reload (records, counts) */
   store: Store;
+  /** something is worn at the left ear */
+  earTaken?: () => boolean;
   /** a line said by an islander who is not to be seen, heard from `at` */
   whisper?: (who: string, line: string, at: () => { x: number; y: number; z: number }) => void;
 }
@@ -66,6 +68,14 @@ export class Models {
   get textures(): Record<string, THREE.Texture> { return this.assets.tex; }
 
   parts(name: string): PropPart[] { return this.assets.props.get(name) ?? []; }
+
+  /** A model made in code, painted corner by corner (sea/geo.ts), under a name of its own: it can then be spawned like those in the packs. */
+  add(name: string, make: () => THREE.BufferGeometry): void {
+    if (this.assets.props.has(name)) return;
+    const g = make();
+    g.deleteAttribute('aSway');
+    this.assets.props.set(name, [{ kind: 'solid', key: 'solid', lods: [g] }]);
+  }
 
   has(name: string): boolean { return this.assets.props.has(name); }
 
