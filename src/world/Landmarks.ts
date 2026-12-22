@@ -443,7 +443,7 @@ export class Landmarks {
       for (const d of [0.35, L - 0.35]) for (const sd of [-1, 1]) {
         w.addCollider(...at(d, sd * 1.5), 0.4);
         const [px, pz] = at(d, sd * 1.5);
-        this.lamps.push({ x: px, y: y + rise(d / L) + 0.93, z: pz, r: 4.5, color: WARM });
+        this.lamps.push({ x: px, y: y + rise(d / L) + 0.93, z: pz, r: 2.6, color: WARM });
       }
       // seats under the roof, facing the other side
       for (const e of [-2.0, 0, 2.0]) for (const sd of [-1, 1]) {

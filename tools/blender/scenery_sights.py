@@ -282,25 +282,25 @@ def shipwreck(emit):
         top = D + 0.9 * abs(t) ** 2.4 + (0.5 if t < -0.55 else 0)          # sheer, and a raised quarter deck aft
         return v3(side * half(u) * math.sin(v * math.pi / 2) ** 0.75, top * (1 - math.cos(v * math.pi / 2)) ** 0.9 + 0.25 * max(0, t) ** 3, t * L / 2)
 
-    # sun-bleached strakes, green with weed low down: plain colours, the plank texture is too dark for them
-    GREY = hexc('#a8987f')
-    TONES = [hexc('#b3a489'), hexc('#9c8a6e'), hexc('#a59a88'), hexc('#8d7a60'), hexc('#bdb09a')]
-    weather = lambda u, v: mix(hexc('#5f6f4a'), TONES[rng.randrange(5)], min(1.0, max(0.0, v * 2.6 - 0.15)))
+    # sun-bleached strakes, green with weed low down
+    GREY = (0.95, 0.96, 0.97)
+    TONES = [(1.0, 1.0, 1.0), (0.92, 0.9, 0.86), (0.96, 0.97, 1.0), (0.84, 0.82, 0.78), (1.0, 0.97, 0.92)]
+    weather = lambda u, v: mix(hexc('#8fa36c'), TONES[rng.randrange(5)], min(1.0, max(0.0, v * 2.6 - 0.15)))
     # planking: strakes broken into runs, with whole runs missing where the sea has been at it
-    NS = 9
+    NS = 15
     for side in (-1, 1):
         for s in range(NS):
-            v0, v1 = s / NS, (s + 1) / NS - 0.006
+            v0, v1 = s / NS, (s + 1) / NS - 0.004
             u = 0.02
             while u < 0.98:
-                run = rng.uniform(0.1, 0.24)
+                run = rng.uniform(0.16, 0.36)
                 u1 = min(0.98, u + run)
-                gone = (side > 0 and s >= 4 and 0.3 < u < 0.72 and rng.random() < 0.75) or (s >= 6 and rng.random() < 0.35) or (side < 0 and s >= 7 and rng.random() < 0.5)
+                gone = (side > 0 and s >= 6 and 0.28 < u < 0.7 and rng.random() < 0.7) or (s >= 10 and rng.random() < 0.3) or (side < 0 and s >= 12 and rng.random() < 0.5)
                 if not gone:
                     c = shade(weather(0, (v0 + v1) / 2), rng.uniform(0.85, 1.1))
                     n = max(2, int((u1 - u) * 28))
                     for flip, off in ((side < 0, 0.0), (side > 0, 0.05)):
-                        sheet(solid, lambda a, b, u=u, u1=u1, off=off: P(u + (u1 - u) * a, v0 + (v1 - v0) * b, side) * np.array([1 - off / max(0.4, half(u + (u1 - u) * a)), 1, 1]) + UP * off * 0.6, n, 1, (lambda a, b, c=c, k=(1.0 if off == 0 else 0.55): shade(c, k * (0.94 + 0.12 * ((math.sin(a * 37 + b * 5) + 1) / 2)))), flip=flip)
+                        sheet(planks, lambda a, b, u=u, u1=u1, off=off: P(u + (u1 - u) * a, v0 + (v1 - v0) * b, side) * np.array([1 - off / max(0.4, half(u + (u1 - u) * a)), 1, 1]) + UP * off * 0.6, n, 1, (lambda a, b, c=c, k=(1.0 if off == 0 else 0.55): shade(c, k * (0.94 + 0.12 * ((math.sin(a * 37 + b * 5) + 1) / 2)))), flip=flip)
                 u = u1 + 0.004
     # ribs: every 70 cm, inside the planking, standing proud where it has gone
     k = 0
@@ -332,7 +332,7 @@ def shipwreck(emit):
                 w = half(u) * 0.9
                 x = -w + (i + 0.5) * 2 * w / n
                 y = D + 0.9 * abs(t) ** 2.4 + (0.5 if t < -0.55 else 0) - 0.2
-                box(solid, v3(x, y, t * L / 2), (w / n - 0.01, 0.025, (u1 - u0) * L / 12 + 0.01), shade(TONES[rng.randrange(5)], rng.uniform(0.85, 1.0)))
+                box(planks, v3(x, y, t * L / 2), (w / n - 0.01, 0.025, (u1 - u0) * L / 12 + 0.01), shade(TONES[rng.randrange(5)], rng.uniform(0.85, 1.0)))
     # the stump of the main mast, and the rest of it lying over the side
     cylinder(planks, v3(0, 0.3, 0.6), v3(0.1, D + 2.6, 0.5), 0.2, 0.17, 7, shade(WARM, 0.72))
     for a in range(6):
@@ -343,7 +343,7 @@ def shipwreck(emit):
     rope(solid, v3(0.1, D + 2.3, 0.5), v3(4.4, 1.9, 2.0), 1.2, 0.02, 8, 4, wind=0.15)
     rope(solid, v3(0, D + 1.7, L / 2 + 0.6), v3(0.1, D + 2.2, 0.5), 0.9, 0.018, 8, 4, wind=0.1)
     # rudder hanging off the stern post, a hatch coaming, barrels spilled in the hold
-    box(solid, v3(0, 1.3, -L / 2 - 0.45), (0.05, 1.2, 0.4), shade(GREY, 0.8))
+    box(planks, v3(0, 1.3, -L / 2 - 0.45), (0.05, 1.2, 0.4), shade(GREY, 0.8))
     for i, (x, z, r) in enumerate(((0.6, -1.6, 0.34), (-0.5, -2.6, 0.32), (0.2, 2.6, 0.3))):
         M = rot_z(1.2 + 0.3 * i) @ rot_y(0.5 * i)
         b = MB()
@@ -502,6 +502,12 @@ def water_mill(emit):
         box(planks, v3(x, 0.92, z + sz * 0.12), (0.36, 0.08, 0.11), shade(WARM, 0.85))
         for k in range(7):
             sphere(solid, v3(x - 0.3 + k * 0.1, 1.04 + 0.03 * (k % 2), z + sz * 0.13), 0.055, [hexc('#e2574c'), hexc('#f3c14b'), hexc('#5f8f4a')][k % 3], 5)
+    for sx in (-1, 1):
+        x = sx * (X + 0.06)
+        box(solid, v3(x, 1.62, 0.0), (0.04, 0.3, 0.28), hexc('#2c2a2a'))
+        box(planks, v3(x + sx * 0.03, 1.62, 0.0), (0.02, 0.3, 0.02), WARM); box(planks, v3(x + sx * 0.03, 1.62, 0.0), (0.02, 0.02, 0.28), WARM)
+        for (y, z, hy, hz) in ((1.95, 0, 0.045, 0.36), (1.29, 0, 0.05, 0.4), (1.62, 0.32, 0.36, 0.045), (1.62, -0.32, 0.36, 0.045)):
+            box(planks, v3(x + sx * 0.02, y, z), (0.05, hy, hz), DARK)
     # door on the porch side
     for k in range(5):
         box(solid, v3(-0.7 + (k - 2) * 0.17, 0.98, -Z - 0.07), (0.082, 0.98, 0.04), shade(hexc('#6f9a7a'), 0.9 + 0.1 * (k % 2)))
