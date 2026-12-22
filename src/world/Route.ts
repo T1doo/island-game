@@ -211,6 +211,14 @@ export class Route {
     return l;
   }
 
+  /** Leave the hand rail out within `r` metres of (x, z), where something joins the trail. Call before `build`. */
+  openRail(x: number, z: number, r: number): void {
+    this.plan.stations.forEach((s, i) => {
+      const rx = x - s.x, rz = z - s.z;
+      if (Math.hypot(rx, rz) < r) this.rails[i] &= ~(rz * s.dx - rx * s.dz > 0 ? 2 : 1);
+    });
+  }
+
   private sideAt(t: number): number { return this.swing.x * Math.sin(Math.PI * t) + this.swing.y * Math.sin(2 * Math.PI * t); }
   private liftAt(t: number): number {
     const d = (t - this.dip.x) * this.dip.z;

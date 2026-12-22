@@ -5,7 +5,7 @@ import type { MillSpot } from '../game/play/Sights';
 import type { WalkSpot, ZipSpot } from '../game/play/Zipline';
 import type { FishingSpot } from '../game/play/Fishing';
 import type { HutSpot } from '../game/play/Huts';
-import type { BellSpot, DrumSpot } from '../game/play/Instruments';
+import type { BellSpot, DeckBellSpot, DrumSpot } from '../game/play/Instruments';
 import type { PointSpot } from '../game/play/kit';
 import type { StallSpot } from '../game/play/Sundries';
 import type { SwingSpot } from '../game/play/Swings';
@@ -15,6 +15,7 @@ import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
 import type { LampSpot } from './LampGlow';
 import type { Route } from './Route';
+import { TOWER_DECK, TOWER_TIE } from './Tower';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -26,7 +27,7 @@ const WARM: [number, number, number] = [1, 0.66, 0.34];
 
 /** Where the things to play with stand. Worked out here with the scenery, handed to `Play` to bring to life. */
 export interface PlaySpots {
-  swings: SwingSpot[]; bells: BellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: PointSpot[]; boards: PointSpot[];
+  swings: SwingSpot[]; bells: BellSpot[]; deckBells: DeckBellSpot[]; drums: DrumSpot[]; stalls: StallSpot[]; wells: PointSpot[]; boards: PointSpot[];
   fishing: FishingSpot[]; boats: BoatSpot[]; huts: HutSpot[]; fireworks: PointSpot[]; balloon: BalloonSpot | null;
   mills: MillSpot[]; walks: WalkSpot[]; zips: ZipSpot[]; gulls: GullSpot[]; wrecks: PointSpot[];
 }
@@ -38,7 +39,7 @@ export interface PlaySpots {
  * terrain in the constructor, before the plants, and placed in `build`.
  */
 export class Landmarks {
-  readonly spots: PlaySpots = { swings: [], bells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [] };
+  readonly spots: PlaySpots = { swings: [], bells: [], deckBells: [], drums: [], stalls: [], wells: [], boards: [], fishing: [], boats: [], huts: [], fireworks: [], balloon: null, mills: [], walks: [], zips: [], gulls: [], wrecks: [] };
   /** every lamp that should throw a pool of light at night */
   readonly lamps: LampSpot[] = [];
   private items: Item[] = [];
@@ -47,8 +48,8 @@ export class Landmarks {
   private seats: Seat[] = [];
   private seed = 20261217;
 
-  /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well. */
-  constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[] = []) {
+  /** `lanterns`: lamps that Sites has already set out (stone lanterns), which get a pool of light as well; `tower`: where it put the watchtower. */
+  constructor(private world: World, private route: Route, lanterns: { x: number; z: number }[], tower: { x: number; y: number; z: number }) {
     for (const l of lanterns) this.lamps.push({ x: l.x, y: world.terrainAt(l.x, l.z) + 1.0, z: l.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6 });
     this.bay();
     this.camp();
@@ -58,6 +59,7 @@ export class Landmarks {
     this.lagoon();
     this.heights();
     this.sights();
+    this.watchtower(tower);
     this.trailLamps(lanterns);
   }
 
@@ -348,6 +350,27 @@ export class Landmarks {
         this.lamp(best.x - ox * 2.5 - oz * 3.4, best.z - oz * 2.5 + ox * 3.4, out + 1.2);
       }
     }
+  }
+
+  // ------------------------------------------------------------------ the watchtower: its lamps, its bell, and the long zip line to the east shore
+  private watchtower(t: { x: number; y: number; z: number }): void {
+    const w = this.world, deck = t.y + TOWER_DECK;
+    this.lamps.push({ x: t.x, y: t.y + 2.55, z: t.z, r: 1.4, color: WARM, floor: t.y });
+    this.lamps.push({ x: t.x, y: deck + 2, z: t.z - 1.2, r: 1.6, color: WARM, floor: deck });
+    for (const y of [5, 7.45]) this.lamps.push({ x: t.x, y: t.y + y, z: t.z, r: 0.01, color: WARM, halo: 0.8 });
+    this.lamps.push({ x: t.x, y: deck + 4.77, z: t.z, r: 0.01, color: WARM, halo: 1.8 });                 // the beacon on the roof
+    this.spots.deckBells.push({ x: t.x - 1.9, y: deck + 2.34, z: t.z, floor: deck });
+    // 260 m of cable from under the roof, over the forest, down to the flat behind the east shore
+    const a = 70 * Math.PI / 180, len = 262, ax = t.x + TOWER_TIE.x, ay = t.y + TOWER_TIE.y, az = t.z + TOWER_TIE.z;
+    const bx = ax + Math.sin(a) * len, bz = az + Math.cos(a) * len, by = w.terrainAt(bx, bz) + 2.6;
+    this.put('zipPost', bx, bz, a - Math.PI, { solid: 'post', far: 520 }, 3);
+    this.spots.zips.push({ ax, ay, az, bx, by, bz, board: { x: t.x + 2.5, y: deck, z: t.z + 0.05 }, drag: 0.012 });
+    for (let d = 4; d < len; d += 4) {                                                                    // trees under it only where they stay below the rider
+      const k = d / len, x = ax + (bx - ax) * k, z = az + (bz - az) * k;
+      if (ay + (by - ay) * k - len * 0.044 * k * (1 - k) - w.terrainAt(x, z) < 24) w.keepClear(x, z, 5.5);
+    }
+    this.lamp(bx - 2.4, bz + 1.8, 2.2);
+    this.bench(bx - 1.5, bz - 4.2, 0.4);
   }
 
   // ------------------------------------------------------------------ sights worth the walk: windmill, tree house, wreck, gulls

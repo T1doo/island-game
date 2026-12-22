@@ -5,6 +5,9 @@ import type { PlayCtx, Toy } from './kit';
 
 export interface BellSpot { x: number; y: number; z: number; yaw: number }
 interface Bell extends BellSpot { body: THREE.Group; log: THREE.Group; t: number; struck: boolean; sway: number; swaySpeed: number; rings: number }
+/** A ship's bell on its hook at (x, y, z), rung by hand from the floor below it. */
+export interface DeckBellSpot { x: number; y: number; z: number; floor: number }
+interface DeckBell extends DeckBellSpot { body: THREE.Group; clapper: THREE.Group; t: number; strokes: number; sway: number; speed: number }
 export interface DrumSpot { x: number; z: number; yaw: number }
 interface DrumSet extends DrumSpot { y: number; mesh: THREE.Group; kick: number }
 
@@ -24,11 +27,18 @@ const STEP = 0.125;
  */
 export class Instruments implements Toy {
   private bells: Bell[] = [];
+  private deckBells: DeckBell[] = [];
   private drums: DrumSet[] = [];
   private playing: { set: DrumSet; groove: [number, number][]; t: number; next: number } | null = null;
   private grooveNo = 0;
 
-  constructor(private ctx: PlayCtx, bells: BellSpot[], drums: DrumSpot[]) {
+  constructor(private ctx: PlayCtx, bells: BellSpot[], drums: DrumSpot[], deckBells: DeckBellSpot[] = []) {
+    for (const b of deckBells) {
+      const body = ctx.models.spawn('deckBell'), clapper = ctx.models.spawn('deckClapper');
+      body.position.set(b.x, b.y, b.z); clapper.position.copy(body.position);
+      ctx.group.add(body, clapper);
+      this.deckBells.push({ ...b, body, clapper, t: -1, strokes: 0, sway: 0, speed: 0 });
+    }
     for (const b of bells) {
       const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
       const body = ctx.models.spawn('bellBody'), log = ctx.models.spawn('bellLog');
@@ -59,6 +69,10 @@ export class Instruments implements Toy {
           b.t = 0; b.struck = false;
         },
       };
+    }
+    for (const b of this.deckBells) {
+      if (Math.hypot(b.x - p.x, b.z - p.z) > 1.3 || Math.abs(p.y - b.floor) > 1 || b.t >= 0) continue;
+      return { text: '敲响铜钟', act: () => { player.startPose('interact', { yaw: Math.atan2(b.x - p.x, b.z - p.z), duration: 1.1 }); b.t = 0; b.strokes = 0; } };
     }
     for (const d of this.drums) {
       const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw), sx = d.x - fx * 0.75, sz = d.z - fz * 0.75;      // the player stands behind the drums
@@ -99,6 +113,17 @@ export class Instruments implements Toy {
         if (Math.abs(b.sway) < 1e-4 && Math.abs(b.swaySpeed) < 1e-3) { b.sway = 0; b.swaySpeed = 0; }
         b.body.rotation.set(0, b.yaw, -b.sway * 0.09, 'YXZ');
       }
+    }
+    for (const b of this.deckBells) {
+      if (b.t >= 0) {
+        b.t += dt;
+        if (b.strokes < 2 && b.t > 0.35 + b.strokes * 0.32) { b.strokes++; b.speed += b.strokes === 1 ? 3.2 : -3.8; synth.bell(b.x, b.y, b.z, 4.4, 0.55); }
+        if (b.t > 1.6) b.t = -1;
+      }
+      if (b.sway === 0 && b.speed === 0) continue;
+      b.speed += (-26 * b.sway - 1.1 * b.speed) * dt; b.sway += b.speed * dt;
+      if (Math.abs(b.sway) < 1e-3 && Math.abs(b.speed) < 1e-2) { b.sway = 0; b.speed = 0; }
+      b.body.rotation.x = b.sway * 0.5; b.clapper.rotation.x = b.sway;
     }
     const pl = this.playing;
     if (pl) {
