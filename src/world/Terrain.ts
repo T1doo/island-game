@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampLit } from '../render/lamps';
 import type { GameAssets } from '../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../render/globals';
 import type { World } from './World';
@@ -360,8 +361,10 @@ export class Terrain {
             vec3 wN = normalize(normalize(vWNormal) + gTerrainN);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
           }`);
+      lampLit(shader);
     };
-    mat.customProgramCacheKey = () => (hole ? 'terrain-v11-hole' : 'terrain-v11');
+    mat.userData.lampLit = true;
+    mat.customProgramCacheKey = () => (hole ? 'terrain-v12-hole' : 'terrain-v12');
     return mat;
   }
 

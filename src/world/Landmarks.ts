@@ -162,12 +162,6 @@ export class Landmarks {
     return best;
   }
 
-  /** The height of what is underfoot: the ground, or the boards of a plank walk. */
-  surfaceAt = (x: number, z: number): number => {
-    for (const k of this.walks) if (x >= k[0] && x <= k[1] && z >= k[2] && z <= k[3]) return k[4];
-    return this.world.terrainAt(x, z);
-  };
-
   /** Distance to the nearest path of the island (all of them, not only the summit trail). */
   private offPaths(x: number, z: number): number {
     let d = 1e9;
@@ -537,8 +531,8 @@ export class Landmarks {
   }
 
   /**
-   * 三岔口, where the ways to the pool and to the east coast leave the trail: four lamps round the signpost. The trail
-   * crosses on boards there, so their light is laid on the boards and on the ground beside them apart from each other.
+   * 三岔口, where the ways to the pool and to the east coast leave the trail: lamps on both sides of the boards that
+   * carry the trail across, and one at the head of each side path.
    */
   private crossroads(): void {
     const w = this.world, S = this.route.plan.stations, at = (x: number, z: number) => S.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
@@ -546,15 +540,13 @@ export class Landmarks {
       const s = at(px, pz), off = 1.75, x = s.x - s.dz * off * sd, z = s.z + s.dx * off * sd, yaw = Math.atan2(s.x - x, s.z - z);
       const foot = Math.min(w.terrainAt(x, z), s.y);
       this.put('lampPost', x, z, yaw, { solid: 'post', far: 320, y: Math.max(foot, s.y - 0.7) }, 0.8);
-      const y = Math.max(foot, s.y - 0.7) + 2.55;
-      this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y, z: z + Math.cos(yaw) * 0.6, r: 2.3, color: WARM, floor: s.y + 0.03 });        // on the boards
-      this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y, z: z + Math.cos(yaw) * 0.6, r: 5.5, color: WARM, halo: 0 });                   // and all round
+      this.lamps.push({ x: x + Math.sin(yaw) * 0.6, y: Math.max(foot, s.y - 0.7) + 2.55, z: z + Math.cos(yaw) * 0.6, r: 8, color: WARM, floor: s.y });
     }
     for (const id of ['pool', 'east']) {                // and one at the beginning of each of the two paths
       const P = w.meta.paths.find((p) => p.id === id)?.pts;
       if (!P) continue;
       const k = P.findIndex((q) => Math.hypot(q[0] + 30, q[2] + 14) > 5), [ax, , az] = P[k - 1], [bx, , bz] = P[k], l = Math.hypot(bx - ax, bz - az), sd = id === 'pool' ? 1 : -1;
-      this.lamp(bx + (bz - az) / l * 1.7 * sd, bz - (bx - ax) / l * 1.7 * sd, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 5.5);
+      this.lamp(bx + (bz - az) / l * 1.7 * sd, bz - (bx - ax) / l * 1.7 * sd, Math.atan2(-(bz - az) * sd, (bx - ax) * sd), 8);
     }
   }
 
@@ -622,9 +614,8 @@ export class Landmarks {
       this.seats.push({ x: x - 4.7, y: y + 0.458, z: z - 0.9 + k, yaw: -Math.PI / 2, text: '坐下看海' });
       this.seats.push({ x: x + 1.2 + k, y: y + 0.458, z: z - 3.75, yaw: Math.PI, text: '坐下看海' });
     }
-    // four lamps on corner posts and one under the thatch; their light is laid out in two pools that end at the railing
-    for (const [lx, ly, lz] of [[-3.92, 1.86, 4.4], [-5.84, 1.86, -2.55], [3.92, 1.86, -4.4], [3.92, 1.86, 4.4], [4.55, 1.94, -0.1]]) this.lamps.push({ x: x + lx, y: y + ly, z: z + lz, r: 0.01, color: WARM, floor: y });
-    for (const [lx, r] of [[-1.6, 4.5], [3, 3.2]]) this.lamps.push({ x: x + lx, y: y + 2.6, z, r, color: WARM, halo: 0, floor: y });
+    // four lamps on corner posts and one under the thatch
+    for (const [lx, ly, lz] of [[-3.92, 1.86, 4.4], [-5.84, 1.86, -2.55], [3.92, 1.86, -4.4], [3.92, 1.86, 4.4], [4.55, 1.94, -0.1]]) this.lamps.push({ x: x + lx, y: y + ly, z: z + lz, r: 5, color: WARM, floor: y });
     this.spots.lookout = { book: { x: x - 4.75, y, z: z + 1.35, yaw: -Math.PI / 2 }, photo: { x: x - 3.1, y, z: z - 2.78, yaw: 0 } };
   }
 

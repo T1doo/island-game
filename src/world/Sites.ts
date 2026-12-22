@@ -384,7 +384,7 @@ export class Sites {
 
   /** The lanterns' light on a stone table, so that the board can be read at night. */
   private tableLight(x: number, y: number, z: number): void {
-    this.lamps.push({ x, y: y + 1.4, z, r: 0.6, color: [0.4, 0.27, 0.14], halo: 0, floor: y + 0.763, flat: true });
+    this.lamps.push({ x, y: y + 1.4, z, r: 0.6, color: [0.4, 0.27, 0.14], halo: 0, floor: y + 0.763 });
   }
 
   /** Benches, stools and hammocks: the E prompt to sit or lie down. */

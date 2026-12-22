@@ -8,6 +8,7 @@ import { FirstPerson } from '../player/FirstPerson';
 import { LIGHTHOUSE } from './play/Lighthouse';
 import { Player } from '../player/Player';
 import { G, lookFrom } from '../render/globals';
+import { takeLampLight } from '../render/lamps';
 import { Post } from '../render/Post';
 import { warmObject } from '../render/warm';
 import { Atlas } from '../ui/atlas/Atlas';
@@ -245,7 +246,7 @@ export class Game {
     this.beaches.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()], this.landmarks.surfaceAt);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps()]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
@@ -716,6 +717,13 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /** The lamps along the trails shine on people, animals, boats and loose things as well; the villas have their own light baked in. Before anything is drawn. */
+  lightUp(): void {
+    const indoors = new Set<THREE.Object3D>();
+    this.villas.group.traverse((o) => { indoors.add(o); });
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m && !indoors.has(o)) for (const x of Array.isArray(m) ? m : [m]) takeLampLight(x); });
+  }
+
   /**
    * Draw one frame with everything in the scene switched on and nothing culled, so that every shader is compiled
    * and every mesh and texture is on the graphics card before play starts. Without it the game stops for a moment
@@ -730,6 +738,7 @@ export class Game {
     for (const o of this.snacks.warm()) if (!o.parent) guests.add(o);
     guests.position.copy(this.player.pos);
     this.scene.add(guests);
+    this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
     undo.push(this.fauna.warm());

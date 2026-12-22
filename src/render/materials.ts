@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampLit } from './lamps';
 import { G, pickUniforms } from './globals';
 
 const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose');
@@ -349,7 +350,9 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
     shader.fragmentShader = fs;
+    lampLit(shader);
   };
+  mat.userData.lampLit = true;
   mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
   return mat;
 }
