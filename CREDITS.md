@@ -153,7 +153,7 @@
 
 ## 字体
 
-大地图上的字，用 `tools/map/build_fonts.py` 裁成子集后放在 `public/fonts/`。
+大地图上的字，用 `tools/map/build_fonts.py` 裁成子集后放在 `public/fonts/`。餐厅的招牌和菜单板（`tools/villa/make_signs.py` 画成贴图）用的也是这两种字体。
 
 | 字体 | 用途 | 作者 | 许可 |
 | --- | --- | --- | --- |
