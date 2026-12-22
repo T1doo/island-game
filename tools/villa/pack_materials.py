@@ -62,6 +62,14 @@ def main():
         for k in ('metal', 'alpha', 'emit', 'double', 'art'):
             if k in m:
                 e[k] = m[k]
+        if 'game' in m:                    # a picture the island itself uses out of doors: only the roughness is added
+            e['tex'] = name
+            if not only or name in only:
+                col, nrm = (Image.open(os.path.join(ROOT, 'public', 'textures', f"{m['game']}_{k}.webp")).convert('RGB') for k in 'cn')
+                col.save(os.path.join(OUT, f'{name}_c.webp'), quality=84, method=6)
+                avgs[name] = [round(float(c) / 255, 4) for c in np.asarray(col.resize((8, 8))).reshape(-1, 3).mean(axis=0)]
+                n = np.asarray(nrm)
+                Image.fromarray(np.dstack([n[..., 0], n[..., 1], np.full(n.shape[:2], 222, np.uint8)])).save(os.path.join(OUT, f'{name}_n.webp'), quality=88, method=6)
         if 'acg' in m:
             e['tex'] = m.get('share', name)
             if 'share' not in m and (not only or name in only):

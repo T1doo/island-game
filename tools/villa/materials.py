@@ -56,7 +56,7 @@ MATS = {
     'plank_old': dict(acg='Wood092', tile=1.6, tint=(0.98, 0.74, 0.54), rough=0.62, sat=0.62, share='larch_board'),
     'stone_grey': dict(acg='Bricks075A', tile=2.6, tint=(0.82, 0.86, 0.88), rough=1.0, share='fieldstone'),
     'flag_grey': dict(acg='Tiles139', tile=3.2, tint=(0.86, 0.9, 0.92), rough=0.9, share='floor_stone'),
-    'granite': dict(acg='Concrete034', tile=1.4, tint=(0.86, 0.87, 0.86), rough=1.0, share='concrete'),
+    'granite': dict(game='stone', tile=1.7, tint=(1.16, 1.16, 1.13), rough=1.0),      # the cut stone of the trail (public/textures)
     'rock_pale': dict(acg='Concrete034', tile=0.8, tint=(0.66, 0.68, 0.67), rough=1.0, share='concrete'),
     'rock_dark': dict(acg='Rock030', tile=1.1, tint=(0.8, 0.8, 0.78), rough=1.0, sat=0.4, size=512),
     'silk_red': dict(color=(0.55, 0.035, 0.03), rough=0.6),

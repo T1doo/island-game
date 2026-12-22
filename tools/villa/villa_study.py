@@ -236,7 +236,11 @@ def stairs_down(v):
             y -= RISE
             last = k == half - 1
             d = LAND if last and f == 0 else 0.7 if last else RUN
-            T.box(-w, y - 0.5, z, w, y, z + d + (0 if last else 0.03), 'granite' if k % 4 else 'stone_grey', skip='DN')
+            # each step is laid of two or three long stones, the joints never above each other
+            T.box(-w, y - 0.5, z, w, y - 0.03, z + d - 0.02, 'stone_grey', skip='DN')
+            cuts = [(-0.42, 0.5), (0.14,), (-0.7, 0.24), (-0.2,), (-0.5, 0.72)][(k + 2 * f) % 5]
+            for i, (a, b) in enumerate(zip((-w,) + cuts, cuts + (w,))):
+                cn.hewn(T, a, y - RISE - 0.02, z, b, y, z + d + (0 if last else 0.03), k * 3 + i)
             z += d
         run = (half - 1) * RUN
         # the ramp follows the noses of the steps
@@ -250,9 +254,8 @@ def stairs_down(v):
             h = 0.42
             for (x, n) in ((x0, -1), (x1, 1)):
                 T.poly([(x, ya - 2.2, za), (x, yb - 2.2, zb), (x, yb + h, zb), (x, ya + h, za)], 'stone_grey', normal=(n, 0, 0))
-            T.poly([(x0 - 0.03, ya + h + 0.07, za), (x1 + 0.03, ya + h + 0.07, za), (x1 + 0.03, yb + h + 0.07, zb), (x0 - 0.03, yb + h + 0.07, zb)], 'granite', normal=(0, 1, 0.3))
-            for (x, n) in ((x0 - 0.03, -1), (x1 + 0.03, 1)):
-                T.poly([(x, ya + h, za), (x, yb + h, zb), (x, yb + h + 0.07, zb), (x, ya + h + 0.07, za)], 'granite', normal=(n, 0, 0))
+            T.poly([(x0, ya + h + 0.03, za), (x1, ya + h + 0.03, za), (x1, yb + h + 0.03, zb), (x0, yb + h + 0.03, zb)], 'stone_grey', normal=(0, 1, 0.3))
+            cn.coping(T, x0 - 0.03, x1 + 0.03, za, ya + h, zb, yb + h, 0.09)
             n = max(1, round((zb - za) / 0.7))
             for i in range(n):
                 p, q = za + (zb - za) * i / n, za + (zb - za) * (i + 1) / n

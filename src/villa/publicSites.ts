@@ -57,11 +57,12 @@ export const PUBLIC_SITES: VillaSite[] = [
   {
     // 听松书屋: a study of two storeys with a walled court and a lotus pond, half way up the mountain opposite 半山亭;
     // its stone steps come down to the summit trail. The knoll before the pond is taken down for
-    // the view; three hollows in a row take the steps through the slope below the gate
+    // the view; three hollows in a row take the steps through the slope below the gate,
+    // and a pit under the first flight keeps the pad's earth off the upper steps
     id: 'study', name: '听松书屋', x: -69, z: -123.5, rot: 3, pad: 79.18, floor: 0.59,
     flat: [-6.6, -9.6, 11.9, 8.6], blend: 2.6, rounds: [[7.6, 13.2, 4.2, 77.6, 3, 0], [0, 11.6, 1.7, 77.5, 2.2, 0], [0, 15.2, 1.7, 76.1, 2.2, 0], [0, 19, 1.7, 74.5, 2, 0]],
     bare: [[-6.4, -9.6, 11.7, 8.5], [-1.5, 8, 1.5, 22.4]],
-    pits: [[3.4, 0, 11.6, 8.2, 1.5]], clear: [[-4, 8, 4, 23], [3, 8, 12, 16]], daylight: 0.24,
+    pits: [[3.4, 0, 11.6, 8.2, 1.5], [-1.7, 7.7, 1.7, 12, 1.1]], clear: [[-4, 8, 4, 23], [3, 8, 12, 16]], daylight: 0.24,
   },
   {
     // 云岫茶舍: the tea house on top of the tea hill, looking over its terraces to the sea; roasting room in the west wing, a small pavilion among the rows

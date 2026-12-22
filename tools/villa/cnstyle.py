@@ -653,3 +653,47 @@ def wainscot(v, x0, z0, x1, z1, y0, y1, out, t=0.2, gaps=(), mat=BOARD):
             v._bx(v.trim, along_x, a, g0, y0, y1, *sorted((c + out * t / 2, c + out * (t / 2 + 0.018))), mat)
             v._bx(v.trim, along_x, a, g0, y1, y1 + 0.05, *sorted((c + out * t / 2, c + out * (t / 2 + 0.04))), WOOD)
         a = g1
+
+
+# ---------------------------------------------------------------- dressed stone out of doors
+class Turned:
+    """Hands polygons on with x and z exchanged: stairs that run along x are laid like those that run along z."""
+
+    def __init__(self, geo):
+        self.geo = geo
+
+    def poly(self, pts, mat, normal, **how):
+        swap = lambda p: (p[2], p[1], p[0])
+        self.geo.poly([swap(p) for p in pts], mat, normal=swap(normal), **how)
+
+
+def hewn(T, x0, y0, z0, x1, y1, z1, k, e=0.014):
+    """A dressed stone of the stairs, its upper edges taken off, a hair's breadth away from its neighbours. `k` varies the grain."""
+    x0, x1 = x0 + 0.004, x1 - 0.004
+    how = dict(tile=1.35 + 0.17 * (k * 7 % 5), rot=k * 5 % 3 == 0)
+    a, b, c, d = (x0 + e, y1, z0), (x1 - e, y1, z0), (x1 - e, y1, z1 - e), (x0 + e, y1, z1 - e)
+    p, q, r, s = (x0, y1 - e, z0), (x1, y1 - e, z0), (x1, y1 - e, z1), (x0, y1 - e, z1)
+    low = lambda t: (t[0], y0, t[2])
+    T.poly([a, b, c, d], 'granite', normal=(0, 1, 0), **how)
+    T.poly([d, c, r, s], 'granite', normal=(0, 1, 1), **how)
+    T.poly([a, d, s, p], 'granite', normal=(-1, 1, 0), **how)
+    T.poly([b, c, r, q], 'granite', normal=(1, 1, 0), **how)
+    T.poly([s, r, low(r), low(s)], 'granite', normal=(0, 0, 1), **how)
+
+
+def coping(T, x0, x1, za, ya, zb, yb, h, e=0.016):
+    """Long cover stones on a low wall that climbs from (za, ya) to (zb, yb), with open joints between them."""
+    n = max(1, round((zb - za) / 0.95))
+    for i in range(n):
+        p, q = i / n, (i + 1) / n
+        z0, z1 = za + (zb - za) * p + (0.005 if i else 0), za + (zb - za) * q - (0.005 if i < n - 1 else 0)
+        f = lambda z: ya + (yb - ya) * (z - za) / (zb - za)
+        how = dict(tile=1.4 + 0.2 * (i * 3 % 4), rot=i % 3 == 1)
+        at = lambda x, up, z: (x, f(z) + up, z)
+        T.poly([at(x0 + e, h, z0 + e), at(x1 - e, h, z0 + e), at(x1 - e, h, z1 - e), at(x0 + e, h, z1 - e)], 'granite', normal=(0, 1, 0.3), **how)
+        for x, s in ((x0, 1), (x1, -1)):
+            T.poly([at(x, 0, z0), at(x, 0, z1), at(x, h - e, z1), at(x, h - e, z0)], 'granite', normal=(-s, 0, 0), **how)
+            T.poly([at(x, h - e, z0), at(x, h - e, z1), at(x + s * e, h, z1 - e), at(x + s * e, h, z0 + e)], 'granite', normal=(-s, 1, 0), **how)
+        for z, s in ((z0, 1), (z1, -1)):
+            T.poly([at(x0, h - e, z), at(x1, h - e, z), at(x1 - e, h, z + s * e), at(x0 + e, h, z + s * e)], 'granite', normal=(0, 1, -s), **how)
+            T.poly([at(x0, 0, z), at(x1, 0, z), at(x1, h - e, z), at(x0, h - e, z)], 'granite', normal=(0, 0, -s), **how)
