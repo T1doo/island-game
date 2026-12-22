@@ -18,7 +18,7 @@ import numpy as np, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); MODELS = os.environ.get('MODELS', '/tmp/voices'); WORK = os.environ.get('WORK', '/tmp/voices/work')
 OUT = os.environ.get('OUT', os.path.join(HERE, '../../public/audio/voice'))
 CAST = json.load(open(os.path.join(HERE, 'cast.json')))
-KBPS, RATE = 40, 24000
+KBPS, RATE = 56, 32000
 
 
 def fetch(repo, name):
@@ -167,6 +167,7 @@ def join(parts):
     for p in parts:
         for w, mine in json.load(open(f'{p}/index.json')).items():
             for k, sec in mine.items():
+                if not os.path.exists(f'{p}/{w}/{k}.mp3'): continue      # was recorded before
                 os.makedirs(f'{OUT}/{w}', exist_ok=True); shutil.copy(f'{p}/{w}/{k}.mp3', f'{OUT}/{w}/{k}.mp3'); index.setdefault(w, {})[k] = sec
         if os.path.exists(f'{p}/doubts.json'): doubts += json.load(open(f'{p}/doubts.json'))
     # what nobody says any more goes
