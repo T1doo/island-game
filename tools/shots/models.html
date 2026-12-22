@@ -29,7 +29,7 @@ await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', 
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 load('noise', 'noise.png', false).then(() => { G.uNoiseTex.value = tex.noise; });
-for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play');
+for (const [n, scan] of [['props', false], ['plants', false], ['scenery', false], ['play', false], ['surf', false], ['build', false], ['dressing', true], ['props2', true], ['rocks', true]]) registerParts(props, await gl.loadAsync(`/models/${n}.glb`), scan, n === 'plants' || n === 'play');
 window.__assets = [...props.keys()];
 const list = (q.get('assets') || 'cabana').split(',').map((s) => s.split(':'));
 const gap = +(q.get('gap') || 0.8);
