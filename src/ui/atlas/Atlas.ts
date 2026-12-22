@@ -293,18 +293,18 @@ export class Atlas {
 
   /** Width the open legend takes from the sheet (it slides over the map on a phone instead). */
   private get legendPad(): number { return !this.opts.mobile && this.root.classList.contains('legend-open') ? 320 : 0; }
-  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 870); }
+  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 1040); }
   private get maxScale(): number { return this.opts.mobile ? 3.4 : 4.4; }
 
   private clampView(v: { x: number; z: number; s: number }): void {
     v.s = Math.min(this.maxScale, Math.max(this.fitScale, v.s));
     // the middle of the view never leaves the island; beyond the painting there is only more paper
     v.x = Math.min(640, Math.max(-640, v.x));
-    v.z = Math.min(440, Math.max(-440, v.z));
+    v.z = Math.min(600, Math.max(-440, v.z));
   }
 
   private fit(now = false): void {
-    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 0;
+    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 96;      // (the rocky islands in the south are on the sheet too)
     this.clampView(this.want);
     if (now) Object.assign(this.view, this.want);
     this.dirty = true;

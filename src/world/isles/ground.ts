@@ -36,6 +36,8 @@ export class FineGround {
   }
 }
 
+const NAMES: Record<string, string> = { gate: '石门岛', horns: '双角岛', skerry: '椰影礁' };
+
 /**
  * Lets the islands rise out of the sea floor. Works on the loaded data, after applySeabed and before the world is built
  * from it: the island's grid gets the coarse version, `assets.fine` the fine squares, the maps what the ground is made of.
@@ -82,5 +84,14 @@ export function applyIsles(assets: GameAssets): void {
     for (let b = -sub; b <= sub; b++) for (let a = -sub; a <= sub; a++) low = Math.min(low, s.h[Math.min(fn - 1, Math.max(0, j + b)) * fn + Math.min(fn - 1, Math.max(0, i + a))]);
     if (low < 0.35) wet.set(Math.round((s.z + half) / cell + j / sub) * n + Math.round((s.x + half) / cell + i / sub), low);
   }
+  // ---- the name of the place, for whoever stands on one of them
+  const zn = assets.meta.zonesN;
+  isles.forEach((isle) => {
+    const id = assets.meta.zoneNames.push(NAMES[isle.id]) - 1, zone = (v: number): number => Math.floor((v + half) / size * zn);
+    for (let b = zone(isle.box[1]); b <= zone(isle.box[3]); b++) for (let a = zone(isle.box[0]); a <= zone(isle.box[2]); a++) {
+      const x = (a + 0.5) * size / zn - half, z = (b + 0.5) * size / zn - half;
+      if (x > isle.box[0] && x < isle.box[2] && z > isle.box[1] && z < isle.box[3] && rough(x, z) > -0.6) assets.zones[b * zn + a] = id;
+    }
+  });
   assets.fine = fine; assets.waterline = wet;
 }

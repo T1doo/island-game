@@ -298,7 +298,7 @@ for (const isle of ISLES) {
     const crag = (1 - smoothstep(9, 20, d)) * Math.max(0, noise.fbm(x / 7, z / 7, 3) + 0.05) * 3.4;
     const beach = m > 0 ? sandAt(x, z) : -99;
     let y = Math.min(shelf + crag, -0.12);
-    if (arch) { const g = smoothstep(arch.half + 3, arch.half - 3, Math.abs(x - arch.x)) * smoothstep(30, 14, Math.abs(z - arch.z)); y = lerp(y, Math.min(y, -3.2 + 0.5 * noise.fbm(x / 5, z / 5, 2)), g); }
+    if (arch) { const g = smoothstep(arch.half + 3, arch.half - 3, Math.abs(x - arch.x)) * smoothstep(52, 38, Math.abs(z - arch.z)); y = lerp(y, Math.min(y, -3.2 + 0.5 * noise.fbm(x / 5, z / 5, 2)), g); }
     H[k] = lerp(y, Math.max(y - 40 * (1 - m), Math.min(-0.02, Math.max(beach, shelf))), smoothstep(0, 0.5, m) * smoothstep(-6, 2, back) * smoothstep(46, 30, back));
   });
   { // the edge between bench and shelf is broken, not cut with a knife
