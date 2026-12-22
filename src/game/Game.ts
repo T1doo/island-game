@@ -623,7 +623,7 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
-      }, this.landmarks.spots, this.north, this.beaches.spots);
+      }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
       this.play.fishing.pantry = this.pantry;
@@ -1294,6 +1294,7 @@ export class Game {
     this.echo.update(dt);
     const atPiano = this.play.piano.close;
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);
     this.parlour.update(dt, this.player.frozen ? null : hands);

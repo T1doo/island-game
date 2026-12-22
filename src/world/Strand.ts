@@ -6,7 +6,7 @@ import { dressMaterial } from './dressMaterials';
 import type { World } from './World';
 
 /** Something small on the sand that can be picked up. */
-export interface Find { kind: string; x: number; y: number; z: number; r: number }
+export interface Find { kind: string; x: number; y: number; z: number; scale: number }
 
 const SHELLS: [string, number][] = [
   ['shellFan', 20], ['shellFanB', 20], ['shellBowl', 18], ['shellAuger', 9], ['shellMoon', 9], ['shellTurban', 7], ['shellCone', 6], ['shellCowrie', 5], ['shellWhelk', 4], ['sandDollar', 6], ['urchinCase', 4], ['coralBit', 12],
@@ -93,7 +93,7 @@ export class Strand {
       w.terrainNormalAt(px, pz, n);
       const q = new THREE.Quaternion().setFromUnitVectors(UP, n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
       items.push({ asset, find, m: new THREE.Matrix4().compose(new THREE.Vector3(px, w.terrainAt(px, pz) - sink, pz), q, new THREE.Vector3().setScalar(scale)) });
-      if (find) this.finds.push({ kind: asset, x: px, y: w.terrainAt(px, pz), z: pz, r: 0.07 * scale });
+      if (find) this.finds.push({ kind: asset, x: px, y: w.terrainAt(px, pz), z: pz, scale });
     };
     const weed = (a: number, s: number, k: number) => lay(r() < 0.5 ? 'wrackA' : 'wrackB', a, s, along + (r() - 0.5) * 0.5 + (r() < 0.5 ? Math.PI : 0), k, 0.004, false);
     const shells = (count: number, a0: number, s0: number, wide: number, deep: number) => {

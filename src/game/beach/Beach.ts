@@ -1,6 +1,7 @@
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import type { BeachSpots } from '../../world/Beaches';
+import type { Strand } from '../../world/Strand';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from '../play/kit';
 import { Coolers, Radios, Showers } from './Comforts';
@@ -11,6 +12,7 @@ import { Kites } from './Kites';
 import { Parasols, Rests } from './Rests';
 import { RingToss } from './RingToss';
 import { Castles, Clods, Digs } from './Sand';
+import { Shells } from './Shells';
 import { Slacklines } from './Slackline';
 import { Tower } from './Tower';
 import { Trampoline } from './Trampoline';
@@ -23,24 +25,28 @@ export class Beach implements Toy {
   readonly coolers: Coolers;
   readonly kites: Kites;
   readonly hats: Hats;
+  readonly shells: Shells;
   private toys: BeachToy[];
   private clods: Clods;
 
-  constructor(ctx: PlayCtx, spots: BeachSpots) {
+  constructor(ctx: PlayCtx, spots: BeachSpots, strand: Strand) {
     this.clods = new Clods(ctx);
     this.coolers = new Coolers(ctx, spots.coolers);
     this.kites = new Kites(ctx, spots.kites);
     const digs = new Digs(ctx, spots.digs, this.clods);
     this.hats = new Hats(ctx, digs, this.clods);
+    this.shells = new Shells(ctx, strand, spots.tables[0]);
     this.toys = [
       new Trampoline(ctx, spots.trampolines), new Slacklines(ctx, spots.slacklines), new RingToss(ctx, spots.rings), new Tower(ctx, spots.tower), new Floats(ctx, spots.floats),
       new Castles(ctx, spots.castles, this.clods), digs, this.hats, this.kites, this.coolers, new Showers(ctx, spots.showers), new Radios(ctx, spots.radios),
-      new Parasols(ctx, spots.parasols), new Rests(spots.rests),
+      new Parasols(ctx, spots.parasols), new Rests(spots.rests), this.shells,
     ];
   }
 
   /** Name of the ride that has the player, or ''. */
   get ride(): string { for (const t of this.toys) if (t.ride) return t.ride; return ''; }
+  /** 0 to 1: the camera comes near for something small in the hands */
+  get close(): number { return this.shells.close; }
   get busy(): boolean { return !!this.ride; }
 
   offer(player: Player, time: number): Offer | null {

@@ -118,7 +118,7 @@ def whelk(mb):
     def col(t, th, ph):
         stripe = 0.5 + 0.5 * math.sin(th * 4.5 + 2.2 * math.sin(ph))
         return shade(mix(mix(CREAM, SHELL, 0.6), hexc('#b8764a'), stripe ** 2 * 0.62 + 0.14 * math.sin(ph * 5)), 0.9 + 0.12 * math.sin(ph))
-    whorls(mb, 0.034, 0.115, 0.049, 4.4, 0.58, col, M=rot_y(0.4) @ rot_z(-1.32) @ rot_y(2.5), c=(-0.035, 0.05, 0), ey=1.05, low=1.75, taper=0.78, knobs=8, knob=0.3, mouth=hexc('#f2a48e'), per=48, n=20, lip=0.16)
+    whorls(mb, 0.034, 0.115, 0.049, 4.4, 0.58, col, M=rot_y(0.4) @ rot_z(-1.32) @ rot_y(2.5), c=(-0.035, 0.05, 0), ey=1.05, low=1.75, taper=0.78, knobs=8, knob=0.3, mouth=hexc('#f2a48e'), per=96, n=22, lip=0.16)
 
 
 def auger(mb):
