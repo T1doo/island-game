@@ -6,10 +6,11 @@ import type { Offer } from '../Interact';
 import { mulberry, seat } from '../play/kit';
 import { Wake } from '../vehicles/fx';
 import { clamp, ease, wrap, type SailCtx } from './ctx';
+import { Dice } from './Dice';
 import { Guns } from './Guns';
 import { buildModel, joinModels, lampLight, Many } from './materials';
 import { Sails, windDir, type SailSpec } from './Sails';
-import { SHIP_BLOCKS, SHIP_HALF, SHIP_SHROUDS, SHIP_YARDS } from './ship.gen';
+import { SHIP_BLOCKS, SHIP_HALF, SHIP_LAMPS, SHIP_SHROUDS, SHIP_YARDS } from './ship.gen';
 
 /** Where she lies: across the end of her jetty in Crescent Bay, bow to the east, port side to the shore. */
 export const BERTH = { x: 39.95, z: 319.1, yaw: Math.PI / 2 };
@@ -18,7 +19,7 @@ const GANG = { x: 37.5, y: 1.5, z: 309.4, len: 5.2 };
 /** Top speed in metres per second with the wind where she likes it, and how fast she answers the wheel. */
 const TOP = 11, TURN = 0.115;
 /** Deck heights in ship space. */
-const MAIN = 3.3, QUARTER = 5.9, LOWER = 0.9, NEST = 16;
+const MAIN = 3.3, QUARTER = 5.9, LOWER = 0.9, NEST = 16, CABIN_WALL = -7.6;
 const WHEEL_Z = -12.6;
 
 /** Radius of the cruise round the island by compass angle (every 5 degrees from +Z towards +X): deep water all the way. */
@@ -51,9 +52,12 @@ export class Ship implements Mover {
   helming = false;
   readonly sails: Sails;
   readonly guns: Guns;
+  readonly dice: Dice;
   private wheelMesh: THREE.Group; private bell: THREE.Group; private rudder: THREE.Group; private boom: THREE.Group;
   private yards: Many; private yardAt: [z: number, y: number, long: number, thick: number][] = [];
   private inside: THREE.Group;
+  /** what the crew lives with on the gun deck: seen only from close by */
+  private mess: THREE.Group;
   private gangway: THREE.Group; private gangDeck: Deck; private gangUp = 0;
   private wake = new Wake();
   private bins: Block[][] = [];
@@ -72,7 +76,7 @@ export class Ship implements Mover {
 
   constructor(private ctx: SailCtx) {
     const { props, mats } = ctx, put = (name: string, x = 0, y = 0, z = 0, cast = true) => { const g = buildModel(props, mats, name, cast); g.position.set(x, y, z); this.root.add(g); return g; };
-    this.root.add(joinModels(props, mats, ['ship_hull', 'ship_rig']), this.inside = joinModels(props, mats, ['ship_in', 'ship_fine'], false));
+    this.root.add(joinModels(props, mats, ['ship_hull', 'ship_rig']), this.inside = joinModels(props, mats, ['ship_in', 'ship_fine'], false), this.mess = joinModels(props, mats, ['ship_mess'], false));
     this.rudder = put('ship_rudder');
     this.wheelMesh = put('ship_wheel', 0, QUARTER + 1.1, WHEEL_Z);
     this.bell = put('ship_bell', 0, QUARTER + 1.56, -7.58);
@@ -108,6 +112,7 @@ export class Ship implements Mover {
     }
     ctx.world.movers.push(this);
     this.guns = new Guns(ctx, this, SHIP_HALF);
+    this.dice = new Dice(ctx, this);
 
     // the gangway lies on the jetty and swings aside when she sails
     this.gangway = buildModel(props, mats, 'gangway');
@@ -259,6 +264,7 @@ export class Ship implements Mover {
       return;
     }
     this.guns.overlay(offer, hint);
+    this.dice.overlay(offer, hint);
   }
 
   get canDock(): boolean { return (this.mode === 'manual' || this.mode === 'adrift') && Math.hypot(this.pos.x - BERTH.x, this.pos.z - BERTH.z) < 190; }
@@ -542,6 +548,8 @@ export class Ship implements Mover {
 
     const d = Math.hypot(cam.x - this.pos.x, cam.z - this.pos.z), aboard = this.playerAboard;
     this.inside.visible = d < 150;
+    this.mess.visible = d < 45;
+    this.dice.update(dt, cam);
     this.root.visible = d < 1700;
     // bow wave, wake, the noises of a wooden ship under way
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), power = clamp((this.speed - 0.8) / 7, 0, 1);
@@ -562,6 +570,20 @@ export class Ship implements Mover {
       synth.creak(V.x, V.y, V.z, 0.35 + this.rnd() * 0.35, aboard ? 0.7 : 0.4);
       if (power > 0.15) { this.toWorld((this.rnd() < 0.5 ? 1 : -1) * 4, 0, 10, V); synth.swash(V.x, V.y, V.z, 1.2 + power); }
     }
+  }
+
+  /** Lantern light on someone standing at `at`: only what hangs in the same room counts. */
+  lampAt(at: THREE.Vector3, out: THREE.Color): number {
+    if (Math.abs(at.x - this.pos.x) > 25 || Math.abs(at.z - this.pos.z) > 25) return 0;
+    const l = this.toLocal(at, this.co);
+    if (!this.covers(l)) return 0;
+    let sum = 0;
+    for (const [x, y, z, power] of SHIP_LAMPS) {
+      if (y < l.y || y > l.y + 2.6 || (z < CABIN_WALL) !== (l.z < CABIN_WALL)) continue;
+      sum += power / (0.55 + 0.42 * ((x - l.x) ** 2 + (y - l.y - 1.1) ** 2 + (z - l.z) ** 2));
+    }
+    out.setRGB(1, 0.72, 0.42);
+    return sum * lampLight.value * 0.4;
   }
 
   /** Free length of the camera boom inside her walls and decks. */
