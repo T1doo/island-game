@@ -67,7 +67,7 @@ export class Interact {
       const special = this.poseHint?.(p);
       if (special) hint = special;
     } else if (p.state === 'swim') {
-      hint = p.dive > 0.5 ? '松开 C 上浮' : '按住 C 下潜，Shift 加速游';
+      hint = p.dive > 0.5 ? '潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速' : '按住 C 下潜 · Shift 加速游';
     } else if (p.state === 'ground') {
       if (p.sliding) {
         hint = '太陡了，站不住';
