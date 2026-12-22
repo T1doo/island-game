@@ -332,6 +332,7 @@ python tools/blender/build_trees.py           # 丛林的三种树、灌木、�
 <<<<<<< HEAD
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
+python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、石栏杆、峰名石、松树、杜鹃花、同心锁 → summit.glb（石台、铺石、匾额和对联的字由 src/world/Summit.ts 现场做；做完用 squeeze.mjs 压缩）
 =======
 python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts，全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 >>>>>>> origin/main

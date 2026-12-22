@@ -44,9 +44,7 @@ build_camp(emit)
 from scenery_finery import build_finery  # noqa: E402
 
 build_finery(emit)
-from scenery_summit import build_summit  # noqa: E402
 
-build_summit(emit)
 from scenery_tower import build_tower  # noqa: E402
 
 build_tower(emit)

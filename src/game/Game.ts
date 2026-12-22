@@ -268,7 +268,8 @@ export class Game {
     this.cave.attach(this.route, assets);                     // after the trail's own ladders, which Route draws itself
     this.sites.build(assets, this.dressing);
     if (this.sites.shrine) this.landmarks.spots.shrines.push(this.sites.shrine);
-    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = s.tables; }
+    { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
+    this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
     this.grass.pave(this.sites.floors);
     this.landmarks.furnish(scenery.placed);
@@ -334,10 +335,10 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
-    {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
-      const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
-      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');
-      this.places.telescope(d.x - 5.45, d.z - 2.35, -Math.PI * 0.62, 0.2, '望海峰', d.y);
+    {   // on the summit: upstairs in the pavilion one trained on the bay where the journey began, one at the western rail of the terrace
+      const d = SUMMIT_DECK, x = d.x + 5 - 2.98, z = d.z - 1 + 2.98, y = d.y + 4.4, bay = this.world.meta.landmarks.spawn;
+      this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
+      this.places.telescope(d.x - 5.4, d.z - 2.75, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
     this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
@@ -348,7 +349,7 @@ export class Game {
     this.ball.onSay = (text) => this.hud.notify(text);
     this.interact.providers.push((pl) => this.ball.offer(pl));
     { const lm = this.world.meta.landmarks;
-      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.summit.x - 4, lm.summit.z + 3], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);

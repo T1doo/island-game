@@ -29,6 +29,7 @@ import { Instruments } from './Instruments';
 import { Piano } from './Piano';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
+import { Peak } from './Peak';
 import { Lookout } from './Lookout';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
@@ -65,6 +66,8 @@ export class Play {
   readonly gomoku: Gomoku;
   /** the summit: guest book and pictures; while it is `busy` it has the camera, while it is `open` the game is paused */
   readonly lookout: Lookout | null;
+  /** the summit as well: the chain of locks, waiting for the sun */
+  readonly peak: Peak | null;
   /** the grand pianos indoors; they are asked for through their own prompt, see Piano.attach */
   readonly piano: Piano;
   /** the climbing cliff: the roped lines and the basket lift */
@@ -115,10 +118,12 @@ export class Play {
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
+    this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
     if (this.lookout) this.toys.push(this.lookout);
+    if (this.peak) this.toys.push(this.peak);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);
     if (this.balloon) this.toys.unshift(this.balloon);

@@ -7,17 +7,21 @@ import { PhotoCard } from '../../ui/PhotoCard';
 import type { Offer } from '../Interact';
 import { smooth, type PlayCtx, type Toy } from './kit';
 
-/** The look-out on the summit: where the reader of the guest book stands, and where one stands to be photographed (facing the lens). */
-export interface LookoutSpot { book: { x: number; y: number; z: number; yaw: number }; photo: { x: number; y: number; z: number; yaw: number } }
+/**
+ * The look-out on the summit: where the reader of the guest book stands, and where one stands to be photographed (facing
+ * the lens) beside the stone with the name of the peak: the middle of the picture is `side` metres to their left and `back` metres
+ * behind them.
+ */
+export interface LookoutSpot { book: { x: number; y: number; z: number; yaw: number }; photo: { x: number; y: number; z: number; yaw: number; side: number; back: number } }
 
 interface Host { persist: boolean; touch: boolean; freeMouse: () => void; takeMouse: () => void }
 
 const POSES: [Anim, string][] = [['wave', '挥手'], ['cheer', '欢呼'], ['foldArms', '抱着手臂'], ['idle', '站好'], ['dance', '跳起来'], ['sit', '坐下']];
-/** The frame behind the player: how far back it stands and what of its height has to be in the picture (half, and the middle of it). */
-const FRAME = { back: 0.57, half: 1.84, mid: 1.36 };
+/** What of the height of stone and player has to be in the picture (half, and the middle of it), and half its width. */
+const FRAME = { half: 1.72, mid: 1.42, wide: 1.75 };
 const V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 
-/** The guest book and the photo frame on the summit deck. */
+/** The guest book and the picture beside the stone on the summit. */
 export class Lookout implements Toy {
   readonly book: GuestBook;
   readonly card: PhotoCard;
@@ -50,7 +54,7 @@ export class Lookout implements Toy {
     const p = player.pos, { book, photo } = this.at;
     const near = (s: { x: number; y: number; z: number }, r: number) => Math.hypot(s.x - p.x, s.z - p.z) < r && Math.abs(s.y - p.y) < 0.8;
     if (near(book, 0.95)) return { text: '翻开留言簿', act: () => this.read(player) };
-    if (near(photo, 1.25)) return { text: '站到木框前拍张照', act: () => this.begin(player) };
+    if (near(photo, 1.25)) return { text: '和望海峰的石头合张影', act: () => this.begin(player) };
     return null;
   }
 
@@ -134,9 +138,9 @@ export class Lookout implements Toy {
   view(camera: THREE.PerspectiveCamera): void {
     if (this.zoom < 0.004) { if (!this.posing) this.zoom = 0; return; }
     const s = this.at.photo, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), k = smooth(0, 1, this.zoom);
-    // as far away as it takes to have the whole frame in the picture, whatever the field of view
-    const far = FRAME.half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) - FRAME.back;
-    const a = this.pan.x * 0.42, d = Math.max(1.6, far) + FRAME.back, bx = s.x - fx * FRAME.back, bz = s.z - fz * FRAME.back;
+    // as far away as it takes to have the stone and the player in the picture, whatever the field of view and the shape of the screen
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), far = Math.max(FRAME.half / t, FRAME.wide / (t * camera.aspect)) - s.back;
+    const a = this.pan.x * 0.42, d = Math.max(1.6, far) + s.back, bx = s.x - fx * s.back + fz * s.side, bz = s.z - fz * s.back - fx * s.side;
     V.set(bx + Math.sin(s.yaw + a) * d, s.y + FRAME.mid + 0.1 - this.pan.y * 0.55, bz + Math.cos(s.yaw + a) * d);
     W.set(bx, s.y + FRAME.mid + this.pan.y * 0.25, bz);
     M.lookAt(V, W, UP);

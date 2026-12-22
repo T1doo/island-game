@@ -686,44 +686,6 @@ cave_portal()
 # campfire()    # remodelled in scenery_plants.py (plants.glb)
 beach_set()
 
-def summit_marker():
-    """Cairn with a weathered flag: the reward for reaching the peak."""
-    rng = random.Random(77)
-    rk, solid, flag = MB(), MB(), MB()
-    y = 0.0
-    for k, s in enumerate((0.62, 0.5, 0.42, 0.33, 0.25, 0.18)):
-        r = rock(rng, (s, s * 0.55, s * rng.uniform(0.85, 1.0)), subdiv=2, planes=6, amp=0.2, base_col=(0.6, 0.58, 0.54), sink=0.5)
-        rk.merge(r, M=rot_y(rng.uniform(0, 6)), t=v3(rng.uniform(-0.05, 0.05) - 0.75, y + s * 0.25, rng.uniform(-0.05, 0.05)))
-        y += s * 0.5
-    for k in range(4):
-        s = rng.uniform(0.22, 0.36)
-        r = rock(rng, (s, s * 0.7, s), subdiv=2, planes=6, amp=0.2, base_col=(0.6, 0.58, 0.54))
-        a = k * 1.7
-        rk.merge(r, t=v3(math.cos(a) * 0.5, 0.05, math.sin(a) * 0.5))
-    cylinder(solid, v3(0, -0.4, 0), v3(0.04, 3.3, 0), 0.055, 0.035, 7, WOOD_OLD)
-    sphere(solid, v3(0.04, 3.34, 0), 0.07, hexc('#d9b24a'), 6)
-    # pennant: a tapering cloth strip that the wind shader can wave
-    N_ = 9
-    prev = None
-    for i in range(N_ + 1):
-        t = i / N_
-        x = 0.06 + 1.35 * t
-        hh = 0.42 * (1 - 0.82 * t)
-        col = mix(hexc('#e8473a'), hexc('#f2643f'), t)
-        if 0.38 < t < 0.56:
-            col = hexc('#fff2d0')
-        w = (1.2 * t ** 1.2, 0.2)
-        cur = (flag.add(v3(x, 3.18 - hh, 0), v3(0, 0.25, 1), col, (-1, 0), w), flag.add(v3(x, 3.18 + hh * 0.25, 0), v3(0, 0.25, 1), col, (-1, 0), w))
-        if prev:
-            flag.quad(prev[0], cur[0], cur[1], prev[1])
-        prev = cur
-    emit('summitMarker', 'rock', 0, rk, custom_normals=False, sharp_angle=38)
-    emit('summitMarker', 'solid', 0, solid)
-    emit('summitMarker', 'frond', 0, flag)
-
-
-summit_marker()
-
 from buildings import build_buildings  # noqa: E402
 build_buildings(emit)
 
