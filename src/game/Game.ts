@@ -679,7 +679,10 @@ export class Game {
       this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
       this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); });
-      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle });
+      this.play.guqin.attach(this.villas, this.interact);
+      this.play.study.attach(this.villas, this.interact);
+      this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
+      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
@@ -1368,7 +1371,7 @@ export class Game {
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);
-    const atPiano = this.play.piano.close;
+    const atPiano = Math.max(this.play.piano.close, this.play.guqin.close);
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
