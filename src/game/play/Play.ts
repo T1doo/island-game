@@ -34,6 +34,7 @@ import { Archery } from './Archery';
 import { BambooMaze } from './BambooMaze';
 import type { Mushrooms } from '../../world/Mushrooms';
 import { BounceCaps } from './BounceCaps';
+import { SmallDoor } from './SmallDoor';
 import { Cups } from './Cups';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
@@ -100,7 +101,7 @@ export class Play {
   readonly group = new THREE.Group();
   readonly swings: Swings; readonly boats: Boats; readonly fishing: Fishing; readonly instruments: Instruments;
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
-  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** down the river to the sea */ readonly river: RiverRaft; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; /** the terraces on the north-east slope */ readonly spring: HotSpring; readonly caps: BounceCaps;
+  readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; /** down the river to the sea */ readonly river: RiverRaft; /** from the roof of the lagoon house */ readonly flume: WaterSlide; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery; readonly pool: PoolPlay; /** the terraces on the north-east slope */ readonly spring: HotSpring; readonly caps: BounceCaps; readonly door: SmallDoor;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes; readonly racks: FishRack; readonly callers: Callers;
   /** the basalt shore: small animals in the pools, and the hole that throws the sea into the air */
   readonly tide: TidePools; readonly blowhole: Blowhole;
@@ -203,7 +204,7 @@ export class Play {
       this.lighthouse.onHorn = () => far.heard();
       this.toys.push(this.lighthouse, far);
     }
-    this.toys.push(this.beach, new Diggings(ctx, host.day));
+    this.toys.push(this.beach, new Diggings(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
     if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);
