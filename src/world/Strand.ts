@@ -132,7 +132,7 @@ export class Strand {
     }
     if (!mat || !list.length) return;
     this.batch = new StaticBatch(list, mat.mat, false, ['position', 'normal', 'color', 'uv']);
-    this.batch.castShadow = this.batch.receiveShadow = true;
+    this.batch.receiveShadow = true;          // it lies too flat to throw a shadow worth a second pass
     if (mat.depth) this.batch.customDepthMaterial = mat.depth;
     this.group.add(this.batch);
     this.finds.forEach((f, i) => { const k = this.cell(f.x, f.z), c = this.grid.get(k); if (c) c.push(i); else this.grid.set(k, [i]); });

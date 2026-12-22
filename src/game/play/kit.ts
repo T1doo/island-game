@@ -134,7 +134,7 @@ export class Models {
    * `count` copies of a model drawn together: set each part's `setMatrixAt` and they move as one batch. Batches that
    * stay put should call `computeBoundingSphere` afterwards and turn `frustumCulled` on. `tint` may be a colour for each copy.
    */
-  spawnMany(name: string, count: number, tint: THREE.ColorRepresentation | ((i: number) => THREE.ColorRepresentation) = 0xffffff): THREE.InstancedMesh[] {
+  spawnMany(name: string, count: number, tint: THREE.ColorRepresentation | ((i: number) => THREE.ColorRepresentation) = 0xffffff, plain = false): THREE.InstancedMesh[] {
     const out: THREE.InstancedMesh[] = [];
     const parts = this.assets.props.get(name);
     if (!parts) { console.warn('play: no model', name); return out; }
@@ -143,7 +143,7 @@ export class Models {
       const key = part.src ? `${name}:${part.key}` : part.key;
       let dm = this.mats.get(key);
       if (!dm) { dm = dressMaterial(part, this.assets.tex); this.mats.set(key, dm); }
-      const im = new THREE.InstancedMesh(part.lods[0], dm.mat, count);
+      const im = new THREE.InstancedMesh(plain ? part.lods[part.lods.length - 1] : part.lods[0], dm.mat, count);
       for (let i = 0; i < count; i++) { im.setMatrixAt(i, one); im.setColorAt(i, dm.tinted ? color.set(typeof tint === 'function' ? tint(i) : tint) : white); }
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.castShadow = dm.shadow; im.receiveShadow = true;

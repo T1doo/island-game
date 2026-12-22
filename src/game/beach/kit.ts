@@ -17,14 +17,12 @@ export interface BeachToy {
 
 export interface Place { x: number; y: number; z: number }
 
-const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0);
-
 /**
  * Copies of one model that stand at several beaches: drawn together per beach, and only when that beach is near and
  * in the picture. Every copy can be moved, or put away.
  */
 export class Flock {
-  private groups: { meshes: THREE.InstancedMesh[]; x: number; z: number; r: number }[] = [];
+  private groups: { meshes: THREE.InstancedMesh[]; x: number; z: number; r: number; at: (THREE.Matrix4 | null)[]; tints: THREE.Color[]; stale: boolean }[] = [];
   private where: { g: number; k: number }[] = [];
 
   constructor(ctx: PlayCtx, name: string, places: Place[], tint: (i: number) => THREE.ColorRepresentation = () => 0xffffff, private far = 220, reach = 4) {
@@ -42,20 +40,32 @@ export class Flock {
       const r = reach + Math.max(...ids.map((i) => Math.hypot(places[i].x - mid.x, places[i].y - mid.y, places[i].z - mid.z)));
       const meshes = ctx.models.spawnMany(name, ids.length, (k) => tint(ids[k]));
       for (const m of meshes) { m.boundingSphere = new THREE.Sphere(mid.clone(), r); m.frustumCulled = true; ctx.group.add(m); }
-      this.groups.push({ meshes, x: mid.x, z: mid.z, r });
+      this.groups.push({ meshes, x: mid.x, z: mid.z, r, at: ids.map(() => null), tints: ids.map((i) => new THREE.Color(tint(i))), stale: true });
     }
   }
 
   set(i: number, m: THREE.Matrix4): void {
-    const { g, k } = this.where[i];
-    for (const mesh of this.groups[g].meshes) { mesh.setMatrixAt(k, m); mesh.instanceMatrix.needsUpdate = true; }
+    const { g, k } = this.where[i], group = this.groups[g];
+    (group.at[k] ??= new THREE.Matrix4()).copy(m); group.stale = true;
   }
 
-  hide(i: number): void { this.set(i, NOWHERE); }
+  hide(i: number): void { const { g, k } = this.where[i], group = this.groups[g]; if (group.at[k]) { group.at[k] = null; group.stale = true; } }
 
-  /** Once a frame: nothing is drawn of a beach that is far away. */
+  /** Once a frame: nothing is drawn of a beach that is far away, nor of copies that are put away. */
   cull(cam: THREE.Vector3): void {
-    for (const g of this.groups) { const on = Math.hypot(cam.x - g.x, cam.z - g.z) - g.r < this.far; for (const m of g.meshes) m.visible = on; }
+    for (const g of this.groups) {
+      const on = Math.hypot(cam.x - g.x, cam.z - g.z) - g.r < this.far;
+      if (g.stale) {
+        g.stale = false;
+        for (const mesh of g.meshes) {
+          let n = 0;
+          g.at.forEach((m, k) => { if (!m) return; mesh.setMatrixAt(n, m); if (mesh.userData.tinted) mesh.setColorAt(n, g.tints[k]); n++; });
+          mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.userData.tinted && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      }
+      for (const m of g.meshes) m.visible = on && m.count > 0;
+    }
   }
 }
 
