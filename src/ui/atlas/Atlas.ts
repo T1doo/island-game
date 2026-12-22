@@ -293,7 +293,7 @@ export class Atlas {
 
   /** Width the open legend takes from the sheet (it slides over the map on a phone instead). */
   private get legendPad(): number { return !this.opts.mobile && this.root.classList.contains('legend-open') ? 320 : 0; }
-  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 1040); }
+  private get fitScale(): number { return Math.min((this.cw - this.legendPad) / 1200, this.ch / 1080); }
   private get maxScale(): number { return this.opts.mobile ? 3.4 : 4.4; }
 
   private clampView(v: { x: number; z: number; s: number }): void {
@@ -304,7 +304,7 @@ export class Atlas {
   }
 
   private fit(now = false): void {
-    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 96;      // (the rocky islands in the south are on the sheet too)
+    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 114;     // (the rocky islands in the south are on the sheet too)
     this.clampView(this.want);
     if (now) Object.assign(this.view, this.want);
     this.dirty = true;
@@ -568,7 +568,7 @@ export class Atlas {
       const x = this.sx(site.x), y = this.sy(site.z);
       if (x < -30 || y < -30 || x > cw + 30 || y > ch + 30) continue;
       const pick = site === this.selected || site === this.hover;
-      const big = pick || s >= [0, 0, 0.72, 1.15][site.rank];
+      const big = pick || s >= [0, 0, 0.58, 1.15][site.rank];
       const clash = placed.some((o) => !o.dot && Math.hypot(o.x - x, o.y - y) < o.r + iconR - 4);
       const dot = !big || (clash && !pick);
       const wantLabel = pick || (!dot && s >= [0.45, 0.82, 1.2, 1.9][site.rank]);
