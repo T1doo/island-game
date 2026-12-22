@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Where the camera passes on its way in and what it looks at, as x, y, z; the last leg ends at the player's own view. */
-const PASS = [[104, 25, 486], [66, 15, 392], [10, 8.5, 306], [-3, 5.6, 252], [4, 4.6, 217], [2.6, 4.3, 207], [-6, 3.9, 202.6]].map((p) => new THREE.Vector3(...p));
+const PASS = [[104, 25, 486], [66, 15, 392], [10, 8.5, 306], [-3, 5.6, 252], [4, 4.6, 217], [2.6, 5.1, 207], [-6, 3.9, 202.6]].map((p) => new THREE.Vector3(...p));
 const LOOK = [[4, 8, 214], [-6, 6, 208], [-16, 4, 203], [-19, 2.6, 206], [-17.5, 1.9, 211], [-17.5, 1.9, 214], [-19, 1.9, 222]].map((p) => new THREE.Vector3(...p));
 const SECONDS = 9;
 
