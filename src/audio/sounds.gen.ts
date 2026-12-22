@@ -22,6 +22,10 @@ export const LOOPS = {
   boat_idle: 7.0,
   boat_run: 4.6,
   heli: 8.0,
+  rain: 24,
+  rain_leaves: 26,
+  rain_roof: 13.5,
+  drips: 24,
 } as const;
 
 /** one-shots: files public/audio/sfx/<name>_<1..n>.mp3, value = number of variations */
@@ -101,6 +105,8 @@ export const SHOTS = {
   bag: 2,
   horn: 1,
   ignition: 1,
+  thunder: 3,
+  rumble: 4,
   temple_bell: 1,
   ship_bell: 1,
   windbell: 1,
