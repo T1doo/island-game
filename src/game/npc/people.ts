@@ -83,6 +83,8 @@ export const ACTS = {
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
   /** on a round with the tray (Npc.round) */
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
+  /** under a roof while it rains */
+  shelter: { ...STAND, steps: [{ a: 'n_dust', t: 2.3 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }, { a: 'n_akimbo', t: 6 }, { a: 'n_lookUp', t: 5 }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
 } satisfies Record<string, Act>;
 export type ActId = keyof typeof ACTS;

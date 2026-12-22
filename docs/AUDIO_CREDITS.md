@@ -27,6 +27,10 @@
 | amb/boat_idle | speed boat outboard motors low gear bubbling gurgling bassy2.flac | kyles | [Freesound #454201](https://freesound.org/people/kyles/sounds/454201/) | CC0 |
 | amb/boat_run | Speedboat Loop.wav | morganpurkis | [Freesound #394287](https://freesound.org/people/morganpurkis/sounds/394287/) | CC0 |
 | amb/heli | helicopter Bell maybe on board or nearby flying or hovering nice blades.flac | kyles | [Freesound #454051](https://freesound.org/people/kyles/sounds/454051/) | CC0 |
+| amb/rain | Heavy Rain Downpour | Alex_hears_things | [Freesound #812615](https://freesound.org/people/Alex_hears_things/sounds/812615/) | CC0 |
+| amb/rain_leaves | Tropical Rain - light in a forest with drop hitting the leaves | nyoz | [Freesound #615747](https://freesound.org/people/nyoz/sounds/615747/) | CC0 |
+| amb/rain_roof | Heavy Rain inside a Shed | mageh533 | [Freesound #752031](https://freesound.org/people/mageh533/sounds/752031/) | CC0 |
+| amb/drips | dripping rain hitting leaves 2 | newtad1 | [Freesound #836411](https://freesound.org/people/newtad1/sounds/836411/) | CC0 |
 | sfx/step_grass | Hiking Boot Footsteps on Grass | Fission9 | [Freesound #521587](https://freesound.org/people/Fission9/sounds/521587/) | CC0 |
 | sfx/step_wood | Hiking Boot Footsteps on Wooden Planks | Fission9 | [Freesound #521589](https://freesound.org/people/Fission9/sounds/521589/) | CC0 |
 | sfx/step_water | Splashing Footsteps Shallow Water | ChristopherJngs | [Freesound #861369](https://freesound.org/people/ChristopherJngs/sounds/861369/) | CC0 |
@@ -175,6 +179,12 @@
 | sfx/arrow_hit | arrow hitting target.wav | dleigh | [Freesound #321129](https://freesound.org/people/dleigh/sounds/321129/) | CC0 |
 | sfx/bag | Open Bag Sound | Rickplayer | [Freesound #531499](https://freesound.org/people/Rickplayer/sounds/531499/) | CC0 |
 | sfx/bag | Item Equip | mrickey13 | [Freesound #518850](https://freesound.org/people/mrickey13/sounds/518850/) | CC0 |
+| sfx/thunder | 200817 Thunder, pretty close crack 4pm.flac | TRP | [Freesound #567945](https://freesound.org/people/TRP/sounds/567945/) | CC0 |
+| sfx/thunder | Closeup Thunder Strike 01 | loganzsound | [Freesound #840628](https://freesound.org/people/loganzsound/sounds/840628/) | CC0 |
+| sfx/thunder | 230713 Thunder, close crack crash big, mixpre6 AT875r EM272s, Stratford ON 2am | TRP | [Freesound #717907](https://freesound.org/people/TRP/sounds/717907/) | CC0 |
+| sfx/rumble | Distant thunder in suburban area | csengeri | [Freesound #238743](https://freesound.org/people/csengeri/sounds/238743/) | CC0 |
+| sfx/rumble | distant storm 1.WAV | Soojay | [Freesound #319568](https://freesound.org/people/Soojay/sounds/319568/) | CC0 |
+| sfx/rumble | 230405 Thunder DRY rolling distant low rumbles, roof, EM272s, Toronto 7am | TRP | [Freesound #717845](https://freesound.org/people/TRP/sounds/717845/) | CC0 |
 | sfx/step_sand, sfx/step_rock | Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi（由 qubodup 提交） | [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | CC0 |
 
 ## 岛民配音

@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { CaveField, noise2, noise3 } from '../../src/cave/field.ts';
-import { FORM, FORM_STRIDE, formSolids } from '../../src/cave/formtable.ts';
+import { FORM, FORM_STRIDE, formSolids, SKIN } from '../../src/cave/formtable.ts';
 import { buildCavePlan } from '../../src/cave/plan.ts';
 import { heightAt } from './terrain.mjs';
 
@@ -478,7 +478,6 @@ for (const M of plan.murals) {
 }
 
 // ---------------------------------------------------------------- what grows and lies in the passages (drawn as instances; formtable.ts says what is solid)
-const hugs = [];              // for each flow, how the wall runs behind it
 const forms = [];             // [model, x, y, z, hangs, yaw, width, height, depth]
 {
   const pick = (a) => a[Math.floor(rnd() * a.length)], R = (a, b) => a + (b - a) * rnd();
@@ -612,7 +611,7 @@ const forms = [];             // [model, x, y, z, hangs, yaw, width, height, dep
     if (wall.some((q) => Math.abs(q) > 1.5) || [0, 3, 6].some((r) => Math.abs(wall[r] - wall[r + 1]) > 0.9 || Math.abs(wall[r + 2] - wall[r + 1]) > 0.9)) return;
     const out = dep * 0.8 - Math.min(...wall.slice(0, 6));
     if (way(px - nx * out, f, pz - nz * out) < 1.05 || busy(px, f, f + h, pz, w * 0.75) || clash(px, f, f + h, pz, w * 0.8)) return;
-    forms.push([pick(FORM.flow), px, f - 0.15, pz, 0, Math.atan2(-nx, -nz), w, h + 0.15, dep]); hugs.push(wall); take(px, f, f + h, pz, w * 0.8);
+    forms.push([pick(FORM.flow), px, f - 0.15, pz, 0, Math.atan2(-nx, -nz), w, h + 0.15, dep]); take(px, f, f + h, pz, w * 0.8);
   };
   const pool = (x, y, z, w) => {
     const f = field.floorBelow(x, y, z, 4); if (Number.isNaN(f) || waterOver(x, f - 0.1, z) || way(x, f, z) < 0.7 + w * 0.75) return;
@@ -683,6 +682,21 @@ const forms = [];             // [model, x, y, z, hangs, yaw, width, height, dep
     for (let k = 0; k < 10 + n * 0.1; k++) { const a = rnd() * 6.283; flow(q.x, y, q.z, Math.cos(a), Math.sin(a), R(1, 2.2), R(2, 4) * Math.sqrt(big), R(0.7, 1.3)); const b = rnd() * 6.283; curtain(q.x, y, q.z, Math.cos(b), Math.sin(b), R(0.9, 2), R(1.6, 3.4) * Math.sqrt(big)); }
   }
 }
+// loose stones lie on the slope they came to rest on: how it runs there (rise per metre along x and z), and as high as it is
+const leans = [];
+for (const F of forms) if (FORM.rock.includes(F[0]) || FORM.rubble.includes(F[0])) {
+  const [m, x, y, z, , , w] = F, rock = FORM.rock.includes(m), from = y + (rock ? w * 0.22 : 0), R = w * (rock ? 0.6 : 0.75), P = [];
+  for (let k = 0; k < 12; k++) {
+    const a = k * 0.5236, dx = Math.cos(a) * R, dz = Math.sin(a) * R;
+    for (const up of [0.9, 0.5, 0.2, 1.4]) if (field.sdf(x + dx, from + up, z + dz) < -0.03) { const g = field.floorBelow(x + dx, from + up, z + dz, 4); if (!Number.isNaN(g) && Math.abs(g - from) < R * 1.6) P.push([dx, g - from, dz]); break; }
+  }
+  // the plane through them, by least squares, through the middle's own height
+  let xx = 1e-6, zz = 1e-6, xz = 0, xy = 0, zy = 0; for (const [a, b, c] of P) { xx += a * a; zz += c * c; xz += a * c; xy += a * b; zy += c * b; }
+  const det = xx * zz - xz * xz, few = P.length < 5 || det < 1e-7; let gx = few ? 0 : (xy * zz - zy * xz) / det, gz = few ? 0 : (zy * xx - xy * xz) / det;
+  const s = Math.hypot(gx, gz), k = s > 0.8 ? 0.8 / s : 1; gx *= k; gz *= k;
+  let under = 0; for (const [a, b, c] of P) under = Math.min(under, b - a * gx - c * gz);        // where the ground falls away more than that it sinks in a little
+  F[2] = y + Math.max(under * 0.7, -w * 0.35); leans.push(gx, gz);
+}
 // each takes the light of the spot it stands in, and which side it comes from
 for (const F of forms) {
   const up = F[4] ? -1 : 1, r = FORM.column.includes(F[0]) ? F[6] * 0.55 : Math.min(F[6], 0.5) * 0.5, wall = FORM.flow.includes(F[0]), ox = wall ? Math.sin(F[5]) * F[8] * 0.7 : 0, oz = wall ? Math.cos(F[5]) * F[8] * 0.7 : 0;
@@ -696,6 +710,42 @@ for (const F of forms) {
   F.push(sum[0], sum[1], sum[2], Math.min(1, sum[3]), ...side.map((v) => Math.min(3.2, v / mean)), wall ? 1 : Math.max(0.25, Math.min(4, (end[1] + 1e-4) / (end[0] + 1e-4))));
   if (F.length !== FORM_STRIDE) throw new Error('form entry of the wrong length');
 }
+// how the rock runs behind each flow of stone, and the light on it, so that its edges lie on the wall and go over into it
+const skinDepth = [], skinLight = [];
+{
+  const { COLS, ROWS, FLOORS, SPAN, LOW, HIGH, STEP } = SKIN;
+  let gaps = 0, steps = 0;
+  for (const F of forms) if (FORM.flow.includes(F[0])) {
+    // out: the direction from the wall into the passage; across: local +x
+    const [, x, y, z, , yaw, w, h] = F, ox = Math.sin(yaw), oz = Math.cos(yaw), ax = oz, az = -ox, wide = (2 * SPAN * w) / (COLS - 1), tall = ((HIGH - LOW) * h) / (ROWS - 1);
+    const D = new Array(COLS * ROWS).fill(NaN), at = (i, j) => [x + ax * (i * wide - SPAN * w), y + LOW * h + j * tall, z + az * (i * wide - SPAN * w)];
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      const [px, py, pz] = at(i, j);
+      for (const s of [1.5, 1.1, 0.75, 0.45, 0.2, 2]) if (field.sdf(px + ox * s, py, pz + oz * s) < -0.06) { D[j * COLS + i] = field.ray(px + ox * s, py, pz + oz * s, -ox, 0, -oz, 4, 0.012) - s; break; }
+    }
+    // where there is no air in front (under the floor, over the roof, round a corner) it goes on as it does beside
+    for (let go = 0; go < COLS + ROWS && D.some(Number.isNaN); go++) { const E = D.slice(); for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) if (Number.isNaN(D[j * COLS + i])) { const near = [[i, j + 1], [i, j - 1], [i - 1, j], [i + 1, j]].filter(([a, b]) => a >= 0 && b >= 0 && a < COLS && b < ROWS).map(([a, b]) => D[b * COLS + a]).filter((v) => !Number.isNaN(v)); if (near.length) { E[j * COLS + i] = near.reduce((a, b) => a + b) / near.length; if (!go) gaps++; } } D.splice(0, D.length, ...E); }
+    // and it does not drop into holes in the wall more steeply than stone runs
+    for (let go = 0; go < 24; go++) for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) for (const [a, b, l] of [[i - 1, j, wide], [i + 1, j, wide], [i, j - 1, tall], [i, j + 1, tall]]) if (a >= 0 && b >= 0 && a < COLS && b < ROWS && D[j * COLS + i] > D[b * COLS + a] + l * 2.2 + 1e-4) { D[j * COLS + i] = D[b * COLS + a] + l * 2.2; if (!go) steps++; }
+    const light = [];
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      const [px, py, pz] = at(i, j), d = D[j * COLS + i] - 0.03, qx = px - ox * d, qz = pz - oz * d, qy = Math.max(py, y + 0.3), E = 0.06;
+      let nx = field.sdf(qx - E, qy, qz) - field.sdf(qx + E, qy, qz), ny = field.sdf(qx, qy - E, qz) - field.sdf(qx, qy + E, qz), nz = field.sdf(qx, qy, qz - E) - field.sdf(qx, qy, qz + E);
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (nx * ox + nz * oz < 0) { nx = ox; ny = 0; nz = oz; }
+      const c = shade(qx, qy, qz, nx, ny, nz);
+      light.push(...[0, 1, 2].map((a) => Math.min(255, Math.round(Math.sqrt(Math.min(1, c[a] / 8)) * 255))), Math.round(c[3] * 255));
+    }
+    const low = Math.round((0.12 - LOW) * (ROWS - 1) / (HIGH - LOW)), floor = [];
+    for (let k = 0; k < FLOORS; k++) for (let i = 0; i < COLS; i++) {
+      const [px, , pz] = at(i, low), d = D[low * COLS + i], s = (k + 1) * STEP, qx = px + ox * (s - d), qz = pz + oz * (s - d);
+      let g = NaN; for (const up of [1.2, 0.7, 0.35]) if (field.sdf(qx, y + up, qz) < -0.03) { g = field.floorBelow(qx, y + up, qz, 3); break; }
+      floor.push(Number.isNaN(g) ? 0.15 : Math.max(-1, Math.min(1.2, g - y)));
+    }
+    skinDepth.push(...D.map((v) => Math.round(Math.max(-3, Math.min(3, v)) * 1000)), ...floor.map((v) => Math.round(v * 1000)));
+    skinLight.push(...light, ...new Array(FLOORS * COLS * 4).fill(0));
+  }
+  log(`${skinLight.length / 4 / COLS / (ROWS + FLOORS)} flows on the wall, ${gaps} cells carried on, ${steps} softened`);
+}
 log(`${forms.length} forms: ${Object.entries(FORM).map(([k, m]) => `${k} ${forms.filter((f) => m.includes(f[0])).length}`).join(', ')}`);
 // nobody may be stopped on the way: every path is walked with the solid ones in place
 {
@@ -708,11 +758,11 @@ log(`${forms.length} forms: ${Object.entries(FORM).map(([k, m]) => `${k} ${forms
 
 // ---------------------------------------------------------------- write
 const head = {
-  version: 4, unit: UNIT, chunk: CHUNK,
+  version: 5, unit: UNIT, chunk: CHUNK,
   chunks: [], holes: [], torches: torches.flat().map((v) => +v.toFixed(3)), crystals: crystals.flat().map((v) => +v.toFixed(3)),
   beams: beams.flat().map((v) => +v.toFixed(3)), fungi: fungi.flat().map((v) => +v.toFixed(3)),
   worms: worms.flat().map((v) => +v.toFixed(2)), ladders,
-  forms: forms.flatMap((f) => f.map((v, i) => +v.toFixed(i > 8 || i === 5 ? 2 : 3))), hugs: hugs.flat().map((v) => +v.toFixed(2)), murals: murals.flatMap((m) => [m.x, m.y, m.z, m.nx, m.nz, m.w, m.picture]).map((v) => +v.toFixed(3)),
+  forms: forms.flatMap((f) => f.map((v, i) => +v.toFixed(i > 8 || i === 5 ? 2 : 3))), leans: leans.map((v) => +v.toFixed(2)), skins: null, murals: murals.flatMap((m) => [m.x, m.y, m.z, m.nx, m.nz, m.w, m.picture]).map((v) => +v.toFixed(3)),
   // what lights the air of the cave (not daylight): x, y, z, r, g, b, reach of full strength, reach
   lights: lights.filter((L) => !L.sky).flatMap((L) => [L.x, L.y, L.z, L.r, L.g, L.b, L.r0, L.R]).map((v) => +v.toFixed(2)),
 };
@@ -736,6 +786,7 @@ for (const c of chunks) {
   head.chunks.push({ o: c.origin, nv, ni: c.idx.length, p: enc(P16, 8), n: enc(N8, 4), c: enc(C8, 4), i: [put(ei), ei.length] });
 }
 for (const h of holes) head.holes.push({ id: h.id, chunk: h.chunk, origin: h.origin.map((v) => +v.toFixed(4)), size: h.size, n: h.n, centre: h.centre.map((v) => +v.toFixed(2)), area: +h.area.toFixed(1), v: put(h.vol) });
+head.skins = { n: skinLight.length / 4, d: put(Int16Array.from(skinDepth)), l: put(Uint8Array.from(skinLight)) };
 const json = Buffer.from(JSON.stringify(head));
 const jsonPad = (4 - (json.length % 4)) % 4;
 const lead = Buffer.alloc(8);

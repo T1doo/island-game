@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
+import { WET_GLSL } from '../render/wet';
 import { BROOK, FALL, LAKE_CENTRE, LAKE_LEVEL, SLIDE, lakeEdge, slidePoint } from './Lake';
 import type { World } from './World';
 import type { CaveField } from '../cave/field';
 
 const FRESH_FRAG = /* glsl */ `
   ${GLSL_COMMON}
+  ${WET_GLSL}
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
   uniform sampler2D tNoise;
@@ -37,6 +39,7 @@ const FRESH_FRAG = /* glsl */ `
     vec3 n1 = texture2D(tNormal, fuv * 0.9 + vec2(0.0, -uTime * 0.16 * uFlow)).xyz * 2.0 - 1.0;
     vec3 n2 = texture2D(tNormal, fuv * 2.1 + vec2(0.3, -uTime * 0.27 * uFlow)).xyz * 2.0 - 1.0;
     vec3 N = normalize(vec3(n1.x + n2.x, 2.3, n1.y + n2.y));
+    if (uRain.x > 0.02 && dist < 34.0) { vec2 rr = rainRings(vWPos.xz, uTime); N = normalize(N + vec3(rr.x, 0.0, rr.y) * 0.28 * smoothstep(34.0, 14.0, dist) * min(uRain.x * 1.5, 1.0)); }
     float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
     float shade = texture2D(uAuxTex, mapUv(vWPos.xz)).b;
     vec3 lightCol = (uSunColor * max(uSunDir.y, 0.0) * 0.3 + uAmbient * 0.27) * (1.0 - 0.45 * shade);
@@ -73,7 +76,7 @@ const FRESH_FRAG = /* glsl */ `
     float sl = texture2D(tNoise, vec2(0.37, vUv.y * 0.21 - tt * 0.3)).r, sr = texture2D(tNoise, vec2(0.81, vUv.y * 0.19 - tt * 0.27)).r;
     float sides = smoothstep(0.0, 0.08 + 0.3 * sl, vUv.x) * smoothstep(1.0, 0.92 - 0.3 * sr, vUv.x);
     alpha *= mix(1.0, sides * (0.55 + 0.45 * smoothstep(0.4, 0.7, streak)), smoothstep(0.55, 0.95, vFoamy));
-    col = applyFog(col, dist);
+    col = applyMist(applyFog(col, dist), vWPos);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -312,7 +315,7 @@ export class Waterworks {
             vec3 glass = mix(vec3(0.16, 0.5, 0.5), vec3(0.75, 0.93, 0.95), smoothstep(0.5, 0.8, streak));
             vec3 col = mix(glass, white, torn) * lightCol;
             col = mix(col, lightCol, smoothstep(0.85, 1.0, vUv.y) * 0.7);
-            col = applyFog(col, distance(vWPos, uCamPos));
+            col = applyMist(applyFog(col, distance(vWPos, uCamPos)), vWPos);
             // where the sheet brushes the cliff it goes over into it instead of being cut along the rock's facets
             alpha *= smoothstep(0.0, 0.35, groundGap(vWPos));
             gl_FragColor = vec4(col, alpha * 0.93);

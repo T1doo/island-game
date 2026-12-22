@@ -10,7 +10,18 @@
 - 12 个区域：月牙湾、海滩营地、翡翠泻湖、椰林、林间空地、热带雨林、瀑布潭、望海峰、回声洞、风之崖、长浪滩、老栈桥
 - 昼夜循环（20 分钟一天），按 `T` 加快时间
 - 小地图和大地图、区域提示
+- 天气和天象：晴、多云、午后阵雨、雷雨、山间晨雾，雨后出彩虹；夜里有月亮圆缺、流星雨和会发光的海浪（见下面「天气和天象」）
 - 声音：海浪、风声、雨林鸟鸣、夜晚虫鸣蛙叫、瀑布和小河都跟着位置与昼夜变化；脚下是什么就是什么声音：干沙、湿沙、草地、落叶、土路、泥地、碎石、鹅卵石、岩石、木板、浅水；穿过灌木、蕨丛和花草会有枝叶摩擦声，踩到枯枝会响；上坡蹬地、陡坡滑落、攀岩抓握、爬树蹭树皮各有声音；游泳、下潜、落水有水声；开宝箱、敲岩钉、张开滑翔伞、开关门和电灯、盖房子敲钉、甩竿收线、上菜、打鼓、放烟花、开炮、划桨、木头吱呀作响都是实录的声音，喷气背包有持续的火焰声，滑翔和高速飞行时耳边有风声；越野车、快艇和直升机用实录的引擎声，随油门变调，直升机的桨声跟着旋翼转速走；还有欢快的海岛背景音乐：白天是尤克里里、钢鼓和马林巴，傍晚以后换成慢悠悠的曲子；有人说话时音乐会自动轻一点。右下角的喇叭可以分别调节总音量、音乐、环境和音效
+
+## 天气和天象
+
+- 大约七成时间是晴天。一场雨现实里下两三分钟，傍晚多数放晴，晚霞不受影响。
+- 五种天气：晴、多云、午后阵雨、雷雨、山间晨雾（低处浓，爬上山能看到云雾在脚下）。雨停时太阳还低，对面的天上会出彩虹。
+- 夜里：月亮八天圆缺一轮，没有月亮的晚上海浪会发蓝光，有些晚上下流星雨，前一天就有居民说起。
+- 下雨时：沙地、木板和屋顶变深，低处有小水洼，雨声随着你在沙滩、树林还是屋檐下而不同，长浪滩的浪更大；居民跑到棚下躲雨，鸟和蝴蝶收起来，动物到树下。屋里、洞里和车里不漏雨。
+- 设置页「玩法 → 天气」：岛上的天气选「自动」或「总是晴天」，「换个天气」马上换一种。测试时网址加 `?weather=storm`（clear、cloudy、shower、storm、mist）。
+- 代码：`src/world/Weather.ts` 按日子排好每天的天气，是唯一的来源，别处只读 `game.weather`（`rain`、`wet`、`kind`、`tonight`…）。`world/sky/Rain.ts` 是雨丝和水花，`world/sky/Lights.ts` 是彩虹、闪电、流星和海里的光；`render/roofs.ts` 从正上方画一张小小的高度图，凡是盖在头上的东西都挡雨，不用登记屋顶；`render/wet.ts` 让材质变湿；居民躲雨的地方在 `game/npc/shelter.ts`，说的话在 `game/npc/weatherLines.ts`。
+- 检查：`tools/perf/weather.session.mjs`（换天气时没有临时编译，每帧多画多少）。
 
 ## 宝箱和道具
 
@@ -330,8 +341,9 @@ npm run bake                                  # 地形与植被分布 → public
 python tools/blender/build_all.py             # 树木、建筑、道具 → public/models/props.glb（需要 pip install bpy numpy）
 python tools/blender/build_scenery.py         # 椰子树、香蕉树、营地 → plants.glb（覆盖 props.glb 里的同名模型）；沙滩和山上的布景 → scenery.glb
 python tools/blender/build_trees.py           # 丛林的三种树、灌木、开花灌木（各带远近几档）→ trees.glb；造型在 forest_trees.py，之后要跑一次 squeeze.mjs
-python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts，全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
 python tools/blender/build_trail.py           # 登山步道旁的石牌坊、栏杆石柱和铁链、里程碑、石凳、刻字景石、石堆 → trail.glb（路面、台阶和挡墙由 src/world/Trail.ts 现场铺；摆放和刻字在 src/world/TrailSide.ts）
+python tools/blender/build_bay.py             # 月牙湾出生点：花拱门、歪脖子椰子树、花草贝壳、海上的石山小岛、步道大门、更衣小屋、地图牌、指路牌 → bay.glb（另需 pip install scipy scikit-image fast-simplification；摆放在 src/world/Bay.ts，牌子上的字和去向在 src/world/BaySigns.ts，全岛其他路口的指路牌在 src/world/Signposts.ts，方向和距离按路网自动算出）
+python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）、踏脚石 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
 ```
