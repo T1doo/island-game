@@ -104,7 +104,7 @@ def blossom_tree(emit, name, seed, fork, trunk_r, lobes, size, density, lo, hi, 
                     limb(bark, rng, arm[3], c + v3(math.cos(a) * rx * 0.72, ry * rng.uniform(-0.25, 0.3), math.sin(a) * rz * 0.72), trunk_r * 0.2, trunk_r * 0.07, 5, bark_col, 0.3, 0.55, 0.08, 3, 0.05)
             cnt = int(density * (rx * rx + ry * ry + rz * rz) / (size * size) * (1.0 if lod == 0 else 0.24))
             lobe(leaf, core, rng, c, (rx, ry, rz), size * (1.0 if lod == 0 else 1.65), cnt, lo, hi, cells, phase, core_col, core_scale if lod == 0 else core_scale * 1.15, lod)
-        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf); emit(name, 'solid', lod, core)
+        emit(name, 'bark', lod, bark); emit(name, 'leaf', lod, leaf)          # (the cores stay out: from below they showed as black balls)
 
 
 def ring(n, r, y, size, turn=0.0, wob=0.0, seed=1):
@@ -347,7 +347,7 @@ def build_forest(emit):
         leaf, core, bark = MB(), MB(), MB()
         for (x, y, z, rx, ry, rz) in ((0, 0.95, 0, 1.0, 0.9, 1.0), (0.85, 0.6, 0.3, 0.75, 0.6, 0.75), (-0.7, 0.62, -0.5, 0.8, 0.62, 0.75), (0.1, 0.5, -0.95, 0.65, 0.5, 0.6), (-0.2, 0.55, 0.95, 0.7, 0.55, 0.65)):
             lobe(leaf, core, rng, v3(x, y, z), (rx, ry, rz), 0.95 * (1 if lod == 0 else 1.6), int(24 * (rx * rx + ry * ry + rz * rz) / 0.9 * (1 if lod == 0 else 0.26)), hexc('#d8b0c4'), WHITE, [BOUGAIN], rng.random(), hexc('#3c4a22'), 0.55, lod, 0.45, 0.9)
-        emit('bougain', 'leaf', lod, leaf); emit('bougain', 'solid', lod, core)
+        emit('bougain', 'leaf', lod, leaf)
     bamboo(emit, 'bambooA', 81, 12, 0.85, 10.5)
     bamboo(emit, 'bambooB', 82, 9, 0.6, 8.2)
     tree_fern(emit, 'treeFern', 83, 2.9)

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
+import { sharedLayers } from '../sea/stone';
 
 const TRI_SCALE: Record<string, number> = { 'tri-thatch': 0.62, 'tri-bamboo': 0.8, 'tri-planks': 0.66, 'tri-wood': 1.05, 'tri-plaster': 0.45, 'tri-stone': 0.5 };
 
@@ -26,7 +27,8 @@ export const glowLevel = { value: 1 };
  *   glow               unlit lamp or flame
  *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py)
  *   leaf-bloom         the same, cut out of the flowering twigs of blossom.webp
- *   rock-lime          pale fluted limestone (the islands off Crescent Bay)
+ *   rock-lime          pale fluted limestone
+ *   rock-crag          the living rock of the mountain, with grass on top and a wet foot (the islands off Crescent Bay)
  *   rock, tri-*        tiling rock or photographed timber (tri-wood: grain along every piece) / planks / bamboo / thatch / plaster
  * The suffix -whole keeps a tri- part closed where it hides the player (a stone one is photographed beside).
  * A key may carry a suffix after a second dash (solid-b, tri-planks-b) to keep parts apart; the suffix -cut (solid-cut,
@@ -80,7 +82,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'rock') {
-    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime' };
+    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime', crag: key === 'rock-crag' ? sharedLayers : undefined };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut'), surface: tex.plaster_n };

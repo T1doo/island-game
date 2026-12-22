@@ -5,6 +5,7 @@ import * as THREE from 'three';
  * appears costs a recompile of every shader, and each one costs time on every pixel. Instead the island is divided into
  * squares, each of which knows the few lamps that reach it, and the shaders of the ground, the plants and everything
  * built ask for the light of just those. Away from lamps that is one look into a small table, by day not even that.
+ * The lantern in the player's hand goes the same way (`handLamp`).
  */
 export interface LampSource { x: number; y: number; z: number; /** how far its light reaches, straight through the air */ reach: number; color: [number, number, number] }
 
@@ -24,6 +25,11 @@ const LAMPS = {
   uBurst: { value: new THREE.Color(0, 0, 0) },
   uBurstAt: { value: new THREE.Vector3() },
 };
+/** The one lamp that moves: the lantern the player carries. */
+const HAND = { uHandLamp: { value: new THREE.Vector4(0, 0, 0, 1) }, uHandColor: { value: new THREE.Color(0, 0, 0) } };
+
+/** Where the carried lantern is, how far it reaches (metres) and its light; black when it is out. Works by day and underground too. */
+export function handLamp(at: THREE.Vector3, reach: number, color: THREE.Color): void { HAND.uHandLamp.value.set(at.x, at.y, at.z, reach); HAND.uHandColor.value.copy(color); }
 
 /** 0 by day, 1 at night. */
 export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level; }
@@ -94,6 +100,23 @@ if (uLampLevel > 0.0 || uBurst.r + uBurst.g + uBurst.b > 0.0) {
   if (uLampLevel > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * uLampLevel * lampLight(lampAt, lampN);
   reflectedLight.directDiffuse += diffuseColor.rgb * uBurst * (0.3 + 0.7 * max(0.0, dot(lampN, normalize(up)))) / (1.0 + dot(up, up) / 14000.0);
 }`;
+const HAND_PARS = /* glsl */ `
+uniform vec4 uHandLamp;
+uniform vec3 uHandColor;
+`;
+const HAND_ADD = /* glsl */ `#include <lights_fragment_end>
+if (uHandColor.r > 0.0) {
+  vec3 to = (viewMatrix * vec4(uHandLamp.xyz, 1.0)).xyz + vViewPosition;
+  float d = length(to), w = max(0.0, 1.0 - (d * d) / (uHandLamp.w * uHandLamp.w));
+  // weaker close by than it would be, so that whoever carries it is not burnt out while the path ahead is still dark
+  float facing = clamp((dot(normal, to) / max(d, 0.001) + 0.35) / 1.35, 0.0, 1.0);
+  #ifdef DOUBLE_SIDED
+    facing = mix(facing, 1.0, 0.3);      // leaves and cloth: some of it comes through
+  #endif
+  facing = mix(facing, 1.0, 0.4 * (1.0 - smoothstep(0.3, 2.2, d)));      // right beside it the ground and the glass throw light back: the hand that holds it, the dog
+  float close = 0.4 + 0.6 * smoothstep(0.25, 1.8, d);
+  reflectedLight.directDiffuse += diffuseColor.rgb * uHandColor * (w * w * facing * close * 22.0 / (22.0 + d * d));
+}`;
 
 type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'fragmentShader'>;
 
@@ -102,6 +125,14 @@ export function lampLit(shader: Shader, gain = 1): void {
   if (shader.uniforms.uLampLevel) return;
   Object.assign(shader.uniforms, LAMPS);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_end>', gain === 1 ? ADD : ADD.replace('diffuseColor.rgb * uLampLevel', `diffuseColor.rgb * ${gain.toFixed(2)} * uLampLevel`));
+  handLit(shader, (1 + gain) / 2);      // there is nothing else to see the plants by where it is carried
+}
+
+/** Only the carried lantern: for the villas, which have the light of their own lamps baked in. */
+export function handLit(shader: Shader, gain = 1): void {
+  if (shader.uniforms.uHandLamp) return;
+  Object.assign(shader.uniforms, HAND);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${HAND_PARS}`).replace('#include <lights_fragment_end>', gain === 1 ? HAND_ADD : HAND_ADD.replace('diffuseColor.rgb * uHandColor', `diffuseColor.rgb * ${gain.toFixed(2)} * uHandColor`));
 }
 
 const LIT = new WeakSet<THREE.Material['onBeforeCompile']>();

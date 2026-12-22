@@ -83,7 +83,8 @@
 | [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01) | Rob Tuytel | 地表：林下落叶 | CC0 |
 | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) | Rob Tuytel, Rico Cilliers | 地表：土路 | CC0 |
 | [Rock Face 03](https://polyhaven.com/a/rock_face_03) | Dario Barresi, Rico Cilliers | 地表：岩壁 | CC0 |
-| [Rock 08](https://polyhaven.com/a/rock_08) | Rob Tuytel | 地表：山顶岩石 | CC0 |
+| [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05) | Amal Kumar | 地表：山顶岩石 | CC0 |
+| [Marble Cliff 03](https://polyhaven.com/a/marble_cliff_03) | Amal Kumar | 地表：整面山崖的岩层和裂缝 | CC0 |
 | [Mossy Rock](https://polyhaven.com/a/mossy_rock) | Rob Tuytel | 地表：苔藓岩 | CC0 |
 | [River Small Rocks](https://polyhaven.com/a/river_small_rocks) | Rob Tuytel, Rico Cilliers | 地表：卵石 | CC0 |
 | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) | Rob Tuytel | 阔叶树树皮 | CC0 |
