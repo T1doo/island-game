@@ -39,7 +39,7 @@ export interface NorthSpots {
 /** The sea is to the north: outwards from the rock is -z everywhere on this coast. */
 const OUT = V(0, 0, -1), ACROSS = V(1, 0, 0), UP = V(0, 1, 0);
 const LIFT = 2.5, LIFTS = 8, BAY = 2.4, SX = 4.6, SW = BAY * 3;      // the scaffold: storey height, storeys, bay, west edge, width
-const HALF = 0.72, REACH = 4;           // half the width of a road, and the longest board from its middle to the rock
+const HALF = 0.72, REACH = 4.6;           // half the width of a road, and the longest board from its middle to the rock
 const FLAGS: RGB[] = [[0.78, 0.13, 0.09], [0.95, 0.6, 0.1], [0.92, 0.9, 0.82], [0.08, 0.46, 0.52], [0.16, 0.32, 0.66]];
 const LAMP: [number, number, number] = [1, 0.62, 0.3];
 
@@ -373,6 +373,17 @@ export class NorthFace {
   }
 
   // ------------------------------------------------------------------ the lines of holds
+  /** Level ground beside the top of a line, where one can walk to the bell without going back over the edge. */
+  private bellSpot(stand: THREE.Vector3): THREE.Vector3 {
+    const w = this.world;
+    for (const [dx, dz] of [[2.3, 0.3], [-2.3, 0.6], [2, 1.8], [-2, 1.8], [1, 2.6], [-1, 2.6]]) {
+      let ok = true;
+      for (const t of [0.4, 0.7, 1, 1.25]) { const x = stand.x + dx * t, z = stand.z + dz * t; if (Math.abs(w.terrainAt(x, z) - stand.y) > 0.8 || w.terrainSteepAt(x, z) < 0.7) ok = false; }
+      if (ok) return V(stand.x + dx, w.terrainAt(stand.x + dx, stand.z + dz), stand.z + dz);
+    }
+    return V(stand.x, w.terrainAt(stand.x, stand.z + 2.6), stand.z + 2.6);
+  }
+
   private lines(): ClimbLine[] {
     const make = (id: string, name: string, grade: string, color: number, hue: RGB, x: number, top: number | null, wobble: number): ClimbLine => {
       const path: THREE.Vector3[] = [], y0 = 1.5;
@@ -380,7 +391,7 @@ export class NorthFace {
       for (let y = y0; y < y1; y += 0.5) { const px = x + Math.sin((y - y0) * 0.24) * wobble * Math.min(1, (y1 - y) / 5); path.push(V(px, y, this.face(px, y))); }
       const p0 = path[0], fz = p0.z - 0.9, foot = V(p0.x, this.world.terrainAt(p0.x, fz), fz);
       let stand: THREE.Vector3, bell: THREE.Vector3;
-      if (rim) { stand = V(x, this.world.terrainAt(x, rim.z + 0.7), rim.z + 0.7); bell = V(x + 2.3, this.world.terrainAt(x + 2.3, rim.z + 1), rim.z + 1); }
+      if (rim) { stand = V(x, this.world.terrainAt(x, rim.z + 0.7), rim.z + 0.7); bell = this.bellSpot(stand); }
       else { const l = this.landing(x + 0.6, x + 4.4, y1, {}); stand = V(x + 1.35, y1, l.z1 - 0.9); bell = V(x + 3.6, y1, l.z1 - 0.45); this.lantern(V(x + 4.25, y1 + 2, l.z0 + 0.12)); }
       this.world.keepClear(foot.x, foot.z, 1.8);
       for (let i = 0; i < path.length; i += 4) this.world.keepClear(path[i].x, path[i].z, 1.8);
