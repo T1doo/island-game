@@ -7,6 +7,7 @@ every line is spoken in that voice, in the tone styles.json gives for it.
   python -m venv v && v/bin/pip install voxcpm faster-whisper pypinyin librosa soundfile   (torch for the CPU is enough)
   MODELS=<dir for the models> v/bin/python say.py design [person,…]    whoever has no voice in refs/ yet
   MODELS=… v/bin/python say.py speak [person,…] [--part 2/8]           whatever is not recorded yet
+                                              (--but <older lines.json>: nor being recorded elsewhere)
   v/bin/python say.py join <dir> …                                     put the parts together
 
 Every recording is written down again by a speech recogniser; what it does not understand is spoken anew. One second of
@@ -130,11 +131,11 @@ def mp3(x, sr, path):
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af', 'highpass=f=70', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', f'{KBPS}k', path], input=x.astype('<f4').tobytes(), check=True)
 
 
-def speak(who, part=(1, 1), takes=4, minutes=1e9):
+def speak(who, part=(1, 1), takes=4, minutes=1e9, but=None):
     lines = json.load(open(f'{HERE}/lines.json')); tones = json.load(open(f'{HERE}/styles.json')); began = time.time()
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}
     who = [w for w in who if os.path.exists(f'{HERE}/refs/{w}.flac')]
-    todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {})]
+    todo = [(w, k, t) for w in who for k, t in lines[w].items() if k not in index.get(w, {}) and k not in (but or {}).get(w, {})]
     # everybody's lines dealt out like cards, long and short alike
     todo = sorted(todo, key=lambda j: (len(j[2]), j[0], j[1]))[part[0] - 1::part[1]]
     print(len(todo), 'lines to speak', flush=True)
@@ -184,7 +185,9 @@ if __name__ == '__main__':
     args = sys.argv[1:]; part = (1, 1); minutes = 1e9
     if '--part' in args: i = args.index('--part'); part = tuple(map(int, args[i + 1].split('/'))); del args[i:i + 2]
     if '--minutes' in args: i = args.index('--minutes'); minutes = float(args[i + 1]); del args[i:i + 2]
+    but = None
+    if '--but' in args: i = args.index('--but'); but = json.load(open(args[i + 1])); del args[i:i + 2]
     who = args[1].split(',') if len(args) > 1 and args[0] != 'join' else list(CAST)
     if args[0] == 'design': design(who)
     elif args[0] == 'join': join(args[1:])
-    else: speak(who, part, minutes=minutes)
+    else: speak(who, part, minutes=minutes, but=but)
