@@ -106,10 +106,25 @@ export class Rides {
     void time;
   }
 
+  /** Once the body is in its pose: both hands flat on the front of its back. */
+  hold(): void {
+    const p = this.player, t = this.fauna.tamed;
+    if (!p.towed || !t?.held) return;
+    const k = KIND[t.kind], s = t.scale, lift = Math.sqrt(Math.max(0, 1 - t.dir.y * t.dir.y));
+    D.crossVectors(UP.set(0, 1, 0), t.dir).normalize();
+    for (const side of ['L', 'R'] as const) {
+      AT.copy(t.pos).addScaledVector(t.dir, k.fore * s * 0.82).addScaledVector(D, side === 'L' ? 0.2 : -0.2);
+      AT.y += (k.up * s + 0.03) * lift;
+      THUMB.copy(D).multiplyScalar(side === 'L' ? -1 : 1);
+      p.character.reach(side, AT, { palm: true, stick: THUMB, knuckles: t.dir });
+      p.character.fingers(side, 0.35, 1);
+    }
+  }
+
   private settle(pos: THREE.Vector3, clear: number): void {
     const floor = this.world.terrainAt(pos.x, pos.z) + clear;
     if (pos.y < floor) pos.y = floor;
     if (pos.y > -0.42) pos.y = -0.42;
   }
 }
-const D = new THREE.Vector3();
+const D = new THREE.Vector3(), UP = new THREE.Vector3(), AT = new THREE.Vector3(), THUMB = new THREE.Vector3();

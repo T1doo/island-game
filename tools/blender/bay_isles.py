@@ -134,11 +134,11 @@ def isle(emit, name, seed, pillars, holes=(), voxel=0.85, tris=15000, trees=60, 
         done.append((p, r))
         lift = r * rng.uniform(0.35, 0.8)
         squash = rng.uniform(0.6, 0.85)
-        canopy(leaf, None, rng, tuple(p + UP * lift), (r, r * squash, r), r * 0.62, 62, LEAF_LO, LEAF_HI, [0, 0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
+        canopy(leaf, None, rng, tuple(p + UP * lift), (r, r * squash, r), r * 0.78, 38, LEAF_LO, LEAF_HI, [0, 0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
         sphere(core, tuple(p + UP * lift), 1.0, shade(LEAF_LO, 0.42), 7, wind=(0.3, 0), squash=(r * 0.74, r * squash * 0.74, r * 0.74), col_top=shade(LEAF_LO, 0.62))
     for k in gen.choice(len(F), size=int(trees * 0.6), p=wall / wall.sum()):
         r = rng.uniform(0.9, 2.1)
-        canopy(leaf, None, rng, tuple(mid[k] + fnn[k] * 0.1 - UP * r * 0.5), (r, r * 1.7, r), r * 0.72, 34, LEAF_LO, LEAF_HI, [0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
+        canopy(leaf, None, rng, tuple(mid[k] + fnn[k] * 0.1 - UP * r * 0.5), (r, r * 1.7, r), r * 0.88, 22, LEAF_LO, LEAF_HI, [0, 1, 2], 1, rng.random(), top_bias=0.5, lod=1)
     # palms lean out over the edges
     tops = sorted(done, key=lambda e: -e[0][1])
     for p, r in rng.sample(tops, min(palms, len(tops))):

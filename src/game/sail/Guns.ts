@@ -72,7 +72,7 @@ export class Guns {
     }
     if (!best) return null;
     const g = best;
-    return { d, offer: g.main ? { text: '操作甲板火炮', act: () => this.man(g) } : { text: g.load < 1 ? '装填中…' : '点燃火炮', act: () => { if (g.load >= 1) { this.ctx.player.gesture('wave', 0.7); this.fire(g); } } } };
+    return { d, offer: g.main ? { text: '操作甲板火炮', act: () => this.man(g) } : { text: g.load < 1 ? '装填中…' : '点燃火炮', at: g.load < 1 ? null : (out) => { this.ship.toWorld(g.x - g.side * 0.62, g.y + 0.78, g.z, out); }, act: () => { if (g.load >= 1) { this.ctx.player.gesture('interact', 0.7); this.fire(g); } } } };
   }
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
