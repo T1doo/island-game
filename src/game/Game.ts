@@ -199,7 +199,8 @@ export class Game {
   private perf = { since: 0, frames: 0, good: 0, ceiling: -1, until: 0, wait: 30 };
 
   constructor(readonly canvas: HTMLCanvasElement, assets: GameAssets, private params: URLSearchParams) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearAlpha(1);          // solid, but for the glass of a television with a live picture (Post.hole)
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -452,6 +453,7 @@ export class Game {
         volume: () => { const s = this.audio.settings; return s.muted ? 0 : s.master; },
         duck: (level) => this.audio.engine.setDuck(level),
         mobile: () => this.touch.mobile,
+        hole: this.post.hole,
       });
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
@@ -1060,6 +1062,7 @@ export class Game {
     sm.autoUpdate = this.shadowEvery <= 1;
     if (!sm.autoUpdate && this.frame % this.shadowEvery === 0) sm.needsUpdate = true;
     watchFrom(this.camera);
+    this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
       try { this.post.render(dt); } finally { pass.drawing = false; }
