@@ -5,6 +5,7 @@ import type { World } from '../world/World';
 import { Character, CUES, type Anim } from './Character';
 import { ROLL } from './character/emotes';
 import { Grasp, type Rungs } from './character/grasp';
+import { Facade } from './Facade';
 
 const GRAVITY = 22;
 const JUMP_V = 7.4;
@@ -160,7 +161,32 @@ export class Player {
   /** set by Game for scripted screenshots / tests */
   autoMove: { x: number; z: number; sprint?: boolean } | null = null;
 
-  constructor(private world: World) {}
+  /** Climbing walls: buildings, and the rock inside the cave. While it is `on` the state is 'wall'. */
+  readonly facade: Facade;
+  private readonly wedge = { x: 0, z: 0, t: 0 };        // held at the foot of a slope: since when, and where
+  /** Since when, and from where, the player has been walking on the spot. */
+  private readonly balk = { x: 0, y: 0, z: 0, t: 0 };
+  private rockSeen = 1;         // seconds since a rock was last in the way
+  private wallTime = 0;         // seconds of walking into a wall that could be climbed
+
+  constructor(private world: World) { this.facade = new Facade(world, this.pos, () => this.character.height); }
+
+  /** Take hold of the wall that somebody going (dx, dz) has before them. False when there is none to climb. */
+  private takeWall(dx: number, dz: number, near: number): boolean {
+    const h = this.facade.find(dx, dz, near);
+    if (!h) return false;
+    this.facade.take(h);
+    this.state = 'wall'; this.vel.set(0, 0, 0); this.crouching = false; this.dive = 0; this.diveVel = 0; this.gliding = false;
+    this.wallTime = 0; this.balk.t = 0; this.pushTime = 0; this.hanging = this.held = false; this.sliding = false;
+    return true;
+  }
+
+  /** From the edge of a roof or a balcony down on to the wall under it. */
+  get wallBelow(): (() => void) | null {
+    if (this.state !== 'ground' || this.busy) return null;
+    const b = this.facade.below(Math.sin(this.yaw), Math.cos(this.yaw));
+    return b && (() => { this.facade.descend(b); this.state = 'wall'; this.vel.set(0, 0, 0); this.crouching = false; });
+  }
 
   teleport(x: number, z: number, y?: number): void {
     this.pos.set(x, y ?? Math.max(this.world.heightAt(x, z), 0), z);
@@ -445,7 +471,7 @@ export class Player {
     if (this.state !== 'wall' && this.state !== 'tree') this.lunge = 0;
     // the jump key on a rock face or a trunk: push off with the legs and catch hold again higher up, still facing it
     // (heading away from the rock, down the slope, it is an ordinary jump forwards instead: see the wall state below)
-    else if (jump && this.lungeWait <= 0 && !(this.state === 'wall' && this.headingDown(moving))) { this.lunge = LUNGE; this.lungeWait = LUNGE + 0.16; }
+    else if (jump && this.lungeWait <= 0 && !(this.facade.on ? iz < -0.3 : this.state === 'wall' && this.headingDown(moving))) { this.lunge = LUNGE; this.lungeWait = LUNGE + 0.16; }
     const lunging = this.lunge > 0, burst = lunging ? 1 + 3.4 * (this.lunge / LUNGE) : 1;
     this.lunge = Math.max(0, this.lunge - dt);
     // a joystick pushed part of the way walks slower; keys always count as a full push
@@ -458,7 +484,30 @@ export class Player {
     if (!this.gliding) this.glideTime = 0;
     this.steer.set(this.gliding ? ix : 0, this.gliding ? iz : 0);
     if (this.state !== 'pose') this.poseLock = false;
-    if (this.state === 'ride') {
+    if (this.state !== 'wall') this.facade.drop();
+    if (this.facade.on) {
+      const f = this.facade, water = w.waterAt(p.x, p.z, time, p.y), out = this.move.x * f.nx + this.move.z * f.nz;
+      // the keys as on a trunk: W up and S down whatever way the camera looks, A and D to that side of the screen
+      const auto = this.autoMove, up = lunging ? 1 : auto ? -out : iz, aside = lunging ? 0 : auto ? this.move.x * f.nz - this.move.z * f.nx : ix;
+      this.vel.set(0, 0, 0); this.speed = 0; this.flatTime = 0;
+      if (letGo || (jump && !lunging && up < -0.3)) {
+        const v = letGo ? 1.2 : 4.4;
+        this.vel.set(f.nx * v, letGo ? 0 : JUMP_V * 0.75, f.nz * v);
+        if (!letGo) this.yaw = Math.atan2(f.nx, f.nz);
+        f.drop(); this.state = 'air'; this.airTime = 0; this.noGrab = 0.7; this.anim = 'fall';
+      } else {
+        const was = p.y, end = f.step(dt, { up, aside, rate: CLIMB * this.climbBoost * (lunging ? burst : sprint ? 1.35 : 1), rx: auto ? f.nz : -fz, rz: auto ? -f.nx : fx });
+        if (end === 'stand') { f.drop(); this.state = 'ground'; this.noGrab = 0.35; this.grabbed = false; }
+        else if (end === 'fall') { f.drop(); this.state = 'air'; this.airTime = 0; this.noGrab = 0.4; }
+        else if (p.y < was && water - p.y > 1.15 && !f.way) { f.drop(); this.state = 'swim'; this.dive = 0; this.noGrab = 0.8; }
+        const face = Math.atan2(-f.nx, -f.nz);
+        this.yaw += Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)) * (1 - Math.exp(-dt * 14));
+        const over = f.way && f.way.end === 'stand' && f.way.t > 0.6;
+        this.anim = this.gestureTime > 0 ? this.gestureAnim : over ? 'walk' : lunging && this.character.duration('lunge') > 0 ? 'lunge' : 'wall';
+        animSpeed = f.moved === 0 ? 0 : over ? 1.6 : (f.moved < 0 ? -1 : 1) * (lunging ? 3.6 : sprint ? 2.2 : 1.6);
+        wantLean = f.slope; this.out.set(f.nx, 0, f.nz);
+      }
+    } else if (this.state === 'ride') {
       this.anim = this.rideAnim; this.speed = 0;
     } else if (this.state === 'zip') {
       // reeled in along the rope: straight at the anchor, a little above the ground on the way
@@ -609,7 +658,9 @@ export class Player {
       if (this.state === 'ground' && this.pushTime > 0.22 && canGrab) { onRock = true; this.rockHold = 0.6; this.pushTime = 0; }
       if (grounded) this.state = (steep || onRock) && canGrab ? 'wall' : 'ground';
       if (steep || onRock) this.flatTime = 0; else if ((this.flatTime += dt) > 1.5) this.grabbed = false;
-      const slide = steep && this.state === 'ground';
+      // too steep to stand on: down one slides, unless something at the foot of the slope holds one there
+      if (!steep || this.state !== 'ground' || Math.hypot(p.x - this.wedge.x, p.z - this.wedge.z) > 0.25) { this.wedge.t = 0; this.wedge.x = p.x; this.wedge.z = p.z; }
+      const slide = steep && this.state === 'ground' && this.wedge.t < 0.35;
       if (lunging && this.state === 'wall') {      // straight up the face, whatever the keys say
         const nl = Math.hypot(this.normal.x, this.normal.z);
         if (nl > 0.05) this.move.set(-this.normal.x / nl, 0, -this.normal.z / nl); else this.move.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -671,9 +722,21 @@ export class Player {
         // rock ahead that stands too high to step on: stay put and go up its side until the top is within reach
         if (w.climbAt(p.x, p.z) - p.y > REACH) { p.x = prevX; p.z = prevZ; this.held = true; }
         this.pushTime = 0;
-      } else if (this.state === 'ground' && moving && rockTop > -Infinity
-        && (p.x - prevX) * this.move.x + (p.z - prevZ) * this.move.z < 0.5 * maxSpeed * dt) this.pushTime += dt;
-      else this.pushTime = Math.max(0, this.pushTime - dt);
+      }
+      // walking on without getting anywhere, measured over the whole while: being pushed out of a wall jitters by a
+      // centimetre or two a frame, which at a high frame rate is as much as a step
+      const b = this.balk, made = (p.x - b.x) * this.move.x + (p.z - b.z) * this.move.z;
+      if (!moving || this.held || made > 0.04 + 0.35 * maxSpeed * b.t || Math.abs(p.y - b.y) > 0.3 + 0.35 * maxSpeed * b.t || Math.hypot(p.x - b.x, p.z - b.z) > 0.45) { b.x = p.x; b.y = p.y; b.z = p.z; b.t = 0; } else b.t += dt;
+      this.rockSeen = rockTop > -Infinity ? 0 : this.rockSeen + dt;
+      if (!climbing) this.pushTime = this.state === 'ground' && b.t > 0 && this.rockSeen < 0.1 ? this.pushTime + dt : Math.max(0, this.pushTime - dt);
+      // a wall somebody built, or the rock of the cave: walking on into it, jumping at it or swimming up to it takes hold
+      this.wallTime = this.rockSeen < 0.1 ? 0 : b.t;
+      if (slide) this.wedge.t += dt;
+      const grabs = this.grabbed && this.state === 'ground', at = grabs && !moving ? { x: Math.sin(this.yaw), z: Math.cos(this.yaw) } : this.move;
+      if (canGrab && !this.dash && !this.gliding && (grabs || (moving && this.wallTime > (this.state === 'air' ? 0.06 : 0.26) && (this.state !== 'air' || this.airTime > 0.1)))) {
+        if (this.takeWall(at.x, at.z, 0.42)) { this.grabbed = false; this.anim = 'wall'; this.speed = 0; this.settle(dt, time, 0, 0, 0, 0, 0, 0, 0); return; }
+        if (b.t > 0.26) b.t = 0.16;        // nothing to hold: ask again in a moment
+      }
       const r = Math.hypot(p.x, p.z);
       if (r > 770) { p.x *= 770 / r; p.z *= 770 / r; }
 
@@ -820,14 +883,20 @@ export class Player {
         }
       }
       const ax = p.x + Math.sin(this.yaw) * 1.5, az = p.z + Math.cos(this.yaw) * 1.5;
-      this.steepAhead = this.state === 'ground' && (this.pushTime > 0.05 || (onTerrain && w.terrainAt(ax, az) > p.y + 0.5 && w.terrainSteepAt(ax, az) < STEEP_ENTER));
+      this.steepAhead = this.state === 'ground' && ((!this.autoClimb && this.wallTime > 0.1 && !!this.facade.find(this.move.x, this.move.z, 0.42)) || this.pushTime > 0.05 || (onTerrain && w.terrainAt(ax, az) > p.y + 0.5 && w.terrainSteepAt(ax, az) < STEEP_ENTER));
     }
 
+    this.settle(dt, time, wantLean, wantOffset, tiltX, tiltZ, slopeF, slopeS, animSpeed);
+  }
+
+  /** The end of every step: the body eases into how it leans, and the character is put where the player is. */
+  private settle(dt: number, time: number, wantLean: number, wantOffset: number, tiltX: number, tiltZ: number, slopeF: number, slopeS: number, animSpeed: number): void {
+    const p = this.pos, w = this.world;
     const kb = 1 - Math.exp(-dt * 8);
     const lean0 = this.lean;
     this.lean += (wantLean - this.lean) * kb;
     this.offset += (wantOffset - this.offset) * (wantOffset > this.offset ? 1 - Math.exp(-dt * 22) : kb);
-    if (this.state === 'wall' && this.lean > lean0) {          // do not lie down into boards either
+    if (this.state === 'wall' && !this.facade.on && this.lean > lean0) {          // do not lie down into boards either
       const now = this.climberInside(p.x, p.y, p.z), lean1 = this.lean;
       if (now > 0.02) { this.lean = lean0; if (this.climberInside(p.x, p.y, p.z) >= now) this.lean = lean1; }
     }
@@ -847,6 +916,7 @@ export class Player {
     // hands and feet on the bark or the rock itself or round the rungs of a ladder
     const t = this.state === 'tree' && !this.over ? this.tree : null;
     if (t && t.fixed === undefined) this.grasp.trunk(c, (y, o) => t.trunkAt(y - t.baseY, o), this.treeAng, this.anim === 'climb', dt);
+    else if (this.facade.on) this.grasp.wall(c, w, this.facade, this.anim === 'wall' && !this.facade.way, dt);
     else if (rungs && this.tree) this.grasp.ladder(c, (h, o) => this.tree!.trunkAt(h, o), rungs, this.treeH, this.treeAng, c.hips, animSpeed !== 0, this.over ? 1 - THREE.MathUtils.smoothstep(this.over.t, 0.2, 0.55) : 1, dt);
     else if (this.state === 'wall') this.grasp.rock(c, w, this.out, this.anim === 'wall', dt);
     else this.grasp.off();
