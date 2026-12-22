@@ -16,10 +16,14 @@ interface Pal {
   id: PalId; a: Animal; gear: Gear; mode: Mode; side: number;
   /** falling or jumping */
   vy: number; air: boolean;
+  /** the ground its feet were on last and where that was, how high the body is above it, and how far it is raised to keep nose and rump clear of the slope */
+  base: number; bx: number; bz: number; off: number; lift: number;
   /** the way it follows: straight to the player's side, or along the player's own footsteps from crumb number `crumb` on */
   crumb: number; clear: boolean; look: number;
   /** seconds it has been cut off from the player, and without getting any nearer */
   lost: number; slow: number; best: number;
+  /** with the jetpack beside a player who climbs: where it hovers, metres to the player's side and behind; until when that is good */
+  hs: number; hb: number; hat: number;
   /** seconds spent waiting beside the player */
   idle: number;
   from: THREE.Vector3; to: THREE.Vector3; u: number;
@@ -54,13 +58,15 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 /**
  * The player's own dog and cat. They come along wherever the player goes: on foot (when the straight way is barred they
  * take the player's own footsteps, so stairs, planks, doors and caves need no path finding), with a jetpack when the
- * player flies, paddling or in a swim ring when the player swims, on a seat of whatever the player drives. Where they
- * cannot follow (a rock face, a zip line) they wait, and come running up from behind once the player has arrived.
+ * player flies or climbs where paws cannot go, paddling or in a swim ring when the player swims, on a seat of whatever
+ * the player drives. Where they cannot follow (a wave, a shaft in the cave) they wait and come after the player later.
  */
 export class Pals {
   readonly group = new THREE.Group();
   readonly list: Pal[] = [];
   private crumbs: Crumb[] = []; private count = 0;
+  /** the height of the footsteps where the animal in hand has just run along them, or null */
+  private hint: number | null = null;
   private time = 0;
   /** the player's way: free ground to the left and to the right, whether that is too little for a dog beside them, for how long they have stood still, which way they are heading */
   private way = { l: 2.1, r: 2.1, narrow: false, next: 0, still: 0, yaw: 0 };
@@ -72,7 +78,7 @@ export class Pals {
       const gear = new Gear(id, a.kind);
       this.group.add(gear.group);
       this.list.push({
-        id, a, gear, mode: 'land', side, vy: 0, air: false, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
+        id, a, gear, mode: 'land', side, vy: 0, air: false, base: 0, bx: 1e9, bz: 0, off: 0, lift: 0, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, hs: 0, hb: 1.4, hat: 0, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
         s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, soaked: false,
       });
@@ -93,7 +99,7 @@ export class Pals {
   // ------------------------------------------------------------------------------------------ ground
   /** Height of the ground a step further on, or null when it cannot go there. */
   private step(p: Pal, x: number, z: number, wet: boolean, firm = false): number | null {
-    const w = this.host.world, y = p.a.y;
+    const w = this.host.world, y = p.air ? p.base : p.a.y;
     let g = w.groundAt(x, z, y + 0.45);
     if (wet) { const float = w.waterAt(x, z, G.uTime.value, y + 0.6) - DRAFT[p.id]; if (float > g && Math.abs(float - y) < 1.2) g = float; }      // over deep water it floats
     if (g - y > 0.62 || y - g > (wet ? 1.3 : 0.55) || w.blocked(x, z, p.a.info.r * 0.6 * p.a.scale + 0.04, Math.max(g, y - 0.1))) return null;
@@ -134,11 +140,12 @@ export class Pals {
 
   /** Can it walk straight from where it is to this place? */
   private walkable(p: Pal, x: number, y: number, z: number, wet: boolean): boolean {
-    const a = p.a, d = Math.hypot(x - a.x, z - a.z), n = Math.ceil(d / 0.35), y0 = a.y;
+    const a = p.a, d = Math.hypot(x - a.x, z - a.z), n = Math.ceil(d / 0.35), y0 = a.y, air = p.air;
+    if (air) { a.y = p.base; p.air = false; }
     let ok = true;
     for (let i = 1; i <= n && ok; i++) { const g = this.step(p, a.x + (x - a.x) * i / n, a.z + (z - a.z) * i / n, wet); if (g === null) ok = false; else a.y = g; }
     ok &&= Math.abs(a.y - y) < 0.9 && (wet || !this.brink(p.id, x, z, a.y));
-    a.y = y0;
+    a.y = y0; p.air = air;
     return ok;
   }
 
@@ -159,6 +166,8 @@ export class Pals {
       if (Math.abs(g - at.y) > 0.3 || this.host.world.blocked(x, z, 0.15, g)) break;
       at.set(x, g, z);
     }
+    // where the player leapt the way runs on along the ground
+    else if (s === 'air') { const g = this.host.world.groundAt(at.x, at.z, at.y + 0.45); if (at.y - g < 1.6) at.y = g; }
     this.crumbs.push({ n: this.count++, x: at.x, y: at.y, z: at.z, deck, at: deck ? at.clone().applyMatrix4(deck.inverse) : null });
     if (this.crumbs.length > 130) this.crumbs.shift();
   }
@@ -192,12 +201,13 @@ export class Pals {
     const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want, carrier = this.host.carrier();
     for (const k of Object.keys(w) as (keyof typeof w)[]) w[k] = 0;
     m.look = null; m.v = 0; m.w = 0;
+    this.hint = null;
     if (p.deck) this.carry(p);
 
     const flying = pl.state === 'fly' || pl.gliding;
     if (carrier) { if (p.mode !== 'seat') this.board(p); }
     else if (p.mode === 'seat') this.alight(p, flying);
-    else if (flying && p.mode !== 'fly') this.takeOff(p, view);
+    else if (p.mode !== 'fly' && (flying || this.outOfReach(p))) this.takeOff(p, view);
 
     if (p.mode === 'seat') this.sit(p, dt, carrier!);
     else if (p.mode === 'hop') this.leap(p, dt);
@@ -330,7 +340,13 @@ export class Pals {
     a.v += clamp(speed - a.v, -11 * dt, 7.5 * dt); if (a.v < 0.01) a.v = 0;
     if (a.v > 0) {
       const l = Math.min(a.v * dt, trail ? dist : 9), sx = trail ? tx / (dist || 1) : Math.sin(a.yaw), sz = trail ? tz / (dist || 1) : Math.cos(a.yaw), nx = a.x + sx * l, nz = a.z + sz * l;
-      if (trail) { a.x = nx; a.z = nz; this.feet(p, nx, nz, dt, a.y + (gy - a.y) * Math.min(1, l / Math.max(dist, 0.05))); }
+      if (trail) {
+        const from = p.air ? p.base : a.y, hint = from + (gy - from) * Math.min(1, l / Math.max(dist, 0.05)), up = world.groundAt(nx, nz, Math.max(from, hint) + 0.45) - a.y;
+        if (up > 0.4 && up < 2.6 && up > l * 2.5) {
+          // too high to run onto: jumps first and goes on once it is up there
+          if (!p.air) { p.air = true; p.vy = Math.sqrt(2 * GRAVITY * (up + 0.15)); }
+        } else { a.x = nx; a.z = nz; this.hint = hint; }
+      }
       else {
         const g = this.step(p, nx, nz, wet);
         if (g !== null) { a.x = nx; a.z = nz; a.stuck = Math.max(0, a.stuck - dt * 2); }
@@ -347,7 +363,6 @@ export class Pals {
     if (dp < room && Math.abs(dy) < 1 && !p.air && !pl.towed) { const k = (room - dp) * Math.min(1, dt * 8) / (dp || 0.01), nx = a.x - dx * k, nz = a.z - dz * k; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
     const o = this.list[p === this.list[0] ? 1 : 0].a, ex = a.x - o.x, ez = a.z - o.z, e = Math.hypot(ex, ez) || 0.01;
     if (o.following && e < 0.5 && Math.abs(o.y - a.y) < 0.6) { const nx = a.x + ex / e * (0.5 - e) * dt * 4, nz = a.z + ez / e * (0.5 - e) * dt * 4; if (this.step(p, nx, nz, wet) !== null) { a.x = nx; a.z = nz; } }
-    void world;
     m.v = water ? 0 : a.v / a.scale;
   }
 
@@ -428,20 +443,39 @@ export class Pals {
     return true;
   }
 
-  /** Feet on the ground, or falling onto it. On the player's trail `hint` is the height the footsteps had here. */
+  /**
+   * Feet on the ground, or falling onto it. On the player's trail `hint` is the height the footsteps had here. On a slope
+   * they keep to the ground however fast it runs; only a step is smoothed, and always from above, so they never sink in.
+   */
   private feet(p: Pal, x: number, z: number, dt: number, hint: number | null): void {
-    const a = p.a;
-    let g = this.host.world.groundAt(x, z, Math.max(a.y, hint ?? -1e9) + 0.45);
+    const a = p.a, w = this.host.world, was = p.base + p.off;
+    let mx = x - p.bx, mz = z - p.bz, l = Math.hypot(mx, mz);
+    if (l > 1.5 || (!p.air && Math.abs(a.y - was) > 0.12)) { p.base = a.y; p.off = l = mx = mz = 0; }      // somebody has put it down here
+    let g = w.groundAt(x, z, Math.max(p.base, hint ?? -1e9) + 0.45);
     if (hint !== null && Math.abs(g - hint) > 0.9) g = hint;
-    if (!p.air && g > a.y + 0.3) { p.air = true; p.vy = Math.sqrt(2 * GRAVITY * (g - a.y + 0.14)); }
-    else if (!p.air && g < a.y - 0.32) { p.air = true; p.vy = 0.6; }
-    if (p.air) {
-      p.vy -= GRAVITY * dt; a.y += p.vy * dt;
-      if (p.vy <= 0 && a.y <= g) {
-        if (g - a.y > 0.3) p.vy = Math.sqrt(2 * GRAVITY * (g - a.y + 0.14));      // not high enough: once more
-        else { a.y = g; p.air = false; p.vy = 0; }
+    const rise = g - p.base;
+    p.base = g; p.bx = x; p.bz = z;
+    if (!p.air) {
+      if (Math.abs(rise) > l * 1.7 + 0.025) p.off = Math.max(0, p.off - rise);
+      p.off *= Math.exp(-dt * 13);
+      // a step up ahead: the body rises before the feet are there, or leaps when it is a high one
+      if (l > 0.005) {
+        const v = l / Math.max(dt, 1e-3), far = 0.14 + v * 0.05, at = (d: number) => w.groundAt(x + mx / l * d, z + mz / l * d, g + 0.45) - g, h = at(far);
+        if (h > 0.04 && h < 0.7) {
+          const m = at(far / 2) / h;
+          if (m < 0.25 || m > 0.75) {
+            if (h > 0.24 && v > 1.2) { p.air = true; p.vy = Math.max(Math.sqrt(2 * GRAVITY * (h + 0.08)), Math.min(4, h * v / far + GRAVITY * far / v / 2)); }
+            else p.off += Math.max(0, h - p.off) * ease(dt, 6 + v * 3);
+          }
+        }
       }
-    } else a.y += (g - a.y) * ease(dt, 16);
+      if (p.off > 0.34) { p.air = true; p.vy = 0.4; }
+      a.y = g + p.off;
+    } else {
+      p.vy -= GRAVITY * dt; a.y += p.vy * dt;
+      if (a.y <= g) { a.y = g; p.air = false; p.vy = 0; }
+      p.off = a.y - g;
+    }
   }
 
   /** Height, water and slope under it, and with that where the body goes. */
@@ -452,7 +486,7 @@ export class Pals {
       p.mode = 'swim'; p.soaked = p.id === 'dog'; p.air = false; p.vy = 0; p.down = level; a.v *= 0.5;
       this.host.sound('splash_small', a.x, level, a.z, 0.35);
     } else if (p.mode === 'swim' && deep < draft * 0.85) { p.mode = 'land'; a.y = Math.max(under, level - draft); }
-    let pitch = 0, roll = 0;
+    let pitch = 0, roll = 0, lift = 0;
     if (p.mode === 'swim') {
       p.down += (level - p.down) * ease(dt, 9);
       if (p.id === 'dog') { m.want.swim = 1; m.want.sit = m.want.lie = m.want.sleep = 0; a.y = p.down - draft; pitch = -0.2; roll = 0.04 * Math.sin(t * 2.1); }
@@ -464,18 +498,19 @@ export class Pals {
       }
       m.slope.pitch = pitch;
     } else {
-      if (!(a.v > 0 && p.crumb >= 0 && !p.clear)) this.feet(p, a.x, a.z, dt, null);
+      this.feet(p, a.x, a.z, dt, this.hint);
       if (p.air) m.want.fly = clamp(Math.abs(p.vy) * 0.3, 0.35, 0.8);
       else {
-        const half = a.info.r * a.scale, s = Math.sin(a.yaw) * half, c = Math.cos(a.yaw) * half, at = (x: number, z: number) => { const h = w.groundAt(x, z, a.y + 0.35); return Math.abs(h - a.y) > 0.36 ? a.y : h; };
-        pitch = clamp(-Math.atan2(at(a.x + s, a.z + c) - at(a.x - s, a.z - c), 2 * half), -0.65, 0.65); roll = clamp(Math.atan2(at(a.x + c * 0.6, a.z - s * 0.6) - at(a.x - c * 0.6, a.z + s * 0.6), 1.2 * half), -0.4, 0.4) * 0.8;
+        const half = a.info.r * a.scale, s = Math.sin(a.yaw) * half, c = Math.cos(a.yaw) * half, at = (x: number, z: number) => { const h = w.groundAt(x, z, a.y + 0.35); return Math.abs(h - p.base) > 0.5 ? p.base : h; }, fore = at(a.x + s, a.z + c), hind = at(a.x - s, a.z - c), tip = Math.sin(a.pitch) * half;
+        pitch = clamp(-Math.atan2(fore - hind, 2 * half), -0.85, 0.85);
+        lift = clamp(Math.max(fore - (a.y - tip), hind - (a.y + tip)), 0, 0.16); roll = clamp(Math.atan2(at(a.x + c * 0.6, a.z - s * 0.6) - at(a.x - c * 0.6, a.z + s * 0.6), 1.2 * half), -0.4, 0.4) * 0.8;
       }
       m.slope.pitch = 0;
     }
-    const k = ease(dt, p.mode === 'swim' ? 5 : 8); a.pitch += (pitch - a.pitch) * k; a.roll += (roll - a.roll) * k;
+    const k = ease(dt, p.mode === 'swim' ? 5 : 8 + a.v * 1.5); p.lift += (lift - p.lift) * ease(dt, 18); a.pitch += (pitch - a.pitch) * k; a.roll += (roll - a.roll) * k;
     m.pose.turn.setFromEuler(E.set(a.pitch, a.yaw, a.roll, 'YXZ'));
     if (p.mode === 'swim' && p.id === 'cat') m.pose.place.set(a.x, a.y, a.z).add(V.set(0, RING_FLOOR, CAT_IN_RING * a.scale).applyQuaternion(m.pose.turn));
-    else m.pose.place.set(a.x, a.y, a.z);
+    else m.pose.place.set(a.x, a.y + (p.mode === 'land' ? p.lift : 0), a.z);
   }
 
   // ------------------------------------------------------------------------------------------ coming back
@@ -485,9 +520,19 @@ export class Pals {
     if (!arrived) { p.lost = Math.min(p.lost, 0.3); p.slow = 0; p.best = dp + dy; return; }
     const d = dp + dy;
     if (d < p.best - 0.3 || d < 4) { p.best = d; p.slow = 0; } else { p.slow += dt; if (d > p.best + 6) p.best = d; }
-    const cut = d > 32 || (p.crumb < 0 && !p.clear && (dy > 1.7 || dp > 9));
+    const cut = d > 32 || (p.crumb < 0 && !p.clear && (dy > 1.3 || dp > 7));
     p.lost = cut ? p.lost + dt : Math.max(0, p.lost - dt);
+    // cut off by a height or by something in the way: over it with the jetpack, for all to see; from far away or through rock it runs up from behind
+    if ((p.lost > (dy > 1.3 ? 0.4 : 0.8) || p.slow > 4.5) && !p.fresh && d <= 32 && p.mode === 'land' && pl.state !== 'swim' && this.air(p)) { this.takeOff(p, view); return; }
     if (p.lost > (d > 32 ? 0.8 : 1.3) || p.slow > 4.5) this.appear(p, view);
+  }
+
+  /** Can it fly straight to the player? Under the open sky it always can, over whatever is in between; in the cave only past no rock. */
+  private air(p: Pal): boolean {
+    const w = this.host.world, a = p.a, c = this.host.player.pos;
+    if (!w.under?.active) return true;
+    for (let i = 1; i < 10; i++) { const k = i / 10; if (w.blocked(a.x + (c.x - a.x) * k, a.z + (c.z - a.z) * k, 0.15, a.y + (c.y - a.y) * k + 0.5)) return false; }
+    return true;
   }
 
   private seen(view: THREE.Frustum, x: number, y: number, z: number): boolean { BALL.center.set(x, y + 0.3, z); BALL.radius = 0.5; return view.intersectsSphere(BALL); }
@@ -495,7 +540,7 @@ export class Pals {
   /** Puts it down out of sight behind the player, on ground from which it can run up. */
   private appear(p: Pal, view: THREE.Frustum): boolean {
     const { player: pl, world } = this.host, a = p.a, c = pl.pos, wet = pl.state === 'swim', put = (x: number, y: number, z: number, crumb: number) => {
-      const near = Math.hypot(c.x - x, c.z - z);
+      const near = Math.hypot(c.x - x, c.z - z); this.hint = null;
       a.x = x; a.y = y; a.z = z; a.yaw = near > 0.2 ? Math.atan2(c.x - x, c.z - z) : pl.yaw; a.v = near > 3 ? a.info.run * 0.7 : 0; a.pitch = a.roll = 0; a.placed = true;
       p.mode = 'land'; p.crumb = crumb; p.clear = false; p.look = crumb >= 0 ? this.time + 0.3 : 0; p.lost = p.slow = 0; p.best = near; p.air = false; p.vy = 0; p.deck = null; p.idle = 0; a.stuck = 0;
       if (p.fresh) { p.fresh = false; a.v = 0; }
@@ -528,7 +573,7 @@ export class Pals {
   private takeOff(p: Pal, view: THREE.Frustum): void {
     const { player: pl } = this.host, a = p.a;
     if (Math.hypot(pl.pos.x - a.x, pl.pos.y - a.y, pl.pos.z - a.z) > 45) this.behind(p, view);
-    p.mode = 'fly'; p.vy = 2.5; p.air = false; p.u = 0; p.crumb = -1; p.turnRate = 0;
+    p.mode = 'fly'; p.vy = Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z) < 3 && Math.abs(pl.pos.y - a.y) < 2 ? 1.2 : 2.5; p.air = false; p.u = 0; p.crumb = -1; p.turnRate = 0; p.hat = 0;
     a.plan = 'stand';
     this.host.sound('flap', a.x, a.y, a.z, 0.25);
   }
@@ -540,25 +585,88 @@ export class Pals {
     a.y = Math.max(pl.pos.y - 1, this.host.world.groundAt(a.x, a.z, 999) + 0.5); a.yaw = pl.yaw; a.placed = true;
   }
 
-  private fly(p: Pal, dt: number, on: boolean, view: THREE.Frustum): void {
+  /** The player is on a ladder, a trunk, a rock face or a rope, where paws cannot go. */
+  private climber(): boolean {
+    const { player: pl, world } = this.host, s = pl.state;
+    if (pl.towed || s === 'ride' || s === 'swim' || !(s === 'wall' || s === 'tree' || s === 'zip' || this.host.climbing())) return false;
+    return pl.pos.y > world.waterAt(pl.pos.x, pl.pos.z, G.uTime.value, pl.pos.y + 0.5) + 1.2;          // (not on a surfboard)
+  }
+
+  /** ... and has got so far that it has to put its jetpack on to stay with them. */
+  private outOfReach(p: Pal): boolean {
+    const a = p.a, c = this.host.player.pos;
+    return this.climber() && (Math.abs(c.y - a.y) > 1.9 || Math.hypot(c.x - a.x, c.z - a.z) > 6);
+  }
+
+  /** Ground at the player's height, or lower or higher with stairs or a slope leading there. */
+  private joined(x: number, z: number, g: number): boolean {
+    const c = this.host.player.pos;
+    return Math.abs(g - c.y) <= 0.6 || Math.abs(this.host.world.groundAt((x + c.x) / 2, (z + c.z) / 2, Math.max(c.y, g) + 0.5) - (g + c.y) / 2) <= 0.4;
+  }
+
+  /** From the ground under it there is a way on foot to the player. */
+  private footing(p: Pal, low: number): boolean {
+    const a = p.a, c = this.host.player.pos, y = a.y;
+    a.y = low;
+    const ok = this.walkable(p, c.x, c.y, c.z, false), n = ok ? -1 : this.pickUp(p, false), crumb = this.crumbs.find((q) => q.n === n);
+    a.y = y;
+    return ok || (!!crumb && Math.abs(crumb.y - low) < 0.6);
+  }
+
+  /** A free place in the air beside a climber, clear of the rock and of floors above and below; or, `down`, one to land on beside the player. */
+  private berth(p: Pal, down: boolean): void {
+    const { player: pl, world } = this.host, c = pl.pos, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), way = this.way;
+    p.hat = this.time + 0.3;
+    let best = 1e9;
+    for (const s of down ? [1.3, 0.8, 0.35, -1.3, -0.35] : [1.5, 1.0, 2.1, -1.5, 0.55, 0]) for (const b of down ? [0.8, 1.4, 2.0] : [0.5, 0.9, 1.4, 2.0, 2.9]) {
+      const side = s * p.side, x = c.x + fz * side - fx * b, z = c.z - fx * side - fz * b;
+      let cost = Math.abs(s - (down ? 1.3 : 1.5)) + (down ? 0.6 : 0.4) * b + (side === p.hs && b === p.hb ? -0.4 : 0) + (down || b > 0.6 ? 0 : 0.7);
+      if (down) {
+        const g = world.groundAt(x, z, c.y + 0.5);
+        if (Math.abs(g - c.y) > 1.9 || world.blocked(x, z, 0.15, g) || this.depth(x, z, g) > DRAFT[p.id]) cost += 9;
+        if (!this.joined(x, z, g)) cost += 6;
+        if (this.brink(p.id, x, z, g) || (way.narrow && (side > way.l || -side > way.r))) cost += 4;
+      } else {
+        if (world.groundAt(x, z, c.y - 0.4) > c.y + 0.1) cost += 20;
+        else if (world.groundAt(x, z, c.y + 2.2) > c.y - 0.5) cost += 5;
+        if (world.blocked(x, z, 0.3, c.y + 0.5)) cost += 5;
+      }
+      if (cost < best) { best = cost; p.hs = side; p.hb = b; }
+    }
+  }
+
+  private fly(p: Pal, dt: number, flying: boolean, view: THREE.Frustum): void {
     const { player: pl, world } = this.host, a = p.a, m = a.mover!, c = pl.pos, t = this.time, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw), ox = a.x, oy = a.y, oz = a.z;
     p.u += dt;
-    const floor = world.groundAt(a.x, a.z, a.y + 0.8), sea = world.waterAt(a.x, a.z, G.uTime.value, a.y + 0.5), low = Math.max(floor, sea - DRAFT[p.id]);
+    // up here for a climber, or on its way after a player who is on firm ground again far above or below
+    // (down to someone under a roof: the floor they stand on counts, not the roof)
+    const eye = flying ? a.y + 0.8 : Math.min(a.y + 0.8, c.y + 0.2), floor = world.groundAt(a.x, a.z, eye), sea = world.waterAt(a.x, a.z, G.uTime.value, a.y + 0.5), low = Math.max(floor, sea - DRAFT[p.id]);
+    // (close behind a player who runs up steep stairs it comes down on the stairs)
+    const climb = !flying && this.climber(), near = a.y - low < 1.8 && c.y - low < 3.4 && Math.hypot(c.x - a.x, c.z - a.z) < 4, on = flying || climb || (pl.state !== 'swim' && c.y - a.y > 2 && !near);
+    if (!flying && t > p.hat) this.berth(p, !climb);
     if (on) {
       if (Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z) > 70) this.behind(p, view);
       const s = p.side * (p.id === 'dog' ? 1.75 : 1.55), back = (p.id === 'dog' ? 0.1 : 0.55) - 0.25 * Math.sin(t * 0.6 + a.seed * 7), rise = (p.id === 'dog' ? 0.55 : 0.75) + 0.16 * Math.sin(t * 1.4 + a.seed * 20);
-      V.set(c.x + fz * s - fx * back + pl.vel.x * 0.27, c.y + rise + pl.vel.y * 0.2, c.z - fx * s - fz * back + pl.vel.z * 0.27);
+      if (flying) V.set(c.x + fz * s - fx * back + pl.vel.x * 0.27, c.y + rise + pl.vel.y * 0.2, c.z - fx * s - fz * back + pl.vel.z * 0.27);
+      else V.set(c.x + fz * p.hs - fx * p.hb, c.y + rise + (climb ? 0 : 0.8), c.z - fx * p.hs - fz * p.hb);
       const k = ease(dt, Math.min(3.6, 1 + p.u * 2.4));
-      a.x += (V.x - a.x) * k; a.y += (V.y - a.y) * k; a.z += (V.z - a.z) * k;
-      if (a.y < low + 0.35) a.y += (low + 0.35 - a.y) * ease(dt, 10);
+      a.y += (V.y - a.y) * k;
+      let nx = a.x + (V.x - a.x) * k, nz = a.z + (V.z - a.z) * k;
+      // with rock in the way it goes up first, then across
+      if (!flying && world.groundAt(nx, nz, a.y + 0.8) > a.y + 0.5 && world.groundAt(a.x, a.z, a.y + 0.8) <= a.y + 0.5) { nx = a.x; nz = a.z; if (V.y - a.y < 2) a.y += 6 * dt; }
+      a.x = nx; a.z = nz;
+      if (a.y < low + 0.35 && !(climb && low > c.y + 1)) a.y += (low + 0.35 - a.y) * ease(dt, 10);
     } else {
       // down again, next to where the player is
-      const s = p.side * 1.3, k = ease(dt, 2.6), h = a.y - low;
-      a.x += (c.x + fz * s - fx * 0.8 - a.x) * k; a.z += (c.z - fx * s - fz * 0.8 - a.z) * k;
-      const want = pl.state === 'air' ? Math.max(pl.vel.y * 0.9, -14) : -clamp(h * 1.7, 0.9, 9);
+      const k = ease(dt, 2.6), h = a.y - low;
+      a.x += (c.x + fz * p.hs - fx * p.hb + pl.vel.x * 0.3 - a.x) * k; a.z += (c.z - fx * p.hs - fz * p.hb + pl.vel.z * 0.3 - a.z) * k;
+      const walks = pl.state === 'ground' && p.u < 12;
+      // not down a drop beside the way, nor into a hole it could not walk out of
+      const want = pl.state === 'air' ? Math.max(pl.vel.y * 0.9, -14) : walks && low < c.y - 2 ? clamp((c.y + 0.6 - a.y) * 3, -9, 4) : walks && h < 1.2 && !this.footing(p, low) ? 0 : -clamp(h * 1.7, 0.9, 9);
       p.vy += (want - p.vy) * ease(dt, 5); a.y += p.vy * dt;
-      if (a.y - low < 0.05) {
-        a.y = low; p.mode = 'land'; p.vy = 0; p.air = false; a.v = 0; p.lost = 0; p.slow = 0; p.best = 1e9; p.look = 0; p.clear = false;
+      const land = Math.max(low, world.groundAt(a.x, a.z, eye));
+      if (a.y - land < 0.05) {
+        a.y = land; p.mode = 'land'; p.vy = 0; p.air = false; a.v = 0; p.lost = 0; p.slow = 0; p.best = 1e9; p.look = 0; p.clear = false;
         if (world.blocked(a.x, a.z, 0.12, a.y)) p.lost = 9;          // came down inside something: starts again behind the player
         m.pose.place.set(a.x, a.y, a.z); return;
       }
@@ -606,7 +714,7 @@ export class Pals {
   private alight(p: Pal, flying: boolean): void {
     const { player: pl, world } = this.host, a = p.a, c = pl.pos;
     p.tilt.copy(a.mover!.pose.turn);
-    if (flying || (pl.state === 'air' && c.y - Math.max(world.terrainAt(c.x, c.z), 0) > 4)) { p.mode = 'fly'; p.u = 0; p.vy = 1; return; }
+    if (flying || (pl.state === 'air' && c.y - Math.max(world.terrainAt(c.x, c.z), 0) > 4)) { p.mode = 'fly'; p.u = 0; p.vy = 1; p.hat = 0; return; }
     const o = this.list[p === this.list[0] ? 1 : 0].a, wet = pl.state === 'swim', keep = [a.x, a.y, a.z] as const;
     p.from.set(a.x, a.y, a.z); p.to.set(c.x - Math.sin(pl.yaw) * 0.8, c.y, c.z - Math.cos(pl.yaw) * 0.8);
     find: for (const d of [1.2, 1.7, 0.8]) for (let i = 0; i < 12; i++) {
