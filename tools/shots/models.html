@@ -25,8 +25,8 @@ G.uSunDir.value.copy(sun.position).normalize(); glowLevel.value = night ? 2.4 : 
 const tl = new THREE.TextureLoader();
 const tex = {};
 const load = (n, f, srgb) => tl.loadAsync('/textures/' + f).then((t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; tex[n] = t; });
-await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)]), load('leaves', 'leaves2.webp', true), load('blossom', 'blossom.webp', true)]);
-tex.blossom.flipY = false; tex.blossom.needsUpdate = true;
+await Promise.all([load('rock', 'rock.png', true), load('rock_n', 'rock_n.png', false), ...['thatch', 'bamboo', 'planks', 'wood', 'plaster', 'bark_palm', 'bark_jungle'].flatMap((n) => [load(n + '_c', n + '_c.webp', true), load(n + '_n', n + '_n.webp', false)]), load('leaves', 'leaves2.webp', true), load('blossom', 'blossom.webp', true), load('art', 'art.webp', true)]);
+tex.art.flipY = tex.blossom.flipY = false; tex.art.needsUpdate = true; tex.blossom.needsUpdate = true;
 const props = new Map();
 const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 for (const n of ['stone_c', 'stone_n']) await load(n, n + '.webp', n === 'stone_c');

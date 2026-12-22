@@ -199,7 +199,7 @@ export class Islanders {
     this.nav.update(mobile ? 60 : 120);
     if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
     f.pouring = this.host.weather.pouring;
-    for (const n of this.all) n.think(dt, f);
+    for (const n of this.all) if (n.away) { n.hidden = true; n.distance = 1e9; } else { if (n.distance === 1e9) n.hidden = false; n.think(dt, f); }
     this.bump(player);
     this.react(player);
 

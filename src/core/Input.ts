@@ -55,6 +55,8 @@ export class Input {
   down(code: string): boolean { return this.keys.has(code) || this.held.has(code); }
   /** true once per key press */
   hit(code: string): boolean { return this.pressed.has(code); }
+  /** the same, and nobody else gets to see it this frame */
+  take(code: string): boolean { return this.pressed.delete(code); }
   axis(neg: string[], pos: string[]): number {
     return (pos.some((k) => this.down(k)) ? 1 : 0) - (neg.some((k) => this.down(k)) ? 1 : 0);
   }

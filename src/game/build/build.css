@@ -23,6 +23,8 @@
 html.building #hud .hint { bottom: 178px; }
 html.building #hud .hotbar, html.building #hud .help { display: none; }
 
+.bd-pick.shut i { filter: grayscale(0.85) opacity(0.45); }
+.bd-pick.shut span { opacity: 0.6; }
 html.touch .builder { bottom: auto; top: var(--hud-top); transform: translate(-50%, -10px); flex-direction: column-reverse; gap: 6px; left: 46%; }
 html.touch .builder.show { transform: translate(-50%, 0); }
 html.touch .bd-panel { padding: 4px 6px 6px; border-radius: 16px; max-width: 50vw; }
