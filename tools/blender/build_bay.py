@@ -24,6 +24,7 @@ def emit(name, kind, lod, mb, **kw):
     TOTAL.setdefault(name, []).append(f'{kind} {mb.tris()}')
 
 
+from bay_dig import build_dig  # noqa: E402
 from bay_dolphin import dolphin  # noqa: E402
 from bay_garden import build_garden  # noqa: E402
 from bay_gate import trail_gate  # noqa: E402
@@ -39,6 +40,7 @@ finger_post(emit)
 arm(emit)
 build_garden(emit)
 dolphin(emit)
+build_dig(emit)
 for name, parts in TOTAL.items():
     print(f'  {name}: {", ".join(parts)}')
 export_glb(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'public', 'models', 'bay.glb'), OBJECTS)
