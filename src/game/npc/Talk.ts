@@ -72,6 +72,9 @@ export class Talk {
 
   get isOpen(): boolean { return this.npc !== null; }
 
+  /** How many times the player has talked with somebody. */
+  met(id: string): number { return this.memory.met[id] ?? 0; }
+
   private save(): void { if (this.host.persist) { try { localStorage.setItem(STORE, JSON.stringify(this.memory)); } catch { /* private window */ } } }
 
   start(n: Npc): void {
