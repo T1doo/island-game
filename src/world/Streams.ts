@@ -196,7 +196,7 @@ function plant(assets: GameAssets): void {
   let seed = 4711;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-  const lists: Record<string, number[]> = {}, stone = /^rock/, GROUND = /^(rockA|rockB|fern|tropic|flower|grass|shrub|bush)/;
+  const lists: Record<string, number[]> = {}, stone = /^rock/, GROUND = /^(rockA|rockB|fern|tropic|flower|grass)/;
   for (const [type, info] of Object.entries(meta.veg)) {
     const l: number[] = lists[type] = [], start = info.offset / 4;
     for (let k = start; k < start + info.count * 4; k += 4) {

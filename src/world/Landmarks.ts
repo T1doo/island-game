@@ -451,7 +451,7 @@ export class Landmarks {
     }
     ROCKS.forEach(([s, off, r], i) => {
       const p = R.beside(s, off), kind = r > 1.15 ? ['rockM1', 'rockM3', 'rockM4'][i % 3] : ['rockM2', 'rockM4', 'rockM1', 'rockM3'][i % 4];
-      this.put(kind, p.x, p.z, i * 2.4, { y: p.y - 0.45, scale: r / 1.2, solid: 'mesh', far: 260 }, r + 0.4);
+      this.put(kind, p.x, p.z, i * 2.4, { y: p.y - 0.18, scale: r / 1.15, solid: 'mesh', far: 260 }, r + 0.4);
     });
     for (const [s, side] of BELLS) {
       const half = R.at(s).half, p = R.beside(s, side * bellFoot(half));

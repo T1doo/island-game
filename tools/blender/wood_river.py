@@ -22,7 +22,7 @@ from wood_treehouse import lantern
 DECK, STAND, CHAIR, SEAT = 0.135, -1.15, 0.45, 0.47
 LAND = 0.5
 BELL = v3(0.0, 2.95, 2.9)
-STRAW, GREEN, AGED = hexc('#c9ad6b'), hexc('#8d9a50'), hexc('#a98a52')
+STRAW, GREEN, AGED = hexc('#a98e55'), hexc('#74803f'), hexc('#84693e')
 Z0 = (0.0, 0.0)
 
 
@@ -317,16 +317,16 @@ def trunk(emit):
     The root end lies on +X. People have flattened its top and walk over it."""
     rng = random.Random(12)
     bark, wood, bloom, solid = MB(), MB(), MB(), MB()
-    path = [(6.6, 1.35, 0.0), (5.2, 1.62, 0.02), (2.6, 1.82, 0.05), (0.0, 1.86, 0.0), (-2.6, 1.84, -0.06), (-5.0, 1.62, -0.03), (-6.8, 1.3, 0.1)]
-    P, R = stem(bark, path, [0.66, 0.52, 0.45, 0.42, 0.39, 0.36, 0.3], 16, 8, 0.07, 5, 5, moss=1.1)
+    path = [(6.6, 1.35, 0.0), (5.2, 1.62, 0.02), (2.6, 1.82, 0.05), (0.0, 1.86, 0.0), (-2.6, 1.84, -0.06), (-5.0, 1.72, -0.12), (-7.2, 1.42, 0.05), (-9.4, 1.02, 0.4), (-11.0, 0.86, 0.6)]
+    P, R = stem(bark, path, [0.7, 0.54, 0.46, 0.42, 0.39, 0.37, 0.33, 0.27, 0.2], 18, 8, 0.13, 7, 5, moss=1.4)
     for a in range(9):                                     # the torn-out roots
         t = a * math.tau / 9 + rng.uniform(-0.2, 0.2)
         d = v3(0.35, math.sin(t), math.cos(t))
         q = v3(6.5, 1.35, 0)
         L = rng.uniform(0.7, 1.25)
         stem(bark, [q + d * 0.3, q + d * (0.3 + 0.5 * L) + v3(0.15, 0, 0), q + d * (0.3 + L) + v3(rng.uniform(0.1, 0.5), rng.uniform(-0.2, 0.2), 0)], [0.17, 0.1, 0.03], 7, a, 0.12, 3, 3, moss=0.6)
-    for x, d, L, r in ((-3.6, v3(-0.3, 0.6, 0.8), 0.7, 0.1), (1.5, v3(0.2, 0.35, -0.95), 0.6, 0.09), (-5.4, v3(-0.4, 0.8, -0.5), 0.9, 0.08)):
-        p = v3(x, 1.75, 0) + d * 0.2
+    for x, d, L, r in ((-3.6, v3(-0.3, 0.6, 0.8), 0.7, 0.1), (1.5, v3(0.2, 0.35, -0.95), 0.6, 0.09), (-5.4, v3(-0.4, 0.8, -0.5), 0.9, 0.08), (-8.6, v3(-0.6, 0.35, -0.8), 1.5, 0.12), (-9.8, v3(-0.7, 0.5, 0.7), 1.3, 0.1)):
+        p = v3(x, 1.75 if x > -6 else 1.1, 0 if x > -6 else 0.35) + d * 0.2
         stem(bark, [p, p + d * L * 0.6, p + d * L + UP * 0.05], [r, r * 0.8, r * 0.6], 8, x, 0.08, 4, 2, moss=0.8)
     # treads pegged on to its top, a hand line on one side
     top = lambda x: float(np.interp(x, [-6.8, -5.0, -2.6, 0.0, 2.6, 5.2, 6.6], [1.6, 1.98, 2.23, 2.28, 2.27, 2.14, 2.01]))
