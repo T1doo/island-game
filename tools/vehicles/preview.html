@@ -31,10 +31,11 @@ const water = kind === 'boat';
 const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshStandardMaterial({ color: water ? 0x2f9fb5 : 0xd9c79a, roughness: water ? 0.3 : 1, transparent: water, opacity: water ? 0.8 : 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const pack = await loadVehiclePack();
-const model = buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined);
+const model = buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
 scene.add(model.root);
 if (q.has('steer')) { turnSteering(model, +q.get('steer')); for (const w of model.wheels.slice(0, 2)) w.mount.rotation.y = +q.get('steer') * 0.25; }
 if (q.has('night')) for (const l of model.mats.lamps) l.emissiveIntensity = l.userData.glow;
+if (q.has('far')) { const { setFar } = await import('/src/game/vehicles/models.ts'); setFar(model, true); }
 if (q.has('driver')) {
   const { Character } = await import('/src/player/Character.ts');
   const { DEFAULT_LOOK } = await import('/src/player/character/looks.ts');
