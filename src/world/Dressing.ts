@@ -115,6 +115,9 @@ export class Dressing {
     this.batches.push({ meshes: [holder], center: new THREE.Vector3(x, y, z), radius: w, far: 90 });
   }
 
+  /** Collision for timber drawn in world coordinates: triangles from Batch.solids. */
+  solid(name: string, tris: number[]): void { this.world.addTimber(name, tris); }
+
   /** Add something built elsewhere (a run of stairs) so that it is hidden with distance like the rest. */
   adopt(obj: THREE.Object3D, center: THREE.Vector3, radius: number, far: number): void {
     this.group.add(obj);

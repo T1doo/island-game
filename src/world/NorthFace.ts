@@ -668,7 +668,7 @@ export class NorthFace {
         if (last) t.rope(last, p, 0.05, 0.012, [0.2, 0.2, 0.22]);
         last = p;
       }
-      t.finish(kit, dressing, 460);
+      t.finish(kit, dressing, 460, false);
     });
   }
 
