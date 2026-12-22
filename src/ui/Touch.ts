@@ -20,6 +20,8 @@ export interface TouchButtonSpec {
   code: Dyn<string>;
   /** tap: one press per touch (default). hold: down while the finger is down. toggle: each touch flips it. */
   mode?: Dyn<TouchMode>;
+  /** Sliding the finger while it holds the button turns the camera (aiming a shot). */
+  drag?: boolean;
   /** Return false to hide the button. Checked every frame. */
   show?: () => boolean;
   /** Return true to paint the button in the accent colour (something is available right now). */
@@ -77,6 +79,8 @@ const REWRITE: [RegExp, string][] = [
   [/转起来以后按住空格起飞/g, '转起来以后按住「上升」起飞'], [/按住空格起飞 · E 下飞机/g, '按住「上升」起飞 · 点互动键下飞机'],
   [/W A S D 飞行 · 空格 上升 · C 下降 · Shift 加速 · J 关闭喷气背包/g, '摇杆飞行 · 按住「上升」「下降」 · 点「跑」加速 · 点「降落」收起背包'],
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
+  [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
+  [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
   [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
@@ -209,6 +213,15 @@ export class TouchControls {
       try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
       this.press(b);
     });
+    if (spec.drag) {
+      let x = 0, y = 0;
+      el.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; });
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== b.pointer) return;
+        this.input.addLook((e.clientX - x) * LOOK_X * 0.7, (e.clientY - y) * LOOK_Y * 0.7);
+        x = e.clientX; y = e.clientY;
+      });
+    }
     const up = (e: PointerEvent) => { if (e.pointerId === b.pointer) { b.pointer = -1; this.release(b); } };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
