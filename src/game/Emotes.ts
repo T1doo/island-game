@@ -4,7 +4,8 @@ import type { Anim } from '../player/Character';
 
 export interface EmoteHost {
   player: Player;
-  dance: () => void;
+  /** A dance by its clip, or the next one. */
+  dance: (clip?: string) => void;
   /** Whoever a greeting is meant for: the nearest resident, if one is close. */
   neighbour: () => { x: number; z: number } | null;
   /** The way to the camera from the player, or null in first person. */
@@ -30,7 +31,7 @@ export class Emotes {
   private get going(): boolean { const a = this.host.player.posing; return !!a && ALL.has(a) && !this.host.player.poseLock; }
 
   do(clip: string): boolean {
-    const p = this.host.player, e = ALL.get(clip);
+    const p = this.host.player, e = ALL.get(clip), dance = clip.startsWith('dance');
     if (!e || !this.ready) return false;
     p.crouching = clip === 'crouch' && !p.crouching;
     if (clip === 'crouch') { if (p.state === 'pose') p.endPose(); return true; }
@@ -38,9 +39,9 @@ export class Emotes {
     this.face = null;
     if (e.page < 2 || clip === 'n_vee') { const n = this.host.neighbour(); this.face = n ? Math.atan2(n.x - p.pos.x, n.z - p.pos.z) : this.host.toCamera(); }
     if (clip === 'e_cartwheel') { if (p.state === 'pose') p.endPose(); p.startDash(clip as Anim, CARTWHEEL.length, p.yaw + Math.PI / 2, CARTWHEEL.speed); }
-    else if (clip === 'dance') this.host.dance();
+    else if (dance) this.host.dance(clip === 'dance' ? undefined : clip);
     else p.startPose(clip as Anim, { duration: e.length || undefined, align: ALIGN[clip] });
-    p.emote = { name: clip, at: performance.now() / 1000 };
+    p.emote = { name: dance ? 'dance' : clip, at: performance.now() / 1000 };
     return true;
   }
 

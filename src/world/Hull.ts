@@ -180,6 +180,31 @@ export function hullAt(s: HullInst, x: number, y: number, z: number): boolean {
   return false;
 }
 
+/** How far along the level direction (dx, dz) the model first fills some height between y0 and y1; `max` when it does not. */
+export function hullAhead(s: HullInst, x: number, z: number, dx: number, dz: number, max: number, y0: number, y1: number): number {
+  const h = s.hull, k = 1 / s.scale, lo = (y0 - s.y) * k, hi = (y1 - s.y) * k;
+  if (lo >= h.maxY || hi <= h.minY) return max;
+  const ox = (x - s.x) * k, oz = (z - s.z) * k, px = ox * s.cos - oz * s.sin - h.minX, pz = ox * s.sin + oz * s.cos - h.minZ;
+  const ux = (dx * s.cos - dz * s.sin) * k, uz = (dx * s.sin + dz * s.cos) * k, w = h.nx * h.cell, d = h.nz * h.cell;
+  // only the part of the way that is over the footprint
+  let t0 = 0, t1 = max;
+  for (const [p, u, size] of [[px, ux, w], [pz, uz, d]]) {
+    if (Math.abs(u) < 1e-9) { if (p < 0 || p >= size) return max; continue; }
+    const a = -p / u, b = (size - p) / u;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+  }
+  let last = -1;
+  for (let t = t0; t <= t1; t += 0.02) {
+    const i = Math.floor((px + ux * t) / h.cell), j = Math.floor((pz + uz * t) / h.cell);
+    if (i < 0 || j < 0 || i >= h.nx || j >= h.nz) continue;
+    const c = j * h.nx + i;
+    if (c === last) continue;
+    last = c;
+    for (let q = h.start[c]; q < h.start[c + 1]; q++) if (h.spans[q * 2] < hi && h.spans[q * 2 + 1] > lo) return t;
+  }
+  return max;
+}
+
 /** Calls `fn` for every column that a disc touches, until it returns true. */
 function visit(s: HullInst, x: number, z: number, r: number, fn: (h: Hull, c: number, i: number, j: number) => boolean): void {
   const h = s.hull, k = 1 / s.scale, dx = (x - s.x) * k, dz = (z - s.z) * k, rr = r * k;

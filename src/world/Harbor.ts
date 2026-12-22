@@ -9,11 +9,13 @@ import type { World } from './World';
 const PIER = { deck: 1.55, half: 1.75, back: -2.05, head: 46, front: 52.93, wide: 3.7, ladder: 2.2, lamp: 3.72 };
 /** The fisherman's house: where it stands, the height of its floor, how far its front wall and its steps are from the middle. */
 export const FISH_HOUSE = { x: 244.6, z: 288, floor: 0.36, wall: 1.9, steps: 4.4 };
+/** 泻湖小码头 (tools/blender/scenery_lagoon.py): the shore end, the height of the deck, the middle of the round pavilion. */
+const LAGOON = { x: -334, z: 235, deck: 0.62, half: 1.05, back: -1.2, mid: 16.5, apothem: 2.95, steps: 19.5 };
 const WARM: [number, number, number] = [0.8, 0.5, 0.26];
 
 /**
- * The harbour of the fishing hamlet: the old pier with its shelter and the fisherman's house at its foot. Made before the
- * plants; seats, lamps, boats and rods are handed to the systems that bring them to life.
+ * The landings of the island: the old pier of the fishing hamlet with the fisherman's house at its foot, and the round
+ * pavilion on the lagoon. Made before the plants; seats, lamps, boats and rods are handed to the systems that bring them to life.
  */
 export class Harbor {
   private house = { ...FISH_HOUSE, y: 0 };
@@ -36,6 +38,8 @@ export class Harbor {
     while (bz < 335 && w.terrainAt(x - 5.6, bz - 1.6) > -0.62) bz += 1;
     landmarks.spots.boats.push({ x: x - 5.6, z: bz, yaw: Math.PI, tint: 0xe8a33a }, { x: x + 5.4, z: z + 41, yaw: 0.25, tint: 0xc8553d });
 
+    this.lagoon(sites, landmarks);
+
     // the house stands level, on a foundation that reaches down to the ground on every side
     const h = this.house;
     for (const a of [-2.5, 0, 2.5]) for (const b of [-1.9, 0.7, 3.4]) h.y = Math.max(h.y, w.terrainAt(h.x + a, h.z + b));
@@ -48,7 +52,26 @@ export class Harbor {
     for (let a = -2.3; a <= 2.31; a += 0.46) for (let b = -1.7; b <= 3.9; b += 0.46) sites.floors.push({ minX: h.x + a - 0.3, maxX: h.x + a + 0.3, minZ: h.z + b - 0.3, maxZ: h.z + b + 0.3 });
   }
 
+  /** The boardwalk to the round pavilion on the lagoon. */
+  private lagoon(sites: Sites, landmarks: Landmarks): void {
+    const w = this.world, { x, z, deck: D, half, back, mid, apothem: A } = LAGOON, cz = z + mid, L = landmarks.lamps;
+    w.platforms.push({ minX: x - half, maxX: x + half, minZ: z + back, maxZ: cz - A, y: D });
+    // an octagon out of upright boxes
+    for (const [a, b] of [[A, A * 0.42], [A * 0.86, A * 0.56], [A * 0.71, A * 0.71], [A * 0.56, A * 0.86], [A * 0.42, A]]) w.platforms.push({ minX: x - a, maxX: x + a, minZ: cz - b, maxZ: cz + b, y: D });
+    for (let i = 0; i < 6; i++) w.platforms.push({ minX: x - 1.16, maxX: x + 1.16, minZ: z + LAGOON.steps + 0.36 * i - 0.06, maxZ: z + LAGOON.steps + 0.36 * (i + 1), y: D - 0.2 * (i + 1) });
+    for (let d = -1; d < 6; d += 1.5) w.keepClear(x, z + d, 1.8);
+    for (const d of [0.2, 8]) L.push({ x: x + 0.76, y: D + 1.82, z: z + d, r: 5, color: WARM, floor: D });
+    L.push({ x, y: D + 2.04, z: cz, r: 5, color: [0.62, 0.38, 0.19], halo: 0.9, floor: D });
+    for (const k of [1, 3, 4, 5, 7]) {
+      const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+      sites.rests.push({ x: x + c * (A - 0.4), y: D + 0.45, z: cz + s * (A - 0.4), yaw: Math.atan2(-c, -s), pose: 'chair', text: '在圆亭里坐坐', r: 0.95 });
+    }
+    landmarks.spots.fishing.push({ x: x + A - 0.6, z: cz, yaw: Math.PI / 2, water: 'lagoon', y: D });
+    landmarks.spots.boats.push({ x: x + 2.3, z: cz + 6.2, yaw: 0.15, tint: 0x3f9a6b });
+  }
+
   build(dressing: Dressing): void {
+    dressing.place('lagoonDock', LAGOON.x, LAGOON.z, 0, { y: 0, solid: 'mesh', far: 600 });
     const h = this.house, { x, z } = this.at;
     dressing.place('pier', x, z, 0, { y: 0, solid: 'mesh', far: 900 });
     dressing.place('fishHouse', h.x, h.z, 0, { y: h.y, solid: 'mesh', far: 500 });

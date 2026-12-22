@@ -55,6 +55,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
@@ -97,6 +98,7 @@ import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
+import { WindLookout } from '../world/WindLookout';
 import { Harbor } from '../world/Harbor';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
@@ -281,6 +283,7 @@ export class Game {
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
+    applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);
@@ -311,6 +314,7 @@ export class Game {
     this.signs = new BaySigns(this.world, this.route, this.landmarks.lamps, params.has('touch') || matchMedia('(pointer: coarse)').matches);   // the trail gate, the map board, fingerposts
     this.signposts = new Signposts(this.world, this.route);
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
+    const wind = new WindLookout(this.world, this.sites, this.landmarks);
     const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -349,6 +353,7 @@ export class Game {
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
+    wind.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
@@ -391,7 +396,7 @@ export class Game {
     this.snacks = new Snacks(this.player, this.world, this.scene);
     this.interact.snacks = this.snacks;
     this.emotes = new Emotes({
-      player: this.player, dance: () => this.interact.dance(),
+      player: this.player, dance: (clip) => this.interact.dance(clip),
       neighbour: () => { const p = this.player.pos; let best: THREE.Vector3 | null = null, d = 3.5; for (const n of this.npcs?.all ?? []) { const q = n.pos.distanceTo(p); if (q < d) { d = q; best = n.pos; } } return best; },
       toCamera: () => (this.first.on ? null : Math.atan2(this.camera.position.x - this.player.pos.x, this.camera.position.z - this.player.pos.z)),
     });
@@ -406,6 +411,7 @@ export class Game {
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
     this.places = new Places(this.world, scenery.placed);
     this.scene.add(this.places.group);
+    this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
     { const t = this.isles.terrace, sp = this.world.meta.landmarks.spawn, x = t.x + Math.sin(t.yaw + 0.75) * 1.3, z = t.z + Math.cos(t.yaw + 0.75) * 1.3, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
@@ -643,7 +649,7 @@ export class Game {
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.scene.add(this.npcs.group);
-      if (this.play.newYear) { this.play.newYear.npcs = this.npcs; this.play.newYear.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
+      if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -1241,7 +1247,7 @@ export class Game {
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
-    if (this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
+    if (!this.player.facade.on && this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
@@ -1272,7 +1278,7 @@ export class Game {
     this.north.update(this.player);
     this.npcs.quiet = paused;
     this.npcs.update(dt);
-    this.play.newYear?.after(dt, this.time);
+    this.play.show?.after(dt, this.time);
     this.talk.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;

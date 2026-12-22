@@ -58,6 +58,9 @@ export class Interact {
   /** Plays out eating and drinking; set by the game. */
   snacks: Snacks | null = null;
 
+  private edge: (() => void) | null = null;
+  private edgeAt = 0;
+
   constructor(private player: Player, private world: World, private trees: Trees, /** the food the player carries */ readonly bag: Pantry) {}
 
   update(input: Input | null, time: number, hour: number): void {
@@ -76,7 +79,7 @@ export class Interact {
         else hint = '这棵树的椰子摘完了，过一会儿还会再长';
       }
     } else if (p.state === 'wall') {
-      hint = '攀爬中 · W A S D 移动 · 空格 向上蹬，往下走时是跳下 · C 松手';
+      hint = p.facade.on ? '攀爬中 · W A S D 移动，能绕过墙角 · 空格 向上蹬 · C 松手' : '攀爬中 · W A S D 移动 · 空格 向上蹬，往下走时是跳下 · C 松手';
     } else if (p.state === 'pose') {
       // under a roof nobody sunbathes, not even in a villa on the beach
       const sunny = hour > 6.5 && hour < 17.5 && BEACH.has(this.world.meta.zoneNames[this.world.zoneAt(pos.x, pos.z)]) && this.world.ceilingAt(pos.x, pos.z, 0.1, pos.y) === Infinity;
@@ -104,6 +107,11 @@ export class Interact {
         }
         const tree = deep ? null : this.trees.nearest(pos.x, pos.z, 0.75, (t) => t !== 'banana');
         if (tree && tree.top > 1.5) offer(tree.type.startsWith('palm') ? '爬椰子树' : '爬树', () => p.startClimb(tree));
+        // at the edge of a roof or a balcony (asked last, and only a few times a second: it feels about for the wall below)
+        if (!prompt && !deep && pos.y > this.world.climbAt(pos.x, pos.z) + 1.5) {
+          if (time > this.edgeAt) { this.edgeAt = time + 0.15; this.edge = p.wallBelow; }
+          if (this.edge) offer('顺着墙爬下去', this.edge);
+        }
         const banana = deep ? null : this.trees.nearest(pos.x, pos.z, 1.1, (t) => t === 'banana');
         if (banana && banana.fruit > 0) offer(`摘香蕉 · 还有 ${banana.fruit} 把`, () => this.pick(banana, 'banana', time), banana.bunch ?? undefined);
         else if (banana && !hint) hint = '这株的香蕉摘完了，过一会儿还会再长';
@@ -119,7 +127,7 @@ export class Interact {
         else if (input.hit('Digit1') || input.hit('Numpad1')) this.eat('coconut');
         else if (input.hit('Digit2') || input.hit('Numpad2')) this.eat('banana');
         else if (input.hit('Digit5') || input.hit('Numpad5')) this.eatFish();
-      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.sayDance(p.character.nextDance());     // B again: the next dance
+      } else if (p.state === 'pose' && p.anim === 'dance' && input.hit('KeyB')) this.dance();     // B again: the next dance
       else if (p.state === 'pose' && this.emotes?.ready) { if (input.hit('KeyZ')) this.emotes.key('KeyZ'); else if (input.hit('KeyX')) this.emotes.key('KeyX'); }     // again: another way of sitting or lying
     }
     if (this.snacks?.busy) hint = '';
@@ -137,10 +145,16 @@ export class Interact {
 
   /** Sitting, lying, dancing and the rest (the action wheel does the same ones). */
   emotes: Emotes | null = null;
-  dance(): void {
-    const p = this.player;
-    if (p.posing === 'dance') this.sayDance(p.character.nextDance()); else { p.startPose('dance'); this.sayDance(p.character.danceName); }
+  /** `clip`: that dance; otherwise the one danced last, or the next one while dancing. */
+  dance(clip?: string): void {
+    const p = this.player, c = p.character, going = p.posing === 'dance';
+    const name = clip ? c.setDance(clip) : going ? c.nextDance() : this.danced ? c.danceName : c.setDance('dance_street');
+    this.danced = true;
+    if (!going) p.startPose('dance');
+    p.poseAlign = c.danceOnFloor ? 1 : c.danceClip === 'dance_moon' ? 0.5 : 0;      // on a slope: what goes over the ground goes along it
+    this.sayDance(name);
   }
+  private danced = false;
 
   private sayDance(name: string): void { if (name) this.onSay(`${name} · 再按 B 换一种舞`); }
 
