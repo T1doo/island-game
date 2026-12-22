@@ -116,6 +116,19 @@ let w1 = await page.evaluate(() => ({ dive: window.__game.player.dive, label: do
 check('holding the primary button dives', w0.state === 'swim' && w1.dive > 0.8 && w1.label === '潜', `state ${w0.state}, dive ${w1.dive.toFixed(2)}, label ${w1.label}`);
 await touch('touchEnd', []); await step(30); await frame(); await shot('swim');
 
+// the eye button changes between third and first person, and a pinch goes in and out as well
+await page.evaluate(() => { const g = window.__game, sp = g.world.meta.landmarks.spawn; g.player.teleport(sp.x, sp.z); g.rig.snap(); });
+const inside = () => page.evaluate(() => { const g = window.__game, c = g.camera.position, p = g.player.pos; return { on: g.first.on, lit: document.querySelector('.tc-view').classList.contains('on'), off: +Math.hypot(c.x - p.x, c.z - p.z).toFixed(2) }; });
+const pinch = async (from, to) => { for (let k = 0; k < 4; k++) { await touch('touchStart', [[W * 0.65 - from, H * 0.5, 0], [W * 0.65 + from, H * 0.5, 1]]); for (let i = 1; i <= 6; i++) { const d = from + (to - from) * i / 6; await touch('touchMove', [[W * 0.65 - d, H * 0.5, 0], [W * 0.65 + d, H * 0.5, 1]]); await step(1); } await touch('touchEnd', []); } };
+await tapEl('.tc-view'); await step(20); await frame(); await shot('first');
+{ const v = await inside(); check('eye button enters first person', v.on && v.lit && v.off < 0.3, JSON.stringify(v)); }
+await pinch(90, 30); await step(15);
+{ const v = await inside(); check('pinching together leaves it', !v.on && !v.lit && v.off > 1.5, JSON.stringify(v)); }
+await pinch(30, 110); await step(15);
+{ const v = await inside(); check('spreading all the way enters it', v.on, JSON.stringify(v)); }
+await tapEl('.tc-view'); await step(15);
+check('eye button leaves it', !(await inside()).on);
+
 // menu from the gear, map from the minimap
 await page.evaluate(() => { const g = window.__game, sp = g.world.meta.landmarks.spawn; g.player.teleport(sp.x, sp.z); g.rig.snap(); });
 await step(5);
