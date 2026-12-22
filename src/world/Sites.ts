@@ -9,6 +9,7 @@ import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
 import { HALFWAY, STONE_GAME, TerraceMason, type Stair, type Terrace } from './Terraces';
 import { TENTS } from './tents';
+import { toWorld, VILLAS } from '../villa/sites';
 import type { World } from './World';
 
 /** The bathing platform in the bay: its middle, half its width, the height of its deck. */
@@ -231,6 +232,20 @@ export class Sites {
       for (const k of [-1, 1]) this.put('stoneLantern', s.x + Math.cos(yaw) * 3.9 * k + Math.sin(yaw) * 3.9, s.z - Math.sin(yaw) * 3.9 * k + Math.cos(yaw) * 3.9, yaw, { y: top, solid: 'tall' }, 0);      // on the front corners of the terrace
       this.grove(s.x - Math.sin(yaw) * 9, s.z - Math.cos(yaw) * 9, 7, 9);
     }
+    // garden of the hot spring 云汤山居: pines on the rock behind the pool, a flowering tree at the gate, slabs from the trail
+    {
+      const s = VILLAS.find((v) => v.id === 'spring')!, y = s.pad + s.floor - 0.45, yaw = s.rot * Math.PI / 2;
+      const put = (asset: string, lx: number, lz: number, turn: number, o: PlaceOptions = {}) => { const [x, z] = toWorld(s, lx, lz); this.put(asset, x, z, yaw + turn, o, 0); };
+      for (const [lx, lz, k, red] of [[7.2, -7.7, 0.7, 1], [8.1, -7.9, 0.55, 0], [8.8, -5.6, 0.6, 0], [1.0, 5.9, 0.5, 1], [8.9, 5.9, 0.6, 1], [5.4, -7.8, 0.5, 0]] as const) put(red ? 'azaleaRed' : 'azaleaPink', lx, lz, lx * 5, { y: y - 0.04, scale: k, far: 120 });
+      for (const [lx, lz, k, kind] of [[6.2, -7.8, 0.5, 'bambooB'], [9.0, -6.8, 0.55, 'bambooA'], [-10.3, -8.3, 0.36, 'bambooB'], [-10.1, 5.6, 0.45, 'bambooB']] as const) put(kind, lx, lz, lx * 3, { y: y - 0.05, scale: k, solid: 'post', far: 220 });
+      for (const [lx, lz, turn, k, kind] of [[11.6, 1.2, 1.2, 1.15, 'cliffPine'], [11.9, -4.4, 1.7, 1.1, 'cliffPine'], [11.4, 6.2, 0.7, 1.2, 'cliffPine'], [6.6, -11.2, 2.6, 1.05, 'rockPine'], [0.2, -11.4, 3.4, 0.9, 'rockPine'], [1.6, 9.6, 0.2, 1.1, 'cliffPine'], [7.4, 9.2, 0.5, 0.95, 'rockPine']] as const) {
+        const [x, z] = toWorld(s, lx, lz);
+        this.put(kind, x, z, yaw + turn, { y: w.terrainAt(x, z) - 0.15, scale: k, solid: 'post', far: 420 }, 1.6);
+      }
+      const [fx, fz] = toWorld(s, 3.4, -10.6), way = this.beside(fx, fz, 0);
+      this.route.trail.spur([[way.x, way.z], [fx, fz]], true);
+      this.route.openRail(way.x, way.z, 2.2);
+    }
     // the watchtower on the north-east shoulder: stairs up to a deck above the trees, joined to the trail by a gangway
     {
       const S = this.route.plan.stations, zc = -214.4;
@@ -250,22 +265,20 @@ export class Sites {
     this.rests.push({ x: -88.8, y: w.terrainAt(-88.8, 116.2) + 0.495, z: 116.2, yaw: 2.05, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     // the stone heads of the north shoulder look out to sea
     {
-      let n = 0;
-      for (let tries = 0; n < 6 && tries < 600; tries++) {
-        const x = -20 + (this.rnd() - 0.5) * 34, z = -306 + (this.rnd() - 0.5) * 22;
-        if (this.offTrail(x, z) < 3 || w.steepAt(x, z) < 0.8) continue;
-        if (w.steepAt(x, z - 2) < 0.8 || Math.abs(w.terrainAt(x, z - 2) - w.terrainAt(x, z)) > 0.9) continue;      // room to stand before it
-        if (this.items.some((i) => i.asset.startsWith('stoneHead') && Math.hypot(i.x - x, i.z - z) < 5)) continue;
-        const asset = n % 2 ? 'stoneHeadB' : 'stoneHeadA', yaw = Math.PI + (this.rnd() - 0.5) * 0.5, scale = 0.9 + this.rnd() * 0.5;
+      const row: [number, number, number, number][] = [
+        [-28.8, -298.7, 2.94, 1.09], [-21.5, -320.3, 3.38, 0.98], [-27.5, -316, 3.25, 1.01], [-19.4, -314.9, 3.15, 1.2], [-14.5, -320.4, 3.25, 0.95], [-12.6, -307.3, 2.99, 1.13]];
+      row.forEach(([x, z, yaw, scale], k) => {
+        const asset = k % 2 ? 'stoneHeadB' : 'stoneHeadA';
         this.put(asset, x, z, yaw, { solid: 'mesh', scale, sink: 0.25, far: 420 }, 2);
         for (const d of [0, 4, 8.5]) w.keepClear(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, d ? 4 : 5);      // open ground before them: they look at the sea
         this.statues.push({ asset, x, y: w.terrainAt(x, z) - 0.25, z, yaw, scale });
-        n++;
-      }
-      // beside them a stone table on a small terrace, for whoever dares to play against them
+      });
+      this.seed = 1139254196900;          // what comes after keeps its place
+      // beside them, level with the trail, a stone table on a small terrace over the sea, for whoever dares to play against them
       {
         const t = STONE_GAME, top = t.top;
-        this.terrace(t.x, t.z, t.half, top, t.low, this.towardsTrail(t.x, t.z));
+        this.terrace(t.x, t.z, t.half, top, t.low, [0, 1], 0, { inner: 0, rail: true });
+        { const way = this.beside(t.x, t.z, 0); this.route.trail.spur([[way.x, way.z], [t.x, t.z + t.half + 0.1]], true); this.route.openRail(t.x, t.z + t.half + 0.7, 1.6); }
         this.put('stoneTable', t.x, t.z, 0, { y: top, solid: 'mesh' }, 0);
         this.tables.push({ x: t.x, y: top, z: t.z, yaw: 0, who: '石像' });
         this.tableLight(t.x, top, t.z);

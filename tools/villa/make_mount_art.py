@@ -55,6 +55,11 @@ if __name__ == '__main__':
         m = np.clip(mask * k, 0, 1)[..., None]
         return a * (1 - m) + a * (np.array(col, np.float32) / 255) * m
 
+    def paint(a, mask, col, k=1.0):
+        """Opaque colour, for writing that is lighter than its ground."""
+        m = np.clip(mask * k, 0, 1)[..., None]
+        return a * (1 - m) + np.array(col, np.float32) * m
+
     def text(w, h, chars, size, kind, col=1.0, vertical=True, gap=1.0, x=None, y0=None, seed=3):
         """Mask of brush writing, one column (or a line), a little dry and uneven."""
         im = Image.new('L', (w * 2, h * 2), 0)
@@ -308,6 +313,88 @@ if __name__ == '__main__':
     a = lay(a, text(w, h, '海上生明月', 34, 'xing', x=w * 0.93, y0=30, gap=1.05), INK)
     seal(a, int(w * 0.93) - 14, 216, 28, '海岛')
     put('land_wide', a)
+    # indigo curtain of the bath house: steam over a basin, and the word for hot water
+    w, h = dims('noren')
+    a = paper(w, h, (34, 48, 82), 31)
+    weave = 0.93 + 0.07 * np.sin(np.arange(w) * 1.6)[None, :, None] * np.sin(np.arange(h) * 1.6)[:, None, None]
+    a = a * weave
+
+    def basin(d):
+        for s in (-1, 0, 1):
+            x = w * 1.5 + s * 72
+            d.line([(x + 20 * math.sin(t / 26 + s), h * 1.12 - t) for t in range(0, 210, 4)], fill=255, width=20, joint='curve')
+        d.arc((w * 1.5 - 170, h * 0.62, w * 1.5 + 170, h * 1.66), 15, 165, fill=255, width=24)
+    a = paint(a, strokes(w, h, basin), (236, 232, 220), 0.95)
+    a = paint(a, text(w, h, '汤', 215, 'brush', x=w * 0.25, y0=h * 0.5 - 108), (240, 236, 224))
+    put('noren', a)
+
+    # chart of the northern sky: rings, lines of right ascension, the Milky Way and the old Chinese star groups
+    w, h = dims('chart')
+    a = paper(w, h, (20, 30, 56), 41)
+    cx, cy, R = w / 2, h / 2, w * 0.45
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    q = ((xx - cx) * 0.6 + (yy - cy) * 0.8 + 46 * np.sin(xx / 88)) / 62
+    disc = (np.hypot(xx - cx, yy - cy) < R).astype(np.float32)
+    milky = np.exp(-q * q) * (0.35 + 0.9 * noise(w, h, 22, 42)) * disc
+    a = a * (1 - 0.45 * milky[..., None]) + np.array((150, 168, 205), np.float32) * 0.45 * milky[..., None]
+    GOLD = (216, 178, 104)
+
+    def rings(d):
+        cx, cy, R = w, h, w * 0.9                                            # (drawn at double size)
+        for f in (0.22, 0.5, 0.78, 1.0, 1.06):
+            d.ellipse((cx - R * f, cy - R * f, cx + R * f, cy + R * f), outline=255, width=7 if f > 0.9 else 3)
+        for i in range(28):
+            t = math.tau * i / 28
+            d.line([(cx + R * 0.22 * math.cos(t), cy + R * 0.22 * math.sin(t)), (cx + R * math.cos(t), cy + R * math.sin(t))], fill=120, width=2)
+        for i in range(140):
+            t = math.tau * i / 140
+            d.line([(cx + R * math.cos(t), cy + R * math.sin(t)), (cx + R * 1.06 * math.cos(t), cy + R * 1.06 * math.sin(t))], fill=255, width=5 if i % 5 == 0 else 2)
+    a = paint(a, strokes(w, h, rings), GOLD, 0.8)
+    groups = {
+        'dipper': [(-0.30, -0.20), (-0.36, -0.10), (-0.25, -0.05), (-0.19, -0.14), (-0.07, -0.17), (0.02, -0.22), (0.11, -0.19)],
+        'cassiopeia': [(0.16, 0.24), (0.22, 0.31), (0.29, 0.25), (0.35, 0.33), (0.43, 0.29)],
+        'swan': [(0.42, -0.42), (0.50, -0.34), (0.58, -0.26), (0.68, -0.18)], 'wing': [(0.42, -0.24), (0.50, -0.34), (0.60, -0.42)],
+        'hunter': [(-0.62, 0.42), (-0.54, 0.47), (-0.50, 0.53), (-0.46, 0.59), (-0.42, 0.72), (-0.30, 0.66), (-0.46, 0.59)],
+        'lion': [(-0.72, -0.18), (-0.66, -0.28), (-0.58, -0.32), (-0.52, -0.44), (-0.68, -0.48), (-0.72, -0.18)],
+        'scorpion': [(0.12, -0.86), (0.18, -0.78), (0.24, -0.70), (0.34, -0.68), (0.42, -0.74), (0.44, -0.82)],
+        'lyre': [(0.30, -0.52), (0.35, -0.58), (0.40, -0.55), (0.35, -0.49), (0.30, -0.52)],
+    }
+
+    def stars(d):
+        cx, cy, R = w, h, w * 0.9
+        rnd = random.Random(8)
+        for _ in range(620):
+            t, r = rnd.uniform(0, math.tau), R * math.sqrt(rnd.random()) * 0.98
+            s = rnd.choice((1, 1, 2, 2, 3, 4))
+            d.ellipse((cx + r * math.cos(t) - s, cy + r * math.sin(t) - s, cx + r * math.cos(t) + s, cy + r * math.sin(t) + s), fill=rnd.randint(110, 230))
+        for g in groups.values():
+            P = [(cx + x * R, cy + y * R) for (x, y) in g]
+            d.line(P, fill=150, width=4)
+            for (x, y) in P:
+                d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=255)
+        d.ellipse((cx - 10, cy - 10, cx + 10, cy + 10), fill=255)
+    a = paint(a, strokes(w, h, stars), (246, 240, 220))
+    for (t, x, y) in (('北斗', -0.12, -0.33), ('天鹅', 0.62, -0.5), ('参宿', -0.68, 0.6), ('天蝎', 0.22, -0.97), ('仙后', 0.38, 0.40), ('狮子', -0.84, -0.42), ('织女', 0.22, -0.66)):
+        a = paint(a, text(w, h, t, 26, 'xing', vertical=False, x=cx + x * R, y0=cy + y * R), GOLD)
+    put('chart', a)
+
+    # card of teas
+    w, h = dims('menu_tea')
+    a = paper(w, h, (226, 212, 180), 51)
+    for (x, t, z) in ((0.83, '听松茶单', 46), (0.58, '云雾茶', 38), (0.42, '茉莉香片', 34), (0.27, '桂花糕', 36), (0.12, '酒酿圆子', 34)):
+        a = lay(a, text(w, h, t, z, 'brush' if x > 0.8 else 'xing', x=w * x, y0=h * 0.1, gap=1.12), INK)
+    a = lay(a, strokes(w, h, lambda d: [d.line([(w * x * 2, h * 0.16), (w * x * 2, h * 1.8)], fill=150, width=4) for x in (0.71, 0.5, 0.345, 0.195)]), RED, 0.6)
+    seal(a, int(w * 0.76), int(h * 0.76), 38, '听松')
+    put('menu_tea', a)
+    w, h = dims('tea_poem')
+    a = paper(w, h, PAPER, 61)
+    for i, t in enumerate(('半壁见海日', '空中闻天鸡')):
+        a = lay(a, text(w, h, t, 56, 'xing', vertical=False, y0=76 + i * 88), INK)
+    seal(a, w - 66, h - 66, 34, '海岛')
+    put('tea_poem', a)
+    w, h = dims('fan')
+    a = landscape(w, h, 77, True)
+    put('fan', a)
     img = Image.fromarray(np.clip(S, 0, 255).astype(np.uint8))
     out = os.path.join(make_signs.OUT, 'artmt_atlas.webp')
     img.save(out, quality=86, method=5)
