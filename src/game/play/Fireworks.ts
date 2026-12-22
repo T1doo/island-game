@@ -85,13 +85,13 @@ export class Fireworks implements Toy {
   burst(x: number, y: number, z: number, shell: Shell, pal: number, size = 1): void {
     const rnd = this.rnd, r = this.rich, [pa, pb] = PALETTES[pal % PALETTES.length], a = new THREE.Color(pa), b = new THREE.Color(pb), add = this.sparks;
     const n = (k: number) => Math.round(k * r * (0.6 + 0.4 * size)), at = { x, y, z }, wide = size * 0.9;
-    const stars = 0.6 + 0.34 * size;
+    const stars = 0.44 + 0.26 * size;
     if (shell === 'peony' || shell === 'crackle' || shell === 'glitter') {
-      for (let i = 0; i < n(250); i++) {
+      for (let i = 0; i < n(340); i++) {
         const [dx, dy, dz] = this.ball(), v = (25 + rnd() * 4) * wide, life = 1.7 + rnd() * 0.7;
         add.add({ ...at, vx: dx * v, vy: dy * v, vz: dz * v, color: a, to: shell === 'glitter' ? WHITE : b, bright: 9, size: stars, span: life, drag: 1.75, fall: 2.8, twinkle: shell === 'glitter' ? 1 : 0, trail: Math.round(3 * r), tail: 0.09 });
       }
-      for (let i = 0; i < n(70); i++) {                             // the heart of the flower
+      for (let i = 0; i < n(90); i++) {                             // the heart of the flower
         const [dx, dy, dz] = this.ball(), v = 11 * wide;
         add.add({ ...at, vx: dx * v, vy: dy * v, vz: dz * v, color: b, bright: 8, size: stars * 0.85, span: 1.3 + rnd() * 0.5, drag: 1.7, fall: 2.4 });
       }
@@ -110,9 +110,9 @@ export class Fireworks implements Toy {
         add.add({ ...at, vx: dx * v, vy: dy * v, vz: dz * v, color: a, bright: 9, size: stars, span: 1.7 + rnd() * 0.5, drag: 1.7, fall: 2.4 });
       }
     } else if (shell === 'willow') {
-      for (let i = 0; i < n(110); i++) {
+      for (let i = 0; i < n(90); i++) {
         const [dx, dy, dz] = this.ball(), v = (15 + rnd() * 7) * wide;
-        add.add({ ...at, vx: dx * v, vy: dy * v + 5, vz: dz * v, color: GOLD, bright: 6.5, size: stars * 0.8, span: 3.4 + rnd() * 1.3, drag: 1.0, fall: 4.4, twinkle: 0.45, trail: Math.round(11 * r), tail: 0.75 });
+        add.add({ ...at, vx: dx * v, vy: dy * v + 5, vz: dz * v, color: GOLD, bright: 6.5, size: stars * 0.8, span: 3.4 + rnd() * 1.3, drag: 1.0, fall: 4.4, twinkle: 0.45, trail: Math.round(20 * r), tail: 0.8 });
       }
     } else if (shell === 'chrysanthemum') {
       for (let i = 0; i < n(120); i++) {
@@ -122,7 +122,7 @@ export class Fireworks implements Toy {
     } else if (shell === 'palm') {
       for (let i = 0; i < 13; i++) {
         const t = (i / 13) * Math.PI * 2 + rnd() * 0.3, up = 0.35 + rnd() * 0.75, v = (17 + rnd() * 4) * wide;
-        for (let j = 0; j < 2; j++) add.add({ ...at, vx: Math.cos(t) * v + rnd() - 0.5, vy: up * v * 0.8 + rnd() - 0.5, vz: Math.sin(t) * v + rnd() - 0.5, color: GOLD, to: a, bright: 9, size: stars * 1.5, span: 2.5 + rnd() * 0.5, drag: 1.0, fall: 6.4, trail: Math.round(24 * r), tail: 0.7, twinkle: 0.25 });
+        for (let j = 0; j < 2; j++) add.add({ ...at, vx: Math.cos(t) * v + rnd() - 0.5, vy: up * v * 0.8 + rnd() - 0.5, vz: Math.sin(t) * v + rnd() - 0.5, color: GOLD, to: a, bright: 9, size: stars * 1.5, span: 2.5 + rnd() * 0.5, drag: 1.0, fall: 6.4, trail: Math.round(38 * r), tail: 0.62, twinkle: 0.25 });
       }
     } else if (shell === 'cross') {
       // each star splits into four half-way
@@ -145,11 +145,11 @@ export class Fireworks implements Toy {
   }
 
   /** Points (-1..1) that fly apart from one spot into a picture facing the player, stand there and sink. */
-  picture(x: number, y: number, z: number, points: readonly [number, number][], half: number, color: THREE.Color, to: THREE.Color, span: number, size: number): void {
+  picture(x: number, y: number, z: number, points: readonly [number, number][], half: number, color: THREE.Color, to: THREE.Color, span: number, size: number, bright = 9): void {
     const p = this.ctx.player.pos, d = Math.hypot(p.x - x, p.z - z) || 1, rx = (p.z - z) / d, rz = -(p.x - x) / d, k = 3.2, rnd = this.rnd;
     for (const [u, v] of points) {
       const s = half * k * (1 + (rnd() - 0.5) * 0.02);
-      this.sparks.add({ x, y, z, vx: rx * u * s, vy: v * s, vz: rz * u * s, color, to, bright: 9, size, span: span * (0.9 + rnd() * 0.2), drag: k, fall: 1.4, trail: 1, tail: 0.05 });
+      this.sparks.add({ x, y, z, vx: rx * u * s, vy: v * s, vz: rz * u * s, color, to, bright, size, span: span * (0.9 + rnd() * 0.2), drag: k, fall: 1.4, trail: 1, tail: 0.05 });
     }
   }
 
@@ -159,10 +159,8 @@ export class Fireworks implements Toy {
   /** A fountain of golden rain, for one frame. */
   fountain(x: number, y: number, z: number, dt: number, height: number, color: THREE.Color = GOLD, lean = 0): void {
     const rnd = this.rnd, v = Math.sqrt(height) * 5.2;
-    for (let n = dt * 150 * this.rich + rnd(); n >= 1; n--) this.sparks.add({ x, y, z, vx: (rnd() - 0.5) * v * 0.22 + lean * v, vy: v * (0.75 + rnd() * 0.3), vz: (rnd() - 0.5) * v * 0.22, color, to: WHITE, bright: 5.5, size: 0.36, span: 1.1 + rnd() * 0.7, drag: 0.9, fall: 9, twinkle: 0.5, trail: 2, tail: 0.05 });
+    for (let n = dt * 110 * this.rich + rnd(); n >= 1; n--) this.sparks.add({ x, y, z, vx: (rnd() - 0.5) * v * 0.22 + lean * v, vy: v * (0.75 + rnd() * 0.3), vz: (rnd() - 0.5) * v * 0.22, color, to: WHITE, bright: 2.1, size: 0.3, span: 1.1 + rnd() * 0.7, drag: 0.9, fall: 9, twinkle: 0.5, trail: 2, tail: 0.05 });
   }
-
-
 
   update(dt: number): void {
     const rnd = this.rnd;

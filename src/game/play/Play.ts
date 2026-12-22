@@ -27,6 +27,7 @@ import { Wishes } from './Wishes';
 import { Lake } from './Lake';
 import { Instruments } from './Instruments';
 import { Piano } from './Piano';
+import { NewYear } from './NewYear';
 import { Naps } from './Naps';
 import { Stones } from './Stones';
 import { Lookout } from './Lookout';
@@ -60,6 +61,8 @@ export class Play {
   readonly huts: Huts; readonly fireworks: Fireworks; readonly sundries: Sundries; readonly balloon: Balloon | null;
   readonly sights: Sights; readonly ziplines: Ziplines; readonly gulls: Gulls; readonly butterflies: Butterflies; readonly lake: Lake; readonly fireflies: Fireflies; readonly wishes: Wishes; readonly maze: BambooMaze; readonly archery: Archery;
   readonly lighthouse: Lighthouse | null; readonly chimes: Chimes;
+  /** New Year's nights, only there on those days (festival.ts) */
+  readonly newYear: NewYear | null;
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
   readonly gomoku: Gomoku;
@@ -116,8 +119,10 @@ export class Play {
     this.gomoku = new Gomoku(ctx, spots.tables);
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, host) : null;
     this.piano = new Piano(ctx);
+    this.newYear = spots.feast ? new NewYear(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.wishes, this.maze, this.archery, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano];
+    if (this.newYear) this.toys.unshift(this.newYear);
     if (this.lookout) this.toys.push(this.lookout);
     if (this.lighthouse) this.toys.push(this.lighthouse);
     this.toys.push(this.beach);

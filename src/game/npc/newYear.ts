@@ -10,7 +10,7 @@ import type { ActId, Stop } from './people';
 export const FROM = 20.2, TO = 1.6;
 
 /** Where the raft with the countdown is moored: everybody looks at it. */
-export const RAFT = { x: -4, z: 284 };
+export const RAFT = { x: -2, z: 257 };
 
 /** their place on the sand, and what they do there until midnight */
 const PLACES: Record<string, [x: number, z: number, before: ActId]> = {
