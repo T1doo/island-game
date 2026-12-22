@@ -267,6 +267,7 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the surf beach
   private surf(): void {
+    this.world.keepClear(541, 74, 3.4);          // the board rack of src/game/surf
     this.festoon(511, 79.5, Math.PI / 2 + 0.1);
     this.spots.drums.push({ x: 513.6, z: 86.4, yaw: 1.3 });
     this.picnic(515.5, 63.5, 1.2);
