@@ -251,7 +251,15 @@ for (const isle of ISLES) {
   const spots = {};
   if (isle.id === 'gate') {
     const top = paths[1].pts.at(-1), west = paths[2].pts.at(-1);
-    flatten(top[0], top[2], 2.6, top[1]); flatten(west[0], west[2], 2.6, west[1]);
+    // what the levelling and the path leave standing are blades of stone: the weather has rounded them
+    const ease = (x0, z0, r, passes) => {
+      for (let pass = 0; pass < passes; pass++) {
+        const from = H.slice();
+        each((k, x, z, i, j) => { const w = smoothstep(r, r * 0.55, Math.hypot(x - x0, z - z0)) * (1 - 0.85 * trail[k]); if (w > 0) H[k] = lerp(from[k], (from[k - 1] + from[k + 1] + from[k - W] + from[k + W]) / 4, 0.85 * w); });
+      }
+    };
+    flatten(top[0], top[2], 3.1, top[1]); flatten(west[0], west[2], 3, west[1]);
+    ease(top[0], top[2], 7, 10); ease(west[0], west[2], 9, 14);
     spots.top = top; spots.west = west; spots.saddle = paths[0].pts.at(-1);
   }
 

@@ -381,6 +381,8 @@ export class Game {
     this.scene.add(this.places.group);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, -0.03, '灯塔', t.y + LIGHTHOUSE.gallery); }
+    { const [x, y, z] = this.isles.at.gate.spots.top, sp = this.world.meta.landmarks.spawn, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
+      this.places.telescope(x + 1.1, z - 1.2, Math.atan2(dx, dz), Math.atan2(y - 3, Math.hypot(dx, dz)), '石门岛'); }
     {   // on the summit: one trained on the bay where the journey began, one at the western rail of the deck
       const x = 53.4, z = -195.2, bay = this.world.meta.landmarks.spawn, d = SUMMIT_DECK;
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(this.world.terrainAt(x, z) + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海峰');

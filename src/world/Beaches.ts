@@ -37,6 +37,7 @@ export class Beaches {
     this.crescentBay();
     this.surfBeach();
     this.quietShores();
+    this.outerIsles();
   }
 
   // ------------------------------------------------------------------ building blocks
@@ -318,6 +319,19 @@ export class Beaches {
     this.put('canoe', 238, 292.4, 1.9, { solid: 'low', tint: 0x3f9a6b, far: 320 }, 3);
     this.put('canoe', 266, 297.6, 1.3, { solid: 'low', tint: SUN, far: 320 }, 3);
     this.put('anchor', 268, 290, 0.7, { solid: 'low', far: 200 }, 1.4);
+  }
+
+  // ------------------------------------------------------------------ the rocky islands off the bay (see isles/)
+  private outerIsles(): void {
+    const N = Math.PI;      // facing the bay
+    this.hammock(56.5, 541.6, 0.25, CORAL);
+    this.log(28.6, 535.4, N + 0.25);
+    this.dig(62.5, 537.4); this.dig(20.6, 538.6);
+    this.log(-94.6, 521.6, N - 0.3); this.dig(-109, 520.4);
+    this.tiki(212.4, 527.4, 0.4); this.dig(219.5, 526.6);
+    // on the summit of the big one, beside the telescope (Game.ts)
+    this.put('logBench', 55.7, 579.5, N, { solid: 'low', far: 120 }, 1.4);
+    for (const s of [-0.4, 0.4]) this.rest(55.7 + s, 579.5, 0.45, N, 'chair', '坐下看海湾', 1.1);
   }
 
   // ------------------------------------------------------------------

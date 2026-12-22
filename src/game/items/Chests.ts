@@ -199,6 +199,8 @@ const CHESTS: ChestDef[] = [
     at: (w) => { const [x, z] = settle(w, -480, -60, 5); return { x, z, yaw: downhill(w, x, z) }; } },
   { id: 'jungle', place: '东边雨林深处的大树下', loot: [['featherBand', 1], ['coin', 15]],
     at: (w) => { const [x, z] = settle(w, 300, 150, 5); return { x, z, yaw: downhill(w, x, z) }; } },
+  { id: 'seaGate', place: '石门岛西峰，从拱门顶上走过去', loot: [['piton', 6], ['coin', 40]],
+    at: (w) => onFloor(w, -28.8, 578.9, 28, 1.75) },
   // on the sea floor (see src/sea): each beside something worth the dive
   { id: 'seaTemple', place: '海神殿倒下的石柱旁', loot: [['relicPlate', 1], ['coin', 20]], at: (w) => seabed(w, -62, 393, 3, -76, 386) },
   { id: 'seaHole', place: '蓝洞的洞底', loot: [['relicJade', 1], ['coin', 30]], at: (w) => seabed(w, -199, 388, 6, -196, 392) },
