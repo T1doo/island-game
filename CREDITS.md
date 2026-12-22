@@ -21,13 +21,10 @@
 
 ### Poly Haven 模型（[polyhaven.com](https://polyhaven.com/)，CC0）
 
-由 `tools/assets/build_models.mjs` 下载、减面、压缩后打包为 `public/models/rocks.glb`、`flora.glb`、`props2.glb`。
+由 `tools/assets/build_models.mjs` 下载、减面、压缩后打包为 `public/models/flora.glb`、`props2.glb`。
 
 | 素材 | 作者 | 用途 | 许可 |
 | --- | --- | --- | --- |
-| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 小、中、大号岩石，山坡上的半埋巨石 | CC0 |
-| [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) | Kless Gyzen | 中、大号岩石 | CC0 |
-| [Boulder 01](https://polyhaven.com/a/boulder_01) | Rico Cilliers | 巨石 | CC0 |
 | [Fern 02](https://polyhaven.com/a/fern_02) | Rob Tuytel, Rico Cilliers | 蕨类 | CC0 |
 | [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |
 | [Anthurium Botany 01](https://polyhaven.com/a/anthurium_botany_01) | Rob Tuytel, Rico Cilliers | 热带阔叶植物 | CC0 |

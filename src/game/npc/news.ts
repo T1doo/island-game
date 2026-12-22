@@ -24,4 +24,5 @@ export const NEWS: News[] = [
   { who: 'shitou', after: 'lamp.answered', line: '[想]望海阁楼上那盏铜灯，天天有人擦。|[笑]我从来没碰见过是谁。你碰见过没有？' },
   { who: 'doudou', after: 'dig.tired', line: '[摇]我挖了好多好多天，地球那边还是没有到。|[笑]等我睡一觉，接着挖！' },
   { who: 'doudou', after: 'guest.seen', line: '[想]你的照片里，是不是多了点什么？|[摇]不是我！|[笑]……就算有一次是我吧。' },
+  { who: 'shitou', after: 'heads.beat', line: '[想]那排石像，跟着你哼起来了吧？|[笑]最后一尊也冲我眨过一次眼。我没跟人说过。' },
 ];

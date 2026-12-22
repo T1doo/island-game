@@ -66,14 +66,7 @@ def prism(mb, poly, z, col, bevel=0.0, M=None, at=(0, 0, 0), grain_x=True):
 POST_TOP = 3.12
 
 
-def step_stones(emit):
-    """Flat field stones to walk on, about 0.6 m across, about 0.1 m thick above the ground plane."""
-    for name, seed, w, d in (('stepStoneA', 5, 0.34, 0.27), ('stepStoneB', 11, 0.3, 0.3)):
-        emit(name, 'rock', 0, rock(random.Random(seed), (w, 0.12, d), 3, 9, 0.16, tuple(0.95 * c for c in STONE)), **HARD)
-
-
 def build_harbor(emit):
-    step_stones(emit)
     tent(emit)
     pier(emit)
     fish_house(emit)
