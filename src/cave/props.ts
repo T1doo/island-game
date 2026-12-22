@@ -5,9 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export interface Stuff { r: number; g: number; b: number; grain: number }
 export const WOOD: Stuff = { r: 0.3, g: 0.185, b: 0.1, grain: 1 };
 export const OLD_WOOD: Stuff = { r: 0.22, g: 0.14, b: 0.082, grain: 1 };
-export const IRON: Stuff = { r: 0.07, g: 0.066, b: 0.064, grain: 0 };
 export const ROPE: Stuff = { r: 0.36, g: 0.27, b: 0.15, grain: 0.35 };
-export const CLOTH: Stuff = { r: 0.12, g: 0.085, b: 0.06, grain: 0.35 };
 
 /** A geometry with only what the cave's props are drawn with: position, normal and `aStuff` (colour, grain). */
 export function part(g: THREE.BufferGeometry, s: Stuff): THREE.BufferGeometry {
@@ -38,13 +36,14 @@ export function lashing(at: THREE.Vector3, axis: THREE.Vector3, r: number): THRE
   });
 }
 
-/** One of the models of tools/blender/scenery_cave.py, made ready for the cave's light: its uv say how much grain a corner has. */
-export function model(assets: { props: ReadonlyMap<string, { lods: THREE.BufferGeometry[] }[]> }, name: string): THREE.BufferGeometry {
-  const src = assets.props.get(name)![0].lods[0], g = src.index ? src.toNonIndexed() : src, p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, uv = g.attributes.uv, N = p.count;
+/** One of the models of tools/blender/scenery_cave.py, made ready for the cave's light: its uv say how much grain a corner has. `whole` keeps its corners shared (for many of them), otherwise it can be merged with bars and boards. */
+export function model(assets: { props: ReadonlyMap<string, { lods: THREE.BufferGeometry[] }[]> }, name: string, whole = false): THREE.BufferGeometry {
+  const src = assets.props.get(name)![0].lods[0], g = src.index && !whole ? src.toNonIndexed() : src, p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, uv = g.attributes.uv, N = p.count;
   const pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), a = new Float32Array(N * 4);
   for (let i = 0; i < N; i++) { pos.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); nor.set([n.getX(i), n.getY(i), n.getZ(i)], i * 3); a.set([c.getX(i), c.getY(i), c.getZ(i), uv.getX(i)], i * 4); }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('aStuff', new THREE.BufferAttribute(a, 4));
+  if (whole) out.setIndex(src.index);
   return out;
 }
 

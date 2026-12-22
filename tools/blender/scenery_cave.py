@@ -15,7 +15,7 @@ from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_
 from shore_kit import pipe, plate
 from skit import lathe, sphere, torus
 
-IRON, IRON_HI, RUST = hexc('#5a5450'), hexc('#8d857c'), hexc('#7b4a2c')
+IRON, IRON_HI, RUST = hexc('#47423e'), hexc('#746c64'), hexc('#7b4a2c')
 TIMBER, TIMBER_D, BOARD = hexc('#93704a'), hexc('#6d4f34'), hexc('#7f5836')
 CREAM, CORD, PITCH = hexc('#dcc797'), hexc('#a88f62'), hexc('#4a382a')
 STONES = [hexc('#8d8376'), hexc('#7b7267'), hexc('#9d9182')]

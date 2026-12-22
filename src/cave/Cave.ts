@@ -328,14 +328,29 @@ varying vec2 vUv;
 attribute vec4 aStuff;
 varying vec4 vStuff;
 #endif
+#ifdef MANY
+attribute vec4 iAt;           // where, and which way it looks
+attribute vec4 iAmb;          // the light there: all of it, the strongest single one, where that comes from; and the sky
+attribute vec3 iKey;
+attribute vec3 iDir;
+#else
 attribute vec4 aLit;
+#endif
 varying vec3 vW;
 varying vec3 vN;
 varying vec3 vLight;
 varying float vSky;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz; vN = normal; vLight = aLit.rgb; vSky = aLit.a;
+  #ifdef MANY
+    float c = cos(iAt.w), s = sin(iAt.w);
+    mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+    vec4 w = vec4(turn * position + iAt.xyz, 1.0);
+    vW = w.xyz; vN = turn * normal; vSky = iAmb.a;
+    vLight = (iAmb.rgb - iKey) * 0.45 + iKey * (0.3 + 0.7 * max(dot(vN, iDir), 0.0));
+  #else
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz; vN = normal; vLight = aLit.rgb; vSky = aLit.a;
+  #endif
   #ifdef LETTERS
     vUv = uv;
   #else
@@ -598,10 +613,22 @@ export class Cave {
     }
   }
 
+  private holders: { at: Float32Array; data: THREE.InstancedInterleavedBuffer; g: THREE.InstancedBufferGeometry; from: THREE.Vector3 } | null = null;
+  /** Only the torch holders near by are drawn; further off one sees the flame alone. */
+  private nearHolders(cam: THREE.Vector3): void {
+    const h = this.holders;
+    if (!h || h.from.distanceToSquared(cam) < 16) return;
+    h.from.copy(cam);
+    let n = 0;
+    for (let i = 0; i < h.at.length; i += 14) if ((h.at[i] - cam.x) ** 2 + (h.at[i + 1] - cam.y) ** 2 + (h.at[i + 2] - cam.z) ** 2 < 48 * 48) (h.data.array as Float32Array).set(h.at.subarray(i, i + 14), n++ * 14);
+    h.g.instanceCount = n;
+    h.data.needsUpdate = true;
+  }
+
   private buildTorches(assets: GameAssets): void {
     const T = this.data.torches, n = T.length / 5;
     if (!n) return;
-    const model = props.model(assets, 'caveTorch'), holders: THREE.BufferGeometry[] = [];
+    const at = new Float32Array(n * 14);
     // flame and glow: two upright cards per torch
     const quad = new THREE.PlaneGeometry(1, 1); quad.translate(0, 0.5, 0);
     const fg = new THREE.InstancedBufferGeometry();
@@ -610,7 +637,9 @@ export class Cave {
     const base = new Float32Array(n * 2 * 3), info = new Float32Array(n * 2 * 4);
     for (let i = 0; i < n; i++) {
       const o = i * 5, nx = T[o + 3], nz = T[o + 4];
-      holders.push(model.clone().rotateY(Math.atan2(nx, nz)).translate(T[o] - nx * 0.05, T[o + 1], T[o + 2] - nz * 0.05));
+      // lit from the air in front of it
+      this.lightAt(T[o] + nx * 0.25, T[o + 1] + 0.2, T[o + 2] + nz * 0.25);
+      at.set([T[o] - nx * 0.05, T[o + 1], T[o + 2] - nz * 0.05, Math.atan2(nx, nz), ...this.amb.toArray(), this.skyAt(T[o], T[o + 1], T[o + 2]), ...this.key.toArray(), ...this.keyDir.toArray()], i * 14);
       const fx = T[o] + nx * 0.4, fy = T[o + 1] + 0.56, fz = T[o + 2] + nz * 0.4, seed = (i * 0.618) % 1;
       base.set([fx, fy, fz, fx, fy + 0.12, fz], i * 6);
       info.set([seed, 0.36, 0.66, 0, seed, 1.7, 1.7, 1], i * 8);
@@ -667,7 +696,14 @@ export class Cave {
     flames.frustumCulled = false;
     flames.renderOrder = 4;
     this.group.add(flames, fx.embers(tips));
-    this.addProp(mergeGeometries(holders)!);
+    const src = props.model(assets, 'caveTorch', true), g = new THREE.InstancedBufferGeometry(), data = new THREE.InstancedInterleavedBuffer(new Float32Array(at.length), 14).setUsage(THREE.DynamicDrawUsage);
+    g.index = src.index; for (const k of ['position', 'normal', 'aStuff']) g.setAttribute(k, src.getAttribute(k));
+    [['iAt', 4, 0], ['iAmb', 4, 4], ['iKey', 3, 8], ['iDir', 3, 11]].forEach(([k, size, from]) => g.setAttribute(k as string, new THREE.InterleavedBufferAttribute(data, size as number, from as number)));
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...allUniforms(), ...this.lampUniforms }, vertexShader: PROP_VERT, fragmentShader: PROP_FRAG, defines: { MANY: '' } }));
+    mesh.frustumCulled = false;
+    g.instanceCount = 0;
+    this.group.add(mesh);
+    this.holders = { at, data, g, from: new THREE.Vector3(1e6, 0, 0) };
   }
 
   /** Crystals large and small: dark and deep at the root, gathering light towards the tip, with veils and flaws inside. */
@@ -1099,6 +1135,7 @@ export class Cave {
     if (show) {
       for (const c of this.chunks) c.mesh.visible = c.centre.distanceTo(cam) < DRAW + c.radius;
       this.forms.update(camera);
+      this.nearHolders(cam);
     }
 
     // the firefly: at the shoulder, wandering a little
