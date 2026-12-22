@@ -14,6 +14,7 @@ interface Dart { mesh: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; t: n
 /** 301 at the dartboard: three darts each, down to exactly nothing. */
 export class Darts extends ParlourGame {
   readonly ride = 'darts';
+  readonly leave = '放下飞镖';
   private state: 'aim' | 'throw' | 'look' | 'his' | 'over' = 'over';
   private left = [START, START];
   private who: 0 | 1 = 0;

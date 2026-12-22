@@ -314,13 +314,13 @@ export class Landmarks {
     this.put('sackPile', b.x + 4.4, b.z + 0.6, 1.9, { solid: 'low' }, 1);
     this.put('bunting', b.x + 1, b.z - 6.5, 0.12, { far: 260 }, 0);
     for (const e of [-3.5, 3.5]) w.addCollider(b.x + 1 + e, b.z - 6.5, 0.08);
-    // picnic ground under strings of lamps
-    this.picnic(c.x - 9, c.z + 11.5, 0.35);
-    this.picnic(c.x - 15.5, c.z + 15, -0.5);
-    this.festoon(c.x - 12, c.z + 8.6, 0.1);
-    this.festoon(c.x - 12.5, c.z + 18.4, -0.15);
-    this.put('grill', c.x - 20.5, c.z + 10.5, 1.6, { solid: 'tall', far: 260 }, 2);
-    this.spots.stalls.push({ x: c.x - 20.5, z: c.z + 10.5, yaw: 1.6, kind: 'grill' });
+    // the lawn in front of 林风阁: picnic tables under strings of lamps on both sides of its pergola, a grill
+    this.picnic(c.x - 4.5, c.z + 17, 0.35);
+    this.picnic(c.x - 5, c.z + 5, -0.5);
+    this.festoon(c.x - 2.4, c.z + 14.4, 0.06);
+    this.festoon(c.x - 2.4, c.z + 7.6, -0.06);
+    this.put('grill', c.x - 2.6, c.z + 0.6, 0.15, { solid: 'tall', far: 260 }, 2);
+    this.spots.stalls.push({ x: c.x - 2.6, z: c.z + 0.6, yaw: 0.15, kind: 'grill' });
     // a well, a swing, benches round the edge
     this.put('well', c.x + 14.5, c.z - 4, 0.6, { solid: 'tall', far: 300 }, 2.2);
     this.spots.wells.push({ x: c.x + 14.5, z: c.z - 4, yaw: 0.6 });
@@ -329,7 +329,7 @@ export class Landmarks {
     this.bench(c.x + 2.5, c.z - 17, 0.15);
     for (const [dx, dz] of [[9.4, 7.2], [12.2, -0.4], [-2.2, -12.5]]) this.put('flowerPlanter', c.x + dx, c.z + dz, this.rnd() * 6, { solid: 'low' }, 0.8);
     this.spots.boards.push({ x: -69.8, z: 100.7 });
-    for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-4.5, 19.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 2.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
+    for (const [dx, dz, yaw] of [[4.6, 2, -1.2], [-1.6, 20.5, 2.4], [3.6, -14.5, -0.7], [-9.5, 0.5, 1.2]]) this.lamp(c.x + dx, c.z + dz, yaw);
   }
 
   // ------------------------------------------------------------------ the glades of the western rainforest (see West.ts)
