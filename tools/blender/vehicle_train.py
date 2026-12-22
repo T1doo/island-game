@@ -292,10 +292,10 @@ def cab(N):
         emit(N, 'train_paint', box_between((X - 0.03, F - 0.09, z1), (X + 0.03, top + 0.01, z1 + 0.05), 0.006))
         for z in (z0 - 0.87, z1 + 0.12):
             emit(N, 'train_brass', tube(fillet([(X - s * 0.01, 0.95, z), (X + s * 0.03, 0.98, z), (X + s * 0.03, 1.62, z), (X - s * 0.01, 1.65, z)], 0.02, 3), 0.012, 7))
-        for y, w in ((0.3, 0.2), ):
-            emit(N, 'train_black', box((0.2, 0.022, 0.42), (s * (W - 0.06), y, z0 - 1.12), 0.006))
-            for q in (-1, 1):
-                emit(N, 'train_black', box((0.02, F - y - 0.05, 0.05), (s * (W - 0.1), (F + y) / 2 - 0.03, z0 - 1.12 + q * 0.19), 0.004))
+        for y in (0.3, -0.02):
+            emit(N, 'train_black', box((0.24, 0.022, 0.42), (s * (W - 0.04), y, z0 - 1.12), 0.006))
+        for q in (-1, 1):
+            emit(N, 'train_black', box((0.02, F + 0.02 - 0.05, 0.05), (s * (W - 0.1), (F - 0.02) / 2 - 0.03, z0 - 1.12 + q * 0.19), 0.004))
         # a folding seat for the driver on the right, a locker on the left
         if s < 0:
             emit(N, 'train_teak', box((0.3, 0.03, 0.32), (s * 0.67, F + 0.5, z0 - 0.52), 0.01)); emit(N, 'train_black', box((0.04, 0.5, 0.04), (s * 0.67, F + 0.25, z0 - 0.52), 0.005))
@@ -502,9 +502,10 @@ def carriage(N, obs):
             z = e * (L - 0.48)
             if obs and e < 0:
                 z = zb - 0.46
-            emit(N, 'train_oak', box((0.2, 0.024, 0.6), (s * 0.95, 0.3, z), 0.006))
+            for y in (0.3, -0.02):                      # (the lower one for whoever gets on from the ballast)
+                emit(N, 'train_oak', box((0.2, 0.024, 0.6), (s * 0.95, y, z), 0.006))
             for q in (-1, 1):
-                emit(N, 'train_black', box((0.022, 0.38, 0.045), (s * 0.9, 0.48, z + q * 0.27), 0.004))
+                emit(N, 'train_black', box((0.022, 0.7, 0.045), (s * 0.9, 0.32, z + q * 0.27), 0.004))
     # ends of the seated part: a wall on either side of the aisle, with a window
     for z in (za, zb):
         for s in (-1, 1):

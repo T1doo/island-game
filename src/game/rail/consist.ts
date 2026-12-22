@@ -28,11 +28,13 @@ export function layOn(i: number, nose: number, out: { x: number; y: number; z: n
 
 type Row = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, cam?: 1];
 const both = (r: Row): Row[] => [r, [-r[1], -r[0], r[2], r[3], r[4], r[5], r[6]]];
+/** Two treads on either side below a floor that ends at `edge`. They reach further out than they are drawn: a body is 0.3 m thick, and the middle of it must be over one tread before it touches the next. */
+const steps = (edge: number, z0: number, z1: number): Row[] => [...both([edge - 0.12, edge + 0.36, 0.2, 0.312, z0, z1]), ...both([edge - 0.12, edge + 0.72, -0.12, -0.008, z0, z1])];
 const cab = SPEC.cab, roof = 2.62;
 const LOCO: Row[] = [
   [-0.5, 0.5, 0.3, 1.95, -0.62, 2.1], ...both([0.5, 0.84, 0.3, 0.92, -0.62, 2.14]), [-0.8, 0.8, 0.05, 0.74, 2.0, 2.3],
   [-0.86, 0.86, 0.4, F, cab.z1 - 0.2, cab.z0], [-0.42, 0.42, 0.7, F, cab.z1 - 0.5, cab.z1], [-0.5, 0.5, F, 1.95, -0.88, -0.6], [-0.86, 0.86, F, roof + 0.2, -0.65, -0.6],
-  ...both([0.83, 0.87, F, 1.82, -1.42, -0.62]), ...both([0.42, 0.86, F, 1.37, cab.z1 - 0.01, cab.z1 + 0.04]), ...both([0.74, 0.92, 0.2, 0.31, -1.95, -1.53]),
+  ...both([0.83, 0.87, F, 1.82, -1.42, -0.62]), ...both([0.42, 0.86, F, 1.37, cab.z1 - 0.01, cab.z1 + 0.04]), ...steps(0.86, -1.95, -1.53),
   [-0.98, 0.98, roof, roof + 0.28, cab.z1 - 0.12, cab.z0 + 0.16, 1],
 ];
 const TENDER: Row[] = [[-0.86, 0.86, 0.3, 1.46, -SPEC.tender, SPEC.tender]];
@@ -40,10 +42,10 @@ const bench = (z: number, f: 1 | -1): Row[] => [...both([0.465, 0.965, C, C + 0.
 function carriage(obs: boolean): Row[] {
   const L = SPEC.coach, za = 1.78, zb = obs ? -0.12 : -1.78, top = C + 2.04;
   const rows: Row[] = [[-1, 1, 0.4, C, -L, L], [-0.4, 0.4, C - 0.08, C, L, L + 0.15], ...both([0.94, 1.0, C, C + 0.83, zb, za]), ...both([0.45, 0.97, C, C + 0.83, za - 0.02, za + 0.02]), ...both([0.45, 0.97, C, C + 0.83, zb - 0.02, zb + 0.02]),
-    ...both([0.4, 0.98, C, C + 0.97, L - 0.06, L - 0.02]), ...both([0.86, 1.05, 0.2, 0.312, L - 0.78, L - 0.18]), [-1.1, 1.1, top, top + 0.22, -L - 0.06, L + 0.06, 1], ...bench(za - 0.03, -1), ...bench(zb + 0.03, 1)];
+    ...both([0.4, 0.98, C, C + 0.97, L - 0.06, L - 0.02]), ...steps(1, L - 0.78, L - 0.18), [-1.1, 1.1, top, top + 0.22, -L - 0.06, L + 0.06, 1], ...bench(za - 0.03, -1), ...bench(zb + 0.03, 1)];
   if (obs) {
-    rows.push(...both([0.95, 0.99, C, C + 1.0, -L + 0.02, zb - 0.92]), [-0.98, 0.98, C, C + 1.0, -L + 0.02, -L + 0.07], ...both([0.86, 1.05, 0.2, 0.312, zb - 0.76, zb - 0.16]), ...both([0.6, 0.95, C, C + 0.45, -L + 0.2, zb - 1.0]));
-  } else rows.push([-0.4, 0.4, C - 0.08, C, -L - 0.15, -L], ...both([0.4, 0.98, C, C + 0.97, -L + 0.02, -L + 0.06]), ...both([0.86, 1.05, 0.2, 0.312, -L + 0.18, -L + 0.78]), ...bench(0.02, 1), ...bench(-0.02, -1));
+    rows.push(...both([0.95, 0.99, C, C + 1.0, -L + 0.02, zb - 0.92]), [-0.98, 0.98, C, C + 1.0, -L + 0.02, -L + 0.07], ...steps(1, zb - 0.76, zb - 0.16), ...both([0.6, 0.95, C, C + 0.45, -L + 0.2, zb - 1.0]));
+  } else rows.push([-0.4, 0.4, C - 0.08, C, -L - 0.15, -L], ...both([0.4, 0.98, C, C + 0.97, -L + 0.02, -L + 0.06]), ...steps(1, -L + 0.18, -L + 0.78), ...bench(0.02, 1), ...bench(-0.02, -1));
   return rows;
 }
 export const BLOCKS: Record<CarKind, Block[]> = Object.fromEntries(([['loco', LOCO], ['tender', TENDER], ['coach', carriage(false)], ['obs', carriage(true)]] as [CarKind, Row[]][])

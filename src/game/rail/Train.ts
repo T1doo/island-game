@@ -185,6 +185,11 @@ export class Train {
         return { text: here ? '摇铃 · 让火车发车' : coming ? '摇铃' : '摇铃 · 叫小火车过来', at: (o) => { o.set(c.x, c.f.y + PLATFORM + 1.28, c.z); }, knob: true, act: () => this.ring(i) };
       }
     }
+    // on the ground beside the cab: two treads lead up to it, or in one go
+    if (this.mode === 'stand' || Math.abs(this.speed) < 0.2) {
+      const w = this.wagons[0], l = V.copy(p).applyMatrix4(w.inverse);
+      if (Math.abs(l.x) > 0.8 && Math.abs(l.x) < 2 && Math.abs(l.z + 1.75) < 0.9 && l.y < 0.7 && l.y > -1) return { text: '上驾驶室', at: null, act: () => { w.out(0.15 * Math.sign(l.x), F, -1.7, W); this.host.player.teleport(W.x, W.z, W.y + 0.02); }, hint: '可以自己开火车、铲煤、拉汽笛' };
+    }
     if (p.distanceTo(this.stampAt) < 1.75 && this.stampT < 0 && Math.abs(p.y - (this.stampAt.y - 0.98)) < 0.6) return { text: '盖纪念戳 · 领一张车票', at: this.stampAt, knob: true, act: () => { this.stampT = 0; } };
     // beside the tank and the coal stage, while the tender stands there
     if (!this.atTank) return null;

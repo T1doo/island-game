@@ -163,14 +163,15 @@ def shelter(rng, wood, stone, solid, thatch, glow, o):
     cx, W = o['hut']
     D = o['D']
     zf, zb = -1.05, -D + 0.14
-    eave, rise = TOP + 2.5, 0.95
+    up = 0.45                                               # nobody may knock their head on the eaves, not even in the door of a carriage
+    eave, fall = TOP + 2.5 + up, 0.72
     zc, half = (zf + zb) / 2, (zf - zb) / 2
     X = [cx - W / 2, cx, cx + W / 2]
     for x in X:
         for z in (zf, zb):
             box(solid, v3(x, TOP + 0.16, z), (0.09, 0.16, 0.09), o['paint'])
-            lathe(solid, [(0.075, 0.32), (0.08, 0.36), (0.055, 0.42), (0.062, 0.9), (0.055, 1.7), (0.05, 1.95), (0.075, 2.0), (0.075, 2.04), (0.06, 2.08)], 12, o['trim'], at=(x, TOP, z))
-            box(solid, v3(x, TOP + 2.2, z), (0.066, 0.13, 0.066), o['trim'])
+            lathe(solid, [(0.075, 0.32), (0.08, 0.36), (0.055, 0.42), (0.062, 0.9), (0.055, 1.7 + up), (0.05, 1.95 + up), (0.075, 2.0 + up), (0.075, 2.04 + up), (0.06, 2.08 + up)], 12, o['trim'], at=(x, TOP, z))
+            box(solid, v3(x, TOP + 2.2 + up, z), (0.066, 0.13, 0.066), o['trim'])
     for z in (zf, zb):
         beam(solid, v3(X[0] - 0.35, eave - 0.13, z), v3(X[2] + 0.35, eave - 0.13, z), 0.055, 0.07, o['trim'])
     for x in X:
@@ -185,19 +186,17 @@ def shelter(rng, wood, stone, solid, thatch, glow, o):
     n = round(W / 0.16)
     for i in range(n):
         x = X[0] + W * (i + 0.5) / n
-        box(solid, v3(x, TOP + 1.2, zb), (W / n / 2 - 0.003, 1.2, 0.014), shade(o['trim'], rng.uniform(0.9, 0.99)))
-    for y in (0.1, 0.95, 2.3):
+        box(solid, v3(x, TOP + 1.2 + up / 2, zb), (W / n / 2 - 0.003, 1.2 + up / 2, 0.014), shade(o['trim'], rng.uniform(0.9, 0.99)))
+    for y in (0.1, 0.95, 2.3 + up):
         box(solid, v3(cx, TOP + y, zb + 0.026), (W / 2, 0.045, 0.012), o['paint'])
-    for y in (0.06, 0.95, 2.3):                             # and outside: painted to the height of the railing, with a poster frame
+    for y in (0.06, 0.95, 2.3 + up):                             # and outside: painted to the height of the railing, with a poster frame
         box(solid, v3(cx, TOP + y, zb - 0.022), (W / 2, 0.045, 0.01), o['paint'])
     box(solid, v3(cx, TOP + 0.5, zb - 0.016), (W / 2, 0.42, 0.003), o['paint'], ch=0)
     for i in range(n):                                      # panelling up to the seat backs
         box(solid, v3(X[0] + W * (i + 0.5) / n, TOP + 0.52, zb + 0.019), (W / n / 2 - 0.005, 0.38, 0.006), shade(o['paint'], rng.uniform(0.92, 1.04)))
     # the roof
     over, RX = 0.62, W / 2 + 0.45
-    slope = math.hypot(half + over, rise)
-    ridge = eave + rise * 0.86 + 0.1
-    fall = (ridge - eave) / half
+    ridge = eave + fall * half
     for s in (1, -1):
         surf = lambda u, t, s=s: v3(cx + u, ridge - fall * (half + over) * t, zc + s * (half + over) * t)
         nn = norm(np.cross(surf(1, 0) - surf(0, 0), surf(0, 1) - surf(0, 0)))
@@ -233,7 +232,7 @@ def shelter(rng, wood, stone, solid, thatch, glow, o):
     for x in (cx - RX + 0.02, cx + RX - 0.02):              # sunburst in the gables, a finial above
         for k in range(7):
             a = math.pi * (k + 0.5) / 7
-            r = min((ridge - 0.1 - eave) / max(0.2, math.sin(a) + abs(math.cos(a)) * fall), 1.1)
+            r = min((ridge - 0.08 - eave) / max(0.2, math.sin(a) + abs(math.cos(a)) * fall), 1.1)
             beam(solid, v3(x, eave + 0.02, zc), v3(x, eave + 0.02 + math.sin(a) * r * 0.93, zc + math.cos(a) * r * 0.93), 0.012, 0.03, o['paint'] if k % 2 else o['trim'])
         beam(solid, v3(x, eave - 0.02, zc - half - 0.05), v3(x, eave - 0.02, zc + half + 0.05), 0.014, 0.05, o['trim'])
         lathe(solid, [(0.03, 0.0), (0.03, 0.12), (0.055, 0.15), (0.03, 0.18), (0.045, 0.25), (0.012, 0.36), (0.001, 0.42)], 9, o['paint'], at=(x, ridge + 0.06, zc))
