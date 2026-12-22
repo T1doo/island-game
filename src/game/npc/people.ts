@@ -286,7 +286,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'xiaye', post: { building: 'hotel', role: 'bartender', n: 1 },
-    look: { ...plain, body: 'female', skin: 2, eyes: 'dark', hair: 'Hair_Long', hairColor: '#2c2a4a', top: 'Top_Crop', topColor: '#2f3166', topAccent: '#e8d48a', topPattern: 'dots', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#e8d48a', swimColor: '#2f3166', over: 'none', shoes: 'Shoes_Sandals', shoesColor: '#e8d48a' },
+    look: { ...plain, body: 'female', skin: 2, eyes: 'dark', hair: 'Hair_Long', hairColor: '#2c2a4a', top: 'Top_Tee', topColor: '#2f3166', topAccent: '#e8d48a', topPattern: 'dots', bottom: 'Bottom_Pants', bottomColor: '#22242b', bottomAccent: '#e8d48a', swimColor: '#2f3166', over: 'none', shoes: 'Shoes_Sandals', shoesColor: '#e8d48a' },
     day: [{ h: 0, at: 'hotel:bartender1', do: 'stars' }],
   },
   {

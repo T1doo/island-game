@@ -318,14 +318,14 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   // a yawn behind the hand, the other arm going out with it
   const yawn = (k: number, open: number): Body => ({
     hips: { roll: 0.02, z: 0.015 * k }, spine: [0.02 - 0.12 * k, 0.05 * k, 0], head: [0.03 - 0.22 * k, -0.04 * k, 0.08 * k],
-    R: { at: chest({ hips: { roll: 0.02, z: 0.015 * k }, spine: [0.02 - 0.12 * k, 0.05 * k, 0] }, [-0.075, H + 0.42 + 0.13 * k, 0.24 - 0.03 * k]), bend: [-0.7, -0.9, 0.1], end: [0.62, 0.72, -0.12], palm: [0.25, 0.1, -1], grip: 0.16 },
+    R: { at: chest({ hips: { roll: 0.02, z: 0.015 * k }, spine: [0.02 - 0.12 * k, 0.05 * k, 0] }, [-0.085, H + 0.42 + 0.19 * k, 0.24 - 0.035 * k]), bend: [-0.8, -0.7, 0.1], end: [0.86, 0.5, -0.05], palm: [0.1, 0.1, -1], grip: 0.16 },
     L: { at: [0.24 + 0.3 * open, H + 0.1 + 0.44 * open, 0.08 - 0.12 * open], bend: [0.6, -0.8, -0.5], end: [0.25 + 0.5 * open, -0.5 + 1.2 * open, 0.15], palm: [-0.4, 0, 0.9], grip: 0.75 },
   });
   clip('n_yawn', [[0, {}], [0.7, yawn(0.4, 0)], [1.5, yawn(1, 0.6)], [2.4, yawn(1.05, 1)], [3.2, yawn(0.6, 0.5)], [4.2, {}]]);
   // the back of the hand across the brow, then shaken dry
   const brow = (x: number, k: number): Body => ({
     hips: { roll: -0.03, x: -0.02 }, spine: [-0.03 * k, 0.04, 0.03], head: [-0.06 * k, -0.1 * x * 6 * k, -0.04],
-    R: { at: chest({ hips: { roll: -0.03, x: -0.02 }, spine: [-0.03 * k, 0.04, 0.03] }, [-0.13 + x, H + 0.68, 0.2]), bend: [-0.95, -0.35, 0.25], end: [0.86, 0.12, 0.12], palm: [0.05, 0.1, 1], grip: 0.35 },
+    R: { at: chest({ hips: { roll: -0.03, x: -0.02 }, spine: [-0.03 * k, 0.04, 0.03] }, [-0.13 + x, H + 0.765, 0.17]), bend: [-0.95, -0.2, 0.3], end: [0.86, 0.12, 0.12], palm: [0.05, 0.1, 1], grip: 0.35 },
     L: { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
   });
   const flick = (k: number): Body => ({ hips: { roll: -0.03, x: -0.02 }, spine: [0.03, -0.05, 0.02], head: [0.1, -0.12, 0], R: { at: [-0.3 - 0.03 * k, H + 0.08 - 0.05 * k, 0.26], bend: [-0.8, -0.6, -0.4], end: [-0.15, -0.35 - 0.5 * k, 0.8], palm: [0.3, -0.8, 0], grip: 0.1 + 0.3 * k }, L: brow(0, 0).L });
@@ -412,7 +412,7 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
   // looking up at something high, a hand over the eyes, the other pointing out what there is to do
   const upward = (yaw: number, k: number): Body => ({
     hips: { z: 0.03 }, spine: [-0.16, yaw * 0.4, 0], head: [-0.38, yaw * 0.6, 0.04],
-    R: { at: [-0.13 + yaw * 0.12, H + 0.72, 0.13], bend: [-0.8, -0.35, 0.25], end: [0.88, 0.3, 0.2], palm: [0, -0.7, -0.5], grip: 0.05 },
+    R: { at: [-0.14 + yaw * 0.12, H + 0.8, 0.08], bend: [-0.85, -0.2, 0.3], end: [0.88, 0.18, 0.3], palm: [0, -0.7, -0.5], grip: 0.05 },
     L: k > 0 ? { at: [0.27, H + 0.5 + 0.12 * k, 0.4], bend: [0.6, -0.9, 0], end: [0.1, 0.65, 0.75], palm: [-0.7, -0.5, 0.3], grip: 0.9, point: true } : { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
   });
   clip('n_lookUp', [[0, upward(0, 0)], [1.8, upward(0.3, 0)], [2.8, upward(0.25, 0.6)], [3.6, upward(0.2, 1)], [4.6, upward(0.1, 0.7)], [5.8, upward(-0.3, 0)], [7.4, upward(-0.2, 0)], [8.6, upward(0, 0)]]);
