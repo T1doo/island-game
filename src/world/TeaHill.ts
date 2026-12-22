@@ -87,12 +87,12 @@ export class TeaHill {
     }
   }
 
-  /** Lamp posts beside the flights of the main path, one on every second terrace, on alternate sides. */
-  private light(landmarks: Landmarks): void {
-    const S = this.stone[0].path.stations;
-    let side = 1, last = -9;
+  /** Lamp posts beside the main path, one on every second terrace, and further apart on the way through the forest; on alternate sides. */
+  private light(landmarks: Landmarks): void { this.stone.forEach(({ path }) => this.row(landmarks, path.stations, path.wild ? 19 : 8.5)); }
+  private row(landmarks: Landmarks, S: TeaPath['stations'], apart: number): void {
+    let side = 1, last = apart > 10 ? -4 : -9;
     S.forEach((s, i) => {
-      if (s.dist - last < 8.5 || i < 1 || i > S.length - 3 || Math.abs(S[i + 1].y - s.y) > 0.05 || Math.abs(S[i - 1].y - s.y) > 0.05) return;
+      if (s.dist - last < apart || i < 1 || i > S.length - 3 || Math.abs(S[i + 1].y - s.y) > 0.05 || Math.abs(S[i - 1].y - s.y) > 0.05) return;
       const x = s.x - s.dz * 1.52 * side, z = s.z + s.dx * 1.52 * side, y = this.world.terrainAt(x, z);
       if (Math.abs(y - s.y) > 0.5) return;
       const yaw = Math.atan2(s.x - x, s.z - z);

@@ -42,4 +42,7 @@ export const PLACES = [
   { name: 'stone heads', at: [-33.4, -314.5], yaw: 0, pitch: 0.1 },
   { name: 'stone ring', at: [-336, -170], yaw: 2.8, pitch: 0.1 },
   { name: 'high above', cam: [-420, 160, 420, 0, 30, 0] },
+  { name: 'teaHill', at: [393, 172], yaw: 0, pitch: -0.05, cam: [396, 14, 178, 386, 19, 130] },
+  { name: 'teaView', at: [387, 117.5, 24.8], yaw: 0, pitch: 0, cam: [386.6, 26.4, 117.4, 405, 20, 132] },
+  { name: 'teaHall', at: [385, 120, 20.6], yaw: 0, pitch: 0, cam: [386.5, 22.6, 122, 383, 21.6, 115.5] },
 ];
