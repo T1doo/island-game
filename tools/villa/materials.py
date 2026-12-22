@@ -68,6 +68,10 @@ MATS = {
     # ---- soft goods
     'linen': dict(acg='Fabric062', tile=0.45, tint=(1.1, 1.07, 1.0), rough=1.0, size=512),
     'linen_white': dict(acg='Fabric045', tile=0.7, tint=(1.12, 1.11, 1.08), rough=1.0, size=512),
+    'towel_white': dict(acg='Fabric045', tile=0.7, tint=(1.62, 1.61, 1.58), rough=1.0, share='linen_white'),
+    'towel_grey': dict(acg='Fabric045', tile=0.7, tint=(0.60, 0.67, 0.74), rough=1.0, share='linen_white'),
+    'towel_red': dict(acg='Fabric045', tile=0.7, tint=(1.15, 0.40, 0.27), rough=1.0, share='linen_white'),
+    'towel_sand': dict(acg='Fabric045', tile=0.7, tint=(1.02, 0.76, 0.50), rough=1.0, share='linen_white'),
     'grey_fabric': dict(acg='Fabric030', tile=0.45, tint=(1.5, 1.5, 1.52), rough=1.0, size=512),
     'sand_fabric': dict(acg='Fabric062', tile=0.45, tint=(0.95, 0.83, 0.68), rough=1.0, share='linen'),
     'sage_fabric': dict(acg='Fabric062', tile=0.45, tint=(0.62, 0.72, 0.6), rough=1.0, share='linen'),

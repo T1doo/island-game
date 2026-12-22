@@ -10,6 +10,9 @@ export const SEATS = {
   speedboat: { dog: [0.46, 0.52, 0.1, 0], cat: [-0.1, 0.52, -1.98, 0] },
   rowboat: { dog: [0, 0.38, 0.92, 0], cat: [0, 0.38, -1.12, 0] },
   dinghy: { dog: [0, 0.35, 0.42, 0], cat: [0.12, 0.59, 1.5, 0] },
+  train: { dog: [0, 0.72, 1.0, 0], cat: [0.72, 1.17, 0.75, 1.2] },
+  /** on the tank of the tender, while the player is in the cab */
+  tender: { dog: [0.02, 1.4, -0.82, 0], cat: [0.52, 1.54, -0.8, 0.3] },
   /** the two cane chairs at the front */
   raft: { dog: [0.31, 0.47, 0.44, 0], cat: [-0.31, 0.47, 0.44, 0] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },

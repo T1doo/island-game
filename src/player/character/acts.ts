@@ -360,6 +360,13 @@ export function buildActClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[] 
     };
     clip('drumming', [[0, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)], [0.25, front(-0.075, 0.26, 0.2, H + 0.12, 0.36, 0.06)], [0.5, front(-0.05, 0.22, 0.1, H + 0.14, 0.36, 0.06)]], true);
     clip('cranking', [[0, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)], [0.75, front(-0.07, 0.12, -0.05, chest + 0.06, 0.36, 0.85)], [1.5, front(-0.03, 0.08, -0.12, chest + 0.12, 0.36, 0.85)]], true);
+    // On the footplate: standing at the handles of the engine, and bent over a shovel with the knees giving; the hands are led by the code.
+    clip('footplate', [[0, front(-0.03, 0.05, -0.06, chest + 0.05, 0.36, 0.86)], [1.1, front(-0.045, 0.07, -0.04, chest + 0.05, 0.36, 0.86)], [2.2, front(-0.03, 0.05, -0.06, chest + 0.05, 0.36, 0.86)]], true);
+    // one shovelful each (the times are those of game/rail/shovel.ts): from the coal behind into the fire, and from the stage up onto the tender
+    const dig = (dy: number, lean: number, nod: number): BodyPose => front(dy, lean, nod, H + 0.1, 0.38, 0.88);
+    const rest = dig(-0.08, 0.28, 0.06);
+    clip('shovel', [[0, rest], [0.6, dig(-0.1, 0.36, 0.04)], [0.92, dig(-0.2, 0.62, -0.22)], [1.2, dig(-0.1, 0.32, 0.02)], [1.7, dig(-0.12, 0.38, 0)], [2.02, dig(-0.26, 0.74, -0.34)], [2.22, dig(-0.26, 0.74, -0.34)], [2.75, rest]]);
+    clip('shovelUp', [[0, rest], [0.45, dig(-0.14, 0.46, -0.05)], [0.8, dig(-0.24, 0.72, -0.3)], [1.15, dig(-0.12, 0.34, 0)], [1.7, dig(-0.05, 0.14, -0.1)], [2.0, dig(0, 0.02, -0.3)], [2.2, dig(0, 0.02, -0.3)], [2.75, rest]]);
     // Bent low over a billiard cue, the left foot forward, the head up to look along it; the hands are laid on the cue by the code.
     const low = (dy: number): BodyPose => rig.reach({ ...rig.stance({ dy: -0.1 + dy, z: -0.1, pitch: 0.62, yaw: -0.25 }, { x: 0.06, z: 0.3, out: 0.1 }, { x: -0.1, z: -0.26, out: 0.75 }), spine: [0.5, 0.12, 0], head: [-0.92, 0.12, 0],
       armL: { upper: [0.2, -0.5, 0.8], lower: [-0.1, -0.2, 1], end: [0, -0.1, 1], palm: [0, -1, 0], grip: 0.12 }, armR: { upper: [-0.4, 0.2, -0.8], lower: [0.05, -1, 0.1], end: [0, -1, 0.1], grip: 0.8 } },

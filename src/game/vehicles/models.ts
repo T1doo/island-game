@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildDecals } from './decals';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { joinShadows } from '../../render/joinShadows';
+import { joinShadows, shadowOnly } from '../../render/joinShadows';
 import { dressVehicle, farMesh, type VehicleMaterials } from './materials';
 import { SPECS } from './specs.gen';
 
@@ -15,6 +15,8 @@ export interface VehicleModel {
   /** the full model, and one light mesh that takes its place far away (see `setFar`) */
   near: THREE.Group;
   far: THREE.Mesh;
+  /** the light mesh as a shadow only, and what throws the full one (see `setShadow`) */
+  shade: THREE.Mesh; casters: THREE.Object3D[];
   mats: VehicleMaterials;
   /** car: front left, front right, rear left, rear right; each `spin` turns about X inside its `mount` (steering, suspension) */
   wheels: { mount: THREE.Group; spin: THREE.Object3D; rest: THREE.Vector3 }[];
@@ -44,7 +46,7 @@ export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE
     if (!src) throw new Error(`vehicles.glb has no node ${name}`);
     return src.clone(true);
   };
-  const m: VehicleModel = { kind, root, near, far: null as unknown as THREE.Mesh, mats: { all: new Map(), lamps: [] }, wheels: [], steer: null, rotor: null, tailRotor: null, disc: null, motors: [], props: [] };
+  const m: VehicleModel = { kind, root, near, far: null as unknown as THREE.Mesh, shade: null as unknown as THREE.Mesh, casters: [], mats: { all: new Map(), lamps: [] }, wheels: [], steer: null, rotor: null, tailRotor: null, disc: null, motors: [], props: [] };
   near.add(take(`${kind}_body`));
   if (kind === 'car') {
     const spec = SPECS.car;
@@ -80,12 +82,22 @@ export function buildVehicle(kind: VehicleKind, pack: THREE.Group, paint?: THREE
   joinShadows(root);
   m.far = farMesh(take(`${kind}_far`), m.mats);
   m.far.visible = false;
-  root.add(m.far);
+  near.traverse((o) => { if (o.castShadow) m.casters.push(o); });
+  m.shade = shadowOnly(m.far.geometry);
+  m.shade.visible = false;
+  root.add(m.far, m.shade);
   return m;
 }
 
 /** Show the light mesh instead of the full model. */
 export function setFar(m: VehicleModel, far: boolean): void { m.near.visible = !far; m.far.visible = far; }
+
+/** The full model a few steps away: `light` lets the light mesh throw its shadow, which is a tenth of the triangles and looks the same. */
+export function setShadow(m: VehicleModel, light: boolean): void {
+  if (m.shade.visible === light) return;
+  m.shade.visible = light;
+  for (const o of m.casters) o.castShadow = !light;
+}
 
 /** Turn the steering wheel to `angle` radians about its column. */
 export function turnSteering(m: VehicleModel, angle: number): void {

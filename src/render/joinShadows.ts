@@ -37,6 +37,13 @@ export function joinShadows(root: THREE.Object3D, still = false, skip?: Readonly
   for (const p of parents) join(p, p.children.filter((c): c is THREE.Mesh => { if (!casts(c)) return false; c.updateMatrix(); return c.matrix.equals(IDENTITY); }), null);
 }
 
+/** A mesh that throws the shadow of `geo` and is not seen itself. */
+export function shadowOnly(geo: THREE.BufferGeometry): THREE.Mesh {
+  const m = new ShadowMesh(geo, BOTH);
+  m.name = 'shadow'; m.castShadow = true;
+  return m;
+}
+
 /** Undo it for the direct children of `g`: before a model is taken apart. */
 export function splitShadows(g: THREE.Object3D): void {
   for (const c of [...g.children]) if (c instanceof ShadowMesh) { for (const m of c.of) m.castShadow = true; g.remove(c); }

@@ -9,6 +9,8 @@ import type { World } from './World';
 
 /** A square stone platform. `inner`: the building on it covers this much, `rail`: a stone balustrade, `quay`: it stands in the sea and has bollards. */
 export interface Terrace { x: number; z: number; half: number; top: number; low: number; entry?: [number, number]; shift: number; inner: number; rail?: boolean; quay?: boolean }
+/** The round plinth of a landing pad: its wall at radius `r`, inside the rim a deck of its own is laid. */
+export interface Plinth { x: number; z: number; r: number; top: number; low: number }
 /** One step of the flight that leads up to a terrace; (ex, ez) points down the flight. */
 export interface Stair { x: number; z: number; hx: number; hz: number; top: number; low: number; ex: number; ez: number }
 
@@ -16,6 +18,8 @@ export interface Stair { x: number; z: number; hx: number; hz: number; top: numb
 export const HALFWAY = { x: -99, z: -117.5, half: 4.6, top: 76.78, low: 74.19 };
 export const STONE_GAME = { x: -10.5, z: -315.7, half: 2.4, top: 87.02, low: 82 };
 
+/** How far in the rim of a round plinth reaches; the deck inside it (`helipadDeck`) begins there. */
+const PLINTH_IN = 5.1;
 const COPING = 0.42, LIP = 0.08, THICK = 0.17, JOINT = 0.012;
 
 /** Takes away the ground that would stand out of a terrace, with a slope up from its edge. Works on the loaded data. */
@@ -100,6 +104,28 @@ export class TerraceMason {
     return m;
   }
 
+  /** A round wall in courses, with a rim of long curved stones that leaves the middle open. */
+  plinth(t: Plinth): Masonry {
+    const m = this.m = new Masonry(), w = this.world, TAU = Math.PI * 2, P = (a: number, y: number, r: number): P3 => [t.x + Math.sin(a) * r, y, t.z + Math.cos(a) * r];
+    this.wet = false;
+    const ground = (a: number) => w.terrainAt(t.x + Math.sin(a) * (t.r + 0.12), t.z + Math.cos(a) * (t.r + 0.12));
+    for (let y = t.top - THICK; y > t.low - 0.6;) {
+      const y0 = y - this.rnd(0.24, 0.34), shift = this.rnd(0, 1), joints = this.cut(0, TAU, 0.5 / t.r, 0.95 / t.r).map((a) => a + shift);
+      for (let i = 1; i < joints.length; i++) {
+        const a = joints[i - 1], b = joints[i], c = (a + b) / 2;
+        if (Math.min(ground(a), ground(b)) > y + 0.05) continue;
+        m.face(P(a, y0, t.r), P(b, y0, t.r), P(b, y, t.r), P(a, y, t.r), Math.sin(c), Math.cos(c), this.rnd(0.012, 0.04), this.tone(0.98, y));
+      }
+      y = y0;
+    }
+    const n = Math.round(TAU * t.r / 0.88), gap = JOINT / 2 / t.r;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + gap, b = (i + 1) / n * TAU - gap, c = (a + b) / 2, y = t.top + this.rnd(0.001, 0.006), out = t.r + LIP, inn = PLINTH_IN;
+      m.slab([P(a, y, out), P(c, y, out), P(b, y, out), P(b, y, inn), P(c, y, inn), P(a, y, inn)], THICK, this.tone(1.06, t.top), 0.018, 0.5);
+    }
+    return m;
+  }
+
   /** Posts with a bud on top, a panel and a handrail between them; open where the steps come up. */
   private balustrade(t: Terrace, ox: number, oz: number, P: (s: number, y: number, out: number) => P3): void {
     const m = this.m, w = this.world, H = t.half, IN = -0.17, E = H + IN, open = !!t.entry && t.entry[0] === ox && t.entry[1] === oz;
@@ -145,13 +171,17 @@ export class TerraceMason {
     return m;
   }
 
-  build(terraces: Terrace[], flights: Stair[][], assets: GameAssets, dressing: Dressing): void {
+  build(terraces: Terrace[], plinths: Plinth[], flights: Stair[][], assets: GameAssets, dressing: Dressing): void {
     const tex = assets.tex, opts: FoliageOpts = { kind: 'tri-stone', windAmp: 0, barkTex: tex.stone_c, barkNormal: tex.stone_n, barkScale: 0.5, cutaway: false };
     const core = new Masonry(), one = new THREE.Matrix4(), near = [];
     for (const t of terraces) {
       const h = t.half - 0.02, y = t.top - 0.045;       // what the joints show, and all that is seen from afar
       core.slab([[t.x - h, y, t.z - h], [t.x + h, y, t.z - h], [t.x + h, y, t.z + h], [t.x - h, y, t.z + h]], t.top - t.low + 1, [0.56, 0.55, 0.51], 0.01, 0.8);
       near.push({ geometry: this.terrace(t).geometry(), matrix: one, far: 260, shade: 90 });
+    }
+    for (const t of plinths) {
+      core.slab(Array.from({ length: 36 }, (_, k): P3 => [t.x + Math.sin(k / 18 * Math.PI) * (t.r - 0.03), t.top - 0.05, t.z + Math.cos(k / 18 * Math.PI) * (t.r - 0.03)]), t.top - t.low + 1, [0.56, 0.55, 0.51], 0.01, 0.8);
+      near.push({ geometry: this.plinth(t).geometry(), matrix: one, far: 200, shade: 60 });
     }
     for (const f of flights) near.push({ geometry: this.flight(f).geometry(), matrix: one, far: 260, shade: 60 });
     const mat = makePropMaterial(opts), depth = makeDepthMaterial(opts);
