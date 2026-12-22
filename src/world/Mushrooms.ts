@@ -63,7 +63,7 @@ export class Mushrooms {
     return m;
   }
 
-  private put(geos: [THREE.BufferGeometry, THREE.BufferGeometry], matrix: THREE.Matrix4, tint: THREE.Color, near = NEAR, far = FAR, shade = 30): void {
+  private put(geos: [THREE.BufferGeometry, THREE.BufferGeometry], matrix: THREE.Matrix4, tint: THREE.Color, near = NEAR, far = FAR, shade = 13): void {
     this.items.push({ geometry: geos[0], matrix, tint, far: near, shade }, { geometry: geos[1], matrix, tint, near, far, shade });
   }
 
