@@ -11,6 +11,7 @@
  * In a browser `isApp` is false and nothing here does anything.
  */
 import './app.css';
+import type { Splash } from '../ui/splash/Splash';
 
 /** Where the newest build of the game is published (GitHub Pages, deployed on every push to main). */
 const SITE = 'https://t1doo.github.io/island-game/';
@@ -55,18 +56,17 @@ let laterReady: (() => void) | null = null;
  * Run before the game starts loading. Resolves when loading should go ahead with the build on the phone; if a
  * newer build was fetched in time, the page restarts instead and this never resolves.
  *
- * @param label the loading screen's status line
- * @param bar   the loading screen's progress bar
+ * @param screen the start screen, which shows how the download goes
  */
-export async function updateBeforeLoading(label: HTMLElement, bar: HTMLElement): Promise<void> {
+export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress'>): Promise<void> {
   if (!isApp) return;
-  const splash = document.querySelector('.splash-inner');
+  const corner = document.querySelector('.splash-corner'), below = document.querySelector('.splash-load');
   try {
     const info = await call<Info>('info');
     const version = document.createElement('div');
     version.className = 'app-version';
     version.textContent = `版本 ${info.version} · ${buildDate(info.build)}`;
-    splash?.append(version);
+    corner?.append(version);
   } catch (err) {
     console.warn('app: no update support', err);
     return;
@@ -78,38 +78,40 @@ export async function updateBeforeLoading(label: HTMLElement, bar: HTMLElement):
   const gate = new Promise<void>((r) => { proceed = r; });
   const skip = document.createElement('button');
   skip.type = 'button'; skip.className = 'app-skip'; skip.textContent = '先玩，稍后再更新';
-  skip.addEventListener('click', () => { waiting = false; skip.remove(); proceed(); });
+  // the button stands where the lines about the island are, so those step aside while it is there
+  const offer = (on: boolean) => { below?.classList.toggle('asking', on); if (on) below?.append(skip); else skip.remove(); };
+  skip.addEventListener('click', () => { waiting = false; offer(false); proceed(); });
 
   bridge!.addListener('LiveUpdate', 'found', ((e: { size: number }) => {
     found = true;
     if (!waiting) return;
-    label.textContent = `发现新版本，正在准备（${mb(e.size)} MB）…`;
-    splash?.append(skip);
+    screen.say(`发现新版本，正在准备（${mb(e.size)} MB）…`);
+    offer(true);
   }) as (data: never) => void);
   bridge!.addListener('LiveUpdate', 'progress', ((e: { done: number; total: number }) => {
     if (!waiting) return;
-    label.textContent = `正在下载新版本 ${mb(e.done)} / ${mb(e.total)} MB`;
-    bar.style.width = `${Math.round((e.total ? e.done / e.total : 1) * 100)}%`;
+    screen.say(`正在下载新版本 ${mb(e.done)} / ${mb(e.total)} MB`);
+    screen.progress(e.total ? e.done / e.total : 1);
   }) as (data: never) => void);
 
-  label.textContent = '正在检查更新…';
+  screen.say('正在检查更新…');
   setTimeout(() => { if (!found && waiting) { waiting = false; proceed(); } }, navigator.onLine === false ? 0 : CHECK_WAIT_MS);
 
   call<SyncResult>('sync', { url: SITE }).then(async (res) => {
     if (res.status === 'shell' && res.apk) offerInstaller(res.apk);
     if (res.status !== 'ready') return;
     if (!waiting) { laterReady?.(); pendingRestart = true; return; }
-    label.textContent = '更新好了，正在进入新版本…';
-    bar.style.width = '100%';
-    skip.remove();
+    screen.say('更新好了，正在进入新版本…');
+    screen.progress(1);
+    offer(false);
     const done = await call<{ applied: boolean }>('apply');
     if (done.applied) return new Promise<void>(() => {});   // the app reloads the page: hold the loading screen
   }).catch((err) => {
     console.warn('app: update check failed', err);          // offline or the site is unreachable: play what is here
-  }).then(() => { waiting = false; skip.remove(); proceed(); });
+  }).then(() => { waiting = false; offer(false); proceed(); });
 
   await gate;
-  bar.style.width = '0%';
+  screen.progress(0, '正在加载…');
 }
 
 let pendingRestart = false;
@@ -138,7 +140,7 @@ function offerInstaller(apk: string): void {
   a.className = 'app-installer';
   a.href = apk;
   a.textContent = '有新的安装包，点这里下载后安装（存档会保留）';
-  document.querySelector('.splash-inner')?.append(a);
+  document.querySelector('.splash-corner')?.prepend(a);
 }
 
 /**

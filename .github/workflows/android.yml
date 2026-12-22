@@ -105,8 +105,15 @@ jobs:
       - name: Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
       - run: npm ci
+      # The game draws everything on the island at once before play. The emulator draws in software: that takes it
+      # minutes, and it then stops itself as hung. So this build starts without that pass (?nowarm), all else is the same.
       - name: Build the web game and copy it into the app
-        run: npm run android
+        run: |
+          npm run build
+          sed -i 's|<head>|<head><script>history.replaceState(null, "", "?nowarm")</script>|' dist/index.html
+          grep -c '?nowarm' dist/index.html
+          node tools/app/manifest.mjs
+          npx cap sync android
       - name: Build the debug installer
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
@@ -129,11 +136,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           script: node tools/app/device-test.mjs
-      - name: Did this machine run out of memory?
+      - name: Why did the emulator go away
         if: failure()
         run: |
-          sudo dmesg -T | grep -iE "out of memory|oom|killed process|segfault|trap|general protection" | tail -20 || true
-          free -m; nproc
+          free -m
+          sudo dmesg | grep -iE "out of memory|oom|segfault|killed process" | tail -20 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -162,7 +162,7 @@ try {
   const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
   const watched = watchLoading();
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the game to load').finally(watched);
+  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load').finally(watched);
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
@@ -193,7 +193,7 @@ try {
   check('running the downloaded build', second.build === NEWER && second.downloaded === true, JSON.stringify(second));
   check('save kept across the update', await js(`localStorage.getItem('device-test-save')`) === 'kept');
   check('nothing more to fetch', (await native('sync', { url: HOST })).status === 'current');
-  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return !document.getElementById('start-btn')?.disabled ? 'ready' : l.startsWith('出错了') ? l : ''; })()`, 600, 'the updated game to load');
+  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the updated game to load');
   check('the updated game loads from the downloaded files', loaded === 'ready', loaded);
   await shot('3-updated');
 
@@ -222,6 +222,8 @@ try {
   failed++;
   log('FAIL', err.message, '| requests seen by the test site:', requests.length);
   await shot('error');
+  try { log('last status line:', await js(`document.getElementById('load-label')?.textContent + ' | visible: ' + document.visibilityState`, 20000)); } catch (e) { log('the page does not answer:', e.message); }
+  try { log(sh(`dumpsys meminfo ${APP} | grep -E "TOTAL PSS|TOTAL:|Native Heap|GL mtrack|Unknown" | head -8`)); log(sh('free -m | head -2')); } catch { /* no device */ }
 } finally {
   // a crash or a kill for lack of memory shows here, not in the page
   try { log('processes that died:\n' + sh(`logcat -d | grep -iE "has died|exited due to signal|Fatal signal|lowmemorykiller|OutOfMemory|onRenderProcessGone" | grep -iE "island|webview|sandboxed|OutOfMemory" | tail -12 || true`)); } catch { /* no device */ }
