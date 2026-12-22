@@ -36,7 +36,7 @@ export const PUBLIC_SITES: VillaSite[] = [
   {
     // 篝火木屋: an A-frame of three levels behind the camp, its glass gable looking over the fire to the bay; open cookhouse beside it
     id: 'camp', name: '篝火木屋', x: -66, z: 158, rot: 0, pad: 3.45, floor: 0.6,
-    flat: [-8.8, -7.6, 14, 4], blend: 4, rounds: [[4, 17, 5.2, 2.62, 3.5]],
+    flat: [-8.8, -7.6, 14, 4], blend: 4, rounds: [[4, 17, 5.2, 2.62, 3.5, 3.95]],
     bare: [[-8, -7.2, 8, 8.7], [7.8, -1.2, 14, 8.7], [-2.6, 8.4, 2.6, 13], [-5, -9, -2.4, -6], [0, 13, 8, 21], [-1, 14.6, 9, 19.4]],
     pits: [], clear: [[-8, 8, 14, 12], [-2, 12, 10, 22]], lamp: 0.8,
   },

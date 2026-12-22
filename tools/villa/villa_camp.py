@@ -287,8 +287,39 @@ FIRE = (4.0, 17.0)                              # the camp's fire (src/world/Pro
 YARD = 2.62 - 4.05
 
 
+# the way of the stone trail past the fire, as src/world/Trail.ts lays it (middle line, in the building's own metres), and half its width
+TRAIL = [(x + 66, z - 158) for x, z in ((-51.52, 170.31), (-53.21, 169.20), (-55.0, 168.5), (-56.83, 168.48), (-58.71, 169.05), (-60.67, 169.91), (-62.59, 170.77), (-64.53, 171.46), (-66.56, 172.26), (-68.51, 172.9), (-70.3, 173.04))]
+TRAIL_HALF = 1.12
+
+
+def beside_trail(pts):
+    """What is left of a flat stone outside the trail's kerb: [(x, z), …], maybe empty."""
+    mx, mz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    best = None
+    for (ax, az), (bx, bz) in zip(TRAIL, TRAIL[1:]):
+        dx, dz = bx - ax, bz - az
+        t = min(1, max(0, ((mx - ax) * dx + (mz - az) * dz) / (dx * dx + dz * dz)))
+        d = math.hypot(ax + dx * t - mx, az + dz * t - mz)
+        if best is None or d < best[0]:
+            n = math.hypot(dx, dz)
+            best = (d, ax, az, dz / n, -dx / n)                      # a point of the line and the direction across it, towards the fire
+    _, ax, az, nx, nz = best
+    if (FIRE[0] - ax) * nx + (FIRE[1] - az) * nz < 0:
+        nx, nz = -nx, -nz
+    side = lambda p: (p[0] - ax) * nx + (p[1] - az) * nz - TRAIL_HALF - 0.012      # noqa: E731
+    out = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        a, b = side(p), side(q)
+        if a >= 0:
+            out.append(p)
+        if a * b < 0:
+            out.append((p[0] + (q[0] - p[0]) * a / (a - b), p[1] + (q[1] - p[1]) * a / (a - b)))
+    area = abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(out, out[1:] + out[:1]))) / 2 if len(out) > 2 else 0
+    return out if area > 0.012 else []
+
+
 def fire_ring(v):
-    """Flagstones in rings round the fire; they stop where the trail passes on the side of the house."""
+    """Flagstones in rings round the fire, with a raised rim; on the side of the house they are cut to the kerb of the trail."""
     rnd = random.Random(11)
     cx, cz = FIRE
     r = 1.22
@@ -297,15 +328,15 @@ def fire_ring(v):
         shift = rnd.random()
         for i in range(n):
             a0, a1 = (2 * math.pi * (i + shift + d) / n for d in (0.02, 0.98))
-            am, q0, q1 = (a0 + a1) / 2, r + 0.015, r + w - 0.015
-            if cz + math.cos(am) * (r + w / 2) < 14.35 and r > 2.3:
-                continue
+            q0, q1 = r + 0.015, r + w - 0.015
             top = YARD + rnd.uniform(0.02, 0.034) + (0.05 if k == 5 else 0)
-            P = lambda a, q, y: (cx + math.sin(a) * q, y, cz + math.cos(a) * q)      # noqa: E731
+            P = lambda a, q: (cx + math.sin(a) * q, cz + math.cos(a) * q)      # noqa: E731
             j = [rnd.uniform(-0.015, 0.015) for _ in range(4)]
-            top4 = [P(a0, q0 + j[0], top), P(a1, q0 + j[1], top), P(a1, q1 + j[2], top), P(a0, q1 + j[3], top)]
-            v.trim.poly(top4, 'travertine' if k == 5 else 'fieldstone', normal=(0, 1, 0))
-            for (p, q) in zip(top4, top4[1:] + top4[:1]):
-                mx, mz = (p[0] + q[0]) / 2 - (top4[0][0] + top4[2][0]) / 2, (p[2] + q[2]) / 2 - (top4[0][2] + top4[2][2]) / 2
-                v.trim.poly([p, q, (q[0], YARD - 0.06, q[2]), (p[0], YARD - 0.06, p[2])], 'fieldstone', normal=(mx, 0, mz))
+            stone = beside_trail([P(a0, q0 + j[0]), P(a1, q0 + j[1]), P(a1, q1 + j[2]), P(a0, q1 + j[3])])
+            if not stone:
+                continue
+            v.trim.poly([(x, top, z) for x, z in stone], 'travertine' if k == 5 else 'fieldstone', normal=(0, 1, 0))
+            mx, mz = sum(p[0] for p in stone) / len(stone), sum(p[1] for p in stone) / len(stone)
+            for p, q in zip(stone, stone[1:] + stone[:1]):
+                v.trim.poly([(p[0], top, p[1]), (q[0], top, q[1]), (q[0], YARD - 0.06, q[1]), (p[0], YARD - 0.06, p[1])], 'fieldstone', normal=((p[0] + q[0]) / 2 - mx, 0, (p[1] + q[1]) / 2 - mz))
         r += w
