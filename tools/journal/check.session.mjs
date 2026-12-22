@@ -1,5 +1,6 @@
 // The travel journal and the camera, from the shutter to a restart. On a computer:
-//   node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"          (without `fresh`: saves are part of it)
+//   node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze&nowarm"
+// (without `fresh`: saves are part of it; the one start that counts shaders warms up all the same)
 let failed = 0;
 const check = (name, ok, info = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info === '' ? '' : '  ' + JSON.stringify(info)}`); if (!ok) { failed++; process.exitCode = 1; } };
 /** A save from before the journal existed. */
@@ -13,8 +14,9 @@ export default async ({ page, run }) => {
   const draw = () => run((g) => { g.renderEnabled = true; g.step(1 / 30); g.renderEnabled = false; });
   const ready = () => page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
   const counts = () => run((g) => Object.fromEntries(g.journal.sections.map((s) => [s.id, s.stamps ? s.stamps().filter((x) => x.got).length : s.marks().filter((x) => x.got).length])));
+  const start = async (warm) => { const u = new URL(page.url()); if (warm) u.searchParams.delete('nowarm'); else u.searchParams.set('nowarm', ''); await page.goto(u.href, { waitUntil: 'load' }); await ready(); };
   await page.evaluate((old) => { localStorage.clear(); for (const k in old) localStorage.setItem(k, JSON.stringify(old[k])); }, OLD);
-  await page.reload({ waitUntil: 'load' }); await ready();
+  await start(true);
   await run((g) => { g.renderEnabled = false; }); await step(60);
   const was = await counts();
   check('an old save fills the journal', was.places >= 5 && was.people === 2 && was.animals === 5 && was.fish === 1 && was.sea === 2 && was.best === 1, was);
@@ -36,7 +38,7 @@ export default async ({ page, run }) => {
   await run((g) => { g.atlas.seen.add('forestLake'); }); await run((g) => { g.menu.open('journal'); }); await step(40);
   check('a new place gets today’s date', await run((g) => Object.entries(g.journal.save.days).some(([k, d]) => k.includes('forestLake') && d)));
 
-  await page.reload({ waitUntil: 'load' }); await ready(); await run((g) => g.album.ready); await run((g) => { g.renderEnabled = false; }); await step(60);
+  await start(false); await run((g) => g.album.ready); await run((g) => { g.renderEnabled = false; }); await step(60);
   const kept = await run((g) => g.album.list.map((p) => [p.w, p.h, p.place]));
   check('the photos are there after a restart', JSON.stringify(kept) === JSON.stringify(shots), kept);
   const size = await run(async (g) => { const b = await g.album.file(g.album.list[1].id); const i = await createImageBitmap(b); return [b.type, b.size, i.width, i.height]; });

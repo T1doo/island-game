@@ -71,8 +71,9 @@
 - **手账**：手册里的“手账”页。去过的地方、认识的人、动物、鱼、海里和沙里的发现、宝箱、最好成绩各是一章；没见过的只有剪影。照片墙里点开一张可以写一句话、存到设备、做成明信片。山顶木框拍的照片也会贴进来。
 - 手账只读各系统自己的存档，从不改写；它自己只记每张邮票第一次出现的日子（`island.journal.v1`）。照片在 IndexedDB（`src/game/photo/Album.ts`），不占 localStorage。安卓应用里由外壳的 `Photos` 插件存进相册（`src/game/photo/save.ts`）。
 - 给手账加一章：`game.journal.add({ id, title, icon, say, stamps, marks })`，现有的七章都在 `src/ui/journal/sections.ts`。
-- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`（`raw` 里没有的图沿用拼图上原来的，所以只拍新的就行）。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
-- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze"`（旧存档、拍照、重开游戏）。
+- 邮票上的图是从游戏里拍的：开着开发服务器运行 `node tools/journal/shoot.mjs`，再运行 `python3 tools/journal/pack.py`。加了地方就在 `tools/journal/views.mjs` 里给它写一个角度；加了居民、动物、鱼不用写。没有图的邮票会退回图标，不会出错。
+- 检查：`node tools/shots/session.mjs tools/journal/check.session.mjs "nosound&t=10&freeze&nowarm"`（旧存档、拍照、重开游戏）；真正按开始按钮进打包好的游戏：`node tools/journal/start.mjs`（加 `phone` 是手机）。
+- 重做了一个地方以后，只重拍它的邮票：`node tools/journal/shoot.mjs views <地点 id>`，再运行 `pack.py`，其他图会原样留着。
 
 ## 大船和小帆船
 
