@@ -56,7 +56,6 @@ const BLURB: Record<string, string> = {
   spawn: '旅程开始的地方，月牙湾的白沙滩',
   camp: '火塘边可以歇歇脚',
   pier: '伸进海里的木栈桥和小渔屋',
-  surfShack: '长浪滩后面的茅草小酒吧',
   islet: '泻湖中间的小沙洲，沙子里好像埋着什么',
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };

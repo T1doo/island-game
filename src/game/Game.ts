@@ -49,7 +49,7 @@ import { Waterworks } from '../world/Waterworks';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
-import { applyVillaPads, clearVillaPads } from '../villa/pads';
+import { applyVillaPads, clearVillaPads, pavedRounds } from '../villa/pads';
 import { Cave } from '../cave/Cave';
 import { Echo } from '../cave/Echo';
 import { Villas } from '../villa/Villas';
@@ -332,8 +332,7 @@ export class Game {
     { const s = this.sites, l = this.landmarks.spots; l.statues = s.statues; l.ring = s.stones; l.dolmen = s.dolmen; l.tents = s.tents; l.tables = [...s.tables, ...this.landmarks.peak.tables]; }
     this.landmarks.peak.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave(this.sites.floors);
-    this.landmarks.furnish(scenery.placed);
+    this.grass.pave([...this.sites.floors, ...pavedRounds()]);
     this.cave.dress(this.dressing);
     this.landmarks.build(this.dressing);
     this.north.build(assets, this.dressing);
@@ -403,7 +402,7 @@ export class Game {
     this.scene.add(this.campfire.group);
     this.interact.providers.push((pl) => this.roast.offer(pl));
     this.interact.providers.push((pl, time) => this.campfire.offer(pl, time));
-    this.places = new Places(this.world, scenery.placed);
+    this.places = new Places(this.world);
     this.scene.add(this.places.group);
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, -0.06, '风之崖', wind.scope.y);
     { const t = this.sites.tower; this.places.telescope(t.x - 0.3, t.z - 2.35, Math.PI - 0.25, -0.12, '瞭望塔', t.y + TOWER_DECK); }
@@ -413,7 +412,6 @@ export class Game {
       this.places.telescope(x, z, Math.atan2(bay.x - x, bay.z - z), Math.atan2(y + 1.44 - 2, Math.hypot(bay.x - x, bay.z - z)), '望海阁', y);
       this.places.telescope(d.x - 5.4, d.z - 2.75, -Math.PI * 0.62, 0.2, '望海峰', d.y);
     }
-    this.places.onDrink = () => this.snacks.eat('juice');
     this.interact.providers.push((pl) => this.places.offer(pl));
     // things to play with: the beach ball by the volleyball net, stone towers to add to at a few quiet spots
     this.ball = new BeachBall(this.world, 57.5, 207.2);
@@ -425,7 +423,7 @@ export class Game {
       this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
-    this.interact.poseHint = (pl) => this.places.hint(pl) ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
+    this.interact.poseHint = (pl) => this.places.hint() ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
     this.interact.providers.push((pl) => this.sites.offer(pl));
     this.interact.providers.push((pl) => this.landmarks.offer(pl));
     this.interact.providers.push((pl) => this.signs.offer(pl.pos));
