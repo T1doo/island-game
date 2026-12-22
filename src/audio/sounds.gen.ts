@@ -67,13 +67,19 @@ export const SHOTS = {
   flap: 2,
 } as const;
 
-/** music: file public/audio/music/<name>.mp3 */
+/** music: file public/audio/music/<name>.mp3; mood says when it plays */
 export const MUSIC = {
-  sunset_plains: { title: "Sunset Plains", duration: 329.7 },
-  meadow_thoughts: { title: "Meadow Thoughts", duration: 149.7 },
-  seaside_village: { title: "Seaside Village", duration: 75.9 },
-  another_august: { title: "Another August", duration: 206.6 },
-  midnight_sands: { title: "Midnight Sands", duration: 155.0 },
+  island_meet_and_greet: {"title": "Island Meet and Greet", "author": "Kevin MacLeod", "mood": "day", "duration": 217.0},
+  carefree: {"title": "Carefree", "author": "Kevin MacLeod", "mood": "day", "duration": 205.1},
+  life_of_riley: {"title": "Life of Riley", "author": "Kevin MacLeod", "mood": "day", "duration": 235.4},
+  rainbows: {"title": "Rainbows", "author": "Kevin MacLeod", "mood": "day", "duration": 219.4},
+  chee_zee_beach: {"title": "Chee Zee Beach", "author": "Kevin MacLeod", "mood": "day", "duration": 203.4},
+  glitter_blast: {"title": "Glitter Blast", "author": "Kevin MacLeod", "mood": "day", "duration": 177.8},
+  beachfront_celebration: {"title": "Beachfront Celebration", "author": "Kevin MacLeod", "mood": "day", "duration": 187.3},
+  moonlight_beach: {"title": "Moonlight Beach", "author": "Kevin MacLeod", "mood": "night", "duration": 240},
+  tiki_bar_mixer: {"title": "Tiki Bar Mixer", "author": "Kevin MacLeod", "mood": "night", "duration": 212.4},
+  bossa_antigua: {"title": "Bossa Antigua", "author": "Kevin MacLeod", "mood": "night", "duration": 240},
+  somewhere_sunny: {"title": "Somewhere Sunny", "author": "Kevin MacLeod", "mood": "night", "duration": 114.7},
 } as const;
 
 export type LoopName = keyof typeof LOOPS;

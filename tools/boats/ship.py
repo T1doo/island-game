@@ -635,6 +635,31 @@ def crate(P, c, h, yaw=0.0, solid=True):
         P.solid(c[0] - e, c[0] + e, c[1], c[1] + 2 * hy, c[2] - e, c[2] + e)
 
 
+def door_leaf(P, hinge, sx):
+    """A panelled leaf of the cabin door, folded back flat against the inside wall and hooked there: it leaves the
+    whole doorway free (a leaf in the doorway would cut through whoever walks in)."""
+    R = rot_y(-sx * 1.44)
+    wide, top, thick = 0.54, 2.08, 0.024
+
+    def part(kind, u0, u1, h0, h1, half, col, t=0.0, **k):
+        box(P, kind, hinge + R @ v3(t, (h0 + h1) / 2, -(u0 + u1) / 2), (half, (h1 - h0) / 2, (u1 - u0) / 2), col, R=R, **k)
+    stile, low, rails = 0.085, 0.03, ((0.03, 0.2), (0.86, 1.0), (top - 0.1, top))
+    for u in (0.0, wide - stile):
+        part('wood', u, u + stile, low, top, thick, TEAK, vary=0.03)
+    for h0, h1 in rails:
+        part('wood', stile, wide - stile, h0, h1, thick - 0.001, TEAK, vary=0.03)
+    for (_, h0), (h1, _) in zip(rails, rails[1:]):
+        part('wood', stile - 0.01, wide - stile + 0.01, h0 - 0.01, h1 + 0.01, 0.009, DARKW)
+        part('wood', stile + 0.04, wide - stile - 0.04, h0 + 0.04, h1 - 0.04, 0.017, TEAK, ch=0.007, vary=0.03)
+    for h in (0.24, 1.04, 1.84):      # hinges
+        part('brass', -0.022, 0.0, h - 0.055, h + 0.055, 0.011, BRASS, ch=0.004, vary=0)
+        for t in (-1, 1):
+            part('brass', 0.0, 0.07, h - 0.045, h + 0.045, 0.002, BRASS, t=t * (thick + 0.002), ch=0.001, vary=0)
+    for t in (-1, 1):                 # plate and knob
+        part('brass', wide - 0.065, wide - 0.022, 0.84, 1.04, 0.003, BRASS, t=t * (thick + 0.003), ch=0.001, vary=0)
+        ball(P, 'brass', hinge + R @ v3(t * (thick + 0.036), 0.95, -(wide - 0.044)), 0.026, BRASS, 10, 7)
+
+
 def bulkheads(P):
     """The painted front walls of the cabin and the forecastle, with doors, windows and gilded trim."""
     P.asset = 'ship_hull'
@@ -674,12 +699,13 @@ def bulkheads(P):
             box(P, 'gilt', v3(sx * x, y1 - 0.12, z + 0.11), (0.15, 0.07, 0.05), GOLD, vary=0)
             box(P, 'gilt', v3(sx * x, MAIN + 0.08, z + 0.11), (0.14, 0.08, 0.045), GOLD, vary=0)
         box(P, 'paint', v3(sx * 1.75, 3.72, z + 0.075), (0.5, 0.28, 0.02), NAVY, vary=0)
-        # door leaf standing open against the inside wall
-        R = rot_y(sx * 1.35)
-        box(P, 'wood', v3(sx * 0.58, 4.34, z - 0.1) + R @ v3(-sx * 0.27 * 0, 0, -0.27), (0.03, 1.02, 0.26), TEAK, R=R)
+        door_leaf(P, v3(sx * 0.57, MAIN, z - 0.125), sx)
         lantern(P, v3(sx * 0.82, 5.05, z + 0.3), 0.11)
         beam(P, 'brass', v3(sx * 0.82, 5.3, z + 0.1), v3(sx * 0.82, 5.3, z + 0.32), 0.012, 0.012, BRASS)
     P.solid(-0.6, 0.6, 5.42, QUARTER, z - 0.16, z + 0.16, 1)
+    # the sill closes the joint between the deck outside and the cabin floor
+    box(P, 'wood', v3(0, MAIN + 0.004, z - 0.02), (0.56, 0.022, 0.13), DARKW)
+    box(P, 'brass', v3(0, MAIN + 0.026, z - 0.02), (0.5, 0.005, 0.045), BRASS, ch=0.002, vary=0)
     beam(P, 'gilt', v3(-w - 0.1, QUARTER - 0.02, z + 0.14), v3(w + 0.1, QUARTER - 0.02, z + 0.14), 0.06, 0.12, GOLD, vary=0)
     # an arched crest over the door
     box(P, 'paint', v3(0, 5.6, z + 0.09), (0.7, 0.12, 0.03), NAVY, vary=0)
@@ -942,9 +968,8 @@ def rug(P, c, hx, hz, col, edge):
             box(P, 'cloth', np.array(c) + v3(x, 0.003, s * (hz + 0.04)), (0.01, 0.003, 0.05), CREAM, ch=0.001)
     p = np.array(c) + UP * 0.012
     for k in range(3):
-        a = 0.62 - 0.2 * k
-        R = rot_y(math.pi / 4)
-        q = [p + UP * 0.002 * k + R @ v3(sx * a, 0, sz * a) * (1, 1, 1.25) for sx, sz in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+        a, b = ((h - 0.28) * (0.9 - 0.29 * k) for h in (hx, hz))      # a lozenge that stays inside the border
+        q = [p + UP * 0.002 * k + d for d in (v3(-a, 0, 0), v3(0, 0, b), v3(a, 0, 0), v3(0, 0, -b))]
         quadpanel(P, 'cloth', *q, edge if k % 2 == 0 else col)
 
 
