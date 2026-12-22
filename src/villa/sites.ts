@@ -23,6 +23,8 @@ export interface VillaSite {
   fill?: number;
   /** how bright the lamps are compared with how they were baked (default 1) */
   lamp?: number;
+  /** Furniture indoors is drawn up to this many metres (130 if not given). Only for a house whose windows show little of it, by day and at night. */
+  indoors?: number;
 }
 
 export const VILLAS: VillaSite[] = [
@@ -66,7 +68,7 @@ export const VILLAS: VillaSite[] = [
     flat: [-18.5, -15, 22, 18.5], blend: 8,
     bare: [[-17, -13.5, 17, 17.2], [16.5, -12.6, 21, -6.2]],
     pits: [],
-    clear: [[-19, 14, 19, 22]], fill: 0.3,
+    clear: [[-19, 14, 19, 22]], fill: 0.3, indoors: 70,
   },
   ...PUBLIC_SITES,
 ];
