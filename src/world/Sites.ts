@@ -7,6 +7,7 @@ import type { Dressing, PlaceOptions } from './Dressing';
 import type { LampSpot } from './LampGlow';
 import { Batch, type Route } from './Route';
 import { TOWER_DECK, TOWER_GANGWAY } from './Tower';
+import { TENTS } from './tents';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -58,6 +59,7 @@ export class Sites {
     this.beach();
     this.shores();
     this.mountain();
+    this.camps();
   }
 
   private rnd(): number {
@@ -156,9 +158,8 @@ export class Sites {
     this.rests.push({ x: -86, y: w.terrainAt(-86, 203) + 0.66, z: 203, yaw: 1.2 + Math.PI / 2, pose: 'lie', text: '躺到吊床上', r: 1.6 });
     this.put('buoys', -91, 212, 0.4, { solid: 'low' }, 1.2);
     this.put('netRack', -91.5, 206, 0.9, { solid: 'post' }, 2.4);
-    // camp: a bench, a second tent and a wood store round the fire
-    this.put('woodpile', -52.8, 175.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
-    this.tent(-52, 180.5, -2.2, 0xe6d3a4);
+    // camp: a bench and a wood store round the fire
+    this.put('woodpile', -52.1, 174.4, Math.PI + 0.45, { solid: 'low' }, 1.5);
     // bathing platform off the beach
     {
       const x = -20, z = 262;
@@ -219,6 +220,9 @@ export class Sites {
       // open sides (+Z / -Z of the model) towards the trail, and steps up from that side
       const e = this.towardsTrail(s.x, s.z), yaw = Math.atan2(e[0], e[1]);
       this.terrace(s.x, s.z, 4.6, top, s.low, e);
+      const foot = this.stairs[this.stairs.length - 1], way = this.beside(foot.x, foot.z, 0);      // slabs from the path to the lowest step
+      this.route.trail.spur([[way.x, way.z], [foot.x + e[0] * 0.1, foot.z + e[1] * 0.1]], true);
+      this.route.openRail(foot.x, foot.z, 3);
       this.put('hexPavilion', s.x, s.z, yaw, { y: top, solid: 'low', kinds: ['rock'], far: 480 }, 0);
       for (let k = 0; k < 6; k++) w.addCollider(s.x + Math.cos(k * Math.PI / 3 + yaw) * 2.6, s.z - Math.sin(k * Math.PI / 3 + yaw) * 2.6, 0.2);
       this.signs.push({ text: '半山亭', x: s.x + Math.sin(yaw) * 2.45, y: top + 3.28, z: s.z + Math.cos(yaw) * 2.45, yaw, w: 1.2, h: 0.44, o: { color: '#e9c46a' } });
@@ -249,9 +253,8 @@ export class Sites {
       this.route.openRail(x + TOWER_GANGWAY.x, z + TOWER_GANGWAY.z, 1.6);
       this.rests.push({ x: x + 2.35, y: y + TOWER_DECK + 0.45, z: z - 2.0, yaw: -Math.PI / 2, pose: 'chair', text: '坐下歇歇脚', r: 1.1 });
     }
-    // a tent at the edge of the forest clearing, looking across it
-    this.tent(-94, 120, 2.05, 0xa9b886);
-    this.put('woodpile', -90.4, 121.8, 0.5, { solid: 'low' }, 1.2);
+    // the wood store of the tent at the edge of the clearing
+    this.put('woodpile', -89.9, 123.3, 0.5, { solid: 'low' }, 1.2);
     this.put('logBench', -88.8, 116.2, 2.05, { solid: 'low' }, 1.5);
     this.rests.push({ x: -88.8, y: w.terrainAt(-88.8, 116.2) + 0.495, z: 116.2, yaw: 2.05, pose: 'chair', text: '坐在长凳上', r: 1.5 });
     // the stone heads of the north shoulder look out to sea
@@ -317,19 +320,26 @@ export class Sites {
         this.lamps.push({ x: x + Math.sin(yaw) * 0.55, y: h + 1.35, z: z + Math.cos(yaw) * 0.55, r: 3.5, color: [0.85, 0.4, 0.22], halo: 0.5 });
       }
     }
-    // along the trail: stone lanterns, cairns at the bends, bamboo groves in the lower forest
-    let lastLamp = 300, lastGrove = -200, lastCairn = 0, side = 1;
-    for (let i = 330; i < S.length - 40; i++) {
+    // along the trail: stone lanterns on the kerb's level, two or three cairns up on the bare mountain, bamboo groves in the lower forest
+    const T = this.route.trail.side;
+    this.lamps.push(...T.lamps);
+    this.rests.push(...T.seats.map((t) => ({ ...t, pose: 'chair' as const, text: '坐在石凳上歇歇脚', r: 0.9 })));
+    let lastLamp = 300, lastGrove = -200, lastCairn = 420, side = 1;
+    for (let i = this.route.plan.gate + 12; i < S.length - 40; i++) {
       const s = S[i];
-      if (s.kind !== 0) continue;
-      const x = s.x - s.dz * 1.9 * side, z = s.z + s.dx * 1.9 * side;
-      const ok = Math.abs(w.terrainAt(x, z) - s.y) < 0.7 && w.steepAt(x, z) > 0.85;
-      if (ok && s.dist - lastLamp > 58 && S[i - 3].kind === 0 && S[i + 3].kind === 0) {
-        this.put('stoneLantern', x, z, Math.atan2(s.x - x, s.z - z), { solid: 'tall', far: 220 }, 0.8);
-        lastLamp = s.dist; side = -side;
-      } else if (ok && s.dist - lastCairn > 95 && s.dist - lastLamp > 20) {
-        this.put(this.rnd() < 0.5 ? 'cairnA' : 'cairnB', x, z, this.rnd() * 6, { solid: 'low', far: 160 }, 0.7);
-        lastCairn = s.dist;
+      if (!s.half) continue;
+      if (s.dist - lastLamp > 58) {
+        const at = T.stand(i, side, 0.3, 0.3) ?? T.stand(i, -side, 0.3, 0.3);
+        if (at) {
+          this.put('stoneLantern', at.x, at.z, at.yaw, { y: at.y, solid: 'tall', far: 220 }, 0.8);
+          this.lamps.push({ x: at.x, y: at.y + 1.0, z: at.z, r: 5, color: [0.85, 0.46, 0.25], halo: 0.6, floor: s.y });
+          T.take(at.x, at.z, 0.4);
+          lastLamp = s.dist; side = -side;
+        }
+      }
+      if (s.dist - lastCairn > 190 && s.dist - lastLamp > 14) {
+        const at = T.stand(i, side, 0.75, 0.5, false) ?? T.stand(i, -side, 0.75, 0.5, false);
+        if (at) { this.put(lastCairn > 421 && s.dist < 800 ? 'cairnB' : 'cairnA', at.x, at.z, s.dist, { y: at.y - 0.05, solid: 'low', far: 160 }, 0.7); T.take(at.x, at.z, 0.6); lastCairn = s.dist; }
       }
       if (s.y < 120 && s.dist - lastGrove > 120) {
         const gx = s.x - s.dz * 7 * side, gz = s.z + s.dx * 7 * side;
@@ -370,19 +380,31 @@ export class Sites {
     }
   }
 
-  /** A wall tent on its plank floor, level with the highest ground under it; the door looks along `yaw`. */
-  private tent(x: number, z: number, yaw: number, tint: number): void {
-    const w = this.world, c = Math.cos(yaw), s = Math.sin(yaw);
-    let y = -1e9;
-    for (const a of [-1.4, 0, 1.4]) for (const b of [-1.8, 0, 1.8, 2.3]) y = Math.max(y, w.terrainAt(x + c * a + s * b, z - s * a + c * b));
-    y -= 0.04;
-    this.put('tent', x, z, yaw, { y, solid: 'mesh', tint, far: 320 }, 4);
-    this.tents.push({ x, y, z, yaw });
-    this.lamps.push({ x, y: y + 1.86, z, r: 2.4, color: [0.85, 0.52, 0.28], halo: 0.45, floor: y + 0.17 });
-    // no grass through the floor: squares along it, as it lies askew to the map
-    for (let a = -1.2; a <= 1.21; a += 0.4) for (let b = -1.6; b <= 2.01; b += 0.4) {
-      const px = x + c * a + s * b, pz = z - s * a + c * b;
-      this.floors.push({ minX: px - 0.3, maxX: px + 0.3, minZ: pz - 0.3, maxZ: pz + 0.3 });
+  /** The tents with their verandas (see tents.ts), standing on ground that has been made level for them. */
+  private camps(): void {
+    const w = this.world;
+    for (const t of TENTS) {
+      const c = Math.cos(t.yaw), s = Math.sin(t.yaw), at = (a: number, b: number) => ({ x: t.x + c * a + s * b, z: t.z - s * a + c * b });
+      const y = w.terrainAt(t.x, t.z) + 0.02, floor = y + 0.16;
+      this.put('tent', t.x, t.z, t.yaw, { y, solid: 'mesh', tint: t.tint, far: 320 }, 4.4);
+      { const p = at(0, 3); w.keepClear(p.x, p.z, 3.4); }
+      this.tents.push({ x: t.x, y, z: t.z, yaw: t.yaw });
+      this.lamps.push({ x: t.x, y: y + 1.86, z: t.z, r: 2.4, color: [0.85, 0.52, 0.28], halo: 0.45, floor });
+      for (const a of [-1.15, 1.15]) this.lamps.push({ ...at(a, 2.95), y: y + 1.9, r: 3.2, color: [0.32, 0.2, 0.11], halo: 0.5, floor });
+      { const p = at(1.16, 2.42); this.rests.push({ x: p.x, y: floor + 0.43, z: p.z, yaw: t.yaw - 0.35, pose: 'chair', text: '坐到帆布椅上', r: 0.9 }); }
+      // no grass through the floor: squares along it, as it lies askew to the map
+      for (let a = -1.6; a <= 1.61; a += 0.4) for (let b = -1.7; b <= 3.5; b += 0.4) {
+        const p = at(a, b);
+        this.floors.push({ minX: p.x - 0.3, maxX: p.x + 0.3, minZ: p.z - 0.3, maxZ: p.z + 0.3 });
+      }
+      if (!t.walk) continue;
+      const from = at(0, 3.95), [tx, tz] = t.walk, dx = tx - from.x, dz = tz - from.z, n = Math.round(Math.hypot(dx, dz) / 0.72);
+      for (let i = 0; i <= n; i++) {
+        const k = i / n, wind = Math.sin(k * 5) * 0.35 + (i % 2 ? 0.13 : -0.13), l = Math.hypot(dx, dz), x = from.x + dx * k - dz / l * wind, z = from.z + dz * k + dx / l * wind, yaw = Math.atan2(dx, dz);
+        const lean = Math.atan2(w.terrainAt(x - Math.sin(yaw) * 0.3, z - Math.cos(yaw) * 0.3) - w.terrainAt(x + Math.sin(yaw) * 0.3, z + Math.cos(yaw) * 0.3), 0.6);
+        this.put(i % 2 ? 'stepStoneA' : 'stepStoneB', x, z, yaw, { pitch: lean, sink: 0.06, far: 110, scale: 0.92 + 0.16 * this.rnd() }, 0.9);
+        this.floors.push({ minX: x - 0.3, maxX: x + 0.3, minZ: z - 0.26, maxZ: z + 0.26 });
+      }
     }
   }
 

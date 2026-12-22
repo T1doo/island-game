@@ -10,6 +10,7 @@ import { Crumbs } from './Crumbs';
 import { Rides } from './Rides';
 import { Ruins } from './Ruins';
 import { Vents } from './Vents';
+import { Whale, type WhaleHost } from './Whale';
 import { sharedLayers } from './stone';
 import { sharedCaustics } from './material';
 import { SeaFauna } from './SeaFauna';
@@ -28,13 +29,15 @@ export class Sea {
   readonly ruins: Ruins;
   readonly vents: Vents;
   readonly rides: Rides;
+  /** something far out, on some evenings */
+  whale: Whale | null = null;
   private crumbs = new Crumbs();
   /** the fruit in the bag; bananas feed fish */
   bag: { banana: number } = { banana: 0 };
   /** 0 = sand, 1 = reef rock (for tests and placement) */
   readonly rockAt = seaRockAt;
 
-  constructor(private world: World, assets: GameAssets, private player: Player) {
+  constructor(private world: World, private assets: GameAssets, private player: Player) {
     sharedCaustics.value = assets.tex.caustics;
     this.flora = new SeaFlora(world);
     this.fauna = new SeaFauna(world, assets, this.flora);
@@ -45,6 +48,9 @@ export class Sea {
     this.rides = new Rides(world, this.fauna, player);
     this.group.add(this.flora.group, this.fauna.group, this.dive.group, this.ruins.group, this.vents.group, this.crumbs.mesh);
   }
+
+  /** Once the places with a view of the sea are there. */
+  lookOut(host: WhaleHost): void { this.whale = new Whale(this.world, this.assets.tex.foam, host); this.group.add(this.whale.group); }
 
   /** 0.4 … 1 from the graphics setting: how much is placed and how many animals are about. */
   setDetail(detail: number): void { this.flora.density = detail; this.fauna.density = detail; }
@@ -100,5 +106,6 @@ export class Sea {
     this.crumbs.update(time);
     this.dive.fed = player.state === 'swim' && this.vents.inside(player.pos);
     this.dive.update(dt, time, cam, player, underwater && G.uWet.value > 0.5);
+    this.whale?.update(dt, time, cam);
   }
 }

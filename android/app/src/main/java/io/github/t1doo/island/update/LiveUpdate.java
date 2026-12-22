@@ -12,7 +12,7 @@ import java.io.InputStream;
  * The choice is handed to Capacitor through the setting it already reads at start-up (the "server base path"),
  * which Capacitor itself clears whenever a new installer is installed.
  *
- * A downloaded build is on trial until the page reports that it started. If it fails to start twice, the app
+ * A downloaded build is on trial until the page reports that the game has loaded. If that fails three times, the app
  * goes back to the installer's copy and never tries that build again, so a broken update cannot lock anyone out.
  */
 public final class LiveUpdate {
@@ -26,7 +26,7 @@ public final class LiveUpdate {
     private static final String TRIAL = "trial";
     private static final String TRIAL_RUNS = "trialRuns";
     private static final String BAD = "bad";
-    private static final int TRIAL_LIMIT = 2;
+    private static final int TRIAL_LIMIT = 3;   // more than two: a player may close the app while it loads
 
     private final Context context;
     private final SharedPreferences prefs;
@@ -74,7 +74,7 @@ public final class LiveUpdate {
         prefs.edit().putLong(TRIAL, build).putInt(TRIAL_RUNS, 0).apply();
     }
 
-    /** The page started: the build it came from is good. */
+    /** The game loaded: the build it came from is good. */
     public void confirm() {
         prefs.edit().remove(TRIAL).remove(TRIAL_RUNS).apply();
     }
@@ -99,7 +99,7 @@ public final class LiveUpdate {
         if (trial != 0 && trial == chosen) {
             int runs = prefs.getInt(TRIAL_RUNS, 0) + 1;
             if (runs >= TRIAL_LIMIT) {
-                Log.w(TAG, "build " + trial + " never started; going back");
+                Log.w(TAG, "build " + trial + " never finished loading; going back");
                 prefs.edit().putLong(BAD, trial).remove(TRIAL).remove(TRIAL_RUNS).apply();
                 capPrefs.edit().putString(CAP_PATH, "").apply();
                 bundles.remove(trial);

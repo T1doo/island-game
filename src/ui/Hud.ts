@@ -38,7 +38,7 @@ export class Hud {
           <div><span class="key wide">Shift</span> 奔跑　<span class="key wide">空格</span> 跳跃</div>
           <div><span class="key wide">鼠标</span> 转动视角　<span class="key wide">滚轮</span> 远近　<span class="key">P</span> 第一人称</div>
           <div><span class="key">E</span> 互动：开宝箱、爬树、摘果子、坐下</div>
-          <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">B</span> 跳舞　按住 <span class="key">V</span> 更多动作</div>
+          <div><span class="key">Z</span> 坐　<span class="key">X</span> 躺　<span class="key">B</span> 跳舞　<span class="key">V</span> 更多动作</div>
           <div><span class="key">1</span> 喝椰子　<span class="key">2</span> 吃香蕉</div>
           <div><span class="key">3</span><span class="key">4</span> 拿道具　<span class="key">F</span> 使用　<span class="key">G</span> 滑翔伞　<span class="key">J</span> 喷气背包</div>
           <div><span class="key">K</span> 盖房子　<span class="key">M</span> 大地图　<span class="key">C</span> 蹲走 / 跑动时翻滚 / 下潜</div>
@@ -72,7 +72,7 @@ export class Hud {
   drawMini: ((g: CanvasRenderingContext2D, size: number, x: number, z: number, yaw: number) => void) | null = null;
   private promptEl: HTMLElement; private noticeEl: HTMLElement; private bagEl: HTMLElement;
   private noticeTimer = 0; private promptText = ''; private bagText = '';
-  private clockText = ''; private night: boolean | null = null;
+  private clockText = ''; private icon = '';
 
   /** Brief message above the prompt, e.g. after picking something up. */
   notify(text: string): void {
@@ -98,12 +98,13 @@ export class Hud {
   }
   setVisible(v: boolean): void { this.root.style.display = v ? '' : 'none'; }
 
-  update(dt: number, s: { clock: string; hour: number; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
+  update(dt: number, s: { clock: string; hour: number; weather: string; zone: string; zoneBlurb?: string; x: number; z: number; yaw: number; camYaw: number; fast: boolean; hint: string; prompt: { key: string; text: string } | null; bag: { coconut: number; banana: number } }): void {
     // (the page is only touched when something changes: writing the same text again still costs a layout)
     const clock = s.clock + (s.fast ? ' ⏩' : '');
     if (clock !== this.clockText) { this.clockText = clock; this.clockEl.textContent = clock; }
     const night = s.hour < 5.6 || s.hour > 18.6;
-    if (night !== this.night) { this.night = night; this.iconEl.className = night ? 'moon' : 'sun'; }
+    const icon = s.weather === 'clear' ? (night ? 'moon' : 'sun') : `sky-${s.weather}`;
+    if (icon !== this.icon) { this.icon = icon; this.iconEl.className = icon; }
     if (s.zone !== this.lastZone) {
       this.lastZone = s.zone;
       this.zoneEl.textContent = s.zone;
