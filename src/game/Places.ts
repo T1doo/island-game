@@ -20,10 +20,6 @@ const FURNITURE: Record<string, [number, number, number, number, Anim, string][]
     [-0.95, -1.95, 1.04, -Math.PI / 2, 'chair', '坐到桌边'],
     [2.05, 1.45, 1.04, -Math.PI / 2, 'chair', '坐在门廊的长凳上'],
   ],
-  pavilion: [
-    [-0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'], [0.95, -2.03, 0.74, 0, 'chair', '坐在长凳上'],
-    [-2.03, 0.2, 0.74, Math.PI / 2, 'chair', '坐在长凳上'], [2.03, 0.2, 0.74, -Math.PI / 2, 'chair', '坐在长凳上'],
-  ],
   beachBar: [-1.5, -0.5, 0.5, 1.5].map((x) => [x, 1.5, 0.72, Math.PI, 'chair', '坐上吧台凳'] as [number, number, number, number, Anim, string]),
 };
 
@@ -52,10 +48,6 @@ export class Places {
     for (const b of buildings) {
       for (const [x, z, h, yaw, pose, text] of FURNITURE[b.name] ?? []) this.spots.push({ x: b.x + x, y: b.y + h, z: b.z + z, yaw, pose, text, r: pose === 'lie' ? 1.25 : b.name === 'beachBar' ? 0.6 : 0.8 });
       if (b.name === 'beachBar') this.bars.push(b);
-      if (b.name === 'pavilion') {         // beside the deck, on the side with the widest view
-        const [yaw, sky] = this.openView(b.x, b.z, b.y + 1.8);
-        this.telescope(b.x + Math.sin(yaw) * 4.3, b.z + Math.cos(yaw) * 4.3, yaw, -0.03 - Math.atan(sky), '望海亭');      // trained just over the nearest skyline
-      }
     }
   }
 
@@ -130,18 +122,6 @@ export class Places {
   get steady(): number { return this.using ? 0.2 : 1; }
 
   // ---------------------------------------------------------------- telescope
-  /** The compass direction with the lowest skyline, seen from a point (where a lookout's view is widest), and that skyline's slope. */
-  private openView(x: number, z: number, eye: number): [number, number] {
-    let best = 0, low = 1e9;
-    for (let a = 0; a < 24; a++) {
-      const yaw = a * Math.PI / 12, sx = Math.sin(yaw), sz = Math.cos(yaw);
-      let sky = -1e9;
-      for (let d = 6; d < 900; d *= 1.2) sky = Math.max(sky, (Math.max(0, this.world.terrainAt(x + sx * d, z + sz * d)) - eye) / d);
-      if (sky < low) { low = sky; best = yaw; }
-    }
-    return [best, low];
-  }
-
   /** `floor`: the height it stands at when that is a deck and not the ground. */
   telescope(x: number, z: number, yaw: number, pitch: number, name: string, floor?: number): void {
     const w = this.world, y = floor ?? w.terrainAt(x, z);
