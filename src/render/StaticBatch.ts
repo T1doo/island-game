@@ -27,6 +27,9 @@ export class StaticBatch extends THREE.BatchedMesh {
   private readonly spheres: Float32Array;     // x, y, z, r of each item
   private readonly fars: Float32Array;
   private readonly shades: Float32Array;
+  /** what the view and the shadow map want to see, and what is switched on at the moment */
+  private readonly inView: Uint8Array;
+  private readonly inShadow: Uint8Array;
   private readonly shown: Uint8Array;
 
   /** `keep`: the attributes the material needs (all when null); every geometry must have the same ones (see `layoutOf`). */
@@ -40,7 +43,7 @@ export class StaticBatch extends THREE.BatchedMesh {
       ids.set(g, this.addGeometry(packed(g, keep)));
     }
     const n = items.length, s = new THREE.Sphere();
-    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1);
+    this.spheres = new Float32Array(n * 4); this.fars = new Float32Array(n); this.shades = new Float32Array(n); this.shown = new Uint8Array(n).fill(1); this.inView = new Uint8Array(n).fill(1); this.inShadow = new Uint8Array(n).fill(1);
     items.forEach((it, i) => {
       this.addInstance(ids.get(it.geometry)!);
       this.setMatrixAt(i, it.matrix);
@@ -61,19 +64,30 @@ export class StaticBatch extends THREE.BatchedMesh {
     uploadOnly(this.geometry, true);
   }
 
-  /** The renderer asks this before each pass; the answer also settles which copies that pass draws. */
+  /**
+   * The renderer asks this for each pass, but it asks for the view first, then for the shadow map, and only then draws
+   * the view. So the answers are kept apart, and `onBeforeRender` and `onBeforeShadow` switch the copies.
+   */
   override intersectsFrustum(frustum: THREE.Frustum): boolean {
-    const shadow = frustum === pass.shadow, S = this.spheres, cam = pass.eye, speck = this.speck ? pass.speck : 0, shown = this.shown, k = this.drawScale;
+    const shadow = frustum === pass.shadow, S = this.spheres, cam = pass.eye, speck = this.speck ? pass.speck : 0, to = shadow ? this.inShadow : this.inView, k = this.drawScale;
     if (this.shadowOnly && !shadow) return false;
     let any = false;
-    for (let i = 0, o = 0; i < shown.length; i++, o += 4) {
+    for (let i = 0, o = 0; i < to.length; i++, o += 4) {
       const c = _s.center.set(S[o], S[o + 1], S[o + 2]), r = (_s.radius = S[o + 3]), d = c.distanceTo(cam) - r;
       const see = d < this.fars[i] * k && (shadow ? d < this.shades[i] : r > speck * d) && frustum.intersectsSphere(_s);
       if (see) any = true;
-      if (see !== (shown[i] === 1)) { shown[i] = see ? 1 : 0; this.setVisibleAt(i, see); }
+      to[i] = see ? 1 : 0;
     }
     return any;
   }
+
+  private show(want: Uint8Array): void {
+    const shown = this.shown;
+    for (let i = 0; i < want.length; i++) if (want[i] !== shown[i]) { shown[i] = want[i]; this.setVisibleAt(i, want[i] === 1); }
+  }
+
+  override onBeforeRender: THREE.BatchedMesh['onBeforeRender'] = (...a) => { this.show(this.inView); THREE.BatchedMesh.prototype.onBeforeRender.apply(this, a); };
+  override onBeforeShadow: THREE.BatchedMesh['onBeforeShadow'] = (...a) => { this.show(this.inShadow); THREE.BatchedMesh.prototype.onBeforeShadow.apply(this, a); };
 }
 
 /** Names and sizes of a geometry's attributes: only equal ones can share a batch. */

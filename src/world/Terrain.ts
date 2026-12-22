@@ -211,9 +211,9 @@ export class Terrain {
         .replace('#include <map_fragment>', /* glsl */ `
           #ifdef CAVE_HOLE
           {
-            // a cave mouth: nothing is drawn where the ground lies inside the passage (a tenth of a metre in)
+            // a cave mouth: nothing is drawn where the ground lies inside the passage (some centimetres in)
             vec3 hq = (vWPos - uHoleOrigin) / uHoleSize;
-            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4769) {
+            if (hq.x > 0.0 && hq.y > 0.0 && hq.z > 0.0 && hq.x < 1.0 && hq.y < 1.0 && hq.z < 1.0 && texture(uHoleVol, hq).r < 0.4785) {
               // Far off, the passage behind the mouth is not drawn: there the opening is filled with its darkness instead
               // of being left open to the sky behind the island. It changes over grain by grain.
               float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
