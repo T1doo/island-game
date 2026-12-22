@@ -9,7 +9,7 @@ const PER = 170;
 /** Where air rises from the sea floor: a diver who swims into the bubbles can fill their lungs without going up. */
 const SPOTS: [number, number][] = [
   [SEA_SITES.ruins.x + 19, SEA_SITES.ruins.z - 4], [SEA_SITES.arch.x + 2, SEA_SITES.arch.z + 7], [SEA_SITES.blueHole.x + 5, SEA_SITES.blueHole.z + 3],
-  [60, 545], [-118, 645], [140, 648], [262, 470], [-250, 520],
+  [22, 486], [-118, 645], [140, 648], [262, 470], [-250, 520],
 ];
 
 /** Chimneys on the sea floor with columns of bubbles. The bubbles are a formula of time in the vertex shader. */

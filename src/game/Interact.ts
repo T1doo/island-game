@@ -28,7 +28,7 @@ export type OfferProvider = (player: Player, time: number) => Offer | null;
 /** Kept as a second name for OfferProvider. */
 export type Provider = OfferProvider;
 
-const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸']);
+const BEACH = new Set(['月牙湾', '长浪滩', '翡翠泻湖', '海滩营地', '海岸', '石门岛', '双角岛', '椰影礁']);
 
 /**
  * Works out what the player can do right here (climb this tree, pick that fruit, lie on this lounger…),
