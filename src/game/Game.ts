@@ -46,6 +46,7 @@ import { TOWER_DECK } from '../world/Tower';
 import { registerVegetationSolids } from '../world/Solids';
 import { TYPES as VEG_TYPES, Vegetation } from '../world/Vegetation';
 import { Waterworks } from '../world/Waterworks';
+import { RANGE_FLOORS } from '../world/Range';
 import { World } from '../world/World';
 import { Campfire } from './Campfire';
 import { tagFruit } from './Fruit';
@@ -109,6 +110,7 @@ import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
 import { Build, PLOT } from './build/Build';
 import { Slumber } from './play/Slumber';
+import { Towels } from './play/Towels';
 import { Crowns } from './build/Crowns';
 import { keepSavedHouses } from './build/Save';
 import { Landmarks } from '../world/Landmarks';
@@ -234,6 +236,7 @@ export class Game {
   readonly railway: Railway;
   /** the player's own houses */
   readonly slumber: Slumber;
+  readonly towels: Towels;
   readonly build: Build;
   readonly ball: BeachBall;
   private balls: BeachBall[];
@@ -388,7 +391,7 @@ export class Game {
     this.landmarks.peak.build(assets, this.dressing);
     this.isles.house.build(assets, this.dressing);
     this.landmarks.lamps.push(...this.sites.lamps);
-    this.grass.pave([...this.sites.floors, ...pavedGround()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS]);
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
@@ -807,7 +810,8 @@ export class Game {
         },
       });
       this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
-      this.slumber.onDawn = () => this.fauna.dawn();
+      this.towels = new Towels({ player: this.player, camera: this.camera, store: this.play.store, villas: this.villas });
+      this.slumber.onDawn = () => { this.fauna.dawn(); this.towels.dawn(); };
       this.villas.onBed = () => this.slumber.lie('躺在床上');
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
@@ -1465,7 +1469,7 @@ export class Game {
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
-    this.slumber.update(dt); this.build.update(dt, this.time);
+    this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time);
     const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
