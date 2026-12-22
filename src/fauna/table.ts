@@ -56,7 +56,7 @@ export const HOMES: Home[] = [
   { kind: 'hen', n: 4, x: -146, z: 94, r: 9 }, { kind: 'rooster', n: 1, x: -146, z: 94, r: 9 }, { kind: 'chick', n: 5, x: -144, z: 96, r: 4 },
   { kind: 'hen', n: 3, x: 262, z: 276, r: 8 }, { kind: 'rooster', n: 1, x: 262, z: 276, r: 8 }, { kind: 'chick', n: 4, x: 260, z: 278, r: 4 },
   // pigs with their young in the clearing and in the rain forest
-  { kind: 'pig', n: 1, x: -104, z: 78, r: 10 }, { kind: 'piglet', n: 4, x: -103, z: 80, r: 6 },
+  { kind: 'pig', n: 1, x: -108, z: 94, r: 9 }, { kind: 'piglet', n: 4, x: -107, z: 95, r: 6 },
   { kind: 'pig', n: 2, x: 122, z: 28, r: 12 }, { kind: 'piglet', n: 3, x: 121, z: 30, r: 7 },
   // goats where it is steep and windy
   { kind: 'goat', n: 5, x: -350, z: -172, r: 20 }, { kind: 'goat', n: 3, x: -30, z: -300, r: 14 }, { kind: 'goat', n: 3, x: -96, z: -100, r: 13 }, { kind: 'goat', n: 3, x: 140, z: -210, r: 12 },
