@@ -12,6 +12,7 @@ import type { BasaltCoast } from '../../world/BasaltCoast';
 import type { BeachSpots } from '../../world/Beaches';
 import { Beach } from '../beach/Beach';
 import { Basket } from '../cliff/Basket';
+import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
 import type { Offer } from '../Interact';
 import { Balloon } from './Balloon';
@@ -180,6 +181,7 @@ export class Play {
     this.show = spots.feast ? new NightShow(ctx, spots.feast, this.fireworks, host.touch) : null;
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.flume];
+    this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.callers, this.tide, this.blowhole);
     if (this.peak) this.toys.push(this.peak);
