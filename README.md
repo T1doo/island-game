@@ -287,6 +287,8 @@ node tools/splash/look.mjs             # 不加载游戏，直接看各种屏幕
 
 几条要守的规矩：
 
+- **每次合并前都要真的开始一次**：`GAME_URL=… node tools/perf/start.mjs`（手机加 `PHONE=1`，第一次来玩加 `NEW=1`）。它像玩家一样点“开始探索”，让浏览器自己一帧帧跑；别的脚本用 `auto=1&manual=1` 手动走帧，看不到只有真正开始时才会出的错。
+- 某个系统出错时，`src/core/guard.ts` 只停下那个系统，在控制台报告一次，其余照常运行；连续出错的会休息 5 秒再试。直接挂在 `Game` 上、每帧调用 `update` 等方法的新系统会自动受到保护。
 - 植物（`src/world/Vegetation.ts`）按 16 米见方的地块整块处理，每种模型全岛只有一组实例化网格，每帧只把看得见的地块抄进去。投影子的是另一组（`casters`），只在画阴影贴图时显示，而且只包含影子能落进视野的地块。不要再给植物逐块建网格。
 - 草（`src/world/Grass.ts`）切成小块，只画镜头里的。
 - 灯不能在游玩中出现或消失（会让所有着色器重编），不用时把亮度设成 0。
@@ -310,6 +312,7 @@ node tools/shots/session.mjs tools/perf/parts.session.mjs "fresh&nosound&pos=-60
 node tools/shots/session.mjs tools/perf/hitches.session.mjs "fresh&nosound"    # 巡游一圈，找卡顿帧和游玩中的编译、上传
 SIZE=480x270 node tools/shots/session.mjs tools/perf/audit.session.mjs "fresh&nosound"   # 二十个热闹地点的调用、三角形、脚本时间；DETAIL=1 看是谁花的，PLACES 选地点，加 &touch 看手机
 PHONE=1 GAME_URL=http://localhost:5173/ node tools/perf/load.mjs                # 载入要多久、下载多少、贴图和模型占多少内存
+GAME_URL=http://localhost:4174/ node tools/perf/start.mjs                       # 照真人的步骤开始一次（点“开始”、游戏自己跑），出错或画面停住就算失败；改了开场或主循环之后一定要跑
 node tools/shots/session.mjs tools/perf/check.session.mjs "fresh&nosound"      # 植物分批和画质阶梯的功能检查
 ```
 
