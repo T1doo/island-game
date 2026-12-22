@@ -10,6 +10,7 @@ import { Crumbs } from './Crumbs';
 import { Rides } from './Rides';
 import { Ruins } from './Ruins';
 import { Vents } from './Vents';
+import { BowRiders, type BowHost } from './BowRiders';
 import { Whale, type WhaleHost } from './Whale';
 import { sharedLayers } from './stone';
 import { sharedCaustics } from './material';
@@ -31,6 +32,8 @@ export class Sea {
   readonly rides: Rides;
   /** something far out, on some evenings */
   whale: Whale | null = null;
+  /** company for a fast boat */
+  pod: BowRiders | null = null;
   private crumbs = new Crumbs();
   /** the fruit in the bag; bananas feed fish */
   bag: { banana: number } = { banana: 0 };
@@ -51,6 +54,8 @@ export class Sea {
 
   /** Once the places with a view of the sea are there. */
   lookOut(host: WhaleHost): void { this.whale = new Whale(this.world, this.assets.tex.foam, host); this.group.add(this.whale.group); }
+  /** Once there are boats. */
+  company(host: BowHost): void { this.pod = new BowRiders(this.world, this.assets.tex.foam, host); this.group.add(this.pod.group); }
 
   /** 0.4 … 1 from the graphics setting: how much is placed and how many animals are about. */
   setDetail(detail: number): void { this.flora.density = detail; this.fauna.density = detail; }
@@ -107,5 +112,6 @@ export class Sea {
     this.dive.fed = player.state === 'swim' && this.vents.inside(player.pos);
     this.dive.update(dt, time, cam, player, underwater);
     this.whale?.update(dt, time, cam);
+    this.pod?.update(dt, time);
   }
 }

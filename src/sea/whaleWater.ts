@@ -8,7 +8,8 @@ export class Spray {
   private at: THREE.InstancedBufferAttribute; private go: THREE.InstancedBufferAttribute; private how: THREE.InstancedBufferAttribute;
   private next = 0; private touched = false;
 
-  constructor(private cap: number) {
+  /** `near`: seen from close by, so drops are drawn out along their way and mist is torn finer. */
+  constructor(private cap: number, near = false) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2);
     g.index = q.index; g.setAttribute('position', q.attributes.position);
     const make = (name: string) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
@@ -16,9 +17,9 @@ export class Spray {
     for (let i = 0; i < cap; i++) this.at.setW(i, -1e6);
     g.instanceCount = cap;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: allUniforms(), transparent: true, depthWrite: false, fog: false,
+      uniforms: { ...allUniforms(), uNear: { value: near ? 1 : 0 } }, transparent: true, depthWrite: false, fog: false,
       vertexShader: /* glsl */ `
-        uniform float uTime; uniform vec3 uWind;
+        uniform float uTime; uniform vec3 uWind; uniform float uNear;
         attribute vec4 aAt;      // where, when
         attribute vec4 aGo;      // how fast, for how long
         attribute vec4 aHow;     // size, growth, weight (0 = hangs in the air, 1 = falls), strength
@@ -34,19 +35,22 @@ export class Spray {
           vP = p;
           vec4 v = viewMatrix * vec4(p, 1.0);
           float size = aHow.x + aHow.y * (1.0 - exp(-1.1 * t));
-          v.xy += position.xy * size;
+          vec2 fly = (viewMatrix * vec4(aGo.xyz * exp(-drag * t) - vec3(0.0, mix(0.09, 9.8, aHow.z) * t, 0.0), 0.0)).xy; float quick = length(fly);
+          vec2 along = quick > 0.01 ? fly / quick : vec2(0.0, 1.0);
+          v.xy += uNear * aHow.z > 0.5 ? (along.yx * vec2(1.0, -1.0) * position.x * 0.5 + along * position.y * (1.0 + min(quick * 0.22, 2.2))) * size : position.xy * size;
           gl_Position = projectionMatrix * v;
         }`,
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
+        uniform float uNear;
         varying vec2 vQ; varying vec3 vP; varying vec4 vK;
         void main() {
           float r = length(vQ);
           if (r > 1.0) discard;
-          vec2 uv = vQ * 0.16 + vec2(vK.w * 7.0, vK.w * 3.0);
+          vec2 uv = vQ * mix(0.16, 0.42, uNear) + vec2(vK.w * 7.0, vK.w * 3.0);
           float n = texture2D(uNoiseTex, uv + vK.x * 0.05).r * 0.65 + texture2D(uNoiseTex, uv * 2.7 - vK.x * 0.08).g * 0.35;
           // mist comes apart as it hangs; drops stay round
-          float puff = max(0.0, 1.0 - r * r), body = mix(puff * puff * smoothstep(0.3 + 0.32 * vK.x, 0.72 + 0.2 * vK.x, n + 0.3 * puff), smoothstep(1.0, 0.5, r), vK.y);
+          float puff = max(0.0, 1.0 - r * r), body = mix(puff * puff * smoothstep(0.3 + (0.32 + 0.12 * uNear) * vK.x, 0.72 + 0.2 * vK.x, n + (0.3 - 0.14 * uNear) * puff), smoothstep(1.0, 0.5, r), vK.y);
           float life = smoothstep(0.0, 0.05, vK.x) * pow(1.0 - vK.x, mix(1.4, 0.7, vK.y));
           vec3 ray = vP - uCamPos; float dist = length(ray); ray /= dist;
           // seen against the sun, spray glows
@@ -76,7 +80,8 @@ export class Marks {
   private at: THREE.InstancedBufferAttribute; private how: THREE.InstancedBufferAttribute;
   private next = 0; private touched = false;
 
-  constructor(private cap: number, foam: THREE.Texture) {
+  /** `fine`: how much finer the pattern of the foam is, for things seen from close by. */
+  constructor(private cap: number, foam: THREE.Texture, fine = 1) {
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2, 6, 6);
     g.index = q.index; g.setAttribute('position', q.attributes.position);
     this.at = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.how = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
@@ -85,7 +90,7 @@ export class Marks {
     for (let i = 0; i < cap; i++) this.at.setZ(i, -1e6);
     g.instanceCount = cap;
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { ...allUniforms(), tFoam: { value: foam } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      uniforms: { ...allUniforms(), tFoam: { value: foam }, uFine: { value: fine } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
       vertexShader: /* glsl */ `
         ${GLSL_COMMON}
         ${WAVES_GLSL}
@@ -105,15 +110,15 @@ export class Marks {
         }`,
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
-        uniform sampler2D tFoam;
+        uniform sampler2D tFoam; uniform float uFine;
         varying vec2 vQ; varying vec3 vP; varying vec3 vN; varying vec4 vK;
         void main() {
           float r = length(vQ), dist = distance(vP, uCamPos);
           if (r > 1.0) discard;
           vec2 uv = vP.xz;
-          float f = texture2D(tFoam, uv * 0.11 + uTime * vec2(0.012, 0.007)).r * 0.6 + texture2D(tFoam, uv * 0.27 - uTime * vec2(0.015, 0.004)).r * 0.55;
+          float f = texture2D(tFoam, uv * 0.11 * uFine + uTime * vec2(0.012, 0.007)).r * 0.6 + texture2D(tFoam, uv * 0.27 * uFine - uTime * vec2(0.015, 0.004)).r * 0.55;
           vec3 white = uSunColor * max(uSunDir.y, 0.05) * 0.34 + mix(uAmbient * 0.6, uSkyHorizon * (0.2 + 0.55 * uDay), 0.5), c; float a;
-          float wob = texture2D(uNoiseTex, uv * 0.021).r - 0.5;
+          float wob = texture2D(uNoiseTex, uv * 0.021 * uFine).r - 0.5;
           if (vK.y > 0.5) {
             // still water: no ripples, so it mirrors the sky in one piece, with a thin seam of foam where it wells outwards
             float e = r + wob * 0.55, ring = smoothstep(0.1, 0.0, abs(e - 0.74)) * smoothstep(0.42, 0.8, f + 0.16) * (1.0 - smoothstep(0.1, 0.6, vK.x));
@@ -124,7 +129,7 @@ export class Marks {
             c = mix(c, white, ring); a = max(a, ring * 0.8);
           } else {
             c = white;
-            a = smoothstep(1.0, 0.25, r + wob * 0.8) * smoothstep(0.22 + 0.55 * vK.x, 0.62 + 0.42 * vK.x, f + 0.2) * (1.0 - vK.x) * smoothstep(0.0, 0.04, vK.x);
+            a = smoothstep(1.0, uFine > 1.0 ? 0.0 : 0.25, r + wob * (uFine > 1.0 ? 1.5 : 0.8)) * smoothstep(0.22 + 0.55 * vK.x, 0.62 + 0.42 * vK.x + (uFine > 1.0 ? 0.3 : 0.0), f + 0.2) * (1.0 - vK.x) * smoothstep(0.0, 0.04, vK.x);
           }
           gl_FragColor = vec4(applyFog(c, dist), clamp(a * vK.z, 0.0, 0.96));
           #include <tonemapping_fragment>
