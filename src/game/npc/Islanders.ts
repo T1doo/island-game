@@ -551,7 +551,7 @@ export class Islanders {
   }
   private judged = false;
   private marks: { how: 'tuck' | 'dive' | 'swing' | 'flop'; t: number; called: boolean } | null = null;
-  private jury(): Npc[] { return this.all.filter((n) => n.owns('score10') && n.free && n.mode === 'stay' && this.toPlayer(n) < 24); }
+  private jury(): Npc[] { return this.all.filter((n) => n.owns('score10') && n.free && n.mode === 'stay' && n.pos.distanceTo(this.host.player.pos) < 24); }
   private judging(dt: number): void {
     const m = this.marks!, on = this.jury();
     m.t += dt;
@@ -559,7 +559,7 @@ export class Islanders {
     if (this.chat && on.some((n) => this.chat!.people.includes(n))) this.endChat();
     if (!m.called && m.t > 1.2) { m.called = true; this.call(on.find((n) => n.def.id === 'doudou') ?? on[0], strip(pick(COMMON.bravo))); this.hush = 12; }
     const c = this.host.camera, seen = V.copy(on[0].pos).setY(on[0].pos.y + 1.2).sub(c.position).normalize().dot(c.getWorldDirection(P)) > 0.6;
-    if (m.t < 1.5 || (!seen && m.t < 7)) return;
+    if (m.t < 1.5 || c.position.y < this.host.world.waterAt(c.position.x, c.position.z, 0) || (!seen && m.t < 9)) return;
     const worth = { tuck: [10, 10, 10], dive: [9, 10, 9], swing: [9, 8, 9], flop: [2, 2, 2] }[m.how];
     on.forEach((n, i) => n.respond('n_score', 6.6, 0.1 + i * 0.35 + Math.random() * 0.2, null, [`score${n.def.id === 'doudou' ? 10 : worth[i % 3]}` as ThingId]));
     this.marks = null;

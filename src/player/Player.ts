@@ -219,10 +219,12 @@ export class Player {
     this.poseLock = false; this.state = 'ground'; this.vel.set(0, 0, 0);
   }
 
+  /** the pose being left was a seat */
+  private seated = false;
   /** Whoever sat on an edge with nothing under the feet (a jetty, a bank) gets up on to what they sat on, not over the edge. */
   private offEdge(): void {
     const p = this.pos, h = this.character.height;
-    if (this.poseAnim !== 'chair' || this.world.groundAt(p.x, p.z, p.y + 0.5) > p.y - 0.3) return;
+    if (!this.seated || this.world.groundAt(p.x, p.z, p.y + 0.5) > p.y - 0.3) return;
     const top = p.y + 0.285 * h, back = 0.2 * h + 0.3, x = p.x - Math.sin(this.yaw) * back, z = p.z - Math.cos(this.yaw) * back;
     if (Math.abs(this.world.groundAt(x, z, top + 0.3) - top) < 0.2) p.set(x, top, z);
   }
@@ -588,7 +590,7 @@ export class Player {
         this.poseExit -= dt;
         if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       } else if (done || (!this.poseLock && (moving || jump) && this.poseTime > 0.35)) {
-        this.poseExit = this.character.exitTime(this.poseAnim);
+        this.poseExit = this.character.exitTime(this.poseAnim); this.seated = this.poseAnim === 'chair';
         this.poseAnim = 'idle';
         if (this.poseExit <= 0) { this.offEdge(); this.state = 'ground'; p.y = w.groundAt(p.x, p.z, p.y + 0.5); }
       }
