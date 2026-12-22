@@ -185,16 +185,10 @@ try {
   check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
-  // TEMPORARY: why is the skin black here
-  try {
-    const say = async (name, code) => { try { log('SKIN', name, JSON.stringify(await js(`(async () => { const P = __game.player.character, A = P.avatar ?? Object.values(P).find((v) => v && v.skinTex); const B = A.body, M = B.material; const face = A.face; ${code} })()`))); } catch (e) { log('SKIN', name, 'error', e.message); } };
-    const snap = async (name) => { await js(`(() => { const g = __game; g.renderEnabled = true; g.step(0.016); g.renderEnabled = false; })()`, 180000); await shot('skin-' + name); };
-    await say('facts', `const c = A.skinCanvas, d = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 8, 8).data; return { size: c.width, mid: [...d.slice(0, 4)], ver: A.skinTex.version, morph: B.morphTargetInfluences, tex: __game.renderer.capabilities.maxTextureSize, vert: B.geometry.attributes.position.count, rough: M.roughnessMap?.image?.width, normal: M.normalMap?.image?.width, attrs: Object.keys(B.geometry.attributes) };`);
-    await say('readback', `const r = __game.renderer, gl = r.getContext(), out = {}; for (const [k, t] of [['map', M.map], ['normal', M.normalMap], ['rough', M.roughnessMap]]) { const p = r.properties.get(t).__webglTexture; if (!p) { out[k] = 'none'; continue; } const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); const lv = []; for (const level of [0, 3, 6]) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p, level); const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER); const px = new Uint8Array(4); const at = (t.image.width >> level) >> 1; if (st === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(at, at, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); lv.push([st === gl.FRAMEBUFFER_COMPLETE, ...px]); } gl.deleteFramebuffer(f); out[k] = lv; } r.resetState(); return out;`);
-    await say('programs', `return { err: M.version, diag: __game.renderer.info.programs.filter((p) => p.diagnostics).map((p) => [p.name, JSON.stringify(p.diagnostics).slice(0, 300)]) };`);
-    await say('blank canvases', `const seen = new Map(), t = document.createElement('canvas'); t.width = t.height = 8; const g = t.getContext('2d', { willReadFrequently: true }); __game.scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap']) { const im = m[k]?.image; if (im instanceof HTMLCanvasElement && !seen.has(im)) { g.clearRect(0, 0, 8, 8); g.drawImage(im, 0, 0, 8, 8); let a = 0; for (const v of g.getImageData(0, 0, 8, 8).data) a += v; seen.set(im, [o.name || o.parent?.name || o.type, k, im.width + 'x' + im.height, a]); } } }); const all = [...seen.values()]; return { canvases: all.length, blank: all.filter((x) => !x[3]) };`);
-  } catch (e) { log('SKIN failed', e.message); }
-  server.close(); ws?.close(); process.exit(1);
+  // painted while the game loads; on Android a canvas on the graphics chip came out empty, and the skin was black
+  const skin = await js(`(() => { const c = __game.player.character.avatar.skinCanvas; return [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].join(); })()`);
+  check("the player's skin is painted", /,255$/.test(skin) && !skin.startsWith('0,0,0'), skin);
+
   // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
   const photo = (method, name, data) => js(`(async () => {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180;
