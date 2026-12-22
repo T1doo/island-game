@@ -666,7 +666,7 @@ export class Game {
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
-        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
+        weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
         newYear: NEW_YEAR.on,
       });
@@ -708,14 +708,15 @@ export class Game {
       this.interact.overlays.push((offer, hint) => this.sail.overlay(offer, hint));
       this.play.offShip = (p, r) => this.sail.offShip(p, r);
       this.train = new Train({
-        world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store,
+        world: this.world, player: this.player, rig: this.rig, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, first: () => this.first.on,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time,
         others: (each) => {
-          for (const n of this.npcs.all) if (!n.hidden && !n.away) each(n.pos.x, n.pos.y, n.pos.z, 0.3);
+          for (const n of this.npcs.all) if (!n.hidden && !n.away && !n.carried) each(n.pos.x, n.pos.y, n.pos.z, 0.3);
           for (const v of this.vehicles.sites()) if (v.kind === 'car') each(v.x, this.world.groundAt(v.x, v.z, 60), v.z, 1.5);
           for (const a of this.fauna.animals) if (a.placed) each(a.x, a.y, a.z, 0.4);
         },
       });
+      { const n = this.npcs.byId('qinjie'); if (n) n.carried = this.train.driver; this.train.driver.act = (clip) => { if (n && n.cue?.clip !== clip) n.cue = clip ? { clip } : null; }; }
       this.scene.add(this.train.group);
       this.interact.providers.unshift((pl) => this.train.offer(pl));
       this.interact.overlays.push((offer, hint) => this.train.overlay(offer, hint));
@@ -831,7 +832,7 @@ export class Game {
     this.vehicles.addTouch(this.touch);
     this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
-    this.atlas.vehicleSource = () => this.vehicles.sites();
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), this.train.site()];
 
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
@@ -1165,7 +1166,7 @@ export class Game {
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
     const v = this.vehicles.riding, row = this.play.boats.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
-    if (coach) return { kind: 'train', object: coach };
+    if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
     return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : null;
   }

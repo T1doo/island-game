@@ -2,7 +2,7 @@ import './atlas.css';
 import type { GameAssets } from '../../core/Assets';
 import type { World } from '../../world/World';
 import { AtlasPainter, PAPER, REGION, ROSE } from './paint';
-import { KINDS, REGIONS, collectSites, collectTrails, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
+import { KINDS, REGIONS, collectSites, collectTrails, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
 
 /** A treasure chest as the atlas needs it. Unopened chests are drawn as "?". */
 export interface AtlasChest {
@@ -517,6 +517,10 @@ export class Atlas {
         g.setLineDash([(w * 2.6) / s, (w * 2.1) / s]); g.lineCap = 'butt';
         g.globalAlpha = faded ? 0.35 : 1;
         g.strokeStyle = t.color; g.lineWidth = w / s;
+        if (t.id === RAILWAY) {          // sleepers first, the rails over them
+          g.setLineDash([(w * 0.7) / s, (w * 2) / s]); g.lineWidth = (w * 3) / s; g.stroke(path);
+          g.setLineDash([]); g.lineWidth = (w * 0.85) / s;
+        }
       }
       g.stroke(path);
       g.globalAlpha = 1;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AudioSystem } from '../../audio';
 import type { Input } from '../../core/Input';
 import type { CameraRig } from '../../player/CameraRig';
+import type { Character } from '../../player/Character';
 import type { Player } from '../../player/Player';
 import { beside, PLATFORM, railAt, railNear, STOPS, TANK } from '../../world/rail/line';
 import { bellAt, HAMLET, spoutHinge, stationFrame, type Frame } from '../../world/rail/Stations';
@@ -23,6 +24,8 @@ export interface TrainHost {
   world: World; player: Player; rig: CameraRig; audio: AudioSystem; synth: Synth; models: Models; store: Store;
   notify: (text: string) => void;
   hour: () => number;
+  /** seen through the player's eyes? */
+  first: () => boolean;
   /** Everybody and everything that might stand on the track: called with a function that takes a place and a radius. */
   others: (each: (x: number, y: number, z: number, r: number) => void) => void;
 }
@@ -35,6 +38,9 @@ const WAIT = 38;
 const AT = { drive: [-0.42, -1.3], fire: [0.05, -1.72], whistle: [0.45, -1.32] } as const;
 const V = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+
+/** The driver's places in the cab: at the handles, across from the player who drives, out of the way of the shovel. */
+const PLACE = [-0.5, -1.26], OTHER = [0.52, -1.16], ASIDE = [-0.6, -1.16], BASE = new THREE.Vector3();
 
 /** One vehicle as something solid that moves. */
 class Wagon implements Mover {
@@ -102,7 +108,8 @@ export class Train {
   readonly sound: TrainSound;
   readonly gauges: Gauges;
   /** the driver's place in the cab, for whoever plays the part: feet, turn and what he is at */
-  readonly driver = { pos: new THREE.Vector3(), yaw: 0, does: 'drive' as 'drive' | 'fire' | 'look' };
+  readonly driver: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null; act: (clip: string | null) => void } = { pos: new THREE.Vector3(), yaw: 0, hands: null, act: () => {} };
+  private post = new THREE.Vector2(-0.5, -1.26);
 
   constructor(private host: TrainHost) {
     const { world, models } = host;
@@ -131,7 +138,8 @@ export class Train {
   get ride(): '' | 'footplate' | 'stoke' { return this.driving ? 'footplate' : this.job ? 'stoke' : ''; }
   /** Is the player in the cab? */
   get inCab(): boolean { return this.aboard === 0 && this.host.player.pos.y > 0 && V.copy(this.host.player.pos).applyMatrix4(this.wagons[0].inverse).z < -0.6; }
-  get carriage(): THREE.Object3D | null { return this.model && this.aboard >= 2 ? this.model.cars[this.aboard].root : null; }
+  /** What the pets ride in while the player is on the train: the same carriage, or the tender behind the cab. */
+  get carriage(): THREE.Object3D | null { return this.model && this.aboard >= 0 ? this.model.cars[Math.max(1, this.aboard)].root : null; }
 
   /** Does somebody at this place stand in the way of the train, or in it? For people and animals that walk about. */
   blocks(x: number, z: number, r: number): boolean {
@@ -191,7 +199,7 @@ export class Train {
   overlay(offer: OfferNow, hint: (text: string) => void): void {
     if (this.job) { hint(this.job.from === 'tender' ? '一锹煤，稳稳送进炉膛' : '把煤扬到煤水车上'); return; }
     if (!this.driving) return;
-    hint('W 开大汽门 · S 关小 · 空格 刹车 · R 换前进后退 · Q 汽笛 · 按 E 交还司机');
+    hint('W 开大汽门 · S 关小 · 空格 刹车 · R 换前进后退 · Q 汽笛');
     offer('把火车交还司机', () => this.giveBack());
   }
 
@@ -247,7 +255,7 @@ export class Train {
 
   shovel(from: Job['from']): void {
     const pl = this.host.player;
-    pl.startPose('shovel', { lock: true, yaw: this.wagons[0].at.yaw });
+    pl.startPose(from === 'tender' ? 'shovel' : 'shovelUp', { lock: true, yaw: this.wagons[0].at.yaw });
     if (pl.state !== 'pose') return;
     this.job = { kind: 'shovel', t: 0, from, fed: false, took: false };
   }
@@ -382,13 +390,16 @@ export class Train {
   }
 
   /** The driver looks after fire and tender when nobody else does. */
-  private feeding = 0;
+  private feeding = -1;
   private tend(dt: number): void {
     const helped = this.clock - this.lastFed < 25;
-    if (this.feeding > 0) {
-      this.feeding -= dt;
-      if (this.feeding < 1 && this.feeding + dt >= 1) { this.fire = Math.min(1, this.fire + 0.3); this.coal = Math.max(0, this.coal - 0.03); }
-    } else if (this.fire < (this.inCab ? 0.24 : 0.45) && !helped && !this.job && this.coal > 0.02) this.feeding = 2.6;
+    const l = V.copy(this.host.player.pos).applyMatrix4(this.wagons[0].inverse), cab = this.inCab, free = !this.job && !(cab && Math.hypot(l.x - AT.fire[0], l.z - AT.fire[1]) < 0.75);
+    if (this.feeding >= 0) {
+      const t = (this.feeding += dt);
+      if (t >= 2.12 && t - dt < 2.12) { this.fire = Math.min(1, this.fire + 0.3); this.coal = Math.max(0, this.coal - 0.03); this.flare = 1; }
+      if (t > SHOVEL.length || this.job) { this.feeding = -1; if (this.model && !this.job) this.model.shovel.visible = false; }
+    } else if (this.fire < (cab ? 0.2 : 0.45) && !helped && free && this.coal > 0.02) this.feeding = 0;
+    if (this.fire < 0.12) this.fire = 0.12;       // (she never lets it go out)
     if (this.inCab && this.fire < 0.36 && !this.driving) this.once('low', '炉火小了，拿起铲子添点煤吧');
     if (this.mode === 'stand' && this.atTank && this.wait < WAIT - 6) {
       if (this.water < 0.35 && this.filling <= 0) this.filling = 8;
@@ -427,7 +438,7 @@ export class Train {
       this.draw(dt);
     }
     this.work(dt);
-    this.driverAt();
+    this.driverAt(dt);
     this.fittings(dt);
     this.noises(dt, near);
     if (near < 420) this.vapour(dt, near);
@@ -435,47 +446,26 @@ export class Train {
     this.gauges.show(this.aboard >= 0 || this.driving ? this : null, dt);
   }
 
-  private hand(side: 'L' | 'R', at: THREE.Vector3, o: { stick?: THREE.Vector3; knuckles?: THREE.Vector3 } = {}): void { this.host.player.character.reach(side, at, { ...o, idle: this.driving }); this.host.player.character.fingers(side, 0.88); }
-
   /** The player at the regulator, or with the shovel. */
   private work(dt: number): void {
     const pl = this.host.player, w = this.wagons[0], m = this.model;
     if (this.driving && m) {
       w.out(AT.drive[0], F, AT.drive[1], V);
       seat(pl, V.x, V.y, V.z, w.at.yaw, w.at.pitch * 0.5, 0);
-      m.root.updateMatrixWorld();
-      const fwd = Z.set(0, 0, 1).transformDirection(w.matrix), up = Y.set(0, 1, 0).transformDirection(w.matrix), left = X.set(1, 0, 0).transformDirection(w.matrix);
-      m.parts.regulator.localToWorld(W.set(-0.35, 0.045, -0.05));
-      this.hand('L', W, { stick: left, knuckles: D.copy(fwd).addScaledVector(up, 0.5).normalize() });
-      m.parts.reverser.localToWorld(W.set(0, 0.7, 0));
-      this.hand('R', W, { stick: up, knuckles: fwd });
+      this.handles(pl.character, true);
       return;
     }
     const j = this.job;
     if (!j || !m) return;
     j.t += dt;
-    const cab = j.from === 'tender', t: Toss = shovelAt(j.t, cab);
-    // where one stands, and the way to the fire (or up onto the tender)
-    let yaw: number, base: THREE.Vector3;
-    if (cab) { base = w.out(AT.fire[0], F, AT.fire[1], W); yaw = w.at.yaw; }
-    else { const p = beside(TANK.s, -1.36), r = railAt(TANK.s); base = W.set(p[0], this.host.world.groundAt(p[0], p[2], r.y), p[2]); yaw = Math.atan2(-r.dz, r.dx); }
-    yaw += t.yaw;
-    seat(pl, base.x, base.y, base.z, yaw, 0, 0);
-    const fx = Math.sin(yaw), fz = Math.cos(yaw), ce = Math.cos(t.lift), se = Math.sin(t.lift);
-    const s = m.shovel;
-    if (!s.parent) this.group.add(s);
-    s.visible = true;
-    // the shaft runs from the right hand forward: the shovel's -Y
-    D.set(fx * ce, se, fz * ce);
-    V.set(base.x + fx * t.out - fz * 0.1, base.y + t.high, base.z + fz * t.out + fx * 0.1);
-    Y.copy(D).negate(); Z.copy(UP).addScaledVector(D, -UP.dot(D)).normalize();
-    if (t.roll) Z.applyAxisAngle(D, t.roll);
-    X.crossVectors(Y, Z);
-    s.matrixAutoUpdate = true; s.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); s.position.copy(V);
-    m.lump.visible = t.load;
-    const side = W.set(-fz, 0, fx);      // to the right of the one who shovels
-    this.hand('R', V, { stick: X.copy(side).negate(), knuckles: D });
-    this.hand('L', V.addScaledVector(D, 0.44), { stick: D, knuckles: Y.copy(side).addScaledVector(UP, 0.35).normalize() });
+    const cab = j.from === 'tender', t = shovelAt(j.t, cab);
+    let yaw: number;
+    if (cab) { w.out(AT.fire[0], F, AT.fire[1], BASE); yaw = w.at.yaw; }
+    else { const p = beside(TANK.s, -1.36), r = railAt(TANK.s); BASE.set(p[0], this.host.world.groundAt(p[0], p[2], r.y), p[2]); yaw = Math.atan2(-r.dz, r.dx); }
+    BASE.x -= Math.sin(yaw) * t.step; BASE.z -= Math.cos(yaw) * t.step;
+    seat(pl, BASE.x, BASE.y, BASE.z, yaw + t.yaw, 0, 0);
+    if (this.host.first()) this.host.rig.pitch = ease(this.host.rig.pitch, t.load && t.lift > 0.1 ? 0.35 : 0.62, 4, dt);
+    this.swing(pl.character, BASE, yaw, t);
     if (t.load && !j.took) { j.took = true; this.host.audio.playAt('step_gravel', V.x, V.y, V.z, 0.5, 4, 40); this.coal = clamp(this.coal + (cab ? -0.035 : 0), 0, 1); }
     if (j.took && !t.load && !j.fed) {
       j.fed = true;
@@ -483,20 +473,59 @@ export class Train {
       else { this.coal = Math.min(1, this.coal + 0.12); this.host.audio.playAt('step_gravel', V.x, V.y, V.z, 0.6, 4, 40, 0.8); }
     }
     if (j.t >= SHOVEL.length) {
-      const again = cab ? 0.12 : 0;
       this.endJob();
-      if (cab) { w.out(AT.fire[0], F, AT.fire[1] + again, V); pl.endPose(V.x, V.z, V.y); } else pl.endPose();
+      if (cab) { w.out(AT.fire[0], F, AT.fire[1] + 0.12, V); pl.endPose(V.x, V.z, V.y); } else pl.endPose();
     }
+  }
+
+  /** The shovel as `t` has it, for somebody who stands at `base` with the fire (or the tender) in the direction `yaw`; and both their hands on it. */
+  private swing(ch: Character, base: THREE.Vector3, yaw: number, t: Toss): void {
+    const m = this.model!, s = m.shovel, fx = Math.sin(yaw + t.yaw), fz = Math.cos(yaw + t.yaw), ce = Math.cos(t.lift), se = Math.sin(t.lift);
+    if (!s.parent) this.group.add(s);
+    s.visible = true;
+    // the shaft runs from the right hand forward: the shovel's -Y
+    D.set(fx * ce, se, fz * ce);
+    V.set(base.x + fx * t.out - fz * 0.04, base.y + t.high, base.z + fz * t.out + fx * 0.04);
+    Y.copy(D).negate(); Z.copy(UP).addScaledVector(D, -UP.dot(D)).normalize();
+    if (t.roll) Z.applyAxisAngle(D, t.roll);
+    X.crossVectors(Y, Z);
+    s.matrixAutoUpdate = true; s.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); s.position.copy(V);
+    m.lump.visible = t.load;
+    const side = W.set(-fz, 0, fx);      // to the right of the one who shovels
+    ch.reach('R', V, { stick: X.copy(side).negate(), knuckles: D }); ch.fingers('R', 0.88);
+    ch.reach('L', V.addScaledVector(D, 0.26), { stick: D, knuckles: Y.copy(side).addScaledVector(UP, 0.35).normalize() }); ch.fingers('L', 0.88);
   }
   private flare = 0;
   private endJob(): void { this.job = null; if (this.model) this.model.shovel.visible = false; }
 
-  /** Where the driver is: at the regulator, or on the other side while the player drives, or out of the way of the shovel. */
-  private driverAt(): void {
-    const w = this.wagons[0], d = this.driver, away = this.driving, busy = !!this.job && this.job.from === 'tender';
-    w.out(away ? 0.5 : -0.5, F, away || busy ? -1.12 : -1.26, d.pos);
-    d.yaw = w.at.yaw + (busy ? 0.5 : away ? 0 : this.lever < 0 && Math.abs(this.speed) > 0.5 ? 0.5 : 0);
-    d.does = this.feeding > 0 ? 'fire' : away ? 'look' : 'drive';
+  /** Where the driver is: at the regulator, or on the other side while the player drives, or with the shovel. */
+  private driverAt(dt: number): void {
+    const w = this.wagons[0], d = this.driver, away = this.driving, busy = this.job?.from === 'tender', feeds = this.feeding >= 0;
+    const to = feeds ? AT.fire : away ? OTHER : busy ? ASIDE : PLACE, p = this.post, dx = to[0] - p.x, dz = to[1] - p.y, far = Math.hypot(dx, dz), go = Math.min(far, dt * (feeds ? 1.6 : 1.1));
+    if (far > 1e-4) { p.x += (dx / far) * go; p.y += (dz / far) * go; }
+    w.out(p.x, F, feeds ? p.y - shovelAt(this.feeding, true).step : p.y, d.pos);
+    const walks = far > 0.12 && !feeds;
+    d.yaw = w.at.yaw + (feeds ? 0 : walks ? Math.atan2(dx, dz) : busy ? 0.4 : away ? -0.25 : this.lever < 0 && Math.abs(this.speed) > 0.5 ? 0.35 : 0);
+    if (feeds) {
+      const t = shovelAt(this.feeding, true);
+      d.act('shovel'); d.hands = (ch) => this.swing(ch, d.pos, w.at.yaw, t); d.yaw += t.yaw;
+      if (this.feeding < 0.1 && this.model) this.model.shovel.visible = true;
+      return;
+    }
+    d.act(walks ? 'walk' : away || busy ? 'n_listen' : null);
+    d.hands = walks || away || busy ? null : this.atHandles;
+  }
+  /** her left hand on the regulator, the right on the lever */
+  private atHandles = (ch: Character): void => { if (this.model) this.handles(ch, false); };
+
+  private handles(ch: Character, idle: boolean): void {
+    const w = this.wagons[0], m = this.model!;
+    m.root.updateMatrixWorld();
+    const fwd = Z.set(0, 0, 1).transformDirection(w.matrix), up = Y.set(0, 1, 0).transformDirection(w.matrix), left = X.set(1, 0, 0).transformDirection(w.matrix);
+    m.parts.regulator.localToWorld(W.set(-0.35, 0.045, -0.05));
+    ch.reach('L', W, { stick: left, knuckles: D.copy(fwd).addScaledVector(up, 0.5).normalize(), idle }); ch.fingers('L', 0.88);
+    m.parts.reverser.localToWorld(W.set(0, 0.7, 0));
+    ch.reach('R', W, { stick: up, knuckles: fwd, idle }); ch.fingers('R', 0.88);
   }
 
   private cordEnd(out: THREE.Vector3): void { this.wagons[0].out(0.3, 2.2 - this.cord * 0.12, -1.02, out); }
@@ -513,7 +542,7 @@ export class Train {
     }
     m.axles.instanceMatrix.needsUpdate = true;
     moveRods(m, a, this.wagons[0].matrix);
-    const P = m.parts, feed = (this.job?.from === 'tender' && this.job.t < SHOVEL.length - 0.25) || this.feeding > 0;
+    const P = m.parts, feed = (this.job?.from === 'tender' && this.job.t < SHOVEL.length - 0.25) || this.feeding >= 0;
     this.door = ease(this.door, feed ? 1 : 0, 6, dt); P.door.rotation.y = -1.95 * this.door;
     this.regAt = ease(this.regAt, this.reg, 6, dt); P.regulator.rotation.z = -0.75 * this.regAt;
     this.leverAt = ease(this.leverAt, this.lever * 0.28, 5, dt); P.reverser.rotation.x = this.leverAt;
@@ -594,7 +623,7 @@ export class Train {
       this.drops.smoke -= 1;
       if (r() > thin) continue;
       w.out((r() - 0.5) * 0.1, 2.74, 1.64 + (r() - 0.5) * 0.1, V);
-      const dark = clamp(0.62 - this.flare * 0.32 - (this.feeding > 0 ? 0.15 : 0) + r() * 0.12, 0.2, 0.8), hard = 0.6 + this.reg;
+      const dark = clamp(0.62 - this.flare * 0.32 - (this.feeding >= 0 ? 0.15 : 0) + r() * 0.12, 0.2, 0.8), hard = 0.6 + this.reg;
       this.puffs.emit(V.x, V.y, V.z, fx * 0.35 + (r() - 0.5) * 0.3, 1.4 + hard * 1.5, fz * 0.35 + (r() - 0.5) * 0.3, 0.34 + 0.12 * hard, 0.75, 2.6 + r() * 1.6, dark, dark, dark * 1.02, 0.3 + 0.14 * hard, 1.1, -0.35);
     }
     const jet = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, alpha: number) => {
@@ -614,7 +643,7 @@ export class Train {
   /** Free length of the camera boom under the roofs. */
   clip(origin: THREE.Vector3, dir: THREE.Vector3, max: number): number {
     if (this.aboard < 0) return max;
-    let best = max;
+    let best = this.aboard === 0 ? Math.min(max, 3.3) : max;      // in the cab: over the tender, never behind the roof of the first carriage
     for (const w of this.wagons) {
       if (Math.abs(w.i - this.aboard) > 1) continue;
       const o = CO.copy(origin).applyMatrix4(w.inverse), d = CD.copy(dir).transformDirection(w.inverse);
@@ -633,6 +662,12 @@ export class Train {
       }
     }
     return best;
+  }
+
+  /** For the map: where the engine is just now. */
+  site(): { id: string; name: string; kind: 'train'; x: number; z: number; blurb: string } {
+    const a = this.wagons[0].at;
+    return { id: 'veh-train', name: '茶山小火车', kind: 'train', x: a.x, z: a.z, blurb: `${this.status}。在站台上摇铃就能叫它过来` };
   }
 
   /** For the panel: where she is or goes, in words. */

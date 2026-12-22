@@ -11,5 +11,7 @@ export const SEATS = {
   rowboat: { dog: [0, 0.38, 0.92, 0], cat: [0, 0.38, -1.12, 0] },
   dinghy: { dog: [0, 0.35, 0.42, 0], cat: [0.12, 0.59, 1.5, 0] },
   train: { dog: [0, 0.72, 1.0, 0], cat: [0.72, 1.17, 0.75, 1.2] },
+  /** on the tank of the tender, while the player is in the cab */
+  tender: { dog: [0.02, 1.4, -0.82, 0], cat: [0.52, 1.54, -0.8, 0.3] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },
 } satisfies Record<string, Record<'dog' | 'cat', [number, number, number, number]>>;

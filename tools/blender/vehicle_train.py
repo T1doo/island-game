@@ -32,7 +32,7 @@ def palette():
     define('train_dark', '#0c0c0d', metal=0.1, rough=0.85)
     define('train_brass', '#d9a441', metal=1.0, rough=0.2)
     define('train_copper', '#b5653a', metal=1.0, rough=0.28)
-    define('train_steel', '#a4a9ae', metal=0.9, rough=0.35)
+    define('train_steel', '#a7a39c', metal=0.6, rough=0.48)
     define('train_teak', '#a9713f', metal=0.0, rough=0.5)
     define('train_oak', '#c99a62', metal=0.0, rough=0.55)
     define('train_cream', '#f4e8cf', metal=0.0, rough=0.4)
@@ -258,12 +258,26 @@ def cab(N):
         a = arch(W, 0.26, top)
         emit(N, 'train_paint', plate([(x, y) for x, y in a] + [(W, top), (-W, top)], z - ww / 2, z + ww / 2, plane='xy'))
     wall(z0 - 0.012, 1)
+    # painted cream inside, as cabs are: it throws the light about
+    zi = z0 - 0.028
+    for s in (-1, 1):
+        cx, cy, n = s * 0.61, 2.26, 24
+        ring, edge = [], []
+        for k in range(n):
+            a = math.tau * k / n; ca, sa = math.cos(a), math.sin(a)
+            m = min(0.23 / max(1e-6, abs(ca)), 0.28 / max(1e-6, abs(sa)))
+            edge.append((cx + ca * m, cy + sa * m, zi)); ring.append((cx + ca * 0.2, cy + sa * 0.2, zi))
+        emit(N, 'train_cream', loft([edge, ring], False, False), center=(cx, cy, 9))
+        emit(N, 'train_cream', box_between((min(s * 0.38, s * (W - 0.024)), F, zi - 0.002), (max(s * 0.38, s * (W - 0.024)), 1.985, zi + 0.004), 0.001))
+    emit(N, 'train_cream', box_between((-W + 0.024, 2.535, zi - 0.002), (W - 0.024, top + 0.02, zi + 0.004), 0.001)); emit(N, 'train_cream', box_between((-0.385, 1.7, zi - 0.002), (0.385, 2.54, zi + 0.004), 0.001))
     for s in (-1, 1):
         X = s * W
         lo, hi = min(X, X - s * 0.022), max(X, X - s * 0.022)
         # side sheet up to the elbow, with a curved cut towards the doorway
         prof = [(z0 - 0.02, F - 0.09), (z0 - 0.02, top), (z0 - 0.13, top)] + [(z0 - 0.13 - 0.12 * (1 - math.cos(a)), 1.8 - 0.14 * math.sin(a) + 0.14) for a in np.linspace(0, math.pi / 2, 6)] + [(z0 - 0.7, 1.8)] + [(z0 - 0.7 - 0.1 * math.sin(a), 1.7 + 0.1 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 5)] + [(z0 - 0.8, F - 0.09)]
         emit(N, 'train_paint', plate(prof, lo, hi, 0.004))
+        inner = X - s * 0.026
+        emit(N, 'train_cream', plate([(min(z, z0 - 0.035) + (0.02 if z < z0 - 0.75 else 0), max(y, F) if y < 1 else y - 0.02) for z, y in prof], min(inner, inner + s * 0.004), max(inner, inner + s * 0.004), 0.001))
         out = X + s * 0.002
         for a, b in (((z0 - 0.07, 0.86), (z0 - 0.75, 0.86)), ((z0 - 0.07, 1.74), (z0 - 0.7, 1.74)), ((z0 - 0.07, 0.86), (z0 - 0.07, 1.74)), ((z0 - 0.75, 0.86), (z0 - 0.75, 1.69))):
             emit(N, 'train_lining', box_between((out - 0.002, min(a[1], b[1]) - 0.005, min(a[0], b[0]) - 0.005), (out + 0.002, max(a[1], b[1]) + 0.005, max(a[0], b[0]) + 0.005)))
