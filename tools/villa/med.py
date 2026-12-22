@@ -121,37 +121,6 @@ def wall_fountain(k):
     k.col(-0.92, 0, 0, 0.92, 1.0, 0.72)
 
 
-@item('billiard_table')
-def billiard_table(k):
-    """Pool table 2.6 x 1.4 m: walnut body, cloth, cushions, pockets, balls and two cues."""
-    w, d, h = 1.3, 0.72, 0.8
-    k.box(-w + 0.06, 0.5, -d + 0.06, w - 0.06, 0.74, d - 0.06, 'walnut', r=0.01)
-    k.box(-w + 0.1, 0.74, -d + 0.1, w - 0.1, h - 0.02, d - 0.1, 'baize', flat=True)
-    for (x0, z0, x1, z1) in ((-w, -d, w, -d + 0.1), (-w, d - 0.1, w, d), (-w, -d + 0.1, -w + 0.1, d - 0.1), (w - 0.1, -d + 0.1, w, d - 0.1)):
-        k.box(x0, 0.7, z0, x1, h + 0.02, z1, 'walnut', r=0.012)
-    for (x0, z0, x1, z1) in ((-w + 0.16, -d + 0.1, -0.06, -d + 0.14), (0.06, -d + 0.1, w - 0.16, -d + 0.14), (-w + 0.16, d - 0.14, -0.06, d - 0.1), (0.06, d - 0.14, w - 0.16, d - 0.1),
-                             (-w + 0.1, -d + 0.16, -w + 0.14, d - 0.16), (w - 0.14, -d + 0.16, w - 0.1, d - 0.16)):
-        k.box(x0, 0.77, z0, x1, h + 0.008, z1, 'baize', r=0.008)
-    for x in (-w + 0.09, 0, w - 0.09):
-        for z in (-d + 0.09, d - 0.09):
-            k.cyl(x, h - 0.03, z, 0.052, 0.054, 'black', seg=16)
-            k.cyl(x, h + 0.018, z, 0.062, 0.004, 'brass', seg=16)
-    for x in (-w + 0.22, w - 0.22):
-        for z in (-d + 0.2, d - 0.2):
-            k.lathe([(0.05, 0), (0.06, 0.03), (0.045, 0.08), (0.075, 0.3), (0.05, 0.42), (0.085, 0.5)], 'walnut', x=x, z=z, seg=16)
-    rnd = random.Random(9)
-    cols = ('brass', 'navy', 'coral_fabric', 'teal_fabric', 'terracotta', 'leaf_dark', 'black')
-    n = 0
-    for i in range(5):
-        for j in range(i + 1):
-            k.ball(0.5 + i * 0.05, h + 0.008, (j - i / 2) * 0.058, 0.028, cols[n % 7], seg=12)
-            n += 1
-    k.ball(-0.7, h + 0.008, 0.05, 0.028, 'white', seg=12)
-    k.tube([(-1.15, h + 0.05, 0.42), (0.1, h + 0.035, 0.3)], 0.013, 'walnut', seg=8, r_end=0.006)
-    k.tube([(-0.2, h + 0.05, -0.55), (1.1, h + 0.035, -0.3)], 0.013, 'larch', seg=8, r_end=0.006)
-    k.col(-w, 0, -d, w, h, d)
-
-
 @item('billiard_lamp')
 def billiard_lamp(k, drop=1.35):
     k.tube([(-0.7, -drop, 0), (0.7, -drop, 0)], 0.014, 'brass', seg=8)
