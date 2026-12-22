@@ -97,6 +97,7 @@ export const POIS: Poi[] = [
   { id: 'stoneHeads', name: '石人坡', kind: 'landmark', x: -20, z: -306, built: true, blurb: '北坡上一排望向大海的石像' },
   { id: 'climbing', name: '北崖攀岩场', kind: 'landmark', x: 8, z: -375, built: true, blurb: '竹脚手架、栈道和三条岩点路线直上崖顶，坐吊篮上去，乘滑索下来' },
   { id: 'watchtower', name: '瞭望塔', kind: 'viewpoint', x: 151.5, z: -214.4, built: true, blurb: '东北山肩上的木塔，登顶可以敲钟、看海、坐长滑索' },
+  { id: 'study', name: '听松书屋', kind: 'building', x: -69, z: -123.5, built: true, blurb: '半山腰的两层书屋：穿过月洞门，提笔写一幅字挂上墙，到水亭里弹一曲古琴，或坐在二楼竹椅上看日落' },
   { id: 'spring', name: '云汤山居', kind: 'building', x: -42.3, z: -312.3, built: true, blurb: '北崖上的温泉小院：换好浴衣，泡进石头间冒着热气的露天池，或悬在山坡上的汤亭里，对着大海' },
   { id: 'perch', name: '栖云小筑', kind: 'building', x: 96.9, z: -145, built: true, blurb: '云索桥东头悬在崖壁外的三层小楼：盘腿喝茶，圆窗前静坐，楼下泡木桶浴看海' },
   { id: 'ropeBridge', name: '云索桥', kind: 'bridge', x: 66, z: -151.6, built: true, blurb: '横跨溪谷的吊桥，走上去会晃' },
