@@ -42,6 +42,10 @@ export const ACTS = {
   fan: { ...SEAT, steps: [{ a: 'n_fanSit', t: 15, hold: ['palmFan'] }, { a: 'n_sitRest', t: 9 }] },
   read: { ...SEAT, steps: [{ a: 'n_read', t: 25, hold: ['book'] }, { a: 'n_sitRest', t: 5 }] },
   sit: { ...SEAT, steps: [{ a: 'n_sitRest', t: 17 }, { a: 'chair', t: 8 }] },
+  /** at a board, by themselves or with somebody (boards.ts moves the pieces) */
+  board: { sit: true, listen: 'chairTable', talk: ['n_sitTalk'], steps: [{ a: 'n_ponder', t: 12.8 }, { a: 'chairTable', t: 7 }] },
+  /** 青禾 among her tables: a cup polished, an eye on the boards, a look at the weather over the lawn */
+  tea: { ...STAND, steps: [{ a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_behind', t: 9 }, { a: 'n_think', t: 4.6 }, { a: 'n_listen', t: 8 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_polish', t: 9.9, hold: ['cup', 'glassCloth'] }, { a: 'n_stretch', t: 8.2 }] },
   doze: { ...SEAT, asleep: true, steps: [{ a: 'chair', t: 30 }] },
   paint: { listen: 'n_listen', talk: ['n_talkA', 'n_talkB'], steps: [{ a: 'n_paint', t: 24.9, hold: ['brush', 'palette'] }, { a: 'n_measure', t: 6.6, hold: ['brush', 'palette'] }, { a: 'n_paint', t: 16.6, hold: ['brush', 'palette'] }, { a: 'n_think', t: 5 }] },
   strum: { listen: 'idle', talk: ['n_talkA', 'n_heart'], music: true, steps: [{ a: 'n_strum', t: 40 }, { a: 'idle', t: 4 }] },
@@ -88,6 +92,10 @@ export const ACTS = {
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
+  /** 小潮 at her counter: wax rubbed on in small circles, a board looked at along its length */
+  wax: { ...COUNTER, steps: [{ a: 'n_mop', t: 11.52, hold: ['glassCloth'] }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 9 }, { a: 'n_groove', t: 7.68 }, { a: 'n_listen', t: 7 }, { a: 'n_stretch', t: 8.2 }] },
+  /** 椰叔: in no hurry at all */
+  beachBar: { ...COUNTER, steps: [{ a: 'n_bar', t: 11 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_polish', t: 13.2, hold: ['cup', 'glassCloth'] }, { a: 'n_yawn', t: 4.2 }, { a: 'n_barArrange', t: 8.2 }, { a: 'n_groove', t: 7.68 }, { a: 'n_back', t: 6.2 }] },
   /** on a round with the tray (Npc.round) */
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   /** under a roof while it rains */
@@ -186,7 +194,7 @@ export const PEOPLE: Person[] = [
     id: 'linnainai',
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Bun', hairColor: '#a8a6a2', top: 'Top_Tee', topColor: '#b9a7d6', topAccent: '#f6f1e7', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#6d6a86', bottomAccent: '#4f4c66', swimColor: '#6d6a86', shoes: 'Shoes_Sandals', shoesColor: '#5a4a5c' },
     wear: [{ id: 'glassesRound' }],
-    day: [{ h: 6.6, at: 'clearing:flowers', do: 'water' }, { h: 8.8, at: 'visit:fruit', do: 'chat' }, { h: 10.4, at: 'clearing:bench', do: 'read' }, { h: 13.1, at: 'pool:c', do: 'watchPool', far: true }, { h: 15.7, at: 'clearing:well', do: 'water', far: true }, { h: 17.2, at: 'clearing:bench', do: 'fan' }, { h: 20, at: 'home:mill', do: 'inside' }],
+    day: [{ h: 6.6, at: 'clearing:flowers', do: 'water' }, { h: 8.8, at: 'visit:fruit', do: 'chat' }, { h: 10.4, at: 'clearing:bench', do: 'read' }, { h: 11.7, at: 'grove:boardA', do: 'board' }, { h: 13.1, at: 'pool:c', do: 'watchPool', far: true }, { h: 15.7, at: 'clearing:well', do: 'water', far: true }, { h: 17.2, at: 'clearing:bench', do: 'fan' }, { h: 18.2, at: 'grove:boardA', do: 'board' }, { h: 20, at: 'home:mill', do: 'inside' }],
   },
   {
     id: 'laozhong',
@@ -198,7 +206,7 @@ export const PEOPLE: Person[] = [
     id: 'laoqiao',
     look: { ...plain, body: 'male', skin: 2, eyes: 'blue', hair: 'Hair_SimpleParted', hairColor: '#c9c6c0', moustache: true, top: 'Top_Shirt', topColor: '#c9764a', topAccent: '#7a4a2e', topPattern: 'check', bottom: 'Bottom_Pants', bottomColor: '#4a4238', bottomAccent: '#332c25', swimColor: '#4a4a52', over: 'Over_Vest', overColor: '#6b4a30', shoes: 'Shoes_Sandals', shoesColor: '#4a3426', hat: 'Hat_Bucket', hatColor: '#7a5a3c' },
     wear: [{ id: 'neckTowel', tint: 0xd9534a }],
-    day: [{ h: 6.4, at: 'balloon:a', do: 'check' }, { h: 9.4, at: 'balloon:b', do: 'check' }, { h: 12, at: 'clearing:bench2', do: 'fan' }, { h: 13.8, at: 'balloon:b', do: 'scan' }, { h: 18.4, at: 'clearing:bench2', do: 'chatSit' }, { h: 20.1, at: 'home:mill', do: 'inside' }],
+    day: [{ h: 6.4, at: 'balloon:a', do: 'check' }, { h: 9.4, at: 'balloon:b', do: 'check' }, { h: 11.8, at: 'grove:boardB', do: 'board' }, { h: 13.8, at: 'balloon:b', do: 'scan' }, { h: 18.3, at: 'grove:boardB', do: 'board' }, { h: 20.1, at: 'home:mill', do: 'inside' }],
   },
   {
     id: 'alang',
@@ -322,6 +330,25 @@ export const PEOPLE: Person[] = [
     look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#a8763f', top: 'Top_Shirt', topColor: '#fbfaf6', topAccent: '#2f8fa3', topPattern: 'none', bottom: 'Bottom_Shorts', bottomColor: '#2c4a63', bottomAccent: '#c9a45a', swimColor: '#2f8fa3', over: 'Over_Apron', overColor: '#2f8fa3', shoes: 'Shoes_Sandals', shoesColor: '#22242b' },
     wear: [{ id: 'bowTie', tint: 0x2f8fa3 }],
     day: [{ h: 0, at: 'hotel:waiter', do: 'serve' }],
+  },
+  // ---- the surf house and its bar at 长浪滩
+  {
+    id: 'xiaochao', post: { building: 'surf', role: 'shopkeeper' },
+    look: { ...plain, body: 'female', skin: 4, eyes: 'dark', hair: 'Hair_Pony', hairColor: '#1d1512', top: 'Top_Crop', topColor: '#ff8a5c', topAccent: '#fbfaf6', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#3f6f8f', bottomAccent: '#f6f1e7', swimColor: '#ff8a5c', over: 'none', shoes: 'none' },
+    wear: [{ id: 'visor', tint: 0x2f8fa3 }],
+    day: [{ h: 0, at: 'surf:shopkeeper', do: 'wax' }],
+  },
+  {
+    id: 'yeshu', post: { building: 'surf', role: 'bartender' },
+    look: { ...plain, body: 'male', skin: 5, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#6a6660', covered: true, beard: true, moustache: true, top: 'Top_Shirt', topColor: '#2f8f7a', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#2f8f7a', shoes: 'Shoes_Sandals', shoesColor: '#5a3a22' },
+    wear: [{ id: 'hatBamboo' }],
+    day: [{ h: 0, at: 'surf:bartender', do: 'beachBar' }],
+  },
+  // ---- the pavilion in the clearing: she comes over to whichever board the player sits down at
+  {
+    id: 'qinghe', post: { building: 'grove', role: 'tea' },
+    look: { ...plain, body: 'female', skin: 0, eyes: 'dark', hair: 'Hair_Bun', hairColor: '#1d1512', top: 'Top_Long', topColor: '#9cc3a8', topAccent: '#f6f1e7', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#e6dcc6', bottomAccent: '#7a9a84', swimColor: '#9cc3a8', shoes: 'Shoes_Sandals', shoesColor: '#8a6a4a', flower: true, flowerColor: '#fbfaf6' },
+    day: [{ h: 0, at: 'grove:tea', do: 'tea' }],
   },
   {
     // the merchant: on the island only while his boat lies in Crescent Bay (see trade/Trader.ts, which also says where his stall is)

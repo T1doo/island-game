@@ -19,8 +19,8 @@ def furnish(v):
 
     def post(role, x, y, z, yaw):
         v.col.extra.setdefault('staff', []).append(dict(role=role, at=[x, y, z], r=round(math.radians(yaw), 4)))
-    post('shopkeeper', 2.9, 0, -4.25, 0)
-    post('bartender', BX + 0.6, 0, BZ + 1.15, 0)
+    post('shopkeeper', 2.9, 0, -3.95, 0)
+    post('bartender', BX + 0.6, 0, BZ + 1.45, 0)
 
 
 def shop(R):

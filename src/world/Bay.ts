@@ -24,6 +24,8 @@ export class Bay {
     this.put('bayGate', gx, gz, 0, { solid: 'mesh', far: 300 }, 2.6);
     for (const [lx, up, k] of [[0, 2.0, 0.42], [-0.72, 2.12, 0.14], [0.76, 2.14, 0.14]]) beaches.lamps.push({ x: gx + lx, y: gy + up, z: gz, r: lx ? 2.5 : 5, color: [GLOW[0] * k, GLOW[1] * k, GLOW[2] * k], halo: 0.8 });
 
+    landmarks.spots.gate = { x: gx, y: gy, z: gz };          // its flowers can be picked: game/play/FlowerGate.ts
+
     // two old palms that the wind has bent out over the sand, each with a younger one behind it. Their trunks are seats.
     for (const [x, z, yaw] of [[-29.5, 215.5, E], [-4.5, 212.3, -E]]) {
       this.put('bayPalmA', x, z, yaw, { solid: 'mesh', far: 520 }, 2.2);

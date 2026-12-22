@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LAKE_POOL } from './Lake';
+import { River } from './River';
 import type { GameAssets, WorldMeta } from '../core/Assets';
 import { fillHull, hullAhead, hullColumn, hullAt, hullCeiling, hullFloor, hullOf, hullTouch, type Hull, type HullInst } from './Hull';
 import type { Leaf } from './Leaf';
@@ -30,7 +31,7 @@ export interface Block {
 }
 
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
-export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number; /** height of its floor: what is further down (the sea under a roof with a tub on it) is not in it */ bottom?: number; /** the shape of the shore, where it is no rectangle */ within?: (x: number, z: number) => boolean }
+export interface Pool { minX: number; maxX: number; minZ: number; maxZ: number; level: number; /** height of its floor: what is further down (the sea under a roof with a tub on it) is not in it */ bottom?: number; /** the shape of the shore, where it is no rectangle */ within?: (x: number, z: number) => boolean; /** running water: its level from place to place */ levelAt?: (x: number, z: number) => number }
 
 /** A hull in the world; `camera`: the camera boom stays out of it. */
 export type PlacedHull = HullInst & { name: string; camera: boolean; /** boards laid along a smooth walkway: see addTimber */ boards?: boolean };
@@ -131,6 +132,8 @@ export class World {
   /** every block registered with addBlock, in order */
   readonly blocks: Block[] = [];
   readonly pools: Pool[] = [LAKE_POOL];
+  /** the lower river, where rafts go */
+  readonly river: River;
   /** Rooms below the level of the sea: no water inside. `sees`: they look out into it through glass. */
   readonly dryRooms: (Block & { sees: boolean })[] = [];
   /** Set when the player has a house from an earlier visit: is (x, z) under it? No tree or rock may stand there. */
@@ -160,6 +163,8 @@ export class World {
     };
     this.splatTex = mk(assets.splat);
     this.auxTex = mk(assets.aux);
+    const river = this.river = new River(this.meta.river, (x, z) => this.terrainAt(x, z));
+    this.pools.push({ ...river.bounds, level: 0, within: river.wet, levelAt: (x, z) => river.find(x, z)!.level });
   }
 
   /**
@@ -411,7 +416,7 @@ export class World {
     if (y !== undefined && this.dryRooms.length && this.dryRoom(x, y, z)) return -Infinity;
     if (hulls && y !== undefined && this.movers.length) { const m = this.aboard(x, y, z); if (m && m.dry(this.mp)) return -Infinity; }
     if (this.under?.active) return this.under.waterAt(x, z);
-    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ && (!q.within || q.within(x, z)) && (q.bottom === undefined || (y ?? Infinity) > q.bottom - 0.4)) return q.level;
+    for (const q of this.pools) if (x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ && (!q.within || q.within(x, z)) && (q.bottom === undefined || (y ?? Infinity) > q.bottom - 0.4)) return q.levelAt ? q.levelAt(x, z) : q.level;
     const pool = this.meta.landmarks.pool;
     const dx = x - pool.x, dz = z - pool.z;
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;

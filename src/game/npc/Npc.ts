@@ -68,6 +68,8 @@ export class Npc {
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
   carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
+  /** the right hand is at something: a piece on a board (boards.ts) */
+  grasp: { at: THREE.Vector3; stick: THREE.Vector3; knuckles: THREE.Vector3; bend: THREE.Vector3; weight: number } | null = null;
   /** somebody to look at, besides the player */
   lookAt: THREE.Vector3 | null = null;
   private stop = -1;
@@ -186,7 +188,10 @@ export class Npc {
     const d = this.day;
     let k = d.length - 1;
     for (let i = 0; i < d.length; i++) if (hour >= d[i].h) k = i;
-    return hour < d[0].h ? d.length - 1 : k;
+    if (hour < d[0].h) k = d.length - 1;
+    // a place in a building that is not loaded yet: they stay at the stop before it until it is
+    for (let i = 0; i < d.length; i++) { const j = (k - i + d.length) % d.length, at = d[j].at; if (typeof at !== 'string' || this.spots.has(at)) return j; }
+    return k;
   }
 
   /** Is that stop where they already are, only with something else to do? */
@@ -208,7 +213,7 @@ export class Npc {
 
   /** Where to stand before taking a place: right there if it is free, else in front of the seat or beside it. */
   private standBy(s: Spot): THREE.Vector3 {
-    if (s.from) { const [x, z] = s.from, y = this.world.terrainAt(x, z); return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z); }
+    if (s.from) { const [x, z, y = this.world.terrainAt(x, z)] = s.from; return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z); }
     const front = s.seat === undefined ? 0 : 0.7, x = s.x + Math.sin(s.yaw) * front, z = s.z + Math.cos(s.yaw) * front, y = this.floor({ x, z, y: s.y ?? (s.seat !== undefined ? s.seat - 0.45 : undefined) });
     return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z);
   }
@@ -223,6 +228,7 @@ export class Npc {
 
   /** Be where the day has them at this hour, at once. */
   warp(hour: number): void {
+    if (this.guest) { this.asked = false; this.spot = { ...this.guest.spot }; this.actId = this.guest.act; this.approach.copy(this.standBy(this.spot)); this.arrive(); return; }
     if (this.refuge) { this.spot = { ...this.refuge }; this.actId = this.nextAct; this.approach.copy(this.standBy(this.spot)); this.arrive(); return; }
     this.stop = this.stopAt(hour);
     this.spot = this.spotOf(this.stop);
@@ -291,8 +297,22 @@ export class Npc {
     this.mode = 'stay'; this.route = null; this.pace = 0;
     this.hidden = !!this.act.inside;
     const d = this.day[this.stop];
-    this.lap = d?.path && !this.round && !this.refuge ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
+    this.lap = d?.path && !this.round && !this.refuge && !this.guest ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
     this.step = Math.floor(Math.random() * this.act.steps.length); this.stepFor = this.act.steps[this.step].t * Math.random();
+  }
+
+  // ---------------------------------------------------------------- asked over
+  private guest: { spot: Spot; act: ActId } | null = null;
+  private asked = false;
+  /** Come and take this place, and stay there until asked again; with null, back to the day's business. */
+  invite(to: { spot: Spot; act: ActId } | null): void { this.guest = to; this.asked = true; }
+  private answerCall(hour: number): void {
+    this.asked = false;
+    if (!this.guest) this.stop = this.stopAt(hour);
+    const { spot, act } = this.guest ?? { spot: this.spotOf(this.stop), act: this.day[this.stop].do };
+    if (Math.hypot(spot.x - this.spot.x, spot.z - this.spot.z) < 0.1 && this.actId === act && this.mode === 'stay') return;
+    if (this.mode === 'stay') { this.go({ ...spot }, act); return; }
+    this.spot = { ...spot }; this.approach.copy(this.standBy(this.spot)); this.nextAct = act; this.reroute();
   }
 
   private leaveFor(i: number): void { this.stop = i; this.go(this.spotOf(i), this.day[i].do); }
@@ -407,12 +427,17 @@ export class Npc {
       if (this.detail > 0) this.character.root.position.copy(c.pos);
     }
     this.distance = Math.hypot(this.pos.x - f.eye.x, this.pos.y - f.eye.y, this.pos.z - f.eye.z);
-    if (this.stop < 0) { if (this.def.post && !this.employed) return; this.warp(f.hour); }
+    if (this.stop < 0) {
+      const at = this.day[this.stopAt(f.hour)].at;
+      if ((this.def.post && !this.employed) || (typeof at === 'string' && !this.spots.has(at))) return;       // the building is not there yet
+      this.warp(f.hour);
+    }
     if (this.talking || this.cue) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
+    if (this.asked && (this.mode === 'stay' || this.mode === 'walk')) this.answerCall(f.hour);
     if (this.round) this.onRound(dt);
     const unseen = !this.round && (this.distance > 170 || (this.distance > 60 && !f.sees(this.pos, 2)));
-    const want = !this.def.post && this.weather(dt, f, unseen) ? this.stop : this.stopAt(f.hour);
+    const want = this.guest || (!this.def.post && this.weather(dt, f, unseen)) ? this.stop : this.stopAt(f.hour);
     if (want !== this.stop && this.mode === 'stay') {
       const to = this.spotOf(want), there = Math.hypot(to.x - f.eye.x, to.z - f.eye.z);
       // nobody is watching either end: just be there
@@ -502,7 +527,7 @@ export class Npc {
   private begin(): void {
     this.body(this.spot, this.glideTo);
     this.glideFrom.copy(this.pos); this.glideYaw = this.yaw; this.glide = 0; this.side = 0;
-    this.actId = this.refuge ? this.nextAct : this.day[this.stop].do;
+    this.actId = this.refuge || this.guest ? this.nextAct : this.day[this.stop].do;
     this.mode = 'settle';
   }
 
@@ -676,9 +701,19 @@ export class Npc {
     if (this.carried?.hands && this.detail === 2) this.carried.hands(ch);
     if (this.detail === 2) {
       this.glance(step, f);
+      if (this.grasp && seated) this.take(this.grasp);
       ch.root.updateMatrixWorld(true);
       this.wardrobe.update(this.spot.seat !== undefined && this.mode === 'stay' ? (this.spot.seat - this.pos.y) / (ch.model!.scale.y * (this.def.size ?? 1)) : 0.6);
     } else this.wardrobe.update(0.6);
+  }
+
+  /** The right hand at a piece on the table: the back comes forward as far as the arm is too short. */
+  private take(g: NonNullable<Npc['grasp']>): void {
+    const ch = this.character, w = g.weight, far = Math.hypot(g.at.x - this.pos.x, g.at.z - this.pos.z), lean = THREE.MathUtils.clamp((far - 0.38) * 1.7, 0, 0.85) * w;
+    if (lean > 0.01) for (const bone of ['spine_01', 'spine_02', 'spine_03']) this.turn(bone, 0, -lean / 3, 1);
+    if (lean > 0.01) this.turn('Head', 0, lean * 0.45, 1);
+    ch.reach('R', g.at, { stick: g.stick, knuckles: g.knuckles, bend: g.bend, weight: w });
+    ch.fingers('R', 0.38, w);
   }
 
   /** The left hand under the tray while the legs walk. */
