@@ -20,6 +20,8 @@ export interface ParlourHost {
   notify: (text: string) => void; first: () => boolean; fov: () => number; camYaw: () => number;
   /** turn the camera rig (or the eyes) this way, for when it takes over again */
   look: (yaw: number, pitch: number) => void;
+  /** a potter's wheel, for the furniture item `pot_wheel` */
+  wheel: (c: ParlourCtx, v: Villa, item: { p: number[]; r: number }) => ParlourGame;
 }
 
 const SEEN = 24;
@@ -48,6 +50,7 @@ export class Parlour {
       billiard_table: (i) => Billiards.make(this.ctx, v, i), table_football: (i) => Foosball.make(this.ctx, v, i), dartboard: (i) => Darts.make(this.ctx, v, i),
       xiangqi_table: (i) => BoardGame.make(this.ctx, v, i, 'xiangqi'), xiangqi_stone: (i) => BoardGame.make(this.ctx, v, i, 'xiangqi'),
       chess_table: (i) => BoardGame.make(this.ctx, v, i, 'chess'), gomoku_table: (i) => BoardGame.make(this.ctx, v, i, 'gomoku'),
+      pot_wheel: async (i) => this.host.wheel(this.ctx, v, i),
     };
     for (const item of v.data?.items ?? []) if (make[item.n]) this.games.push(await make[item.n](item).catch((e) => { console.warn('parlour', item.n, e); throw e; }));
   }
@@ -57,8 +60,8 @@ export class Parlour {
   get filming(): boolean { return this.eyes.on; }
   get ride(): string { return this.on?.ride ?? ''; }
   get button(): string { return this.on?.button ?? ''; }
-  /** what the phone's second button (R) does now: the part of the cue ball the cue meets, a move taken back; '' for nothing */
-  get tip(): string { return this.on instanceof BoardGame ? (this.on.undoable ? '悔棋' : '') : this.on instanceof Billiards && this.on.aiming ? this.on.tipName : ''; }
+  /** what the phone's second button (R) does now: the part of the cue ball the cue meets, a move taken back, the clay thrown afresh; '' for nothing */
+  get tip(): string { return this.on instanceof BoardGame ? (this.on.undoable ? '悔棋' : '') : this.on instanceof Billiards && this.on.aiming ? this.on.tipName : this.on?.ride === 'wheel' && this.on.button === '提拉' ? '重来' : ''; }
 
   offer(): Offer | null {
     if (this.on) return null;

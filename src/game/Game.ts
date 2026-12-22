@@ -71,6 +71,8 @@ import { applyWays } from '../world/waysGround';
 import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
+import { applyPottery } from '../world/pottery/ground';
+import { Pottery } from '../world/pottery/Pottery';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
 import { Isles } from '../world/isles/Isles';
@@ -100,6 +102,7 @@ import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
 import { Baths } from './bath/Baths';
 import { Parlour } from './parlour/Parlour';
+import { Throwing } from './pottery/Throwing';
 import { stools } from './parlour/rival';
 import { Islanders } from './npc/Islanders';
 import { LATTE } from './npc/latte';
@@ -334,6 +337,7 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
+    applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     this.world = new World(assets);
@@ -373,6 +377,7 @@ export class Game {
     const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
+    const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
@@ -417,6 +422,7 @@ export class Game {
     this.railway.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
+    pottery.build(assets, this.dressing);
     this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
@@ -684,6 +690,7 @@ export class Game {
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
+        pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -699,7 +706,8 @@ export class Game {
       this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : this.play.tea.canTake ? '起锅' : '放生'), code: 'KeyR', show: () => this.roast.canTake || this.play.tea.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
       this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
-      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); });
+      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v));
+      this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.study.attach(this.villas, this.interact);
       this.play.observatory.attach(this.villas);
@@ -857,6 +865,7 @@ export class Game {
       this.parlour = new Parlour({
         player: pl, camera: this.camera, audio: this.audio, villas: this.villas, store: this.play.store, rivals: this.npcs.boards, notify: (text) => this.hud.notify(this.touch.rewrite(text)),
         first: () => this.first.on, fov: () => this.fov, camYaw: () => this.rig.yaw, look: (yaw, pitch) => { this.rig.yaw = yaw; this.rig.pitch = pitch; this.rig.snap(); },
+        wheel: (c, v, item) => new Throwing(c, v, item, this.play.pottery),
       });
       this.baths = new Baths({
         player: pl, villas: this.villas, world: this.world, audio: this.audio, camera: this.camera, first: () => this.first.on, camYaw: () => this.rig.yaw, notify: (text) => this.hud.notify(text),
@@ -1421,7 +1430,8 @@ export class Game {
     const atPiano = Math.max(this.play.piano.close, this.play.guqin.close);
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
-    if (this.play.tea.close > 0) this.rig.boom = 1 - this.play.tea.close * Math.max(0, 1 - 2.7 / this.rig.dist);
+    const craft = Math.max(this.play.tea.close, this.play.pottery.close);
+    if (craft > 0) this.rig.boom = 1 - craft * Math.max(0, 1 - 2.7 / this.rig.dist);
     const atDice = this.sail.ship.dice.close;
     if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
