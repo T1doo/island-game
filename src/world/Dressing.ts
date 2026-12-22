@@ -128,7 +128,7 @@ export class Dressing {
 
   private material(asset: string, part: PropPart): DressMaterial {
     // plants of the forest pack set out by hand look as they do in the forest: their own picture of leaves, plain stems
-    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
+    const def = TYPES[asset], atlas = part.src ? undefined : asset.startsWith('mazeWall') || part.key === 'leaf-bloom' ? 'blossom' : def?.atlas, leaf = atlas && part.kind === 'leaf';
     if (atlas && part.key === 'bark' && !def?.bark) part = { ...part, key: 'bark-plain' };
     const key = part.src ? `${part.kind}:${part.src.uuid}` : leaf ? `${atlas}:${part.key}` : part.key;
     let m = this.mats.get(key);
