@@ -240,6 +240,8 @@ export class Player {
   /** How far the body is tipped forward or back with what it sits on (radians, a rocking chair). */
   poseRock = 0;
   /** The pose being held, or null. */
+  /** Seconds into the pose. */
+  get posed(): number { return this.poseTime; }
   get posing(): Anim | null { return this.state === 'pose' && this.poseExit <= 0 ? this.poseAnim : null; }
 
   /** The hands on real things. */
@@ -566,7 +568,7 @@ export class Player {
       if (this.look === null) wantLean = THREE.MathUtils.clamp(this.speed / FLY_FAST, 0, 1) * 1.05;
       this.anim = 'fly'; animSpeed = this.speed;
     } else if (this.state === 'pose') {
-      this.poseTime += dt;
+      if (!this.character.hold) this.poseTime += dt;
       const done = this.poseDuration > 0 && this.poseTime > this.poseDuration;
       if (this.poseExit > 0) {             // standing up from sitting or lying: wait until the character is on its feet
         this.poseExit -= dt;

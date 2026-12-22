@@ -54,6 +54,11 @@ export class Parrots {
     this.pet = make('macaw', null); this.birds.push(this.pet);
   }
 
+  /** Everyone within `reach` of a point: kind, head, size. */
+  near(at: THREE.Vector3, reach: number, each: (kind: string, head: THREE.Vector3, r: number) => void): void {
+    for (const b of this.birds) if (b.mover && b.state !== 'gone' && b.pos.distanceToSquared(at) < reach * reach) each(b.kind.name, V.copy(b.mover.pose.place).setY(b.mover.pose.place.y + b.mover.eyes * b.mover.pose.scale), 0.22);
+  }
+
   // ------------------------------------------------------------------------------------------ places to sit
   private settle(r: Roost): void {
     r.made = true;
