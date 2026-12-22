@@ -92,12 +92,12 @@ def veranda(R):
     P('fern_pot', -0.72, y, 2.75)
     P('fern_pot', -0.72, y, -5.9)
     y = F1
-    P('square_table_b', -7.6, y, 1.35)
-    P('bamboo_chair', -8.42, y, 1.25, 22)
-    P('bamboo_chair', -6.78, y, 1.25, -22)
-    R.top(-8.03, 0.92, -7.17, 1.78, y + 0.76, 'tea')
-    P('bamboo_chair', -3.4, y, 1.05, 12)
-    P('bamboo_chair', -2.45, y, 1.05, -12)
+    P('square_table_b', -7.6, y, 1.52)
+    P('bamboo_chair', -8.42, y, 1.52, 22)
+    P('bamboo_chair', -6.78, y, 1.52, -22)
+    R.top(-8.03, 1.09, -7.17, 1.95, y + 0.76, 'tea')
+    P('bamboo_chair', -3.4, y, 1.4, 12)
+    P('bamboo_chair', -2.45, y, 1.4, -12)
     for x in (-8.0, -5.4, -2.8):
         P('red_lantern', x, y + 2.28, 2.12)
 
@@ -124,7 +124,6 @@ def baths(R):
     P('tub_stool', DECK[1] - 0.75, DY, BATH[1] + 0.2, -90)
     P('noren', -6.0, DY + 2.32, 4.55, 0)
     P('palace_lantern', (BATH[0] + BATH[2]) / 2, DY + 3.35, 6.9)
-    P('bench', -6.0, DY, DZ1 - 0.98, 0)
 
 
 def garden(R):

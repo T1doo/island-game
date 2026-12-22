@@ -163,9 +163,10 @@ def ground(v):
 
 def upper(v):
     y, T = F1, v.trim
-    v.slab(X0, ZB - 0.1, X1, FRONT, y, 0.25, FL, CEIL, edge=WOOD, holes=[HOLE])
-    v.finish(X0, UF + 0.1, X1, FRONT, y + 0.008, 'deck')
-    for (a, b) in ((X0, U0 - 0.1), (U1 + 0.1, X1)):
+    W0, W1 = X0 - 0.16, X1 + 0.16                                             # the gallery stands out a little over the walls below
+    v.slab(W0, ZB - 0.1, W1, FRONT, y, 0.25, FL, CEIL, edge=WOOD, holes=[HOLE])
+    v.finish(W0, UF + 0.1, W1, FRONT, y + 0.008, 'deck')
+    for (a, b) in ((W0, U0 - 0.1), (U1 + 0.1, W1)):
         v.finish(a, ZB, b, UF + 0.1, y + 0.008, 'deck')
     top = y + 3.02
     S = dict(mats=(PL, PL))
@@ -184,7 +185,7 @@ def upper(v):
     cn.railing(v, HOLE[0] + 0.06, -5.36, HOLE[2], -5.36, y)
     cn.railing(v, HOLE[2] + 0.03, -6.28, HOLE[2] + 0.03, -5.36, y, ends=(False, False))
     # balcony and gallery under the top roof
-    E0, E1, Q, N = X0 + 0.08, X1 - 0.08, FRONT - 0.08, ZB + 0.05
+    E0, E1, Q, N = W0 + 0.08, W1 - 0.08, FRONT - 0.08, ZB + 0.05
     cn.railing(v, E0, Q, E1, Q, y, off=0.11)
     for (e, u, s) in ((E0, U0 - 0.14, -1), (E1, U1 + 0.14, 1)):
         cn.railing(v, e, N, e, Q, y, ends=(True, False), off=s * 0.11)

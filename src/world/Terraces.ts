@@ -14,7 +14,7 @@ export interface Stair { x: number; z: number; hx: number; hz: number; top: numb
 
 /** The two on the mountain have fixed places, so that the ground can be cut back for them before the world is built. */
 export const HALFWAY = { x: -99, z: -117.5, half: 4.6, top: 76.78, low: 74.19 };
-export const STONE_GAME = { x: -10.5, z: -315.6, half: 1.95, top: 87.02, low: 83.2 };
+export const STONE_GAME = { x: -10.5, z: -315.7, half: 2.4, top: 87.02, low: 82 };
 
 const COPING = 0.42, LIP = 0.08, THICK = 0.17, JOINT = 0.012;
 
