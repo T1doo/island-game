@@ -3,6 +3,8 @@ import type { Character } from '../Character';
 
 /** Anything that can say how high its climbing surface is. */
 interface Rock { climbAt(x: number, z: number): number }
+/** …and how far it is to an upright one. */
+interface Walls { ahead(x: number, z: number, dx: number, dz: number, max: number, y0: number, y1: number): number }
 /** Writes the centre of a trunk at height `y` (world) into `out` and returns its radius there. */
 type TrunkAt = (y: number, out: THREE.Vector3) => number;
 
@@ -77,6 +79,23 @@ export class Grasp {
       P.addScaledVector(out, d);
       if (l.hand) c.reach(l.side, P, { palm: true });
       else c.reachFoot(l.side, c.ankle(l.side, C).addScaledVector(out, d));
+    });
+  }
+
+  /** A wall that faces (nx, nz): each palm and sole goes straight in or out until it lies on it. One that finds nothing there keeps what the clip does. */
+  wall(c: Character, w: Walls, f: { nx: number; nz: number }, on: boolean, dt: number): void {
+    const k = this.fade(on, dt), rate = 1 - Math.exp(-dt * 16);
+    if (k <= 0) return;
+    LIMBS.forEach((l, i) => {
+      if (l.hand) c.hand(l.side, P, true); else c.ball(l.side, P);
+      const d = w.ahead(P.x + f.nx * 0.35, P.z + f.nz * 0.35, -f.nx, -f.nz, 0.8, P.y - 0.03, P.y + 0.03);
+      const to = d > 0.02 && d < 0.72 ? 0.35 - d + (l.hand ? 0.012 : 0.04) + 0.05 * this.lift(c, l.from) : 0;
+      const s = (this.shift[i] += (to - this.shift[i]) * rate) * k;
+      if (Math.abs(s) < 0.002) return;
+      AWAY.set(f.nx, 0, f.nz);
+      P.addScaledVector(AWAY, s);
+      if (l.hand) c.reach(l.side, P, { palm: true });
+      else c.reachFoot(l.side, c.ankle(l.side, C).addScaledVector(AWAY, s));
     });
   }
 }
