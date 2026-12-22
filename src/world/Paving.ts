@@ -40,6 +40,10 @@ export class Paving {
   readonly stretches: [number, number][] = [];
   protected posts: THREE.Matrix4[] = [];
   protected chains: THREE.Matrix4[] = [];
+  /** what its walls stand on, where that is not simply the ground (the stone arch between two islands) */
+  below: ((x: number, z: number) => number) | null = null;
+  /** ends in a terrace: kerb, wall and railing across the end */
+  closed = false;
 
   constructor(protected world: World, protected S: readonly Station[], protected wild = false, private seed = 77, protected joints: readonly Joint[] = []) {
     for (let i = 0; i < S.length; i++) {
@@ -75,11 +79,11 @@ export class Paving {
 
   /** Which paved stations need a railing: bit 0 on the left, bit 1 on the right. Where the ground drops away, and along steep flights. */
   rails(out: Uint8Array): void {
-    const S = this.S, w = this.world;
+    const S = this.S, w = this.world, below = this.below ?? ((x: number, z: number) => w.terrainAt(x, z));
     for (const [a, b] of this.stretches) for (const k of [0, 1]) {
       const sg = k ? 1 : -1, on: boolean[] = [];
       for (let i = a; i <= b; i++) {
-        const s = S[i], h = s.half || 0.9, at = (l: number) => w.terrainAt(s.x - s.dz * l * sg, s.z + s.dx * l * sg);
+        const s = S[i], h = s.half || 0.9, at = (l: number) => below(s.x - s.dz * l * sg, s.z + s.dx * l * sg);
         const near = s.y - at(h + 0.6), wide = s.y - Math.min(at(h + 1.1), at(h + 1.8));
         const slope = Math.abs(S[Math.min(b, i + 1)].y - S[Math.max(a, i - 1)].y) / ((Math.min(b, i + 1) - Math.max(a, i - 1)) || 1);
         on.push(near > 0.95 || (wide > 1.5 && near > 0.4) || (slope > 0.62 && near > -0.35));
@@ -110,7 +114,7 @@ export class Paving {
 
   // ------------------------------------------------------------------ one stretch
   protected pave(ia: number, ib: number, near: BatchItem[], far: Masonry, walls: Masonry, rails: Uint8Array, guard: number[]): void {
-    const S = this.S, w = this.world, d0 = S[ia].dist, d1 = S[ib].dist;
+    const S = this.S, w = this.world, below = this.below ?? ((x: number, z: number) => w.surfaceTerrainAt(x, z)), d0 = S[ia].dist, d1 = S[ib].dist;
     if (d1 - d0 < 0.5) return;
     let at = ia;
     const find = (d: number): [Station, Station, number] => {
@@ -261,7 +265,7 @@ export class Paving {
       const c = [pt(a, -ha, ya), pt(a, ha, ya), pt(b, hb, yb), pt(b, -hb, yb)];
       this.sheet(far, c, tone);
       if (this.beyond(c[0]) || this.beyond(c[1])) continue;
-      const low = (p: P3): P3 => [p[0], Math.min(p[1] - 0.05, w.surfaceTerrainAt(p[0], p[2]) - 0.3), p[2]];
+      const low = (p: P3): P3 => [p[0], Math.min(p[1] - 0.05, below(p[0], p[2]) - 0.3), p[2]];
       if (c[0][1] - low(c[0])[1] > 0.35 || c[3][1] - low(c[3])[1] > 0.35) far.quad(low(c[0]), c[0], c[3], low(c[3]), [tone[0] * 0.8, tone[1] * 0.8, tone[2] * 0.8]);
       if (c[1][1] - low(c[1])[1] > 0.35 || c[2][1] - low(c[2])[1] > 0.35) far.quad(low(c[2]), c[2], c[1], low(c[1]), [tone[0] * 0.8, tone[1] * 0.8, tone[2] * 0.8]);
     }
@@ -270,7 +274,7 @@ export class Paving {
     const COURSE = 0.25;
     for (const sd of [-1, 1]) {
       const out = (d: number) => H(d) - 0.015;
-      const ground = (d: number) => { const p = pt(d, sd * (out(d) + 0.06), 0); return w.surfaceTerrainAt(p[0], p[2]); };
+      const ground = (d: number) => { const p = pt(d, sd * (out(d) + 0.06), 0); return below(p[0], p[2]); };
       const roof = (d: number) => kerbTop(d) - 0.26;
       const n = Math.ceil((d1 - d0) / 0.25), g: number[] = [], r: number[] = [], D = (i: number) => d0 + (d1 - d0) * i / n;
       let lo = Infinity, hi = -Infinity;
@@ -318,6 +322,31 @@ export class Paving {
           fence(guard, prev, p, 0.12, 0.92, 0.035);
         }
         prev = p;
+      }
+    }
+
+    // ---- the end of a terrace: kerb, wall and railing across it
+    if (this.closed) {
+      const m = parts[sections - 1], h = H(d1), y = kerbTop(d1), [, e] = find(d1), n = Math.max(2, Math.round(h * 2 / 0.9)), at = (k: number) => -h + 2 * h * k / n;
+      for (let k = 0; k < n; k++) m.slab([pt(d1, at(k) + 0.005, y), pt(d1, at(k + 1) - 0.005, y), pt(d1, at(k + 1) - 0.005, y), pt(d1, at(k) + 0.005, y)].map((p, q): P3 => { const f = q < 2 ? 0.02 : KERB; return [p[0] + e.dx * f, p[1], p[2] + e.dz * f]; }), 0.3, this.tone(0.96), 0.018, 0.5);
+      const out = KERB - 0.015, foot = (l: number) => { const p = pt(d1, l, 0); return below(p[0] + e.dx * (out + 0.06), p[2] + e.dz * (out + 0.06)); }, low = Math.min(...[-1, -0.5, 0, 0.5, 1].map((k) => foot(h * k)));
+      const face = (l: number, v: number): P3 => { const p = pt(d1, l, v); return [p[0] + e.dx * out, v, p[2] + e.dz * out]; }, top = y - 0.26;
+      for (let c = Math.floor(low / COURSE) - 1; c * COURSE < top; c++) for (let l = -h - (c & 1) * 0.2; l < h - 0.01;) {
+        const w = 0.32 + this.rnd() * 0.36, a = Math.max(-h, l), b = Math.min(h, l + w), y0 = c * COURSE, y1 = Math.min(top, y0 + COURSE);
+        l += w;
+        if (b - a < 0.05 || y1 < Math.min(foot(a), foot(b)) - 0.12 || y1 - y0 < 0.02) continue;
+        m.face(face(b - 0.007, y0 + 0.007), face(a + 0.007, y0 + 0.007), face(a + 0.007, y1 - 0.007), face(b - 0.007, y1 - 0.007), e.dx, e.dz, 0.02 + this.rnd() * 0.035, this.tone(0.9));
+      }
+      for (const to of [m, walls]) to.quad(face(h, low - 0.3), face(-h, low - 0.3), face(-h, y), face(h, y), EARTH);
+      const posts = Math.round(h), rail = (l: number): P3 => { const p = pt(d1, l, y - 0.03); return [p[0] + e.dx * KERB / 2, p[1], p[2] + e.dz * KERB / 2]; };
+      for (let k = 0; k <= posts; k++) {
+        const p = rail(-h + 0.09 + (2 * h - 0.18) * k / posts), q = k ? rail(-h + 0.09 + (2 * h - 0.18) * (k - 1) / posts) : null;
+        this.posts.push(new THREE.Matrix4().makeRotationY(Math.atan2(-e.dx, -e.dz)).setPosition(p[0], p[1], p[2]));
+        fence(guard, [p[0] - 0.08, p[1], p[2]], [p[0] + 0.08, p[1], p[2]], 0, 1.05, 0.08);
+        if (!q) continue;
+        const dx = p[0] - q[0], dz = p[2] - q[2], l = Math.hypot(dx, dz);
+        this.chains.push(new THREE.Matrix4().set(dx / 2, 0, -dz / l, q[0], 0, 1, 0, q[1], dz / 2, 0, dx / l, q[2], 0, 0, 0, 1));
+        fence(guard, q, p, 0.12, 0.92, 0.035);
       }
     }
 

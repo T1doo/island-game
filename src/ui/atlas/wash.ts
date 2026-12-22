@@ -4,7 +4,7 @@
  */
 
 /** The part of the world the atlas shows, in metres. The island sits inside with open sea around it. */
-export const REGION = { x0: -760, z0: -560, w: 1500, h: 1120 };
+export const REGION = { x0: -760, z0: -560, w: 1500, h: 1240 };
 /** Where the compass rose is painted (open sea south-east of the island) and how big it is. */
 export const ROSE = { x: 468, z: 352, r: 56 };
 /** Paper colour at the edge of the sheet; the atlas panel uses the same colour so the painting has no visible border. */
