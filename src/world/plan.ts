@@ -55,7 +55,7 @@ export const POIS: Poi[] = [
   { id: 'sailRace', name: '帆船计时赛', kind: 'water', x: -3, z: 299, built: true, blurb: '开小帆船穿过两个橙色浮标就起航，绕四个黄色浮标再回来' },
   { id: 'pier', name: '老栈桥渔村', kind: 'village', x: 250, z: 290, built: true, blurb: '伸进海里的木栈桥：桥上能钓鱼，桥边有小船可以划' },
   { id: 'surfShack', name: '冲浪小屋', kind: 'building', x: 522, z: 62, built: true },
-  { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '泻湖边的小木筏码头，可以钓热带鱼、划小船' },
+  { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },
   { id: 'clearing', name: '林间空地', kind: 'landmark', x: -80, z: 95, built: true, blurb: '雨林里的野餐草地，有水井和秋千，几条小路在这里交会' },

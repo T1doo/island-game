@@ -53,6 +53,7 @@ import { Villas } from '../villa/Villas';
 import { applyYards, clearYards } from '../fauna/yards';
 import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
+import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
@@ -259,6 +260,7 @@ export class Game {
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
     applySummit(assets);         // thin needles of rock are worn off the mountain
     applyStreams(assets);        // the beds of the mountain stream and the river, their spring and their way into the sea
+    applyTerraces(assets);       // nothing of the slope stands out of the stone terraces
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     this.world = new World(assets);

@@ -495,12 +495,10 @@ export class Landmarks {
 
   // ------------------------------------------------------------------ the lagoon landing
   private lagoon(): void {
-    this.spots.fishing.push({ x: -339.5, z: 244.3, yaw: 0, water: 'lagoon', y: 0.22 });
-    this.spots.boats.push({ x: -348.5, z: 251.5, yaw: 2.3, tint: 0x3f9a6b });
     this.bench(-322.5, 231.5, -1.25);
     this.picnic(-316.5, 226, 0.4);
     this.lamp(-327.5, 235.2, -1.6);
-    this.put('crateStack', -333.2, 236.4, 1, { solid: 'tall' }, 1.1);
+    this.put('crateStack', -337.2, 233.4, 1, { solid: 'tall' }, 1.1);
     this.put('basketSet', -329.4, 233.6, 2.2, { solid: 'low' }, 0.9);
   }
 
