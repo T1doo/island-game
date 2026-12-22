@@ -3,9 +3,11 @@ import { LOOPS, MUSIC, SHOTS, type LoopName, type MusicName, type ShotName } fro
 const BASE = import.meta.env.BASE_URL;
 const STORE_KEY = 'island.audio.v1';
 
-export type Bus = 'master' | 'music' | 'ambience' | 'sfx';
-export interface AudioSettings { master: number; music: number; ambience: number; sfx: number; muted: boolean }
-export const DEFAULT_SETTINGS: AudioSettings = { master: 0.8, music: 0.5, ambience: 0.8, sfx: 0.8, muted: false };
+export type Bus = 'master' | 'music' | 'ambience' | 'sfx' | 'voice';
+/** the buses sound can be sent to (master is only a volume) */
+export type MixBus = Exclude<Bus, 'master'>;
+export interface AudioSettings { master: number; music: number; ambience: number; sfx: number; voice: number; muted: boolean }
+export const DEFAULT_SETTINGS: AudioSettings = { master: 0.8, music: 0.5, ambience: 0.8, sfx: 0.8, voice: 0.8, muted: false };
 
 export interface PlayOpts {
   /** 0..1, default 1 */
@@ -18,7 +20,7 @@ export interface PlayOpts {
   delay?: number;
   /** low-pass cutoff in Hz (for far or muffled sounds) */
   lowpass?: number;
-  bus?: 'sfx' | 'ambience';
+  bus?: 'sfx' | 'ambience' | 'voice';
   /** force one variation (0-based) instead of a random one */
   variant?: number;
 }
@@ -33,7 +35,7 @@ function loadSettings(): AudioSettings {
   const s = { ...DEFAULT_SETTINGS };
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}') as Partial<AudioSettings>;
-    for (const k of ['master', 'music', 'ambience', 'sfx'] as const) if (typeof raw[k] === 'number' && isFinite(raw[k]!)) s[k] = clamp01(raw[k]!);
+    for (const k of ['master', 'music', 'ambience', 'sfx', 'voice'] as const) if (typeof raw[k] === 'number' && isFinite(raw[k]!)) s[k] = clamp01(raw[k]!);
     if (typeof raw.muted === 'boolean') s.muted = raw.muted;
   } catch { /* private mode or bad JSON: keep defaults */ }
   return s;
@@ -45,16 +47,20 @@ interface Sample { buffer: AudioBuffer; offset: number }
  * Web Audio plumbing: context, mix buses, volume settings, sample loading, one-shots.
  * Nothing here knows about the game world; see Soundscape for that.
  *
- *   sfx ─┐
- *   amb ─┴─ worldFilter ─┐
- *   music ─ musicFilter ─┴─ master ─ limiter ─ speakers
+ *   sfx, voice ─┐
+ *   ambience ───┴─ worldFilter ──────┐
+ *   music ─ duck ─ musicFilter ──────┴─ master ─ limiter ─ speakers
+ *
+ * `duck` pulls the music down while somebody is talking (see duck()).
  */
 export class AudioEngine {
   ctx: AudioContext | null = null;
   readonly settings: AudioSettings = loadSettings();
   private listeners = new Set<(s: AudioSettings) => void>();
   private master: GainNode | null = null;
-  private buses: Record<'music' | 'ambience' | 'sfx', GainNode> | null = null;
+  private buses: Record<MixBus, GainNode> | null = null;
+  private ducker: GainNode | null = null;
+  private duckDepth = 1; private duckUntil = 0; private duckApplied = 1;
   private worldFilter: BiquadFilterNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
   private analyser: AnalyserNode | null = null;
@@ -98,7 +104,8 @@ export class AudioEngine {
       const musicFilter = ctx.createBiquadFilter(); musicFilter.type = 'lowpass'; musicFilter.frequency.value = 20000; musicFilter.Q.value = 0.4;
       worldFilter.connect(master); musicFilter.connect(master);
       const mk = (to: AudioNode) => { const g = ctx.createGain(); g.connect(to); return g; };
-      this.buses = { music: mk(musicFilter), ambience: mk(worldFilter), sfx: mk(worldFilter) };
+      this.ducker = mk(musicFilter);
+      this.buses = { music: mk(this.ducker), ambience: mk(worldFilter), sfx: mk(worldFilter), voice: mk(worldFilter) };
       this.master = master; this.worldFilter = worldFilter; this.musicFilter = musicFilter;
       this.applySettings(0);
       for (const cb of this.unlockCallbacks) cb();
@@ -111,7 +118,7 @@ export class AudioEngine {
 
   get running(): boolean { return this.ctx?.state === 'running'; }
   get now(): number { return this.ctx ? this.ctx.currentTime : 0; }
-  bus(name: 'music' | 'ambience' | 'sfx'): GainNode { return this.buses![name]; }
+  bus(name: MixBus): GainNode { return this.buses![name]; }
 
   // ------------------------------------------------------------------ settings
   getVolume(bus: Bus): number { return this.settings[bus]; }
@@ -135,7 +142,30 @@ export class AudioEngine {
     set(this.buses.music.gain, curve(s.music));
     set(this.buses.ambience.gain, curve(s.ambience));
     set(this.buses.sfx.gain, curve(s.sfx));
+    set(this.buses.voice.gain, curve(s.voice));
   }
+  /**
+   * Make room for speech: the music drops to `depth` of its level (1 = untouched), stays there until `hold`
+   * seconds after the latest call, then comes back. Call it for every syllable or line that should be heard.
+   */
+  duck(depth = 0.5, hold = 1.5): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.duckDepth = t < this.duckUntil ? Math.min(this.duckDepth, clamp01(depth)) : clamp01(depth);
+    this.duckUntil = Math.max(this.duckUntil, t + hold);
+  }
+  /** Once a frame: moves the music towards its ducked or full level. */
+  updateDuck(): void {
+    if (!this.ctx || !this.ducker) return;
+    const t = this.ctx.currentTime, target = t < this.duckUntil ? this.duckDepth : 1;
+    if (Math.abs(target - this.duckApplied) < 0.01) return;
+    // down quickly so the first word is clear, back up gently
+    this.ducker.gain.setTargetAtTime(target, t, target < this.duckApplied ? 0.09 : 0.5);
+    this.duckApplied = target;
+  }
+  /** how far the music is pulled down right now, 1 = not at all (for tests) */
+  get ducked(): number { return this.ctx && this.ctx.currentTime < this.duckUntil ? this.duckDepth : 1; }
+
   get musicAudible(): boolean { return !this.settings.muted && this.settings.master > 0.001 && this.settings.music > 0.001; }
 
   /** 0 = in the air, 1 = head under water: muffles the world and, less so, the music. */
@@ -187,7 +217,7 @@ export class AudioEngine {
   }
 
   /** Where synthesised sounds (src/game/play/Synth.ts) connect: the bus's input, or null while the sound is off. */
-  output(bus: 'music' | 'ambience' | 'sfx' = 'sfx'): AudioNode | null {
+  output(bus: MixBus = 'sfx'): AudioNode | null {
     return this.ctx && this.ctx.state === 'running' && this.buses && !this.settings.muted ? this.buses[bus] : null;
   }
 
@@ -313,17 +343,21 @@ export class LoopVoice {
   }
 }
 
-const DAY_TRACKS: MusicName[] = ['sunset_plains', 'meadow_thoughts', 'seaside_village'];
-const NIGHT_TRACKS: MusicName[] = ['another_august', 'midnight_sands', 'meadow_thoughts'];
+type Mood = 'day' | 'night';
+const TRACKS = (mood: Mood) => (Object.keys(MUSIC) as MusicName[]).filter((n) => MUSIC[n].mood === mood);
+/** quiet between two tracks, seconds: long enough to hear the island, short enough to feel like a holiday */
+const GAP: [number, number] = [16, 38];
 
 /** Streams the background music one track at a time, with quiet gaps in between. */
 export class MusicPlayer {
-  /** title of the track playing right now, or '' */
+  /** title and composer of the track playing right now, or '' */
   nowPlaying = '';
   private el: HTMLAudioElement | null = null;
   private fade: GainNode | null = null;
-  private wait = 7;                  // seconds until the next track starts
+  private wait = 3.5;                // seconds until the next track starts
   private last: MusicName | null = null;
+  // every track of a mood plays once, in a fresh order, before any of them comes round again
+  private queue: Record<Mood, MusicName[]> = { day: [], night: [] };
   private playing = false;
   private pausedBySettings = false;
   private listeners = new Set<(title: string) => void>();
@@ -345,9 +379,20 @@ export class MusicPlayer {
     this.fade = ctx.createGain();
     this.fade.connect(this.engine.bus('music'));
     try { ctx.createMediaElementSource(el).connect(this.fade); } catch (e) { console.warn('[audio] music routing failed', e); return; }
-    el.addEventListener('ended', () => { this.playing = false; this.setTitle(''); this.wait = 45 + Math.random() * 50; });
+    el.addEventListener('ended', () => { this.playing = false; this.setTitle(''); this.wait = GAP[0] + Math.random() * (GAP[1] - GAP[0]); });
     el.addEventListener('error', () => { if (this.playing) { this.playing = false; this.setTitle(''); this.wait = 30; } });
     this.el = el;
+  }
+
+  private next(mood: Mood): MusicName {
+    const q = this.queue[mood];
+    if (!q.length) {
+      q.push(...TRACKS(mood));
+      for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
+      // the new round must not open with the track that just played
+      if (q.length > 1 && q[q.length - 1] === this.last) [q[0], q[q.length - 1]] = [q[q.length - 1], q[0]];
+    }
+    return q.pop()!;
   }
 
   /** Fade the current track out and start another one shortly. */
@@ -356,7 +401,8 @@ export class MusicPlayer {
     const el = this.el;
     if (this.playing) {
       this.fade.gain.setTargetAtTime(0, this.engine.ctx.currentTime, 0.25);
-      setTimeout(() => { el.pause(); }, 900);
+      // unless the next track has already taken over the player by then
+      setTimeout(() => { if (!this.playing) el.pause(); }, 900);
       this.playing = false;
       this.setTitle('');
     }
@@ -376,16 +422,15 @@ export class MusicPlayer {
     if (!audible) return;
     this.wait -= dt;
     if (this.wait > 0) return;
-    const pool = (night ? NIGHT_TRACKS : DAY_TRACKS).filter((n) => n !== this.last);
-    const name = pool[Math.floor(Math.random() * pool.length)];
+    const name = this.next(night ? 'night' : 'day');
     this.last = name;
     this.playing = true; this.pausedBySettings = false;
     el.src = `${BASE}audio/music/${name}.mp3`;
     const t = this.engine.ctx!.currentTime;
     this.fade.gain.cancelScheduledValues(t);
     this.fade.gain.setValueAtTime(0, t);
-    this.fade.gain.linearRampToValueAtTime(1, t + 3);
-    this.setTitle(MUSIC[name].title);
+    this.fade.gain.linearRampToValueAtTime(1, t + 1.2);
+    this.setTitle(`${MUSIC[name].title} · ${MUSIC[name].author}`);
     void el.play().catch(() => { this.playing = false; this.setTitle(''); this.wait = 6; });
   }
 }
