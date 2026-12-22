@@ -32,6 +32,8 @@ export interface VillaData {
   switches?: { p: number[] }[];
   /** file name of this building's own furniture, loaded next to the shared kit */
   kit?: string;
+  /** the building stands in the sea: height of its surface; rooms below it [x0, y0, z0, x1, y1, z1, 1 if one looks out into the water] */
+  sea?: number; dry?: number[][];
   /** tables one can eat at: [x0, z0, x1, z1, height of the top, menu, 1 if the top is round] (see src/game/dining) */
   tables?: (number | string)[][];
   /** where people who work here stand (local spot on the floor, facing), and a round they can walk [x, z] without bumping into anything */
@@ -168,6 +170,7 @@ export class Villa {
       gltfLoader.loadAsync(`${BASE}villa/${id}_lod.glb`),
     ]);
     this.data = json;
+    this.light.inSea = json.sea !== undefined;
     lod.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) { m.material = this.lib.flat((m.material as THREE.Material).name); m.castShadow = true; m.receiveShadow = true; }
@@ -219,8 +222,9 @@ export class Villa {
     }
     for (const p of d.pools) {
       const b = this.worldBox([p.rect[0], 0, p.rect[1], p.rect[2], 0, p.rect[3]]);
-      w?.pools.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, level: this.group.position.y + p.level });
+      w?.pools.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, level: this.group.position.y + p.level, bottom: this.group.position.y + p.floor });
     }
+    for (const b of d.dry ?? []) w?.dryRooms.push({ ...this.worldBox(b), sees: !!b[6] });
   }
 
   /** Puts something of the game's own into the furnished interior (shown and hidden with it). */
@@ -279,6 +283,7 @@ export class Villa {
       m.castShadow = !clear; m.receiveShadow = !clear;
       if (clear) m.renderOrder = 2;
     });
+    if (d.sea !== undefined) this.splitGlass(root, d.sea);
     root.updateMatrixWorld(true);
     for (const door of this.doors) {
       let node = root.getObjectByName(door.data.node) ?? null;
@@ -365,6 +370,40 @@ export class Villa {
     this.ready = true;
   }
 
+  /** Glass of a house in the sea: what is above the surface and what is below it are drawn before or after the water, whichever is further away. */
+  private seaGlass: { above: THREE.Mesh[]; below: THREE.Mesh[] } | null = null;
+  private splitGlass(root: THREE.Object3D, sea: number): void {
+    const panes: THREE.Mesh[] = [];
+    root.updateMatrixWorld(true);
+    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.renderOrder === 2) panes.push(m); });
+    this.seaGlass = { above: [], below: [] };
+    for (const m of panes) {
+      const p = m.geometry.getAttribute('position'), idx = m.geometry.index, parts: number[][] = [[], []], v = this.tmp;
+      const count = idx ? idx.count : p.count;
+      for (let i = 0; i < count; i += 3) {
+        let y = 0;
+        const t = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k));
+        for (const k of t) y += v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld).y / 3;
+        parts[y > sea ? 0 : 1].push(...t);
+      }
+      if (parts[0].length && parts[1].length) {
+        const low = m.clone(); low.geometry = m.geometry.clone();
+        m.geometry.setIndex(parts[0]); low.geometry.setIndex(parts[1]);
+        m.parent!.add(low);
+        this.seaGlass.above.push(m); this.seaGlass.below.push(low);
+      } else this.seaGlass[parts[0].length ? 'above' : 'below'].push(m);
+    }
+  }
+  /** Called every frame while the building is shown. */
+  private orderGlass(): void {
+    if (!this.seaGlass) return;
+    const under = G.uUnderwater.value > 0.5;
+    for (const m of this.seaGlass.above) m.renderOrder = under ? 2 : 12;
+    for (const m of this.seaGlass.below) m.renderOrder = under ? 12 : 2;
+    for (const w of this.poolMesh) w.renderOrder = under ? 1 : 11;
+  }
+  private poolMesh: THREE.Mesh[] = [];
+
   private async loadLight(): Promise<void> {
     const d = this.data!, id = this.site.id, u = this.light.uniforms;
     const jobs: Promise<void>[] = [];
@@ -443,7 +482,7 @@ export class Villa {
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set((x0 + x1) / 2, p.level, (z0 + z1) / 2);
     mesh.renderOrder = 1;
-    this.water.push(mat);
+    this.water.push(mat); this.poolMesh.push(mesh);
     this.interior.add(mesh);
   }
 
@@ -622,6 +661,7 @@ export class Villa {
     const u = this.light.uniforms.uLampOn;
     u.value += (want - u.value) * (1 - Math.exp(-dt * (want > 0 && want < 1 ? 2 : 5)));
     if (!near) return;
+    this.orderGlass();
     this.updateTv(player);
     for (const d of this.doors) {
       const target = d.open ? 1 : 0;
@@ -694,7 +734,7 @@ export class Villa {
         if (d > reach) break;
         const [wx, wz] = toWorld(this.site, ex, ez), fy = this.group.position.y, g = w.groundAt(wx, wz, fy + p.level + 0.6);
         // a deck at about the height of the rim, with room to stand
-        if (g > fy + p.level - 0.1 && g < fy + p.level + 0.6 && !w.blocked(wx, wz, 0.3, g)) { out.set(ex, g - fy, ez); return true; }
+        if (g > fy + p.level - 0.1 && g < fy + p.level + 0.3 && !w.blocked(wx, wz, 0.3, g)) { out.set(ex, g - fy, ez); return true; }
       }
     }
     return false;

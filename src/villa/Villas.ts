@@ -22,7 +22,7 @@ interface InteractLike {
   overlays: ((offer: (text: string, fn: () => void) => void, hint: (text: string) => void) => void)[];
 }
 
-const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
+const RESTS: Record<string, string> = { 泡个澡: '泡着热水澡 · 按移动键起身', 泡花瓣浴: '泡着花瓣浴 · 按移动键起身', 泡热水池: '泡在热水里看海 · 按移动键起身', 坐下蒸桑拿: '蒸桑拿中 · 按移动键起身', 躺下看星星: '躺着看天 · 按移动键起身' };
 
 /** How far from the picture the television's remote works, metres: a console stands under most sets, so people stop 0.8 to 1.2 m away. */
 const TV_REACH = 1.5;
@@ -149,7 +149,8 @@ export class Villas {
     }
     // lamp light on the player: see `fill`. By day the sun and sky already light the player through the roof.
     const night = hour < 6.2 || hour > 17.9, f = this.fill;
-    const want = lamp * (night ? 5.5 : 1.6);
+    // it levels off: right under the lamps a white shirt would burn out
+    const want = night ? 4 * lamp / (lamp + 0.5) : lamp * 1.6;
     f.intensity += (want - f.intensity) * (1 - Math.exp(-dt * 6));
     if (f.intensity < 0.01) f.intensity = 0;
     if (lamp > 0) f.color.lerp(this.tint, 1 - Math.exp(-dt * 6));

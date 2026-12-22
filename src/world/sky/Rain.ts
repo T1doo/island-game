@@ -11,7 +11,7 @@ const LANDS = /* glsl */ `
   float landing(vec3 w) {
     float y = max(terrainHeight(w.xz), 0.0);
     vec2 uv = (w.xz - uRoofBox.xy) / max(uRoofBox.z, 1.0);
-    if (uRoofBox.z > 1.0 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { float r = texture2D(uRoof, uv).r; if (r > 0.0) y = max(y, r + uRoofBox.w); }
+    if (uRoofBox.z > 1.0 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { vec4 r = texture2D(uRoof, uv); if (r.a > 0.5) y = max(y, r.r + uRoofBox.w); }
     return y;
   }
   float leaves(vec2 xz) { return smoothstep(0.35, 0.75, texture2D(uAuxTex, clamp(mapUv(xz), 0.0, 1.0)).b); }
