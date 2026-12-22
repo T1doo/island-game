@@ -59,6 +59,7 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
   [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/W 荡高 · S 减速 · 空格 在高处松手跳出去 · 按 E 下来/g, '摇杆前推荡高 · 后拉减速 · 在高处点「跳出」松手 · 点互动键下来'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
@@ -149,7 +150,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' ? '上升' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳')),

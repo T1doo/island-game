@@ -6,7 +6,7 @@ import { buildPoseClips, DANCES, PoseRig } from './poses';
 export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread'
   | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
-  | 'zip' | 'glide' | 'fly' | 'hang' | 'aim'
+  | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'peel' | 'bite' | 'crack' | 'drink' | 'toss' | 'lunge'
   | 'chair' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms';
 
@@ -29,7 +29,7 @@ const STATES: Record<string, StateDef> = {
   chair: { clip: 'chairIdle', fade: 0.4 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
   throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
   push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
-  zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, aim: { clip: 'aim', fade: 0.1 },
+  zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.25 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, bar: { clip: 'bar', fade: 0.15 }, aim: { clip: 'aim', fade: 0.1 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
 };
 
