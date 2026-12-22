@@ -344,7 +344,8 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
     shader.fragmentShader = fs;
-    lampLit(shader);
+    // the light painted leaves send back is that of full daylight: under a lamp a bush would outshine the lawn around it
+    lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
   mat.customProgramCacheKey = () => `prop-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${bedded ? '-bedded' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}`;
