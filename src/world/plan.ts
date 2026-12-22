@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -75,6 +75,7 @@ export const POIS: Poi[] = [
   { id: 'riverBridge', name: '溪谷廊桥', kind: 'bridge', x: 102, z: 11.8, built: true, blurb: '有顶的木拱桥，坐在长凳上看溪水和上游的水车' },
   { id: 'waterMill', name: '水车磨坊', kind: 'landmark', x: 91.7, z: 7.2, built: true, blurb: '溪水推着的大木轮，扳动闸杆可以让它停下' },
   { id: 'windmill', name: '风车小丘', kind: 'landmark', x: -154, z: 86, built: true, blurb: '白墙草顶的老风车，屋后的刹车能让风帆停转' },
+  { id: 'hotSpring', name: '山涧温泉', kind: 'water', x: 351, z: -200, built: true, blurb: '东北山坡上一层层的乳白石池：挑个池子泡一泡，去坡顶的泉眼煮温泉蛋。从长浪滩沿海岸小路走过来' },
   { id: 'raftDock', name: '听竹渡', kind: 'water', x: 176, z: 90, built: true, blurb: '竹筏漂流的起点：撑篙绕过三道弯，摇响竹铃，低头钻过老树，冲下四级急流一直漂到海边' },
   { id: 'raftStage', name: '潮音渡', kind: 'water', x: 323, z: 290, built: true, blurb: '竹筏漂流的终点，河水从这里流过沙滩进海；沿漂流小径能走回上游' },
   { id: 'treeHouse', name: '林中树屋', kind: 'landmark', x: 341, z: 36, built: true, blurb: '爬上梯子，走过索桥，再坐滑索穿过树林' },
