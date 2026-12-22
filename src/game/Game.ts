@@ -55,7 +55,9 @@ import { applyStreams } from '../world/Streams';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
-import { applyBay, Bay } from '../world/Bay';
+import { Bay } from '../world/Bay';
+import { applyIsles } from '../world/isles/ground';
+import { Isles } from '../world/isles/Isles';
 import { BaySigns } from '../world/BaySigns';
 import { applySummit, SUMMIT_DECK } from '../world/summitGround';
 import { Sea } from '../sea/Sea';
@@ -235,7 +237,7 @@ export class Game {
     this.wrapShadowMap();
     whenRestored(() => this.wrapShadowMap());       // three.js makes a new one when the graphics card comes back
     applySeabed(assets);         // the sea floor gets its reefs, drop-off and trench (only below 4 m of water)
-    applyBay(assets);            // shoals of pale sand under the islands off Crescent Bay
+    applyIsles(assets);          // the islands off Crescent Bay rise out of it
     applyYards(assets);          // worn ground where hens, pigs and rabbits live
     applyVillaPads(assets);      // level the ground under the villas before anything reads the heights
     applyWest(assets);           // the western rainforest: glades, paths, flowering trees
@@ -259,6 +261,7 @@ export class Game {
     this.terrain = new Terrain(this.world, assets);
     this.cave = new Cave(this.world, assets, this.terrain);   // before the plants: nothing grows in the mouths
     this.ocean = new Ocean(assets);
+    const isles = new Isles(this.world, assets, this.terrain.material);
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
@@ -303,6 +306,7 @@ export class Game {
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);
+    this.scene.add(isles.group);
     this.scene.add(this.terrain.group, this.ocean.mesh, this.vegetation.group, this.grass.mesh, this.water.group, this.props.group);
     // these stand at the origin for good: without this three.js works out every piece of ground anew each frame
     for (const o of [this.scene, this.terrain.group, this.vegetation.group, this.vegetation.casters, this.grass.mesh, this.dressing.group]) o.matrixAutoUpdate = false;
