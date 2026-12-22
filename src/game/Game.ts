@@ -94,6 +94,7 @@ import { Islanders } from './npc/Islanders';
 import { Spots } from './npc/Spots';
 import { Talk } from './npc/Talk';
 import { Play } from './play/Play';
+import { Models } from './play/kit';
 import { Surf } from './surf/Surf';
 import { jettyLamps, Sail } from './sail/Sail';
 import { SHIP_WATER } from './sail/ship.gen';
@@ -440,7 +441,7 @@ export class Game {
     this.ball.onSay = (text) => this.hud.notify(text);
     this.interact.providers.push((pl) => this.ball.offer(pl));
     { const lm = this.world.meta.landmarks;
-      this.stacks = new StoneStacks(this.world, [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
+      this.stacks = new StoneStacks(this.world, new Models(assets), [[lm.spawn.x + 9, lm.spawn.z - 5], [lm.pool.x + 5, lm.pool.z + 6], [lm.clearing.x + 6, lm.clearing.z - 6], [lm.cliffs.x - 6, lm.cliffs.z + 5]]); }
     this.scene.add(this.stacks.group);
     this.interact.providers.push((pl) => this.stacks.offer(pl));
     this.interact.poseHint = (pl) => this.places.hint() ?? this.villas.hint(pl.pos) ?? (this.campfire.warms(pl) ? '烤火中，暖洋洋的 · 按移动键起身' : null);
@@ -621,6 +622,7 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: (yaw, pitch, beside = 0) => { this.faceTo = yaw + (this.first.on ? 0 : beside) + Math.PI; this.facePitch = pitch ?? null; },
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms,
+        whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
       }, this.landmarks.spots, this.north, this.beaches.spots);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;

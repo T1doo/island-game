@@ -19,6 +19,10 @@ export const PLACES = [
   { name: 'lagoon house', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-425, 8, 245, -402, 4, 210] },
   { name: 'lagoon house living room', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-407.6, 3.6, 216.4, -399, 2.8, 206] },
   { name: 'lagoon house under the sea', at: [-404, 196], yaw: 0, pitch: 0.1, cam: [-408.9, -3.6, 216.2, -408.9, -4.2, 230] },
+  { name: 'forest path', at: [-223.5, 110.7], yaw: 0.97, pitch: 0.1 },
+  { name: 'forest lake', at: [-186, -67.6], yaw: 0.15, pitch: 0.1 },
+  { name: 'forest lake path', at: [-234.2, -47.3], yaw: -0.7, pitch: 0.1 },
+  { name: 'forest meadow', at: [-338, 60], yaw: 0, pitch: 0.1 },
   { name: 'wind lookout', at: [-408, -226], yaw: -1.57, pitch: 0.05 },
   { name: 'cliff villa', at: [-396, -180], yaw: 1.57, pitch: 0.1 },
   { name: 'north cliff', at: [-300, -350], yaw: 3.0, pitch: 0.0 },
@@ -32,5 +36,7 @@ export const PLACES = [
   { name: 'gate isle beach', at: [40, 536], yaw: 0, pitch: 0.1, cam: [44, 3.2, 526, 46, 9, 566] },
   { name: 'gate isle summit', at: [57, 578.5], yaw: 0.2, pitch: 0.2, cam: [59, 60, 590, 30, 30, 300] },
   { name: 'gate isle from the bay', at: [-18, 217], yaw: Math.PI, pitch: 0.1, cam: [5, 14, 470, 25, 18, 577] },
+  { name: 'stone heads', at: [-33.4, -314.5], yaw: 0, pitch: 0.1 },
+  { name: 'stone ring', at: [-336, -170], yaw: 2.8, pitch: 0.1 },
   { name: 'high above', cam: [-420, 160, 420, 0, 30, 0] },
 ];
