@@ -11,7 +11,7 @@ export interface FishingSpot { x: number; z: number; yaw: number; water: Water; 
 interface Kind { id: string; name: string; min: number; max: number; weight: number }
 
 /** What bites where. `weight` is how common it is; sizes are centimetres. */
-const FISH: Record<Water, Kind[]> = {
+export const FISH: Record<Water, Kind[]> = {
   sea: [
     { id: 'croaker', name: '小黄鱼', min: 14, max: 28, weight: 30 },
     { id: 'bream', name: '红鲷鱼', min: 22, max: 46, weight: 26 },

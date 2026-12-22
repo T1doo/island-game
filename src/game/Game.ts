@@ -78,7 +78,9 @@ import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
-import { Album, type Photo } from './photo/Album';
+import { Album } from './photo/Album';
+import { Journal } from '../ui/journal/Journal';
+import { addSections } from '../ui/journal/sections';
 import { PhotoMode, type Subject } from './photo/PhotoMode';
 import { lens as faunaLens } from '../fauna/motion';
 
@@ -166,8 +168,8 @@ export class Game {
   readonly fauna: Fauna;
   /** the player's camera, and the photos taken with it */
   readonly photo: PhotoMode; readonly album: Album;
-  /** Shows a photo over everything else (the journal sets it); while `isOpen` it has the keyboard. */
-  viewer: { isOpen: boolean; show(p: Photo): void; close(): void } | null = null;
+  /** the travel journal in the handbook; other systems add a chapter with `journal.add` */
+  readonly journal: Journal;
   /** what the player hears while they compose a picture: nothing, so that the keys move the camera and not them */
   private readonly idle = new Input();
   private portrait = false;
@@ -443,7 +445,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.viewer?.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -638,6 +640,13 @@ export class Game {
 
     this.album = new Album(!params.has('fresh'));
     this.photo = this.camcorder(canvas, mobile);
+    this.journal = new Journal({
+      album: this.album, persist: !params.has('fresh'),
+      photo: () => { this.menu.close(); if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); },
+      mark: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
+      sound: (name) => this.audio.play(name, { volume: name === 'page' ? 0.4 : 0.25, rate: name === 'page' ? 1.1 : 1.5 }),
+    });
+    addSections(this.journal, this);
 
     // optional URL overrides (used for screenshots and debugging)
     if (params.has('t')) this.sky.time = Number(params.get('t'));
@@ -701,7 +710,7 @@ export class Game {
         this.rig.snap();
         if (hadMouse && !this.menu.isOpen && !this.touch.active) this.canvas.requestPointerLock?.()?.catch?.(() => {});
       },
-      view: (p) => this.viewer?.show(p),
+      view: (p) => this.journal.viewer.show(p),
     }, canvas);
     this.touch.addAction('拍照', 'KeyO');
     this.touch.onCamera = () => this.input.tap('KeyO');
@@ -915,11 +924,12 @@ export class Game {
     this.frame++;
     const input = this.input;
     this.photo.prepare();
+    this.journal.update(dt);
     const inMenu = this.menu.isOpen;
-    if (input.hit('Tab') && !this.tv.isOpen && !this.viewer?.isOpen) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
-    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.viewer?.isOpen && input.hit('KeyM')) this.atlas.toggle();
+    if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
+    if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || !!this.viewer?.isOpen;
+    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen;
     if (this.photo.isOpen) { if (!covered) this.photo.control(input); } else if (!covered && input.hit('KeyO')) { if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); }
     // while a picture is composed the island goes on, but the keys are the camera's
     const paused = covered || this.photo.isOpen;

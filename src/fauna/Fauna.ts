@@ -76,6 +76,8 @@ export class Fauna {
   /** 0.4 … 1: graphics setting */
   detail = 1;
   private met = new Set<string>();
+  /** Has the player got to know this kind of animal? */
+  knows(kind: string): boolean { return this.met.has(kind); }
   private time = 0;
   private walk: Walkup;
   /** the hand is on an animal until then */

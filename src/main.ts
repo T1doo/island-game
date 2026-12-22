@@ -29,7 +29,10 @@ async function boot() {
     const looks = new LookPanel(game.player.character);
     game.menu.addTab('character', '角色', (c) => looks.build(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
     game.menu.addTab('bag', '背包', (c) => game.itemsUi.buildBag(c), { onShow: () => game.setPortraitMode(true), onHide: () => game.setPortraitMode(false), group: 'me' });
+    game.menu.addTab('journal', '手账', (c) => game.journal.build(c), { group: 'me', icon: '<path d="M7 3.5h10.5A1.5 1.5 0 0 1 19 5v14a1.5 1.5 0 0 1-1.5 1.5H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5z"/><path d="M4.5 17.5A2.5 2.5 0 0 1 7 15.5h12"/><path d="M12 6.2l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2L8.8 8.5l2.2-.3z"/>' });
     onBack(() => {                // the phone's Back button closes the television, the map, the menu or a conversation
+      if (game.journal.viewer.isOpen) { game.journal.viewer.close(); return true; }
+      if (game.photo.isOpen) { game.photo.close(); return true; }
       if (game.tv.isOpen) { game.tv.close(); return true; }
       if (game.talk.isOpen) { game.talk.end(); return true; }
       if (game.atlas.isOpen) { game.atlas.close(); return true; }
