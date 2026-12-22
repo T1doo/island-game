@@ -579,17 +579,17 @@ export class Villa {
   }
 
   /** Lamp level 0..1 for the hour of day (or the player's choice at a switch). */
-  update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true): void {
+  update(dt: number, player: THREE.Vector3, hour: number, time = 0, loose = true, eye: THREE.Vector3 = player): void {
     this.time = time;
-    const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z);
+    const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z), off = Math.hypot(eye.x - s.x, eye.z - s.z);
     if (!this.ready && dist < 420 && !this.hold) void this.loadFull();
     const near = this.ready && dist < 300;
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
-    this.interior.visible = this.ready && dist < 130;
-    if (this.interior.visible) { const seen = dist < 70; for (const m of this.indoorThings) m.visible = seen; }
+    this.interior.visible = this.ready && off < 130;
+    if (this.interior.visible) { const seen = off < 70; for (const m of this.indoorThings) m.visible = seen; }
     if (this.farDoors) {
-      const far = dist > 85;
+      const far = off > 85;
       if (far !== this.farDoors.visible) { this.farDoors.visible = far; for (const d of this.doors) if (d.node) d.node.visible = !far; }
     }
     // lamps: on at night, low by day while someone is indoors (windowless rooms would be gloomy), or as set at a switch
