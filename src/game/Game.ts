@@ -61,7 +61,7 @@ import { Pantry } from './Pantry';
 import { Roast } from './Roast';
 import { Snacks } from './Snacks';
 import { PickCard } from '../ui/PickCard';
-import { SELLER, STALL, STALL_LAMP, stallLamp, Trader } from './trade/Trader';
+import { SELLER, STALL, STALL_LAMP, stallLamps, Trader } from './trade/Trader';
 import { Places } from './Places';
 import { BeachBall, StoneStacks } from './Toys';
 import { Football } from './football/Football';
@@ -289,7 +289,7 @@ export class Game {
     this.signposts.build(this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
-    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), stallLamp(this.world)]);
+    this.lampGlow = new LampGlow(this.world, [...this.landmarks.lamps, ...this.north.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
     this.dressing.build();
     this.scene.add(this.dressing.group);

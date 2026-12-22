@@ -38,10 +38,11 @@ export interface TraderHost extends JunkCtx {
 /** The stall on the sand, the man behind it, and the bell that calls the boat. Yaw 180 degrees: all of it faces the beach. */
 export const STALL = { x: 20, z: 221.4, yaw: Math.PI };
 export const SELLER = new THREE.Vector3(STALL.x, 0, STALL.z + 0.86);
-/** The paper lantern that hangs from the hat pole beside the table. */
+/** The paper lanterns: one hangs from the hat pole beside the table while the stall is there, the other always from the roof over the bell. */
 export const STALL_LAMP = 'stall';
-export const stallLamp = (world: World): LampSpot => ({ id: STALL_LAMP, x: STALL.x - 1.38, y: world.terrainAt(STALL.x - 1.38, STALL.z + 0.3) + 1.12, z: STALL.z + 0.3, r: 5.5, color: [1.25, 0.72, 0.34], halo: 0.7 });
 const BELL = { x: 24.6, z: 220.8, yaw: Math.PI };
+export const stallLamps = (world: World): LampSpot[] => [{ id: STALL_LAMP, x: STALL.x - 1.38, y: world.terrainAt(STALL.x - 1.38, STALL.z + 0.3) + 1.12, z: STALL.z + 0.3, r: 5.5, color: [1.25, 0.72, 0.34], halo: 0.7 },
+  { x: BELL.x - 0.63, y: world.terrainAt(BELL.x, BELL.z) + 1.98, z: BELL.z - 0.12, r: 4, color: [0.7, 0.4, 0.19], halo: 0.5 }];
 /** Seconds: first visit of a day's play, how long she stays at least, and until she comes again (about two days on the island). */
 const FIRST = 240, STAY = 200, AGAIN = 2400;
 const KEY = 'island.trade.v1';
