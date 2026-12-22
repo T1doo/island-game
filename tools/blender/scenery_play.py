@@ -12,6 +12,7 @@ import random
 import numpy as np
 from kit import MB, UP, box, cylinder, hexc, mix, norm, rock, rot_x, rot_y, rot_z, shade, tube, v3
 from scenery_beach import HARD, SAND, awning, cabana, crate_of, fish, hull_sheet, out
+from scenery_market import build_market
 from skit import (BLUE, DARK, FLAME, IRON, PAINT_WHITE, RED, ROPE, STONE, TEAL, WARM, WHITE, WOOD, WOOD_DARK, WOOD_OLD, WOOD_PALE, YELLOW, cone,
                   lashing, lathe, no_veins, post, rope, sheet, shingle_roof, sphere, torus)
 
@@ -100,49 +101,8 @@ def swing(emit):
 
 # ------------------------------------------------------------------ bell
 def bell(emit):
-    """Bell house: four posts on a stone plinth (top at y = 0.5), tiled roof, beam at y = 3.25.
-    The bell hangs at x = -0.45 (model `bellBody`, origin on the beam), the striking log at x = 1.25 (`bellLog`,
-    origin where its ropes are tied, 1.2 m above the log; it swings about Z)."""
-    rk, planks, solid = MB(), MB(), MB()
-    lathe(rk, [(2.5, -1.2), (2.42, 0.3), (2.3, 0.5), (0.1, 0.5)], 4, STONE, cols=[shade(STONE, 0.75), STONE, shade(STONE, 1.08), shade(STONE, 1.02)], M=rot_y(math.pi / 4))
-    for k in range(2):
-        for sz in (-1, 1):
-            box(rk, v3(0, 0.5 - 0.17 * (k + 0.5) - 0.0, sz * (1.72 + 0.3 * (k + 1) - 0.13)), (0.75, 0.085, 0.17), shade(STONE, 1.03 - 0.06 * k))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cylinder(planks, v3(sx * 1.35, 0.5, sz * 0.95), v3(sx * 1.28, 3.3, sz * 0.9), 0.1, 0.085, 8, DARK)
-            lathe(rk, [(0.19, 0.5), (0.16, 0.68), (0.13, 0.7)], 8, STONE, at=(sx * 1.35, 0, sz * 0.95))
-        box(planks, v3(sx * 1.3, 3.3, 0), (0.07, 0.08, 1.2), DARK)
-        box(planks, v3(sx * 1.3, 1.5, 0), (0.04, 0.05, 0.93), DARK)
-    for sz in (-1, 1):
-        box(planks, v3(0, 3.36, sz * 0.92), (1.62, 0.075, 0.07), DARK)
-    box(planks, v3(0, 3.33, 0), (1.5, 0.09, 0.09), shade(WARM, 0.8))           # the beam everything hangs from
-    # hipped roof of dark tiles with a red ridge
-    eave, ridge = 3.45, 4.45
-    for sgn in (-1, 1):
-        for k in range(6):
-            t0, t1 = k / 6, (k + 1) / 6
-            y0, y1 = eave + (ridge - eave) * t0 ** 0.85, eave + (ridge - eave) * t1 ** 0.85
-            z0, z1 = sgn * (1.75 - 1.75 * t0), sgn * (1.75 - 1.75 * t1)
-            x0, x1 = 2.1 - 0.85 * t0, 2.1 - 0.85 * t1
-            c = shade(TILE, 0.9 + 0.12 * (k % 2))
-            n = norm(v3(0, z0 - z1, y1 - y0) * sgn * -1) * -1 if sgn < 0 else norm(v3(0, abs(z0 - z1), y1 - y0))
-            n = norm(v3(0, 1.75, sgn * (ridge - eave)))
-            ids = [solid.add(v3(-x0, y0 - 0.03, z0), n, c), solid.add(v3(x0, y0 - 0.03, z0), n, c), solid.add(v3(x1, y1, z1), n, shade(c, 1.1)), solid.add(v3(-x1, y1, z1), n, shade(c, 1.1))]
-            solid.quad(*ids) if sgn > 0 else solid.quad(*ids[::-1])
-    for sgn in (-1, 1):                                                     # hip ends
-        n = norm(v3(sgn * (ridge - eave), 0.85, 0))
-        c = shade(TILE, 0.82)
-        a, b, d = solid.add(v3(sgn * 2.1, eave - 0.03, -1.75), n, c), solid.add(v3(sgn * 2.1, eave - 0.03, 1.75), n, c), solid.add(v3(sgn * 1.25, ridge, 0), n, shade(c, 1.1))
-        solid.tri(a, d, b) if sgn > 0 else solid.tri(a, b, d)
-    box(solid, v3(0, ridge + 0.03, 0), (1.32, 0.06, 0.07), RED)
-    for sgn in (-1, 1):
-        lathe(solid, [(0.09, ridge), (0.11, ridge + 0.12), (0.03, ridge + 0.3)], 6, RED, at=(sgn * 1.3, 0, 0), cap=True)
-    box(solid, v3(0, eave - 0.06, 0), (2.02, 0.035, 1.68), shade(WOOD_DARK, 0.8))                 # soffit
-    # a prayer plaque and paper streamers on the front beam
-    box(solid, v3(0, 3.02, 0.99), (0.42, 0.16, 0.02), hexc('#2a2622'))
-    out(emit, 'bellTower', rock=rk, tri_planks=planks, solid=solid)
-
+    """The bronze bell (`bellBody`, origin on the beam of the bell house in scenery_market.py, hung at x = -0.45) and its
+    striking log at x = 1.25 (`bellLog`, origin where its ropes are tied, 1.2 m above the log; it swings about Z)."""
     body = MB()
     prof = [(0.0, -0.3), (0.16, -0.32), (0.3, -0.42), (0.37, -0.62), (0.4, -0.95), (0.42, -1.2), (0.47, -1.38), (0.54, -1.5), (0.55, -1.56), (0.5, -1.56), (0.44, -1.45), (0.38, -1.2)]
     cols = [BRONZE_D, BRONZE, shade(BRONZE, 1.12), BRONZE, shade(BRONZE, 1.05), BRONZE, mix(BRONZE, VERDIGRIS, 0.25), mix(BRONZE, VERDIGRIS, 0.5), mix(BRONZE, VERDIGRIS, 0.55), BRONZE_D, shade(BRONZE_D, 0.7), shade(BRONZE_D, 0.5)]
@@ -486,35 +446,6 @@ def boardwalk(emit):
     out(emit, 'boardwalk', tri_planks=planks)
 
 
-def well(emit):
-    """Stone well with a shingled roof, a windlass and a bucket. Rim at y = 0.85, water at 0.5."""
-    rk, planks, solid = MB(), MB(), MB()
-    lathe(rk, [(1.02, -0.5), (1.0, 0.72), (0.95, 0.85), (0.72, 0.85), (0.7, 0.3)], 14, STONE, cols=[shade(STONE, 0.7), STONE, shade(STONE, 1.08), shade(STONE, 1.02), shade(STONE, 0.5)])
-    for k in range(14):                                                       # capstones
-        a = k * math.tau / 14
-        box(rk, v3(math.cos(a) * 0.86, 0.87, math.sin(a) * 0.86), (0.17, 0.04, 0.11), shade(STONE, 0.95 + 0.1 * (k % 2)), M=rot_y(-a + math.pi / 2))
-    lathe(solid, [(0.0, 0.5), (0.71, 0.5)], 14, hexc('#2f6f7a'), cols=[hexc('#3f8f96'), hexc('#1f4f5c')])
-    for sx in (-1, 1):
-        post(planks, sx * 1.0, 0, 0.6, 2.5, 0.075, DARK, 7)
-    cylinder(planks, v3(-1.12, 1.75, 0), v3(1.12, 1.75, 0), 0.07, 0.07, 8, WARM)
-    cylinder(solid, v3(1.12, 1.75, 0), v3(1.3, 1.75, 0), 0.018, 0.018, 4, IRON)
-    cylinder(solid, v3(1.3, 1.75, 0), v3(1.3, 1.5, 0), 0.018, 0.018, 4, IRON)
-    cylinder(solid, v3(1.3, 1.5, 0), v3(1.45, 1.5, 0), 0.022, 0.022, 5, WOOD_PALE)
-    torus(solid, (0, 1.75, 0), 0.085, 0.02, ROPE, 9, 4, M=rot_z(math.pi / 2))
-    torus(solid, (0.06, 1.75, 0), 0.085, 0.02, shade(ROPE, 0.9), 9, 4, M=rot_z(math.pi / 2))
-    rope(solid, v3(0.03, 1.68, 0.05), v3(0.03, 1.12, 0.05), 0.0, 0.012, 2, 4)
-    lathe(planks, [(0.13, 0.82), (0.17, 1.08)], 9, WARM, at=(0.03, 0, 0.05), cols=[shade(WARM, 0.8), WARM])
-    lathe(planks, [(0.13, 0.84), (0.0, 0.84)], 9, shade(WARM, 0.5), at=(0.03, 0, 0.05))
-    torus(solid, (0.03, 1.0, 0.05), 0.16, 0.01, IRON, 9, 3)
-    torus(solid, (0.03, 1.1, 0.05), 0.02, 0.008, IRON, 6, 3, M=rot_x(math.pi / 2))
-    shingle_roof(solid, 0, 2.45, 0, 0.75, 1.15, 0.6, rows=4, col=hexc('#8a5a44'), over=0.2, axis='x')
-    for sx in (-1, 1):
-        n = v3(sx, 0, 0)
-        a, b, c = solid.add(v3(sx * 1.15, 2.45, -0.75), n, WOOD_OLD), solid.add(v3(sx * 1.15, 2.45, 0.75), n, WOOD_OLD), solid.add(v3(sx * 1.15, 3.05, 0), n, WOOD_OLD)
-        solid.tri(a, c, b) if sx > 0 else solid.tri(a, b, c)
-    out(emit, 'well', rock=rk, tri_planks=planks, solid=solid)
-
-
 def picnic_table(emit):
     """Trestle table with a bench on each long side (benches at z = ±0.78, seat height 0.45). A basket and plates on top."""
     planks, solid, cloth = MB(), MB(), MB()
@@ -636,36 +567,6 @@ def goods(emit):
     out(emit, 'barrelTable', tri_planks=planks, solid=solid)
 
 
-def grill(emit):
-    """Charcoal grill under a little thatch, fish on skewers, glowing coals."""
-    planks, solid, glow, thatch = MB(), MB(), MB(), MB()
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            post(planks, sx * 0.8, sz * 0.5, -0.5, 2.1 + (0.25 if sz < 0 else 0), 0.05, DARK, 6)
-    box(thatch, v3(0, 2.3, 0), (1.05, 0.06, 0.78), WHITE, M=rot_x(0.22), top_col=WHITE)
-    box(thatch, v3(0, 2.24, 0.02), (1.0, 0.03, 0.74), shade(WHITE, 0.55), M=rot_x(0.22))
-    box(solid, v3(0, 0.72, 0), (0.62, 0.1, 0.32), IRON, top_col=hexc('#1c1a18'))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cylinder(solid, v3(sx * 0.55, 0.62, sz * 0.26), v3(sx * 0.6, -0.1, sz * 0.3), 0.02, 0.02, 4, IRON)
-    box(glow, v3(0, 0.815, 0), (0.56, 0.012, 0.27), hexc('#ff6a2a'))
-    rng = random.Random(5)
-    for k in range(14):
-        sphere(solid, v3(rng.uniform(-0.5, 0.5), 0.83, rng.uniform(-0.22, 0.22)), 0.04, hexc('#2a2420'), 4)
-    for k in range(9):
-        cylinder(solid, v3(-0.56 + k * 0.14, 0.87, -0.32), v3(-0.56 + k * 0.14, 0.87, 0.32), 0.006, 0.006, 3, hexc('#8f9499'))
-    for k in range(4):
-        x = -0.42 + k * 0.28
-        cylinder(solid, v3(x, 0.9, -0.42), v3(x, 0.9, 0.3), 0.006, 0.006, 3, WOOD_PALE)
-        fish(solid, v3(x, 0.91, -0.02), 0.36, hexc('#c98a4a'), M=rot_y(math.pi / 2) @ rot_x(math.pi / 2), belly=hexc('#e8c88a'))
-    box(planks, v3(1.25, 0.8, 0), (0.3, 0.025, 0.36), WARM, top_col=WHITE)
-    for sz in (-1, 1):
-        post(planks, 1.25, sz * 0.25, -0.3, 0.78, 0.035, DARK, 5)
-    for k in range(3):
-        lathe(solid, [(0.0, 0.83), (0.1, 0.835), (0.12, 0.85)], 9, PAINT_WHITE, at=(1.2, 0, -0.2 + k * 0.2))
-    out(emit, 'grill', tri_planks=planks, solid=solid, glow=glow, tri_thatch=thatch)
-
-
 def build_play(emit):
     rowboat(emit)
     swing(emit)
@@ -680,8 +581,7 @@ def build_play(emit):
     bunting(emit)
     lamp_post(emit)
     boardwalk(emit)
-    well(emit)
     picnic_table(emit)
     bench(emit)
     goods(emit)
-    grill(emit)
+    build_market(emit)

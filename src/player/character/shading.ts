@@ -29,16 +29,18 @@ export function softLight<T extends THREE.MeshStandardMaterial>(material: T, o: 
 	vec3 irradiance = dotNL * directLight.color;
 	reflectedLight.directDiffuse += uSoftScatter * ( wrapNL - dotNL ) * pow2( 1.0 - dotNL ) * directLight.color * BRDF_Lambert( material.DIFFUSE );`
     .replace('DIFFUSE', chunk.includes('material.diffuseContribution') ? 'diffuseContribution' : 'diffuseColor'));
-  const uniforms = { uSoftWrap: { value: o.wrap }, uSoftScatter: { value: new THREE.Color(o.scatter) }, uSoftRim: { value: new THREE.Vector2(o.rim, o.rimPower) } };
+  const uniforms = { uSoftWrap: { value: o.wrap }, uSoftScatter: { value: new THREE.Color(o.scatter) }, uSoftRim: { value: new THREE.Vector2(o.rim, o.rimPower) }, uSoftGlow: { value: new THREE.Color(0, 0, 0) } };
+  material.userData.lamp = uniforms.uSoftGlow.value;      // light from lamps that are baked into a room (see the goalkeeper in game/football)
   material.onBeforeCompile = (shader) => {
     if (!shader.fragmentShader.includes(OUT)) return;
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>', 'uniform float uSoftWrap;\nuniform vec3 uSoftScatter;\nuniform vec2 uSoftRim;\n' + lights)
+      .replace('#include <lights_physical_pars_fragment>', 'uniform float uSoftWrap;\nuniform vec3 uSoftScatter;\nuniform vec2 uSoftRim;\nuniform vec3 uSoftGlow;\n' + lights)
       .replace(OUT, OUT + `
 	float softRim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), uSoftRim.y );
-	outgoingLight += reflectedLight.indirectDiffuse * softRim * uSoftRim.x;`);
+	outgoingLight += reflectedLight.indirectDiffuse * softRim * uSoftRim.x;
+	outgoingLight += diffuseColor.rgb * uSoftGlow * ( 0.72 + 0.28 * normal.y );`);
   };
-  material.customProgramCacheKey = () => 'soft-light-2';
+  material.customProgramCacheKey = () => 'soft-light-3';
   return material;
 }

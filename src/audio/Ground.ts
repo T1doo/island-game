@@ -148,13 +148,14 @@ export class Ground {
     // ---- standing on something built or placed
     if (w.groundAt(x, z, feetY) > h + 0.05 && feetY > h + 0.05) {
       for (const p of w.platforms) if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ && Math.abs(feetY - p.y) < 0.5) { out.surface = 'wood'; return out; }
+      if (w.aboard(x, feetY, z)) { out.surface = 'wood'; return out; }
       const hull = w.hullUnder(x, z, feetY);
       if (hull) { out.surface = STONE_FLOORS.has(hull) ? 'rock' : 'wood'; return out; }
       out.surface = this.solidKind(x, z) === P_WOOD ? 'wood' : 'rock';
       return out;
     }
     // ---- wading
-    const water = this.waterAt(x, z, time);
+    const water = w.aboard(x, feetY, z) ? -Infinity : this.waterAt(x, z, time);
     out.depth = Math.max(0, water - feetY);
     const stream = out.depth > 0 && water > this.world.waterAt(x, z, time);
     // ankle-deep in the stream the stones of its bed are still what is heard

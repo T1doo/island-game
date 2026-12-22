@@ -2,8 +2,11 @@
 
 Writes /tmp/villa/kit.glb (pack it with pack.mjs into public/villa/kit.glb) with the items the villas in
 public/villa/*.json use (--all: every item), each with ambient occlusion in its vertex colours.
+With --own foot it writes only the items of that building's own module (foot_items.py) to /tmp/villa/foot_kit.glb: a
+building whose JSON names a `kit` loads that file next to the shared one.
 With --sheet it renders the named items (or all) side by side instead, to look at them.
 """
+import importlib
 import json
 import math
 import os
@@ -71,6 +74,10 @@ def main():
     args = sys.argv[1:]
     t0 = time.time()
     core.reset_scene()
+    own = args[args.index('--own') + 1] if '--own' in args else None
+    shared = set(kit.ITEMS)
+    if own or '--sheet' in args:
+        importlib.import_module(f'{own}_items' if own else 'foot_items')
     if '--sheet' in args:
         i = args.index('--sheet')
         return sheet(args[i + 1], args[i + 2:] or list(kit.ITEMS))
@@ -80,6 +87,8 @@ def main():
         if fn.endswith('.json'):
             used.update(it['n'] for it in json.load(open(os.path.join(OUT, fn))).get('items', []))
     names = [n for n in kit.ITEMS if n in used or '--all' in args or not used]
+    if own:
+        names = [n for n in kit.ITEMS if n in used and n not in shared]
     objs = []
     tris = 0
     for name in names:
@@ -93,7 +102,7 @@ def main():
     for o in objs:
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
-    bpy.ops.export_scene.gltf(filepath=os.path.join(tmp, 'kit.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
+    bpy.ops.export_scene.gltf(filepath=os.path.join(tmp, f'{own}_kit.glb' if own else 'kit.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False,
                               export_materials='EXPORT', export_image_format='NONE', export_normals=True, export_texcoords=True,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
                               export_cameras=False, export_lights=False, export_animations=False, export_extras=False)
