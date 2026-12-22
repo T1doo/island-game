@@ -101,13 +101,16 @@ export class Islanders {
     this.sitting = new Sitting({ easel: host.spots.easel, persist: host.persist, mobile: host.mobile, likeness: host.likeness, call: (n, line) => this.call(n, line), tell: (what) => host.happened(`portrait.${what}`) });
     hangPictures(this.group, host.spots.easel, (x, z) => world.terrainAt(x, z), this.sitting.easel);
     host.weather.onTurn.push((kind) => { if (kind === 'shower' || kind === 'storm') this.wasRaining = true; });
-    this.frame = { haven: (n) => this.haven(n), hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
+    this.frame = { haven: (n) => this.haven(n), hour: 0, time: 0, eye: new THREE.Vector3(), player: host.player.pos, playerHead: new THREE.Vector3(), lens: null, sees: (p, r) => { this.ball.center.set(p.x, p.y + 0.9, p.z); this.ball.radius = r; return this.frustum.intersectsSphere(this.ball); } };
     this.ready = Promise.all(this.all.map((n) => n.ready)).then(() => { this.isReady = true; });
   }
   readonly recital: Recital;
   readonly sitting: Sitting;
   private isReady = false;
   private asked = 0;
+
+  /** A picture is being composed from here (null: no longer): those close by look over and smile. */
+  set lens(at: THREE.Vector3 | null) { this.frame.lens = at; }
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
 
