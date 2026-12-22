@@ -76,6 +76,10 @@ function raise(m: Mesh, c: Column, id: number, fine: boolean, below: number): vo
   if (fine && y - lowest > 0.75) for (let q = y - (0.38 + 0.6 * rnd(id, 40)) * tall, k = 41; q > lowest + 0.1; q -= (0.45 + 0.75 * rnd(id, k++)) * tall) joints.push(q);
   for (let k = 0; k < n; k++) {
     const other = c.beside[k], floor = other < 0 ? below : other === blowhole.column ? -2.4 : columns[other].y;
+    if (c.stack && other >= 0) {       // the slit between two columns that stand free: what one sees in it is the dark side of a third
+      const q = (k + 1) % n, nn = outward(k), [ax, az] = inset(k, 0.985), [bx, bz] = inset(q, 0.985), hi = Math.min(y - 0.12, floor), dark = times(base, 0.2);
+      if (hi > below) m.quad(m.v(X + ax, hi, Z + az, nn, dark), m.v(X + bx, hi, Z + bz, nn, dark), m.v(X + bx, below, Z + bz, nn, dark), m.v(X + ax, below, Z + az, nn, dark));
+    }
     if (floor > y + 0.03) continue;
     const q = (k + 1) % n, nn = outward(k), o = fine ? 0.99 : 1, foot = floor - UNDER, [ax, az] = inset(k, o), [bx, bz] = inset(q, o), yt = y - (fine ? 0.03 : 0.01);
     // darker towards the bottom of the gap: less sky gets there
@@ -151,7 +155,7 @@ export class BasaltCoast {
       const k = `${Math.floor(c.x / TILE)},${Math.floor(c.z / TILE)}`;
       let t = tiles.get(k);
       if (!t) tiles.set(k, t = { near: new Mesh(), far: new Mesh() });
-      const below = c.beside.some((q) => q < 0) ? Math.min(c.y - 0.6, this.world.terrainAt(c.x, c.z), ...c.ring.map(([x, z]) => this.world.terrainAt(c.x + x * 1.8, c.z + z * 1.8))) - 0.4 : c.y;
+      const below = c.stack || c.beside.some((q) => q < 0) ? Math.min(c.y - 0.6, this.world.terrainAt(c.x, c.z), ...c.ring.map(([x, z]) => this.world.terrainAt(c.x + x * 1.8, c.z + z * 1.8))) - 0.4 : c.y;
       raise(t.near, c, id, true, below); raise(t.far, c, id, false, below);
     });
     const items: BatchItem[] = [], M = new THREE.Matrix4();

@@ -36,7 +36,7 @@ const HIGH = [[0, 2.35], [12, 2.05], [26, 1.55], [44, 1.2], [60, 1.15], [70, 0.7
 /** Heaps of columns that stayed taller: u, w, radius, height. */
 const KNOLLS = [[12, 15, 5, 1.5], [17, -12, 4.5, 1.1], [35, 13, 4, 0.9], [41, -11, 3.6, 1.2], [53, 5.5, 3.4, 1.0], [27, -1, 3, 0.5], [7, -3, 4, 0.7]] as const;
 /** Stacks: u, w, radius, height. The first is the one beside the blowhole. */
-export const STACKS = [[67.5, 6.3, 2.1, 6.6], [89, 5, 2.7, 5.4], [92, -8, 1.9, 3.1], [76, -13, 2.3, 4.3], [60, 18, 1.8, 2.6]] as const;
+export const STACKS = [[65, 3.4, 2.1, 6.4], [89, 5, 2.7, 5.4], [92, -8, 1.9, 3.1], [76, -13, 2.3, 4.3], [60, 18, 1.8, 2.6]] as const;
 /** Pools: u, w, radius, depth. */
 const POOLS = [[23, -8, 2.7, 0.62], [31, 6, 3.3, 0.75], [38.5, -3.5, 2.3, 0.55], [46, 7.5, 2.5, 0.6], [50, -6, 2.9, 0.7], [28, -17, 3.6, 0.95]] as const;
 /** The blowhole, and the seat of stone from which one watches it. */
@@ -100,7 +100,7 @@ export function applyBasalt(assets: GameAssets): void {
   const plan = (x: number, z: number, i: number, j: number): { y: number; pool: number; wall: boolean; stack?: true } | null => {
     const u = wallX(z) - x, w = z - axis(-513 - x), g = ground(x, z), r = hash(i, j, 73), q = hash(i, j, 74);
     let y = -Infinity;
-    for (const [su, sw, R, H] of STACKS) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) * (0.9 + 0.2 * q); if (d < R) y = Math.max(y, H - (d / R) ** 2 * H * 0.34 - r * 0.5 - (d > R * 0.72 ? r * H * 0.45 : 0)); }
+    for (const [su, sw, R, H] of STACKS) { const p = spot(su, sw), d = Math.hypot(x - p.x, z - p.z) * (0.9 + 0.2 * q); if (d < R) y = Math.max(y, H - (su === STACKS[0][0] ? (d < R * 0.62 ? r * 0.22 : 0.8 + r * H * 0.5) : (d / R) ** 2 * H * 0.34 + r * 0.5 + (d > R * 0.72 ? r * H * 0.45 : 0))); }
     if (y > -Infinity) return { y, pool: -1, wall: false, stack: true };
     const side = z - MIDDLE;
     if (u < 0) {        // in the hillside: the wall itself, five columns deep
@@ -112,8 +112,8 @@ export function applyBasalt(assets: GameAssets): void {
     if (edge < 0.03 || u > 84) return null;
     for (let k = 0; k < POOLS.length; k++) {
       const s = poolShape(k, x, z), L = levels[k];
-      if (s < 1) return { y: L - POOLS[k][3] * (0.42 + 0.58 * smooth(1, 0.35, s)) * (0.8 + 0.35 * r), pool: k, wall: false };
-      if (s < 1.42) return { y: L + 0.1 + 0.3 * q * q + (s > 1.2 ? r * 0.12 : 0), pool: -1, wall: false };
+      if (s < 1) return { y: L - POOLS[k][3] * (0.3 + 0.7 * smooth(0.95, 0.35, s)) * (0.85 + 0.3 * r), pool: k, wall: false };
+      if (s < 1.42) return { y: L + 0.05 + 0.13 * q * q + (s > 1.2 ? r * 0.12 : 0), pool: -1, wall: false };
     }
     y = lie(u, w, x, z) + (Math.round(r * 4) / 4 - 0.5) * 0.3 + (q > 0.95 ? 0.35 : q < 0.05 ? -0.22 : 0);
     // at both ends of the wall the columns climb its whole height like a staircase
