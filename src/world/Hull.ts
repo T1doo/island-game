@@ -115,6 +115,33 @@ export function hullOf(tris: ArrayLike<number>): Hull | null {
   return { nx, nz, cell, minX, minZ, start, spans: new Float32Array(out), minY, maxY, radius };
 }
 
+/** The column over a point of the world, -1 where the hull has nothing. */
+export function hullColumn(s: HullInst, x: number, z: number): number {
+  const h = s.hull, k = 1 / s.scale, dx = (x - s.x) * k, dz = (z - s.z) * k;
+  const i = Math.floor((dx * s.cos - dz * s.sin - h.minX) / h.cell), j = Math.floor((dx * s.sin + dz * s.cos - h.minZ) / h.cell);
+  if (i < 0 || j < 0 || i >= h.nx || j >= h.nz) return -1;
+  const c = j * h.nx + i;
+  return h.start[c + 1] > h.start[c] ? c : -1;
+}
+
+/**
+ * Masonry is drawn as a skin, but it is solid down to the ground: every column that `inside` accepts (world position) becomes
+ * one stretch from `foot` up to its top. The hull must not be turned or scaled.
+ */
+export function fillHull(s: HullInst, inside: (x: number, z: number) => boolean, foot: (x: number, z: number) => number): void {
+  const h = s.hull, out: number[] = [], start = new Uint32Array(h.start.length);
+  for (let c = 0; c < h.nx * h.nz; c++) {
+    start[c] = out.length / 2;
+    const a = h.start[c], b = h.start[c + 1];
+    if (a === b) continue;
+    const x = s.x + h.minX + (c % h.nx + 0.5) * h.cell, z = s.z + h.minZ + (Math.floor(c / h.nx) + 0.5) * h.cell;
+    if (inside(x, z)) { const lo = Math.min(h.spans[a * 2], foot(x, z) - s.y); h.minY = Math.min(h.minY, lo); out.push(lo, h.spans[b * 2 - 1]); }
+    else for (let q = a * 2; q < b * 2; q++) out.push(h.spans[q]);
+  }
+  start[h.nx * h.nz] = out.length / 2;
+  h.start = start; h.spans = new Float32Array(out);
+}
+
 /** A hull standing in the world: turned about the vertical and scaled evenly. */
 export interface HullInst { hull: Hull; x: number; y: number; z: number; cos: number; sin: number; scale: number }
 
