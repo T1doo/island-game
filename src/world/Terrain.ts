@@ -11,7 +11,8 @@ const CHUNK = 64;                         // cells per chunk side
 const STRIDES = [1, 2, 4, 8];
 const LOD_DIST = [150, 330, 660];
 
-interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
+/** `lods[0]`: the ground close by, a mesh of its own. `far`: the plainer ones, as numbers in the batch that draws them all at once (a chunk with a hole in it has meshes instead). */
+interface Chunk { cx: number; cz: number; lods: THREE.Mesh[]; far: number[]; current: number; center: THREE.Vector3; radius: number; deep: boolean }
 
 /**
  * A hole in the ground (a cave mouth). `volume` holds a block of the cave's distance field, 128 = on the rock and
@@ -23,12 +24,14 @@ export class Terrain {
   readonly group = new THREE.Group();
   readonly material: THREE.MeshStandardMaterial;
   private chunks: Chunk[] = [];
+  private readonly far: THREE.BatchedMesh;
+  private readonly indexCache = new Map<number, THREE.BufferAttribute>();
 
   constructor(private world: World, private assets: GameAssets) {
     this.material = this.makeMaterial(assets);
     const shapes: [THREE.BufferGeometry, number, number, number][] = [];
     const n = world.n, per = (n - 1) / CHUNK;
-    const indexCache = new Map<number, THREE.BufferAttribute>();
+    const indexCache = this.indexCache, plain: [THREE.BufferGeometry, Chunk, number][] = [];
     for (let cz = 0; cz < per; cz++) for (let cx = 0; cx < per; cx++) {
       let maxH = -1e9, minH = 1e9;
       for (let j = 0; j <= CHUNK; j += 4) for (let i = 0; i <= CHUNK; i += 4) {
@@ -40,23 +43,49 @@ export class Terrain {
       const deep = maxH < -14;
       const x0 = -world.half + cx * CHUNK * world.cell, z0 = -world.half + cz * CHUNK * world.cell, s = CHUNK * world.cell;
       if (deep && Math.hypot(Math.max(Math.abs(x0 + s / 2) - s / 2, 0), Math.max(Math.abs(z0 + s / 2) - s / 2, 0)) > 860) continue;
-      const lods: THREE.Mesh[] = [];
-      for (let l = 0; l < STRIDES.length; l++) {
-        const geo = this.buildGeometry(cx, cz, STRIDES[l], indexCache);
-        const mesh = new THREE.Mesh(geo, this.material);
-        shapes.push([geo, cx, cz, STRIDES[l]]);
-        mesh.receiveShadow = true;
-        mesh.castShadow = false;
-        mesh.visible = false;
-        mesh.matrixAutoUpdate = false;
-        this.group.add(mesh);
-        lods.push(mesh);
-      }
-      this.chunks.push({ cx, cz, lods, current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep });
+      const geo = this.buildGeometry(cx, cz, STRIDES[0], indexCache), mesh = this.tile(geo, this.material);
+      shapes.push([geo, cx, cz, STRIDES[0]]);
+      const chunk: Chunk = { cx, cz, lods: [mesh], far: [], current: -1, center: new THREE.Vector3(x0 + s / 2, (maxH + minH) / 2, z0 + s / 2), radius: s * 0.75, deep };
+      for (let l = 1; l < STRIDES.length; l++) plain.push([this.buildGeometry(cx, cz, STRIDES[l], indexCache), chunk, STRIDES[l]]);
+      this.chunks.push(chunk);
+    }
+    // everything beyond the first ring in one draw: it was sixty draw calls in any view across the island
+    const sum = (f: (g: THREE.BufferGeometry) => number) => plain.reduce((t, [g]) => t + f(g), 0);
+    this.far = new THREE.BatchedMesh(plain.length, sum((g) => g.getAttribute('position').count), sum((g) => g.index!.count), this.material);
+    this.far.name = 'ground-far';
+    this.far.receiveShadow = true; this.far.castShadow = false; this.far.sortObjects = false; this.far.frustumCulled = false;       // (each piece is still asked whether it is in view)
+    this.far.matrixAutoUpdate = false;
+    const pieces = plain.map(([g, chunk, stride]) => {
+      const id = this.far.addGeometry(g), i = this.far.addInstance(id);
+      this.far.setMatrixAt(i, _one); this.far.setVisibleAt(i, false);
+      this.far.getBoundingSphereAt(id, _s);         // worked out now, while the points are still there
+      chunk.far.push(i);
+      return [id, chunk.cx, chunk.cz, stride] as const;
+    });
+    this.group.add(this.far);
+    {
+      const all = [...Object.values(this.far.geometry.attributes), this.far.geometry.index!].map((a) => [a as THREE.BufferAttribute, a.array.length] as const);
+      whenRestored(() => {
+        for (const [a, n] of all) a.array = new (a.array.constructor as Float32ArrayConstructor)(n);
+        for (const [id, cx, cz, stride] of pieces) this.far.setGeometryAt(id, this.buildGeometry(cx, cz, stride, indexCache));
+      });
+      for (const [a] of all) a.clearUpdateRanges();
+      uploadOnly(this.far.geometry, true);
     }
     // 30 MB that nothing in the game reads: it lives on the graphics card, and is worked out again if that is taken away
     for (const [geo] of shapes) uploadOnly(geo);
     whenRestored(() => { for (const [geo, cx, cz, stride] of shapes) putBack(geo, this.buildGeometry(cx, cz, stride, indexCache)); });
+  }
+
+  private tile(geo: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.receiveShadow = true; mesh.castShadow = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  private show(c: Chunk, level: number, on: boolean): void {
+    if (c.lods[level]) c.lods[level].visible = on; else this.far.setVisibleAt(c.far[level - 1], on);
   }
 
   private buildGeometry(cx: number, cz: number, stride: number, cache: Map<number, THREE.BufferAttribute>): THREE.BufferGeometry {
@@ -128,6 +157,7 @@ export class Terrain {
       const chunk = this.chunks.find((c) => c.cx === h.cx && c.cz === h.cz);
       if (!chunk) continue;
       const mat = this.makeMaterial(this.assets, h);
+      for (let l = chunk.lods.length; l < STRIDES.length; l++) chunk.lods.push(this.tile(this.buildGeometry(h.cx, h.cz, STRIDES[l], this.indexCache), mat));
       for (const m of chunk.lods) m.material = mat;
     }
   }
@@ -435,18 +465,19 @@ export class Terrain {
     for (const c of this.chunks) {
       const d = Math.max(0, Math.hypot(camPos.x - c.center.x, camPos.z - c.center.z, (camPos.y - c.center.y) * 0.5) - c.radius * 0.6);
       if (c.deep && !(diving && d < 170)) {       // under 14 m of water or more: hidden from above, and beyond sight for a diver far away
-        if (c.current >= 0) { c.lods[c.current].visible = false; c.current = -1; }
+        if (c.current >= 0) { this.show(c, c.current, false); c.current = -1; }
         continue;
       }
       let l = 0;
       while (l < LOD_DIST.length && d > LOD_DIST[l]) l++;
       if (l !== c.current) {
-        if (c.current >= 0) c.lods[c.current].visible = false;
-        c.lods[l].visible = true;
+        if (c.current >= 0) this.show(c, c.current, false);
+        this.show(c, l, true);
         c.current = l;
       }
     }
   }
 }
+const _one = new THREE.Matrix4(), _s = new THREE.Sphere();
 // keep the tree-shaker from dropping the shared uniform module in dev builds
 void G;
