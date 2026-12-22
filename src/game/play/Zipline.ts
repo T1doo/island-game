@@ -134,7 +134,7 @@ export class Ziplines implements Toy {
         if (input?.hit('Space')) this.leave(0.4);
         else if (left <= 0) this.leave(0);
       } else if (z.rest > 0) z.rest -= dt;
-      else if (z.s > START) { z.s = Math.max(START, z.s - 7 * dt); this.placeHandle(z); }
+      else if (z.s > START) { z.s = Math.max(START, z.s - Math.max(7, z.len / 9) * dt); this.placeHandle(z); }
     }
   }
 

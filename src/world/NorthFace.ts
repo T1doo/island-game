@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { Offer } from '../game/Interact';
+import type { ZipSpot } from '../game/play/Zipline';
 import type { Player } from '../player/Player';
 import type { Dressing, PlaceOptions } from './Dressing';
 import type { LampSpot } from './LampGlow';
@@ -25,11 +26,14 @@ export interface ClimbLine {
   foot: THREE.Vector3; bell: THREE.Vector3; stand: THREE.Vector3;
   /** metres of climbing */
   height: number;
+  /** it ends beside a landing instead of on the rim */
+  deck: boolean;
 }
 export interface NorthSpots {
   lines: ClimbLine[];
-  zip: { from: THREE.Vector3; to: THREE.Vector3; deck: THREE.Vector3; land: THREE.Vector3 };
-  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3 };
+  zip: ZipSpot;
+  /** `belly`: how far the middle of the cables hangs out from the straight line between the stations */
+  lift: { low: THREE.Vector3; high: THREE.Vector3; lowStep: THREE.Vector3; highStep: THREE.Vector3; belly: number };
 }
 
 /** The sea is to the north: outwards from the rock is -z everywhere on this coast. */
@@ -114,7 +118,7 @@ export class NorthFace {
     while (z < -300 && this.world.terrainSteepAt(x, z) < 0.8) z += 0.25;
     return V(x, this.world.terrainAt(x, z), z);
   }
-  private normal(x: number, z: number): THREE.Vector3 { return this.world.terrainNormalAt(x, z, V()); }
+  private normal(x: number, z: number, out: THREE.Vector3): THREE.Vector3 { return this.world.terrainNormalAt(x, z, out); }
   private put(asset: string, x: number, z: number, yaw = 0, o: PlaceOptions = {}, clear = 1.2): void {
     this.items.push({ asset, x, z, yaw, o });
     if (clear > 0) this.world.keepClear(x, z, clear);
@@ -233,6 +237,7 @@ export class NorthFace {
     const l = this.route.addLadder(foot, head, exit, -Math.PI / 2);
     l.trunkAt = (h, out) => { out.set(x, y0 + h, z(y0 + h)); return 0.05; };
     l.lean = lean;
+    l.foot.z -= 0.75;                                              // taken hold of from the boards in front of it
     l.speed = 2.6;
     this.world.keepClear(x, (foot.z + head.z) / 2, 2.4);
   }
@@ -295,16 +300,16 @@ export class NorthFace {
   private zipLine(): NorthSpots['zip'] {
     const w = this.world, x = -25, rim = this.rimAt(x), y = rim.y + 0.25;
     const z0 = this.face(x, y - 4.2) - 0.4;                          // the deck reaches out over the drop
+    this.gate = { x, y, z0, z1: rim.z + 0.9 };
     w.platforms.push({ minX: x - 1.7, maxX: x + 1.7, minZ: z0, maxZ: rim.z + 0.9, y });
     this.rail(x - 1.65, z0, y, x - 1.65, rim.z, y, 1, 0); this.rail(x + 1.65, z0, y, x + 1.65, rim.z, y, -1, 0);
     this.rail(x - 1.7, z0 + 0.1, y, x + 1.7, z0 + 0.1, y, 0, 1);
     for (let z = z0; z < rim.z + 3; z += 1.5) w.keepClear(x, z, 2.4);
     this.lantern(V(x + 1.6, y + 2.5, z0 + 0.2), 4);
     // the landing stage stands in the shallows off the western beach
-    const jx = -206;
+    const jx = -206, jy = 1.0;
     let jz = -352;
     while (jz > -380 && w.terrainAt(jx, jz) > -0.35) jz -= 0.5;
-    const jy = 1.0;
     this.jetty = { x: jx, z: jz, y: jy };
     w.platforms.push({ minX: jx - 3, maxX: jx + 3, minZ: jz - 1.7, maxZ: jz + 1.7, y: jy });
     let bz = jz;
@@ -312,11 +317,17 @@ export class NorthFace {
     w.addDeck(jx, jz + 1.6, jy, jx, bz, w.terrainAt(jx, bz) + 0.05, 0.8);
     for (const [ax, az, bx, bz2, nx, nz] of [[-3, -1.6, 3, -1.6, 0, 1], [-2.95, -1.7, -2.95, 1.7, 1, 0]] as number[][]) this.rail(jx + ax, jz + az, jy, jx + bx, jz + bz2, jy, nx, nz);
     w.keepClear(jx, bz, 2.5);
-    this.jetty = { x: jx, z: jz, y: jy };
     this.lantern(V(jx - 2.8, jy + 2.3, jz - 1.5), 4);
     this.zipShore = bz;
-    return { from: V(x - 0.4, y + 2.75, z0 + 0.7), to: V(jx - 1.6, jy + 3.0, jz), deck: V(x - 0.4, y, z0 + 0.9), land: V(jx + 1.0, jy, jz) };
+    const a = V(x - 0.9, y + 3.05, z0 + 1.2), b = V(jx - 1.6, jy + 3.0, jz);
+    // no tree may stand in the way of the rider
+    for (let t = 0.02; t < 1; t += 0.012) {
+      const px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t, py = a.y + (b.y - a.y) * t;
+      if (py - w.terrainAt(px, pz) < 24) w.keepClear(px, pz, 4.2);
+    }
+    return { ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, board: { x: x - 0.7, y, z: z0 + 1.2 } };
   }
+  private gate = { x: 0, y: 0, z0: 0, z1: 0 };
   private zipShore = 0;
 
   private lift(): NorthSpots['lift'] {
@@ -329,7 +340,13 @@ export class NorthFace {
     w.platforms.push({ minX: x - 0.9, maxX: x + 0.9, minZ: lz + 1.9, maxZ: lz + 2.4, y: ly - 0.18 });
     w.keepClear(x, lz, 3.4);
     this.lantern(V(x + 1.8, y + 2.6, z0 + 2.1), 4); this.lantern(V(x + 1.8, ly + 2.5, lz + 1.7), 5);
-    return { low: V(x, ly, lz - 1.1), high: V(x, y, z0 + 1.0), lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8) };
+    const low = V(x, ly, lz - 1.1), high = V(x, y, z0 + 1.0);
+    let belly = 0.5;                                               // more if the rock comes closer than that to the basket
+    for (let t = 0.05; t < 0.97; t += 0.025) {
+      const py = low.y + (high.y - low.y) * t, pz = low.z + (high.z - low.z) * t, need = pz + 1.25 - Math.min(this.brow(x, py - 0.2, 1), this.brow(x, py + 1.2, 1));
+      if (need > 0) belly = Math.max(belly, need / (4 * t * (1 - t)));
+    }
+    return { low, high, lowStep: V(x, ly, lz + 0.6), highStep: V(x, y, z0 + 2.8), belly };
   }
 
   // ------------------------------------------------------------------ the lines of holds
@@ -337,19 +354,19 @@ export class NorthFace {
     const make = (id: string, name: string, grade: string, color: number, hue: RGB, x: number, top: number | null, wobble: number): ClimbLine => {
       const path: THREE.Vector3[] = [], y0 = 1.5;
       const rim = top === null ? this.rimAt(x) : null, y1 = rim ? rim.y : top!;
-      for (let y = y0; y < y1; y += 0.5) { const px = x + Math.sin((y - y0) * 0.16) * wobble * Math.min(1, (y1 - y) / 5); path.push(V(px, y, this.face(px, y))); }
+      for (let y = y0; y < y1; y += 0.5) { const px = x + Math.sin((y - y0) * 0.24) * wobble * Math.min(1, (y1 - y) / 5); path.push(V(px, y, this.face(px, y))); }
       const p0 = path[0], fz = p0.z - 0.9, foot = V(p0.x, this.world.terrainAt(p0.x, fz), fz);
       let stand: THREE.Vector3, bell: THREE.Vector3;
-      if (rim) { stand = V(x, rim.y, rim.z + 0.6); bell = V(x + 1.1, rim.y, rim.z + 0.4); }
-      else { const l = this.landing(x - 1.9, x + 1.9, y1, {}); stand = V(x, y1, l.z1 - 0.9); bell = V(x + 1.4, y1, l.z1 - 0.5); this.lantern(V(x - 1.75, y1 + 2, l.z0 + 0.12)); }
+      if (rim) { stand = V(x, this.world.terrainAt(x, rim.z + 0.7), rim.z + 0.7); bell = V(x + 2.3, this.world.terrainAt(x + 2.3, rim.z + 1), rim.z + 1); }
+      else { const l = this.landing(x + 0.6, x + 4.4, y1, {}); stand = V(x + 1.35, y1, l.z1 - 0.9); bell = V(x + 3.6, y1, l.z1 - 0.45); this.lantern(V(x + 4.25, y1 + 2, l.z0 + 0.12)); }
       this.world.keepClear(foot.x, foot.z, 1.8);
       for (let i = 0; i < path.length; i += 4) this.world.keepClear(path[i].x, path[i].z, 1.8);
-      return { id, name, grade, color, hue, x, path, foot, bell, stand, height: y1 - foot.y };
+      return { id, name, grade, color, hue, x, path, foot, bell, stand, height: y1 - foot.y, deck: !rim };
     };
     return [
-      make('turtle', '海龟线', '入门 5a', 0x35b36a, [0.08, 0.52, 0.2], 17.2, 16.5, 0.5),
-      make('dolphin', '海豚线', '进阶 5c', 0x2f86e0, [0.05, 0.28, 0.75], 36.5, 34, 0.9),
-      make('eagle', '海鹰线', '登顶 6b', 0xf2683a, [0.88, 0.2, 0.05], 44, null, 1.2),
+      make('turtle', '海龟线', '入门 5a', 0x35b36a, [0.08, 0.52, 0.2], 17.2, 16.5, 0.6),
+      make('dolphin', '海豚线', '进阶 5c', 0x2f86e0, [0.05, 0.28, 0.75], 36.5, 34, 1.7),
+      make('eagle', '海鹰线', '登顶 6b', 0xf2683a, [0.88, 0.2, 0.05], 44, null, 2.4),
     ];
   }
 
@@ -422,7 +439,31 @@ export class NorthFace {
     this.drawRungs(kit, dressing);
     this.drawNet(kit, dressing);
     this.drawStations(kit, dressing);
+    this.drawLines(dressing);
     for (const p of this.lanterns) if (dressing.has('stormLantern')) dressing.place('stormLantern', p.x, p.z, p.x, { y: p.y, far: 260 });
+  }
+
+  /** Bolted holds up every line, a quickdraw each few metres, a name plate at the foot. */
+  private drawLines(dressing: Dressing): void {
+    if (!dressing.has('holdJug')) return;
+    const N = V();
+    for (const l of this.spots.lines) {
+      const t = new Timber(Math.round(l.x)), kinds = l.id === 'turtle' ? ['holdJug', 'holdJug', 'holdSloper', 'holdVolume'] : l.id === 'dolphin' ? ['holdJug', 'holdPinch', 'holdSloper', 'holdCrimp', 'holdVolume'] : ['holdCrimp', 'holdPinch', 'holdJug', 'holdCrimp', 'holdSloper', 'holdVolume'];
+      const put = (asset: string, x: number, y: number, o: PlaceOptions) => {
+        const z = this.face(x, y); this.normal(x, z, N);
+        dressing.place(asset, x, z, Math.atan2(N.x, N.z), { y, pitch: -Math.asin(THREE.MathUtils.clamp(N.y, -1, 1)), far: 240, ...o });
+      };
+      l.path.forEach((p, i) => {
+        const s = i % 2 ? 1 : -1, x = p.x + s * (0.2 + t.rnd() * 0.24), y = p.y + (t.rnd() - 0.5) * 0.16;
+        if (y > l.stand.y - 0.25) return;
+        const kind = kinds[Math.floor(t.rnd() * kinds.length)];
+        put(kind, x, y, { tint: l.color, scale: 0.92 + t.rnd() * 0.3 });
+        if (i % 6 === 4) put('quickdraw', p.x + 0.02, p.y + 0.2, { far: 90 });
+      });
+      const a = l.path[0], y = l.foot.y + 2.5, x = a.x - 1.35, z = this.brow(x, y, 0.6) - 0.1;
+      const css = `#${l.color.toString(16).padStart(6, '0')}`;
+      dressing.label(l.name, x, y, z, Math.PI, 1.15, 0.5, { color: '#ffffff', bg: css, sub: `${l.grade} · ${Math.round(l.height)} 米` });
+    }
   }
 
   private drawScaffold(kit: TimberKit, dressing: Dressing): void {
@@ -620,28 +661,29 @@ export class NorthFace {
       for (const s of [-1, 0, 1]) t.log(V(x + s * (hw - 0.15), y - 0.15, z0 - 0.12), V(x + s * (hw - 0.15), y - 0.15, z1), 0.085);
     };
     {
-      const t = new Timber(81), x = zip.deck.x + 0.4, y = zip.deck.y, z0 = zip.deck.z - 0.9, rim = this.rimAt(x), z1 = rim.z + 0.9;
+      const t = new Timber(81), { x, y, z0, z1 } = this.gate, rim = this.rimAt(x);
       deck(t, x, 1.7, z0, z1, y);
       for (const s of [-1, 1]) {
         const px = x + s * 1.55, foot = V(px, y - 5.2, this.face(px, y - 5.2) + 0.15);
         t.log(V(px, y - 0.2, z0 + 0.3), foot, 0.1); t.log(V(px, y - 0.2, z0 + 1.8), V(px, y - 5.0, this.face(px, y - 5.0) + 0.1), 0.08);
-        // the gate the cable starts from
-        t.log(V(px, y - 0.5, z0 + 1.9), V(px, y + 3.5, z0 + 1.9), 0.11);
-        for (const h of [1.04, 0.56]) t.pole(V(px + s * 0.08, y + h, z0 + 0.05), V(px + s * 0.08, y + h, z1 - 0.4), h > 0.8 ? 0.04 : 0.03);
-        for (const z of [z0 + 0.1, z1 - 0.5]) t.pole(V(px + s * 0.05, y - 0.35, z), V(px + s * 0.05, y + (z < z0 + 1 ? 2.55 : 1.15), z), 0.05);
-        const an = V(px + s * 0.8, 0, rim.z + 5); an.y = w.terrainAt(an.x, an.z);
-        t.rope(V(px, y + 3.3, z0 + 1.9), an, 0, 0.022, [0.2, 0.2, 0.22]); t.log(an.clone().add(V(0, -0.4, -0.1)), an.clone().add(V(0, 0.45, 0.12)), 0.07);
       }
-      t.log(V(x - 2.0, y + 3.35, z0 + 1.9), V(x + 2.0, y + 3.35, z0 + 1.9), 0.1); t.log(V(x - 1.8, y + 2.9, z0 + 1.9), V(x + 1.8, y + 2.9, z0 + 1.9), 0.07);
-      t.bunting(V(x - 1.6, y + 3.3, z0 + 1.8), V(x + 1.6, y + 3.3, z0 + 1.8), 0.28, FLAGS);
-      t.rope(zip.from, V(zip.from.x + 1.2, y + 3.0, z0 + 1.9), 0, 0.02, [0.2, 0.2, 0.22]);
-      dressing.label('北崖滑索', x, y + 3.75, z0 + 2.02, 0, 1.7, 0.5, { color: '#f6ecd4', bg: '#7a4a2a' });
+      // the gate the cable starts from looks along the coast; its open side is the western edge of the deck
+      const gx = zip.ax, za = z0 + 0.12, zb = z0 + 2.28;
+      for (const z of [za, zb]) {
+        t.log(V(gx, y - 0.6, z), V(gx, y + 3.6, z), 0.105);
+        t.log(V(gx + 1.5, y - 0.1, z), V(gx + 0.05, y + 2.6, z), 0.07);
+        const an = V(x + 6.5, 0, rim.z + (z === za ? 1.2 : 4.5)); an.y = w.terrainAt(an.x, an.z);
+        t.rope(V(gx, y + 3.3, z), an, 0, 0.022, [0.2, 0.2, 0.22]); t.log(an.clone().add(V(0.1, -0.4, 0)), an.clone().add(V(-0.1, 0.45, 0)), 0.07);
+      }
+      t.log(V(gx, y + 3.42, z0 - 0.3), V(gx, y + 3.42, zb + 0.4), 0.1); t.log(V(gx, y + 3.08, z0 - 0.1), V(gx, y + 3.08, zb + 0.2), 0.075);
+      t.iron(V(gx - 0.16, zip.ay, zip.az), V(gx + 0.16, zip.ay, zip.az), 0.06);
+      t.bunting(V(gx - 0.08, y + 3.35, za), V(gx - 0.08, y + 3.35, zb), 0.28, FLAGS);
+      t.log(V(x - 1.72, y + 0.03, z0 + 0.2), V(x - 1.72, y + 0.03, z0 + 2.3), 0.05);
+      const rails = (a: THREE.Vector3, b: THREE.Vector3) => { for (const h of [1.04, 0.56]) t.pole(a.clone().setY(y + h), b.clone().setY(y + h), h > 0.8 ? 0.04 : 0.03); };
+      rails(V(x + 1.63, 0, z0), V(x + 1.63, 0, z1 - 0.4)); rails(V(x - 1.63, 0, z0 + 2.3), V(x - 1.63, 0, z1 - 0.4)); rails(V(gx, 0, z0 + 0.05), V(x + 1.7, 0, z0 + 0.05));
+      for (const [px, pz, h] of [[x + 1.6, z0 + 0.1, 2.55], [x + 1.6, z1 - 0.5, 1.15], [x - 1.6, z1 - 0.5, 1.15], [x - 1.6, z0 + 2.35, 1.15], [x + 0.4, z0 + 0.08, 1.12]]) t.pole(V(px, y - 0.35, pz), V(px, y + h, pz), 0.05);
+      dressing.label('北崖滑索', gx + 0.13, y + 3.42, z0 + 1.2, Math.PI / 2, 1.7, 0.5, { color: '#f6ecd4', bg: '#7a4a2a' });
       t.finish(kit, dressing, 700);
-      // the cable, end to end, with the sag its own weight gives it
-      const c = new Timber(82); c.plain.pole(zip.from, zip.from, 0, 0, 3, [0, 0, 0]);
-      const N = 40;
-      for (let i = 0; i < N; i++) c.plain.pole(zipPoint(zip, i / N, V()), zipPoint(zip, (i + 1) / N, V()), 0.022, 0.022, 5, [0.16, 0.16, 0.17]);
-      c.finish(kit, dressing, 1600);
     }
     {
       const t = new Timber(83), j = this.jetty, x = j.x, z = j.z;
@@ -650,8 +692,8 @@ export class NorthFace {
       for (const px of [-2.8, 0, 2.8]) for (const pz of [-1.5, 1.5]) t.log(V(x + px, w.terrainAt(x + px, z + pz) - 1, z + pz), V(x + px, j.y + (px < 0 ? 2.35 : 0.9), z + pz), 0.1);
       t.log(V(x - 2.8, j.y + 2.2, z - 1.9), V(x - 2.8, j.y + 2.2, z + 1.9), 0.09);
       for (const pz of [-1.5, 1.5]) { const an = V(x - 6.4, 0, z + pz * 1.5); an.y = w.terrainAt(an.x, an.z) - 0.4; t.rope(V(x - 2.8, j.y + 2.2, z + pz), an, 0, 0.022, [0.2, 0.2, 0.22]); }
-      t.log(V(zip.to.x, j.y - 0.6, z - 1.5), V(zip.to.x, zip.to.y + 0.25, z - 1.5), 0.1); t.log(V(zip.to.x, j.y - 0.6, z + 1.5), V(zip.to.x, zip.to.y + 0.25, z + 1.5), 0.1);
-      t.log(V(zip.to.x, zip.to.y + 0.1, z - 1.9), V(zip.to.x, zip.to.y + 0.1, z + 1.9), 0.1);
+      t.log(V(zip.bx, j.y - 0.6, z - 1.5), V(zip.bx, zip.by + 0.25, z - 1.5), 0.1); t.log(V(zip.bx, j.y - 0.6, z + 1.5), V(zip.bx, zip.by + 0.25, z + 1.5), 0.1);
+      t.log(V(zip.bx, zip.by, z - 1.9), V(zip.bx, zip.by, z + 1.9), 0.1);
       // old tyres and a straw mat to stop against
       const n = Math.ceil((this.zipShore - z - 1.6) / 0.23), yb = w.terrainAt(x, this.zipShore) + 0.05;
       for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, zz = z + 1.75 + (this.zipShore - z - 1.75) * f, yy = j.y + (yb - j.y) * f; t.board(V(x - 0.82, yy - 0.024, zz), V(x + 0.82, yy - 0.024, zz), (this.zipShore - z - 1.75) / n - 0.012, 0.046); }
@@ -684,7 +726,12 @@ export class NorthFace {
       t.sheet(V(x - 2, ly + 2.55, lz0 - 0.2), V(x + 2, ly + 2.55, lz0 - 0.2), V(x - 2, ly + 2.95, lz0 + 2.3), V(x + 2, ly + 2.95, lz0 + 2.3), (u) => (Math.floor(u * 10) % 2 ? [0.72, 0.1, 0.07] : [0.93, 0.88, 0.76]), 0.14, 0.12, 10, 5);
       dressing.label('崖壁吊篮', x, ly + 2.42, lz0 + 2.1, 0, 1.5, 0.42, { color: '#f6ecd4', bg: '#7a4a2a' });
       dressing.label('崖壁吊篮', x, ly + 3.4, lift.low.z - 1.13, Math.PI, 1.4, 0.4, { color: '#f6ecd4', bg: '#7a4a2a' });
-      for (const s of [-0.42, 0.42]) t.rope(V(x + s, ly + 3.4, lift.low.z - 1.0), V(x + s, y + 3.62, z0 - 1.0), 0.6, 0.018, [0.16, 0.16, 0.17]);
+      // the cables follow the basket's own way up, so its wheels always sit on them
+      const at = (f: number, s: number) => V(x + s, lift.low.y + (lift.high.y - lift.low.y) * f + 2.9, lift.low.z + (lift.high.z - lift.low.z) * f - lift.belly * 4 * f * (1 - f));
+      for (const s of [-0.42, 0.42]) {
+        for (let i = 0; i < 24; i++) t.rope(at(i / 24, s), at((i + 1) / 24, s), 0, 0.018, [0.16, 0.16, 0.17]);
+        t.rope(at(0, s), V(x + s, ly - 0.5, lift.low.z), 0, 0.018, [0.16, 0.16, 0.17]); t.rope(at(1, s), V(x + s, y + 3.62, z0 - 0.95), 0, 0.018, [0.16, 0.16, 0.17]);
+      }
       t.finish(kit, dressing, 900);
     }
   }
@@ -716,13 +763,6 @@ export class NorthFace {
     return s && { text: s.text, act: () => (s.lie ? player.startPose('lie', { x: s.x, z: s.z, y: s.y, yaw: s.yaw }) : player.sitOn(s.x, s.z, s.y, s.yaw)) };
   }
 
-  /** The rock surface for the climbing games: its position at a height, and the way it faces. */
+  /** The rock surface at a height above x, for the climbing games. */
   surface(x: number, y: number, out: THREE.Vector3): THREE.Vector3 { return out.set(x, y, this.face(x, y)); }
-  facing(x: number, z: number): THREE.Vector3 { return this.normal(x, z); }
-}
-
-/** A point on the zip cable, `t` from 0 at the rim to 1 at the landing stage. */
-export function zipPoint(z: { from: THREE.Vector3; to: THREE.Vector3 }, t: number, out: THREE.Vector3): THREE.Vector3 {
-  out.copy(z.from).lerp(z.to, t); out.y -= 5.5 * 4 * t * (1 - t);
-  return out;
 }

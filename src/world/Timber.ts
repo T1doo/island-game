@@ -7,32 +7,31 @@ import { Batch } from './Route';
 export type RGB = [number, number, number];
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const BAMBOO: RGB = [1, 0.95, 0.8], BAMBOO_D: RGB = [0.74, 0.66, 0.5], NODE: RGB = [0.62, 0.52, 0.36];
+const BAMBOO: RGB = [1.55, 1.42, 0.98], BAMBOO_D: RGB = [1.08, 0.92, 0.6], NODE: RGB = [0.66, 0.52, 0.32];
 const ROPE: RGB = [0.5, 0.38, 0.2], IRON: RGB = [0.075, 0.075, 0.08];
 const PLANK: RGB[] = [[1, 0.95, 0.86], [0.94, 0.88, 0.78], [0.86, 0.8, 0.7], [1, 0.98, 0.92], [0.78, 0.72, 0.62]];
-export const DARK: RGB = [0.52, 0.47, 0.42];
+export const DARK: RGB = [0.74, 0.68, 0.62];
 
-/** The materials every timber structure shares, so ten scaffolds are still four shaders. */
+/** The materials every timber structure shares, so ten scaffolds are still three shaders. */
 export class TimberKit {
-  readonly planks: THREE.Material; readonly bamboo: THREE.Material; readonly plain: THREE.Material; readonly cloth: THREE.Material;
-  readonly depth: Record<'planks' | 'bamboo' | 'plain', THREE.MeshDepthMaterial>;
+  readonly planks: THREE.Material; readonly plain: THREE.Material; readonly cloth: THREE.Material;
+  readonly depth: Record<'planks' | 'plain', THREE.MeshDepthMaterial>;
   constructor(assets: GameAssets) {
     const t = assets.tex;
-    const planks: FoliageOpts = { kind: 'tri-planks', windAmp: 0, barkTex: t.planks_c, barkNormal: t.planks_n, barkScale: 0.66, cutaway: false };
-    const bamboo: FoliageOpts = { kind: 'tri-bamboo', windAmp: 0, barkTex: t.bamboo_c, barkNormal: t.bamboo_n, barkScale: 0.8, cutaway: false };
+    const planks: FoliageOpts = { kind: 'tri-wood', windAmp: 0, barkTex: t.wood_c, barkNormal: t.wood_n, barkScale: 1.05 };
     const plain: FoliageOpts = { kind: 'solid', windAmp: 0 };
-    this.planks = makePropMaterial(planks); this.bamboo = makePropMaterial(bamboo); this.plain = makePropMaterial(plain);
+    this.planks = makePropMaterial(planks); this.plain = makePropMaterial(plain);
     this.cloth = makePropMaterial({ kind: 'frond', windAmp: 0.9 });
-    this.depth = { planks: makeDepthMaterial(planks), bamboo: makeDepthMaterial(bamboo), plain: makeDepthMaterial(plain) };
+    this.depth = { planks: makeDepthMaterial(planks), plain: makeDepthMaterial(plain) };
   }
 }
 
 /**
- * Builds one stretch of rough carpentry into four meshes: sawn boards, bamboo poles with their nodes, everything
+ * Builds one stretch of rough carpentry into three meshes: boards, logs and bamboo poles with their nodes, everything
  * painted plainly (rope, iron, lashings) and cloth that moves in the wind. All coordinates are world coordinates.
  */
 export class Timber {
-  readonly planks = new Batch(); readonly bamboo = new Batch(); readonly plain = new Batch(); readonly cloth = new Batch();
+  readonly planks = new Batch(); readonly plain = new Batch(); readonly cloth = new Batch();
   private n = 0;
 
   constructor(private seed = 1) {}
@@ -45,11 +44,11 @@ export class Timber {
     const col = dark ? BAMBOO_D : BAMBOO, len = a.distanceTo(b);
     if (len < 0.05) return;
     const k = 0.88 + this.rnd() * 0.2, c: RGB = [col[0] * k, col[1] * k, col[2] * k];
-    this.bamboo.pole(a, b, r, r * 0.88, 8, c);
+    this.planks.pole(a, b, r, r * 0.88, 8, c);
     const d = b.clone().sub(a).divideScalar(len);
     for (let s = 0.25 + this.rnd() * 0.2; s < len - 0.1; s += 0.42 + this.rnd() * 0.08) {
       const p = a.clone().addScaledVector(d, s), rr = r * (1.1 - 0.12 * s / len);
-      this.bamboo.pole(p.clone().addScaledVector(d, -0.013), p.addScaledVector(d, 0.013), rr, rr, 8, NODE);
+      this.planks.pole(p.clone().addScaledVector(d, -0.013), p.addScaledVector(d, 0.013), rr, rr, 8, NODE);
     }
   }
 
@@ -120,7 +119,7 @@ export class Timber {
     for (const s of [-w, w]) this.pole(lo.clone().addScaledVector(side, s), hi.clone().addScaledVector(side, s), 0.042);
     for (let s = 0.22; s < len + proud - 0.15; s += 0.3) {
       const c = foot.clone().addScaledVector(d, s);
-      this.bamboo.pole(c.clone().addScaledVector(side, -w - 0.04), c.clone().addScaledVector(side, w + 0.04), 0.022, 0.022, 6, BAMBOO_D);
+      this.planks.pole(c.clone().addScaledVector(side, -w - 0.04), c.clone().addScaledVector(side, w + 0.04), 0.022, 0.022, 6, BAMBOO_D);
       for (const k of [-w, w]) this.plain.pole(c.clone().addScaledVector(side, k).addScaledVector(d, -0.03), c.clone().addScaledVector(side, k).addScaledVector(d, 0.03), 0.052, 0.052, 6, ROPE);
     }
   }
@@ -135,7 +134,6 @@ export class Timber {
       dressing.adopt(mesh, s.center.clone(), s.radius, reach);
     };
     add(this.planks, kit.planks, kit.depth.planks, far);
-    add(this.bamboo, kit.bamboo, kit.depth.bamboo, far);
     add(this.plain, kit.plain, kit.depth.plain, far * 0.55);
     add(this.cloth, kit.cloth, null, far, true);
   }
