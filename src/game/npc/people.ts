@@ -54,7 +54,7 @@ export const ACTS = {
   dig: { ...STAND, steps: [{ a: 'n_squat', t: 17 }, { a: 'cheer', t: 1.6 }, { a: 'n_squat', t: 13.6 }, { a: 'n_dust', t: 2.3 }, { a: 'n_akimbo', t: 3 }] },
   photo: { ...STAND, steps: [{ a: 'n_photo', t: 10.8, hold: ['camera', 'cameraStrapUp'] }, { a: 'n_think', t: 4 }, { a: 'n_photo', t: 5.4, hold: ['camera', 'cameraStrapUp'] }] },
   pose: { ...STAND, steps: [{ a: 'n_vee', t: 9.6 }, { a: 'n_akimbo', t: 5 }, { a: 'n_heart', t: 5.2 }, { a: 'n_vee', t: 6.4 }] },
-  dance: { ...STAND, steps: [{ a: 'dance', t: 20 }, { a: 'n_laugh', t: 1.8 }, { a: 'idle', t: 3 }] },
+  dance: { ...STAND, steps: [{ a: 'dance', t: 15 }, { a: 'dance', t: 13 }, { a: 'n_laugh', t: 1.8 }, { a: 'dance', t: 15 }, { a: 'idle', t: 3 }] },
   chat: { ...STAND, steps: [{ a: 'n_talkA', t: 5.2 }, { a: 'n_listen', t: 7 }, { a: 'n_talkB', t: 5.6 }, { a: 'n_laugh', t: 1.8 }, { a: 'n_listen', t: 6 }] },
   chatSit: { ...SEAT, steps: [{ a: 'n_sitTalk', t: 4.8 }, { a: 'n_sitRest', t: 8 }, { a: 'n_sitTalk', t: 7.2 }, { a: 'n_sitRest', t: 5 }] },
   host: { ...STAND, steps: [{ a: 'n_listen', t: 14 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }] },
@@ -119,6 +119,8 @@ export interface Person {
   day: Stop[];
   /** hurries instead of strolling */
   runs?: boolean;
+  /** what they dance (DANCES in player/character/poses.ts), one after the other */
+  dances?: string[];
   /** works in a building and never leaves it: which one, and as what (the building's own data say where that is) */
   post?: { building: string; role: string; /** which of several with the same job, from 0 */ n?: number; /** this much closer to the counter than the building says (metres), and to their left */ up?: number; side?: number };
 }
@@ -143,6 +145,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'tang',
+    dances: ['dance_hula', 'dance', 'dance_seaweed', 'dance_disco', 'dance_shuffle'],
     look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
     day: [{ h: 7.6, at: 'stall:drinks', do: 'mix' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:hut', do: 'inside' }],
   },
@@ -166,6 +169,7 @@ export const PEOPLE: Person[] = [
   },
   {
     id: 'doudou', size: 0.7, runs: true,
+    dances: ['dance_floss', 'dance_seaweed', 'dance_robot', 'dance_kemu'],
     look: { ...plain, body: 'male', child: true, skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
     day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'sand:a', do: 'dig' }, { h: 15.6, at: 'sand:a', do: 'tag', path: TAG, pace: 2.7, halt: 3.4, rest: 12 }, { h: 17, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
   },

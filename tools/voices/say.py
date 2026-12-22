@@ -10,6 +10,7 @@ every line is spoken in that voice, in the tone styles.json gives for it.
                                               (--but <older lines.json>: nor being recorded elsewhere)
   v/bin/python say.py join <dir> …                                     put the parts together; prints what is doubtful
   MODELS=… v/bin/python say.py again <doubts.json>                     new takes of those
+  MODELS=… v/bin/python say.py count daliu,…                           the countdown of whoever leads it
 
 Every recording is written down again by a speech recogniser; what it does not understand is spoken anew. One second of
 speech takes about four on four cores that know bfloat16, about three times that on others: `.github/workflows/voices.yml`
@@ -105,6 +106,7 @@ class Ear:
         return s, heard
 
     def like(self, text, heard):
+        heard = re.sub('[0-9]', lambda m: '零一二三四五六七八九'[int(m[0])], heard.replace('10', '十'))      # a number may come back in figures
         sound = lambda s: [re.sub('^(zh|ch|sh)', lambda m: m[0][0], p) for p in self.py(re.sub(r'[^\u4e00-\u9fff]', '', s))]
         a, b = sound(text), sound(heard)
         return difflib.SequenceMatcher(None, a, b).ratio() if a else 1.0
@@ -160,6 +162,30 @@ def again(path):
     json.dump(left, open(f'{WORK}/left.json', 'w'), ensure_ascii=False, indent=0); print('DONE, still doubtful:', len(left), flush=True)
 
 
+def count(who, takes=12):
+    """The countdown is called in one breath and cut between the numbers: a single syllable on its own comes out badly."""
+    numbers = '十九八七六五四三二一'; lines = json.load(open(f'{HERE}/lines.json')); index = json.load(open(f'{OUT}/index.json')); m = model(); ear = Ear()
+    for w in who:
+        names = {t: k for k, t in lines[w].items()}; keys = [names[c + '！'] for c in numbers]; best = None
+        for take in range(takes):
+            x, sr = generate(m, '(洪亮，兴奋，倒数，一个一个地喊)' + '！'.join(numbers) + '！', 7 + 1000 * take, f'{HERE}/refs/{w}.flac')
+            n = sr // 100; e = np.array([np.sqrt(np.mean(x[i:i + n] ** 2)) for i in range(0, len(x) - n, n)]); parts = []
+            # quiet for a tenth of a second parts two numbers; try stricter levels until there are ten
+            for cut in (0.02, 0.03, 0.05, 0.08, 0.12, 0.17):
+                runs = []; last = -99
+                for i in np.where(e > e.max() * cut)[0]:
+                    if i - last > 9: runs.append([i, i])
+                    runs[-1][1] = i; last = i
+                runs = [r for r in runs if r[1] - r[0] > 9]
+                if len(runs) == 10: parts = [x[max(0, a - 3) * n:(b + 6) * n] for a, b in runs]; break
+            s, heard = ear.score(numbers, x, sr); print(w, take, len(parts), round(s, 2), heard, flush=True)
+            if parts and (best is None or s > best[0]): best = (s, parts)
+            if best and best[0] >= 0.99: break
+        if not best: print(w, 'none could be parted', flush=True); continue
+        for k, p in zip(keys, best[1]): p = trim(p, sr); mp3(level(p, sr, CAST[w].get('gain', 1)), sr, f'{OUT}/{w}/{k}.mp3'); index.setdefault(w, {})[k] = round(len(p) / sr, 2)
+        json.dump(index, open(f'{OUT}/index.json', 'w'), separators=(',', ':'), sort_keys=True); print(w, 'counts', [index[w][k] for k in keys], flush=True)
+
+
 def speak(who, part=(1, 1), takes=4, minutes=1e9, but=None):
     lines = json.load(open(f'{HERE}/lines.json')); tones = json.load(open(f'{HERE}/styles.json')); began = time.time()
     index = json.load(open(f'{OUT}/index.json')) if os.path.exists(f'{OUT}/index.json') else {}
@@ -210,6 +236,7 @@ if __name__ == '__main__':
     if '--but' in args: i = args.index('--but'); but = json.load(open(args[i + 1])); del args[i:i + 2]
     who = args[1].split(',') if len(args) > 1 and args[0] != 'join' else list(CAST)
     if args[0] == 'design': design(who)
+    elif args[0] == 'count': count(who)
     elif args[0] == 'join': join(args[1:])
     elif args[0] == 'again': os.makedirs(WORK, exist_ok=True); again(args[1])
     else: speak(who, part, minutes=minutes, but=but)
