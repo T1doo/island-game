@@ -91,6 +91,7 @@ const REWRITE: [RegExp, string][] = [
   [/ · 按 R 放生/g, ' · 点「放生」放回水里'], [/ · 按 R 起锅/g, ' · 点「起锅」盛出来'], [/ · 按 R 取下来吃 · 按移动键收进鱼篓/g, ' · 点「取下来」就吃 · 推摇杆收进鱼篓'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/移动鼠标选棋子 · 点击拿起 · R 悔棋/g, '点自己的棋子拿起来 · 再点亮起的位置'], [/移动鼠标选落点 · 点击放下 · 点原处放回/g, '点亮起的位置放下 · 点原处放回'],
+  [/按住左键写字画画 · R 抹平重写 · 按 E 写好了/g, '手指在沙上写字画画 · 点「抹平」重写 · 点「写好了」结束'],
   [/移动鼠标选位置 · 点击落子 · R 悔棋/g, '点棋盘选位置 · 再点一下或点「落子」放下'], [/空格 再下一局/g, '点大按钮再下一局'],
   [/A D 换姿势 · 移动鼠标取景 · 空格 拍照/g, '摇杆左右换姿势 · 滑动屏幕取景 · 点「拍照」'],
   [/空格 摇铃/g, '点「摇铃」'], [/空格 放下斧头/g, '点「放下斧头」'], [/空格 起身/g, '点「起身」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
@@ -211,7 +212,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),

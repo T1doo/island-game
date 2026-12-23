@@ -129,6 +129,7 @@ import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Heliport } from '../world/Heliport';
 import { BikeStands } from '../world/BikeStands';
+import { SandPages } from '../world/SandPages';
 import { applyRailway } from '../world/rail/ground';
 import { applyCable, cableFloors } from '../world/cable/ground';
 import { Railway } from '../world/rail/Railway';
@@ -407,6 +408,7 @@ export class Game {
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
     spots.named.set('trail:sign', this.signposts.keeper('fork'));
     const bikeStands = new BikeStands(this.world);
+    const sandPages = new SandPages(this.world);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -445,6 +447,7 @@ export class Game {
     harbor.build(this.dressing);
     heliport.build(this.dressing);
     bikeStands.build(this.dressing);
+    sandPages.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
@@ -573,6 +576,7 @@ export class Game {
     this.sea.bag = this.interact.bag;
     this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'smooth', label: '抹平', code: 'KeyR', show: () => this.play.sand.busy });
     this.touch.addButton({ id: 'undo', label: '悔棋', code: 'KeyR', show: () => this.play.gomoku.busy });
     this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
@@ -671,7 +675,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.trade.ui.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.play.sand.busy && !this.trade.ui.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -716,7 +720,7 @@ export class Game {
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: this.faceAt,
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
-        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt,
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt, sand: sandPages, first: () => !!this.first?.on,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
@@ -956,7 +960,7 @@ export class Game {
     this.bikes.addTouch(this.touch);
     this.bikes.onNotice = (text) => this.hud.notify(text);
     this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), this.train.site()];
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.play.sand.sites(), this.train.site()];
 
     this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
     this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);
@@ -1078,12 +1082,13 @@ export class Game {
       guests: this.guests,
     }, canvas);
     this.touch.addAction('拍照', 'KeyO');
+    this.touch.addAction('撑伞', 'KeyU');        // in the rain it has a button of its own
     this.touch.onCamera = () => this.input.tap('KeyO');
     return photo;
   }
 
   /** Can the camera be brought out now? */
-  private get handy(): boolean { return !this.build.active && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy && !this.first.switching && !this.portrait; }
+  private get handy(): boolean { return !this.build.active && !this.places.scoping && !this.play.gomoku.busy && !this.play.sand.busy && !this.parlour.busy && !this.first.switching && !this.portrait; }
 
   /** To the start of the journey: on the sand, looking out over the bay with the ship and the arch in view. */
   private toStart(): void {
@@ -1226,7 +1231,7 @@ export class Game {
 
   /** L lights the lantern on foot (in a vehicle it is the headlights), and the first time it is dark somebody says so. */
   private lightKey(dt: number, hands: Input | null): void {
-    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.lookout?.busy && !this.parlour.busy;
+    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.sand.busy && !this.play.lookout?.busy && !this.parlour.busy;
     if (free && hands!.hit('KeyL')) l.toggle();
     if (p.state !== 'ride' ? free : !!hands && !!this.bikes.riding) this.umbrellaKey(dt, hands!);
     if (this.lampHint > 0 && free && !l.used && this.dark > 0.75 && (this.lampHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('天黑了 · 按 L 点亮提灯'));
@@ -1456,7 +1461,7 @@ export class Game {
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.sand.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
@@ -1475,7 +1480,7 @@ export class Game {
     this.first.brolly = this.umbrella.hold;
     this.umbrella.float();
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.sand.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
@@ -1485,7 +1490,7 @@ export class Game {
     const inCar = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
     const driving = this.bikes.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov) ?? inCar;
     this.player.touch.bow(dt);
-    const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
+    const posing = !!this.play.lookout?.busy || this.play.sand.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
     this.bikes.hold({ R: this.umbrella.hold > 0.5 });
@@ -1558,7 +1563,7 @@ export class Game {
     }
     this.places.sharp = this.npcs.sharp;
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
-    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
+    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.sand.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
