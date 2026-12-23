@@ -6,6 +6,7 @@ import type { Sites } from '../../world/Sites';
 import { FISH_HOUSE } from '../../world/Harbor';
 import { byTree, ROPE as BATH_ROPE } from '../../world/Pool';
 import { TENTS } from '../../world/tents';
+import { HOUSES, ofHouse, STEP_DOWN, TREE, VILLAGE } from '../../world/village/plan';
 import type { World } from '../../world/World';
 import { ringerPlace } from '../play/Instruments';
 
@@ -107,6 +108,13 @@ export class Spots {
       named.set(`home:${t.id}Tent`, { x: t.x + s * 1.9, z: t.z + c * 1.9, y: w.terrainAt(t.x, t.z) + 0.18, yaw: t.yaw + Math.PI, from: [t.x + s * 4.1, t.z + c * 4.1] });
     }
     { const h = FISH_HOUSE; named.set('home:shed', { x: h.x, z: h.z + h.wall + 0.5, y: w.groundAt(h.x, h.z + h.wall + 0.5, w.terrainAt(h.x, h.z) + 0.9), yaw: Math.PI, from: [h.x, h.z + h.steps] }); }
+    // 半山村: the doorsteps, two seats on the bench round its big tree, and in front of 石头's chopping block
+    for (const h of HOUSES) {
+      const [x, z] = ofHouse(h, h.gate, h.d + 0.55), [fx, fz] = ofHouse(h, h.gate, h.foot + 0.35);
+      named.set(`home:${h.id}`, { x: VILLAGE.x + x, z: VILLAGE.z + z, y: VILLAGE.y + h.y, yaw: h.q * Math.PI / 2 + Math.PI, from: [VILLAGE.x + fx, VILLAGE.z + fz, VILLAGE.y + h.y - STEP_DOWN] });
+      if (h.id === 'shi') { const [bx, bz] = ofHouse(h, -5, 4.7); named.set('village:block', { x: VILLAGE.x + bx, z: VILLAGE.z + bz, y: VILLAGE.y + h.y - STEP_DOWN, yaw: h.q * Math.PI / 2 }); }
+    }
+    for (const [name, a] of [['village:tree', 1.9], ['village:tree2', 0.7]] as const) named.set(name, { x: VILLAGE.x + TREE.x + Math.sin(a), z: VILLAGE.z + TREE.z + Math.cos(a), yaw: a, seat: VILLAGE.y + 0.45 });
     named.set('home:villa', { x: -157, z: 206.5, yaw: -2 });
     named.set('home:surf', { x: 503.2, z: 47.3, yaw: Math.PI / 2 });                      // the surf house's back door
     {

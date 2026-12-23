@@ -31,6 +31,14 @@ export interface VillaSite {
   daylight?: number;
   /** Furniture indoors is drawn up to this many metres (130 if not given). Only for a house whose windows show little of it, by day and at night. */
   indoors?: number;
+  /** The building itself is drawn up to this many metres, then its far model (230 if not given). */
+  shown?: number;
+  /** Its ground is made elsewhere (`flat` then only says how far the place reaches). */
+  ground?: true;
+  /** Walls, trim and furniture that differ only in colour become one mesh: for a place of many materials on few draw calls. */
+  welded?: true;
+  /** Parts whose lamps go on and off by themselves: local [x0, z0, x1, z1] each, at most eight. What lies outside all of them follows the night alone. */
+  zones?: [number, number, number, number][];
 }
 
 export const VILLAS: VillaSite[] = [

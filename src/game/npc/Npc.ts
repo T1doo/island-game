@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Character } from '../../player/Character';
 import { restWhenHidden } from '../../render/passes';
 import type { World } from '../../world/World';
+import { HOMES } from '../village/lines';
 import type { Models } from '../play/kit';
 import { personaOf, type Persona } from './cast';
 import { farModel } from './farModel';
@@ -30,6 +31,7 @@ export interface NpcFrame {
   haven?: (n: Npc) => { spot: Spot; act: ActId } | null;
 }
 
+const VILLAGERS = new Set(Object.values(HOMES).flatMap((h) => h.who));
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const LAMP = new THREE.Color();
 /** eyes resting on whoever the head is turned to */
@@ -128,14 +130,15 @@ export class Npc {
       model.add(this.far);
       this.apron = model.getObjectByName('Over_Apron') ?? null;
       if (!this.apron?.visible) this.apron = null;
-      if (def.post) this.wire();
+      if (this.underLamps) this.wire();
       this.hold([]);
       this.setDetail(2);
       this.setDetail(0);
     });
   }
 
-  // ---------------------------------------------------------------- lamp light, for those who work indoors
+  // ---------------------------------------------------------------- lamp light, for those who work indoors or open their own door
+  get underLamps(): string { return this.def.post?.building ?? (VILLAGERS.has(this.def.id) ? 'village' : ''); }
   /** The lamps of a building are baked into its walls, so its people carry their light in their own materials (as the goalkeeper does). */
   private lamps: THREE.Color[] = [];
   private plain: THREE.MeshStandardMaterial[] = [];
@@ -184,7 +187,7 @@ export class Npc {
   /** They cannot get to where they want to go. */
   get lost(): boolean { return (this.mode === 'walk' || this.mode === 'leave') && !!this.route?.failed; }
   /** Does another part of the game have a claim on them just now? */
-  get taken(): boolean { return !!this.guest || !!this.led || this.staged; }
+  get taken(): boolean { return !!this.guest || !!this.led || this.staged || this.door; }
   /** They have taken the place they were asked to. */
   get settled(): boolean { return this.mode === 'stay' && !this.asked && !!this.guest; }
 
@@ -362,6 +365,21 @@ export class Npc {
     this.spot = { ...spot }; this.approach.copy(this.standBy(this.spot)); this.nextAct = act; this.reroute();
   }
 
+  // ---------------------------------------------------------------- somebody knocks
+  /** at their own door, for a caller: whoever opened moves them (village/VillageLife.ts) */
+  private door = false;
+  /** Out of the room to the door (feet at `to`); with null, back to whatever the hour has them do. */
+  answerDoor(to: { x: number; y: number; z: number; yaw: number } | null, hour = 0): void {
+    this.door = !!to;
+    if (!to) { this.warp(hour); return; }
+    this.pos.set(to.x, to.y, to.z); this.yaw = to.yaw; this.approach.copy(this.pos);
+    this.mode = 'stay'; this.route = null; this.lap = null; this.pace = 0; this.hidden = false; this.actId = 'stand'; this.step = 0; this.stepFor = 0;
+  }
+  /** The place whose four walls they are behind now, by its name; '' when they are out. */
+  get inAt(): string { const at = this.placeNow; return this.hidden && this.mode === 'stay' && this.act.inside && !this.refuge && !this.guest && !this.led ? at : ''; }
+  /** The name of the place this hour of their day belongs to. */
+  get placeNow(): string { const at = this.day[this.stop]?.at; return typeof at === 'string' ? at : ''; }
+
   private leaveFor(i: number): void { this.stop = i; this.go(this.spotOf(i), this.day[i].do); }
   private go(to: Spot, act: ActId): void {
     const from = this.approach.clone();
@@ -480,7 +498,7 @@ export class Npc {
       this.warp(f.hour);
     }
     if (this.led) return;
-    if (this.talking || this.cue) { this.pace = 0; return; }
+    if (this.talking || this.cue || this.door) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.asked && (this.mode === 'stay' || this.mode === 'walk')) this.answerCall(f.hour);
     if (this.round) this.onRound(dt);

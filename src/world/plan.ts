@@ -38,6 +38,7 @@ export const ZONES: PlanPoint[] = [
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
   main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', ranch: '牧场小路', bridle: '骑马小道', seaFall: '鲣鸟小路', seaFallTop: '崖瀑小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', flowers: '花间小路', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', mirror: '镜海小路', park: '游乐园大道', parkWheel: '摩天轮小路', parkArena: '碰碰海小路', parkCoaster: '飞鱼号小路', parkTrack: '过山车轨道',
+  village: '半山村小路', villageHai: '半山村小路', villageLiu: '半山村小路', villageMi: '半山村小路', villageTang: '半山村小路', villageGui: '半山村小路', villagePeng: '半山村小路', villageShi: '半山村小路', villageZhong: '半山村小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -97,6 +98,7 @@ export const POIS: Poi[] = [
   { id: 'hotSpring', name: '山涧温泉', kind: 'water', x: 351, z: -200, built: true, blurb: '东北山坡上一层层的乳白石池：挑个池子泡一泡，去坡顶的泉眼煮温泉蛋。从长浪滩沿海岸小路走过来' },
   { id: 'raftDock', name: '听竹渡', kind: 'water', x: 176, z: 90, built: true, blurb: '竹筏漂流的起点：撑篙绕过三道弯，摇响竹铃，低头钻过老树，冲下四级急流一直漂到海边' },
   { id: 'raftStage', name: '潮音渡', kind: 'water', x: 323, z: 290, built: true, blurb: '竹筏漂流的终点，河水从这里流过沙滩进海；沿漂流小径能走回上游' },
+  { id: 'village', name: '半山村', kind: 'village', x: 142, z: 118, built: true, blurb: '岛民们住的小村子：八座小房子围着水井和大树，敲敲门，主人在家就会出来；帮忙打水、劈柴、收衣服、浇花，傍晚看窗户一扇扇亮起来' },
   { id: 'pottery', name: '溪山窑', kind: 'building', x: 224, z: 100, built: true, blurb: '溪边三孔砖拱的陶艺坊，屋后一条龙窑爬上山坡：自己揉泥、拉坯、上釉、投柴烧窑，开窑后摆上展架' },
   { id: 'kitchenGarden', name: '半亩园', kind: 'landmark', x: 256, z: 26, built: true, blurb: '林子里开出来的菜园和果园：翻土、播种、浇水，摘下来的菜在土灶上煮成热汤' },
   { id: 'canopyWalk', name: '树冠栈道', kind: 'viewpoint', x: 301.5, z: 66, built: true, blurb: '从树屋出发，走三段吊桥到树顶的观景台：在树干上种兰花，躺在绳网上，再拉着绳子坐吊篮上下' },
