@@ -299,6 +299,15 @@ export class Synth {
     this.burst(a.ctx, out, a.t + 0.012, 0.35, dull ? 0.22 : 0.11, 'bandpass', 900 * p, 0.7);
   }
 
+  /** One stroke of a shaker: ice and juice thrown from one end to the other. */
+  shake(x: number, y: number, z: number, volume = 1, delay = 0): void {
+    const o = this.at(x, y, z, 0.34 * volume, 2.5, 34);
+    if (!o) return;
+    this.burst(o.ctx, o.out, o.t + delay, 0.5, 0.05, 'highpass', 5200, 0.8);
+    this.burst(o.ctx, o.out, o.t + delay + 0.022, 0.34, 0.085, 'bandpass', 3100, 1.3);
+    this.tone(o.ctx, o.out, o.t + delay + 0.012, 2350, 0.05, 0.05, 'triangle');
+  }
+
   /** Something a little later, on the clock on the wall. */
   later(seconds: number, what: () => void): void { setTimeout(what, seconds * 1000); }
 

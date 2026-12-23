@@ -8,7 +8,10 @@ import { smooth, type PlayCtx } from '../play/kit';
 import { local, pose, type BeachToy, type Near } from './kit';
 
 const TINTS = [0xe2604a, 0x4fa9bd, 0x6fa562, 0xef8fa0, 0x8f6fc4], SIZE = 1.8;
-const BOWS = 11, LINK = 0.42, CORDS = 24, LONG = 27;
+const CORDS = 24, LONG = 27;
+/** What flies: its model and size, and what it drags behind it: `count` pieces, `link` metres apart, from `from` on the kite. */
+export interface KiteKind { model: string; size: number; from: [number, number, number]; tail: string; count: number; link: number; grow: number; tints?: number[]; /** the pieces look along the tail (the rings of a dragon) */ strung?: boolean; heavy?: number; say: string }
+const DIAMOND: KiteKind = { model: 'kite', size: SIZE, from: [0, -0.45, 0], tail: 'kiteBow', count: 11, link: 0.42, grow: SIZE * 1.1, tints: TINTS, say: '迎着风跑起来，风筝会飞得更高' };
 const M = new THREE.Matrix4(), T = new THREE.Vector3(), W = new THREE.Vector3(), D = new THREE.Vector3(), HAND = new THREE.Vector3();
 
 /**
@@ -18,14 +21,16 @@ const M = new THREE.Matrix4(), T = new THREE.Vector3(), W = new THREE.Vector3(),
 export class Kites implements BeachToy {
   private kite: THREE.Group; private reel: THREE.Group; private bows: THREE.InstancedMesh[];
   private cord: THREE.Line; private tail: THREE.Line;
-  private chain = Array.from({ length: BOWS }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() }));
+  private chain: { p: THREE.Vector3; q: THREE.Vector3 }[];
   private v = new THREE.Vector3();
   private on = false; private t = 0; private out = 0; private winding = false; private lift = 0; private off = 0; private n = 0;
   private last = new THREE.Vector3();
 
-  constructor(private ctx: PlayCtx, private spots: Spot[]) {
-    this.kite = ctx.models.spawn('kite', TINTS[0], false); this.reel = ctx.models.spawn('kiteReel');
-    this.bows = ctx.models.spawnMany('kiteBow', BOWS, (i) => [0xf0bd45, 0xe2604a, 0xf7f0dc][i % 3]);
+  constructor(private ctx: PlayCtx, private spots: Spot[], private kind = DIAMOND) {
+    const BOWS = kind.count;
+    this.chain = Array.from({ length: BOWS }, () => ({ p: new THREE.Vector3(), q: new THREE.Vector3() }));
+    this.kite = ctx.models.spawn(kind.model, kind.tints?.[0], false); this.reel = ctx.models.spawn('kiteReel');
+    this.bows = ctx.models.spawnMany(kind.tail, BOWS, (i) => [0xf0bd45, 0xe2604a, 0xf7f0dc][i % 3]);
     const line = (n: number, opacity: number) => {
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
       const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf4f1e6, transparent: true, opacity }));
@@ -38,6 +43,10 @@ export class Kites implements BeachToy {
   }
 
   private show(on: boolean): void { this.kite.visible = this.reel.visible = this.cord.visible = this.tail.visible = on; for (const m of this.bows) m.visible = on; }
+
+  get flying(): boolean { return this.on; }
+  /** Wind it in. */
+  wind(): void { if (this.on) this.winding = true; }
 
   near(player: Player): Near | null {
     const p = player.pos;
@@ -53,9 +62,9 @@ export class Kites implements BeachToy {
   /** Away from the racks, asked after everything else: the kite can come down anywhere. */
   late(): Offer | null { return this.on && !this.winding && this.t > 4 ? { text: '收起风筝', act: () => { this.winding = true; } } : null; }
 
-  private begin(player: Player): void {
+  begin(player: Player): void {
     this.on = true; this.winding = false; this.t = 0; this.out = 2.5; this.lift = 0.35; this.off = 0;
-    this.ctx.models.tint(this.kite, TINTS[this.n++ % TINTS.length], true);
+    if (this.kind.tints) this.ctx.models.tint(this.kite, this.kind.tints[this.n++ % this.kind.tints.length], true);
     player.gesture('take', 0.8);
     const p = player.pos, wx = G.uWind.value.x, wz = G.uWind.value.z;
     this.kite.position.set(p.x + wx * 2.2, p.y + 1.8, p.z + wz * 2.2); this.v.set(0, 0, 0);
@@ -63,7 +72,7 @@ export class Kites implements BeachToy {
     this.last.copy(p);
     this.show(true);
     this.ctx.audio.playAt('canvas', p.x, p.y + 1, p.z, 0.4, 4, 30, 1.4);
-    this.ctx.notify('迎着风跑起来，风筝会飞得更高');
+    this.ctx.notify(this.kind.say);
   }
 
   update(dt: number, time: number, _input: Input | null): void {
@@ -106,14 +115,14 @@ export class Kites implements BeachToy {
     if (far > this.out * 1.05) k.copy(HAND).addScaledVector(D, this.out * 1.05 / far);
     if (this.winding && (this.out <= 0.7 || far < 1.2)) { this.on = false; this.show(false); this.ctx.audio.playAt('rustle', p.x, p.y + 1, p.z, 0.5, 4, 30); return; }
     // belly to the wind and to the line, nose up, leaning into its own drift
-    this.kite.scale.setScalar(SIZE * smooth(0, 0.6, this.t));
+    this.kite.scale.setScalar(this.kind.size * smooth(0, 0.6, this.t));
     this.kite.lookAt(HAND);
     this.kite.rotateX(-0.42);
     this.kite.rotateZ(THREE.MathUtils.clamp((this.v.x * W.z - this.v.z * W.x) * 0.22, -0.9, 0.9) + 0.06 * Math.sin(time * 5));
     this.kite.updateMatrixWorld(true);
 
     // ---- the tail: a chain of bows dragged through the air
-    let before = T.set(0, -0.45, 0).applyMatrix4(this.kite.matrixWorld);
+    let before = T.set(...this.kind.from).applyMatrix4(this.kite.matrixWorld);
     const tail = this.tail.geometry.getAttribute('position') as THREE.BufferAttribute;
     tail.setXYZ(0, before.x, before.y, before.z);
     this.chain.forEach((c, i) => {
@@ -122,9 +131,11 @@ export class Kites implements BeachToy {
       c.p.x += vx * 0.94 + (W.x * (5 + 3 * gust) - W.z * wave) * dt * dt; c.p.y += vy * 0.94 - 5.2 * dt * dt; c.p.z += vz * 0.94 + (W.z * (5 + 3 * gust) + W.x * wave) * dt * dt;
       D.subVectors(c.p, before);
       const l = D.length() || 1;
-      c.p.copy(before).addScaledVector(D, LINK / l);
+      c.p.copy(before).addScaledVector(D, this.kind.link / l);
       tail.setXYZ(i + 1, c.p.x, c.p.y, c.p.z);
-      pose(M, c.p.x, c.p.y, c.p.z, Math.atan2(D.x, D.z) + i, 0, 0.5 * Math.sin(time * 7 + i), SIZE * 1.1 * (1 - i * 0.03));
+      const k = this.kind;
+      if (k.strung) pose(M, c.p.x, c.p.y, c.p.z, Math.atan2(-D.x, -D.z), Math.asin(THREE.MathUtils.clamp(D.y / l, -1, 1)), 0.12 * Math.sin(time * 3 + i * 0.6), k.grow * (1 - i * 0.045) * smooth(0, 0.6, this.t));
+      else pose(M, c.p.x, c.p.y, c.p.z, Math.atan2(D.x, D.z) + i, 0, 0.5 * Math.sin(time * 7 + i), k.grow * (1 - i * 0.03));
       for (const m of this.bows) m.setMatrixAt(i, M);
       before = c.p;
     });

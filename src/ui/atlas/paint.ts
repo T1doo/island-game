@@ -1,5 +1,6 @@
 import type { GameAssets } from '../../core/Assets';
 import { BROOK, FALL, LAKE_CENTRE, lakeEdge } from '../../world/Lake';
+import { springBrook } from '../../world/springs/ground';
 import { PAPER, REGION, ROSE, Wash, type ChartInput, type ChartLines } from './wash';
 
 export { PAPER, REGION, ROSE };
@@ -159,7 +160,7 @@ export class AtlasPainter {
         }
       }
     };
-    stream(meta.upper); stream(meta.river); stream(BROOK.map(([x, z, w]) => [x, 0, z, w]));
+    stream(meta.upper); stream(meta.river); stream(BROOK.map(([x, z, w]) => [x, 0, z, w])); stream(springBrook().map((q) => [...q]));
     const pool = meta.landmarks.pool, fall = meta.landmarks.fall;
     g.fillStyle = '#9fd6e4'; g.strokeStyle = 'rgba(44, 104, 136, 0.9)'; g.lineWidth = 0.8;
     g.beginPath(); g.arc(pool.x, pool.z, pool.r, 0, Math.PI * 2); g.fill(); g.stroke();
