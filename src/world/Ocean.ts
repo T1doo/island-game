@@ -179,7 +179,11 @@ export class Ocean {
           foam += lines * (0.35 + 0.65 * ax.g) * smoothstep(0.35, 0.75, fpat + 0.25);
           // lapping edge
           float lap = smoothstep(0.55, 0.0, depth) * (0.55 + 0.45 * sin(uTime * 1.3 + off * 2.0 + fm1.b * 6.0));
-          if (uTide > 0.0 && abs(uv.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.3).toFixed(1)} && abs(uv.y - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.3).toFixed(1)}) lap *= 1.0 - 0.94 * (1.0 - smoothstep(0.92, 1.12, mirrorRim(uv))) * step(0.02, depth);      // the tide over the flat lies still
+          // the tide over the flat of the mirror beach lies still, with a thin seam of foam where it touches the sand
+          if (uTide > 0.0 && abs(uv.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.6).toFixed(1)} && abs(uv.y - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.6).toFixed(1)}) {
+            float edge = uv.x > ${FLAT.x.toFixed(1)} ? 1.5 : 1.12;
+            lap = mix(lap, smoothstep(0.09, 0.0, depth) * 0.5 * (0.6 + 0.4 * sin(uTime * 1.3 + fm1.b * 6.0)), 1.0 - smoothstep(edge - 0.2, edge, mirrorRim(uv)));
+          }
           foam += lap * smoothstep(0.25, 0.6, fpat + 0.3) * (1.0 - 0.88 * still);
           // whitecaps on steep crests in open water
           foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;

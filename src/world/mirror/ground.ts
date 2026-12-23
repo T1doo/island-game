@@ -1,6 +1,7 @@
 import type { GameAssets } from '../../core/Assets';
 import { noise } from '../West';
-import { FLAT, LEVEL, rim } from './plan';
+import { BRANCHES, forestWays, layWay } from '../waysGround';
+import { FLAT, LEVEL, PATH, rim, WALK } from './plan';
 
 const step = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -11,8 +12,9 @@ export function applyMirror(assets: GameAssets): void {
     const x = i * cell - half, z = j * cell - half, r = rim(x, z), k = 1 - step(0.93, 1.42, r), o = j * n + i;
     if (k <= 0) continue;
     // long low bars, more of them towards the rim; the middle is one sheet of water
-    const bar = step(0.6, 0.74, noise(x * 0.6, z, 13, 71)) * step(0.45, 0.9, r) * 0.085;
-    const sand = LEVEL.sand + 0.018 * (noise(x, z, 9, 72) - 0.5) + bar;
+    const q = 0.62 * noise(x * 0.5 + z * 0.33, z * 0.9 - x * 0.36, 13, 71) + 0.38 * noise(x * 0.4 - z * 0.7, z * 0.55 + x * 0.6, 7.3, 73);
+    const bar = step(0.52, 0.68, q) * step(0.45, 0.9, r) * 0.085;
+    const sand = LEVEL.sand + 0.018 * (noise(x * 0.8 - z * 0.6, z * 0.8 + x * 0.6, 9, 72) - 0.5) + bar;
     // towards the land the beach simply comes down to it, towards the sea it falls away under water
     if (x > FLAT.x && h[o] > sand) { h[o] = sand + (h[o] - sand) * step(0.8, 1.15, r) * Math.min(1, (h[o] - sand) / 0.35); continue; }
     h[o] += (sand - h[o]) * k;
@@ -32,4 +34,13 @@ export function applyMirror(assets: GameAssets): void {
     if (x < FLAT.x + FLAT.rx) { sp[o] += (255 - sp[o]) * k; sp[o + 1] *= 1 - k; sp[o + 2] *= 1 - k; }
     aux[o + 1] *= 1 - 0.75 * k;
   }
+}
+
+/** Lays the path from 花海环线 down to the boards. After the other paths. */
+export function applyMirrorWay(assets: GameAssets): void {
+  const S = forestWays().find((w) => w.id === 'forest')!.stations, pts = PATH.map(([x, z]): [number, number] => [x, z]), [x0, z0] = pts[0];
+  const s = S.reduce((a, q) => (Math.hypot(q.x - x0, q.z - z0) < Math.hypot(a.x - x0, a.z - z0) ? q : a)), side = -s.dz * (pts[2][0] - s.x) + s.dx * (pts[2][1] - s.z) > 0 ? 1 : -1, nx = -s.dz * side, nz = s.dx * side;
+  pts[0] = [s.x, s.z]; pts[1] = [s.x + nx * 2.6, s.z + nz * 2.6];
+  BRANCHES.push({ x: s.x + nx * s.half, z: s.z + nz * s.half, r: 1.1 });
+  layWay(assets, 'mirror', pts, s.y, WALK.y0, 0.94, [{ x: s.x + nx * (s.half + 0.012), z: s.z + nz * (s.half + 0.012), nx, nz }]);
 }

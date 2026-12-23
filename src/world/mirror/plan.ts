@@ -34,3 +34,30 @@ export const tideRise = (x: number, z: number): number => {
 };
 /** The film of water left on the flat, or nothing. */
 export const filmAt = (x: number, z: number): number => (TIDE.value < 0.75 && rim(x, z) < 1.12 ? LEVEL.film : -Infinity);
+
+/**
+ * What is built here is laid out in axes of its own: `u` south along the shore, `w` out to the sea, metres from MID. The
+ * models of tools/blender/wood_mirror.py are built in the same axes, x = u and z = w: change both.
+ */
+export const MID = { x: -455, z: 44 } as const;
+/** The way a model that looks along +w is turned: to the west, into the sunset. */
+export const YAW = -Math.PI / 2;
+export const out = (u: number, w: number): [number, number] => [MID.x - w, MID.z + u];
+
+/** The boards: half width; level at y0 from w0 to wa, down to y1 at wb, level to wc, then the stage to wd, `stage` half its width, with a broad step (height, depth) round it. */
+export const WALK = { half: 0.85, y0: 1.5, y1: 0.64, w0: -6, wa: 0, wb: 12, wc: 31, wd: 35.6, stage: 2.3, step: 0.42, deep: 0.42 } as const;
+/** From the boards to the hut: from u to u, at w, half its width. */
+export const ARM = { u0: 0.85, u1: 4.75, w: -0.5, half: 0.65 } as const;
+/** 赶海小棚: its middle, the sand it stands on, its floor over that, half its length and depth. */
+export const HUT = { u: 8, w: -0.5, ground: 1.25, floor: 0.35, hx: 3, hz: 2.1 } as const;
+export const FLOOR = HUT.ground + HUT.floor;
+/** In the hut's own space (x, z, height over the floor): the bucket on its rack, the hearth, the table, the bench behind it. */
+export const RACK = { x: -2.47, z: -0.58, y: 0.452 } as const, STOVE = { x: 2.2, z: -1.18, y: 0.575 } as const, TABLE = { x: -0.1, z: 0.98, y: 0.755 } as const, BENCH = { z: 0.34, y: 0.44, x: [-0.95, -0.1, 0.75] } as const;
+/** The tide clock: where it stands, and the middle of its dial over the sand. */
+export const CLOCK = { u: -2.1, w: -0.6, y: 2.3, face: 0.14 } as const;
+/** The bench on the stage, which looks at the sea. */
+export const VIEW = { w: 32.25, y: 1.08 } as const;
+/** The swing that stands in the water, and what is left of the old pier. */
+export const SWING = { u: 13, w: 30 } as const, PIER = { u: -15, w: 22 } as const;
+/** The path from 花海环线 through the palms to the arch. */
+export const PATH: readonly (readonly [number, number])[] = [[-335, 31], [-337.5, 31.2], [-346, 32], [-357, 34.5], [-369, 36.5], [-382, 37], [-394, 33.5], [-405, 28], [-416, 24.5], [-427, 25.5], [-436, 31], [-442, 38.5], [-446.2, 43], [-449, 44]];

@@ -136,7 +136,8 @@ import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
-import { applyMirror } from '../world/mirror/ground';
+import { applyMirror, applyMirrorWay } from '../world/mirror/ground';
+import { MirrorBeach } from '../world/mirror/MirrorBeach';
 import { Mirror } from '../world/mirror/Mirror';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
@@ -357,6 +358,7 @@ export class Game {
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
+    applyMirrorWay(assets);      // and the path that leads there from 花海环线
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     refineMangrove(assets);      // the banks of the channels finer
@@ -399,6 +401,7 @@ export class Game {
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
+    const mirrorBeach = new MirrorBeach(this.world, this.sites, this.landmarks);          // the boards out over the flat, the tide clock, the hut
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -445,7 +448,7 @@ export class Game {
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
-    turtles.build(this.dressing);
+    turtles.build(this.dressing); mirrorBeach.build(this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
