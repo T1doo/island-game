@@ -76,6 +76,8 @@ import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
 import { applyPottery } from '../world/pottery/ground';
+import { applyVillage } from '../world/village/ground';
+import { VillageGround } from '../world/village/VillageGround';
 import { Pottery } from '../world/pottery/Pottery';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
@@ -400,6 +402,7 @@ export class Game {
     applyCoast(assets);          // where the two paths along the west and the north coast run
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
+    applyVillage(assets);        // the yards, the square and the lanes of the residents' village
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     applyMirrorWay(assets);      // and the path that leads there from 花海环线
@@ -454,6 +457,7 @@ export class Game {
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const mirrorBeach = new MirrorBeach(this.world, this.sites, this.landmarks);          // the boards out over the flat, the tide clock, the hut
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    new VillageGround(this.world, this.landmarks);                                        // the lamps along the lanes of the residents' village
     this.valley = new Valley(this.world, this.sites, this.landmarks);                      // the swing, the bench and the petals of 凤凰花谷
     const park = new Park(this.world, this.sites, this.landmarks);                         // what stands still in 鲸歌游乐园, and the steel of its coaster
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
@@ -802,6 +806,7 @@ export class Game {
         mirror: { film: this.mirror, puffs: () => this.sail.puffs, paws: () => this.fauna?.pals.list.filter((q) => q.a.following && q.mode === 'land').map((q) => q.a) ?? [] },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
         pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
+        village: { puffs: () => this.sail.puffs, people: () => this.npcs, sound: (name) => this.villas.onSound(name) },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -818,7 +823,8 @@ export class Game {
       this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : this.play.tea.canTake ? '起锅' : '放生'), code: 'KeyR', show: () => this.roast.canTake || this.play.tea.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
       this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
-      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v));
+      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v), (v) => this.play.village.furnish(v));
+      this.villas.knock = (v, d, pl) => this.play.village.knock(v, d, pl);
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
@@ -1172,7 +1178,7 @@ export class Game {
       where: (x, z) => {
         const at = this.player.pos, zone = this.cave.zoneName(at) ?? this.world.meta.zoneNames[this.world.zoneAt(x, z)], near = this.cave.under.active ? null : POIS.filter((p) => p.built && p.kind !== 'spawn').map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d)[0];
         const poi = near && near.d < 24 ? near.p : null;
-        return { poi: poi?.id ?? '', place: this.villas.zoneName(at) ?? poi?.name ?? zone, zone };
+        return { poi: poi?.id ?? '', place: this.villas.placeName(at) ?? poi?.name ?? zone, zone };
       },
       weather: () => (this.weather.rainbow > 0.35 ? 'rainbow' : this.weather.happening || this.weather.kind),
       emote: (clip) => this.emotes.do(clip), canEmote: () => this.emotes.ready && !this.play.ride,
@@ -1649,7 +1655,7 @@ export class Game {
     const friend = this.sea.friend?.close ?? 0;
     if (friend > 0) this.rig.boom = 1 - friend * Math.max(0, 1 - 2.9 / this.rig.dist) * 0.9;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
-    const craft = Math.max(this.play.tea.close, this.play.pottery.close);
+    const craft = Math.max(this.play.tea.close, this.play.pottery.close, this.play.village.close);
     if (craft > 0) this.rig.boom = 1 - craft * Math.max(0, 1 - 2.7 / this.rig.dist);
     const atDice = this.sail.ship.dice.close;
     if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);
@@ -1771,7 +1777,7 @@ export class Game {
     const deepZone = this.cave.zoneName(p);
     this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || !!this.horses.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.play.fair.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.placeName(p) ?? this.play.fair.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });

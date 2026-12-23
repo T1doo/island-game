@@ -161,6 +161,8 @@ export class Villa {
   private look: { coarse: boolean; indoors: boolean } | null = null;
   /** the same for the walls, from further away still */
   private readonly walls: THREE.Mesh[] = []; private farWalls: THREE.Mesh | null = null;
+  /** it is drawn in full within so many metres */
+  readonly shown: number;
   /** half the size of the house: distances count from its walls */
   private readonly half: number;
   /** all doors as they stand when shut, one mesh per material: drawn instead of the doors themselves until one is opened */
@@ -174,6 +176,8 @@ export class Villa {
   constructor(readonly site: VillaSite, private lib: MaterialLibrary, private world: World | null, private tex: VillaTextures) {
     this.half = Math.hypot(site.flat[2] - site.flat[0], site.flat[3] - site.flat[1]) / 2;
     this.group.position.set(site.x, floorY(site), site.z);
+    this.shown = site.shown ?? SHOWN;
+    if (site.zones) { this.light.zoned = true; site.zones.forEach((z, i) => this.light.uniforms.uZones.value[i].set(...z)); }
     if (site.daylight) this.light.uniforms.uSkyCurve.value.x = site.daylight;
     this.group.rotation.y = site.rot * Math.PI / 2;
     this.group.updateMatrixWorld(true);
@@ -261,6 +265,19 @@ export class Villa {
 
   /** Puts something of the game's own into the furnished interior (shown and hidden with it). */
   add(...objects: THREE.Object3D[]): void { this.interior.add(...objects); }
+
+  /** One piece of a kit by itself, for things that move: drawn with the materials of the furniture round it, so nothing new is compiled. */
+  piece(kit: Kit, name: string): THREE.Group {
+    const g = new THREE.Group(), by = new Map<string, Parameters<typeof weld>[0]>(), one = new THREE.Matrix4();
+    for (const part of kit.get(name) ?? []) {
+      const mix = this.site.welded ? this.lib.weld(part.material, 'kit') : this.lib.mix(part.material), key = mix?.name ?? part.material;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key)!.push({ geometry: part.geometry, matrix: one, finish: mix });
+    }
+    for (const [key, list] of by) { const m = new THREE.Mesh(weld(list, key.includes('~')), this.material(key, 'kit')); m.castShadow = m.receiveShadow = true; g.add(m); }
+    if (!g.children.length) console.warn('villa kit: missing', name);
+    return g;
+  }
 
   /** One of the villa materials, lit by this building's lamps: 'probe' for plain meshes, 'kit' for ones with vertex colours. */
   /** What a material is made of, for joining small parts into one mesh (game/parlour). */
@@ -358,17 +375,18 @@ export class Villa {
     if (wallGeo) { this.farWalls = new THREE.Mesh(wallGeo, this.material(FAR, 'lm')); this.farWalls.receiveShadow = true; this.farWalls.visible = false; root.add(this.farWalls); }
     joinShadows(root, true, leaves);
     for (const n of leaves) joinShadows(n, true);
+    if (this.site.welded) this.weldShell(root, leaves);
     {
       const byMat = new Map<string, Parameters<typeof weld>[0]>(), inv = root.matrixWorld.clone().invert();
       for (const n of leaves) n.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || m.name === 'shadow') return;
-        const name = (m.material as THREE.Material).name, mix = this.lib.mix(name), key = mix?.name ?? name, list = byMat.get(key) ?? [];
+        const name = (m.material as THREE.Material).name, mix = this.site.welded ? this.lib.weld(name, 'trim') : this.lib.mix(name), key = mix?.name ?? name, list = byMat.get(key) ?? [];
         byMat.set(key, list);
         list.push({ geometry: m.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), finish: mix });
       });
       for (const [name, list] of byMat) {
-        const clear = name.startsWith('glass') || name.startsWith('sheer'), mesh = new THREE.Mesh(weld(list), this.material(name, 'probe'));
+        const clear = name.startsWith('glass') || name.startsWith('sheer'), mesh = new THREE.Mesh(weld(list, name.includes('~')), this.material(name, 'probe'));
         mesh.receiveShadow = !clear; if (clear) mesh.renderOrder = 2;
         mesh.castShadow = !clear; mesh.visible = false;
         this.shutDoors.push(mesh); root.add(mesh);
@@ -386,7 +404,7 @@ export class Villa {
       for (const part of parts) {
         if (part.material === 'screen') { this.addScreen(part.geometry.clone().applyMatrix4(m4)); continue; }
         if (!this.lib.special(part.material)) plainer[it.o ? 'o' : 'i'].push({ geometry: part.geometry, matrix: m4.clone(), colour: this.lib.flat(part.material).color });
-        const mix = this.lib.mix(part.material);
+        const mix = this.site.welded ? this.lib.weld(part.material, 'kit') : this.lib.mix(part.material);
         if (mix) {
           const key = `${it.o ? 'o' : 'i'}:${mix.name}`;
           if (!plainParts.has(key)) plainParts.set(key, []);
@@ -399,7 +417,7 @@ export class Villa {
       }
     }
     if (missing.size) console.warn('villa kit: missing', [...missing].join(', '));
-    const furniture: [string, THREE.BufferGeometry | null][] = [...plainParts].map(([key, list]) => [key, weld(list)]);
+    const furniture: [string, THREE.BufferGeometry | null][] = [...plainParts].map(([key, list]) => [key, weld(list, key.includes('~'))]);
     for (const [key, list] of groups) {
       furniture.push([key, list.length > 1 ? mergeGeometries(list, false) : list[0]]);
       if (list.length > 1) for (const g of list) g.dispose();
@@ -448,6 +466,30 @@ export class Villa {
     const u = this.light.uniforms;
     if (this.warmer) await this.warmer(this.group, [u.tVillaSky, u.tVillaLamp, u.tProbeUp, u.tProbeDown].map((x) => x.value)).catch(() => {});
     this.ready = true;
+  }
+
+  /** Walls, floors and trim that share a picture, or have none, as one mesh each; the colours go into the vertices. */
+  private weldShell(root: THREE.Object3D, leaves: Set<THREE.Object3D>): void {
+    const lots = new Map<string, { list: Parameters<typeof weld>[0]; lm: boolean; name: string }>(), inv = root.matrixWorld.clone().invert(), gone: THREE.Mesh[] = [];
+    const visit = (o: THREE.Object3D): void => {
+      if (leaves.has(o) || o === this.farDoors || o === this.farWalls || o.name === 'shadow') return;
+      const m = o as THREE.Mesh, mix = m.isMesh ? this.lib.weld((m.material as THREE.Material).name, m.geometry.getAttribute('uv1') ? 'lm' : 'trim') : null;
+      if (mix) {
+        const lm = !!m.geometry.getAttribute('uv1'), key = `${lm}${mix.name}`;
+        if (!lots.has(key)) lots.set(key, { list: [], lm, name: mix.name });
+        lots.get(key)!.list.push({ geometry: m.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), finish: mix });
+        gone.push(m);
+      }
+      o.children.forEach(visit);
+    };
+    visit(root);
+    for (const m of gone) { m.removeFromParent(); const i = this.walls.indexOf(m); if (i >= 0) this.walls.splice(i, 1); }
+    for (const { list, lm, name } of lots.values()) {
+      const mesh = new THREE.Mesh(weld(list, true), this.material(name, lm ? 'lm' : 'probe'));
+      mesh.receiveShadow = true; if (lm) this.walls.push(mesh);
+      root.add(mesh);
+    }
+    for (const m of gone) m.geometry.dispose();
   }
 
   /** Glass of a house in the sea: what is above the surface and what is below it are drawn before or after the water, whichever is further away. */
@@ -722,7 +764,7 @@ export class Villa {
     this.time = time;
     const s = this.site, dist = Math.hypot(player.x - s.x, player.z - s.z), off = Math.hypot(eye.x - s.x, eye.z - s.z);
     if (!this.ready && dist < LOADED && !this.hold) void this.loadFull();
-    const near = this.ready && dist < SHOWN;
+    const near = this.ready && dist < this.shown;
     if (this.full) this.full.visible = near;
     if (this.lod) this.lod.visible = !near;
     this.interior.visible = this.ready && off < 130;
@@ -795,6 +837,9 @@ export class Villa {
     return this.ray(this.tmp.copy(a), d.divideScalar(len), len - 0.25) >= len - 0.25;
   }
 
+  /** Which part with lamps of its own (VillaSite.zones) a point lies in, or -1. */
+  zoneAt(l: { x: number; z: number }): number { return this.site.zones?.findIndex((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3]) ?? -1; }
+
   /** True on the floors of the house itself (not the terrace or the garden). */
   indoors(l: THREE.Vector3): boolean {
     return !!this.data?.indoor?.some((r) => l.x > r[0] && l.x < r[2] && l.z > r[1] && l.z < r[3] && l.y > (r[4] ?? -0.5) && l.y < (r[5] ?? 40));
@@ -805,7 +850,7 @@ export class Villa {
    * brightest channel is 1, into `out` and returns how strong it is (irradiance, with every lamp fully on).
    */
   lampAt(l: THREE.Vector3, out: THREE.Color): number {
-    const p = this.probe;
+    const p = this.probe, zone = this.zoneAt(l), lit = zone < 0 ? 1 : this.light.uniforms.uZoneOn.value[zone];
     if (!p) return 0;
     const ix = Math.round((l.x - p.min[0]) / p.cell[0]), iy = Math.round((l.y - p.min[1]) / p.cell[1]), iz = Math.round((l.z - p.min[2]) / p.cell[2]);
     if (ix < 0 || iy < 0 || iz < 0 || ix >= p.nx || iy >= p.ny || iz >= p.nz) return 0;
@@ -815,7 +860,7 @@ export class Villa {
     const r = ch(0), g = ch(1), b = ch(2), m = Math.max(r, g, b);
     if (m < 1e-4) return 0;
     out.setRGB(r / m, g / m, b / m);
-    return m;
+    return m * lit;
   }
 
   /**

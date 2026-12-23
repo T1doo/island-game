@@ -293,7 +293,7 @@ export class Islanders {
       n.setDetail(d);
       if (d > 0) n.animate(dt, f);
       if (n === this.five?.who) this.slap(n, player);
-      if (d > 0 && n.def.post) n.glow(this.host.lampLight(n.def.post.building, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
+      if (d > 0 && n.underLamps) n.glow(this.host.lampLight(n.underLamps, n.pos, LIGHT), 1 - THREE.MathUtils.smoothstep(n.pos.distanceTo(player.pos), 2, 6), 1 - Math.exp(-dt * 6));
     }
     this.tendFire();
     const free = !this.quiet && !this.chat, bard = this.byId('ayin'), painter = this.byId('miduo');

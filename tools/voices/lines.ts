@@ -20,6 +20,7 @@ import { SKY_LINES } from '../../src/game/npc/weatherLines';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
 import { ANY, VISIT } from '../../src/game/home/visitLines';
 import { spokenHere } from '../../src/game/stories/tales';
+import { DOORSTEP } from '../../src/game/village/lines';
 import { MENUS } from '../../src/game/dining/menus';
 
 const out: Record<string, Record<string, string>> = {};
@@ -44,6 +45,7 @@ for (const l of [ASK, WAITING, RIGHT, ...TASKS]) add(CUPS_WHO, l);
 add(LATTE.who, LATTE.line);
 for (const [who, v] of Object.entries(VISIT)) for (const line of [v.yes, v.knock, v.first, v.again, v.photos, v.me, ...v.sit, v.bye, ...Object.values(ANY)]) add(who, line);      // (their letters are only read)
 for (const [who, line] of spokenHere()) add(who, line);
+for (const [who, lines] of Object.entries(DOORSTEP)) for (const line of lines) add(who, line);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'], surf: ['surfbar'] };
 for (const p of PEOPLE) {

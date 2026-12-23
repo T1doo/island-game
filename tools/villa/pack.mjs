@@ -3,6 +3,7 @@
 // Needs: npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
 // (or ASSET_TOOLS=<dir with node_modules>).
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { refuseBalls } from '../assets/crown_balls.mjs';
 
@@ -19,6 +20,10 @@ await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(src);
 refuseBalls(doc);
+if (small === 'small') {          // most of a kit is plain colour: without a picture nothing needs its coordinates (loadKit fills in zeros)
+  const specs = JSON.parse(readFileSync(new URL('../../public/villa/mat/materials.json', import.meta.url), 'utf8'));
+  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) { const spec = specs[p.getMaterial()?.getName()]; if (spec && !spec.tex) p.setAttribute('TEXCOORD_0', null); }
+}
 await doc.transform(
   dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }), weld(), prune({ keepAttributes: true, keepLeaves: true, propertyTypes: [PropertyType.ACCESSOR, PropertyType.BUFFER] }),
   reorder({ encoder: MeshoptEncoder }),

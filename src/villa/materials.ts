@@ -24,6 +24,9 @@ function solid3(r: number, g: number, b: number, a: number): THREE.Data3DTexture
 }
 const WHITE = solid(255, 255, 255), BLACK = solid(0, 0, 0), OPEN_SKY = solid3(0, 0, 0, 255);
 
+/** Most parts of one place whose lamps go on and off by themselves. */
+export const ZONES = 8;
+
 /** Lamp light is stored as sqrt(irradiance / LAMP_RANGE). */
 export const LAMP_RANGE = 6;
 
@@ -45,7 +48,12 @@ export class VillaLight {
     uLampOn: { value: 0 },
     /** x: gamma applied to the sky visibility (below 1 opens up the interiors), y: gain */
     uSkyCurve: { value: new THREE.Vector2(0.36, 1.6) },
+    /** parts of the place with lamps of their own (VillaSite.zones): x0, z0, x1, z1, and how far each is lit */
+    uZones: { value: Array.from({ length: ZONES }, () => new THREE.Vector4(1, 1, -1, -1)) },
+    uZoneOn: { value: new Array<number>(ZONES).fill(1) },
   };
+  /** The place has such parts. */
+  zoned = false;
   /** The house stands in the sea: what lies below its surface is lit through the water. */
   inSea = false;
 }
@@ -55,6 +63,12 @@ uniform sampler2D tVillaSky; uniform sampler2D tVillaLamp;
 uniform highp sampler3D tProbeUp; uniform highp sampler3D tProbeDown;
 uniform vec3 uProbeMin; uniform vec3 uProbeInv;
 uniform float uLampOn; uniform vec2 uSkyCurve;
+#ifdef VILLA_ZONES
+  varying float vZone;
+  #define LAMPS ( uLampOn * vZone )
+#else
+  #define LAMPS uLampOn
+#endif
 #ifdef VILLA_LM
   varying vec2 vLmUv;
 #elif defined( VILLA_FAR )
@@ -85,7 +99,7 @@ const LIGHT = /* glsl */ `
   // both are stored as square roots; the baked values are radiance of a white wall, hence the pi
   vec3 vOpen = vSkyL * vSkyL;
   vSkyL = min( pow( vOpen + 0.012, vec3( uSkyCurve.x ) ) * uSkyCurve.y, vec3( 1.0 ) );
-  vLampL = vLampL * vLampL * ${(LAMP_RANGE * Math.PI).toFixed(3)} * uLampOn;
+  vLampL = vLampL * vLampL * ${(LAMP_RANGE * Math.PI).toFixed(3)} * LAMPS;
   vLampL /= 1.0 + 0.3 * max( vLampL.r, max( vLampL.g, vLampL.b ) );     // walls right beside a lamp stay short of white
   // daylight indoors: the colour of the sky overhead whichever way the surface faces (the baked visibility already
   // knows where the light comes from), warmed where it only arrives after bouncing off floors and walls
@@ -140,7 +154,21 @@ const MIXED: Record<string, MatSpec> = {
   'mix': { color: [1, 1, 1], rough: 1 }, 'mix2': { color: [1, 1, 1], rough: 1, double: true },
   'mix-gloss': { color: [1, 1, 1], rough: 0, metal: 1 }, 'mix-gloss2': { color: [1, 1, 1], rough: 0, metal: 1, double: true },
 };
+/** The same for surfaces with a picture: `mix~<tex>` carries the picture, and the vertices the colour it is tinted with. */
+const WELD = 'mix~';
 const glossy = (s: MatSpec): boolean => (s.metal ?? 0) > 0.3 || s.rough < 0.45;
+
+/** Pictures that give way to a similar one in a welded place, there tinted to the same colour ('' : none at all): by walls and floors, trim, furniture. */
+const NEAR: Record<'lm' | 'trim' | 'kit', Record<string, string>> = {
+  lm: { terrazzo: 'bath_tile', concrete: 'fieldstone', deck: 'wood_floor', larch: 'larch_board', drift_board: 'board_white' },
+  trim: { walnut: 'larch', oak: 'larch', larch_board: 'larch', travertine: 'stone', fieldstone: 'stone', floor_stone: 'stone', drift_board: 'board_white', bath_tile: '', concrete: '' },
+  kit: { walnut: 'larch', oak: 'larch', larch_board: 'larch', roof: 'larch', linen_white: 'linen', old_brick: 'fieldstone', leather_tan: '', concrete: '' },
+};
+const welded = (name: string): MatSpec | null => {
+  if (!name.startsWith(WELD)) return null;
+  const [tex, kind = ''] = name.slice(WELD.length).split('!'), gloss = kind.includes('g');
+  return { color: [1, 1, 1], rough: gloss ? 0 : 1, metal: gloss ? 1 : 0, double: kind.includes('2'), tex };
+};
 
 /** The house itself seen from afar (tools/villa/far.py): colour, light and glass are all in the vertices of one mesh. */
 export const FAR_HOUSE = 'far-house';
@@ -189,8 +217,8 @@ export class MaterialLibrary {
 
   /** `mode` 'lm': lit by the villa's lightmaps (needs a second UV set); 'probe': lit by its probe grid; 'kit': the same for furniture; 'far': the light is in the vertices. */
   make(name: string, mode: 'lm' | 'probe' | 'kit' | 'far', light: VillaLight): THREE.Material {
-    const far = mode === 'far', spec = far ? PAINTED : name === FAR ? PLAIN : MIXED[name] ?? this.specs[name] ?? this.specs.white ?? { color: [1, 1, 1], rough: 0.8 };
-    const alpha = spec.alpha ?? 1, glass = name.startsWith('glass'), mixed = name in MIXED;
+    const far = mode === 'far', spec = far ? PAINTED : name === FAR ? PLAIN : MIXED[name] ?? welded(name) ?? this.specs[name] ?? this.specs.white ?? { color: [1, 1, 1], rough: 0.8 };
+    const alpha = spec.alpha ?? 1, glass = name.startsWith('glass'), mixed = name in MIXED || name.startsWith(WELD);
     const m = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.color[0], spec.color[1], spec.color[2]),
       roughness: spec.rough, metalness: spec.metal ?? 0,
@@ -207,13 +235,19 @@ export class MaterialLibrary {
     if (spec.emit) { m.emissive = new THREE.Color(spec.emit[0], spec.emit[1], spec.emit[2]); m.emissiveIntensity = 2.3; }
     if (glossy(spec) || glass || far) { m.envMap = this.env; m.envMapIntensity = glass ? 1.3 : 1; this.glossy.push(m); }
     const lm = mode === 'lm';
-    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(far ? { VILLA_FAR: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(light.inSea ? { VILLA_SEA: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}), ...(mixed ? { VILLA_MIXED: '' } : {}) };
+    m.defines = { ...m.defines, ...(lm ? { VILLA_LM: '' } : {}), ...(far ? { VILLA_FAR: '' } : {}), ...(glass ? { VILLA_GLASS: '' } : {}), ...(light.inSea ? { VILLA_SEA: '' } : {}), ...(spec.tex ? { VILLA_PACKED: '' } : {}), ...(mixed ? { VILLA_MIXED: '' } : {}), ...(light.zoned ? { VILLA_ZONES: '' } : {}) };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, light.uniforms, { uRain: G.uRain });
       if (light.inSea) Object.assign(sh.uniforms, { uTime: G.uTime, uSunDir: G.uSunDir, tCaustics: sharedCaustics });
+      const zone = light.zoned;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>\n${mixed ? 'attribute vec2 aFinish;\nvarying vec2 vFinish;\n' : ''}${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : far ? 'attribute vec4 _light;\nvarying vec4 vFarLight;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>\n${mixed ? 'vFinish = aFinish;\n' : ''}${lm ? 'vLmUv = uv1;' : far ? 'vFarLight = _light;' : /* glsl */ `{
+        .replace('#include <common>', `#include <common>\n${zone ? `uniform vec4 uZones[ ${ZONES} ];\nuniform float uZoneOn[ ${ZONES} ];\nvarying float vZone;\n${lm || far ? 'uniform mat4 uVillaInv;\n' : ''}` : ''}${mixed ? 'attribute vec2 aFinish;\nvarying vec2 vFinish;\n' : ''}${lm ? 'attribute vec2 uv1;\nvarying vec2 vLmUv;' : far ? 'attribute vec4 _light;\nvarying vec4 vFarLight;' : 'uniform mat4 uVillaInv;\nvarying vec3 vVillaPos;'}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>\n${mixed ? 'vFinish = aFinish;\n' : ''}${zone ? /* glsl */ `{
+          vec2 vzp = ( uVillaInv * modelMatrix * vec4( transformed, 1.0 ) ).xz;
+          vZone = 1.0;
+          for ( int i = 0; i < ${ZONES}; i ++ ) if ( vzp.x > uZones[ i ].x && vzp.x < uZones[ i ].z && vzp.y > uZones[ i ].y && vzp.y < uZones[ i ].w ) vZone = uZoneOn[ i ];
+        }
+        ` : ''}${lm ? 'vLmUv = uv1;' : far ? 'vFarLight = _light;' : /* glsl */ `{
           vec4 vwp = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
             vwp = instanceMatrix * vwp;
@@ -246,7 +280,7 @@ export class MaterialLibrary {
           #endif`)
         .replace('#include <metalnessmap_fragment>', mixed ? 'float metalnessFactor = vFinish.y;' : '#include <metalnessmap_fragment>')
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );\n\tmapN.xy *= normalScale;'))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= uLampOn * mix( 0.42, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= LAMPS * mix( 0.42, 1.0, pow( saturate( dot( normal, normalize( vViewPosition ) ) ), 1.4 ) );')
         // no point lights on the building: its lamps are in the baked light, and the one moving point light near a
         // villa is the fill that lets those lamps reach the player (see Villas.fill)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'))
@@ -258,7 +292,7 @@ export class MaterialLibrary {
           #endif`);
       handLit(sh);
     };
-    m.customProgramCacheKey = () => `villa-${mode}-${light.inSea ? 's' : ''}${glass ? 'g' : ''}${spec.tex ? 't' : ''}${mixed ? 'm' : ''}`;
+    m.customProgramCacheKey = () => `villa-${mode}-${light.inSea ? 's' : ''}${glass ? 'g' : ''}${spec.tex ? 't' : ''}${mixed ? 'm' : ''}${light.zoned ? 'z' : ''}`;
     return m;
   }
 
@@ -270,6 +304,20 @@ export class MaterialLibrary {
     const s = this.specs[name];
     if (!s || s.tex || this.special(name)) return null;
     return { name: `mix${glossy(s) ? '-gloss' : ''}${s.double ? '2' : ''}`, colour: new THREE.Color(s.color[0], s.color[1], s.color[2]), finish: [s.rough, s.metal ?? 0] };
+  }
+
+  /** The same for a place whose surfaces are welded by the picture they carry (VillaSite.welded). */
+  weld(name: string, part: 'lm' | 'trim' | 'kit'): { name: string; colour: THREE.Color; finish: [number, number] } | null {
+    const s = this.specs[name];
+    if (!s?.tex || this.special(name)) return this.mix(name);
+    const colour = new THREE.Color(s.color[0], s.color[1], s.color[2]), tex = NEAR[part][s.tex] ?? s.tex;
+    if (tex !== s.tex) {          // what the one picture has of colour and shine on average, and the other has not
+      const mean = (t: string): THREE.Color => { const a = (t === s.tex ? s : Object.values(this.specs).find((o) => o.tex === t && o.avg))?.avg; return a ? new THREE.Color().setRGB(a[0], a[1], a[2], THREE.SRGBColorSpace) : new THREE.Color(1, 1, 1); };
+      const was = mean(s.tex), now = tex ? mean(tex) : new THREE.Color(1, 1, 1);
+      colour.setRGB(colour.r * was.r / now.r, colour.g * was.g / now.g, colour.b * was.b / now.b);
+    }
+    const kind = `${glossy(s) ? 'g' : ''}${s.double ? '2' : ''}`;
+    return { name: tex ? `${WELD}${tex}${kind ? `!${kind}` : ''}` : `mix${s.double ? '2' : ''}`, colour, finish: [tex ? s.rough : Math.max(0.5, s.rough * 0.8), s.metal ?? 0] };
   }
 
   /** Plain colour for the far-away stand-in model. */
