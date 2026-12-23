@@ -144,10 +144,10 @@ export class HorseSim extends Sim<Aids> {
     this.vx = fx * nv; this.vz = fz * nv; this.forward = nv;
     // ---- over it
     if (c?.jump && !this.air && this.wait <= 0 && this.wade < 0.5) {
-      const h = 0.5 + 0.62 * smooth(nv, 1.0, 4.0);
+      const edge = Math.max(this.beyond, this.hurdle()), up = edge > 0 ? clamp(w.terrainAt(this.x + fx * edge, this.z + fz * edge) - this.y, 0, 0.5) : 0, h = 0.5 + 0.62 * smooth(nv, 1.0, 4.0) + up;
       this.vy = Math.sqrt(2 * G * FALL * h); this.air = true; this.tookOff = true; this.airTime = 0; this.airFor = 2 * this.vy / (G * FALL);
       // it takes off as hard as it must to come down behind what lies before it
-      const edge = Math.max(this.beyond, this.hurdle()), need = edge > 0 ? (edge + 1.3) / this.airFor : 0;
+      const need = edge > 0 ? (edge + 1.3) / this.airFor : 0;
       if (need > nv && need < 6.6 && nv > 0.8) { this.forward = need; this.vx = fx * need; this.vz = fz * need; }
       else if (nv > 0.8 && nv < 4.6) { this.forward = Math.min(nv + 1.2, 4.8); this.vx = fx * this.forward; this.vz = fz * this.forward; }
     }

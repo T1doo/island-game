@@ -56,7 +56,7 @@ export class Course {
     if (this.fetch) return true;
     const p = this.ctx.player.pos, b = this.bell.position;
     if (Math.hypot(p.x - b.x, p.z - b.z) < 1.3) { offer(this.poles.some((q) => q.state === 'down') ? '敲钟，把横木都摆好' : '敲钟', () => this.strike(), { x: b.x, y: b.y - 0.6, z: b.z }); return true; }
-    for (const q of this.poles) if (q.state === 'down') { const dx = p.x - q.x, dz = p.z - q.z, a = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw), f = dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw); if (Math.abs(a) < HALF && Math.abs(f) < 1.5) { offer('把横木放回去', () => this.lift(q)); return true; } }
+    for (const q of this.poles) if (q.state === 'down') { const dx = p.x - q.x, dz = p.z - q.z, a = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw), f = dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw), o = q.ox * Math.sin(q.yaw) + q.oz * Math.cos(q.yaw); if (Math.abs(a) < HALF && Math.min(Math.abs(f), Math.abs(f - o)) < 1.5) { offer('把横木放回去', () => this.lift(q)); return true; } }
     return false;
   }
 
@@ -119,7 +119,7 @@ export class Course {
       // poles: the horse is over them, but not high enough
       for (const q of this.poles) if (q.state === 'up') {
         const dx = s.x - q.x, dz = s.z - q.z, a = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw), f = dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw);
-        if (Math.abs(a) < HALF + 0.1 && Math.abs(f) < 0.72 && s.y + 0.16 < q.home) { this.drop(q, s); s.forward *= 0.93; if (r) { r.faults++; } }
+        if (Math.abs(a) < HALF + 0.1 && Math.abs(f) < (s.air ? 0.5 : 0.72) && s.y + (s.air ? 0.3 : 0.16) < q.home) { const first = !this.poles.some((o) => o.jump === q.jump && o.state !== 'up'); this.drop(q, s); s.forward *= 0.93; if (r && first) r.faults++; }
       }
       if (along && past(START)) { this.run = { t: 0, next: 0, faults: 0, off: 0 }; this.toll(0.8); if (!r) notify('开始！沿着跑道跳过七道障碍，回到终点'); }
       else if (r) {
