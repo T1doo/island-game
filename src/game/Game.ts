@@ -90,6 +90,11 @@ import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { Lagoon } from './stories/Lagoon';
+import { Ring } from './stories/Ring';
+import { Print } from './stories/Print';
+import { Scene } from './stories/Scene';
+import { Stories } from './stories/Stories';
 import { TableCamera } from './dining/TableCamera';
 import { Tv } from './tv/Tv';
 import { Pantry } from './Pantry';
@@ -238,6 +243,8 @@ export class Game {
   readonly parlour: Parlour;
   /** the people of the island */
   readonly npcs: Islanders;
+  /** what some of them wish for, and how it comes true */
+  readonly stories: Stories;
   readonly talk: Talk;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
@@ -770,10 +777,13 @@ export class Game {
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => (n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do', text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
+      this.stories = this.tales(mobile, !params.has('fresh'));
+      this.interact.providers.unshift((pl) => this.stories.offer(pl));
+      this.interact.overlays.push((offer, hint) => this.stories.overlay(offer, hint));
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
@@ -966,6 +976,7 @@ export class Game {
       mark: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
       sound: (name) => this.audio.play(name, { volume: name === 'page' ? 0.4 : 0.25, rate: name === 'page' ? 1.1 : 1.5 }),
     });
+    this.stories.add(new Lagoon(this.stories.ctx, this.stories, this.album, !params.has('fresh'), () => {}));
     addSections(this.journal, this);
     // rain, lightning, rainbow, shooting stars
     this.rain = new Rain(mobile);
@@ -1000,6 +1011,17 @@ export class Game {
     guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
     for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, train: this.train, cable: this.cable, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
     guard('player.touch', this.player.touch);
+  }
+
+  /** 居民的心愿 (src/game/stories). */
+  private tales(mobile: boolean, persist: boolean): Stories {
+    const { play, npcs, talk } = this;
+    const stories = new Stories({
+      ...play.ctx, weather: this.weather, npcs, scene: new Scene(npcs, this.player), print: new Print(), touch: mobile || this.touch.active,
+      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true),
+    }, persist, (id) => talk.met(id));
+    stories.add(new Ring(stories.ctx, stories, (...a) => play.fireworks.launch(...a)));
+    return stories;
   }
 
   /** The player's camera (O): what it needs from the rest of the game. */
@@ -1484,6 +1506,7 @@ export class Game {
     this.npcs.update(dt);
     this.play.show?.after(dt, this.time);
     this.talk.update(dt);
+    if (!paused || this.photo.isOpen) this.stories.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;

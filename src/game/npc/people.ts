@@ -244,12 +244,13 @@ export const PEOPLE: Person[] = [
   {
     id: 'xiaolin',
     look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
-    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }],
+    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }, { id: 'ringPlain' }],
     day: [{ h: 8.2, at: [-6.6, 213], yaw: 0.35, do: 'photo' }, { h: 11.8, at: 'bay:picnicA', do: 'chatSit' }, { h: 14, at: [20.6, 202.8], yaw: 0.2, do: 'photo' }, { h: 16.8, at: [-84, 212.6], yaw: -0.25, do: 'photo' }, { h: 18.6, at: [-84, 212.6], yaw: -0.25, do: 'propose' }, { h: 20.4, at: 'home:villa', do: 'inside' }],
   },
   {
     id: 'xiaoya',
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Long', hairColor: '#2a1d17', top: 'Top_Tank', topColor: '#e8799a', topAccent: '#f6f1e7', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', bottomPattern: 'floral', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#e8d9bd', hat: 'Hat_Straw', hatColor: '#e8799a' },
+    wear: [{ id: 'ringStone' }],
     day: [{ h: 8.2, at: [-5.4, 216.4], yaw: 3.5, do: 'pose' }, { h: 11.8, at: 'bay:picnicB', do: 'chatSit' }, { h: 14, at: [21.4, 206.4], yaw: 3.36, do: 'pose' }, { h: 16.8, at: [-84.9, 216], yaw: 2.9, do: 'pose' }, { h: 18.2, at: [-64, 217.5], yaw: 0.6, do: 'shells' }, { h: 20.3, at: 'home:villa', do: 'inside' }],
   },
   // ---- the restaurant, open day and night

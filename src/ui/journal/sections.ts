@@ -37,6 +37,13 @@ export function addSections(journal: Journal, game: Game): void {
   });
 
   journal.add({
+    id: 'tales', title: '居民的心愿', icon: '<path d="M12 20.3S4 15.400 4 9.700A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 8 2.200c0 5.700-8 10.600-8 10.600z"/>',
+    say: (n) => (n ? `记下了 ${n} 件` : '聊熟了，他们会说起心里的事'),
+    blank: '岛上的人心里都有点事。跟他们多聊几次，也许会听见。',
+    notes: () => game.stories.notes().map((o) => ({ id: o.id, name: o.title, art: `who-${o.who}`, text: o.aside ? `${o.text}先放一放，想起来了再去找他们。` : o.text, over: o.over, aside: o.aside, at: o.at })),
+  });
+
+  journal.add({
     id: 'animals', title: '遇见的动物', icon: '<ellipse cx="12" cy="15.5" rx="4.3" ry="3.7"/><circle cx="6" cy="10.8" r="1.7"/><circle cx="9.7" cy="7" r="1.7"/><circle cx="14.3" cy="7" r="1.7"/><circle cx="18" cy="10.8" r="1.7"/>',
     say: (n) => (n ? `遇见过 ${n} 种` : '走近一点，慢一点'),
     stamps: () => [...Object.entries(ANIMALS).map(([id, k]) => [id, k.name] as const), ...Object.entries(PARROTS)].map(([id, name]): Stamp => ({

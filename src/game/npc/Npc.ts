@@ -66,6 +66,8 @@ export class Npc {
   speaking = false;
   /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
+  /** part of something that is being played out (stories/Scene.ts): not to be spoken to */
+  staged = false;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
   carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
   /** the right hand is at something: a piece on a board (boards.ts) */
@@ -569,6 +571,9 @@ export class Npc {
     const shown = shownOf(this.def, ids);
     for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, shown.includes(id));
   }
+
+  /** Something they always wear has come or gone (wear.ts, `when`). */
+  dressed(): void { this.held = null; }
 
   /** Play a gesture of the conversation (see GESTURES), if the hands are free. */
   gesticulate(mark: string): void {

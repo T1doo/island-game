@@ -23,6 +23,7 @@ import { PEOPLE, type ActId } from './people';
 import { Recital } from './recital';
 import { Sitting, type Likeness } from './sitting';
 import { REACTIONS } from './react';
+import { fondly } from '../stories/tales';
 import { HAVENS, OWN, REACH } from './shelter';
 import type { Spot, Spots } from './Spots';
 import { Voices } from './Voices';
@@ -131,6 +132,25 @@ export class Islanders {
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
 
+  /** Is there anything of a person at `p` in the picture? */
+  sees(p: { x: number; y: number; z: number }, r = 2): boolean { return this.frame.sees(P.set(p.x, p.y, p.z), r); }
+  /** Somebody is wanted at a place (stories/): where nobody sees them go or come they are there at once, else they walk. */
+  bring(id: string, spot: Spot, act: ActId): Npc | undefined {
+    const n = this.byId(id);
+    if (!n || n.away) return undefined;
+    n.invite({ spot, act });
+    const y = spot.y ?? this.host.world.terrainAt(spot.x, spot.z);
+    if (!n.talking && !n.cue && (n.hidden || n.distance > 40 && !this.sees(n.pos, 2)) && !this.sees({ x: spot.x, y, z: spot.z }, 2)) n.warp(this.host.hour());
+    return n;
+  }
+  /** Back to the day's business; at once when nobody is looking. */
+  dismiss(id: string): void {
+    const n = this.byId(id);
+    if (!n) return;
+    n.invite(null);
+    if (!n.talking && !n.cue && n.distance > 40 && !this.sees(n.pos, 2)) n.warp(this.host.hour());
+  }
+
   // ---------------------------------------------------------------- people with a post in a building
   /** Put those who work in a building where its data say, as soon as those are there. */
   private employ(): void {
@@ -186,7 +206,7 @@ export class Islanders {
     if (!this.isReady || player.state !== 'ground') return null;
     let best: Npc | null = null, near = 9;
     for (const n of this.all) {
-      if (!n.about || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
+      if (!n.about || n.staged || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
       const dx = n.pos.x - player.pos.x, dz = n.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.yaw), Math.cos(Math.atan2(dx, dz) - player.yaw)));
       // of two people side by side, the one the player looks at
@@ -472,6 +492,8 @@ export class Islanders {
 
   /** A greeting that fits the hour. */
   greeting(n: Npc): string {
+    const dear = fondly(n.def.id, 0.5);
+    if (dear) return strip(dear);
     const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined, night = this.tonight?.who.has(n.def.id) && Math.random() < 0.7 ? TONIGHT[n.def.id] : undefined;
     if (wish && (h < TO || h >= FROM)) return strip(h < TO ? wish.after : wish.before);
     if (night && h > GATHER + 0.3 && h < HOME + 0.3 && !this.host.weather.pouring) return strip(h < 21 ? night.before : h > 21.7 ? night.after : HOORAY);

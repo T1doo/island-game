@@ -23,6 +23,8 @@ export interface Stamp {
 }
 /** One line of a list of results. */
 export interface Mark { id: string; name: string; value: string; got: boolean; /** said in its place until then */ none?: string }
+/** Something somebody has said, kept in a sentence: whose picture goes with it, and where on the map it leads. No boxes to tick. */
+export interface Jotting { id: string; name: string; art: string; text: string; /** it has come true */ over: boolean; /** put off for now */ aside?: boolean; at?: { name: string; x: number; z: number } }
 /** A chapter of the journal. Everything in it is read from the saves the systems keep anyway; nothing is written there. */
 export interface Section {
   id: string; title: string;
@@ -33,6 +35,10 @@ export interface Section {
   stamps?(): Stamp[];
   /** results, listed below the stamps */
   marks?(): Mark[];
+  /** sentences, above everything else */
+  notes?(): Jotting[];
+  /** said on the page while there are none */
+  blank?: string;
 }
 
 export interface JournalHost {
@@ -166,7 +172,7 @@ export class Journal {
 
     const grid = el('div', 'jn-chapters');
     for (const s of this.sections) {
-      const all = s.stamps?.() ?? [], got = all.filter((t) => t.got), n = got.length + (s.marks?.().filter((m) => m.got).length ?? 0);
+      const all = s.stamps?.() ?? [], notes = s.notes?.() ?? [], got = [...all.filter((t) => t.got), ...notes.map((o): Stamp => ({ id: o.id, name: o.name, got: true, art: o.art }))], n = got.length + (s.marks?.().filter((m) => m.got).length ?? 0);
       const b = button('jn-chapter', '', () => this.go(s.id)), fan = el('span', 'jn-fan');
       // the newest ones look out of the pocket
       const best = got.filter((t) => t.art && (ART[t.art] || /[/.]/.test(t.art))).sort((a, c) => (this.save.days[`${s.id}/${c.id}`] ?? 0) - (this.save.days[`${s.id}/${a.id}`] ?? 0)).slice(0, 3);
@@ -203,8 +209,9 @@ export class Journal {
 
   // ---------------------------------------------------------------- a chapter
   private chapter(box: HTMLElement, s: Section): void {
-    const all = s.stamps?.() ?? [], marks = s.marks?.() ?? [], got = all.filter((t) => t.got).length;
+    const all = s.stamps?.() ?? [], marks = s.marks?.() ?? [], got = all.filter((t) => t.got).length, notes = s.notes?.();
     box.append(this.back(s.title, all.length ? `${got} / ${all.length}` : ''));
+    if (notes) box.append(this.jotted(s, notes));
     if (marks.length && !all.length) box.append(this.list(marks));
     if (all.length) {
       const grid = el('div', 'jn-sheet');
@@ -212,6 +219,22 @@ export class Journal {
       box.append(grid);
     }
     if (marks.length && all.length) box.append(this.list(marks));
+  }
+
+  /** Strips of paper, each with a face and a sentence in the player's own hand. */
+  private jotted(s: Section, notes: Jotting[]): HTMLElement {
+    const l = el('div', 'jn-notes');
+    if (!notes.length && s.blank) l.append(el('p', 'jn-blank', s.blank));
+    for (const o of notes) {
+      const r = el('div', `jn-jot${o.over ? ' over' : ''}${o.aside ? ' aside' : ''}`), face = el('span', 'jn-face'), words = el('div', 'jn-jot-words');
+      r.style.setProperty('--lean', `${lean(o.id, 0.7).toFixed(2)}deg`);
+      face.innerHTML = `<u style='${artStyle(o.art)}'></u>`;
+      words.append(el('strong', '', o.name), el('p', '', o.text));
+      const at = o.at;
+      if (at && !o.aside) words.append(button('jn-act', `在地图上标出${at.name}`, () => { this.host.mark({ id: `tale-${o.id}`, name: at.name, x: at.x, z: at.z }); this.host.notify(`地图上标好了：${at.name}`); }));
+      r.append(face, words); l.append(r);
+    }
+    return l;
   }
 
   private list(marks: Mark[]): HTMLElement {

@@ -150,6 +150,8 @@ export class Play {
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
+  /** what every plaything is handed, for the stories as well */
+  readonly ctx: PlayCtx;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
@@ -157,7 +159,7 @@ export class Play {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
-    const ctx: PlayCtx = {
+    const ctx: PlayCtx = this.ctx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper, earTaken: host.earTaken,
