@@ -5,7 +5,8 @@ import { StaticBatch, type BatchItem } from '../render/StaticBatch';
 import type { Dressing } from './Dressing';
 import { JETTY, lakeEdge } from './Lake';
 import { Masonry } from './Masonry';
-import { Paving } from './Paving';
+import { Paving, SHORE } from './Paving';
+import { COAST, PLACES } from './coast/plan';
 import type { Station } from './routePlan';
 import { COURT, LOOKOUT } from './springs/ground';
 import { Timber, TimberKit, V } from './Timber';
@@ -36,13 +37,14 @@ export class ForestWays {
   constructor(private world: World) {
     const all = forestWays(), mouths = all.flatMap((w) => w.mouths.map((m) => ({ ...m, of: w })));
     all.forEach((way, n) => {
-      const B = way.boards, S = way.stations.map((s, i): Station => B && i >= B[0] && i <= B[1] ? { ...s, half: 0, kind: 1 } : s);
+      const B = way.boards, S = way.stations.map((s, i): Station => B.some(([a, b]) => i >= a && i <= b) ? { ...s, half: 0, kind: 1 } : s);
       const paving = new Paving(world, S, true, 301 + n * 57, way.joints);
+      if (COAST[way.id]) paving.look = SHORE;
       paving.gaps.push(...mouths.filter((m) => m.of !== way), ...BRANCHES);
       // the paved places by the springs lie open to the path
       if (way.id === 'springs') paving.gaps.push(...[COURT, LOOKOUT].map(({ x, z, r }) => ({ x, z, r: r - 0.15 })));
       this.stone.push({ paving, way, S });
-      if (B) this.walkway(way, B);
+      for (const b of B) this.walkway(way, b);
     });
   }
 
@@ -63,6 +65,7 @@ export class ForestWays {
       paving.rails(rails);
       // none on the place it comes from
       for (const j of way.joints) S.forEach((p, i) => { if (Math.hypot(p.x - j.x, p.z - j.z) < 6 && (p.x - j.x) * j.nx + (p.z - j.z) * j.nz < 0.3) rails[i] = 0; });
+      if (COAST[way.id]) S.forEach((p, i) => { if (PLACES.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r)) rails[i] = 0; });
       paving.lay(near, far, walls, rails, guard);
       if (paving !== this.stone[0].paving) this.stone[0].paving.adoptRails(paving);
     }
@@ -77,7 +80,7 @@ export class ForestWays {
     dressing.solid('stoneRail', guard);
     this.stone[0]?.paving.railing(assets, dressing);
     const kit = new TimberKit(assets), planks: BatchItem[] = [], thin: BatchItem[] = [], strip: BatchItem[] = [];
-    for (const { way } of this.stone) if (way.boards) this.boardwalk(way, way.boards, planks, thin, strip, dressing);
+    for (const { way } of this.stone) for (const b of way.boards) this.boardwalk(way, b, planks, thin, strip, dressing);
     for (const [items, m, d, shadow] of [[planks, kit.planks, kit.depth.planks, true], [thin, kit.plain, kit.depth.plain, true], [strip, kit.planks, kit.depth.planks, false]] as const) {
       const b = new StaticBatch(items, m, false, ['position', 'normal', 'color', 'uv']);
       b.customDepthMaterial = d; b.castShadow = shadow; b.receiveShadow = true;
@@ -88,7 +91,7 @@ export class ForestWays {
 
   // ------------------------------------------------------------------ the boardwalk
   private boardwalk(way: Way, [ia, ib]: [number, number], planks: BatchItem[], thin: BatchItem[], strip: BatchItem[], dressing: Dressing): void {
-    const S = way.stations, w = this.world, lake = way.id === 'lakeside', d0 = S[ia].dist, d1 = S[ib].dist;
+    const S = way.stations, w = this.world, lake = way.id === 'lakeside', coast = !!COAST[way.id], d0 = S[ia].dist, d1 = S[ib].dist;
     /** a point `d` metres along, `l` to the right, on the boards */
     const pt = (d: number, l = 0, up = 0): THREE.Vector3 => {
       let i = ia;
@@ -102,9 +105,9 @@ export class ForestWays {
     const H = S[ia].half, solids: number[] = [];
     const bays = Math.round((d1 - d0) / BAY), bay = (d1 - d0) / bays, ground = (p: THREE.Vector3) => w.terrainAt(p.x, p.z);
     // a rope rail towards the water and wherever the ground falls away, a toe rail on the other side; none where one steps off to the jetty
-    const mouths = forestWays().filter((o) => o !== way).flatMap((o) => o.mouths);
-    const roped = (d: number, sd: number) => { if (!lake) return false; const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
-    const open = (d: number, sd: number) => { if (!roped(d, sd)) return false; const p = pt(d, sd * H); return Math.hypot(p.x - JETTY.x, p.z - JETTY.shore) < 4.4 && Math.abs(p.x - JETTY.x) < 1.25; };
+    const mouths = [...forestWays().filter((o) => o !== way).flatMap((o) => o.mouths), ...way.mouths];
+    const roped = (d: number, sd: number) => { if (!lake && !coast) return false; const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lake && lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
+    const open = (d: number, sd: number) => { if (!lake || !roped(d, sd)) return false; const p = pt(d, sd * H); return Math.hypot(p.x - JETTY.x, p.z - JETTY.shore) < 4.4 && Math.abs(p.x - JETTY.x) < 1.25; };
     const sections = Math.max(1, Math.round((d1 - d0) / SECTION / bay * bay)), per = Math.ceil(bays / sections);
     for (let s = 0; s * per < bays; s++) {
       const t = new Timber(400 + s), low = new Timber(700 + s), from = s * per, to = Math.min(bays, from + per), a = d0 + from * bay, b = d0 + to * bay;

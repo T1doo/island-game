@@ -35,6 +35,11 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'basalt', 'archery', 'clearing'] },
   { id: 'lookout', at: [-414.5, -228], arms: ['basalt', { to: 'cliffs', name: '观景亭' }, { to: 'clearing', name: '林间空地' }] },
   { id: 'shore', at: [-505, -216.5], arms: [{ text: '潮池', sub: '蹲下来看看', towards: [-541, -250], tint: SEA }, { text: '海水喷泉', sub: '站上去试试', towards: [-575.3, -254.5], tint: SEA }, { to: 'cliffs', name: '风之崖' }] },
+  // the two paths along the coast
+  { id: 'coastWest', at: [-542.6, -209], arms: ['sunsetDeck', 'shadowDial', 'flowerGallery', 'basalt'] },
+  { id: 'coastNorth', at: [-519.5, -284.4], arms: ['sealView', 'whaleBones', { text: '沉船湾', sub: '沙滩上有漂流瓶', towards: [-300, -354], tint: SEA }, 'basalt'] },
+  { id: 'coastLagoon', at: [-322, 202.8], arms: ['flowerGallery', 'shadowDial', 'sunsetDeck', { to: 'lagoonDock', name: '翡翠泻湖' }] },
+  { id: 'wreckBay', at: [-287.6, -351.8], arms: ['whaleBones', { to: 'sealView', name: '望帆台' }, { text: '潮音洞口', sub: '沿悬崖下的木栈道', towards: [-60, -368], tint: SEA }] },
   { id: 'cafe', at: [52, 170], arms: ['cafe', 'sevenDays', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'restaurant', at: [150, 219], arms: ['restaurant', 'sevenDays', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
   { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, { to: 'stationHamlet', name: '小火车站' }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
