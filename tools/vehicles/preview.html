@@ -54,7 +54,7 @@ if (kind === 'bike') {       // ?kind=bike&paint=coral&steer=0.5&angle=1&stand=0
   const b = (await loadBikes()), r = b.rig(), a = +(q.get('angle') || 0);
   r.paint(q.get('paint') || 'mint'); r.steer.quaternion.setFromAxisAngle(AXIS, +(q.get('steer') || 0)); r.crank.rotation.x = a; for (const p of r.pedals) p.rotation.x = -a;
   if (q.get('stand') === '0') r.stand.rotation.x = 1.5;
-  r.root.rotation.z = +(q.get('lean') || 0); scene.add(r.root); if (q.has('far')) { r.root.visible = false; scene.add(new THREE.Mesh(b.geos.get('far-' + (q.get('paint') || 'mint')), b.mat)); }
+  r.root.rotation.z = +(q.get('lean') || 0); if (q.has('far')) { const m = b.parked(q.get('paint') || 'mint'); m.near.visible = false; m.far.visible = true; scene.add(m.root); } else scene.add(r.root);
 }
 const own = kind === 'train' || kind === 'bike', pack = own ? null : await loadVehiclePack();
 const model = own ? { root: new THREE.Group(), mats: { lamps: [] }, wheels: [] } : buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
