@@ -1,0 +1,28 @@
+/* the panels of 七日滩: words for a sky lantern (WishPanel.ts), sugar pictures (SugarPanel.ts) */
+.dy-panel { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; gap: clamp(18px, 5vw, 70px); padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); color: #ffeccb; font-family: var(--font); background: radial-gradient(90% 90% at 34% 46%, rgba(104, 48, 20, 0.72), rgba(20, 12, 24, 0.9)); }
+.dy-panel.open { display: flex; animation: dy-in 0.25s ease; }
+@keyframes dy-in { from { opacity: 0; } }
+.dy-light { position: relative; flex: none; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 4px; width: min(38vh, 26vw); aspect-ratio: 0.76; border-radius: 48% 48% 32% 32% / 42% 42% 14% 14%; color: #3a1a12; background: radial-gradient(70% 46% at 50% 92%, #fff3c4, transparent 80%), linear-gradient(#b8451e, #f08a3c 42%, #ffc66e 82%, #ffe6a8); box-shadow: 0 0 60px 8px rgba(255, 150, 60, 0.5), inset 0 0 44px rgba(150, 50, 10, 0.35); }
+.dy-light span { writing-mode: vertical-rl; font: 600 min(7vh, 4.8vw) AtlasKai, 'Kaiti SC', STKaiti, KaiTi, serif; letter-spacing: 0.08em; }
+.dy-card { display: flex; flex-direction: column; gap: 14px; width: min(400px, 52vw); max-height: 92vh; }
+.dy-card h3 { margin: 0; font-size: 19px; letter-spacing: 0.1em; }
+.dy-field { width: 100%; box-sizing: border-box; height: 50px; padding: 0 16px; border: 2px solid rgba(255, 214, 150, 0.45); border-radius: 12px; outline: 0; background: rgba(255, 244, 220, 0.95); color: #3a1a12; font: 600 18px var(--font); user-select: text; }
+.dy-field:focus { border-color: #ffb45a; }
+.dy-ready { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.dy-word, .dy-btn { height: 42px; border: 1px solid rgba(255, 214, 150, 0.34); border-radius: 10px; background: rgba(255, 236, 203, 0.12); color: inherit; font: 600 14.5px var(--font); cursor: pointer; }
+.dy-word:hover, .dy-btn:hover { background: rgba(255, 236, 203, 0.22); }
+.dy-word:focus-visible, .dy-btn:focus-visible { outline: 2px solid #ffd991; outline-offset: 2px; }
+.dy-row { display: flex; gap: 10px; }
+.dy-row .dy-btn { flex: 1; height: 46px; }
+.dy-btn.main { flex: 2; background: #e2682c; border-color: #ffb45a; color: #fff; }
+.dy-btn:disabled { opacity: 0.4; cursor: default; }
+.dy-btn[hidden] { display: none; }
+.dy-slab { flex: none; width: min(78vh, 48vw); aspect-ratio: 1; border-radius: 14px; border: 12px solid #6d4526; box-sizing: border-box; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), inset 0 0 0 2px rgba(0, 0, 0, 0.3); cursor: crosshair; touch-action: none; }
+.dy-tip { margin: 0; font-size: 14px; line-height: 1.6; opacity: 0.85; }
+.sugar .dy-ready { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.sugar .dy-word.on { background: rgba(255, 190, 90, 0.34); border-color: #ffb45a; }
+.sugar .dy-btn.main { flex: none; height: 48px; }
+.dy-gauge { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.dy-gauge i { --left: 1; flex: 1; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #ffcf6b, #d9781e) 0 / calc(var(--left) * 100%) 100% no-repeat rgba(255, 236, 203, 0.16); }
+@media (max-height: 480px) { .dy-slab { width: min(86vh, 46vw); border-width: 8px; } .sugar .dy-btn.main { height: 42px; } .dy-tip { font-size: 12.5px; line-height: 1.45; } }
+@media (max-height: 480px) { .dy-card { gap: 8px; width: min(420px, 56vw); } .dy-card h3 { font-size: 16px; } .dy-field { height: 42px; } .dy-word { height: 36px; } .dy-row .dy-btn { height: 40px; } }

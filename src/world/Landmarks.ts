@@ -41,6 +41,7 @@ import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
 import { Summit } from './Summit';
 import type { TeaSpot } from './isles/TeaHouse';
+import { sevenDays } from './SevenDays';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -279,6 +280,7 @@ export class Landmarks {
     this.put('fireworkCrate', 14.5, 212.2, 0.4, { solid: 'low' }, 1.2);
     this.spots.fireworks.push({ x: 14.5, z: 212.2 });
     this.feast();
+    sevenDays(w, (asset, x, z, yaw, o, clear) => this.put(asset, x, z, yaw, o, clear), this.lamps);
     // rowing boats lying in the shallows, and a rod on the bathing platform
     this.spots.boats.push({ x: -34, z: 240.5, yaw: 0.5, tint: 0x2f8fa3 }, { x: 8, z: 241.5, yaw: -0.35, tint: 0xd9534a });
     this.spots.fishing.push({ x: -18.6, z: 263.2, yaw: Math.PI / 2, water: 'sea', y: 0.9 });

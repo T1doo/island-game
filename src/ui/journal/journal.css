@@ -94,3 +94,7 @@ html.viewing #touch { visibility: hidden; }
   .pv-side { gap: 8px; padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + var(--keys)) 14px; } .pv-side h2 { font-size: 22px; } .pv-side .pv-when { font-size: 14.5px; margin-top: -4px; } .pv-side p { font-size: 12.5px; line-height: 1.45; } .pv-pen textarea { font-size: 17px; line-height: 27px; background: repeating-linear-gradient(transparent 0 26px, rgba(176, 146, 92, 0.4) 26px 27px) 0 4px, #fffdf7; } .pv-acts { gap: 6px; } #photo-viewer .pv-act { padding: 9px 12px; font-size: 13.5px; } .pv-close { top: 6px; width: 38px; height: 38px; }
 }
 @media (prefers-reduced-motion: reduce) { #photo-viewer, .jn-print, .jn-chapter, .jn-stamp { transition: none; } .jn-card { animation: none; } }
+
+/* the calendar: today has a ribbon over its corner */
+.jn-stamp.now .jn-paper { position: relative; }
+.jn-stamp.now .jn-paper::after { content: '今天'; position: absolute; top: 11px; right: 6px; padding: 3px 7px 3px 9px; font-size: 11.5px; font-weight: 700; line-height: 1; letter-spacing: 1px; color: #fff8e6; background: #c1492f; border-radius: 3px 0 0 3px; box-shadow: 0 1px 3px rgba(70, 40, 10, .3); }
