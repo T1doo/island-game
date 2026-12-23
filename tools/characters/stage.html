@@ -93,11 +93,11 @@ if (['bell', 'deckbell', 'drums', 'chime', 'well'].includes(act)) {
     : act === 'drums' ? new Instruments(ctx, [], [{ x: 0, z: 0, yaw: num('turn', 0) }]) : act === 'chime' ? new Chimes(ctx, [{ x: 0, y: num('hook', 2.2), z: 0, floor: 0 }]) : new Sundries(ctx, [], [{ x: 0, z: 0, yaw: num('turn', 0) }], []);
   if (act === 'well') group.add(ctx.models.spawn('well'));
 }
-// music: an instrument in the player's hands: inst=guitar|ukulele|marimba|pan, seat=chair|floor (left out: as it comes), song=<number>, own=1 for the board
+// music: an instrument in the player's hands: inst=guitar|ukulele|marimba|pan|dizi|harmonica|erhu|pipa|bells, seat=chair|floor (left out: as it comes), song=<number>, own=1 for the board
 let music = null;
 if (act === 'music') {
   const { Music } = await import('/src/game/music/Music.ts'), inst = q.get('inst') || 'guitar', ctx = { world: terrain, player, input, audio, group, notify() {}, face() {}, store: new Store('x', false), camera: { position: new THREE.Vector3() } };
-  music = new Music(ctx, [{ kind: inst, x: 0, z: 0, yaw: 0 }]); await music.load(); music.songNo[inst] = num('song', 0); toy = music; ctx.face = () => {};
+  music = new Music(ctx, [{ kind: inst, x: 0, z: 0, yaw: 0 }]); await music.load(/dizi|harmonica|erhu|pipa|bells/.test(inst) ? 'court' : 'music'); music.songNo[inst] = num('song', 0); toy = music; ctx.face = () => {};
 }
 // guqin: its table and stool as in the study, song=<number>, own=1 for one's own strings, knees=<metres from the edge of the seat to the middle of the strings>
 let qin = null;
@@ -147,9 +147,9 @@ else if (act === 'fish') {
 } else if (music) {
   const seat = q.get('seat');
   if (seat) { music.ctx.store.set('music.' + (q.get('inst') || 'guitar'), 1); music.last = q.get('inst') || 'guitar'; player.startPose(seat === 'chair' ? 'chair' : 'e_meditate'); music.stands[0].group.position.z = -50; run(0.5); press('KeyI'); }
-  else { player.teleport(0, music.hand ? 0 : (/marimba|pan/.test(q.get('inst')) ? -1 : 1), 0); run(0.3); music.offer(player).act(); }
+  else { player.teleport(0, music.hand ? 0 : (/marimba|pan$|bells/.test(q.get('inst')) ? -1 : 1), 0); run(0.3); music.offer(player).act(); }
   while (!music.hand && time < 6) step();
-  run(num('wait', 1.2)); if (q.has('own')) music.startOwn(); else if (!q.has('quiet')) { music.begin(); while (music.playing && (music.hand.fretted ?? music.hand.mallets).t < 0) step(); }
+  run(num('wait', 1.2)); if (q.has('own')) music.startOwn(); else if (!q.has('quiet')) { music.begin(); while (music.playing && music.hand.hands.t < 0) step(); }
   if (q.has('from')) run(num('from', 0));
 } else if (qin) {
   run(num('wait', 1.5)); if (q.has('own')) qin.startOwn(); else if (!q.has('quiet')) { qin.begin(); while (qin.t < 0) step(); }

@@ -1,11 +1,12 @@
-"""The notes of the instruments one can play (src/game/music): python3 tools/audio/build_music.py [guitar ukulele marimba pan harmonica flute erhu]
+"""The notes of the instruments one can play (src/game/music): python3 tools/audio/build_music.py [guitar ukulele marimba pan harmonica dizi erhu pipa bells]
 
 Real notes, each in a slot of its own in one file per instrument, public/audio/notes/<name>.mp3, and the table of them,
 src/game/music/notes.gen.ts. The game plays the notes in between a little faster or slower.
 
   guitar, marimba   University of Iowa Musical Instrument Samples (Lawrence Fritts): free for any use, without restrictions
   ukulele, erhu,
-  flute (a dizi)    Freesound, CC0
+  dizi, pipa        Freesound, CC0 (the lowest notes of the pipa are a guzheng's)
+  bells             made here: a bianzhong's partials and how fast each of them dies away
   pan, harmonica    FluidR3 GM (Frank Wen), CC BY 3.0, by way of https://gleitz.github.io/midi-js-soundfonts/
 
 Everything is tuned (each note is measured and put right), cut, faded and brought to the same loudness. Notes that go on as long
@@ -191,7 +192,81 @@ def ukulele():
     return out | high, dict(slot=2.6, fade=1.0, rate=96)
 
 
-KINDS = dict(guitar=guitar, marimba=marimba, pan=pan, harmonica=harmonica, ukulele=ukulele)
+def track(a, near, hop=0.01, wide=2.5):
+    """The key of a held note every `hop` seconds, from how well the wave fits on itself one period later."""
+    n = 2048; out = []; lo, hi = int(SR / hz(near + wide)), int(SR / hz(near - wide)) + 1
+    for s in range(0, len(a) - 2 * n, int(hop * SR)):
+        w = a[s:s + n]; q = a[s:s + n + hi + 2]; c = np.array([np.dot(w, q[d:d + n]) / (np.linalg.norm(q[d:d + n]) + 1e-9) for d in range(lo - 1, hi + 2)]); i = int(np.argmax(c[1:-1])) + 1
+        u, v, z = c[i - 1], c[i], c[i + 1]; d = lo - 1 + i + 0.5 * (u - z) / (u - 2 * v + z - 1e-12); out.append(69 + 12 * math.log2(SR / d / 440))
+    return np.array(out)
+
+
+def steady(a, near, attack_=0.12):
+    """A held note without its player's vibrato and swelling, so that a stretch of it can go round; the game puts the vibrato back, as it likes."""
+    for smooth in (5, 3, 3):
+        k = track(a, near, 0.005); k = np.convolve(np.pad(np.clip(k, near - 0.8, near + 0.8), smooth // 2, mode='edge'), np.ones(smooth) / smooth, 'valid'); at = np.arange(len(k)) * int(0.005 * SR) + 1024 + SR / hz(near) / 2
+        ratio = 2 ** ((near - np.interp(np.arange(len(a)), at, k)) / 12); x = np.concatenate([[0], np.cumsum(ratio)[:-1]]); x = x[x < len(a) - 2]; i = x.astype(int); t = x - i; a = a[i] * (1 - t) + a[i + 1] * t
+    e = envelope(a); e = np.convolve(np.pad(e, 6, mode='edge'), np.hanning(13) / np.hanning(13).sum(), 'valid'); mid = np.median(e[len(e) // 5:len(e) * 4 // 5]); g = np.clip(mid / e, 0.3, 4.0); g[:int(attack_ * 100)] = np.minimum(g[:int(attack_ * 100)], g[int(attack_ * 100)])
+    return a * np.interp(np.arange(len(a)), np.arange(len(g)) * 441 + 220, g)
+
+
+def cut(sid, start, long): return load(freesound(sid))[int(start * SR):int((start + long) * SR)]
+
+
+def dizi():
+    """Three notes of one player (Carlos Carty). The held stretch of each is made steady."""
+    parts = {76: (339357, 14.55, 3.6), 84: (339357, 5.66, 2.7), 88: (339357, 2.82, 2.2)}
+    return {k: steady(cut(*p), k) for k, p in parts.items()}, dict(slot=3.4, fade=0.1, rate=80, loop=(0.45, 0.85))
+
+
+def erhu():
+    parts = {62: (569841, 0.05, 4.1, (0.6, 0.95)), 72: (477169, 31.7, 1.42, (0.42, 0.42)), 77: (467482, 0.12, 5.0, (0.6, 0.95))}
+    return {k: steady(cut(*p[:3]), k, 0.2) for k, p in parts.items()}, dict(slot=3.4, fade=0.1, rate=80, loop=(0.6, 0.95), loops={72: (0.40, 0.45)}, seam=0.3)
+
+
+def ringing(a, near, at=0.09, over=0.26, long=1.7, least=0.16):
+    """A plucked note that was cut off by the next one: its partials are measured while it lasts and go on dying away as they did."""
+    n = int(over * SR); s = int(at * SR); w = a[s:s + n]; h = pitch(a[int(0.03 * SR):s + n], hz(near), 0.6); t = np.arange(n) / SR; T_ = np.arange(int((long - at) * SR)) / SR; out = np.zeros(len(T_)); rest = w.copy(); parts = []
+    for k in range(1, 26):
+        f = h * k * math.sqrt(1 + 0.00012 * k * k)
+        if f > 9000: break
+        best = None
+        for d in (1.5, 2.5, 4, 6, 9, 13, 19, 27):
+            for c in range(-24, 25, 4):
+                q = f * 2 ** (c / 1200); E = np.exp(-d * t); A = np.stack([E * np.cos(TAU * q * t), E * np.sin(TAU * q * t)], 1); x, *_ = np.linalg.lstsq(A, rest, rcond=None); r = rest - A @ x; v = float(r @ r)
+                if best is None or v < best[0]: best = (v, d, q, x, r)
+        _, d, q, x, rest = best; parts.append([max(d, 1.2 + 0.25 * k), q, x])
+    parts[0][0] = min(parts[0][0], parts[1][0], 3.5)          # (the low ones sing longest)
+    for d, q, x in parts: out += np.exp(-d * T_) * (x[0] * np.cos(TAU * q * T_) + x[1] * np.sin(TAU * q * T_))
+    y = np.zeros(int(long * SR)); m = int(0.10 * SR); y[:s + m] = a[:s + m]; f = np.linspace(0, 1, m); y[s:s + m] = y[s:s + m] * (1 - f) + out[:m] * f; y[s + m:] = out[m:len(y) - s]
+    return y
+
+
+TAU = 2 * math.pi
+
+
+def pipa():
+    P, G = 569572, 847157
+    parts = {48: (G, 7.5, 0.85), 57: (G, 0.05, 0.95), 62: (P, 4.07, 0.39), 66: (P, 1.52, 0.75), 69: (P, 0.97, 0.55)}
+    out = {}
+    for k, p in parts.items(): a = cut(p[0], p[1], p[2]); a = a[attack(a, 0.12):]; out[k] = ringing(a, k, over=min(0.26, len(a) / SR - 0.11))
+    return out, dict(slot=1.9, fade=0.7, rate=96)
+
+
+def bells():
+    """Bianzhong: an almond-shaped bell has no strike note and no long hum. Its partials lie wide apart and the high ones are gone at once."""
+    out = {}; rng = np.random.default_rng(7)
+    for k in range(43, 92, 6):
+        f = hz(k); n = int(3.7 * SR); t = np.arange(n) / SR; a = np.zeros(n); low = (72 - k) / 30
+        for r, amp, d in ((1.0, 1.0, 1.05), (1.0035, 0.35, 1.2), (1.21, 0.05, 1.6), (1.62, 0.10, 2.6), (2.03, 0.30, 2.4), (2.58, 0.22, 3.4), (3.02, 0.15, 4.6), (3.81, 0.12, 6.5), (4.67, 0.08, 9.0), (5.6, 0.06, 13.0), (7.1, 0.04, 19.0)):
+            if f * r > 15000: continue
+            a += amp * np.exp(-t * d * (1 - 0.35 * low)) * np.sin(TAU * f * r * t + rng.random() * 0.6)
+        knock = rng.standard_normal(n) * np.exp(-t * 190); s = np.fft.rfft(knock); q = np.fft.rfftfreq(n, 1 / SR); s *= np.exp(-((np.log2(np.maximum(q, 1) / (420 + f * 0.6))) / 0.9) ** 2); a = a * (1 - np.exp(-t * 1400)) + np.fft.irfft(s, n) * 1.1
+        out[k] = a
+    return out, dict(slot=4.0, fade=1.6, rate=96)
+
+
+KINDS = dict(guitar=guitar, marimba=marimba, pan=pan, harmonica=harmonica, ukulele=ukulele, dizi=dizi, erhu=erhu, pipa=pipa, bells=bells)
 
 
 def build(name):
@@ -201,7 +276,7 @@ def build(name):
         a = notes[k]; a = a[attack(a):]; f = pitch(a[int(0.05 * SR):], hz(k)); cents = 1200 * math.log2(f / hz(k)); a = shift(a, hz(k) / f)
         room = slot - LEAD - 0.12; joined = ''
         if 'loop' in o:
-            a, la, lb, fit = seam(a, *o['loop']); loops.append([round(la, 4), round(lb, 4)]); joined = f' loop {la:.2f} to {lb:.2f} fit {fit:.2f}'
+            a, la, lb, fit = seam(a, *o.get('loops', {}).get(k, o['loop']), o.get('seam', 0.35)); loops.append([round(la, 4), round(lb, 4)]); joined = f' loop {la:.2f} to {lb:.2f} fit {fit:.2f}'
             if len(a) > room * SR: sys.exit(f'{name}: the slot is too short')
         else:
             a = a[:int(room * SR)].copy(); m = min(int(o['fade'] * SR), int(len(a) * 0.6)); a[-m:] *= np.linspace(1, 0, m) ** 1.5
