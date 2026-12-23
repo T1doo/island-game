@@ -2,6 +2,13 @@ import type { WorldMeta } from '../../core/Assets';
 import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
 import { beside, LENGTH, ropeAt } from '../../world/cable/line';
 import { ENDS, railAt } from '../../world/rail/line';
+import { out as mangrove, BRIDGE, HIDE, LANDING, RAMP, WALK as BOARDS } from '../../world/mangrove/plan';
+import { out as turtles, WALK as TURTLE_WALK } from '../../world/turtles/plan';
+import { LAGOON } from '../../world/Harbor';
+import { JETTY as LAKE_JETTY } from '../../world/Lake';
+import { forestWays, lakeLanding } from '../../world/waysGround';
+import { toWorld, VILLAS } from '../../villa/sites';
+import { JETTY } from '../../game/sail/Sail';
 
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
@@ -32,7 +39,7 @@ interface KindDef {
 export const KINDS: Record<SiteKind, KindDef> = {
   spawn: { label: '出发点', color: '#d9573f', rank: 0, d: 'M6 3h2v18H6z M9 4.5h9.5l-2.8 3.5 2.8 3.5H9z' },
   summit: { label: '山顶', color: '#7b5a3c', rank: 0, d: 'M1.5 20 9 6.5l3.6 6.2 2.4-3.6L22.5 20z M9 9.6l-1.9 3.5 1.9-1.1 1.9 1.1z' },
-  village: { label: '村落 · 集市', color: '#a2552d', rank: 1, d: 'M2 12.2 7.5 7l5.5 5.2V20H2z M5.8 20v-4h3.4v4z M14.5 12.4l3.5-3.6 4 4V20h-7.5z' },
+  village: { label: '村落集市', color: '#a2552d', rank: 1, d: 'M2 12.2 7.5 7l5.5 5.2V20H2z M5.8 20v-4h3.4v4z M14.5 12.4l3.5-3.6 4 4V20h-7.5z' },
   camp: { label: '营地', color: '#b3622a', rank: 1, d: 'M12 3.5 2.5 20h19z M12 11.5 9 20h6z' },
   viewpoint: { label: '观景点', color: '#7a4f9a', rank: 1, d: 'M12 2.5l.9 2.3c2.2 2.1 5 3.5 8.6 4.2v1.6h-3V19H20v2H4v-2h1.5v-8.4h-3V9c3.600-.7 6.400-2.100 8.600-4.200z M7.800 10.600V19h8.400v-8.400z' },
   waterfall: { label: '瀑布', color: '#2f7fa6', rank: 1, line: true, d: 'M7.5 3v8 M12 3v11 M16.500 3v8 M3.500 18.500c1.900-1.900 3.800-1.900 5.700 0s3.800 1.900 5.700 0 3.700-1.900 5.600 0' },
@@ -71,7 +78,7 @@ const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', station
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
-  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', mangrove: '#3f7f4a', turtles: '#b07a2c', turtleUp: '#b07a2c', garden: '#4f7a2f', orchard: '#4f7a2f',
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', mangrove: '#3f7f4a', teaHill: '#4f7a2c', teaNorth: '#4f7a2c', pottery: '#a2552d', turtles: '#b07a2c', turtleUp: '#b07a2c', garden: '#4f7a2f', orchard: '#4f7a2f',
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */
@@ -95,22 +102,61 @@ export const RAILWAY = 'railway';
 /** The line of the cable car: one thin stroke with a tick at every tower's length. */
 export const CABLE = 'cable';
 
+/** Shorter paths than this (metres) are drawn, but neither lettered nor listed in the legend. */
+export const SHORT = 60;
+
+/** The way as it is laid (one point every few metres), where a path of the plan was laid along a finer line than the plan's own. */
+function laid(id: string, meta: WorldMeta): number[][] | null {
+  const way = forestWays().find((w) => w.id === id);
+  if (!way) return null;
+  let S = way.stations;
+  const on = id === 'cliffs' ? meta.paths.find((p) => p.id === 'cliffTop')?.pts[0] : undefined;         // laid in one piece with the path that goes on from it
+  if (on) S = S.slice(0, S.reduce((k, s, i) => (Math.hypot(s.x - on[0], s.z - on[2]) < Math.hypot(S[k].x - on[0], S[k].z - on[2]) ? i : k), 0) + 1);
+  return S.filter((_, i) => i % 3 === 0 || i === S.length - 1).map((s) => [s.x, s.y, s.z]);
+}
+
 export function collectTrails(meta: WorldMeta): AtlasTrail[] {
   const rails: number[][] = [];
   for (let s = ENDS[0]; s < ENDS[1]; s += 4) { const p = railAt(s); rails.push([p.x, p.y, p.z]); }
   const rope = Array.from({ length: 25 }, (_, i) => { const s = LENGTH * i / 24, [x, z] = beside(s); return [x, ropeAt(s), z]; });
   return [...meta.paths, { id: RAILWAY, pts: rails }, { id: CABLE, pts: rope }].map((p) => {
+    const pts = laid(p.id, meta) ?? p.pts;
     let length = 0;
-    for (let k = 1; k < p.pts.length; k++) length += Math.hypot(p.pts[k][0] - p.pts[k - 1][0], p.pts[k][1] - p.pts[k - 1][1], p.pts[k][2] - p.pts[k - 1][2]);
-    return { id: p.id, name: TRAILS[p.id] ?? '小路', color: TRAIL_COLOR[p.id] ?? '#8a3b24', pts: p.pts, length };
+    for (let k = 1; k < pts.length; k++) length += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1], pts[k][2] - pts[k - 1][2]);
+    return { id: p.id, name: TRAILS[p.id] ?? '小路', color: TRAIL_COLOR[p.id] ?? '#8a3b24', pts, length };
   });
+}
+
+/**
+ * The small ways that belong to a place rather than to the plan: steps and garden paths to the houses, piers and boardwalks.
+ * Drawn thin and without a name. (Those of the islands and the cliff are handed over by the game, see Atlas.addWays.)
+ */
+export function collectByways(meta: WorldMeta): number[][][] {
+  const flat = (pts: readonly (readonly [number, number])[]) => pts.map(([x, z]) => [x, 0, z]);
+  const house = (id: string, ...pts: [number, number][]) => { const s = VILLAS.find((v) => v.id === id); return s ? [flat(pts.map(([x, z]) => toWorld(s, x, z)))] : []; };
+  const { pier } = meta.landmarks, lake = lakeLanding(), at = (u: number, w: number) => mangrove(u, w), T = TURTLE_WALK;
+  return [
+    ...house('study', [0, 22.2], [0, 8.5]), ...house('star', [14.7, -2], [8.8, -2]), ...house('spring', [3.4, -10.6], [3.4, -8.4]),
+    ...house('cafe', [0, 17.4], [0, 46]), ...house('grove', [0, 20.8], [0, 6.4]), ...house('e', [1, -16], [1, -45]),
+    flat([[JETTY.x, JETTY.foot], [JETTY.x, JETTY.level + JETTY.bays * JETTY.bay + JETTY.headLen]]),
+    flat([[pier.x, pier.z - 2], [pier.x, pier.z + 52.9]]),
+    flat([[LAGOON.x, LAGOON.z + LAGOON.back], [LAGOON.x, LAGOON.z + LAGOON.steps]]),
+    flat([[-3.4, 193], [26, 193]]), flat([[510.5, 70.7], [532, 70.7]]),            // the boardwalks of the market and of the surf beach
+    flat([[357, -204], [373, -204.2], [390, -205]]),                                  // the stepping stones from the hot springs to the beach
+    ...(lake ? [flat([[lake.x, lake.z0], [lake.x, lake.z1], [LAKE_JETTY.x, LAKE_JETTY.end]])] : []),
+    flat([at(RAMP.u, RAMP.w1), at(RAMP.u, BOARDS.w), at(BOARDS.u1, BOARDS.w), at(BOARDS.u0, BOARDS.w), at(BRIDGE.u, BRIDGE.w1), at(HIDE.u, HIDE.w)]),
+    flat([at(RAMP.u, BOARDS.w), at(RAMP.u, LANDING.w1)]),
+    flat([turtles(T.u, T.w0), turtles(T.u, T.w1)]), flat([turtles(T.hut, T.cross), turtles(T.pen, T.cross)]),
+  ];
 }
 
 /** Region names with their label points. Bays and lagoons are lettered in blue, out on the water, like on a chart. */
 const ON_WATER: Record<string, [number, number]> = { bay: [36, 274], lagoon: [-452, 300] };
 /** Which names win when two would overlap: the big features first. */
-const FIRST = ['peak', 'bay', 'lagoon', 'cliffs', 'surf', 'pier', 'jungleE', 'jungleW', 'palmsW', 'palmsE'];
+const FIRST = ['peak', 'bay', 'lagoon', 'cliffs', 'surf', 'pier', 'tea', 'jungleE', 'jungleW', 'palmsW', 'palmsE'];
 const order = (id: string) => { const k = FIRST.indexOf(id); return k < 0 ? FIRST.length : k; };
-export const REGIONS = ZONES
+/** The tea hill took the place of the palms in the east, and the hamlet at the old pier carries the name of the pier itself. */
+const HERE = [...ZONES.filter((z) => z.id !== 'palmsE' && z.id !== 'pier'), { id: 'tea', name: '茶山', x: 412, z: 142 }];
+export const REGIONS = HERE
   .map((z) => ({ ...z, x: ON_WATER[z.id]?.[0] ?? z.x, z: ON_WATER[z.id]?.[1] ?? z.z, water: z.id in ON_WATER }))
   .sort((a, b) => order(a.id) - order(b.id));
