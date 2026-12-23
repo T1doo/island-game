@@ -6,15 +6,19 @@ import { point, track } from '../../world/park/track';
 import type { Offer } from '../Interact';
 import type { Toy } from '../play/kit';
 import { Walkup } from '../play/walkup';
-import { clamp, CREW, Fleet, near, Rider, type ParkCtx } from './kit';
+import { clamp, CREW, Fleet, near, Rider, wrap, type ParkCtx } from './kit';
 
 const CARS = 8, PITCH = 1.5, SEAT = 0.33, M = track.marks, L = track.length;
 const COLORS = [0x2f9fa4, 0xe2583f];
 /** Which of the seats on the far side have a passenger already, and who. */
 const MATES: readonly [row: number, who: number][] = [[0, 0], [2, 1], [3, 2], [5, 3], [6, 0]];
-const T = point(), V = new THREE.Vector3(), W = new THREE.Vector3(), X = new THREE.Vector3(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), E = new THREE.Euler(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), LOOK = new THREE.Matrix4();
-/** the camera from outside: metres behind the player's car */
-const BACK = 3.2;
+const T = point(), V = new THREE.Vector3(), W = new THREE.Vector3(), X = new THREE.Vector3(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), QT = new THREE.Quaternion(), E = new THREE.Euler(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), LOOK = new THREE.Matrix4();
+/** The camera from outside, at the distance most people walk about with: metres behind the player's car, and above it at rest and at speed. */
+const BACK = 3.2, OVER = 1.45, FAST = 0.95, USUAL = 6.5;
+/** How far a head turns on the shoulders of somebody strapped into a seat; from outside one can look all the way round. */
+const NECK = 1.5;
+/** After this many seconds without a hand on the camera it glides back to the ride's own angle. */
+const REST = 2.5;
 const row = (i: number): number => (3.5 - i) * PITCH;
 
 type Mode = 'stand' | 'close' | 'run';
@@ -34,7 +38,12 @@ export class Coaster implements Toy {
   private cars: Fleet; private nose: Fleet; private bars: Fleet; private crew: Fleet[];
   private bar = 1; private wait = 0; private idle = 25; private gone = 0; private cheer = 0; private arms = 0; private look = { x: 0, y: 0, t: 0 }; private top = 0; private shot = false; private chain = 0; private wet = 0;
   private walk: Walkup; private rider: Rider;
-  private cam = new THREE.Quaternion(); private camAt = new THREE.Vector3(); private live = false; private took = false; private jolt = new THREE.Vector3(); private g = 0;
+  private cam = new THREE.Quaternion(); private camAt = new THREE.Vector3(); private live = false; private took = false;
+  /** the boom's length on the way to the one that is wanted, and how fast the view is gliding back */
+  private reach = USUAL; private homing = 0;
+  /** changing between the two views: the lens as seen from the car, and how far the change has come */
+  private wasFirst = false; private blend = 1; private lens = new THREE.Vector3(); private lensQ = new THREE.Quaternion(); private from = new THREE.Vector3(); private fromQ = new THREE.Quaternion(); private wide = 0; private fromWide = 0;
+  private jolt = new THREE.Vector3(); private g = 0;
 
   constructor(private ctx: ParkCtx) {
     this.cars = new Fleet(ctx, 'trainCar', CARS, (i) => COLORS[i % 2]); this.nose = new Fleet(ctx, 'trainNose', 1, () => COLORS[0]); this.bars = new Fleet(ctx, 'trainBar', CARS);
@@ -43,6 +52,11 @@ export class Coaster implements Toy {
     this.car.matrixAutoUpdate = false; ctx.group.add(this.car);
     this.lay();
   }
+
+  /** The camera on its boom: the distance chosen with the wheel or a pinch, and how the player likes the mouse. */
+  rig: { dist: number; sensitivity: number; invertY: boolean } = { dist: USUAL, sensitivity: 1, invertY: false };
+  /** Set each frame: the player looks through their own eyes. */
+  first = false;
 
   get busy(): boolean { return this.row >= 0; }
   /** Metres gone since the station. */
@@ -77,7 +91,7 @@ export class Coaster implements Toy {
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     if (!this.busy) return;
-    if (this.mode === 'stand' && !this.go) { offer('下车', () => this.leave()); hint('空格 再来一圈'); } else hint(this.mode === 'run' ? '空格 举起双手 · 移动鼠标 左右看' : '坐稳啦，压杠放下来了');
+    if (this.mode === 'stand' && !this.go) { offer('下车', () => this.leave()); hint('空格 再来一圈'); } else hint(this.mode === 'run' ? '空格 举起双手 · 鼠标 转视角 · 滚轮 拉近拉远' : '坐稳啦，压杠放下来了');
   }
 
   private leave(): void {
@@ -119,8 +133,7 @@ export class Coaster implements Toy {
     if (this.row < 0) return;
     // ---- the player
     const f = this.frames[this.row];
-    if (input) { this.look.x = clamp(this.look.x - input.lookX * 0.0024, -2.3, 2.3); this.look.y = clamp(this.look.y + input.lookY * 0.0022, -1.2, 0.8); this.look.t = input.lookX || input.lookY ? 1.4 : this.look.t - dt; }
-    if (this.look.t <= 0) { this.look.x = near(this.look.x, 0, 2.5, dt); this.look.y = near(this.look.y, 0, 2.5, dt); }
+    if (input) this.turn(dt, input);
     if (input?.hit('Space')) { if (this.mode === 'stand' && !this.go) { this.go = true; this.wait = 0.6; this.ctx.sound.gongs(pl.pos.x, pl.pos.y + 2, pl.pos.z); } else if (this.mode === 'run') this.cheer = this.cheer > 0.4 ? 0 : 3.2; }
     this.cheer = Math.max(0, this.cheer - dt); this.arms = near(this.arms, this.cheer > 0 ? 1 : 0, 9, dt);
     this.rider.sit(f, -SEAT, 0.49, -0.1, 0, dt);
@@ -132,6 +145,19 @@ export class Coaster implements Toy {
     }
     const thrill = this.mode === 'run' && this.v > 9 ? 1 : 0.25;
     pl.character.face({ smile: thrill });
+  }
+
+  /** Looking about comes on top of the ride's own camera, which it goes back to by itself. */
+  private turn(dt: number, input: Input): void {
+    const l = this.look, s = this.rig.sensitivity;
+    l.x -= input.lookX * 0.0024 * s; l.y += input.lookY * 0.0022 * s * (this.rig.invertY ? -1 : 1);
+    l.x = this.first ? clamp(l.x, -NECK, NECK) : wrap(l.x);
+    l.y = this.first ? clamp(l.y, -1.2, 1) : clamp(l.y, -1.15, 0.75);
+    if (input.lookX || input.lookY || input.wheel) { l.t = REST; this.homing = 0; return; }
+    l.t -= dt;
+    if (l.t > 0) return;
+    this.homing = near(this.homing, 2.2, 1.5, dt);
+    l.x = near(l.x, 0, this.homing, dt); l.y = near(l.y, 0, this.homing, dt);
   }
 
   /** Nobody steps over the edge of the platform on to the rails. */
@@ -201,14 +227,18 @@ export class Coaster implements Toy {
 
   /**
    * Their own eyes: with the train through everything, head over heels too. From outside: behind the car and above it on the side of the
-   * riders, so that no part of the steelwork comes in between.
+   * riders, so that no part of the steelwork comes in between; from there it can be turned all the way round and moved nearer and farther.
    */
   view(cam: THREE.PerspectiveCamera, first: boolean, fov: number, dt: number): void {
+    this.first = first;
     if (!this.filming) { if (this.took) { this.took = this.live = false; cam.fov = fov; cam.updateProjectionMatrix(); } return; }
-    this.took = true;
     const k = Math.min(1, this.v / 28), f = this.frames[this.row], c = this.ctx.player.character, mine = this.s + row(this.row);
     Q.setFromRotationMatrix(LOOK.extractRotation(f));
-    if (!this.live) { this.cam.copy(Q); this.live = true; } else this.cam.slerp(Q, 1 - Math.exp(-dt * (first ? 16 : 6)));
+    if (!this.live) { this.cam.copy(Q); this.live = true; this.reach = this.rig.dist; this.blend = 1; this.wasFirst = first; }
+    if (first !== this.wasFirst) { this.wasFirst = first; this.blend = 0; this.from.copy(this.lens); this.fromQ.copy(this.lensQ); this.fromWide = this.wide; this.cam.copy(Q); if (!first) this.reach = this.rig.dist; }
+    this.took = true;
+    this.cam.slerp(Q, 1 - Math.exp(-dt * (first ? 16 : 6)));
+    this.reach = near(this.reach, this.rig.dist, 9, dt);
     const rattle = 0.007 * k * k;
     this.jolt.set(Math.sin(this.s * 2.9) + Math.sin(this.s * 4.7), Math.sin(this.s * 3.7) + Math.sin(this.s * 6.1), 0).multiplyScalar(rattle);
     if (first) {
@@ -216,19 +246,28 @@ export class Coaster implements Toy {
       QL.setFromEuler(E.set(-this.look.y, Math.PI + this.look.x, 0, 'YXZ'));
       cam.quaternion.copy(this.cam).multiply(QL);
       cam.position.copy(this.camAt).add(V.set(this.jolt.x, 0.23 + this.jolt.y, 0.13).applyQuaternion(Q));
-      cam.fov = fov + 13 * k;
+      this.wide = 13 * k;
     } else {
-      track.at(mine - BACK, T);
+      const far = this.reach / USUAL, at = this.camAt.copy(track.at(mine, T).p);
+      track.at(mine - BACK * far, T);
       W.copy(T.u).multiplyScalar(0.72).addScaledVector(UP, 0.28).normalize();
-      const at = track.at(mine, T).p, out = V.copy(this.camAt.copy(at).negate());      // (from the car to the lens)
-      track.at(mine - BACK, T); out.copy(T.p).addScaledVector(T.r, 0.35).addScaledVector(W, 1.45 + 0.95 * THREE.MathUtils.smoothstep(this.v, 0.5, 4)).sub(at.copy(track.at(mine, point()).p));
-      out.applyAxisAngle(W, this.look.x); X.crossVectors(W, out).normalize(); out.applyAxisAngle(X, clamp(-this.look.y, -0.6, 0.9));
+      const out = V.copy(T.p).addScaledVector(T.r, 0.35).addScaledVector(W, (OVER + FAST * THREE.MathUtils.smoothstep(this.v, 0.5, 4)) * far).sub(at);      // (from the car to the lens)
+      out.applyAxisAngle(W, this.look.x); X.crossVectors(W, out).normalize(); out.applyAxisAngle(X, -this.look.y);
       cam.position.copy(at).add(out).add(this.jolt);
       const g = Math.max(this.ctx.world.terrainAt(cam.position.x, cam.position.z), 0) + 0.45; if (cam.position.y < g) cam.position.y = g;
-      LOOK.lookAt(cam.position, X.copy(at).addScaledVector(W, 0.45), W); Q.setFromRotationMatrix(LOOK);
-      cam.quaternion.copy(Q);
-      cam.fov = fov + 9 * k;
+      LOOK.lookAt(cam.position, X.copy(at).addScaledVector(W, 0.45), W); cam.quaternion.setFromRotationMatrix(LOOK);
+      this.wide = 9 * k;
     }
+    // from one view into the other the lens flies, along with the train
+    if (this.blend < 1) {
+      this.blend = Math.min(1, this.blend + dt / 0.32);
+      const e = THREE.MathUtils.smoothstep(this.blend, 0, 1);
+      cam.position.lerpVectors(V.copy(this.from).applyMatrix4(f), W.copy(cam.position), e);
+      cam.quaternion.slerpQuaternions(QL.copy(Q).multiply(this.fromQ), QT.copy(cam.quaternion), e);
+      this.wide = THREE.MathUtils.lerp(this.fromWide, this.wide, e);
+    }
+    this.lens.copy(cam.position).applyMatrix4(M4.copy(f).invert()); this.lensQ.copy(Q).invert().multiply(cam.quaternion);
+    cam.fov = fov + this.wide;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }

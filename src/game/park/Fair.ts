@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Input } from '../../core/Input';
+import type { CameraRig } from '../../player/CameraRig';
 import type { Player } from '../../player/Player';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from '../play/kit';
@@ -52,7 +53,7 @@ export class Fair implements Toy {
   }
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void { for (const r of this.rides) r.overlay?.(offer, hint); }
   /** Before the player moves: the carousel's platform takes along whoever stands on it. */
-  before(dt: number, rig: { carry(x: number, y: number, z: number, turn: number): void }, first: boolean): void { const m = this.carousel.before(dt); if (m && !(first && this.carousel.busy)) rig.carry(m.x, m.y, m.z, m.turn); }
+  before(dt: number, rig: CameraRig, first: boolean): void { this.coaster.rig = rig; const m = this.carousel.before(dt); if (m && !(first && this.carousel.busy)) rig.carry(m.x, m.y, m.z, m.turn); }
   update(dt: number, time: number, input: Input | null): void {
     const e = this.ctx.camera.position; this.sound.listen(e.x, e.y, e.z, this.ctx.camYaw());
     for (const r of this.rides) r.update(dt, time, input);
