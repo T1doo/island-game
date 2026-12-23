@@ -23,6 +23,7 @@ import { PEOPLE, type ActId } from './people';
 import { Recital } from './recital';
 import { Sitting, type Likeness } from './sitting';
 import { REACTIONS } from './react';
+import { fondly } from '../stories/tales';
 import { HAVENS, OWN, REACH } from './shelter';
 import type { Spot, Spots } from './Spots';
 import { Voices } from './Voices';
@@ -136,6 +137,41 @@ export class Islanders {
 
   byId(id: string): Npc | undefined { return this.all.find((n) => n.def.id === id); }
 
+  /** Is there anything of a person at `p` in the picture? */
+  sees(p: { x: number; y: number; z: number }, r = 2): boolean { return this.frame.sees(P.set(p.x, p.y, p.z), r); }
+  /** Would the player notice somebody appear or vanish at `p`? */
+  private catches(p: { x: number; y: number; z: number }): boolean { const c = this.host.player.pos; return Math.hypot(p.x - c.x, p.z - c.z) < (this.host.camera.fov < 20 ? 400 : 75) && this.sees(p); }
+  /** Those who are wanted somewhere and are not there yet. */
+  private wanted = new Map<Npc, Spot>();
+  /** Somebody is wanted at a place (stories/): as soon as nobody sees them go or come they are there, else they walk. */
+  bring(id: string, spot: Spot, act: ActId): Npc | undefined {
+    const n = this.byId(id);
+    if (!n || n.away) return undefined;
+    n.invite({ spot, act });
+    this.wanted.set(n, spot);
+    this.fetch();
+    return n;
+  }
+  private fetch(): void {
+    for (const [n, spot] of this.wanted) {
+      if (Math.hypot(n.pos.x - spot.x, n.pos.z - spot.z) < 3) { this.wanted.delete(n); continue; }
+      const y = spot.y ?? this.host.world.terrainAt(spot.x, spot.z);
+      if (n.talking || n.cue || !n.hidden && (n.distance < 40 || this.catches(n.pos)) || this.catches({ x: spot.x, y, z: spot.z })) continue;
+      n.warp(this.host.hour());
+      this.wanted.delete(n);
+    }
+  }
+  /** A place by its name. */
+  place(name: string): Spot | undefined { return this.host.spots.named.get(name); }
+  /** Back to the day's business; at once when nobody is looking. */
+  dismiss(id: string): void {
+    const n = this.byId(id);
+    if (!n) return;
+    this.wanted.delete(n);
+    n.invite(null);
+    if (!n.talking && !n.cue && n.distance > 40 && !this.catches(n.pos)) n.warp(this.host.hour());
+  }
+
   // ---------------------------------------------------------------- people with a post in a building
   /** Put those who work in a building where its data say, as soon as those are there. */
   private employ(): void {
@@ -191,7 +227,7 @@ export class Islanders {
     if (!this.isReady || player.state !== 'ground') return null;
     let best: Npc | null = null, near = 9;
     for (const n of this.all) {
-      if (!n.about || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
+      if (!n.about || n.staged || n.led || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
       const dx = n.pos.x - player.pos.x, dz = n.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.yaw), Math.cos(Math.atan2(dx, dz) - player.yaw)));
       // of two people side by side, the one the player looks at
@@ -233,7 +269,7 @@ export class Islanders {
     this.voices.listen(player.pos.x, player.pos.y + 1.4, player.pos.z, this.host.camYaw());
     this.voices.update(dt);
     this.nav.update(mobile ? 60 : 120);
-    if (this.time > this.asked) { this.asked = this.time + 1.5; this.employ(); }
+    if (this.time > this.asked) { this.asked = this.time + 1; this.employ(); if (this.wanted.size) this.fetch(); }
     f.pouring = this.host.weather.pouring;
     this.evening(f.hour);
     for (const n of this.all) if (n.away) { n.hidden = true; n.distance = 1e9; } else { if (n.distance === 1e9) n.hidden = false; n.think(dt, f); }
@@ -243,11 +279,12 @@ export class Islanders {
     // the nearest few in full, others simplified, nobody that is out of the picture
     this.order.sort((a, b) => a.distance - b.distance);
     let full = mobile ? 4 : 7;
+    const under = !!this.host.world.under?.active;          // in the cave: only those who came along
     const reach = mobile ? 15 : 24, far = mobile ? 110 : 170, lens = camera.fov < 20 ? 40 / camera.fov : 1;       // a telescope brings them nearer
     this.spied(dt, lens > 1);
     for (const n of this.order) {
       let d = 0;
-      if (!n.hidden && n.distance / lens < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
+      if (!n.hidden && (n.led || !under) && n.distance / lens < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
         d = 1;
         // a little further out before somebody who is drawn in full loses it again
         if (full > 0 && n.distance / lens < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }
@@ -482,6 +519,8 @@ export class Islanders {
     if (night && h > GATHER + 0.3 && h < HOME + 0.3 && !this.host.weather.pouring) return strip(h < 21 ? night.before : h > 21.7 ? night.after : HOORAY);
     const here = this.atSeven(n) && Math.random() < 0.75 ? WEEK_LINES[this.today][n.def.id] : undefined;
     if (here && !this.host.weather.pouring) return strip(here);
+    const dear = fondly(n.def.id, 0.5);
+    if (dear) return strip(dear);
     const g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
     return strip(pick(now && !this.host.weather.pouring && Math.random() < 0.7 ? now : g.any));
   }

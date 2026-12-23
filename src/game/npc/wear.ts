@@ -5,6 +5,7 @@ import type { BodyKind } from '../../player/character/looks';
 import { UKE } from '../../player/character/npcPoses';
 import type { Models } from '../play/kit';
 import { WORN, filledBasket } from '../tea/shapes';
+import { holds } from './facts';
 import { ACTS, type Act, type ActId } from './people';
 
 /**
@@ -21,6 +22,8 @@ type Place =
   | { on: 'fistR' | 'fistL'; at?: [number, number, number]; turn?: [number, number, number]; level?: boolean }
   /** lying on the open left palm */
   | { on: 'palmL'; /** kept upright whatever the hand does */ level?: boolean }
+  /** on the ring finger of the left hand */
+  | { on: 'finger' }
   /** through both fists: `low` is the hand at the model's origin, +Y runs towards the other one */
   | { on: 'both'; low: 'l' | 'r'; roll?: number }
   /** on both open hands, like a book */
@@ -33,7 +36,7 @@ type Place =
   | { on: 'pour' };
 
 type V3 = [number, number, number];
-interface Thing { model: string; /** made here instead of taken from npc.glb */ make?: () => THREE.Object3D; place: Place; /** too small to see from a distance */ small?: boolean }
+interface Thing { model: string; /** made here instead of taken from npc.glb */ make?: () => THREE.Object3D; place: Place; /** too small to see from a distance */ small?: boolean; /** only worn once this is known (facts.ts) */ when?: string }
 
 export const THINGS = {
   hatBamboo: { model: 'hatBamboo', place: { on: 'head', at: [0, 0.004, -0.012], tilt: 0.2 } },
@@ -92,6 +95,12 @@ export const THINGS = {
   cameraHung: { model: 'camera', place: { on: 'neck', at: [0, -0.255, 0.165] }, small: true },
   /** the picker's basket, the same as the player's (tea/Picking.ts) */
   teaBasket: { model: 'teaBasket', make: filledBasket, place: { on: 'hip' } },
+  /** the stories of the residents (tools/blender/scenery_tales.py) */
+  mastLamp: { model: 'taleLamp', place: { on: 'fistR', level: true }, when: '!tale.glow' },
+  sheet: { model: 'taleSheet', place: { on: 'fistL' }, small: true },
+  /** 小林 and 小雅, once he has asked */
+  ringPlain: { model: 'ringPlain', make: () => band(false), place: { on: 'finger' }, small: true, when: 'tale.ring' },
+  ringStone: { model: 'ringStone', make: () => band(true), place: { on: 'finger' }, small: true, when: 'tale.ring' },
 } satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
 
@@ -128,6 +137,21 @@ function fitOf(kind: BodyKind): Promise<Fit> {
     FITS.set(kind, p);
   }
   return p;
+}
+
+/** A gold band, with a small stone between four claws or without; the finger goes through it along +Z, the stone is on the back of the hand (+Y). */
+function band(stone: boolean): THREE.Object3D {
+  const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ name: 'ring-gold', color: 0xf0c060, roughness: 0.22, metalness: 0.9 });
+  const profile = [[-0.0014, 0], [-0.0011, 0.0009], [0, 0.0012], [0.0011, 0.0009], [0.0014, 0]].map(([z, r]) => new THREE.Vector2(0.0098 + r, z));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 32).rotateX(Math.PI / 2), gold));
+  if (stone) {
+    const y = 0.0128, claw = new THREE.CylinderGeometry(0.0003, 0.0004, 0.0034, 6).translate(0, y - 0.0003, 0);
+    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, c = new THREE.Mesh(claw, gold); c.position.set(Math.cos(a) * 0.0017, 0, Math.sin(a) * 0.0017); g.add(c); }
+    // the cut of a brilliant: a flat table, a crown and a point below
+    const cut = [[0, -0.0022], [0.0021, 0], [0.0021, 0.0002], [0.0012, 0.001], [0, 0.001]].map(([r, h]) => new THREE.Vector2(r, h));
+    g.add(new THREE.Mesh(new THREE.LatheGeometry(cut, 8).translate(0, y, 0), new THREE.MeshStandardMaterial({ name: 'ring-stone', color: 0xe8f6ff, roughness: 0.04, metalness: 0.25, flatShading: true })));
+  }
+  return g;
 }
 
 interface Worn { id: ThingId; obj: THREE.Group; place: Place; shown: boolean }
@@ -188,6 +212,12 @@ export class Wardrobe {
         A.copy(h.fingers).multiplyScalar(0.095).addScaledVector(h.palm, 0.03);
         M.makeBasis(X, h.palm, h.fingers).setPosition(A);
         put(w, 'hand_l', M);
+      } else if (p.on === 'finger') {
+        // half-way along the first joint of the ring finger, the back of the hand up
+        const joint = this.who.bone('ring_01_l')!, tip = this.who.bone('ring_02_l')!.position;
+        Z.copy(tip).normalize(); Y.copy(fit.hands.l.palm).negate().applyQuaternion(Q.copy(joint.quaternion).invert());
+        Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z);
+        put(w, 'ring_01_l', M.makeBasis(X, Y, Z).setPosition(A.copy(tip).multiplyScalar(0.56)));
       } else model.add(w.obj);                 // placed every frame, in the model's own space
     }
     for (const w of this.things.values()) this.apply(w);
@@ -293,12 +323,12 @@ function raise(strap: THREE.Object3D): void {
 /** What is to be seen of all that while these things are in their hands: a camera at the eye does not hang on the chest as well. */
 export function shownOf(p: { wear?: { id: ThingId }[] }, held: readonly ThingId[]): ThingId[] {
   const up = held.includes('camera');
-  return [...held, ...(p.wear ?? []).map((w) => w.id).filter((id) => !(up && (id === 'cameraHung' || id === 'cameraStrap')))];
+  return [...held, ...(p.wear ?? []).map((w) => w.id).filter((id) => !(up && (id === 'cameraHung' || id === 'cameraStrap')) && holds((THINGS[id] as Thing).when))];
 }
 
 /** Everything a person will need in the course of their day: what they always wear and what they work with. */
-export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; day: { do: ActId }[] }): { id: ThingId; tint?: number }[] {
-  const out = [...(p.wear ?? [])];
+export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; has?: ThingId[]; day: { do: ActId }[] }): { id: ThingId; tint?: number }[] {
+  const out = [...(p.wear ?? []), ...(p.has ?? []).map((id): { id: ThingId; tint?: number } => ({ id }))];
   for (const s of p.day) {
     const act: Act = ACTS[s.do];
     for (const id of [...(act.keep ?? []), ...(act.carry ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });
