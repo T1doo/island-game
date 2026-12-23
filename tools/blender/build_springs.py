@@ -33,6 +33,9 @@ META = json.load(open(os.path.join(ROOT, 'public', 'data', 'world.json')))
 N, SIZE = META['n'], META['size']
 CELL, HALF = SIZE / (N - 1), SIZE / 2
 LAND = np.fromfile(os.path.join(ROOT, 'public', 'data', 'height.bin'), '<u2').reshape(N, N) / 65535 * (META['hMax'] - META['hMin']) + META['hMin']
+# The finished ground round the place (paths and paved places dug in, but not yet cut for the stone), read out of the game:
+# empty `cut` in shape.json, start the game and take world.terrainAt at the corners i0.., j0..; `way`: x, z, y, half width of the path.
+SITE = json.load(open(os.path.join(HERE, 'springs_site.json')))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'public', 'models', 'springs.glb')
 COARSE = 'coarse' in sys.argv
 STEP = 0.11 if COARSE else 0.065
@@ -40,12 +43,13 @@ TRIS = (60000, 12000) if COARSE else (150000, 26000)
 LIP = 0.05                                       # the rim stands this far over the water
 
 
-def land(x, z):
+def land(x, z, h=None):
     """The ground as it is drawn: two flat triangles to a square."""
+    h = LAND if h is None else h
     fx, fz = (x + HALF) / CELL, (z + HALF) / CELL
     i, j = fx.astype(int), fz.astype(int)
     u, v = fx - i, fz - j
-    a, b, c, d = LAND[j, i], LAND[j, i + 1], LAND[j + 1, i], LAND[j + 1, i + 1]
+    a, b, c, d = h[j, i], h[j, i + 1], h[j + 1, i], h[j + 1, i + 1]
     return np.where(u + v <= 1, a + (b - a) * u + (c - a) * v, d + (c - d) * (1 - u) + (b - d) * (1 - v))
 
 
@@ -203,25 +207,102 @@ SMALL = small_shells()
 ORDER = sorted([*BIG, *SMALL, EGG], key=lambda b: b.y)
 
 
-def ground(x, z):
+def crust(x, z):
+    """The lime skin between and just round the pools, on the smoothed slope; and how far the nearest pool is."""
     d = apart(x, z)
     # between the source and the hole for the eggs the stone is one
     t = np.clip(((x - BIG[0].x) * (EGG.x - BIG[0].x) + (z - BIG[0].z) * (EGG.z - BIG[0].z)) / ((EGG.x - BIG[0].x) ** 2 + (EGG.z - BIG[0].z) ** 2), 0, 1)
     d = np.minimum(d, np.hypot(x - BIG[0].x - t * (EGG.x - BIG[0].x), z - BIG[0].z - t * (EGG.z - BIG[0].z)) - 1.1)
-    wob = 0.9 * flat(x, z, 0.45, 9) + 0.4 * flat(x, z, 1.4, 4)
     g = grid(_smooth, x, z)
     # tiny steps along the slope, their fronts wandering in and out
     H = 0.34
     q = (g + 0.22 * flat(x, z, 0.8, 21) + 0.1 * flat(x, z, 2.2, 33)) / H
     f = q - np.floor(q)
     g = np.maximum(g, land(x, z) - 0.02) + 0.14 + H * (step(0.55, 1.0, f) - f) * 0.62 + 0.035 * np.exp(-((f - 0.97) / 0.07) ** 2)
-    return g - 0.75 * step(1.45, 2.6, d + wob), d
+    return g, d
+
+
+# ------------------------------------------------------------------ how it ends in the slope
+# Round the pools the old lime has broken up: blocks that lie close together first, then single ones that sink into the
+# grass. They are made on the ground the game really has there, so that stone and earth meet in the open, without a seam.
+FINE = 0.05
+_fx, _fz = np.arange(X0, X1 + FINE, FINE), np.arange(Z0, Z1 + FINE, FINE)
+FX, FZ = [a.ravel() for a in np.meshgrid(_fx, _fz)]
+SITED = LAND.copy()
+SITED[SITE['j0']:SITE['j0'] + SITE['h'], SITE['i0']:SITE['i0'] + SITE['w']] = np.array(SITE['y']).reshape(SITE['h'], SITE['w'])
+
+
+def kept_free():
+    """Metres to what people have laid: the path, the forecourt, the look-out."""
+    q = np.minimum(np.hypot(FX - 353.2, FZ + 199.6) - 3.3, np.hypot(FX - 299.6, FZ + 196.8) - 2.7)
+    W = SITE['way']
+    for (ax, az, _, h), (bx, bz, _, _) in zip(W, W[1:]):
+        t = np.clip(((FX - ax) * (bx - ax) + (FZ - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
+        q = np.minimum(q, np.hypot(FX - ax - t * (bx - ax), FZ - az - t * (bz - az)) - h)
+    return q
+
+
+def fine(a, x, z):
+    fx, fz = np.clip((x - X0) / FINE, 0, len(_fx) - 1.001), np.clip((z - Z0) / FINE, 0, len(_fz) - 1.001)
+    i, j = fx.astype(int), fz.astype(int)
+    u, v = fx - i, fz - j
+    return (a[j, i] * (1 - u) + a[j, i + 1] * u) * (1 - v) + (a[j + 1, i] * (1 - u) + a[j + 1, i + 1] * u) * v
+
+
+CRUST, APART = [a.reshape(len(_fz), len(_fx)) for a in crust(FX, FZ)]
+TOP, TONE = CRUST, np.zeros_like(CRUST)
+FREE = kept_free().reshape(CRUST.shape)
+
+
+def ground(x, z):
+    return fine(TOP, x, z), fine(APART, x, z)
+
+
+def blocks():
+    """Height of the broken crust over the whole place, and a tone for every block."""
+    CELLS, x, z = 0.95, FX, FZ
+    i0, j0 = np.floor(x / CELLS).astype(int), np.floor(z / CELLS).astype(int)
+    rnd = lambda i, j, k: np.modf(np.abs(np.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453))[0]
+    bend = 0.16 * flat(x, z, 1.7, 5), 0.16 * flat(x, z, 1.7, 15)
+    f1, f2 = np.full(len(x), 9.0), np.full(len(x), 9.0)
+    ci, cj = np.zeros(len(x), int), np.zeros(len(x), int)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            i, j = i0 + di, j0 + dj
+            d = np.hypot((i + 0.12 + 0.76 * rnd(i, j, 1)) * CELLS - x - bend[0], (j + 0.12 + 0.76 * rnd(i, j, 2)) * CELLS - z - bend[1])
+            near = d < f1
+            f2 = np.where(near, f1, np.minimum(f2, d))
+            ci, cj = np.where(near, i, ci), np.where(near, j, cj)
+            f1 = np.where(near, d, f1)
+    b = (f2 - f1) / 2
+    cx, cz = (ci + 0.12 + 0.76 * rnd(ci, cj, 1)) * CELLS, (cj + 0.12 + 0.76 * rnd(ci, cj, 2)) * CELLS
+    dc, free = fine(APART, cx, cz), fine(FREE, cx, cz)
+    r1, r2, r3 = rnd(ci, cj, 3), rnd(ci, cj, 4), rnd(ci, cj, 5)
+    e = 0.35
+    at = land(cx, cz, SITED)
+    sx, sz = (land(cx + e, cz, SITED) - land(cx - e, cz, SITED)) / (2 * e), (land(cx, cz + e, SITED) - land(cx, cz - e, SITED)) / (2 * e)
+    rise = 0.33 - 0.17 * np.maximum(dc - 0.5, 0) + 0.26 * (r1 - 0.5)
+    gone = ((dc > 1.15) & (r2 < 0.42)) | ((dc > 2.0) & (r2 < 0.72)) | (dc > 3.0) | (free < 0.42)
+    # a block keeps some of the lean of the slope and has one of its own
+    top = at + rise + (sx * 0.8 + 0.22 * (r3 - 0.5)) * (x - cx) + (sz * 0.8 + 0.22 * (r2 - 0.5)) * (z - cz) + 0.045 * flat(x, z, 2.3, 41) + 0.02 * flat(x, z, 6.0, 43)
+    loose = step(0.5, 1.6, dc)
+    top -= (0.16 + 0.5 * loose) * (1 - step(0.015, 0.1 + 0.05 * loose, b)) + 0.09 * (1 - step(0.0, 0.34, b))
+    soil = land(x, z, SITED)
+    top = np.where(gone, soil - 0.6, np.maximum(top, soil - 0.6))
+    w = step(0.3, 0.75, fine(APART, x, z) + 0.22 * flat(x, z, 0.9, 51))
+    top = fine(CRUST, x, z) * (1 - w) + top * w
+    keep = step(0.12, 0.42, fine(FREE, x, z))
+    top = np.minimum(top, soil + 1.2) * (1 - keep) * 0 + np.where(keep < 1, np.minimum(top, soil - 0.5 + (top - soil + 0.5) * keep), top)
+    return top.reshape(CRUST.shape), ((r1 * 0.6 + r3 * 0.4 - 0.5) * w).reshape(CRUST.shape)
+
+
+LIGHTS = []
 
 
 def sdf(p):
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     g, _ = ground(x, z)
-    d = (y - g) * 0.74
+    d = (y - g) * 0.7
     for b in ORDER:
         m = np.hypot(x - b.x, z - b.z) < b.reach
         if not m.any():
@@ -231,6 +312,12 @@ def sdf(p):
         k = 0.12 if not b.small else 0.06
         v = smin(d[m], b.body(X, Y, Z, e, a), k)
         d[m] = smax(v, -b.bowl(Y, e, a), 0.055 if not b.small else 0.03)
+    # the lime has grown up round the feet of the little lanterns
+    for lx, ly, lz, _ in LIGHTS:
+        m = np.hypot(x - lx, z - lz) < 0.6
+        if m.any():
+            r = np.hypot(x[m] - lx, z[m] - lz)
+            d[m] = smin(d[m], smax(r - 0.15 - 0.3 * np.clip(ly - y[m], 0, 0.5), np.maximum(y[m] - ly, ly - 0.45 - y[m]), 0.04), 0.09)
     return d + 0.011 * fbm(p, 2.6, 2, 5.0) + 0.006 * value(p * 9.0)
 
 
@@ -319,8 +406,8 @@ def shell():
     ok = (u[at] == quads).all(1)
     V, F = pts[first], at[ok]
     # what dips under the ground around is not seen
-    under = V[:, 1] < land(V[:, 0], V[:, 2]) - 0.22
-    far = apart(V[:, 0], V[:, 2]) > 0.9
+    under = V[:, 1] < land(V[:, 0], V[:, 2], SITED) - 0.32
+    far = fine(APART, V[:, 0], V[:, 2]) > 0.3
     F = F[~(under & far)[F].all(1)]
     used, back = np.unique(F, return_inverse=True)
     V = V[used]
@@ -356,22 +443,26 @@ def dress(V):
         under = np.where(m & inside, np.maximum(under, step(0.0, 0.12, b.y - y)), under)
         heat = np.where(m, np.maximum(heat, b.heat * step(1.6, 0.1, e)), heat)
     wet = np.maximum(wet, step(0.3, 0.75, streak + 0.5) * 0.45 * step(1.2, 0.3, d))
-    big, mid, fine = fbm(V, 0.35, 3, 2.0), fbm(V, 1.3, 3, 8.0), fbm(V, 5.0, 2, 17.0)
+    big, mid, tiny = fbm(V, 0.35, 3, 2.0), fbm(V, 1.3, 3, 8.0), fbm(V, 5.0, 2, 17.0)
     white, cream, honey, rust, grey, moss, blue = (np.array(c) for c in ((0.90, 0.875, 0.82), (0.84, 0.75, 0.60), (0.87, 0.70, 0.46), (0.76, 0.46, 0.22), (0.62, 0.57, 0.47), (0.5, 0.49, 0.3), (0.86, 0.94, 0.93)))
     c = mixc(np.tile(white, (len(V), 1)), cream, np.clip(0.42 + 0.7 * big + 0.35 * mid, 0, 1))
     steep = 1 - np.clip(n[:, 1], 0, 1)
     c = mixc(c, honey, np.clip((streak * 1.25 + 0.3 * mid - 0.12) * steep, 0, 1) * 0.75)
     hot = step(0.5, 0.98, heat + 0.12 * mid)
     c = mixc(c, honey, hot * np.clip(0.5 + 0.6 * mid, 0, 1) * 0.8)
-    c = mixc(c, rust, step(0.68, 1.0, heat + 0.2 * fine + 0.12 * streak) * np.clip(0.55 + 0.9 * streak, 0, 1) * 0.72)
+    c = mixc(c, rust, step(0.68, 1.0, heat + 0.2 * tiny + 0.12 * streak) * np.clip(0.55 + 0.9 * streak, 0, 1) * 0.72)
     c = mixc(c, blue, under * 0.7 * (1 - hot * 0.7))
     # towards the rim of the place the stone is old and dry: grey, then green
-    old = step(0.5, 1.7, d + 0.6 * big + 0.3 * mid)
-    c = mixc(c, grey, old * 0.85)
+    old = step(0.35, 1.3, d + 0.5 * big + 0.3 * mid)
+    tone = fine(TONE, x, z)
+    # walls that no water has run over for years go grey as well, in patches
+    old = np.maximum(old, 0.62 * step(0.12, 0.6, d) * step(0.42, 0.12, wet) * step(-0.25, 0.25, big + 0.5 * mid) * (1 - under))
+    c = mixc(c, grey[None] * (1 + 0.5 * tone)[:, None], old * 0.85)
     c = mixc(c, moss, step(1.0, 1.9, d + 0.7 * mid + 0.4 * big) * 0.92 * np.clip(n[:, 1] * 1.3, 0, 1))
-    c = c * (0.62 + 0.38 * np.clip(occ, 0, 1))[:, None] * (1 + 0.05 * fine)[:, None]
+    c = c * (0.62 + 0.38 * np.clip(occ, 0, 1))[:, None] * (1 + 0.05 * tiny)[:, None]
     c = c * (1 - (1 - np.clip(occ, 0, 1)) * 0.5)[:, None] ** np.array([0.6, 1.0, 1.5])       # hollows glow warm, not grey
-    return n, np.clip(c, 0, 1), np.clip(wet, 0, 1), np.clip(under, 0, 1)
+    # how old it is goes below nought in the same number that says how wet it is
+    return n, np.clip(c, 0, 1), np.clip(wet, 0, 1) * (1 - old) - old * (1 - np.clip(under, 0, 1)), np.clip(under, 0, 1)
 
 
 def body(V, F, tris):
@@ -421,42 +512,82 @@ def pools():
     return mb, shore
 
 
-def bed_cut():
-    """Points of the island's ground that have to go down so that it stays under the stone (index, height)."""
-    i0, i1, j0, j1 = (int((v + HALF) / CELL) for v in (X0 + 1, X1 - 1, Z0 + 1, Z1 - 1))
-    s = 0.2
-    xs, zs = np.arange(X0 + 1, X1 - 1, s), np.arange(Z0 + 1, Z1 - 1, s)
-    X, Z = [q.ravel() for q in np.meshgrid(xs, zs)]
-    g, d = ground(X, Z)
-    top = np.full(len(X), 1e3)
-    on = d < 1.0
-    y = LAND_MAX = grid(_smooth, X, Z) + 2.5
-    left = on.copy()
-    for _ in range(70):                          # sink until the stone is met
+def meet(X, Z, up):
+    """Height of the stone's surface, coming down from `up`."""
+    y = up.copy()
+    left = np.ones(len(X), bool)
+    for _ in range(70):
         k = np.where(left)[0]
         if not len(k):
             break
         v = sdf(np.stack([X[k], y[k], Z[k]], 1))
         y[k] -= np.maximum(v * 0.9, 0.0)
         left[k[(v < 0.01) | (y[k] < -2)]] = False
-    top[on] = y[on]
-    top = top.reshape(len(zs), len(xs))
+    return y
+
+
+def bed_cut():
+    """Corners of the island's ground that have to go down so that it stays under the stone, and no further than that (index, height)."""
+    s = 0.2
+    X, Z = [q.ravel() for q in np.meshgrid(np.arange(X0 + 1, X1 - 1, s), np.arange(Z0 + 1, Z1 - 1, s))]
+    on = (fine(APART, X, Z) < 0.5) & (fine(FREE, X, Z) > 0.35)
+    X, Z = X[on], Z[on]
+    top = meet(X, Z, grid(_smooth, X, Z) + 2.5) - 0.07
+    fx, fz = (X + HALF) / CELL, (Z + HALF) / CELL
+    i, j = fx.astype(int), fz.astype(int)
+    u, v = fx - i, fz - j
+    one = u + v <= 1
+    ks = np.stack([np.where(one, j * N + i, (j + 1) * N + i + 1), np.where(one, j * N + i + 1, (j + 1) * N + i), np.where(one, (j + 1) * N + i, j * N + i + 1)], 1)
+    ws = np.stack([np.where(one, 1 - u - v, u + v - 1), np.where(one, u, 1 - u), np.where(one, v, 1 - v)], 1)
+    h = SITED.ravel()
+    was = h.copy()
+    for _ in range(400):
+        over = (h[ks] * ws).sum(1) - top
+        bad = over > 0
+        if not bad.any():
+            break
+        push = (over[bad] / (ws[bad] ** 2).sum(1))[:, None] * ws[bad]
+        most = np.zeros_like(h)
+        np.maximum.at(most, ks[bad].ravel(), push.ravel())
+        h -= most
+    return [[int(k), round(float(h[k]), 2)] for k in np.where(h < was - 0.005)[0]]
+
+
+def light_places():
+    """The flattest place on the rim near the angle that is asked for."""
     out = []
-    for j in range(j0, j1 + 1):
-        for i in range(i0, i1 + 1):
-            x, z = i * CELL - HALF, j * CELL - HALF
-            a, b = np.searchsorted(xs, [x - CELL, x + CELL]); c, e = np.searchsorted(zs, [z - CELL, z + CELL])
-            m = top[c:e, a:b]
-            if not m.size:
-                continue
-            low = m.min()
-            if low < 1e2 and LAND[j, i] > low - 0.3:
-                out.append([int(j * N + i), round(float(low - 0.3), 2)])
+    for id_, want in PLAN['lights']:
+        b = next(q for q in BIG if q.id == id_)
+        best = None
+        for a in want + np.linspace(-0.3, 0.3, 13):
+            r = float(b.rim(np.array([a]))[0]) + np.arange(-0.6, 0.45, 0.03)
+            y = meet(b.x + np.cos(a) * r, b.z + math.sin(a) * r, np.full(len(r), b.y + 0.4))
+            wide = np.array([np.abs(y[max(0, k - 5):k + 6] - y[k]).max() for k in range(len(r))]) + np.where((y > b.y + 0.02) & (np.arange(len(r)) > 4) & (np.arange(len(r)) < len(r) - 5), 0, 9)
+            k = int(wide.argmin())
+            if best is None or wide[k] + 0.03 * abs(a - want) < best[0]:
+                best = wide[k] + 0.03 * abs(a - want), b.x + math.cos(a) * r[k], y[k] + 0.03, b.z + math.sin(a) * r[k], math.pi / 2 - a
+        out.append([round(float(v), 3) for v in best[1:]])
     return out
+
+
+def cover():
+    """How much of every half metre is stone, 0 to 9, row by row: no grass is sown there."""
+    s = 0.5
+    seen = np.clip((TOP - land(FX, FZ, SITED).reshape(TOP.shape)) / 0.16, 0, 1)
+    seen = np.where(APART < 0.2, 1, seen)
+    k = round(s / FINE)
+    h, w = (TOP.shape[0] - 1) // k, (TOP.shape[1] - 1) // k
+    c = seen[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3))
+    return {'x': X0, 'z': Z0, 's': s, 'w': w, 'rows': [''.join(str(int(round(v * 9))) for v in row) for row in c]}
 
 
 t0 = time.time()
 print(len(BIG), 'pools', len(SMALL), 'shells')
+CUT = bed_cut()
+SITED.ravel()[[k for k, _ in CUT]] = [y for _, y in CUT]       # from here on: the ground as it will be
+TOP, TONE = blocks()
+LIGHTS = light_places()
+print('ground', len(CUT), 'corners cut', f'{time.time() - t0:.0f} s', flush=True)
 V, F = shell()
 print('net', len(V), 'points', len(F), 'quads', f'{time.time() - t0:.0f} s', flush=True)
 objs = []
@@ -468,5 +599,5 @@ water, shore = pools()
 print('water', water.tris())
 objs.append(water.to_object('hotSprings__hot__lod0'))
 export_glb(OUT, objs)
-json.dump({'shore': shore, 'cut': bed_cut(), 'shells': [[round(b.x, 2), round(b.z, 2), round(b.y, 2), round(b.r, 2)] for b in SMALL]}, open(OUT.replace('.glb', '.json') if len(sys.argv) > 1 else os.path.join(ROOT, 'src', 'world', 'springs', 'shape.json'), 'w'), separators=(',', ':'))
+json.dump({'shore': shore, 'cut': CUT, 'lights': LIGHTS, 'cover': cover(), 'shells': [[round(b.x, 2), round(b.z, 2), round(b.y, 2), round(b.r, 2)] for b in SMALL]}, open(OUT.replace('.glb', '.json') if len(sys.argv) > 1 else os.path.join(ROOT, 'src', 'world', 'springs', 'shape.json'), 'w'), separators=(',', ':'))
 print('exported', os.path.getsize(OUT) // 1024, 'KB', f'{time.time() - t0:.0f} s')

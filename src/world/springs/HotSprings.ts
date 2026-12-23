@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { GLSL_COMMON, allUniforms, pickUniforms } from '../../render/globals';
 import { LAMP_GLSL, lampLit, lampUniforms } from '../../render/lamps';
-import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../../render/materials';
+import { makeDepthMaterial, makePropMaterial, ROCK_SIDES, type FoliageOpts } from '../../render/materials';
 import { StaticBatch } from '../../render/StaticBatch';
 import { WET_GLSL } from '../../render/wet';
 import type { Dressing } from '../Dressing';
 import { Carving } from '../Carving';
 import type { LampSpot } from '../LampGlow';
 import { Masonry, type P3, type Tone } from '../Masonry';
+import { sharedLayers } from '../../sea/stone';
 import { SPRAY_LIGHT } from '../Waterworks';
 import type { World } from '../World';
-import { BASINS, BENCHES, COURT, EGG_HOLE, fork, from, HUT, LOOKOUT, RIM_LIGHTS, SCOOP, shoreAt, SPOUT, springEdge, STALL } from './ground';
+import { BASINS, BENCHES, COURT, EGG_HOLE, fork, from, fromPath, HUT, LOOKOUT, RIM_LIGHTS, SCOOP, shoreAt, SPOUT, STALL, stoneOver } from './ground';
 
 /** Metres from which the plainer model of the terraces is drawn, and beyond which there is nothing of them. */
 const NEAR = 62, GONE = 620;
@@ -22,25 +23,28 @@ const WARM: [number, number, number] = [0.85, 0.5, 0.28];
 /**
  * The travertine of the terraces. The model carries where water runs over it (uv.x) and where it lies under water (uv.y);
  * the rest is laid on here: the fine steps that the lime leaves behind on every slope, its pores, and the film of hot
- * water that creeps down over it.
+ * water that creeps down over it. Below nought uv.x says how old the stone is: no water has come this way for a long time, the
+ * lime has weathered to rock like that of the mountain, moss and lichen sit on it, and earth is heaped against its foot.
  */
 function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   mat.userData.lampLit = true;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, pickUniforms('uTime', 'uCamPos', 'uRain', 'uSkyHorizon', 'uSkyZenith', 'uRoof', 'uRoofBox', 'uNoiseTex', 'uSunColor', 'uSunDir', 'uAmbient'), { tRough: { value: tex.plaster_n }, tFlow: { value: tex.water_n }, tCaustic: { value: tex.caustics } });
+    Object.assign(shader.uniforms, allUniforms(), pickUniforms('uRoof', 'uRoofBox'), { tLayC: sharedLayers.color, tLayN: sharedLayers.normal }, { tRough: { value: tex.plaster_n }, tFlow: { value: tex.water_n }, tCaustic: { value: tex.caustics } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec3 vOut; varying vec2 vWater;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz; vOut = normal; vWater = vec2(uv.x, 1.0 - uv.y);      // (a glTF counts v from the top)');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      uniform float uTime; uniform vec3 uCamPos; uniform vec4 uRain; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith; uniform vec3 uSunColor; uniform vec3 uSunDir; uniform vec3 uAmbient;
-      uniform sampler2D uNoiseTex; uniform sampler2D tRough; uniform sampler2D tFlow; uniform sampler2D tCaustic;
+      ${GLSL_COMMON}
+      uniform highp sampler2DArray tLayC; uniform highp sampler2DArray tLayN;
+      ${ROCK_SIDES}
+      uniform sampler2D tRough; uniform sampler2D tFlow; uniform sampler2D tCaustic;
       varying vec3 vAt; varying vec3 vOut; varying vec2 vWater;
       ${WET_GLSL}
-      vec3 gBump = vec3(0.0); float gFilm = 0.0;`)
+      vec3 gBump = vec3(0.0); float gFilm = 0.0; float gOld = 0.0;`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       {
         vec3 n = normalize(vOut), w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
-        float d = distance(vAt, uCamPos), close = smoothstep(26.0, 7.0, d), mid = smoothstep(70.0, 22.0, d);
+        float d = distance(vAt, uCamPos), age = clamp(-vWater.x, 0.0, 1.0), close = smoothstep(26.0, 7.0, d), mid = smoothstep(70.0, 22.0, d);
         vec3 p = vAt * 0.62, q = vAt * 2.3;
         vec2 ax = texture2D(tRough, p.zy).xy, ay = texture2D(tRough, p.xz).xy, az = texture2D(tRough, p.xy).xy;
         ax += (texture2D(tRough, q.zy).xy - 0.5) * close; ay += (texture2D(tRough, q.xz).xy - 0.5) * close; az += (texture2D(tRough, q.xy).xy - 0.5) * close;
@@ -49,7 +53,7 @@ function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
         // the fine steps: thin rims along the lines of equal height, wandering, wider where the ground is flatter
         vec2 s = vAt.xz; float wob = texture2D(uNoiseTex, s * 0.31).r * 0.34 + texture2D(uNoiseTex, s * 1.7).g * 0.05;
         float slope = 1.0 - n.y, dry = 1.0 - vWater.y, h = vAt.y * mix(26.0, 9.0, smoothstep(0.35, 0.95, slope)) + wob * 14.0, f = fract(h), wide = fwidth(h);
-        float shelf = smoothstep(0.03, 0.2, slope) * dry * mid * (1.0 - smoothstep(0.25, 0.8, wide));
+        float shelf = 0.8 * smoothstep(0.03, 0.2, slope) * (1.0 - smoothstep(0.45, 0.8, slope)) * dry * mid * (1.0 - smoothstep(0.05, 0.5, age)) * smoothstep(0.3, 0.6, texture2D(uNoiseTex, s * 0.09 + 0.4).g + 0.12) * (1.0 - smoothstep(0.25, 0.8, wide));
         float rim = smoothstep(0.0, 0.2, f) * smoothstep(0.62, 0.24, f);
         diffuseColor.rgb *= 1.0 + (rim * 0.2 - 0.09) * shelf;
         vec2 out2 = normalize(n.xz + 1e-4);
@@ -57,10 +61,35 @@ function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
         // pores and crumbs
         float pore = texture2D(uNoiseTex, (vAt.xz + vAt.y * 0.7) * 2.9).b * 0.6 + texture2D(uNoiseTex, (vAt.zy + vAt.x * 0.4) * 5.7).r * 0.4;
         diffuseColor.rgb *= mix(1.0, mix(0.84, 1.1, smoothstep(0.3, 0.66, pore)), 0.35 + 0.65 * close);
+        // ---- old stone: the grain and the cracks of rock, moss on what faces up, lichen, and the ground drifting in at its foot
+        if (dry > 0.3) {
+          vec3 w6 = pow(abs(n), vec3(6.0)), c, wn; w6 /= w6.x + w6.y + w6.z; float hi, flat_;
+          sides(vAt / 1.55, w6, 5.0, c, wn, hi);
+          vec2 ob = vAt.xz + vAt.y * vec2(0.71, 0.53);
+          vec3 slow = texture2D(uNoiseTex, ob * 0.021 + 0.37).rgb, fine = texture2D(uNoiseTex, ob * 0.19 + 0.11).rgb;
+          float grain = dot(c, vec3(0.3, 0.55, 0.15)) / 0.151;
+          vec3 stone = diffuseColor.rgb * mix(vec3(1.0), c / max(dot(c, vec3(0.3, 0.55, 0.15)), 0.02), 0.25) * mix(0.42, 1.25, clamp(grain * 0.62, 0.0, 1.2)) * (0.6 + 0.62 * hi) * (0.86 + 0.3 * slow.g);
+          float worn = smoothstep(0.08, 0.6, age + ((fine.g - 0.5) * 0.35 + (hi - 0.6) * 0.3) * smoothstep(0.0, 0.2, age));
+          vec4 sp = texture2D(uSplatTex, mapUv(vAt.xz)); float shade = texture2D(uAuxTex, mapUv(vAt.xz)).b;
+          float moss = smoothstep(0.72, 0.98, n.y + (slow.r - 0.5) * 0.45 + (fine.g - 0.5) * 0.6 + (0.6 - hi) * 0.4 + (age - 0.75) * 0.5 + shade * 0.3) * smoothstep(0.25, 0.8, age);
+          vec3 pelt = texture(tLayC, vec3(vAt.xz / 1.9, 7.0)).rgb * vec3(0.78, 0.92, 0.62) * (0.55 + 0.6 * dot(diffuseColor.rgb, vec3(0.33)));
+          stone = mix(stone, pelt, moss * 0.9);
+          float lich = smoothstep(0.6, 0.72, texture2D(uNoiseTex, ob * 0.83).g * 0.7 + fine.b * 0.3) * smoothstep(0.4, 0.62, slow.g) * (1.0 - moss);
+          stone = mix(stone, vec3(0.5, 0.5, 0.42), lich * 0.35);
+          float above = groundGap(vAt, flat_), drift = above / 0.16 + (hi - 0.6) * 0.8 + (fine.r - 0.5) * 1.1 + (slow.b - 0.5) * 0.5 - max(n.y, 0.0) * 0.3;
+          float soiled = 1.0 - smoothstep(0.15, 0.45, drift);
+          vec2 lie = w6.y > 0.5 ? vAt.xz : w6.x > w6.z ? vAt.zy : vAt.xy;
+          vec3 turf = texture(tLayC, vec3(lie / 1.7, 7.0)).rgb * vec3(0.62, 0.74, 0.5), dirt = texture(tLayC, vec3(lie / 1.7, 4.0)).rgb * 0.8;
+          stone *= mix(0.6, 1.0, smoothstep(0.0, 0.3, above));      // (its foot stands in its own shade)
+          stone = mix(stone, mix(turf, dirt, smoothstep(0.42, 0.8, sp.g + shade * 0.4 + (fine.g - 0.5) * 0.6)) * (0.75 + 0.4 * fine.b), soiled * 0.92);
+          // (young lime has a grain as well, only finer and paler)
+          diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.72 + 0.42 * hi * min(grain, 1.3), 0.75 * dry), stone, worn);
+          gBump = mix(gBump + wn * 0.55 * dry, wn * (1.35 - 0.6 * max(moss, soiled)), worn); gOld = worn;
+        }
         // ---- the water that runs over it, quicker where it is steep
         float run = uTime * mix(0.35, 1.5, smoothstep(0.1, 0.8, slope)), side = vAt.x * 0.73 + vAt.z * 1.13, way = mix(length(vAt.xz - vec2(290.0, -204.0)) - run * 0.6, vAt.y + run, smoothstep(0.2, 0.7, slope));
         float strand = texture2D(uNoiseTex, vec2(side * 0.42, way * 0.11)).r * 0.6 + texture2D(uNoiseTex, vec2(side * 1.3, way * 0.31)).g * 0.45;
-        gFilm = clamp(smoothstep(0.62 - 0.5 * vWater.x, 0.86 - 0.42 * vWater.x, strand) * smoothstep(0.03, 0.3, vWater.x) * dry, 0.0, 1.0);
+        float runs = max(vWater.x, 0.0); gFilm = clamp(smoothstep(0.62 - 0.5 * runs, 0.86 - 0.42 * runs, strand) * smoothstep(0.03, 0.3, runs) * dry, 0.0, 1.0);
         vec2 fl = texture2D(tFlow, vec2(side * 0.7, way * 0.5)).xy * 2.0 - 1.0;
         gBump = mix(gBump, gBump * 0.35 + vec3(fl.x * 0.2, fl.y * 0.16, fl.x * 0.2), gFilm * 0.85);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.8, 0.83, 0.82), gFilm * 0.8);
@@ -72,7 +101,7 @@ function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
           diffuseColor.rgb *= 1.0 + c * 1.9 * vWater.y * max(uSunDir.y, 0.0) * smoothstep(46.0, 20.0, d);
         }
       }`)
-      .replace('#include <roughnessmap_fragment>', /* glsl */ `float roughnessFactor = mix(0.86, 0.2, gFilm);
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `float roughnessFactor = mix(mix(0.9, 0.95, gOld), 0.42, gFilm);
       float gRainy = 0.0;
       if (uRain.y > 0.0) { gRainy = uRain.y * openAbove(vAt) * (1.0 - vWater.y); diffuseColor.rgb *= 1.0 - 0.2 * gRainy * (1.0 - gFilm); roughnessFactor = mix(roughnessFactor, 0.34, gRainy * 0.8); }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(normalize(vOut) + gBump * 0.62), 0.0)).xyz);')
@@ -80,7 +109,7 @@ function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
       {
         vec3 V = normalize(uCamPos - vAt), N = normalize(normalize(vOut) + gBump * 0.4);
         float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-        outgoingLight += mix(uSkyHorizon, uSkyZenith, 0.45) * fr * max(gFilm * 0.6, gRainy * 0.35);
+        outgoingLight += mix(uSkyHorizon, uSkyZenith, 0.45) * fr * max(gFilm * 0.4, gRainy * 0.35);
         // lime lets some light through: thin rims and drops never turn black in the shade
         outgoingLight += diffuseColor.rgb * uAmbient * vec3(0.13, 0.11, 0.08);
       }
@@ -239,8 +268,8 @@ export class HotSprings {
     this.steam = steam();
     for (const m of [this.near, this.shade, this.far, this.water, this.steam]) { m.matrixAutoUpdate = false; this.group.add(m); }
 
-    // nothing grows on the stone, in front of it or on the paved places
-    for (let x = 294; x <= 354; x += 1.6) for (let z = -220; z <= -190; z += 1.6) if (springEdge(x, z) < 1.7) world.keepClear(x, z, 1.4);
+    // nothing grows on the stone or on the paved places, but it comes up between the last blocks
+    for (let x = 293; x <= 355; x += 0.8) for (let z = -219; z <= -191; z += 0.8) if (stoneOver(x, z) > 0.35) world.keepClear(x, z, 0.75);
     for (const c of [COURT, LOOKOUT]) world.keepClear(c.x, c.z, c.r + 0.7);
     for (const b of BASINS) {
       const r = b.r * 1.4 + 0.4;
@@ -291,6 +320,7 @@ export class HotSprings {
     for (let i = 0; i < index.count; i++) { const v = index.getX(i); tris[i * 3] = p.getX(v); tris[i * 3 + 1] = p.getY(v); tris[i * 3 + 2] = p.getZ(v); }
     dressing.solid('hotSprings', tris);
     this.places(dressing);
+    this.greenery(dressing);
     for (const t of this.things) dressing.place(t.asset, t.x, t.z, t.yaw, { y: t.y, solid: t.solid, far: t.far });
     this.signs = this.words.meshes(this.assets);
     // the water in the tub: as warm as the pool it comes from, frothing where the log pours into it
@@ -306,6 +336,21 @@ export class HotSprings {
   }
 
   private rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296; }
+
+  /** Ferns in the damp between the last blocks and along the outer side of the steps, daisies in the sun between them; in groups, not in a row. */
+  private greenery(dressing: Dressing): void {
+    const ferns = ['fernA', 'fernB', 'fernC', 'fernD'], S = 0.8;
+    for (let x = 293; x < 356; x += S) for (let z = -219; z < -188; z += S) {
+      const px = x + this.rnd() * S, pz = z + this.rnd() * S, kind = this.rnd(), size = this.rnd(), yaw = this.rnd() * 6.3, off = Math.abs(fromPath(px, pz));
+      if (off < 1.5 || stoneOver(px, pz) > 0.4 || [COURT, LOOKOUT, { ...HUT, r: 3 }, { ...STALL, r: 1.3 }, { ...from(SPOUT, 0, 0.9), r: 2.1 }, { ...from(SPOUT, 0, 2.6), r: 1.6 }].some((c) => Math.hypot(px - c.x, pz - c.z) < c.r + 0.5)) continue;
+      const beside = Math.max(stoneOver(px + 0.8, pz), stoneOver(px - 0.8, pz), stoneOver(px, pz + 0.8), stoneOver(px, pz - 0.8)) > 0.55, steps = px < 341 && off < 2.1 && fromPath(px, pz) * fromPath(330, -188) > 0;
+      if (!beside && !steps) continue;
+      const crowd = Math.sin(px * 0.83 + pz * 0.41) + Math.sin(pz * 1.07 - px * 0.37 + 2);      // -2 .. 2: thick here, nothing there
+      if (kind > 0.34 + crowd * 0.26) continue;
+      const daisy = !steps && crowd < 0.3, y = this.world.terrainAt(px, pz) - 0.04;
+      dressing.place(daisy ? 'bloomDaisy' : ferns[Math.floor(size * 97) % 4], px, pz, yaw, { y, scale: daisy ? 0.55 + size * 0.3 : 0.65 + size * 0.6, pitch: 0.12, far: 90 });
+    }
+  }
 
   /** The forecourt and the look-out: big flat stones in rings, fitted as they came, with a rim of field stones. */
   private places(dressing: Dressing): void {
