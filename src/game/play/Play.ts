@@ -43,6 +43,7 @@ import { Cups } from './Cups';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
+import { ReefSand } from './ReefSand';
 import { RiverRaft } from './RiverRaft';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
@@ -228,7 +229,7 @@ export class Play {
       this.lighthouse.onHorn = () => far.heard();
       this.toys.push(this.lighthouse, far);
     }
-    this.toys.push(this.beach, new Diggings(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
+    this.toys.push(this.beach, new Diggings(ctx, host.day), new ReefSand(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
     if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);

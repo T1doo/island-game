@@ -35,4 +35,5 @@ export const NEWS: News[] = [
   { who: 'yuer', after: 'door.boots', line: '[想]萤菇谷最高的那朵蘑菇底下，有一扇小门。|[笑]门口还晾着一双靴子，比我的手指头还短！' },
   { who: 'miduo', after: 'flies.drawn', line: '[想]湖上那些萤火虫会画画，你也看见了？|[笑]一笔都不用改，我可画不出来。' },
   { who: 'qinghe', after: 'maze.party', line: '[想]我有一套小茶具，昨天夜里不见了，今早又自己回来了。|[笑]洗得干干净净，壶底还沾着一片竹叶。' },
+  { who: 'daliu', after: 'reef.fizz', line: '[想]椰影礁上的那个 SOS，我划船去救过三回。|[摇]岛上连个人影都没有。|[笑]第三回我带了瓶汽水，第二天再去，就剩个空瓶子了。' },
 ];
