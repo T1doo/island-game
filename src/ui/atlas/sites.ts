@@ -4,6 +4,7 @@ import { beside, LENGTH, ropeAt } from '../../world/cable/line';
 import { ENDS, railAt } from '../../world/rail/line';
 import { out as mangrove, BRIDGE, HIDE, LANDING, RAMP, WALK as BOARDS } from '../../world/mangrove/plan';
 import { out as turtles, WALK as TURTLE_WALK } from '../../world/turtles/plan';
+import { ARM, HUT, out as mirror, WALK as MIRROR_WALK } from '../../world/mirror/plan';
 import { LAGOON } from '../../world/Harbor';
 import { JETTY as LAKE_JETTY } from '../../world/Lake';
 import { forestWays, lakeLanding } from '../../world/waysGround';
@@ -78,7 +79,7 @@ const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', station
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
-  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', flowers: '#c8452a', mangrove: '#3f7f4a', teaHill: '#4f7a2c', teaNorth: '#4f7a2c', pottery: '#a2552d', turtles: '#b07a2c', turtleUp: '#b07a2c', coastWest: '#c25a3c', coastNorth: '#3d6f86', garden: '#4f7a2f', orchard: '#4f7a2f', canopy: '#2f7d4f', canopyFoot: '#6f8f3a',
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', flowers: '#c8452a', mangrove: '#3f7f4a', teaHill: '#4f7a2c', teaNorth: '#4f7a2c', pottery: '#a2552d', turtles: '#b07a2c', turtleUp: '#b07a2c', coastWest: '#c25a3c', coastNorth: '#3d6f86', garden: '#4f7a2f', orchard: '#4f7a2f', canopy: '#2f7d4f', canopyFoot: '#6f8f3a', mirror: '#2f8fa0',
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */
@@ -147,6 +148,7 @@ export function collectByways(meta: WorldMeta): number[][][] {
     flat([at(RAMP.u, RAMP.w1), at(RAMP.u, BOARDS.w), at(BOARDS.u1, BOARDS.w), at(BOARDS.u0, BOARDS.w), at(BRIDGE.u, BRIDGE.w1), at(HIDE.u, HIDE.w)]),
     flat([at(RAMP.u, BOARDS.w), at(RAMP.u, LANDING.w1)]),
     flat([turtles(T.u, T.w0), turtles(T.u, T.w1)]), flat([turtles(T.hut, T.cross), turtles(T.pen, T.cross)]),
+    flat([mirror(0, MIRROR_WALK.w0), mirror(0, MIRROR_WALK.wd)]), flat([mirror(0, ARM.w), mirror(HUT.u, ARM.w)]),
   ];
 }
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameAssets, PropPart } from '../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../render/materials';
 import { sharedLayers } from '../sea/stone';
+import { melt } from '../render/melt';
 import { thinCards } from './thinCards';
 import type { World } from './World';
 
@@ -337,6 +338,7 @@ export class Vegetation {
           im.matrixAutoUpdate = false;
           im.frustumCulled = false;            // `update` has already chosen what to draw
           im.visible = false;
+          im.userData.unmirrored = batch.low || !!geo.getAttribute('aFruit');       // low plants and fruit (see Mirror)
           im.renderOrder = shadow ? 0 : lod - 3;       // in the view: before everything else, near models first
           (shadow ? this.casters : this.group).add(im);
           ds.meshes.push(im);
@@ -364,6 +366,20 @@ export class Vegetation {
     this.casters.children.sort((p, q) => top(q) - top(p));
     this.casters.visible = false;
     this.group.add(this.casters);
+  }
+
+  private swaps: [THREE.InstancedMesh, THREE.BufferGeometry, THREE.BufferGeometry][] | null = null;
+  /** For a picture in the water: while it is drawn the near plants wear their far models, and the largest of those are melted down further. */
+  plainer(on: boolean): void {
+    if (!this.swaps) {
+      const simple = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+      const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+        if (!simple.has(g)) simple.set(g, (g.index?.count ?? 0) > 1200 && !g.getAttribute('aFruit') ? melt(g, 0.5) : g);
+        return simple.get(g)!;
+      };
+      this.swaps = this.batches.flatMap((b) => (b.view.length > 1 && !b.low ? [0, 1].flatMap((l) => b.view[l].meshes.map((m, k): [THREE.InstancedMesh, THREE.BufferGeometry, THREE.BufferGeometry] => [m, m.geometry, plain(b.view[1].meshes[k].geometry)])) : []));
+    }
+    for (const [m, near, far] of this.swaps) m.geometry = on ? far : near;
   }
 
   private thinned(geo: THREE.BufferGeometry): THREE.BufferGeometry | null {
