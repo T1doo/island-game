@@ -19,10 +19,10 @@ HOUSES = {                                          # who lives there
     'liu': (17.0, -11.6, 0.4, 0),                   # 大刘 and 小鱼儿
     'mi': (-15.6, -13.2, 1.55, 0),                  # 米朵, a studio
     'tang': (-19.6, 2.2, 1.35, 1),                  # 小棠
-    'gui': (17.6, 4.2, -0.5, 3),                    # 阿贵, and 阿音 upstairs
+    'gui': (17.6, 3.0, -0.5, 3),                    # 阿贵, and 阿音 upstairs
     'peng': (-13.6, 17.6, -1.15, 2),                # 大鹏
     'shi': (1.0, 19.6, -0.95, 2),                   # 石头
-    'zhong': (15.4, 18.2, -0.95, 2),                # 老钟
+    'zhong': (15.4, 19.0, -0.95, 2),                # 老钟
 }
 PROBE_BOUNDS = (-26.0, -1.6, -20.5, 24.0, 8.6, 25.5)
 SHADES = ()
@@ -37,6 +37,11 @@ def build():
         getattr(rooms, name)(h)
         place(v, h.v, x, y, z, q)
     rooms.outdoors(v)
+    inside = v.col.extra['indoor']
+    for it in v.col.items:                          # what stands outside keeps its shadow in the sun and is drawn from further away
+        x, y, z = it['p']
+        if not any(r[0] < x < r[2] and r[1] < z < r[3] for r in inside):
+            it['o'] = 1
     v.col.extra['kit'] = 'village_kit'
     return v
 
@@ -117,10 +122,10 @@ def mi():
     h.steps(0.65, -2.7, wide=0.9)
     big = (0.55, 3.05)
     h.ground({'S': [win(-2.75, 1.0, sh='paint_sea'), door(-1.0, 'paint_mustard', '米朵画室的门'), dict(at=big[0], w=big[1] - big[0], sill=0.45, head=C0, kind='glass', panes=3, transoms=(1.1,))],
-              'E': [win(0.9, 1.6, 0.85, 2.2, panes=3)], 'W': [win(0.9, 1.2, sh='paint_sea')], 'N': [win(2.5, 1.2, 1.0, 2.1)]})
+              'E': [win(0.9, 1.6, 0.85, 2.2, panes=3)], 'W': [win(0.9, 1.2, sh='paint_sea')], 'N': [win(2.5, 1.2, 1.0, 2.1)]}, to=0.3)
     # the loft: the floor above covers the west half only
     lx = 0.3
-    v.slab(-X - H, -Z - H, lx, Z + H, F1, F1 - C0, 'wood_floor', 'ceiling', edge='wash_cream', holes=[h.hole])
+    v.slab(-X - H, -Z - H, lx, Z + H, F1, F1 - C0, 'wood_floor', 'ceiling', edge='wash_cream', holes=[h.hole], skip='D')
     for (a, c, b, d) in ((lx, -Z - H, X + H, -Z + H), (X - H, -Z + H, X + H, Z - H), (lx, Z - H, big[0], Z + H), (big[1], Z - H, X + H, Z + H)):
         v.block(a, C0, c, b, F1, d, 'plaster', skip='UD', lm=0.6, mats={'S' if d > 0 and c > 0 else 'N' if c < 0 and d < 0 else 'E': 'wash_cream', **({'E': 'wash_cream'} if b > X else {})})
     h.walls({'S': [win(-2.2, 1.2, 0.7, 1.9, sh='paint_sea'), dict(at=big[0], w=big[1] - big[0], sill=0.0, head=1.98, kind='glass', panes=3, transoms=(0.95,))],

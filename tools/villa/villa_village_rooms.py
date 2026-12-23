@@ -44,6 +44,17 @@ class Rooms:
     def back(self, name, x, y=YARD, off=0.0, **kw):
         self.P(name, x, y, -self.h.Z - H - off, 180, **kw)
 
+    def fence(self, kind, z, gate, x0, x1, wide=1.7, sides=0):
+        """Pickets along the front of the yard with a gap for the gate; `sides`: so many lengths back from its ends towards the house."""
+        for s, end in ((-1, x0), (1, x1)):
+            a = gate + s * wide / 2
+            n = max(0, round((end - a) * s / 1.6))
+            for i in range(n):
+                self.P(kind, a + s * 1.6 * (i + 0.5), YARD, z, 0 if s > 0 else 180)
+            c = a + s * 1.6 * n
+            for i in range(sides):
+                self.P(kind, c, YARD, z - 1.6 * (i + 0.5), 90)
+
 
 # ------------------------------------------------------------------------------------------------------------------- 海婶家
 def hai(h):
@@ -115,8 +126,11 @@ def hai(h):
     R.back('v_barrel', 2.3, off=0.36)
     R.side(-1, 'v_border_b', 2.3), R.side(-1, 'v_border', -0.6)
     R.side(1, 'v_border_c', 0.6), R.side(1, 'v_border', 1.7), R.side(1, 'v_climber_yellow', 2.7)
-    P('v_line', 0.0, YARD, -6.2, 0)
-    P('v_mailbox_sea', 2.9, YARD, f + 3.4, 0)
+    P('v_line', -1.4, YARD, -6.3, 0)
+    P('v_mailbox_sea', 0.55, YARD, f + 3.45, 0)
+    P('v_veg_cabbage', 3.7, YARD, -6.1), P('v_veg_carrot', 3.7, YARD, -7.45)
+    P('v_basket', -1.2, YARD, -5.1, 20)
+    R.fence('v_fence', f + 3.75, -0.9, -5.6, 5.6)
 
 
 # ------------------------------------------------------------------------------------------------------------- 大刘 and 小鱼儿
@@ -168,7 +182,9 @@ def liu(h):
     R.side(-1, 'v_border_c', 0.9), R.side(-1, 'v_border', 2.0)
     R.back('v_barrel', -2.9, off=0.36)
     R.back('v_border', 1.6), R.back('v_border_c', 2.8), R.back('v_border', 0.4)
-    P('v_mailbox', -1.6, YARD, f + 3.1)
+    P('v_mailbox', -1.35, YARD, f + 3.0)
+    P('v_veg_tomato', -0.9, YARD, -5.3), P('v_veg_carrot', 1.7, YARD, -5.3)
+    R.fence('v_fence', f + 3.3, 0.0, -5.2, 5.2)
 
 
 # --------------------------------------------------------------------------------------------------------------------- 米朵
@@ -184,7 +200,7 @@ def mi(h):
     S('v_pegs_mi', -1.87)
     # the studio under the great window
     P('v_easel', 1.55, 0, -0.35, -28)
-    P('v_paint_table', 2.55, 0, 0.35, -62)
+    P('v_paint_table', 2.62, 0, 0.48, -62)
     P('v_stool_mustard', 1.75, 0, 0.85)
     P('v_easel_b', 2.95, 0, -1.25, -50)
     N('v_canvases', 1.75)
@@ -214,7 +230,9 @@ def mi(h):
     R.side(-1, 'v_border', 0.9), R.side(-1, 'v_border_b', 2.0)
     R.back('v_barrel', -2.9, off=0.36)
     P('v_bench', 5.2, YARD, 0.8, 90)
-    P('v_mailbox_mustard', 0.7, YARD, f + 3.0)
+    P('v_mailbox_mustard', 0.35, YARD, f + 3.0)
+    P('v_veg_flowers', 2.6, YARD, f + 2.35)
+    R.fence('v_fence_blue', f + 3.3, -1.0, -5.4, 5.4)
 
 
 # --------------------------------------------------------------------------------------------------------------------- 小棠
@@ -258,7 +276,9 @@ def tang(h):
     R.side(1, 'v_border_c', 1.2), R.side(1, 'v_border', 2.3), R.side(1, 'v_border', 0.0)
     R.side(-1, 'v_border_c', 0.8), R.side(-1, 'v_border', -0.3)
     R.back('v_barrel', 3.2, off=0.36)
-    P('v_mailbox_mustard', 1.5, YARD, f + 3.1)
+    P('v_mailbox_mustard', 1.35, YARD, f + 3.0)
+    P('v_veg_flowers', -3.5, YARD, f + 2.0), P('v_veg_carrot', 3.5, YARD, f + 2.0)
+    R.fence('v_fence_wood', f + 3.3, 0.0, -5.4, 5.4)
 
 
 # ------------------------------------------------------------------------------------------------------- 阿贵, 阿音 upstairs
@@ -307,15 +327,17 @@ def gui(h):
     P('v_porch_lamp', g + 0.004, 1.75, 0.85, 90)
     P('v_mat', -0.5, -0.02, f + 0.32)
     P('v_shoes_gui', 0.1, -0.02, f + 0.22)
-    P('v_grill', g + 3.5, YARD, 0.6, -90)
-    P('v_table_sage', g + 1.75, YARD, 2.9, 0)
-    P('v_bench', g + 1.75, YARD, 3.65, 180)
-    P('v_stool_sage', g + 1.4, YARD, 2.2), P('v_stool_sage', g + 2.1, YARD, 2.2)
-    P('v_woodpile_s', g + 3.2, YARD, -1.6, -90)
+    P('v_grill', g + 2.9, YARD, 0.6, -90)
+    P('v_table_sage', g + 1.6, YARD, 2.9, 0)
+    P('v_bench', g + 1.6, YARD, 3.65, 180)
+    P('v_stool_sage', g + 1.25, YARD, 2.2), P('v_stool_sage', g + 1.95, YARD, 2.2)
+    P('v_woodpile_s', g + 2.9, YARD, -1.6, -90)
     R.front('v_border_c', 1.6), R.front('v_border', 2.7), R.front('v_border_b', -2.7), R.front('v_climber_red', -3.55)
     R.side(-1, 'v_border', 0.9), R.side(-1, 'v_border_c', -0.3), R.side(-1, 'v_border', 2.1)
     R.back('v_barrel', -3.0, off=0.36)
-    P('v_mailbox_sage', -1.8, YARD, f + 1.9)
+    P('v_mailbox_sage', -1.85, YARD, f + 2.7)
+    P('v_veg_tomato', 1.6, YARD, -4.9), P('v_veg_cabbage', -0.9, YARD, -4.9)
+    R.fence('v_fence_wood', f + 3.0, -0.5, -4.6, 4.2)
 
 
 # --------------------------------------------------------------------------------------------------------------------- 大鹏
@@ -358,7 +380,9 @@ def peng(h):
     R.side(1, 'v_border_b', 1.0), R.side(1, 'v_border', 2.1)
     R.side(-1, 'v_border_b', 1.0), R.side(-1, 'v_border', 2.1)
     R.back('v_barrel', 1.9, off=0.36)
-    P('v_mailbox_sea', 1.0, YARD, f + 3.2)
+    P('v_mailbox_sea', 0.95, YARD, f + 3.1)
+    P('v_veg_pumpkin', -0.6, YARD, -4.9)
+    R.fence('v_fence_blue', f + 3.4, -0.4, -4.4, 4.4)
 
 
 # --------------------------------------------------------------------------------------------------------------------- 石头
@@ -398,10 +422,15 @@ def shi(h):
     P('v_bench_red', 2.35, YARD, f + 0.5)
     R.front('v_border', -2.2), R.front('v_climber_red', -3.5)
     R.side(1, 'v_border_c', 1.2), R.side(1, 'v_border', 0.0), R.side(1, 'v_border_c', -1.2)
-    R.side(-1, 'v_woodpile_s', 1.9)
+    R.side(-1, 'v_border', 1.5)
     R.side(-1, 'v_border', -1.6)
     R.back('v_barrel', 3.0, off=0.36)
-    P('v_mailbox', 1.7, YARD, f + 3.0)
+    P('v_mailbox', 1.4, YARD, f + 3.05)
+    # the wood yard beside the lane
+    P('v_woodpile', -5.75, YARD, 0.6, 90)
+    P('v_block', -5.0, YARD, 3.4, 10)
+    P('v_veg_tomato', 0.4, YARD, -4.9)
+    R.fence('v_fence_wood', f + 3.4, 0.05, 0.9, 5.2)
 
 
 # --------------------------------------------------------------------------------------------------------------------- 老钟
@@ -444,7 +473,9 @@ def zhong(h):
     R.side(1, 'v_border_c', 1.1), R.side(1, 'v_border', 2.1), R.side(1, 'v_border', -0.2)
     R.side(-1, 'v_border', 1.1), R.side(-1, 'v_border_c', 0.0)
     P('v_bench', -4.9, YARD, 0.8, -90)
-    P('v_mailbox_white', 1.6, YARD, f + 3.0)
+    P('v_mailbox_white', 1.35, YARD, f + 3.05)
+    P('v_veg_flowers', 2.7, YARD, f + 1.9)
+    R.fence('v_fence', f + 3.4, 0.0, -4.0, 4.0)
 
 
 # ------------------------------------------------------------------------------------------------------ the square and the gardens
@@ -453,7 +484,7 @@ def outdoors(v):
     P('v_well', 3.5, 0, -1.0, 12)
     P('v_treebench', -4.5, 0, 1.5, 0)
     P('v_sign', 12.8, 0.02, -3.0, 90)
-    for (x, y, z, yaw) in ((-1.6, 0, -6.6, 0), (7.4, 0, 3.2, -90), (-9.6, 0, -4.2, 90), (-8.6, -0.3, 9.6, 90), (8.2, -0.6, 13.0, -90), (11.2, 0.0, -5.2, 180)):
+    for (x, y, z, yaw) in ((-1.6, 0, -6.6, 0), (7.4, 0, 3.2, -90), (-9.6, 0, -4.2, 90), (-8.6, -0.3, 9.6, 90), (7.6, -0.75, 10.6, 90), (11.2, 0.0, -5.2, 180)):
         P('v_post_lamp', x, y, z, yaw)
     P('v_barrow', 0.8, 0, 5.3, 25)
     P('v_bench', 5.6, 0, -5.6, 0)

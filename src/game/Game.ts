@@ -72,6 +72,8 @@ import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
 import { applyPottery } from '../world/pottery/ground';
+import { applyVillage } from '../world/village/ground';
+import { VillageGround } from '../world/village/VillageGround';
 import { Pottery } from '../world/pottery/Pottery';
 import { Bay } from '../world/Bay';
 import { applyIsles } from '../world/isles/ground';
@@ -350,6 +352,7 @@ export class Game {
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
+    applyVillage(assets);        // the yards, the square and the lanes of the residents' village
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
@@ -395,6 +398,7 @@ export class Game {
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    new VillageGround(this.world, this.landmarks);                                        // the lamps along the lanes of the residents' village
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on

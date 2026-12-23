@@ -1,4 +1,5 @@
 import type { WorldMeta } from '../../core/Assets';
+import { LANES } from '../../world/village/plan';
 import { POIS, TRAILS, VILLA_SITES, ZONES, type PlanPoint } from '../../world/plan';
 import { beside, LENGTH, ropeAt } from '../../world/cable/line';
 import { ENDS, railAt } from '../../world/rail/line';
@@ -70,6 +71,7 @@ const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', station
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
   main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', mangrove: '#3f7f4a', turtles: '#b07a2c', turtleUp: '#b07a2c',
+  ...Object.fromEntries(LANES.map((id) => [id, '#a5562e'])),
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */

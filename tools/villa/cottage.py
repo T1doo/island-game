@@ -100,17 +100,19 @@ class Cottage:
                         bx(g, along_x, p + 0.035, r - 0.035, ya + 0.035, yb - 0.035, *d(0.0225, 0.031), m)
 
     # ------------------------------------------------------------------ floors
-    def ground(self, ops, plinth='fieldstone', ceiling='larch_board', beams='larch', quoins=None):
+    def ground(self, ops, plinth='fieldstone', ceiling='larch_board', beams='larch', quoins=None, to=None):
+        """`to`: the floor above reaches only as far as this x; beyond it the room is open to the roof."""
         v, X, Z = self.v, self.X, self.Z
+        self.to = X - H if to is None else to
         v.slab(-X - H, -Z - H, X + H, Z + H, 0.0, 0.2, self.floors[0], 'concrete', edge=plinth, lm_bottom=0, skip='D')
         p = 0.07                                                   # the plinth stands proud of the wall
         for (a, c, b, d) in ((-X - H - p, Z - H, X + H + p, Z + H + p), (-X - H - p, -Z - H - p, X + H + p, -Z + H), (-X - H - p, -Z + H, -X + H, Z - H), (X - H, -Z + H, X + H + p, Z - H)):
             v.block(a, -2.6, c, b, -0.2, d, plinth, skip='D', lm=0.4, mats={'U': 'stone_grey'}, lod=True)
         self.walls(ops, 0.0, C0, self.low, self.inside[0])
-        v.ceiling(-X + H, -Z + H, X - H, Z - H, C0 + 0.03, ceiling) if not getattr(self, 'hole', None) else self._boards(ceiling)
+        v.ceiling(-X + H, -Z + H, self.to, Z - H, C0 + 0.022, ceiling) if not getattr(self, 'hole', None) else self._boards(ceiling)
         for i in range(max(2, round(self.W / 1.15))):              # joists
             x = -X + (i + 0.5) * self.W / max(2, round(self.W / 1.15))
-            for z0, z1 in self._joist(x):
+            for z0, z1 in self._joist(x) if x < self.to - 0.05 else ():
                 v.trim.box(x - 0.055, C0 - 0.16, z0, x + 0.055, C0 + 0.01, z1, beams, 'U')
         if quoins:
             for sx in (-1, 1):
@@ -126,8 +128,8 @@ class Cottage:
 
     def _boards(self, mat):
         v, X, Z = self.v, self.X - H, self.Z - H
-        for (a, c, b, d) in v._cells(-X, -Z, X, Z, [self.hole]):
-            v.ceiling(a, c, b, d, C0 + 0.03, mat)
+        for (a, c, b, d) in v._cells(-X, -Z, self.to, Z, [self.hole]):
+            v.ceiling(a, c, b, d, C0 + 0.022, mat)
 
     def steps(self, x_foot, x_head, z0=None, wide=0.94, tread='larch', n=15):
         """Stairs along the back wall from (x_foot) up to (x_head); makes the hole in the floor above. Call before `ground`."""
@@ -140,7 +142,7 @@ class Cottage:
         """The upper floor: slab with the hole of the stairs, its walls, a band round the outside, railing round the hole."""
         v, X, Z = self.v, self.X, self.Z
         h = getattr(self, 'hole', None)
-        v.slab(-X - H, -Z - H, X + H, Z + H, F1, F1 - C0, self.floors[1], 'ceiling', edge=edge or self.up, holes=[h] if h else (), lod=None, skip='')
+        v.slab(-X - H, -Z - H, X + H, Z + H, F1, F1 - C0, self.floors[1], 'ceiling', edge=edge or self.up, holes=[h] if h else (), lod=None, skip='D')
         self.walls(ops, F1, self.eave + self.pitch * H, self.up, self.inside[1])
         if band:
             e = 0.028

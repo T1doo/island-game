@@ -5,7 +5,7 @@ import type { World } from '../world/World';
 import { MaterialLibrary } from './materials';
 import { VILLAS, type VillaSite, toWorld } from './sites';
 import { stationById } from '../game/tv/stations';
-import { LOADED, SHOWN, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
+import { LOADED, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
 export interface VillaOffer { text: string; act: () => void; hint?: string; at?: Hold | null; knob?: boolean }
@@ -153,7 +153,7 @@ export class Villas {
       v.hold = this.hold || this.villas.some((o) => o !== v && o.loading);      // one after the other
       v.update(dt, player, hour, time, loose, camera);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
-      if (v.ready && d < SHOWN) near = true;
+      if (v.ready && d < v.shown) near = true;
       if (v.ready && d < 60 && lamp === 0) {
         const l = v.local(player, this.tmp);
         l.y += 1.1;

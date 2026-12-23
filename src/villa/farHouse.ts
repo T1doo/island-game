@@ -98,20 +98,21 @@ export function gatherWalls(root: THREE.Object3D, list: { mesh: THREE.Mesh; colo
 /** What the vertices of a part say about its surface, where its material no longer does (MaterialLibrary.mix). */
 export interface Finish { colour: THREE.Color; finish: [number, number] }
 
-/** Copies of several parts as one geometry: with a picture's coordinates (`finish` null), or with colour and finish in the vertices. Nothing is left out. */
-export function weld(list: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; finish: Finish | null }[]): THREE.BufferGeometry {
+/** Copies of several parts as one geometry: with a picture's coordinates (`finish` null), with colour and finish in the vertices, or (`all`) with both and what they have of the light maps' coordinates. Nothing is left out. */
+export function weld(list: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; finish: Finish | null }[], all = false): THREE.BufferGeometry {
   let nv = 0, ni = 0;
   for (const { geometry: g } of list) { const c = g.getAttribute('position').count; nv += c; ni += g.index?.count ?? c; }
   const mixed = !!list[0].finish, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-  const uv = mixed ? null : new Float32Array(nv * 2), col = mixed ? new Float32Array(nv * 3) : null, fin = mixed ? new Float32Array(nv * 2) : null;
+  const uv = mixed && !all ? null : new Float32Array(nv * 2), uv1 = all && list[0].geometry.getAttribute('uv1') ? new Float32Array(nv * 2) : null, col = mixed ? new Float32Array(nv * 3) : null, fin = mixed ? new Float32Array(nv * 2) : null;
   let k = 0, ii = 0;
   for (const { geometry: g, matrix, finish } of list) {
-    const p = g.getAttribute('position'), a = g.getAttribute('normal'), u = g.getAttribute('uv'), c = g.getAttribute('color'), idx = g.index, from = k, flip = matrix.determinant() < 0;
+    const p = g.getAttribute('position'), a = g.getAttribute('normal'), u = g.getAttribute('uv'), c = g.getAttribute('color'), u1 = uv1 ? g.getAttribute('uv1') : null, idx = g.index, from = k, flip = matrix.determinant() < 0;
     nm.getNormalMatrix(matrix);
     for (let i = 0; i < p.count; i++, k++) {
       v.fromBufferAttribute(p, i).applyMatrix4(matrix).toArray(pos, k * 3);
       n.fromBufferAttribute(a, i).applyMatrix3(nm).normalize().toArray(nor, k * 3);
       if (uv && u) { uv[k * 2] = u.getX(i); uv[k * 2 + 1] = u.getY(i); }
+      if (uv1 && u1) { uv1[k * 2] = u1.getX(i); uv1[k * 2 + 1] = u1.getY(i); }
       if (finish) {
         const o = finish.colour;
         col![k * 3] = o.r * (c ? c.getX(i) : 1); col![k * 3 + 1] = o.g * (c ? c.getY(i) : 1); col![k * 3 + 2] = o.b * (c ? c.getZ(i) : 1);
@@ -124,6 +125,7 @@ export function weld(list: { geometry: THREE.BufferGeometry; matrix: THREE.Matri
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (uv1) geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
   if (col) { geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('aFinish', new THREE.BufferAttribute(fin!, 2)); }
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();

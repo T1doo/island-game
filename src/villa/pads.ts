@@ -16,7 +16,7 @@ export function applyVillaPads(assets: GameAssets): void {
     const f = s.flat, reach = Math.max(Math.abs(f[0]), Math.abs(f[1]), Math.abs(f[2]), Math.abs(f[3])) * 1.5 + s.blend;
     const i0 = Math.max(0, Math.floor((s.x - reach + half) / cell)), i1 = Math.min(n - 1, Math.ceil((s.x + reach + half) / cell));
     const j0 = Math.max(0, Math.floor((s.z - reach + half) / cell)), j1 = Math.min(n - 1, Math.ceil((s.z + reach + half) / cell));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (!s.ground) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const [lx, lz] = toLocal(s, -half + i * cell, -half + j * cell);
       for (const [cx, cz, r, level, blend] of s.rounds ?? []) {
         const q = Math.hypot(lx - cx, lz - cz) - r;
@@ -78,7 +78,7 @@ function digBowl(assets: GameAssets, s: VillaSite): void {
 export function clearVillaPads(world: World): void {
   const step = 4, r = 3.6;
   for (const s of VILLAS) {
-    for (const f of [s.flat, ...(s.clear ?? [])]) {
+    for (const f of [...(s.ground ? [] : [s.flat]), ...(s.clear ?? [])]) {
       for (let lx = f[0] + 1; lx <= f[2] - 1 + 0.01; lx += step) for (let lz = f[1] + 1; lz <= f[3] - 1 + 0.01; lz += step) {
         const [x, z] = toWorld(s, Math.min(lx, f[2] - 1), Math.min(lz, f[3] - 1));
         world.keepClear(x, z, r);
