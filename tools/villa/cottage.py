@@ -158,7 +158,8 @@ class Cottage:
         """Stairs along the back wall from (x_foot) up to (x_head); makes the hole in the floor above. Call before `ground`."""
         z0 = -self.Z + H + 0.02 if z0 is None else z0
         self.stairs = (x_foot, x_head, z0, z0 + wide, tread, n)
-        a, b = sorted((x_foot + (0.75 if x_foot < x_head else -0.75), x_head))
+        # open almost down to the foot: who comes down has their head under the edge of the floor long before it is that low
+        a, b = sorted((x_foot + (0.3 if x_foot < x_head else -0.3), x_head))
         self.hole = (a, z0 - 0.04, b, z0 + wide + 0.02)
 
     def upper(self, ops, band='white', rail='larch', edge=None):
@@ -174,12 +175,12 @@ class Cottage:
         if h:
             xf, xh, z0, z1, tread, n = self.stairs
             v.stair(z0, z1, xf, xh, 0.0, F1, n, axis='x', tread=tread, open_sides=('+',), rail_h=0.92, timber=rail)
-            self.railing(h[0], h[3] + 0.03, h[2], h[3] + 0.03, F1, rail)
+            self.railing(h[0], h[3] + 0.03, h[2], h[3] + 0.03, F1, rail, over=0.07)
             low = h[0] if xf < xh else h[2]                        # the end above the foot of the stairs
             self.railing(low, h[1] + 0.04, low, h[3] + 0.03, F1, rail, ends=(True, False))
 
-    def railing(self, x0, z0, x1, z1, y, mat='larch', h=0.94, solid=True, ends=(True, True)):
-        """Balusters between square posts under a rounded rail; `ends`: which of its two end posts it makes (a corner needs one)."""
+    def railing(self, x0, z0, x1, z1, y, mat='larch', h=0.94, solid=True, ends=(True, True), over=0.15):
+        """Balusters between square posts under a rounded rail; `ends`: which of its two end posts it makes (a corner needs one); `over`: how far it is solid on its other side (over the stairs: a passage beside them keeps its width)."""
         v, along_x = self.v, abs(z1 - z0) < 1e-6
         a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
         c = z0 if along_x else x0
@@ -194,7 +195,7 @@ class Cottage:
             m = a + (b - a) * i / n
             bx(m - 0.015, m + 0.015, y + 0.13, y + h - 0.045, 0.015)
         if solid:
-            v._cbox(along_x, a, b, y, y + h, c - 0.15, c + 0.15, cam=False)
+            v._cbox(along_x, a, b, y, y + h, c - 0.15, c + over, cam=False)
 
     # ------------------------------------------------------------------ roof
     def under(self, z):

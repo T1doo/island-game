@@ -255,7 +255,7 @@ export class VillageLife implements Toy {
   }
   private swingHands(): void {
     const grip = (y: number) => (_t: number, k: Contact) => { if (!this.chop) return false; k.at.set(0, y, 0.004).applyMatrix4(this.axe.matrixWorld); k.into.set(0, 1, 0).transformDirection(this.axe.matrixWorld); k.fingers.set(0, 0, 1).transformDirection(this.axe.matrixWorld); k.curl = 1; k.fist = true; return true; };
-    this.play.player.touch.start({ seconds: 1e6, bow: 0.6, eyes: this.world(0, 0.72, 0.18, this.block), L: grip(0.06), R: grip(0.2) });
+    this.play.player.touch.start({ seconds: 1e6, bow: 0.6, eyes: this.world(0, 0.55, 0.3, this.block), L: grip(0.06), R: grip(0.2) });
   }
   private split(): void {
     this.go(this.block, 0, 1.0, Math.PI, () => {

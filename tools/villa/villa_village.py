@@ -66,7 +66,7 @@ def hai():
     for k, q in enumerate(ops):
         h.leaf(v.doors[d0 + k][0], True, zc, q, F1)
     v.wall(-0.6, zc + INT / 2, -0.6, Z - H, F1, yt, INT, ('plaster_warm', 'wash_sky'))
-    d0, q = len(v.doors), door(-1.75, 'white', '浴室门', w=0.8, head=2.1)
+    d0, q = len(v.doors), door(-1.75, 'white', '浴室门', w=0.8, head=2.1, hinge='b')
     v.wall(xb, -Z + H, xb, zc - INT / 2, F1, yt, INT, ('plaster_warm', 'bath_tile'), openings=[q])
     h.leaf(v.doors[d0][0], False, xb, q, F1)
     swap([g for g, _ in v.doors[d0 - 2:]], 'bronze', 'black_metal')
@@ -126,6 +126,7 @@ def mi():
               'E': [win(0.9, 1.6, 0.85, 2.2, panes=3)], 'W': [win(0.9, 1.2, sh='paint_sea')], 'N': [win(2.5, 1.2, 1.0, 2.1)]}, to=0.3)
     # the loft: the floor above covers the west half only
     lx = 0.3
+    h.hole = (*h.hole[:2], lx - 0.14, h.hole[3])
     v.slab(-X - H, -Z - H, lx, Z + H, F1, F1 - C0, 'wood_floor', 'ceiling', edge='wash_cream', holes=[h.hole], skip='D')
     for (a, c, b, d) in ((lx, -Z - H, X + H, -Z + H), (X - H, -Z + H, X + H, Z - H), (lx, Z - H, big[0], Z + H), (big[1], Z - H, X + H, Z + H)):
         v.block(a, C0, c, b, F1, d, 'plaster', skip='UD', lm=0.6, mats={'S' if d > 0 and c > 0 else 'N' if c < 0 and d < 0 else 'E': 'wash_cream', **({'E': 'wash_cream'} if b > X else {})})
@@ -144,7 +145,7 @@ def mi():
     xf, xh, z0, z1, tread, n = h.stairs
     v.stair(z0, z1, xf, xh, 0.0, F1, n, axis='x', tread=tread, open_sides=('+',), rail_h=0.92, timber='larch')
     hh = h.hole
-    h.railing(hh[0], hh[3] + 0.03, min(hh[2], lx - 0.05), hh[3] + 0.03, F1)
+    h.railing(hh[0], hh[3] + 0.03, min(hh[2], lx - 0.05), hh[3] + 0.03, F1, over=0.07)
     h.railing(lx - 0.05, hh[3] + 0.03, lx - 0.05, Z - H, F1, ends=(False, True))
     v.trim.box(lx - 0.12, C0 - 0.28, -Z + H, lx + 0.02, F1 - 0.02, Z - H, 'larch')
     h.gables('wash_cream', 'plaster')
@@ -204,7 +205,7 @@ def gui():
     v.ceiling(-X + H, -Z + H, X - H, Z - H, h.eave, 'larch_board')
     for x in (-2.7, -0.9, 0.9, 2.7):
         v.trim.box(x - 0.06, h.eave - 0.16, -Z + H, x + 0.06, h.eave - 0.025, Z - H, 'larch', 'U')
-    zc, xb, yt = -1.15, 0.75, h.eave                              # a passage along the stairs, 阿贵's room and the lodger's
+    zc, xb, yt = -1.0, 0.75, h.eave                              # a passage along the stairs, 阿贵's room and the lodger's
     d0, ops = len(v.doors), [door(-0.6, 'white', '阿贵的房门', w=0.9, head=2.1), door(2.1, 'white', '阿音的房门', w=0.9, head=2.1)]
     v.wall(-X + H, zc, X - H, zc, F1, yt, INT, ('plaster', 'plaster'), openings=ops)
     for k, q in enumerate(ops):

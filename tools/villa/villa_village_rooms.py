@@ -104,8 +104,8 @@ def hai(h):
     # the bath
     P('bathtub', 4.27, y + 0.01, -2.3, 180)
     N('toilet', 2.5, y + 0.01, off=0.31)
-    P('vanity_oak', 3.05, y + 0.01, -1.6, 180)
-    P('mirror', 3.05, F1 + 1.62, -1.33, 180)
+    N('vanity_oak', 3.34, y + 0.01, off=0.28)
+    P('mirror', 3.2, F1 + 1.62, -1.33, 180)
     P('bath_mat', 3.45, y + 0.01, -2.3, 90)
     P('v_lamp_white', 3.2, h.eave, -2.3)
     # the landing
@@ -301,7 +301,7 @@ def gui(h):
     S('v_pegs_gui', -1.45)
     P('v_lamp_white', -2.2, C0, 0.7)
     # 阿贵's room
-    y, wall = UP, -1.15 + 0.07
+    y, wall = UP, -1.0 + 0.07
     W('v_bed_gui', 1.05, y, off=1.02)
     W('v_night_sage', 0.05, y, off=0.2)
     P('v_wardrobe_sage', -2.55, y, wall + 0.275, 0)
