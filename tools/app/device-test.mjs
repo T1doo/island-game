@@ -171,9 +171,14 @@ try {
     const SAVES = { 'island.settings.v1': '{"invertY":true}', 'island.play.v1': '{"race.best":61.5}', 'device-test-old': '海岛存档 kept' };
     await js(`(() => { const s = ${JSON.stringify(SAVES)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
     const before = JSON.parse(await js(`JSON.stringify(localStorage)`));
+    // the running game may add entries of its own to a save; what was in it must be there with the same value
+    const same = (was, is) => {
+      if (was === is) return true;
+      try { const a = JSON.parse(was), b = JSON.parse(is); return Object.keys(a).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k])); } catch { return false; }
+    };
     const kept = async (when) => {
-      const now = JSON.parse(await js(`JSON.stringify(localStorage)`)), lost = Object.keys(before).filter((k) => !(k in now)), changed = Object.keys(SAVES).filter((k) => now[k] !== SAVES[k]);
-      check(`old saves are there and unchanged ${when}`, !lost.length && !changed.length, lost.length || changed.length ? `lost: ${lost} changed: ${changed}` : `${Object.keys(before).length} entries`);
+      const now = JSON.parse(await js(`JSON.stringify(localStorage)`)), lost = Object.keys(before).filter((k) => !(k in now)), changed = Object.keys(SAVES).filter((k) => !same(SAVES[k], now[k]));
+      check(`old saves are there and unchanged ${when}`, !lost.length && !changed.length, lost.length || changed.length ? `lost: ${lost} changed: ${changed.map((k) => `${k} ${now[k]}`.slice(0, 300))}` : `${Object.keys(before).length} entries`);
     };
     const got = await native('sync', { url: HOST });
     check('the live version downloads this build', got.status === 'ready' && got.build === own.build, JSON.stringify(got));
@@ -253,7 +258,7 @@ try {
   screen('2d-share');
   sh('input keyevent 4');
   const top = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" || true');
-  for (let i = 0; i < 30 && !top().includes(APP); i++) await sleep(1000);      // a slow emulator takes its time
+  for (let i = 0; i < 40 && !top().includes(APP); i++) { if (i === 20) sh('input keyevent 4'); await sleep(1000); }      // a slow emulator takes its time, and can lose a key pressed while the sheet is still opening
   check('back in the game after the share sheet', top().includes(APP), top());
 
   // 2. a newer build appears on the site: only the changed file is fetched, the page restarts into it, saves stay

@@ -81,8 +81,11 @@
         // for a phone. Asking for large pieces of memory (which cost nothing as long as nothing is written into them) makes
         // the browser look, and each look is noticed by an object thrown away for it.
         function tidy(then) {
-          var used = window.performance && performance.memory && performance.memory.usedJSHeapSize;
-          if (!(used > 3e8) || !window.FinalizationRegistry) return then();
+          // The figure is only as fresh as the browser's last look (up to twenty minutes old), so a note is left as well: it
+          // lasts as long as this tab does, and says that an island has been open in it.
+          var used = window.performance && performance.memory && performance.memory.usedJSHeapSize, before = false;
+          try { before = sessionStorage.getItem('island.open') === '1'; sessionStorage.setItem('island.open', '1'); } catch (e) { /* then the figure has to do */ }
+          if (!(used > 3e8 || before) || !window.FinalizationRegistry) return then();
           var looks = 0, turns = 0, held = [], note = document.createElement('p');
           var seen = new FinalizationRegistry(function () { looks++; mark(); });
           function mark() { seen.register({}, 0); }
