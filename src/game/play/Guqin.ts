@@ -5,6 +5,7 @@ import type { Villas } from '../../villa/Villas';
 import type { Interact } from '../Interact';
 import { smooth, type PlayCtx, type Toy } from './kit';
 import { qinSongs, type QinSong } from './guqinSongs';
+import { Listener } from './Listener';
 import { QinSound, type Ringing } from './qinSound';
 import '../../ui/study/study.css';
 
@@ -41,6 +42,7 @@ export class Guqin implements Toy {
   private known = new Set<Villa>();
   private villas: Villas | null = null;
   private sound: QinSound;
+  private listener: Listener;
   private at: Qin | null = null;
   private songNo = 0;
   private song: QinSong | null = null;
@@ -63,6 +65,7 @@ export class Guqin implements Toy {
 
   constructor(private ctx: PlayCtx) {
     this.sound = new QinSound(ctx.audio.engine);
+    this.listener = new Listener(ctx);
     window.addEventListener('keydown', (e) => {
       if (!this.own || this.asleep || e.code === 'Escape' || /^F\d/.test(e.code) || e.ctrlKey || e.metaKey) return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -111,6 +114,8 @@ export class Guqin implements Toy {
   // ---------------------------------------------------------------- a piece
   private begin(): void {
     this.sound.prepare(); this.sound.hush();
+    if (this.song) this.listener.end(false);
+    if (this.at) this.listener.begin(this.at.at);
     const s = this.upcoming;
     this.songNo++; this.song = s; this.t = -1.2; this.next = 0;
     this.tracks = { L: [], R: [] };
@@ -125,7 +130,7 @@ export class Guqin implements Toy {
     const p = bell ? 0.5 : part;
     if (p < 0.97) L.push({ t, x: BRIDGE - (BRIDGE - NUT) * Math.max(0.42, p), z });
   }
-  private stop(): void { this.song = null; this.sound.hush(); }
+  private stop(): void { if (this.song) this.listener.end(false); this.song = null; this.sound.hush(); }
   private look(): void { if (this.at) { this.looked = true; this.ctx.face(this.ctx.player.yaw, undefined, 0.95); } }
   private playOn(dt: number): void {
     const s = this.song!;
@@ -135,7 +140,8 @@ export class Guqin implements Toy {
       if (n.bell) this.sound.bell(hz(n.key), v, late); else this.sound.pluck(hz(n.key), v, late, n.slide ? hz(n.key - n.slide) : 0);
     }
     this.ctx.audio.duck(0.04, 1.5);
-    if (this.t > s.length) { this.song = null; this.ctx.notify(`《${s.name}》弹完了`); }
+    this.listener.play(this.t, s.length);
+    if (this.t > s.length) { this.song = null; this.listener.end(true); this.ctx.notify(`《${s.name}》弹完了`); }
   }
 
   // ---------------------------------------------------------------- by oneself
@@ -205,8 +211,9 @@ export class Guqin implements Toy {
   }
 
   // ---------------------------------------------------------------- every frame
-  update(dt: number, _time: number, input: Input | null): void {
+  update(dt: number, time: number, input: Input | null): void {
     this.asleep = !input;
+    this.listener.update(dt, time);
     if ((this.wait -= dt) <= 0) { this.wait = 0.5; this.find(); }
     const p = this.ctx.player, at = this.seat(), close = !at ? 0 : this.own ? 1 : 0.4;
     this.close = Math.abs(close - this.close) < 0.004 ? close : this.close + (close - this.close) * (1 - Math.exp(-dt * 3.5));

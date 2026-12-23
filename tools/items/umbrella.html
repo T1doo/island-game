@@ -1,0 +1,24 @@
+<!doctype html><html><body style="margin:0;background:#cfe0ea"><script type="module">
+// The umbrella by itself. ?views=yaw,elev,open;…&cols=2  or  ?icon (the picture for the bag, on nothing)
+import * as THREE from 'three';
+import { UmbrellaModel } from '/src/game/items/umbrellaModel.ts';
+import { G } from '/src/render/globals.ts';
+const q = new URLSearchParams(location.search), icon = q.has('icon'), W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setScissorTest(true); document.body.append(r.domElement);
+if (icon) document.body.style.background = 'transparent';
+const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff2dc, 3);
+sun.position.set(1.4, 3, 1.8); scene.add(sun, new THREE.HemisphereLight(0xcfe4ff, 0xb59f7a, 1.6));
+G.uSunDir.value.copy(sun.position).normalize(); G.uSunColor.value.setRGB(3, 2.85, 2.6);
+const u = new UmbrellaModel(); scene.add(u.group);
+const views = icon ? [[0.5, 0.42, 1]] : (q.get('views') || '0.5,0.5,1;0.5,-0.5,1;0.5,0.1,0.4;0.5,0.1,0').split(';').map((s) => s.split(',').map(Number)), cols = icon ? 1 : +(q.get('cols') || 2), rows = Math.ceil(views.length / cols);
+if (icon) u.group.rotation.set(0.2, 0.9, -0.62, 'ZXY');
+views.forEach(([yaw, elev, open, zoom = 1], i) => {
+  u.set(open);
+  const cam = new THREE.PerspectiveCamera(24, (W / cols) / (H / rows), 0.05, 50), d = 3.1 / zoom, y = +(q.get('y') || (icon ? 0.36 : 0.42)), x = icon ? 0.235 : 0;
+  cam.position.set(x + Math.sin(yaw) * Math.cos(elev) * d, y + Math.sin(elev) * d, Math.cos(yaw) * Math.cos(elev) * d); cam.lookAt(x, y, 0);
+  r.setViewport((i % cols) * W / cols, H - (Math.floor(i / cols) + 1) * H / rows, W / cols, H / rows); r.setScissor((i % cols) * W / cols, H - (Math.floor(i / cols) + 1) * H / rows, W / cols, H / rows);
+  r.render(scene, cam);
+});
+window.__done = true;
+</script></body></html>
