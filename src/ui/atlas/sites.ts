@@ -39,7 +39,7 @@ interface KindDef {
 export const KINDS: Record<SiteKind, KindDef> = {
   spawn: { label: '出发点', color: '#d9573f', rank: 0, d: 'M6 3h2v18H6z M9 4.5h9.5l-2.8 3.5 2.8 3.5H9z' },
   summit: { label: '山顶', color: '#7b5a3c', rank: 0, d: 'M1.5 20 9 6.5l3.6 6.2 2.4-3.6L22.5 20z M9 9.6l-1.9 3.5 1.9-1.1 1.9 1.1z' },
-  village: { label: '村落 · 集市', color: '#a2552d', rank: 1, d: 'M2 12.2 7.5 7l5.5 5.2V20H2z M5.8 20v-4h3.4v4z M14.5 12.4l3.5-3.6 4 4V20h-7.5z' },
+  village: { label: '村落集市', color: '#a2552d', rank: 1, d: 'M2 12.2 7.5 7l5.5 5.2V20H2z M5.8 20v-4h3.4v4z M14.5 12.4l3.5-3.6 4 4V20h-7.5z' },
   camp: { label: '营地', color: '#b3622a', rank: 1, d: 'M12 3.5 2.5 20h19z M12 11.5 9 20h6z' },
   viewpoint: { label: '观景点', color: '#7a4f9a', rank: 1, d: 'M12 2.5l.9 2.3c2.2 2.1 5 3.5 8.6 4.2v1.6h-3V19H20v2H4v-2h1.5v-8.4h-3V9c3.600-.7 6.400-2.100 8.600-4.200z M7.800 10.600V19h8.400v-8.400z' },
   waterfall: { label: '瀑布', color: '#2f7fa6', rank: 1, line: true, d: 'M7.5 3v8 M12 3v11 M16.500 3v8 M3.500 18.500c1.900-1.900 3.800-1.900 5.700 0s3.800 1.900 5.700 0 3.700-1.900 5.600 0' },
