@@ -14,6 +14,7 @@ import { Beach } from '../beach/Beach';
 import { MudLife } from '../mangrove/MudLife';
 import { Seedlings } from '../mangrove/Seedlings';
 import { KitchenGarden } from '../garden/KitchenGarden';
+import { Fair } from '../park/Fair';
 import { Turtles } from '../turtles/Turtles';
 import { Basket } from '../cliff/Basket';
 import { Chalk } from '../cliff/Chalk';
@@ -140,6 +141,8 @@ export class Play {
   /** the turtle beach: nests, hatchlings, the mothers at night, the tub */
   readonly turtles: Turtles;
   readonly garden: KitchenGarden;
+  /** the amusement park: coaster, Ferris wheel, carousel, bumper cars */
+  readonly fair: Fair;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   /** picking, roasting and brewing tea; the zither of the tea house */
@@ -214,7 +217,7 @@ export class Play {
     this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.fair = new Fair(ctx));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
@@ -232,7 +235,7 @@ export class Play {
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy || this.guqin.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy || this.guqin.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.fair.ride || this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

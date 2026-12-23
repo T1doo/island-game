@@ -138,6 +138,8 @@ import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
 import { Garden, gardenFloors } from '../world/garden/Garden';
 import { applyGarden } from '../world/garden/ground';
+import { applyPark, parkFloors } from '../world/park/ground';
+import { Park } from '../world/park/Park';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -355,6 +357,7 @@ export class Game {
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
+    applyPark(assets);           // level ground for the rides of the amusement park, and the paths between them
     applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     refineMangrove(assets);      // the banks of the channels finer
@@ -398,6 +401,7 @@ export class Game {
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    const park = new Park(this.world, this.sites, this.landmarks);                         // what stands still in 鲸歌游乐园, and the steel of its coaster
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -446,6 +450,7 @@ export class Game {
     mangrove.build(this.dressing);
     turtles.build(this.dressing);
     orchard.build(assets, this.dressing);
+    park.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
@@ -453,7 +458,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors(), ...parkFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -1285,6 +1290,7 @@ export class Game {
   private carrier(): Carrier | null {
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
     if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
+    if (this.play.fair.carriage) return this.play.fair.carriage;
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
     return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : bamboo ? { kind: 'raft', object: bamboo } : null;
@@ -1326,6 +1332,19 @@ export class Game {
     pass.drawing = true;
     try { this.post.render(0); easels.take(this.renderer.domElement); } finally {
       pass.drawing = false; body.visible = seen; tools.visible = true;
+      cam.position.copy(at); cam.quaternion.copy(turn); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    }
+    this.post.render(0);
+  }
+
+  /** The camera beside the coaster's first drop: one frame of the player's face in the front of the train, kept in the album. */
+  private ridePhoto(): void {
+    const c = this.play.fair.coaster, w = c.wish!, cam = this.camera, at = cam.position.clone(), turn = cam.quaternion.clone(), { fov } = cam, who = this.player.character, bare = who.headless;
+    c.wish = null;
+    cam.position.copy(w.at); cam.up.copy(w.up); cam.lookAt(w.to); cam.up.set(0, 1, 0); cam.fov = 42; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    who.headless = false; pass.drawing = true;
+    try { this.post.render(0); this.kept = this.photo.keep(this.renderer.domElement); } finally {
+      pass.drawing = false; who.headless = bare;
       cam.position.copy(at); cam.quaternion.copy(turn); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     }
     this.post.render(0);
@@ -1437,6 +1456,7 @@ export class Game {
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
     this.train.before(dt, hands);
     this.cable.before(dt);
+    this.play.fair.before(dt, this.rig);
     this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
@@ -1493,7 +1513,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride || this.train.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : ride === 'bumper' ? 0.95 : ride === 'ferris' || ride === 'carousel' ? 1.0 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -1512,7 +1532,7 @@ export class Game {
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.play.fair.coaster.filming ? 0.06 : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -1523,6 +1543,7 @@ export class Game {
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
+    if (!this.portrait) this.play.fair.coaster.view(this.camera, this.first.on, this.fov, dt);
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -1531,7 +1552,7 @@ export class Game {
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time);
-    const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
+    const cam = this.camera.position, own = (this.parlour.filming || this.play.fair.coaster.filming) && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
 
@@ -1615,6 +1636,7 @@ export class Game {
     }
     if (this.play.lookout?.due) this.snapshot();
     if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();
+    if (this.renderEnabled && this.play.fair.coaster.wish) this.ridePhoto();
   }
 
   /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */

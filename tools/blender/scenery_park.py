@@ -13,7 +13,7 @@ coasterHall   the station: rails run along X at z = 0, y = 0 is their top; platf
 trainCar      a car with two seats at (+-0.36, 0.5, -0.1), y = 0 the top of the rails, +Z ahead; trainNose sits on the first; trainBar the
               bar over the laps, turning about X in the origin (0, 0.72, -0.52 of the car).
 parkStall     cotton candy and lemonade; parkCart the popcorn cart; parkMast a mast for garlands (hooks at y = 4.3); parkBench, parkPot, parkBin,
-              parkRail 2 m of railing along X; parkFlags a mast with a pennant.
+              parkRail 2 m of railing along X; parkGarland a string of lamps along X between two masts; parkFlags a mast with a pennant.
 """
 import math
 import random
@@ -26,7 +26,7 @@ from scenery_finery import BULBS, bend, volute
 from skit import DARK, WARM, lathe, sheet, sphere, torus
 from park_sea import CORAL, CREAM, GOLD, GOLD_D, INK, NAVY, PEARL, ROSE, SUN, TEAL, build_animals, build_crew
 
-DECK, PLAZA = .36, 10.6
+DECK, PLAZA, MASTS = .36, 10.6, 11.6
 HUB, WHEEL, CABIN, N = 19.6, 16.6, -2.42, 16
 ARENA = (9.0, 6.0)
 STAGE = .38
@@ -395,7 +395,7 @@ def carousel(emit):
 
     a, r = MB(), MB()
     bar(a, (0, .06, -.05), (0, .06, -1.0), .02, GOLD, 8)
-    lathe(a, [(.2, -3.3), (.22, -3.2), (.12, -3.05), (.06, -2.9), (.05, -.2), (.09, -.1), (.12, .05), (.08, .16), (.001, .24)], 12, NAVY, at=(0, 0, -1.05), cols=[NAVY, GOLD, NAVY, NAVY, CREAM, GOLD, CORAL, CORAL, GOLD])
+    lathe(a, [(.2, -2.5), (.22, -2.42), (.12, -2.28), (.06, -2.15), (.05, -.2), (.09, -.1), (.12, .05), (.08, .16), (.001, .24)], 12, NAVY, at=(0, 0, -1.05), cols=[NAVY, GOLD, NAVY, NAVY, CREAM, GOLD, CORAL, CORAL, GOLD])
     tube(a, [v3(0, .2, -1.0), v3(0, .32, -.6), v3(0, .16, -.1), v3(0, .05, -.02)], [.05, .06, .05, .03], 8, [TEAL, SKY, TEAL, GOLD], [Z2] * 4)
     sphere(a, (.05, .25, -.18), .022, INK, 6); sphere(a, (-.05, .25, -.18), .022, INK, 6)
     out(emit, 'carouselArm', solid_gloss=a)
@@ -728,6 +728,13 @@ def bumper(emit):
         bar(w, (0, -.01, 0), (math.sin(a) * .15, 0, math.cos(a) * .15), .011, STEEL, 5)
     sphere(w, (0, 0, 0), .035, GOLD, 8, squash=(1, .5, 1))
     out(emit, 'bumperWheel', solid_gloss=w)
+    k = MB()                                    # the spark at the end of the pole, seen for a blink
+    for i in range(9):
+        a, r = i * 2.4, .1 + .07 * ((i * 5) % 3)
+        d = v3(math.cos(a), -.35 - .4 * ((i * 7) % 3) / 2, math.sin(a))
+        bar(k, d * .02, d * r, .007, hexc('#bfe6ff'), 3)
+    sphere(k, (0, 0, 0), .028, hexc('#f4fbff'), 6)
+    out(emit, 'bumperSpark', glow=k)
 
 
 # ------------------------------------------------------------------ roller coaster
@@ -1080,6 +1087,20 @@ def small(emit):
     s = MB()                                    # a tall mast with pennants
     lathe(s, [(.12, -.4), (.12, .1), (.06, .2), (.045, 6.2), (.07, 6.25), (.09, 6.34), (.001, 6.46)], 10, WHITE, cols=[NAVY, NAVY, GOLD, WHITE, GOLD, GOLD, GOLD])
     out(emit, 'parkPole', solid=s)
+    s, g = MB(), MB()                           # a string of lamps between two masts of the plaza
+    L, sag = 2 * MASTS * math.sin(math.pi / 8), .62
+    q = [v3(-L / 2 + L * i / 24, -sag * 4 * (i / 24) * (1 - i / 24), 0) for i in range(25)]
+    tube(s, q, [.012] * 25, 4, [NAVY] * 25, [Z2] * 25, cap=False)
+    for i in range(1, 24):
+        if i % 3 == 0:                          # and little pennants
+            p = q[i]
+            for f in (1, -1):
+                w = [s.add(p + d, (0, 0, f), PALETTE[(i // 3) % 5]) for d in (v3(-.13, -.01, 0), v3(0, -.34, 0), v3(.13, -.01, 0))]
+                s.tri(*(w if f > 0 else w[::-1]))
+        else:
+            lathe(s, [(.02, -.05), (.024, 0)], 5, NAVY, at=q[i])
+            bulb(g, q[i] - UP * .09, .05, k=i)
+    out(emit, 'parkGarland', solid=s, glow=g)
     c = MB()
     sheet(c, lambda u, v: v3(.05 + 1.25 * u, 6.1 - .75 * v * (1 - .25 * u) - .1 * u, .06 * math.sin(u * 6)), 8, 4, lambda u, v: (1, 1, 1) if abs(v - .5) > .18 else (.86, .86, .86), wind=lambda u, v: (u, 0), flat=False)
     out(emit, 'parkPole', cloth=c)
