@@ -5,7 +5,9 @@ import { Leaf, turnLeaf } from '../../world/Leaf';
 import type { PlacedHull, World } from '../../world/World';
 import type { Player } from '../../player/Player';
 import type { Models } from '../play/kit';
-import { H, ITEMS, U, WALL_LOOKS } from './catalog';
+import { H, ITEMS, U, WALL_LOOKS, type ItemKind } from './catalog';
+import { roomLamps, type LampSource } from '../../render/lamps';
+import { glowLevel } from '../../world/dressMaterials';
 import type { Crowns } from './Crowns';
 import { DIR, cellOf, mid, type Item, type Piece, type Placed, type Plan } from './Plan';
 
@@ -19,9 +21,9 @@ export const MAX_PIECES = 480, MAX_ITEMS = 120;
 /** Parts that give way: nothing to bump into (see Dressing). */
 const SOFT = /^(canvas|cloth|net|glow|frond)|-deco$/;
 /** Not worth a collision shape, or lying flat. */
-const NO_HULL = /^(bRug|bVerge|bRidge)/;
+const NO_HULL = /^(bRug|bVerge|bRidge|bFrame|bPhotoLine|bClock|bWreath)/;
 /** The camera passes these by (not the posts: without them there is a slit at the end of every wall). */
-const THIN = /^(bRail|bNewel|bStilt|bBeam|bSteps|bStairs|bDoor$|bBed|bTable|bChair|bArmchair|bDresser|bKitchen|bLamp|bPlant|bShelf|bVase|bShipLamp|bGlobe|bTeaTable|bRocker|bShipModel|bGramophone)/;
+const THIN = /^(bRail|bNewel|bStilt|bBeam|bSteps|bStairs|bDoor$|bBed|bTable|bChair|bArmchair|bDresser|bKitchen|bLamp|bPlant|bShelf|bVase|bShipLamp|bGlobe|bTeaTable|bRocker|bShipModel|bGramophone|bMailbox)/;
 
 interface Batch { meshes: THREE.InstancedMesh[]; cap: number; n: number; indoor: boolean }
 /** How a door hangs: turned about its hinges by `at` (0 shut, 1 open). */
@@ -46,9 +48,7 @@ export class HouseView {
   private moving = 0;
   private time = 0;
   private filledAt = new THREE.Vector3(1e9, 0, 0);
-  private glowLevel = { value: 0 };
-  private pools: THREE.InstancedMesh;
-  private lampAttr: THREE.InstancedBufferAttribute;
+  private filledDark = 0;
   private toWarm: string[] = [];
   /** which copy in its batch a piece of furniture is */
   private slots = new Map<Item, number>();
@@ -61,32 +61,11 @@ export class HouseView {
       this.batches.set(name, { meshes, cap, n: 0, indoor });
       if (!NO_HULL.test(name)) this.toWarm.push(name);
     }
-    // lamplight: sheets of light over the floor, walls and ceiling of every cell that a lamp can reach
-    const quad = new THREE.PlaneGeometry(1, 1), cap = 900;
-    this.lampAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    quad.setAttribute('aLamp', this.lampAttr);
-    this.pools = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
-      uniforms: { uLevel: this.glowLevel },
-      vertexShader: /* glsl */ `
-        attribute vec4 aLamp; varying vec3 vAt; varying vec3 vN; varying vec3 vHole;
-        void main() { vec4 p = instanceMatrix * vec4(position, 1.0); vAt = aLamp.xyz - p.xyz; vHole = vec3(position.xy, aLamp.w); vN = normalize(mat3(instanceMatrix) * vec3(0.0, 0.0, 1.0)); gl_Position = projectionMatrix * modelViewMatrix * p; }`,
-      fragmentShader: /* glsl */ `
-        uniform float uLevel; varying vec3 vAt; varying vec3 vN; varying vec3 vHole;
-        void main() {
-          float d = length(vAt), f = clamp(1.0 - d / 5.2, 0.0, 1.0), face = 0.35 + 0.65 * max(0.0, dot(vAt / d, normalize(vN)));
-          // a window or a doorway in this wall: next to nothing to shine on
-          if (vHole.z > 0.5 && abs(vHole.x) < 0.198 && vHole.y < 0.266 && (vHole.z > 1.5 || vHole.y > -0.146)) face *= 0.1;
-          gl_FragColor = vec4(vec3(1.0, 0.68, 0.36) * uLevel * face * f * f / (0.45 + 0.3 * d * d), 1.0);
-        }`, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-    }), cap);
-    this.pools.count = 0; this.pools.frustumCulled = false; this.pools.renderOrder = 3; this.pools.visible = false;
-    this.group.add(this.pools);
   }
 
   /** Give every batch one copy for the warm-up frames, so that its shaders are ready (see Game.prewarm). Returns the undo. */
   warm(): () => void {
-    const all = [...this.batches.values()].flatMap((b) => b.meshes).concat(this.pools), was = all.map((m) => [m.count, m.visible] as const);
+    const all = [...this.batches.values()].flatMap((b) => b.meshes), was = all.map((m) => [m.count, m.visible] as const);
     for (const m of all) { m.count = Math.max(1, m.count); m.visible = true; }
     return () => all.forEach((m, k) => { m.count = was[k][0]; m.visible = was[k][1]; });
   }
@@ -130,7 +109,7 @@ export class HouseView {
       if (l.at === (p.open ? 1 : 0)) this.hangLeaf(l);
     }
     for (const p of this.born.keys()) if (time - this.born.get(p)! > 1) this.born.delete(p);
-    this.lightPools(plan);
+    this.light(plan);
     this.fill(time);
   }
 
@@ -171,7 +150,7 @@ export class HouseView {
 
   // ------------------------------------------------------------------ drawing
   private fill(time: number): void {
-    const cam = this.filledAt, white = new THREE.Color(1, 1, 1), tint = new THREE.Color(), m = new THREE.Matrix4(), off = new THREE.Color(0.22, 0.2, 0.19);
+    const cam = this.filledAt, white = new THREE.Color(1, 1, 1), tint = new THREE.Color(), m = new THREE.Matrix4(), off = new THREE.Color(0.22, 0.2, 0.19).multiplyScalar(1 - 0.93 * this.filledDark);      // the shade is unlit: put out, it has to go dark with the room
     for (const b of this.batches.values()) b.n = 0;
     this.slots.clear();
     const add = (name: string, x: number, y: number, z: number, yaw: number, color: number, of: Piece | Item | null, near: number) => {
@@ -207,37 +186,20 @@ export class HouseView {
     for (const im of b.meshes) if (!key || im.userData.key === key) { im.setMatrixAt(n, m); im.instanceMatrix.addUpdateRange(n * 16, 16); im.instanceMatrix.needsUpdate = true; }
   }
 
-  private lightPools(plan: Plan): void {
-    let n = 0;
-    const m = new THREE.Matrix4(), e = new THREE.Euler(), size = new THREE.Vector3();
+  /** The lamps that are on shine on everything about them, as the lamps of the island do. */
+  private light(plan: Plan): void {
+    const lamps: LampSource[] = [];
     for (const t of plan.items) {
       const light = ITEMS[t.k].light;
       if (!light || t.on === false) continue;
-      const lx = t.x + Math.cos(t.a) * light[0], lz = t.z - Math.sin(t.a) * light[0], i = cellOf(t.x), j = cellOf(t.z);
-      if (!plan.floor(i, j, t.y)) continue;
-      const lit: [number, number][] = [[i, j]];
-      for (let s = 0; s < 4; s++) { const a = i + DIR[s][0], b = j + DIR[s][1]; if (plan.floor(a, b, t.y) && !plan.wall(i, j, s, t.y)) lit.push([a, b]); }
-      for (const [a, b] of lit) {
-        if (n >= this.lampAttr.count) break;
-        const lay = (x: number, y: number, z: number, nx: number, ny: number, nz: number, w: number, h: number, hole = 0) => {
-          if (n >= this.lampAttr.count) return;
-          e.set(ny ? -ny * Math.PI / 2 : 0, ny ? 0 : Math.atan2(nx, nz), 0);
-          this.pools.setMatrixAt(n, m.makeRotationFromEuler(e).setPosition(x, y, z).scale(size.set(w, h, 1)));
-          this.lampAttr.setXYZW(n++, lx, t.y + light[1], lz, hole);
-        };
-        lay(mid(a), t.y + 0.012, mid(b), 0, 1, 0, U, U);
-        if (plan.floor(a, b, t.y + H)) lay(mid(a), t.y + H - 0.158, mid(b), 0, -1, 0, U, U);
-        for (let s = 0; s < 4; s++) { const w = plan.wall(a, b, s, t.y); if (w) lay(mid(a) + DIR[s][0] * (U / 2 - 0.056), t.y + H / 2, mid(b) + DIR[s][1] * (U / 2 - 0.056), -DIR[s][0], 0, -DIR[s][1], U, H, w.k === 'window' ? 1 : w.k === 'door' ? 2 : 0); }
-      }
+      const [side, up, front = 0, power = 1] = light, c = Math.cos(t.a), s = Math.sin(t.a);
+      lamps.push({ x: t.x + c * side + s * front, y: t.y + up, z: t.z - s * side + c * front, reach: 7.6 * Math.sqrt(power), color: [0.46 * power, 0.325 * power, 0.19 * power] });
     }
-    this.pools.count = n; this.pools.instanceMatrix.needsUpdate = true; this.lampAttr.needsUpdate = true;
+    roomLamps(lamps);
   }
 
-  update(dt: number, time: number, cam: THREE.Vector3, hour: number, player: Player): void {
+  update(dt: number, time: number, cam: THREE.Vector3, player: Player): void {
     this.time = time;
-    const night = THREE.MathUtils.clamp(Math.max((hour - 17.2) / 1.2, (6.8 - hour) / 1.0), 0, 1);
-    this.glowLevel.value = night * 0.6;
-    this.pools.visible = this.pools.count > 0 && night > 0.004;
     if (!this.placed.length) return;
     let swing = false;
     for (const l of this.leaves.values()) {
@@ -248,8 +210,8 @@ export class HouseView {
       if (l.at === to) this.hangLeaf(l);
       swing = true;
     }
-    const far = Math.hypot(cam.x - this.filledAt.x, cam.z - this.filledAt.z) > 12;
-    if (far) this.filledAt.copy(cam);
+    const night = (glowLevel.value - 1) / 1.6, far = Math.hypot(cam.x - this.filledAt.x, cam.z - this.filledAt.z) > 12 || Math.abs(night - this.filledDark) > 0.06;
+    if (far) { this.filledAt.copy(cam); this.filledDark = night; }
     if (far || swing || time < this.moving) this.fill(time);
   }
 
@@ -267,6 +229,19 @@ export class HouseView {
     if (!hull || Math.abs(a.y - m.y) > H || Math.hypot(a.x - m.x, a.z - m.z) > 4) return false;
     const leaf = { hull, x: a.x, y: a.y, z: a.z, cos: Math.cos(a.yaw), sin: Math.sin(a.yaw), scale: 1 };
     return !this.sample(name, m.x, m.y, m.z, m.yaw, (x, y, z) => !hullAt(leaf, x, y, z));
+  }
+
+  /** Does nothing stand in front of what hangs here? Asks all the furniture there is, or only `thing`. */
+  bare(k: ItemKind, m: { x: number; y: number; z: number }, a: number, thing?: { model: string; x: number; y: number; z: number; a: number }): boolean {
+    const w = ITEMS[k].wall!, hull = thing && this.hullOf(thing.model);
+    if (thing && !hull) return true;
+    const inst = thing && { hull: hull!, x: thing.x, y: thing.y, z: thing.z, cos: Math.cos(thing.a), sin: Math.sin(thing.a), scale: 1 };
+    const solid = (h: PlacedHull) => { const o = this.owner.get(h); return !!o && ('a' in o || o.k === 'stairs'); };
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 5; j++) for (const d of [0.03, 0.09]) {
+      const u = (i / 3 - 1) * w[0] * 0.96, y = m.y - w[1] + (w[1] + w[2]) * j / 5, x = m.x + Math.cos(a) * u + Math.sin(a) * d, z = m.z - Math.sin(a) * u + Math.cos(a) * d;
+      if (inst ? hullAt(inst, x, y, z) : this.world.hullAt(x, y, z, solid)) return false;
+    }
+    return true;
   }
 
   /** The doors there are, for `meets`. */

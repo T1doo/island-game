@@ -498,7 +498,7 @@ export class Islanders {
     for (const n of this.order) {
       if (n.distance > 16) break;
       const d = this.toPlayer(n);
-      if (!n.about || n.talking || n.asleep || n.cue || d > 5.5 || d < 1 || (this.greeted.get(n) ?? -1e9) > this.time - 170) continue;
+      if (!n.about || n.talking || n.asleep || n.cue || n.welcome || d > 5.5 || d < 1 || (this.greeted.get(n) ?? -1e9) > this.time - 170) continue;
       const to = Math.atan2(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
       if (Math.cos(to - n.yaw) < 0.1) continue;                 // has not seen them
       this.greeted.set(n, this.time);
@@ -528,7 +528,7 @@ export class Islanders {
   /** Two or three who stand together have a word with each other, for whoever comes by to overhear. */
   private gossip(): boolean {
     if (Math.random() > 0.45) return false;
-    const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
+    const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && !n.welcome && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
     const seven = WEEK_TALK[this.today].filter((x) => x.who.every((id) => { const n = this.byId(id); return !!n && this.atSeven(n); }));
     for (const what of seven.length && Math.random() < 0.7 ? seven : this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : this.tonight?.on && h > 20 && h < HOME + 0.1 ? [...NIGHTLY.filter((x) => x.who.every((id) => this.tonight!.who.has(id))), ...CHATTER] : CHATTER) {
@@ -657,7 +657,7 @@ export class Islanders {
 
   private mutter(): boolean {
     if (Math.random() > 0.05 || this.host.weather.pouring) return false;
-    const near = this.order.filter((n) => n.about && !n.talking && !n.cue && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
+    const near = this.order.filter((n) => n.about && !n.talking && !n.welcome && !n.cue && n.mode === 'stay' && !this.says.has(n) && this.toPlayer(n) < 11);
     if (!near.length) return false;
     const n = pick(near);
     if (n.asleep) this.say(n, 'Zzz……'); else this.call(n, strip(pick(n.persona.mutter)), undefined, 0.42);

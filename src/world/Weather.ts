@@ -149,6 +149,9 @@ export class Weather {
     for (const f of this.onTurn) f(kind);
   }
 
+  /** The hour is about to be set to one of the next day. */
+  tomorrowNow(): void { this.hour = 23.99; }
+
   update(dt: number, hour: number, sunHeight: number): void {
     if (this.hour >= 0 && hour < this.hour - 12) { this.day++; this.plan = this.planFor(this.day); this.save(); }
     const first = this.hour < 0, moving = Math.abs(hour - this.hour) > 1e-7;

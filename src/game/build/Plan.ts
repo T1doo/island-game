@@ -1,18 +1,22 @@
-import { H, KINDS, ITEM_KINDS, PITCH, RISE, ROOF_LOOKS, U, WALL_LOOKS, type ItemKind, type Kind } from './catalog';
+import { H, ITEMS, KINDS, ITEM_KINDS, PITCH, RISE, ROOF_LOOKS, U, WALL_LOOKS, hangs, type ItemKind, type Kind } from './catalog';
 
 /**
  * A piece of a house on the grid. `s` is the side of the cell it belongs to or the way it faces: 0 +z, 1 +x, 2 -z,
  * 3 -x. `y` is the floor it stands on; for a roof, the top of the walls that carry it.
  */
 export interface Piece { k: Kind; i: number; j: number; s: number; y: number; l: number; open?: boolean; /** floors: rests on the ground, not on walls */ ground?: boolean }
-export interface Item { k: ItemKind; x: number; y: number; z: number; a: number; l: number; on?: boolean }
+export interface Item { k: ItemKind; x: number; y: number; z: number; a: number; l: number; on?: boolean; /** the pictures in a frame, by slot */ f?: (Shot | null)[] }
+/** A picture in a frame: which print (src/game/home/Prints.ts), the point of it in the middle (0..1), and how much it is enlarged (1: as large as fills the frame). */
+export interface Shot { p: string; u: number; v: number; s: number }
 /** One model to draw: which, where, and which piece it belongs to. */
 export interface Placed { name: string; x: number; y: number; z: number; yaw: number; tint: number; of: Piece | Item | null }
 
 export const DIR: readonly (readonly [number, number])[] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 export const mid = (i: number): number => (i + 0.5) * U;
 export const cellOf = (x: number): number => Math.floor(x / U);
+export const floorCell = (t: { x: number; z: number }): [number, number] => [cellOf(t.x), cellOf(t.z)];
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 export const isWall = (k: Kind): boolean => k === 'wall' || k === 'window' || k === 'door';
 export const isRoof = (k: Kind): boolean => k === 'slope' || k === 'gable' || k === 'hip';
 const onEdge = (k: Kind): boolean => isWall(k) || k === 'rail';
@@ -38,6 +42,10 @@ export function outline(r: Piece, d: number): [number, number, number] {
 }
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.03;
 export const isEave = (r: Piece, d: number): boolean => { const o = outline(r, d); return near(o[0], r.y) && near(o[1], r.y) && near(o[2], r.y); };
+
+/** How far the back of something that hangs is from the middle of its wall, and how close to the ends, the foot and the head of a wall it may come. */
+export const HUNG = 0.053;
+const SIDE = 1.39, FOOT = 0.16, HEAD = 2.62, DOORWAY = 0.73;
 
 /** The pieces and furniture of everything that has been built, and the rules by which they hold together. */
 export class Plan {
@@ -68,6 +76,35 @@ export class Plan {
   wall(i: number, j: number, s: number, y: number): Piece | undefined { const e = this.edge(i, j, s, y); return e && isWall(e.k) ? e : undefined; }
   roof(i: number, j: number, y: number): Piece | undefined { return this.roofs.get(`${i},${j}`)?.find((r) => near(r.y, y)); }
   stair(i: number, j: number, y: number): Piece | undefined { return this.stairs.get(cellKey(i, j, y)); }
+
+  /** Where on this wall something hangs: metres along it from its middle (to the right as one looks at that face), and up from the floor. */
+  static onWall(p: Piece, t: { x: number; y: number; z: number; a: number }): [number, number] {
+    const x = mid(p.i) + DIR[p.s][0] * U / 2, z = mid(p.j) + DIR[p.s][1] * U / 2;
+    return [(t.x - x) * Math.cos(t.a) - (t.z - z) * Math.sin(t.a), t.y - p.y];
+  }
+
+  /** Is there room on this wall for a thing of this shape at `x`, `y` (see onWall)? Beside a doorway there is a little. */
+  static carries(p: Piece, k: ItemKind, x: number, y: number): boolean {
+    const w = ITEMS[k].wall;
+    if (!w || (p.k !== 'wall' && p.k !== 'door')) return false;
+    if (Math.abs(x) + w[0] > SIDE + 0.002 || y - w[1] < FOOT - 0.002 || y + w[2] > HEAD + 0.002) return false;
+    return p.k === 'wall' || Math.abs(x) - w[0] > DOORWAY || y - w[1] > 2.26;
+  }
+
+  /** The wall that something hangs on. */
+  wallOf(t: Item): Piece | undefined {
+    const d = ((Math.round(t.a / (Math.PI / 2)) % 4) + 4) % 4, side = d % 2 === 1, at = side ? t.x : t.z, line = Math.round(at / U);
+    const [i, j, s] = side ? [line - 1, cellOf(t.z), 1] : [cellOf(t.x), line - 1, 0];
+    for (const p of this.pieces) {
+      if ((p.k !== 'wall' && p.k !== 'door') || t.y < p.y || t.y > p.y + H || edgeKey(p.i, p.j, p.s, p.y) !== edgeKey(i, j, s, p.y)) continue;
+      const [x, y] = Plan.onWall(p, t);
+      if (Plan.carries(p, t.k, x, y)) return p;
+    }
+    return undefined;
+  }
+
+  /** Does this stand on a floor of the house, or hang on one of its walls? */
+  housed(t: Item): boolean { return hangs(t.k) ? !!this.wallOf(t) : !!this.floor(cellOf(t.x), cellOf(t.z), t.y); }
 
   /** Can walls stand around this cell at height y: it has a floor there, or is the well of a stair that comes up from below. */
   storey(i: number, j: number, y: number): boolean { return !!this.floor(i, j, y) || !!this.stair(i, j, y - H); }
@@ -299,22 +336,32 @@ export class Plan {
 
   // ------------------------------------------------------------------ saving
   toJSON(): unknown {
+    const shots = this.items.flatMap((t, n) => (t.f ?? []).flatMap((s, slot) => (s ? [[n, slot, s.p, round3(s.u), round3(s.v), round3(s.s)]] : [])));
     return {
       v: 1,
       p: this.pieces.map((p) => [KINDS.indexOf(p.k), p.i, p.j, p.s, p.y, p.l, (p.open ? 1 : 0) + (p.ground ? 2 : 0)]),
       d: this.items.map((t) => [ITEM_KINDS.indexOf(t.k), round2(t.x), round2(t.y), round2(t.z), Math.round(t.a * 1000) / 1000, t.l, t.on === false ? 0 : 1]),
+      // pictures in frames: which thing of the list above, which slot, the print and how it is cut. An older version of the game passes over this
+      ...(shots.length ? { f: shots } : {}),
     };
   }
 
   /** Reads a save; null when the text is damaged. Nothing that was built is ever thrown out here, whatever the rules say by now. */
   static parse(text: string): Plan | null {
     try {
-      const o = JSON.parse(text) as { v: number; p: number[][]; d: number[][] } | null;
+      const o = JSON.parse(text) as { v: number; p: number[][]; d: number[][]; f?: unknown } | null;
       if (!o || o.v !== 1 || !Array.isArray(o.p) || !Array.isArray(o.d)) return null;
       const ok = (a: number[]) => Array.isArray(a) && a.length >= 7 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 1e4), whole = (n: number) => Number.isInteger(n);
       const pieces = o.p.filter((a) => ok(a) && KINDS[a[0]] && whole(a[1]) && whole(a[2])).map((a): Piece => ({ k: KINDS[a[0]], i: a[1], j: a[2], s: a[3] & 3, y: a[4], l: Math.abs(a[5] | 0), open: !!(a[6] & 1), ground: !!(a[6] & 2) }));
-      const items = o.d.filter((a) => ok(a) && ITEM_KINDS[a[0]]).map((a): Item => ({ k: ITEM_KINDS[a[0]], x: a[1], y: a[2], z: a[3], a: a[4], l: Math.abs(a[5] | 0), on: a[6] !== 0 }));
-      return new Plan(pieces, items);
+      const all = o.d.map((a): Item | null => (ok(a) && ITEM_KINDS[a[0]] ? { k: ITEM_KINDS[a[0]], x: a[1], y: a[2], z: a[3], a: a[4], l: Math.abs(a[5] | 0), on: a[6] !== 0 } : null));
+      if (Array.isArray(o.f)) for (const q of o.f) {
+        const [n, slot, p, u, v, s] = Array.isArray(q) ? q : [], t = all[n as number];
+        if (!t || !Number.isInteger(slot) || slot < 0 || slot > 9 || typeof p !== 'string' || ![u, v, s].every((x) => Number.isFinite(x))) continue;
+        t.f ??= [];
+        while (t.f.length <= slot) t.f.push(null);
+        t.f[slot] = { p, u, v, s: Math.max(1, s) };
+      }
+      return new Plan(pieces, all.filter((t): t is Item => !!t));
     } catch { return null; }
   }
 }

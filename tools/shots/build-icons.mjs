@@ -1,5 +1,5 @@
 // Draws the icons of the builder's palette from the real models and saves them as one sheet, public/ui/build.webp.
-// Run after changing public/models/build.glb:
+// Run after changing public/models/build.glb or home.glb, or what the palette holds:
 //   node tools/shots/session.mjs tools/shots/build-icons.mjs "fresh&nosound&nowarm&nohud"
 import { writeFileSync, mkdirSync } from 'node:fs';
 
@@ -31,7 +31,7 @@ export default async ({ run }) => {
       holder.clear();
       let yaw = 0.6, elev = 0.35;
       if (p.type === 'house') { const b = BLUEPRINTS.find((q) => q.id === p.id); new Plan(lay(b, 0, 0, 0, 0).pieces).derive().filter((q) => q.name !== 'bStilt' && q.name !== 'bSteps').forEach(add); yaw = -0.7; elev = 0.28; }
-      else if (p.type === 'item') { const d = ITEMS[p.kind]; add({ name: d.model, x: 0, y: 0, z: 0, yaw: 0, tint: d.looks[0].c }); if (p.kind === 'rug') elev = 0.9; }
+      else if (p.type === 'item') { const d = ITEMS[p.kind]; add({ name: d.model, x: 0, y: 0, z: 0, yaw: 0, tint: d.looks[0].c }); if (p.kind === 'rug') elev = 0.9; if (d.wall) { yaw = 0.32; elev = 0.12; } }
       else {
         const l = p.kind === 'wall' || p.kind === 'window' || p.kind === 'door' ? 2 : p.kind === 'slope' || p.kind === 'gable' || p.kind === 'hip' ? 1 : 0;
         new Plan([{ k: p.kind, i: 0, j: 0, s: 0, y: 0, l, ground: true }]).derive().filter((q) => q.of && !/bBeam|bVerge/.test(q.name)).forEach(add);
