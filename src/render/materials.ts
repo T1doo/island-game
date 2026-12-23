@@ -395,13 +395,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec2 huv = muv * ((uHeightN - 1.0) / uHeightN) + 0.5 / uHeightN;
           float e = uWorldSize / uHeightN, h0 = texture2D(uHeightTex, huv).r;
           float gny = e / length(vec3(texture2D(uHeightTex, huv + vec2(1.0 / uHeightN, 0.0)).r - h0, e, texture2D(uHeightTex, huv + vec2(0.0, 1.0 / uHeightN)).r - h0));
-          float above = ${live.basalt || live.wet ? '9.0' : '(y - h0) * gny'}, bare = max(smoothstep(0.3, 0.7, sp.b) * (1.0 - sandW), smoothstep(0.84, 0.74, gny));
+          float above = ${live.basalt ? '9.0' : '(y - h0) * gny'}, bare = max(smoothstep(0.3, 0.7, sp.b) * (1.0 - sandW), smoothstep(0.84, 0.74, gny));
           float drift = above / uSkirt + (h - 0.6) * 0.8 + (fine.r - 0.5) * 0.9 + (mid.b - 0.5) * 0.5 - max(n.y, 0.0) * 0.4 + sandW * 0.15;
           float soiled = (1.0 - smoothstep(0.2, 0.34, drift)) * (1.0 - bare) * step(-0.4, y);
           vec2 lie = w.y > 0.5 ? p.xz : w.x > w.z ? p.zy : p.xy;
           vec3 turf = texture(tLayC, vec3(lie / 1.7, 7.0)).rgb * vec3(0.62, 0.74, 0.5), dirt = texture(tLayC, vec3(lie / 1.7, 4.0)).rgb * 0.8;
           vec3 soil = mix(mix(turf, dirt, smoothstep(0.42, 0.8, sp.g + ax.b * 0.4 + (fine.g - 0.5) * 0.6)), texture(tLayC, vec3(p.xz / 2.6, 0.0)).rgb * vec3(1.98, 1.86, 1.66), sandW) * (0.75 + 0.4 * fine.b);
-          c *= mix(0.55, 1.0, smoothstep(0.0, uSkirt * 1.6, above));         // (the foot stands in its own shade)
+          c *= mix(${live.wet ? 'mix(0.62, 1.0, bare)' : '0.55'}, 1.0, smoothstep(0.0, uSkirt * 1.6, above));         // (the foot stands in its own shade)
           // the sea leaves a dark, slippery band with a pale line of salt over it; streams keep their stones dark
           float wash = y + (fine.b - 0.5) * 0.7 + (h - 0.6) * 0.4, wet = max(1.0 - smoothstep(0.35, 1.0, wash), smoothstep(0.2, 0.8, 1.0 - ax.a + (fine.r - 0.5) * 0.4) * (1.0 - smoothstep(0.3, 1.1, above + (h - 0.6) * 0.6)));
           c *= 1.0 + 0.25 * smoothstep(0.85, 1.25, wash) * (1.0 - smoothstep(1.3, 2.1, wash));
@@ -440,7 +440,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop5-${o.kind}${o.cloth ? '-cloth' : ''}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : live.wet ? '-wet' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop6-${o.kind}${o.cloth ? '-cloth' : ''}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : live.wet ? '-wet' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 
