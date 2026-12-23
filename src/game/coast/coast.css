@@ -1,0 +1,22 @@
+/* the letter out of the bottle (LetterCard.ts) */
+.dl { --hand: 'Kaiti SC', STKaiti, KaiTi, 'AR PL UKai CN', 'LXGW WenKai', var(--font); position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px 20px; background: rgba(10, 26, 36, 0.42); visibility: hidden; opacity: 0; transition: opacity 0.2s ease, visibility 0.2s; }
+.dl.open { visibility: visible; opacity: 1; }
+.dl-page { position: relative; box-sizing: border-box; width: min(560px, 88vw); min-height: 0; overflow: auto; padding: 38px 46px 30px; color: #3a3a46; transform: rotate(-0.8deg) scaleY(0.2); transform-origin: 50% 0; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+  background: linear-gradient(180deg, rgba(120, 84, 40, 0.34), rgba(120, 84, 40, 0) 26px, rgba(120, 84, 40, 0) calc(100% - 26px), rgba(120, 84, 40, 0.34)), radial-gradient(circle at 82% 78%, rgba(150, 110, 60, 0.16), rgba(150, 110, 60, 0) 120px), #f3e8cb;
+  border-radius: 9px / 15px; box-shadow: 0 24px 60px rgba(4, 16, 26, 0.5); }
+.dl.open .dl-page { transform: rotate(-0.8deg); }
+.dl-to { margin: 0 0 14px; font: 700 22px/1.4 var(--hand); color: #7a3b2a; }
+.dl-text { margin: 0 0 10px; font: 400 21px/1.75 var(--hand); text-indent: 2em; }
+.dl-foot { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 16px; }
+.dl-foot svg { width: 74px; height: 54px; fill: none; stroke: #54708a; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.dl-by { font: 400 18px/1.4 var(--hand); opacity: 0.8; }
+.dl-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dl-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 20px; font: inherit; font-size: 15px; font-weight: 800; color: var(--ink); background: rgba(255, 252, 244, 0.95); border: 0; border-radius: 999px; cursor: pointer; }
+.dl-btn.main { color: #fff; background: var(--sea); }
+.dl-btn .key { margin: 0; color: var(--ink); }
+.dl :focus-visible { outline: 3px solid #f2c84b; outline-offset: 2px; }
+@media (max-height: 480px) {
+  .dl { gap: 10px; padding: 10px; } .dl-page { padding: 20px 32px 16px; } .dl-to { margin-bottom: 6px; font-size: 18px; } .dl-text { margin-bottom: 4px; font-size: 17px; line-height: 1.6; }
+  .dl-foot { margin-top: 6px; } .dl-foot svg { width: 56px; height: 40px; } .dl-btn { min-height: 38px; padding: 0 17px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .dl-page { transition: none; } }

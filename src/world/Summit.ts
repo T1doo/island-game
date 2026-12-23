@@ -101,7 +101,7 @@ export class Summit {
     this.lookout = { book: { ...at(-4.75, 1.45), y, yaw: -Math.PI / 2 }, photo: { ...at(STONE.x + 1.62, STONE.z - 0.4), y, yaw: Math.PI, side: 0.82, back: 0.35, frame: { half: 1.72, mid: 1.42, wide: 1.75 }, near: 1.25, ask: '和望海峰的石头合张影', print: { words: '望海峰 · 201 米', file: '望海峰', then: 'book' } } };
     this.spot = {
       locks: { ...at(LOCKS.x, LOCKS.z), y, yaw: 0 },
-      dawn: { ...at(11.05, -0.7), y }, dusk: { ...at(-5.25, -0.9), y },
+      dawn: { ...at(11.05, -0.7), y }, dusk: [{ ...at(-5.25, -0.9), y }],
     };
   }
 

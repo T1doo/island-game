@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Dish } from './menus';
 import type { Store } from '../play/kit';
 import { paintFoam, type Sitter } from './foamArt';
 
@@ -22,6 +23,8 @@ export interface FoamHost {
 export class Foam {
   readonly mesh: THREE.Mesh;
   host: FoamHost | null = null;
+  /** somebody has a picture of their own for this cup (stories/Latte.ts): draws it and returns true */
+  own: ((g: CanvasRenderingContext2D, dish: Dish) => boolean) | null = null;
   private canvas = document.createElement('canvas');
   private map: THREE.CanvasTexture;
   private wait = 0;
@@ -38,10 +41,11 @@ export class Foam {
   }
 
   /** A latte is put on a table of `building`. */
-  serve(building: string): void {
+  serve(building: string, dish: Dish): void {
     const h = this.host;
     this.mesh.visible = false; this.wait = 0;
     if (!h || building !== 'cafe') return;
+    if (this.own?.(this.canvas.getContext('2d')!, dish)) { this.map.needsUpdate = true; this.mesh.visible = true; return; }
     const cup = h.store.add('foam.cups'), after = cup - SKILL.length;
     if (cup === 1) h.store.set('foam.who', h.sitter() === 'cat' ? 1 : 0);
     if (after > 0 && after % 4 !== 3) return;

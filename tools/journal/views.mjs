@@ -5,7 +5,7 @@
  * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station. `cable`: a cabin in either station. `trade`: the trader's boat is in.
  */
 export const VIEWS = {
-  camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
+  camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], sevenDays: [30, 9.5, 2.8, 1.9, { at: [106.4, 219.4] }], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
   cafe: [0, 34, 7, 5], hotel: [62, 40, 9, 6], swimPlatform: [330, 10, 3, 0.4], ship: [305, 52, 9, 7], sailRace: [240, 15, 3, 1.2], pier: [312, 15, 3.6, 1.6, { at: [247.0, 286.6] }], surf: [52, 34, 7, 5.5], lodge: [14, 27, 5, 4.2], grove: [58, 25, 6, 4],
   lagoonDock: [20, 26, 7, 2], lighthouse: [312, 36, 5, 9], islet: [312, 13, 2.6, 2.6], clearing: [96, 14, 3.4, 2.2], plot: [185, 22, 4, 2], meadow: [240, 17, 3.6, 0.6], forestLake: [42, 19, 6, 0.6],
   banyan: [118, 17, 3, 3.6], mushrooms: [110, 9, 3, 1], bambooGrove: [205, 27, 17, 0], balloon: [122, 25, 3.6, 8], fork: [188, 11, 7, 0.6], pool: [32, 27, 7, 3.4, { at: [7, -58] }], riverBridge: [58, 15, 3.6, 2], waterMill: [20, 13, 4.4, 2],
@@ -22,6 +22,7 @@ export const VIEWS = {
   kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
   ranch: [330, 17.5, 4, 1.9, { at: [388, -55], y: 11.25 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],
+  sunsetDeck: [122, 9, 3.2, 1.5, { y: 2.42 }], shadowDial: [340, 7.6, 4.2, 0.3, { y: 1.46 }], flowerGallery: [222, 13, 2.4, 2.1, { y: 2.2 }], sealView: [318, 11, 3.6, 1.2, { at: [-431.5, -335], y: 5.46 }], whaleBones: [118, 17, 3.2, 1.9, { at: [-244, -350.4], y: 1.74 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [262, 8.5, 2, 1.45, { at: [-211, -208.6] }],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],
   'villa-V1': [8, 34, 8, 4], 'villa-V5': [300, 33, 8, 5], 'villa-V6': [20, 47, 10, 7], 'villa-V7': [166, 36, 7, 4], 'villa-V8': [12, 34, 7, 6],

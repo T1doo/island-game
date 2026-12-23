@@ -30,6 +30,10 @@ export class Nav {
   /** The player's houses changed: nobody walks through them, open doors or not. Whoever has a way or is waiting for one must ask again. */
   rebuilt(houses: Rect[]): void {
     this.houses = houses.map((r) => ({ ...r }));
+    this.forget();
+  }
+  /** Something large was set up or cleared away: the ways that are remembered may lead through it. */
+  forget(): void {
     this.kept.clear();
     this.queue.length = 0;
   }

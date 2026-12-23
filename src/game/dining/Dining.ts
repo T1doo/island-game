@@ -40,6 +40,8 @@ export class Dining {
   /** True while something else owns the screen (the pause menu, the map): the menu card closes. */
   blocked: () => boolean = () => false;
 
+  /** a story has something to say about what stands on the table: the hint, instead of how to eat */
+  remark = '';
   readonly foam = new Foam();
   private root = new THREE.Group();
   private models = new Map<string, FoodModel>();
@@ -113,7 +115,7 @@ export class Dining {
       const next = this.mealKey === s.key ? this.next() : null;
       if (next) {
         offer(next.dish.kind === 'food' ? `吃一口${next.dish.name}` : `喝一口${next.dish.name}`, () => this.begin(next));
-        hint('按 E 慢慢吃 · 按移动键起身');
+        hint(this.remark || '按 E 慢慢吃 · 按移动键起身');
       } else if (this.pending.length) {
         hint(`「${this.pending.map((p) => p.dish.name).join('」「')}」马上就来`);
       } else {
@@ -248,16 +250,26 @@ export class Dining {
     this.onSound('pop', 0.5, 1);
   }
 
+  /** On the house: something is brought to whoever still sits there. */
+  treat(id: string, seconds: number): void {
+    const s = this.spot, dish = s && MENUS[s.menu].sections.flatMap((x) => x.dishes).find((d) => d.id === id);
+    if (!s || !dish) return;
+    this.mealKey = s.key; this.finished = 0; this.hadMeal = true; this.orders++;
+    this.pending.push({ dish, t: seconds });
+  }
+  /** Does this stand in front of the seated player? */
+  drinking(id: string): boolean { return !!this.spot && this.drink?.dish.id === id; }
+
   // ---------------------------------------------------------------- the table
   private serve(dish: Dish): void {
     const s = this.spot;
-    const model = this.models.get(dish.id);
+    const model = this.models.get(dish.model ?? dish.id);
     if (!s || !model || s.key !== this.mealKey) return;
     const old = dish.kind === 'food' ? this.food : this.drink;
     if (old) old.model.group.visible = false;
     for (const p of model.portions) p.visible = true;
     model.level?.(1);
-    if (dish.id === 'latte') this.foam.serve(s.key.split(':')[0]);
+    if ((dish.model ?? dish.id) === 'latte') this.foam.serve(s.key.split(':')[0], dish);
     const home = (dish.kind === 'food' ? s.plate : s.glass).clone();
     model.group.position.copy(home);
     model.group.rotation.set(0, s.yaw + Math.PI, 0);
@@ -401,7 +413,7 @@ export class Dining {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const q = this.pending[i];
       q.t -= dt;
-      if (q.t <= 0 && this.models.size) { this.pending.splice(i, 1); this.serve(q.dish); }
+      if (q.t <= 0 && this.models.size && !this.act) { this.pending.splice(i, 1); this.serve(q.dish); }
     }
     for (const s of [this.food, this.drink]) {
       if (!s) continue;
