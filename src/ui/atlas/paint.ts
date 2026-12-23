@@ -4,9 +4,9 @@ import { PAPER, REGION, ROSE, Wash, type ChartInput, type ChartLines } from './w
 
 export { PAPER, REGION, ROSE };
 
-const TREE_R: Record<string, number> = { treeA: 4.4, treeB: 3.9, treeC: 5.8, palm: 3.3, palmB: 3.1, flameTree: 4.6, goldTree: 3.6, violetTree: 4, pinkTree: 3.6, bambooA: 2.6, bambooB: 2.1 };
+const TREE_R: Record<string, number> = { treeA: 4.4, treeB: 3.9, treeC: 5.8, palm: 3.3, palmB: 3.1, flameTree: 4.6, phoenixTree: 8.4, goldTree: 3.6, violetTree: 4, pinkTree: 3.6, bambooA: 2.6, bambooB: 2.1 };
 /** Crowns that are not plain green: the trees in blossom, and bamboo. */
-const TREE_TINT: Record<string, [number, number, number]> = { flameTree: [214, 98, 52], goldTree: [232, 186, 58], violetTree: [150, 118, 196], pinkTree: [228, 146, 176], bambooA: [150, 184, 78], bambooB: [162, 192, 88] };
+const TREE_TINT: Record<string, [number, number, number]> = { flameTree: [214, 98, 52], phoenixTree: [214, 86, 44], goldTree: [232, 186, 58], violetTree: [150, 118, 196], pinkTree: [228, 146, 176], bambooA: [150, 184, 78], bambooB: [162, 192, 88] };
 const TINTS = Object.keys(TREE_TINT);
 const STRIP = 24;
 

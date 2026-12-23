@@ -24,6 +24,8 @@ export interface TypeDef {
   tint: number;          // per-instance colour variation
   windAmp: number;
   yScale?: [number, number];
+  /** stands at exactly the size it is modelled in */
+  exact?: true;
 }
 
 export const TYPES: Record<string, TypeDef> = {
@@ -60,6 +62,8 @@ export const TYPES: Record<string, TypeDef> = {
   // the western rainforest (tools/blender/forest_plants.py, planted by West.ts)
   flameTree: { bark: 'jungle', atlas: 'blossom', asset: 'flameTree', foot: 0.6, lod1At: 90, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
   goldTree: { bark: 'jungle', atlas: 'blossom', asset: 'goldTree', foot: 0.45, lod1At: 90, cullAt: 0, collider: 0.3, sink: 0.12, shadow: true, tint: 0.07, windAmp: 0.8 },
+  // the old flame tree of 凤凰花谷 whose limb carries the swing (tools/blender/forest_phoenix.py): never stretched, or the swing would hang beside its limb
+  phoenixTree: { bark: 'jungle', atlas: 'blossom', asset: 'phoenixTree', exact: true, lod1At: 60, cullAt: 420, collider: 1, sink: 0.15, shadow: true, tint: 0, windAmp: 0.8 },
   violetTree: { bark: 'jungle', atlas: 'blossom', asset: 'violetTree', foot: 0.5, lod1At: 90, cullAt: 0, collider: 0.34, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.8 },
   pinkTree: { bark: 'jungle', atlas: 'blossom', asset: 'pinkTree', foot: 0.5, lod1At: 80, cullAt: 0, collider: 0.4, sink: 0.12, shadow: true, tint: 0.07, windAmp: 0.8, climb: false },
   plumeria: { bark: 'jungle', atlas: 'blossom', asset: 'plumeria', foot: 0.3, lod1At: 60, cullAt: 0, collider: 0.25, sink: 0.12, shadow: true, tint: 0.08, windAmp: 0.6, climb: false },
@@ -175,7 +179,7 @@ export class Vegetation {
         const scale = assets.veg[start + k * 4 + 3];
         const [x, z] = type === 'treeC' ? offThePaths(assets.meta.paths, assets.veg[start + k * 4], assets.veg[start + k * 4 + 1], 1.1 + 2.3 * scale) : [assets.veg[start + k * 4], assets.veg[start + k * 4 + 1]];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
-        if (world.opened && !LOW.has(type) && world.opened(x, z)) continue;
+        if (world.opened && !LOW.has(type) && world.opened(x, z, type, scale)) continue;
         if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
         bucket(type, x, z, assets.veg[start + k * 4 + 2], scale);
       }
@@ -222,7 +226,7 @@ export class Vegetation {
             }
             dummy.position.set(x, y - def.sink * sc, z);
             dummy.rotation.set(0, rot, 0);
-            const ys = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2;
+            const free = isRock ? 0.85 + rand() * 0.35 : 0.92 + rand() * 0.2, ys = def.exact ? 1 : free;
             dummy.scale.set(sc, sc * ys, sc);
             if (type === 'cliff' || type === 'crag') {
               // boulder outcrop: leans with the slope and is bedded deep, so no side of it ever hangs in the air

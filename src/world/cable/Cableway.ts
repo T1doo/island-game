@@ -4,6 +4,7 @@ import { StaticBatch, type BatchItem } from '../../render/StaticBatch';
 import type { Dressing } from '../Dressing';
 import type { Landmarks } from '../Landmarks';
 import type { Sites } from '../Sites';
+import { underCabins } from '../phoenix/plan';
 import { TimberKit } from '../Timber';
 import type { World } from '../World';
 import { APART, beside, DOWN, GROUND, HANG, LENGTH, NAMES, PLINTH, ropeAt, STATIONS, TOWERS, type StationId } from './line';
@@ -37,9 +38,9 @@ export class Cableway {
     for (const t of TOWERS) { const [x, z] = beside(t.s); w.keepClear(x, z, 4.2); }
     for (const [s, off] of [[153, 10.3], [113, 11.9]]) for (const q of [-off, off]) { const [x, z] = beside(s, q); w.keepClear(x, z, 0.8); }      // two giants further off that lean in
     const before = world.opened;
-    world.opened = (x, z) => lane(x, z, 9) || !!before?.(x, z);
+    world.opened = (x, z, type, scale = 1) => (lane(x, z, 9) && !underCabins(type, x, z, w.terrainAt(x, z), scale)) || !!before?.(x, z, type, scale);       // the low blossoming trees of 凤凰花谷 stay where the cabins float over them
     // a lane through the trees, as wide as the cabins need it: where they pass far above the ground only the big trees beside it give way
-    for (let s = 2; s < LENGTH - 2; s += 2) for (const off of [-APART, APART]) { const [x, z] = beside(s, off); if (ropeAt(s) - HANG - w.terrainAt(x, z) < 17) w.keepClear(x, z, 3.1); }
+    for (let s = 2; s < LENGTH - 2; s += 2) for (const off of [-APART, APART]) { const [x, z] = beside(s, off); if (ropeAt(s) - HANG - w.terrainAt(x, z) < 11) w.keepClear(x, z, 3.1); }
   }
 
   build(assets: GameAssets, dressing: Dressing): void {

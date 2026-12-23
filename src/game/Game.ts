@@ -134,6 +134,8 @@ import { Railway } from '../world/rail/Railway';
 import { Cableway } from '../world/cable/Cableway';
 import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
+import { applyPhoenix } from '../world/phoenix/ground';
+import { Valley } from '../world/phoenix/Valley';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
 import { Signposts } from '../world/Signposts';
@@ -250,7 +252,7 @@ export class Game {
   /** the little steam train from the hamlet to the surf beach */
   readonly railway: Railway;
   /** stations, towers and ropes of the cable car from the palms by the sea up to the shelf below the watchtower */
-  readonly cableway: Cableway;
+  readonly cableway: Cableway; readonly valley: Valley;
   /** the player's own houses */
   readonly slumber: Slumber;
   readonly towels: Towels;
@@ -348,6 +350,7 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
+    applyPhoenix(assets);        // the flame trees and golden trees under the cable car, the path through them
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
@@ -395,6 +398,7 @@ export class Game {
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    this.valley = new Valley(this.world, this.sites, this.landmarks);                      // the swing, the bench and the petals of 凤凰花谷
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -441,6 +445,7 @@ export class Game {
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
     turtles.build(this.dressing);
+    this.valley.build(this.dressing, this.vegetation.instances); this.scene.add(this.valley.group);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
@@ -707,7 +712,7 @@ export class Game {
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: this.faceAt,
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
-        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt,
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt, valley: this.valley,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
@@ -1561,7 +1566,7 @@ export class Game {
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
-    this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail); this.strand.update(0.55 + 0.45 * this.detail);
+    this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail); this.valley.update(cam); this.strand.update(0.55 + 0.45 * this.detail);
     this.mushrooms.update(dt, this.sky.time, this.player.pos, 0.55 + 0.45 * this.detail, this.play.caps.boost);
     this.signposts.update(this.sky.time);
     this.lampGlow.update(this.sky.time, this.viewHeight, this.camera.fov);
