@@ -71,7 +71,7 @@ export class BigNet implements Toy {
     this.net = new Net(world, models);
     this.knees = new Knees(ctx);
     this.conch = models.spawn('haulConch');
-    this.peg = new THREE.Vector3(post.x, world.terrainAt(post.x, post.z) + 1.36, post.z + 0.12);
+    this.peg = new THREE.Vector3(post.x + 0.12 * Math.sin(post.yaw), world.terrainAt(post.x, post.z) + 1.36, post.z + 0.12 * Math.cos(post.yaw));
     this.baskets = models.spawnMany('haulBasket', BASKETS.length);
     BASKETS.forEach(([x, z], i) => { const bx = HAUL.x + x, bz = HAUL.front + HAUL.in + z; for (const im of this.baskets) { im.setMatrixAt(i, M.compose(A.set(bx, world.terrainAt(bx, bz) - 0.015, bz), Q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, 0.4 + i * 1.1), ONE)); im.computeBoundingSphere(); im.frustumCulled = true; } });
     this.crab = models.spawnMany('crab', 1);
@@ -125,7 +125,7 @@ export class BigNet implements Toy {
   }
 
   // ------------------------------------------------------------------ the conch
-  private hang(): void { this.conch.position.copy(this.peg); this.conch.rotation.set(1.15, 0.5, 0.2, 'YXZ'); }
+  private hang(): void { this.conch.position.copy(this.peg); this.conch.rotation.set(1.15, HAUL.post.yaw + 0.5, 0.2, 'YXZ'); }
 
   private blow(): void {
     const pl = this.ctx.player;
