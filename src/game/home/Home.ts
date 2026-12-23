@@ -24,6 +24,7 @@ import { MailUi, type Letter } from './MailUi';
 import { Pictures } from './Pictures';
 import { Prints } from './Prints';
 import { Visit, type VisitHost } from './Visit';
+import { holds } from '../npc/facts';
 import { MISSED, PRESENTS, VISIT } from './visitLines';
 
 export interface HomeHost {
@@ -37,7 +38,8 @@ export interface HomeHost {
   mobile: boolean; persist: boolean;
 }
 
-interface Note { from: string; kind: 'thanks' | 'missed'; day: number; read: boolean }
+/** `since`: written after a story of theirs was over (visitLines.ts) */
+interface Note { from: string; kind: 'thanks' | 'missed'; day: number; read: boolean; since?: boolean }
 interface Save {
   v: 1; name: string;
   /** the bed that was slept in last, and how many nights */
@@ -119,7 +121,7 @@ export class Home {
       if (Array.isArray(d.bed) && d.bed.length === 3 && d.bed.every(Number.isFinite)) s.bed = d.bed;
       s.nights = num(d.nights); s.drop = num(d.drop);
       for (const [id, g] of Object.entries(d.guests ?? {})) if (VISIT[id] && g) s.guests[id] = { n: num(g.n), day: num(g.day) };
-      s.notes = list<Note>(d.notes).filter((n) => n && VISIT[n.from] && (n.kind === 'thanks' || n.kind === 'missed')).map((n) => ({ from: n.from, kind: n.kind, day: num(n.day), read: !!n.read }));
+      s.notes = list<Note>(d.notes).filter((n) => n && VISIT[n.from] && (n.kind === 'thanks' || n.kind === 'missed')).map((n) => ({ from: n.from, kind: n.kind, day: num(n.day), read: !!n.read, since: !!n.since }));
       s.gifts = GIFT_KINDS.filter((k) => list<GiftKind>(d.gifts).includes(k));
       s.asked = list<Save['asked'][0]>(d.asked).filter((a) => a && VISIT[a.id]).map((a) => ({ id: a.id, day: num(a.day) }));
     } catch { /* starts afresh */ }
@@ -179,11 +181,12 @@ export class Home {
   private get unread(): number { return this.come.filter((n) => !n.read).length; }
   private letters(): Letter[] {
     const name = (id: string) => this.host.npcs.byId(id)?.persona.name ?? id;
-    return this.come.slice().reverse().sort((a, b) => b.day - a.day).map((n) => ({ id: this.idOf(n), from: n.from, day: n.day, read: n.read, title: n.kind === 'thanks' ? `${name(n.from)}的信` : `${name(n.from)}留的字条`, text: n.kind === 'thanks' ? VISIT[n.from].letter : `${MISSED}\n${name(n.from)}` }));
+    return this.come.slice().reverse().sort((a, b) => b.day - a.day).map((n) => ({ id: this.idOf(n), from: n.from, day: n.day, read: n.read, title: n.kind === 'thanks' ? `${name(n.from)}的信` : `${name(n.from)}留的字条`, text: n.kind === 'thanks' ? (n.since && VISIT[n.from].since?.letter) || VISIT[n.from].letter : `${MISSED}\n${name(n.from)}` }));
   }
   private note(from: string, kind: Note['kind'], day = this.host.weather.day): void {
     this.data.notes = this.data.notes.filter((n) => !(n.from === from && n.kind === kind));
-    this.data.notes.push({ from, kind, day, read: false });
+    const since = VISIT[from]?.since;
+    this.data.notes.push({ from, kind, day, read: false, since: !!since && holds(since.fact) });
     this.save();
   }
 
