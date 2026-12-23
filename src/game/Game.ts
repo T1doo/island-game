@@ -128,6 +128,8 @@ import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Heliport } from '../world/Heliport';
+import { BikeStands } from '../world/BikeStands';
+import { SandPages } from '../world/SandPages';
 import { applyRailway } from '../world/rail/ground';
 import { applyCable, cableFloors } from '../world/cable/ground';
 import { Railway } from '../world/rail/Railway';
@@ -145,12 +147,14 @@ import { Mushrooms } from '../world/Mushrooms';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Lantern } from './items/Lantern';
+import { Umbrella } from './items/Umbrella';
 import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+import { Bikes } from './bike/Bikes';
 import { Album } from './photo/Album';
 import { Journal } from '../ui/journal/Journal';
 import { addSections } from '../ui/journal/sections';
@@ -265,6 +269,7 @@ export class Game {
   readonly chests: Chests;
   readonly gear: Gear;
   readonly lantern: Lantern;
+  readonly umbrella: Umbrella;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   readonly cave: Cave;
@@ -275,6 +280,8 @@ export class Game {
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
+  /** Two bicycles at every stand. */
+  readonly bikes: Bikes;
   /** life under the sea, and diving */
   readonly sea: Sea;
   /** animals on land and in the air */
@@ -404,6 +411,8 @@ export class Game {
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
     spots.named.set('trail:sign', this.signposts.keeper('fork'));
+    const bikeStands = new BikeStands(this.world);
+    const sandPages = new SandPages(this.world);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -441,6 +450,8 @@ export class Game {
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
     heliport.build(this.dressing);
+    bikeStands.build(this.dressing);
+    sandPages.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
@@ -453,7 +464,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors()]);
+    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -570,6 +581,7 @@ export class Game {
     this.sea.bag = this.interact.bag;
     this.sea.ruins.onPearl = () => { this.inventory.add('seaPearl', 1); this.itemsUi.found('seaPearl', 1); };
     this.touch.addButton({ id: 'surface', label: '上浮', code: 'Space', mode: 'hold', show: () => this.player.state === 'swim' && this.player.dive > 0.5 });
+    this.touch.addButton({ id: 'smooth', label: '抹平', code: 'KeyR', show: () => this.play.sand.busy });
     this.touch.addButton({ id: 'undo', label: '悔棋', code: 'KeyR', show: () => this.play.gomoku.busy });
     this.touch.addButton({ id: 'feed', label: '喂鱼', code: 'Digit2', show: () => this.sea.canFeed });
     this.itemsUi = new ItemsUi(this.inventory, {
@@ -590,6 +602,7 @@ export class Game {
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
+      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -667,7 +680,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.trade.ui.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.play.sand.busy && !this.trade.ui.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -713,7 +726,7 @@ export class Game {
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: this.faceAt,
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
         pick: this.pick, lamp: (id, on) => this.lampGlow.light(id, on),
-        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt,
+        freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt, sand: sandPages, first: () => !!this.first?.on,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
@@ -738,11 +751,14 @@ export class Game {
       this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v));
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
+      this.play.music.warmer = (o) => this.warm(o);
+      this.touch.addAction('乐器', 'KeyI');
+      this.touch.addButton({ id: 'tune', label: () => this.play.music.swap || '换乐器', code: 'KeyI', show: () => !!this.play.music.swap });
       this.play.study.attach(this.villas, this.interact);
       this.play.observatory.attach(this.villas);
       this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
-      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle });
+      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
@@ -772,6 +788,7 @@ export class Game {
       this.play.week.npcs = this.npcs;
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.pool.onEntry = (how) => this.npcs.judge(how);
+      this.play.study.finger = () => this.npcs.byId('laozhong')?.character.bone('index_03_r') ?? null;
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
@@ -781,7 +798,7 @@ export class Game {
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
-      this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
+      this.landmarks.taken = this.sites.taken = this.campfire.taken = this.play.music.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
         world: this.world, player: this.player, audio: this.audio, synth: this.play.synth, models: this.play.models, store: this.play.store, tex: assets.tex, camera: this.camera,
@@ -813,6 +830,7 @@ export class Game {
         others: (each) => {
           for (const n of this.npcs.all) if (!n.hidden && !n.away && !n.carried) each(n.pos.x, n.pos.y, n.pos.z, 0.3);
           for (const v of this.vehicles.sites()) if (v.kind === 'car') each(v.x, this.world.groundAt(v.x, v.z, 60), v.z, 1.5);
+          for (const b of this.bikes.list) if (b.parked && !b.in) each(b.sim.x, b.sim.y, b.sim.z, 0.8);
           for (const a of this.fauna.animals) if (a.placed) each(a.x, a.y, a.z, 0.4);
         },
       });
@@ -869,7 +887,7 @@ export class Game {
         onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: () => this.slumber.lie('躺在自己的床上'), synth: this.play.synth, owned: (k) => this.trade.has(k),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
-        crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
+        crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r) || this.bikes.list.some((b) => Math.hypot(b.sim.x - x, b.sim.z - z) < r),
         kept: () => [[sp.x, sp.z, 5], [START.x, START.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
       this.play.butterflies.meet(this.vegetation.instances);
@@ -947,7 +965,18 @@ export class Game {
     this.vehicles.addTouch(this.touch);
     this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), this.train.site()];
+    this.bikes = new Bikes(this.world, this.player, this.audio.engine, bikeStands, this.vehicles);
+    this.scene.add(this.bikes.group);
+    this.bikes.attach(this.interact);
+    this.bikes.addTouch(this.touch);
+    this.bikes.onNotice = (text) => this.hud.notify(text);
+    this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.play.sand.sites(), this.train.site()];
+
+    this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
+    this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);
+    this.scene.add(this.umbrella.group);
+    this.cave.keep.add(this.umbrella.group);
 
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
@@ -1064,12 +1093,13 @@ export class Game {
       guests: this.guests,
     }, canvas);
     this.touch.addAction('拍照', 'KeyO');
+    this.touch.addAction('撑伞', 'KeyU');        // in the rain it has a button of its own
     this.touch.onCamera = () => this.input.tap('KeyO');
     return photo;
   }
 
   /** Can the camera be brought out now? */
-  private get handy(): boolean { return !this.build.active && !this.places.scoping && !this.play.gomoku.busy && !this.parlour.busy && !this.first.switching && !this.portrait; }
+  private get handy(): boolean { return !this.build.active && !this.places.scoping && !this.play.gomoku.busy && !this.play.sand.busy && !this.parlour.busy && !this.first.switching && !this.portrait; }
 
   /** To the start of the journey: on the sand, looking out over the bay with the ship and the arch in view. */
   private toStart(): void {
@@ -1212,10 +1242,24 @@ export class Game {
 
   /** L lights the lantern on foot (in a vehicle it is the headlights), and the first time it is dark somebody says so. */
   private lightKey(dt: number, hands: Input | null): void {
-    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.lookout?.busy && !this.parlour.busy;
+    const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.sand.busy && !this.play.lookout?.busy && !this.parlour.busy;
     if (free && hands!.hit('KeyL')) l.toggle();
+    if (p.state !== 'ride' ? free : !!hands && !!this.bikes.riding) this.umbrellaKey(dt, hands!);
     if (this.lampHint > 0 && free && !l.used && this.dark > 0.75 && (this.lampHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('天黑了 · 按 L 点亮提灯'));
   }
+  /** U opens the umbrella and folds it; in the first rain somebody says so. */
+  private umbrellaKey(dt: number, hands: Input): void {
+    const u = this.umbrella, p = this.player.pos;
+    if (hands.hit('KeyU') && this.player.state !== 'swim' && !this.play.ride) {
+      u.toggle();
+      if (u.on && this.inventory.hand === 'ropegun') this.inventory.setHand('ropegun');      // (one right hand)
+    } else if (u.on && this.first.armed) u.toggle(false);
+    if (this.rainHint > 0 && !u.used && this.weather.pouring && this.cave.depth < 0.1 && this.roofs.cover(p.x, p.y, p.z) < 0.3 && (this.rainHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('下雨了 · 按 U 撑伞'));
+  }
+  private rainHint = 5;
+  /** how much of the sky over the player a roof keeps out, 0 to 1 (known while anything is wet) */
+  private shelter = 0;
+
   /** Seconds in the dark until the lantern is mentioned to a player who has never used it. */
   private lampHint = 6;
 
@@ -1276,7 +1320,7 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     await this.roofs.draw(this.player.pos);
-    this.castGlory([...this.vehicles.group.children, this.play.balloon?.basket]);
+    this.castGlory([...this.vehicles.group.children, ...this.bikes.group.children, this.play.balloon?.basket]);
     for (const t of this.grass.mesh.children) t.visible = true;
     this.post.warm();
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
@@ -1285,6 +1329,7 @@ export class Game {
 
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
+    if (this.bikes.carrier) return { kind: 'bike', object: this.bikes.carrier };
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
     if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
@@ -1427,11 +1472,11 @@ export class Game {
     this.emotes.update(dt);
     this.feel(dt, !paused && !this.build.active && !this.first.on && !this.portrait && !this.wheel.isOpen);
     if (this.build.active) { this.interact.prompt = null; this.interact.hint = this.build.hint; }
-    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
+    this.gear.update(dt, this.player.state === 'ride' || this.play.gomoku.busy || this.play.sand.busy || this.play.lookout?.busy || this.parlour.busy ? null : hands, this.camera);
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button || this.play.week.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button || this.play.week.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -1440,29 +1485,35 @@ export class Game {
     this.train.before(dt, hands);
     this.cable.before(dt);
     this.trade.before(dt, this.time, !paused);
-    this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
+    this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.lamp = this.lantern.hold;
+    this.first.brolly = this.umbrella.hold;
+    this.umbrella.float();
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
-    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
+    this.first.begin(dt, paused || this.play.gomoku.busy || this.play.sand.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
     this.sea.steer(dt, paused ? null : input, this.rig.yaw, this.rig.pitch, this.time);
     this.player.update(dt, this.photo.isOpen ? this.idle : input, this.rig.yaw, this.time);
     if (!this.player.facade.on && this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
-    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
+    const inCar = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
+    const driving = this.bikes.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov) ?? inCar;
     this.player.touch.bow(dt);
-    const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
+    const posing = !!this.play.lookout?.busy || this.play.sand.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
+    this.bikes.hold({ R: this.umbrella.hold > 0.5 });
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
-    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || this.play.week.hands);
+    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind || this.play.week.hands);
+    this.umbrella.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind || this.play.week.hands || this.first.armed || this.player.busy, this.weather.air.rain, this.shelter);
+    this.bikes.light();
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);
-    const atPiano = Math.max(this.play.piano.close, this.play.guqin.close);
+    const atPiano = Math.max(this.play.piano.close, this.play.guqin.close, this.play.music.close);
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     const craft = Math.max(this.play.tea.close, this.play.pottery.close);
@@ -1495,7 +1546,7 @@ export class Game {
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride || this.train.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - atPiano * (this.touch.active ? 0.75 : 0.45) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - Math.max(this.play.piano.close, this.play.guqin.close) * (this.touch.active ? 0.75 : 0.45) - (this.play.music.busy ? this.play.music.close * (this.touch.active ? 0.45 : 0.3) : 0) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -1523,7 +1574,7 @@ export class Game {
     }
     this.places.sharp = this.npcs.sharp;
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
-    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.lookout?.view(this.camera); }
+    if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.sand.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
@@ -1556,6 +1607,7 @@ export class Game {
       this.play.store.set('glory.seen', 1); this.play.store.set('glory.day', this.weather.day);
     }
     // no rain in the cab of a car, seen from the driver's seat
+    this.rain.brolly.value.copy(this.umbrella.cover);
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
@@ -1567,7 +1619,7 @@ export class Game {
     this.springs.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, umbrella: this.umbrella.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail); this.strand.update(0.55 + 0.45 * this.detail);
     this.mushrooms.update(dt, this.sky.time, this.player.pos, 0.55 + 0.45 * this.detail, this.play.caps.boost);
     this.signposts.update(this.sky.time);
@@ -1579,7 +1631,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride || this.train.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
@@ -1595,7 +1647,7 @@ export class Game {
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uWet.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
-      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
+      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : Math.max(this.shelter = this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0, 0.45 * this.umbrella.open),
     });
     input.endFrame();
   }

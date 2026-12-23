@@ -8,10 +8,14 @@ const NEAR = [24, 14, 24] as const, FAR = [104, 40, 104] as const, SPLASH = 26;
 
 /** Where a drop at `w` ends: the ground, the sea, or the roof over that spot. `cover`: how much of it the leaves catch. */
 const LANDS = /* glsl */ `
+  uniform vec4 uBrolly;
   float landing(vec3 w) {
     float y = max(terrainHeight(w.xz), 0.0);
     vec2 uv = (w.xz - uRoofBox.xy) / max(uRoofBox.z, 1.0);
     if (uRoofBox.z > 1.0 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) { vec4 r = texture2D(uRoof, uv); if (r.a > 0.5) y = max(y, r.r + uRoofBox.w); }
+    // the player's umbrella (its top, and the radius it keeps dry)
+    float out_ = distance(w.xz, uBrolly.xz);
+    if (out_ < uBrolly.w) y = max(y, uBrolly.y - 0.3 * out_);
     return y;
   }
   float leaves(vec2 xz) { return smoothstep(0.35, 0.75, texture2D(uAuxTex, clamp(mapUv(xz), 0.0, 1.0)).b); }
@@ -40,13 +44,15 @@ export class Rain {
   /** the way the drops go, seen from the moving camera */
   private readonly way = { value: new THREE.Vector3(0, -1, 0) };
   /** x: rain, y: drips from leaves, z: radius around the camera that stays free (inside a car) */
+  /** x, y, z of the top of the player's umbrella, w the radius it covers: 0 while it is folded */
+  readonly brolly = { value: new THREE.Vector4() };
   private readonly amount = { value: new THREE.Vector3() };
   private readonly meshes: { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; full: number }[] = [];
   private readonly was = new THREE.Vector3(1e9, 0, 0);
   private readonly drift = new THREE.Vector3();
 
   constructor(mobile: boolean) {
-    const uniforms = { ...allUniforms(), uFall: this.fall, uWay: this.way, uAmount: this.amount };
+    const uniforms = { ...allUniforms(), uFall: this.fall, uWay: this.way, uAmount: this.amount, uBrolly: this.brolly };
     const common = `${GLSL_COMMON}\n${WET_GLSL}\nuniform vec3 uFall; uniform vec3 uWay; uniform vec3 uAmount; attribute vec4 aSeed;\n${LANDS}`;
     const light = /* glsl */ `vec3 rainLight = uAmbient * 0.42 + uSunColor * 0.1 + vec3(0.5, 0.56, 0.75) * uSky.z;`;
     const make = (name: string, geo: THREE.InstancedBufferGeometry, full: number, u: Record<string, THREE.IUniform>, vertexShader: string, fragmentShader: string) => {

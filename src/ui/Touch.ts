@@ -91,6 +91,7 @@ const REWRITE: [RegExp, string][] = [
   [/ · 按 R 放生/g, ' · 点「放生」放回水里'], [/ · 按 R 起锅/g, ' · 点「起锅」盛出来'], [/ · 按 R 取下来吃 · 按移动键收进鱼篓/g, ' · 点「取下来」就吃 · 推摇杆收进鱼篓'],
   [/ · 2 撒香蕉喂鱼/g, ''], [/潜水中 · W 朝镜头看的方向游 · 空格 上浮 · C 下潜 · Shift 加速/g, '潜水中 · 推摇杆朝镜头看的方向游 · 按住「上浮」「潜」 · 点「快游」加速'], [/按住 C 下潜 · Shift 加速游/g, '按住「潜」下潜 · 点「快游」加速'],
   [/移动鼠标选棋子 · 点击拿起 · R 悔棋/g, '点自己的棋子拿起来 · 再点亮起的位置'], [/移动鼠标选落点 · 点击放下 · 点原处放回/g, '点亮起的位置放下 · 点原处放回'],
+  [/按住左键写字画画 · R 抹平重写 · 按 E 写好了/g, '手指在沙上写字画画 · 点「抹平」重写 · 点「写好了」结束'],
   [/移动鼠标选位置 · 点击落子 · R 悔棋/g, '点棋盘选位置 · 再点一下或点「落子」放下'], [/空格 再下一局/g, '点大按钮再下一局'],
   [/A D 换姿势 · 移动鼠标取景 · 空格 拍照/g, '摇杆左右换姿势 · 滑动屏幕取景 · 点「拍照」'],
   [/空格 摇铃/g, '点「摇铃」'], [/空格 放下斧头/g, '点「放下斧头」'], [/空格 起身/g, '点「起身」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
@@ -102,6 +103,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 撑篙向前 · S 后退 · A D 转向 · Shift 用力撑 · 按 E 下筏/g, '摇杆前推撑篙 · 后拉倒退 · 左右转向 · 点「用力」加速 · 点「下筏」离开'], [/A D 往两边荡 · 空格 举起双手/g, '摇杆左右推，往两边荡 · 点「举手」'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
+  [/W S 骑行刹车 · A D 转弯 · 空格 跳一下 · Shift 用力蹬 · Q 车铃 · L 车灯/g, '摇杆骑车，后拉刹车 · 点「跳」越过小坎 · 点「用力」骑得更快'],
   [/W S 油门 · A D 转向 · 空格 手刹 · Shift 加速 · Q 喇叭 · L 车灯/g, '摇杆开车 · 按住「手刹」漂移 · 点「加速」跑得更快'],
   [/空格 上升 · C 下降 · W S 前后 · A D 转向 · Shift 加速 · L 灯/g, '按住「上升」「下降」 · 摇杆前后飞、左右转 · 点「加速」'],
   [/W S 油门 · A D 转向 · Shift 加速 · Q 汽笛 · L 灯/g, '摇杆开船 · 点「加速」跑得更快'],
@@ -110,8 +112,10 @@ const REWRITE: [RegExp, string][] = [
   [/W 俯冲加速 · S 拉起减速 · A D 转向 · G 收伞/g, '摇杆前推俯冲 · 后拉减速 · 左右转向 · 点「收伞」'],
   [/转动视角瞄准 · 按住 F 或鼠标左键蓄力，松开射门/g, '滑动屏幕瞄准 · 按住「射门」蓄力，松开出脚'],
   [/按住 F 或鼠标左键蓄力射门，轻点传球/g, '按住「射门」蓄力，轻点一下是传球'], [/按住 F 或鼠标左键蓄力，松开射门/g, '按住「射门」蓄力，松开出脚'],
+  [/按 E ([弹敲])一首曲子 · 按 R 自己[弹敲] · 按移动键收起来/g, '点互动键$1一首曲子 · 点「自己弹」按谱$1 · 推摇杆收起来'], [/ · 按 R 自己[弹敲] · 按移动键收起来/g, ' · 点「自己弹」自己来 · 推摇杆收起来'],
+  [/以后随时按 I 拿出来弹/g, '以后随时点「动作」里的「乐器」拿出来弹'],
   [/按 R 自己弹/g, '点「自己弹」'],
-  [/按 L 点亮提灯/g, '点「提灯」照路'], [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
+  [/按 L 点亮提灯/g, '点「提灯」照路'], [/按 U 撑伞/g, '点「撑伞」'], [/按 F 或鼠标左键/g, '点「使用」'], [/R 收回岩钉/g, '点「收钉」收回岩钉'], [/按 R /g, '点「收钉」'], [/空格 松开绳子/g, '点「松手」松开绳子'], [/空格 (向上蹬|上蹬)/g, '点「上蹬」'], [/C 松手/g, '点「松手」'],
   [/按 Tab，/g, '点右上角的齿轮，'],
   [/W 往上爬 · S 往下爬/g, '摇杆前推往上爬 · 后拉往下爬'], [/在空中按 G 打开或收起。W 俯冲加速，S 拉起减速，A D 转向/g, '在空中点「开伞」「收伞」。摇杆前推俯冲加速，后拉减速，左右转向'],
   // from here on single phrases: they must come after the whole sentences above, which contain them
@@ -210,13 +214,13 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'river' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || ride() === 'footplate' || ride() === 'wheel' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' || ride() === 'river' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'river' || ride() === 'sail' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' || ride() === 'river' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : st() === 'bike' ? '用力' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'river' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');

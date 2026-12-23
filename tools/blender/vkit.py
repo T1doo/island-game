@@ -471,7 +471,7 @@ def flat(centre, right, down, w, h):
 def bake_shade(objs, rays=40, reach=0.9, panels=False):
     """Store how much of the sky every vertex sees in the attribute _AO (1 open, 0 closed in). The parts of a vehicle
     shade each other; turning parts (wheels, rotors, propellers) only shade themselves. `panels`: the corners of a large
-    sheet mostly stick in a post or a rail and would blacken all of it, so they look out from a third of the way to its middle."""
+    sheet mostly stick in a post or a rail and would blacken all of it, so they look out from a third of the way to its middle (a number: the area in square metres from which a sheet is large)."""
     from mathutils.bvhtree import BVHTree
     rnd = np.random.default_rng(7)
     u, v = (np.arange(rays) + 0.5) / rays, (np.arange(rays) * 0.618034) % 1.0
@@ -499,7 +499,7 @@ def bake_shade(objs, rays=40, reach=0.9, panels=False):
             ao = np.ones(len(me.vertices), np.float32)
             sheet = {}
             for f in me.polygons if panels else ():
-                if f.area > 0.02:
+                if f.area > (0.02 if panels is True else panels):
                     for i in f.vertices:
                         if i not in sheet or sheet[i].area < f.area:
                             sheet[i] = f
