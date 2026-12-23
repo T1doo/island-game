@@ -229,6 +229,7 @@ export class Villa {
     d.boxes.forEach((b, i) => {
       const block = this.worldBox(b);
       if (b[6] & 1) block.cam = true;
+      if (b[6] & 4) block.clear = true;
       w?.addBlock(block);
       const dd = doorBox.get(i);
       if (dd) {

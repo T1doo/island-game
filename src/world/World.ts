@@ -29,6 +29,8 @@ export interface Block {
   off?: boolean;
   /** the camera boom should stay out of this block too (read by whoever clips the camera; see World.blocks) */
   cam?: boolean;
+  /** of glass: solid, but one sees through it */
+  clear?: boolean;
 }
 
 /** A still body of water above the terrain (a swimming pool): its level wins inside the rectangle. */
@@ -705,13 +707,13 @@ export class World {
     return low;
   }
 
-  /** How far one can see from `o` along the unit vector `dir`, at most `max`, before something built is in the way (not nets, cloth or walls that open by themselves). */
-  sight(o: THREE.Vector3, dir: THREE.Vector3, max: number): number {
+  /** How far one can see from `o` along the unit vector `dir`, at most `max`, before something built is in the way (not nets, cloth or walls that open by themselves; `glass` = false: nor panes marked `clear`). */
+  sight(o: THREE.Vector3, dir: THREE.Vector3, max: number, glass = true): number {
     if (this.under?.active) return max;
     const H = World.HASH, ex = o.x + dir.x * max, ez = o.z + dir.z * max;
     for (let a = Math.floor(Math.min(o.x, ex) / H); a <= Math.floor(Math.max(o.x, ex) / H); a++) for (let c = Math.floor(Math.min(o.z, ez) / H); c <= Math.floor(Math.max(o.z, ez) / H); c++) {
       const list = this.blockGrid.get((a + 512) * 2048 + (c + 512));
-      if (list) for (const b of list) if (!b.off) {
+      if (list) for (const b of list) if (!b.off && (glass || !b.clear)) {
         let t0 = 0, t1 = max;
         const cut = (from: number, d: number, lo: number, hi: number) => {
           if (Math.abs(d) < 1e-6) { if (from < lo || from > hi) t1 = -1; return; }

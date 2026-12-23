@@ -7,6 +7,8 @@ const ROOM = 1.8;
 /** How far behind the player the lens stays at least when the ground pushes it in (looking up). */
 const BACK = 1.15;
 const NEAR = 0.2;
+/** How far the lens may step aside, in metres, to stay in the room when a wall runs along the view. */
+const ASIDE = [0.15, 0.3, 0.45, 0.6, 0.75];
 /** Points of the body that should be seen, [sideways, up from the feet]: when most of them are hidden, the lens has to come closer. */
 const SEEN = [0, 1.3, -0.2, 1.5, 0.2, 1.5, -0.2, 1.05, 0.2, 1.05, -0.2, 0.6, 0.2, 0.6];
 
@@ -19,6 +21,8 @@ export class CameraRig {
   private target = new THREE.Vector3();
   private initialised = false;
   private lift = 0;
+  /** How far the lens stands to the right of the boom's end (see `aside`). */
+  private side = 0; private sideTo = 0; private sideWait = 0;
   /** Sliding along a passage, or just out of one and not yet clear of the mountain behind. */
   private inPassage = false;
 
@@ -89,7 +93,7 @@ export class CameraRig {
       this.dist = THREE.MathUtils.clamp(this.dist * (1 + input.wheel * 0.12), 2.2, 16);
     }
     const tx = focus.x, ty = focus.y + eyeHeight, tz = focus.z, reach = this.dist * this.boom;
-    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = reach; this.lift = 0; this.inPassage = false; this.initialised = true; }
+    if (!this.initialised) { this.target.set(tx, ty, tz); this.curDist = reach; this.lift = 0; this.side = 0; this.inPassage = false; this.initialised = true; }
     const k = 1 - Math.exp(-dt * 12);
     this.target.x += (tx - this.target.x) * k; this.target.z += (tz - this.target.z) * k;
     this.target.y += (ty - this.target.y) * (1 - Math.exp(-dt * 8));
@@ -154,6 +158,11 @@ export class CameraRig {
     // pushed in by the ground: stay behind the player all the same; the ground lifts the lens below
     const back = passage ? 0 : Math.max(0, Math.min(BACK, cp * reach) - cp * this.curDist);
     c.set(this.target.x + dx * this.curDist + Math.sin(this.yaw) * back, this.target.y + dy * this.curDist, this.target.z + dz * this.curDist + Math.cos(this.yaw) * back);
+    if (!walled || passage || this.curDist > ROOM + 0.05) { this.sideTo = 0; this.sideWait = 0; }
+    else if ((this.sideWait -= dt) <= 0) { this.sideTo = this.aside(); this.sideWait = 0.1; }
+    this.side += (this.sideTo - this.side) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(this.side) < 0.005) this.side = 0;
+    c.x += Math.cos(this.yaw) * this.side; c.z -= Math.sin(this.yaw) * this.side;
     const inRock = passage && !!cave && cave.airAt(c.x, c.y, c.z) < 0.1;      // the ground and the water found there are those of the mountain above
     let g = this.world.lensFloor(c.x, c.y, c.z) + 0.3;
     if (passage && (inRock || g - c.y > 1)) g = -Infinity;      // that is the top of the mountain, not the ground under the lens
@@ -165,7 +174,28 @@ export class CameraRig {
     }
     this.near = this.begin(feet, dx, dy, dz, passage);
     // look along the boom rather than at the player, so a shortened boom still looks where the mouse points
-    this.camera.lookAt(c.x - dx, c.y - dy, c.z - dz);
+    // (and half round to the player when the lens has stepped aside)
+    const turn = this.side / Math.max(1, this.curDist) / 2;
+    this.camera.lookAt(c.x - dx - Math.cos(this.yaw) * turn, c.y - dy, c.z - dz + Math.sin(this.yaw) * turn);
+  }
+
+  /**
+   * The boom ends behind a wall. When that wall faces the lens it does no harm: the picture begins at its inner face. But one that runs
+   * along the view would split the picture, half room and half garden. This is how far to the right (or left, negative) the lens
+   * has to go to be in the room again; 0 when it is there, or when no such place is near (a corner behind the player).
+   */
+  private aside(): number {
+    const c = this.camera.position, rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), first = this.sideTo < 0 ? -1 : 1;
+    if (this.inRoom(c.x, c.y, c.z)) return 0;
+    for (const a of ASIDE) for (const s of [a * first, -a * first]) if (this.inRoom(c.x + rx * s, c.y, c.z + rz * s)) return s;
+    return 0;
+  }
+
+  /** Could the lens stand here with nothing between it and the player, and a hand's breadth to spare behind it? */
+  private inRoom(x: number, y: number, z: number): boolean {
+    const t = this.target, d = this.dir.set(x, y, z).sub(t), far = d.length() + 0.12;
+    d.divideScalar(far - 0.12);
+    return (!this.clip || this.clip(t, d, far) >= far) && (!this.sight || this.sight(t, d, far) >= far);
   }
 
   /** Is the lens behind a wall? Then begin the picture at the wall's inner face, measured along the view, or a little nearer to the player for walls at an angle. */

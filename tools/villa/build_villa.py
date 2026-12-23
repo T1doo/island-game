@@ -43,7 +43,7 @@ def expand_items(v):
             return (x + px * cs + pz * sn, y + py, z - px * sn + pz * cs)
         for b in k.cols:
             pts = [tw(px, 0, pz) for px in (b[0], b[3]) for pz in (b[2], b[5])]
-            c.box(min(p[0] for p in pts), y + b[1], min(p[2] for p in pts), max(p[0] for p in pts), y + b[4], max(p[2] for p in pts), cam=bool(b[6]))
+            c.box(min(p[0] for p in pts), y + b[1], min(p[2] for p in pts), max(p[0] for p in pts), y + b[4], max(p[2] for p in pts), cam=bool(b[6] & 1), clear=bool(b[6] & 4))
         for (kind, sx, sy, sz, yaw, label) in k.seats:
             p = tw(sx, sy, sz)
             c.seats.append(dict(k=kind, p=[round(q, 3) for q in p], r=round(math.radians(yaw) + it['r'], 4), f=round(y, 3), **({'label': label} if label else {})))
