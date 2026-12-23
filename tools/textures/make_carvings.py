@@ -48,7 +48,7 @@ ISLES = {
     '凌波': ('凌波', 0.88, 1.46, 270, dict(tall=True, sign=True)),
     # the hot springs: the stone at the forecourt, the hut, the stall for eggs
     '山涧温泉': ('山涧温泉', 1.5, 0.62, 275, dict(sign=True)),
-    '海崖瀑布': ('海崖瀑布', 1.5, 0.62, 210, dict(sign=True)),      # the stone where the path along the shore comes to the falls
+    '海崖瀑布': ('海崖瀑布', 1.5, 0.62, 200, dict(sign=True)),      # the stone where the path along the shore comes to the falls
     '匾 暖泉小憩': ('暖泉小憩', 1.16, 0.27, 300, dict(gilt=True)), '匾 温泉蛋': ('温泉蛋', 0.78, 0.22, 330, dict(gilt=True)),
     '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
     **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
@@ -238,17 +238,34 @@ def ink(mask):
     return c, mask * (0.94 - 0.16 * np.clip(noise(*mask.shape, 22, 5), 0, 1)), n
 
 
-def atlas(items, name):
-    """The tallest pieces first, each as high up as it fits."""
-    boxes = sorted(((k, int(round(v[1] * v[3])), int(round(v[2] * v[3]))) for k, v in items.items()), key=lambda b: (-b[2], -b[1]))
+def lay(boxes):
+    """Each piece as high up as it fits; where they lie, or the piece there is no room for."""
     place, G = {}, 4
     for k, w, h in boxes:
         P = place.values()
         spots = sorted({(y, x) for x in {0, *(a + c + G for a, _, c, _ in P)} for y in {0, *(b + d + G for _, b, _, d in P)}})
         spot = next(((x, y) for y, x in spots if x + w <= SIZE and y + h <= SIZE and all(x + w + G <= a or a + c + G <= x or y + h + G <= b or b + d + G <= y for a, b, c, d in P)), None)
         if not spot:
-            raise SystemExit(f'{name}: no room for {k}')
+            return None, k
         place[k] = (*spot, w, h)
+    return place, None
+
+
+def atlas(items, name):
+    """The tallest pieces first; when the sheet is too full for that, other orders."""
+    boxes = [(k, int(round(v[1] * v[3])), int(round(v[2] * v[3]))) for k, v in items.items()]
+    for order in (lambda b: (-b[2], -b[1]), lambda b: -b[1] * b[2], lambda b: -max(b[1:]), lambda b: (-b[1], -b[2]), lambda b: -b[1] - b[2]):
+        place, left = lay(sorted(boxes, key=order))
+        if place:
+            break
+    else:
+        rng = np.random.default_rng(1)
+        for _ in range(400):                                                       # a little out of order often does it
+            place, left = lay(sorted(boxes, key=lambda b: -b[1] * b[2] * rng.uniform(0.5, 2)))
+            if place:
+                break
+        else:
+            raise SystemExit(f'{name}: no room for {left}')
     y = max(b + d for _, b, _, d in place.values())
     C = np.zeros((SIZE, SIZE, 3), np.float32); A = np.zeros((SIZE, SIZE), np.float32); N = np.zeros((SIZE, SIZE, 3), np.float32); N[..., 2] = 1
     C[:] = hexc('#22322f') if name == 'boards' else hexc('#6b2a20')
