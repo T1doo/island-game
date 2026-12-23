@@ -221,9 +221,9 @@ def drum_stool():
     R = lambda y: float(np.interp(y, prof[:, 1], prof[:, 0]))
     for y in (0.052, 0.348):
         r = R(y); n = 28
-        for k in range(n): a = k * TAU / 28; it.add(sphere(0.0046, 8, 5), gold, T(math.cos(a) * r, y, math.sin(a) * r), 0.5)
+        for k in range(n): a = k * TAU / 28; it.add(sphere(0.0046, 7, 4), gold, T(math.cos(a) * r, y, math.sin(a) * r), 0.5)
     for k in range(5):
-        for q in (1.0, 0.62): it.add(sweep([(lambda y, b: v3(math.cos(b) * (R(y) + 0.0008), y, math.sin(b) * (R(y) + 0.0008)))(0.200 + math.sin(t) * 0.074 * q, k * TAU / 5 + math.cos(t) * 0.40 * q) for t in np.arange(40) * TAU / 40], 0.0030 if q == 1 else 0.0018, 7, closed=True), gold, None, 0.7)
+        for q in (1.0, 0.62): it.add(sweep([(lambda y, b: v3(math.cos(b) * (R(y) + 0.0008), y, math.sin(b) * (R(y) + 0.0008)))(0.200 + math.sin(t) * 0.074 * q, k * TAU / 5 + math.cos(t) * 0.40 * q) for t in np.arange(32) * TAU / 32], 0.0030 if q == 1 else 0.0018, 5, closed=True), gold, None, 0.7)
     it.add(lathe([(0.0, H - 0.002), (0.118, H - 0.002), (0.130, H + 0.010), (0.128, H + 0.024), (0.105, H + 0.034), (0.0, H + 0.038)], 40), red); it.add(torus(0.1300, 0.0030, 44, 7), gold, T(0, H + 0.012, 0) @ RX(math.pi / 2), 0.6); it.extras['high'] = H + 0.036
 
 
@@ -234,7 +234,7 @@ def bell(it, W, M4, metal, bright):
     arch = 0.13 * W * (1 - np.abs(np.cos(t)) ** 1.7); wide = lambda k: W * (0.80 + 0.20 * k)
     ring = lambda k, inn=1.0: almond(wide(k) * inn) + np.stack([np.zeros(n), top - H * k + (arch if k > 0.999 else arch * max(0, k - 0.8) * 5 * 0.96), np.zeros(n)], 1)
     ks = [0.0, 0.03, 0.30, 0.60, 0.80, 0.90, 1.0]; it.add(_outy(grid([ring(k) for k in ks])), metal, M4, 1.0); it.add(_outy(grid([ring(1.0), ring(1.0, 0.90), ring(0.9, 0.90), ring(0.5, 0.88)])).flip(), metal, M4, 0.4); g = grid([almond(wide(0) * k) + (0, top, 0) for k in (1.0, 0.5, 0.02)]); it.add(_upy(g), metal, M4, 0.7)
-    rim = ring(1.0, 1.0); it.add(sweep(rim, W * 0.016, 5, closed=True, up=(0, 1, 0)), bright, M4, 0.5)
+    rim = ring(1.0, 1.0); it.add(sweep(rim, W * 0.016, 4, closed=True, up=(0, 1, 0)), bright, M4, 0.5)
     surf = lambda x, k, s: v3(x, top - H * k, s * wide(k) * deep / 2 * max(0.0, 1 - abs(2 * x / wide(k)) ** 1.785) ** 0.52)
     for s in (-1, 1):
         for x in (-0.42, -0.10, 0.10, 0.42): it.add(sweep([surf(x * W * (0.80 + 0.2 * k) , k, s) for k in np.linspace(0.05, 0.60, 3)], W * 0.010, 4), bright, M4, 0.5)
@@ -242,10 +242,10 @@ def bell(it, W, M4, metal, bright):
         for r in range(3):
             for c in range(3):
                 for side in (-1, 1):
-                    k = 0.145 + r * 0.175; x = side * (0.165 + c * 0.088) * wide(k); p = surf(x, k, s); q = surf(x + 0.002, k, s); nr = norm(v3(-(q[2] - p[2]) * s / 0.002 * s, 0.10, s)); it.add(lathe([(W * 0.036, 0), (W * 0.034, W * 0.022), (W * 0.021, W * 0.030), (W * 0.018, W * 0.056)], 7, cap1=True), metal, M4 @ aim(nr, p), 0.4)
+                    k = 0.145 + r * 0.175; x = side * (0.165 + c * 0.088) * wide(k); p = surf(x, k, s); q = surf(x + 0.002, k, s); nr = norm(v3(-(q[2] - p[2]) * s / 0.002 * s, 0.10, s)); it.add(lathe([(W * 0.036, 0), (W * 0.034, W * 0.022), (W * 0.020, W * 0.030), (W * 0.017, W * 0.056)][1:], 6, cap1=True), metal, M4 @ aim(nr, p), 0.4)
         # the drum panel under the nipples: a pair of curling dragons, reduced to their curls
-        for side in (-1, 1): a = np.linspace(0, 3.0 * math.pi, 19); it.add(sweep([surf(side * (0.115 + 0.085 * (1 - u / a[-1] * 0.85) * math.cos(u)) * W, 0.775 + 0.080 * (1 - u / a[-1] * 0.85) * math.sin(u), s) + (0, 0, s * 0.0006) for u in a], W * 0.0095, 4), bright, M4, 0.5)
-    it.add(sweep(smooth([v3(-W * 0.10, top, 0), v3(-W * 0.10, top * 0.35, 0), v3(0, top * 0.02 - 0.004, 0), v3(W * 0.10, top * 0.35, 0), v3(W * 0.10, top, 0)], 14), W * 0.036, 8), metal, M4, 0.7)
+        for side in (-1, 1): a = np.linspace(0, 2.6 * math.pi, 15); it.add(sweep([surf(side * (0.115 + 0.085 * (1 - u / a[-1] * 0.85) * math.cos(u)) * W, 0.775 + 0.080 * (1 - u / a[-1] * 0.85) * math.sin(u), s) + (0, 0, s * 0.0006) for u in a], W * 0.0105, 3), bright, M4, 0.5)
+    it.add(sweep(smooth([v3(-W * 0.10, top, 0), v3(-W * 0.10, top * 0.35, 0), v3(0, top * 0.02 - 0.004, 0), v3(W * 0.10, top * 0.35, 0), v3(W * 0.10, top, 0)], 10), W * 0.036, 7), metal, M4, 0.7)
     a, b = surf(0, 0.80, 1), surf(0.33 * W, 0.80, 1); q = surf(0.33 * W + 0.002, 0.80, 1); return (a, v3(0, 0, 1)), (b, norm(v3(-(q[2] - b[2]) / 0.002, 0, 1)))
 
 

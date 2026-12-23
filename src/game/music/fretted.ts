@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Character } from '../../player/Character';
-import { FIST } from '../../player/character/poses';
 import { smooth } from '../play/kit';
-import { add, fretOf, type Moment, type Neck, type Press, type Score } from './frets';
+import { BASE, bring, FOUR, way, type Finger, type Way } from './grip';
+import { add, fretOf, type Moment, type Neck, type Pluck, type Press, type Score } from './frets';
 import type { Sampler, Sounding } from './sampler';
 import type { Strings } from './strings';
 
@@ -10,26 +10,24 @@ import type { Strings } from './strings';
 export interface Touch {
   /** how far up the neck from the middle of the sound hole the fingers pluck, and where they strum */
   pluckY: number; strumY: number;
-  /** fingers of the right hand by string: p thumb, i, m, a */
+  /** fingers of the right hand by string: p thumb, i, m, a, c the little one */
   by: string;
+  /** how the hands come to it, if not as to a guitar */
+  ways?: { left: Way; barre: Way; right: Way; bend: { L: [number, number, number]; R: [number, number, number] } };
+  /** Set: the fingers strike outwards with their nails, one after the other when a note is rolled (pipa). */
+  outward?: boolean;
+  /** Set: the thumb lies behind the neck this far across from the middle finger. */
+  thumb?: number;
   /** how wide the lowest and the highest string swing */
   swing: [number, number];
 }
 
-type Finger = 'index' | 'middle' | 'ring' | 'pinky';
-const FOUR: Finger[] = ['index', 'middle', 'ring', 'pinky'];
-/** Knuckles as seen from the hand bone: out of the palm, along the fingers, towards the thumb (metres on a grown body). */
-const BASE: Record<Finger | 'thumb', [number, number, number]> = { index: [0.007, 0.110, 0.038], middle: [0.007, 0.108, 0.014], ring: [0.007, 0.103, -0.012], pinky: [0.007, 0.093, -0.033], thumb: [0.026, 0.032, 0.039] };
-
-/** A hand's three ways in the space of the instrument: along the fingers, towards the thumb, out of the palm. */
-interface Way { fingers: THREE.Vector3; thumb: THREE.Vector3; palm: THREE.Vector3 }
-const way = (fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, s: 1 | -1): Way => {
-  const fingers = new THREE.Vector3(fx, fy, fz).normalize(), thumb = new THREE.Vector3(tx, ty, tz).addScaledVector(fingers, -(tx * fingers.x + ty * fingers.y + tz * fingers.z)).normalize();
-  return { fingers, thumb, palm: new THREE.Vector3().crossVectors(fingers, thumb).multiplyScalar(s) };
+const GUITARS: NonNullable<Touch['ways']> = {
+  left: way(-0.86, -0.06, 0.5, 0.1, 1, 0, 1), barre: way(-0.97, -0.03, 0.22, 0.05, 1, 0, 1), right: way(0.78, 0.52, -0.3, -0.52, 0.8, 0.12, -1),
+  bend: { L: [0.55, -1, -0.05], R: [-0.9, -0.45, -0.5] },
 };
-const LEFT = way(-0.86, -0.06, 0.5, 0.1, 1, 0, 1), BARRE = way(-0.97, -0.03, 0.22, 0.05, 1, 0, 1), RIGHT = way(0.78, 0.52, -0.3, -0.52, 0.8, 0.12, -1);
-
-const T = new THREE.Vector3(), H = new THREE.Vector3(), H2 = new THREE.Vector3(), W = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Quaternion();
+const LETTER: Record<string, Finger> = { p: 'thumb', i: 'index', m: 'middle', a: 'ring', c: 'pinky' };
+const T = new THREE.Vector3(), H = new THREE.Vector3(), H2 = new THREE.Vector3(), W = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3();
 
 /** Two hands on a neck: plays a score, or what the player strikes, and shows every note with the finger that makes it. */
 export class Fretted {
@@ -49,7 +47,8 @@ export class Fretted {
   /** the chord held while one strums oneself */
   held: Press[] = [];
 
-  constructor(readonly neck: Neck, readonly strings: Strings, private sound: Sampler, private touch: Touch) {}
+  private ways: NonNullable<Touch['ways']>;
+  constructor(readonly neck: Neck, readonly strings: Strings, private sound: Sampler, private touch: Touch) { this.ways = touch.ways ?? GUITARS; }
 
   get playing(): Score | null { return this.score; }
   get time(): number { return this.t; }
@@ -124,7 +123,7 @@ export class Fretted {
     const bar = hold.some((p) => p.to !== undefined && p.to - p.string > 1) ? 1 : 0;
     out.set(0, 0, 0);
     for (const p of hold) {
-      const b = BASE[FOUR[p.finger - 1]], flat = p.to !== undefined, w = flat && bar ? BARRE : LEFT;
+      const b = BASE[FOUR[p.finger - 1]], flat = p.to !== undefined, w = flat && bar ? this.ways.barre : this.ways.left;
       this.tip(p, T);
       out.add(T.addScaledVector(w.palm, -(b[0] + (flat ? 0.012 : 0.047)) * size).addScaledVector(w.fingers, -(b[1] + (flat ? 0.068 : 0.018)) * size).addScaledVector(w.thumb, -b[2] * size));
     }
@@ -137,8 +136,9 @@ export class Fretted {
     if (then && over > 0) { const b2 = this.place(then, size, H2); if (b2 >= 0) { H.lerp(H2, over); bar += (b2 - bar) * over; } }
     const ease = this.fresh ? 1 : 1 - Math.exp(-dt * 26);
     this.left.lerp(H, ease); this.flat += (bar - this.flat) * ease;
+    const { left: LEFT, barre: BARRE } = this.ways;
     K.copy(LEFT.fingers).lerp(BARRE.fingers, this.flat).normalize(); S.copy(LEFT.thumb).lerp(BARRE.thumb, this.flat).normalize(); N.crossVectors(K, S);
-    this.bring(body, 'L', at, weight, size);
+    bring(body, 'L', this.left, K, S, N, at, weight, size, this.ways.bend.L);
     FOUR.forEach((f, i) => {
       const a = now.find((p) => p.finger === i + 1), b = then?.find((p) => p.finger === i + 1), b0 = BASE[f];
       // a finger with nothing to do waits, bent, over the strings
@@ -153,22 +153,9 @@ export class Fretted {
       body.fingerTo('L', f, W.copy(tip).applyMatrix4(at), weight);
     });
     // the thumb behind the neck, across from the middle finger
-    const y = this.left.y + (BASE.middle[2] + 0.004) * size;
+    const y = this.left.y + (BASE.middle[2] + 0.004) * size + (this.touch.thumb ?? 0);
     body.fingerTo('L', 'thumb', W.set(0.003, y + 0.006, this.strings.plan.back - 0.0085).applyMatrix4(at), weight);
     for (let s = 0; s < this.strings.count; s++) this.strings.press(s, fretOf(over > 0.6 && then ? then : now, s));
-  }
-
-  /** The hand bone to `left` or `right` (instrument space, axes in K and S). */
-  private bring(body: Character, side: 'L' | 'R', at: THREE.Matrix4, weight: number, size: number): void {
-    const h = side === 'L' ? this.left : this.right;
-    // `reach` wants the middle of the fist
-    W.copy(h).addScaledVector(N, FIST.off * 0.94 * size).addScaledVector(K, FIST.along * 0.94 * size);
-    this.fist(body, side, W.applyMatrix4(at), A.copy(S).transformDirection(at), B.copy(K).transformDirection(at), weight);
-  }
-  private fist(body: Character, side: 'L' | 'R', at: THREE.Vector3, stick: THREE.Vector3, knuckles: THREE.Vector3, weight: number): void {
-    body.root.getWorldQuaternion(Q);
-    H2.set(side === 'L' ? 0.55 : -0.9, side === 'L' ? -1 : -0.45, side === 'L' ? -0.05 : -0.5).applyQuaternion(Q);
-    body.reach(side, at, { stick, knuckles, weight, bend: H2 });
   }
 
   private rightHand(dt: number, t: number, k: number, body: Character, at: THREE.Matrix4, weight: number, size: number): void {
@@ -186,21 +173,22 @@ export class Fretted {
     else if (ago) { x = THREE.MathUtils.lerp(to(ago), 0, smooth(takes, 0.5, past)); lift = 0.014; }
     // home: thumb on the low strings, the fingers each on its own
     const mid = (n - 1) / 2 + (n > 4 ? 1.4 : 1), hx = st.x(mid, pluckY);
+    const RIGHT = this.ways.right;
     K.copy(RIGHT.fingers); S.copy(RIGHT.thumb); N.copy(RIGHT.palm);
     const b = BASE.middle, y = THREE.MathUtils.lerp(pluckY, strumY, strumming) - 0.004;
     H.set(hx + (x * 0.8 - hx * 0.3) * strumming, y, 0.004 + lift * strumming).addScaledVector(K, -(b[1] + 0.036) * size).addScaledVector(N, -(b[0] + 0.050) * size).addScaledVector(S, -b[2] * size);
     this.right.lerp(H, this.fresh ? 1 : 1 - Math.exp(-dt * (strumming > 0.5 ? 40 : 14)));
-    this.bring(body, 'R', at, weight, size);
-    const act = (finger: 'thumb' | 'index' | 'middle' | 'ring', letter: string, dy: number) => {
-      const own = (s: number) => by[s] === letter;
+    bring(body, 'R', this.right, K, S, N, at, weight, size, this.ways.bend.R);
+    const act = (letter: string, dy: number) => {
+      const finger = LETTER[letter], own = (p: Pluck) => (p.finger ?? by[p.string]) === letter;
       let was: { t: number; s: number } | null = null, will: { t: number; s: number } | null = null;
-      for (let i = k - 1; i >= 0 && t - m[i].t < 1.2 && !was; i--) if (!m[i].strum) for (const p of m[i].plucks) if (own(p.string)) was = { t: m[i].t, s: p.string };
-      for (let i = k; i < m.length && m[i].t - t < 0.5 && !will; i++) if (!m[i].strum) for (const p of m[i].plucks) if (own(p.string)) will = { t: m[i].t, s: p.string };
-      const since = was ? t - was.t : 9, until = will ? will.t - t : 9, home = finger === 'thumb' ? by.lastIndexOf('p') - (n > 4 ? 1 : 0) : by.indexOf(letter), dir = finger === 'thumb' ? 1 : -1;
-      const s = was && (since < 0.11 || !will) ? was.s : will?.s ?? home;
+      for (let i = k - 1; i >= 0 && t - m[i].t < 1.2 && !was; i--) if (!m[i].strum) for (const p of m[i].plucks) if (own(p)) was = { t: m[i].t, s: p.string };
+      for (let i = k; i < m.length && m[i].t - t < 0.5 && !will; i++) if (!m[i].strum) for (const p of m[i].plucks) if (own(p)) will = { t: m[i].t, s: p.string };
+      const since = was ? t - was.t : 9, until = will ? will.t - t : 9, home = finger === 'thumb' ? by.lastIndexOf('p') - (n > 4 ? 1 : 0) : by.indexOf(letter), dir = (finger === 'thumb' ? 1 : -1) * (this.touch.outward ? -1 : 1);
+      const s = was && (since < 0.11 || !will) ? was.s : will?.s ?? Math.max(0, home);
       // through the string into the palm, and back on to it in time for the next note
       const out = smooth(-0.01, 0.045, since) * (1 - smooth(0.09, 0.24, since)) * smooth(0.02, 0.08, until), ready = 1 - smooth(0.02, 0.10, until);
-      if (home < 0) { A.copy(this.right).addScaledVector(N, 0.045 * size).addScaledVector(K, (BASE[finger][1] + 0.040) * size).addScaledVector(S, BASE[finger][2] * size); }
+      if (home < 0 && !was && !will) { A.copy(this.right).addScaledVector(N, 0.045 * size).addScaledVector(K, (BASE[finger][1] + 0.040) * size).addScaledVector(S, BASE[finger][2] * size); }
       else A.set(st.x(s, pluckY + dy) + dir * 0.017 * out, pluckY + dy, 0.0055 + 0.013 * out - 0.0035 * ready);
       if (strumming > 0) {
         if (finger === 'index') B.set(x, strumY, 0.002 + lift);          // its nail goes over the strings
@@ -210,7 +198,8 @@ export class Fretted {
       const tip = this.rightTips[finger].lerp(A, this.fresh ? 1 : 1 - Math.exp(-dt * 48));
       body.fingerTo('R', finger, W.copy(tip).applyMatrix4(at), weight);
     };
-    act('thumb', 'p', 0.030); act('index', 'i', 0.004); act('middle', 'm', -0.004); act('ring', 'a', -0.010);
+    act('p', 0.030); act('i', 0.004); act('m', -0.004); act('a', -0.010);
+    if (this.touch.outward) { act('c', -0.018); return; }
     // the little finger keeps the ring finger company
     A.copy(this.right).addScaledVector(N, (BASE.pinky[0] + 0.040) * size).addScaledVector(K, (BASE.pinky[1] + 0.030) * size).addScaledVector(S, BASE.pinky[2] * size);
     body.fingerTo('R', 'pinky', W.copy(this.rightTips.pinky.lerp(A, this.fresh ? 1 : 0.4)).applyMatrix4(at), weight);

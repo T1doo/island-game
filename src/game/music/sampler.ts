@@ -61,8 +61,8 @@ export class Sampler {
     return this.way;
   }
 
-  /** `v` 0 to 1; `seconds` until it is damped (left out: it rings out, or goes on until `stop` if it is blown or bowed); `delay` from now; `pan` -1 to 1. */
-  play(key: number, v: number, o: { seconds?: number; delay?: number; pan?: number } = {}): Sounding | null {
+  /** `v` 0 to 1; `seconds` until it is damped (left out: it rings out, or goes on until `stop` if it is blown or bowed); `delay` from now; `pan` -1 to 1; `tremble`: how much a long note comes to vibrate. */
+  play(key: number, v: number, o: { seconds?: number; delay?: number; pan?: number; tremble?: number } = {}): Sounding | null {
     const ctx = this.engine.ctx, out = ctx && this.out(ctx);
     if (!ctx || !out || !this.buffer) return null;
     let i = 0;
@@ -76,6 +76,12 @@ export class Sampler {
     const loop = loops?.[i];
     if (loop) { src.loop = true; src.loopStart = this.starts[i] + loop[0]; src.loopEnd = this.starts[i] + loop[1]; src.start(t, this.starts[i]); }
     else src.start(t, this.starts[i], slot - 0.16);
+    if (o.tremble) {          // it sets in once the note has stood for a while
+      const lfo = ctx.createOscillator(), deep = ctx.createGain();
+      lfo.frequency.value = 5.5; deep.gain.setValueAtTime(0, t + 0.28); deep.gain.linearRampToValueAtTime(20 * o.tremble, t + 0.85);
+      lfo.connect(deep); deep.connect(src.detune); lfo.start(t);
+      src.addEventListener('ended', () => { lfo.stop(); lfo.disconnect(); deep.disconnect(); });
+    }
     let over = false;
     const live = this.live;
     const note: Sounding = {
