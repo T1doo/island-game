@@ -760,6 +760,7 @@ export class Game {
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
+      this.villas.beside = (pl) => this.play.music.near(pl);
       this.touch.addAction('乐器', 'KeyI');
       this.touch.addButton({ id: 'tune', label: () => this.play.music.swap || '换乐器', code: 'KeyI', show: () => !!this.play.music.swap });
       this.play.study.attach(this.villas, this.interact);

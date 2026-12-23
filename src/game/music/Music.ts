@@ -231,15 +231,20 @@ export class Music implements Toy {
   }
 
   // ---------------------------------------------------------------- taking up and putting down
-  offer(player: Player): Offer | null {
+  offer(player: Pick<Player, 'pos'>): Offer | null { return this.near(player)?.offer ?? null; }
+
+  /** The nearest instrument within reach, and how far away it stands. */
+  near(player: Pick<Player, 'pos'>): { d: number; offer: Offer } | null {
     if (this.hand || this.walk.busy) return null;
     const p = player.pos;
+    let best: Stand | null = null, d = 1e9;
     for (const s of this.stands) {
-      if (Math.abs(s.y - p.y) > 1.2 || Math.hypot(s.spot.x - p.x, s.spot.z - p.z) > (DEFS[s.spot.kind].bars ? (s.spot.kind === 'bells' ? 1.7 : 1.45) : 1.3)) continue;
-      const def = DEFS[s.spot.kind];
-      return { text: `${def.verb}${def.name}`, at: null, act: () => this.go(s) };
+      const { kind, x, z } = s.spot, far = Math.hypot(x - p.x, z - p.z);
+      if (Math.abs(s.y - p.y) < 1.2 && far < d && far < (kind === 'bells' ? 1.7 : DEFS[kind].bars ? 1.45 : 1.3)) { best = s; d = far; }
     }
-    return null;
+    if (!best) return null;
+    const s = best, def = DEFS[s.spot.kind];
+    return { d, offer: { text: `${def.verb}${def.name}`, at: null, act: () => this.go(s) } };
   }
 
   private go(s: Stand): void {
