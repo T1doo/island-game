@@ -170,8 +170,12 @@ def under(v):
     T, y = v.trim, FB - 0.24
     X = (-3.6, -1.2, 1.2, 3.6)
     for x in X:
-        v.beam((x, y - 0.17, -7.0), (x, y - 0.17, 4.2), 0.24, 0.34, WOOD)
+        # the last one would cross the steps of the trail at head height: it ends under the wall, on struts like the front
+        back = -7.0 if x < 3 else ZB - 0.42
+        v.beam((x, y - 0.17, back), (x, y - 0.17, 4.2), 0.24, 0.34, WOOD)
         T.box(x - 0.16, y - 0.4, 4.2, x + 0.16, y + 0.03, 4.24, 'black_metal')
+        if x > 3:
+            T.box(x - 0.16, y - 0.4, back - 0.04, x + 0.16, y + 0.03, back, 'black_metal')
     for z in (-2.6, 0.0, 2.6, 3.9):
         T.box(-W - 0.35, y - 0.17, z - 0.08, W + 0.35, y - 0.0, z + 0.08, WOOD, rot=True)
     lv = (-8.2, -13.2)                                                        # heights of the ties
@@ -181,6 +185,8 @@ def under(v):
         T.box(x - 0.27, g + 0.32, z - 0.27, x + 0.27, g + 0.5, z + 0.27, 'granite')
         for q in lv:                                                          # rings of iron where the ties meet
             T.box(x - 0.15, q - 0.05, z - 0.15, x + 0.15, q + 0.05, z + 0.15, 'black_metal')
+        if z < 1:
+            v.beam((x, y - 2.0, z - 0.05), (x, y - 0.36, ZB + 0.15), 0.1, 0.12, WOOD)
         if z > 2:
             v.beam((x, y - 1.7, z + 0.05), (x, y - 0.36, 3.9), 0.1, 0.12, WOOD)
             v.beam((x, y - 2.0, z - 0.05), (x, y - 0.36, 0.9), 0.1, 0.12, WOOD)

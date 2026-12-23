@@ -5,7 +5,7 @@ import { G, pickUniforms } from './globals';
 import { mistOnly } from './mist';
 import { wetProp } from './wet';
 
-const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
+const WIND_UNIFORMS = () => pickUniforms('uTime', 'uWind', 'uCamPos', 'uSunDir', 'uSunColor', 'uAmbient', 'uNoiseTex', 'uClose', 'uCover', 'uRain', 'uRoof', 'uRoofBox', 'uSkyZenith', 'uSkyHorizon');
 
 const WIND_PARS = /* glsl */ `
 attribute vec2 uv1;
@@ -78,6 +78,8 @@ export interface FoliageOpts {
   greens?: boolean;
   /** plants: the same, but only as wide as the player, and from head to foot */
   seeThrough?: boolean;
+  /** `frond`: canvas, sails and awnings. Large and flat, so it stays whole beside the lens and only opens where it hides the player */
+  cloth?: boolean;
 }
 
 /** Photographed rock laid on from three sides: colour, relief (as an offset of the world normal) and height. */
@@ -122,12 +124,14 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     tBark: { value: o.barkTex ?? null }, tBarkN: { value: o.barkNormal ?? o.surface ?? null }, uBarkScale: { value: o.barkScale ?? 0.5 },
   };
   const live = o.kind === 'rock' ? o.live : undefined;
-  const plant = !!o.seeThrough, cutaway = plant || (o.cutaway ?? o.kind.startsWith('tri-'));
+  const plant = !!(o.seeThrough || o.cloth), cutaway = plant || (o.cutaway ?? o.kind.startsWith('tri-'));
   if (cutaway) Object.assign(uniforms, pickUniforms('uFocus'));
   if (o.kind === 'tri-stone') Object.assign(uniforms, pickUniforms('uAuxTex', 'uWorldSize'));
   if (live) Object.assign(uniforms, pickUniforms('uHeightTex', 'uSplatTex', 'uAuxTex', 'uWorldSize', 'uHeightN'), { tLayC: live.color, tLayN: live.normal, uSkirt: { value: live.skirt }, uMoss: { value: live.moss ?? 1 } });
   const cutLeaves = o.kind === 'leaf' || o.kind === 'tex-leaf';
-  if (cutLeaves) mat.alphaToCoverage = true;       // with multisampling the edge of a leaf is a line, not a staircase
+  // with multisampling the edge of a leaf is a line, not a staircase, and what fades out beside the lens does so in fine
+  // steps instead of a sieve of dots
+  mat.alphaToCoverage = true;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -151,7 +155,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D uNoiseTex;
         uniform sampler2D tBark; uniform sampler2D tBarkN; uniform float uBarkScale;
         varying vec3 vWPos2; varying vec3 vWNrm2; varying float vFade; varying vec2 vLeafUv; varying vec3 vObjPos; varying vec3 vObjNrm;
-        vec3 gRockN;
+        vec3 gRockN; float gCover = 1.0; uniform float uCover;
         ${cutaway ? 'uniform vec3 uFocus;' : ''}
         ${o.kind === 'tri-stone' ? 'uniform sampler2D uAuxTex; uniform float uWorldSize;' : ''}`);
     if (cutLeaves) fs = fs.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
@@ -165,7 +169,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
       {
         float dCam = distance(vWPos2, uCamPos) * uClose;
         float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (dCam < ${foliage ? '2.6' : '0.9'} && ign > smoothstep(${foliage ? '0.9, 2.6' : '0.35, 0.9'}, dCam)) discard;
+        float keep = smoothstep(${foliage && !o.cloth ? '1.2, 2.3' : '0.4, 0.75'}, dCam);
         ${cutaway ? /* glsl */ `
         // a cone from the eye to the player: whatever stands in it is dithered away, so the view indoors is never blocked
         vec3 toF = uFocus - uCamPos; float lf = max(length(toF), 0.001); vec3 fdir = toF / lf;
@@ -173,8 +177,13 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
         // (only above the player's waist: the floor and the stairs they stand on stay whole)
         if (along > 0.0 && along < lf - 0.3${plant ? '' : ' && vWPos2.y > uFocus.y - 0.45'}) {
           float rad = max(${plant ? '0.2, 1.25' : '0.12, 1.7'} * along / lf);
-          if (ign < 1.0 - smoothstep(rad * 0.62, rad, length(rel - fdir * along))) discard;
+          keep = min(keep, smoothstep(rad * 0.7, rad, length(rel - fdir * along)));
         }` : ''}
+        if (keep < 1.0) {
+          // as many samples of the pixel as the fade asks for; the pattern only decides between one step and the next
+          gCover = min(floor(keep * uCover + ign), uCover) / uCover;
+          if (gCover <= 0.0) discard;
+        }
       }`);
     if (foliage) {
       if (!textured) {
@@ -424,13 +433,14 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           { vec3 wN = normalize(normalize(vWNrm2) + vec3(gRockN.x, 0.0, gRockN.y) * 0.9);
             normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`);
     }
+    fs = fs.replace('#include <opaque_fragment>', `diffuseColor.a = ${cutLeaves ? 'min(diffuseColor.a, gCover)' : 'gCover'};\n          #include <opaque_fragment>`);
     fs = wetProp(fs, o.kind, foliage, foliage || !!live || o.kind === 'bark');
     shader.fragmentShader = fs;
     // the light painted leaves send back is that of full daylight: under a lamp a bush would outshine the lawn around it
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop4-${o.kind}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : live.wet ? '-wet' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop5-${o.kind}${o.cloth ? '-cloth' : ''}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : live.wet ? '-wet' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 

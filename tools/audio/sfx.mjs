@@ -63,9 +63,33 @@ async function drive(page, id, keys, idle, busy) {
   for (let i = 0; i < 6; i++) { await step(page, 60); await sleep(150); }
   return { rest, full, db, start, after: await read() };
 }
+/** Strokes one animal of each kind that can be stroked (or only `kinds`): what it plays, how loud, and how much of that is rumble. */
+const stroked = (page, kinds) => page.evaluate(async (kinds) => {
+  const g = window.__game, f = g.fauna, an = g.audio.engine.analyser, hz = g.audio.engine.ctx.sampleRate / an.fftSize, buf = new Float32Array(an.frequencyBinCount);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [], smooth = an.smoothingTimeConstant;
+  an.smoothingTimeConstant = 0;
+  for (const id of [...new Set(f.animals.filter((a) => a.info.pet && a.info.voice).map((a) => a.id))].filter((id) => !kinds || kinds.includes(id))) {
+    const a = f.animals.find((o) => o.id === id);
+    g.player.teleport(a.x + 1, a.z); for (let i = 0; i < 6; i++) g.step(1 / 30);
+    g.audio.play(id === 'cat' ? 'purr' : a.info.voice[0], { volume: 0 });     // loads the recording
+    await wait(700);
+    a.x = g.player.pos.x + 0.6; a.z = g.player.pos.z; a.y = g.player.pos.y;
+    window.__plays.length = 0; f.stroke(a);
+    const names = window.__plays.slice(), sum = { rumble: 0, body: 0, all: 0 }, t0 = performance.now();
+    while (performance.now() - t0 < 2600) {
+      await wait(40); an.getFloatFrequencyData(buf);
+      for (let i = 1; i < buf.length; i++) { const e = 10 ** (buf[i] / 10), at = i * hz; sum.all += e; if (at < 120) sum.rumble += e; if (at > 350) sum.body += e; }
+    }
+    out.push({ id, names, rumble: 10 * Math.log10(sum.rumble / sum.all), body: 10 * Math.log10(sum.body / sum.all), level: 10 * Math.log10(sum.body / 60 + 1e-12) });
+    f.pals?.of(a) || (a.plan = 'stand'); g.player.stopPose?.(); for (let i = 0; i < 10; i++) g.step(1 / 30);
+  }
+  an.smoothingTimeConstant = smooth;
+  return out;
+}, kinds);
+const tell = (o) => `${o.id}: ${o.names.join('+')}, below 120 Hz ${o.rumble.toFixed(0)} dB of the whole, above 350 Hz ${o.body.toFixed(0)} dB, level ${o.level.toFixed(0)} dB`;
 const show = (v) => v && `rate ${v.rates.map((r) => r.toFixed(2)).join('/')} level ${v.gains.map((r) => r.toFixed(2)).join('/')}`;
 
-const NEW = ['temple_bell', 'ship_bell', 'windbell', 'chime_tube', 'gong', 'foghorn', 'arrow_hit', 'horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag'];
+const NEW = ['temple_bell', 'ship_bell', 'windbell', 'chime_tube', 'gong', 'foghorn', 'arrow_hit', 'horn', 'ignition', 'creak', 'door_open', 'door_shut', 'door_slide', 'chest_open', 'treasure', 'hammer', 'ting', 'switch', 'reel', 'cast', 'page', 'paper', 'cutlery', 'plate', 'canvas', 'cannon', 'firework', 'crackle', 'burner', 'drum', 'paddle', 'clack', 'ice', 'pour', 'match', 'shot', 'bag', 'purr'];
 
 // ---- desktop
 if (part('takes') || part('play')) {
@@ -93,6 +117,11 @@ if (part('takes') || part('play')) {
   }
 
   if (part('play')) {
+  // stroking the animals: the cat purrs, the others answer in their own voice, and none of them growls (a purr that is all
+  // rumble below 120 Hz was heard as the roar of a monster). First of all, before the bells ring on into it
+  const pets = await stroked(page);
+  check('every animal answers a hand', pets.length > 6 && pets.every((o) => o.names.length === 1 && (o.id === 'cat') === (o.names[0] === 'purr')), pets.map((o) => o.id).join(','));
+  for (const o of pets) check(`stroked, no growl: ${o.id}`, o.rumble < -8 && o.body > -8, tell(o));
   // the playthings' sounds that are recordings now
   const at = 'const p = g.player.pos, s = g.play.synth; s.listen(p.x, p.y + 1.6, p.z, 0);';
   for (const [call, want] of [
@@ -178,6 +207,8 @@ if (part('phone')) {
     const db = await peak(page, 0.6);
     if (db < -45) low.push(`${name} ${db.toFixed(0)}`);
   }
+  const [cat] = await stroked(page, ['cat']);
+  check('phone: the cat purrs softly when stroked', cat.names[0] === 'purr' && cat.rumble < -15 && cat.body > -6, tell(cat));
   check('phone: effects are heard', low.length === 0, low.join(', '));
   const got = await played(page, "g.gear.onSound('open'); g.villas.onSound('door'); g.menu.open();", 300);
   check('phone: chest, door and handbook sounds', ['chest_open', 'door_open', 'page'].every((n) => got.includes(n)), got.join(','));
