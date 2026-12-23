@@ -175,7 +175,7 @@ export class Vegetation {
         const scale = assets.veg[start + k * 4 + 3];
         const [x, z] = type === 'treeC' ? offThePaths(assets.meta.paths, assets.veg[start + k * 4], assets.veg[start + k * 4 + 1], 1.1 + 2.3 * scale) : [assets.veg[start + k * 4], assets.veg[start + k * 4 + 1]];
         if (world.isClear(x, z, CLEAR_MARGIN[type] ?? 0)) continue;       // boards, bridges and buildings stand here
-        if (world.opened && !LOW.has(type) && world.opened(x, z)) continue;
+        if (world.opened && !LOW.has(type) && world.opened(x, z, type)) continue;
         if (world.builtOver && !LOW.has(type) && world.builtOver(x, z)) continue;       // so does a house of the player's own
         bucket(type, x, z, assets.veg[start + k * 4 + 2], scale);
       }

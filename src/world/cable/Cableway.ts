@@ -37,7 +37,7 @@ export class Cableway {
     for (const t of TOWERS) { const [x, z] = beside(t.s); w.keepClear(x, z, 4.2); }
     for (const [s, off] of [[153, 10.3], [113, 11.9]]) for (const q of [-off, off]) { const [x, z] = beside(s, q); w.keepClear(x, z, 0.8); }      // two giants further off that lean in
     const before = world.opened;
-    world.opened = (x, z) => lane(x, z, 9) || !!before?.(x, z);
+    world.opened = (x, z, kind) => lane(x, z, 9) || !!before?.(x, z, kind);
     // a lane through the trees, as wide as the cabins need it: where they pass far above the ground only the big trees beside it give way
     for (let s = 2; s < LENGTH - 2; s += 2) for (const off of [-APART, APART]) { const [x, z] = beside(s, off); if (ropeAt(s) - HANG - w.terrainAt(x, z) < 17) w.keepClear(x, z, 3.1); }
   }
