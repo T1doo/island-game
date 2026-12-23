@@ -538,5 +538,46 @@ def orchids(emit):
         emit(f'orchid{name}Bloom', 'solid', 0, mb, **HARD)
 
 
+def leaf_boat(emit):
+    """`leafBoat`: a leaf curled up like a hull, bow towards +Z, its keel 2.4 cm under the origin, with a twig for a mast and a small leaf for a sail."""
+    mb = MB()
+    green, rib = hexc('#7f9c3c'), hexc('#c3c878')
+    nu, nv, L = 14, 8, 0.23
+    rows = []
+    for i in range(nu + 1):
+        t = i / nu                                              # 0 stern, 1 the pointed tip
+        w = 0.062 * math.sin(math.pi * min(1, 0.1 + 0.9 * t ** 0.85)) ** 0.75 * (1 if i < nu else 0.03)
+        keel = -0.024 + 0.075 * max(0, t - 0.62) ** 1.6 * 2.2 + 0.05 * max(0, 0.2 - t) ** 1.2
+        row = []
+        for j in range(nv + 1):
+            u = j / nv * 2 - 1
+            vein = 0.0012 * math.cos((t * 9 - abs(u) * 1.6) * math.tau)
+            p = v3(u * w * (1 - 0.16 * u * u), keel + 0.05 * abs(u) ** 1.8 * (w / 0.062) + vein + 0.004 * math.sin(t * 13 + u * 2) * u * u, (t - 0.48) * L)
+            col = mix(green, rib, max(0, 1 - abs(u) * 7)) if abs(u) < 0.14 else shade(green, 0.86 + 0.2 * (0.5 + 0.5 * math.cos((t * 9 - abs(u) * 1.6) * math.tau)) + (0.12 if abs(u) > 0.95 else 0))
+            row.append(mb.add(p, norm(v3(-u * 0.9, 1, 0)), col, fix=True))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for j in range(nv):
+            mb.quad(a[j], a[j + 1], b[j + 1], b[j])
+    tube(mb, [v3(0, 0.0, -0.106), v3(0.002, 0.014, -0.128), v3(0.004, 0.034, -0.143)], [0.0032, 0.0026, 0.002], 6, [rib, rib, shade(rib, 0.7)], [(0, 0)] * 3)      # the stalk
+    wood = hexc('#7a5836')
+    tube(mb, [v3(0, -0.022, 0.012), v3(0.003, 0.05, 0.014), v3(-0.002, 0.11, 0.01), v3(0.002, 0.172, 0.013)], [0.0036, 0.0032, 0.0028, 0.0016], 6, [wood, shade(wood, 1.15), wood, shade(wood, 0.8)], [(0, 0)] * 4)
+    tube(mb, [v3(-0.001, 0.09, 0.011), v3(0.013, 0.106, 0.016), v3(0.02, 0.126, 0.02)], [0.002, 0.0016, 0.001], 5, [wood] * 3, [(0, 0)] * 3)      # a side twig left on
+    sail, prev = hexc('#c9893a'), None                          # an old leaf, run through twice by the mast, bellied by the wind
+    for i in range(9):
+        t = i / 8
+        w = 0.05 * math.sin(math.pi * min(1, 0.06 + 0.94 * t ** 0.7)) ** 0.8 * (1 if i < 8 else 0.04)
+        row = []
+        for j in range(7):
+            u = j / 6 * 2 - 1
+            col = mix(sail, hexc('#e8c06a'), max(0, 1 - abs(u) * 6)) if abs(u) < 0.1 else shade(mix(sail, hexc('#a4502c'), 0.5 * t), 0.85 + 0.22 * (0.5 + 0.5 * math.cos((t * 6 - abs(u) * 1.5) * math.tau)))
+            row.append(mb.add(v3(u * w, 0.044 + 0.112 * t, 0.018 + 0.022 * math.sin(math.pi * t) - 0.02 * u * u), norm(v3(u * 0.5, 0.1, 1)), col, fix=True))
+        if prev:
+            for j in range(6):
+                mb.quad(prev[j], prev[j + 1], row[j + 1], row[j])
+        prev = row
+    emit('leafBoat', 'solid', 0, mb, **HARD)
+
+
 def build_canopy(emit):
-    first(emit); second(emit); third(emit); lift(emit); orchids(emit)
+    first(emit); second(emit); third(emit); lift(emit); orchids(emit); leaf_boat(emit)

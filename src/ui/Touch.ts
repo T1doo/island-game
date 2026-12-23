@@ -105,6 +105,7 @@ const REWRITE: [RegExp, string][] = [
   [/W 撑篙向前 · S 后退 · A D 转向 · Shift 用力撑 · 按 E 下筏/g, '摇杆前推撑篙 · 后拉倒退 · 左右转向 · 点「用力」加速 · 点「下筏」离开'], [/A D 往两边荡 · 空格 举起双手/g, '摇杆左右推，往两边荡 · 点「举手」'],
   [/W 向前划 · S 倒划 · A D 转向 · Shift 用力划 · 按 E 下船/g, '摇杆前推划船 · 后拉倒划 · 左右转向 · 点「用力」加速 · 点互动键下船'],
   [/空格 点火上升 · C 放气下降 · W A S D 顺风飘 · 按 E 离开吊篮/g, '按住「点火」上升 · 按住「下降」放气 · 摇杆顺风飘 · 点互动键离开吊篮'],
+  [/W 走 · Shift 飞奔 · S 减速 · 空格 跳/g, '摇杆走和小跑 · 点「飞奔」 · 后拉减速 · 点「跳」'],
   [/W S 骑行刹车 · A D 转弯 · 空格 跳一下 · Shift 用力蹬 · Q 车铃 · L 车灯/g, '摇杆骑车，后拉刹车 · 点「跳」越过小坎 · 点「用力」骑得更快'],
   [/W S 油门 · A D 转向 · 空格 手刹 · Shift 加速 · Q 喇叭 · L 车灯/g, '摇杆开车 · 按住「手刹」漂移 · 点「加速」跑得更快'],
   [/空格 上升 · C 下降 · W S 前后 · A D 转向 · Shift 加速 · L 灯/g, '按住「上升」「下降」 · 摇杆前后飞、左右转 · 点「加速」'],
@@ -222,7 +223,7 @@ export class TouchControls {
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
       code: () => (st() === 'swim' ? 'KeyC' : st() === 'speedboat' ? 'KeyQ' : 'Space'), mode: () => (st() === 'swim' || st() === 'fly' || st() === 'heli' || st() === 'car' || ride() === 'balloon' || ride() === 'river' || ride() === 'pool' || ride() === 'darts' || ride() === 'archery' || ride() === 'footplate' || ride() === 'wheel' || (ride() === '' && (st() === 'ground' || st() === 'air')) ? 'hold' : 'tap'), drag: () => ride() === 'archery',
     }, 'primary');
-    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' || ride() === 'river' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : st() === 'bike' ? '用力' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'river' || ride() === 'sail' || ride() === 'paddle' }, 'a');
+    this.add({ id: 'sprint', icon: ICON.run, label: () => (ride() === 'boat' || ride() === 'raft' || ride() === 'river' ? '用力' : ride() === 'sail' ? '压舷' : ride() === 'paddle' ? '快划' : st() === 'swim' ? '快游' : st() === 'car' || st() === 'heli' || st() === 'speedboat' ? '加速' : st() === 'bike' ? '用力' : st() === 'horse' ? '飞奔' : '跑'), code: 'ShiftLeft', mode: 'toggle', show: () => ride() === '' || ride() === 'build' || ride() === 'boat' || ride() === 'raft' || ride() === 'river' || ride() === 'sail' || ride() === 'paddle' }, 'a');
     this.add({ id: 'tuck', icon: ICON.dive, label: '蹲下', code: 'KeyC', mode: 'hold', show: () => ride() === 'surf' }, 'extra');
     this.add({ id: 'vent', icon: ICON.dive, label: '下降', code: 'KeyC', mode: 'hold', show: () => ride() === 'balloon' }, 'extra');
     this.add({ id: 'interact', icon: ICON.hand, label: '互动', code: 'KeyE', show: () => !!this.ctx.prompt, accent: () => true }, 'b');

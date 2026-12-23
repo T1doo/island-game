@@ -70,4 +70,7 @@ export const PLACES = [
   { name: 'bay east', at: [64, 207], yaw: 0, pitch: 0.1 },
   { name: 'observatory', at: [142.5, -262], yaw: 0, pitch: 0.1 },
   { name: 'hotel', at: [520, 135], yaw: 1.57, pitch: 0.1 },
+  { name: 'flame valley', at: [322, -112], yaw: 0, pitch: 0.1 },
+  { name: 'flame path', at: [383, -89.6], yaw: 1.57, pitch: 0.1 },
+  { name: 'cable ride', at: [322, -112], yaw: 0, pitch: 0, cam: [260.2, 60, -157, 330, 24, -108] },
 ];

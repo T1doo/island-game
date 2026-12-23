@@ -23,9 +23,9 @@ export type Anim =
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot' | 'bike'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'footplate' | 'shovel' | 'shovelUp' | 'cueAim' | 'rodsHold' | 'dartAim'
-  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
+  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_whistle' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
   | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi' | 'n_haul'
-  | 'steer' | 'steerL' | 'steerR' | 'gunner'
+  | 'steer' | 'steerL' | 'steerR' | 'gunner' | 'ride' | 'rideLight' | 'rideUp' | 'rideDown' | 'rideUpR' | 'rideDownR'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR'
   | 'birdStand' | 'birdSky';
 
@@ -65,6 +65,7 @@ const STATES: Record<string, StateDef> = {
   drive: { clip: 'drive', fade: 0.3 }, driveL: { clip: 'driveL', fade: 0.3 }, driveR: { clip: 'driveR', fade: 0.3 }, pilot: { clip: 'pilot', fade: 0.35 }, bike: { clip: 'bike', fade: 0.3 },
   helm: { clip: 'helm', fade: 0.3 }, helmL: { clip: 'helmL', fade: 0.3 }, helmR: { clip: 'helmR', fade: 0.3 },
   steer: { clip: 'steer', fade: 0.35 }, steerL: { clip: 'steerL', fade: 0.45 }, steerR: { clip: 'steerR', fade: 0.45 }, gunner: { clip: 'gunner', fade: 0.35 },
+  ride: { clip: 'ride', fade: 0.35 }, rideLight: { clip: 'rideLight', fade: 0.45 }, rideUp: { clip: 'rideUp', fade: 0.12 }, rideDown: { clip: 'rideDown', fade: 0.06 }, rideUpR: { clip: 'rideUpR', fade: 0.12 }, rideDownR: { clip: 'rideDownR', fade: 0.06 },
   paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
@@ -90,7 +91,7 @@ const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: '
 const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', bed: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
-const RESTART = new Set(['n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'shovel', 'shovelUp', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
+const RESTART = new Set(['rideUp', 'rideDown', 'rideUpR', 'rideDownR', 'n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'shovel', 'shovelUp', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
   'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR', 'birdSky']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };

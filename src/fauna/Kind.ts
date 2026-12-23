@@ -8,7 +8,7 @@ const BASE = import.meta.env.BASE_URL + 'models/fauna/';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 /** where the left eye is on the model at rest and how large (x, y, z, radius), and the colour of its lid */
-interface Eyes { at: THREE.Vector4; lid: THREE.Color }
+interface Eyes { at: THREE.Vector4; lid: THREE.Color; /** which way across the eye the lids meet: along x and z */ across: THREE.Vector2 }
 
 const VERTEX_HEAD = /* glsl */ `
   uniform highp sampler2D tJoints;
@@ -26,7 +26,7 @@ const SKIN = /* glsl */ `
 
 const LID_HEAD = /* glsl */ `
   varying vec4 vCoat; varying vec3 vRest;
-  uniform vec4 uEye; uniform vec3 uLid;
+  uniform vec4 uEye; uniform vec3 uLid; uniform vec2 uAcross;
 `;
 /** Eyelids: fur drawn down over the eyes, with a dark line where the lids meet, curved like a smile when they are shut (`vCoat.w` = 1). */
 const LID = /* glsl */ `
@@ -34,7 +34,7 @@ const LID = /* glsl */ `
     vec3 e = (vec3(abs(vRest.x), vRest.yz) - uEye.xyz) / uEye.w;
     float l = length(e);
     if (l < 1.7) {
-      float u = clamp(e.x * 0.86 - e.z * 0.5, -1.3, 1.3), low = -0.12 - 0.42 * (1.0 - u * u), edge = mix(1.35, low, vCoat.w), d = e.y - edge, near = 1.0 - smoothstep(1.05, 1.6, l);
+      float u = clamp(dot(e.xz, uAcross), -1.3, 1.3), low = -0.12 - 0.42 * (1.0 - u * u), edge = mix(1.35, low, vCoat.w), d = e.y - edge, near = 1.0 - smoothstep(1.05, 1.6, l);
       float lid = max(smoothstep(-0.05, 0.05, d), smoothstep(0.82, 1.0, vCoat.w)) * near;
       float line = (1.0 - smoothstep(0.05, 0.17, abs(d))) * (1.0 - smoothstep(0.85, 1.15, abs(u))) * near;
       diffuseColor.rgb = mix(diffuseColor.rgb, uLid * vColor.rgb * (0.92 + 0.12 * e.y), lid);
@@ -47,10 +47,10 @@ const LID = /* glsl */ `
 /** Puts the skinning of the animals into one of three's own shaders. */
 function skinned(shader: THREE.WebGLProgramParametersWithUniforms, joints: { value: THREE.Texture }, lit: Eyes | null): void {
   shader.uniforms.tJoints = joints;
-  if (lit) { shader.uniforms.uEye = { value: lit.at }; shader.uniforms.uLid = { value: lit.lid }; }
+  if (lit) { shader.uniforms.uEye = { value: lit.at }; shader.uniforms.uLid = { value: lit.lid }; shader.uniforms.uAcross = { value: lit.across }; }
   let v = shader.vertexShader.replace('#include <common>', '#include <common>' + VERTEX_HEAD);
   if (lit) {
-    v = v.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = mat3(faunaM) * normal; vCoat = texelFetch(tJoints, ivec2(0, int(aRow)), 0); vRest = position;')
+    v = v.replace('#include <beginnormal_vertex>', SKIN + 'vec3 objectNormal = mat3(faunaM) * normal; vCoat = texelFetch(tJoints, ivec2(0, int(aRow)), 0); vRest = position;\n    float faunaCoat = floor(vCoat.w * 0.5); vCoat.w -= faunaCoat * 2.0; vMapUv += 0.5 * vec2(mod(faunaCoat, 2.0), floor(faunaCoat * 0.5));')
       .replace('#include <begin_vertex>', 'vec3 transformed = (faunaM * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + LID_HEAD).replace('#include <color_fragment>', '#include <color_fragment>' + LID);
   } else v = v.replace('#include <begin_vertex>', SKIN + 'vec3 transformed = (faunaM * vec4(position, 1.0)).xyz;');
@@ -61,7 +61,7 @@ function coat(joints: { value: THREE.Texture }, map: THREE.Texture, double: bool
   const m = softLight(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness, side: double ? THREE.DoubleSide : THREE.FrontSide }), { wrap: 0.35, scatter: 0xd8a888, rim: 0.55, rimPower: 2.6 });
   const soft = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => { soft.call(m, shader, renderer); skinned(shader, joints, eyes); };
-  m.customProgramCacheKey = () => 'fauna-2';
+  m.customProgramCacheKey = () => 'fauna-3';
   return m;
 }
 
@@ -93,9 +93,9 @@ export class Kind {
   private width = 1; private nNear = 0; private nFar = 0;
   private loading: Promise<void> | null = null;
 
-  constructor(readonly name: string, readonly cap: number, readonly opts: { double?: boolean; roughness?: number; /** left eye: x, y, z, radius */ eye?: [number, number, number, number]; lid?: number } = {}) {
+  constructor(readonly name: string, readonly cap: number, readonly opts: { double?: boolean; roughness?: number; /** left eye: x, y, z, radius */ eye?: [number, number, number, number]; lid?: number; across?: [number, number] } = {}) {
     this.tex = this.makeTexture(4, 1); this.uniform = { value: this.tex };
-    const mat = coat(this.uniform, whiteMap(), !!opts.double, opts.roughness ?? 0.78, { at: new THREE.Vector4(...(opts.eye ?? [0, 0, 0, 0])), lid: new THREE.Color(opts.lid ?? 0x000000) });
+    const mat = coat(this.uniform, whiteMap(), !!opts.double, opts.roughness ?? 0.78, { at: new THREE.Vector4(...(opts.eye ?? [0, 0, 0, 0])), lid: new THREE.Color(opts.lid ?? 0x000000), across: new THREE.Vector2(...(opts.across ?? [0.86, -0.5])) });
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: mat.side });
     depth.onBeforeCompile = (s) => skinned(s, this.uniform, null);
     depth.customProgramCacheKey = () => 'fauna-depth-1';
@@ -150,11 +150,11 @@ export class Kind {
 
   begin(): void { this.nNear = this.nFar = 0; }
 
-  /** Adds an animal in this pose to the picture. */
-  draw(pose: Pose, fine: boolean, tint: THREE.Color): void {
+  /** Adds an animal in this pose to the picture. `coat`: which quarter of the picture it wears, where four are painted side by side. */
+  draw(pose: Pose, fine: boolean, tint: THREE.Color, coat = 0): void {
     if (this.nNear + this.nFar >= this.cap) return;
     const row = fine ? this.nNear++ : this.cap - 1 - this.nFar++, o = row * this.width * 4;
-    this.data[o] = tint.r; this.data[o + 1] = tint.g; this.data[o + 2] = tint.b; this.data[o + 3] = pose.shut;
+    this.data[o] = tint.r; this.data[o + 1] = tint.g; this.data[o + 2] = tint.b; this.data[o + 3] = pose.shut + coat * 2;
     pose.write(this.data, o + 4);
   }
 

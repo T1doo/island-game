@@ -137,6 +137,8 @@ export class Cable {
   // ------------------------------------------------------------------ for the rest of the game
   /** What the pets ride in while the player is in a cabin. */
   get carriage(): THREE.Object3D | null { return this.aboard >= 0 ? this.cabins[this.aboard].body : null; }
+  /** The one that comes the other way. */
+  get twin(): THREE.Object3D | undefined { return this.aboard >= 0 ? this.cabins[1 - this.aboard].body : undefined; }
   /** Which station a cabin stands in or is bound for. */
   private bound(i: number): StationId { return (this.goal === LENGTH) === (i === 0) ? 'low' : 'top'; }
   private place(): void { this.cabins[0].s = this.at; this.cabins[1].s = LENGTH - this.at; }

@@ -140,6 +140,8 @@ export interface FourSpec {
   /** how the tail is carried: up when on the move, and how wide it wags */
   tail?: { up: number; wag: number; sway: number };
   ears?: number;
+  /** sleeps on its feet, one hind leg at rest: how far neck and head sink */
+  stands?: [number, number];
   /** degrees of freedom in the back: how much it bends when galloping */
   spine?: number;
   /** a cat: long and supple */
@@ -153,6 +155,11 @@ export class FourLegs extends Mover {
   private feet = [0, 0, 0, 0];
   private gait = 0; private gallop = 0;
   private x = new Extra();
+  /** a jump over something: how far through it is (0..1), null on the ground */
+  leap: number | null = null;
+  /** how far over the ground lies what it eats from (a rack, a trough, a hand), metres */
+  floor = 0;
+  private off = 0;
 
   constructor(skel: Skeleton, mouth: THREE.Vector3, seed: number, private spec: FourSpec) {
     super(skel, mouth, seed);
@@ -182,8 +189,10 @@ export class FourLegs extends Mover {
     // when each foot comes down (hind left, front left, hind right, front right): walk, then trot, then gallop
     const off = spec.hop ? [0, 0.52, 0.03, 0.47] : [0, mix(mix(0.25, 0.5, this.gait), 0.42, this.gallop), mix(0.5, 0.1, this.gallop), mix(mix(0.75, 1, this.gait), 0.55, this.gallop)];
 
+    this.off += ((this.leap === null ? 0 : 1) - this.off) * (1 - Math.exp(-dt * (this.leap === null ? 16 : 12)));
+
     // ---- the body
-    const air = k.fly, afloat = Math.max(air, k.swim), lie = Math.max(k.lie, k.sleep) * (1 - afloat), sit = (spec.sit ? k.sit : 0) * (1 - lie) * (1 - afloat), still = (1 - g) * (1 - lie);
+    const air = k.fly, afloat = Math.max(air, k.swim), doze = spec.stands ? k.sleep * (1 - k.lie) : 0, lie = Math.max(k.lie, k.sleep - doze) * (1 - afloat), sit = (spec.sit ? k.sit : 0) * (1 - lie) * (1 - afloat), still = (1 - g) * (1 - lie);
     const walkBob = (1 - this.gait) * (1 - run), breathe = sin(t * mix(2.2, 1.3, k.sleep) + this.seed * 9);
     let y = g * L * (-0.02 + 0.014 * walkBob * cos(2 * a) + 0.03 * trot * cos(2 * a + 0.6) + (spec.hop ? 0.16 : 0.07) * run * sin(a - 0.9));
     let pitch = g * (0.012 * walkBob * sin(2 * a) + run * (spec.hop ? 0.16 : 0.085) * cos(a - 0.6)), bend = g * run * (spec.spine ?? 0.16) * sin(a - 0.35);
@@ -208,20 +217,24 @@ export class FourLegs extends Mover {
     const glance = still * awake * (1 - k.eat) * (this.look ? 0.12 : 0.5) * (sin(t * 0.37 + this.seed * 5) * 0.6 + sin(t * 0.23 + this.seed) * 0.5);
     const up = -0.16 * k.alert * awake - 0.10 * run * g;
     const own = 1 - x.busy, yaw = (this.yaw * awake + glance) * (1 - 0.8 * k.eat) * own, tilt = k.pet * 0.22 * sin(t * 1.7 + this.seed) + k.happy * 0.10 * sin(t * 2.1);
-    const down = Math.max(k.eat, k.sleep), chew = k.eat * (0.05 * sin(t * 11) + 0.10 * Math.max(0, sin(t * 1.9 + this.seed)));
+    const down = Math.max(k.eat, k.sleep - doze), chew = k.eat * (0.05 * sin(t * 11) + 0.10 * Math.max(0, sin(t * 1.9 + this.seed)));
     const long = k.eat * (spec.reach ?? 0) * L; pose.t[j.head].copy(R.fromArray(this.skel.off, j.head * 3).normalize()).multiplyScalar(long);
     const ahead0 = -this.slope.pitch * 0.75 * afloat;          // it keeps its eyes on the way when the whole body is tipped
     let np = level * 0.65 + ahead0 * 0.5 + nod + up + this.pitch * share * awake * (1 - down) * own, hp = level * 0.35 + ahead0 * 0.5 - nod * 0.8 + this.pitch * (1 - share) * awake * (1 - down) * own - up * 0.6;
+    if (doze > 0.001) { np += doze * spec.stands![0]; hp += doze * spec.stands![1]; }
     pose.solve();
     if (down > 0.01) {
       // turn neck and head down until the mouth is at the ground
-      const ground = (k.sleep > k.eat ? 0.10 : 0.012) * L + 0.004, nap = spec.nap ?? [1.5, -1.3], z = k.sleep / (k.sleep + k.eat);
+      const ground = (k.sleep > k.eat ? 0.10 : 0.012) * L + 0.004 + this.floor, nap = spec.nap ?? [1.5, -1.3], z = (k.sleep - doze) / (k.sleep - doze + k.eat);
       const dn = mix(spec.down[0], nap[0], z), dh = mix(spec.down[1], nap[1], z);
       let lo = 0, hi = 1;
       for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.mouthAt(np + m * dn, hp + m * dh) > ground) lo = m; else hi = m; }
       np += lo * dn * down; hp += lo * dh * down;
     }
-    turn(q[j.neck], np - chew * 0.6 + x.neckP, yaw * share + curve * 0.6 + x.neckY + c0 * (coil?.neck ?? 0), tilt * 0.4 + x.neckR);
+    // a long neck bends in two places
+    const hN = j.neck2 !== undefined ? 0.5 : 1, nP = np - chew * 0.6 + x.neckP, nY = yaw * share + curve * 0.6 + x.neckY + c0 * (coil?.neck ?? 0), nR = tilt * 0.4 + x.neckR;
+    turn(q[j.neck], nP * hN, nY * hN, nR * hN); if (j.neck2 !== undefined) turn(q[j.neck2], nP * (1 - hN), nY * (1 - hN), nR * (1 - hN));
+    if (j.mane1 !== undefined) this.hair(dt, y, w * v, g * run);
     turn(q[j.head], hp + chew + x.headP, yaw * (1 - share) + curve * 0.4 + x.headY + c0 * (coil?.head ?? 0), tilt + x.headR);
     if (j.jaw !== undefined) turn(q[j.jaw], k.eat * 0.14 * Math.max(0, sin(t * 11 + 1)) + 0.09 * step(s, 1.2, 2) * g + k.happy * 0.10 * (0.6 + 0.4 * sin(t * 13)) + x.jaw);
 
@@ -251,6 +264,7 @@ export class FourLegs extends Mover {
         const c = (u - duty) / (1 - duty); along = -0.5 + c - sin(c * PI2) / PI2;
         raise = sin(Math.min(1, c * 1.08) * Math.PI) ** 0.9 * (1 - 0.25 * c); toe = mix(0.5, -0.12, step(c, 0.05, 0.8)) * (1 - step(c, 0.85, 1)); curl = sin(Math.PI * Math.min(1, c * 1.2)) * (leg.hind ? -0.45 : 1.0);
       }
+      if (doze > 0.01 && leg.hind && (leg.side > 0) === (this.seed > 0.5)) { raise += doze * 0.42 * (1 - g); toe += doze * 0.85; }       // the tip of the hoof only
       const hold = speed > 1e-4 ? duty / rate : 0;         // seconds on the ground
       const fx = f.x * narrow;
       T.set(fx + w * f.z * along * hold * g, f.y + raise * high * g, f.z + (v - w * f.x) * along * hold * g);
@@ -268,6 +282,14 @@ export class FourLegs extends Mover {
       }
       if (sitting > 0.001) { T.z = mix(T.z, f.z + spec.sit!.hind, sitting); T.x = mix(T.x, f.x + leg.side * (spec.sit!.out ?? 0.02), sitting); T.y = mix(T.y, f.y, sitting); }
       if (!leg.hind && spec.settle) T.y -= spec.settle.feet;
+      if (this.off > 0.01) {
+        // over a fence: off the hind legs with the knees tucked up, stretched out behind, and the forelegs reach for the ground
+        const u = this.leap ?? 1, tuck = leg.hind ? step(u, 0.22, 0.5) * (1 - step(u, 0.75, 1) * 0.5) : step(u, 0, 0.18) * (1 - step(u, 0.55, 0.9)), long = this.len * mix(0.96, leg.hind ? 0.72 : 0.60, tuck), top = leg.chain[0], up = leg.hind ? j.hips : j.chest;
+        const swing = leg.hind ? mix(-0.62, -0.42, step(u, 0.4, 0.75)) + 0.5 * step(u, 0.8, 1) : mix(0.62, 0.30, step(u, 0.55, 1));
+        R.set(this.skel.off[top * 3], this.skel.off[top * 3 + 1], this.skel.off[top * 3 + 2]).applyQuaternion(pose.wq[up]).add(pose.wp[up]);
+        P.set(f.x * 0.9, R.y - long * cos(swing), R.z + long * sin(swing) + (i === 1 || i === 2 ? 0.05 : -0.02) * L);
+        T.lerp(P, this.off); leg.reach(pose, T, turn(F, (leg.hind ? 1.1 * (1 - step(u, 0.8, 1)) : mix(0.1, 1.0, tuck)) * this.off), (leg.hind ? -0.2 : 0.7) * tuck * this.off); continue;
+      }
       const c = x.feet[i];
       if (c.w > 0) {
         // the foot is wanted elsewhere: a little further on the ground, at the head, or in the air when it is on its back
@@ -301,11 +323,24 @@ export class FourLegs extends Mover {
     this.after();
   }
 
+  private maneV = 0; private maneP = 0; private maneS = 0; private yWas = 0; private vyWas = 0;
+  /** The mane: lags behind the rise and fall of the body like a weight on a spring, and leans out in a turn. */
+  private hair(dt: number, y: number, sideways: number, run: number): void {
+    const { pose, j, time: t } = this, d = Math.max(dt, 1e-3), vy = (y - this.yWas) / d, ay = clamp((vy - this.vyWas) / d, -25, 25);
+    this.yWas = y; this.vyWas = vy;
+    for (let n = Math.ceil(d / 0.012), h = d / n, i = 0; i < n; i++) { this.maneV += (-ay * 0.9 - this.maneP * 150 - this.maneV * 9) * h; this.maneP += this.maneV * h; }
+    this.maneP = clamp(this.maneP, -0.22, 0.35); this.maneS += (clamp(sideways * 0.03, -0.25, 0.25) - this.maneS) * (1 - Math.exp(-dt * 5));
+    const breeze = 0.035 * sin(t * 1.9 + this.seed * 5) + 0.02 * sin(t * 3.7), back = run * 0.10;
+    turn(pose.q[j.mane1], -back - this.maneP * 0.3, 0, breeze + this.maneS + this.maneP * 0.25); turn(pose.q[j.mane2], -back * 1.4 - this.maneP * 0.4, 0, breeze * 1.2 + this.maneS + this.maneP * 0.3);
+    pose.s[j.mane1] = 1 + this.maneP * 0.25; pose.s[j.mane2] = 1 + this.maneP * 0.35;
+  }
+
   /** height of the mouth if neck and head were turned so (the chest is in place already) */
   private mouthAt(neck: number, head: number): number {
-    const { pose, j, skel: { off, rest } } = this, c = j.chest, n = j.neck, h = j.head;
+    const { pose, j, skel: { off, rest } } = this, c = j.chest, n = j.neck, h = j.head, m = j.neck2;
     P.set(this.mouth.x - rest[h * 3], this.mouth.y - rest[h * 3 + 1], this.mouth.z - rest[h * 3 + 2]).applyAxisAngle(X, head);
     P.x += off[h * 3] + pose.t[h].x; P.y += off[h * 3 + 1] + pose.t[h].y; P.z += off[h * 3 + 2] + pose.t[h].z;
+    if (m !== undefined) { P.applyAxisAngle(X, neck * 0.5); P.x += off[m * 3]; P.y += off[m * 3 + 1]; P.z += off[m * 3 + 2]; neck *= 0.5; }
     P.applyAxisAngle(X, neck); P.x += off[n * 3]; P.y += off[n * 3 + 1]; P.z += off[n * 3 + 2];
     return P.applyQuaternion(pose.wq[c]).add(pose.wp[c]).y;
   }

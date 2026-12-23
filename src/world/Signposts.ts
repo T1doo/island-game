@@ -17,7 +17,7 @@ interface Post { id: string; x: number; y: number; z: number; boards: Board[] }
 
 /** What an arm is painted, as in BaySigns.ts: water, mountain and sights, houses, forest and meadows. */
 const SEA = 0x27788a, HIGH = 0xb8452f, HOUSE = 0xd08a2a, GREEN = 0x4b7a3c;
-const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot', 'kitchenGarden', 'canopyWalk']);
+const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot', 'kitchenGarden', 'canopyWalk', 'ranch']);
 /** Height of the first arm and the space between two (the models are `finger_post` and `arm` in tools/blender/bay_signs.py). */
 const FIRST = 2.68, STEP = 0.245;
 /** The painted face of an arm, in metres, and where its middle is along the arm. */
@@ -61,7 +61,9 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'springsTop', at: [305.4, -193], arms: ['seaFallTop', 'hotSpring'] },
   { id: 'seaFall', at: [283.4, -293.4], arms: [{ text: '水帘后面', sub: '小心脚下湿滑', towards: [259, -309], tint: SEA }, { text: '鲣鸟岩架', sub: '慢慢走近', towards: [254.7, -317.4], tint: SEA }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
   { id: 'seaFallTop', at: [249.6, -278.6], arms: [{ text: '绳降台', sub: '扣好绳子再下', towards: [245.1, -282.7], tint: SEA }, 'hotSpring'] },
-  { id: 'cableTurn', at: [441, -110], arms: [{ to: 'cableLow', name: '缆车 · 听涛站' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
+  { id: 'cableTurn', at: [441, -110], arms: [{ to: 'cableLow', name: '缆车 · 听涛站' }, 'phoenix', 'ranch', 'hotSpring', { to: 'surf', name: '长浪滩' }] },
+  { id: 'ranchTurn', at: [390, -88.6], arms: ['phoenix', 'ranch', { to: 'cableLow', name: '缆车 · 听涛站' }, { to: 'surf', name: '长浪滩' }] },
+  { id: 'bridleEnd', at: [471, -40.4], arms: [{ to: 'ranch', name: '云坡牧场' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
   { id: 'mangrove', at: [418.5, -146], arms: ['mangrove', 'hotSpring', { to: 'cableLow', name: '缆车 · 听涛站' }, { to: 'surf', name: '长浪滩' }] },
   { id: 'cableHill', at: [138.6, -183.6], arms: [{ to: 'cableTop', name: '缆车 · 揽云站' }, 'watchtower', { to: 'summit', name: '望海峰' }, { to: 'fork', name: '三岔口' }] },
   { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, 'park', { to: 'camp', name: '海滩营地' }] },

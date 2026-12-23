@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PropPart } from '../../core/Assets';
 
 /** Plants that are too tall to be cleared away under a house. */
-const TALL = ['treeA', 'treeB', 'treeC', 'palm', 'palmB', 'saplingA', 'saplingB', 'banana', 'flameTree', 'goldTree', 'violetTree', 'pinkTree', 'plumeria', 'bambooA', 'bambooB', 'treeFern', 'treeFernB', 'traveller'];
+const TALL = ['treeA', 'treeB', 'treeC', 'palm', 'palmB', 'saplingA', 'saplingB', 'banana', 'flameTree', 'goldTree', 'phoenixTree', 'violetTree', 'pinkTree', 'plumeria', 'bambooA', 'bambooB', 'treeFern', 'treeFernB', 'traveller'];
 const SQUARE = 16;
 
 /** Where leaves are: trunks are solid, but a crown is not, and a house must not be built up into one. */
