@@ -24,6 +24,7 @@ OUTLINE = [(-4.6, -2.2), (-3.2, -3.55), (2.4, -3.55), (2.4, 2.42), (-3.4, 2.42),
 HX0, HX1, HZ0, HZ1 = -0.85, 2.25, -3.4, -0.75           # the hut's walls
 WALL, RISE = 2.05, 1.5
 DOOR = 0.1
+BRIDGE = -2.4                                           # x of the way out to the canopy walk, on the +Z side
 XM, HALF = (HX0 + HX1) / 2, (HX1 - HX0) / 2
 BLOOM = [BOUGAIN[0] if isinstance(BOUGAIN, (list, tuple)) and isinstance(BOUGAIN[0], (list, tuple)) else hexc('#e0479a'), hexc('#fff2e6'), hexc('#ffb46a')]
 PAINT = hexc('#3f8f8a')
@@ -361,7 +362,13 @@ def tree_house(emit):
     e = 0.09
     F = lambda x, z: v3(x, H, z)
     rail(wood, solid, F(2.4 - e, 2.42 - e), F(0.55, 2.42 - e), 1)
-    rail(wood, solid, F(-0.55, 2.42 - e), F(-3.36, 2.42 - e), 2)
+    rail(wood, solid, F(-0.55, 2.42 - e), F(BRIDGE + 0.64, 2.42 - e), 2, posts=(True, False))
+    rail(wood, solid, F(BRIDGE - 0.64, 2.42 - e), F(-3.36, 2.42 - e), 2, posts=(False, True))
+    for s in (-1, 1):                                                     # and here the bridge to the canopy walk sets out (wood_canopy.py)
+        p = F(BRIDGE + s * 0.64, 2.42 - e)
+        pole(wood, p - UP * 0.4, p + UP * 1.22, 0.07, OLD, 0.06, 9, 0.004, 8 + s, 2)
+        sphere(wood, p + UP * 1.22, 0.065, OLD, 8, squash=(1, 0.5, 1))
+        bind(solid, p + UP * 0.95, UP, 0.066, 6, 0.012)
     rail(wood, solid, F(-3.36, 2.42 - e), F(-4.6 + e, 1.27), 3, posts=(False, True))
     rail(wood, solid, F(-4.6 + e, 1.27), F(-4.6 + e, -2.17), 4, posts=(False, True))
     rail(wood, solid, F(-4.6 + e, -2.17), F(-3.17, -3.55 + e), 5, posts=(False, True))
