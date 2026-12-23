@@ -18,6 +18,7 @@ export const VIEWS = {
   stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
   cableTop: [250, 21, 5.4, 3.0, { at: [170, -190.5], y: 103.05, cable: true }], cableLow: [62, 18, 4.4, 2.9, { at: [400, -105.5], y: 7.35, cable: true }],
   mangrove: [60, 11, 2.5, 1.2, { at: [425.3, -159.9], y: 0 }],
+  mirrorBeach: [270, 16, 3.2, 1.8, { at: [-468, 44], y: 0.9 }],
   stoneRing: [176, 12.5, 4.4, 0.9], trader: [44, 15, 4.2, 1.6, { at: [19.4, 231], trade: true }],
   kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],
