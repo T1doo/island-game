@@ -411,17 +411,20 @@ def quilt(emit):
     def P(u, v, lift=0.0):
         x = (u - 0.5) * 2
         k = abs(x)
-        z = -0.47 + v * 1.47
+        z = -0.47 + v * 1.49
         body = 0.262 * math.exp(-((x * 0.80) / 0.27) ** 4) * (1.0 - 0.36 * v)
-        feet = 0.075 * math.exp(-((x * 0.80) / 0.2) ** 4) * math.exp(-((z - 0.78) / 0.12) ** 2)
+        # the toes point up: 0.28 above the mattress, 0.22 to either side, 0.95 from the middle of the bed
+        up = max(0, min(1, (z - 0.62) / 0.27))
+        feet = 0.315 * math.exp(-((x * 0.80) / 0.24) ** 6) * up * up * (3 - 2 * up)
+        body = (body ** 5 + feet ** 5) ** 0.2
         legs = -0.03 * math.exp(-((x * 0.8) / 0.05) ** 2) * max(0, min(1, (v - 0.4) * 4))
-        fall = 1 - max(0, (v - 0.93) / 0.07) ** 2
+        fall = 1 - max(0, (v - 0.965) / 0.035) ** 2
         fold = 0.007 * math.sin(v * 21 + 5 * x) * math.exp(-((k - 0.42) / 0.14) ** 2) + 0.006 * math.sin(x * 23 + v * 6)
-        y = 0.553 + (body + feet + legs) * fall + fold + lift
+        y = 0.58 + (body + legs) * fall + fold + lift
         if k < 0.74:
-            return v3(x / 0.74 * 0.79, y, z)
+            return v3(x / 0.74 * 0.80, y, z)          # clear of the linen of the bed itself, 0.565
         t = (k - 0.74) / 0.26
-        return v3(math.copysign(0.79 + 0.055 * math.sin(min(1, t * 2) * math.pi / 2) + 0.012 * math.sin(v * 26) * t, x), y - 0.31 * t ** 1.2, z)
+        return v3(math.copysign(0.80 + 0.06 * math.sin(min(1, t * 2) * math.pi / 2) + 0.012 * math.sin(v * 26) * t, x), y - 0.31 * t ** 1.2, z)
 
     def patch(u, v):
         a, b = int(u * 12), int(v * 13)
@@ -431,8 +434,9 @@ def quilt(emit):
         return shade(c, 0.84 + 0.16 * min(1, seam / 0.14))
     puffy = lambda u, v: 0.011 * (abs(math.sin(u * 12 * math.pi)) * abs(math.sin(v * 13 * math.pi))) ** 0.5
     sheet(p, lambda u, v: P(u, v, puffy(u, v)), 72, 78, patch)
-    # the linen turned back over the edge
-    sheet(s, lambda u, v: P(u, max(0.0, v * 0.13 - 0.012), 0.017 - 0.012 * (1 - min(1, v * 5)) + 0.002 * math.sin(u * 40)), 60, 6, lambda u, v: shade(LINEN, 0.93 + 0.07 * math.sin(v * 9)))
+    # the linen turned back over the edge: ten rows of the quilt's own mesh, a little above it, so that nothing comes through
+    turn = lambda u, v: P(u, v * 10 / 78, puffy(u, v * 10 / 78) * (0.4 + 0.6 * v) + 0.009 + 0.006 * math.sin(math.pi * v) ** 0.5)
+    sheet(s, turn, 72, 10, lambda u, v: shade(LINEN, 0.93 + 0.07 * math.sin(v * 9)))
     out(emit, 'bQuilt', paint=p, solid=s)
 
 
