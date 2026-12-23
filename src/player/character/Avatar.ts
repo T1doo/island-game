@@ -229,8 +229,8 @@ export class Avatar {
     if (this.skirted && this.tumbles) this.show('Bottom_Shorts', true);
 
     this.girth = (dress ? 0.235 : bottom === 'Bottom_Skirt' ? 0.235 : look.over === 'Over_Apron' ? (this.kind === 'female' ? 0.215 : 0.21) : this.kind === 'female' ? 0.185 : 0) * this.scale;
-    // a shirt goes inside a skirt
-    const band = bottom === 'Bottom_Skirt' ? this.partMeshes(bottom).find((m) => m.userData.slot.startsWith('Trim')) : undefined;
+    // a shirt goes inside a skirt, a swimsuit inside anything
+    const band = bottom === 'Bottom_Skirt' || look.top === 'Suit_Swim' && bottom !== 'none' ? this.partMeshes(bottom).find((m) => m.userData.slot.startsWith('Trim')) : undefined;
     for (const m of this.partMeshes(look.top)) { const whole = (m.userData.whole ??= m.geometry) as THREE.BufferGeometry; m.geometry = band ? tuckInto(whole, band.geometry) : whole; }
 
     // where the hair lies close to the head, the flower does too
