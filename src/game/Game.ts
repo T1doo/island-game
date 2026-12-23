@@ -148,6 +148,8 @@ import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
+import { STALLS } from '../world/ranch/plan';
+import { Horses } from './horse/Horses';
 import { Vehicles } from './vehicles/Vehicles';
 import { Album } from './photo/Album';
 import { Journal } from '../ui/journal/Journal';
@@ -273,6 +275,7 @@ export class Game {
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
+  readonly horses: Horses;
   /** life under the sea, and diving */
   readonly sea: Sea;
   /** animals on land and in the air */
@@ -942,6 +945,13 @@ export class Game {
     this.vehicles.onNotice = (text) => this.hud.notify(text);
     this.atlas.vehicleSource = () => [...this.vehicles.sites(), this.train.site()];
 
+    // the horses of the ranch
+    this.horses = new Horses(this.world, this.player, STALLS);
+    this.scene.add(this.horses.group);
+    this.horses.attach(this.interact);
+    this.horses.onNotice = (text) => this.hud.notify(text);
+    void this.horses.load();
+
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.pantry, count: (what) => this.play.store.add(what), persist: !params.has('fresh'),
@@ -1253,7 +1263,7 @@ export class Game {
     this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
-    undo.push(this.fauna.warm());
+    undo.push(this.fauna.warm(), this.horses.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -1424,7 +1434,7 @@ export class Game {
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? (this.horses.riding ? 'horse' : null) ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -1433,7 +1443,7 @@ export class Game {
     this.train.before(dt, hands);
     this.cable.before(dt);
     this.trade.before(dt, this.time, !paused);
-    this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
+    this.first.ride = this.player.state === 'ride' ? (this.horses.riding ? 'horse' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.lamp = this.lantern.hold;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
@@ -1444,7 +1454,7 @@ export class Game {
     if (!this.player.facade.on && this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
-    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
+    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight) ?? this.horses.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.fov, this.viewHeight);
     this.player.touch.bow(dt);
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
@@ -1572,7 +1582,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride || this.train.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || !!this.horses.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,

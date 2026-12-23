@@ -155,6 +155,9 @@ export class FourLegs extends Mover {
   private feet = [0, 0, 0, 0];
   private gait = 0; private gallop = 0;
   private x = new Extra();
+  /** a jump over something: how far through it is (0..1), null on the ground */
+  leap: number | null = null;
+  private off = 0;
 
   constructor(skel: Skeleton, mouth: THREE.Vector3, seed: number, private spec: FourSpec) {
     super(skel, mouth, seed);
@@ -183,6 +186,8 @@ export class FourLegs extends Mover {
     const p = this.phase, a = p * PI2, duty = spec.hop ? 0.42 : mix(mix(0.66, 0.5, this.gait), 0.36, this.gallop);
     // when each foot comes down (hind left, front left, hind right, front right): walk, then trot, then gallop
     const off = spec.hop ? [0, 0.52, 0.03, 0.47] : [0, mix(mix(0.25, 0.5, this.gait), 0.42, this.gallop), mix(0.5, 0.1, this.gallop), mix(mix(0.75, 1, this.gait), 0.55, this.gallop)];
+
+    this.off += ((this.leap === null ? 0 : 1) - this.off) * (1 - Math.exp(-dt * (this.leap === null ? 16 : 12)));
 
     // ---- the body
     const air = k.fly, afloat = Math.max(air, k.swim), doze = spec.stands ? k.sleep * (1 - k.lie) : 0, lie = Math.max(k.lie, k.sleep - doze) * (1 - afloat), sit = (spec.sit ? k.sit : 0) * (1 - lie) * (1 - afloat), still = (1 - g) * (1 - lie);
@@ -275,6 +280,14 @@ export class FourLegs extends Mover {
       }
       if (sitting > 0.001) { T.z = mix(T.z, f.z + spec.sit!.hind, sitting); T.x = mix(T.x, f.x + leg.side * (spec.sit!.out ?? 0.02), sitting); T.y = mix(T.y, f.y, sitting); }
       if (!leg.hind && spec.settle) T.y -= spec.settle.feet;
+      if (this.off > 0.01) {
+        // over a fence: off the hind legs with the knees tucked up, stretched out behind, and the forelegs reach for the ground
+        const u = this.leap ?? 1, tuck = leg.hind ? step(u, 0.22, 0.5) * (1 - step(u, 0.75, 1) * 0.5) : step(u, 0, 0.18) * (1 - step(u, 0.55, 0.9)), long = this.len * mix(0.96, leg.hind ? 0.72 : 0.60, tuck), top = leg.chain[0], up = leg.hind ? j.hips : j.chest;
+        const swing = leg.hind ? mix(-0.62, -0.42, step(u, 0.4, 0.75)) + 0.5 * step(u, 0.8, 1) : mix(0.62, 0.30, step(u, 0.55, 1));
+        R.set(this.skel.off[top * 3], this.skel.off[top * 3 + 1], this.skel.off[top * 3 + 2]).applyQuaternion(pose.wq[up]).add(pose.wp[up]);
+        P.set(f.x * 0.9, R.y - long * cos(swing), R.z + long * sin(swing) + (i === 1 || i === 2 ? 0.05 : -0.02) * L);
+        T.lerp(P, this.off); leg.reach(pose, T, turn(F, (leg.hind ? 1.1 * (1 - step(u, 0.8, 1)) : mix(0.1, 1.0, tuck)) * this.off), (leg.hind ? -0.2 : 0.7) * tuck * this.off); continue;
+      }
       const c = x.feet[i];
       if (c.w > 0) {
         // the foot is wanted elsewhere: a little further on the ground, at the head, or in the air when it is on its back

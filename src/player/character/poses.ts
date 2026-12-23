@@ -563,6 +563,39 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
   }
 
+  // ---- on horseback (see game/horse). The origin is on the ground under the horse, whose axes these are: the seat of the saddle
+  // is 1.29 m up and 0.15 behind it, the treads of the stirrups 0.64 m up and 0.31 to the side
+  {
+    const k = 1 / 0.94, at = (x: number, y: number, z: number): V3 => [x * k, y * k, z * k];
+    interface Body { y: number; x?: number; z: number; yaw?: number; pitch: number; roll?: number; spine: number; twist?: number; head?: V3 }
+    const body = (b: Body, hands: [V3, V3], feet: [V3, V3], o: { grip?: [number, number]; toes?: [V3, V3]; knees?: [V3, V3] } = {}): BodyPose => rig.reach({
+      hips: { x: (b.x ?? 0) * k, y: b.y * k, z: b.z * k, pitch: b.pitch, yaw: b.yaw ?? 0, roll: b.roll ?? 0 }, spine: [b.spine, b.twist ?? 0, 0], head: b.head ?? [0, 0, 0],
+      armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.12, 0.1, 1], stick: [-0.1, 1, 0.25], grip: o.grip?.[0] ?? 0.95 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.12, 0.1, 1], stick: [0.1, 1, 0.25], grip: o.grip?.[1] ?? 0.95 },
+      legL: { upper: [0, 0, 1], lower: [0, -1, 0], end: o.toes?.[0] ?? [0.22, -0.18, 1] }, legR: { upper: [0, 0, 1], lower: [0, -1, 0], end: o.toes?.[1] ?? [-0.22, -0.18, 1] },
+    }, {
+      armL: { at: at(...hands[0]), bend: [0.45, -1, -0.5] }, armR: { at: at(...hands[1]), bend: [-0.45, -1, -0.5] },
+      legL: { at: at(...feet[0]), bend: o.knees?.[0] ?? [0.75, 0.25, 1] }, legR: { at: at(...feet[1]), bend: o.knees?.[1] ?? [-0.75, 0.25, 1] },
+    });
+    const reins: [V3, V3] = [[0.10, 1.50, 0.14], [-0.10, 1.50, 0.14]], treads: [V3, V3] = [[0.30, 0.735, -0.05], [-0.30, 0.735, -0.05]];
+    const sit = (look: number, sway: number): BodyPose => body({ y: 1.385, z: -0.15, pitch: -0.08, spine: 0.1 + sway, head: [-0.02, look, 0] }, reins, treads);
+    loop('ride', 5, sit(0.07, 0), sit(-0.08, 0.02));
+    // out of the saddle, over the shoulders: canter, gallop and a jump
+    const light = (look: number, sway: number): BodyPose => body({ y: 1.50, z: -0.16, pitch: 0.42, spine: 0.24 + sway, head: [-0.5, look, 0] }, [[0.09, 1.56, 0.34], [-0.09, 1.56, 0.34]], treads);
+    loop('rideLight', 3.4, light(0.04, 0), light(-0.04, 0.02));
+    // up: the left foot into the stirrup, a hand on the mane and one on the back of the saddle, up beside it, the right leg over the croup, down
+    const toes = (l: V3, r: V3): [V3, V3] => [l, r], side: V3 = [-1, 0.05, 0.25], up = 0.94;
+    const stand = body({ x: 0.70, y: 0.925 * up, z: -0.06, yaw: -1.35, pitch: 0.02, spine: 0.08, head: [0.12, 0, 0] }, [[0.36, 1.02, 0.26], [0.40, 1.0, -0.36]], [[0.68, 0.085, 0.06], [0.74, 0.085, -0.18]], { grip: [0.2, 0.2], toes: toes(side, side), knees: [side, side] });
+    const foot = body({ x: 0.70, y: 0.90 * up, z: -0.10, yaw: -1.2, pitch: 0.1, spine: 0.3, head: [0.1, 0.2, 0] }, [[0.06, 1.46, 0.22], [0.14, 1.36, -0.34]], [[0.36, 0.735, 0.0], [0.80, 0.085, -0.20]], { grip: [0.8, 0.3], toes: toes([-1, 0, 0.5], side), knees: [[-0.4, 0.8, 1], side] });
+    const risen = body({ x: 0.40, y: 1.46, z: -0.14, yaw: -0.95, pitch: 0.5, spine: 0.35, head: [-0.45, 0.2, 0] }, [[0.05, 1.50, 0.22], [0.02, 1.38, -0.32]], [[0.32, 0.735, -0.04], [0.52, 0.72, -0.40]], { grip: [0.9, 0.3], toes: toes([-0.4, -0.2, 1], [-0.6, -0.8, 0.3]), knees: [[0.3, 0.3, 1], [-0.4, 0.2, 1]] });
+    const over = body({ x: 0.14, y: 1.54, z: -0.10, yaw: -0.45, pitch: 0.72, roll: -0.12, spine: 0.3, head: [-0.6, 0.2, 0] }, [[0.06, 1.50, 0.24], [-0.03, 1.46, 0.10]], [[0.31, 0.735, -0.05], [-0.14, 1.54, -0.76]], { grip: [0.9, 0.7], toes: toes([0.1, -0.2, 1], [-0.5, -0.5, -0.8]), knees: [[0.7, 0.3, 1], [-1, 0.1, 0.2]] });
+    const across = body({ x: 0.02, y: 1.47, z: -0.14, yaw: -0.1, pitch: 0.25, spine: 0.2, head: [-0.25, 0.1, 0] }, [[0.08, 1.50, 0.18], [-0.07, 1.49, 0.16]], [[0.30, 0.735, -0.05], [-0.44, 1.02, -0.30]], { grip: [0.9, 0.8], toes: toes([0.22, -0.18, 1], [-0.5, -0.4, 0.8]) });
+    const steps: [number, BodyPose][] = [[0, stand], [0.42, foot], [0.60, foot], [0.92, risen], [1.22, over], [1.46, across], [1.72, sit(0.07, 0.02)]], end = 1.72;
+    for (const [suffix, turn] of [['', (p: BodyPose) => p], ['R', mirrorPose]] as const) {
+      out.push(rig.clip('rideUp' + suffix, steps.map(([t, pose]) => ({ t, pose: turn(pose) })), { flow: true, loop: false }));
+      out.push(rig.clip('rideDown' + suffix, steps.slice().reverse().map(([t, pose]) => ({ t: (end - t) * 0.85, pose: turn(pose) })), { flow: true, loop: false }));
+    }
+  }
+
   // ---- sitting and lying down, and getting up again: through a crouch, feet where they were, instead of melting from one pose to the other
   const crouch: BodyPose = {
     ...rig.stance({ y: 0.4, z: -0.1, pitch: 0.42 }, { z: 0.06, heel: 0.3 }, { z: 0.06, heel: 0.3 }), spine: [0.3, 0, 0], head: [-0.25, 0, 0],
