@@ -567,6 +567,16 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
       armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.2, -0.35, 0.9], grip: 0.25 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.25, -0.2, 0.95], grip: 0.7 },
     }, { armL: { at: at(0.1, 0.73, 0.66), bend: [0.8, -0.8, -0.2] }, armR: { at: at(-0.09, 0.62, 0.52), bend: [-0.8, -0.8, -0.2] } });
     loop('gunner', 3.8, gunner(0, 0.05), gunner(0.015, -0.05));
+    // on a bicycle (see game/bike): the origin is on the ground under the saddle. Grips and pedals turn, so hands and feet are put on them again every frame
+    const cyclist = (look: number, breath: number): BodyPose => rig.reach({
+      hips: { y: 0.935 * k, pitch: 0.12 }, spine: [0.13 + breath, look * 0.4, 0], head: [-0.16, look, 0],
+      armL: { upper: [0.3, -1, 0.2], lower: [0, 0, 1], end: [-0.2, 0.1, 0.95], grip: 0.95 }, armR: { upper: [-0.3, -1, 0.2], lower: [0, 0, 1], end: [0.2, 0.1, 0.95], grip: 0.95 },
+      legL: { upper: [0.1, -0.6, 0.8], lower: [0, -1, 0], end: [0.05, -0.1, 1] }, legR: { upper: [-0.1, -0.6, 0.8], lower: [0, -1, 0], end: [-0.05, -0.1, 1] },
+    }, {
+      armL: { at: at(0.29, 1.05, 0.31), bend: [0.8, -1, -0.4] }, armR: { at: at(-0.29, 1.05, 0.31), bend: [-0.8, -1, -0.4] },
+      legL: { at: at(0.13, 0.23, 0.1), bend: [0.1, 0.4, 1] }, legR: { at: at(-0.13, 0.53, 0.12), bend: [-0.1, 0.4, 1] },
+    });
+    loop('bike', 4.2, cyclist(0.06, 0), cyclist(-0.07, 0.015));
     loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
   }
 

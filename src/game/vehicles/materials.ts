@@ -179,10 +179,11 @@ export function farMesh(node: THREE.Object3D, mats: VehicleMaterials): THREE.Mes
   return mesh;
 }
 
-/** The surfaces of the train: metal, roughness, gloss, f0. Whatever is missing is dull. */
+/** The surfaces of the train and the bicycles: metal, roughness, gloss, f0. Whatever is missing is dull. */
 const ONE: Record<string, [number, number, number, number]> = {
   paint: [0.05, 0.3, 0.6, 0.05], lining: [0.1, 0.4, 0.4, 0.05], black: [0.15, 0.45, 0.4, 0.05], frame: [0.05, 0.45, 0.3, 0.05], brass: [1, 0.22, 0.75, 0.85], copper: [1, 0.3, 0.6, 0.8],
   steel: [0.9, 0.36, 0.5, 0.6], teak: [-1, 0.45, 0.25, 0.04], oak: [-1, 0.6, 0.12, 0.04], cream: [0, 0.4, 0.35, 0.05], teal: [0.05, 0.34, 0.5, 0.05], roof: [0.05, 0.6, 0.12, 0.04], red: [0, 0.4, 0.4, 0.05], soot: [0, 0.5, 0.3, 0.05],
+  chrome: [0.85, 0.24, 0.42, 0.55], tyre: [0, 0.75, 0.08, 0.04], leather: [0, 0.46, 0.22, 0.045],
 };
 
 /** Light that is baked into the train: rgb = the open fire, w = the lamps of the carriages. */
