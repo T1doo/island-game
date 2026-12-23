@@ -144,6 +144,7 @@
 
 | 游戏里 | 原模型 | 作者 | 许可 |
 | --- | --- | --- | --- |
+| 云坡牧场的四匹小马 | [HORSE \[DRAFT HORSE\]](https://sketchfab.com/3d-models/horse-draft-horse-725065392aad4b04b7a172f8cd965497) | BlueMesh | CC BY 4.0 |
 | 山羊 | [Goat](https://sketchfab.com/3d-models/goat-2624ac2ce2364930ba2d5f70eb7aa1ea) | hendrikReyneke | CC BY 4.0 |
 | 小猪 | [Pig](https://sketchfab.com/3d-models/pig-83358848ab0b4b7c8cbbe9d6b0860468) | 模型和贴图 Amelia Mika，骨骼 Nicole Harris | CC BY 4.0 |
 | 猪宝宝 | [Piglet](https://sketchfab.com/3d-models/piglet-8343f141936f4c799ed980a3c7c3ae27) | grs | CC BY 4.0 |

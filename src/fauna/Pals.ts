@@ -226,6 +226,7 @@ export class Pals {
     const { a } = p, { player: pl } = this.host, m = a.mover!, w = m.want;
     let carrier = this.host.carrier();
     if (carrier) this.car = carrier.kind === 'car' ? carrier.object : null;
+    if (carrier && !SEATS[carrier.kind][p.id]) carrier = null;          // no room for it: runs along
     for (const k of Object.keys(w) as (keyof typeof w)[]) w[k] = 0;
     m.look = null; m.v = 0; m.w = 0; m.flat = p.mode === 'land';
     this.hint = null;
@@ -292,7 +293,7 @@ export class Pals {
   private follow(p: Pal, dt: number): void {
     const { player: pl, world } = this.host, a = p.a, m = a.mover!, w = m.want, info = a.info, water = p.mode === 'swim', c = pl.pos;
     const dx = c.x - a.x, dz = c.z - a.z, dp = Math.hypot(dx, dz), dy = c.y - a.y, flat = Math.hypot(pl.vel.x, pl.vel.z);
-    const swimmer = pl.state === 'swim', sunk = swimmer && pl.dive > 0.9, up = pl.state === 'wall' || pl.state === 'tree' || pl.state === 'zip' || pl.state === 'ride' || this.host.climbing() || !!pl.towed;
+    const swimmer = pl.state === 'swim', sunk = swimmer && pl.dive > 0.9, up = pl.state === 'wall' || pl.state === 'tree' || pl.state === 'zip' || (pl.state === 'ride' && this.host.carrier()?.kind !== 'horse') || this.host.climbing() || !!pl.towed;
     let gx = a.x, gz = a.z, gy = a.y, speed = 0, trail = false;
     const show = this.rhythm.on && !water && dp < 8 && Math.abs(dy) < 1.5, busy = this.time < p.paw && dp < 5 && Math.abs(dy) < 1.5 && !water && !up;
     if (show !== p.critic) {
@@ -742,7 +743,7 @@ export class Pals {
   private board(p: Pal): void { p.mode = 'seat'; p.drove = 0; p.from.set(p.a.x, p.a.y, p.a.z); p.u = p.from.distanceTo(this.host.player.pos) > 14 ? 1 : 0; p.tilt.copy(p.a.mover!.pose.turn); p.a.plan = 'stand'; p.crumb = -1; p.next = null; p.nextAt = this.time + rnd(4, 9); }
 
   private sit(p: Pal, dt: number, c: NonNullable<ReturnType<FaunaHost['carrier']>>): void {
-    const a = p.a, m = a.mover!, s = SEATS[c.kind][p.id];
+    const a = p.a, m = a.mover!, s = SEATS[c.kind][p.id]!;
     c.object.updateWorldMatrix(true, false);
     p.u = Math.min(1, p.u + dt * 1.7);
     c.object.matrixWorld.decompose(W, Q, V);

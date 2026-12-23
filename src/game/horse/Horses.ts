@@ -19,7 +19,7 @@ import { Course } from './Course';
 import { Leaves } from './Leaves';
 import { Life, living, type Living } from './Life';
 import { Reins } from './Reins';
-import { lay, Rider } from './rider';
+import { lay, onSaddle, Rider, saddleTurn } from './rider';
 
 /** Where the ranch's middle is, and how far one is from it when nothing of it needs to go on. */
 const HOME = { x: 376, z: -50, far: 170 };
@@ -88,6 +88,10 @@ export class Horses {
   }
 
   async load(): Promise<void> { for (const k of this.kinds) await k.load().catch((e) => console.warn('[horses]', e)); }
+
+  /** The saddle of the ridden horse, for whoever sits behind it. */
+  get back(): THREE.Object3D | null { return this.riding && this.stage === 'ride' ? this.croup : null; }
+  private croup = new THREE.Object3D();
 
   /** Horses out on the island, for the map: at home the ranch itself stands for them. */
   sites(): { id: string; name: string; kind: 'horse'; x: number; z: number; blurb: string }[] {
@@ -300,7 +304,7 @@ export class Horses {
     if (this.stage === 'down' && this.t >= long) { this.down(h); return; }
     if (this.stage === 'ride') p.setRideAnim(this.rider.forward ? 'rideLight' : 'ride');
     this.rider.settled += ((this.stage === 'ride' ? 1 : 0) - this.rider.settled) * exp(dt, this.stage === 'ride' ? 7 : 16);
-    this.rider.sit(dt, m, s, c); this.rider.limbs(m, s, c, this.reins);
+    this.rider.sit(dt, m, s, c); this.rider.limbs(m, s, c, this.reins); onSaddle(m, this.croup.position.set(0, 0, 0), V); this.croup.position.copy(V); saddleTurn(m, this.croup.quaternion);
     p.pos.set(s.x, s.y, s.z); p.yaw = s.yaw; p.vel.set(s.vx, s.vy, s.vz); p.speed = Math.abs(s.forward);
     // the camera does not jump over while one gets on
     if (this.stage !== 'ride') { const at = this.beside(h, this.side), k = this.stage === 'up' ? 1 - smooth(this.t, 0.5, long) : smooth(this.t, 0, long - 0.4); p.pos.lerp(this.stage === 'up' ? this.from : at, k); }

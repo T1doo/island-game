@@ -83,7 +83,7 @@ export class Course {
       const s = Math.cos(q.yaw + q.turn), n = -Math.sin(q.yaw + q.turn), side = k * f * -0.34;      // left and right along the pole, as the player stands
       c.fist = true; c.at.set(q.x + q.ox + s * side, q.y + 0.005, q.z + q.oz + n * side); c.into.set(s, 0, n).multiplyScalar(k * f); c.fingers.set(Math.sin(yaw), -0.8, Math.cos(yaw)).normalize(); c.curl = 1; return true;
     };
-    pl.touch.start({ seconds: long, bow: 1.25, eyes: new THREE.Vector3(q.x + q.ox, q.y + 0.3, q.z + q.oz), L: hand(1), R: hand(-1) });
+    pl.touch.start({ seconds: long, bow: pl.character.headless ? 0.7 : 1.25, eyes: new THREE.Vector3(q.x + q.ox + Math.sin(yaw) * 0.45, q.y + 0.35, q.z + q.oz + Math.cos(yaw) * 0.45), L: hand(1), R: hand(-1) });
   }
 
   /** `s`: the ridden horse. */

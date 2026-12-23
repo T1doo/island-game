@@ -158,7 +158,7 @@ export class Care {
       this.ctx.player.touch.start({ seconds: long, bow: 0.3, R: (t: number, c: Contact) => {
         if (this.job?.work !== 'feed' || t > 3.6) return false;
         // held like a stick, its end at the lips; it gives a little when it bites
-        m.pose.toWorld(m.pose.point(m.pose.skel.at('head'), kind.mouth, c.at)); c.at.addScaledVector(out, 0.13 - 0.06 * this.bite); c.at.y -= 0.045;
+        m.pose.toWorld(m.pose.point(m.pose.skel.at('head'), kind.mouth, c.at)); const eaten = smooth(1.15, 1.3, t) + smooth(1.95, 2.1, t); c.at.addScaledVector(out, 0.02 - 0.04 * eaten - 0.025 * this.bite); c.at.y -= 0.055;
         c.fist = true; c.into.copy(out).negate().addScaledVector(UP, 0.12).normalize(); c.fingers.set(-out.z, -0.55, out.x).normalize(); c.curl = 1; return true;
       } });
     }, () => { this.put(); const first = this.horses.know(h, 'fed', 1); this.please(h, 5); this.ctx.store.add('ranch.fed'); this.ctx.notify(first ? `${h.name}嘎嘣嘎嘣吃完了，又来闻你的口袋` : `${h.name}再来一根也吃得下`); this.horses.onVoice('nicker', h.sim.x, h.sim.y + 1.5, h.sim.z, 0.6); });
@@ -229,7 +229,8 @@ export class Care {
     this.hearts.update(dt); this.puffs.setScale(this.ctx.viewHeight(), camera.fov); this.puffs.update(dt);
     // the water: drunk up by and by
     const drinks = this.horses.list.some((h) => h.life.doing === 'drink' && !h.life.path.length && Math.abs(h.sim.x - TROUGH.x) < 3); if (drinks) this.level = Math.max(0.12, this.level - dt * 0.006);
-    trough(0, 0.41 + 0.15 * this.level, 0, this.water.position); if (drinks) this.water.position.y += 0.004 * Math.sin(time * 9); this.home.handle.rotation.set(0, TROUGH.yaw, j?.work === 'pump' ? this.angle(j.t) : this.angle(0));
+    const deep = 0.45 + 0.13 * this.level; trough(0, deep, 0, this.water.position); this.water.scale.z = 1.06 * Math.sqrt(1 - ((0.68 - deep) / 0.257) ** 2);      // (the trough is round)
+    if (drinks) this.water.position.y += 0.004 * Math.sin(time * 9); this.home.handle.rotation.set(0, TROUGH.yaw, j?.work === 'pump' ? this.angle(j.t) : this.angle(0));
     if (this.hang && near) this.leather(dt, tack);
   }
 
