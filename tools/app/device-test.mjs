@@ -3,6 +3,9 @@
 // from this machine and checks that the app downloads it, restarts into it, keeps the saves, still has it after
 // being closed, and goes back to its own copy when a build fails to start.
 //
+// With LIVE_APK (a debug installer of the version that is live now) it first plays somebody who has that version and saves in
+// it: the app updates itself to this build, then this build's installer is put over it, and the saves must be there each time.
+//
 // Usage: npm run android && (cd android && ./gradlew assembleDebug) && node tools/app/device-test.mjs
 // Needs Node 24 (built-in WebSocket) and adb on the PATH or in $ANDROID_HOME/platform-tools.
 import { execFile, execFileSync } from 'node:child_process';
@@ -14,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const APK = process.argv[2] || join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
+const LIVE_APK = process.env.LIVE_APK;
 const APP = 'io.github.t1doo.island';
 const PORT = 8099;
 const HOST = 'http://127.0.0.1:' + PORT + '/';      // on the device; `adb reverse` below carries it to this machine
@@ -54,7 +58,7 @@ const sites = {
   // a build whose page never runs the game, so it never reports that it loaded
   broken: makeSite('broken', BROKEN, '<!doctype html><html><head><meta name="device-test" content="broken" /></head><body>broken build</body></html>'),
 };
-let serving = sites.newer;
+let serving = LIVE_APK ? dist : sites.newer;
 const requests = [];
 const server = createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^[/\\]+/, '');
@@ -102,6 +106,8 @@ function send(method, params, timeout) {
   });
 }
 const js = async (expression, timeout = 120000) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, timeout)).result.value;
+// the game is in a frame of that page (src/app/host.ts); older versions and the way back are the page themselves
+const game = (expression, timeout) => js(`(document.querySelector('iframe')?.contentWindow ?? window).eval(${JSON.stringify(expression)})`, timeout);
 const native = (method, options = {}) => js(`Capacitor.nativePromise('LiveUpdate', '${method}', ${JSON.stringify(options)})`, 300000);
 // While the game loads: its status line, the app's memory, and this machine's memory (an emulator keeps the pictures
 // and shapes meant for the graphics chip in its own process here, so it can run out while the "phone" has plenty).
@@ -111,7 +117,7 @@ function watchLoading() {
   const look = async () => {
     if (busy) return;
     busy = true;
-    const label = await js(`document.getElementById('load-label')?.textContent`, 4000).catch(() => 'page busy');
+    const label = await game(`document.getElementById('load-label')?.textContent`, 4000).catch(() => 'page busy');
     const [mem, emulator, app] = await Promise.all([
       run('free', ['-m']), run('ps', ['-C', 'qemu-system-x86_64-headless,qemu-system-x86_64,qemu-system-x86', '-o', 'rss=']),
       run(adbBin, ['shell', `dumpsys meminfo ${APP} | grep "TOTAL PSS"; for p in $(pgrep -f webview.*sandboxed); do grep VmRSS /proc/$p/status; done; grep MemAvailable /proc/meminfo`]),
@@ -128,16 +134,17 @@ function watchLoading() {
 async function until(expression, seconds, what) {
   // by the clock: while the page is busy every question takes its full five seconds
   for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
-    try { const v = await js(expression, 5000); if (v) return v; } catch { await connect().catch(() => {}); }
+    try { const v = await game(expression, 5000); if (v) return v; } catch { await connect().catch(() => {}); }
     await sleep(1000);
   }
   throw new Error('waited too long for ' + what);
 }
 // (asked only once the page is there: right after a start it may still be blank, which would look like no marker)
 const marker = async () => {
-  await until(`document.readyState !== 'loading' && !!document.body?.textContent.trim()`, 90, 'the page to open');
+  await until(`parent.document.readyState !== 'loading' && !!parent.document.body?.textContent.trim()`, 90, 'the page to open');
   return js(`document.querySelector('meta[name=device-test]')?.content ?? ''`);
 };
+const LOADED = `(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : document.getElementById('start-btn')?.disabled === false ? 'ready' : ''; })()`;
 const start = () => { sh(`am start -n ${APP}/.MainActivity`); };
 const restart = async () => { ws?.close(); sh(`am force-stop ${APP}`); await sleep(1500); start(); await sleep(2500); await connect(); };
 
@@ -145,7 +152,7 @@ const restart = async () => { ws?.close(); sh(`am force-stop ${APP}`); await sle
 try {
   log('installing', APK);
   try { adb('uninstall', APP); } catch { /* not installed */ }
-  adb('install', '-r', APK);
+  adb('install', '-r', LIVE_APK || APK);
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   log('WebView on the device:', sh('dumpsys webviewupdate | grep "Current WebView package" || true'));
   sh('settings put secure immersive_mode_confirmations confirmed');   // no "viewing full screen" card over the pictures
@@ -154,26 +161,62 @@ try {
   start();
   await connect();
 
+  // 0. somebody who has the version that is live now, with saves in it
+  if (LIVE_APK) {
+    await until(`!!document.querySelector('.app-version')`, 120, 'the version line of the live version');
+    const live = await native('info');
+    check('the live version is older than this build', live.build < own.build, JSON.stringify(live));
+    let watched = watchLoading();
+    check('the live version loads', await until(LOADED, 600, 'the live version to load').finally(watched) === 'ready');
+    const SAVES = { 'island.settings.v1': '{"invertY":true}', 'island.play.v1': '{"race.best":61.5}', 'device-test-old': '海岛存档 kept' };
+    await js(`(() => { const s = ${JSON.stringify(SAVES)}; for (const k in s) localStorage.setItem(k, s[k]); })()`);
+    const before = JSON.parse(await js(`JSON.stringify(localStorage)`));
+    const kept = async (when) => {
+      const now = JSON.parse(await js(`JSON.stringify(localStorage)`)), lost = Object.keys(before).filter((k) => !(k in now)), changed = Object.keys(SAVES).filter((k) => now[k] !== SAVES[k]);
+      check(`old saves are there and unchanged ${when}`, !lost.length && !changed.length, lost.length || changed.length ? `lost: ${lost} changed: ${changed}` : `${Object.keys(before).length} entries`);
+    };
+    const got = await native('sync', { url: HOST });
+    check('the live version downloads this build', got.status === 'ready' && got.build === own.build, JSON.stringify(got));
+    await Promise.race([native('apply').catch(() => null), sleep(8000)]);
+    await until(`parent.document.querySelector('iframe') !== null && !!document.querySelector('.app-version')`, 120, 'this build inside the live version');
+    check('the live version updated itself to this build', (await native('info')).build === own.build);
+    await kept('after the app updated itself');
+    watched = watchLoading();
+    check('this build loads in the live version', await until(LOADED, 600, 'this build to load').finally(watched) === 'ready');
+    check('and runs inside the outer page', await js(`!!document.querySelector('iframe')?.contentWindow.__game`));
+    check('the game reads the old saves', await game(`__game.settings.data.invertY === true && __game.play.store.get('race.best') === 61.5`));
+    await kept('after it loaded');
+    await shot('0-updated-live');
+    ws?.close(); sh(`am force-stop ${APP}`);
+    adb('install', '-r', APK);
+    serving = sites.newer;
+    start(); await sleep(2500); await connect();
+    await until(`!!document.querySelector('.app-version')`, 120, 'the version line of the new installer');
+    await kept('after installing over it');
+    await js(`localStorage.removeItem('island.look.v1')`);      // what follows is a first visit
+  }
+
   // 1. the game starts from the files inside the installer
   await until(`!!document.querySelector('.app-version')`, 120, 'the version line');
-  check('runs as the app', await js(`document.documentElement.classList.contains('app')`));
+  check('runs as the app', await game(`document.documentElement.classList.contains('app')`));
   const first = await native('info');
   check('shows the build packed in the installer', first.build === own.build && first.downloaded === false, JSON.stringify(first));
   await shot('1-loading');
   // the page must fill the screen up to and under the camera cut-out, and be told how much to keep its buttons clear of
-  const inset = JSON.parse(await js(`(() => { const e = document.createElement('div'); e.style.cssText = 'position:fixed;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)'; document.body.append(e); const c = getComputedStyle(e); const v = [parseFloat(c.paddingLeft), parseFloat(c.paddingRight)]; e.remove(); return JSON.stringify(v); })()`));
+  const inset = JSON.parse(await game(`(() => { const e = document.createElement('div'); e.style.cssText = 'position:fixed;padding-left:var(--inset-left, env(safe-area-inset-left));padding-right:var(--inset-right, env(safe-area-inset-right))'; document.body.append(e); const c = getComputedStyle(e); const v = [parseFloat(c.paddingLeft), parseFloat(c.paddingRight)]; e.remove(); return JSON.stringify(v); })()`));
   const cutout = /DisplayCutout\{insets=Rect\((?!0, 0 - 0, 0\))/.test(sh('dumpsys window displays'));
   check('the page knows where the camera cut-out is', !cutout || inset[0] + inset[1] > 0, `cut-out on the device: ${cutout}, insets: ${inset}`);
-  const view = JSON.parse(await js(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
+  const view = JSON.parse(await game(`JSON.stringify({ w: innerWidth, h: innerHeight, sw: screen.width, sh: screen.height })`));
   check('landscape and full screen', view.w > view.h && view.w === view.sw && view.h === view.sh, JSON.stringify(view));
   const watched = watchLoading();
-  const state = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the game to load').finally(watched);
+  const state = await until(LOADED, 600, 'the game to load').finally(watched);
   check('the game loads', state === 'ready', state);
   await shot('2-loaded');
   // A few seconds of play for the pictures. An emulator draws in software and the page then hardly answers, so the
   // steps are set as timers in the page: Back closes the first visit's character page, then drawing is switched off.
-  await js(`(() => {
-    setTimeout(() => window.__appBack(), 25000);
+  check('the game is inside the outer page', await js(`!!document.querySelector('iframe')?.contentWindow.__game`));
+  await game(`(() => {
+    setTimeout(() => parent.__appBack(), 25000);
     setTimeout(() => { __game.renderEnabled = false; }, 60000);
     document.getElementById('start-btn').click();
   })()`);
@@ -182,11 +225,11 @@ try {
   await sleep(35000);
   screen('2c-playing');
   await until(`__game.renderEnabled === false`, 240, 'drawing to be switched off');
-  check('Back closed the character page', await js(`__game.menu.isOpen`) === false);
+  check('Back closed the character page', await game(`__game.menu.isOpen`) === false);
   await js(`localStorage.setItem('device-test-save', 'kept')`);
 
   // painted while the game loads; on Android a canvas on the graphics chip came out empty, and the skin was black
-  const skin = await js(`(() => { const c = __game.player.character.avatar.skinCanvas; return [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].join(); })()`);
+  const skin = await game(`(() => { const c = __game.player.character.avatar.skinCanvas; return [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].join(); })()`);
   check("the player's skin is painted", /,255$/.test(skin) && !skin.startsWith('0,0,0'), skin);
 
   // photos: into the phone's gallery (album 海岛), and out through the system's share sheet
@@ -221,12 +264,12 @@ try {
   // the page reloads right after this call, so the answer may never arrive
   const applied = await Promise.race([native('apply').catch(() => null), sleep(8000).then(() => null)]);
   check('switch accepted', applied === null || applied.applied === true);
-  await until(`document.querySelector('meta[name=device-test]')?.content === 'newer' && !!document.querySelector('.app-version')`, 120, 'the newer build');
+  await until(`parent.document.querySelector('meta[name=device-test]')?.content === 'newer' && !!document.querySelector('.app-version')`, 120, 'the newer build');
   const second = await native('info');
   check('running the downloaded build', second.build === NEWER && second.downloaded === true, JSON.stringify(second));
   check('save kept across the update', await js(`localStorage.getItem('device-test-save')`) === 'kept');
   check('nothing more to fetch', (await native('sync', { url: HOST })).status === 'current');
-  const loaded = await until(`(() => { const l = document.getElementById('load-label')?.textContent ?? ''; return l.startsWith('出错了') ? l : !document.getElementById('start-btn')?.disabled ? 'ready' : ''; })()`, 600, 'the updated game to load');
+  const loaded = await until(LOADED, 600, 'the updated game to load');
   check('the updated game loads from the downloaded files', loaded === 'ready', loaded);
   await shot('3-updated');
 
@@ -240,7 +283,7 @@ try {
   serving = sites.broken;
   check('broken build downloaded', (await native('sync', { url: HOST })).status === 'ready');
   await Promise.race([native('apply').catch(() => null), sleep(8000)]);
-  await until(`document.querySelector('meta[name=device-test]')?.content === 'broken'`, 60, 'the broken build');
+  await until(`parent.document.querySelector('meta[name=device-test]')?.content === 'broken'`, 60, 'the broken build');
   await shot('4-broken');
   let runs = 0;
   for (; runs < 5 && await marker() === 'broken'; runs++) await restart();
@@ -255,7 +298,7 @@ try {
   failed++;
   log('FAIL', err.message, '| requests seen by the test site:', requests.length);
   await shot('error');
-  try { log('last status line:', await js(`document.getElementById('load-label')?.textContent + ' | visible: ' + document.visibilityState`, 20000)); } catch (e) { log('the page does not answer:', e.message); }
+  try { log('last status line:', await game(`document.getElementById('load-label')?.textContent + ' | visible: ' + document.visibilityState`, 20000)); } catch (e) { log('the page does not answer:', e.message); }
   try { log(sh(`dumpsys meminfo ${APP} | grep -E "TOTAL PSS|TOTAL:|Native Heap|GL mtrack|Unknown" | head -8`)); log(sh('free -m | head -2')); } catch { /* no device */ }
 } finally {
   // a crash or a kill for lack of memory shows here, not in the page

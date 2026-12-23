@@ -17,7 +17,7 @@
 .piano-key i { position: absolute; bottom: 26px; font: 600 10.5px var(--font); color: #b08a4a; pointer-events: none; }
 .at-piano .hint, .at-piano .prompt { display: none; }
 /* on a phone the keys take the place of the stick and the buttons */
-.touch .piano { bottom: 0; width: 100vw; padding: 7px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); border-radius: 16px 16px 0 0; }
+.touch .piano { bottom: 0; width: 100vw; padding: 7px max(12px, var(--inset-right, env(safe-area-inset-right))) max(8px, var(--inset-bottom, env(safe-area-inset-bottom))) max(12px, var(--inset-left, env(safe-area-inset-left))); border-radius: 16px 16px 0 0; }
 .touch .piano-tip { visibility: hidden; }
 .touch .piano-keys { height: min(40vh, 190px); }
 .touch .piano-key kbd { display: none; }

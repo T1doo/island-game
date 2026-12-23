@@ -7,7 +7,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
 page.on('requestfailed', (r) => errors.push('REQFAIL ' + r.url()));
 page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-await page.goto('http://localhost:4173/', { waitUntil: 'load', timeout: 120000 });
+await page.goto('http://localhost:4173/?noshell', { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
 const before = await page.evaluate(() => ({ splash: getComputedStyle(document.querySelector('#splash')).display, btn: document.querySelector('#splash button')?.textContent }));
 await page.click('#splash button').catch((e) => errors.push('click ' + e.message));

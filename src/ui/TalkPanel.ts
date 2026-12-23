@@ -1,3 +1,4 @@
+import { host, whileHere } from '../app/host';
 import './talk.css';
 
 export interface Chip { text: string; act: () => void; kind?: 'topic' | 'told' | 'do' | 'way' | 'back' }
@@ -87,13 +88,13 @@ export class TalkPanel {
     // while it is open the keyboard is the panel's: nothing reaches the game
     window.addEventListener('keydown', (e) => { if (this.isOpen) this.key(e); }, true);
     // phones: stay above the on-screen keyboard
-    const vv = window.visualViewport;
+    const vv = host.visualViewport;
     const fit = () => {
       const hidden = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
       r.style.setProperty('--keys', `${Math.round(hidden)}px`);
       r.classList.toggle('typing', touch && (hidden > 80 || document.activeElement === this.input));
     };
-    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+    for (const kind of ['resize', 'scroll']) vv?.addEventListener(kind, fit, { signal: whileHere });
     this.input.addEventListener('focus', fit); this.input.addEventListener('blur', () => setTimeout(fit, 60));
   }
 

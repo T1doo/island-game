@@ -74,7 +74,7 @@
 .splash-lines b { margin-right: 0.9em; color: var(--sun); }
 @keyframes splash-line { 0% { opacity: 0; } 0.9%, 4.7% { opacity: 1; } 5.55%, 100% { opacity: 0; } }
 
-.splash-keys { position: absolute; left: 0; right: 0; bottom: max(calc(var(--h) * 0.035), env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 1.7em; font-size: clamp(12px, calc(var(--h) * 0.0165), 17px); color: rgba(255, 243, 220, 0.86); }
+.splash-keys { position: absolute; left: 0; right: 0; bottom: max(calc(var(--h) * 0.035), var(--inset-bottom, env(safe-area-inset-bottom))); display: flex; justify-content: center; gap: 1.7em; font-size: clamp(12px, calc(var(--h) * 0.0165), 17px); color: rgba(255, 243, 220, 0.86); }
 .splash-keys span { white-space: nowrap; }
 .splash-keys b { display: inline-block; margin-right: 0.55em; padding: 0.16em 0.62em 0.2em; border-radius: 0.42em; background: rgba(255, 243, 220, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 243, 220, 0.42), inset 0 -2px 0 rgba(255, 243, 220, 0.3); color: var(--light); }
 
@@ -98,4 +98,4 @@
   #splash.hidden .splash-stage { transform: none; }
 }
 /* the app's build number and the link to a newer installer */
-.splash-corner { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); text-align: right; text-shadow: 0 1px 6px rgba(56, 12, 40, 0.8); }
+.splash-corner { position: absolute; top: max(14px, var(--inset-top, env(safe-area-inset-top))); right: max(18px, var(--inset-right, env(safe-area-inset-right))); text-align: right; text-shadow: 0 1px 6px rgba(56, 12, 40, 0.8); }

@@ -7,10 +7,10 @@ html.touch body { overscroll-behavior: none; -webkit-user-select: none; user-sel
 html.touch #game { touch-action: none; cursor: default; }
 html.touch {
   --tc-u: clamp(46px, 14.5vh, 72px);
-  --tc-l: max(14px, env(safe-area-inset-left));
-  --tc-r: max(14px, env(safe-area-inset-right));
-  --tc-b: max(12px, calc(env(safe-area-inset-bottom) + 4px));
-  --hud-top: max(10px, env(safe-area-inset-top));
+  --tc-l: max(14px, var(--inset-left, env(safe-area-inset-left)));
+  --tc-r: max(14px, var(--inset-right, env(safe-area-inset-right)));
+  --tc-b: max(12px, calc(var(--inset-bottom, env(safe-area-inset-bottom)) + 4px));
+  --hud-top: max(10px, var(--inset-top, env(safe-area-inset-top)));
   --hud-map: clamp(84px, 25vh, 132px);
   --hud-btn: 38px;
 }

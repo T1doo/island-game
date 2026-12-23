@@ -1,4 +1,5 @@
 import { isApp } from '../../app/AppShell';
+import { host } from '../../app/host';
 
 /**
  * Getting a picture out of the game and onto the device. A computer and most phone browsers download it; an iPhone opens
@@ -6,7 +7,7 @@ import { isApp } from '../../app/AppShell';
  * inside an app has no downloads.
  */
 interface Bridge { nativePromise<T>(plugin: string, method: string, options?: unknown): Promise<T>; PluginHeaders?: { name: string }[] }
-const bridge = (window as unknown as { Capacitor?: Bridge }).Capacitor;
+const bridge = (host as unknown as { Capacitor?: Bridge }).Capacitor;
 const native = isApp && !!bridge?.PluginHeaders?.some((p) => p.name === 'Photos');
 const INSTALLER = 'https://github.com/T1doo/island-game/releases/download/android/haidao.apk';
 

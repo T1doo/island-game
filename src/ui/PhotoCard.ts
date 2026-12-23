@@ -1,9 +1,10 @@
+import { isApp } from '../app/AppShell';
 import './summit.css';
 
 const PIC = { w: 1200, h: 900 }, RIM = 62, FOOT = 190;
 const HAND = '"Kaiti SC", STKaiti, KaiTi, "AR PL UKai CN", "LXGW WenKai", serif';
 /** inside the Android app a page cannot put files into the gallery */
-const IN_APP = !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+const IN_APP = isApp;
 
 /** What is written under a picture, how the file is called, and what else can be done with it: into the guest book, or on a postcard. */
 export interface Print { words: string; file: string; then: 'book' | 'post' }

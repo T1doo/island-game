@@ -1,4 +1,5 @@
 import './style.css';
+import { shell } from './app/host';
 import { loadAssets } from './core/Assets';
 import { halveTextures } from './core/phoneTextures';
 import { Game } from './game/Game';
@@ -9,6 +10,7 @@ import { detectTouch } from './ui/Touch';
 import { Splash } from './ui/splash/Splash';
 import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
+shell.hello();
 const params = new URLSearchParams(location.search);
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
 halveTextures();
@@ -74,11 +76,13 @@ async function boot() {
       }
     };
     splash.ready(begin);
+    shell.ready();
     confirmBuild();               // Android app only: this build loads, keep it
     if (params.has('auto')) begin();
   } catch (err) {
     console.error(err);
     splash.failed(err as Error);
+    shell.failed((err as Error).message);        // once more without the outer page, in case that was the trouble
   }
 }
 boot();

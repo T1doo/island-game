@@ -92,12 +92,12 @@ html.photo #game { cursor: grab; } html.photo #game:active { cursor: grabbing; }
 .pc-poses button:hover i { transform: translateY(-2px); } .pc-poses button:active i { transform: scale(0.94); }
 
 /* ---------- a column on the right: phones and very low windows ---------- */
-#photo.side .pc-bar { left: auto; right: max(10px, env(safe-area-inset-right)); top: 0; bottom: 0; transform: none; width: 132px; height: auto; display: grid; grid-template-columns: 54px 72px; grid-template-rows: 1fr; gap: 6px; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); }
+#photo.side .pc-bar { left: auto; right: max(10px, var(--inset-right, env(safe-area-inset-right))); top: 0; bottom: 0; transform: none; width: 132px; height: auto; display: grid; grid-template-columns: 54px 72px; grid-template-rows: 1fr; gap: 6px; padding: 10px 0 max(10px, var(--inset-bottom, env(safe-area-inset-bottom))); }
 .side .pc-tools { flex-direction: column; justify-content: center; gap: 2px; }
 .side .pc-tools button { width: 54px; height: clamp(46px, 16.5vh, 58px); gap: 2px; font-size: 11.5px; border-radius: 13px; } .side .pc-tools svg { width: 22px; height: 22px; }
 .side .pc-main { flex-direction: column; justify-content: center; gap: clamp(8px, 4vh, 20px); padding-top: 40px; }
 .side .pc-shutter { width: 70px; height: 70px; } .side .pc-shutter u { width: 54px; height: 54px; }
-.side .pc-close { position: absolute; right: 14px; top: max(10px, env(safe-area-inset-top)); width: 42px; height: 42px; }
+.side .pc-close { position: absolute; right: 14px; top: max(10px, var(--inset-top, env(safe-area-inset-top))); width: 42px; height: 42px; }
 .side .pc-keys { display: none; }
 #photo.side .pc-tray { left: auto; right: calc(100% + 10px); bottom: 10px; width: min(520px, calc(100vw - 180px)); max-height: calc(100vh - 20px); overflow-y: auto; padding: 11px 13px; gap: 9px; border-radius: 17px; }
 #photo.side .pc-tray-blur { width: 330px; } #photo.side .pc-tray-frame { width: 370px; }
@@ -106,7 +106,7 @@ html.photo #game { cursor: grab; } html.photo #game:active { cursor: grabbing; }
 .side .pc-strip { scrollbar-width: none; margin: -2px -13px 0; padding: 4px 13px 4px; } .side .pc-strip::-webkit-scrollbar { display: none; }
 .side .pc-strip img, .side .pc-poses i { width: 60px; height: 60px; } .side .pc-strip button { width: 62px; }
 .side .pc-shapes button { height: 54px; }
-.fingers .pc-lift { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); display: grid; gap: 9px; }
+.fingers .pc-lift { position: absolute; left: max(12px, var(--inset-left, env(safe-area-inset-left))); top: max(14px, var(--inset-top, env(safe-area-inset-top))); display: grid; gap: 9px; }
 .pc-lift button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: rgba(9, 45, 59, 0.6); box-shadow: inset 0 0 0 1.5px rgba(255, 248, 234, 0.5); touch-action: none; } .pc-lift svg { width: 21px; height: 21px; }
 .pc-lift button.down { background: rgba(255, 248, 234, 0.42); }
 .fingers.selfie .pc-lift { display: none; }

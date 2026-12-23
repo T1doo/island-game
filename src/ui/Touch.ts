@@ -2,6 +2,7 @@ import './touch.css';
 import type { Input } from '../core/Input';
 import type { EmoteWheel } from './EmoteWheel';
 import { isApp } from '../app/AppShell';
+import { host } from '../app/host';
 
 export type TouchMode = 'tap' | 'hold' | 'toggle';
 type Dyn<T> = T | (() => T);
@@ -465,23 +466,23 @@ export class TouchControls {
   /** True when the phone is upright and the game is hidden behind the "turn your phone" overlay. */
   get upright(): boolean { return this.active && this.mobile && window.innerHeight > window.innerWidth; }
 
-  get canFullscreen(): boolean { return !isApp && !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; }   // the app is always full screen
+  get canFullscreen(): boolean { return !isApp && !!host.document.documentElement.requestFullscreen && host.document.fullscreenEnabled !== false; }   // the app is always full screen
   private get canLockLandscape(): boolean {
-    return this.canFullscreen && typeof (screen.orientation as unknown as { lock?: unknown } | undefined)?.lock === 'function';
+    return this.canFullscreen && typeof (host.screen.orientation as unknown as { lock?: unknown } | undefined)?.lock === 'function';
   }
-  get isFullscreen(): boolean { return !!document.fullscreenElement; }
+  get isFullscreen(): boolean { return !!host.document.fullscreenElement; }
 
   /** Fill the screen and, where the browser allows it, turn to landscape even if the phone's rotation is locked. */
   async enterFullscreen(): Promise<void> {
     if (!this.canFullscreen) return;
     try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-      await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape');
+      if (!host.document.fullscreenElement) await host.document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await (host.screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape');
     } catch { /* refused (iPhone, desktop, embedded page): the game still plays in the browser window */ }
   }
 
   toggleFullscreen(): void {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (host.document.fullscreenElement) void host.document.exitFullscreen().catch(() => {});
     else void this.enterFullscreen();
   }
 }

@@ -13,7 +13,7 @@ for (const [name, [w, h, touch, dpr]] of Object.entries(SIZES)) {
   await page.setViewport({ width: w, height: h, deviceScaleFactor: dpr });
   await page.setRequestInterception(true);
   page.on('request', (r) => { if (!/^\/(models|textures|data|villa|audio)\//.test(new URL(r.url()).pathname)) r.continue(); });
-  await page.goto(`${process.env.GAME_URL || 'http://localhost:5173/'}?livesea${touch ? '&touch' : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${process.env.GAME_URL || 'http://localhost:5173/'}?noshell&livesea${touch ? '&touch' : ''}`, { waitUntil: 'domcontentloaded' });
   // the "turn your phone" card is made by the game, which is not loaded here: the same markup
   if (h > w) await page.evaluate(() => { const d = document.createElement('div'); d.id = 'rotate'; d.innerHTML = '<div class="rotate-inner"><div class="rotate-title">请把手机横过来</div><div class="rotate-sub">海岛要横着屏幕玩。如果转过来没有反应，请先关掉手机的“竖屏锁定”。</div><button type="button" class="rotate-go">点这里横屏全屏</button></div>'; document.body.append(d); });
   await page.waitForSelector('.splash-sea.on', { timeout: 20000 }).catch(() => console.log(name, 'the sea did not start'));

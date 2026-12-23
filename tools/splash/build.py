@@ -10,7 +10,7 @@ Turns the raw shots of tools/splash/shoot.mjs into the files of the start screen
   public/ui/splash/ship.webp                       远航号 on her own
   public/icons/icon-*.png, android/…/ic_launcher_foreground.png    the app icon, in the same evening light
   public/fonts/splash.woff2                        LXGW WenKai Medium with only the characters the start screen uses
-  index.html                                       the brushed title between the <!-- title --> marks (Ma Shan Zheng)
+  island.html                                       the brushed title between the <!-- title --> marks (Ma Shan Zheng)
 """
 import os, re, sys
 import numpy as np
@@ -194,7 +194,7 @@ def icons(large):
 
 
 def words():
-    text = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+    text = open(os.path.join(ROOT, 'island.html'), encoding='utf-8').read()
     for f in ('src/ui/splash/Splash.ts', 'src/main.ts', 'src/core/Assets.ts', 'src/app/AppShell.ts', 'src/ui/Touch.ts'):
         body = open(os.path.join(ROOT, f), encoding='utf-8').read()
         text += ''.join(re.findall(r"'[^'\n]*'|`[^`]*`", body))
@@ -214,7 +214,7 @@ def title():
         x += g.width + 90
     svg = ('<svg viewBox="0 0 %d 1000" aria-hidden="true"><defs><linearGradient id="splash-ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#fffaf0" /><stop offset="1" stop-color="#ffd596" /></linearGradient></defs>'
            '<path fill="url(#splash-ink)" d="%s" /></svg>') % (x - 90, ''.join(paths))
-    p = os.path.join(ROOT, 'index.html')
+    p = os.path.join(ROOT, 'island.html')
     html = open(p, encoding='utf-8').read()
     html = re.sub(r'<!-- title -->(.*?<!-- /title -->)?', lambda m: '<!-- title -->' + svg + '<!-- /title -->', html, flags=re.S)
     open(p, 'w', encoding='utf-8').write(html)

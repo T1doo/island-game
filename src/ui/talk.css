@@ -40,7 +40,7 @@ html.talking #hud, html.talking #touch, html.talking #audio-ui { opacity: 0 !imp
 html.talking #hud *, html.talking #touch *, html.talking #audio-ui * { pointer-events: none !important; }
 
 /* phones held sideways: little height, so one row of choices that slides */
-html.mobile .talk { padding: 0 max(12px, env(safe-area-inset-right)) calc(8px + var(--keys)) max(12px, env(safe-area-inset-left)); }
+html.mobile .talk { padding: 0 max(12px, var(--inset-right, env(safe-area-inset-right))) calc(8px + var(--keys)) max(12px, var(--inset-left, env(safe-area-inset-left))); }
 html.mobile .talk-card { width: min(680px, 100%); padding: 17px 14px 9px; border-radius: 18px; }
 html.mobile .talk-name { left: 14px; top: -14px; padding: 3px 13px 4px; }
 html.mobile .talk-name b { font-size: 14.5px; }

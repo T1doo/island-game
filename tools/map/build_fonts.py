@@ -85,7 +85,7 @@ def build(key, text, out_name):
 
 
 if __name__ == '__main__':
-    game = chars_in([os.path.join(ROOT, 'src'), os.path.join(ROOT, 'public', 'data', 'world.json'), os.path.join(ROOT, 'index.html')])
+    game = chars_in([os.path.join(ROOT, 'src'), os.path.join(ROOT, 'public', 'data', 'world.json'), os.path.join(ROOT, 'island.html')])
     build('kai', gb2312_level1() + ''.join(sorted(game)), 'atlas-kai.woff2')
     names = chars_in([os.path.join(ROOT, 'src', 'world', 'plan.ts'), os.path.join(ROOT, 'public', 'data', 'world.json'), os.path.join(ROOT, 'src', 'ui', 'atlas')])
     build('brush', ''.join(sorted(names)) + BRUSH_EXTRA, 'atlas-brush.woff2')

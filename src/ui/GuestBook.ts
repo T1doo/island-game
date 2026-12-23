@@ -1,3 +1,4 @@
+import { host, whileHere } from '../app/host';
 import './summit.css';
 import { holds } from '../game/npc/facts';
 import { ARTS, NOTES, type Art, type Note } from '../game/play/guestNotes';
@@ -58,8 +59,8 @@ export class GuestBook {
     let from: { x: number; y: number } | null = null;
     book.addEventListener('pointerdown', (e) => { from = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null; });
     book.addEventListener('pointerup', (e) => { if (from && Math.abs(e.clientX - from.x) > 46 && Math.abs(e.clientX - from.x) > 1.6 * Math.abs(e.clientY - from.y)) this.turn(e.clientX < from.x ? 1 : -1); from = null; });
-    const vv = window.visualViewport, fit = () => this.root.style.setProperty('--keys', `${vv ? Math.round(Math.max(0, window.innerHeight - vv.height - vv.offsetTop)) : 0}px`);
-    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+    const vv = host.visualViewport, fit = () => this.root.style.setProperty('--keys', `${vv ? Math.round(Math.max(0, window.innerHeight - vv.height - vv.offsetTop)) : 0}px`);
+    for (const kind of ['resize', 'scroll']) vv?.addEventListener(kind, fit, { signal: whileHere });
   }
 
   open(): void {
