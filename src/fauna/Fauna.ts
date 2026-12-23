@@ -456,7 +456,7 @@ export class Fauna {
   private atHand(pl: Player): Animal | null {
     let best: Animal | null = null, score = 1e9;
     for (const a of this.animals) {
-      if (!a.mover || a.near > 40 || a.plan === 'flee' || this.pals?.of(a)?.nap) continue;
+      if (!a.mover || a.near > 40 || a.plan === 'flee' || this.pals?.of(a)?.nap || this.pals?.of(a)?.astray) continue;
       const dx = a.x - pl.pos.x, dz = a.z - pl.pos.z, d = Math.hypot(dx, dz), front = d < 0.3 ? 1 : (dx * Math.sin(pl.yaw) + dz * Math.cos(pl.yaw)) / d;
       if (d > a.info.r * a.scale + 1.25 || Math.abs(a.y - pl.pos.y) > 1 || front < 0.1 || (!a.info.pet && !a.info.greedy)) continue;
       if (a.following && (front < 0.75 || d > a.info.r * a.scale + 1.0)) continue;          // the player's own sit close by all the time: only when they are looked at

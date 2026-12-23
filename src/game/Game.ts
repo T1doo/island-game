@@ -1419,7 +1419,7 @@ export class Game {
   private carrier(): Carrier | null {
     if (this.bikes.carrier) return { kind: 'bike', object: this.bikes.carrier };
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
-    if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
+    if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage, other: this.cable.twin };
     if (this.play.fair.carriage) return this.play.fair.carriage;
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
