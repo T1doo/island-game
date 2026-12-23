@@ -38,6 +38,9 @@ export class Curios {
   private record: { t: Item; n: number; bar: number; next: number; turn: number } | null = null;
   private said = 0;
 
+  /** what plays a record just now */
+  get playing(): Item | null { return this.record?.t ?? null; }
+
   constructor(private ctx: BuildCtx, private view: HouseView, private changed: () => void) {}
 
   use(t: Item, player: Player): Offer | null {

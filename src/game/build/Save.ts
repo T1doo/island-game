@@ -1,7 +1,7 @@
 import type { World } from '../../world/World';
-import { U } from './catalog';
+import { U, hangs } from './catalog';
 import type { Ground } from './HouseView';
-import { Plan, cellOf, round2, type Piece } from './Plan';
+import { Plan, cellOf, round2, type Item, type Piece } from './Plan';
 
 /** Where houses are kept, the copy from the last visit, and a text that could not be read (nobody's work is thrown away). */
 const SAVE = 'island.build.v1', BACKUP = `${SAVE}.bak`, DAMAGED = `${SAVE}.bad`;
@@ -75,6 +75,7 @@ export function keepSavedHouses(world: World): void {
 export function settle(plan: Plan, ground: Ground, legs: number): boolean {
   const columns = new Map<string, Piece[]>(), seen = new Set<string>();
   for (const p of plan.pieces) { const k = `${p.i},${p.j}`, l = columns.get(k); if (l) l.push(p); else columns.set(k, [p]); }
+  const risen = new Set<Item>();
   let moved = false;
   for (const start of columns.keys()) {
     if (seen.has(start)) continue;
@@ -91,7 +92,9 @@ export function settle(plan: Plan, ground: Ground, legs: number): boolean {
     if (!Number.isFinite(by) || !by) continue;
     const cells = new Set(house);
     for (const p of pieces) p.y = round2(p.y + by);
-    for (const t of plan.items) if (cells.has(`${Math.floor(t.x / U)},${Math.floor(t.z / U)}`)) t.y = round2(t.y + by);
+    // (what hangs on the outside of a wall belongs to the house as well)
+    const in_ = (t: Item, d: number) => cells.has(`${Math.floor((t.x - Math.sin(t.a) * d) / U)},${Math.floor((t.z - Math.cos(t.a) * d) / U)}`);
+    for (const t of plan.items) if (!risen.has(t) && (in_(t, 0) || (hangs(t.k) && in_(t, 0.2)))) { risen.add(t); t.y = round2(t.y + by); }
     moved = true;
   }
   if (moved) plan.index();

@@ -15,7 +15,7 @@ import { JETTY } from '../../game/sail/Sail';
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
   | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable' | 'bike' | 'write' | 'horse'
-  | 'fair' | 'ferris' | 'coaster' | 'carousel' | 'bumper';
+  | 'fair' | 'ferris' | 'coaster' | 'carousel' | 'bumper' | 'home';
 
 /** A place drawn on the atlas with an icon. */
 export interface AtlasSite {
@@ -70,6 +70,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   carousel: { label: '旋转木马', color: '#c9781e', rank: 3, d: 'M12 1.500 2.500 7.800V10h19V7.800z M11.200 10h1.600v9h-1.600z M5.400 11h1.200v7.500H5.400z M17.400 11h1.200v7.500h-1.200z M3.800 13.200h4.600v2.300H3.800z M15.600 14.600h4.600v2.300h-4.600z M3 19.300h18v2.300H3z' },
   bumper: { label: '碰碰车', color: '#2f6fb0', rank: 3, d: 'M17 2.500h1.400V12H17z M3.600 12.300 6.300 7.500h4.400l1.700 4.800h6.800c1.500 0 2.300 1 2.300 2.700h-19c0-1.500.200-2.200 1.100-2.700z M1.500 16h21v4h-21z' },
   speedboat: { label: '快艇', color: '#1c8fa8', rank: 2, d: 'M2 13.500h20l-3.200 5H5.500z M9.500 12.300l2-4.300h4.200l3.300 4.300z M4 11.200h3.500v1.100H4z M2.500 20.300c1.600-1.100 3.100-1.100 4.700 0s3.200 1.100 4.800 0 3.200-1.100 4.800 0 3.100 1.100 4.700 0v1.700c-1.600 1.100-3.100 1.100-4.700 0s-3.200-1.100-4.800 0-3.200 1.100-4.800 0-3.100-1.100-4.700 0z' },
+  home: { label: '我的家', color: '#d2574a', rank: 1, d: 'M2 11.6 12 3l10 8.600h-2.800V20.500H4.800V11.600z M12 18.200c-2.600-1.900-4.200-3.300-4.200-5.100a2.200 2.200 0 0 1 4.200-1 2.200 2.200 0 0 1 4.200 1c0 1.800-1.600 3.200-4.200 5.100z' },
   chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
   chestOpen: { label: '已开的宝箱', color: '#8c8068', rank: 3, d: 'M4 10.500a4.500 4.500 0 0 1 4.500-4.500h7a4.500 4.500 0 0 1 4.500 4.500v.800H4z M4 12.800h6.300v2.200h3.400v-2.200H20V19H4z' },
 };

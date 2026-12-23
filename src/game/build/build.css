@@ -18,8 +18,13 @@
 .builder.pulling .bd-pick.on { box-shadow: 0 0 0 1px rgba(23, 50, 61, 0.2); }
 .bd-say { padding: 6px 16px; border-radius: 999px; background: rgba(176, 52, 40, 0.92); color: #fff; font-size: 14px; font-weight: 700; opacity: 0; transition: opacity 0.12s; white-space: nowrap; }
 .bd-say.show { opacity: 1; }
-.bd-night { position: fixed; inset: 0; z-index: 5; background: #050b14; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
-.bd-night.on { opacity: 1; }
+/* falling asleep: two eyelids that come together */
+.bd-night { position: fixed; inset: 0; z-index: 5; overflow: hidden; visibility: hidden; transition: visibility 0s 1.3s; pointer-events: none; }
+.bd-night i { position: absolute; left: -12vw; right: -12vw; height: 64vh; background: #050b14; transition: transform 1.2s cubic-bezier(0.45, 0, 0.3, 1); }
+.bd-night i:first-child { top: 0; border-radius: 0 0 50% 50% / 0 0 24vh 24vh; box-shadow: 0 0 9vh 5vh #050b14; transform: translateY(-84vh); }
+.bd-night i:last-child { bottom: 0; border-radius: 50% 50% 0 0 / 24vh 24vh 0 0; box-shadow: 0 0 9vh 5vh #050b14; transform: translateY(84vh); }
+.bd-night.on { visibility: visible; transition: none; }
+.bd-night.on i { transform: none; transition-duration: 0.95s; }
 html.building #hud .hint { bottom: 178px; }
 html.building #hud .hotbar, html.building #hud .help { display: none; }
 
@@ -29,12 +34,13 @@ html.touch .builder { bottom: auto; top: var(--hud-top); transform: translate(-5
 html.touch .builder.show { transform: translate(-50%, 0); }
 html.touch .bd-panel { padding: 4px 6px 6px; border-radius: 16px; max-width: 50vw; }
 html.touch .bd-top { gap: 8px; min-height: 26px; }
-html.touch .bd-tab { padding: 4px 9px; font-size: 12.5px; }
+html.touch .bd-tab { padding: 4px 6.5px; font-size: 12.5px; }
+html.touch .bd-tabs { gap: 0; }
 html.touch .bd-strip { padding-top: 4px; gap: 4px; overflow-x: auto; justify-content: safe center; touch-action: pan-x; scrollbar-width: none; }
 html.touch .bd-pick { flex: 0 0 auto; width: 54px; padding: 2px 1px 4px; border-radius: 11px; font-size: 10.5px; touch-action: pan-x; }
 html.touch .bd-pick i { width: 36px; height: 36px; }
 html.touch .bd-look { width: 20px; height: 20px; }
-html.touch .bd-looks { gap: 5px; }
+html.touch .bd-looks { gap: 4px; }
 html.touch .bd-looks span { display: none; }
 html.touch .bd-say { font-size: 12.5px; padding: 4px 12px; }
 html.touch.building #hud .hint { bottom: var(--tc-b); }

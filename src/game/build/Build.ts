@@ -9,12 +9,12 @@ import type { Models } from '../play/kit';
 import type { Synth } from '../play/Synth';
 import { BLUEPRINTS, lay } from './blueprints';
 import { BuildUi, pickLabel } from './BuildUi';
-import { H, ITEMS, PIECES, RISE, ROOF_LOOKS, TABS, TRADE_KINDS, U, WALL_LOOKS, type ItemKind, type Kind, type Look, type TradeKind } from './catalog';
+import { GIFT_KINDS, H, ITEMS, PIECES, RISE, ROOF_LOOKS, TABS, TRADE_KINDS, U, WALL_LOOKS, hangs, type ItemKind, type Kind, type Look, type WallKind } from './catalog';
 import { Curios } from './Curios';
 import type { Crowns } from './Crowns';
 import { HouseSave, settle } from './Save';
 import { Ghost, Ground, HouseView, LEGS, MAX_ITEMS, MAX_PIECES } from './HouseView';
-import { DIR, Plan, cellOf, edgeKey, isEave, isRoof, isWall, mid, round2, type Item, type Piece } from './Plan';
+import { DIR, HUNG, Plan, cellOf, edgeKey, isEave, isRoof, isWall, mid, round2, type Item, type Piece } from './Plan';
 
 export interface BuildCtx {
   world: World; player: Player; audio: AudioSystem; models: Models; camera: THREE.PerspectiveCamera;
@@ -22,10 +22,14 @@ export interface BuildCtx {
   camYaw: () => number;
   hour: () => number;
   /** the mirror and the kitchen use what the rest of the island uses */
-  onMirror: () => void; onDrink: () => void; onBed: () => void;
-  /** the merchant's furniture: what has been traded for */
-  owned: (k: TradeKind) => boolean;
+  onMirror: () => void; onDrink: () => void; 
+  /** the player lies down in a bed; `post`: where a hat can hang at its foot */
+  onBed: (post: { x: number; y: number; z: number; yaw: number }) => void;
+  /** the merchant's furniture and what guests bring: is it the player's yet? */
+  owned: (k: ItemKind) => boolean;
   synth: Synth;
+  /** does somebody else sit here? */
+  taken: (x: number, z: number) => boolean;
   /** Ground that is built over loses its grass and low plants. */
   clear: (floors: Rect[], plants: Rect[]) => void;
   hud: HTMLElement;
@@ -88,6 +92,10 @@ export class Build {
   private dir = new THREE.Vector3();
   private page = 0;
   private curios: Curios;
+  /** the pictures on the walls, the letter box and all else that belongs to a home (src/game/home) */
+  living: { use(t: Item, player: Player): Offer | null; bed(t: Item): void } | null = null;
+  /** called whenever the houses have changed */
+  onChange: () => void = () => {};
 
   constructor(private ctx: BuildCtx) {
     this.saved = new HouseSave(ctx.persist, ctx.notify);
@@ -127,8 +135,10 @@ export class Build {
     this.ctx.audio.play('pop', { volume: 0.5 });
   }
 
-  /** Is this something of the merchant's that has not been traded for? */
-  private shut(k: string): boolean { return (TRADE_KINDS as string[]).includes(k) && !this.ctx.owned(k as TradeKind); }
+  /** Is this something that has to be traded for or given first? */
+  private shut(k: string): boolean { return ((TRADE_KINDS as string[]).includes(k) || (GIFT_KINDS as string[]).includes(k)) && !this.ctx.owned(k as ItemKind); }
+  /** Where it is to be had. */
+  private whence(k: ItemKind): string { return (GIFT_KINDS as string[]).includes(k) ? '请居民来家里做客，会有人带来这个' : '这件要用老钱币和货郎船换'; }
 
   stop(): void {
     if (!this.active) return;
@@ -174,7 +184,7 @@ export class Build {
   }
 
   get isPulling(): boolean { return this.pulling; }
-  get canTurn(): boolean { const p = this.pick; return !this.pulling && !(p.type === 'piece' && (p.kind === 'floor' || p.kind === 'steps' || p.kind === 'rail')); }
+  get canTurn(): boolean { const p = this.pick; return !this.pulling && !(p.type === 'piece' && (p.kind === 'floor' || p.kind === 'steps' || p.kind === 'rail')) && !(p.type === 'item' && hangs(p.kind)); }
   get canPaint(): boolean { return !this.pulling && this.lookList.length > 1; }
   get canUndo(): boolean { return this.undoList.length > 0 || !!this.queue; }
   get ready(): boolean { return !!this.aim && !this.aim.why; }
@@ -185,14 +195,14 @@ export class Build {
     const { camera, player } = this.ctx;
     this.work(dt);
     if (this.saved.news && time > 4) { this.ctx.notify(this.saved.news); this.saved.news = ''; }
-    this.view.update(dt, time, camera.position, this.ctx.hour(), this.ctx.player);
+    this.view.update(dt, time, camera.position, this.ctx.player);
     this.curios.update(dt, this.plan.items);
     if (this.active || this.plan.pieces.length) this.view.warmHull();
     if (!this.active) return;
     this.ui.set(this.tab, this.picks[this.tab], this.pulling ? [] : this.lookList, this.look, this.pulling);
     if (this.queue) { this.aim = null; this.ghost.hide(); this.ui.say(''); this.hint = '正在盖… · Z 停下并撤销'; return; }
     camera.getWorldDirection(this.dir);
-    this.aim = this.pulling ? this.aimPull() : this.pick.type === 'piece' ? this.aimPiece(this.pick.kind) : this.pick.type === 'item' ? this.aimItem(this.pick.kind) : this.aimHouse(this.pick.id);
+    this.aim = this.pulling ? this.aimPull() : this.pick.type === 'piece' ? this.aimPiece(this.pick.kind) : this.pick.type === 'item' ? (hangs(this.pick.kind) ? this.aimWall(this.pick.kind) : this.aimItem(this.pick.kind)) : this.aimHouse(this.pick.id);
     if (this.aim) this.ghost.show(this.aim.ghost, !this.aim.why && !this.pulling, time, this.pulling ? 0.012 : 0); else this.ghost.hide();
     this.ui.say(this.aim?.why ?? '');
     this.hint = this.aim?.why ? '' : this.pulling ? '拆除：对准后按 F 或鼠标左键 · X 回到放置 · Z 撤销 · K 完成'
@@ -373,13 +383,57 @@ export class Build {
     }
     const item: Item = { k, x: at.x, y: at.y, z: at.z, a, l: this.look, on: true };
     let why = at.why;
-    if (this.shut(k)) why = '这件要用老钱币和货郎船换';
+    if (this.shut(k)) why = this.whence(k);
     else if (this.plan.items.length >= MAX_ITEMS) why = '家具已经用到上限了，先收掉一些';
     else if (!why && k !== 'rug' && this.stoodIn({ name: def.model, x: at.x, y: at.y, z: at.z, yaw: a })) why = '你站在这里了，退开一点';
     return { why, ghost: [{ name: def.model, x: at.x, y: at.y, z: at.z, yaw: a }], act: () => {
       this.commit({ add: [], del: [], addItems: [item], delItems: [] });
       this.view.drop(item, this.time);
       this.ctx.audio.play('knock', { volume: 0.5, rate: 0.75 });
+    } };
+  }
+
+  // ---- what hangs on a wall
+  /** The face of a wall that the line of sight meets first, and where. */
+  private wallSeen(): { p: Piece; a: number; x: number; y: number; t: number } | null {
+    const c = this.ctx.camera.position, pos = this.ctx.player.pos, d = this.dir, start = Math.max(0.2, (pos.x - c.x) * d.x + (pos.y + 1 - c.y) * d.y + (pos.z - c.z) * d.z - 0.4);
+    let best: { p: Piece; a: number; x: number; y: number; t: number } | null = null;
+    for (const p of this.plan.pieces) {
+      if (!isWall(p.k)) continue;
+      const [nx, nz] = DIR[p.s], out = d.x * nx + d.z * nz < 0 ? 1 : -1, wx = mid(p.i) + nx * U / 2 + nx * out * HUNG, wz = mid(p.j) + nz * U / 2 + nz * out * HUNG, away = d.x * nx + d.z * nz;
+      if (Math.abs(away) < 0.02) continue;
+      const t = ((wx - c.x) * nx + (wz - c.z) * nz) / away;
+      if (t < start || t > (best?.t ?? 9)) continue;
+      const x = c.x + d.x * t, y = c.y + d.y * t, z = c.z + d.z * t, a = (p.s + (out > 0 ? 0 : 2)) % 4 * Math.PI / 2, [along, up] = Plan.onWall(p, { x, y, z, a });
+      if (Math.abs(along) > U / 2 || up < 0 || up > H || Math.hypot(x - pos.x, z - pos.z) > 5.5) continue;
+      best = { p, a, x: along, y: up, t };
+    }
+    return best;
+  }
+
+  private aimWall(k: WallKind): Aim | null {
+    const seen = this.wallSeen(), def = ITEMS[k], w = def.wall!;
+    if (!seen) return null;
+    const { p, a } = seen, others = this.plan.items.filter((t) => hangs(t.k) && Math.cos(t.a - a) > 0.9 && this.plan.wallOf(t) === p).map((t) => { const [x, y] = Plan.onWall(p, t), o = ITEMS[t.k].wall!; return { x, y, w: o }; });
+    // as near to where one looks as the wall allows; close to the middle, or level with its neighbour, it goes there exactly
+    let x = THREE.MathUtils.clamp(seen.x, w[0] - 1.39, 1.39 - w[0]), y = THREE.MathUtils.clamp(seen.y, 0.16 + w[1], 2.62 - w[2]);
+    if (p.k === 'door') x = Math.sign(x || 1) * Math.max(Math.abs(x), Math.min(0.74 + w[0], 1.39 - w[0]));
+    else if (Math.abs(x) < 0.07) x = 0;
+    for (const o of others) { if (Math.abs(o.y - y) < 0.06) y = o.y; if (Math.abs(o.x - x) < 0.05) x = o.x; }
+    const [nx, nz] = DIR[p.s], face = Math.cos(a - p.s * Math.PI / 2) > 0 ? 1 : -1, wx = mid(p.i) + nx * (U / 2 + face * HUNG), wz = mid(p.j) + nz * (U / 2 + face * HUNG);
+    const at = { x: round2(wx + x * Math.cos(a)), y: round2(p.y + y), z: round2(wz - x * Math.sin(a)) };
+    let why: string | null = null;
+    if (this.shut(k)) why = this.whence(k);
+    else if (this.plan.items.length >= MAX_ITEMS) why = '家具已经用到上限了，先收掉一些';
+    else if (p.k === 'window') why = '窗户上挂不了，换一面墙';
+    else if (!Plan.carries(p, k, x, y)) why = p.k === 'door' ? '门边太窄，挂不下这个' : '这里挂不下，往中间挪一挪';
+    else if (others.some((o) => Math.abs(o.x - x) < o.w[0] + w[0] + 0.015 && y - w[1] < o.y + o.w[2] + 0.015 && o.y - o.w[1] < y + w[2] + 0.015)) why = '会和旁边挂着的叠在一起';
+    else if (!this.view.bare(k, at, a)) why = '被家具挡住了';
+    const item: Item = { k, ...at, a, l: this.look, on: true };
+    return { why, ghost: [{ name: def.model, ...at, yaw: a }], act: () => {
+      this.commit({ add: [], del: [], addItems: [item], delItems: [] });
+      this.view.drop(item, this.time);
+      this.ctx.audio.play('hammer', { volume: 0.4, rate: 1.5 });
     } };
   }
 
@@ -392,6 +446,7 @@ export class Build {
       if (w.isClear(x, z, 0, PLOT) || w.solidTopAt(x, z) > y + 0.1 || w.blockIn(x - 0.5, x + 0.5, z - 0.5, z + 0.5, y + 0.1, y + 1.5)) return '这里放不下，换个位置';
     } else if (model === 'bRug') { const i = cellOf(x), j = cellOf(z); if (!this.plan.floor(i, j, y)) return '地毯要铺在地板上'; }
     for (const d of this.view.doors) if (this.view.meets(model, { x, y, z, yaw: a }, d)) return '会挡住门';
+    for (const t of this.plan.items) if (hangs(t.k) && Math.abs(t.y - y) < 3 && Math.hypot(t.x - x, t.z - z) < 2.4 && !this.view.bare(t.k, t, t.a, { model, x, y, z, a })) return '会挡住墙上挂的东西';
     return this.view.fits(model, x, y, z, a, () => true, 'ground') ? null : '这里放不下，换个位置';
   }
 
@@ -437,7 +492,7 @@ export class Build {
     if (q.n++ % 2 === 0) this.ctx.audio.play('hammer', { volume: 0.55, rate: 0.85 + (q.n * 7 % 6) * 0.06 });
     const done = !q.pieces.length && !q.items.length;
     this.refresh(!piece || piece.k === 'floor' || piece.k === 'steps', done);
-    if (done) { this.queue = null; this.remember(q.op); this.ctx.audio.play('chime', { volume: 0.7 }); this.stop(); this.ctx.notify('盖好了，进去看看吧'); }
+    if (done) { this.queue = null; this.remember(q.op); this.ctx.audio.play('chime', { volume: 0.7 }); this.stop(); this.ctx.notify(this.plan.items.some((t) => t.k === 'bed') ? '盖好了，进去看看吧 · 在床上睡一晚，这里就是你的家了' : '盖好了，进去看看吧'); }
   }
 
   // ---- pulling down
@@ -454,6 +509,14 @@ export class Build {
     if (!target || (!('a' in target) && target.k === 'floor')) for (const r of this.plan.items) if (r.k === 'rug') {
       const u = (r.y - c.y) / (d.y || 1e-6), x = c.x + d.x * u, z = c.z + d.z * u;
       if (u > 0 && Math.hypot(x - r.x, z - r.z) < 0.95 && Math.hypot(r.x - p.x, r.z - p.z) < 7) target = r;
+    }
+    // … and what hangs on the wall that is looked at
+    const seen = this.wallSeen();
+    if (seen && (!target || !('a' in target))) for (const r of this.plan.items) {
+      const w = ITEMS[r.k].wall;
+      if (!w || Math.cos(r.a - seen.a) < 0.9 || this.plan.wallOf(r) !== seen.p) continue;
+      const [x, y] = Plan.onWall(seen.p, r);
+      if (Math.abs(seen.x - x) < w[0] && seen.y > y - w[1] && seen.y < y + w[2]) target = r;
     }
     if (!target) return null;
     if (at.target === target && at.version === this.version) return at.aim;
@@ -473,8 +536,8 @@ export class Build {
     return at.aim;
   }
 
-  /** Did this piece of furniture stand on a floor that is no longer in `rest`? */
-  private homeless(t: Item, rest: Plan): boolean { const i = cellOf(t.x), j = cellOf(t.z); return !!this.plan.floor(i, j, t.y) && !rest.floor(i, j, t.y); }
+  /** Did this piece of furniture stand on a floor, or hang on a wall, that is no longer in `rest`? */
+  private homeless(t: Item, rest: Plan): boolean { return this.plan.housed(t) && !rest.housed(t); }
 
   // ------------------------------------------------------------------ changing the plan
   private commit(op: Op): void {
@@ -486,12 +549,12 @@ export class Build {
 
   /** Put in and take out; whatever no longer holds goes too and is written down in `log`. */
   private apply(add: Piece[], del: Piece[], addItems: Item[], delItems: Item[], log?: Op): void {
-    const plan = this.plan, before = plan.items.filter((t) => plan.floor(cellOf(t.x), cellOf(t.z), t.y));
+    const plan = this.plan, before = plan.items.filter((t) => plan.housed(t));
     plan.pieces = plan.pieces.filter((p) => !del.includes(p)).concat(add);
     plan.index();
     const loose = plan.prune();
     plan.items = plan.items.filter((t) => !delItems.includes(t)).concat(addItems);
-    const lost = before.filter((t) => plan.items.includes(t) && !plan.floor(cellOf(t.x), cellOf(t.z), t.y));
+    const lost = before.filter((t) => plan.items.includes(t) && !plan.housed(t));
     plan.items = plan.items.filter((t) => !lost.includes(t));
     if (log) { log.del = [...log.del, ...loose]; log.delItems = [...log.delItems, ...lost]; }
     this.refresh(true, true);
@@ -525,7 +588,21 @@ export class Build {
       if (p.state === 'ground') { const f = this.plan.pieces.find((q) => q.k === 'floor' && q.i === cellOf(p.pos.x) && q.j === cellOf(p.pos.z) && q.y > p.pos.y && q.y < p.pos.y + 1.6); if (f) p.pos.y = f.y; }
     }
     if (save) this.save();
+    this.onChange();
   }
+
+  /** Open this door, or shut it. */
+  swing(p: Piece): void {
+    this.view.toggleDoor(p); this.save();
+    this.ctx.audio.playAt(p.open ? 'door_open' : 'door_shut', mid(p.i) + DIR[p.s][0] * U / 2, p.y + 1, mid(p.j) + DIR[p.s][1] * U / 2, 0.45, 4, 40);
+  }
+  /** The colour something was made in. */
+  colour(t: Item): number { const l = ITEMS[t.k].looks; return (l[t.l] ?? l[0]).c; }
+  /** The gramophone that is playing. */
+  get tune(): Item | null { return this.curios.playing; }
+
+  /** The pictures in the frames have changed: keep them. */
+  keep(): void { this.save(); }
 
   /** A house that is still going up is saved whole, so that closing the page halfway does not cost the rest. */
   private save(): void { const q = this.queue; this.saved.store(q ? new Plan([...this.plan.pieces, ...q.pieces], [...this.plan.items, ...q.items]) : this.plan); }
@@ -553,12 +630,14 @@ export class Build {
     for (const p of this.plan.pieces) {
       if (p.k !== 'door' || Math.abs(p.y - y) > 0.9) continue;
       const d = Math.hypot(mid(p.i) + DIR[p.s][0] * U / 2 - x, mid(p.j) + DIR[p.s][1] * U / 2 - z);
-      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', at: this.view.handle(p, player.pos), knob: true, act: () => { this.view.toggleDoor(p); this.save(); this.ctx.audio.play(p.open ? 'door_open' : 'door_shut', { volume: 0.4 }); } }; }
+      if (d < 1.45 && d < near) { near = d; best = { text: p.open ? '关门' : '开门', at: this.view.handle(p, player.pos), knob: true, act: () => this.swing(p) }; }
     }
     for (const t of this.plan.items) {
       const def = ITEMS[t.k];
-      if (!def.reach || Math.abs(t.y - y) > 0.9) continue;
-      const d = Math.hypot(t.x - x, t.z - z);
+      if (!def.reach || (def.wall ? t.y - y < 0.2 || t.y - y > 2.9 || (x - t.x) * Math.sin(t.a) + (z - t.z) * Math.cos(t.a) < 0.1 : Math.abs(t.y - y) > 0.9)) continue;
+      const dx = x - t.x, dz = z - t.z, sin = Math.sin(t.a), cos = Math.cos(t.a);
+      const d = t.k === 'bed' ? Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - 0.72), Math.max(0, Math.abs(dx * sin + dz * cos) - 1)) + 0.3      // from its edge, not from the middle
+        : Math.hypot(dx, dz) + (def.wall ? 0.25 : 0);      // rather the chair under a picture than the picture
       if (d > def.reach || d >= near) continue;
       const o = this.use(t, player);
       if (o) { near = d; best = o; }
@@ -569,15 +648,15 @@ export class Build {
   private use(t: Item, player: Player): Offer | null {
     const { audio, notify } = this.ctx, fx = Math.sin(t.a), fz = Math.cos(t.a);
     switch (t.k) {
-      case 'chair': return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
-      case 'armchair': return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
-      case 'bed': return { text: '躺到床上', act: () => { player.startPose('lie', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.ctx.onBed(); } };
+      case 'chair': if (this.ctx.taken(t.x, t.z)) return null; return { text: '坐下', act: () => player.sitOn(t.x, t.z, t.y + 0.46, t.a) };
+      case 'armchair': if (this.ctx.taken(t.x, t.z)) return null; return { text: '坐到藤椅上', act: () => player.sitOn(t.x + fx * 0.02, t.z + fz * 0.02, t.y + 0.455, t.a) };
+      case 'bed': return { text: '躺到床上', act: () => { player.startPose('bed', { x: t.x + fx * 0.02, z: t.z + fz * 0.02, y: t.y + 0.5, yaw: t.a }); this.living?.bed(t); this.ctx.onBed({ x: t.x + fz * -0.82 + fx * 1.02, y: t.y + 0.715, z: t.z + fx * 0.82 + fz * 1.02, yaw: t.a - 0.6 }); } };
       case 'lamp': return { text: t.on === false ? '开灯' : '关灯', at: { x: t.x, y: t.y + 1.15, z: t.z }, act: () => { t.on = t.on === false; this.refresh(false, true); audio.play('switch', { volume: 0.6 }); } };
       case 'dresser': return { text: '照镜子换装', act: () => this.ctx.onMirror() };
       case 'kitchen': return { text: '倒一杯果汁', act: () => this.ctx.onDrink() };
       case 'shelf': return { text: '翻翻书', at: { x: t.x, y: t.y + 1.3, z: t.z }, act: () => { notify(PAGES[this.page++ % PAGES.length]); audio.play('page', { volume: 0.55 }); } };
       case 'plant': return { text: '浇浇水', at: { x: t.x, y: t.y + 0.55, z: t.z }, act: () => { player.gesture('pick', 0.8); audio.play('pour', { volume: 0.55 }); notify('叶子精神多了'); } };
-      default: return this.curios.use(t, player);
+      default: return this.living?.use(t, player) ?? this.curios.use(t, player);
     }
   }
 }

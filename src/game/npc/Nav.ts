@@ -19,7 +19,7 @@ interface Node { i: number; j: number; y: number; g: number; f: number; from: No
  * walked round without being told about. Searches are spread over frames.
  */
 export class Nav {
-  private queue: { route: Route; to: THREE.Vector3; heap: Node[]; seen: Map<number, Node>; left: number; goalI: number; goalJ: number }[] = [];
+  private queue: { route: Route; to: THREE.Vector3; heap: Node[]; seen: Map<number, Node>; left: number; goalI: number; goalJ: number; welcome: boolean }[] = [];
   private p = new THREE.Vector3();
   private kept = new Map<string, THREE.Vector3[]>();
 
@@ -70,20 +70,20 @@ export class Nav {
     return up > STEP && up < CELL * Math.SQRT2 * STAIRS;
   }
 
-  /** The nearest free place to (x, z) at about the height `y`, for spots that turned out to be taken. */
-  free(x: number, z: number, y: number, reach = 3): THREE.Vector3 | null {
+  /** The nearest free place to (x, z) at about the height `y`, for spots that turned out to be taken. `welcome`: in the player's house, too. */
+  free(x: number, z: number, y: number, reach = 3, welcome = false): THREE.Vector3 | null {
     for (let r = 0; r <= reach; r += 0.25) {
       const n = r === 0 ? 1 : Math.ceil(r * 14);
       for (let k = 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, g = this.stand(px, pz, y);
-        if (g !== null && !this.built(px, pz, RADIUS)) return new THREE.Vector3(px, g, pz);
+        if (g !== null && (welcome || !this.built(px, pz, RADIUS))) return new THREE.Vector3(px, g, pz);
       }
     }
     return null;
   }
 
   /** Is the straight line from a to b free to walk? */
-  private clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
+  private clear(a: THREE.Vector3, b: THREE.Vector3, welcome: boolean): boolean {
     const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.25);
     let y = a.y;
     for (let k = 1; k <= n; k++) {
@@ -91,20 +91,23 @@ export class Nav {
       if (g === null) return false;
       y = g;
     }
-    if (this.crosses(a, b)) return false;
+    if (!welcome && this.crosses(a, b)) return false;
     return Math.abs(y - b.y) < STEP;
   }
 
-  /** Ask for a way. The answer fills itself in over the next frames (see `update`). Ways between the same two places are remembered. */
-  find(from: THREE.Vector3, to: THREE.Vector3): Route {
+  /**
+   * Ask for a way. The answer fills itself in over the next frames (see `update`). Ways between the same two places are remembered.
+   * `welcome`: for a guest of the player's, who may walk into the house. Such a way is short, and never remembered: doors open and shut.
+   */
+  find(from: THREE.Vector3, to: THREE.Vector3, welcome = false): Route {
     const route: Route = { points: [], done: false, failed: false };
-    const key = `${from.x.toFixed(1)},${from.y.toFixed(0)},${from.z.toFixed(1)}>${to.x.toFixed(1)},${to.y.toFixed(0)},${to.z.toFixed(1)}`, known = this.kept.get(key);
+    const key = `${from.x.toFixed(1)},${from.y.toFixed(0)},${from.z.toFixed(1)}>${to.x.toFixed(1)},${to.y.toFixed(0)},${to.z.toFixed(1)}`, known = welcome ? undefined : this.kept.get(key);
     if (known) { route.points = known; route.done = true; return route; }
     const start: Node = { i: Math.round(from.x / CELL), j: Math.round(from.z / CELL), y: from.y, g: 0, f: 0, from: null, closed: false };
     const seen = new Map<number, Node>([[this.id(start.i, start.j, start.y), start]]);
-    this.queue.push({ route, to: to.clone(), heap: [start], seen, left: 120000, goalI: Math.round(to.x / CELL), goalJ: Math.round(to.z / CELL) });
+    this.queue.push({ route, to: to.clone(), heap: [start], seen, left: welcome ? 9000 : 120000, welcome, goalI: Math.round(to.x / CELL), goalJ: Math.round(to.z / CELL) });
     route.points = [from.clone()];
-    (route as Route & { key?: string }).key = key;
+    if (!welcome) (route as Route & { key?: string }).key = key;
     return route;
   }
 
@@ -121,7 +124,7 @@ export class Nav {
       if (!n || s.left-- <= 0) { s.route.failed = true; s.route.done = true; this.queue.shift(); return; }
       if (n.closed) { steps++; continue; }
       n.closed = true;
-      if (Math.abs(n.i - s.goalI) <= 1 && Math.abs(n.j - s.goalJ) <= 1 && Math.abs(n.y - s.to.y) < 0.8) { this.finish(s.route, n, s.to); this.queue.shift(); return; }
+      if (Math.abs(n.i - s.goalI) <= 1 && Math.abs(n.j - s.goalJ) <= 1 && Math.abs(n.y - s.to.y) < 0.8) { this.finish(s.route, n, s.to, s.welcome); this.queue.shift(); return; }
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
         if (!di && !dj) continue;
         const i = n.i + di, j = n.j + dj, known = seen.get(this.id(i, j, n.y));
@@ -131,7 +134,7 @@ export class Nav {
           const half = this.stand((n.i + i) / 2 * CELL, (n.j + j) / 2 * CELL, n.y);
           if (half !== null) y = this.stand(i * CELL, j * CELL, half);
         }
-        if (y === null || (this.built(i * CELL, j * CELL, RADIUS) && !this.built(n.i * CELL, n.j * CELL, RADIUS))) continue;
+        if (y === null || (!s.welcome && this.built(i * CELL, j * CELL, RADIUS) && !this.built(n.i * CELL, n.j * CELL, RADIUS))) continue;
         const id = this.id(i, j, y), old = seen.get(id);
         if (old?.closed) continue;
         const len = di && dj ? Math.SQRT2 : 1, g = n.g + len * CELL + Math.abs(y - n.y) * 1.2;
@@ -146,7 +149,7 @@ export class Nav {
   }
 
   /** Pull the string tight: leave out every corner that can be cut. */
-  private finish(route: Route, end: Node, to: THREE.Vector3): void {
+  private finish(route: Route, end: Node, to: THREE.Vector3, welcome: boolean): void {
     const raw: THREE.Vector3[] = [to.clone()];
     for (let n: Node | null = end; n; n = n.from) raw.push(new THREE.Vector3(n.i * CELL, n.y, n.j * CELL));
     raw.reverse();
@@ -155,11 +158,11 @@ export class Nav {
     let at = 0;
     while (at < raw.length - 1) {
       let next = at + 1;
-      for (let k = Math.min(raw.length - 1, at + 24); k > at + 1; k--) if (this.clear(raw[at], raw[k])) { next = k; break; }
+      for (let k = Math.min(raw.length - 1, at + 24); k > at + 1; k--) if (this.clear(raw[at], raw[k], welcome)) { next = k; break; }
       out.push(raw[next]); at = next;
     }
     route.points = out; route.done = true;
-    this.kept.set((route as Route & { key: string }).key, out);
+    if (!welcome) this.kept.set((route as Route & { key: string }).key, out);
   }
 
   private push(h: Node[], n: Node): void {

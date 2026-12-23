@@ -387,6 +387,13 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     R: { at: [-0.26, H + 0.0, 0.14], bend: [-0.8, -0.5, -0.5], end: [0.0, -0.6, 0.7], palm: [1, 0, 0], grip: 0.95 }, L: { at: [0.06, H + 0.38, 0.47 - 0.03 * k], bend: [0.8, -0.7, -0.1], end: [-0.3, 0.35, 0.85], palm: [-0.2, -0.8, -0.4], grip: 0.75 },
   });
   clip('n_hammer', [[0, nail(0)], [0.35, nail(0.3)], [0.55, nail(0)], [0.9, nail(0.3)], [1.1, nail(0)], [1.6, nail(1)], [1.82, nail(-0.02)], [2.3, nail(1)], [2.52, nail(-0.02)], [3.0, nail(1.05)], [3.22, nail(-0.02)], [3.9, tug(0)], [4.15, tug(1)], [4.4, tug(0)], [4.65, tug(1)], [5.0, tug(0.2)], [5.8, nail(0)]], { flow: false });
+  // three knocks on a door with the knuckles, and an ear for whoever comes
+  const knock = (k: number, ear = 0): Body => ({
+    hips: { dy: -0.01, z: 0.02 }, l: { z: 0.06, x: 0.02 }, r: { z: -0.05, x: -0.02, out: 0.2 }, spine: [0.05 + 0.03 * k, 0.12 * k - 0.04, 0], head: [0.02 + 0.03 * ear, 0.28 * ear, 0.16 * ear],
+    R: { at: [-0.1, H + 0.49, 0.33 + 0.075 * k], bend: [-0.75, -0.75, 0], end: [0.12, 0.93, 0.12 + 0.26 * k], palm: [0.42, 0.1, -0.9], grip: 0.92 },
+    L: { at: [0.23, H + 0.03, 0.07], bend: [0.6, -0.5, -0.6], end: [0.05, -1, 0.15], palm: [-0.9, 0, -0.3], grip: 0.35 },
+  });
+  clip('n_knock', [[0, {}], [0.3, knock(0)], [0.42, knock(1)], [0.56, knock(0.1)], [0.72, knock(1)], [0.86, knock(0.1)], [1.02, knock(1)], [1.2, knock(0.2)], [1.6, knock(0, 1)], [2.3, {}]], { flow: false });
   // knee bends with the arms held out
   const bendKnee = (k: number): Body => ({
     hips: { dy: -0.36 * k, z: -0.15 * k, pitch: 0.18 * k }, l: { x: 0.08, out: 0.25, knee: [0.35, 0, 1] }, r: { x: -0.08, out: 0.25, knee: [-0.35, 0, 1] }, spine: [0.12 * k, 0, 0], head: [-0.14 * k, 0, 0],

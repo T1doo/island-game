@@ -164,7 +164,7 @@ export class BigNet implements Toy {
     let k = 0;
     const come = (id: string, x: number, z: number, act: 'stand' | 'behind', yaw = 0): Npc | null => {
       const n = crew.byId(id);
-      if (!n || n.away || n.staged || n.led || n.carried) return null;
+      if (!n || n.away || n.staged || n.led || n.carried || n.welcome) return null;
       const far = n.hidden || Math.hypot(n.pos.x - x, n.pos.z - z) > 75;
       const from = far ? corners[k % 2] : null;
       if (from) { const o = k++; from && n.summon({ spot: { x, z, yaw }, act }, { x: from.x - 0.9 * Math.floor(o / 2), z: from.z - 0.7 * (o % 3) }); } else n.summon({ spot: { x, z, yaw }, act }, null);
