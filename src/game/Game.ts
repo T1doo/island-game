@@ -93,6 +93,7 @@ import { Dining } from './dining/Dining';
 import { Glow } from './stories/Glow';
 import { Lagoon } from './stories/Lagoon';
 import { Ring } from './stories/Ring';
+import { Latte } from './stories/Latte';
 import { Print } from './stories/Print';
 import { Song } from './stories/Song';
 import { Scene } from './stories/Scene';
@@ -785,7 +786,7 @@ export class Game {
       });
       this.stories = this.tales(mobile, !params.has('fresh'));
       this.interact.providers.unshift((pl) => this.stories.offer(pl));
-      this.interact.overlays.push((offer, hint) => this.stories.overlay(offer, hint));
+      this.interact.overlays.unshift((offer, hint) => this.stories.overlay(offer, hint));          // ahead of the next sip
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
@@ -1024,7 +1025,7 @@ export class Game {
       tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true), talk: (who) => { const n = npcs.byId(who); if (n) talk.start(n); }, inside: () => this.first.on && !talk.isOpen,
     }, persist, (id) => talk.met(id));
     stories.add(new Ring(stories.ctx, stories, (...a) => play.fireworks.launch(...a)));
-    stories.add(new Glow(stories.ctx, stories), this.song = new Song(stories.ctx, stories));
+    stories.add(new Glow(stories.ctx, stories), this.song = new Song(stories.ctx, stories), new Latte(stories.ctx, stories, this.dining, this.pick));
     return stories;
   }
 
