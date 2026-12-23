@@ -990,7 +990,7 @@ export class Game {
     this.bikes.addTouch(this.touch);
     this.bikes.onNotice = (text) => this.hud.notify(text);
     this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.play.sand.sites(), this.train.site()];
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.horses.sites(), ...this.play.sand.sites(), this.train.site()];
 
     this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
     this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);

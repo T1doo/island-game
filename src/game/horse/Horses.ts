@@ -89,6 +89,11 @@ export class Horses {
 
   async load(): Promise<void> { for (const k of this.kinds) await k.load().catch((e) => console.warn('[horses]', e)); }
 
+  /** Horses out on the island, for the map: at home the ranch itself stands for them. */
+  sites(): { id: string; name: string; kind: 'horse'; x: number; z: number; blurb: string }[] {
+    return this.list.filter((h) => Math.hypot(h.sim.x - 370, h.sim.z + 47) > 60).map((h) => ({ id: `horse-${h.id}`, name: h.name, kind: 'horse' as const, x: h.sim.x, z: h.sim.z, blurb: h === this.riding ? '你正骑着它' : '在这里等你的小马，吹声口哨它就跑过来' }));
+  }
+
   /** Everything that has to be drawn once before play starts (Game.prewarm); returns what puts it back. */
   warm(): () => void {
     const geos = this.kinds.flatMap((k) => [k.near.geometry, k.far.geometry]) as THREE.InstancedBufferGeometry[], counts = geos.map((g) => g.instanceCount);
