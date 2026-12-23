@@ -299,8 +299,9 @@ export const FISH: Record<string, FishDef> = {
 /**
  * A sea turtle, about a metre long: domed shell with its rim of small plates, beaked head, and four flippers that the shader
  * beats ('flipper'). `ashore`: flippers that rest on the sand and a head that lifts ('crawl'); the sand is then at y = -0.045.
+ * `free`: one that swims where it wants, with a head that turns ('stroke').
  */
-export function turtle(ashore = false): THREE.BufferGeometry {
+export function turtle(ashore = false, free = false): THREE.BufferGeometry {
   const b = new Builder(), skin = rgb(0x4e5a34), pale: RGB = [0.92, 0.84, 0.58];
   // the shell: broadest before the middle, drawn out to a blunt point behind, a low keel along the back, the rim turned up a little
   b.blob([0, 0.05, 0], [0.34, 0.165, 0.465], 40, (d) => (d[1] < -0.12 ? pale : [1, 1, 1]), (d) => {
@@ -339,11 +340,11 @@ export function turtle(ashore = false): THREE.BufferGeometry {
       continue;
     }
     blade([[s * 0.2, 0.03, 0.24], [s * 0.44, 0.035, 0.3], [s * 0.66, 0.035, 0.2], [s * 0.84, 0.03, 0.02], [s * 0.93, 0.025, -0.2]], (t) => 0.095 + 0.03 * Math.sin(t * Math.PI) - 0.115 * Math.pow(t, 3), (t) => 0.032 * (1 - 0.72 * t), (t) => t, 0);
-    blade([[s * 0.16, 0.02, -0.33], [s * 0.27, 0.02, -0.43], [s * 0.34, 0.02, -0.55], [s * 0.36, 0.02, -0.66]], (t) => 0.05 + 0.045 * Math.sin(t * 2.6) - 0.05 * Math.pow(t, 6), (t) => 0.022 * (1 - 0.7 * t), (t) => 0.32 * t, 1.6);
+    blade([[s * 0.16, 0.02, -0.33], [s * 0.27, 0.02, -0.43], [s * 0.34, 0.02, -0.55], [s * 0.36, 0.02, -0.66]], (t) => 0.05 + 0.045 * Math.sin(t * 2.6) - 0.05 * Math.pow(t, 6), (t) => 0.022 * (1 - 0.7 * t), (t) => (free ? t : 0.32 * t), free ? (s > 0 ? 2 : 2.5) : 1.6);
   }
   b.tube([[0, 0.02, -0.43], [0, 0.015, -0.5], [0, 0.01, -0.57]], (t) => 0.03 * (1 - t * 0.9), 8, () => skin);
   const g = b.build();
-  if (ashore) lifts(g, headFrom, headTo, 0.4, 0.68);
+  if (ashore || free) lifts(g, headFrom, headTo, 0.4, 0.68);
   return g;
 }
 /** The corners from … to belong to the neck and head: free from z0 on, wholly at z1. */
