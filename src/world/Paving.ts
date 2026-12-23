@@ -22,6 +22,8 @@ export const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66
 
 /** Field stones of the forest: browner and greener, no two alike. The less green in a colour, the more moss settles on it. */
 const WILD: Tone[] = [[0.7, 0.68, 0.6], [0.8, 0.75, 0.66], [0.58, 0.59, 0.54], [0.86, 0.8, 0.7], [0.66, 0.6, 0.52], [0.52, 0.52, 0.48], [0.78, 0.76, 0.7], [0.64, 0.66, 0.62], [0.92, 0.86, 0.76]];
+/** The same by the sea: bleached and warm, laid in sand, with only a little green on them. */
+export const SHORE = { tones: [[0.94, 0.86, 0.73], [0.86, 0.79, 0.67], [1, 0.93, 0.81], [0.79, 0.73, 0.63], [0.9, 0.78, 0.62], [0.73, 0.7, 0.63], [0.97, 0.89, 0.75], [0.83, 0.8, 0.73]] as Tone[], bed: [0.4, 0.33, 0.215] as Tone, far: [0.76, 0.7, 0.58] as Tone, moss: 0.3 };
 /** Beyond this the stones of a forest path are only a ribbon. */
 export const WILD_DETAIL = 62;
 /** Mean distance between two flagstones, and the share of them that make room for a bigger neighbour. */
@@ -44,6 +46,8 @@ export class Paving {
   below: ((x: number, z: number) => number) | null = null;
   /** ends in a terrace: kerb, wall and railing across the end */
   closed = false;
+  /** other stone than usual, laid in another ground */
+  look: typeof SHORE | null = null;
 
   constructor(protected world: World, protected S: readonly Station[], protected wild = false, private seed = 77, protected joints: readonly Joint[] = []) {
     for (let i = 0; i < S.length; i++) {
@@ -73,7 +77,7 @@ export class Paving {
 
   protected rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296; }
   protected tone(f = 1): Tone {
-    const list = this.wild ? WILD : TONES, t = list[Math.floor(this.rnd() * list.length)], k = f * (0.93 + this.rnd() * 0.14);
+    const list = this.look?.tones ?? (this.wild ? WILD : TONES), t = list[Math.floor(this.rnd() * list.length)], k = f * (0.93 + this.rnd() * 0.14);
     return [Math.min(1, t[0] * k), Math.min(1, t[1] * k), Math.min(1, t[2] * k)];
   }
 
@@ -253,7 +257,7 @@ export class Paving {
     }
 
     // ---- the bed under the slabs, dark, so that the joints read; and the ribbon that stands for all of it from afar
-    const STEP = 0.5, m = Math.ceil((d1 - d0) / STEP), EARTH: Tone = this.wild ? [0.13, 0.15, 0.055] : [0.2, 0.19, 0.14], FAR: Tone = this.wild ? [0.55, 0.54, 0.45] : [0.68, 0.67, 0.63];
+    const STEP = 0.5, m = Math.ceil((d1 - d0) / STEP), EARTH: Tone = this.look ? this.look.bed : this.wild ? [0.13, 0.15, 0.055] : [0.2, 0.19, 0.14], FAR: Tone = this.look ? this.look.far : this.wild ? [0.55, 0.54, 0.45] : [0.68, 0.67, 0.63];
     for (let i = 0; i < m; i++) {
       const a = d0 + (d1 - d0) * i / m, b = d0 + (d1 - d0) * (i + 1) / m, mid = (a + b) / 2, ha = H(a) - 0.02, hb = H(b) - 0.02;
       const sink = (d: number) => over(d) * 2 + 0.035;
@@ -427,7 +431,7 @@ export class Paving {
       const up = (dice(i, k, 4) - 0.5) * 0.012, tx = (dice(i, k, 5) - 0.5) * 0.03, tz = (dice(i, k, 6) - 0.5) * 0.03;
       let rim = blunt.map(([d, l]) => pt(d, l, yOf(d) + up + (d - md) * tx + (l - ml) * tz));
       for (const j of this.joints) if (rim.length && Math.hypot(rim[0][0] - j.x, rim[0][2] - j.z) < 6) rim = cutOff(rim, j);
-      if (rim.length > 2) part(md).flag(rim, this.tone(), 0.02, 0.035, (p) => 0.75 * THREE.MathUtils.smoothstep(noise(p[0], p[2], 1.7, 41) * 0.65 + noise(p[0], p[2], 0.45, 43) * 0.35, 0.5, 0.78));
+      if (rim.length > 2) part(md).flag(rim, this.tone(), 0.02, 0.035, (p) => 0.75 * (this.look?.moss ?? 1) * THREE.MathUtils.smoothstep(noise(p[0], p[2], 1.7, 41) * 0.65 + noise(p[0], p[2], 0.45, 43) * 0.35, 0.5, 0.78));
     }
   }
 
@@ -444,7 +448,7 @@ export class Paving {
         const q = mid + a * u * (0.9 + this.rnd() * 0.1), o = H(mid) - KERB / 2 + (deep / 2) * v * (0.8 + this.rnd() * 0.24) + out;
         rim.push(pt(q, sd * o, top(q) + h + slant * u - 0.03 * v * v * (v > 0 ? 1 : 0.4)));
       }
-      const m = 0.6 * THREE.MathUtils.smoothstep(noise(c[0], c[2], 1.3, 47), 0.4, 0.8);
+      const m = 0.6 * (this.look?.moss ?? 1) * THREE.MathUtils.smoothstep(noise(c[0], c[2], 1.3, 47), 0.4, 0.8);
       part(mid).slab(rim, 0.3, greened(this.tone(0.9), m), 0.036, 0.34);
     }
   }
