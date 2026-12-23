@@ -15,8 +15,8 @@ export interface Rungs { first: number; step: number; last: number; wide: number
 const LIMBS = [{ hand: true, side: 'R', from: 0 }, { hand: false, side: 'L', from: 0.25 }, { hand: true, side: 'L', from: 0.5 }, { hand: false, side: 'R', from: 0.75 }] as const;
 const MOVING = 0.3, NEAR = 0.24, FAR = 0.3;
 /** On a ladder: how much of the cycle a limb is on its way, and where a hand (above the hips) and a foot (above the soles) arrive. */
-const STEPPING = 0.45, HAND_UP = 0.84, FOOT_UP = 0.5;
-const P = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), AWAY = new THREE.Vector3(), F = new THREE.Vector3(), T = new THREE.Vector3(), IN = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+const STEPPING = 0.48, HAND_UP = 0.84, FOOT_UP = 0.46;
+const P = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), AWAY = new THREE.Vector3(), F = new THREE.Vector3(), T = new THREE.Vector3(), IN = new THREE.Vector3(), BEND = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 /**
  * Hands and feet on what is being climbed. The clips climb a flat face; this lays the palms and soles on the trunk or the rock
@@ -71,7 +71,7 @@ export class Grasp {
         P.y += 0.03 * off;
         T.copy(AWAY).multiplyScalar(-s * (1 - rail)).addScaledVector(Y, rail).normalize();
         F.copy(IN).multiplyScalar(0.7).addScaledVector(Y, 0.7 * (1 - rail)).normalize();
-        c.reach(l.side, P, { stick: T, knuckles: F, weight: w, idle: true });
+        c.reach(l.side, P, { stick: T, knuckles: F, weight: w, idle: true, bend: BEND.copy(N).multiplyScalar(0.25).addScaledVector(AWAY, s * 0.4).addScaledVector(Y, -1) });
         c.fingers(l.side, 0.92 - 0.6 * off, w);
       } else {
         const y = THREE.MathUtils.lerp(from, to, on), ground = y < r.first - 0.05;
@@ -79,7 +79,8 @@ export class Grasp {
         P.copy(C).addScaledVector(AWAY, s * Math.min(0.12, r.wide - 0.1)).addScaledVector(N, (ground ? 0.24 : 0.11) + 0.1 * off);
         P.y += ground ? 0.08 : 0.105 + 0.03 * off;
         F.copy(IN).addScaledVector(Y, 0.12).normalize(); T.copy(Y);
-        c.reachFoot(l.side, P, F, T, w);
+        // the knee comes up forwards, between the rails: out to the side one looks like a frog
+        c.reachFoot(l.side, P, F, T, w, BEND.copy(IN).addScaledVector(AWAY, s * 0.16).addScaledVector(Y, 0.3));
       }
     }
   }
