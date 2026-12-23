@@ -12,6 +12,7 @@
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #a63a52; }
+      p { position: fixed; inset: auto 0 12%; margin: 0; text-align: center; color: #fff6e2; font: 16px sans-serif; }
       iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
     </style>
     <title>海岛</title>
@@ -74,7 +75,28 @@
         // for the console and test scripts
         Object.defineProperty(window, '__game', { get: function () { return frame ? frame.contentWindow.__game : undefined; } });
         window.addEventListener('focus', focus);
-        try { open(page); } catch (e) { plain(String(e)); }
+
+        // After an update, or a reload, the page before this one is gone, but not its memory: more than a gigabyte that the
+        // browser only takes back when it next looks for things nobody uses. Loading a second island on top of it is too much
+        // for a phone. Asking for large pieces of memory (which cost nothing as long as nothing is written into them) makes
+        // the browser look, and each look is noticed by an object thrown away for it.
+        function tidy(then) {
+          var used = window.performance && performance.memory && performance.memory.usedJSHeapSize;
+          if (!(used > 3e8) || !window.FinalizationRegistry) return then();
+          var looks = 0, turns = 0, held = [], note = document.createElement('p');
+          var seen = new FinalizationRegistry(function () { looks++; mark(); });
+          function mark() { seen.register({}, 0); }
+          function turn() {
+            if (looks >= 12 || ++turns > 60) { held = null; note.remove(); return then(); }
+            if (held.length > 20) held = [];
+            try { held.push(new ArrayBuffer(67108864)); } catch (e) { held = []; }
+            setTimeout(turn, 100);
+          }
+          note.textContent = '正在准备…';
+          document.body.append(note);
+          mark(); turn();
+        }
+        tidy(function () { try { open(page); } catch (e) { plain(String(e)); } });
       })();
     </script>
   </body>
