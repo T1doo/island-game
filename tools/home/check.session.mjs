@@ -27,7 +27,9 @@ export default async ({ page, run }) => {
   check('an old house is all there', now.pieces === old.pieces && now.items === old.items, [old, now]);
   check('and is a home, on the map too', now.home && now.site === 'home');
   await run((g, y) => { const h = g.home.house; window.__h = { x: h.minX, y, z: h.minZ }; g.player.teleport(h.minX + 3.2, h.minZ + 1.6); g.player.pos.y = y + 0.05; }, old.y);
-  await step(20); await draw();
+  // the island's own houses near by load meanwhile and bring shaders of their own, made ready before they are shown: not what is counted here
+  for (let was = -1, same = 0; same < 4;) { await wait(5000); await step(5); const n = await run((g) => g.villas.villas.filter((v) => v.ready).length); same = n === was ? same + 1 : 0; was = n; }
+  await draw();
   const before = await shaders();
   await run((g) => { window.__had = new Set(g.renderer.info.programs.map((p) => p.cacheKey)); });
   const grown = async (when) => { const n = await run((g) => g.renderer.info.programs.filter((p) => !__had.has(p.cacheKey)).map((p) => { __had.add(p.cacheKey); return `${p.name} ${p.type ?? ''} ${p.cacheKey.length} ${p.cacheKey.slice(0, 60)} ... ${p.cacheKey.slice(-700)}`; })); for (const t of n) console.log('  compiled', when, t); };
