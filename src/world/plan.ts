@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', park: '游乐园大道', parkWheel: '摩天轮小路', parkArena: '碰碰海小路', parkCoaster: '飞鱼号小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', park: '游乐园大道', parkWheel: '摩天轮小路', parkArena: '碰碰海小路', parkCoaster: '飞鱼号小路', parkTrack: '过山车轨道',
 };
 
 /** Landmarks and places worth a visit. */

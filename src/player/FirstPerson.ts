@@ -60,7 +60,7 @@ const HANDS: Record<string, Hands> = {
   fly: { at: [0, 0.13, 0.5], by: [0.95, 0.52, 0.3], follow: 0.55, flat: 1, curl: 0.12 },
 };
 /** How far the eyes keep back from what the hands hold on to. */
-const AT_WHEEL: Record<string, number> = { bumper: 0.1, bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, footplate: 0.05, shovel: 0.1, shovelUp: 0.1, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, bike: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
+const AT_WHEEL: Record<string, number> = { bumper: 0.28, bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, footplate: 0.05, shovel: 0.1, shovelUp: 0.1, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, bike: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
 /** Acrobatics (cartwheel, backflip, handstand): the head goes round or upside down, the view does not. The eyes stay over the feet and only sink and rise with the head, and the body is out of the picture until it is the right way up again. */
 const STEADY = new Set<string>(['e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */

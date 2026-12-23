@@ -215,7 +215,7 @@ export class Coaster implements Toy {
       c.neck(this.camAt);
       QL.setFromEuler(E.set(-this.look.y, Math.PI + this.look.x, 0, 'YXZ'));
       cam.quaternion.copy(this.cam).multiply(QL);
-      cam.position.copy(this.camAt).add(V.set(this.jolt.x, 0.15 + this.jolt.y, 0.13).applyQuaternion(Q));
+      cam.position.copy(this.camAt).add(V.set(this.jolt.x, 0.23 + this.jolt.y, 0.13).applyQuaternion(Q));
       cam.fov = fov + 13 * k;
     } else {
       track.at(mine - BACK, T);

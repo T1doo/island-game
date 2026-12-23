@@ -55,7 +55,7 @@ export class Bumpers implements Toy, Mover {
     if (pl.state !== 'ground') return;
     pl.startPose('drive', { x: at.x, z: at.z, y: at.y, lock: true });
     this.mine = i; this.rider.board(at, yaw); this.start = 2.2; this.left = ROUND; this.hits = this.best = 0; this.looked = 0;
-    this.ctx.sound.gongs(at.x, at.y + 2, at.z); this.ctx.face(ARENA.yaw + this.cars[i].yaw, 0.3);
+    this.ctx.sound.gongs(at.x, at.y + 2, at.z); this.ctx.face(ARENA.yaw + this.cars[i].yaw, 0.38);
   }
   private leave(): void {
     const c = this.cars[this.mine], pl = this.ctx.player;
