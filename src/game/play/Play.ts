@@ -53,6 +53,7 @@ import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
 import { ReefSand } from './ReefSand';
+import { LeafBoats } from './LeafBoats';
 import { RiverRaft } from './RiverRaft';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
@@ -177,7 +178,7 @@ export class Play {
   readonly coast: CoastPlay;
   readonly garden: KitchenGarden;
   readonly hoist: HandLift;
-  readonly orchids: Orchids;
+  readonly orchids: Orchids; readonly leaves: LeafBoats;
   /** the amusement park: coaster, Ferris wheel, carousel, bumper cars */
   readonly fair: Fair;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
@@ -262,7 +263,7 @@ export class Play {
     this.toys.push(this.sand);
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.bigNet, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.fair = new Fair(ctx));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.leaves = new LeafBoats(ctx, host.day), this.fair = new Fair(ctx));
     this.toys.push(this.descent = new Descent(ctx), this.boobies = new Boobies(ctx, host.day), new Curtain(ctx));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
@@ -282,7 +283,7 @@ export class Play {
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand'), 'week' (something on 七日滩) or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy || this.descent.busy ? 'rappel' : this.boobies.dancing ? 'birddance' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.fair.ride || this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride || (this.week.busy ? 'week' : '');
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy || this.descent.busy ? 'rappel' : this.boobies.dancing ? 'birddance' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.ridden ? 'river' : this.fair.ride || this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride || (this.week.busy ? 'week' : '');
   }
 
   offer(player: Player, time: number): Offer | null {

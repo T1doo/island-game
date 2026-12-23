@@ -1,4 +1,4 @@
-"""Builds public/models/canopy.glb: the canopy walk with its three trees, the lift and the orchids (wood_canopy.py).
+"""Builds public/models/canopy.glb: the canopy walk with its three trees, the lift, the orchids and the leaf boat (wood_canopy.py).
 
 Run:  python tools/blender/build_canopy.py && ASSET_TOOLS=<dir> node tools/blender/squeeze.mjs public/models/canopy.glb
 """
