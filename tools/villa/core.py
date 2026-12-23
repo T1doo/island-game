@@ -314,11 +314,11 @@ class Col:
         self.items = []      # kit placements [name, x, y, z, yaw, scale]
         self.extra = {}
 
-    def box(self, x0, y0, z0, x1, y1, z1, cam=True, top_only=False):
+    def box(self, x0, y0, z0, x1, y1, z1, cam=True, top_only=False, clear=False):
         if x1 < x0: x0, x1 = x1, x0
         if y1 < y0: y0, y1 = y1, y0
         if z1 < z0: z0, z1 = z1, z0
-        self.boxes.append([round(v, 3) for v in (x0, y0, z0, x1, y1, z1)] + [(1 if cam else 0) | (2 if top_only else 0)])
+        self.boxes.append([round(v, 3) for v in (x0, y0, z0, x1, y1, z1)] + [(1 if cam else 0) | (2 if top_only else 0) | (4 if clear else 0)])
         return len(self.boxes) - 1
 
     def ramp(self, x0, z0, x1, z1, ya, yb, axis):

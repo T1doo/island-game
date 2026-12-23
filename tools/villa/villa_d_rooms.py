@@ -402,7 +402,7 @@ def master(P):
     P('downlight_soft', 1.2, C2, -2.4)
     P('switch', -0.915, y + 1.2, -9.2, 90)
     # dressing passage
-    P('open_wardrobe', -2.4, y, -2.6, 0)
+    P('open_wardrobe_s', -2.04, y, -2.6, 0)         # clear of the bathroom door: with the wide one nobody could squeeze out
     P('downlight_soft', -2.4, C2, -1.7)
     # landing
     P('bench', -2.4, y, -10.65, 0)

@@ -234,9 +234,10 @@ class K:
     def _pt(self, x, y, z):
         return self.stack[-1] @ Vector((x, y, z))
 
-    def col(self, x0, y0, z0, x1, y1, z1, cam=False):
+    def col(self, x0, y0, z0, x1, y1, z1, cam=False, clear=False):
+        """A solid box. `cam`: the camera stays out of it too; `clear`: of glass, the camera sees the player through it."""
         a, b = self._pt(x0, y0, z0), self._pt(x1, y1, z1)
-        self.cols.append([min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), cam])
+        self.cols.append([min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), 4 if clear else cam])
 
     def seat(self, kind, x, y, z, yaw=0.0, label=None):
         """Where someone can sit or lie. 'chair': the middle of the seat's FRONT EDGE at the height of its top (the game
