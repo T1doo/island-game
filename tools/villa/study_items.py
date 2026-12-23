@@ -220,10 +220,11 @@ def scroll_jar(k):
 @item('guqin', w=1.3)
 def guqin(k, w=1.3):
     """Seven-stringed zither on its table. Along x, the head on the right (+x); the player sits at +z. Guqin.ts: bridge x 0.5,
-    nut -0.58, strings 0.768 high, the first at z -0.062, a step of 0.0205."""
-    TOP, BR, NUT = 0.768, 0.5, -0.58
+    nut -0.58, strings 0.793 high at the bridge and 0.775 at the nut, the first at z -0.062, a step of 0.0205. The strings themselves are drawn by the game
+    (qinHands.ts): they swing and are pressed down. Knees go under the table: nothing hangs lower than 0.622 between its legs."""
+    TOP, LOW, BR, NUT = 0.793, 0.775, 0.5, -0.58
     # the table: narrow, upturned ends, open panels
-    th = 0.665
+    th = 0.69
     k.box(-0.74, th - 0.034, -0.19, 0.74, th, 0.19, W, r=0.007)
     for s in (-1, 1):
         k.box(s * 0.74 - 0.018, th - 0.034, -0.19, s * 0.74 + 0.018, th + 0.022, 0.19, W, r=0.01)
@@ -233,9 +234,9 @@ def guqin(k, w=1.3):
         k.box(s * 0.6 - 0.01, 0.12, -0.15, s * 0.6 + 0.01, 0.145, 0.15, W)
         k.box(s * 0.6 - 0.01, th - 0.13, -0.15, s * 0.6 + 0.01, th - 0.105, 0.15, W)
     for z in (-0.15, 0.15):
-        k.box(-0.58, th - 0.09, z - 0.008, 0.58, th - 0.03, z + 0.008, B, flat=True)
+        k.box(-0.58, th - 0.066, z - 0.008, 0.58, th - 0.03, z + 0.008, B, flat=True)
         for s in (-1, 1):
-            k.cyl(s * 0.53, th - 0.095, z - 0.008, 0.034, 0.016, W, seg=14, axis='z')
+            k.cyl(s * 0.538, th - 0.09, z - 0.008, 0.034, 0.016, W, seg=14, axis='z')
     # the body: outline with the two waists of the 仲尼 form, a top that bulges and a flat bottom
     out = [(-0.625, 0.066), (-0.6, 0.071), (-0.5, 0.077), (-0.36, 0.081), (-0.325, 0.081), (-0.31, 0.074), (-0.24, 0.0735), (-0.225, 0.084), (0.0, 0.092), (0.2, 0.098),
            (0.33, 0.099), (0.36, 0.094), (0.372, 0.082), (0.42, 0.08), (0.432, 0.09), (0.47, 0.095), (0.56, 0.093), (0.615, 0.088), (0.625, 0.082)]
@@ -265,7 +266,7 @@ def guqin(k, w=1.3):
             k.cyl(x, th, z, 0.013, 0.024, W, seg=10)
     # bridge, nut, the thirteen marks of shell on the far side
     k.box(BR - 0.005, low + 0.045, -0.083, BR + 0.006, TOP - 0.0006, 0.08, W, r=0.002, seg=1)
-    k.box(NUT - 0.024, low + 0.03, -0.069, NUT + 0.004, TOP - 0.0006, 0.069, W, r=0.004, seg=1)
+    k.box(NUT - 0.024, low + 0.03, -0.069, NUT + 0.004, LOW - 0.0006, 0.069, W, r=0.004, seg=1)
     zh = -0.077
     for part in (1 / 8, 1 / 6, 1 / 5, 1 / 4, 1 / 3, 2 / 5, 1 / 2, 3 / 5, 2 / 3, 3 / 4, 4 / 5, 5 / 6, 7 / 8):
         x = BR - (BR - NUT) * part
@@ -276,13 +277,9 @@ def guqin(k, w=1.3):
         k.lathe([(r, 0.0002), (r, 0.0012), (0, 0.0014)], 'ceramic', x=x, y=y, z=z, seg=12, close=False)
     for i in range(7):
         z = -0.062 + 0.0205 * i
-        r = 0.0014 - 0.00011 * i
-        # the strings run a little together towards the tail
-        z1 = z * 0.86
-        k.tube([(BR + 0.05, TOP - 0.012, z), (BR, TOP, z), (NUT, TOP, z1), (NUT - 0.044, TOP - 0.02, z1)], r, 'linen_white', seg=4, cap=False)
         k.ball(BR + 0.055, TOP - 0.012, z, 0.0042, 'silk_red', seg=6)
         k.tube([(BR + 0.03, low, z), (BR + 0.032, low - 0.05 - 0.008 * (i % 3), z + 0.003)], 0.0022, 'silk_red', seg=4)
-    k.col(-0.76, 0, -0.19, 0.76, 0.76, 0.16)
+    k.col(-0.76, 0, -0.19, 0.76, 0.785, 0.16)
 
 
 @item('qin_stool')

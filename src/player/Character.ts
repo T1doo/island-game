@@ -556,6 +556,14 @@ export class Character {
     one.quaternion.slerp(TILT, weight);
     one.updateWorldMatrix(false, true);
   }
+  /** Where a finger grows out of the hand, as seen from the hand bone (metres): out of the palm, along the fingers, towards the thumb. The bodies differ by up to 3 cm. */
+  knuckle(side: 'L' | 'R', finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky', out: THREE.Vector3): THREE.Vector3 {
+    const one = this.avatar?.bones.get(`${finger}_01${side === 'L' ? '_l' : '_r'}`);
+    if (!one) return out.set(0.007, 0.1, 0);
+    out.copy(one.position).multiplyScalar(this.scale);
+    if (side === 'R') out.x = -out.x;
+    return out;
+  }
   /** Where the tip of a finger is, in world space. */
   fingertip(side: 'L' | 'R', finger: string, out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(`${finger}_04_leaf${side === 'L' ? '_l' : '_r'}`, out); }
 
