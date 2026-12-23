@@ -72,6 +72,24 @@ export function tunes(): Record<string, Tune> {
       `E4/1 E4/.5 G4 A4 C5 C5 A4 | G4/1 G4/.5 A4 G4/2 | E4/1 E4/.5 G4 A4 C5 C5 A4 | G4/1 G4/.5 A4 G4/2 | G4/1 G4 G4 E4/.5 G4 | A4/1 A4 G4/2 | E4/1 D4/.5 E4 G4/1 E4/.5 D4 | C4/1 C4/.5 D4 C4/2 |
        E4/.5 D4 C4 E4 D4/1.5 E4/.5 | G4/1 A4/.5 C5 G4/2 | D4/1 E4/.5 G4 D4 E4 C4 A3 | G3/2 A3/1 C4 | D4/1.5 E4/.5 C4 D4 C4 A3 | G3/4`,
       'C | C | C | C | C | F/2 C/2 | C/2 G7/2 | C | C/2 G7/2 | C | G7/2 Am/2 | C | G7/2 Am/2 | C'),
+    // the next four after the collection of Chinese folk songs in the Essen archive (HAN1 513, 501, 509, 515)
+    tune('bamboo', '紫竹调', '江苏民歌', { beat: 0.84, bar: 2 },
+      `G4/.75 A4/.25 C5/.5 D5 | A4/.5 G4 E4/1 | G4/.5 D4 E4 G4 | G4/.5 C4/1.5 | E4/.5 G4 E4 G4 | D4/.25 E4 D4 C4 C4/1 | C4/.5 G3/1.5 | D5/.5 D5/.25 C5 A4 G4 E4/.5 | G4/2 | E4/.375 G4/.125 E4/.25 G4 A4 G4 A4 C5 | G4/2 |
+       G4/.75 A4/.25 C5/.5 D5 | A4/.5 G4 G4/.25 E4 D4/.5 | G4/.5 D4 E4 G4 | G4/.5 C4/1.5 | C4/.75 A3/.25 G4/.5 G4/.25 E4 | D4/.25 E4 D4 C4 D4/1 | E4/.5 E4/.25 G4 G4/.5 A3 | C4/.75 D4/.25 B3 A3 G3/.5 | A3/2 |
+       C4/.75 A3/.25 G4/.5 G4/.25 E4 | D4/.25 E4 D4 C4 D4/1 | A4/.5 C5 A4/.25 C5/.75 | D5/1 C5/.5 C5/.25 G4 | A4/.5 D5 D5/.25 C5 A4/.5 | G4/2`,
+      'C | C | C | C | C | C | C | G | C | C | C | C | Dm | C | C | C | G | C | C | Am | C | G | F | G | Dm | C'),
+    tune('cowherd', '小放牛', '河北民歌', { beat: 0.72, bar: 2 },
+      `G4/.5 E4 G4/1 | r/.5 A4/1 G4/.5 | E4/.75 G4/.25 A4/.5 C5 | G4/.5 E4 D4/1 | G4/.5 E4 G4/.75 E4/.25 | D4/.5 G4 E4 D4 | C4/.5 D4 C4 A3 | G3/1.5 A3/.5 | C4/.5 A3 C4/1 | r/.5 A4/1 G4/.5 | E4/.75 G4/.25 A4/.5 C5 | G4/.5 E4 D4/1 |
+       G4/.5 E4 G4/.75 E4/.25 | D4/.5 G4 E4 D4 | C4/.75 D4/.25 E4/.5 G4 | D4/.5 C4 A3 C4 | G3/2 | G4/.5 E4 G4/.75 E4/.25 | D4/.5 G4 E4 D4 | C4/.75 D4/.25 E4/.5 G4 | D4/.5 C4 A3 C4 | G3/2`,
+      'C | Am | C | G | C | G | Am | C | Am | Am | C | G | C | G | C | Am | C | C | G | C | Am | C'),
+    tune('drum', '凤阳花鼓', '安徽民歌', { beat: 0.56, bar: 4 },
+      `G4/.5 E4 D4 E4 G4/2 | E4/.5 G4 A4 C5 G4/2 | G4/.5 G4/1 C5/.5 A4/1 G4/.5 E4 | D4/.5 G4 E4 D4 C4/2 | C4/.5 C4/1 A3/.5 G4/1 G4/.5 E4 | D4/.5 D4 D4 E4 G4/2 | G4/.5 G4/1 C5/.5 A4/1 G4/.5 E4 | D4/.5 G4 E4 D4 C4/2 |
+       G4/1 G4/.25 E4 D4/.5 C4 D4 E4 G4 | D4/.5 C4 A3 D4 C4/2 | G4/1 E4/.5 D4 C4 A3 C4/1 | G4/1 E4/.5 D4 C4 A3 C4/1 | G4/1 E4/.5 r G4/1 E4/.5 r | G4/.5 C4 G4 C4 C4 A3 C4/1 | C4/.5 C4 C4 A3 C4/2`,
+      'C | C | C | C | C | G | C | C | C | Am/2 C/2 | C | C | C | C | Am/2 C/2'),
+    tune('seasons', '孟姜女', '江苏民歌', { beat: 1.0, bar: 2 },
+      `C4/.25 A3 C4/1 D4/.5 | E4/.25 G4 E4 D4 E4/1 | G4/.5 A4/.25 G4 E4 D4 E4 C4 | D4/2 | G4/.5 G4 E4/.375 G4/.125 E4/.25 D4 | C4/.25 A3 C4 D4 E4/.75 G4/.25 | D4/.25 E4 D4 C4 A3 G3 A3 C4 | G3/2 |
+       A3/.25 C4 G3 A3 C4/1 | D4/.25 E4 C4 D4 E4/1 | G4/.5 E4/.25 D4 C4/.375 D4/.125 E4/.25 G4 | D4/.25 C4 A3/1.5 | A3/.25 C4 D4 E4 C4 D4 B3 A3 | G3/.25 E3 G3 A3 C4/.75 E4/.25 | D4/.25 E4 D4 C4 A3 G3 C4 A3 | G3/2`,
+      'C | C | C | G | C | C | C | C | Am | C | C | Am | Am | C | C | C'),
   ];
   return (all = Object.fromEntries(list.map((t) => [t.id, t])));
 }

@@ -782,13 +782,14 @@ export class Game {
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
+      this.villas.beside = (pl) => this.play.music.near(pl);
       this.touch.addAction('乐器', 'KeyI');
       this.touch.addButton({ id: 'tune', label: () => this.play.music.swap || '换乐器', code: 'KeyI', show: () => !!this.play.music.swap });
       this.play.study.attach(this.villas, this.interact);
       this.play.observatory.attach(this.villas);
       this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
-      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
+      this.touch.addButton({ id: 'keys', label: () => (this.play.music.idle ? this.play.music.alone : '自己弹'), code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
