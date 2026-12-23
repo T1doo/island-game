@@ -49,6 +49,7 @@ export const POIS: Poi[] = [
   { id: 'market', name: '月牙湾集市', kind: 'village', x: 10, z: 195, built: true, blurb: '小摊、彩灯木栈道、能开门的更衣小屋、秋千和烟花' },
   { id: 'lifeguard', name: '救生塔', kind: 'building', x: -60, z: 209, built: true, blurb: '走楼梯上去，能进屋坐坐、吹哨子、换旗子，再顺着滑杆滑下来' },
   { id: 'beachsports', name: '沙滩运动角', kind: 'landmark', x: 64, z: 207, built: true, blurb: '排球、蹦床、走扁带、套圈、风筝架和独木舟' },
+  { id: 'sevenDays', name: '七日滩', kind: 'landmark', x: 110, z: 226, built: true, blurb: '一周七天各不相同：赶集、风筝、小帆船、篝火、皮影、长桌宴和放灯，告示牌上写着今天是哪一天' },
   { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'restaurant', name: '望潮餐厅', kind: 'building', x: 150, z: 246, built: true, blurb: '海边的三层餐厅，坐到桌边按 E 点餐，楼顶有露台酒吧' },
   { id: 'cafe', name: '山茶咖啡馆', kind: 'building', x: 62, z: 130, built: true, blurb: '山坡上开满山茶花的三层咖啡馆，坐下按 E 点咖啡和甜点，二楼是书房' },

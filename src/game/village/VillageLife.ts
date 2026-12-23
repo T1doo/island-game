@@ -47,7 +47,7 @@ const turn = (h: House): number => h.q * Math.PI / 2;
 
 interface Act { t: number; long: number; tick: (t: number, dt: number) => void; done: () => void; hint: string }
 interface Box { at: V3; yaw: number; parts: { p: V3; yaw: number }[]; bloom: THREE.Group | null; grown: number }
-interface Call { house: House; door: Door; t: number; who: Npc | null; said: boolean; alone: number; back: number }
+interface Call { house: House; door: Door; t: number; who: Npc | null; said: boolean; alone: number; back: number; /** where they stand while the player is in their room, and how far they are on the way there */ aside: THREE.Vector3 | null; gone: number }
 
 /**
  * 半山村 from day to day: windows that light up one after the other at dusk, smoke from the chimneys, the clock on 老钟's wall;
@@ -69,6 +69,9 @@ export class VillageLife implements Toy {
   private hands: { hour: THREE.Mesh; minute: THREE.Mesh } | null = null;
   private call: Call | null = null; private knocked = new Map<string, number>();
   private smoke: number[] = CHIMNEYS.map(() => Math.random()); private hour = -1; private time = 0; private near = false;
+
+  /** 0..1: the camera comes nearer while the hands are at work */
+  close = 0;
 
   constructor(private play: PlayCtx, private host: VillageHost) {
     this.walk = new Walkup(play.player, (x, z, y) => play.world.groundAt(x, z, y));
@@ -345,7 +348,7 @@ export class VillageLife implements Toy {
     pl.yaw = Math.atan2(-sx, -cz);
     pl.touch.start({ seconds: 1.35, bow: 0, eyes: door(0), R: (t, k) => { k.at.copy(door(t)); k.into.set(0, 1, 0); k.fingers.set(-sx, 0, -cz).transformDirection(this.well.parent!.matrixWorld); k.curl = 1; k.fist = true; } });
     for (let i = 0; i < 3; i++) this.play.synth.later(0.42 + i * 0.27, () => this.sound('knock', door(0), 0.75, 1.1 + 0.05 * i));
-    this.call = { house: h, door: d, t: 0, who: null, said: false, alone: 0, back: 0 };
+    this.call = { house: h, door: d, t: 0, who: null, said: false, alone: 0, back: 0, aside: null, gone: 0 };
   }
   /** On the threshold (0) or this far behind it, in the world. */
   private step(c: Call, back: number): THREE.Vector3 { const n = turn(c.house); return this.world(c.door.data.at[0] - Math.sin(n) * (0.22 + back), c.door.data.y, c.door.data.at[1] - Math.cos(n) * (0.22 + back)); }
@@ -366,19 +369,33 @@ export class VillageLife implements Toy {
     const far = Math.hypot(w.pos.x - pl.pos.x, w.pos.z - pl.pos.z);
     if (!c.back) {
       if (w.doing === '') { this.call = null; return; }          // the day took them elsewhere
-      const k = smooth(c.t, ANSWER + 0.55, ANSWER + 1.25), at = this.step(c, 0.95 * (1 - k)); w.pos.set(at.x, at.y, at.z);
+      const k = smooth(c.t, ANSWER + 0.55, ANSWER + 1.25), at = this.step(c, 0.95 * (1 - k)), room = c.said && this.inRoom(pl, c.house);
+      // the caller comes in: they make way, and stay in the room for as long as there is company
+      if (!c.aside && c.said && far < 1.7) c.aside = this.besides(c);
+      if (c.aside) { c.gone = clamp(c.gone + (room || far < 1.7 ? dt : -dt) / 0.8, 0, 1); at.lerp(c.aside, smooth(c.gone, 0, 1)); w.yaw = Math.atan2(pl.pos.x - at.x, pl.pos.z - at.z); if (c.gone === 0) c.aside = null; }
+      w.pos.set(at.x, at.y, at.z);
       if (!c.said && c.t > ANSWER + 1.15) { c.said = true; const lines = DOORSTEP[w.def.id], i = this.play.store.add(`village.door.${w.def.id}`); this.host.people()!.call(w, lines[(i - 1) % lines.length], 4); this.play.store.add('village.knock'); }
       c.alone = w.talking ? 0 : c.alone + dt;
-      if (c.said && !w.talking && c.t > ANSWER + 5 && (far > 5 || c.alone > STAY) || this.inRoom(pl, c.house) && c.t > ANSWER + 5) c.back = 1e-3;
+      if (c.said && !w.talking && c.t > ANSWER + 5 && (far > 5 || c.alone > STAY) && !this.indoors(pl, c.house)) c.back = 1e-3;
       return;
     }
     c.back += dt;          // in again; the door is shut behind them, unless the player has come in
     const at = this.step(c, 0.95 * smooth(c.back, 0, 0.8)); w.pos.set(at.x, at.y, at.z);
     if (c.back < 0.8) return;
-    if (this.inRoom(pl, c.house)) { w.answerDoor(null); this.call = null; return; }
     if (c.door.open) { this.v!.toggleDoor(c.door, pl.pos); this.host.sound('shut'); }
-    if (c.door.t === 0 || c.back > 3) { w.answerDoor(null); this.call = null; }
+    if (c.door.t === 0 || c.back > 3) { w.answerDoor(null, this.play.hour()); this.call = null; }
   }
+  /** A free piece of floor beside the way in. */
+  private besides(c: Call): THREE.Vector3 {
+    const n = turn(c.house), sx = Math.sin(n), cz = Math.cos(n), best = this.step(c, 0.95), blocks = this.play.world.blocks.filter((b) => b.maxX > best.x - 4 && b.minX < best.x + 4 && b.maxZ > best.z - 4 && b.minZ < best.z + 4 && b.y1 > best.y + 0.2 && b.y0 < best.y + 1.7 && !b.off);
+    for (const back of [0.5, 0.8, 1.2, 1.6, 2]) for (const side of [0.95, -0.95, 1.25, -1.25, 1.6, -1.6]) {
+      const p = this.step(c, back); p.x += cz * side; p.z -= sx * side;
+      if (!blocks.some((b) => p.x > b.minX - 0.32 && p.x < b.maxX + 0.32 && p.z > b.minZ - 0.32 && p.z < b.maxZ + 0.32)) return p;
+    }
+    return best;
+  }
+  /** Anywhere in their house. */
+  private indoors(pl: Player, h: House): boolean { const l = this.v!.local(pl.pos, P), o = ofHouse(h, 0, 0); return this.v!.indoors(l) && Math.hypot(l.x - o[0], l.z - o[1]) < 6; }
   private inRoom(pl: Player, h: House): boolean { const l = this.v!.local(pl.pos, P); return this.v!.zoneAt(l) === HOUSES.indexOf(h) && this.v!.indoors(l); }
   private absent(h: House): string {
     const p = this.host.people(), who = HOMES[h.id].who.map((id) => p?.byId(id)).filter((n): n is Npc => !!n);
@@ -424,6 +441,8 @@ export class VillageLife implements Toy {
     const close = far < 60;
     for (const g of [this.well, this.block, this.line]) g.visible = close;
     if (this.call) this.callTick(dt);
+    const want = (this.act || this.wind || this.chop) && !pl.character.headless ? 1 : 0;
+    this.close = Math.abs(want - this.close) < 0.004 ? want : this.close + (want - this.close) * (1 - Math.exp(-dt * 3.5));
     if (!close) return;
     if (this.hands) { this.hands.hour.rotation.z = -(h % 12) / 12 * Math.PI * 2; this.hands.minute.rotation.z = -(h % 1) * Math.PI * 2; }
     if (this.wind) this.windTick(dt);

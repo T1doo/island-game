@@ -66,8 +66,14 @@ export class Npc {
   speaking = false;
   /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
+  /** what they are at while they talk with the player about it: a sheet of paper looked through (stories/Song.ts) */
+  prop: { clip: string; hold: readonly ThingId[] } | null = null;
+  /** part of something that is being played out (stories/Scene.ts): not to be spoken to */
+  staged = false;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
   carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
+  /** goes along with the player (stories/Follow.ts, which moves them): how fast just now */
+  led: { pace: number } | null = null;
   /** the right hand is at something: a piece on a board (boards.ts) */
   grasp: { at: THREE.Vector3; stick: THREE.Vector3; knuckles: THREE.Vector3; bend: THREE.Vector3; weight: number } | null = null;
   /** somebody to look at, besides the player */
@@ -306,6 +312,14 @@ export class Npc {
   private asked = false;
   /** Come and take this place, and stay there until asked again; with null, back to the day's business. */
   invite(to: { spot: Spot; act: ActId } | null): void { this.guest = to; this.asked = true; }
+  /** Go along with the player from here on, or stop here: then they do what `invite` says, or what the hour asks for. */
+  lead(on: boolean): void {
+    if (on === !!this.led) return;
+    this.led = on ? { pace: 0 } : null;
+    this.mode = 'stay'; this.actId = 'stand'; this.route = null; this.lap = null; this.answer = null; this.gesture.left = 0; this.pace = 0; this.refuge = null; this.hidden = false;
+    this.spot = { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw }; this.approach.copy(this.pos);
+    if (!on) this.asked = true;
+  }
   private answerCall(hour: number): void {
     this.asked = false;
     if (!this.guest) this.stop = this.stopAt(hour);
@@ -326,7 +340,7 @@ export class Npc {
     this.mode = 'stay'; this.route = null; this.lap = null; this.pace = 0; this.hidden = false; this.actId = 'stand'; this.step = 0; this.stepFor = 0;
   }
   /** The place whose four walls they are behind now, by its name; '' when they are out. */
-  get inAt(): string { const at = this.placeNow; return this.hidden && this.mode === 'stay' && this.act.inside && !this.refuge && !this.guest ? at : ''; }
+  get inAt(): string { const at = this.placeNow; return this.hidden && this.mode === 'stay' && this.act.inside && !this.refuge && !this.guest && !this.led ? at : ''; }
   /** The name of the place this hour of their day belongs to. */
   get placeNow(): string { const at = this.day[this.stop]?.at; return typeof at === 'string' ? at : ''; }
 
@@ -447,6 +461,7 @@ export class Npc {
       if ((this.def.post && !this.employed) || (typeof at === 'string' && !this.spots.has(at))) return;       // the building is not there yet
       this.warp(f.hour);
     }
+    if (this.led) return;
     if (this.talking || this.cue || this.door) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.asked && (this.mode === 'stay' || this.mode === 'walk')) this.answerCall(f.hour);
@@ -585,6 +600,9 @@ export class Npc {
     for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, shown.includes(id));
   }
 
+  /** Something they always wear has come or gone (wear.ts, `when`). */
+  dressed(): void { this.held = null; }
+
   /** Play a gesture of the conversation (see GESTURES), if the hands are free. */
   gesticulate(mark: string): void {
     const clip = GESTURES[mark];
@@ -604,7 +622,7 @@ export class Npc {
   /** answering something the player does: the clip, after a moment in which they notice it */
   private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number; things: readonly ThingId[] } | null = null;
   /** Free to answer the player with the hands? */
-  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !(this.mode === 'stay' && this.act.keep?.length); }
+  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !this.led && !(this.mode === 'stay' && this.act.keep?.length); }
   /** Could they come over to `at` for a moment? */
   canMeet(at: THREE.Vector3): boolean { return this.free && this.mode === 'stay' && !this.counter && !this.round && this.nav.stand(at.x, at.z, this.pos.y) !== null && !this.nav.crosses(this.pos, at); }
   /** Answer the player with `clip` after `after` seconds; `meet` is where to stand for it, if not right here. */
@@ -661,7 +679,10 @@ export class Npc {
     const seated = act.sit && this.mode === 'stay';
     if (this.gesture.left > 0) this.gesture.left -= step;
     const stepping = !!this.answer?.meet && this.answer.after <= 0 && this.answer.going === 0;
-    if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
+    if (this.led && !this.talking && !this.cue) {
+      speed = this.led.pace / (this.def.size ?? 1);
+      anim = this.led.pace > 2.1 ? 'run' : this.led.pace > 0.15 ? 'walk' : this.gesture.left > 0 ? this.gesture.clip : 'idle';
+    } else if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
     else if (this.mode === 'walk' && !this.talking && !(this.answer && this.gesture.left > 0)) {
       speed = this.pace / (this.def.size ?? 1);
       anim = this.pace > 0.15 ? (this.def.runs || this.pace > 2 ? 'run' : 'walk') : 'idle';
@@ -682,7 +703,8 @@ export class Npc {
         const k = Math.floor(this.talkStep / 5.2) % list.length;
         anim = list[k];
       }
-      if (this.gesture.left > 0) { anim = this.gesture.clip; }
+      if (this.prop && still) { anim = this.prop.clip; held = this.prop.hold; }
+      else if (this.gesture.left > 0) { anim = this.gesture.clip; }
     } else if (this.mode === 'walk') anim = this.gesture.clip;
     else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];

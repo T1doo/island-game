@@ -93,6 +93,10 @@ export const ACTS = {
   /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
   gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
   vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
+  /** 小棠 by the fire, once 阿音 has said it (stories/Song.ts) */
+  jam: { ...STAND, steps: [{ a: 'n_shake', t: 13.4, hold: ['shaker'] }, { a: 'n_groove', t: 11.52 }, { a: 'n_laugh', t: 1.8 }] },
+  /** 陈伯, with something to give away (stories/Glow.ts) */
+  lamp: { listen: 'n_staff', talk: ['n_staff'], keep: ['mastLamp'], steps: [{ a: 'n_staff', t: 20, hold: ['mastLamp'] }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
@@ -104,6 +108,11 @@ export const ACTS = {
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   /** under a roof while it rains */
   shelter: { ...STAND, steps: [{ a: 'n_dust', t: 2.3 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }, { a: 'n_akimbo', t: 6 }, { a: 'n_lookUp', t: 5 }] },
+  /** 七日滩 (weekDays.ts): behind the cloth of the shadow theatre, at its drum, at the long table, among the paper lanterns */
+  puppet: { ...STAND, steps: [{ a: 'n_arrange', t: 12.3 }, { a: 'n_groove', t: 7.68 }, { a: 'n_arrange', t: 8.2 }] },
+  drum: { listen: 'idle', talk: ['n_talkA'], steps: [{ a: 'drumming', t: 14 }, { a: 'n_listen', t: 4 }] },
+  feast: { sit: true, listen: 'chairTable', talk: ['n_sitTalk'], steps: [{ a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'chairTable', t: 2.5 }, { a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'n_sitTalk', t: 4.8 }, { a: 'chairTable', t: 3.4 }, { a: 'chairSip', t: 2.9, hold: ['feastCup'] }, { a: 'chairTable', t: 4.2 }] },
+  lanternDesk: { ...STAND, steps: [{ a: 'n_arrange', t: 8.2 }, { a: 'n_listen', t: 8 }, { a: 'n_lookUp', t: 8.6 }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
 } satisfies Record<string, Act>;
 export type ActId = keyof typeof ACTS;
@@ -132,6 +141,8 @@ export interface Person {
   look: Partial<Look>;
   /** always worn */
   wear?: { id: ThingId; tint?: number }[];
+  /** what they hold only in one of the stories (stories/) */
+  has?: ThingId[];
   day: Stop[];
   /** hurries instead of strolling */
   runs?: boolean;
@@ -151,30 +162,31 @@ export const PEOPLE: Person[] = [
     id: 'haishen',
     look: { ...plain, body: 'female', skin: 3, eyes: 'dark', hair: 'Hair_Buns', hairColor: '#3a2a22', covered: true, top: 'Top_Tee', topColor: '#d9653f', topAccent: '#f6e2b8', topPattern: 'floral', bottom: 'Bottom_Pants', bottomColor: '#5b4a3c', bottomAccent: '#3f3228', swimColor: '#5b4a3c', over: 'Over_Apron', overColor: '#f6e2b8', shoes: 'Shoes_Sandals', shoesColor: '#8a5a3a' },
     wear: [{ id: 'headscarf', tint: 0xf2c84b }],
-    day: [{ h: 6.2, at: 'stall:fruit', do: 'shop' }, { h: 10.2, at: 'sand:treat', do: 'treat' }, { h: 11.3, at: 'stall:fruit', do: 'shop' }, { h: 18.2, at: 'market:benchA', do: 'chatSit' }, { h: 21.2, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 6.2, at: 'stall:fruit', do: 'shop' }, { h: 10.2, at: 'sand:treat', do: 'treat' }, { h: 11.3, at: 'stall:fruit', do: 'shop' }, { h: 18.2, at: 'market:benchA', do: 'chatSit' }, { h: 21.2, at: 'home:hai', do: 'inside', far: true }],
   },
   {
     id: 'agui',
     look: { ...plain, body: 'male', skin: 2, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#1d1512', beard: true, top: 'Top_Tank', topColor: '#f6f1e7', topAccent: '#c94f3d', bottom: 'Bottom_Pants', bottomColor: '#3d4a57', bottomAccent: '#2c3640', swimColor: '#22242b', over: 'Over_Apron', overColor: '#3c4650', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
     wear: [{ id: 'neckTowel', tint: 0x8fc6d8 }],
-    day: [{ h: 8.2, at: 'visit:fish', do: 'chat' }, { h: 9.2, at: 'stall:grill', do: 'grill' }, { h: 20.2, at: 'fire:1', do: 'chatSit' }, { h: 23, at: 'home:campTent', do: 'inside' }],
+    day: [{ h: 8.2, at: 'visit:fish', do: 'chat' }, { h: 9.2, at: 'stall:grill', do: 'grill' }, { h: 20.2, at: 'fire:1', do: 'chatSit' }, { h: 23, at: 'home:gui', do: 'inside', far: true }],
   },
   {
     id: 'tang',
     dances: ['dance_hula', 'dance', 'dance_seaweed', 'dance_disco', 'dance_shuffle'],
     look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
-    day: [{ h: 7.6, at: 'stall:drinks', do: 'mix' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:hut', do: 'inside' }],
+    has: ['sheet'],
+    day: [{ h: 7.6, at: 'stall:drinks', do: 'mix' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:tang', do: 'inside', far: true }],
   },
   {
     id: 'dapeng',
     look: { ...plain, body: 'male', skin: 4, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#2f5f8f', topAccent: '#f6f1e7', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#7a6a50', bottomAccent: '#5a4a38', swimColor: '#22242b', over: 'Over_Apron', overColor: '#2f6f7e', shoes: 'none' },
     wear: [{ id: 'hatBamboo' }],
-    day: [{ h: 4.9, at: 'pier:end2', do: 'fish', far: true }, { h: 6.5, at: 'stall:fish', do: 'shop', far: true }, { h: 13.7, at: 'visit:grill', do: 'chat' }, { h: 14.7, at: 'stall:fish', do: 'shop' }, { h: 16.4, at: [30, 221], yaw: 0, do: 'fish' }, { h: 19.6, at: 'market:benchA2', do: 'sit' }, { h: 21.8, at: 'home:campTent', do: 'inside' }],
+    day: [{ h: 4.9, at: 'pier:end2', do: 'fish', far: true }, { h: 6.5, at: 'stall:fish', do: 'shop', far: true }, { h: 13.7, at: 'visit:grill', do: 'chat' }, { h: 14.7, at: 'stall:fish', do: 'shop' }, { h: 16.4, at: [30, 221], yaw: 0, do: 'fish' }, { h: 19.6, at: 'village:tree2', do: 'sit', far: true }, { h: 21.8, at: 'home:peng', do: 'inside', far: true }],
   },
   {
     id: 'chenbo',
     look: { ...plain, body: 'male', skin: 4, eyes: 'grey', hair: 'Hair_Buzzed', hairColor: '#cfccc6', top: 'Top_Long', topColor: '#6f8391', topAccent: '#4d5f6b', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#6a5c44', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', beard: true },
-    wear: [{ id: 'hatBamboo' }],
+    wear: [{ id: 'hatBamboo' }], has: ['mastLamp'],
     day: [{ h: 4.8, at: 'pier:end', do: 'fish' }, { h: 9.4, at: 'pier:log', do: 'mend' }, { h: 13, at: 'pier:bench', do: 'fan' }, { h: 16, at: 'pier:end', do: 'fish' }, { h: 19.4, at: 'pier:bench', do: 'sit' }, { h: 21.4, at: 'home:shed', do: 'inside' }],
   },
   {
@@ -187,12 +199,12 @@ export const PEOPLE: Person[] = [
     id: 'doudou', size: 0.7, runs: true,
     dances: ['dance_floss', 'dance_seaweed', 'dance_robot', 'dance_kemu'],
     look: { ...plain, body: 'male', child: true, skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#1d1512', top: 'Top_Tee', topColor: '#f2c84b', topAccent: '#e2574c', topPattern: 'stripes', bottom: 'Bottom_Shorts', bottomColor: '#4f86d9', bottomAccent: '#f6f1e7', swimColor: '#4f86d9', shoes: 'none' },
-    day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'pool:a', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:a', do: 'tag', path: TAG, pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 7.4, at: 'sand:a', do: 'dig' }, { h: 11.6, at: [4.6, 194.6], yaw: 2.9, do: 'chat' }, { h: 13.4, at: 'pool:a', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:a', do: 'tag', path: TAG, pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:a', do: 'dig' }, { h: 18.4, at: [-59.5, 178.4], yaw: 3.6, do: 'dance' }, { h: 20.4, at: 'home:hai', do: 'inside', far: true }],
   },
   {
     id: 'yuer', size: 0.73, runs: true,
     look: { ...plain, body: 'male', child: true, skin: 2, eyes: 'brown', hair: 'Hair_Buns', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#39a6a3', topAccent: '#f6f1e7', topPattern: 'waves', bottom: 'Bottom_Shorts', bottomColor: '#f2a65a', bottomAccent: '#f6f1e7', swimColor: '#39a6a3', shoes: 'none', flower: true, flowerColor: '#f2c84b' },
-    day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'pool:b', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:b', do: 'tag', path: [...TAG.slice(2), ...TAG.slice(0, 2)], pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 7, at: 'sand:b', do: 'dig' }, { h: 11.4, at: [6.0, 194.8], yaw: 3.4, do: 'chat' }, { h: 13.2, at: 'pool:b', do: 'watchPool', far: true }, { h: 15.6, at: 'sand:b', do: 'tag', path: [...TAG.slice(2), ...TAG.slice(0, 2)], pace: 2.7, halt: 3.4, rest: 12, far: true }, { h: 17, at: 'sand:b', do: 'dig' }, { h: 18.2, at: [-58.2, 177.2], yaw: 4, do: 'chat' }, { h: 20.2, at: 'home:liu', do: 'inside', far: true }],
   },
   {
     id: 'linnainai',
@@ -204,7 +216,7 @@ export const PEOPLE: Person[] = [
     id: 'laozhong',
     look: { ...plain, body: 'male', skin: 1, eyes: 'dark', hair: 'none', hairColor: '#e8e6e0', top: 'Top_Long', topColor: '#e9e4d6', topAccent: '#b9b09a', bottom: 'Bottom_Pants', bottomColor: '#5c6a66', bottomAccent: '#46524e', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#3a3028' },
     wear: [{ id: 'beardLong' }],
-    day: [{ h: 5, at: 'bell:front', do: 'taichi' }, { h: 7.2, at: 'bell:rope', do: 'ring' }, { h: 7.9, at: 'bell:side', do: 'sweep' }, { h: 12, at: 'pavilion:0', do: 'read' }, { h: 14.4, at: 'bell:front', do: 'sweep' }, { h: 16, at: 'bell:front', do: 'taichi' }, { h: 17.2, at: 'bell:rope', do: 'ring' }, { h: 18, at: 'pavilion:0', do: 'sit' }, { h: 22, at: 'pavilion:0', do: 'doze' }],
+    day: [{ h: 5, at: 'bell:front', do: 'taichi' }, { h: 7.2, at: 'bell:rope', do: 'ring' }, { h: 7.9, at: 'bell:side', do: 'sweep' }, { h: 12, at: 'pavilion:0', do: 'read' }, { h: 14.4, at: 'bell:front', do: 'sweep' }, { h: 16, at: 'bell:front', do: 'taichi' }, { h: 17.2, at: 'bell:rope', do: 'ring' }, { h: 18, at: 'pavilion:0', do: 'sit' }, { h: 19.5, at: 'home:zhong', do: 'inside', far: true }, { h: 21.7, at: 'pavilion:0', do: 'doze', far: true }],
   },
   {
     id: 'laoqiao',
@@ -221,35 +233,36 @@ export const PEOPLE: Person[] = [
   {
     id: 'miduo',
     look: { ...plain, body: 'female', skin: 0, eyes: 'grey', hair: 'Hair_Long', hairColor: '#4a2f22', top: 'Top_Shirt', topColor: '#f6f1e7', topAccent: '#4f86d9', topPattern: 'none', bottom: 'Bottom_Pants', bottomColor: '#5f7fa3', bottomAccent: '#45607d', swimColor: '#4f86d9', over: 'Over_Apron', overColor: '#8fb0c9', shoes: 'Shoes_Sandals', shoesColor: '#c9a27a', hat: 'Hat_Straw', hatColor: '#4f86d9' },
-    day: [{ h: 6.4, at: 'lagoon:easel', do: 'paint' }, { h: 12, at: 'lagoon:bench', do: 'sit' }, { h: 13.6, at: 'lagoon:easel', do: 'paint' }, { h: 18.8, at: 'lagoon:shore', do: 'behind' }, { h: 19.6, at: 'fire:b', do: 'chat', far: true }, { h: 21.8, at: 'home:lagoonTent', do: 'inside', far: true }],
+    day: [{ h: 6.4, at: 'lagoon:easel', do: 'paint' }, { h: 12, at: 'lagoon:bench', do: 'sit' }, { h: 13.6, at: 'lagoon:easel', do: 'paint' }, { h: 18.8, at: 'lagoon:shore', do: 'behind' }, { h: 19.6, at: 'fire:b', do: 'chat', far: true }, { h: 21.8, at: 'home:mi', do: 'inside', far: true }],
   },
   {
     id: 'daliu',
     look: { ...plain, body: 'male', skin: 4, eyes: 'brown', hair: 'Hair_Buzzed', hairColor: '#1d1512', top: 'Top_Tank', topColor: '#e2453c', topAccent: '#f6f1e7', bottom: 'Bottom_Shorts', bottomColor: '#e2453c', bottomAccent: '#f6f1e7', swimColor: '#e2453c', shoes: 'none' },
     wear: [{ id: 'whistle' }, { id: 'visor', tint: 0xf6f1e7 }],
-    day: [{ h: 5.6, at: [-55.4, 216], yaw: 1.57, do: 'jog', path: [[-55.4, 216], [-36, 217.5], [-16, 217.5], [-36, 217.5]], pace: 2.7, halt: 7.1, rest: 4 }, { h: 6.8, at: [-55.4, 216], yaw: 0.05, do: 'warm' }, { h: 7.8, at: [-55.4, 216], yaw: 0.05, do: 'scan' }, { h: 10, at: [-30.2, 206.8], yaw: 0.9, do: 'stand' }, { h: 11, at: [-40, 219], yaw: 0, do: 'scan' }, { h: 14.4, at: [14.5, 210.5], yaw: 0.6, do: 'scan' }, { h: 15.7, at: [-55.4, 216], yaw: 0.05, do: 'scan' }, { h: 19.2, at: 'fire:0', do: 'chatSit' }, { h: 22, at: 'home:hut', do: 'inside' }],
+    day: [{ h: 5.6, at: [-55.4, 216], yaw: 1.57, do: 'jog', path: [[-55.4, 216], [-36, 217.5], [-16, 217.5], [-36, 217.5]], pace: 2.7, halt: 7.1, rest: 4 }, { h: 6.8, at: [-55.4, 216], yaw: 0.05, do: 'warm' }, { h: 7.8, at: [-55.4, 216], yaw: 0.05, do: 'scan' }, { h: 10, at: [-30.2, 206.8], yaw: 0.9, do: 'stand' }, { h: 11, at: [-40, 219], yaw: 0, do: 'scan' }, { h: 14.4, at: [14.5, 210.5], yaw: 0.6, do: 'scan' }, { h: 15.7, at: [-55.4, 216], yaw: 0.05, do: 'scan' }, { h: 19.2, at: 'fire:0', do: 'chatSit' }, { h: 22, at: 'home:liu', do: 'inside', far: true }],
   },
   {
     id: 'ayin',
     look: { ...plain, body: 'male', skin: 1, eyes: 'hazel', hair: 'Hair_Long', hairColor: '#6b4423', top: 'Top_Long', topColor: '#8fae9a', topAccent: '#f6f1e7', topPattern: 'none', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#8a5a3a', shoes: 'Shoes_Sandals', shoesColor: '#6b4a30' },
     wear: [{ id: 'ukulele' }],
-    day: [{ h: 9, at: 'bay:bench', do: 'strumSit' }, { h: 13, at: [17.4, 196.4], yaw: 0.5, do: 'strum' }, { h: 17.6, at: 'fire:stool', do: 'strumSit' }, { h: 23.4, at: 'home:campTent', do: 'inside' }],
+    day: [{ h: 9, at: 'bay:bench', do: 'strumSit' }, { h: 13, at: [17.4, 196.4], yaw: 0.5, do: 'strum' }, { h: 15.2, at: 'village:tree', do: 'strumSit', far: true }, { h: 17.6, at: 'fire:stool', do: 'strumSit', far: true }, { h: 23.4, at: 'home:gui', do: 'inside', far: true }],
   },
   {
     id: 'shitou',
     look: { ...plain, body: 'male', skin: 3, eyes: 'dark', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Tee', topColor: '#6a7a4a', topAccent: '#4a5634', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#5a4a38', swimColor: '#4a4a52', over: 'Over_Vest', overColor: '#d9743a', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', hat: 'Hat_Bucket', hatColor: '#6a7a4a' },
     wear: [{ id: 'rucksack', tint: 0xd9743a }],
-    day: [{ h: 5.4, at: 'trail:head', do: 'wake' }, { h: 5.9, at: 'trail:head', do: 'guide' }, { h: 8.4, at: 'trail:sign', do: 'hammer' }, { h: 10.3, at: 'trail:head', do: 'guide' }, { h: 11.6, at: 'trail:fork', do: 'guide' }, { h: 14.6, at: 'trail:head', do: 'guide' }, { h: 17.8, at: 'pavilion:1', do: 'chatSit', far: true }, { h: 19.8, at: 'fire:a', do: 'chat', far: true }, { h: 22, at: 'home:trailTent', do: 'inside', far: true }],
+    day: [{ h: 5.4, at: 'village:block', do: 'wake', far: true }, { h: 5.9, at: 'trail:head', do: 'guide', far: true }, { h: 8.4, at: 'trail:sign', do: 'hammer' }, { h: 10.3, at: 'trail:head', do: 'guide' }, { h: 11.6, at: 'trail:fork', do: 'guide' }, { h: 14.6, at: 'trail:head', do: 'guide' }, { h: 17.8, at: 'pavilion:1', do: 'chatSit', far: true }, { h: 19.8, at: 'fire:a', do: 'chat', far: true }, { h: 22, at: 'home:shi', do: 'inside', far: true }],
   },
   {
     id: 'xiaolin',
     look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
-    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }],
+    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }, { id: 'ringPlain' }],
     day: [{ h: 8.2, at: [-6.6, 213], yaw: 0.35, do: 'photo' }, { h: 11.8, at: 'bay:picnicA', do: 'chatSit' }, { h: 14, at: [20.6, 202.8], yaw: 0.2, do: 'photo' }, { h: 16.8, at: [-84, 212.6], yaw: -0.25, do: 'photo' }, { h: 18.6, at: [-84, 212.6], yaw: -0.25, do: 'propose' }, { h: 20.4, at: 'home:villa', do: 'inside' }],
   },
   {
     id: 'xiaoya',
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Long', hairColor: '#2a1d17', top: 'Top_Tank', topColor: '#e8799a', topAccent: '#f6f1e7', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', bottomPattern: 'floral', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#e8d9bd', hat: 'Hat_Straw', hatColor: '#e8799a' },
+    wear: [{ id: 'ringStone' }],
     day: [{ h: 8.2, at: [-5.4, 216.4], yaw: 3.5, do: 'pose' }, { h: 11.8, at: 'bay:picnicB', do: 'chatSit' }, { h: 14, at: [21.4, 206.4], yaw: 3.36, do: 'pose' }, { h: 16.8, at: [-84.9, 216], yaw: 2.9, do: 'pose' }, { h: 18.2, at: [-64, 217.5], yaw: 0.6, do: 'shells' }, { h: 20.3, at: 'home:villa', do: 'inside' }],
   },
   // ---- the restaurant, open day and night
