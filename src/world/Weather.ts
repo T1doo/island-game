@@ -58,6 +58,9 @@ function planOf0(day: number): 'wet' | 'grey' | 'fair' {
   return r < 0.44 ? 'wet' : r < 0.78 ? 'grey' : 'fair';
 }
 
+/** The plan of a day whose night has been promised to somebody (stories/Glow.ts): the sea shines, and no storm comes up. */
+const promised = (p: DayPlan): DayPlan => ({ ...p, night: 'glow', spells: p.spells.filter((s) => s.at < 19) });
+
 const STORE = 'island.weather.v1';
 const approach = (from: number, to: number, dt: number, takes: number) => { const v = from + (to - from) * (1 - Math.exp(-dt * 2.3 / takes)); return Math.abs(v - to) < 0.0015 ? to : v; };
 const ramp = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -89,19 +92,28 @@ export class Weather {
   dayMinutes = 20;
 
   constructor(private persist: boolean) {
-    if (persist) try { const s = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (s && s.day >= 1) this.day = Math.floor(s.day) + 1; } catch { /* starts at day 1 */ }
-    this.plan = planOf(this.day);
+    if (persist) try { const s = JSON.parse(localStorage.getItem(STORE) ?? 'null'); if (s && s.day >= 1) { this.day = Math.floor(s.day) + 1; this.glows = s.glow ?? 0; } } catch { /* starts at day 1 */ }
+    this.plan = this.planFor(this.day);
     this.save();
   }
-  private save(): void { if (this.persist) try { localStorage.setItem(STORE, JSON.stringify({ day: this.day })); } catch { /* private window */ } }
+  /** the day whose night the sea is going to shine whatever was planned; 0: none */
+  private glows = 0;
+  private planFor(day: number): DayPlan { return day === this.glows ? promised(planOf(day)) : planOf(day); }
+  /** Before the night after next the sea is going to shine: tonight if it was to do so anyway and there is still time, else tomorrow. Returns the day. */
+  promiseGlow(): number {
+    const tonight = this.hour < 21 && this.plan.night === 'glow' ? this.day : 0, day = tonight || this.day + 1;
+    if (!tonight && this.planFor(day).night !== 'glow') { this.glows = day; this.save(); }
+    return day;
+  }
+  private save(): void { if (this.persist) try { localStorage.setItem(STORE, JSON.stringify({ day: this.day, ...(this.glows ? { glow: this.glows } : {}) })); } catch { /* private window */ } }
 
   get rain(): number { return this.air.rain; }
   get storm(): number { return this.air.storm; }
   /** raining hard enough to look for a roof */
   get pouring(): boolean { return this.air.rain > 0.22; }
   /** what tonight has in store; before six in the morning that is still last evening's night */
-  get tonight(): NightEvent { return (this.hour >= 0 && this.hour < 6 ? planOf(this.day - 1) : this.plan).night; }
-  get tomorrow(): DayPlan { return planOf(this.day + 1); }
+  get tonight(): NightEvent { return (this.hour >= 0 && this.hour < 6 ? this.planFor(this.day - 1) : this.plan).night; }
+  get tomorrow(): DayPlan { return this.planFor(this.day + 1); }
   /** it is dark and something special is going on */
   get happening(): NightEvent { return this.event; }
   /** 0..1, 0 = new moon, 0.5 = full. The first night has a moon that is nearly full. */
@@ -138,7 +150,7 @@ export class Weather {
   }
 
   update(dt: number, hour: number, sunHeight: number): void {
-    if (this.hour >= 0 && hour < this.hour - 12) { this.day++; this.plan = planOf(this.day); this.save(); }
+    if (this.hour >= 0 && hour < this.hour - 12) { this.day++; this.plan = this.planFor(this.day); this.save(); }
     const first = this.hour < 0, moving = Math.abs(hour - this.hour) > 1e-7;
     this.hour = hour;
     let want = this.planned(hour);

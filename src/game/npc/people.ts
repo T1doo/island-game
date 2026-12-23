@@ -93,6 +93,8 @@ export const ACTS = {
   /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
   gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
   vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
+  /** 陈伯, with something to give away (stories/Glow.ts) */
+  lamp: { listen: 'n_staff', talk: ['n_staff'], keep: ['mastLamp'], steps: [{ a: 'n_staff', t: 20, hold: ['mastLamp'] }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
@@ -132,6 +134,8 @@ export interface Person {
   look: Partial<Look>;
   /** always worn */
   wear?: { id: ThingId; tint?: number }[];
+  /** what they hold only in one of the stories (stories/) */
+  has?: ThingId[];
   day: Stop[];
   /** hurries instead of strolling */
   runs?: boolean;
@@ -174,7 +178,7 @@ export const PEOPLE: Person[] = [
   {
     id: 'chenbo',
     look: { ...plain, body: 'male', skin: 4, eyes: 'grey', hair: 'Hair_Buzzed', hairColor: '#cfccc6', top: 'Top_Long', topColor: '#6f8391', topAccent: '#4d5f6b', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#6a5c44', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', beard: true },
-    wear: [{ id: 'hatBamboo' }],
+    wear: [{ id: 'hatBamboo' }], has: ['mastLamp'],
     day: [{ h: 4.8, at: 'pier:end', do: 'fish' }, { h: 9.4, at: 'pier:log', do: 'mend' }, { h: 13, at: 'pier:bench', do: 'fan' }, { h: 16, at: 'pier:end', do: 'fish' }, { h: 19.4, at: 'pier:bench', do: 'sit' }, { h: 21.4, at: 'home:shed', do: 'inside' }],
   },
   {

@@ -90,6 +90,7 @@ import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { Glow } from './stories/Glow';
 import { Lagoon } from './stories/Lagoon';
 import { Ring } from './stories/Ring';
 import { Print } from './stories/Print';
@@ -1018,9 +1019,10 @@ export class Game {
     const { play, npcs, talk } = this;
     const stories = new Stories({
       ...play.ctx, weather: this.weather, npcs, scene: new Scene(npcs, this.player), print: new Print(), touch: mobile || this.touch.active,
-      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true),
+      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true), talk: (who) => { const n = npcs.byId(who); if (n) talk.start(n); },
     }, persist, (id) => talk.met(id));
     stories.add(new Ring(stories.ctx, stories, (...a) => play.fireworks.launch(...a)));
+    stories.add(new Glow(stories.ctx, stories));
     return stories;
   }
 

@@ -33,6 +33,8 @@ export interface StoryCtx extends PlayCtx {
   scene: Scene; print: Print;
   /** the player says something in the conversation that is going on, and this is the answer (Talk.tell) */
   tell: (said: string, line: string, only?: Chip[], typed?: (text: string) => void) => void;
+  /** begin a conversation with somebody who is at hand */
+  talk: (who: string) => void;
   /** over with the conversation, without a goodbye */
   leave: () => void;
   touch: boolean;

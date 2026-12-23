@@ -92,6 +92,10 @@ export const THINGS = {
   cameraHung: { model: 'camera', place: { on: 'neck', at: [0, -0.255, 0.165] }, small: true },
   /** the picker's basket, the same as the player's (tea/Picking.ts) */
   teaBasket: { model: 'teaBasket', make: filledBasket, place: { on: 'hip' } },
+  /** the stories of the residents (tools/blender/scenery_tales.py) */
+  mastLamp: { model: 'taleLamp', place: { on: 'fistR', level: true }, when: '!tale.glow' },
+  sheet: { model: 'taleSheet', place: { on: 'fistL' }, small: true },
+  threeDays: { model: 'taleDrink', place: { on: 'palmL', level: true }, small: true },
   /** 小林 and 小雅, once he has asked */
   ringPlain: { model: 'ringPlain', make: () => band(false), place: { on: 'finger' }, small: true, when: 'tale.ring' },
   ringStone: { model: 'ringStone', make: () => band(true), place: { on: 'finger' }, small: true, when: 'tale.ring' },
@@ -321,8 +325,8 @@ export function shownOf(p: { wear?: { id: ThingId }[] }, held: readonly ThingId[
 }
 
 /** Everything a person will need in the course of their day: what they always wear and what they work with. */
-export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; day: { do: ActId }[] }): { id: ThingId; tint?: number }[] {
-  const out = [...(p.wear ?? [])];
+export function thingsOf(p: { wear?: { id: ThingId; tint?: number }[]; has?: ThingId[]; day: { do: ActId }[] }): { id: ThingId; tint?: number }[] {
+  const out = [...(p.wear ?? []), ...(p.has ?? []).map((id): { id: ThingId; tint?: number } => ({ id }))];
   for (const s of p.day) {
     const act: Act = ACTS[s.do];
     for (const id of [...(act.keep ?? []), ...(act.carry ?? []), ...act.steps.flatMap((x) => x.hold ?? [])]) if (!out.some((o) => o.id === id)) out.push({ id, tint: id === 'staff' ? 0xe8503a : undefined });

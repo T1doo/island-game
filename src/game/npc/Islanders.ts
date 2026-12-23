@@ -143,6 +143,8 @@ export class Islanders {
     if (!n.talking && !n.cue && (n.hidden || n.distance > 40 && !this.sees(n.pos, 2)) && !this.sees({ x: spot.x, y, z: spot.z }, 2)) n.warp(this.host.hour());
     return n;
   }
+  /** A place by its name. */
+  place(name: string): Spot | undefined { return this.host.spots.named.get(name); }
   /** Back to the day's business; at once when nobody is looking. */
   dismiss(id: string): void {
     const n = this.byId(id);
