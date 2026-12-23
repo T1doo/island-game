@@ -26,17 +26,25 @@ const COLS = 4;
 
 /** Where the paths part, and what is written there. The post itself finds its place beside the path. */
 const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just near by */ fixed?: true; arms: Arm[] }[] = [
-  { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', { to: 'pier', name: '老栈桥渔村' }] },
-  { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', 'park', { to: 'pier', name: '老栈桥渔村' }] },
+  { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, 'park', { to: 'camp', name: '海滩营地' }] },
+  { id: 'park', at: [-239.2, 201.7], arms: ['park', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'clearing', at: [-88, 90], arms: [{ to: 'trailhead', name: '登山口' }, 'windmill', 'banyan', { to: 'cliffs', name: '风之崖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'fork', at: [-32, -17], fixed: true, arms: [{ to: 'summit', name: '望海峰' }, 'pool', { to: 'surf', name: '长浪滩' }, { to: 'spawn', name: '月牙湾' }] },
-  { id: 'meadowTurn', at: [-176, 47], arms: ['bambooGrove', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
+  { id: 'meadowTurn', at: [-176, 47], arms: ['bambooGrove', 'mirrorBeach', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
+  { id: 'mirrorTurn', at: [-333.4, 28.4], arms: ['mirrorBeach', 'bambooGrove', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
+  { id: 'mirrorBeach', at: [-446.6, 40.6], arms: [{ text: '赶海小棚', sub: '捉蛏子 · 耙花蛤', towards: [-456, 52], tint: SEA }, 'shadowDial', 'flowerGallery', 'bambooGrove', 'clearing'] },
   { id: 'lakeTurn', at: [-248, -19], arms: ['forestLake', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'basalt', 'archery', 'clearing'] },
   { id: 'lookout', at: [-414.5, -228], arms: ['basalt', { to: 'cliffs', name: '观景亭' }, { to: 'clearing', name: '林间空地' }] },
   { id: 'shore', at: [-505, -216.5], arms: [{ text: '潮池', sub: '蹲下来看看', towards: [-541, -250], tint: SEA }, { text: '海水喷泉', sub: '站上去试试', towards: [-575.3, -254.5], tint: SEA }, { to: 'cliffs', name: '风之崖' }] },
-  { id: 'cafe', at: [52, 170], arms: ['cafe', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
-  { id: 'restaurant', at: [150, 219], arms: ['restaurant', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
+  // the two paths along the coast
+  { id: 'coastWest', at: [-542.6, -209], arms: ['sunsetDeck', 'shadowDial', 'mirrorBeach', 'flowerGallery', 'basalt'] },
+  { id: 'coastNorth', at: [-519.5, -284.4], arms: ['sealView', 'whaleBones', { text: '沉船湾', sub: '沙滩上有漂流瓶', towards: [-300, -354], tint: SEA }, 'basalt'] },
+  { id: 'coastLagoon', at: [-322, 202.8], arms: ['flowerGallery', 'mirrorBeach', 'shadowDial', 'sunsetDeck', { to: 'lagoonDock', name: '翡翠泻湖' }] },
+  { id: 'wreckBay', at: [-287.6, -351.8], arms: ['whaleBones', { to: 'sealView', name: '望帆台' }, { text: '潮音洞口', sub: '沿悬崖下的木栈道', towards: [-60, -368], tint: SEA }] },
+  { id: 'cafe', at: [52, 170], arms: ['cafe', 'sevenDays', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'restaurant', at: [150, 219], arms: ['restaurant', 'sevenDays', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
   { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, { to: 'stationHamlet', name: '小火车站' }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'raftDock', at: [170, 87], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'riverBridge', name: '溪谷廊桥' }] },
   { id: 'potteryTurn', at: [196.4, 121], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'pier', name: '老栈桥渔村' }] },
@@ -49,11 +57,14 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'turtleTurn', at: [394.6, 173.2], arms: ['turtleBeach', 'teaHouse', { to: 'surf', name: '长浪滩' }] },
   { id: 'turtleBeach', at: [427.6, 247.4], arms: ['turtleBeach', { to: 'stationTea', name: '小火车站' }, 'teaHouse', { to: 'surf', name: '长浪滩' }] },
   { id: 'springsTurn', at: [488, 62], arms: ['hotSpring', { to: 'cableLow', name: '缆车站' }, 'hotel', { to: 'fork', name: '三岔口' }] },
-  { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, { to: 'surf', name: '长浪滩' }] },
+  { id: 'springs', at: [356.4, -196.4], arms: [{ text: '泉眼', sub: '煮温泉蛋', towards: [340, -193.8] }, 'seaFall', { to: 'surf', name: '长浪滩' }] },
+  { id: 'springsTop', at: [305.4, -193], arms: ['seaFallTop', 'hotSpring'] },
+  { id: 'seaFall', at: [283.4, -293.4], arms: [{ text: '水帘后面', sub: '小心脚下湿滑', towards: [259, -309], tint: SEA }, { text: '鲣鸟岩架', sub: '慢慢走近', towards: [254.7, -317.4], tint: SEA }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
+  { id: 'seaFallTop', at: [249.6, -278.6], arms: [{ text: '绳降台', sub: '扣好绳子再下', towards: [245.1, -282.7], tint: SEA }, 'hotSpring'] },
   { id: 'cableTurn', at: [441, -110], arms: [{ to: 'cableLow', name: '缆车 · 听涛站' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
   { id: 'mangrove', at: [418.5, -146], arms: ['mangrove', 'hotSpring', { to: 'cableLow', name: '缆车 · 听涛站' }, { to: 'surf', name: '长浪滩' }] },
   { id: 'cableHill', at: [138.6, -183.6], arms: [{ to: 'cableTop', name: '缆车 · 揽云站' }, 'watchtower', { to: 'summit', name: '望海峰' }, { to: 'fork', name: '三岔口' }] },
-  { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, 'park', { to: 'camp', name: '海滩营地' }] },
 ];
 
 /**

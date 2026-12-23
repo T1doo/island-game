@@ -6,10 +6,12 @@ import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
+import { mendPictures } from './ui/pictures';
 import { Splash } from './ui/splash/Splash';
 import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
+mendPictures();
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
 halveTextures();
 const $ = (id: string) => document.getElementById(id)!;

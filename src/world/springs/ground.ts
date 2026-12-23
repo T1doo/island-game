@@ -1,4 +1,5 @@
 import type { GameAssets } from '../../core/Assets';
+import { resample, soften } from '../Streams';
 import PLAN from './plan.json';
 import SHAPE from './shape.json';
 
@@ -19,10 +20,16 @@ const PATH: readonly (readonly [number, number])[] = [
   [490, 65.7], [486.5, 56], [485.5, 42], [488, 24], [487.5, 6], [484, -12], [480.5, -30], [474.5, -48], [467, -66], [458, -82], [449.5, -97], [440, -113], [429, -129.5], [418.5, -144], [407.5, -158.5],
   [395, -171], [381.5, -182], [367, -190.5], [357, -195.5], [352.5, -197.6], [346.5, -195.8], [340, -193.8], [333, -193.6], [326.5, -194.4], [320, -194.4], [314.5, -192.6], [309.5, -192.8], [305, -195], [301.2, -196.2],
 ];
-/** What the lowest pool gives away runs down to the sea as a narrow warm brook: x, z, width. */
-export const BROOK: readonly (readonly [number, number, number])[] = [
-  [348.6, -206.4, 0.9], [352, -207.4, 0.9], [357, -208, 1], [363, -207.6, 1], [369, -206.6, 1.1], [375, -207, 1.1], [381, -208.6, 1.2], [388, -209.8, 1.2], [396, -209.8, 1.3], [403, -210.2, 1.5], [410, -211, 1.8], [416, -212.2, 2.4], [421, -213, 3],
+/**
+ * What the lowest pool gives away runs down to the sea as a narrow warm brook: x, z, width of the water. It winds between the
+ * palms, and over the open sand it swings from side to side, grows broad and shallow and fans out where the waves come up.
+ */
+const BENDS: readonly (readonly [number, number, number])[] = [
+  [348.6, -206.4, 0.9], [352, -207.5, 1], [357, -208, 1.1], [361.5, -207.4, 1.1], [366, -206.2, 1.2], [370.5, -205.1, 1.2], [375, -205.6, 1.3], [378.5, -208, 1.3], [382, -209.7, 1.4], [386.5, -211.2, 1.6],
+  [391, -210.6, 1.9], [395, -208.4, 2.1], [399, -207.2, 2.1], [403, -208.6, 2.2], [406.8, -211, 2.6], [410.6, -212, 3.4], [414.4, -211.4, 4.6], [418, -211.4, 6.5],
 ];
+/** The same line, a point on every metre. */
+export const BROOK: readonly (readonly [number, number, number])[] = resample(BENDS.map(([x, z, w]) => [x, 0, z, w]), 1).map(([x, , z, w]) => [x, z, w]);
 /** Paved places: the forecourt at the foot, and the look-out by the source. Middle, radius, height. */
 export const COURT = { x: 353.2, z: -199.6, r: 3.3, y: 4.02 } as const;
 export const LOOKOUT = { x: 299.6, z: -196.8, r: 2.7, y: 21.62 } as const;
@@ -69,17 +76,28 @@ export function shoreAt(b: Pick<Basin, 'id' | 'x' | 'z'>, x: number, z: number):
   const s = SHORE[b.id], dx = x - b.x, dz = z - b.z, a = Math.atan2(dz, dx) / (2 * Math.PI) * s.length, i = Math.floor(a), t = a - i, n = s.length;
   return Math.hypot(dx, dz) - (s[((i % n) + n) % n] * (1 - t) + s[(((i + 1) % n) + n) % n] * t);
 }
-/** The small lanterns on the rims: which pool, and the way from its middle (0 is down the slope, positive towards the steps). */
-const ON_RIM: readonly [string, number][] = [['b1', 1.3], ['b3', 0.9], ['b4', -0.7], ['b5', 1.2], ['b7', 0.1], ['b8', 1.1], ['b9', -1.2], ['b10', 0.3], ['b11', 1.2], ['b12', -1.1], ['b13', 0.9], ['b14', -0.9], ['b15', 0.6], ['b16', -1.2], ['b16', 0.35]];
-export const RIM_LIGHTS = ON_RIM.map(([id, a]) => {
-  const b = BASINS.find((q) => q.id === id)!, n = SHORE[id].length, t = ((a / (2 * Math.PI)) % 1 + 1) % 1 * n, i = Math.floor(t), r = SHORE[id][i % n] * (1 - t + i) + SHORE[id][(i + 1) % n] * (t - i) + 0.17;
-  return { x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r, y: b.y + 0.045, yaw: Math.PI / 2 - a };
-});
+/** The small lanterns on the rims: the generator has looked for a level place and let the lime grow up round their feet (`lights` in plan.json). */
+export const RIM_LIGHTS = SHAPE.lights.map(([x, y, z, yaw]) => ({ x, y, z, yaw }));
+/** How much of the ground at a point the stone hides, 0 to 1; earth and grass come up between its blocks. */
+export function stoneOver(x: number, z: number): number {
+  const c = SHAPE.cover, i = Math.floor((x - c.x) / c.s), j = Math.floor((z - c.z) / c.s);
+  return i < 0 || j < 0 || i >= c.w || j >= c.rows.length ? 0 : Number(c.rows[j][i]) / 9;
+}
 /** Distance from the nearest pool's shore, metres. */
 export function springEdge(x: number, z: number): number {
   let d = 99;
   for (const b of BASINS) d = Math.min(d, Math.hypot(x - b.x, z - b.z) - b.r > 6 ? 99 : shoreAt(b, x, z));
   return Math.min(d, Math.hypot(x - EGG_HOLE.x, z - EGG_HOLE.z) - EGG_HOLE.r);
+}
+
+/** Distance from the middle of the path; positive on its right as one goes up. */
+export function fromPath(x: number, z: number): number {
+  let best = 99, side = 1;
+  for (let k = 1; k < PATH.length; k++) {
+    const [ax, az] = PATH[k - 1], [bx, bz] = PATH[k], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < best) { best = d; side = Math.sign(dx * (z - az) - dz * (x - ax)) || 1; }
+  }
+  return best * side;
 }
 
 /** Distance from the brook, and how far along it (in points of BROOK). */
@@ -105,29 +123,64 @@ export function applySprings(assets: GameAssets): void {
     if (springEdge(px, pz) < 1.2) continue;
     h[k] += (y - h[k]) * (1 - step(r, r + blend, Math.hypot(px - x, pz - z)));
   }
-  // the brook's bed lies under the lower of its two banks and never climbs
-  const was = h.slice(), ground = (x: number, z: number) => was[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)], bed: number[] = [];
-  BROOK.forEach(([x, z, w], i) => {
+  // the brook lies a little under the lower of its two banks and never climbs; its bed is a shallow bowl that rises on past the
+  // water's edge, so that the ground itself draws the shore
+  const was = h.slice(), ground = (x: number, z: number) => was[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
+  line = BROOK.map(([x, z, w], i) => {
     const a = BROOK[Math.max(0, i - 1)], b = BROOK[Math.min(BROOK.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
     let low = Infinity;
-    for (const d of [-w / 2 - 1.2, -w / 2, 0, w / 2, w / 2 + 1.2]) low = Math.min(low, ground(x + nx * d, z + nz * d));
-    bed.push(Math.min(low - 0.34, i ? bed[i - 1] - 0.04 : Infinity));
+    for (const d of [-w / 2 - 1, -w / 2, 0, w / 2, w / 2 + 1]) low = Math.min(low, ground(x + nx * d, z + nz * d));
+    return [x, low - 0.12, z, w];
   });
-  line = BROOK.map(([x, z, w], i) => [x, Math.max(bed[i] + 0.2, -0.05), z, w]);
+  const falls = () => { for (let i = 1; i < line.length; i++) line[i][1] = Math.min(line[i][1], line[i - 1][1] - 0.012); };
+  falls(); soften(line, 1, 4); falls();
+  for (const q of line) q[1] = Math.max(q[1], -0.05);
   const x0 = BROOK[0][0] - 4, x1 = BROOK[BROOK.length - 1][0] + 4;
-  for (let j = Math.floor((-218 + half) / cell); j < (-200 + half) / cell; j++) for (let i = Math.floor((x0 + half) / cell); i < (x1 + half) / cell; i++) {
-    const x = i * cell - half, z = j * cell - half, [d, at] = brookAt(x, z), q = Math.min(BROOK.length - 2, Math.floor(at)), w = BROOK[q][2] + (BROOK[q + 1][2] - BROOK[q][2]) * (at - q);
-    if (d < w + 1.5) h[j * n + i] += (Math.min(h[j * n + i], bed[q] + (bed[q + 1] - bed[q]) * (at - q)) - h[j * n + i]) * (1 - step(w * 0.5 + 0.2, w * 0.5 + 1.6, d));
+  /** Distance from the middle of the brook, its level and its width there. */
+  const brook = (x: number, z: number): [number, number, number] => { const [d, at] = brookAt(x, z), q = Math.min(line.length - 2, Math.floor(at)), t = at - q; return [d, line[q][1] + (line[q + 1][1] - line[q][1]) * t, line[q][3] + (line[q + 1][3] - line[q][3]) * t]; };
+  for (let j = Math.floor((-222 + half) / cell); j < (-198 + half) / cell; j++) for (let i = Math.floor((x0 + half) / cell); i < (x1 + half) / cell; i++) {
+    const x = i * cell - half, z = j * cell - half, [d, level, w] = brook(x, z), r = Math.max(1.1, w / 2), k = j * n + i;
+    if (d < r + 3) h[k] = Math.min(h[k], level + 0.13 * ((d / r) ** 2 - 1) + 4 * step(r + 1.6, r + 3, d));
   }
-  // bare ground under the stone, silt and pebbles in the brook
+  // no grass under the stone (but right up to it), silt and pebbles in the brook
   const m = assets.mapSize, px = size / m, sp = assets.splat;
   for (let b = Math.floor((-222 + half) / px); b < (-184 + half) / px; b++) for (let a = Math.floor((290 + half) / px); a < (x1 + half) / px; a++) {
     const x = (a + 0.5) * px - half, z = (b + 0.5) * px - half, o = (b * m + a) * 4;
-    let bare = x < 356 ? 1 - step(0.7, 2, springEdge(x, z)) : 0;
+    let bare = step(0.35, 0.95, stoneOver(x, z));
     for (const [cx, cz, r] of PADS) bare = Math.max(bare, 1 - step(r - 0.5, r + 0.3, Math.hypot(x - cx, z - cz)));
     if (bare > 0) { sp[o + 1] = Math.max(sp[o + 1], 235 * bare); sp[o + 2] *= 1 - bare; sp[o] *= 1 - bare; }
-    const d = x > x0 ? 1 - step(0.7, 1.8, brookAt(x, z)[0]) : 0;
-    if (d > 0 && sp[o] < 150) { sp[o + 1] = Math.max(sp[o + 1] * (1 - d), 120 * d); sp[o] = Math.max(sp[o] * (1 - d), 110 * d); sp[o + 2] *= 1 - d; }
+    if (x < x0) continue;
+    const [off, level, w] = brook(x, z), d = 1 - step(w / 2, w / 2 + 1, off);
+    // the sand beside it is dark and wet, less so the higher it lies
+    const wet = (1 - step(w / 2 - 0.1, w / 2 + 1.1 + 0.4 * Math.sin(x * 1.7 + z) * Math.sin(x * 0.6 - z * 1.3), off)) * (1 - step(0.25, 0.8, assets.height[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)] - level));
+    assets.aux[o + 3] = Math.min(assets.aux[o + 3], 255 * (1 - 0.9 * wet));
+    if (d > 0 && sp[o] < 150) { const silt = 1 - step(w / 2 - 0.2, w / 2 + 0.5, off); sp[o + 1] = Math.max(sp[o + 1] * (1 - d), 120 * d * (1 - silt * 0.7)); sp[o] = Math.max(sp[o] * (1 - d), 110 * d + 120 * silt); sp[o + 2] *= 1 - d; }
   }
+  plant(assets, brook);
   assets.meta.paths.push({ id: 'springs', pts: PATH.map(([x, z]) => [x, was[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)], z]) });
+}
+
+/** Nothing grows in the brook; pebbles lie along it, and ferns where it is shady. */
+function plant(assets: GameAssets, brook: (x: number, z: number) => [number, number, number]): void {
+  const { meta, veg } = assets, lists: Record<string, number[]> = {}, x0 = BROOK[0][0] - 2, x1 = BROOK[BROOK.length - 1][0] + 2;
+  const near = (x: number, z: number) => x > x0 && x < x1 && z > -222 && z < -198;
+  for (const [type, info] of Object.entries(meta.veg)) {
+    const l: number[] = lists[type] = [], gap = type === 'palm' ? 0.4 : /^(bush|tropic|shrub)/.test(type) ? 1 : 0.4;
+    for (let k = info.offset / 4; k < info.offset / 4 + info.count * 4; k += 4) {
+      if (near(veg[k], veg[k + 1])) { const [d, , w] = brook(veg[k], veg[k + 1]); if (d < w / 2 + gap) continue; }
+      l.push(veg[k], veg[k + 1], veg[k + 2], veg[k + 3]);
+    }
+  }
+  let seed = 2207;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 110; i++) {
+    const q = Math.floor(rnd() * (BROOK.length - 9)), a = BROOK[q], b = BROOK[q + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), side = rnd() < 0.5 ? -1 : 1, fern = i % 4 === 0;
+    if (fern && a[0] > 384) continue;
+    const off = side * (a[2] / 2 + (fern ? 0.7 + rnd() * 0.8 : -0.3 + rnd() * rnd() * 1.1)), x = a[0] - (b[1] - a[1]) / l * off, z = a[1] + (b[0] - a[0]) / l * off;
+    lists[fern ? 'fern' : 'rockA']?.push(x, z, rnd() * 6.283, fern ? 0.45 + rnd() * 0.4 : 0.14 + rnd() * rnd() * 0.42);
+  }
+  const packed = new Float32Array(Object.values(lists).reduce((s, l) => s + l.length, 0)), info: typeof meta.veg = {};
+  let o = 0;
+  for (const [type, l] of Object.entries(lists)) { packed.set(l, o); info[type] = { ...meta.veg[type], offset: o * 4, count: l.length / 4 }; o += l.length; }
+  assets.veg = packed; meta.veg = info;
 }

@@ -46,7 +46,7 @@ const AS_DRAWN = new Set([
 /** Metres from which the far model of a set piece is drawn, if it has one. */
 const FAR = 24;
 /** The same for things that are large and seen whole from further away. */
-const FAR_OF: Record<string, number> = { farmArbour: 42, orangeTree: 34, mangoTree: 36, lycheeTree: 34, treeHouse: 75, treeDeck: 75, canopyFirst: 60, canopySecond: 60, canopyThird: 70, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60, watchtower: 60, climbShelter: 45, strawButt: 32, slideRail: 45, gourdFrame: 45, strawBank: 45, archeryShed: 45, lakeJetty: 45, brookBridge: 40, waterSlide: 60, railHamlet: 70, railTea: 70, railSurf: 70, railTower: 70, railCoal: 40, cableHall: 70, cableTop: 45, cableLow: 45, cableTowerA: 70, cableTowerB: 70, cableTowerC: 70, mangroveDock: 45, mangroveHide: 45 };
+const FAR_OF: Record<string, number> = { farmArbour: 42, orangeTree: 34, mangoTree: 36, lycheeTree: 34, sunsetDeck: 60, seaBalcony: 60, boatSeat: 40, whaleBones: 60, shadowTerrace: 40, flowerVaultA: 45, flowerVaultB: 45, flowerVaultC: 45, treeHouse: 75, treeDeck: 75, canopyFirst: 60, canopySecond: 60, canopyThird: 70, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60, watchtower: 60, climbShelter: 45, strawButt: 32, slideRail: 45, gourdFrame: 45, strawBank: 45, archeryShed: 45, lakeJetty: 45, brookBridge: 40, waterSlide: 60, railHamlet: 70, railTea: 70, railSurf: 70, railTower: 70, railCoal: 40, cableHall: 70, cableTop: 45, cableLow: 45, cableTowerA: 70, cableTowerB: 70, cableTowerC: 70, mangroveDock: 45, mangroveHide: 45 };
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */
@@ -98,7 +98,7 @@ export class Dressing {
   }
 
   /** A painted sign: text on a board-coloured or clear ground. `w` × `h` metres, facing +Z before `yaw`. */
-  label(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { color?: string; bg?: string; tilt?: number; sub?: string } = {}): void {
+  label(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { color?: string; bg?: string; tilt?: number; sub?: string; /** a sign that shines by itself, so much */ lit?: number } = {}): void {
     const cv = document.createElement('canvas');
     const px = 96;
     cv.width = Math.round(w * px * 2); cv.height = Math.round(h * px * 2);
@@ -119,7 +119,7 @@ export class Dressing {
       g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0 }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0, ...(o.lit ? { emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: o.lit } : {}) }));
     mesh.position.set(x, y, z); mesh.rotation.set(o.tilt ?? 0, yaw, 0, 'YXZ');
     const holder = new THREE.Group(); holder.add(mesh);
     this.group.add(holder);

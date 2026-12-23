@@ -5,7 +5,7 @@
  * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station. `cable`: a cabin in either station. `trade`: the trader's boat is in.
  */
 export const VIEWS = {
-  camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
+  camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], sevenDays: [30, 9.5, 2.8, 1.9, { at: [106.4, 219.4] }], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
   cafe: [0, 34, 7, 5], hotel: [62, 40, 9, 6], swimPlatform: [330, 10, 3, 0.4], ship: [305, 52, 9, 7], sailRace: [240, 15, 3, 1.2], pier: [312, 15, 3.6, 1.6, { at: [247.0, 286.6] }], surf: [52, 34, 7, 5.5], lodge: [14, 27, 5, 4.2], grove: [58, 25, 6, 4],
   lagoonDock: [20, 26, 7, 2], lighthouse: [312, 36, 5, 9], islet: [312, 13, 2.6, 2.6], clearing: [96, 14, 3.4, 2.2], plot: [185, 22, 4, 2], meadow: [240, 17, 3.6, 0.6], forestLake: [42, 19, 6, 0.6],
   banyan: [118, 17, 3, 3.6], mushrooms: [110, 9, 3, 1], bambooGrove: [205, 27, 17, 0], balloon: [122, 25, 3.6, 8], fork: [188, 11, 7, 0.6], pool: [32, 27, 7, 3.4, { at: [7, -58] }], riverBridge: [58, 15, 3.6, 2], waterMill: [20, 13, 4.4, 2],
@@ -17,10 +17,15 @@ export const VIEWS = {
   pottery: [292, 29, 7, 3.4, { at: [222, 100], y: 10.95 }],
   stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
   cableTop: [250, 21, 5.4, 3.0, { at: [170, -190.5], y: 103.05, cable: true }], cableLow: [62, 18, 4.4, 2.9, { at: [400, -105.5], y: 7.35, cable: true }],
+  seaFall: [108, 47, 9, 14.5, { at: [255, -301], y: 0 }], seaFallTop: [84, 13, 4.6, 0.7, { at: [243, -283.5], y: 47 }],
   mangrove: [60, 11, 2.5, 1.2, { at: [425.3, -159.9], y: 0 }],
+  mirrorBeach: [270, 16, 3.2, 1.8, { at: [-468, 44], y: 0.9 }],
   stoneRing: [176, 12.5, 4.4, 0.9], trader: [44, 15, 4.2, 1.6, { at: [19.4, 231], trade: true }],
   kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
+  park: [186, 10.5, 2, 3.5], parkCarousel: [150, 15, 3.4, 2.6, { y: 2.5 }], parkWheel: [307, 44.6, 4.5, 16.5, { y: 2.5 }], parkArena: [172, 15.5, 4, 2.2, { y: 1.85 }], parkCoaster: [101, 68, 5, 16, { at: [-268, 302], y: 0 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],
+  haulBeach: [215, 14, 3.2, 0.9, { at: [297, 298], y: 1.4 }],
+  sunsetDeck: [122, 9, 3.2, 1.5, { y: 2.42 }], shadowDial: [340, 7.6, 4.2, 0.3, { y: 1.46 }], flowerGallery: [222, 13, 2.4, 2.1, { y: 2.2 }], sealView: [318, 11, 3.6, 1.2, { at: [-431.5, -335], y: 5.46 }], whaleBones: [118, 17, 3.2, 1.9, { at: [-244, -350.4], y: 1.74 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [262, 8.5, 2, 1.45, { at: [-211, -208.6] }],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],
   'villa-V1': [8, 34, 8, 4], 'villa-V5': [300, 33, 8, 5], 'villa-V6': [20, 47, 10, 7], 'villa-V7': [166, 36, 7, 4], 'villa-V8': [12, 34, 7, 6],
