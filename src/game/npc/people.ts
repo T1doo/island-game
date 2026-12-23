@@ -93,6 +93,10 @@ export const ACTS = {
   /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
   gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
   vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
+  /** 小棠 by the fire, once 阿音 has said it (stories/Song.ts) */
+  jam: { ...STAND, steps: [{ a: 'n_shake', t: 13.4, hold: ['shaker'] }, { a: 'n_groove', t: 11.52 }, { a: 'n_laugh', t: 1.8 }] },
+  /** 陈伯, with something to give away (stories/Glow.ts) */
+  lamp: { listen: 'n_staff', talk: ['n_staff'], keep: ['mastLamp'], steps: [{ a: 'n_staff', t: 20, hold: ['mastLamp'] }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
   /** the bar on the roof, under the sky */
   stars: { ...COUNTER, steps: [{ a: 'n_polish', t: 13.2, hold: ['stemGlass', 'glassCloth'] }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_shake', t: 6.7, hold: ['shaker'] }, { a: 'n_groove', t: 7.68 }, { a: 'n_mop', t: 7.68, hold: ['glassCloth'] }, { a: 'n_yawn', t: 4.2 }] },
@@ -104,6 +108,11 @@ export const ACTS = {
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   /** under a roof while it rains */
   shelter: { ...STAND, steps: [{ a: 'n_dust', t: 2.3 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }, { a: 'n_akimbo', t: 6 }, { a: 'n_lookUp', t: 5 }] },
+  /** 七日滩 (weekDays.ts): behind the cloth of the shadow theatre, at its drum, at the long table, among the paper lanterns */
+  puppet: { ...STAND, steps: [{ a: 'n_arrange', t: 12.3 }, { a: 'n_groove', t: 7.68 }, { a: 'n_arrange', t: 8.2 }] },
+  drum: { listen: 'idle', talk: ['n_talkA'], steps: [{ a: 'drumming', t: 14 }, { a: 'n_listen', t: 4 }] },
+  feast: { sit: true, listen: 'chairTable', talk: ['n_sitTalk'], steps: [{ a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'chairTable', t: 2.5 }, { a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'n_sitTalk', t: 4.8 }, { a: 'chairTable', t: 3.4 }, { a: 'chairSip', t: 2.9, hold: ['feastCup'] }, { a: 'chairTable', t: 4.2 }] },
+  lanternDesk: { ...STAND, steps: [{ a: 'n_arrange', t: 8.2 }, { a: 'n_listen', t: 8 }, { a: 'n_lookUp', t: 8.6 }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
 } satisfies Record<string, Act>;
 export type ActId = keyof typeof ACTS;
@@ -132,6 +141,8 @@ export interface Person {
   look: Partial<Look>;
   /** always worn */
   wear?: { id: ThingId; tint?: number }[];
+  /** what they hold only in one of the stories (stories/) */
+  has?: ThingId[];
   day: Stop[];
   /** hurries instead of strolling */
   runs?: boolean;
@@ -163,6 +174,7 @@ export const PEOPLE: Person[] = [
     id: 'tang',
     dances: ['dance_hula', 'dance', 'dance_seaweed', 'dance_disco', 'dance_shuffle'],
     look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
+    has: ['sheet'],
     day: [{ h: 7.6, at: 'stall:drinks', do: 'mix' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:hut', do: 'inside' }],
   },
   {
@@ -174,7 +186,7 @@ export const PEOPLE: Person[] = [
   {
     id: 'chenbo',
     look: { ...plain, body: 'male', skin: 4, eyes: 'grey', hair: 'Hair_Buzzed', hairColor: '#cfccc6', top: 'Top_Long', topColor: '#6f8391', topAccent: '#4d5f6b', bottom: 'Bottom_Pants', bottomColor: '#8a7a5c', bottomAccent: '#6a5c44', swimColor: '#4a4a52', shoes: 'Shoes_Sandals', shoesColor: '#5a4030', beard: true },
-    wear: [{ id: 'hatBamboo' }],
+    wear: [{ id: 'hatBamboo' }], has: ['mastLamp'],
     day: [{ h: 4.8, at: 'pier:end', do: 'fish' }, { h: 9.4, at: 'pier:log', do: 'mend' }, { h: 13, at: 'pier:bench', do: 'fan' }, { h: 16, at: 'pier:end', do: 'fish' }, { h: 19.4, at: 'pier:bench', do: 'sit' }, { h: 21.4, at: 'home:shed', do: 'inside' }],
   },
   {
@@ -244,12 +256,13 @@ export const PEOPLE: Person[] = [
   {
     id: 'xiaolin',
     look: { ...plain, body: 'male', skin: 0, eyes: 'brown', hair: 'Hair_SimpleParted', hairColor: '#2a1d17', top: 'Top_Shirt', topColor: '#3fa88f', topAccent: '#f6e2b8', topPattern: 'palms', bottom: 'Bottom_Shorts', bottomColor: '#e8d9bd', bottomAccent: '#8a5a3a', swimColor: '#4f86d9', shoes: 'Shoes_Sandals', shoesColor: '#4a4a52' },
-    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }],
+    wear: [{ id: 'cameraStrap' }, { id: 'cameraHung' }, { id: 'ringPlain' }],
     day: [{ h: 8.2, at: [-6.6, 213], yaw: 0.35, do: 'photo' }, { h: 11.8, at: 'bay:picnicA', do: 'chatSit' }, { h: 14, at: [20.6, 202.8], yaw: 0.2, do: 'photo' }, { h: 16.8, at: [-84, 212.6], yaw: -0.25, do: 'photo' }, { h: 18.6, at: [-84, 212.6], yaw: -0.25, do: 'propose' }, { h: 20.4, at: 'home:villa', do: 'inside' }],
   },
   {
     id: 'xiaoya',
     look: { ...plain, body: 'female', skin: 1, eyes: 'brown', hair: 'Hair_Long', hairColor: '#2a1d17', top: 'Top_Tank', topColor: '#e8799a', topAccent: '#f6f1e7', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', bottomPattern: 'floral', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#e8d9bd', hat: 'Hat_Straw', hatColor: '#e8799a' },
+    wear: [{ id: 'ringStone' }],
     day: [{ h: 8.2, at: [-5.4, 216.4], yaw: 3.5, do: 'pose' }, { h: 11.8, at: 'bay:picnicB', do: 'chatSit' }, { h: 14, at: [21.4, 206.4], yaw: 3.36, do: 'pose' }, { h: 16.8, at: [-84.9, 216], yaw: 2.9, do: 'pose' }, { h: 18.2, at: [-64, 217.5], yaw: 0.6, do: 'shells' }, { h: 20.3, at: 'home:villa', do: 'inside' }],
   },
   // ---- the restaurant, open day and night
