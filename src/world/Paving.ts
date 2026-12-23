@@ -285,12 +285,27 @@ export class Paving {
       for (let i = 0; i <= n; i++) { g.push(ground(D(i))); r.push(roof(D(i))); if (r[i] > g[i]) { lo = Math.min(lo, g[i]); hi = Math.max(hi, r[i]); } }
       if (hi === -Infinity) continue;
       const val = (a: number[], d: number) => { const q = THREE.MathUtils.clamp((d - d0) / (d1 - d0) * n, 0, n - 1e-6), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
+      // beside steep field-stone steps level courses would only show as thin crooked plates: there one row of big stones carries
+      // the edge, each lying with the slope and sunk deep into it
+      const footed = (d: number) => this.wild && Math.abs(kerbTop(Math.min(d1, d + 0.7)) - kerbTop(Math.max(d0, d - 0.7))) > 0.22 && val(r, d) - val(g, d) < 0.75;
+      for (let d = d0; d1 - d > 0.12;) {
+        const l = Math.min(d1 - d, 0.34 + this.rnd() * 0.42), mid = d + l / 2, a = l / 2 + 0.012, high = val(r, mid) - val(g, mid);
+        d += l;
+        if (!footed(mid) || high < -0.12) continue;
+        const rim: P3[] = [], far = 0.03 + this.rnd() * 0.1, lean = (this.rnd() - 0.5) * 0.06, lift = this.rnd() * 0.05;
+        for (const [u, v] of [[-1, 0], [-0.86, 0.8], [-0.2, 1], [0.6, 0.94], [1, 0.4], [1, 0]]) {
+          const q = THREE.MathUtils.clamp(mid + a * u, d0, d1);
+          rim.push(pt(q, sd * (v ? out(q) + far * v * (0.85 + this.rnd() * 0.2) : out(q) - 0.2), roof(q) + 0.05 + lift + lean * u - 0.05 * v));
+        }
+        const at = pt(mid, sd * out(mid), 0);
+        part(mid).slab(rim, Math.max(0.3, high + 0.45), greened(this.tone(0.86), 0.5 * noise(at[0], at[2], 1.3, 53)), 0.04, 0.3);
+      }
       for (let c = Math.floor(lo / COURSE) - 1; c * COURSE < hi; c++) {
         const y0 = c * COURSE, y1 = y0 + COURSE;
         for (let d = d0 - (c & 1) * 0.2; d < d1 - 0.01;) {
           const l = 0.32 + this.rnd() * 0.36, a = Math.max(d0, d), b = Math.min(d1, d + l);
           d += l;
-          if (b - a < 0.05) continue;
+          if (b - a < 0.05 || footed((a + b) / 2)) continue;
           const ra = Math.min(y1, val(r, a)), rb = Math.min(y1, val(r, b));
           if (Math.max(ra, rb) < y0 + 0.02 || Math.max(ra, rb) < Math.min(val(g, a), val(g, b)) - 0.12) continue;
           const j = 0.007, A = pt(a + j, sd * out(a), y0 + j), B = pt(b - j, sd * out(b), y0 + j), Cc = pt(b - j, sd * out(b), Math.max(y0 + 0.015, rb - j)), Dd = pt(a + j, sd * out(a), Math.max(y0 + 0.015, ra - j));
