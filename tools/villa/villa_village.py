@@ -50,7 +50,7 @@ def hai():
     h.ground({'S': [win(-3.2, 1.3, sh=S), door(-0.9, S, '海婶家的门'), win(1.35, 1.1, sh=S), win(3.55, 0.95, sh=S)],
               'N': [door(3.9, S, '后门', hinge='b', look='plank'), win(-3.6, 1.0, 1.0, 2.0)],
               'E': [win(0.6, 1.4, 1.02, 2.1, sh=S)], 'W': [win(1.0, 1.2, sh=S), ]}, quoins='stone')
-    h.upper({'S': [win(-3.2, 1.2, 0.75, 2.0, sh=S), win(-0.9, 0.8, 0.95, 1.9), win(1.35, 1.1, 0.75, 2.0, sh=S), win(3.55, 0.95, 0.75, 2.0, sh=S)],
+    h.upper({'S': [win(-3.2, 1.2, 0.75, 2.0, sh=S), win(-1.2, 0.8, 0.95, 1.9), win(1.35, 1.1, 0.75, 2.0, sh=S), win(3.55, 0.95, 0.75, 2.0, sh=S)],
              'N': [win(-3.4, 0.9, 1.0, 1.9), win(3.4, 0.7, 1.25, 1.9)], 'E': [win(0.8, 1.0, 0.8, 2.0, sh=S)], 'W': [win(0.9, 1.1, 0.8, 2.0, sh=S)]}, band='travertine')
     # rooms upstairs: a landing along the stairs, two bedrooms in front, the bath at the back
     zc, xb, yt = -1.25, 2.0, h.eave
@@ -100,7 +100,7 @@ def liu():
              'E': [win(0.0, 1.2, 0.8, 1.95)], 'W': [win(1.3, 1.1, 0.8, 1.95), port(-1.4, 0.95, 0.7)], 'N': [win(-2.8, 0.8, 0.9, 1.7)]})
     h.gables('board_red', 'board_white')
     h.roof('shingle', under='larch_board')
-    h.partition(-0.4, [door(-0.15, 'white', '小鱼儿的房门', w=0.9, head=1.98)], ('board_white', 'plaster'), z0=-1.95)
+    h.partition(-1.1, [door(-0.15, 'white', '小鱼儿的房门', w=0.9, head=1.98)], ('board_white', 'plaster'), z0=-2.1)
     h.porch('S', -3.4, 3.4, 1.9, at=0.0, roof='shingle', rails=True)
     h.chimney(-X - H - 0.24, -1.2, 0.56, 0.7, mat='old_brick', top=0.6)
     h.box_of(-2.35, 1.1, 0.7, F1)
@@ -114,7 +114,7 @@ def mi():
     """A painter's house: cream walls, slate, one great window over both floors, a loft over half of the room."""
     h = Cottage('mi', 7.4, 6.4, 'wash_cream', 'wash_cream', frame='paint_sea', knee=2.15, pitch=0.7, inside=('plaster', 'plaster'), seed=31)
     v, X, Z = h.v, h.X, h.Z
-    h.steps(0.35, -3.05 + 0.0, wide=0.9)
+    h.steps(0.65, -2.7, wide=0.9)
     big = (0.55, 3.05)
     h.ground({'S': [win(-2.75, 1.0, sh='paint_sea'), door(-1.0, 'paint_mustard', '米朵画室的门'), dict(at=big[0], w=big[1] - big[0], sill=0.45, head=C0, kind='glass', panes=3, transoms=(1.1,))],
               'E': [win(0.9, 1.6, 0.85, 2.2, panes=3)], 'W': [win(0.9, 1.2, sh='paint_sea')], 'N': [win(2.5, 1.2, 1.0, 2.1)]})
@@ -153,7 +153,7 @@ def mi():
 # --------------------------------------------------------------------------------------------------------- 小棠
 def tang():
     """Sage walls under thatch, a balcony over the porch to play music on."""
-    h = Cottage('tang', 7.6, 6.2, 'wash_sage', 'wash_sage', knee=2.1, pitch=0.8, inside=('plaster', 'plaster_warm'), seed=41)
+    h = Cottage('tang', 7.6, 6.2, 'wash_sage', 'wash_sage', knee=2.75, pitch=0.7, inside=('plaster', 'plaster_warm'), seed=41)
     v, X, Z = h.v, h.X, h.Z
     h.steps(2.2, -1.6)
     h.ground({'S': [win(-2.5, 1.3, sh='paint_mustard'), door(0.0, 'paint_mustard', '小棠家的门'), win(2.5, 1.3, sh='paint_mustard')],
@@ -192,12 +192,19 @@ def gui():
     v, X, Z = h.v, h.X, h.Z
     h.steps(-2.4, 1.4)
     h.ground({'S': [win(-2.5, 1.2, sh='paint_sage'), door(-0.5, 'paint_sage', '阿贵家的门', look='plank'), win(2.0, 1.9, 0.95, 2.1, panes=3)],
-              'E': [door(1.6, 'paint_sage', '院子的门', look='plank', hinge='b'), win(-0.9, 1.0, 1.0, 2.05)], 'W': [win(0.9, 1.3, sh='paint_sage')], 'N': [win(2.6, 1.0, 1.0, 2.0)]}, plinth='stone_grey')
+              'E': [door(1.6, 'paint_sage', '院子的门', look='plank', hinge='b'), win(0.15, 0.9, 1.0, 2.05)], 'W': [win(0.9, 1.3, sh='paint_sage')], 'N': [win(2.6, 1.0, 1.0, 2.0)]}, plinth='stone_grey')
     h.upper({'S': [win(-2.5, 1.2, 0.8, 2.0, sh='paint_sage'), win(0.0, 1.0, 0.8, 2.0), win(2.5, 1.2, 0.8, 2.0, sh='paint_sage')], 'E': [win(0.9, 1.1, 0.8, 2.0, sh='paint_sage')], 'W': [win(0.9, 1.1, 0.8, 2.0, sh='paint_sage')],
              'N': [win(-2.6, 0.9, 1.0, 1.9)]}, band='larch')
     v.ceiling(-X + H, -Z + H, X - H, Z - H, h.eave, 'larch_board')
     for x in (-2.7, -0.9, 0.9, 2.7):
         v.trim.box(x - 0.06, h.eave - 0.16, -Z + H, x + 0.06, h.eave - 0.025, Z - H, 'larch', 'U')
+    zc, xb, yt = -1.15, 0.75, h.eave                              # a passage along the stairs, 阿贵's room and the lodger's
+    d0, ops = len(v.doors), [door(-0.6, 'white', '阿贵的房门', w=0.9, head=2.1), door(2.1, 'white', '阿音的房门', w=0.9, head=2.1)]
+    v.wall(-X + H, zc, X - H, zc, F1, yt, INT, ('plaster', 'plaster'), openings=ops)
+    for k, q in enumerate(ops):
+        h.leaf(v.doors[d0 + k][0], True, zc, q, F1)
+    swap([g for g, _ in v.doors[d0:]], 'bronze', 'black_metal')
+    v.wall(xb, zc + INT / 2, xb, Z - H, F1, yt, INT, ('plaster', 'wash_cream'))
     timbers(h, 'larch')
     e = 0.6
     v.barrel_roof(-X - H - e, -Z - H - e, X + H + e, Z + H + e, h.eave - 0.06, pitch=0.5, seed=52, soffit='larch_board')

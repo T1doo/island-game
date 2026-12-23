@@ -191,6 +191,8 @@ def night(k, paint='white', base='glaze_celadon', power=26):
 
 
 paints('v_night', 'sea', 'sage', 'mustard', 'red', 'plum')
+for _n, _k in (('bed', dict(w=1.1, quilt=('wool_blue', 'food_cream', 'wool_blue', 'glaze_sky'))), ('night', {}), ('wardrobe', dict(trip=False))):       # 老钟's are of dark wood
+    variant(f'v_{_n}_zhong', 'v_' + _n, paint='tea_timber', **_k)
 
 
 # ================================================================ light and warmth
@@ -209,7 +211,7 @@ def lamp(k, paint='paint_sea', drop=0.62, r=0.2, power=95):
 
 for _n in ('v_lamp', 'v_porch_lamp', 'v_strings'):
     HANG(_n)
-paints('v_lamp', 'white', 'sage', 'mustard', 'red', 'plum')
+paints('v_lamp', 'white', 'sea', 'sage', 'mustard', 'red', 'plum')
 for _c in ('white', 'sea', 'sage', 'mustard', 'red', 'plum'):          # upstairs, down from under the ridge
     variant(f'v_lamp_{_c}_long', 'v_lamp', paint=_c if _c == 'white' else 'paint_' + _c, drop=1.5)
     HANG(f'v_lamp_{_c}'), HANG(f'v_lamp_{_c}_long')

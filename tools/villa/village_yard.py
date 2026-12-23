@@ -97,14 +97,14 @@ def well_rope(k):
 
 
 # ================================================================ wood
-def billet(k, r, L, split=False):
+def billet(k, r, L, split=False, seg=10):
     """A log lying along x, its ends pale; half of one with its flat side up."""
     if not split:
-        k.cyl(-L / 2, 0, 0, r, L, 'cork', seg=10, axis='x')
+        k.cyl(-L / 2, 0, 0, r, L, 'cork', seg=seg, axis='x')
         for s in (-1, 1):
-            k.cyl(s * L / 2 - (0.003 if s > 0 else 0.001), 0, 0, r * 0.88, 0.004, 'maple', seg=10, axis='x')
+            k.cyl(s * L / 2 - (0.003 if s > 0 else 0.001), 0, 0, r * 0.88, 0.004, 'maple', seg=seg, axis='x')
         return
-    n = 6
+    n = seg // 2
     arc = [(-math.sin(math.pi * (i / n - 0.5)) * r, -math.cos(math.pi * (i / n - 0.5)) * r) for i in range(n + 1)]
     for (z0, y0), (z1, y1) in zip(arc, arc[1:]):
         k.quad((-L / 2, y0, z0), (-L / 2, y1, z1), (L / 2, y1, z1), (L / 2, y0, z0), 'cork', flat=False)
@@ -167,7 +167,7 @@ def woodpile(k, w=1.9, h=1.15, roof=True):
             r = rnd.uniform(0.046, 0.062)
             with k.push(x, y + 0.055, 0.225 + rnd.uniform(-0.02, 0.02), yaw=90, pitch=0):
                 with k.push(pitch=rnd.choice((0, 90, 180, 270, 40, 130)) if rnd.random() < 0.6 else 0):
-                    billet(k, r, 0.38, rnd.random() < 0.6)
+                    billet(k, r, 0.38, rnd.random() < 0.6, 6)
             x += d
         y += 0.1
         row += 1
@@ -401,14 +401,14 @@ def climber(k, petals=('petal_pink', 'petal_pink', 'petal_white'), seed=1, h=2.5
             pts.append((x + (s - 1.5) * w * 0.3 * t + 0.05 * math.sin(i * 1.5 + s), h * t * (0.75 + 0.08 * s), 0.035 + 0.02 * math.sin(i + s)))
         k.tube(pts, 0.016, 'cork', seg=5, r_end=0.005)
         stems += pts[2:]
-    for i in range(120):
+    for i in range(170):
         x, y, z = rnd.choice(stems)
         a = rnd.uniform(-0.3, 3.4)
         leaf(k, x + rnd.uniform(-0.13, 0.13), y + rnd.uniform(-0.12, 0.12), z + 0.01, a, rnd.uniform(-0.3, 0.5), rnd.uniform(0.09, 0.15), 0.07, 'leaf' if i % 3 else 'leaf_dark')
-    for i in range(34):
+    for i in range(38):
         x, y, z = rnd.choice(stems)
         with k.push(x + rnd.uniform(-0.15, 0.15), y + rnd.uniform(-0.12, 0.12), z + rnd.uniform(0.05, 0.11), pitch=62 + rnd.uniform(-20, 20), yaw=rnd.uniform(-30, 30)):
-            m, r = rnd.choice(petals), rnd.uniform(0.04, 0.058)
+            m, r = rnd.choice(petals), rnd.uniform(0.05, 0.075)
             bloom(k, 0, 0, 0, r, m, rnd, n=6, eye=m)
             bloom(k, 0, r * 0.18, 0, r * 0.62, m, rnd, n=5, eye='lemon')
 

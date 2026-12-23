@@ -113,9 +113,9 @@ def turned_leg(k, x, z, h, mat, r=0.028):
 
 
 def plate(k, x, y, z, r, mat='ceramic', rim=None):
-    k.lathe([(r * 0.55, 0), (r * 0.62, 0.004), (r, 0.018), (r * 0.97, 0.022), (r * 0.6, 0.009), (0, 0.008)], mat, x=x, y=y, z=z, seg=16, close=False)
+    k.lathe([(r * 0.55, 0), (r * 0.62, 0.004), (r, 0.018), (r * 0.97, 0.022), (r * 0.6, 0.009), (0, 0.008)], mat, x=x, y=y, z=z, seg=14, close=False)
     if rim:
-        k.lathe([(r * 0.98, 0.0232), (r * 0.8, 0.0172)], rim, x=x, y=y, z=z, seg=16, close=False)
+        k.lathe([(r * 0.98, 0.0232), (r * 0.8, 0.0172)], rim, x=x, y=y, z=z, seg=14, close=False)
 
 
 def mug(k, x, y, z, mat='stoneware', s=1.0):
@@ -125,8 +125,8 @@ def mug(k, x, y, z, mat='stoneware', s=1.0):
 
 def jar(k, x, y, z, r, h, inside, lid='brass'):
     """A full preserve jar in the colour of what is in it, with its lid."""
-    k.lathe([(r * 0.92, 0), (r, 0.01), (r, h * 0.78), (r * 0.72, h * 0.9), (r * 0.72, h)], inside, x=x, y=y, z=z, seg=12)
-    k.cyl(x, y + h, z, r * 0.8, h * 0.13, lid, seg=12, bev=0.003)
+    k.lathe([(r * 0.92, 0), (r, 0.01), (r, h * 0.78), (r * 0.72, h * 0.9), (r * 0.72, h)], inside, x=x, y=y, z=z, seg=9)
+    k.cyl(x, y + h, z, r * 0.8, h * 0.13, lid, seg=9)
 
 
 def bottle(k, x, y, z, r, h, mat, cork='cork'):
