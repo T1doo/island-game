@@ -542,7 +542,13 @@ export class Islanders {
   /** Settles for every new day who goes to the beach in the evening. */
   private evening(hour: number): void {
     const w = this.host.weather, kind = this.host.week(w.day), key = `${w.day} ${w.mode} ${kind}`;
-    if (key !== this.planned && !this.host.newYear) {
+    if (key !== this.planned && this.host.newYear) {
+      // the days between go on as usual; what would begin at dusk gives way to the New Year's nights
+      this.planned = key; this.today = kind;
+      this.parts = new Map([...weekParts(kind, { on: false, lead: '', who: new Set() })].filter(([, p]) => p.from! < 18).map(([id, p]) => [id, { ...p, to: Math.min(p.to!, FROM - 0.6) }]));
+      const rank = [...this.parts.keys()];
+      for (const n of this.all) { const day = weekDay(n.def.day, this.parts.get(n.def.id), rank.indexOf(n.def.id)); n.plan(festiveDay(n.def.id, day) ?? day); }
+    } else if (key !== this.planned) {
       this.planned = key;
       const night = this.tonight = nightOf(w.day, w.mode === 'auto' && w.plan.spells.some((s) => (s.kind === 'storm' || s.kind === 'shower') && s.at > GATHER && s.at < HOME));
       this.today = kind; this.parts = weekParts(kind, night);
