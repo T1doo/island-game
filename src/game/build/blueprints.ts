@@ -1,5 +1,5 @@
 import { H, U, type ItemKind, type Kind } from './catalog';
-import { DIR, type Item, type Piece } from './Plan';
+import { DIR, HUNG, mid, round2, type Item, type Piece } from './Plan';
 
 /** A whole house that goes up piece by piece. Cells count from the back left corner; the front is towards +z (side 0). */
 export interface Blueprint { id: string; label: string; wall: number; roof: number; pieces: Piece[]; items: Item[]; w: number; d: number }
@@ -30,6 +30,12 @@ class Draft {
   roofs(k: Kind, cells: [number, number, number][], level = 1): this { for (const [i, j, s] of cells) this.add(k, i, j, s, level, this.roof); return this; }
   /** Furniture by metres from the back left corner. */
   put(k: ItemKind, x: number, z: number, turn: number, level = 0, l = 0): this { this.items.push({ k, x, y: level * H, z, a: turn * Math.PI / 2, l, on: true }); return this; }
+  /** On the inner face of the wall at side `s` of a cell: `along` metres to the right of its middle, as one looks at it, and `up` from the floor. */
+  hang(k: ItemKind, i: number, j: number, s: number, up: number, along = 0, level = 0, l = 0): this {
+    const a = (s + 2) * Math.PI / 2, d = U / 2 - HUNG;
+    this.items.push({ k, x: round2(mid(i) + DIR[s][0] * d + Math.cos(a) * along), y: round2(level * H + up), z: round2(mid(j) + DIR[s][1] * d - Math.sin(a) * along), a, l, on: true });
+    return this;
+  }
   done(id: string, label: string, w: number, d: number): Blueprint { return { id, label, wall: this.wall, roof: this.roof, pieces: this.pieces, items: this.items, w, d }; }
 }
 
@@ -39,24 +45,26 @@ const cabin = new Draft(0, 0)
   .side(3, [0, 2], 'r').side(1, [0, 2], 'r').add('steps', 0, 2, 0)
   .roofs('gable', [[0, 0, 1], [0, 1, 1], [0, 2, 1]])
   .put('bed', 1.5, 1.2, 0, 0, 0).put('lamp', 2.68, 0.5, 2).put('rug', 1.5, 4.0, 0, 0, 1).put('shelf', 0.32, 4.2, 1).put('armchair', 0.75, 7.6, 1, 0, 1).put('plant', 2.6, 8.5, 0)
+  .hang('photoLine', 0, 0, 3, 1.75).hang('frame', 0, 0, 1, 1.6).put('mailbox', 2.62, 6.6, 3)
   .done('cabin', '小木屋', 1, 3);
 
 const cottage = new Draft(2, 1)
   .floors(0, 1, 0, 2)
-  .side(2, [1, 0], 'wo').side(3, [0, 0], 'oo').side(1, [1, 1], 'oo').side(0, [0, 1], 'do')
+  .side(2, [1, 0], 'wo').side(3, [0, 0], 'oo').side(1, [1, 1], 'ow').side(0, [0, 1], 'do')
   .side(3, [0, 2], 'r').side(1, [1, 2], 'r').side(0, [1, 2], 'r').add('steps', 0, 2, 0)
   .roofs('slope', [[0, 0, 3], [0, 1, 3], [0, 2, 3], [1, 0, 1], [1, 1, 1], [1, 2, 1]])
   .put('bed', 1.35, 1.25, 0, 0, 1).put('dresser', 4.55, 0.42, 0, 0, 0).put('rug', 3.1, 3.3, 0, 0, 0).put('kitchen', 5.55, 3.4, 3, 0, 1).put('table', 3.4, 4.5, 0)
   .put('chair', 2.95, 3.72, 0).put('chair', 3.85, 5.28, 2).put('lamp', 2.75, 0.5, 2).put('shelf', 0.32, 4.55, 1)
   .put('armchair', 4.0, 7.5, 0, 0, 0).put('armchair', 5.15, 7.5, 0, 0, 0).put('plant', 5.6, 6.5, 0)
+  .hang('frameBig', 1, 0, 1, 1.6, 0, 0, 2).put('mailbox', 0.38, 6.5, 1, 0, 1)
   .done('cottage', '海边小屋', 2, 3);
 
 const house = new Draft(1, 2)
   .floors(0, 1, 0, 3).add('stairs', 0, 1, 2)
-  .side(2, [1, 0], 'oo').side(3, [0, 0], 'owo').side(1, [1, 2], 'owo').side(0, [0, 2], 'do')
+  .side(2, [1, 0], 'oo').side(3, [0, 0], 'owo').side(1, [1, 2], 'wwo').side(0, [0, 2], 'do')
   .side(3, [0, 3], 'r').side(1, [1, 3], 'r').side(0, [1, 3], 'r').add('steps', 0, 3, 0)
   .floors(0, 1, 0, 3, 1, (i, j) => i === 0 && j === 1)
-  .side(2, [1, 0], 'oo', 1).side(3, [0, 0], 'owo', 1).side(1, [1, 2], 'owo', 1).side(0, [0, 2], 'od', 1)
+  .side(2, [1, 0], 'oo', 1).side(3, [0, 0], 'owo', 1).side(1, [1, 2], 'oww', 1).side(0, [0, 2], 'od', 1)
   .side(3, [0, 3], 'r', 1).side(1, [1, 3], 'r', 1).side(0, [0, 3], 'rr', 1)
   .add('rail', 0, 1, 1, 1).add('rail', 0, 1, 0, 1)
   .roofs('slope', [[0, 0, 3], [0, 1, 3], [0, 2, 3], [1, 0, 1], [1, 1, 1], [1, 2, 1]], 2)
@@ -64,6 +72,7 @@ const house = new Draft(1, 2)
   .put('rug', 3.9, 6.9, 0, 0, 3).put('armchair', 5.2, 6.4, 3, 0, 3).put('armchair', 5.2, 7.9, 3, 0, 3).put('lamp', 5.55, 5.7, 2).put('plant', 0.45, 0.5, 0)
   .put('bed', 4.35, 1.25, 0, 1, 2).put('lamp', 5.6, 0.5, 2, 1).put('dresser', 5.55, 4.5, 3, 1, 2).put('rug', 4.3, 4.2, 0, 1, 2).put('shelf', 1.5, 0.35, 0, 1)
   .put('armchair', 1.2, 8.0, 1, 1, 4).put('plant', 2.6, 8.5, 0, 1).put('armchair', 1.4, 10.5, 0, 1, 0).put('plant', 5.5, 9.6, 0, 1).put('armchair', 4.6, 10.5, 0, 0, 3)
+  .hang('frameBig', 1, 2, 1, 1.72, 0, 0, 1).hang('frameTall', 1, 0, 1, 1.55, -0.5, 1).hang('frameTall', 1, 0, 1, 1.55, 0.2, 1).put('mailbox', 0.4, 9.5, 1, 0, 1)
   .done('house', '两层木屋', 2, 4);
 
 const pavilion = new Draft(0, 0)

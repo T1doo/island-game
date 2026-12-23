@@ -1,6 +1,7 @@
 import type { Game } from '../../game/Game';
 import { FINDS } from '../../game/beach/Sand';
 import { ITEMS } from '../../game/items/defs';
+import { VISIT } from '../../game/home/visitLines';
 import { CAST } from '../../game/npc/cast';
 import { FISH } from '../../game/play/fishes';
 import { TIDE_LIFE } from '../../game/play/TidePools';
@@ -50,6 +51,19 @@ export function addSections(journal: Journal, game: Game): void {
     id: 'people', title: '认识的人', icon: '<circle cx="9" cy="8.3" r="3.2"/><path d="M3.3 19.5c.5-3.7 2.8-5.6 5.7-5.6s5.2 1.9 5.7 5.6M15.5 5.4a3.2 3.2 0 0 1 0 5.8M17.3 14.3c2 .7 3.2 2.4 3.5 5.2"/>',
     say: (n) => (n ? `聊过天的有 ${n} 位` : '岛上的人都很好聊'),
     stamps: () => CAST.map((p): Stamp => { const n = game.talk.met(p.id), at = game.npcs.byId(p.id)?.pos; return { id: p.id, name: p.name, got: n > 0, art: `who-${p.id}`, value: p.role, text: n > 1 ? `一共聊过 ${n} 次。` : '聊过一次。', hint: '碰见了就停下来说说话。', at: at && { x: at.x, z: at.z } }; }),
+  });
+
+  journal.add({
+    id: 'home', title: '自己的家', icon: '<path d="M3.500 11.400 12 4l8.500 7.400"/><path d="M5.800 10v9.800h12.400V10"/><path d="M12 17.400c-2-1.400-3.100-2.500-3.100-3.800a1.600 1.600 0 0 1 3.100-.700 1.600 1.600 0 0 1 3.100.700c0 1.300-1.100 2.400-3.100 3.800z"/>',
+    say: () => { const n = game.home.guests().length; return n ? `来做过客的有 ${n} 位` : game.home.nights ? '请大家来坐坐吧' : '盖一间房子，请大家来坐坐'; },
+    stamps: () => { const seen = game.home.guests(); return CAST.filter((p) => VISIT[p.id]).map((p): Stamp => { const g = seen.find((q) => q.id === p.id); return { id: `guest-${p.id}`, name: p.name, got: !!g, art: `who-${p.id}`, value: g && g.n > 1 ? `来过 ${g.n} 次` : '来做过客', text: '来你家坐过的客人。', hint: '聊天的时候说一声「来我家坐坐吧」，然后回家等着。' }; }); },
+    marks: () => {
+      const n = game.home.nights, h = game.home.hung;
+      return [
+        { id: 'nights', name: '在自己家里过夜', value: `${n} 晚`, got: n > 0, none: '在自己盖的房子里放一张床，睡一晚' },
+        { id: 'hung', name: '挂在墙上的照片', value: `${h} 张`, got: h > 0, none: '在「挂墙」里选一个相框，把照片放进去' },
+      ];
+    },
   });
 
   journal.add({

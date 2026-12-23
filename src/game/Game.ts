@@ -134,7 +134,9 @@ import { Build, PLOT } from './build/Build';
 import { Slumber } from './play/Slumber';
 import { Towels } from './play/Towels';
 import { Crowns } from './build/Crowns';
+import { GIFT_KINDS, type TradeKind } from './build/catalog';
 import { keepSavedHouses } from './build/Save';
+import { Home } from './home/Home';
 import { Landmarks } from '../world/Landmarks';
 import { Beaches } from '../world/Beaches';
 import { Strand } from '../world/Strand';
@@ -295,6 +297,8 @@ export class Game {
   readonly slumber: Slumber;
   readonly towels: Towels;
   readonly build: Build;
+  /** the house the player lives in: pictures, letters, guests */
+  readonly home: Home;
   readonly ball: BeachBall;
   private balls: BeachBall[];
   readonly stacks: StoneStacks;
@@ -749,7 +753,7 @@ export class Game {
     }
     // Esc releases the mouse; treat that as "pause" and show the menu
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.play.sand.busy && !this.trade.ui.isOpen) this.menu.open();
+      if (!document.pointerLockElement && this.running && !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && !this.play.sand.busy && !this.trade.ui.isOpen && !this.home.isOpen) this.menu.open();
     });
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.menu.isOpen && !document.pointerLockElement) this.menu.close(); });
     // F11 goes through the page's own full screen, which lets the game take the keyboard (see Input)
@@ -870,7 +874,7 @@ export class Game {
       this.interact.providers.unshift((pl) => this.play.bigNet.first(pl), (pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n), ...this.home.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
@@ -962,14 +966,16 @@ export class Game {
         free: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.reading && !this.tv.covers && !this.cave.under.active,
         sound: (what, x, y, z, k) => { if (what === 'bubbles') this.audio.playAt('bubbles', x, y, z, 0.4 * k, 3, 30, 1.25); else { this.audio.playAt('bubbles', x, y, z, 0.3, 3, 20, 1.5); this.audio.playAt('chime', x, y, z, 0.16, 3, 20, 0.75); } },
       });
-      this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
+      this.slumber = new Slumber({ player: this.player, hour: () => this.sky.time, sleepTill: (h) => { if (h <= this.sky.time) this.weather.tomorrowNow(); this.sky.time = h; }, notify: (text) => this.hud.notify(this.touch.rewrite(text)) });
       this.towels = new Towels({ player: this.player, camera: this.camera, store: this.play.store, villas: this.villas });
-      this.slumber.onDawn = () => { this.fauna.dawn(); this.towels.dawn(); };
+      this.slumber.onDark = (night, own) => { if (own) this.home.asleep(night); if (night) { this.fauna.dawn(); this.towels.dawn(); } };
+      this.slumber.words = (night) => this.home.morning(night);
       this.villas.onBed = () => this.slumber.lie('躺在床上');
       this.build = new Build({
         world: this.world, player: this.player, audio: this.audio, models: this.play.models, camera: this.camera, persist: !params.has('fresh'),
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), camYaw: () => this.rig.yaw, hour: () => this.sky.time,
-        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: () => this.slumber.lie('躺在自己的床上'), synth: this.play.synth, owned: (k) => this.trade.has(k),
+        onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: (post) => { this.play.beach.hats.peg = post; this.slumber.lie('躺在自己的床上', true); }, synth: this.play.synth, taken: this.npcs.seated,
+        owned: (k) => ((GIFT_KINDS as string[]).includes(k) ? this.home.owns(k) : this.trade.has(k as TradeKind)),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
         crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r) || this.bikes.list.some((b) => Math.hypot(b.sim.x - x, b.sim.z - z) < r),
@@ -1056,7 +1062,7 @@ export class Game {
     this.bikes.addTouch(this.touch);
     this.bikes.onNotice = (text) => this.hud.notify(text);
     this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.horses.sites(), ...this.play.sand.sites(), this.train.site()];
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.horses.sites(), ...this.play.sand.sites(), this.train.site(), ...this.home.site()];
 
     this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
     this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);
@@ -1088,6 +1094,11 @@ export class Game {
 
     this.album = new Album(!params.has('fresh'));
     this.photo = this.camcorder(canvas, mobile);
+    this.home = new Home({
+      build: this.build, world: this.world, player: this.player, camera: this.camera, npcs: this.npcs, talk: this.talk, album: this.album, bag: this.pantry, synth: this.play.synth, audio: this.audio,
+      weather: this.weather, models: this.play.models, hour: () => this.sky.time, notify: (text) => this.hud.notify(this.touch.rewrite(text)), words: (text) => this.touch.rewrite(text),
+      photo: () => { if (this.handy) this.photo.open(); }, release: this.freeMouse, capture: this.takeMouse, mobile, persist: !params.has('fresh'),
+    });
     this.journal = new Journal({
       album: this.album, persist: !params.has('fresh'),
       photo: () => { this.menu.close(); if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); },
@@ -1410,7 +1421,7 @@ export class Game {
     this.scene.add(guests);
     this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
-    undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
+    undo.push(this.sea.warm(), this.build.warm(), this.home.warm(), this.npcs.warm());
     undo.push(this.fauna.warm(), this.horses.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
@@ -1569,10 +1580,12 @@ export class Game {
     this.journal.update(dt);
     const inMenu = this.menu.isOpen;
     if (this.trade.ui.isOpen && (input.take('Tab') || input.take('KeyM'))) this.trade.ui.close();
+    if (this.home.isOpen && (input.take('Tab') || input.take('KeyM'))) this.home.close();
+    this.home.control(input);
     if (input.hit('Tab') && !this.tv.isOpen && !this.journal.viewer.isOpen && !this.play.reading) { this.photo.close(); this.talk.end(true); this.atlas.close(); if (inMenu) this.menu.close(); else this.menu.open(); }
     if (!this.menu.isOpen && !this.tv.isOpen && !this.photo.isOpen && !this.journal.viewer.isOpen && !this.play.reading && input.hit('KeyM')) this.atlas.toggle();
     // the open map takes the keyboard and the pointer, like a menu
-    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen || this.play.reading || this.trade.ui.isOpen;
+    const covered = this.menu.isOpen || this.atlas.isOpen || this.talk.isOpen || this.tv.isOpen || this.journal.viewer.isOpen || this.play.reading || this.trade.ui.isOpen || this.home.isOpen;
     if (this.photo.isOpen && this.menu.isOpen) this.photo.close();
     if (this.photo.isOpen) { if (!covered) this.photo.control(input); } else if (!covered && input.hit('KeyO')) { if (this.handy) this.photo.open(); else this.hud.notify('现在腾不出手拍照'); }
     // while a picture is composed the island goes on, but the keys are the camera's
@@ -1711,7 +1724,7 @@ export class Game {
     if (this.debugCam) { const d = this.debugCam; this.camera.position.set(d[0], d[1], d[2]); this.camera.lookAt(d[3], d[4], d[5]); }
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
-    this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time);
+    this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time); this.home.update(dt);
     const cam = this.camera.position, own = (this.parlour.filming || this.play.fair.coaster.filming) && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);

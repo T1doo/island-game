@@ -104,6 +104,9 @@ export class Talk {
     return now && Math.random() < 0.6 ? nextLine(`${n.def.id}.${h < 12 ? 'am' : 'pm'}`, now) : nextLine(`${n.def.id}.any`, g.any);
   }
 
+  /** The player says something that another part of the game has the answer to (see `TalkHost.extra`). */
+  reply(said: string, line: string): void { this.turns.push({ from: 'player', text: said }); this.answer(line); }
+
   /** Say goodbye: the words hang over their head while the player walks off. */
   end(quietly = false): void {
     const n = this.npc;

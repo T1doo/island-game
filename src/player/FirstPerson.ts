@@ -22,13 +22,13 @@ const TURNS_WITH = new Set(['vehicle', 'bike', 'boat', 'raft', 'river', 'sail', 
 const TILT: Record<string, number> = { vehicle: 0.75, bike: 0.25, horse: 0.3, boat: 0.6, raft: 0.5, river: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8, footplate: 0.6, stoke: 0.4, ferris: 0.6, bumper: 0.4 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
-  sit: 0.12, e_hug: 0.34, e_meditate: 0.4, e_belly: 0.05, e_pushup: 0.35, e_yoga: 0.05, lie: -0.12, lounge: 0.0, e_shower: 0.12, e_soak: 0.3, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, roast: 0.2, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, footplate: 0.02, shovel: 0.5, shovelUp: 0.5, gunner: 0.02, throw: 0, birdStand: 0.42, birdSky: -0.5,
+  sit: 0.12, e_hug: 0.34, e_meditate: 0.4, e_belly: 0.05, e_pushup: 0.35, e_yoga: 0.05, lie: -0.12, bed: -0.12, lounge: 0.0, e_shower: 0.12, e_soak: 0.3, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, roast: 0.2, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, footplate: 0.02, shovel: 0.5, shovelUp: 0.5, gunner: 0.02, throw: 0, birdStand: 0.42, birdSky: -0.5,
 };
 /** Poses in which the neck decides how far one can look round (radians to either side). */
-const NECK: Record<string, number> = { throw: 0.7, sit: 2, e_hug: 1.8, e_meditate: 1.8, e_belly: 1.1, e_pushup: 0.8, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, lounge: 1.5, e_soak: 1.6, kneel: 1.6, roast: 1.6, roastTurn: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, footplate: 2.4, shovel: 1.2, shovelUp: 1.2, steer: 2.2, steerL: 2.2, steerR: 2.2 };
+const NECK: Record<string, number> = { throw: 0.7, sit: 2, e_hug: 1.8, e_meditate: 1.8, e_belly: 1.1, e_pushup: 0.8, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, bed: 1.5, lounge: 1.5, e_soak: 1.6, kneel: 1.6, roast: 1.6, roastTurn: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, footplate: 2.4, shovel: 1.2, shovelUp: 1.2, steer: 2.2, steerL: 2.2, steerR: 2.2 };
 
 /** How far down one can look in it, where all there is below is one's own chest. */
-const DOWN: Record<string, number> = { throw: 1.0, lie: 0.75, lounge: 1.05, e_soak: 0.95, prone: 0.7, e_belly: 0.7, e_pushup: 0.7 };
+const DOWN: Record<string, number> = { throw: 1.0, lie: 0.75, bed: 0.75, lounge: 1.05, e_soak: 0.95, prone: 0.7, e_belly: 0.7, e_pushup: 0.7 };
 
 /**
  * Where the hands go so that the eyes can see them. The clips are made to look right from outside, with the hands at the

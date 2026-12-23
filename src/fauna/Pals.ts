@@ -371,7 +371,7 @@ export class Pals {
       if (pl.anim === 'dance' || pl.anim === 'cheer') w.happy = 1;
       if (water) m.stop();
       else {
-        const liesDown = pose && (pl.anim === 'lie' || pl.anim === 'lounge');
+        const liesDown = pose && (pl.anim === 'lie' || pl.anim === 'bed' || pl.anim === 'lounge');
         if (up) { w.sit = 1; m.stop(); p.next = null; } else if (show) this.attend(p, dt); else if (busy) { w.sit = 1; m.look = null; p.idle = 0; } else this.pass(p, dt, dp, liesDown);
         if (!up && !show && !busy && this.time > p.paw + 4 && dp > 0.7 && dp < 6 && w.sit && (!m.act || ACTS[m.act].base === 'sit')) this.face(p, dt, Math.atan2(dx, dz));
       }
@@ -956,7 +956,7 @@ export class Pals {
   dawn(parrot: boolean): void {
     const { player: pl, world: w } = this.host, c = pl.pos, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw), told = this.host.told('dawn');
     const here = this.list.filter((p) => p.a.following && p.a.mover);
-    if (!here.length || pl.posing !== 'lie' || w.under?.active || w.aboard(c.x, c.y + 0.3, c.z) || (told > 0 && Math.random() > 0.55)) return;
+    if (!here.length || (pl.posing !== 'lie' && pl.posing !== 'bed') || w.under?.active || w.aboard(c.x, c.y + 0.3, c.z) || (told > 0 && Math.random() > 0.55)) return;
     // `up` towards the pillow (a sleeper lies with the feet ahead), `side` to one side
     const at = (up: number, side: number) => [c.x + fx * up + fz * side, c.z + fz * up - fx * side] as const;
     const top = (x: number, z: number) => w.groundAt(x, z, c.y + 0.3), bed = top(c.x, c.z), onBed = (x: number, z: number) => Math.abs(top(x, z) - bed) < 0.12;
