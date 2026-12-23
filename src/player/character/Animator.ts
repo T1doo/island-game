@@ -13,7 +13,7 @@ import { buildPoseClips, DANCES, PoseRig } from './poses';
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
 export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread' | 'crawl' | 'flutter'
-  | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
+  | 'climb' | 'ladder' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
   | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
@@ -53,7 +53,7 @@ const STATES: Record<string, StateDef> = {
   jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
   swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
   tread: { clip: 'tread', fade: 0.4, lift: 1.05 }, crawl: { clip: 'crawl', fade: 0.4, rate: (s) => 0.55 + s * 0.2, lift: 0.88 }, flutter: { clip: 'flutter', fade: 0.4, rate: (s) => 0.5 + s * 0.22, lift: 0.88 },
-  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
+  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, ladder: { clip: 'ladder', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
   chair: { clip: 'chairIdle', fade: 0.4 }, chairTable: { clip: 'chairTable', fade: 0.35 }, chairEat: { clip: 'chairEat', fade: 0.18 }, chairSip: { clip: 'chairSip', fade: 0.18 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
