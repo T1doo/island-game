@@ -59,7 +59,8 @@ function travertine(tex: GameAssets['tex']): THREE.MeshStandardMaterial {
         vec2 out2 = normalize(n.xz + 1e-4);
         gBump += vec3(out2.x, 0.0, out2.y) * (smoothstep(0.16, 0.0, f) - smoothstep(0.24, 0.6, f) * 0.35) * shelf * 0.7; gBump.y += shelf * 0.22 * rim;
         // pores and crumbs
-        float pore = texture2D(uNoiseTex, (vAt.xz + vAt.y * 0.7) * 2.9).b * 0.6 + texture2D(uNoiseTex, (vAt.zy + vAt.x * 0.4) * 5.7).r * 0.4;
+        vec3 grit = texture2D(uNoiseTex, vAt.zy * 3.4).rgb * w.x + texture2D(uNoiseTex, vAt.xz * 3.4).rgb * w.y + texture2D(uNoiseTex, vAt.xy * 3.4).rgb * w.z;
+        float pore = grit.b * 0.6 + grit.r * 0.4;
         diffuseColor.rgb *= mix(1.0, mix(0.84, 1.1, smoothstep(0.3, 0.66, pore)), 0.35 + 0.65 * close);
         // ---- old stone: the grain and the cracks of rock, moss on what faces up, lichen, and the ground drifting in at its foot
         if (dry > 0.3) {

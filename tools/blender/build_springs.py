@@ -441,7 +441,7 @@ def dress(V):
         wet = np.where(m, np.maximum(wet, veil), wet)
         inside = (e < 0) & (y < b.y + 0.02) & (np.abs(b.bowl(y, e, a)) < 0.09)
         under = np.where(m & inside, np.maximum(under, step(0.0, 0.12, b.y - y)), under)
-        heat = np.where(m, np.maximum(heat, b.heat * step(1.6, 0.1, e)), heat)
+        heat = np.where(m, np.maximum(heat, b.heat * step(1.7, 0.1, e + 0.9 * flat(x, z, 1.3, 9) + 0.4 * flat(x, z, 3.7, 19))), heat)
     wet = np.maximum(wet, step(0.3, 0.75, streak + 0.5) * 0.45 * step(1.2, 0.3, d))
     big, mid, tiny = fbm(V, 0.35, 3, 2.0), fbm(V, 1.3, 3, 8.0), fbm(V, 5.0, 2, 17.0)
     white, cream, honey, rust, grey, moss, blue = (np.array(c) for c in ((0.90, 0.875, 0.82), (0.84, 0.75, 0.60), (0.87, 0.70, 0.46), (0.76, 0.46, 0.22), (0.62, 0.57, 0.47), (0.5, 0.49, 0.3), (0.86, 0.94, 0.93)))
@@ -457,6 +457,7 @@ def dress(V):
     tone = fine(TONE, x, z)
     # walls that no water has run over for years go grey as well, in patches
     old = np.maximum(old, 0.62 * step(0.12, 0.6, d) * step(0.42, 0.12, wet) * step(-0.25, 0.25, big + 0.5 * mid) * (1 - under))
+    old = old * (1 - 0.8 * step(0.03, 0.4, heat))
     c = mixc(c, grey[None] * (1 + 0.5 * tone)[:, None], old * 0.85)
     c = mixc(c, moss, step(1.0, 1.9, d + 0.7 * mid + 0.4 * big) * 0.92 * np.clip(n[:, 1] * 1.3, 0, 1))
     c = c * (0.62 + 0.38 * np.clip(occ, 0, 1))[:, None] * (1 + 0.05 * tiny)[:, None]
