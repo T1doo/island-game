@@ -32,10 +32,11 @@ LAND = np.fromfile(os.path.join(ROOT, 'public', 'data', 'height.bin'), '<u2').re
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'public', 'models', 'seafall.glb')
 COARSE = 'coarse' in sys.argv
 STEP = 0.24 if COARSE else 0.13
-TRIS = (40000, 9000) if COARSE else (125000, 22000)
+TRIS = (40000, 9000) if COARSE else (150000, 26000)
 A = PLAN['axes']
 OX, OZ, (DX, DZ), (TX, TZ) = A['x'], A['z'], A['out'], A['along']
-LO, HI = np.array([-23.0, -2.4, -45.0]), np.array([18.0, 60.0, 13.5])          # w, y, u
+# w, y, u: wide enough for the rock to have gone under the ground on every side before the box ends
+LO, HI = np.array([-30.0, -3.2, -45.0]), np.array([25.0, 60.0, 19.0])
 
 
 def world(w, u):
@@ -112,6 +113,16 @@ def room(p, r):
     return smax(smax(wall - u, side, 1.6), (floor - y) * 1.0, 0.5)
 
 
+def foot():
+    """Blocks that lie where the rock goes into the sand, sunk to half their height and more: w, u, half sizes, turn."""
+    lie = [(14.9, 12.4, (0.55, 0.42, 0.7), 0.4), (12.9, 13.6, (0.95, 0.75, 0.75), 1.2), (11.6, 14.6, (0.5, 0.4, 0.45), 2.1), (7.4, 13.6, (0.7, 0.55, 0.9), 0.8), (5.9, 14.9, (0.5, 0.42, 0.6), 0.1), (4.2, 13.2, (1.0, 0.8, 0.8), 2.4), (1.9, 14.0, (0.6, 0.5, 0.5), 1.0),
+           (-7.6, 13.4, (0.95, 0.8, 1.15), 0.5), (-9.4, 14.7, (0.6, 0.5, 0.6), 1.9), (-10.9, 11.9, (0.6, 0.5, 0.8), 0.2), (-13.2, 9.6, (1.05, 0.85, 0.85), 1.1), (-14.9, 10.9, (0.5, 0.42, 0.55), 2.6), (-17.3, 7.4, (0.8, 0.62, 0.65), 0.7), (-19.6, 5.4, (0.5, 0.4, 0.6), 1.6), (-20.4, 2.2, (0.9, 0.7, 0.7), 0.3), (-18.9, 0.6, (0.6, 0.5, 0.55), 2.2)]
+    return [(w, float(grid(_raw, np.array([w]), np.array([u]))[0]) - h[1] * 0.1, u, (h[0], h[1] * 1.3, h[2]), yaw) for w, u, h, yaw in lie]
+
+
+FOOT = foot()
+
+
 def boulders():
     """Blocks that came down with the cliff: round the pool, on the sill and at the edge of the sand; big ones first."""
     rng, made = np.random.default_rng(31), []
@@ -119,7 +130,7 @@ def boulders():
                             (-6.6, 1.55, 9.2, (1.45, 1.15, 1.05), 0.6), (-8.4, 2.0, 5.8, (1.3, 1.3, 1.6), 1.7), (-8.9, 2.2, 2.6, (0.9, 1.0, 1.0), 0.3), (-1.9, 1.15, 8.6, (0.55, 0.75, 0.6), 0.5),
                             (-6.2, 1.9, 4.6, (0.8, 0.85, 0.9), 2.2), (9.7, 1.0, 6.0, (0.7, 0.7, 0.8), 0.7), (-17.2, 2.2, 3.4, (1.5, 1.7, 1.3), 0.9), (-12.2, 1.6, 5.4, (1.2, 1.05, 1.4), 0.2),
                             (-3.3, 32.1, -15.4, (0.8, 0.8, 0.7), 0.4), (4.4, 17.3, -7.2, (0.75, 0.8, 0.9), 1.1), (-3.6, 17.2, -8.2, (0.6, 0.6, 0.8), 0.1), (3.9, 32.0, -18.8, (0.6, 0.65, 0.9), 0.8),
-                            (2.6, 0.8, 5.4, (0.9, 1.5, 0.8), 0.7), (-3.4, 0.6, 1.4, (0.8, 1.55, 1.0), 1.5)]:
+                            (2.6, 0.8, 5.4, (0.9, 1.5, 0.8), 0.7), (-3.4, 0.6, 1.4, (0.8, 1.55, 1.0), 1.5)] + FOOT:
         made.append((np.array([w, y, u]), max(h) * 1.75, at(Rock(int(rng.integers(1 << 20)), h, wear=0.16, joints=6, chips=4, cracks=2, rough=0.05), (w, y, u), yaw, rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12))))
     return made
 
@@ -162,8 +173,8 @@ def shape(p, calm=False, opened=False):
     # the hollow behind the last curtain, worn out by the spray
     g = np.sqrt(((w + 0.4) / 6.4) ** 2 + ((y - 4.3) / 3.3) ** 2 + ((u + 6.4) / 3.1) ** 2)
     hollow = smin(hollow, smax((g - 1) * 2.6, 2.75 - y, 0.4), 0.5)
-    # head room over the ledge that leads round behind it, and over the place of the birds
-    hollow = smin(hollow, smax(dw - 1.35, np.maximum(fw - y, y - fw - 2.9 - 14 * step(5.2, 7.6, np.abs(w + 0.4)) - 0.5 * value(np.stack([w * 0.4, u * 0.4, y * 0], 1))), 0.4), 0.6)
+    # head room over the ledge that leads round behind it, and over the place of the birds (out on the sand it needs none)
+    hollow = smin(hollow, smax(dw - 1.35 + 3.5 * step(12.4, 14.4, w), np.maximum(fw - y, y - fw - 2.9 - 14 * step(5.2, 7.6, np.abs(w + 0.4)) - 0.5 * value(np.stack([w * 0.4, u * 0.4, y * 0], 1))), 0.4), 0.6)
     e = np.hypot(u - L['u'] - 0.6, (w - L['w']) * 0.82) - L['r']
     hollow = smin(hollow, smax(e - 0.24 * np.maximum(y - L['y'], 0), L['y'] - y, 0.4), 0.7)
     # the gully of the brook
@@ -172,7 +183,8 @@ def shape(p, calm=False, opened=False):
     gone = dry
     # ---- what is there: the slope, standing a little proud round the hollows and diving under itself further out
     n = 1.2 * value(np.stack([w * 0.21, y * 0.21, u * 0.21], 1)) + 0.6 * value(np.stack([w * 0.6, y * 0.6, u * 0.6], 1))
-    far = step(3.4, 6.2, hollow + 0.7 * n)
+    beach = step(4.2, 2.6, old)
+    far = np.maximum(step(5.2, 8.2, hollow + 0.7 * n) * (1 - beach) + step(1.5, 4.2, hollow + 0.8 * n) * beach, beach * step(13.6, 16.6, w))
     proud = np.where(hollow < gully + 1.5, 0.5 - 2.5 * far, 0.22 - 1.6 * step(1.9, 3.4, gully + 0.4 * n))
     # a buttress beside the falls, for the rope
     b = np.exp(-(((w - PLAN['buttress']) / 2.6) ** 4)) * step(-29.0, -26.0, u) * step(1.0, -2.5, u)
@@ -180,13 +192,13 @@ def shape(p, calm=False, opened=False):
     d = (y - old) * up - proud
     # the shelf of rock that holds the lowest pool, and what carries the ledge and the birds
     q = np.sqrt(((u - C['u']) / (C['ru'] + 2.3)) ** 2 + ((w - C['w']) / (C['rw'] + 2.3)) ** 2)
-    shelf = smax((q - 1) * 5.0 + 0.9 * n * 0.4, (y - 2.32 + 0.12 * n) * 0.95, 0.35)
+    shelf = smax((q - 1) * 5.0 + 0.9 * n * 0.4 - 0.5 * np.maximum(1.9 - y, 0), (y - 2.32 + 0.12 * n) * 0.95, 0.35)
     d = smin(d, shelf, 0.5)
     for P in POOLS[:2]:                                            # the two upper ones lie in basins of their own, hung on the wall like a font
         r = np.sqrt(((u - P['u']) / P['ru']) ** 2 + ((w - P['w']) / P['rw']) ** 2)
         under = np.maximum(P['y'] - y, 0)
         d = smin(d, smax((r - 1) * min(P['ru'], P['rw']) - 1.0 + 0.42 * under + 0.3 * n, y - P['y'] - 0.34, 0.3), 0.5)
-    d = smin(d, smax(dw - 1.5 - 0.35 * np.maximum(fw - y, 0) - 0.2 * n, y - fw, 0.2), 0.3)
+    d = smin(d, smax(dw - 1.5 - 0.35 * np.maximum(fw - y, 0) - 0.2 * n, y - fw + 2.6 * step(13.8, 16.8, w), 0.2), 0.3)
     d = smin(d, smax(e - 0.35 - 0.5 * np.maximum(L['y'] - y, 0) - 0.3 * n, y - L['y'] + 0.06 * n, 0.25), 0.4)
     # the walk ends beside the rope: level rock to stand on
     t = np.hypot(u - TOP['u'], w - TOP['w']) - TOP['r']
@@ -313,7 +325,9 @@ ids, count = np.unique(lab, return_counts=True)
 if 'why' in sys.argv:
     for q in np.argsort(-count)[:12]:
         print(count[q], V[lab == ids[q]].min(0).round(1), V[lab == ids[q]].max(0).round(1))
-F = F[np.isin(lab[F[:, 0]], ids[count > 4000 * (0.13 / STEP) ** 2])]
+rests = np.zeros(len(ids), bool)                                                    # (but a block that sits in the ground is no crumb)
+np.logical_or.at(rests, np.searchsorted(ids, lab), V[:, 1] < land(*world(V[:, 0], V[:, 2]), LOWER) - 0.1)
+F = F[np.isin(lab[F[:, 0]], ids[(count > 4000 * (0.13 / STEP) ** 2) | rests & (count > 40) & (count < 3000)])]
 used, back = np.unique(F, return_inverse=True)
 V, F = V[used], back.reshape(-1, 4)
 n = grad(sdf, V, STEP * 0.7)
@@ -331,6 +345,9 @@ def wetness(V):
         wet = np.maximum(wet, step(1.25, 0.45, a) * step(f['y'] + 0.7, f['y'] - 0.2, y) * step(P['y'] - 2.4, P['y'] - 1.6, y) * step(f['u'] - 6, f['u'] - 4, u))
         r = np.hypot((u - P['u']) / (P['ru'] + 1.8), (w - P['w']) / (P['rw'] + 1.8))
         wet = np.maximum(wet, step(1.25, 0.85, r) * step(P['y'] + 1.6, P['y'] + 0.3, y) * step(P['y'] - 3.4, P['y'] - 3, y))
+    # the outside of the lowest basin only gets what the wind carries over
+    C = POOLS[2]
+    wet = wet * (1 - 0.72 * step(0.98, 1.2, np.hypot((u - C['u']) / C['ru'], (w - C['w']) / C['rw'])) * step(-3.5, 0.5, u) * step(6, 4, y))
     d, f, wd = along(PLAN['brook'], w, u)
     return np.maximum(wet, step(wd + 0.7, wd * 0.5, d) * step(f + 0.9, f + 0.2, y))
 

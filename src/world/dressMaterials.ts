@@ -83,7 +83,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   if (kind === 'rock') {
-    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime', live: key === 'rock-live' ? { ...sharedLayers, skirt: 0.3 } : key === 'rock-live-trod' ? { ...sharedLayers, skirt: 0.05, moss: 0.25 } : key === 'rock-live-ash' ? { ...sharedLayers, skirt: 0.3, ash: true } : key === 'rock-live-basalt' ? { ...sharedLayers, skirt: 0.3, moss: 0.55, basalt: true } : key === 'rock-live-wet' ? { ...sharedLayers, skirt: 0.3, moss: 0.9, wet: true } : undefined };
+    const o: FoliageOpts = { kind: 'rock', windAmp: 0, rockTex: tex.rock, rockNormal: tex.rock_n, lime: key === 'rock-lime', live: key === 'rock-live' ? { ...sharedLayers, skirt: 0.3 } : key === 'rock-live-trod' ? { ...sharedLayers, skirt: 0.05, moss: 0.25 } : key === 'rock-live-ash' ? { ...sharedLayers, skirt: 0.3, ash: true } : key === 'rock-live-basalt' ? { ...sharedLayers, skirt: 0.3, moss: 0.55, basalt: true } : key === 'rock-live-wet' ? { ...sharedLayers, skirt: 0.42, moss: 0.9, wet: true } : undefined };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: false };
   }
   const o: FoliageOpts = { kind: 'solid', windAmp: 0, cutaway: key.endsWith('-cut'), surface: tex.plaster_n };
