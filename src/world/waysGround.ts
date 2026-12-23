@@ -20,7 +20,7 @@ type P2 = [number, number];
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
   cliffs: { kind: 'stone', half: 1.08 }, shore: { kind: 'stone', half: 0.98 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
   pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
-  springs: { kind: 'stone', half: 0.94 }, seaFall: { kind: 'stone', half: 0.94 }, seaFallTop: { kind: 'stone', half: 0.94 }, cableTop: { kind: 'stone', half: 0.94 }, cableLow: { kind: 'stone', half: 0.94 },
+  springs: { kind: 'stone', half: 0.94 }, seaFall: { kind: 'stone', half: 0.94 }, seaFallTop: { kind: 'stone', half: 0.94 }, cableTop: { kind: 'stone', half: 0.94 }, cableLow: { kind: 'stone', half: 0.94 }, flowers: { kind: 'stone', half: 0.94 },
   coastWest: { kind: 'stone', half: 0.98 }, coastNorth: { kind: 'stone', half: 0.98 },
   river: { kind: 'stone', half: 0.94 },        // last: it leaves `east` and ends on `pier`
 };

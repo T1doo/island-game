@@ -13,7 +13,7 @@ export class Canopy {
   /** @param instances six numbers per plant: x, y, z, turn, scale, height factor (see Vegetation.instances) */
   constructor(assets: GameAssets, types: Record<string, { asset: string }>, instances: Record<string, number[]>) {
     const box = new THREE.Box3();
-    for (const type of ['palm', 'palmB', 'treeA', 'treeB', 'treeC', 'flameTree', 'goldTree', 'violetTree', 'pinkTree', 'bambooA', 'bambooB']) {
+    for (const type of ['palm', 'palmB', 'treeA', 'treeB', 'treeC', 'flameTree', 'goldTree', 'phoenixTree', 'violetTree', 'pinkTree', 'bambooA', 'bambooB']) {
       const list = instances[type], parts = assets.props.get(types[type].asset);
       if (!list || !parts) continue;
       box.makeEmpty();
