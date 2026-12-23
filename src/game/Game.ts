@@ -773,6 +773,7 @@ export class Game {
       this.scene.add(this.npcs.group);
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.pool.onEntry = (how) => this.npcs.judge(how);
+      this.play.study.finger = () => this.npcs.byId('laozhong')?.character.bone('index_03_r') ?? null;
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
       this.interact.providers.unshift((pl) => this.npcs.offer(pl));
