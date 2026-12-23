@@ -29,7 +29,7 @@ export class Tray {
     const s = c.scale, k = this.hold * this.hold * (3 - 2 * this.hold), yaw = this.ctx.inside() ? this.ctx.camYaw() + Math.PI : p.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
     c.shoulder('L', A); c.shoulder('R', B); A.add(B).multiplyScalar(0.5);
     // the lower it is held the less it hides in first person
-    A.x += fx * (AT.ahead + (this.ctx.inside() ? 0.13 : 0)) * s; A.z += fz * (AT.ahead + (this.ctx.inside() ? 0.13 : 0)) * s; A.y += (AT.up + (this.ctx.inside() ? 0.155 : 0)) * s;
+    A.x += fx * (AT.ahead + (this.ctx.inside() ? 0.13 : 0)) * s; A.z += fz * (AT.ahead + (this.ctx.inside() ? 0.13 : 0)) * s; A.y += (AT.up + (this.ctx.inside() ? 0.195 : 0)) * s;
     for (const side of ['L', 'R'] as const) {
       const e = side === 'L' ? 1 : -1;
       B.set(A.x + fz * e * HALF, A.y - 0.012, A.z - fx * e * HALF);
