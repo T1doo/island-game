@@ -40,10 +40,36 @@ export function lampLevel(level: number): void { LAMPS.uLampLevel.value = level;
 /** The light of fireworks: one colour from one place high up, for everything the lamps shine on. Black: none. */
 export function flash(x: number, y: number, z: number, r: number, g: number, b: number): void { LAMPS.uBurst.value.setRGB(r, g, b); LAMPS.uBurstAt.value.set(x, y, z); }
 
+/** Places kept free at the end of the list for the lamps in the houses the player builds. */
+const ROOM = 40;
+/** the squares as the fixed lamps leave them, and how much each lamp matters there */
+let fixed: { n: number; cells: Float32Array; power: Float32Array } | null = null, rooms: LampSource[] = [];
+
 /** Hand over all the lamps there are. Once, before the first picture. */
 export function setLamps(lamps: LampSource[]): void {
-  const cells = new Float32Array(CELLS * CELLS * PER), power = new Float32Array(CELLS * CELLS * PER), data = new Float32Array(ROW * 2 * Math.max(1, Math.ceil(lamps.length / ROW)) * 4);
-  lamps.forEach((l, n) => {
+  const cells = new Float32Array(CELLS * CELLS * PER), power = new Float32Array(CELLS * CELLS * PER), data = new Float32Array(ROW * 2 * Math.ceil((lamps.length + ROOM) / ROW) * 4);
+  spread(lamps, 0, cells, power, data);
+  fixed = { n: lamps.length, cells: cells.slice(), power };
+  LAMPS.uLampCells.value = table(CELLS, CELLS * PER / 4, cells);
+  LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
+  if (rooms.length) roomLamps(rooms);
+}
+
+/** The lamps that burn in the player's own houses; replaces those named before. */
+export function roomLamps(lamps: LampSource[]): void {
+  if (!lamps.length && !rooms.length) return;
+  rooms = lamps.slice(0, ROOM);
+  if (!fixed) return;
+  const cells = LAMPS.uLampCells.value.image.data as Float32Array, data = LAMPS.uLampData.value.image.data as Float32Array;
+  cells.set(fixed.cells);
+  spread(rooms, fixed.n, cells, fixed.power.slice(), data);
+  LAMPS.uLampCells.value.needsUpdate = LAMPS.uLampData.value.needsUpdate = true;
+}
+
+/** Writes lamps into the tables, the first of them at place `from`. */
+function spread(lamps: LampSource[], from: number, cells: Float32Array, power: Float32Array, data: Float32Array): void {
+  lamps.forEach((l, k) => {
+    const n = from + k;
     const row = Math.floor(n / ROW) * 2, a = (row * ROW + n % ROW) * 4, b = a + ROW * 4;
     data.set([l.x, l.y, l.z, l.reach], a); data.set([...l.color, 0], b);
     const at = (v: number) => Math.floor((v + HALF) / CELL);
@@ -58,8 +84,6 @@ export function setLamps(lamps: LampSource[]): void {
       }
     }
   });
-  LAMPS.uLampCells.value = table(CELLS, CELLS * PER / 4, cells);
-  LAMPS.uLampData.value = table(ROW, data.length / 4 / ROW, data);
 }
 
 /** Put one lamp out or light it (a stall that is not always there). `n`: its place in the list given to setLamps. */

@@ -5,7 +5,7 @@ import { ENDS, railAt } from '../../world/rail/line';
 
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
-  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable';
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable' | 'home';
 
 /** A place drawn on the atlas with an icon. */
 export interface AtlasSite {
@@ -52,6 +52,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   cable: { label: '缆车站', color: '#2b7a80', rank: 2, d: 'M1.500 7.200 22.200 3.300l.300 1.500L13 6.600V9h6.500v11.500h-15V9H11V7L1.800 8.700z M6.500 11v4.500h4.700V11z M12.800 11v4.500h4.700V11z' },
   train: { label: '小火车', color: '#c2352b', rank: 2, d: 'M6 3.500h12v2.200h-1v9.300a3 3 0 0 1-2 2.800l1.900 3.200h-2.500L12.900 18.200h-1.800l-1.500 2.800H7.100L9 17.800A3 3 0 0 1 7 15V5.700H6z M9 8v4h6V8z M12 13.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z' },
   speedboat: { label: '快艇', color: '#1c8fa8', rank: 2, d: 'M2 13.500h20l-3.200 5H5.500z M9.500 12.300l2-4.300h4.200l3.300 4.300z M4 11.200h3.500v1.100H4z M2.500 20.300c1.600-1.100 3.100-1.100 4.700 0s3.200 1.100 4.800 0 3.200-1.100 4.800 0 3.100 1.100 4.700 0v1.700c-1.600 1.100-3.100 1.100-4.700 0s-3.200-1.100-4.800 0-3.200 1.100-4.800 0-3.100-1.100-4.700 0z' },
+  home: { label: '我的家', color: '#d2574a', rank: 1, d: 'M2 11.6 12 3l10 8.600h-2.800V20.500H4.800V11.600z M12 18.200c-2.600-1.900-4.200-3.300-4.200-5.100a2.200 2.200 0 0 1 4.200-1 2.200 2.200 0 0 1 4.200 1c0 1.800-1.600 3.200-4.200 5.100z' },
   chest: { label: '宝箱', color: '#b5472f', rank: 3, d: '' },
   chestOpen: { label: '已开的宝箱', color: '#8c8068', rank: 3, d: 'M4 10.500a4.500 4.500 0 0 1 4.500-4.500h7a4.500 4.500 0 0 1 4.500 4.500v.800H4z M4 12.800h6.300v2.200h3.400v-2.200H20V19H4z' },
 };

@@ -42,7 +42,7 @@ const shows = (o: THREE.Object3D): boolean => o.visible && ((o as THREE.Mesh).is
 
 /** Movements that turn the body upside down or roll it over the ground. */
 /** Lying down, under the shower and in the bath nobody keeps a hat on. */
-const BARE = new Set<string>(['lie', 'lounge', 'e_shower', 'e_soak']);
+const BARE = new Set<string>(['lie', 'bed', 'lounge', 'e_shower', 'e_soak']);
 const TUMBLING = new Set<string>(['dance_break', 'dance_flare', 'e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 
 /**

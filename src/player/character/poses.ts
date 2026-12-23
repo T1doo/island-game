@@ -421,6 +421,17 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
   const lieB: BodyPose = { ...lieA, spine: [0.045, 0, 0], legL: { upper: [0.2, 0.7, 0.68], lower: [0.0, -0.8, 0.6], end: [0.08, 0.1, 1] } };
   loop('lie', 4.2, lieA, lieB);
 
+  // ---- in bed, under a quilt: flat on the back, legs together, a hand on the belly, the head turned a little to the side
+  const bedA: BodyPose = {
+    hips: { y: 0.1, pitch: -Math.PI / 2 + 0.03 }, spine: [0.03, 0, 0], head: [0.24, 0.2, 0],
+    armL: { upper: [0.42, -0.12, 0.9], lower: [-0.7, 0.3, 0.64], end: [-0.93, 0.02, 0.36], grip: 0.12, palm: [0, -1, 0] },
+    armR: { upper: [-0.34, -0.14, 0.93], lower: [-0.12, 0.06, 0.99], end: [-0.05, -0.02, 1], grip: 0.2, palm: [0, -1, 0] },
+    legL: { upper: [0.07, 0.03, 1], lower: [0.03, -0.09, 1], end: [0.2, 0.72, 0.66] },
+    legR: { upper: [-0.1, 0.05, 1], lower: [-0.02, -0.13, 1], end: [-0.26, 0.7, 0.66] },
+  };
+  const bedB: BodyPose = { ...bedA, spine: [0.055, 0, 0], armL: { ...bedA.armL!, lower: [-0.7, 0.33, 0.62] } };
+  loop('bed', 5.2, bedA, bedB);
+
   // ---- reclined on a beach chair: hips about 0.4 m up, one arm behind the head
   const loungeA: BodyPose = {
     hips: { y: 0.42, pitch: -0.95 }, spine: [0.1, 0, 0], head: [0.42, 0, 0],

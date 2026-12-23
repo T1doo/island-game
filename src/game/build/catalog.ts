@@ -4,13 +4,23 @@
 export const U = 3, H = 2.8, RISE = 2.1, PITCH = 0.7;
 
 export type Kind = 'floor' | 'steps' | 'stairs' | 'rail' | 'wall' | 'window' | 'door' | 'slope' | 'gable' | 'hip';
-export type ItemKind = 'bed' | 'table' | 'chair' | 'armchair' | 'shelf' | 'dresser' | 'kitchen' | 'rug' | 'lamp' | 'plant' | TradeKind;
+export type ItemKind = 'bed' | 'table' | 'chair' | 'armchair' | 'shelf' | 'dresser' | 'kitchen' | 'rug' | 'lamp' | 'plant' | TradeKind | WallKind | 'mailbox';
+/** What hangs on a wall: its place is the middle of its picture, on the face of the wall (tools/blender/home_items.py). */
+export type WallKind = 'frame' | 'frameTall' | 'frameBig' | 'photoLine' | GiftKind;
+/** Brought along by residents who come to visit (src/game/home). */
+export type GiftKind = 'clock' | 'wreath';
+export const WALL_KINDS: WallKind[] = ['frame', 'frameTall', 'frameBig', 'photoLine', 'clock', 'wreath'];
+/** … and of these, what holds pictures. */
+export const FRAME_KINDS: ItemKind[] = ['frame', 'frameTall', 'frameBig', 'photoLine'];
+export const GIFT_KINDS: GiftKind[] = ['clock', 'wreath'];
+const WALL_SET: ReadonlySet<string> = new Set(WALL_KINDS);
+export const hangs = (k: ItemKind): k is WallKind => WALL_SET.has(k);
 /** Furniture that has to be traded for first, at the merchant's boat (src/game/trade). */
 export type TradeKind = 'vase' | 'shipLamp' | 'globe' | 'teaTable' | 'screen' | 'rocker' | 'shipModel' | 'gramophone';
 export const TRADE_KINDS: TradeKind[] = ['vase', 'shipLamp', 'globe', 'teaTable', 'screen', 'rocker', 'shipModel', 'gramophone'];
 export const KINDS: Kind[] = ['floor', 'steps', 'stairs', 'rail', 'wall', 'window', 'door', 'slope', 'gable', 'hip'];
 /** (saved houses count into this list: only ever add at the end) */
-export const ITEM_KINDS: ItemKind[] = ['bed', 'table', 'chair', 'armchair', 'shelf', 'dresser', 'kitchen', 'rug', 'lamp', 'plant', ...TRADE_KINDS];
+export const ITEM_KINDS: ItemKind[] = ['bed', 'table', 'chair', 'armchair', 'shelf', 'dresser', 'kitchen', 'rug', 'lamp', 'plant', ...TRADE_KINDS, 'frame', 'frameTall', 'frameBig', 'photoLine', 'mailbox', 'clock', 'wreath'];
 
 /** A finish: `f` picks the model (what it is made of), `c` the colour of its painted parts, `d` that of a door in it. */
 export interface Look { name: string; f?: string; c: number; d?: number }
@@ -33,6 +43,7 @@ export const ROOF_LOOKS: Look[] = [
 ];
 const PLAIN: Look[] = [{ name: '原木', c: 0xffffff }];
 const FABRIC: Look[] = [{ name: '海蓝', c: 0x5b9bb0 }, { name: '珊瑚', c: 0xe0826a }, { name: '薄荷', c: 0x8fc0a0 }, { name: '姜黄', c: 0xe0b04f }, { name: '米白', c: 0xe9dfc8 }];
+const FRAMES: Look[] = [{ name: '橡木', c: 0xb98450 }, { name: '黑胡桃', c: 0x5a3f30 }, { name: '奶白', c: 0xefe6d2 }, { name: '海蓝', c: 0x5b8fa3 }, { name: '珊瑚', c: 0xd9826a }];
 const PAINT: Look[] = [{ name: '薄荷', c: 0x9cc4ae }, { name: '海蓝', c: 0x86b4c6 }, { name: '奶白', c: 0xefe6d2 }, { name: '珊瑚', c: 0xe59a82 }];
 
 export interface PieceDef { kind: Kind; label: string; looks: Look[]; /** pieces that share a remembered finish */ family: string }
@@ -48,9 +59,10 @@ export const PIECES: Record<Kind, PieceDef> = {
   gable: { kind: 'gable', label: '人字顶', looks: ROOF_LOOKS, family: 'roof' },
   hip: { kind: 'hip', label: '转角顶', looks: ROOF_LOOKS, family: 'roof' },
 };
-export interface ItemDef { kind: ItemKind; label: string; looks: Look[]; model: string; /** how close one has to be to use it */ reach: number; /** height of its anchor for the prompt */ y: number; /** a lamp: how far its light hangs to the side, and how high */ light?: [number, number] }
+export interface ItemDef { kind: ItemKind; label: string; looks: Look[]; model: string; /** how close one has to be to use it */ reach: number; /** height of its anchor for the prompt */ y: number; /** a lamp: how far its light hangs to the side, how high, how far in front, and how strong (1) */ light?: [number, number, number?, number?];
+  /** hangs on a wall: how far it reaches to either side, down and up from its origin */ wall?: [number, number, number] }
 export const ITEMS: Record<ItemKind, ItemDef> = {
-  bed: { kind: 'bed', label: '床', looks: FABRIC, model: 'bBed', reach: 1.75, y: 0.6 },
+  bed: { kind: 'bed', label: '床', looks: FABRIC, model: 'bBed', reach: 1.2, y: 0.6 },
   table: { kind: 'table', label: '餐桌', looks: PLAIN, model: 'bTable', reach: 0, y: 0.7 },
   chair: { kind: 'chair', label: '木椅', looks: PLAIN, model: 'bChair', reach: 1.0, y: 0.5 },
   armchair: { kind: 'armchair', label: '藤椅', looks: FABRIC, model: 'bArmchair', reach: 1.15, y: 0.5 },
@@ -68,6 +80,13 @@ export const ITEMS: Record<ItemKind, ItemDef> = {
   rocker: { kind: 'rocker', label: '摇椅', looks: FABRIC, model: 'bRocker', reach: 1.2, y: 0.5 },
   shipModel: { kind: 'shipModel', label: '帆船模型', looks: PLAIN, model: 'bShipModel', reach: 1.2, y: 0.9 },
   gramophone: { kind: 'gramophone', label: '留声机', looks: PLAIN, model: 'bGramophone', reach: 1.2, y: 0.9 },
+  frame: { kind: 'frame', label: '小相框', looks: FRAMES, model: 'bFrame', reach: 1.5, y: 0, wall: [0.321, 0.261, 0.34] },
+  frameTall: { kind: 'frameTall', label: '竖相框', looks: FRAMES, model: 'bFrameTall', reach: 1.5, y: 0, wall: [0.261, 0.321, 0.4] },
+  frameBig: { kind: 'frameBig', label: '大画框', looks: FRAMES, model: 'bFrameBig', reach: 1.7, y: 0, wall: [0.706, 0.496, 0.6] },
+  photoLine: { kind: 'photoLine', label: '照片绳', looks: FABRIC, model: 'bPhotoLine', reach: 1.6, y: 0, wall: [0.8, 0.16, 0.18], light: [0, 0.05, 0.3, 0.42] },
+  mailbox: { kind: 'mailbox', label: '信箱', looks: PAINT, model: 'bMailbox', reach: 1.35, y: 1 },
+  clock: { kind: 'clock', label: '摆钟', looks: PLAIN, model: 'bClock', reach: 1.3, y: 0, wall: [0.18, 0.6, 0.29] },
+  wreath: { kind: 'wreath', label: '贝壳花环', looks: PLAIN, model: 'bWreath', reach: 1.2, y: 0, wall: [0.23, 0.3, 0.24] },
 };
 
 export type Pick = { type: 'piece'; kind: Kind } | { type: 'item'; kind: ItemKind } | { type: 'house'; id: string };
@@ -78,6 +97,7 @@ export const TABS: Tab[] = [
   { label: '地板', picks: [p('floor'), p('steps'), p('stairs'), p('rail')] },
   { label: '墙', picks: [p('wall'), p('window'), p('door')] },
   { label: '屋顶', picks: [p('slope'), p('gable'), p('hip')] },
-  { label: '家具', picks: ITEM_KINDS.filter((k) => !(TRADE_KINDS as string[]).includes(k)).map(f) },
+  { label: '家具', picks: ITEM_KINDS.filter((k) => !(TRADE_KINDS as string[]).includes(k) && !hangs(k)).map(f) },
+  { label: '挂墙', picks: WALL_KINDS.map(f) },
   { label: '摆件', picks: TRADE_KINDS.map(f) },
 ];

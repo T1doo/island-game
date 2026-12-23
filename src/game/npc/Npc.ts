@@ -169,6 +169,13 @@ export class Npc {
   /** can be walked up to and spoken to */
   get about(): boolean { return !this.hidden && (this.mode === 'stay' || this.mode === 'walk'); }
 
+  /** a guest of the player's (home/Visit.ts): they may walk into the house, which everybody else goes round */
+  welcome = false;
+  /** They cannot get to where they want to go. */
+  get lost(): boolean { return (this.mode === 'walk' || this.mode === 'leave') && !!this.route?.failed; }
+  /** They have taken the place they were asked to. */
+  get settled(): boolean { return this.mode === 'stay' && !this.asked && !!this.guest; }
+
   /** set by the manager: does the player sit on this seat? */
   seatTaken: (x: number, z: number) => boolean = () => false;
   /** Is this seat theirs at the moment? */
@@ -182,7 +189,7 @@ export class Npc {
     if (day === this.day) return;
     const at = this.day[this.stop];
     this.day = day;
-    if (at) this.stop = day.indexOf(at);        // -1: that is over, and they are where the new plan has them
+    if (at) this.stop = this.guest ? Math.max(0, day.indexOf(at)) : day.indexOf(at);        // -1: that is over, and they are where the new plan has them
   }
   private stopAt(hour: number): number {
     const d = this.day;
@@ -213,14 +220,14 @@ export class Npc {
 
   /** Where to stand before taking a place: right there if it is free, else in front of the seat or beside it. */
   private standBy(s: Spot): THREE.Vector3 {
-    if (s.from) { const [x, z, y = this.world.terrainAt(x, z)] = s.from; return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z); }
+    if (s.from) { const [x, z, y = this.world.terrainAt(x, z)] = s.from; return this.nav.free(x, z, y, 3, this.welcome) ?? new THREE.Vector3(x, y, z); }
     const front = s.seat === undefined ? 0 : 0.7, x = s.x + Math.sin(s.yaw) * front, z = s.z + Math.cos(s.yaw) * front, y = this.floor({ x, z, y: s.y ?? (s.seat !== undefined ? s.seat - 0.45 : undefined) });
-    return this.nav.free(x, z, y) ?? new THREE.Vector3(x, y, z);
+    return this.nav.free(x, z, y, 3, this.welcome) ?? new THREE.Vector3(x, y, z);
   }
 
   /** Body origin and height for a place (sitting down is worked out as in Player.sitOn). */
   private body(s: Spot, out: THREE.Vector3): THREE.Vector3 {
-    if (this.nav.built(s.x, s.z, 0.3)) return out.copy(this.approach);      // a house stands there now: beside it
+    if (!this.welcome && this.nav.built(s.x, s.z, 0.3)) return out.copy(this.approach);      // a house stands there now: beside it
     if (s.seat === undefined) return out.set(s.x, this.floor(s), s.z);
     const h = this.height;
     return out.set(s.x + Math.sin(s.yaw) * 0.2 * h, s.seat - 0.285 * h, s.z + Math.cos(s.yaw) * 0.2 * h);
@@ -240,6 +247,7 @@ export class Npc {
   /** A house went up or came down: out from under it, and round it. */
   rebuilt(): void {
     if (this.stop < 0) return;
+    if (this.welcome) { if (this.mode === 'walk') this.reroute(); return; }
     if (this.nav.built(this.pos.x, this.pos.z, 0.3) || this.nav.built(this.approach.x, this.approach.z, 0.3)) {
       const y = this.world.terrainAt(this.pos.x, this.pos.z), out = this.nav.free(this.pos.x, this.pos.z, y, 14);
       this.approach.copy(this.standBy(this.spot));
@@ -253,7 +261,7 @@ export class Npc {
       if (cut) this.reroute();
     }
   }
-  private reroute(): void { this.route = this.nav.find(this.pos, this.approach); this.leg = 1; this.mode = 'walk'; this.actId = this.nextAct; this.side = 0; }
+  private reroute(): void { this.route = this.nav.find(this.pos, this.approach, this.welcome); this.leg = 1; this.mode = 'walk'; this.actId = this.nextAct; this.side = 0; }
 
   // ---------------------------------------------------------------- to and fro at one stop of the day
   private lap: { points: [number, number][]; next: number; halt: number; gone: number; held: number } | null = null;
@@ -306,6 +314,14 @@ export class Npc {
   private asked = false;
   /** Come and take this place, and stay there until asked again; with null, back to the day's business. */
   invite(to: { spot: Spot; act: ActId } | null): void { this.guest = to; this.asked = true; }
+  /** Be here from one moment to the next, on the way to somebody; only where nobody sees it. */
+  appear(at: THREE.Vector3, yaw: number): void {
+    this.pos.copy(at); this.approach.copy(at); this.yaw = yaw;
+    this.spot = { x: at.x, y: at.y, z: at.z, yaw }; this.guest = { spot: this.spot, act: 'stand' }; this.actId = 'stand'; this.asked = false;
+    this.refuge = null; this.route = null; this.lap = null; this.answer = null; this.gesture.left = 0; this.pace = 0; this.side = 0;
+    this.step = 0; this.stepFor = 0; this.hidden = false; this.mode = 'stay';
+    if (this.stop < 0) this.stop = 0;
+  }
   private answerCall(hour: number): void {
     this.asked = false;
     if (!this.guest) this.stop = this.stopAt(hour);
@@ -320,7 +336,7 @@ export class Npc {
     const from = this.approach.clone();
     this.spot = to;
     const next = this.standBy(this.spot);
-    this.route = this.nav.find(from, next);
+    this.route = this.nav.find(from, next, this.welcome);
     this.leg = 0;
     this.approach.copy(next);
     // get up and step clear of the seat (or out of the door) first

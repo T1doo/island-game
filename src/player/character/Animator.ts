@@ -13,7 +13,7 @@ import { buildPoseClips, DANCES, PoseRig } from './poses';
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
 export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread' | 'crawl' | 'flutter'
-  | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
+  | 'climb' | 'wall' | 'sit' | 'lie' | 'bed' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
   | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
@@ -54,7 +54,7 @@ const STATES: Record<string, StateDef> = {
   swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
   tread: { clip: 'tread', fade: 0.4, lift: 1.05 }, crawl: { clip: 'crawl', fade: 0.4, rate: (s) => 0.55 + s * 0.2, lift: 0.88 }, flutter: { clip: 'flutter', fade: 0.4, rate: (s) => 0.5 + s * 0.22, lift: 0.88 },
   climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
-  sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
+  sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, bed: { clip: 'bed', fade: 0.6 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
   chair: { clip: 'chairIdle', fade: 0.4 }, chairTable: { clip: 'chairTable', fade: 0.35 }, chairEat: { clip: 'chairEat', fade: 0.18 }, chairSip: { clip: 'chairSip', fade: 0.18 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
   throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
@@ -82,8 +82,8 @@ const STATES: Record<string, StateDef> = {
 export const ANIMS = Object.keys(STATES);
 
 /** getting into and out of a pose from standing: the clip played in between */
-const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
-const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
+const ENTER: Record<string, string> = { sit: 'sitDown', roast: 'sitDown', lie: 'lieDown', bed: 'lieDown', e_hug: 'sitDown', e_meditate: 'sitDown', e_pushup: 'e_plankDown', e_belly: 'e_plankDown' };
+const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp', bed: 'lieUp', e_hug: 'sitUp', e_meditate: 'sitUp', e_pushup: 'e_plankUp', e_belly: 'e_plankUp' };
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
 const RESTART = new Set(['n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'shovel', 'shovelUp', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',

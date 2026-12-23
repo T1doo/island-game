@@ -6,7 +6,7 @@ const PITCH = [0, 0.5, 1, 1.38, -0.6], YAW = [0, 0.7, 1.4, -0.7, -1.4];
 // share of the picture, in percent
 const NECK = 0.05, INSIDE = 0.6;
 // both hands belong out of sight here: resting, swimming on, or running
-const HANDS_OFF = new Set(['idle', 'jump', 'fall', 'sit', 'lie', 'lounge', 'chair', 'foldArms', 'talk', 'yes', 'no', 'swim', 'tread', 'crawl', 'flutter', 'fly', 'flyFast', 'kick', 'kickPass', 'dance', 'surf', 'surfToe', 'surfHeel', 'surfTuck', 'surfAir', 'glideLand', 'crouch']);
+const HANDS_OFF = new Set(['idle', 'jump', 'fall', 'sit', 'lie', 'bed', 'lounge', 'chair', 'foldArms', 'talk', 'yes', 'no', 'swim', 'tread', 'crawl', 'flutter', 'fly', 'flyFast', 'kick', 'kickPass', 'dance', 'surf', 'surfToe', 'surfHeel', 'surfTuck', 'surfAir', 'glideLand', 'crouch']);
 // and here they are on a thing that is not there in this check: a rock, a wheel, a board, a rope (play those to see them)
 const HOLDING = /^(wall|climb|lunge|hang|bar|zip|drive|pilot|helm|steer|gunner|paddle|prone|carry|chairTable)/;
 // the goalkeeper's and the gardener's: never the player's

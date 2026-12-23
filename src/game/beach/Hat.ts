@@ -16,7 +16,7 @@ const DIG = 2.8;                                // seconds on one's knees
 const TINY = 0.3;                               // size of a hat for a crab
 
 /** Where the hat is that the player took off. */
-type Rest = 'head' | 'sand' | 'lap' | 'crab' | 'left';
+type Rest = 'head' | 'sand' | 'lap' | 'peg' | 'crab' | 'left';
 type Phase = 'none' | 'wait' | 'come' | 'peek' | 'lead' | 'show' | 'ready' | 'digging' | 'gift' | 'dance' | 'put' | 'bye' | 'fright';
 /** What it is up to: the first time it wants its own small hat dug out; after that a find, a dance, or a turn round whoever lies there. */
 type Act = 'gift' | 'find' | 'dance' | 'round';
@@ -129,6 +129,9 @@ export class Hats implements BeachToy {
     this.hat = null; this.hatOf = ''; this.rest = 'head'; this.back = false; this.ctx.player.character.hatOff = this.ctx.player.character.hatNear = false;
   }
 
+  /** For whoever goes to bed: the post at its foot, where the hat hangs (the place of its brim). */
+  peg: { x: number; y: number; z: number; yaw: number } | null = null;
+
   /** Take it off (lying down begins) and decide where it goes. */
   private takeOff(yaw: number): void {
     const ch = this.ctx.player.character, name = ch.hatName;
@@ -137,7 +140,7 @@ export class Hats implements BeachToy {
     // the head is not down yet: where it will be is a body's length behind the feet
     const p = this.ctx.player.pos, lounge = this.ctx.player.posing === 'lounge', far = lounge ? 0.5 : 0.62;
     A.set(p.x - Math.sin(yaw) * far, p.y, p.z - Math.cos(yaw) * far);
-    this.rest = this.beside(B.copy(A), yaw, Math.min(0.17, this.hat.r * 0.8)) ? 'sand' : 'lap';
+    this.rest = this.ctx.player.posing === 'bed' && this.peg ? 'peg' : this.beside(B.copy(A), yaw, Math.min(0.17, this.hat.r * 0.8)) ? 'sand' : 'lap';
     this.turn = yaw + 0.5; this.move = 0; this.back = false;
     ch.hatOff = true;
   }
@@ -147,7 +150,7 @@ export class Hats implements BeachToy {
     if (!hat) return;
     if (ch.hatName !== this.hatOf) { this.drop(); if (this.phase !== 'none') this.leave(); return; }      // dressed anew meanwhile
     if (this.rest === 'head') { hat.obj.visible = false; return; }
-    if (!lying && !this.back && (this.rest === 'sand' || this.rest === 'lap')) {
+    if (!lying && !this.back && (this.rest === 'sand' || this.rest === 'lap' || this.rest === 'peg')) {
       if (this.rest === 'sand' && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 3) this.rest = 'left'; else this.fetch();      // too far to reach from here
     }
     if (this.rest === 'left' && !this.back && !this.reach.then && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 28) this.fetch();
@@ -163,7 +166,7 @@ export class Hats implements BeachToy {
     if (this.rest === 'crab' || this.rest === 'left') { ch.hatNear = false; return; }
     const start = k < 1 ? this.onHead() : null;
     if (start) this.from.copy(start);
-    const to = this.rest === 'lap' ? this.onLap() : this.onSand(this.spot, this.turn);
+    const to = this.rest === 'lap' ? this.onLap() : this.rest === 'peg' && this.peg ? M.compose(A.set(this.peg.x, this.peg.y, this.peg.z), Q.setFromEuler(E.set(0.12, this.peg.yaw, 0.09, 'YXZ')), S.set(1, 1, 1)) : this.onSand(this.spot, this.turn);
     if (to) this.arc(hat, this.from, to, k, 0.16);
   }
 
@@ -406,7 +409,7 @@ export class Hats implements BeachToy {
 
   update(dt: number, time: number): void {
     this.time = time;
-    const pl = this.ctx.player, ch = pl.character, how = pl.posing, lying = how === 'lie' || how === 'lounge';
+    const pl = this.ctx.player, ch = pl.character, how = pl.posing, lying = how === 'lie' || how === 'lounge' || how === 'bed';
     if (!this.built) this.build();
     if (lying && !this.wasLying && this.phase !== 'digging') {
       if (this.rest === 'head' && ch.hatName) this.takeOff(pl.yaw);
