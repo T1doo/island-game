@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', seaFall: '听涛小径', seaFallTop: '崖瀑小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', mangrove: '听潮小栈道',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', seaFall: '鲣鸟小路', seaFallTop: '崖瀑小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', mangrove: '听潮小栈道',
 };
 
 /** Landmarks and places worth a visit. */
@@ -61,6 +61,8 @@ export const POIS: Poi[] = [
   { id: 'stationTea', name: '茶山站', kind: 'building', x: 393.6, z: 185, built: true, blurb: '半山腰的绿色小站，火车在这里喘口气，下车就能去看茶园' },
   { id: 'stationSurf', name: '长浪滩站', kind: 'building', x: 489.6, z: 80, built: true, blurb: '铁路的尽头正对大海：茅草顶的小站，下车就是冲浪沙滩' },
   { id: 'cableLow', name: '听涛站', kind: 'building', x: 402, z: -104.5, built: true, blurb: '缆车的海边站，藏在长浪滩北边的椰林里：推动手柄，不到一分钟就上山' },
+  { id: 'seaFall', name: '海崖瀑布', kind: 'water', x: 278.6, z: -299.4, built: true, blurb: '东北岸的山泉分三叠落到海边：从最后一道水帘背后走过去，在岩架上跟蓝脚鲣鸟学跳舞' },
+  { id: 'seaFallTop', name: '崖顶绳降台', kind: 'viewpoint', x: 245.1, z: -282.7, built: true, blurb: '瀑布旁边的崖顶：扣上绳子，一步一步倒退着走下崖壁，落到海边的石滩上' },
   { id: 'mangrove', name: '红树湾', kind: 'water', x: 420.8, z: -159.2, built: true, blurb: '海边的红树林水道：划小木舟穿过树根间的绿荫，亲手种下一棵小红树，到望鹭台看白鹭' },
   { id: 'turtleBeach', name: '海龟沙滩', kind: 'landmark', x: 431.4, z: 253.6, built: true, blurb: '夜里有大海龟上岸下蛋的安静沙滩：接住龟蛋、埋进孵化场，傍晚捧着小海龟送它们回大海' },
   { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },

@@ -217,6 +217,17 @@ export class Synth {
     }
     for (let i = 0; i < 9; i++) this.burst(a.ctx, a.out, t + i * (0.034 - i * 0.0016), 0.24, 0.012, 'bandpass', 3400, 3);
   }
+  /** A blue-footed booby: the males whistle through their teeth, long and thin; the females (`pitch` below 0.8) honk twice. */
+  booby(x: number, y: number, z: number, pitch = 1, volume = 1): void {
+    const a = this.at(x, y, z, 0.13 * volume, 5, 70);
+    if (!a) return;
+    if (pitch < 0.8) {
+      for (let i = 0; i < 2; i++) { const t = a.t + i * 0.24; this.tone(a.ctx, a.out, t, 520 * pitch, 0.3, 0.17, 'sawtooth', 400 * pitch, 0.02); this.burst(a.ctx, a.out, t, 0.5, 0.16, 'bandpass', 1150 * pitch, 3.2, 850 * pitch); }
+      return;
+    }
+    this.tone(a.ctx, a.out, a.t, 2050 * pitch, 0.34, 0.62, 'sine', 2500 * pitch, 0.09);
+    this.burst(a.ctx, a.out, a.t, 0.55, 0.6, 'bandpass', 2150 * pitch, 7, 2500 * pitch);
+  }
   /** Something heavy and flat comes down on the sea, far away. */
   slap(x: number, y: number, z: number): void {
     const a = this.at(x, y, z, 0.5, 150, 1300);

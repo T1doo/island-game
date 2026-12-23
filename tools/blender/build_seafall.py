@@ -174,8 +174,8 @@ def shape(p, calm=False, opened=False):
     n = 1.2 * value(np.stack([w * 0.21, y * 0.21, u * 0.21], 1)) + 0.6 * value(np.stack([w * 0.6, y * 0.6, u * 0.6], 1))
     far = step(3.4, 6.2, hollow + 0.7 * n)
     proud = np.where(hollow < gully + 1.5, 0.5 - 2.5 * far, 0.22 - 1.6 * step(1.9, 3.4, gully + 0.4 * n))
-    # a buttress on the side where the rope hangs
-    b = np.exp(-(((w - PLAN['rope']['w']) / 2.6) ** 4)) * step(-29.0, -26.0, u) * step(1.0, -2.5, u)
+    # a buttress beside the falls, for the rope
+    b = np.exp(-(((w - PLAN['buttress']) / 2.6) ** 4)) * step(-29.0, -26.0, u) * step(1.0, -2.5, u)
     proud = np.maximum(proud, -1.8 + (2.3 + 0.55 * value(np.stack([w * 0.3 + 5, y * 0.24, u * 0], 1))) * b)
     d = (y - old) * up - proud
     # the shelf of rock that holds the lowest pool, and what carries the ledge and the birds

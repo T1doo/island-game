@@ -24,8 +24,8 @@ export const BROOK_BED = SHAPE.brook as number[][];
 export const OUTLET_BED = SHAPE.outlet as number[][];
 /** The way round behind the last curtain: u, w, height. */
 export const WAY = PLAN.way as unknown as readonly P3[];
-/** Level rock at the top, where the path ends and the rope begins; and the ledge where the boobies live. */
-export const TOP = PLAN.top, LEDGE = PLAN.ledge, SPRING = PLAN.spring, ROPE = { w: PLAN.rope.w, line: SHAPE.rope as [number, number][] };
+/** Level rock at the top, where the path ends and the rope begins (its pins at ROPE.u); and the ledge where the boobies live. */
+export const TOP = PLAN.top, LEDGE = PLAN.ledge, SPRING = PLAN.spring, ROPE = { u: -27.1, w: PLAN.rope.w, line: SHAPE.rope as [number, number][] };
 
 /** From the cliff's axes to the island's, and back. */
 export const out = (u: number, w: number): [number, number] => [AXES.x + u * AXES.out[0] + w * AXES.along[0], AXES.z + u * AXES.out[1] + w * AXES.along[1]];
@@ -35,12 +35,15 @@ export const OUT = { x: AXES.out[0], z: AXES.out[1] } as const, ALONG = { x: AXE
 
 /** From the forecourt of the hot springs over their brook and along the foot of the slope to the lowest pool. */
 const PATH: readonly (readonly [number, number])[] = [
-  [351.6, -203.2], [351.9, -205.6], [352, -207.4], [351.8, -209.4], [350.4, -213.5], [347.4, -219.5], [343, -227], [338, -235.6], [332.6, -243.6], [326, -251.2], [318.4, -258.6], [310.4, -265.6], [302.4, -272.8], [295, -280.2], [288.4, -287.4], [282.6, -294.4], [278.2, -299.6], [276.6, -301.2],
+  [351.6, -203.2], [351.9, -205.6], [352, -207.4], [351.8, -209.4], [350.4, -213.5], [347.4, -219.5], [343, -227], [338, -235.6], [332.6, -243.6], [326, -251.2], [318.4, -258.6], [310.4, -265.6], [302.4, -272.8], [295, -280.2], [288.4, -287.4], [282.6, -294.4], [279.6, -298],
 ];
 /** From the steps above the hot springs up over the meadow to the edge of the cliff. */
 const UPPER: readonly (readonly [number, number])[] = [
   [306.4, -194], [303.6, -190.9], [299, -189.6], [295.2, -191.4], [293.4, -196], [293, -202], [293.2, -208.5], [292, -215], [289.4, -221.4], [286.4, -227.6], [283, -234], [279.2, -240.4], [275, -246.6], [270.6, -252.6], [266.2, -258.6], [261.8, -264.6], [257.4, -270.2], [252.8, -275.4], [248.6, -279.6], [246.6, -281.4],
 ];
+
+/** The slope up to the level rock: along the cliff from w0 to w1, from one height to the other. */
+const RAMP = { u: -26.4, w0: 27, y0: 43, w1: 11.6, y1: 46.78 };
 
 const step = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Height of the rock under a pool, or the pool's own rim outside of what is known of it. */
@@ -61,6 +64,13 @@ export function applySeaFall(assets: GameAssets): void {
   const { n, size } = assets.meta, half = size / 2, cell = size / (n - 1), h = assets.height, was = h.slice();
   const ground = (x: number, z: number): number => was[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
   for (const [k, y] of SHAPE.cut) h[k] = Math.min(h[k], y);
+  // the last stretch of the upper path climbs to the level rock on top: a ramp for its steps, sloping off on both sides
+  for (let k = 0; k < h.length; k++) {
+    const x = (k % n) * cell - half, z = Math.floor(k / n) * cell - half;
+    if (x < 235 || x > 275 || z < -295 || z > -255) continue;
+    const [u, w] = into(x, z), side = Math.max(0, Math.abs(u - RAMP.u) - 2.2), y = RAMP.y1 + (RAMP.y0 - RAMP.y1) * step(0, 1, (w - RAMP.w1) / (RAMP.w0 - RAMP.w1)) - Math.max(0, RAMP.w1 - w) * 1.5;
+    if (w < RAMP.w0) h[k] = Math.max(h[k], y - side * 0.85);
+  }
   // the run-off, from where it leaves the rock
   const sand = RUN.slice(2), near = (u: number, w: number): [number, number, number] => {
     let best: [number, number, number] = [99, 0, 1];
@@ -84,7 +94,7 @@ export function applySeaFall(assets: GameAssets): void {
     const [u, w] = into(x, z), [d, , wide] = near(u, w), wet = 1 - step(wide * 0.5, wide * 0.5 + 1.6, d);
     if (wet > 0) aux[o + 3] = Math.min(aux[o + 3], 255 - 190 * wet);
   }
-  assets.meta.paths.push({ id: 'seaFall', pts: PATH.map(([x, z]) => [x, ground(x, z), z]) }, { id: 'seaFallTop', pts: UPPER.map(([x, z]) => [x, ground(x, z), z]) });
+  assets.meta.paths.push({ id: 'seaFall', pts: PATH.map(([x, z]) => [x, ground(x, z), z]) }, { id: 'seaFallTop', pts: UPPER.map(([x, z]) => [x, h[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)], z]) });
 }
 
 /** Where the ground was taken away for the rock: nothing is planted there. */

@@ -427,7 +427,7 @@ export class Game {
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
-    this.seaFall.build(this.dressing);
+    this.seaFall.build(this.dressing, this.beaches.spots.rests);
     this.scene.add(this.springs.group);
     this.scene.add(this.seaFall.group);
     this.north.build(assets, this.dressing);

@@ -117,6 +117,8 @@ export class BoobyMover extends Walker {
   readonly raise: [number, number] = [0, 0];
   /** wings laid back for a dive, 0..1; nose up or down and lean in flight; how hard the wings work; how far the beak is open */
   tuck = 0; climb = 0; bank = 0; effort = 1; call = 0;
+  /** shakes its head (-1..1), nods (0..1) */
+  shake = 0; nod = 0;
   private beat = 0; private open = 0;
 
   protected move(dt: number, v: number, w: number): void {
@@ -133,7 +135,7 @@ export class BoobyMover extends Walker {
     // neck and head: proud in the dance, straight up when it points to the sky, stretched out ahead in flight
     const proud = 0.16 * Math.max(l, r, dance), nod = proud * lean * 0.6;
     q[j.neck].multiply(turn(A, -0.55 * sky + 0.20 * fly - proud, 0, -lean * 0.10)); q[j.neck2].multiply(turn(A, -0.50 * sky + 0.28 * fly - proud * 0.4 + 0.10 * k.eat, 0, -lean * 0.06 + nod));
-    q[j.head].multiply(turn(A, -0.72 * sky - 1.22 * fly + proud * 1.9 * (1 - sky), 0, lean * 0.12));
+    q[j.head].multiply(turn(A, -0.72 * sky - 1.22 * fly + proud * 1.9 * (1 - sky) + 0.5 * this.nod, 0.55 * this.shake, lean * 0.12));
     turn(q[j.jaw], this.call * 0.34 + 0.04 * now(t, 9, 0.5, seed));
     q[j.tail].multiply(turn(A, 0.80 * sky + 0.16 * fly + this.climb * fly * 0.3));
 
@@ -157,7 +159,7 @@ export class BoobyMover extends Walker {
     // ---- feet: put down where they stand, held up with the web spread towards whoever looks, or drawn up under the tail
     for (let i = 0; i < 2; i++) {
       const leg = this.legs[i], f = leg.foot, h = i ? r : l, m = i ? -1 : 1;
-      if (this.going < 0.3 || h > 0.01) {
+      if ((this.going < 0.3 && k.oneLeg < 0.02) || h > 0.01) {
         T.set(f.x + m * 0.020 * h, f.y + 0.085 * h, f.z + 0.050 * h);
         leg.reach(pose, T, turn(F, -0.95 * h, m * 0.42 * h, m * 0.12 * h));
       }

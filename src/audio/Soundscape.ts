@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
 import { BROOK, FALL, LAKE_LEVEL, lakeEdge } from '../world/Lake';
+import { FALLS, out } from '../world/seafall/ground';
 import { AudioEngine, LoopVoice } from './AudioEngine';
 import { Ground, P_BUSH, P_FERN, P_GRASS, P_TWIG, type GroundProbe, type Surface } from './Ground';
 import { SHOTS, type LoopName, type ShotName } from './sounds.gen';
@@ -145,6 +146,10 @@ export class Soundscape {
     this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
     this.caveMouth = this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
     this.addEmitter('waterfall', FALL.x + 1, LAKE_LEVEL + 3, FALL.z + 0.4, { ref: 5, max: 95, volume: 0.62, rolloff: 0.8, muffle: true });
+    // 海崖瀑布: the last fall on the beach, and the first two up on the cliff
+    const [low, high] = [FALLS[2], FALLS[0]], at = (u: number, w: number, y: number): [number, number, number] => { const [x, z] = out(u, w); return [x, y, z]; };
+    this.addEmitter('waterfall', ...at(low.u + 2, low.w, 4.5), { ref: 6, max: 150, volume: 0.8, rolloff: 0.75, muffle: true });
+    this.addEmitter('waterfall', ...at(high.u + 2, high.w, high.y - 7), { ref: 5, max: 90, volume: 0.45, rolloff: 0.85, muffle: true });
     this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? []), ...BROOK.map(([x, z]) => [x, world.terrainAt(x, z) + 0.3, z])];
     this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
     this.river.active = this.riverPts.length > 0;

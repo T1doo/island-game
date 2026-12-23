@@ -2,16 +2,22 @@ import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { makeDepthMaterial, makePropMaterial, type FoliageOpts } from '../../render/materials';
 import { StaticBatch } from '../../render/StaticBatch';
+import type { RestSpot } from '../Beaches';
+import { Carving } from '../Carving';
 import type { Dressing } from '../Dressing';
 import { dressMaterial } from '../dressMaterials';
 import { Masonry, type P3 } from '../Masonry';
 import type { World } from '../World';
-import { ALONG, covered, HOLDS, inPool, LEDGE, OUT, out, POOLS, SPRING, TOP, WAY } from './ground';
+import { ALONG, covered, HOLDS, inPool, LEDGE, OUT, out, POOLS, ROPE, SPRING, TOP, WAY } from './ground';
 
 /** Metres from which the plainer model of the cliff is drawn. It is never left out: the ground is open under it. */
 const NEAR = 85;
 /** Where the shore path steps over the brook of the hot springs: middle, height, and the way it runs. */
 const SLABS = { x: 351.93, z: -207.45, y: 4.0, half: 1.02, long: 3.1 } as const;
+
+/** The stone with the name, met by whoever comes along the shore, and two benches: one before the falls, one up at the edge. */
+const NAME = { x: 284.3, z: -299.4, yaw: Math.atan2(0.64, 0.77) } as const;
+const BENCHES = [{ u: 11.6, w: 9.4, face: [0, 0], text: '坐下看瀑布' }, { u: -29.6, w: 10.6, face: [10, 9], text: '坐在崖顶看海' }] as const;
 
 /** 海崖瀑布: a spring at the foot of the mountain wall whose water goes over the north-east cliff in three falls, down to the beach. The water is in Waterworks.ts. */
 export class SeaFall {
@@ -19,6 +25,7 @@ export class SeaFall {
   private near: THREE.Mesh; private far: THREE.Mesh; private shade: THREE.Mesh;
   private centre: THREE.Vector3;
   private seed = 6211;
+  private words = new Carving();
 
   constructor(private world: World, private assets: GameAssets) {
     const stone = assets.props.get('seaFall')![0], look = dressMaterial(stone, assets.tex);
@@ -39,6 +46,8 @@ export class SeaFall {
     for (const c of [LEDGE, TOP]) world.keepClear(...out(c.u, c.w), c.r + 1.2);
     world.keepClear(...out(3, -0.6), 9.4); world.keepClear(...out(12, -4), 4.5);
     world.keepClear(SLABS.x, SLABS.z, 2);
+    world.keepClear(NAME.x, NAME.z, 1.6);
+    for (const b of BENCHES) world.keepClear(...out(b.u, b.w), 1.4);
     for (const b of POOLS) {
       const [x, z] = out(b.u, b.w), r = Math.max(b.ru, b.rw) * 1.4;
       world.pools.push({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r, level: b.y, bottom: b.y - b.deep - 0.5, within: (px, pz) => inPool(b, px, pz) });
@@ -47,15 +56,32 @@ export class SeaFall {
 
   private rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296; }
 
-  build(dressing: Dressing): void {
+  build(dressing: Dressing, rests: RestSpot[]): void {
     // what the feet and hands meet is the plainer of the two models
     const g = this.assets.props.get('seaFall')![0].lods[1], p = g.getAttribute('position'), index = g.index!, tris = new Array<number>(index.count * 3);
     for (let i = 0; i < index.count; i++) { const v = index.getX(i); tris[i * 3] = p.getX(v); tris[i * 3 + 1] = p.getY(v); tris[i * 3 + 2] = p.getZ(v); }
     dressing.solid('seaFall', tris);
     this.green(dressing);
     this.bridge(dressing);
+    this.furnish(dressing, rests);
     const [sx, sz] = out(SPRING.u, SPRING.w);
     dressing.place('springRocks', sx, sz, Math.atan2(OUT.x, OUT.z), { y: this.springLevel(), scale: SPRING.scale, solid: 'mesh', far: 260 });
+  }
+
+  /** What people have added: the pins and the coil of the fixed rope, benches, the stone with the name. */
+  private furnish(dressing: Dressing, rests: RestSpot[]): void {
+    for (const s of [-0.16, 0.16]) { const [x, z] = out(ROPE.u, ROPE.w + s); dressing.place('piton', x, z, Math.atan2(OUT.x, OUT.z), { y: TOP.y - 0.02, scale: 1.3, far: 60 }); }
+    const [cx, cz] = out(ROPE.u - 1.3, ROPE.w + 1.5);
+    dressing.place('ropeCoils', cx, cz, 0.9, { y: TOP.y - 0.03, solid: 'low', far: 90 });
+    for (const b of BENCHES) {
+      const [x, z] = out(b.u, b.w), [fx, fz] = out(b.face[0], b.face[1]), yaw = Math.atan2(fx - x, fz - z), y = this.world.groundAt(x, z, b.u < 0 ? TOP.y + 0.3 : 4) - 0.03;
+      dressing.place('stoneBench', x, z, yaw, { y, solid: 'low', far: 170 });
+      for (const e of [-0.36, 0.36]) rests.push({ x: x + Math.cos(yaw) * e, y: y + 0.46, z: z - Math.sin(yaw) * e, yaw, pose: 'chair', text: b.text, r: 0.9 });
+    }
+    const y = this.world.terrainAt(NAME.x, NAME.z) - 0.14;
+    dressing.place('wordRockA', NAME.x, NAME.z, NAME.yaw, { y, solid: 'low', far: 260 });
+    this.words.add({ text: '海崖瀑布', on: 'wordRockA', x: NAME.x, y, z: NAME.z, yaw: NAME.yaw, side: 0.08, up: 0.76 });
+    this.group.add(...this.words.meshes(this.assets));
   }
 
   /** The water at the foot of the spring stones. */
