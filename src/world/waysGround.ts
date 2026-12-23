@@ -185,7 +185,7 @@ export function applyWays(assets: GameAssets): void {
 }
 
 /** A short paved way built with the others: through `pts`, its ends at the heights `ya` and `yb` or on the ground. It also joins the paths of the map. */
-export function layWay(assets: GameAssets, id: string, pts: [number, number][], ya: number | null, yb: number | null, half: number): void {
+export function layWay(assets: GameAssets, id: string, pts: [number, number][], ya: number | null, yb: number | null, half: number, joints: Joint[] = []): void {
   const at = groundOf(assets), flat = fine(pts);
   let dist = 0;
   const S: Station[] = flat.map((p, i) => {
@@ -194,7 +194,7 @@ export function layWay(assets: GameAssets, id: string, pts: [number, number][], 
     return { x: p[0], z: p[1], y: 0, ground: at(p[0], p[1]), dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, dist, kind: 0, half };
   });
   grade(at, S, 0, S.length - 1, ya, yb, false);
-  ways.push({ id, kind: 'stone', stations: S, joints: [], mouths: [], boards: null });
+  ways.push({ id, kind: 'stone', stations: S, joints, mouths: [], boards: null });
   digBed(assets, S, 0.1);
   drawIn(assets, S, [], 1.45);
   assets.meta.paths.push({ ...assets.meta.paths[0], id, pts: S.map((s) => [s.x, s.y, s.z]) as (typeof assets.meta.paths)[0]['pts'] });

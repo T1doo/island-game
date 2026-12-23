@@ -13,6 +13,7 @@ import type { BeachSpots } from '../../world/Beaches';
 import { Beach } from '../beach/Beach';
 import { MudLife } from '../mangrove/MudLife';
 import { Seedlings } from '../mangrove/Seedlings';
+import { Turtles } from '../turtles/Turtles';
 import { Basket } from '../cliff/Basket';
 import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
@@ -135,6 +136,8 @@ export class Play {
   readonly lines: Lines; readonly basket: Basket;
   /** the young mangroves the player plants */
   readonly seedlings: Seedlings;
+  /** the turtle beach: nests, hatchlings, the mothers at night, the tub */
+  readonly turtles: Turtles;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   /** picking, roasting and brewing tea; the zither of the tea house */
@@ -209,7 +212,7 @@ export class Play {
     this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));

@@ -16,7 +16,8 @@ export type Motion =
   | 'flipper'    // turtles: the flippers beat up and down, further out more
   | 'wing'       // rays: a wave runs out along the wings
   | 'jelly'      // the bell pulses, the tentacles trail
-  | 'clam';      // the upper shell opens and closes
+  | 'clam'       // the upper shell opens and closes
+  | 'crawl';     // turtles on land: aInst = stroke (radians), how hard they row, how much the hind flippers dig, head up
 
 export interface SeaMaterialOptions {
   motion?: Motion;
@@ -86,7 +87,36 @@ const MOVE: Record<Motion, string> = {
   clam: /* glsl */ `
     float gape = (0.5 + 0.5 * sin(uTime * 0.5 + seaOrigin.x * 1.7 + seaOrigin.z)) * aInst.y;
     transformed.y += aSway.x * gape * (0.5 + max(transformed.z, -0.5)) * 0.42;`,
+  // aSway.y: 0 front flipper, 2 hind flipper, 4 head and neck; half a one more = half a stroke behind
+  crawl: /* glsl */ `
+    float part = floor(aSway.y + 0.01), ph = aInst.x + fract(aSway.y + 0.01) * 6.283, k = aSway.x, out1 = abs(position.x), side = sign(position.x);
+    if (part < 1.0) {          // up and forward through the air, down and back through the sand
+      transformed.z += sin(ph) * aInst.y * k * out1 * 0.36;
+      transformed.y += (max(cos(ph), 0.0) * 0.3 - 0.03) * aInst.y * k * out1;
+      transformed.x -= side * abs(sin(ph)) * aInst.y * k * out1 * 0.08;
+    } else if (part < 3.0) {
+      transformed.z -= sin(ph) * aInst.y * k * 0.1;
+      transformed.y += max(-cos(ph), 0.0) * aInst.y * k * 0.07 - aInst.z * k * (0.1 + 0.3 * max(sin(ph), 0.0));
+      transformed.x -= side * aInst.z * k * (0.08 + 0.1 * cos(ph));
+      transformed.z -= aInst.z * k * 0.05;
+    } else {
+      transformed.y += aInst.w * k * 0.16;
+      transformed.z -= abs(aInst.w) * k * 0.03;
+    }`,
 };
+
+/** The shadow of something that moves in the vertex shader. */
+export function seaDepth(motion: Motion): THREE.MeshDepthMaterial {
+  const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: G.uTime });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime; attribute vec2 aSway; attribute vec4 aInst;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 seaOrigin = vec3(0.0);\n${MOVE[motion]}`);
+  };
+  mat.customProgramCacheKey = () => `seaDepth-${motion}`;
+  return mat;
+}
 
 const cache = new Map<string, THREE.MeshLambertMaterial>();
 
@@ -99,7 +129,7 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
   const motion = o.motion ?? 'still', key = JSON.stringify([motion, !!o.twoSided, o.glow ?? 0, o.opacity ?? 1, o.caustics ?? 1, o.translucent ?? 0, o.sheen ?? 0, o.pattern ?? '', o.skin ? 'skin' : '']), own = key + (o.skin?.uuid ?? '');
   const hit = cache.get(own);
   if (hit) return hit;
-  const animal = motion === 'fish' || motion === 'legs' || motion === 'flipper' || motion === 'wing' || motion === 'jelly' || motion === 'clam';
+  const animal = motion === 'fish' || motion === 'legs' || motion === 'flipper' || motion === 'wing' || motion === 'jelly' || motion === 'clam' || motion === 'crawl';
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true, map: o.skin ?? null, side: o.twoSided ? THREE.DoubleSide : THREE.FrontSide,
     transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1, depthWrite: (o.opacity ?? 1) >= 1,
