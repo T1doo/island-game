@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', flowers: '花间小路', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', mirror: '镜海小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', flowers: '花间小路', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', mirror: '镜海小路', park: '游乐园大道', parkWheel: '摩天轮小路', parkArena: '碰碰海小路', parkCoaster: '飞鱼号小路', parkTrack: '过山车轨道',
 };
 
 /** Landmarks and places worth a visit. */
@@ -66,7 +66,13 @@ export const POIS: Poi[] = [
   { id: 'mangrove', name: '红树湾', kind: 'water', x: 420.8, z: -159.2, built: true, blurb: '海边的红树林水道：划小木舟穿过树根间的绿荫，亲手种下一棵小红树，到望鹭台看白鹭' },
   { id: 'mirrorBeach', name: '镜海滩', kind: 'landmark', x: -457, z: 44, built: true, blurb: '退潮后像镜子一样映出天空的沙滩，日出和日落时最美。撒把盐捉蛏子，耙花蛤，回小棚煮一锅鲜' },
   { id: 'turtleBeach', name: '海龟沙滩', kind: 'landmark', x: 431.4, z: 253.6, built: true, blurb: '夜里有大海龟上岸下蛋的安静沙滩：接住龟蛋、埋进孵化场，傍晚捧着小海龟送它们回大海' },
+  { id: 'haulBeach', name: '大网滩', kind: 'landmark', x: 302, z: 294.6, built: true, blurb: '渔村东边的沙滩：吹响海螺，喊大家来拉大网，一起喊号子，大鱼装篓、小鱼放回海里' },
   { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },
+  { id: 'park', name: '鲸歌游乐园', kind: 'landmark', x: -241, z: 214, built: true, blurb: '泻湖和湾景别墅之间的海边游乐园：摩天轮、旋转木马、碰碰车，还有一趟冲到海面上的过山车；广场边能买棉花糖和爆米花' },
+  { id: 'parkCarousel', name: '海洋旋转木马', kind: 'landmark', x: -244, z: 233, built: true, blurb: '骑上鲸、海马和蝠鲼转圈圈，坐外圈的话，伸手能摘到金色的铜环' },
+  { id: 'parkWheel', name: '望海摩天轮', kind: 'landmark', x: -214.5, z: 225, built: true, blurb: '37 米高的摩天轮：在站台上等一等它就停下来接人，傍晚升到顶上看落日最好' },
+  { id: 'parkArena', name: '碰碰海', kind: 'landmark', x: -264, z: 257, built: true, blurb: '跟毛绒水手们抢地盘的碰碰车馆，九十秒一局，数数能撞几下' },
+  { id: 'parkCoaster', name: '飞鱼号过山车', kind: 'landmark', x: -245, z: 270, built: true, blurb: '723 米长、45 米高的过山车：近乎垂直的俯冲、大回环、空中翻滚和贴着海面的螺旋，坐稳了' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
   { id: 'islet', name: '藏宝小岛', kind: 'landmark', x: -428, z: 257, built: true },

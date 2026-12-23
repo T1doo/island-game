@@ -69,6 +69,8 @@ const DEAD = 0.14;
 
 /** Hints are written for the keyboard; on a phone the same sentence names the on-screen control instead. */
 const REWRITE: [RegExp, string][] = [
+  [/空格 举起双手 · 移动鼠标 左右看/g, '点「举手」举起双手 · 滑动屏幕左右看'], [/空格 再来一圈/g, '点「再来一圈」'], [/停在最高处了 · 空格 继续转/g, '停在最高处了 · 点「停一停」继续转'], [/移动鼠标看风景 · 空格 到最高处停一会儿/g, '滑动屏幕看风景 · 点「停一停」到最高处停一会儿'], [/空格 再坐一圈/g, '点「停一停」再坐一圈'],
+  [/按 空格 摘铜环/g, '点「摘铜环」'], [/W S 前进后退 · A D 转方向 · 空格 按喇叭/g, '摇杆前进后退、转方向'], [/空格 再来一局(?= · 按 E 下车|$)/g, '点「再来一局」'],
   [/W S 移动双手 · A D 收拢或撑开 · 按住 空格 提拉 · R 重来 · 按 E 割下来/g, '摇杆移动双手、收拢或撑开 · 按住「提拉」 · 点互动键割下来'],
   [/移动鼠标或 W A S D 摆白球 · 点击放好/g, '摇杆或滑动屏幕摆白球 · 点「放好」'],
   [/移动鼠标瞄准 · 按住左键蓄力 · 上下看换视角 · R 杆法：/g, '左右滑动瞄准，上下滑动换视角 · 按住大按钮蓄力 · 杆法：'],
@@ -214,7 +216,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', coaster: '举手', coasterStand: '再来一圈', ferris: '停一停', carousel: '摘铜环', bumper: '再来一局', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
