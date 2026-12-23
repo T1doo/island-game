@@ -44,6 +44,7 @@ import { Cups } from './Cups';
 import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
+import { ReefSand } from './ReefSand';
 import { RiverRaft } from './RiverRaft';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
@@ -60,6 +61,8 @@ import { Stones } from './Stones';
 import { Peak } from './Peak';
 import { FlowerGate } from './FlowerGate';
 import { Lookout } from './Lookout';
+import { SandWriting } from './SandWriting';
+import type { SandPages } from '../../world/SandPages';
 import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
 import type { TeaHost } from '../tea/common';
@@ -97,6 +100,10 @@ export interface PlayHost {
   pottery: PotteryHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
+  /** seen through the player's own eyes? */
+  first: () => boolean;
+  /** the wet sand to write on */
+  sand: SandPages;
   /** something is worn at the left ear */
   earTaken: () => boolean;
 }
@@ -123,6 +130,8 @@ export class Play {
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
   readonly gomoku: Gomoku;
+  /** writing in the wet sand of the bay */
+  readonly sand: SandWriting;
   /** the summit: guest book and pictures; while it is `busy` it has the camera, while it is `open` the game is paused */
   readonly lookout: Lookout | null;
   /** the summit as well: the chain of locks, waiting for the sun */
@@ -205,6 +214,7 @@ export class Play {
     this.stones = new Stones(ctx, spots.statues, spots.ring, spots.dolmen);
     this.naps = new Naps(ctx, spots.tents);
     this.gomoku = new Gomoku(ctx, spots.tables);
+    this.sand = new SandWriting(ctx, host.sand, host);
     this.lookout = spots.lookout ? new Lookout(ctx, spots.lookout, spots.photos, host) : null;
     this.peak = spots.peak ? new Peak(ctx, spots.peak) : null;
     this.piano = new Piano(ctx);
@@ -215,6 +225,7 @@ export class Play {
     // the order is the order they are asked for an E prompt
     this.toys = [this.swings, this.ziplines, this.boats, this.fishing, this.huts, this.instruments, this.fireworks, this.sundries, this.sights, this.gulls, this.butterflies, this.lake, this.river, this.wishes, this.maze, this.archery, this.pool, this.spring, this.caps, this.fireflies, this.lines, this.basket, this.chimes, this.stones, this.naps, this.gomoku, this.piano, this.guqin, this.study, this.observatory, this.flume];
     this.toys.push(new Chalk(ctx, north.spots.chalk));
+    this.toys.push(this.sand);
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
     this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs));
@@ -226,7 +237,7 @@ export class Play {
       this.lighthouse.onHorn = () => far.heard();
       this.toys.push(this.lighthouse, far);
     }
-    this.toys.push(this.beach, new Diggings(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
+    this.toys.push(this.beach, new Diggings(ctx, host.day), new ReefSand(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
     if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
     if (this.show) this.toys.unshift(this.show);
@@ -235,7 +246,7 @@ export class Play {
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.piano.busy || this.guqin.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
   }
 
   offer(player: Player, time: number): Offer | null {

@@ -49,8 +49,15 @@ if (kind === 'train') {      // ?kind=train&car=loco|tender|coach|obs  (all of t
   T.setLight(t, night ? 1 : 0, q.has('door') ? 1 : 0, 1);
   if (night) { sun.intensity = 0.15; scene.children[0].intensity = 0.25; scene.background = new THREE.Color(0x0a1626); }
 }
-const pack = kind === 'train' ? null : await loadVehiclePack();
-const model = kind === 'train' ? { root: new THREE.Group(), mats: { lamps: [] }, wheels: [] } : buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
+if (kind === 'bike') {       // ?kind=bike&paint=coral&steer=0.5&angle=1&stand=0&lean=-0.09&far=1
+  const { loadBikes, AXIS, SPEC } = await import('/src/game/bike/model.ts');
+  const b = (await loadBikes()), r = b.rig(), a = +(q.get('angle') || 0);
+  r.paint(q.get('paint') || 'mint'); r.steer.quaternion.setFromAxisAngle(AXIS, +(q.get('steer') || 0)); r.crank.rotation.x = a; for (const p of r.pedals) p.rotation.x = -a;
+  if (q.get('stand') === '0') r.stand.rotation.x = 1.5;
+  r.root.rotation.z = +(q.get('lean') || 0); if (q.has('far')) { const m = b.parked(q.get('paint') || 'mint'); m.near.visible = false; m.far.visible = true; scene.add(m.root); } else scene.add(r.root);
+}
+const own = kind === 'train' || kind === 'bike', pack = own ? null : await loadVehiclePack();
+const model = own ? { root: new THREE.Group(), mats: { lamps: [] }, wheels: [] } : buildVehicle(kind, pack, q.get('paint') ? '#' + q.get('paint') : undefined, undefined, +(q.get('variant') || 0));
 scene.add(model.root);
 if (q.has('steer')) { turnSteering(model, +q.get('steer')); for (const w of model.wheels.slice(0, 2)) w.mount.rotation.y = +q.get('steer') * 0.25; }
 if (q.has('night')) for (const l of model.mats.lamps) l.emissiveIntensity = l.userData.glow;

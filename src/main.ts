@@ -41,7 +41,7 @@ async function boot() {
     });
     await game.player.character.ready;
     await game.npcs.ready;
-    await game.vehicles.ready;
+    await Promise.all([game.vehicles.ready, game.bikes.ready]);
     await game.train.ready;
     const merchant = game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
     if (!params.has('nowarm')) {
