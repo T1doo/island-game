@@ -24,7 +24,7 @@ const doc = await io.read(file);
 refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
 const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork|rail|cable|mangrove|turtles|garden|canopy)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
-const coarse = bay || /^(summit|stones|springs|days)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit, the stones and the hot springs; a whole one for the kitchen garden, which has many small things, and coarser grain in its wood)
+const coarse = bay || /^(summit|stones|springs|days|feasts)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit, the stones and the hot springs; a whole one for the kitchen garden, which has many small things, and coarser grain in its wood)
 const small = /^(garden|canopy)\.glb$/.test(path.basename(file)), steps = { POSITION: small ? 1024 : coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, fine] of Object.entries(steps)) {
   const step = small && name === 'TEXCOORD_0' && mesh.getName().includes('__tri-') ? 128 : fine;
