@@ -17,6 +17,7 @@ export const DRUMS_OUTDOORS: DrumSpot[] = [
   { x: -326, z: 223, yaw: 2.21 },           // lagoon
   { x: 241.5, z: 268, yaw: 3.51 },          // fishing village
   { x: 335, z: 30, yaw: 0.79 },             // tree house
+  { x: 97, z: 229.2, yaw: 1.81 },           // 七日滩, played for the dance round the fire (days/Bonfire.ts)
 ];
 
 /** In and on buildings: metres from the building's centre, height above its ground floor, quarter turns. */
