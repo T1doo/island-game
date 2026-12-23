@@ -51,7 +51,7 @@ export class PetalPlay implements Toy {
   }
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
-    if (this.stage === 'hold') { offer('往上一撒', () => this.toss()); hint('E 往上一撒 · 走开就从指缝里漏掉'); } else if (this.stage === 'scoop') hint('两只手捧起来…');
+    if (this.stage === 'hold') { offer('往上一撒', () => this.toss()); hint('走开就从指缝里漏掉'); } else if (this.stage === 'scoop') hint('两只手捧起来…');
   }
 
   /** Both hands together, hollow, under what lies in them, the middle of it at H. `open`: how far they are apart. */

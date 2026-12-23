@@ -6,7 +6,7 @@ import type { PlayCtx } from '../play/kit';
 
 /** How many petals can be under way at once, how near the crowns they fall from must be, and how long one lies before it is gone. */
 const MANY = 280, NEAR = 36, LIE = 5;
-const REDS = [0xf0431e, 0xff6a35, 0xe8391c, 0xff8a4a, 0xf0431e, 0xffb88e], GOLDS = [0xffc61c, 0xffdc4e, 0xf5ad0e];
+const REDS = [0xf0431e, 0xff6a35, 0xe8391c, 0xff8a4a, 0xf0431e, 0xffa070], GOLDS = [0xffc61c, 0xffdc4e, 0xf5ad0e];
 
 /** One petal of a flame tree, white, to be given its colour: like a spoon, seen from both sides. */
 function petal(): THREE.BufferGeometry {

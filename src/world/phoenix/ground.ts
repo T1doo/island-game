@@ -12,12 +12,17 @@ const TALL = new Set(['banana', 'bush', 'flowerBush', 'sapling', 'shrub', 'rockB
 export function applyPhoenix(assets: GameAssets): void {
   const { meta } = assets, lists: Record<string, number[]> = {}, own: Record<string, number[]> = { flameTree: [], goldTree: [], phoenixTree: [OLD.x, OLD.z, OLD.turn, 1] };
   const { n, size } = meta, half = size / 2, cell = size / (n - 1), h = assets.height, ground = (x: number, z: number) => h[Math.round((z + half) / cell) * n + Math.round((x + half) / cell)];
-  // the slope under the swing is levelled to the foot of the old tree, further along the way it swings than across
-  const base = ground(OLD.x, OLD.z), c = Math.cos(SWING.yaw), s = Math.sin(SWING.yaw);
-  for (let j = Math.ceil((SWING.z - 11 + half) / cell); j <= (SWING.z + 11 + half) / cell; j++) for (let i = Math.ceil((SWING.x - 11 + half) / cell); i <= (SWING.x + 11 + half) / cell; i++) {
-    const dx = i * cell - half - SWING.x, dz = j * cell - half - SWING.z, along = Math.max(0, Math.abs(dx * s + dz * c) - 3.4), across = Math.max(0, Math.abs(dx * c - dz * s) - 1.5), t = Math.min(1, Math.max(0, (Math.hypot(along, across) - cell * 0.5) / 4.6)), k = j * n + i;
-    h[k] += (base - h[k]) * (1 - t * t * (3 - 2 * t));
-  }
+  /** Levels the ground to `y` round a point, `far` metres each way along its axis and `wide` across, running out over `fade` metres. */
+  const level = (at: { x: number; z: number; yaw: number }, y: number, far: number, wide: number, fade: number) => {
+    const c = Math.cos(at.yaw), s = Math.sin(at.yaw), R = far + fade + cell;
+    for (let j = Math.ceil((at.z - R + half) / cell); j <= (at.z + R + half) / cell; j++) for (let i = Math.ceil((at.x - R + half) / cell); i <= (at.x + R + half) / cell; i++) {
+      const dx = i * cell - half - at.x, dz = j * cell - half - at.z, along = Math.max(0, Math.abs(dx * s + dz * c) - far), across = Math.max(0, Math.abs(dx * c - dz * s) - wide);
+      const t = Math.min(1, Math.max(0, (Math.hypot(along, across) - cell * 0.5) / fade)), k = j * n + i;
+      h[k] += (y - h[k]) * (1 - t * t * (3 - 2 * t));
+    }
+  };
+  level(SWING, ground(OLD.x, OLD.z), 3.4, 1.5, 4.6);        // to the foot of the old tree, further along the way it swings than across
+  level(BENCH, ground(BENCH.x, BENCH.z), 0.8, 1.1, 2.6);
   /** How large a tree has to be for its lowest twigs to hang over the heads of those on the path beside it. */
   const tall = (x: number, z: number, scale: number) => {
     for (let i = 1; i < WAY.length; i++) for (const t of [0, 0.5]) {

@@ -291,5 +291,5 @@ def build_phoenix(emit):
     old_tree(emit)
     rattan_swing(emit)
     rattan_lamp(emit)
-    petal_heap(emit, 'petalHeapA', 5, [RED, hexc('#ff6a35'), RED, hexc('#d92f18'), hexc('#ff8f5e'), RED, hexc('#ff6a35'), hexc('#ffbf98')])
+    petal_heap(emit, 'petalHeapA', 5, [RED, hexc('#ff6a35'), RED, hexc('#d92f18'), hexc('#ff8f5e'), RED, hexc('#ff6a35'), hexc('#ffa070')])
     petal_heap(emit, 'petalHeapB', 6, [hexc('#ffc61c'), hexc('#ffdc4e'), hexc('#f5ad0e'), hexc('#ffc61c')])
