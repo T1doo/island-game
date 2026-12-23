@@ -66,8 +66,18 @@ export class Npc {
   speaking = false;
   /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
+  /** what they are at while they talk with the player about it: a sheet of paper looked through (stories/Song.ts) */
+  prop: { clip: string; hold: readonly ThingId[] } | null = null;
+  /** part of something that is being played out (stories/Scene.ts): not to be spoken to */
+  staged = false;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
   carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
+  /** both hands are at something in the open (the rope of the big net): called once the body is posed */
+  work: ((ch: Character) => void) | null = null;
+  /** wanted quickly: they run until they are there */
+  hurry = false;
+  /** goes along with the player (stories/Follow.ts, which moves them): how fast just now */
+  led: { pace: number } | null = null;
   /** the right hand is at something: a piece on a board (boards.ts) */
   grasp: { at: THREE.Vector3; stick: THREE.Vector3; knuckles: THREE.Vector3; bend: THREE.Vector3; weight: number } | null = null;
   /** somebody to look at, besides the player */
@@ -294,7 +304,7 @@ export class Npc {
   private arrive(): void {
     this.body(this.spot, this.pos);
     this.yaw = this.spot.yaw;
-    this.mode = 'stay'; this.route = null; this.pace = 0;
+    this.mode = 'stay'; this.route = null; this.pace = 0; this.hurry = false;
     this.hidden = !!this.act.inside;
     const d = this.day[this.stop];
     this.lap = d?.path && !this.round && !this.refuge && !this.guest ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
@@ -306,6 +316,25 @@ export class Npc {
   private asked = false;
   /** Come and take this place, and stay there until asked again; with null, back to the day's business. */
   invite(to: { spot: Spot; act: ActId } | null): void { this.guest = to; this.asked = true; }
+  /** The same for somebody who may be at the other end of the island: with `from` they come round the corner there, out of sight a moment ago. */
+  summon(to: { spot: Spot; act: ActId }, from: { x: number; z: number } | null): void {
+    if (from) {
+      const y = this.world.terrainAt(from.x, from.z);
+      this.pos.copy(this.nav.free(from.x, from.z, y) ?? V.set(from.x, y, from.z)); this.approach.copy(this.pos);
+      this.spot = { x: this.pos.x, z: this.pos.z, yaw: this.yaw }; this.actId = 'stand'; this.step = 0;
+      this.mode = 'stay'; this.route = null; this.lap = null; this.refuge = null; this.hidden = false;
+    }
+    this.cue = null; this.hurry = true;
+    this.invite(to);
+  }
+  /** Go along with the player from here on, or stop here: then they do what `invite` says, or what the hour asks for. */
+  lead(on: boolean): void {
+    if (on === !!this.led) return;
+    this.led = on ? { pace: 0 } : null;
+    this.mode = 'stay'; this.actId = 'stand'; this.route = null; this.lap = null; this.answer = null; this.gesture.left = 0; this.pace = 0; this.refuge = null; this.hidden = false;
+    this.spot = { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw }; this.approach.copy(this.pos);
+    if (!on) this.asked = true;
+  }
   private answerCall(hour: number): void {
     this.asked = false;
     if (!this.guest) this.stop = this.stopAt(hour);
@@ -432,6 +461,7 @@ export class Npc {
       if ((this.def.post && !this.employed) || (typeof at === 'string' && !this.spots.has(at))) return;       // the building is not there yet
       this.warp(f.hour);
     }
+    if (this.led) return;
     if (this.talking || this.cue) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.asked && (this.mode === 'stay' || this.mode === 'walk')) this.answerCall(f.hour);
@@ -504,7 +534,7 @@ export class Npc {
       if (!inWay && this.wait > 0) this.wait = Math.max(0, this.wait - dt * 0.4);
       const want = inWay ? (across > 0 ? -0.75 : 0.75) : 0;
       this.side += (want - this.side) * (1 - Math.exp(-dt * 2.2));
-      this.pace += ((this.def.runs ? 2.7 : this.errand ? 1.75 : this.refuge && f.pouring ? (this.persona.age > 60 ? 1.7 : 2.5) : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
+      this.pace += ((this.def.runs || this.hurry ? 2.7 : this.errand ? 1.75 : this.refuge && f.pouring ? (this.persona.age > 60 ? 1.7 : 2.5) : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
     }
     const left = V.length(), move = Math.min(left, this.pace * dt);
     this.yaw = turnTo(this.yaw, dir, 1 - Math.exp(-dt * 7));
@@ -570,6 +600,9 @@ export class Npc {
     for (const id of this.wardrobe.things.keys()) this.wardrobe.show(id, shown.includes(id));
   }
 
+  /** Something they always wear has come or gone (wear.ts, `when`). */
+  dressed(): void { this.held = null; }
+
   /** Play a gesture of the conversation (see GESTURES), if the hands are free. */
   gesticulate(mark: string): void {
     const clip = GESTURES[mark];
@@ -589,7 +622,7 @@ export class Npc {
   /** answering something the player does: the clip, after a moment in which they notice it */
   private answer: { clip: string; hold: number; after: number; meet: THREE.Vector3 | null; going: number; things: readonly ThingId[] } | null = null;
   /** Free to answer the player with the hands? */
-  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !(this.mode === 'stay' && this.act.keep?.length); }
+  get free(): boolean { return this.about && !this.talking && !this.asleep && !this.act.sit && !this.answer && !this.errand && !this.cue && !this.led && !(this.mode === 'stay' && this.act.keep?.length); }
   /** Could they come over to `at` for a moment? */
   canMeet(at: THREE.Vector3): boolean { return this.free && this.mode === 'stay' && !this.counter && !this.round && this.nav.stand(at.x, at.z, this.pos.y) !== null && !this.nav.crosses(this.pos, at); }
   /** Answer the player with `clip` after `after` seconds; `meet` is where to stand for it, if not right here. */
@@ -646,7 +679,10 @@ export class Npc {
     const seated = act.sit && this.mode === 'stay';
     if (this.gesture.left > 0) this.gesture.left -= step;
     const stepping = !!this.answer?.meet && this.answer.after <= 0 && this.answer.going === 0;
-    if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
+    if (this.led && !this.talking && !this.cue) {
+      speed = this.led.pace / (this.def.size ?? 1);
+      anim = this.led.pace > 2.1 ? 'run' : this.led.pace > 0.15 ? 'walk' : this.gesture.left > 0 ? this.gesture.clip : 'idle';
+    } else if (stepping) { speed = this.pace / (this.def.size ?? 1); anim = this.pace > 1.9 ? 'run' : 'walk'; }
     else if (this.mode === 'walk' && !this.talking && !(this.answer && this.gesture.left > 0)) {
       speed = this.pace / (this.def.size ?? 1);
       anim = this.pace > 0.15 ? (this.def.runs || this.pace > 2 ? 'run' : 'walk') : 'idle';
@@ -667,7 +703,8 @@ export class Npc {
         const k = Math.floor(this.talkStep / 5.2) % list.length;
         anim = list[k];
       }
-      if (this.gesture.left > 0) { anim = this.gesture.clip; }
+      if (this.prop && still) { anim = this.prop.clip; held = this.prop.hold; }
+      else if (this.gesture.left > 0) { anim = this.gesture.clip; }
     } else if (this.mode === 'walk') anim = this.gesture.clip;
     else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];
@@ -699,6 +736,7 @@ export class Npc {
     ch.update(step, anim, speed, 0);
     if (this.round && held.length && anim !== 'n_serve') this.balance();
     if (this.carried?.hands && this.detail === 2) this.carried.hands(ch);
+    if (this.work && this.detail === 2) this.work(ch);
     if (this.detail === 2) {
       this.glance(step, f);
       if (this.grasp && seated) this.take(this.grasp);

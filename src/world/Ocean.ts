@@ -3,6 +3,7 @@ import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, STIRS, allUniforms } from '../render/globals';
 import { WET_GLSL } from '../render/wet';
 import { BOX, MID, YAW } from './mangrove/plan';
+import { FLAT, LEVEL, RIM_GLSL, TIDE } from './mirror/plan';
 import { WAVES_GLSL } from './waves';
 
 /** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
@@ -44,13 +45,15 @@ export class Ocean {
       uniforms: {
         ...allUniforms(),
         tNormal: { value: assets.tex.water_n }, tFoam: { value: assets.tex.foam },
-        uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed, uHouse: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
+        uTide: TIDE, uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed, uHouse: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
         uShallow: { value: new THREE.Color(0x35e0c8) }, uMid: { value: new THREE.Color(0x0e9fc0) }, uDeep: { value: new THREE.Color(0x05386e) },
       },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
       vertexShader: /* glsl */ `
         ${GLSL_COMMON}
         ${WAVES_GLSL}
+        ${RIM_GLSL}
+        uniform float uTide;
         varying vec3 vWPos;
         varying vec3 vNrm;
         varying float vAtten;
@@ -65,6 +68,8 @@ export class Ocean {
           vec3 n;
           vec3 d = gerstner(wp.xz, uTime, vAtten, n);
           wp += d;
+          // the tide on the flat of the mirror beach
+          if (uTide > 0.0 && abs(wp.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.8).toFixed(1)} && abs(wp.z - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.8).toFixed(1)}) wp.y += ${LEVEL.rise.toFixed(2)} * uTide * (1.0 - smoothstep(1.05, 1.6, mirrorRim(wp.xz)));
           vCrest = d.y;
           vNrm = n;
           vWPos = wp;
@@ -73,7 +78,10 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
         ${WET_GLSL}
+        uniform vec4 uShoal;
         uniform vec4 uStir[${STIRS}];
+        ${RIM_GLSL}
+        uniform float uTide;
         uniform sampler2D tNormal;
         uniform sampler2D tFoam;
         uniform vec3 uShallow;
@@ -172,6 +180,11 @@ export class Ocean {
           foam += lines * (0.35 + 0.65 * ax.g) * smoothstep(0.35, 0.75, fpat + 0.25);
           // lapping edge
           float lap = smoothstep(0.55, 0.0, depth) * (0.55 + 0.45 * sin(uTime * 1.3 + off * 2.0 + fm1.b * 6.0));
+          // the tide over the flat of the mirror beach lies still, with a thin seam of foam where it touches the sand
+          if (uTide > 0.0 && abs(uv.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.6).toFixed(1)} && abs(uv.y - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.6).toFixed(1)}) {
+            float edge = uv.x > ${FLAT.x.toFixed(1)} ? 1.5 : 1.12;
+            lap = mix(lap, smoothstep(0.09, 0.0, depth) * 0.5 * (0.6 + 0.4 * sin(uTime * 1.3 + fm1.b * 6.0)), 1.0 - smoothstep(edge - 0.2, edge, mirrorRim(uv)));
+          }
           foam += lap * smoothstep(0.25, 0.6, fpat + 0.3) * (1.0 - 0.88 * still);
           // whitecaps on steep crests in open water
           foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;
@@ -202,6 +215,16 @@ export class Ocean {
               if (q.w <= 0.0) continue;
               float r = distance(uv, q.xy), ring = q.z * 0.9;
               stir += q.w * exp(-q.z * 0.75) * (smoothstep(0.9 + q.z * 0.9, 0.1, r) * (0.35 + 1.1 * spark) + smoothstep(0.35, 0.0, abs(r - ring)) * 0.4);
+            }
+            if (uShoal.w > 0.0) {
+              // long streaks that drift, brightest on the backs of the waves, and its edge moves outwards
+              vec2 q = uv - uShoal.xy;
+              float r = length(q), in_ = smoothstep(uShoal.z, uShoal.z * 0.45, r + 14.0 * (grain - 0.5));
+              vec2 a = mat2(0.8, 0.6, -0.6, 0.8) * uv, b = mat2(0.94, -0.34, 0.34, 0.94) * uv;
+              float drift = texture2D(uNoiseTex, a * vec2(0.0071, 0.019) + uTime * 0.0035).r * 0.6 + texture2D(uNoiseTex, b * vec2(0.031, 0.052) - uTime * 0.005).g * 0.45;
+              float glint = smoothstep(0.42, 0.74, drift * 0.55 + texture2D(uNoiseTex, a * 0.137 + uTime * 0.011).g * 0.3 + texture2D(uNoiseTex, b * 0.29 - uTime * 0.017).r * 0.24 * smoothstep(110.0, 25.0, dist));
+              float rim = smoothstep(9.0, 0.0, abs(r - uShoal.z * 0.86)) * 0.35;
+              stir += uShoal.w * in_ * (0.09 + (rim + 0.7 * smoothstep(0.34, 0.66, drift)) * (0.14 + 0.85 * glint) * (0.5 + 0.7 * smoothstep(-0.12, 0.3, vCrest)));
             }
             vec3 blue = mix(vec3(0.01, 0.16, 0.75), vec3(0.12, 0.85, 1.25), smoothstep(0.1, 1.2, stir));
             col += blue * stir * uRain.w * inMap;

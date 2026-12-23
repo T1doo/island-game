@@ -3,7 +3,7 @@ import { polished } from '../held/materials';
 import { mirroring } from '../held';
 
 /** Where strings run, in the space of their instrument: +Y to the head, +X from the lowest string to the highest, z = 0 on the strings (tools/held/strings.py). */
-export interface NeckPlan { nut: number; bridge: number; tail: [number, number]; gauge: number[]; wide: [number, number]; pegs: [number, number, number][]; back: number; depth: number }
+export interface NeckPlan { nut: number; bridge: number; tail: [number, number]; gauge: number[]; wide: [number, number]; pegs: [number, number, number][]; back: number; depth: number; /** how far a finger pushes a string down */ sink?: number }
 
 const SEG = 26, RIM = 5, RINGS = SEG + 4;
 let material: THREE.MeshStandardMaterial | null = null;
@@ -75,7 +75,7 @@ export class Strings extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandard
           // two thirds of the rings on the part that sounds
           const y = this.stop[s] ? (u <= 0.8 ? bridge + (stop - bridge) * (u / 0.8) : stop + (nut - stop) * ((u - 0.8) / 0.2)) : bridge + (nut - bridge) * u;
           out.set(this.x(s, y), y, 0);
-          if (this.stop[s]) out.z = -0.0012 * (y <= stop ? 1 - (stop - y) / (stop - bridge) : (nut - y) / Math.max(1e-4, nut - stop));
+          if (this.stop[s]) out.z = -(this.plan.sink ?? 0.0012) * (y <= stop ? 1 - (stop - y) / (stop - bridge) : (nut - y) / Math.max(1e-4, nut - stop));
           if (y < stop) { const w = Math.sin(Math.PI * (y - bridge) / (stop - bridge)); out.x += side * w; out.z += lift * w; }
           return out;
         };

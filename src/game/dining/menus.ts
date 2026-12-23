@@ -7,6 +7,8 @@ export type DishKind = 'food' | 'drink';
 
 export interface Dish {
   id: string;
+  /** the model it is served as, when that is another dish's */
+  model?: string;
   name: string;
   kind: DishKind;
   /** how many bites or sips it lasts */

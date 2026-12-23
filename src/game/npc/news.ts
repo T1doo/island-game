@@ -41,4 +41,9 @@ export const NEWS: News[] = [
   { who: 'shitou', after: 'egret.heard', line: '[想]听说有只白鹭，飞来听你弹琴了？|[点]红树湾那几只，见人就飞。你这曲子，弹到它心里了。' },
   { who: 'laozhong', after: 'ink.replies', line: '[摇]屏风上的小字？我只管敲钟，不懂写字。|[想]手指上这点黑？……是钟油。|[笑]钟油。' },
   { who: 'daliu', after: 'reef.fizz', line: '[想]椰影礁上的那个 SOS，我划船去救过三回。|[摇]岛上连个人影都没有。|[笑]第三回我带了瓶汽水，第二天再去，就剩个空瓶子了。' },
+  { who: 'agui', after: 'tale.ring', line: '[笑]那小两口的事，成啦！我在炉子边上都听见了。|[点]摆喜酒的鱼，我包了。' },
+  { who: 'qiuyi', after: 'tale.glow', line: '[想]老头子那盏灯，擦了五十年，谁都不让碰。|[心]他肯给你，是真把你当自己人了。' },
+  { who: 'haishen', after: 'tale.tunnel', line: '[笑]豆豆昨天夜里说梦话，都在喊“通了通了”！|[谢]谢谢你陪他们走那一趟，我这双老腿可走不动。' },
+  { who: 'daliu', after: 'tale.tunnel', line: '[想]小鱼儿说，你带着他俩走完了整个山洞？|[点]她回来跟我报告，说你一路都走在最前头。谢了。' },
+  { who: 'sumo', after: 'tale.latte', line: '[笑]你取名的那一杯，点的人比拿铁还多。|[点]阿哲把小黑板擦了三遍，就为了把名字写端正。' },
 ];

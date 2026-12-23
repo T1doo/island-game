@@ -63,11 +63,15 @@ import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
 import { HotSprings } from '../world/springs/HotSprings';
 import { applySprings } from '../world/springs/ground';
+import { applySeaFall } from '../world/seafall/ground';
+import { SeaFall } from '../world/seafall/SeaFall';
 import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
+import { Coast } from '../world/coast/Coast';
+import { applyCoast, BALCONY, local } from '../world/coast/plan';
 import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
@@ -90,6 +94,15 @@ import type { Carrier } from '../fauna/seats';
 import { Interact } from './Interact';
 import { lightHeld } from './held';
 import { Dining } from './dining/Dining';
+import { Glow } from './stories/Glow';
+import { Lagoon } from './stories/Lagoon';
+import { Ring } from './stories/Ring';
+import { Latte } from './stories/Latte';
+import { Print } from './stories/Print';
+import { Tunnel } from './stories/Tunnel';
+import { Song } from './stories/Song';
+import { Scene } from './stories/Scene';
+import { Stories } from './stories/Stories';
 import { TableCamera } from './dining/TableCamera';
 import { Tv } from './tv/Tv';
 import { Pantry } from './Pantry';
@@ -127,6 +140,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { HaulBeach } from '../world/HaulBeach';
 import { Heliport } from '../world/Heliport';
 import { BikeStands } from '../world/BikeStands';
 import { SandPages } from '../world/SandPages';
@@ -138,11 +152,16 @@ import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
+import { applyMirror, applyMirrorWay } from '../world/mirror/ground';
+import { MirrorBeach } from '../world/mirror/MirrorBeach';
+import { Mirror } from '../world/mirror/Mirror';
 import { Garden, gardenFloors } from '../world/garden/Garden';
 import { applyGarden } from '../world/garden/ground';
 import { CanopyWalk } from '../world/canopy/CanopyWalk';
 import { applyCanopy } from '../world/canopy/ground';
 import { LOOKOUT } from '../world/canopy/plan';
+import { applyPark, parkFloors } from '../world/park/ground';
+import { Park } from '../world/park/Park';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -187,6 +206,8 @@ export class Game {
   readonly roofs: Roofs;
   readonly terrain: Terrain;
   readonly ocean: Ocean;
+  /** the film of water on 镜海滩 that mirrors the sky at low tide */
+  readonly mirror: Mirror;
   readonly vegetation: Vegetation;
   readonly route: Route;
   private ways: ForestWays;
@@ -236,6 +257,7 @@ export class Game {
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly springs: HotSprings;
+  readonly seaFall: SeaFall;
   readonly lampGlow: LampGlow;
   readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
@@ -247,6 +269,8 @@ export class Game {
   readonly parlour: Parlour;
   /** the people of the island */
   readonly npcs: Islanders;
+  /** what some of them wish for, and how it comes true */
+  readonly stories: Stories;
   readonly talk: Talk;
   /** the surf break off the east beach, and riding it */
   readonly surf: Surf;
@@ -358,13 +382,18 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
+    applySeaFall(assets);        // the cliff behind the great fall into the sea, and the two paths to it
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
+    applyMirror(assets);         // the wide flat of sand on the west coast that the tide lays bare
+    applyCoast(assets);          // where the two paths along the west and the north coast run
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
+    applyMirrorWay(assets);      // and the path that leads there from 花海环线
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
+    applyPark(assets);           // level ground for the rides of the amusement park, and the paths between them
     applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
     applyCanopy(assets);         // where the basket of the canopy walk comes down, and the path to it
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
@@ -389,9 +418,12 @@ export class Game {
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.isles.lay(this.route.trail);                        // its paths in the same stone
     this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
+    const coast = new Coast(this.world, this.route.trail.side);      // what stands along the two paths by the sea
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
+    coast.furnish(this.sites, this.landmarks);
     this.springs = new HotSprings(this.world, assets);
+    this.seaFall = new SeaFall(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
@@ -402,13 +434,15 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
-    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks), haulBeach = new HaulBeach(this.world);
     const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
+    const mirrorBeach = new MirrorBeach(this.world, this.sites, this.landmarks);          // the boards out over the flat, the tide clock, the hut
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    const park = new Park(this.world, this.sites, this.landmarks);                         // what stands still in 鲸歌游乐园, and the steel of its coaster
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
     const canopy = new CanopyWalk(this.world, this.sites, this.landmarks);                    // the bridges and decks from the tree house to the look-out above the leaves
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
@@ -440,7 +474,9 @@ export class Game {
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
+    this.seaFall.build(this.dressing, this.beaches.spots.rests);
     this.scene.add(this.springs.group);
+    this.scene.add(this.seaFall.group);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -454,23 +490,25 @@ export class Game {
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
-    harbor.build(this.dressing);
+    harbor.build(this.dressing); haulBeach.build(this.dressing);
     heliport.build(this.dressing);
     bikeStands.build(this.dressing);
     sandPages.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
-    turtles.build(this.dressing);
+    turtles.build(this.dressing); mirrorBeach.build(this.dressing);
     orchard.build(assets, this.dressing);
+    park.build(assets, this.dressing);
     wind.build(this.dressing);
+    coast.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
     this.basalt.build(assets, this.dressing);
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors()]);
+    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors(), ...parkFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -503,6 +541,12 @@ export class Game {
       this.sky.sun.shadow.mapSize.set(2048, 2048);
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
+    this.mirror = new Mirror({
+      scene: this.scene, renderer: this.renderer, camera: this.camera, mobile,
+      things: () => [this.sky.dome, this.skyLights.group, this.player.character.root, this.terrain.group, this.vegetation.group, this.dressing.group, this.play.group, this.gear.group, this.lantern.group, this.fauna.group, this.npcs.group, this.vehicles.group],
+      whole: () => { const c = this.player.character, headless = c.headless, shown = c.root.visible; c.headless = false; c.root.visible = !this.places.scoping; this.vegetation.plainer(true); return () => { c.headless = headless; c.root.visible = shown; this.vegetation.plainer(false); }; },
+    }, assets);
+    this.scene.add(this.mirror.mesh);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
@@ -531,6 +575,7 @@ export class Game {
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
     { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
       this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
+    { const p = local(BALCONY, 0, 3.25); this.places.telescope(p.x, p.z, BALCONY.yaw, 0.01, '望帆台', BALCONY.y); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, 0.02, '灯塔', t.y + LIGHTHOUSE.gallery); }
     { const { x, z } = onTop(-2.7, 4.45), sp = this.world.meta.landmarks.spawn, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
       this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(TOP.y - 1.5, Math.hypot(dx, dz)), '石门岛', TOP.y); }
@@ -609,7 +654,7 @@ export class Game {
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
-      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
+      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && !this.play.ride && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -733,17 +778,19 @@ export class Game {
         world: this.world, player: this.player, input: this.input, audio: this.audio, assets, camera: this.camera,
         notify: (text) => this.hud.notify(this.touch.rewrite(text)), hour: () => this.sky.time, hurry: (h) => { this.sky.time = (this.sky.time + h) % 24; }, camYaw: () => this.rig.yaw, face: this.faceAt,
         viewHeight: () => this.viewHeight, day: () => this.weather.day, persist: !params.has('fresh'),
+        pick: this.pick, lamp: (id, on) => this.lampGlow.light(id, on),
         freeMouse: this.freeMouse, takeMouse: this.takeMouse, touch: mobile || this.touch.active, mushrooms: this.mushrooms, basalt: this.basalt, sand: sandPages, first: () => !!this.first?.on,
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
+        mirror: { film: this.mirror, puffs: () => this.sail.puffs, paws: () => this.fauna?.pals.list.filter((q) => q.a.following && q.mode === 'land').map((q) => q.a) ?? [] },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
         pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
       this.play.turtles.light = () => this.lantern.on;
-      this.play.fishing.pantry = this.pantry;
+      this.play.fishing.pantry = this.play.bigNet.pantry = this.pantry;
       this.play.beach.gull.meal = () => ({ eating: this.snacks.tempting, share: this.snacks.share() });
       this.play.beach.easels.keep = (picture) => { void this.photo.keep(picture); };
       this.roast = new Roast({
@@ -759,16 +806,19 @@ export class Game {
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
+      this.villas.beside = (pl) => this.play.music.near(pl);
       this.touch.addAction('乐器', 'KeyI');
       this.touch.addButton({ id: 'tune', label: () => this.play.music.swap || '换乐器', code: 'KeyI', show: () => !!this.play.music.swap });
       this.play.study.attach(this.villas, this.interact);
       this.play.observatory.attach(this.villas);
       this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
-      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
+      this.touch.addButton({ id: 'keys', label: () => (this.play.music.idle ? this.play.music.alone : '自己弹'), code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
+      this.snacks.spawn = (name) => this.play.models.spawn(name);
+      this.play.fair.onFood = (what) => this.snacks.eat(what);
       this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
@@ -781,29 +831,34 @@ export class Game {
         this.cave.field.addSolid({ kind: 'rod', x, y: d.y! + 0.15, z, r: 0.2, h: 0, to: [x, d.y! + 0.8, z] });
       }
       this.interact.overlays.push((offer, hint) => { if (!this.cave.under.active || this.play.ride) this.play.overlay(offer, hint); });
-      spots.resolve(this.campfire);
+      spots.resolve(this.campfire); this.play.week.spots(spots.named);
       this.npcs = new Islanders({
         world: this.world, player: this.player, models: this.play.models, audio: this.audio, camera: this.camera, spots, campfire: this.campfire,
         mobile, persist: !params.has('fresh'), likeness: this.likeness, happened: (what) => { this.play.store.add(what); },
         weather: this.weather, hour: () => this.sky.time, camYaw: () => this.rig.yaw, teaRows: () => this.tea.bushes, workplaces: (id) => (id === 'boat' ? [{ role: 'trader', at: SELLER, yaw: STALL.yaw }] : id === 'train' ? [{ role: 'driver', at: this.train.driver.pos, yaw: this.train.driver.yaw }] : this.villas.staff(id)), boards: (id) => this.villas.items(id, 'xiangqi_table')?.map((t) => stools(t.at, t.yaw)) ?? null, lampLight: (id, at, out) => this.villas.lampLight(id, at, out),
         ring: (at, who, holds) => this.play.instruments.ringBy(at, who, holds),
-        newYear: NEW_YEAR.on,
+        newYear: NEW_YEAR.on, week: (day) => this.play.week.kindFor(day),
       });
       this.dining.onOrder = (at, building, dishes) => this.npcs.ordered(at, building, dishes);
       this.dining.foam.host = { store: this.play.store, sitter: () => this.fauna.pals.nearest(this.player.pos), proud: () => this.npcs.callOver(LATTE.who, LATTE.line, 16) };
       this.scene.add(this.npcs.group);
+      this.play.week.npcs = this.npcs;
       if (this.play.show) { this.play.show.npcs = this.npcs; this.play.show.hourLength = () => (this.sky.timeScale > 0 ? this.sky.dayLength / 24 / this.sky.timeScale : 0); }
       this.play.pool.onEntry = (how) => this.npcs.judge(how);
       this.play.study.finger = () => this.npcs.byId('laozhong')?.character.bone('index_03_r') ?? null;
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
-      this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      this.play.bigNet.crew = this.npcs;
+      this.interact.providers.unshift((pl) => this.play.bigNet.first(pl), (pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
-        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => (n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do', text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
+        hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
         setGoal: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
         release: this.freeMouse, capture: this.takeMouse,
       });
+      this.stories = this.tales(mobile, !params.has('fresh'));
+      this.interact.providers.unshift((pl) => this.stories.offer(pl));
+      this.interact.overlays.unshift((offer, hint) => this.stories.overlay(offer, hint));          // ahead of the next sip
       this.landmarks.taken = this.sites.taken = this.campfire.taken = this.play.music.taken = this.npcs.seated;
       let looked = -10;         // the camera follows a surfer only while nobody is turning it by hand
       this.surf = new Surf({
@@ -1004,7 +1059,7 @@ export class Game {
     this.interact.providers.unshift((pl) => this.fauna.gift(pl));
     this.interact.providers.push((pl) => this.fauna.offer(pl));
     void this.fauna.load();
-    this.interact.providers.push(() => this.play.beach.kites.late());        // last: a kite in the air can be wound in wherever nothing else is on offer
+    this.interact.providers.push(() => this.play.beach.kites.late(), (pl, time) => this.play.week.last.offer!(pl, time));        // last: a kite in the air can be wound in wherever nothing else is on offer
 
     this.album = new Album(!params.has('fresh'));
     this.photo = this.camcorder(canvas, mobile);
@@ -1014,6 +1069,7 @@ export class Game {
       mark: (goal) => this.atlas.setGoal(goal), notify: (text) => this.hud.notify(text),
       sound: (name) => this.audio.play(name, { volume: name === 'page' ? 0.4 : 0.25, rate: name === 'page' ? 1.1 : 1.5 }),
     });
+    this.stories.add(new Lagoon(this.stories.ctx, this.stories, this.album, !params.has('fresh'), () => {}));
     addSections(this.journal, this);
     // rain, lightning, rainbow, shooting stars
     this.rain = new Rain(mobile);
@@ -1048,6 +1104,20 @@ export class Game {
     guardAll(this, '', ['renderer', 'input', 'idle', 'world', 'settings', 'post']);
     for (const [name, group] of Object.entries({ play: this.play, sea: this.sea, sail: this.sail, train: this.train, cable: this.cable, cave: this.cave })) guardAll(group, `${name}.`, ['world', 'player', 'host', 'audio']);
     guard('player.touch', this.player.touch);
+  }
+
+  /** 居民的心愿 (src/game/stories). */
+  private song!: Song;
+  private tales(mobile: boolean, persist: boolean): Stories {
+    const { play, npcs, talk } = this;
+    const stories = new Stories({
+      ...play.ctx, weather: this.weather, npcs, scene: new Scene(npcs, this.player), print: new Print(), touch: mobile || this.touch.active,
+      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true), talk: (who) => { const n = npcs.byId(who); if (n) talk.start(n); }, inside: () => this.first.on && !talk.isOpen,
+      below: (on) => { this.cave.keep[on ? 'add' : 'delete'](npcs.group); },
+    }, persist, (id) => talk.met(id));
+    stories.add(new Ring(stories.ctx, stories, (...a) => play.fireworks.launch(...a)));
+    stories.add(new Glow(stories.ctx, stories), this.song = new Song(stories.ctx, stories), new Latte(stories.ctx, stories, this.dining, this.pick), new Tunnel(stories.ctx, stories));
+    return stories;
   }
 
   /** The player's camera (O): what it needs from the rest of the game. */
@@ -1344,6 +1414,7 @@ export class Game {
     if (this.bikes.carrier) return { kind: 'bike', object: this.bikes.carrier };
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
     if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
+    if (this.play.fair.carriage) return this.play.fair.carriage;
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
     return row ? { kind: 'rowboat', object: row } : sail ? { kind: 'dinghy', object: sail.mesh } : air ? { kind: 'balloon', object: air } : bamboo ? { kind: 'raft', object: bamboo } : null;
@@ -1385,6 +1456,19 @@ export class Game {
     pass.drawing = true;
     try { this.post.render(0); easels.take(this.renderer.domElement); } finally {
       pass.drawing = false; body.visible = seen; tools.visible = true;
+      cam.position.copy(at); cam.quaternion.copy(turn); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    }
+    this.post.render(0);
+  }
+
+  /** The camera beside the coaster's first drop: one frame of the player's face in the front of the train, kept in the album. */
+  private ridePhoto(): void {
+    const c = this.play.fair.coaster, w = c.wish!, cam = this.camera, at = cam.position.clone(), turn = cam.quaternion.clone(), { fov } = cam, who = this.player.character, bare = who.headless;
+    c.wish = null;
+    cam.position.copy(w.at); cam.up.copy(w.up); cam.lookAt(w.to); cam.up.set(0, 1, 0); cam.fov = 42; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    who.headless = false; pass.drawing = true;
+    try { this.post.render(0); this.kept = this.photo.keep(this.renderer.domElement); } finally {
+      pass.drawing = false; who.headless = bare;
       cam.position.copy(at); cam.quaternion.copy(turn); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     }
     this.post.render(0);
@@ -1488,7 +1572,7 @@ export class Game {
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button || this.play.week.button || this.play.fair.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -1496,6 +1580,7 @@ export class Game {
     this.sail.before(dt, this.time, hands);        // ships move first and carry whoever is aboard
     this.train.before(dt, hands);
     this.cable.before(dt);
+    this.play.fair.before(dt, this.rig, this.first.on);
     this.trade.before(dt, this.time, !paused);
     this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
@@ -1519,8 +1604,8 @@ export class Game {
     this.bikes.hold({ R: this.umbrella.hold > 0.5 });
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
-    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind);
-    this.umbrella.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind || this.first.armed || this.player.busy, this.weather.air.rain, this.shelter);
+    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind || this.play.week.hands || this.song.carrying);
+    this.umbrella.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || !!this.play.music.kind || this.play.week.hands || this.first.armed || this.player.busy || this.song.carrying, this.weather.air.rain, this.shelter);
     this.bikes.light();
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
@@ -1554,13 +1639,14 @@ export class Game {
     this.north.update(this.player);
     this.npcs.quiet = paused;
     this.npcs.update(dt);
-    this.play.show?.after(dt, this.time);
+    this.play.show?.after(dt, this.time); this.play.week.after(dt, this.time);
     this.talk.update(dt);
+    if (!paused || this.photo.isOpen) this.stories.update(dt);
     this.player.touch.update();
     const p = this.player.pos, st = this.player.state;
     const diving = st === 'swim' && this.player.dive > 0.5;
     const ride = this.play.ride || this.surf.riding || this.sail.ride || this.train.ride;
-    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - Math.max(this.play.piano.close, this.play.guqin.close) * (this.touch.active ? 0.75 : 0.45) - (this.play.music.busy ? this.play.music.close * (this.touch.active ? 0.45 : 0.3) : 0) : 1.3;
+    const eye = driving ? driving.eye : ride === 'slide' ? 2.3 : ride === 'bumper' ? 0.95 : ride === 'ferris' || ride === 'carousel' ? 1.0 : st === 'swim' ? 1.05 : st === 'pose' && UPRIGHT.test(this.player.anim) ? 1.15 : st === 'pose' && ride !== 'balloon' && ride !== 'fishing' && ride !== 'basket' && ride !== 'rappel' && ride !== 'surf' && ride !== 'raft' && ride !== 'river' && ride !== 'helm' && ride !== 'footplate' && ride !== 'stoke' && ride !== 'gun' && ride !== 'rope' && ride !== 'dive' && ride !== 'archery' && ride !== 'trampoline' && ride !== 'slackline' && ride !== 'rings' && ride !== 'pole' ? 0.75 - Math.max(this.play.piano.close, this.play.guqin.close) * (this.touch.active ? 0.75 : 0.45) - (this.play.music.busy ? this.play.music.close * (this.touch.active ? 0.45 : 0.3) : 0) : 1.3;
     // with the rope gun out the camera looks over the right shoulder, so the crosshair is not on the character's back
     this.aimShift += ((ride === 'archery' ? 0.74 : (this.inventory.hand === 'ropegun' || this.build.active) && (st === 'ground' || st === 'air' || st === 'wall') ? 0.62 : 0) - this.aimShift) * (1 - Math.exp(-dt * 6));
     this.focus.set(p.x + Math.cos(this.rig.yaw) * this.aimShift, p.y, p.z - Math.sin(this.rig.yaw) * this.aimShift);
@@ -1579,7 +1665,7 @@ export class Game {
     this.first.settle(dt, this.fov);
     // with the eye at a telescope the body would stand in the picture
     this.player.character.root.visible = !this.places.scoping || this.portrait || !!this.debugCam;
-    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.first.on ? this.first.near : this.rig.near;
+    const near = this.portrait || this.places.scoping || this.play.gomoku.busy || seen || this.debugCam ? 0.2 : this.photo.isOpen ? 0.08 : this.parlour.filming ? this.parlour.near : this.play.fair.coaster.filming ? 0.06 : this.first.on ? this.first.near : this.rig.near;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     if (this.portrait) {      // in front of the character; slideView moves the picture so it stands left of the handbook
       const yaw = this.player.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), side = this.menu.isOpen ? 0 : -THREE.MathUtils.clamp((this.camera.aspect - 1) * 1.5, 0, 1.25);
@@ -1590,6 +1676,7 @@ export class Game {
     if (!this.portrait) this.places.view(dt, this.player, this.camera, this.rig, this.fov);
     if (!this.portrait) { this.play.gomoku.view(this.camera); this.play.sand.view(this.camera); this.play.lookout?.view(this.camera); }
     if (!this.portrait) this.parlour.view();
+    if (!this.portrait) this.play.fair.coaster.view(this.camera, this.first.on, this.fov, dt);
     if (!this.portrait) this.talk.view(this.camera);
     if (this.tv.update(dt, input)) this.player.character.root.visible = false;      // the camera is at the set
     this.slideView(dt);
@@ -1598,7 +1685,7 @@ export class Game {
     if (this.first.on) this.arrival.cut();
     this.arrival.update(dt, this.camera, this.menu.isOpen || this.portrait);
     this.slumber.update(dt); this.towels.update(dt, this.sky.time); this.build.update(dt, this.time);
-    const cam = this.camera.position, own = this.parlour.filming && !this.portrait;
+    const cam = this.camera.position, own = (this.parlour.filming || this.play.fair.coaster.filming) && !this.portrait;
     const eyes = this.first.through(own);
     this.npcs.overlay(!this.menu.isOpen && !this.atlas.isOpen && !this.portrait && !this.photo.isOpen);
 
@@ -1626,11 +1713,13 @@ export class Game {
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.mirror.update(dt, this.sky.time);
     this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
     this.springs.update(cam);
+    this.seaFall.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, umbrella: this.umbrella.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
@@ -1647,7 +1736,7 @@ export class Game {
     const deepZone = this.cave.zoneName(p);
     this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.play.fair.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });
@@ -1680,10 +1769,11 @@ export class Game {
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.photo.before(); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
+      try { this.photo.before(); this.mirror.draw(shut > 0.5 || this.atlas.covers || this.tv.covers); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
     if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();
+    if (this.renderEnabled && this.play.fair.coaster.wish) this.ridePhoto();
   }
 
   /** "Auto" quality: see `Pace`. While the camera flies in, houses are still being loaded. */

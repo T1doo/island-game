@@ -6,6 +6,7 @@ import { fillHull, hullAhead, hullColumn, hullAt, hullCeiling, hullFloor, hullOf
 import type { Leaf } from './Leaf';
 import { shapeTop, type SolidShape } from './Solids';
 import type { FineGround } from './isles/ground';
+import { filmAt, tideRise } from './mirror/plan';
 import { seaHeight } from './waves';
 
 interface SolidInst { shape: SolidShape; x: number; y: number; z: number; cos: number; sin: number; inv: number; sy: number }
@@ -426,7 +427,8 @@ export class World {
     if (dx * dx + dz * dz < (pool.r + 3) * (pool.r + 3)) return pool.level;
     const ground = this.terrainAt(x, z);      // the sea runs around and under rocks
     if (ground > 1.5) return -Infinity;
-    return seaHeight(x, z, time, this.waveAtten(x, z, ground)) + (time === 0 ? 0 : this.breakers(x, z, time));      // time 0: asked how deep the still water is
+    // (time 0: asked how deep the still water is; on the flat of 镜海滩 the tide stands higher, or leaves a film of water)
+    return Math.max(filmAt(x, z), seaHeight(x, z, time, this.waveAtten(x, z, ground)) + tideRise(x, z) + (time === 0 ? 0 : this.breakers(x, z, time)));
   }
 
   /** The room below sea level that holds a point, if any. */

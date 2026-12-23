@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, allUniforms } from '../render/globals';
 import { WET_GLSL } from '../render/wet';
@@ -8,6 +9,7 @@ import { LAKE_SLIDE } from './slides';
 import { rockFoam } from './RiverTrip';
 import { SPRING, resample, soften } from './Streams';
 import { from, SPOUT, springBrook } from './springs/ground';
+import { ALONG, bedAt, BROOK_BED, FALLS, OUT, out, OUTLET_BED, POOLS, RUN, SPRING as SEA_SPRING, type PoolPlan } from './seafall/ground';
 import type { World } from './World';
 import type { CaveField } from '../cave/field';
 
@@ -55,6 +57,7 @@ const FRESH_FRAG = /* glsl */ `
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
   uniform sampler2D tNoise;
+  uniform sampler2D tCaustics;
   uniform float uFlow;
   uniform vec4 uLand;      // where a fall comes down on this water: x, z, half its width, how far it churns (0: nothing falls here)
   uniform vec4 uCut;       // x0, z0, x1, z1: left out, drawn by another sheet
@@ -80,6 +83,10 @@ const FRESH_FRAG = /* glsl */ `
     #else
       float level_; float gap = groundGap(vWPos, level_);
       float depth = max(gap, 0.0) / max(level_, 0.25);
+      #ifdef SAND
+        // (the edge licks in and out over the grains instead of following the facets of the ground)
+        depth = max(0.0, depth + (texture2D(tNoise, vWPos.xz * 0.23).g - 0.5) * 0.07 + sin(uTime * 1.3 + vFlow.x * 2.1) * 0.004);
+      #endif
     #endif
     float t = uTime * uFlow;
     vec2 P = vec2(vAcross.x, vFlow.x - t);
@@ -91,6 +98,10 @@ const FRESH_FRAG = /* glsl */ `
     vec2 n3 = texture2D(tNormal, vWPos.xz * 0.21 + uTime * vec2(0.017, 0.011)).xy * 2.0 - 1.0;
     float F = clamp(vFlow.y, 0.0, 1.0);
     vec2 nn = (n1 + n2 * 0.7) * (0.18 + 0.3 * F) + n3 * 0.06;
+    #ifdef SAND
+      vec2 n4 = texture2D(tNormal, P * vec2(1.9, 1.15) + vec2(0.0, t * 0.2)).xy * 2.0 - 1.0;
+      nn = nn * 1.5 + n4 * 0.3;
+    #endif
     vec3 N = normalize(Ng + B * nn.x + T * nn.y);
     vec3 radial = vec3(0.0); float reach = 0.0, away = 0.0;
     if (uLand.w > 0.0) {
@@ -122,6 +133,18 @@ const FRESH_FRAG = /* glsl */ `
     refl += uSunColor * (pow(max(dot(N, H), 0.0), 260.0) * 4.0 + pow(max(dot(N, H), 0.0), 40.0) * 0.12) * smoothstep(0.0, 0.1, uSunDir.y) * (1.0 - 0.8 * shade);
     vec3 col = mix(body, refl, clamp(fres * 0.85, 0.0, 1.0));
     float alpha = clamp(0.06 + a1 * 0.78 + a2 * 0.24 + fres * 0.6, 0.0, 0.96) * smoothstep(0.0, 0.1, depth);
+
+    #ifdef SAND
+      // a hand deep over pale sand under the open sky: one sees the ground, the ripples and the net of light they throw on it
+      vec2 cp = P * 0.42 + n1 * 0.035;
+      float net = pow(min(texture2D(tCaustics, cp).r, texture2D(tCaustics, cp * 1.31 + vec2(0.37, 0.11 * t)).r) * 1.5, 1.6) * smoothstep(0.0, 0.07, depth) * smoothstep(45.0, 10.0, dist) * (1.0 - 0.9 * shade) * smoothstep(0.0, 0.2, uSunDir.y);
+      float glint = pow(max(dot(N, H), 0.0), 420.0) * 1.6 * (1.0 - 0.85 * shade) * smoothstep(0.0, 0.1, uSunDir.y);
+      float mirror = clamp(fres * 1.1, 0.0, 0.85), tint = clamp(depth * 1.15, 0.0, 0.3);
+      vec3 open = vec3(0.2, 0.5, 0.42) * lightCol, sky = mix(skyGradient(R), env, 0.25 + 0.5 * shade);
+      alpha = clamp(tint + mirror + net * 0.2 + min(glint, 1.0) * 0.5, 0.0, 0.95);
+      col = (open * tint + sky * mirror + sprayLight(1.0) * vec3(1.0, 0.98, 0.86) * net * 0.2 + uSunColor * min(glint, 1.0) * 0.16) / max(tint + mirror + net * 0.2 + min(glint, 1.0) * 0.5, 0.01);
+      alpha *= smoothstep(0.0, 0.04, depth);
+    #endif
 
     // ---- white water: strands that the current draws out, closing up the more there is of it
     float s1 = texture2D(tNoise, P * vec2(0.42, 0.21)).g;
@@ -199,6 +222,8 @@ export class Waterworks {
   private mists: Mist[] = [];
   /** where the forest fall lands (sound, spray on whoever stands there) */
   readonly lakeFall = new THREE.Vector3();
+  /** where the three falls of the sea cliff land, from the top down */
+  readonly seaFall: THREE.Vector3[] = [];
   private readonly tex: GameAssets['tex'];
 
   constructor(private readonly world: World, assets: GameAssets, cave: CaveField) {
@@ -242,7 +267,7 @@ export class Waterworks {
     this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }, 216), 10, this.material(1, { sea: 278 }), 8, rockFoam(world.river));
     this.sheet(this.over(this.course(world.meta.upper, 0.4, 0.7, 0.06, { from: 0, to: 0 }), big.rows), 10, this.material(1));
     this.sheet(this.over(this.course(brook, 0.4, 0.45, 0, { from: 0, to: 0 }), small.rows), 10, this.material(1));
-    this.sheet(this.course(springBrook(), 0.6, 0.35, 0, { from: 1.6, to: 5 }), 6, this.material(1));      // out of the hot springs to the sea
+    this.sheet(this.course(springBrook(), 0.5, 1.2, 0, { from: 1.6, to: 6 }), 12, this.material(1, { sand: true }));      // out of the hot springs to the sea
     {
       // the hollowed log beside them: a hand's breadth of water that falls into the tub
       const rows: Row[] = [], dx = Math.sin(SPOUT.yaw), dz = Math.cos(SPOUT.yaw);
@@ -281,15 +306,90 @@ export class Waterworks {
     this.lakeFall.copy(small.land);
     this.splash(big.land, lm.fall, 420, 1);
     this.splash(small.land, FALL, 160, 0.55);
+    this.cliffFall();
   }
 
-  private material(speed: number, o: { land?: THREE.Vector4; cut?: THREE.Vector4; bed?: boolean; sea?: number; rock?: boolean } = {}): THREE.ShaderMaterial {
+  /**
+   * 海崖瀑布: a brook over the meadow and three falls into three pools, the last of them on the beach. It all runs over a rock
+   * model (seafall/), of which the map of heights knows nothing: the beds come from the numbers the model was made with.
+   */
+  private cliffFall(): void {
+    /** A stream over the rock: u, w, height of the rock, width; the water keeps `deep` over it and never climbs. */
+    const run = (bed: readonly (readonly number[])[], deep: number, level = Infinity, foam0 = 0): Row[] => {
+      const p = bed.map(([u, w, y, wide]) => { const [x, z] = out(u, w); return [x, y + deep, z, wide]; });
+      p[0][1] = Math.min(p[0][1], level);
+      for (let i = 1; i < p.length; i++) p[i][1] = Math.min(p[i][1], p[i - 1][1] - 0.004);
+      const smooth = p.map((_, i) => { const a = p[Math.max(0, i - 1)][1], b = p[Math.min(p.length - 1, i + 1)][1]; return Math.max(p[i][1], (a + b + p[i][1]) / 3); });
+      const rows: Row[] = [];
+      let time = 0, v = 0.8, foam = foam0;
+      p.forEach(([x, , z, wide], i) => {
+        const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, slope = Math.max(0, (smooth[Math.max(0, i - 1)] - smooth[Math.min(p.length - 1, i + 1)]) / l), k = Math.hypot(1, slope), ds = i ? Math.hypot(x - p[i - 1][0], z - p[i - 1][2]) * k : 0;
+        v += (0.75 + 3.6 * Math.sqrt(Math.min(1.8, slope)) - v) * (1 - Math.exp(-ds * 1.1)); time += ds / v;
+        const torn = Math.min(0.9, Math.max(0, slope - 0.05) * 1.7);
+        foam += (torn - foam) * (1 - Math.exp(-ds * (torn > foam ? 1.4 : 0.6)));
+        rows.push({ x, y: smooth[i], z, half: wide / 2 + 0.18, dx: (b[0] - a[0]) / l / k, dy: -slope / k, dz: (b[2] - a[2]) / l / k, time, foam, air: 0, fade: 1 });
+      });
+      return rows;
+    };
+    const skins: THREE.BufferGeometry[] = [], veils: THREE.BufferGeometry[] = [], edge = { dirX: OUT.x, dirZ: OUT.z };
+    FALLS.forEach((f, i) => {
+      const pool = POOLS[i], [x, z] = out(f.u, f.w), H = f.y - pool.y + 0.3, rows: Row[] = [], up = i ? POOLS[i - 1] : null;
+      let y = f.y, vy = 0, time = 0, o = 0;
+      for (const DT = 0.05; ; time += DT) {
+        const q = Math.min(1, (f.y - y) / H), l = Math.hypot(f.v, vy);
+        rows.push({
+          x: x + OUT.x * o, y, z: z + OUT.z * o, dx: OUT.x * f.v / l, dy: -vy / l, dz: OUT.z * f.v / l, time,
+          half: f.width * (0.44 - 0.08 * ease(0, 0.14, q) + 0.24 * q), foam: ease(-0.6, 2.2, f.y - y), air: ease(0, 2.4, f.y - y), fade: 1 - 0.75 * ease(H - 1.4, H, f.y - y), bulge: 0.42 * ease(0, 0.1, q),
+        });
+        if (q >= 1) break;
+        vy = Math.min(13, vy + 9.8 * DT * (1 - (vy / 15) ** 2)); y -= vy * DT; o += f.v * DT;
+      }
+      // the brook, or what comes over the sill of the pool above
+      const from: Row[] = up ? run([[f.u - 3.1, f.w - 0.4], [f.u - 2.6, f.w - 0.3], [f.u - 2.1, f.w - 0.2], [f.u - 1.6, f.w - 0.1], [f.u - 1.1, f.w]].map(([u, w], k) => [u, w, up.y - 0.02 * k - 0.02, f.width * (1.5 - 0.12 * k)]), 0) : run(BROOK_BED.slice(0, -2), 0.17);
+      if (up) from.forEach((r, k) => { r.fade = k / 4; });
+      const land = new THREE.Vector3(rows[rows.length - 1].x, pool.y, rows[rows.length - 1].z), at: Edge = { x, z, ...edge, width: f.width };
+      this.seaFall.push(land);
+      skins.push(this.skin(this.over(from, rows), 10));
+      veils.push(...this.veils(at, rows, i === 2 ? [[-0.6, 0.5, 0.26, 0], [0.55, 0.56, 0.32, 0.05], [-0.1, 0.66, 0.5, 0.02], [0.98, 0.3, 0.08, 0.2], [-1.02, 0.28, 0.05, 0.12]] : [[-0.5, 0.52, 0.24, 0], [0.5, 0.5, 0.3, 0.05], [1, 0.28, 0.06, 0.16]]));
+      this.basin(pool, new THREE.Vector4(land.x, land.z, f.width * 0.42, i === 2 ? 5.5 : 3));
+      this.mist(land, at, [60, 60, 170][i], [0.42, 0.42, 0.72][i], 0.38);
+      this.splash(land, at, [110, 110, 260][i], [0.5, 0.5, 0.75][i], 11.4);
+    });
+    // out of the lowest pool over its sill, down to the sand and through it into the sea
+    const last = POOLS[2], sill = OUTLET_BED.map((b) => [...b]), sand = RUN.slice(2).map(([u, w, y, wide]) => [u, w, y - 0.1, wide]);
+    const off = run([...sill.filter((b) => b[0] < sand[0][0] - 0.3), ...resample(sand, 0.4)], 0.1, last.y);
+    off.forEach((r, k) => { r.fade = ease(0, 2, k) * (1 - ease(off.length - 9, off.length - 1, k)); });
+    skins.push(this.skin(off, 6));
+    const skin = this.material(1, { rock: true });
+    this.add(mergeGeometries(skins), skin, 11.2);          // (after the sea, which would paint over them)
+    this.add(mergeGeometries(veils), skin, 11.3);
+    const [sx, sz] = out(SEA_SPRING.u, SEA_SPRING.w);
+    this.seep({ x: sx, z: sz, yaw: Math.atan2(OUT.x, OUT.z) }, 56.5, SEA_SPRING.scale);
+  }
+
+  /** Still water in a bowl of the rock model: a fine net that ends where the bed comes up through it. */
+  private basin(p: PoolPlan, land: THREE.Vector4): void {
+    const S = 0.3, nw = Math.ceil(p.rw * 2.7 / S), nu = Math.ceil(p.ru * 2.7 / S), pos: number[] = [], bed: number[] = [], idx: number[] = [], W = nw + 1;
+    for (let j = 0; j <= nu; j++) for (let i = 0; i <= nw; i++) {
+      const w = p.w + (i / nw - 0.5) * p.rw * 2.7, u = p.u + (j / nu - 0.5) * p.ru * 2.7, [x, z] = out(u, w);
+      pos.push(x, p.y, z); bed.push(bedAt(p, u, w));
+    }
+    for (let j = 0; j < nu; j++) for (let i = 0; i < nw; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; if (Math.min(bed[a], bed[b], bed[c], bed[d]) < p.y) idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    still(g);
+    g.setAttribute('bed', new THREE.Float32BufferAttribute(bed, 1));
+    g.setIndex(idx);
+    this.add(g, this.material(0.25, { land, bed: true }), 11.1);
+  }
+
+  private material(speed: number, o: { land?: THREE.Vector4; cut?: THREE.Vector4; bed?: boolean; sea?: number; rock?: boolean; sand?: boolean } = {}): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
       uniforms: {
-        ...allUniforms(), tNormal: { value: this.tex.water_n }, tFoam: { value: this.tex.foam }, tNoise: { value: this.tex.noise }, uFlow: { value: speed },
+        ...allUniforms(), tNormal: { value: this.tex.water_n }, tFoam: { value: this.tex.foam }, tNoise: { value: this.tex.noise }, tCaustics: { value: this.tex.caustics }, uFlow: { value: speed },
         uLand: { value: o.land ?? new THREE.Vector4() }, uCut: { value: o.cut ?? new THREE.Vector4() }, uSea: { value: o.sea ?? 1e6 },
       },
-      defines: o.bed ? { BED: '' } : o.rock ? { ROCK: '' } : {},
+      defines: o.bed ? { BED: '' } : o.rock ? { ROCK: '' } : o.sand ? { SAND: '' } : {},
       vertexShader: FRESH_VERT, fragmentShader: FRESH_FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     });
   }
@@ -439,9 +539,11 @@ export class Waterworks {
   }
 
   /** Loose strands before and beside the main body of a fall: [place across -1..1, width, how far in front, where they part from it 0..1]. */
-  private strands(f: Edge, fall: Row[], list: readonly (readonly number[])[]): void {
+  private strands(f: Edge, fall: Row[], list: readonly (readonly number[])[]): void { for (const g of this.veils(f, fall, list)) this.add(g, this.material(1), 9); }
+
+  private veils(f: Edge, fall: Row[], list: readonly (readonly number[])[]): THREE.BufferGeometry[] {
     const sx = -f.dirZ, sz = f.dirX;
-    list.forEach(([s, wide, front, from], k) => {
+    return list.map(([s, wide, front, from], k) => {
       const rows: Row[] = [];
       fall.forEach((r, i) => {
         const q = i / (fall.length - 1);
@@ -449,12 +551,14 @@ export class Waterworks {
         const u = (q - from) / (1 - from), off = s * r.half * (0.72 + 0.12 * u) + 0.22 * Math.sin(q * 7 + k * 2.1) * u, o = front * ease(0, 0.35, u) + 0.05;
         rows.push({ ...r, x: r.x + sx * off + f.dirX * o, z: r.z + sz * off + f.dirZ * o, half: f.width * 0.5 * wide * (0.55 + 0.7 * u), time: r.time * (1 + 0.03 * (k % 3)) + k * 3.7, air: Math.max(r.air, 0.6), fade: r.fade * ease(0.02, 0.2, u) * 0.85, bulge: 0.25 });
       });
-      this.sheet(rows, 5, this.material(1), 9);
+      return this.skin(rows, 5);
     });
   }
 
   /** Draws cross-sections as one sheet, ACROSS cells wide. */
-  private sheet(rows: Row[], ACROSS: number, mat: THREE.ShaderMaterial, order = 8, foam?: (x: number, z: number) => number): void {
+  private sheet(rows: Row[], ACROSS: number, mat: THREE.ShaderMaterial, order = 8, foam?: (x: number, z: number) => number): void { this.add(this.skin(rows, ACROSS, foam), mat, order); }
+
+  private skin(rows: Row[], ACROSS: number, foam?: (x: number, z: number) => number): THREE.BufferGeometry {
     const w = this.world, pos: number[] = [], nrm: number[] = [], down: number[] = [], across: number[] = [], flow: number[] = [], idx: number[] = [];
     rows.forEach((r, i) => {
       const h = Math.hypot(r.dx, r.dz) || 1, bx = -r.dz / h, bz = r.dx / h, steep = -r.dy, nx = r.dx / h * steep, ny = h, nz = r.dz / h * steep;       // (across, and out of the water)
@@ -483,11 +587,11 @@ export class Waterworks {
     g.setAttribute('across', new THREE.Float32BufferAttribute(across, 2));
     g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 4));
     g.setIndex(idx);
-    this.add(g, mat, order);
+    return g;
   }
 
   /** Drops thrown up where a fall comes down: each flies its arc over and over, worked out in the shader. */
-  private splash(land: THREE.Vector3, f: Edge, count: number, size: number): void {
+  private splash(land: THREE.Vector3, f: Edge, count: number, size: number, order = 10): void {
     const pos = new Float32Array(count * 3), seed = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
       const s = (Math.random() * 2 - 1) * f.width * 0.62, o = (Math.random() - 0.4) * 1.3 * size;
@@ -530,12 +634,12 @@ export class Waterworks {
           #include <colorspace_fragment>
         }`,
     }));
-    m.renderOrder = 10;
+    m.renderOrder = order;
     this.group.add(m);
   }
 
   /** Fine spray that drifts away from the foot of a fall. */
-  private mist(landing: THREE.Vector3, f: Edge, COUNT: number, spread: number): void {
+  private mist(landing: THREE.Vector3, f: Edge, COUNT: number, spread: number, bow = 0): void {
     const data = new Float32Array(COUNT * 4);
     const mp = new Float32Array(COUNT * 3), ms = new Float32Array(COUNT * 2);
     for (let i = 0; i < COUNT; i++) { data[i * 4] = Math.random(); data[i * 4 + 1] = Math.random() * Math.PI * 2; data[i * 4 + 2] = 0.4 + Math.random(); data[i * 4 + 3] = Math.random(); }
@@ -567,6 +671,11 @@ export class Waterworks {
           // thins out towards the rock, so the puffs are not cut off along its edges
           a *= smoothstep(0.0, 1.1, groundGap(vC + vX * o.x - vY * o.y));
           vec3 col = sprayLight(0.9); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.5);
+          ${bow ? /* glsl */ `
+          // with the sun behind whoever looks, a bow stands in the drops
+          float turn = degrees(acos(clamp(dot(normalize(vC + vX * o.x - vY * o.y - uCamPos), -uSunDir), -1.0, 1.0))), b = (turn - 40.0) / 1.7;
+          vec3 hue = clamp(vec3(1.5 - abs(b - 1.05) * 2.2, 1.5 - abs(b - 0.55) * 3.2, 1.5 - abs(b - 0.12) * 3.4), 0.0, 1.0);
+          col += hue * uSunColor * ${bow.toFixed(2)} * smoothstep(0.0, 0.12, uSunDir.y) * smoothstep(5.0, 20.0, distance(vC, uCamPos)) * step(-0.4, b) * step(b, 1.8);` : ''}
           gl_FragColor = vec4(col, a * vA * 0.055);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -574,7 +683,7 @@ export class Waterworks {
     });
     const points = new THREE.Points(mg, mm);
     points.frustumCulled = false;
-    points.renderOrder = 11;
+    points.renderOrder = bow ? 11.5 : 11;
     this.mists.push({ points, data, base: landing.clone(), dir: new THREE.Vector3(f.dirX, 0, f.dirZ), size: spread });
     this.group.add(points);
   }

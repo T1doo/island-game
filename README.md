@@ -25,7 +25,7 @@
 
 ## 宝箱和道具
 
-岛上和海底一共藏着 46 个宝箱，走到跟前按 `E` 打开。第一个就在出生点旁边的路牌下，里面有绳索枪和一张藏宝图（按 `M` 看大地图，红叉是还没开的宝箱）。越好的东西藏得越高、越难到。喷气背包和肩上的鹦鹉不用找，一开局就有。
+岛上和海底一共藏着 49 个宝箱，走到跟前按 `E` 打开。第一个就在出生点旁边的路牌下，里面有绳索枪和一张藏宝图（按 `M` 看大地图，红叉是还没开的宝箱）。越好的东西藏得越高、越难到。喷气背包和肩上的鹦鹉不用找，一开局就有。
 
 - **绳索枪**（`3`）：准星对着岩壁、石头、树干或自己钉下的岩钉，变绿时按 `F` 或鼠标左键，把自己拉过去；途中按空格松手
 - **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
@@ -136,7 +136,7 @@
 西边泻湖里立着「泻湖水上屋」（沿湾景别墅前的沙滩一直往西，上木栈道）：高脚柱撑起的茅草大屋，从海底到天台一共五层。最底下是玻璃拱顶的海底厅，躺在床上看鱼和珊瑚；往上是酒窖、挑高客厅（地上有一块看得见海水的玻璃）、餐厅和厨房，二层是书廊和主卧套间，天台是茅草顶下的酒吧、秋千床、热水池，还有一条水滑梯直接滑进泻湖。旁边的客房楼上是水疗室，甲板上有泳池、吊在水面上的网床和下海的台阶。
 
 五座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
-能弹的乐器：营地篝火边有吉他，月牙湾的漂流木旁有尤克里里，长浪滩浪花吧的露台上有木琴和钢鼓。走近按 `E` 拿起来，再按 `E` 弹一首（换一首也是 `E`），按 `R` 自己弹：吉他和尤克里里可以用数字键换和弦扫弦，也可以像木琴、钢鼓那样按简谱一个音一个音弹。左手按的弦和品、右手拨的弦、槌子落下的地方都和听到的音一致。吉他和尤克里里弹过一次就归玩家，之后随时按 `I` 拿出来，坐着站着都能弹。代码在 `src/game/music/`，摆放位置在其中的 `spots.ts`。
+能弹的乐器：营地篝火边有吉他，月牙湾的漂流木旁有尤克里里，长浪滩浪花吧的露台上有木琴和钢鼓；老栈桥尽头的凉亭有口琴，云汤山居的檐廊有竹笛，云岫茶舍有二胡，栖云小筑有琵琶，望海阁北侧有一架编钟。走近按 `E` 拿起来，再按 `E` 弹一首（换一首也是 `E`），按 `R` 自己弹：吉他和尤克里里可以用数字键换和弦扫弦，也可以像木琴、钢鼓那样按简谱一个音一个音弹。左手按的弦和品、右手拨的弦、槌子落下的地方、笛孔上的手指、二胡的弓向，都和听到的音一致。除了木琴、钢鼓和编钟，弹过一次就归玩家，之后随时按 `I` 拿出来，坐着站着都能弹，再按一次换下一件。代码在 `src/game/music/`，摆放位置在其中的 `spots.ts`。
 
 登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
@@ -423,6 +423,7 @@ python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、�
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
 python tools/blender/build_tea.py             # 茶山的茶垄 → tea.glb（梯田的地面和石墙由 src/world/teaGround.ts、TeaHill.ts 现场砌；做完用 squeeze.mjs 压缩；茶馆是 tools/villa/villa_teahill.py）
 python tools/blender/build_springs.py         # 东北坡的温泉台地“山涧温泉”：一层层钙华池、池水、暖溪 → springs.glb，并写回 src/world/springs/shape.json（池子的位置在同目录 plan.json；约 90 秒；做完用 squeeze.mjs 压缩）
+python tools/blender/build_seafall.py         # 东北岸的“海崖瀑布”：三叠瀑布的崖壁、水潭、水帘后的石台、鲣鸟的岩架 → seafall.glb，并写回 src/world/seafall/shape.json（位置都在同目录 plan.json；约 2.5 分钟；做完用 squeeze.mjs 压缩；水在 src/world/Waterworks.ts，能玩的在 src/game/seafall/）
 python tools/blender/build_spa.py             # 温泉边的更衣小亭、煮蛋摊、捞蛋网、接水竹槽、池沿小灯、毛巾和鸡蛋 → spa.glb（摆放在 src/world/springs/HotSprings.ts，能玩的在 src/game/play/HotSpring.ts；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
@@ -430,7 +431,7 @@ python tools/blender/build_strand.py          # 沙滩上的物件：皮划艇�
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
-python tools/audio/build_music.py             # 吉他、尤克里里、木琴、钢鼓、口琴的单音 → public/audio/notes/ 和 src/game/music/notes.gen.ts（不要同时跑两份）
+python tools/audio/build_music.py             # 吉他、尤克里里、木琴、钢鼓、口琴、竹笛、二胡、琵琶、编钟的单音 → public/audio/notes/ 和 src/game/music/notes.gen.ts（不要同时跑两份）
 ```
 
 第三方素材的处理工具在 `tools/assets/`，原始文件下载到 `.cache/assets`（不提交，可用环境变量 `ASSET_CACHE` 改位置）：
@@ -478,6 +479,7 @@ VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
 
 ```bash
+python tools/fauna/booby.py                   # 蓝脚鲣鸟 → tools/fauna/.cache/（身子和翅膀的做法与金刚鹦鹉共用）
 python tools/fauna/macaw.py                   # 金刚鹦鹉 → tools/fauna/.cache/
 python tools/fauna/animals.py                 # 其他动物（可以加名字只做几种）→ tools/fauna/.cache/
 node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/
@@ -493,6 +495,7 @@ python tools/held/build.py finds                                # 后来的宝�
 HELD_SIZE=1024 python tools/held/build.py lamp                  # 提灯 → lamp.glb（约 7 分钟）
 node tools/fauna/skins.mjs && python tools/held/build.py pals   # 小柴和小猫的项圈、喷气背包、游泳圈和海盗眼罩 → pals.glb
 HELD_MODULES=strings,tuned HELD_SPP=14 HELD_GAP=3 python tools/held/build.py music   # 乐器、琴架、琴槌 → music.glb（约 5 分钟）
+HELD_MODULES=strings,court HELD_SPP=14 HELD_GAP=3 python tools/held/build.py court    # 竹笛、口琴、二胡、琵琶、编钟和它们的架子 → court.glb（约 6 分钟）
 python tools/held/build.py icons               # 背包图标
 node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
 python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots/held/

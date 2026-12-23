@@ -58,6 +58,8 @@ export class Villas {
   readonly dressers: ((v: Villa) => Promise<void>)[] = [];
   /** Seats, by what they say, that another part of the game looks after (the bathtubs: src/game/bath). */
   readonly elsewhere = new Set<string>();
+  /** Things of the game that stand in a room (an instrument beside a couch): what there is within reach, and how far away. The nearest thing wins. */
+  beside: ((player: PlayerLike) => { d: number; offer: VillaOffer } | null) | null = null;
   /** Called with a sound name when something is used (door, switch). */
   onSound: (name: string) => void = () => {};
   /** Called when the player picks up a set's remote: the game opens the list of stations (src/game/tv). */
@@ -269,6 +271,8 @@ export class Villas {
           consider(dist + 0.15, { text: on ? '关灯' : '开灯', at: v.group.localToWorld(new THREE.Vector3(s.p[0], s.p[1], s.p[2])), act: () => { v.lampsWanted = !on; this.onSound('switch'); } });
         }
       }
+      const near = seated ? null : this.beside?.(player);
+      if (near) consider(near.d, near.offer);
       for (const sc of inside && !seated ? v.screens : []) {          // only right up at the set and facing it
         const dy = sc.at.y - l.y;          // a set hangs 1.2 to 2.35 m above the floor of its room
         if (dy < 0.7 || dy > 2.4) continue;
