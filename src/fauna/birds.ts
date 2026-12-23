@@ -30,7 +30,7 @@ export interface WalkerSpec {
 }
 
 export class Walker extends Mover {
-  private legs: Leg[]; private j: Record<string, number>; private len: number;
+  protected legs: Leg[]; protected j: Record<string, number>; protected len: number;
   /** how far the feeding pose has to be taken for the beak to touch the ground */
   private full = 1;
 
@@ -98,6 +98,70 @@ export class Walker extends Mover {
         leg.reach(pose, T, turn(F, 0));
         q[leg.chain[0]].slerp(turn(A, spec.rest[0]), one); q[leg.chain[1]].slerp(turn(A, spec.rest[1]), one); q[leg.chain[2]].slerp(turn(A, 0.9), one);
       } else leg.reach(pose, T, turn(F, toe * g));
+    }
+    pose.solve();
+  }
+}
+
+// ================================================================================================= the blue-footed booby
+
+const ALONG = new THREE.Vector3(0, 0.62, 0.78), OUTWARD = new THREE.Vector3(0, 0.78, -0.62);
+
+/**
+ * A booby: waddles, lifts its blue feet one after the other to show them (`raise`, or in time with a dance), and points
+ * to the sky with beak, tail and wing tips (`spread`). In the air it beats its long wings or glides, and folds them
+ * back for the plunge (`tuck`). It has a folded and an open pair of wings, like the macaw.
+ */
+export class BoobyMover extends Walker {
+  /** how high each foot is held, left and right, 0..1 */
+  readonly raise: [number, number] = [0, 0];
+  /** wings laid back for a dive, 0..1; nose up or down and lean in flight; how hard the wings work; how far the beak is open */
+  tuck = 0; climb = 0; bank = 0; effort = 1; call = 0;
+  private beat = 0; private open = 0;
+
+  protected move(dt: number, v: number, w: number): void {
+    super.move(dt, v, w);
+    const { pose, j, mood: k, time: t, seed } = this, q = pose.q, fly = k.fly, ground = 1 - fly, sky = k.spread * ground;
+    const still = 1 - this.going, dance = k.groove * ground * still;
+    // the dance: a foot on every beat, held a moment at the top
+    const n = Math.floor(this.beats), u = this.beats - n, up = step(u, 0, 0.35) * (1 - step(u, 0.55, 0.95)) * dance, left = ((n % 2) + 2) % 2 === 0;
+    const l = Math.max(this.raise[0] * ground, left ? up : 0), r = Math.max(this.raise[1] * ground, left ? 0 : up), lean = l - r;
+    pose.t[j.body].x -= lean * 0.030; pose.t[j.body].y += (0.006 * Math.max(l, r) - 0.004 * sky);
+    const pitch = 0.30 * sky + fly * (0.86 + 0.1 * this.tuck - this.climb), waddle = this.going * ground * 0.11 * sin(this.phase * PI2);
+    q[j.body].multiply(turn(A, pitch, 0, lean * 0.15 + waddle));
+    if (fly > 0.001) q[j.body].premultiply(about(A, FORWARD, this.bank * fly));
+    // neck and head: proud in the dance, straight up when it points to the sky, stretched out ahead in flight
+    const proud = 0.16 * Math.max(l, r, dance), nod = proud * lean * 0.6;
+    q[j.neck].multiply(turn(A, -0.55 * sky + 0.20 * fly - proud, 0, -lean * 0.10)); q[j.neck2].multiply(turn(A, -0.50 * sky + 0.28 * fly - proud * 0.4 + 0.10 * k.eat, 0, -lean * 0.06 + nod));
+    q[j.head].multiply(turn(A, -0.72 * sky - 1.22 * fly + proud * 1.9 * (1 - sky), 0, lean * 0.12));
+    turn(q[j.jaw], this.call * 0.34 + 0.04 * now(t, 9, 0.5, seed));
+    q[j.tail].multiply(turn(A, 0.80 * sky + 0.16 * fly + this.climb * fly * 0.3));
+
+    // ---- wings
+    const wings = Math.max(fly, k.spread);
+    this.open += ((wings > 0.25 ? 1 : 0) - this.open) * (1 - Math.exp(-dt * 14));
+    const o = this.open, work = (1 - k.glide) * (1 - this.tuck) * fly;
+    this.beat = frac(this.beat + mix(2.6, 3.6, clamp(this.effort - 0.6, 0, 1)) * dt * (work > 0.05 ? 1 : 0.3));
+    const a = this.beat * PI2, down = cos(a), draw = Math.max(0, sin(a)) * work, shiver = sky * 0.03 * sin(t * 21), back = 0.95 * this.tuck * fly;
+    pose.t[j.body].y += work * 0.03 * sin(a + 2.4);
+    for (const [s, m] of [['_l', 1], ['_r', -1]] as const) {
+      const w1 = j['wing1' + s], w2 = j['wing2' + s], w3 = j['wing3' + s];
+      pose.s[j['fold' + s]] = Math.max(1e-4, 1 - o); pose.s[w1] = Math.max(1e-4, step(o, 0.05, 0.8));
+      const lift = 0.06 + 0.60 * down * work + 0.10 * k.glide * fly, half = 0.35 * (1 - wings);
+      about(q[w1], ALONG, m * (lift * fly + (0.55 + shiver) * sky)).multiply(about(A, OUTWARD, m * (0.12 * draw + back * 0.9 + 0.35 * sky + half))).multiply(about(B, SIDE, -0.20 * sin(a) * work - 0.75 * sky));
+      about(q[w2], ALONG, m * (0.34 * cos(a - 0.8) * work - 0.05 * fly + 0.10 * sky)).multiply(about(A, OUTWARD, m * -(0.26 * draw + back * 0.5 + 0.55 * sky + half)));
+      about(q[w3], ALONG, m * (0.42 * cos(a - 1.4) * work + 0.28 * sky)).multiply(about(A, OUTWARD, m * (0.55 * draw + back * 1.3 + 0.75 * sky + half * 2)));
+    }
+    pose.solve();
+
+    // ---- feet: put down where they stand, held up with the web spread towards whoever looks, or drawn up under the tail
+    for (let i = 0; i < 2; i++) {
+      const leg = this.legs[i], f = leg.foot, h = i ? r : l, m = i ? -1 : 1;
+      if (this.going < 0.3 || h > 0.01) {
+        T.set(f.x + m * 0.020 * h, f.y + 0.085 * h, f.z + 0.050 * h);
+        leg.reach(pose, T, turn(F, -0.95 * h, m * 0.42 * h, m * 0.12 * h));
+      }
+      if (fly > 0.001) { q[leg.chain[0]].slerp(turn(A, 0.95), fly); q[leg.chain[1]].slerp(turn(A, 0.35), fly); q[leg.chain[2]].slerp(turn(A, 0.95), fly); }
     }
     pose.solve();
   }
