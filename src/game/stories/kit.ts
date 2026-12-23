@@ -38,6 +38,8 @@ export interface StoryCtx extends PlayCtx {
   /** over with the conversation, without a goodbye */
   leave: () => void;
   touch: boolean;
+  /** people are to be seen in the cave as well: only while some of them are in there with the player */
+  below: (on: boolean) => void;
   /** the picture is seen through the player's own eyes */
   inside: () => boolean;
 }

@@ -134,13 +134,13 @@ def scallop(mb, at, r, col, M):
 
 
 def shell_ring(emit):
-    """Shells laid in a ring in the sand, and two sticks crossed in the middle: here, and nowhere else."""
+    """Shells laid in a ring in the sand, and two sticks crossed in the middle (taleCross): here, and nowhere else."""
     s, w = MB(), MB()
     rng = random.Random(12)
-    tones = ['#e79a86', '#f0c9a4', '#d9837f', '#f3dcc4', '#c9908f', '#e8b48a']
+    tones = ['#e2705c', '#f3e3cf', '#c85f6c', '#f6ead8', '#a8667e', '#e89058']
     for i in range(13):
         a = math.tau * i / 13 + rng.uniform(-0.05, 0.05)
-        r, R = rng.uniform(0.036, 0.052), 0.4 + rng.uniform(-0.02, 0.02)
+        r, R = rng.uniform(0.056, 0.074), 0.42 + rng.uniform(-0.02, 0.02)
         M = rot_y(-a + math.pi / 2 + rng.uniform(-0.35, 0.35)) @ rot_x(rng.uniform(-0.12, 0.1)) @ rot_z(rng.uniform(-0.12, 0.12))
         scallop(s, (math.cos(a) * R, 0.004, math.sin(a) * R), r, hexc(tones[i % 6]), M)
     for i, a in enumerate((0.72, -0.86)):
@@ -149,7 +149,8 @@ def shell_ring(emit):
         q = [d * t * 0.29 + n * 0.012 * math.sin(t * 5 + i) + UP * (0.016 + 0.016 * i + 0.006 * math.cos(t * 3)) for t in np.linspace(-1, 1, 9)]
         tube(w, q, [0.009, 0.0125, 0.0135, 0.013, 0.014, 0.012, 0.0125, 0.0105, 0.007], 9, [mix(hexc('#a89680'), hexc('#cdbfa9'), k % 3 / 2) for k in range(9)], [(0, 0)] * 9)
         tube(w, [q[6], q[6] + d * 0.03 + n * 0.035 + UP * 0.012], [0.0055, 0.0028], 7, [hexc('#b8a890')] * 2, [(0, 0)] * 2)
-    out(emit, 'taleRing', solid=s, tri_planks=w)
+    out(emit, 'taleRing', solid=s)
+    out(emit, 'taleCross', tri_planks=w)
 
 
 def bottle(emit):

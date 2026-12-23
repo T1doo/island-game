@@ -10,12 +10,12 @@ export class Print {
     document.body.append(this.box);
   }
   get isOpen(): boolean { return this.left > 0; }
-  /** `sheet`: no white edge, as large as the screen has room for */
-  show(what: HTMLElement, words = '', seconds = 9, sheet = false): void {
+  /** `sheet`: no white edge, as large as the screen has room for; 'low': with room for a conversation below it */
+  show(what: HTMLElement, words = '', seconds = 9, sheet: boolean | 'low' = false): void {
     const em = document.createElement('em');
     em.textContent = words;
     this.box.replaceChildren(what, ...(words ? [em] : []));
-    this.box.classList.toggle('sheet', sheet);
+    this.box.classList.toggle('sheet', !!sheet); this.box.classList.toggle('low', sheet === 'low');
     this.left = seconds;
     requestAnimationFrame(() => { if (this.left > 0) this.box.classList.add('on'); });
   }

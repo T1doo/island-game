@@ -208,7 +208,7 @@ export class Islanders {
     if (!this.isReady || player.state !== 'ground') return null;
     let best: Npc | null = null, near = 9;
     for (const n of this.all) {
-      if (!n.about || n.staged || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
+      if (!n.about || n.staged || n.led || Math.abs(n.pos.y - player.pos.y) > 1.3) continue;
       const dx = n.pos.x - player.pos.x, dz = n.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.yaw), Math.cos(Math.atan2(dx, dz) - player.yaw)));
       // of two people side by side, the one the player looks at
@@ -260,11 +260,12 @@ export class Islanders {
     // the nearest few in full, others simplified, nobody that is out of the picture
     this.order.sort((a, b) => a.distance - b.distance);
     let full = mobile ? 4 : 7;
+    const under = !!this.host.world.under?.active;          // in the cave: only those who came along
     const reach = mobile ? 15 : 24, far = mobile ? 110 : 170, lens = camera.fov < 20 ? 40 / camera.fov : 1;       // a telescope brings them nearer
     this.spied(dt, lens > 1);
     for (const n of this.order) {
       let d = 0;
-      if (!n.hidden && n.distance / lens < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
+      if (!n.hidden && (n.led || !under) && n.distance / lens < (n.def.post ? 55 : far) && (n.talking || f.sees(n.pos, n.distance < 40 ? 3.2 : 1.6))) {
         d = 1;
         // a little further out before somebody who is drawn in full loses it again
         if (full > 0 && n.distance / lens < (n.detail === 2 ? reach * 1.15 : reach)) { d = 2; full--; }

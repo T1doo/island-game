@@ -3,5 +3,6 @@
 .tale-print.sheet { padding: 0; background: none; box-shadow: none; filter: drop-shadow(0 12px 26px rgba(20, 20, 30, 0.42)); }
 .tale-print img, .tale-print canvas { display: block; width: auto; max-width: 78vw; height: auto; max-height: 36vh; }
 .tale-print.sheet img, .tale-print.sheet canvas { max-height: 74vh; }
+.tale-print.sheet.low img, .tale-print.sheet.low canvas { max-height: 46vh; }
 .tale-print em { display: block; padding: 6px 4px 8px; font: normal 17px/1.2 var(--kai, KaiTi, serif); color: #5b4a2c; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .tale-print { transition: none; } }
