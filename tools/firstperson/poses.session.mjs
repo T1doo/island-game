@@ -8,7 +8,7 @@ const NECK = 0.05, INSIDE = 0.6;
 // both hands belong out of sight here: resting, swimming on, or running
 const HANDS_OFF = new Set(['idle', 'jump', 'fall', 'sit', 'lie', 'lounge', 'chair', 'foldArms', 'talk', 'yes', 'no', 'swim', 'tread', 'crawl', 'flutter', 'fly', 'flyFast', 'kick', 'kickPass', 'dance', 'surf', 'surfToe', 'surfHeel', 'surfTuck', 'surfAir', 'glideLand', 'crouch']);
 // and here they are on a thing that is not there in this check: a rock, a wheel, a board, a rope (play those to see them)
-const HOLDING = /^(wall|climb|lunge|hang|bar|zip|drive|pilot|helm|steer|gunner|paddle|prone|carry|chairTable)/;
+const HOLDING = /^(wall|climb|ladder|lunge|hang|bar|zip|drive|pilot|helm|steer|gunner|paddle|prone|carry|chairTable)/;
 // the goalkeeper's and the gardener's: never the player's
 const OTHERS = /^(keeper|plant|water)/;
 // here the body turns with the eyes, so there is no looking aside
