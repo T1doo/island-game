@@ -195,7 +195,7 @@ export class Play {
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
-  /** what every plaything is handed, for the stories as well */
+  /** what every plaything is handed, for the stories and the horses as well */
   readonly ctx: PlayCtx;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;

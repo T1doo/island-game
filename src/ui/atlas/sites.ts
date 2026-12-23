@@ -14,7 +14,7 @@ import { JETTY } from '../../game/sail/Sail';
 
 export type SiteKind =
   | 'spawn' | 'camp' | 'village' | 'building' | 'viewpoint' | 'landmark' | 'water' | 'waterfall' | 'cave' | 'caveMouth' | 'summit'
-  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable' | 'bike' | 'write'
+  | 'bridge' | 'boat' | 'dock' | 'lighthouse' | 'villa' | 'chest' | 'chestOpen' | 'car' | 'heli' | 'speedboat' | 'station' | 'train' | 'cable' | 'bike' | 'write' | 'horse'
   | 'fair' | 'ferris' | 'coaster' | 'carousel' | 'bumper';
 
 /** A place drawn on the atlas with an icon. */
@@ -58,6 +58,7 @@ export const KINDS: Record<SiteKind, KindDef> = {
   dock: { label: '码头', color: '#2f6f8f', rank: 2, line: true, d: 'M12 7.500V20 M12 20c-4.200 0-7-2.600-7-6 M12 20c4.200 0 7-2.600 7-6 M8.500 11h7 M12 3.200a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200' },
   car: { label: '越野车', color: '#d9661f', rank: 2, d: 'M2.5 16.200v-3.700l2.300-.600 1.700-4.400h9l2.700 4.400 3.300 1v3.300h-1.300a2.900 2.900 0 0 0-5.800 0H9.800a2.900 2.900 0 0 0-5.800 0z M8.200 9.300 7.100 12h4.100V9.300z M12.800 9.300V12h4.300l-1.600-2.700z M6.900 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z M17.300 14.500a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800z' },
   bike: { label: '自行车', color: '#2f8f7a', rank: 2, line: true, d: 'M5.8 12.600a3.900 3.900 0 1 0 0 7.800 3.900 3.900 0 0 0 0-7.800 M18.200 12.600a3.900 3.900 0 1 0 0 7.800 3.900 3.900 0 0 0 0-7.800 M5.800 16.500 9 9.500h6.500l-3.700 7H5.800 M9 9.500l2.800 7 M18.200 16.500 14.700 5.800h3 M7 7.200h4' },
+  horse: { label: '骑马', color: '#8c5a35', rank: 2, d: 'M13.200 1.800l1.900 2.700c3.700 1.700 5.600 5.200 5.600 9.700V21.500H8.300c0-3.300 1.300-5.200 3.900-7l-.900-.700c-1.500.900-2.700 1.400-4.300 1.600l-1.400 1.500-2.500-1.400.200-2.500 3.700-5.400c1-1.700 2.300-2.800 4.200-3.200z M10.800 7.300a1 1 0 1 0 0 2 1 1 0 0 0 0-2z' },
   write: { label: '沙滩写字', color: '#b07a35', rank: 2, d: 'M17.200 2.600l3.800 3.800-1.900 1.900-3.800-3.800z M14.300 5.500l3.800 3.800L9.400 18l-5 1.200 1.200-5z M11 20.500c2-1.600 3.700-1.600 5.500-.400 1.500 1 2.900.900 4.500-.300v1.900c-1.800 1.100-3.600 1.100-5.400 0-1.500-.900-2.800-.800-4.600.300z' },
   heli: { label: '直升机', color: '#3f6fb5', rank: 2, d: 'M3 5h18v1.600h-8.200v1.900c3.600.300 6.200 2.600 6.700 6.300H13l-5.500-2.800H3.500L2.200 8.200h1.600l1.200 2.200h3.200c.700-1 1.700-1.600 3-1.800V6.600H3z M14.300 10.400v2.800h3.300c-.500-1.500-1.600-2.500-3.300-2.800z M7 18.200h11.500l1.700-1.200.9 1.300-2.100 1.500H7z M10 15.500h1.600v3H10z M15 15.500h1.600v3H15z' },
   station: { label: '火车站', color: '#8c3324', rank: 2, d: 'M6 3.500h12v2.200h-1v9.300a3 3 0 0 1-2 2.800l1.900 3.200h-2.500L12.900 18.200h-1.800l-1.500 2.800H7.100L9 17.800A3 3 0 0 1 7 15V5.700H6z M9 8v4h6V8z M12 13.400a1.300 1.300 0 1 0 0 2.600 1.300 1.300 0 0 0 0-2.600z' },
@@ -82,11 +83,11 @@ const BLURB: Record<string, string> = {
   clearing: '雨林深处的一片草地，几条小路在这里交会',
 };
 /** Places whose icon says more than the plan's general kind. */
-const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', stationTea: 'station', stationSurf: 'station', cableTop: 'cable', cableLow: 'cable', park: 'fair', parkCarousel: 'carousel', parkWheel: 'ferris', parkArena: 'bumper', parkCoaster: 'coaster', lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
+const KIND_BY_ID: Record<string, SiteKind> = { stationHamlet: 'station', stationTea: 'station', stationSurf: 'station', cableTop: 'cable', cableLow: 'cable', ranch: 'horse', park: 'fair', parkCarousel: 'carousel', parkWheel: 'ferris', parkArena: 'bumper', parkCoaster: 'coaster', lighthouse: 'lighthouse', lagoonDock: 'dock', caveTide: 'caveMouth', cavePine: 'caveMouth', caveGully: 'caveMouth', caveEast: 'caveMouth', caveSky: 'caveMouth' };
 
 export interface AtlasTrail { id: string; name: string; color: string; pts: number[][]; length: number }
 const TRAIL_COLOR: Record<string, string> = {
-  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', seaFall: '#2f7fa6', seaFallTop: '#7a4f9a', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', mangrove: '#3f7f4a', teaHill: '#4f7a2c', teaNorth: '#4f7a2c', pottery: '#a2552d', turtles: '#b07a2c', turtleUp: '#b07a2c', coastWest: '#c25a3c', coastNorth: '#3d6f86', garden: '#4f7a2f', orchard: '#4f7a2f', canopy: '#2f7d4f', canopyFoot: '#6f8f3a', mirror: '#2f8fa0', park: '#d2466e', parkWheel: '#1f8f94', parkArena: '#2f6fb0', parkCoaster: '#c2352b', parkTrack: '#c2352b',
+  main: '#8a3b24', summit: '#c2452f', pool: '#2f7fa6', east: '#bf7a1c', cliffs: '#7a4f9a', lagoon: '#1f8a7a', pier: '#6b5335', forest: '#c2447e', lake: '#3f7f4a', lakeside: '#2f86a0', river: '#2f7fa6', cliffTop: '#7a4f9a', shore: '#3d6f86', seaFall: '#2f7fa6', seaFallTop: '#7a4f9a', springs: '#2f8fa0', railway: '#5a2a20', cableTop: '#c2452f', cableLow: '#2f8fa0', cable: '#2b7a80', mangrove: '#3f7f4a', teaHill: '#4f7a2c', teaNorth: '#4f7a2c', pottery: '#a2552d', turtles: '#b07a2c', turtleUp: '#b07a2c', coastWest: '#c25a3c', coastNorth: '#3d6f86', garden: '#4f7a2f', orchard: '#4f7a2f', canopy: '#2f7d4f', canopyFoot: '#6f8f3a', ranch: '#8c5a35', bridle: '#b07a2c', mirror: '#2f8fa0', park: '#d2466e', parkWheel: '#1f8f94', parkArena: '#2f6fb0', parkCoaster: '#c2352b', parkTrack: '#c2352b',
 };
 
 /** Everything standing on the island that the map should mark, read from the master plan. */

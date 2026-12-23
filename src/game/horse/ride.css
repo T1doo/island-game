@@ -1,0 +1,9 @@
+/* read-out while riding the course: time, the next jump, faults */
+.ride-hud { position: absolute; left: 50%; top: 16px; transform: translate(-50%, -8px); display: inline-flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 999px; background: rgba(62, 38, 20, 0.66); color: #fff6e6; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 4px 16px rgba(40, 22, 8, 0.3), inset 0 0 0 1px rgba(255, 226, 180, 0.24); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity 0.35s ease, transform 0.35s ease; }
+.ride-hud.show { opacity: 1; transform: translate(-50%, 0); }
+.ride-hud b { min-width: 58px; font-size: 18px; text-align: right; }
+.ride-hud span + span { padding-left: 12px; border-left: 1px solid rgba(255, 236, 206, 0.35); color: #ffd98f; }
+.ride-hud span:empty { display: none; }
+html.touch .ride-hud { top: 10px; font-size: 13px; padding: 5px 13px; gap: 9px; }
+html.touch .ride-hud b { font-size: 15px; min-width: 48px; }
+@media (prefers-reduced-motion: reduce) { .ride-hud { transition: none; } }

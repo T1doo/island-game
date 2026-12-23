@@ -114,6 +114,14 @@ export const SHOTS = {
   gong: 1,
   foghorn: 2,
   arrow_hit: 1,
+  neigh: 3,
+  nicker: 2,
+  snort: 4,
+  hoof_grass: 6,
+  hoof_earth: 6,
+  hoof_stone: 6,
+  horse_brush: 3,
+  finger_whistle: 2,
 } as const;
 
 /** music: file public/audio/music/<name>.mp3; mood says when it plays */
