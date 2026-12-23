@@ -2,7 +2,7 @@
  * Where the pictures of the places are taken from. Each: [direction in degrees, distance, height of the camera, height looked at],
  * heights above the ground of the site. 0 degrees: the camera stands south of it (+Z), 90: east. `at` moves the middle, `y` gives the
  * height of the middle where the ground does not (bridges: 'deck', or a number: metres above the sea), `sea` counts from the sea floor.
- * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station. `cable`: a cabin in either station.
+ * `jet`: the moment of the blowhole's round. `train`: the little train stands at that station. `cable`: a cabin in either station. `trade`: the trader's boat is in.
  */
 export const VIEWS = {
   camp: [204, 11, 3, 1.2], market: [300, 21, 4, 1.6], lifeguard: [62, 13, 2.6, 2.4], beachsports: [236, 12, 2.8, 1.2], football: [338, 46, 7, 4], restaurant: [303, 40, 8, 5],
@@ -18,6 +18,7 @@ export const VIEWS = {
   stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
   cableTop: [250, 21, 5.4, 3.0, { at: [170, -190.5], y: 103.05, cable: true }], cableLow: [62, 18, 4.4, 2.9, { at: [400, -105.5], y: 7.35, cable: true }],
   mangrove: [60, 11, 2.5, 1.2, { at: [425.3, -159.9], y: 0 }],
+  stoneRing: [176, 12.5, 4.4, 0.9], trader: [44, 15, 4.2, 1.6, { at: [19.4, 231], trade: true }],
   kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [262, 8.5, 2, 1.45, { at: [-211, -208.6] }],
@@ -39,6 +40,7 @@ export async function view(id, spec) {
   }
   if (o.train !== undefined) { const t = g.train; await t.ready; t.nose = [26.6, 225.6, 372.6][o.train]; t.speed = 0; t.mode = 'stand'; t.goal = o.train; t.wait = 1e4; }      // the little train is in
   if (o.cable) { const c = g.cable; c.at = 0; c.goal = 242.05; c.speed = 0; c.mode = 'stand'; c.wait = 1e4; }                      // a cabin in either station
+  if (o.trade) { const t = g.trade; for (let i = 0; i < 100 && !t.boat; i++) await new Promise((r) => setTimeout(r, 200)); t.boat.lie(); t.stayed = 5; }      // the trader's boat has landed
   g.player.teleport(s.x + 6, s.z + 6);
   for (let i = 0; i < 40; i++) g.step(1 / 30);
   await new Promise((r) => setTimeout(r, 1500));

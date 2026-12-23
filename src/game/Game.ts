@@ -649,6 +649,7 @@ export class Game {
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
     this.atlas.setRoute(this.route.plan);
     this.atlas.setCave(this.cave.plan.paths);
+    this.atlas.addWays([...assets.isles.ways.map((w) => w.stations.filter((_, i) => i % 3 === 0 || i === w.stations.length - 1).map((q) => [q.x, q.y, q.z])), ...this.north.ways]);
     this.signs.attach(this.atlas);
     // chests: opened ones always, the others once the treasure map has been found
     this.atlas.chestSource = () => {
@@ -1637,7 +1638,8 @@ export class Game {
     });
     this.atlas.caveOnMini = this.cave.under.active;
     this.signs.update();
-    this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
+    const kind = this.vehicles.riding?.kind, off = this.player.state === 'fly' || this.player.state === 'swim' || this.player.gliding || this.player.state === 'zip' || kind === 'heli' || kind === 'boat' || !!this.sail.ride || !!this.train.ride || this.play.ride === 'balloon' || this.play.ride === 'boat' || this.cave.under.active;
+    this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw, off });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
       deep: this.cave.depth,
