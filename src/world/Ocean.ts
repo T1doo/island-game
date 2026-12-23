@@ -73,6 +73,7 @@ export class Ocean {
       fragmentShader: /* glsl */ `
         ${GLSL_COMMON}
         ${WET_GLSL}
+        uniform vec4 uShoal;
         uniform vec4 uStir[${STIRS}];
         uniform sampler2D tNormal;
         uniform sampler2D tFoam;
@@ -202,6 +203,16 @@ export class Ocean {
               if (q.w <= 0.0) continue;
               float r = distance(uv, q.xy), ring = q.z * 0.9;
               stir += q.w * exp(-q.z * 0.75) * (smoothstep(0.9 + q.z * 0.9, 0.1, r) * (0.35 + 1.1 * spark) + smoothstep(0.35, 0.0, abs(r - ring)) * 0.4);
+            }
+            if (uShoal.w > 0.0) {
+              // long streaks that drift, brightest on the backs of the waves, and its edge moves outwards
+              vec2 q = uv - uShoal.xy;
+              float r = length(q), in_ = smoothstep(uShoal.z, uShoal.z * 0.45, r + 14.0 * (grain - 0.5));
+              vec2 a = mat2(0.8, 0.6, -0.6, 0.8) * uv, b = mat2(0.94, -0.34, 0.34, 0.94) * uv;
+              float drift = texture2D(uNoiseTex, a * vec2(0.0071, 0.019) + uTime * 0.0035).r * 0.6 + texture2D(uNoiseTex, b * vec2(0.031, 0.052) - uTime * 0.005).g * 0.45;
+              float glint = smoothstep(0.42, 0.74, drift * 0.55 + texture2D(uNoiseTex, a * 0.137 + uTime * 0.011).g * 0.3 + texture2D(uNoiseTex, b * 0.29 - uTime * 0.017).r * 0.24 * smoothstep(110.0, 25.0, dist));
+              float rim = smoothstep(9.0, 0.0, abs(r - uShoal.z * 0.86)) * 0.35;
+              stir += uShoal.w * in_ * (0.09 + (rim + 0.7 * smoothstep(0.34, 0.66, drift)) * (0.14 + 0.85 * glint) * (0.5 + 0.7 * smoothstep(-0.12, 0.3, vCrest)));
             }
             vec3 blue = mix(vec3(0.01, 0.16, 0.75), vec3(0.12, 0.85, 1.25), smoothstep(0.1, 1.2, stir));
             col += blue * stir * uRain.w * inMap;

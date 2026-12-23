@@ -439,6 +439,30 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     [6.6, box({ ...knee(1), spine: [0.1, 0, 0.02], head: [-0.22, 0, 0.1] }, 1.02, 1)], [7.5, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.42, 0, 0] }, 0.1, 0)], [8.0, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.4, 0.28, 0] }, 0.1, 0)],
     [8.4, box({ ...knee(1), spine: [0.2, 0, 0], head: [0.4, -0.28, 0] }, 0.1, 0)], [8.8, box({ ...knee(1), spine: [0.18, 0, 0], head: [0.36, 0.15, 0] }, 0.1, 0)], [10, box({ spine: [0.08, 0, 0], head: [0.3, 0.05, 0] }, 0, 0)], [11.2, box({ spine: [0.05, 0, 0], head: [0.3, 0.08, 0] }, 0, 0)],
   ]);
+  // and then in earnest (stories/Ring.ts): on the knee, the little box held up to her, waiting for the answer
+  const plea = (k: number, both: number): Body => { const b: Pick<Body, 'hips' | 'l' | 'r' | 'spine' | 'head'> = { ...knee(1), spine: [0.05 + 0.015 * k, 0, 0.01 * k], head: [-0.34 - 0.03 * k, 0, 0.04 * k] }; return box(b, 1 + 0.03 * k, both); };
+  clip('n_plea', [[0, plea(0, 0)], [1.3, plea(1, 0)], [2.6, plea(-0.6, 0)], [3.9, plea(0.8, 0)], [5.2, plea(0, 0)]]);
+  // her side of it: a hand to her heart, the other one given to him
+  const given = (k: number, far: number): Body => ({
+    hips: { roll: 0.02, pitch: 0.03 * far }, l: { z: 0.04 * far }, spine: [0.06 + 0.07 * far + 0.01 * k, 0.1 * far, 0], head: [0.3 + 0.03 * k, -0.04, 0.05 + 0.03 * k],
+    L: { at: [0.05, H + 0.08 + 0.1 * (1 - far) + 0.01 * k, 0.2 + 0.24 * far], bend: [0.8, -0.8, -0.2], end: [-0.16, -0.12, 1], palm: [0, -1, -0.1], grip: 0.12 },
+    R: { at: [0.0, H + 0.36, 0.185], end: [0.92, 0.32, 0.12], palm: [0, 0, -1], grip: 0.08 },
+  });
+  clip('n_given', [[0, given(0, 1)], [1.4, given(1, 1)], [2.8, given(-0.4, 1)], [4.2, given(0, 1)]]);
+  // both hands before the mouth: she can hardly believe it
+  const moved = (k: number): Body => ({
+    hips: { dy: -0.006 * k }, spine: [0.05 + 0.02 * k, 0, 0], head: [0.24 + 0.03 * k, 0, 0.06],
+    L: { at: chest({ spine: [0.05 + 0.02 * k, 0, 0] }, [0.03, H + 0.56, 0.17]), bend: [0.7, -1, 0], end: [-0.45, 0.85, 0], palm: [-0.2, 0, -1], grip: 0.12 },
+    R: { at: chest({ spine: [0.05 + 0.02 * k, 0, 0] }, [-0.03, H + 0.55, 0.185]), bend: [-0.7, -1, 0], end: [0.45, 0.85, 0], palm: [0.2, 0, -1], grip: 0.12 },
+  });
+  clip('n_moved', [[0, moved(0)], [0.9, moved(1)], [1.8, moved(0.2)], [2.7, moved(0.9)], [3.6, moved(0)]]);
+  // in each other's arms, a third of a metre apart; `n_embraceL` lays the head to the other side
+  const embrace = (k: number, s: number): Body => ({
+    hips: { roll: 0.012 * k, x: 0.01 * k }, spine: [0.09, 0, 0.012 * k], head: [0.1, 0.42 * s, -0.16 * s + 0.02 * k],
+    L: { at: [0.115 + 0.005 * k, H + (s > 0 ? 0.37 : 0.14), 0.49], bend: [1, -0.12, -0.15], end: [-0.93, 0.12, -0.05], palm: [-0.15, 0, -1], grip: 0.16 },
+    R: { at: [-0.115 + 0.005 * k, H + (s > 0 ? 0.14 : 0.38), 0.49], bend: [-1, -0.12, -0.15], end: [0.93, 0.12, -0.05], palm: [0.15, 0, -1], grip: 0.16 },
+  });
+  for (const [name, s] of [['n_embrace', 1], ['n_embraceL', -1]] as const) clip(name, [[0, embrace(0, s)], [1.6, embrace(1, s)], [3.2, embrace(0, s)], [4.8, embrace(-1, s)], [6.4, embrace(0, s)]]);
   // a basket held out for others to help themselves
   const treat = (k: number, look: number): Body => ({
     hips: { pitch: 0.1 * k, z: -0.04 * k }, l: { z: 0.05 }, r: { z: -0.06 }, spine: [0.16 * k, 0.12 * k, 0], head: [0.12 + 0.05 * k, look, 0.05],

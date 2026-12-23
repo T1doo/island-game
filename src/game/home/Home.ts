@@ -234,7 +234,7 @@ export class Home {
     this.look = 1;
     for (const a of [...this.data.asked]) if (day > a.day + HOLDS) { this.data.asked = this.data.asked.filter((q) => q !== a); this.note(a.id, 'missed'); }
     if (this.indoors < 6 || this.pause > 0 || hour < 7 || hour > 20.8 || this.visits.length >= TOGETHER || this.host.build.active) return;
-    const free = (id: string) => { const n = npcs.byId(id); return !!n && !n.talking && !n.cue && !n.carried && !this.visits.some((v) => v.npc === n); };
+    const free = (id: string) => { const n = npcs.byId(id); return !!n && !n.talking && !n.cue && !n.carried && !n.taken && !this.visits.some((v) => v.npc === n); };
     const next = this.data.asked.find((a) => free(a.id));
     if (next) { this.pause = 9 + Math.random() * 8; this.invite(next.id); return; }
     if (this.indoors < 50 || this.data.drop === day || !Object.keys(this.data.guests).length || weather.pouring || this.visits.length || hour > 19.5) return;

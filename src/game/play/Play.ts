@@ -57,6 +57,8 @@ import { MUSIC_SPOTS } from '../music/spots';
 import { Guqin } from './Guqin';
 import { Piano } from './Piano';
 import { Study } from './Study';
+import { SevenDay } from '../days/SevenDay';
+import type { PickCard } from '../../ui/PickCard';
 import { Observatory } from './Observatory';
 import { NightShow } from './NightShow';
 import { Naps } from './Naps';
@@ -89,6 +91,10 @@ export interface PlayHost {
   persist: boolean;
   /** Let go of the mouse for a panel with things to click, and take it back afterwards. */
   freeMouse: () => void; takeMouse: () => void;
+  /** the card with a few things to choose from */
+  pick: PickCard;
+  /** light a lamp of the island by its name, or put it out */
+  lamp: (id: string, on: boolean) => void;
   /** The picture just taken opens as a postcard to write on. */
   postcard: () => void;
   /** played with fingers */
@@ -130,6 +136,8 @@ export class Play {
   readonly pads: Helipads;
   /** the fireworks over the bay at nine every evening, at midnight on New Year's nights */
   readonly show: NightShow | null;
+  /** the days of the week on 七日滩 */
+  readonly week: SevenDay;
   readonly stones: Stones; readonly naps: Naps;
   /** five in a row at the stone tables; while it is `busy` it has the camera and the pointer */
   readonly gomoku: Gomoku;
@@ -165,10 +173,12 @@ export class Play {
   readonly pottery: PotteryCraft;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
-  get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open; }
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open || this.week.open; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
+  /** what every plaything is handed, for the stories as well */
+  readonly ctx: PlayCtx;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
 
@@ -176,7 +186,7 @@ export class Play {
     this.synth = new Synth(host.audio);
     this.store = new Store('island.play.v1', host.persist);
     this.models = new Models(host.assets);
-    const ctx: PlayCtx = {
+    const ctx: PlayCtx = this.ctx = {
       offShip: (p, r) => this.offShip?.(p, r) ?? false,
       world: host.world, player: host.player, input: host.input, audio: host.audio, synth: this.synth, models: this.models, group: this.group,
       camera: host.camera, notify: host.notify, hour: host.hour, hurry: host.hurry, camYaw: host.camYaw, face: host.face, viewHeight: host.viewHeight, store: this.store, whisper: host.whisper, earTaken: host.earTaken,
@@ -246,13 +256,14 @@ export class Play {
     this.toys.push(this.beach, new Diggings(ctx, host.day), new ReefSand(ctx, host.day), this.door = new SmallDoor(ctx, host.mushrooms.giants, host.day));
     if (spots.gate) this.toys.push(new FlowerGate(ctx, spots.gate));
     if (spots.cups) this.toys.push(new Cups(ctx, spots.cups));
+    this.toys.push(this.week = new SevenDay({ ctx, day: host.day, touch: host.touch, sparks: this.fireworks.sparks, card: host.pick, freeMouse: host.freeMouse, takeMouse: host.takeMouse, lamp: host.lamp }));
     if (this.show) this.toys.unshift(this.show);
     if (this.balloon) this.toys.unshift(this.balloon);
   }
 
-  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand') or ''. */
+  /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand'), 'week' (something on 七日滩) or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride;
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride || (this.week.busy ? 'week' : '');
   }
 
   offer(player: Player, time: number): Offer | null {

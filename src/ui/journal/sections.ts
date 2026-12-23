@@ -7,6 +7,8 @@ import { FISH } from '../../game/play/fishes';
 import { TIDE_LIFE } from '../../game/play/TidePools';
 import { KINDS as ANIMALS, PARROTS } from '../../fauna/table';
 import { collectSites, KINDS } from '../atlas/sites';
+import { WEEK } from '../../game/days/almanac';
+import { SEVEN } from '../../world/SevenDays';
 import type { Journal, Mark, Stamp } from './Journal';
 
 const site = (kind: keyof typeof KINDS): string => { const k = KINDS[kind]; return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k.d}" ${k.line ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"' : 'fill="currentColor" fill-rule="evenodd"'}/></svg>`; };
@@ -21,6 +23,9 @@ const DEEP: [string, string, string, string][] = [
   ['wall', '礁盘断崖', 'seaWall', '礁盘在这里断开，下面是深海。'], ['trench', '海沟', 'seaTrench', '小岛周围最深的地方。'], ['seaPearl', '海神之珠', '', '石莲花打开以后，花心里的那颗珠子。'],
 ];
 
+/** what counts as having been there on each day of the week: keys in the store of the playthings */
+const SEEN = { fair: ['sugarPictures', 'pinwheels', 'candied', 'dayMasks'], kites: ['bigKites'], boats: ['boatRaces'], fire: ['bigFires', 'ringDance', 'fireHerbs'], shadow: ['puppets', 'shadowSeen'], table: ['feastBites', 'toasts'], lanterns: ['skyLanterns'] } as const;
+
 /** The chapters the journal starts with. They only read: each number lives in the save of the system it belongs to. */
 export function addSections(journal: Journal, game: Game): void {
   const store = game.play.store, sites = collectSites(game.world.meta).filter((s) => s.id !== 'spawn');
@@ -29,6 +34,17 @@ export function addSections(journal: Journal, game: Game): void {
     id: 'places', title: '去过的地方', icon: '<path d="M12 21s6.6-6.1 6.6-11.2A6.6 6.6 0 0 0 5.4 9.8C5.4 14.9 12 21 12 21z"/><circle cx="12" cy="9.7" r="2.3"/>',
     say: (n) => (n ? `走过 ${n} 处` : '走到哪里，记到哪里'),
     stamps: () => sites.map((s): Stamp => ({ id: s.id, name: s.name, got: game.atlas.visited.has(s.id), art: s.id, icon: site(s.kind), text: s.blurb, open: true, at: { x: s.x, z: s.z } })),
+  });
+
+  journal.add({
+    id: 'week', title: '岛上的一周', icon: '<rect x="4" y="5.500" width="16" height="14.500" rx="2"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M8.500 14h.01M12 14h.01M15.500 14h.01" />',
+    whole: true, say: (n) => (n ? `玩过 ${n} 种日子` : '七日滩上每天不一样'),
+    note: () => { const d = game.play.week.today; return `今天是${d.name}，${d.when}。每七天轮一遍，想过哪一天，也可以直接选。`; },
+    stamps: () => { const now = game.play.week.today; return WEEK.map((d): Stamp => ({
+      id: `week-${d.id}`, name: d.name, open: true, now: d.id === now.id, got: SEEN[d.id].some((k) => store.get(k) > 0), value: d.id === now.id ? '就是今天' : d.when, text: d.blurb, at: { x: SEVEN.x, z: SEVEN.z },
+      icon: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 3h14v5H17z" fill="#8a5a34"/><rect x="8" y="7" width="32" height="38" rx="4" fill="#f7e8c8" stroke="${d.color}" stroke-width="2.4"/><circle cx="24" cy="26" r="13" fill="${d.color}"/><text x="24" y="32.500" font-size="18" font-weight="700" text-anchor="middle" fill="#fff3d8" font-family="AtlasKai, Kaiti SC, KaiTi, serif">${d.mark}</text></svg>`,
+      act: d.id === now.id ? undefined : { text: '今天就过这个', do: () => game.play.week.choose(d.id) },
+    })); },
   });
 
   journal.add({
@@ -48,6 +64,13 @@ export function addSections(journal: Journal, game: Game): void {
         { id: 'hung', name: '挂在墙上的照片', value: `${h} 张`, got: h > 0, none: '在「挂墙」里选一个相框，把照片放进去' },
       ];
     },
+  });
+
+  journal.add({
+    id: 'tales', title: '居民的心愿', icon: '<path d="M12 20.3S4 15.400 4 9.700A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 8 2.200c0 5.700-8 10.600-8 10.600z"/>',
+    say: (n) => (n ? `记下了 ${n} 件` : '聊熟了，他们会说起心里的事'),
+    blank: '岛上的人心里都有点事。跟他们多聊几次，也许会听见。',
+    notes: () => game.stories.notes().map((o) => ({ id: o.id, name: o.title, art: `who-${o.who}`, text: o.aside ? `${o.text}先放一放，想起来了再去找他们。` : o.text, over: o.over, aside: o.aside, at: o.at })),
   });
 
   journal.add({

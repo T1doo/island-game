@@ -60,10 +60,10 @@ export const SKY_LINES: Record<Occasion, { who: string; text: string }[]> = {
     { who: 'ayin', text: '嘘，抬头。' }, { who: 'miduo', text: '[心]今晚不画了，只看。' }, { who: 'shitou', text: '这么多流星，我也是头一回见。' }, { who: 'daliu', text: '夜里值班，还有这福气。' },
   ],
   glowTonight: [
-    { who: 'chenbo', text: '今晚没月亮，海里要发蓝光。' }, { who: 'alang', text: '[笑]今晚的浪会发光，信不信？' }, { who: 'qiuyi', text: '今晚去海边走走，水是亮的。' }, { who: 'daliu', text: '今晚海里有蓝光，踩水就能看见。' },
+    { who: 'dapeng', text: '今晚没月亮，海里要发蓝光。' }, { who: 'alang', text: '[笑]今晚的浪会发光，信不信？' }, { who: 'qiuyi', text: '今晚去海边走走，水是亮的。' }, { who: 'daliu', text: '今晚海里有蓝光，踩水就能看见。' },
   ],
   glow: [
-    { who: 'tang', text: '[指]你看，浪在发光！' }, { who: 'yuer', text: '我踩出星星来了！' }, { who: 'miduo', text: '[想]这种蓝，颜料里没有。' }, { who: 'chenbo', text: '是水里的小东西在亮，碰一碰就醒。' },
+    { who: 'tang', text: '[指]你看，浪在发光！' }, { who: 'yuer', text: '我踩出星星来了！' }, { who: 'miduo', text: '[想]这种蓝，颜料里没有。' }, { who: 'linnainai', text: '是水里的小东西在亮，碰一碰就醒。' },
     { who: 'ayin', text: '海也有自己的灯。' }, { who: 'daliu', text: '往浅水里走走，脚边会亮。' },
   ],
 };
