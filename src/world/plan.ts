@@ -116,6 +116,11 @@ export const POIS: Poi[] = [
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
   { id: 'basalt', name: '石柱海岸', kind: 'landmark', x: -541, z: -250, built: true, blurb: '风之崖脚下几千根六角石柱：潮池里有海葵、海星和螃蟹可以蹲下来摸，站到喷泉口上会被海水托到半空' },
+  { id: 'sunsetDeck', name: '落霞台', kind: 'viewpoint', x: -551, z: -156.6, built: true, blurb: '落霞步道边的看海平台：坐进大木圆环里，等太阳正好落到海平线上' },
+  { id: 'shadowDial', name: '影子日晷', kind: 'landmark', x: -467.6, z: -16.8, built: true, blurb: '站到圆台正中间，你的影子就是时针，指着几就是几点' },
+  { id: 'flowerGallery', name: '三角梅花廊', kind: 'landmark', x: -352, z: 172.5, built: true, blurb: '步道从十八米长的三角梅花棚底下穿过，晚上花里挂着灯笼' },
+  { id: 'sealView', name: '望帆台', kind: 'viewpoint', x: -432, z: -336.5, built: true, blurb: '望帆步道最高处的观景台：两条竖起来的旧木船里可以坐，旁边有望远镜' },
+  { id: 'whaleBones', name: '鲸骨长廊', kind: 'landmark', x: -247.7, z: -349.8, built: true, blurb: '一整副大鲸鱼的骨架，步道从肋骨中间穿过去，敲一敲每根都有自己的音。旁边的沙滩上每天会漂来一只瓶子' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },
 ];
 

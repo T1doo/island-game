@@ -6,7 +6,7 @@ import type { Dressing } from './Dressing';
 import { JETTY, lakeEdge } from './Lake';
 import { Masonry } from './Masonry';
 import { Paving, SHORE } from './Paving';
-import { COAST } from './coast/plan';
+import { COAST, PLACES } from './coast/plan';
 import type { Station } from './routePlan';
 import { COURT, LOOKOUT } from './springs/ground';
 import { Timber, TimberKit, V } from './Timber';
@@ -65,6 +65,7 @@ export class ForestWays {
       paving.rails(rails);
       // none on the place it comes from
       for (const j of way.joints) S.forEach((p, i) => { if (Math.hypot(p.x - j.x, p.z - j.z) < 6 && (p.x - j.x) * j.nx + (p.z - j.z) * j.nz < 0.3) rails[i] = 0; });
+      if (COAST[way.id]) S.forEach((p, i) => { if (PLACES.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r)) rails[i] = 0; });
       paving.lay(near, far, walls, rails, guard);
       if (paving !== this.stone[0].paving) this.stone[0].paving.adoptRails(paving);
     }
@@ -104,7 +105,7 @@ export class ForestWays {
     const H = S[ia].half, solids: number[] = [];
     const bays = Math.round((d1 - d0) / BAY), bay = (d1 - d0) / bays, ground = (p: THREE.Vector3) => w.terrainAt(p.x, p.z);
     // a rope rail towards the water and wherever the ground falls away, a toe rail on the other side; none where one steps off to the jetty
-    const mouths = forestWays().filter((o) => o !== way).flatMap((o) => o.mouths);
+    const mouths = [...forestWays().filter((o) => o !== way).flatMap((o) => o.mouths), ...way.mouths];
     const roped = (d: number, sd: number) => { if (!lake && !coast) return false; const p = pt(d, sd * (H + 0.9)), q = pt(d, sd * (H + 0.2)); return (lake && lakeEdge(p.x, p.z) < lakeEdge(pt(d).x, pt(d).z) && lakeEdge(p.x, p.z) < 9) || q.y - Math.min(ground(q), ground(p)) > 0.75; };
     const open = (d: number, sd: number) => { if (!lake || !roped(d, sd)) return false; const p = pt(d, sd * H); return Math.hypot(p.x - JETTY.x, p.z - JETTY.shore) < 4.4 && Math.abs(p.x - JETTY.x) < 1.25; };
     const sections = Math.max(1, Math.round((d1 - d0) / SECTION / bay * bay)), per = Math.ceil(bays / sections);

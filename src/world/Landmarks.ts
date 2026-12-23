@@ -41,6 +41,7 @@ import type { StoneSpot } from './Sites';
 import { TOWER_DECK, TOWER_TIE } from './Tower';
 import { Summit } from './Summit';
 import type { TeaSpot } from './isles/TeaHouse';
+import { coastTaken } from './coast/plan';
 import type { World } from './World';
 
 interface Item { asset: string; x: number; z: number; yaw: number; o: PlaceOptions }
@@ -763,7 +764,7 @@ export class Landmarks {
           next += 44;
           for (const k of [sd, -sd]) {
             const x = px - dz / len * 2 * k, z = pz + dx / len * 2 * k, g = w.terrainAt(x, z);
-            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || onPath(x, z) || this.offTrail(x, z) < 12) continue;
+            if (g < 0.9 || Math.abs(g - w.terrainAt(px, pz)) > 0.8 || w.terrainSteepAt(x, z) < 0.8 || taken(x, z, 12) || coastTaken(x, z) || onPath(x, z) || this.offTrail(x, z) < 12) continue;
             this.lamp(x, z, Math.atan2(px - x, pz - z));
             sd = -k;
             break;

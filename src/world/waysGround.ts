@@ -1,5 +1,5 @@
 import type { GameAssets } from '../core/Assets';
-import { COAST } from './coast/plan';
+import { BALCONY, COAST, DECK, DIAL, local } from './coast/plan';
 import { JETTY } from './Lake';
 import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
@@ -40,7 +40,8 @@ const START: Record<string, { line: P2[]; deep: number }> = {
   pool: { line: [[-29.85, -14.5], [-27.4, -13.9], [-24.6, -15.2], [-21, -17]], deep: 17 },
 };
 /** Where a path that is built elsewhere leaves one of these: the edging stays open round (x, z), `r` metres to each side. */
-export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }, { x: 412.7, z: -153.4, r: 1.1 }];      // to the station at 长浪滩, and to the mangroves
+export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }, { x: 412.7, z: -153.4, r: 1.1 },      // to the station at 长浪滩, and to the mangroves
+  { x: DECK.x + 6.9, z: DECK.z, r: 1.05 }, { x: DIAL.x + 3.1, z: DIAL.z - 1.8, r: 2.1 }, ...[-2, 0, 2].map((a) => ({ ...local(BALCONY, a, 0), r: 1.5 }))];      // to the places along the coast
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
 /**
@@ -171,6 +172,11 @@ export function applyWays(assets: GameAssets): void {
     const coast = COAST[id], close = ([x, z]: P2) => S.reduce((k, s, i) => Math.hypot(s.x - x, s.z - z) < Math.hypot(S[k].x - x, S[k].z - z) ? i : k, 0), planks = coast?.boards.map(([p, q]): [number, number] => [close(p), close(q)]) ?? [];
     const wooden = coast ? (i: number) => planks.some(([a, b]) => i >= a && i <= b) : o.kind === 'wood';
     for (const [a, b, ya, yb] of pieces) grade(at, S, a, b, ya ?? coast?.start ?? null, yb, wooden, sand, a === 0 && ends[0] ? ends[0].half : 0, start?.deep, coast && leastOf(coast.least, S, close));
+    for (const [x, z, y] of coast?.crossed ?? []) {
+      const c = close([x, z]), off = y - S[c].y;
+      for (const p of S) { const t = Math.min(1, Math.max(0, (Math.abs(p.dist - S[c].dist) - 1.3) / 8)); p.y += off * (1 - t * t * (3 - 2 * t)); }
+      for (const k of [-1, 1]) mouths.push({ x: S[c].x - S[c].dz * S[c].half * k, z: S[c].z + S[c].dx * S[c].half * k, r: 1.2 });
+    }
     ways.push({ id, kind: o.kind, stations: S, joints, mouths, boards: o.kind === 'wood' ? [boards(S)] : beach ? [[sand, S.length - 1]] : planks });
     digBed(assets, S, o.kind === 'wood' ? 0.2 : 0.1);
     for (const [a, b] of planks) digBed(assets, S.slice(a, b + 1), 0.24);

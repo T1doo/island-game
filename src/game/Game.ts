@@ -68,7 +68,8 @@ import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
-import { applyCoast } from '../world/coast/plan';
+import { Coast } from '../world/coast/Coast';
+import { applyCoast, BALCONY, local } from '../world/coast/plan';
 import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
@@ -377,8 +378,10 @@ export class Game {
     this.route = new Route(this.world);                       // before the plants: the trail keeps them off itself
     this.isles.lay(this.route.trail);                        // its paths in the same stone
     this.ways = new ForestWays(this.world);                   // the stone paths and the boardwalk of the rainforest
+    const coast = new Coast(this.world, this.route.trail.side);      // what stands along the two paths by the sea
     this.sites = new Sites(this.world, this.route);
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
+    coast.furnish(this.sites, this.landmarks);
     this.springs = new HotSprings(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
@@ -444,6 +447,7 @@ export class Game {
     mangrove.build(this.dressing);
     turtles.build(this.dressing);
     wind.build(this.dressing);
+    coast.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
     this.basalt.build(assets, this.dressing);
@@ -510,6 +514,7 @@ export class Game {
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
     { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
       this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
+    { const p = local(BALCONY, 0, 3.25); this.places.telescope(p.x, p.z, BALCONY.yaw, 0.01, '望帆台', BALCONY.y); }
     { const t = this.sites.lighthouse, a = t.yaw + LIGHTHOUSE.scope * Math.PI / 180; this.places.telescope(t.x + Math.sin(a) * 3.08, t.z + Math.cos(a) * 3.08, a, 0.02, '灯塔', t.y + LIGHTHOUSE.gallery); }
     { const { x, z } = onTop(-2.7, 4.45), sp = this.world.meta.landmarks.spawn, dx = sp.x - x, dz = sp.z - z;      // from the island at sea back to where one set out
       this.places.telescope(x, z, Math.atan2(dx, dz), Math.atan2(TOP.y - 1.5, Math.hypot(dx, dz)), '石门岛', TOP.y); }
