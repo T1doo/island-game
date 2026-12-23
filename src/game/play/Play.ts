@@ -16,6 +16,7 @@ import { Seedlings } from '../mangrove/Seedlings';
 import { HandLift } from '../canopy/HandLift';
 import { Orchids } from '../canopy/Orchids';
 import { KitchenGarden } from '../garden/KitchenGarden';
+import { CoastPlay } from '../coast/CoastPlay';
 import { Fair } from '../park/Fair';
 import { Turtles } from '../turtles/Turtles';
 import { Basket } from '../cliff/Basket';
@@ -163,6 +164,8 @@ export class Play {
   readonly seedlings: Seedlings;
   /** the turtle beach: nests, hatchlings, the mothers at night, the tub */
   readonly turtles: Turtles;
+  /** the two coast paths: the shadow clock, the whale's ribs, the bottle with a letter */
+  readonly coast: CoastPlay;
   readonly garden: KitchenGarden;
   readonly hoist: HandLift;
   readonly orchids: Orchids;
@@ -176,7 +179,7 @@ export class Play {
   readonly pottery: PotteryCraft;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
-  get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open || this.week.open; }
+  get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open || this.coast.open || this.week.open; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
@@ -247,7 +250,7 @@ export class Play {
     this.toys.push(this.sand);
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.fair = new Fair(ctx));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.fair = new Fair(ctx));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
