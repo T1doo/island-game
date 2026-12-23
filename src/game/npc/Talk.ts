@@ -13,6 +13,7 @@ import { holds, learn } from './facts';
 import { FAVOURITES, FISH_GIFT, GRILL, GRILL_NONE } from './fishtalk';
 import type { Islanders } from './Islanders';
 import { NEWS } from './news';
+import { fondly } from '../stories/tales';
 import type { Npc } from './Npc';
 
 export interface Goal { id: string; name: string; x: number; z: number }
@@ -59,6 +60,8 @@ export class Talk {
   /** picking a fish: to give away, or for 阿贵's grill */
   private fish: 'give' | 'grill' | null = null;
   private left = 0;
+  /** in the middle of something of their own (stories/): what can be said back then, and where typed words go */
+  private only: { chips: Chip[]; typed?: (text: string) => void } | null = null;
 
   constructor(private host: TalkHost) {
     this.panel = new TalkPanel(host.touch, LIMITS.playerChars);
@@ -85,7 +88,7 @@ export class Talk {
     player.frozen = true;
     player.vel.set(0, 0, 0);
     this.host.release();
-    this.turns = []; this.goal = null; this.places = null; this.fish = null;
+    this.turns = []; this.goal = null; this.places = null; this.fish = null; this.only = null;
     this.frame(n);
     this.panel.open(n.persona.name, n.persona.role);
     this.memory.met[id] = met + 1; this.save();
@@ -95,6 +98,8 @@ export class Talk {
   private greeting(n: Npc): string {
     const heard = this.memory.news, news = NEWS.find((x) => x.who === n.def.id && !heard.includes(`${x.who}.${x.after}`) && this.host.happened(x.after) >= 1);
     if (news) { heard.push(`${news.who}.${news.after}`); this.save(); return news.line; }
+    const dear = fondly(n.def.id);
+    if (dear) return dear;
     const h = this.host.hour(), g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
     return now && Math.random() < 0.6 ? nextLine(`${n.def.id}.${h < 12 ? 'am' : 'pm'}`, now) : nextLine(`${n.def.id}.any`, g.any);
   }
@@ -125,9 +130,20 @@ export class Talk {
     this.panel.say(line);
   }
 
+  /** The player says something that belongs to a story, and this is the answer. With `only` there is nothing else to say back for now; `typed` then takes what is typed. */
+  tell(said: string, line: string, only?: Chip[], typed?: (text: string) => void): void {
+    if (!this.npc) return;
+    this.places = null; this.fish = null; this.goal = null;
+    this.only = only ? { chips: only, typed } : null;
+    if (said) this.turns.push({ from: 'player', text: said });
+    this.answer(line);
+  }
+
   /** Something the player typed or tapped; anything may come. */
   private ask(text: string): void {
     const n = this.npc!;
+    if (this.only?.typed) { this.only.typed(text); return; }
+    this.only = null;
     this.places = null; this.fish = null; this.goal = null;
     this.turns.push({ from: 'player', text });
     if (this.turns.length > LIMITS.turns) this.turns.splice(0, this.turns.length - LIMITS.turns);
@@ -188,6 +204,7 @@ export class Talk {
       out.push({ kind: 'back', text: '算了，聊点别的', act: () => { this.fish = null; this.panel.offer(this.choices()); } });
       return out;
     }
+    if (this.only) return this.only.chips;
     out.push(...(this.host.extra?.(n) ?? []));
     if (this.goal) { const g = this.goal; out.push({ kind: 'way', text: '在地图上标出来', act: () => { this.host.setGoal(g); this.goal = null; this.host.notify(`已在地图上标出：${g.name}`); this.answer(COMMON.marked[0]); } }); }
     const serve = this.host.service();
