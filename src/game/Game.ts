@@ -136,6 +136,8 @@ import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
+import { Garden, gardenFloors } from '../world/garden/Garden';
+import { applyGarden } from '../world/garden/ground';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -356,6 +358,7 @@ export class Game {
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
+    applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     refineMangrove(assets);      // the banks of the channels finer
     this.world = new World(assets);
@@ -398,6 +401,7 @@ export class Game {
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
+    const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -444,6 +448,7 @@ export class Game {
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
     turtles.build(this.dressing);
+    orchard.build(assets, this.dressing);
     wind.build(this.dressing);
     this.tea.build(assets, this.dressing);
     pottery.build(assets, this.dressing);
@@ -451,7 +456,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors()]);
+    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
