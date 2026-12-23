@@ -79,7 +79,7 @@ export class Mirror {
             float k = q.w * exp(-q.z * 1.25) / (0.7 + r * 1.3) * exp(-front * front * 34.0) * smoothstep(0.0, 0.12, r);
             tilt += d / max(r, 0.02) * sin(front * 34.0) * k * 0.2; glow += k;
           }
-          if (uRain.x > 0.02 && dist < 40.0) tilt += rainRings(vP.xz, uTime) * 0.12 * min(uRain.x * 1.6, 1.0) * smoothstep(40.0, 14.0, dist);
+          if (uRain.x > 0.02 && dist < 40.0) tilt += rainRings(vP.xz, uTime) * 0.05 * min(uRain.x * 1.6, 1.0) * smoothstep(40.0, 14.0, dist);
           tilt *= film;
 
           vec3 N = normalize(vec3(tilt.x, 1.0, tilt.y)), R = reflect(-V, N); R.y = abs(R.y);
