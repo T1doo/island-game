@@ -9,6 +9,7 @@ import { Masonry, greened, type P3, type Tone } from './Masonry';
 import { Paving, TONES } from './Paving';
 import type { Route } from './Route';
 import { FROM, TEA, TO, TOPS, WALK, WALLS, at, polar, ring, teaPaths, whole, type TeaPath } from './teaGround';
+import { BRANCHES } from './waysGround';
 import type { World } from './World';
 
 /** One length of a tea row: its middle on the ground, which way it runs (rotation about y), the terrace it grows on. */
@@ -39,6 +40,7 @@ export class TeaHill {
 
   constructor(private world: World, route: Route, landmarks: Landmarks) {
     for (const [n, path] of teaPaths().entries()) this.stone.push({ path, paving: new Paving(world, path.stations, path.wild, 811 + n * 61, path.joints) });
+    this.stone[0].paving.gaps.push(...BRANCHES);              // the way to the turtle beach leaves it
     for (let deg = FROM - 6; deg <= TO + 6; deg += 2.4) for (let r = Math.min(15, ring(0, deg) - 1); r < ring(WALLS - 1, deg) + 2; r += 2.2) { const [x, z] = at(r, deg); world.keepClear(x, z, 2); }
     this.plant();
     // the view from the house down to the sea: the giants of the forest stay out of it, of the smaller trees one in five is left

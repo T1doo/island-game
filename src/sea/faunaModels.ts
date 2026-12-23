@@ -296,8 +296,11 @@ export const FISH: Record<string, FishDef> = {
   },
 };
 
-/** A sea turtle, about a metre long: domed shell with its rim of small plates, beaked head, and four flippers that the shader beats. */
-export function turtle(): THREE.BufferGeometry {
+/**
+ * A sea turtle, about a metre long: domed shell with its rim of small plates, beaked head, and four flippers that the shader
+ * beats ('flipper'). `ashore`: flippers that rest on the sand and a head that lifts ('crawl'); the sand is then at y = -0.045.
+ */
+export function turtle(ashore = false): THREE.BufferGeometry {
   const b = new Builder(), skin = rgb(0x4e5a34), pale: RGB = [0.92, 0.84, 0.58];
   // the shell: broadest before the middle, drawn out to a blunt point behind, a low keel along the back, the rim turned up a little
   b.blob([0, 0.05, 0], [0.34, 0.165, 0.465], 40, (d) => (d[1] < -0.12 ? pale : [1, 1, 1]), (d) => {
@@ -308,14 +311,16 @@ export function turtle(): THREE.BufferGeometry {
   // head on a wrinkled neck: a flat crown and a short hooked beak
   const neck: V3[] = [], N = 16;
   for (let k = 0; k <= N; k++) { const t = k / N; neck.push([0, 0.035 + 0.05 * Math.sin(t * 2.2), 0.36 + 0.45 * t]); }
+  const headFrom = b.count;
   const prof = (t: number) => (t < 0.45 ? 0.066 + 0.004 * Math.sin(t * 90) : 0.066 + 0.03 * Math.sin((t - 0.45) / 0.55 * Math.PI) - 0.05 * Math.pow(Math.max(0, (t - 0.62) / 0.38), 2.2));
   b.tube(neck, (t) => [prof(t) * (1 - 0.2 * sm(0.8, 1, t)), prof(t) * 0.86], 18, (t, a) => {
     const v = Math.sin(a * TAU);
     if (t > 0.86) return mixRgb([1.15, 1.02, 0.66], rgb(0x6a5030), 0.55 * sm(-0.1, 0.5, v));
     return mixRgb(pale, skin, sm(-0.55, -0.15, v));
   });
+  for (const s of [-1, 1]) eye(b, [s * 0.078, 0.108, 0.665], 0.021, s, [0.32, 0.2, 0.06], [0.05, 0.05, 0.035], 0.5);
+  const headTo = b.count;
   for (const s of [-1, 1]) {
-    eye(b, [s * 0.078, 0.108, 0.665], 0.021, s, [0.32, 0.2, 0.06], [0.05, 0.05, 0.035], 0.5);
     // flippers: solid blades, thick in front and thin behind, bent back at the wrist
     const blade = (path: V3[], chord: (t: number) => number, thick: (t: number) => number, sway: (t: number) => number, phase: number) => {
       const M = 14, pts: V3[] = [];
@@ -328,11 +333,57 @@ export function turtle(): THREE.BufferGeometry {
         return b.vert([p[0] + nx * c * ch, p[1] + y, p[2] + nz * c * ch], y < -0.002 ? mixRgb(pale, skin, 0.25) : mixRgb(skin, pale, 0.45 * sm(0.75, 1, Math.abs(c))), sway(t), phase);
       }, s < 0, true);
     };
+    if (ashore) {
+      blade([[s * 0.2, 0.03, 0.24], [s * 0.42, 0.035, 0.31], [s * 0.63, 0.005, 0.24], [s * 0.82, -0.03, 0.06], [s * 0.91, -0.036, -0.16]], (t) => 0.095 + 0.03 * Math.sin(t * Math.PI) - 0.115 * Math.pow(t, 3), (t) => 0.032 * (1 - 0.72 * t), (t) => t, 0);
+      blade([[s * 0.16, 0.01, -0.33], [s * 0.28, 0.0, -0.43], [s * 0.36, -0.022, -0.54], [s * 0.39, -0.034, -0.65]], (t) => 0.05 + 0.045 * Math.sin(t * 2.6) - 0.05 * Math.pow(t, 6), (t) => 0.022 * (1 - 0.7 * t), (t) => t, s > 0 ? 2 : 2.5);
+      continue;
+    }
     blade([[s * 0.2, 0.03, 0.24], [s * 0.44, 0.035, 0.3], [s * 0.66, 0.035, 0.2], [s * 0.84, 0.03, 0.02], [s * 0.93, 0.025, -0.2]], (t) => 0.095 + 0.03 * Math.sin(t * Math.PI) - 0.115 * Math.pow(t, 3), (t) => 0.032 * (1 - 0.72 * t), (t) => t, 0);
     blade([[s * 0.16, 0.02, -0.33], [s * 0.27, 0.02, -0.43], [s * 0.34, 0.02, -0.55], [s * 0.36, 0.02, -0.66]], (t) => 0.05 + 0.045 * Math.sin(t * 2.6) - 0.05 * Math.pow(t, 6), (t) => 0.022 * (1 - 0.7 * t), (t) => 0.32 * t, 1.6);
   }
   b.tube([[0, 0.02, -0.43], [0, 0.015, -0.5], [0, 0.01, -0.57]], (t) => 0.03 * (1 - t * 0.9), 8, () => skin);
-  return b.build();
+  const g = b.build();
+  if (ashore) lifts(g, headFrom, headTo, 0.4, 0.68);
+  return g;
+}
+/** The corners from … to belong to the neck and head: free from z0 on, wholly at z1. */
+function lifts(g: THREE.BufferGeometry, from: number, to: number, z0: number, z1: number): void {
+  const p = g.attributes.position, a = g.attributes.aSway;
+  for (let i = from; i < to; i++) a.setXY(i, sm(z0, z1, p.getZ(i)), 4);
+}
+
+/** A turtle just out of the egg, modelled a metre long like the grown one: dark, with a pale rim, three keels along the back, a big head and long paddles. */
+export function hatchling(): THREE.BufferGeometry {
+  const b = new Builder(), dusk = rgb(0x55524a), slate = rgb(0x36342f), pale = rgb(0xd8d2bd), W = 22;
+  b.blob([0, 0.075, 0], [0.33, 0.17, 0.42], W, (d) => {
+    if (d[1] < -0.25) return pale;
+    if (d[1] < 0.12) return mixRgb(pale, dusk, 0.35);
+    const keel = Math.max(Math.exp(-d[0] * d[0] * 60), Math.exp(-((Math.abs(d[0]) - 0.5) ** 2) * 90) * 0.7), plate = 0.5 + 0.5 * Math.cos(d[2] * 14);
+    return mixRgb(mixRgb(slate, dusk, 0.35 + 0.35 * plate), rgb(0x6a6a5e), 0.5 * keel);
+  }, (d) => 1 + (d[1] < 0 ? -0.35 * -d[1] : 0.06 * Math.exp(-d[0] * d[0] * 90)) + 0.05 * Math.max(0, 1 - Math.abs(d[1]) * 5) - 0.05 * Math.max(0, -d[2]) * Math.abs(d[0]));
+  const from = b.count, neck: V3[] = [];
+  for (let k = 0; k <= 9; k++) { const t = k / 9; neck.push([0, 0.07 + 0.07 * Math.sin(t * 2), 0.33 + 0.4 * t]); }
+  const prof = (t: number) => (t < 0.35 ? 0.085 : 0.085 + 0.06 * Math.sin((t - 0.35) / 0.65 * Math.PI) - 0.055 * Math.pow(Math.max(0, (t - 0.65) / 0.35), 2));
+  b.tube(neck, (t) => [prof(t), prof(t) * 0.92], 12, (t, a) => mixRgb(pale, mixRgb(slate, dusk, 0.5 + 0.5 * Math.sin(t * 9)), sm(-0.7, -0.25, Math.sin(a * TAU)) * (t > 0.93 ? 0.6 : 1)));
+  for (const s of [-1, 1]) eye(b, [s * 0.115, 0.165, 0.575], 0.036, s, [0.05, 0.045, 0.04], [0.09, 0.09, 0.09], 0.6);
+  const to = b.count;
+  for (const s of [-1, 1]) {
+    const blade = (path: V3[], chord: (t: number) => number, phase: number) => {
+      const M = 8, at = (t: number): V3 => { const u = t * (path.length - 1), i = Math.min(path.length - 2, Math.floor(u)), f = u - i, g = (q: number) => path[Math.max(0, Math.min(path.length - 1, q))];
+        return [0, 1, 2].map((c) => { const p0 = g(i - 1)[c], p1 = g(i)[c], p2 = g(i + 1)[c], p3 = g(i + 2)[c]; return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f); }) as V3; };
+      b.sheet(M + 1, 9, (j, i) => {
+        const t = j / M, a = (i / 8) * TAU, c = Math.cos(a), p = at(t), q0 = at(Math.max(0, t - 0.1)), q1 = at(Math.min(1, t + 0.1));
+        let tx = q1[0] - q0[0], tz = q1[2] - q0[2]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+        return b.vert([p[0] - tz * s * c * chord(t), p[1] + Math.sin(a) * 0.034 * (1 - 0.7 * t), p[2] + tx * s * c * chord(t)], Math.sin(a) < -0.1 || Math.abs(c) > 0.93 ? mixRgb(pale, dusk, 0.25) : mixRgb(slate, dusk, 0.4), t, phase);
+      }, s < 0, true);
+    };
+    blade([[s * 0.2, 0.05, 0.2], [s * 0.42, 0.055, 0.28], [s * 0.66, 0.02, 0.2], [s * 0.86, -0.02, 0.0], [s * 0.94, -0.03, -0.2]], (t) => 0.1 + 0.03 * Math.sin(t * Math.PI) - 0.105 * t ** 3, s > 0 ? 0 : 0.5);
+    blade([[s * 0.15, 0.03, -0.28], [s * 0.28, 0.02, -0.38], [s * 0.37, -0.01, -0.5], [s * 0.4, -0.025, -0.6]], (t) => 0.07 + 0.045 * Math.sin(t * 2.6) - 0.06 * t ** 5, s > 0 ? 2.5 : 2);
+  }
+  b.tube([[0, 0.03, -0.38], [0, 0.02, -0.5]], (t) => 0.03 * (1 - t * 0.9), 6, () => slate);
+  const g = b.build();
+  lifts(g, from, to, 0.36, 0.6);
+  return g;
 }
 
 /** A manta ray, three and a half metres from tip to tip. It wears the skin of `mantaSkin`. */

@@ -36,6 +36,8 @@ export interface Errand {
   bow?: number;
   /** first person: how the back is held before it bows; negative straightens up a clip that leans forward and would bring the eyes too close */
   back?: number;
+  /** when the hands are where they are in this frame: the moment to put into them what they hold */
+  held?: () => void;
 }
 
 /**
@@ -165,6 +167,7 @@ export class Touch {
       ch.reach(s, ON, { stick: THUMB, knuckles: c.fingers, palm: !c.fist, weight: w, bend: ELBOW, idle: true });      // (the eyes know already)
       ch.fingers(s, c.curl, w, c.fist || c.curl > 0.6 ? 0 : 0.6);
     }
+    this.job?.held?.();
   }
 }
 
