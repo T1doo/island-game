@@ -128,6 +128,7 @@ import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
 import { Heliport } from '../world/Heliport';
+import { BikeStands } from '../world/BikeStands';
 import { applyRailway } from '../world/rail/ground';
 import { applyCable, cableFloors } from '../world/cable/ground';
 import { Railway } from '../world/rail/Railway';
@@ -149,6 +150,7 @@ import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
 import { Vehicles } from './vehicles/Vehicles';
+import { Bikes } from './bike/Bikes';
 import { Album } from './photo/Album';
 import { Journal } from '../ui/journal/Journal';
 import { addSections } from '../ui/journal/sections';
@@ -273,6 +275,8 @@ export class Game {
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
+  /** Two bicycles at every stand. */
+  readonly bikes: Bikes;
   /** life under the sea, and diving */
   readonly sea: Sea;
   /** animals on land and in the air */
@@ -400,6 +404,7 @@ export class Game {
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
     const spots = new Spots(this.world, this.route, this.landmarks, this.sites);      // tents, an easel, a stool: the islanders' own
     spots.named.set('trail:sign', this.signposts.keeper('fork'));
+    const bikeStands = new BikeStands(this.world);
     Vehicles.reserve(this.world);                            // before the plants: parking places and landing pads stay clear
     const picks = tagFruit(assets);                          // before the plants: their materials hide picked fruit
     this.vegetation = new Vegetation(this.world, assets);
@@ -437,6 +442,7 @@ export class Game {
     this.signposts.build(this.dressing);
     harbor.build(this.dressing);
     heliport.build(this.dressing);
+    bikeStands.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
@@ -448,7 +454,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors()]);
+    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -806,6 +812,7 @@ export class Game {
         others: (each) => {
           for (const n of this.npcs.all) if (!n.hidden && !n.away && !n.carried) each(n.pos.x, n.pos.y, n.pos.z, 0.3);
           for (const v of this.vehicles.sites()) if (v.kind === 'car') each(v.x, this.world.groundAt(v.x, v.z, 60), v.z, 1.5);
+          for (const b of this.bikes.list) if (b.parked && !b.in) each(b.sim.x, b.sim.y, b.sim.z, 0.8);
           for (const a of this.fauna.animals) if (a.placed) each(a.x, a.y, a.z, 0.4);
         },
       });
@@ -862,7 +869,7 @@ export class Game {
         onMirror: () => this.menu.open('character'), onDrink: () => this.snacks.eat('juice'), onBed: () => this.slumber.lie('躺在自己的床上'), synth: this.play.synth, owned: (k) => this.trade.has(k),
         clear: (floors, plants) => { this.grass.setBare(floors); this.vegetation.clearUnder(plants); this.fauna?.makeRoom(plants); this.npcs.rebuilt(plants); },
         hud: document.getElementById('hud')!, barred: () => (this.cave.under.active ? '洞里盖不了房子，到外面的草地上去吧' : this.sail.ship.playerAboard ? '船上盖不了房子，上岸再盖吧' : ''),
-        crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r),
+        crowns: new Crowns(this.vegetation.instances, assets.props), parked: (x, z, r) => this.vehicles.list.some((v) => v.kind !== 'boat' && Math.hypot(v.sim.x - x, v.sim.z - z) < r) || this.bikes.list.some((b) => Math.hypot(b.sim.x - x, b.sim.z - z) < r),
         kept: () => [[sp.x, sp.z, 5], [START.x, START.z, 5], ...this.chests.list.filter((c) => c.y > this.world.surfaceTerrainAt(c.x, c.z) - 2).map((c): [number, number, number] => [c.x, c.z, 1.6])],
       });
       this.play.butterflies.meet(this.vegetation.instances);
@@ -940,7 +947,13 @@ export class Game {
     this.vehicles.addTouch(this.touch);
     this.vehicles.setShips((p, r) => this.sail?.offShip(p, r) ?? false);
     this.vehicles.onNotice = (text) => this.hud.notify(text);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), this.train.site()];
+    this.bikes = new Bikes(this.world, this.player, this.audio.engine, bikeStands, this.vehicles);
+    this.scene.add(this.bikes.group);
+    this.bikes.attach(this.interact);
+    this.bikes.addTouch(this.touch);
+    this.bikes.onNotice = (text) => this.hud.notify(text);
+    this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), this.train.site()];
 
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
@@ -1269,7 +1282,7 @@ export class Game {
     if (dark) console.warn(`[prewarm] ${dark} light(s) are hidden; showing one during play recompiles every shader. Keep lights visible and set their intensity to 0 instead.`);
     this.vegetation.warm();
     await this.roofs.draw(this.player.pos);
-    this.castGlory([...this.vehicles.group.children, this.play.balloon?.basket]);
+    this.castGlory([...this.vehicles.group.children, ...this.bikes.group.children, this.play.balloon?.basket]);
     for (const t of this.grass.mesh.children) t.visible = true;
     this.post.warm();
     try { await drawInSteps(this.renderer, this.scene, this.camera, this.post.composer.renderTarget1, progress); }
@@ -1278,6 +1291,7 @@ export class Game {
 
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
+    if (this.bikes.carrier) return { kind: 'bike', object: this.bikes.carrier };
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
     if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
@@ -1424,7 +1438,7 @@ export class Game {
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -1433,7 +1447,7 @@ export class Game {
     this.train.before(dt, hands);
     this.cable.before(dt);
     this.trade.before(dt, this.time, !paused);
-    this.first.ride = this.player.state === 'ride' ? 'vehicle' : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
+    this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.lamp = this.lantern.hold;
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
@@ -1444,14 +1458,17 @@ export class Game {
     if (!this.player.facade.on && this.cave.under.underRoof(this.player.pos) && this.player.vel.y > 0) this.player.vel.y = 0;
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
-    const driving = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
+    const inCar = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
+    const driving = this.bikes.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov) ?? inCar;
     this.player.touch.bow(dt);
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
+    this.bikes.hold();
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
     this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy);
+    this.bikes.light();
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);
@@ -1572,7 +1589,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride || this.train.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
