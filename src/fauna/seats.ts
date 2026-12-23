@@ -6,6 +6,8 @@ export interface Carrier { kind: keyof typeof SEATS; object: THREE.Object3D }
 /** Where the dog and the cat sit in it: x, y, z and turn in the space of the vehicle (+X left, +Z ahead). */
 export const SEATS = {
   car: { dog: [-0.34, 0.875, -0.03, 0], cat: [0, 0.76, 0.0, 0] },
+  /** a bicycle: the dog in the crate behind the saddle, the cat in the basket */
+  bike: { dog: [0, 0.8, -0.68, 0], cat: [0, 0.755, 0.5, 0] },
   heli: { dog: [0.36, 1.10, 0.72, 0], cat: [0.16, 1.10, -0.42, 0] },
   speedboat: { dog: [0.46, 0.52, 0.1, 0], cat: [-0.1, 0.52, -1.98, 0] },
   rowboat: { dog: [0, 0.38, 0.92, 0], cat: [0, 0.38, -1.12, 0] },
