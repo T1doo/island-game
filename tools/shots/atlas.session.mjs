@@ -23,12 +23,25 @@ export default async ({ page, shot, run }) => {
   await shot('atlas-selected');
   await page.click('.ac-go'); await step(3);
   let e = await st(); check('destination set', e.goal === pos[2]);
+  // the way there runs along the paths, from every goal on the main island
+  const ways = await run((g) => {
+    const at = g.atlas, was = at.goal, out = {};
+    for (const id of ['summit', 'hotel', 'teaHouse', 'pottery', 'mangrove', 'turtleBeach', 'basalt', 'hotSpring', 'villa-V6', 'lighthouse', 'wreck', 'banyan']) { at.setGoal(at.sites.find((q) => q.id === id)); out[id] = at.walk ? Math.round(at.walk.length) : 0; }
+    at.setGoal(was);
+    return out;
+  });
+  check('a way along the paths to every corner', Object.values(ways).every((m) => m > 100), JSON.stringify(ways));
   await page.keyboard.press('Escape'); await step(2);
   let f = await st(); check('Esc first clears the selection', f.open && f.sel === null);
   // legend trail
   await page.click('.al-trails button[data-trail=summit]'); await step(40);
   await shot('atlas-trail');
   let g2 = await st(); check('legend focuses a trail', g2.s !== f.s);
+  // a place from the list in the legend
+  await page.click('.al-kinds button[data-kind=station]'); await step(2);
+  await page.click('.al-list button[data-site=stationTea]'); await step(30);
+  check('the list in the legend leads to a place', (await st()).sel === 'stationTea'); await shot('atlas-list');
+  await page.keyboard.press('Escape'); await step(2);
   await page.keyboard.press('Escape'); await step(3);
   let h = await st(); check('Esc closes the map', !h.open && !h.frozen && !h.menu, JSON.stringify(h));
   await new Promise((r) => setTimeout(r, 400)); await step(2);

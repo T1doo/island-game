@@ -5,6 +5,7 @@ Run:  python tools/held/build.py                 the whole pack (about ten minut
       python tools/held/build.py finds            what lies in the later chests (public/models/finds.glb); its pictures: build.py icons hatExplorer ...
       HELD_SIZE=1024 python tools/held/build.py lamp    the hand lantern (public/models/lamp.glb), seven minutes; its picture: build.py icons lantern
       python tools/held/build.py catch            roasting stick, fish bones, what the trading boat sells to wear (public/models/catch.glb)
+      python tools/held/build.py music            guitar, ukulele, their stands, marimba, steel pan and mallets (public/models/music.glb; src/game/music)
       python tools/held/build.py look banana rod  renders of single items to shots/held/ (seconds), nothing is written to public/
       python tools/held/build.py icons [id...]    the pictures for the hotbar, the bag and the found card, also collected by pack.mjs
 Needs `pip install bpy numpy`.
@@ -24,7 +25,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'AUTO'; sc.view_settings.view_transform = 'Standard'
 
-MODULES = tuple(os.environ.get('HELD_MODULES', 'food,tackle,fish,climb,air,wear,pals,finds,catch,lamp').split(','))          # HELD_MODULES=food,wear,finds: only these, when working on a few things
+MODULES = tuple(os.environ.get('HELD_MODULES', 'food,tackle,fish,climb,air,wear,pals,finds,catch,lamp,strings,tuned').split(','))          # HELD_MODULES=food,wear,finds: only these, when working on a few things
 for name in MODULES:
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + '.py')): __import__(name).build()
 

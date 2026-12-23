@@ -13,14 +13,14 @@ import { buildPoseClips, DANCES, PoseRig } from './poses';
 /** Animation names the game can ask for. Anything else plays as 'idle'. */
 export type Anim =
   | 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'swim' | 'tread' | 'crawl' | 'flutter'
-  | 'climb' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
+  | 'climb' | 'ladder' | 'wall' | 'sit' | 'lie' | 'lounge' | 'wave' | 'dance' | 'cheer' | 'pick'
   | 'zip' | 'glide' | 'fly' | 'hang' | 'aim' | 'bar'
   | 'paddle' | 'prone' | 'surf' | 'surfToe' | 'surfHeel' | 'surfTuck' | 'surfAir'
   | 'peel' | 'bite' | 'bite2' | 'bite3' | 'nibble' | 'crack' | 'drink' | 'sip' | 'toss' | 'lunge'
   | 'fishIdle' | 'fishCast' | 'fishStrike' | 'fishFight' | 'fishShow' | 'fishKeep' | 'fishFree' | 'fishMiss' | 'roast' | 'roastTurn' | 'pitonDrive'
   | 'glideOpen' | 'glideDive' | 'glideBrake' | 'glideLand'
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
-  | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
+  | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot' | 'bike'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'footplate' | 'shovel' | 'shovelUp' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
   | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
@@ -53,14 +53,14 @@ const STATES: Record<string, StateDef> = {
   jump: { clip: 'jumpLoop', fade: 0.12 }, fall: { clip: 'jumpLoop', fade: 0.2 },
   swim: { clip: 'swim', fade: 0.35, rate: (s) => 0.55 + s * 0.2, lift: 0.88 },
   tread: { clip: 'tread', fade: 0.4, lift: 1.05 }, crawl: { clip: 'crawl', fade: 0.4, rate: (s) => 0.55 + s * 0.2, lift: 0.88 }, flutter: { clip: 'flutter', fade: 0.4, rate: (s) => 0.5 + s * 0.22, lift: 0.88 },
-  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
+  climb: { clip: 'climb', fade: 0.25, phase: 1.0 }, ladder: { clip: 'ladder', fade: 0.25, phase: 1.0 }, wall: { clip: 'wall', fade: 0.25, phase: 1.5 }, lunge: { clip: 'lunge', fade: 0.07 },
   sit: { clip: 'sit', fade: 0.4 }, lie: { clip: 'lie', fade: 0.5 }, lounge: { clip: 'lounge', fade: 0.45 },
   wave: { clip: 'wave', fade: 0.2 }, dance: { clip: 'dance', fade: 0.25 }, cheer: { clip: 'cheer', fade: 0.15 }, pick: { clip: 'pick', fade: 0.25 },
   chair: { clip: 'chairIdle', fade: 0.4 }, chairTable: { clip: 'chairTable', fade: 0.35 }, chairEat: { clip: 'chairEat', fade: 0.18 }, chairSip: { clip: 'chairSip', fade: 0.18 }, eat: { clip: 'eat', fade: 0.2 }, harvest: { clip: 'harvest', fade: 0.2 }, take: { clip: 'take', fade: 0.15 },
   throw: { clip: 'throw', fade: 0.15 }, chop: { clip: 'chop', fade: 0.2 }, carry: { clip: 'carry', fade: 0.25, rate: (s) => 0.4 + s * 0.45 },
   push: { clip: 'push', fade: 0.25 }, crouch: { clip: 'crouch', fade: 0.25 }, talk: { clip: 'talk', fade: 0.3 }, yes: { clip: 'yes', fade: 0.2 }, no: { clip: 'no', fade: 0.2 },
   zip: { clip: 'zip', fade: 0.12 }, glide: { clip: 'glide', fade: 0.6 }, glideDive: { clip: 'glideDive', fade: 0.7 }, glideBrake: { clip: 'glideBrake', fade: 0.55 }, glideLand: { clip: 'glideLand', fade: 0.5 }, glideOpen: { clip: 'glideOpen', fade: 0.12 }, fly: { clip: 'fly', fade: 0.3 }, hang: { clip: 'hang', fade: 0.35 }, bar: { clip: 'bar', fade: 0.15 }, aim: { clip: 'aim', fade: 0.1 },
-  drive: { clip: 'drive', fade: 0.3 }, driveL: { clip: 'driveL', fade: 0.3 }, driveR: { clip: 'driveR', fade: 0.3 }, pilot: { clip: 'pilot', fade: 0.35 },
+  drive: { clip: 'drive', fade: 0.3 }, driveL: { clip: 'driveL', fade: 0.3 }, driveR: { clip: 'driveR', fade: 0.3 }, pilot: { clip: 'pilot', fade: 0.35 }, bike: { clip: 'bike', fade: 0.3 },
   helm: { clip: 'helm', fade: 0.3 }, helmL: { clip: 'helmL', fade: 0.3 }, helmR: { clip: 'helmR', fade: 0.3 },
   steer: { clip: 'steer', fade: 0.35 }, steerL: { clip: 'steerL', fade: 0.45 }, steerR: { clip: 'steerR', fade: 0.45 }, gunner: { clip: 'gunner', fade: 0.35 },
   paddle: { clip: 'paddle', fade: 0.3 }, prone: { clip: 'prone', fade: 0.4 }, surf: { clip: 'surf', fade: 0.32 }, surfToe: { clip: 'surfToe', fade: 0.28 }, surfHeel: { clip: 'surfHeel', fade: 0.28 },

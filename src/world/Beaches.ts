@@ -415,6 +415,7 @@ export class Beaches {
     this.dig(62.5, 537.4); this.dig(20.6, 538.6);
     this.log(-94.6, 521.6, N - 0.3); this.dig(-109, 520.4);
     this.tiki(212.4, 527.4, 0.4); this.dig(219.5, 526.6);
+    for (const x of [207.4, 212.7, 218]) this.world.keepClear(x, 520.6, 3.8);          // open sand before it, down to the water
   }
 
   // ------------------------------------------------------------------
