@@ -37,4 +37,5 @@ export const NEWS: News[] = [
   { who: 'qinghe', after: 'maze.party', line: '[想]我有一套小茶具，昨天夜里不见了，今早又自己回来了。|[笑]洗得干干净净，壶底还沾着一片竹叶。' },
   { who: 'yuer', after: 'turtle.met', line: '[笑]是不是有只海龟，在海里认出你来了？|[点]我就说嘛，谁对它好，它都记着！' },
   { who: 'xiaochao', after: 'turtle.met', line: '[想]守龟小屋的黑板上，添了一行新的字。|[笑]他们说，它背上的花纹，跟走的那天一模一样。' },
+  { who: 'daliu', after: 'reef.fizz', line: '[想]椰影礁上的那个 SOS，我划船去救过三回。|[摇]岛上连个人影都没有。|[笑]第三回我带了瓶汽水，第二天再去，就剩个空瓶子了。' },
 ];
