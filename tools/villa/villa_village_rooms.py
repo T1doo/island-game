@@ -129,7 +129,7 @@ def hai(h):
     P('v_line', -1.4, YARD, -6.3, 0)
     P('v_mailbox_sea', 0.55, YARD, f + 3.45, 0)
     P('v_veg_cabbage', 3.7, YARD, -6.1), P('v_veg_carrot', 3.7, YARD, -7.45)
-    P('v_basket', -1.2, YARD, -5.1, 20)
+    P('v_basket', 0.62, YARD, -4.95, 20)
     R.fence('v_fence', f + 3.75, -0.9, -5.6, 5.6)
 
 

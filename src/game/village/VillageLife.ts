@@ -33,7 +33,7 @@ const CHIMNEYS: { house: string; at: V3; from: number; to: number; morning?: [nu
 const WELL = { x: 3.5, z: -1, yaw: 12 * Math.PI / 180, axis: 1.43, up: 0.2, down: 1.42, crank: 0.3, hand: 1.065 }, PULLS = 6, PULL = 0.85, DROP = 1.7, FILL = 1.5, CAN = 6;
 /** 石头's chopping block and 海婶's washing line, in the metres of their houses. */
 const BLOCK = { house: 'shi', x: -5, z: 3.4, top: 0.424 }, LOGS = 5, LAY = 0.7, SWING = 0.95, HIT = 0.56;
-const LINE = { house: 'hai', x: -1.4, z: -6.3, wire: 1.985, long: 5, basket: [-1.2, -5.1] as [number, number] }, FOLD = 1.7;
+const LINE = { house: 'hai', x: -1.4, z: -6.3, wire: 1.985, long: 5, basket: [0.62, -4.95] as [number, number] }, FOLD = 1.7;
 const WASH: { n: string; x: number; z: number; w: number }[] = [
   { n: 'v_wash_sheet', x: -1.45, z: 0.36, w: 0.55 }, { n: 'v_wash_shirt', x: 0.0, z: 0.36, w: 0.1 }, { n: 'v_wash_towel', x: 1.2, z: 0.36, w: 0.2 }, { n: 'v_wash_quilt', x: -0.7, z: -0.36, w: 0.45 }, { n: 'v_wash_cloth', x: 0.9, z: -0.36, w: 0.24 },
 ];
@@ -167,7 +167,7 @@ export class VillageLife implements Toy {
   }
   private draw(): void {
     this.go(this.well, WELL.hand, 0.66, Math.PI, () => {
-      const pl = this.play.player, eyes = this.world(0.4, 1, 0, this.well);
+      const pl = this.play.player, eyes = this.world(0.82, 1.22, 0, this.well);
       this.play.face(pl.yaw, 0.35, 1.3);
       pl.touch.start({ seconds: 1e6, bow: 0.25, eyes, L: (_t, k) => this.crank(-1, k), R: (_t, k) => this.crank(1, k) });
       let wet = false, tick = 0;
@@ -248,17 +248,17 @@ export class VillageLife implements Toy {
   private restAxe(): void { this.axe.position.set(0.34, 0.02, 0.1); this.axe.rotation.set(-0.1, 0.4, 0.3, 'YXZ'); }
   /** Where the axe is in the swing: `a` the angle of its handle over the level, from behind the head down to the log. In the metres of the block, the player at z 0.8. */
   private axeAt(t: number): void {
-    const up = smooth(t, 0, 0.36), down = smooth(t, 0.38, HIT) ** 1.6, back = smooth(t, HIT + 0.12, SWING), a = lerp(0.35, 2.15, up * (1 - down)) * (1 - down * (1 - back)) - 0.04 * down * (1 - back);
+    const up = smooth(t, 0, 0.36), down = smooth(t, 0.38, HIT) ** 1.6, back = smooth(t, HIT + 0.12, SWING), a = lerp(0.35, 2.15, up * (1 - down)) * (1 - down * (1 - back)) - 0.05 * down * (1 - back);
     const lift = up * (1 - down), h = this.play.player.character.height / 1.7;
     Y.set(0, Math.sin(a), -Math.cos(a)); Z.set(0, -Math.cos(a), -Math.sin(a)); X.crossVectors(Y, Z);
-    this.axe.position.set(0, lerp(0.8, 1.42, lift) * h + (1 - h) * 0.1, lerp(0.62, 0.52, lift)); this.axe.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); this.axe.updateWorldMatrix(true, false);
+    this.axe.position.set(0, (lerp(0.8, 1.42, lift) - 0.27 * down * (1 - back)) * h + (1 - h) * 0.1, lerp(0.62, 0.52, lift)); this.axe.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); this.axe.updateWorldMatrix(true, false);
   }
   private swingHands(): void {
     const grip = (y: number) => (_t: number, k: Contact) => { if (!this.chop) return false; k.at.set(0, y, 0.004).applyMatrix4(this.axe.matrixWorld); k.into.set(0, 1, 0).transformDirection(this.axe.matrixWorld); k.fingers.set(0, 0, 1).transformDirection(this.axe.matrixWorld); k.curl = 1; k.fist = true; return true; };
-    this.play.player.touch.start({ seconds: 1e6, bow: 0.3, eyes: this.world(0, 0.6, 0, this.block), L: grip(0.06), R: grip(0.2) });
+    this.play.player.touch.start({ seconds: 1e6, bow: 0.6, eyes: this.world(0, 0.72, 0.18, this.block), L: grip(0.06), R: grip(0.2) });
   }
   private split(): void {
-    this.go(this.block, 0, 0.86, Math.PI, () => {
+    this.go(this.block, 0, 1.0, Math.PI, () => {
       this.play.face(this.play.player.yaw, 0.35, 1.35);
       this.chop = { n: 0, t: 0, hit: false, phase: 'lay' }; this.axeAt(0); this.swingHands();
     });
@@ -416,7 +416,7 @@ export class VillageLife implements Toy {
       if (!(h > c.from && h < c.to || c.morning && h > c.morning[0] && h < c.morning[1]) || (this.smoke[i] -= dt) > 0) return;
       this.smoke[i] = 0.42 + 0.2 * Math.random();
       const o = house(c.house), [x, z] = ofHouse(o, c.at[0] + (Math.random() - 0.5) * 0.3, c.at[2]), at = this.world(x, o.y + c.at[1], z), g = 0.74 + 0.1 * Math.random();
-      this.host.puffs().emit(at.x, at.y, at.z, 0.22, 0.62 + 0.2 * Math.random(), 0.1, 0.24, 0.55, 5.5, g, g, g * 1.03, 0.12, 0.22);
+      this.host.puffs().emit(at.x, at.y, at.z, 0.22, 0.62 + 0.2 * Math.random(), 0.1, 0.24, 0.55, 5.5, g, g, g * 1.03, 0.3, 0.22);
     });
   }
   /** A new day: the washing hangs on the line again, the flowers want water. */

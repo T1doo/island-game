@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Character } from '../../player/Character';
 import { restWhenHidden } from '../../render/passes';
 import type { World } from '../../world/World';
+import { HOMES } from '../village/lines';
 import type { Models } from '../play/kit';
 import { personaOf, type Persona } from './cast';
 import { farModel } from './farModel';
@@ -30,6 +31,7 @@ export interface NpcFrame {
   haven?: (n: Npc) => { spot: Spot; act: ActId } | null;
 }
 
+const VILLAGERS = new Set(Object.values(HOMES).flatMap((h) => h.who));
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), PQ = new THREE.Quaternion(), BQ = new THREE.Quaternion();
 const LAMP = new THREE.Color();
 /** eyes resting on whoever the head is turned to */
@@ -124,14 +126,15 @@ export class Npc {
       model.add(this.far);
       this.apron = model.getObjectByName('Over_Apron') ?? null;
       if (!this.apron?.visible) this.apron = null;
-      if (def.post) this.wire();
+      if (this.underLamps) this.wire();
       this.hold([]);
       this.setDetail(2);
       this.setDetail(0);
     });
   }
 
-  // ---------------------------------------------------------------- lamp light, for those who work indoors
+  // ---------------------------------------------------------------- lamp light, for those who work indoors or open their own door
+  get underLamps(): string { return this.def.post?.building ?? (VILLAGERS.has(this.def.id) ? 'village' : ''); }
   /** The lamps of a building are baked into its walls, so its people carry their light in their own materials (as the goalkeeper does). */
   private lamps: THREE.Color[] = [];
   private plain: THREE.MeshStandardMaterial[] = [];

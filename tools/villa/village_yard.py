@@ -102,15 +102,15 @@ def billet(k, r, L, split=False, seg=10):
     if not split:
         k.cyl(-L / 2, 0, 0, r, L, 'cork', seg=seg, axis='x')
         for s in (-1, 1):
-            k.cyl(s * L / 2 - (0.003 if s > 0 else 0.001), 0, 0, r * 0.88, 0.004, 'maple', seg=seg, axis='x')
+            k.cyl(s * L / 2 - (0.003 if s > 0 else 0.001), 0, 0, r * 0.88, 0.004, 'rope', seg=seg, axis='x')
         return
     n = seg // 2
     arc = [(-math.sin(math.pi * (i / n - 0.5)) * r, -math.cos(math.pi * (i / n - 0.5)) * r) for i in range(n + 1)]
     for (z0, y0), (z1, y1) in zip(arc, arc[1:]):
         k.quad((-L / 2, y0, z0), (-L / 2, y1, z1), (L / 2, y1, z1), (L / 2, y0, z0), 'cork', flat=False)
-        tri(k, (L / 2, 0, 0), (L / 2, y0, z0), (L / 2, y1, z1), 'maple')
-        tri(k, (-L / 2, 0, 0), (-L / 2, y1, z1), (-L / 2, y0, z0), 'maple')
-    k.quad((-L / 2, 0, r), (L / 2, 0, r), (L / 2, 0, -r), (-L / 2, 0, -r), 'maple')
+        tri(k, (L / 2, 0, 0), (L / 2, y0, z0), (L / 2, y1, z1), 'rope')
+        tri(k, (-L / 2, 0, 0), (-L / 2, y1, z1), (-L / 2, y0, z0), 'rope')
+    k.quad((-L / 2, 0, r), (L / 2, 0, r), (L / 2, 0, -r), (-L / 2, 0, -r), 'rope')
 
 
 @item('v_log')
@@ -131,7 +131,7 @@ def log_half(k):
 @item('v_axe')
 def axe(k):
     """Origin at the end of the handle, blade up at +y looking to +z."""
-    k.tube([(0, 0, 0.0), (0, 0.1, 0.012), (0, 0.45, -0.006), (0, 0.72, 0.0)], 0.015, 'maple', seg=8)
+    k.tube([(0, 0, 0.0), (0, 0.1, 0.012), (0, 0.45, -0.006), (0, 0.72, 0.0)], 0.015, 'rope', seg=8)
     k.box(-0.017, 0.62, -0.045, 0.017, 0.71, 0.05, 'black_metal', r=0.005, seg=1)
     for s in (1, -1):
         k.quad(*((s * 0.015, 0.625, 0.045), (0.0, 0.585, 0.16), (0.0, 0.745, 0.16), (s * 0.015, 0.705, 0.045))[::-s], 'steel')
@@ -142,12 +142,12 @@ def axe(k):
 def block(k):
     """The chopping block, chips round it."""
     k.lathe([(0.27, 0), (0.24, 0.06), (0.235, 0.4), (0.225, 0.42)], 'cork', seg=16)
-    k.cyl(0, 0.418, 0, 0.215, 0.006, 'maple', seg=16)
+    k.cyl(0, 0.418, 0, 0.215, 0.006, 'rope', seg=16)
     rnd = random.Random(5)
     for i in range(22):
         a, r = rnd.random() * 6.28, rnd.uniform(0.3, 0.75)
         with k.push(math.cos(a) * r, 0.006, math.sin(a) * r, yaw=rnd.random() * 360):
-            k.box(-0.035, 0, -0.012, 0.035, 0.008, 0.012, 'maple')
+            k.box(-0.035, 0, -0.012, 0.035, 0.008, 0.012, 'rope')
     k.col(-0.22, 0, -0.22, 0.22, 0.42, 0.22)
 
 
