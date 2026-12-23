@@ -11,7 +11,7 @@ export interface Hit { t: number; key: number; v: number; hand: 'L' | 'R' }
 export interface Part { name: string; by: string; hits: Hit[]; length: number }
 
 /** What is special about one instrument: length of its mallets from the grip to the tip, radius of the head, how steeply they come down. */
-export interface Stick { long: number; round: number; steep: number; back: number }
+export interface Stick { long: number; round: number; steep: number; back: number; /** Set: a hammer whose head lies across its handle, for bells struck from the front. */ hammer?: boolean }
 
 /** Melody and bass for two mallets. Long notes are rolled, both mallets by turns, as players do because the wood falls silent so soon. */
 export function twoHanded(tune: Tune, by: number, bars: Map<number, Bar>, roll: number): Part {
@@ -47,7 +47,7 @@ export function twoHanded(tune: Tune, by: number, bars: Map<number, Bar>, roll: 
   return { name: tune.name, by: tune.by, hits, length: tune.length * beat + 1.6 };
 }
 
-const HEAD = new THREE.Vector3(), TIP = new THREE.Vector3(), NEXT = new THREE.Vector3(), D = new THREE.Vector3(), G = new THREE.Vector3(), K = new THREE.Vector3(), S = new THREE.Vector3(), P = new THREE.Vector3(), O = new THREE.Vector3(), M = new THREE.Matrix4(), X = new THREE.Vector3(), Z = new THREE.Vector3();
+const HEAD = new THREE.Vector3(), TIP = new THREE.Vector3(), NEXT = new THREE.Vector3(), D = new THREE.Vector3(), G = new THREE.Vector3(), K = new THREE.Vector3(), S = new THREE.Vector3(), P = new THREE.Vector3(), O = new THREE.Vector3(), M = new THREE.Matrix4(), X = new THREE.Vector3(), Z = new THREE.Vector3(), AXIS = new THREE.Vector3();
 
 /** Two mallets over a row of notes. The sound starts when the head arrives. */
 export class Mallets {
@@ -56,6 +56,7 @@ export class Mallets {
   private next = 0;
   private t = 0;
   private heads = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+  private axes = { L: new THREE.Vector3(0, 0, 1), R: new THREE.Vector3(0, 0, 1) };
   private fresh = true;
 
   constructor(readonly bars: Map<number, Bar>, private sound: Sampler, private stick: Stick) {}
@@ -98,17 +99,23 @@ export class Mallets {
       const u = next && next.t - t < 0.9 ? (last ? smooth(last.t + Math.min(0.05, gap * 0.2), next.t - Math.min(0.03, gap * 0.15), t) : smooth(0.5, 0.05, until)) : last && t - last.t < 1.1 ? 1 : smooth(1.1, 1.8, since);
       TIP.lerpVectors(a.at, b.at, u); O.lerpVectors(a.up, b.up, u).normalize();
       const high = Math.min(0.13, 0.025 + gap * 0.24), up = next || last ? high * smooth(0.0, Math.min(0.12, gap * 0.45), since) * smooth(0, Math.min(0.11, gap * 0.45), until) : high;
-      HEAD.copy(TIP).addScaledVector(O, st.round + 0.001).add(NEXT.set(0, Math.max(up, last || next ? 0 : 0.05), 0));
+      if (st.hammer) {          // it comes at the bell from the front, a little from above where the bell hangs low, and falls back from it
+        AXIS.copy(O).setY(O.y + THREE.MathUtils.clamp((1.18 - TIP.y) * 1.5, -0.3, 0.75)).normalize();
+        HEAD.copy(TIP).addScaledVector(AXIS, st.round + 0.001 + Math.max(up, last || next ? 0 : 0.10) * 1.25);
+      } else HEAD.copy(TIP).addScaledVector(O, st.round + 0.001).add(NEXT.set(0, Math.max(up, last || next ? 0 : 0.05), 0));
       const h = this.heads[side].lerp(HEAD, this.fresh ? 1 : 1 - Math.exp(-dt * (until < 0.05 || since < 0.03 ? 90 : 30)));
       // the wrist: behind the head and to its own side, lifting less than the head does
       const lift = h.y - TIP.y, pitch = st.steep - lift * 2.6;
       // (with the two heads close together the sticks come in from the sides, so that the hands keep clear of each other)
       const close = 1 - smooth(0.02, 0.26, (this.heads.R.x - this.heads.L.x));
       D.set(-s * (0.30 + (0.055 / st.long) * 1.5 * close) + (h.x - s * 0.12) * 0.25, 0, -1).normalize().multiplyScalar(Math.cos(pitch)); D.y = -Math.sin(pitch); D.normalize();
+      if (st.hammer) { this.axes[side].lerp(AXIS, this.fresh ? 1 : 1 - Math.exp(-dt * 20)); AXIS.copy(this.axes[side]).normalize(); D.set(-s * (0.22 + 0.5 * close), 1, 0).addScaledVector(AXIS, 0); D.addScaledVector(AXIS, -D.dot(AXIS)).normalize(); }
       G.copy(h).addScaledVector(D, -st.long);
       // palm down, the stick across it from the heel of the hand to the forefinger
       X.set(-D.z, 0, D.x).multiplyScalar(-s).normalize();          // inwards
       K.copy(D).multiplyScalar(0.80).addScaledVector(X, -0.60).normalize(); S.copy(D).multiplyScalar(0.60).addScaledVector(X, 0.80); S.addScaledVector(K, -S.dot(K)).normalize();
+      // (a hammer stands up out of the fist: the knuckles go to the bell)
+      if (st.hammer) { S.copy(D); K.copy(AXIS).negate().addScaledVector(X, 0.45); K.addScaledVector(S, -K.dot(S)).normalize(); }
       const world = P.copy(G).applyMatrix4(at);
       Z.copy(D).transformDirection(at);
       const prop = props[side];
@@ -120,7 +127,9 @@ export class Mallets {
       body.hand(side, G);
       NEXT.copy(h).applyMatrix4(at);
       if (weight < 0.98) NEXT.lerpVectors(NEXT.copy(G).addScaledVector(Z, st.long), HEAD.copy(h).applyMatrix4(at), weight);
-      Z.subVectors(NEXT, G).normalize(); X.crossVectors(Z, knuckles).normalize(); O.crossVectors(X, Z);
+      Z.subVectors(NEXT, G).normalize();
+      if (st.hammer) { O.copy(AXIS).transformDirection(at); X.crossVectors(Z, O).normalize(); } else X.crossVectors(Z, knuckles).normalize();
+      O.crossVectors(X, Z);
       M.makeBasis(X, Z, O).setPosition(NEXT.addScaledVector(Z, -st.long));
       prop.matrixAutoUpdate = false; prop.matrix.copy(M); prop.matrixWorldNeedsUpdate = true;
     }

@@ -138,6 +138,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { HaulBeach } from '../world/HaulBeach';
 import { Heliport } from '../world/Heliport';
 import { BikeStands } from '../world/BikeStands';
 import { SandPages } from '../world/SandPages';
@@ -149,6 +150,9 @@ import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
+import { applyMirror, applyMirrorWay } from '../world/mirror/ground';
+import { MirrorBeach } from '../world/mirror/MirrorBeach';
+import { Mirror } from '../world/mirror/Mirror';
 import { Garden, gardenFloors } from '../world/garden/Garden';
 import { applyGarden } from '../world/garden/ground';
 import { applyRanch, ranchFloors } from '../world/ranch/ground';
@@ -201,6 +205,8 @@ export class Game {
   readonly roofs: Roofs;
   readonly terrain: Terrain;
   readonly ocean: Ocean;
+  /** the film of water on 镜海滩 that mirrors the sky at low tide */
+  readonly mirror: Mirror;
   readonly vegetation: Vegetation;
   readonly route: Route;
   private ways: ForestWays;
@@ -377,11 +383,13 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
+    applyMirror(assets);         // the wide flat of sand on the west coast that the tide lays bare
     applyCoast(assets);          // where the two paths along the west and the north coast run
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
+    applyMirrorWay(assets);      // and the path that leads there from 花海环线
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
     applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
     applyRanch(assets);          // the yard, meadow and course of the riding stable, the path to it and the one down to the beach
@@ -423,12 +431,13 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
-    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks), haulBeach = new HaulBeach(this.world);
     const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
     this.cableway = new Cableway(this.world, this.sites, this.landmarks);                 // the cable car's stations, and a lane for it through the trees
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
+    const mirrorBeach = new MirrorBeach(this.world, this.sites, this.landmarks);          // the boards out over the flat, the tide clock, the hut
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
     const ranch = new Ranch(this.world, this.sites, this.landmarks);                       // the riding stable 云坡牧场
@@ -476,14 +485,14 @@ export class Game {
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
-    harbor.build(this.dressing);
+    harbor.build(this.dressing); haulBeach.build(this.dressing);
     heliport.build(this.dressing);
     bikeStands.build(this.dressing);
     sandPages.build(this.dressing);
     this.railway.build(assets, this.dressing);
     this.cableway.build(assets, this.dressing);
     mangrove.build(this.dressing);
-    turtles.build(this.dressing);
+    turtles.build(this.dressing); mirrorBeach.build(this.dressing);
     orchard.build(assets, this.dressing);
     ranch.build(this.dressing);
     wind.build(this.dressing);
@@ -527,6 +536,12 @@ export class Game {
       this.sky.sun.shadow.mapSize.set(2048, 2048);
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
+    this.mirror = new Mirror({
+      scene: this.scene, renderer: this.renderer, camera: this.camera, mobile,
+      things: () => [this.sky.dome, this.skyLights.group, this.player.character.root, this.terrain.group, this.vegetation.group, this.dressing.group, this.play.group, this.gear.group, this.lantern.group, this.fauna.group, this.npcs.group, this.vehicles.group],
+      whole: () => { const c = this.player.character, headless = c.headless, shown = c.root.visible; c.headless = false; c.root.visible = !this.places.scoping; this.vegetation.plainer(true); return () => { c.headless = headless; c.root.visible = shown; this.vegetation.plainer(false); }; },
+    }, assets);
+    this.scene.add(this.mirror.mesh);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
@@ -763,13 +778,14 @@ export class Game {
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
+        mirror: { film: this.mirror, puffs: () => this.sail.puffs, paws: () => this.fauna?.pals.list.filter((q) => q.a.following && q.mode === 'land').map((q) => q.a) ?? [] },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
         pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
       this.play.turtles.light = () => this.lantern.on;
-      this.play.fishing.pantry = this.pantry;
+      this.play.fishing.pantry = this.play.bigNet.pantry = this.pantry;
       this.play.beach.gull.meal = () => ({ eating: this.snacks.tempting, share: this.snacks.share() });
       this.play.beach.easels.keep = (picture) => { void this.photo.keep(picture); };
       this.roast = new Roast({
@@ -785,13 +801,14 @@ export class Game {
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
+      this.villas.beside = (pl) => this.play.music.near(pl);
       this.touch.addAction('乐器', 'KeyI');
       this.touch.addButton({ id: 'tune', label: () => this.play.music.swap || '换乐器', code: 'KeyI', show: () => !!this.play.music.swap });
       this.play.study.attach(this.villas, this.interact);
       this.play.observatory.attach(this.villas);
       this.play.observatory.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这片星空存进相册了')); };
       this.play.study.onKeep = (picture) => { void this.photo.keep(picture).then(() => this.hud.notify('这幅字存进相册了')); };
-      this.touch.addButton({ id: 'keys', label: '自己弹', code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
+      this.touch.addButton({ id: 'keys', label: () => (this.play.music.idle ? this.play.music.alone : '自己弹'), code: 'KeyR', show: () => this.play.piano.idle || this.play.guqin.idle || this.play.music.idle });
       this.play.huts.onMirror = () => this.menu.open('character');
       this.play.sundries.onDrink = () => this.snacks.eat('juice');
       this.play.beach.coolers.onDrink = () => this.snacks.eat('juice');
@@ -824,7 +841,8 @@ export class Game {
       this.play.study.finger = () => this.npcs.byId('laozhong')?.character.bone('index_03_r') ?? null;
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
-      this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      this.play.bigNet.crew = this.npcs;
+      this.interact.providers.unshift((pl) => this.play.bigNet.first(pl), (pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
         hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
@@ -1681,6 +1699,7 @@ export class Game {
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.mirror.update(dt, this.sky.time);
     this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
@@ -1735,7 +1754,7 @@ export class Game {
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.photo.before(); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
+      try { this.photo.before(); this.mirror.draw(shut > 0.5 || this.atlas.covers || this.tv.covers); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
     if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();

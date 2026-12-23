@@ -244,4 +244,7 @@
 - 吉他和木琴（notes/guitar.mp3、notes/marimba.mp3，尤克里里最高的几个音也用到）：University of Iowa Electronic Music Studios, Musical Instrument Samples, Lawrence Fritts，可自由使用，https://theremin.music.uiowa.edu/MIS.html （切出单音、校准音高；`tools/audio/build_music.py`）
 - 尤克里里（notes/ukulele.mp3）：Freesound 用户 zhankster 的录音，CC0，[723352](https://freesound.org/s/723352/)、[723353](https://freesound.org/s/723353/)、[723355](https://freesound.org/s/723355/)、[723354](https://freesound.org/s/723354/)、[723349](https://freesound.org/s/723349/)、[723347](https://freesound.org/s/723347/)、[723350](https://freesound.org/s/723350/)（切出单音、校准音高；`tools/audio/build_music.py`）
 - 钢鼓和口琴（notes/pan.mp3、notes/harmonica.mp3）：FluidR3 GM SoundFont, Frank Wen. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://github.com/gleitz/midi-js-soundfonts ，剪短、校准音高；`tools/audio/build_music.py`）
+- 竹笛、二胡、琵琶（notes/dizi.mp3、erhu.mp3、pipa.mp3）：Freesound 上的 CC0 录音，竹笛 [339357](https://freesound.org/s/339357/)，二胡 [569841](https://freesound.org/s/569841/)、[477169](https://freesound.org/s/477169/)、[467482](https://freesound.org/s/467482/)，琵琶 [569572](https://freesound.org/s/569572/)，琵琶最低的两个音取自古筝 [847157](https://freesound.org/s/847157/)（切出单音、校准音高；`tools/audio/build_music.py`）
+- 编钟（notes/bells.mp3）：程序合成，本仓库原创（`tools/audio/build_music.py`）
+- 紫竹调、小放牛、凤阳花鼓、孟姜女的旋律照埃森民歌集（Essen Folksong Collection，HAN1 第 513、501、509、515 首）的记谱
 - 能弹的曲子都是进入公有领域的民歌和古典小品，编配是本仓库原创（`src/game/music/tunes.ts`、`frets.ts`）

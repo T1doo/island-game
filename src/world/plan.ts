@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', ranch: '牧场小路', bridle: '骑马小道', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', ranch: '牧场小路', bridle: '骑马小道', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路', mirror: '镜海小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -64,7 +64,9 @@ export const POIS: Poi[] = [
   { id: 'cableLow', name: '听涛站', kind: 'building', x: 402, z: -104.5, built: true, blurb: '缆车的海边站，藏在长浪滩北边的椰林里：推动手柄，不到一分钟就上山' },
   { id: 'ranch', name: '云坡牧场', kind: 'landmark', x: 385, z: -53.5, built: true, blurb: '山坡草地上的马场，住着四匹小马：刷毛、喂胡萝卜、自己备鞍，骑上去跳障碍赛，或沿骑马小道一路跑到沙滩' },
   { id: 'mangrove', name: '红树湾', kind: 'water', x: 420.8, z: -159.2, built: true, blurb: '海边的红树林水道：划小木舟穿过树根间的绿荫，亲手种下一棵小红树，到望鹭台看白鹭' },
+  { id: 'mirrorBeach', name: '镜海滩', kind: 'landmark', x: -457, z: 44, built: true, blurb: '退潮后像镜子一样映出天空的沙滩，日出和日落时最美。撒把盐捉蛏子，耙花蛤，回小棚煮一锅鲜' },
   { id: 'turtleBeach', name: '海龟沙滩', kind: 'landmark', x: 431.4, z: 253.6, built: true, blurb: '夜里有大海龟上岸下蛋的安静沙滩：接住龟蛋、埋进孵化场，傍晚捧着小海龟送它们回大海' },
+  { id: 'haulBeach', name: '大网滩', kind: 'landmark', x: 302, z: 294.6, built: true, blurb: '渔村东边的沙滩：吹响海螺，喊大家来拉大网，一起喊号子，大鱼装篓、小鱼放回海里' },
   { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },

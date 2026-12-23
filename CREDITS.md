@@ -15,7 +15,7 @@
 | 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声和汽车喇叭是 CC0 录音（见下面的音频素材），`src/game/vehicles/sound.ts` 让它们随油门变调 |
 | 金刚鹦鹉（红色、蓝黄两种） | `tools/fauna/macaw.py` 用 Blender Python 脚本逐片羽毛生成 |
 | 食物、钓具、16 种鱼、岩钉、绳索枪、滑翔伞、喷气背包、饰品、金币、小柴和小猫的项圈、迷你喷气背包和游泳圈，以及它们的贴图和背包图标 | `tools/held/` 用 Blender Python 脚本建模、绘制并烘焙 |
-| 吉他、尤克里里、木琴、钢鼓、琴架和琴槌 | `tools/held/strings.py`、`tools/held/tuned.py` 用 Blender Python 脚本建模和烘焙；音色是录音，见下面的音频素材 |
+| 吉他、尤克里里、木琴、钢鼓、竹笛、口琴、二胡、琵琶、编钟、琴架和琴槌 | `tools/held/strings.py`、`tools/held/tuned.py`、`tools/held/court.py` 用 Blender Python 脚本建模和烘焙；音色是录音（编钟是合成的），见下面的音频素材 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
 | 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
 | 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
