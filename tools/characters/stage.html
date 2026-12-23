@@ -99,6 +99,16 @@ if (act === 'music') {
   const { Music } = await import('/src/game/music/Music.ts'), inst = q.get('inst') || 'guitar', ctx = { world: terrain, player, input, audio, group, notify() {}, face() {}, store: new Store('x', false), camera: { position: new THREE.Vector3() } };
   music = new Music(ctx, [{ kind: inst, x: 0, z: 0, yaw: 0 }]); await music.load(/dizi|harmonica|erhu|pipa|bells/.test(inst) ? 'court' : 'music'); music.songNo[inst] = num('song', 0); toy = music; ctx.face = () => {};
 }
+// guqin: its table and stool as in the study, song=<number>, own=1 for one's own strings, knees=<metres from the edge of the seat to the middle of the strings>
+let qin = null;
+if (act === 'guqin') {
+  const { Guqin } = await import('/src/game/play/Guqin.ts'), gap = num('knees', 0.37), kit = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/villa/study_kit.glb');
+  const h = player.character.height, k = h / 1.7, top = 0.47, item = (n, z, r) => { const g = new THREE.Group(); g.add(kit.scene.getObjectByName(n)); g.position.z = z; g.rotation.y = r; g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.map) o.material.roughness = 0.7; if (o.material.name) o.material.color.set({ ebony: 0x2a1c14, linen_white: 0xe8e2d2, sage_fabric: 0x8fa088, ceramic: 0xf0ece0, silk_red: 0xb04030 }[o.material.name] ?? 0x6a4028); } }); group.add(g); return g; };
+  item('guqin', gap, Math.PI); item("qin_stool", -0.15, 0); group.updateWorldMatrix(true, true);
+  qin = toy = new Guqin({ world: terrain, player, input, audio, group, notify() {}, face() {}, models: { spawn: () => new THREE.Group(), has: () => false }, store: new Store('x', false), camera: { position: new THREE.Vector3() } });
+  qin.villas = { villas: [{ ready: true, data: { items: [{ n: 'guqin', p: [0, 0, gap], r: Math.PI }] }, group }] }; qin.listener = { begin() {}, play() {}, end() {}, update() {} }; qin.songNo = num('song', 0);
+  player.startPose('chair', { x: 0, z: 0.075 * k, y: Math.max(top - 0.285 * h, -0.025), yaw: 0 });
+}
 if (cliff || high) {
   const inv = new Inventory(false);
   for (const [id, n] of [['piton', 8], ['glider', 1], ['jetpack', 1], ['ropegun', 1]]) inv.add(id, n);
@@ -140,6 +150,9 @@ else if (act === 'fish') {
   else { player.teleport(0, music.hand ? 0 : (/marimba|pan$|bells/.test(q.get('inst')) ? -1 : 1), 0); run(0.3); music.offer(player).act(); }
   while (!music.hand && time < 6) step();
   run(num('wait', 1.2)); if (q.has('own')) music.startOwn(); else if (!q.has('quiet')) { music.begin(); while (music.playing && music.hand.hands.t < 0) step(); }
+  if (q.has('from')) run(num('from', 0));
+} else if (qin) {
+  run(num('wait', 1.5)); if (q.has('own')) qin.startOwn(); else if (!q.has('quiet')) { qin.begin(); while (qin.t < 0) step(); }
   if (q.has('from')) run(num('from', 0));
 } else if (toy) {
   const s = num('side', 1); player.teleport(...{ bell: [1.6, 0.7 * s], deckbell: [0.3, 0.8 * s], drums: [0.2, -1 * s], chime: [0.1, -0.55 * s], well: [1.7, 0.7 * s] }[act], 0);
@@ -190,5 +203,5 @@ times.forEach((t, i) => {
   renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, cam);
 });
 const hipBone = player.character.root.getObjectByName('pelvis').getWorldPosition(new THREE.Vector3()).y - player.character.root.position.y;
-window.__info = { hip: +hipBone.toFixed(3), state: player.state, anim: player.anim, pos: player.pos.toArray().map((v) => +v.toFixed(2)) }; window.__player = player; window.__done = true;
+window.__info = { hip: +hipBone.toFixed(3), state: player.state, anim: player.anim, pos: player.pos.toArray().map((v) => +v.toFixed(2)) }; window.__player = player; window.__step = step; window.__toy = toy; window.__done = true;
 </script></body></html>
