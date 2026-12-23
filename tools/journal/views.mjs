@@ -19,6 +19,7 @@ export const VIEWS = {
   cableTop: [250, 21, 5.4, 3.0, { at: [170, -190.5], y: 103.05, cable: true }], cableLow: [62, 18, 4.4, 2.9, { at: [400, -105.5], y: 7.35, cable: true }],
   phoenix: [150, 21, 5, 4.4],
   mangrove: [60, 11, 2.5, 1.2, { at: [425.3, -159.9], y: 0 }],
+  kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],
   ropeBridge: [276, 27, 5, 0.2, { y: 'deck' }], summit: [48, 27, 11, 5], cliffs: [60, 17, 5, 2], basalt: [48, 21, 6, 3.4, { at: [-570, -255], jet: 13.6 }], stoneArch: [62, 13, 3, 2.4], fall: [0, 27, 5, 1], archery: [262, 8.5, 2, 1.45, { at: [-211, -208.6] }],
   gateIsle: [200, 75, 16, 8], hornIsle: [200, 75, 16, 12], palmIsle: [200, 34, 7, 2],

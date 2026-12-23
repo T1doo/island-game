@@ -90,7 +90,7 @@
 | sfx/cat | cat meow | tuberatanka | [Freesound #110011](https://freesound.org/people/tuberatanka/sounds/110011/) | CC0 |
 | sfx/cat | Cat meow | TRNGLE | [Freesound #362652](https://freesound.org/people/TRNGLE/sounds/362652/) | CC0 |
 | sfx/cat | Cat Meowing | lextrack | [Freesound #333916](https://freesound.org/people/lextrack/sounds/333916/) | CC0 |
-| sfx/purr | Cat Purr / gato ronroneando | yetcop | [Freesound #252645](https://freesound.org/people/yetcop/sounds/252645/) | CC0 |
+| sfx/purr | Cat Purring | Worldsday | [Freesound #449926](https://freesound.org/people/Worldsday/sounds/449926/) | CC0 |
 | sfx/dog | LBS_FX DOG Small Alert Bark001.wav | LittleBigSounds | [Freesound #163459](https://freesound.org/people/LittleBigSounds/sounds/163459/) | CC0 |
 | sfx/dog | Small dog bark | giddster | [Freesound #484297](https://freesound.org/people/giddster/sounds/484297/) | CC0 |
 | sfx/hen | Chicken | D4XX | [Freesound #607245](https://freesound.org/people/D4XX/sounds/607245/) | CC0 |

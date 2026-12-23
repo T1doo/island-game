@@ -87,6 +87,7 @@ export class Post {
   constructor(renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, samples = 4) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
+    G.uCover.value = Math.max(1, Math.min(samples, renderer.capabilities.maxSamples));
     this.composer = new EffectComposer(renderer, target);
     this.plain = new RenderPass(scene, camera);
     this.lens = new LensPass(scene, camera, samples);

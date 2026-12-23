@@ -17,7 +17,7 @@ interface Post { id: string; x: number; y: number; z: number; boards: Board[] }
 
 /** What an arm is painted, as in BaySigns.ts: water, mountain and sights, houses, forest and meadows. */
 const SEA = 0x27788a, HIGH = 0xb8452f, HOUSE = 0xd08a2a, GREEN = 0x4b7a3c;
-const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot']);
+const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot', 'kitchenGarden']);
 /** Height of the first arm and the space between two (the models are `finger_post` and `arm` in tools/blender/bay_signs.py). */
 const FIRST = 2.68, STEP = 0.245;
 /** The painted face of an arm, in metres, and where its middle is along the arm. */
@@ -41,6 +41,7 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'raftDock', at: [170, 87], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'riverBridge', name: '溪谷廊桥' }] },
   { id: 'potteryTurn', at: [196.4, 121], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'pier', name: '老栈桥渔村' }] },
   { id: 'bridge', at: [88, 21], arms: [{ to: 'raftDock', name: '听竹渡' }, 'treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
+  { id: 'gardenTurn', at: [253.6, -2], arms: ['kitchenGarden', 'treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, { to: 'stationSurf', name: '小火车站' }, 'hotSpring', 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'teaTurn', at: [390, 45], arms: ['teaHouse', { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'teaGate', at: [379, 132], arms: [{ text: '茶山梯田', sub: '采茶', towards: [386, 142], tint: GREEN }, { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse'] },
