@@ -18,6 +18,10 @@ export interface Stamp {
   hint?: string;
   /** the name may be read before it is got (the map shows it anyway) */
   open?: boolean;
+  /** the one that counts today: it has a ribbon */
+  now?: boolean;
+  /** something that can be done from here */
+  act?: { text: string; do: () => void };
   /** where it can be marked on the map */
   at?: { x: number; z: number };
 }
@@ -31,6 +35,10 @@ export interface Section {
   /** what the cover says about it, from how many have been got: "去过 12 处" */
   say(n: number): string;
   stamps?(): Stamp[];
+  /** nothing to collect: every stamp is there from the start, and nothing is counted */
+  whole?: boolean;
+  /** a line above the stamps */
+  note?(): string;
   /** results, listed below the stamps */
   marks?(): Mark[];
 }
@@ -204,7 +212,8 @@ export class Journal {
   // ---------------------------------------------------------------- a chapter
   private chapter(box: HTMLElement, s: Section): void {
     const all = s.stamps?.() ?? [], marks = s.marks?.() ?? [], got = all.filter((t) => t.got).length;
-    box.append(this.back(s.title, all.length ? `${got} / ${all.length}` : ''));
+    box.append(this.back(s.title, all.length && !s.whole ? `${got} / ${all.length}` : ''));
+    if (s.note) box.append(el('p', 'jn-note', s.note()));
     if (marks.length && !all.length) box.append(this.list(marks));
     if (all.length) {
       const grid = el('div', 'jn-sheet');
@@ -232,8 +241,8 @@ export class Journal {
   }
 
   private stamp(s: Section, t: Stamp): HTMLElement {
-    const name = t.got || t.open ? t.name : '？', b = button(`jn-stamp ${t.got ? 'got' : 'blank'}${isView(t.art) ? ' view' : ''}`, '', () => this.card(s, t)), paper = el('span', 'jn-paper'), day = this.day(s, t);
-    b.setAttribute('aria-label', t.got ? t.name : `${name}，还没有收进来`);
+    const name = t.got || t.open ? t.name : '？', b = button(`jn-stamp ${t.got || s.whole ? 'got' : 'blank'}${isView(t.art) ? ' view' : ''}${t.now ? ' now' : ''}`, '', () => this.card(s, t)), paper = el('span', 'jn-paper'), day = this.day(s, t);
+    b.setAttribute('aria-label', t.got || s.whole ? t.name : `${name}，还没有收进来`);
     paper.append(this.picture(t), el('span', 'jn-name', name));
     b.append(paper);
     if (t.got && day) { const m = el('span', 'jn-mark'); m.style.setProperty('--lean', `${lean(t.id, 16).toFixed(1)}deg`); m.textContent = day.slice(2); b.append(m); }
@@ -246,14 +255,15 @@ export class Journal {
     this.host.sound('pop');
     const c = el('div', 'jn-card'), in_ = el('div', 'jn-card-in'), words = el('div', 'jn-card-words'), close = () => c.remove(), day = this.day(s, t);
     c.setAttribute('role', 'dialog'); c.addEventListener('click', (e) => { if (e.target === c) close(); });
-    const big = el('div', `jn-stamp ${t.got ? 'got' : 'blank'} big${isView(t.art) ? ' view' : ''}`), paper = el('span', 'jn-paper');
+    const big = el('div', `jn-stamp ${t.got || s.whole ? 'got' : 'blank'} big${isView(t.art) ? ' view' : ''}`), paper = el('span', 'jn-paper');
     paper.append(this.picture(t)); big.append(paper);
     words.append(el('h3', '', t.got || t.open ? t.name : '还没遇见'));
-    if (t.got && t.value) words.append(el('strong', '', t.value));
+    if ((t.got || s.whole) && t.value) words.append(el('strong', '', t.value));
     const text = t.got ? t.text : t.hint ?? t.text;
     if (text) words.append(el('p', '', text));
     if (day) words.append(el('small', '', `${day} 收进手账`));
     const acts = el('div', 'jn-acts');
+    if (t.act) acts.append(button('jn-act go', t.act.text, () => { t.act!.do(); close(); this.fill(true); }));
     if (t.at && (t.got || t.open)) acts.append(button('jn-act', '在地图上标出来', () => { this.host.mark({ id: `journal-${t.id}`, name: t.name, x: t.at!.x, z: t.at!.z }); this.host.notify(`地图上标好了：${t.name}`); close(); }));
     acts.append(button('jn-act plain', '合上', close));
     words.append(acts);
