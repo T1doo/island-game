@@ -15,7 +15,7 @@ function petal(): THREE.BufferGeometry {
   return b.build();
 }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), SPOT = { x: 0, z: 0 };
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
 
 /** What flutters right before the eyes would fill the picture: it is let shrink away there. Those further off are drawn larger, or they would be lost against the leaves. */
 const seen = (cam: THREE.Vector3, p: THREE.Vector3): number => { const q = cam.distanceToSquared(p); return THREE.MathUtils.smoothstep(q, 0.12, 0.7) * (1 + 2.2 * THREE.MathUtils.smoothstep(q, 5, 110)); };
@@ -24,7 +24,7 @@ const seen = (cam: THREE.Vector3, p: THREE.Vector3): number => { const q = cam.d
 export class PetalFall {
   private meshes: THREE.InstancedMesh[];
   private n = 0;
-  /** x, y, z, vx, vy, vz, turn, phase, size, floor, age on the ground (-1 in the air), until the ground is felt for again */
+  /** x, y, z, vx, vy, vz, turn, phase, size, floor, age on the ground (-1 in the air, less while it appears), until the ground is felt for again */
   private d = new Float32Array(MANY * 12);
   private color = new Float32Array(MANY * 3);
   private due = 0; private look = 0;
@@ -62,15 +62,14 @@ export class PetalFall {
     for (let i = 0; i < count; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * wide; this.add(x + Math.cos(a) * r, y + Math.random() * 1.2, z + Math.sin(a) * r, 0, -0.3, 0, gold); }
   }
 
-  /** A spot under one of the crowns, from which the wind carries a petal to where one is looking: the best of five taken at random. */
-  private from(cam: THREE.Vector3, wx: number, wz: number): Valley['crowns'][number] {
-    const e = this.ctx.camera.matrixWorld.elements, tx = cam.x - e[8] * 8 - wx * 2.6, tz = cam.z - e[10] * 8 - wz * 2.6;
-    let best = this.crowns[0], d = Infinity;
-    for (let i = 0; i < 5; i++) {
-      const c = this.crowns[Math.floor(Math.random() * this.crowns.length)], a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r * 0.92, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, q = (x - tx) ** 2 + (z - tz) ** 2;
-      if (q < d) { d = q; best = c; SPOT.x = x; SPOT.z = z; }
-    }
-    return best;
+  /** One more on its way down with the wind (wx, wz), at any height, where one is looking and not far from a crown. */
+  private blown(cam: THREE.Vector3, wx: number, wz: number): void {
+    const e = this.ctx.camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 10, x = cam.x - e[8] / l * 9 - wx + Math.cos(a) * r, z = cam.z - e[10] / l * 9 - wz + Math.sin(a) * r;
+    const c = this.crowns.find((q) => Math.hypot(q.x - x, q.z - z) < q.r + 6);
+    if (!c) return;
+    const g = this.ctx.world.terrainAt(x, z), o = this.n * 12;
+    this.add(x, g + 0.8 + Math.random() * Math.max(1, Math.min(6, c.y + 1 - g)), z, wx, -0.7, wz, c.gold);
+    this.d[o + 10] = -1.4;        // it grows out of nothing in 0.4 s
   }
 
   private drop(i: number): void {
@@ -88,11 +87,10 @@ export class PetalFall {
       this.crowns = this.valley.group.visible ? this.valley.crowns.filter((c) => Math.hypot(c.x - cam.x, c.z - cam.z) < NEAR + c.r) : [];
     }
     if (this.crowns.length) {
-      this.due = Math.min(6, this.due + dt * (Math.min(this.crowns.length, 8) / 8) * (6 + 150 * gust));
+      this.due = Math.min(6, this.due + dt * (Math.min(this.crowns.length, 8) / 8) * (9 + 170 * gust));
       while (this.due >= 1) {
         this.due--;
-        const c = this.from(cam, wx, wz);
-        if (this.n < MANY - 60) this.add(SPOT.x, c.y + Math.random() * 1.4, SPOT.z, 0, -0.3, 0, c.gold);      // (sixty are kept back for a handful)
+        if (this.n < MANY - 60) this.blown(cam, wx, wz);      // (sixty are kept back for a handful)
       }
     }
     const { d, n } = this;
@@ -101,6 +99,7 @@ export class PetalFall {
       const o = i * 12;
       if (d[o + 10] >= 0) { d[o + 10] += dt * (1 + 2.5 * gust); if (d[o + 10] > LIE + d[o + 7]) this.drop(i); continue; }
       if ((d[o + 11] -= dt) <= 0) { const w = this.ctx.world; d[o + 9] = w.groundAt(d[o], d[o + 2], d[o + 1] + 0.2) + 0.012; d[o + 11] = d[o + 1] - d[o + 9] > 2 ? 0.8 : 0.16; }
+      if (d[o + 10] < -1) d[o + 10] = Math.min(-1, d[o + 10] + dt);
       // they tumble: now flat and slow, now on edge and faster, and slip to one side
       const f = d[o + 7] + time * (2.3 + 0.7 * d[o + 8]), k = 1 - Math.exp(-dt * 2.3);
       d[o + 3] += (wx + Math.sin(f) * 0.62 - d[o + 3]) * k; d[o + 5] += (wz + Math.cos(f * 0.83 + 1) * 0.62 - d[o + 5]) * k; d[o + 4] += (-0.78 - 0.34 * Math.sin(f * 2) - d[o + 4]) * k;
@@ -110,7 +109,7 @@ export class PetalFall {
     for (let i = 0; i < this.n; i++) {
       const o = i * 12, lies = d[o + 10] >= 0, f = d[o + 7] + time * (2.3 + 0.7 * d[o + 8]);
       if (lies) E.set(0.1 * Math.sin(d[o + 7] * 5), d[o + 6], 0.1 * Math.cos(d[o + 7] * 3), 'YXZ'); else E.set(Math.sin(f) * 0.95, d[o + 6], Math.cos(f * 0.83) * 0.95, 'YXZ');
-      M.compose(P.set(d[o], d[o + 1], d[o + 2]), Q.setFromEuler(E), S.setScalar(d[o + 8] * seen(cam, P) * (lies ? 1 - THREE.MathUtils.smoothstep(d[o + 10], LIE + d[o + 7] - 1.2, LIE + d[o + 7]) : 1)));
+      M.compose(P.set(d[o], d[o + 1], d[o + 2]), Q.setFromEuler(E), S.setScalar(d[o + 8] * seen(cam, P) * (lies ? 1 - THREE.MathUtils.smoothstep(d[o + 10], LIE + d[o + 7] - 1.2, LIE + d[o + 7]) : Math.min(1, 1 + (d[o + 10] + 1) / 0.4))));
       for (const m of this.meshes) m.setMatrixAt(i, M);
     }
     for (const m of this.meshes) {
