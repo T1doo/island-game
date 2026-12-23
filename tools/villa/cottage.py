@@ -19,6 +19,11 @@ YARD = -0.36                       # the ground in front: two steps down
 H = EXT / 2
 
 
+# what hangs before the windows of each house, and the lengths it is made in
+CLOTH = {'hai': 'linen', 'liu': 'coral', 'mi': 'teal', 'tang': 'sand', 'gui': 'sage', 'peng': 'indigo', 'shi': 'sand'}
+CURTAINS = (1.0, 1.15, 1.3)
+
+
 def win(c, w=1.1, sill=0.85, head=2.1, sh=None, panes=2, bar=0.62, **kw):
     """A window with its middle at `c` along the wall; `sh` a pair of shutters of that paint; `bar` a crossbar at that part of its height."""
     return dict(at=c - w / 2, w=w, sill=sill, head=head, kind='glass', panes=panes, transoms=((head - sill) * bar,) if bar else (), shutters=sh, **kw)
@@ -68,11 +73,29 @@ class Cottage:
                 q.setdefault('swing', inward)
         p = (a, c, b, c) if along_x else (c, a, c, b)
         v.wall(*p, y0, y1, t, mats, openings=ops, lm=lm, lod=lod, skirt=skirt)
+        if inside_cloth := CLOTH.get(self.name):
+            for q in ops:
+                if q.get('kind') == 'glass' and not q.get('round') and 0.6 < q.get('sill', 0) < 1.5:
+                    self.drape(along_x, c, q, y0, inward, inside_cloth)
         k = first
         for q in sorted(ops, key=lambda q: q['at']):
             if q.get('kind') == 'door':
                 self.leaf(v.doors[k][0], along_x, c, q, y0)
                 k += 1
+
+    def drape(self, along_x, c, q, y0, inward, cloth):
+        """A rod over a window inside, and a curtain drawn aside at each end of it."""
+        f, top = c + inward * H, y0 + q['head'] + 0.06
+        a, b = q['at'], q['at'] + q['w']
+        self.v._bx(self.v.trim, along_x, a - 0.2, b + 0.2, top - 0.008, top + 0.008, *sorted((f + inward * 0.062, f + inward * 0.078)), 'black_metal')
+        for x in (a - 0.17, b + 0.17):
+            self.v._bx(self.v.trim, along_x, x - 0.008, x + 0.008, top - 0.012, top + 0.012, *sorted((f, f + inward * 0.075)), 'black_metal')
+        long = min(CURTAINS, key=lambda n: abs(n - (q['head'] - q['sill'] + 0.02)))
+        yaw = {(True, 1): 0, (True, -1): 180, (False, 1): 90, (False, -1): -90}[(along_x, inward)]
+        for x, left in ((a + 0.02, True), (b - 0.02, False)):
+            # the item is made for the left end as one looks at it from the room; +x of it runs along the wall as `yaw` turns it
+            away = left == (yaw in (0, -90))
+            self.v.put(f"v_curtain_{cloth}_{round(long * 100)}{'' if away else 'm'}", *((x, top, f + inward * 0.07) if along_x else (f + inward * 0.07, top, x)), yaw)
 
     def leaf(self, g, along_x, c, q, y0):
         """Joinery on a door leaf: planks with ledges, or stiles, rails and panels, with an iron latch plate."""
@@ -318,6 +341,11 @@ class Cottage:
             p.block(at - steps / 2, -2.6, z1 + k * 0.32, at + steps / 2, y, z1 + (k + 1) * 0.32, 'stone_grey', skip='DN', lm=0.45)
         n = max(1, round((L - 0.3) / 2.1))
         xs = [x0 + 0.14 + (L - 0.28) * i / n for i in range(n + 1)]
+        inner = [x for x in xs[1:-1] if abs(x - at) > steps / 2 + 0.05]
+        if len(inner) < len(xs) - 2:                                                                          # none stands before the steps
+            inner = sorted([*inner, *(x for x in (at - steps / 2 - 0.12, at + steps / 2 + 0.12) if x0 + 0.5 < x < x1 - 0.5 and all(abs(x - q) > 0.5 for q in inner))])
+        xs = [xs[0], *inner, xs[-1]]
+        n = len(xs) - 1
         zp = z1 - 0.12
         ye = eave
         yp = ye + pitch * 0.36 - 0.02                                                                         # underside over the posts

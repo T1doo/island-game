@@ -41,7 +41,19 @@ def box_flowers(k, seed=1, petals=('petal_pink', 'petal_white', 'wool_red')):
             leaf(k, x + rnd.uniform(-0.02, 0.02), 0.02 - j * 0.055, 0.1 + 0.02 * min(j, 2), rnd.uniform(0.6, 2.5), -0.35, 0.075, 0.045, 'leaf')
     for i in range(9):
         front = i % 3 == 0
-        bloom(k, rnd.uniform(-0.23, 0.23), rnd.uniform(0.0, 0.05) if front else rnd.uniform(0.1, 0.17), rnd.uniform(0.09, 0.13) if front else rnd.uniform(-0.06, 0.07), rnd.uniform(0.028, 0.04), rnd.choice(petals), rnd)
+        bloom(k, rnd.uniform(-0.23, 0.23), rnd.uniform(0.0, 0.05) if front else rnd.uniform(0.1, 0.17), rnd.uniform(0.09, 0.13) if front else rnd.uniform(-0.06, 0.07), rnd.uniform(0.034, 0.048), rnd.choice(petals), rnd)
+
+
+@item('v_box_bloom')
+def box_bloom(k, seed=11, petals=('petal_pink', 'petal_white', 'wool_red', 'lemon')):
+    """What opens when half a metre of window box has been watered: the game lets it grow out of the box."""
+    rnd = random.Random(seed)
+    for i in range(13):
+        x, z, y = -0.23 + 0.46 * i / 12, rnd.uniform(-0.05, 0.11), rnd.uniform(0.08, 0.2)
+        k.tube([(x * 0.85, 0.0, z * 0.6), (x, y - 0.004, z)], 0.0035, 'leaf', seg=4)
+        bloom(k, x, y, z, rnd.uniform(0.045, 0.06), petals[i % len(petals)], rnd)
+    for i in range(8):
+        leaf(k, rnd.uniform(-0.23, 0.23), 0.02, rnd.uniform(-0.04, 0.09), rnd.random() * 6.28, rnd.uniform(0.5, 1.0), 0.13, 0.05, 'leaf')
 
 
 variant('v_box_flowers_b', 'v_box_flowers', seed=5, petals=('petal_white', 'lemon', 'petal_white'))
@@ -227,6 +239,27 @@ def sink(k, paint='white', w=1.1):
 
 
 paints('v_sink', 'sea', 'sage', 'mustard', 'red')
+
+
+@item('v_curtain')
+def curtain(k, cloth='linen', long=1.15, s=1):
+    """One curtain drawn to the left end of a window (`s` -1: to the right), hanging from a rod at its origin, tied back."""
+    n, rows = 14, []
+    for v, wide, off, amp in ((0.0, 0.34, 0.0, 0.016), (0.03, 0.34, 0.0, 0.02), (0.3, 0.32, -0.012, 0.024), (0.52, 0.22, -0.05, 0.02), (0.62, 0.15, -0.075, 0.013), (0.66, 0.15, -0.075, 0.013), (0.76, 0.21, -0.055, 0.02), (1.0, 0.27, -0.035, 0.026)):
+        rows.append([(s * (off + wide * (i / n - 0.5)), 0.02 - v * long, amp * math.sin(i * 2.25 + v * 1.3)) for i in range(n + 1)])
+    k.strip(rows, cloth), k.strip([r[::-1] for r in rows], cloth)
+    y = 0.02 - 0.64 * long
+    ring = [(s * (-0.075 + 0.082 * math.cos(a)), y + 0.012 * math.sin(a), 0.024 * math.sin(a)) for a in (i * math.pi / 5 for i in range(11))]
+    k.tube(ring, 0.009, 'towel_sand' if cloth != 'sand_fabric' else 'linen', seg=5)
+    for i in range(5):
+        x = s * 0.34 * (i / 4 - 0.5)
+        k.tube([(x, 0.0, 0.011), (x, 0.011, 0), (x, 0, -0.011), (x, -0.011, 0), (x, 0.0, 0.011)], 0.0025, 'black_metal', seg=4)
+
+
+for _c, _m in (('linen', 'linen'), ('coral', 'coral_fabric'), ('teal', 'teal_fabric'), ('sand', 'sand_fabric'), ('sage', 'sage_fabric'), ('indigo', 'indigo')):
+    for _l in (100, 115, 130):
+        for _s, _e in ((1, ''), (-1, 'm')):
+            variant(f'v_curtain_{_c}_{_l}{_e}', 'v_curtain', cloth=_m, long=_l / 100, s=_s)
 
 
 def on_bread(k, w):
@@ -540,4 +573,4 @@ import village_things  # noqa: E402,F401  (bedrooms, lamps, walls, what is their
 import village_yard  # noqa: E402,F401  (what stands outside)
 
 # moved by the game itself (src/game/village)
-ALSO = ('v_well_drum', 'v_well_bucket', 'v_well_bucket_full', 'v_well_rope', 'v_axe', 'v_log', 'v_log_half', 'v_can', 'v_basket', 'v_basket_full', *('v_wash_' + c for c in ('sheet', 'towel', 'quilt', 'cloth', 'shirt')))
+ALSO = ('v_box_bloom', 'v_well_drum', 'v_well_bucket', 'v_well_bucket_full', 'v_well_rope', 'v_axe', 'v_log', 'v_log_half', 'v_can', 'v_basket', 'v_basket_full', *('v_wash_' + c for c in ('sheet', 'towel', 'quilt', 'cloth', 'shirt')))

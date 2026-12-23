@@ -35,6 +35,7 @@ def build():
     for name, (x, z, y, q) in HOUSES.items():
         h = globals()[name]()
         getattr(rooms, name)(h)
+        swap([h.v.trim], 'walnut', h.frame)         # the skirting boards
         place(v, h.v, x, y, z, q)
     rooms.outdoors(v)
     inside = v.col.extra['indoor']

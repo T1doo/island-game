@@ -440,6 +440,10 @@ variant('v_pots_b', 'v_pots', seed=4)
 @item('v_treebench')
 def tree_bench(k, r0=0.72, r1=1.16, h=0.44, n=8):
     """A bench all round the big tree: eight boards' width of seat, a back towards the trunk."""
+    for i in range(18):                                                # a low kerb of field stones, earth inside it
+        with k.push(0, 0, 0, yaw=i * 20 + 7):
+            k.box(0.55, -0.1, -0.1, 0.69, 0.1 + 0.018 * (i % 3), 0.1, 'fieldstone', r=0.025, seg=1)
+    k.cyl(0, 0.05, 0, 0.6, 0.02, 'soil', seg=20)
     for i in range(n):
         a0, a1 = (i - 0.5) * 2 * math.pi / n, (i + 0.5) * 2 * math.pi / n
         P = lambda r, a: (math.cos(a) * r / math.cos(math.pi / n), math.sin(a) * r / math.cos(math.pi / n))                       # noqa: E731

@@ -1076,7 +1076,7 @@ export class Game {
       where: (x, z) => {
         const at = this.player.pos, zone = this.cave.zoneName(at) ?? this.world.meta.zoneNames[this.world.zoneAt(x, z)], near = this.cave.under.active ? null : POIS.filter((p) => p.built && p.kind !== 'spawn').map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) })).sort((a, b) => a.d - b.d)[0];
         const poi = near && near.d < 24 ? near.p : null;
-        return { poi: poi?.id ?? '', place: this.villas.zoneName(at) ?? poi?.name ?? zone, zone };
+        return { poi: poi?.id ?? '', place: this.villas.placeName(at) ?? poi?.name ?? zone, zone };
       },
       weather: () => (this.weather.rainbow > 0.35 ? 'rainbow' : this.weather.happening || this.weather.kind),
       emote: (clip) => this.emotes.do(clip), canEmote: () => this.emotes.ready && !this.play.ride,
@@ -1651,7 +1651,7 @@ export class Game {
     const deepZone = this.cave.zoneName(p);
     this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
-      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
+      clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.placeName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,
       hint: paused ? '' : this.interact.hint, prompt: paused ? null : this.interact.prompt, bag: { coconut: this.pantry.coconut, banana: this.pantry.banana, raw: this.pantry.raw.length, cooked: this.pantry.cooked.length },
     });

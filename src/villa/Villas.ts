@@ -233,6 +233,12 @@ export class Villas {
 
   zoneName(pos: THREE.Vector3): string | null { return this.at(pos)?.site.name ?? null; }
 
+  /** Like `zoneName`, but also out of doors in a village: its square and gardens are part of it. */
+  placeName(pos: THREE.Vector3): string | null {
+    const v = this.villas.find(({ site: s }) => { if (!s.ground) return false; const [x0, z0, x1, z1] = s.flat; return pos.x - s.x > x0 && pos.x - s.x < x1 && pos.z - s.z > z0 && pos.z - s.z < z1; });
+    return v?.site.name ?? this.zoneName(pos);
+  }
+
   /** Interaction provider: doors, seats and beds, light switches. */
   readonly provider = (player: PlayerLike): VillaOffer | null => {
     for (const v of this.villas) {
