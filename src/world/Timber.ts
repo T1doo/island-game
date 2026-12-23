@@ -21,7 +21,7 @@ export class TimberKit {
     const planks: FoliageOpts = { kind: 'tri-wood', windAmp: 0, barkTex: t.wood_c, barkNormal: t.wood_n, barkScale: 1.05 };
     const plain: FoliageOpts = { kind: 'solid', windAmp: 0 };
     this.planks = makePropMaterial(planks); this.plain = makePropMaterial(plain);
-    this.cloth = makePropMaterial({ kind: 'frond', windAmp: 0.9 });
+    this.cloth = makePropMaterial({ kind: 'frond', cloth: true, windAmp: 0.9 });
     this.depth = { planks: makeDepthMaterial(planks), plain: makeDepthMaterial(plain) };
   }
 }
