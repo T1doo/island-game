@@ -1,5 +1,6 @@
 import { FIGURES, SIGHTS, type Sight } from './catalogue';
 import { dice, sight, star } from './draw';
+import { MoonRabbit, PLACE } from './rabbit';
 import './stars.css';
 
 const RAD = Math.PI / 180, WIDE = 62, CLOSE = 0.9, SAVE = 'island.stars.v1';
@@ -16,6 +17,7 @@ export class StarGaze {
   onClose: () => void = () => {};
   onFind: (all: boolean) => void = () => {};
   onKeep: ((picture: HTMLCanvasElement) => void) | null = null;
+  readonly rabbit = new MoonRabbit();
   private root = el('div', 'sg');
   private canvas = el('canvas', 'sg-sky');
   private list = el('div', 'sg-list');
@@ -89,7 +91,7 @@ export class StarGaze {
   }
   close(): void {
     if (!this.isOpen) return;
-    this.isOpen = false; cancelAnimationFrame(this.frame); this.fingers.clear();
+    this.isOpen = false; this.rabbit.reset(); cancelAnimationFrame(this.frame); this.fingers.clear();
     (document.activeElement as HTMLElement | null)?.blur?.();
     this.root.classList.remove('open'); document.documentElement.classList.remove('talking'); this.onClose();
   }
@@ -149,7 +151,13 @@ export class StarGaze {
   private step(dt: number): void {
     this.fov += (this.fovTo - this.fov) * (1 - Math.exp(-dt * 9));
     if (!this.fingers.size && (Math.abs(this.vx) > 1e-4 || Math.abs(this.vy) > 1e-4)) { const k = Math.exp(-dt * 5); this.vx *= k; this.vy *= k; this.move(this.vx, this.vy); }
-    this.draw(); this.look(dt);
+    this.draw(); this.look(dt); this.rabbit.step(dt, this.moonWatched());
+  }
+  /** The moon large and in the middle, its dark patch well inside the glass. */
+  private moonWatched(): boolean {
+    if (this.night < 0.6 || this.fov > 4.5) return false;
+    const { s, v } = this.sights[0], p = this.spot(v), n = this.size, half = s.size * RAD * this.scale / 2;
+    return !!p && Math.hypot(p[0] - n / 2, p[1] - n / 2) < Math.max(n * 0.2, half * 0.6) && Math.hypot(p[0] + PLACE.x * half - n / 2, p[1] + PLACE.y * half - n / 2) < n * 0.4;
   }
   private spot(v: V3): [number, number] | null {
     const z = dot(v, this.f);
@@ -198,6 +206,7 @@ export class StarGaze {
       const p = this.spot(v), w = s.size * RAD * this.scale;
       if (!p || p[0] < -w * 3 || p[1] < -w * 3 || p[0] > n + w * 3 || p[1] > n + w * 3) continue;
       sight(x, s.kind, p[0], p[1], w, Math.min(1, Math.max(0, (s.near * 2.2 - this.fov) / (s.near * 1.6))), N < 0.3 ? 0 : N);
+      if (s.kind === 'moon') this.rabbit.draw(x, p[0], p[1], w);
       if (this.found.has(s.id) && w < n * 0.4 && s.kind !== 'star') this.word(x, s.name, p[0], p[1] + Math.max(16 * unit, w * 0.62 + 12 * unit), 13 * unit, 'rgba(255,217,145,.92)', 'center');
     }
     // cross hairs, very fine
