@@ -30,12 +30,13 @@ export class Inventory {
     this.gifts();
   }
 
-  /** The parrot, the jetpack and the lantern belong to the player from the first day. */
+  /** The parrot, the jetpack, the lantern and the umbrella belong to the player from the first day. */
   private gifts(): void {
     const d = this.data;
     if (d.items.parrot === undefined) { d.items.parrot = 1; d.worn.push('parrot'); }
     if (!d.items.jetpack) d.items.jetpack = 1;
     if (!d.items.lantern) d.items.lantern = 1;
+    if (!d.items.umbrella) d.items.umbrella = 1;
   }
 
   onChange(fn: () => void): void { this.listeners.push(fn); }
@@ -95,7 +96,7 @@ export class Inventory {
   }
   removePiton(index: number): void { this.data.pitons.splice(index * 6, 6); this.commit(); }
 
-  /** Forget everything: chests close again and the bag is empty. The parrot, the jetpack and the lantern stay. */
+  /** Forget everything: chests close again and the bag is empty. The parrot, the jetpack, the lantern and the umbrella stay. */
   reset(): void {
     this.data = EMPTY();
     this.gifts();
