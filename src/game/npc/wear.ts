@@ -70,6 +70,9 @@ export const THINGS = {
   tray: { model: 'tray', place: { on: 'palmL', level: true } },
   trayFull: { model: 'trayFull', place: { on: 'palmL', level: true } },
   stemGlass: { model: 'stemGlass', place: { on: 'fistL' }, small: true },
+  /** at the long table of 七日滩 (days.glb) */
+  feastCup: { model: 'feastCup', place: { on: 'fistR', at: [0, -0.04, 0] }, small: true },
+  chopsticks: { model: 'dayChopsticks', place: { on: 'fistR' }, small: true },
   glassCloth: { model: 'glassCloth', place: { on: 'fistR' }, small: true },
   shaker: { model: 'shaker', place: { on: 'both', low: 'r' }, small: true },
   turner: { model: 'turner', place: { on: 'fistR', turn: [Math.PI / 2 + 0.35, 0, 0] }, small: true },
