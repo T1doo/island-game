@@ -386,6 +386,13 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     hips: { dy: -0.04, z: -0.16, pitch: 0.12 }, sway: 0.03, spine: [0.16, 0, 0], handDir: [-0.75, 0.45, 0.5], grip: 0.5, footDir: [-0.35, -0.2, 0.9], toeIn: 0,
   });
 
+  // ---- a ladder: upright in front of the rungs, the knees come up forwards between the rails (Grasp.ladder puts hands and feet on the rungs)
+  climbing('ladder', {
+    hand: { x: 0.17, z: 0.29, low: H + 0.34, high: H + 0.8, bend: [0.4, -1, -0.25] },
+    foot: { x: 0.12, z: 0.17, low: 0.08, high: 0.54, bend: [0.16, 0.3, 1] },
+    hips: { dy: -0.02, z: -0.16, pitch: -0.05 }, sway: 0.025, spine: [0.15, 0, 0], handDir: [-0.5, 0.75, 0.45], grip: 0.85, footDir: [0.1, 0.05, 1], toeIn: 0,
+  });
+
   // ---- at the top of the tree: legs gripping, both hands working overhead
   // (one hand steadies the fruit from below, the other reaches over it, closes, twists it off its stalk and brings it down)
   const working = (up: number, turn: number, near: V3, far: V3, holdL: number, holdR: number): BodyPose => ({

@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 
 /**
- * A shirt tucked into a skirt: the cloth below the waistband is left out, and the last few centimetres above it are drawn in to the band.
- * Worked out once per shirt and shared by everyone who wears it so.
+ * A shirt tucked into a skirt, or a swimsuit into shorts: the cloth below the waistband is left out, and the last few centimetres above it are drawn in to the band.
+ * Worked out once per shirt and band and shared by everyone who wears it so.
  */
-const tucked = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const tucked = new WeakMap<THREE.BufferGeometry, Map<THREE.BufferGeometry, THREE.BufferGeometry>>();
 const BINS = 48, REACH = 0.075;
 
 export function tuckInto(shirt: THREE.BufferGeometry, band: THREE.BufferGeometry): THREE.BufferGeometry {
-  const known = tucked.get(shirt);
+  let mine = tucked.get(shirt);
+  if (!mine) tucked.set(shirt, mine = new Map());
+  const known = mine.get(band);
   if (known) return known;
   const b = band.getAttribute('position'), box = new THREE.Box3().setFromBufferAttribute(b as THREE.BufferAttribute), top = box.max.y, cz = (box.max.z + box.min.z) / 2;
   // how wide the band is in each direction
@@ -26,6 +28,6 @@ export function tuckInto(shirt: THREE.BufferGeometry, band: THREE.BufferGeometry
   const src = shirt.index!, kept: number[] = [];
   for (let i = 0; i < src.count; i += 3) { const f = [0, 1, 2].map((e) => src.getX(i + e)); if (f.some((v) => p.getY(v) > line - 0.004)) kept.push(...f); }
   g.setIndex(kept); g.boundingSphere = shirt.boundingSphere; g.boundingBox = shirt.boundingBox;
-  tucked.set(shirt, g);
+  mine.set(band, g);
   return g;
 }
