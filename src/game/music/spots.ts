@@ -15,7 +15,7 @@ export const MUSIC_SPOTS: MusicSpot[] = [
   // on the end of the old pier, between two benches: one sits down on the bench beside it, with the evening sea across the water
   { kind: 'harmonica', x: 254.72, z: 348.17, y: 1.55, yaw: -Math.PI / 2, seat: { x: 254.69, z: 347.2, y: 2.0, yaw: -Math.PI / 2 } },
   // on the veranda of 云汤山居, by the wall; the player looks out over the garden and the steaming pool
-  { kind: 'dizi', x: -41.25, z: -306.95, y: 84.95, yaw: -Math.PI / 2, front: -Math.PI / 2 },
+  { kind: 'dizi', x: -41.25, z: -310.1, y: 84.95, yaw: -Math.PI / 2, front: -Math.PI / 2 },
   // in the hall of 云岫茶舍, for the guests at their tables
   { kind: 'erhu', x: 389.35, z: 116, y: 20.4, yaw: 0, seat: { x: 388.55, z: 115.95, y: 20.836, yaw: -0.3, stool: true } },
   // 栖云小筑: at the foot of the couch, over the clouds

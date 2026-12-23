@@ -65,6 +65,7 @@ export const POIS: Poi[] = [
   { id: 'mangrove', name: '红树湾', kind: 'water', x: 420.8, z: -159.2, built: true, blurb: '海边的红树林水道：划小木舟穿过树根间的绿荫，亲手种下一棵小红树，到望鹭台看白鹭' },
   { id: 'mirrorBeach', name: '镜海滩', kind: 'landmark', x: -457, z: 44, built: true, blurb: '退潮后像镜子一样映出天空的沙滩，日出和日落时最美。撒把盐捉蛏子，耙花蛤，回小棚煮一锅鲜' },
   { id: 'turtleBeach', name: '海龟沙滩', kind: 'landmark', x: 431.4, z: 253.6, built: true, blurb: '夜里有大海龟上岸下蛋的安静沙滩：接住龟蛋、埋进孵化场，傍晚捧着小海龟送它们回大海' },
+  { id: 'haulBeach', name: '大网滩', kind: 'landmark', x: 302, z: 294.6, built: true, blurb: '渔村东边的沙滩：吹响海螺，喊大家来拉大网，一起喊号子，大鱼装篓、小鱼放回海里' },
   { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },
   { id: 'park', name: '鲸歌游乐园', kind: 'landmark', x: -241, z: 214, built: true, blurb: '泻湖和湾景别墅之间的海边游乐园：摩天轮、旋转木马、碰碰车，还有一趟冲到海面上的过山车；广场边能买棉花糖和爆米花' },
   { id: 'parkCarousel', name: '海洋旋转木马', kind: 'landmark', x: -244, z: 233, built: true, blurb: '骑上鲸、海马和蝠鲼转圈圈，坐外圈的话，伸手能摘到金色的铜环' },

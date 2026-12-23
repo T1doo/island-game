@@ -25,7 +25,7 @@ export interface AtlasOptions {
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 /** The places by how much they are wanted: where names would touch, on the map and on the board in the bay, the later one is left out. */
 const WANTED = ['summit', 'market', 'ship', 'restaurant', 'hotel', 'cafe', 'football', 'park', 'cave', 'teaHouse', 'hotSpring', 'pool', 'lighthouse', 'villa-V1', 'forestLake', 'pottery', 'banyan', 'cableLow', 'cableTop', 'stationTea', 'stationHamlet', 'stationSurf',
-  'mangrove', 'turtleBeach', 'mirrorBeach', 'windmill', 'balloon', 'treeHouse', 'kitchenGarden', 'pier', 'raftDock', 'raftStage', 'climbing', 'basalt', 'star', 'spring', 'study', 'meadow', 'watchtower', 'wreck', 'cliffs', 'villa-V5', 'villa-V6', 'riverBridge', 'surf', 'perch', 'ropeBridge', 'pavilion',
+  'mangrove', 'turtleBeach', 'haulBeach', 'mirrorBeach', 'windmill', 'balloon', 'treeHouse', 'kitchenGarden', 'pier', 'raftDock', 'raftStage', 'climbing', 'basalt', 'star', 'spring', 'study', 'meadow', 'watchtower', 'wreck', 'cliffs', 'villa-V5', 'villa-V6', 'riverBridge', 'surf', 'perch', 'ropeBridge', 'pavilion',
   'archery', 'mushrooms', 'lodge', 'grove', 'beachsports', 'bambooGrove', 'plot', 'lagoonDock', 'gateIsle', 'hornIsle', 'palmIsle', 'seaTemple', 'blueHole', 'islet', 'stoneHeads', 'stoneRing', 'villa-V8', 'villa-V7', 'trailhead', 'fork', 'bell', 'camp', 'trader'];
 const wanted = new Map(WANTED.map((id, i) => [id, i]));
 const want = (id: string): number => wanted.get(id) ?? WANTED.length;
