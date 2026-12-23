@@ -16,6 +16,8 @@ export interface Work {
   done?: (finished: boolean) => void;
   /** how far before it the knees go down (further off in first person, where the eyes are) */
   far?: number;
+  /** first person: how far down the eyes may turn (Touch's `steep`) */
+  steep?: number;
   /** which way to face; left out: from where the player comes */
   yaw?: number;
   /** when the hands are in place this frame: the moment to put into them what they hold */
@@ -46,7 +48,7 @@ export class Knees {
       AHEAD.set(Math.sin(yaw), 0, Math.cos(yaw)); LEFT.set(Math.cos(yaw), 0, -Math.sin(yaw));
       this.ctx.face(yaw, own ? 1 : 0.5, 0.8);
       const over = (g?: Guide): Guide | undefined => g && ((t, c) => (this.work === w && t < w.seconds - 0.25 ? g(t, c) : false));
-      pl.touch.start({ seconds: Math.max(w.seconds, w.most ?? 0), bow: own ? 0.8 : 0.95, back: own ? -0.5 : 0, eyes: new THREE.Vector3(w.at.x, w.at.y + 0.1, w.at.z), R: over(w.hands.R), L: over(w.hands.L), held: w.held });
+      pl.touch.start({ seconds: Math.max(w.seconds, w.most ?? 0), bow: own ? 0.8 : 0.95, back: own ? -0.5 : 0, eyes: new THREE.Vector3(w.at.x, w.at.y + 0.1, w.at.z), R: over(w.hands.R), L: over(w.hands.L), held: w.held, steep: w.steep });
     });
   }
 

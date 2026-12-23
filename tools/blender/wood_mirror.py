@@ -24,7 +24,7 @@ CREAM, BLUE, BRASS = hexc('#f4efe2'), hexc('#2f6f96'), hexc('#c99a45')
 SALT = hexc('#8a8676')                     # where the sea reaches: dark, with weed and barnacles
 # boards: half width, height on the sand and over the flat, where they begin, slope down, run level, widen to the stage and end
 HALF, Y0, Y1, W0, WA, WB, WC, WD, STAGE = 0.85, 1.5, 0.64, -6.0, 0.0, 12.0, 31.0, 35.6, 2.3
-ARM = (0.85, 4.75, -0.5, 0.65)             # from the boards to the hut: u, u, w, half
+ARM = (0.85, 4.75, 0.2, 0.65)             # from the boards to the hut: u, u, w, half
 STEP = (0.42, 0.42)                        # the broad step round the stage: its height and depth
 # hut: floor over the sand, half its length, half its depth
 FL, HX, HZ = 0.35, 3.0, 2.1
@@ -154,10 +154,10 @@ def walk(emit):
         for k in range(5):
             a = k * 1.35 + s
             sphere(solid, v3(s * 1.52 + math.cos(a) * 0.24, 1.36 + 0.02 * (k % 2), gz + 0.2 + math.sin(a) * 0.36), 0.12 - 0.012 * k, shade(hexc('#a59c8c'), 0.86 + 0.06 * k), 9, squash=(1.2, 0.66, 1))
-        rope(solid, v3(s * 0.5, 4.42, gz + 0.02), v3(s * 0.52, 3.55, gz + 0.02), 0, 0.011, 4, 5)
-    box(wood, v3(0, 3.36, gz + 0.02), (0.74, 0.21, 0.024), shade(WARM, 1.25), ch=0.014)          # the board with the name
+        rope(solid, v3(s * 0.5, 4.42, gz + 0.02), v3(s * 0.52, 4.03, gz + 0.02), 0, 0.011, 4, 5)
+    box(wood, v3(0, 3.84, gz + 0.02), (0.74, 0.21, 0.024), shade(WARM, 1.25), ch=0.014)          # the board with the name
     for s in (-1, 1):
-        torus(solid, v3(s * 0.52, 3.545, gz + 0.02), 0.022, 0.006, IRON, 10, 4, M=rot_x(math.pi / 2))
+        torus(solid, v3(s * 0.52, 4.025, gz + 0.02), 0.022, 0.006, IRON, 10, 4, M=rot_x(math.pi / 2))
         for i in range(3):                                         # shells on strings at its ends
             x, L = s * (0.86 + 0.13 * i), (0.5, 0.72, 0.42)[i]
             top = v3(x, 4.52 - 0.42 * abs(x) ** 1.6, gz + 0.02)
@@ -199,7 +199,7 @@ def clock(emit):
             for i in range(N):
                 j = (i + 1) % N
                 q = (a_[i], b_[i], b_[j], a_[j])
-                solid.quad(*(q[::-1] if side > 0 else q))
+                solid.quad(*q[::-1])                       # (turned round twice on the back: mirrored, and seen from behind)
         for i in range(24):                                        # the half hours
             a = math.tau * i / 24
             big = i % 4 == 0
@@ -365,8 +365,8 @@ def hut(emit):
     box(solid, F(xl + 0.36, 0.17, -0.606), (0.052, 0.036, 0.002), hexc('#efe3c4'), ch=0)
     # ---- the end with the stove (+x): a hearth of clay on a slab of stone (the pot is the game's own, STOVE in plan.ts)
     sx, sz = 2.2, -1.18
-    box(solid, F(sx, 0.03, sz + 0.06), (0.56, 0.03, 0.62), hexc('#9b9384'), ch=0.012)
-    prof = [(0.36, 0.06), (0.39, 0.1), (0.385, 0.46), (0.36, 0.54), (0.33, 0.57), (0.225, 0.575), (0.21, 0.54), (0.2, 0.3), (0.0, 0.28)]
+    box(solid, F(sx, 0.03, sz - 0.02), (0.56, 0.03, 0.52), hexc('#9b9384'), ch=0.012)
+    prof = [(0.36, 0.06), (0.39, 0.1), (0.385, 0.58), (0.36, 0.665), (0.33, 0.7), (0.225, 0.705), (0.21, 0.67), (0.2, 0.3), (0.0, 0.28)]
     cl = hexc('#b9794f')
     seg = 40
     rows = []
@@ -606,11 +606,20 @@ def small(emit):
     emit('saltShaker', 'solid', 0, j, **HARD)
     # a breathing hole: a low cone of sand, wet and dark, with two openings
     m = MB()
-    N = 22
+    N = 40
     rows = []
-    wet = hexc('#b79c6e')
-    for r, y, f in ((0.105, -0.02, 1.0), (0.085, 0.004, 1.0), (0.05, 0.022, 1.04), (0.026, 0.032, 1.02), (0.012, 0.026, 0.55), (0.007, 0.004, 0.15), (0.0, 0.0, 0.1)):
-        rows.append([m.add(v3(math.cos(math.tau * i / N) * r * (1 + 0.1 * math.sin(i * 1.7)) * 1.15, y, math.sin(math.tau * i / N) * r * (1 + 0.1 * math.cos(i * 2.3))), norm(v3(math.cos(math.tau * i / N) * 0.35, 1, math.sin(math.tau * i / N) * 0.35)), shade(wet, f * (0.94 + 0.08 * math.sin(i * 2.9 + r * 60)))) for i in range(N)])
+    wet = hexc('#c6ab80')
+    def lump(a, r):                                                # slumped, never the same twice round
+        return 1 + 0.07 * math.sin(a + 0.6) + 0.05 * math.sin(2 * a + 2.1) + 0.03 * math.sin(3 * a + 4.0) + 0.012 * math.sin(7 * a) * min(1, r / 0.05)
+    prof = [(0.125, -0.02, 1.0), (0.108, -0.004, 1.0), (0.09, 0.005, 1.0), (0.07, 0.013, 1.01), (0.05, 0.021, 1.03), (0.034, 0.0265, 1.03), (0.023, 0.028, 0.98), (0.0155, 0.0245, 0.72), (0.011, 0.015, 0.36), (0.008, 0.002, 0.14), (0.0, 0.0, 0.1)]
+    for q, (r, y, f) in enumerate(prof):
+        b_, a_ = prof[max(0, q - 1)], prof[min(len(prof) - 1, q + 1)]
+        dr, dy = a_[0] - b_[0], a_[1] - b_[1]
+        row = []
+        for i in range(N):
+            a = math.tau * i / N
+            row.append(m.add(v3(math.cos(a) * r * lump(a, r), y, math.sin(a) * r * lump(a, r)), norm(v3(math.cos(a) * dy, -dr, math.sin(a) * dy)), shade(wet, f * (1 + 0.03 * math.sin(5 * a + q)))))
+        rows.append(row)
     for a_, b_ in zip(rows, rows[1:]):
         for i in range(N):
             q = (i + 1) % N

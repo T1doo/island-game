@@ -17,7 +17,7 @@ import { StarWhale } from './StarWhale';
 export interface MirrorHost { film: Mirror; puffs: () => Puffs; /** where the paws of the player's animals are */ paws: () => readonly { x: number; z: number }[] }
 
 type Kind = 'razor' | 'clam' | 'star' | 'whelk' | 'crab';
-interface Hole { x: number; y: number; z: number; kind: Kind; turn: number; /** 0 not there … 1 there */ up: number; /** seconds until there is a new one elsewhere, while it is gone */ gone: number; ring: number; /** clams under it */ n: number }
+interface Hole { x: number; y: number; z: number; kind: Kind; turn: number; /** 0 not there … 1 there */ up: number; /** seconds until there is a new one elsewhere, while it is gone */ gone: number; ring: number; /** raked away */ sunk: number; /** clams under it */ n: number }
 
 const HOLES = 13, NEAR = 1.5;
 /** How long the razor clam stays up, and how long until it dares a second time. */
@@ -78,7 +78,7 @@ export class Clams implements Toy {
     this.pot.position.set(px, FLOOR + STOVE.y - 0.045, pz); this.soup.position.set(px, FLOOR + STOVE.y + 0.075, pz); this.pot.rotation.y = this.soup.rotation.y = YAW + 0.5;
     for (const o of [this.rake, this.salt, this.one, this.long, this.bit, this.soup, this.dish]) o.visible = false;
     this.knees = new Knees(ctx); this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
-    for (let i = 0; i < HOLES; i++) { const h: Hole = { x: 0, y: 0, z: 0, kind: 'razor', turn: 0, up: 0, gone: 0, ring: this.rnd() * 2, n: 3 }; this.holes.push(h); this.dig(h, i); }
+    for (let i = 0; i < HOLES; i++) { const h: Hole = { x: 0, y: 0, z: 0, kind: 'razor', turn: 0, up: 0, sunk: 0, gone: 0, ring: this.rnd() * 2, n: 3 }; this.holes.push(h); this.dig(h, i); }
     ctx.group.add(this.group);
     this.rest(); this.cover(0); this.fill();
   }
@@ -101,7 +101,7 @@ export class Clams implements Toy {
     }
     const r = this.rnd();
     h.kind = i >= 0 ? (['razor', 'clam', 'razor', 'star', 'clam', 'razor', 'crab', 'clam', 'razor', 'whelk', 'clam', 'razor', 'razor'] as const)[i] : r < 0.46 ? 'razor' : r < 0.82 ? 'clam' : r < 0.88 ? 'star' : r < 0.94 ? 'whelk' : 'crab';
-    h.turn = this.rnd() * 6.28; h.up = 0; h.n = 2 + Math.floor(this.rnd() * 3); h.gone = 0;
+    h.turn = this.rnd() * 6.28; h.up = 0; h.sunk = 0; h.n = 2 + Math.floor(this.rnd() * 3); h.gone = 0;
   }
 
   // ------------------------------------------------------------------ what can be done
@@ -190,17 +190,6 @@ export class Clams implements Toy {
   /** Where the pail stands beside the work: at the left hand. */
   private beside(h: Hole): THREE.Vector3 { const x = h.x + LEFT.x * 0.6 - AHEAD.x * 0.06, z = h.z + LEFT.z * 0.6 - AHEAD.z * 0.06; return new THREE.Vector3(x, this.ctx.world.terrainAt(x, z), z); }
 
-  private kneel(h: Hole, w: Omit<Work, 'at'>): void {
-    this.knees.start({ at: h, far: 0.6, ...w,
-      run: (t, was, dt) => { if (this.carried) this.down ??= this.beside(h); w.run?.(t, was, dt); },
-      done: (ok) => {
-        this.down = null; this.lift = 0; this.chance = this.caught = false;
-        for (const o of [this.rake, this.salt, this.one, this.long, ...Object.values(this.finds)]) o.visible = false;
-        this.pit.mesh.visible = false; for (const im of this.dug) { for (let i = 0; i < im.count; i++) im.setMatrixAt(i, NONE); im.instanceMatrix.needsUpdate = true; }
-        w.done?.(ok);
-      } });
-  }
-
   private closed(c: Contact, at: THREE.Vector3): void { c.fist = true; c.at.copy(at); c.into.copy(UP).addScaledVector(AHEAD, 0.35).normalize(); c.fingers.copy(AHEAD).addScaledVector(LEFT, 0.25).normalize(); c.curl = 0.9; c.weight = 1; }
 
   /** Salt into the hole; up it comes; quick now. */
@@ -259,13 +248,12 @@ export class Clams implements Toy {
         this.ready();
       },
     };
-    // (`kneel` copies the work: what is changed later has to be read through it)
-    this.kneelLive(h, work);
+    this.kneel(h, work);
   }
 
-  /** The same with work that changes while it goes on. */
-  private kneelLive(h: Hole, w: Omit<Work, 'at'>): void {
-    const run = w.run, done = w.done, live = w as Work; live.at = h; live.far = 0.6;
+  /** Down to the hole; the work may change while it goes on. */
+  private kneel(h: Hole, w: Omit<Work, 'at'>): void {
+    const run = w.run, done = w.done, live = w as Work; live.at = h; live.far = 0.6; live.steep = 1.34;
     live.run = (t, was, dt) => { if (this.carried) this.down ??= this.beside(h); run?.(t, was, dt); };
     live.done = (ok) => { this.tidy(); done?.(ok); };
     this.knees.start(live);
@@ -281,7 +269,7 @@ export class Clams implements Toy {
   private comb(h: Hole): void {
     const { audio, player: pl, store, notify } = this.ctx, n = h.n, FIRST = 0.8, STROKE = 0.62, END = FIRST + 4 * STROKE, EACH = 0.72, at = (i: number, o: THREE.Vector3) => { const a = h.turn + i * 2.3, r = 0.05 + 0.03 * (i % 3); return o.set(h.x + Math.cos(a) * r, h.y + 0.028, h.z + Math.sin(a) * r); };
     let k = 0;
-    this.kneelLive(h, {
+    this.kneel(h, {
       seconds: END + 0.35 + n * EACH + 0.4, hint: '顺着一个方向，慢慢刨…',
       hands: { R: (t: number, c: Contact) => {
         if (t < END) {
@@ -304,6 +292,7 @@ export class Clams implements Toy {
       run: (t, was) => {
         k = t;
         const s = (t - FIRST) / STROKE;
+        h.sunk = smooth(0.2, 2.6, s);
         this.pit.at(h.x - AHEAD.x * 0.04, h.y - 0.004, h.z - AHEAD.z * 0.04, 0.9 * smooth(0.3, 3.6, s));
         for (let q = 0; q < 4; q++) { const a = FIRST + STROKE * (q + 0.2); if (was < a && t >= a) { audio.playAt('step_sand', h.x, h.y, h.z, 0.4, 2, 14, 1.15 + 0.1 * q); audio.playAt('pebbles', h.x, h.y, h.z, 0.12, 2, 12, 1.5); this.host.film.touch(h.x, h.z, 0.7); } }
         const q = (t - END - 0.35) / EACH, gone = q < 0 ? 0 : Math.floor(q) + (q % 1 > 0.3 ? 1 : 0);
@@ -324,7 +313,7 @@ export class Clams implements Toy {
     const kind = h.kind as 'star' | 'whelk' | 'crab', o = this.finds[kind], { audio, player: pl, store, notify } = this.ctx, low = new THREE.Vector3(h.x, h.y + 0.035, h.z);
     let k = 0;
     const rise = (t: number) => smooth(1, 1.7, t) * (1 - smooth(3.9, 4.6, t));
-    this.kneelLive(h, {
+    this.kneel(h, {
       seconds: 5.2, hint: '轻轻捧起来看看…',
       hands: {
         R: (t: number, c: Contact) => { H.copy(low).addScaledVector(UP, 0.3 * rise(t)).addScaledVector(AHEAD, -0.12 * rise(t)); c.fist = false; c.at.copy(H).addScaledVector(LEFT, -0.035).addScaledVector(UP, -0.012); c.into.copy(UP).addScaledVector(LEFT, 0.45).normalize(); c.fingers.copy(AHEAD).addScaledVector(LEFT, 0.35); c.curl = 0.3; c.weight = 1; return true; },
@@ -354,12 +343,17 @@ export class Clams implements Toy {
   // ------------------------------------------------------------------ in the hut
   /** The lid: 0 on the pot, 1 held aside. */
   private cover(k: number): void {
-    const [px, pz] = inHut(STOVE.x, STOVE.z), [qx, qz] = inHut(STOVE.x + 0.42, STOVE.z + 0.12);
-    this.lid.position.set(px + (qx - px) * k, FLOOR + STOVE.y + 0.142 + 0.16 * Math.sin(Math.min(1, k * 1.3) * Math.PI * 0.62), pz + (qz - pz) * k); this.lid.rotation.set(0, YAW, -0.75 * k);
+    const [px, pz] = inHut(STOVE.x, STOVE.z), [qx, qz] = inHut(STOVE.x + 0.33, STOVE.z + 0.2);
+    this.lid.position.set(px + (qx - px) * k, FLOOR + STOVE.y + 0.142 + 0.16 * Math.sin(Math.min(1, k * 1.3) * Math.PI * 0.62), pz + (qz - pz) * k); this.lid.rotation.set(0, YAW, -0.5 * k);
   }
 
+  /** First person: the eyes go to the work, until the player looks elsewhere. */
+  private seen = new THREE.Vector3();
+  private watch(x: number, y: number, z: number): void { this.ctx.player.gaze = this.seen.set(x, y, z); }
+  private rested(): void { const p = this.ctx.player; if (p.gaze === this.seen) p.gaze = null; }
+
   private toStove(what: 'fill' | 'serve'): void {
-    const [x, z] = inHut(STOVE.x, STOVE.z + 0.74);
+    const [x, z] = inHut(STOVE.x, STOVE.z + 0.64);
     this.ctx.face(Math.PI / 2, 0.3, 0.7);
     this.walk.start({ x, z, yaw: Math.PI / 2, y: FLOOR }, () => { const pl = this.ctx.player; pl.startPose('idle', { yaw: Math.PI / 2, lock: true }); if (pl.state === 'pose') this.stove = { t: 0, what }; });
   }
@@ -368,11 +362,12 @@ export class Clams implements Toy {
 
   private atStove(dt: number): void {
     const s = this.stove!, { player: pl, audio, store } = this.ctx, ch = pl.character, was = s.t, t = (s.t += dt), passed = (a: number) => was < a && t >= a, [px, pz] = inHut(STOVE.x, STOVE.z), y = FLOOR + STOVE.y + 0.14;
-    if (pl.state !== 'pose') { this.stove = null; this.tip = 0; this.down = null; this.cover(0); if (s.what === 'fill') this.lift = 0; return; }
+    if (pl.state !== 'pose') { this.rested(); this.stove = null; this.tip = 0; this.down = null; this.cover(0); if (s.what === 'fill') this.lift = 0; return; }
     AHEAD.set(Math.sin(pl.yaw), 0, Math.cos(pl.yaw)); LEFT.set(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw));
     const aside = smooth(0.45, 0.95, t) * (1 - smooth(2.4, 2.95, t)), hold = smooth(0.05, 0.45, t) * (1 - smooth(3, 3.4, t));
     this.cover(aside);
-    ch.bow(0.22 * hold);
+    if (was === 0) this.watch(px, y, pz);
+    ch.bow((0.62 - 0.36 * aside) * hold);
     this.lid.localToWorld(A.set(0, 0.1, 0));
     ch.reach('R', A, { weight: hold, stick: LEFT, knuckles: S.copy(UP).negate().addScaledVector(AHEAD, 0.5).normalize() }); ch.fingers('R', 0.8, hold);
     if (passed(0.45) || passed(2.95)) audio.playAt('ting', px, y, pz, 0.12, 3, 16, 0.6);
@@ -385,17 +380,17 @@ export class Clams implements Toy {
         const n = Math.min(MOST, this.catch), r = Math.min(this.longs, Math.ceil(n * 0.4)), c = Math.min(this.clams, n - r); store.set('mirror.razors', this.longs - r); store.set('mirror.clams', this.clams - c); this.fill();
         this.soup.visible = true; this.boil = 0; audio.playAt('pebbles', px, y, pz, 0.45, 3, 18, 0.8); audio.playAt('splash_small', px, y, pz, 0.35, 3, 18, 1.1);
       }
-      if (t > 3.45) { this.stove = null; this.tip = 0; this.down = null; this.lift = 0.4; pl.endPose(); this.ctx.notify('添了柴，盖上盖子，等锅里咕嘟起来'); }
+      if (t > 3.45) { this.rested(); this.stove = null; this.tip = 0; this.down = null; this.lift = 0.4; pl.endPose(); this.ctx.notify('添了柴，盖上盖子，等锅里咕嘟起来'); }
     } else {
       // a dish in the left hand, filled, and off to the table with it
-      const k = smooth(0.6, 1.2, t);
-      A.set(px, y - 0.1 + 0.26, pz).addScaledVector(LEFT, 0.3).addScaledVector(AHEAD, -0.24);
+      const k = smooth(0.3, 0.6, t), up = 1 - smooth(0.6, 1.2, t);
+      A.set(px, y + 0.16 - 0.24 * up, pz).addScaledVector(LEFT, 0.3 + 0.03 * up).addScaledVector(AHEAD, -0.24 - 0.3 * up);
       this.dish.visible = t > 0.6; this.dish.position.copy(A); this.dish.rotation.set(0, pl.yaw, 0);
       ch.reach('L', B.copy(A).addScaledVector(UP, 0.015).addScaledVector(LEFT, 0.07), { palm: true, stick: S.copy(LEFT).negate().addScaledVector(UP, 0.5).normalize(), knuckles: AHEAD, weight: k }); ch.fingers('L', 0.4, k);
       if (passed(1.7)) { this.shells(DISH); audio.playAt('pour', px, y, pz, 0.35, 2.5, 14, 1.2); this.cooked = Math.max(0, this.cooked - 1); }
       if (t > 1.7) this.lay();
       if (passed(2.6) && !this.cooked) { this.soup.visible = false; this.boil = -1; }
-      if (t > 3.45) { this.stove = null; this.seat(); }
+      if (t > 3.45) { this.rested(); this.stove = null; this.seat(); }
     }
   }
 
@@ -410,6 +405,7 @@ export class Clams implements Toy {
       this.ctx.audio.playAt('plate', dx, FLOOR + 0.8, dz, 0.35, 3, 16);
       if (pl.state !== 'pose') { this.clear(); return; }
       this.meal = { left: DISH, bite: -1, x: sx, z: sz };
+      this.watch(dx, FLOOR + TABLE.y + 0.05, dz);
     });
   }
 
@@ -429,7 +425,7 @@ export class Clams implements Toy {
     }
     for (const im of [...this.open, ...this.empty]) im.instanceMatrix.needsUpdate = true;
   }
-  private clear(): void { this.meal = null; this.dish.visible = this.bit.visible = false; this.shells(0); }
+  private clear(): void { this.rested(); this.meal = null; this.dish.visible = this.bit.visible = false; this.shells(0); }
 
   private eating(dt: number): void {
     const m = this.meal!, { player: pl, audio, store } = this.ctx, ch = pl.character;
@@ -437,7 +433,7 @@ export class Clams implements Toy {
     if (m.bite < 0) return;
     const was = m.bite, t = (m.bite += dt), passed = (a: number) => was < a && t >= a, d = this.dish.position, fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw);
     const up = smooth(0.55, 1.05, t) * (1 - smooth(1.35, 1.85, t)), w = smooth(0, 0.3, t) * (1 - smooth(2.05, 2.45, t));
-    ch.mouth(C); C.x += fx * 0.05; C.z += fz * 0.05; C.y -= 0.03;
+    const own = ch.headless ? 1 : 0; ch.mouth(C); C.x += fx * (0.05 + 0.2 * own); C.z += fz * (0.05 + 0.2 * own); C.y -= 0.03 + 0.17 * own;      // (through one's own eyes: a little before them)
     A.set(d.x, d.y + 0.1, d.z); if (t > 1.3) A.set(d.x, d.y + 0.07, d.z - 0.17);
     ch.bow(0.16 * w * (1 - up));
     H.lerpVectors(A, C, up); H.y += 0.03 * Math.sin(Math.PI * up);
@@ -491,9 +487,9 @@ export class Clams implements Toy {
     this.holes.forEach((h, i) => {
       const was = h.up;
       if (h.gone > 0) { h.up = Math.max(0, h.up - dt * 3); if ((h.gone -= dt) <= 0) this.dig(h); } else h.up = Math.min(1, Math.max(0, h.up + (low ? dt * 0.8 : -dt)));
-      if (h.up !== was || h.up > 0 && h.ring < 0) moved = true;
+      if (h.up !== was || h.sunk > 0 || h.up > 0 && h.ring < 0) moved = true;
       if (h.up > 0.9 && (h.ring -= dt) < 0) { h.ring = 1.3 + Math.random() * 2.2; if (Math.hypot(h.x - pl.pos.x, h.z - pl.pos.z) < 17) film.touch(h.x, h.z, 0.75); }
-      M.compose(A.set(h.x, h.y - 0.08 * (1 - h.up), h.z), Q.setFromAxisAngle(UP, h.turn), h.up > 0 ? S.set(1.3, 2.4, 1.3) : S.setScalar(0));
+      M.compose(A.set(h.x, h.y - 0.08 * (1 - h.up) - 0.05 * h.sunk, h.z), Q.setFromAxisAngle(UP, h.turn), h.up > 0 && h.sunk < 0.98 ? S.set(1.3, 2.4 - 1.6 * h.sunk, 1.3) : S.setScalar(0));
       for (const im of this.mounds) im.setMatrixAt(i, M);
     });
     if (moved || !this.placed) { this.placed = true; for (const im of this.mounds) { im.instanceMatrix.needsUpdate = true; im.visible = low || this.holes.some((h) => h.up > 0); } }
@@ -525,7 +521,6 @@ export class Clams implements Toy {
       if (!store.get('mirror.whale') || Math.random() < 0.55) { store.add('mirror.whale'); this.whale.come(pl.pos.x, pl.pos.z, this.ctx.camYaw() + Math.PI); this.ctx.synth.hum(pl.pos.x - 20, 2, pl.pos.z, 0.42, 0.5, 5); this.ctx.synth.later(7, () => this.ctx.synth.hum(pl.pos.x - 24, 2, pl.pos.z + 12, 0.56, 0.4, 5)); }
     }
     this.whale.update(dt, this.ctx.viewHeight(), h > 19.8 || h < 5);
-    void world;
   }
   private placed = false; private waitFor: { at: number; text: string; why: string } | null = null;
 
@@ -544,7 +539,6 @@ export class Clams implements Toy {
     if (wet && this.was === 'air' && pl.state === 'ground') { film.touch(p.x, p.z, 2); audio.playAt('splash_small', p.x, p.y, p.z, 0.4, 3, 24, 1.1); }
     this.was = pl.state;
     if (wet || Math.abs(p.x - FLAT.x) < 60) this.host.paws().forEach((q, i) => { const o = (this.paw[i] ??= { x: q.x, z: q.z }); if (Math.hypot(q.x - o.x, q.z - o.z) > 0.55) { o.x = q.x; o.z = q.z; film.touch(q.x, q.z, 0.4); } });
-    void dt;
   }
 
   /** The pail in the left hand, or beside the knees. */

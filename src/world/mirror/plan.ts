@@ -47,12 +47,12 @@ export const out = (u: number, w: number): [number, number] => [MID.x - w, MID.z
 /** The boards: half width; level at y0 from w0 to wa, down to y1 at wb, level to wc, then the stage to wd, `stage` half its width, with a broad step (height, depth) round it. */
 export const WALK = { half: 0.85, y0: 1.5, y1: 0.64, w0: -6, wa: 0, wb: 12, wc: 31, wd: 35.6, stage: 2.3, step: 0.42, deep: 0.42 } as const;
 /** From the boards to the hut: from u to u, at w, half its width. */
-export const ARM = { u0: 0.85, u1: 4.75, w: -0.5, half: 0.65 } as const;
+export const ARM = { u0: 0.85, u1: 4.75, w: 0.2, half: 0.65 } as const;
 /** 赶海小棚: its middle, the sand it stands on, its floor over that, half its length and depth. */
 export const HUT = { u: 8, w: -0.5, ground: 1.25, floor: 0.35, hx: 3, hz: 2.1 } as const;
 export const FLOOR = HUT.ground + HUT.floor;
 /** In the hut's own space (x, z, height over the floor): the bucket on its rack, the hearth, the table, the bench behind it. */
-export const RACK = { x: -2.47, z: -0.58, y: 0.452 } as const, STOVE = { x: 2.2, z: -1.18, y: 0.575 } as const, TABLE = { x: -0.1, z: 0.98, y: 0.755 } as const, BENCH = { z: 0.34, y: 0.44, x: [-0.95, -0.1, 0.75] } as const;
+export const RACK = { x: -2.47, z: -0.58, y: 0.452 } as const, STOVE = { x: 2.2, z: -1.18, y: 0.705 } as const, TABLE = { x: -0.1, z: 0.98, y: 0.755 } as const, BENCH = { z: 0.34, y: 0.44, x: [-0.95, -0.1, 0.75] } as const;
 /** The tide clock: where it stands, and the middle of its dial over the sand. */
 export const CLOCK = { u: -2.1, w: -0.6, y: 2.3, face: 0.14 } as const;
 /** The bench on the stage, which looks at the sea. */

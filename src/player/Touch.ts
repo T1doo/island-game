@@ -30,6 +30,8 @@ export interface Errand {
   R?: Guide; L?: Guide;
   /** what the eyes turn to in first person when it begins (left out: the hand's first point; null: nothing), and follow if it moves */
   eyes?: THREE.Vector3 | null;
+  /** first person: how far down the eyes may turn, for work right below them (radians; 1.15 left out) */
+  steep?: number;
   /** only a glance: the eyes move no more than it takes to have the hand in the picture, and come back afterwards */
   glance?: boolean;
   /** how far the back may bow to get there, radians */
@@ -57,6 +59,7 @@ export class Touch {
   /** Whether they are; first person clears it as soon as the player looks elsewhere. */
   looking = false;
   glance = false;
+  steep = 1.15;
   /** Whether the ground goes on level to there; set by the game. */
   level: (x: number, z: number) => boolean = () => false;
   /** How far a ray gets before it meets something solid; set by the game. */
@@ -80,7 +83,7 @@ export class Touch {
     this.job = job; this.t = 0;
     for (const s of ['L', 'R'] as const) this.guide(s);
     const c = job.R ? this.hands.R : this.hands.L;
-    this.looking = job.eyes !== null; this.glance = !!job.glance; this.look.copy(job.eyes ?? c.at);
+    this.looking = job.eyes !== null; this.glance = !!job.glance; this.steep = job.steep ?? 1.15; this.look.copy(job.eyes ?? c.at);
   }
 
   /**

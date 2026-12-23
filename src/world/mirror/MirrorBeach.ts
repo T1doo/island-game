@@ -41,7 +41,7 @@ export class MirrorBeach {
 
     const label = (text: string, u: number, w: number, y: number, turn: number, wide: number, high: number, o: Parameters<Dressing['label']>[7] = {}) => { const [x, z] = out(u, w); dressing.label(text, x, y, z, YAW + turn, wide, high, { color: '#fff6e0', ...o }); };
     for (const s of [-1, 1]) {
-      label('镜海滩', 0, WALK.w0 + 0.47 + s * 0.026, 3.36, s < 0 ? Math.PI : 0, 1.34, 0.36);
+      label('镜海滩', 0, WALK.w0 + 0.47 + s * 0.026, 3.84, s < 0 ? Math.PI : 0, 1.34, 0.36);
       label('潮汐钟', C.u, C.w + s * 0.118, clock + 1.36, s < 0 ? Math.PI : 0, 0.86, 0.26, { sub: '指针走到沙子上，就退潮了' });
       for (const [text, y] of [['满潮', 0.17], ['退潮', -0.2]] as const) label(text, C.u, C.w + s * (C.face + 0.004), clock + C.y + y, s < 0 ? Math.PI : 0, 0.3, 0.12, { color: y > 0 ? '#f2f8f8' : '#6a4a22' });
     }
