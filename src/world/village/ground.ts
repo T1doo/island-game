@@ -48,7 +48,7 @@ function lanes(assets: GameAssets): void {
       [{ x: m.x + nx * (m.half + 0.012), z: m.z + nz * (m.half + 0.012), nx, nz }, mouth(SQUARE.x1 + 0.01, -1.6, 1, 0, 1.1)]);
     main = ways[ways.length - 1].stations;
   }
-  ways.push({ id: 'villageSquare', kind: 'stone', stations: S, joints: [], mouths: [], boards: null });
+  ways.push({ id: 'villageSquare', kind: 'stone', stations: S, joints: [], mouths: [], boards: [] });
   layWay(assets, 'villageHai', [[front('hai', 0)[0], -4.6], [front('hai', 0)[0], top - 0.6], front('hai', at('hai').foot)].map((p) => W(p as [number, number])), V.y, foot('hai'), L, [mouth(front('hai', 0)[0], top - 0.01, 0, -1)]);
   if (main.length) {
     const [gx, gz] = W(front('liu', 0)), s = main.reduce((p, q) => (Math.abs(q.x - gx) + Math.abs(q.z - gz) * 0.01 < Math.abs(p.x - gx) + Math.abs(p.z - gz) * 0.01 ? q : p)), up = s.z - s.half;

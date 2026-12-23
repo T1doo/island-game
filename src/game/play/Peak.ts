@@ -8,7 +8,7 @@ import { smooth, type PlayCtx, type Toy } from './kit';
 
 interface Place { x: number; y: number; z: number }
 /** On the summit: the chain of locks (its middle; one stands on its +Z side before `yaw`), the benches for sunrise and sunset. */
-export interface PeakSpot { locks: Place & { yaw: number }; dawn: Place; dusk: Place }
+export interface PeakSpot { locks: Place & { yaw: number }; dawn: Place; /** and other seats along the coast from which one sees the sun go down */ dusk: Place[] }
 
 /** The chains as modelled (lock_rail in tools/blender/scenery_summit.py): length of a span, height and sag of each chain, places on it. */
 const SPAN = 1.95, CHAINS: [number, number][] = [[1.0, 0.12], [0.72, 0.12], [0.44, 0.1]], PLACES = 22, EVERY = 4;
@@ -119,7 +119,7 @@ export class Peak implements Toy {
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     if (this.wait) { hint('时间随着海风飞快流过 · 按移动键起身'); offer('就停在这一刻', () => { this.wait = null; }); return; }
     const h = this.ctx.hour(), dawn = this.seated(this.at.dawn);
-    if (!dawn && !this.seated(this.at.dusk)) return;
+    if (!dawn && !this.at.dusk.some((p) => this.seated(p))) return;
     const [slow, to] = dawn ? DAWN : DUSK;
     if (h > slow && h < to) return;                       // it is happening already
     offer(dawn ? '等日出' : '等日落', () => {
@@ -144,7 +144,7 @@ export class Peak implements Toy {
     }
     const w = this.wait;
     if (!w) return;
-    if (!this.seated(this.at.dawn) && !this.seated(this.at.dusk)) { this.wait = null; return; }
+    if (!this.seated(this.at.dawn) && !this.at.dusk.some((p) => this.seated(p))) { this.wait = null; return; }
     this.begun += dt;
     const h = this.ctx.hour(), left = (w.to - h + 24) % 24, fast = left - (w.to - w.slow);
     if (left > 23.5 || left < 0.01) { this.wait = null; this.ctx.notify(w.say); return; }
