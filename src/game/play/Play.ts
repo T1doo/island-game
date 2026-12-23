@@ -21,6 +21,7 @@ import { Curtain } from '../seafall/Curtain';
 import { Descent } from '../seafall/Descent';
 import { CoastPlay } from '../coast/CoastPlay';
 import { Turtles } from '../turtles/Turtles';
+import { Clams, type MirrorHost } from '../mirror/Clams';
 import { Basket } from '../cliff/Basket';
 import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
@@ -111,6 +112,8 @@ export interface PlayHost {
   tea: TeaHost;
   /** what the work in the pottery needs besides */
   pottery: PotteryHost;
+  /** the mirror beach: the film of water, and who walks on it */
+  mirror: MirrorHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** seen through the player's own eyes? */
@@ -166,6 +169,8 @@ export class Play {
   readonly seedlings: Seedlings;
   /** the turtle beach: nests, hatchlings, the mothers at night, the tub */
   readonly turtles: Turtles;
+  /** the mirror beach: rings under the feet, clams, the pot, the tide clock */
+  readonly clams: Clams;
   /** the two coast paths: the shadow clock, the whale's ribs, the bottle with a letter */
   readonly coast: CoastPlay;
   readonly garden: KitchenGarden;
@@ -252,7 +257,7 @@ export class Play {
     this.toys.push(this.sand);
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day));
     this.toys.push(this.descent = new Descent(ctx), this.boobies = new Boobies(ctx, host.day), new Curtain(ctx));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
