@@ -116,6 +116,7 @@ export function addSections(journal: Journal, game: Game): void {
   /** what a number in the store of the playthings means; `rare` ones are only listed once they exist */
   const lines: [string, string, (v: number) => string, 'rare'?][] = [
     ['surf.best', '冲浪最高分', (v) => `${Math.round(v)} 分`], ['surf.waves', '冲过的浪', (v) => `${v} 道`], ['race.best', '帆船计时赛', time],
+    ['ranch.best', '马术障碍赛', time], ['ranch.clear', '一根横木都没碰掉', times, 'rare'], ['ranch.brushed', '给小马刷毛', times], ['ranch.fed', '喂小马的胡萝卜', (v) => `${v} 根`],
     ...game.north.spots.lines.map((l): [string, string, (v: number) => string] => [`cliff.best.${l.id}`, `攀岩：${l.name}`, time]),
     ['foot.goals', '足球进球', (v) => `${v} 个`], ['foot.fastest', '最快的一脚', (v) => `每小时 ${Math.round(v)} 公里`], ['foot.pk.best', '点球连胜', (v) => `${v} 场`], ['foot.target.best', '限时打靶', (v) => `${v} 分`],
     ['beach.rally', '沙滩排球连颠', times], ['beach.bounce', '蹦床跳得最高', (v) => `${v.toFixed(1)} 米`], ['beach.slack', '走完扁带', time], ['beach.rings', '套圈', (v) => `${v} 分`], ['beach.castles', '堆好的沙堡', (v) => `${v} 座`],

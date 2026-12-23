@@ -89,6 +89,9 @@ export function buildEmoteClips(rig: PoseRig, mouthAt: V3): THREE.AnimationClip[
   const palmful = (b: Body, k: number, x = 0): Body => ({ ...b, armL: side, R: { at: [lips[0] - 0.02 - 0.06 * k + x, lips[1] - 0.05 * k, lips[2] + 0.16 * k], bend: [-0.7, -1, 0.1], end: [0.12, 1 - 1.0 * k, 0.12 + 0.95 * k], palm: [0.05, 0.9 * k, -1 + 0.9 * k], grip: 0.05 } });
   once('e_kiss', [[0, { ...kissing, armL: side }], [0.45, palmful(kissing, 0)], [0.8, palmful({ ...kissing, spine: [0.0, 0, 0], head: [-0.08, 0, 0.05] }, 0)], [1.1, palmful({ ...kissing, spine: [0.1, 0, 0], head: [0.03, 0, 0.02] }, 1)], [1.6, palmful({ ...kissing, spine: [0.12, 0, 0], head: [0.02, 0, 0] }, 1)],
     [1.95, { ...kissing, armL: side, R: { at: [-0.42, H + 0.5, 0.36], bend: [-0.4, -1, 0], end: [-0.45, 0.35, 0.8], palm: [0.1, 0.9, 0.3], grip: 0 } }], [2.3, { ...kissing, armL: side, R: { at: [-0.45, H + 0.47, 0.32], bend: [-0.4, -1, 0], end: [-0.5, 0.3, 0.75], palm: [0.1, 0.9, 0.3], grip: 0 } }], [2.75, {}]]);
+  // two fingers at the lips, a deep breath, and a whistle that carries across the island
+  const blow = (k: number): Body => ({ hips: { x: 0.008 }, spine: [-0.03 - 0.05 * k, 0, 0], head: [-0.05 - 0.07 * k, 0, 0], armL: side, R: { at: [lips[0] - 0.045, lips[1] - 0.045, lips[2] + 0.035], bend: [-0.9, -0.55, 0.1], end: [0.62, 0.72, -0.12], palm: [0.25, -0.1, -1], grip: 0.75, point: true } });
+  once('e_whistle', [[0, { armL: side }], [0.34, blow(0)], [0.5, blow(1)], [1.45, blow(0.8)], [1.95, { armL: side }]]);
   // up high, waiting for the other hand
   const five = (k: number, s = 0): Body => ({
     hips: { x: 0.02, roll: 0.02 }, r: { z: 0.07 * k }, l: { z: -0.06 * k, out: 0.3 }, spine: [-0.03 + 0.06 * s, -0.14 * k + 0.16 * s, 0], head: [-0.06 * k, 0.1 * k, 0],

@@ -22,8 +22,8 @@ const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const EDGE = 775;
 const P0 = new THREE.Vector3(), P1 = new THREE.Vector3();
 
-/** Shared by the three vehicles: where it is and which way it points. Heading 0 looks along +Z; +X is its left. */
-export abstract class Sim {
+/** Shared by the vehicles and the horses (`C`: what theirs is told): where it is and which way it points. Heading 0 looks along +Z; +X is its left. */
+export abstract class Sim<C = Controls> {
   x = 0; y = 0; z = 0; yaw = 0;
   /** nose up, radians */
   pitch = 0;
@@ -38,7 +38,7 @@ export abstract class Sim {
   stuck = '';
   constructor(protected world: World) {}
   get speed(): number { return Math.hypot(this.vx, this.vz); }
-  abstract step(dt: number, c: Controls | null, time: number): void;
+  abstract step(dt: number, c: C | null, time: number): void;
   place(x: number, z: number, yaw: number): void { this.x = x; this.z = z; this.yaw = yaw; this.vx = this.vy = this.vz = 0; this.forward = 0; }
 
   /** Keep two circles along the body (at `ahead` and `-ahead` metres from the middle) out of trunks, rocks and walls. */
