@@ -62,6 +62,7 @@ export const PLACES = [
   { name: 'seal view', at: [-432, -336.5, 5.6], yaw: 3.5, pitch: 0.1 },
   { name: 'whale bones', at: [-254, -350.5, 2], yaw: 1.7, pitch: 0.1 },
   { name: 'basalt coast', at: [-541, -250], yaw: 1.57, pitch: 0.1 },
+  { name: 'sea-cliff fall', at: [284, -290], yaw: 0.9, pitch: 0.1 },
   { name: 'half-way villa', at: [-54, -74], yaw: 0, pitch: 0.1 },
   { name: 'study', at: [-69, -112], yaw: 0, pitch: 0.1 },
   { name: 'cliff spring', at: [-42.3, -298], yaw: 0, pitch: 0.1 },

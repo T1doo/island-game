@@ -78,25 +78,27 @@ def sdf(p):
     return d
 
 
-def sdf_grad(p, e=5e-4):
-    g = np.stack([sdf(p + e * np.eye(3)[i]) - sdf(p - e * np.eye(3)[i]) for i in range(3)], -1)
+def sdf_grad(p, e=5e-4, field=None):
+    f = field or sdf
+    g = np.stack([f(p + e * np.eye(3)[i]) - f(p - e * np.eye(3)[i]) for i in range(3)], -1)
     return norm(g)
 
 
 SPINE = [(0, 0.020, -0.082), (0.16, 0.070, -0.048), (0.34, 0.125, -0.010), (0.52, 0.175, 0.012), (0.68, 0.222, 0.021), (0.84, 0.268, 0.035), (1, 0.325, 0.046)]
 
 
-def body_grid(rows, cols):
+def body_grid(rows, cols, spine=SPINE, sdf=sdf):
+    """The skin of a body, unrolled: rings round `spine` (parameter, y, z from the vent to the crown), out to where `sdf` is 0."""
     # the ends of the spine, where it leaves the body
     t = np.linspace(0, 1, 2000)
-    inside = sdf(np.concatenate([np.zeros((2000, 1)), spline(SPINE, t)], 1)) < 0
+    inside = sdf(np.concatenate([np.zeros((2000, 1)), spline(spine, t)], 1)) < 0
     t0, t1 = t[inside][0], t[inside][-1]
     u = np.linspace(0, 1, rows)
     v = u + 0.115 * np.sin(2 * np.pi * u) * -1 + 0.0
     v = 0.55 * v + 0.45 * (1 - np.cos(np.pi * u)) / 2
     t = t0 + (t1 - t0) * v
-    c = np.concatenate([np.zeros((rows, 1)), spline(SPINE, t)], 1)
-    tan = norm(np.gradient(np.concatenate([np.zeros((rows, 1)), spline(SPINE, t)], 1), axis=0))
+    c = np.concatenate([np.zeros((rows, 1)), spline(spine, t)], 1)
+    tan = norm(np.gradient(np.concatenate([np.zeros((rows, 1)), spline(spine, t)], 1), axis=0))
     up = np.cross(tan, SIDE)                       # points to the back of the bird... or its front, whichever: made the back below
     up *= np.sign(-up[:, 2:3] + 1e-9)
     a = np.linspace(0, 2 * np.pi, cols)            # 0 = belly, pi = back
@@ -117,8 +119,9 @@ def body_grid(rows, cols):
     return c[:, None] + d * r[..., None], a
 
 
-def body_paint(P, pal, w=1024, h=512, seed=3):
-    """Colour of the skin and the small feathers, painted on the unrolled body: v runs from the vent to the crown."""
+def plumes(P, size, w=1024, h=512, seed=3):
+    """The small feathers of the unrolled body, `size(y)` long: for each point of the picture its place, the angle round the body
+    (0 = belly), the light its feather gives, and noise."""
     rows, cols = P.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     gi, gj = (yy + 0.5) / h * (rows - 1), (xx + 0.5) / w * (cols - 1)
@@ -129,7 +132,6 @@ def body_paint(P, pal, w=1024, h=512, seed=3):
     # arc length along the bird, and round it
     mid = P[:, 0]; ds = np.linalg.norm(np.diff(P.mean(1), axis=0), axis=1)
     arc = np.concatenate([[0], np.cumsum(ds)])
-    size = lambda y: mix(0.0105, 0.0042, smooth(0.205, 0.265, y))       # length of a feather there
     ya = P.mean(1)[:, 1]
     fa = np.concatenate([[0], np.cumsum(ds / size((ya[1:] + ya[:-1]) / 2))])
     A = np.interp(gi, np.arange(rows), fa)
@@ -150,6 +152,13 @@ def body_paint(P, pal, w=1024, h=512, seed=3):
         near = (e <= 0) & ~picked
         under = np.where(near, np.maximum(under, np.exp(e * 5.5)), under)
         picked |= on
+    return p, ang, dict(edge=edge, jitter=jitter, under=under, barb=barb), noise
+
+
+def body_paint(P, pal):
+    """Colour of the skin and the small feathers, painted on the unrolled body: v runs from the vent to the crown."""
+    p, ang, f, noise = plumes(P, lambda y: mix(0.0105, 0.0042, smooth(0.205, 0.265, y)))
+    edge, jitter, under, barb = f['edge'], f['jitter'], f['under'], f['barb']
     x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
     back = smooth(0.35, 0.75, (1 - np.cos(ang)) / 2)
     col = mix(pal['body'], pal['body2'], np.clip(0.4 + 0.5 * noise(24) + 0.35 * smooth(0.12, 0.25, y), 0, 1)[..., None])
@@ -264,6 +273,26 @@ def tube(m, pts, rad, sides, color, bones, cap=True):
     if c.ndim == 2:
         c = np.repeat(c[:, None], sides + 1, 1)
     m.grid(P, np.full(P.shape[:2] + (2,), UV_PLAIN), c, bones, closed=True)
+
+
+def eye(m, hi, e0, R, sg, iris, skin, field):
+    """An eye of radius R on the skin nearest `e0` (left side; `sg` -1 mirrors it): a dome with a dark pupil, a pale iris and a glint, in a ring of bare skin."""
+    mir = np.array([sg, 1, 1])
+    for _ in range(6):
+        gd = sdf_grad(e0[None], field=field)[0]; e0 = e0 - gd * field(e0[None])[0]
+    look = norm(gd + [0, 0.02, 0.10]); t1 = norm(np.cross(look, [0, 1, 0])); t2 = np.cross(t1, look)
+    rr = np.array([0, 0.32, 0.55, 0.59, 0.76, 0.90, 0.95, 1.16, 1.50]) if hi else np.array([0, 0.48, 0.5, 0.95, 1.2]); na = 17 if hi else 9
+    aa = np.linspace(0, 2 * np.pi, na)
+    dome = np.where(rr <= 1, 0.62 * np.sqrt(np.clip(1.08 - rr ** 2, 0, 1)), 0.62 * 0.283 * np.clip((1.50 - rr) / 0.50, 0, 1) + 0.06) * R - 0.0004
+    E = e0 + (rr * R)[:, None, None] * (np.cos(aa)[None, :, None] * t1 + np.sin(aa)[None, :, None] * t2) + dome[:, None, None] * look
+    cols_e = np.array([[0.004] * 3, [0.004] * 3, [0.006] * 3, iris * [0.75, 0.62, 0.35], iris, iris * [0.85, 0.75, 0.5], [0.02, 0.018, 0.016], [0.05, 0.045, 0.045], skin]) if hi else np.array([[0.004] * 3, [0.004] * 3, iris, iris * 0.7, skin])
+    m.grid(E * mir, np.full(E.shape[:2] + (2,), UV_PLAIN), np.repeat(cols_e[:, None], na, 1), 'head', flip=(sg < 0), ao=False)
+    if hi:      # the glint
+        q = e0 + look * (0.62 * R * 0.98) + (t2 * 0.36 + np.array([0, 0, 1]) * 0.30) * R
+        d = np.array([[0, 0], [1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0], [-0.5, -0.87], [0.5, -0.87]]) * 0.13 * R
+        G = q + d[:, :1] * t1 + d[:, 1:] * t2 + look * 0.0002
+        F = np.array([[0, i, i % 6 + 1] for i in range(1, 7)])
+        m.add(G * mir, F if sg > 0 else F[:, ::-1], N=np.repeat((look * mir)[None], 7, 0), uv=UV_PLAIN, color=(1, 1, 1), bones='head', ao=False)
 
 
 def build(name, detail=1.0):
@@ -449,23 +478,7 @@ def build(name, detail=1.0):
             claw = np.stack([e[0] + dx * 0.012 * np.sin(t * 1.5) - dx * 0.001, e[1] + 0.0015 * np.sin(t * 3) - 0.0105 * t ** 1.8, e[2] + dz * 0.012 * np.sin(t * 1.5) - dz * 0.001], 1)
             tube(m, claw * mir, 0.0030 * (1 - t) ** 0.8 + 0.0002, 6 if hi else 4, dark, 'foot' + sfx)
 
-        # ---- eye: a dome with a dark pupil, a pale iris and a glint, in a ring of bare skin
-        e0 = np.array([0.03, 0.2845, 0.0575]); gd = sdf_grad(e0[None])[0]
-        for _ in range(6):
-            gd = sdf_grad(e0[None])[0]; e0 = e0 - gd * sdf(e0[None])[0]
-        look = norm(gd + [0, 0.02, 0.10]); t1 = norm(np.cross(look, [0, 1, 0])); t2 = np.cross(t1, look)
-        R = 0.0060; rr = np.array([0, 0.32, 0.55, 0.59, 0.76, 0.90, 0.95, 1.16, 1.50]) if hi else np.array([0, 0.48, 0.5, 0.95, 1.2]); na = 17 if hi else 9
-        aa = np.linspace(0, 2 * np.pi, na)
-        dome = np.where(rr <= 1, 0.62 * np.sqrt(np.clip(1.08 - rr ** 2, 0, 1)), 0.62 * 0.283 * np.clip((1.50 - rr) / 0.50, 0, 1) + 0.06) * R - 0.0004
-        E = e0 + (rr * R)[:, None, None] * (np.cos(aa)[None, :, None] * t1 + np.sin(aa)[None, :, None] * t2) + dome[:, None, None] * look
-        cols_e = np.array([[0.004] * 3, [0.004] * 3, [0.006] * 3, pal['iris'] * [0.75, 0.62, 0.35], pal['iris'], pal['iris'] * [0.85, 0.75, 0.5], [0.02, 0.018, 0.016], [0.05, 0.045, 0.045], pal['face'] * 0.80]) if hi else np.array([[0.004] * 3, [0.004] * 3, pal['iris'], pal['iris'] * 0.7, pal['face'] * 0.8])
-        m.grid(E * mir, np.full(E.shape[:2] + (2,), UV_PLAIN), np.repeat(cols_e[:, None], na, 1), 'head', flip=(sg < 0), ao=False)
-        if hi:      # the glint
-            q = e0 + look * (0.62 * R * 0.98) + (t2 * 0.36 + np.array([0, 0, 1]) * 0.30) * R
-            d = np.array([[0, 0], [1, 0], [0.5, 0.87], [-0.5, 0.87], [-1, 0], [-0.5, -0.87], [0.5, -0.87]]) * 0.13 * R
-            G = q + d[:, :1] * t1 + d[:, 1:] * t2 + look * 0.0002
-            F = np.array([[0, i, i % 6 + 1] for i in range(1, 7)])
-            m.add(G * mir, F if sg > 0 else F[:, ::-1], N=np.repeat((look * mir)[None], 7, 0), uv=UV_PLAIN, color=(1, 1, 1), bones='head', ao=False)
+        eye(m, hi, np.array([0.03, 0.2845, 0.0575]), 0.0060, sg, pal['iris'], pal['face'] * 0.80, sdf)
 
     # ---- beak
     n, ns = (15, 13) if hi else (6, 7)
@@ -493,13 +506,13 @@ def build(name, detail=1.0):
     return m.arrays(), P, pal
 
 
-def finish(a, hi=True):
+def finish(a, hi=True, joints=JOINTS, reach=0.045):
     """Bake the shade between the feathers into the vertex colours. Folded and open wings must not shade each other."""
-    names = [j[0] for j in JOINTS]
+    names = [j[0] for j in joints]
     openw = np.isin(a['J'][:, 0], [i for i, n in enumerate(names) if n.startswith('wing')])
     F = a['F']; fo = openw[F].any(1)
     ao = np.ones(len(a['P']))
-    ao[~openw] = occlusion(a['P'], a['N'], F[~fo], rays=40 if hi else 20, reach=0.045, only=~openw & (a['AO'] > 0))[~openw]
+    ao[~openw] = occlusion(a['P'], a['N'], F[~fo], rays=40 if hi else 20, reach=reach, only=~openw & (a['AO'] > 0))[~openw]
     ao = np.clip(1 - (1 - ao) * a['AO'] * 0.95, 0.25, 1)
     a['C'] = a['C'] * (ao ** 1.15)[:, None]
     # the feather pictures are stored a little dark so that their highlights fit

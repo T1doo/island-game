@@ -20,7 +20,7 @@ type P2 = [number, number];
 const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
   cliffs: { kind: 'stone', half: 1.08 }, shore: { kind: 'stone', half: 0.98 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
   pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
-  springs: { kind: 'stone', half: 0.94 }, cableTop: { kind: 'stone', half: 0.94 }, cableLow: { kind: 'stone', half: 0.94 },
+  springs: { kind: 'stone', half: 0.94 }, seaFall: { kind: 'stone', half: 0.94 }, seaFallTop: { kind: 'stone', half: 0.94 }, cableTop: { kind: 'stone', half: 0.94 }, cableLow: { kind: 'stone', half: 0.94 },
   coastWest: { kind: 'stone', half: 0.98 }, coastNorth: { kind: 'stone', half: 0.98 },
   river: { kind: 'stone', half: 0.94 },        // last: it leaves `east` and ends on `pier`
 };
@@ -51,6 +51,7 @@ const GOES_ON = ['cliffTop'];
 const BRIDGES: Record<string, { from: [number, number, number]; to: [number, number, number] }> = {
   lake: { from: [-212.8, -96.66, 30.85], to: [-212.8, -101.34, 31.6] },
   east: { from: [91.8, 19.2, 28], to: [112.2, 4.4, 29] },
+  seaFall: { from: [351.95, -206, 4.02], to: [351.9, -208.9, 3.98] },      // two slabs over the brook of the hot springs (SeaFall.ts)
 };
 /** How far the way is cut into the ground, the steepest a flight gets, and how far a boardwalk stands over the ground, in the forest and on the sand. */
 const CUT = 0.3, STEEPEST = 0.8, OVER = 0.24, LAID = 0.1;

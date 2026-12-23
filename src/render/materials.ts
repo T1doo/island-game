@@ -71,7 +71,7 @@ export interface FoliageOpts {
   /** `rock`: pale limestone, the picture turned on its side so that its layers run down the walls as flutes and stains */
   lime?: boolean;
   /** `rock`: loose rocks and natural stones that lie on the island (tools/blender/stonework.py), in the living rock of the mountain and bedded in the ground they lie on */
-  live?: { color: THREE.IUniform; normal: THREE.IUniform; /** how far up the ground creeps, in metres */ skirt: number; /** 0: trodden clean of moss */ moss?: number; /** too small for the cracks of whole cliffs */ small?: boolean; /** volcanic ash, soft to hew: greyer and more even */ ash?: boolean; /** columns of dark lava, standing on nothing but each other: no soil at the foot */ basalt?: boolean };
+  live?: { color: THREE.IUniform; normal: THREE.IUniform; /** how far up the ground creeps, in metres */ skirt: number; /** 0: trodden clean of moss */ moss?: number; /** too small for the cracks of whole cliffs */ small?: boolean; /** volcanic ash, soft to hew: greyer and more even */ ash?: boolean; /** columns of dark lava, standing on nothing but each other: no soil at the foot */ basalt?: boolean; /** a cliff that water comes down: dark where it was painted dark, and shining there */ wet?: boolean };
   /** roofs and walls: dither a hole open wherever they hide the player from the camera (default for the tri- kinds) */
   cutaway?: boolean;
   /** leaves: no two plants have the same green, from yellowish to bluish (not for blossom, whose colours are its own); bark: moss at the foot */
@@ -395,7 +395,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           vec2 huv = muv * ((uHeightN - 1.0) / uHeightN) + 0.5 / uHeightN;
           float e = uWorldSize / uHeightN, h0 = texture2D(uHeightTex, huv).r;
           float gny = e / length(vec3(texture2D(uHeightTex, huv + vec2(1.0 / uHeightN, 0.0)).r - h0, e, texture2D(uHeightTex, huv + vec2(0.0, 1.0 / uHeightN)).r - h0));
-          float above = ${live.basalt ? '9.0' : '(y - h0) * gny'}, bare = max(smoothstep(0.3, 0.7, sp.b) * (1.0 - sandW), smoothstep(0.84, 0.74, gny));
+          float above = ${live.basalt || live.wet ? '9.0' : '(y - h0) * gny'}, bare = max(smoothstep(0.3, 0.7, sp.b) * (1.0 - sandW), smoothstep(0.84, 0.74, gny));
           float drift = above / uSkirt + (h - 0.6) * 0.8 + (fine.r - 0.5) * 0.9 + (mid.b - 0.5) * 0.5 - max(n.y, 0.0) * 0.4 + sandW * 0.15;
           float soiled = (1.0 - smoothstep(0.2, 0.34, drift)) * (1.0 - bare) * step(-0.4, y);
           vec2 lie = w.y > 0.5 ? p.xz : w.x > w.z ? p.zy : p.xy;
@@ -406,6 +406,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
           float wash = y + (fine.b - 0.5) * 0.7 + (h - 0.6) * 0.4, wet = max(1.0 - smoothstep(0.35, 1.0, wash), smoothstep(0.2, 0.8, 1.0 - ax.a + (fine.r - 0.5) * 0.4) * (1.0 - smoothstep(0.3, 1.1, above + (h - 0.6) * 0.6)));
           c *= 1.0 + 0.25 * smoothstep(0.85, 1.25, wash) * (1.0 - smoothstep(1.3, 2.1, wash));
           c *= mix(vec3(1.0), vec3(0.52, 0.56, 0.48), wet);
+          ${live.wet ? 'wet = max(wet, smoothstep(0.36, 0.2, dot(vColor.rgb, vec3(0.3, 0.45, 0.25)) + (h - 0.6) * 0.12) * step(1.0, y));' : ''}
           c = mix(c, soil, soiled * 0.92);
           gRockN *= 1.0 - 0.45 * soiled;
           gLiveRough = mix(0.88, 0.32, wet * (1.0 - soiled));
@@ -439,7 +440,7 @@ export function makePropMaterial(o: FoliageOpts): THREE.Material {
     lampLit(shader, foliage ? 0.5 : 1);
   };
   mat.userData.lampLit = true;
-  mat.customProgramCacheKey = () => `prop5-${o.kind}${o.cloth ? '-cloth' : ''}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
+  mat.customProgramCacheKey = () => `prop5-${o.kind}${o.cloth ? '-cloth' : ''}${o.barkTex || o.surface ? '-tex' : ''}${live ? live.small ? '-pebble' : live.ash ? '-ash' : live.basalt ? '-basalt' : live.wet ? '-wet' : '-live' : ''}${o.lime ? '-lime' : ''}${plant ? '-see' : cutaway ? '-cut' : ''}${o.greens ? '-greens' : ''}`;
   return mat;
 }
 
