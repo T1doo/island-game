@@ -45,6 +45,8 @@ interface Pal {
   drove: number; nap: Nap | null;
   /** the morning after a night by the player's bed: where it lies, and for how long the player has been up */
   dawn: { t: number; up: number } | null;
+  /** in the wrong cabin of the cable car; and it has some explaining to do when it lands */
+  astray: Astray | null; aloof: boolean;
   /** wet from swimming */
   soaked: boolean;
 }
@@ -54,6 +56,13 @@ interface Pal {
  * back to the car.
  */
 interface Nap { car: THREE.Object3D; stage: 'seat' | 'out' | 'up' | 'sleep' | 'wake' | 'down' | 'off' | 'sulk'; t: number; side: number; met: boolean; purred: boolean }
+/**
+ * The cat and the cable car. left: it does not get in with the player; in: it sits in the other cabin, which goes the other
+ * way; back: it comes flying after them. `still`: seconds that cabin has stood in its station, `out`: that the player has been out of theirs.
+ */
+/** on the side wall of a cabin, where one sees it from the other cabin as they pass */
+const SILL: [number, number, number, number] = [-1.05, 0.97, 0.98, Math.PI];
+interface Astray { cabin: THREE.Object3D; stage: 'left' | 'in' | 'back'; t: number; still: number; out: number; met: boolean; at: THREE.Vector3 }
 /** A footstep of the player's. On a ship it is kept in the ship's own space (`at`) and sails along with her. */
 interface Crumb { n: number; x: number; y: number; z: number; deck: Deck | null; at: THREE.Vector3 | null }
 
@@ -96,7 +105,7 @@ export class Pals {
       this.list.push({
         id, a, gear, mode: 'land', side, vy: 0, air: false, base: 0, bx: 1e9, bz: 0, off: 0, lift: 0, crumb: -1, clear: false, look: 0, lost: 0, slow: 0, best: 1e9, hs: 0, hb: 1.4, hat: 0, idle: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), u: 0,
         deck: null, local: new THREE.Vector3(), heading: 0, turnRate: 0, down: 0, wet: false, tilt: new THREE.Quaternion(), fresh: true,
-        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, critic: false, paw: 0, drove: 0, nap: null, dawn: null, soaked: false,
+        s: side * 1.4, b: 0.9, ws: side * 1.4, wb: 0.9, change: 0, stay: null, strolls: false, rest: 'stand', next: null, nextAt: 0, done: null, sniff: 0, critic: false, paw: 0, drove: 0, nap: null, dawn: null, astray: null, aloof: false, soaked: false,
       });
     }
   }
@@ -114,7 +123,7 @@ export class Pals {
 
   /** Sent home or called back. */
   join(p: Pal, on: boolean): void {
-    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0; p.nap = p.dawn = null;
+    p.a.following = on; p.a.plan = 'stand'; p.a.until = 0; p.lost = on ? 9 : 0; p.crumb = -1; p.deck = null; p.mode = 'land'; p.air = false; p.vy = 0; p.nap = p.dawn = p.astray = null;
     if (!on) { p.a.x = p.a.home.x; p.a.z = p.a.home.z; p.a.placed = false; }
   }
 
@@ -233,12 +242,13 @@ export class Pals {
 
     const flying = pl.state === 'fly' || pl.gliding;
     if (p.dawn && this.morning(p, p.dawn, dt)) carrier = null;
+    else if (this.astray(p, dt, carrier, view)) carrier = null;
     else if (p.nap && this.nap(p, p.nap, dt, carrier?.object ?? null, view)) carrier = null;
     else if (carrier) { if (p.mode !== 'seat') this.board(p); }
     else if (p.mode === 'seat') this.alight(p, flying);
     else if (p.mode !== 'fly' && (flying || this.outOfReach(p))) this.takeOff(p, view);
 
-    if (p.nap || p.dawn) { /* has been seen to */ }
+    if (p.nap || p.dawn || p.astray) { /* has been seen to */ }
     else if (p.mode === 'seat') this.sit(p, dt, carrier!);
     else if (p.mode === 'hop') this.leap(p, dt);
     else if (p.mode === 'fly') this.fly(p, dt, flying, view);
@@ -721,6 +731,8 @@ export class Pals {
       const land = Math.max(low, world.groundAt(a.x, a.z, eye));
       if (a.y - land < 0.05) {
         a.y = land; p.mode = 'land'; p.vy = 0; p.air = false; a.v = 0; p.lost = 0; p.slow = 0; p.best = 1e9; p.look = 0; p.clear = false;
+        // nothing has happened, if you please
+        if (p.aloof) { p.aloof = false; p.paw = this.time + 7; p.rest = 'sit'; p.next = null; p.nextAt = this.time + 11; m.mood.sit = Math.max(m.mood.sit, 0.5); m.play('wash', 1); p.done = 'wash'; }
         if (world.blocked(a.x, a.z, 0.12, a.y)) p.lost = 9;          // came down inside something: starts again behind the player
         m.pose.place.set(a.x, a.y, a.z); return;
       }
@@ -883,6 +895,52 @@ export class Pals {
           if (far > 45) { p.nap = null; this.board(p); return false; }
         }
         return this.ground(p, dt);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------ the wrong cabin
+  /** One frame of it. False when it goes with the player as always. */
+  private astray(p: Pal, dt: number, c: ReturnType<FaunaHost['carrier']>, view: THREE.Frustum): boolean {
+    const a = p.a, m = a.mover!, w = m.want, pl = this.host.player.pos, far = Math.hypot(pl.x - a.x, pl.y - a.y, pl.z - a.z);
+    let n = p.astray;
+    if (!n) {
+      // it makes up its mind when the player gets in: surely the first time, one ride in five later
+      if (p.id !== 'cat' || c?.kind !== 'cable' || !c.other || p.mode !== 'land' || far > 12 || (this.host.told('cabin') > 0 && Math.random() > 0.2)) return false;
+      n = p.astray = { cabin: c.other, stage: 'left', t: 0, still: 0, out: 0, met: false, at: new THREE.Vector3() }; p.next = null; m.stop();
+    }
+    const end = (lost = 0): false => { p.astray = null; p.mode = 'land'; p.lost = lost; p.slow = 0; p.best = 1e9; p.look = 0; p.clear = false; p.crumb = -1; p.air = false; p.vy = 0; p.rest = 'stand'; p.stay = null; a.v = 0; return false; };
+    const seen = this.seen(view, a.x, a.y, a.z);
+    n.t += dt; m.look = null; n.out = c ? 0 : n.out + dt;
+    switch (n.stage) {
+      case 'left':
+        if (c?.kind !== 'cable') return end();
+        w.sit = 1; a.v = 0;
+        if ((seen && far < 25) || n.t < 0.5) return this.ground(p, dt);
+        n.stage = 'in'; m.stop(); m.mood.sit = 1;
+        // falls through: it is in there already
+      case 'in': {
+        if (far > 20) SILL[0] = n.cabin.worldToLocal(V.set(pl.x, pl.y, pl.z)).x < 0 ? -1.05 : 1.05;      // (the side towards the player)
+        this.onCar(p, n.cabin, SILL); w.sit = 1; m.flat = true;
+        V.setFromMatrixPosition(n.cabin.matrixWorld); n.still = V.distanceTo(n.at) < 0.02 * Math.max(dt, 0.01) * 60 ? n.still + dt : 0; n.at.copy(V);
+        if (seen && far < 9 && !n.met) { n.met = true; this.host.count('cabin'); }
+        if (c && c.kind !== 'cable') return end(9);
+        if (n.out < 4 || n.still < 20) return true;
+        // the long way round, through the air
+        V.set(a.x - pl.x, 0, a.z - pl.z); const l = V.length() || 1, k = Math.min(l, 55) / l;
+        a.x = pl.x + V.x * k; a.z = pl.z + V.z * k; a.y = Math.max(pl.y + 9, this.host.world.groundAt(a.x, a.z, 1e3) + 5);
+        n.stage = 'back'; n.t = 0; p.u = 0; p.mode = 'fly'; w.sit = 0; m.mood.sit = 0; m.stop();
+        return true;
+      }
+      case 'back': {
+        if (c) return end();
+        p.mode = 'fly';
+        const dx = pl.x - a.x, dz = pl.z - a.z, d = Math.hypot(dx, dz), v = Math.min(11, 2.5 + d * 0.7), yaw = Math.atan2(dx, dz), low = this.host.world.groundAt(a.x, a.z, a.y + 1) + 1.4, up = Math.max(low, pl.y + 1.6 + d * 0.12) - a.y;
+        a.yaw += wrap(yaw - a.yaw) * (n.t < 0.1 ? 1 : ease(dt, 4)); a.x += dx / (d || 1) * v * dt; a.z += dz / (d || 1) * v * dt; a.y += clamp(up * 1.6, -5, 7) * dt;
+        a.pitch = -0.16; a.roll = 0.06 * Math.sin(this.time * 2.2); a.v = 0; w.fly = 1; m.slope.pitch = a.pitch;
+        m.pose.turn.setFromEuler(E.set(a.pitch, a.yaw, a.roll, 'YXZ')); m.pose.place.set(a.x, a.y, a.z);
+        if (d > 3.2 && n.t < 25) return true;
+        end(); p.mode = 'fly'; p.u = 1; p.hat = 0; p.aloof = true; return false;
       }
     }
   }

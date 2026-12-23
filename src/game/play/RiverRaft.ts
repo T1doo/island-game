@@ -5,6 +5,7 @@ import { BELL, BELLS, bellFoot, DOCK, ROCKS, STAGE, TRUNK } from '../../world/Ri
 import type { Reach } from '../../world/River';
 import type { Offer } from '../Interact';
 import { Puffs } from '../vehicles/fx';
+import { CaptainFrog } from './CaptainFrog';
 import { smooth, type PlayCtx, type Toy } from './kit';
 import { RaftBody, STAND_Z } from './Raft';
 
@@ -25,10 +26,11 @@ interface Bell { s: number; off: number; x: number; y: number; z: number; yaw: n
  */
 export class RiverRaft implements Toy {
   readonly body: RaftBody;
-  private on = false; private arrived = false; private home = true;
+  readonly captain: CaptainFrog;
+  on = false; arrived = false; private home = true;
   /** along the river and to the right, metres a second; how fast it turns */
   private vs = 0; private vo = 0; private turn = 0;
-  private s = DOCK.s; private off = DOCK.berth; private heave = 0; private idle = 0; private stuck = 0; private mark = 0; private knock = 0; private low = 0; private bumped = false;
+  s = DOCK.s; private off = DOCK.berth; private heave = 0; private idle = 0; private stuck = 0; private mark = 0; private knock = 0; private low = 0; private bumped = false;
   private bells: Bell[]; private chimes: THREE.InstancedMesh[]; private grab: { bell: Bell; hand: 'L' | 'R'; t: number } | null = null;
   private puffs = new Puffs(); private rng = 1; private r: Reach; private dark = document.createElement('div'); private ferry = 0;
   /** what the passengers' seats hang on */
@@ -38,6 +40,7 @@ export class RiverRaft implements Toy {
     const R = ctx.world.river;
     this.r = R.at(DOCK.s);
     this.body = new RaftBody(ctx);
+    this.captain = new CaptainFrog(ctx);
     this.bells = BELLS.map(([s, side]) => { const half = R.at(s).half, off = side * (bellFoot(half) - BELL.out), p = R.beside(s, off); return { s, off, x: p.x, y: p.y + BELL.up, z: p.z, yaw: p.yaw, swing: 0, speed: 0, rung: false }; });
     this.chimes = ctx.models.spawnMany('riverBell', this.bells.length);
     ctx.group.add(...this.chimes, this.puffs.points);
@@ -47,7 +50,7 @@ export class RiverRaft implements Toy {
     this.moor(DOCK.s, DOCK.berth);
   }
 
-  get busy(): boolean { return this.on; }
+  get busy(): boolean { return this.on || this.captain.busy; }
 
   /** Lay it alongside: at the landing it waits for the next trip. */
   private moor(s: number, off: number): void {
@@ -63,14 +66,16 @@ export class RiverRaft implements Toy {
   }
 
   offer(player: Player): Offer | null {
-    if (this.on || this.ferry > 0 || !this.near(player.pos)) return null;
+    const hat = this.on || this.ferry > 0 ? null : this.captain.offer(player);
+    if (hat || this.on || this.captain.busy || this.ferry > 0 || !this.near(player.pos)) return hat;
     if (this.s > HOMEWARD) return { text: '再漂一次（回到听竹渡）', act: () => { this.ferry = 2.6; this.dark.classList.add('on'); } };
     return { text: this.home ? '上竹筏，顺流漂到海边' : '上竹筏', act: () => this.board() };
   }
 
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     const pl = this.ctx.player;
-    if (this.on) {
+    if (this.captain.busy) hint(this.captain.hint);
+    else if (this.on) {
       if (this.arrived) hint('到潮音渡了 · 按 E 上岸');
       else hint('A D 撑向两边 · W 快些 · S 慢些 · Shift 用力 · 空格蹲低 · 按 E 下筏');
       offer(this.arrived ? '上岸' : '下竹筏', () => this.leave());
@@ -124,6 +129,7 @@ export class RiverRaft implements Toy {
     if (this.on && (pl.state !== 'pose' || !pl.poseLock)) { this.on = false; b.show(false); }
     const away = Math.hypot(pl.pos.x - b.pos.x, pl.pos.z - b.pos.z);
     this.ring(dt, time);
+    this.captain.update(dt, time, this);
     if (!this.on) {
       // left behind, it goes back to the landing as soon as nobody can see it
       if (!this.home && away > 45) { this.idle += dt; if (this.idle > 1.5) this.moor(DOCK.s, DOCK.berth); }
@@ -247,7 +253,7 @@ export class RiverRaft implements Toy {
     const pl = this.ctx.player, to = TRUNK.s - this.s - STAND_Z, under = to < 0.75 && to > -0.8;
     if (under && this.low < 0.6 && !this.bumped) {
       this.bumped = true; this.vs *= 0.25; this.knock = 0.8;
-      const p = pl.pos; this.ctx.synth.thunk(p.x, p.y + 1.6, p.z, 0.9); this.ctx.notify('哎呀，碰到头了！下次记得蹲低');
+      const p = pl.pos, hat = this.captain.knock(this.s, this.off); this.ctx.synth.thunk(p.x, p.y + 1.6, p.z, 0.9); this.ctx.notify(hat ? '哎呀，碰到头了！帽子掉进河里了' : '哎呀，碰到头了！下次记得蹲低');
     }
     if (!under && Math.abs(to) > 4) this.bumped = false;
     const low = asked || under;
