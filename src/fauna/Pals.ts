@@ -850,7 +850,7 @@ export class Pals {
       case 'sleep':
         this.onCar(p, n.car, BONNET); m.flat = true; w.lie = 1; w.sleep = n.t > 3.5 || m.mood.sleep > 0.5 ? 1 : 0; w.curl = n.t > 1 || m.mood.curl > 0.5 ? 1 : 0;
         if (seen && far < 22 && !n.met) { n.met = true; if (!this.host.told('bonnet')) this.host.count('bonnet'); }
-        if (far < 2.4 && !n.purred && m.mood.sleep > 0.8) { n.purred = true; this.host.sound('purr', a.x, a.y, a.z, 0.6); }
+        if (far < 2.4 && !n.purred && m.mood.sleep > 0.8) { n.purred = true; this.host.sound('purr', a.x, a.y, a.z, 0.4); }
         if (mine) next('wake');
         return true;
       case 'wake': {
