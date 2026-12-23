@@ -69,7 +69,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
   }
   if (kind === 'net') return { mat: netMaterial(key !== 'net-sq'), depth: null, shadow: false, tinted: false };
   if (kind === 'canvas' || kind === 'cloth') {
-    const o: FoliageOpts = { kind: 'frond', windAmp: 0.7 };
+    const o: FoliageOpts = { kind: 'frond', cloth: true, windAmp: 0.7 };
     return { mat: makePropMaterial(o), depth: makeDepthMaterial(o), shadow: true, tinted: kind === 'cloth' };
   }
   if (kind === 'bark' || kind === 'frond') {      // plants and logs, as the vegetation draws them

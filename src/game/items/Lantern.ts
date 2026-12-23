@@ -110,7 +110,7 @@ export class Lantern {
    * seen through the player's own eyes, `busy` that something else has the hands.
    */
   update(dt: number, time: number, ride: string, inside: boolean, busy: boolean): void {
-    const p = this.player, c = p.character, driving = ride === 'vehicle';
+    const p = this.player, c = p.character, driving = ride === 'vehicle' || ride === 'bike';
     const want = this.on && !driving ? 1 : 0;
     this.level += (want - this.level) * (1 - Math.exp(-dt * (want ? 6 : 11)));
     if (!want && this.level < 0.01) this.level = 0;

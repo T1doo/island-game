@@ -2,7 +2,8 @@ import './atlas.css';
 import type { GameAssets } from '../../core/Assets';
 import type { World } from '../../world/World';
 import { AtlasPainter, PAPER, REGION, ROSE } from './paint';
-import { KINDS, REGIONS, collectSites, collectTrails, CABLE, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
+import { KINDS, REGIONS, SHORT, collectByways, collectSites, collectTrails, CABLE, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
+import { along, Wayfinder, type Walk } from './wayfinder';
 
 /** A treasure chest as the atlas needs it. Unopened chests are drawn as "?". */
 export interface AtlasChest {
@@ -13,7 +14,7 @@ export interface AtlasChest {
   /** Not on the map yet (the player has no treasure map), but still counted. */
   hidden?: boolean;
 }
-export interface AtlasPlayer { x: number; z: number; yaw: number; camYaw: number }
+export interface AtlasPlayer { x: number; z: number; yaw: number; camYaw: number; /** in the air, on the water or under the mountain: no path to follow */ off?: boolean }
 export interface AtlasOptions {
   /** Phone or tablet: smaller painting, touch hints. */
   mobile: boolean;
@@ -22,9 +23,12 @@ export interface AtlasOptions {
 }
 
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
-/** What the board in the bay names, the most wanted first: where names would touch, the later one is left out. */
-const BOARD_SITES = ['summit', 'market', 'ship', 'restaurant', 'cafe', 'football', 'park', 'hotel', 'cave', 'lighthouse', 'villa-V1', 'pool', 'forestLake', 'banyan', 'windmill', 'balloon', 'treeHouse', 'pier', 'climbing', 'meadow', 'watchtower',
-  'wreck', 'cliffs', 'villa-V5', 'riverBridge', 'surf', 'ropeBridge', 'pavilion', 'archery', 'beachsports', 'bambooGrove', 'plot', 'seaTemple', 'islet', 'stoneHeads', 'blueHole', 'villa-V8', 'villa-V7', 'trailhead', 'bell', 'camp', 'gateIsle', 'hornIsle', 'palmIsle'];
+/** The places by how much they are wanted: where names would touch, on the map and on the board in the bay, the later one is left out. */
+const WANTED = ['summit', 'market', 'ship', 'restaurant', 'hotel', 'cafe', 'football', 'park', 'cave', 'teaHouse', 'hotSpring', 'pool', 'lighthouse', 'villa-V1', 'forestLake', 'pottery', 'banyan', 'cableLow', 'cableTop', 'stationTea', 'stationHamlet', 'stationSurf',
+  'mangrove', 'turtleBeach', 'windmill', 'balloon', 'treeHouse', 'kitchenGarden', 'pier', 'raftDock', 'raftStage', 'climbing', 'basalt', 'star', 'spring', 'study', 'meadow', 'watchtower', 'wreck', 'cliffs', 'villa-V5', 'villa-V6', 'riverBridge', 'surf', 'perch', 'ropeBridge', 'pavilion',
+  'archery', 'mushrooms', 'lodge', 'grove', 'beachsports', 'bambooGrove', 'plot', 'lagoonDock', 'gateIsle', 'hornIsle', 'palmIsle', 'seaTemple', 'blueHole', 'islet', 'stoneHeads', 'stoneRing', 'villa-V8', 'villa-V7', 'trailhead', 'fork', 'bell', 'camp', 'trader'];
+const wanted = new Map(WANTED.map((id, i) => [id, i]));
+const want = (id: string): number => wanted.get(id) ?? WANTED.length;
 const BRUSH = `"AtlasBrush", ${KAI}`;
 /** Cave passages by storey: by the sea, the lake level, the main level, the high galleries, under the summit. */
 const CAVE_INK = ['#2c5f7a', '#3d5b6e', '#4a4038', '#7a5230', '#96652a'];
@@ -74,6 +78,18 @@ export class Atlas {
   private painter: AtlasPainter;
   private sites: AtlasSite[]; private trails: AtlasTrail[];
   private trailPaths = new Map<string, Path2D>();
+  /** the small ways to the houses, piers and boardwalks */
+  private byways: number[][][] = [];
+  private bywayPath = new Path2D();
+  private finder: Wayfinder | null = null;
+  /** what the net of paths was last measured from */
+  private aimed: Atlas['goal'] = null;
+  /** the way to the destination along the paths, from where the player was a moment ago */
+  private walk: Walk | null = null;
+  private walkPath: Path2D | null = null;
+  private walkFrom = { x: 0, z: 0 };
+  /** the kind of place whose names are unfolded in the legend */
+  private unfolded: SiteKind | '' = '';
   private ladders: { x: number; z: number; ang: number }[] = [];
   /** Passages of 回声洞, drawn as dotted lines: the deeper ones first. */
   private caveLines: { path: Path2D; level: number }[] = [];
@@ -107,6 +123,7 @@ export class Atlas {
     this.sites = collectSites(assets.meta);
     this.trails = collectTrails(assets.meta);
     for (const t of this.trails) this.trailPaths.set(t.id, this.smoothPath(t.pts));
+    this.addWays(collectByways(assets.meta));
     this.load();
 
     const root = this.root = document.createElement('div');
@@ -161,6 +178,10 @@ export class Atlas {
     this.legendEl.addEventListener('click', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-trail]')?.dataset.trail;
       if (id) this.showTrail(id);
+      const kind = (e.target as HTMLElement).closest<HTMLElement>('[data-kind]')?.dataset.kind as SiteKind | undefined;
+      if (kind) { this.unfolded = this.unfolded === kind ? '' : kind; this.fillLegend(true); }
+      const site = this.allSites().find((s) => s.id === (e.target as HTMLElement).closest<HTMLElement>('[data-site]')?.dataset.site);
+      if (site) this.showSite(site);
     });
     this.cardEl.addEventListener('click', (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;
@@ -209,7 +230,35 @@ export class Atlas {
       const a = S[Math.min(l.foot, l.head)], b = S[Math.max(l.foot, l.head)];
       return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, ang: Math.atan2(b.z - a.z, b.x - a.x) };
     });
+    this.finder = null;
     this.dirty = true; this.legendBuilt = '';
+  }
+
+  /** More small ways for the map: each a line of points [x, y, z]. */
+  addWays(lines: number[][][]): void {
+    this.byways.push(...lines.filter((l) => l.length > 1));
+    this.bywayPath = new Path2D();
+    for (const l of this.byways) this.bywayPath.addPath(this.smoothPath(l));
+    this.finder = null; this.dirty = true;
+  }
+
+  // ------------------------------------------------------------------ the way to the destination
+  private findWay(): void {
+    const g = this.goal, p = this.player, was = this.walk;
+    if (!g || p.off) this.walk = null;
+    else {
+      if (was && this.finder && this.aimed === g && Math.hypot(p.x - this.walkFrom.x, p.z - this.walkFrom.z) < 1.5) return;
+      if (!this.finder) {
+        this.finder = new Wayfinder([...this.trails.filter((t) => t.id !== RAILWAY && t.id !== CABLE).map((t) => t.pts), ...this.byways], (x, z) => this.world.heightAt(x, z));
+        this.aimed = null;
+      }
+      if (!this.finder.work(this.isOpen ? 1e4 : 3)) return;         // in play a little at a time; until then the arrow points straight
+      if (this.aimed !== g) { this.finder.aim(g.x, g.z); this.aimed = g; }
+      this.walkFrom = { x: p.x, z: p.z };
+      this.walk = this.finder.from(p.x, p.z);
+    }
+    this.walkPath = this.walk ? this.smoothPath(this.walk.pts.map(([x, z]) => [x, 0, z])) : null;
+    if (this.walk || was) this.dirty = true;
   }
 
   // ------------------------------------------------------------------ open / close
@@ -225,6 +274,7 @@ export class Atlas {
     if (!this.opened) { this.opened = true; this.fit(true); }      // first time: the whole island
     else this.centreOn(this.player.x, this.player.z, this.want.s, true);
     this.refreshChests();
+    this.findWay();
     this.fillLegend();
     this.dirty = true;
     this.onOpen();
@@ -262,6 +312,8 @@ export class Atlas {
   setGoal(site: { id: string; name: string; x: number; z: number } | null): void {
     this.goal = site ? { id: site.id, name: site.name, x: site.x, z: site.z } : null;
     this.save();
+    this.walk = null; this.walkPath = null;
+    this.findWay();
     this.dirty = true;
   }
 
@@ -304,7 +356,7 @@ export class Atlas {
   }
 
   private fit(now = false): void {
-    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 114;     // (the rocky islands in the south are on the sheet too)
+    this.want.s = this.fitScale; this.want.x = -8 + this.legendPad / 2 / this.fitScale; this.want.z = 106;     // (the rocky islands in the south are on the sheet too)
     this.clampView(this.want);
     if (now) Object.assign(this.view, this.want);
     this.dirty = true;
@@ -338,6 +390,15 @@ export class Atlas {
     this.centreOn((x0 + x1) / 2, (z0 + z1) / 2, Math.min(this.cw / (x1 - x0 + 160), this.ch / (z1 - z0 + 160)));
     this.fillLegend(true);
     if (this.opts.mobile) this.root.classList.remove('legend-open');
+  }
+
+  /** From the list in the legend: goes there and opens its card. */
+  private showSite(site: AtlasSite): void {
+    this.centreOn(site.x, site.z, Math.max(this.want.s, this.opts.mobile ? 1.3 : 1.5));
+    this.want.x += this.legendPad / 2 / this.want.s;
+    this.clampView(this.want);
+    if (this.opts.mobile) this.root.classList.remove('legend-open');
+    this.select(null); this.select(site);
   }
 
   // ------------------------------------------------------------------ input
@@ -465,9 +526,11 @@ export class Atlas {
   private updateGoal(): void {
     const g = this.goal, el = this.goalEl;
     if (!g) { el.classList.remove('show'); return; }
-    const p = this.player, dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 9) { this.opts.notify(`到达目的地：${g.name}`); this.setGoal(null); el.classList.remove('show'); return; }
-    // the arrow turns with the camera: up means straight ahead
+    const p = this.player, straight = Math.hypot(g.x - p.x, g.z - p.z);
+    if (straight < 9) { this.opts.notify(`到达目的地：${g.name}`); this.setGoal(null); el.classList.remove('show'); return; }
+    this.findWay();
+    // it points along the path, a few steps ahead; the arrow turns with the camera: up means straight ahead
+    const [ax, az] = this.walk ? along(this.walk, 16) : [g.x, g.z], dx = ax - p.x, dz = az - p.z, d = this.walk?.length ?? straight;
     const ahead = Math.atan2(-Math.sin(p.camYaw), Math.cos(p.camYaw)), to = Math.atan2(dx, -dz);
     (el.firstElementChild as SVGElement).style.transform = `rotate(${(to - ahead).toFixed(3)}rad)`;
     el.lastElementChild!.textContent = `${g.name} ${d >= 1000 ? `${(d / 1000).toFixed(1)} 公里` : `${Math.round(d / 5) * 5} 米`}`;
@@ -505,7 +568,9 @@ export class Atlas {
   private allSites(): AtlasSite[] { return this.chests.length || this.vehicles.length ? [...this.sites, ...this.vehicles, ...this.chests] : this.sites; }
 
   private drawTrails(g: CanvasRenderingContext2D, s: number, thin = false): void {
-    g.lineJoin = 'round';
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.setLineDash([]);
+    const fine = thin ? 0.8 : 1, faint = !thin && this.focusTrail !== '';
+    if (thin || s >= 0.5) for (const [color, w] of [[`rgba(250, 243, 222, ${faint ? 0.3 : 0.78})`, 3.6], [`rgba(122, 82, 50, ${faint ? 0.35 : 0.95})`, 1.3]] as const) { g.strokeStyle = color; g.lineWidth = w * fine / s; g.stroke(this.bywayPath); }
     for (const pass of [0, 1]) for (const t of this.trails) {
       const path = this.trailPaths.get(t.id)!;
       const focus = this.focusTrail === t.id, faded = !thin && this.focusTrail !== '' && !focus;
@@ -530,6 +595,10 @@ export class Atlas {
       g.globalAlpha = 1;
     }
     g.setLineDash([]);
+    if (this.walkPath) {                 // the way to the destination
+      g.lineCap = 'round';
+      for (const [color, w] of [['#fffaf0', 7.5], [CORAL, 4.6]] as const) { g.strokeStyle = color; g.lineWidth = w * fine / s; g.stroke(this.walkPath); }
+    }
   }
 
   private drawStatic(): void {
@@ -570,16 +639,16 @@ export class Atlas {
     const boxes: Box[] = [];
     const free = (b: Box) => !boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const placed: Placed[] = this.placed = [];
-    const iconR = 11.5 + Math.min(2.5, s * 1.4);
-    const sites = this.allSites().slice().sort((a, b) => (a === this.selected ? -1 : b === this.selected ? 1 : a.rank - b.rank));
+    const iconR = Math.max(this.opts.mobile ? 8 : 9, Math.min(14, 6.2 + s * 6.4));
+    const sites = this.allSites().slice().sort((a, b) => (a === this.selected ? -1 : b === this.selected ? 1 : a.rank - b.rank || want(a.id) - want(b.id)));
     for (const site of sites) {
       const x = this.sx(site.x), y = this.sy(site.z);
       if (x < -30 || y < -30 || x > cw + 30 || y > ch + 30) continue;
       const pick = site === this.selected || site === this.hover;
-      const big = pick || s >= [0, 0, 0.58, 1.15][site.rank];
+      const big = pick || s >= [0, 0, 0.3, 1.15][site.rank];
       const clash = placed.some((o) => !o.dot && Math.hypot(o.x - x, o.y - y) < o.r + iconR - 4);
       const dot = !big || (clash && !pick);
-      const wantLabel = pick || (!dot && s >= [0.45, 0.82, 1.2, 1.9][site.rank]);
+      const wantLabel = pick || (!dot && s >= [0, 0, 0, 1.9][site.rank]);
       placed.push({ site, x, y, r: dot ? 4.5 : iconR, dot, label: wantLabel });
       const r = dot ? 5 : iconR + 1;
       boxes.push([x - r, y - r, x + r, y + r]);
@@ -612,7 +681,7 @@ export class Atlas {
       const ts = Math.max(11.5, Math.min(15, 9 + s * 3));
       g.font = `${ts}px ${KAI}`;
       for (const t of this.trails) {
-        if (this.focusTrail && this.focusTrail !== t.id) continue;
+        if (this.focusTrail ? this.focusTrail !== t.id : t.length < SHORT) continue;
         const k = Math.floor(t.pts.length * (t.id === 'summit' ? 0.3 : 0.5)), a = t.pts[Math.max(0, k - 2)], b = t.pts[Math.min(t.pts.length - 1, k + 2)], m = t.pts[k];
         let ang = Math.atan2(b[2] - a[2], b[0] - a[0]);
         if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
@@ -628,20 +697,20 @@ export class Atlas {
     }
 
     // place names beside their icons, wherever there is room
-    const ls = this.opts.mobile ? 12.5 : 13.5;
+    const ls = this.opts.mobile ? 11.5 + Math.min(1, Math.max(0, s - 0.4) * 2) : 12.5 + Math.min(1.5, Math.max(0, s - 0.6) * 2);
     g.font = `${ls}px ${KAI}`;
     const labels: [string, number, number, CanvasTextAlign][] = [];
-    for (const p of placed) {
+    for (const p of placed.slice().sort((a, b) => Number(b.site === this.selected) - Number(a.site === this.selected) || want(a.site.id) - want(b.site.id))) {
       if (!p.label) continue;
       const pick = p.site === this.selected || p.site === this.hover;
       // the region name already says it
-      if (!pick && shownZones.some((zn) => Math.hypot(zn.x - p.site.x, zn.z - p.site.z) < 60 && (zn.name.includes(p.site.name) || p.site.name.includes(zn.name)))) continue;
+      if (!pick && shownZones.some((zn) => Math.hypot(zn.x - p.site.x, zn.z - p.site.z) < 60 && zn.name.includes(p.site.name))) continue;
       const w = g.measureText(p.site.name).width, r = p.r;
       const spots: [number, number, CanvasTextAlign][] = [[p.x, p.y + r + ls * 0.72, 'center'], [p.x + r + 4, p.y, 'left'], [p.x - r - 4, p.y, 'right'], [p.x, p.y - r - ls * 0.66, 'center']];
       for (const [x, y, align] of spots) {
         const x0 = align === 'center' ? x - w / 2 : align === 'left' ? x : x - w;
         const box: Box = [x0 - 2, y - ls * 0.55, x0 + w + 2, y + ls * 0.55];
-        if (!free(box) && !pick) continue;
+        if ((!free(box) || y < ls + 12 || y > ch - ls - 12) && !pick) continue;
         boxes.push(box);
         labels.push([p.site.name, x, y, align]);
         break;
@@ -742,7 +811,7 @@ export class Atlas {
       boxes.push([X(x) - w, Y(z) - size * k * 0.5, X(x) + w, Y(z) + size * k * 0.5]);
     }
     const shown: AtlasSite[] = [];
-    for (const id of BOARD_SITES) {
+    for (const id of WANTED) {
       const site = this.sites.find((q) => q.id === id);
       if (!site) continue;
       const x = X(site.x), y = Y(site.z), b: Box = [x - r, y - r, x + r, y + r];
@@ -792,9 +861,17 @@ export class Atlas {
 
     if (this.goal) {
       const gx = this.sx(this.goal.x), gy = this.sy(this.goal.z);
-      g.strokeStyle = CORAL; g.lineWidth = 2.2; g.lineCap = 'round';
-      g.setLineDash([2, 7]); g.lineDashOffset = -t * 14;
-      g.beginPath(); g.moveTo(px, py); g.lineTo(gx, gy); g.stroke();
+      g.lineCap = 'round';
+      if (this.walkPath) {               // small dots wander along the way
+        const s = this.view.s;
+        g.save(); g.translate(cw / 2 - this.view.x * s, ch / 2 - this.view.z * s); g.scale(s, s);
+        g.strokeStyle = '#fffaf0'; g.lineWidth = 2 / s; g.setLineDash([0.01, 9 / s]); g.lineDashOffset = -t * 14 / s;
+        g.stroke(this.walkPath); g.restore();
+      } else {
+        g.strokeStyle = CORAL; g.lineWidth = 2.2; g.setLineDash([2, 7]); g.lineDashOffset = -t * 14;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(gx, gy); g.stroke();
+      }
+      g.strokeStyle = CORAL;
       g.setLineDash([]);
       const pulse = (t * 0.9) % 1;
       g.globalAlpha = 1 - pulse; g.lineWidth = 2.5;
@@ -840,6 +917,7 @@ export class Atlas {
   private fillCard(): void {
     const s = this.selected, el = this.cardEl;
     el.classList.toggle('show', !!s);
+    this.root.classList.toggle('picked', !!s);
     if (!s) return;
     const zone = this.assets.meta.zoneNames[this.world.zoneAt(s.x, s.z)] ?? '';
     const chest = s.kind === 'chest' || s.kind === 'chestOpen', seen = this.seen.has(s.id);
@@ -864,7 +942,7 @@ export class Atlas {
   private lastDist = '';
   private cardDistance(force = false): void {
     if (!this.selected) return;
-    const t = this.bearing(this.selected.x, this.selected.z);
+    const way = this.goal?.id === this.selected.id ? this.walk : null, t = way ? `沿路走 ${way.length >= 1000 ? `${(way.length / 1000).toFixed(1)} 公里` : `${Math.round(way.length / 10) * 10} 米`}` : this.bearing(this.selected.x, this.selected.z);
     if (t === this.lastDist && !force) return;
     this.lastDist = t;
     const el = this.cardEl.querySelector('.ac-dist');
@@ -874,17 +952,17 @@ export class Atlas {
   private fillLegend(force = false): void {
     const all = this.allSites();
     const kinds = (Object.keys(KINDS) as SiteKind[]).filter((k) => all.some((s) => s.kind === k));
-    const key = kinds.join() + this.focusTrail;
+    const key = kinds.join() + this.focusTrail + this.unfolded;
     if (key === this.legendBuilt && !force) return;
     this.legendBuilt = key;
     const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} 公里` : `${Math.round(m / 10) * 10} 米`);
     this.legendEl.innerHTML = `
+      <div class="al-h">地点<small>点开看名字 · 实心 = 去过了</small></div>
+      <div class="al-kinds">${kinds.map((k) => { const list = all.filter((q) => q.kind === k); return `<button type="button" data-kind="${k}" class="${this.unfolded === k ? 'on' : ''}">${svgBadge(k)}<span>${KINDS[k].label}</span><small>${list.length}</small></button>${this.unfolded === k ? `<div class="al-list">${list.sort((p, q) => want(p.id) - want(q.id)).map((q) => `<button type="button" data-site="${q.id}">${q.name}</button>`).join('')}</div>` : ''}`; }).join('')}</div>
       <div class="al-h">路线<small>点一下看全程</small></div>
-      <div class="al-trails">${this.trails.filter((t) => t.name !== '小路').map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
+      <div class="al-trails">${this.trails.filter((t) => t.length >= SHORT).sort((p, q) => Number(q.id === 'main') - Number(p.id === 'main') || q.length - p.length).map((t) => `<button type="button" data-trail="${t.id}" class="${this.focusTrail === t.id ? 'on' : ''}"><i style="--c:${t.color}"></i><span>${t.name}</span><small>${km(t.length)}</small></button>`).join('')}</div>
       ${this.ladders.length ? '<div class="al-note"><svg viewBox="0 0 14 22" aria-hidden="true"><rect x="1" y="1" width="12" height="20" fill="#fbf4e0" stroke="#43291a" stroke-width="1.2"/><path d="M4.500 3v16M9.500 3v16M4.500 6.500h5M4.500 11h5M4.500 15.500h5" stroke="#8a5a2b" stroke-width="1.400" fill="none"/></svg><span>登顶步道上的梯子</span></div>' : ''}
       ${this.caveLines.length ? `<div class="al-note"><svg class="wide" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="rgba(250,243,222,.9)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M2 15c6-9 12 3 17-3s6-5 9-5" stroke="${CAVE_INK[2]}" stroke-width="2.2" stroke-dasharray="0.01 4.4" stroke-linecap="round" fill="none"/></svg><span>回声洞的地下通道（放大可见）</span></div>` : ''}
-      <div class="al-h">地点<small>实心 = 去过了</small></div>
-      <div class="al-kinds">${kinds.map((k) => `<div>${svgBadge(k)}<span>${KINDS[k].label}</span></div>`).join('')}</div>
       <div class="al-h">地形</div>
       <div class="al-land">
         <div><i class="contour"></i><span>等高线，每 20 米一条</span></div>
