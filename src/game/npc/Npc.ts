@@ -74,6 +74,10 @@ export class Npc {
   staged = false;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
   carried: { pos: THREE.Vector3; yaw: number; hands: ((ch: Character) => void) | null } | null = null;
+  /** both hands are at something in the open (the rope of the big net): called once the body is posed */
+  work: ((ch: Character) => void) | null = null;
+  /** wanted quickly: they run until they are there */
+  hurry = false;
   /** goes along with the player (stories/Follow.ts, which moves them): how fast just now */
   led: { pace: number } | null = null;
   /** the right hand is at something: a piece on a board (boards.ts) */
@@ -303,7 +307,7 @@ export class Npc {
   private arrive(): void {
     this.body(this.spot, this.pos);
     this.yaw = this.spot.yaw;
-    this.mode = 'stay'; this.route = null; this.pace = 0;
+    this.mode = 'stay'; this.route = null; this.pace = 0; this.hurry = false;
     this.hidden = !!this.act.inside;
     const d = this.day[this.stop];
     this.lap = d?.path && !this.round && !this.refuge && !this.guest ? { points: d.path, next: 0, halt: 0, gone: 0, held: 0 } : null;
@@ -315,6 +319,17 @@ export class Npc {
   private asked = false;
   /** Come and take this place, and stay there until asked again; with null, back to the day's business. */
   invite(to: { spot: Spot; act: ActId } | null): void { this.guest = to; this.asked = true; }
+  /** The same for somebody who may be at the other end of the island: with `from` they come round the corner there, out of sight a moment ago. */
+  summon(to: { spot: Spot; act: ActId }, from: { x: number; z: number } | null): void {
+    if (from) {
+      const y = this.world.terrainAt(from.x, from.z);
+      this.pos.copy(this.nav.free(from.x, from.z, y) ?? V.set(from.x, y, from.z)); this.approach.copy(this.pos);
+      this.spot = { x: this.pos.x, z: this.pos.z, yaw: this.yaw }; this.actId = 'stand'; this.step = 0;
+      this.mode = 'stay'; this.route = null; this.lap = null; this.refuge = null; this.hidden = false;
+    }
+    this.cue = null; this.hurry = true;
+    this.invite(to);
+  }
   /** Go along with the player from here on, or stop here: then they do what `invite` says, or what the hour asks for. */
   lead(on: boolean): void {
     if (on === !!this.led) return;
@@ -537,7 +552,7 @@ export class Npc {
       if (!inWay && this.wait > 0) this.wait = Math.max(0, this.wait - dt * 0.4);
       const want = inWay ? (across > 0 ? -0.75 : 0.75) : 0;
       this.side += (want - this.side) * (1 - Math.exp(-dt * 2.2));
-      this.pace += ((this.def.runs ? 2.7 : this.errand ? 1.75 : this.refuge && f.pouring ? (this.persona.age > 60 ? 1.7 : 2.5) : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
+      this.pace += ((this.def.runs || this.hurry ? 2.7 : this.errand ? 1.75 : this.refuge && f.pouring ? (this.persona.age > 60 ? 1.7 : 2.5) : 1.28) - this.pace) * (1 - Math.exp(-dt * 4));
     }
     const left = V.length(), move = Math.min(left, this.pace * dt);
     this.yaw = turnTo(this.yaw, dir, 1 - Math.exp(-dt * 7));
@@ -739,6 +754,7 @@ export class Npc {
     ch.update(step, anim, speed, 0);
     if (this.round && held.length && anim !== 'n_serve') this.balance();
     if (this.carried?.hands && this.detail === 2) this.carried.hands(ch);
+    if (this.work && this.detail === 2) this.work(ch);
     if (this.detail === 2) {
       this.glance(step, f);
       if (this.grasp && seated) this.take(this.grasp);

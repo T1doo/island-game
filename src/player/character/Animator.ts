@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { frameQuats, makeClip, type AnimLibrary } from './clips';
 import { footballClips } from './footballPoses';
+import { seafallClips } from './seafallPoses';
 import { buildActClips } from './acts';
 import { buildEmoteClips, ROLL } from './emotes';
 import { grownOf } from './child';
@@ -23,9 +24,10 @@ export type Anim =
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot' | 'bike'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'footplate' | 'shovel' | 'shovelUp' | 'cueAim' | 'rodsHold' | 'dartAim'
   | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
-  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
+  | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi' | 'n_haul'
   | 'steer' | 'steerL' | 'steerR' | 'gunner'
-  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';
+  | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR'
+  | 'birdStand' | 'birdSky';
 
 /** Every finger bone (both bodies share the skeleton): its turn in a flat hand and in a fist. */
 export const FINGERS = new Map<string, [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]>();
@@ -67,6 +69,7 @@ const STATES: Record<string, StateDef> = {
   surfTuck: { clip: 'surfTuck', fade: 0.25 }, surfAir: { clip: 'surfAir', fade: 0.16 },
   interact: { clip: 'interact', fade: 0.2 }, plant: { clip: 'plant', fade: 0.25 }, water: { clip: 'water', fade: 0.25 }, kneel: { clip: 'kneel', fade: 0.3 }, foldArms: { clip: 'foldArms', fade: 0.3 },
   footplate: { clip: 'footplate', fade: 0.3 }, shovel: { clip: 'shovel', fade: 0.25 }, shovelUp: { clip: 'shovelUp', fade: 0.25 },
+  n_haul: { clip: 'n_haul', fade: 0.3, phase: 1 },
   cueAim: { clip: 'cueAim', fade: 0.3 }, rodsHold: { clip: 'rodsHold', fade: 0.25 }, dartAim: { clip: 'dartAim', fade: 0.25 },
   bellPullL: { clip: 'bellPullL', fade: 0.2 }, bellPullR: { clip: 'bellPullR', fade: 0.2 }, drumming: { clip: 'drumming', fade: 0.25 }, cranking: { clip: 'cranking', fade: 0.25 }, ropeRing: { clip: 'ropeRing', fade: 0.15 }, brush: { clip: 'brush', fade: 0.12 },
   e_clap: { clip: 'e_clap', fade: 0.16 }, e_cartwheel: { clip: 'e_cartwheel', fade: 0.06 }, e_backflip: { clip: 'e_backflip', fade: 0.08 }, e_handstand: { clip: 'e_handstand', fade: 0.1 }, e_surprise: { clip: 'e_surprise', fade: 0.05 }, e_pushup: { clip: 'e_pushup', fade: 0.2 },
@@ -76,6 +79,7 @@ const STATES: Record<string, StateDef> = {
   keeperReady: { clip: 'keeperReady', fade: 0.15 }, keeperSet: { clip: 'keeperReady', fade: 0 },      // Set: straight on from the end of keeperUp, while the root moves over
   keeperShuffle: { clip: 'keeperShuffle', fade: 0.1 }, keeperShuffleR: { clip: 'keeperShuffleR', fade: 0.1 },
   keeperDiveL: { clip: 'keeperDiveL', fade: 0.05 }, keeperDiveR: { clip: 'keeperDiveR', fade: 0.05 }, keeperUpL: { clip: 'keeperUpL', fade: 0.05 }, keeperUpR: { clip: 'keeperUpR', fade: 0.05 },
+  birdStand: { clip: 'birdStand', fade: 0.3 }, birdSky: { clip: 'birdSky', fade: 0.12 },
 };
 
 /** Everything a body can be asked to do besides walking (tools/firstperson/poses.session.mjs goes through all of them). */
@@ -87,7 +91,7 @@ const EXIT: Record<string, string> = { sit: 'sitUp', roast: 'sitUp', lie: 'lieUp
 const UPRIGHT = new Set(['idle', 'walk', 'run']);
 /** states that are one movement, not a loop: they start from their first frame every time they are asked for */
 const RESTART = new Set(['n_score', 'lunge', 'chairEat', 'chairSip', 'peel', 'bite', 'bite2', 'bite3', 'nibble', 'crack', 'drink', 'sip', 'toss', 'fishCast', 'fishStrike', 'fishShow', 'fishKeep', 'fishFree', 'fishMiss', 'roastTurn', 'pitonDrive', 'glideOpen', 'bellPullL', 'bellPullR', 'shovel', 'shovelUp', 'ropeRing', 'brush', 'e_salute', 'e_thumbs', 'e_kiss', 'e_highfive', 'e_shrug', 'e_facepalm', 'e_surprise', 'e_handstand', 'e_cartwheel', 'e_backflip', 'e_breathe', 'roll',
-  'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR']);
+  'kick', 'kickPass', 'goalCheer', 'keeperDiveL', 'keeperDiveR', 'keeperUpL', 'keeperUpR', 'birdSky']);
 /** where in the walking cycle each foot comes down */
 const STRIKE = { L: 0.96, R: 0.46 };
 const FINGER = /^(index|middle|ring|pinky|thumb)_/;
@@ -122,7 +126,7 @@ function clipsFor(lib: AnimLibrary, pelvisHeight: number, pristine: THREE.Object
   for (const raw of lib.clips.values()) clips.set(raw.name === 'idle' ? 'ready' : raw.name, makeClip(raw, k));
   const fist = frameQuats(lib.clips.get('jog')!, 0, (b) => FINGER.test(b));
   const rig = new PoseRig(pristine, fist);
-  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...buildDanceClips(rig), ...footballClips(rig)]) clips.set(c.name, c);
+  for (const c of [...buildPoseClips(rig), ...buildMoveClips(rig), ...buildActClips(rig, mouthOf(pristine)), ...buildEmoteClips(rig, mouthOf(pristine)), ...buildNpcClips(rig), ...buildDanceClips(rig), ...footballClips(rig), ...seafallClips(rig)]) clips.set(c.name, c);
   // the library walks and runs with clenched fists: open the hands, more at a stroll than at a sprint
   const open = new Map<string, THREE.Quaternion>();
   pristine.traverse((o) => { if (FINGER.test(o.name)) open.set(o.name, o.quaternion.clone()); });
