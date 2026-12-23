@@ -164,7 +164,7 @@ export class BigNet implements Toy {
     let k = 0;
     const come = (id: string, x: number, z: number, act: 'stand' | 'behind', yaw = 0): Npc | null => {
       const n = crew.byId(id);
-      if (!n || n.away) return null;
+      if (!n || n.away || n.staged || n.led || n.carried) return null;
       const far = n.hidden || Math.hypot(n.pos.x - x, n.pos.z - z) > 75;
       const from = far ? corners[k % 2] : null;
       if (from) { const o = k++; from && n.summon({ spot: { x, z, yaw }, act }, { x: from.x - 0.9 * Math.floor(o / 2), z: from.z - 0.7 * (o % 3) }); } else n.summon({ spot: { x, z, yaw }, act }, null);
@@ -179,7 +179,7 @@ export class BigNet implements Toy {
     this.walkers = [];
   }
 
-  private get ready(): boolean { return this.hands.filter((h) => h.there).length >= Math.min(3, this.hands.length) && this.hands.some((h) => h.there && h.side === 1); }
+  private get ready(): boolean { return this.t > 50 || this.hands.filter((h) => h.there).length >= Math.min(3, this.hands.length) && this.hands.some((h) => h.there && h.side === 1); }
 
   // ------------------------------------------------------------------ pulling
   private take(): void {
@@ -499,7 +499,7 @@ export class BigNet implements Toy {
       if (this.on && pl.posing !== 'n_haul') { this.on = false; }
       if (s === 'gather' && this.on && this.ready) this.begin();
       // nobody took the rope: they pull it in without the player; and if the player has left, they do not keep at it before nobody
-      if (s === 'gather' && !this.on && this.ready && this.t > 45) this.begin();
+      if (s === 'gather' && !this.on && this.ready && this.t > 45 && this.hands.length > 0) this.begin();
       if (d > 150) this.fold();
     }
     if (this.state === 'haul') this.pulling(dt, time);

@@ -37,7 +37,7 @@ export const ZONES: PlanPoint[] = [
 
 /** Names of the baked trails (meta.paths ids). Every one can be reached from the spawn point. */
 export const TRAILS: Record<string, string> = {
-  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路',
+  main: '主路', summit: '登顶步道', pool: '瀑布小径', east: '东岸小路', cliffs: '风之崖小路', lagoon: '泻湖小路', pier: '栈桥小路', forest: '花海环线', lake: '林中湖步道', lakeside: '湖边小路', river: '漂流小径', cliffTop: '崖顶小路', coastWest: '落霞步道', coastNorth: '望帆步道', shore: '石柱小径', springs: '温泉小路', teaHill: '茶山石阶', teaNorth: '茶山小路', pottery: '石拱桥小路', railway: '茶山铁路', cableTop: '揽云小路', cableLow: '听涛小路', cable: '缆车线', turtles: '海龟沙滩小路', turtleUp: '海龟沙滩小路', stationHamlet: '渔村站小路', stationSurf: '长浪滩站小路', mangrove: '听潮小栈道', garden: '半亩园小路', orchard: '果园小路', canopy: '树冠栈道', canopyFoot: '树冠小路',
 };
 
 /** Landmarks and places worth a visit. */
@@ -48,6 +48,7 @@ export const POIS: Poi[] = [
   { id: 'market', name: '月牙湾集市', kind: 'village', x: 10, z: 195, built: true, blurb: '小摊、彩灯木栈道、能开门的更衣小屋、秋千和烟花' },
   { id: 'lifeguard', name: '救生塔', kind: 'building', x: -60, z: 209, built: true, blurb: '走楼梯上去，能进屋坐坐、吹哨子、换旗子，再顺着滑杆滑下来' },
   { id: 'beachsports', name: '沙滩运动角', kind: 'landmark', x: 64, z: 207, built: true, blurb: '排球、蹦床、走扁带、套圈、风筝架和独木舟' },
+  { id: 'sevenDays', name: '七日滩', kind: 'landmark', x: 110, z: 226, built: true, blurb: '一周七天各不相同：赶集、风筝、小帆船、篝火、皮影、长桌宴和放灯，告示牌上写着今天是哪一天' },
   { id: 'football', name: '海风足球馆', kind: 'building', x: -118, z: 192, built: true, blurb: '面朝大海的室内足球场：带球射门、点球大战、限时打靶，看台和二楼都能上去' },
   { id: 'restaurant', name: '望潮餐厅', kind: 'building', x: 150, z: 246, built: true, blurb: '海边的三层餐厅，坐到桌边按 E 点餐，楼顶有露台酒吧' },
   { id: 'cafe', name: '山茶咖啡馆', kind: 'building', x: 62, z: 130, built: true, blurb: '山坡上开满山茶花的三层咖啡馆，坐下按 E 点咖啡和甜点，二楼是书房' },
@@ -119,6 +120,11 @@ export const POIS: Poi[] = [
   { id: 'hornIsle', name: '双角岛', kind: 'landmark', x: -103, z: 536, built: true, blurb: '两座尖峰守着一小片沙滩，喜欢攀岩的可以一路爬到尖上' },
   { id: 'palmIsle', name: '椰影礁', kind: 'landmark', x: 212, z: 536, built: true, blurb: '巴掌大的小岛：几棵椰子树、一把草伞，四面都是海' },
   { id: 'basalt', name: '石柱海岸', kind: 'landmark', x: -541, z: -250, built: true, blurb: '风之崖脚下几千根六角石柱：潮池里有海葵、海星和螃蟹可以蹲下来摸，站到喷泉口上会被海水托到半空' },
+  { id: 'sunsetDeck', name: '落霞台', kind: 'viewpoint', x: -551, z: -156.6, built: true, blurb: '落霞步道边的看海平台：坐进大木圆环里，等太阳正好落到海平线上' },
+  { id: 'shadowDial', name: '影子日晷', kind: 'landmark', x: -467.6, z: -16.8, built: true, blurb: '站到圆台正中间，你的影子就是时针，指着几就是几点' },
+  { id: 'flowerGallery', name: '三角梅花廊', kind: 'landmark', x: -352, z: 172.5, built: true, blurb: '步道从十八米长的三角梅花棚底下穿过，晚上花里挂着灯笼' },
+  { id: 'sealView', name: '望帆台', kind: 'viewpoint', x: -432, z: -336.5, built: true, blurb: '望帆步道最高处的观景台：两条竖起来的旧木船里可以坐，旁边有望远镜' },
+  { id: 'whaleBones', name: '鲸骨长廊', kind: 'landmark', x: -247.7, z: -349.8, built: true, blurb: '一整副大鲸鱼的骨架，步道从肋骨中间穿过去，敲一敲每根都有自己的音。旁边的沙滩上每天会漂来一只瓶子' },
   { id: 'stoneRing', name: '石阵', kind: 'landmark', x: -338, z: -176, built: true, blurb: '风之崖小路边的一圈立石，石头上刻着看不懂的符号，中间的石棚底下可以坐坐' },
   { id: 'trader', name: '罗伯的货摊', kind: 'village', x: 20, z: 221.4, built: true, blurb: '红帆货郎船在这里靠岸，用沉船里的古钱能换衣帽和家具；船不在的时候，敲敲岸边的铜钟把它叫来' },
   { id: 'stoneArch', name: '石拱门', kind: 'landmark', x: -398, z: -222, built: true },

@@ -263,6 +263,34 @@ export class Synth {
     voices[0].onended = () => { for (const o of voices) o.disconnect(); sway.disconnect(); depth.disconnect(); lp.disconnect(); g.disconnect(); };
   }
 
+  /** A bar of old bone struck with the knuckles, like the low end of a marimba: a dry knock, a round note that dies quickly. */
+  bone(x: number, y: number, z: number, freq: number, volume = 1): void {
+    const a = this.at(x, y, z, 0.9 * volume, 5, 70);
+    if (!a) return;
+    this.tone(a.ctx, a.out, a.t, freq, 0.42, 0.95, 'sine');
+    this.tone(a.ctx, a.out, a.t, freq * 3.93, 0.1, 0.16, 'sine');
+    this.tone(a.ctx, a.out, a.t, freq * 9.6, 0.035, 0.05, 'triangle');
+    this.burst(a.ctx, a.out, a.t, 0.09, 0.035, 'bandpass', 1100);
+  }
+
+  /** The voice of a whale far out: one long note that climbs and sinks away, with its own echo from the deep. */
+  whale(x: number, y: number, z: number, pitch = 1, len = 3): void {
+    const a = this.at(x, y, z, 0.9, 40, 420);
+    if (!a) return;
+    const { ctx, out, t } = a, f = 210 * pitch, lp = ctx.createBiquadFilter(), g = ctx.createGain(), echo = ctx.createDelay(1), back = ctx.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 900; echo.delayTime.value = 0.46; back.gain.value = 0.42;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + len * 0.3); g.gain.setValueAtTime(0.3, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    lp.connect(g); g.connect(out); g.connect(echo); echo.connect(back); back.connect(echo); back.connect(out);
+    const voices = ([[1, 0.8, 'sine'], [2, 0.22, 'triangle'], [3.01, 0.08, 'sine']] as [number, number, OscillatorType][]).map(([mul, level, type]) => {
+      const o = ctx.createOscillator(), v = ctx.createGain();
+      o.type = type; v.gain.value = level;
+      o.frequency.setValueAtTime(f * mul * 0.72, t); o.frequency.exponentialRampToValueAtTime(f * mul * 1.18, t + len * 0.42); o.frequency.exponentialRampToValueAtTime(f * mul * 0.62, t + len);
+      o.connect(v); v.connect(lp); o.start(t); o.stop(t + len + 0.05);
+      return o;
+    });
+    setTimeout(() => { for (const n of [...voices, lp, g, echo, back]) n.disconnect(); }, (len + 3.5) * 1000);
+  }
+
   /** A small bronze bell (recorded): prizes, scores, a coin in the well. `pitch` tunes it, so a run of them makes a tune. */
   ding(x: number, y: number, z: number, pitch = 1, volume = 1): void {
     this.audio.playAt('windbell', x, y, z, 0.95 * volume, 6, 90, Math.max(0.4, 0.71 * pitch), undefined, true);
@@ -297,6 +325,15 @@ export class Synth {
     this.burst(a.ctx, out, a.t, 0.5, 0.018, 'bandpass', 2600 * p, 0.8);
     this.burst(a.ctx, out, a.t + 0.009, 1.1, 0.05, 'bandpass', 1250 * p, 1.4);
     this.burst(a.ctx, out, a.t + 0.012, 0.35, dull ? 0.22 : 0.11, 'bandpass', 900 * p, 0.7);
+  }
+
+  /** One stroke of a shaker: ice and juice thrown from one end to the other. */
+  shake(x: number, y: number, z: number, volume = 1, delay = 0): void {
+    const o = this.at(x, y, z, 0.34 * volume, 2.5, 34);
+    if (!o) return;
+    this.burst(o.ctx, o.out, o.t + delay, 0.5, 0.05, 'highpass', 5200, 0.8);
+    this.burst(o.ctx, o.out, o.t + delay + 0.022, 0.34, 0.085, 'bandpass', 3100, 1.3);
+    this.tone(o.ctx, o.out, o.t + delay + 0.012, 2350, 0.05, 0.05, 'triangle');
   }
 
   /** Something a little later, on the clock on the wall. */

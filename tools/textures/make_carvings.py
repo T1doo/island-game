@@ -51,6 +51,8 @@ ISLES = {
     '匾 暖泉小憩': ('暖泉小憩', 1.16, 0.27, 300, dict(gilt=True)), '匾 温泉蛋': ('温泉蛋', 0.78, 0.22, 330, dict(gilt=True)),
     '匾 听潮轩': ('听潮轩', 1.3, 0.38, 290, dict(gilt=True)),
     **{t: (t, 0.25, 1.68, 270, dict(gilt=True, tall=True)) for t in ('一壶新水煎云影', '半壁圆窗纳海潮')},
+    # the two paths along the coast
+    **{t: (t, 1.5 if len(t) > 2 else 1.04, 0.5, 200, dict(sign=True)) for t in ('落霞步道', '望帆步道', '归帆', '听浪')},
     '听潮': ('听潮', 0.42, 0.88, 300, dict(tall=True, sign=True, ink=True)),
 }
 DIGITS = '零一二三四五六七八九'

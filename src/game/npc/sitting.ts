@@ -143,6 +143,12 @@ export class Sitting {
       r.readAsDataURL(b);
     }, 'image/jpeg', 0.86);
   }
+  /** A picture of somebody else's making stands on the easel (stories/Lagoon.ts); null: her own again. Not while she is at work on a portrait. */
+  show(picture: CanvasImageSource | null): void {
+    if (this.state !== 'watch' || this.kept.value?.hung === false) return;
+    if (!picture) { this.wipe(); return; }
+    (this.easel.image as HTMLCanvasElement).getContext('2d')!.drawImage(picture, 0, 0, W, H); this.easel.needsUpdate = true;
+  }
   private wipe(): void { (this.easel.image as HTMLCanvasElement).getContext('2d')!.drawImage(this.blank, 0, 0, W, H); this.easel.needsUpdate = true; }
 }
 
