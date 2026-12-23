@@ -9,8 +9,8 @@ import { BITES, CookedFish } from './held/cooked';
 import { COOKED_LOOK, type Fish } from './Pantry';
 import { FIRE_MAX } from './play/fishes';
 
-/** juice: a young coconut with a straw from the bar; skewer: grilled fish on a stick from the market */
-type Food = 'coconut' | 'banana' | 'juice' | 'skewer';
+/** juice: a young coconut with a straw from the bar; skewer: grilled fish on a stick from the market; floss, popcorn: from the amusement park */
+type Food = 'coconut' | 'banana' | 'juice' | 'skewer' | 'floss' | 'popcorn';
 type Hand = 'handR' | 'handL';
 
 const SHARE = new THREE.Vector3();
@@ -18,6 +18,8 @@ const V = () => new THREE.Vector3();
 const A = V(), B = V(), T = V(), FL = V(), FR = V(), M = new THREE.Matrix4();
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
 const ease = (t: number) => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const SWEET = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const show = (states: THREE.Object3D[], k: number) => states.forEach((o, i) => { o.visible = i === k; });
 const pickOne = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 
 interface Loose { obj: THREE.Object3D; vel: THREE.Vector3; spin: number; life: number }
@@ -43,6 +45,11 @@ export class Snacks {
   private skewer: { group: THREE.Group; bits: THREE.Object3D[] } | null = null;
   /** a whole roasted fish on a short stick */
   private roast: { group: THREE.Group; fish: CookedFish } | null = null;
+  /** set by the game before the prewarm: makes a model out of the packs of the scenery */
+  spawn: ((name: string) => THREE.Object3D) | null = null;
+  /** candy floss and a bag of popcorn: the same thing full, bitten into, empty */
+  private floss: { group: THREE.Group; states: THREE.Object3D[] } | null = null;
+  private popcorn: { group: THREE.Group; states: THREE.Object3D[] } | null = null;
   private faceUntil = -1;
   private loose: Loose[] = [];
   private pour: [number, number] | null = null;      // when the water starts and stops going down
@@ -113,6 +120,35 @@ export class Snacks {
       });
       t = play(0, 'nibble');
       on(t + CUES.toss.at.release, () => { this.fling(k.group); this.onSound('whoosh', 0.25, 1.4); });
+      t = play(t, 'toss');
+    } else if (what === 'floss') {
+      const k = this.flossItem(), at = CUES.nibble.at, len1 = len('nibble');
+      if (!k) return false;
+      show(k.states, 0);
+      this.take(k.group, 'handR');
+      for (const round of [0, 1]) {
+        [at.bite1, at.bite2].forEach((bite, i) => {
+          on(t + bite + 0.05, () => { show(k.states, Math.min(2, round * 2 + i + 1)); this.onSound('munch', 0.4, 1.5); });
+          sound(t + bite + 0.45, 'rustle', 0.1, 2.2);
+        });
+        play(t, 'nibble'); t += len1;
+      }
+      on(t - 0.7, () => { this.faceUntil = 1; c.face({ smile: 1, brow: 0.35, blink: 0.4 }); });
+      say(t - 0.5, ['入口就化，全是甜的', '粘到鼻尖上了', '像咬了一口晚霞']);
+      on(t + CUES.toss.at.release, () => { this.fling(k.group); this.onSound('whoosh', 0.25, 1.4); });
+      t = play(t, 'toss');
+    } else if (what === 'popcorn') {
+      const k = this.popcornItem(), d = CUES.drink.at;
+      if (!k) return false;
+      show(k.states, 0);
+      this.cradle(k.group);
+      for (const u of [0.1, 0.4, 0.7]) sound(d.lips + u * (d.tipped - d.lips), 'rustle', 0.25, 1.9);
+      on(d.tipped, () => show(k.states, 1));
+      for (const u of [0.05, 0.35, 0.65]) sound(d.tipped + u, 'munch', 0.5, 1.25);
+      say(d.breath, ['嘎嘣脆，还热着呢', '一口气全倒进嘴里了', '焦糖味的，香！']);
+      t = play(0, 'drink');
+      on(t + 0.06, () => this.pass(k.group, 'handR', true));
+      on(t + CUES.toss.at.release, () => { this.fling(k.group); this.onSound('whoosh', 0.25, 1.2); });
       t = play(t, 'toss');
     } else if (what === 'juice') {
       const d = CUES.sip.at;
@@ -320,7 +356,7 @@ export class Snacks {
   }
 
   /** Everything that is held while eating, built now, so that `Game.prewarm` can draw it once behind the loading screen. */
-  warm(): THREE.Object3D[] { return [this.bananaItem(), this.nutItem(), this.cupItem().group, this.lidItem(), this.drinkItem(), this.skewerItem().group, this.roastItem().group]; }
+  warm(): THREE.Object3D[] { return [this.bananaItem(), this.nutItem(), this.cupItem().group, this.lidItem(), this.drinkItem(), this.skewerItem().group, this.roastItem().group, ...[this.flossItem(), this.popcornItem()].flatMap((k) => (k ? [k.group] : []))]; }
 
   private bananaItem(): held.Banana { return (this.banana ??= held.make('banana')); }
   private nutItem(): THREE.Object3D { return (this.nut ??= held.make('coconut')); }
@@ -355,5 +391,22 @@ export class Snacks {
     if (this.skewer) return this.skewer;
     const group = held.make('skewer');
     return (this.skewer = { group, bits: [group.part('bit0'), group.part('bit1')] });
+  }
+
+  /** Held by the stick, the side that is eaten towards the mouth. */
+  private flossItem(): { group: THREE.Group; states: THREE.Object3D[] } | null {
+    return (this.floss ??= this.stages(['candyFloss', 'candyFloss1', 'candyFloss2'], (o) => { o.position.setY(-0.17); o.rotation.y = Math.PI / 2; }));
+  }
+  /** Between the palms: its open top to +X, like the coconut with the straw. */
+  private popcornItem(): { group: THREE.Group; states: THREE.Object3D[] } | null {
+    return (this.popcorn ??= this.stages(['popBag', 'popBagEmpty'], (o) => { o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().set(0, 0, 1), V().set(1, 0, 0), V().set(0, 1, 0))); o.position.setX(-0.1); }));
+  }
+  private stages(names: string[], lay: (o: THREE.Object3D) => void): { group: THREE.Group; states: THREE.Object3D[] } | null {
+    if (!this.spawn) return null;
+    const states = names.map(this.spawn), group = new THREE.Group();
+    // (scenery is thinned out right in front of the lens; this is held there)
+    for (const o of states) o.traverse((m) => { if ((m as THREE.Mesh).isMesh) (m as THREE.Mesh).material = SWEET; });
+    states.forEach(lay); group.add(...states); show(states, 0);
+    return { group, states };
   }
 }
