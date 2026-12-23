@@ -79,6 +79,13 @@ export class Models {
 
   has(name: string): boolean { return this.assets.props.has(name); }
 
+  /** The material a model's part is drawn with, for toys that batch their copies themselves. */
+  look(part: PropPart): DressMaterial {
+    let dm = this.mats.get(part.key);
+    if (!dm) { dm = dressMaterial(part, this.assets.tex); this.mats.set(part.key, dm); }
+    return dm;
+  }
+
   /** Height of a model's highest point above its origin. */
   top(name: string): number {
     let y = 0;
