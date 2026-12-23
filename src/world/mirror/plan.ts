@@ -60,4 +60,4 @@ export const VIEW = { w: 32.25, y: 1.08 } as const;
 /** The swing that stands in the water, and what is left of the old pier. */
 export const SWING = { u: 13, w: 30 } as const, PIER = { u: -15, w: 22 } as const;
 /** The path from 花海环线 through the palms to the arch. */
-export const PATH: readonly (readonly [number, number])[] = [[-335, 31], [-337.5, 31.2], [-346, 32], [-357, 34.5], [-369, 36.5], [-382, 37], [-394, 33.5], [-405, 28], [-416, 24.5], [-427, 25.5], [-436, 31], [-442, 38.5], [-446.2, 43], [-449, 44]];
+export const PATH: readonly (readonly [number, number])[] = [[-335, 31], [-337.5, 31.2], [-346, 32], [-357, 34.5], [-369, 36.5], [-382, 37], [-394, 33.5], [-405, 28], [-416, 25], [-427.5, 27.6], [-433.4, 31.2], [-438.1, 33], [-442.4, 35.4], [-444.8, 39.6], [-446.6, 43], [-449, 44]];

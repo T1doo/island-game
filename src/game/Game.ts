@@ -725,6 +725,7 @@ export class Game {
         postcard: () => { void this.kept.then(() => { const p = this.album.list[0]; const v = this.journal.viewer; if (!p) { this.takeMouse(); return; } v.onClose = () => { v.onClose = () => {}; this.takeMouse(); }; v.show(p, true); }); },
         earTaken: () => this.player.character.look.flower || !!this.inventory.wornIn('ear'),
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
+        mirror: { film: this.mirror, puffs: () => this.sail.puffs, paws: () => this.fauna?.pals.list.filter((q) => q.a.following && q.mode === 'land').map((q) => q.a) ?? [] },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
         pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);

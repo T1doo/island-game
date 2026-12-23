@@ -14,6 +14,7 @@ import { Beach } from '../beach/Beach';
 import { MudLife } from '../mangrove/MudLife';
 import { Seedlings } from '../mangrove/Seedlings';
 import { Turtles } from '../turtles/Turtles';
+import { Clams, type MirrorHost } from '../mirror/Clams';
 import { Basket } from '../cliff/Basket';
 import { Chalk } from '../cliff/Chalk';
 import { Lines } from '../cliff/Lines';
@@ -93,6 +94,8 @@ export interface PlayHost {
   tea: TeaHost;
   /** what the work in the pottery needs besides */
   pottery: PotteryHost;
+  /** the mirror beach: the film of water, and who walks on it */
+  mirror: MirrorHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** something is worn at the left ear */
@@ -138,6 +141,8 @@ export class Play {
   readonly seedlings: Seedlings;
   /** the turtle beach: nests, hatchlings, the mothers at night, the tub */
   readonly turtles: Turtles;
+  /** the mirror beach: rings under the feet, clams, the pot, the tide clock */
+  readonly clams: Clams;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
   readonly beach: Beach;
   /** picking, roasting and brewing tea; the zither of the tea house */
@@ -212,7 +217,7 @@ export class Play {
     this.toys.push(new Chalk(ctx, north.spots.chalk));
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
