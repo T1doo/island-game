@@ -530,6 +530,35 @@ export class Character {
     }
   }
 
+  /**
+   * Put the tip of one finger on a point in the world, on top of everything else (call it after `reach`): the two outer joints bend until
+   * the finger is as long as the way there, then the knuckle turns it that way. A point too far off is only pointed at.
+   */
+  fingerTo(side: 'L' | 'R', finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky', at: THREE.Vector3, weight = 1): void {
+    const b = this.avatar?.bones, end = side === 'L' ? '_l' : '_r', one = b?.get(finger + '_01' + end), two = b?.get(finger + '_02' + end), three = b?.get(finger + '_03' + end), tip = b?.get(finger + '_04_leaf' + end);
+    if (!one || !two || !three || !tip || weight <= 0.001) return;
+    const f1 = FINGERS.get(one.name), f2 = FINGERS.get(two.name), f3 = FINGERS.get(three.name);
+    if (!f1 || !f2 || !f3) return;
+    one.parent!.updateWorldMatrix(true, false);
+    const to = V1.copy(at).applyMatrix4(M4.copy(one.parent!.matrixWorld).invert()).sub(one.position), far = to.length();
+    const bent = (k: number) => {          // the tip as seen from the knuckle, with the outer joints bent this much: 0 straight, 1 as round a stick, up to 1.5
+      const turn = (q: THREE.Quaternion, f: [THREE.Quaternion, THREE.Quaternion, THREE.Quaternion]) => (k > 1 ? q.copy(f[1]).slerp(f[2], k - 1) : q.copy(f[0]).slerp(f[1], k));
+      return V2.copy(tip.position).applyQuaternion(turn(Q, f3)).add(three.position).applyQuaternion(turn(BQ, f2)).add(two.position);
+    };
+    let lo = 0.04, hi = 1.5;
+    for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (bent(k).length() > far) lo = k; else hi = k; }
+    const tipAt = bent((lo + hi) / 2);          // (Q and BQ now hold the turns of the two outer joints)
+    for (const bone of [one, two, three]) this.touch(bone);
+    two.quaternion.slerp(BQ, weight); three.quaternion.slerp(Q, weight);
+    FOOT.copy(f1[0]).slerp(f1[1], Math.min(1, lo * 0.7));
+    tipAt.applyQuaternion(FOOT).normalize();
+    TILT.setFromUnitVectors(tipAt, to.normalize()).multiply(FOOT);
+    one.quaternion.slerp(TILT, weight);
+    one.updateWorldMatrix(false, true);
+  }
+  /** Where the tip of a finger is, in world space. */
+  fingertip(side: 'L' | 'R', finger: string, out: THREE.Vector3): THREE.Vector3 { return this.bonePoint(`${finger}_04_leaf${side === 'L' ? '_l' : '_r'}`, out); }
+
   private vee = 0;
   /** Two fingers up and apart, the others folded with the thumb over them: the clips only know a hand that opens and closes as a whole. */
   private victory(weight: number): void {
