@@ -19,7 +19,7 @@ export const DOORSTEP: Record<string, string[]> = {
   ayin: ['我刚写了半首歌，门一响，剩下半首就有了。', '楼上那间是我的，窗外正好能看见星星。'],
   dapeng: ['这么晚还敲门，是想跟我去赶早潮？', '进来烤烤火，鱼竿别碰，刚上好油。'],
   shitou: ['明天要上山吗？记得带水，我五点就出门。', '进来看看地图，我又添了一条小路。'],
-  laozhong: ['来得准，正好七下钟。进来听听它们走路的声音。', '慢点关门，墙上那只老钟怕震。'],
+  laozhong: ['来得准，弦刚上好。进来听听它们走路的声音。', '慢点关门，墙上那只老钟怕震。'],
 };
 
 /** Where they are when nobody opens, by the name of the place in their day. */
