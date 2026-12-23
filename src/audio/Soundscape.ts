@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { GameAssets } from '../core/Assets';
 import type { World } from '../world/World';
 import { BROOK, FALL, LAKE_LEVEL, lakeEdge } from '../world/Lake';
+import { springBrook } from '../world/springs/ground';
 import { AudioEngine, LoopVoice } from './AudioEngine';
 import { Ground, P_BUSH, P_FERN, P_GRASS, P_TWIG, type GroundProbe, type Surface } from './Ground';
 import { SHOTS, type LoopName, type ShotName } from './sounds.gen';
@@ -145,7 +146,7 @@ export class Soundscape {
     this.addEmitter('waterfall', lm.fall.x, lm.fall.bottom + 5, lm.fall.z, { ref: 11, max: 270, rolloff: 0.65, muffle: true });
     this.caveMouth = this.addEmitter('cave', lm.cave.x, lm.cave.y + 1, lm.cave.z, { ref: 4, max: 42, volume: 0.9 });
     this.addEmitter('waterfall', FALL.x + 1, LAKE_LEVEL + 3, FALL.z + 0.4, { ref: 5, max: 95, volume: 0.62, rolloff: 0.8, muffle: true });
-    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? []), ...BROOK.map(([x, z]) => [x, world.terrainAt(x, z) + 0.3, z])];
+    this.riverPts = [...(world.meta.river ?? []), ...(world.meta.upper ?? []), ...BROOK.map(([x, z]) => [x, world.terrainAt(x, z) + 0.3, z]), ...springBrook().filter((_, i) => i % 4 === 0).map((q) => [...q])];
     this.river = this.addEmitter('river', 0, 0, 0, { ref: 3.5, max: 60, rolloff: 0.85 });
     this.river.active = this.riverPts.length > 0;
   }

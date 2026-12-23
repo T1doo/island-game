@@ -1,6 +1,7 @@
 import type { GameAssets } from '../core/Assets';
 import { TYPES } from '../world/Vegetation';
 import { BROOK } from '../world/Lake';
+import { springBrook } from '../world/springs/ground';
 import type { World } from '../world/World';
 
 export type Surface = 'sand' | 'grass' | 'leaves' | 'dirt' | 'mud' | 'gravel' | 'pebble' | 'rock' | 'wood' | 'water';
@@ -50,7 +51,7 @@ export class Ground {
   constructor(private world: World, assets: GameAssets, plants?: Record<string, number[]>) {
     this.splat = assets.splat; this.aux = assets.aux; this.mapSize = assets.mapSize;
     // the part of the river that is on land, and the stream above the waterfall
-    this.streams = [(world.meta.river ?? []).filter((p) => p[1] > -0.2), world.meta.upper ?? [], BROOK.map(([x, z, w]) => [x, world.terrainAt(x, z) + 0.24, z, w])].filter((s) => s.length > 1);
+    this.streams = [(world.meta.river ?? []).filter((p) => p[1] > -0.2), world.meta.upper ?? [], BROOK.map(([x, z, w]) => [x, world.terrainAt(x, z) + 0.24, z, w]), springBrook().map(([x, y, z, w]) => [x, y - 0.06, z, w])].filter((s) => s.length > 1);
     if (plants) this.indexPlants(assets, plants);
   }
 
