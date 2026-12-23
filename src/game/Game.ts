@@ -614,7 +614,7 @@ export class Game {
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
-      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
+      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && !this.play.ride && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -1509,7 +1509,7 @@ export class Game {
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button || this.play.fair.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }

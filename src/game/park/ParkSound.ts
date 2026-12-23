@@ -62,6 +62,11 @@ export class ParkSound extends Synth {
     this.tone(a.ctx, a.out, a.t, 118 - 30 * v, 0.6, 0.2, 'sine', 48); this.burst(a.ctx, a.out, a.t, 0.45, 0.09, 'lowpass', 700, 0.8, 240);
     this.tone(a.ctx, a.out, a.t + 0.02, 420 + 160 * Math.random(), 0.05 * v, 0.12, 'triangle', 250);
   }
+  /** The horn of a bumper car. */
+  honk(x: number, y: number, z: number): void {
+    const a = this.at(x, y, z, 0.35, 6, 80);
+    if (a) for (const [d, l] of [[0, 0.12], [0.17, 0.26]]) for (const f of [392, 494]) { this.tone(a.ctx, a.out, a.t + d, f, 0.2, l, 'square'); this.tone(a.ctx, a.out, a.t + d, f * 2, 0.08, l, 'sawtooth'); }
+  }
   /** The brass ring comes off its hook. */
   brass(x: number, y: number, z: number): void {
     const a = this.at(x, y, z, 0.4, 6, 80);

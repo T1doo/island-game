@@ -26,12 +26,14 @@ export class Fair implements Toy {
   get busy(): boolean { return this.rides.some((r) => r.busy); }
   /** For the buttons on the phone and the eyes in first person. */
   get ride(): string { return this.coaster.busy ? (this.coaster.moving ? 'coaster' : 'coasterStand') : this.wheel.busy ? 'ferris' : this.carousel.busy ? 'carousel' : this.bumpers.busy ? 'bumper' : ''; }
+  /** What the big button on the phone does, where the ride alone does not say it. */
+  get button(): string { return this.bumpers.playing ? '按喇叭' : ''; }
   /** What the pets ride in. */
   get carriage(): { kind: 'coaster' | 'gondola' | 'carousel'; object: THREE.Object3D } | null {
     return this.coaster.busy ? { kind: 'coaster', object: this.coaster.car } : this.wheel.busy ? { kind: 'gondola', object: this.wheel.cabin } : this.carousel.busy ? { kind: 'carousel', object: this.carousel.beside } : null;
   }
   /** The name on the screen for whoever comes in through the gate or over the sand. */
-  zoneName(p: THREE.Vector3): string | null { return p.x > -290 && p.x < -200 && p.z > 209 && p.z < 290 ? '鲸歌游乐园' : null; }
+  zoneName(p: THREE.Vector3): string | null { return this.busy || (p.x > -290 && p.x < -200 && p.z > 209 && p.z < 290) ? '鲸歌游乐园' : null; }
   offer(player: Player, time: number): Offer | null { for (const r of this.rides) { const o = r.offer?.(player, time); if (o) return o; } return this.food(player); }
   /** The stall has candy floss on its left and cold coconuts on its right; the cart has popcorn. */
   private food(player: Player): Offer | null {

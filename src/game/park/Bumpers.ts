@@ -57,6 +57,8 @@ export class Bumpers implements Toy, Mover {
     this.mine = i; this.rider.board(at, yaw); this.start = 2.2; this.left = ROUND; this.hits = this.best = 0; this.looked = 0;
     this.ctx.sound.gongs(at.x, at.y + 2, at.z); this.ctx.face(ARENA.yaw + this.cars[i].yaw, 0.38);
   }
+  /** The round is on: the big button is the horn. */
+  get playing(): boolean { return this.mine >= 0 && this.start <= 0 && this.left > 0; }
   private leave(): void {
     const c = this.cars[this.mine], pl = this.ctx.player;
     // out on the side that is free
@@ -69,7 +71,7 @@ export class Bumpers implements Toy, Mover {
   overlay(offer: (text: string, fn: () => void) => void, hint: (text: string) => void): void {
     if (!this.busy) return;
     offer('下车', () => this.leave());
-    hint(this.start > 0 ? '坐稳，铃响就开车' : this.left > 0 ? `W S 前进后退 · A D 转方向 · 还有 ${Math.ceil(this.left)} 秒 · 撞了 ${this.hits} 下` : `时间到 · 撞了 ${this.hits} 下 · 空格 再来一局`);
+    hint(this.start > 0 ? '坐稳，铃响就开车' : this.left > 0 ? `W S 前进后退 · A D 转方向 · 空格 按喇叭 · 还有 ${Math.ceil(this.left)} 秒 · 撞了 ${this.hits} 下` : `时间到 · 撞了 ${this.hits} 下 · 空格 再来一局`);
   }
 
   update(dt: number, _time: number, input: Input | null): void {
@@ -82,6 +84,7 @@ export class Bumpers implements Toy, Mover {
     this.inside = !driving && Math.abs(px) < ARENA.w + 0.6 && Math.abs(pz) < ARENA.d + 0.9 && Math.abs(pl.pos.y - ARENA.y) < 1.5;
     if (this.inside) this.rest = 4; else if (!driving) this.rest = Math.max(0, this.rest - dt);
     if (driving && this.rider.settled) { if (this.start > 0) { this.start -= dt; if (this.start <= 0) { const p = pl.pos; this.ctx.synth.bell(p.x, p.y + 1, p.z, 3, 0.7); } } else if (this.left > 0) { this.left -= dt; if (this.left <= 0) this.over(); } else if (input?.hit('Space')) { this.left = ROUND; this.start = 1.2; this.hits = 0; } }
+    if (driving && this.playing && input?.hit('Space')) this.ctx.sound.honk(pl.pos.x, pl.pos.y + 0.6, pl.pos.z);
     const live = driving ? this.start <= 0 && this.left > 0 : !this.inside && this.rest <= 0 && away < 90;
     for (let t = Math.min(dt, 0.1); t > 0.0001; t -= 0.02) this.step(Math.min(t, 0.02), live, input);
     this.lay();
