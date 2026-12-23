@@ -26,8 +26,9 @@ const COLS = 4;
 
 /** Where the paths part, and what is written there. The post itself finds its place beside the path. */
 const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just near by */ fixed?: true; arms: Arm[] }[] = [
-  { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', { to: 'pier', name: '老栈桥渔村' }] },
-  { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'camp', at: [-54, 169], arms: [{ to: 'spawn', name: '月牙湾' }, 'clearing', 'cafe', 'park', { to: 'pier', name: '老栈桥渔村' }] },
+  { id: 'lagoonTurn', at: [-92, 138], arms: ['clearing', { to: 'lagoonDock', name: '翡翠泻湖' }, 'park', { to: 'camp', name: '海滩营地' }] },
+  { id: 'park', at: [-239.2, 201.7], arms: ['park', { to: 'lagoonDock', name: '翡翠泻湖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'clearing', at: [-88, 90], arms: [{ to: 'trailhead', name: '登山口' }, 'windmill', 'banyan', { to: 'cliffs', name: '风之崖' }, { to: 'camp', name: '海滩营地' }] },
   { id: 'fork', at: [-32, -17], fixed: true, arms: [{ to: 'summit', name: '望海峰' }, 'pool', { to: 'surf', name: '长浪滩' }, { to: 'spawn', name: '月牙湾' }] },
   { id: 'meadowTurn', at: [-176, 47], arms: ['bambooGrove', 'mirrorBeach', { to: 'cliffs', name: '风之崖' }, 'clearing'] },
@@ -62,7 +63,7 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'bridleEnd', at: [471, -40.4], arms: [{ to: 'ranch', name: '云坡牧场' }, 'hotSpring', { to: 'surf', name: '长浪滩' }] },
   { id: 'mangrove', at: [418.5, -146], arms: ['mangrove', 'hotSpring', { to: 'cableLow', name: '缆车 · 听涛站' }, { to: 'surf', name: '长浪滩' }] },
   { id: 'cableHill', at: [138.6, -183.6], arms: [{ to: 'cableTop', name: '缆车 · 揽云站' }, 'watchtower', { to: 'summit', name: '望海峰' }, { to: 'fork', name: '三岔口' }] },
-  { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'lagoon', at: [-329, 236], arms: [{ to: 'lagoonDock', name: '泻湖小码头' }, 'park', { to: 'camp', name: '海滩营地' }] },
 ];
 
 /**

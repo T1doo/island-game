@@ -19,6 +19,12 @@ export const SEATS = {
   tender: { dog: [0.02, 1.4, -0.82, 0], cat: [0.52, 1.54, -0.8, 0.3] },
   /** a cabin of the cable car: the dog on the floor beside the door, the cat on a cushion */
   cable: { dog: [0.62, 0, -0.72, 1.2], cat: [0.56, 0.475, 1.26, Math.PI] },
+  /** the coaster: the dog on the free seat of the row, the cat in the foot well before it */
+  coaster: { dog: [0.33, 0.5, -0.08, 0], cat: [0.33, 0.24, 0.42, 0] },
+  /** a cabin of the Ferris wheel: the dog on the floor by the door, the cat at the far end of the bench */
+  gondola: { dog: [0.0, -2.42, 0.55, 0], cat: [0.0, -2.42, -0.62, Math.PI] },
+  /** on the platform of the carousel, beside the animal the player rides */
+  carousel: { dog: [0.82, 0.01, -0.35, 0], cat: [-0.78, 0.01, 0.3, 0] },
   /** the two cane chairs at the front */
   raft: { dog: [0.31, 0.47, 0.44, 0], cat: [-0.31, 0.47, 0.44, 0] },
   balloon: { dog: [0.46, 0.14, 0.12, 0.25], cat: [-0.46, 0.14, 0.14, -0.3] },

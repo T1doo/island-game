@@ -2,7 +2,7 @@ import './atlas.css';
 import type { GameAssets } from '../../core/Assets';
 import type { World } from '../../world/World';
 import { AtlasPainter, PAPER, REGION, ROSE } from './paint';
-import { KINDS, REGIONS, SHORT, collectByways, collectSites, collectTrails, CABLE, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
+import { KINDS, REGIONS, SHORT, collectByways, collectSites, collectTrails, CABLE, LOOP, RAILWAY, type AtlasSite, type AtlasTrail, type SiteKind } from './sites';
 import { along, Wayfinder, type Walk } from './wayfinder';
 
 /** A treasure chest as the atlas needs it. Unopened chests are drawn as "?". */
@@ -24,7 +24,7 @@ export interface AtlasOptions {
 
 const KAI = '"AtlasKai", "Kaiti SC", STKaiti, KaiTi, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
 /** The places by how much they are wanted: where names would touch, on the map and on the board in the bay, the later one is left out. */
-const WANTED = ['summit', 'market', 'ship', 'restaurant', 'hotel', 'cafe', 'football', 'cave', 'teaHouse', 'hotSpring', 'pool', 'lighthouse', 'villa-V1', 'forestLake', 'pottery', 'banyan', 'cableLow', 'cableTop', 'stationTea', 'stationHamlet', 'stationSurf',
+const WANTED = ['summit', 'market', 'ship', 'restaurant', 'hotel', 'cafe', 'football', 'park', 'cave', 'teaHouse', 'hotSpring', 'pool', 'lighthouse', 'villa-V1', 'forestLake', 'pottery', 'banyan', 'cableLow', 'cableTop', 'stationTea', 'stationHamlet', 'stationSurf',
   'mangrove', 'turtleBeach', 'ranch', 'haulBeach', 'mirrorBeach', 'windmill', 'balloon', 'treeHouse', 'kitchenGarden', 'pier', 'raftDock', 'raftStage', 'climbing', 'basalt', 'star', 'spring', 'study', 'meadow', 'watchtower', 'wreck', 'cliffs', 'villa-V5', 'villa-V6', 'riverBridge', 'surf', 'perch', 'ropeBridge', 'pavilion',
   'archery', 'mushrooms', 'lodge', 'grove', 'beachsports', 'bambooGrove', 'plot', 'lagoonDock', 'gateIsle', 'hornIsle', 'palmIsle', 'seaTemple', 'blueHole', 'islet', 'stoneHeads', 'stoneRing', 'villa-V8', 'villa-V7', 'trailhead', 'fork', 'bell', 'camp', 'trader'];
 const wanted = new Map(WANTED.map((id, i) => [id, i]));
@@ -249,7 +249,7 @@ export class Atlas {
     else {
       if (was && this.finder && this.aimed === g && Math.hypot(p.x - this.walkFrom.x, p.z - this.walkFrom.z) < 1.5) return;
       if (!this.finder) {
-        this.finder = new Wayfinder([...this.trails.filter((t) => t.id !== RAILWAY && t.id !== CABLE).map((t) => t.pts), ...this.byways], (x, z) => this.world.heightAt(x, z));
+        this.finder = new Wayfinder([...this.trails.filter((t) => t.id !== RAILWAY && t.id !== CABLE && t.id !== LOOP).map((t) => t.pts), ...this.byways], (x, z) => this.world.heightAt(x, z));
         this.aimed = null;
       }
       if (!this.finder.work(this.isOpen ? 1e4 : 3)) return;         // in play a little at a time; until then the arrow points straight
@@ -577,7 +577,7 @@ export class Atlas {
       const w = (t.id === 'main' ? 2.6 : 2.1) * (focus ? 1.5 : 1) * (thin ? 0.8 : 1);
       if (pass === 0) {
         g.setLineDash([]); g.lineCap = 'round';
-        g.strokeStyle = `rgba(250, 243, 222, ${faded ? 0.3 : 0.78})`; g.lineWidth = (w + 3) / s;
+        g.strokeStyle = `rgba(250, 243, 222, ${faded ? 0.3 : 0.78})`; g.lineWidth = (t.id === LOOP ? w : w + 3) / s;
       } else {
         g.setLineDash([(w * 2.6) / s, (w * 2.1) / s]); g.lineCap = 'butt';
         g.globalAlpha = faded ? 0.35 : 1;
@@ -586,6 +586,7 @@ export class Atlas {
           g.setLineDash([(w * 1.2) / s, (w * 7) / s]); g.lineWidth = (w * 2.6) / s; g.stroke(path);
           g.setLineDash([]); g.lineWidth = (w * 0.7) / s;
         }
+        if (t.id === LOOP) { g.setLineDash([]); g.lineWidth = (w * 0.7) / s; }
         if (t.id === RAILWAY) {          // sleepers first, the rails over them
           g.setLineDash([(w * 0.7) / s, (w * 2) / s]); g.lineWidth = (w * 3) / s; g.stroke(path);
           g.setLineDash([]); g.lineWidth = (w * 0.85) / s;

@@ -9,7 +9,7 @@ const FREE = new Set(['idle', 'walk', 'run', 'crouch', 'jump', 'fall', 'aim']);
 /** Rests during which it stands on the ground beside the player. */
 const RESTS = /^(sit|lie|lounge|chair|prone|kneel|e_meditate|e_hug|e_yoga|e_belly|e_pushup|e_warm)/;
 /** Rides on which one sits with something across the hip: the lantern is out of the way, its light is not. */
-const SEATED = new Set(['boat', 'sail', 'swing', 'slide', 'glide']);
+const SEATED = new Set(['boat', 'sail', 'swing', 'slide', 'glide', 'coaster', 'coasterStand', 'ferris', 'carousel', 'bumper']);
 /** Pastimes that stay in one place: it stands beside the player. */
 const BESIDE = new Set(['fishing', 'archery', 'chess', 'piano', 'photo']);
 
