@@ -152,10 +152,10 @@ def upstairs(R):
     for (x, z) in ((-2.6, -10.6), (-0.6, -12.6)):
         P('downlight_soft', x, F2 - 0.31, z)
     # bath
-    P('shower_sw', 2.2, y + 0.012, zb + 0.56, 0)
+    P('shower_sw', 2.25, y + 0.012, zb + 0.555, -90)         # against the right wall, open towards the door
     P('toilet', 1.12, y + 0.012, zb + 0.34, 0)
-    P('vanity_oak', 0.78 + 0.25, y + 0.012, -12.75, 90)
-    P('mirror', 0.78, y + 1.5, -12.75, 90)
+    P('vanity_small', 0.78 + 0.25, y + 0.012, -12.5, 90)          # small, or nobody gets past it to the toilet
+    P('mirror', 0.78, y + 1.5, -12.5, 90)
     P('downlight', 1.8, F2 - 0.31, -12.9)
     # landing with the stair to the roof
     P('bookshelf_low', 3.9, y, RZ1 - T / 2 - 0.19, 180)

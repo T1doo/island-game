@@ -615,6 +615,7 @@ def open_wardrobe(k, w=2.4, h=2.4, wood='walnut', seed=5):
     k.col(-w / 2, 0, -d / 2, w / 2, h, d / 2)
 
 
+variant('open_wardrobe_s', 'open_wardrobe', w=1.8)
 variant('open_wardrobe_b', 'open_wardrobe', w=3.2, seed=8)
 
 

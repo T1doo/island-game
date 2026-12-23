@@ -191,10 +191,10 @@ def lower(P):
     P('sauna_stove', -4.85, y + 0.012, 11.45, 90)
     P('sconce', -5.275, y + 1.8, 10.4, 90)
     # shower corner outside it
-    P('shower', -1.6, y, 9.5, 0)
-    P('towel_rail', -0.3, y, 8.925, 0)
-    P('towel_roll_basket', -0.3, y, 9.3)
-    P('bench', -0.25, y, 10.6, 90)
+    P('shower_w', -1.6, y, 9.5, 0)                # its way in is on the right: keep that side free
+    P('towel_rail', 0.2, y, 8.925, 0)
+    P('towel_roll_basket', 0.35, y, 9.3)
+    P('bench', 0.2, y, 11.1, 90)
     # bar
     P('back_bar', 2.2, y + 1.25, 8.925, 0)
     P('sideboard', 2.2, y, 9.17, 0)

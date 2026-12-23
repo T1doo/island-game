@@ -161,7 +161,7 @@ def guest(P):
     P('bathtub', 10.2, 0, -5.6, 90)
     P('side_table_wood', 9.3, 0, -6.6)
     P('towel_stack', 9.3, 0.46, -6.6)
-    P('bench', 8.6, 0, -8.55, 0)
+    P('bench', 5.88, 0, -7.2, 90)                 # not beside the shower: that is its way in
     P('plant_paradise', 6.2, 0, -2.7)
     P('downlight', 8.2, C0, -5.4)
     P('downlight_soft', 9.8, C0, -8.0)

@@ -6,7 +6,7 @@ import type { Villa } from '../../villa/Villa';
  * go: metres in each item's own frame, origin on the floor, its front towards +z. Change both files together.
  */
 export const FORM = {
-  shower: { head: 2.1275, out: 0.42, spread: 0.124, tray: 0.032, glass: 2.14, gap: 0.5, bar: 1.12, knob: 0.157 },
+  shower: { head: 2.1275, out: 0.42, spread: 0.124, tray: 0.032, glass: 2.14, bar: 1.12, knob: 0.157 },
   tub: {
     spout: [0.38, 0.822, -0.42], tap: [0.56, 0.86, -0.345], bottom: 0.107, full: 0.445, seat: [0, 0.12, -0.25],
     /** the inside, from the bottom up: height, half width, half length */
@@ -16,10 +16,10 @@ export const FORM = {
   wc: { seat: 0.428, middle: 0.05, front: 0.29, water: 0.293, plate: [-0.04, 1.05, -0.285] },
 } as const;
 
-/** The showers of the kit: width, depth, and the side the way in is on (the glass stops half a metre short of the front there). */
+/** The showers of the kit: width, depth, and the side the way in is on (no glass there at all: a body needs the room). */
 const SHOWERS: Record<string, [number, number, 1 | -1]> = { shower: [1.5, 1.1, -1], shower_w: [1.5, 1.1, 1], shower_s: [1.1, 1.0, -1], shower_sw: [1.1, 1.0, 1] };
 /** Washstands: where their basins are. */
-const BASINS: Record<string, number[]> = { vanity: [0], vanity_oak: [0], vanity_double: [-0.5, 0.5] };
+const BASINS: Record<string, number[]> = { vanity: [0], vanity_oak: [0], vanity_small: [0], vanity_double: [-0.5, 0.5] };
 
 export type Kind = 'shower' | 'tub' | 'basin' | 'wc';
 

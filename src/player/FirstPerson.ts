@@ -27,6 +27,8 @@ const POSE_PITCH: Record<string, number> = {
 /** Poses in which the neck decides how far one can look round (radians to either side). */
 const NECK: Record<string, number> = { throw: 0.7, sit: 2, e_hug: 1.8, e_meditate: 1.8, e_belly: 1.1, e_pushup: 0.8, chair: 2, chairTable: 1.8, chairEat: 1.8, chairSip: 1.8, lie: 1.5, bed: 1.5, lounge: 1.5, e_soak: 1.6, kneel: 1.6, roast: 1.6, roastTurn: 1.6, hang: 1.9, bar: 2, interact: 1.4, push: 1.4, footplate: 2.4, shovel: 1.2, shovelUp: 1.2, steer: 2.2, steerL: 2.2, steerR: 2.2 };
 
+/** On the rides one sits strapped in: nobody looks out over the back of the seat. */
+const STRAPPED: Record<string, number> = { ferris: 1.6, carousel: 1.6, bumper: 1.5 };
 /** How far down one can look in it, where all there is below is one's own chest. */
 const DOWN: Record<string, number> = { throw: 1.0, lie: 0.75, bed: 0.75, lounge: 1.05, e_soak: 0.95, prone: 0.7, e_belly: 0.7, e_pushup: 0.7 };
 
@@ -207,7 +209,7 @@ export class FirstPerson {
       if (g.t > 4 / g.rate + 0.4) this.guide = null;
     }
     { const most = DOWN[p.anim] ?? 1.38; if (rig.pitch > most) rig.pitch = Math.max(most, Math.min(rig.pitch, 1.38) - dt * 3); if (rig.pitch < -1.45) rig.pitch = -1.45; }
-    const reach = pose ? NECK[pose] : p.state === 'zip' ? 1.8 : p.state === 'tree' || p.state === 'wall' ? 2.0 : undefined;
+    const reach = STRAPPED[this.ride] ?? (pose ? NECK[pose] : p.state === 'zip' ? 1.8 : p.state === 'tree' || p.state === 'wall' ? 2.0 : undefined);
     if (reach !== undefined && this.ride !== 'balloon' && !g) {
       const off = wrap(rig.yaw - p.yaw - Math.PI);
       if (Math.abs(off) > reach) rig.yaw -= off - Math.sign(off) * reach;
