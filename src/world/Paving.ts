@@ -22,6 +22,8 @@ export const TONES: Tone[] = [[0.72, 0.75, 0.75], [0.8, 0.79, 0.75], [0.62, 0.66
 
 /** Field stones of the forest: browner and greener, no two alike. The less green in a colour, the more moss settles on it. */
 const WILD: Tone[] = [[0.7, 0.68, 0.6], [0.8, 0.75, 0.66], [0.58, 0.59, 0.54], [0.86, 0.8, 0.7], [0.66, 0.6, 0.52], [0.52, 0.52, 0.48], [0.78, 0.76, 0.7], [0.64, 0.66, 0.62], [0.92, 0.86, 0.76]];
+/** The same by the sea: bleached and warm, laid in sand, with only a little green on them. */
+export const SHORE = { tones: [[0.94, 0.86, 0.73], [0.86, 0.79, 0.67], [1, 0.93, 0.81], [0.79, 0.73, 0.63], [0.9, 0.78, 0.62], [0.73, 0.7, 0.63], [0.97, 0.89, 0.75], [0.83, 0.8, 0.73]] as Tone[], bed: [0.4, 0.33, 0.215] as Tone, far: [0.76, 0.7, 0.58] as Tone, moss: 0.3 };
 /** Beyond this the stones of a forest path are only a ribbon. */
 export const WILD_DETAIL = 62;
 /** Mean distance between two flagstones, and the share of them that make room for a bigger neighbour. */
@@ -44,6 +46,8 @@ export class Paving {
   below: ((x: number, z: number) => number) | null = null;
   /** ends in a terrace: kerb, wall and railing across the end */
   closed = false;
+  /** other stone than usual, laid in another ground */
+  look: typeof SHORE | null = null;
 
   constructor(protected world: World, protected S: readonly Station[], protected wild = false, private seed = 77, protected joints: readonly Joint[] = []) {
     for (let i = 0; i < S.length; i++) {
@@ -73,7 +77,7 @@ export class Paving {
 
   protected rnd(): number { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0; return (this.seed >>> 0) / 4294967296; }
   protected tone(f = 1): Tone {
-    const list = this.wild ? WILD : TONES, t = list[Math.floor(this.rnd() * list.length)], k = f * (0.93 + this.rnd() * 0.14);
+    const list = this.look?.tones ?? (this.wild ? WILD : TONES), t = list[Math.floor(this.rnd() * list.length)], k = f * (0.93 + this.rnd() * 0.14);
     return [Math.min(1, t[0] * k), Math.min(1, t[1] * k), Math.min(1, t[2] * k)];
   }
 
@@ -253,7 +257,7 @@ export class Paving {
     }
 
     // ---- the bed under the slabs, dark, so that the joints read; and the ribbon that stands for all of it from afar
-    const STEP = 0.5, m = Math.ceil((d1 - d0) / STEP), EARTH: Tone = this.wild ? [0.13, 0.15, 0.055] : [0.2, 0.19, 0.14], FAR: Tone = this.wild ? [0.55, 0.54, 0.45] : [0.68, 0.67, 0.63];
+    const STEP = 0.5, m = Math.ceil((d1 - d0) / STEP), EARTH: Tone = this.look ? this.look.bed : this.wild ? [0.13, 0.15, 0.055] : [0.2, 0.19, 0.14], FAR: Tone = this.look ? this.look.far : this.wild ? [0.55, 0.54, 0.45] : [0.68, 0.67, 0.63];
     for (let i = 0; i < m; i++) {
       const a = d0 + (d1 - d0) * i / m, b = d0 + (d1 - d0) * (i + 1) / m, mid = (a + b) / 2, ha = H(a) - 0.02, hb = H(b) - 0.02;
       const sink = (d: number) => over(d) * 2 + 0.035;
@@ -281,12 +285,27 @@ export class Paving {
       for (let i = 0; i <= n; i++) { g.push(ground(D(i))); r.push(roof(D(i))); if (r[i] > g[i]) { lo = Math.min(lo, g[i]); hi = Math.max(hi, r[i]); } }
       if (hi === -Infinity) continue;
       const val = (a: number[], d: number) => { const q = THREE.MathUtils.clamp((d - d0) / (d1 - d0) * n, 0, n - 1e-6), i = Math.floor(q); return a[i] + (a[i + 1] - a[i]) * (q - i); };
+      // beside steep field-stone steps level courses would only show as thin crooked plates: there one row of big stones carries
+      // the edge, each lying with the slope and sunk deep into it
+      const footed = (d: number) => this.wild && Math.abs(kerbTop(Math.min(d1, d + 0.7)) - kerbTop(Math.max(d0, d - 0.7))) > 0.22 && val(r, d) - val(g, d) < 0.75;
+      for (let d = d0; d1 - d > 0.12;) {
+        const l = Math.min(d1 - d, 0.34 + this.rnd() * 0.42), mid = d + l / 2, a = l / 2 + 0.012, high = val(r, mid) - val(g, mid);
+        d += l;
+        if (!footed(mid) || high < -0.12) continue;
+        const rim: P3[] = [], far = 0.03 + this.rnd() * 0.1, lean = (this.rnd() - 0.5) * 0.06, lift = this.rnd() * 0.05;
+        for (const [u, v] of [[-1, 0], [-0.86, 0.8], [-0.2, 1], [0.6, 0.94], [1, 0.4], [1, 0]]) {
+          const q = THREE.MathUtils.clamp(mid + a * u, d0, d1);
+          rim.push(pt(q, sd * (v ? out(q) + far * v * (0.85 + this.rnd() * 0.2) : out(q) - 0.2), roof(q) + 0.05 + lift + lean * u - 0.05 * v));
+        }
+        const at = pt(mid, sd * out(mid), 0);
+        part(mid).slab(rim, Math.max(0.3, high + 0.45), greened(this.tone(0.86), 0.5 * noise(at[0], at[2], 1.3, 53)), 0.04, 0.3);
+      }
       for (let c = Math.floor(lo / COURSE) - 1; c * COURSE < hi; c++) {
         const y0 = c * COURSE, y1 = y0 + COURSE;
         for (let d = d0 - (c & 1) * 0.2; d < d1 - 0.01;) {
           const l = 0.32 + this.rnd() * 0.36, a = Math.max(d0, d), b = Math.min(d1, d + l);
           d += l;
-          if (b - a < 0.05) continue;
+          if (b - a < 0.05 || footed((a + b) / 2)) continue;
           const ra = Math.min(y1, val(r, a)), rb = Math.min(y1, val(r, b));
           if (Math.max(ra, rb) < y0 + 0.02 || Math.max(ra, rb) < Math.min(val(g, a), val(g, b)) - 0.12) continue;
           const j = 0.007, A = pt(a + j, sd * out(a), y0 + j), B = pt(b - j, sd * out(b), y0 + j), Cc = pt(b - j, sd * out(b), Math.max(y0 + 0.015, rb - j)), Dd = pt(a + j, sd * out(a), Math.max(y0 + 0.015, ra - j));
@@ -412,7 +431,7 @@ export class Paving {
       const up = (dice(i, k, 4) - 0.5) * 0.012, tx = (dice(i, k, 5) - 0.5) * 0.03, tz = (dice(i, k, 6) - 0.5) * 0.03;
       let rim = blunt.map(([d, l]) => pt(d, l, yOf(d) + up + (d - md) * tx + (l - ml) * tz));
       for (const j of this.joints) if (rim.length && Math.hypot(rim[0][0] - j.x, rim[0][2] - j.z) < 6) rim = cutOff(rim, j);
-      if (rim.length > 2) part(md).flag(rim, this.tone(), 0.02, 0.035, (p) => 0.75 * THREE.MathUtils.smoothstep(noise(p[0], p[2], 1.7, 41) * 0.65 + noise(p[0], p[2], 0.45, 43) * 0.35, 0.5, 0.78));
+      if (rim.length > 2) part(md).flag(rim, this.tone(), 0.02, 0.035, (p) => 0.75 * (this.look?.moss ?? 1) * THREE.MathUtils.smoothstep(noise(p[0], p[2], 1.7, 41) * 0.65 + noise(p[0], p[2], 0.45, 43) * 0.35, 0.5, 0.78));
     }
   }
 
@@ -429,7 +448,7 @@ export class Paving {
         const q = mid + a * u * (0.9 + this.rnd() * 0.1), o = H(mid) - KERB / 2 + (deep / 2) * v * (0.8 + this.rnd() * 0.24) + out;
         rim.push(pt(q, sd * o, top(q) + h + slant * u - 0.03 * v * v * (v > 0 ? 1 : 0.4)));
       }
-      const m = 0.6 * THREE.MathUtils.smoothstep(noise(c[0], c[2], 1.3, 47), 0.4, 0.8);
+      const m = 0.6 * (this.look?.moss ?? 1) * THREE.MathUtils.smoothstep(noise(c[0], c[2], 1.3, 47), 0.4, 0.8);
       part(mid).slab(rim, 0.3, greened(this.tone(0.9), m), 0.036, 0.34);
     }
   }

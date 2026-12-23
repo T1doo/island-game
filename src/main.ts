@@ -6,10 +6,12 @@ import { preloadCharacters } from './player/Character';
 import { LookPanel } from './player/character/LookPanel';
 import { hasSavedLook, saveLook } from './player/character/looks';
 import { detectTouch } from './ui/Touch';
+import { mendPictures } from './ui/pictures';
 import { Splash } from './ui/splash/Splash';
 import { confirmBuild, onBack, updateBeforeLoading, watchForLateUpdate } from './app/AppShell';
 
 const params = new URLSearchParams(location.search);
+mendPictures();
 detectTouch(params);       // before loading starts, so the loading screen already fits a phone
 halveTextures();
 const $ = (id: string) => document.getElementById(id)!;
@@ -44,11 +46,12 @@ async function boot() {
     await Promise.all([game.vehicles.ready, game.bikes.ready]);
     await game.train.ready;
     const merchant = game.trade.load(import.meta.env.BASE_URL).catch((e) => console.warn('[trade] the merchant stays at sea', e));
+    const music = game.play.music.load();          // a ukulele stands beside the starting point
     if (!params.has('nowarm')) {
       // everything is drawn once behind the splash, so nothing has to be compiled or uploaded in the middle of play
       splash.progress(0.93, '正在布置别墅…');
-      // what the opening flight sees is all there before it begins: the houses round the bay and the merchant's boat
-      await Promise.all([game.villas.warm(game.player.pos), Promise.race([merchant, new Promise((r) => setTimeout(r, 25000))])]);
+      // what the opening flight sees is all there before it begins: the houses round the bay, the merchant's boat and the instruments
+      await Promise.all([game.villas.warm(game.player.pos), Promise.race([Promise.all([merchant, music]), new Promise((r) => setTimeout(r, 25000))])]);
       splash.progress(0.95, '正在预热画面…');
       await new Promise((r) => setTimeout(r, 40));
       // one ordinary frame first, not drawn yet: fog, lights and attachments settle into their playing state

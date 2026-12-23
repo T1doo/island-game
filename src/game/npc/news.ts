@@ -17,6 +17,8 @@ export const NEWS: News[] = [
   { who: 'sumo', after: 'portrait.hung', line: '[点]墙上那幅画，每天都有客人问，那个小小的人是谁。|[笑]我说，是熟客。' },
   { who: 'xiaoman', after: 'portrait.hung', line: '[笑]那张新画，我一眼就认出来了！|[指]站在水边的那个，是你！' },
   { who: 'shitou', after: 'cave.answered', line: '[想]那天我在洞口歇脚，听见里头有拍子，一问一答。|[笑]我喊了它好几年，它可从没这么理过我。' },
+  { who: 'yuer', after: 'turtle.met', line: '[笑]是不是有只海龟，在海里认出你来了？|[点]我就说嘛，谁对它好，它都记着！' },
+  { who: 'xiaochao', after: 'turtle.met', line: '[想]守龟小屋的黑板上，添了一行新的字。|[笑]他们说，它背上的花纹，跟走的那天一模一样。' },
   { who: 'laoqiao', after: 'glory.seen', line: '[笑]云上那个戴光圈的影子，你也看见啦？|[挥]我头一回看见，朝它挥了半天手，它也朝我挥。' },
   { who: 'shitou', after: 'glory.seen', line: '[想]有雾的早上，太阳在背后……你也看见了，对吧。|[笑]那个人就是你自己，光圈也是你的。' },
   { who: 'sumo', after: 'foam.perfect', line: '[笑]阿哲为了那杯拿铁，练了整整一个星期。|[想]头几天，我还以为他在画土豆。' },
@@ -39,4 +41,9 @@ export const NEWS: News[] = [
   { who: 'shitou', after: 'egret.heard', line: '[想]听说有只白鹭，飞来听你弹琴了？|[点]红树湾那几只，见人就飞。你这曲子，弹到它心里了。' },
   { who: 'laozhong', after: 'ink.replies', line: '[摇]屏风上的小字？我只管敲钟，不懂写字。|[想]手指上这点黑？……是钟油。|[笑]钟油。' },
   { who: 'daliu', after: 'reef.fizz', line: '[想]椰影礁上的那个 SOS，我划船去救过三回。|[摇]岛上连个人影都没有。|[笑]第三回我带了瓶汽水，第二天再去，就剩个空瓶子了。' },
+  { who: 'agui', after: 'tale.ring', line: '[笑]那小两口的事，成啦！我在炉子边上都听见了。|[点]摆喜酒的鱼，我包了。' },
+  { who: 'qiuyi', after: 'tale.glow', line: '[想]老头子那盏灯，擦了五十年，谁都不让碰。|[心]他肯给你，是真把你当自己人了。' },
+  { who: 'haishen', after: 'tale.tunnel', line: '[笑]豆豆昨天夜里说梦话，都在喊“通了通了”！|[谢]谢谢你陪他们走那一趟，我这双老腿可走不动。' },
+  { who: 'daliu', after: 'tale.tunnel', line: '[想]小鱼儿说，你带着他俩走完了整个山洞？|[点]她回来跟我报告，说你一路都走在最前头。谢了。' },
+  { who: 'sumo', after: 'tale.latte', line: '[笑]你取名的那一杯，点的人比拿铁还多。|[点]阿哲把小黑板擦了三遍，就为了把名字写端正。' },
 ];

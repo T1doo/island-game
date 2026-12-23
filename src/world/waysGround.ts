@@ -1,4 +1,5 @@
 import type { GameAssets } from '../core/Assets';
+import { BALCONY, COAST, DECK, DIAL, local } from './coast/plan';
 import { JETTY } from './Lake';
 import type { Station } from './routePlan';
 import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
@@ -11,7 +12,7 @@ import { digBed, drawIn, groundOf, trailPlan } from './trailGround';
 
 /** Everything of a way beyond this line belongs to the path it leaves: a point on the edge, and the direction away from it. */
 export interface Joint { x: number; z: number; nx: number; nz: number }
-export interface Way { id: string; kind: 'stone' | 'wood'; stations: Station[]; joints: Joint[]; /** first and last station that carries boards */ boards: [number, number] | null; /** middle of the place where the way meets the path it leaves */ mouths: { x: number; z: number; r: number }[] }
+export interface Way { id: string; kind: 'stone' | 'wood'; stations: Station[]; joints: Joint[]; /** first and last station of every stretch of boards */ boards: [number, number][]; /** middle of the place where the way meets the path it leaves */ mouths: { x: number; z: number; r: number }[] }
 
 type P2 = [number, number];
 
@@ -20,6 +21,7 @@ const WAYS: Record<string, { kind: Way['kind']; half: number }> = {
   cliffs: { kind: 'stone', half: 1.08 }, shore: { kind: 'stone', half: 0.98 }, forest: { kind: 'stone', half: 0.94 }, lake: { kind: 'stone', half: 0.94 }, lakeside: { kind: 'wood', half: 0.86 },
   pier: { kind: 'stone', half: 1.08 }, lagoon: { kind: 'stone', half: 1.08 }, east: { kind: 'stone', half: 1.08 }, pool: { kind: 'stone', half: 0.94 },
   springs: { kind: 'stone', half: 0.94 }, seaFall: { kind: 'stone', half: 0.94 }, seaFallTop: { kind: 'stone', half: 0.94 }, cableTop: { kind: 'stone', half: 0.94 }, cableLow: { kind: 'stone', half: 0.94 },
+  coastWest: { kind: 'stone', half: 0.98 }, coastNorth: { kind: 'stone', half: 0.98 },
   river: { kind: 'stone', half: 0.94 },        // last: it leaves `east` and ends on `pier`
 };
 /** Paths that end on the sand: from `from` on they are boards laid on it, along `line` to the deck they lead to (at the height `y`). */
@@ -38,7 +40,8 @@ const START: Record<string, { line: P2[]; deep: number }> = {
   pool: { line: [[-29.85, -14.5], [-27.4, -13.9], [-24.6, -15.2], [-21, -17]], deep: 17 },
 };
 /** Where a path that is built elsewhere leaves one of these: the edging stays open round (x, z), `r` metres to each side. */
-export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }, { x: 412.7, z: -153.4, r: 1.1 }];      // to the station at 长浪滩, and to the mangroves
+export const BRANCHES: { x: number; z: number; r: number }[] = [{ x: 493.4, z: 67.6, r: 1.6 }, { x: 412.7, z: -153.4, r: 1.1 },      // to the station at 长浪滩, and to the mangroves
+  { x: DECK.x + 6.9, z: DECK.z, r: 1.05 }, { x: DIAL.x + 3.1, z: DIAL.z - 1.8, r: 2.1 }, ...[-2, 0, 2].map((a) => ({ ...local(BALCONY, a, 0), r: 1.5 }))];      // to the places along the coast
 /** Carries on where `cliffs` ends. */
 const GOES_ON = ['cliffTop'];
 /**
@@ -110,7 +113,7 @@ function meet(x: number, z: number): Meeting | null {
     }
   };
   look(trailPlan().stations, () => true);
-  for (const w of ways) look(w.stations, (i) => !!w.boards && i >= w.boards[0] && i < w.boards[1]);
+  for (const w of ways) look(w.stations, (i) => w.boards.some(([a, b]) => i >= a && i < b));
   return best;
 }
 
@@ -166,9 +169,18 @@ export function applyWays(assets: GameAssets): void {
       pieces.push([0, a, ends[0]?.y ?? null, from[2]], [b, S.length - 1, to[2], last]);
     } else pieces.push([0, S.length - 1, ends[0]?.y ?? null, last]);
     const sand = beach ? S.reduce((k, s, i) => Math.hypot(s.x - beach.from[0], s.z - beach.from[1]) < Math.hypot(S[k].x - beach.from[0], S[k].z - beach.from[1]) ? i : k, 0) : Infinity;
-    for (const [a, b, ya, yb] of pieces) grade(at, S, a, b, ya, yb, o.kind === 'wood', sand, a === 0 && ends[0] ? ends[0].half : 0, start?.deep);
-    ways.push({ id, kind: o.kind, stations: S, joints, mouths, boards: o.kind === 'wood' ? boards(S) : beach ? [sand, S.length - 1] : null });
+    // the paths along the coast change from stone to boards and back, and keep above the sand where the plan says so
+    const coast = COAST[id], close = ([x, z]: P2) => S.reduce((k, s, i) => Math.hypot(s.x - x, s.z - z) < Math.hypot(S[k].x - x, S[k].z - z) ? i : k, 0), planks = coast?.boards.map(([p, q]): [number, number] => [close(p), close(q)]) ?? [];
+    const wooden = coast ? (i: number) => planks.some(([a, b]) => i >= a && i <= b) : o.kind === 'wood';
+    for (const [a, b, ya, yb] of pieces) grade(at, S, a, b, ya ?? coast?.start ?? null, yb, wooden, sand, a === 0 && ends[0] ? ends[0].half : 0, start?.deep, coast && leastOf(coast.least, S, close));
+    for (const [x, z, y] of coast?.crossed ?? []) {
+      const c = close([x, z]), off = y - S[c].y;
+      for (const p of S) { const t = Math.min(1, Math.max(0, (Math.abs(p.dist - S[c].dist) - 1.3) / 8)); p.y += off * (1 - t * t * (3 - 2 * t)); }
+      for (const k of [-1, 1]) mouths.push({ x: S[c].x - S[c].dz * S[c].half * k, z: S[c].z + S[c].dx * S[c].half * k, r: 1.2 });
+    }
+    ways.push({ id, kind: o.kind, stations: S, joints, mouths, boards: o.kind === 'wood' ? [boards(S)] : beach ? [[sand, S.length - 1]] : planks });
     digBed(assets, S, o.kind === 'wood' ? 0.2 : 0.1);
+    for (const [a, b] of planks) digBed(assets, S.slice(a, b + 1), 0.24);
   }
   // from the lake walk down to the jetty
   const walk = ways.find((w) => w.id === 'lakeside');
@@ -195,28 +207,39 @@ export function layWay(assets: GameAssets, id: string, pts: [number, number][], 
     return { x: p[0], z: p[1], y: 0, ground: at(p[0], p[1]), dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, dist, kind: 0, half };
   });
   grade(at, S, 0, S.length - 1, ya, yb, false);
-  ways.push({ id, kind: 'stone', stations: S, joints, mouths: [], boards: null });
+  ways.push({ id, kind: 'stone', stations: S, joints, mouths: [], boards: [] });
   digBed(assets, S, 0.1);
   drawIn(assets, S, [], 1.45);
   assets.meta.paths.push({ ...assets.meta.paths[0], id, pts: S.map((s) => [s.x, s.y, s.z]) as (typeof assets.meta.paths)[0]['pts'] });
 }
 
+/** The height a path keeps at least at each station: straight from one point of `line` (x, z, height) to the next, nothing before the first and after the last. */
+function leastOf(line: readonly (readonly [number, number, number])[], S: readonly Station[], close: (p: P2) => number): number[] {
+  const out = new Array<number>(S.length).fill(-Infinity), knots = line.map(([x, z, y]) => [close([x, z]), y]);
+  for (let k = 0; k + 1 < knots.length; k++) {
+    const [a, ya] = knots[k], [b, yb] = knots[k + 1];
+    for (let i = a; i <= b; i++) out[i] = ya + (yb - ya) * (i - a) / (b - a || 1);
+  }
+  return out;
+}
+
 /** One even grade over the ground between two stations; the ends keep the heights they are given. From
  * station `sand` on it is boards that lie on the beach. `edge`: half the width of the place it leaves, over which it stays
- * level; `deep`: so many metres from its beginning it may be cut deeper into the ground. */
-export function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wood: boolean, sand = Infinity, edge = 0, deep = 0): void {
+ * level; `deep`: so many metres from its beginning it may be cut deeper into the ground; `least`: it lies no lower than this. */
+export function grade(at: (x: number, z: number) => number, S: Station[], a: number, b: number, ya: number | null, yb: number | null, wooden: boolean | ((i: number) => boolean), sand = Infinity, edge = 0, deep = 0, least?: readonly number[]): void {
   const n = b - a + 1, dist = (i: number) => S[a + i].dist, high: number[] = [];
   const cut = (i: number) => (dist(i) < deep ? 1.1 : CUT), flat = edge > 1.5 ? edge + 0.35 : 0;
   let t: number[] = [];
   for (let i = 0; i < n; i++) {
-    const s = S[a + i];
+    const s = S[a + i], wood = typeof wooden === 'function' ? wooden(a + i) : wooden;
     let hi = -Infinity, mid = 0;
     for (const o of [-1, -0.5, 0, 0.5, 1]) { const y = at(s.x - s.dz * s.half * o, s.z + s.dx * s.half * o); hi = Math.max(hi, y); mid += y / 5; }
     high.push(hi); t.push(wood ? hi + OVER : a + i >= sand ? hi + LAID : Math.max(mid + 0.05 - (cut(i) - CUT), hi - cut(i)));
+    if (least) t[i] = Math.max(t[i], least[a + i]);
   }
   const even = (width: number) => { t = t.map((_, i) => { let v = 0, k = 0; for (let j = Math.max(0, i - 12); j <= Math.min(n - 1, i + 12); j++) { const q = Math.exp(-(((dist(j) - dist(i)) / width) ** 2) / 2); v += t[j] * q; k += q; } return v / k; }); };
   const bound = () => {
-    for (let i = 0; i < n; i++) t[i] = Math.max(t[i], high[i] - (wood ? 0.12 : a + i >= sand ? 0 : cut(i)));
+    for (let i = 0; i < n; i++) t[i] = Math.max(t[i], high[i] - ((typeof wooden === 'function' ? wooden(a + i) : wooden) ? 0.12 : a + i >= sand ? 0 : cut(i)));
     if (ya !== null) t[0] = ya;
     if (yb !== null) t[n - 1] = yb;
     for (let i = 1; i < n; i++) t[i] = Math.max(t[i], t[i - 1] - STEEPEST * (dist(i) - dist(i - 1)));

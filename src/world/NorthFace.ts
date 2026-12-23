@@ -66,6 +66,8 @@ export class NorthFace {
   private tents: THREE.Vector3[] = [];
   private lanterns: THREE.Vector3[] = [];
   private net!: { x0: number; x1: number; y: number; z: number };
+  /** its plank roads as lines, for the map */
+  get ways(): number[][][] { return this.walks.map((w) => w.pts.map((p) => [p.x, p.y, p.z])); }
   private jetty!: { x: number; z: number; y: number };
 
   constructor(private world: World, private route: Route) {

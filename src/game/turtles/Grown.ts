@@ -14,12 +14,13 @@ export interface Lie { x: number; y: number; z: number; yaw: number; pitch?: num
 
 export class Grown {
   readonly mesh: THREE.InstancedMesh;
-  private anim: THREE.InstancedBufferAttribute;
+  private anim: THREE.InstancedBufferAttribute; private marks: THREE.InstancedBufferAttribute;
   private shown = [false, false];
 
   constructor(private world: World) {
-    this.mesh = new THREE.InstancedMesh(turtle(true), seaMaterial({ motion: 'crawl', twoSided: true, sheen: 0.1, caustics: 0.8, pattern: 'scutes' }), 2);
+    this.mesh = new THREE.InstancedMesh(turtle(true), seaMaterial({ motion: 'crawl', twoSided: true, sheen: 0.1, caustics: 0.8, pattern: 'scutes', marked: true }), 2);
     this.anim = addInstanceAnim(this.mesh, () => [0, 0, 0, 0]);
+    this.mesh.geometry.setAttribute('aMark', this.marks = new THREE.InstancedBufferAttribute(new Float32Array([-1, -1]), 1));
     this.mesh.customDepthMaterial = seaDepth('crawl'); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     for (const i of [0, 1]) this.mesh.setMatrixAt(i, ZERO);
   }
@@ -32,6 +33,8 @@ export class Grown {
     this.anim.needsUpdate = true; this.mesh.instanceMatrix.needsUpdate = true; this.shown[i] = true;
     this.mesh.visible = true;
   }
+  /** The drawing on its shell (see `marked` in sea/material.ts). */
+  mark(i: number, which: number): void { if (this.marks.getX(i) !== which) { this.marks.setX(i, which); this.marks.needsUpdate = true; } }
   hide(i: number): void {
     if (!this.shown[i]) return;
     this.shown[i] = false; this.mesh.setMatrixAt(i, ZERO); this.mesh.instanceMatrix.needsUpdate = true;

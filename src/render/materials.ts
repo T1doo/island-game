@@ -83,7 +83,7 @@ export interface FoliageOpts {
 }
 
 /** Photographed rock laid on from three sides: colour, relief (as an offset of the world normal) and height. */
-const ROCK_SIDES = /* glsl */ `
+export const ROCK_SIDES = /* glsl */ `
   void side(vec2 uv, float layer, float w, inout vec3 c, inout vec2 n, inout float h) {
     vec3 t = texture(tLayN, vec3(uv, layer)).rgb; c += texture(tLayC, vec3(uv, layer)).rgb * w; n = (t.xy * 2.0 - 1.0) * w; h += t.z * w;
   }

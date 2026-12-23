@@ -17,7 +17,7 @@ interface Post { id: string; x: number; y: number; z: number; boards: Board[] }
 
 /** What an arm is painted, as in BaySigns.ts: water, mountain and sights, houses, forest and meadows. */
 const SEA = 0x27788a, HIGH = 0xb8452f, HOUSE = 0xd08a2a, GREEN = 0x4b7a3c;
-const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot', 'kitchenGarden']);
+const WOODS = new Set(['clearing', 'meadow', 'forestLake', 'banyan', 'mushrooms', 'bambooGrove', 'archery', 'treeHouse', 'plot', 'kitchenGarden', 'canopyWalk']);
 /** Height of the first arm and the space between two (the models are `finger_post` and `arm` in tools/blender/bay_signs.py). */
 const FIRST = 2.68, STEP = 0.245;
 /** The painted face of an arm, in metres, and where its middle is along the arm. */
@@ -35,12 +35,18 @@ const JUNCTIONS: { id: string; at: [number, number]; /** exactly here, not just 
   { id: 'rangeTurn', at: [-321, -130], arms: [{ to: 'cliffs', name: '风之崖' }, 'basalt', 'archery', 'clearing'] },
   { id: 'lookout', at: [-414.5, -228], arms: ['basalt', { to: 'cliffs', name: '观景亭' }, { to: 'clearing', name: '林间空地' }] },
   { id: 'shore', at: [-505, -216.5], arms: [{ text: '潮池', sub: '蹲下来看看', towards: [-541, -250], tint: SEA }, { text: '海水喷泉', sub: '站上去试试', towards: [-575.3, -254.5], tint: SEA }, { to: 'cliffs', name: '风之崖' }] },
-  { id: 'cafe', at: [52, 170], arms: ['cafe', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
-  { id: 'restaurant', at: [150, 219], arms: ['restaurant', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
+  // the two paths along the coast
+  { id: 'coastWest', at: [-542.6, -209], arms: ['sunsetDeck', 'shadowDial', 'flowerGallery', 'basalt'] },
+  { id: 'coastNorth', at: [-519.5, -284.4], arms: ['sealView', 'whaleBones', { text: '沉船湾', sub: '沙滩上有漂流瓶', towards: [-300, -354], tint: SEA }, 'basalt'] },
+  { id: 'coastLagoon', at: [-322, 202.8], arms: ['flowerGallery', 'shadowDial', 'sunsetDeck', { to: 'lagoonDock', name: '翡翠泻湖' }] },
+  { id: 'wreckBay', at: [-287.6, -351.8], arms: ['whaleBones', { to: 'sealView', name: '望帆台' }, { text: '潮音洞口', sub: '沿悬崖下的木栈道', towards: [-60, -368], tint: SEA }] },
+  { id: 'cafe', at: [52, 170], arms: ['cafe', 'sevenDays', 'restaurant', { to: 'pier', name: '老栈桥渔村' }, { to: 'camp', name: '海滩营地' }] },
+  { id: 'restaurant', at: [150, 219], arms: ['restaurant', 'sevenDays', { to: 'pier', name: '老栈桥渔村' }, 'cafe'] },
   { id: 'pier', at: [257.2, 290.6], fixed: true, arms: [{ text: '老栈桥', sub: '钓鱼 · 划船', towards: [252, 322], tint: SEA }, { to: 'stationHamlet', name: '小火车站' }, 'restaurant', 'cafe', { to: 'spawn', name: '月牙湾' }] },
   { id: 'raftDock', at: [170, 87], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'riverBridge', name: '溪谷廊桥' }] },
   { id: 'potteryTurn', at: [196.4, 121], arms: ['pottery', { to: 'raftDock', name: '听竹渡' }, { to: 'raftStage', name: '潮音渡' }, { to: 'pier', name: '老栈桥渔村' }] },
   { id: 'bridge', at: [88, 21], arms: [{ to: 'raftDock', name: '听竹渡' }, 'treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
+  { id: 'canopyFoot', at: [262, 55.4], arms: ['canopyWalk', 'kitchenGarden'] },
   { id: 'gardenTurn', at: [253.6, -2], arms: ['kitchenGarden', 'treeHouse', { to: 'surf', name: '长浪滩' }, { to: 'fork', name: '三岔口' }] },
   { id: 'surf', at: [507, 70], arms: ['hotel', { to: 'surf', name: '冲浪小屋' }, { to: 'stationSurf', name: '小火车站' }, 'hotSpring', 'treeHouse', { to: 'fork', name: '三岔口' }] },
   { id: 'teaTurn', at: [390, 45], arms: ['teaHouse', { to: 'stationTea', name: '小火车站' }, { to: 'surf', name: '长浪滩' }, 'treeHouse', { to: 'fork', name: '三岔口' }] },
