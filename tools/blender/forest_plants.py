@@ -74,7 +74,9 @@ def lobe(leaf, rng, c, radii, size, count, lo, hi, cells, phase, lod, up=0.25, u
         h = max(0.0, min(1.0, (p[1] - (c[1] - r3[1])) / (2 * r3[1])))
         col = shade(mix(lo, hi, max(0.0, min(1.0, h + rng.uniform(-0.25, 0.25)))), 0.84 + 0.3 * h + rng.uniform(-0.07, 0.07))
         before = len(leaf.n)
-        card(leaf, p - stem * s * 0.1, stem, face, s, col, rng.choice(cells), (0.4 + 0.4 * h, phase + rng.uniform(-0.15, 0.15)), rng.random() < 0.5, 3 if lod == 0 else 2, 0.14, d)
+        cell = rng.choice(cells)
+        s *= 0.62 if cell == FEATHER else 1.0                  # a fan of feather leaves as wide as a spray of blossom looks like the leaf of a banana
+        card(leaf, p - stem * s * 0.1, stem, face, s, col, cell, (0.4 + 0.4 * h, phase + rng.uniform(-0.15, 0.15)), rng.random() < 0.5, 3 if lod == 0 else 2, 0.14, d)
         n = norm(d * 0.75 + face * 0.25 + UP * up)            # lit as part of the crown, not as a flat card
         for i in range(before, len(leaf.n)):
             leaf.n[i] = tuple(float(q) for q in n)

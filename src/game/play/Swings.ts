@@ -5,13 +5,13 @@ import type { Offer } from '../Interact';
 import { seat, type PlayCtx, type Toy } from './kit';
 
 /** `limb`: a long swing from a limb of the giant banyan, this high above sea level (no frame of its own);
- * `short`: a seat of the ordinary size hangs there instead. */
-export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number; limb?: number; short?: boolean }
+ * `short`: a seat of the ordinary size hangs there instead; `rattan`: the woven seat of 凤凰花谷. */
+export interface SwingSpot { x: number; z: number; yaw: number; scale?: number; y?: number; limb?: number; short?: boolean; rattan?: boolean }
 interface Swing { x: number; y: number; z: number; yaw: number; len: number; pivotY: number; arm: THREE.Group; half: number; most: number; angle: number; speed: number; phase: number; creaked: number }
 
 const G = 9.8;
 /** The swing on its frame and the long one under the banyan: length of the ropes and half the distance between them in the model's own units, and how far out it goes. */
-const SHORT = { asset: 'swingSeat', len: 2.35, half: 0.3, most: 1.15 }, LONG = { asset: 'banyanSwing', len: 5.16, half: 0.32, most: 0.82 };
+const SHORT = { asset: 'swingSeat', len: 2.35, half: 0.3, most: 1.15 }, LONG = { asset: 'banyanSwing', len: 5.16, half: 0.32, most: 0.82 }, RATTAN = { asset: 'rattanSwing', len: 4.14, half: 0.36, most: 0.86 };
 const AT = new THREE.Vector3(), UP = new THREE.Vector3(), OUT = new THREE.Vector3(), BEND = new THREE.Vector3();
 
 /**
@@ -25,7 +25,7 @@ export class Swings implements Toy {
 
   constructor(private ctx: PlayCtx, spots: SwingSpot[]) {
     for (const s of spots) {
-      const kind = s.limb === undefined || s.short ? SHORT : LONG, k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z), pivotY = s.limb ?? y + 2.9 * k;
+      const kind = s.rattan ? RATTAN : s.limb === undefined || s.short ? SHORT : LONG, k = s.scale ?? 1, y = s.y ?? ctx.world.terrainAt(s.x, s.z), pivotY = s.limb ?? y + 2.9 * k;
       const arm = ctx.models.spawn(kind.asset);
       arm.position.set(s.x, pivotY, s.z); arm.scale.setScalar(k);
       ctx.group.add(arm);
@@ -34,6 +34,8 @@ export class Swings implements Toy {
   }
 
   get busy(): boolean { return !!this.on; }
+  /** The rattan swing of 凤凰花谷, while somebody swings on it. */
+  get rattan(): { x: number; z: number; pivotY: number; angle: number; speed: number } | null { return this.on?.half === RATTAN.half ? this.on : null; }
 
   offer(player: Player): Offer | null {
     const p = player.pos;
