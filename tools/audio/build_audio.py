@@ -55,7 +55,7 @@ FS = {
     'gulp_a': 531755, 'gulp_b': 445970, 'gulp_c': 397611, 'munch_a': 521253, 'munch_b': 723600,
     # animals
     'macaw_a': 875522, 'macaw_b': 879960, 'goat_a': 581240, 'goat_b': 677220, 'goat_c': 683259, 'goat_d': 691476,
-    'pig_a': 442907, 'pig_b': 442906, 'pig_c': 442905, 'pig_d': 233183, 'piglet_a': 442904, 'cat_a': 448084, 'cat_b': 110011, 'cat_c': 362652, 'cat_e': 333916, 'purr': 252645,
+    'pig_a': 442907, 'pig_b': 442906, 'pig_c': 442905, 'pig_d': 233183, 'piglet_a': 442904, 'cat_a': 448084, 'cat_b': 110011, 'cat_c': 362652, 'cat_e': 333916, 'purr': 449926,
     'dog_b': 163459, 'dog_c': 484297, 'hen_a': 607245, 'hen_b': 424076, 'rooster_a': 435508, 'rooster_c': 233160, 'chick_a': 468451, 'flamingo_a': 535778, 'flap_a': 240469, 'flap_b': 240476,
     # things people do: doors, chests and tools, building, fishing, the table, boats, fireworks, drums
     'creak_v1': 502505, 'creak_v2': 502504, 'creak_v3': 502511, 'creak_m': 377552, 'door_creak': 219499, 'door_creak2': 219492, 'door_close': 266682, 'sdoor_a': 176146,
@@ -135,7 +135,9 @@ SHOTS = {
     'pig':        dict(cuts=[('pig_a', 0.03, 0.32), ('pig_b', 0.14, 0.54), ('pig_c', 0.05, 0.5), ('pig_d', 0.28, 0.72)], hp=90, peak=-6, fade=0.08, fade_in=0.01),
     'piglet':     dict(cuts=[('piglet_a', 0.03, 0.72), ('pig_d', 1.03, 0.5)], hp=250, peak=-7, fade=0.08, fade_in=0.01),
     'cat':        dict(cuts=[('cat_a', 0.02, 0.5), ('cat_b', 0.14, 1.05), ('cat_c', 0.1, 1.05), ('cat_e', 0.22, 0.95)], hp=200, peak=-7, fade=0.12, fade_in=0.015),
-    'purr':       dict(cuts=[('purr', 0.0, 2.3)], hp=60, peak=-9, fade=0.7, fade_in=0.2),
+    # a young cat, close by. Whole breaths, soft one way and fuller the other. The rumble below 150 Hz is taken out and the
+    # rattle above it brought up: with the rumble left in, a purr heard close is the growl of a monster
+    'purr':       dict(src='purr', cuts=[(1.5, 3.9), (6.1, 4.0), (8.3, 4.7)], hp=150, rate=1.12, tone=[(90, -30), (150, -9), (260, 0), (600, 7), (1500, 12), (3000, 8), (6000, -6)], peak=-9, fade=0.9, fade_in=0.35),
     'dog':        dict(cuts=[('dog_b', 0.29, 0.34), ('dog_b', 0.70, 0.36), ('dog_b', 0.29, 0.9), ('dog_c', 0.57, 0.36)], hp=150, peak=-6, fade=0.09, fade_in=0.004),
     'hen':        dict(cuts=[('hen_a', 0.86, 0.68), ('hen_b', 0.06, 1.2), ('hen_b', 1.88, 0.52), ('hen_b', 2.43, 0.42), ('hen_b', 3.12, 0.92)], hp=200, peak=-7, fade=0.09, fade_in=0.01),
     'rooster':    dict(cuts=[('rooster_a', 0.15, 1.75), ('rooster_c', 0.26, 1.8)], hp=250, peak=-6, fade=0.2, fade_in=0.01),
@@ -345,16 +347,20 @@ def fades(a, fade_in, fade_out):
     return a
 
 
+def shape(a, rate, tone):
+    """A mono sound played at another speed and bent to a tone curve [(Hz, dB)…]."""
+    a = np.interp(np.arange(0, len(a) - 1, rate), np.arange(len(a)), a)
+    f = np.fft.rfftfreq(len(a), 1 / SR)
+    curve = np.interp(np.log(np.maximum(f, 1)), np.log([h for h, _ in tone]), [g for _, g in tone])
+    return np.fft.irfft(np.fft.rfft(a) * 10 ** (curve / 20), len(a))[:, None]
+
+
 def blend(layers, hp, sustain=(0, 0)):
     """One sound out of several recordings: (source, start, length, speed, gain dB, [(Hz, dB)…] tone curve, fade-out s).
     `sustain`: (dB a second, for how many seconds) the ring is held up against its own decay."""
     out = np.zeros((0, 1))
     for src, start, length, rate, gain, tone, fade in layers:
-        a = decode(freesound(src)[0], 1, start, length, hp)[:, 0]
-        a = np.interp(np.arange(0, len(a) - 1, rate), np.arange(len(a)), a)
-        f = np.fft.rfftfreq(len(a), 1 / SR)
-        curve = np.interp(np.log(np.maximum(f, 1)), np.log([h for h, _ in tone]), [g for _, g in tone])
-        a = np.fft.irfft(np.fft.rfft(a) * 10 ** (curve / 20), len(a))[:, None]
+        a = shape(decode(freesound(src)[0], 1, start, length, hp)[:, 0], rate, tone)
         a = fades(a / np.abs(a).max() * db(gain), 0.003, fade)
         if len(a) > len(out):
             out = np.concatenate([out, np.zeros((len(a) - len(out), 1))])
@@ -374,6 +380,8 @@ def build_shots(names=None):
             src, start, length = (g['src'],) + cut if len(cut) == 2 else cut
             path, _ = freesound(src)
             a = decode(path, 1, start, length, g.get('hp'))
+            if 'tone' in g:
+                a = shape(a[:, 0], g.get('rate', 1), g['tone'])
             a = fades(level(a, None, g['peak']), g.get('fade_in', 0.004), g['fade'])
             files.append((name, i, a))
     for surface, key in () if names else (('step_sand', 'Sand'), ('step_rock', 'Stone')):

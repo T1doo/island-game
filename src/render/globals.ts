@@ -38,6 +38,8 @@ export const G = {
   uCamDepth: { value: 0 },
   /** Things melt away when they stand right in front of the camera. Set by `lookFrom`, see there. */
   uClose: { value: 1 },
+  /** samples per pixel of the scene picture: how many steps a fade has that covers a pixel in part (set by Post) */
+  uCover: { value: 1 },
   // ---- the weather (written by world/Weather.ts and what belongs to it; everything is 0 on a clear day)
   /** low mist, shared with three.js's own materials: see mist.ts */
   uMist: { value: MIST }, uMistColor: { value: MIST_COLOR }, uMistSun: { value: MIST_SUN },
