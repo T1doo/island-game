@@ -68,7 +68,7 @@ export const SHOTS = {
   pig: 4,
   piglet: 2,
   cat: 4,
-  purr: 1,
+  purr: 3,
   dog: 4,
   hen: 5,
   rooster: 2,
