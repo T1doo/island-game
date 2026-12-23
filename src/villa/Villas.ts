@@ -117,8 +117,6 @@ export class Villas {
   private async init(): Promise<void> {
     try {
       this.lib = await MaterialLibrary.load();
-      // before the first material is made: one that gets its reflections later is compiled a second time, during play
-      if (this.renderer) this.refreshEnv();
       for (const s of this.sites) {
         const v = new Villa(s, this.lib, this.world, this.tex);
         this.villas.push(v);
