@@ -477,6 +477,14 @@ export function buildNpcClips(rig: PoseRig): THREE.AnimationClip[] {
     L: k > 0 ? { at: [0.27, H + 0.5 + 0.12 * k, 0.4], bend: [0.6, -0.9, 0], end: [0.1, 0.65, 0.75], palm: [-0.7, -0.5, 0.3], grip: 0.9, point: true } : { at: [0.2, H + 0.1, -0.02], bend: [1, 0.05, -0.35], end: [-0.75, -0.5, 0.35], palm: [-1, 0, 0], grip: 0.3 },
   });
   clip('n_lookUp', [[0, upward(0, 0)], [1.8, upward(0.3, 0)], [2.8, upward(0.25, 0.6)], [3.6, upward(0.2, 1)], [4.6, upward(0.1, 0.7)], [5.8, upward(-0.3, 0)], [7.4, upward(-0.2, 0)], [8.6, upward(0, 0)]]);
+  // hauling a rope that comes in at the chest, hand over hand: the left pulls through the first half of the round, the right through the second;
+  // leaning back into it, one foot braced ahead (the game lays the hands on the rope itself: haul/BigNet.ts)
+  const haul = (l: number, r: number, back: number): Body => ({
+    hips: { dy: -0.06 - 0.035 * back, z: -0.06 - 0.09 * back, pitch: -0.1 - 0.13 * back, yaw: 0.1 * (r - l) }, l: { x: 0.06, z: 0.27, out: 0.1 }, r: { x: -0.07, z: -0.2, out: 0.5 },
+    spine: [0.12 - 0.2 * back, 0.3 * (r - l), 0], head: [0.02 + 0.12 * back, -0.22 * (r - l), 0],
+    L: { at: [0.05, H + 0.02, 0.2 + 0.36 * (1 - l)], bend: [0.9, -0.45, -0.3], end: [-0.45, -0.1, 0.85], palm: [-0.5, 0.8, 0], grip: 0.95 }, R: { at: [-0.05, H + 0.02, 0.2 + 0.36 * (1 - r)], bend: [-0.9, -0.45, -0.3], end: [0.45, -0.1, 0.85], palm: [0.5, 0.8, 0], grip: 0.95 },
+  });
+  clip('n_haul', [[0, haul(0, 0.95, 0.1)], [0.25, haul(0.4, 0.5, 0.75)], [0.5, haul(0.9, 0.1, 0.55)], [0.6, haul(0.95, 0, 0.1)], [0.85, haul(0.5, 0.4, 1)], [1.1, haul(0.1, 0.9, 0.7)], [1.2, haul(0, 0.95, 0.1)]]);
   // brushing the sand off the hands
   const dust = (k: number): Body => ({
     spine: [0.08, 0, 0], head: [0.2, 0, 0],
