@@ -553,7 +553,7 @@ export class Fauna {
       const p = this.host.player, on = () => p.state === 'pose' && a.plan === 'petted';
       p.touch.start({ seconds: 3.5, bow: p.character.headless ? 0.5 : 0.8, back: p.posing === 'kneel' ? KNEEL : 0, R: (s, h) => on() && stroke(coat, pose, s, h), L: !p.character.headless && a.kind.mouth.y * a.scale > 0.3 ? (s, h) => on() && s > 0.35 && scratch(coat, pose, s, h) : undefined });
     });
-    if (a.id === 'cat') this.host.sound('purr', a.x, a.y, a.z, 0.8); else this.cry(a);
+    if (a.id === 'cat') this.host.sound('purr', a.x, a.y, a.z, 0.6); else this.cry(a);
     this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 4, a.info.r);
     if (own && !a.following) this.host.notify(`${a.info.name}很想你 · 再按一次可以叫它一起走`); else if (a.info.loyal && !a.following) this.host.notify(`${a.info.name}蹭了蹭你`);
     this.save();
@@ -603,7 +603,7 @@ export class Fauna {
     d.bites = n;
     const { a } = d, l = this.dish.length;
     if (n < 4) this.dish.bite(n - 1, l * [0.5, 0.34, 0.66][n - 1], n % 2 ? 0.05 : -0.05, l * 0.13);
-    else { this.dish.picked(); this.diner = null; this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 5, a.info.r); this.host.sound('purr', a.x, a.y, a.z, 0.8); return; }
+    else { this.dish.picked(); this.diner = null; this.hearts.burst(a.x, a.y + a.kind.mouth.y * a.scale + 0.12, a.z, 5, a.info.r); this.host.sound('purr', a.x, a.y, a.z, 0.6); return; }
     this.host.sound('munch', a.x, a.y + 0.1, a.z, 0.4);
   }
 

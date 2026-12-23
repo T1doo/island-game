@@ -26,7 +26,8 @@
 .atlas-frame::before { inset: 8px; border: 2px solid rgba(67, 41, 26, 0.82); }
 .atlas-frame::after { inset: 13px; border: 1px solid rgba(67, 41, 26, 0.5); }
 
-.atlas-title { position: absolute; left: var(--a-pad); top: var(--a-pad); padding: 6px 20px 8px; pointer-events: none; text-align: center; background: var(--a-card); border: 1.5px solid var(--a-ink); box-shadow: 0 0 0 3px var(--a-card), 0 0 0 4px rgba(67, 41, 26, 0.55), 0 6px 16px rgba(60, 36, 12, 0.22); }
+.atlas-title { position: absolute; left: var(--a-pad); bottom: var(--a-pad); padding: 6px 20px 8px; pointer-events: none; text-align: center; background: var(--a-card); border: 1.5px solid var(--a-ink); box-shadow: 0 0 0 3px var(--a-card), 0 0 0 4px rgba(67, 41, 26, 0.55), 0 6px 16px rgba(60, 36, 12, 0.22); }
+#atlas.picked .atlas-title { visibility: hidden; }
 .atlas-title b { display: block; font-family: var(--a-brush); font-weight: 400; font-size: 34px; line-height: 1.15; letter-spacing: 0.2em; padding-left: 0.2em; }
 .atlas-title span { display: block; margin-top: 2px; font-size: 13px; color: rgba(67, 41, 26, 0.8); letter-spacing: 0.04em; }
 .atlas-title b::after { content: ''; display: block; height: 1px; margin: 4px 6px 0; background: linear-gradient(90deg, transparent, rgba(67, 41, 26, 0.6) 20%, rgba(67, 41, 26, 0.6) 80%, transparent); }
@@ -60,8 +61,14 @@
 .al-note { display: flex; align-items: center; gap: 9px; margin-top: 5px; padding-left: 12px; font-size: 12.5px; color: rgba(67, 41, 26, 0.8); }
 .al-note svg { width: 10px; height: 16px; flex: none; }
 .al-note svg.wide { width: 24px; height: 17px; }
-.al-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
-.al-kinds div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.al-kinds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 8px; }
+.al-kinds > button { display: flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0; padding: 2px 4px 2px 2px; margin: 0 -4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.al-kinds > button:hover, .al-list button:hover { background: rgba(67, 41, 26, 0.08); }
+.al-kinds > button.on { background: rgba(67, 41, 26, 0.14); }
+.al-kinds > button span { flex: 1; }
+.al-kinds > button small { font-size: 11px; color: rgba(67, 41, 26, 0.6); }
+.al-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 5px; margin: 2px 0 6px; padding: 6px 7px; border: 1px dashed rgba(67, 41, 26, 0.4); border-radius: 4px; }
+.al-list button { padding: 3px 7px; font: inherit; color: inherit; background: rgba(67, 41, 26, 0.05); border: 0; border-radius: 4px; cursor: pointer; }
 .al-kinds svg { width: 22px; height: 22px; flex: none; }
 .al-land { display: grid; gap: 6px; }
 .al-land div { display: flex; align-items: center; gap: 7px; }
@@ -96,6 +103,9 @@
 .atlas-hint { position: absolute; left: 50%; bottom: calc(var(--a-pad) - 4px); transform: translateX(-50%); padding: 3px 14px; border-radius: 999px; background: rgba(250, 244, 226, 0.78); font-size: 12.5px; color: rgba(67, 41, 26, 0.85); white-space: nowrap; pointer-events: none; }
 .atlas-loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 22px; border: 1.5px solid var(--a-ink); background: var(--a-card); font-size: 15px; pointer-events: none; }
 .atlas-loading.done { display: none; }
+
+#atlas.open .atlas-hint { animation: atlas-hint 0.7s ease 7s forwards; }
+@keyframes atlas-hint { to { opacity: 0; } }
 
 /* the sound button sits on top of everything: out of the way while the map is open */
 html.atlas-open #audio-ui { display: none; }
@@ -132,4 +142,5 @@ html.touch .atlas-goal { right: var(--tc-r); top: calc(var(--hud-top) + var(--hu
   .ac-meta { margin-top: 6px; padding-top: 6px; font-size: 12px; }
   .ac-go { margin-top: 8px; padding: 7px 0; font-size: 14px; }
   .atlas-hint { display: none; }
+  #atlas.legend-open .atlas-scale { display: none; }
 }

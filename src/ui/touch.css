@@ -21,6 +21,7 @@ html.touch #touch.paused * { pointer-events: none !important; }
 /* ---------- joystick ---------- */
 .tc-stick { position: absolute; left: calc(var(--tc-l) + var(--tc-u) * 1.7); bottom: calc(var(--tc-b) + var(--tc-u) * 1.5); width: 0; height: 0; opacity: 0.72; transition: opacity 0.2s ease; }
 .tc-stick.on { opacity: 1; }
+.at-sand .tc-stick { display: none; }      /* the whole page is there to write on */
 .tc-stick::before {
   content: ''; position: absolute; width: calc(var(--tc-u) * 2.4); height: calc(var(--tc-u) * 2.4); left: calc(var(--tc-u) * -1.2); top: calc(var(--tc-u) * -1.2); border-radius: 50%;
   background: radial-gradient(circle, rgba(16, 52, 68, 0.16) 45%, rgba(16, 52, 68, 0.42) 100%); border: 1.5px solid rgba(255, 255, 255, 0.62); box-shadow: 0 4px 16px rgba(10, 40, 60, 0.18);
