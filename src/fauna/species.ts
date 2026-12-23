@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { MacawMover, Walker, type WalkerSpec } from './birds';
+import { BoobyMover, MacawMover, Walker, type WalkerSpec } from './birds';
 import { Crawler, FourLegs, type CrawlSpec, type FourSpec, type Mover } from './motion';
 import type { Skeleton } from './Pose';
 
@@ -20,12 +20,14 @@ const walk: Record<string, WalkerSpec> = {
   flamingo: { stride: [0.9, 0.9], lift: 0.22, down: [0.5, 1.7, 0.35], curl: [0.0, 0.1], dip: 0.16, nod: 0.10, rest: [1.0, -2.3], crouch: 0.3 },
   rooster: { stride: [1.6, 1.3], lift: 0.4, down: [0.75, 1.15, 0.2], nod: 0.22, peck: true, rest: [0.5, -1.9], crouch: 0.6 },
   hen: { stride: [1.7, 1.3], lift: 0.4, down: [0.75, 1.15, 0.2], nod: 0.24, peck: true, rest: [0.5, -1.9], crouch: 0.8 },
+  booby: { stride: [1.0, 0.9], lift: 0.22, down: [0.55, 0.75, 0.45], nod: 0.05, rest: [0.5, -1.6], crouch: 0.35 },
   chick: { stride: [1.7, 1.2], lift: 0.4, down: [0.6, 0.7, 0.5], nod: 0.14, peck: true, rest: [0.5, -1.9], crouch: 0.7 },
 };
 
 /** The body of an animal of this kind: its joints, and how it moves them. */
 export function makeMover(kind: string, skel: Skeleton, mouth: THREE.Vector3, seed: number): Mover {
   if (kind.startsWith('macaw')) return new MacawMover(skel, mouth, seed);
+  if (kind === 'booby') return new BoobyMover(skel, mouth, seed, walk.booby);
   if (four[kind]) return new FourLegs(skel, mouth, seed, four[kind]);
   if (crawl[kind]) return new Crawler(skel, mouth, seed, crawl[kind]);
   return new Walker(skel, mouth, seed, walk[kind]);

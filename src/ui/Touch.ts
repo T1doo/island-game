@@ -96,7 +96,7 @@ const REWRITE: [RegExp, string][] = [
   [/按住左键写字画画 · R 抹平重写 · 按 E 写好了/g, '手指在沙上写字画画 · 点「抹平」重写 · 点「写好了」结束'],
   [/移动鼠标选位置 · 点击落子 · R 悔棋/g, '点棋盘选位置 · 再点一下或点「落子」放下'], [/空格 再下一局/g, '点大按钮再下一局'],
   [/A D 换姿势 · 移动鼠标取景 · 空格 拍照/g, '摇杆左右换姿势 · 滑动屏幕取景 · 点「拍照」'],
-  [/空格 摇铃/g, '点「摇铃」'], [/空格 放下斧头/g, '点「放下斧头」'], [/空格 起身/g, '点「起身」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
+  [/空格 摇铃/g, '点「摇铃」'], [/空格 放下斧头/g, '点「放下斧头」'], [/空格 起身/g, '点「起身」'], [/A 抬左脚 · D 抬右脚/g, '摇杆往左抬左脚，往右抬右脚'], [/空格 仰头展翅/g, '点「展翅」'], [/W S 收放绳 · A D 横移 · 空格 蹬壁/g, '摇杆上下收放绳 · 左右横移 · 点「蹬壁」荡出去'],
   [/A D 转弯 · W 加速 · S 减速 · 按住 C 蹲下等浪管 · 空格 跳起，空中按 A D 转体/g, '摇杆左右转弯 · 按住「蹲下」等浪管 · 「跳跃」后左右推转体'],
   [/按空格起乘/g, '点「起乘」'], [/W 划水 · A D 转向 · Shift 快划/g, '摇杆前推划水 · 左右转向 · 点「快划」'], [/W 划水 · A D 转向/g, '摇杆前推划水 · 左右转向'],
   [/抓稳了！· 空格 松手跳下/g, '抓稳了！· 点「松手」跳下'],
@@ -217,7 +217,7 @@ export class TouchControls {
     else go.addEventListener('click', () => { void this.enterFullscreen(); });
 
     const st = () => this.ctx.state, ride = () => this.ctx.ride ?? '';
-    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', coaster: '举手', coasterStand: '再来一圈', ferris: '停一停', carousel: '摘铜环', bumper: '再来一局', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
+    const RIDE: Record<string, string> = { swing: '跳出', boat: '下船', balloon: '点火', fishing: '收竿', zip: '松手', paddle: '起乘', surf: '跳跃', rappel: '蹬壁', birddance: '展翅', basket: '摇铃', chess: '落子', write: '写好了', photo: '拍照', trampoline: '用力蹬', slackline: '跳下', rings: '投圈', float: '下水', launch: '不推了', chop: '放下斧头', paint: '起身', pole: '松手', sand: '稍等', raft: '下筏', river: '蹲低', slide: '举手', coaster: '举手', coasterStand: '再来一圈', ferris: '停一停', carousel: '摘铜环', bumper: '再来一局', archery: '拉弓', rope: '松手', dive: '抱膝', helm: '靠岸', gun: '开炮', sail: '下船', footplate: '刹车', stoke: '稍等' };
     this.add({
       id: 'primary', icon: () => (st() === 'swim' ? ICON.dive : ICON.jump),
       label: () => (this.ctx.main || (RIDE[ride()] ?? (st() === 'swim' ? '潜' : st() === 'fly' || st() === 'heli' ? '上升' : st() === 'car' ? '手刹' : st() === 'speedboat' ? '汽笛' : st() === 'zip' ? '松手' : st() === 'wall' || st() === 'tree' ? '上蹬' : st() === 'pose' ? '起身' : '跳'))),
