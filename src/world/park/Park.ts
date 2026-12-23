@@ -59,7 +59,7 @@ export class Park {
     fence([[-251.4, 268.6], [-258, 270], [-264.5, 275], [-267.4, 281]]); fence([[-231.8, 268.4], [-222, 268], [-211.5, 270], [-206, 276], [-205, 281]]);
     const flags = [0xe2583f, 0x1f9296, 0xffc93c, 0x2f7fa6];
     [GATE.at(-6.4, 1.2), GATE.at(6.4, 1.2), ARENA.at(-11.2, 7.6), ARENA.at(11.2, 7.6), WHEEL.at(-7.4, 7.2), WHEEL.at(7.4, 7.2)].forEach(([x, z], i) => dressing.place('parkPole', x, z, 0.6, { solid: 'post', far: 320, tint: flags[i % 4] }));
-    const sign = (text: string, s: typeof GATE, x: number, y: number, z: number, w: number, h: number, turn = 0, sub?: string) => { const [a, b] = s.at(x, z); dressing.label(text, a, s.y + y, b, s.yaw + turn, w, h, { color: '#fff3d6', sub }); };
+    const sign = (text: string, s: typeof GATE, x: number, y: number, z: number, w: number, h: number, turn = 0, sub?: string) => { const [a, b] = s.at(x, z); dressing.label(text, a, s.y + y, b, s.yaw + turn, w, h, { color: '#fff3d6', sub, lit: 0.55 }); };
     for (const k of [1, -1]) sign('鲸歌游乐园', GATE, 0, 5.16, 0.165 * k, 4.2, 0.92, k > 0 ? 0 : Math.PI);
     sign('碰 碰 海', ARENA, 0, 4.93, ARENA.d + 1.22, 2.9, 0.72);
     sign('飞 鱼 号', STATION, 0, 5.32, 0.92 + 1.2 + 0.075, 4.2, 0.95);

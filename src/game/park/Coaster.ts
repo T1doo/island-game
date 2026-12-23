@@ -13,6 +13,8 @@ const COLORS = [0x2f9fa4, 0xe2583f];
 /** Which of the seats on the far side have a passenger already, and who. */
 const MATES: readonly [row: number, who: number][] = [[0, 0], [2, 1], [3, 2], [5, 3], [6, 0]];
 const T = point(), V = new THREE.Vector3(), W = new THREE.Vector3(), X = new THREE.Vector3(), Q = new THREE.Quaternion(), QL = new THREE.Quaternion(), E = new THREE.Euler(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), LOOK = new THREE.Matrix4();
+/** the camera from outside: metres behind the player's car */
+const BACK = 3.2;
 const row = (i: number): number => (3.5 - i) * PITCH;
 
 type Mode = 'stand' | 'close' | 'run';
@@ -107,6 +109,7 @@ export class Coaster implements Toy {
   update(dt: number, _time: number, input: Input | null): void {
     this.walk.update(dt);
     const pl = this.ctx.player, cam = this.ctx.camera.position, mid = V.set(T.p.x, T.p.y, T.p.z).clone(), away = Math.hypot(cam.x - STATION.x, cam.z - STATION.z);
+    if (this.row < 0 && !this.walk.busy && pl.state === 'ground' && away < 40) this.edge(pl);
     if (this.row >= 0 && (pl.state !== 'pose' || !pl.poseLock)) { this.row = -1; this.go = false; }
     if (this.row < 0 && this.mode === 'stand' && away > 420) return;
     this.drive(dt, away, input);
@@ -129,6 +132,13 @@ export class Coaster implements Toy {
     }
     const thrill = this.mode === 'run' && this.v > 9 ? 1 : 0.25;
     pl.character.face({ smile: thrill });
+  }
+
+  /** Nobody steps over the edge of the platform on to the rails. */
+  private edge(pl: Player): void {
+    const [x, z] = within(STATION, pl.pos.x, pl.pos.z), up = pl.pos.y - STATION.y - STATION.stage;
+    if (Math.abs(x) > STATION.w || z > 1.12 || z < 0.4 || up < -0.3 || up > 2) return;
+    [pl.pos.x, pl.pos.z] = STATION.at(x, 1.12);
   }
 
   private drive(dt: number, away: number, input: Input | null): void {
@@ -208,10 +218,10 @@ export class Coaster implements Toy {
       cam.position.copy(this.camAt).add(V.set(this.jolt.x, 0.15 + this.jolt.y, 0.13).applyQuaternion(Q));
       cam.fov = fov + 13 * k;
     } else {
-      track.at(mine - 4.9, T);
+      track.at(mine - BACK, T);
       W.copy(T.u).multiplyScalar(0.72).addScaledVector(UP, 0.28).normalize();
       const at = track.at(mine, T).p, out = V.copy(this.camAt.copy(at).negate());      // (from the car to the lens)
-      track.at(mine - 4.9, T); out.copy(T.p).addScaledVector(W, 1.75).sub(at.copy(track.at(mine, point()).p));
+      track.at(mine - BACK, T); out.copy(T.p).addScaledVector(T.r, 0.35).addScaledVector(W, 1.45 + 0.95 * THREE.MathUtils.smoothstep(this.v, 0.5, 4)).sub(at.copy(track.at(mine, point()).p));
       out.applyAxisAngle(W, this.look.x); X.crossVectors(W, out).normalize(); out.applyAxisAngle(X, clamp(-this.look.y, -0.6, 0.9));
       cam.position.copy(at).add(out).add(this.jolt);
       const g = Math.max(this.ctx.world.terrainAt(cam.position.x, cam.position.z), 0) + 0.45; if (cam.position.y < g) cam.position.y = g;

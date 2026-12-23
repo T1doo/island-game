@@ -47,7 +47,7 @@ export class Carousel implements Toy {
   readonly beside = new THREE.Object3D();
   private top: THREE.Group; private herd = new Map<string, { fleet: Fleet; of: number[] }>();
   private ring: THREE.Group; private ringAt = new THREE.Vector3(); private held = 0; private again = 0; private stretch = 0; private reach = 0; private caught = 0; private getOff = false;
-  private walk: Walkup; private rider: Rider; private looked = 0;
+  private walk: Walkup; private rider: Rider;
 
   constructor(private ctx: ParkCtx) {
     const m = ctx.models;
@@ -79,6 +79,7 @@ export class Carousel implements Toy {
     const step = this.speed * dt;
     this.turn = (this.turn + step) % TAU;
     this.deck.lay(this.turn);
+    if (riding && step) return { x: 0, y: 0, z: 0, turn: step };          // the look goes round with the animal
     if (step === 0 || riding || this.walk.busy || d > CAROUSEL.r + 0.05 || p.y < CAROUSEL.y + 0.2 || p.y > CAROUSEL.y + 1.2 || (pl.state !== 'ground' && pl.state !== 'pose')) return null;
     V.copy(p).applyMatrix4(M4.copy(this.deck.old).invert().premultiply(this.deck.matrix)).sub(p);
     p.add(V); pl.yaw += step;
@@ -112,7 +113,7 @@ export class Carousel implements Toy {
     if (pl.state !== 'ground') return;
     const at = pl.pos.clone(), yaw = pl.yaw;
     pl.startPose('chair', { x: at.x, z: at.z, y: at.y, lock: true });
-    this.on = i; this.rider.board(at, yaw); this.getOff = false; this.looked = 0; this.stretch = 0; this.caught = 0;
+    this.on = i; this.rider.board(at, yaw); this.getOff = false; this.stretch = 0; this.caught = 0;
     if (this.left <= 0 && this.speed < 0.1) this.rest = Math.min(this.rest, 5);
     this.ctx.face(this.yaw, 0.12);
   }
@@ -145,7 +146,7 @@ export class Carousel implements Toy {
     const m = MOUNTS[this.on], f = m.frame, k = m.size;
     this.beside.matrix.copy(f); this.beside.matrix.elements[13] = CAROUSEL.y + CAROUSEL.deck; this.beside.updateMatrixWorld(true);
     if (this.getOff && this.speed === 0) { this.dismount(); return; }
-    const was = pl.yaw, L = 'L' as const, R = 'R' as const;
+    const L = 'L' as const, R = 'R' as const;
     if (m.shell) { this.rider.sit(f, 0.28, 0.46, -0.05, 0, dt); this.rider.hand(L, f, 0.62, 0.72, 0.15, 0.8, [0, 0, 1]); }
     else {
       this.rider.sit(f, 0, 0.03, -0.02, 0, dt);
@@ -170,10 +171,5 @@ export class Carousel implements Toy {
     }
     if (this.held > 0) { this.held -= dt; pl.character.root.updateMatrixWorld(true); this.ring.position.copy(pl.character.hand('R', V)); if (this.held <= 0) { this.ring.visible = false; this.ring.position.copy(this.ringAt); } }
     pl.character.face({ smile: 0.8 });
-    // the look goes round with the platform
-    this.looked = input && (input.lookX || input.lookY) ? 2.5 : this.looked - dt;
-    this.carried = wrap(pl.yaw - was);
   }
-  /** how far the ride turned the player in this frame (the camera goes along) */
-  carried = 0;
 }

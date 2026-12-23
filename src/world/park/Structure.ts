@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { StaticBatch, type BatchItem } from '../../render/StaticBatch';
 import type { Dressing } from '../Dressing';
+import { dressMaterial } from '../dressMaterials';
 import { TimberKit } from '../Timber';
 import type { World } from '../World';
 import { ARENA, GATE, PLAZA, RIDE_WAYS, GATE_WAY, STALL, STATION, WHEEL, within, type Site } from './plan';
@@ -10,6 +11,7 @@ import { point, track } from './track';
 type RGB = readonly [number, number, number];
 const lin = (hex: number): RGB => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const RAIL = lin(0xe2583f), SPINE = lin(0x1f9296), LEG = lin(0xf4eee2), BAND = lin(0x2f7fa6), FOOT = lin(0xcfc9bb), CHAIN = lin(0x4a4c50), WOOD = lin(0xb98a5a), GOLD = lin(0xd9a53c);
+const NEON = [0xffc56a, 0xff9f7a, 0xff8fa8, 0xffc56a, 0x8fe0d0, 0x8fc8f0].map(lin);
 /** Half the gauge, how far the thick tube lies under the rails, the radii of rails and tube. */
 const GAUGE = 0.5, UNDER = 0.62, R_RAIL = 0.062, R_SPINE = 0.15;
 /** Seen from the side a train needs so much room round its riders' hearts. */
@@ -131,6 +133,7 @@ export class Structure {
   build(assets: GameAssets, dressing: Dressing): void {
     const kit = new TimberKit(assets), items: BatchItem[] = [], I = new THREE.Matrix4(), L = track.length, M = track.marks, n = Math.round(L / PIECE), t = point();
     const put = (s: Steel, far: number, shade: number) => { if (!s.empty) items.push({ geometry: s.geometry(), matrix: I, far, shade }); };
+    const lights: BatchItem[] = [];
     for (let i = 0; i < n; i++) {
       const a = L * i / n, b = L * (i + 1) / n, m = 32, rails: [THREE.Vector3[], THREE.Vector3[]] = [[], []], spine: THREE.Vector3[] = [], sides: THREE.Vector3[] = [];
       for (let k = 0; k <= m; k++) {
@@ -139,6 +142,10 @@ export class Structure {
         for (const q of [0, 1] as const) rails[q].push(o.clone().addScaledVector(t.r, (q ? 1 : -1) * GAUGE).addScaledVector(t.u, -R_RAIL));
         spine.push(o.addScaledVector(t.u, -UNDER)); sides.push(t.r.clone());
       }
+      // a line of light along either side of the thick tube, its colour changing on the way
+      const neon = new Steel(), hue = NEON[i % NEON.length];
+      for (const e of [-1, 1]) neon.tube(spine.map((p, k) => p.clone().addScaledVector(sides[k], e * (R_SPINE + 0.02))), 0.045, 4, hue, sides);
+      lights.push({ geometry: neon.geometry(), matrix: I, far: 900, shade: 0 });
       const s = new Steel(), ties = new Steel();
       for (const r of rails) s.tube(r, R_RAIL, 6, RAIL, sides);
       s.tube(spine, R_SPINE, 8, SPINE, sides);
@@ -186,5 +193,7 @@ export class Structure {
     const mesh = new StaticBatch(items, kit.plain, false, ['position', 'normal', 'color']);
     mesh.customDepthMaterial = kit.depth.plain; mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'park-coaster';
     dressing.batch(mesh); this.meshes.push(mesh);
+    const glow = new StaticBatch(lights, dressMaterial({ kind: 'glow', key: 'glow', lods: [] }, assets.tex).mat, false, ['position', 'normal', 'color']);
+    glow.name = 'park-coaster-lights'; dressing.batch(glow);
   }
 }

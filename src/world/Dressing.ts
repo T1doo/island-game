@@ -98,7 +98,7 @@ export class Dressing {
   }
 
   /** A painted sign: text on a board-coloured or clear ground. `w` × `h` metres, facing +Z before `yaw`. */
-  label(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { color?: string; bg?: string; tilt?: number; sub?: string } = {}): void {
+  label(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { color?: string; bg?: string; tilt?: number; sub?: string; /** a sign that shines by itself, so much */ lit?: number } = {}): void {
     const cv = document.createElement('canvas');
     const px = 96;
     cv.width = Math.round(w * px * 2); cv.height = Math.round(h * px * 2);
@@ -119,7 +119,7 @@ export class Dressing {
       g.fillText(o.sub, cv.width / 2, cv.height * 0.8); }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0 }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: !o.bg, alphaTest: o.bg ? 0 : 0.35, roughness: 0.9, metalness: 0, ...(o.lit ? { emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: o.lit } : {}) }));
     mesh.position.set(x, y, z); mesh.rotation.set(o.tilt ?? 0, yaw, 0, 'YXZ');
     const holder = new THREE.Group(); holder.add(mesh);
     this.group.add(holder);

@@ -73,15 +73,24 @@ def pipe(mb, pts, r, col, sides=6, n=4):
     tube(mb, q, [r] * len(q), sides, [col] * len(q) if isinstance(col, tuple) else col, [Z2] * len(q))
 
 
-def bulb(glow, p, r=.045, col=None, k=0):
-    """A lamp of few triangles: eight sides."""
-    p = np.array(p, float)
-    c = col or BULBS[k % len(BULBS)]
+def spark(glow, p, r=.045, col=None, k=0):
+    """A lamp that is never seen from close by: eight sides."""
+    p, c = np.array(p, float), col or BULBS[k % len(BULBS)]
     ids = [glow.add(p + np.array(d, float) * r, d, shade(c, f)) for d, f in (((0, 1, 0), 1), ((1, 0, 0), .96), ((0, 0, 1), .96), ((-1, 0, 0), .96), ((0, 0, -1), .96), ((0, -1, 0), .88))]
     for i in range(4):
         a, b = ids[1 + i], ids[1 + (i + 1) % 4]
         glow.tri(ids[0], b, a)
         glow.tri(ids[5], a, b)
+
+
+def bulb(glow, p, r=.045, col=None, k=0):
+    """A round lamp of few triangles: two rings of seven between its poles."""
+    p, c, n = np.array(p, float), col or BULBS[k % len(BULBS)], 7
+    top, low = glow.add(p + UP * r, UP, c), glow.add(p - UP * r, -UP, shade(c, .86))
+    rings = [[glow.add(p + d * r, d, shade(c, f)) for i in range(n) for a in [math.tau * (i + j / 2) / n] for d in [v3(math.cos(a) * .9, h, math.sin(a) * .9)]] for j, (h, f) in enumerate(((.44, .98), (-.44, .92)))]
+    for i in range(n):
+        a, b, e, f = rings[0][i], rings[0][(i + 1) % n], rings[1][i], rings[1][(i + 1) % n]
+        glow.tri(top, b, a); glow.tri(a, b, e); glow.tri(b, f, e); glow.tri(low, e, f)
 
 
 def disc(mb, y, r0, r1, seg, col, up=True, at=(0, 0, 0)):
@@ -138,7 +147,7 @@ def gate(emit):
             d = v3(math.cos(a), 0, math.sin(a))
             M = rot_y(-a + math.pi / 2)
             box(s, v3(x, .64, 0) + d * 1.158, (.2, .22, .012), TEAL if k % 2 else CORAL, M=M)
-            sphere(s, v3(x, .64, 0) + d * 1.175, .06, PEARL, 6, squash=(1, 1, 1))
+            sphere(s, v3(x, .64, 0) + d * 1.175, .06, PEARL, 9, squash=(1, 1, 1))
             if k % 2 == 0:                      # slim columns between the windows
                 lathe(s, [(.07, 1.05), (.05, 1.12), (.045, 2.3), (.07, 2.38), (.09, 2.42)], 8, WHITE, at=v3(x, 0, 0) + d * 1.1)
         lathe(s, [(1.02, 1.06), (1.0, 1.4), (.98, 2.42)], 18, hexc('#2f4a63'), at=at)            # the dark of the windows
@@ -467,10 +476,10 @@ def wheel(emit):
             bar(s, ring(7.4, z, i * 4 + 2), ring(WHEEL - 1.35, z, i * 4 + 3), .028, WHITE, 4)
             for k in range(15):
                 p = ring(2.6 + 12.2 * k / 14, z + math.copysign(.075, z), i * 4)
-                bulb(g, p, .06, shade(mix(c, (1, 1, 1), .45), 1.05))
+                spark(g, p, .06, shade(mix(c, (1, 1, 1), .45), 1.05))
         for i in range(seg * 2):
             a = math.tau * (i + .5) / seg / 2
-            bulb(g, v3(math.cos(a) * WHEEL, math.sin(a) * WHEEL, z + math.copysign(.1, z)), .058, hexc('#fff0c8') if i % 2 else BULBS[(i // 2) % 6])
+            spark(g, v3(math.cos(a) * WHEEL, math.sin(a) * WHEEL, z + math.copysign(.1, z)), .058, hexc('#fff0c8') if i % 2 else BULBS[(i // 2) % 6])
         # a star of eight rays round the hub
         for i in range(8):
             a = math.tau * i / 8
@@ -492,10 +501,10 @@ def wheel(emit):
     for z in (-1.2, 1.2):
         for i in range(N):
             for k in range(5):
-                bulb(g, ring(3.4 + 2.8 * k, z * 1.06, i * 4), .15, shade(mix(PALETTE[i % 8], (1, 1, 1), .45), 1.05))
+                spark(g, ring(3.4 + 2.8 * k, z * 1.06, i * 4), .15, shade(mix(PALETTE[i % 8], (1, 1, 1), .45), 1.05))
         for i in range(48):
             a = math.tau * (i + .5) / 48
-            bulb(g, v3(math.cos(a) * WHEEL, math.sin(a) * WHEEL, z * 1.06), .15, hexc('#fff0c8') if i % 2 else BULBS[(i // 2) % 6])
+            spark(g, v3(math.cos(a) * WHEEL, math.sin(a) * WHEEL, z * 1.06), .15, hexc('#fff0c8') if i % 2 else BULBS[(i // 2) % 6])
     out(emit, 'wheelRimFar', glow=g)
     gondola(emit)
 
@@ -781,7 +790,7 @@ def coaster(emit):
     for i in range(33):                         # foam along the crest
         x = -L - .5 + (2 * L + 1) * i / 32
         p = curve_at(curve, 1.0) + v3(x, .12 * math.sin(x * .66), 0)
-        sphere(r, p + v3(0, .02 * (i % 3), .04 * ((i * 7) % 3 - 1)), .13 + .04 * ((i * 5) % 3), PEARL, 7)
+        sphere(r, p + v3(0, .02 * (i % 3), .04 * ((i * 7) % 3 - 1)), .13 + .04 * ((i * 5) % 3), PEARL, 11)
         if i % 2 == 0:
             bulb(g, p + v3(.12, -.17, .06), .05, hexc('#e8f6ff'))
     for x in ribs:
@@ -979,17 +988,63 @@ def stall(emit):
     for k in range(5):
         lathe(s, [(.07, 0), (.075, .02), (.07, .2), (.05, .23), (.055, .26)], 10, [CORAL, SUN, MINT, SKY, ROSE][k], at=(.1 + .28 * k, .97, -Z + .2), cols=None)
     out(emit, 'parkStall', solid=s, solid_cut=r, glow=g)
-    m = MB()
-    candy(m, v3(0, 0, 0), (1, 1, 1))
-    out(emit, 'candyFloss', paint=m)
+    snacks(emit)
+
+
+def floss(mb, bites, at=v3(0, 0, 0), dye=None, nu=40, nv=26):
+    """A cloud of spun sugar wound on a stick, seen from close by; `bites`: hollows eaten into its +Z side."""
+    o = at + v3(0, .36, 0)
+
+    def P(u, v):
+        a, b = math.tau * u, math.pi * (.02 + .96 * v)
+        d = v3(math.cos(a) * math.sin(b), math.cos(b), math.sin(a) * math.sin(b))
+        wound = .0045 * math.sin(b * 17 + a * 2 + 1.4 * math.sin(a * 3))          # the threads run round it
+        puff = .011 * math.sin(3 * a + 4 * b) * math.sin(b) + .008 * math.sin(5 * a - 3 * b + 1) * math.sin(b)
+        r = (.098 if d[1] > 0 else .098 + .03 * d[1] * d[1]) + wound + puff
+        for q, k in bites:
+            while r > .012 and np.linalg.norm(o + d * r * v3(1, 1.18, 1) - q) < k + .004 * math.sin(a * 11 + b * 9):
+                r -= .003
+        return o + d * r * v3(1, 1.18, 1)
+
+    def col(u, v):
+        p = P(u, v)
+        deep = min(1, np.linalg.norm(p - o) / .1)
+        t = .5 + .5 * math.sin(math.pi * .96 * v * 17 + math.tau * u * 2 + 1.4 * math.sin(math.tau * u * 3))
+        c = mix(shade(dye, .9), mix(dye, (1, 1, 1), .4), t) if dye is not None else mix(mix(hexc('#f79ac0'), hexc('#ffd3e4'), t), hexc('#cfe4ff'), .55 * max(0, math.sin(math.tau * u + 5 * v)) ** 2)
+        return shade(c, .8 + .2 * deep)
+    sheet(mb, P, nu, nv, col, flip=True)
+
+
+def snacks(emit):
+    """What is eaten in the hand: candy floss in three states, a bag of popcorn full and empty."""
+    one, two = (v3(.0, .425, .1), .072), (v3(.03, .36, .085), .075)
+    for name, bites in (('candyFloss', []), ('candyFloss1', [one]), ('candyFloss2', [one, two, (v3(-.05, .47, .02), .06), (v3(.07, .43, -.02), .05)])):
+        s = MB()
+        cylinder(s, v3(0, .06, 0), v3(0, .5 if not bites else .43, 0), .0065, .005, 8, PEARL)
+        floss(s, bites)
+        out(emit, name, solid=s)
+    for name, full in (('popBag', True), ('popBagEmpty', False)):
+        s, n = MB(), 24
+        half = lambda a, y: (.05 + .012 * y / .2) * (max(abs(math.cos(a)), abs(math.sin(a))) ** -.55)       # nearly square
+        for side in (0, 1):
+            f = (lambda u, v: v3(math.cos(math.tau * u) * (half(math.tau * u, .2 * v) - .002 * side), .2 * v + (.007 * abs(math.sin(math.tau * u * 9)) if v > .99 else 0), math.sin(math.tau * u) * (half(math.tau * u, .2 * v) - .002 * side)))
+            sheet(s, f, n * 3, 4, lambda u, v: shade(CORAL if int(u * 16) % 2 else PEARL, .72 if side else 1), flip=side == 0)
+        sheet(s, lambda u, v: v3(math.cos(math.tau * u) * half(math.tau * u, 0) * v, 0, math.sin(math.tau * u) * half(math.tau * u, 0) * v), n, 1, PEARL)
+        sheet(s, lambda u, v: v3(math.cos(math.tau * u) * half(math.tau * u, 0) * v, .004, math.sin(math.tau * u) * half(math.tau * u, 0) * v), n, 1, shade(PEARL, .6), flip=True)
+        rng = random.Random(8)
+        for k in range(46 if full else 4):
+            a, d = k * 2.39996, math.sqrt((k + .5) / 46)
+            p = v3(math.cos(a) * d * .05, (.19 + .032 * (1 - d * d) if full else .012), math.sin(a) * d * .05)
+            for j in range(3):                  # every flake is three lobes round a brown bit of husk
+                b = rng.uniform(0, math.tau)
+                sphere(s, p + v3(math.cos(b) * .006, rng.uniform(0, .006), math.sin(b) * .006), rng.uniform(.006, .009), mix(hexc('#fff6da'), hexc('#ffdf95'), rng.random() ** 2), 6)
+        out(emit, name, solid=s)
 
 
 def candy(mb, p, c):
-    cylinder(mb, p, p + UP * .3, .008, .008, 5, PEARL)
-    for k in range(7):
-        a = k * 2.4
-        q = p + v3(math.cos(a) * .05 * (k < 5), .3 + .035 * k, math.sin(a) * .05 * (k < 5))
-        sphere(mb, q, .085 - .006 * k, shade(c, .93 + .08 * (k % 2)), 7)
+    """Candy floss on a stick, as it stands on the counter."""
+    cylinder(mb, p, p + UP * .42, .007, .006, 6, PEARL)
+    floss(mb, [], p - UP * .02, c, 26, 18)
 
 
 def cart(emit):
@@ -1062,7 +1117,7 @@ def small(emit):
     lathe(s, [(.3, -.05), (.33, .05), (.3, .1), (.5, .5), (.56, .54), (.56, .6), (.5, .61), (.46, .55)], 18, CORAL, cols=[NAVY, GOLD, NAVY, TEAL, GOLD, PEARL, GOLD, INK])
     for k in range(9):
         a = math.tau * k / 9
-        sphere(s, (math.cos(a) * .43, .33, math.sin(a) * .43), .045, PEARL, 6)
+        sphere(s, (math.cos(a) * .43, .33, math.sin(a) * .43), .045, PEARL, 9)
     disc(s, .55, .001, .48, 18, hexc('#4a3626'))
     flowers(s, random.Random(21), v3(0, .55, 0), .46, 26)
     out(emit, 'parkPot', solid=s)
