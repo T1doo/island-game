@@ -63,6 +63,8 @@ import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
 import { HotSprings } from '../world/springs/HotSprings';
 import { applySprings } from '../world/springs/ground';
+import { applySeaFall } from '../world/seafall/ground';
+import { SeaFall } from '../world/seafall/SeaFall';
 import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
@@ -257,6 +259,7 @@ export class Game {
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly springs: HotSprings;
+  readonly seaFall: SeaFall;
   readonly lampGlow: LampGlow;
   readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
@@ -383,6 +386,7 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
+    applySeaFall(assets);        // the cliff behind the great fall into the sea, and the two paths to it
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
     applyMirror(assets);         // the wide flat of sand on the west coast that the tide lays bare
@@ -423,6 +427,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     coast.furnish(this.sites, this.landmarks);
     this.springs = new HotSprings(this.world, assets);
+    this.seaFall = new SeaFall(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
@@ -473,7 +478,9 @@ export class Game {
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
+    this.seaFall.build(this.dressing, this.beaches.spots.rests);
     this.scene.add(this.springs.group);
+    this.scene.add(this.seaFall.group);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -1725,6 +1732,7 @@ export class Game {
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
     this.springs.update(cam);
+    this.seaFall.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, umbrella: this.umbrella.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });

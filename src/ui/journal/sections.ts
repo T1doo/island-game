@@ -135,7 +135,7 @@ export function addSections(journal: Journal, game: Game): void {
     ['beach.rally', '沙滩排球连颠', times], ['beach.bounce', '蹦床跳得最高', (v) => `${v.toFixed(1)} 米`], ['beach.slack', '走完扁带', time], ['beach.rings', '套圈', (v) => `${v} 分`], ['beach.castles', '堆好的沙堡', (v) => `${v} 座`],
     ['maze.best', '走出竹林迷宫', time], ['maze.pandas', '找到的石熊猫', (v) => `${[0, 1, 2].filter((k) => v & (1 << k)).length} / 3 只`], ['gomoku.win', '五子棋赢了', (v) => `${v} 盘`],
     ['pool.win', '台球赢了', (v) => `${v} 局`], ['foos.win', '桌上足球赢了', (v) => `${v} 局`], ['darts.win', '飞镖赢了', (v) => `${v} 局`],
-    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['blowhole', '被海水喷泉托起来', times], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
+    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['blowhole', '被海水喷泉托起来', times], ['seafall.down', '走下海崖', times], ['seafall.up', '攀绳上崖顶', times], ['seafall.dance', '和鲣鸟跳完的舞', (v) => `${v} 支`], ['seafall.gifts', '舞伴送的小礼物', (v) => `${v} 件`, 'rare'], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
     ['roast.done', '烤好的鱼', (v) => `${v} 条`, 'rare'], ['roast.perfect', '烤得刚刚好', (v) => `${v} 条`, 'rare'], ['fish.given', '送出去的鱼', (v) => `${v} 条`, 'rare'], ['trade.visits', '赶上商船', times, 'rare'],
   ];
   journal.add({
