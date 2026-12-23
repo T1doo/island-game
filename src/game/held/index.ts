@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeMaterials, makeMirror, PULL, type HeldMaterials } from './materials';
+import { bakedMaterial, makeMaterials, makeMirror, PULL, type HeldMaterials } from './materials';
 
 /**
  * Everything the player holds, eats, catches or wears. The models and their baked surfaces come from tools/held
@@ -28,10 +28,28 @@ export async function loadHeld(loader: GLTFLoader, urls: string[]): Promise<void
   library = new Map(packs.flatMap((g) => g.scene.children).map((o) => [o.name, o]));
 }
 
+/** One more pack, during play: things few visits need (the instruments). Whatever is made of it has to be warmed up before it is shown. */
+export async function addHeld(loader: GLTFLoader, url: string): Promise<void> {
+  const g = await loader.loadAsync(url), made = new Map<string, THREE.MeshStandardMaterial>();
+  g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const from = m.material as THREE.MeshStandardMaterial;
+    let own = made.get(from.name);
+    if (!own) { own = bakedMaterial(from.name, from); made.set(from.name, own); mirroring(own); }
+    m.material = own; m.castShadow = m.receiveShadow = true;
+  });
+  for (const o of g.scene.children) library?.set(o.name, o);
+}
+
+let mirror: THREE.Texture | null = null;
+/** A material made elsewhere that mirrors the same sky. */
+export function mirroring(m: THREE.MeshStandardMaterial): void { if (mirror) m.envMap = mirror; else relatives.push(m); }
+
 /** Gives polished surfaces something to mirror. Call before the first frame is drawn. */
 export function lightHeld(renderer: THREE.WebGLRenderer): void {
   if (!mats) return;
-  const mirror = makeMirror(renderer);
+  mirror = makeMirror(renderer);
   for (const m of [mats.food, mats.gear, mats.pals, mats.finds, mats.catch, mats.lamp, mats.water, mats.lens, mats.glass, ...relatives]) m.envMap = mirror;
 }
 

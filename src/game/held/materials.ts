@@ -54,12 +54,16 @@ export interface HeldMaterials {
   water: THREE.MeshStandardMaterial; lens: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; line: THREE.LineBasicMaterial;
 }
 
+/** The material of one baked sheet. */
+export function bakedMaterial(name: string, s: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  for (const t of [s.map, s.normalMap, s.roughnessMap]) if (t) t.anisotropy = 4;
+  return mirrored(new THREE.MeshStandardMaterial({ name: `held-${name}`, map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap, aoMap: s.aoMap, roughness: 1, metalness: 1 }));
+}
+/** Plain and polished: strings, wire. */
+export const polished = (name: string, o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => mirrored(new THREE.MeshStandardMaterial({ name, ...o }));
+
 export function makeMaterials(sheet: (name: string) => THREE.MeshStandardMaterial): HeldMaterials {
-  const baked = (name: string) => {
-    const s = sheet(name);
-    for (const t of [s.map, s.normalMap, s.roughnessMap]) if (t) t.anisotropy = 4;
-    return mirrored(new THREE.MeshStandardMaterial({ name: `held-${name}`, map: s.map, normalMap: s.normalMap, roughnessMap: s.roughnessMap, metalnessMap: s.metalnessMap, aoMap: s.aoMap, roughness: 1, metalness: 1 }));
-  };
+  const baked = (name: string) => bakedMaterial(name, sheet(name));
   const picture = sheet('cloth').map!;
   picture.anisotropy = 8;
   const cloth = new THREE.MeshStandardMaterial({ name: 'held-cloth', map: picture, roughness: 0.72 });
