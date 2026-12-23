@@ -497,7 +497,7 @@ export class Game {
     this.mirror = new Mirror({
       scene: this.scene, renderer: this.renderer, camera: this.camera, mobile,
       things: () => [this.sky.dome, this.skyLights.group, this.player.character.root, this.terrain.group, this.vegetation.group, this.dressing.group, this.play.group, this.gear.group, this.lantern.group, this.fauna.group, this.npcs.group, this.vehicles.group],
-      whole: () => { const c = this.player.character, headless = c.headless, shown = c.root.visible; c.headless = false; c.root.visible = !this.places.scoping; return () => { c.headless = headless; c.root.visible = shown; }; },
+      whole: () => { const c = this.player.character, headless = c.headless, shown = c.root.visible; c.headless = false; c.root.visible = !this.places.scoping; this.vegetation.plainer(true); return () => { c.headless = headless; c.root.visible = shown; this.vegetation.plainer(false); }; },
     }, assets);
     this.scene.add(this.mirror.mesh);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);

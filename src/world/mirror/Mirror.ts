@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameAssets } from '../../core/Assets';
 import { G, GLSL_COMMON, allUniforms } from '../../render/globals';
 import { WET_GLSL } from '../../render/wet';
+import { pass } from '../../render/passes';
 import { FLAT, LEVEL, RIM_GLSL, rim, TIDE, tideAt } from './plan';
 
 /** The layer of what the film of water mirrors. What is on this layer alone is seen only in the water. */
@@ -121,12 +122,20 @@ export class Mirror {
     this.mesh.visible = TIDE.value < 0.68;
   }
 
+  private spots: THREE.Vector3[] = [];
+  /** Is any of the flat itself in the picture? The box round it reaches over the beach too. */
+  private inView(): boolean {
+    const { min, max } = this.box;
+    if (!this.spots.length) for (let x = min.x; x <= max.x; x += 5) for (let z = min.z; z <= max.z; z += 5) if (rim(x, z) < 1.12) this.spots.push(new THREE.Vector3(x, LEVEL.film, z));
+    return this.spots.some((p) => this.frustum.planes.every((q) => q.distanceToPoint(p) > -4));
+  }
+
   /** Draws what the water mirrors, right before the picture itself. `hidden`: nothing of the flat can be seen from here (the cave, a map over it). */
   draw(hidden: boolean): void {
     const { camera, renderer, scene } = this.host, at = V.setFromMatrixPosition(camera.matrixWorld), off = this.box.distanceToPoint(at);
     const shown = hidden || !this.mesh.visible || at.y < LEVEL.film + 0.02 || G.uUnderwater.value > 0.5 ? 0 : 1 - THREE.MathUtils.smoothstep(off, NEAR * 0.6, NEAR);
     this.u.uShown.value = shown;
-    if (shown <= 0 || !this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(this.box)) return;
+    if (shown <= 0 || !this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(this.box) || !this.inView()) return;
     if (!this.count) scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(MIRRORED); });        // as many lights as in the picture itself, or every shader would be built again
     if (this.count++ % 30 === 0) for (const o of this.host.things()) o.traverse(mirrored);
 
@@ -150,17 +159,18 @@ export class Mirror {
     m[2] = c.x; m[6] = c.y; m[10] = c.z + 1; m[14] = c.w;
     e.projectionMatrixInverse.copy(e.projectionMatrix).invert();
 
-    const cam = C.copy(G.uCamPos.value), focus = O.copy(G.uFocus.value), close = G.uClose.value, back = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, due = renderer.shadowMap.needsUpdate, undo = this.host.whole();
+    const cam = C.copy(G.uCamPos.value), focus = O.copy(G.uFocus.value), close = G.uClose.value, back = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, due = renderer.shadowMap.needsUpdate, { speck, zoom } = pass, undo = this.host.whole();
+    pass.speck = speck * 3.5; pass.zoom = zoom * 0.35;        // no dots, and built things in their plainer models much sooner
     G.uCamPos.value.copy(e.position); G.uFocus.value.copy(e.position); G.uClose.value = 30;
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
     try { renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, e); } finally {
-      renderer.setRenderTarget(back); undo();
+      renderer.setRenderTarget(back); undo(); pass.speck = speck; pass.zoom = zoom;
       G.uCamPos.value.copy(cam); G.uFocus.value.copy(focus); G.uClose.value = close;
       renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = due;
     }
   }
 }
 
-/** Everything but the grass and what hides itself from the camera is seen in the water as it is in the air. */
-const mirrored = (o: THREE.Object3D): void => { if (o.layers.isEnabled(0)) o.layers.enable(MIRRORED); };
+/** Everything but the grass, low plants and what hides itself from the camera is seen in the water as it is in the air. */
+const mirrored = (o: THREE.Object3D): void => { if (o.layers.isEnabled(0) && !o.userData.unmirrored) o.layers.enable(MIRRORED); };
 const V = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), T = new THREE.Vector3(), C = new THREE.Vector3(), O = new THREE.Vector3(), S = new THREE.Vector2(), M = new THREE.Matrix4(), P = new THREE.Plane(), Q = new THREE.Vector4();
