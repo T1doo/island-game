@@ -42,7 +42,7 @@ export class BoatRace extends DaySet {
     });
     this.boats[MINE].group.visible = false;
     this.fan = ctx.models.spawn('dayFan'); this.fan.visible = false; ctx.group.add(this.fan);
-    this.spot('rack', RACK.u + 0.4, RACK.w - 1.3, 0.35); this.spot('rack2', RACK.u - 1.1, RACK.w - 1.6, 0.7); this.spot('shore0', -13.5, 17.6, 0.1); this.spot('shore1', -4.5, 18.4, 0.2); this.spot('shore2', 4.6, 19.2, 0.3); this.spot('shore3', -9.2, 18.0, -0.1);
+    this.spot('rack', RACK.u + 0.4, RACK.w - 1.3, 0.35); this.spot('rack2', RACK.u - 1.1, RACK.w - 1.6, 0.7); this.spot('shore0', -13.5, 15.2, 0.1); this.spot('shore1', -4.5, 17.2, 0.2); this.spot('shore2', 4.6, 19.2, 0.3); this.spot('shore3', -9.2, 16.0, -0.1);
   }
 
   private on(s: number, o: number): [number, number] { return seven(FROM.u + Math.sin(YAW) * s - Math.cos(YAW) * o, FROM.w + Math.cos(YAW) * s + Math.sin(YAW) * o); }
