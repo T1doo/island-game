@@ -105,6 +105,7 @@ def vanity(k, w=1.3, wood='walnut', top='marble', basins=1):
 
 
 variant('vanity_double', 'vanity', w=2.0, basins=2, top='marble_beige')
+variant('vanity_small', 'vanity', w=0.7, wood='oak', top='terrazzo')
 variant('vanity_oak', 'vanity', w=1.1, wood='oak', top='terrazzo')
 
 
@@ -254,7 +255,7 @@ def shower(k, w=1.5, d=1.1, door='E'):
     bx = -w / 2 + (0.12 if w > 1.3 else 0.04)
     with k.push(0, 0 if w > 1.3 else -0.17, 0):                            # in a narrow one it hangs below the taps
         shelf(k, bx, W)
-    k.col(-w / 2, 0, d / 2 - 0.09, w / 2, 2.1, d / 2 + 0.11, clear=True)
+    k.col(-w / 2 + (0.06 if sx < 0 else 0), 0, d / 2 - 0.09, w / 2 - (0.06 if sx > 0 else 0), 2.1, d / 2 + 0.11, clear=True)
 
 
 variant('shower_w', 'shower', door='W')

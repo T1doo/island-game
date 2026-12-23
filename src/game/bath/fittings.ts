@@ -19,7 +19,7 @@ export const FORM = {
 /** The showers of the kit: width, depth, and the side the way in is on (no glass there at all: a body needs the room). */
 const SHOWERS: Record<string, [number, number, 1 | -1]> = { shower: [1.5, 1.1, -1], shower_w: [1.5, 1.1, 1], shower_s: [1.1, 1.0, -1], shower_sw: [1.1, 1.0, 1] };
 /** Washstands: where their basins are. */
-const BASINS: Record<string, number[]> = { vanity: [0], vanity_oak: [0], vanity_double: [-0.5, 0.5] };
+const BASINS: Record<string, number[]> = { vanity: [0], vanity_oak: [0], vanity_small: [0], vanity_double: [-0.5, 0.5] };
 
 export type Kind = 'shower' | 'tub' | 'basin' | 'wc';
 
