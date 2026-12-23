@@ -883,6 +883,12 @@ export class Game {
           else this.play.synth[what === 'breath' ? 'puff' : 'chirp'](x, y, z, k);
         },
       });
+      this.sea.remember({
+        camera: this.camera, known: () => this.play.store.get('turtle.met') > 0, seen: (who) => { this.play.store.set('turtle.met', who); },
+        who: () => this.play.turtles.guest.friend(!this.play.store.get('turtle.met')),
+        free: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.reading && !this.tv.covers && !this.cave.under.active,
+        sound: (what, x, y, z, k) => { if (what === 'bubbles') this.audio.playAt('bubbles', x, y, z, 0.4 * k, 3, 30, 1.25); else { this.audio.playAt('bubbles', x, y, z, 0.3, 3, 20, 1.5); this.audio.playAt('chime', x, y, z, 0.16, 3, 20, 0.75); } },
+      });
       this.slumber = new Slumber({ player: this.player, setHour: (h) => { this.sky.time = h; }, notify: (text) => this.hud.notify(text) });
       this.towels = new Towels({ player: this.player, camera: this.camera, store: this.play.store, villas: this.villas });
       this.slumber.onDawn = () => { this.fauna.dawn(); this.towels.dawn(); };
@@ -1521,6 +1527,8 @@ export class Game {
     this.echo.update(dt);
     const atPiano = Math.max(this.play.piano.close, this.play.guqin.close, this.play.music.close);
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    const friend = this.sea.friend?.close ?? 0;
+    if (friend > 0) this.rig.boom = 1 - friend * Math.max(0, 1 - 2.9 / this.rig.dist) * 0.9;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     const craft = Math.max(this.play.tea.close, this.play.pottery.close);
     if (craft > 0) this.rig.boom = 1 - craft * Math.max(0, 1 - 2.7 / this.rig.dist);

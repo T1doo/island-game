@@ -141,6 +141,20 @@ export class SeaFlora {
   /** Pick a shell up, or take a clam's pearl: it is gone until `until` (game time in seconds). */
   take(p: Placed, until: number): void { this.taken.set(this.takenKey(p), until); this.dirty = true; }
 
+  /** One more of a kind on the bottom, there until the cell is forgotten. */
+  sow(kind: 'clam', x: number, z: number): Placed {
+    const def: KindDef = KINDS[kind], c = this.cell(Math.floor(x / CELL), Math.floor(z / CELL), true)!, key = `${kind}:0`, y = this.world.terrainAt(x, z) - def.sink, scale = (def.scale[0] + def.scale[1]) / 2;
+    let list = c.lists.get(key);
+    if (!list) c.lists.set(key, list = { m: [], c: [], ids: [] });
+    this.world.terrainNormalAt(x, z, this.n);
+    this.quat.setFromEuler(this.euler.set(Math.atan2(this.n.z, this.n.y) * def.lean, x + z, -Math.atan2(this.n.x, this.n.y) * def.lean));
+    list.m.push(...this.mat4.compose(this.v.set(x, y, z), this.quat, this.s.setScalar(scale)).elements);
+    this.col.setHex(def.tints[0]).multiplyScalar(def.gain ?? 1); list.c.push(this.col.r, this.col.g, this.col.b);
+    const id = ((c.cx + 512) * 1024 + (c.cz + 512)) * 4096 + 4000 + (c.clams.length % 90), p: Placed = { kind, variant: 0, x, y, z, scale, id };
+    list.ids.push(id); c.clams.push(p); c.empty = false; this.dirty = true;
+    return p;
+  }
+
   private generate(cx: number, cz: number): CellData {
     const w = this.world, x0 = cx * CELL, z0 = cz * CELL;
     const data: CellData = { cx, cz, lists: new Map(), anemones: [], clams: [], shells: [], empty: true };
