@@ -5,11 +5,11 @@ import { moved, tones, type Tune } from './tunes';
  * the right hand plucks or strums, so that what is heard is always what the two hands are seen doing.
  */
 export interface Press { finger: 1 | 2 | 3 | 4; string: number; fret: number; /** a finger laid flat reaches from `string` to this one */ to?: number }
-export interface Pluck { string: number; key: number; v: number }
+export interface Pluck { string: number; key: number; v: number; /** the finger that does it, where that is not the string's own */ finger?: string }
 export interface Moment { t: number; hold: Press[]; plucks: Pluck[]; /** all of `plucks` in one stroke, down (from the lowest string) or up */ strum?: 'down' | 'up' }
 export interface Score { name: string; by: string; moments: Moment[]; length: number }
 
-export interface Neck { open: number[]; frets: number; shapes: Record<string, Shape>; /** strings the thumb looks after */ thumb: number }
+export interface Neck { open: number[]; frets: number; shapes: Record<string, Shape>; /** strings the thumb looks after */ thumb: number; /** how far up its neck single notes are looked for (left out: 12) */ high?: number }
 type Shape = { frets: number[]; fingers: number[] };
 
 /** 'x32010 032010': the fret of each string from the lowest (x: not played), and the finger on it. */
@@ -63,6 +63,9 @@ export const UKULELE: Neck = {
     Gm 0231 0231`),
 };
 
+/** Pipa: A D E A, as it is tuned most often. */
+export const PIPA: Neck = { open: [45, 50, 52, 57], frets: 24, thumb: 2, high: 24, shapes: {} };
+
 /** A chord as the left hand holds it. */
 export function hold(neck: Neck, chord: string): Press[] {
   const s = neck.shapes[chord];
@@ -88,7 +91,7 @@ export function add(neck: Neck, held: Press[], key: number, low = 0): { string: 
   let best: { cost: number; string: number; hold: Press[] } | null = null;
   for (let string = low; string < neck.open.length; string++) {
     const fret = key - neck.open[string];
-    if (fret < 0 || fret > Math.min(12, neck.frets)) continue;
+    if (fret < 0 || fret > Math.min(neck.high ?? 12, neck.frets)) continue;
     let cost = (neck.open.length - 1 - string) * 0.5 + fret * 0.12, next: Press[];
     if (fretOf(held, string) === fret) next = held;
     else if (fret === 0) { next = held.filter((p) => !(string >= p.string && string <= (p.to ?? p.string))); cost += (held.length - next.length) * 0.8; }
@@ -182,4 +185,62 @@ export function romance(): Score {
   const end = out[out.length - 1].t + beat, em = hold(GUITAR, 'Em');
   out.push({ t: end, hold: em, strum: 'down', plucks: GUITAR.open.map((k, s) => ({ string: s, key: k + fretOf(em, s), v: 0.5 })) });
   return { name: '爱的罗曼史', by: '西班牙民谣', moments: out, length: end + 3 };
+}
+
+/** One way to make a note: the string, the finger (1 to 4, 0: open), its distance above the open string and where the hand has to be for it. */
+export interface Stop { string: number; finger: number; step: number; at: number; cost: number }
+/** The easiest way through a melody: little moving of the hand, and none in a hurry. `ways` gives the places for a note; `gap`: seconds since the note before. */
+export function path(keys: { key: number; gap: number }[], ways: (key: number) => Stop[]): Stop[] {
+  const rows: { s: Stop; sum: number; from: number }[][] = [];
+  keys.forEach(({ key, gap }, i) => {
+    const all = ways(key);
+    if (!all.length) throw new Error(`no place for ${key}`);
+    rows.push(all.map((s) => {
+      if (!i) return { s, sum: s.cost, from: -1 };
+      let best = Infinity, from = 0;
+      rows[i - 1].forEach((p, k) => {
+        // (an open string leaves the hand where it is)
+        const move = s.finger && p.s.finger ? Math.abs(s.at - p.s.at) : 0, same = s.finger && s.finger === p.s.finger && s.string === p.s.string && s.step !== p.s.step ? 0.5 : 0;
+        const c = p.sum + move * (0.5 + 0.12 / Math.max(0.1, gap)) + (move ? 0.6 : 0) + same + (s.string !== p.s.string ? 0.25 : 0);
+        if (c < best) { best = c; from = k; }
+      });
+      return { s, sum: best + s.cost, from };
+    }));
+  });
+  const out: Stop[] = [];
+  let k = 0;
+  rows[rows.length - 1]?.forEach((r, i, a) => { if (r.sum < a[k].sum) k = i; });
+  for (let i = rows.length - 1; i >= 0; i--) { out.unshift(rows[i][k].s); k = rows[i][k].from; }
+  return out;
+}
+
+/** A melody on the pipa: its low strings ring open under the first beat of the bar, and what is long is rolled, five fingers one after the other. */
+export function rolled(neck: Neck, tune: Tune, by: number): Score {
+  const top = neck.open.length - 1, moments: Moment[] = [], ways = (key: number): Stop[] => {
+    const out: Stop[] = [];
+    for (let string = top; string >= top - 1; string--) {
+      const step = key - neck.open[string];
+      if (step === 0) out.push({ string, finger: 0, step, at: 1, cost: 0.1 });
+      if (step > 0 && step <= neck.frets) for (let finger = 1; finger <= 4; finger++) { const at = step - finger + 1; if (at >= 1) out.push({ string, finger, step, at, cost: (top - string) * 0.7 + at * 0.04 + (finger === 4 ? 0.3 : 0) }); }
+    }
+    return out;
+  };
+  const m = tune.melody, hands = path(m.map((n, i) => ({ key: n.key + by, gap: i ? (n.at - m[i - 1].at) * tune.beat : 1 })), ways);
+  let held: Press[] = [];
+  m.forEach((n, i) => {
+    const s = hands[i], t = n.at * tune.beat, long = n.len * tune.beat, key = n.key + by, bar = (n.at - tune.upbeat + 1e-6) % tune.bar, plucks: Pluck[] = [];
+    held = s.finger ? [{ finger: s.finger as Press['finger'], string: s.string, fret: s.step }] : held.filter((p) => p.string !== s.string);
+    const chord = tune.chords.find((c) => n.at >= c.at - 1e-6 && n.at < c.at + c.len - 1e-6);
+    if (chord && (bar < 0.1 || (tune.bar === 4 && Math.abs(bar - 2) < 0.1))) {
+      const { root, steps } = tones(moved(chord.name, by)), fits = [0, 1, 2].filter((q) => q < s.string && steps.some((x) => (root + x) % 12 === neck.open[q] % 12)).sort((a, b) => Number(neck.open[b] % 12 === root) - Number(neck.open[a] % 12 === root) || a - b);
+      if (fits.length) plucks.push({ string: fits[0], key: neck.open[fits[0]], v: bar < 0.1 ? 0.56 : 0.42, finger: 'p' });
+    }
+    const each = 0.088, times = long > 0.62 ? Math.floor((long - 0.06) / each) : 1, turn = ['i', 'm', 'a', 'c', 'p'];
+    // the first finger strikes the note, and also begins every roll
+    moments.push({ t, hold: held, plucks: [...plucks, { string: s.string, key, v: times > 1 ? 0.72 : 0.84, finger: 'i' }] });
+    for (let k = 1; k < times; k++) if (k !== 4 || !plucks.length) moments.push({ t: t + k * each, hold: held, plucks: [{ string: s.string, key, v: 0.46 + 0.14 * Math.sin((k / times) * Math.PI), finger: turn[k % 5] }] });
+  });
+  const end = tune.length * tune.beat + 0.1;
+  moments.push({ t: end, hold: held, strum: 'down', plucks: neck.open.map((k, q) => ({ string: q, key: k + fretOf(held, q), v: 0.44 })) });
+  return { name: tune.name, by: tune.by, moments, length: end + 2.4 };
 }
