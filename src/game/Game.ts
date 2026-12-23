@@ -142,6 +142,9 @@ import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
 import { Garden, gardenFloors } from '../world/garden/Garden';
 import { applyGarden } from '../world/garden/ground';
+import { CanopyWalk } from '../world/canopy/CanopyWalk';
+import { applyCanopy } from '../world/canopy/ground';
+import { LOOKOUT } from '../world/canopy/plan';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -367,6 +370,7 @@ export class Game {
     applyTeaHill(assets);        // the terraces of the tea hill and the beds of its two paths
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
     applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
+    applyCanopy(assets);         // where the basket of the canopy walk comes down, and the path to it
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     refineMangrove(assets);      // the banks of the channels finer
     this.world = new World(assets);
@@ -410,6 +414,7 @@ export class Game {
     const mangrove = new Mangrove(this.world, this.sites, this.landmarks, this.beaches);        // the landing, bridge and hide in the mangroves, and the canoes
     const turtles = new TurtleBeach(this.world, this.sites, this.landmarks);               // the hut, the hatchery and the tub on the turtle beach
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
+    const canopy = new CanopyWalk(this.world, this.sites, this.landmarks);                    // the bridges and decks from the tree house to the look-out above the leaves
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
     this.world.keepClear(...PLOT);                            // an open piece of ground to build a house on
@@ -445,6 +450,7 @@ export class Game {
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
     bay.build(this.dressing);
     garden.build(this.dressing);
+    canopy.build(this.dressing);
     this.signs.build(this.dressing);
     this.scene.add(this.signs.group);
     this.dolphins = new Dolphins(assets);
@@ -525,6 +531,7 @@ export class Game {
     this.places = new Places(this.world, assets.props);
     this.scene.add(this.places.group);
     mangrove.look(this.places);
+    this.places.telescope(LOOKOUT.x + 1.95, LOOKOUT.z - 0.3, Math.atan2(436 - LOOKOUT.x, 262 - LOOKOUT.z), Math.atan2(LOOKOUT.y - 2, 237), '树冠观景台', LOOKOUT.y);
     this.places.telescope(wind.scope.x, wind.scope.z, wind.scope.yaw, 0.02, '风之崖', wind.scope.y);
     { const t = this.sites.tower, s = this.world.meta.landmarks.surf, x = t.x + 2.25, z = t.z + 1.7, y = t.y + TOWER_DECK, dx = s.x - x, dz = s.z - z;      // over the trees to the breakers of 长浪滩
       this.places.telescope(x, z, Math.atan2(dx, dz) + 0.07, Math.atan2(y, Math.hypot(dx, dz)), '瞭望塔', y); }
@@ -653,6 +660,7 @@ export class Game {
     this.atlas = new Atlas(this.world, assets, { mobile, notify: (text) => this.hud.notify(text) });
     this.atlas.setRoute(this.route.plan);
     this.atlas.setCave(this.cave.plan.paths);
+    this.atlas.addWays([...assets.isles.ways.map((w) => w.stations.filter((_, i) => i % 3 === 0 || i === w.stations.length - 1).map((q) => [q.x, q.y, q.z])), ...this.north.ways]);
     this.signs.attach(this.atlas);
     // chests: opened ones always, the others once the treasure map has been found
     this.atlas.chestSource = () => {
@@ -878,6 +886,12 @@ export class Game {
           if (what === 'splash') this.audio.playAt(k > 0.8 ? 'splash_mid' : 'splash_small', x, y, z, 0.5 * Math.min(1, k), 5, 70);
           else this.play.synth[what === 'breath' ? 'puff' : 'chirp'](x, y, z, k);
         },
+      });
+      this.sea.remember({
+        camera: this.camera, known: () => this.play.store.get('turtle.met') > 0, seen: (who) => { this.play.store.set('turtle.met', who); },
+        who: () => this.play.turtles.guest.friend(!this.play.store.get('turtle.met')),
+        free: () => !this.menu.isOpen && !this.atlas.isOpen && !this.talk.isOpen && !this.play.reading && !this.tv.covers && !this.cave.under.active,
+        sound: (what, x, y, z, k) => { if (what === 'bubbles') this.audio.playAt('bubbles', x, y, z, 0.4 * k, 3, 30, 1.25); else { this.audio.playAt('bubbles', x, y, z, 0.3, 3, 20, 1.5); this.audio.playAt('chime', x, y, z, 0.16, 3, 20, 0.75); } },
       });
       this.slumber = new Slumber({ player: this.player, hour: () => this.sky.time, sleepTill: (h) => { if (h <= this.sky.time) this.weather.tomorrowNow(); this.sky.time = h; }, notify: (text) => this.hud.notify(this.touch.rewrite(text)) });
       this.towels = new Towels({ player: this.player, camera: this.camera, store: this.play.store, villas: this.villas });
@@ -1526,6 +1540,8 @@ export class Game {
     this.echo.update(dt);
     const atPiano = Math.max(this.play.piano.close, this.play.guqin.close, this.play.music.close);
     if (atPiano > 0) this.rig.boom = 1 - 0.45 * atPiano;
+    const friend = this.sea.friend?.close ?? 0;
+    if (friend > 0) this.rig.boom = 1 - friend * Math.max(0, 1 - 2.9 / this.rig.dist) * 0.9;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
     const craft = Math.max(this.play.tea.close, this.play.pottery.close);
     if (craft > 0) this.rig.boom = 1 - craft * Math.max(0, 1 - 2.7 / this.rig.dist);
@@ -1650,7 +1666,8 @@ export class Game {
     });
     this.atlas.caveOnMini = this.cave.under.active;
     this.signs.update();
-    this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw });
+    const kind = this.vehicles.riding?.kind, off = this.player.state === 'fly' || this.player.state === 'swim' || this.player.gliding || this.player.state === 'zip' || kind === 'heli' || kind === 'boat' || !!this.sail.ride || !!this.train.ride || this.play.ride === 'balloon' || this.play.ride === 'boat' || this.cave.under.active;
+    this.atlas.update(dt, { x: p.x, z: p.z, yaw: this.player.yaw, camYaw: this.rig.yaw, off });
     this.caveAir.setPosition(p.x, p.y + 2, p.z);
     this.audio.update(dt, {
       deep: this.cave.depth,
