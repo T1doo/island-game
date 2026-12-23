@@ -67,7 +67,7 @@ interface Vehicle {
   asleep: boolean;
 }
 
-const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+const V = new THREE.Vector3(), V2 = new THREE.Vector3(), FEND = new THREE.Vector2();
 const NO_INPUT: Controls = { throttle: 0, steer: 0, up: 0, boost: false, brake: false };
 
 /**
@@ -85,7 +85,7 @@ export class Vehicles {
   /** Resolves when the models are in the scene (the game waits for it behind the loading screen). */
   readonly ready: Promise<void>;
   onNotice: (text: string) => void = () => {};
-  private puffs = new Puffs();
+  readonly puffs = new Puffs();
   private sounds: VehicleSounds;
   private lookIdle = 0;
   /** just got in: bring the camera round behind once */
@@ -497,20 +497,24 @@ export class Vehicles {
   /** On foot: parked vehicles are solid. */
   private shove(): void {
     const p = this.player;
-    if (p.state !== 'ground' && p.state !== 'air' && p.state !== 'swim') return;
-    const q = new THREE.Vector2();
+    if (p.state === 'ground' || p.state === 'air' || p.state === 'swim') this.fend(p.pos, 0.3);
+  }
+
+  /** Push a point with `pad` metres round it out of every vehicle. */
+  fend(p: THREE.Vector3, pad: number): void {
+    const q = FEND;
     for (const v of this.list) {
       const s = v.sim as Sim;
-      if (!v.model || Math.abs(s.x - p.pos.x) + Math.abs(s.z - p.pos.z) > 9) continue;
+      if (!v.model || Math.abs(s.x - p.x) + Math.abs(s.z - p.z) > 9) continue;
       const height = v.kind === 'boat' ? 1.0 : v.kind === 'car' ? 1.5 : 1.9;
-      if (p.pos.y > s.y + height || p.pos.y + 1.6 < s.y - 0.4) continue;
-      const half = SPECS[v.kind].half, pad = 0.3;
-      this.gap(v, p.pos.x, p.pos.z, q);
+      if (p.y > s.y + height || p.y + 1.6 < s.y - 0.4) continue;
+      const half = SPECS[v.kind].half;
+      this.gap(v, p.x, p.z, q);
       const ox = half[0] * (v.kind === 'heli' ? 0.8 : 0.92) + pad - Math.abs(q.x), oz = half[1] * (v.kind === 'heli' ? 0.75 : 0.95) + pad - Math.abs(q.y);
       if (ox <= 0 || oz <= 0) continue;
       const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
-      if (ox < oz) { const d = ox * (Math.sign(q.x) || 1); p.pos.x += fz * d; p.pos.z -= fx * d; }
-      else { const d = oz * (Math.sign(q.y) || 1); p.pos.x += fx * d; p.pos.z += fz * d; }
+      if (ox < oz) { const d = ox * (Math.sign(q.x) || 1); p.x += fz * d; p.z -= fx * d; }
+      else { const d = oz * (Math.sign(q.y) || 1); p.x += fx * d; p.z += fz * d; }
     }
   }
 }

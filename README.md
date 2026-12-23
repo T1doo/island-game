@@ -136,6 +136,7 @@
 西边泻湖里立着「泻湖水上屋」（沿湾景别墅前的沙滩一直往西，上木栈道）：高脚柱撑起的茅草大屋，从海底到天台一共五层。最底下是玻璃拱顶的海底厅，躺在床上看鱼和珊瑚；往上是酒窖、挑高客厅（地上有一块看得见海水的玻璃）、餐厅和厨房，二层是书廊和主卧套间，天台是茅草顶下的酒吧、秋千床、热水池，还有一条水滑梯直接滑进泻湖。旁边的客房楼上是水疗室，甲板上有泳池、吊在水面上的网床和下海的台阶。
 
 五座别墅、望潮餐厅和长浪滩酒店里都有一架三角钢琴：走到琴凳边按 `E` 坐下，再按 `E` 弹一首（茉莉花、致爱丽丝、卡农、小星星、C 大调前奏曲、裸体歌舞第一号，接着按就换下一首）；按 `R` 自己弹，电脑上用字母键（`Z` 到 `M` 是中音区，`Q` 到 `I` 高八度，左右方向键换音区，空格弹完了），手机上直接点屏幕上的琴键，可以几个手指一起按。
+能弹的乐器：营地篝火边有吉他，月牙湾的漂流木旁有尤克里里，长浪滩浪花吧的露台上有木琴和钢鼓。走近按 `E` 拿起来，再按 `E` 弹一首（换一首也是 `E`），按 `R` 自己弹：吉他和尤克里里可以用数字键换和弦扫弦，也可以像木琴、钢鼓那样按简谱一个音一个音弹。左手按的弦和品、右手拨的弦、槌子落下的地方都和听到的音一致。吉他和尤克里里弹过一次就归玩家，之后随时按 `I` 拿出来，坐着站着都能弹。代码在 `src/game/music/`，摆放位置在其中的 `spots.ts`。
 
 登顶步道的北坡上挂着「悬崖小屋」：四层的落叶松木屋，后半截坐在岩石上，前半截由钢架斜撑挑出九十米高的崖壁。一层是厨房、餐厅和挑空到屋脊的客厅（壁炉、吊椅、整面山墙的玻璃），二层卧室像看台一样俯瞰客厅，阁楼是天窗下的两张矮床；沿室内楼梯往下，悬在空中的底层有吧台、桑拿房、一块能看到脚下海面的玻璃地板和崖边热水池。源码在 `tools/villa/villa_c.py`、`villa_c_rooms.py`、`cabin.py`。
 
@@ -429,6 +430,7 @@ python tools/blender/build_strand.py          # 沙滩上的物件：皮划艇�
 python tools/textures/make_textures.py        # 程序化贴图 → public/textures/（需要 numpy pillow）
 python tools/textures/make_carvings.py         # 步道和峰顶石头、牌坊、匾额上的字 → carved_*.webp、boards_*.webp、isles_*.webp 和 src/world/carvings.json（需要 numpy scipy pillow；要刻新的字，先加进脚本里的 CARVED、BOARDS 或 ISLES）
 python tools/audio/build_audio.py             # 声音 → public/audio/（需要 ffmpeg，pip install numpy py7zr）
+python tools/audio/build_music.py             # 吉他、尤克里里、木琴、钢鼓、口琴的单音 → public/audio/notes/ 和 src/game/music/notes.gen.ts（不要同时跑两份）
 ```
 
 第三方素材的处理工具在 `tools/assets/`，原始文件下载到 `.cache/assets`（不提交，可用环境变量 `ASSET_CACHE` 改位置）：
@@ -490,6 +492,7 @@ HELD_SPP=8 python tools/held/build.py          # 造型 + 烘焙两张 2048 贴�
 python tools/held/build.py finds                                # 后来的宝箱里的帽子、护目镜和项链 → finds.glb（约 8 分钟）；Blender 读不了压缩过的角色模型时，用 HELD_BODIES 指向未压缩的副本
 HELD_SIZE=1024 python tools/held/build.py lamp                  # 提灯 → lamp.glb（约 7 分钟）
 node tools/fauna/skins.mjs && python tools/held/build.py pals   # 小柴和小猫的项圈、喷气背包、游泳圈和海盗眼罩 → pals.glb
+HELD_MODULES=strings,tuned HELD_SPP=14 HELD_GAP=3 python tools/held/build.py music   # 乐器、琴架、琴槌 → music.glb（约 5 分钟）
 python tools/held/build.py icons               # 背包图标
 node tools/held/pack.mjs                       # → public/models/held.glb、public/icons/items/*.webp
 python tools/held/build.py look banana,piton   # 只渲染几件看看 → shots/held/

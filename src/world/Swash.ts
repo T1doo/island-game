@@ -6,6 +6,32 @@ import type { World } from './World';
 /** Along x, where Crescent Bay has an open sandy shore; metres of sea and of sand on either side of the waterline. */
 const WEST = -146, EAST = 126, STEP = 1.6, SEA = 9, SAND = 6.4, ACROSS = 20;
 
+/** The waterline of the bay, evened out along the beach: its z for every step of x from the west. */
+function waterline(world: World): number[] {
+  const line = Array.from({ length: Math.round((EAST - WEST) / STEP) + 1 }, (_, i) => { const x = WEST + i * STEP; let z = 205; while (z < 268 && world.terrainAt(x, z) > 0) z += 0.2; return z; });
+  return line.map((_, i) => { let sum = 0, n = 0; for (let k = -3; k <= 3; k++) if (line[i + k] !== undefined) { sum += line[i + k]; n++; } return sum / n; });
+}
+
+const fract = (v: number) => v - Math.floor(v), hash = (n: number) => fract(Math.sin(n * 12.9898) * 43758.5453);
+
+/** The same waves in numbers, for what they reach on the sand. */
+export class Shore {
+  private line: number[];
+  constructor(world: World) { this.line = waterline(world); }
+  /** z of the waterline at `x` */
+  at(x: number): number { const f = Math.min(this.line.length - 1.001, Math.max(0, (x - WEST) / STEP)), i = Math.floor(f); return this.line[i] + (this.line[i + 1] - this.line[i]) * (f - i); }
+  /** How far up the beach the water stands at `x` just now: metres from the waterline. `time` is uTime; the shader below draws the same. */
+  front(x: number, time: number): number {
+    let most = -9;
+    for (let i = 0; i < 2; i++) {
+      const c = time / 9.5 + i * 0.5 + 0.1 * Math.sin(x * 0.043) + 0.06 * Math.sin(x * 0.017 + 1.7), k = Math.floor(c), u = c - k, n = k + i * 17;
+      const R = 2.3 + 1.5 * hash(n) + 0.7 * Math.sin(x * 0.13 + n * 2.1) + 0.35 * Math.sin(x * 0.41 + n * 5.3), up = Math.min(1, u / 0.42), down = Math.max(0, (u - 0.42) / 0.58);
+      most = Math.max(most, -8 + (R + 8) * (1 - (1 - up) ** 1.9) - (R + 2.5) * down ** 1.7);
+    }
+    return most;
+  }
+}
+
 /**
  * The last of each wave on the sand of Crescent Bay: a line of foam rolls in, runs up the beach as a thin sheet of water,
  * slides back and leaves lace and a wet shine that mirrors the sky. After dark the foam glows blue, as it does on
@@ -16,10 +42,7 @@ export class Swash {
 
   constructor(world: World, assets: GameAssets) {
     const pos: number[] = [], shore: number[] = [], idx: number[] = [], cols = Math.round((EAST - WEST) / STEP);
-    // the waterline, evened out along the beach
-    const line = Array.from({ length: cols + 1 }, (_, i) => { const x = WEST + i * STEP; let z = 205; while (z < 268 && world.terrainAt(x, z) > 0) z += 0.2; return z; });
-    const even = line.map((_, i) => { let sum = 0, n = 0; for (let k = -3; k <= 3; k++) if (line[i + k] !== undefined) { sum += line[i + k]; n++; } return sum / n; });
-    even.forEach((z0, i) => {
+    waterline(world).forEach((z0, i) => {
       const x = WEST + i * STEP, edge = Math.min(1, i / 8, (cols - i) / 8);
       for (let j = 0; j <= ACROSS; j++) {
         const s = -SEA + (SEA + SAND) * j / ACROSS, z = z0 - s;          // s: metres up the beach from the waterline

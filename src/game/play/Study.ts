@@ -6,14 +6,16 @@ import type { PoemBook } from '../../ui/study/PoemBook';
 import type { Villa } from '../../villa/Villa';
 import type { Villas } from '../../villa/Villas';
 import type { Interact, Offer } from '../Interact';
+import { Keepsake } from '../npc/keepsake';
+import { blobGeo } from './inkBlot';
 import type { PlayCtx, Toy } from './kit';
 
-const KEY = 'island.study.v1', SHOWN = 3, PIXELS = 512;
+const KEY = 'island.study.v1', NOTES = 'island.study.notes.v1', SHOWN = 3, PIXELS = 512;
 /** Hung in the study until the player has written something: characters from the sheet of outlines. */
 const FIRST = ['松', '静', '海'];
 
 interface Place { back: THREE.Matrix4 }
-interface Host { persist: boolean; touch: boolean; freeMouse: () => void; takeMouse: () => void }
+interface Host { persist: boolean; touch: boolean; day: () => number; freeMouse: () => void; takeMouse: () => void }
 const V = new THREE.Vector3();
 
 /**
@@ -27,6 +29,14 @@ export class Study implements Toy {
   private shelves: Place[] = [];
   private sheets: { canvas: HTMLCanvasElement; map: THREE.CanvasTexture } | null = null;
   private works: string[] = [];
+  /** what somebody has written below each of them, '' for nothing */
+  private notes: string[] = [];
+  /** the newest sheet, looked at by night */
+  private fresh: Keepsake<{ answer: boolean }>;
+  private wall = new THREE.Vector3();
+  private blot: THREE.Object3D | null = null;
+  /** whose finger may have ink on it */
+  finger: (() => THREE.Object3D | null) | null = null;
   private writing: Calligraphy | null = null;
   private poems: PoemBook | null = null;
   private asked = false;
@@ -37,7 +47,10 @@ export class Study implements Toy {
   onKeep: ((picture: HTMLCanvasElement) => void) | null = null;
 
   constructor(private ctx: PlayCtx, private host: Host) {
+    this.fresh = new Keepsake('island.study.fresh.v1', host.persist);
     if (host.persist) try { const w = JSON.parse(localStorage.getItem(KEY) ?? '[]'); if (Array.isArray(w)) this.works = w.filter((q) => typeof q === 'string' && q.startsWith('data:image/')).slice(-SHOWN); } catch { /* an unreadable save counts as none */ }
+    if (host.persist) try { const n = JSON.parse(localStorage.getItem(NOTES) ?? '[]'); if (Array.isArray(n)) this.notes = n.filter((q) => typeof q === 'string').slice(-this.works.length || Infinity); } catch { /* likewise */ }
+    while (this.notes.length < this.works.length) this.notes.unshift('');
   }
 
   attach(villas: Villas, interact: Interact): void {
@@ -101,21 +114,42 @@ export class Study implements Toy {
   // ---------------------------------------------------------------- the frames on the wall
   private hang(picture: HTMLCanvasElement): void {
     this.works.push(picture.toDataURL('image/webp', 0.86)); this.works.splice(0, this.works.length - SHOWN);
-    if (this.host.persist) try { localStorage.setItem(KEY, JSON.stringify(this.works)); } catch { /* the store is full: it hangs for this visit */ }
+    this.notes.push(''); this.notes.splice(0, this.notes.length - SHOWN);
+    this.fresh.keep({ answer: this.ctx.store.add('ink.hung') <= 3 || Math.random() < 0.35 });
+    if (this.host.persist) try { localStorage.setItem(KEY, JSON.stringify(this.works)); localStorage.setItem(NOTES, JSON.stringify(this.notes)); } catch { /* the store is full: it hangs for this visit */ }
     void this.show();
     this.ctx.audio.play('click', { rate: 0.55, volume: 0.7 });
     this.ctx.notify('写好的字挂到门口的屏风上了');
+  }
+  /** In the morning a line in another hand stands below the newest sheet. */
+  private async answer(): Promise<void> {
+    const wanted = this.fresh.value!.answer;
+    this.fresh.value = null; this.fresh.save();
+    if (!wanted || !this.works.length) return;
+    const n = this.ctx.store.add('ink.replies') - 1, { REPLIES } = await import('../../ui/study/replyGlyphs');
+    this.notes[this.notes.length - 1] = REPLIES[n < REPLIES.length ? n : 3 + (n % (REPLIES.length - 3))];
+    if (this.host.persist) try { localStorage.setItem(NOTES, JSON.stringify(this.notes)); } catch { /* the store is full */ }
+    this.ctx.store.set('ink.day', this.host.day() + 1);
+    await this.show();
+  }
+  /** On that day there is ink on a certain finger. */
+  private smudge(): void {
+    const on = this.ctx.store.get('ink.day') === this.host.day() + 1, tip = on || this.blot ? this.finger?.() : null;
+    if (on && tip && !this.blot) { this.ctx.models.add('inkBlot', blobGeo); this.blot = this.ctx.models.spawn('inkBlot'); }
+    if (!this.blot) return;
+    if (tip && this.blot.parent !== tip) tip.add(this.blot);
+    this.blot.visible = on && !!tip && this.blot.getWorldPosition(V).distanceToSquared(this.ctx.camera.position) < 144;
   }
   /** The newest work hangs in the middle, the ones before it on the right and the left. */
   private async show(): Promise<void> {
     if (!this.sheets) return;
     const { canvas, map } = this.sheets, c = canvas.getContext('2d')!, [{ paper, seal }, { GLYPHS }] = await Promise.all([import('../../ui/study/ink'), import('../../ui/study/glyphs')]);
-    const mine = [...this.works].reverse();
+    const mine = [...this.works].reverse(), notes = [...this.notes].reverse();
     for (const [k, slot] of [1, 2, 0].entries()) {
       const one = document.createElement('canvas'), x = one.getContext('2d')!;
       one.width = one.height = PIXELS;
       let done = false;
-      if (mine[k]) try { const im = new Image(); im.src = mine[k]; await im.decode(); x.drawImage(im, 0, 0, PIXELS, PIXELS); done = true; } catch { /* a damaged picture: the frame keeps its first sheet */ }
+      if (mine[k]) try { const im = new Image(); im.src = mine[k]; await im.decode(); x.drawImage(im, 0, 0, PIXELS, PIXELS); if (notes[k]) (await import('../../ui/study/reply')).write(x, PIXELS, notes[k]); done = true; } catch { /* a damaged picture: the frame keeps its first sheet */ }
       if (!done) {
         paper(x, PIXELS, 11 + slot);
         const red = document.createElement('canvas'); red.width = red.height = PIXELS; seal(red.getContext('2d')!, 452, 452, 52, [GLYPHS['听'], GLYPHS['松']]);
@@ -154,11 +188,15 @@ export class Study implements Toy {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const mesh = new THREE.Mesh(g, v.picture(map)); mesh.receiveShadow = true;
     this.sheets = { canvas, map };
+    this.wall.setFromMatrixPosition(frames[1]).applyMatrix4(v.group.matrixWorld);
     void this.show().then(() => v.add(mesh));
   }
 
   update(dt: number, _time: number, _input: Input | null): void {
-    if ((this.wait -= dt) <= 0) { this.wait = 0.5; this.find(); }
+    if ((this.wait -= dt) <= 0) { this.wait = 0.5; this.find(); this.smudge(); }
+    this.fresh.update(this.ctx.hour());
+    // never while somebody stands before it
+    if (this.fresh.ripe && this.fresh.value && !this.open && (!this.sheets || this.wall.distanceToSquared(this.ctx.player.pos) > 196)) void this.answer();
     const p = this.ctx.player, sits = p.posing === 'chair' || p.posing === 'chairTable';
     this.atDesk = sits && this.desks.some((d) => { V.copy(p.pos).applyMatrix4(d.back); return Math.abs(V.x) < 0.5 && V.z > 0.2 && V.z < 1.25 && Math.abs(V.y) < 1; });
     if (this.atDesk && p.posing === 'chair') p.poseSwap('chairTable');

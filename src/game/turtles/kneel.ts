@@ -16,6 +16,10 @@ export interface Work {
   far?: number;
   /** which way to face; left out: from where the player comes */
   yaw?: number;
+  /** how far one bends over it: seen from outside, and with one's own eyes */
+  bow?: [number, number];
+  /** what one's own eyes are on, if not what the work is about */
+  eyes?: THREE.Vector3;
 }
 
 /** What the way the player kneels means for the hands: ahead, and to their left. */
@@ -42,7 +46,7 @@ export class Knees {
       AHEAD.set(Math.sin(yaw), 0, Math.cos(yaw)); LEFT.set(Math.cos(yaw), 0, -Math.sin(yaw));
       this.ctx.face(yaw, own ? 1 : 0.5, 0.8);
       const over = (g?: Guide): Guide | undefined => g && ((t, c) => (this.work === w && t < w.seconds - 0.25 ? g(t, c) : false));
-      pl.touch.start({ seconds: w.seconds, bow: own ? 0.8 : 0.95, back: own ? -0.5 : 0, eyes: new THREE.Vector3(w.at.x, w.at.y + 0.1, w.at.z), R: over(w.hands.R), L: over(w.hands.L) });
+      pl.touch.start({ seconds: w.seconds, bow: w.bow?.[own ? 1 : 0] ?? (own ? 0.8 : 0.95), back: own ? -0.5 : 0, eyes: w.eyes ?? new THREE.Vector3(w.at.x, w.at.y + 0.1, w.at.z), R: over(w.hands.R), L: over(w.hands.L) });
     });
   }
 

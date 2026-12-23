@@ -36,8 +36,18 @@ export class Guest {
     this.settle();
   }
 
+  /** Which of those that went back to the sea two days ago or longer one might meet there (counted from 1): the latest, or any. */
+  friend(latest: boolean): number | null {
+    const { store } = this.ctx, last = store.get('turtle.last'), n = last && this.today() + 10 - store.get('turtle.since') < 2 ? last - 1 : last;
+    return n < 1 ? null : latest ? n : 1 + Math.floor(Math.random() * n);
+  }
+  /** The name of the n-th. */
+  static called(n: number): string { return NAMES[(n - 1) % NAMES.length]; }
+
   private home(): void { const [x, z] = out(TUB.u + TUB.r + 0.13, TUB.w + 0.94); this.brush.position.set(x, this.mid.y - TUB.water + TUB.rim + 0.085, z); this.brush.rotation.set(0, YAW + 0.95, 0); }
-  get name(): string { return NAMES[(this.ctx.store.get('turtle.guest', 1) - 1) % NAMES.length]; }
+  /** which of them all it is, and with that its name and the drawing on its shell */
+  private get who(): number { return (this.ctx.store.get('turtle.guest', 1) - 1) % NAMES.length; }
+  get name(): string { return NAMES[this.who]; }
   get care(): number { return this.ctx.store.get('turtle.care'); }
   get well(): boolean { return this.care >= WELL; }
   get here(): boolean { return this.doing !== 'away' && this.doing !== 'leaves'; }
@@ -156,7 +166,7 @@ export class Guest {
     if (this.doing === 'leaves') return;
     this.doing = 'leaves'; this.t = 0; this.at.y = this.ctx.world.terrainAt(this.at.x, this.at.z);
     const { store, notify } = this.ctx, n = store.add('turtle.healed');
-    store.set('turtle.gone', this.today() + 10); store.set('turtle.last', store.get('turtle.guest', 1));
+    store.set('turtle.gone', this.today() + 10); store.set('turtle.last', store.get('turtle.guest', 1)); store.set('turtle.since', this.today() + 10);
     notify(n === 1 ? `${this.name}认得大海的方向，再见，${this.name}！` : `再见，${this.name}！这是你送走的第 ${n} 只康复的海龟`);
   }
 
@@ -245,6 +255,6 @@ export class Guest {
     }
     this.stroke += dt * (1.2 + 3.4 * this.row);
     this.head += (lift - this.head) * (1 - Math.exp(-dt * 5));
-    this.grown.lay(GUEST, { x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch, roll: this.roll, size: SIZE, stroke: this.stroke, row: this.row, head: this.head, slope });
+    this.grown.mark(GUEST, this.who); this.grown.lay(GUEST, { x: o.x, y: o.y, z: o.z, yaw: o.yaw, pitch, roll: this.roll, size: SIZE, stroke: this.stroke, row: this.row, head: this.head, slope });
   }
 }
