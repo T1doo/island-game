@@ -144,6 +144,7 @@ import { Mushrooms } from '../world/Mushrooms';
 import { Chests } from './items/Chests';
 import { Gear } from './items/Gear';
 import { Lantern } from './items/Lantern';
+import { Umbrella } from './items/Umbrella';
 import { KEEPSAKES } from './items/defs';
 import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
@@ -265,6 +266,7 @@ export class Game {
   readonly chests: Chests;
   readonly gear: Gear;
   readonly lantern: Lantern;
+  readonly umbrella: Umbrella;
   readonly itemsUi: ItemsUi;
   readonly villas: Villas;
   readonly cave: Cave;
@@ -591,6 +593,7 @@ export class Game {
       t.addButton({ id: 'glide', label: () => (pl.gliding ? '收伞' : '滑翔'), code: 'KeyG', show: () => inv.has('glider') && pl.state === 'air', accent: () => !pl.gliding });
       t.addButton({ id: 'jet', label: () => (pl.state === 'fly' ? '降落' : '飞行'), code: 'KeyJ', show: () => !this.build.active && inv.has('jetpack') && pl.state !== 'zip' && pl.state !== 'ride' && pl.state !== 'pose' && !this.touch.ctx.ride });
       t.addButton({ id: 'lantern', label: () => (this.lantern.on ? '收灯' : '提灯'), code: 'KeyL', show: () => !this.build.active && pl.state !== 'ride' && (this.lantern.on || this.dark > 0.3), accent: () => !this.lantern.on && this.dark > 0.3 });
+      t.addButton({ id: 'umbrella', label: () => (this.umbrella.on ? '收伞' : '撑伞'), code: 'KeyU', show: () => !this.build.active && (pl.state !== 'ride' || !!this.bikes.riding) && pl.state !== 'swim' && (this.umbrella.on || this.weather.air.rain > 0.1), accent: () => !this.umbrella.on });
       t.addButton({ id: 'descend', label: '下降', code: 'KeyC', mode: 'hold', show: () => pl.state === 'fly' });
       t.addButton({ id: 'letgo', label: '松手', code: 'KeyC', show: () => pl.state === 'wall' || pl.state === 'tree' });
       t.addButton({ id: 'unpin', label: '收钉', code: 'KeyR', show: () => this.gear.resting });
@@ -955,6 +958,11 @@ export class Game {
     this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
     this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), this.train.site()];
 
+    this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
+    this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);
+    this.scene.add(this.umbrella.group);
+    this.cave.keep.add(this.umbrella.group);
+
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
       world: this.world, player: this.player, trees: this.trees, plants: this.vegetation.instances, bag: this.pantry, count: (what) => this.play.store.add(what), persist: !params.has('fresh'),
@@ -1220,8 +1228,22 @@ export class Game {
   private lightKey(dt: number, hands: Input | null): void {
     const p = this.player, l = this.lantern, free = !!hands && !p.frozen && p.state !== 'ride' && !this.play.gomoku.busy && !this.play.lookout?.busy && !this.parlour.busy;
     if (free && hands!.hit('KeyL')) l.toggle();
+    if (p.state !== 'ride' ? free : !!hands && !!this.bikes.riding) this.umbrellaKey(dt, hands!);
     if (this.lampHint > 0 && free && !l.used && this.dark > 0.75 && (this.lampHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('天黑了 · 按 L 点亮提灯'));
   }
+  /** U opens the umbrella and folds it; in the first rain somebody says so. */
+  private umbrellaKey(dt: number, hands: Input): void {
+    const u = this.umbrella, p = this.player.pos;
+    if (hands.hit('KeyU') && this.player.state !== 'swim' && !this.play.ride) {
+      u.toggle();
+      if (u.on && this.inventory.hand === 'ropegun') this.inventory.setHand('ropegun');      // (one right hand)
+    } else if (u.on && this.first.armed) u.toggle(false);
+    if (this.rainHint > 0 && !u.used && this.weather.pouring && this.cave.depth < 0.1 && this.roofs.cover(p.x, p.y, p.z) < 0.3 && (this.rainHint -= dt) <= 0) this.hud.notify(this.touch.rewrite('下雨了 · 按 U 撑伞'));
+  }
+  private rainHint = 5;
+  /** how much of the sky over the player a roof keeps out, 0 to 1 (known while anything is wet) */
+  private shelter = 0;
+
   /** Seconds in the dark until the lantern is mentioned to a player who has never used it. */
   private lampHint = 6;
 
@@ -1450,6 +1472,8 @@ export class Game {
     this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.lamp = this.lantern.hold;
+    this.first.brolly = this.umbrella.hold;
+    this.umbrella.float();
     this.first.task = this.football.charging ? 'shoot' : this.football.dribbling ? 'ball' : '';
     this.first.begin(dt, paused || this.play.gomoku.busy || this.play.lookout?.busy || this.parlour.busy ? null : input, !this.build.active && !this.places.scoping);
     this.player.lookPitch = this.rig.pitch;
@@ -1464,10 +1488,11 @@ export class Game {
     const posing = !!this.play.lookout?.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
     this.sea.rides.hold();
-    this.bikes.hold();
+    this.bikes.hold({ R: this.umbrella.hold > 0.5 });
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
     this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy);
+    this.umbrella.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || this.first.armed || this.player.busy, this.weather.air.rain, this.shelter);
     this.bikes.light();
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
@@ -1566,6 +1591,7 @@ export class Game {
       this.play.store.set('glory.seen', 1); this.play.store.set('glory.day', this.weather.day);
     }
     // no rain in the cab of a car, seen from the driver's seat
+    this.rain.brolly.value.copy(this.umbrella.cover);
     this.rain.update(dt, this.weather, cam, this.first.on && this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1.9 : 0, shut);
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
@@ -1577,7 +1603,7 @@ export class Game {
     this.springs.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
-    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
+    this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, umbrella: this.umbrella.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
     this.dressing.update(cam, this.sky.time, 0.55 + 0.45 * this.detail); this.strand.update(0.55 + 0.45 * this.detail);
     this.mushrooms.update(dt, this.sky.time, this.player.pos, 0.55 + 0.45 * this.detail, this.play.caps.boost);
     this.signposts.update(this.sky.time);
@@ -1605,7 +1631,7 @@ export class Game {
       stridePhase: this.player.state === 'wall' || this.player.state === 'tree' ? this.player.character.climbPhase : this.player.character.gaitPhase,
       camera: this.camera, hour: this.sky.time, time: this.time, underwater: G.uWet.value, sliding: this.player.sliding,
       jet: this.player.state === 'fly' ? Math.min(1, 0.35 + (input.down('Space') ? 0.5 : 0) + this.player.speed / 40 + Math.max(0, this.player.vel.y) / 20) : 0, glide: this.player.gliding,
-      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0,
+      air: { rain: air.rain, storm: air.storm, wet: this.weather.wet, wind: air.wind, swell: air.swell }, cover: this.vehicles.riding && this.vehicles.riding.kind !== 'boat' ? 1 : Math.max(this.shelter = this.weather.wet > 0 ? this.roofs.cover(p.x, p.y, p.z) : 0, 0.45 * this.umbrella.open),
     });
     input.endFrame();
   }
