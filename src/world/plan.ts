@@ -63,6 +63,7 @@ export const POIS: Poi[] = [
   { id: 'cableLow', name: '听涛站', kind: 'building', x: 402, z: -104.5, built: true, blurb: '缆车的海边站，藏在长浪滩北边的椰林里：推动手柄，不到一分钟就上山' },
   { id: 'mangrove', name: '红树湾', kind: 'water', x: 420.8, z: -159.2, built: true, blurb: '海边的红树林水道：划小木舟穿过树根间的绿荫，亲手种下一棵小红树，到望鹭台看白鹭' },
   { id: 'turtleBeach', name: '海龟沙滩', kind: 'landmark', x: 431.4, z: 253.6, built: true, blurb: '夜里有大海龟上岸下蛋的安静沙滩：接住龟蛋、埋进孵化场，傍晚捧着小海龟送它们回大海' },
+  { id: 'haulBeach', name: '大网滩', kind: 'landmark', x: 302, z: 294.6, built: true, blurb: '渔村东边的沙滩：吹响海螺，喊大家来拉大网，一起喊号子，大鱼装篓、小鱼放回海里' },
   { id: 'cableTop', name: '揽云站', kind: 'building', x: 167, z: -191.5, built: true, blurb: '缆车的山上站，在瞭望塔脚下：绞盘机带着两节车厢一上一下，半路能停在空中看海' },
   { id: 'lagoonDock', name: '泻湖小码头', kind: 'water', x: -334, z: 240, built: true, blurb: '木栈道通到水上的茅草圆亭：坐着喝茶、钓热带鱼、划小船，沿台阶就能下水' },
   { id: 'lighthouse', name: '灯塔', kind: 'landmark', x: -395, z: 352, built: true, blurb: '泻湖沙嘴尽头的红白灯塔，夜里会亮' },
