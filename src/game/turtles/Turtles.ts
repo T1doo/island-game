@@ -74,8 +74,8 @@ export class Turtles implements Toy {
   }
 
   private write(): void {
-    const { store } = this.ctx, H = this.hatchery, sent = store.get('turtle.sent'), healed = store.get('turtle.healed'), G = this.guest;
-    const rows: [string, string][] = [['孵化中', `${H.filled} 窝`], ['今天出壳', `${H.ready} 窝`], ['回到大海', `${sent} 只`], ['疗养池', G.here ? (G.well ? `${G.name} 可以回家了` : `${G.name} 休养中`) : '空'], ['康复放归', `${healed} 只`]], text = JSON.stringify(rows);
+    const { store } = this.ctx, H = this.hatchery, sent = store.get('turtle.sent'), healed = store.get('turtle.healed'), met = store.get('turtle.met'), G = this.guest;
+    const rows: [string, string][] = [['孵化中', `${H.filled} 窝`], ['今天出壳', `${H.ready} 窝`], ['回到大海', `${sent} 只`], ['疗养池', G.here ? (G.well ? `${G.name} 可以回家了` : `${G.name} 休养中`) : '空'], ['康复放归', `${healed} 只`], ...(met ? [['海里又见到', `${Guest.called(met)}，长大了`] as [string, string]] : [])], text = JSON.stringify(rows);
     if (text === this.slate.text) return;
     this.slate.text = text;
     const g = this.slate.cv.getContext('2d')!, F = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
@@ -83,7 +83,7 @@ export class Turtles implements Toy {
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(230,236,226,${0.012 + 0.016 * ((i * 7) % 5) / 5})`; g.beginPath(); g.ellipse((i * 197) % 768, (i * 131) % 504, 90 + (i % 7) * 14, 16 + (i % 5) * 6, (i % 9) * 0.3, 0, 7); g.fill(); }
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#f2dc8a'; g.font = `700 58px ${F}`; g.fillText('守龟日志', 384, 58);
     g.strokeStyle = 'rgba(242,238,224,.65)'; g.lineWidth = 4; g.beginPath(); g.moveTo(70, 104); g.bezierCurveTo(250, 98, 520, 110, 698, 102); g.stroke();
-    rows.forEach(([a, b], i) => { const y = 152 + i * 72; g.textAlign = 'left'; g.fillStyle = '#f3efe2'; g.font = `600 42px ${F}`; g.fillText(a, 74, y); g.textAlign = 'right'; g.fillStyle = i === 2 ? '#f6b99c' : '#d6ecdf'; g.fillText(b, 694, y); });
+    rows.forEach(([a, b], i) => { const y = 152 + i * (met ? 60 : 72); g.textAlign = 'left'; g.fillStyle = '#f3efe2'; g.font = `600 42px ${F}`; g.fillText(a, 74, y); g.textAlign = 'right'; g.fillStyle = i === 2 ? '#f6b99c' : '#d6ecdf'; g.fillText(b, 694, y); });
     this.slate.tex.needsUpdate = true;
   }
 

@@ -23,9 +23,9 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(file);
 refuseBalls(doc);
 // a tenth of a millimetre is plenty for positions, a thousandth for the wood grain: rounded floats pack much tighter
-const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork|rail|cable|mangrove|turtles|garden)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
+const strand = path.basename(file) === 'strand.glb', bay = /^(bay|woodwork|rail|cable|mangrove|turtles|garden|canopy)\.glb$/.test(path.basename(file));             // large things: half a millimetre is fine enough there
 const coarse = bay || /^(summit|stones|springs)\.glb$/.test(path.basename(file));   // (as are the pavilion on the summit, the stones and the hot springs; a whole one for the kitchen garden, which has many small things, and coarser grain in its wood)
-const small = path.basename(file) === 'garden.glb', steps = { POSITION: small ? 1024 : coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
+const small = /^(garden|canopy)\.glb$/.test(path.basename(file)), steps = { POSITION: small ? 1024 : coarse ? 2048 : strand ? 4096 : 8192, TEXCOORD_0: 1024, TEXCOORD_1: 1024 };
 for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) for (const [name, fine] of Object.entries(steps)) {
   const step = small && name === 'TEXCOORD_0' && mesh.getName().includes('__tri-') ? 128 : fine;
   const a = prim.getAttribute(name)?.getArray();
@@ -74,7 +74,7 @@ function farPieces(doc) {
     if (has.has(`${asset}__${key}__lod2`) || /^(canvas|leaf|frond|glow)/.test(key)) continue;
     // what lies on the sand is small and seen by the dozen: a plain far model for every piece of it
     const small = strand && /^(shell[A-Z]|star|sand|urchin|wrack|drift|gull(Body|Wing))/.test(asset) && asset !== 'shellTable';
-    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|lakeJetty|brookBridge|waterSlide|rail(Hamlet|Tea|Surf|Tower|Coal)|cable(Hall|Top|Low|Tower[A-C]|Cabin)|mangrove(Dock|Hide)|dugout|turtle(Hut|Pen|Walk|Tub))$/).test(asset))) continue;
+    if (!small && (count < 3600 || !(strand ? /Rack$|^(trampoline|ringStand|shellTable|castaway|signal)/ : /^(trailGate|beachHut|mapBoard|bayGate|bayBoat|flowerSwing|treeHouse|treeDeck|canopy(First|Second|Third)|poolDeck|raftLanding|raftStage|watchtower|climbShelter|strawButt|slideRail|gourdFrame|strawBank|archeryShed|lakeJetty|brookBridge|waterSlide|rail(Hamlet|Tea|Surf|Tower|Coal)|cable(Hall|Top|Low|Tower[A-C]|Cabin)|mangrove(Dock|Hide)|dugout|turtle(Hut|Pen|Walk|Tub))$/).test(asset))) continue;
     const index = Uint32Array.from(from.getIndices().getArray()), pos = Float32Array.from(from.getAttribute('POSITION').getArray());
     const [less] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * (/^gull/.test(asset) ? 0.3 : small ? 0.09 : 0.2) / 3) * 3, small ? 0.06 : 0.012, ['Prune']);
     const far = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(less).setBuffer(buffer));
@@ -83,8 +83,8 @@ function farPieces(doc) {
     const mesh = doc.createMesh(`${asset}__${key}__lod2`).addPrimitive(far);
     scene.addChild(doc.createNode(mesh.getName()).setMesh(mesh));
     // the timber of a tree house throws the shadow for everything that stands on it (leaves and bark throw their own)
-    if (/^(treeHouse|treeDeck|poolDeck|raftLanding|raftStage|watchtower)$/.test(asset) && key === 'tri-wood') {
-      const [plain] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.14 / 3) * 3, 0.02, ['Prune']);
+    if (/^(treeHouse|treeDeck|canopy(First|Second|Third)|poolDeck|raftLanding|raftStage|watchtower)$/.test(asset) && key === 'tri-wood') {
+      const [plain] = MeshoptSimplifier.simplify(index, pos, 3, Math.floor(count * 0.14 / 3) * 3, asset.startsWith('canopy') ? 0.05 : 0.02, ['Prune']);
       const shade = from.clone().setIndices(doc.createAccessor().setType('SCALAR').setArray(plain).setBuffer(buffer));
       compactPrimitive(shade);
       const own = doc.createMesh(`${asset}__solid-shade__lod0`).addPrimitive(shade);
