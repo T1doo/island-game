@@ -55,6 +55,8 @@ export class Tunnel implements Story {
   }
 
   private who(id: string): Npc { return this.ctx.npcs.byId(id)!; }
+  /** Are both of them at the big hole, ready to go? */
+  private get here(): boolean { return this.at === 'wait' && !this.follow.on && (['doudou', 'yuer'] as const).every((id) => flat(this.who(id).pos, WAIT[id]) < 3); }
   private sheet(): HTMLCanvasElement { return this.map ??= childMap(); }
 
   // ---------------------------------------------------------------- said
@@ -62,14 +64,14 @@ export class Tunnel implements Story {
     const { tell } = this.ctx;
     if (who === 'yuer' && p.step === 'ask') return [{ kind: 'do', text: TUNNEL.ask, act: () => { this.all.to(this.id, 'dig'); tell(TUNNEL.ask, TUNNEL.secret); } }];
     if (who === 'doudou' && p.step === 'show') return [{ kind: 'do', text: TUNNEL.show, act: () => { this.all.to(this.id, 'meet'); this.ctx.print.show(this.sheet(), '', 9, 'low'); this.ctx.audio.play('page', { volume: 0.5 }); tell(TUNNEL.show, TUNNEL.yes); } }];
-    if (p.step === 'meet' && this.at === 'wait' && !this.follow.on) return [{ kind: 'do', text: TUNNEL.start, act: () => { this.ctx.leave(); this.setOff(); } }];
+    if (p.step === 'meet' && this.here && (who === 'doudou' || who === 'yuer')) return [{ kind: 'do', text: TUNNEL.start, act: () => { this.ctx.leave(); this.setOff(); } }];
     return [];
   }
 
   offer(player: Player, p: Progress): Offer | null {
     if (player.state !== 'ground') return null;
     if (p.step === 'dig' && !this.knees.busy && flat(player.pos, BURIED) < 1.7) return { text: '挖开看看', at: this.ring.position, act: () => this.dig() };
-    if (p.step === 'meet' && this.at === 'wait' && !this.going && !this.follow.on && Math.min(...['doudou', 'yuer'].map((id) => flat(player.pos, this.who(id).pos))) < 2.6 && Math.abs(player.pos.y - this.who('doudou').pos.y) < 1.5)
+    if (p.step === 'meet' && this.here && !this.going && Math.min(...['doudou', 'yuer'].map((id) => flat(player.pos, this.who(id).pos))) < 2.6 && Math.abs(player.pos.y - this.who('doudou').pos.y) < 1.5)
       return { text: '带他们进洞', at: null, act: () => this.setOff() };
     return null;
   }

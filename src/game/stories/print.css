@@ -5,4 +5,5 @@
 .tale-print.sheet img, .tale-print.sheet canvas { max-height: 74vh; }
 .tale-print.sheet.low img, .tale-print.sheet.low canvas { max-height: 46vh; }
 .tale-print em { display: block; padding: 6px 4px 8px; font: normal 17px/1.2 var(--kai, KaiTi, serif); color: #5b4a2c; text-align: center; }
+.tale-print.sheet em { color: #fff; text-shadow: 0 1px 3px rgba(20, 16, 10, 0.85), 0 0 12px rgba(20, 16, 10, 0.6); }
 @media (prefers-reduced-motion: reduce) { .tale-print { transition: none; } }
